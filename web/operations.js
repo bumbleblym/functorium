@@ -1,3 +1,4 @@
+import { renderStudy, studyFor } from './study.js'
 import { makeLights } from './light.js'
 import { setupCamera, placeLabels } from './camera.js'
 import { charts, otherChart, vertices, projectSpace, shortestWaves, interpolateChart } from './space.js'
@@ -279,6 +280,17 @@ export function setupOperations(update, icon, highlight, openModal) {
       button.setAttribute('aria-pressed', v === point)
       if (v === point) $('position').textContent = String(i).padStart(2, '0') + ' / 16'
     }
+    $('meaning').textContent = studyFor(point).interpretation
+    const unit = point.unitName + ' :: ' + point.unitSignature
+    $('unitType').innerHTML = highlight(unit)
+    $('copyUnit').dataset.copy = unit
+    const expanded = [...$('study').querySelectorAll('details')].map((d) => d.open)
+    $('study').innerHTML = renderStudy(point, highlight)
+    $('study')
+      .querySelectorAll('details')
+      .forEach((d, i) => {
+        d.open = !!expanded[i]
+      })
     $('equation').innerHTML = equation(point)
     $('structureName').textContent = point.className
     $('traits').innerHTML = charts[otherChart(system)].axes

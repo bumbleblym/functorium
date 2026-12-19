@@ -59,6 +59,23 @@ contravariant, and the related class changes from `Apply` to `Divise`.
 The 16 corners describe possible signatures. A signature alone establishes
 neither an implementation nor any laws.
 
+### Inspect an operation
+
+Each vertex URL, such as [Decide](https://bumbleblym.github.io/functorium/#operations=dual-sum.id-product),
+opens its own inspector. Read the two signatures or expand the explanations,
+laws, worked examples, coherence diagrams, alternative presentations and
+sources. An inspector keeps expanded sections open across selections.
+
+The domain tensor chooses the inner unit. Product uses `()` and Sum uses
+`Void`. The codomain tensor determines the outer unit. The same arrow
+direction applies to both maps. Names such as `one`, `zero`, `unone` and
+`unzero` describe these structural maps. They need not coincide verbatim
+with the polymorphic methods of a Haskell class.
+
+In either chart, colored pulses traverse all shortest paths in simultaneous
+waves. Camera movement reprojects them. The light visualizes coordinate
+changes and makes no claim about which structures imply others.
+
 ## Explore the graph
 
 Select **Graph** and choose a page from the tabs above the graph. On narrow screens the same
@@ -199,6 +216,7 @@ cabal build all
 cabal test
 cabal run -v0 exe:functorium-catalogue
 cabal run -v0 exe:functorium-catalogue -- --operations
+cabal run -v0 exe:functorium-catalogue -- --guide
 cabal repl lib:functorium
 ```
 
@@ -236,7 +254,7 @@ produces the web application.
   [operations.json](https://bumbleblym.github.io/functorium/operations.json)
   when invoked with `--operations`. The graph keeps its version 1 contract.
 - [The exporter](app/Main.hs) writes JSON to stdout. [build.mjs](build.mjs)
-  saves both JSON files in `dist/` and copies the frontend and
+  saves the JSON files in `dist/` and copies the frontend and
   license notices. Nix invokes the packaged exporter. Development builds
   use Cabal. Neither the compiler nor the Haskell runtime ships to browsers.
 - [The browser architecture](ARCHITECTURE.md) separates page membership,

@@ -68,6 +68,25 @@ at the shape related to `Decide`. Keys encode domain then codomain, with
 orientation first. Each selector and vertex updates the same point. Layout,
 animation and export order play no part in its identity.
 
+## Mathematical documentation
+
+`Structure` and `Signature` in [Operations](src/Functorium/Operations.hs)
+construct the two arrows before rendering. Product and Sum carry their
+own units. [Guide](src/Functorium/Guide.hs) assigns each operation a study
+with examples, limits, unital extensions and correspondences. Conditions
+encode two routes through each commutative diagram. They are obligations,
+not automatically established theorems. The reference index links to
+existing typed class IDs and to the catalogue paper, alongside nLab articles.
+The Haskell catalogue supplies exact package versions, modules and instances.
+
+[Constructions](src/Functorium/Constructions.hs) contains the executable
+examples. The build copies marked definitions verbatim into `guide.json`
+beside the exporter’s guide. The tests check each reference and code key.
+The inspector uses the same functions that Cabal compiles. Round trips
+are extensional under the stated naturality and totality assumptions.
+Proof sketches and selected finite checks have different strengths.
+Coherent choices for general functors in the proposed classes remain open.
+
 ## Graph projection and rendering
 
 | Concern | Owner | Invariant |

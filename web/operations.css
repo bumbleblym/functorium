@@ -108,7 +108,7 @@
   color:var(--mid);border:1px solid var(--border);background:var(--surface);
   padding:4px 9px;font-size:.84rem;border-radius:6px;
 }
-#opType {margin:4px 0 0;padding:15px;background:var(--code);border-radius:9px;
+#opType,#unitType {margin:3px 0 8px;padding:15px;background:var(--code);border-radius:9px;
   border:1px solid var(--subtle);font-size:clamp(.8rem,3.85cqw,1rem);white-space:pre-wrap}
 #classLink {margin-top:20px;color:var(--muted);font-size:.89rem}
 #classLink button {color:var(--purple)}
@@ -251,3 +251,21 @@
 #skeleton .lights circle {fill:white;stroke:var(--axis);stroke-width:2}
 #vertices button[style*="--power"] {box-shadow:0 0 calc(24px * var(--power)) calc(3px * var(--power)) var(--layer)}
 #structureName {text-shadow:0 0 calc(15px * var(--arrival)) var(--active)}
+#square {scrollbar-width:thin;scrollbar-color:var(--border) transparent}
+#meaning {font-size:.92rem;line-height:1.45;color:var(--mid);margin:5px 0}
+#derived {padding:16px 0}
+#equation {margin:10px 0}
+#classLink {margin-top:12px}
+.study {font-size:.89rem;color:var(--mid);overflow-wrap:anywhere}
+.study details {border-top:1px solid var(--border)}
+.study summary {cursor:pointer;padding:13px 0;font-weight:600;color:var(--text)}
+.study summary::marker,.study summary:hover,.study button,.studyRefs a {color:var(--purple)}
+.study details>div {padding:0 0 13px}
+.study p {margin:.45rem 0 .8rem}
+.study h4 {font-size:.92rem;color:var(--text);margin:1em 0 .45em}
+.study pre {background:var(--code);padding:11px 12px;border-radius:8px;font-size:.8rem;margin:.5em 0 .8em;line-height:1.55}
+.studyRefs {display:flex;flex-wrap:wrap;gap:6px 14px;font-size:.81rem}
+.studyRefs a:hover,.study button:hover {text-decoration:underline}
+.routes {display:grid;grid-template-columns:1fr 1fr;gap:8px;background:var(--code);border-radius:8px;margin:.5rem 0;padding:10px 4px}
+.routes div {display:flex;flex-direction:column;justify-content:space-between;align-items:center;text-align:center;gap:6px;font:.77rem/1.45 var(--mono)}
+.routes small {color:var(--purple);font-size:.76rem}

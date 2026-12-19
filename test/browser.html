@@ -173,6 +173,12 @@
       check($('#vertices [aria-pressed=true]').textContent === op.className, 'Structural name')
       const sig = op.operationName + ' :: ' + op.signature
       check($('#opType').textContent === sig && $('#copyType').dataset.copy === sig, 'Signature')
+      check($('#unitType').textContent === op.unitName + ' :: ' + op.unitSignature, 'Nullary operation')
+      check(all('#study details').length === 6 && all('#study .routes').length === 4, 'Documentation')
+      check(
+        all('#study a').every((a) => a.href.startsWith('https://')),
+        'Reference links',
+      )
       check(($('#classLink button')?.dataset.go ?? null) === op.relatedClass, 'Catalogue link')
     }
     for (const [axis, value] of ['Product', 'Covariant', 'Lax', 'Product'].entries())
