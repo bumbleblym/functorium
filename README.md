@@ -53,9 +53,12 @@ npm test
 npm start
 ```
 
-The shell supplies Node.js 24, TypeScript 5.9 and Python 3. No package
-installation is needed. With those tools already on your PATH the same npm
-commands work without Nix. Run `npm run build` after edits and refresh the page.
+The shell supplies GHC, Cabal, Aeson, Node.js 24 and Python 3. Its Cabal
+configuration uses the packages supplied by Nix, so no Hackage index or npm
+install is needed. Outside Nix, use a compatible GHC and Cabal with an
+up-to-date package index, Node.js 24 or later and Python 3.
+
+Run `npm run build` after edits and refresh the page.
 Serve the generated `dist/` over HTTP with JavaScript and JSON MIME types.
 The browser uses ES modules and JSON import attributes.
 
@@ -86,7 +89,7 @@ dismiss the details drawer.
 [CI](https://github.com/bumbleblym/functorium/actions/workflows/ci.yml) runs
 on pull requests, pushes to `main` and manual dispatch. Each native Linux
 and macOS runner (ARM64 and x86-64) checks the locked flake, builds the
-app and repeats the build with Nix's reproducibility check. The last step
+app and repeats the build with Nix's reproducibility check. The launcher test
 compares every file served by the packaged launcher on an ephemeral loopback
 port with a fresh development build.
 
@@ -114,40 +117,85 @@ when setting up a new repository. To redeploy, run **CI** manually on `main`.
 Keep asset URLs relative so the same build works at the project subpath
 and on localhost.
 
+## Haskell library
+
+The [functorium Cabal package](functorium.cabal) includes a library, a JSON
+exporter and a test suite. The library and exporter work independently of the
+web frontend. In `nix develop`, try
+
+```sh
+cabal build all
+cabal test
+cabal run -v0 exe:functorium-catalogue
+cabal repl lib:functorium
+```
+
+In GHCi, use the public module to query the catalogue.
+
+```haskell
+import Functorium
+superclasses catalogue Monad            -- [Applicative]
+superclasses catalogue Traversable      -- [Functor,Foldable]
+equivalentForms catalogue Applicative   -- [Monoidal]
+conceptName (Form UnitAndJoin)           -- "Unit & join"
+```
+
+To build the library and exporter with Nix alone, use
+`nix build .#functorium --out-link result-library`. The executable is
+`result-library/bin/functorium-catalogue`. The default `nix build` still
+produces the web application.
+
 ## Architecture
 
-- [domain/model.ts](domain/model.ts) defines the tagged data types.
-  [domain/concepts.ts](domain/concepts.ts) holds the class and presentation
-  records, package versions, definitions, laws, examples and provenance.
-  [domain/catalogue.ts](domain/catalogue.ts) derives distinct class and
-  presentation ID types from those records and checks every relationship
-  and comparison against them.
-- [build.mjs](build.mjs) exports the catalogue to `dist/catalogue.json`
-  and copies the frontend and notices. The JSON has five fields,
-  `schemaVersion`, `packages`, `concepts`, `relationships` and `comparisons`.
-  The concept keys are stable IDs used in URLs. Keep them stable when
-  changing display text. Bump the schema version for breaking changes.
-- [web/data.js](web/data.js) adapts those records for display and assigns
-  colors. [web/graph.js](web/graph.js) selects visible links, lays out nodes
-  and routes wires. [web/app.js](web/app.js) handles user input, navigation,
-  search, comparison and the details panel. No application server, database
-  or hosting account is involved.
+- [Functorium.Model](src/Functorium/Model.hs) defines the domain and Aeson
+  codecs. `ClassId` and `PresentationId` are separate enumerations.
+  `Superclass` connects two classes and carries the declared constraint,
+  including quantified constraints such as `forall a. Functor (p a)`.
+  `Equivalence` connects a class and a presentation under stated assumptions.
+  `Conceptual` records an extension, compatibility condition or analogy.
+- [Functorium.Catalogue](src/Functorium/Catalogue.hs) is the single source
+  of package versions, concepts, links, comparisons, examples and laws.
+  [Functorium](src/Functorium.hs) re-exports the types and provides queries.
+  Definitions and equations are display text. Tests cover catalogue
+  structure and serialization. They do not compile the example snippets
+  or prove the laws.
+- [The exporter](app/Main.hs) writes JSON to stdout. [build.mjs](build.mjs)
+  saves those bytes as `dist/catalogue.json` and copies the frontend and
+  license notices. Nix invokes the packaged exporter. Development builds
+  use Cabal. Neither the compiler nor the Haskell runtime ships to browsers.
+- [web/data.js](web/data.js) assigns colors and adapts the JSON for display.
+  [web/graph.js](web/graph.js) selects visible links, lays out nodes and routes
+  wires. [web/app.js](web/app.js) handles navigation, search and comparison.
+  All assets are static.
 
-For a future Haskell package named `functorium`, the versioned JSON is the
-interchange boundary. A `Functorium` library can model IDs with newtypes,
-concepts and relationships with algebraic data types, and decode each
-`kind` with Aeson. A superclass stores both endpoint IDs and the constraint
-text, including quantified constraints such as `forall a. Functor (p a)`.
-Equivalences carry assumptions, and conceptual links carry a basis and
-reason. Definitions and equations are Haskell text for display. The checks
-validate the catalogue structure and do not compile examples or prove laws.
-No Hackage package is published by this project yet.
+### Catalogue compatibility
+
+The [published JSON](https://bumbleblym.github.io/functorium/catalogue.json)
+retains the five version 1 fields `schemaVersion`, `packages`, `concepts`,
+`relationships` and `comparisons`. Concept keys also appear in shared URLs.
+Preserve them across edits. Bump the version for breaking schema changes.
+
+[The tests](check.mjs) compare the export with a
+[semantic digest](test/catalogue.sha256) captured from the
+[last TypeScript build](https://github.com/bumbleblym/functorium/tree/69c9e96fd241a275e4faf392e40b71115b2234ca).
+The digest ignores whitespace and object key order while preserving array
+order, types and values. The repository stores no second copy of the data.
+
+For an intentional content change, review the exported JSON, update the
+expected counts or examples in the tests as appropriate, then refresh the
+digest and run the checks.
+
+```sh
+npm run build
+node test/semantic-hash.mjs dist/catalogue.json > test/catalogue.sha256
+npm test
+```
 
 ## License and sources
 
 [MIT](LICENSE). The browser uses native APIs, inline SVG and system fonts.
-There are no npm dependencies. Node.js and TypeScript handle the build and
-tests. Python's standard library serves the static files locally. Nix supplies
+There are no npm dependencies. Cabal builds the library and exporter. Node.js
+assembles and checks the site. Python's standard library serves the static files locally. Nix supplies
 these tools separately from the web assets.
 
 [Third-party notices](THIRD_PARTY_NOTICES.txt) cover the Haskell mark,

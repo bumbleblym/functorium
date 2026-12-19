@@ -9,18 +9,29 @@
         "aarch64-linux" "x86_64-linux"
       ];
       forSystem = f: eachSystem (system: f nixpkgs.legacyPackages.${system});
-      buildTools = pkgs: [ pkgs.nodejs_24 pkgs.typescript ];
+      library = pkgs: pkgs.haskellPackages.mkDerivation {
+        pname = "functorium";
+        version = "0.1.0.0";
+        src = self;
+        isLibrary = true;
+        isExecutable = true;
+        libraryHaskellDepends = with pkgs.haskellPackages; [ aeson base containers text ];
+        executableHaskellDepends = with pkgs.haskellPackages; [ aeson base bytestring ];
+        testHaskellDepends = with pkgs.haskellPackages; [ aeson base containers ];
+        doCheck = true;
+        license = pkgs.lib.licenses.mit;
+      };
     in {
       packages = forSystem (pkgs: {
+        functorium = library pkgs;
         default = pkgs.stdenvNoCC.mkDerivation {
           pname = "functorium";
           version = "0.1.0";
           src = self;
-          nativeBuildInputs = buildTools pkgs;
+          nativeBuildInputs = [ pkgs.nodejs_24 ];
           buildPhase = ''
             runHook preBuild
-            tsc
-            node build.mjs
+            node build.mjs ${library pkgs}/bin/functorium-catalogue
             runHook postBuild
           '';
           doCheck = true;
@@ -57,7 +68,12 @@
 
       devShells = forSystem (pkgs: {
         default = pkgs.mkShellNoCC {
-          packages = buildTools pkgs ++ [ pkgs.python3 ];
+          packages = [
+            pkgs.nodejs_24 pkgs.python3 pkgs.cabal-install
+            (pkgs.haskellPackages.ghcWithPackages (p: [ p.aeson ]))
+          ];
+          # All library dependencies are in GHC's package database.
+          CABAL_CONFIG = pkgs.writeText "cabal-config" "active-repositories: :none\n";
         };
       });
 

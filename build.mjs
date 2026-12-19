@@ -1,5 +1,11 @@
+import { execFileSync } from 'node:child_process'
 import { copyFileSync, mkdirSync, writeFileSync } from 'node:fs'
-import { catalogue } from './domain/catalogue.ts'
+
+// Nix supplies the packaged executable. Local development uses the Cabal project.
+const generator = process.argv[2]
+const json = generator
+  ? execFileSync(generator)
+  : execFileSync('cabal', ['run', '-v0', 'exe:functorium-catalogue'], { stdio: ['ignore', 'pipe', 'inherit'] })
 
 mkdirSync('dist', { recursive: true })
 for (const asset of ['index.html', 'style.css', 'mark.svg', 'app.js', 'graph.js', 'data.js']) {
@@ -8,4 +14,4 @@ for (const asset of ['index.html', 'style.css', 'mark.svg', 'app.js', 'graph.js'
 for (const notice of ['LICENSE', 'THIRD_PARTY_NOTICES.txt']) {
   copyFileSync(notice, 'dist/' + notice)
 }
-writeFileSync('dist/catalogue.json', JSON.stringify(catalogue, null, 2) + '\n')
+writeFileSync('dist/catalogue.json', json)

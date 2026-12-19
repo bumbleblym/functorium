@@ -1,0 +1,54 @@
+cabal-version: 3.0
+name:          functorium
+version:       0.1.0.0
+synopsis:      A typed catalogue of Haskell typeclasses and their relationships
+description:   Explore class constraints, equivalent presentations, laws and
+               examples. Includes an Aeson codec for the Functorium catalogue.
+category:      Education
+license:       MIT
+license-file:  LICENSE
+author:        bumbleblym
+maintainer:    bumbleblym@users.noreply.github.com
+homepage:      https://bumbleblym.github.io/functorium/
+bug-reports:   https://github.com/bumbleblym/functorium/issues
+build-type:    Simple
+extra-doc-files: README.md, THIRD_PARTY_NOTICES.txt
+
+source-repository head
+  type: git
+  location: https://github.com/bumbleblym/functorium.git
+
+common defaults
+  default-language: Haskell2010
+  ghc-options: -Wall
+  build-depends:
+    base >=4.16 && <5,
+    aeson >=2.0 && <2.3
+
+library
+  import: defaults
+  hs-source-dirs: src
+  exposed-modules:
+    Functorium
+    Functorium.Model
+    Functorium.Catalogue
+  build-depends:
+    containers >=0.6 && <0.9,
+    text >=1.2 && <2.2
+
+executable functorium-catalogue
+  import: defaults
+  hs-source-dirs: app
+  main-is: Main.hs
+  build-depends:
+    functorium,
+    bytestring >=0.11 && <0.13
+
+test-suite catalogue-test
+  import: defaults
+  type: exitcode-stdio-1.0
+  hs-source-dirs: test
+  main-is: Main.hs
+  build-depends:
+    functorium,
+    containers >=0.6 && <0.9
