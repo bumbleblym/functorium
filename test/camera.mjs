@@ -121,18 +121,16 @@ for (const pose of poses) {
   for (let j = 0; j <= 32; j++) {
     const q = interpolate(resetPose, pose, j / 32)
     const tips = compass(q, last)
-    assert.equal(new Set(tips.map((p) => p.row)).size, 3)
     for (const [i, p] of tips.entries()) {
       const axis = rotate(
         q,
         [0, 1, 2].map((k) => +(i === k)),
       )
-      assert(Math.abs(axis[2] - p.z) < 1e-10)
-      assert(Math.hypot(p.x, p.y) >= 0.5)
-      for (const other of tips.slice(i + 1))
-        for (const sign of [-1, 1]) {
-          assert(Math.hypot(p.x - sign * other.x, p.y - sign * other.y) >= 0.55)
-        }
+      assert.deepEqual([p.x, p.y, p.z], axis)
+      assert(Math.abs(p.labelX) <= 45 && Math.abs(p.labelY) <= 33)
+      for (const other of tips.slice(i + 1)) {
+        assert(Math.abs(p.labelY * p.side - other.labelY * other.side) >= 24 - 1e-9)
+      }
     }
     last = tips
   }

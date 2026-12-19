@@ -55,13 +55,13 @@ one has a circumsphere of radius √3. A resize reserves that radius around
 the viewport centre, with room for labels. Orbiting never refits the
 silhouette or changes the scale set by the user.
 
-The orientation indicator uses the same quaternion. It assigns the
-three opposing pairs to six non-overlapping label positions by projected
-direction. Close and end-on tips move slightly toward their labels for
-selection. Filled and hollow dots distinguish near and far endpoints.
-Both the dots and their names align the camera without changing zoom.
-The active chart supplies the names. The codomain tensor remains a
-separate setting in the inspector.
+The orientation indicator projects the three basis vectors with the
+cube's quaternion on every camera frame. The stems and tips stay exactly
+parallel to the matching cube edges, including foreshortening. Only text
+moves for collision avoidance. Overlapping tips use a filled dot and a
+ring, with separate clickable names even in a straight-on view. The active
+chart supplies the names. The codomain tensor remains a separate setting
+in the inspector.
 
 For a single-cube eversion, [space.js](web/space.js) locks the pair of
 faces most nearly perpendicular to the viewing direction. The signed

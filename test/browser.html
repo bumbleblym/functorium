@@ -160,6 +160,26 @@
           0,
         )
     const energy = edgeEnergy()
+    // Compare the actual rendered tips to same-colour outer cube edges.
+    // A sign reversal is allowed because SVG wires are undirected.
+    const checkRotation = () => {
+      const gizmo = box($('#gizmo'))
+      const radius = gizmo.height / 2 - 15
+      const step = Math.sqrt(edgeEnergy() / 8)
+      for (const tip of all('#gizmo button')) {
+        const dot = box(tip.firstElementChild)
+        const dx = (dot.left + dot.width / 2 - gizmo.left - gizmo.width / 2) / radius
+        const dy = (dot.top + dot.height / 2 - gizmo.top - gizmo.height / 2) / radius
+        const edge = wires().find((l) => l.dataset.layer === 'Product' && l.dataset.dim === tip.dataset.dim)
+        const x = (edge.x2.baseVal.value - edge.x1.baseVal.value) / step
+        const y = (edge.y2.baseVal.value - edge.y1.baseVal.value) / step
+        check(
+          Math.min(Math.hypot(x - dx, y - dy), Math.hypot(x + dx, y + dy)) < 0.002,
+          'Gizmo tracks projected cube edges',
+        )
+      }
+    }
+    checkRotation()
     const checkGizmo = (expected) => {
       const tips = all('#gizmo button')
       check(
@@ -202,6 +222,10 @@
     const home = pose()
     $('#drawing').focus()
     keys('ArrowLeft')
+    checkRotation()
+    keys('ArrowUp')
+    keys(']')
+    checkRotation()
     check(Math.abs(edgeEnergy() / energy - 1) < 1e-5, 'Fixed projection scale')
     keys('+')
     check(Math.abs(edgeEnergy() / energy - 1.12 ** 2) < 1e-5, 'Explicit zoom')

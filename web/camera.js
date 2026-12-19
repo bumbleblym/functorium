@@ -136,62 +136,51 @@ export function placeLabels(points, w, h, previous) {
   }
 }
 
-// Fit the three antipodal pairs to six label positions. Score both signs
-// together, so even an end-on axis has two distinct keyboard targets.
-const rows = [-1, 0, 1]
-export function compass(pose, previous = []) {
-  const axes = rows.map((_, i) =>
-    rotate(
+// Project the same three basis vectors as the actual cube. The opposite
+// ends are their negatives. Only the text may move to resolve collisions.
+export function compass(pose, previous = [], radius = 33) {
+  const axes = [0, 1, 2].map((i) => {
+    const [x, y, z] = rotate(
       pose,
-      rows.map((_, j) => +(i === j)),
-    ),
-  )
-  const candidates = axes.map(([x, y], i) =>
-    rows.map((row) => {
-      const dx = row ? 0.48 : 1,
-        dy = 0.88 * row
-      const dot = x * dx + y * dy
-      // Retain the last solution near ties instead of flickering on a seam.
-      const last = previous[i]
-      const sign = (Math.abs(dot) < 0.035 && last ? last.sign : Math.sign(dot)) || 1
-      const score = sign * dot + (last?.row === row ? 0.05 : 0)
-      return { row, sign, score, dx: sign * dx, dy: sign * dy }
-    }),
-  )
-  let best,
-    high = -Infinity
-  for (const a of candidates[0])
-    for (const b of candidates[1])
-      for (const c of candidates[2]) {
-        if (a.row === b.row || b.row === c.row || a.row === c.row) continue
-        const score = a.score + b.score + c.score
-        if (score > high) {
-          best = [a, b, c]
-          high = score
-        }
-      }
-  // Keep the axes true to the projection except at foreshortened or
-  // coincident tips, where a small offset separates the two hit areas.
-  const tips = axes.map(([x, y, z], i) => ({ ...best[i], x, y, z }))
-  // The label directions are distinct, so moving crowded pairs toward
-  // their own labels always has a separated fallback. Keep opposite
-  // endpoints antipodal by adjusting only the positive half of each axis.
-  for (let pass = 0; pass < 12; pass++) {
-    const crowded = tips.filter(
-      (p) =>
-        Math.hypot(p.x, p.y) < 0.5 ||
-        tips.some(
-          (q) =>
-            p !== q && Math.min(Math.hypot(p.x - q.x, p.y - q.y), Math.hypot(p.x + q.x, p.y + q.y)) < 0.56,
-        ),
+      [0, 1, 2].map((j) => +(i === j)),
     )
-    if (!crowded.length) break
-    for (const p of crowded) {
-      p.x += (p.dx - p.x) * 0.14
-      p.y += (p.dy - p.y) * 0.14
+    // Retain the current text side near vertical, where x can be zero.
+    const side = Math.abs(x) < 0.08 ? (previous[i]?.side ?? (y < 0 ? -1 : 1)) : Math.sign(x)
+    return { x, y, z, side }
+  })
+  // Reflect the three right-hand labels for the left side. Follow each
+  // endpoint vertically until another label or the toolbar limits travel.
+  const column = axes.map((a, i) => ({ i, y: a.y * a.side * (radius + 9) })).sort((a, b) => a.y - b.y)
+  const gap = 24
+  // Share the displacement of a collision between adjacent labels.
+  const [top, center, bottom] = column.map((p) => p.y)
+  const middle = clamp(
+    center + (Math.max(0, top + gap - center) - Math.max(0, center + gap - bottom)) / 2,
+    gap - radius,
+    radius - gap,
+  )
+  column[0].y = clamp(column[0].y, -radius, middle - gap)
+  column[1].y = middle
+  column[2].y = clamp(column[2].y, middle + gap, radius)
+  for (const { i, y } of column) {
+    const a = axes[i]
+    a.labelY = a.side * y
+    // Leave room for neighbouring dots near the label's baseline.
+    let edge = Math.abs(a.x) * radius
+    for (const b of axes) {
+      const offset = Math.abs(y - Math.sign(b.x) * b.y * radius)
+      edge = Math.max(edge, Math.abs(b.x) * radius - 2 * Math.max(0, offset - 12))
     }
+    a.labelX = a.side * (edge + 12)
+    a.overlap =
+      Math.hypot(a.x, a.y) * radius < 5 ||
+      axes.some(
+        (b) =>
+          a !== b &&
+          Math.min(Math.hypot(a.x - b.x, a.y - b.y), Math.hypot(a.x + b.x, a.y + b.y)) * radius < 10,
+      )
   }
-  return tips
+  return axes
 }
 
 export function setupCamera(drawing, paint, reduced) {
@@ -217,22 +206,23 @@ export function setupCamera(drawing, paint, reduced) {
     }
   let axes = []
   function orient() {
-    const radius = gizmo.clientHeight / 2 - 15
-    axes = compass(camera.pose, axes)
+    const radius = Math.max(30, gizmo.clientHeight / 2 - 15)
+    axes = compass(camera.pose, axes, radius)
     for (const { button, shaft, tip, i, sign } of tips) {
       const a = axes[i]
       const x = sign * a.x * radius,
         y = sign * a.y * radius,
         z = sign * a.z
-      const side = sign * a.sign
-      const lx = side * (radius + 12),
-        ly = side * a.row * radius
+      const side = sign * a.side
+      const lx = sign * a.labelX,
+        ly = sign * a.labelY
       shaft.style.transform = 'rotate(' + Math.atan2(y, x) + 'rad) scaleX(' + Math.hypot(x, y) + ')'
       shaft.style.opacity = 0.72 + 0.26 * z
       button.style.transform =
         'translate(' + lx + 'px,' + ly + 'px) translate(' + (side < 0 ? '-100%' : '0') + ',-50%)'
       button.style.zIndex = Math.round(10 + z * 8)
       button.classList.toggle('back', z < -0.08)
+      button.classList.toggle('overlap', a.overlap)
       tip.style.left = side < 0 ? '100%' : '0'
       tip.style.transform = 'translate(' + (x - lx) + 'px,' + (y - ly) + 'px)'
       const end = lx - side * 4
