@@ -17,7 +17,10 @@ def main():
                 raise RuntimeError(f"Unexpected startup message: {line!r}")
             origin = f"http://127.0.0.1:{match[1]}/"
             assets = sorted(Path("result/share/functorium").iterdir())
-            required = {"index.html", "app.js", "catalogue.json", "LICENSE", "THIRD_PARTY_NOTICES.txt"}
+            required = {
+                "index.html", "app.js", "catalogue.json", "operations.json", "operations.css",
+                "operations.js", "space.js", "LICENSE", "THIRD_PARTY_NOTICES.txt",
+            }
             assert required.issubset({file.name for file in assets})
             for file in assets:
                 path = "" if file.name == "index.html" else file.name

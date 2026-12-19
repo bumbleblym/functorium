@@ -4,15 +4,17 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Functorium · Haskell</title>
-<meta name="description" content="Explore Haskell typeclass hierarchies, compare laws and examples, and connect semigroupoids to base.">
+<meta name="description" content="Explore 16 functor operations, follow Haskell typeclass hierarchies and compare laws and examples.">
 <link rel="icon" href="mark.svg" type="image/svg+xml">
 <link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="operations.css">
 <script type="module" src="app.js"></script>
 </head>
 <body>
 <header class="top">
-  <a href="#graph" class="brand" aria-label="Functorium home"><img src="mark.svg" width="38" height="28" alt="">Functorium</a>
+  <a href="#operations" class="brand" aria-label="Functorium home"><img src="mark.svg" width="38" height="28" alt="">Functorium</a>
   <nav aria-label="View">
+    <button id="toOperations" data-icon="cube">Operations</button>
     <button id="toGraph" data-icon="graph">Graph</button>
     <button id="toCompare" data-icon="compare">Compare</button>
   </nav>
@@ -23,7 +25,41 @@
     <button class="iconBtn" id="theme" data-icon="sun" aria-label="Switch theme" title="Switch theme"></button>
   </div>
 </header>
-<main id="explore">
+<main id="operations" hidden>
+  <section id="space" aria-label="Binary operations">
+    <div class="spaceToolbar">
+      <div class="segment" role="group" aria-label="Projection">
+        <button data-projection="nested" data-icon="nested">Nested cubes</button>
+        <button data-projection="cube" data-icon="cube">Single cube</button>
+      </div>
+      <div class="layerKey" role="group" aria-label="Codomain tensor layers">
+        <button data-layer="Product">Product</button>
+        <button data-layer="Sum">Sum</button>
+      </div>
+    </div>
+    <div id="drawing">
+      <svg id="skeleton" aria-hidden="true"></svg>
+      <div id="vertices" role="group" aria-label="Select an operation"></div>
+    </div>
+    <div id="spaceFoot">
+      <span id="edgeHint">Each edge changes one setting.</span>
+      <button class="outline" id="notation" data-icon="book">Notation</button>
+    </div>
+  </section>
+  <aside id="square" aria-label="Operation settings">
+    <div class="opTitle"><h1>Square squared</h1><span>(2 × 2)²</span></div>
+    <div id="selectors"></div>
+    <div id="derived" aria-live="polite" aria-atomic="true">
+      <div class="opResult"><h2>Binary operation</h2><span id="position"></span></div>
+      <div id="equation"></div>
+      <div id="traits"></div>
+      <div class="opResult"><h2>Haskell signature</h2><button id="copyType" class="iconBtn copy" data-icon="copy" aria-label="Copy signature" title="Copy signature"></button></div>
+      <pre id="opType"></pre>
+      <div id="classLink"></div>
+    </div>
+  </aside>
+</main>
+<main id="explore" hidden>
   <section id="workspace" aria-label="Interactive hierarchy">
     <div class="graphBar">
       <div id="pages" class="segment" role="group" aria-label="Pages"></div>

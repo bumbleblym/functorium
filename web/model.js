@@ -1,5 +1,6 @@
 // Navigation is a projection of the catalogue. A slot is a stable place on
 // a page, independent of the displayed concept and its operation names.
+import { byId, initialPoint } from './space.js'
 import { declarations, entries, pairings, sourceRoots, structuralLinks } from './data.js'
 
 export const pages = [
@@ -154,13 +155,20 @@ export function readRoute(hash, nearest) {
     selected,
     focused: !!valid('selected') && p.get('focus') !== '0',
     hidden: new Set(libraries.filter((pkg) => p.getAll('hide').includes(pkg))),
-    mode: p.has('compare') ? 'compare' : 'graph',
+    point: byId.get(p.get('operations')) ?? initialPoint,
+    projection: p.get('projection') === 'cube' ? 'cube' : 'nested',
+    mode: p.has('compare') ? 'compare' : !hash || p.has('operations') ? 'operations' : 'graph',
     a,
     b: a === b ? nearest(a) : b,
   }
 }
 
-export function writeRoute({ page, selected, focused, hidden, mode, a, b }) {
+export function writeRoute({ page, selected, focused, hidden, mode, a, b, point, projection }) {
+  if (mode === 'operations') {
+    const p = new URLSearchParams({ operations: point.id })
+    if (projection === 'cube') p.set('projection', projection)
+    return '#' + p
+  }
   const p = new URLSearchParams({ page: page.id, selected })
   if (!focused) p.set('focus', '0')
   for (const pkg of libraries) if (hidden.has(pkg)) p.append('hide', pkg)

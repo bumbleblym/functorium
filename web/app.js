@@ -1,8 +1,10 @@
+import { setupOperations } from './operations.js'
 import { entries, pairings, structuralLinks, contrasts, sourceRoots, papers } from './data.js'
 import { compactLayout, layoutFor, pathFor, nodeW, nodeH } from './graph.js'
 import { pages, pageById, libraries, slotOf, locate, project, readRoute, writeRoute } from './model.js'
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const icons={
+ nested:'<path d="m12 2 10 5.5v9L12 22 2 16.5v-9zM12 7l5 3v4l-5 3-5-3v-4zM2 7.5 7 10l5 3 5-3 5-2.5M12 13v9M12 2v5M2 16.5 7 14m10 0 5 2.5"/>',
  filter:'<path d="M3 6h5m4 0h9M3 18h10m4 0h4M3 12h1m4 0h13"/><circle cx="10" cy="6" r="2"/><circle cx="6" cy="12" r="2"/><circle cx="15" cy="18" r="2"/>',
  graph:'<rect x="9" y="3" width="6" height="5" rx="1"/><rect x="2" y="16" width="6" height="5" rx="1"/><rect x="16" y="16" width="6" height="5" rx="1"/><path d="M12 8v4M5 16v-4h14v4"/>',
  compare:'<rect x="3" y="4" width="7" height="16" rx="1.5"/><rect x="14" y="4" width="7" height="16" rx="1.5"/>',
@@ -429,20 +431,34 @@ function guide(){
  '<div class="sources">'+Object.values(sourceRoots).map(v=>'<a target="_blank" rel="noopener noreferrer" href="https://hackage-content.haskell.org/package/'+v+'">'+v+icon('external')+'</a>').join('')+papers.map(p=>'<a target="_blank" rel="noopener noreferrer" href="'+esc(p.url)+'">'+esc(p.title)+' · Section 7'+icon('external')+'</a>').join('')+'</div></div>');
 }
 modal.onclick=e=>{if(e.target.closest('[data-close]'))modal.close();else if(e.target===modal){let r=modal.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)modal.close()}};
+const showOperations = setupOperations(update,icon,highlight,openModal)
 function render(old){
- const g=state.mode==='graph';$('#explore').hidden=!g;$('#compare').hidden=g;
- $('#toGraph').setAttribute('aria-current',g);$('#toCompare').setAttribute('aria-current',!g);
- document.title=(g?state.selected:state.a+' vs '+state.b)+' · Functorium';
- if(g){
+ const g=state.mode==='graph', ops=state.mode==='operations'
+ $('#operations').hidden=!ops
+ $('#explore').hidden=!g
+ $('#compare').hidden=state.mode!=='compare'
+ $('#toOperations').setAttribute('aria-current',ops)
+ const helpLabel = ops ? 'Reading the cubes' : 'Guide and sources'
+ $('#guide').title=helpLabel
+ $('#guide').setAttribute('aria-label',helpLabel)
+ $('#toGraph').setAttribute('aria-current',g)
+ $('#toCompare').setAttribute('aria-current',state.mode==='compare')
+ document.title=(ops?'Square squared':g?state.selected:state.a+' vs '+state.b)+' · Functorium'
+ if(ops)showOperations(state,old?.mode==='operations')
+ else if(g){
    drawGraph()
-   if(old?.selected!==state.selected||old?.mode==='compare')showDetails()
-   setDrawer();
- }else renderCompare();
-
+   if(old?.selected!==state.selected||old?.mode!=='graph')showDetails()
+   setDrawer()
+ }else renderCompare()
 }
+$('#toOperations').onclick=()=>{if(state.mode!=='operations')update({mode:'operations'})}
 $('#toGraph').onclick=()=>{if(state.mode!=='graph')update({mode:'graph'})};
 $('#toCompare').onclick=()=>{if(state.mode!=='compare'){if(state.a===state.selected||state.b===state.selected)compare(state.a,state.b);else compare(state.selected,nearest(state.selected))}};
-$('#key').onclick=$('#guide').onclick=guide;
+function help(){
+ if(state.mode==='operations')$('#notation').click()
+ else guide()
+}
+$('#key').onclick=$('#guide').onclick=help;
 $('#searchBtn').onclick=()=>search();
 function theme(light){
  document.documentElement.classList.toggle('light',light);
@@ -462,11 +478,11 @@ document.addEventListener('keydown',e=>{
   else if(state.mode==='graph')clearFocus()
   return
  }
+ if(e.key==='?'){help();return}
  if(e.metaKey||e.ctrlKey||e.altKey||state.mode!=='graph')return;
  if(e.key==='0')fitGraph();
  if(e.key==='+'||e.key==='=')zoomAt(zoom+.2);
  if(e.key==='-')zoomAt(zoom-.2);
- if(e.key==='?')guide();
 });
 function navigate(){
   const old=state

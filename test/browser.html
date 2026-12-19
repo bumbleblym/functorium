@@ -113,6 +113,87 @@
         )
       }
     }
+    click('#toOperations')
+    const selected = () => $('#vertices [aria-pressed=true]').dataset.point
+    const pressed = (axis) => $('#selectors [data-axis="' + axis + '"][aria-pressed=true]').dataset.value
+    const labels = () => all('#vertices button:not([hidden])')
+    const wires = () => all('#skeleton line').filter((line) => Number(line.style.opacity) > 0)
+    const settle = async () => {
+      while ($('#drawing').classList.contains('moving'))
+        await new Promise((resolve) => win.requestAnimationFrame(resolve))
+    }
+    check(visible('#operations') && !visible('#explore'), 'Operations view')
+    check(labels().length === 16 && wires().length === 32, 'Nested cubes')
+    check(selected() === 'id-product.id-product' && pressed(3) === 'Product', 'Product by default')
+    for (const sel of ['.top', '.spaceToolbar', '#selectors', '#square', '#space']) {
+      const el = $(sel)
+      check(el.scrollWidth <= el.clientWidth + 1, 'Overflow ' + sel)
+    }
+    const bounds = box($('#drawing'))
+    const rects = labels().map(box)
+    for (const [i, r] of rects.entries()) {
+      check(
+        r.left >= bounds.left && r.right <= bounds.right && r.top >= bounds.top && r.bottom <= bounds.bottom,
+        'Clipped vertex ' + i,
+      )
+      for (const q of rects.slice(i + 1)) {
+        check(
+          r.right <= q.left || q.right <= r.left || r.bottom <= q.top || q.bottom <= r.top,
+          'Overlapping vertex ' + i,
+        )
+      }
+    }
+    const operations = await (await fetch('./operations.json')).json()
+    for (const op of operations) {
+      const key = (side) => (side.orientation + '-' + side.tensor).toLowerCase()
+      const id = key(op.domain) + '.' + key(op.codomain)
+      click('#vertices [data-point="' + id + '"]')
+      check(selected() === id && win.location.hash === '#operations=' + id, 'Select vertex')
+      check(
+        pressed(0) === op.domain.tensor &&
+          pressed(1) === op.domain.orientation &&
+          pressed(2) === op.codomain.orientation &&
+          pressed(3) === op.codomain.tensor,
+        'Sync controls',
+      )
+      check(
+        $('#opType').textContent === op.signature && $('#copyType').dataset.copy === op.signature,
+        'Signature',
+      )
+      check(($('#classLink button')?.dataset.go ?? null) === op.relatedClass, 'Catalogue link')
+    }
+    for (const [axis, value] of ['Product', 'Id', 'Id', 'Product'].entries())
+      click('#selectors [data-axis="' + axis + '"][data-value="' + value + '"]')
+    check(selected() === 'id-product.id-product', 'Independent selectors')
+    click('[data-projection=cube]')
+    await settle()
+    check(
+      labels().length === 8 &&
+        wires().length === 12 &&
+        labels().every((el) => el.dataset.layer === 'Product'),
+      'Product cube',
+    )
+    const corner = box($('#vertices [aria-pressed=true]'))
+    click('.layerKey [data-layer=Sum]')
+    const reduced = win.matchMedia('(prefers-reduced-motion: reduce)').matches
+    check($('#drawing').classList.contains('moving') === !reduced, 'Motion preference')
+    await settle()
+    check(
+      labels().length === 8 && wires().length === 12 && labels().every((el) => el.dataset.layer === 'Sum'),
+      'Sum cube',
+    )
+    check(
+      selected() === 'id-product.id-sum' &&
+        pressed(3) === 'Sum' &&
+        win.location.hash.endsWith('&projection=cube'),
+      'Fourth dimension',
+    )
+    const swapped = box($('#vertices [aria-pressed=true]'))
+    check(Math.abs(corner.left - swapped.left) < 1 && Math.abs(corner.top - swapped.top) < 1, 'Corner moved')
+    click('#selectors [data-axis="3"][data-value=Product]')
+    await settle()
+    click('#classLink button')
+    check(visible('#explore') && $('#details h1').textContent === 'Apply', 'Open class from operation')
     frame.remove()
   }
   let report = 'OK'
@@ -120,6 +201,7 @@
     for (const [w, h] of [
       [1440, 900],
       [1024, 768],
+      [660, 850],
       [390, 844],
       [320, 620],
     ])

@@ -1,0 +1,236 @@
+import { dimensions, vertices, edges, flip, projectSpace } from './space.js'
+
+const $ = (id) => document.getElementById(id)
+const tensor = (side) => (side.tensor === 'Product' ? '×' : '+')
+const variance = (op) => (op.variance === 'Covariant' ? '⁺' : '⁻')
+const arrow = (op, outside, inside) =>
+  op.direction === 'Lax' ? outside + ' → ' + inside : inside + ' → ' + outside
+
+function shorthand(op) {
+  return arrow(op, tensor(op.codomain), 'F' + variance(op) + '(' + tensor(op.domain) + ')')
+}
+
+function equation(op) {
+  const symbol = (side) => '<b>' + tensor(side) + '</b>'
+  return arrow(op, 'F a ' + symbol(op.codomain) + ' F b', 'F (a ' + symbol(op.domain) + ' b)')
+}
+
+function selector(axis) {
+  const [side, field, choices] = dimensions[axis]
+  return (
+    '<div class="choice" role="group" aria-label="' +
+    side +
+    ' ' +
+    field +
+    '">' +
+    choices
+      .map((choice) => '<button data-axis="' + axis + '" data-value="' + choice + '">' + choice + '</button>')
+      .join('') +
+    '</div>'
+  )
+}
+
+const reduced = matchMedia('(prefers-reduced-motion: reduce)')
+
+export function setupOperations(update, icon, highlight, openModal) {
+  const drawing = $('drawing')
+  const svg = $('skeleton')
+  let point, projection
+  let angle = 0,
+    nested = 1,
+    animation = 0
+
+  $('selectors').innerHTML =
+    '<span></span><span>Orientation</span><span>Tensor</span>' +
+    '<strong>Domain</strong>' +
+    selector(1) +
+    selector(0) +
+    '<strong>Codomain</strong>' +
+    selector(2) +
+    selector(3)
+
+  const lines = edges.map(({ a, b, axis }) => {
+    const line = document.createElementNS(svg.namespaceURI, 'line')
+    line.dataset.layer = axis === 3 ? 'bridge' : a.codomain.tensor
+    line.dataset.axis = axis
+    svg.append(line)
+    return line
+  })
+
+  const dots = new Map()
+  const nodes = new Map()
+  for (const op of vertices) {
+    const dot = document.createElementNS(svg.namespaceURI, 'circle')
+    dot.dataset.layer = op.codomain.tensor
+    svg.append(dot)
+    dots.set(op, dot)
+    const button = document.createElement('button')
+    button.dataset.point = op.id
+    button.dataset.layer = op.codomain.tensor
+    button.textContent = shorthand(op)
+    button.title = [op.relatedClass, op.variance, op.direction, op.signature].filter(Boolean).join(' · ')
+    button.setAttribute('aria-label', button.title)
+    button.onclick = () => select(op)
+    button.onmouseenter = button.onfocus = () => hover(op)
+    button.onmouseleave = button.onblur = () => hover(null)
+    $('vertices').append(button)
+    nodes.set(op, button)
+  }
+
+  function select(next) {
+    if (next !== point) update({ point: next })
+  }
+
+  const controls = [
+    ...$('operations').querySelectorAll('[data-axis][data-value],button[data-layer]:not([data-point])'),
+  ]
+  for (const button of controls) {
+    const axis = Number(button.dataset.axis ?? 3)
+    button.onclick = () => {
+      if (button.getAttribute('aria-pressed') !== 'true') select(flip(point, axis))
+    }
+    button.onmouseenter = button.onfocus = () =>
+      hover(button.getAttribute('aria-pressed') === 'true' ? null : flip(point, axis))
+    button.onmouseleave = button.onblur = () => hover(null)
+  }
+  const modes = [...$('operations').querySelectorAll('[data-projection]')]
+  for (const button of modes)
+    button.onclick = () => {
+      if (projection !== button.dataset.projection) update({ projection: button.dataset.projection })
+    }
+
+  function hover(hovered) {
+    const target = hovered ?? point
+    if (!target) return
+    let change
+    edges.forEach(({ a, b, axis }, i) => {
+      const adjacent = a === target || b === target
+      const connecting = hovered && adjacent && (a === point || b === point)
+      lines[i].classList.toggle('adjacent', adjacent)
+      lines[i].classList.toggle('connecting', !!connecting)
+      if (connecting && target !== point) {
+        const [side, field] = dimensions[axis]
+        change = side[0].toUpperCase() + side.slice(1) + ' ' + field + ' → ' + target[side][field]
+      }
+    })
+    $('edgeHint').textContent = change || (hovered ? hovered.signature : 'Each edge changes one setting.')
+  }
+
+  function paint() {
+    const w = drawing.clientWidth,
+      h = drawing.clientHeight
+    if (!w || !h) return
+    const width = Math.min((w - (w < 340 ? 74 : w < 520 ? 86 : 142)) / 2, h * 0.81, 510)
+    const height = Math.min((h - (w < 520 ? 46 : 86)) / 2, w * 0.54, 375)
+    const inTurn = Math.abs(Math.sin(angle))
+    const projected = new Map()
+    for (const { op, x, y, opacity } of projectSpace(angle, nested)) {
+      const button = nodes.get(op)
+      const px = w / 2 + x * width,
+        py = h / 2 + y * height
+      const visible = op.codomain.tensor === point.codomain.tensor
+      projected.set(op, { px, py, opacity })
+      button.hidden = !opacity
+      button.inert = projection === 'cube' && !visible
+      button.style.transform = 'translate(' + px + 'px,' + py + 'px) translate(-50%,-50%)'
+      const motion = Math.min(1, inTurn * 1.75)
+      button.style.opacity = opacity * (1 - motion)
+      const dot = dots.get(op)
+      dot.setAttribute('cx', px)
+      dot.setAttribute('cy', py)
+      dot.setAttribute('r', op === point ? 6 : 3.7)
+      dot.style.opacity = opacity * motion
+    }
+    edges.forEach(({ a, b }, i) => {
+      const u = projected.get(a),
+        v = projected.get(b),
+        line = lines[i]
+      line.setAttribute('x1', u.px)
+      line.setAttribute('y1', u.py)
+      line.setAttribute('x2', v.px)
+      line.setAttribute('y2', v.py)
+      line.style.opacity = Math.min(u.opacity, v.opacity)
+    })
+  }
+
+  function move(animate) {
+    cancelAnimationFrame(animation)
+    const endNested = projection === 'nested' ? 1 : 0
+    const endAngle = !endNested && point.codomain.tensor === 'Sum' ? Math.PI : 0
+    const startAngle = angle,
+      startNested = nested
+    const start = performance.now()
+    const duration = Math.abs(endAngle - startAngle) > 0.1 ? 850 : 300
+    function tick(time) {
+      const t = Math.min(1, Math.max(0, (time - start) / duration))
+      const progress = t * t * (3 - 2 * t)
+      angle = t === 1 ? endAngle : startAngle + (endAngle - startAngle) * progress
+      nested = t === 1 ? endNested : startNested + (endNested - startNested) * progress
+      paint()
+      if (t < 1) animation = requestAnimationFrame(tick)
+      else {
+        animation = 0
+        drawing.classList.remove('moving')
+      }
+    }
+    if (animate && !reduced.matches && (angle !== endAngle || nested !== endNested)) {
+      drawing.classList.add('moving')
+      animation = requestAnimationFrame(tick)
+    } else tick(start + duration)
+  }
+
+  new ResizeObserver(paint).observe(drawing)
+  reduced.addEventListener('change', () => {
+    if (point) move(false)
+  })
+  $('notation').onclick = () =>
+    openModal(
+      'info',
+      '<div class="modalTop">' +
+        icon('cube') +
+        '<h2>Reading the cubes</h2><button data-close class="iconBtn" aria-label="Close notation">' +
+        icon('close') +
+        '</button></div>' +
+        '<div class="modalBody"><p>Each vertex represents a binary operation shape. An edge changes one choice. It says nothing about superclass constraints or laws.</p>' +
+        '<h3>Two squares</h3><p>Domain chooses the tensor inside F. Codomain chooses the tensor between F a and F b. The symbols × and + stand for a pair and Either.</p>' +
+        '<p>Matching orientations give a covariant F⁺. Opposite orientations give a contravariant F⁻. Choosing Dual in the codomain reverses the arrow, from lax to oplax.</p>' +
+        '<h3>How to read a vertex</h3><p><code>× → F⁺(+)</code> means <code>(f a, f b) → f (Either a b)</code> for a covariant functor. Select the vertex for its full type.</p>' +
+        '<h3>Fourth dimension</h3><p>Horizontal edges change the domain tensor, vertical edges its orientation and depth edges the codomain orientation. Dashed edges switch the codomain tensor. In Single cube, switch Product and Sum to rotate between the two layers.</p></div>',
+    )
+
+  return function show(next, animate) {
+    point = next.point
+    projection = next.projection
+    $('operations').dataset.currentLayer = point.codomain.tensor
+    for (const button of controls) {
+      const [side, field] = dimensions[Number(button.dataset.axis ?? 3)]
+      button.setAttribute(
+        'aria-pressed',
+        point[side][field] === (button.dataset.value ?? button.dataset.layer),
+      )
+    }
+    for (const button of modes) button.setAttribute('aria-pressed', projection === button.dataset.projection)
+    let i = 0
+    for (const [v, button] of nodes) {
+      i++
+      button.setAttribute('aria-pressed', v === point)
+      if (v === point) $('position').textContent = String(i).padStart(2, '0') + ' / 16'
+    }
+    $('equation').innerHTML = equation(point)
+    $('traits').innerHTML =
+      '<span>F' + variance(point) + ' ' + point.variance + '</span><span>' + point.direction + '</span>'
+    $('opType').innerHTML = highlight(point.signature)
+    $('copyType').dataset.copy = point.signature
+    $('classLink').innerHTML = point.relatedClass
+      ? '<button class="outline" data-go="' +
+        point.relatedClass +
+        '">' +
+        icon('graph') +
+        'Explore ' +
+        point.relatedClass +
+        '</button>'
+      : '<span>Operation shape only. No class or laws assumed.</span>'
+    hover(null)
+    move(animate)
+  }
+}

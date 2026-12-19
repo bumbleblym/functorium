@@ -12,7 +12,18 @@ function exportData(...args) {
 }
 
 mkdirSync('dist', { recursive: true })
-for (const asset of ['index.html', 'style.css', 'mark.svg', 'app.js', 'graph.js', 'data.js', 'model.js']) {
+for (const asset of [
+  'index.html',
+  'style.css',
+  'mark.svg',
+  'app.js',
+  'graph.js',
+  'data.js',
+  'model.js',
+  'space.js',
+  'operations.js',
+  'operations.css',
+]) {
   copyFileSync('web/' + asset, 'dist/' + asset)
 }
 for (const notice of ['LICENSE', 'THIRD_PARTY_NOTICES.txt']) {
