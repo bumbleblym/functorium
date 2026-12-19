@@ -6,7 +6,7 @@ import Control.Monad (unless)
 import Data.Aeson (eitherDecode, encode, fromJSON, toJSON, Result (..))
 import Data.Either (isLeft)
 import qualified Data.Map.Strict as Map
-import Functorium
+import Functorium hiding (Contravariant)
 import qualified Data.Set as Set
 import Functorium.Operations
 
@@ -42,3 +42,15 @@ main = do
     let op = at Dual Product Dual Product in variance op == Covariant && direction op == Oplax
   check "related classes are explicit" $
     [c | op <- binaryOperations, Just c <- [relatedClass op]] == [Apply, Alt, Divise, Decide]
+  let chart = [Operational x y z w | x <- [Product,Sum], y <- [Covariant,Contravariant]
+                                   , z <- [Lax,Oplax], w <- [Product,Sum]]
+  check "categorical round trip" $ all (\op -> toCategorical (toOperational op) == op) binaryOperations
+  check "operational round trip" $ all (\o -> toOperational (toCategorical o) == o) chart
+  check "structural class names in categorical order" $
+    map className binaryOperations ==
+      [ "Apply","Alt","Divise","Decide","SumApply","SumAlt","SumDivise","SumDecide"
+      , "Undivise","Undecide","Unapply","Unalt","SumUndivise","SumUndecide","SumUnapply","SumUnalt" ]
+  check "operation names" $
+    map operationName binaryOperations ==
+      [ "apply","alt","divise","decide","sumApply","sumAlt","sumDivise","sumDecide"
+      , "undivise","undecide","unapply","unalt","sumUndivise","sumUndecide","sumUnapply","sumUnalt" ]

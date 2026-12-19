@@ -5,11 +5,14 @@
 module Functorium.Operations
   ( Orientation (..), Tensor (..), Side (..), Operation (..)
   , Variance (..), Direction (..)
+  , Operational (..), toOperational, toCategorical, className, operationName
   , binaryOperations, variance, direction, signature, relatedClass
   ) where
 
 import Data.Aeson (ToJSON (..), object, (.=))
+import Data.Char (toLower)
 import Data.Text (Text)
+import qualified Data.Text as T
 import Functorium.Model (ClassId (Apply, Alt, Divise, Decide))
 
 data Orientation = Id | Dual deriving (Eq, Ord, Show, Enum, Bounded)
@@ -18,7 +21,44 @@ data Side = Side Orientation Tensor deriving (Eq, Ord, Show)
 data Operation = Operation { domain :: Side, codomain :: Side }
   deriving (Eq, Ord, Show)
 data Variance = Covariant | Contravariant deriving (Eq, Ord, Show)
-data Direction = Lax | Oplax deriving (Eq, Show)
+data Direction = Lax | Oplax deriving (Eq, Ord, Show)
+
+-- | The operational chart, in X, Y, Z, W order. 'Operation' remains
+-- the identity, independently of the chart being displayed.
+data Operational = Operational Tensor Variance Direction Tensor
+  deriving (Eq, Ord, Show)
+
+toOperational :: Operation -> Operational
+toOperational op@(Operation (Side _ x) (Side _ w)) =
+  Operational x (variance op) (direction op) w
+
+toCategorical :: Operational -> Operation
+toCategorical (Operational x y z w) = Operation (Side c x) (Side d w)
+  where
+    d = case z of Lax -> Id; Oplax -> Dual
+    c = case (y,d) of
+      (Covariant,_) -> d
+      (Contravariant,Id) -> Dual
+      (Contravariant,Dual) -> Id
+
+lowerHead :: Text -> Text
+lowerHead s = maybe s (\(h,t) -> T.cons (toLower h) t) (T.uncons s)
+
+-- | These are structural names. Only 'relatedClass' claims provenance.
+className :: Operation -> Text
+className op = prefix <> directed
+  where
+    Operational x y z w = toOperational op
+    prefix = case w of Product -> ""; Sum -> "Sum"
+    directed = case z of Lax -> root; Oplax -> "Un" <> lowerHead root
+    root = case (y,x) of
+      (Covariant,Product) -> "Apply"
+      (Covariant,Sum) -> "Alt"
+      (Contravariant,Product) -> "Divise"
+      (Contravariant,Sum) -> "Decide"
+
+operationName :: Operation -> Text
+operationName = lowerHead . className
 
 -- | Codomain rows, domain columns. Neither order nor labels identify a point.
 binaryOperations :: [Operation]
@@ -68,6 +108,8 @@ instance ToJSON Operation where
     , "codomain" .= codomain op
     , "variance" .= show (variance op)
     , "direction" .= show (direction op)
+    , "className" .= className op
+    , "operationName" .= operationName op
     , "signature" .= signature op
     , "relatedClass" .= relatedClass op
     ]
