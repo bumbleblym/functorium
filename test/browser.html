@@ -213,6 +213,34 @@
         labels().every((el) => el.dataset.layer === 'Product'),
       'Product cube',
     )
+    const corners = labels(),
+      strokes = wires()
+    const checkCube = () => {
+      check(labels().length === 8 && wires().length === 12, 'Single cube throughout eversion')
+      check(
+        corners.every((el) => !el.hidden && Number(el.style.opacity) === 1),
+        'Persistent upright labels',
+      )
+      const degrees = new Map()
+      for (const line of strokes) {
+        check(Number(line.style.opacity) === 1, 'Persistent wire')
+        for (const end of ['1', '2']) {
+          const key = [line.getAttribute('x' + end), line.getAttribute('y' + end)].join()
+          degrees.set(key, (degrees.get(key) ?? 0) + 1)
+        }
+      }
+      check(degrees.size === 8 && [...degrees.values()].every((n) => n === 3), 'Attached connectors')
+      for (const [i, el] of corners.entries()) {
+        const r = box(el)
+        for (const other of corners.slice(i + 1)) {
+          const q = box(other)
+          check(
+            r.right <= q.left || q.right <= r.left || r.bottom <= q.top || q.bottom <= r.top,
+            'Readable turning labels',
+          )
+        }
+      }
+    }
     const corner = box($('#vertices [aria-pressed=true]'))
     click('#selectors [data-axis="2"][data-value=Oplax]')
     check($('#structureName').textContent === 'Unapply', 'Operational adjacency')
@@ -230,8 +258,10 @@
     const reduced = win.matchMedia('(prefers-reduced-motion: reduce)').matches
     check($('#drawing').classList.contains('moving') === !reduced, 'Motion preference')
     if (!reduced) {
-      await new Promise((resolve) => setTimeout(resolve, 390))
-      check(labels().length === 8 && wires().length === 12, 'Only one cube during eversion')
+      for (const delay of [200, 350, 270]) {
+        await new Promise((resolve) => setTimeout(resolve, delay))
+        checkCube()
+      }
     }
     await settle()
     check(
@@ -244,6 +274,7 @@
         win.location.hash.endsWith('&projection=cube'),
       'Fourth dimension',
     )
+    checkCube()
     const swapped = box($('#vertices [aria-pressed=true]'))
     check(
       Math.abs(corner.left + corner.width / 2 - swapped.left - swapped.width / 2) < 1 &&

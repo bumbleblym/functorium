@@ -334,9 +334,9 @@ export function setupEdges(svg, lines, nodes, update, highlight) {
   panel.onchange = (e) => {
     if (e.target.id === 'compareWith') choose(pairFor(state.edge.a, byId.get(e.target.value)))
   }
-  function show(next) {
+  function show(next, wires) {
     state = next
-    edges = charts[state.system].edges
+    edges = wires
     closeMenu()
     edges.forEach(({ pair, axis }, i) => {
       hits[i].dataset.edge = pair.id

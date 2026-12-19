@@ -31,13 +31,16 @@ export function makeLights(svg, nodes, inspector) {
       }
     })
   }
-  function draw(frame, route, time) {
+  function draw(frame, route, time, chart) {
     if (!route) return
+    const powers = new Map()
     for (const [op, step] of route.steps) {
       const power = Math.max(0, 1 - Math.abs(time - step) * 2.5)
-      nodes.get(op).style.setProperty('--power', power)
+      const corner = frame.get(op).opacity ? op : chart.flip(op, 3)
+      powers.set(corner, Math.max(power, powers.get(corner) ?? 0))
       if (step === route.waves.length) inspector.style.setProperty('--arrival', power)
     }
+    for (const [corner, power] of powers) nodes.get(corner).style.setProperty('--power', power)
     for (const { index, from, to, el, head, trail } of paths) {
       const t = time - index
       el.style.display = t < 0 || t > 1.25 ? 'none' : ''

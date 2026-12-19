@@ -38,7 +38,13 @@ function chart(system, y, z) {
     const edge = edges.find((e) => e.axis === i && (e.a === op || e.b === op))
     return edge.a === op ? edge.b : edge.a
   }
-  return { axes, coordinates, flip, edges }
+  // The same physical wire and hit target serve both codomain tensors.
+  const oppositeEdges = edges.map(({ a, b, axis }) => {
+    const from = flip(a, 3),
+      to = flip(b, 3)
+    return { a: from, b: to, axis, pair: pairFor(from, to) }
+  })
+  return { axes, coordinates, flip, edges, oppositeEdges }
 }
 
 export const charts = {
@@ -58,30 +64,60 @@ export function viewportRadius(width, height, zoom) {
   return Math.max(1, Math.min(width / 2 - margin, height / 2 - 26)) * zoom
 }
 
-// Rotate XYZ into view space first. A half-turn in view-depth/W then
-// exchanges slices without moving a corner on either screen axis at rest.
-export function projectSpace(angle, nested, coordinates = charts.operational.coordinates, pose = resetPose) {
-  // A single XYZ cube starts at W = 0. During a half-turn the front
-  // and back pass through the same depth and exchange order. Both layer
-  // identities ride the same trajectory, with one visible at a time.
-  const s = Math.sin(angle),
-    c = Math.cos(angle)
-  const active = angle < Math.PI / 2 ? -1 : 1
+// Keep the same pair of faces throughout a turn, even if the user orbits.
+// The best-facing normal starts within acos(1/√3) of the line of sight.
+const basis = (axis, side) => [0, 1, 2].map((i) => (i === axis ? side : 0))
+export function viewingAxis(pose) {
+  const depths = [0, 1, 2].map((i) => rotate(pose, basis(i, 1))[2])
+  const axis = depths.map(Math.abs).indexOf(Math.max(...depths.map(Math.abs)))
+  return { axis, sign: Math.sign(depths[axis]) }
+}
+
+// In a frame spanning the two square faces, q is their signed separation
+// in half-edges. Flatten the tilt as they meet, then reflect it. At q = -1
+// only depth has changed sign, even for oblique views.
+function eversion(pose, { axis, sign }, q) {
+  const [nx, ny, nz] = rotate(pose, basis(axis, sign))
+  const r = Math.hypot(nx, ny)
+  const ex = r ? nx / r : 1,
+    ey = r ? ny / r : 0
+  const tilt = Math.atan2(r, nz) * q
+  const sin = Math.sin(tilt),
+    cos = Math.cos(tilt)
+  const bulge = 1 - q * q
+  return ([x, y, z], coords) => {
+    if (Math.abs(q) === 1) return [x, y, z * q]
+    const side = sign * coords[axis]
+    // Tangent coordinates in the original face. A small counter-twist
+    // gives the connectors visible through-motion even when viewed end-on.
+    const u = (x * ex + y * ey) * nz - z * r
+    const v = y * ex - x * ey
+    const twist = (side > 0 ? 0.46 : -0.12) * q * bulge
+    const scale = 1 + (side > 0 ? -0.54 : 0.18) * bulge
+    const a = scale * (u * Math.cos(twist) - v * Math.sin(twist))
+    const b = scale * (u * Math.sin(twist) + v * Math.cos(twist))
+    const along = side * q * sin + a * cos
+    return [along * ex - b * ey, along * ey + b * ex, side * q * cos - a * sin]
+  }
+}
+
+export function projectSpace(
+  angle,
+  nested,
+  coordinates = charts.operational.coordinates,
+  pose = resetPose,
+  axis = viewingAxis(pose),
+  active = angle === Math.PI ? 1 : -1,
+) {
+  const deform = eversion(pose, axis, 1 - (2 * angle) / Math.PI)
   return vertices.map((op) => {
-    const [a, b, d, w] = coordinates.get(op)
-    const [x, y, z] = rotate(pose, [a, b, d])
-    const depth = z * c,
-      fourth = z * s
-    const perspective = 1 / (1 - 0.2 * fourth)
-    const overview = 0.61 / (1 + 0.39 * w)
-    const scale = perspective * (1 - nested) + overview * nested
-    return {
-      op,
-      x: (x * scale) / Math.sqrt(3),
-      y: (y * scale) / Math.sqrt(3),
-      depth: depth * perspective * (1 - nested) + z * overview * nested,
-      opacity: w === active ? 1 : nested,
-    }
+    const coords = coordinates.get(op),
+      w = coords[3]
+    const xyz = rotate(pose, coords.slice(0, 3))
+    const [x, y, depth] = deform(xyz, coords).map(
+      (v, i) => v * (1 - nested) + xyz[i] * nested * (w < 0 ? 1 : 0.61 / 1.39),
+    )
+    return { op, x: x / Math.sqrt(3), y: y / Math.sqrt(3), depth, opacity: w === active ? 1 : nested }
   })
 }
 

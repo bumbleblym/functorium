@@ -29,9 +29,62 @@ export function interpolate(a, b, t) {
 }
 
 const clamp = (n, lo, hi) => Math.max(lo, Math.min(n, hi))
+// A projected corner may travel straight through another label. Keep the
+// previous separation direction while the two rectangles pass each other.
+// Split corrections evenly, leaving the wire positions untouched.
+function separateLabels(points, w, h, previous) {
+  const visible = points.filter((p) => p.opacity)
+  const clampLabels = () => {
+    for (const p of visible) {
+      p.x = clamp(p.x, p.width / 2 + 2, w - p.width / 2 - 2)
+      p.y = clamp(p.y, p.height / 2 + 2, h - p.height / 2 - 2)
+    }
+  }
+  for (const p of visible) {
+    const last = previous.get(p.button)
+    if (!last) continue
+    const distance = Math.hypot(last.x - p.px, last.y - p.py)
+    const speed = 6 + 1.6 * Math.hypot(last.px - p.px, last.py - p.py)
+    if (distance > speed) {
+      p.x = last.x + ((p.px - last.x) * speed) / distance
+      p.y = last.y + ((p.py - last.y) * speed) / distance
+    }
+  }
+  for (let pass = 0; pass < 16; pass++) {
+    clampLabels()
+    let done = true
+    for (let i = 0; i < visible.length; i++)
+      for (let j = 0; j < i; j++) {
+        const p = visible[i],
+          q = visible[j]
+        const dx = p.x - q.x,
+          dy = p.y - q.y
+        const x = (p.width + q.width) / 2 + 5 - Math.abs(dx)
+        const y = (p.height + q.height) / 2 + 5 - Math.abs(dy)
+        if (x < 0.1 || y < 0.1) continue
+        done = false
+        const axis = x < y ? 'x' : 'y'
+        const move = (Math.sign(p[axis] - q[axis] || 1) * Math.min(x, y)) / 2
+        // When the anchors cross, slide around the obstacle rather than
+        // remaining pinned on the wrong side of its label.
+        if (!pass && (p['p' + axis] - q['p' + axis]) * move < 0) {
+          const tangent = axis === 'x' ? 'y' : 'x'
+          const slide = Math.sign(p[tangent] - q[tangent] || 1) * Math.min(12, (axis === 'x' ? y : x) / 2)
+          p[tangent] += slide
+          q[tangent] -= slide
+        }
+        p[axis] += move
+        q[axis] -= move
+      }
+    if (done) return true
+  }
+  return false
+}
+
 // Greedily reserve a rectangle for each visible label, closest points first.
 // Displaced labels get a leader to their actual vertex. Never move wire geometry.
-export function placeLabels(points, w, h) {
+export function placeLabels(points, w, h, previous) {
+  if (previous && separateLabels(points, w, h, previous)) return
   const placed = []
   const visible = points.filter((p) => p.opacity > 0).sort((a, b) => b.depth - a.depth)
   for (const p of visible) {

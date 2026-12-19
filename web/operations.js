@@ -8,6 +8,7 @@ import {
   vertices,
   projectSpace,
   viewportRadius,
+  viewingAxis,
   shortestWaves,
   interpolateChart,
 } from './space.js'
@@ -35,7 +36,7 @@ const reduced = matchMedia('(prefers-reduced-motion: reduce)')
 export function setupOperations(update, icon, highlight, openModal) {
   const drawing = $('drawing')
   const svg = $('skeleton')
-  let point, projection, system, chart, controls
+  let point, projection, system, chart, controls, wires, turnAxis
   let angle = 0,
     nested = 0,
     animation = 0
@@ -47,37 +48,47 @@ export function setupOperations(update, icon, highlight, openModal) {
   })
 
   const camera = setupCamera(drawing, paint, reduced)
+  // Bind operation identities to persistent corner slots. A W change
+  // relabels the existing cube in place before its geometry starts moving.
+  let reversed = false
   const leaders = new Map()
   const dots = new Map()
   const nodes = new Map()
-  for (const op of vertices) {
+  const slots = vertices.map((key) => {
     const leader = document.createElementNS(svg.namespaceURI, 'path')
     leader.classList.add('leader')
     svg.append(leader)
-    leaders.set(op, leader)
     const dot = document.createElementNS(svg.namespaceURI, 'circle')
-    dot.dataset.layer = op.codomain.tensor
     svg.append(dot)
-    dots.set(op, dot)
     const button = document.createElement('button')
-    button.dataset.point = op.id
-    button.dataset.layer = op.codomain.tensor
-    button.textContent = op.className
-    button.title = [
-      op.className,
-      op.relatedClass ? 'Haskell class' : 'Proposed',
-      op.variance,
-      op.direction,
-      op.signature,
-    ]
-      .filter(Boolean)
-      .join(' · ')
-    button.setAttribute('aria-label', button.title)
-    button.onclick = () => select(op)
-    button.onmouseenter = button.onfocus = () => hover(op)
-    button.onmouseleave = button.onblur = () => hover(null)
     $('vertices').append(button)
-    nodes.set(op, button)
+    return { key, leader, dot, button }
+  })
+
+  function bindSlots() {
+    for (const { key, leader, dot, button } of slots) {
+      const op = reversed ? chart.flip(key, 3) : key
+      nodes.set(op, button)
+      leaders.set(op, leader)
+      dots.set(op, dot)
+      dot.dataset.layer = op.codomain.tensor
+      button.dataset.point = op.id
+      button.dataset.layer = op.codomain.tensor
+      button.textContent = op.className
+      button.title = [
+        op.className,
+        op.relatedClass ? 'Haskell class' : 'Proposed',
+        op.variance,
+        op.direction,
+        op.signature,
+      ]
+        .filter(Boolean)
+        .join(' · ')
+      button.setAttribute('aria-label', button.title)
+      button.onclick = () => select(op)
+      button.onmouseenter = button.onfocus = () => hover(op)
+      button.onmouseleave = button.onblur = () => hover(null)
+    }
   }
 
   const edgeView = setupEdges(svg, lines, nodes, update, highlight)
@@ -105,11 +116,6 @@ export function setupOperations(update, icon, highlight, openModal) {
     system = name
     chart = charts[name]
     for (const button of systems) button.setAttribute('aria-pressed', button.dataset.system === system)
-    chart.edges.forEach(({ a, axis }, i) => {
-      lines[i].dataset.layer = axis === 3 ? 'bridge' : a.codomain.tensor
-      lines[i].dataset.axis = axis
-      lines[i].dataset.dim = axis
-    })
     $('selectors').innerHTML = [1, 0, 2, 3].map((i) => selector(chart.axes, i)).join('')
     controls = [...$('selectors').querySelectorAll('button')]
     for (const button of controls) {
@@ -132,7 +138,7 @@ export function setupOperations(update, icon, highlight, openModal) {
     const target = hovered ?? point
     if (!target) return
     let change
-    chart.edges.forEach(({ a, b, axis }, i) => {
+    wires.forEach(({ a, b, axis }, i) => {
       const adjacent = a === target || b === target
       const connecting = hovered && adjacent && (a === point || b === point)
       lines[i].classList.toggle('adjacent', adjacent)
@@ -145,42 +151,58 @@ export function setupOperations(update, icon, highlight, openModal) {
     $('edgeHint').textContent = change || (hovered ? hovered.signature : 'Each edge changes one setting.')
   }
 
+  const previousLabels = new Map()
   function paint() {
     const w = drawing.clientWidth,
       h = drawing.clientHeight
-    if (!w || !h) return
+    if (!w || !h || !point) return
     const radius = viewportRadius(w, h, camera.zoom)
-    const inTurn = Math.abs(Math.sin(angle)) * (1 - nested)
-    const frame = projectSpace(angle, nested, interpolateChart(basis), camera.pose)
+    drawing.style.setProperty('--sum-weight', (100 * angle) / Math.PI + '%')
+    drawing.classList.toggle('turning', nested === 0 && angle > 0 && angle < Math.PI)
+    const frame = projectSpace(
+      angle,
+      nested,
+      interpolateChart(basis),
+      camera.pose,
+      turnAxis,
+      chart.coordinates.get(point)[3],
+    )
     for (const v of frame) {
       const button = nodes.get(v.op)
       button.hidden = !v.opacity
-      button.inert = projection === 'cube' && (!v.opacity || inTurn > 0.55)
     }
     const projected = new Map()
     for (const v of frame) {
       const button = nodes.get(v.op)
       const px = w / 2 + v.x * radius,
         py = h / 2 + v.y * radius
-      Object.assign(v, { px, py, x: px, y: py, width: button.offsetWidth, height: button.offsetHeight })
+      Object.assign(v, {
+        button,
+        px,
+        py,
+        x: px,
+        y: py,
+        width: button.offsetWidth,
+        height: button.offsetHeight,
+      })
       projected.set(v.op, v)
     }
-    placeLabels(frame, w, h)
-    const motion = Math.min(1, inTurn * 1.45)
+    placeLabels(frame, w, h, !nested && angle > 0 && angle < Math.PI ? previousLabels : null)
+    for (const v of frame) if (v.opacity) previousLabels.set(v.button, v)
     for (const { op, x, y, depth, opacity, px, py } of frame) {
       const button = nodes.get(op),
         dot = dots.get(op),
         leader = leaders.get(op)
       const displaced = Math.hypot(x - px, y - py) > 2
       button.style.transform = 'translate(' + x + 'px,' + y + 'px) translate(-50%,-50%)'
-      button.style.opacity = opacity * (1 - motion)
+      button.style.opacity = opacity
       button.style.zIndex = op === point ? 100 : Math.round(30 + 10 * depth)
       dot.setAttribute('cx', px)
       dot.setAttribute('cy', py)
       dot.setAttribute('r', op === point ? 5 : 3)
-      dot.style.opacity = opacity * (displaced ? 1 : motion)
+      dot.style.opacity = displaced ? opacity : 0
       leader.setAttribute('d', 'M' + px + ',' + py + 'L' + x + ',' + y)
-      leader.style.opacity = displaced ? opacity * (1 - motion) : 0
+      leader.style.opacity = displaced ? opacity : 0
     }
     const oldOpacity = system === 'operational' ? basis : 1 - basis
     charts[otherChart(system)].edges
@@ -191,10 +213,12 @@ export function setupOperations(update, icon, highlight, openModal) {
         fading[i].setAttribute('d', 'M' + u.px + ',' + u.py + 'L' + v.px + ',' + v.py)
         fading[i].style.opacity = oldOpacity * Math.min(u.opacity, v.opacity)
       })
-    chart.edges.forEach(({ a, b, axis }, i) => {
+    wires.forEach(({ a, b, axis }, i) => {
       const u = projected.get(a),
         v = projected.get(b),
         line = lines[i]
+      // Keep all twelve strokes opaque. Near edges carry more colour.
+      line.style.setProperty('--depth', (u.depth + v.depth) / 2)
       line.setAttribute('x1', u.px)
       line.setAttribute('y1', u.py)
       line.setAttribute('x2', v.px)
@@ -202,7 +226,7 @@ export function setupOperations(update, icon, highlight, openModal) {
       line.style.opacity = Math.min(u.opacity, v.opacity) * (axis === 2 ? 1 - oldOpacity : 1)
     })
     edgeView.paint(projected)
-    lights.draw(projected, route, waveTime)
+    lights.draw(projected, route, waveTime, chart)
   }
 
   function move(animate, previous) {
@@ -219,10 +243,11 @@ export function setupOperations(update, icon, highlight, openModal) {
     const endAngle = point.codomain.tensor === 'Sum' ? Math.PI : 0
     const startAngle = angle,
       startNested = nested
+    if (angle === 0 || angle === Math.PI) turnAxis = viewingAxis(camera.pose)
     const start = performance.now()
     const count = route?.waves.length ?? 0
     const duration = Math.max(
-      !endNested && Math.abs(endAngle - startAngle) > 0.1 ? 850 : 300,
+      !endNested ? Math.max(300, (1100 * Math.abs(endAngle - startAngle)) / Math.PI) : 300,
       beginBasis === endBasis ? 0 : 520,
       count ? 300 + count * 215 : 0,
     )
@@ -248,7 +273,7 @@ export function setupOperations(update, icon, highlight, openModal) {
       (angle !== endAngle || nested !== endNested || beginBasis !== endBasis || route)
     ) {
       drawing.classList.add('moving')
-      animation = requestAnimationFrame(tick)
+      tick(start)
     } else tick(start + duration)
   }
 
@@ -270,13 +295,24 @@ export function setupOperations(update, icon, highlight, openModal) {
         '<h3>Two squares</h3><p>Domain chooses the tensor inside F. Codomain chooses the tensor between F a and F b. The symbols × and + stand for a pair and Either.</p>' +
         '<p>Matching orientations give a covariant F⁺. Opposite orientations give a contravariant F⁻. Choosing Dual in the codomain reverses the arrow, from lax to oplax.</p>' +
         '<h3>Reading the names</h3><p>Apply and Alt are covariant. Divise and Decide are contravariant. The second in each pair uses a sum inside F. Sum as a prefix selects a sum outside F. Un reverses the arrow and implies no inverse, section or retraction laws. Only the four unprefixed names refer to existing classes here.</p>' +
-        '<h3>Two coordinate systems</h3><p>Operational keeps variance fixed when you reverse the arrow. Categorical keeps domain orientation fixed instead. Both use the same operation identities. Dashed edges switch the codomain tensor. In Single cube, change that tensor to rotate between layers.</p></div>',
+        '<h3>Two coordinate systems</h3><p>Operational keeps variance fixed when you reverse the arrow. Categorical keeps domain orientation fixed instead. Both use the same operation identities. Dashed edges switch the codomain tensor. In Single cube, change that tensor to turn the cube inside out.</p></div>',
     )
 
   return function show(next, animate) {
     if (next.system !== system) setChart(next.system)
     const previous = point
     point = next.point
+    if (!previous || previous.codomain.tensor !== point.codomain.tensor) {
+      if (previous && projection === 'cube' && next.projection === 'cube' && nested === 0)
+        reversed = !reversed
+      bindSlots()
+    }
+    wires = reversed ? chart.oppositeEdges : chart.edges
+    wires.forEach(({ a, axis }, i) => {
+      lines[i].dataset.layer = axis === 3 ? 'bridge' : a.codomain.tensor
+      lines[i].dataset.axis = axis
+      lines[i].dataset.dim = axis
+    })
     camera.legend(chart.axes, point)
     projection = next.projection
     $('operations').dataset.currentLayer = point.codomain.tensor
@@ -320,7 +356,7 @@ export function setupOperations(update, icon, highlight, openModal) {
         '</button>'
       : '<span>Proposed structural name. No class or laws assumed.</span>'
     hover(null)
-    edgeView.show(next)
+    edgeView.show(next, wires)
     move(animate, next.edge ? null : previous)
   }
 }

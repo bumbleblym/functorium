@@ -216,11 +216,17 @@
 #selectors .choice button[aria-pressed=true] {
  color:var(--axis);background:color-mix(in srgb,var(--axis) 15%,var(--code))
 }
-#skeleton line[data-dim] {stroke:color-mix(in srgb,var(--axis) 55%,var(--bg))}
-#skeleton line.adjacent {stroke:var(--axis)}
+#skeleton line[data-dim] {
+ stroke:color-mix(in srgb,var(--axis) calc(63% + 18% * var(--depth)),var(--bg));
+ stroke-width:calc(1.8px + .4px * var(--depth))
+}
+#skeleton line.adjacent {stroke:var(--axis);stroke-width:calc(2.45px + .35px * var(--depth))}
 #skeleton line.connecting {stroke:var(--axis);filter:drop-shadow(0 0 3px var(--axis))}
 #skeleton .leader {stroke:var(--mid);stroke-width:1;pointer-events:none}
 #drawing {touch-action:none;cursor:grab;overflow:hidden;border-radius:6px}
+#drawing.turning :is(#vertices button, #skeleton circle[data-layer]) {
+ --layer:color-mix(in srgb,var(--sum) var(--sum-weight),var(--product))
+}
 #drawing:active {cursor:grabbing}
 #vertices {pointer-events:none}
 #vertices button {pointer-events:auto}

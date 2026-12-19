@@ -48,18 +48,29 @@ These 32 edges encode changes in the controls. They belong only to Operations.
 | z | Codomain orientation | Depth |
 | w | Codomain tensor | Product or Sum layer |
 
-[camera.js](web/camera.js) owns the unit quaternion and zoom. It rotates
-XYZ before the view-depth/W half-turn. A single cube at W = 0 rotates
-through depth zero, reversing front and back. The active identities change
-at the midpoint. Perspective projects the moving corners, keeping just
-eight visible throughout. Opposite layers line up in screen
-space at the two endpoints, even after orbiting. Upright labels are placed
-in depth order with leader lines to resolve coincident positions. Camera
+[camera.js](web/camera.js) owns the unit quaternion and zoom. Camera
 pose and zoom are independent of application state and shared URLs.
-Both screen axes use the same scale. At rest, the outer cube has a fixed
-circumsphere of radius √3 in model units. A resize reserves that radius
-around the viewport centre, with room for labels. Orbiting never refits
-the silhouette or changes the scale set by the user.
+Both screen axes use the same orthographic scale. A cube with half-edge
+one has a circumsphere of radius √3. A resize reserves that radius around
+the viewport centre, with room for labels. Orbiting never refits the
+silhouette or changes the scale set by the user.
+
+For a single-cube eversion, [space.js](web/space.js) locks the pair of
+faces most nearly perpendicular to the viewing direction. The signed
+half-separation q runs from +1 to −1 for Product to Sum. Face tilt follows
+q and the two half-edges become 1 − 0.54(1 − q²) and 1 + 0.18(1 − q²).
+At q = 0 the squares are coplanar and concentric. A slight opposing twist
+makes the passage visible even end-on. The larger face still fits inside
+the original sphere because q² + 2(1 + 0.18(1 − q²))² ≤ 3. The endpoints
+differ only by reflection in the screen plane. Going back retraces the
+same curve. A new selection starts from the current parameter.
+
+The renderer binds the selected layer's names and comparisons to the
+same eight buttons and twelve wires at the start of the change. Edge
+hit areas, lights and label leaders use those projected corner positions.
+Stroke weight and contrast convey depth. Labels slide apart in screen
+space and use leader lines when displaced. The nested overview retains
+two independently selectable sets of corners.
 
 The operational and categorical charts exchange Y on the oplax face.
 During the transition, Y travels along a small arc and the eight changed
