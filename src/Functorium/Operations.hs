@@ -6,6 +6,8 @@ module Functorium.Operations
   ( Orientation (..), Tensor (..), Side (..), Operation (..)
   , Variance (..), Direction (..)
   , Operational (..), toOperational, toCategorical, className, operationName
+  , Variable (..), Structure (..), Signature (..)
+  , binarySignature, nullarySignature, renderSignature, unitName
   , binaryOperations, variance, direction, signature, relatedClass
   ) where
 
@@ -74,20 +76,48 @@ direction :: Operation -> Direction
 direction (Operation _ (Side Id _)) = Lax
 direction (Operation _ (Side Dual _)) = Oplax
 
--- | Render the arrow in the underlying Haskell category. Domain chooses
--- the tensor inside f. Codomain chooses the tensor between f a and f b.
-signature :: Operation -> Text
-signature op@(Operation (Side _ inner) (Side _ outer)) =
-  case direction op of
-    Lax -> separate <> " -> " <> together
-    Oplax -> together <> " -> " <> separate
+-- | Structural vocabulary, independent of the Haskell pretty-printer.
+data Variable = A | B deriving (Eq, Show)
+data Structure = Var Variable | F Structure | Combine Tensor Structure Structure | Unit Tensor
+  deriving (Eq, Show)
+data Signature = Signature Structure Structure deriving (Eq, Show)
+
+direct :: Operation -> Structure -> Structure -> Signature
+direct op = case direction op of Lax -> Signature; Oplax -> flip Signature
+
+binarySignature, nullarySignature :: Operation -> Signature
+binarySignature op@(Operation (Side _ c) (Side _ d)) =
+  direct op (Combine d (F (Var A)) (F (Var B))) (F (Combine c (Var A) (Var B)))
+nullarySignature op@(Operation (Side _ c) (Side _ d)) = direct op (Unit d) (F (Unit c))
+
+unitName :: Operation -> Text
+unitName op = case w of
+  Product -> lowerHead base
+  Sum -> "sum" <> base
   where
-    separate = case outer of
-      Product -> "(f a, f b)"
-      Sum -> "Either (f a) (f b)"
-    together = case inner of
-      Product -> "f (a, b)"
-      Sum -> "f (Either a b)"
+    Operational x _ z w = toOperational op
+    base = case (x,z) of
+      (Product,Lax) -> "One"
+      (Sum,Lax) -> "Zero"
+      (Product,Oplax) -> "Unone"
+      (Sum,Oplax) -> "Unzero"
+
+renderSignature :: Signature -> Text
+renderSignature (Signature input output) = render input <> " -> " <> render output
+  where
+    render (Var A) = "a"
+    render (Var B) = "b"
+    render (Unit Product) = "()"
+    render (Unit Sum) = "Void"
+    render (F x) = "f " <> arg x
+    render (Combine Product x y) = "(" <> render x <> ", " <> render y <> ")"
+    render (Combine Sum x y) = "Either " <> arg x <> " " <> arg y
+    arg x@(F _) = "(" <> render x <> ")"
+    arg x@(Combine Sum _ _) = "(" <> render x <> ")"
+    arg x = render x
+
+signature :: Operation -> Text
+signature = renderSignature . binarySignature
 
 -- | Explicit links to related operations in the class catalogue.
 relatedClass :: Operation -> Maybe ClassId
@@ -111,5 +141,7 @@ instance ToJSON Operation where
     , "className" .= className op
     , "operationName" .= operationName op
     , "signature" .= signature op
+    , "unitName" .= unitName op
+    , "unitSignature" .= renderSignature (nullarySignature op)
     , "relatedClass" .= relatedClass op
     ]

@@ -54,3 +54,16 @@ main = do
     map operationName binaryOperations ==
       [ "apply","alt","divise","decide","sumApply","sumAlt","sumDivise","sumDecide"
       , "undivise","undecide","unapply","unalt","sumUndivise","sumUndecide","sumUnapply","sumUnalt" ]
+  check "each direction reverses both typed signatures" $
+    and [let f = toCategorical (Operational x y Lax w)
+             g = toCategorical (Operational x y Oplax w)
+             rev (Signature a b) = Signature b a
+         in rev (sig f) == sig g
+        | x <- [Product,Sum], y <- [Covariant,Contravariant], w <- [Product,Sum]
+        , sig <- [binarySignature,nullarySignature]]
+  check "unit arrows" $
+    map (renderSignature . nullarySignature) binaryOperations ==
+      [ "() -> f ()","() -> f Void","() -> f ()","() -> f Void"
+      , "Void -> f ()","Void -> f Void","Void -> f ()","Void -> f Void"
+      , "f () -> ()","f Void -> ()","f () -> ()","f Void -> ()"
+      , "f () -> Void","f Void -> Void","f () -> Void","f Void -> Void" ]
