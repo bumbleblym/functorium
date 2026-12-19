@@ -186,7 +186,14 @@
         tips.length === 6 && tips.every((b, i) => b.textContent === expected[i]),
         'Mathematical axis names',
       )
-      const toolbar = box($('.spaceToolbar'))
+      const toolbar = box($('#gizmo'))
+      const canvas = box($('#drawing'))
+      check(
+        Math.abs(toolbar.right - canvas.right) < 1 && toolbar.bottom <= canvas.top,
+        'Gizmo anchored at upper right',
+      )
+      const controls = box($('.spaceToolbar'))
+      check(controls.right <= toolbar.left || controls.top >= canvas.bottom, 'Gizmo clear of controls')
       const rects = tips.map(box)
       for (const [i, r] of rects.entries()) {
         check(
