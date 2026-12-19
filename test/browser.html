@@ -123,6 +123,9 @@
         await new Promise((resolve) => win.requestAnimationFrame(resolve))
     }
     check(visible('#operations') && !visible('#explore'), 'Operations view')
+    check(labels().length === 8 && wires().length === 12, 'Single cube landing')
+    click('[data-projection=nested]')
+    await settle()
     check(labels().length === 16 && wires().length === 32, 'Nested cubes')
     check(selected() === 'id-product.id-product' && pressed(3) === 'Product', 'Product by default')
     for (const sel of ['.top', '.spaceToolbar', '#selectors', '#square', '#space']) {
@@ -162,7 +165,10 @@
       const key = (side) => (side.orientation + '-' + side.tensor).toLowerCase()
       const id = key(op.domain) + '.' + key(op.codomain)
       click('#vertices [data-point="' + id + '"]')
-      check(selected() === id && win.location.hash === '#operations=' + id, 'Select vertex')
+      check(
+        selected() === id && win.location.hash === '#operations=' + id + '&projection=nested',
+        'Select vertex',
+      )
       check(
         pressed(0) === op.domain.tensor &&
           pressed(1) === op.variance &&
@@ -208,6 +214,10 @@
     click('#selectors [data-axis="3"][data-value=Sum]')
     const reduced = win.matchMedia('(prefers-reduced-motion: reduce)').matches
     check($('#drawing').classList.contains('moving') === !reduced, 'Motion preference')
+    if (!reduced) {
+      await new Promise((resolve) => setTimeout(resolve, 390))
+      check(labels().length === 8 && wires().length === 12, 'Only one cube during eversion')
+    }
     await settle()
     check(
       labels().length === 8 && wires().length === 12 && labels().every((el) => el.dataset.layer === 'Sum'),

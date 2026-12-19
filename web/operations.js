@@ -28,7 +28,7 @@ export function setupOperations(update, icon, highlight, openModal) {
   const svg = $('skeleton')
   let point, projection, system, chart, controls
   let angle = 0,
-    nested = 1,
+    nested = 0,
     animation = 0
 
   const lines = charts.operational.edges.map(() => {
@@ -141,12 +141,12 @@ export function setupOperations(update, icon, highlight, openModal) {
     if (!w || !h) return
     const width = Math.min((w - (w < 340 ? 82 : w < 520 ? 94 : 146)) / 2, h * 0.81, 510)
     const height = Math.min((h - (w < 520 ? 46 : 86)) / 2, w * 0.54, 375)
-    const inTurn = Math.abs(Math.sin(angle))
+    const inTurn = Math.abs(Math.sin(angle)) * (1 - nested)
     const frame = projectSpace(angle, nested, interpolateChart(basis), camera.pose)
     for (const v of frame) {
       const button = nodes.get(v.op)
       button.hidden = !v.opacity
-      button.inert = projection === 'cube' && v.op.codomain.tensor !== point.codomain.tensor
+      button.inert = projection === 'cube' && (!v.opacity || inTurn > 0.55)
     }
     const projected = new Map()
     for (const v of frame) {
@@ -157,7 +157,7 @@ export function setupOperations(update, icon, highlight, openModal) {
       projected.set(v.op, v)
     }
     placeLabels(frame, w, h)
-    const motion = Math.min(1, inTurn * 1.75)
+    const motion = Math.min(1, inTurn * 1.45)
     for (const { op, x, y, depth, opacity, px, py } of frame) {
       const button = nodes.get(op),
         dot = dots.get(op),
@@ -206,13 +206,13 @@ export function setupOperations(update, icon, highlight, openModal) {
       endBasis = system === 'categorical' ? 1 : 0
     cancelAnimationFrame(animation)
     const endNested = projection === 'nested' ? 1 : 0
-    const endAngle = !endNested && point.codomain.tensor === 'Sum' ? Math.PI : 0
+    const endAngle = point.codomain.tensor === 'Sum' ? Math.PI : 0
     const startAngle = angle,
       startNested = nested
     const start = performance.now()
     const count = route?.waves.length ?? 0
     const duration = Math.max(
-      Math.abs(endAngle - startAngle) > 0.1 ? 850 : 300,
+      !endNested && Math.abs(endAngle - startAngle) > 0.1 ? 850 : 300,
       beginBasis === endBasis ? 0 : 520,
       count ? 300 + count * 215 : 0,
     )

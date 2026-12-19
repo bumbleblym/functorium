@@ -49,7 +49,10 @@ These 32 edges encode changes in the controls. They belong only to Operations.
 | w | Codomain tensor | Product or Sum layer |
 
 [camera.js](web/camera.js) owns the unit quaternion and zoom. It rotates
-XYZ before the view-depth/W half-turn. Opposite layers line up in screen
+XYZ before the view-depth/W half-turn. A single cube at W = 0 rotates
+through depth zero, reversing front and back. The active identities change
+at the midpoint. Perspective projects the moving corners, keeping just
+eight visible throughout. Opposite layers line up in screen
 space at the two endpoints, even after orbiting. Upright labels are placed
 in depth order with leader lines to resolve coincident positions. Camera
 pose and zoom are independent of application state and shared URLs.
@@ -62,7 +65,7 @@ Hamming distance. Each edge between successive levels carries a pulse.
 The current projection drives the light positions on every frame. A new
 selection cancels the old wave. Reduced motion skips all transitions.
 
-An empty hash and `#operations` open the default nested view. The URL
+An empty hash and `#operations` open the default single cube. The URL
 `#operations=dual-sum.id-product&projection=cube` selects the single cube
 at the shape related to `Decide`. Keys encode domain then codomain, with
 orientation first. Each selector and vertex updates the same point. Layout,

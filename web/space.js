@@ -48,22 +48,26 @@ export const otherChart = (name) => (name === 'categorical' ? 'operational' : 'c
 // Rotate XYZ into view space first. A half-turn in view-depth/W then
 // exchanges slices without moving a corner on either screen axis at rest.
 export function projectSpace(angle, nested, coordinates = charts.operational.coordinates, pose = resetPose) {
+  // A single XYZ cube starts at W = 0. During a half-turn the front
+  // and back pass through the same depth and exchange order. Both layer
+  // identities ride the same trajectory, with one visible at a time.
   const s = Math.sin(angle),
-    c = Math.cos(angle),
-    tilt = 0.6 * s
+    c = Math.cos(angle)
+  const active = angle < Math.PI / 2 ? -1 : 1
   const frame = vertices.map((op) => {
     const [a, b, d, w] = coordinates.get(op)
     const [x, y, z] = rotate(pose, [a, b, d])
-    const depth = z * c - w * s
-    const fourth = z * s + w * c
-    const scale = 0.61 / (1 + 0.39 * fourth)
-    const opacity = Math.max(nested, Math.min(1, (1 - w * c) / 2 + 1.5 * Math.abs(s)))
+    const depth = z * c,
+      fourth = z * s
+    const perspective = 1 / (1 - 0.39 * fourth)
+    const overview = 0.61 / (1 + 0.39 * w)
+    const scale = perspective * (1 - nested) + overview * nested
     return {
       op,
-      x: (x * Math.cos(tilt) + depth * Math.sin(tilt)) * scale,
+      x: x * scale,
       y: y * scale,
-      depth: (depth * Math.cos(tilt) - x * Math.sin(tilt)) * scale,
-      opacity: opacity < 0.001 ? 0 : opacity,
+      depth: depth * perspective * (1 - nested) + z * overview * nested,
+      opacity: w === active ? 1 : nested,
     }
   })
   const limit = Math.max(1.22, ...frame.flatMap((p) => [Math.abs(p.x), Math.abs(p.y)]))

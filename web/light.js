@@ -44,6 +44,19 @@ export function makeLights(svg, nodes, inspector) {
       if (t < 0 || t > 1.25) continue
       const a = frame.get(from),
         b = frame.get(to)
+      // Both W identities occupy one moving corner during eversion.
+      // Use the trajectory for its trail instead of a second wireframe.
+      if (!a.opacity || !b.opacity) {
+        const history = (el.history ??= [])
+        history.unshift([a.px, a.py])
+        history.length = Math.min(10, history.length)
+        head.setAttribute('cx', a.px)
+        head.setAttribute('cy', a.py)
+        trail.forEach((part, i) =>
+          part.setAttribute('d', history[i + 1] ? 'M' + history[i] + 'L' + history[i + 1] : ''),
+        )
+        continue
+      }
       const xy = (u) => [a.px + (b.px - a.px) * u, a.py + (b.py - a.py) * u]
       const [x, y] = xy(Math.min(1, t))
       head.setAttribute('cx', x)

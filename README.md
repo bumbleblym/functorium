@@ -34,13 +34,13 @@ Select a corner to update all four settings, or change a setting to move one
 edge. The inspector shows the variance, arrow direction and Haskell signature.
 Press **Notation** or `?` for the key. Copy the URL to share a selection.
 
-- [Nested cubes](https://bumbleblym.github.io/functorium/) shows all 16
-  operations. The outer cube uses Product in the codomain. The inner cube
-  uses Sum. Each dashed edge connects two otherwise identical choices.
-- [Single cube](https://bumbleblym.github.io/functorium/#operations=id-product.id-product&projection=cube)
-  shows eight operations. Switch **Product** to **Sum** to rotate the
-  hypercube and reveal the other eight. Each corner keeps its other three
-  settings. With reduced motion enabled the layers switch instantly.
+- [Single cube](https://bumbleblym.github.io/functorium/) is the default.
+  Switch the codomain tensor from Product to Sum to turn the cube inside
+  out. The same eight corners stay connected by twelve edges during the
+  turn. Reduced motion switches the layer instantly.
+- [Nested cubes](https://bumbleblym.github.io/functorium/#operations=id-product.id-product&projection=nested)
+  shows all 16 operations. The outer cube uses Product in the codomain.
+  Each dashed edge connects it to the corresponding corner of the Sum cube.
 
 In Operational, flip Z at Apply to reach [Unapply](https://bumbleblym.github.io/functorium/#operations=dual-product.dual-product).
 In Categorical the same move requires changing both orientations.

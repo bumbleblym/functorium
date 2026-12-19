@@ -6,7 +6,7 @@ import { byId, charts, shortestWaves, initialPoint, projectSpace, vertices } fro
 const read = (hash) => readRoute(hash, () => 'Monad')
 assert.equal(read('').mode, 'operations')
 assert.equal(read('#operations').point, initialPoint)
-assert.equal(read('#operations=unknown&projection=other').projection, 'nested')
+assert.equal(read('#operations=unknown&projection=other').projection, 'cube')
 assert.equal(read('#graph').mode, 'graph')
 assert.equal(read('#view=1&mode=fine&selected=Monoidal').mode, 'graph')
 assert.equal(read('#compare=1').mode, 'compare')
@@ -77,7 +77,11 @@ for (let i = 0; i <= 100; i++) {
       assert(Math.abs(x) <= 1 && Math.abs(y) <= 1)
       assert(opacity >= 0 && opacity <= 1)
     }
-    if (i === 50) assert(frame.every((p) => p.opacity === 1))
+    if (nested === 0) {
+      const visible = new Set(frame.filter((p) => p.opacity).map((p) => p.op))
+      assert.equal(visible.size, 8)
+      assert.equal(edges.filter(({ a, b }) => visible.has(a) && visible.has(b)).length, 12)
+    }
   }
 }
 console.log('16 operations, 32 edges, shared URLs and fourth-axis rotation checked')
@@ -98,3 +102,9 @@ for (const chart of Object.values(charts))
         }),
       )
     }
+
+for (const op of vertices) {
+  const depth = (angle) => projectSpace(angle, 0).find((p) => p.op === op).depth
+  assert(Math.abs(depth(0) + depth(Math.PI)) < 1e-9)
+  assert(Math.abs(depth(Math.PI / 2)) < 1e-9)
+}
