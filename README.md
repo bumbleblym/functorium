@@ -19,26 +19,46 @@ Open [127.0.0.1:8000](http://127.0.0.1:8000) in a current browser. The process
 serves static files on the loopback interface. Stop it with Ctrl+C. To use
 another port, append `-- 9000` and open port 9000.
 
-Try **Monoidal forms** in the family menu. Select **Sum pairing**, then
-**Compare** to see how `Alt` is recovered by erasing the tags. The graph uses
-three kinds of arrows.
+## Explore the graph
 
-| Line | Relationship | Example |
-| --- | --- | --- |
-| Solid | A declared superclass points to the class that requires it. | `Functor` → `Applicative` |
-| Dotted | Two presentations describe the same structure under the stated laws. | `Applicative` and `Monoidal` |
-| Dashed | An extension or compatibility link explains how operations relate. | `Bind` → `Monad` |
+Choose a page from the tabs above the graph. On narrow screens the same
+pages appear in a menu.
 
-Only solid arrows express GHC constraints. **Standard** and **Semigroupoids**
-select different views of the same declarations. Use **Relationships** to
-follow links outside the current family. **Analogies** appear only in the
-details panel.
+| Page | Contents |
+| --- | --- |
+| [Algebra](https://bumbleblym.github.io/functorium/#page=algebra) | Semigroup and Monoid |
+| [Functor](https://bumbleblym.github.io/functorium/#page=functor) | Covariant and contravariant functors, application, choice, folds and traversal |
+| [Functor composition](https://bumbleblym.github.io/functorium/#page=composition) | Bind, Monad, Extend, Comonad, their prerequisites and related classes |
+| [Profunctor](https://bumbleblym.github.io/functorium/#page=profunctor) | Profunctor, bifunctors, categories and arrows |
 
-- Search with `/`, Ctrl+K or ⌘K. Enter a class, operator or instance, then use
-  the arrow keys and Enter.
+Select [MonadPlus](https://bumbleblym.github.io/functorium/#page=composition&selected=MonadPlus).
+Follow both highlighted branches through `Monad` and `Alternative` to the
+shared `Applicative` and `Functor` prerequisites. **Clear focus**, a click on
+the background or Esc restores the whole graph while keeping the details open
+on desktop. On phones, dismiss the details drawer first.
+
+| Cue | Meaning |
+| --- | --- |
+| Solid arrow | A declared superclass points to the class that requires it. |
+| Dashed arrow | A conceptual extension, such as adding a compatible unit to Bind to obtain Monad. |
+| ≃ on a node | An equivalent presentation occupies the class’s position. The arrows refer to the class. |
+| Faint dashed card | A library filter excludes this class. Focused paths retain cross-package prerequisites. |
+
+**Libraries** filters by source package. All five packages start enabled.
+Use **Show all** to reset the filters. The graph keeps its coordinates, pan
+and zoom as you change filters, selection and presentation.
+
+Choose `Applicative`, then **Monoidal** in its details to switch presentations.
+Each form has its own URL, definition, laws and examples. Use **Relationships**
+for cross-page links, analogies and compatibility conditions. Only solid
+arrows count toward prerequisites.
+
+- Search the whole catalogue with `/`, Ctrl+K or ⌘K. Enter a class, operator
+  or instance, then use the arrow keys and Enter. Compare works across pages.
 - Drag to pan. Scroll, pinch or press `+` and `-` to zoom. Press `0` to fit.
-- Press `?` for the guide and Esc to close it. Copy the URL to share a
-  selection or comparison. The theme preference stays in the browser.
+- Press `?` for the guide. Copy the URL to share selection, filters, focus and
+  comparison. Links from the earlier family views still open the corresponding
+  concepts. Theme preferences stay in the browser.
 
 ## Develop
 
@@ -74,15 +94,23 @@ nix run
 `result/share/functorium/`. Both the build and flake check type-check the
 domain and run [check.mjs](check.mjs). The checks cover lossless JSON export,
 relationship endpoints and kinds, superclass cycles, presentation coverage,
-entry reachability, node spacing and wire routing in 24 layouts. To evaluate
+entry reachability, both prerequisite diamonds, legacy URLs, node spacing
+and wire routing on all four pages at both layout widths. The tests exercise
+every subset of the current packages. To evaluate
 all four targets without foreign builders, use
 `nix flake check --all-systems --no-build`.
 
-For an interactive smoke test, switch hierarchies, visit each family and
-verify the three pairs of dotted arrows in **Monoidal forms**. Search for
-`<*>`, copy its definition, compare with `Monad`, swap sides and reload.
-Check that the comparison and theme persist. On a narrow screen, open and
-dismiss the details drawer.
+With Chrome or Chromium available, run the browser checks after `npm test`.
+
+```sh
+python3 test/browser.py google-chrome
+```
+
+Replace `google-chrome` with the local browser executable if needed. The test
+opens a temporary copy of the development build on loopback. It exercises
+the rendered UI at 1440×900, 1024×768, 390×844 and 320×620, including search,
+forms, filtering, focus, comparison and viewport stability. The test harness
+is excluded from the published site.
 
 ## Continuous integration
 
@@ -91,7 +119,8 @@ on pull requests, pushes to `main` and manual dispatch. Each native Linux
 and macOS runner (ARM64 and x86-64) checks the locked flake, builds the
 app and repeats the build with Nix's reproducibility check. The launcher test
 compares every file served by the packaged launcher on an ephemeral loopback
-port with a fresh development build.
+port with a fresh development build. The x86-64 Linux job also runs the
+browser checks with the Chrome installed on the runner before artifact upload.
 
 To reproduce the jobs locally, run these commands from the repository root.
 
@@ -163,10 +192,9 @@ produces the web application.
   saves those bytes as `dist/catalogue.json` and copies the frontend and
   license notices. Nix invokes the packaged exporter. Development builds
   use Cabal. Neither the compiler nor the Haskell runtime ships to browsers.
-- [web/data.js](web/data.js) assigns colors and adapts the JSON for display.
-  [web/graph.js](web/graph.js) selects visible links, lays out nodes and routes
-  wires. [web/app.js](web/app.js) handles navigation, search and comparison.
-  All assets are static.
+- [The browser architecture](ARCHITECTURE.md) separates page membership,
+  shared links, prerequisite traversal, responsive geometry and rendering.
+  It documents how to extend these layers without duplicating the catalogue.
 
 ### Catalogue compatibility
 
