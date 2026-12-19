@@ -31,6 +31,7 @@ library
   exposed-modules:
     Functorium
     Functorium.Model
+    Functorium.Operations
     Functorium.Catalogue
   build-depends:
     containers >=0.6 && <0.9,
