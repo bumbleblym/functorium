@@ -391,7 +391,8 @@ function search(slot){
    function score(id){
      const d=entries[id],key=id.toLowerCase(),op=d.op.toLowerCase();
      if(!q)return 0;
-     if(key===q||op===q||op.split(' · ').includes(q))return 0;
+     if(key===q)return -1;
+     if(op===q||op.split(' · ').includes(q))return 0;
      if(q==='<$>'&&key==='functor')return 0;
      if(key.startsWith(q))return 1;
      if(op.includes(q)||key.includes(q))return 2;

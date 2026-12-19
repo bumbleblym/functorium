@@ -1,0 +1,132 @@
+<!doctype html>
+<meta charset="utf-8" />
+<title>Functorium browser tests</title>
+<script type="module">
+  // Each same-origin frame has its own real CSS viewport and URL.
+  async function exercise(width, height) {
+    const frame = document.createElement('iframe')
+    frame.width = width
+    frame.height = height
+    const loaded = new Promise((resolve) => (frame.onload = resolve))
+    frame.src = './#view=1&mode=fine&selected=Monoidal'
+    document.body.append(frame)
+    await loaded
+    const doc = frame.contentDocument
+    const win = frame.contentWindow
+    const $ = (selector) => doc.querySelector(selector)
+    const all = (selector) => [...doc.querySelectorAll(selector)]
+    const click = (selector) => $(selector).click()
+    const visible = (selector) => !!$(selector).getClientRects().length
+    const box = (el) => el.getBoundingClientRect()
+    const check = (ok, message) => {
+      if (!ok) throw Error(width + '×' + height + ' ' + message + ' ' + win.location.hash)
+    }
+    const keys = (key) =>
+      doc.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }))
+    const dismiss = () => {
+      if (visible('.closePane')) click('.closePane')
+    }
+    const camera = () =>
+      JSON.stringify([
+        $('#plane').style.transform,
+        all('.node').map((el) => [el.dataset.slot, box(el).toJSON()]),
+        all('.wire').map((el) => el.getAttribute('d')),
+      ])
+    const mobile = width <= 780
+    check($('#details h1')?.textContent === 'Monoidal', 'Legacy form link')
+    check(visible('.closePane') === mobile, 'Drawer')
+    dismiss()
+    check(visible('#mobilePeek') === mobile, 'Mobile summary')
+    check(visible('#pages') !== visible('#pagePicker'), 'One page control')
+    function navigate(page) {
+      const menu = visible('#pagePicker')
+      if (menu) click('#page')
+      const selector = (menu ? '#pageMenu' : '#pages') + ' [data-page="' + page + '"]'
+      check(visible(selector), 'Page choice')
+      click(selector)
+      check($(selector).getAttribute('aria-current') === 'page', 'Current page')
+      const canvas = box($('#canvas'))
+      const top = box($('.graphBar')).bottom,
+        bottom = box($('.bottomBar')).top
+      const controls = box($(menu ? '#pagePicker' : '#pages'))
+      check(controls.right <= box($('#libraries')).left, 'Toolbar collision')
+      for (const node of all('.node')) {
+        const r = box(node)
+        check(
+          r.top >= top && r.bottom <= bottom && r.left >= canvas.left && r.right <= canvas.right,
+          'Clipped ' + node.dataset.slot,
+        )
+        check(node.scrollWidth <= node.clientWidth + 1, 'Overflow ' + node.dataset.slot)
+      }
+    }
+    for (const page of ['algebra', 'profunctor', 'composition', 'functor']) {
+      navigate(page)
+      if (page === 'composition') {
+        click('[data-slot=MonadPlus]')
+        check(all('.wire.dep').length === 5 && !$('.wire.dep[data-kind=conceptual]'), 'MonadPlus paths')
+        dismiss()
+        click('#clear')
+      }
+    }
+    // Zoom around an off-centre point to exercise translation as well as scale.
+    const before = camera()
+    $('#canvas').dispatchEvent(new WheelEvent('wheel', { deltaY: -120, clientX: 140, clientY: 210 }))
+    const after = camera()
+    check(before !== after, 'Wheel zoom')
+    click('[data-slot=Applicative] small')
+    check(!$('#clear').hidden, 'Operation label selects the node')
+    click('.forms [data-go=Monoidal]')
+    dismiss()
+    check($('[data-slot=Applicative]').dataset.node === 'Monoidal' && camera() === after, 'Shared slot')
+    click('#libraries')
+    click('[data-package=semigroupoids]')
+    click('[data-package=contravariant]')
+    check($('[data-slot=Apply]').disabled && $('[data-slot=Divisible]').disabled, 'Independent filters')
+    check(!$('[data-slot=Applicative]').disabled && camera() === after, 'Filter stability')
+    keys('Escape')
+    keys('/')
+    $('#q').value = 'Traversable1'
+    $('#q').dispatchEvent(new Event('input'))
+    keys('Enter')
+    check(all('.wire.dep').length === 5 && camera() === after, 'Traversable1 paths through filters')
+    click('#pairNow')
+    click('#swap')
+    check(doc.title.startsWith('Traversable vs Traversable1'), 'Compare and swap')
+    click('#goBack')
+    check(camera() === after, 'Return to graph')
+    keys('Escape')
+    check(!$('.dim') && !$('.dep') && camera() === after, 'Clear focus')
+    click('#libraries')
+    click('#allLibraries')
+    check(!$('.filtered') && camera() === after, 'Show all')
+    keys('Escape')
+    if (width === 1440) {
+      const { concepts } = await (await fetch('./catalogue.json')).json()
+      for (const id of Object.keys(concepts)) {
+        keys('/')
+        $('#q').value = id
+        $('#q').dispatchEvent(new Event('input'))
+        keys('Enter')
+        check(
+          $('#details h1').textContent === id && $('.node[aria-pressed=true]').dataset.node === id,
+          'Unreachable search result ' + id,
+        )
+      }
+    }
+    frame.remove()
+  }
+  let report = 'OK'
+  try {
+    for (const [w, h] of [
+      [1440, 900],
+      [1024, 768],
+      [390, 844],
+      [320, 620],
+    ])
+      await exercise(w, h)
+  } catch (e) {
+    report = e.message + '\n' + e.stack
+  }
+  document.body.textContent = report
+  await fetch('/__result', { method: 'POST', body: report })
+</script>

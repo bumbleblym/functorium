@@ -1,0 +1,51 @@
+"""Run the responsive UI checks against dist/ with a local Chrome or Chromium."""
+
+import functools
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from queue import Empty, Queue
+import shutil
+import subprocess
+import sys
+import tempfile
+import threading
+
+
+class Handler(SimpleHTTPRequestHandler):
+    def do_POST(self):
+        if self.path != "/__result":
+            self.send_error(404)
+            return
+        report = self.rfile.read(int(self.headers["Content-Length"])).decode()
+        self.send_response(204)
+        self.end_headers()
+        self.server.reports.put(report)
+
+
+def main():
+    with tempfile.TemporaryDirectory() as tmp:
+        site = Path(tmp) / "site"
+        shutil.copytree("dist", site)
+        shutil.copyfile("test/browser.html", site / "__test.html")
+        handler = functools.partial(Handler, directory=str(site))
+        with ThreadingHTTPServer(("127.0.0.1", 0), handler) as http:
+            http.reports = Queue()
+            threading.Thread(target=http.serve_forever, daemon=True).start()
+            url = f"http://127.0.0.1:{http.server_port}/__test.html"
+            chrome = sys.argv[1:] or ["google-chrome"]
+            with subprocess.Popen([*chrome, "--headless", "--no-first-run",
+                                   f"--user-data-dir={tmp}/profile", url]) as browser:
+                try:
+                    report = http.reports.get(timeout=45)
+                    if report != "OK":
+                        raise AssertionError(report)
+                    print("Desktop and mobile browser checks passed")
+                except Empty:
+                    raise RuntimeError(f"No browser report, process status {browser.poll()}") from None
+                finally:
+                    browser.terminate()
+                    http.shutdown()
+
+
+if __name__ == "__main__":
+    main()

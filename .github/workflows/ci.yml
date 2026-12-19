@@ -38,6 +38,9 @@ jobs:
           nix develop --no-update-lock-file -c npm test
           nix develop --no-update-lock-file -c python3 test/serve.py
           git diff --exit-code -- flake.lock
+      - name: Test the desktop and mobile UI in Chrome
+        if: matrix.runner == 'ubuntu-24.04'
+        run: python3 test/browser.py google-chrome
       - name: Upload the tested static site
         if: matrix.runner == 'ubuntu-24.04' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
