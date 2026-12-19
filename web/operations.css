@@ -227,13 +227,13 @@
 #drawing {grid-area:2/1}
 #spaceFoot {grid-area:4/1}
 #cameraReset {color:var(--muted);font-size:.81rem;padding:7px;margin:4px auto 0 0}
-#gizmo {grid-area:1/1;place-self:start end;position:relative;width:288px;height:96px}
+#gizmo {grid-area:1/1;place-self:start end;position:relative;width:288px;height:122px}
 #gizmo i,#gizmo button,#gizmo:after {position:absolute;top:50%;left:50%}
 #gizmo i {height:2px;width:1px;margin-top:-1px;transform-origin:left center;background:var(--axis)}
 #gizmo:after {content:"";width:6px;height:6px;margin:-4px;border-radius:50%;background:var(--mid);border:1px solid var(--bg)}
-#gizmo button {color:var(--axis);height:24px;font-size:.78rem;letter-spacing:-.15px;font-weight:600;border-radius:4px}
+#gizmo button {color:var(--axis);height:21px;font-size:.78rem;letter-spacing:-.15px;font-weight:600;border-radius:4px}
 #gizmo button span:first-child {
- position:absolute;width:22px;height:22px;top:50%;margin:-11px;
+ position:absolute;width:22px;height:22px;top:50%;left:50%;margin:-11px;
 }
 #gizmo button span:first-child:before,#gizmo button span:first-child:after {
  position:absolute;content:"";top:50%;left:50%;background:var(--axis)
@@ -253,7 +253,7 @@
 }
 @container (max-width:670px) {
  .spaceToolbar {flex-direction:column;gap:6px}
- #gizmo {width:268px;height:90px}
+ #gizmo {width:268px;height:114px}
  #gizmo button {font-size:.74rem}
  .spaceToolbar .segment {width:fit-content}
  .spaceToolbar .segment button {font-size:.75rem;padding:0 6px}

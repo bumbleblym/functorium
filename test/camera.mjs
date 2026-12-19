@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { align, rotate, interpolate, resetPose, placeLabels, compass } from '../dist/camera.js'
+import { align, rotate, interpolate, resetPose, placeLabels, compass, labelPath } from '../dist/camera.js'
 import { projectSpace, charts, viewportRadius, viewingAxis } from '../dist/space.js'
 for (const i of [0, 1, 2])
   for (const sign of [-1, 1]) {
@@ -116,22 +116,49 @@ for (const chart of Object.values(charts)) {
 }
 console.log('Fixed projection and single-cube face crossing checked for both charts and 31 camera poses')
 
-let last = []
-for (const pose of poses) {
-  for (let j = 0; j <= 32; j++) {
-    const q = interpolate(resetPose, pose, j / 32)
-    const tips = compass(q, last)
+// Sample each leg of every label move, including a full revolution
+// about each camera axis. The projected dots themselves never move
+// independently of the signed basis vectors.
+for (const widths of [
+  [57, 84, 41],
+  [57, 80, 92],
+]) {
+  const orbit = []
+  for (let i = 0; i < 3; i++)
+    for (let j = 0; j <= 120; j++) {
+      const a = (j * Math.PI) / 120
+      orbit.push([Math.cos(a), ...[0, 1, 2].map((k) => (k === i ? Math.sin(a) : 0))])
+    }
+  let last = []
+  for (const q of [...poses, ...orbit]) {
+    const tips = compass(q, last, 28, widths)
     for (const [i, p] of tips.entries()) {
       const axis = rotate(
         q,
         [0, 1, 2].map((k) => +(i === k)),
       )
       assert.deepEqual([p.x, p.y, p.z], axis)
-      assert(Math.abs(p.labelX) <= 45 && Math.abs(p.labelY) <= 33)
-      for (const other of tips.slice(i + 1)) {
-        assert(Math.abs(p.labelY * p.side - other.labelY * other.side) >= 24 - 1e-9)
-      }
     }
-    last = tips
+    if (!last.length) last = tips
+    for (const stop of labelPath(tips, last, 134)) {
+      for (let t = 0; t <= 16; t++) {
+        const labels = []
+        for (const [i, a] of stop.entries()) {
+          const b = last[i]
+          const x = b.labelX + ((a.labelX - b.labelX) * t) / 16
+          const y = b.labelY + ((a.labelY - b.labelY) * t) / 16
+          for (const sign of [-1, 1]) labels.push({ x: x * sign, y: y * sign, w: widths[i] })
+        }
+        for (const [i, a] of labels.entries()) {
+          assert(Math.abs(a.x) + a.w / 2 <= 134 && Math.abs(a.y) <= 44)
+          for (const b of labels.slice(i + 1))
+            assert(
+              Math.abs(a.x - b.x) >= (a.w + b.w) / 2 || Math.abs(a.y - b.y) >= 20.99,
+              'Labels collide in motion',
+            )
+        }
+      }
+      last = stop
+    }
   }
 }

@@ -164,7 +164,7 @@
     // A sign reversal is allowed because SVG wires are undirected.
     const checkRotation = () => {
       const gizmo = box($('#gizmo'))
-      const radius = gizmo.height / 2 - 15
+      const radius = gizmo.height / 2 - 29
       const step = Math.sqrt(edgeEnergy() / 8)
       for (const tip of all('#gizmo button')) {
         const dot = box(tip.firstElementChild)
@@ -252,6 +252,21 @@
     keys('ArrowUp')
     keys(']')
     checkRotation()
+    if (!win.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      // Preserve the same signed control through a full roll. No
+      // discontinuous left/right exchange at the vertical meridian.
+      const ends = all('#gizmo button')
+      for (let i = 0; i < 36; i++) {
+        const before = ends.map(box)
+        keys(']')
+        checkRotation()
+        for (const [n, button] of ends.entries()) {
+          const r = box(button)
+          check(Math.hypot(r.x - before[n].x, r.y - before[n].y) < 10, 'Axis label jumped')
+          check(button.textContent === operational[n], 'Axis label flipped')
+        }
+      }
+    }
     check(Math.abs(edgeEnergy() / energy - 1) < 1e-5, 'Fixed projection scale')
     keys('+')
     check(Math.abs(edgeEnergy() / energy - 1.12 ** 2) < 1e-5, 'Explicit zoom')

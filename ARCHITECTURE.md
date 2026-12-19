@@ -61,7 +61,11 @@ silhouette or changes the scale set by the user.
 The orientation indicator projects the three basis vectors with the
 cube's quaternion on every camera frame. The stems and tips stay exactly
 parallel to the matching cube edges, including foreshortening. Only text
-moves for collision avoidance. Overlapping tips use a filled dot and a
+moves for collision avoidance. Each name follows its own signed tip across
+vertical and end-on views. Opposite names travel together along paths
+checked for collisions between frames. Leader lines track the exact tips
+while the text moves around other names. Reduced motion skips these
+detours. Overlapping tips use a filled dot and a
 ring, with separate clickable names even in a straight-on view. The active
 chart supplies the names. The codomain tensor remains a separate setting
 in the inspector.
