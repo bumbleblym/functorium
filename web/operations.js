@@ -2,7 +2,15 @@ import { setupEdges } from './edges.js'
 import { renderStudy, studyFor } from './study.js'
 import { makeLights } from './light.js'
 import { setupCamera, placeLabels } from './camera.js'
-import { charts, otherChart, vertices, projectSpace, shortestWaves, interpolateChart } from './space.js'
+import {
+  charts,
+  otherChart,
+  vertices,
+  projectSpace,
+  viewportRadius,
+  shortestWaves,
+  interpolateChart,
+} from './space.js'
 
 const $ = (id) => document.getElementById(id)
 const tensor = (side) => (side.tensor === 'Product' ? '×' : '+')
@@ -141,8 +149,7 @@ export function setupOperations(update, icon, highlight, openModal) {
     const w = drawing.clientWidth,
       h = drawing.clientHeight
     if (!w || !h) return
-    const width = Math.min((w - (w < 340 ? 82 : w < 520 ? 94 : 146)) / 2, h * 0.81, 510)
-    const height = Math.min((h - (w < 520 ? 46 : 86)) / 2, w * 0.54, 375)
+    const radius = viewportRadius(w, h, camera.zoom)
     const inTurn = Math.abs(Math.sin(angle)) * (1 - nested)
     const frame = projectSpace(angle, nested, interpolateChart(basis), camera.pose)
     for (const v of frame) {
@@ -153,8 +160,8 @@ export function setupOperations(update, icon, highlight, openModal) {
     const projected = new Map()
     for (const v of frame) {
       const button = nodes.get(v.op)
-      const px = w / 2 + v.x * width * camera.zoom,
-        py = h / 2 + v.y * height * camera.zoom
+      const px = w / 2 + v.x * radius,
+        py = h / 2 + v.y * radius
       Object.assign(v, { px, py, x: px, y: py, width: button.offsetWidth, height: button.offsetHeight })
       projected.set(v.op, v)
     }

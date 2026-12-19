@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { align, rotate, interpolate, resetPose, placeLabels } from '../dist/camera.js'
-import { projectSpace, charts } from '../dist/space.js'
+import { projectSpace, charts, viewportRadius } from '../dist/space.js'
 for (const i of [0, 1, 2])
   for (const sign of [-1, 1]) {
     const pose = align(i, sign)
@@ -15,6 +15,17 @@ for (const i of [0, 1, 2])
       for (const { coordinates, flip } of Object.values(charts)) {
         const layer = (angle) => projectSpace(angle, 0, coordinates, q).filter((p) => p.opacity)
         const back = layer(Math.PI)
+        for (const nested of [0, 1]) {
+          const outside = projectSpace(0, nested, coordinates, q).filter(
+            (v) => v.op.codomain.tensor === 'Product',
+          )
+          for (const { op, x, y } of outside) {
+            const [u, v] = rotate(q, coordinates.get(op).slice(0, 3))
+            assert(Math.hypot(x - u / Math.sqrt(3), y - v / Math.sqrt(3)) < 1e-10)
+            assert(Math.hypot(x, y) <= 1 + 1e-10)
+          }
+          assert(Math.abs(outside.reduce((sum, p) => sum + p.x ** 2 + p.y ** 2, 0) - 16 / 3) < 1e-10)
+        }
         for (const p of layer(0)) {
           const other = back.find((v) => v.op === flip(p.op, 3))
           assert(Math.hypot(p.x - other.x, p.y - other.y) < 1e-9)
@@ -33,3 +44,13 @@ for (const i of [0, 1, 2])
       }
     }
   }
+
+for (const [width, height] of [
+  [300, 340],
+  [864, 442],
+  [1100, 800],
+]) {
+  const radius = viewportRadius(width, height, 1)
+  assert(radius < Math.min(width, height) / 2)
+  assert.equal(viewportRadius(width, height, 1.25), radius * 1.25)
+}

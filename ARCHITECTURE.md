@@ -56,6 +56,10 @@ eight visible throughout. Opposite layers line up in screen
 space at the two endpoints, even after orbiting. Upright labels are placed
 in depth order with leader lines to resolve coincident positions. Camera
 pose and zoom are independent of application state and shared URLs.
+Both screen axes use the same scale. At rest, the outer cube has a fixed
+circumsphere of radius √3 in model units. A resize reserves that radius
+around the viewport centre, with room for labels. Orbiting never refits
+the silhouette or changes the scale set by the user.
 
 The operational and categorical charts exchange Y on the oplax face.
 During the transition, Y travels along a small arc and the eight changed

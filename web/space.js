@@ -51,6 +51,13 @@ export const charts = {
 }
 export const otherChart = (name) => (name === 'categorical' ? 'operational' : 'categorical')
 
+// A cube with half-edge 1 always fits in a sphere of radius √3.
+// Only viewport size and explicit zoom affect the orthographic scale.
+export function viewportRadius(width, height, zoom) {
+  const margin = width < 340 ? 26 : width < 520 ? 44 : 72
+  return Math.max(1, Math.min(width / 2 - margin, height / 2 - 26)) * zoom
+}
+
 // Rotate XYZ into view space first. A half-turn in view-depth/W then
 // exchanges slices without moving a corner on either screen axis at rest.
 export function projectSpace(angle, nested, coordinates = charts.operational.coordinates, pose = resetPose) {
@@ -60,24 +67,22 @@ export function projectSpace(angle, nested, coordinates = charts.operational.coo
   const s = Math.sin(angle),
     c = Math.cos(angle)
   const active = angle < Math.PI / 2 ? -1 : 1
-  const frame = vertices.map((op) => {
+  return vertices.map((op) => {
     const [a, b, d, w] = coordinates.get(op)
     const [x, y, z] = rotate(pose, [a, b, d])
     const depth = z * c,
       fourth = z * s
-    const perspective = 1 / (1 - 0.39 * fourth)
+    const perspective = 1 / (1 - 0.2 * fourth)
     const overview = 0.61 / (1 + 0.39 * w)
     const scale = perspective * (1 - nested) + overview * nested
     return {
       op,
-      x: x * scale,
-      y: y * scale,
+      x: (x * scale) / Math.sqrt(3),
+      y: (y * scale) / Math.sqrt(3),
       depth: depth * perspective * (1 - nested) + z * overview * nested,
       opacity: w === active ? 1 : nested,
     }
   })
-  const limit = Math.max(1.22, ...frame.flatMap((p) => [Math.abs(p.x), Math.abs(p.y)]))
-  return frame.map((p) => ({ ...p, x: p.x / limit, y: p.y / limit }))
 }
 
 // An edge belongs to some shortest path iff both endpoints lie in the

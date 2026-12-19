@@ -147,10 +147,25 @@
       }
     }
     const pose = () => $('#drawing').dataset.pose
+    // Squared projected lengths of the twelve outer edges sum to a
+    // constant under orthographic rotation, even as the silhouette changes.
+    const edgeEnergy = () =>
+      wires()
+        .filter((line) => line.dataset.layer === 'Product')
+        .reduce(
+          (sum, l) =>
+            sum +
+            (l.x1.baseVal.value - l.x2.baseVal.value) ** 2 +
+            (l.y1.baseVal.value - l.y2.baseVal.value) ** 2,
+          0,
+        )
+    const energy = edgeEnergy()
     const home = pose()
     $('#drawing').focus()
     keys('ArrowLeft')
+    check(Math.abs(edgeEnergy() / energy - 1) < 1e-5, 'Fixed projection scale')
     keys('+')
+    check(Math.abs(edgeEnergy() / energy - 1.12 ** 2) < 1e-5, 'Explicit zoom')
     const rotated = pose()
     check(home !== rotated && Number($('#drawing').dataset.zoom) > 1, 'Keyboard camera')
     click('[data-system=categorical]')
