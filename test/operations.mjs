@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { entries } from '../dist/data.js'
 import { readRoute, writeRoute } from '../dist/model.js'
-import { byId, charts, initialPoint, projectSpace, vertices } from '../dist/space.js'
+import { byId, charts, shortestWaves, initialPoint, projectSpace, vertices } from '../dist/space.js'
 
 const read = (hash) => readRoute(hash, () => 'Monad')
 assert.equal(read('').mode, 'operations')
@@ -81,3 +81,20 @@ for (let i = 0; i <= 100; i++) {
   }
 }
 console.log('16 operations, 32 edges, shared URLs and fourth-axis rotation checked')
+
+for (const chart of Object.values(charts))
+  for (const a of vertices)
+    for (const b of vertices) {
+      const { steps, waves } = shortestWaves(chart, a, b)
+      const n = chart.axes.filter((axis) => axis.value(a) !== axis.value(b)).length
+      assert.equal(steps.size, 2 ** n)
+      assert.equal(waves.length, n)
+      assert.equal(waves.flat().length, n * 2 ** (n - 1))
+      waves.forEach((wave, i) =>
+        wave.forEach(({ from, to, axis }) => {
+          assert.equal(steps.get(from), i)
+          assert.equal(steps.get(to), i + 1)
+          assert.equal(chart.flip(from, axis), to)
+        }),
+      )
+    }

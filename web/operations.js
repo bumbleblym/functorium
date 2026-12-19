@@ -1,5 +1,6 @@
+import { makeLights } from './light.js'
 import { setupCamera, placeLabels } from './camera.js'
-import { charts, otherChart, vertices, projectSpace } from './space.js'
+import { charts, otherChart, vertices, projectSpace, shortestWaves, interpolateChart } from './space.js'
 
 const $ = (id) => document.getElementById(id)
 const tensor = (side) => (side.tensor === 'Product' ? '×' : '+')
@@ -69,6 +70,17 @@ export function setupOperations(update, icon, highlight, openModal) {
     nodes.set(op, button)
   }
 
+  const lights = makeLights(svg, nodes, $('derived'))
+  let route,
+    waveTime = 0,
+    basis = 0
+  const fading = Array.from({ length: 8 }, () => {
+    const path = document.createElementNS(svg.namespaceURI, 'path')
+    path.classList.add('previous')
+    svg.prepend(path)
+    return path
+  })
+
   function select(next) {
     if (next !== point) update({ point: next })
   }
@@ -129,7 +141,7 @@ export function setupOperations(update, icon, highlight, openModal) {
     const width = Math.min((w - (w < 340 ? 82 : w < 520 ? 94 : 146)) / 2, h * 0.81, 510)
     const height = Math.min((h - (w < 520 ? 46 : 86)) / 2, w * 0.54, 375)
     const inTurn = Math.abs(Math.sin(angle))
-    const frame = projectSpace(angle, nested, chart.coordinates, camera.pose)
+    const frame = projectSpace(angle, nested, interpolateChart(basis), camera.pose)
     for (const v of frame) {
       const button = nodes.get(v.op)
       button.hidden = !v.opacity
@@ -160,7 +172,16 @@ export function setupOperations(update, icon, highlight, openModal) {
       leader.setAttribute('d', 'M' + px + ',' + py + 'L' + x + ',' + y)
       leader.style.opacity = displaced ? opacity * (1 - motion) : 0
     }
-    chart.edges.forEach(({ a, b }, i) => {
+    const oldOpacity = system === 'operational' ? basis : 1 - basis
+    charts[otherChart(system)].edges
+      .filter((e) => e.axis === 2)
+      .forEach(({ a, b }, i) => {
+        const u = projected.get(a),
+          v = projected.get(b)
+        fading[i].setAttribute('d', 'M' + u.px + ',' + u.py + 'L' + v.px + ',' + v.py)
+        fading[i].style.opacity = oldOpacity * Math.min(u.opacity, v.opacity)
+      })
+    chart.edges.forEach(({ a, b, axis }, i) => {
       const u = projected.get(a),
         v = projected.get(b),
         line = lines[i]
@@ -168,31 +189,53 @@ export function setupOperations(update, icon, highlight, openModal) {
       line.setAttribute('y1', u.py)
       line.setAttribute('x2', v.px)
       line.setAttribute('y2', v.py)
-      line.style.opacity = Math.min(u.opacity, v.opacity)
+      line.style.opacity = Math.min(u.opacity, v.opacity) * (axis === 2 ? 1 - oldOpacity : 1)
     })
+    lights.draw(projected, route, waveTime)
   }
 
-  function move(animate) {
+  function move(animate, previous) {
+    lights.stop()
+    route =
+      animate && !reduced.matches && previous && previous !== point
+        ? shortestWaves(chart, previous, point)
+        : null
+    if (route) lights.start(route)
+    const beginBasis = basis,
+      endBasis = system === 'categorical' ? 1 : 0
     cancelAnimationFrame(animation)
     const endNested = projection === 'nested' ? 1 : 0
     const endAngle = !endNested && point.codomain.tensor === 'Sum' ? Math.PI : 0
     const startAngle = angle,
       startNested = nested
     const start = performance.now()
-    const duration = Math.abs(endAngle - startAngle) > 0.1 ? 850 : 300
+    const count = route?.waves.length ?? 0
+    const duration = Math.max(
+      Math.abs(endAngle - startAngle) > 0.1 ? 850 : 300,
+      beginBasis === endBasis ? 0 : 520,
+      count ? 300 + count * 215 : 0,
+    )
     function tick(time) {
       const t = Math.min(1, Math.max(0, (time - start) / duration))
       const progress = t * t * (3 - 2 * t)
+      waveTime = t * (count + 0.44) - 0.09
+      basis = t === 1 ? endBasis : beginBasis + (endBasis - beginBasis) * progress
       angle = t === 1 ? endAngle : startAngle + (endAngle - startAngle) * progress
       nested = t === 1 ? endNested : startNested + (endNested - startNested) * progress
       paint()
       if (t < 1) animation = requestAnimationFrame(tick)
       else {
         animation = 0
+        route = null
+        lights.stop()
         drawing.classList.remove('moving')
       }
     }
-    if (animate && !reduced.matches && (angle !== endAngle || nested !== endNested)) {
+    if (
+      animate &&
+      !reduced.matches &&
+      (angle !== endAngle || nested !== endNested || beginBasis !== endBasis || route)
+    ) {
       drawing.classList.add('moving')
       animation = requestAnimationFrame(tick)
     } else tick(start + duration)
@@ -220,6 +263,7 @@ export function setupOperations(update, icon, highlight, openModal) {
 
   return function show(next, animate) {
     if (next.system !== system) setChart(next.system)
+    const previous = point
     point = next.point
     camera.legend(chart.axes, point)
     projection = next.projection
@@ -253,6 +297,6 @@ export function setupOperations(update, icon, highlight, openModal) {
         '</button>'
       : '<span>Proposed structural name. No class or laws assumed.</span>'
     hover(null)
-    move(animate)
+    move(animate, previous)
   }
 }

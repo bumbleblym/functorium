@@ -69,3 +69,37 @@ export function projectSpace(angle, nested, coordinates = charts.operational.coo
   const limit = Math.max(1.22, ...frame.flatMap((p) => [Math.abs(p.x), Math.abs(p.y)]))
   return frame.map((p) => ({ ...p, x: p.x / limit, y: p.y / limit }))
 }
+
+// An edge belongs to some shortest path iff both endpoints lie in the
+// interval between the source and target. Orient it by distance from source.
+export function shortestWaves(chart, source, target) {
+  const distance = (a, b) => chart.axes.filter((d) => d.value(a) !== d.value(b)).length
+  const length = distance(source, target)
+  const steps = new Map()
+  for (const op of vertices) {
+    const step = distance(source, op)
+    if (step + distance(op, target) === length) steps.set(op, step)
+  }
+  const waves = Array.from({ length }, () => [])
+  for (const { a, b, axis } of chart.edges) {
+    if (!steps.has(a) || !steps.has(b)) continue
+    const [from, to] = steps.get(a) < steps.get(b) ? [a, b] : [b, a]
+    waves[steps.get(from)].push({ from, to, axis })
+  }
+  return { steps, waves }
+}
+
+export function interpolateChart(t) {
+  if (t === 0) return charts.operational.coordinates
+  if (t === 1) return charts.categorical.coordinates
+  return new Map(
+    vertices.map((op) => {
+      const [x, y, z, w] = charts.operational.coordinates.get(op)
+      // Chart changes exchange just the two Y positions on the positive Z face.
+      return [
+        op,
+        z < 0 ? [x, y, z, w] : [x, y * Math.cos(t * Math.PI), z + 0.23 * y * Math.sin(t * Math.PI), w],
+      ]
+    }),
+  )
+}

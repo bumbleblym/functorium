@@ -56,7 +56,7 @@
   z-index:1
 }
 .light #vertices button[aria-pressed=true] {color:white}
-#drawing.moving #vertices button{pointer-events:none}
+
 #spaceFoot {color:var(--muted);font-size:.87rem;gap:6px}
 #edgeHint {overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 #notation {color:var(--muted);background:var(--panel)}
@@ -244,3 +244,10 @@
 }
 @container(max-width:340px){.spaceToolbar .segment button {font-size:.69rem}}
 @media(max-width:780px){#space{height:clamp(455px,56dvh,590px)}}
+#skeleton .previous {stroke:var(--z);stroke-width:1.6;fill:none}
+#skeleton .lights {pointer-events:none}
+#skeleton .lights g {filter:drop-shadow(0 0 4px var(--axis))}
+#skeleton .lights path {stroke:var(--axis);stroke-width:3.2;stroke-linecap:round}
+#skeleton .lights circle {fill:white;stroke:var(--axis);stroke-width:2}
+#vertices button[style*="--power"] {box-shadow:0 0 calc(24px * var(--power)) calc(3px * var(--power)) var(--layer)}
+#structureName {text-shadow:0 0 calc(15px * var(--arrival)) var(--active)}

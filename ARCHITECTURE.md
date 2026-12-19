@@ -48,15 +48,19 @@ These 32 edges encode changes in the controls. They belong only to Operations.
 | z | Codomain orientation | Depth |
 | w | Codomain tensor | Product or Sum layer |
 
-The nested projection scales the Sum cube down and adjusts its depth slope
-for label clearance. The single projection shows just the selected layer.
-Switching layers rotates the 4D wireframe through a half-turn in the plane
-spanned by w and the viewing direction of the 3D cube. At the endpoint the
-reversed depth component lies in the kernel of the screen projection, so
-the corresponding corners line up. The extra tilt during the turn vanishes
-at both endpoints. [operations.js](web/operations.js) interpolates the angle,
-fades labels to points during the turn and honors reduced motion. Changing a
-setting mid-turn resumes from the current angle.
+[camera.js](web/camera.js) owns the unit quaternion and zoom. It rotates
+XYZ before the view-depth/W half-turn. Opposite layers line up in screen
+space at the two endpoints, even after orbiting. Upright labels are placed
+in depth order with leader lines to resolve coincident positions. Camera
+pose and zoom are independent of application state and shared URLs.
+
+The operational and categorical charts exchange Y on the oplax face.
+During the transition, Y travels along a small arc and the eight changed
+Z edges crossfade. [light.js](web/light.js) follows every shortest path.
+A vertex participates when its two distances to the endpoints sum to their
+Hamming distance. Each edge between successive levels carries a pulse.
+The current projection drives the light positions on every frame. A new
+selection cancels the old wave. Reduced motion skips all transitions.
 
 An empty hash and `#operations` open the default nested view. The URL
 `#operations=dual-sum.id-product&projection=cube` selects the single cube

@@ -1,0 +1,59 @@
+// Reproject every trail from the current endpoints, including during a W turn.
+export function makeLights(svg, nodes, inspector) {
+  const create = (tag) => document.createElementNS(svg.namespaceURI, tag)
+  const group = create('g')
+  group.setAttribute('class', 'lights')
+  svg.append(group)
+  let paths = []
+  function stop() {
+    group.replaceChildren()
+    paths = []
+    for (const node of nodes.values()) node.style.removeProperty('--power')
+    inspector.style.removeProperty('--arrival')
+  }
+  function start({ waves }) {
+    stop()
+    waves.forEach((wave, index) => {
+      for (const edge of wave) {
+        const el = create('g')
+        el.dataset.dim = edge.axis
+        const head = create('circle')
+        head.setAttribute('r', 3.5)
+        const trail = Array.from({ length: 9 }, (_, i) => {
+          const part = create('path')
+          part.style.opacity = (9 - i) / 10
+          el.append(part)
+          return part
+        })
+        el.append(head)
+        group.append(el)
+        paths.push({ ...edge, index, el, head, trail })
+      }
+    })
+  }
+  function draw(frame, route, time) {
+    if (!route) return
+    for (const [op, step] of route.steps) {
+      const power = Math.max(0, 1 - Math.abs(time - step) * 2.5)
+      nodes.get(op).style.setProperty('--power', power)
+      if (step === route.waves.length) inspector.style.setProperty('--arrival', power)
+    }
+    for (const { index, from, to, el, head, trail } of paths) {
+      const t = time - index
+      el.style.display = t < 0 || t > 1.25 ? 'none' : ''
+      if (t < 0 || t > 1.25) continue
+      const a = frame.get(from),
+        b = frame.get(to)
+      const xy = (u) => [a.px + (b.px - a.px) * u, a.py + (b.py - a.py) * u]
+      const [x, y] = xy(Math.min(1, t))
+      head.setAttribute('cx', x)
+      head.setAttribute('cy', y)
+      el.style.opacity = Math.min(1, (1.25 - t) * 4)
+      trail.forEach((part, i) => {
+        const pos = (j) => xy(Math.max(0, Math.min(1, t - 0.035 * j)))
+        part.setAttribute('d', 'M' + pos(i) + 'L' + pos(i + 1))
+      })
+    }
+  }
+  return { start, draw, stop }
+}
