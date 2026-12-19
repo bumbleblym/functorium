@@ -143,6 +143,20 @@
         )
       }
     }
+    const pose = () => $('#drawing').dataset.pose
+    const home = pose()
+    $('#drawing').focus()
+    keys('ArrowLeft')
+    keys('+')
+    const rotated = pose()
+    check(home !== rotated && Number($('#drawing').dataset.zoom) > 1, 'Keyboard camera')
+    click('[data-system=categorical]')
+    check($('#gizmo button[data-dim="1"]').title.includes('Domain orientation'), 'Axis legend')
+    click('[data-system=operational]')
+    check(pose() === rotated && Number($('#drawing').dataset.zoom) > 1, 'Camera preserved')
+    click('#cameraReset')
+    await new Promise((resolve) => setTimeout(resolve, 480))
+    check(pose() === home && Number($('#drawing').dataset.zoom) === 1, 'Reset camera')
     const operations = await (await fetch('./operations.json')).json()
     for (const op of operations) {
       const key = (side) => (side.orientation + '-' + side.tensor).toLowerCase()
@@ -200,7 +214,11 @@
       'Fourth dimension',
     )
     const swapped = box($('#vertices [aria-pressed=true]'))
-    check(Math.abs(corner.left + corner.width / 2 - swapped.left - swapped.width / 2) < 1 && Math.abs(corner.top - swapped.top) < 1, 'Corner moved')
+    check(
+      Math.abs(corner.left + corner.width / 2 - swapped.left - swapped.width / 2) < 1 &&
+        Math.abs(corner.top - swapped.top) < 1,
+      'Corner moved',
+    )
     click('#selectors [data-axis="3"][data-value=Product]')
     await settle()
     click('#classLink button')

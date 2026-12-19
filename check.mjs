@@ -1,3 +1,4 @@
+import './test/camera.mjs'
 import './test/operations.mjs'
 import './test/model.mjs'
 import assert from 'node:assert/strict'

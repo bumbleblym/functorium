@@ -1,3 +1,4 @@
+import { setupCamera, placeLabels } from './camera.js'
 import { charts, otherChart, vertices, projectSpace } from './space.js'
 
 const $ = (id) => document.getElementById(id)
@@ -34,9 +35,15 @@ export function setupOperations(update, icon, highlight, openModal) {
     return line
   })
 
+  const camera = setupCamera(drawing, paint, reduced)
+  const leaders = new Map()
   const dots = new Map()
   const nodes = new Map()
   for (const op of vertices) {
+    const leader = document.createElementNS(svg.namespaceURI, 'path')
+    leader.classList.add('leader')
+    svg.append(leader)
+    leaders.set(op, leader)
     const dot = document.createElementNS(svg.namespaceURI, 'circle')
     dot.dataset.layer = op.codomain.tensor
     svg.append(dot)
@@ -78,6 +85,7 @@ export function setupOperations(update, icon, highlight, openModal) {
     chart.edges.forEach(({ a, axis }, i) => {
       lines[i].dataset.layer = axis === 3 ? 'bridge' : a.codomain.tensor
       lines[i].dataset.axis = axis
+      lines[i].dataset.dim = axis
     })
     $('selectors').innerHTML = [1, 0, 2, 3].map((i) => selector(chart.axes, i)).join('')
     controls = [...$('selectors').querySelectorAll('button')]
@@ -121,23 +129,36 @@ export function setupOperations(update, icon, highlight, openModal) {
     const width = Math.min((w - (w < 340 ? 82 : w < 520 ? 94 : 146)) / 2, h * 0.81, 510)
     const height = Math.min((h - (w < 520 ? 46 : 86)) / 2, w * 0.54, 375)
     const inTurn = Math.abs(Math.sin(angle))
+    const frame = projectSpace(angle, nested, chart.coordinates, camera.pose)
+    for (const v of frame) {
+      const button = nodes.get(v.op)
+      button.hidden = !v.opacity
+      button.inert = projection === 'cube' && v.op.codomain.tensor !== point.codomain.tensor
+    }
     const projected = new Map()
-    for (const { op, x, y, opacity } of projectSpace(angle, nested, chart.coordinates)) {
-      const button = nodes.get(op)
-      const px = w / 2 + x * width,
-        py = h / 2 + y * height
-      const visible = op.codomain.tensor === point.codomain.tensor
-      projected.set(op, { px, py, opacity })
-      button.hidden = !opacity
-      button.inert = projection === 'cube' && !visible
-      button.style.transform = 'translate(' + px + 'px,' + py + 'px) translate(-50%,-50%)'
-      const motion = Math.min(1, inTurn * 1.75)
+    for (const v of frame) {
+      const button = nodes.get(v.op)
+      const px = w / 2 + v.x * width * camera.zoom,
+        py = h / 2 + v.y * height * camera.zoom
+      Object.assign(v, { px, py, x: px, y: py, width: button.offsetWidth, height: button.offsetHeight })
+      projected.set(v.op, v)
+    }
+    placeLabels(frame, w, h)
+    const motion = Math.min(1, inTurn * 1.75)
+    for (const { op, x, y, depth, opacity, px, py } of frame) {
+      const button = nodes.get(op),
+        dot = dots.get(op),
+        leader = leaders.get(op)
+      const displaced = Math.hypot(x - px, y - py) > 2
+      button.style.transform = 'translate(' + x + 'px,' + y + 'px) translate(-50%,-50%)'
       button.style.opacity = opacity * (1 - motion)
-      const dot = dots.get(op)
+      button.style.zIndex = op === point ? 100 : Math.round(30 + 10 * depth)
       dot.setAttribute('cx', px)
       dot.setAttribute('cy', py)
-      dot.setAttribute('r', op === point ? 6 : 3.7)
-      dot.style.opacity = opacity * motion
+      dot.setAttribute('r', op === point ? 5 : 3)
+      dot.style.opacity = opacity * (displaced ? 1 : motion)
+      leader.setAttribute('d', 'M' + px + ',' + py + 'L' + x + ',' + y)
+      leader.style.opacity = displaced ? opacity * (1 - motion) : 0
     }
     chart.edges.forEach(({ a, b }, i) => {
       const u = projected.get(a),
@@ -190,6 +211,7 @@ export function setupOperations(update, icon, highlight, openModal) {
         icon('close') +
         '</button></div>' +
         '<div class="modalBody"><p>Each vertex represents a binary operation shape. An edge changes one choice. It says nothing about superclass constraints or laws.</p>' +
+        '<h3>Camera</h3><p>Drag to rotate. Scroll or pinch to zoom. Choose an axis end to face it. Double-click or Reset to return home. With the cube focused use arrows to orbit, brackets to roll, + or − to zoom and 0 to reset. W shows the codomain tensor.</p>' +
         '<h3>Two squares</h3><p>Domain chooses the tensor inside F. Codomain chooses the tensor between F a and F b. The symbols × and + stand for a pair and Either.</p>' +
         '<p>Matching orientations give a covariant F⁺. Opposite orientations give a contravariant F⁻. Choosing Dual in the codomain reverses the arrow, from lax to oplax.</p>' +
         '<h3>Reading the names</h3><p>Apply and Alt are covariant. Divise and Decide are contravariant. The second in each pair uses a sum inside F. Sum as a prefix selects a sum outside F. Un reverses the arrow and implies no inverse, section or retraction laws. Only the four unprefixed names refer to existing classes here.</p>' +
@@ -199,6 +221,7 @@ export function setupOperations(update, icon, highlight, openModal) {
   return function show(next, animate) {
     if (next.system !== system) setChart(next.system)
     point = next.point
+    camera.legend(chart.axes, point)
     projection = next.projection
     $('operations').dataset.currentLayer = point.codomain.tensor
     for (const button of controls) {

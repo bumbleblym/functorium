@@ -32,8 +32,13 @@
         <button data-projection="nested" data-icon="nested">Nested cubes</button>
         <button data-projection="cube" data-icon="cube">Single cube</button>
       </div>
+      <div class="cameraTools">
+        <button id="cameraReset" title="Reset camera (0)" aria-label="Reset camera" class="outline">↺ Reset</button>
+        <output id="wIndicator" data-dim="3" aria-label="Fourth dimension"></output>
+      </div>
+      <div id="gizmo" role="group" aria-label="Align camera"></div>
     </div>
-    <div id="drawing">
+    <div id="drawing" tabindex="0" role="group" aria-label="Drag or use arrow keys to rotate. Scroll, pinch or use plus and minus to zoom. Press zero to reset.">
       <svg id="skeleton" aria-hidden="true"></svg>
       <div id="vertices" role="group" aria-label="Select an operation"></div>
     </div>

@@ -1,0 +1,250 @@
+// Unit quaternions in scalar-first order. Camera axes are right, down, toward the viewer.
+const normalize = (q) => {
+  const norm = Math.hypot(...q)
+  return q.map((x) => x / norm)
+}
+const turn = (i, t) => [Math.cos(t / 2), ...[0, 1, 2].map((j) => (i === j ? Math.sin(t / 2) : 0))]
+const multiply = ([w, x, y, z], [a, b, c, d]) => [
+  w * a - x * b - y * c - z * d,
+  w * b + x * a + y * d - z * c,
+  w * c - x * d + y * a + z * b,
+  w * d + x * c - y * b + z * a,
+]
+export const resetPose = multiply(turn(0, 0.24), turn(1, 0.22))
+export function rotate(q, vec) {
+  return multiply(multiply(q, [0, ...vec]), [q[0], -q[1], -q[2], -q[3]]).slice(1)
+}
+export function align(i, sign) {
+  return i === 0
+    ? turn(1, (-sign * Math.PI) / 2)
+    : i === 1
+      ? turn(0, (sign * Math.PI) / 2)
+      : turn(1, sign > 0 ? 0 : Math.PI)
+}
+export function interpolate(a, b, t) {
+  const dot = a.reduce((v, x, i) => v + x * b[i], 0)
+  const theta = Math.acos(Math.min(1, Math.abs(dot)))
+  const k = (u) => (theta < 0.001 ? u : Math.sin(u * theta) / Math.sin(theta))
+  return normalize(a.map((x, i) => k(1 - t) * x + (dot < 0 ? -1 : 1) * k(t) * b[i]))
+}
+
+const clamp = (n, lo, hi) => Math.max(lo, Math.min(n, hi))
+// Greedily reserve a rectangle for each visible label, closest points first.
+// Displaced labels get a leader to their actual vertex. Never move wire geometry.
+export function placeLabels(points, w, h) {
+  const placed = []
+  const visible = points.filter((p) => p.opacity > 0).sort((a, b) => b.depth - a.depth)
+  for (const p of visible) {
+    const { px, py, width, height } = p
+    const left = width / 2 + 2,
+      top = height / 2 + 2
+    const put = (x, y) => {
+      x = clamp(x, left, w - left)
+      y = clamp(y, top, h - top)
+      if (
+        placed.some(
+          (q) =>
+            Math.abs(x - q.x) < (width + q.width) / 2 + 4 && Math.abs(y - q.y) < (height + q.height) / 2 + 4,
+        )
+      )
+        return false
+      Object.assign(p, { x, y })
+      placed.push(p)
+      return true
+    }
+    if (put(px, py)) continue
+    // Fan out in screen space, including coincident front and back corners.
+    for (let r = 8; r < Math.hypot(w, h); r += 8) {
+      if (
+        Array.from({ length: 16 }, (_, i) => (i * Math.PI) / 8).some((a) =>
+          put(px + r * Math.cos(a), py + r * Math.sin(a)),
+        )
+      )
+        break
+    }
+    if (placed.at(-1) !== p) {
+      // At extreme zoom a greedy packing can exhaust the free space.
+      // Reserve sorted rows, with leader lines, for this frame.
+      const cols = Math.max(1, Math.floor(w / (Math.max(...visible.map((v) => v.width)) + 4)))
+      const rows = Math.ceil(visible.length / cols)
+      visible.sort((a, b) => a.py - b.py)
+      for (let r = 0; r < rows; r++) {
+        const row = visible.slice(r * cols, (r + 1) * cols).sort((a, b) => a.px - b.px)
+        row.forEach((v, i) => {
+          v.x = ((i + 0.5) * w) / row.length
+          v.y = ((r + 0.5) * h) / rows
+        })
+      }
+      return
+    }
+  }
+}
+
+export function setupCamera(drawing, paint, reduced) {
+  const $ = (id) => document.getElementById(id)
+  const camera = { pose: resetPose, zoom: 1 }
+  const gizmo = $('gizmo')
+  const tips = []
+  for (let i = 0; i < 3; i++)
+    for (const sign of [1, -1]) {
+      const button = document.createElement('button')
+      button.dataset.dim = i
+      button.textContent = (sign < 0 ? '−' : '') + 'XYZ'[i]
+      button.onclick = () => ease(align(i, sign))
+      const shaft = document.createElement('i')
+      shaft.dataset.dim = i
+      gizmo.prepend(shaft)
+      gizmo.append(button)
+      tips.push({ button, shaft, i, sign })
+    }
+  function orient() {
+    const occupied = []
+    const projected = tips.map((t) => {
+      const [x, y, z] = rotate(
+        camera.pose,
+        [0, 1, 2].map((j) => (t.i === j ? t.sign : 0)),
+      )
+      return { ...t, x, y, z }
+    })
+    const radius = gizmo.clientWidth / 2
+    for (let { button, shaft, x, y, z } of projected.sort((a, b) => b.z - a.z)) {
+      x *= radius - 13
+      y *= radius - 13
+      // Offset end-on axes so both signs still have distinct hit targets.
+      const distance = Math.hypot(x, y)
+      if (distance < 14) {
+        const theta = distance < 0.01 ? (Math.sign(z) * Math.PI) / 2 : Math.atan2(y, x)
+        x = 14 * Math.cos(theta)
+        y = 14 * Math.sin(theta)
+      }
+      if (occupied.some((p) => Math.hypot(x - p.x, y - p.y) < 23)) {
+        for (let i = 1; i <= 32; i++) {
+          const a = Math.atan2(y, x) + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 0.23
+          const u = (radius - 12) * Math.cos(a),
+            v = (radius - 12) * Math.sin(a)
+          if (occupied.every((p) => Math.hypot(u - p.x, v - p.y) >= 23)) {
+            x = u
+            y = v
+            break
+          }
+        }
+      }
+      occupied.push({ x, y })
+      shaft.style.transform = 'rotate(' + Math.atan2(y, x) + 'rad) scaleX(' + Math.hypot(x, y) + ')'
+      button.style.transform = 'translate(' + x + 'px,' + y + 'px)'
+      button.style.zIndex = Math.round(10 + z * 8)
+      button.classList.toggle('back', z < 0)
+    }
+    drawing.dataset.zoom = camera.zoom.toFixed(4)
+    drawing.dataset.pose = camera.pose.map((n) => n.toFixed(5)).join()
+  }
+  function refresh() {
+    orient()
+    paint()
+  }
+  camera.legend = (axes, point) => {
+    for (const { button, i, sign } of tips) {
+      button.title = button.textContent + ' · ' + axes[i].label + ' · ' + axes[i].choices[sign < 0 ? 0 : 1]
+      button.setAttribute('aria-label', 'Align with ' + button.title)
+    }
+    $('wIndicator').textContent = 'W · ' + point.codomain.tensor
+    orient()
+  }
+  let animation = 0
+  function ease(end, zoom = camera.zoom) {
+    cancelAnimationFrame(animation)
+    const from = camera.pose,
+      start = performance.now(),
+      z = camera.zoom
+    function step(now) {
+      const t = reduced.matches ? 1 : clamp((now - start) / 380, 0, 1),
+        u = t * t * (3 - 2 * t)
+      camera.pose = t === 1 ? end : interpolate(from, end, u)
+      camera.zoom = z + (zoom - z) * u
+      refresh()
+      if (t < 1) animation = requestAnimationFrame(step)
+    }
+    step(start)
+  }
+  function drag(x, y, roll = 0) {
+    cancelAnimationFrame(animation)
+    const delta = multiply(turn(2, roll), multiply(turn(0, -y), turn(1, x)))
+    camera.pose = normalize(multiply(delta, camera.pose))
+    refresh()
+  }
+  function scale(factor) {
+    cancelAnimationFrame(animation)
+    camera.zoom = clamp(camera.zoom * factor, 0.5, 2.5)
+    refresh()
+  }
+  const reset = () => ease(resetPose, 1)
+  $('cameraReset').onclick = reset
+  drawing.ondblclick = reset
+  drawing.addEventListener(
+    'wheel',
+    (e) => {
+      e.preventDefault()
+      scale(Math.exp(-e.deltaY * (e.deltaMode ? 0.04 : 0.0016)))
+    },
+    { passive: false },
+  )
+  const touches = new Map()
+  const distance = () => {
+    const [a, b] = touches.values()
+    return Math.hypot(a.x - b.x, a.y - b.y)
+  }
+  let dragged = false
+  drawing.onpointerdown = (e) => {
+    if (e.button !== 0) return
+    if (!touches.size) dragged = false
+    touches.set(e.pointerId, { x: e.clientX, y: e.clientY })
+    if (touches.size > 1) dragged = true
+    if (!e.target.closest('button,[role=button]')) drawing.setPointerCapture(e.pointerId)
+  }
+  drawing.onpointermove = (e) => {
+    const prev = touches.get(e.pointerId)
+    if (!prev) return
+    const dx = e.clientX - prev.x,
+      dy = e.clientY - prev.y
+    if (!dragged && Math.hypot(dx, dy) < 4) return
+    dragged = true
+    drawing.setPointerCapture(e.pointerId)
+    const d = touches.size === 2 ? distance() : 0
+    touches.set(e.pointerId, { x: e.clientX, y: e.clientY })
+    if (d > 0) scale(distance() / d)
+    else drag(dx * 0.009, dy * 0.009)
+  }
+  drawing.onpointercancel = drawing.onpointerup = (e) => touches.delete(e.pointerId)
+  window.addEventListener('pointerup', (e) => touches.delete(e.pointerId))
+  window.addEventListener('blur', () => touches.clear())
+  drawing.addEventListener(
+    'click',
+    (e) => {
+      if (dragged && e.detail) e.stopPropagation()
+    },
+    true,
+  )
+  drawing.onkeydown = (e) => {
+    if (e.ctrlKey || e.metaKey || e.altKey) return
+    const step = 0.18
+    const act = {
+      ArrowUp: () => drag(0, -step),
+      ArrowDown: () => drag(0, step),
+      ArrowLeft: () => drag(-step, 0),
+      ArrowRight: () => drag(step, 0),
+      '[': () => drag(0, 0, -step),
+      ']': () => drag(0, 0, step),
+      '+': () => scale(1.12),
+      '=': () => scale(1.12),
+      '-': () => scale(1 / 1.12),
+      Home: reset,
+      0: reset,
+    }[e.key]
+    if (typeof act === 'function') {
+      e.preventDefault()
+      act()
+    }
+  }
+  new ResizeObserver(orient).observe(gizmo)
+  return camera
+}
