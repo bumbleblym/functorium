@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Typeclassopedia · Haskell</title>
+<meta name="description" content="Explore Haskell typeclass hierarchies, compare laws and examples, and connect semigroupoids to base.">
+<link rel="icon" href="mark.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+<script defer src="classes.js"></script>
+<script defer src="graph.js"></script>
+<script defer src="app.js"></script>
+</head>
+<body>
+<header class="top">
+  <a href="#graph" class="brand" aria-label="Typeclassopedia home"><img src="mark.svg" width="38" height="28" alt="">Typeclassopedia</a>
+  <nav aria-label="View">
+    <button id="toGraph" data-icon="graph">Graph</button>
+    <button id="toCompare" data-icon="compare">Compare</button>
+  </nav>
+  <div class="actions">
+    <button id="searchBtn" aria-label="Search typeclasses" data-icon="search"><span>Search typeclasses…</span><kbd>/</kbd></button>
+    <i></i>
+    <button class="iconBtn" id="guide" data-icon="book" aria-label="Guide and sources" title="Guide and sources"></button>
+    <button class="iconBtn" id="theme" data-icon="sun" aria-label="Switch theme" title="Switch theme"></button>
+  </div>
+</header>
+<main id="explore">
+  <section id="workspace" aria-label="Interactive hierarchy">
+    <div class="graphBar">
+      <div class="segment" role="group" aria-label="Hierarchy">
+        <button id="standard">Standard</button><button id="fine">Semigroupoids</button>
+      </div>
+      <div class="picker">
+        <button id="family" aria-haspopup="true" aria-expanded="false"></button>
+        <div id="families" class="menu" hidden></div>
+      </div>
+    </div>
+    <div id="canvas" tabindex="0" aria-label="Dependency graph. Drag to pan. Plus and minus zoom. Press 0 to fit.">
+      <div id="plane"><svg id="wires" role="img" aria-label="Arrows point from superclass to subclass"></svg><div id="nodes"></div></div>
+    </div>
+    <div class="bottomBar">
+      <div class="zoom controls">
+        <button data-icon="minus" aria-label="Zoom out" title="Zoom out (−)" id="out"></button>
+        <button id="percent" aria-label="Reset zoom" title="Reset zoom">100%</button>
+        <button data-icon="plus" aria-label="Zoom in" title="Zoom in (+)" id="in"></button>
+        <i></i>
+        <button data-icon="fit" aria-label="Fit graph" title="Fit graph (0)" id="fit"></button>
+      </div>
+      <button class="legend" id="key" title="How to read this graph"></button>
+    </div>
+  </section>
+  <aside id="details" aria-label="Typeclass details" tabindex="-1"></aside>
+  <button id="mobilePeek" hidden></button>
+</main>
+<main id="compare" hidden></main>
+<dialog id="modal"></dialog>
+<div id="toast" role="status" aria-live="polite"></div>
+</body>
+</html>
