@@ -1,4 +1,4 @@
-# Graph architecture
+# Functorium architecture
 
 ## Data boundary
 
@@ -12,7 +12,52 @@ preserves the basis and explanation of conceptual links and assigns display
 colors. Search and comparison operate on that entire index. A page and a
 package filter only affect the graph.
 
-## Projection and rendering
+## Square squared
+
+[Functorium.Operations](src/Functorium/Operations.hs) pairs a domain and
+codomain. Each side has an orientation (`Id` or `Dual`) and a tensor
+(`Product` or `Sum`). The exporter generates the 16 binary operation shapes
+in a separate `operations.json`. The browser reads the derived fields from
+that file. The existing catalogue and superclass traversal stay independent.
+
+For domain tensor C and codomain tensor D the lax arrow in the underlying
+Haskell category is `F a ⊗D F b → F (a ⊗C b)`. Product uses `(,)` and Sum
+uses `Either`. Dual in the codomain reverses this arrow. Matching orientations
+give covariant F⁺ and differing orientations give contravariant F⁻. The
+inspector retains variance because two corners share each Haskell signature.
+The four explicit class links identify related operations in the catalogue.
+They carry no implication about units, laws or superclass constraints.
+
+### Coordinates and motion
+
+[space.js](web/space.js) gives each vertex four signed coordinates.
+Two vertices share an undirected edge exactly when one coordinate differs.
+These 32 edges encode changes in the controls. They belong only to Operations.
+
+| Axis | Setting | Projection |
+| --- | --- | --- |
+| x | Domain tensor | Horizontal |
+| y | Domain orientation | Vertical |
+| z | Codomain orientation | Depth |
+| w | Codomain tensor | Product or Sum layer |
+
+The nested projection scales the Sum cube down and adjusts its depth slope
+for label clearance. The single projection shows just the selected layer.
+Switching layers rotates the 4D wireframe through a half-turn in the plane
+spanned by w and the viewing direction of the 3D cube. At the endpoint the
+reversed depth component lies in the kernel of the screen projection, so
+the corresponding corners line up. The extra tilt during the turn vanishes
+at both endpoints. [operations.js](web/operations.js) interpolates the angle,
+fades labels to points during the turn and honors reduced motion. Changing a
+setting mid-turn resumes from the current angle.
+
+An empty hash and `#operations` open the default nested view. The URL
+`#operations=dual-sum.id-product&projection=cube` selects the single cube
+at the shape related to `Decide`. Keys encode domain then codomain, with
+orientation first. Each selector and vertex updates the same point. Layout,
+animation and export order play no part in its identity.
+
+## Graph projection and rendering
 
 | Concern | Owner | Invariant |
 | --- | --- | --- |
@@ -76,24 +121,19 @@ A link to a former Monoidal forms entry opens its class slot directly.
   edges to `project`. A future Proposed interpretation needs its own
   specification IDs, evidence for implications, labels and legend. Keep
   declared GHC constraints intact. The current UI only offers the ecosystem.
-- **Dimensions and laws.** Define valid specifications in the library first.
-  Keep domain and codomain orientations (Id or Dual), tensors (sum or
-  product), binary and nullary operations and composable law sets separate.
-  Allow law-only refinements. Derive variance and lax or oplax direction
-  from validated inputs. Never infer that a Cartesian product of choices
-  describes valid nodes. A future variance diagram can reserve positions
-  for Invariant, the opposing branches, Phantom and Proxy independently of
-  the proof or declaration of any edge.
-- **Selection and operations.** Resolve future selector changes and node
-  clicks through the same validated specification ID. Define how ambiguous
-  or unavailable combinations are handled before exposing selectors.
-  Conventional and structural presentations, including `(,)` and `Either`,
-  should project that identity independently of hierarchy choice. Executable
+- **Dimensions and laws.** Keep the binary shapes separate from validated
+  specifications. Add nullary operations and composable law sets in the
+  library, allowing law-only refinements. Specify how an operation maps
+  to zero, one or several classes before synchronizing graph nodes with
+  the selectors. Reserve variance diagram positions independently of
+  evidence for implications.
+- **Presentations.** Project conventional and structural operations from
+  the same specification independently of hierarchy choice. Executable
   conversions in both directions need explicit assumptions and tests.
   Examples in the current catalogue are display text.
 - **References.** Extend the typed source model for multiple references
   including nLab alongside Haddock and papers. Review schema compatibility
   before changing the exporter.
 
-The future dimensions, mathematical implications, conversions and higher-kinded
-redesign are outside this milestone.
+Mathematical implications, executable conversions, law derivation and the
+higher-kinded redesign remain open.

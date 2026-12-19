@@ -2,8 +2,8 @@
 
 [Open Functorium](https://bumbleblym.github.io/functorium/) · [CI and deployment](https://github.com/bumbleblym/functorium/actions/workflows/ci.yml)
 
-Explore Haskell typeclasses, follow their superclass constraints and compare
-laws, instances and examples side by side. Functorium continues the original
+Explore 16 binary functor operations, follow Haskell superclass constraints
+and compare laws, instances and examples side by side. Functorium continues the original
 Typeclassopedia frontend. All 38 classes and six alternative presentations run
 in the browser. Only external reading links require a connection after loading.
 
@@ -19,9 +19,36 @@ Open [127.0.0.1:8000](http://127.0.0.1:8000) in a current browser. The process
 serves static files on the loopback interface. Stop it with Ctrl+C. To use
 another port, append `-- 9000` and open port 9000.
 
+## Square squared
+
+**Operations** opens with two independent choices on each side of the functor.
+
+| Side | Orientation | Tensor |
+| --- | --- | --- |
+| Domain | Id or Dual | Product or Sum inside `F` |
+| Codomain | Id or Dual | Product or Sum between `F a` and `F b` |
+
+Select a corner to update all four settings, or change a setting to move one
+edge. The inspector shows the variance, arrow direction and Haskell signature.
+Press **Notation** or `?` for the key. Copy the URL to share a selection.
+
+- [Nested cubes](https://bumbleblym.github.io/functorium/) shows all 16
+  operations. The outer cube uses Product in the codomain. The inner cube
+  uses Sum. Each dashed edge connects two otherwise identical choices.
+- [Single cube](https://bumbleblym.github.io/functorium/#operations=id-product.id-product&projection=cube)
+  shows eight operations. Switch **Product** to **Sum** to rotate the
+  hypercube and reveal the other eight. Each corner keeps its other three
+  settings. With reduced motion enabled the layers switch instantly.
+
+Try changing only the domain orientation from Id to Dual. Both corners have
+type `(f a, f b) -> f (a, b)`. The variance changes from covariant to
+contravariant, and the related class changes from `Apply` to `Divise`.
+The 16 corners describe possible signatures. A signature alone establishes
+neither an implementation nor any laws.
+
 ## Explore the graph
 
-Choose a page from the tabs above the graph. On narrow screens the same
+Select **Graph** and choose a page from the tabs above the graph. On narrow screens the same
 pages appear in a menu.
 
 | Page | Contents |
@@ -96,7 +123,8 @@ domain and run [check.mjs](check.mjs). The checks cover lossless JSON export,
 relationship endpoints and kinds, superclass cycles, presentation coverage,
 entry reachability, both prerequisite diamonds, legacy URLs, node spacing
 and wire routing on all four pages at both layout widths. The tests exercise
-every subset of the current packages. To evaluate
+every subset of the current packages and check all 16 operation coordinates,
+32 hypercube edges and the matching corners of the two layers. To evaluate
 all four targets without foreign builders, use
 `nix flake check --all-systems --no-build`.
 
@@ -108,8 +136,9 @@ python3 test/browser.py google-chrome
 
 Replace `google-chrome` with the local browser executable if needed. The test
 opens a temporary copy of the development build on loopback. It exercises
-the rendered UI at 1440×900, 1024×768, 390×844 and 320×620, including search,
-forms, filtering, focus, comparison and viewport stability. The test harness
+the rendered UI at 1440×900, 1024×768, 660×850, 390×844 and 320×620. It checks
+selector synchronization, both cube views, label spacing, search, forms,
+filtering, focus, comparison and viewport stability. The test harness
 is excluded from the published site.
 
 ## Continuous integration
@@ -156,6 +185,7 @@ web frontend. In `nix develop`, try
 cabal build all
 cabal test
 cabal run -v0 exe:functorium-catalogue
+cabal run -v0 exe:functorium-catalogue -- --operations
 cabal repl lib:functorium
 ```
 
@@ -188,8 +218,12 @@ produces the web application.
   Definitions and equations are display text. Tests cover catalogue
   structure and serialization. They do not compile the example snippets
   or prove the laws.
+- [Functorium.Operations](src/Functorium/Operations.hs) generates the
+  binary operations and their derived fields. The exporter writes these to
+  [operations.json](https://bumbleblym.github.io/functorium/operations.json)
+  when invoked with `--operations`. The graph keeps its version 1 contract.
 - [The exporter](app/Main.hs) writes JSON to stdout. [build.mjs](build.mjs)
-  saves those bytes as `dist/catalogue.json` and copies the frontend and
+  saves both JSON files in `dist/` and copies the frontend and
   license notices. Nix invokes the packaged exporter. Development builds
   use Cabal. Neither the compiler nor the Haskell runtime ships to browsers.
 - [The browser architecture](ARCHITECTURE.md) separates page membership,
