@@ -1,124 +1,224 @@
-import { entries, pairings, structuralLinks } from './data.js'
-
-export const views = [
- {title:'Core hierarchy',start:'Applicative',hint:'Effects, choice and algebra',w:900,h:610,
-  std:{
-    Semigroup:[98,95], Monoid:[98,239],Functor:[450,57], Foldable:[800,95],Traversable:[800,239],
-    Applicative:[450,207], Alternative:[295,365], Monad:[598,365], MonadPlus:[387,526],MonadFail:[713,526]
-  },
-  fine:{
-    Semigroup:[95,48],Functor:[450,48],Foldable:[805,48],
-    Monoid:[95,176],Alt:[272,176],Apply:[628,176],Traversable:[805,176],
-    Plus:[233,305],Applicative:[450,305],Bind:[667,305],
-    Alternative:[262,434],Monad:[571,434],
-    MonadPlus:[369,562],MonadFail:[687,562]
-  }
- },
- {title:'Monoidal forms',start:'Monoidal',hint:'Products, sums and composition',w:900,h:610,
-  std:{Functor:[450,46],Applicative:[310,207],Monoidal:[600,207],Alternative:[108,377],Monad:[310,377],'Unit & join':[600,377],MonadPlus:[210,548]},
-  fine:{Apply:[115,70],Alt:[447,70],Bind:[779,70],
-    Semigroupal:[115,220],'Sum pairing':[447,220],Join:[779,220],
-    Monoidal:[115,380],'Sum unit':[447,380],'Unit & join':[779,380],
-    Applicative:[115,535],Plus:[447,535],Monad:[779,535]},
-  custom:true
- },
- {title:'Folds & traversal',start:'Traversable',hint:'One or two type parameters',w:900,h:560,
-  std:{Functor:[375,80],Foldable:[142,80],Foldable1:[107,268],Traversable:[302,268],
-    Bifunctor:[563,268],Bifoldable:[778,268],Bitraversable:[670,469]},
-  fine:{Functor:[375,80],Foldable:[142,80],Foldable1:[107,268],Traversable:[302,268],Traversable1:[200,469],
-    Bifunctor:[563,268],Bifoldable:[778,268],Bitraversable:[670,469]}},
- {title:'Monads & comonads',start:'Monad',hint:'Sequencing, fixed points and context',w:900,h:600,
-  std:{Functor:[447,63],Applicative:[368,206],Comonad:[701,206],Alternative:[145,360],Monad:[461,360],
-    MonadPlus:[215,518],MonadFail:[401,518],MonadFix:[586,518],MonadZip:[771,518]},
-  fine:{Functor:[437,48],Apply:[537,173],Applicative:[316,173],Bind:[537,298],Extend:[742,173],Comonad:[742,298],
-    Alternative:[124,298],Monad:[402,423],MonadPlus:[191,550],MonadFail:[380,550],MonadFix:[570,550],MonadZip:[760,550]}},
- {title:'Arrows & categories',start:'Arrow',hint:'Composition, routing and feedback',w:900,h:600,
-  std:{Category:[450,74],Arrow:[450,222],ArrowZero:[155,370],ArrowChoice:[355,370],ArrowApply:[555,370],ArrowLoop:[755,370],ArrowPlus:[155,514]},
-  fine:{Semigroupoid:[450,49],Category:[450,172],Arrow:[450,299],ArrowZero:[155,426],ArrowChoice:[355,426],ArrowApply:[555,426],ArrowLoop:[755,426],ArrowPlus:[155,550]}},
- {title:'Variance',start:'Contravariant',hint:'Contravariant functors and profunctors',w:900,h:560,
-  std:{Functor:[195,100],Bifunctor:[195,280],Profunctor:[195,460],Contravariant:[599,100],Divisible:[599,280],Decidable:[599,460]},
-  fine:{Functor:[128,82],Bifunctor:[128,271],Profunctor:[128,468],Contravariant:[561,82],
-    Divise:[355,271],Divisible:[561,271],Decide:[763,271],Conclude:[763,468],Decidable:[561,468]}}
-];
-export const defaults = {Apply:'Applicative',Bind:'Monad',Alt:'Alternative',Plus:'Alternative',Semigroupal:'Monoidal',
-  'Sum pairing':'Alternative','Sum unit':'Alternative',Join:'Unit & join',Extend:'Comonad',Semigroupoid:'Category',
-  Traversable1:'Traversable',Divise:'Divisible',Decide:'Decidable',Conclude:'Decidable'};
-export function edgesFor(idx, fine) {
-  const view = views[idx], coords = fine ? view.fine : view.std
-  const edges = []
-  const formsOnly = view.custom && fine
-  if (!formsOnly) {
-    for (const to of Object.keys(coords)) {
-      for (const from of entries[to].parents) {
-        if (coords[from]) edges.push({from, to, kind: 'superclass', reason: 'Declared superclass'})
-      }
-    }
-  }
-  for (const link of structuralLinks) {
-    let {from, to} = link
-    if (!coords[from] || !coords[to]) continue
-    // Omit only the redundant compatibility shortcut when an intermediate node is visible.
-    if (link.basis === 'compatibility' &&
-        ((from === 'Alt' && coords.Plus) || (from === 'Decide' && coords.Conclude))) continue
-    if (formsOnly && pairings[from] && pairings[to]) continue
-    // Orient the equivalence arrow down the column, leaving the catalogue intact.
-    if (formsOnly && coords[from][1] > coords[to][1]) [from, to] = [to, from]
-    edges.push({...link, from, to})
-  }
-  return edges
+// Grid positions belong to slots, never to relationships, source packages
+// or the label currently occupying a slot. Wrap whole groups on narrow screens.
+const grids = {
+  algebra: [{ slots: { Semigroup: [0, 0], Monoid: [0, 1] } }],
+  functor: [
+    {
+      slots: {
+        Functor: [0.5, 0],
+        Alt: [0, 1],
+        Apply: [1, 1],
+        Plus: [0, 2],
+        Applicative: [1, 2],
+        Alternative: [0.5, 3],
+      },
+      compact: { Alternative: [0, 3] },
+    },
+    {
+      origin: [2.08, 0],
+      wrap: [1, 2],
+      slots: { Foldable: [1, 0], Traversable: [0, 1], Foldable1: [1, 1], Traversable1: [0.5, 2] },
+    },
+    {
+      origin: [4.16, 0],
+      wrap: [0, 5],
+      slots: {
+        Contravariant: [0.5, 0],
+        Divise: [0, 1],
+        Decide: [1, 1],
+        Divisible: [0, 2],
+        Conclude: [1, 2],
+        Decidable: [0.5, 3],
+      },
+      compact: {
+        Contravariant: [1, 0],
+        Decide: [2, 1],
+        Divisible: [1, 1],
+        Conclude: [2, 2],
+        Decidable: [1, 2],
+      },
+    },
+  ],
+  composition: [
+    {
+      slots: {
+        Functor: [1.5, 0],
+        Applicative: [0.55, 1],
+        Apply: [2, 1],
+        Extend: [3, 1],
+        Alternative: [0, 2],
+        Monad: [1, 2],
+        Bind: [2, 2],
+        Comonad: [3, 2],
+      },
+      compact: {
+        Functor: [1, 0],
+        Applicative: [0, 1],
+        Apply: [1, 1],
+        Extend: [2, 1],
+        Monad: [0.7, 3],
+        Bind: [1, 2],
+        Comonad: [2, 2],
+      },
+    },
+    {
+      origin: [0, 3],
+      wrap: [0, 4],
+      slots: { MonadPlus: [0, 0], MonadFail: [1, 0], MonadFix: [2, 0], MonadZip: [3, 0] },
+      compact: { MonadZip: [1.5, 1] },
+    },
+  ],
+  profunctor: [
+    {
+      origin: [2.4, 0],
+      wrap: [0, 0],
+      slots: {
+        Profunctor: [0, 0],
+        Functor: [1.7, 0],
+        Bifoldable: [0.7, 1],
+        Bifunctor: [1.7, 1],
+        Bitraversable: [1.2, 2],
+      },
+    },
+    {
+      origin: [0, 0],
+      wrap: [0, 3],
+      slots: {
+        Semigroupoid: [1.15, 0],
+        Category: [1.15, 1],
+        Arrow: [1.15, 2],
+        ArrowZero: [0, 3],
+        ArrowChoice: [1, 3],
+        ArrowApply: [2, 3],
+        ArrowLoop: [3, 3],
+        ArrowPlus: [0, 4],
+      },
+      compact: { ArrowLoop: [1.5, 4] },
+    },
+  ],
 }
-export function nodeW(name){return Math.max(142, name.length*10.35+30, entries[name].op.length*8.4+30)}
-export const nodeH=64;
-export function wirePath(a,b,coords,idx,fine,narrow=false){
-  let [x,y]=coords[a], [u,v]=coords[b],p=x,q=u;
-  if(y===v){
-    let sign=Math.sign(u-x);
-    if(idx===1&&fine){
-      return 'M'+x+','+(y-32)+' C'+x+','+(y-85)+' '+u+','+(y-85)+' '+u+','+(v-33);
-    }
-    return 'M'+(x+sign*nodeW(a)/2)+','+y+' H'+(u-sign*(nodeW(b)/2+1));
-  }
-  if(narrow){
-    if(idx===0&&fine&&a==='Functor'&&(b==='Alt'||b==='Apply')){
-      const sign=b==='Alt'?-1:1;
-      return 'M'+(243+21*sign)+',78 C'+(243+69*sign)+',105 '+(243+49*sign)+',234 '+(243+90*sign)+',255';
-    }
-    if(idx===3&&fine&&a==='Functor'&&b==='Comonad')return 'M305,42 C478,42 488,80 488,218 Q488,277 485,277';
-    if(idx===3&&fine&&a==='Applicative'&&b==='Monad')return 'M142,193 C172,224 144,334 182,361';
-    if((idx===3&&b==='MonadZip')||(idx===4&&b==='ArrowLoop')){
-      return 'M'+(x+39)+','+(y+32)+' C326,'+(y+57)+' 327,'+(y+70)+' 327,'+(v-33);
-    }
-  }
-  if(!narrow&&idx===0&&a==='Functor'&&b==='Traversable'){
-    return fine?'M521,48 C660,48 726,82 780,143':'M521,57 C672,57 597,239 726,239';
-  }
-  if(idx===3&&fine&&a==='Functor'&&b==='Comonad'){
-    return 'M'+(x+71)+','+y+' C868,'+y+' 881,100 881,212 Q881,298 '+(u+nodeW(b)/2+1)+',298';
-  }
-  if(idx===3&&fine&&a==='Applicative'&&b==='Monad'){
-    p+=18;q-=17;
-  } else {
-    p+=Math.sign(u-x)*Math.min(31,Math.abs(u-x)*.16);
-    q-=Math.sign(u-x)*Math.min(25,Math.abs(u-x)*.13);
-  }
-  y+=nodeH/2;v-=nodeH/2+1;
-  const k=(v-y)*.55;
-  return 'M'+p+','+y+' C'+p+','+(y+k)+' '+q+','+(v-k)+' '+q+','+v;
+export const nodeH = 64
+export function nodeW(slot) {
+  return Math.max(144, slot.length * 10 + 24, slot === 'Divisible' || slot === 'Comonad' ? 162 : 0)
 }
 
-// Narrow screens use additional ranks instead of shrinking a wide hierarchy.
-const narrowMaps = [
-  {h:620, std:{Semigroup:[81,49],Functor:[243,49],Foldable:[405,49],Monoid:[81,181],Applicative:[243,181],Traversable:[405,181],Alternative:[137,350],Monad:[346,350],MonadPlus:[167,523],MonadFail:[377,523]},
-   fine:{Semigroup:[81,46],Functor:[243,46],Foldable:[405,46],Monoid:[81,151],Traversable:[405,151],Alt:[81,256],Apply:[405,256],Plus:[81,361],Applicative:[243,361],Bind:[405,361],Alternative:[137,466],Monad:[339,466],MonadPlus:[178,571],MonadFail:[377,571]}},
-  {h:610, std:{Functor:[220,46],Applicative:[178,190],Monoidal:[372,190],Alternative:[82,365],Monad:[243,365],'Unit & join':[405,365],MonadPlus:[159,535]},
-   fine:{Apply:[81,70],Alt:[243,70],Bind:[405,70],Semigroupal:[81,220],'Sum pairing':[243,220],Join:[405,220],Monoidal:[81,380],'Sum unit':[243,380],'Unit & join':[405,380],Applicative:[81,535],Plus:[243,535],Monad:[405,535]}},
-  {h:590,std:{Foldable:[83,55],Functor:[334,55],Foldable1:[85,199],Traversable:[250,199],Bifunctor:[385,328],Bifoldable:[181,328],Bitraversable:[286,501]},
-   fine:{Foldable:[83,55],Functor:[332,55],Foldable1:[85,195],Traversable:[250,195],Bifunctor:[390,310],Bifoldable:[201,394],Bitraversable:[300,536],Traversable1:[88,310]}},
-  {h:704,std:{Functor:[243,44],Applicative:[155,181],Comonad:[360,181],Alternative:[82,325],Monad:[310,325],MonadPlus:[81,480],MonadFail:[243,480],MonadFix:[405,480],MonadZip:[328,619]},
-   fine:{Functor:[234,42],Apply:[243,161],Applicative:[81,161],Bind:[243,277],Extend:[402,161],Comonad:[402,277],Alternative:[77,277],Monad:[236,394],MonadPlus:[81,509],MonadFail:[243,509],MonadFix:[405,509],MonadZip:[328,637]}},
-  {h:670,std:{Category:[243,69],Arrow:[243,205],ArrowZero:[81,355],ArrowChoice:[243,355],ArrowApply:[405,355],ArrowLoop:[327,528],ArrowPlus:[81,528]},
-   fine:{Semigroupoid:[243,48],Category:[243,172],Arrow:[243,296],ArrowZero:[81,433],ArrowChoice:[243,433],ArrowApply:[405,433],ArrowLoop:[327,585],ArrowPlus:[81,585]}},
-  {h:633,std:{Functor:[116,84],Bifunctor:[116,302],Profunctor:[116,531],Contravariant:[367,84],Divisible:[367,302],Decidable:[367,531]},
-   fine:{Functor:[81,57],Bifunctor:[243,57],Profunctor:[405,57],Contravariant:[243,226],Divise:[81,381],Divisible:[243,381],Decide:[405,381],Conclude:[405,546],Decidable:[243,546]}}
-];
-export function layoutFor(i,narrow){return narrow?{...views[i],...narrowMaps[i],w:486,narrow:true}:views[i]}
+export function compactLayout(page, width, height) {
+  return width < (page.id === 'functor' ? 765 : 675) && height > width * 0.78
+}
+
+export function layoutFor(page, compact) {
+  const dx = compact ? 174 : 187
+  const dy = compact ? 99 : 148
+  const coords = {}
+  for (const group of grids[page.id]) {
+    const [ox, oy] = (compact && group.wrap) || group.origin || [0, 0]
+    for (const [slot, pos] of Object.entries(group.slots)) {
+      const [x, y] = (compact && group.compact?.[slot]) || pos
+      coords[slot] = [Math.round((x + ox) * dx) + 90, (y + oy) * dy + 44]
+    }
+  }
+  const w = Math.max(...Object.values(coords).map(([x]) => x)) + (coords.Comonad ? 118 : 90)
+  const h = Math.max(...Object.values(coords).map(([, y]) => y)) + 44
+  return { coords, w, h, compact }
+}
+
+// Cubic segments in plane coordinates. The renderer and the intersection
+// tests use the same control points. Long edges use a free lane between ranks.
+export function route({ coords, compact }, { from, to }) {
+  const [x, y] = coords[from],
+    [u, v] = coords[to]
+  const sign = Math.sign(u - x)
+  if (y === v) {
+    const start = [x + (sign * nodeW(from)) / 2, y]
+    const end = [u - sign * (nodeW(to) / 2 + 1), v]
+    return [start, start, end, end]
+  }
+  const top = y + nodeH / 2,
+    bottom = v - nodeH / 2 - 1
+  const mid = (top + bottom) / 2
+  const a = x + Math.max(-52, Math.min(52, (u - x) * 0.2))
+  const b = u - Math.max(-32, Math.min(32, (u - x) * 0.15))
+
+  if (
+    (from === 'Functor' && to === 'Applicative' && coords.Alt) ||
+    (from === 'Contravariant' && to === 'Divisible' && !compact)
+  ) {
+    const lane = (coords[to === 'Applicative' ? 'Alt' : 'Decide'][0] + u) / 2
+    const end = u - sign * 40
+    return [
+      [x, top],
+      [x, top + 16],
+      [lane, top + 9],
+      [lane, top + 29],
+      [lane, mid],
+      [lane, mid],
+      [lane, bottom - 29],
+      [lane, bottom - 9],
+      [end, bottom - 16],
+      [end, bottom],
+    ]
+  }
+  if (from === 'Functor' && to === 'Comonad') {
+    const lane = u + nodeW(to) / 2 + 24
+    return [
+      [x + nodeW(from) / 2, y],
+      [lane, y],
+      [lane, y],
+      [lane, mid],
+      [lane, v],
+      [lane, v],
+      [u + nodeW(to) / 2 + 1, v],
+    ]
+  }
+  if (compact && from === 'Functor' && to === 'Traversable') {
+    const lane = u + 87
+    return [
+      [x + nodeW(from) / 2, y],
+      [lane, y],
+      [lane, y],
+      [lane, top + 60],
+      [lane, mid],
+      [lane, mid],
+      [lane, bottom - 35],
+      [lane, bottom - 8],
+      [u - 10, bottom - 24],
+      [u - 10, bottom],
+    ]
+  }
+  if (compact && from === 'Applicative' && to === 'Monad') {
+    const lane = x + 87
+    return [
+      [x + 30, top],
+      [x + 30, top + 17],
+      [lane, top + 9],
+      [lane, top + 37],
+      [lane, bottom - 20],
+      [lane, bottom - 12],
+      [u - 27, bottom],
+    ]
+  }
+  if (compact && (to === 'ArrowLoop' || to === 'MonadZip')) {
+    const lane = u
+    const start = x + (to === 'ArrowLoop' ? 2 : 24)
+    return [
+      [start, top],
+      [start, top + 18],
+      [lane, top + 10],
+      [lane, top + 38],
+      [lane, mid],
+      [lane, bottom - 20],
+      [u, bottom],
+    ]
+  }
+  return [
+    [a, top],
+    [a, mid],
+    [b, mid],
+    [b, bottom],
+  ]
+}
+
+export function pathFor(graph, edge) {
+  const [start, ...points] = route(graph, edge)
+  return 'M' + start + ' C' + points.join(' ')
+}

@@ -1,7 +1,9 @@
 import { entries, pairings, structuralLinks, contrasts, sourceRoots, papers } from './data.js'
-import { views, defaults, edgesFor, wirePath, layoutFor, nodeW, nodeH } from './graph.js'
+import { compactLayout, layoutFor, pathFor, nodeW, nodeH } from './graph.js'
+import { pages, pageById, libraries, slotOf, locate, project, readRoute, writeRoute } from './model.js'
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const icons={
+ filter:'<path d="M3 6h5m4 0h9M3 18h10m4 0h4M3 12h1m4 0h13"/><circle cx="10" cy="6" r="2"/><circle cx="6" cy="12" r="2"/><circle cx="15" cy="18" r="2"/>',
  graph:'<rect x="9" y="3" width="6" height="5" rx="1"/><rect x="2" y="16" width="6" height="5" rx="1"/><rect x="16" y="16" width="6" height="5" rx="1"/><path d="M12 8v4M5 16v-4h14v4"/>',
  compare:'<rect x="3" y="4" width="7" height="16" rx="1.5"/><rect x="14" y="4" width="7" height="16" rx="1.5"/>',
  search:'<circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/>',
@@ -35,68 +37,59 @@ function highlight(s){
 }
 const ids=Object.keys(entries), small=matchMedia('(max-width: 780px)');
 const panel=$('#details'),modal=$('#modal'),canvas=$('#canvas'),plane=$('#plane');
-let state,drawer=false,graphKey='',openSections=new Set(['def','rel','example']),toastTimer;
-const initial={view:0,fine:true,selected:'Applicative',mode:'graph',a:'Applicative',b:'Monad'};
-let ready=false;
-function readState(){
-  const p=new URLSearchParams(location.hash.slice(1)),obj={...initial};
-  obj.fine=p.get('mode')!=='standard';
-  if(views[Number(p.get('view'))])obj.view=Number(p.get('view'));
-  if(p.has('compare'))obj.mode='compare';
-  for(let k of ['selected','a','b']) if(entries[p.get(k)])obj[k]=p.get(k);
-  if(obj.a===obj.b)obj.b=nearest(obj.a);
-  let view=views[obj.view];
-  if(!view[obj.fine?'fine':'std'][obj.selected])obj.selected=view.start;
-  return obj;
+let state, drawer=false, openSections=new Set(['def','rel','example']), toastTimer
+function update(change) {
+  const old=state
+  state={...state,...change}
+  history.pushState(null,'',writeRoute(state))
+  render(old)
 }
-function update(p,replace=false){
- const old=state; state={...state,...p};
- let u=new URLSearchParams();
- if(state.mode==='compare'){u.set('compare','1');u.set('a',state.a);u.set('b',state.b);}
- u.set('selected',state.selected);u.set('view',state.view);u.set('mode',state.fine?'fine':'standard');
- history[replace?'replaceState':'pushState'](null,'','#'+u);render(old);
+function choose(id) {
+  if (!entries[id]) return
+  drawer=small.matches
+  update({selected:id, page:locate(id,state.page), focused:true, mode:'graph'})
+  if(drawer)panel.focus({preventScroll:true})
 }
-function choose(id,open=true){
- let {view,fine}=state;
- if(!entries[id])return;
- if(!views[view][fine?'fine':'std'][id]){
-   let target=views.findIndex(v=>v[fine?'fine':'std'][id]);
-   if(target===-1){fine=true;target=views.findIndex(v=>v.fine[id]);}
-   if(target<0)return;
-   if(fine!==state.fine)toast('Showing '+id+' in Semigroupoids');
-   view=target;
- }
- drawer=open&&small.matches;
- update({selected:id,view,fine,mode:'graph'});
- if(open)revealNode(id);
-}
-function setMode(fine){
- if(state.fine===fine)return;
- const v=views[state.view],map=fine?v.fine:v.std;
- let selected=state.selected;
- if(!map[selected]) selected=map[defaults[selected]]?defaults[selected]:v.start;
- update({fine,selected});
+function clearFocus() {
+  if (!state.focused) return
+  drawer=false
+  update({focused:false})
 }
 function toast(msg){
  clearTimeout(toastTimer);$('#toast').textContent=msg;$('#toast').classList.add('show');
  toastTimer=setTimeout(()=>$('#toast').classList.remove('show'),2400);
 }
 const childrenOf=id=>ids.filter(x=>entries[x].parents.includes(id));
-function relations(d){
- let rels=[];
- const related=structuralLinks.filter(r=>r.kind==='conceptual'&&(r.from===d.id||r.to===d.id))
-   .map(r=>r.from===d.id?r.to:r.from);
- if(d.pkg==='form') {
-   rels.push(['Equivalent class',[Object.keys(pairings).find(k=>pairings[k]===d.id)]],['Related forms',related]);
- }else{
-   rels.push(['Superclasses',d.parents],['Subclasses',childrenOf(d.id)]);
-   if(pairings[d.id])rels.push(['Equivalent form',[pairings[d.id]]]);
-   if(related.length)rels.push(['Related',related]);
- }
- if(d.analogies.length)rels.push(['Analogies',d.analogies]);
- return rels.map(([label,list])=>'<div class="rel"><span>'+label+'</span><div class="tags">'+(list.length?list.map(tag).join(''):'None in this guide')+'</div></div>').join('');
+function relations(d) {
+  const links=structuralLinks.filter(r=>r.from===d.id||r.to===d.id)
+  const rows=[]
+  const add=(name,ids)=>rows.push([name,ids])
+  if(d.pkg!=='form') {
+    add('Superclasses',d.parents)
+    add('Subclasses',childrenOf(d.id))
+  }
+  for(const [kind,label] of [
+    ['equivalence', d.pkg==='form'?'Equivalent class':'Equivalent form'],
+    ['from','Extended by'], ['to','Extends'], ['compatibility','Compatibility'], ['analogy','Analogies'],
+  ]) {
+    const matches=links.filter(r=>{
+      if(kind==='from'||kind==='to') return r.basis==='extension'&&r[kind]===d.id
+      return (r.basis??r.kind)===kind
+    })
+    if(matches.length) add(label,matches.map(r=>r.from===d.id?r.to:r.from))
+  }
+  return rows.map(([label,list])=>'<div class="rel"><span>'+label+'</span><div class="tags">'+
+    (list.length?list.map(id=>tag(id,links.find(r=>r.from===id||r.to===id)?.reason)).join(''):'None in this guide')+'</div></div>').join('')
 }
-function tag(id){return '<button class="tag '+entries[id].tone+'" data-go="'+esc(id)+'">'+esc(id)+'</button>'}
+function presentationSwitch(id) {
+  const slot=slotOf(id), form=pairings[slot]
+  if(!form)return ''
+  const link=structuralLinks.find(r=>r.kind==='equivalence' && r.from===slot)
+  return '<div class="forms segment" role="group" aria-label="Presentation">'+[slot,form].map(name=>
+    '<button data-go="'+esc(name)+'" aria-pressed="'+(id===name)+'">'+esc(name)+'</button>'
+  ).join('')+'</div>'+(id===form?'<p class="note">'+esc(link.reason)+'</p>':'')
+}
+function tag(id,reason=''){return '<button title="'+esc(reason)+'" class="tag '+entries[id].tone+'" data-go="'+esc(id)+'">'+esc(id)+'</button>'}
 function snippet(text,imp='',label='code'){
  return '<div class="snippet"><button class="iconBtn copy" title="Copy '+label+(imp?' with imports':'')+'" aria-label="Copy '+label+'" data-copy="'+esc(imp?imp+'\n'+text:text)+'">'+icon('copy')+'</button><pre>'+highlight(text)+'</pre></div>'+(imp?'<pre class="imports">'+esc(imp)+'</pre>':'');
 }
@@ -123,7 +116,7 @@ function secLabel(k,name,d){
 function showDetails(){
  const d=entries[state.selected];
  panel.innerHTML='<div class="hero '+d.tone+'"><button class="iconBtn closePane" aria-label="Close details">'+icon('close')+'</button>'+crumb(d)+
- '<div class="nameRow"><h1>'+esc(d.id)+'</h1><button class="outline" id="pairNow">'+icon('compare')+'Compare</button></div><p class="lead">'+esc(d.description)+'</p></div>'+
+ '<div class="nameRow"><h1>'+esc(d.id)+'</h1><button class="outline" id="pairNow">'+icon('compare')+'Compare</button></div><p class="lead">'+esc(d.description)+'</p>'+presentationSwitch(d.id)+'</div>'+
  sections.map(([k,name,ic,get])=>{
    const open=openSections.has(k);
    return '<div class="sec '+d.tone+'"><h2 class="secTitle"><button class="toggle" aria-expanded="'+open+'" aria-controls="sec-'+k+'" data-section="'+k+'">'+icon(ic)+secLabel(k,name,d)+(Array.isArray(d[k])?'<b>'+d[k].length+'</b>':'')+'<span class="chev">'+icon('down')+'</span></button></h2>'+
@@ -152,7 +145,12 @@ panel.addEventListener('click',e=>{
 });
 document.addEventListener('click',async e=>{
  const go=e.target.closest('[data-go]'),cp=e.target.closest('[data-copy]');
- if(go){choose(go.dataset.go);return}
+ if(go){
+   const formSwitch = go.closest('.forms')
+   choose(go.dataset.go)
+   if(formSwitch) panel.querySelector('.forms [aria-pressed=true]')?.focus({preventScroll:true})
+   return
+ }
  if(!cp)return;
  const val=cp.dataset.copy;
  try{await navigator.clipboard.writeText(val)}
@@ -168,12 +166,21 @@ function transform(){
  canvas.style.backgroundPosition=tx+'px '+ty+'px';$('#percent').textContent=Math.round(zoom*100)+'%';
  $('#out').disabled=zoom<=.4;$('#in').disabled=zoom>=2.5;
 }
+let width, height
+function changedSize(){return width!==canvas.clientWidth || height!==canvas.clientHeight}
 function fitGraph(){
- if(!graph||!canvas.clientWidth)return;
- const w=canvas.clientWidth,h=canvas.clientHeight,bar=small.matches?18:38,usable=Math.max(140,h-(small.matches?177:158));
- fitScale=Math.min((w-bar)/graph.w,usable/graph.h,1.33);
-
- scale=fitScale;zoom=1;tx=(w-graph.w*scale)/2;ty=(h-graph.h*scale)/2+(small.matches?-25:0);transform();
+ if(!graph||!canvas.clientWidth)return
+ width=canvas.clientWidth
+ height=canvas.clientHeight
+ const short=small.matches && height<600
+ const top=small.matches?(short?52:64):80, bottom=small.matches?(short?102:130):80
+ const usable=Math.max(90,height-top-bottom)
+ fitScale=Math.min((width-(small.matches?20:42))/graph.w,usable/graph.h,1.33)
+ scale=fitScale
+ zoom=1
+ tx=(width-graph.w*scale)/2
+ ty=top+(usable-graph.h*scale)/2
+ transform()
 }
 function zoomAt(target,x=canvas.clientWidth/2,y=canvas.clientHeight/2){
  zoom=Math.max(.4,Math.min(2.5,target));let sc=fitScale*zoom;
@@ -191,55 +198,115 @@ function revealNode(id){
  ty+=Math.max(my,Math.min(canvas.clientHeight-my,py))-py;
  transform();
 }
-function drawGraph(reset){
- graph=layoutFor(state.view,canvas.clientWidth<645);coords=state.fine?graph.fine:graph.std;
- let sel=state.selected,d=entries[sel],v=state.view;
- plane.style.cssText='width:'+graph.w+'px;height:'+graph.h+'px;--accent:var(--'+d.tone+')';
- let edges=edgesFor(v,state.fine);
+function drawGraph() {
+  const { page, selected, focused, hidden } = state
+  const slot = slotOf(selected)
+  const compact = compactLayout(page, canvas.clientWidth, canvas.clientHeight)
+  const reset = graph?.page !== page || graph.compact !== compact
+  if (reset) {
+    graph = { page, ...layoutFor(page, compact) }
+    coords = graph.coords
+    plane.style.width = graph.w + 'px'
+    plane.style.height = graph.h + 'px'
+    $('#nodes').innerHTML = page.slots.map(key => {
+      const [x,y] = coords[key]
+      return '<button data-slot="'+esc(key)+'" style="left:'+x+'px;top:'+y+'px;width:'+nodeW(key)+'px;height:'+nodeH+'px"></button>'
+    }).join('')
+  }
+  // Presentation changes the label in one slot, never its incident constraints.
+  const {nodes,edges} = project(page, {
+    hidden, focus: focused ? slot : null, presentation: new Map([[slot,selected]]),
+  })
+  plane.style.setProperty('--accent','var(--'+entries[slot].tone+')')
+  const markers = ['line','accent'].map(k =>
+    '<marker id="'+k+'" viewBox="0 0 10 10" refX="9.2" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 L10 5 0 10 2.3 5Z" fill="var(--'+k+')"/></marker>'
+  )
+  $('#wires').innerHTML = '<defs>'+markers.join('')+'</defs>'+edges.map(edge => {
+    const {from,to,kind,reason,lit,filtered}=edge
+    const type=kind==='superclass'?'Superclass':'Extension'
+    const style=[lit?'dep':'',focused&&!lit?'dim':'',filtered&&!lit?'filtered':''].join(' ')
+    return '<path data-kind="'+kind+'" data-a="'+esc(from)+'" data-b="'+esc(to)+'" class="wire '+style+'" d="'+
+      pathFor(graph,edge)+'" marker-end="url(#'+(lit?'accent':'line')+')"><title>'+
+      esc(from+' → '+to+' · '+type+' · '+reason)+'</title></path>'
+  }).join('')
+  const nodeLayer=$('#nodes')
+  nodes.forEach(({slot:key,id,filtered,dim},i)=>{
+    const el=nodeLayer.children[i]
+    const entry=entries[key]
+    const context=focused&&!dim
+    el.className=['node',entry.tone,dim?'dim':'',filtered?'filtered':'',context?'path':''].join(' ')
+    el.disabled=filtered&&!context
+    el.dataset.node=id
+    el.setAttribute('aria-pressed',key===slot)
+    el.setAttribute('aria-label',id)
+    el.title=key+' · '+entry.pkg+(filtered?' (filtered)':'')
+    el.innerHTML=esc(key)+'<small>'+esc(id===key?entry.op:'≃ '+id)+'</small>'
+  })
+  $('#clear').hidden=!focused
+  $('#page').innerHTML=icon('layers')+page.title+icon('down')
+  for (const el of $$('[data-page]')) {
+    if (el.dataset.page===page.id) el.setAttribute('aria-current','page')
+    else el.removeAttribute('aria-current')
+  }
+  $('#libraries').innerHTML=icon('filter')+'Libraries'+(hidden.size?' <b>'+(libraries.length-hidden.size)+'/'+libraries.length+'</b>':'')+icon('down')
+  for (const el of $$('[data-package]')) el.checked=!hidden.has(el.dataset.package)
+  $('#allLibraries').disabled=!hidden.size
+  const line=(dash,txt)=>'<span><svg width="28" height="10" viewBox="0 0 30 10" aria-hidden="true"><path d="M1 5h25" stroke="currentColor" stroke-width="1.5" '+(dash?'stroke-dasharray="5 4"':'')+'/><path d="M24 1l6 4-6 4" fill="currentColor"/></svg>'+txt+'</span>'
+  $('#key').innerHTML=line(false,'Superclass')+(edges.some(e=>e.basis==='extension')?line(true,'Extension'):'')
+  if(reset || changedSize())fitGraph()
+}
 
- $('#wires').innerHTML='<defs>'+['normal','dep','hot'].map((k,i)=>'<marker id="'+k+'" viewBox="0 0 10 10" refX="9.2" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0 L10 5 0 10 2.3 5Z" fill="var(--'+['line','accent','text'][i]+')"/></marker>').join('')+'</defs>'+
- edges.map(({from:a,to:b,reason:txt,kind})=>{
-   const dash=kind!=='superclass';
-   let dep=a===sel||b===sel;
-   return '<path data-kind="'+kind+'" data-a="'+esc(a)+'" data-b="'+esc(b)+'" class="wire '+(dep?'dep ':'')+(dash?'dash':'')+'" d="'+wirePath(a,b,coords,v,state.fine,graph.narrow)+'" marker-end="url(#'+(dep?'dep':'normal')+')"><title>'+esc(a+' → '+b+' · '+txt)+'</title></path>';
- }).join('');
- if(v===1&&state.fine){
-   let xs=[coords.Apply[0],coords.Alt[0],coords.Bind[0]];
-   $('#wires').insertAdjacentHTML('beforeend',xs.map((x,i)=>'<text x="'+x+'" y="15" class="graphText">'+['Product','Sum','Composition'][i]+'</text><rect x="'+(x-46)+'" y="286" width="92" height="28" fill="var(--bg)" rx="7"/><text class="graphText opLabel" x="'+x+'" y="305">'+['+ unit','+ zero','+ pure'][i]+'</text>').join(''));
- }
- if(reset){
-   $('#nodes').innerHTML=Object.entries(coords).map(([id,[x,y]])=>'<button class="node '+entries[id].tone+'" style="left:'+x+'px;top:'+y+'px;width:'+nodeW(id)+'px;height:'+nodeH+'px" data-node="'+esc(id)+'" aria-label="'+esc(id)+'">'+esc(id)+'<small>'+esc(entries[id].op)+'</small></button>').join('');
-   fitGraph();
- }
- for(let n of $$('.node'))n.setAttribute('aria-pressed',n.dataset.node===sel);
- $('#family').innerHTML=icon('layers')+graph.title+icon('down');
- $('#families').innerHTML=views.map((g,i)=>'<button data-view="'+i+'" class="'+(i===v?'active':'')+'"><span>'+g.title+'<small>'+g.hint+'</small></span>'+(i===v?icon('check'):'')+'</button>').join('');
- $('#standard').setAttribute('aria-pressed',!state.fine);$('#fine').setAttribute('aria-pressed',state.fine);
- let line=(pattern,txt)=>'<span><svg width="30" height="10" viewBox="0 0 30 10" aria-hidden="true"><path d="M1 5h25" stroke="currentColor" stroke-width="1.5" '+(pattern?'stroke-dasharray="'+pattern+'"':'')+'/><path d="M24 1l6 4-6 4" fill="currentColor"/></svg>'+txt+'</span>';
- const kinds=new Set(edges.map(e=>e.kind));
- $('#key').innerHTML=(kinds.has('superclass')?line('','Superclass'):'')+
-   (kinds.has('equivalence')?line('2 3','Equivalence'):'')+
-   (kinds.has('conceptual')?line('5 4','Related'):'');
+$('#nodes').addEventListener('focusin',e=>{
+  const b=e.target.closest('.node')
+  if(b?.matches(':focus-visible'))revealNode(b.dataset.slot)
+})
+$('#nodes').onclick=e=>{
+  const b=e.target.closest('.node')
+  if(b&&(!dragged||!e.detail))choose(b.dataset.node)
 }
-function highlightNode(id){
- for(let edge of $$('.wire')){
-   const hot=edge.dataset.a===id||edge.dataset.b===id;
-   edge.classList.toggle('hot',hot);edge.setAttribute('marker-end','url(#'+(hot?'hot':edge.classList.contains('dep')?'dep':'normal')+')');
- }
+$('#clear').onclick=()=>{clearFocus(); canvas.focus()}
+canvas.addEventListener('click',e=>{if(!dragged&&!e.composedPath().includes($('#nodes')))clearFocus()})
+
+$('#pages').innerHTML=pages.map(p=>'<button data-page="'+p.id+'">'+p.title+'</button>').join('')
+$('#pageMenu').innerHTML=pages.map(p=>'<button data-page="'+p.id+'"><span>'+p.title+'<small>'+p.hint+'</small></span>'+icon('check')+'</button>').join('')
+$('#libraryMenu').innerHTML='<div class="menuTitle">Libraries<button id="allLibraries">Show all</button></div>'+
+  libraries.map(pkg=>'<label><input type="checkbox" data-package="'+pkg+'">'+pkg+'</label>').join('')
+const pickers=$$('.picker')
+function closeMenus() {
+  for(const picker of pickers) {
+    picker.firstElementChild.setAttribute('aria-expanded','false')
+    picker.lastElementChild.hidden=true
+  }
 }
-$('#nodes').addEventListener('mouseover',e=>{let b=e.target.closest('.node');if(b)highlightNode(b.dataset.node)});
-$('#nodes').addEventListener('mouseout',()=>highlightNode(''));
-$('#nodes').addEventListener('focusin',e=>{let b=e.target.closest('.node');if(b&&b.matches(':focus-visible'))revealNode(b.dataset.node)});
-$('#nodes').onclick=e=>{const b=e.target.closest('.node');if(b&&(!dragged||!e.detail))choose(b.dataset.node)};
-$('#fine').onclick=()=>setMode(true);$('#standard').onclick=()=>setMode(false);
-function toggleMenu(val){$('#family').setAttribute('aria-expanded',val);$('#families').hidden=!val}
-$('#family').onclick=()=>toggleMenu($('#families').hidden);
-document.addEventListener('click',e=>{if(!e.target.closest('.picker'))toggleMenu(false)});
-$('#families').onclick=e=>{
- let el=e.target.closest('[data-view]');if(!el)return;
- let view=Number(el.dataset.view),g=views[view],map=state.fine?g.fine:g.std;
- toggleMenu(false);update({view,selected:map[state.selected]?state.selected:g.start});fitGraph();$('#family').focus();
-};
+for (const picker of pickers) {
+  const button=picker.firstElementChild, menu=picker.lastElementChild
+  button.onclick=()=>{
+    const show=menu.hidden
+    closeMenus()
+    button.setAttribute('aria-expanded',show)
+    menu.hidden=!show
+  }
+  picker.onfocusout=e=>{if(e.relatedTarget&&!picker.contains(e.relatedTarget))closeMenus()}
+}
+document.addEventListener('click',e=>{
+  if(!e.target.closest('.picker'))closeMenus()
+  const button=e.target.closest('[data-page]')
+  if(!button)return
+  const page=pageById(button.dataset.page)
+  closeMenus()
+  drawer=false
+  if (page!==state.page) update({page,selected:page.start,focused:false})
+  else setDrawer()
+  if(button.closest('#pageMenu'))$('#page').focus()
+})
+$('#libraryMenu').onchange=e=>{
+  const hidden=new Set(state.hidden)
+  const pkg=e.target.dataset.package
+  if(e.target.checked)hidden.delete(pkg)
+  else hidden.add(pkg)
+  update({hidden})
+}
+$('#allLibraries').onclick=()=>update({hidden:new Set()})
 $('#in').onclick=()=>zoomAt(zoom+.2);$('#out').onclick=()=>zoomAt(zoom-.2);
 $('#fit').onclick=$('#percent').onclick=fitGraph;
 canvas.addEventListener('wheel',e=>{
@@ -267,10 +334,12 @@ canvas.onpointermove=e=>{
 };
 function release(e){pointers.delete(e.pointerId);if(!pointers.size)canvas.classList.remove('dragging')}
 window.addEventListener('pointerup',release);window.addEventListener('pointercancel',release);
-new ResizeObserver(()=>{if(state?.mode==='graph'){if(!!graph?.narrow!==(canvas.clientWidth<645))drawGraph(true);else fitGraph()}}).observe(canvas);
+new ResizeObserver(()=>{
+ if(state?.mode==='graph'&&changedSize())drawGraph()
+}).observe(canvas)
 function nearest(id){
- let f=Object.entries(pairings).find(([k,v])=>v===id);if(f)return f[0];
- const pref={Applicative:'Monad',Monad:'Bind',Functor:'Apply',Plus:'Alt',Bind:'Monad',Alternative:'Plus',Semigroupal:'Apply',Monoidal:'Applicative',Traversable:'Traversable1',Foldable:'Foldable1',Profunctor:'Bifunctor'};
+ if(slotOf(id)!==id)return slotOf(id);
+ const pref={Applicative:'Monad',Monad:'Bind',Functor:'Apply',Plus:'Alt',Bind:'Monad',Alternative:'Plus',Traversable:'Traversable1',Foldable:'Foldable1',Profunctor:'Bifunctor'};
  if(pref[id])return pref[id];
  let row=contrasts.find(([x,y])=>x===id||y===id);
  return row?row[0]===id?row[1]:row[0]:entries[id].parents[0]||childrenOf(id)[0]||'Functor';
@@ -304,6 +373,7 @@ function renderCompare(){
  for(let el of $$('[data-pick]'))el.onclick=()=>search(el.dataset.pick);
 }
 function openModal(css,body){
+ closeMenus()
  modal.className=css;modal.innerHTML=body;modal.showModal();
 }
 function search(slot){
@@ -333,7 +403,7 @@ function search(slot){
    results=ids.filter(id=>(!slot||id!==state[slot==='a'?'b':'a'])&&score(id)<6).sort((a,b)=>score(a)-score(b)||a.localeCompare(b));
    cursor=0; list.scrollTop=0;
    list.innerHTML=results.length?results.map((id,i)=>{
-     let d=entries[id];return '<button role="option" aria-selected="'+(i===cursor)+'" id="opt'+i+'" class="result '+d.tone+'" data-i="'+i+'"><span>'+esc(id)+'<small>'+esc(d.pkg==='form'?'Monoidal forms':d.mod)+'</small></span><code>'+esc(d.op)+'</code></button>';
+     let d=entries[id];return '<button role="option" aria-selected="'+(i===cursor)+'" id="opt'+i+'" class="result '+d.tone+'" data-i="'+i+'"><span>'+esc(id)+'<small>'+esc(d.pkg==='form'?'Presentation of '+slotOf(id):d.mod)+'</small></span><code>'+esc(d.op)+'</code></button>';
    }).join(''):'<p class="empty">No matches. Try a name like Apply or an operator like &lt;*&gt;.</p>';
  }
  function move(i){
@@ -349,11 +419,11 @@ function search(slot){
 }
 function guide(){
  openModal('info','<div class="modalTop">'+icon('book')+'<h2>Reading the graph</h2><button data-close class="iconBtn" aria-label="Close guide">'+icon('close')+'</button></div>'+
- '<div class="modalBody"><p><b>Solid arrows</b> point from a declared superclass to the class that requires it. For example, Functor points to Applicative. Highlighted lines meet the selected entry.</p>'+
- '<p><b>Dotted arrows</b> connect equivalent presentations under the stated laws. <b>Dashed arrows</b> show conceptual links such as adding a unit or requiring compatible operations. Neither implies a GHC constraint. The Monoidal forms map groups equivalent operations by product, sum and composition.</p>'+
- '<h3>Two hierarchies</h3><p>Standard uses modern base with companion classes from comonad, profunctors and contravariant. Semigroupoids adds intermediate classes while retaining the original superclass declarations.</p>'+
- '<p>Use the layers menu for other families. Each map shows a subset. The Relationships section links across maps, and search and Compare cover every entry.</p>'+
- '<h3>Controls</h3><p>Drag to pan, scroll or pinch to zoom. Press <kbd>0</kbd> to fit, <kbd>/</kbd> to search or <kbd>Esc</kbd> to close a panel. The URL records your selection.</p>'+
+ '<div class="modalBody"><p><b>Solid arrows</b> point from a declared Haskell superclass to the class that requires it. Select a node to trace every prerequisite. Choose Clear focus, click the background or press Esc to see the whole page.</p>'+
+ '<p><b>Dashed arrows</b> show conceptual extensions. For example, compatible bind can be extended with pure, but Bind is not a superclass of Monad. Compatibility and analogies appear in Relationships.</p>'+
+ '<h3>Pages and libraries</h3><p>Switch pages to explore different topics. Use Libraries to filter the Haskell hierarchy by package. Faint outlines show filtered classes. A selected path keeps its prerequisites visible across packages.</p>'+
+ '<h3>Equivalent forms</h3><p>Switch presentations in the details panel. A ≃ label marks a form sharing its class’s position. The arrows always refer to the named class. Search and Compare include both forms and classes.</p>'+
+ '<h3>Controls</h3><p>Drag to pan, scroll or pinch to zoom. Press <kbd>0</kbd> to fit, <kbd>/</kbd> to search or <kbd>Esc</kbd> to close a panel. Share the URL to include your selection and filters.</p>'+
  '<h3>Sources and notation</h3><p>Each module name opens its own Haddock documentation. Definitions show one minimal implementation path with alternatives below it. Presentations are derived interfaces. Laws include defining equations and coherence checks, with equality understood extensionally. Examples show expected results in GHCi.</p>'+
  '<div class="sources">'+Object.values(sourceRoots).map(v=>'<a target="_blank" rel="noopener noreferrer" href="https://hackage-content.haskell.org/package/'+v+'">'+v+icon('external')+'</a>').join('')+papers.map(p=>'<a target="_blank" rel="noopener noreferrer" href="'+esc(p.url)+'">'+esc(p.title)+' · Section 7'+icon('external')+'</a>').join('')+'</div></div>');
 }
@@ -363,12 +433,11 @@ function render(old){
  $('#toGraph').setAttribute('aria-current',g);$('#toCompare').setAttribute('aria-current',!g);
  document.title=(g?state.selected:state.a+' vs '+state.b)+' · Functorium';
  if(g){
-   const key=state.view+':'+state.fine;
-   drawGraph(key!==graphKey||old?.mode==='compare');graphKey=key;
-   if(old?.selected!==state.selected||old?.mode==='compare'||!ready)showDetails();
+   drawGraph()
+   if(old?.selected!==state.selected||old?.mode==='compare')showDetails()
    setDrawer();
  }else renderCompare();
- ready=true;
+
 }
 $('#toGraph').onclick=()=>{if(state.mode!=='graph')update({mode:'graph'})};
 $('#toCompare').onclick=()=>{if(state.mode!=='compare'){if(state.a===state.selected||state.b===state.selected)compare(state.a,state.b);else compare(state.selected,nearest(state.selected))}};
@@ -386,7 +455,11 @@ document.addEventListener('keydown',e=>{
  if(modal.open)return;
  if(e.key==='/'||((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='k')){e.preventDefault();search();return}
  if(e.key==='Escape'){
-  if(!$('#families').hidden){toggleMenu(false);$('#family').focus()}else if(drawer)hideDrawer();return;
+  const open=pickers.find(p=>!p.lastElementChild.hidden)
+  if(open){closeMenus();open.firstElementChild.focus()}
+  else if(drawer)hideDrawer()
+  else if(state.mode==='graph')clearFocus()
+  return
  }
  if(e.metaKey||e.ctrlKey||e.altKey||state.mode!=='graph')return;
  if(e.key==='0')fitGraph();
@@ -394,5 +467,13 @@ document.addEventListener('keydown',e=>{
  if(e.key==='-')zoomAt(zoom-.2);
  if(e.key==='?')guide();
 });
-window.addEventListener('hashchange',()=>{const old=state;state=readState();if(modal.open)modal.close();drawer=small.matches&&state.mode==='graph'&&location.hash.includes('selected');render(old);if(state.mode==='graph')revealNode(state.selected)});
-state=readState();drawer=small.matches&&location.hash.includes('selected');render();
+function navigate(){
+  const old=state
+  state=readRoute(location.hash,nearest)
+  closeMenus()
+  if(modal.open)modal.close()
+  drawer=small.matches && state.mode==='graph' && state.focused
+  render(old)
+}
+window.addEventListener('hashchange',navigate)
+navigate()

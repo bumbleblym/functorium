@@ -80,7 +80,6 @@ for (const [id, c] of Object.entries(concepts)) {
     mod: c.module ?? source.title ?? source.id,
     url: source?.url ?? moduleUrl(source?.id ?? id),
     parents: [],
-    analogies: [],
     description: c.description,
     def: c.definition,
     alt: c.alternative,
@@ -107,8 +106,7 @@ for (const r of relationships) {
       })
       break
     case 'conceptual':
-      if (r.basis === 'analogy') entries[r.from].analogies.push(r.to)
-      else structuralLinks.push(r)
+      structuralLinks.push(r)
       break
     default:
       throw new Error('Unknown relationship kind')

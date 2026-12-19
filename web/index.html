@@ -26,16 +26,18 @@
 <main id="explore">
   <section id="workspace" aria-label="Interactive hierarchy">
     <div class="graphBar">
-      <div class="segment" role="group" aria-label="Hierarchy">
-        <button id="standard">Standard</button><button id="fine">Semigroupoids</button>
+      <div id="pages" class="segment" role="group" aria-label="Pages"></div>
+      <div class="picker" id="pagePicker">
+        <button id="page" aria-controls="pageMenu" aria-expanded="false"></button>
+        <div id="pageMenu" class="menu" hidden></div>
       </div>
-      <div class="picker">
-        <button id="family" aria-haspopup="true" aria-expanded="false"></button>
-        <div id="families" class="menu" hidden></div>
+      <div class="picker" id="libraryPicker">
+        <button id="libraries" aria-controls="libraryMenu" aria-expanded="false"></button>
+        <div id="libraryMenu" class="menu" role="group" aria-label="Filter libraries" hidden></div>
       </div>
     </div>
     <div id="canvas" tabindex="0" aria-label="Dependency graph. Drag to pan. Plus and minus zoom. Press 0 to fit.">
-      <div id="plane"><svg id="wires" role="img" aria-label="Solid arrows show superclasses, dotted arrows show equivalences and dashed arrows show related concepts"></svg><div id="nodes"></div></div>
+      <div id="plane"><svg id="wires" role="img" aria-label="Solid arrows show declared superclasses. Dashed arrows show conceptual extensions."></svg><div id="nodes"></div></div>
     </div>
     <div class="bottomBar">
       <div class="zoom controls">
@@ -45,6 +47,7 @@
         <i></i>
         <button data-icon="fit" aria-label="Fit graph" title="Fit graph (0)" id="fit"></button>
       </div>
+      <button class="outline" id="clear" data-icon="close" hidden>Clear focus</button>
       <button class="legend" id="key" title="How to read this graph"></button>
     </div>
   </section>
