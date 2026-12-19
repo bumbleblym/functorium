@@ -1,3 +1,4 @@
+import './test/guide.mjs'
 import './test/camera.mjs'
 import './test/operations.mjs'
 import './test/model.mjs'

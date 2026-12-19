@@ -33,6 +33,7 @@ library
     Functorium.Model
     Functorium.Operations
     Functorium.Constructions
+    Functorium.Guide
     Functorium.Catalogue
   build-depends:
     containers >=0.6 && <0.9,
