@@ -6,10 +6,11 @@ import Control.Monad (unless)
 import Data.Aeson (eitherDecode, encode, fromJSON, toJSON, Result (..))
 import Data.Either (isLeft)
 import qualified Data.Map.Strict as Map
-import Functorium hiding (Contravariant)
+import Functorium hiding (Contravariant, left, right)
 import qualified Data.Set as Set
 import Functorium.Operations
 import qualified Functorium.Edges as E
+import qualified Functorium.Interactions as I
 import qualified Functorium.Constructions as C
 import Data.Functor.Contravariant (Predicate (..))
 import Control.Applicative ((<|>))
@@ -119,3 +120,23 @@ main = do
          Just p -> E.differences E.OperationalChart p == [E.Z] &&
                    E.differences E.CategoricalChart p == [E.Y,E.Z] && E.reversed p
          Nothing -> False
+  let left p = C.projectMap (C.productMap p)
+      right p = C.productMap (C.projectMap p)
+      unitRight p = C.pointMap (C.discardMap p)
+      bs = [True,False]
+      readers = [id,not,const True,const False]
+  check "Reader identities pointwise" $ and
+    [ let (l,r) = left (p,q)
+      in l x == p x && r x == q x && right (\t -> (p t,q t)) x == (p x,q x)
+      && unitRight (const ()) x == () && C.discardMap (C.pointMap () :: Bool -> ()) == ()
+    | p <- readers, q <- readers, x <- bs ]
+  check "Maybe retraction and failed section" $
+    all (\p -> right p == p) (Nothing : [Just (x,y) | x <- bs,y <- bs]) &&
+    left (Nothing,Just True) == (Nothing :: Maybe Bool,Nothing) &&
+    unitRight Nothing == Just () && C.discardMap (C.pointMap () :: Maybe ()) == ()
+  check "list counterexamples" $
+    left ([True],[]) == ([],[] :: [Bool]) &&
+    right [(1::Int,3::Int),(2,4)] == [(1,3),(1,4),(2,3),(2,4)] &&
+    unitRight [] == [()] && C.discardMap (C.pointMap () :: [()]) == ()
+  check "distinct independent identity flags" $
+    Set.size (Set.fromList [(a,b) | (a,b,_) <- I.roundTripCases]) == 4

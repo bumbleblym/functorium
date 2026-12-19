@@ -125,3 +125,17 @@ fromVoid = absurd
 discard :: f i -> ()
 discard _ = ()
 -- end
+
+-- snippet products
+productMap :: Applicative f => (f a, f b) -> f (a,b)
+productMap (u,v) = (,) <$> u <*> v
+
+projectMap :: Functor f => f (a,b) -> (f a, f b)
+projectMap = unapply
+
+pointMap :: Applicative f => () -> f ()
+pointMap = pure
+
+discardMap :: f () -> ()
+discardMap = discard
+-- end
