@@ -20,8 +20,8 @@
              radial-gradient(ellipse closest-side,color-mix(in srgb,var(--active) 6%,var(--bg)),var(--bg));
   container-type:inline-size;
 }
-.spaceToolbar,#spaceFoot,.opTitle,.opResult,#traits {display:flex;align-items:center}
-.spaceToolbar,#spaceFoot,.opTitle,.opResult {justify-content:space-between}
+.spaceToolbar,#spaceFoot,.opResult,#traits {display:flex;align-items:center}
+.spaceToolbar,#spaceFoot,.opResult {justify-content:space-between}
 .spaceToolbar .segment .ic {width:16px;height:16px}
 #drawing {position:relative;min-height:0}
 #skeleton,#vertices {position:absolute;inset:0;width:100%;height:100%;overflow:visible}
@@ -67,14 +67,11 @@
   padding:30px clamp(20px,2vw,34px);
   container-type:inline-size;
 }
-.opTitle {gap:10px}
-.opTitle h1 {font-size:clamp(1.35rem,7.8cqw,2rem)}
-.opTitle span {color:var(--muted);font:1rem var(--mono);white-space:nowrap}
 #selectors {
-  margin:29px 0;
   display:grid;
-  grid-template-columns:auto 1fr 1.35fr;
-  gap:12px 10px;
+  grid-template-columns:minmax(max-content,1fr) minmax(0,1fr);
+  gap:10px 8px;
+  margin:0 0 12px;
   align-items:center;
 }
 #selectors span,.opResult h2 {
@@ -116,7 +113,6 @@
   #selectors {gap:9px 6px}
   #selectors strong,#selectors span,.choice button {font-size:.79rem}
   .choice button {padding:0 4px}
-  .opTitle span {font-size:.84rem}
 }
 @container (max-width:700px) {
   .spaceToolbar .segment button {padding:0 9px}
@@ -152,7 +148,6 @@
   #operations {display:block;overflow:auto;overscroll-behavior:contain}
   #space {height:clamp(410px,53dvh,580px);padding:12px 14px}
   #square {border:0;border-top:1px solid var(--border);padding:17px 18px;overflow:visible}
-  #selectors {margin:15px 0 18px}
   #derived {padding:16px 0}
   #equation {margin:10px 0}
   #traits {margin-bottom:11px}
@@ -190,9 +185,8 @@
   .top .brand {font-size:.92rem}
   #space {height:clamp(385px,53dvh,520px)}
 }
-#chartPicker {display:flex;margin:14px 0 16px}
+#chartPicker {display:flex;margin:0 0 16px}
 #chartPicker button {flex:1;font-size:.87rem}
-#selectors {grid-template-columns:minmax(0,1.42fr) minmax(0,1fr);gap:10px 8px;margin:0 0 12px}
 #selectors strong {display:block;font-size:clamp(.72rem,3.6cqw,.86rem);margin:0 0 5px}
 .choice button {font-size:clamp(.69rem,3.58cqw,.88rem);padding:0 2px}
 #traits {display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:12px 0 18px}
@@ -313,7 +307,7 @@
 #selectors .inspected strong {color:var(--axis)}
 #selectors .inspected .choice {border-color:var(--axis)}
 #comparison {scroll-margin-top:8px}
-#comparison .opResult h2 {font-size:1.06rem;color:var(--text);font-weight:600}
+#comparison .opResult h1 {font-size:1.06rem;color:var(--text);font-weight:600}
 .pairCols {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .pairCols>div {min-width:0}
 .pairCols .endpoint {width:100%;padding:7px 3px;border-radius:7px;background:var(--purple-bg);margin:10px 0 4px;font-weight:600;font-size:clamp(.75rem,4cqw,.94rem)}

@@ -12,7 +12,7 @@ preserves the basis and explanation of conceptual links and assigns display
 colors. Search and comparison operate on that entire index. A page and a
 package filter only affect the graph.
 
-## Square squared
+## Operations
 
 [Functorium.Operations](src/Functorium/Operations.hs) pairs a domain and
 codomain. Each side has an orientation (`Id` or `Dual`) and a tensor
@@ -32,7 +32,10 @@ They carry no implication about units, laws or superclass constraints.
 
 [space.js](web/space.js) gives each vertex four signed coordinates.
 The default Operational chart uses variance for Y and direction for Z.
-The table below describes Categorical. In Haskell, `toOperational` computes
+The inspector shows Y and Z above X and W. In Categorical this places the
+domain on the left and codomain on the right, with orientations above
+tensors. The order of controls is independent of the model's coordinate
+order. The table below describes Categorical. In Haskell, `toOperational` computes
 Y by exclusive-or of the two Dual flags and takes Z from the codomain.
 `toCategorical` recovers the domain flag as Y exclusive-or Z. Both round
 trips are checked exhaustively. The charts share 24 of their 32 edges.
@@ -41,7 +44,7 @@ Append `&system=categorical` to an operation URL to use that chart.
 Two vertices share an undirected edge exactly when one coordinate differs.
 These 32 edges encode changes in the controls. They belong only to Operations.
 
-| Axis | Setting | Projection |
+| Axis | Setting | Unrotated projection |
 | --- | --- | --- |
 | x | Domain tensor | Horizontal |
 | y | Domain orientation | Vertical |

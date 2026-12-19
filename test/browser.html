@@ -205,6 +205,25 @@
     }
     const checkSelectors = (names) => {
       const groups = all('#selectors [role=group]')
+      const [left, right, domain, codomain] = groups.map(box)
+      check(
+        groups.map((g) => g.dataset.dim).join() === '1,2,0,3' &&
+          left.left === domain.left &&
+          right.left === codomain.left &&
+          left.top === right.top &&
+          domain.top === codomain.top &&
+          domain.top > left.top &&
+          right.left > left.left,
+        'Two rows of paired dimensions',
+      )
+      check(
+        $('#chartPicker') === $('#square').firstElementChild && $('#derived h1').id === 'structureName',
+        'Inspector starts with chart controls',
+      )
+      check(
+        groups.every((g) => g.scrollWidth <= g.clientWidth + 1),
+        'Selector width',
+      )
       check(
         groups.length === 4 &&
           groups.every((group) => {

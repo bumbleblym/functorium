@@ -156,7 +156,7 @@ export function describe(pair, system, highlight) {
       ? ' Both naturality squares use the same variance.'
       : ' The naturality squares use opposite mapping actions. Reverse the underlying maps on the contravariant side.')
   return (
-    '<div class="opResult"><h2>Compare structures</h2><button class="outline" data-exit>Close</button></div>' +
+    '<div class="opResult"><h1>Compare structures</h1><button class="outline" data-exit>Close</button></div>' +
     columns(
       pair,
       (op) =>

@@ -443,7 +443,7 @@ function render(old){
  $('#guide').setAttribute('aria-label',helpLabel)
  $('#toGraph').setAttribute('aria-current',g)
  $('#toCompare').setAttribute('aria-current',state.mode==='compare')
- document.title=(ops?'Square squared':g?state.selected:state.a+' vs '+state.b)+' · Functorium'
+ document.title=(ops?'Operations':g?state.selected:state.a+' vs '+state.b)+' · Functorium'
  if(ops)showOperations(state,old?.mode==='operations')
  else if(g){
    drawGraph()

@@ -116,7 +116,7 @@ export function setupOperations(update, icon, highlight, openModal) {
     system = name
     chart = charts[name]
     for (const button of systems) button.setAttribute('aria-pressed', button.dataset.system === system)
-    $('selectors').innerHTML = [1, 0, 2, 3].map((i) => selector(chart.axes, i)).join('')
+    $('selectors').innerHTML = [1, 2, 0, 3].map((i) => selector(chart.axes, i)).join('')
     controls = [...$('selectors').querySelectorAll('button')]
     for (const button of controls) {
       const axis = Number(button.dataset.axis)
@@ -293,7 +293,7 @@ export function setupOperations(update, icon, highlight, openModal) {
         '<div class="modalBody"><p>Each vertex represents a binary operation shape. An edge changes one choice. It says nothing about superclass constraints or laws.</p>' +
         '<h3>Comparing edges</h3><p>Choose a line or use Edges to reach any of the 32 comparisons, including codomain tensor changes in Single cube. Overlapping wires open a shorter list. Use Tab and Enter or Space. A comparison stays open if changing charts makes that edge a diagonal.</p>' +
         '<h3>Camera</h3><p>Drag to rotate. Scroll or pinch to zoom. Choose an axis end to face it. Double-click or Reset to return home. With the cube focused use arrows to orbit, brackets to roll, + or − to zoom and 0 to reset. The six coloured labels align the view with the corresponding choices.</p>' +
-        '<h3>Two squares</h3><p>Domain chooses the tensor inside F. Codomain chooses the tensor between F a and F b. The symbols × and + stand for a pair and Either.</p>' +
+        '<h3>Reading the controls</h3><p>The top row selects variance and direction, or domain and codomain orientation in Categorical. The bottom row chooses the two tensors. Domain chooses the tensor inside F. Codomain chooses the tensor between F a and F b. The symbols × and + stand for a pair and Either.</p>' +
         '<p>Matching orientations give a covariant F⁺. Opposite orientations give a contravariant F⁻. Choosing Dual in the codomain reverses the arrow, from lax to oplax.</p>' +
         '<h3>Reading the names</h3><p>Apply and Alt are covariant. Divise and Decide are contravariant. The second in each pair uses a sum inside F. Sum as a prefix selects a sum outside F. Un reverses the arrow and implies no inverse, section or retraction laws. Only the four unprefixed names refer to existing classes here.</p>' +
         '<h3>Two coordinate systems</h3><p>Operational keeps variance fixed when you reverse the arrow. Categorical keeps domain orientation fixed instead. Both use the same operation identities. Dashed edges switch the codomain tensor. In Single cube, change that tensor to turn the cube inside out.</p></div>',

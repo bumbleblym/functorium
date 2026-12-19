@@ -19,11 +19,14 @@ Open [127.0.0.1:8000](http://127.0.0.1:8000) in a current browser. The process
 serves static files on the loopback interface. Stop it with Ctrl+C. To use
 another port, append `-- 9000` and open port 9000.
 
-## Square squared
+## Operations
 
 Choose a coordinate system in **Operations**. The selectors and edge list
 use the names of the dimensions, which stay the same as you rotate the cube.
-The two remaining properties are derived.
+The top row pairs variance with direction in Operational, or domain
+orientation with codomain orientation in Categorical. The bottom row
+always pairs the domain tensor on the left with the codomain tensor on
+the right. The two remaining properties are derived.
 
 | Axis | Operational (default) | Categorical |
 | --- | --- | --- |
