@@ -1,0 +1,36 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Check (${{ matrix.runner }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm, macos-15, macos-15-intel]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c # v32.1.1
+      - name: Check flake and build from the committed lock
+        run: |
+          nix flake check --no-update-lock-file -L
+          nix build --no-update-lock-file -L
+      - name: Verify a reproducible rebuild
+        run: nix build --no-update-lock-file --rebuild --no-link -L
+      - name: Exercise the development shell and packaged launcher
+        run: |
+          nix develop --no-update-lock-file -c npm test
+          nix develop --no-update-lock-file -c python3 test/serve.py
+          git diff --exit-code -- flake.lock

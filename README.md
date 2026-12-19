@@ -79,6 +79,25 @@ verify the three pairs of dotted arrows in **Monoidal forms**. Search for
 Check that the comparison and theme persist. On a narrow screen, open and
 dismiss the details drawer.
 
+## Continuous integration
+
+[CI](https://github.com/bumbleblym/functorium/actions/workflows/ci.yml) runs
+on pull requests, pushes to `main` and manual dispatch. Each native Linux
+and macOS runner (ARM64 and x86-64) checks the locked flake, builds the
+app and repeats the build with Nix's reproducibility check. The last step
+compares every file served by the packaged launcher on an ephemeral loopback
+port with a fresh development build.
+
+To reproduce the jobs locally, run these commands from the repository root.
+
+```sh
+nix flake check --no-update-lock-file -L
+nix build --no-update-lock-file -L
+nix build --no-update-lock-file --rebuild --no-link -L
+nix develop --no-update-lock-file -c npm test
+nix develop --no-update-lock-file -c python3 test/serve.py
+```
+
 ## Architecture
 
 - [domain/model.ts](domain/model.ts) defines the tagged data types.
