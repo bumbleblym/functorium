@@ -160,8 +160,13 @@
           0,
         )
     const energy = edgeEnergy()
-    // Compare the actual rendered tips to same-colour outer cube edges.
-    // A sign reversal is allowed because SVG wires are undirected.
+    // Use the signed Apply → Alt, Divise and Unapply vectors. Merely
+    // checking parallel lines would miss a swap of both axis endpoints.
+    const cubeCorner = (name) => {
+      const index = all('#vertices button').findIndex((b) => b.textContent === name)
+      const dot = all('#skeleton > circle[data-layer]')[index]
+      return [dot.cx.baseVal.value, dot.cy.baseVal.value]
+    }
     const checkRotation = () => {
       const gizmo = box($('#gizmo'))
       const radius = gizmo.height / 2 - 29
@@ -170,12 +175,12 @@
         const dot = box(tip.firstElementChild)
         const dx = (dot.left + dot.width / 2 - gizmo.left - gizmo.width / 2) / radius
         const dy = (dot.top + dot.height / 2 - gizmo.top - gizmo.height / 2) / radius
-        const edge = wires().find((l) => l.dataset.layer === 'Product' && l.dataset.dim === tip.dataset.dim)
-        const x = (edge.x2.baseVal.value - edge.x1.baseVal.value) / step
-        const y = (edge.y2.baseVal.value - edge.y1.baseVal.value) / step
+        const [x, y] = cubeCorner(['Alt', 'Divise', 'Unapply'][tip.dataset.dim])
+        const [ox, oy] = cubeCorner('Apply')
+        const scale = Number(tip.dataset.sign) / step
         check(
-          Math.min(Math.hypot(x - dx, y - dy), Math.hypot(x + dx, y + dy)) < 0.002,
-          'Gizmo tracks projected cube edges',
+          Math.hypot((x - ox) * scale - dx, (y - oy) * scale - dy) < 0.002,
+          'Gizmo tracks signed cube edges',
         )
       }
     }
@@ -246,6 +251,45 @@
     checkGizmo(operational)
     checkSelectors(['Domain tensor', 'Variance', 'Direction', 'Codomain tensor'])
     const home = pose()
+    // Inspect immediately, with no animation frame between input and
+    // measurement. Dragging a tip must not trigger its alignment click.
+    const orbit = (el, pointerType) => {
+      const send = (type, x, y) =>
+        el.dispatchEvent(
+          new win.PointerEvent(type, { bubbles: true, pointerId: 1, pointerType, clientX: x, clientY: y }),
+        )
+      send('pointerdown', 20, 20)
+      for (const [x, y] of [
+        [30, 35],
+        [55, 27],
+        [67, 18],
+      ]) {
+        const before = pose(),
+          a = cubeCorner('Alt')
+        send('pointermove', x, y)
+        check(before !== pose() && String(a) !== String(cubeCorner('Alt')), 'Shared drag input')
+        checkRotation()
+      }
+      send('pointerup', 67, 18)
+      const released = pose()
+      let activated = false
+      el.addEventListener(
+        'click',
+        () => {
+          activated = true
+        },
+        { once: true },
+      )
+      el.dispatchEvent(new win.MouseEvent('click', { bubbles: true, detail: 1 }))
+      check(!activated && released === pose(), 'Drag suppressed click')
+    }
+    orbit($('#drawing'), 'mouse')
+    orbit($('#gizmo button span'), 'touch')
+    const beforeKey = pose()
+    $('#gizmo button').focus()
+    keys('ArrowRight')
+    check(beforeKey !== pose(), 'Endpoint keyboard orbit')
+    checkRotation()
     $('#drawing').focus()
     keys('ArrowLeft')
     checkRotation()

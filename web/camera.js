@@ -431,52 +431,42 @@ export function setupCamera(drawing, paint, reduced) {
   }
   const reset = () => ease(resetPose, 1)
   $('cameraReset').onclick = reset
-  drawing.ondblclick = reset
-  drawing.addEventListener(
-    'wheel',
-    (e) => {
-      e.preventDefault()
-      scale(Math.exp(-e.deltaY * (e.deltaMode ? 0.04 : 0.0016)))
-    },
-    { passive: false },
-  )
+  function wheel(e) {
+    e.preventDefault()
+    scale(Math.exp(-e.deltaY * (e.deltaMode ? 0.04 : 0.0016)))
+  }
   const touches = new Map()
   const distance = () => {
     const [a, b] = touches.values()
     return Math.hypot(a.x - b.x, a.y - b.y)
   }
   let dragged = false
-  drawing.onpointerdown = (e) => {
+  function down(e) {
     if (e.button !== 0) return
     if (!touches.size) dragged = false
     touches.set(e.pointerId, { x: e.clientX, y: e.clientY })
     if (touches.size > 1) dragged = true
-    if (!e.target.closest('button,[role=button]')) drawing.setPointerCapture(e.pointerId)
+    // Keep a tap on its original control, even if a label is still moving.
+    // Native capture also keeps an orbit alive outside either viewport.
+    if (e.isTrusted)
+      (e.target.closest('button,[role=button]') || e.currentTarget).setPointerCapture(e.pointerId)
   }
-  drawing.onpointermove = (e) => {
+  function move(e) {
     const prev = touches.get(e.pointerId)
     if (!prev) return
     const dx = e.clientX - prev.x,
       dy = e.clientY - prev.y
     if (!dragged && Math.hypot(dx, dy) < 4) return
     dragged = true
-    drawing.setPointerCapture(e.pointerId)
     const d = touches.size === 2 ? distance() : 0
     touches.set(e.pointerId, { x: e.clientX, y: e.clientY })
     if (d > 0) scale(distance() / d)
     else drag(dx * 0.009, dy * 0.009)
   }
-  drawing.onpointercancel = drawing.onpointerup = (e) => touches.delete(e.pointerId)
-  window.addEventListener('pointerup', (e) => touches.delete(e.pointerId))
-  window.addEventListener('blur', () => touches.clear())
-  drawing.addEventListener(
-    'click',
-    (e) => {
-      if (dragged && e.detail) e.stopPropagation()
-    },
-    true,
-  )
-  drawing.onkeydown = (e) => {
+  function release(e) {
+    touches.delete(e.pointerId)
+  }
+  function keydown(e) {
     if (e.ctrlKey || e.metaKey || e.altKey) return
     const step = 0.18
     const act = {
@@ -497,6 +487,25 @@ export function setupCamera(drawing, paint, reduced) {
       act()
     }
   }
+  // Both surfaces drive the same pose. refresh() projects the cube and
+  // the six tips synchronously, before the browser can paint either one.
+  for (const surface of [drawing, gizmo]) {
+    surface.onpointerdown = down
+    surface.onpointermove = move
+    surface.onpointercancel = surface.onpointerup = release
+    surface.onkeydown = keydown
+    surface.ondblclick = reset
+    surface.addEventListener('wheel', wheel, { passive: false })
+    surface.addEventListener(
+      'click',
+      (e) => {
+        if (dragged && e.detail) e.stopPropagation()
+      },
+      true,
+    )
+  }
+  window.addEventListener('pointerup', release)
+  window.addEventListener('blur', () => touches.clear())
   new ResizeObserver(orient).observe(gizmo)
   return camera
 }

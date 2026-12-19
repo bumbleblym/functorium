@@ -53,13 +53,14 @@ In Categorical the same move requires changing both orientations.
 The Sum prefix chooses the outer sum. Un reverses an arrow without imposing
 either round-trip law. The twelve prefixed names are proposed terminology.
 
-Drag the cube with a mouse or one finger. Scroll or pinch to zoom.
+Drag the cube or the orientation indicator in the upper right with a mouse
+or one finger. Both rotate together. Scroll or pinch over either to zoom.
 Orbiting keeps the scale fixed. Select a coloured endpoint or its name to
 look along that axis. Red marks Product and Sum. In Operational, green
 shows variance and blue shows direction. In Categorical they show the
 domain and codomain orientations. Use the codomain tensor setting for W.
-Double-click the drawing or use **Reset** to return home. With focus on
-the drawing, use the arrow keys to rotate, brackets to roll, `+` or `-` to
+Double-click either view or use **Reset** to return home. With focus on
+the drawing or an axis endpoint, use the arrow keys to rotate, brackets to roll, `+` or `-` to
 zoom and `0` to reset. Camera changes stay local.
 
 Try changing only the variance from Covariant to Contravariant in Operational. Both corners have

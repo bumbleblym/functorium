@@ -58,6 +58,11 @@ one has a circumsphere of radius √3. A resize reserves that radius around
 the viewport centre, with room for labels. Orbiting never refits the
 silhouette or changes the scale set by the user.
 
+The drawing and the orientation indicator share one set of pointer,
+wheel and keyboard handlers. Each input updates one camera pose and
+renders both views in the same event. A drag starting on a name or tip
+captures the pointer and suppresses the click that would align the camera.
+
 The orientation indicator projects the three basis vectors with the
 cube's quaternion on every camera frame. The stems and tips stay exactly
 parallel to the matching cube edges, including foreshortening. Only text

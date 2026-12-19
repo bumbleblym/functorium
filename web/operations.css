@@ -216,11 +216,12 @@
 #skeleton line.adjacent {stroke:var(--axis);stroke-width:calc(2.45px + .35px * var(--depth))}
 #skeleton line.connecting {stroke:var(--axis);filter:drop-shadow(0 0 3px var(--axis))}
 #skeleton .leader {stroke:var(--mid);stroke-width:1;pointer-events:none}
-#drawing {touch-action:none;cursor:grab;overflow:hidden;border-radius:6px}
+#drawing,#gizmo {touch-action:none;user-select:none;cursor:grab}
+#drawing {overflow:hidden;border-radius:6px}
 #drawing.turning :is(#vertices button, #skeleton circle[data-layer]) {
  --layer:color-mix(in srgb,var(--sum) var(--sum-weight),var(--product))
 }
-#drawing:active {cursor:grabbing}
+#drawing:active,#gizmo:active {cursor:grabbing}
 #vertices {pointer-events:none}
 #vertices button {pointer-events:auto}
 .spaceToolbar {grid-area:1/1;width:fit-content;align-items:flex-start;gap:10px}
