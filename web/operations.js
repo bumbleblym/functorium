@@ -27,7 +27,7 @@ function equation(op) {
 function selector(axes, axis) {
   const { label, choices } = axes[axis]
   return `<div data-dim="${axis}" role="group" aria-label="${label}">
-    <strong><b>${'XYZW'[axis]}</b> ${label}</strong>
+    <strong>${label}</strong>
     <div class="choice">${choices.map((choice) => `<button data-axis="${axis}" data-value="${choice}">${choice}</button>`).join('')}</div></div>`
 }
 
@@ -291,7 +291,7 @@ export function setupOperations(update, icon, highlight, openModal) {
         icon('close') +
         '</button></div>' +
         '<div class="modalBody"><p>Each vertex represents a binary operation shape. An edge changes one choice. It says nothing about superclass constraints or laws.</p>' +
-        '<h3>Comparing edges</h3><p>Choose a line or use Edges to reach any of the 32 comparisons, including W in Single cube. Overlapping wires open a shorter list. Use Tab and Enter or Space. A comparison stays open if changing charts makes that edge a diagonal.</p>' +
+        '<h3>Comparing edges</h3><p>Choose a line or use Edges to reach any of the 32 comparisons, including codomain tensor changes in Single cube. Overlapping wires open a shorter list. Use Tab and Enter or Space. A comparison stays open if changing charts makes that edge a diagonal.</p>' +
         '<h3>Camera</h3><p>Drag to rotate. Scroll or pinch to zoom. Choose an axis end to face it. Double-click or Reset to return home. With the cube focused use arrows to orbit, brackets to roll, + or − to zoom and 0 to reset. The six coloured labels align the view with the corresponding choices.</p>' +
         '<h3>Two squares</h3><p>Domain chooses the tensor inside F. Codomain chooses the tensor between F a and F b. The symbols × and + stand for a pair and Either.</p>' +
         '<p>Matching orientations give a covariant F⁺. Opposite orientations give a contravariant F⁻. Choosing Dual in the codomain reverses the arrow, from lax to oplax.</p>' +

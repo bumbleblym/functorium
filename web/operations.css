@@ -194,7 +194,6 @@
 #chartPicker button {flex:1;font-size:.87rem}
 #selectors {grid-template-columns:minmax(0,1.42fr) minmax(0,1fr);gap:10px 8px;margin:0 0 12px}
 #selectors strong {display:block;font-size:clamp(.72rem,3.6cqw,.86rem);margin:0 0 5px}
-#selectors strong b {font:600 .82rem var(--mono);color:var(--purple);margin-right:3px}
 .choice button {font-size:clamp(.69rem,3.58cqw,.88rem);padding:0 2px}
 #traits {display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:12px 0 18px}
 #traits span {font-size:clamp(.7rem,3.3cqw,.84rem);padding:6px;color:var(--muted)}
@@ -212,7 +211,7 @@
 #operations [data-dim="1"] {--axis:var(--y)}
 #operations [data-dim="2"] {--axis:var(--z)}
 #operations [data-dim="3"] {--axis:var(--w)}
-#selectors strong b,#selectors .choice button:hover {color:var(--axis)}
+#selectors .choice button:hover {color:var(--axis)}
 #selectors .choice button[aria-pressed=true] {
  color:var(--axis);background:color-mix(in srgb,var(--axis) 15%,var(--code))
 }
@@ -299,7 +298,9 @@
 #edgeList {position:absolute;z-index:150;right:12px;bottom:58px;max-height:min(68%,410px);max-width:calc(100% - 24px);
  width:360px;overflow:auto;border:1px solid var(--border);background:var(--panel);
  border-radius:12px;box-shadow:var(--shadow);padding:6px}
-#edgeList button {display:flex;width:100%;padding:9px;font-size:.83rem;justify-content:start;border-radius:6px;color:var(--text)}
+#edgeList button {display:flex;flex-direction:column;align-items:start;gap:2px;width:100%;padding:8px 10px;
+ font-size:.85rem;white-space:normal;text-align:left;border-radius:6px;color:var(--text)}
+#edgeList b {font-size:.75rem;font-weight:550}
 #edgeList button:is(:hover,:focus-visible) {background:var(--hover)}
 #edgeList b,.changed span:first-child {color:var(--axis)}
 #skeleton .hit {stroke:transparent;stroke-width:22px;cursor:pointer;pointer-events:stroke;fill:none}

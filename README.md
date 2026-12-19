@@ -21,7 +21,9 @@ another port, append `-- 9000` and open port 9000.
 
 ## Square squared
 
-Choose a coordinate system in **Operations**. The two remaining properties are derived.
+Choose a coordinate system in **Operations**. The selectors and edge list
+use the names of the dimensions, which stay the same as you rotate the cube.
+The two remaining properties are derived.
 
 | Axis | Operational (default) | Categorical |
 | --- | --- | --- |
@@ -43,7 +45,7 @@ Press **Notation** or `?` for the key. Copy the URL to share a selection.
   shows all 16 operations. The outer cube uses Product in the codomain.
   Each dashed edge connects it to the corresponding corner of the Sum cube.
 
-In Operational, flip Z at Apply to reach [Unapply](https://bumbleblym.github.io/functorium/#operations=dual-product.dual-product).
+In Operational, change Direction from Lax to Oplax at Apply to reach [Unapply](https://bumbleblym.github.io/functorium/#operations=dual-product.dual-product).
 In Categorical the same move requires changing both orientations.
 The Sum prefix chooses the outer sum. Un reverses an arrow without imposing
 either round-trip law. The twelve prefixed names are proposed terminology.

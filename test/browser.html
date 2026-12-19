@@ -183,8 +183,22 @@
           )
       }
     }
+    const checkSelectors = (names) => {
+      const groups = all('#selectors [role=group]')
+      check(
+        groups.length === 4 &&
+          groups.every((group) => {
+            const name = names[Number(group.dataset.dim)]
+            return (
+              group.querySelector('strong').textContent === name && group.getAttribute('aria-label') === name
+            )
+          }),
+        'Selectors use dimension names',
+      )
+    }
     const operational = ['Product', 'Sum', 'Covariant', 'Contravariant', 'Lax', 'Oplax']
     checkGizmo(operational)
+    checkSelectors(['Domain tensor', 'Variance', 'Direction', 'Codomain tensor'])
     const home = pose()
     $('#drawing').focus()
     keys('ArrowLeft')
@@ -194,6 +208,7 @@
     const rotated = pose()
     check(home !== rotated && Number($('#drawing').dataset.zoom) > 1, 'Keyboard camera')
     click('[data-system=categorical]')
+    checkSelectors(['Domain tensor', 'Domain orientation', 'Codomain orientation', 'Codomain tensor'])
     checkGizmo(['Product', 'Sum', 'Domain Id', 'Domain Dual', 'Codomain Id', 'Codomain Dual'])
     click('[data-system=operational]')
     check(pose() === rotated && Number($('#drawing').dataset.zoom) > 1, 'Camera preserved')
@@ -335,6 +350,15 @@
     check($('#comparison').scrollWidth <= $('#comparison').clientWidth + 1, 'Comparison layout')
     click('#edgeToggle')
     check(all('#edgeList button').length === 32, 'Complete edge list')
+    check(
+      all('#edgeList button').every(
+        (button) =>
+          button.querySelector('b').textContent ===
+          $('#selectors [data-dim="' + button.dataset.dim + '"] strong').textContent,
+      ),
+      'Named edge dimensions',
+    )
+    check($('#edgeList').scrollWidth <= $('#edgeList').clientWidth + 1, 'Edge list width')
     keys('Escape')
     click('#comparison [data-endpoint="id-product.id-product"]')
     check(!visible('#comparison') && selected() === 'id-product.id-product', 'Return to endpoint')

@@ -4,7 +4,7 @@ const $ = (id) => document.getElementById(id)
 const title = (pair) => pair.a.className + ' ↔ ' + pair.b.className
 const columns = (pair, render) =>
   '<div class="pairCols">' + [pair.a, pair.b].map((op) => '<div>' + render(op) + '</div>').join('') + '</div>'
-const axisName = (system, i) => 'XYZW'[i] + ' · ' + charts[system].axes[i].label
+const axisName = (system, i) => charts[system].axes[i].label
 
 function changes(pair, system) {
   const label = system === 'operational' ? 'Operational' : 'Categorical'
@@ -259,7 +259,7 @@ export function setupEdges(svg, lines, nodes, update, highlight) {
     for (const el of $('selectors').children)
       el.classList.toggle('inspected', !!pair?.[state.system].includes(+el.dataset.dim))
     $('edgeHint').textContent = pair
-      ? title(pair) + ' · ' + pair[state.system].map((i) => 'XYZW'[i]).join(', ')
+      ? title(pair) + ' · ' + pair[state.system].map((i) => axisName(state.system, i)).join(', ')
       : 'Each edge changes one setting.'
   }
   function events(el) {
@@ -275,7 +275,7 @@ export function setupEdges(svg, lines, nodes, update, highlight) {
           '" data-dim="' +
           axis +
           '"><b>' +
-          'XYZW'[axis] +
+          axisName(state.system, axis) +
           '</b> ' +
           title(pair) +
           '</button>',
