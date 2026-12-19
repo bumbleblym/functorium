@@ -9,6 +9,7 @@ import qualified Data.Map.Strict as Map
 import Functorium hiding (Contravariant)
 import qualified Data.Set as Set
 import Functorium.Operations
+import qualified Functorium.Edges as E
 import qualified Functorium.Constructions as C
 import Data.Functor.Contravariant (Predicate (..))
 import Control.Applicative ((<|>))
@@ -102,3 +103,19 @@ main = do
       && C.assemble (C.components (\x -> (x,x))) e == (e,e)
       && C.fromElim (C.toElim id) e == e
     | e <- [Left True,Right False]]
+  let oe = Set.fromList (E.edges E.OperationalChart)
+      ce = Set.fromList (E.edges E.CategoricalChart)
+  check "unordered stable pairs" $ Set.size (Set.fromList (map E.pairId E.pairs)) == 120 &&
+    all (\p -> let (a,b) = E.endpoints p in E.pair a b == Just p && E.pair b a == Just p) E.pairs
+  check "no loops" $ all (\op -> E.pair op op == Nothing) binaryOperations
+  check "edge union and intersection" $
+    map Set.size [oe,ce,Set.intersection oe ce,Set.union oe ce] == [32,32,24,40]
+  check "all degrees" $ and [length [p | p <- Set.toList es, let (a,b) = E.endpoints p, op==a || op==b] == 4
+                           | es <- [oe,ce], op <- binaryOperations]
+  check "chart-sensitive reversal" $
+    let f = at Id Product Id Product
+        g = at Dual Product Dual Product
+    in case E.pair f g of
+         Just p -> E.differences E.OperationalChart p == [E.Z] &&
+                   E.differences E.CategoricalChart p == [E.Y,E.Z] && E.reversed p
+         Nothing -> False
