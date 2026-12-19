@@ -1,23 +1,6 @@
-"use strict";
-const pairings = {
-  Apply:'Semigroupal', Applicative:'Monoidal', Alt:'Sum pairing', Plus:'Sum unit', Bind:'Join', Monad:'Unit & join'
-};
-const correspond = [
- ['Apply','Applicative','Add pure to compatible application.'],
- ['Bind','Monad','Add pure to compatible bind.'],
- ['Plus','Alternative','Supply compatible applicative structure.'],
- ['Alt','Alternative','Choice agrees when both instances are compatible.'],
- ['Semigroupoid','Category','Add identity arrows.'],
- ['Extend','Comonad','Add extract to compatible extension.'],
- ['Divise','Divisible','Add the neutral consumer conquer.'],
- ['Conclude','Decidable','Supply compatible Divisible operations.'],
- ['Decide','Decidable','Choice agrees when both instances are compatible.'],
- ['Semigroupal','Monoidal','Add unit to pairing.'],
- ['Sum pairing','Sum unit','Add the empty branch.'],
- ['Join','Unit & join','Add the unit transformation.'],
- ...Object.entries(pairings).map(([k,v])=>[k,v,'An equivalent presentation of '+k+'.'])
-];
-const views = [
+import { entries, pairings, structuralLinks } from './data.js'
+
+export const views = [
  {title:'Core hierarchy',start:'Applicative',hint:'Effects, choice and algebra',w:900,h:610,
   std:{
     Semigroup:[98,95], Monoid:[98,239],Functor:[450,57], Foldable:[800,95],Traversable:[800,239],
@@ -57,27 +40,36 @@ const views = [
   fine:{Functor:[128,82],Bifunctor:[128,271],Profunctor:[128,468],Contravariant:[561,82],
     Divise:[355,271],Divisible:[561,271],Decide:[763,271],Conclude:[763,468],Decidable:[561,468]}}
 ];
-const defaults = {Apply:'Applicative',Bind:'Monad',Alt:'Alternative',Plus:'Alternative',Semigroupal:'Monoidal',
+export const defaults = {Apply:'Applicative',Bind:'Monad',Alt:'Alternative',Plus:'Alternative',Semigroupal:'Monoidal',
   'Sum pairing':'Alternative','Sum unit':'Alternative',Join:'Unit & join',Extend:'Comonad',Semigroupoid:'Category',
   Traversable1:'Traversable',Divise:'Divisible',Decide:'Decidable',Conclude:'Decidable'};
-function edgesFor(idx,fine){
-  const view=views[idx],coords=fine?view.fine:view.std,edges=[];
-  for(const [id,pt] of Object.entries(coords)){
-    for(const p of entries[id].parents) if(coords[p]) edges.push([p,id,'Declared superclass']);
+export function edgesFor(idx, fine) {
+  const view = views[idx], coords = fine ? view.fine : view.std
+  const edges = []
+  const formsOnly = view.custom && fine
+  if (!formsOnly) {
+    for (const to of Object.keys(coords)) {
+      for (const from of entries[to].parents) {
+        if (coords[from]) edges.push({from, to, kind: 'superclass', reason: 'Declared superclass'})
+      }
+    }
   }
-  for(let [a,b,reason] of correspond) {
-    if(!coords[a]||!coords[b]) continue;
-    if((a==='Alt'&&coords.Plus)||(a==='Decide'&&coords.Conclude))continue;
-    if(view.custom&&fine&&Object.keys(pairings).includes(a)&&Object.keys(pairings).includes(b))continue;
-    if(view.custom&&fine&&coords[a][1]>coords[b][1]) [a,b]=[b,a];
-    edges.push([a,b,reason,true]);
+  for (const link of structuralLinks) {
+    let {from, to} = link
+    if (!coords[from] || !coords[to]) continue
+    // Omit only the redundant compatibility shortcut when an intermediate node is visible.
+    if (link.basis === 'compatibility' &&
+        ((from === 'Alt' && coords.Plus) || (from === 'Decide' && coords.Conclude))) continue
+    if (formsOnly && pairings[from] && pairings[to]) continue
+    // Orient the equivalence arrow down the column, leaving the catalogue intact.
+    if (formsOnly && coords[from][1] > coords[to][1]) [from, to] = [to, from]
+    edges.push({...link, from, to})
   }
-  return view.custom&&fine?edges.filter(e=>e[3]):edges;
+  return edges
 }
-const tones={violet:'Application',blue:'Algebra',amber:'Choice',mint:'Traversal',rose:'Sequencing'};
-function nodeW(name){return Math.max(142, name.length*10.35+30, entries[name].op.length*8.4+30)}
-const nodeH=64;
-function wirePath(a,b,coords,idx,fine,narrow=false){
+export function nodeW(name){return Math.max(142, name.length*10.35+30, entries[name].op.length*8.4+30)}
+export const nodeH=64;
+export function wirePath(a,b,coords,idx,fine,narrow=false){
   let [x,y]=coords[a], [u,v]=coords[b],p=x,q=u;
   if(y===v){
     let sign=Math.sign(u-x);
@@ -129,4 +121,4 @@ const narrowMaps = [
   {h:633,std:{Functor:[116,84],Bifunctor:[116,302],Profunctor:[116,531],Contravariant:[367,84],Divisible:[367,302],Decidable:[367,531]},
    fine:{Functor:[81,57],Bifunctor:[243,57],Profunctor:[405,57],Contravariant:[243,226],Divise:[81,381],Divisible:[243,381],Decide:[405,381],Conclude:[405,546],Decidable:[243,546]}}
 ];
-function layoutFor(i,narrow){return narrow?{...views[i],...narrowMaps[i],w:486,narrow:true}:views[i]}
+export function layoutFor(i,narrow){return narrow?{...views[i],...narrowMaps[i],w:486,narrow:true}:views[i]}

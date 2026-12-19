@@ -62,6 +62,7 @@ nav button[aria-current=true]:after{content:'';position:absolute;height:2px;left
 path.wire{fill:none;stroke-width:1.7;stroke:var(--line);transition:stroke .2s}
 path.wire.dep{stroke:var(--accent);stroke-width:2.1}
 path.wire.dash{stroke-dasharray:6 5}
+path.wire[data-kind="equivalence"]{stroke-dasharray:2 4}
 path.wire.hot{stroke:var(--text)}
 .violet{--tone:var(--violet)}.amber{--tone:var(--amber)}.rose{--tone:var(--rose)}.mint{--tone:var(--mint)}.blue{--tone:var(--blue)}
 .node{

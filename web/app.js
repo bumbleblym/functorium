@@ -1,4 +1,5 @@
-"use strict";
+import { entries, pairings, structuralLinks, contrasts, sourceRoots, papers } from './data.js'
+import { views, defaults, edgesFor, wirePath, layoutFor, nodeW, nodeH } from './graph.js'
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const icons={
  graph:'<rect x="9" y="3" width="6" height="5" rx="1"/><rect x="2" y="16" width="6" height="5" rx="1"/><rect x="16" y="16" width="6" height="5" rx="1"/><path d="M12 8v4M5 16v-4h14v4"/>',
@@ -83,18 +84,16 @@ function toast(msg){
 const childrenOf=id=>ids.filter(x=>entries[x].parents.includes(id));
 function relations(d){
  let rels=[];
- const related=correspond.filter(([a,b])=>a===d.id||b===d.id).map(([a,b])=>a===d.id?b:a);
+ const related=structuralLinks.filter(r=>r.kind==='conceptual'&&(r.from===d.id||r.to===d.id))
+   .map(r=>r.from===d.id?r.to:r.from);
  if(d.pkg==='form') {
-   rels.push(['Class',[Object.keys(pairings).find(k=>pairings[k]===d.id)]],['Related forms',related.filter(k=>entries[k].pkg==='form')]);
+   rels.push(['Equivalent class',[Object.keys(pairings).find(k=>pairings[k]===d.id)]],['Related forms',related]);
  }else{
    rels.push(['Superclasses',d.parents],['Subclasses',childrenOf(d.id)]);
-   if(pairings[d.id])rels.push(['Other form',[pairings[d.id]]]);
-   const extras=related.filter(k=>!Object.values(pairings).includes(k));
-   if(extras.length)rels.push(['Related',extras]);
+   if(pairings[d.id])rels.push(['Equivalent form',[pairings[d.id]]]);
+   if(related.length)rels.push(['Related',related]);
  }
- if(d.id==='Semigroup')rels.push(['Related',['Semigroupal','Alt','Join']]);
- if(d.id==='Monoid')rels.push(['Related',['Monoidal','Plus','Unit & join']]);
- if(d.id==='Profunctor')rels.push(['Related',['Bifunctor','Contravariant']]);
+ if(d.analogies.length)rels.push(['Analogies',d.analogies]);
  return rels.map(([label,list])=>'<div class="rel"><span>'+label+'</span><div class="tags">'+(list.length?list.map(tag).join(''):'None in this guide')+'</div></div>').join('');
 }
 function tag(id){return '<button class="tag '+entries[id].tone+'" data-go="'+esc(id)+'">'+esc(id)+'</button>'}
@@ -102,8 +101,8 @@ function snippet(text,imp='',label='code'){
  return '<div class="snippet"><button class="iconBtn copy" title="Copy '+label+(imp?' with imports':'')+'" aria-label="Copy '+label+'" data-copy="'+esc(imp?imp+'\n'+text:text)+'">'+icon('copy')+'</button><pre>'+highlight(text)+'</pre></div>'+(imp?'<pre class="imports">'+esc(imp)+'</pre>':'');
 }
 function sourceLink(d,short=false){
- let txt=d.pkg==='form'?(d.mod==='McBride & Paterson'?'McBride & Paterson':'Based on '+d.mod):d.mod;
- return '<a target="_blank" rel="noopener noreferrer" href="'+d.url+'">'+esc(short?txt:(d.mod==='McBride & Paterson'?'Read the paper':'Open '+(d.pkg==='form'?d.mod:txt)+' documentation'))+icon('external')+'</a>';
+ let txt=d.pkg==='form'&&!d.paper?'Based on '+d.mod:d.mod;
+ return '<a target="_blank" rel="noopener noreferrer" href="'+d.url+'">'+esc(short?txt:(d.paper?'Read the paper':'Open '+(d.pkg==='form'?d.mod:txt)+' documentation'))+icon('external')+'</a>';
 }
 function crumb(d){
  return '<div class="crumb"><span class="pkg">'+(d.pkg==='form'?'presentation':d.pkg)+'</span>'+sourceLink(d,true)+'</div>';
@@ -173,7 +172,7 @@ function fitGraph(){
  if(!graph||!canvas.clientWidth)return;
  const w=canvas.clientWidth,h=canvas.clientHeight,bar=small.matches?18:38,usable=Math.max(140,h-(small.matches?177:158));
  fitScale=Math.min((w-bar)/graph.w,usable/graph.h,1.33);
- 
+
  scale=fitScale;zoom=1;tx=(w-graph.w*scale)/2;ty=(h-graph.h*scale)/2+(small.matches?-25:0);transform();
 }
 function zoomAt(target,x=canvas.clientWidth/2,y=canvas.clientHeight/2){
@@ -199,9 +198,10 @@ function drawGraph(reset){
  let edges=edgesFor(v,state.fine);
 
  $('#wires').innerHTML='<defs>'+['normal','dep','hot'].map((k,i)=>'<marker id="'+k+'" viewBox="0 0 10 10" refX="9.2" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0 L10 5 0 10 2.3 5Z" fill="var(--'+['line','accent','text'][i]+')"/></marker>').join('')+'</defs>'+
- edges.map(([a,b,txt,dash])=>{
+ edges.map(({from:a,to:b,reason:txt,kind})=>{
+   const dash=kind!=='superclass';
    let dep=a===sel||b===sel;
-   return '<path data-a="'+esc(a)+'" data-b="'+esc(b)+'" class="wire '+(dep?'dep ':'')+(dash?'dash':'')+'" d="'+wirePath(a,b,coords,v,state.fine,graph.narrow)+'" marker-end="url(#'+(dep?'dep':'normal')+')"><title>'+esc(a+' → '+b+' · '+txt)+'</title></path>';
+   return '<path data-kind="'+kind+'" data-a="'+esc(a)+'" data-b="'+esc(b)+'" class="wire '+(dep?'dep ':'')+(dash?'dash':'')+'" d="'+wirePath(a,b,coords,v,state.fine,graph.narrow)+'" marker-end="url(#'+(dep?'dep':'normal')+')"><title>'+esc(a+' → '+b+' · '+txt)+'</title></path>';
  }).join('');
  if(v===1&&state.fine){
    let xs=[coords.Apply[0],coords.Alt[0],coords.Bind[0]];
@@ -215,8 +215,11 @@ function drawGraph(reset){
  $('#family').innerHTML=icon('layers')+graph.title+icon('down');
  $('#families').innerHTML=views.map((g,i)=>'<button data-view="'+i+'" class="'+(i===v?'active':'')+'"><span>'+g.title+'<small>'+g.hint+'</small></span>'+(i===v?icon('check'):'')+'</button>').join('');
  $('#standard').setAttribute('aria-pressed',!state.fine);$('#fine').setAttribute('aria-pressed',state.fine);
- let line=(dash,txt)=>'<span><svg width="30" height="10" viewBox="0 0 30 10" aria-hidden="true"><path d="M1 5h25" stroke="currentColor" stroke-width="1.5" '+(dash?'stroke-dasharray="4 3"':'')+'/><path d="M24 1l6 4-6 4" fill="currentColor"/></svg>'+txt+'</span>';
- $('#key').innerHTML=(edges.some(e=>!e[3])?line(false,'Superclass'):'')+(edges.some(e=>e[3])?line(true,'Structural link'):'');
+ let line=(pattern,txt)=>'<span><svg width="30" height="10" viewBox="0 0 30 10" aria-hidden="true"><path d="M1 5h25" stroke="currentColor" stroke-width="1.5" '+(pattern?'stroke-dasharray="'+pattern+'"':'')+'/><path d="M24 1l6 4-6 4" fill="currentColor"/></svg>'+txt+'</span>';
+ const kinds=new Set(edges.map(e=>e.kind));
+ $('#key').innerHTML=(kinds.has('superclass')?line('','Superclass'):'')+
+   (kinds.has('equivalence')?line('2 3','Equivalence'):'')+
+   (kinds.has('conceptual')?line('5 4','Related'):'');
 }
 function highlightNode(id){
  for(let edge of $$('.wire')){
@@ -265,34 +268,6 @@ canvas.onpointermove=e=>{
 function release(e){pointers.delete(e.pointerId);if(!pointers.size)canvas.classList.remove('dragging')}
 window.addEventListener('pointerup',release);window.addEventListener('pointercancel',release);
 new ResizeObserver(()=>{if(state?.mode==='graph'){if(!!graph?.narrow!==(canvas.clientWidth<645))drawGraph(true);else fitGraph()}}).observe(canvas);
-const contrasts=[
- ['Applicative','Monad','Applicative fixes the computations in advance. With Monad, a result can determine which computation comes next.'],
- ['Apply','Applicative','Both combine existing effects. Applicative adds pure. IntMap has Apply and combines matching keys, but has no Applicative instance.'],
- ['Alt','Plus','Plus adds zero to associative choice. NonEmpty supports append, but it has no empty list to use as zero.'],
- ['Bind','Monad','Bind supports dependent sequencing. Monad also has pure, so a computation can return a new value without borrowing an existing context.'],
- ['Apply','Alt','Apply combines two different results. Alt combines alternatives of the same result type. For lists this is the difference between a Cartesian product and concatenation.'],
- ['Plus','Alternative','Plus only needs choice and an identity. Alternative also needs the product and unit supplied by Applicative. IntMap has Plus without Alternative.'],
- ['Functor','Apply','Functor changes the result of one computation. Apply can combine two computations even if neither contains a pure value to start with.'],
- ['Semigroup','Monoid','Monoid adds an identity to an associative operation. NonEmpty has associative append, but no identity.'],
- ['Apply','Semigroupal','Recover pairing with `pair = liftF2 (,)`. Recover application with `fs <.> xs = fmap (uncurry ($)) (pair fs xs)`.'],
- ['Applicative','Monoidal','Use `pair = liftA2 (,)` and `unit = pure ()`. In the other direction, `pure x = fmap (const x) unit` and `fs <*> xs = fmap (uncurry ($)) (pair fs xs)`.'],
- ['Alt','Sum pairing','Tag each side before choosing. Erase the tags with `either id id` to recover ordinary choice.'],
- ['Plus','Sum unit','The unit of Either is Void. Specialize `zero` to `f Void` and map absurd over that empty branch to recover zero at any type.'],
- ['Bind','Join','Recover `join m = m >>- id`. Conversely `m >>- k = join (fmap k m)`. The multiplication here is associative under functor composition.'],
- ['Monad','Unit & join','The monoidal unit is pure. The multiplication is join. Binding first maps a function returning another context and then joins the two layers.'],
- ['Alt','Alternative','Alt gives choice alone over a Functor. Alternative also has an empty choice and an Applicative superclass.'],
- ['Semigroupal','Monoidal','Both pair results. Monoidal adds an effect containing the unit value (), from which any pure value can be constructed.'],
- ['Apply','Bind','Apply combines independent inputs. Bind lets the second computation depend on the first result. Neither requires pure.'],
- ['Foldable','Foldable1','A possibly empty structure needs a Monoid for foldMap. With at least one element, foldMap1 can use a Semigroup.'],
- ['Traversable','Traversable1','Traversable1 guarantees at least one position. No pure is needed to rebuild an empty shape, so Apply suffices.'],
- ['Extend','Comonad','Extend permits inspection at every position. Comonad also singles out a value with extract. Lists allow extension, but only nonempty lists always have a head.'],
- ['Semigroupoid','Category','A category has identity arrows. Semigroupoid only requires associative composition.'],
- ['Monad','Comonad','Monad can flatten a nested context. Comonad can duplicate a context, giving every position its own view.'],
- ['Functor','Contravariant','Functor maps outputs forward. Contravariant adapts inputs by precomposition.'],
- ['Bifunctor','Profunctor','Bifunctor maps both positions forward. Profunctor reverses the first argument, as functions do with inputs.'],
- ['Divise','Divisible','Divisible supplies conquer as the neutral consumer. Divise needs only a way to split an input.'],
- ['Decide','Conclude','Conclude adds a neutral impossible branch to the routing operation of Decide.']
-];
 function nearest(id){
  let f=Object.entries(pairings).find(([k,v])=>v===id);if(f)return f[0];
  const pref={Applicative:'Monad',Monad:'Bind',Functor:'Apply',Plus:'Alt',Bind:'Monad',Alternative:'Plus',Semigroupal:'Apply',Monoidal:'Applicative',Traversable:'Traversable1',Foldable:'Foldable1',Profunctor:'Bifunctor'};
@@ -375,18 +350,18 @@ function search(slot){
 function guide(){
  openModal('info','<div class="modalTop">'+icon('book')+'<h2>Reading the graph</h2><button data-close class="iconBtn" aria-label="Close guide">'+icon('close')+'</button></div>'+
  '<div class="modalBody"><p><b>Solid arrows</b> point from a declared superclass to the class that requires it. For example, Functor points to Applicative. Highlighted lines meet the selected entry.</p>'+
- '<p><b>Dashed arrows</b> show a structural link, such as adding a unit or changing presentation. They imply no GHC constraint. The Monoidal forms map groups equivalent operations by product, sum and composition.</p>'+
+ '<p><b>Dotted arrows</b> connect equivalent presentations under the stated laws. <b>Dashed arrows</b> show conceptual links such as adding a unit or requiring compatible operations. Neither implies a GHC constraint. The Monoidal forms map groups equivalent operations by product, sum and composition.</p>'+
  '<h3>Two hierarchies</h3><p>Standard uses modern base with companion classes from comonad, profunctors and contravariant. Semigroupoids adds intermediate classes while retaining the original superclass declarations.</p>'+
  '<p>Use the layers menu for other families. Each map shows a subset. The Relationships section links across maps, and search and Compare cover every entry.</p>'+
  '<h3>Controls</h3><p>Drag to pan, scroll or pinch to zoom. Press <kbd>0</kbd> to fit, <kbd>/</kbd> to search or <kbd>Esc</kbd> to close a panel. The URL records your selection.</p>'+
  '<h3>Sources and notation</h3><p>Each module name opens its own Haddock documentation. Definitions show one minimal implementation path with alternatives below it. Presentations are derived interfaces. Laws include defining equations and coherence checks, with equality understood extensionally. Examples show expected results in GHCi.</p>'+
- '<div class="sources">'+Object.values(sourceRoots).map(v=>'<a target="_blank" rel="noopener noreferrer" href="https://hackage-content.haskell.org/package/'+v+'">'+v+icon('external')+'</a>').join('')+'<a target="_blank" rel="noopener noreferrer" href="'+paper+'">McBride &amp; Paterson · Section 7'+icon('external')+'</a></div></div>');
+ '<div class="sources">'+Object.values(sourceRoots).map(v=>'<a target="_blank" rel="noopener noreferrer" href="https://hackage-content.haskell.org/package/'+v+'">'+v+icon('external')+'</a>').join('')+papers.map(p=>'<a target="_blank" rel="noopener noreferrer" href="'+esc(p.url)+'">'+esc(p.title)+' · Section 7'+icon('external')+'</a>').join('')+'</div></div>');
 }
 modal.onclick=e=>{if(e.target.closest('[data-close]'))modal.close();else if(e.target===modal){let r=modal.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)modal.close()}};
 function render(old){
  const g=state.mode==='graph';$('#explore').hidden=!g;$('#compare').hidden=g;
  $('#toGraph').setAttribute('aria-current',g);$('#toCompare').setAttribute('aria-current',!g);
- document.title=(g?state.selected:state.a+' vs '+state.b)+' · Typeclassopedia';
+ document.title=(g?state.selected:state.a+' vs '+state.b)+' · Functorium';
  if(g){
    const key=state.view+':'+state.fine;
    drawGraph(key!==graphKey||old?.mode==='compare');graphKey=key;

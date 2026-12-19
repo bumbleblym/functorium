@@ -3,17 +3,15 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Typeclassopedia · Haskell</title>
+<title>Functorium · Haskell</title>
 <meta name="description" content="Explore Haskell typeclass hierarchies, compare laws and examples, and connect semigroupoids to base.">
 <link rel="icon" href="mark.svg" type="image/svg+xml">
 <link rel="stylesheet" href="style.css">
-<script defer src="classes.js"></script>
-<script defer src="graph.js"></script>
-<script defer src="app.js"></script>
+<script type="module" src="app.js"></script>
 </head>
 <body>
 <header class="top">
-  <a href="#graph" class="brand" aria-label="Typeclassopedia home"><img src="mark.svg" width="38" height="28" alt="">Typeclassopedia</a>
+  <a href="#graph" class="brand" aria-label="Functorium home"><img src="mark.svg" width="38" height="28" alt="">Functorium</a>
   <nav aria-label="View">
     <button id="toGraph" data-icon="graph">Graph</button>
     <button id="toCompare" data-icon="compare">Compare</button>
@@ -37,7 +35,7 @@
       </div>
     </div>
     <div id="canvas" tabindex="0" aria-label="Dependency graph. Drag to pan. Plus and minus zoom. Press 0 to fit.">
-      <div id="plane"><svg id="wires" role="img" aria-label="Arrows point from superclass to subclass"></svg><div id="nodes"></div></div>
+      <div id="plane"><svg id="wires" role="img" aria-label="Solid arrows show superclasses, dotted arrows show equivalences and dashed arrows show related concepts"></svg><div id="nodes"></div></div>
     </div>
     <div class="bottomBar">
       <div class="zoom controls">
