@@ -21,12 +21,12 @@ another port, append `-- 9000` and open port 9000.
 
 ## Operations
 
-Choose a coordinate system in **Operations**. The selectors and edge list
-use the names of the dimensions, which stay the same as you rotate the cube.
-The top row pairs variance with direction in Operational, or domain
-orientation with codomain orientation in Categorical. The bottom row
-always pairs the domain tensor on the left with the codomain tensor on
-the right. The two remaining properties are derived.
+In **Operations**, read the **Domain** and **Codomain** columns across
+the **Orientation** and **Tensor** rows. Variance and direction describe the
+mapping as a whole. Use the switch below the six fields to choose which
+four you control. **Operational** derives the two orientations from
+variance and direction. **Categorical** derives variance and direction
+from the two orientations. Both let you choose each tensor independently.
 
 | Axis | Operational (default) | Categorical |
 | --- | --- | --- |

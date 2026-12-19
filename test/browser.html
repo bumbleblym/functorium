@@ -215,22 +215,45 @@
           )
       }
     }
+    let firstLayout
+    const readouts = () => all('#selectors [data-derived]').map((el) => el.textContent)
     const checkSelectors = (names) => {
       const groups = all('#selectors [role=group]')
-      const [left, right, domain, codomain] = groups.map(box)
+      const fields = all('#selectors .choice, #selectors .readout').map(box)
+      const [left, right, domain, codomain, variance, direction] = fields
       check(
-        groups.map((g) => g.dataset.dim).join() === '1,2,0,3' &&
-          left.left === domain.left &&
+        all('#selectors th[scope=col]')
+          .map((el) => el.textContent)
+          .join() === 'Domain,Codomain' &&
+          all('#selectors th[scope=row]')
+            .map((el) => el.textContent)
+            .join() === 'Orientation,Tensor' &&
+          all('#selectors strong')
+            .map((el) => el.textContent)
+            .join() === 'Variance,Direction',
+        'Shared row and column headings',
+      )
+      check(
+        left.left === domain.left &&
           right.left === codomain.left &&
           left.top === right.top &&
           domain.top === codomain.top &&
           domain.top > left.top &&
-          right.left > left.left,
-        'Two rows of paired dimensions',
+          right.left > left.left &&
+          variance.top === direction.top &&
+          variance.top > domain.top,
+        'Orientation and tensor matrix with the mapping properties below',
+      )
+      const layout = fields.map((r) => [r.left, r.top - box($('#selectors')).top, r.width, r.height])
+      firstLayout ??= layout
+      check(
+        layout.flat().every((v, i) => Math.abs(v - firstLayout.flat()[i]) <= 1),
+        'Stable field positions',
       )
       check(
-        $('#chartPicker') === $('#square').firstElementChild && $('#derived h1').id === 'structureName',
-        'Inspector starts with chart controls',
+        box($('#chartPicker')).top >= box($('#selectors')).bottom &&
+          box($('#chartPicker')).bottom <= box($('#derived')).top,
+        'Chart controls below all fields',
       )
       check(
         groups.every((g) => g.scrollWidth <= g.clientWidth + 1),
@@ -238,13 +261,9 @@
       )
       check(
         groups.length === 4 &&
-          groups.every((group) => {
-            const name = names[Number(group.dataset.dim)]
-            return (
-              group.querySelector('strong').textContent === name && group.getAttribute('aria-label') === name
-            )
-          }),
-        'Selectors use dimension names',
+          groups.every((group) => group.getAttribute('aria-label') === names[Number(group.dataset.dim)]) &&
+          readouts().join() === (names[1] === 'Variance' ? 'Id,Id' : 'Covariant,Lax'),
+        'Four named groups and two read-only values',
       )
     }
     const operational = ['Product', 'Sum', 'Covariant', 'Contravariant', 'Lax', 'Oplax']
@@ -344,8 +363,9 @@
         pressed(0) === op.domain.tensor &&
           pressed(1) === op.variance &&
           pressed(2) === op.direction &&
-          pressed(3) === op.codomain.tensor,
-        'Sync controls',
+          pressed(3) === op.codomain.tensor &&
+          readouts().join() === [op.domain.orientation, op.codomain.orientation].join(),
+        'Sync controls and derived orientations',
       )
       check($('#vertices [aria-pressed=true]').textContent === op.className, 'Structural name')
       const sig = op.operationName + ' :: ' + op.signature
@@ -463,7 +483,7 @@
       all('#edgeList button').every(
         (button) =>
           button.querySelector('b').textContent ===
-          $('#selectors [data-dim="' + button.dataset.dim + '"] strong').textContent,
+          $('#selectors [data-dim="' + button.dataset.dim + '"]').getAttribute('aria-label'),
       ),
       'Named edge dimensions',
     )

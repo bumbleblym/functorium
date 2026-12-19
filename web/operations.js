@@ -24,11 +24,24 @@ function equation(op) {
   return arrow(op, 'F a ' + symbol(op.codomain) + ' F b', 'F (a ' + symbol(op.domain) + ' b)')
 }
 
-function selector(axes, axis) {
-  const { label, choices } = axes[axis]
-  return `<div data-dim="${axis}" role="group" aria-label="${label}">
-    <strong>${label}</strong>
-    <div class="choice">${choices.map((choice) => `<button data-axis="${axis}" data-value="${choice}">${choice}</button>`).join('')}</div></div>`
+// Keep all six fields in place. Only the four active coordinates have
+// buttons. Variance describes the mapping, so it sits outside the table.
+function settings(system) {
+  function field(axis, owner = system) {
+    const { label, choices } = charts[owner].axes[axis]
+    if (owner !== system) return `<span class="readout" data-derived="${axis}"></span>`
+    return `<div class="choice" data-dim="${axis}" role="group" aria-label="${label}">
+      ${choices.map((choice) => `<button data-axis="${axis}" data-value="${choice}">${choice}</button>`).join('')}
+    </div>`
+  }
+  return `<table aria-label="Domain and codomain">
+    <thead><tr><td></td><th scope="col">Domain</th><th scope="col">Codomain</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">Orientation</th><td>${field(1, 'categorical')}</td><td>${field(2, 'categorical')}</td></tr>
+      <tr><th scope="row">Tensor</th><td>${field(0)}</td><td>${field(3)}</td></tr>
+    </tbody>
+  </table>
+  <div class="mapping">${[1, 2].map((i) => `<div><strong>${charts.operational.axes[i].label}</strong>${field(i, 'operational')}</div>`).join('')}</div>`
 }
 
 const reduced = matchMedia('(prefers-reduced-motion: reduce)')
@@ -116,7 +129,7 @@ export function setupOperations(update, icon, highlight, openModal) {
     system = name
     chart = charts[name]
     for (const button of systems) button.setAttribute('aria-pressed', button.dataset.system === system)
-    $('selectors').innerHTML = [1, 2, 0, 3].map((i) => selector(chart.axes, i)).join('')
+    $('selectors').innerHTML = settings(system)
     controls = [...$('selectors').querySelectorAll('button')]
     for (const button of controls) {
       const axis = Number(button.dataset.axis)
@@ -293,7 +306,7 @@ export function setupOperations(update, icon, highlight, openModal) {
         '<div class="modalBody"><p>Each vertex represents a binary operation shape. An edge changes one choice. It says nothing about superclass constraints or laws.</p>' +
         '<h3>Comparing edges</h3><p>Choose a line or use Edges to reach any of the 32 comparisons, including codomain tensor changes in Single cube. Overlapping wires open a shorter list. Use Tab and Enter or Space. A comparison stays open if changing charts makes that edge a diagonal.</p>' +
         '<h3>Camera</h3><p>Drag the cube or its orientation indicator to rotate both. Scroll or pinch over either to zoom. Choose an axis end to face it. Double-click or Reset to return home. With the cube or an endpoint focused use arrows to orbit, brackets to roll, + or − to zoom and 0 to reset. The six coloured labels align the view with the corresponding choices.</p>' +
-        '<h3>Reading the controls</h3><p>The top row selects variance and direction, or domain and codomain orientation in Categorical. The bottom row chooses the two tensors. Domain chooses the tensor inside F. Codomain chooses the tensor between F a and F b. The symbols × and + stand for a pair and Either.</p>' +
+        '<h3>Reading the controls</h3><p>Read the domain and codomain down the two columns. Operational lets you select variance and direction below the table. Categorical lets you select the two orientations in the top row. The other pair is calculated for you. Both modes let you choose the two tensors. Domain chooses the tensor inside F. Codomain chooses the tensor between F a and F b. The symbols × and + stand for a pair and Either.</p>' +
         '<p>Matching orientations give a covariant F⁺. Opposite orientations give a contravariant F⁻. Choosing Dual in the codomain reverses the arrow, from lax to oplax.</p>' +
         '<h3>Reading the names</h3><p>Apply and Alt are covariant. Divise and Decide are contravariant. The second in each pair uses a sum inside F. Sum as a prefix selects a sum outside F. Un reverses the arrow and implies no inverse, section or retraction laws. Only the four unprefixed names refer to existing classes here.</p>' +
         '<h3>Two coordinate systems</h3><p>Operational keeps variance fixed when you reverse the arrow. Categorical keeps domain orientation fixed instead. Both use the same operation identities. Dashed edges switch the codomain tensor. In Single cube, change that tensor to turn the cube inside out.</p></div>',
@@ -341,10 +354,10 @@ export function setupOperations(update, icon, highlight, openModal) {
       })
     $('equation').innerHTML = equation(point)
     $('structureName').textContent = point.className
-    $('traits').innerHTML = charts[otherChart(system)].axes
-      .slice(1, 3)
-      .map((d) => `<span>${d.label} <b>${d.value(point)}</b></span>`)
-      .join('')
+    for (const field of $('selectors').querySelectorAll('[data-derived]')) {
+      const dim = charts[otherChart(system)].axes[Number(field.dataset.derived)]
+      field.textContent = dim.value(point)
+    }
     $('opType').innerHTML = highlight(point.operationName + ' :: ' + point.signature)
     $('copyType').dataset.copy = point.operationName + ' :: ' + point.signature
     $('classLink').innerHTML = point.relatedClass

@@ -256,7 +256,7 @@ export function setupEdges(svg, lines, nodes, update, highlight) {
     for (const [op, button] of nodes)
       button.classList.toggle('paired', !!pair && (pair.a === op || pair.b === op))
     edges.forEach(({ pair: p }, i) => lines[i].classList.toggle('inspected', p === pair))
-    for (const el of $('selectors').children)
+    for (const el of $('selectors').querySelectorAll('[data-dim]'))
       el.classList.toggle('inspected', !!pair?.[state.system].includes(+el.dataset.dim))
     $('edgeHint').textContent = pair
       ? title(pair) + ' · ' + pair[state.system].map((i) => axisName(state.system, i)).join(', ')
@@ -342,7 +342,7 @@ export function setupEdges(svg, lines, nodes, update, highlight) {
       hits[i].dataset.edge = pair.id
       hits[i].setAttribute('aria-label', 'Compare ' + title(pair) + ' · ' + axisName(state.system, axis))
     })
-    for (const id of ['selectors', 'traits', 'derived', 'study']) $(id).hidden = !!state.edge
+    for (const id of ['selectors', 'derived', 'study']) $(id).hidden = !!state.edge
     panel.hidden = !state.edge
     panel.innerHTML = state.edge ? describe(state.edge, state.system, highlight) : ''
   }
