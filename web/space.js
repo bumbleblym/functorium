@@ -1,31 +1,48 @@
 import operations from './operations.json' with { type: 'json' }
 
-// Each control flips one bit. Coordinates, rather than array offsets or
-// display names, identify the vertices in shared links.
-export const dimensions = [
-  ['domain', 'tensor', ['Product', 'Sum']],
-  ['domain', 'orientation', ['Id', 'Dual']],
-  ['codomain', 'orientation', ['Id', 'Dual']],
-  ['codomain', 'tensor', ['Product', 'Sum']],
-]
+// The categorical key survives changes of chart, display name and export order.
 const key = (side) => (side.orientation + '-' + side.tensor).toLowerCase()
-export const vertices = operations.map((op) => ({
-  ...op,
-  id: key(op.domain) + '.' + key(op.codomain),
-  coords: dimensions.map(([side, field, choices]) => (op[side][field] === choices[0] ? -1 : 1)),
-}))
+export const vertices = operations.map((op) => ({ ...op, id: key(op.domain) + '.' + key(op.codomain) }))
 export const byId = new Map(vertices.map((v) => [v.id, v]))
 export const initialPoint = byId.get('id-product.id-product')
+const tensor = (side) => ({
+  label: side + ' tensor',
+  choices: ['Product', 'Sum'],
+  value: (op) => op[side.toLowerCase()].tensor,
+})
+const orientation = (side) => ({
+  label: side + ' orientation',
+  choices: ['Id', 'Dual'],
+  value: (op) => op[side.toLowerCase()].orientation,
+})
+const x = tensor('Domain'),
+  w = tensor('Codomain')
 
-export function flip(vertex, axis) {
-  return vertices.find((other) =>
-    other.coords.every((value, i) => value === (i === axis ? -vertex.coords[i] : vertex.coords[i])),
+function chart(y, z) {
+  const axes = [x, y, z, w]
+  const coordinates = new Map(
+    vertices.map((op) => [op, axes.map((axis) => (axis.value(op) === axis.choices[0] ? -1 : 1))]),
   )
+  const index = new Map(vertices.map((op) => [coordinates.get(op).join(), op]))
+  const flip = (op, i) => {
+    const coords = coordinates.get(op).slice()
+    coords[i] *= -1
+    return index.get(coords.join())
+  }
+  const edges = vertices.flatMap((a) =>
+    coordinates.get(a).flatMap((v, axis) => (v < 0 ? [{ a, b: flip(a, axis), axis }] : [])),
+  )
+  return { axes, coordinates, flip, edges }
 }
 
-export const edges = vertices.flatMap((a) =>
-  a.coords.flatMap((value, axis) => (value < 0 ? [{ a, b: flip(a, axis), axis }] : [])),
-)
+export const charts = {
+  operational: chart(
+    { label: 'Variance', choices: ['Covariant', 'Contravariant'], value: (op) => op.variance },
+    { label: 'Direction', choices: ['Lax', 'Oplax'], value: (op) => op.direction },
+  ),
+  categorical: chart(orientation('Domain'), orientation('Codomain')),
+}
+export const otherChart = (name) => (name === 'categorical' ? 'operational' : 'categorical')
 
 // Oblique cube projection. The vector n is in the null space of both
 // screen axes. A half-turn in the n,w plane exchanges the two cubes while
@@ -57,13 +74,13 @@ function projectPoint([x, y, z, w], angle, nested = 1) {
 
 // Fit the full wireframe during rotation. At rest, perspective maps the
 // active cube to [-1,1] on both axes. The opposite layer fades in transit.
-export function projectSpace(angle, nested) {
-  const positions = vertices.map((op) => projectPoint(op.coords, angle, nested))
+export function projectSpace(angle, nested, coordinates = charts.operational.coordinates) {
+  const positions = vertices.map((op) => projectPoint(coordinates.get(op), angle, nested))
   const limit = Math.max(1, ...positions.flat().map(Math.abs))
   const turn = Math.abs(Math.sin(angle))
   return vertices.map((op, i) => {
     const [x, y] = positions[i]
-    const slice = (1 - op.coords[3] * Math.cos(angle)) / 2
+    const slice = (1 - coordinates.get(op)[3] * Math.cos(angle)) / 2
     const opacity = Math.max(nested, Math.min(1, slice + 1.5 * turn))
     return { op, x: x / limit, y: y / limit, opacity: opacity < 0.001 ? 0 : opacity }
   })

@@ -1,4 +1,4 @@
-import { dimensions, vertices, edges, flip, projectSpace } from './space.js'
+import { charts, otherChart, vertices, projectSpace } from './space.js'
 
 const $ = (id) => document.getElementById(id)
 const tensor = (side) => (side.tensor === 'Product' ? '×' : '+')
@@ -6,28 +6,16 @@ const variance = (op) => (op.variance === 'Covariant' ? '⁺' : '⁻')
 const arrow = (op, outside, inside) =>
   op.direction === 'Lax' ? outside + ' → ' + inside : inside + ' → ' + outside
 
-function shorthand(op) {
-  return arrow(op, tensor(op.codomain), 'F' + variance(op) + '(' + tensor(op.domain) + ')')
-}
-
 function equation(op) {
   const symbol = (side) => '<b>' + tensor(side) + '</b>'
   return arrow(op, 'F a ' + symbol(op.codomain) + ' F b', 'F (a ' + symbol(op.domain) + ' b)')
 }
 
-function selector(axis) {
-  const [side, field, choices] = dimensions[axis]
-  return (
-    '<div class="choice" role="group" aria-label="' +
-    side +
-    ' ' +
-    field +
-    '">' +
-    choices
-      .map((choice) => '<button data-axis="' + axis + '" data-value="' + choice + '">' + choice + '</button>')
-      .join('') +
-    '</div>'
-  )
+function selector(axes, axis) {
+  const { label, choices } = axes[axis]
+  return `<div data-dim="${axis}" role="group" aria-label="${label}">
+    <strong><b>${'XYZW'[axis]}</b> ${label}</strong>
+    <div class="choice">${choices.map((choice) => `<button data-axis="${axis}" data-value="${choice}">${choice}</button>`).join('')}</div></div>`
 }
 
 const reduced = matchMedia('(prefers-reduced-motion: reduce)')
@@ -35,24 +23,13 @@ const reduced = matchMedia('(prefers-reduced-motion: reduce)')
 export function setupOperations(update, icon, highlight, openModal) {
   const drawing = $('drawing')
   const svg = $('skeleton')
-  let point, projection
+  let point, projection, system, chart, controls
   let angle = 0,
     nested = 1,
     animation = 0
 
-  $('selectors').innerHTML =
-    '<span></span><span>Orientation</span><span>Tensor</span>' +
-    '<strong>Domain</strong>' +
-    selector(1) +
-    selector(0) +
-    '<strong>Codomain</strong>' +
-    selector(2) +
-    selector(3)
-
-  const lines = edges.map(({ a, b, axis }) => {
+  const lines = charts.operational.edges.map(() => {
     const line = document.createElementNS(svg.namespaceURI, 'line')
-    line.dataset.layer = axis === 3 ? 'bridge' : a.codomain.tensor
-    line.dataset.axis = axis
     svg.append(line)
     return line
   })
@@ -67,8 +44,16 @@ export function setupOperations(update, icon, highlight, openModal) {
     const button = document.createElement('button')
     button.dataset.point = op.id
     button.dataset.layer = op.codomain.tensor
-    button.textContent = shorthand(op)
-    button.title = [op.relatedClass, op.variance, op.direction, op.signature].filter(Boolean).join(' · ')
+    button.textContent = op.className
+    button.title = [
+      op.className,
+      op.relatedClass ? 'Haskell class' : 'Proposed',
+      op.variance,
+      op.direction,
+      op.signature,
+    ]
+      .filter(Boolean)
+      .join(' · ')
     button.setAttribute('aria-label', button.title)
     button.onclick = () => select(op)
     button.onmouseenter = button.onfocus = () => hover(op)
@@ -81,17 +66,30 @@ export function setupOperations(update, icon, highlight, openModal) {
     if (next !== point) update({ point: next })
   }
 
-  const controls = [
-    ...$('operations').querySelectorAll('[data-axis][data-value],button[data-layer]:not([data-point])'),
-  ]
-  for (const button of controls) {
-    const axis = Number(button.dataset.axis ?? 3)
+  const systems = [...$('chartPicker').querySelectorAll('button')]
+  for (const button of systems)
     button.onclick = () => {
-      if (button.getAttribute('aria-pressed') !== 'true') select(flip(point, axis))
+      if (system !== button.dataset.system) update({ system: button.dataset.system })
     }
-    button.onmouseenter = button.onfocus = () =>
-      hover(button.getAttribute('aria-pressed') === 'true' ? null : flip(point, axis))
-    button.onmouseleave = button.onblur = () => hover(null)
+  function setChart(name) {
+    system = name
+    chart = charts[name]
+    for (const button of systems) button.setAttribute('aria-pressed', button.dataset.system === system)
+    chart.edges.forEach(({ a, axis }, i) => {
+      lines[i].dataset.layer = axis === 3 ? 'bridge' : a.codomain.tensor
+      lines[i].dataset.axis = axis
+    })
+    $('selectors').innerHTML = [1, 0, 2, 3].map((i) => selector(chart.axes, i)).join('')
+    controls = [...$('selectors').querySelectorAll('button')]
+    for (const button of controls) {
+      const axis = Number(button.dataset.axis)
+      const target = () => (button.getAttribute('aria-pressed') === 'true' ? null : chart.flip(point, axis))
+      button.onclick = () => {
+        if (target()) select(target())
+      }
+      button.onmouseenter = button.onfocus = () => hover(target())
+      button.onmouseleave = button.onblur = () => hover(null)
+    }
   }
   const modes = [...$('operations').querySelectorAll('[data-projection]')]
   for (const button of modes)
@@ -103,14 +101,14 @@ export function setupOperations(update, icon, highlight, openModal) {
     const target = hovered ?? point
     if (!target) return
     let change
-    edges.forEach(({ a, b, axis }, i) => {
+    chart.edges.forEach(({ a, b, axis }, i) => {
       const adjacent = a === target || b === target
       const connecting = hovered && adjacent && (a === point || b === point)
       lines[i].classList.toggle('adjacent', adjacent)
       lines[i].classList.toggle('connecting', !!connecting)
       if (connecting && target !== point) {
-        const [side, field] = dimensions[axis]
-        change = side[0].toUpperCase() + side.slice(1) + ' ' + field + ' → ' + target[side][field]
+        const dim = chart.axes[axis]
+        change = dim.label + ' → ' + dim.value(target)
       }
     })
     $('edgeHint').textContent = change || (hovered ? hovered.signature : 'Each edge changes one setting.')
@@ -120,11 +118,11 @@ export function setupOperations(update, icon, highlight, openModal) {
     const w = drawing.clientWidth,
       h = drawing.clientHeight
     if (!w || !h) return
-    const width = Math.min((w - (w < 340 ? 74 : w < 520 ? 86 : 142)) / 2, h * 0.81, 510)
+    const width = Math.min((w - (w < 340 ? 82 : w < 520 ? 94 : 146)) / 2, h * 0.81, 510)
     const height = Math.min((h - (w < 520 ? 46 : 86)) / 2, w * 0.54, 375)
     const inTurn = Math.abs(Math.sin(angle))
     const projected = new Map()
-    for (const { op, x, y, opacity } of projectSpace(angle, nested)) {
+    for (const { op, x, y, opacity } of projectSpace(angle, nested, chart.coordinates)) {
       const button = nodes.get(op)
       const px = w / 2 + x * width,
         py = h / 2 + y * height
@@ -141,7 +139,7 @@ export function setupOperations(update, icon, highlight, openModal) {
       dot.setAttribute('r', op === point ? 6 : 3.7)
       dot.style.opacity = opacity * motion
     }
-    edges.forEach(({ a, b }, i) => {
+    chart.edges.forEach(({ a, b }, i) => {
       const u = projected.get(a),
         v = projected.get(b),
         line = lines[i]
@@ -194,20 +192,18 @@ export function setupOperations(update, icon, highlight, openModal) {
         '<div class="modalBody"><p>Each vertex represents a binary operation shape. An edge changes one choice. It says nothing about superclass constraints or laws.</p>' +
         '<h3>Two squares</h3><p>Domain chooses the tensor inside F. Codomain chooses the tensor between F a and F b. The symbols × and + stand for a pair and Either.</p>' +
         '<p>Matching orientations give a covariant F⁺. Opposite orientations give a contravariant F⁻. Choosing Dual in the codomain reverses the arrow, from lax to oplax.</p>' +
-        '<h3>How to read a vertex</h3><p><code>× → F⁺(+)</code> means <code>(f a, f b) → f (Either a b)</code> for a covariant functor. Select the vertex for its full type.</p>' +
-        '<h3>Fourth dimension</h3><p>Horizontal edges change the domain tensor, vertical edges its orientation and depth edges the codomain orientation. Dashed edges switch the codomain tensor. In Single cube, switch Product and Sum to rotate between the two layers.</p></div>',
+        '<h3>Reading the names</h3><p>Apply and Alt are covariant. Divise and Decide are contravariant. The second in each pair uses a sum inside F. Sum as a prefix selects a sum outside F. Un reverses the arrow and implies no inverse, section or retraction laws. Only the four unprefixed names refer to existing classes here.</p>' +
+        '<h3>Two coordinate systems</h3><p>Operational keeps variance fixed when you reverse the arrow. Categorical keeps domain orientation fixed instead. Both use the same operation identities. Dashed edges switch the codomain tensor. In Single cube, change that tensor to rotate between layers.</p></div>',
     )
 
   return function show(next, animate) {
+    if (next.system !== system) setChart(next.system)
     point = next.point
     projection = next.projection
     $('operations').dataset.currentLayer = point.codomain.tensor
     for (const button of controls) {
-      const [side, field] = dimensions[Number(button.dataset.axis ?? 3)]
-      button.setAttribute(
-        'aria-pressed',
-        point[side][field] === (button.dataset.value ?? button.dataset.layer),
-      )
+      const dim = chart.axes[Number(button.dataset.axis)]
+      button.setAttribute('aria-pressed', dim.value(point) === button.dataset.value)
     }
     for (const button of modes) button.setAttribute('aria-pressed', projection === button.dataset.projection)
     let i = 0
@@ -217,19 +213,22 @@ export function setupOperations(update, icon, highlight, openModal) {
       if (v === point) $('position').textContent = String(i).padStart(2, '0') + ' / 16'
     }
     $('equation').innerHTML = equation(point)
-    $('traits').innerHTML =
-      '<span>F' + variance(point) + ' ' + point.variance + '</span><span>' + point.direction + '</span>'
-    $('opType').innerHTML = highlight(point.signature)
-    $('copyType').dataset.copy = point.signature
+    $('structureName').textContent = point.className
+    $('traits').innerHTML = charts[otherChart(system)].axes
+      .slice(1, 3)
+      .map((d) => `<span>${d.label} <b>${d.value(point)}</b></span>`)
+      .join('')
+    $('opType').innerHTML = highlight(point.operationName + ' :: ' + point.signature)
+    $('copyType').dataset.copy = point.operationName + ' :: ' + point.signature
     $('classLink').innerHTML = point.relatedClass
       ? '<button class="outline" data-go="' +
         point.relatedClass +
         '">' +
         icon('graph') +
-        'Explore ' +
+        'Haskell class · ' +
         point.relatedClass +
         '</button>'
-      : '<span>Operation shape only. No class or laws assumed.</span>'
+      : '<span>Proposed structural name. No class or laws assumed.</span>'
     hover(null)
     move(animate)
   }

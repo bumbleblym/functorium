@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { entries } from '../dist/data.js'
 import { readRoute, writeRoute } from '../dist/model.js'
-import { byId, dimensions, edges, flip, initialPoint, projectSpace, vertices } from '../dist/space.js'
+import { byId, charts, initialPoint, projectSpace, vertices } from '../dist/space.js'
 
 const read = (hash) => readRoute(hash, () => 'Monad')
 assert.equal(read('').mode, 'operations')
@@ -13,9 +13,39 @@ assert.equal(read('#compare=1').mode, 'compare')
 assert.equal(initialPoint.id, 'id-product.id-product')
 assert.equal(vertices.length, 16)
 assert.equal(byId.size, 16)
-assert.equal(edges.length, 32)
-assert.equal(new Set(edges.map(({ a, b }) => a.id + '/' + b.id)).size, 32)
-assert.equal(edges.filter((e) => e.axis === 3).length, 8)
+const { edges, flip } = charts.operational
+const edgeIds = (chart) => new Set(chart.edges.map(({ a, b }) => [a.id, b.id].sort().join('/')))
+const shared = [...edgeIds(charts.categorical)].filter((key) => edgeIds(charts.operational).has(key))
+assert.equal(shared.length, 24)
+assert.equal(read('').system, 'operational')
+for (const [system, chart] of Object.entries(charts)) {
+  assert.equal(chart.edges.length, 32)
+  assert.equal(edgeIds(chart).size, 32)
+  for (const op of vertices) {
+    for (const projection of ['nested', 'cube']) {
+      const hash = writeRoute({ mode: 'operations', point: op, system, projection })
+      assert.equal(read(hash).point, op)
+      assert.equal(read(hash).system, system)
+      assert.equal(read(hash).projection, projection)
+    }
+    const neighbors = new Set()
+    for (const [i, axis] of chart.axes.entries()) {
+      const neighbor = chart.flip(op, i)
+      assert(axis.choices.includes(axis.value(op)))
+      assert.notEqual(axis.value(op), axis.value(neighbor))
+      assert.equal(chart.axes.filter((d) => d.value(op) !== d.value(neighbor)).length, 1)
+      assert.equal(chart.flip(neighbor, i), op)
+      neighbors.add(neighbor)
+    }
+    assert.equal(neighbors.size, 4)
+  }
+}
+assert.deepEqual(
+  charts.operational.axes.map((_, i) => flip(initialPoint, i).className),
+  ['Alt', 'Divise', 'Unapply', 'SumApply'],
+)
+const unapply = flip(initialPoint, 2)
+assert.equal(charts.categorical.axes.filter((d) => d.value(initialPoint) !== d.value(unapply)).length, 2)
 assert.equal(new Set(vertices.map((v) => v.signature)).size, 8)
 assert.equal(new Set(vertices.map((v) => v.variance + v.signature)).size, 16)
 
@@ -23,19 +53,8 @@ for (const op of vertices) {
   if (op.relatedClass) assert(Object.hasOwn(entries, op.relatedClass))
   assert.equal(op.variance, op.domain.orientation === op.codomain.orientation ? 'Covariant' : 'Contravariant')
   assert.equal(op.direction, op.codomain.orientation === 'Id' ? 'Lax' : 'Oplax')
-  for (const projection of ['nested', 'cube']) {
-    const hash = writeRoute({ mode: 'operations', point: op, projection })
-    assert.equal(read(hash).point, op)
-    assert.equal(read(hash).projection, projection)
-    assert.equal(read(hash).mode, 'operations')
-  }
-  for (const [axis, [side, field, choices]] of dimensions.entries()) {
-    assert(choices.includes(op[side][field]))
-    const neighbor = flip(op, axis)
-    assert.notEqual(op[side][field], neighbor[side][field])
-    assert.equal(flip(neighbor, axis), op)
-    assert.equal(edges.filter((e) => e.axis === axis && (e.a === op || e.b === op)).length, 1)
-  }
+  assert.equal(op.operationName, op.className[0].toLowerCase() + op.className.slice(1))
+  if (op.relatedClass) assert.equal(op.relatedClass, op.className)
 }
 
 // The fourth axis must swap layers without permuting the visible corners.

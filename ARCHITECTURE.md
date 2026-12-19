@@ -31,6 +31,13 @@ They carry no implication about units, laws or superclass constraints.
 ### Coordinates and motion
 
 [space.js](web/space.js) gives each vertex four signed coordinates.
+The default Operational chart uses variance for Y and direction for Z.
+The table below describes Categorical. In Haskell, `toOperational` computes
+Y by exclusive-or of the two Dual flags and takes Z from the codomain.
+`toCategorical` recovers the domain flag as Y exclusive-or Z. Both round
+trips are checked exhaustively. The charts share 24 of their 32 edges.
+Append `&system=categorical` to an operation URL to use that chart.
+
 Two vertices share an undirected edge exactly when one coordinate differs.
 These 32 edges encode changes in the controls. They belong only to Operations.
 

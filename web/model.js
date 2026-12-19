@@ -156,6 +156,7 @@ export function readRoute(hash, nearest) {
     focused: !!valid('selected') && p.get('focus') !== '0',
     hidden: new Set(libraries.filter((pkg) => p.getAll('hide').includes(pkg))),
     point: byId.get(p.get('operations')) ?? initialPoint,
+    system: p.get('system') === 'categorical' ? 'categorical' : 'operational',
     projection: p.get('projection') === 'cube' ? 'cube' : 'nested',
     mode: p.has('compare') ? 'compare' : !hash || p.has('operations') ? 'operations' : 'graph',
     a,
@@ -163,9 +164,10 @@ export function readRoute(hash, nearest) {
   }
 }
 
-export function writeRoute({ page, selected, focused, hidden, mode, a, b, point, projection }) {
+export function writeRoute({ page, selected, focused, hidden, mode, a, b, point, projection, system }) {
   if (mode === 'operations') {
     const p = new URLSearchParams({ operations: point.id })
+    if (system === 'categorical') p.set('system', system)
     if (projection === 'cube') p.set('projection', projection)
     return '#' + p
   }

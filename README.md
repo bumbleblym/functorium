@@ -21,12 +21,14 @@ another port, append `-- 9000` and open port 9000.
 
 ## Square squared
 
-**Operations** opens with two independent choices on each side of the functor.
+Choose a coordinate system in **Operations**. The two remaining properties are derived.
 
-| Side | Orientation | Tensor |
+| Axis | Operational (default) | Categorical |
 | --- | --- | --- |
-| Domain | Id or Dual | Product or Sum inside `F` |
-| Codomain | Id or Dual | Product or Sum between `F a` and `F b` |
+| X | Domain tensor | Domain tensor |
+| Y | Variance | Domain orientation |
+| Z | Direction | Codomain orientation |
+| W | Codomain tensor | Codomain tensor |
 
 Select a corner to update all four settings, or change a setting to move one
 edge. The inspector shows the variance, arrow direction and Haskell signature.
@@ -40,7 +42,12 @@ Press **Notation** or `?` for the key. Copy the URL to share a selection.
   hypercube and reveal the other eight. Each corner keeps its other three
   settings. With reduced motion enabled the layers switch instantly.
 
-Try changing only the domain orientation from Id to Dual. Both corners have
+In Operational, flip Z at Apply to reach [Unapply](https://bumbleblym.github.io/functorium/#operations=dual-product.dual-product).
+In Categorical the same move requires changing both orientations.
+The Sum prefix chooses the outer sum. Un reverses an arrow without imposing
+either round-trip law. The twelve prefixed names are proposed terminology.
+
+Try changing only the variance from Covariant to Contravariant in Operational. Both corners have
 type `(f a, f b) -> f (a, b)`. The variance changes from covariant to
 contravariant, and the related class changes from `Apply` to `Divise`.
 The 16 corners describe possible signatures. A signature alone establishes

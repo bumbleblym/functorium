@@ -32,10 +32,6 @@
         <button data-projection="nested" data-icon="nested">Nested cubes</button>
         <button data-projection="cube" data-icon="cube">Single cube</button>
       </div>
-      <div class="layerKey" role="group" aria-label="Codomain tensor layers">
-        <button data-layer="Product">Product</button>
-        <button data-layer="Sum">Sum</button>
-      </div>
     </div>
     <div id="drawing">
       <svg id="skeleton" aria-hidden="true"></svg>
@@ -48,12 +44,17 @@
   </section>
   <aside id="square" aria-label="Operation settings">
     <div class="opTitle"><h1>Square squared</h1><span>(2 × 2)²</span></div>
+    <div id="chartPicker" class="segment" role="group" aria-label="Coordinate system">
+      <button data-system="operational">Operational</button>
+      <button data-system="categorical">Categorical</button>
+    </div>
     <div id="selectors"></div>
+    <div id="traits"></div>
     <div id="derived" aria-live="polite" aria-atomic="true">
-      <div class="opResult"><h2>Binary operation</h2><span id="position"></span></div>
+      <div class="opResult"><h2 id="structureName"></h2><span id="position"></span></div>
       <div id="equation"></div>
-      <div id="traits"></div>
-      <div class="opResult"><h2>Haskell signature</h2><button id="copyType" class="iconBtn copy" data-icon="copy" aria-label="Copy signature" title="Copy signature"></button></div>
+
+      <div class="opResult"><h2>Structural signature</h2><button id="copyType" class="iconBtn copy" data-icon="copy" aria-label="Copy signature" title="Copy signature"></button></div>
       <pre id="opType"></pre>
       <div id="classLink"></div>
     </div>

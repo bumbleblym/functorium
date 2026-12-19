@@ -151,18 +151,17 @@
       check(selected() === id && win.location.hash === '#operations=' + id, 'Select vertex')
       check(
         pressed(0) === op.domain.tensor &&
-          pressed(1) === op.domain.orientation &&
-          pressed(2) === op.codomain.orientation &&
+          pressed(1) === op.variance &&
+          pressed(2) === op.direction &&
           pressed(3) === op.codomain.tensor,
         'Sync controls',
       )
-      check(
-        $('#opType').textContent === op.signature && $('#copyType').dataset.copy === op.signature,
-        'Signature',
-      )
+      check($('#vertices [aria-pressed=true]').textContent === op.className, 'Structural name')
+      const sig = op.operationName + ' :: ' + op.signature
+      check($('#opType').textContent === sig && $('#copyType').dataset.copy === sig, 'Signature')
       check(($('#classLink button')?.dataset.go ?? null) === op.relatedClass, 'Catalogue link')
     }
-    for (const [axis, value] of ['Product', 'Id', 'Id', 'Product'].entries())
+    for (const [axis, value] of ['Product', 'Covariant', 'Lax', 'Product'].entries())
       click('#selectors [data-axis="' + axis + '"][data-value="' + value + '"]')
     check(selected() === 'id-product.id-product', 'Independent selectors')
     click('[data-projection=cube]')
@@ -174,7 +173,19 @@
       'Product cube',
     )
     const corner = box($('#vertices [aria-pressed=true]'))
-    click('.layerKey [data-layer=Sum]')
+    click('#selectors [data-axis="2"][data-value=Oplax]')
+    check($('#structureName').textContent === 'Unapply', 'Operational adjacency')
+    click('[data-system=categorical]')
+    check(
+      pressed(1) === 'Dual' &&
+        pressed(2) === 'Dual' &&
+        selected() === 'dual-product.dual-product' &&
+        win.location.hash.endsWith('system=categorical&projection=cube'),
+      'Switch chart',
+    )
+    click('[data-system=operational]')
+    click('#selectors [data-axis="2"][data-value=Lax]')
+    click('#selectors [data-axis="3"][data-value=Sum]')
     const reduced = win.matchMedia('(prefers-reduced-motion: reduce)').matches
     check($('#drawing').classList.contains('moving') === !reduced, 'Motion preference')
     await settle()
@@ -189,7 +200,7 @@
       'Fourth dimension',
     )
     const swapped = box($('#vertices [aria-pressed=true]'))
-    check(Math.abs(corner.left - swapped.left) < 1 && Math.abs(corner.top - swapped.top) < 1, 'Corner moved')
+    check(Math.abs(corner.left + corner.width / 2 - swapped.left - swapped.width / 2) < 1 && Math.abs(corner.top - swapped.top) < 1, 'Corner moved')
     click('#selectors [data-axis="3"][data-value=Product]')
     await settle()
     click('#classLink button')
