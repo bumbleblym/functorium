@@ -1,6 +1,6 @@
 // Navigation is a projection of the catalogue. A slot is a stable place on
 // a page, independent of the displayed concept and its operation names.
-import { byId, initialPoint } from './space.js'
+import { byId, initialPoint, pairs } from './space.js'
 import { declarations, entries, pairings, sourceRoots, structuralLinks } from './data.js'
 
 export const pages = [
@@ -144,6 +144,7 @@ const legacy = [
 export function readRoute(hash, nearest) {
   const p = new URLSearchParams(hash.slice(1))
   const old = /^[0-5]$/.test(p.get('view')) && legacy[Number(p.get('view'))]
+  const edge = pairs.get((p.get('edge') ?? '').split('~').sort().join('~')) ?? null
   const preferred = pageById(p.get('page')) ?? pageById(old?.[0])
   const valid = (key) => entries[p.get(key)]?.id
   const selected = valid('selected') ?? (p.has('page') ? preferred?.start : old?.[1]) ?? 'Applicative'
@@ -155,18 +156,20 @@ export function readRoute(hash, nearest) {
     selected,
     focused: !!valid('selected') && p.get('focus') !== '0',
     hidden: new Set(libraries.filter((pkg) => p.getAll('hide').includes(pkg))),
-    point: byId.get(p.get('operations')) ?? initialPoint,
+    edge,
+    point: byId.get(p.get('operations')) ?? edge?.a ?? initialPoint,
     system: p.get('system') === 'categorical' ? 'categorical' : 'operational',
     projection: p.get('projection') === 'nested' ? 'nested' : 'cube',
-    mode: p.has('compare') ? 'compare' : !hash || p.has('operations') ? 'operations' : 'graph',
+    mode: p.has('compare') ? 'compare' : !hash || edge || p.has('operations') ? 'operations' : 'graph',
     a,
     b: a === b ? nearest(a) : b,
   }
 }
 
-export function writeRoute({ page, selected, focused, hidden, mode, a, b, point, projection, system }) {
+export function writeRoute({ page, selected, focused, hidden, mode, a, b, point, projection, system, edge }) {
   if (mode === 'operations') {
     const p = new URLSearchParams({ operations: point.id })
+    if (edge) p.set('edge', edge.id)
     if (system === 'categorical') p.set('system', system)
     if (projection) p.set('projection', projection)
     return '#' + p

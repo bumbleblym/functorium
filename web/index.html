@@ -39,11 +39,15 @@
       <div id="gizmo" role="group" aria-label="Align camera"></div>
     </div>
     <div id="drawing" tabindex="0" role="group" aria-label="Drag or use arrow keys to rotate. Scroll, pinch or use plus and minus to zoom. Press zero to reset.">
-      <svg id="skeleton" aria-hidden="true"></svg>
+      <svg id="skeleton" role="group" aria-label="Compare adjacent structures"></svg>
       <div id="vertices" role="group" aria-label="Select an operation"></div>
     </div>
     <div id="spaceFoot">
       <span id="edgeHint">Each edge changes one setting.</span>
+      <div id="edgePicker">
+        <button class="outline" id="edgeToggle" aria-controls="edgeList" aria-expanded="false">Edges</button>
+        <div id="edgeList" role="group" aria-label="Choose an edge" hidden></div>
+      </div>
       <button class="outline" id="notation" data-icon="book">Notation</button>
     </div>
   </section>
@@ -53,6 +57,7 @@
       <button data-system="operational">Operational</button>
       <button data-system="categorical">Categorical</button>
     </div>
+    <section id="comparison" class="study" aria-label="Edge comparison" hidden></section>
     <div id="selectors"></div>
     <div id="traits"></div>
     <div id="derived" aria-live="polite" aria-atomic="true">

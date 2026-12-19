@@ -90,6 +90,29 @@ are extensional under the stated naturality and totality assumptions.
 Proof sketches and selected finite checks have different strengths.
 Coherent choices for general functors in the proposed classes remain open.
 
+## Operation pairs and evidence
+
+[Edges](src/Functorium/Edges.hs) normalizes unordered pairs of different
+categorical keys. A pair ID joins the sorted IDs with `~`. The hash field
+`edge` is independent of the selected operation, projection and coordinate
+system. The export records the changed axes in each chart for all 120 pairs.
+A difference of one selects 32 edges per chart. Their union has 40 pairs.
+The same inspected ID persists if the difference grows. Reversed arrow
+types are a syntactic observation only.
+
+[Interactions](src/Functorium/Interactions.hs) assigns evidence to a
+nonempty group of operations without consulting either graph. Each record
+can carry assumptions, typed relationships, laws, compiled examples,
+counterexamples and references. Round trips have separate evidence for
+the two equations at each arity. Adding a law without an implementation
+requires no coordinates. A future implication order will need separate
+evidence for entailment between specifications.
+
+[The comparison view](web/edges.js) draws transparent 22-pixel hit paths
+over projected wires and offers a list when several segments are close.
+This also lets users reach hidden and end-on edges. It highlights changes
+within each side of an arrow and joins evidence by endpoint membership.
+
 ## Graph projection and rendering
 
 | Concern | Owner | Invariant |

@@ -237,6 +237,29 @@
     )
     click('#selectors [data-axis="3"][data-value=Product]')
     await settle()
+    const edge = $('#skeleton .hit[data-edge="dual-product.dual-product~id-product.id-product"]')
+    edge.focus()
+    check(all('.paired').length === 2 && all('#selectors .inspected').length === 1, 'Edge preview')
+    keys('Enter')
+    const edgeId = new URLSearchParams(win.location.hash.slice(1)).get('edge')
+    check(visible('#comparison') && edgeId === edge.dataset.edge, 'Keyboard selection and URL')
+    check(
+      all('#comparison mark').length > 0 && $('#comparison').textContent.includes('Reader r'),
+      'Comparison and witnesses',
+    )
+    click('[data-system=categorical]')
+    check(
+      new URLSearchParams(win.location.hash.slice(1)).get('edge') === edgeId &&
+        $('#comparison').textContent.includes('2 coordinates differ') &&
+        !$('#skeleton line.inspected'),
+      'Retained diagonal',
+    )
+    check($('#comparison').scrollWidth <= $('#comparison').clientWidth + 1, 'Comparison layout')
+    click('#edgeToggle')
+    check(all('#edgeList button').length === 32, 'Complete edge list')
+    keys('Escape')
+    click('#comparison [data-endpoint="id-product.id-product"]')
+    check(!visible('#comparison') && selected() === 'id-product.id-product', 'Return to endpoint')
     click('#classLink button')
     check(visible('#explore') && $('#details h1').textContent === 'Apply', 'Open class from operation')
     frame.remove()

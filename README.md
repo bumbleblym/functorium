@@ -76,6 +76,32 @@ In either chart, colored pulses traverse all shortest paths in simultaneous
 waves. Camera movement reprojects them. The light visualizes coordinate
 changes and makes no claim about which structures imply others.
 
+### Compare two operations
+
+Hover or focus a wire to see its endpoints and changed coordinate.
+Click it or press Enter or Space. If several wires overlap, select from
+the short list. **Edges** opens all 32 pairs in the active chart, including
+the other layer and W connections in Single cube. Use the arrow keys in
+the list, Enter to choose and Esc to dismiss it.
+
+Try [Apply and Unapply](https://bumbleblym.github.io/functorium/#operations=id-product.id-product&edge=dual-product.dual-product~id-product.id-product).
+Switching to Categorical retains the comparison across a diagonal.
+Read the highlighted signatures, expand the law comparison or choose
+an endpoint to return to its study. The comparison selector can also
+explore pairs outside the edge set.
+
+For the usual Haskell product operations, take f as pairing or its unit
+and g as projection or its counit. The identities hold independently.
+
+| Example | Binary g ∘ f | Binary f ∘ g | Unit g ∘ f | Unit f ∘ g |
+| --- | --- | --- | --- | --- |
+| Reader, pointwise | Yes | Yes | Yes | Yes |
+| Maybe | No | Yes | Yes | No |
+| Finite lists, Cartesian pairing | No | No | Yes | No |
+
+Yes assumes total inputs and extensional equality. No indicates a concrete
+counterexample in the inspector. These are properties of particular choices.
+
 ## Explore the graph
 
 Select **Graph** and choose a page from the tabs above the graph. On narrow screens the same
@@ -217,6 +243,7 @@ cabal test
 cabal run -v0 exe:functorium-catalogue
 cabal run -v0 exe:functorium-catalogue -- --operations
 cabal run -v0 exe:functorium-catalogue -- --guide
+cabal run -v0 exe:functorium-catalogue -- --comparisons
 cabal repl lib:functorium
 ```
 

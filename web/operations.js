@@ -1,3 +1,4 @@
+import { setupEdges } from './edges.js'
 import { renderStudy, studyFor } from './study.js'
 import { makeLights } from './light.js'
 import { setupCamera, placeLabels } from './camera.js'
@@ -71,6 +72,7 @@ export function setupOperations(update, icon, highlight, openModal) {
     nodes.set(op, button)
   }
 
+  const edgeView = setupEdges(svg, lines, nodes, update, highlight)
   const lights = makeLights(svg, nodes, $('derived'))
   let route,
     waveTime = 0,
@@ -83,7 +85,7 @@ export function setupOperations(update, icon, highlight, openModal) {
   })
 
   function select(next) {
-    if (next !== point) update({ point: next })
+    update({ point: next, edge: null })
   }
 
   const systems = [...$('chartPicker').querySelectorAll('button')]
@@ -192,6 +194,7 @@ export function setupOperations(update, icon, highlight, openModal) {
       line.setAttribute('y2', v.py)
       line.style.opacity = Math.min(u.opacity, v.opacity) * (axis === 2 ? 1 - oldOpacity : 1)
     })
+    edgeView.paint(projected)
     lights.draw(projected, route, waveTime)
   }
 
@@ -255,6 +258,7 @@ export function setupOperations(update, icon, highlight, openModal) {
         icon('close') +
         '</button></div>' +
         '<div class="modalBody"><p>Each vertex represents a binary operation shape. An edge changes one choice. It says nothing about superclass constraints or laws.</p>' +
+        '<h3>Comparing edges</h3><p>Choose a line or use Edges to reach any of the 32 comparisons, including W in Single cube. Overlapping wires open a shorter list. Use Tab and Enter or Space. A comparison stays open if changing charts makes that edge a diagonal.</p>' +
         '<h3>Camera</h3><p>Drag to rotate. Scroll or pinch to zoom. Choose an axis end to face it. Double-click or Reset to return home. With the cube focused use arrows to orbit, brackets to roll, + or − to zoom and 0 to reset. W shows the codomain tensor.</p>' +
         '<h3>Two squares</h3><p>Domain chooses the tensor inside F. Codomain chooses the tensor between F a and F b. The symbols × and + stand for a pair and Either.</p>' +
         '<p>Matching orientations give a covariant F⁺. Opposite orientations give a contravariant F⁻. Choosing Dual in the codomain reverses the arrow, from lax to oplax.</p>' +
@@ -309,6 +313,7 @@ export function setupOperations(update, icon, highlight, openModal) {
         '</button>'
       : '<span>Proposed structural name. No class or laws assumed.</span>'
     hover(null)
-    move(animate, previous)
+    edgeView.show(next)
+    move(animate, next.edge ? null : previous)
   }
 }

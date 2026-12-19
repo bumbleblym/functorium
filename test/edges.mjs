@@ -40,3 +40,23 @@ assert.deepEqual(evidence, [
   ['Finite lists', no, no, yes, no],
 ])
 console.log('120 pairs, 40 edges, references and independent binary/unit identities checked')
+
+import { readRoute, writeRoute } from '../dist/model.js'
+import { difference, describe } from '../dist/edges.js'
+const parse = (hash) => readRoute(hash, () => 'Monad')
+assert.equal(parse('#operations&edge=invalid').edge, null)
+for (const pair of pairs.values()) {
+  const route = parse('#edge=' + pair.b.id + '~' + pair.a.id)
+  assert.equal(route.edge, pair)
+  assert.equal(route.mode, 'operations')
+  for (const system of Object.keys(charts)) {
+    const next = parse(writeRoute({ ...route, system }))
+    assert.equal(next.edge, pair)
+    assert.equal(next.system, system)
+    const html = describe(pair, system, (x) => x)
+    assert(html.includes(pair.a.className) && html.includes(pair.b.className) && !html.includes('undefined'))
+    assert.equal(html.includes('Reversed signatures'), pair.reversed)
+  }
+}
+assert.deepEqual(difference('f a', 'f a'), ['f a', 'f a'])
+assert(difference('f a', 'f b').every((s) => s.includes('<mark>')))

@@ -24,6 +24,7 @@ for (const asset of [
   'camera.js',
   'light.js',
   'study.js',
+  'edges.js',
   'operations.js',
   'operations.css',
 ]) {

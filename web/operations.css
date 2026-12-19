@@ -269,3 +269,35 @@
 .routes {display:grid;grid-template-columns:1fr 1fr;gap:8px;background:var(--code);border-radius:8px;margin:.5rem 0;padding:10px 4px}
 .routes div {display:flex;flex-direction:column;justify-content:space-between;align-items:center;text-align:center;gap:6px;font:.77rem/1.45 var(--mono)}
 .routes small {color:var(--purple);font-size:.76rem}
+
+#edgeHint {flex:1}
+#edgeToggle {font-size:inherit;color:var(--muted);background:var(--panel)}
+#edgeList {position:absolute;z-index:150;right:12px;bottom:58px;max-height:min(68%,410px);max-width:calc(100% - 24px);
+ width:360px;overflow:auto;border:1px solid var(--border);background:var(--panel);
+ border-radius:12px;box-shadow:var(--shadow);padding:6px}
+#edgeList button {display:flex;width:100%;padding:9px;font-size:.83rem;justify-content:start;border-radius:6px;color:var(--text)}
+#edgeList button:is(:hover,:focus-visible) {background:var(--hover)}
+#edgeList b,.changed span:first-child {color:var(--axis)}
+#skeleton .hit {stroke:transparent;stroke-width:22px;cursor:pointer;pointer-events:stroke;fill:none}
+#skeleton .hit:focus-visible {outline:none;stroke:color-mix(in srgb,var(--text) 10%,transparent)}
+#skeleton line.inspected {stroke:var(--axis);stroke-width:3.7;filter:drop-shadow(0 0 4px var(--axis))}
+#vertices button.paired {outline:2px solid var(--layer);outline-offset:3px}
+#selectors .inspected strong {color:var(--axis)}
+#selectors .inspected .choice {border-color:var(--axis)}
+#comparison {scroll-margin-top:8px}
+#comparison .opResult h2 {font-size:1.06rem;color:var(--text);font-weight:600}
+.pairCols {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.pairCols>div {min-width:0}
+.pairCols .endpoint {width:100%;padding:7px 3px;border-radius:7px;background:var(--purple-bg);margin:10px 0 4px;font-weight:600;font-size:clamp(.75rem,4cqw,.94rem)}
+.pairCols small {display:block;font-size:.76rem;text-align:center}
+.pairCols pre {padding:8px;font-size:.77rem;margin:3px 0}
+.pairCols mark {background:color-mix(in srgb,var(--purple) 20%,var(--code));color:var(--text);border-radius:2px}
+.changeRow {display:flex;justify-content:space-between;gap:5px;font-size:.82rem;padding:5px 0}
+.changeRow :last-child {text-align:right}
+.changeRow.changed {font-weight:600;color:var(--text)}
+#comparison table {font-size:.78rem;border-collapse:collapse}
+#comparison :is(th,td) {padding:6px;text-align:left;border:1px solid var(--border)}
+#comparison .caveat {color:var(--muted);font-size:.81rem}
+.another {display:block;margin:1rem 0}
+.another select {max-width:100%;padding:5px;background:var(--code);border:1px solid var(--border);border-radius:6px}
+#space {grid-template-columns:minmax(0,1fr)}
