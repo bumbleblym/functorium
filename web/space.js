@@ -1,3 +1,4 @@
+import comparisons from './comparisons.json' with { type: 'json' }
 import { resetPose, rotate } from './camera.js'
 import operations from './operations.json' with { type: 'json' }
 
@@ -19,29 +20,34 @@ const orientation = (side) => ({
 const x = tensor('Domain'),
   w = tensor('Codomain')
 
-function chart(y, z) {
+export const pairs = new Map(
+  comparisons.pairs.map((record) => [record.id, { ...record, a: byId.get(record.a), b: byId.get(record.b) }]),
+)
+export const pairFor = (a, b) => pairs.get([a.id, b.id].sort().join('~'))
+export const { interactions, roundTripCases } = comparisons
+
+function chart(system, y, z) {
   const axes = [x, y, z, w]
   const coordinates = new Map(
     vertices.map((op) => [op, axes.map((axis) => (axis.value(op) === axis.choices[0] ? -1 : 1))]),
   )
-  const index = new Map(vertices.map((op) => [coordinates.get(op).join(), op]))
+  const edges = [...pairs.values()]
+    .filter((pair) => pair[system].length === 1)
+    .map((pair) => ({ a: pair.a, b: pair.b, axis: pair[system][0], pair }))
   const flip = (op, i) => {
-    const coords = coordinates.get(op).slice()
-    coords[i] *= -1
-    return index.get(coords.join())
+    const edge = edges.find((e) => e.axis === i && (e.a === op || e.b === op))
+    return edge.a === op ? edge.b : edge.a
   }
-  const edges = vertices.flatMap((a) =>
-    coordinates.get(a).flatMap((v, axis) => (v < 0 ? [{ a, b: flip(a, axis), axis }] : [])),
-  )
   return { axes, coordinates, flip, edges }
 }
 
 export const charts = {
   operational: chart(
+    'operational',
     { label: 'Variance', choices: ['Covariant', 'Contravariant'], value: (op) => op.variance },
     { label: 'Direction', choices: ['Lax', 'Oplax'], value: (op) => op.direction },
   ),
-  categorical: chart(orientation('Domain'), orientation('Codomain')),
+  categorical: chart('categorical', orientation('Domain'), orientation('Codomain')),
 }
 export const otherChart = (name) => (name === 'categorical' ? 'operational' : 'categorical')
 

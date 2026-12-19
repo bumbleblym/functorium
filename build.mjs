@@ -42,3 +42,4 @@ guide.snippets = Object.fromEntries(
   [...source.matchAll(/^-- snippet (\w+)\n([\s\S]*?)\n-- end$/gm)].map(([, id, body]) => [id, body]),
 )
 writeFileSync('dist/guide.json', JSON.stringify(guide))
+writeFileSync('dist/comparisons.json', exportData('--comparisons'))
