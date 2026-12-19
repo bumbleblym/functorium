@@ -27,7 +27,9 @@ class Handler(SimpleHTTPRequestHandler):
 
 @contextmanager
 def browser_directory():
-    # A Chrome child may flush a final profile file after the browser exits.
+    # Chrome children can still be replacing a profile file after exit.
+    # Depending on the platform, the directory gains a file or an
+    # enumerated temporary name disappears before rmtree unlinks it.
     tmp = tempfile.mkdtemp()
     try:
         yield tmp
@@ -37,7 +39,9 @@ def browser_directory():
                 shutil.rmtree(tmp)
                 break
             except OSError as exc:
-                if exc.errno != errno.ENOTEMPTY or attempt == 5:
+                if exc.errno == errno.ENOENT and not Path(tmp).exists():
+                    break
+                if exc.errno not in (errno.ENOENT, errno.ENOTEMPTY, errno.EEXIST) or attempt == 5:
                     raise
                 time.sleep(0.1 * (attempt + 1))
 
