@@ -220,7 +220,9 @@
 #gizmo i,#gizmo button,#gizmo:after {position:absolute;top:50%;left:50%}
 #gizmo i {height:2px;width:1px;margin-top:-1px;transform-origin:left center;background:var(--axis)}
 #gizmo:after {content:"";width:6px;height:6px;margin:-4px;border-radius:50%;background:var(--mid);border:1px solid var(--bg)}
-#gizmo button {color:var(--axis);height:21px;font-size:.78rem;letter-spacing:-.15px;font-weight:600;border-radius:4px}
+#gizmo button {display:grid;justify-items:center;color:var(--axis);height:21px;font-size:.78rem;letter-spacing:-.15px;font-weight:600;border-radius:4px}
+#gizmo button span:last-child,#gizmo button::after {grid-area:1/1}
+#gizmo button::after {content:attr(data-alternate);visibility:hidden}
 #gizmo button span:first-child {
  position:absolute;width:22px;height:22px;top:50%;left:50%;margin:-11px;
 }

@@ -66,8 +66,10 @@ renders both views in the same event. A drag starting on a name or tip
 captures the pointer and suppresses the click that would align the camera.
 
 The orientation indicator projects the three basis vectors with the
-cube's quaternion on every camera frame. The stems and tips stay exactly
-parallel to the matching cube edges, including foreshortening. Only text
+cube's quaternion on every camera frame. The stems and tips rotate with the three
+physical directions, including foreshortening. The names of both charts
+share a measured footprint at each endpoint. A chart switch relabels
+those endpoints without restarting camera movement or exchanging signs. Only text
 moves for collision avoidance. Each name follows its own signed tip across
 vertical and end-on views. Opposite names travel together along paths
 checked for collisions between frames. Leader lines track the exact tips
@@ -94,9 +96,18 @@ Stroke weight and contrast convey depth. Labels slide apart in screen
 space and use leader lines when displaced. The nested overview retains
 two independently selectable sets of corners.
 
-The operational and categorical charts exchange Y on the oplax face.
-During the transition, Y travels along a small arc and the eight changed
-Z edges crossfade. [light.js](web/light.js) follows every shortest path.
+Both charts use the same physical corner assignment from the Operational
+coordinates. The camera rotates this embedding freely. Changing charts
+changes adjacency and labels while preserving the pose and every corner.
+The eight connections for direction or codomain orientation crossfade.
+In Categorical, the blue edges cross the faces diagonally because changing
+codomain orientation alone changes both direction and variance. The
+green domain labels use the Codomain Id face as their reference. On the
+Dual face the sign of domain orientation relative to variance reverses.
+A wire crossing creates no new vertex. Picking, comparisons and pulses
+use endpoint identities from the active chart.
+
+[light.js](web/light.js) follows every shortest path.
 A vertex participates when its two distances to the endpoints sum to their
 Hamming distance. Each edge between successive levels carries a pulse.
 The current projection drives the light positions on every frame. A new

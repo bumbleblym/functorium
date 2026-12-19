@@ -10,7 +10,7 @@ import {
   viewportRadius,
   viewingAxis,
   shortestWaves,
-  interpolateChart,
+  layout,
 } from './space.js'
 
 const $ = (id) => document.getElementById(id)
@@ -108,7 +108,7 @@ export function setupOperations(update, icon, highlight, openModal) {
   const lights = makeLights(svg, nodes, $('derived'))
   let route,
     waveTime = 0,
-    basis = 0
+    edgeBlend = 0
   const fading = Array.from({ length: 8 }, () => {
     const path = document.createElementNS(svg.namespaceURI, 'path')
     path.classList.add('previous')
@@ -172,14 +172,7 @@ export function setupOperations(update, icon, highlight, openModal) {
     const radius = viewportRadius(w, h, camera.zoom)
     drawing.style.setProperty('--sum-weight', (100 * angle) / Math.PI + '%')
     drawing.classList.toggle('turning', nested === 0 && angle > 0 && angle < Math.PI)
-    const frame = projectSpace(
-      angle,
-      nested,
-      interpolateChart(basis),
-      camera.pose,
-      turnAxis,
-      chart.coordinates.get(point)[3],
-    )
+    const frame = projectSpace(angle, nested, camera.pose, turnAxis, layout.get(point)[3])
     for (const v of frame) {
       const button = nodes.get(v.op)
       button.hidden = !v.opacity
@@ -218,7 +211,7 @@ export function setupOperations(update, icon, highlight, openModal) {
       leader.setAttribute('d', 'M' + px + ',' + py + 'L' + x + ',' + y)
       leader.style.opacity = displaced ? opacity : 0
     }
-    const oldOpacity = system === 'operational' ? basis : 1 - basis
+    const oldOpacity = system === 'operational' ? edgeBlend : 1 - edgeBlend
     charts[otherChart(system)].edges
       .filter((e) => e.axis === 2)
       .forEach(({ a, b }, i) => {
@@ -250,11 +243,13 @@ export function setupOperations(update, icon, highlight, openModal) {
         ? shortestWaves(chart, previous, point)
         : null
     if (route) lights.start(route)
-    const beginBasis = basis,
-      endBasis = system === 'categorical' ? 1 : 0
     cancelAnimationFrame(animation)
     const endNested = projection === 'nested' ? 1 : 0
     const endAngle = point.codomain.tensor === 'Sum' ? Math.PI : 0
+    // An eversion can interrupt a chart change. Commit the active wires
+    // immediately so only twelve strokes participate in the turn.
+    const endBlend = system === 'categorical' ? 1 : 0
+    const startBlend = !endNested && angle !== endAngle ? endBlend : edgeBlend
     const startAngle = angle,
       startNested = nested
     if (angle === 0 || angle === Math.PI) turnAxis = viewingAxis(camera.pose)
@@ -262,14 +257,14 @@ export function setupOperations(update, icon, highlight, openModal) {
     const count = route?.waves.length ?? 0
     const duration = Math.max(
       !endNested ? Math.max(300, (1100 * Math.abs(endAngle - startAngle)) / Math.PI) : 300,
-      beginBasis === endBasis ? 0 : 520,
+      startBlend === endBlend ? 0 : 520,
       count ? 300 + count * 215 : 0,
     )
     function tick(time) {
       const t = Math.min(1, Math.max(0, (time - start) / duration))
       const progress = t * t * (3 - 2 * t)
       waveTime = t * (count + 0.44) - 0.09
-      basis = t === 1 ? endBasis : beginBasis + (endBasis - beginBasis) * progress
+      edgeBlend = t === 1 ? endBlend : startBlend + (endBlend - startBlend) * progress
       angle = t === 1 ? endAngle : startAngle + (endAngle - startAngle) * progress
       nested = t === 1 ? endNested : startNested + (endNested - startNested) * progress
       paint()
@@ -284,7 +279,7 @@ export function setupOperations(update, icon, highlight, openModal) {
     if (
       animate &&
       !reduced.matches &&
-      (angle !== endAngle || nested !== endNested || beginBasis !== endBasis || route)
+      (angle !== endAngle || nested !== endNested || startBlend !== endBlend || route)
     ) {
       drawing.classList.add('moving')
       tick(start)
@@ -304,12 +299,12 @@ export function setupOperations(update, icon, highlight, openModal) {
         icon('close') +
         '</button></div>' +
         '<div class="modalBody"><p>Each vertex represents a binary operation shape. An edge changes one choice. It says nothing about superclass constraints or laws.</p>' +
-        '<h3>Comparing edges</h3><p>Choose a line or use Edges to reach any of the 32 comparisons, including codomain tensor changes in Single cube. Overlapping wires open a shorter list. Use Tab and Enter or Space. A comparison stays open if changing charts makes that edge a diagonal.</p>' +
+        '<h3>Comparing edges</h3><p>Choose a line or use Edges to reach any of the 32 comparisons, including codomain tensor changes in Single cube. Overlapping wires open a shorter list. Use Tab and Enter or Space. A comparison stays open even when its endpoints stop being neighbours.</p>' +
         '<h3>Camera</h3><p>Drag the cube or its orientation indicator to rotate both. Scroll or pinch over either to zoom. Choose an axis end to face it. Double-click or Reset to return home. With the cube or an endpoint focused use arrows to orbit, brackets to roll, + or − to zoom and 0 to reset. The six coloured labels align the view with the corresponding choices.</p>' +
         '<h3>Reading the controls</h3><p>Read the domain and codomain down the two columns. Operational lets you select variance and direction below the table. Categorical lets you select the two orientations in the top row. The other pair is calculated for you. Both modes let you choose the two tensors. Domain chooses the tensor inside F. Codomain chooses the tensor between F a and F b. The symbols × and + stand for a pair and Either.</p>' +
         '<p>Matching orientations give a covariant F⁺. Opposite orientations give a contravariant F⁻. Choosing Dual in the codomain reverses the arrow, from lax to oplax.</p>' +
         '<h3>Reading the names</h3><p>Apply and Alt are covariant. Divise and Decide are contravariant. The second in each pair uses a sum inside F. Sum as a prefix selects a sum outside F. Un reverses the arrow and implies no inverse, section or retraction laws. Only the four unprefixed names refer to existing classes here.</p>' +
-        '<h3>Two coordinate systems</h3><p>Operational keeps variance fixed when you reverse the arrow. Categorical keeps domain orientation fixed instead. Both use the same operation identities. Dashed edges switch the codomain tensor. In Single cube, change that tensor to turn the cube inside out.</p></div>',
+        '<h3>Two coordinate systems</h3><p>Operational keeps variance fixed when you reverse the arrow. Categorical keeps domain orientation fixed instead. Switching modes keeps each operation in place. In Categorical, the blue edges run diagonally because changing codomain orientation also changes variance. Read the green domain labels on the Codomain Id face. On the Dual face the domain values run the other way. Dashed edges switch the codomain tensor. In Single cube, change that tensor to turn the cube inside out.</p></div>',
     )
 
   return function show(next, animate) {
@@ -327,7 +322,7 @@ export function setupOperations(update, icon, highlight, openModal) {
       lines[i].dataset.axis = axis
       lines[i].dataset.dim = axis
     })
-    camera.legend(chart.axes)
+    camera.legend(chart.axes, charts[otherChart(system)].axes)
     projection = next.projection
     $('operations').dataset.currentLayer = point.codomain.tensor
     for (const button of controls) {

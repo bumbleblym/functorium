@@ -50,6 +50,11 @@ Press **Notation** or `?` for the key. Copy the URL to share a selection.
 
 In Operational, change Direction from Lax to Oplax at Apply to reach [Unapply](https://bumbleblym.github.io/functorium/#operations=dual-product.dual-product).
 In Categorical the same move requires changing both orientations.
+Switching modes keeps the camera and all corners in place. The blue
+connections change. For example, in Categorical, Apply connects to
+Undivise across a face diagonal because reversing the codomain alone
+also changes variance. When wires cross, click the crossing to choose
+between them.
 The Sum prefix chooses the outer sum. Un reverses an arrow without imposing
 either round-trip law. The twelve prefixed names are proposed terminology.
 
@@ -58,7 +63,9 @@ or one finger. Both rotate together. Scroll or pinch over either to zoom.
 Orbiting keeps the scale fixed. Select a coloured endpoint or its name to
 look along that axis. Red marks Product and Sum. In Operational, green
 shows variance and blue shows direction. In Categorical they show the
-domain and codomain orientations. Use the codomain tensor setting for W.
+domain and codomain orientations. Read the green labels on the Codomain Id
+face. On the Dual face, the two domain values run in the opposite direction.
+Use the codomain tensor setting for W.
 Double-click either view or use **Reset** to return home. With focus on
 the drawing or an axis endpoint, use the arrow keys to rotate, brackets to roll, `+` or `-` to
 zoom and `0` to reset. Camera changes stay local.
@@ -95,7 +102,7 @@ the other layer and W connections in Single cube. Use the arrow keys in
 the list, Enter to choose and Esc to dismiss it.
 
 Try [Apply and Unapply](https://bumbleblym.github.io/functorium/#operations=id-product.id-product&edge=dual-product.dual-product~id-product.id-product).
-Switching to Categorical retains the comparison across a diagonal.
+Switching to Categorical retains this comparison even though the pair now differs in two coordinates.
 Read the highlighted signatures, expand the law comparison or choose
 an endpoint to return to its study. The comparison selector can also
 explore pairs outside the edge set.

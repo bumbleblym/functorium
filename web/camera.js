@@ -336,7 +336,10 @@ export function setupCamera(drawing, paint, reduced) {
         labelX: p.labelX + step * (goal[i].labelX - p.labelX),
         labelY: p.labelY + step * (goal[i].labelY - p.labelY),
       }))
-    const pending = paths.length > 0
+    renderTips()
+    labelFrame = paths.length ? requestAnimationFrame(placeNames) : 0
+  }
+  function renderTips() {
     for (const { button, tip, i, sign, label } of tips) {
       const a = axes[i],
         p = positions[i]
@@ -353,7 +356,6 @@ export function setupCamera(drawing, paint, reduced) {
         'rotate(' + Math.atan2(endY - y, endX - x) + 'rad) scaleX(' + Math.hypot(endX - x, endY - y) + ')',
       )
     }
-    labelFrame = pending ? requestAnimationFrame(placeNames) : 0
   }
   let radius
   function orient() {
@@ -366,7 +368,7 @@ export function setupCamera(drawing, paint, reduced) {
     if (radius !== nextRadius) positions = []
     radius = nextRadius
     const widths = [0, 1, 2].map((i) =>
-      Math.max(tips[2 * i].label.offsetWidth, tips[2 * i + 1].label.offsetWidth),
+      Math.max(tips[2 * i].button.offsetWidth, tips[2 * i + 1].button.offsetWidth),
     )
     axes = compass(camera.pose, axes, radius, widths)
     for (const { button, shaft, i, sign } of tips) {
@@ -390,17 +392,23 @@ export function setupCamera(drawing, paint, reduced) {
     orient()
     paint()
   }
-  camera.legend = (dimensions) => {
-    if (camera.names !== dimensions) positions = []
-    camera.names = dimensions
+  function tipName({ label, choices }, sign) {
+    const value = choices[sign < 0 ? 0 : 1]
+    return label.endsWith(' orientation') ? label.split(' ')[0] + ' ' + value : value
+  }
+  camera.legend = (dimensions, alternate) => {
     for (const { button, label, i, sign } of tips) {
       const { label: name, choices } = dimensions[i]
-      const value = choices[sign < 0 ? 0 : 1]
-      label.textContent = name.endsWith(' orientation') ? name.split(' ')[0] + ' ' + value : value
-      button.title = name + ' · ' + value
+      label.textContent = tipName(dimensions[i], sign)
+      // Reserve room for either name. Relabelling must never reorient the
+      // camera or restart an in-flight drag or collision-avoidance path.
+      button.dataset.alternate = tipName(alternate[i], sign)
+      const face = name === 'Domain orientation' ? ' on the Codomain Id face' : ''
+      button.title = name + ' · ' + choices[sign < 0 ? 0 : 1] + face
       button.setAttribute('aria-label', 'Align with ' + button.title)
     }
-    orient()
+    if (positions.length) renderTips()
+    else orient()
   }
   let animation = 0
   function ease(end, zoom = camera.zoom) {

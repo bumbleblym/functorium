@@ -170,7 +170,7 @@
     const checkRotation = () => {
       const gizmo = box($('#gizmo'))
       const radius = gizmo.height / 2 - 29
-      const step = Math.sqrt(edgeEnergy() / 8)
+      const step = Math.sqrt(energy / 8) * Number($('#drawing').dataset.zoom)
       for (const tip of all('#gizmo button')) {
         const dot = box(tip.firstElementChild)
         const dx = (dot.left + dot.width / 2 - gizmo.left - gizmo.width / 2) / radius
@@ -335,10 +335,31 @@
     check(Math.abs(edgeEnergy() / energy - 1.12 ** 2) < 1e-5, 'Explicit zoom')
     const rotated = pose()
     check(home !== rotated && Number($('#drawing').dataset.zoom) > 1, 'Keyboard camera')
+    const positions = () =>
+      JSON.stringify([
+        pose(),
+        $('#drawing').dataset.zoom,
+        labels().map((el) => [el.dataset.point, box(el).toJSON()]),
+        all('#skeleton > circle[data-layer]').map((el) => [el.cx.baseVal.value, el.cy.baseVal.value]),
+        all('#gizmo button').map((el) => [box(el).toJSON(), box(el.firstElementChild).toJSON()]),
+        all('#gizmo i').map((el) => el.style.transform),
+      ])
+    const beforeSwitch = positions()
+    const pairs = () => new Set(all('#skeleton .hit').map((el) => el.dataset.edge))
+    const originalPairs = pairs()
     click('[data-system=categorical]')
+    check(positions() === beforeSwitch, 'Switch preserves rotated, zoomed corners and signed gizmo endpoints')
+    check([...pairs()].filter((id) => originalPairs.has(id)).length === 24, 'Only eight connections change')
+    check(
+      pairs().has('id-product.dual-product~id-product.id-product') &&
+        !pairs().has('dual-product.dual-product~id-product.id-product'),
+      'Apply connects to Undivise in Categorical',
+    )
+    checkRotation()
     checkSelectors(['Domain tensor', 'Domain orientation', 'Codomain orientation', 'Codomain tensor'])
     checkGizmo(['Product', 'Sum', 'Domain Id', 'Domain Dual', 'Codomain Id', 'Codomain Dual'])
     click('[data-system=operational]')
+    check(positions() === beforeSwitch, 'Interrupt chart change without exchanging endpoints')
     check(pose() === rotated && Number($('#drawing').dataset.zoom) > 1, 'Camera preserved')
     click('#gizmo button[data-dim="2"][data-sign="1"]')
     await new Promise((resolve) => setTimeout(resolve, 470))
@@ -420,7 +441,15 @@
     const corner = box($('#vertices [aria-pressed=true]'))
     click('#selectors [data-axis="2"][data-value=Oplax]')
     check($('#structureName').textContent === 'Unapply', 'Operational adjacency')
+    const beforeChart = positions()
     click('[data-system=categorical]')
+    if (width === 320 || width === 1440) {
+      await new Promise((resolve) => setTimeout(resolve, 240))
+      check(positions() === beforeChart, 'No node motion during rewiring')
+      await settle()
+      check(positions() === beforeChart, 'No axis flip after rewiring')
+      checkCube()
+    }
     check(
       pressed(1) === 'Dual' &&
         pressed(2) === 'Dual' &&

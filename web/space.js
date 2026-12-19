@@ -101,17 +101,20 @@ function eversion(pose, { axis, sign }, q) {
   }
 }
 
+// A chart describes adjacency. The Operational coordinates supply one
+// physical embedding for both charts, independent of the camera pose.
+export const layout = charts.operational.coordinates
+
 export function projectSpace(
   angle,
   nested,
-  coordinates = charts.operational.coordinates,
   pose = resetPose,
   axis = viewingAxis(pose),
   active = angle === Math.PI ? 1 : -1,
 ) {
   const deform = eversion(pose, axis, 1 - (2 * angle) / Math.PI)
   return vertices.map((op) => {
-    const coords = coordinates.get(op),
+    const coords = layout.get(op),
       w = coords[3]
     const xyz = rotate(pose, coords.slice(0, 3))
     const [x, y, depth] = deform(xyz, coords).map(
@@ -138,19 +141,4 @@ export function shortestWaves(chart, source, target) {
     waves[steps.get(from)].push({ from, to, axis })
   }
   return { steps, waves }
-}
-
-export function interpolateChart(t) {
-  if (t === 0) return charts.operational.coordinates
-  if (t === 1) return charts.categorical.coordinates
-  return new Map(
-    vertices.map((op) => {
-      const [x, y, z, w] = charts.operational.coordinates.get(op)
-      // Chart changes exchange just the two Y positions on the positive Z face.
-      return [
-        op,
-        z < 0 ? [x, y, z, w] : [x, y * Math.cos(t * Math.PI), z + 0.23 * y * Math.sin(t * Math.PI), w],
-      ]
-    }),
-  )
 }
