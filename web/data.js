@@ -59,6 +59,7 @@ export const contrasts = comparisons.map(({ left, right, text }) => [left, right
 export const entries = Object.create(null)
 export const pairings = Object.create(null)
 export const structuralLinks = []
+export const declarations = relationships.filter(r => r.kind === 'superclass')
 
 function moduleUrl(id) {
   const c = concepts[id]

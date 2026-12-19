@@ -8,7 +8,7 @@ const json = generator
   : execFileSync('cabal', ['run', '-v0', 'exe:functorium-catalogue'], { stdio: ['ignore', 'pipe', 'inherit'] })
 
 mkdirSync('dist', { recursive: true })
-for (const asset of ['index.html', 'style.css', 'mark.svg', 'app.js', 'graph.js', 'data.js']) {
+for (const asset of ['index.html', 'style.css', 'mark.svg', 'app.js', 'graph.js', 'data.js', 'model.js']) {
   copyFileSync('web/' + asset, 'dist/' + asset)
 }
 for (const notice of ['LICENSE', 'THIRD_PARTY_NOTICES.txt']) {

@@ -1,0 +1,173 @@
+// Navigation is a projection of the catalogue. A slot is a stable place on
+// a page, independent of the displayed concept and its operation names.
+import { declarations, entries, pairings, sourceRoots, structuralLinks } from './data.js'
+
+export const pages = [
+  {
+    id: 'algebra',
+    title: 'Algebra',
+    start: 'Semigroup',
+    hint: 'Associativity and identity',
+    slots: ['Semigroup', 'Monoid'],
+  },
+  {
+    id: 'functor',
+    title: 'Functor',
+    start: 'Applicative',
+    hint: 'Variance, effects, folds and traversals',
+    slots: [
+      'Functor',
+      'Alt',
+      'Apply',
+      'Plus',
+      'Applicative',
+      'Alternative',
+      'Foldable',
+      'Traversable',
+      'Foldable1',
+      'Traversable1',
+      'Contravariant',
+      'Divise',
+      'Decide',
+      'Divisible',
+      'Conclude',
+      'Decidable',
+    ],
+  },
+  {
+    id: 'composition',
+    title: 'Functor composition',
+    start: 'Monad',
+    hint: 'Sequencing and context',
+    slots: [
+      'Functor',
+      'Applicative',
+      'Apply',
+      'Extend',
+      'Comonad',
+      'Alternative',
+      'Monad',
+      'Bind',
+      'MonadPlus',
+      'MonadFail',
+      'MonadFix',
+      'MonadZip',
+    ],
+  },
+  {
+    id: 'profunctor',
+    title: 'Profunctor',
+    start: 'Profunctor',
+    hint: 'Two parameters, categories and arrows',
+    slots: [
+      'Profunctor',
+      'Functor',
+      'Bifunctor',
+      'Bifoldable',
+      'Bitraversable',
+      'Semigroupoid',
+      'Category',
+      'Arrow',
+      'ArrowZero',
+      'ArrowChoice',
+      'ArrowApply',
+      'ArrowLoop',
+      'ArrowPlus',
+    ],
+  },
+]
+export const libraries = Object.keys(sourceRoots)
+const owners = new Map(Object.entries(pairings).map(([id, form]) => [form, id]))
+export const slotOf = (id) => owners.get(id) ?? id
+export const pageById = (id) => pages.find((page) => page.id === id)
+
+export function locate(id, preferred) {
+  const slot = slotOf(id)
+  return preferred?.slots.includes(slot) ? preferred : pages.find((p) => p.slots.includes(slot))
+}
+
+// Only declarations enter this interpretation. Constraints keep their original
+// text (e.g. the quantified superclass of Bifunctor).
+export const ecosystem = declarations.map(({ superclass: from, subclass: to, constraint, kind }) => ({
+  from,
+  to,
+  kind,
+  reason: constraint,
+}))
+
+export function prerequisites(root, hierarchy = ecosystem) {
+  const slots = new Set([root])
+  const edges = new Set()
+  // Set iteration visits newly added slots once. Keep every incoming edge,
+  // including the second arm of a diamond whose parent was already visited.
+  for (const slot of slots) {
+    for (const edge of hierarchy) {
+      if (edge.to !== slot) continue
+      edges.add(edge)
+      slots.add(edge.from)
+    }
+  }
+  return { slots, edges }
+}
+
+// Compatibility and analogy stay in the inspector. Only explicit extensions
+// receive secondary wires. Never collapse a form's links onto its class.
+const extensions = structuralLinks.filter((r) => r.basis === 'extension')
+export function project(page, { hidden, focus, presentation }, hierarchy = ecosystem) {
+  const path = focus ? prerequisites(focus, hierarchy) : null
+  const nodes = page.slots.map((slot) => ({
+    slot,
+    id: presentation?.get(slot) ?? slot,
+    filtered: hidden.has(entries[slot].pkg),
+    dim: !!path && !path.slots.has(slot),
+  }))
+  const edges = [...hierarchy, ...extensions]
+    .filter((e) => page.slots.includes(e.from) && page.slots.includes(e.to))
+    .map((e) => ({
+      ...e,
+      lit: !!path && path.edges.has(e),
+      filtered: hidden.has(entries[e.from].pkg) || hidden.has(entries[e.to].pkg),
+    }))
+  return { nodes, edges }
+}
+
+const legacy = [
+  ['functor', 'Applicative'],
+  ['functor', 'Monoidal'],
+  ['functor', 'Traversable'],
+  ['composition', 'Monad'],
+  ['profunctor', 'Arrow'],
+  ['functor', 'Contravariant'],
+]
+
+export function readRoute(hash, nearest) {
+  const p = new URLSearchParams(hash.slice(1))
+  const old = /^[0-5]$/.test(p.get('view')) && legacy[Number(p.get('view'))]
+  const preferred = pageById(p.get('page')) ?? pageById(old?.[0])
+  const valid = (key) => entries[p.get(key)]?.id
+  const selected = valid('selected') ?? (p.has('page') ? preferred?.start : old?.[1]) ?? 'Applicative'
+  const page = locate(selected, preferred)
+  const a = valid('a') ?? 'Applicative'
+  const b = valid('b') ?? 'Monad'
+  return {
+    page,
+    selected,
+    focused: !!valid('selected') && p.get('focus') !== '0',
+    hidden: new Set(libraries.filter((pkg) => p.getAll('hide').includes(pkg))),
+    mode: p.has('compare') ? 'compare' : 'graph',
+    a,
+    b: a === b ? nearest(a) : b,
+  }
+}
+
+export function writeRoute({ page, selected, focused, hidden, mode, a, b }) {
+  const p = new URLSearchParams({ page: page.id, selected })
+  if (!focused) p.set('focus', '0')
+  for (const pkg of libraries) if (hidden.has(pkg)) p.append('hide', pkg)
+  if (mode === 'compare') {
+    p.set('compare', '1')
+    p.set('a', a)
+    p.set('b', b)
+  }
+  return '#' + p
+}
