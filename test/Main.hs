@@ -9,6 +9,10 @@ import qualified Data.Map.Strict as Map
 import Functorium hiding (Contravariant)
 import qualified Data.Set as Set
 import Functorium.Operations
+import qualified Functorium.Constructions as C
+import Data.Functor.Contravariant (Predicate (..))
+import Control.Applicative ((<|>))
+import Data.Void (absurd)
 
 check :: String -> Bool -> IO ()
 check label ok = unless ok (fail label)
@@ -67,3 +71,34 @@ main = do
       , "Void -> f ()","Void -> f Void","Void -> f ()","Void -> f Void"
       , "f () -> ()","f Void -> ()","f () -> ()","f Void -> ()"
       , "f () -> Void","f Void -> Void","f () -> Void","f Void -> Void" ]
+  let ms = [Nothing,Just True,Just False]
+  check "Apply and Alt conversions on Maybe" $
+    and [C.pairFromAp (C.apFromPair (C.pairFromAp (<*>))) (x,y) == ((,) <$> x <*> y)
+      && C.merge (C.tag (<|>)) x y == (x <|> y)
+      && C.tag (C.merge (C.tag (<|>))) (x,y) == C.tag (<|>) (x,y)
+      | x <- ms, y <- ms]
+  check "unit conversions" $
+    C.pureFromOne (C.oneFromPure Just) True == Just True &&
+    C.emptyFromZero (C.zeroFromEmpty Nothing) == (Nothing :: Maybe Bool)
+  let both h (Predicate p) (Predicate q) = Predicate (\x -> let (a,b) = h x in p a && q b)
+      route h (Predicate p) (Predicate q) = Predicate (either p q . h)
+      p1 = Predicate id
+      p2 = Predicate not
+      split = C.diviseFromPair (C.pairFromDivise both)
+      choose = C.decideFromBranch (C.branchFromDecide route)
+  check "consumer correspondences and units" $ and
+    [getPredicate (split (\x -> (x,not x)) p1 p2) b == b
+      && getPredicate (choose Left p1 p2) b == b
+      && getPredicate (C.conquerFromOne (C.oneFromConquer (Predicate (const True)))) b
+      && getPredicate (C.branchFromDecide route (p1,C.zeroFromConclude (Predicate . (absurd .)) ())) (Left b) == b
+    | b <- [True,False]]
+  check "injections and projections" $
+    C.sumAlt (Left (Just True)) == Just (Left True :: Either Bool Bool)
+    && getPredicate (C.sumDivise (Right p1)) ((),True)
+    && getPredicate (fst (C.undecide (route id p1 p2))) True
+    && C.unapply (Just (True,False)) == (Just True,Just False)
+  check "structural alternatives" $ and
+    [C.copair (C.restrict (either id not)) e == either id not e
+      && C.assemble (C.components (\x -> (x,x))) e == (e,e)
+      && C.fromElim (C.toElim id) e == e
+    | e <- [Left True,Right False]]

@@ -1,0 +1,127 @@
+{-# LANGUAGE RankNTypes #-}
+-- | Total, extensional readings. Each named example below is also displayed
+-- in the guide. These functions carry operations explicitly, without orphans.
+module Functorium.Constructions where
+
+import Data.Functor.Contravariant (Contravariant (contramap))
+import Data.Void (Void, absurd)
+
+-- snippet pairing
+pairFromAp :: Functor f => (forall x y. f (x -> y) -> f x -> f y)
+           -> (f a, f b) -> f (a,b)
+pairFromAp ap (u,v) = ap (fmap (,) u) v
+
+apFromPair :: Functor f => (forall x y. (f x, f y) -> f (x,y))
+           -> f (a -> b) -> f a -> f b
+apFromPair pair u v = fmap (uncurry ($)) (pair (u,v))
+-- end
+
+-- snippet choice
+tag :: Functor f => (forall x. f x -> f x -> f x)
+    -> (f a,f b) -> f (Either a b)
+tag choose (u,v) = choose (Left <$> u) (Right <$> v)
+
+merge :: Functor f => (forall x y. (f x,f y) -> f (Either x y))
+      -> f a -> f a -> f a
+merge branch u v = either id id <$> branch (u,v)
+-- end
+
+-- snippet split
+pairFromDivise :: (forall x y z. (x -> (y,z)) -> f y -> f z -> f x)
+               -> (f a,f b) -> f (a,b)
+pairFromDivise split (p,q) = split id p q
+
+diviseFromPair :: Contravariant f => (forall x y. (f x,f y) -> f (x,y))
+               -> (a -> (b,c)) -> f b -> f c -> f a
+diviseFromPair pair h p q = contramap h (pair (p,q))
+-- end
+
+-- snippet branch
+branchFromDecide :: (forall x y z. (x -> Either y z) -> f y -> f z -> f x)
+                 -> (f a,f b) -> f (Either a b)
+branchFromDecide route (p,q) = route id p q
+
+decideFromBranch :: Contravariant f => (forall x y. (f x,f y) -> f (Either x y))
+                 -> (a -> Either b c) -> f b -> f c -> f a
+decideFromBranch branch h p q = contramap h (branch (p,q))
+-- end
+
+-- snippet pure
+oneFromPure :: (forall a. a -> f a) -> () -> f ()
+oneFromPure inject = inject
+
+pureFromOne :: Functor f => (() -> f ()) -> a -> f a
+pureFromOne one a = fmap (const a) (one ())
+-- end
+
+-- snippet zero
+zeroFromEmpty :: (forall a. f a) -> () -> f Void
+zeroFromEmpty z () = z
+
+emptyFromZero :: Functor f => (() -> f Void) -> f a
+emptyFromZero zero = fmap absurd (zero ())
+-- end
+
+-- snippet conquer
+oneFromConquer :: (forall a. f a) -> () -> f ()
+oneFromConquer top () = top
+
+conquerFromOne :: Contravariant f => (() -> f ()) -> f a
+conquerFromOne one = contramap (const ()) (one ())
+-- end
+
+-- snippet conclude
+zeroFromConclude :: (forall a. (a -> Void) -> f a) -> () -> f Void
+zeroFromConclude lose () = lose id
+
+concludeFromZero :: Contravariant f => (() -> f Void) -> (a -> Void) -> f a
+concludeFromZero zero h = contramap h (zero ())
+-- end
+
+-- snippet coproduct
+restrict :: (Either a b -> c) -> (a -> c,b -> c)
+restrict h = (h . Left, h . Right)
+
+copair :: (a -> c,b -> c) -> Either a b -> c
+copair (l,r) = either l r
+-- end
+
+-- snippet projections
+components :: (a -> (b,c)) -> (a -> b,a -> c)
+components f = (fst . f, snd . f)
+
+assemble :: (a -> b,a -> c) -> a -> (b,c)
+assemble (l,r) a = (l a,r a)
+-- end
+
+-- snippet eliminator
+type Elim a b = forall r. (a -> r) -> (b -> r) -> r
+
+toElim :: (t -> Either a b) -> t -> Elim a b
+toElim f x l r = either l r (f x)
+
+fromElim :: (t -> Elim a b) -> t -> Either a b
+fromElim k x = k x Left Right
+-- end
+
+-- snippet canonical
+unapply :: Functor f => f (a,b) -> (f a,f b)
+unapply p = (fst <$> p,snd <$> p)
+
+undecide :: Contravariant f => f (Either a b) -> (f a,f b)
+undecide p = (contramap Left p,contramap Right p)
+
+sumAlt :: Functor f => Either (f a) (f b) -> f (Either a b)
+sumAlt = either (fmap Left) (fmap Right)
+
+sumDivise :: Contravariant f => Either (f a) (f b) -> f (a,b)
+sumDivise = either (contramap fst) (contramap snd)
+-- end
+
+-- snippet trivial
+fromVoid :: Void -> f i
+fromVoid = absurd
+
+discard :: f i -> ()
+discard _ = ()
+-- end
