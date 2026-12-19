@@ -178,6 +178,7 @@ export function setupOperations(update, icon, highlight, openModal) {
         py = h / 2 + v.y * radius
       Object.assign(v, {
         button,
+        selected: v.op === point,
         px,
         py,
         x: px,
@@ -291,7 +292,7 @@ export function setupOperations(update, icon, highlight, openModal) {
         '</button></div>' +
         '<div class="modalBody"><p>Each vertex represents a binary operation shape. An edge changes one choice. It says nothing about superclass constraints or laws.</p>' +
         '<h3>Comparing edges</h3><p>Choose a line or use Edges to reach any of the 32 comparisons, including W in Single cube. Overlapping wires open a shorter list. Use Tab and Enter or Space. A comparison stays open if changing charts makes that edge a diagonal.</p>' +
-        '<h3>Camera</h3><p>Drag to rotate. Scroll or pinch to zoom. Choose an axis end to face it. Double-click or Reset to return home. With the cube focused use arrows to orbit, brackets to roll, + or − to zoom and 0 to reset. W shows the codomain tensor.</p>' +
+        '<h3>Camera</h3><p>Drag to rotate. Scroll or pinch to zoom. Choose an axis end to face it. Double-click or Reset to return home. With the cube focused use arrows to orbit, brackets to roll, + or − to zoom and 0 to reset. The six coloured labels align the view with the corresponding choices.</p>' +
         '<h3>Two squares</h3><p>Domain chooses the tensor inside F. Codomain chooses the tensor between F a and F b. The symbols × and + stand for a pair and Either.</p>' +
         '<p>Matching orientations give a covariant F⁺. Opposite orientations give a contravariant F⁻. Choosing Dual in the codomain reverses the arrow, from lax to oplax.</p>' +
         '<h3>Reading the names</h3><p>Apply and Alt are covariant. Divise and Decide are contravariant. The second in each pair uses a sum inside F. Sum as a prefix selects a sum outside F. Un reverses the arrow and implies no inverse, section or retraction laws. Only the four unprefixed names refer to existing classes here.</p>' +
@@ -313,7 +314,7 @@ export function setupOperations(update, icon, highlight, openModal) {
       lines[i].dataset.axis = axis
       lines[i].dataset.dim = axis
     })
-    camera.legend(chart.axes, point)
+    camera.legend(chart.axes)
     projection = next.projection
     $('operations').dataset.currentLayer = point.codomain.tensor
     for (const button of controls) {

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { align, rotate, interpolate, resetPose, placeLabels } from '../dist/camera.js'
+import { align, rotate, interpolate, resetPose, placeLabels, compass } from '../dist/camera.js'
 import { projectSpace, charts, viewportRadius, viewingAxis } from '../dist/space.js'
 for (const i of [0, 1, 2])
   for (const sign of [-1, 1]) {
@@ -115,3 +115,25 @@ for (const chart of Object.values(charts)) {
   }
 }
 console.log('Fixed projection and single-cube face crossing checked for both charts and 31 camera poses')
+
+let last = []
+for (const pose of poses) {
+  for (let j = 0; j <= 32; j++) {
+    const q = interpolate(resetPose, pose, j / 32)
+    const tips = compass(q, last)
+    assert.equal(new Set(tips.map((p) => p.row)).size, 3)
+    for (const [i, p] of tips.entries()) {
+      const axis = rotate(
+        q,
+        [0, 1, 2].map((k) => +(i === k)),
+      )
+      assert(Math.abs(axis[2] - p.z) < 1e-10)
+      assert(Math.hypot(p.x, p.y) >= 0.5)
+      for (const other of tips.slice(i + 1))
+        for (const sign of [-1, 1]) {
+          assert(Math.hypot(p.x - sign * other.x, p.y - sign * other.y) >= 0.55)
+        }
+    }
+    last = tips
+  }
+}

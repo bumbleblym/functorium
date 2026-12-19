@@ -49,7 +49,10 @@ The Sum prefix chooses the outer sum. Un reverses an arrow without imposing
 either round-trip law. The twelve prefixed names are proposed terminology.
 
 Drag the cube with a mouse or one finger. Scroll or pinch to zoom.
-Click an X, Y or Z endpoint to align the view. W shows the current layer.
+Orbiting keeps the scale fixed. Select a coloured endpoint or its name to
+look along that axis. Red marks Product and Sum. In Operational, green
+shows variance and blue shows direction. In Categorical they show the
+domain and codomain orientations. Use the codomain tensor setting for W.
 Double-click the drawing or use **Reset** to return home. With focus on
 the drawing, use the arrow keys to rotate, brackets to roll, `+` or `-` to
 zoom and `0` to reset. Camera changes stay local.

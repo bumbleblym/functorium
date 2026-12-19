@@ -230,23 +230,41 @@
 #drawing:active {cursor:grabbing}
 #vertices {pointer-events:none}
 #vertices button {pointer-events:auto}
-.spaceToolbar {height:92px;align-items:flex-start;gap:5px}
-.cameraTools {display:flex;align-items:center;gap:10px;margin-left:auto;padding:4px 10px 0 0}
-#wIndicator {font:.8rem var(--mono);color:var(--axis)}
-#cameraReset {color:var(--muted);font-size:.81rem;padding:7px}
-#gizmo {position:relative;flex:none;width:96px;height:96px;margin-top:-5px}
-#gizmo i,#gizmo button {position:absolute;top:50%;left:50%;background:var(--axis)}
-#gizmo i {width:1px;height:2px;margin:0;transform-origin:left center;opacity:.72}
-#gizmo button {width:23px;height:23px;border-radius:50%;margin:-11.5px;font:600 .77rem var(--mono);color:var(--bg);border:1px solid var(--axis)}
-#gizmo button.back {background:var(--panel);color:var(--axis)}
-#gizmo button:hover {box-shadow:0 0 0 3px color-mix(in srgb,var(--axis) 32%,transparent)}
-@container (max-width:620px) {
- .spaceToolbar {display:grid;grid-template-columns:1fr auto;grid-template-rows:40px 36px;align-items:center;gap:1px}
- #gizmo {grid-column:2;grid-row:1/3;width:88px;height:88px;margin:0}
+.spaceToolbar {height:98px;align-items:flex-start;gap:10px}
+#cameraReset {color:var(--muted);font-size:.81rem;padding:7px;margin:4px auto 0 0}
+#gizmo {position:relative;flex:none;width:288px;height:96px}
+#gizmo i,#gizmo button,#gizmo:after {position:absolute;top:50%;left:50%}
+#gizmo i {height:2px;width:1px;margin-top:-1px;transform-origin:left center;background:var(--axis)}
+#gizmo:after {content:"";width:6px;height:6px;margin:-4px;border-radius:50%;background:var(--mid);border:1px solid var(--bg)}
+#gizmo button {color:var(--axis);height:28px;font-size:.78rem;letter-spacing:-.15px;font-weight:600;border-radius:4px}
+#gizmo button span:first-child {
+ position:absolute;width:22px;height:22px;top:50%;margin:-11px;
+}
+#gizmo button span:first-child:before,#gizmo button span:first-child:after {
+ position:absolute;content:"";top:50%;left:50%;background:var(--axis)
+}
+#gizmo button span:first-child:before {width:1px;height:1px;transform-origin:left center;transform:var(--guide);opacity:.45}
+#gizmo button span:first-child:after {
+ width:8px;height:8px;margin:-5.5px;border-radius:50%;border:1.5px solid var(--axis);
+ box-shadow:0 0 0 1.5px var(--bg)
+}
+#gizmo button.back span:first-child:after {background:var(--bg)}
+#gizmo button:is(:hover,:focus-visible) {color:var(--text)}
+#gizmo button:is(:hover,:focus-visible) span:first-child:after {
+ box-shadow:0 0 0 4px color-mix(in srgb,var(--axis) 28%,transparent)
+}
+@container (max-width:670px) {
+ .spaceToolbar {display:grid;grid-template-columns:1fr auto;grid-template-rows:42px 36px;align-items:center;gap:4px}
+ #gizmo {grid-column:2;grid-row:1/3;width:268px;height:90px}
+ #gizmo button {font-size:.74rem}
  .spaceToolbar .segment {width:fit-content}
  .spaceToolbar .segment button {font-size:.75rem;padding:0 6px}
- .cameraTools {margin:0;padding:0;gap:16px}
- #cameraReset {font-size:.76rem;padding:5px}
+ #cameraReset {font-size:.76rem;padding:5px;margin:0 auto 0 0}
+}
+@container (max-width:470px) {
+ .spaceToolbar {grid-template-rows:34px 88px;gap:3px;height:130px}
+ #gizmo {grid-column:1/3;grid-row:2;justify-self:center}
+ #cameraReset {margin:0}
 }
 @container(max-width:340px){.spaceToolbar .segment button {font-size:.69rem}}
 @media(max-width:780px){#space{height:clamp(455px,56dvh,590px)}}

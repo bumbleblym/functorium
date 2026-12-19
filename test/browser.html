@@ -160,6 +160,31 @@
           0,
         )
     const energy = edgeEnergy()
+    const checkGizmo = (expected) => {
+      const tips = all('#gizmo button')
+      check(
+        tips.length === 6 && tips.every((b, i) => b.textContent === expected[i]),
+        'Mathematical axis names',
+      )
+      const toolbar = box($('.spaceToolbar'))
+      const rects = tips.map(box)
+      for (const [i, r] of rects.entries()) {
+        check(
+          r.left >= toolbar.left &&
+            r.right <= toolbar.right + 1 &&
+            r.top >= toolbar.top - 5 &&
+            r.bottom <= toolbar.bottom + 1,
+          'Clipped axis name',
+        )
+        for (const q of rects.slice(i + 1))
+          check(
+            r.right <= q.left || q.right <= r.left || r.bottom <= q.top || q.bottom <= r.top,
+            'Overlapping axis names',
+          )
+      }
+    }
+    const operational = ['Product', 'Sum', 'Covariant', 'Contravariant', 'Lax', 'Oplax']
+    checkGizmo(operational)
     const home = pose()
     $('#drawing').focus()
     keys('ArrowLeft')
@@ -169,9 +194,16 @@
     const rotated = pose()
     check(home !== rotated && Number($('#drawing').dataset.zoom) > 1, 'Keyboard camera')
     click('[data-system=categorical]')
-    check($('#gizmo button[data-dim="1"]').title.includes('Domain orientation'), 'Axis legend')
+    checkGizmo(['Product', 'Sum', 'Domain Id', 'Domain Dual', 'Codomain Id', 'Codomain Dual'])
     click('[data-system=operational]')
     check(pose() === rotated && Number($('#drawing').dataset.zoom) > 1, 'Camera preserved')
+    click('#gizmo button[data-dim="2"][data-sign="1"]')
+    await new Promise((resolve) => setTimeout(resolve, 470))
+    checkGizmo(operational)
+    check(
+      pose().split(',').map(Number).join() === '1,0,0,0' && Number($('#drawing').dataset.zoom) > 1,
+      'Align and keep zoom',
+    )
     click('#cameraReset')
     await new Promise((resolve) => setTimeout(resolve, 480))
     check(pose() === home && Number($('#drawing').dataset.zoom) === 1, 'Reset camera')

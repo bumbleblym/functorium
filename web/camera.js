@@ -81,12 +81,15 @@ function separateLabels(points, w, h, previous) {
   return false
 }
 
-// Greedily reserve a rectangle for each visible label, closest points first.
+// Anchor the selection first, including when depth reverses and the old
+// front label would otherwise displace it. Then place the closest points.
 // Displaced labels get a leader to their actual vertex. Never move wire geometry.
 export function placeLabels(points, w, h, previous) {
   if (previous && separateLabels(points, w, h, previous)) return
   const placed = []
-  const visible = points.filter((p) => p.opacity > 0).sort((a, b) => b.depth - a.depth)
+  const visible = points
+    .filter((p) => p.opacity > 0)
+    .sort((a, b) => Number(!!b.selected) - Number(!!a.selected) || b.depth - a.depth)
   for (const p of visible) {
     const { px, py, width, height } = p
     const left = width / 2 + 2,
@@ -133,60 +136,110 @@ export function placeLabels(points, w, h, previous) {
   }
 }
 
+// Fit the three antipodal pairs to six label positions. Score both signs
+// together, so even an end-on axis has two distinct keyboard targets.
+const rows = [-1, 0, 1]
+export function compass(pose, previous = []) {
+  const axes = rows.map((_, i) =>
+    rotate(
+      pose,
+      rows.map((_, j) => +(i === j)),
+    ),
+  )
+  const candidates = axes.map(([x, y], i) =>
+    rows.map((row) => {
+      const dx = row ? 0.48 : 1,
+        dy = 0.88 * row
+      const dot = x * dx + y * dy
+      // Retain the last solution near ties instead of flickering on a seam.
+      const last = previous[i]
+      const sign = (Math.abs(dot) < 0.035 && last ? last.sign : Math.sign(dot)) || 1
+      const score = sign * dot + (last?.row === row ? 0.05 : 0)
+      return { row, sign, score, dx: sign * dx, dy: sign * dy }
+    }),
+  )
+  let best,
+    high = -Infinity
+  for (const a of candidates[0])
+    for (const b of candidates[1])
+      for (const c of candidates[2]) {
+        if (a.row === b.row || b.row === c.row || a.row === c.row) continue
+        const score = a.score + b.score + c.score
+        if (score > high) {
+          best = [a, b, c]
+          high = score
+        }
+      }
+  // Keep the axes true to the projection except at foreshortened or
+  // coincident tips, where a small offset separates the two hit areas.
+  const tips = axes.map(([x, y, z], i) => ({ ...best[i], x, y, z }))
+  // The label directions are distinct, so moving crowded pairs toward
+  // their own labels always has a separated fallback. Keep opposite
+  // endpoints antipodal by adjusting only the positive half of each axis.
+  for (let pass = 0; pass < 12; pass++) {
+    const crowded = tips.filter(
+      (p) =>
+        Math.hypot(p.x, p.y) < 0.5 ||
+        tips.some(
+          (q) =>
+            p !== q && Math.min(Math.hypot(p.x - q.x, p.y - q.y), Math.hypot(p.x + q.x, p.y + q.y)) < 0.56,
+        ),
+    )
+    if (!crowded.length) break
+    for (const p of crowded) {
+      p.x += (p.dx - p.x) * 0.14
+      p.y += (p.dy - p.y) * 0.14
+    }
+  }
+  return tips
+}
+
 export function setupCamera(drawing, paint, reduced) {
   const $ = (id) => document.getElementById(id)
   const camera = { pose: resetPose, zoom: 1 }
   const gizmo = $('gizmo')
   const tips = []
   for (let i = 0; i < 3; i++)
-    for (const sign of [1, -1]) {
+    for (const sign of [-1, 1]) {
       const button = document.createElement('button')
       button.dataset.dim = i
-      button.textContent = (sign < 0 ? '−' : '') + 'XYZ'[i]
+      button.dataset.sign = sign
       button.onclick = () => ease(align(i, sign))
       const shaft = document.createElement('i')
       shaft.dataset.dim = i
+      const tip = document.createElement('span')
+      tip.setAttribute('aria-hidden', 'true')
+      const label = document.createElement('span')
+      button.append(tip, label)
       gizmo.prepend(shaft)
       gizmo.append(button)
-      tips.push({ button, shaft, i, sign })
+      tips.push({ button, shaft, tip, label, i, sign })
     }
+  let axes = []
   function orient() {
-    const occupied = []
-    const projected = tips.map((t) => {
-      const [x, y, z] = rotate(
-        camera.pose,
-        [0, 1, 2].map((j) => (t.i === j ? t.sign : 0)),
-      )
-      return { ...t, x, y, z }
-    })
-    const radius = gizmo.clientWidth / 2
-    for (let { button, shaft, x, y, z } of projected.sort((a, b) => b.z - a.z)) {
-      x *= radius - 13
-      y *= radius - 13
-      // Offset end-on axes so both signs still have distinct hit targets.
-      const distance = Math.hypot(x, y)
-      if (distance < 14) {
-        const theta = distance < 0.01 ? (Math.sign(z) * Math.PI) / 2 : Math.atan2(y, x)
-        x = 14 * Math.cos(theta)
-        y = 14 * Math.sin(theta)
-      }
-      if (occupied.some((p) => Math.hypot(x - p.x, y - p.y) < 23)) {
-        for (let i = 1; i <= 32; i++) {
-          const a = Math.atan2(y, x) + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 0.23
-          const u = (radius - 12) * Math.cos(a),
-            v = (radius - 12) * Math.sin(a)
-          if (occupied.every((p) => Math.hypot(u - p.x, v - p.y) >= 23)) {
-            x = u
-            y = v
-            break
-          }
-        }
-      }
-      occupied.push({ x, y })
+    const radius = gizmo.clientHeight / 2 - 15
+    axes = compass(camera.pose, axes)
+    for (const { button, shaft, tip, i, sign } of tips) {
+      const a = axes[i]
+      const x = sign * a.x * radius,
+        y = sign * a.y * radius,
+        z = sign * a.z
+      const side = sign * a.sign
+      const lx = side * (radius + 12),
+        ly = side * a.row * radius
       shaft.style.transform = 'rotate(' + Math.atan2(y, x) + 'rad) scaleX(' + Math.hypot(x, y) + ')'
-      button.style.transform = 'translate(' + x + 'px,' + y + 'px)'
+      shaft.style.opacity = 0.72 + 0.26 * z
+      button.style.transform =
+        'translate(' + lx + 'px,' + ly + 'px) translate(' + (side < 0 ? '-100%' : '0') + ',-50%)'
       button.style.zIndex = Math.round(10 + z * 8)
-      button.classList.toggle('back', z < 0)
+      button.classList.toggle('back', z < -0.08)
+      tip.style.left = side < 0 ? '100%' : '0'
+      tip.style.transform = 'translate(' + (x - lx) + 'px,' + (y - ly) + 'px)'
+      const end = lx - side * 4
+      tip.style.setProperty(
+        '--guide',
+        'rotate(' + Math.atan2(ly - y, end - x) + 'rad) scaleX(' + Math.hypot(end - x, ly - y) + ')',
+      )
     }
     drawing.dataset.zoom = camera.zoom.toFixed(4)
     drawing.dataset.pose = camera.pose.map((n) => n.toFixed(5)).join()
@@ -195,12 +248,14 @@ export function setupCamera(drawing, paint, reduced) {
     orient()
     paint()
   }
-  camera.legend = (axes, point) => {
-    for (const { button, i, sign } of tips) {
-      button.title = button.textContent + ' · ' + axes[i].label + ' · ' + axes[i].choices[sign < 0 ? 0 : 1]
+  camera.legend = (dimensions) => {
+    for (const { button, label, i, sign } of tips) {
+      const { label: name, choices } = dimensions[i]
+      const value = choices[sign < 0 ? 0 : 1]
+      label.textContent = name.endsWith(' orientation') ? name.split(' ')[0] + ' ' + value : value
+      button.title = name + ' · ' + value
       button.setAttribute('aria-label', 'Align with ' + button.title)
     }
-    $('wIndicator').textContent = 'W · ' + point.codomain.tensor
     orient()
   }
   let animation = 0
