@@ -1,5 +1,7 @@
 # Functorium
 
+[Open Functorium](https://bumbleblym.github.io/functorium/) · [CI and deployment](https://github.com/bumbleblym/functorium/actions/workflows/ci.yml)
+
 Explore Haskell typeclasses, follow their superclass constraints and compare
 laws, instances and examples side by side. Functorium continues the original
 Typeclassopedia frontend. All 38 classes and six alternative presentations run
@@ -97,6 +99,20 @@ nix build --no-update-lock-file --rebuild --no-link -L
 nix develop --no-update-lock-file -c npm test
 nix develop --no-update-lock-file -c python3 test/serve.py
 ```
+
+## GitHub Pages
+
+The x86-64 Linux job uploads the tested static files from
+`result/share/functorium/`. The deployment job waits for all four runners
+and publishes that artifact to [GitHub Pages](https://bumbleblym.github.io/functorium/).
+Only pushes to `main` and manual runs on `main` can deploy. Pull requests
+receive read-only repository access. Only the deployment job can write Pages
+and request its identity token.
+
+Set **Settings → Pages → Build and deployment → Source** to **GitHub Actions**
+when setting up a new repository. To redeploy, run **CI** manually on `main`.
+Keep asset URLs relative so the same build works at the project subpath
+and on localhost.
 
 ## Architecture
 
