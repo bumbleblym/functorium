@@ -1,5 +1,7 @@
 """Run the responsive UI checks against dist/ with a local Chrome or Chromium."""
 
+from contextlib import contextmanager
+import errno
 import functools
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -9,6 +11,7 @@ import subprocess
 import sys
 import tempfile
 import threading
+import time
 
 
 class Handler(SimpleHTTPRequestHandler):
@@ -22,8 +25,25 @@ class Handler(SimpleHTTPRequestHandler):
         self.server.reports.put(report)
 
 
+@contextmanager
+def browser_directory():
+    # A Chrome child may flush a final profile file after the browser exits.
+    tmp = tempfile.mkdtemp()
+    try:
+        yield tmp
+    finally:
+        for attempt in range(6):
+            try:
+                shutil.rmtree(tmp)
+                break
+            except OSError as exc:
+                if exc.errno != errno.ENOTEMPTY or attempt == 5:
+                    raise
+                time.sleep(0.1 * (attempt + 1))
+
+
 def main():
-    with tempfile.TemporaryDirectory() as tmp:
+    with browser_directory() as tmp:
         site = Path(tmp) / "site"
         shutil.copytree("dist", site)
         shutil.copyfile("test/browser.html", site / "__test.html")
