@@ -156,13 +156,20 @@
     }
     const first = $('#skeleton circle.selected')
     const other = dots().find((dot) => dot !== first)
-    other.dispatchEvent(new MouseEvent('mouseenter'))
+    const atCentre = (dot, event) => {
+      const r = box(dot)
+      const clientX = r.left + r.width / 2,
+        clientY = r.top + r.height / 2
+      const target = doc.elementFromPoint(clientX, clientY)
+      target.dispatchEvent(new MouseEvent(event, { clientX, clientY, detail: 1 }))
+    }
+    atCentre(other, 'mouseenter')
     check(
       other.classList.contains('active') && $('#vertices .active').dataset.point === other.dataset.point,
       'Linked dot and label hover',
     )
     other.dispatchEvent(new MouseEvent('mouseleave'))
-    other.dispatchEvent(new MouseEvent('click'))
+    atCentre(other, 'click')
     check(
       selected() === other.dataset.point &&
         style(other).fill === style($('#vertices [aria-pressed=true]')).color,
@@ -191,6 +198,17 @@
         )
       }
     }
+    // Some transparent hit areas overlap at phone widths. The centre
+    // of every distinct dot must still pick its own operation.
+    for (const dot of dots()) {
+      atCentre(dot, 'mousemove')
+      check(dot.classList.contains('active'), 'Closest dot on hover ' + dot.dataset.point)
+      dot.dispatchEvent(new MouseEvent('mouseleave'))
+    }
+    const inner = $('#skeleton circle[data-point="id-sum.dual-sum"]')
+    atCentre(inner, 'click')
+    check(selected() === inner.dataset.point, 'Pick inner dot inside neighbouring label padding')
+    first.dispatchEvent(new MouseEvent('click'))
     const pose = () => $('#drawing').dataset.pose
     // Squared projected lengths of the twelve outer edges sum to a
     // constant under orthographic rotation, even as the silhouette changes.

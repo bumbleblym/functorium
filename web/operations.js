@@ -97,6 +97,27 @@ export function setupOperations(update, icon, highlight, openModal) {
     return { key, leader, dot, button, clearance }
   })
 
+  // Dot strokes and label padding can overlap on the inner cube. Use the
+  // closest projected centre through the entire shared hit area, regardless
+  // of SVG paint order. Coincident vertices retain separate text controls.
+  let pickable = []
+  function nearest(event, fallback) {
+    const { left, top } = svg.getBoundingClientRect()
+    const x = event.clientX - left,
+      y = event.clientY - top
+    // Keep the full label hit area except immediately over another dot.
+    let best = event.currentTarget === marks.get(fallback).button ? 5 ** 2 : Infinity
+    let choice
+    for (const p of pickable) {
+      const distance = (p.px - x) ** 2 + (p.py - y) ** 2
+      if (distance < best || (distance === best && choice && p.depth > choice.depth)) {
+        best = distance
+        choice = p
+      }
+    }
+    return choice?.op ?? fallback
+  }
+
   function bindSlots() {
     for (const slot of slots) {
       const { key, dot, button } = slot
@@ -118,8 +139,21 @@ export function setupOperations(update, icon, highlight, openModal) {
         .join(' · ')
       button.setAttribute('aria-label', button.title)
       dot.dataset.point = op.id
-      dot.onclick = button.onclick = () => select(op)
-      dot.onmouseenter = button.onmouseenter = button.onfocus = () => hover(op)
+      button.onfocus = () => hover(op)
+      let pressed
+      for (const el of [dot, button]) {
+        el.onpointerdown = (event) => {
+          pressed = nearest(event, op)
+        }
+        el.onclick = (event) => {
+          select(event.detail ? (pressed ?? nearest(event, op)) : op)
+          pressed = null
+        }
+        el.onmouseenter = el.onmousemove = (event) => {
+          const target = nearest(event, op)
+          if (!marks.get(target).dot.classList.contains('active')) hover(target)
+        }
+      }
       dot.onmouseleave = button.onmouseleave = button.onblur = () => hover(null)
     }
   }
@@ -230,6 +264,7 @@ export function setupOperations(update, icon, highlight, openModal) {
     if (key !== size) previousLabels.clear()
     size = key
     const chosen = projected.get(point)
+    pickable = []
     for (const { op, px, py, selected, opacity, depth } of frame) {
       const { dot } = marks.get(op)
       const covered = !selected && Math.hypot(px - chosen.px, py - chosen.py) < 3
@@ -237,7 +272,9 @@ export function setupOperations(update, icon, highlight, openModal) {
       dot.setAttribute('cy', py)
       dot.setAttribute('r', selected ? 4.25 : 3)
       dot.style.opacity = covered ? 0 : opacity
-      dot.style.pointerEvents = covered || opacity < 0.5 ? 'none' : 'all'
+      const interactive = !covered && opacity >= 0.5
+      dot.style.pointerEvents = interactive ? 'all' : 'none'
+      if (interactive) pickable.push(projected.get(op))
       dot.style.setProperty('--depth', depth)
       dot.classList.toggle('selected', selected)
       marks.get(op).button.style.zIndex = selected ? 100 : 1

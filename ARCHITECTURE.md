@@ -96,7 +96,9 @@ hit areas, lights and label leaders use those projected corner positions.
 Stroke weight and contrast convey depth. The nested overview retains
 two independently selectable sets of corners. An SVG dot with a wide
 transparent stroke and a plain HTML button share one operation, one hover
-state and one keyboard stop.
+state and one keyboard stop. When hit areas overlap, pointer input picks
+the closest visible centre. Text keeps its own target outside the dot
+itself, so coincident corners remain independently selectable.
 
 [labels.js](web/labels.js) places each measured name on the outward ray
 through its dot. It scores nearby alternatives against dots, wires, other
