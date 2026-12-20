@@ -72,7 +72,7 @@ body:has(#operations:not([hidden])) .brand {font-size:var(--op-lg);font-weight:5
   background:var(--bg);color:color-mix(in srgb,var(--accent) calc(var(--power,0) * 100%),var(--text));
 }
 #vertices button[aria-pressed=true],#vertices button.paired {color:var(--accent)}
-#spaceFoot {grid-area:4/1;gap:6px;color:var(--muted);font-size:var(--op-sm)}
+#spaceFoot {grid-area:3/1;align-self:end;margin-left:294px;gap:6px;color:var(--muted);font-size:var(--op-sm)}
 #edgeHint {overflow:hidden;white-space:nowrap;text-overflow:ellipsis;flex:1}
 #edgeList {
   position:absolute;z-index:150;right:12px;bottom:58px;max-height:min(68%,410px);max-width:calc(100% - 24px);
@@ -82,42 +82,37 @@ body:has(#operations:not([hidden])) .brand {font-size:var(--op-lg);font-weight:5
   border-radius:4px;white-space:normal;text-align:left;font-family:var(--mono)}
 #edgeList b {font:400 var(--op-xs)/1.4 sans-serif;color:var(--muted)}
 #edgeList button:is(:hover,:focus-visible) {background:var(--hover)}
-#gizmo {grid-area:1/1;place-self:start end;position:relative;width:288px;height:122px}
-#gizmo i,#gizmo button,#gizmo:after {position:absolute;top:50%;left:50%}
-#gizmo i {height:2px;width:1px;margin-top:-1px;transform-origin:left center;background:var(--muted)}
-#gizmo:after {content:"";width:6px;height:6px;margin:-4px;border-radius:50%;background:var(--mid);border:1px solid var(--bg)}
-#gizmo button {display:grid;justify-items:center;color:var(--muted);height:21px;font-size:var(--op-xs);border-radius:4px}
+/* Three lines. The transparent targets follow their projected ends
+   independently of the text as it glides past neighbouring labels. */
+#gizmo {grid-area:3/1;place-self:end start;position:relative;width:288px;height:122px}
+#gizmo i,#gizmo button {position:absolute;top:50%;left:50%}
+#gizmo i {height:1px;width:1px;margin-top:-.5px;transform-origin:left center;background:var(--muted)}
+#gizmo button {
+  display:grid;justify-items:center;height:21px;font-size:var(--op-xs);
+  color:var(--muted);background:none
+}
 #gizmo button span:last-child,#gizmo button::after {grid-area:1/1}
 #gizmo button::after {content:attr(data-alternate);visibility:hidden}
 #gizmo button span:first-child {
- position:absolute;width:22px;height:22px;top:50%;left:50%;margin:-11px;
+  position:absolute;width:24px;height:24px;top:50%;left:50%;margin:-12px;
 }
-#gizmo button span:first-child:before,#gizmo button span:first-child:after {
- position:absolute;content:"";top:50%;left:50%;background:var(--muted)
-}
-#gizmo button span:first-child:before {width:1px;height:1px;transform-origin:left center;transform:var(--guide);opacity:.45}
-#gizmo button span:first-child:after {
- width:8px;height:8px;margin:-5.5px;border-radius:50%;border:1.5px solid var(--muted);
- box-shadow:0 0 0 1.5px var(--bg)
-}
-#gizmo button.back span:first-child:after {background:var(--bg)}
-#gizmo button.overlap.back span:first-child:after {width:14px;height:14px;margin:-8.5px}
-#gizmo button.overlap:not(.back) span:first-child {pointer-events:none}
-#gizmo button.overlap:not(.back) span:first-child:after {pointer-events:auto;width:6px;height:6px;margin:-4.5px}
-
+/* A small transparent centre target leaves a second end-on target
+   around it. Both names remain separate buttons at every angle. */
+#gizmo button.overlap:not(.back) span:first-child {clip-path:inset(7px)}
 @container (max-width:700px) {
   .spaceToolbar .segment .ic {display:none}
   .spaceToolbar .segment button {padding:0 7px}
   #vertices button {font-size:var(--op-xs);padding:4px}
 }
 @container (max-width:670px) {
-  .spaceToolbar {flex-direction:column;gap:6px;align-items:start}
   #gizmo {width:268px;height:114px}
+  #spaceFoot {grid-area:4/1;margin-left:0}
+  .spaceToolbar {width:100%}
 }
 @container (max-width:470px) {
-  .spaceToolbar {grid-area:3/1;flex-direction:row;align-items:center;width:100%;margin:3px 0 6px}
   #spaceFoot .outline,.spaceToolbar .outline {padding:6px 4px}
   .spaceToolbar .segment button {padding:0 5px}
+  #edgeHint {font-size:var(--op-xs)}
 }
 @container (max-width:340px) {
   #notation .ic {display:none}
@@ -216,6 +211,7 @@ body:has(#operations:not([hidden])) .brand {font-size:var(--op-lg);font-weight:5
   nav button .ic {display:none}
 }
 @media(max-width:610px) {
+  .top {row-gap:0}
   .top nav {gap:3px}
   .top nav button {width:33.33%;font-size:var(--op-sm)}
   #space {padding:10px}

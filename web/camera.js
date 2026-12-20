@@ -348,13 +348,11 @@ export function setupCamera(drawing, paint, reduced) {
       const x = sign * a.x * radius,
         y = sign * a.y * radius
       button.style.transform = 'translate(' + lx + 'px,' + ly + 'px) translate(-50%,-50%)'
+      // Within the footprint shared by both charts, align shorter names
+      // towards the stem. Slide through centre as the axis turns vertical.
+      const inset = (button.offsetWidth - label.offsetWidth) / 2
+      label.style.transform = 'translateX(' + inset * clamp((x - lx) / radius, -1, 1) + 'px)'
       tip.style.transform = 'translate(' + (x - lx) + 'px,' + (y - ly) + 'px)'
-      const endX = clamp(x, lx - label.offsetWidth / 2 - 3, lx + label.offsetWidth / 2 + 3)
-      const endY = clamp(y, ly - 9, ly + 9)
-      tip.style.setProperty(
-        '--guide',
-        'rotate(' + Math.atan2(endY - y, endX - x) + 'rad) scaleX(' + Math.hypot(endX - x, endY - y) + ')',
-      )
     }
   }
   let radius
@@ -377,7 +375,7 @@ export function setupCamera(drawing, paint, reduced) {
         y = sign * a.y * radius,
         z = sign * a.z
       shaft.style.transform = 'rotate(' + Math.atan2(y, x) + 'rad) scaleX(' + Math.hypot(x, y) + ')'
-      shaft.style.opacity = 0.72 + 0.26 * z
+      shaft.style.opacity = 0.78 + 0.2 * z
       button.style.zIndex = Math.round(10 + z * 8)
       button.classList.toggle('back', z < -0.08)
       button.classList.toggle('overlap', a.overlap)

@@ -72,10 +72,11 @@ share a measured footprint at each endpoint. A chart switch relabels
 those endpoints without restarting camera movement or exchanging signs. Only text
 moves for collision avoidance. Each name follows its own signed tip across
 vertical and end-on views. Opposite names travel together along paths
-checked for collisions between frames. Leader lines track the exact tips
-while the text moves around other names. Reduced motion skips these
-detours. Overlapping tips use a filled dot and a
-ring, with separate clickable names even in a straight-on view. The active
+checked for collisions between frames. Reduced motion skips these
+detours. The three thin axes in the bottom-left compass have six
+transparent hit targets. When two ends coincide the foreground target
+shrinks, leaving an outer hit area for the other end. Both names
+remain independently clickable and keyboard accessible. The active
 chart supplies the names. The codomain tensor remains a separate setting
 in the inspector.
 

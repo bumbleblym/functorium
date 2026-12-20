@@ -58,7 +58,7 @@ between them.
 The Sum prefix chooses the outer sum. Un reverses an arrow without imposing
 either round-trip law. The twelve prefixed names are proposed terminology.
 
-Drag the cube or the orientation indicator in the upper right with a mouse
+Drag the cube or the compass at the bottom left with a mouse
 or one finger. Both rotate together. Scroll or pinch over either to zoom.
 Orbiting keeps the scale fixed. Select an endpoint or its name to
 look along that axis. Line brightness and weight indicate depth.

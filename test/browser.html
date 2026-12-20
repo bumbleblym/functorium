@@ -124,6 +124,19 @@
     }
     check(visible('#operations') && !visible('#explore'), 'Operations view')
     check(labels().length === 8 && wires().length === 12, 'Single cube landing')
+    const style = (e) => win.getComputedStyle(e)
+    const checkTypeScale = () => {
+      const sizes = ['12px', '13px', '14px', '16px']
+      for (const el of all('#operations *')) {
+        if (el.closest('#structureName, #equation') || !el.getClientRects().length) continue
+        if ([...el.childNodes].some((child) => child.nodeType === 3 && child.textContent.trim()))
+          check(sizes.includes(style(el).fontSize), 'Type scale for ' + (el.id || el.tagName))
+      }
+    }
+    checkTypeScale()
+    check(style($('#space')).backgroundImage === 'none', 'Plain canvas')
+    const activeColours = all('#selectors [aria-pressed=true]').map((b) => style(b).color)
+    check(new Set(activeColours).size === 1, 'Single accent across dimensions')
     click('[data-projection=nested]')
     await settle()
     check(labels().length === 16 && wires().length === 32, 'Nested cubes')
@@ -194,11 +207,23 @@
       const toolbar = box($('#gizmo'))
       const canvas = box($('#drawing'))
       check(
-        Math.abs(toolbar.right - canvas.right) < 1 && toolbar.bottom <= canvas.top,
-        'Gizmo anchored at upper right',
+        Math.abs(toolbar.left - canvas.left) < 1 && toolbar.top >= canvas.bottom - 1,
+        'Compass anchored at lower left',
       )
       const controls = box($('.spaceToolbar'))
-      check(controls.right <= toolbar.left || controls.top >= canvas.bottom, 'Gizmo clear of controls')
+      const foot = box($('#spaceFoot'))
+      check(
+        controls.bottom <= canvas.top + 1 && (foot.left >= toolbar.right || foot.top >= toolbar.bottom - 1),
+        'Compass clear of controls',
+      )
+      check(
+        tips.every(
+          (button) =>
+            win.getComputedStyle(button).fontWeight === '400' &&
+            win.getComputedStyle(button.firstElementChild, '::after').content === 'none',
+        ),
+        'Plain compass names and unmarked endpoints',
+      )
       const rects = tips.map(box)
       for (const [i, r] of rects.entries()) {
         check(
@@ -494,6 +519,7 @@
     keys('Enter')
     const edgeId = new URLSearchParams(win.location.hash.slice(1)).get('edge')
     check(visible('#comparison') && edgeId === edge.dataset.edge, 'Keyboard selection and URL')
+    checkTypeScale()
     check(
       all('#comparison mark').length > 0 && $('#comparison').textContent.includes('Reader r'),
       'Comparison and witnesses',
