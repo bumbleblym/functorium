@@ -29,112 +29,6 @@ export function interpolate(a, b, t) {
 }
 
 const clamp = (n, lo, hi) => Math.max(lo, Math.min(n, hi))
-// A projected corner may travel straight through another label. Keep the
-// previous separation direction while the two rectangles pass each other.
-// Split corrections evenly, leaving the wire positions untouched.
-function separateLabels(points, w, h, previous) {
-  const visible = points.filter((p) => p.opacity)
-  const clampLabels = () => {
-    for (const p of visible) {
-      p.x = clamp(p.x, p.width / 2 + 2, w - p.width / 2 - 2)
-      p.y = clamp(p.y, p.height / 2 + 2, h - p.height / 2 - 2)
-    }
-  }
-  for (const p of visible) {
-    const last = previous.get(p.button)
-    if (!last) continue
-    const distance = Math.hypot(last.x - p.px, last.y - p.py)
-    const speed = 6 + 1.6 * Math.hypot(last.px - p.px, last.py - p.py)
-    if (distance > speed) {
-      p.x = last.x + ((p.px - last.x) * speed) / distance
-      p.y = last.y + ((p.py - last.y) * speed) / distance
-    }
-  }
-  for (let pass = 0; pass < 16; pass++) {
-    clampLabels()
-    let done = true
-    for (let i = 0; i < visible.length; i++)
-      for (let j = 0; j < i; j++) {
-        const p = visible[i],
-          q = visible[j]
-        const dx = p.x - q.x,
-          dy = p.y - q.y
-        const x = (p.width + q.width) / 2 + 5 - Math.abs(dx)
-        const y = (p.height + q.height) / 2 + 5 - Math.abs(dy)
-        if (x < 0.1 || y < 0.1) continue
-        done = false
-        const axis = x < y ? 'x' : 'y'
-        const move = (Math.sign(p[axis] - q[axis] || 1) * Math.min(x, y)) / 2
-        // When the anchors cross, slide around the obstacle rather than
-        // remaining pinned on the wrong side of its label.
-        if (!pass && (p['p' + axis] - q['p' + axis]) * move < 0) {
-          const tangent = axis === 'x' ? 'y' : 'x'
-          const slide = Math.sign(p[tangent] - q[tangent] || 1) * Math.min(12, (axis === 'x' ? y : x) / 2)
-          p[tangent] += slide
-          q[tangent] -= slide
-        }
-        p[axis] += move
-        q[axis] -= move
-      }
-    if (done) return true
-  }
-  return false
-}
-
-// Anchor the selection first, including when depth reverses and the old
-// front label would otherwise displace it. Then place the closest points.
-// Displaced labels get a leader to their actual vertex. Never move wire geometry.
-export function placeLabels(points, w, h, previous) {
-  if (previous && separateLabels(points, w, h, previous)) return
-  const placed = []
-  const visible = points
-    .filter((p) => p.opacity > 0)
-    .sort((a, b) => Number(!!b.selected) - Number(!!a.selected) || b.depth - a.depth)
-  for (const p of visible) {
-    const { px, py, width, height } = p
-    const left = width / 2 + 2,
-      top = height / 2 + 2
-    const put = (x, y) => {
-      x = clamp(x, left, w - left)
-      y = clamp(y, top, h - top)
-      if (
-        placed.some(
-          (q) =>
-            Math.abs(x - q.x) < (width + q.width) / 2 + 4 && Math.abs(y - q.y) < (height + q.height) / 2 + 4,
-        )
-      )
-        return false
-      Object.assign(p, { x, y })
-      placed.push(p)
-      return true
-    }
-    if (put(px, py)) continue
-    // Fan out in screen space, including coincident front and back corners.
-    for (let r = 8; r < Math.hypot(w, h); r += 8) {
-      if (
-        Array.from({ length: 16 }, (_, i) => (i * Math.PI) / 8).some((a) =>
-          put(px + r * Math.cos(a), py + r * Math.sin(a)),
-        )
-      )
-        break
-    }
-    if (placed.at(-1) !== p) {
-      // At extreme zoom a greedy packing can exhaust the free space.
-      // Reserve sorted rows, with leader lines, for this frame.
-      const cols = Math.max(1, Math.floor(w / (Math.max(...visible.map((v) => v.width)) + 4)))
-      const rows = Math.ceil(visible.length / cols)
-      visible.sort((a, b) => a.py - b.py)
-      for (let r = 0; r < rows; r++) {
-        const row = visible.slice(r * cols, (r + 1) * cols).sort((a, b) => a.px - b.px)
-        row.forEach((v, i) => {
-          v.x = ((i + 0.5) * w) / row.length
-          v.y = ((r + 0.5) * h) / rows
-        })
-      }
-      return
-    }
-  }
-}
 
 // The same basis vectors as the cube, with antipodal tips. Text follows
 // the projected vector continuously, even as it crosses the vertical.
@@ -455,7 +349,9 @@ export function setupCamera(drawing, paint, reduced) {
     // Keep a tap on its original control, even if a label is still moving.
     // Native capture also keeps an orbit alive outside either viewport.
     if (e.isTrusted)
-      (e.target.closest('button,[role=button]') || e.currentTarget).setPointerCapture(e.pointerId)
+      (e.target.closest('button,[role=button],[data-point]') || e.currentTarget).setPointerCapture(
+        e.pointerId,
+      )
   }
   function move(e) {
     const prev = touches.get(e.pointerId)

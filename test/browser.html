@@ -119,7 +119,7 @@
     const labels = () => all('#vertices button:not([hidden])')
     const wires = () => all('#skeleton line').filter((line) => Number(line.style.opacity) > 0)
     const settle = async () => {
-      while ($('#drawing').classList.contains('moving'))
+      while ($('#drawing').matches('.moving, .settling'))
         await new Promise((resolve) => win.requestAnimationFrame(resolve))
     }
     check(visible('#operations') && !visible('#explore'), 'Operations view')
@@ -137,9 +137,41 @@
     check(style($('#space')).backgroundImage === 'none', 'Plain canvas')
     const activeColours = all('#selectors [aria-pressed=true]').map((b) => style(b).color)
     check(new Set(activeColours).size === 1, 'Single accent across dimensions')
+    const dots = () => all('#skeleton circle[data-point]').filter((dot) => Number(dot.style.opacity) > 0)
+    check(
+      dots().length === 8 &&
+        dots().every((dot) => dot.r.baseVal.value <= 4.5 && parseFloat(style(dot).strokeWidth) >= 18),
+      'Small dots with extended hit areas',
+    )
+    for (const el of labels()) {
+      const css = style(el)
+      check(
+        css.fontWeight === '400' &&
+          css.fontFamily.includes('monospace') &&
+          css.borderWidth === '0px' &&
+          css.backgroundColor === 'rgba(0, 0, 0, 0)' &&
+          css.boxShadow === 'none',
+        'Plain monospace operation names',
+      )
+    }
+    const first = $('#skeleton circle.selected')
+    const other = dots().find((dot) => dot !== first)
+    other.dispatchEvent(new MouseEvent('mouseenter'))
+    check(
+      other.classList.contains('active') && $('#vertices .active').dataset.point === other.dataset.point,
+      'Linked dot and label hover',
+    )
+    other.dispatchEvent(new MouseEvent('mouseleave'))
+    other.dispatchEvent(new MouseEvent('click'))
+    check(
+      selected() === other.dataset.point &&
+        style(other).fill === style($('#vertices [aria-pressed=true]')).color,
+      'Dot click and selection colour',
+    )
+    first.dispatchEvent(new MouseEvent('click'))
     click('[data-projection=nested]')
     await settle()
-    check(labels().length === 16 && wires().length === 32, 'Nested cubes')
+    check(dots().length === 16 && labels().length === 16 && wires().length === 32, 'Nested cubes')
     check(selected() === 'id-product.id-product' && pressed(3) === 'Product', 'Product by default')
     for (const sel of ['.top', '.spaceToolbar', '#selectors', '#square', '#space']) {
       const el = $(sel)
@@ -463,7 +495,7 @@
         }
       }
     }
-    const corner = box($('#vertices [aria-pressed=true]'))
+    const corner = cubeCorner('Apply')
     click('#selectors [data-axis="2"][data-value=Oplax]')
     check($('#structureName').textContent === 'Unapply', 'Operational adjacency')
     const beforeChart = positions()
@@ -505,17 +537,18 @@
       'Fourth dimension',
     )
     checkCube()
-    const swapped = box($('#vertices [aria-pressed=true]'))
-    check(
-      Math.abs(corner.left + corner.width / 2 - swapped.left - swapped.width / 2) < 1 &&
-        Math.abs(corner.top - swapped.top) < 1,
-      'Corner moved',
-    )
+    const swapped = cubeCorner('SumApply')
+    check(Math.hypot(corner[0] - swapped[0], corner[1] - swapped[1]) < 0.001, 'Corner moved')
     click('#selectors [data-axis="3"][data-value=Product]')
     await settle()
     const edge = $('#skeleton .hit[data-edge="dual-product.dual-product~id-product.id-product"]')
     edge.focus()
-    check(all('.paired').length === 2 && all('#selectors .inspected').length === 1, 'Edge preview')
+    check(
+      all('#vertices .paired').length === 2 &&
+        all('#skeleton circle.paired').length === 2 &&
+        all('#selectors .inspected').length === 1,
+      'Edge preview',
+    )
     keys('Enter')
     const edgeId = new URLSearchParams(win.location.hash.slice(1)).get('edge')
     check(visible('#comparison') && edgeId === edge.dataset.edge, 'Keyboard selection and URL')

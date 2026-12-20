@@ -58,6 +58,11 @@ between them.
 The Sum prefix chooses the outer sum. Un reverses an arrow without imposing
 either round-trip law. The twelve prefixed names are proposed terminology.
 
+Select an operation by its dot or its monospace name. When several dots
+line up, use the separate names to pick the one you want. Names glide
+out of each other's way as you rotate. A fine line connects a displaced
+name to its dot. Keyboard focus moves to each operation once.
+
 Drag the cube or the compass at the bottom left with a mouse
 or one finger. Both rotate together. Scroll or pinch over either to zoom.
 Orbiting keeps the scale fixed. Select an endpoint or its name to

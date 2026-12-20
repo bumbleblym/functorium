@@ -1,7 +1,8 @@
 import { setupEdges } from './edges.js'
 import { renderStudy, studyFor } from './study.js'
 import { makeLights } from './light.js'
-import { setupCamera, placeLabels } from './camera.js'
+import { setupCamera } from './camera.js'
+import { placeLabels } from './labels.js'
 import {
   charts,
   otherChart,
@@ -54,9 +55,26 @@ export function setupOperations(update, icon, highlight, openModal) {
     nested = 0,
     animation = 0
 
+  const element = (tag) => document.createElementNS(svg.namespaceURI, tag)
+  // Knock text out of the wire layer only. Transparent labels need no
+  // painted backdrop, and the edge paths retain their full hit areas.
+  const mask = element('mask')
+  mask.id = 'wireClearance'
+  mask.setAttribute('maskUnits', 'userSpaceOnUse')
+  for (const name of ['width', 'height']) mask.setAttribute(name, '100%')
+  mask.setAttribute('x', 0)
+  mask.setAttribute('y', 0)
+  const canvas = element('rect')
+  canvas.setAttribute('fill', 'white')
+  canvas.setAttribute('width', '100%')
+  canvas.setAttribute('height', '100%')
+  mask.append(canvas)
+  const ink = element('g')
+  ink.setAttribute('mask', 'url(#wireClearance)')
+  svg.append(mask, ink)
   const lines = charts.operational.edges.map(() => {
-    const line = document.createElementNS(svg.namespaceURI, 'line')
-    svg.append(line)
+    const line = element('line')
+    ink.append(line)
     return line
   })
 
@@ -64,26 +82,27 @@ export function setupOperations(update, icon, highlight, openModal) {
   // Bind operation identities to persistent corner slots. A W change
   // relabels the existing cube in place before its geometry starts moving.
   let reversed = false
-  const leaders = new Map()
-  const dots = new Map()
+  const marks = new Map()
   const nodes = new Map()
   const slots = vertices.map((key) => {
-    const leader = document.createElementNS(svg.namespaceURI, 'path')
+    const leader = element('path')
     leader.classList.add('leader')
-    svg.append(leader)
-    const dot = document.createElementNS(svg.namespaceURI, 'circle')
-    svg.append(dot)
+    ink.append(leader)
+    const clearance = element('rect')
+    mask.append(clearance)
+    const dot = element('circle')
+    dot.setAttribute('aria-hidden', 'true')
     const button = document.createElement('button')
     $('vertices').append(button)
-    return { key, leader, dot, button }
+    return { key, leader, dot, button, clearance }
   })
 
   function bindSlots() {
-    for (const { key, leader, dot, button } of slots) {
+    for (const slot of slots) {
+      const { key, dot, button } = slot
       const op = reversed ? chart.flip(key, 3) : key
       nodes.set(op, button)
-      leaders.set(op, leader)
-      dots.set(op, dot)
+      marks.set(op, slot)
       dot.dataset.layer = op.codomain.tensor
       button.dataset.point = op.id
       button.dataset.layer = op.codomain.tensor
@@ -98,21 +117,23 @@ export function setupOperations(update, icon, highlight, openModal) {
         .filter(Boolean)
         .join(' · ')
       button.setAttribute('aria-label', button.title)
-      button.onclick = () => select(op)
-      button.onmouseenter = button.onfocus = () => hover(op)
-      button.onmouseleave = button.onblur = () => hover(null)
+      dot.dataset.point = op.id
+      dot.onclick = button.onclick = () => select(op)
+      dot.onmouseenter = button.onmouseenter = button.onfocus = () => hover(op)
+      dot.onmouseleave = button.onmouseleave = button.onblur = () => hover(null)
     }
   }
 
-  const edgeView = setupEdges(svg, lines, nodes, update, highlight)
-  const lights = makeLights(svg, nodes, $('derived'))
+  const edgeView = setupEdges(svg, lines, marks, update, highlight)
+  const lights = makeLights(ink, nodes, $('derived'))
+  for (const { dot } of slots) svg.append(dot)
   let route,
     waveTime = 0,
     edgeBlend = 0
   const fading = Array.from({ length: 8 }, () => {
     const path = document.createElementNS(svg.namespaceURI, 'path')
     path.classList.add('previous')
-    svg.prepend(path)
+    ink.prepend(path)
     return path
   })
 
@@ -150,6 +171,10 @@ export function setupOperations(update, icon, highlight, openModal) {
   function hover(hovered) {
     const target = hovered ?? point
     if (!target) return
+    for (const [op, { dot, button }] of marks) {
+      dot.classList.toggle('active', op === hovered)
+      button.classList.toggle('active', op === hovered)
+    }
     let change
     wires.forEach(({ a, b, axis }, i) => {
       const adjacent = a === target || b === target
@@ -165,6 +190,9 @@ export function setupOperations(update, icon, highlight, openModal) {
   }
 
   const previousLabels = new Map()
+  const glideFrames = 24
+  let settleFrame = 0
+  let size
   function paint() {
     const w = drawing.clientWidth,
       h = drawing.clientHeight
@@ -192,22 +220,80 @@ export function setupOperations(update, icon, highlight, openModal) {
       })
       projected.set(v.op, v)
     }
-    placeLabels(frame, w, h, !nested && angle > 0 && angle < Math.PI ? previousLabels : null)
-    for (const v of frame) if (v.opacity) previousLabels.set(v.button, v)
-    for (const { op, x, y, depth, opacity, px, py } of frame) {
-      const button = nodes.get(op),
-        dot = dots.get(op),
-        leader = leaders.get(op)
-      const displaced = Math.hypot(x - px, y - py) > 2
-      button.style.transform = 'translate(' + x + 'px,' + y + 'px) translate(-50%,-50%)'
-      button.style.opacity = opacity
-      button.style.zIndex = op === point ? 100 : Math.round(30 + 10 * depth)
+    const segments = []
+    for (const { a, b } of wires) {
+      const u = projected.get(a),
+        v = projected.get(b)
+      if (u.opacity && v.opacity) segments.push({ x1: u.px, y1: u.py, x2: v.px, y2: v.py })
+    }
+    const key = w + 'x' + h
+    if (key !== size) previousLabels.clear()
+    size = key
+    const chosen = projected.get(point)
+    for (const { op, px, py, selected, opacity, depth } of frame) {
+      const { dot } = marks.get(op)
+      const covered = !selected && Math.hypot(px - chosen.px, py - chosen.py) < 3
       dot.setAttribute('cx', px)
       dot.setAttribute('cy', py)
-      dot.setAttribute('r', op === point ? 5 : 3)
-      dot.style.opacity = displaced ? opacity : 0
-      leader.setAttribute('d', 'M' + px + ',' + py + 'L' + x + ',' + y)
-      leader.style.opacity = displaced ? opacity : 0
+      dot.setAttribute('r', selected ? 4.25 : 3)
+      dot.style.opacity = covered ? 0 : opacity
+      dot.style.pointerEvents = covered || opacity < 0.5 ? 'none' : 'all'
+      dot.style.setProperty('--depth', depth)
+      dot.classList.toggle('selected', selected)
+      marks.get(op).button.style.zIndex = selected ? 100 : 1
+    }
+    function drawNames(remaining) {
+      const pending = placeLabels(frame, w, h, previousLabels, segments, {
+        settle: remaining < glideFrames,
+        immediate: reduced.matches,
+      })
+      previousLabels.clear()
+      for (const p of frame) {
+        const { op, x, y, px, py, opacity, width, height } = p
+        const { button, leader, clearance } = marks.get(op)
+        previousLabels.set(button, { ...p })
+        button.style.transform = 'translate(' + x + 'px,' + y + 'px) translate(-50%,-50%)'
+        button.style.opacity = opacity
+        clearance.setAttribute('x', x - width / 2 - 2)
+        clearance.setAttribute('y', y - height / 2)
+        clearance.setAttribute('width', width + 4)
+        clearance.setAttribute('height', height)
+        clearance.style.opacity = opacity
+        const separation = Math.hypot(
+          Math.max(0, Math.abs(x - px) - width / 2),
+          Math.max(0, Math.abs(y - py) - height / 2),
+        )
+        leader.setAttribute('d', 'M' + px + ',' + py + 'L' + x + ',' + y)
+        leader.style.opacity = opacity * Math.max(0, Math.min(0.65, (separation - 12) / 14))
+      }
+      drawing.classList.toggle('settling', !!pending && remaining > 0)
+      if (pending && remaining > 0) {
+        const next = () => {
+          settleFrame = requestAnimationFrame(() => drawNames(remaining - 1))
+        }
+        // Give the next camera tick a chance to cancel the settling step.
+        if (remaining === glideFrames) settleFrame = requestAnimationFrame(next)
+        else next()
+      }
+    }
+    // Comparing by slot keeps a chart switch, depth change or highlight
+    // from restarting a finished glide. Selection only changes the ink.
+    if (
+      frame.some((p) => {
+        const last = previousLabels.get(p.button)
+        return (
+          !last ||
+          last.op !== p.op ||
+          last.opacity !== p.opacity ||
+          last.px !== p.px ||
+          last.py !== p.py ||
+          last.width !== p.width ||
+          last.height !== p.height
+        )
+      })
+    ) {
+      cancelAnimationFrame(settleFrame)
+      drawNames(glideFrames)
     }
     const oldOpacity = system === 'operational' ? edgeBlend : 1 - edgeBlend
     charts[otherChart(system)].edges

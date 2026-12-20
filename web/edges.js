@@ -226,7 +226,7 @@ function distance(x, y, { u, v }) {
   return Math.hypot(x - u.px - dx * t, y - u.py - dy * t)
 }
 
-export function setupEdges(svg, lines, nodes, update, highlight) {
+export function setupEdges(svg, lines, marks, update, highlight) {
   const list = $('edgeList'),
     panel = $('comparison'),
     toggle = $('edgeToggle')
@@ -253,8 +253,11 @@ export function setupEdges(svg, lines, nodes, update, highlight) {
   function emphasize(pair) {
     pair = pair ?? state?.edge
     if (!state) return
-    for (const [op, button] of nodes)
-      button.classList.toggle('paired', !!pair && (pair.a === op || pair.b === op))
+    for (const [op, { button, dot }] of marks) {
+      const paired = !!pair && (pair.a === op || pair.b === op)
+      button.classList.toggle('paired', paired)
+      dot.classList.toggle('paired', paired)
+    }
     edges.forEach(({ pair: p }, i) => lines[i].classList.toggle('inspected', p === pair))
     for (const el of $('selectors').querySelectorAll('[data-dim]'))
       el.classList.toggle('inspected', !!pair?.[state.system].includes(+el.dataset.dim))

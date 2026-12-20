@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
-import { align, rotate, interpolate, resetPose, placeLabels, compass, labelPath } from '../dist/camera.js'
+import { align, rotate, interpolate, resetPose, compass, labelPath } from '../dist/camera.js'
+import { placeLabels } from '../dist/labels.js'
 import { projectSpace, layout, charts, viewportRadius, viewingAxis } from '../dist/space.js'
 for (const i of [0, 1, 2])
   for (const sign of [-1, 1]) {
@@ -163,3 +164,64 @@ for (const widths of [
     }
   }
 }
+
+// In open space, the anchor is the ray from the drawing centre through
+// the vertex. Leave eight pixels between its dot centre and the text.
+const isolated = { px: 300, py: 150, opacity: 1, width: 60, height: 16 }
+placeLabels([isolated], 400, 200)
+assert.deepEqual([isolated.x, isolated.y], [332, 166])
+
+// Exercise actual motion through end-on views and changes in depth order,
+// with the same collision geometry that a browser supplies to the solver.
+for (const [w, h, advance, height] of [
+  [300, 260, 7.22, 15],
+  [900, 590, 8.43, 18],
+]) {
+  const radius = viewportRadius(w, h, 1)
+  for (const nested of [0, 1])
+    for (const axis of [0, 1, 2]) {
+      let last = new Map()
+      for (let degree = 0; degree <= 360; degree++) {
+        const a = (degree * Math.PI) / 360
+        const pose = [Math.cos(a), ...[0, 1, 2].map((k) => (k === axis ? Math.sin(a) : 0))]
+        const points = projectSpace(0, nested, pose).filter((p) => p.opacity)
+        const segments = []
+        const byOp = new Map()
+        for (const p of points) {
+          Object.assign(p, {
+            button: p.op,
+            px: w / 2 + p.x * radius,
+            py: h / 2 + p.y * radius,
+            width: Math.round(p.op.className.length * advance),
+            height,
+          })
+          byOp.set(p.op, p)
+        }
+        for (const { a, b } of charts.operational.edges) {
+          const u = byOp.get(a),
+            v = byOp.get(b)
+          if (u && v) segments.push({ x1: u.px, y1: u.py, x2: v.px, y2: v.py })
+        }
+        placeLabels(points, w, h, last, segments)
+        for (const [i, p] of points.entries()) {
+          const q = last.get(p.op)
+          if (q)
+            assert(
+              Math.hypot(p.x - q.x, p.y - q.y) <= Math.hypot(p.px - q.px, p.py - q.py) + 8.001,
+              'Label jumped',
+            )
+          assert(
+            Math.abs(p.x - w / 2) + p.width / 2 <= w / 2 && Math.abs(p.y - h / 2) + height / 2 <= h / 2,
+            'Label clipped',
+          )
+          for (const other of points.slice(i + 1))
+            assert(
+              Math.abs(p.x - other.x) >= (p.width + other.width) / 2 || Math.abs(p.y - other.y) >= height,
+              'Overlapping operation names',
+            )
+        }
+        last = byOp
+      }
+    }
+}
+console.log('Radial placement, travel and name clearance checked over twelve full rotations')

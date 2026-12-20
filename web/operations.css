@@ -50,7 +50,11 @@ body:has(#operations:not([hidden])) .brand {font-size:var(--op-lg);font-weight:5
 #drawing:active,#gizmo:active {cursor:grabbing}
 #drawing {grid-area:2/1;position:relative;min-height:0;overflow:hidden}
 #skeleton,#vertices {position:absolute;inset:0;width:100%;height:100%;overflow:visible}
-#skeleton circle {fill:var(--mid);stroke:var(--bg);stroke-width:1.4px}
+#skeleton circle[data-point] {
+  fill:color-mix(in srgb,var(--text) calc(82% + 10% * var(--depth)),var(--bg));
+  stroke:transparent;stroke-width:18px;paint-order:stroke fill;cursor:pointer;
+}
+#skeleton circle:is(.active,.selected,.paired) {fill:var(--accent)}
 #skeleton line {
   stroke:color-mix(in srgb,var(--text) calc(46% + 13% * var(--depth)),var(--bg));
   stroke-width:calc(1.25px + .28px * var(--depth));
@@ -68,10 +72,11 @@ body:has(#operations:not([hidden])) .brand {font-size:var(--op-lg);font-weight:5
 #vertices {pointer-events:none}
 #vertices button {
   pointer-events:auto;position:absolute;left:0;top:0;
-  font:400 var(--op-md)/1.25 var(--mono);padding:7px 10px;
-  background:var(--bg);color:color-mix(in srgb,var(--accent) calc(var(--power,0) * 100%),var(--text));
+  font:400 var(--op-md)/1.25 var(--mono);
+  color:color-mix(in srgb,var(--accent) calc(var(--power,0) * 100%),var(--text));
 }
-#vertices button[aria-pressed=true],#vertices button.paired {color:var(--accent)}
+#vertices button::before {content:"";position:absolute;inset:-5px -3px}
+#vertices button.active,#vertices button[aria-pressed=true],#vertices button.paired {color:var(--accent)}
 #spaceFoot {grid-area:3/1;align-self:end;margin-left:294px;gap:6px;color:var(--muted);font-size:var(--op-sm)}
 #edgeHint {overflow:hidden;white-space:nowrap;text-overflow:ellipsis;flex:1}
 #edgeList {
@@ -102,7 +107,7 @@ body:has(#operations:not([hidden])) .brand {font-size:var(--op-lg);font-weight:5
 @container (max-width:700px) {
   .spaceToolbar .segment .ic {display:none}
   .spaceToolbar .segment button {padding:0 7px}
-  #vertices button {font-size:var(--op-xs);padding:4px}
+  #vertices button {font-size:var(--op-xs)}
 }
 @container (max-width:670px) {
   #gizmo {width:268px;height:114px}

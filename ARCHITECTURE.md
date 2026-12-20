@@ -93,9 +93,23 @@ same curve. A new selection starts from the current parameter.
 The renderer binds the selected layer's names and comparisons to the
 same eight buttons and twelve wires at the start of the change. Edge
 hit areas, lights and label leaders use those projected corner positions.
-Stroke weight and contrast convey depth. Labels slide apart in screen
-space and use leader lines when displaced. The nested overview retains
-two independently selectable sets of corners.
+Stroke weight and contrast convey depth. The nested overview retains
+two independently selectable sets of corners. An SVG dot with a wide
+transparent stroke and a plain HTML button share one operation, one hover
+state and one keyboard stop.
+
+[labels.js](web/labels.js) places each measured name on the outward ray
+through its dot. It scores nearby alternatives against dots, wires, other
+names and the last offset in stable slot order. Blocked moves use a small
+weighted grid to steer around obstacles. Corrections after each step
+limit travel relative to the dot and separate text boxes. A short glide
+can finish after input stops. With reduced motion the renderer uses the
+target directly. Depth and selection never reorder the labels.
+
+When space is tight a thin leader connects displaced text to its anchor.
+An SVG mask clears wires beneath text without a label background. The
+unmasked edge hit paths, pulses and dots all use the original projected
+coordinates.
 
 Both charts use the same physical corner assignment from the Operational
 coordinates. The camera rotates this embedding freely. Changing charts
