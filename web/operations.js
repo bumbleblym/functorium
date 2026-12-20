@@ -170,8 +170,6 @@ export function setupOperations(update, icon, highlight, openModal) {
       h = drawing.clientHeight
     if (!w || !h || !point) return
     const radius = viewportRadius(w, h, camera.zoom)
-    drawing.style.setProperty('--sum-weight', (100 * angle) / Math.PI + '%')
-    drawing.classList.toggle('turning', nested === 0 && angle > 0 && angle < Math.PI)
     const frame = projectSpace(angle, nested, camera.pose, turnAxis, layout.get(point)[3])
     for (const v of frame) {
       const button = nodes.get(v.op)
@@ -224,7 +222,7 @@ export function setupOperations(update, icon, highlight, openModal) {
       const u = projected.get(a),
         v = projected.get(b),
         line = lines[i]
-      // Keep all twelve strokes opaque. Near edges carry more colour.
+      // Keep all twelve strokes opaque. Near edges have stronger contrast.
       line.style.setProperty('--depth', (u.depth + v.depth) / 2)
       line.setAttribute('x1', u.px)
       line.setAttribute('y1', u.py)
@@ -300,11 +298,11 @@ export function setupOperations(update, icon, highlight, openModal) {
         '</button></div>' +
         '<div class="modalBody"><p>Each vertex represents a binary operation shape. An edge changes one choice. It says nothing about superclass constraints or laws.</p>' +
         '<h3>Comparing edges</h3><p>Choose a line or use Edges to reach any of the 32 comparisons, including codomain tensor changes in Single cube. Overlapping wires open a shorter list. Use Tab and Enter or Space. A comparison stays open even when its endpoints stop being neighbours.</p>' +
-        '<h3>Camera</h3><p>Drag the cube or its orientation indicator to rotate both. Scroll or pinch over either to zoom. Choose an axis end to face it. Double-click or Reset to return home. With the cube or an endpoint focused use arrows to orbit, brackets to roll, + or − to zoom and 0 to reset. The six coloured labels align the view with the corresponding choices.</p>' +
+        '<h3>Camera</h3><p>Drag the cube or its orientation indicator to rotate both. Scroll or pinch over either to zoom. Choose an axis end to face it. Double-click or Reset to return home. With the cube or an endpoint focused use arrows to orbit, brackets to roll, + or − to zoom and 0 to reset. The six labels align the view with the corresponding choices.</p>' +
         '<h3>Reading the controls</h3><p>Read the domain and codomain down the two columns. Operational lets you select variance and direction below the table. Categorical lets you select the two orientations in the top row. The other pair is calculated for you. Both modes let you choose the two tensors. Domain chooses the tensor inside F. Codomain chooses the tensor between F a and F b. The symbols × and + stand for a pair and Either.</p>' +
         '<p>Matching orientations give a covariant F⁺. Opposite orientations give a contravariant F⁻. Choosing Dual in the codomain reverses the arrow, from lax to oplax.</p>' +
         '<h3>Reading the names</h3><p>Apply and Alt are covariant. Divise and Decide are contravariant. The second in each pair uses a sum inside F. Sum as a prefix selects a sum outside F. Un reverses the arrow and implies no inverse, section or retraction laws. Only the four unprefixed names refer to existing classes here.</p>' +
-        '<h3>Two coordinate systems</h3><p>Operational keeps variance fixed when you reverse the arrow. Categorical keeps domain orientation fixed instead. Switching modes keeps each operation in place. In Categorical, the blue edges run diagonally because changing codomain orientation also changes variance. Read the green domain labels on the Codomain Id face. On the Dual face the domain values run the other way. Dashed edges switch the codomain tensor. In Single cube, change that tensor to turn the cube inside out.</p></div>',
+        '<h3>Two coordinate systems</h3><p>Operational keeps variance fixed when you reverse the arrow. Categorical keeps domain orientation fixed instead. Switching modes keeps each operation in place. In Categorical, the codomain orientation edges run diagonally because changing codomain orientation also changes variance. Read the domain orientation labels on the Codomain Id face. On the Dual face the domain values run the other way. Dashed edges switch the codomain tensor. In Single cube, change that tensor to turn the cube inside out.</p></div>',
     )
 
   return function show(next, animate) {
@@ -324,7 +322,6 @@ export function setupOperations(update, icon, highlight, openModal) {
     })
     camera.legend(chart.axes, charts[otherChart(system)].axes)
     projection = next.projection
-    $('operations').dataset.currentLayer = point.codomain.tensor
     for (const button of controls) {
       const dim = chart.axes[Number(button.dataset.axis)]
       button.setAttribute('aria-pressed', dim.value(point) === button.dataset.value)

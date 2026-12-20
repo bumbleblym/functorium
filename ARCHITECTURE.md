@@ -100,9 +100,9 @@ Both charts use the same physical corner assignment from the Operational
 coordinates. The camera rotates this embedding freely. Changing charts
 changes adjacency and labels while preserving the pose and every corner.
 The eight connections for direction or codomain orientation crossfade.
-In Categorical, the blue edges cross the faces diagonally because changing
+In Categorical, the codomain orientation edges cross the faces diagonally because changing
 codomain orientation alone changes both direction and variance. The
-green domain labels use the Codomain Id face as their reference. On the
+domain orientation labels use the Codomain Id face as their reference. On the
 Dual face the sign of domain orientation relative to variance reverses.
 A wire crossing creates no new vertex. Picking, comparisons and pulses
 use endpoint identities from the active chart.

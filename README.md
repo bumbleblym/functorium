@@ -50,7 +50,7 @@ Press **Notation** or `?` for the key. Copy the URL to share a selection.
 
 In Operational, change Direction from Lax to Oplax at Apply to reach [Unapply](https://bumbleblym.github.io/functorium/#operations=dual-product.dual-product).
 In Categorical the same move requires changing both orientations.
-Switching modes keeps the camera and all corners in place. The blue
+Switching modes keeps the camera and all corners in place. The direction
 connections change. For example, in Categorical, Apply connects to
 Undivise across a face diagonal because reversing the codomain alone
 also changes variance. When wires cross, click the crossing to choose
@@ -60,10 +60,10 @@ either round-trip law. The twelve prefixed names are proposed terminology.
 
 Drag the cube or the orientation indicator in the upper right with a mouse
 or one finger. Both rotate together. Scroll or pinch over either to zoom.
-Orbiting keeps the scale fixed. Select a coloured endpoint or its name to
-look along that axis. Red marks Product and Sum. In Operational, green
-shows variance and blue shows direction. In Categorical they show the
-domain and codomain orientations. Read the green labels on the Codomain Id
+Orbiting keeps the scale fixed. Select an endpoint or its name to
+look along that axis. Line brightness and weight indicate depth.
+The accent marks selections and interactions. In Categorical,
+read the domain orientation labels on the Codomain Id
 face. On the Dual face, the two domain values run in the opposite direction.
 Use the codomain tensor setting for W.
 Double-click either view or use **Reset** to return home. With focus on
@@ -89,7 +89,7 @@ direction applies to both maps. Names such as `one`, `zero`, `unone` and
 `unzero` describe these structural maps. They need not coincide verbatim
 with the polymorphic methods of a Haskell class.
 
-In either chart, colored pulses traverse all shortest paths in simultaneous
+In either chart, pulses traverse all shortest paths in simultaneous
 waves. Camera movement reprojects them. The light visualizes coordinate
 changes and makes no claim about which structures imply others.
 
