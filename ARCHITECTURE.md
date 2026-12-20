@@ -65,20 +65,12 @@ wheel and keyboard handlers. Each input updates one camera pose and
 renders both views in the same event. A drag starting on a name or tip
 captures the pointer and suppresses the click that would align the camera.
 
-The orientation indicator projects the three basis vectors with the
-cube's quaternion on every camera frame. The stems and tips rotate with the three
-physical directions, including foreshortening. The names of both charts
-share a measured footprint at each endpoint. A chart switch relabels
-those endpoints without restarting camera movement or exchanging signs. Only text
-moves for collision avoidance. Each name follows its own signed tip across
-vertical and end-on views. Opposite names travel together along paths
-checked for collisions between frames. Reduced motion skips these
-detours. The three thin axes in the bottom-left compass have six
-transparent hit targets. When two ends coincide the foreground target
-shrinks, leaving an outer hit area for the other end. Both names
-remain independently clickable and keyboard accessible. The active
-chart supplies the names. The codomain tensor remains a separate setting
-in the inspector.
+The compass projects all six signed basis vectors with the cube's
+quaternion. Each alignment control sits on the projected tip. Its text
+is a separate hit target. Looking straight down an axis leaves a small
+central target for the near end and a ring for the far end. All six
+remain keyboard accessible. Changing charts remeasures the names while
+keeping the tips and camera fixed.
 
 For a single-cube eversion, [space.js](web/space.js) locks the pair of
 faces most nearly perpendicular to the viewing direction. The signed
@@ -92,26 +84,28 @@ same curve. A new selection starts from the current parameter.
 
 The renderer binds the selected layer's names and comparisons to the
 same eight buttons and twelve wires at the start of the change. Edge
-hit areas, lights and label leaders use those projected corner positions.
+hit areas and pulses use those projected corner positions.
 Stroke weight and contrast convey depth. The nested overview retains
 two independently selectable sets of corners. An SVG dot with a wide
 transparent stroke and a plain HTML button share one operation, one hover
 state and one keyboard stop. When hit areas overlap, pointer input picks
-the closest visible centre. Text keeps its own target outside the dot
-itself, so coincident corners remain independently selectable.
+the closest visible centre. Tab reaches each operation even when two
+names or dots coincide.
 
-[labels.js](web/labels.js) places each measured name on the outward ray
-through its dot. It scores nearby alternatives against dots, wires, other
-names and the last offset in stable slot order. Blocked moves use a small
-weighted grid to steer around obstacles. Corrections after each step
-limit travel relative to the dot and separate text boxes. A short glide
-can finish after input stops. With reduced motion the renderer uses the
-target directly. Depth and selection never reorder the labels.
+[labels.js](web/labels.js) positions compass and cube text in the same
+render pass. For a projected point P, centre C and distance r, take
+u = (P − C) / r. The label centre is P + (uₓ (9 + width/2),
+uᵧ (9 + height/2)) in CSS pixels. Below six pixels the denominator is
+3 + r²/12. It matches r in value and slope at six and gives zero offset
+at the centre. The renderer measures intrinsic text dimensions before
+applying transforms. No prior frame, neighbour or depth ordering enters
+the position calculation.
 
-When space is tight a thin leader connects displaced text to its anchor.
-An SVG mask clears wires beneath text without a label background. The
-unmasked edge hit paths, pulses and dots all use the original projected
-coordinates.
+Smoothstep curves fade names by signed camera depth and projected
+distance, normalized to each cube or compass radius. A selected name
+retains contrast. Hover and keyboard focus reveal individual names.
+An SVG mask attenuates wires under text. Crossings may overlap, so the
+camera can move or reverse without text detours or delayed motion.
 
 Both charts use the same physical corner assignment from the Operational
 coordinates. The camera rotates this embedding freely. Changing charts

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
-import { align, rotate, interpolate, resetPose, compass, labelPath } from '../dist/camera.js'
-import { placeLabels } from '../dist/labels.js'
+import { align, rotate, interpolate, resetPose } from '../dist/camera.js'
+import { labelPosition, labelOpacity } from '../dist/labels.js'
 import { projectSpace, layout, charts, viewportRadius, viewingAxis } from '../dist/space.js'
 for (const i of [0, 1, 2])
   for (const sign of [-1, 1]) {
@@ -29,17 +29,6 @@ for (const i of [0, 1, 2])
         const other = back.find((v) => v.op === flip(p.op, 3))
         assert(Math.hypot(p.x - other.x, p.y - other.y) < 1e-9)
       }
-      const labels = projectSpace(0, 1, q).map(({ x, y, depth }) => ({
-        px: 150 + x * 105,
-        py: 153 + y * 129,
-        depth,
-        width: 75,
-        height: 25,
-        opacity: 1,
-      }))
-      placeLabels(labels, 300, 306)
-      for (const [k, a] of labels.entries())
-        for (const b of labels.slice(k + 1)) assert(Math.abs(a.x - b.x) >= 75 || Math.abs(a.y - b.y) >= 25)
     }
   }
 
@@ -118,120 +107,98 @@ for (const pose of poses) {
 }
 console.log('Fixed projection and single-cube face crossing checked for both charts and 31 camera poses')
 
-// Sample each leg of every label move, including a full revolution
-// about each camera axis. The projected dots themselves never move
-// independently of the signed basis vectors.
-for (const widths of [
-  [57, 84, 41],
-  [57, 80, 92],
+// The softened normal and its derivative agree with the unit vector at
+// r=6. Check horizontal, vertical and diagonal approaches from both sides.
+assert.deepEqual(labelPosition(5, 8, 5, 8, 80, 14), { x: 5, y: 8 })
+assert.deepEqual(labelPosition(3, 4, 0, 0, 22, 12, 4), {
+  x: 3 + 45 / (3 + 25 / 12),
+  y: 4 + 40 / (3 + 25 / 12),
+})
+assert.deepEqual(labelPosition(30, 40, 0, 0, 22, 12, 4), { x: 39, y: 48 })
+for (const [dx, dy] of [
+  [1, 0],
+  [0, 1],
+  [0.6, 0.8],
 ]) {
-  const orbit = []
-  for (let i = 0; i < 3; i++)
-    for (let j = 0; j <= 120; j++) {
-      const a = (j * Math.PI) / 120
-      orbit.push([Math.cos(a), ...[0, 1, 2].map((k) => (k === i ? Math.sin(a) : 0))])
-    }
-  let last = []
-  for (const q of [...poses, ...orbit]) {
-    const tips = compass(q, last, 28, widths)
-    for (const [i, p] of tips.entries()) {
-      const axis = rotate(
-        q,
-        [0, 1, 2].map((k) => +(i === k)),
-      )
-      assert.deepEqual([p.x, p.y, p.z], axis)
-    }
-    if (!last.length) last = tips
-    for (const stop of labelPath(tips, last, 134)) {
-      for (let t = 0; t <= 16; t++) {
-        const labels = []
-        for (const [i, a] of stop.entries()) {
-          const b = last[i]
-          const x = b.labelX + ((a.labelX - b.labelX) * t) / 16
-          const y = b.labelY + ((a.labelY - b.labelY) * t) / 16
-          for (const sign of [-1, 1]) labels.push({ x: x * sign, y: y * sign, w: widths[i] })
-        }
-        for (const [i, a] of labels.entries()) {
-          assert(Math.abs(a.x) + a.w / 2 <= 134 && Math.abs(a.y) <= 44)
-          for (const b of labels.slice(i + 1))
-            assert(
-              Math.abs(a.x - b.x) >= (a.w + b.w) / 2 || Math.abs(a.y - b.y) >= 20.99,
-              'Labels collide in motion',
-            )
-        }
-      }
-      last = stop
+  for (const d of [-6, 0, 6]) {
+    const sample = (r) => labelPosition(dx * r, dy * r, 0, 0, 90, 16)
+    const before = sample(d - 1e-5),
+      after = sample(d + 1e-5)
+    assert(Math.hypot(before.x - after.x, before.y - after.y) < 0.0004)
+  }
+}
+for (const floor of [0.4, 0.64]) {
+  assert.equal(labelOpacity(0, 1, floor), 0)
+  assert.equal(labelOpacity(1, 1, floor), 1)
+  assert(labelOpacity(1, -1, floor) < labelOpacity(1, 1, floor))
+  for (let i = 1; i <= 1000; i++) {
+    const d = i / 1000
+    for (const f of [(r) => labelOpacity(r, 0, floor), (r) => labelOpacity(0.7, r * 2 - 1, floor)]) {
+      const change = f(d) - f(d - 0.001)
+      assert(change >= -1e-12 && change < 0.006)
     }
   }
 }
 
-// In open space, the anchor is the ray from the drawing centre through
-// the vertex. Leave eight pixels between its dot centre and the text.
-const isolated = { px: 300, py: 150, opacity: 1, width: 60, height: 16 }
-placeLabels([isolated], 400, 200)
-assert.deepEqual([isolated.x, isolated.y], [332, 166])
-
-// Exercise actual motion through end-on views and changes in depth order,
-// with the same collision geometry that a browser supplies to the solver.
-const principal = [
+// Reproject the same samples in reverse order. The derivative of the
+// regularized direction has norm at most 1/3, bounding the movement of
+// any point even through the exact centre of the view.
+function measure(pose, nested, angle) {
+  const points = projectSpace(angle, nested, pose)
+    .filter((p) => p.opacity)
+    .map(({ x, y, op, depth, scale }) => [
+      x * 180,
+      y * 180,
+      op.className.length * 8,
+      17,
+      depth / (Math.sqrt(3) * scale),
+      180 * scale,
+    ])
+  for (let i = 0; i < 3; i++)
+    for (const sign of [-1, 1]) {
+      const [x, y, z] = rotate(
+        pose,
+        [0, 1, 2].map((k) => (k === i ? sign : 0)),
+      )
+      points.push([x * 30, y * 30, [45, 78, 32][i], 16, z, 30])
+    }
+  return points.map(([px, py, w, h, z, radius]) => {
+    const { x, y } = labelPosition(px, py, 0, 0, w, h)
+    const opacity = labelOpacity(Math.hypot(px, py) / radius, z)
+    assert(Math.abs(x - px) <= 9 + w / 2 + 1e-9 && Math.abs(y - py) <= 9 + h / 2 + 1e-9)
+    assert((x - px) * px >= 0 && (y - py) * py >= 0)
+    assert(opacity >= 0 && opacity <= 1)
+    return { px, py, x, y, opacity }
+  })
+}
+for (const axis of [
   [1, 0, 0],
   [0, 1, 0],
   [0, 0, 1],
-]
-const diagonal = [[-3, 1, 1]]
-for (const [w, h, advance, height, axes, chart] of [
-  [300, 260, 7.22, 15, principal, charts.operational],
-  [900, 590, 8.43, 18, principal, charts.operational],
-  // Oblique views through the inner cube can bring a stack of names
-  // across an entire face at once, particularly with diagonal wires.
-  [300, 250, 7.22, 15, diagonal, charts.categorical],
-  [370, 270, 7.22, 15, diagonal, charts.categorical],
+  [-3, 1, 1],
 ]) {
-  const radius = viewportRadius(w, h, 1)
   for (const nested of [0, 1])
-    for (const axis of axes) {
-      let last = new Map()
-      for (let degree = 0; degree <= 360; degree++) {
-        const a = (degree * Math.PI) / 360
-        const pose = [Math.cos(a), ...axis.map((k) => (Math.sin(a) * k) / Math.hypot(...axis))]
-        const points = projectSpace(0, nested, pose).filter((p) => p.opacity)
-        const segments = []
-        const byOp = new Map()
-        for (const p of points) {
-          Object.assign(p, {
-            button: p.op,
-            px: w / 2 + p.x * radius,
-            py: h / 2 + p.y * radius,
-            width: Math.round(p.op.className.length * advance),
-            height,
-          })
-          byOp.set(p.op, p)
-        }
-        for (const { a, b } of chart.edges) {
-          const u = byOp.get(a),
-            v = byOp.get(b)
-          if (u && v) segments.push({ x1: u.px, y1: u.py, x2: v.px, y2: v.py })
-        }
-        placeLabels(points, w, h, last, segments)
-        for (const [i, p] of points.entries()) {
-          const q = last.get(p.op)
-          if (q)
-            assert(
-              Math.hypot(p.x - q.x, p.y - q.y) <= Math.hypot(p.px - q.px, p.py - q.py) + 8.001,
-              'Label jumped',
-            )
-          assert(
-            Math.abs(p.x - w / 2) + p.width / 2 <= w / 2 && Math.abs(p.y - h / 2) + height / 2 <= h / 2,
-            'Label clipped',
-          )
-          for (const other of points.slice(i + 1))
-            assert(
-              Math.abs(p.x - other.x) >= (p.width + other.width) / 2 || Math.abs(p.y - other.y) >= height,
-              'Overlapping operation names',
-            )
-        }
-        last = byOp
+    for (const angle of [0, Math.PI]) {
+      const history = []
+      const at = (step) => {
+        const a = (step * Math.PI) / 360
+        return measure(
+          [Math.cos(a), ...axis.map((k) => (k * Math.sin(a)) / Math.hypot(...axis))],
+          nested,
+          angle,
+        )
       }
+      for (let step = 0; step <= 360; step++) {
+        const frame = at(step)
+        if (step)
+          frame.forEach((p, i) => {
+            const q = history[step - 1][i]
+            assert(Math.hypot(p.x - q.x, p.y - q.y) <= 20 * Math.hypot(p.px - q.px, p.py - q.py) + 1e-9)
+            assert(Math.abs(p.opacity - q.opacity) < 0.1)
+          })
+        history.push(frame)
+      }
+      for (let step = 360; step >= 0; step--) assert.deepEqual(at(step), history[step])
     }
 }
-console.log('Radial placement, travel and name clearance checked over sixteen full rotations')
+console.log('Continuous radial placement, fading and reversal checked over 16 full turns')

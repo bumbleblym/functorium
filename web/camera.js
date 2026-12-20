@@ -1,3 +1,5 @@
+import { labelPosition, labelOpacity, textSize } from './labels.js'
+
 // Unit quaternions in scalar-first order. Camera axes are right, down, toward the viewer.
 const normalize = (q) => {
   const norm = Math.hypot(...q)
@@ -30,171 +32,6 @@ export function interpolate(a, b, t) {
 
 const clamp = (n, lo, hi) => Math.max(lo, Math.min(n, hi))
 
-// The same basis vectors as the cube, with antipodal tips. Text follows
-// the projected vector continuously, even as it crosses the vertical.
-export function compass(pose, previous, radius, widths) {
-  const axes = [0, 1, 2].map((i) => {
-    const [x, y, z] = rotate(
-      pose,
-      [0, 1, 2].map((j) => +(i === j)),
-    )
-    const width = widths[i]
-    const length = Math.max(0.4, Math.hypot(x, y))
-    const tx = ((radius + 11 + width / 2) * x) / length
-    const ty = ((radius + 16) * y) / length
-    return { x, y, z, width, tx, ty }
-  })
-  for (const a of axes) {
-    a.overlap =
-      Math.hypot(a.x, a.y) * radius < 5 ||
-      axes.some(
-        (b) =>
-          a !== b &&
-          Math.min(Math.hypot(a.x - b.x, a.y - b.y), Math.hypot(a.x + b.x, a.y + b.y)) * radius < 10,
-      )
-  }
-  // The closest legal position lies on a label or hub boundary. Solve
-  // opposite labels together. The two outer columns always have space
-  // for three names. Keep their previous positions as a weak preference.
-  const placed = []
-  for (const [i, p] of axes.entries()) {
-    const edge = radius + 10 + p.width / 2,
-      limit = radius + 16
-    const bounds = [{ x: 0, y: 0, w: edge, h: radius + 13 }]
-    for (const b of placed)
-      for (const sign of [-1, 1])
-        bounds.push({ x: b.labelX * sign, y: b.labelY * sign, w: (b.width + p.width) / 2 + 6, h: 22 })
-    let cost = Infinity
-    const last = previous[i]
-    for (const x of [p.tx, ...bounds.flatMap((b) => [b.x - b.w, b.x + b.w])]) {
-      if (Math.abs(x) > edge + 2) continue
-      for (const y of [p.ty, limit, -limit, ...bounds.flatMap((b) => [b.y - b.h, b.y + b.h])]) {
-        if (
-          Math.abs(y) > limit ||
-          bounds.some((b) => Math.abs(x - b.x) < b.w - 0.001 && Math.abs(y - b.y) < b.h - 0.001)
-        )
-          continue
-        const score =
-          (x - p.tx) ** 2 +
-          (y - p.ty) ** 2 +
-          (last ? 0.18 * ((x - last.labelX) ** 2 + (y - last.labelY) ** 2) : 0)
-        if (score < cost) {
-          cost = score
-          p.labelX = x
-          p.labelY = y
-        }
-      }
-    }
-    if (!isFinite(cost)) {
-      // A vertical pair can block both outer columns at once. Stack
-      // the remaining pair and its neighbours along their current side.
-      const group = axes.map((a, j) => ({ a, dir: Math.sign(a.tx || previous[j]?.labelX || 1) }))
-      group.sort((a, b) => a.dir * a.a.ty - b.dir * b.a.ty)
-      group.forEach(({ a, dir }, k) => {
-        a.labelX = dir * (radius + 10 + a.width / 2)
-        a.labelY = dir * (k - 1) * 26
-      })
-      break
-    }
-    placed.push(p)
-  }
-  return axes
-}
-
-// A label can cross the vertical or pass another axis. Check swept
-// rectangles so the whole route is safe, including between paint frames.
-const gap = 21
-function crosses(x, y, u, v, w, h) {
-  // Time interval in [0,1] inside each slab of the forbidden rectangle.
-  if (Math.min(x, u) >= w || Math.max(x, u) <= -w || Math.min(y, v) >= h || Math.max(y, v) <= -h) return false
-  if (x === u || y === v) return true
-  const a = (-w - x) / (u - x),
-    b = (w - x) / (u - x),
-    c = (-h - y) / (v - y),
-    d = (h - y) / (v - y)
-  return Math.max(Math.min(a, b), Math.min(c, d), 0) < Math.min(Math.max(a, b), Math.max(c, d), 1)
-}
-function clear(from, to, widths) {
-  for (let i = 0; i < 3; i++) {
-    const a = from[i],
-      b = to[i]
-    if (crosses(a.labelX, a.labelY, b.labelX, b.labelY, widths[i] / 2 + 1, gap / 2)) return false
-    for (let j = 0; j < i; j++)
-      for (const s of [-1, 1]) {
-        const p = from[j],
-          q = to[j]
-        if (
-          crosses(
-            a.labelX - s * p.labelX,
-            a.labelY - s * p.labelY,
-            b.labelX - s * q.labelX,
-            b.labelY - s * q.labelY,
-            (widths[i] + widths[j]) / 2 + 1,
-            gap,
-          )
-        )
-          return false
-      }
-  }
-  return true
-}
-function labelDistance(a, b) {
-  let length = 0
-  for (let i = 0; i < 3; i++)
-    length = Math.max(length, Math.hypot(a[i].labelX - b[i].labelX, a[i].labelY - b[i].labelY))
-  return length
-}
-
-let lattice
-// A small set of clear waypoints for crossings. Cache by measured text
-// width so the common case of a direct move needs no search or reflow.
-function waypoints(widths, half) {
-  const key = widths.join() + ':' + half
-  if (lattice?.key === key) return lattice.states
-  const states = []
-  const spots = widths.map((width) => {
-    const edge = half - width / 2 - 2
-    const result = []
-    for (const labelX of [-edge, 0, edge])
-      for (const labelY of [-44, -22, 0, 22, 44]) if (labelX || labelY) result.push({ labelX, labelY })
-    return result
-  })
-  for (const a of spots[0])
-    for (const b of spots[1])
-      for (const c of spots[2]) {
-        const state = [a, b, c]
-        if (clear(state, state, widths)) states.push(state)
-      }
-  lattice = { key, states }
-  return states
-}
-export function labelPath(axes, previous, half) {
-  const widths = axes.map((p) => p.width)
-  if (clear(previous, axes, widths)) return [axes]
-  const pool = waypoints(widths, half)
-  // Prefer a short detour and test the direct route again at every
-  // waypoint. During a drag we always restart at the rendered positions.
-  const seen = new Set()
-  const queue = [{ state: previous, route: [], cost: 0 }]
-  while (queue.length) {
-    const { state, route } = queue.pop()
-    if (clear(state, axes, widths)) return [...route, axes]
-    for (const p of pool)
-      if (!seen.has(p) && clear(state, p, widths)) {
-        seen.add(p)
-        queue.push({
-          state: p,
-          route: [...route, p],
-          cost: labelDistance(p, axes) + 0.5 * labelDistance(p, state),
-        })
-      }
-    queue.sort((a, b) => b.cost - a.cost)
-  }
-  // If custom fonts exhaust the clearance, still interpolate to the
-  // final, non-overlapping positions.
-  return [axes]
-}
-
 export function setupCamera(drawing, paint, reduced) {
   const $ = (id) => document.getElementById(id)
   const camera = { pose: resetPose, zoom: 1 }
@@ -216,67 +53,31 @@ export function setupCamera(drawing, paint, reduced) {
       gizmo.append(button)
       tips.push({ button, shaft, tip, label, i, sign })
     }
-  let axes = [],
-    positions = [],
-    labelFrame = 0
-  let paths
-  function placeNames() {
-    if (reduced.matches) paths = [axes]
-    const goal = paths[0]
-    const step = !positions.length || reduced.matches ? 1 : Math.min(1, 9 / labelDistance(positions, goal))
-    if (step === 1) positions = paths.shift()
-    else
-      positions = positions.map((p, i) => ({
-        labelX: p.labelX + step * (goal[i].labelX - p.labelX),
-        labelY: p.labelY + step * (goal[i].labelY - p.labelY),
-      }))
-    renderTips()
-    labelFrame = paths.length ? requestAnimationFrame(placeNames) : 0
-  }
-  function renderTips() {
-    for (const { button, tip, i, sign, label } of tips) {
-      const a = axes[i],
-        p = positions[i]
-      const lx = sign * p.labelX,
-        ly = sign * p.labelY
-      const x = sign * a.x * radius,
-        y = sign * a.y * radius
-      button.style.transform = 'translate(' + lx + 'px,' + ly + 'px) translate(-50%,-50%)'
-      // Within the footprint shared by both charts, align shorter names
-      // towards the stem. Slide through centre as the axis turns vertical.
-      const inset = (button.offsetWidth - label.offsetWidth) / 2
-      label.style.transform = 'translateX(' + inset * clamp((x - lx) / radius, -1, 1) + 'px)'
-      tip.style.transform = 'translate(' + (x - lx) + 'px,' + (y - ly) + 'px)'
-    }
-  }
-  let radius
   function orient() {
-    if (!gizmo.clientWidth) {
-      cancelAnimationFrame(labelFrame)
-      positions = []
-      return
-    }
-    const nextRadius = Math.max(26, gizmo.clientHeight / 2 - 29)
-    if (radius !== nextRadius) positions = []
-    radius = nextRadius
-    const widths = [0, 1, 2].map((i) =>
-      Math.max(tips[2 * i].button.offsetWidth, tips[2 * i + 1].button.offsetWidth),
-    )
-    axes = compass(camera.pose, axes, radius, widths)
-    for (const { button, shaft, i, sign } of tips) {
-      const a = axes[i]
-      const x = sign * a.x * radius,
-        y = sign * a.y * radius,
-        z = sign * a.z
+    if (!gizmo.clientWidth) return
+    const radius = Math.max(26, gizmo.clientHeight / 2 - 29)
+    const sizes = tips.map(({ label }) => textSize(label))
+    for (const [index, { button, shaft, label, i, sign }] of tips.entries()) {
+      const [u, v, z] = rotate(
+        camera.pose,
+        [0, 1, 2].map((j) => (i === j ? sign : 0)),
+      )
+      const x = u * radius,
+        y = v * radius
+      const { width, height } = sizes[index]
+      const name = labelPosition(x, y, 0, 0, width, height)
+      const visibility = labelOpacity(Math.hypot(u, v), z, 0.64)
       shaft.style.transform = 'rotate(' + Math.atan2(y, x) + 'rad) scaleX(' + Math.hypot(x, y) + ')'
       shaft.style.opacity = 0.78 + 0.2 * z
+      button.style.transform = 'translate(' + x + 'px,' + y + 'px) translate(-50%,-50%)'
+      label.style.transform = 'translate(' + (name.x - x) + 'px,' + (name.y - y) + 'px) translate(-50%,-50%)'
+      button.style.setProperty('--visibility', visibility)
       button.style.zIndex = Math.round(10 + z * 8)
-      button.classList.toggle('back', z < -0.08)
-      button.classList.toggle('overlap', a.overlap)
+      // The invisible tip remains clickable when its name fades. At
+      // alignment, leave a ring of the back target around the front one.
+      button.classList.toggle('endOn', Math.hypot(x, y) < 5)
+      button.classList.toggle('front', z > 0)
     }
-    paths = positions.length && !reduced.matches ? labelPath(axes, positions, gizmo.clientWidth / 2) : [axes]
-    cancelAnimationFrame(labelFrame)
-    placeNames()
     drawing.dataset.zoom = camera.zoom.toFixed(4)
     drawing.dataset.pose = camera.pose.map((n) => n.toFixed(5)).join()
   }
@@ -288,19 +89,15 @@ export function setupCamera(drawing, paint, reduced) {
     const value = choices[sign < 0 ? 0 : 1]
     return label.endsWith(' orientation') ? label.split(' ')[0] + ' ' + value : value
   }
-  camera.legend = (dimensions, alternate) => {
+  camera.legend = (dimensions) => {
     for (const { button, label, i, sign } of tips) {
       const { label: name, choices } = dimensions[i]
       label.textContent = tipName(dimensions[i], sign)
-      // Reserve room for either name. Relabelling must never reorient the
-      // camera or restart an in-flight drag or collision-avoidance path.
-      button.dataset.alternate = tipName(alternate[i], sign)
       const face = name === 'Domain orientation' ? ' on the Codomain Id face' : ''
       button.title = name + ' · ' + choices[sign < 0 ? 0 : 1] + face
       button.setAttribute('aria-label', 'Align with ' + button.title)
     }
-    if (positions.length) renderTips()
-    else orient()
+    orient()
   }
   let animation = 0
   function ease(end, zoom = camera.zoom) {

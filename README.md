@@ -58,10 +58,10 @@ between them.
 The Sum prefix chooses the outer sum. Un reverses an arrow without imposing
 either round-trip law. The twelve prefixed names are proposed terminology.
 
-Select an operation by its dot or its monospace name. When several dots
-line up, use the separate names to pick the one you want. Names glide
-out of each other's way as you rotate. A fine line connects a displaced
-name to its dot. Keyboard focus moves to each operation once.
+Select an operation by its dot or its monospace name. Names follow the
+projected corners and compass tips directly. They fade with depth and
+as they approach the centre. Names can overlap when you look along an
+axis. Rotate a little to separate them or use Tab to focus each one.
 
 Drag the cube or the compass at the bottom left with a mouse
 or one finger. Both rotate together. Scroll or pinch over either to zoom.
@@ -215,7 +215,7 @@ python3 test/browser.py google-chrome
 Replace `google-chrome` with the local browser executable if needed. The test
 opens a temporary copy of the development build on loopback. It exercises
 the rendered UI at 1440×900, 1024×768, 660×850, 390×844 and 320×620. It checks
-selector synchronization, both cube views, label spacing, search, forms,
+selector synchronization, both cube views, radial labels and fading, search, forms,
 filtering, focus, comparison and viewport stability. The test harness
 is excluded from the published site.
 

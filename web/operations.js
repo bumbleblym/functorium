@@ -2,7 +2,7 @@ import { setupEdges } from './edges.js'
 import { renderStudy, studyFor } from './study.js'
 import { makeLights } from './light.js'
 import { setupCamera } from './camera.js'
-import { placeLabels } from './labels.js'
+import { labelPosition, labelOpacity, smoothstep, textSize } from './labels.js'
 import {
   charts,
   otherChart,
@@ -85,16 +85,13 @@ export function setupOperations(update, icon, highlight, openModal) {
   const marks = new Map()
   const nodes = new Map()
   const slots = vertices.map((key) => {
-    const leader = element('path')
-    leader.classList.add('leader')
-    ink.append(leader)
     const clearance = element('rect')
     mask.append(clearance)
     const dot = element('circle')
     dot.setAttribute('aria-hidden', 'true')
     const button = document.createElement('button')
     $('vertices').append(button)
-    return { key, leader, dot, button, clearance }
+    return { key, dot, button, clearance }
   })
 
   // Dot strokes and label padding can overlap on the inner cube. Use the
@@ -223,114 +220,52 @@ export function setupOperations(update, icon, highlight, openModal) {
     $('edgeHint').textContent = change || (hovered ? hovered.signature : 'Each edge changes one setting.')
   }
 
-  const previousLabels = new Map()
-  const glideFrames = 24
-  let settleFrame = 0
-  let size
   function paint() {
-    const w = drawing.clientWidth,
-      h = drawing.clientHeight
+    const { width: w, height: h } = drawing.getBoundingClientRect()
     if (!w || !h || !point) return
-    const radius = viewportRadius(w, h, camera.zoom)
+    const radius = viewportRadius(drawing.clientWidth, drawing.clientHeight, camera.zoom)
     const frame = projectSpace(angle, nested, camera.pose, turnAxis, layout.get(point)[3])
-    for (const v of frame) {
-      const button = nodes.get(v.op)
-      button.hidden = !v.opacity
-    }
+    for (const v of frame) nodes.get(v.op).hidden = !v.opacity
+    // Read all text bounds together, before writing any transforms.
     const projected = new Map()
     for (const v of frame) {
-      const button = nodes.get(v.op)
-      const px = w / 2 + v.x * radius,
-        py = h / 2 + v.y * radius
-      Object.assign(v, {
-        button,
-        selected: v.op === point,
-        px,
-        py,
-        x: px,
-        y: py,
-        width: button.offsetWidth,
-        height: button.offsetHeight,
-      })
+      const { width, height } = v.opacity ? textSize(nodes.get(v.op)) : { width: 0, height: 0 }
+      Object.assign(v, { px: w / 2 + v.x * radius, py: h / 2 + v.y * radius, width, height })
       projected.set(v.op, v)
     }
-    const segments = []
-    for (const { a, b } of wires) {
-      const u = projected.get(a),
-        v = projected.get(b)
-      if (u.opacity && v.opacity) segments.push({ x1: u.px, y1: u.py, x2: v.px, y2: v.py })
-    }
-    const key = w + 'x' + h
-    if (key !== size) previousLabels.clear()
-    size = key
     const chosen = projected.get(point)
     pickable = []
-    for (const { op, px, py, selected, opacity, depth } of frame) {
-      const { dot } = marks.get(op)
-      const covered = !selected && Math.hypot(px - chosen.px, py - chosen.py) < 3
+    for (const p of frame) {
+      const { op, px, py, width, height, depth, opacity, scale } = p
+      const { button, dot, clearance } = marks.get(op)
+      const selected = op === point
+      const { x, y } = labelPosition(px, py, w / 2, h / 2, width, height)
+      const radial = Math.hypot(p.x, p.y) / scale
+      const z = depth / (Math.sqrt(3) * scale)
+      const visibility = labelOpacity(radial, z)
+      const ink = opacity * (selected ? 0.96 + 0.04 * visibility : visibility)
+
+      button.style.transform = 'translate(' + x + 'px,' + y + 'px) translate(-50%,-50%)'
+      button.style.setProperty('--visibility', ink)
+      button.style.zIndex = selected ? 100 : Math.round(20 + z * 16)
+      button.style.pointerEvents = !selected && visibility < 0.04 ? 'none' : 'auto'
+      clearance.setAttribute('x', x - width / 2 - 2)
+      clearance.setAttribute('y', y - height / 2)
+      clearance.setAttribute('width', width + 4)
+      clearance.setAttribute('height', height)
+      clearance.style.opacity = ink
+
+      const separation = Math.hypot(px - chosen.px, py - chosen.py)
+      const exposed = selected ? 1 : smoothstep(2, 6, separation)
       dot.setAttribute('cx', px)
       dot.setAttribute('cy', py)
       dot.setAttribute('r', selected ? 4.25 : 3)
-      dot.style.opacity = covered ? 0 : opacity
-      const interactive = !covered && opacity >= 0.5
+      dot.style.opacity = exposed * opacity
+      const interactive = exposed > 0 && opacity >= 0.5
       dot.style.pointerEvents = interactive ? 'all' : 'none'
-      if (interactive) pickable.push(projected.get(op))
+      if (interactive) pickable.push(p)
       dot.style.setProperty('--depth', depth)
       dot.classList.toggle('selected', selected)
-      marks.get(op).button.style.zIndex = selected ? 100 : 1
-    }
-    function drawNames(remaining) {
-      const pending = placeLabels(frame, w, h, previousLabels, segments, {
-        settle: remaining < glideFrames,
-        immediate: reduced.matches,
-      })
-      previousLabels.clear()
-      for (const p of frame) {
-        const { op, x, y, px, py, opacity, width, height } = p
-        const { button, leader, clearance } = marks.get(op)
-        previousLabels.set(button, { ...p })
-        button.style.transform = 'translate(' + x + 'px,' + y + 'px) translate(-50%,-50%)'
-        button.style.opacity = opacity
-        clearance.setAttribute('x', x - width / 2 - 2)
-        clearance.setAttribute('y', y - height / 2)
-        clearance.setAttribute('width', width + 4)
-        clearance.setAttribute('height', height)
-        clearance.style.opacity = opacity
-        const separation = Math.hypot(
-          Math.max(0, Math.abs(x - px) - width / 2),
-          Math.max(0, Math.abs(y - py) - height / 2),
-        )
-        leader.setAttribute('d', 'M' + px + ',' + py + 'L' + x + ',' + y)
-        leader.style.opacity = opacity * Math.max(0, Math.min(0.65, (separation - 12) / 14))
-      }
-      drawing.classList.toggle('settling', !!pending && remaining > 0)
-      if (pending && remaining > 0) {
-        const next = () => {
-          settleFrame = requestAnimationFrame(() => drawNames(remaining - 1))
-        }
-        // Give the next camera tick a chance to cancel the settling step.
-        if (remaining === glideFrames) settleFrame = requestAnimationFrame(next)
-        else next()
-      }
-    }
-    // Comparing by slot keeps a chart switch, depth change or highlight
-    // from restarting a finished glide. Selection only changes the ink.
-    if (
-      frame.some((p) => {
-        const last = previousLabels.get(p.button)
-        return (
-          !last ||
-          last.op !== p.op ||
-          last.opacity !== p.opacity ||
-          last.px !== p.px ||
-          last.py !== p.py ||
-          last.width !== p.width ||
-          last.height !== p.height
-        )
-      })
-    ) {
-      cancelAnimationFrame(settleFrame)
-      drawNames(glideFrames)
     }
     const oldOpacity = system === 'operational' ? edgeBlend : 1 - edgeBlend
     charts[otherChart(system)].edges
@@ -443,7 +378,7 @@ export function setupOperations(update, icon, highlight, openModal) {
       lines[i].dataset.axis = axis
       lines[i].dataset.dim = axis
     })
-    camera.legend(chart.axes, charts[otherChart(system)].axes)
+    camera.legend(chart.axes)
     projection = next.projection
     for (const button of controls) {
       const dim = chart.axes[Number(button.dataset.axis)]

@@ -117,10 +117,10 @@ export function projectSpace(
     const coords = layout.get(op),
       w = coords[3]
     const xyz = rotate(pose, coords.slice(0, 3))
-    const [x, y, depth] = deform(xyz, coords).map(
-      (v, i) => v * (1 - nested) + xyz[i] * nested * (w < 0 ? 1 : 0.61 / 1.39),
-    )
-    return { op, x: x / Math.sqrt(3), y: y / Math.sqrt(3), depth, opacity: w === active ? 1 : nested }
+    const ratio = w < 0 ? 1 : 0.61 / 1.39
+    const scale = 1 - nested + ratio * nested
+    const [x, y, depth] = deform(xyz, coords).map((v, i) => v * (1 - nested) + xyz[i] * nested * ratio)
+    return { op, scale, x: x / Math.sqrt(3), y: y / Math.sqrt(3), depth, opacity: w === active ? 1 : nested }
   })
 }
 

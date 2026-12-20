@@ -65,16 +65,16 @@ body:has(#operations:not([hidden])) .brand {font-size:var(--op-lg);font-weight:5
 #skeleton line.connecting,#skeleton line.inspected {stroke:var(--accent);stroke-width:2}
 #skeleton .hit {stroke:transparent;stroke-width:22px;cursor:pointer;pointer-events:stroke;fill:none}
 #skeleton .hit:focus-visible {outline:none;stroke:var(--tint)}
-#skeleton .leader {stroke:var(--muted);stroke-width:1;pointer-events:none}
 #skeleton .lights {pointer-events:none}
 #skeleton .lights path {stroke:var(--accent);stroke-width:2.5;stroke-linecap:round}
 #skeleton .lights circle {fill:var(--accent);stroke:none}
 #vertices {pointer-events:none}
 #vertices button {
   pointer-events:auto;position:absolute;left:0;top:0;
-  font:400 var(--op-md)/1.25 var(--mono);
+  font:400 var(--op-md)/1.25 var(--mono);opacity:var(--visibility);
   color:color-mix(in srgb,var(--accent) calc(var(--power,0) * 100%),var(--text));
 }
+#vertices button:is(.active,.paired,:focus-visible) {opacity:1;z-index:101!important}
 #vertices button::before {content:"";position:absolute;inset:-5px -3px}
 #vertices button.active,#vertices button[aria-pressed=true],#vertices button.paired {color:var(--accent)}
 #spaceFoot {grid-area:3/1;align-self:end;margin-left:294px;gap:6px;color:var(--muted);font-size:var(--op-sm)}
@@ -87,23 +87,25 @@ body:has(#operations:not([hidden])) .brand {font-size:var(--op-lg);font-weight:5
   border-radius:4px;white-space:normal;text-align:left;font-family:var(--mono)}
 #edgeList b {font:400 var(--op-xs)/1.4 sans-serif;color:var(--muted)}
 #edgeList button:is(:hover,:focus-visible) {background:var(--hover)}
-/* Three lines. The transparent targets follow their projected ends
-   independently of the text as it glides past neighbouring labels. */
+/* Each control has a text target and a transparent target on its tip. */
 #gizmo {grid-area:3/1;place-self:end start;position:relative;width:288px;height:122px}
 #gizmo i,#gizmo button {position:absolute;top:50%;left:50%}
 #gizmo i {height:1px;width:1px;margin-top:-.5px;transform-origin:left center;background:var(--muted)}
 #gizmo button {
-  display:grid;justify-items:center;height:21px;font-size:var(--op-xs);
+  width:24px;height:24px;font-size:var(--op-xs);pointer-events:none;
   color:var(--muted);background:none
 }
-#gizmo button span:last-child,#gizmo button::after {grid-area:1/1}
-#gizmo button::after {content:attr(data-alternate);visibility:hidden}
-#gizmo button span:first-child {
-  position:absolute;width:24px;height:24px;top:50%;left:50%;margin:-12px;
+#gizmo button span:last-child {
+  position:absolute;width:max-content;left:50%;top:50%;
+  opacity:var(--visibility);pointer-events:auto
 }
+#gizmo button:is(:hover,:focus-visible) span:last-child {opacity:1}
+#gizmo button:focus-visible {z-index:32!important}
+#gizmo button.endOn span:last-child {pointer-events:none}
+#gizmo button span:first-child {position:absolute;inset:0;pointer-events:auto}
 /* A small transparent centre target leaves a second end-on target
    around it. Both names remain separate buttons at every angle. */
-#gizmo button.overlap:not(.back) span:first-child {clip-path:inset(7px)}
+#gizmo button.endOn.front span:first-child {clip-path:inset(7px)}
 @container (max-width:700px) {
   .spaceToolbar .segment .ic {display:none}
   .spaceToolbar .segment button {padding:0 7px}
