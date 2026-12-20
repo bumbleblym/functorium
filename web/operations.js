@@ -202,14 +202,16 @@ export function setupOperations(update, icon, highlight, openModal) {
   function hover(hovered) {
     const target = hovered ?? point
     if (!target) return
-    for (const [op, { dot, button }] of marks) {
+    for (const [op, { dot, button, clearance }] of marks) {
       dot.classList.toggle('active', op === hovered)
+      clearance.classList.toggle('active', op === hovered)
       button.classList.toggle('active', op === hovered)
     }
     let change
     wires.forEach(({ a, b, axis }, i) => {
       const adjacent = a === target || b === target
       const connecting = hovered && adjacent && (a === point || b === point)
+      lines[i].classList.toggle('preview', !!hovered && adjacent)
       lines[i].classList.toggle('adjacent', adjacent)
       lines[i].classList.toggle('connecting', !!connecting)
       if (connecting && target !== point) {
@@ -236,35 +238,36 @@ export function setupOperations(update, icon, highlight, openModal) {
     const chosen = projected.get(point)
     pickable = []
     for (const p of frame) {
-      const { op, px, py, width, height, depth, opacity, scale } = p
+      const { op, px, py, width, height, depth, opacity, scale, emphasis } = p
       const { button, dot, clearance } = marks.get(op)
       const selected = op === point
       const { x, y } = labelPosition(px, py, w / 2, h / 2, width, height)
       const radial = Math.hypot(p.x, p.y) / scale
       const z = depth / (Math.sqrt(3) * scale)
       const visibility = labelOpacity(radial, z)
-      const ink = opacity * (selected ? 0.96 + 0.04 * visibility : visibility)
+      const ink = opacity * (0.2 + 0.8 * emphasis) * (selected ? 0.96 + 0.04 * visibility : visibility)
 
       button.style.transform = 'translate(' + x + 'px,' + y + 'px) translate(-50%,-50%)'
       button.style.setProperty('--visibility', ink)
-      button.style.zIndex = selected ? 100 : Math.round(20 + z * 16)
+      button.style.setProperty('--rank', selected ? 100 : Math.round(20 + z * 16 + 40 * emphasis))
       button.style.pointerEvents = !selected && visibility < 0.04 ? 'none' : 'auto'
       clearance.setAttribute('x', x - width / 2 - 2)
       clearance.setAttribute('y', y - height / 2)
       clearance.setAttribute('width', width + 4)
       clearance.setAttribute('height', height)
-      clearance.style.opacity = ink
+      clearance.style.setProperty('--visibility', ink)
 
       const separation = Math.hypot(px - chosen.px, py - chosen.py)
       const exposed = selected ? 1 : smoothstep(2, 6, separation)
       dot.setAttribute('cx', px)
       dot.setAttribute('cy', py)
       dot.setAttribute('r', selected ? 4.25 : 3)
-      dot.style.opacity = exposed * opacity
+      dot.style.opacity = exposed * opacity * (0.32 + 0.68 * emphasis)
+      dot.style.setProperty('--present', exposed * opacity)
       const interactive = exposed > 0 && opacity >= 0.5
       dot.style.pointerEvents = interactive ? 'all' : 'none'
       if (interactive) pickable.push(p)
-      dot.style.setProperty('--depth', depth)
+      dot.style.setProperty('--depth', depth / scale)
       dot.classList.toggle('selected', selected)
     }
     const oldOpacity = system === 'operational' ? edgeBlend : 1 - edgeBlend
@@ -274,19 +277,20 @@ export function setupOperations(update, icon, highlight, openModal) {
         const u = projected.get(a),
           v = projected.get(b)
         fading[i].setAttribute('d', 'M' + u.px + ',' + u.py + 'L' + v.px + ',' + v.py)
-        fading[i].style.opacity = oldOpacity * Math.min(u.opacity, v.opacity)
+        fading[i].style.opacity = oldOpacity * Math.min(u.opacity, v.opacity) * (0.22 + 0.78 * u.emphasis)
       })
     wires.forEach(({ a, b, axis }, i) => {
       const u = projected.get(a),
         v = projected.get(b),
         line = lines[i]
-      // Keep all twelve strokes opaque. Near edges have stronger contrast.
-      line.style.setProperty('--depth', (u.depth + v.depth) / 2)
+      line.style.setProperty('--depth', (u.depth / u.scale + v.depth / v.scale) / 2)
       line.setAttribute('x1', u.px)
       line.setAttribute('y1', u.py)
       line.setAttribute('x2', v.px)
       line.setAttribute('y2', v.py)
-      line.style.opacity = Math.min(u.opacity, v.opacity) * (axis === 2 ? 1 - oldOpacity : 1)
+      const present = Math.min(u.opacity, v.opacity) * (axis === 2 ? 1 - oldOpacity : 1)
+      line.style.setProperty('--present', present)
+      line.style.opacity = present * (axis === 3 ? 0.28 : 0.22 + 0.78 * u.emphasis)
     })
     edgeView.paint(projected)
     lights.draw(projected, route, waveTime, chart)
@@ -355,6 +359,7 @@ export function setupOperations(update, icon, highlight, openModal) {
         icon('close') +
         '</button></div>' +
         '<div class="modalBody"><p>Each vertex represents a binary operation shape. An edge changes one choice. It says nothing about superclass constraints or laws.</p>' +
+        '<h3>Nested cubes</h3><p>Product is outside and Sum is inside. The selected codomain tensor brings its cube into focus. Hover or tab to a muted operation to see it clearly.</p>' +
         '<h3>Comparing edges</h3><p>Choose a line or use Edges to reach any of the 32 comparisons, including codomain tensor changes in Single cube. Overlapping wires open a shorter list. Use Tab and Enter or Space. A comparison stays open even when its endpoints stop being neighbours.</p>' +
         '<h3>Camera</h3><p>Drag the cube or its orientation indicator to rotate both. Scroll or pinch over either to zoom. Choose an axis end to face it. Double-click or Reset to return home. With the cube or an endpoint focused use arrows to orbit, brackets to roll, + or − to zoom and 0 to reset. The six labels align the view with the corresponding choices.</p>' +
         '<h3>Reading the controls</h3><p>Read the domain and codomain down the two columns. Operational lets you select variance and direction below the table. Categorical lets you select the two orientations in the top row. The other pair is calculated for you. Both modes let you choose the two tensors. Domain chooses the tensor inside F. Codomain chooses the tensor between F a and F b. The symbols × and + stand for a pair and Either.</p>' +

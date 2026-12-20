@@ -86,7 +86,14 @@ The renderer binds the selected layer's names and comparisons to the
 same eight buttons and twelve wires at the start of the change. Edge
 hit areas and pulses use those projected corner positions.
 Stroke weight and contrast convey depth. The nested overview retains
-two independently selectable sets of corners. An SVG dot with a wide
+two independently selectable sets of corners. The Product cube keeps
+the single cube's radius. The Sum cube has 0.32 times that radius.
+In the nested projection the eased turn parameter interpolates contrast
+between the two layers. It leaves their positions and hit targets intact.
+Dashed connectors stay faint. Hover, keyboard focus and comparisons can
+reveal individual operations across layers.
+
+An SVG dot with a wide
 transparent stroke and a plain HTML button share one operation, one hover
 state and one keyboard stop. When hit areas overlap, pointer input picks
 the closest visible centre. Tab reaches each operation even when two

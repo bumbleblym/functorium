@@ -253,10 +253,11 @@ export function setupEdges(svg, lines, marks, update, highlight) {
   function emphasize(pair) {
     pair = pair ?? state?.edge
     if (!state) return
-    for (const [op, { button, dot }] of marks) {
+    for (const [op, { button, dot, clearance }] of marks) {
       const paired = !!pair && (pair.a === op || pair.b === op)
       button.classList.toggle('paired', paired)
       dot.classList.toggle('paired', paired)
+      clearance.classList.toggle('paired', paired)
     }
     edges.forEach(({ pair: p }, i) => lines[i].classList.toggle('inspected', p === pair))
     for (const el of $('selectors').querySelectorAll('[data-dim]'))

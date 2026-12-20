@@ -55,6 +55,11 @@ body:has(#operations:not([hidden])) .brand {font-size:var(--op-lg);font-weight:5
   stroke:transparent;stroke-width:18px;paint-order:stroke fill;cursor:pointer;
 }
 #skeleton circle:is(.active,.selected,.paired) {fill:var(--accent)}
+/* Keep structural visibility distinct from nested-layer contrast. */
+#skeleton mask rect {opacity:var(--visibility,1)}
+#skeleton mask rect:is(.active,.paired) {opacity:1}
+#skeleton circle:is(.active,.paired),
+#skeleton line:is(.connecting,.inspected,.preview:not([data-layer=bridge])) {opacity:var(--present)!important}
 #skeleton line {
   stroke:color-mix(in srgb,var(--text) calc(46% + 13% * var(--depth)),var(--bg));
   stroke-width:calc(1.25px + .28px * var(--depth));
@@ -71,10 +76,10 @@ body:has(#operations:not([hidden])) .brand {font-size:var(--op-lg);font-weight:5
 #vertices {pointer-events:none}
 #vertices button {
   pointer-events:auto;position:absolute;left:0;top:0;
-  font:400 var(--op-md)/1.25 var(--mono);opacity:var(--visibility);
+  font:400 var(--op-md)/1.25 var(--mono);opacity:var(--visibility);z-index:var(--rank);
   color:color-mix(in srgb,var(--accent) calc(var(--power,0) * 100%),var(--text));
 }
-#vertices button:is(.active,.paired,:focus-visible) {opacity:1;z-index:101!important}
+#vertices button:is(.active,.paired,:focus-visible) {opacity:1;z-index:101}
 #vertices button::before {content:"";position:absolute;inset:-5px -3px}
 #vertices button.active,#vertices button[aria-pressed=true],#vertices button.paired {color:var(--accent)}
 #spaceFoot {grid-area:3/1;align-self:end;margin-left:294px;gap:6px;color:var(--muted);font-size:var(--op-sm)}
@@ -110,6 +115,8 @@ body:has(#operations:not([hidden])) .brand {font-size:var(--op-lg);font-weight:5
   .spaceToolbar .segment .ic {display:none}
   .spaceToolbar .segment button {padding:0 7px}
   #vertices button {font-size:var(--op-xs)}
+  /* Inner names are close together. Keep their padding off the next line. */
+  #space:has([data-projection=nested][aria-pressed=true]) #vertices button[data-layer=Sum]::before {inset-block:0}
 }
 @container (max-width:670px) {
   #gizmo {width:268px;height:114px}

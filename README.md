@@ -46,7 +46,9 @@ Press **Notation** or `?` for the key. Copy the URL to share a selection.
   retraces the motion. Reduced motion changes the layer instantly.
 - [Nested cubes](https://bumbleblym.github.io/functorium/#operations=id-product.id-product&projection=nested)
   shows all 16 operations. The outer cube uses Product in the codomain.
-  Each dashed edge connects it to the corresponding corner of the Sum cube.
+  Dashed edges connect its corners to the inner Sum cube. Changing the
+  codomain tensor brings that layer into focus while both cubes stay in
+  place. Hover or tab to a muted operation to reveal its name and edges.
 
 In Operational, change Direction from Lax to Oplax at Apply to reach [Unapply](https://bumbleblym.github.io/functorium/#operations=dual-product.dual-product).
 In Categorical the same move requires changing both orientations.

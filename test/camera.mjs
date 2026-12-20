@@ -107,6 +107,30 @@ for (const pose of poses) {
 }
 console.log('Fixed projection and single-cube face crossing checked for both charts and 31 camera poses')
 
+// Switching the nested focus never moves a corner or drops a hit target.
+for (const pose of poses) {
+  const outer = new Map(
+    projectSpace(0, 0, pose)
+      .filter((p) => p.opacity)
+      .map((p) => [p.op, p]),
+  )
+  for (const t of [0, 0.25, 0.5, 0.75, 1]) {
+    const angle = t * Math.PI
+    assert(projectSpace(angle, 0, pose).every((p) => p.emphasis === 1))
+    const frame = projectSpace(angle, 1, pose)
+    assert.equal(frame.length, 16)
+    for (const p of frame) {
+      const inner = p.op.codomain.tensor === 'Sum'
+      const reference = outer.get(inner ? charts.operational.flip(p.op, 3) : p.op)
+      assert.equal(p.opacity, 1)
+      assert.equal(p.emphasis, inner ? t : 1 - t)
+      assert.equal(p.scale, inner ? 0.32 : 1)
+      for (const field of ['x', 'y', 'depth']) assert(Math.abs(p[field] - reference[field] * p.scale) < 1e-10)
+    }
+  }
+}
+console.log('Nested radius, layer emphasis and stationary corners checked across 31 poses')
+
 // The softened normal and its derivative agree with the unit vector at
 // r=6. Check horizontal, vertical and diagonal approaches from both sides.
 assert.deepEqual(labelPosition(5, 8, 5, 8, 80, 14), { x: 5, y: 8 })

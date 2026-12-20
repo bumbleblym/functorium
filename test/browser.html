@@ -217,8 +217,55 @@
       dot.dispatchEvent(new MouseEvent('mouseleave'))
     }
     const inner = $('#skeleton circle[data-point="id-sum.dual-sum"]')
+    const alpha = (el) => Number(style(el).opacity)
+    function checkLayers(active) {
+      const muted = active === 'Sum' ? 'Product' : 'Sum'
+      for (const el of [...dots(), ...wires(), ...labels()]) {
+        const value = alpha(el)
+        if (el.dataset.layer === active) check(value >= 0.39, 'Visible ' + active + ' layer')
+        else check(value > 0 && value <= 0.33, 'Muted ' + el.dataset.layer)
+      }
+      const dot = dots().find((el) => el.dataset.layer === muted)
+      const name = labels().find((el) => el.dataset.point === dot.dataset.point)
+      const position = centre(name)
+      function revealed() {
+        check(alpha(dot) === 1 && alpha(name) === 1, 'Reveal muted dot and name')
+        check(
+          wires().filter((el) => el.dataset.layer === muted && alpha(el) === 1).length === 3,
+          'Reveal only incident cube edges',
+        )
+        check(
+          centre(name).every((v, i) => v === position[i]),
+          'Stationary preview',
+        )
+      }
+      atCentre(dot, 'mousemove')
+      revealed()
+      dot.dispatchEvent(new MouseEvent('mouseleave'))
+      check(alpha(name) <= 0.21, 'Restore muted name')
+      name.focus({ preventScroll: true })
+      revealed()
+      name.blur()
+      check(alpha(dot) <= 0.33, 'Restore muted dot')
+    }
+    checkLayers('Product')
+    if (width <= 390) {
+      for (const name of labels().filter((el) => el.dataset.layer === 'Sum')) {
+        const [x, y] = centre(name)
+        check(doc.elementFromPoint(x, y) === name, 'Tap inner name at home ' + name.textContent)
+      }
+    }
+    const layerPositions = labels().map((el) => el.style.transform)
     atCentre(inner, 'click')
     check(selected() === inner.dataset.point, 'Pick inner dot inside neighbouring label padding')
+    if (width === 390) {
+      await settle()
+      checkLayers('Sum')
+      check(
+        labels().every((el, i) => el.style.transform === layerPositions[i]),
+        'Stationary layer change',
+      )
+    }
     first.dispatchEvent(new MouseEvent('click'))
     const pose = () => $('#drawing').dataset.pose
     // Squared projected lengths of the twelve outer edges sum to a

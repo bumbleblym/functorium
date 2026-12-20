@@ -105,6 +105,8 @@ function eversion(pose, { axis, sign }, q) {
 // physical embedding for both charts, independent of the camera pose.
 export const layout = charts.operational.coordinates
 
+const innerRatio = 0.32
+
 export function projectSpace(
   angle,
   nested,
@@ -117,10 +119,22 @@ export function projectSpace(
     const coords = layout.get(op),
       w = coords[3]
     const xyz = rotate(pose, coords.slice(0, 3))
-    const ratio = w < 0 ? 1 : 0.61 / 1.39
+    const ratio = w < 0 ? 1 : innerRatio
+    // The same eased parameter turns a single cube and transfers attention
+    // between nested layers. Their geometry and hit testing stay independent.
+    const sum = angle / Math.PI
+    const emphasis = 1 - nested * (w < 0 ? sum : 1 - sum)
     const scale = 1 - nested + ratio * nested
     const [x, y, depth] = deform(xyz, coords).map((v, i) => v * (1 - nested) + xyz[i] * nested * ratio)
-    return { op, scale, x: x / Math.sqrt(3), y: y / Math.sqrt(3), depth, opacity: w === active ? 1 : nested }
+    return {
+      op,
+      scale,
+      emphasis,
+      x: x / Math.sqrt(3),
+      y: y / Math.sqrt(3),
+      depth,
+      opacity: w === active ? 1 : nested,
+    }
   })
 }
 
