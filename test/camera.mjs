@@ -173,17 +173,27 @@ assert.deepEqual([isolated.x, isolated.y], [332, 166])
 
 // Exercise actual motion through end-on views and changes in depth order,
 // with the same collision geometry that a browser supplies to the solver.
-for (const [w, h, advance, height] of [
-  [300, 260, 7.22, 15],
-  [900, 590, 8.43, 18],
+const principal = [
+  [1, 0, 0],
+  [0, 1, 0],
+  [0, 0, 1],
+]
+const diagonal = [[-3, 1, 1]]
+for (const [w, h, advance, height, axes, chart] of [
+  [300, 260, 7.22, 15, principal, charts.operational],
+  [900, 590, 8.43, 18, principal, charts.operational],
+  // Oblique views through the inner cube can bring a stack of names
+  // across an entire face at once, particularly with diagonal wires.
+  [300, 250, 7.22, 15, diagonal, charts.categorical],
+  [370, 270, 7.22, 15, diagonal, charts.categorical],
 ]) {
   const radius = viewportRadius(w, h, 1)
   for (const nested of [0, 1])
-    for (const axis of [0, 1, 2]) {
+    for (const axis of axes) {
       let last = new Map()
       for (let degree = 0; degree <= 360; degree++) {
         const a = (degree * Math.PI) / 360
-        const pose = [Math.cos(a), ...[0, 1, 2].map((k) => (k === axis ? Math.sin(a) : 0))]
+        const pose = [Math.cos(a), ...axis.map((k) => (Math.sin(a) * k) / Math.hypot(...axis))]
         const points = projectSpace(0, nested, pose).filter((p) => p.opacity)
         const segments = []
         const byOp = new Map()
@@ -197,7 +207,7 @@ for (const [w, h, advance, height] of [
           })
           byOp.set(p.op, p)
         }
-        for (const { a, b } of charts.operational.edges) {
+        for (const { a, b } of chart.edges) {
           const u = byOp.get(a),
             v = byOp.get(b)
           if (u && v) segments.push({ x1: u.px, y1: u.py, x2: v.px, y2: v.py })
@@ -224,4 +234,4 @@ for (const [w, h, advance, height] of [
       }
     }
 }
-console.log('Radial placement, travel and name clearance checked over twelve full rotations')
+console.log('Radial placement, travel and name clearance checked over sixteen full rotations')

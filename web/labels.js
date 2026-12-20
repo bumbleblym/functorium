@@ -3,6 +3,7 @@
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v))
 const sq = (x) => x * x
 const gap = 4
+const dotClearance = 6
 
 // Does the open rectangle about the proposed text cut a wire? Use the
 // separating axes of a segment and a rectangle, without a slope division.
@@ -45,7 +46,8 @@ function target(p, points, placed, wires, w, h, last) {
     if (cost >= best) return
     for (const q of placed)
       if (Math.abs(x - q.tx) < rx + q.width / 2 + gap && Math.abs(y - q.ty) < ry + q.height / 2 + gap) return
-    for (const q of points) if (Math.abs(x - q.px) < rx + 6 && Math.abs(y - q.py) < ry + 6) return
+    for (const q of points)
+      if (Math.abs(x - q.px) < rx + dotClearance && Math.abs(y - q.py) < ry + dotClearance) return
     for (const wire of wires) {
       if (cuts(x, y, rx + 2, ry + 1, wire)) cost += points.length > 8 ? 1200 : 3200
       if (cost >= best) return
@@ -131,8 +133,11 @@ export function placeLabels(
         if (cuts(x, y, rx, ry, line)) blocked = true
         obstacles.push({ x, y, rx, ry, weight })
       }
-      if (q !== p) include(q.x, q.y, (p.width + q.width) / 2 + 2, (p.height + q.height) / 2 + 2, 130)
-      include(q.px, q.py, p.width / 2 + 6, p.height / 2 + 6, 8)
+      // Let the steering grid graze a name by less than half a cell.
+      // Padding it here as well as in separate() closes narrow passages
+      // and sends a label around the whole stack.
+      if (q !== p) include(q.x, q.y, (p.width + q.width) / 2 - 2, (p.height + q.height) / 2 - 2, 130)
+      include(q.px, q.py, p.width / 2 + dotClearance, p.height / 2 + dotClearance, 8)
     }
     let dx = p.tx - p.x,
       dy = p.ty - p.y
@@ -226,8 +231,8 @@ function steer(p, w, h, obstacles, radius) {
 function separate(a, b, fixed) {
   const dx = a.x - (fixed ? b.px : b.x),
     dy = a.y - (fixed ? b.py : b.y)
-  const overlapX = a.width / 2 + (fixed ? 5 : b.width / 2 + gap) - Math.abs(dx)
-  const overlapY = a.height / 2 + (fixed ? 5 : b.height / 2 + gap) - Math.abs(dy)
+  const overlapX = a.width / 2 + (fixed ? dotClearance : b.width / 2 + gap) - Math.abs(dx)
+  const overlapY = a.height / 2 + (fixed ? dotClearance : b.height / 2 + gap) - Math.abs(dy)
   if (overlapX <= 0.01 || overlapY <= 0.01) return false
   const horizontal = overlapX < overlapY
   const axis = horizontal ? 'x' : 'y'
@@ -264,6 +269,29 @@ function avoid(points, w, h, previous) {
       p.x = x
       p.y = y
     }
-    if (!contact) break
+    if (!contact) return
+  }
+  // In a dense crossing, a travel limit and a separation constraint
+  // can conflict. Shorten the step towards the last clear layout. When
+  // a layer switch changes the text widths only the new targets fit.
+  const clash = () =>
+    points.some((p, i) =>
+      points
+        .slice(i + 1)
+        .some(
+          (q) =>
+            Math.abs(p.x - q.x) < (p.width + q.width) / 2 && Math.abs(p.y - q.y) < (p.height + q.height) / 2,
+        ),
+    )
+  if (!clash()) return
+  const resized = points.some((p) => previous.get(p.button).width !== p.width)
+  for (let step = 0; step < 8; step++) {
+    for (const p of points) {
+      const last = previous.get(p.button)
+      const fraction = step === 7 ? 0 : 0.5
+      p.x = resized ? p.tx : last.x + (p.x - last.x) * fraction
+      p.y = resized ? p.ty : last.y + (p.y - last.y) * fraction
+    }
+    if (resized || !clash()) return
   }
 }
