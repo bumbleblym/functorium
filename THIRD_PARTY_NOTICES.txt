@@ -6,9 +6,13 @@ third-party JavaScript, web fonts or Haskell libraries are bundled.
 The mark adapts the Haskell logo by Darrin A. Thompson and Jeffrey Wheeler.
 https://commons.wikimedia.org/wiki/File:Haskell-Logo.svg
 
-The original inline controls use common line icon forms. Their exact
-provenance was not recorded. The Lucide and Feather notices are retained
-as a precaution for overlapping designs.
+Inline controls use SVG paths from lucide-static 1.94.0.
+https://registry.npmjs.org/lucide-static/-/lucide-static-1.94.0.tgz
+The archive contains the Lucide and Feather terms below in package/LICENSE.
+The filenames under package/icons are recorded beside each path in
+web/app.js. Functorium sets stroke width and size, reuses sliders-horizontal
+for view settings and library filters, and nests two copies of box for the
+nested projection. No Lucide JavaScript is included.
 
 The catalogue adapts signatures and equations from the packages listed
 below for teaching. It links to their documentation and to Conor McBride

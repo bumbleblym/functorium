@@ -18,7 +18,7 @@ def main():
             origin = f"http://127.0.0.1:{match[1]}/"
             assets = sorted(Path("result/share/functorium").iterdir())
             required = {
-                "index.html", "app.js", "catalogue.json", "operations.json", "operations.css",
+                "index.html", "licences.html", "app.js", "catalogue.json", "operations.json", "operations.css",
                 "operations.js", "sheet.js", "space.js", "labels.js", "surfaces.js",
                 "camera.js", "preferences.js", "LICENSE", "THIRD_PARTY_NOTICES.txt",
             }

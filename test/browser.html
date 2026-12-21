@@ -39,6 +39,19 @@
     check(visible('#mobilePeek') === mobile, 'Mobile summary')
     click('#guide')
     check($('#modal').open && $('#modal h2').textContent === 'Reading the graph', 'Contextual graph help')
+    const link = $('#modal a.licences')
+    check(
+      link.textContent === 'Licences' && link.getAttribute('href') === 'licences.html',
+      'Relative licence link',
+    )
+    if (width === 1440) {
+      const content = await (await fetch(link.href)).text()
+      const texts = new DOMParser().parseFromString(content, 'text/html').querySelectorAll('pre')
+      for (const [i, name] of ['LICENSE', 'THIRD_PARTY_NOTICES.txt'].entries()) {
+        const original = await (await fetch('./' + name)).text()
+        check(texts[i].textContent === original, 'Complete ' + name)
+      }
+    }
     click('#modal [data-close]')
     check(visible('#pages') !== visible('#pagePicker'), 'One page control')
     function navigate(page) {
@@ -445,6 +458,7 @@
         $('#modal').scrollWidth <= $('#modal').clientWidth + 1,
       'Readable notation glossary',
     )
+    check($('#modal a.licences').href === link.href, 'Licences available in Operations')
     const glossary = $('#modal').textContent
     click('#modal [data-close]')
     keys('?')
