@@ -228,6 +228,16 @@ at the shape related to `Decide`. Keys encode domain then codomain, with
 orientation first. Each selector and vertex updates the same point. Layout,
 animation and export order play no part in its identity.
 
+### Operations layout
+
+The viewport grid uses the dynamic viewport height inside safe-area
+insets. The toolbar, both coordinate rows and the chart switch stay
+outside the scrollable inspector. Tall phones and tablets stack the
+controls below the stage. Landscape puts them alongside it. Compact
+layouts reserve a fixed handle row so opening the inspector does not
+change the camera, fit or drawing bounds. Comparisons keep the same
+coordinate controls and never scroll the document.
+
 ### View preferences
 
 [preferences.js](web/preferences.js) defines the controls, defaults and

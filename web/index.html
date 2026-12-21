@@ -33,7 +33,7 @@
         <button data-projection="nested" data-icon="nested">Nested cubes</button>
       </div>
       <div class="cameraTools">
-      <button id="cameraReset" title="Reset camera (0)" aria-label="Reset camera" class="outline">↺ Reset</button>
+      <button id="cameraReset" title="Reset camera (0)" aria-label="Reset camera" class="outline">↺<span>Reset</span></button>
       <button id="viewToggle" title="View settings" aria-label="View settings" aria-controls="viewPanel" aria-expanded="false">
         <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h4m4 0h10M3 17h10m4 0h4"/><circle cx="9" cy="7" r="2"/><circle cx="15" cy="17" r="2"/></svg>
       </button>
@@ -63,6 +63,11 @@
       <button data-system="operational">Operational</button>
       <button data-system="categorical">Categorical</button>
     </div>
+  </aside>
+  <div id="dock">
+  <section id="sheet" aria-label="Operation details">
+    <button id="sheetHandle" aria-expanded="false" aria-controls="inspector"></button>
+    <div id="inspector">
     <section id="comparison" class="study" aria-label="Edge comparison" hidden></section>
     <div id="derived" aria-live="polite" aria-atomic="true">
       <div class="opResult"><h1 id="structureName"></h1><div id="classLink"></div></div>
@@ -70,7 +75,9 @@
       <div id="equation"></div>
     </div>
     <div id="study" class="study"></div>
-  </aside>
+    </div>
+  </section>
+  </div>
 </main>
 <main id="explore" hidden>
   <section id="workspace" aria-label="Interactive hierarchy">

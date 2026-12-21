@@ -117,6 +117,22 @@
       }
     }
     click('#toOperations')
+    const layoutCheck = () => {
+      for (const id of ['.top', '#space', '.spaceToolbar', '#selectors', '#chartPicker', '#operations']) {
+        const el = $(id),
+          b = box(el)
+        check(
+          b.top >= -1 && b.bottom <= height + 1 && b.left >= -1 && b.right <= width + 1,
+          'Fits viewport ' + id,
+        )
+      }
+      check(
+        $('#operations').scrollHeight <= $('#operations').clientHeight + 1 &&
+          doc.documentElement.scrollHeight <= height + 1,
+        'No operation page scroll',
+      )
+    }
+    layoutCheck()
     const selected = () => $('#vertices [aria-pressed=true]').dataset.point
     const pressed = (axis) => $('#selectors [data-axis="' + axis + '"][aria-pressed=true]').dataset.value
     const labels = () => all('#vertices button:not([hidden])')
@@ -1073,6 +1089,8 @@
     keys('Enter')
     const edgeId = new URLSearchParams(win.location.hash.slice(1)).get('edge')
     check(visible('#comparison') && edgeId === edge.dataset.edge, 'Keyboard selection and URL')
+    check(visible('#selectors') && visible('#chartPicker'), 'Selectors persist in comparisons')
+    layoutCheck()
     checkTypeScale()
     check(
       all('#comparison mark').length > 0 && $('#comparison').textContent.includes('Reader r'),
@@ -1111,7 +1129,8 @@
       [1024, 768],
       [660, 850],
       [390, 844],
-      [320, 620],
+      [320, 568],
+      [568, 320],
     ])
       await exercise(w, h)
   } catch (e) {

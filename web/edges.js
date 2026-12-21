@@ -252,14 +252,12 @@ export function setupEdges(svg, lines, marks, update, highlight, updateNames) {
       update({ edge: null })
       const index = edges.findIndex((e) => e.pair === previous)
       const target = hits[index]
-      if (target?.getAttribute('tabindex') === '0') target.focus()
-      else marks.get(state.point).button.focus()
+      if (target?.getAttribute('tabindex') === '0') target.focus({ preventScroll: true })
+      else marks.get(state.point).button.focus({ preventScroll: true })
       return
     }
     const point = [pair.a, pair.b].includes(state.point) ? state.point : pair.a
     update({ edge: pair, point })
-    $('square').scrollTop = 0
-    if (matchMedia('(max-width:780px)').matches) panel.scrollIntoView({ block: 'start' })
     panel.querySelector('[data-exit]').focus({ preventScroll: true })
   }
   function emphasize(pair) {
@@ -315,7 +313,7 @@ export function setupEdges(svg, lines, marks, update, highlight, updateNames) {
   function show(next, wires) {
     state = next
     bind(wires)
-    for (const id of ['selectors', 'derived', 'study']) $(id).hidden = !!state.edge
+    for (const id of ['derived', 'study']) $(id).hidden = !!state.edge
     panel.hidden = !state.edge
     panel.innerHTML = state.edge ? describe(state.edge, state.system, highlight) : ''
   }

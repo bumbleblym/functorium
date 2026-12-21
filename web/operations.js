@@ -74,6 +74,23 @@ export function setupOperations(update, icon, highlight, openModal) {
     },
   }
   const space = $('space')
+  const root = $('operations')
+  const stacked = matchMedia('(orientation: portrait) and (max-width: 1024px)')
+  const phone = matchMedia('(max-width: 780px), (max-height: 560px)')
+  const handle = $('sheetHandle')
+  function expand(open) {
+    root.classList.toggle('expanded', open)
+    handle.setAttribute('aria-expanded', open)
+    $('inspector').inert = root.classList.contains('compact') && !open
+  }
+  function layout() {
+    root.classList.toggle('stacked', stacked.matches)
+    root.classList.toggle('compact', stacked.matches || phone.matches)
+    expand(false)
+  }
+  layout()
+  for (const query of [stacked, phone]) query.addEventListener('change', layout)
+  handle.onclick = () => expand(!root.classList.contains('expanded'))
   new MutationObserver(paint).observe(document.documentElement, {
     attributes: true,
     attributeFilter: ['class'],
@@ -713,6 +730,9 @@ export function setupOperations(update, icon, highlight, openModal) {
       : 'Proposed'
     hover(null)
     edgeView.show(next, wires)
+    handle.textContent = next.edge ? next.edge.a.className + ' ↔ ' + next.edge.b.className : point.className
+    if (previous !== point || next.edge) $('inspector').scrollTop = 0
+    if (next.edge || $('comparison').contains(document.activeElement)) expand(!!next.edge)
     move(animate, next.edge ? null : previous)
   }
   return { show, notation }
