@@ -177,6 +177,12 @@
       ).length === 6,
       'Live faces',
     )
+    setView('hiddenOpacity', 0)
+    check(
+      all('#skeleton .hit[tabindex="0"]').filter((el) => style(el).pointerEvents === 'none').length === 3,
+      'Transparent rear edges cannot intercept',
+    )
+    setView('hiddenOpacity', 35)
     setView('hiddenEdges', 'Hidden')
     check(wires().filter((el) => style(el).display !== 'none').length === 9, 'Hide rear edges')
     const rear = all('#skeleton .hit[tabindex="0"]').filter((el) => style(el).pointerEvents === 'none')
@@ -285,6 +291,12 @@
     const outerX = outerDot.cx.baseVal.value,
       innerX = innerDot.cx.baseVal.value
     setView('inner', 60)
+    setView('bridgeOpacity', 0)
+    check(
+      all('#skeleton .hit[tabindex="0"]').filter((el) => style(el).pointerEvents === 'none').length === 8,
+      'Transparent connectors cannot intercept',
+    )
+    setView('bridgeOpacity', 28)
     setView('bridges', 'Hidden')
     setView('vertexStyle', 'By codomain')
     check(outerDot.cx.baseVal.value === outerX && innerDot.cx.baseVal.value !== innerX, 'Resize inner only')

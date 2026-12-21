@@ -1,3 +1,5 @@
+import { edgeDepth } from './surfaces.js'
+
 // Reproject every trail from the current endpoints, including during a W turn.
 export function makeLights(svg, nodes, inspector) {
   const create = (tag) => document.createElementNS(svg.namespaceURI, tag)
@@ -52,8 +54,7 @@ export function makeLights(svg, nodes, inspector) {
         b = frame.get(to)
       // Follow the head through the same depth bands as its wire.
       const s = Math.min(1, t)
-      const u = (s * a.divisor) / ((1 - s) * b.divisor + s * a.divisor)
-      const z = a.opacity && b.opacity ? a.depth + u * (b.depth - a.depth) : a.depth
+      const z = a.opacity && b.opacity ? edgeDepth(a, b, s) : a.depth
       el.parentNode.style.zIndex = 3 * order.rank(z) + 1
       // The visible W identity changes physical corners at the crossing.
       // Start a fresh trail there so no streak spans the two faces.

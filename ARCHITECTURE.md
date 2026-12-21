@@ -188,6 +188,17 @@ where d₀ and d₁ are the camera projection divisors. SVG instances of
 the same line paint these intervals with a shared dash phase and stroke
 width. Each interval lies wholly in front of or behind each name.
 Splits depend only on camera geometry and never on text bounds.
+At overlapping hits, invert the same fraction to recover camera depth
+at the pointer. Zero-opacity and omitted strokes have no pointer target
+but retain their keyboard comparison. Source lines use standalone CSS
+classes and inherited variables because SVG instances in Firefox cannot
+match selectors that require ancestors outside their shadow tree.
+
+After building, run `python test/render.py` with the Python packages
+`playwright` and `Pillow` and the browsers from `python -m playwright install`.
+The test hides each wire individually and compares actual pixels in
+Firefox, Chromium and WebKit for all 12 single and 32 nested edges.
+These packages are only needed for the cross-browser suite.
 
 Each chart maps operation IDs to the 16 signed corners. Edges are ordered
 by axis and corner so every SVG segment keeps the same position in either

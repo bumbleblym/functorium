@@ -1,3 +1,4 @@
+import { edgeDepth } from './surfaces.js'
 import { charts, otherChart, interactions, roundTripCases, vertices, pairFor, byId } from './space.js'
 import { studyFor, esc, refs, paragraph, section, snippet } from './study.js'
 const $ = (id) => document.getElementById(id)
@@ -230,7 +231,7 @@ export function wireAt(x, y, geometry) {
       dy = v.py - u.py
     const t = Math.max(0, Math.min(1, ((x - u.px) * dx + (y - u.py) * dy) / (dx * dx + dy * dy || 1)))
     const d = Math.hypot(x - u.px - dx * t, y - u.py - dy * t)
-    const z = u.depth + (v.depth - u.depth) * t
+    const z = edgeDepth(u, v, t)
     if (d < distance - 1e-6 || (Math.abs(d - distance) < 1e-6 && z > depth)) {
       best = pair
       distance = d
@@ -326,7 +327,10 @@ export function setupEdges(svg, lines, marks, update, highlight, updateNames) {
       // Omitted strokes cannot steal pointer events. Retain comparisons
       // in the tab order and temporarily reveal the focused wire.
       const reachable = u.opacity > 0.5 && v.opacity > 0.5
-      const visible = reachable && !lines[i].classList.contains('omitted')
+      const visible =
+        reachable &&
+        !lines[i].classList.contains('omitted') &&
+        (Math.abs(u.px - v.px) > 1e-6 || Math.abs(u.py - v.py) > 1e-6)
       hit.style.display = reachable ? '' : 'none'
       hit.style.pointerEvents = visible ? '' : 'none'
       hit.setAttribute('tabindex', reachable ? '0' : '-1')

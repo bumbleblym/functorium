@@ -97,6 +97,7 @@ export function setupOperations(update, icon, highlight, openModal) {
   svg.append(...polygons, ink)
   const lines = charts.operational.edges.map((_, i) => {
     const line = element('line')
+    line.classList.add('cubeEdge')
     line.id = 'edge-' + i
     ink.append(line)
     return line
@@ -341,8 +342,8 @@ export function setupOperations(update, icon, highlight, openModal) {
     space.style.setProperty('--canvas', 'color-mix(in srgb,white ' + brightness * 100 + '%,#111112)')
     space.classList.toggle('bright', brightness > 0.42)
     space.classList.toggle('turning', brightness > 0.22 && brightness < 0.76)
-    space.dataset.rear = prefs.hiddenEdges
-    space.dataset.bridges = prefs.bridges
+    drawing.style.setProperty('--rear-dashes', prefs.hiddenEdges === 'Dashed' ? '4 4' : 'none')
+    drawing.style.setProperty('--bridge-dashes', prefs.bridges === 'Dashed' ? '4 5' : 'none')
     space.dataset.labels = prefs.labelSize
     $('gizmo').dataset.mode = prefs.compass
     space.style.setProperty('--ink', accentOn(prefs.accent, brightness))
@@ -464,9 +465,13 @@ export function setupOperations(update, icon, highlight, openModal) {
         line = lines[i]
       const rear = axis !== 3 && solid.hidden(a, b)
       line.classList.toggle('rear', rear)
+      const opacity = axis === 3 ? prefs.bridgeOpacity / 100 : layerOpacity(u.emphasis, prefs)
       line.classList.toggle(
         'omitted',
-        axis === 3 ? prefs.bridges === 'Hidden' : rear && prefs.hiddenEdges === 'Hidden',
+        opacity === 0 ||
+          (axis === 3
+            ? prefs.bridges === 'Hidden'
+            : rear && (prefs.hiddenEdges === 'Hidden' || prefs.hiddenOpacity === 0)),
       )
       line.style.setProperty('--depth', (u.depth / u.scale + v.depth / v.scale) / 2)
       line.setAttribute('x1', u.px)
@@ -475,8 +480,7 @@ export function setupOperations(update, icon, highlight, openModal) {
       line.setAttribute('y2', v.py)
       const present = Math.min(u.opacity, v.opacity)
       line.style.setProperty('--present', present)
-      line.style.opacity =
-        present * (axis === 3 ? prefs.bridgeOpacity / 100 : layerOpacity(u.emphasis, prefs))
+      line.style.opacity = present * opacity
     })
     updateNames()
     edgeView.paint(projected)

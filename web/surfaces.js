@@ -1,5 +1,14 @@
 import { defaults } from './preferences.js'
 
+// Homogeneous division maps a spatial fraction to a screen fraction.
+// Swap the divisors to invert it for the pointer and light pulses.
+function fraction(t, a, b) {
+  return (t * b) / ((1 - t) * a + t * b)
+}
+export function edgeDepth(a, b, s) {
+  return a.depth + fraction(s, b.divisor, a.divisor) * (b.depth - a.depth)
+}
+
 // A label occupies its vertex's camera-depth plane. Each band paints
 // incoming wires, then dots, then names. Merge numerical ties at the
 // poles. Marker depth already includes layer scale and chart motion.
@@ -30,7 +39,7 @@ export function depthBands(markers) {
     for (const z of ascending ? planes : descending) {
       if (z <= Math.min(from, to) || z >= Math.max(from, to)) continue
       const t = (z - a.depth) / (b.depth - a.depth)
-      finish(z, (t * b.divisor) / ((1 - t) * a.divisor + t * b.divisor))
+      finish(z, fraction(t, a.divisor, b.divisor))
     }
     finish(b.depth, 1)
   }

@@ -5,8 +5,8 @@ import { wireAt } from '../dist/edges.js'
 // Intersecting segments with opposite slopes in depth. DOM order
 // must not decide which one gets the pointer.
 const segment = (a, b, pair) => ({
-  u: { px: a[0], py: a[1], depth: a[2] },
-  v: { px: b[0], py: b[1], depth: b[2] },
+  u: { px: a[0], py: a[1], depth: a[2], divisor: a[3] ?? 1 },
+  v: { px: b[0], py: b[1], depth: b[2], divisor: b[3] ?? 1 },
   pair,
   visible: true,
 })
@@ -21,6 +21,12 @@ for (const candidates of [
   assert.equal(wireAt(2, 4, [...candidates, { ...horizontal, visible: false }]), 'vertical')
 }
 assert.equal(wireAt(2, 4, [{ ...vertical, visible: false }, horizontal]), 'horizontal')
+// At the crossing, affine interpolation gives depth 0, while
+// perspective puts the sloped segment at +0.1, ahead of the flat one.
+const sloped = segment([0, 0, -1, 1.1], [10, 10, 1, 0.9], 'slope')
+const flat = segment([0, 10, 0.05], [10, 0, 0.05], 'flat')
+assert.equal(wireAt(5, 5, [sloped, flat]), 'slope')
+assert.equal(wireAt(5, 5, [flat, { ...sloped, u: sloped.v, v: sloped.u }]), 'slope')
 assert.equal(pairs.size, 120)
 const union = new Set()
 for (const [id, pair] of pairs) {

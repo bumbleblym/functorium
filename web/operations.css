@@ -60,22 +60,23 @@ body:has(#operations:not([hidden])) .brand {font-size:var(--op-lg);font-weight:5
 #skeleton circle.cutout {pointer-events:none;fill:var(--canvas)}
 #skeleton circle:is(.active,.selected,.paired) {fill:var(--accent)}
 #drawing.everting #skeleton circle.selected {fill:color-mix(in srgb,var(--accent) calc(100% * var(--fade)),var(--text))}
-/* Keep structural visibility distinct from nested-layer contrast. */
+/* SVG use instances inherit the drawing variables but do not share
+   the source line’s ancestors. Keep all stroke selectors self-contained. */
 #skeleton circle:is(.active,.paired),
-#skeleton line:is(.connecting,.inspected,.preview:not([data-layer=bridge])) {opacity:var(--present)!important}
-#skeleton line {
+.cubeEdge:is(.connecting,.inspected,.preview:not([data-layer=bridge])) {opacity:var(--present)!important}
+.cubeEdge {
   vector-effect:non-scaling-stroke;
   stroke:color-mix(in srgb,var(--text) calc(46% + 13% * var(--depth) + 30% * var(--ink-boost)),var(--bg));
   stroke-width:max(.5px,calc(var(--weight) + .28px * var(--depth)));
 }
 #skeleton polygon {pointer-events:none}
-#skeleton line.rear {stroke:var(--mid);stroke-opacity:var(--rear)}
-#space[data-rear=Dashed] line.rear {stroke-dasharray:4 4}
-#skeleton line.omitted:not(.inspected) {display:none}
-#skeleton line:is(.preview,.inspected) {stroke-opacity:1}
-#space[data-bridges=Dashed] [data-layer=bridge] {stroke-dasharray:4 5}
-#skeleton line.adjacent {stroke-width:calc(var(--weight) + .4px + .28px * var(--depth))}
-#skeleton line.connecting,#skeleton line.inspected {stroke:var(--accent);stroke-width:calc(var(--weight) + .75px)}
+.cubeEdge.rear {stroke:var(--mid);stroke-opacity:var(--rear)}
+.cubeEdge.rear {stroke-dasharray:var(--rear-dashes)}
+.cubeEdge.omitted:not(.inspected) {display:none}
+.cubeEdge:is(.preview,.inspected) {stroke-opacity:1}
+.cubeEdge[data-layer=bridge] {stroke-dasharray:var(--bridge-dashes)}
+.cubeEdge.adjacent {stroke-width:calc(var(--weight) + .4px + .28px * var(--depth))}
+.cubeEdge.connecting,.cubeEdge.inspected {stroke:var(--accent);stroke-width:calc(var(--weight) + .75px)}
 #skeleton .hit {stroke:transparent;stroke-width:22px;cursor:pointer;pointer-events:stroke;fill:none}
 #skeleton .hit:focus-visible {outline:none;stroke:var(--tint)}
 #skeleton .lights svg {opacity:var(--fade)}
