@@ -114,14 +114,12 @@ centre. Hover and focus reveal individual names. An opaque SVG cutout
 clears the full box of each visible name from wires and pulses, independent
 of its contrast. The transparent edge hit paths remain intact.
 
-Both charts use the same physical corner assignment from the Operational
-coordinates. The camera rotates this embedding freely. Changing charts
-changes adjacency and labels while preserving the pose and every corner.
-The eight connections for direction or codomain orientation crossfade.
-In Categorical, the codomain orientation edges cross the faces diagonally because changing
-codomain orientation alone changes both direction and variance. The
-domain orientation labels use the Codomain Id face as their reference. On the
-Dual face the sign of domain orientation relative to variance reverses.
+Each chart maps operation IDs to the 16 signed corners. Edges are ordered
+by axis and corner so every SVG segment keeps the same position in either
+chart. Changing charts exchanges the two Y positions on each Oplax face.
+Only the dots and names interpolate between the old and new corners.
+The active chart determines adjacency, hit paths, pulses and compass
+names immediately. Selection remains attached to the operation ID.
 A wire crossing creates no new vertex. Picking, comparisons and pulses
 use endpoint identities from the active chart.
 

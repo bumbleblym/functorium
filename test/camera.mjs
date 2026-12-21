@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { align, rotate, interpolate, resetPose } from '../dist/camera.js'
 import { labelPosition, vertexOpacity, compassOpacity } from '../dist/labels.js'
-import { projectSpace, layout, charts, viewportRadius, viewingAxis } from '../dist/space.js'
+import { projectSpace, markerFrame, charts, viewportRadius, viewingAxis } from '../dist/space.js'
 for (const i of [0, 1, 2])
   for (const sign of [-1, 1]) {
     const pose = align(i, sign)
@@ -19,7 +19,7 @@ for (const i of [0, 1, 2])
       for (const nested of [0, 1]) {
         const outside = projectSpace(0, nested, q).filter((v) => v.op.codomain.tensor === 'Product')
         for (const { op, x, y } of outside) {
-          const [u, v] = rotate(q, layout.get(op).slice(0, 3))
+          const [u, v] = rotate(q, charts.operational.coordinates.get(op).slice(0, 3))
           assert(Math.hypot(x - u / Math.sqrt(3), y - v / Math.sqrt(3)) < 1e-10)
           assert(Math.hypot(x, y) <= 1 + 1e-10)
         }
@@ -59,13 +59,42 @@ for (const chart of Object.values(charts)) {
     assert([other.pair.a, other.pair.b].includes(other.b))
   }
   for (const { a, b, axis } of chart.edges) {
-    const physical = layout.get(a).flatMap((v, i) => (v === layout.get(b)[i] ? [] : [i]))
-    assert.deepEqual(physical, chart === charts.categorical && axis === 2 ? [1, 2] : [axis])
+    const physical = chart.coordinates
+      .get(a)
+      .flatMap((v, i) => (v === chart.coordinates.get(b)[i] ? [] : [i]))
+    assert.deepEqual(physical, [axis])
   }
 }
+// All 32 physical segments are identical, including their hit targets.
+// Reversing an incomplete chart switch must retrace every identity.
+for (const pose of poses)
+  for (const nested of [0, 1]) {
+    const frames = Object.entries(charts).map(([name, chart]) => {
+      const points = new Map(
+        projectSpace(0, nested, pose, undefined, -1, chart).map((p) => [p.op, { ...p, px: p.x, py: p.y }]),
+      )
+      const wire = chart.edges.map(({ a, b }) =>
+        [a, b].map((op) => {
+          const { x, y, depth } = points.get(op)
+          return [x, y, depth]
+        }),
+      )
+      const frames = [0, 0.25, 0.5, 0.75, 1].map((t) => markerFrame(points, name, t))
+      return { wire, frames }
+    })
+    assert.deepEqual(frames[0].wire, frames[1].wire)
+    for (const [i, frame] of frames[0].frames.entries())
+      for (const [op, p] of frame) {
+        for (const field of ['px', 'py', 'depth']) {
+          assert.equal(p[field], frames[1].frames[i].get(op)[field])
+          const at = (k) => frames[0].frames[k].get(op)[field]
+          assert(Math.abs(p[field] - (at(0) * (4 - i) + at(4) * i) / 4) < 1e-10)
+        }
+      }
+  }
 for (const pose of poses) {
   const face = viewingAxis(pose)
-  const side = (op) => layout.get(op)[face.axis] * face.sign
+  const side = (op) => charts.operational.coordinates.get(op)[face.axis] * face.sign
   for (let i = 0; i <= 40; i++) {
     const angle = Math.PI * (i / 40)
     const frame = projectSpace(angle, 0, pose, face, -1)

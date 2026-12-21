@@ -52,10 +52,10 @@ Press **Notation** or `?` for the key. Copy the URL to share a selection.
 
 In Operational, change Direction from Lax to Oplax at Apply to reach [Unapply](https://bumbleblym.github.io/functorium/#operations=dual-product.dual-product).
 In Categorical the same move requires changing both orientations.
-Switching modes keeps the camera and all corners in place. The direction
-connections change. For example, in Categorical, Apply connects to
-Undivise across a face diagonal because reversing the codomain alone
-also changes variance. When wires cross, click the crossing to choose
+Switching modes keeps the camera and wireframe fixed. Operations move to
+their new corners. In Categorical, Apply connects to Undivise along the
+codomain orientation axis. Changing this orientation also changes variance.
+When wires cross, click the crossing to choose
 between them.
 The Sum prefix chooses the outer sum. Un reverses an arrow without imposing
 either round-trip law. The twelve prefixed names are proposed terminology.
@@ -70,9 +70,7 @@ Drag the cube or the compass at the bottom left with a mouse
 or one finger. Both rotate together. Scroll or pinch over either to zoom.
 Orbiting keeps the scale fixed. Select an endpoint or its name to
 look along that axis. Line brightness and weight indicate depth.
-The accent marks selections and interactions. In Categorical,
-read the domain orientation labels on the Codomain Id
-face. On the Dual face, the two domain values run in the opposite direction.
+The accent marks selections and interactions. The compass shows the active chart.
 Use the codomain tensor setting for W.
 Double-click either view or use **Reset** to return home. With focus on
 the drawing or an axis endpoint, use the arrow keys to rotate, brackets to roll, `+` or `-` to

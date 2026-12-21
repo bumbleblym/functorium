@@ -31,9 +31,17 @@ function chart(system, y, z) {
   const coordinates = new Map(
     vertices.map((op) => [op, axes.map((axis) => (axis.value(op) === axis.choices[0] ? -1 : 1))]),
   )
+  // Give physical wires a stable order, independent of endpoint names.
+  const slot = (op) => coordinates.get(op).reduce((k, v) => 2 * k + Number(v > 0), 0)
+  const corners = new Map(vertices.map((op) => [slot(op), op]))
   const edges = [...pairs.values()]
     .filter((pair) => pair[system].length === 1)
-    .map((pair) => ({ a: pair.a, b: pair.b, axis: pair[system][0], pair }))
+    .map((pair) => {
+      const { a, b } = pair
+      const axis = pair[system][0]
+      return slot(a) < slot(b) ? { a, b, axis, pair } : { a: b, b: a, axis, pair }
+    })
+    .sort((a, b) => a.axis - b.axis || slot(a.a) - slot(b.a))
   const flip = (op, i) => {
     const edge = edges.find((e) => e.axis === i && (e.a === op || e.b === op))
     return edge.a === op ? edge.b : edge.a
@@ -44,7 +52,7 @@ function chart(system, y, z) {
       to = flip(b, 3)
     return { a: from, b: to, axis, pair: pairFor(from, to) }
   })
-  return { axes, coordinates, flip, edges, oppositeEdges }
+  return { axes, coordinates, slot, corners, flip, edges, oppositeEdges }
 }
 
 export const charts = {
@@ -101,9 +109,24 @@ function eversion(pose, { axis, sign }, q) {
   }
 }
 
-// A chart describes adjacency. The Operational coordinates supply one
-// physical embedding for both charts, independent of the camera pose.
-export const layout = charts.operational.coordinates
+// Only identities move between charts. The corners, wires, light paths
+// and hit geometry always use the active chart's complete, stationary cube.
+export function markerFrame(projected, system, categoricalShare) {
+  const chart = charts[system],
+    other = charts[otherChart(system)]
+  const t = system === 'categorical' ? categoricalShare : 1 - categoricalShare
+  if (t === 1) return projected
+  const result = new Map()
+  for (const [op, to] of projected) {
+    const from = projected.get(chart.corners.get(other.slot(op)))
+    if (from === to) result.set(op, to)
+    else {
+      const mix = (field) => from[field] * (1 - t) + to[field] * t
+      result.set(op, { ...to, px: mix('px'), py: mix('py'), depth: mix('depth') })
+    }
+  }
+  return result
+}
 
 const innerRatio = 0.32
 
@@ -113,10 +136,11 @@ export function projectSpace(
   pose = resetPose,
   axis = viewingAxis(pose),
   active = angle === Math.PI ? 1 : -1,
+  chart = charts.operational,
 ) {
   const deform = eversion(pose, axis, 1 - (2 * angle) / Math.PI)
   return vertices.map((op) => {
-    const coords = layout.get(op),
+    const coords = chart.coordinates.get(op),
       w = coords[3]
     const xyz = rotate(pose, coords.slice(0, 3))
     const ratio = w < 0 ? 1 : innerRatio

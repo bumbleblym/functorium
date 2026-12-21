@@ -11,7 +11,7 @@ import {
   viewportRadius,
   viewingAxis,
   shortestWaves,
-  layout,
+  markerFrame,
 } from './space.js'
 
 const $ = (id) => document.getElementById(id)
@@ -160,13 +160,7 @@ export function setupOperations(update, icon, highlight, openModal) {
   for (const { dot } of slots) svg.append(dot)
   let route,
     waveTime = 0,
-    edgeBlend = 0
-  const fading = Array.from({ length: 8 }, () => {
-    const path = document.createElementNS(svg.namespaceURI, 'path')
-    path.classList.add('previous')
-    ink.prepend(path)
-    return path
-  })
+    categoricalShare = 0
 
   function select(next) {
     update({ point: next, edge: null })
@@ -225,7 +219,7 @@ export function setupOperations(update, icon, highlight, openModal) {
     const { width: w, height: h } = drawing.getBoundingClientRect()
     if (!w || !h || !point) return
     const radius = viewportRadius(drawing.clientWidth, drawing.clientHeight, camera.zoom)
-    const frame = projectSpace(angle, nested, camera.pose, turnAxis, layout.get(point)[3])
+    const frame = projectSpace(angle, nested, camera.pose, turnAxis, chart.coordinates.get(point)[3], chart)
     for (const v of frame) nodes.get(v.op).hidden = !v.opacity
     // Read all text bounds together, before writing any transforms.
     const projected = new Map()
@@ -234,9 +228,10 @@ export function setupOperations(update, icon, highlight, openModal) {
       Object.assign(v, { px: w / 2 + v.x * radius, py: h / 2 + v.y * radius, width, height })
       projected.set(v.op, v)
     }
-    const chosen = projected.get(point)
+    const markers = markerFrame(projected, system, categoricalShare)
+    const chosen = markers.get(point)
     pickable = []
-    for (const p of frame) {
+    for (const p of markers.values()) {
       const { op, px, py, width, height, depth, opacity, scale, emphasis } = p
       const { button, dot, clearance } = marks.get(op)
       const selected = op === point
@@ -267,15 +262,6 @@ export function setupOperations(update, icon, highlight, openModal) {
       dot.style.setProperty('--depth', depth / scale)
       dot.classList.toggle('selected', selected)
     }
-    const oldOpacity = system === 'operational' ? edgeBlend : 1 - edgeBlend
-    charts[otherChart(system)].edges
-      .filter((e) => e.axis === 2)
-      .forEach(({ a, b }, i) => {
-        const u = projected.get(a),
-          v = projected.get(b)
-        fading[i].setAttribute('d', 'M' + u.px + ',' + u.py + 'L' + v.px + ',' + v.py)
-        fading[i].style.opacity = oldOpacity * Math.min(u.opacity, v.opacity) * (0.22 + 0.78 * u.emphasis)
-      })
     wires.forEach(({ a, b, axis }, i) => {
       const u = projected.get(a),
         v = projected.get(b),
@@ -285,7 +271,7 @@ export function setupOperations(update, icon, highlight, openModal) {
       line.setAttribute('y1', u.py)
       line.setAttribute('x2', v.px)
       line.setAttribute('y2', v.py)
-      const present = Math.min(u.opacity, v.opacity) * (axis === 2 ? 1 - oldOpacity : 1)
+      const present = Math.min(u.opacity, v.opacity)
       line.style.setProperty('--present', present)
       line.style.opacity = present * (axis === 3 ? 0.28 : 0.22 + 0.78 * u.emphasis)
     })
@@ -303,10 +289,8 @@ export function setupOperations(update, icon, highlight, openModal) {
     cancelAnimationFrame(animation)
     const endNested = projection === 'nested' ? 1 : 0
     const endAngle = point.codomain.tensor === 'Sum' ? Math.PI : 0
-    // An eversion can interrupt a chart change. Commit the active wires
-    // immediately so only twelve strokes participate in the turn.
     const endBlend = system === 'categorical' ? 1 : 0
-    const startBlend = !endNested && angle !== endAngle ? endBlend : edgeBlend
+    const startBlend = categoricalShare
     const startAngle = angle,
       startNested = nested
     if (angle === 0 || angle === Math.PI) turnAxis = viewingAxis(camera.pose)
@@ -321,7 +305,7 @@ export function setupOperations(update, icon, highlight, openModal) {
       const t = Math.min(1, Math.max(0, (time - start) / duration))
       const progress = t * t * (3 - 2 * t)
       waveTime = t * (count + 0.44) - 0.09
-      edgeBlend = t === 1 ? endBlend : startBlend + (endBlend - startBlend) * progress
+      categoricalShare = t === 1 ? endBlend : startBlend + (endBlend - startBlend) * progress
       angle = t === 1 ? endAngle : startAngle + (endAngle - startAngle) * progress
       nested = t === 1 ? endNested : startNested + (endNested - startNested) * progress
       paint()
@@ -362,11 +346,14 @@ export function setupOperations(update, icon, highlight, openModal) {
         '<h3>Reading the controls</h3><p>Read the domain and codomain down the two columns. Operational lets you select variance and direction below the table. Categorical lets you select the two orientations in the top row. The other pair is calculated for you. Both modes let you choose the two tensors. Domain chooses the tensor inside F. Codomain chooses the tensor between F a and F b. The symbols × and + stand for a pair and Either.</p>' +
         '<p>Matching orientations give a covariant F⁺. Opposite orientations give a contravariant F⁻. Choosing Dual in the codomain reverses the arrow, from lax to oplax.</p>' +
         '<h3>Reading the names</h3><p>Apply and Alt are covariant. Divise and Decide are contravariant. The second in each pair uses a sum inside F. Sum as a prefix selects a sum outside F. Un reverses the arrow and implies no inverse, section or retraction laws. Only the four unprefixed names refer to existing classes here.</p>' +
-        '<h3>Two coordinate systems</h3><p>Operational keeps variance fixed when you reverse the arrow. Categorical keeps domain orientation fixed instead. Switching modes keeps each operation in place. In Categorical, the codomain orientation edges run diagonally because changing codomain orientation also changes variance. Read the domain orientation labels on the Codomain Id face. On the Dual face the domain values run the other way. Dashed edges switch the codomain tensor. In Single cube, change that tensor to turn the cube inside out.</p></div>',
+        '<h3>Two coordinate systems</h3><p>Operational keeps variance fixed when you reverse the arrow. Categorical keeps domain orientation fixed instead. Switching modes moves the affected operations to their new corners. Each edge follows an axis of the selected coordinate system. Dashed edges switch the codomain tensor. In Single cube, change that tensor to turn the cube inside out.</p></div>',
     )
 
   return function show(next, animate) {
-    if (next.system !== system) setChart(next.system)
+    if (next.system !== system) {
+      setChart(next.system)
+      if (!point) categoricalShare = system === 'categorical' ? 1 : 0
+    }
     const previous = point
     point = next.point
     if (!previous || previous.codomain.tensor !== point.codomain.tensor) {

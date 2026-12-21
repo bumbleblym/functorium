@@ -64,7 +64,6 @@ body:has(#operations:not([hidden])) .brand {font-size:var(--op-lg);font-weight:5
   stroke-width:calc(1.25px + .28px * var(--depth));
 }
 #skeleton [data-layer=bridge] {stroke-dasharray:4 5}
-#skeleton .previous {stroke:var(--muted);stroke-width:1.25;fill:none;pointer-events:none}
 #skeleton line.adjacent {stroke-width:calc(1.65px + .28px * var(--depth))}
 #skeleton line.connecting,#skeleton line.inspected {stroke:var(--accent);stroke-width:2}
 #skeleton .hit {stroke:transparent;stroke-width:22px;cursor:pointer;pointer-events:stroke;fill:none}

@@ -307,7 +307,7 @@
       const dot = all('#skeleton > circle[data-layer]')[index]
       return [dot.cx.baseVal.value, dot.cy.baseVal.value]
     }
-    const checkRotation = () => {
+    const checkRotation = (third = 'Unapply') => {
       const gizmo = box($('#gizmo'))
       const radius = gizmo.height / 2 - 29
       const step = Math.sqrt(energy / 8) * Number($('#drawing').dataset.zoom)
@@ -315,7 +315,7 @@
         const dot = box(tip.firstElementChild)
         const dx = (dot.left + dot.width / 2 - gizmo.left - gizmo.width / 2) / radius
         const dy = (dot.top + dot.height / 2 - gizmo.top - gizmo.height / 2) / radius
-        const [x, y] = cubeCorner(['Alt', 'Divise', 'Unapply'][tip.dataset.dim])
+        const [x, y] = cubeCorner(['Alt', 'Divise', third][tip.dataset.dim])
         const [ox, oy] = cubeCorner('Apply')
         const scale = Number(tip.dataset.sign) / step
         check(
@@ -489,8 +489,7 @@
       JSON.stringify([
         pose(),
         $('#drawing').dataset.zoom,
-        labels().map((el) => [el.dataset.point, box(el).toJSON()]),
-        all('#skeleton > circle[data-layer]').map((el) => [el.cx.baseVal.value, el.cy.baseVal.value]),
+        wires().map((el) => ['x1', 'y1', 'x2', 'y2'].map((attr) => el.getAttribute(attr))),
         all('#gizmo button').map((el) => box(el.firstElementChild).toJSON()),
         all('#gizmo i').map((el) => el.style.transform),
       ])
@@ -505,7 +504,11 @@
         !pairs().has('dual-product.dual-product~id-product.id-product'),
       'Apply connects to Undivise in Categorical',
     )
-    checkRotation()
+    if (width === 390) {
+      await settle()
+      checkRotation('Undivise')
+      check(positions() === beforeSwitch, 'Nested chart change keeps all segments')
+    }
     checkSelectors(['Domain tensor', 'Domain orientation', 'Codomain orientation', 'Codomain tensor'])
     checkGizmo(['Product', 'Sum', 'Domain Id', 'Domain Dual', 'Codomain Id', 'Codomain Dual'])
     click('[data-system=operational]')
@@ -583,13 +586,21 @@
     click('#selectors [data-axis="2"][data-value=Oplax]')
     check($('#structureName').textContent === 'Unapply', 'Operational adjacency')
     const beforeChart = positions()
+    const targetCorner = cubeCorner('Undivise')
+    const originalCorner = cubeCorner('Unapply')
     click('[data-system=categorical]')
     if (width === 320 || width === 1440) {
       await new Promise((resolve) => setTimeout(resolve, 240))
-      check(positions() === beforeChart, 'No node motion during rewiring')
+      check(positions() === beforeChart, 'Stationary cube throughout identity swap')
       await settle()
       check(positions() === beforeChart, 'No axis flip after rewiring')
       checkCube()
+      check(
+        JSON.stringify(cubeCorner('Unapply')) === JSON.stringify(targetCorner) &&
+          JSON.stringify(cubeCorner('Undivise')) === JSON.stringify(originalCorner),
+        'Oplax identities exchange corners',
+      )
+      checkRotation('Undivise')
     }
     check(
       pressed(1) === 'Dual' &&
