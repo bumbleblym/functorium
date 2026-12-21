@@ -67,7 +67,7 @@ quaternion and zoom are local to the view. The compass uses the same
 basis and the derivative of the projection at the origin.
 
 A level lens keeps the denominator constant along world verticals.
-Write a = cos(yaw) + sin(yaw), b = cos(yaw) − sin(yaw), q = 0.06/2.06.
+Write a = cos(yaw) + sin(yaw), b = cos(yaw) − sin(yaw), q = 0.12/2.12.
 The nearest and furthest edge heights scale with 1/(1 ∓ q). At home the
 four projected horizontal positions, in order, are −a/(1+qb/a),
 −b/(1−q), b/(1+q), a/(1−qb/a). Bisect yaw until the first interval
@@ -76,15 +76,23 @@ gives tan(elevation) = ((1+q)/3 + q)/a. The vertical component of the
 view direction is removed before perspective division, so the lens also
 behaves continuously when looking straight down.
 
-The bounding sphere covers the entire 4D turn. We bound the convex
-squared transverse radius by its secant and maximize the resulting
-quadratic upper bound. The viewport reserves the worst perspective
-magnification, gap and longest label in either layer. Orbiting never
-refits the silhouette.
+The bounding sphere covers the entire 4D turn. On each of 32 intervals
+of |sin θ|, a secant bounds the convex squared transverse radius. Taking
+the smallest axial denominator on that interval gives a quadratic upper
+bound. The largest maximum covers every turn, including a camera change.
+
+For radius R, camera depth d and lens coefficient k, horizontal depth
+is at most (R + d)/2. Reflecting the point across the horizontal plane
+gives depth at most R, and averaging the two depths removes the vertical
+component. Maximizing √(R² − d²)/(1 − k(R + d)/2) gives R/√(1 − kR).
+The viewport reserves space for the text, gap and glyph halo. In nested
+mode each layer uses its own longest measured name and sphere radius.
+The tighter limit determines one scale. Selection, rotation and sheet
+state are absent from the fit cache key.
 
 The drawing and the orientation indicator share one set of pointer,
-wheel and keyboard handlers. Each input updates one camera pose and
-renders both views in the same event. A drag starting on a name or tip
+wheel and keyboard handlers. Pointer samples update one pose and
+render both views together on the next frame. A drag starting on a name or tip
 captures the pointer and suppresses the click that would align the camera.
 
 The compass projects all six signed basis vectors with the cube's

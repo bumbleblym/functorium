@@ -77,33 +77,50 @@ export const charts = {
 }
 export const otherChart = (name) => (name === 'categorical' ? 'operational' : 'categorical')
 
-// Bound squared radius by the chord of the convex transverse term
-// 2/(1-k*s)^2 plus (1-s²)/(1-k²)^2 for s = |sin θ|. The maximum
-// of this concave quadratic bounds both faces for the whole turn.
+// Bound the transverse term with local secants. Over each interval
+// the axial denominator is smallest at the right endpoint, so the sum
+// is bounded by a concave quadratic with an explicit maximum.
 export function boundingRadius(k = 0.25) {
-  const a = 1 / (1 - k * k) ** 2,
-    b = 1 / (1 - k) ** 2 - 1
-  const s = Math.min(1, b / a)
-  return Math.sqrt(2 + 2 * b * s + a * (1 - s * s))
+  if (!k) return Math.sqrt(3)
+  const transverse = (s) => 2 / (1 - k * s) ** 2
+  let peak = 3
+  for (let i = 0; i < 32; i++) {
+    const lo = i / 32,
+      hi = (i + 1) / 32
+    const slope = (transverse(hi) - transverse(lo)) * 32
+    const a = 1 / (1 - (k * hi) ** 2) ** 2
+    const s = Math.min(hi, Math.max(lo, slope / (2 * a)))
+    peak = Math.max(peak, transverse(lo) + slope * (s - lo) + a * (1 - s * s))
+  }
+  return Math.sqrt(peak)
 }
+
 export function viewportRadius(
   width,
   height,
   zoom,
   {
     labelWidth = 94,
+    productWidth = labelWidth,
+    sumWidth = labelWidth,
     labelHeight = 18,
     gap = 9,
     perspective = defaults.perspective,
     strength = 0.25,
     nested = 0,
+    innerRatio = defaults.inner / 100,
   } = {},
 ) {
-  // Only the single cube needs room for a 4D turn. The two stationary
-  // layers fit the ordinary sphere, independent of eversion preferences.
-  const radius = boundingRadius(strength * (1 - nested))
-  const room = Math.min(width / 2 - labelWidth, height / 2 - labelHeight) - gap - 3
-  return ((Math.max(1, room) * (1 - lens(perspective) * radius) * Math.sqrt(3)) / radius) * zoom
+  // For a vertex of radius R and camera depth d, horizontal depth
+  // is at most (R+d)/2 by reflecting the vertex in the horizontal
+  // plane. Maximizing the resulting screen norm gives R/sqrt(1-kR).
+  const fit = (radius, text) => {
+    const room = Math.min(width / 2 - text, height / 2 - labelHeight) - gap - 2
+    return (Math.max(1, room) * Math.sqrt(3 * (1 - lens(perspective) * radius))) / radius
+  }
+  const outer = boundingRadius(strength * (1 - nested))
+  const inner = outer * (1 - nested + innerRatio * nested)
+  return Math.min(fit(outer, productWidth), fit(inner, sumWidth)) * zoom
 }
 
 // A small dead band in the normal's dot product prevents near ties

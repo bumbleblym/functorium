@@ -494,6 +494,27 @@ for (const chart of Object.values(charts))
     }
   }
 
+// Sum names only constrain the inner sphere in the nested projection.
+for (const perspective of [0, 12, 30]) {
+  const opts = { productWidth: 65, sumWidth: 87, labelHeight: 15, gap: 9, perspective, nested: 1 }
+  const outer = viewportRadius(320, 420, 1, opts)
+  assert(outer > viewportRadius(320, 420, 1, { ...opts, productWidth: 87 }))
+  assert.equal(outer, viewportRadius(320, 420, 1, { ...opts, strength: 0.5 }))
+  for (const innerRatio of [0.1, 0.4, 0.6, 0.9]) {
+    const radius = viewportRadius(320, 420, 1, { ...opts, innerRatio })
+    if (innerRatio === 0.9) assert(radius < outer)
+    for (const pose of poses)
+      for (const chart of Object.values(charts)) {
+        for (const p of projectSpace(0, 1, pose, undefined, 1, chart, 1, { perspective, innerRatio })) {
+          const width = p.op.codomain.tensor === 'Sum' ? 87 : 65
+          const { x, y } = labelPosition(p.x * radius, p.y * radius, 0, 0, width, 15, 9)
+          assert(Math.abs(x) + width / 2 + 1.75 <= 160)
+          assert(Math.abs(y) + 15 / 2 + 1.75 <= 210)
+        }
+      }
+  }
+}
+
 // Stress the perspective and eversion endpoints, including the
 // orthographic degeneracy and the largest permitted magnification.
 for (const perspective of [0, 6, 12, 30])

@@ -552,7 +552,12 @@ export function setupOperations(update, icon, highlight, openModal) {
       width,
       height,
       widths,
-      labelWidth: Math.ceil(Math.max(...widths.values())),
+      productWidth: Math.ceil(
+        Math.max(...vertices.filter((op) => op.codomain.tensor === 'Product').map((op) => widths.get(op))),
+      ),
+      sumWidth: Math.ceil(
+        Math.max(...vertices.filter((op) => op.codomain.tensor === 'Sum').map((op) => widths.get(op))),
+      ),
       labelHeight: parseFloat(style.lineHeight),
     }
   }
@@ -621,7 +626,14 @@ export function setupOperations(update, icon, highlight, openModal) {
     ]
     const changed = !cache || key.some((item, i) => cache.key[i] !== item)
     if (changed) {
-      const radius = viewportRadius(w, h, camera.zoom, { ...viewport, ...options })
+      // Fit only on lens, projection or viewport changes. The camera
+      // quaternion, current selection and layer contrast never enter it.
+      const fitKey = [camera.zoom, ...Object.values(options)]
+      if (!viewport.fitKey || fitKey.some((v, i) => v !== viewport.fitKey[i])) {
+        viewport.fitKey = fitKey
+        viewport.radius = viewportRadius(w, h, camera.zoom, { ...viewport, ...options })
+      }
+      const radius = viewport.radius
       if (drawing.dataset.radius !== String(radius)) drawing.dataset.radius = radius
       const frame = projectSpace(
         angle,

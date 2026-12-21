@@ -47,11 +47,11 @@ body:has(#operations:not([hidden])) .brand {font-size:var(--op-lg);font-weight:5
 #space {
   grid-area:space;min-height:0;
   display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto;
-  position:relative;isolation:isolate;min-width:0;padding:22px 25px;
+  position:relative;isolation:isolate;min-width:0;padding:14px 0 4px;--tool-inset:16px;
   background:var(--canvas,var(--bg));container-type:size;
 }
 .spaceToolbar,.opResult {display:flex;align-items:center;justify-content:space-between}
-.spaceToolbar {grid-area:1/1;gap:8px;align-self:start;width:100%}
+.spaceToolbar {grid-area:1/1;gap:8px;align-self:start;margin-inline:var(--tool-inset)}
 .spaceToolbar .segment {
   position:relative;isolation:isolate;flex:none;gap:0;padding:2px;
   --thumb:calc(50% - 2px)
@@ -73,21 +73,21 @@ body:has(#operations:not([hidden])) .brand {font-size:var(--op-lg);font-weight:5
   margin-left:6px;max-width:56px;overflow:hidden;
   transition:max-width var(--switch) ease-in-out,margin var(--switch) ease-in-out,opacity var(--switch)
 }
-@container(max-width:550px) {
+@container(max-width:575px) {
   #cameraReset span {display:none}
   #operations #cameraReset {font-size:var(--op-lg);padding:0;width:36px;height:36px}
 }
-@container(max-width:485px) {
+@container(max-width:510px) {
   #projectionPicker {width:128px;--thumb:calc(100% - 42px)}
    #operations #projectionPicker button[aria-pressed=false] {flex-grow:0}
   #operations #projectionPicker button {flex:1 1 38px}
   #projectionPicker button[aria-pressed=false] span {max-width:0;margin:0;opacity:0}
 }
-@container(max-width:425px) {
+@container(max-width:448px) {
   #chartPicker {width:92px}
   #chartPicker span {display:none}
 }
-@container(max-width:309px) {
+@container(max-width:332px) {
   .spaceToolbar {gap:3px}
   #projectionPicker {width:112px;--thumb:calc(100% - 38px)}
   #operations #projectionPicker button {flex-basis:34px}
@@ -95,7 +95,7 @@ body:has(#operations:not([hidden])) .brand {font-size:var(--op-lg);font-weight:5
   #chartPicker {width:80px}
   #operations #cameraReset,#operations #viewToggle {width:34px}
 }
-@container(max-width:265px) {
+@container(max-width:285px) {
   #projectionPicker {width:78px;--thumb:calc(50% - 2px)}
   #operations #projectionPicker button[aria-pressed=false] {flex:1}
   #projectionPicker span {display:none}
@@ -197,7 +197,7 @@ body:has(#operations:not([hidden])) .brand {font-size:var(--op-lg);font-weight:5
     grid-area:2/1;z-index:1;pointer-events:none;
     width:178px;height:88px;--arm:18;--tip-gap:4;--short:1
   }
-  #gizmo[data-mode=Auto]+#drawing {margin-bottom:clamp(32px,100cqh - 158px,76px)}
+  #gizmo[data-mode=Auto]+#drawing {margin-bottom:clamp(28px,100cqh - 162px,68px)}
   #gizmo[data-mode=Auto]::before {
     content:"";position:absolute;inset:25% 36%;pointer-events:auto
   }
@@ -299,7 +299,7 @@ body:has(#operations:not([hidden])) .brand {font-size:var(--op-lg);font-weight:5
 .another {display:block;margin:1rem 0}
 .another select {max-width:100%;padding:5px;background:var(--code);border:1px solid var(--border);border-radius:5px}
 @media (max-width:1110px) {
-  #space {padding:16px}
+  #space {padding-top:10px;--tool-inset:12px}
   #operations {--gutter:16px}
   #square {padding-top:18px}
   .top {gap:18px}
@@ -313,7 +313,7 @@ body:has(#operations:not([hidden])) .brand {font-size:var(--op-lg);font-weight:5
   nav button {gap:5px;padding:0 2px}
 }
 @media(max-width:780px) {
-  #space {padding:10px 12px}
+  #space {--tool-inset:10px}
   .top .brand {gap:6px;font-size:var(--op-lg)}
   nav {gap:8px}
 }
@@ -324,7 +324,7 @@ body:has(#operations:not([hidden])) .brand {font-size:var(--op-lg);font-weight:5
   .top {row-gap:0}
   .top nav {gap:3px}
   .top nav button {width:33.33%;font-size:var(--op-sm)}
-  #space {padding:10px}
+  #space {--tool-inset:8px}
   #operations {--gutter:14px}
 }
 @media(max-width:780px) and (max-height:699px) {
@@ -387,10 +387,13 @@ body:has(#operations:not([hidden])) .brand {font-size:var(--op-lg);font-weight:5
   body:has(#operations:not([hidden])) {--h:48px}
   body:has(#operations:not([hidden])) .top :is(.brand,.actions) {height:100%}
   #operations {--gutter:10px}
-  #space {padding:6px 8px}
+  #space {padding-block:5px 1px;--tool-inset:6px}
   #square {padding-top:5px}
   #selectors {--heading:19px;--gap:4px;margin-bottom:4px}
   #selectors .readout {margin-top:4px}
+}
+@media(orientation:landscape) and (max-width:620px) {
+  #operations.compact {--side:272px;--gutter:7px}
 }
 @media(max-height:360px) {
   .compact #selectors .choice {padding:1px}
