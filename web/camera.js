@@ -113,7 +113,8 @@ export function setupCamera(drawing, frames, reduced, prefs) {
       return
     }
     const css = getComputedStyle(gizmo)
-    radius = (Number(css.getPropertyValue('--arm')) * prefs.compassSize) / 100
+    camera.size = prefs.compassSize
+    radius = (Number(css.getPropertyValue('--arm')) * camera.size) / 100
     gap = Number(css.getPropertyValue('--tip-gap'))
     const compact = Number(css.getPropertyValue('--short'))
     for (const { label, i, sign } of tips) {

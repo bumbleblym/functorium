@@ -101,9 +101,10 @@ export function setupOperations(update, icon, highlight, openModal) {
   const { prefs, configure } = setupPreferences(() => {
     sheet.motion()
     switchTiming()
-    if ($('gizmo').dataset.mode !== prefs.compass) $('gizmo').dataset.mode = prefs.compass
-    camera.measure()
-    measure()
+    const modeChanged = $('gizmo').dataset.mode !== prefs.compass
+    if (modeChanged || space.dataset.labels !== prefs.labelSize) measure()
+    if (modeChanged || camera.size !== prefs.compassSize) camera.measure()
+    paintStyle()
     if (!prefs.propagation) {
       lights.stop()
       route = null
@@ -125,11 +126,24 @@ export function setupOperations(update, icon, highlight, openModal) {
   }
   switchTiming()
   let selectionSource
-  new MutationObserver(paint).observe(document.documentElement, {
+  new MutationObserver(() => {
+    paintStyle()
+    paint()
+  }).observe(document.documentElement, {
     attributes: true,
     attributeFilter: ['class'],
   })
   const drawing = $('drawing')
+  function paintStyle() {
+    const light = document.documentElement.classList.contains('light')
+    drawing.style.setProperty('--rear-dashes', prefs.hiddenEdges === 'Dashed' ? '4 4' : 'none')
+    drawing.style.setProperty('--bridge-dashes', prefs.bridges === 'Dashed' ? '4 5' : 'none')
+    $('operations').style.setProperty('--accent', accentOn(prefs.accent, Number(light)))
+    drawing.style.setProperty('--ink-boost', extraDensity(prefs.faceOpacity / 100))
+    drawing.style.setProperty('--weight', prefs.thickness + 'px')
+    drawing.style.setProperty('--rear', prefs.hiddenOpacity / 100)
+  }
+  paintStyle()
   const focusName = document.createElement('span')
   focusName.id = 'focusName'
   focusName.setAttribute('aria-hidden', 'true')
@@ -195,7 +209,10 @@ export function setupOperations(update, icon, highlight, openModal) {
         }
         if (part.getAttribute('class') !== classes) part.setAttribute('class', classes)
         if (part.dataset.layer !== line.layer) part.dataset.layer = line.layer
-        part.style.setProperty('--depth', depth)
+        if (part.depth !== depth) {
+          part.depth = depth
+          part.style.setProperty('--depth', depth)
+        }
         if (part.present !== present) {
           part.present = present
           part.style.setProperty('--present', present)
@@ -239,7 +256,7 @@ export function setupOperations(update, icon, highlight, openModal) {
   // of SVG paint order. Coincident vertices retain separate text controls.
   let pickable = []
   function nearest(event, fallback) {
-    const { left, top } = svg.getBoundingClientRect()
+    const { left, top } = viewport
     const x = event.clientX - left,
       y = event.clientY - top
     // Keep the full label hit area except immediately over another dot.
@@ -318,6 +335,7 @@ export function setupOperations(update, icon, highlight, openModal) {
     },
     highlight,
     () => updateNames?.(),
+    () => viewport,
   )
   const lights = makeLights(svg, nodes, $('derived'))
   for (const { dot, cutout } of slots) surface().append(dot, cutout)
@@ -540,7 +558,7 @@ export function setupOperations(update, icon, highlight, openModal) {
   function measure() {
     space.dataset.labels = prefs.labelSize
     $('gizmo').dataset.mode = prefs.compass
-    const { width, height } = drawing.getBoundingClientRect()
+    const { width, height, left, top } = drawing.getBoundingClientRect()
     if (!width || !height) {
       viewport = null
       return
@@ -552,6 +570,8 @@ export function setupOperations(update, icon, highlight, openModal) {
       width,
       height,
       widths,
+      left,
+      top,
       productWidth: Math.ceil(
         Math.max(...vertices.filter((op) => op.codomain.tensor === 'Product').map((op) => widths.get(op))),
       ),
@@ -573,10 +593,11 @@ export function setupOperations(update, icon, highlight, openModal) {
     $('gizmo').style.setProperty('--canvas', canvas)
     space.classList.toggle('bright', brightness > 0.42)
     space.classList.toggle('turning', brightness > 0.22 && brightness < 0.76)
-    space.style.setProperty('--ink', accentOn(prefs.accent, brightness))
+    const ink = accentOn(prefs.accent, brightness)
+    if (ink !== previousBackdrop?.ink) space.style.setProperty('--ink', ink)
     const rear = prefs.rearOpacity / 100
     const boost = prefs.background === 'Invert' ? smoothstep(0, 0.5, Math.min(sumShare, 1 - sumShare)) : 0
-    return (previousBackdrop = { key, light, canvas, rearInk: rear + boost * Math.max(0, 0.85 - rear) })
+    return (previousBackdrop = { key, ink, light, canvas, rearInk: rear + boost * Math.max(0, 0.85 - rear) })
   }
   function paint() {
     if (!viewport || !point) return
@@ -593,13 +614,6 @@ export function setupOperations(update, icon, highlight, openModal) {
       hover(null)
     }
     const backdropState = backdrop()
-    const { light } = backdropState
-    drawing.style.setProperty('--rear-dashes', prefs.hiddenEdges === 'Dashed' ? '4 4' : 'none')
-    drawing.style.setProperty('--bridge-dashes', prefs.bridges === 'Dashed' ? '4 5' : 'none')
-    $('operations').style.setProperty('--accent', accentOn(prefs.accent, Number(light)))
-    drawing.style.setProperty('--ink-boost', extraDensity(prefs.faceOpacity / 100))
-    drawing.style.setProperty('--weight', prefs.thickness + 'px')
-    drawing.style.setProperty('--rear', prefs.hiddenOpacity / 100)
     const options = {
       perspective: prefs.perspective,
       strength: prefs.eversion / 100,
@@ -613,19 +627,10 @@ export function setupOperations(update, icon, highlight, openModal) {
         : nested || (projection === 'nested' && !turn.running)
           ? chart.coordinates.get(point)[3]
           : binding.layer
-    const key = [
-      viewport,
-      camera.pose,
-      camera.zoom,
-      chart,
-      angle,
-      face,
-      active,
-      categoricalShare,
-      ...Object.values(options),
-    ]
-    const changed = !cache || key.some((item, i) => cache.key[i] !== item)
-    if (changed) {
+    const key = [viewport, camera.pose, camera.zoom, chart, angle, face, active, ...Object.values(options)]
+    const moved = !cache || key.some((item, i) => cache.key[i] !== item)
+    const changed = moved || cache.blend !== categoricalShare
+    if (moved) {
       // Fit only on lens, projection or viewport changes. The camera
       // quaternion, current selection and layer contrast never enter it.
       const fitKey = [camera.zoom, ...Object.values(options)]
@@ -658,9 +663,14 @@ export function setupOperations(update, icon, highlight, openModal) {
         projected.set(v.op, v)
       }
       const solid = surfaces(chart, projected)
-      const markers = markerFrame(projected, system, categoricalShare)
-      const order = depthBands(markers)
-      cache = { key, radius, projected, markers, solid, order }
+      cache = { key, radius, projected, solid }
+    }
+    if (changed) {
+      // A chart exchange moves identities and depth planes. The faces,
+      // edge endpoints and uninterrupted hit paths remain stationary.
+      cache.blend = categoricalShare
+      cache.markers = markerFrame(cache.projected, system, categoricalShare)
+      cache.order = depthBands(cache.markers)
     }
     const { radius, projected, markers, solid, order } = cache
     const chosen = markers.get(point).opacity ? markers.get(point) : markers.get(chart.flip(point, 3))
@@ -731,7 +741,10 @@ export function setupOperations(update, icon, highlight, openModal) {
       }
       if (selected) dot.style.setProperty('--fade', fade)
       const radius = prefs.radius + (selected || counterpart ? 1.25 * fade : 0)
-      dot.setAttribute('r', radius)
+      if (dot.radius !== radius) {
+        dot.radius = radius
+        dot.setAttribute('r', radius)
+      }
       const hollow =
         prefs.vertexStyle === 'Hollow' ||
         (prefs.vertexStyle === 'By codomain' && op.codomain.tensor === 'Sum')
@@ -758,7 +771,7 @@ export function setupOperations(update, icon, highlight, openModal) {
       if (changed) lines[i].toggle('rear', axis !== 3 && solid.hidden(a, b))
     })
     if (changed) paintWires(projected, order)
-    paintLayer(cache, backdropState, changed)
+    paintLayer(cache, backdropState, moved)
   }
 
   // A layer transfer changes contrast but no coordinates, splits or depth planes.
@@ -797,7 +810,12 @@ export function setupOperations(update, icon, highlight, openModal) {
         line.toggle('omitted', omitted)
         hitsChanged = true
       }
-      for (const part of line.parts) part.style.opacity = present * opacity
+      const alpha = present * opacity
+      for (const part of line.parts)
+        if (part.alpha !== alpha) {
+          part.alpha = alpha
+          part.style.opacity = alpha
+        }
     })
     updateNames()
     if (hitsChanged) edgeView.paint(projected)
@@ -896,6 +914,12 @@ export function setupOperations(update, icon, highlight, openModal) {
     paint()
   }
   new ResizeObserver(resize).observe(drawing)
+  // The viewport can move without changing dimensions (e.g. safe insets).
+  window.addEventListener('resize', () => {
+    if (!viewport) return
+    const { left, top } = drawing.getBoundingClientRect()
+    Object.assign(viewport, { left, top })
+  })
   document.fonts.addEventListener('loadingdone', () => {
     camera.measure()
     resize()
@@ -958,38 +982,42 @@ export function setupOperations(update, icon, highlight, openModal) {
       setChart(next.system)
       if (!point) categoricalShare = system === 'categorical' ? 1 : 0
     }
-    if (!viewport) measure()
+    if (!viewport || !animate) measure()
     const previous = point
     point = next.point
     const current = chart.binding(turn.angle, turn.face?.axis ?? 0)
     if (binding !== current) bindSlots(current)
     camera.legend(chart.axes)
-    projection = next.projection
-    $('selectors').classList.toggle('nested', projection === 'nested')
-    configure(projection)
+    if (projection !== next.projection) {
+      projection = next.projection
+      $('selectors').classList.toggle('nested', projection === 'nested')
+      configure(projection)
+    }
     for (const button of controls) {
       const dim = chart.axes[Number(button.dataset.axis)]
       button.setAttribute('aria-pressed', dim.value(point) === button.dataset.value)
     }
     for (const button of modes) button.setAttribute('aria-pressed', projection === button.dataset.projection)
     for (const [v, button] of nodes) button.setAttribute('aria-pressed', v === point)
-    $('meaning').textContent = studyFor(point).interpretation
-    const expanded = [...$('study').querySelectorAll('details')].map((d) => d.open)
-    $('study').innerHTML = renderStudy(point, highlight, icon)
-    $('study')
-      .querySelectorAll('details')
-      .forEach((d, i) => {
-        d.open = !!expanded[i]
-      })
-    $('equation').innerHTML = equation(point)
-    $('structureName').textContent = point.className
+    if (previous !== point) {
+      $('meaning').textContent = studyFor(point).interpretation
+      const expanded = [...$('study').querySelectorAll('details')].map((d) => d.open)
+      $('study').innerHTML = renderStudy(point, highlight, icon)
+      $('study')
+        .querySelectorAll('details')
+        .forEach((d, i) => {
+          d.open = !!expanded[i]
+        })
+      $('equation').innerHTML = equation(point)
+      $('structureName').textContent = point.className
+      $('classLink').innerHTML = point.relatedClass
+        ? `<button class="outline" data-go="${point.relatedClass}" aria-label="Open ${point.relatedClass} in the class graph">${icon('graph')}Haskell class</button>`
+        : 'Proposed'
+    }
     for (const field of $('selectors').querySelectorAll('[data-derived]')) {
       const dim = charts[otherChart(system)].axes[Number(field.dataset.derived)]
       field.textContent = dim.value(point)
     }
-    $('classLink').innerHTML = point.relatedClass
-      ? `<button class="outline" data-go="${point.relatedClass}" aria-label="Open ${point.relatedClass} in the class graph">${icon('graph')}Haskell class</button>`
-      : 'Proposed'
     hover(null)
     edgeView.show(next, wires)
     sheet.change(next, selectionSource)

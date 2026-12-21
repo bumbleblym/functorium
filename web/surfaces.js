@@ -126,6 +126,7 @@ export function paintFaces(polygons, faces, prefs, sum, nested, light, changed =
     const el = polygons[i],
       [p] = points
     const show = (visible || prefs.backfaces) && p.opacity
+    const newlyVisible = show && el.style.display === 'none'
     el.style.display = show ? '' : 'none'
     if (!show) return
     const shade = 255 * tone(normal, prefs, sum + (layer - sum) * nested, light)
@@ -133,6 +134,6 @@ export function paintFaces(polygons, faces, prefs, sum, nested, light, changed =
     el.style.fill =
       range === 1 ? material : 'color-mix(in srgb,' + material + ' ' + 100 * range + '%,' + canvas + ')'
     el.style.fillOpacity = (prefs.faceOpacity / 100) * p.opacity * layerOpacity(p.emphasis, prefs)
-    if (changed) el.setAttribute('points', points.map((v) => v.px + ',' + v.py).join(' '))
+    if (changed || newlyVisible) el.setAttribute('points', points.map((v) => v.px + ',' + v.py).join(' '))
   })
 }

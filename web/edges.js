@@ -241,7 +241,7 @@ export function wireAt(x, y, geometry) {
   return best
 }
 
-export function setupEdges(svg, lines, marks, update, highlight, updateNames) {
+export function setupEdges(svg, lines, marks, update, highlight, updateNames, viewport) {
   const panel = $('comparison')
   let state,
     edges,
@@ -275,7 +275,7 @@ export function setupEdges(svg, lines, marks, update, highlight, updateNames) {
     updateNames()
   }
   function underPointer(e, i) {
-    const rect = svg.getBoundingClientRect()
+    const rect = viewport()
     return wireAt(e.clientX - rect.left, e.clientY - rect.top, geometry) ?? edges[i].pair
   }
   const hits = lines.map((_, i) => {
@@ -304,17 +304,22 @@ export function setupEdges(svg, lines, marks, update, highlight, updateNames) {
     if (e.target.id === 'compareWith') choose(pairFor(state.edge.a, byId.get(e.target.value)))
   }
   function bind(wires) {
+    const changed = edges !== wires
     edges = wires
     emphasize(null)
     edges.forEach(({ pair, axis }, i) => {
-      hits[i].setAttribute('aria-pressed', pair === state.edge)
+      const selected = String(pair === state.edge)
+      if (hits[i].getAttribute('aria-pressed') !== selected) hits[i].setAttribute('aria-pressed', selected)
+      if (!changed) return
       hits[i].dataset.edge = pair.id
       hits[i].setAttribute('aria-label', 'Compare ' + title(pair) + ' · ' + axisName(state.system, axis))
     })
   }
   function show(next, wires) {
+    const panelChanged = state?.edge !== next.edge || (next.edge && state.system !== next.system)
     state = next
     bind(wires)
+    if (!panelChanged) return
     for (const id of ['derived', 'study']) $(id).hidden = !!state.edge
     panel.hidden = !state.edge
     panel.innerHTML = state.edge ? describe(state.edge, state.system, highlight) : ''

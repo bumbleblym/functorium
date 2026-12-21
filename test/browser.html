@@ -617,7 +617,9 @@
       const canvas = box($('#drawing'))
       check(
         Math.abs(toolbar.left - canvas.left) < 1 &&
-          (compact ? toolbar.bottom >= canvas.bottom && toolbar.top >= canvas.bottom - 58 : toolbar.top >= canvas.bottom - 1),
+          (compact
+            ? toolbar.bottom >= canvas.bottom && toolbar.top >= canvas.bottom - 58
+            : toolbar.top >= canvas.bottom - 1),
         'Compass anchored at lower left',
       )
       const controls = box($('.spaceToolbar'))
@@ -826,6 +828,9 @@
     const beforeSwitch = positions()
     const pairs = () => new Set(all('#skeleton .hit').map((el) => el.dataset.edge))
     const originalPairs = pairs()
+    const studyNode = $('#study details')
+    const fixedInk = []
+    const observeInk = new win.MutationObserver((changes) => fixedInk.push(...changes))
     click('[data-system=categorical]')
     check(positions() === beforeSwitch, 'Switch preserves rotated, zoomed corners and signed gizmo endpoints')
     check([...pairs()].filter((id) => originalPairs.has(id)).length === 24, 'Only eight connections change')
@@ -834,7 +839,13 @@
         !pairs().has('dual-product.dual-product~id-product.id-product'),
       'Apply connects to Undivise in Categorical',
     )
+    check(studyNode === $('#study details'), 'Chart changes reuse the current inspector')
     if ($('#drawing').classList.contains('moving')) {
+      observeInk.observe($('#geometry'), {
+        subtree: true,
+        attributes: true,
+        attributeFilter: ['d', 'points'],
+      })
       await new Promise((resolve) => win.requestAnimationFrame(resolve))
       check(
         $('#selectors .drum table').style.transform.includes('rotateX') &&
@@ -848,6 +859,8 @@
       'Tensor row remains mounted and still',
     )
     await settle()
+    observeInk.disconnect()
+    check(!fixedInk.length, 'Chart frames reuse stationary faces and hit paths')
     if (width === 390) {
       checkRotation('Undivise')
       check(positions() === beforeSwitch, 'Nested chart change keeps all segments')
