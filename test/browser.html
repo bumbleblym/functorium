@@ -166,8 +166,25 @@
       setView('labels', mode)
       check(labels().filter((el) => +style(el).opacity > 0).length === n, 'Label visibility ' + mode)
     }
+    check(
+      all('#viewGroups summary')
+        .map((el) => el.textContent)
+        .join('|') ===
+        'Appearance|Codomain appearance|Edges and vertices|Labels|Compass|Nested cubes|Lighting|Motion and interaction',
+      'View settings groups',
+    )
+    check(
+      $('#view-compass').value === 'Auto' &&
+        $('#view-labels option[value=Front]').textContent === 'Visible faces',
+      'Auto and compatible labels',
+    )
+    setView('compass', 'Full')
+    const oldHeight = box($('#drawing')).height
     setView('compass', 'Hidden')
-    check(style($('#gizmo')).visibility === 'hidden', 'Hide compass')
+    check(
+      !visible('#gizmo') && box($('#drawing')).height > oldHeight && $('#view-compassSize').disabled,
+      'Reclaim hidden compass space',
+    )
     setView('compass', 'Full')
     setView('faceOpacity', 24)
     setView('backfaces', true)
@@ -286,6 +303,13 @@
     check(selected() === 'id-product.id-product' && pressed(3) === 'Product', 'Product by default')
     check(!$('#view-inner').closest('details').hidden, 'Nested settings available')
     check($('#view-inner').value === '40', 'Default inner scale')
+    const nestedRadius = $('#drawing').dataset.radius
+    setView('eversion', 50)
+    check(
+      $('#view-eversion').disabled && nestedRadius === $('#drawing').dataset.radius,
+      'Independent nested fit',
+    )
+    setView('eversion', 25)
     const outerDot = dots().find((el) => el.dataset.layer === 'Product')
     const innerDot = dots().find((el) => el.dataset.layer === 'Sum')
     const outerX = outerDot.cx.baseVal.value,
@@ -508,8 +532,8 @@
     )
     const checkRotation = (third = 'Unapply') => {
       const gizmo = box($('#gizmo'))
-      const radius = gizmo.height / 2 - 29
-      const step = (2 * radiusAtHome * Number($('#drawing').dataset.zoom)) / Math.sqrt(3)
+      const radius = Math.max(26, gizmo.height / 2 - 29)
+      const step = (2 * Number($('#drawing').dataset.radius)) / Math.sqrt(3)
       for (const tip of all('#gizmo button')) {
         const dot = box(tip.firstElementChild)
         const dx = (dot.left + dot.width / 2 - gizmo.left - gizmo.width / 2) / radius
@@ -533,7 +557,10 @@
       const toolbar = box($('#gizmo'))
       const canvas = box($('#drawing'))
       check(
-        Math.abs(toolbar.left - canvas.left) < 1 && toolbar.top >= canvas.bottom - 1,
+        Math.abs(toolbar.left - canvas.left) < 1 &&
+          (toolbar.width <= 80
+            ? Math.abs(toolbar.bottom - canvas.bottom) < 1
+            : toolbar.top >= canvas.bottom - 1),
         'Compass anchored at lower left',
       )
       const controls = box($('.spaceToolbar'))
@@ -552,6 +579,13 @@
         ),
         'Plain compass names and unmarked endpoints',
       )
+      if (toolbar.width <= 80) {
+        check(
+          tips.every((el) => +style(el.lastElementChild).opacity === 0 || el === doc.activeElement),
+          'Compact Auto compass',
+        )
+        return
+      }
       const rects = tips.map((el) => box(el.lastElementChild))
       for (const [i, r] of rects.entries()) {
         check(

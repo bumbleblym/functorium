@@ -106,6 +106,8 @@ export function setupCamera(drawing, paint, reduced, prefs) {
       tips.push({ button, shaft, tip, label, i, sign })
     }
   function orient() {
+    drawing.dataset.zoom = camera.zoom.toFixed(4)
+    drawing.dataset.pose = camera.pose.map((n) => n.toFixed(5)).join()
     if (!gizmo.clientWidth) return
     const radius = (Math.max(26, gizmo.clientHeight / 2 - 29) * prefs.compassSize) / 100
     const sizes = tips.map(({ label }) => textSize(label))
@@ -127,8 +129,6 @@ export function setupCamera(drawing, paint, reduced, prefs) {
       button.classList.toggle('endOn', Math.hypot(x, y) < 5)
       button.classList.toggle('front', z > 0)
     }
-    drawing.dataset.zoom = camera.zoom.toFixed(4)
-    drawing.dataset.pose = camera.pose.map((n) => n.toFixed(5)).join()
   }
   camera.orient = orient
   function refresh() {

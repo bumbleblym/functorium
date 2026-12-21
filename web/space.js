@@ -90,9 +90,11 @@ export function viewportRadius(
   width,
   height,
   zoom,
-  { labelWidth = 94, labelHeight = 18, gap = 9, perspective = 6, strength = 0.25 } = {},
+  { labelWidth = 94, labelHeight = 18, gap = 9, perspective = 6, strength = 0.25, nested = 0 } = {},
 ) {
-  const radius = boundingRadius(strength)
+  // Only the single cube needs room for a 4D turn. The two stationary
+  // layers fit the ordinary sphere, independent of eversion preferences.
+  const radius = boundingRadius(strength * (1 - nested))
   const room = Math.min(width / 2 - labelWidth, height / 2 - labelHeight) - gap - 3
   return ((Math.max(1, room) * (1 - lens(perspective) * radius) * Math.sqrt(3)) / radius) * zoom
 }

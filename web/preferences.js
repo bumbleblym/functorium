@@ -15,36 +15,40 @@ const toggle = (label, value) => ({ label, value })
 const groups = {
   Appearance: {
     faceOpacity: slider('Face opacity', 25),
-    shading: slider('Shading strength', 30),
     perspective: slider('Perspective', 6, 30),
-    hiddenEdges: choice('Hidden edges', 'Dashed', 'Solid', 'Dashed', 'Hidden'),
+  },
+  'Codomain appearance': {
     background: choice('Background', 'Tint', 'Unchanged', 'Tint', 'Invert'),
     invertMaterial: toggle('Material inversion', true),
     invertLighting: toggle('Lighting inversion', true),
   },
   'Edges and vertices': {
     thickness: slider('Edge thickness', 1.25, 4, 0.5, 0.25, 'px'),
-    hiddenOpacity: slider('Hidden edge opacity', 35),
+    hiddenEdges: choice('Rear edge style', 'Dashed', 'Solid', 'Dashed', 'Hidden'),
+    hiddenOpacity: slider('Rear edge opacity', 35),
     radius: slider('Vertex radius', 3, 8, 1, 0.5, 'px'),
     vertexStyle: choice('Vertex style', 'Filled', 'Filled', 'Hollow', 'By codomain'),
     accent: { label: 'Selection accent colour', value: '#6342c6', color: true },
   },
-  'Labels and compass': {
-    labels: choice('Vertex labels', 'All', 'All', 'Front', 'Selected', 'None'),
+  Labels: {
+    labels: choice('Visibility', 'All', 'All', 'Front', 'Selected', 'None'),
     rearOpacity: slider('Rear label opacity', 50),
     offset: slider('Label offset', 9, 24, 0, 1, 'px'),
     labelSize: choice('Label size', 'Medium', 'Small', 'Medium', 'Large'),
-    compass: choice('Compass', 'Full', 'Full', 'Lines only', 'Hidden'),
+  },
+  Compass: {
+    compass: choice('Mode', 'Auto', 'Auto', 'Full', 'Lines only', 'Hidden'),
     compassSize: slider('Compass size', 100, 135, 60, 5),
   },
   'Nested cubes': {
     inner: slider('Inner cube scale', 40, 90, 10),
-    inactive: slider('Inactive layer opacity', 20),
-    bridges: choice('Connecting edges', 'Dashed', 'Solid', 'Dashed', 'Hidden'),
+    inactive: slider('Inactive geometry opacity', 20),
+    bridges: choice('Connecting edge style', 'Dashed', 'Solid', 'Dashed', 'Hidden'),
     bridgeOpacity: slider('Connecting edge opacity', 28),
   },
   Lighting: {
     light: choice('Light source', 'Above', 'Above', 'Below', 'Camera', 'Ambient'),
+    shading: slider('Shading strength', 30),
     backfaces: toggle('Backface rendering', false),
   },
   'Motion and interaction': {
@@ -124,7 +128,15 @@ function input(key, f) {
   const id = 'id="view-' + key + '" name="' + key + '"'
   if (f.color) return '<input ' + id + ' type="color">'
   if (f.options)
-    return '<select ' + id + '>' + f.options.map((v) => '<option>' + v + '</option>').join('') + '</select>'
+    return (
+      '<select ' +
+      id +
+      '>' +
+      f.options
+        .map((v) => '<option value="' + v + '">' + (v === 'Front' ? 'Visible faces' : v) + '</option>')
+        .join('') +
+      '</select>'
+    )
   if (typeof f.value === 'boolean') return '<input ' + id + ' type="checkbox">'
   return (
     '<input ' +
@@ -142,8 +154,7 @@ function input(key, f) {
 }
 function group([name, settings]) {
   const rows = Object.entries(settings).map(([key, f]) => {
-    const heading = key === 'background' ? '<h4>Codomain appearance</h4>' : ''
-    return heading + '<div><label for="view-' + key + '">' + f.label + '</label>' + input(key, f) + '</div>'
+    return '<div><label for="view-' + key + '">' + f.label + '</label>' + input(key, f) + '</div>'
   })
   return (
     '<details ' +
@@ -168,7 +179,35 @@ export function setupPreferences(refresh) {
     /* Empty, invalid or unavailable browser storage. */
   }
   $('viewGroups').innerHTML = Object.entries(groups).map(group).join('')
+  let nested = false
+  function configure(projection) {
+    if (projection) nested = projection === 'nested'
+    $('view-inner').closest('details').hidden = !nested
+    const noFaces = prefs.faceOpacity === 0
+    const ambient = prefs.light === 'Ambient'
+    const noLabels = prefs.labels === 'None'
+    const noMotion = prefs.transitions === 'Off'
+    const disabled = {
+      invertMaterial: noFaces,
+      invertLighting: noFaces || ambient || !prefs.shading,
+      hiddenOpacity: prefs.hiddenEdges === 'Hidden',
+      rearOpacity: noLabels || prefs.labels === 'Selected',
+      offset: noLabels,
+      labelSize: noLabels,
+      compassSize: prefs.compass === 'Hidden',
+      bridgeOpacity: prefs.bridges === 'Hidden',
+      light: noFaces,
+      shading: noFaces || ambient,
+      backfaces: noFaces,
+      speed: noMotion,
+      inertia: noMotion,
+      propagation: noMotion,
+      eversion: noMotion || nested,
+    }
+    for (const [key, value] of Object.entries(disabled)) $('view-' + key).disabled = value
+  }
   function sync() {
+    configure()
     for (const [key, value] of Object.entries(prefs)) {
       const control = $('view-' + key)
       if (control.type === 'checkbox') control.checked = value
@@ -257,5 +296,5 @@ export function setupPreferences(refresh) {
       status.textContent = e instanceof SyntaxError ? 'Invalid JSON. Check the pasted text.' : e.message
     }
   }
-  return prefs
+  return { prefs, configure }
 }

@@ -59,7 +59,7 @@ function settings(system) {
 const motionQuery = matchMedia('(prefers-reduced-motion: reduce)')
 
 export function setupOperations(update, icon, highlight, openModal) {
-  const prefs = setupPreferences(() => {
+  const { prefs, configure } = setupPreferences(() => {
     camera.orient()
     if (!prefs.propagation) {
       lights.stop()
@@ -382,6 +382,7 @@ export function setupOperations(update, icon, highlight, openModal) {
     return extent
   }
   function paint() {
+    $('gizmo').dataset.mode = prefs.compass
     const { width: w, height: h } = drawing.getBoundingClientRect()
     if (!w || !h || !point) return
     const { angle, face } = turn
@@ -407,7 +408,6 @@ export function setupOperations(update, icon, highlight, openModal) {
     drawing.style.setProperty('--rear-dashes', prefs.hiddenEdges === 'Dashed' ? '4 4' : 'none')
     drawing.style.setProperty('--bridge-dashes', prefs.bridges === 'Dashed' ? '4 5' : 'none')
     space.dataset.labels = prefs.labelSize
-    $('gizmo').dataset.mode = prefs.compass
     space.style.setProperty('--ink', accentOn(prefs.accent, brightness))
     $('operations').style.setProperty('--accent', accentOn(prefs.accent, Number(light)))
     drawing.style.setProperty('--ink-boost', extraDensity(prefs.faceOpacity / 100))
@@ -416,6 +416,7 @@ export function setupOperations(update, icon, highlight, openModal) {
     const options = {
       perspective: prefs.perspective,
       strength: prefs.eversion / 100,
+      nested,
       innerRatio: prefs.inner / 100,
       gap: prefs.offset,
     }
@@ -686,7 +687,7 @@ export function setupOperations(update, icon, highlight, openModal) {
     camera.legend(chart.axes)
     projection = next.projection
     $('selectors').classList.toggle('nested', projection === 'nested')
-    $('view-inner').closest('details').hidden = projection !== 'nested'
+    configure(projection)
     for (const button of controls) {
       const dim = chart.axes[Number(button.dataset.axis)]
       button.setAttribute('aria-pressed', dim.value(point) === button.dataset.value)

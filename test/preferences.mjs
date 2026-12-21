@@ -4,6 +4,12 @@ import { tone, tonalRange } from '../dist/surfaces.js'
 assert.deepEqual(parseSettings(serialize(defaults)), defaults)
 assert.equal(defaults.background, 'Tint')
 assert.equal(defaults.faceOpacity, 25)
+assert.equal(defaults.compass, 'Auto')
+for (const compass of ['Full', 'Lines only', 'Hidden', 'Auto']) {
+  const old = parseSettings(serialize({ compass, labels: 'Front' }))
+  assert.equal(old.compass, compass)
+  assert.equal(old.labels, 'Front')
+}
 assert(defaults.invertMaterial && defaults.invertLighting)
 for (const invertBackground of [true, false]) {
   const restored = parseSettings(serialize({ invertBackground, faceOpacity: 15 }))

@@ -270,7 +270,11 @@ of material greys and stronger wire contrast keep the drawing legible.
 The opacity control still determines how much of the surface behind a
 face is visible. The chosen accent remains stored verbatim.
 
-A Front label belongs to at least one visible face. By codomain draws
+Auto uses a full compass when space permits and floating lines on
+smaller stages. Hidden releases its entire row. Disabled controls keep
+their saved values. Nested fitting uses the ordinary bounding sphere
+without reserving any room for eversion. Visible faces retains the v1
+JSON value `Front` and means membership of at least one visible face. By codomain draws
 filled Product and hollow Sum vertices. Omitted comparison strokes lose
 pointer targeting and reappear on keyboard focus.
 
