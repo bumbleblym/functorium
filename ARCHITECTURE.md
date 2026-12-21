@@ -252,6 +252,13 @@ not automatically established theorems. The reference index links to
 existing typed class IDs and to the catalogue paper, alongside nLab articles.
 The Haskell catalogue supplies exact package versions, modules and instances.
 
+[study.js](web/study.js) renders each signature once, in the summary
+of its native disclosure. The adjacent copy button uses the same source
+string and stays independent of the disclosure. Operation contains
+naturality and associativity. Unit (lax) or Counit (oplax) contains
+the corresponding coherence diagrams. The header links to the related
+class when one exists and otherwise uses the glossary term Proposed.
+
 [Constructions](src/Functorium/Constructions.hs) contains the executable
 examples. The build copies marked definitions verbatim into `guide.json`
 beside the exporter’s guide. The tests check each reference and code key.

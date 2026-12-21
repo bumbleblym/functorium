@@ -69,7 +69,20 @@ function classes(ids, highlight) {
     .join('')
 }
 
-export function renderStudy(op, highlight) {
+// Keep the copy action outside the disclosure. It stays available
+// with the signature and never toggles the explanation.
+function signature(title, codeId, copyId, value, body, highlight, icon) {
+  const label = 'Copy ' + title.toLowerCase() + ' signature'
+  return `<div class="signature">
+    <details>
+      <summary><span>${title}</span><code id="${codeId}">${highlight(value)}</code></summary>
+      <div>${body}</div>
+    </details>
+    <button id="${copyId}" class="iconBtn copy" data-copy="${esc(value)}" aria-label="${label}" title="${label}">${icon('copy')}</button>
+  </div>`
+}
+
+export function renderStudy(op, highlight, icon) {
   const s = studyFor(op)
   const [natural, associative, left, right] = guide.conditions[op.direction]
   const base = op.variance === 'Covariant' ? 'Functor' : 'Contravariant'
@@ -104,9 +117,11 @@ export function renderStudy(op, highlight) {
     )
     .join('')
   return (
-    section('Overview and notation', notation) +
-    section(
-      'Binary operation',
+    signature(
+      'Operation',
+      'opType',
+      'copyType',
+      op.operationName + ' :: ' + op.signature,
       paragraph(s.construction) +
         code +
         '<h4>Boundary case</h4>' +
@@ -115,25 +130,30 @@ export function renderStudy(op, highlight) {
         refs([base]) +
         diagram(natural) +
         diagram(associative),
+      highlight,
+      icon,
     ) +
-    section(
-      'Nullary operation',
+    signature(
+      op.direction === 'Lax' ? 'Unit' : 'Counit',
+      'unitType',
+      'copyUnit',
+      op.unitName + ' :: ' + op.unitSignature,
       paragraph(s.unitNote) +
         (trivial ? snippet('trivial', highlight) : '') +
         '<h4>Boundary case</h4>' +
         paragraph(s.unitBoundary) +
         classes(s.extensions, highlight) +
-        (s.extensions.length
-          ? ''
-          : '<p>No unital class assigned in this catalogue. Check both coherence equations for the chosen pair.</p>') +
-        refs([base]),
-    ) +
-    section(
-      'Coherence',
-      '<p>Use the same mapping action, binary operation and unit on both routes. A separately available unit need not satisfy these equations.</p>' +
+        (s.extensions.length ? '' : '<p>No corresponding unital class is assigned in this catalogue.</p>') +
+        refs([base]) +
+        '<h4>Coherence</h4><p>Both diagrams must commute for the same mapping action and the chosen pair of operations. A separately available ' +
+        (op.direction === 'Lax' ? 'unit' : 'counit') +
+        ' may violate these laws.</p>' +
         diagram(left) +
         diagram(right),
+      highlight,
+      icon,
     ) +
+    section('Overview and notation', notation) +
     section(
       'Alternative presentations',
       '<p>Compiled Haskell with RankNTypes. Each correspondence has a proof sketch below. Tests cover representative values and do not constitute a formal proof.</p>' +

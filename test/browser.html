@@ -714,8 +714,46 @@
       check($('#vertices [aria-pressed=true]').textContent === op.className, 'Structural name')
       const sig = op.operationName + ' :: ' + op.signature
       check($('#opType').textContent === sig && $('#copyType').dataset.copy === sig, 'Signature')
-      check($('#unitType').textContent === op.unitName + ' :: ' + op.unitSignature, 'Nullary operation')
-      check(all('#study details').length === 6 && all('#study .routes').length === 4, 'Documentation')
+      const unit = op.unitName + ' :: ' + op.unitSignature
+      const title = op.direction === 'Lax' ? 'Unit' : 'Counit'
+      check(
+        $('#unitType').textContent === unit && $('#copyUnit').dataset.copy === unit,
+        'Unit signature and copy',
+      )
+      const summaries = all('#study .signature summary')
+      check(
+        !$('#position') &&
+          summaries.length === 2 &&
+          summaries[0].firstElementChild.textContent === 'Operation' &&
+          summaries[1].firstElementChild.textContent === title,
+        'Operation and ' + title,
+      )
+      check(
+        !$('#study').textContent.match(/Binary operation|Nullary operation/) &&
+          all('#study details').length === 5 &&
+          all('#study .routes').length === 4,
+        'Consolidated documentation',
+      )
+      check(op.relatedClass || $('#classLink').textContent === 'Proposed', 'Short proposed label')
+      for (const summary of summaries) {
+        const detail = summary.parentElement
+        const copy = detail.nextElementSibling
+        const signature = summary.querySelector('code')
+        const available = () =>
+          signature.getClientRects().length && copy.getClientRects().length && !summary.contains(copy)
+        check(!detail.open && available(), 'Collapsed signature remains visible')
+        summary.click()
+        check(
+          detail.open &&
+            available() &&
+            detail.querySelectorAll('.routes').length === 2 &&
+            detail.querySelector('a') &&
+            detail.querySelector('p'),
+          'In-place diagrams, references and explanation',
+        )
+        check($('#square').scrollWidth <= $('#square').clientWidth + 1, 'Expanded signature fits')
+        summary.click()
+      }
       check(
         all('#study a').every((a) => a.href.startsWith('https://')),
         'Reference links',

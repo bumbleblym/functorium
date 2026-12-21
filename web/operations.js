@@ -535,7 +535,7 @@ export function setupOperations(update, icon, highlight, openModal) {
         <dt><code>Decide</code></dt><dd>Contravariant with domain Sum.</dd>
         <dt><code>Sum</code> prefix</dt><dd>Use Sum in the codomain.</dd>
         <dt><code>Un</code> prefix</dt><dd>Reverse the arrow. Neither round trip is assumed.</dd>
-        <dt>Status</dt><dd>The four roots are Haskell classes. Prefixed names are proposed.</dd>
+        <dt>Proposed</dt><dd>The four roots name Haskell classes. Prefixed names describe structural signatures here and imply no class instance or laws.</dd>
       </dl>
       <h3>Interaction</h3>
       <dl>
@@ -568,18 +568,10 @@ export function setupOperations(update, icon, highlight, openModal) {
       button.setAttribute('aria-pressed', dim.value(point) === button.dataset.value)
     }
     for (const button of modes) button.setAttribute('aria-pressed', projection === button.dataset.projection)
-    let i = 0
-    for (const [v, button] of nodes) {
-      i++
-      button.setAttribute('aria-pressed', v === point)
-      if (v === point) $('position').textContent = String(i).padStart(2, '0') + ' / 16'
-    }
+    for (const [v, button] of nodes) button.setAttribute('aria-pressed', v === point)
     $('meaning').textContent = studyFor(point).interpretation
-    const unit = point.unitName + ' :: ' + point.unitSignature
-    $('unitType').innerHTML = highlight(unit)
-    $('copyUnit').dataset.copy = unit
     const expanded = [...$('study').querySelectorAll('details')].map((d) => d.open)
-    $('study').innerHTML = renderStudy(point, highlight)
+    $('study').innerHTML = renderStudy(point, highlight, icon)
     $('study')
       .querySelectorAll('details')
       .forEach((d, i) => {
@@ -591,17 +583,9 @@ export function setupOperations(update, icon, highlight, openModal) {
       const dim = charts[otherChart(system)].axes[Number(field.dataset.derived)]
       field.textContent = dim.value(point)
     }
-    $('opType').innerHTML = highlight(point.operationName + ' :: ' + point.signature)
-    $('copyType').dataset.copy = point.operationName + ' :: ' + point.signature
     $('classLink').innerHTML = point.relatedClass
-      ? '<button class="outline" data-go="' +
-        point.relatedClass +
-        '">' +
-        icon('graph') +
-        'Haskell class · ' +
-        point.relatedClass +
-        '</button>'
-      : '<span>Proposed structural name. No class or laws assumed.</span>'
+      ? `<button class="outline" data-go="${point.relatedClass}" aria-label="Open ${point.relatedClass} in the class graph">${icon('graph')}Haskell class</button>`
+      : 'Proposed'
     hover(null)
     edgeView.show(next, wires)
     move(animate, next.edge ? null : previous)
