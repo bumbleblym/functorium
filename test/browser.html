@@ -442,10 +442,19 @@
       )
     }
     const layerPositions = labels().map((el) => el.style.transform)
+    if (width === 390) setView('background', 'Invert')
     atCentre(inner, 'click')
     check(selected() === inner.dataset.point, 'Pick inner dot inside neighbouring label padding')
     if (width === 390) {
-      await settle()
+      while ($('#drawing').classList.contains('moving')) {
+        await new Promise((resolve) => win.requestAnimationFrame(resolve))
+        for (const el of labels()) {
+          if (el.matches('.active,.paired,:focus-visible,.unnamed')) continue
+          const opacity = Number(el.style.getPropertyValue('--visibility'))
+          check(Math.abs(alpha(el) - opacity) < 1e-5, 'Canvas inversion respects nested label visibility')
+        }
+      }
+      setView('background', 'Tint')
       checkLayers('Sum')
       check(
         labels().every((el, i) => el.style.transform === layerPositions[i]),

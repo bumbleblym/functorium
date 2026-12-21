@@ -292,7 +292,6 @@ body:has(#operations:not([hidden])) .brand {font-size:var(--op-lg);font-weight:5
 #space.turning.bright :is(#drawing,#gizmo,.cameraTools) {
   --text:black;--mid:black;--muted:black;
 }
-#space.turning #vertices button:not(.active,.paired,[aria-pressed=true]) {opacity:calc(var(--fade) * max(.85 * var(--layer),var(--visibility)))}
 /* Raise the whole isolated stage above positioned inspector controls. */
 #space:has(#viewPanel:not([hidden])) {z-index:2}
 .spaceToolbar {width:100%}

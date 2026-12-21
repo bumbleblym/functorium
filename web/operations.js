@@ -289,6 +289,11 @@ export function setupOperations(update, icon, highlight, openModal) {
     }
     const light = document.documentElement.classList.contains('light')
     const brightness = canvasBrightness(prefs.background, light, sumShare)
+    // Raise rear contrast smoothly on a mid-grey canvas. Apply this
+    // before layer, end-on and eversion fades so none can be undone.
+    const rear = prefs.rearOpacity / 100
+    const boost = prefs.background === 'Invert' ? smoothstep(0, 0.5, Math.min(sumShare, 1 - sumShare)) : 0
+    const rearInk = rear + boost * Math.max(0, 0.85 - rear)
     space.style.setProperty('--canvas', 'color-mix(in srgb,white ' + brightness * 100 + '%,#111112)')
     space.classList.toggle('bright', brightness > 0.42)
     space.classList.toggle('turning', brightness > 0.22 && brightness < 0.76)
@@ -370,7 +375,7 @@ export function setupOperations(update, icon, highlight, openModal) {
       const z = depth / (Math.sqrt(3) * scale)
       const layer = layerOpacity(emphasis, prefs)
       // Only vertices and wires retain a floor on the inactive layer.
-      const ink = opacity * emphasis * (selected ? 1 : vertexOpacity(z, prefs.rearOpacity / 100))
+      const ink = opacity * emphasis * (selected ? 1 : vertexOpacity(z, rearInk))
       const named =
         prefs.labels === 'All' ||
         (prefs.labels === 'Front' && solid.front.has(op)) ||
@@ -379,7 +384,6 @@ export function setupOperations(update, icon, highlight, openModal) {
       button.classList.toggle('chosen', selected)
 
       button.style.transform = 'translate(' + x + 'px,' + y + 'px) translate(-50%,-50%)'
-      button.style.setProperty('--layer', layer * opacity)
       button.style.setProperty('--rank', selected ? 100 : Math.round(20 + z * 16 + 40 * emphasis))
       // Cut the full text box from every wire and pulse, even for faint
       // names. Only absent labels release their clearance.
