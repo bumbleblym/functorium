@@ -62,7 +62,7 @@ body:has(#operations:not([hidden])) .brand {font-size:var(--op-lg);font-weight:5
 #skeleton circle:is(.active,.paired),
 #skeleton line:is(.connecting,.inspected,.preview:not([data-layer=bridge])) {opacity:var(--present)!important}
 #skeleton line {
-  stroke:color-mix(in srgb,var(--text) calc(46% + 13% * var(--depth)),var(--bg));
+  stroke:color-mix(in srgb,var(--text) calc(46% + 13% * var(--depth) + 30% * var(--ink-boost)),var(--bg));
   stroke-width:max(.5px,calc(var(--weight) + .28px * var(--depth)));
 }
 #skeleton polygon {pointer-events:none}

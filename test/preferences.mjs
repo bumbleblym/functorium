@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { defaults, parseSettings, serialize } from '../dist/preferences.js'
-import { tone } from '../dist/surfaces.js'
+import { tone, tonalRange } from '../dist/surfaces.js'
 assert.deepEqual(parseSettings(serialize(defaults)), defaults)
 for (const bad of [
   null,
@@ -40,4 +40,13 @@ for (const light of [true, false]) {
     sumTones.add(sample(1))
   }
   assert.equal(sumTones.size, 4)
+}
+
+let previous = 0
+for (let opacity = 0; opacity <= 100; opacity++) {
+  const alpha = opacity / 100
+  if (opacity <= 15) assert.equal(tonalRange(alpha), 1)
+  const contrast = alpha * tonalRange(alpha)
+  assert(contrast >= previous && contrast <= 0.320001)
+  previous = contrast
 }

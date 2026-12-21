@@ -60,7 +60,16 @@ export function tone(normal, prefs, sum, light) {
   const value = 0.5 + (light ? -1 : 1) * (0.2 * material - (prefs.shading / 100) * diffuse * lighting)
   return Math.min(1, Math.max(0, value))
 }
+// With dense surfaces, reserve the far end of the tonal scale for
+// text and wires. Keep full range at the default opacity and below.
+// For one face, alpha * range increases monotonically up to 32%.
+// Opaque polygons still completely cover the surfaces behind them.
+export function tonalRange(alpha) {
+  const extra = Math.max(0, (alpha - 0.15) / 0.85)
+  return 0.32 / (0.32 + 0.68 * extra)
+}
 export function paintFaces(polygons, faces, prefs, sum, nested, light) {
+  const range = tonalRange(prefs.faceOpacity / 100)
   faces.forEach(({ points, visible, normal, layer }, i) => {
     const el = polygons[i],
       [p] = points
@@ -68,7 +77,9 @@ export function paintFaces(polygons, faces, prefs, sum, nested, light) {
     el.style.display = show ? '' : 'none'
     if (!show) return
     const shade = 255 * tone(normal, prefs, sum + (layer - sum) * nested, light)
-    el.style.fill = 'rgb(' + shade + ' ' + shade + ' ' + shade + ')'
+    const material = 'rgb(' + shade + ' ' + shade + ' ' + shade + ')'
+    el.style.fill =
+      range === 1 ? material : 'color-mix(in srgb,' + material + ' ' + 100 * range + '%,var(--canvas))'
     el.style.fillOpacity = (prefs.faceOpacity / 100) * p.opacity * layerOpacity(p.emphasis, prefs)
     el.setAttribute('points', points.map((v) => v.px + ',' + v.py).join(' '))
   })

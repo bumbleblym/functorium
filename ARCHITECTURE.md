@@ -206,7 +206,10 @@ the base tone's offset from middle grey. Lighting inversion negates
 the signed directional contribution. Ambient has no directional term.
 Background inversion uses the selected layer to blend viewport colours.
 It leaves the document theme unchanged. Foreground and selection colours
-adapt to the canvas luminance. The chosen accent remains stored verbatim.
+adapt to the canvas luminance. Above 15% face opacity, a narrower range
+of material greys and stronger wire contrast keep the drawing legible.
+The opacity control still determines how much of the surface behind a
+face is visible. The chosen accent remains stored verbatim.
 
 A Front label belongs to at least one visible face. By codomain draws
 filled Product and hollow Sum vertices. Omitted comparison strokes lose

@@ -281,6 +281,7 @@ export function setupOperations(update, icon, highlight, openModal) {
     $('gizmo').dataset.mode = prefs.compass
     space.style.setProperty('--ink', accentOn(prefs.accent, brightness))
     $('operations').style.setProperty('--accent', accentOn(prefs.accent, Number(light)))
+    drawing.style.setProperty('--ink-boost', Math.max(0, (prefs.faceOpacity - 15) / 85))
     drawing.style.setProperty('--weight', prefs.thickness + 'px')
     drawing.style.setProperty('--rear', prefs.hiddenOpacity / 100)
     const options = {
