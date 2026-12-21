@@ -60,7 +60,9 @@ def main():
             with subprocess.Popen([*chrome, "--headless", "--no-first-run",
                                    f"--user-data-dir={tmp}/profile", url]) as browser:
                 try:
-                    report = http.reports.get(timeout=45)
+                    # A cold Chrome launch can take 18s on hosted runners.
+                    # Each of the five viewports then plays real transitions.
+                    report = http.reports.get(timeout=120)
                     if report != "OK":
                         raise AssertionError(report)
                     print("Desktop and mobile browser checks passed")
