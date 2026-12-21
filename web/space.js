@@ -90,7 +90,14 @@ export function viewportRadius(
   width,
   height,
   zoom,
-  { labelWidth = 94, labelHeight = 18, gap = 9, perspective = 6, strength = 0.25, nested = 0 } = {},
+  {
+    labelWidth = 94,
+    labelHeight = 18,
+    gap = 9,
+    perspective = defaults.perspective,
+    strength = 0.25,
+    nested = 0,
+  } = {},
 ) {
   // Only the single cube needs room for a 4D turn. The two stationary
   // layers fit the ordinary sphere, independent of eversion preferences.

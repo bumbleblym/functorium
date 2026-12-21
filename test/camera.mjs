@@ -65,7 +65,7 @@ assert(Math.abs(near.x - named('Apply').x) < 1e-12)
 assert(edge > 0 && home.every((p) => p.depth <= near.depth))
 assert(Math.abs((near.x - named('Unalt').x) / (named('Decide').x - near.x) - 0.5) < 1e-12)
 assert(Math.abs((near.y - named('Undecide').y) / edge - 1 / 3) < 1e-12)
-assert(Math.abs(edge / (far.y - named('Undecide').y) - 1.06) < 1e-12)
+assert(Math.abs(edge / (far.y - named('Undecide').y) - 1.12) < 1e-12)
 for (let i = -12; i <= 12; i++) {
   const q = orbit(resetPose, i, 0.12 * i)
   const points = projectSpace(0, 0, q)
@@ -83,7 +83,7 @@ for (const sign of [-1, 1]) {
   const leave = orbit(q, 0, -sign * 0.03)
   assert(Math.abs(rotate(leave, [0, 1, 0])[2] - sign * Math.cos(0.03)) < 1e-9)
 }
-console.log('Home proportions 1:2, 1:3, 1.06 and upright orbit checked')
+console.log('Home proportions 1:2, 1:3, 1.12 and upright orbit checked')
 
 // Measure the two actual square faces and their four connectors in model
 // units. No per-frame normalization can preserve these absolute lengths.
@@ -309,7 +309,7 @@ for (const chart of Object.values(charts))
   for (const axis of [0, 1, 2])
     for (const sign of [-1, 1]) {
       const pose = align([1, 0, 2][axis], sign * (axis === 2 ? -1 : 1))
-      for (const perspective of [0, 6, 30]) {
+      for (const perspective of [0, 6, 12, 30]) {
         const points = new Map(
           projectSpace(0, 1, pose, undefined, -1, chart, 0, { perspective }).map((p) => [
             p.op,
@@ -384,7 +384,7 @@ for (const [dx, dy] of [
 }
 assert.equal(compassOpacity(0, 1), 0)
 assert.equal(compassOpacity(1, 1), 1)
-assert.equal(vertexOpacity(-1), 0.5)
+assert.equal(vertexOpacity(-1), 0.32)
 assert.equal(vertexOpacity(-1, 0.24), 0.24)
 for (let i = 1; i <= 1000; i++) {
   const d = i / 1000
@@ -496,7 +496,7 @@ for (const chart of Object.values(charts))
 
 // Stress the perspective and eversion endpoints, including the
 // orthographic degeneracy and the largest permitted magnification.
-for (const perspective of [0, 6, 30])
+for (const perspective of [0, 6, 12, 30])
   for (const strength of [0, 0.25, 0.5]) {
     const opts = { strength, perspective, labelWidth: 114, labelHeight: 20, gap: 24 }
     const r = viewportRadius(370, 260, 1, opts)

@@ -221,6 +221,21 @@
       'Reclaim hidden compass space',
     )
     setView('compass', 'Full')
+    const shades = () =>
+      new Set(
+        all('#skeleton polygon')
+          .filter((p) => p.style.display !== 'none')
+          .map((p) => style(p).fill),
+      )
+    check(
+      shades().size === 1 && $('#view-light').disabled && $('#view-invertLighting').disabled,
+      'Uniform unlit default',
+    )
+    setView('shading', 30)
+    check(
+      shades().size === 3 && !$('#view-light').disabled && !$('#view-invertLighting').disabled,
+      'Optional directional shading',
+    )
     setView('faceOpacity', 24)
     setView('backfaces', true)
     check(
@@ -263,7 +278,9 @@
     )
     click('#viewRestore')
     check(
-      $('#view-faceOpacity').value === '25' &&
+      $('#view-faceOpacity').value === '18' &&
+        $('#view-perspective').value === '12' &&
+        $('#view-rearOpacity').value === '32' &&
         $('#view-background').value === 'Tint' &&
         pressed(3) === 'Product',
       'View defaults',

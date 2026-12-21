@@ -14,8 +14,8 @@ const choice = (label, value, ...options) => ({ label, value, options })
 const toggle = (label, value) => ({ label, value })
 const groups = {
   Appearance: {
-    faceOpacity: slider('Face opacity', 25),
-    perspective: slider('Perspective', 6, 30),
+    faceOpacity: slider('Face opacity', 18),
+    perspective: slider('Perspective', 12, 30),
   },
   'Codomain appearance': {
     background: choice('Background', 'Tint', 'Unchanged', 'Tint', 'Invert'),
@@ -32,7 +32,7 @@ const groups = {
   },
   Labels: {
     labels: choice('Visibility', 'All', 'All', 'Front', 'Selected', 'None'),
-    rearOpacity: slider('Rear label opacity', 50),
+    rearOpacity: slider('Rear label opacity', 32),
     offset: slider('Label offset', 9, 24, 0, 1, 'px'),
     labelSize: choice('Label size', 'Medium', 'Small', 'Medium', 'Large'),
   },
@@ -48,7 +48,7 @@ const groups = {
   },
   Lighting: {
     light: choice('Light source', 'Above', 'Above', 'Below', 'Camera', 'Ambient'),
-    shading: slider('Shading strength', 30),
+    shading: slider('Shading strength', 0),
     backfaces: toggle('Backface rendering', false),
   },
   'Motion and interaction': {
@@ -194,8 +194,8 @@ export function setupPreferences(refresh) {
       labelSize: noLabels,
       compassSize: prefs.compass === 'Hidden',
       bridgeOpacity: prefs.bridges === 'Hidden',
-      light: noFaces,
-      shading: noFaces || ambient,
+      light: noFaces || !prefs.shading,
+      shading: noFaces,
       backfaces: noFaces,
       speed: noMotion,
       inertia: noMotion,

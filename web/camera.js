@@ -1,3 +1,4 @@
+import { defaults } from './preferences.js'
 import { labelPosition, compassOpacity, textSize } from './labels.js'
 
 // Unit quaternions in scalar-first order. Right-handed X right, Y up, Z toward the viewer.
@@ -38,9 +39,9 @@ function composition(width, height, perspective) {
   const elevation = Math.atan((height * (1 + q) + q) / span)
   return { yaw, elevation, reach: span * Math.cos(elevation) }
 }
-const home = composition(1 / 2, 1 / 3, 0.06)
+const home = composition(1 / 2, 1 / 3, defaults.perspective / 100)
 export const resetPose = orbitPose(home.yaw, home.elevation)
-export const lens = (percent = 6) => percent / (200 + percent) / home.reach
+export const lens = (percent = defaults.perspective) => percent / (200 + percent) / home.reach
 
 // A shifted, level lens. Remove the world vertical from the depth
 // denominator. Its strength goes smoothly to zero at the poles.

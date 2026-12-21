@@ -3,7 +3,15 @@ import { defaults, canvasBrightness, parseSettings, serialize } from '../dist/pr
 import { tone, tonalRange } from '../dist/surfaces.js'
 assert.deepEqual(parseSettings(serialize(defaults)), defaults)
 assert.equal(defaults.background, 'Tint')
-assert.equal(defaults.faceOpacity, 25)
+assert.equal(defaults.faceOpacity, 18)
+assert.equal(defaults.shading, 0)
+assert.equal(defaults.perspective, 12)
+assert.equal(defaults.rearOpacity, 32)
+const earlier = { faceOpacity: 25, shading: 30, perspective: 6, rearOpacity: 50 }
+assert.deepEqual(parseSettings(serialize(earlier)), { ...defaults, ...earlier })
+for (const sum of [0, 1])
+  for (const light of [true, false])
+    assert.equal(tone([0, 1, 0], defaults, sum, light), tone([0, 0, 1], defaults, sum, light))
 assert.equal(defaults.compass, 'Auto')
 for (const compass of ['Full', 'Lines only', 'Hidden', 'Auto']) {
   const old = parseSettings(serialize({ compass, labels: 'Front' }))
@@ -59,11 +67,12 @@ for (const light of [true, false]) {
       const prefs = {
         ...defaults,
         background,
+        shading: 30,
         invertMaterial: !!(bits & 2),
         invertLighting: !!(bits & 1),
       }
       const sample = (sum) => tone([0, 0, 1], prefs, sum, light)
-      assert.equal(sample(0), tone([0, 0, 1], defaults, 0, light))
+      assert.equal(sample(0), tone([0, 0, 1], { ...defaults, shading: 30 }, 0, light))
       assert.equal(sample(1), tone([0, 0, 1], { ...prefs, background: 'Unchanged' }, 1, light))
       assert(Math.abs((sample(0) + sample(1)) / 2 - sample(0.5)) < 1e-10)
       sumTones.add(sample(1))

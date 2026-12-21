@@ -285,7 +285,7 @@ elapsed frame time and stops on new input. The animation clock accumulates
 elapsed time times the selected speed. System follows reduced motion.
 An explicit Off finishes a pending transition immediately.
 
-The 6% perspective default describes near-to-far height growth at home.
+The 12% perspective default describes near-to-far height growth at home.
 Eversion perspective is a separate inverse eye distance k, default 25%.
 The interval 0 to 50% keeps 1 − k²(1 + cos² θ) positive and the projection
 finite. At zero, the two faces coincide at the flat crossing. With
@@ -304,7 +304,10 @@ the theme, and Invert blends to the opposite colour. Only the diagram
 changes. Version 1 preferences migrate explicit `invertBackground`
 booleans to Invert or Unchanged and retain saved opacity values.
 Foreground and selection colours adapt to the canvas luminance.
-Above the default 25% face opacity, a narrower range
+The default 18% face opacity and zero shading give every visible face
+in one layer the same fill. Raising shading enables directional lighting
+and its inversion. Rear label opacity starts at 32%. Explicit earlier
+values survive a reload or JSON import. Above 18% opacity, a narrower range
 of material greys and stronger wire contrast keep the drawing legible.
 The opacity control still determines how much of the surface behind a
 face is visible. The chosen accent remains stored verbatim.

@@ -20,7 +20,7 @@ export function smoothstep(lo, hi, value) {
 
 // Front-facing operation names stay opaque all the way to the centre.
 // Only the back half fades. Nested layer contrast is applied separately.
-export function vertexOpacity(depth, rear = 0.5) {
+export function vertexOpacity(depth, rear = 0.32) {
   return rear + (1 - rear) * smoothstep(-0.8, 0, depth)
 }
 
