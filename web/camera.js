@@ -1,6 +1,6 @@
 import { labelPosition, compassOpacity, textSize } from './labels.js'
 
-// Unit quaternions in scalar-first order. Camera axes are right, down, toward the viewer.
+// Unit quaternions in scalar-first order. Right-handed X right, Y up, Z toward the viewer.
 const normalize = (q) => {
   const norm = Math.hypot(...q)
   return q.map((x) => x / norm)
@@ -12,7 +12,56 @@ const multiply = ([w, x, y, z], [a, b, c, d]) => [
   w * c - x * d + y * a + z * b,
   w * d + x * c - y * b + z * a,
 ]
-export const resetPose = multiply(turn(0, 0.24), turn(1, 0.22))
+// Chart order is tensor, variance/orientation, direction/orientation.
+// The signed permutation has determinant +1 in both charts.
+export const spatial = ([tensor, mapping, direction]) => [mapping, tensor, -direction]
+export const axisVector = (i, sign) => spatial([0, 1, 2].map((j) => (i === j ? sign : 0)))
+
+const orbitPose = (yaw, elevation) => multiply(turn(0, elevation), turn(1, yaw))
+// At the nearest and furthest verticals, the perspective denominators
+// are 1-q and 1+q. Solve the horizontal silhouette ratio by bisection.
+function composition(width, height, perspective) {
+  const q = perspective / (2 + perspective)
+  let lo = 0,
+    hi = Math.PI / 4
+  for (let i = 0; i < 52; i++) {
+    const yaw = (lo + hi) / 2
+    const a = Math.cos(yaw) + Math.sin(yaw),
+      b = Math.cos(yaw) - Math.sin(yaw)
+    const left = a / (1 + (q * b) / a) - b / (1 - q)
+    const right = a / (1 - (q * b) / a) + b / (1 - q)
+    if (left / right < width) lo = yaw
+    else hi = yaw
+  }
+  const yaw = (lo + hi) / 2
+  const span = Math.cos(yaw) + Math.sin(yaw)
+  const elevation = Math.atan((height * (1 + q) + q) / span)
+  return { yaw, elevation, reach: span * Math.cos(elevation) }
+}
+const home = composition(1 / 2, 1 / 3, 0.06)
+export const resetPose = orbitPose(home.yaw, home.elevation)
+export const lens = (percent = 6) => percent / (200 + percent) / home.reach
+
+// A shifted, level lens. Remove the world vertical from the depth
+// denominator. Its strength goes smoothly to zero at the poles.
+export function projectCamera(pose, percent) {
+  const up = rotate(pose, [0, 1, 0])[2],
+    k = lens(percent)
+  return (world) => {
+    const view = rotate(pose, world)
+    const [x, y, depth] = view
+    const divisor = 1 - k * (depth - up * world[1])
+    return { x: x / divisor / Math.sqrt(3), y: -y / divisor / Math.sqrt(3), depth, divisor, view }
+  }
+}
+export function orbit(pose, x, y) {
+  const right = rotate(pose, [1, 0, 0]),
+    front = rotate(pose, [0, 0, 1]),
+    up = rotate(pose, [0, 1, 0])
+  const elevation = Math.asin(clamp(up[2], -1, 1))
+  const yaw = Math.atan2(-right[2], front[2])
+  return orbitPose(yaw + x, clamp(elevation + y, -Math.PI / 2, Math.PI / 2))
+}
 export function rotate(q, vec) {
   return multiply(multiply(q, [0, ...vec]), [q[0], -q[1], -q[2], -q[3]]).slice(1)
 }
@@ -50,7 +99,7 @@ export function setupCamera(drawing, paint, reduced) {
       const button = document.createElement('button')
       button.dataset.dim = i
       button.dataset.sign = sign
-      button.onclick = () => ease(align(i, basis[i] < 0 ? -sign : sign))
+      button.onclick = () => ease(align([1, 0, 2][i], sign * (i === 2 ? -1 : 1) * Math.sign(basis[i] || 1)))
       const shaft = document.createElement('i')
       shaft.dataset.dim = i
       const tip = document.createElement('span')
@@ -66,12 +115,9 @@ export function setupCamera(drawing, paint, reduced) {
     const radius = Math.max(26, gizmo.clientHeight / 2 - 29)
     const sizes = tips.map(({ label }) => textSize(label))
     for (const [index, { button, shaft, label, i, sign }] of tips.entries()) {
-      const [u, v, z] = rotate(
-        camera.pose,
-        [0, 1, 2].map((j) => (i === j ? sign * basis[i] : 0)),
-      )
+      const [u, v, z] = rotate(camera.pose, axisVector(i, sign * basis[i]))
       const x = u * radius,
-        y = v * radius
+        y = -v * radius
       const { width, height } = sizes[index]
       const name = labelPosition(x, y, 0, 0, width, height)
       const visibility = compassOpacity(Math.hypot(u, v), z)
@@ -101,8 +147,7 @@ export function setupCamera(drawing, paint, reduced) {
     for (const { button, label, i, sign } of tips) {
       const { label: name, choices } = dimensions[i]
       label.textContent = tipName(dimensions[i], sign)
-      const face = name === 'Domain orientation' ? ' on the Codomain Id face' : ''
-      button.title = name + ' · ' + choices[sign < 0 ? 0 : 1] + face
+      button.title = name + ' · ' + choices[sign < 0 ? 0 : 1]
       button.setAttribute('aria-label', 'Align with ' + button.title)
     }
     orient()
@@ -125,8 +170,7 @@ export function setupCamera(drawing, paint, reduced) {
   }
   function drag(x, y, roll = 0) {
     cancelAnimationFrame(animation)
-    const delta = multiply(turn(2, roll), multiply(turn(0, -y), turn(1, x)))
-    camera.pose = normalize(multiply(delta, camera.pose))
+    camera.pose = roll ? normalize(multiply(turn(2, -roll), camera.pose)) : orbit(camera.pose, x, y)
     refresh()
   }
   function scale(factor) {

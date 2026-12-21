@@ -219,10 +219,27 @@ export function setupOperations(update, icon, highlight, openModal) {
     })
   }
 
+  // Reserve the longest name in either layer, including the currently
+  // hidden one. This measurement never depends on a projected position.
+  const metrics = document.createElement('canvas').getContext('2d')
+  let font, extent
+  function labelExtent() {
+    const style = getComputedStyle(slots[0].button)
+    const current = style.fontSize + ' ' + style.fontFamily
+    if (font !== current) {
+      metrics.font = font = current
+      extent = {
+        labelWidth: Math.ceil(Math.max(...vertices.map((op) => metrics.measureText(op.className).width))),
+        labelHeight: Math.ceil(parseFloat(style.lineHeight)),
+      }
+    }
+    return extent
+  }
   function paint() {
     const { width: w, height: h } = drawing.getBoundingClientRect()
     if (!w || !h || !point) return
-    const radius = viewportRadius(drawing.clientWidth, drawing.clientHeight, camera.zoom)
+    const radius = viewportRadius(w, h, camera.zoom, labelExtent())
+    drawing.dataset.radius = radius
     const frame = projectSpace(
       angle,
       nested,
@@ -263,6 +280,7 @@ export function setupOperations(update, icon, highlight, openModal) {
 
       const separation = Math.hypot(px - chosen.px, py - chosen.py)
       const exposed = selected ? 1 : smoothstep(2, 6, separation)
+      dot.dataset.divisor = p.divisor
       dot.setAttribute('cx', px)
       dot.setAttribute('cy', py)
       dot.setAttribute('r', selected ? 4.25 : 3)

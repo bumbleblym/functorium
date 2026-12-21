@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { align, rotate, interpolate, resetPose } from '../dist/camera.js'
+import { align, rotate, interpolate, resetPose, spatial, projectCamera, orbit } from '../dist/camera.js'
 import { labelPosition, vertexOpacity, compassOpacity } from '../dist/labels.js'
 import { projectSpace, eversion, markerFrame, charts, viewportRadius, viewingAxis } from '../dist/space.js'
 for (const i of [0, 1, 2])
@@ -18,12 +18,15 @@ for (const i of [0, 1, 2])
       const back = layer(Math.PI)
       for (const nested of [0, 1]) {
         const outside = projectSpace(0, nested, q).filter((v) => v.op.codomain.tensor === 'Product')
-        for (const { op, x, y } of outside) {
-          const [u, v] = rotate(q, charts.operational.coordinates.get(op).slice(0, 3))
-          assert(Math.hypot(x - u / Math.sqrt(3), y - v / Math.sqrt(3)) < 1e-10)
-          assert(Math.hypot(x, y) <= 1 + 1e-10)
+        for (const p of outside) {
+          const expected = projectCamera(q)(spatial(charts.operational.coordinates.get(p.op)))
+          assert.equal(p.x, expected.x)
+          assert.equal(p.y, expected.y)
         }
-        assert(Math.abs(outside.reduce((sum, p) => sum + p.x ** 2 + p.y ** 2, 0) - 16 / 3) < 1e-10)
+        assert(
+          Math.abs(outside.reduce((sum, p) => sum + (p.x ** 2 + p.y ** 2) * p.divisor ** 2, 0) - 16 / 3) <
+            1e-10,
+        )
       }
       for (const p of layer(0)) {
         const other = back.find((v) => v.op === flip(flip(p.op, 3), viewingAxis(q).axis))
@@ -41,6 +44,24 @@ for (const [width, height] of [
   assert(radius < Math.min(width, height) / 2)
   assert.equal(viewportRadius(width, height, 1.25), radius * 1.25)
 }
+
+const home = projectSpace(0, 0).filter((p) => p.opacity)
+const named = (name) => home.find((p) => p.op.className === name)
+const near = named('Alt'),
+  far = named('Undivise')
+const edge = named('Apply').y - near.y
+assert(Math.abs(near.x - named('Apply').x) < 1e-12)
+assert(edge > 0 && home.every((p) => p.depth <= near.depth))
+assert(Math.abs((near.x - named('Unalt').x) / (named('Decide').x - near.x) - 0.5) < 1e-12)
+assert(Math.abs((near.y - named('Undecide').y) / edge - 1 / 3) < 1e-12)
+assert(Math.abs(edge / (far.y - named('Undecide').y) - 1.06) < 1e-12)
+for (let i = -12; i <= 12; i++) {
+  const q = orbit(resetPose, i, 0.12 * i)
+  const points = projectSpace(0, 0, q)
+  for (const p of points)
+    assert(Math.abs(p.x - points.find((v) => v.op === charts.operational.flip(p.op, 0)).x) < 1e-12)
+}
+console.log('Home proportions 1:2, 1:3, 1.06 and upright orbit checked')
 
 // Measure the two actual square faces and their four connectors in model
 // units. No per-frame normalization can preserve these absolute lengths.
@@ -125,19 +146,15 @@ for (const pose of poses)
         const w = -side(op) * Math.sin(angle)
         xyz[face.axis] *= Math.cos(angle)
         assert(Math.abs(Math.hypot(...xyz, w) - Math.sqrt(3)) < 1e-12)
-        return rotate(
-          pose,
-          xyz.map((v) => (4 * v) / (4 - w)),
-        )
+        return rotate(pose, spatial(xyz.map((v) => (4 * v) / (4 - w))))
       })
       const centre = [0, 1, 2].map((k) => projected.reduce((s, v) => s + v[k] / 8, 0))
       for (const [j, p] of [...points.values()].entries()) {
         const expected = projected[j].map((v, k) => v - centre[k])
-        const actual = [p.x * Math.sqrt(3), p.y * Math.sqrt(3), p.depth]
+        const actual = p.view
         assert(expected.every((v, k) => Math.abs(v - actual[k]) < 1e-10))
       }
-      const distance = (u, v) =>
-        Math.hypot((u.x - v.x) * Math.sqrt(3), (u.y - v.y) * Math.sqrt(3), u.depth - v.depth)
+      const distance = (u, v) => Math.hypot(...u.view.map((x, i) => x - v.view[i]))
       let connectors = 0
       for (const { a, b, axis } of chart.edges) {
         if (!points.has(a) || !points.has(b)) continue
@@ -157,8 +174,12 @@ for (const pose of poses)
       previous = signed
       assert.equal(Math.sign(eversion(angle, face).axial), Math.sign(40 - i))
       if (i === 40) assert(Math.abs(signed) < 1e-10)
-      for (const field of ['x', 'y', 'depth'])
-        assert(Math.abs([...points.values()].reduce((s, p) => s + p[field], 0)) < 1e-10)
+      for (const field of [0, 1, 2])
+        assert(Math.abs([...points.values()].reduce((s, p) => s + p.view[field], 0)) < 1e-10)
+      for (const p of points.values()) {
+        const size = viewportRadius(300, 340, 1)
+        assert(Math.abs(p.x) * size + 94 + 9 <= 150 && Math.abs(p.y) * size + 18 + 9 <= 170)
+      }
     }
     for (let i = 80; i >= 0; i--)
       assert.deepEqual(projectSpace(Math.PI * (i / 80), 0, pose, face, -1, chart), frames[i])
@@ -185,7 +206,7 @@ for (const pose of poses) {
       assert.equal(p.opacity, 1)
       assert.equal(p.emphasis, inner ? t : 1 - t)
       assert.equal(p.scale, inner ? 0.32 : 1)
-      for (const field of ['x', 'y', 'depth']) assert(Math.abs(p[field] - reference[field] * p.scale) < 1e-10)
+      for (const i of [0, 1, 2]) assert(Math.abs(p.view[i] - reference.view[i] * p.scale) < 1e-10)
     }
   }
 }

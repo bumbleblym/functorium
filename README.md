@@ -64,6 +64,10 @@ cube stay opaque. Rear names fade, and compass names fade near the
 centre. Names can overlap when you look along an
 axis. Rotate a little to separate them or use Tab to focus each one.
 
+At Reset you see the Lax front, Covariant left and Sum top. Their shared
+corner is Alt, directly above Apply. Horizontal drags control yaw and
+vertical drags control elevation. Perspective keeps vertical edges parallel.
+
 Drag the cube or the compass at the bottom left with a mouse
 or one finger. Both rotate together. Scroll or pinch over either to zoom.
 Orbiting keeps the scale fixed. Select an endpoint or its name to

@@ -287,11 +287,13 @@
       check(alpha(dot) <= 0.33, 'Restore muted dot')
     }
     checkLayers('Product')
-    if (width <= 390) {
-      for (const name of labels().filter((el) => el.dataset.layer === 'Sum')) {
-        const [x, y] = centre(name)
-        check(doc.elementFromPoint(x, y) === name, 'Tap inner name at home ' + name.textContent)
-      }
+    for (const name of labels()) {
+      const b = box(name),
+        area = box($('#drawing'))
+      check(
+        b.left >= area.left && b.right <= area.right && b.top >= area.top && b.bottom <= area.bottom,
+        'Default label clearance',
+      )
     }
     const layerPositions = labels().map((el) => el.style.transform)
     atCentre(inner, 'click')
@@ -306,36 +308,30 @@
     }
     first.dispatchEvent(new MouseEvent('click'))
     const pose = () => $('#drawing').dataset.pose
-    // Squared projected lengths of the twelve outer edges sum to a
-    // constant under orthographic rotation, even as the silhouette changes.
-    const edgeEnergy = () =>
-      wires()
-        .filter((line) => line.dataset.layer === 'Product')
-        .reduce(
-          (sum, l) =>
-            sum +
-            (l.x1.baseVal.value - l.x2.baseVal.value) ** 2 +
-            (l.y1.baseVal.value - l.y2.baseVal.value) ** 2,
-          0,
-        )
-    const energy = edgeEnergy()
-    // Use the signed Apply → Alt, Divise and Unapply vectors. Merely
-    // checking parallel lines would miss a swap of both axis endpoints.
-    const cubeCorner = (name) => {
-      const index = all('#vertices button').findIndex((b) => b.textContent === name)
-      const dot = all('#skeleton > circle[data-layer]')[index]
-      return [dot.cx.baseVal.value, dot.cy.baseVal.value]
+    const radiusAtHome = Number($('#drawing').dataset.radius)
+    const cubeCorner = (name, linear = false) => {
+      const el = all('#vertices button').find((b) => b.textContent === name)
+      const dot = $('#skeleton circle[data-point="' + el.dataset.point + '"]')
+      const { width, height } = box($('#drawing'))
+      return [dot.cx.baseVal.value - width / 2, dot.cy.baseVal.value - height / 2].map((v) =>
+        linear ? v * Number(dot.dataset.divisor) : v,
+      )
     }
+    check(
+      Math.abs(cubeCorner('Alt')[0] - cubeCorner('Apply')[0]) < 0.001 &&
+        cubeCorner('Alt')[1] < cubeCorner('Apply')[1],
+      'Alt above Apply',
+    )
     const checkRotation = (third = 'Unapply') => {
       const gizmo = box($('#gizmo'))
       const radius = gizmo.height / 2 - 29
-      const step = Math.sqrt(energy / 8) * Number($('#drawing').dataset.zoom)
+      const step = (2 * radiusAtHome * Number($('#drawing').dataset.zoom)) / Math.sqrt(3)
       for (const tip of all('#gizmo button')) {
         const dot = box(tip.firstElementChild)
         const dx = (dot.left + dot.width / 2 - gizmo.left - gizmo.width / 2) / radius
         const dy = (dot.top + dot.height / 2 - gizmo.top - gizmo.height / 2) / radius
-        const [x, y] = cubeCorner(['Alt', 'Divise', third][tip.dataset.dim])
-        const [ox, oy] = cubeCorner('Apply')
+        const [x, y] = cubeCorner(['Alt', 'Divise', third][tip.dataset.dim], true)
+        const [ox, oy] = cubeCorner('Apply', true)
         const scale = Number(tip.dataset.sign) / step
         check(
           Math.hypot((x - ox) * scale - dx, (y - oy) * scale - dy) < 0.002,
@@ -515,9 +511,9 @@
         check(Math.hypot(x - a, y - b) < 0.05, 'Reversing a roll retraces every name')
       })
     }
-    check(Math.abs(edgeEnergy() / energy - 1) < 1e-5, 'Fixed projection scale')
+    check(Math.abs(Number($('#drawing').dataset.radius) / radiusAtHome - 1) < 1e-5, 'Fixed projection scale')
     keys('+')
-    check(Math.abs(edgeEnergy() / energy - 1.12 ** 2) < 1e-5, 'Explicit zoom')
+    check(Math.abs(Number($('#drawing').dataset.radius) / radiusAtHome - 1.12) < 1e-5, 'Explicit zoom')
     const rotated = pose()
     check(home !== rotated && Number($('#drawing').dataset.zoom) > 1, 'Keyboard camera')
     const positions = () =>
@@ -549,7 +545,7 @@
     click('[data-system=operational]')
     check(positions() === beforeSwitch, 'Interrupt chart change without exchanging endpoints')
     check(pose() === rotated && Number($('#drawing').dataset.zoom) > 1, 'Camera preserved')
-    click('#gizmo button[data-dim="2"][data-sign="1"]')
+    click('#gizmo button[data-dim="2"][data-sign="-1"]')
     await new Promise((resolve) => setTimeout(resolve, 470))
     checkGizmo(operational)
     check(

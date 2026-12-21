@@ -47,19 +47,34 @@ Append `&system=categorical` to an operation URL to use that chart.
 Two vertices share an undirected edge exactly when one coordinate differs.
 These 32 edges encode changes in the controls. They belong only to Operations.
 
-| Axis | Setting | Unrotated projection |
+| Chart index | Categorical setting | World direction of the second choice |
 | --- | --- | --- |
-| x | Domain tensor | Horizontal |
-| y | Domain orientation | Vertical |
-| z | Codomain orientation | Depth |
-| w | Codomain tensor | Product or Sum layer |
+| 0 | Domain tensor | Up |
+| 1 | Domain orientation | Right |
+| 2 | Codomain orientation | Back |
+| 3 | Codomain tensor | Product or Sum layer |
 
-[camera.js](web/camera.js) owns the unit quaternion and zoom. Camera
-pose and zoom are independent of application state and shared URLs.
-Both screen axes use the same orthographic scale. A cube with half-edge
-one has a circumsphere of radius √3. A resize reserves that radius around
-the viewport centre, with room for labels. Orbiting never refits the
-silhouette or changes the scale set by the user.
+[camera.js](web/camera.js) maps the first three signed coordinates to
+(mapping, tensor, −direction). The world frame is right-handed, with Y
+up and Z towards the viewer. Screen Y is negated at projection. The
+quaternion and zoom are local to the view. The compass uses the same
+basis and the derivative of the projection at the origin.
+
+A level lens keeps the denominator constant along world verticals.
+Write a = cos(yaw) + sin(yaw), b = cos(yaw) − sin(yaw), q = 0.06/2.06.
+The nearest and furthest edge heights scale with 1/(1 ∓ q). At home the
+four projected horizontal positions, in order, are −a/(1+qb/a),
+−b/(1−q), b/(1+q), a/(1−qb/a). Bisect yaw until the first interval
+is half the width of the last two combined. Solving for top-face height
+gives tan(elevation) = ((1+q)/3 + q)/a. The vertical component of the
+view direction is removed before perspective division, so the lens also
+behaves continuously when looking straight down.
+
+The bounding sphere covers the entire 4D turn. We bound the convex
+squared transverse radius by its secant and maximize the resulting
+quadratic upper bound. The viewport reserves the worst perspective
+magnification, gap and longest label in either layer. Orbiting never
+refits the silhouette.
 
 The drawing and the orientation indicator share one set of pointer,
 wheel and keyboard handlers. Each input updates one camera pose and

@@ -1,5 +1,5 @@
 import comparisons from './comparisons.json' with { type: 'json' }
-import { resetPose, rotate } from './camera.js'
+import { resetPose, rotate, axisVector, spatial, lens, projectCamera } from './camera.js'
 import operations from './operations.json' with { type: 'json' }
 
 // The categorical key survives changes of chart, display name and export order.
@@ -65,18 +65,30 @@ export const charts = {
 }
 export const otherChart = (name) => (name === 'categorical' ? 'operational' : 'categorical')
 
-// A cube with half-edge 1 always fits in a sphere of radius √3.
-// Only viewport size and explicit zoom affect the orthographic scale.
-export function viewportRadius(width, height, zoom) {
-  const margin = width < 340 ? 26 : width < 520 ? 44 : 72
-  return Math.max(1, Math.min(width / 2 - margin, height / 2 - 26)) * zoom
+// Bound squared radius by the chord of the convex transverse term
+// 2/(1-k*s)^2 plus (1-s²)/(1-k²)^2 for s = |sin θ|. The maximum
+// of this concave quadratic bounds both faces for the whole turn.
+export function boundingRadius(k = 0.25) {
+  const a = 1 / (1 - k * k) ** 2,
+    b = 1 / (1 - k) ** 2 - 1
+  const s = Math.min(1, b / a)
+  return Math.sqrt(2 + 2 * b * s + a * (1 - s * s))
+}
+export function viewportRadius(
+  width,
+  height,
+  zoom,
+  { labelWidth = 94, labelHeight = 18, gap = 9, perspective = 6, strength = 0.25 } = {},
+) {
+  const radius = boundingRadius(strength)
+  const room = Math.min(width / 2 - labelWidth, height / 2 - labelHeight) - gap - 3
+  return ((Math.max(1, room) * (1 - lens(perspective) * radius) * Math.sqrt(3)) / radius) * zoom
 }
 
 // Keep the same pair of faces throughout a turn, even if the user orbits.
 // The best-facing normal starts within acos(1/√3) of the line of sight.
-const basis = (axis, side) => [0, 1, 2].map((i) => (i === axis ? side : 0))
 export function viewingAxis(pose) {
-  const depths = [0, 1, 2].map((i) => rotate(pose, basis(i, 1))[2])
+  const depths = [0, 1, 2].map((i) => rotate(pose, axisVector(i, 1))[2])
   const axis = depths.map(Math.abs).indexOf(Math.max(...depths.map(Math.abs)))
   return { axis, sign: Math.sign(depths[axis]) }
 }
@@ -132,22 +144,21 @@ export function projectSpace(
   active = angle === Math.PI ? 1 : -1,
   chart = charts.operational,
   sum = angle / Math.PI,
+  options = {},
 ) {
   const turn = eversion(angle, face)
+  const project = projectCamera(pose, options.perspective)
   return vertices.map((op) => {
     const coords = chart.coordinates.get(op),
       w = coords[3]
     const corner = turn.project(coords.slice(0, 3))
-    const [x, y, depth] = rotate(pose, corner)
     const scale = w < 0 ? 1 : 1 - nested + innerRatio * nested
     const emphasis = 1 - nested * (w < 0 ? sum : 1 - sum)
     return {
       op,
       scale,
       emphasis,
-      x: (x * scale) / Math.sqrt(3),
-      y: (y * scale) / Math.sqrt(3),
-      depth: depth * scale,
+      ...project(spatial(corner.map((v) => v * scale))),
       opacity: w === active ? 1 : nested,
     }
   })
