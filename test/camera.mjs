@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { align, rotate, interpolate, resetPose } from '../dist/camera.js'
-import { labelPosition, labelOpacity } from '../dist/labels.js'
+import { labelPosition, vertexOpacity, compassOpacity } from '../dist/labels.js'
 import { projectSpace, layout, charts, viewportRadius, viewingAxis } from '../dist/space.js'
 for (const i of [0, 1, 2])
   for (const sign of [-1, 1]) {
@@ -151,16 +151,19 @@ for (const [dx, dy] of [
     assert(Math.hypot(before.x - after.x, before.y - after.y) < 0.0004)
   }
 }
-for (const floor of [0.4, 0.64]) {
-  assert.equal(labelOpacity(0, 1, floor), 0)
-  assert.equal(labelOpacity(1, 1, floor), 1)
-  assert(labelOpacity(1, -1, floor) < labelOpacity(1, 1, floor))
-  for (let i = 1; i <= 1000; i++) {
-    const d = i / 1000
-    for (const f of [(r) => labelOpacity(r, 0, floor), (r) => labelOpacity(0.7, r * 2 - 1, floor)]) {
-      const change = f(d) - f(d - 0.001)
-      assert(change >= -1e-12 && change < 0.006)
-    }
+assert.equal(compassOpacity(0, 1), 0)
+assert.equal(compassOpacity(1, 1), 1)
+assert.equal(vertexOpacity(-1), 0.4)
+for (let i = 1; i <= 1000; i++) {
+  const d = i / 1000
+  assert.equal(vertexOpacity(d), 1)
+  for (const f of [
+    (r) => compassOpacity(r, 0),
+    (r) => compassOpacity(0.7, r * 2 - 1),
+    (r) => vertexOpacity(r * 2 - 1),
+  ]) {
+    const change = f(d) - f(d - 0.001)
+    assert(change >= -1e-12 && change < 0.006)
   }
 }
 
@@ -178,6 +181,7 @@ function measure(pose, nested, angle) {
       depth / (Math.sqrt(3) * scale),
       180 * scale,
     ])
+  const corners = points.length
   for (let i = 0; i < 3; i++)
     for (const sign of [-1, 1]) {
       const [x, y, z] = rotate(
@@ -186,9 +190,9 @@ function measure(pose, nested, angle) {
       )
       points.push([x * 30, y * 30, [45, 78, 32][i], 16, z, 30])
     }
-  return points.map(([px, py, w, h, z, radius]) => {
+  return points.map(([px, py, w, h, z, radius], index) => {
     const { x, y } = labelPosition(px, py, 0, 0, w, h)
-    const opacity = labelOpacity(Math.hypot(px, py) / radius, z)
+    const opacity = index < corners ? vertexOpacity(z) : compassOpacity(Math.hypot(px, py) / radius, z)
     assert(Math.abs(x - px) <= 9 + w / 2 + 1e-9 && Math.abs(y - py) <= 9 + h / 2 + 1e-9)
     assert((x - px) * px >= 0 && (y - py) * py >= 0)
     assert(opacity >= 0 && opacity <= 1)

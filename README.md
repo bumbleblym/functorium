@@ -61,8 +61,9 @@ The Sum prefix chooses the outer sum. Un reverses an arrow without imposing
 either round-trip law. The twelve prefixed names are proposed terminology.
 
 Select an operation by its dot or its monospace name. Names follow the
-projected corners and compass tips directly. They fade with depth and
-as they approach the centre. Names can overlap when you look along an
+projected corners and compass tips directly. Foreground names on the active
+cube stay opaque. Rear names fade, and compass names fade near the
+centre. Names can overlap when you look along an
 axis. Rotate a little to separate them or use Tab to focus each one.
 
 Drag the cube or the compass at the bottom left with a mouse

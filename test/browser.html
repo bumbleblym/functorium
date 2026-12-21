@@ -208,6 +208,25 @@
       for (const el of all('#gizmo button')) checkName(el.lastElementChild, el.firstElementChild, $('#gizmo'))
     }
     attached()
+    const holes = all('#wireClearance rect').slice(1)
+    check(
+      holes.length === 16 && $('#skeleton line').parentNode.getAttribute('mask') === 'url(#wireClearance)',
+      'Mask every wire',
+    )
+    for (const [i, el] of labels().entries()) {
+      const rect = holes[i],
+        b = box(el)
+      check(
+        style(rect).opacity === '1' &&
+          style(rect).fill === 'rgb(0, 0, 0)' &&
+          rect.width.baseVal.value > b.width &&
+          rect.height.baseVal.value > b.height,
+        'Full clearance for ' + el.textContent,
+      )
+      const dot = $('#skeleton circle[data-point="' + el.dataset.point + '"]')
+      if (el.dataset.layer === 'Product' && Number(dot.style.getPropertyValue('--depth')) >= 0)
+        check(style(el).opacity === '1', 'Opaque foreground')
+    }
     check(!$('#drawing .leader'), 'No label leaders')
     // Some transparent hit areas overlap at phone widths. The centre
     // of every distinct dot must still pick its own operation.

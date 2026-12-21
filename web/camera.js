@@ -1,4 +1,4 @@
-import { labelPosition, labelOpacity, textSize } from './labels.js'
+import { labelPosition, compassOpacity, textSize } from './labels.js'
 
 // Unit quaternions in scalar-first order. Camera axes are right, down, toward the viewer.
 const normalize = (q) => {
@@ -66,7 +66,7 @@ export function setupCamera(drawing, paint, reduced) {
         y = v * radius
       const { width, height } = sizes[index]
       const name = labelPosition(x, y, 0, 0, width, height)
-      const visibility = labelOpacity(Math.hypot(u, v), z, 0.64)
+      const visibility = compassOpacity(Math.hypot(u, v), z)
       shaft.style.transform = 'rotate(' + Math.atan2(y, x) + 'rad) scaleX(' + Math.hypot(x, y) + ')'
       shaft.style.opacity = 0.78 + 0.2 * z
       button.style.transform = 'translate(' + x + 'px,' + y + 'px) translate(-50%,-50%)'

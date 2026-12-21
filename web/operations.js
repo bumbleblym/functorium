@@ -2,7 +2,7 @@ import { setupEdges } from './edges.js'
 import { renderStudy, studyFor } from './study.js'
 import { makeLights } from './light.js'
 import { setupCamera } from './camera.js'
-import { labelPosition, labelOpacity, smoothstep, textSize } from './labels.js'
+import { labelPosition, vertexOpacity, smoothstep, textSize } from './labels.js'
 import {
   charts,
   otherChart,
@@ -202,9 +202,8 @@ export function setupOperations(update, icon, highlight, openModal) {
   function hover(hovered) {
     const target = hovered ?? point
     if (!target) return
-    for (const [op, { dot, button, clearance }] of marks) {
+    for (const [op, { dot, button }] of marks) {
       dot.classList.toggle('active', op === hovered)
-      clearance.classList.toggle('active', op === hovered)
       button.classList.toggle('active', op === hovered)
     }
     let change
@@ -242,20 +241,18 @@ export function setupOperations(update, icon, highlight, openModal) {
       const { button, dot, clearance } = marks.get(op)
       const selected = op === point
       const { x, y } = labelPosition(px, py, w / 2, h / 2, width, height)
-      const radial = Math.hypot(p.x, p.y) / scale
       const z = depth / (Math.sqrt(3) * scale)
-      const visibility = labelOpacity(radial, z)
-      const ink = opacity * (0.2 + 0.8 * emphasis) * (selected ? 0.96 + 0.04 * visibility : visibility)
+      const ink = opacity * (0.2 + 0.8 * emphasis) * (selected ? 1 : vertexOpacity(z))
 
       button.style.transform = 'translate(' + x + 'px,' + y + 'px) translate(-50%,-50%)'
       button.style.setProperty('--visibility', ink)
       button.style.setProperty('--rank', selected ? 100 : Math.round(20 + z * 16 + 40 * emphasis))
-      button.style.pointerEvents = !selected && visibility < 0.04 ? 'none' : 'auto'
+      // Cut the full text box from every wire and pulse, even for faint
+      // names. Only absent labels release their clearance.
       clearance.setAttribute('x', x - width / 2 - 2)
-      clearance.setAttribute('y', y - height / 2)
-      clearance.setAttribute('width', width + 4)
-      clearance.setAttribute('height', height)
-      clearance.style.setProperty('--visibility', ink)
+      clearance.setAttribute('y', y - height / 2 - 1)
+      clearance.setAttribute('width', opacity ? width + 4 : 0)
+      clearance.setAttribute('height', height + 2)
 
       const separation = Math.hypot(px - chosen.px, py - chosen.py)
       const exposed = selected ? 1 : smoothstep(2, 6, separation)

@@ -56,8 +56,7 @@ body:has(#operations:not([hidden])) .brand {font-size:var(--op-lg);font-weight:5
 }
 #skeleton circle:is(.active,.selected,.paired) {fill:var(--accent)}
 /* Keep structural visibility distinct from nested-layer contrast. */
-#skeleton mask rect {opacity:var(--visibility,1)}
-#skeleton mask rect:is(.active,.paired) {opacity:1}
+#skeleton mask rect:not(:first-child) {fill:black}
 #skeleton circle:is(.active,.paired),
 #skeleton line:is(.connecting,.inspected,.preview:not([data-layer=bridge])) {opacity:var(--present)!important}
 #skeleton line {

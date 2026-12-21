@@ -108,11 +108,11 @@ at the centre. The renderer measures intrinsic text dimensions before
 applying transforms. No prior frame, neighbour or depth ordering enters
 the position calculation.
 
-Smoothstep curves fade names by signed camera depth and projected
-distance, normalized to each cube or compass radius. A selected name
-retains contrast. Hover and keyboard focus reveal individual names.
-An SVG mask attenuates wires under text. Crossings may overlap, so the
-camera can move or reverse without text detours or delayed motion.
+On the active layer, foreground names and the selected name are opaque.
+Only the rear names fade with depth. Compass names also fade near the
+centre. Hover and focus reveal individual names. An opaque SVG cutout
+clears the full box of each visible name from wires and pulses, independent
+of its contrast. The transparent edge hit paths remain intact.
 
 Both charts use the same physical corner assignment from the Operational
 coordinates. The camera rotates this embedding freely. Changing charts

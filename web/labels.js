@@ -18,10 +18,15 @@ export function smoothstep(lo, hi, value) {
   return t * t * (3 - 2 * t)
 }
 
-// Distance and signed depth are fractions of this layer's radius.
-// A muted compass needs a higher contrast floor than a cube label.
-export function labelOpacity(distance, depth, floor = 0.4) {
-  return smoothstep(0.04, 0.32, distance) * (floor + (1 - floor) * smoothstep(-0.62, 0.22, depth))
+// Front-facing operation names stay opaque all the way to the centre.
+// Only the back half fades. Nested layer contrast is applied separately.
+export function vertexOpacity(depth) {
+  return 0.4 + 0.6 * smoothstep(-0.8, 0, depth)
+}
+
+// The two compass tips coincide end-on, so fade their names there.
+export function compassOpacity(distance, depth) {
+  return smoothstep(0.04, 0.32, distance) * (0.64 + 0.36 * smoothstep(-0.62, 0.22, depth))
 }
 
 // Read intrinsic CSS sizes, independent of the previous translated box.
