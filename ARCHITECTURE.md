@@ -208,9 +208,14 @@ the outer material always uses Product and the inner material always
 uses Sum, with independent layer emphasis. Material inversion negates
 the base tone's offset from middle grey. Lighting inversion negates
 the signed directional contribution. Ambient has no directional term.
-Background inversion uses the selected layer to blend viewport colours.
-It leaves the document theme unchanged. Foreground and selection colours
-adapt to the canvas luminance. Above 15% face opacity, a narrower range
+The viewport background follows the same continuous Sum fraction.
+Product starts in the application theme. At Sum, Tint (the default)
+mixes in 5% of the opposite viewport colour in sRGB, Unchanged keeps
+the theme, and Invert blends to the opposite colour. Only the diagram
+changes. Version 1 preferences migrate explicit `invertBackground`
+booleans to Invert or Unchanged and retain saved opacity values.
+Foreground and selection colours adapt to the canvas luminance.
+Above the default 25% face opacity, a narrower range
 of material greys and stronger wire contrast keep the drawing legible.
 The opacity control still determines how much of the surface behind a
 face is visible. The chosen accent remains stored verbatim.

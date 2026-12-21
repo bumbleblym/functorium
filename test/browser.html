@@ -196,7 +196,17 @@
       'Invalid import is atomic',
     )
     click('#viewRestore')
-    check($('#view-faceOpacity').value === '15', 'View defaults')
+    check(
+      $('#view-faceOpacity').value === '25' &&
+        $('#view-background').value === 'Tint' &&
+        pressed(3) === 'Product',
+      'View defaults',
+    )
+    paste(JSON.stringify({ version: 1, settings: { invertBackground: true, faceOpacity: 15 } }))
+    check(
+      $('#view-faceOpacity').value === '15' && $('#view-background').value === 'Invert',
+      'Legacy v1 import',
+    )
     paste(saved)
     check(!visible('#viewImport') && $('#view-faceOpacity').value === '24', 'Valid import')
     click('#viewRestore')
@@ -848,11 +858,16 @@
     click('#classLink button')
     check(visible('#explore') && $('#details h1').textContent === 'Apply', 'Open class from operation')
     setView('perspective', 0)
+    const stored = JSON.parse(win.localStorage.getItem('functorium.view.v1'))
+    delete stored.settings.background
+    stored.settings.invertBackground = false
+    win.localStorage.setItem('functorium.view.v1', JSON.stringify(stored))
     const reloaded = new Promise((resolve) => (frame.onload = resolve))
     frame.contentWindow.location.reload()
     await reloaded
     const fresh = frame.contentDocument
     check(fresh.querySelector('#view-perspective').value === '0', 'Orthographic setting survives reload')
+    check(fresh.querySelector('#view-background').value === 'Unchanged', 'Legacy background survives reload')
     fresh.querySelector('#viewRestore').click()
     frame.remove()
   }

@@ -1,8 +1,23 @@
 import assert from 'node:assert/strict'
-import { defaults, parseSettings, serialize } from '../dist/preferences.js'
+import { defaults, canvasBrightness, parseSettings, serialize } from '../dist/preferences.js'
 import { tone, tonalRange } from '../dist/surfaces.js'
 assert.deepEqual(parseSettings(serialize(defaults)), defaults)
+assert.equal(defaults.background, 'Tint')
+assert.equal(defaults.faceOpacity, 25)
+assert(defaults.invertMaterial && defaults.invertLighting)
+for (const invertBackground of [true, false]) {
+  const restored = parseSettings(serialize({ invertBackground, faceOpacity: 15 }))
+  assert.deepEqual(restored, {
+    ...defaults,
+    background: invertBackground ? 'Invert' : 'Unchanged',
+    faceOpacity: 15,
+  })
+  assert.deepEqual(parseSettings(serialize(restored)), restored)
+}
 for (const bad of [
+  { invertBackground: 'false' },
+  { invertBackground: false, background: 'Tint' },
+  { background: 'Gray' },
   null,
   [],
   {},
@@ -23,21 +38,30 @@ for (const bad of [
   assert.throws(() => parseSettings(bad))
 for (const light of [true, false]) {
   const sumTones = new Set()
-  for (let bits = 0; bits < 8; bits++) {
-    const prefs = {
-      ...defaults,
-      invertBackground: !!(bits & 1),
-      invertMaterial: !!(bits & 2),
-      invertLighting: !!(bits & 4),
+  for (const background of ['Unchanged', 'Tint', 'Invert']) {
+    const at = (sum) => canvasBrightness(background, light, sum)
+    const end = { Unchanged: 0, Tint: 0.05, Invert: 1 }[background]
+    assert.equal(at(0), Number(light))
+    assert.equal(at(1), light ? 1 - end : end)
+    assert(Math.abs(at(0.5) - (at(0) + at(1)) / 2) < 1e-10)
+    for (let i = 1; i <= 100; i++) {
+      const delta = (at(i / 100) - at((i - 1) / 100)) * (light ? -1 : 1)
+      assert(delta >= 0 && delta < 0.035)
+      if (background === 'Tint') assert(Math.abs(delta - 0.0005) < 1e-10)
     }
-    const sample = (sum) => tone([0, 0, 1], prefs, sum, light)
-    assert.equal(sample(0), tone([0, 0, 1], defaults, 0, light))
-    assert.equal(
-      sample(1),
-      tone([0, 0, 1], { ...prefs, invertBackground: !prefs.invertBackground }, 1, light),
-    )
-    assert(Math.abs((sample(0) + sample(1)) / 2 - sample(0.5)) < 1e-10)
-    sumTones.add(sample(1))
+    for (let bits = 0; bits < 4; bits++) {
+      const prefs = {
+        ...defaults,
+        background,
+        invertMaterial: !!(bits & 2),
+        invertLighting: !!(bits & 1),
+      }
+      const sample = (sum) => tone([0, 0, 1], prefs, sum, light)
+      assert.equal(sample(0), tone([0, 0, 1], defaults, 0, light))
+      assert.equal(sample(1), tone([0, 0, 1], { ...prefs, background: 'Unchanged' }, 1, light))
+      assert(Math.abs((sample(0) + sample(1)) / 2 - sample(0.5)) < 1e-10)
+      sumTones.add(sample(1))
+    }
   }
   assert.equal(sumTones.size, 4)
 }
@@ -45,7 +69,7 @@ for (const light of [true, false]) {
 let previous = 0
 for (let opacity = 0; opacity <= 100; opacity++) {
   const alpha = opacity / 100
-  if (opacity <= 15) assert.equal(tonalRange(alpha), 1)
+  if (opacity <= defaults.faceOpacity) assert.equal(tonalRange(alpha), 1)
   const contrast = alpha * tonalRange(alpha)
   assert(contrast >= previous && contrast <= 0.320001)
   previous = contrast

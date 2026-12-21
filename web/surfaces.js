@@ -1,3 +1,5 @@
+import { defaults } from './preferences.js'
+
 // Each chart uses the same cyclic, right-handed face winding. A projected
 // 4D turn can reverse the solid, so recover the outward sign from the
 // centre on every frame, before testing the screen-space winding.
@@ -64,8 +66,12 @@ export function tone(normal, prefs, sum, light) {
 // text and wires. Keep full range at the default opacity and below.
 // For one face, alpha * range increases monotonically up to 32%.
 // Opaque polygons still completely cover the surfaces behind them.
+export function extraDensity(alpha) {
+  const base = defaults.faceOpacity / 100
+  return Math.max(0, (alpha - base) / (1 - base))
+}
 export function tonalRange(alpha) {
-  const extra = Math.max(0, (alpha - 0.15) / 0.85)
+  const extra = extraDensity(alpha)
   return 0.32 / (0.32 + 0.68 * extra)
 }
 export function paintFaces(polygons, faces, prefs, sum, nested, light) {

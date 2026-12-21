@@ -1,5 +1,5 @@
-import { setupPreferences, accentOn } from './preferences.js'
-import { surfaces, paintFaces, layerOpacity } from './surfaces.js'
+import { setupPreferences, accentOn, canvasBrightness } from './preferences.js'
+import { surfaces, paintFaces, layerOpacity, extraDensity } from './surfaces.js'
 import { setupEdges } from './edges.js'
 import { renderStudy, studyFor } from './study.js'
 import { makeLights } from './light.js'
@@ -288,8 +288,7 @@ export function setupOperations(update, icon, highlight, openModal) {
       hover(null)
     }
     const light = document.documentElement.classList.contains('light')
-    const invert = prefs.invertBackground ? smoothstep(0.28, 0.72, sumShare) : 0
-    const brightness = light ? 1 - invert : invert
+    const brightness = canvasBrightness(prefs.background, light, sumShare)
     space.style.setProperty('--canvas', 'color-mix(in srgb,white ' + brightness * 100 + '%,#111112)')
     space.classList.toggle('bright', brightness > 0.42)
     space.classList.toggle('turning', brightness > 0.22 && brightness < 0.76)
@@ -299,7 +298,7 @@ export function setupOperations(update, icon, highlight, openModal) {
     $('gizmo').dataset.mode = prefs.compass
     space.style.setProperty('--ink', accentOn(prefs.accent, brightness))
     $('operations').style.setProperty('--accent', accentOn(prefs.accent, Number(light)))
-    drawing.style.setProperty('--ink-boost', Math.max(0, (prefs.faceOpacity - 15) / 85))
+    drawing.style.setProperty('--ink-boost', extraDensity(prefs.faceOpacity / 100))
     drawing.style.setProperty('--weight', prefs.thickness + 'px')
     drawing.style.setProperty('--rear', prefs.hiddenOpacity / 100)
     const options = {

@@ -1,3 +1,5 @@
+import { smoothstep } from './labels.js'
+
 // A single description drives defaults, controls and JSON validation.
 // Camera state and catalogue coordinates are deliberately absent.
 const slider = (label, value, max = 100, min = 0, step = 1, unit = '%') => ({
@@ -12,11 +14,11 @@ const choice = (label, value, ...options) => ({ label, value, options })
 const toggle = (label, value) => ({ label, value })
 const groups = {
   Appearance: {
-    faceOpacity: slider('Face opacity', 15),
+    faceOpacity: slider('Face opacity', 25),
     shading: slider('Shading strength', 30),
     perspective: slider('Perspective', 6, 30),
     hiddenEdges: choice('Hidden edges', 'Dashed', 'Solid', 'Dashed', 'Hidden'),
-    invertBackground: toggle('Background inversion', false),
+    background: choice('Background', 'Tint', 'Unchanged', 'Tint', 'Invert'),
     invertMaterial: toggle('Material inversion', true),
     invertLighting: toggle('Lighting inversion', true),
   },
@@ -80,10 +82,25 @@ export function parseSettings(text) {
     !Object.keys(data.settings).length
   )
     throw Error('Expected a version 1 settings object.')
-  for (const [key, value] of Object.entries(data.settings)) {
+  // Earlier v1 exports stored a boolean. Preserve explicit choices,
+  // including false, and reject ambiguous imports.
+  const { settings } = data
+  if (Object.hasOwn(settings, 'invertBackground')) {
+    if (typeof settings.invertBackground !== 'boolean' || Object.hasOwn(settings, 'background'))
+      throw Error('Invalid background settings.')
+    settings.background = settings.invertBackground ? 'Invert' : 'Unchanged'
+    delete settings.invertBackground
+  }
+  for (const [key, value] of Object.entries(settings)) {
     if (!Object.hasOwn(fields, key) || !valid(fields[key], value)) throw Error('Invalid view setting: ' + key)
   }
   return { ...defaults, ...data.settings }
+}
+// Mix the two viewport colours in sRGB. Sum is a continuous layer
+// fraction in both projections, independent of the label exchange.
+export function canvasBrightness(background, light, sum) {
+  const mix = background === 'Tint' ? 0.05 * sum : background === 'Invert' ? smoothstep(0.28, 0.72, sum) : 0
+  return light ? 1 - mix : mix
 }
 // Retain the chosen hue. Mix towards the high-contrast pole when
 // necessary, including during a background reversal.
@@ -91,7 +108,7 @@ export function accentOn(hex, brightness) {
   const linear = (v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)
   const bg = linear((17 + 238 * brightness) / 255)
   const pole = bg > 0.179 ? 0 : 255
-  if (hex === defaults.accent && brightness === 0) return '#b19aff'
+  if (hex === defaults.accent && brightness <= 0.05) return '#b19aff'
   const rgb = hex
     .slice(1)
     .match(/../g)
@@ -125,7 +142,7 @@ function input(key, f) {
 }
 function group([name, settings]) {
   const rows = Object.entries(settings).map(([key, f]) => {
-    const heading = key === 'invertBackground' ? '<h4>Codomain inversion</h4>' : ''
+    const heading = key === 'background' ? '<h4>Codomain appearance</h4>' : ''
     return heading + '<div><label for="view-' + key + '">' + f.label + '</label>' + input(key, f) + '</div>'
   })
   return (
