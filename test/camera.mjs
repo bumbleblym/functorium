@@ -15,7 +15,7 @@ for (const i of [0, 1, 2])
       assert(Math.abs(Math.hypot(...q) - 1) < 1e-10)
       const { flip } = charts.operational
       const layer = (angle) => projectSpace(angle, 0, q).filter((p) => p.opacity)
-      const back = layer(Math.PI)
+      const back = layer(2 * Math.PI)
       for (const nested of [0, 1]) {
         const outside = projectSpace(0, nested, q).filter((v) => v.op.codomain.tensor === 'Product')
         for (const p of outside) {
@@ -29,7 +29,7 @@ for (const i of [0, 1, 2])
         )
       }
       for (const p of layer(0)) {
-        const other = back.find((v) => v.op === flip(flip(p.op, 3), viewingAxis(q).axis))
+        const other = back.find((v) => v.op === flip(p.op, 3))
         assert(Math.hypot(p.x - other.x, p.y - other.y) < 1e-9)
       }
     }
@@ -134,7 +134,7 @@ for (const pose of poses)
     const side = (op) => chart.coordinates.get(op)[face.axis] * face.sign
     let previous = Infinity
     const frames = []
-    for (let i = 0; i <= 80; i++) {
+    for (let i = 0; i <= 160; i++) {
       const angle = Math.PI * (i / 80)
       const frame = projectSpace(angle, 0, pose, face, -1, chart)
       frames.push(frame)
@@ -170,10 +170,10 @@ for (const pose of poses)
       }
       assert.equal(connectors, 4)
       const signed = [...points.values()].reduce((s, p) => s + (side(p.op) * p.depth) / 8, 0)
-      assert(signed < previous)
+      assert(i <= 80 ? signed < previous : signed > previous)
       previous = signed
-      assert.equal(Math.sign(eversion(angle, face).axial), Math.sign(40 - i))
-      if (i === 40) assert(Math.abs(signed) < 1e-10)
+      assert.equal(Math.sign(eversion(angle, face).axial), Math.sign(Math.abs(80 - i) - 40))
+      if (i === 40 || i === 120) assert(Math.abs(signed) < 1e-10)
       for (const field of [0, 1, 2])
         assert(Math.abs([...points.values()].reduce((s, p) => s + p.view[field], 0)) < 1e-10)
       for (const p of points.values()) {
@@ -181,7 +181,13 @@ for (const pose of poses)
         assert(Math.abs(p.x) * size + 94 + 9 <= 150 && Math.abs(p.y) * size + 18 + 9 <= 170)
       }
     }
-    for (let i = 80; i >= 0; i--)
+    for (const start of frames[0].filter((p) => p.opacity)) {
+      const end = frames[160].find((p) => p.op === chart.flip(start.op, 3))
+      assert.deepEqual([end.x, end.y, end.depth], [start.x, start.y, start.depth])
+      const half = frames[80].find((p) => p.op === chart.flip(start.op, face.axis))
+      assert.deepEqual([half.x, half.y, half.depth], [start.x, start.y, start.depth])
+    }
+    for (let i = 160; i >= 0; i--)
       assert.deepEqual(projectSpace(Math.PI * (i / 80), 0, pose, face, -1, chart), frames[i])
   }
 console.log(
@@ -287,7 +293,7 @@ for (const axis of [
   [-3, 1, 1],
 ]) {
   for (const nested of [0, 1])
-    for (const angle of [0, Math.PI]) {
+    for (const angle of [0, 2 * Math.PI]) {
       const history = []
       const at = (step) => {
         const a = (step * Math.PI) / 360

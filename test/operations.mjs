@@ -57,9 +57,9 @@ for (const op of vertices) {
   if (op.relatedClass) assert.equal(op.relatedClass, op.className)
 }
 
-// The half-turn reflects the most camera-facing spatial axis (Z at home).
+// Every identity returns to its original projected position in one turn.
 const product = projectSpace(0, 0).filter((p) => p.opacity)
-const sum = projectSpace(Math.PI, 0).filter((p) => p.opacity)
+const sum = projectSpace(2 * Math.PI, 0).filter((p) => p.opacity)
 for (const layer of [product, sum]) {
   const points = new Set(layer.map((p) => p.op))
   assert.equal(points.size, 8)
@@ -67,12 +67,12 @@ for (const layer of [product, sum]) {
 }
 for (const { op, x, y } of product) {
   assert.equal(op.codomain.tensor, 'Product')
-  const other = sum.find((p) => p.op === flip(flip(op, 3), 2))
+  const other = sum.find((p) => p.op === flip(op, 3))
   assert(Math.hypot(other.x - x, other.y - y) < 1e-10)
 }
 for (let i = 0; i <= 100; i++) {
   for (const nested of [0, 1 - i / 100]) {
-    const frame = projectSpace((i * Math.PI) / 100, nested)
+    const frame = projectSpace((i * Math.PI) / 50, nested)
     for (const { x, y, opacity } of frame) {
       assert(Math.abs(x) <= 1 && Math.abs(y) <= 1)
       assert(opacity >= 0 && opacity <= 1)

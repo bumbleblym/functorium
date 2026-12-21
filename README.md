@@ -41,9 +41,10 @@ Press **Notation** or `?` for the key. Copy the URL to share a selection.
 - [Single cube](https://bumbleblym.github.io/functorium/) is the default.
   Switch the codomain tensor from Product to Sum to turn the cube inside
   out. The face closest to you shrinks and passes through its opposite.
-  The same eight corners stay connected by twelve edges. Switching back
-  retraces the same 4D rotation. The two faces exchange sides, and the
-  compass follows the reflected axis. Reduced motion skips the animation.
+  Each toggle makes a full 4D rotation with two face crossings. At the
+  halfway point the faces have exchanged sides. At the end each operation
+  occupies its counterpart's original position. The compass stays fixed.
+  Switching back retraces the path. Reduced motion skips the animation.
 - [Nested cubes](https://bumbleblym.github.io/functorium/#operations=id-product.id-product&projection=nested)
   shows all 16 operations. The outer cube uses Product in the codomain.
   Dashed edges connect its corners to the inner Sum cube. Changing the

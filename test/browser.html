@@ -613,7 +613,12 @@
       check(degrees.size === 8 && [...degrees.values()].every((n) => n === 3), 'Attached connectors')
       attached()
     }
-    const corner = cubeCorner('Unapply')
+    const originals = labels().map((el) => [el.textContent, cubeCorner(el.textContent)])
+    const tipsAtRest = () =>
+      all('#gizmo button')
+        .map((b) => b.style.transform)
+        .join()
+    const tipsBefore = tipsAtRest()
     click('#selectors [data-axis="2"][data-value=Oplax]')
     check($('#structureName').textContent === 'Unapply', 'Operational adjacency')
     const beforeChart = positions()
@@ -649,6 +654,7 @@
       for (const delay of [200, 350, 270]) {
         await new Promise((resolve) => setTimeout(resolve, delay))
         checkCube()
+        check(tipsAtRest() === tipsBefore, 'Stationary compass throughout eversion')
       }
     }
     await settle()
@@ -663,11 +669,9 @@
       'Fourth dimension',
     )
     checkCube()
-    const swapped = cubeCorner('SumApply')
-    check(
-      Math.hypot(corner[0] - swapped[0], corner[1] - swapped[1]) < 0.001,
-      'Half-turn reaches the opposite face',
-    )
+    for (const [name, corner] of originals)
+      check(JSON.stringify(cubeCorner('Sum' + name)) === JSON.stringify(corner), 'Closed path for ' + name)
+    check(tipsAtRest() === tipsBefore, 'Preserved compass after eversion')
     click('#selectors [data-axis="3"][data-value=Product]')
     await settle()
     check(reachable().length === 12, 'Single-cube tab order')

@@ -97,13 +97,16 @@ export function viewingAxis(pose) {
 // (s,0) -> (s cos θ, -s sin θ), then perspective-project from w=4.
 // Subtracting the midpoint of the two projected face centres leaves the
 // signed axial coordinate s cos θ / (1 - (sin θ / 4)^2). See ARCHITECTURE.
-export function eversion(angle, { axis, sign }) {
-  const sine = angle === Math.PI ? 0 : Math.sin(angle)
-  const cosine = angle === Math.PI / 2 ? 0 : Math.cos(angle)
-  const axial = cosine / (1 - (sine / 4) ** 2)
+// A half turn reflects the normal. Continue in the same plane for the
+// other half so every labelled corner, including its depth, closes.
+export const fullTurn = 2 * Math.PI
+export function eversion(angle, { axis, sign }, strength = 0.25) {
+  const sine = angle % Math.PI === 0 ? 0 : Math.sin(angle)
+  const cosine = angle % Math.PI === Math.PI / 2 ? 0 : Math.cos(angle)
+  const axial = cosine / (1 - (sine * strength) ** 2)
   function project(xyz) {
     const w = -sign * xyz[axis] * sine
-    const perspective = 4 / (4 - w)
+    const perspective = 1 / (1 - strength * w)
     return xyz.map((v, i) => v * (i === axis ? axial : perspective))
   }
   return { axis, axial, project }
@@ -141,12 +144,12 @@ export function projectSpace(
   nested,
   pose = resetPose,
   face = viewingAxis(pose),
-  active = angle === Math.PI ? 1 : -1,
+  active = angle === fullTurn ? 1 : -1,
   chart = charts.operational,
-  sum = angle / Math.PI,
+  sum = angle / fullTurn,
   options = {},
 ) {
-  const turn = eversion(angle, face)
+  const turn = eversion(angle, face, options.strength)
   const project = projectCamera(pose, options.perspective)
   return vertices.map((op) => {
     const coords = chart.coordinates.get(op),

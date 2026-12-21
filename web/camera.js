@@ -86,20 +86,12 @@ export function setupCamera(drawing, paint, reduced) {
   const camera = { pose: resetPose, zoom: 1 }
   const gizmo = $('gizmo')
   const tips = []
-  const basis = [1, 1, 1]
-  // A half-turn in 4D reflects one model axis. Follow its projected
-  // signed length without changing the camera quaternion.
-  camera.basis = ({ axis, axial }) => {
-    if (basis[axis] === axial) return
-    basis[axis] = axial
-    orient()
-  }
   for (let i = 0; i < 3; i++)
     for (const sign of [-1, 1]) {
       const button = document.createElement('button')
       button.dataset.dim = i
       button.dataset.sign = sign
-      button.onclick = () => ease(align([1, 0, 2][i], sign * (i === 2 ? -1 : 1) * Math.sign(basis[i] || 1)))
+      button.onclick = () => ease(align([1, 0, 2][i], sign * (i === 2 ? -1 : 1)))
       const shaft = document.createElement('i')
       shaft.dataset.dim = i
       const tip = document.createElement('span')
@@ -115,7 +107,7 @@ export function setupCamera(drawing, paint, reduced) {
     const radius = Math.max(26, gizmo.clientHeight / 2 - 29)
     const sizes = tips.map(({ label }) => textSize(label))
     for (const [index, { button, shaft, label, i, sign }] of tips.entries()) {
-      const [u, v, z] = rotate(camera.pose, axisVector(i, sign * basis[i]))
+      const [u, v, z] = rotate(camera.pose, axisVector(i, sign))
       const x = u * radius,
         y = -v * radius
       const { width, height } = sizes[index]

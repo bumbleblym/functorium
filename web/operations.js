@@ -10,7 +10,7 @@ import {
   projectSpace,
   viewportRadius,
   viewingAxis,
-  eversion,
+  fullTurn,
   shortestWaves,
   markerFrame,
 } from './space.js'
@@ -318,22 +318,21 @@ export function setupOperations(update, icon, highlight, openModal) {
     if (route) lights.start(route)
     cancelAnimationFrame(animation)
     const endNested = projection === 'nested' ? 1 : 0
-    // Only single-cube W changes turn the spatial basis. In nested mode
+    // Only single-cube W changes animate the 4D turn. In nested mode
     // a W change transfers contrast without changing either cube.
-    const endAngle = reversed ? Math.PI : 0
+    const endAngle = reversed ? fullTurn : 0
     const endSum = point.codomain.tensor === 'Sum' ? 1 : 0
     const startSum = sumShare
     const endBlend = system === 'categorical' ? 1 : 0
     const startBlend = categoricalShare
     const startAngle = angle,
       startNested = nested
-    // Lock the plane through the outgoing and return trips, including
-    // interruptions. Changing it on the reflected side would swap corners.
-    if (!turnAxis || angle === 0) turnAxis = viewingAxis(camera.pose)
+    // Choose the plane at rest. A reversal mid-flight retains the plane.
+    if (!turnAxis || angle === 0 || angle === fullTurn) turnAxis = viewingAxis(camera.pose)
     const start = performance.now()
     const count = route?.waves.length ?? 0
     const duration = Math.max(
-      !endNested ? Math.max(300, (1100 * Math.abs(endAngle - startAngle)) / Math.PI) : 300,
+      !endNested ? Math.max(300, (1450 * Math.abs(endAngle - startAngle)) / fullTurn) : 300,
       startBlend === endBlend ? 0 : 520,
       count ? 300 + count * 215 : 0,
     )
@@ -344,7 +343,6 @@ export function setupOperations(update, icon, highlight, openModal) {
       categoricalShare = t === 1 ? endBlend : startBlend + (endBlend - startBlend) * progress
       angle = t === 1 ? endAngle : startAngle + (endAngle - startAngle) * progress
       sumShare = t === 1 ? endSum : startSum + (endSum - startSum) * progress
-      camera.basis(eversion(angle, turnAxis))
       nested = t === 1 ? endNested : startNested + (endNested - startNested) * progress
       paint()
       if (t < 1) animation = requestAnimationFrame(tick)

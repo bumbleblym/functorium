@@ -90,9 +90,9 @@ keeping the tips and camera fixed.
 
 For a single-cube eversion, [space.js](web/space.js) chooses the local
 axis closest to the view direction, signed towards the viewer. It locks
-this choice for the round trip, even if the camera moves during the turn.
+this choice while the turn is in progress, including interruptions.
 The fourth bit selects the layer. The displayed cube starts centred at
-w = 0. Rotating the signed face coordinate s = ±1 through θ ∈ [0, π]
+w = 0. Rotating the signed face coordinate s = ±1 through θ ∈ [0, 2π]
 in the s,w plane produces (s cos θ, −s sin θ). Perspective from w = 4
 onto w = 0 scales all spatial coordinates by 1/(1 + s sin θ/4).
 
@@ -100,11 +100,14 @@ Let k = 1/4. Subtract the midpoint of the projected face centres,
 −k sin θ cos θ/(1 − k² sin² θ), along the signed axis. The resulting
 half-separation is h = cos θ/(1 − k² sin² θ). Its derivative is
 −sin θ (1 − k²(1 + cos² θ))/(1 − k² sin² θ)², strictly negative
-inside the turn. At π/2 the faces are concentric with scale factors
-4/5 and 4/3. At π they have exchanged sides and regained unit scale.
-The wireframe occupies the original footprint. The compass follows
-the reflected axis through h. The camera quaternion and zoom are
-applied after this construction. Reversal retraces the same geometry.
+on (0, π) and positive on (π, 2π). At π/2 the faces are concentric
+with scales 4/5 and 4/3. At π the cube has the original footprint but its
+normal has been reflected. Stopping there cannot return the individual
+vertices to the same positions in arbitrary views. Continuing the same
+rotation passes through a second crossing at 3π/2 with exchanged scales.
+At 2π all eight positions and depths agree exactly with those at zero.
+No corner is reassigned at a crossing. Camera, compass and chart stay
+independent. Reversing the parameter retraces the same path.
 
 The renderer binds the selected layer's names and comparisons to the
 same eight buttons and twelve wires at the start of the change. Edge
