@@ -293,6 +293,9 @@ for (let i = 0; i <= 1000; i++) {
   lastClarity = alpha
 }
 assert.equal(lastClarity, 1)
+const small = { px: 0, py: 0, height: 15, depth: -0.4, scale: 0.4 }
+assert.equal(edgeClarity(small, { ...small, px: 12, depth: 0.4 }, 50), 0)
+assert.equal(edgeClarity(small, { ...small, px: 21, depth: 0.4 }, 50), 1)
 
 // Switching the nested focus never moves a corner or drops a hit target.
 for (const pose of poses) {
@@ -311,7 +314,7 @@ for (const pose of poses) {
       const reference = outer.get(inner ? charts.operational.flip(p.op, 3) : p.op)
       assert.equal(p.opacity, 1)
       assert.equal(p.emphasis, inner ? t : 1 - t)
-      assert.equal(p.scale, inner ? 0.32 : 1)
+      assert.equal(p.scale, inner ? 0.4 : 1)
       for (const i of [0, 1, 2]) assert(Math.abs(p.view[i] - reference.view[i] * p.scale) < 1e-10)
     }
   }

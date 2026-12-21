@@ -31,7 +31,13 @@ export function edgeClarity(a, b, radius, priority = 0) {
   const side = (2 * radius * a.scale) / Math.sqrt(3)
   const length = Math.hypot(a.px - b.px, a.py - b.py)
   const behind = priority ? Number(priority < 0) : smoothstep(0, 0.5, (b.depth - a.depth) / a.scale)
-  return 1 - behind * (1 - smoothstep(0.08, 0.34, length / side))
+  const angular = smoothstep(0.08, 0.34, length / side)
+  // A small inner cube can have depth edges shorter than a line of
+  // text even at the home pose. Keep broadside edges unaffected.
+  const line = Math.max(a.height || 0, b.height || 0)
+  const room = line ? smoothstep(0.9 * line, 1.85 * line, length) : 1
+  const short = (1 - room) * (1 - smoothstep(0.57, 0.8, length / side))
+  return 1 - behind * (1 - angular * (1 - short))
 }
 
 // The two compass tips coincide end-on, so fade their names there.

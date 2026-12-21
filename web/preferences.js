@@ -38,7 +38,7 @@ const groups = {
     compassSize: slider('Compass size', 100, 135, 60, 5),
   },
   'Nested cubes': {
-    inner: slider('Inner cube scale', 32, 90, 10),
+    inner: slider('Inner cube scale', 40, 90, 10),
     inactive: slider('Inactive layer opacity', 20),
     bridges: choice('Connecting edges', 'Dashed', 'Solid', 'Dashed', 'Hidden'),
     bridgeOpacity: slider('Connecting edge opacity', 28),

@@ -341,7 +341,7 @@ export function setupOperations(update, icon, highlight, openModal) {
         const paired = button.classList.contains('paired')
         name.priority = focus ? 4 : active ? 3 : name.selected ? 2 : paired ? 1 : 0
         name.reveal = active || paired || focus
-        name.enabled = name.named || focus
+        name.enabled = (name.named && (name.ink > 0 || name.reveal)) || focus
         name.clarity = 1
       }
       for (const { a, b, axis } of chart.edges) {
@@ -358,7 +358,7 @@ export function setupOperations(update, icon, highlight, openModal) {
         button.classList.toggle('unnamed', !visible)
         button.style.setProperty('--visibility', (reveal ? 1 : ink) * clarity)
         clearance.setAttribute('width', visible ? p.width + 4 : 0)
-        clearance.style.setProperty('--clarity', smoothstep(0, 0.16, clarity))
+        clearance.style.setProperty('--clarity', smoothstep(0, 0.16, clarity * (reveal ? 1 : p.emphasis)))
       }
     }
     pickable = []
@@ -369,7 +369,8 @@ export function setupOperations(update, icon, highlight, openModal) {
       const { x, y } = labelPosition(px, py, w / 2, h / 2, width, height, prefs.offset)
       const z = depth / (Math.sqrt(3) * scale)
       const layer = layerOpacity(emphasis, prefs)
-      const ink = opacity * layer * (selected ? 1 : vertexOpacity(z, prefs.rearOpacity / 100))
+      // Only vertices and wires retain a floor on the inactive layer.
+      const ink = opacity * emphasis * (selected ? 1 : vertexOpacity(z, prefs.rearOpacity / 100))
       const named =
         prefs.labels === 'All' ||
         (prefs.labels === 'Front' && solid.front.has(op)) ||

@@ -139,11 +139,11 @@ viewer. Nested cubes are classified separately. Translucent surfaces
 use a common camera-relative light and paint behind the masked wires.
 The nested overview retains
 two independently selectable sets of corners. The Product cube keeps
-the single cube's radius. The Sum cube has 0.32 times that radius.
-In the nested projection a separate eased parameter interpolates contrast
-between the two layers. It leaves their positions and hit targets intact.
-Dashed connectors stay faint. Hover, keyboard focus and comparisons can
-reveal individual operations across layers.
+the single cube's radius. The Sum cube defaults to 40% of that radius.
+The eased layer emphasis fades inactive names to zero and retains
+a faint wireframe and dots. A hidden name leaves no gap in a wire and cannot intercept
+pointer input. Hovering a dot, focusing a name or inspecting
+an edge restores the corresponding names and masks in place.
 
 An SVG dot with a wide
 transparent stroke and a plain HTML button share one operation, one hover
@@ -162,7 +162,9 @@ the position calculation.
 
 End-on fading compares the projected length of each spatial edge to
 its unforeshortened length at the same scale. A smoothstep between
-8% and 34% dims the rear name. Selection takes precedence over depth,
+8% and 34% dims the rear name. A second smoothstep accounts for
+foreshortened edges shorter than 1.85 lines of text on small cubes.
+Selection takes precedence over depth,
 and direct hover or keyboard focus can temporarily reveal either end.
 The comparison affects only opacity and wire clearance. It never moves
 a name. Compass names fade near their centre. Invisible labels release

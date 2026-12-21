@@ -1,3 +1,4 @@
+import { defaults } from './preferences.js'
 import comparisons from './comparisons.json' with { type: 'json' }
 import { resetPose, rotate, axisVector, spatial, lens, projectCamera } from './camera.js'
 import operations from './operations.json' with { type: 'json' }
@@ -202,7 +203,7 @@ export function projectSpace(
   sum = 1 - Math.abs(1 - ((angle / Math.PI) % 2)),
   options = {},
 ) {
-  const innerRatio = options.innerRatio ?? 0.32
+  const innerRatio = options.innerRatio ?? defaults.inner / 100
   const turn = eversion(angle, face, options.strength)
   const project = projectCamera(pose, options.perspective)
   const binding = chart.binding(angle, face.axis)
