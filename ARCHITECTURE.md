@@ -160,11 +160,13 @@ at the centre. The renderer measures intrinsic text dimensions before
 applying transforms. No prior frame, neighbour or depth ordering enters
 the position calculation.
 
-On the active layer, foreground names and the selected name are opaque.
-Only the rear names fade with depth. Compass names also fade near the
-centre. Hover and focus reveal individual names. An opaque SVG cutout
-clears the full box of each visible name from wires and pulses, independent
-of its contrast. The transparent edge hit paths remain intact.
+End-on fading compares the projected length of each spatial edge to
+its unforeshortened length at the same scale. A smoothstep between
+8% and 34% dims the rear name. Selection takes precedence over depth,
+and direct hover or keyboard focus can temporarily reveal either end.
+The comparison affects only opacity and wire clearance. It never moves
+a name. Compass names fade near their centre. Invisible labels release
+their SVG mask and pointer area while remaining keyboard reachable.
 
 Each chart maps operation IDs to the 16 signed corners. Edges are ordered
 by axis and corner so every SVG segment keeps the same position in either

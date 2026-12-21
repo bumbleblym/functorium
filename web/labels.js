@@ -24,6 +24,16 @@ export function vertexOpacity(depth, rear = 0.5) {
   return rear + (1 - rear) * smoothstep(-0.8, 0, depth)
 }
 
+// Compare only the two ends of a physical edge. Normalizing by its
+// unforeshortened length keeps the angular fade independent of zoom.
+// Interaction priority can reverse which end yields to the other.
+export function edgeClarity(a, b, radius, priority = 0) {
+  const side = (2 * radius * a.scale) / Math.sqrt(3)
+  const length = Math.hypot(a.px - b.px, a.py - b.py)
+  const behind = priority ? Number(priority < 0) : smoothstep(0, 0.5, (b.depth - a.depth) / a.scale)
+  return 1 - behind * (1 - smoothstep(0.08, 0.34, length / side))
+}
+
 // The two compass tips coincide end-on, so fade their names there.
 export function compassOpacity(distance, depth) {
   return smoothstep(0.04, 0.32, distance) * (0.64 + 0.36 * smoothstep(-0.62, 0.22, depth))

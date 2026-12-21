@@ -240,7 +240,7 @@ export function wireAt(x, y, geometry) {
   return best
 }
 
-export function setupEdges(svg, lines, marks, update, highlight) {
+export function setupEdges(svg, lines, marks, update, highlight, updateNames) {
   const panel = $('comparison')
   let state,
     edges,
@@ -272,6 +272,7 @@ export function setupEdges(svg, lines, marks, update, highlight) {
     edges.forEach(({ pair: p }, i) => lines[i].classList.toggle('inspected', p === pair))
     for (const el of $('selectors').querySelectorAll('[data-dim]'))
       el.classList.toggle('inspected', !!pair?.[state.system].includes(+el.dataset.dim))
+    updateNames()
   }
   function underPointer(e, i) {
     const rect = svg.getBoundingClientRect()

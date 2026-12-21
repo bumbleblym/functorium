@@ -703,6 +703,23 @@
         labels().every((el) => el.dataset.layer === 'Product'),
       'Product cube',
     )
+    setView('transitions', 'Off')
+    click('#gizmo button[data-dim="2"][data-sign="1"]')
+    const hiddenNames = () => labels().filter((el) => alpha(el) === 0)
+    check(
+      hiddenNames().length === 4 && alpha($('#vertices .chosen')) === 1,
+      'Priority for selected rear name',
+    )
+    const concealed = hiddenNames()[0]
+    concealed.focus({ preventScroll: true })
+    check(alpha(concealed) === 1 && hiddenNames().length === 4, 'Focus reveals one end-on label')
+    concealed.blur()
+    check(
+      alpha(concealed) === 0 && holes.filter((el) => el.width.baseVal.value > 0).length === 4,
+      'Invisible names release edge masks',
+    )
+    click('#cameraReset')
+    setView('transitions', 'System')
     const corners = labels(),
       strokes = wires()
     const checkCube = () => {

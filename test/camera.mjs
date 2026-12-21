@@ -2,7 +2,7 @@ import { surfaces } from '../dist/surfaces.js'
 import { lens } from '../dist/camera.js'
 import assert from 'node:assert/strict'
 import { align, rotate, interpolate, resetPose, spatial, projectCamera, orbit } from '../dist/camera.js'
-import { labelPosition, vertexOpacity, compassOpacity } from '../dist/labels.js'
+import { labelPosition, vertexOpacity, compassOpacity, edgeClarity } from '../dist/labels.js'
 import {
   projectSpace,
   eversion,
@@ -262,6 +262,37 @@ for (const pose of poses) {
   assert.equal(turn.sum, 0)
 }
 console.log('Circular 4D projection, normal ties and queued half-turns checked in both charts at 31 poses')
+
+// Even the small depth-dependent perspective shift at an exact
+// axis alignment must leave only one readable name per pair.
+for (const chart of Object.values(charts))
+  for (const axis of [0, 1, 2])
+    for (const sign of [-1, 1]) {
+      const pose = align([1, 0, 2][axis], sign)
+      const points = new Map(
+        projectSpace(0, 1, pose, undefined, -1, chart).map((p) => [
+          p.op,
+          { ...p, px: 150 * p.x, py: 150 * p.y },
+        ]),
+      )
+      for (const edge of chart.edges.filter((e) => e.axis === axis)) {
+        const [front, back] = [points.get(edge.a), points.get(edge.b)].sort((a, b) => b.depth - a.depth)
+        assert.equal(edgeClarity(front, back, 150), 1)
+        assert.equal(edgeClarity(back, front, 150), 0)
+        assert.equal(edgeClarity(back, front, 150, 1), 1)
+        assert.equal(edgeClarity(front, back, 150, -1), 0)
+      }
+    }
+let lastClarity = 0
+for (let i = 0; i <= 1000; i++) {
+  const p = { px: 0, py: 0, depth: -1, scale: 1 },
+    q = { ...p, depth: 1, px: i / 10 }
+  const alpha = edgeClarity(p, q, 100)
+  assert(alpha >= lastClarity && alpha - lastClarity < 0.006)
+  assert.equal(edgeClarity(p, { ...q, px: 2 * q.px }, 200), alpha)
+  lastClarity = alpha
+}
+assert.equal(lastClarity, 1)
 
 // Switching the nested focus never moves a corner or drops a hit target.
 for (const pose of poses) {

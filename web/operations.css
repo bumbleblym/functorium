@@ -59,7 +59,7 @@ body:has(#operations:not([hidden])) .brand {font-size:var(--op-lg);font-weight:5
 #skeleton circle:is(.active,.selected,.paired) {fill:var(--accent)}
 #drawing.everting #skeleton circle.selected {fill:color-mix(in srgb,var(--accent) calc(100% * var(--fade)),var(--text))}
 /* Keep structural visibility distinct from nested-layer contrast. */
-#skeleton mask rect:not(:first-child) {fill:black;fill-opacity:var(--clearance)}
+#skeleton mask rect:not(:first-child) {fill:black;fill-opacity:calc(var(--clearance) * var(--clarity,1))}
 #skeleton circle:is(.active,.paired),
 #skeleton line:is(.connecting,.inspected,.preview:not([data-layer=bridge])) {opacity:var(--present)!important}
 #skeleton line {
@@ -85,7 +85,7 @@ body:has(#operations:not([hidden])) .brand {font-size:var(--op-lg);font-weight:5
   font:400 var(--op-md)/1.25 var(--mono);opacity:calc(var(--fade) * var(--visibility));z-index:var(--rank);
   color:color-mix(in srgb,var(--accent) calc(var(--power,0) * 100%),var(--text));
 }
-#vertices button:is(.active,.paired,:focus-visible) {opacity:var(--fade);z-index:101}
+#vertices button:is(.active,.paired,:focus-visible) {z-index:101}
 #vertices button.unnamed {opacity:0!important;pointer-events:none}
 #space[data-labels=Small] #vertices button {font-size:var(--op-xs)}
 #space[data-labels=Large] #vertices button {font-size:var(--op-lg)}

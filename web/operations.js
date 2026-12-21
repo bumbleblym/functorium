@@ -4,7 +4,7 @@ import { setupEdges } from './edges.js'
 import { renderStudy, studyFor } from './study.js'
 import { makeLights } from './light.js'
 import { setupCamera } from './camera.js'
-import { labelPosition, vertexOpacity, smoothstep, textSize } from './labels.js'
+import { labelPosition, vertexOpacity, edgeClarity, smoothstep, textSize } from './labels.js'
 import {
   charts,
   otherChart,
@@ -112,7 +112,7 @@ export function setupOperations(update, icon, highlight, openModal) {
   })
 
   const camera = setupCamera(drawing, paint, reduced, prefs)
-  let binding
+  let binding, updateNames
   const marks = new Map()
   const nodes = new Map()
   const slots = vertices.map((key) => {
@@ -149,6 +149,7 @@ export function setupOperations(update, icon, highlight, openModal) {
   }
 
   function bindSlots(next) {
+    updateNames = null
     binding = next
     wires = binding.edges
     wires.forEach(({ a, axis }, i) => {
@@ -179,7 +180,6 @@ export function setupOperations(update, icon, highlight, openModal) {
       dot.dataset.point = op.id
       button.onfocus = () => {
         hover(op)
-        if (prefs.labels !== 'All') paint()
       }
       let pressed
       for (const el of [dot, button]) {
@@ -198,12 +198,11 @@ export function setupOperations(update, icon, highlight, openModal) {
       dot.onmouseleave = button.onmouseleave = () => hover(null)
       button.onblur = () => {
         hover(null)
-        if (prefs.labels !== 'All') paint()
       }
     }
   }
 
-  const edgeView = setupEdges(svg, lines, marks, update, highlight)
+  const edgeView = setupEdges(svg, lines, marks, update, highlight, () => updateNames?.())
   const lights = makeLights(ink, nodes, $('derived'))
   for (const { dot, cutout } of slots) svg.append(dot, cutout)
   let route,
@@ -255,6 +254,7 @@ export function setupOperations(update, icon, highlight, openModal) {
       lines[i].classList.toggle('adjacent', adjacent)
       lines[i].classList.toggle('connecting', !!connecting)
     })
+    updateNames?.()
   }
 
   // Reserve the longest name in either layer, including the currently
@@ -331,6 +331,36 @@ export function setupOperations(update, icon, highlight, openModal) {
     paintFaces(polygons, solid.faces, prefs, sumShare, nested, light)
     const markers = markerFrame(projected, system, categoricalShare)
     const chosen = markers.get(point).opacity ? markers.get(point) : markers.get(chart.flip(point, 3))
+    // Hover and focus can change clarity without moving any label.
+    const names = new Map()
+    updateNames = () => {
+      for (const [op, name] of names) {
+        const { button } = name
+        const focus = button.matches(':focus-visible')
+        const active = button.classList.contains('active')
+        const paired = button.classList.contains('paired')
+        name.priority = focus ? 4 : active ? 3 : name.selected ? 2 : paired ? 1 : 0
+        name.reveal = active || paired || focus
+        name.enabled = name.named || focus
+        name.clarity = 1
+      }
+      for (const { a, b, axis } of chart.edges) {
+        if (axis === 3) continue
+        const left = names.get(a),
+          right = names.get(b)
+        if (!left.enabled || !right.enabled) continue
+        const rank = left.priority - right.priority
+        left.clarity = Math.min(left.clarity, edgeClarity(left.p, right.p, radius, rank))
+        right.clarity = Math.min(right.clarity, edgeClarity(right.p, left.p, radius, -rank))
+      }
+      for (const { button, clearance, p, ink, enabled, clarity, reveal } of names.values()) {
+        const visible = enabled && p.opacity && clarity > 0
+        button.classList.toggle('unnamed', !visible)
+        button.style.setProperty('--visibility', (reveal ? 1 : ink) * clarity)
+        clearance.setAttribute('width', visible ? p.width + 4 : 0)
+        clearance.style.setProperty('--clarity', smoothstep(0, 0.16, clarity))
+      }
+    }
     pickable = []
     for (const p of markers.values()) {
       const { op, px, py, width, height, depth, opacity, scale, emphasis } = p
@@ -343,20 +373,17 @@ export function setupOperations(update, icon, highlight, openModal) {
       const named =
         prefs.labels === 'All' ||
         (prefs.labels === 'Front' && solid.front.has(op)) ||
-        (prefs.labels === 'Selected' && selected) ||
-        button.matches(':focus-visible')
-      button.classList.toggle('unnamed', !named)
+        (prefs.labels === 'Selected' && selected)
+      names.set(op, { button, clearance, p, ink, selected, named })
       button.classList.toggle('chosen', selected)
 
       button.style.transform = 'translate(' + x + 'px,' + y + 'px) translate(-50%,-50%)'
-      button.style.setProperty('--visibility', ink)
       button.style.setProperty('--layer', layer * opacity)
       button.style.setProperty('--rank', selected ? 100 : Math.round(20 + z * 16 + 40 * emphasis))
       // Cut the full text box from every wire and pulse, even for faint
       // names. Only absent labels release their clearance.
       clearance.setAttribute('x', x - width / 2 - 2)
       clearance.setAttribute('y', y - height / 2 - 1)
-      clearance.setAttribute('width', opacity && named ? width + 4 : 0)
       clearance.setAttribute('height', height + 2)
 
       const separation = Math.hypot(px - chosen.px, py - chosen.py)
@@ -401,6 +428,7 @@ export function setupOperations(update, icon, highlight, openModal) {
       line.style.opacity =
         present * (axis === 3 ? prefs.bridgeOpacity / 100 : layerOpacity(u.emphasis, prefs))
     })
+    updateNames()
     edgeView.paint(projected)
     lights.draw(projected, route, waveTime, chart)
   }
