@@ -1,5 +1,5 @@
-import { setupPreferences } from './preferences.js'
-import { surfaces, paintFaces } from './surfaces.js'
+import { setupPreferences, accentOn } from './preferences.js'
+import { surfaces, paintFaces, layerOpacity } from './surfaces.js'
 import { setupEdges } from './edges.js'
 import { renderStudy, studyFor } from './study.js'
 import { makeLights } from './light.js'
@@ -59,7 +59,10 @@ function settings(system) {
 const reduced = matchMedia('(prefers-reduced-motion: reduce)')
 
 export function setupOperations(update, icon, highlight, openModal) {
-  const prefs = setupPreferences(paint)
+  const prefs = setupPreferences(() => {
+    camera.orient()
+    paint()
+  })
   const space = $('space')
   new MutationObserver(paint).observe(document.documentElement, {
     attributes: true,
@@ -97,7 +100,7 @@ export function setupOperations(update, icon, highlight, openModal) {
     return line
   })
 
-  const camera = setupCamera(drawing, paint, reduced)
+  const camera = setupCamera(drawing, paint, reduced, prefs)
   // Bind operation identities to persistent corner slots. A W change
   // relabels the existing cube in place before its geometry starts moving.
   let reversed = false
@@ -110,7 +113,9 @@ export function setupOperations(update, icon, highlight, openModal) {
     dot.setAttribute('aria-hidden', 'true')
     const button = document.createElement('button')
     $('vertices').append(button)
-    return { key, dot, button, clearance }
+    const cutout = element('circle')
+    cutout.setAttribute('class', 'cutout')
+    return { key, dot, button, clearance, cutout }
   })
 
   // Dot strokes and label padding can overlap on the inner cube. Use the
@@ -155,7 +160,10 @@ export function setupOperations(update, icon, highlight, openModal) {
         .join(' · ')
       button.setAttribute('aria-label', button.title)
       dot.dataset.point = op.id
-      button.onfocus = () => hover(op)
+      button.onfocus = () => {
+        hover(op)
+        if (prefs.labels !== 'All') paint()
+      }
       let pressed
       for (const el of [dot, button]) {
         el.onpointerdown = (event) => {
@@ -170,13 +178,17 @@ export function setupOperations(update, icon, highlight, openModal) {
           if (!marks.get(target).dot.classList.contains('active')) hover(target)
         }
       }
-      dot.onmouseleave = button.onmouseleave = button.onblur = () => hover(null)
+      dot.onmouseleave = button.onmouseleave = () => hover(null)
+      button.onblur = () => {
+        hover(null)
+        if (prefs.labels !== 'All') paint()
+      }
     }
   }
 
   const edgeView = setupEdges(svg, lines, marks, update, highlight)
   const lights = makeLights(ink, nodes, $('derived'))
-  for (const { dot } of slots) svg.append(dot)
+  for (const { dot, cutout } of slots) svg.append(dot, cutout)
   let route,
     waveTime = 0,
     categoricalShare = 0
@@ -254,7 +266,14 @@ export function setupOperations(update, icon, highlight, openModal) {
     space.classList.toggle('bright', brightness > 0.42)
     space.classList.toggle('turning', brightness > 0.22 && brightness < 0.76)
     space.dataset.rear = prefs.hiddenEdges
-    const options = { perspective: prefs.perspective }
+    space.dataset.bridges = prefs.bridges
+    space.dataset.labels = prefs.labelSize
+    $('gizmo').dataset.mode = prefs.compass
+    space.style.setProperty('--ink', accentOn(prefs.accent, brightness))
+    $('operations').style.setProperty('--accent', accentOn(prefs.accent, Number(light)))
+    drawing.style.setProperty('--weight', prefs.thickness + 'px')
+    drawing.style.setProperty('--rear', prefs.hiddenOpacity / 100)
+    const options = { perspective: prefs.perspective, innerRatio: prefs.inner / 100, gap: prefs.offset }
     const radius = viewportRadius(w, h, camera.zoom, { ...labelExtent(), ...options })
     drawing.dataset.radius = radius
     const frame = projectSpace(
@@ -282,20 +301,28 @@ export function setupOperations(update, icon, highlight, openModal) {
     pickable = []
     for (const p of markers.values()) {
       const { op, px, py, width, height, depth, opacity, scale, emphasis } = p
-      const { button, dot, clearance } = marks.get(op)
+      const { button, dot, clearance, cutout } = marks.get(op)
       const selected = op === point
-      const { x, y } = labelPosition(px, py, w / 2, h / 2, width, height)
+      const { x, y } = labelPosition(px, py, w / 2, h / 2, width, height, prefs.offset)
       const z = depth / (Math.sqrt(3) * scale)
-      const ink = opacity * (0.2 + 0.8 * emphasis) * (selected ? 1 : vertexOpacity(z))
+      const layer = layerOpacity(emphasis, prefs)
+      const ink = opacity * layer * (selected ? 1 : vertexOpacity(z, prefs.rearOpacity / 100))
+      const named =
+        prefs.labels === 'All' ||
+        (prefs.labels === 'Front' && solid.front.has(op)) ||
+        (prefs.labels === 'Selected' && selected) ||
+        button.matches(':focus-visible')
+      button.classList.toggle('unnamed', !named)
 
       button.style.transform = 'translate(' + x + 'px,' + y + 'px) translate(-50%,-50%)'
       button.style.setProperty('--visibility', ink)
+      button.style.setProperty('--layer', layer * opacity)
       button.style.setProperty('--rank', selected ? 100 : Math.round(20 + z * 16 + 40 * emphasis))
       // Cut the full text box from every wire and pulse, even for faint
       // names. Only absent labels release their clearance.
       clearance.setAttribute('x', x - width / 2 - 2)
       clearance.setAttribute('y', y - height / 2 - 1)
-      clearance.setAttribute('width', opacity ? width + 4 : 0)
+      clearance.setAttribute('width', opacity && named ? width + 4 : 0)
       clearance.setAttribute('height', height + 2)
 
       const separation = Math.hypot(px - chosen.px, py - chosen.py)
@@ -303,8 +330,16 @@ export function setupOperations(update, icon, highlight, openModal) {
       dot.dataset.divisor = p.divisor
       dot.setAttribute('cx', px)
       dot.setAttribute('cy', py)
-      dot.setAttribute('r', selected ? 4.25 : 3)
-      dot.style.opacity = exposed * opacity * (0.32 + 0.68 * emphasis)
+      const radius = prefs.radius + (selected ? 1.25 : 0)
+      dot.setAttribute('r', radius)
+      dot.style.opacity = exposed * opacity * layer
+      const hollow =
+        prefs.vertexStyle === 'Hollow' ||
+        (prefs.vertexStyle === 'By codomain' && op.codomain.tensor === 'Sum')
+      cutout.setAttribute('cx', px)
+      cutout.setAttribute('cy', py)
+      cutout.setAttribute('r', hollow ? Math.max(0.5, radius - 1.25) : 0)
+      cutout.style.opacity = dot.style.opacity
       dot.style.setProperty('--present', exposed * opacity)
       const interactive = exposed > 0 && opacity >= 0.5
       dot.style.pointerEvents = interactive ? 'all' : 'none'
@@ -318,7 +353,10 @@ export function setupOperations(update, icon, highlight, openModal) {
         line = lines[i]
       const rear = axis !== 3 && solid.hidden(a, b)
       line.classList.toggle('rear', rear)
-      line.classList.toggle('omitted', rear && prefs.hiddenEdges === 'Hidden')
+      line.classList.toggle(
+        'omitted',
+        axis === 3 ? prefs.bridges === 'Hidden' : rear && prefs.hiddenEdges === 'Hidden',
+      )
       line.style.setProperty('--depth', (u.depth / u.scale + v.depth / v.scale) / 2)
       line.setAttribute('x1', u.px)
       line.setAttribute('y1', u.py)
@@ -326,7 +364,8 @@ export function setupOperations(update, icon, highlight, openModal) {
       line.setAttribute('y2', v.py)
       const present = Math.min(u.opacity, v.opacity)
       line.style.setProperty('--present', present)
-      line.style.opacity = present * (axis === 3 ? 0.28 : 0.22 + 0.78 * u.emphasis)
+      line.style.opacity =
+        present * (axis === 3 ? prefs.bridgeOpacity / 100 : layerOpacity(u.emphasis, prefs))
     })
     edgeView.paint(projected)
     lights.draw(projected, route, waveTime, chart)
@@ -425,7 +464,7 @@ export function setupOperations(update, icon, highlight, openModal) {
       <dl>
         <dt>Compare</dt><dd>Click a line or Tab to it and press Enter or Space.</dd>
         <dt>View settings</dt><dd>Use the sliders beside Reset to adjust rendering. Inversion applies to Sum in the codomain.</dd>
-        <dt>Nested cubes</dt><dd>Dashed lines connect Product outside to Sum inside.</dd>
+        <dt>Nested cubes</dt><dd>Connecting edges join Product outside to Sum inside.</dd>
         <dt>Single cube</dt><dd>Switch the codomain tensor to turn the cube inside out.</dd>
         <dt>Rotate</dt><dd>Drag the cube or compass. Select a compass tip to face it.</dd>
         <dt>Zoom</dt><dd>Scroll or pinch over either view.</dd>
@@ -455,6 +494,7 @@ export function setupOperations(update, icon, highlight, openModal) {
     })
     camera.legend(chart.axes)
     projection = next.projection
+    $('view-inner').closest('details').hidden = projection !== 'nested'
     for (const button of controls) {
       const dim = chart.axes[Number(button.dataset.axis)]
       button.setAttribute('aria-pressed', dim.value(point) === button.dataset.value)

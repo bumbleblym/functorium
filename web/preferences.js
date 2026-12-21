@@ -20,6 +20,27 @@ const groups = {
     invertMaterial: toggle('Material inversion', true),
     invertLighting: toggle('Lighting inversion', true),
   },
+  'Edges and vertices': {
+    thickness: slider('Edge thickness', 1.25, 4, 0.5, 0.25, 'px'),
+    hiddenOpacity: slider('Hidden edge opacity', 35),
+    radius: slider('Vertex radius', 3, 8, 1, 0.5, 'px'),
+    vertexStyle: choice('Vertex style', 'Filled', 'Filled', 'Hollow', 'By codomain'),
+    accent: { label: 'Selection accent colour', value: '#6342c6', color: true },
+  },
+  'Labels and compass': {
+    labels: choice('Vertex labels', 'All', 'All', 'Front', 'Selected', 'None'),
+    rearOpacity: slider('Rear label opacity', 50),
+    offset: slider('Label offset', 9, 24, 0, 1, 'px'),
+    labelSize: choice('Label size', 'Medium', 'Small', 'Medium', 'Large'),
+    compass: choice('Compass', 'Full', 'Full', 'Lines only', 'Hidden'),
+    compassSize: slider('Compass size', 100, 135, 60, 5),
+  },
+  'Nested cubes': {
+    inner: slider('Inner cube scale', 32, 90, 10),
+    inactive: slider('Inactive layer opacity', 20),
+    bridges: choice('Connecting edges', 'Dashed', 'Solid', 'Dashed', 'Hidden'),
+    bridgeOpacity: slider('Connecting edge opacity', 28),
+  },
   Lighting: {
     light: choice('Light source', 'Above', 'Above', 'Below', 'Camera', 'Ambient'),
     backfaces: toggle('Backface rendering', false),
@@ -33,6 +54,7 @@ export const storageKey = 'functorium.view.v1'
 export const serialize = (settings) => JSON.stringify({ version: 1, settings }, null, 2)
 function valid(f, v) {
   if (typeof f.value !== typeof v) return false
+  if (f.color) return /^#[0-9a-f]{6}$/i.test(v)
   if (f.options) return f.options.includes(v)
   if (typeof v === 'boolean') return true
   const steps = (v - f.min) / f.step
@@ -54,8 +76,27 @@ export function parseSettings(text) {
   }
   return { ...defaults, ...data.settings }
 }
+// Retain the chosen hue. Mix towards the high-contrast pole when
+// necessary, including during a background reversal.
+export function accentOn(hex, brightness) {
+  const linear = (v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)
+  const bg = linear((17 + 238 * brightness) / 255)
+  const pole = bg > 0.179 ? 0 : 255
+  if (hex === defaults.accent && brightness === 0) return '#b19aff'
+  const rgb = hex
+    .slice(1)
+    .match(/../g)
+    .map((v) => parseInt(v, 16))
+  for (let i = 0; i <= 32; i++) {
+    const mix = rgb.map((v) => Math.round((v * (32 - i) + pole * i) / 32))
+    const lum = mix.reduce((sum, v, c) => sum + linear(v / 255) * [0.2126, 0.7152, 0.0722][c], 0)
+    if ((Math.max(lum, bg) + 0.05) / (Math.min(lum, bg) + 0.05) >= 4.5) return 'rgb(' + mix.join(' ') + ')'
+  }
+  return pole ? 'white' : 'black'
+}
 function input(key, f) {
   const id = 'id="view-' + key + '" name="' + key + '"'
+  if (f.color) return '<input ' + id + ' type="color">'
   if (f.options)
     return '<select ' + id + '>' + f.options.map((v) => '<option>' + v + '</option>').join('') + '</select>'
   if (typeof f.value === 'boolean') return '<input ' + id + ' type="checkbox">'

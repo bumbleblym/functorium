@@ -24,6 +24,7 @@ body:has(#operations:not([hidden])) .brand {font-size:var(--op-lg);font-weight:5
   body:has(#operations:not([hidden])) nav button {font-size:var(--op-md);font-weight:400}
 }
 #operations {
+  --tint:color-mix(in srgb,var(--accent) 13%,transparent);
   --syntax:var(--muted);--type:var(--text);--fn:var(--text);--lit:var(--mid);--comment:var(--muted);
   height:calc(100dvh - var(--h));display:grid;grid-template-columns:minmax(0,1fr) var(--side);
   font-size:var(--op-md);color:var(--text)
@@ -54,6 +55,7 @@ body:has(#operations:not([hidden])) .brand {font-size:var(--op-lg);font-weight:5
   fill:color-mix(in srgb,var(--text) calc(82% + 10% * var(--depth)),var(--bg));
   stroke:transparent;stroke-width:18px;paint-order:stroke fill;cursor:pointer;
 }
+#skeleton circle.cutout {pointer-events:none;fill:var(--canvas)}
 #skeleton circle:is(.active,.selected,.paired) {fill:var(--accent)}
 /* Keep structural visibility distinct from nested-layer contrast. */
 #skeleton mask rect:not(:first-child) {fill:black}
@@ -61,16 +63,16 @@ body:has(#operations:not([hidden])) .brand {font-size:var(--op-lg);font-weight:5
 #skeleton line:is(.connecting,.inspected,.preview:not([data-layer=bridge])) {opacity:var(--present)!important}
 #skeleton line {
   stroke:color-mix(in srgb,var(--text) calc(46% + 13% * var(--depth)),var(--bg));
-  stroke-width:calc(1.25px + .28px * var(--depth));
+  stroke-width:max(.5px,calc(var(--weight) + .28px * var(--depth)));
 }
 #skeleton polygon {pointer-events:none}
-#skeleton line.rear {stroke:var(--mid);stroke-opacity:.35}
+#skeleton line.rear {stroke:var(--mid);stroke-opacity:var(--rear)}
 #space[data-rear=Dashed] line.rear {stroke-dasharray:4 4}
 #skeleton line.omitted {display:none}
 #skeleton line:is(.preview,.inspected) {stroke-opacity:1}
-#skeleton [data-layer=bridge] {stroke-dasharray:4 5}
-#skeleton line.adjacent {stroke-width:calc(1.65px + .28px * var(--depth))}
-#skeleton line.connecting,#skeleton line.inspected {stroke:var(--accent);stroke-width:2}
+#space[data-bridges=Dashed] [data-layer=bridge] {stroke-dasharray:4 5}
+#skeleton line.adjacent {stroke-width:calc(var(--weight) + .4px + .28px * var(--depth))}
+#skeleton line.connecting,#skeleton line.inspected {stroke:var(--accent);stroke-width:calc(var(--weight) + .75px)}
 #skeleton .hit {stroke:transparent;stroke-width:22px;cursor:pointer;pointer-events:stroke;fill:none}
 #skeleton .hit:focus-visible {outline:none;stroke:var(--tint)}
 #skeleton .lights {pointer-events:none}
@@ -83,11 +85,16 @@ body:has(#operations:not([hidden])) .brand {font-size:var(--op-lg);font-weight:5
   color:color-mix(in srgb,var(--accent) calc(var(--power,0) * 100%),var(--text));
 }
 #vertices button:is(.active,.paired,:focus-visible) {opacity:1;z-index:101}
+#vertices button.unnamed {opacity:0!important;pointer-events:none}
+#space[data-labels=Small] #vertices button {font-size:var(--op-xs)}
+#space[data-labels=Large] #vertices button {font-size:var(--op-lg)}
 #vertices button::before {content:"";position:absolute;inset:-5px -3px}
 #vertices button.active,#vertices button[aria-pressed=true],#vertices button.paired {color:var(--accent)}
 #notation {grid-area:3/1;place-self:end end}
 /* Each control has a text target and a transparent target on its tip. */
 #gizmo {grid-area:3/1;place-self:end start;position:relative;width:288px;height:122px}
+#gizmo[data-mode=Hidden] {visibility:hidden}
+#gizmo[data-mode="Lines only"] button:not(:focus-visible) span:last-child {opacity:0;pointer-events:none}
 #gizmo i,#gizmo button {position:absolute;top:50%;left:50%}
 #gizmo i {height:1px;width:1px;margin-top:-.5px;transform-origin:left center;background:var(--muted)}
 #gizmo button {
@@ -269,20 +276,20 @@ body:has(#operations:not([hidden])) .brand {font-size:var(--op-lg);font-weight:5
    The settings dialog and inspector inherit the application theme. */
 #space :is(#drawing,#gizmo,#notation,.cameraTools,.spaceToolbar .segment) {
   --text:#f0f0f0;--mid:#c5c5c5;--muted:#a1a1a1;--bg:var(--canvas);
-  --accent:#b19aff;--tint:color-mix(in srgb,var(--accent) 13%,transparent);
+  --accent:var(--ink);--tint:color-mix(in srgb,var(--accent) 13%,transparent);
   --panel:#19191a;--surface:#222223;--border:#363637;--hover:#2c2c2d;
 }
 #space.bright :is(#drawing,#gizmo,#notation,.cameraTools,.spaceToolbar .segment) {
-  --text:#1c1c1c;--mid:#434343;--muted:#686868;--accent:#6342c6;
+  --text:#1c1c1c;--mid:#434343;--muted:#686868;
   --panel:#fafafa;--surface:#f1f1f1;--border:#d9d9d9;--hover:#e8e8e8;
 }
 #space.turning :is(#drawing,#gizmo,#notation,.cameraTools) {
-  --text:white;--mid:white;--muted:white;--accent:#e0d6ff;
+  --text:white;--mid:white;--muted:white;
 }
 #space.turning.bright :is(#drawing,#gizmo,#notation,.cameraTools) {
-  --text:black;--mid:black;--muted:black;--accent:#25006e;
+  --text:black;--mid:black;--muted:black;
 }
-#space.turning #vertices button:not(.active,.paired,[aria-pressed=true]) {opacity:max(.85,var(--visibility))}
+#space.turning #vertices button:not(.active,.paired,[aria-pressed=true]) {opacity:max(calc(.85 * var(--layer)),var(--visibility))}
 /* Keep the popover over the inspector so the preview remains visible. */
 .spaceToolbar {width:100%}
 .cameraTools {display:flex;align-items:center;gap:2px}
@@ -308,6 +315,7 @@ body:has(#operations:not([hidden])) .brand {font-size:var(--op-lg);font-weight:5
 #viewGroups label {flex:1;color:var(--mid);cursor:pointer}
 #viewGroups h4 {font-size:inherit;margin:10px 0 4px}
 #viewGroups input {margin:0;cursor:pointer}
+#viewGroups input[type=color] {width:36px;height:24px;border:1px solid var(--border);background:none;border-radius:4px}
 #viewGroups input[type=checkbox] {width:17px;height:17px}
 #viewGroups input[type=range] {width:32%}
 #viewGroups output {width:52px;font-variant-numeric:tabular-nums;text-align:right}

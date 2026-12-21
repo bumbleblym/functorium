@@ -144,6 +144,24 @@
       pop.left >= 0 && pop.right <= width && pop.bottom <= height + 1 && pop.height > 0,
       'View settings fit',
     )
+    check($('#view-inner').closest('details').hidden, 'No nested settings for single cube')
+    for (const [mode, n] of [
+      ['Front', 7],
+      ['Selected', 1],
+      ['None', 0],
+      ['All', 8],
+    ]) {
+      setView('labels', mode)
+      check(
+        labels().filter((el) => +style(el).opacity > 0).length === n &&
+          all('#wireClearance rect:not(:first-child)').filter((el) => el.width.baseVal.value > 0).length ===
+            n,
+        'Label and mask visibility ' + mode,
+      )
+    }
+    setView('compass', 'Hidden')
+    check(style($('#gizmo')).visibility === 'hidden', 'Hide compass')
+    setView('compass', 'Full')
     setView('faceOpacity', 24)
     setView('backfaces', true)
     check(
@@ -228,6 +246,18 @@
     await settle()
     check(dots().length === 16 && labels().length === 16 && wires().length === 32, 'Nested cubes')
     check(selected() === 'id-product.id-product' && pressed(3) === 'Product', 'Product by default')
+    check(!$('#view-inner').closest('details').hidden, 'Nested settings available')
+    const outerDot = dots().find((el) => el.dataset.layer === 'Product')
+    const innerDot = dots().find((el) => el.dataset.layer === 'Sum')
+    const outerX = outerDot.cx.baseVal.value,
+      innerX = innerDot.cx.baseVal.value
+    setView('inner', 60)
+    setView('bridges', 'Hidden')
+    setView('vertexStyle', 'By codomain')
+    check(outerDot.cx.baseVal.value === outerX && innerDot.cx.baseVal.value !== innerX, 'Resize inner only')
+    check(wires().filter((el) => style(el).display !== 'none').length === 24, 'Hide only connectors')
+    check(all('#skeleton .cutout').filter((el) => el.r.baseVal.value > 0).length === 8, 'Hollow Sum')
+    click('#viewRestore')
     for (const sel of ['.top', '.spaceToolbar', '#selectors', '#square', '#space']) {
       const el = $(sel)
       check(el.scrollWidth <= el.clientWidth + 1, 'Overflow ' + sel)

@@ -242,7 +242,8 @@ for (const [dx, dy] of [
 }
 assert.equal(compassOpacity(0, 1), 0)
 assert.equal(compassOpacity(1, 1), 1)
-assert.equal(vertexOpacity(-1), 0.4)
+assert.equal(vertexOpacity(-1), 0.5)
+assert.equal(vertexOpacity(-1, 0.24), 0.24)
 for (let i = 1; i <= 1000; i++) {
   const d = i / 1000
   assert.equal(vertexOpacity(d), 1)

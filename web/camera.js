@@ -81,7 +81,7 @@ export function interpolate(a, b, t) {
 
 const clamp = (n, lo, hi) => Math.max(lo, Math.min(n, hi))
 
-export function setupCamera(drawing, paint, reduced) {
+export function setupCamera(drawing, paint, reduced, prefs) {
   const $ = (id) => document.getElementById(id)
   const camera = { pose: resetPose, zoom: 1 }
   const gizmo = $('gizmo')
@@ -104,7 +104,7 @@ export function setupCamera(drawing, paint, reduced) {
     }
   function orient() {
     if (!gizmo.clientWidth) return
-    const radius = Math.max(26, gizmo.clientHeight / 2 - 29)
+    const radius = (Math.max(26, gizmo.clientHeight / 2 - 29) * prefs.compassSize) / 100
     const sizes = tips.map(({ label }) => textSize(label))
     for (const [index, { button, shaft, label, i, sign }] of tips.entries()) {
       const [u, v, z] = rotate(camera.pose, axisVector(i, sign))
@@ -127,6 +127,7 @@ export function setupCamera(drawing, paint, reduced) {
     drawing.dataset.zoom = camera.zoom.toFixed(4)
     drawing.dataset.pose = camera.pose.map((n) => n.toFixed(5)).join()
   }
+  camera.orient = orient
   function refresh() {
     orient()
     paint()

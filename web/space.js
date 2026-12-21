@@ -137,8 +137,6 @@ export function markerFrame(projected, system, categoricalShare) {
   return result
 }
 
-const innerRatio = 0.32
-
 export function projectSpace(
   angle,
   nested,
@@ -149,6 +147,7 @@ export function projectSpace(
   sum = angle / fullTurn,
   options = {},
 ) {
+  const innerRatio = options.innerRatio ?? 0.32
   const turn = eversion(angle, face, options.strength)
   const project = projectCamera(pose, options.perspective)
   return vertices.map((op) => {

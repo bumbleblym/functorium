@@ -43,6 +43,7 @@ export function surfaces(chart, projected) {
   return { faces: faces.sort((a, b) => a.depth - b.depth), front, hidden }
 }
 
+export const layerOpacity = (emphasis, prefs) => emphasis + ((1 - emphasis) * prefs.inactive) / 100
 const lights = {
   Above: [-0.36, 0.8, 0.48],
   Below: [-0.36, -0.8, 0.48],
@@ -67,7 +68,7 @@ export function paintFaces(polygons, faces, prefs, sum, nested, light) {
     if (!show) return
     const shade = 255 * tone(normal, prefs, sum + (layer - sum) * nested, light)
     el.style.fill = 'rgb(' + shade + ' ' + shade + ' ' + shade + ')'
-    el.style.fillOpacity = (prefs.faceOpacity / 100) * p.opacity * (0.2 + 0.8 * p.emphasis)
+    el.style.fillOpacity = (prefs.faceOpacity / 100) * p.opacity * layerOpacity(p.emphasis, prefs)
     el.setAttribute('points', points.map((v) => v.px + ',' + v.py).join(' '))
   })
 }
