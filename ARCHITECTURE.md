@@ -126,7 +126,10 @@ of its contrast. The transparent edge hit paths remain intact.
 Each chart maps operation IDs to the 16 signed corners. Edges are ordered
 by axis and corner so every SVG segment keeps the same position in either
 chart. Changing charts exchanges the two Y positions on each Oplax face.
-Only the dots and names interpolate between the old and new corners.
+Each exchanging pair follows opposite quadratic arcs, keeping its
+midpoint fixed. Each dot travels at most a quarter of the projected edge
+or 24 CSS pixels off the segment, whichever is smaller. Its name uses the
+same radial rule throughout. Reversing the switch retraces these arcs.
 The active chart determines adjacency, hit paths, pulses and compass
 names immediately. Selection remains attached to the operation ID.
 A wire crossing creates no new vertex. Picking, comparisons and pulses

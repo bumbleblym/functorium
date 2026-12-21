@@ -71,7 +71,10 @@ for (const pose of poses)
   for (const nested of [0, 1]) {
     const frames = Object.entries(charts).map(([name, chart]) => {
       const points = new Map(
-        projectSpace(0, nested, pose, undefined, -1, chart).map((p) => [p.op, { ...p, px: p.x, py: p.y }]),
+        projectSpace(0, nested, pose, undefined, -1, chart).map((p) => [
+          p.op,
+          { ...p, px: 240 * p.x, py: 240 * p.y },
+        ]),
       )
       const wire = chart.edges.map(({ a, b }) =>
         [a, b].map((op) => {
@@ -85,10 +88,22 @@ for (const pose of poses)
     assert.deepEqual(frames[0].wire, frames[1].wire)
     for (const [i, frame] of frames[0].frames.entries())
       for (const [op, p] of frame) {
-        for (const field of ['px', 'py', 'depth']) {
-          assert.equal(p[field], frames[1].frames[i].get(op)[field])
-          const at = (k) => frames[0].frames[k].get(op)[field]
-          assert(Math.abs(p[field] - (at(0) * (4 - i) + at(4) * i) / 4) < 1e-10)
+        for (const field of ['px', 'py', 'depth']) assert.equal(p[field], frames[1].frames[i].get(op)[field])
+        const from = frames[0].frames[0].get(op),
+          to = frames[0].frames[4].get(op)
+        const dx = to.px - from.px,
+          dy = to.py - from.py
+        const ox = p.px - from.px - (dx * i) / 4,
+          oy = p.py - from.py - (dy * i) / 4
+        const length = Math.hypot(dx, dy)
+        assert(Math.abs(dx * ox + dy * oy) < 1e-8)
+        assert(Math.hypot(ox, oy) <= Math.min(24, length / 4) + 1e-9)
+        if (i === 2 && length > 1e-6) {
+          const opposite = charts.operational.corners.get(charts.categorical.slot(op))
+          const q = frame.get(opposite)
+          assert(Math.hypot(p.px - q.px, p.py - q.py) > 1e-7)
+          assert(Math.abs(p.px + q.px - from.px - to.px) < 1e-9)
+          assert(Math.abs(p.py + q.py - from.py - to.py) < 1e-9)
         }
       }
   }

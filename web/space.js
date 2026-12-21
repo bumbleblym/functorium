@@ -110,7 +110,13 @@ export function markerFrame(projected, system, categoricalShare) {
     if (from === to) result.set(op, to)
     else {
       const mix = (field) => from[field] * (1 - t) + to[field] * t
-      result.set(op, { ...to, px: mix('px'), py: mix('py'), depth: mix('depth') })
+      // Opposing quadratic arcs separate an exchanging pair at mid-turn.
+      // The perpendicular displacement vanishes end-on and is bounded by
+      // both 1/4 of the projected edge and 24 CSS pixels.
+      const dx = to.px - from.px,
+        dy = to.py - from.py
+      const bend = ((system === 'categorical' ? 1 : -1) * t * (1 - t)) / Math.hypot(1, dx / 96, dy / 96)
+      result.set(op, { ...to, px: mix('px') - dy * bend, py: mix('py') + dx * bend, depth: mix('depth') })
     }
   }
   return result
