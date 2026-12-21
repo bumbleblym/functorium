@@ -72,15 +72,23 @@ central target for the near end and a ring for the far end. All six
 remain keyboard accessible. Changing charts remeasures the names while
 keeping the tips and camera fixed.
 
-For a single-cube eversion, [space.js](web/space.js) locks the pair of
-faces most nearly perpendicular to the viewing direction. The signed
-half-separation q runs from +1 to −1 for Product to Sum. Face tilt follows
-q and the two half-edges become 1 − 0.54(1 − q²) and 1 + 0.18(1 − q²).
-At q = 0 the squares are coplanar and concentric. A slight opposing twist
-makes the passage visible even end-on. The larger face still fits inside
-the original sphere because q² + 2(1 + 0.18(1 − q²))² ≤ 3. The endpoints
-differ only by reflection in the screen plane. Going back retraces the
-same curve. A new selection starts from the current parameter.
+For a single-cube eversion, [space.js](web/space.js) chooses the local
+axis closest to the view direction, signed towards the viewer. It locks
+this choice for the round trip, even if the camera moves during the turn.
+The fourth bit selects the layer. The displayed cube starts centred at
+w = 0. Rotating the signed face coordinate s = ±1 through θ ∈ [0, π]
+in the s,w plane produces (s cos θ, −s sin θ). Perspective from w = 4
+onto w = 0 scales all spatial coordinates by 1/(1 + s sin θ/4).
+
+Let k = 1/4. Subtract the midpoint of the projected face centres,
+−k sin θ cos θ/(1 − k² sin² θ), along the signed axis. The resulting
+half-separation is h = cos θ/(1 − k² sin² θ). Its derivative is
+−sin θ (1 − k²(1 + cos² θ))/(1 − k² sin² θ)², strictly negative
+inside the turn. At π/2 the faces are concentric with scale factors
+4/5 and 4/3. At π they have exchanged sides and regained unit scale.
+The wireframe occupies the original footprint. The compass follows
+the reflected axis through h. The camera quaternion and zoom are
+applied after this construction. Reversal retraces the same geometry.
 
 The renderer binds the selected layer's names and comparisons to the
 same eight buttons and twelve wires at the start of the change. Edge
@@ -88,7 +96,7 @@ hit areas and pulses use those projected corner positions.
 Stroke weight and contrast convey depth. The nested overview retains
 two independently selectable sets of corners. The Product cube keeps
 the single cube's radius. The Sum cube has 0.32 times that radius.
-In the nested projection the eased turn parameter interpolates contrast
+In the nested projection a separate eased parameter interpolates contrast
 between the two layers. It leaves their positions and hit targets intact.
 Dashed connectors stay faint. Hover, keyboard focus and comparisons can
 reveal individual operations across layers.

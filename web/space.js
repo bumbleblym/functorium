@@ -81,32 +81,20 @@ export function viewingAxis(pose) {
   return { axis, sign: Math.sign(depths[axis]) }
 }
 
-// In a frame spanning the two square faces, q is their signed separation
-// in half-edges. Flatten the tilt as they meet, then reflect it. At q = -1
-// only depth has changed sign, even for oblique views.
-function eversion(pose, { axis, sign }, q) {
-  const [nx, ny, nz] = rotate(pose, basis(axis, sign))
-  const r = Math.hypot(nx, ny)
-  const ex = r ? nx / r : 1,
-    ey = r ? ny / r : 0
-  const tilt = Math.atan2(r, nz) * q
-  const sin = Math.sin(tilt),
-    cos = Math.cos(tilt)
-  const bulge = 1 - q * q
-  return ([x, y, z], coords) => {
-    if (Math.abs(q) === 1) return [x, y, z * q]
-    const side = sign * coords[axis]
-    // Tangent coordinates in the original face. A small counter-twist
-    // gives the connectors visible through-motion even when viewed end-on.
-    const u = (x * ex + y * ey) * nz - z * r
-    const v = y * ex - x * ey
-    const twist = (side > 0 ? 0.46 : -0.12) * q * bulge
-    const scale = 1 + (side > 0 ? -0.54 : 0.18) * bulge
-    const a = scale * (u * Math.cos(twist) - v * Math.sin(twist))
-    const b = scale * (u * Math.sin(twist) + v * Math.cos(twist))
-    const along = side * q * sin + a * cos
-    return [along * ex - b * ey, along * ey + b * ex, side * q * cos - a * sin]
+// Rotate a centred unit cube (w=0) in the signed face-normal/W plane.
+// (s,0) -> (s cos θ, -s sin θ), then perspective-project from w=4.
+// Subtracting the midpoint of the two projected face centres leaves the
+// signed axial coordinate s cos θ / (1 - (sin θ / 4)^2). See ARCHITECTURE.
+export function eversion(angle, { axis, sign }) {
+  const sine = angle === Math.PI ? 0 : Math.sin(angle)
+  const cosine = angle === Math.PI / 2 ? 0 : Math.cos(angle)
+  const axial = cosine / (1 - (sine / 4) ** 2)
+  function project(xyz) {
+    const w = -sign * xyz[axis] * sine
+    const perspective = 4 / (4 - w)
+    return xyz.map((v, i) => v * (i === axis ? axial : perspective))
   }
+  return { axis, axial, project }
 }
 
 // Only identities move between charts. The corners, wires, light paths
@@ -134,29 +122,26 @@ export function projectSpace(
   angle,
   nested,
   pose = resetPose,
-  axis = viewingAxis(pose),
+  face = viewingAxis(pose),
   active = angle === Math.PI ? 1 : -1,
   chart = charts.operational,
+  sum = angle / Math.PI,
 ) {
-  const deform = eversion(pose, axis, 1 - (2 * angle) / Math.PI)
+  const turn = eversion(angle, face)
   return vertices.map((op) => {
     const coords = chart.coordinates.get(op),
       w = coords[3]
-    const xyz = rotate(pose, coords.slice(0, 3))
-    const ratio = w < 0 ? 1 : innerRatio
-    // The same eased parameter turns a single cube and transfers attention
-    // between nested layers. Their geometry and hit testing stay independent.
-    const sum = angle / Math.PI
+    const corner = turn.project(coords.slice(0, 3))
+    const [x, y, depth] = rotate(pose, corner)
+    const scale = w < 0 ? 1 : 1 - nested + innerRatio * nested
     const emphasis = 1 - nested * (w < 0 ? sum : 1 - sum)
-    const scale = 1 - nested + ratio * nested
-    const [x, y, depth] = deform(xyz, coords).map((v, i) => v * (1 - nested) + xyz[i] * nested * ratio)
     return {
       op,
       scale,
       emphasis,
-      x: x / Math.sqrt(3),
-      y: y / Math.sqrt(3),
-      depth,
+      x: (x * scale) / Math.sqrt(3),
+      y: (y * scale) / Math.sqrt(3),
+      depth: depth * scale,
       opacity: w === active ? 1 : nested,
     }
   })

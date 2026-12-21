@@ -10,6 +10,7 @@ import {
   projectSpace,
   viewportRadius,
   viewingAxis,
+  eversion,
   shortestWaves,
   markerFrame,
 } from './space.js'
@@ -52,6 +53,7 @@ export function setupOperations(update, icon, highlight, openModal) {
   const svg = $('skeleton')
   let point, projection, system, chart, controls, wires, turnAxis
   let angle = 0,
+    sumShare = 0,
     nested = 0,
     animation = 0
 
@@ -219,7 +221,15 @@ export function setupOperations(update, icon, highlight, openModal) {
     const { width: w, height: h } = drawing.getBoundingClientRect()
     if (!w || !h || !point) return
     const radius = viewportRadius(drawing.clientWidth, drawing.clientHeight, camera.zoom)
-    const frame = projectSpace(angle, nested, camera.pose, turnAxis, chart.coordinates.get(point)[3], chart)
+    const frame = projectSpace(
+      angle,
+      nested,
+      camera.pose,
+      turnAxis,
+      chart.coordinates.get(point)[3],
+      chart,
+      sumShare,
+    )
     for (const v of frame) nodes.get(v.op).hidden = !v.opacity
     // Read all text bounds together, before writing any transforms.
     const projected = new Map()
@@ -288,12 +298,18 @@ export function setupOperations(update, icon, highlight, openModal) {
     if (route) lights.start(route)
     cancelAnimationFrame(animation)
     const endNested = projection === 'nested' ? 1 : 0
-    const endAngle = point.codomain.tensor === 'Sum' ? Math.PI : 0
+    // Only single-cube W changes turn the spatial basis. In nested mode
+    // a W change transfers contrast without changing either cube.
+    const endAngle = reversed ? Math.PI : 0
+    const endSum = point.codomain.tensor === 'Sum' ? 1 : 0
+    const startSum = sumShare
     const endBlend = system === 'categorical' ? 1 : 0
     const startBlend = categoricalShare
     const startAngle = angle,
       startNested = nested
-    if (angle === 0 || angle === Math.PI) turnAxis = viewingAxis(camera.pose)
+    // Lock the plane through the outgoing and return trips, including
+    // interruptions. Changing it on the reflected side would swap corners.
+    if (!turnAxis || angle === 0) turnAxis = viewingAxis(camera.pose)
     const start = performance.now()
     const count = route?.waves.length ?? 0
     const duration = Math.max(
@@ -307,6 +323,8 @@ export function setupOperations(update, icon, highlight, openModal) {
       waveTime = t * (count + 0.44) - 0.09
       categoricalShare = t === 1 ? endBlend : startBlend + (endBlend - startBlend) * progress
       angle = t === 1 ? endAngle : startAngle + (endAngle - startAngle) * progress
+      sumShare = t === 1 ? endSum : startSum + (endSum - startSum) * progress
+      camera.basis(eversion(angle, turnAxis))
       nested = t === 1 ? endNested : startNested + (endNested - startNested) * progress
       paint()
       if (t < 1) animation = requestAnimationFrame(tick)
@@ -320,7 +338,7 @@ export function setupOperations(update, icon, highlight, openModal) {
     if (
       animate &&
       !reduced.matches &&
-      (angle !== endAngle || nested !== endNested || startBlend !== endBlend || route)
+      (angle !== endAngle || sumShare !== endSum || nested !== endNested || startBlend !== endBlend || route)
     ) {
       drawing.classList.add('moving')
       tick(start)

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { align, rotate, interpolate, resetPose } from '../dist/camera.js'
 import { labelPosition, vertexOpacity, compassOpacity } from '../dist/labels.js'
-import { projectSpace, markerFrame, charts, viewportRadius, viewingAxis } from '../dist/space.js'
+import { projectSpace, eversion, markerFrame, charts, viewportRadius, viewingAxis } from '../dist/space.js'
 for (const i of [0, 1, 2])
   for (const sign of [-1, 1]) {
     const pose = align(i, sign)
@@ -26,7 +26,7 @@ for (const i of [0, 1, 2])
         assert(Math.abs(outside.reduce((sum, p) => sum + p.x ** 2 + p.y ** 2, 0) - 16 / 3) < 1e-10)
       }
       for (const p of layer(0)) {
-        const other = back.find((v) => v.op === flip(p.op, 3))
+        const other = back.find((v) => v.op === flip(flip(p.op, 3), viewingAxis(q).axis))
         assert(Math.hypot(p.x - other.x, p.y - other.y) < 1e-9)
       }
     }
@@ -92,49 +92,65 @@ for (const pose of poses)
         }
       }
   }
-for (const pose of poses) {
-  const face = viewingAxis(pose)
-  const side = (op) => charts.operational.coordinates.get(op)[face.axis] * face.sign
-  for (let i = 0; i <= 40; i++) {
-    const angle = Math.PI * (i / 40)
-    const frame = projectSpace(angle, 0, pose, face, -1)
-    const points = new Map(frame.filter((p) => p.opacity).map((p) => [p.op, p]))
-    const q = 1 - i / 20
-    const distance = (a, b) =>
-      Math.hypot((a.x - b.x) * Math.sqrt(3), (a.y - b.y) * Math.sqrt(3), a.depth - b.depth)
-    let connectors = 0
-    for (const { a, b, axis } of charts.operational.edges) {
-      if (!points.has(a) || !points.has(b)) continue
-      const u = points.get(a),
-        v = points.get(b)
-      assert(Math.hypot(u.x, u.y) <= 1 + 1e-10)
-      assert(
-        distance(
-          u,
-          frame.find((p) => p.op === charts.operational.flip(a, 3)),
-        ) < 1e-10,
-      )
-      if (axis === face.axis) {
-        connectors++
-        assert(distance(u, v) > 0.5)
-        if (i === 20) {
-          assert(Math.abs(u.depth) + Math.abs(v.depth) < 1e-10)
-          assert(Math.abs(distance(u, v) - 0.72 * Math.sqrt(2)) < 1e-10)
-        }
-      } else {
-        const size = 1 + (side(a) > 0 ? -0.54 : 0.18) * (1 - q * q)
-        assert(Math.abs(distance(u, v) - 2 * size) < 1e-10)
+for (const pose of poses)
+  for (const chart of Object.values(charts)) {
+    const face = viewingAxis(pose)
+    const side = (op) => chart.coordinates.get(op)[face.axis] * face.sign
+    let previous = Infinity
+    const frames = []
+    for (let i = 0; i <= 80; i++) {
+      const angle = Math.PI * (i / 80)
+      const frame = projectSpace(angle, 0, pose, face, -1, chart)
+      frames.push(frame)
+      const points = new Map(frame.filter((p) => p.opacity).map((p) => [p.op, p]))
+      // Independent construction: rotate four-vectors, divide by the
+      // perspective denominator, then measure and remove the mean.
+      const projected = [...points.keys()].map((op) => {
+        const xyz = chart.coordinates.get(op).slice(0, 3)
+        const w = -side(op) * Math.sin(angle)
+        xyz[face.axis] *= Math.cos(angle)
+        assert(Math.abs(Math.hypot(...xyz, w) - Math.sqrt(3)) < 1e-12)
+        return rotate(
+          pose,
+          xyz.map((v) => (4 * v) / (4 - w)),
+        )
+      })
+      const centre = [0, 1, 2].map((k) => projected.reduce((s, v) => s + v[k] / 8, 0))
+      for (const [j, p] of [...points.values()].entries()) {
+        const expected = projected[j].map((v, k) => v - centre[k])
+        const actual = [p.x * Math.sqrt(3), p.y * Math.sqrt(3), p.depth]
+        assert(expected.every((v, k) => Math.abs(v - actual[k]) < 1e-10))
       }
+      const distance = (u, v) =>
+        Math.hypot((u.x - v.x) * Math.sqrt(3), (u.y - v.y) * Math.sqrt(3), u.depth - v.depth)
+      let connectors = 0
+      for (const { a, b, axis } of chart.edges) {
+        if (!points.has(a) || !points.has(b)) continue
+        const u = points.get(a),
+          v = points.get(b)
+        if (axis === face.axis) {
+          connectors++
+          assert(distance(u, v) > 0.5)
+        } else {
+          const scale = 4 / (4 + side(a) * Math.sin(angle))
+          assert(Math.abs(distance(u, v) - 2 * scale) < 1e-10)
+        }
+      }
+      assert.equal(connectors, 4)
+      const signed = [...points.values()].reduce((s, p) => s + (side(p.op) * p.depth) / 8, 0)
+      assert(signed < previous)
+      previous = signed
+      assert.equal(Math.sign(eversion(angle, face).axial), Math.sign(40 - i))
+      if (i === 40) assert(Math.abs(signed) < 1e-10)
+      for (const field of ['x', 'y', 'depth'])
+        assert(Math.abs([...points.values()].reduce((s, p) => s + p[field], 0)) < 1e-10)
     }
-    assert.equal(connectors, 4)
-    const center = (dir) =>
-      [...points.values()].filter((p) => side(p.op) === dir).reduce((sum, p) => sum + p.depth / 4, 0)
-    if (i !== 20) assert.equal(Math.sign(center(1) - center(-1)), Math.sign(q))
-    for (const field of ['x', 'y', 'depth'])
-      assert(Math.abs([...points.values()].reduce((sum, p) => sum + p[field], 0)) < 1e-10)
+    for (let i = 80; i >= 0; i--)
+      assert.deepEqual(projectSpace(Math.PI * (i / 80), 0, pose, face, -1, chart), frames[i])
   }
-}
-console.log('Fixed projection and single-cube face crossing checked for both charts and 31 camera poses')
+console.log(
+  'Centred 4D perspective, connectivity, monotonic crossing and reversal checked in both charts at 31 poses',
+)
 
 // Switching the nested focus never moves a corner or drops a hit target.
 for (const pose of poses) {
@@ -146,7 +162,7 @@ for (const pose of poses) {
   for (const t of [0, 0.25, 0.5, 0.75, 1]) {
     const angle = t * Math.PI
     assert(projectSpace(angle, 0, pose).every((p) => p.emphasis === 1))
-    const frame = projectSpace(angle, 1, pose)
+    const frame = projectSpace(0, 1, pose, undefined, 1, charts.operational, t)
     assert.equal(frame.length, 16)
     for (const p of frame) {
       const inner = p.op.codomain.tensor === 'Sum'
@@ -200,7 +216,7 @@ for (let i = 1; i <= 1000; i++) {
 // regularized direction has norm at most 1/3, bounding the movement of
 // any point even through the exact centre of the view.
 function measure(pose, nested, angle) {
-  const points = projectSpace(angle, nested, pose)
+  const points = projectSpace(angle, nested, pose, viewingAxis(resetPose))
     .filter((p) => p.opacity)
     .map(({ x, y, op, depth, scale }) => [
       x * 180,

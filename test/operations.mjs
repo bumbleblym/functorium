@@ -57,7 +57,7 @@ for (const op of vertices) {
   if (op.relatedClass) assert.equal(op.relatedClass, op.className)
 }
 
-// The fourth axis must swap layers without permuting the visible corners.
+// The half-turn reflects the most camera-facing spatial axis (Z at home).
 const product = projectSpace(0, 0).filter((p) => p.opacity)
 const sum = projectSpace(Math.PI, 0).filter((p) => p.opacity)
 for (const layer of [product, sum]) {
@@ -67,7 +67,7 @@ for (const layer of [product, sum]) {
 }
 for (const { op, x, y } of product) {
   assert.equal(op.codomain.tensor, 'Product')
-  const other = sum.find((p) => p.op === flip(op, 3))
+  const other = sum.find((p) => p.op === flip(flip(op, 3), 2))
   assert(Math.hypot(other.x - x, other.y - y) < 1e-10)
 }
 for (let i = 0; i <= 100; i++) {
@@ -102,9 +102,3 @@ for (const chart of Object.values(charts))
         }),
       )
     }
-
-for (const op of vertices) {
-  const depth = (angle) => projectSpace(angle, 0).find((p) => p.op === op).depth
-  assert(Math.abs(depth(0) + depth(Math.PI)) < 1e-9)
-  assert(Math.abs(depth(Math.PI / 2)) < 1e-9)
-}

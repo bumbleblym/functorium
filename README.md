@@ -43,7 +43,8 @@ Press **Notation** or `?` for the key. Copy the URL to share a selection.
   Switch the codomain tensor from Product to Sum to turn the cube inside
   out. The face closest to you shrinks and passes through its opposite.
   The same eight corners stay connected by twelve edges. Switching back
-  retraces the motion. Reduced motion changes the layer instantly.
+  retraces the same 4D rotation. The two faces exchange sides, and the
+  compass follows the reflected axis. Reduced motion skips the animation.
 - [Nested cubes](https://bumbleblym.github.io/functorium/#operations=id-product.id-product&projection=nested)
   shows all 16 operations. The outer cube uses Product in the codomain.
   Dashed edges connect its corners to the inner Sum cube. Changing the

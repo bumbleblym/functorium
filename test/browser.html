@@ -582,7 +582,7 @@
       check(degrees.size === 8 && [...degrees.values()].every((n) => n === 3), 'Attached connectors')
       attached()
     }
-    const corner = cubeCorner('Apply')
+    const corner = cubeCorner('Unapply')
     click('#selectors [data-axis="2"][data-value=Oplax]')
     check($('#structureName').textContent === 'Unapply', 'Operational adjacency')
     const beforeChart = positions()
@@ -633,7 +633,10 @@
     )
     checkCube()
     const swapped = cubeCorner('SumApply')
-    check(Math.hypot(corner[0] - swapped[0], corner[1] - swapped[1]) < 0.001, 'Corner moved')
+    check(
+      Math.hypot(corner[0] - swapped[0], corner[1] - swapped[1]) < 0.001,
+      'Half-turn reaches the opposite face',
+    )
     click('#selectors [data-axis="3"][data-value=Product]')
     await settle()
     const edge = $('#skeleton .hit[data-edge="dual-product.dual-product~id-product.id-product"]')
