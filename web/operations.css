@@ -137,19 +137,24 @@ body:has(#operations:not([hidden])) .brand {font-size:var(--op-lg);font-weight:5
   padding:30px clamp(20px,2vw,34px);container-type:inline-size;
   scrollbar-width:thin;scrollbar-color:var(--border) transparent
 }
-#selectors {margin-bottom:16px;--gap:8px;font-size:var(--op-sm)}
+#selectors {margin-bottom:10px;--gap:8px;--heading:24px;font-size:var(--op-sm)}
 #selectors table {width:100%;table-layout:fixed;border-spacing:0}
-#selectors :is(td,th) {padding:0 0 var(--gap) var(--gap)}
+#selectors :is(td,th) {padding:0 0 0 var(--gap)}
 #selectors tr>:first-child {width:78px;padding-left:0;text-align:left}
-#selectors th,#selectors strong {color:var(--muted)}
-#selectors .mapping {display:grid;grid-template-columns:minmax(0,1.12fr) minmax(0,1fr);gap:var(--gap)}
-#selectors strong {display:block;text-align:center;margin:6px 0}
-#selectors .readout {display:grid;place-items:center;height:40px;color:var(--text)}
-.choice {display:flex;padding:3px;border-radius:6px;border:1px solid var(--border)}
-.choice button {flex:1;min-height:32px;border-radius:4px;padding:0 2px;color:var(--mid)}
+#selectors th {color:var(--muted)}
+#selectors th[scope=col] {height:var(--heading)}
+#selectors tbody tr:first-child>:is(th,td) {padding-bottom:var(--gap)}
+/* The categorical heading applies to both rows. Reserve the same gap. */
+#selectors tbody tr:first-child+tr:last-child>* {padding-top:var(--heading)}
+#selectors .readout {text-align:center;font-size:var(--op-xs);color:var(--muted);margin-top:10px;white-space:nowrap}
+.choice {display:flex;padding:3px;border-radius:6px;border:1px solid var(--border);container-type:inline-size}
+.choice button {flex:1 1 auto;min-height:32px;border-radius:4px;padding:0 2px;color:var(--mid);gap:0}
 .choice button:hover {background:var(--hover)}
+@container (max-width:144px) {
+  .choice button span {display:none}
+}
 #selectors .choice.inspected {border-color:var(--accent)}
-#chartPicker {display:flex;margin:0 0 20px}
+#chartPicker {display:flex;margin:0 0 16px}
 #chartPicker button {flex:1}
 @container(max-width:355px) {
   #selectors {font-size:var(--op-xs);--gap:5px}

@@ -32,10 +32,11 @@ They carry no implication about units, laws or superclass constraints.
 
 [space.js](web/space.js) gives each vertex four signed coordinates.
 The default Operational chart uses variance for Y and direction for Z.
-The inspector uses one table with Domain and Codomain columns and
-Orientation and Tensor rows. Variance and direction belong to the mapping
-as a whole and appear below the table. The switch beneath the fields
-changes which pair of values is derived. All six positions stay fixed.
+The inspector presents exactly four fields. The first row switches
+between Mapping (variance and direction) and Orientation (domain and
+codomain). Tensor stays in the second row. The categorical column headings
+apply to both rows. A single muted line reports the two derived properties
+above the chart switch. The four control positions stay fixed.
 The four active groups retain their full accessible names and coordinate
 indices regardless of display order. The table below describes Categorical. In Haskell, `toOperational` computes
 Y by exclusive-or of the two Dual flags and takes Z from the codomain.

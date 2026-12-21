@@ -367,19 +367,17 @@
     const readouts = () => all('#selectors [data-derived]').map((el) => el.textContent)
     const checkSelectors = (names) => {
       const groups = all('#selectors [role=group]')
-      const fields = all('#selectors .choice, #selectors .readout').map(box)
-      const [left, right, domain, codomain, variance, direction] = fields
+      const [left, right, domain, codomain] = groups.map(box)
+      const categorical = names[1] === 'Domain orientation'
+      const summary = $('#selectors .readout')
       check(
         all('#selectors th[scope=col]')
           .map((el) => el.textContent)
-          .join() === 'Domain,Codomain' &&
+          .join() === (categorical ? 'Domain,Codomain' : 'Variance,Direction,Domain,Codomain') &&
           all('#selectors th[scope=row]')
             .map((el) => el.textContent)
-            .join() === 'Orientation,Tensor' &&
-          all('#selectors strong')
-            .map((el) => el.textContent)
-            .join() === 'Variance,Direction',
-        'Shared row and column headings',
+            .join() === (categorical ? 'Orientation,Tensor' : 'Mapping,Tensor'),
+        'Shared headings for active coordinates',
       )
       check(
         left.left === domain.left &&
@@ -388,11 +386,29 @@
           domain.top === codomain.top &&
           domain.top > left.top &&
           right.left > left.left &&
-          variance.top === direction.top &&
-          variance.top > domain.top,
-        'Orientation and tensor matrix with the mapping properties below',
+          box(summary).top >= domain.bottom &&
+          box(summary).height < 24 &&
+          summary.scrollWidth <= summary.clientWidth + 1 &&
+          style(summary).borderWidth === '0px',
+        'Two by two controls and a single derived line',
       )
-      const layout = fields.map((r) => [r.left, r.top - box($('#selectors')).top, r.width, r.height])
+      check(
+        all('#selectors button').length === 8 &&
+          all('#selectors button').every(
+            (el) =>
+              el.getAttribute('aria-label') === el.dataset.value && el.scrollWidth <= el.clientWidth + 1,
+          ),
+        'Four binary controls with full names',
+      )
+      if (!categorical)
+        check(
+          visible('#selectors button[data-value="Contravariant"] span') === groups[0].clientWidth - 6 > 144,
+          'Responsive variance names',
+        )
+      const layout = [...groups, summary, $('#chartPicker')].map((el) => {
+        const r = box(el)
+        return [r.left, r.top - box($('#selectors')).top, r.width, r.height]
+      })
       firstLayout ??= layout
       check(
         layout.flat().every((v, i) => Math.abs(v - firstLayout.flat()[i]) <= 1),

@@ -21,12 +21,11 @@ another port, append `-- 9000` and open port 9000.
 
 ## Operations
 
-In **Operations**, read the **Domain** and **Codomain** columns across
-the **Orientation** and **Tensor** rows. Variance and direction describe the
-mapping as a whole. Use the switch below the six fields to choose which
-four you control. **Operational** derives the two orientations from
-variance and direction. **Categorical** derives variance and direction
-from the two orientations. Both let you choose each tensor independently.
+In **Operations**, the top row controls **Variance** and **Direction** in
+Operational mode. Narrow screens abbreviate Covariant and Contravariant
+to Co and Contra. Categorical mode replaces that row with **Orientation**
+for the domain and codomain. Both modes keep the **Tensor** row in place.
+The muted line shows the other two properties. Switch modes beneath it.
 
 | Axis | Operational (default) | Categorical |
 | --- | --- | --- |
