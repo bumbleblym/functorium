@@ -362,3 +362,42 @@ for (const chart of Object.values(charts))
       }
     }
   }
+
+// Stress the perspective and eversion endpoints, including the
+// orthographic degeneracy and the largest permitted magnification.
+for (const perspective of [0, 6, 30])
+  for (const strength of [0, 0.25, 0.5]) {
+    const opts = { strength, perspective, labelWidth: 114, labelHeight: 20, gap: 24 }
+    const r = viewportRadius(370, 260, 1, opts)
+    for (const pose of poses) {
+      const face = viewingAxis(pose)
+      for (const t of [0, 0.4, 1.3, Math.PI / 2, 2.8, Math.PI, 1.5 * Math.PI, 6.1, Math.PI * 2]) {
+        const frame = projectSpace(t, 0, pose, face, -1, charts.operational, 0, opts)
+        for (const { x, y, divisor } of frame) {
+          assert(divisor > 0)
+          if (!perspective) assert.equal(divisor, 1)
+          assert(Math.abs(x) * r + opts.labelWidth + opts.gap <= 185)
+          assert(Math.abs(y) * r + opts.labelHeight + opts.gap <= 130)
+        }
+        if (t === Math.PI / 2 || t === 1.5 * Math.PI) {
+          const solid = surfaces(charts.operational, new Map(frame.map((p) => [p.op, p])))
+          assert(solid.faces.every((f) => f.normal.every(Number.isFinite)))
+          // Either the large square covers the image, or the smaller
+          // square and four surrounding trapezoids tile it exactly.
+          function area({ points }) {
+            return (
+              Math.abs(
+                points.reduce((a, p, i) => {
+                  const q = points[(i + 1) % 4]
+                  return a + p.x * q.y - p.y * q.x
+                }, 0),
+              ) / 2
+            )
+          }
+          const product = solid.faces.filter((f) => !f.layer)
+          const frontArea = product.filter((f) => f.visible).reduce((s, f) => s + area(f), 0)
+          assert(Math.abs(frontArea - Math.max(...product.map(area))) < 1e-9)
+        }
+      }
+    }
+  }

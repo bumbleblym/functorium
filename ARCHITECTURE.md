@@ -174,6 +174,45 @@ at the shape related to `Decide`. Keys encode domain then codomain, with
 orientation first. Each selector and vertex updates the same point. Layout,
 animation and export order play no part in its identity.
 
+### View preferences
+
+[preferences.js](web/preferences.js) defines the controls, defaults and
+constraints together. Browser storage uses `functorium.view.v1`. A copy
+is a JSON object with version 1 and a settings object. Imports require at
+least one recognized field. Missing fields take their defaults so earlier
+exports still work. Invalid types, extra keys, unsupported versions,
+out-of-range or off-step numbers and malformed colours fail before any
+changes are applied. Storage failure leaves the controls usable in memory.
+
+The camera and the route are outside this record. In upright mode only
+yaw and elevation change on drag. At a pole the camera's horizontal
+basis supplies the heading. With the lock off, compose rotations about
+the screen axes. Optional inertia integrates an exponential decay over
+elapsed frame time and stops on new input. The animation clock accumulates
+elapsed time times the selected speed. System follows reduced motion.
+An explicit Off finishes a pending transition immediately.
+
+The 6% perspective default describes near-to-far height growth at home.
+Eversion perspective is a separate inverse eye distance k, default 25%.
+The interval 0 to 50% keeps 1 − k²(1 + cos² θ) positive and the projection
+finite. At zero, the two faces coincide at each flat crossing. With
+perspective the world origin remains fixed even when the projected
+silhouette is asymmetric.
+
+In single mode the Sum fraction follows turn progress. In nested mode
+the outer material always uses Product and the inner material always
+uses Sum, with independent layer emphasis. Material inversion negates
+the base tone's offset from middle grey. Lighting inversion negates
+the signed directional contribution. Ambient has no directional term.
+Background inversion uses the selected layer to blend viewport colours.
+It leaves the document theme unchanged. Foreground and selection colours
+adapt to the canvas luminance. The chosen accent remains stored verbatim.
+
+A Front label belongs to at least one visible face. By codomain draws
+filled Product and hollow Sum vertices. Omitted comparison strokes lose
+pointer targeting and reappear on keyboard focus. Name masks follow
+visible text, including focus-only names.
+
 ## Mathematical documentation
 
 `Structure` and `Signature` in [Operations](src/Functorium/Operations.hs)

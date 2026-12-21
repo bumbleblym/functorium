@@ -68,7 +68,7 @@ body:has(#operations:not([hidden])) .brand {font-size:var(--op-lg);font-weight:5
 #skeleton polygon {pointer-events:none}
 #skeleton line.rear {stroke:var(--mid);stroke-opacity:var(--rear)}
 #space[data-rear=Dashed] line.rear {stroke-dasharray:4 4}
-#skeleton line.omitted {display:none}
+#skeleton line.omitted:not(.inspected) {display:none}
 #skeleton line:is(.preview,.inspected) {stroke-opacity:1}
 #space[data-bridges=Dashed] [data-layer=bridge] {stroke-dasharray:4 5}
 #skeleton line.adjacent {stroke-width:calc(var(--weight) + .4px + .28px * var(--depth))}
@@ -116,6 +116,8 @@ body:has(#operations:not([hidden])) .brand {font-size:var(--op-lg);font-weight:5
   .spaceToolbar .segment .ic {display:none}
   .spaceToolbar .segment button {padding:0 7px}
   #vertices button {font-size:var(--op-xs)}
+  #space[data-labels=Small] #vertices button {font-size:.6875rem}
+  #space[data-labels=Large] #vertices button {font-size:var(--op-md)}
   /* Inner names are close together. Keep their padding off the next line. */
   #space:has([data-projection=nested][aria-pressed=true]) #vertices button[data-layer=Sum]::before {inset-block:0}
 }

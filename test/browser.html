@@ -172,6 +172,17 @@
     )
     setView('hiddenEdges', 'Hidden')
     check(wires().filter((el) => style(el).display !== 'none').length === 9, 'Hide rear edges')
+    const rear = all('#skeleton .hit[tabindex="0"]').filter((el) => style(el).pointerEvents === 'none')
+    check(rear.length === 3, 'Hidden edges retain keyboard comparisons')
+    rear[0].focus({ preventScroll: true })
+    check(visible('#skeleton .omitted.inspected'), 'Focus reveals hidden wire')
+    rear[0].blur()
+    const sizes = new Set()
+    for (const size of ['Large', 'Small', 'Medium']) {
+      setView('labelSize', size)
+      sizes.add(style(labels()[0]).fontSize)
+    }
+    check(sizes.size === 3, 'Distinct vertex label sizes')
     const saved = win.localStorage.getItem('functorium.view.v1')
     check(JSON.parse(saved).settings.faceOpacity === 24, 'Persist view')
     function paste(text) {
@@ -820,6 +831,13 @@
     check(!visible('#comparison') && selected() === 'id-product.id-product', 'Return to endpoint')
     click('#classLink button')
     check(visible('#explore') && $('#details h1').textContent === 'Apply', 'Open class from operation')
+    setView('perspective', 0)
+    const reloaded = new Promise((resolve) => (frame.onload = resolve))
+    frame.contentWindow.location.reload()
+    await reloaded
+    const fresh = frame.contentDocument
+    check(fresh.querySelector('#view-perspective').value === '0', 'Orthographic setting survives reload')
+    fresh.querySelector('#viewRestore').click()
     frame.remove()
   }
   let report = 'OK'

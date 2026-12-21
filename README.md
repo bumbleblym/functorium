@@ -92,6 +92,11 @@ motion preferences. Choose **Off** for instant changes or **On** to
 explicitly animate. Eversion perspective adjusts the difference between
 the two face sizes during a turn. At zero their sizes stay equal.
 
+**Front** shows names on visible faces. **By codomain** fills Product
+dots and leaves Sum dots hollow. A hidden edge can still be focused
+with Tab. Its highlight appears while it has focus. On a narrow screen
+try **Selected** or enlarge the inner cube to separate crowded names.
+
 Settings persist in this browser. Use **Copy JSON** and **Import JSON**
 to transfer them. **Restore defaults** changes rendering preferences
 and leaves the camera alone. **Reset** restores only the camera.

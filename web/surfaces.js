@@ -23,7 +23,8 @@ export function surfaces(chart, projected) {
     const n = cross(minus(b.view, a.view), minus(d.view, a.view))
     const magnitude = Math.hypot(...n)
     // At zero volume use the positive-volume limit. Ignore collapsed faces.
-    const sign = Math.sign(dot(n, a.view)) || (side ? 1 : -1)
+    const signedVolume = dot(n, a.view)
+    const sign = Math.abs(signedVolume) < 1e-12 ? (side ? 1 : -1) : Math.sign(signedVolume)
     const normal = n.map((v) => (sign * v) / (magnitude || 1))
     const area = (b.x - a.x) * (d.y - a.y) - (b.y - a.y) * (d.x - a.x)
     const visible = sign * area < -1e-10
