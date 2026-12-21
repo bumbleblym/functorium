@@ -68,6 +68,8 @@ axis. Rotate a little to separate them or use Tab to focus each one.
 At Reset you see the Lax front, Covariant left and Sum top. Their shared
 corner is Alt, directly above Apply. Horizontal drags control yaw and
 vertical drags control elevation. Perspective keeps vertical edges parallel.
+Translucent faces reveal the volume. Rear edges are dashed when both
+adjoining faces point away from the viewer. You can still select them.
 
 Drag the cube or the compass at the bottom left with a mouse
 or one finger. Both rotate together. Scroll or pinch over either to zoom.

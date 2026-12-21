@@ -112,7 +112,16 @@ independent. Reversing the parameter retraces the same path.
 The renderer binds the selected layer's names and comparisons to the
 same eight buttons and twelve wires at the start of the change. Edge
 hit areas and pulses use those projected corner positions.
-Stroke weight and contrast convey depth. The nested overview retains
+
+[surfaces.js](web/surfaces.js) enumerates six quadrilaterals per layer.
+In view space the plane normal dotted with a face vertex gives the
+outward sign relative to the enclosed origin. Applying this sign to
+projected winding accounts for the shifted lens and for orientation
+reversal during eversion. At a flat crossing use the positive-volume
+limit. An edge is hidden exactly when neither incident face faces the
+viewer. Nested cubes are classified separately. Translucent surfaces
+use a common camera-relative light and paint behind the masked wires.
+ The nested overview retains
 two independently selectable sets of corners. The Product cube keeps
 the single cube's radius. The Sum cube has 0.32 times that radius.
 In the nested projection a separate eased parameter interpolates contrast

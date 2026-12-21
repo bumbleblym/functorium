@@ -1,3 +1,4 @@
+import { surfaces, paintFaces } from './surfaces.js'
 import { setupEdges } from './edges.js'
 import { renderStudy, studyFor } from './study.js'
 import { makeLights } from './light.js'
@@ -81,7 +82,8 @@ export function setupOperations(update, icon, highlight, openModal) {
   mask.append(canvas)
   const ink = element('g')
   ink.setAttribute('mask', 'url(#wireClearance)')
-  svg.append(mask, ink)
+  const polygons = Array.from({ length: 12 }, () => element('polygon'))
+  svg.append(mask, ...polygons, ink)
   const lines = charts.operational.edges.map(() => {
     const line = element('line')
     ink.append(line)
@@ -257,6 +259,8 @@ export function setupOperations(update, icon, highlight, openModal) {
       Object.assign(v, { px: w / 2 + v.x * radius, py: h / 2 + v.y * radius, width, height })
       projected.set(v.op, v)
     }
+    const solid = surfaces(chart, projected)
+    paintFaces(polygons, solid.faces)
     const markers = markerFrame(projected, system, categoricalShare)
     const chosen = markers.get(point)
     pickable = []
@@ -296,6 +300,7 @@ export function setupOperations(update, icon, highlight, openModal) {
       const u = projected.get(a),
         v = projected.get(b),
         line = lines[i]
+      line.classList.toggle('rear', axis !== 3 && solid.hidden(a, b))
       line.style.setProperty('--depth', (u.depth / u.scale + v.depth / v.scale) / 2)
       line.setAttribute('x1', u.px)
       line.setAttribute('y1', u.py)

@@ -1,3 +1,5 @@
+import { surfaces } from '../dist/surfaces.js'
+import { lens } from '../dist/camera.js'
 import assert from 'node:assert/strict'
 import { align, rotate, interpolate, resetPose, spatial, projectCamera, orbit } from '../dist/camera.js'
 import { labelPosition, vertexOpacity, compassOpacity } from '../dist/labels.js'
@@ -317,3 +319,34 @@ for (const axis of [
     }
 }
 console.log('Continuous radial placement, fading and reversal checked over 16 full turns')
+
+// Independent visibility test against the lens centre in view space.
+for (const chart of Object.values(charts))
+  for (const pose of poses) {
+    for (const angle of [0, 0.8, Math.PI / 2, 2.1, Math.PI, 4.12, 5.7]) {
+      const frame = projectSpace(angle, 1, pose, undefined, -1, chart)
+      const solid = surfaces(chart, new Map(frame.map((p) => [p.op, p])))
+      const k = lens() * (1 - rotate(pose, [0, 1, 0])[2] ** 2)
+      for (const { normal, points, visible } of solid.faces) {
+        const offset = normal.reduce((s, n, i) => s + n * points[0].view[i], 0)
+        assert.equal(visible, normal[2] - k * offset > 1e-9)
+      }
+      for (const { a, b, axis } of chart.edges)
+        if (axis !== 3) {
+          const adjacent = solid.faces.filter(({ points }) =>
+            [a, b].every((op) => points.some((p) => p.op === op)),
+          )
+          assert.equal(adjacent.length, 2)
+          assert.equal(
+            solid.hidden(a, b),
+            adjacent.every((f) => !f.visible),
+          )
+        }
+      if (pose === resetPose && !angle) {
+        assert.equal(solid.faces.filter((f) => f.visible).length, 6)
+        assert.equal(chart.edges.filter((e) => e.axis !== 3 && solid.hidden(e.a, e.b)).length, 6)
+        for (const f of solid.faces.filter((f) => f.visible))
+          assert(f.points.some((p) => p.op.className.endsWith('Alt')))
+      }
+    }
+  }

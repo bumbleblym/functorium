@@ -123,8 +123,14 @@
         await new Promise((resolve) => win.requestAnimationFrame(resolve))
     }
     check(visible('#operations') && !visible('#explore'), 'Operations view')
-    check(labels().length === 8 && wires().length === 12, 'Single cube landing')
     const style = (e) => win.getComputedStyle(e)
+    check(labels().length === 8 && wires().length === 12, 'Single cube landing')
+    check(
+      all('#skeleton polygon').filter((el) => el.style.display !== 'none').length === 3 &&
+        wires().filter((el) => style(el).strokeDasharray !== 'none' && +style(el).strokeOpacity === 0.35)
+          .length === 3,
+      'Home faces and hidden edges',
+    )
     const checkTypeScale = () => {
       const sizes = ['12px', '13px', '14px', '16px']
       for (const el of all('#operations *')) {

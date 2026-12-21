@@ -1,0 +1,58 @@
+// Each chart uses the same cyclic, right-handed face winding. A projected
+// 4D turn can reverse the solid, so recover the outward sign from the
+// centre on every frame, before testing the screen-space winding.
+const dot = (a, b) => a.reduce((s, v, i) => s + v * b[i], 0)
+const minus = (a, b) => a.map((v, i) => v - b[i])
+const cross = ([x, y, z], [a, b, c]) => [y * c - z * b, z * a - x * c, x * b - y * a]
+const topology = []
+for (const layer of [0, 1])
+  for (const side of [0, 1])
+    for (let axis = 0; axis < 3; axis++) {
+      const base = layer | (side << (3 - axis))
+      const u = 8 >> (axis + 1) % 3,
+        v = 8 >> (axis + 2) % 3
+      topology.push({ layer, side, corners: [base, base | u, base | u | v, base | v] })
+    }
+
+export function surfaces(chart, projected) {
+  const front = new Set(),
+    litEdges = new Set()
+  const faces = topology.map(({ layer, side, corners }) => {
+    const points = corners.map((i) => projected.get(chart.corners.get(i)))
+    const [a, b, , d] = points
+    const n = cross(minus(b.view, a.view), minus(d.view, a.view))
+    const magnitude = Math.hypot(...n)
+    // At zero volume use the positive-volume limit. Ignore collapsed faces.
+    const sign = Math.sign(dot(n, a.view)) || (side ? 1 : -1)
+    const normal = n.map((v) => (sign * v) / (magnitude || 1))
+    const area = (b.x - a.x) * (d.y - a.y) - (b.y - a.y) * (d.x - a.x)
+    const visible = sign * area < -1e-10
+    if (visible)
+      corners.forEach((i, j) => {
+        front.add(chart.corners.get(i))
+        const k = corners[(j + 1) % 4]
+        litEdges.add(16 * Math.min(i, k) + Math.max(i, k))
+      })
+    return { layer, points, visible, normal, depth: points.reduce((z, p) => z + p.depth, 0) / 4 }
+  })
+  const hidden = (a, b) => {
+    const i = chart.slot(a),
+      j = chart.slot(b)
+    return !litEdges.has(16 * Math.min(i, j) + Math.max(i, j))
+  }
+  return { faces: faces.sort((a, b) => a.depth - b.depth), front, hidden }
+}
+
+const above = [-0.36, 0.8, 0.48]
+export function paintFaces(polygons, faces) {
+  faces.forEach(({ points, visible, normal }, i) => {
+    const el = polygons[i],
+      [p] = points
+    el.style.display = visible && p.opacity ? '' : 'none'
+    if (!visible || !p.opacity) return
+    const shade = 0.7 - 0.3 * dot(normal, above)
+    el.style.fill = 'color-mix(in srgb,var(--text) ' + 100 * shade + '%,var(--bg))'
+    el.style.fillOpacity = 0.15 * p.opacity * (0.2 + 0.8 * p.emphasis)
+    el.setAttribute('points', points.map((v) => v.px + ',' + v.py).join(' '))
+  })
+}

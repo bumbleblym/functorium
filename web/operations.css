@@ -63,6 +63,9 @@ body:has(#operations:not([hidden])) .brand {font-size:var(--op-lg);font-weight:5
   stroke:color-mix(in srgb,var(--text) calc(46% + 13% * var(--depth)),var(--bg));
   stroke-width:calc(1.25px + .28px * var(--depth));
 }
+#skeleton polygon {pointer-events:none}
+#skeleton line.rear {stroke:var(--mid);stroke-dasharray:4 4;stroke-opacity:.35}
+#skeleton line:is(.preview,.inspected) {stroke-opacity:1}
 #skeleton [data-layer=bridge] {stroke-dasharray:4 5}
 #skeleton line.adjacent {stroke-width:calc(1.65px + .28px * var(--depth))}
 #skeleton line.connecting,#skeleton line.inspected {stroke:var(--accent);stroke-width:2}
