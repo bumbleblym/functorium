@@ -40,7 +40,9 @@ The inspector presents exactly four fields. The first row switches
 between Mapping (variance and direction) and Orientation (domain and
 codomain). Tensor stays in the second row. The categorical column headings
 apply to both rows. A single muted line reports the two derived properties
-above the chart switch. The four control positions stay fixed.
+above the chart switch. The four control positions stay fixed. A resize
+observer measures the full variance names with their horizontal padding
+and abbreviates both together when they would overflow.
 The four active groups retain their full accessible names and coordinate
 indices regardless of display order. The table below describes Categorical. In Haskell, `toOperational` computes
 Y by exclusive-or of the two Dual flags and takes Z from the codomain.
@@ -136,14 +138,14 @@ projected winding accounts for the shifted lens and for orientation
 reversal during eversion. At a flat crossing use the positive-volume
 limit. An edge is hidden exactly when neither incident face faces the
 viewer. Nested cubes are classified separately. Translucent surfaces
-use a common camera-relative light and paint behind the masked wires.
+use a common camera-relative light and paint behind the wires.
 The nested overview retains
 two independently selectable sets of corners. The Product cube keeps
 the single cube's radius. The Sum cube defaults to 40% of that radius.
 The eased layer emphasis fades inactive names to zero and retains
 a faint wireframe and dots. A hidden name leaves no gap in a wire and cannot intercept
 pointer input. Hovering a dot, focusing a name or inspecting
-an edge restores the corresponding names and masks in place.
+an edge restores the corresponding names in place.
 
 An SVG dot with a wide
 transparent stroke and a plain HTML button share one operation, one hover
@@ -166,9 +168,11 @@ its unforeshortened length at the same scale. A smoothstep between
 foreshortened edges shorter than 1.85 lines of text on small cubes.
 Selection takes precedence over depth,
 and direct hover or keyboard focus can temporarily reveal either end.
-The comparison affects only opacity and wire clearance. It never moves
-a name. Compass names fade near their centre. Invisible labels release
-their SVG mask and pointer area while remaining keyboard reachable.
+Fading never moves a name. Compass names fade near their centre.
+Both sets of labels paint a 3.5 px stroke in the current stage colour
+before painting the glyph fill. This leaves a 1.75 px halo that shares
+the text opacity through theme changes, tint, inversion and eversion.
+The original wire hit paths remain continuous.
 
 Each chart maps operation IDs to the 16 signed corners. Edges are ordered
 by axis and corner so every SVG segment keeps the same position in either
@@ -238,8 +242,7 @@ face is visible. The chosen accent remains stored verbatim.
 
 A Front label belongs to at least one visible face. By codomain draws
 filled Product and hollow Sum vertices. Omitted comparison strokes lose
-pointer targeting and reappear on keyboard focus. Name masks follow
-visible text, including focus-only names.
+pointer targeting and reappear on keyboard focus.
 
 ## Mathematical documentation
 

@@ -88,23 +88,9 @@ export function setupOperations(update, icon, highlight, openModal) {
     animation = 0
 
   const element = (tag) => document.createElementNS(svg.namespaceURI, tag)
-  // Knock text out of the wire layer only. Transparent labels need no
-  // painted backdrop, and the edge paths retain their full hit areas.
-  const mask = element('mask')
-  mask.id = 'wireClearance'
-  mask.setAttribute('maskUnits', 'userSpaceOnUse')
-  for (const name of ['width', 'height']) mask.setAttribute(name, '100%')
-  mask.setAttribute('x', 0)
-  mask.setAttribute('y', 0)
-  const canvas = element('rect')
-  canvas.setAttribute('fill', 'white')
-  canvas.setAttribute('width', '100%')
-  canvas.setAttribute('height', '100%')
-  mask.append(canvas)
   const ink = element('g')
-  ink.setAttribute('mask', 'url(#wireClearance)')
   const polygons = Array.from({ length: 12 }, () => element('polygon'))
-  svg.append(mask, ...polygons, ink)
+  svg.append(...polygons, ink)
   const lines = charts.operational.edges.map(() => {
     const line = element('line')
     ink.append(line)
@@ -116,15 +102,13 @@ export function setupOperations(update, icon, highlight, openModal) {
   const marks = new Map()
   const nodes = new Map()
   const slots = vertices.map((key) => {
-    const clearance = element('rect')
-    mask.append(clearance)
     const dot = element('circle')
     dot.setAttribute('aria-hidden', 'true')
     const button = document.createElement('button')
     $('vertices').append(button)
     const cutout = element('circle')
     cutout.setAttribute('class', 'cutout')
-    return { key, dot, button, clearance, cutout }
+    return { key, dot, button, cutout }
   })
 
   // Dot strokes and label padding can overlap on the inner cube. Use the
@@ -297,7 +281,6 @@ export function setupOperations(update, icon, highlight, openModal) {
     const fade = labelFade(angle)
     drawing.classList.toggle('everting', fade < 1)
     drawing.style.setProperty('--fade', fade)
-    drawing.style.setProperty('--clearance', smoothstep(0, 0.15, fade))
     if (binding !== frameBinding) {
       bindSlots(frameBinding)
       edgeView.bind(wires)
@@ -374,18 +357,16 @@ export function setupOperations(update, icon, highlight, openModal) {
         left.clarity = Math.min(left.clarity, edgeClarity(left.p, right.p, radius, rank))
         right.clarity = Math.min(right.clarity, edgeClarity(right.p, left.p, radius, -rank))
       }
-      for (const { button, clearance, p, ink, enabled, clarity, reveal } of names.values()) {
+      for (const { button, p, ink, enabled, clarity, reveal } of names.values()) {
         const visible = enabled && p.opacity && clarity > 0
         button.classList.toggle('unnamed', !visible)
         button.style.setProperty('--visibility', (reveal ? 1 : ink) * clarity)
-        clearance.setAttribute('width', visible ? p.width + 4 : 0)
-        clearance.style.setProperty('--clarity', smoothstep(0, 0.16, clarity * (reveal ? 1 : p.emphasis)))
       }
     }
     pickable = []
     for (const p of markers.values()) {
       const { op, px, py, width, height, depth, opacity, scale, emphasis } = p
-      const { button, dot, clearance, cutout } = marks.get(op)
+      const { button, dot, cutout } = marks.get(op)
       const selected = p === chosen
       const { x, y } = labelPosition(px, py, w / 2, h / 2, width, height, prefs.offset)
       const z = depth / (Math.sqrt(3) * scale)
@@ -396,17 +377,11 @@ export function setupOperations(update, icon, highlight, openModal) {
         prefs.labels === 'All' ||
         (prefs.labels === 'Front' && solid.front.has(op)) ||
         (prefs.labels === 'Selected' && selected)
-      names.set(op, { button, clearance, p, ink, selected, named })
+      names.set(op, { button, p, ink, selected, named })
       button.classList.toggle('chosen', selected)
 
       button.style.transform = 'translate(' + x + 'px,' + y + 'px) translate(-50%,-50%)'
       button.style.setProperty('--rank', selected ? 100 : Math.round(20 + z * 16 + 40 * emphasis))
-      // Cut the full text box from every wire and pulse, even for faint
-      // names. Only absent labels release their clearance.
-      clearance.setAttribute('x', x - width / 2 - 2)
-      clearance.setAttribute('y', y - height / 2 - 1)
-      clearance.setAttribute('height', height + 2)
-
       const separation = Math.hypot(px - chosen.px, py - chosen.py)
       const exposed = selected ? 1 : smoothstep(2, 6, separation)
       dot.dataset.divisor = p.divisor

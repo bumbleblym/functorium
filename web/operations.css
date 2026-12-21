@@ -59,7 +59,6 @@ body:has(#operations:not([hidden])) .brand {font-size:var(--op-lg);font-weight:5
 #skeleton circle:is(.active,.selected,.paired) {fill:var(--accent)}
 #drawing.everting #skeleton circle.selected {fill:color-mix(in srgb,var(--accent) calc(100% * var(--fade)),var(--text))}
 /* Keep structural visibility distinct from nested-layer contrast. */
-#skeleton mask rect:not(:first-child) {fill:black;fill-opacity:calc(var(--clearance) * var(--clarity,1))}
 #skeleton circle:is(.active,.paired),
 #skeleton line:is(.connecting,.inspected,.preview:not([data-layer=bridge])) {opacity:var(--present)!important}
 #skeleton line {
@@ -79,6 +78,12 @@ body:has(#operations:not([hidden])) .brand {font-size:var(--op-lg);font-weight:5
 #skeleton .lights {pointer-events:none;opacity:var(--fade)}
 #skeleton .lights path {stroke:var(--accent);stroke-width:2.5;stroke-linecap:round}
 #skeleton .lights circle {fill:var(--accent);stroke:none}
+/* The stroke and fill share a glyph and a single opacity. Painting
+   the fill last leaves 1.75px of the local canvas around each glyph. */
+#vertices button,#gizmo button span:last-child {
+  -webkit-text-stroke:3.5px var(--canvas);
+  paint-order:stroke fill;
+}
 #vertices {pointer-events:none}
 #vertices button {
   pointer-events:auto;position:absolute;left:0;top:0;

@@ -164,12 +164,7 @@
       ['All', 8],
     ]) {
       setView('labels', mode)
-      check(
-        labels().filter((el) => +style(el).opacity > 0).length === n &&
-          all('#wireClearance rect:not(:first-child)').filter((el) => el.width.baseVal.value > 0).length ===
-            n,
-        'Label and mask visibility ' + mode,
-      )
+      check(labels().filter((el) => +style(el).opacity > 0).length === n, 'Label visibility ' + mode)
     }
     setView('compass', 'Hidden')
     check(style($('#gizmo')).visibility === 'hidden', 'Hide compass')
@@ -320,28 +315,23 @@
       for (const el of all('#gizmo button')) checkName(el.lastElementChild, el.firstElementChild, $('#gizmo'))
     }
     attached()
-    const holes = all('#wireClearance rect').slice(1)
-    check(
-      holes.length === 16 && $('#skeleton line').parentNode.getAttribute('mask') === 'url(#wireClearance)',
-      'Mask every wire',
-    )
-    for (const [i, el] of labels().entries()) {
-      const rect = holes[i],
-        b = box(el)
-      if (el.dataset.layer === 'Sum') {
+    check(!$('#drawing mask,#drawing [mask]'), 'No rectangular wire knockouts')
+    const checkHalos = () => {
+      const backdrop = style($('#space')).backgroundColor
+      for (const label of [...labels(), ...all('#gizmo button span:last-child')]) {
+        const css = style(label)
         check(
-          style(el).opacity === '0' && rect.width.baseVal.value === 0,
-          'No inactive mask for ' + el.textContent,
+          css.webkitTextStrokeColor === backdrop &&
+            parseFloat(css.webkitTextStrokeWidth) >= 3 &&
+            parseFloat(css.webkitTextStrokeWidth) <= 4 &&
+            css.paintOrder.startsWith('stroke'),
+          'Glyph halo matches the stage for ' + label.textContent,
         )
-        continue
       }
-      check(
-        style(rect).opacity === '1' &&
-          style(rect).fill === 'rgb(0, 0, 0)' &&
-          rect.width.baseVal.value > b.width &&
-          rect.height.baseVal.value > b.height,
-        'Full clearance for ' + el.textContent,
-      )
+    }
+    checkHalos()
+    for (const el of labels()) {
+      if (el.dataset.layer === 'Sum') check(style(el).opacity === '0', 'Invisible halo on inactive name')
       const dot = $('#skeleton circle[data-point="' + el.dataset.point + '"]')
       if (el.dataset.layer === 'Product' && Number(dot.style.getPropertyValue('--depth')) >= 0)
         check(style(el).opacity === '1', 'Opaque foreground')
@@ -404,13 +394,8 @@
       const dot = dots().find((el) => el.dataset.layer === muted)
       const name = labels().find((el) => el.dataset.point === dot.dataset.point)
       const position = centre(name)
-      const mask = holes[labels().indexOf(name)]
-      check(mask.width.baseVal.value === 0, 'No inactive mask')
       function revealed() {
-        check(
-          alpha(dot) === 1 && alpha(name) === 1 && mask.width.baseVal.value > 0,
-          'Reveal muted dot, name and mask',
-        )
+        check(alpha(dot) === 1 && alpha(name) === 1, 'Reveal muted dot and name')
         check(
           wires().filter((el) => el.dataset.layer === muted && alpha(el) === 1).length === 3,
           'Reveal only incident cube edges',
@@ -423,14 +408,11 @@
       atCentre(dot, 'mousemove')
       revealed()
       dot.dispatchEvent(new MouseEvent('mouseleave'))
-      check(alpha(name) === 0 && mask.width.baseVal.value === 0, 'Restore hidden name')
+      check(alpha(name) === 0, 'Restore hidden name')
       name.focus({ preventScroll: true })
       revealed()
       name.blur()
-      check(
-        alpha(dot) <= 0.33 && alpha(name) === 0 && mask.width.baseVal.value === 0,
-        'Restore muted dot and hidden name',
-      )
+      check(alpha(dot) <= 0.33 && alpha(name) === 0, 'Restore muted dot and hidden name')
     }
     checkLayers('Product')
     for (const name of labels()) {
@@ -816,10 +798,7 @@
     concealed.focus({ preventScroll: true })
     check(alpha(concealed) === 1 && hiddenNames().length === 4, 'Focus reveals one end-on label')
     concealed.blur()
-    check(
-      alpha(concealed) === 0 && holes.filter((el) => el.width.baseVal.value > 0).length === 4,
-      'Invisible names release edge masks',
-    )
+    check(alpha(concealed) === 0, 'Focus release restores fading')
     click('#cameraReset')
     setView('transitions', 'System')
     const corners = labels(),
@@ -915,6 +894,7 @@
     checkCube()
     for (const [name, corner] of originals)
       check(JSON.stringify(cubeCorner('Sum' + name)) === JSON.stringify(corner), 'Closed path for ' + name)
+    checkHalos()
     check(tipsAtRest() === tipsBefore, 'Preserved compass after eversion')
     click('#selectors [data-axis="3"][data-value=Product]')
     await settle()
