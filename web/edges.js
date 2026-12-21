@@ -302,14 +302,17 @@ export function setupEdges(svg, lines, marks, update, highlight) {
   panel.onchange = (e) => {
     if (e.target.id === 'compareWith') choose(pairFor(state.edge.a, byId.get(e.target.value)))
   }
-  function show(next, wires) {
-    state = next
+  function bind(wires) {
     edges = wires
     emphasize(null)
     edges.forEach(({ pair, axis }, i) => {
       hits[i].dataset.edge = pair.id
       hits[i].setAttribute('aria-label', 'Compare ' + title(pair) + ' · ' + axisName(state.system, axis))
     })
+  }
+  function show(next, wires) {
+    state = next
+    bind(wires)
     for (const id of ['selectors', 'derived', 'study']) $(id).hidden = !!state.edge
     panel.hidden = !state.edge
     panel.innerHTML = state.edge ? describe(state.edge, state.system, highlight) : ''
@@ -331,5 +334,5 @@ export function setupEdges(svg, lines, marks, update, highlight) {
       return { u, v, axis, pair, visible }
     })
   }
-  return { show, paint }
+  return { show, paint, bind }
 }

@@ -47,10 +47,14 @@ export function makeLights(svg, nodes, inspector) {
       if (t < 0 || t > 1.25) continue
       const a = frame.get(from),
         b = frame.get(to)
-      // Both W identities occupy one moving corner during eversion.
-      // Use the trajectory for its trail instead of a second wireframe.
+      // The visible W identity changes physical corners at the crossing.
+      // Start a fresh trail there so no streak spans the two faces.
       if (!a.opacity || !b.opacity) {
-        const history = (el.history ??= [])
+        if (el.sourceVisible !== !!a.opacity) {
+          el.sourceVisible = !!a.opacity
+          el.history = []
+        }
+        const history = el.history
         history.unshift([a.px, a.py])
         history.length = Math.min(10, history.length)
         head.setAttribute('cx', a.px)

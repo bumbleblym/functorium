@@ -740,11 +740,27 @@
     const reduced = win.matchMedia('(prefers-reduced-motion: reduce)').matches
     check($('#drawing').classList.contains('moving') === !reduced, 'Motion preference')
     if (!reduced) {
-      for (const delay of [200, 350, 270]) {
-        await new Promise((resolve) => setTimeout(resolve, delay))
+      check(
+        labels().every((el) => el.dataset.layer === 'Product'),
+        'Start with outgoing identities',
+      )
+      let crossings = 0,
+        lastLayer = 'Product'
+      while ($('#drawing').classList.contains('moving')) {
+        await new Promise((resolve) => win.requestAnimationFrame(resolve))
+        const layer = corners[0].dataset.layer
+        if (lastLayer !== layer) {
+          crossings++
+          check(
+            corners.every((el) => el.dataset.layer === layer && Number(style(el).opacity) === 0),
+            'Exchange invisible names at the crossing',
+          )
+          lastLayer = layer
+        }
         checkCube()
         check(tipsAtRest() === tipsBefore, 'Stationary compass throughout eversion')
       }
+      check(crossings === 1, 'One exchange per half-turn')
     }
     await settle()
     check(

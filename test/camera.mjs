@@ -3,7 +3,15 @@ import { lens } from '../dist/camera.js'
 import assert from 'node:assert/strict'
 import { align, rotate, interpolate, resetPose, spatial, projectCamera, orbit } from '../dist/camera.js'
 import { labelPosition, vertexOpacity, compassOpacity } from '../dist/labels.js'
-import { projectSpace, eversion, markerFrame, charts, viewportRadius, viewingAxis } from '../dist/space.js'
+import {
+  projectSpace,
+  eversion,
+  labelFade,
+  markerFrame,
+  charts,
+  viewportRadius,
+  viewingAxis,
+} from '../dist/space.js'
 for (const i of [0, 1, 2])
   for (const sign of [-1, 1]) {
     const pose = align(i, sign)
@@ -17,7 +25,7 @@ for (const i of [0, 1, 2])
       assert(Math.abs(Math.hypot(...q) - 1) < 1e-10)
       const { flip } = charts.operational
       const layer = (angle) => projectSpace(angle, 0, q).filter((p) => p.opacity)
-      const back = layer(2 * Math.PI)
+      const back = layer(Math.PI)
       for (const nested of [0, 1]) {
         const outside = projectSpace(0, nested, q).filter((v) => v.op.codomain.tensor === 'Product')
         for (const p of outside) {
@@ -84,13 +92,17 @@ for (let i = 1; i <= 24; i++) {
   poses.push(q.map((v) => v / Math.hypot(...q)))
 }
 for (const chart of Object.values(charts)) {
-  for (const [i, e] of chart.edges.entries()) {
-    const other = chart.oppositeEdges[i]
-    assert.equal(other.axis, e.axis)
-    assert.equal(other.a, chart.flip(e.a, 3))
-    assert.equal(other.b, chart.flip(e.b, 3))
-    assert([other.pair.a, other.pair.b].includes(other.a))
-    assert([other.pair.a, other.pair.b].includes(other.b))
+  for (const axis of [0, 1, 2]) {
+    const binding = chart.binding(Math.PI / 2, axis)
+    assert.equal(chart.binding(Math.PI / 2, axis, false).layer, -1)
+    for (const [i, e] of chart.edges.entries()) {
+      const other = binding.edges[i]
+      assert.equal(other.axis, e.axis)
+      for (const end of ['a', 'b']) {
+        assert.equal(other[end], chart.flip(chart.flip(e[end], axis), 3))
+        assert([other.pair.a, other.pair.b].includes(other[end]))
+      }
+    }
   }
   for (const { a, b, axis } of chart.edges) {
     const physical = chart.coordinates
@@ -147,11 +159,16 @@ for (const pose of poses)
     const side = (op) => chart.coordinates.get(op)[face.axis] * face.sign
     let previous = Infinity
     const frames = []
-    for (let i = 0; i <= 160; i++) {
+    for (let i = 0; i <= 80; i++) {
       const angle = Math.PI * (i / 80)
-      const frame = projectSpace(angle, 0, pose, face, -1, chart)
+      const frame = projectSpace(angle, 0, pose, face, undefined, chart)
+      const binding = chart.binding(angle, face.axis)
+      assert.equal(labelFade(angle), i === 40 ? 0 : Math.cos(angle) ** 2)
+      assert.equal(binding.layer, i < 40 ? -1 : 1)
+      assert(frame.filter((p) => p.opacity).every((p) => chart.coordinates.get(p.op)[3] === binding.layer))
       frames.push(frame)
-      const points = new Map(frame.filter((p) => p.opacity).map((p) => [p.op, p]))
+      // Undo the identity permutation to measure physical trajectories.
+      const points = new Map(frame.filter((p) => p.opacity).map((p) => [binding.identity(p.op), p]))
       // Independent construction: rotate four-vectors, divide by the
       // perspective denominator, then measure and remove the mean.
       const projected = [...points.keys()].map((op) => {
@@ -182,11 +199,11 @@ for (const pose of poses)
         }
       }
       assert.equal(connectors, 4)
-      const signed = [...points.values()].reduce((s, p) => s + (side(p.op) * p.depth) / 8, 0)
-      assert(i <= 80 ? signed < previous : signed > previous)
+      const signed = [...points.entries()].reduce((s, [physical, p]) => s + (side(physical) * p.depth) / 8, 0)
+      assert(signed < previous)
       previous = signed
-      assert.equal(Math.sign(eversion(angle, face).axial), Math.sign(Math.abs(80 - i) - 40))
-      if (i === 40 || i === 120) assert(Math.abs(signed) < 1e-10)
+      assert.equal(Math.sign(eversion(angle, face).axial), Math.sign(40 - i))
+      if (i === 40) assert(Math.abs(signed) < 1e-10)
       for (const field of [0, 1, 2])
         assert(Math.abs([...points.values()].reduce((s, p) => s + p.view[field], 0)) < 1e-10)
       for (const p of points.values()) {
@@ -195,13 +212,11 @@ for (const pose of poses)
       }
     }
     for (const start of frames[0].filter((p) => p.opacity)) {
-      const end = frames[160].find((p) => p.op === chart.flip(start.op, 3))
+      const end = frames[80].find((p) => p.op === chart.flip(start.op, 3))
       assert.deepEqual([end.x, end.y, end.depth], [start.x, start.y, start.depth])
-      const half = frames[80].find((p) => p.op === chart.flip(start.op, face.axis))
-      assert.deepEqual([half.x, half.y, half.depth], [start.x, start.y, start.depth])
     }
-    for (let i = 160; i >= 0; i--)
-      assert.deepEqual(projectSpace(Math.PI * (i / 80), 0, pose, face, -1, chart), frames[i])
+    for (let i = 80; i >= 0; i--)
+      assert.deepEqual(projectSpace(Math.PI * (i / 80), 0, pose, face, undefined, chart), frames[i])
   }
 console.log(
   'Centred 4D perspective, connectivity, monotonic crossing and reversal checked in both charts at 31 poses',
@@ -307,7 +322,7 @@ for (const axis of [
   [-3, 1, 1],
 ]) {
   for (const nested of [0, 1])
-    for (const angle of [0, 2 * Math.PI]) {
+    for (const angle of [0, Math.PI]) {
       const history = []
       const at = (step) => {
         const a = (step * Math.PI) / 360
@@ -335,7 +350,7 @@ console.log('Continuous radial placement, fading and reversal checked over 16 fu
 // Independent visibility test against the lens centre in view space.
 for (const chart of Object.values(charts))
   for (const pose of poses) {
-    for (const angle of [0, 0.8, Math.PI / 2, 2.1, Math.PI, 4.12, 5.7]) {
+    for (const angle of [0, 0.8, Math.PI / 2, 2.1, Math.PI]) {
       const frame = projectSpace(angle, 1, pose, undefined, -1, chart)
       const solid = surfaces(chart, new Map(frame.map((p) => [p.op, p])))
       const k = lens() * (1 - rotate(pose, [0, 1, 0])[2] ** 2)
@@ -371,7 +386,7 @@ for (const perspective of [0, 6, 30])
     const r = viewportRadius(370, 260, 1, opts)
     for (const pose of poses) {
       const face = viewingAxis(pose)
-      for (const t of [0, 0.4, 1.3, Math.PI / 2, 2.8, Math.PI, 1.5 * Math.PI, 6.1, Math.PI * 2]) {
+      for (const t of [0, 0.4, 1.3, Math.PI / 2, 2.8, Math.PI]) {
         const frame = projectSpace(t, 0, pose, face, -1, charts.operational, 0, opts)
         for (const { x, y, divisor } of frame) {
           assert(divisor > 0)
@@ -379,7 +394,7 @@ for (const perspective of [0, 6, 30])
           assert(Math.abs(x) * r + opts.labelWidth + opts.gap <= 185)
           assert(Math.abs(y) * r + opts.labelHeight + opts.gap <= 130)
         }
-        if (t === Math.PI / 2 || t === 1.5 * Math.PI) {
+        if (t === Math.PI / 2) {
           const solid = surfaces(charts.operational, new Map(frame.map((p) => [p.op, p])))
           assert(solid.faces.every((f) => f.normal.every(Number.isFinite)))
           // Either the large square covers the image, or the smaller

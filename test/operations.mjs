@@ -59,7 +59,7 @@ for (const op of vertices) {
 
 // Every identity returns to its original projected position in one turn.
 const product = projectSpace(0, 0).filter((p) => p.opacity)
-const sum = projectSpace(2 * Math.PI, 0).filter((p) => p.opacity)
+const sum = projectSpace(Math.PI, 0).filter((p) => p.opacity)
 for (const layer of [product, sum]) {
   const points = new Set(layer.map((p) => p.op))
   assert.equal(points.size, 8)
@@ -72,7 +72,7 @@ for (const { op, x, y } of product) {
 }
 for (let i = 0; i <= 100; i++) {
   for (const nested of [0, 1 - i / 100]) {
-    const frame = projectSpace((i * Math.PI) / 50, nested)
+    const frame = projectSpace((i * Math.PI) / 100, nested)
     for (const { x, y, opacity } of frame) {
       assert(Math.abs(x) <= 1 && Math.abs(y) <= 1)
       assert(opacity >= 0 && opacity <= 1)

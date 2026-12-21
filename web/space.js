@@ -46,13 +46,22 @@ function chart(system, y, z) {
     const edge = edges.find((e) => e.axis === i && (e.a === op || e.b === op))
     return edge.a === op ? edge.b : edge.a
   }
-  // The same physical wire and hit target serve both codomain tensors.
-  const oppositeEdges = edges.map(({ a, b, axis }) => {
-    const from = flip(a, 3),
-      to = flip(b, 3)
-    return { a: from, b: to, axis, pair: pairFor(from, to) }
+  // At the crossing, reflect the identity along the turning axis and
+  // toggle W together. This graph automorphism leaves every physical
+  // connector attached, including the hit targets for comparisons.
+  const product = { identity: (op) => op, edges, layer: -1 }
+  const sum = [0, 1, 2].map((i) => {
+    const identity = (op) => flip(flip(op, i), 3)
+    const wires = edges.map(({ a, b, axis }) => {
+      const from = identity(a),
+        to = identity(b)
+      return { a: from, b: to, axis, pair: pairFor(from, to) }
+    })
+    return { identity, edges: wires, layer: 1 }
   })
-  return { axes, coordinates, slot, corners, flip, edges, oppositeEdges }
+  const binding = (angle, axis, forward = true) =>
+    angle > crossing || (angle === crossing && forward) ? sum[axis] : product
+  return { axes, coordinates, slot, corners, flip, edges, binding }
 }
 
 export const charts = {
@@ -97,9 +106,8 @@ export function viewingAxis(pose) {
 // (s,0) -> (s cos θ, -s sin θ), then perspective-project from w=4.
 // Subtracting the midpoint of the two projected face centres leaves the
 // signed axial coordinate s cos θ / (1 - (sin θ / 4)^2). See ARCHITECTURE.
-// A half turn reflects the normal. Continue in the same plane for the
-// other half so every labelled corner, including its depth, closes.
-export const fullTurn = 2 * Math.PI
+export const crossing = Math.PI / 2
+export const labelFade = (angle) => (angle === crossing ? 0 : Math.cos(angle) ** 2)
 export function eversion(angle, { axis, sign }, strength = 0.25) {
   const sine = angle % Math.PI === 0 ? 0 : Math.sin(angle)
   const cosine = angle % Math.PI === Math.PI / 2 ? 0 : Math.cos(angle)
@@ -142,17 +150,19 @@ export function projectSpace(
   nested,
   pose = resetPose,
   face = viewingAxis(pose),
-  active = angle === fullTurn ? 1 : -1,
+  active,
   chart = charts.operational,
-  sum = angle / fullTurn,
+  sum = angle / Math.PI,
   options = {},
 ) {
   const innerRatio = options.innerRatio ?? 0.32
   const turn = eversion(angle, face, options.strength)
   const project = projectCamera(pose, options.perspective)
-  return vertices.map((op) => {
-    const coords = chart.coordinates.get(op),
-      w = coords[3]
+  const binding = chart.binding(angle, face.axis, options.forward)
+  return vertices.map((key) => {
+    const op = binding.identity(key)
+    const coords = chart.coordinates.get(key),
+      w = chart.coordinates.get(op)[3]
     const corner = turn.project(coords.slice(0, 3))
     const scale = w < 0 ? 1 : 1 - nested + innerRatio * nested
     const emphasis = 1 - nested * (w < 0 ? sum : 1 - sum)
@@ -161,7 +171,7 @@ export function projectSpace(
       scale,
       emphasis,
       ...project(spatial(corner.map((v) => v * scale))),
-      opacity: w === active ? 1 : nested,
+      opacity: w === (active ?? binding.layer) ? 1 : nested,
     }
   })
 }

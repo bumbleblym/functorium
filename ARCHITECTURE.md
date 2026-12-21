@@ -92,7 +92,7 @@ For a single-cube eversion, [space.js](web/space.js) chooses the local
 axis closest to the view direction, signed towards the viewer. It locks
 this choice while the turn is in progress, including interruptions.
 The fourth bit selects the layer. The displayed cube starts centred at
-w = 0. Rotating the signed face coordinate s = ±1 through θ ∈ [0, 2π]
+w = 0. Rotating the signed face coordinate s = ±1 through θ ∈ [0, π]
 in the s,w plane produces (s cos θ, −s sin θ). Perspective from w = 4
 onto w = 0 scales all spatial coordinates by 1/(1 + s sin θ/4).
 
@@ -100,18 +100,22 @@ Let k = 1/4. Subtract the midpoint of the projected face centres,
 −k sin θ cos θ/(1 − k² sin² θ), along the signed axis. The resulting
 half-separation is h = cos θ/(1 − k² sin² θ). Its derivative is
 −sin θ (1 − k²(1 + cos² θ))/(1 − k² sin² θ)², strictly negative
-on (0, π) and positive on (π, 2π). At π/2 the faces are concentric
-with scales 4/5 and 4/3. At π the cube has the original footprint but its
-normal has been reflected. Stopping there cannot return the individual
-vertices to the same positions in arbitrary views. Continuing the same
-rotation passes through a second crossing at 3π/2 with exchanged scales.
-At 2π all eight positions and depths agree exactly with those at zero.
-No corner is reassigned at a crossing. Camera, compass and chart stay
-independent. Reversing the parameter retraces the same path.
+on (0, π). The faces cross exactly once at π/2 with scales 4/5 and
+4/3. At π the cube occupies the initial footprint with the axial
+coordinate reflected.
 
-The renderer binds the selected layer's names and comparisons to the
-same eight buttons and twelve wires at the start of the change. Edge
-hit areas and pulses use those projected corner positions.
+Each physical corner follows this rotation continuously. At the crossing
+the renderer flips the axial bit and the codomain tensor bit of each
+corner's identity. It applies the same permutation to both ends of
+every comparison. The identity reflection cancels the geometric
+reflection at π, so Apply and SumApply occupy exactly the same canonical
+corner. This exchange does not rotate the camera or the compass.
+
+Ordinary label visibility, including focus and hover, is multiplied by
+cos² θ. The renderer samples the invisible crossing even when it falls
+between animation frames. Selection, inspector and URL retain the requested
+operation. Reversing the toggle retraces the same geometry. In nested
+mode each layer keeps its own corners and only the emphasis changes.
 
 [surfaces.js](web/surfaces.js) enumerates six quadrilaterals per layer.
 In view space the plane normal dotted with a face vertex gives the
@@ -121,7 +125,7 @@ reversal during eversion. At a flat crossing use the positive-volume
 limit. An edge is hidden exactly when neither incident face faces the
 viewer. Nested cubes are classified separately. Translucent surfaces
 use a common camera-relative light and paint behind the masked wires.
- The nested overview retains
+The nested overview retains
 two independently selectable sets of corners. The Product cube keeps
 the single cube's radius. The Sum cube has 0.32 times that radius.
 In the nested projection a separate eased parameter interpolates contrast
@@ -195,7 +199,7 @@ An explicit Off finishes a pending transition immediately.
 The 6% perspective default describes near-to-far height growth at home.
 Eversion perspective is a separate inverse eye distance k, default 25%.
 The interval 0 to 50% keeps 1 − k²(1 + cos² θ) positive and the projection
-finite. At zero, the two faces coincide at each flat crossing. With
+finite. At zero, the two faces coincide at the flat crossing. With
 perspective the world origin remains fixed even when the projected
 silhouette is asymmetric.
 

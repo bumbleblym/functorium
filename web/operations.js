@@ -12,7 +12,8 @@ import {
   projectSpace,
   viewportRadius,
   viewingAxis,
-  fullTurn,
+  crossing,
+  labelFade,
   shortestWaves,
   markerFrame,
 } from './space.js'
@@ -111,9 +112,7 @@ export function setupOperations(update, icon, highlight, openModal) {
   })
 
   const camera = setupCamera(drawing, paint, reduced, prefs)
-  // Bind operation identities to persistent corner slots. A W change
-  // relabels the existing cube in place before its geometry starts moving.
-  let reversed = false
+  let binding
   const marks = new Map()
   const nodes = new Map()
   const slots = vertices.map((key) => {
@@ -149,10 +148,18 @@ export function setupOperations(update, icon, highlight, openModal) {
     return choice?.op ?? fallback
   }
 
-  function bindSlots() {
+  function bindSlots(next) {
+    binding = next
+    wires = binding.edges
+    wires.forEach(({ a, axis }, i) => {
+      lines[i].dataset.layer = axis === 3 ? 'bridge' : a.codomain.tensor
+      lines[i].dataset.axis = axis
+      lines[i].dataset.dim = axis
+    })
     for (const slot of slots) {
       const { key, dot, button } = slot
-      const op = reversed ? chart.flip(key, 3) : key
+      const op = binding.identity(key)
+      button.setAttribute('aria-pressed', op === point)
       nodes.set(op, button)
       marks.set(op, slot)
       dot.dataset.layer = op.codomain.tensor
@@ -269,6 +276,17 @@ export function setupOperations(update, icon, highlight, openModal) {
   function paint() {
     const { width: w, height: h } = drawing.getBoundingClientRect()
     if (!w || !h || !point) return
+    const forward = point.codomain.tensor === 'Sum'
+    const frameBinding = chart.binding(angle, turnAxis.axis, forward)
+    const fade = labelFade(angle)
+    drawing.classList.toggle('everting', fade < 1)
+    drawing.style.setProperty('--fade', fade)
+    drawing.style.setProperty('--clearance', smoothstep(0, 0.15, fade))
+    if (binding !== frameBinding) {
+      bindSlots(frameBinding)
+      edgeView.bind(wires)
+      hover(null)
+    }
     const light = document.documentElement.classList.contains('light')
     const invert = prefs.invertBackground ? smoothstep(0.28, 0.72, sumShare) : 0
     const brightness = light ? 1 - invert : invert
@@ -287,6 +305,7 @@ export function setupOperations(update, icon, highlight, openModal) {
     const options = {
       perspective: prefs.perspective,
       strength: prefs.eversion / 100,
+      forward,
       innerRatio: prefs.inner / 100,
       gap: prefs.offset,
     }
@@ -297,7 +316,7 @@ export function setupOperations(update, icon, highlight, openModal) {
       nested,
       camera.pose,
       turnAxis,
-      chart.coordinates.get(point)[3],
+      nested || projection === 'nested' ? chart.coordinates.get(point)[3] : binding.layer,
       chart,
       sumShare,
       options,
@@ -313,12 +332,12 @@ export function setupOperations(update, icon, highlight, openModal) {
     const solid = surfaces(chart, projected)
     paintFaces(polygons, solid.faces, prefs, sumShare, nested, light)
     const markers = markerFrame(projected, system, categoricalShare)
-    const chosen = markers.get(point)
+    const chosen = markers.get(point).opacity ? markers.get(point) : markers.get(chart.flip(point, 3))
     pickable = []
     for (const p of markers.values()) {
       const { op, px, py, width, height, depth, opacity, scale, emphasis } = p
       const { button, dot, clearance, cutout } = marks.get(op)
-      const selected = op === point
+      const selected = p === chosen
       const { x, y } = labelPosition(px, py, w / 2, h / 2, width, height, prefs.offset)
       const z = depth / (Math.sqrt(3) * scale)
       const layer = layerOpacity(emphasis, prefs)
@@ -329,6 +348,7 @@ export function setupOperations(update, icon, highlight, openModal) {
         (prefs.labels === 'Selected' && selected) ||
         button.matches(':focus-visible')
       button.classList.toggle('unnamed', !named)
+      button.classList.toggle('chosen', selected)
 
       button.style.transform = 'translate(' + x + 'px,' + y + 'px) translate(-50%,-50%)'
       button.style.setProperty('--visibility', ink)
@@ -346,7 +366,7 @@ export function setupOperations(update, icon, highlight, openModal) {
       dot.dataset.divisor = p.divisor
       dot.setAttribute('cx', px)
       dot.setAttribute('cy', py)
-      const radius = prefs.radius + (selected ? 1.25 : 0)
+      const radius = prefs.radius + (selected ? 1.25 * fade : 0)
       dot.setAttribute('r', radius)
       dot.style.opacity = exposed * opacity * layer
       const hollow =
@@ -396,22 +416,24 @@ export function setupOperations(update, icon, highlight, openModal) {
     if (route) lights.start(route)
     cancelAnimationFrame(animation)
     const endNested = projection === 'nested' ? 1 : 0
-    // Only single-cube W changes animate the 4D turn. In nested mode
-    // a W change transfers contrast without changing either cube.
-    const endAngle = reversed ? fullTurn : 0
     const endSum = point.codomain.tensor === 'Sum' ? 1 : 0
+    const endAngle = endNested ? 0 : endSum * Math.PI
+    // At rest both representations have identical canonical positions.
+    // Entering or leaving nested mode never initiates an eversion.
+    const resting = angle === 0 || angle === Math.PI
+    if (resting && (nested || endNested || !previous)) angle = endAngle
     const startSum = sumShare
     const endBlend = system === 'categorical' ? 1 : 0
     const startBlend = categoricalShare
     const startAngle = angle,
       startNested = nested
     // Choose the plane at rest. A reversal mid-flight retains the plane.
-    if (!turnAxis || angle === 0 || angle === fullTurn) turnAxis = viewingAxis(camera.pose)
+    if (!turnAxis || (resting && angle !== endAngle)) turnAxis = viewingAxis(camera.pose)
     let last = performance.now(),
       elapsed = 0
     const count = route?.waves.length ?? 0
     const duration = Math.max(
-      !endNested ? Math.max(300, (1450 * Math.abs(endAngle - startAngle)) / fullTurn) : 300,
+      !endNested ? Math.max(300, (1000 * Math.abs(endAngle - startAngle)) / Math.PI) : 300,
       startBlend === endBlend ? 0 : 520,
       count ? 300 + count * 215 : 0,
     )
@@ -419,10 +441,15 @@ export function setupOperations(update, icon, highlight, openModal) {
       elapsed += Math.max(0, time - last) * prefs.speed
       last = Math.max(time, last)
       const t = Math.min(1, elapsed / duration)
-      const progress = t * t * (3 - 2 * t)
+      let progress = t * t * (3 - 2 * t)
+      const nextAngle = t === 1 ? endAngle : startAngle + (endAngle - startAngle) * progress
+      // Sample the invisible crossing even if RAF skips past it. Do not
+      // defer the final frame for reduced motion or immediate navigation.
+      const crosses = t < 1 && (angle - crossing) * (nextAngle - crossing) < 0
+      if (crosses) progress = (crossing - startAngle) / (endAngle - startAngle)
       waveTime = t * (count + 0.44) - 0.09
       categoricalShare = t === 1 ? endBlend : startBlend + (endBlend - startBlend) * progress
-      angle = t === 1 ? endAngle : startAngle + (endAngle - startAngle) * progress
+      angle = crosses ? crossing : nextAngle
       sumShare = t === 1 ? endSum : startSum + (endSum - startSum) * progress
       nested = t === 1 ? endNested : startNested + (endNested - startNested) * progress
       paint()
@@ -503,17 +530,8 @@ export function setupOperations(update, icon, highlight, openModal) {
     }
     const previous = point
     point = next.point
-    if (!previous || previous.codomain.tensor !== point.codomain.tensor) {
-      if (previous && projection === 'cube' && next.projection === 'cube' && nested === 0)
-        reversed = !reversed
-      bindSlots()
-    }
-    wires = reversed ? chart.oppositeEdges : chart.edges
-    wires.forEach(({ a, axis }, i) => {
-      lines[i].dataset.layer = axis === 3 ? 'bridge' : a.codomain.tensor
-      lines[i].dataset.axis = axis
-      lines[i].dataset.dim = axis
-    })
+    const current = chart.binding(angle, turnAxis?.axis ?? 0, point.codomain.tensor === 'Sum')
+    if (binding !== current) bindSlots(current)
     camera.legend(chart.axes)
     projection = next.projection
     $('view-inner').closest('details').hidden = projection !== 'nested'
