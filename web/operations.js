@@ -258,6 +258,62 @@ export function setupOperations(update, icon, highlight, openModal) {
   const varianceObserver = new ResizeObserver((entries) => {
     for (const { target } of entries) fitVariance(target)
   })
+  // A hold is a momentary inspection. Never push a route or change the
+  // selected vertex. Capture keeps release and cancellation local.
+  let holding = false
+  let cancelHold = () => {}
+  window.addEventListener('blur', () => cancelHold())
+  function bindTensor(button) {
+    let press,
+      suppress = false
+    function finish(cancel = false) {
+      if (!press) return
+      suppress = cancel || holding
+      clearTimeout(press.timer)
+      press = null
+      cancelHold = () => {}
+      holding = false
+      hover(null)
+      paint()
+    }
+    button.onpointerdown = (e) => {
+      suppress = false
+      if (projection !== 'nested' || e.button !== 0 || !e.isPrimary) return
+      cancelHold()
+      cancelHold = () => finish(true)
+      button.setPointerCapture(e.pointerId)
+      hover(null)
+      press = {
+        id: e.pointerId,
+        x: e.clientX,
+        y: e.clientY,
+        timer: setTimeout(() => {
+          holding = true
+          paint()
+        }, 450),
+      }
+    }
+    button.onpointermove = (e) => {
+      if (e.pointerId === press?.id && Math.hypot(e.clientX - press.x, e.clientY - press.y) > 8) finish(true)
+    }
+    button.onpointerup =
+      button.onpointercancel =
+      button.onlostpointercapture =
+        (e) => {
+          if (e.pointerId === press?.id) finish(e.type !== 'pointerup')
+        }
+    button.oncontextmenu = (e) => {
+      if (press) e.preventDefault()
+    }
+    button.addEventListener(
+      'click',
+      (e) => {
+        if (suppress && e.detail) e.stopImmediatePropagation()
+        suppress = false
+      },
+      true,
+    )
+  }
   function setChart(name) {
     system = name
     chart = charts[name]
@@ -276,8 +332,14 @@ export function setupOperations(update, icon, highlight, openModal) {
       button.onclick = () => {
         if (target()) select(target())
       }
-      button.onmouseenter = button.onfocus = () => hover(target())
-      button.onmouseleave = button.onblur = () => hover(null)
+      button.onpointerenter = (e) => {
+        if (e.pointerType === 'mouse' && !holding) hover(target())
+      }
+      button.onfocus = () => {
+        if (button.matches(':focus-visible')) hover(target())
+      }
+      button.onpointerleave = button.onblur = () => hover(null)
+      if (axis === 3) bindTensor(button)
     }
   }
   const modes = [...$('operations').querySelectorAll('[data-projection]')]
@@ -369,7 +431,10 @@ export function setupOperations(update, icon, highlight, openModal) {
       sumShare,
       options,
     )
-    for (const v of frame) nodes.get(v.op).hidden = !v.opacity
+    for (const v of frame) {
+      nodes.get(v.op).hidden = !v.opacity
+      if (holding) v.emphasis = 1
+    }
     // Read all text bounds together, before writing any transforms.
     const projected = new Map()
     for (const v of frame) {
@@ -406,15 +471,18 @@ export function setupOperations(update, icon, highlight, openModal) {
       const { op, px, py, width, height, depth, opacity, scale, emphasis } = p
       const { button, dot, cutout } = marks.get(op)
       const selected = p === chosen
+      const counterpart = holding && op === chart.flip(point, 3)
+      dot.classList.toggle('counterpart', counterpart)
+      button.classList.toggle('counterpart', counterpart)
       const { x, y } = labelPosition(px, py, w / 2, h / 2, width, height, prefs.offset)
       const z = depth / (Math.sqrt(3) * scale)
       const layer = layerOpacity(emphasis, prefs)
       // Only vertices and wires retain a floor on the inactive layer.
-      const ink = opacity * emphasis * (selected ? 1 : vertexOpacity(z, rearInk))
+      const ink = opacity * emphasis * (selected || counterpart ? 1 : vertexOpacity(z, rearInk))
       const named =
         prefs.labels === 'All' ||
         (prefs.labels === 'Front' && solid.front.has(op)) ||
-        (prefs.labels === 'Selected' && selected)
+        (prefs.labels === 'Selected' && (selected || counterpart))
       names.set(op, { button, p, ink, named, clarity: 1 })
       button.classList.toggle('chosen', selected)
 
@@ -433,7 +501,7 @@ export function setupOperations(update, icon, highlight, openModal) {
       dot.dataset.divisor = p.divisor
       dot.setAttribute('cx', px)
       dot.setAttribute('cy', py)
-      const radius = prefs.radius + (selected ? 1.25 * fade : 0)
+      const radius = prefs.radius + (selected || counterpart ? 1.25 * fade : 0)
       dot.setAttribute('r', radius)
       dot.style.opacity = exposed * opacity * layer
       const hollow =
@@ -595,7 +663,7 @@ export function setupOperations(update, icon, highlight, openModal) {
       <dl>
         <dt>Compare</dt><dd>Click a line or Tab to it and press Enter or Space.</dd>
         <dt>View settings</dt><dd>Use the sliders beside Reset to adjust rendering. The background, material and lighting options for Sum affect only the diagram.</dd>
-        <dt>Nested cubes</dt><dd>Connecting edges join Product outside to Sum inside.</dd>
+        <dt>Nested cubes</dt><dd>Tap the codomain tensor to switch layers. Hold either option to see both. Select a connecting edge to compare them.</dd>
         <dt>Single cube</dt><dd>Switch the codomain tensor to turn the cube inside out.</dd>
         <dt>Rotate</dt><dd>Drag the cube or compass. Select a compass tip to face it.</dd>
         <dt>Zoom</dt><dd>Scroll or pinch over either view.</dd>
@@ -606,6 +674,7 @@ export function setupOperations(update, icon, highlight, openModal) {
     )
 
   function show(next, animate) {
+    cancelHold()
     if (next.system !== system) {
       setChart(next.system)
       if (!point) categoricalShare = system === 'categorical' ? 1 : 0
@@ -616,6 +685,7 @@ export function setupOperations(update, icon, highlight, openModal) {
     if (binding !== current) bindSlots(current)
     camera.legend(chart.axes)
     projection = next.projection
+    $('selectors').classList.toggle('nested', projection === 'nested')
     $('view-inner').closest('details').hidden = projection !== 'nested'
     for (const button of controls) {
       const dim = chart.axes[Number(button.dataset.axis)]

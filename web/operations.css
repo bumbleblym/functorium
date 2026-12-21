@@ -58,7 +58,8 @@ body:has(#operations:not([hidden])) .brand {font-size:var(--op-lg);font-weight:5
   stroke:transparent;stroke-width:18px;paint-order:stroke fill;cursor:pointer;
 }
 #skeleton circle.cutout {pointer-events:none;fill:var(--canvas)}
-#skeleton circle:is(.active,.selected,.paired) {fill:var(--accent)}
+#skeleton circle.active {fill:color-mix(in srgb,var(--text) 70%,var(--accent))}
+#skeleton circle:is(.selected,.counterpart,.paired) {fill:var(--accent)}
 #drawing.everting #skeleton circle.selected {fill:color-mix(in srgb,var(--accent) calc(100% * var(--fade)),var(--text))}
 /* SVG use instances inherit the drawing variables but do not share
    the source line’s ancestors. Keep all stroke selectors self-contained. */
@@ -76,7 +77,8 @@ body:has(#operations:not([hidden])) .brand {font-size:var(--op-lg);font-weight:5
 .cubeEdge:is(.preview,.inspected) {stroke-opacity:1}
 .cubeEdge[data-layer=bridge] {stroke-dasharray:var(--bridge-dashes)}
 .cubeEdge.adjacent {stroke-width:calc(var(--weight) + .4px + .28px * var(--depth))}
-.cubeEdge.connecting,.cubeEdge.inspected {stroke:var(--accent);stroke-width:calc(var(--weight) + .75px)}
+.cubeEdge.connecting {stroke:color-mix(in srgb,var(--text) 55%,var(--accent))}
+.cubeEdge.inspected {stroke:var(--accent);stroke-width:calc(var(--weight) + .75px)}
 #skeleton .hit {stroke:transparent;stroke-width:22px;cursor:pointer;pointer-events:stroke;fill:none}
 #skeleton .hit:focus-visible {outline:none;stroke:var(--tint)}
 #skeleton .lights svg {opacity:var(--fade)}
@@ -103,7 +105,9 @@ body:has(#operations:not([hidden])) .brand {font-size:var(--op-lg);font-weight:5
 #space[data-labels=Small] #vertices button {font-size:var(--op-xs)}
 #space[data-labels=Large] #vertices button {font-size:var(--op-lg)}
 #vertices button::before {content:"";position:absolute;inset:-5px -3px}
-#vertices button.active,#vertices button.chosen,#vertices button.paired {color:var(--accent)}
+#vertices button.active {color:color-mix(in srgb,var(--text) 70%,var(--accent))}
+#vertices button:is(.chosen,.paired,.counterpart) {color:var(--accent)}
+#selectors.nested [data-axis="3"] {touch-action:none;user-select:none;-webkit-touch-callout:none}
 /* Each control has a text target and a transparent target on its tip. */
 #gizmo {grid-area:3/1;place-self:end start;position:relative;width:288px;height:122px}
 #gizmo[data-mode=Hidden] {visibility:hidden}

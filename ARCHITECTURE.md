@@ -143,7 +143,11 @@ The nested overview retains
 two independently selectable sets of corners. The Product cube keeps
 the single cube's radius. The Sum cube defaults to 40% of that radius.
 The eased layer emphasis fades inactive names to zero and retains
-a faint wireframe and dots. A hidden name leaves no gap in a wire and cannot intercept
+a faint wireframe and dots. Tapping a codomain tensor follows the
+corresponding bridge, retaining all three spatial coordinates. A
+450 ms hold temporarily reveals both layers and the paired corner.
+Release, cancellation or more than 8 px of travel ends the preview
+without changing the route. Bridge comparisons remain persistent. A hidden name leaves no gap in a wire and cannot intercept
 pointer input. Hovering a dot, focusing a name or inspecting
 an edge restores the corresponding names in place.
 

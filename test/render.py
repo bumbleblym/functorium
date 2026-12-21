@@ -53,6 +53,39 @@ def check_wires(page, projection, expected):
     print(projection, expected, "edges painted")
 
 
+def check_nested(page):
+    tensor = lambda name: page.locator(f'#selectors [data-axis="3"][data-value="{name}"]')
+    active = page.locator("#vertices .chosen")
+    for chart in ["operational", "categorical"]:
+        page.locator(f"[data-system={chart}]").click()
+        for layer, expected in [("Sum", "SumApply"), ("Product", "Apply")]:
+            tensor(layer).click()
+            assert active.count() == 1 and active.text_content() == expected
+            assert page.locator("#skeleton circle.selected").count() == 1
+            before = page.url
+            for value in ["Product", "Sum"]:
+                tensor(value).hover()
+                page.mouse.down()
+                page.locator("#vertices .counterpart").wait_for()
+                assert page.url == before and active.text_content() == expected
+                assert page.locator("#vertices button:not(.unnamed)").count() == 16
+                page.mouse.up()
+                assert page.locator(".counterpart").count() == 0 and page.url == before
+            opposite = tensor("Product" if layer == "Sum" else "Sum")
+            page.mouse.move(2, 2)
+            opposite.hover()
+            preview = page.locator("#vertices .active")
+            assert preview.evaluate("el=>getComputedStyle(el).color") != active.evaluate(
+                "el=>getComputedStyle(el).color"
+            )
+            page.mouse.down()
+            rect = opposite.bounding_box()
+            page.mouse.move(rect["x"] + 5, rect["y"] + 8)
+            page.mouse.up()
+            assert page.url == before
+    print("Nested layer taps, previews, holds and drag cancellation passed")
+
+
 def run(engine, url):
     browser = engine.launch(executable_path=os.getenv(engine.name.upper()))
     print(engine.name, browser.version)
@@ -64,6 +97,7 @@ def run(engine, url):
     page.evaluate("document.fonts.ready")
     check_wires(page, "cube", 12)
     check_wires(page, "nested", 32)
+    check_nested(page)
     assert not errors, errors
     browser.close()
 
