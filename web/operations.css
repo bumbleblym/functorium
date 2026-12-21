@@ -50,7 +50,9 @@ body:has(#operations:not([hidden])) .brand {font-size:var(--op-lg);font-weight:5
 #drawing,#gizmo {touch-action:none;user-select:none;cursor:grab}
 #drawing:active,#gizmo:active {cursor:grabbing}
 #drawing {grid-area:2/1;position:relative;min-height:0;overflow:hidden}
-#skeleton,#vertices {position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+#skeleton,#skeleton svg,#vertices {position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+/* Keep the two semantic control groups in a common stacking context. */
+#skeleton svg {pointer-events:none}
 #skeleton circle[data-point] {
   fill:color-mix(in srgb,var(--text) calc(82% + 10% * var(--depth)),var(--bg));
   stroke:transparent;stroke-width:18px;paint-order:stroke fill;cursor:pointer;
@@ -62,6 +64,7 @@ body:has(#operations:not([hidden])) .brand {font-size:var(--op-lg);font-weight:5
 #skeleton circle:is(.active,.paired),
 #skeleton line:is(.connecting,.inspected,.preview:not([data-layer=bridge])) {opacity:var(--present)!important}
 #skeleton line {
+  vector-effect:non-scaling-stroke;
   stroke:color-mix(in srgb,var(--text) calc(46% + 13% * var(--depth) + 30% * var(--ink-boost)),var(--bg));
   stroke-width:max(.5px,calc(var(--weight) + .28px * var(--depth)));
 }
@@ -75,7 +78,7 @@ body:has(#operations:not([hidden])) .brand {font-size:var(--op-lg);font-weight:5
 #skeleton line.connecting,#skeleton line.inspected {stroke:var(--accent);stroke-width:calc(var(--weight) + .75px)}
 #skeleton .hit {stroke:transparent;stroke-width:22px;cursor:pointer;pointer-events:stroke;fill:none}
 #skeleton .hit:focus-visible {outline:none;stroke:var(--tint)}
-#skeleton .lights {pointer-events:none;opacity:var(--fade)}
+#skeleton .lights svg {opacity:var(--fade)}
 #skeleton .lights path {stroke:var(--accent);stroke-width:2.5;stroke-linecap:round}
 #skeleton .lights circle {fill:var(--accent);stroke:none}
 /* The stroke and fill share a glyph and a single opacity. Painting
@@ -92,10 +95,9 @@ body:has(#operations:not([hidden])) .brand {font-size:var(--op-lg);font-weight:5
 #vertices {pointer-events:none}
 #vertices button {
   pointer-events:auto;position:absolute;left:0;top:0;
-  font:400 var(--op-md)/1.25 var(--mono);opacity:calc(var(--fade) * var(--visibility));z-index:var(--rank);
+  font:400 var(--op-md)/1.25 var(--mono);opacity:calc(var(--fade) * var(--visibility));
   color:color-mix(in srgb,var(--accent) calc(var(--power,0) * 100%),var(--text));
 }
-#vertices button:is(.active,.paired,:focus-visible) {z-index:101}
 #vertices button.unnamed {opacity:0!important;pointer-events:none}
 #space[data-labels=Small] #vertices button {font-size:var(--op-xs)}
 #space[data-labels=Large] #vertices button {font-size:var(--op-lg)}

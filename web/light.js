@@ -1,9 +1,10 @@
 // Reproject every trail from the current endpoints, including during a W turn.
 export function makeLights(svg, nodes, inspector) {
   const create = (tag) => document.createElementNS(svg.namespaceURI, tag)
-  const group = create('g')
+  const group = document.createElement('div')
   group.setAttribute('class', 'lights')
-  svg.append(group)
+  group.setAttribute('aria-hidden', 'true')
+  svg.parentNode.append(group)
   let paths = []
   function stop() {
     group.replaceChildren()
@@ -26,12 +27,14 @@ export function makeLights(svg, nodes, inspector) {
           return part
         })
         el.append(head)
-        group.append(el)
+        const plane = create('svg')
+        plane.append(el)
+        group.append(plane)
         paths.push({ ...edge, index, el, head, trail })
       }
     })
   }
-  function draw(frame, route, time, chart) {
+  function draw(frame, route, time, chart, order) {
     if (!route) return
     const powers = new Map()
     for (const [op, step] of route.steps) {
@@ -47,6 +50,11 @@ export function makeLights(svg, nodes, inspector) {
       if (t < 0 || t > 1.25) continue
       const a = frame.get(from),
         b = frame.get(to)
+      // Follow the head through the same depth bands as its wire.
+      const s = Math.min(1, t)
+      const u = (s * a.divisor) / ((1 - s) * b.divisor + s * a.divisor)
+      const z = a.opacity && b.opacity ? a.depth + u * (b.depth - a.depth) : a.depth
+      el.parentNode.style.zIndex = 3 * order.rank(z) + 1
       // The visible W identity changes physical corners at the crossing.
       // Start a fresh trail there so no streak spans the two faces.
       if (!a.opacity || !b.opacity) {

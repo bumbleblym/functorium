@@ -1,5 +1,42 @@
 import { defaults } from './preferences.js'
 
+// A label occupies its vertex's camera-depth plane. Each band paints
+// incoming wires, then dots, then names. Merge numerical ties at the
+// poles. Marker depth already includes layer scale and chart motion.
+export function depthBands(markers) {
+  const depthKey = (z) => Math.round(z * 1e10) / 1e10
+  const planes = [
+    ...new Set([...markers.values()].filter((p) => p.opacity).map((p) => depthKey(p.depth))),
+  ].sort((a, b) => a - b)
+  const descending = planes.slice().reverse()
+  const rank = (depth) => {
+    const z = depthKey(depth)
+    const i = planes.findIndex((d) => d >= z)
+    return i < 0 ? planes.length : i
+  }
+  // Camera depth is linear along the spatial segment. After homogeneous
+  // division its screen parameter is t*dB / ((1-t)*dA + t*dB).
+  function split(a, b, emit) {
+    let start = 0,
+      depth = a.depth
+    function finish(z, end) {
+      emit(rank((depth + z) / 2), start, end)
+      depth = z
+      start = end
+    }
+    const from = depthKey(a.depth),
+      to = depthKey(b.depth)
+    const ascending = from < to
+    for (const z of ascending ? planes : descending) {
+      if (z <= Math.min(from, to) || z >= Math.max(from, to)) continue
+      const t = (z - a.depth) / (b.depth - a.depth)
+      finish(z, (t * b.divisor) / ((1 - t) * a.divisor + t * b.divisor))
+    }
+    finish(b.depth, 1)
+  }
+  return { rank, split }
+}
+
 // Each chart uses the same cyclic, right-handed face winding. A projected
 // 4D turn can reverse the solid, so recover the outward sign from the
 // centre on every frame, before testing the screen-space winding.

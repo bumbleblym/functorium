@@ -1,4 +1,4 @@
-import { surfaces } from '../dist/surfaces.js'
+import { depthBands, surfaces } from '../dist/surfaces.js'
 import { lens } from '../dist/camera.js'
 import assert from 'node:assert/strict'
 import { align, rotate, interpolate, resetPose, spatial, projectCamera, orbit } from '../dist/camera.js'
@@ -262,6 +262,46 @@ for (const pose of poses) {
   assert.equal(turn.sum, 0)
 }
 console.log('Circular 4D projection, normal ties and queued half-turns checked in both charts at 31 poses')
+
+// Test both traversal directions. Every screen segment must stay on
+// the correct side of every name, including during the crossing.
+for (const pose of poses)
+  for (const [angle, nested] of [
+    [0, 1],
+    [0.7, 0],
+    [Math.PI / 2, 0],
+    [2.5, 0],
+    [Math.PI, 0],
+  ]) {
+    const chart = charts.operational
+    const frame = new Map(
+      projectSpace(angle, nested, pose, undefined, undefined, chart, undefined, { perspective: 30 }).map(
+        (p) => [p.op, p],
+      ),
+    )
+    const order = depthBands(frame)
+    for (const { a, b } of chart.edges) {
+      const u = frame.get(a),
+        v = frame.get(b)
+      if (!u.opacity || !v.opacity) continue
+      let cursor = 0
+      order.split(u, v, (band, start, end) => {
+        assert.equal(start, cursor)
+        assert(end > start && end <= 1)
+        cursor = end
+        for (const s of [start, end]) {
+          const t = (s * u.divisor) / ((1 - s) * v.divisor + s * u.divisor)
+          const z = u.depth + (v.depth - u.depth) * t
+          for (const p of frame.values()) {
+            if (!p.opacity || Math.abs(p.depth - z) < 1e-8) continue
+            assert.equal(band > order.rank(p.depth), z > p.depth)
+          }
+        }
+      })
+      assert.equal(cursor, 1)
+    }
+  }
+console.log('Perspective-correct wire depth and continuous intervals checked at 31 poses')
 
 // Even the small depth-dependent perspective shift at an exact
 // axis alignment must leave only one readable name per pair.

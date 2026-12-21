@@ -176,6 +176,19 @@ before painting the glyph fill. This leaves a 1.75 px halo that shares
 the text opacity through theme changes, tint, inversion and eversion.
 The original wire hit paths remain continuous.
 
+[Depth bands](web/surfaces.js) interleave SVG strokes, dots and HTML
+buttons in one stacking context without changing their tab order. Each
+name sits at the camera depth of its moving marker, including the inner
+cube scale. At equal depths, wires paint first, then dots, then names.
+Hover, comparison and selection never raise a marker or its name.
+
+A wire can pass through multiple marker planes. For each crossing at
+spatial fraction t, the screen fraction is t d₁ / ((1 − t) d₀ + t d₁),
+where d₀ and d₁ are the camera projection divisors. SVG instances of
+the same line paint these intervals with a shared dash phase and stroke
+width. Each interval lies wholly in front of or behind each name.
+Splits depend only on camera geometry and never on text bounds.
+
 Each chart maps operation IDs to the 16 signed corners. Edges are ordered
 by axis and corner so every SVG segment keeps the same position in either
 chart. Changing charts exchanges the two Y positions on each Oplax face.

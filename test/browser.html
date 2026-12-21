@@ -182,7 +182,11 @@
     const rear = all('#skeleton .hit[tabindex="0"]').filter((el) => style(el).pointerEvents === 'none')
     check(rear.length === 3, 'Hidden edges retain keyboard comparisons')
     rear[0].focus({ preventScroll: true })
-    check(visible('#skeleton .omitted.inspected'), 'Focus reveals hidden wire')
+    const inspected = $('#skeleton .omitted.inspected')
+    check(
+      style(inspected).display !== 'none' && visible('#skeleton use[href="#' + inspected.id + '"]'),
+      'Focus reveals hidden wire',
+    )
     rear[0].blur()
     const sizes = new Set()
     for (const size of ['Large', 'Small', 'Medium']) {
@@ -315,6 +319,39 @@
       for (const el of all('#gizmo button')) checkName(el.lastElementChild, el.firstElementChild, $('#gizmo'))
     }
     attached()
+    // A common stacking context interleaves both semantic control groups.
+    const zIndex = (el) => Number(style(el).zIndex)
+    function checkDepth() {
+      check(
+        style($('#vertices')).zIndex === 'auto' && style($('#skeleton')).zIndex === 'auto',
+        'Shared paint order',
+      )
+      const markers = dots().map((dot) => {
+        const name = $('#vertices [data-point="' + dot.dataset.point + '"]')
+        const depth = Number(dot.style.getPropertyValue('--depth')) * (dot.dataset.layer === 'Sum' ? 0.4 : 1)
+        const z = zIndex(dot.parentNode)
+        check(zIndex(name) === z + 1, 'Label above its own dot')
+        return { z, depth, name }
+      })
+      for (const marker of markers)
+        for (const other of markers)
+          if (marker.depth > other.depth + 1e-8)
+            check(marker.z > zIndex(other.name), 'Nearer dot covers a farther label')
+      for (const line of wires()) {
+        const parts = all('#skeleton use[href="#' + line.id + '"]')
+        let total = 0
+        for (const part of parts) {
+          const m = part.transform.baseVal.getItem(0).matrix
+          total += m.a
+          check(
+            style(part).pointerEvents === 'none' && zIndex(part.parentNode) % 3 === 1,
+            'Noninteractive wire depth band',
+          )
+        }
+        check(Math.abs(total - 1) < 1e-5, 'Complete visible wire')
+      }
+    }
+    checkDepth()
     check(!$('#drawing mask,#drawing [mask]'), 'No rectangular wire knockouts')
     const checkHalos = () => {
       const backdrop = style($('#space')).backgroundColor
@@ -408,6 +445,7 @@
       check(alpha(name) === 0, 'Restore hidden name')
       name.focus({ preventScroll: true })
       revealed()
+      checkDepth()
       name.blur()
       check(alpha(dot) <= 0.33 && alpha(name) === 0, 'Restore muted dot and hidden name')
     }
@@ -826,6 +864,8 @@
             }
             const concealed = labels().find((el) => alpha(el) === 0)
             concealed.focus({ preventScroll: true })
+            if (concealed.matches(':focus-visible'))
+              check($('#focusName').textContent === concealed.textContent, 'Concealed focus readout')
             check(doc.activeElement === concealed && readable() === expected, 'Keyboard retains foreground')
             concealed.click()
             check(

@@ -1,5 +1,5 @@
 import { setupPreferences, accentOn, canvasBrightness } from './preferences.js'
-import { surfaces, paintFaces, layerOpacity, extraDensity } from './surfaces.js'
+import { depthBands, surfaces, paintFaces, layerOpacity, extraDensity } from './surfaces.js'
 import { setupEdges } from './edges.js'
 import { renderStudy, studyFor } from './study.js'
 import { makeLights } from './light.js'
@@ -83,7 +83,7 @@ export function setupOperations(update, icon, highlight, openModal) {
   focusName.id = 'focusName'
   focusName.setAttribute('aria-hidden', 'true')
   drawing.append(focusName)
-  const svg = $('skeleton')
+  const svg = $('geometry')
   let point, projection, system, chart, controls, wires
   const turn = createEversion()
   let lastTurnTime = 0,
@@ -92,14 +92,55 @@ export function setupOperations(update, icon, highlight, openModal) {
     animation = 0
 
   const element = (tag) => document.createElementNS(svg.namespaceURI, tag)
-  const ink = element('g')
+  const ink = element('defs')
   const polygons = Array.from({ length: 12 }, () => element('polygon'))
   svg.append(...polygons, ink)
-  const lines = charts.operational.edges.map(() => {
+  const lines = charts.operational.edges.map((_, i) => {
     const line = element('line')
+    line.id = 'edge-' + i
     ink.append(line)
     return line
   })
+
+  function surface() {
+    const layer = element('svg')
+    layer.setAttribute('aria-hidden', 'true')
+    $('skeleton').append(layer)
+    return layer
+  }
+  // Reuse the complete styled line at each intersected depth, preserving
+  // stroke width and dash phase. Only the ink is split, never the hit path.
+  const bands = []
+  function paintWires(projected, order) {
+    bands.forEach((band) => (band.used = 0))
+    wires.forEach(({ a, b }, i) => {
+      const u = projected.get(a),
+        v = projected.get(b)
+      if (!u.opacity || !v.opacity) return
+      const dx = v.px - u.px,
+        dy = v.py - u.py
+      order.split(u, v, (index, start, end) => {
+        if (!bands[index]) {
+          const svg = surface()
+          svg.style.zIndex = 3 * index + 1
+          bands[index] = { svg, used: 0 }
+        }
+        const band = bands[index]
+        const part = band.svg.children[band.used++] ?? element('use')
+        if (!part.parentNode) band.svg.append(part)
+        const ref = '#' + lines[i].id
+        if (part.getAttribute('href') !== ref) part.setAttribute('href', ref)
+        const scale = end - start
+        const x = u.px * (1 - scale) + start * dx,
+          y = u.py * (1 - scale) + start * dy
+        part.setAttribute('transform', 'matrix(' + [scale, 0, 0, scale, x, y].join(' ') + ')')
+        part.setAttribute('stroke-dashoffset', -start * Math.hypot(dx, dy))
+      })
+    })
+    bands.forEach(({ svg, used }) => {
+      while (svg.childElementCount > used) svg.lastElementChild.remove()
+    })
+  }
 
   const camera = setupCamera(drawing, paint, reduced, prefs)
   let binding, updateNames
@@ -191,8 +232,8 @@ export function setupOperations(update, icon, highlight, openModal) {
   }
 
   const edgeView = setupEdges(svg, lines, marks, update, highlight, () => updateNames?.())
-  const lights = makeLights(ink, nodes, $('derived'))
-  for (const { dot, cutout } of slots) svg.append(dot, cutout)
+  const lights = makeLights(svg, nodes, $('derived'))
+  for (const { dot, cutout } of slots) surface().append(dot, cutout)
   let route,
     waveTime = 0,
     categoricalShare = 0
@@ -338,6 +379,7 @@ export function setupOperations(update, icon, highlight, openModal) {
     const solid = surfaces(chart, projected)
     paintFaces(polygons, solid.faces, prefs, sumShare, nested, light)
     const markers = markerFrame(projected, system, categoricalShare)
+    const order = depthBands(markers)
     const chosen = markers.get(point).opacity ? markers.get(point) : markers.get(chart.flip(point, 3))
     const names = new Map()
     updateNames = () => {
@@ -376,7 +418,9 @@ export function setupOperations(update, icon, highlight, openModal) {
       button.classList.toggle('chosen', selected)
 
       button.style.transform = 'translate(' + x + 'px,' + y + 'px) translate(-50%,-50%)'
-      button.style.setProperty('--rank', selected ? 100 : Math.round(20 + z * 16 + 40 * emphasis))
+      const band = order.rank(depth)
+      button.style.zIndex = 3 * band + 3
+      dot.parentNode.style.zIndex = 3 * band + 2
       // Suppress a covered dot and its hit area, never its nearer partner.
       let exposed = 1
       for (const other of markers.values()) {
@@ -436,7 +480,8 @@ export function setupOperations(update, icon, highlight, openModal) {
     })
     updateNames()
     edgeView.paint(projected)
-    lights.draw(projected, route, waveTime, chart)
+    paintWires(projected, order)
+    lights.draw(projected, route, waveTime, chart, order)
   }
 
   function move(animate, previous) {
