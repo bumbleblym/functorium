@@ -218,11 +218,27 @@ export function setupOperations(update, icon, highlight, openModal) {
     button.onclick = () => {
       if (system !== button.dataset.system) update({ system: button.dataset.system })
     }
+  function fitVariance(group) {
+    if (!group.clientWidth) return
+    group.classList.remove('compact')
+    const end = group.lastElementChild.getBoundingClientRect().right
+    const margin = group.firstElementChild.getBoundingClientRect().left - group.getBoundingClientRect().left
+    group.classList.toggle('compact', end > group.getBoundingClientRect().right - margin + 0.02)
+  }
+  const varianceObserver = new ResizeObserver((entries) => {
+    for (const { target } of entries) fitVariance(target)
+  })
   function setChart(name) {
     system = name
     chart = charts[name]
     for (const button of systems) button.setAttribute('aria-pressed', button.dataset.system === system)
+    varianceObserver.disconnect()
     $('selectors').innerHTML = settings(system)
+    if (system === 'operational') {
+      const group = $('selectors').querySelector('[data-dim="1"]')
+      fitVariance(group)
+      varianceObserver.observe(group)
+    }
     controls = [...$('selectors').querySelectorAll('button')]
     for (const button of controls) {
       const axis = Number(button.dataset.axis)

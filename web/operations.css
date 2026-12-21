@@ -165,9 +165,9 @@ body:has(#operations:not([hidden])) .brand {font-size:var(--op-lg);font-weight:5
 .choice {display:flex;padding:3px;border-radius:6px;border:1px solid var(--border);container-type:inline-size}
 .choice button {flex:1 1 auto;min-height:32px;border-radius:4px;padding:0 2px;color:var(--mid);gap:0}
 .choice button:hover {background:var(--hover)}
-@container (max-width:144px) {
-  .choice button span {display:none}
-}
+/* Measure both full names at their intrinsic widths, including padding. */
+.choice[aria-label="Variance"] button {flex:1 0 auto;padding-inline:8px}
+.choice.compact button span {display:none}
 #selectors .choice.inspected {border-color:var(--accent)}
 #chartPicker {display:flex;margin:0 0 16px}
 #chartPicker button {flex:1}

@@ -572,11 +572,27 @@
           ),
         'Four binary controls with full names',
       )
-      if (!categorical)
-        check(
-          visible('#selectors button[data-value="Contravariant"] span') === groups[0].clientWidth - 6 > 144,
-          'Responsive variance names',
-        )
+      if (!categorical) {
+        const variance = groups[0],
+          options = [...variance.children]
+        const probe = variance.cloneNode(true)
+        probe.classList.remove('compact')
+        probe.style.cssText = 'position:absolute;visibility:hidden;width:max-content;container-type:normal'
+        variance.parentNode.append(probe)
+        const fits = box(probe).width <= box(variance).width + 0.02
+        probe.remove()
+        for (const button of options) {
+          const range = doc.createRange()
+          range.selectNodeContents(button)
+          const text = range.getBoundingClientRect(),
+            r = box(button)
+          check(text.left - r.left >= 7.95 && r.right - text.right >= 7.95, 'Padded variance labels')
+          check(
+            box(button.querySelector('span')).width > 0 === fits,
+            'Use full variance names only when they fit',
+          )
+        }
+      }
       const layout = [...groups, summary, $('#chartPicker')].map((el) => {
         const r = box(el)
         return [r.left, r.top - box($('#selectors')).top, r.width, r.height]
