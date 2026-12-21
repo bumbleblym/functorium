@@ -43,16 +43,31 @@ export function surfaces(chart, projected) {
   return { faces: faces.sort((a, b) => a.depth - b.depth), front, hidden }
 }
 
-const above = [-0.36, 0.8, 0.48]
-export function paintFaces(polygons, faces) {
-  faces.forEach(({ points, visible, normal }, i) => {
+const lights = {
+  Above: [-0.36, 0.8, 0.48],
+  Below: [-0.36, -0.8, 0.48],
+  Camera: [0, 0, 1],
+  Ambient: [0, 0, 0],
+}
+// Base albedo and signed diffuse contribution are independent. Neither
+// references the viewport background, which can invert separately.
+export function tone(normal, prefs, sum, light) {
+  const material = prefs.invertMaterial ? 1 - 2 * sum : 1
+  const lighting = prefs.invertLighting ? 1 - 2 * sum : 1
+  const diffuse = dot(normal, lights[prefs.light])
+  const value = 0.5 + (light ? -1 : 1) * (0.2 * material - (prefs.shading / 100) * diffuse * lighting)
+  return Math.min(1, Math.max(0, value))
+}
+export function paintFaces(polygons, faces, prefs, sum, nested, light) {
+  faces.forEach(({ points, visible, normal, layer }, i) => {
     const el = polygons[i],
       [p] = points
-    el.style.display = visible && p.opacity ? '' : 'none'
-    if (!visible || !p.opacity) return
-    const shade = 0.7 - 0.3 * dot(normal, above)
-    el.style.fill = 'color-mix(in srgb,var(--text) ' + 100 * shade + '%,var(--bg))'
-    el.style.fillOpacity = 0.15 * p.opacity * (0.2 + 0.8 * p.emphasis)
+    const show = (visible || prefs.backfaces) && p.opacity
+    el.style.display = show ? '' : 'none'
+    if (!show) return
+    const shade = 255 * tone(normal, prefs, sum + (layer - sum) * nested, light)
+    el.style.fill = 'rgb(' + shade + ' ' + shade + ' ' + shade + ')'
+    el.style.fillOpacity = (prefs.faceOpacity / 100) * p.opacity * (0.2 + 0.8 * p.emphasis)
     el.setAttribute('points', points.map((v) => v.px + ',' + v.py).join(' '))
   })
 }

@@ -1,3 +1,4 @@
+import './test/preferences.mjs'
 import './test/edges.mjs'
 import './test/guide.mjs'
 import './test/camera.mjs'

@@ -41,7 +41,7 @@ body:has(#operations:not([hidden])) .brand {font-size:var(--op-lg);font-weight:5
 #space {
   display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto auto;
   position:relative;isolation:isolate;min-width:0;padding:22px 25px;
-  background:var(--bg);container-type:inline-size;
+  background:var(--canvas,var(--bg));container-type:inline-size;
 }
 .spaceToolbar,.opResult {display:flex;align-items:center;justify-content:space-between}
 .spaceToolbar {grid-area:1/1;width:fit-content;gap:10px;align-self:start}
@@ -64,7 +64,9 @@ body:has(#operations:not([hidden])) .brand {font-size:var(--op-lg);font-weight:5
   stroke-width:calc(1.25px + .28px * var(--depth));
 }
 #skeleton polygon {pointer-events:none}
-#skeleton line.rear {stroke:var(--mid);stroke-dasharray:4 4;stroke-opacity:.35}
+#skeleton line.rear {stroke:var(--mid);stroke-opacity:.35}
+#space[data-rear=Dashed] line.rear {stroke-dasharray:4 4}
+#skeleton line.omitted {display:none}
 #skeleton line:is(.preview,.inspected) {stroke-opacity:1}
 #skeleton [data-layer=bridge] {stroke-dasharray:4 5}
 #skeleton line.adjacent {stroke-width:calc(1.65px + .28px * var(--depth))}
@@ -261,4 +263,61 @@ body:has(#operations:not([hidden])) .brand {font-size:var(--op-lg);font-weight:5
   .top .actions .iconBtn {width:29px}
   .top .actions #searchBtn {width:29px}
   .top .brand {font-size:var(--op-md)}
+}
+
+/* Canvas contrast follows the local background, including mid-turn.
+   The settings dialog and inspector inherit the application theme. */
+#space :is(#drawing,#gizmo,#notation,.cameraTools,.spaceToolbar .segment) {
+  --text:#f0f0f0;--mid:#c5c5c5;--muted:#a1a1a1;--bg:var(--canvas);
+  --accent:#b19aff;--tint:color-mix(in srgb,var(--accent) 13%,transparent);
+  --panel:#19191a;--surface:#222223;--border:#363637;--hover:#2c2c2d;
+}
+#space.bright :is(#drawing,#gizmo,#notation,.cameraTools,.spaceToolbar .segment) {
+  --text:#1c1c1c;--mid:#434343;--muted:#686868;--accent:#6342c6;
+  --panel:#fafafa;--surface:#f1f1f1;--border:#d9d9d9;--hover:#e8e8e8;
+}
+#space.turning :is(#drawing,#gizmo,#notation,.cameraTools) {
+  --text:white;--mid:white;--muted:white;--accent:#e0d6ff;
+}
+#space.turning.bright :is(#drawing,#gizmo,#notation,.cameraTools) {
+  --text:black;--mid:black;--muted:black;--accent:#25006e;
+}
+#space.turning #vertices button:not(.active,.paired,[aria-pressed=true]) {opacity:max(.85,var(--visibility))}
+/* Keep the popover over the inspector so the preview remains visible. */
+.spaceToolbar {width:100%}
+.cameraTools {display:flex;align-items:center;gap:2px}
+#viewToggle,#viewClose {width:34px;height:34px;color:var(--muted);border-radius:5px}
+#viewToggle[aria-expanded=true] {background:var(--tint);color:var(--accent)}
+#viewPanel {
+  position:absolute;top:16px;left:calc(100% + 12px);z-index:110;
+  background:var(--panel);border:1px solid var(--border);border-radius:10px;
+  width:min(354px,var(--side) - 24px);max-height:calc(100% - 32px);padding:4px 16px 12px;overflow:auto;
+  overscroll-behavior:contain;scrollbar-width:thin;box-shadow:var(--shadow);
+  font-size:var(--op-sm);accent-color:var(--accent)
+}
+#viewPanel header,#viewPanel footer,#viewGroups details>div {display:flex;align-items:center;justify-content:space-between;gap:8px}
+#viewPanel header {height:42px;font-size:var(--op-md)}
+#viewPanel footer {gap:4px;flex-wrap:wrap;border-top:1px solid var(--border);padding-top:8px}
+#viewPanel :is(footer,#viewImport) button {min-height:32px;color:var(--mid)}
+#viewPanel textarea,#viewPanel select {background:var(--surface);color:var(--text);border:1px solid var(--border);border-radius:5px;padding:4px 6px}
+#viewPanel textarea {width:100%;resize:vertical;font:var(--op-xs)/1.5 var(--mono)}
+#viewCancel {margin-left:16px}
+#viewGroups summary {padding:10px 0;cursor:pointer;border-top:1px solid var(--border)}
+#viewGroups details[open] {padding-bottom:8px}
+#viewGroups details>div {min-height:34px}
+#viewGroups label {flex:1;color:var(--mid);cursor:pointer}
+#viewGroups h4 {font-size:inherit;margin:10px 0 4px}
+#viewGroups input {margin:0;cursor:pointer}
+#viewGroups input[type=checkbox] {width:17px;height:17px}
+#viewGroups input[type=range] {width:32%}
+#viewGroups output {width:52px;font-variant-numeric:tabular-nums;text-align:right}
+#viewStatus {color:var(--muted);overflow-wrap:anywhere}
+@media(max-width:780px) {
+  #space:has(#viewPanel:not([hidden])) {z-index:2}
+  #viewPanel {top:min(100% - 128px,100dvh - var(--h) - 190px);left:auto;right:8px;width:min(354px,100% - 16px);max-height:clamp(180px,100dvh - var(--h) - 100% + 120px,460px);padding-inline:12px}
+}
+@container(max-width:340px) {
+  .spaceToolbar {gap:3px}
+  .cameraTools {gap:0}
+  #viewPanel footer {font-size:var(--op-xs)}
 }

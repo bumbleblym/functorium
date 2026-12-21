@@ -319,7 +319,7 @@ export function setupEdges(svg, lines, marks, update, highlight) {
       const u = projected.get(a),
         v = projected.get(b),
         hit = hits[i]
-      const visible = u.opacity > 0.5 && v.opacity > 0.5
+      const visible = u.opacity > 0.5 && v.opacity > 0.5 && !lines[i].classList.contains('omitted')
       hit.style.display = visible ? '' : 'none'
       hit.setAttribute('tabindex', visible ? '0' : '-1')
       hit.setAttribute('d', 'M' + u.px + ',' + u.py + 'L' + v.px + ',' + v.py)

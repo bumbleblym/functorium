@@ -1,3 +1,4 @@
+import { setupPreferences } from './preferences.js'
 import { surfaces, paintFaces } from './surfaces.js'
 import { setupEdges } from './edges.js'
 import { renderStudy, studyFor } from './study.js'
@@ -58,6 +59,12 @@ function settings(system) {
 const reduced = matchMedia('(prefers-reduced-motion: reduce)')
 
 export function setupOperations(update, icon, highlight, openModal) {
+  const prefs = setupPreferences(paint)
+  const space = $('space')
+  new MutationObserver(paint).observe(document.documentElement, {
+    attributes: true,
+    attributeFilter: ['class'],
+  })
   const drawing = $('drawing')
   const svg = $('skeleton')
   let point, projection, system, chart, controls, wires, turnAxis
@@ -240,7 +247,15 @@ export function setupOperations(update, icon, highlight, openModal) {
   function paint() {
     const { width: w, height: h } = drawing.getBoundingClientRect()
     if (!w || !h || !point) return
-    const radius = viewportRadius(w, h, camera.zoom, labelExtent())
+    const light = document.documentElement.classList.contains('light')
+    const invert = prefs.invertBackground ? smoothstep(0.28, 0.72, sumShare) : 0
+    const brightness = light ? 1 - invert : invert
+    space.style.setProperty('--canvas', 'color-mix(in srgb,white ' + brightness * 100 + '%,#111112)')
+    space.classList.toggle('bright', brightness > 0.42)
+    space.classList.toggle('turning', brightness > 0.22 && brightness < 0.76)
+    space.dataset.rear = prefs.hiddenEdges
+    const options = { perspective: prefs.perspective }
+    const radius = viewportRadius(w, h, camera.zoom, { ...labelExtent(), ...options })
     drawing.dataset.radius = radius
     const frame = projectSpace(
       angle,
@@ -250,6 +265,7 @@ export function setupOperations(update, icon, highlight, openModal) {
       chart.coordinates.get(point)[3],
       chart,
       sumShare,
+      options,
     )
     for (const v of frame) nodes.get(v.op).hidden = !v.opacity
     // Read all text bounds together, before writing any transforms.
@@ -260,7 +276,7 @@ export function setupOperations(update, icon, highlight, openModal) {
       projected.set(v.op, v)
     }
     const solid = surfaces(chart, projected)
-    paintFaces(polygons, solid.faces)
+    paintFaces(polygons, solid.faces, prefs, sumShare, nested, light)
     const markers = markerFrame(projected, system, categoricalShare)
     const chosen = markers.get(point)
     pickable = []
@@ -300,7 +316,9 @@ export function setupOperations(update, icon, highlight, openModal) {
       const u = projected.get(a),
         v = projected.get(b),
         line = lines[i]
-      line.classList.toggle('rear', axis !== 3 && solid.hidden(a, b))
+      const rear = axis !== 3 && solid.hidden(a, b)
+      line.classList.toggle('rear', rear)
+      line.classList.toggle('omitted', rear && prefs.hiddenEdges === 'Hidden')
       line.style.setProperty('--depth', (u.depth / u.scale + v.depth / v.scale) / 2)
       line.setAttribute('x1', u.px)
       line.setAttribute('y1', u.py)
@@ -406,6 +424,7 @@ export function setupOperations(update, icon, highlight, openModal) {
       <h3>Interaction</h3>
       <dl>
         <dt>Compare</dt><dd>Click a line or Tab to it and press Enter or Space.</dd>
+        <dt>View settings</dt><dd>Use the sliders beside Reset to adjust rendering. Inversion applies to Sum in the codomain.</dd>
         <dt>Nested cubes</dt><dd>Dashed lines connect Product outside to Sum inside.</dd>
         <dt>Single cube</dt><dd>Switch the codomain tensor to turn the cube inside out.</dd>
         <dt>Rotate</dt><dd>Drag the cube or compass. Select a compass tip to face it.</dd>

@@ -81,6 +81,15 @@ Double-click either view or use **Reset** to return home. With focus on
 the drawing or an axis endpoint, use the arrow keys to rotate, brackets to roll, `+` or `-` to
 zoom and `0` to reset. Camera changes stay local.
 
+Open **View settings** beside Reset to preview changes. The perspective
+slider reaches orthographic at zero. For Sum you can invert the canvas,
+surface tone and lighting independently. With nested cubes the inner
+surface gets the Sum treatment even while Product is selected.
+
+Settings persist in this browser. Use **Copy JSON** and **Import JSON**
+to transfer them. **Restore defaults** changes rendering preferences
+and leaves the camera alone. **Reset** restores only the camera.
+
 Try changing only the variance from Covariant to Contravariant in Operational. Both corners have
 type `(f a, f b) -> f (a, b)`. The variance changes from covariant to
 contravariant, and the related class changes from `Apply` to `Divise`.

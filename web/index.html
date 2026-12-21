@@ -32,7 +32,22 @@
         <button data-projection="cube" data-icon="cube">Single cube</button>
         <button data-projection="nested" data-icon="nested">Nested cubes</button>
       </div>
+      <div class="cameraTools">
       <button id="cameraReset" title="Reset camera (0)" aria-label="Reset camera" class="outline">↺ Reset</button>
+      <button id="viewToggle" title="View settings" aria-label="View settings" aria-controls="viewPanel" aria-expanded="false">
+        <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h4m4 0h10M3 17h10m4 0h4"/><circle cx="9" cy="7" r="2"/><circle cx="15" cy="17" r="2"/></svg>
+      </button>
+      </div>
+      <section id="viewPanel" role="dialog" aria-label="View settings" hidden>
+        <header>View settings<button id="viewClose" aria-label="Close view settings">×</button></header>
+        <div id="viewGroups"></div>
+        <footer><button id="viewCopy">Copy JSON</button><button id="viewPaste">Import JSON</button><button id="viewRestore">Restore defaults</button></footer>
+        <div id="viewImport" hidden>
+          <textarea id="viewJSON" rows="4" aria-label="View settings JSON" spellcheck="false" placeholder="Paste settings JSON"></textarea>
+          <button id="viewApply">Apply</button><button id="viewCancel">Cancel</button>
+        </div>
+        <p id="viewStatus" role="status"></p>
+      </section>
     </div>
     <div id="gizmo" role="group" aria-label="Drag or use arrow keys to rotate the camera. Select an endpoint to align."></div>
     <div id="drawing" tabindex="0" role="group" aria-label="Drag or use arrow keys to rotate. Scroll, pinch or use plus and minus to zoom. Press zero to reset.">

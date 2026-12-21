@@ -131,6 +131,48 @@
           .length === 3,
       'Home faces and hidden edges',
     )
+    const setView = (name, value) => {
+      const t = $('#view-' + name)
+      if (typeof value === 'boolean') t.checked = value
+      else t.value = value
+      t.dispatchEvent(new Event('input', { bubbles: true }))
+    }
+    check(!visible('#viewPanel'), 'Closed view settings')
+    click('#viewToggle')
+    const pop = box($('#viewPanel'))
+    check(
+      pop.left >= 0 && pop.right <= width && pop.bottom <= height + 1 && pop.height > 0,
+      'View settings fit',
+    )
+    setView('faceOpacity', 24)
+    setView('backfaces', true)
+    check(
+      all('#skeleton polygon').filter(
+        (p) => p.style.display !== 'none' && Number(style(p).fillOpacity) === 0.24,
+      ).length === 6,
+      'Live faces',
+    )
+    setView('hiddenEdges', 'Hidden')
+    check(wires().filter((el) => style(el).display !== 'none').length === 9, 'Hide rear edges')
+    const saved = win.localStorage.getItem('functorium.view.v1')
+    check(JSON.parse(saved).settings.faceOpacity === 24, 'Persist view')
+    function paste(text) {
+      click('#viewPaste')
+      $('#viewJSON').value = text
+      click('#viewApply')
+    }
+    paste(saved.replace('24', '9999'))
+    check(
+      visible('#viewImport') && win.localStorage.getItem('functorium.view.v1') === saved,
+      'Invalid import is atomic',
+    )
+    click('#viewRestore')
+    check($('#view-faceOpacity').value === '15', 'View defaults')
+    paste(saved)
+    check(!visible('#viewImport') && $('#view-faceOpacity').value === '24', 'Valid import')
+    click('#viewRestore')
+    keys('Escape')
+    check(!visible('#viewPanel'), 'Dismiss view settings')
     const checkTypeScale = () => {
       const sizes = ['12px', '13px', '14px', '16px']
       for (const el of all('#operations *')) {
