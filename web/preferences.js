@@ -168,9 +168,7 @@ function group([name, settings]) {
 }
 export function setupPreferences(refresh) {
   const $ = (id) => document.getElementById(id)
-  const panel = $('viewPanel'),
-    trigger = $('viewToggle'),
-    editor = $('viewJSON'),
+  const editor = $('viewJSON'),
     status = $('viewStatus')
   const prefs = { ...defaults }
   try {
@@ -235,29 +233,6 @@ export function setupPreferences(refresh) {
     const v = t.type === 'range' ? t.valueAsNumber : t.type === 'checkbox' ? t.checked : t.value
     if (Object.hasOwn(fields, t.name) && valid(fields[t.name], v)) apply({ [t.name]: v })
   }
-  function open(show) {
-    panel.hidden = !show
-    trigger.setAttribute('aria-expanded', show)
-    $('viewImport').hidden = true
-    status.textContent = ''
-    if (show) panel.querySelector('summary').focus({ preventScroll: true })
-  }
-  trigger.onclick = () => open(panel.hidden)
-  $('viewClose').onclick = () => {
-    open(false)
-    trigger.focus({ preventScroll: true })
-  }
-  panel.onkeydown = (e) => {
-    e.stopPropagation()
-    if (e.key === 'Escape') $('viewClose').click()
-  }
-  document.addEventListener('pointerdown', (e) => {
-    if (!panel.hidden && !panel.contains(e.target) && !trigger.contains(e.target)) open(false)
-  })
-  document.addEventListener('keydown', (e) => {
-    if (!panel.hidden && e.key === 'Escape') $('viewClose').click()
-  })
-  window.addEventListener('hashchange', () => open(false))
   $('viewRestore').onclick = () => {
     $('viewImport').hidden = true
     apply(defaults, 'Defaults restored.')

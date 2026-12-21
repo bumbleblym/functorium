@@ -158,6 +158,12 @@
     }
     check(!visible('#viewPanel'), 'Closed view settings')
     click('#viewToggle')
+    await Promise.all(
+      $('#sheet')
+        .getAnimations()
+        .map((a) => a.finished),
+    )
+    if (mobile) await new Promise((resolve) => win.requestAnimationFrame(resolve))
     const pop = box($('#viewPanel'))
     check(
       pop.left >= 0 && pop.right <= width && pop.bottom <= height + 1 && pop.height > 0,
@@ -683,7 +689,7 @@
       )
       check(
         box($('#chartPicker')).top >= box($('#selectors')).bottom &&
-          box($('#chartPicker')).bottom <= box($('#derived')).top,
+          box($('#chartPicker')).bottom <= box($('#dock')).top,
         'Chart controls below all fields',
       )
       check(

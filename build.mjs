@@ -29,6 +29,7 @@ for (const asset of [
   'study.js',
   'edges.js',
   'operations.js',
+  'sheet.js',
   'operations.css',
 ]) {
   copyFileSync('web/' + asset, 'dist/' + asset)

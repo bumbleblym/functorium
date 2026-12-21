@@ -238,6 +238,20 @@ layouts reserve a fixed handle row so opening the inspector does not
 change the camera, fit or drawing bounds. Comparisons keep the same
 coordinate controls and never scroll the document.
 
+[The compact sheet](web/sheet.js) hosts operation details, comparisons
+and the same preferences panel used on desktop. The handle supports
+taps, captured pointer drags and the arrow keys. A downward swipe
+at the top of the content steps down one level. Escape and the close
+button return focus to the originating control. The sheet is non-modal
+so that the camera remains available above it.
+
+The selection animation owns the completion signal. A new selection
+replaces the previous request, and input on the camera, compass or
+Reset clears it. The sheet opens halfway after the last light wave and
+any queued turns. Reduced motion completes synchronously. Changing the
+sheet height affects only the overlay. The inspector and settings each
+have their own scroll container with scroll chaining disabled.
+
 ### View preferences
 
 [preferences.js](web/preferences.js) defines the controls, defaults and

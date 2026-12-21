@@ -66,7 +66,10 @@
   </aside>
   <div id="dock">
   <section id="sheet" aria-label="Operation details">
-    <button id="sheetHandle" aria-expanded="false" aria-controls="inspector"></button>
+    <div id="sheetBar">
+      <button id="sheetHandle" aria-expanded="false" aria-controls="inspector"></button>
+      <button id="sheetClose" aria-label="Dismiss details">×</button>
+    </div>
     <div id="inspector">
     <section id="comparison" class="study" aria-label="Edge comparison" hidden></section>
     <div id="derived" aria-live="polite" aria-atomic="true">

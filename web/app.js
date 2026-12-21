@@ -434,6 +434,7 @@ modal.onclick=e=>{if(e.target.closest('[data-close]'))modal.close();else if(e.ta
 const operationsView = setupOperations(update,icon,highlight,openModal)
 function render(old){
  const g=state.mode==='graph', ops=state.mode==='operations'
+ if(!ops&&old?.mode==='operations')operationsView.leave()
  $('#operations').hidden=!ops
  $('#explore').hidden=!g
  $('#compare').hidden=state.mode!=='compare'

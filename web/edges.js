@@ -258,7 +258,8 @@ export function setupEdges(svg, lines, marks, update, highlight, updateNames) {
     }
     const point = [pair.a, pair.b].includes(state.point) ? state.point : pair.a
     update({ edge: pair, point })
-    panel.querySelector('[data-exit]').focus({ preventScroll: true })
+    if (!$('operations').classList.contains('compact'))
+      panel.querySelector('[data-exit]').focus({ preventScroll: true })
   }
   function emphasize(pair) {
     pair = pair ?? state?.edge

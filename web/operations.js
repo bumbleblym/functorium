@@ -1,3 +1,4 @@
+import { setupSheet } from './sheet.js'
 import { setupPreferences, accentOn, canvasBrightness } from './preferences.js'
 import { depthBands, surfaces, paintFaces, layerOpacity, extraDensity } from './surfaces.js'
 import { setupEdges } from './edges.js'
@@ -60,6 +61,7 @@ const motionQuery = matchMedia('(prefers-reduced-motion: reduce)')
 
 export function setupOperations(update, icon, highlight, openModal) {
   const { prefs, configure } = setupPreferences(() => {
+    sheet.motion()
     camera.orient()
     if (!prefs.propagation) {
       lights.stop()
@@ -74,23 +76,8 @@ export function setupOperations(update, icon, highlight, openModal) {
     },
   }
   const space = $('space')
-  const root = $('operations')
-  const stacked = matchMedia('(orientation: portrait) and (max-width: 1024px)')
-  const phone = matchMedia('(max-width: 780px), (max-height: 560px)')
-  const handle = $('sheetHandle')
-  function expand(open) {
-    root.classList.toggle('expanded', open)
-    handle.setAttribute('aria-expanded', open)
-    $('inspector').inert = root.classList.contains('compact') && !open
-  }
-  function layout() {
-    root.classList.toggle('stacked', stacked.matches)
-    root.classList.toggle('compact', stacked.matches || phone.matches)
-    expand(false)
-  }
-  layout()
-  for (const query of [stacked, phone]) query.addEventListener('change', layout)
-  handle.onclick = () => expand(!root.classList.contains('expanded'))
+  const sheet = setupSheet(prefs, reduced)
+  let selectionSource
   new MutationObserver(paint).observe(document.documentElement, {
     attributes: true,
     attributeFilter: ['class'],
@@ -234,7 +221,8 @@ export function setupOperations(update, icon, highlight, openModal) {
           pressed = nearest(event, op)
         }
         el.onclick = (event) => {
-          select(event.detail ? (pressed ?? nearest(event, op)) : op)
+          const chosen = event.detail ? (pressed ?? nearest(event, op)) : op
+          select(chosen, marks.get(chosen).button)
           pressed = null
         }
         el.onmouseenter = el.onmousemove = (event) => {
@@ -256,7 +244,8 @@ export function setupOperations(update, icon, highlight, openModal) {
     waveTime = 0,
     categoricalShare = 0
 
-  function select(next) {
+  function select(next, source) {
+    selectionSource = source
     update({ point: next, edge: null })
   }
 
@@ -347,7 +336,7 @@ export function setupOperations(update, icon, highlight, openModal) {
       const axis = Number(button.dataset.axis)
       const target = () => (button.getAttribute('aria-pressed') === 'true' ? null : chart.flip(point, axis))
       button.onclick = () => {
-        if (target()) select(target())
+        if (target()) select(target(), button)
       }
       button.onpointerenter = (e) => {
         if (e.pointerType === 'mouse' && !holding) hover(target())
@@ -628,6 +617,7 @@ export function setupOperations(update, icon, highlight, openModal) {
         route = null
         lights.stop()
         drawing.classList.remove('moving')
+        sheet.settled()
       }
     }
     if (
@@ -685,6 +675,7 @@ export function setupOperations(update, icon, highlight, openModal) {
         <dt>Single cube</dt><dd>Switch the codomain tensor to turn the cube inside out.</dd>
         <dt>Rotate</dt><dd>Drag the cube or compass. Select a compass tip to face it.</dd>
         <dt>Zoom</dt><dd>Scroll or pinch over either view.</dd>
+        <dt>Details</dt><dd>On small screens, tap or drag the handle for details. Use the arrow keys to adjust the sheet or Escape to dismiss.</dd>
         <dt>Keyboard</dt><dd>Focus the cube or compass. Arrows orbit, [ ] roll, + and − zoom.</dd>
         <dt>Reset</dt><dd>Double-click, choose Reset or press 0.</dd>
       </dl>
@@ -730,10 +721,16 @@ export function setupOperations(update, icon, highlight, openModal) {
       : 'Proposed'
     hover(null)
     edgeView.show(next, wires)
-    handle.textContent = next.edge ? next.edge.a.className + ' ↔ ' + next.edge.b.className : point.className
-    if (previous !== point || next.edge) $('inspector').scrollTop = 0
-    if (next.edge || $('comparison').contains(document.activeElement)) expand(!!next.edge)
+    sheet.change(next, selectionSource)
+    selectionSource = null
     move(animate, next.edge ? null : previous)
   }
-  return { show, notation }
+  return {
+    show,
+    notation,
+    leave: () => {
+      cancelHold()
+      sheet.dismiss(false)
+    },
+  }
 }

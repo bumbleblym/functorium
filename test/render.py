@@ -86,10 +86,90 @@ def check_nested(page):
     print("Nested layer taps, previews, holds and drag cancellation passed")
 
 
+def check_sheet(page):
+    def state():
+        return page.locator("#operations").get_attribute("data-sheet")
+
+    def geometry():
+        return page.locator("#drawing").evaluate("""el => [
+          el.getBoundingClientRect().toJSON(), el.dataset.radius, el.dataset.pose, el.dataset.zoom
+        ]""")
+
+    def dismiss():
+        page.keyboard.press("Escape")
+        assert state() == "collapsed"
+
+    for width, height in [(320, 568), (568, 320), (390, 752), (844, 390)]:
+        page.set_viewport_size({"width": width, "height": height})
+        page.locator("#operations.compact").wait_for()
+        page.locator("#sheetHandle").wait_for()
+        page.evaluate("new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))")
+        before = geometry()
+        assert page.evaluate("""() => document.documentElement.scrollHeight <= innerHeight &&
+          ['.spaceToolbar','#square','#chartPicker','#sheetHandle'].every(s => {
+            const b = document.querySelector(s).getBoundingClientRect()
+            return b.top >= 0 && b.bottom <= innerHeight+1 && b.right <= innerWidth+1
+          })""")
+        page.locator("#sheetHandle").tap()
+        assert state() == "half" and geometry() == before
+        page.locator("#sheetHandle").press("ArrowUp")
+        assert state() == "expanded" and geometry() == before
+        page.locator("#sheetHandle").press("ArrowDown")
+        assert state() == "half"
+        handle = page.locator("#sheetHandle").bounding_box()
+        x, y = handle["x"]+60, handle["y"]+15
+        page.mouse.move(x,y)
+        page.mouse.down()
+        page.mouse.move(x, y+56,steps=6)
+        page.mouse.up()
+        assert state() == "collapsed" and geometry() == before
+        page.locator("#viewToggle").tap()
+        assert state() == "half" and geometry() == before
+        assert page.locator("#sheet #viewPanel").is_visible()
+        dismiss()
+        assert page.evaluate("document.activeElement.id") == "viewToggle"
+        target = page.locator('#selectors [data-axis="3"][aria-pressed=false]')
+        target.press("Enter")
+        assert state() == "half" and geometry() == before
+        dismiss()
+        assert page.evaluate('document.activeElement.matches("#selectors [data-axis]")')
+        edge = page.locator('#geometry .hit[tabindex="0"]').first
+        edge.press("Enter")
+        assert state() == "half" and page.locator("#comparison").is_visible()
+        dismiss()
+        assert page.evaluate('document.activeElement.matches(".hit")')
+        page.locator("#sheetHandle").tap()
+        page.locator("#sheetHandle").press("ArrowUp")
+        page.locator("#comparison [data-exit]").click()
+        assert state() == "collapsed"
+    print("Fixed geometry, swipe, keyboard and shared sheet passed")
+
+    # Exercise interruptions using the actual animation clock.
+    page.emulate_media(reduced_motion="no-preference")
+    # Wait for existing MediaQueryList listeners to receive the change.
+    page.evaluate("new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))")
+    page.evaluate("""() => {
+      const change = i => document.querySelector('#selectors [data-axis="'+i+'"][aria-pressed=false]').click()
+      change(0); change(1); change(2)
+    }""")
+    assert state() == "collapsed"
+    page.locator('#drawing:not(.moving)').wait_for()
+    assert state() == "half"
+    assert page.locator('#sheetHandle').text_content() == page.locator('#structureName').text_content()
+    dismiss()
+    page.evaluate("""() => {
+      document.querySelector('#selectors [data-axis="3"][aria-pressed=false]').click()
+      document.querySelector('#drawing').dispatchEvent(new WheelEvent('wheel',{deltaY:10}))
+    }""")
+    page.locator('#drawing:not(.moving)').wait_for()
+    assert state() == "collapsed"
+    print("Latest selection and camera cancellation passed")
+
+
 def run(engine, url):
     browser = engine.launch(executable_path=os.getenv(engine.name.upper()))
     print(engine.name, browser.version)
-    page = browser.new_page(viewport={"width": 1440, "height": 960}, reduced_motion="reduce")
+    page = browser.new_page(viewport={"width": 1440, "height": 960}, has_touch=True, reduced_motion="reduce")
     errors = []
     page.on("pageerror", lambda error: errors.append(str(error)))
     page.goto(url)
@@ -98,6 +178,7 @@ def run(engine, url):
     check_wires(page, "cube", 12)
     check_wires(page, "nested", 32)
     check_nested(page)
+    check_sheet(page)
     assert not errors, errors
     browser.close()
 
