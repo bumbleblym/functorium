@@ -17,7 +17,6 @@ import {
 
 const $ = (id) => document.getElementById(id)
 const tensor = (side) => (side.tensor === 'Product' ? '×' : '+')
-const variance = (op) => (op.variance === 'Covariant' ? '⁺' : '⁻')
 const arrow = (op, outside, inside) =>
   op.direction === 'Lax' ? outside + ' → ' + inside : inside + ' → ' + outside
 
@@ -211,19 +210,13 @@ export function setupOperations(update, icon, highlight, openModal) {
       dot.classList.toggle('active', op === hovered)
       button.classList.toggle('active', op === hovered)
     }
-    let change
-    wires.forEach(({ a, b, axis }, i) => {
+    wires.forEach(({ a, b }, i) => {
       const adjacent = a === target || b === target
       const connecting = hovered && adjacent && (a === point || b === point)
       lines[i].classList.toggle('preview', !!hovered && adjacent)
       lines[i].classList.toggle('adjacent', adjacent)
       lines[i].classList.toggle('connecting', !!connecting)
-      if (connecting && target !== point) {
-        const dim = chart.axes[axis]
-        change = dim.label + ' → ' + dim.value(target)
-      }
     })
-    $('edgeHint').textContent = change || (hovered ? hovered.signature : 'Each edge changes one setting.')
   }
 
   function paint() {
@@ -360,20 +353,46 @@ export function setupOperations(update, icon, highlight, openModal) {
   })
   $('notation').onclick = () =>
     openModal(
-      'info',
-      '<div class="modalTop">' +
-        icon('cube') +
-        '<h2>Reading the cubes</h2><button data-close class="iconBtn" aria-label="Close notation">' +
-        icon('close') +
-        '</button></div>' +
-        '<div class="modalBody"><p>Each vertex represents a binary operation shape. An edge changes one choice. It says nothing about superclass constraints or laws.</p>' +
-        '<h3>Nested cubes</h3><p>Product is outside and Sum is inside. The selected codomain tensor brings its cube into focus. Hover or tab to a muted operation to see it clearly.</p>' +
-        '<h3>Comparing edges</h3><p>Choose a line or use Edges to reach any of the 32 comparisons, including codomain tensor changes in Single cube. Overlapping wires open a shorter list. Use Tab and Enter or Space. A comparison stays open even when its endpoints stop being neighbours.</p>' +
-        '<h3>Camera</h3><p>Drag the cube or its orientation indicator to rotate both. Scroll or pinch over either to zoom. Choose an axis end to face it. Double-click or Reset to return home. With the cube or an endpoint focused use arrows to orbit, brackets to roll, + or − to zoom and 0 to reset. The six labels align the view with the corresponding choices.</p>' +
-        '<h3>Reading the controls</h3><p>The top row controls variance and direction in Operational, or domain and codomain orientation in Categorical. The muted line shows the two derived values. The lower row sets the tensors. Domain chooses the tensor inside F. Codomain chooses the tensor between F a and F b. The symbols × and + stand for a pair and Either.</p>' +
-        '<p>Matching orientations give a covariant F⁺. Opposite orientations give a contravariant F⁻. Choosing Dual in the codomain reverses the arrow, from lax to oplax.</p>' +
-        '<h3>Reading the names</h3><p>Apply and Alt are covariant. Divise and Decide are contravariant. The second in each pair uses a sum inside F. Sum as a prefix selects a sum outside F. Un reverses the arrow and implies no inverse, section or retraction laws. Only the four unprefixed names refer to existing classes here.</p>' +
-        '<h3>Two coordinate systems</h3><p>Operational keeps variance fixed when you reverse the arrow. Categorical keeps domain orientation fixed instead. Switching modes moves the affected operations to their new corners. Each edge follows an axis of the selected coordinate system. Dashed edges switch the codomain tensor. In Single cube, change that tensor to turn the cube inside out.</p></div>',
+      'notation',
+      `
+    <div class="modalTop">${icon('book')}<h2>Notation</h2>
+      <button data-close class="iconBtn" aria-label="Close notation">${icon('close')}</button>
+    </div>
+    <div class="modalBody">
+      <h3>Mathematics</h3>
+      <dl>
+        <dt>Vertex</dt><dd>A binary operation and its unit or counit.</dd>
+        <dt>Edge</dt><dd>One of the four active coordinates changes. No law follows from adjacency.</dd>
+        <dt>Product ×</dt><dd>A pair <code>(a, b)</code> with unit <code>()</code>.</dd>
+        <dt>Sum +</dt><dd>A choice <code>Either a b</code> with unit <code>Void</code>.</dd>
+        <dt>Domain</dt><dd>The tensor inside <code>F (a ⊗ b)</code>.</dd>
+        <dt>Codomain</dt><dd>The tensor between <code>F a</code> and <code>F b</code>.</dd>
+        <dt>Orientation</dt><dd>Id keeps arrows. Dual reverses them.</dd>
+        <dt>Variance</dt><dd>Matching orientations give covariant mapping. Opposite ones give contravariant mapping.</dd>
+        <dt>Lax</dt><dd>Codomain Id. The arrow points towards <code>F (a ⊗ b)</code>.</dd>
+        <dt>Oplax</dt><dd>Codomain Dual. Reverse the lax arrow.</dd>
+      </dl>
+      <h3>Names</h3>
+      <dl>
+        <dt><code>Apply</code></dt><dd>Covariant with domain Product.</dd>
+        <dt><code>Alt</code></dt><dd>Covariant with domain Sum.</dd>
+        <dt><code>Divise</code></dt><dd>Contravariant with domain Product.</dd>
+        <dt><code>Decide</code></dt><dd>Contravariant with domain Sum.</dd>
+        <dt><code>Sum</code> prefix</dt><dd>Use Sum in the codomain.</dd>
+        <dt><code>Un</code> prefix</dt><dd>Reverse the arrow. Neither round trip is assumed.</dd>
+        <dt>Status</dt><dd>The four roots are Haskell classes. Prefixed names are proposed.</dd>
+      </dl>
+      <h3>Interaction</h3>
+      <dl>
+        <dt>Compare</dt><dd>Click a line or Tab to it and press Enter or Space.</dd>
+        <dt>Nested cubes</dt><dd>Dashed lines connect Product outside to Sum inside.</dd>
+        <dt>Single cube</dt><dd>Switch the codomain tensor to turn the cube inside out.</dd>
+        <dt>Rotate</dt><dd>Drag the cube or compass. Select a compass tip to face it.</dd>
+        <dt>Zoom</dt><dd>Scroll or pinch over either view.</dd>
+        <dt>Keyboard</dt><dd>Focus the cube or compass. Arrows orbit, [ ] roll, + and − zoom.</dd>
+        <dt>Reset</dt><dd>Double-click, choose Reset or press 0.</dd>
+      </dl>
+    </div>`,
     )
 
   return function show(next, animate) {

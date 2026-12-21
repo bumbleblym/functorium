@@ -228,6 +228,25 @@
         check(style(el).opacity === '1', 'Opaque foreground')
     }
     check(!$('#drawing .leader'), 'No label leaders')
+    check(
+      !$('#edgeHint, #edgeToggle, #edgeList') && !$('#space').textContent.includes('Each edge changes'),
+      'No diagram caption or list',
+    )
+    click('#notation')
+    check(
+      $('#modal').open &&
+        all('#modal h3').length === 3 &&
+        all('#modal dt').length === all('#modal dd').length &&
+        $('#modal').scrollWidth <= $('#modal').clientWidth + 1,
+      'Readable notation glossary',
+    )
+    click('#modal [data-close]')
+    const reachable = () => all('#skeleton .hit[tabindex="0"]')
+    check(
+      reachable().length === 32 &&
+        reachable().every((e) => e.getAttribute('aria-label').startsWith('Compare ')),
+      'Tab reaches every nested comparison',
+    )
     // Some transparent hit areas overlap at phone widths. The centre
     // of every distinct dot must still pick its own operation.
     for (const dot of dots()) {
@@ -338,7 +357,7 @@
         'Compass anchored at lower left',
       )
       const controls = box($('.spaceToolbar'))
-      const foot = box($('#spaceFoot'))
+      const foot = box($('#notation'))
       check(
         controls.bottom <= canvas.top + 1 && (foot.left >= toolbar.right || foot.top >= toolbar.bottom - 1),
         'Compass clear of controls',
@@ -655,6 +674,20 @@
     )
     click('#selectors [data-axis="3"][data-value=Product]')
     await settle()
+    check(reachable().length === 12, 'Single-cube tab order')
+    const pointerEdge = reachable()[0]
+    const mid = pointerEdge.getPointAtLength(pointerEdge.getTotalLength() / 2)
+    const rect = box($('#skeleton'))
+    const atMidpoint = { bubbles: true, detail: 1, clientX: rect.x + mid.x, clientY: rect.y + mid.y }
+    for (const type of ['pointerdown', 'pointerup', 'click'])
+      pointerEdge.dispatchEvent(new win.PointerEvent(type, atMidpoint))
+    check(
+      visible('#comparison') &&
+        new URLSearchParams(win.location.hash.slice(1)).get('edge') === pointerEdge.dataset.edge,
+      'Direct edge selection',
+    )
+    click('#comparison [data-exit]')
+    check(doc.activeElement === pointerEdge, 'Return focus to wire')
     const edge = $('#skeleton .hit[data-edge="dual-product.dual-product~id-product.id-product"]')
     edge.focus()
     check(
@@ -676,21 +709,9 @@
       new URLSearchParams(win.location.hash.slice(1)).get('edge') === edgeId &&
         $('#comparison').textContent.includes('2 coordinates differ') &&
         !$('#skeleton line.inspected'),
-      'Retained diagonal',
+      'Retain a comparison that is no longer adjacent',
     )
     check($('#comparison').scrollWidth <= $('#comparison').clientWidth + 1, 'Comparison layout')
-    click('#edgeToggle')
-    check(all('#edgeList button').length === 32, 'Complete edge list')
-    check(
-      all('#edgeList button').every(
-        (button) =>
-          button.querySelector('b').textContent ===
-          $('#selectors [data-dim="' + button.dataset.dim + '"]').getAttribute('aria-label'),
-      ),
-      'Named edge dimensions',
-    )
-    check($('#edgeList').scrollWidth <= $('#edgeList').clientWidth + 1, 'Edge list width')
-    keys('Escape')
     click('#comparison [data-endpoint="id-product.id-product"]')
     check(!visible('#comparison') && selected() === 'id-product.id-product', 'Return to endpoint')
     click('#classLink button')

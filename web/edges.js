@@ -1,4 +1,4 @@
-import { charts, otherChart, pairs, interactions, roundTripCases, vertices, pairFor, byId } from './space.js'
+import { charts, otherChart, interactions, roundTripCases, vertices, pairFor, byId } from './space.js'
 import { studyFor, esc, refs, paragraph, section, snippet } from './study.js'
 const $ = (id) => document.getElementById(id)
 const title = (pair) => pair.a.className + ' ↔ ' + pair.b.className
@@ -218,30 +218,41 @@ export function describe(pair, system, highlight) {
   )
 }
 
-// Inclusive distance to a segment in screen space, including edge-on points.
-function distance(x, y, { u, v }) {
-  const dx = v.px - u.px,
-    dy = v.py - u.py
-  const t = Math.max(0, Math.min(1, ((x - u.px) * dx + (y - u.py) * dy) / (dx * dx + dy * dy || 1)))
-  return Math.hypot(x - u.px - dx * t, y - u.py - dy * t)
+// Hit paths overlap. Preview and select the closest visible segment,
+// breaking ties by interpolated depth at the pointer, not SVG paint order.
+export function wireAt(x, y, geometry) {
+  let best,
+    distance = Infinity,
+    depth = -Infinity
+  for (const { u, v, pair, visible } of geometry) {
+    if (!visible) continue
+    const dx = v.px - u.px,
+      dy = v.py - u.py
+    const t = Math.max(0, Math.min(1, ((x - u.px) * dx + (y - u.py) * dy) / (dx * dx + dy * dy || 1)))
+    const d = Math.hypot(x - u.px - dx * t, y - u.py - dy * t)
+    const z = u.depth + (v.depth - u.depth) * t
+    if (d < distance - 1e-6 || (Math.abs(d - distance) < 1e-6 && z > depth)) {
+      best = pair
+      distance = d
+      depth = z
+    }
+  }
+  return best
 }
 
 export function setupEdges(svg, lines, marks, update, highlight) {
-  const list = $('edgeList'),
-    panel = $('comparison'),
-    toggle = $('edgeToggle')
+  const panel = $('comparison')
   let state,
     edges,
     geometry = []
-  function closeMenu() {
-    list.hidden = true
-    toggle.setAttribute('aria-expanded', 'false')
-    emphasize(null)
-  }
   function choose(pair) {
-    closeMenu()
     if (!pair) {
+      const previous = state.edge
       update({ edge: null })
+      const index = edges.findIndex((e) => e.pair === previous)
+      const target = hits[index]
+      if (target?.getAttribute('tabindex') === '0') target.focus()
+      else marks.get(state.point).button.focus()
       return
     }
     const point = [pair.a, pair.b].includes(state.point) ? state.point : pair.a
@@ -261,65 +272,19 @@ export function setupEdges(svg, lines, marks, update, highlight) {
     edges.forEach(({ pair: p }, i) => lines[i].classList.toggle('inspected', p === pair))
     for (const el of $('selectors').querySelectorAll('[data-dim]'))
       el.classList.toggle('inspected', !!pair?.[state.system].includes(+el.dataset.dim))
-    $('edgeHint').textContent = pair
-      ? title(pair) + ' · ' + pair[state.system].map((i) => axisName(state.system, i)).join(', ')
-      : 'Each edge changes one setting.'
   }
-  function events(el) {
-    el.onmouseenter = el.onfocus = () => emphasize(pairs.get(el.dataset.edge))
-    el.onmouseleave = el.onblur = () => emphasize(null)
+  function underPointer(e, i) {
+    const rect = svg.getBoundingClientRect()
+    return wireAt(e.clientX - rect.left, e.clientY - rect.top, geometry) ?? edges[i].pair
   }
-  function menu(options) {
-    list.innerHTML = options
-      .map(
-        ({ axis, pair }) =>
-          '<button data-edge="' +
-          pair.id +
-          '" data-dim="' +
-          axis +
-          '"><b>' +
-          axisName(state.system, axis) +
-          '</b> ' +
-          title(pair) +
-          '</button>',
-      )
-      .join('')
-    list.hidden = false
-    toggle.setAttribute('aria-expanded', 'true')
-    for (const el of list.children) {
-      events(el)
-      el.onclick = () => choose(pairs.get(el.dataset.edge))
-    }
-    list.firstElementChild?.focus({ preventScroll: true })
-  }
-  toggle.onclick = () => (list.hidden ? menu([...edges].sort((a, b) => a.axis - b.axis)) : closeMenu())
-  list.onkeydown = (e) => {
-    if (e.key === 'Escape') {
-      closeMenu()
-      toggle.focus()
-    }
-    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
-      e.preventDefault()
-      const next = e.key === 'ArrowDown' ? e.target.nextElementSibling : e.target.previousElementSibling
-      next?.focus()
-    }
-  }
-  document.addEventListener('pointerdown', (e) => {
-    if (!list.hidden && !e.target.closest('#edgePicker')) closeMenu()
-  })
   const hits = lines.map((_, i) => {
     const hit = document.createElementNS(svg.namespaceURI, 'path')
     hit.classList.add('hit')
     hit.setAttribute('role', 'button')
-    events(hit)
-    hit.onclick = (e) => {
-      const rect = svg.getBoundingClientRect()
-      const options = geometry.filter(
-        (g) => g.visible && distance(e.clientX - rect.left, e.clientY - rect.top, g) < 10,
-      )
-      if (options.length > 1) menu(options)
-      else choose(edges[i].pair)
-    }
+    hit.onmouseenter = hit.onmousemove = (e) => emphasize(underPointer(e, i))
+    hit.onfocus = () => emphasize(edges[i].pair)
+    hit.onmouseleave = hit.onblur = () => emphasize(null)
+    hit.onclick = (e) => choose(e.detail ? underPointer(e, i) : edges[i].pair)
     hit.onkeydown = (e) => {
       if (e.key === 'Enter' || e.key === ' ') {
         e.preventDefault()
@@ -340,7 +305,7 @@ export function setupEdges(svg, lines, marks, update, highlight) {
   function show(next, wires) {
     state = next
     edges = wires
-    closeMenu()
+    emphasize(null)
     edges.forEach(({ pair, axis }, i) => {
       hits[i].dataset.edge = pair.id
       hits[i].setAttribute('aria-label', 'Compare ' + title(pair) + ' · ' + axisName(state.system, axis))

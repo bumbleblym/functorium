@@ -1,6 +1,26 @@
 import assert from 'node:assert/strict'
 import { charts, pairs, pairFor, interactions, roundTripCases } from '../dist/space.js'
 import guide from '../dist/guide.json' with { type: 'json' }
+import { wireAt } from '../dist/edges.js'
+// Intersecting segments with opposite slopes in depth. DOM order
+// must not decide which one gets the pointer.
+const segment = (a, b, pair) => ({
+  u: { px: a[0], py: a[1], depth: a[2] },
+  v: { px: b[0], py: b[1], depth: b[2] },
+  pair,
+  visible: true,
+})
+const vertical = segment([2, 0, 1], [2, 10, -1], 'vertical')
+const horizontal = segment([0, 4, -1], [10, 4, 1], 'horizontal')
+for (const candidates of [
+  [vertical, horizontal],
+  [horizontal, vertical],
+]) {
+  assert.equal(wireAt(2, 4, candidates), 'vertical')
+  assert.equal(wireAt(2.5, 4, candidates), 'horizontal')
+  assert.equal(wireAt(2, 4, [...candidates, { ...horizontal, visible: false }]), 'vertical')
+}
+assert.equal(wireAt(2, 4, [{ ...vertical, visible: false }, horizontal]), 'horizontal')
 assert.equal(pairs.size, 120)
 const union = new Set()
 for (const [id, pair] of pairs) {

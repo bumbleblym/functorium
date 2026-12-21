@@ -55,8 +55,6 @@ In Categorical the same move requires changing both orientations.
 Switching modes keeps the camera and wireframe fixed. Operations move to
 their new corners. In Categorical, Apply connects to Undivise along the
 codomain orientation axis. Changing this orientation also changes variance.
-When wires cross, click the crossing to choose
-between them.
 The Sum prefix chooses the outer sum. Un reverses an arrow without imposing
 either round-trip law. The twelve prefixed names are proposed terminology.
 
@@ -102,10 +100,11 @@ changes and makes no claim about which structures imply others.
 ### Compare two operations
 
 Hover or focus a wire to see its endpoints and changed coordinate.
-Click it or press Enter or Space. If several wires overlap, select from
-the short list. **Edges** opens all 32 pairs in the active chart, including
-the other layer and W connections in Single cube. Use the arrow keys in
-the list, Enter to choose and Esc to dismiss it.
+Click a line to compare its endpoints. The closest line wins at overlapping
+targets, with the nearer line taking precedence at a crossing. Tab reaches
+each visible wire separately. Press Enter or Space to compare. Switch to
+**Nested cubes** for all 32 edges, including the eight dashed links between
+codomain tensors. Open **Notation** for a glossary and camera shortcuts.
 
 Try [Apply and Unapply](https://bumbleblym.github.io/functorium/#operations=id-product.id-product&edge=dual-product.dual-product~id-product.id-product).
 Switching to Categorical retains this comparison even though the pair now differs in two coordinates.

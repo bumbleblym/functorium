@@ -182,8 +182,10 @@ requires no coordinates. A future implication order will need separate
 evidence for entailment between specifications.
 
 [The comparison view](web/edges.js) draws transparent 22-pixel hit paths
-over projected wires and offers a list when several segments are close.
-This also lets users reach hidden and end-on edges. It highlights changes
+over projected wires. Hover and click share a nearest-segment calculation
+with an interpolated depth tie-break. Each visible wire has an independent
+keyboard target, including coincident wires. The nested view exposes all
+32 comparisons. The inspector highlights changes
 within each side of an arrow and joins evidence by endpoint membership.
 
 ## Graph projection and rendering
