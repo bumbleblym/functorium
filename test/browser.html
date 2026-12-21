@@ -148,6 +148,15 @@
       'View settings fit',
     )
     check($('#view-inner').closest('details').hidden, 'No nested settings for single cube')
+    if (!mobile) {
+      const restore = $('#viewRestore')
+      $('#viewPanel').scrollTop = $('#viewPanel').scrollHeight
+      const rect = box(restore)
+      check(
+        doc.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2) === restore,
+        'Inspector never intercepts View settings',
+      )
+    }
     for (const [mode, n] of [
       ['Front', 7],
       ['Selected', 1],

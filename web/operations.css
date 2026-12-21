@@ -293,7 +293,8 @@ body:has(#operations:not([hidden])) .brand {font-size:var(--op-lg);font-weight:5
   --text:black;--mid:black;--muted:black;
 }
 #space.turning #vertices button:not(.active,.paired,[aria-pressed=true]) {opacity:calc(var(--fade) * max(.85 * var(--layer),var(--visibility)))}
-/* Keep the popover over the inspector so the preview remains visible. */
+/* Raise the whole isolated stage above positioned inspector controls. */
+#space:has(#viewPanel:not([hidden])) {z-index:2}
 .spaceToolbar {width:100%}
 .cameraTools {display:flex;align-items:center;gap:2px}
 #viewToggle,#viewClose {width:34px;height:34px;color:var(--muted);border-radius:5px}
@@ -324,7 +325,6 @@ body:has(#operations:not([hidden])) .brand {font-size:var(--op-lg);font-weight:5
 #viewGroups output {width:52px;font-variant-numeric:tabular-nums;text-align:right}
 #viewStatus {color:var(--muted);overflow-wrap:anywhere}
 @media(max-width:780px) {
-  #space:has(#viewPanel:not([hidden])) {z-index:2}
   #viewPanel {top:min(100% - 128px,100dvh - var(--h) - 190px);left:auto;right:8px;width:min(354px,100% - 16px);max-height:clamp(180px,100dvh - var(--h) - 100% + 120px,460px);padding-inline:12px}
 }
 @container(max-width:340px) {
