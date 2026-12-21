@@ -431,7 +431,7 @@ function guide(){
  '<div class="sources">'+Object.values(sourceRoots).map(v=>'<a target="_blank" rel="noopener noreferrer" href="https://hackage-content.haskell.org/package/'+v+'">'+v+icon('external')+'</a>').join('')+papers.map(p=>'<a target="_blank" rel="noopener noreferrer" href="'+esc(p.url)+'">'+esc(p.title)+' · Section 7'+icon('external')+'</a>').join('')+'</div></div>');
 }
 modal.onclick=e=>{if(e.target.closest('[data-close]'))modal.close();else if(e.target===modal){let r=modal.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)modal.close()}};
-const showOperations = setupOperations(update,icon,highlight,openModal)
+const operationsView = setupOperations(update,icon,highlight,openModal)
 function render(old){
  const g=state.mode==='graph', ops=state.mode==='operations'
  $('#operations').hidden=!ops
@@ -444,7 +444,7 @@ function render(old){
  $('#toGraph').setAttribute('aria-current',g)
  $('#toCompare').setAttribute('aria-current',state.mode==='compare')
  document.title=(ops?'Operations':g?state.selected:state.a+' vs '+state.b)+' · Functorium'
- if(ops)showOperations(state,old?.mode==='operations')
+ if(ops)operationsView.show(state,old?.mode==='operations')
  else if(g){
    drawGraph()
    if(old?.selected!==state.selected||old?.mode!=='graph')showDetails()
@@ -455,7 +455,7 @@ $('#toOperations').onclick=()=>{if(state.mode!=='operations')update({mode:'opera
 $('#toGraph').onclick=()=>{if(state.mode!=='graph')update({mode:'graph'})};
 $('#toCompare').onclick=()=>{if(state.mode!=='compare'){if(state.a===state.selected||state.b===state.selected)compare(state.a,state.b);else compare(state.selected,nearest(state.selected))}};
 function help(){
- if(state.mode==='operations')$('#notation').click()
+ if(state.mode==='operations')operationsView.notation()
  else guide()
 }
 $('#key').onclick=$('#guide').onclick=help;

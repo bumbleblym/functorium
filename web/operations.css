@@ -40,7 +40,7 @@ body:has(#operations:not([hidden])) .brand {font-size:var(--op-lg);font-weight:5
 }
 #operations button:is(:hover,:focus-visible) {color:var(--accent)}
 #space {
-  display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto auto;
+  display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto;
   position:relative;isolation:isolate;min-width:0;padding:22px 25px;
   background:var(--canvas,var(--bg));container-type:inline-size;
 }
@@ -91,7 +91,6 @@ body:has(#operations:not([hidden])) .brand {font-size:var(--op-lg);font-weight:5
 #space[data-labels=Large] #vertices button {font-size:var(--op-lg)}
 #vertices button::before {content:"";position:absolute;inset:-5px -3px}
 #vertices button.active,#vertices button.chosen,#vertices button.paired {color:var(--accent)}
-#notation {grid-area:3/1;place-self:end end}
 /* Each control has a text target and a transparent target on its tip. */
 #gizmo {grid-area:3/1;place-self:end start;position:relative;width:288px;height:122px}
 #gizmo[data-mode=Hidden] {visibility:hidden}
@@ -127,14 +126,10 @@ body:has(#operations:not([hidden])) .brand {font-size:var(--op-lg);font-weight:5
   .spaceToolbar {width:100%}
 }
 @container (max-width:470px) {
-  #notation,.spaceToolbar .outline {padding:6px 4px}
+  .spaceToolbar .outline {padding:6px 4px}
   .spaceToolbar .segment button {padding:0 5px}
 }
-@container (max-width:370px) {
-  #notation {grid-area:4/1}
-}
 @container (max-width:340px) {
-  #notation .ic {display:none}
   .spaceToolbar .segment button {padding:0 3px}
 }
 
@@ -277,19 +272,19 @@ body:has(#operations:not([hidden])) .brand {font-size:var(--op-lg);font-weight:5
 
 /* Canvas contrast follows the local background, including mid-turn.
    The settings dialog and inspector inherit the application theme. */
-#space :is(#drawing,#gizmo,#notation,.cameraTools,.spaceToolbar .segment) {
+#space :is(#drawing,#gizmo,.cameraTools,.spaceToolbar .segment) {
   --text:#f0f0f0;--mid:#c5c5c5;--muted:#a1a1a1;--bg:var(--canvas);
   --accent:var(--ink);--tint:color-mix(in srgb,var(--accent) 13%,transparent);
   --panel:#19191a;--surface:#222223;--border:#363637;--hover:#2c2c2d;
 }
-#space.bright :is(#drawing,#gizmo,#notation,.cameraTools,.spaceToolbar .segment) {
+#space.bright :is(#drawing,#gizmo,.cameraTools,.spaceToolbar .segment) {
   --text:#1c1c1c;--mid:#434343;--muted:#686868;
   --panel:#fafafa;--surface:#f1f1f1;--border:#d9d9d9;--hover:#e8e8e8;
 }
-#space.turning :is(#drawing,#gizmo,#notation,.cameraTools) {
+#space.turning :is(#drawing,#gizmo,.cameraTools) {
   --text:white;--mid:white;--muted:white;
 }
-#space.turning.bright :is(#drawing,#gizmo,#notation,.cameraTools) {
+#space.turning.bright :is(#drawing,#gizmo,.cameraTools) {
   --text:black;--mid:black;--muted:black;
 }
 #space.turning #vertices button:not(.active,.paired,[aria-pressed=true]) {opacity:calc(var(--fade) * max(.85 * var(--layer),var(--visibility)))}

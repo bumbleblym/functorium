@@ -37,6 +37,9 @@
     check(visible('.closePane') === mobile, 'Drawer')
     dismiss()
     check(visible('#mobilePeek') === mobile, 'Mobile summary')
+    click('#guide')
+    check($('#modal').open && $('#modal h2').textContent === 'Reading the graph', 'Contextual graph help')
+    click('#modal [data-close]')
     check(visible('#pages') !== visible('#pagePicker'), 'One page control')
     function navigate(page) {
       const menu = visible('#pagePicker')
@@ -331,7 +334,8 @@
       !$('#edgeHint, #edgeToggle, #edgeList') && !$('#space').textContent.includes('Each edge changes'),
       'No diagram caption or list',
     )
-    click('#notation')
+    check(!$('#notation') && visible('#guide'), 'Single navbar glossary control')
+    click('#guide')
     check(
       $('#modal').open &&
         all('#modal h3').length === 3 &&
@@ -339,6 +343,10 @@
         $('#modal').scrollWidth <= $('#modal').clientWidth + 1,
       'Readable notation glossary',
     )
+    const glossary = $('#modal').textContent
+    click('#modal [data-close]')
+    keys('?')
+    check($('#modal').open && $('#modal').textContent === glossary, 'Shortcut opens the same glossary')
     click('#modal [data-close]')
     const reachable = () => all('#skeleton .hit[tabindex="0"]')
     check(
@@ -452,9 +460,11 @@
         'Compass anchored at lower left',
       )
       const controls = box($('.spaceToolbar'))
-      const foot = box($('#notation'))
+      const viewport = box($('#space'))
       check(
-        controls.bottom <= canvas.top + 1 && (foot.left >= toolbar.right || foot.top >= toolbar.bottom - 1),
+        controls.bottom <= canvas.top + 1 &&
+          toolbar.bottom <= viewport.bottom + 1 &&
+          toolbar.right <= viewport.right + 1,
         'Compass clear of controls',
       )
       check(

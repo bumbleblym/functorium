@@ -28,6 +28,10 @@ inspector retains variance because two corners share each Haskell signature.
 The four explicit class links identify related operations in the catalogue.
 They carry no implication about units, laws or superclass constraints.
 
+The navbar book and `?` invoke the same contextual help function in
+[app.js](web/app.js). Operations supplies its glossary directly.
+The graph and comparison views use the graph guide.
+
 ### Coordinates and motion
 
 [space.js](web/space.js) gives each vertex four signed coordinates.

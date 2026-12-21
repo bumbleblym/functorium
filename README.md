@@ -36,7 +36,7 @@ The muted line shows the other two properties. Switch modes beneath it.
 
 Select a corner to update all four settings, or change a setting to move one
 edge. The inspector shows the variance, arrow direction and Haskell signature.
-Press **Notation** or `?` for the key. Copy the URL to share a selection.
+Use the navbar book or `?` for the key. Copy the URL to share a selection.
 
 - [Single cube](https://bumbleblym.github.io/functorium/) is the default.
   Switch the codomain tensor from Product to Sum to turn the cube inside
@@ -130,7 +130,7 @@ Click a line to compare its endpoints. The closest line wins at overlapping
 targets, with the nearer line taking precedence at a crossing. Tab reaches
 each visible wire separately. Press Enter or Space to compare. Switch to
 **Nested cubes** for all 32 edges, including the eight dashed links between
-codomain tensors. Open **Notation** for a glossary and camera shortcuts.
+codomain tensors. Open the navbar book for a glossary and camera shortcuts.
 
 Try [Apply and Unapply](https://bumbleblym.github.io/functorium/#operations=id-product.id-product&edge=dual-product.dual-product~id-product.id-product).
 Switching to Categorical retains this comparison even though the pair now differs in two coordinates.

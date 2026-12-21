@@ -477,7 +477,7 @@ export function setupOperations(update, icon, highlight, openModal) {
   motionQuery.addEventListener('change', () => {
     if (point && reduced.matches) move(false)
   })
-  $('notation').onclick = () =>
+  const notation = () =>
     openModal(
       'notation',
       `
@@ -511,7 +511,7 @@ export function setupOperations(update, icon, highlight, openModal) {
       <h3>Interaction</h3>
       <dl>
         <dt>Compare</dt><dd>Click a line or Tab to it and press Enter or Space.</dd>
-        <dt>View settings</dt><dd>Use the sliders beside Reset to adjust rendering. Inversion applies to Sum in the codomain.</dd>
+        <dt>View settings</dt><dd>Use the sliders beside Reset to adjust rendering. The background, material and lighting options for Sum affect only the diagram.</dd>
         <dt>Nested cubes</dt><dd>Connecting edges join Product outside to Sum inside.</dd>
         <dt>Single cube</dt><dd>Switch the codomain tensor to turn the cube inside out.</dd>
         <dt>Rotate</dt><dd>Drag the cube or compass. Select a compass tip to face it.</dd>
@@ -522,7 +522,7 @@ export function setupOperations(update, icon, highlight, openModal) {
     </div>`,
     )
 
-  return function show(next, animate) {
+  function show(next, animate) {
     if (next.system !== system) {
       setChart(next.system)
       if (!point) categoricalShare = system === 'categorical' ? 1 : 0
@@ -577,4 +577,5 @@ export function setupOperations(update, icon, highlight, openModal) {
     edgeView.show(next, wires)
     move(animate, next.edge ? null : previous)
   }
+  return { show, notation }
 }
