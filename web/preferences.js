@@ -45,6 +45,15 @@ const groups = {
     light: choice('Light source', 'Above', 'Above', 'Below', 'Camera', 'Ambient'),
     backfaces: toggle('Backface rendering', false),
   },
+  'Motion and interaction': {
+    lock: toggle('Vertical lock', true),
+    sensitivity: slider('Rotation sensitivity', 1, 3, 0.25, 0.25, '×'),
+    inertia: toggle('Rotation inertia', false),
+    speed: slider('Animation speed', 1, 3, 0.25, 0.25, '×'),
+    eversion: slider('Eversion perspective strength', 25, 50, 0),
+    propagation: toggle('Edge light propagation', true),
+    transitions: choice('Transition animations', 'System', 'System', 'On', 'Off'),
+  },
 }
 const fields = Object.assign({}, ...Object.values(groups))
 export const defaults = Object.freeze(

@@ -148,22 +148,27 @@ export function setupCamera(drawing, paint, reduced, prefs) {
   let animation = 0
   function ease(end, zoom = camera.zoom) {
     cancelAnimationFrame(animation)
+    let last = performance.now(),
+      elapsed = 0
     const from = camera.pose,
-      start = performance.now(),
       z = camera.zoom
     function step(now) {
-      const t = reduced.matches ? 1 : clamp((now - start) / 380, 0, 1),
+      elapsed += Math.max(0, now - last) * prefs.speed
+      last = Math.max(now, last)
+      const t = reduced.matches ? 1 : clamp(elapsed / 380, 0, 1),
         u = t * t * (3 - 2 * t)
       camera.pose = t === 1 ? end : interpolate(from, end, u)
       camera.zoom = z + (zoom - z) * u
       refresh()
       if (t < 1) animation = requestAnimationFrame(step)
     }
-    step(start)
+    step(last)
   }
   function drag(x, y, roll = 0) {
     cancelAnimationFrame(animation)
-    camera.pose = roll ? normalize(multiply(turn(2, -roll), camera.pose)) : orbit(camera.pose, x, y)
+    if (roll) camera.pose = normalize(multiply(turn(2, -roll), camera.pose))
+    else if (prefs.lock) camera.pose = orbit(camera.pose, x, y)
+    else camera.pose = normalize(multiply(orbitPose(x, y), camera.pose))
     refresh()
   }
   function scale(factor) {
@@ -182,11 +187,14 @@ export function setupCamera(drawing, paint, reduced, prefs) {
     const [a, b] = touches.values()
     return Math.hypot(a.x - b.x, a.y - b.y)
   }
-  let dragged = false
+  let dragged = false,
+    velocity
   function down(e) {
     if (e.button !== 0) return
+    cancelAnimationFrame(animation)
+    velocity = null
     if (!touches.size) dragged = false
-    touches.set(e.pointerId, { x: e.clientX, y: e.clientY })
+    touches.set(e.pointerId, { x: e.clientX, y: e.clientY, time: e.timeStamp })
     if (touches.size > 1) dragged = true
     // Keep a tap on its original control, even if a label is still moving.
     // Native capture also keeps an orbit alive outside either viewport.
@@ -203,16 +211,47 @@ export function setupCamera(drawing, paint, reduced, prefs) {
     if (!dragged && Math.hypot(dx, dy) < 4) return
     dragged = true
     const d = touches.size === 2 ? distance() : 0
-    touches.set(e.pointerId, { x: e.clientX, y: e.clientY })
-    if (d > 0) scale(distance() / d)
-    else drag(dx * 0.009, dy * 0.009)
+    touches.set(e.pointerId, { x: e.clientX, y: e.clientY, time: e.timeStamp })
+    if (d > 0) {
+      velocity = null
+      scale(distance() / d)
+      return
+    }
+    const speed = 0.009 * prefs.sensitivity
+    const dt = Math.max(12, e.timeStamp - prev.time)
+    velocity = { x: (dx * speed) / dt, y: (dy * speed) / dt, time: e.timeStamp }
+    drag(dx * speed, dy * speed)
   }
   function release(e) {
-    touches.delete(e.pointerId)
+    if (
+      !touches.delete(e.pointerId) ||
+      touches.size ||
+      !velocity ||
+      e.type !== 'pointerup' ||
+      e.timeStamp - velocity.time > 80 ||
+      !prefs.inertia ||
+      reduced.matches
+    )
+      return
+    const { x, y } = velocity
+    let last = performance.now(),
+      decay = 1
+    // Integrate exp(-t/tau) over the actual frame interval.
+    function coast(now) {
+      if (!prefs.inertia || reduced.matches) return
+      const tau = 180,
+        next = decay * Math.exp(-Math.max(0, now - last) / tau)
+      const delta = tau * (decay - next)
+      last = Math.max(last, now)
+      decay = next
+      drag(x * delta, y * delta)
+      if (Math.hypot(x, y) * tau * decay > 0.0005) animation = requestAnimationFrame(coast)
+    }
+    animation = requestAnimationFrame(coast)
   }
   function keydown(e) {
     if (e.ctrlKey || e.metaKey || e.altKey) return
-    const step = 0.18
+    const step = 0.18 * prefs.sensitivity
     const act = {
       ArrowUp: () => drag(0, -step),
       ArrowDown: () => drag(0, step),

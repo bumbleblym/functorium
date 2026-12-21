@@ -86,6 +86,12 @@ slider reaches orthographic at zero. For Sum you can invert the canvas,
 surface tone and lighting independently. With nested cubes the inner
 surface gets the Sum treatment even while Product is selected.
 
+With **Vertical lock** off, dragging rotates around screen axes so you
+can roll the cube freely. Inertia is optional. **System** follows reduced
+motion preferences. Choose **Off** for instant changes or **On** to
+explicitly animate. Eversion perspective adjusts the difference between
+the two face sizes during a turn. At zero their sizes stay equal.
+
 Settings persist in this browser. Use **Copy JSON** and **Import JSON**
 to transfer them. **Restore defaults** changes rendering preferences
 and leaves the camera alone. **Reset** restores only the camera.

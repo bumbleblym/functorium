@@ -752,6 +752,32 @@
     check(tipsAtRest() === tipsBefore, 'Preserved compass after eversion')
     click('#selectors [data-axis="3"][data-value=Product]')
     await settle()
+    setView('transitions', 'On')
+    setView('propagation', false)
+    click('#selectors [data-axis="3"][data-value=Sum]')
+    check(
+      $('#drawing').classList.contains('moving') && !$('#skeleton .lights path'),
+      'Motion override without edge lights',
+    )
+    setView('transitions', 'Off')
+    check(!$('#drawing').classList.contains('moving'), 'Turn finishes immediately')
+    click('#selectors [data-axis="3"][data-value=Product]')
+    check(!$('#drawing').classList.contains('moving'), 'Disabled transitions')
+    setView('lock', false)
+    setView('sensitivity', 1.5)
+    $('#drawing').focus()
+    keys('ArrowRight')
+    keys('+')
+    const changedPose = pose()
+    click('#viewRestore')
+    check(
+      changedPose !== home && pose() === changedPose && Number($('#drawing').dataset.zoom) > 1,
+      'Defaults preserve camera',
+    )
+    setView('transitions', 'Off')
+    click('#cameraReset')
+    check(pose() === home && $('#view-transitions').value === 'Off', 'Reset preserves preferences')
+    click('#viewRestore')
     check(reachable().length === 12, 'Single-cube tab order')
     const pointerEdge = reachable()[0]
     const mid = pointerEdge.getPointAtLength(pointerEdge.getTotalLength() / 2)

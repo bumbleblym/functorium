@@ -56,13 +56,23 @@ function settings(system) {
   <div class="readout" aria-live="polite">${readout(1)} · ${readout(2)}</div>`
 }
 
-const reduced = matchMedia('(prefers-reduced-motion: reduce)')
+const motionQuery = matchMedia('(prefers-reduced-motion: reduce)')
 
 export function setupOperations(update, icon, highlight, openModal) {
   const prefs = setupPreferences(() => {
     camera.orient()
-    paint()
+    if (!prefs.propagation) {
+      lights.stop()
+      route = null
+    }
+    if (reduced.matches && animation) move(false)
+    else paint()
   })
+  const reduced = {
+    get matches() {
+      return prefs.transitions === 'Off' || (prefs.transitions === 'System' && motionQuery.matches)
+    },
+  }
   const space = $('space')
   new MutationObserver(paint).observe(document.documentElement, {
     attributes: true,
@@ -273,7 +283,12 @@ export function setupOperations(update, icon, highlight, openModal) {
     $('operations').style.setProperty('--accent', accentOn(prefs.accent, Number(light)))
     drawing.style.setProperty('--weight', prefs.thickness + 'px')
     drawing.style.setProperty('--rear', prefs.hiddenOpacity / 100)
-    const options = { perspective: prefs.perspective, innerRatio: prefs.inner / 100, gap: prefs.offset }
+    const options = {
+      perspective: prefs.perspective,
+      strength: prefs.eversion / 100,
+      innerRatio: prefs.inner / 100,
+      gap: prefs.offset,
+    }
     const radius = viewportRadius(w, h, camera.zoom, { ...labelExtent(), ...options })
     drawing.dataset.radius = radius
     const frame = projectSpace(
@@ -374,7 +389,7 @@ export function setupOperations(update, icon, highlight, openModal) {
   function move(animate, previous) {
     lights.stop()
     route =
-      animate && !reduced.matches && previous && previous !== point
+      prefs.propagation && animate && !reduced.matches && previous && previous !== point
         ? shortestWaves(chart, previous, point)
         : null
     if (route) lights.start(route)
@@ -391,7 +406,8 @@ export function setupOperations(update, icon, highlight, openModal) {
       startNested = nested
     // Choose the plane at rest. A reversal mid-flight retains the plane.
     if (!turnAxis || angle === 0 || angle === fullTurn) turnAxis = viewingAxis(camera.pose)
-    const start = performance.now()
+    let last = performance.now(),
+      elapsed = 0
     const count = route?.waves.length ?? 0
     const duration = Math.max(
       !endNested ? Math.max(300, (1450 * Math.abs(endAngle - startAngle)) / fullTurn) : 300,
@@ -399,7 +415,9 @@ export function setupOperations(update, icon, highlight, openModal) {
       count ? 300 + count * 215 : 0,
     )
     function tick(time) {
-      const t = Math.min(1, Math.max(0, (time - start) / duration))
+      elapsed += Math.max(0, time - last) * prefs.speed
+      last = Math.max(time, last)
+      const t = Math.min(1, elapsed / duration)
       const progress = t * t * (3 - 2 * t)
       waveTime = t * (count + 0.44) - 0.09
       categoricalShare = t === 1 ? endBlend : startBlend + (endBlend - startBlend) * progress
@@ -421,13 +439,16 @@ export function setupOperations(update, icon, highlight, openModal) {
       (angle !== endAngle || sumShare !== endSum || nested !== endNested || startBlend !== endBlend || route)
     ) {
       drawing.classList.add('moving')
-      tick(start)
-    } else tick(start + duration)
+      tick(last)
+    } else {
+      elapsed = duration
+      tick(last)
+    }
   }
 
   new ResizeObserver(paint).observe(drawing)
-  reduced.addEventListener('change', () => {
-    if (point) move(false)
+  motionQuery.addEventListener('change', () => {
+    if (point && reduced.matches) move(false)
   })
   $('notation').onclick = () =>
     openModal(
