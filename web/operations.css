@@ -231,9 +231,10 @@ body:has(#operations:not([hidden])) .brand {font-size:var(--op-lg);font-weight:5
 #selectors tr>:first-child {width:78px;padding-left:0;text-align:left}
 #selectors th {color:var(--muted)}
 #selectors th[scope=col] {height:var(--heading)}
-#selectors tbody tr:first-child>:is(th,td) {padding-bottom:var(--gap)}
-/* The categorical heading applies to both rows. Reserve the same gap. */
-#selectors tbody tr:first-child+tr:last-child>* {padding-top:var(--heading)}
+#selectors .drum,#selectors .readout {position:relative;overflow:clip}
+#selectors .drum {touch-action:pan-y;user-select:none;margin-bottom:var(--gap);overflow-clip-margin:2px}
+#selectors :is(.drum,.readout)>[inert] {position:absolute;inset:0;width:100%;pointer-events:none}
+#selectors.categorical .tensors thead {visibility:hidden}
 #selectors .readout {text-align:center;font-size:var(--op-xs);color:var(--muted);margin-top:10px;white-space:nowrap}
 .choice {display:flex;padding:3px;border-radius:6px;border:1px solid var(--border);container-type:inline-size}
 .choice button {flex:1 1 auto;min-height:32px;border-radius:4px;padding:0 2px;color:var(--mid);gap:0}

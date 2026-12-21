@@ -110,6 +110,18 @@ def check_sheet(page):
             const b = document.querySelector(s).getBoundingClientRect()
             return b.top >= 0 && b.bottom <= innerHeight+1 && b.right <= innerWidth+1
           })""")
+        before_name = page.locator("#structureName").text_content()
+        row = page.locator("#selectors .drum").bounding_box()
+        system = lambda: page.locator("#chartPicker [aria-pressed=true]").get_attribute("data-system")
+        for direction in [1, -1]:
+            original = system()
+            x, y = row["x"] + row["width"]/2, row["y"]+10
+            page.mouse.move(x,y)
+            page.mouse.down()
+            page.mouse.move(x+direction*65,y+2,steps=4)
+            page.mouse.up()
+            assert system() != original and geometry() == before and state() == "collapsed"
+            assert page.locator("#structureName").text_content() == before_name
         page.locator("#sheetHandle").tap()
         assert state() == "half" and geometry() == before
         page.locator("#sheetHandle").press("ArrowUp")

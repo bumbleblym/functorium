@@ -46,15 +46,15 @@ function settings(system) {
   const tensors = columns('Domain', 'Codomain')
   const summary = categorical ? ['Variance', 'Direction'] : ['Domain', 'Codomain']
   const readout = (i) => `<span>${summary[i - 1]} <span data-derived="${i}"></span></span>`
-  return `<table aria-label="Operation coordinates">
+  return `<div class="drum"><table aria-label="Mapping coordinates">
     <thead>${categorical ? tensors : columns('Variance', 'Direction')}</thead>
-    <tbody>
-      <tr><th scope="row">${categorical ? 'Orientation' : 'Mapping'}</th>${field(1)}${field(2)}</tr>
-      ${categorical ? '' : tensors}
-      <tr><th scope="row">Tensor</th>${field(0)}${field(3)}</tr>
-    </tbody>
+    <tbody><tr><th scope="row">${categorical ? 'Orientation' : 'Mapping'}</th>${field(1)}${field(2)}</tr></tbody>
+  </table></div>
+  <table class="tensors" aria-label="Tensor coordinates">
+    <thead>${tensors}</thead>
+    <tbody><tr><th scope="row">Tensor</th>${field(0)}${field(3)}</tr></tbody>
   </table>
-  <div class="readout" aria-live="polite">${readout(1)} · ${readout(2)}</div>`
+  <div class="readout" aria-live="polite"><div>${readout(1)} · ${readout(2)}</div></div>`
 }
 
 const motionQuery = matchMedia('(prefers-reduced-motion: reduce)')
@@ -401,20 +401,103 @@ export function setupOperations(update, icon, highlight, openModal) {
       true,
     )
   }
+  const selectors = $('selectors')
+  let faces = []
+  function roll() {
+    if (!faces.length) return
+    const progress = system === 'categorical' ? categoricalShare : 1 - categoricalShare
+    const sign = system === 'categorical' ? 1 : -1
+    for (const { incoming, outgoing } of faces) {
+      if (progress === 1) {
+        outgoing.remove()
+        incoming.style.transform = incoming.style.opacity = ''
+        continue
+      }
+      for (const [element, step] of [
+        [outgoing, -progress],
+        [incoming, 1 - progress],
+      ]) {
+        const angle = (step * sign * Math.PI) / 2
+        // Normalize the projected heights of the two rotating faces
+        // so even their shared mid-frame fits inside one fixed row.
+        const k = 1 / (Math.abs(Math.sin(angle)) + Math.cos(angle))
+        element.style.transform =
+          'translateY(' + 50 * k * Math.sin(angle) + '%) rotateX(' + angle + 'rad) scaleY(' + k + ')'
+        element.style.opacity = Math.cos(angle)
+      }
+    }
+    if (progress === 1) faces = []
+  }
+
+  // Keep the tensor controls mounted, including their focus and gestures.
+  // An outgoing face is inert and has no control identifiers.
+  function changeRows() {
+    const template = document.createElement('template')
+    template.innerHTML = settings(system)
+    const first = !selectors.firstElementChild
+    if (first) selectors.append(template.content)
+    else {
+      faces = ['.drum', '.readout'].map((selector) => {
+        const container = selectors.querySelector(selector)
+        const outgoing = container.firstElementChild
+        const incoming = template.content.querySelector(selector).firstElementChild
+        outgoing.inert = true
+        outgoing.setAttribute('aria-hidden', 'true')
+        outgoing.querySelectorAll('[data-axis],[data-derived],[data-dim]').forEach((el) => {
+          for (const key of ['axis', 'derived', 'dim', 'value']) delete el.dataset[key]
+        })
+        container.replaceChildren(incoming, outgoing)
+        return { outgoing, incoming }
+      })
+    }
+    selectors.classList.toggle('categorical', system === 'categorical')
+    return first
+  }
+
+  let swipe,
+    suppressTap = false
+  selectors.addEventListener('pointerdown', (e) => {
+    suppressTap = false
+    if (!e.isPrimary || e.button !== 0 || !e.target.closest('.drum')) return
+    swipe = { id: e.pointerId, x: e.clientX, y: e.clientY }
+    e.target.setPointerCapture(e.pointerId)
+  })
+  selectors.addEventListener('pointercancel', () => {
+    swipe = null
+  })
+  selectors.addEventListener('pointerup', (e) => {
+    if (swipe?.id !== e.pointerId) return
+    const x = e.clientX - swipe.x,
+      y = e.clientY - swipe.y
+    swipe = null
+    if (Math.abs(x) < 36 || Math.abs(x) < 1.5 * Math.abs(y)) return
+    suppressTap = true
+    update({ system: otherChart(system) })
+  })
+  selectors.addEventListener(
+    'click',
+    (e) => {
+      if (suppressTap && e.detail) e.stopImmediatePropagation()
+      suppressTap = false
+    },
+    true,
+  )
+
   function setChart(name) {
     system = name
     chart = charts[name]
     for (const button of systems) button.setAttribute('aria-pressed', button.dataset.system === system)
     varianceObserver.disconnect()
-    $('selectors').innerHTML = settings(system)
+    const first = changeRows()
     if (system === 'operational') {
       const group = $('selectors').querySelector('[data-dim="1"]')
       fitVariance(group)
       varianceObserver.observe(group)
     }
-    controls = [...$('selectors').querySelectorAll('button')]
+    controls = [...selectors.querySelectorAll('button[data-axis]')]
     for (const button of controls) {
       const axis = Number(button.dataset.axis)
+      if (!first && (axis === 0 || axis === 3)) continue
       const target = () => (button.getAttribute('aria-pressed') === 'true' ? null : chart.flip(point, axis))
       button.onclick = () => {
         if (target()) select(target())
@@ -774,6 +857,7 @@ export function setupOperations(update, icon, highlight, openModal) {
       nested = spinning ? 0 : t === 1 ? endNested : startNested + (endNested - startNested) * progress
       geometryChanged = oldAngle !== turn.angle || oldBlend !== categoricalShare || oldNested !== nested
       layerChanged = sumShare !== oldSum
+      if (initial || oldBlend !== categoricalShare) roll()
       if (initial) paint()
       // Finish a running eversion before splitting the two layers.
       if (spinning && !turn.running && endNested) return move(true)
@@ -846,6 +930,7 @@ export function setupOperations(update, icon, highlight, openModal) {
         <dt>View settings</dt><dd>Use the sliders beside Reset to adjust rendering. The background, material and lighting options for Sum affect only the diagram.</dd>
         <dt>Nested cubes</dt><dd>Tap the codomain tensor to switch layers. Hold either option to see both. Select a connecting edge to compare them.</dd>
         <dt>Single cube</dt><dd>Switch the codomain tensor to turn the cube inside out.</dd>
+        <dt>Coordinates</dt><dd>Use the toolbar or swipe across the first selector row to switch systems.</dd>
         <dt>Rotate</dt><dd>Drag the cube or compass. Select a compass tip to face it.</dd>
         <dt>Zoom</dt><dd>Scroll or pinch over either view.</dd>
         <dt>Details</dt><dd>On small screens, tap or drag the handle for details. Use the arrow keys to adjust the sheet or Escape to dismiss.</dd>

@@ -657,6 +657,7 @@
       const summary = $('#selectors .readout')
       check(
         all('#selectors th[scope=col]')
+          .filter((el) => style(el).visibility !== 'hidden')
           .map((el) => el.textContent)
           .join() === (categorical ? 'Domain,Codomain' : 'Variance,Direction,Domain,Codomain') &&
           all('#selectors th[scope=row]')
@@ -815,6 +816,8 @@
         all('#gizmo button').map((el) => box(el.firstElementChild).toJSON()),
         all('#gizmo i').map((el) => el.style.transform),
       ])
+    const tensorRow = $('#selectors .tensors')
+    const tensorPosition = box(tensorRow).toJSON()
     const beforeSwitch = positions()
     const pairs = () => new Set(all('#skeleton .hit').map((el) => el.dataset.edge))
     const originalPairs = pairs()
@@ -826,8 +829,21 @@
         !pairs().has('dual-product.dual-product~id-product.id-product'),
       'Apply connects to Undivise in Categorical',
     )
+    if ($('#drawing').classList.contains('moving')) {
+      await new Promise((resolve) => win.requestAnimationFrame(resolve))
+      check(
+        $('#selectors .drum table').style.transform.includes('rotateX') &&
+          $('#selectors .readout div').style.transform === $('#selectors .drum table').style.transform,
+        'Mapping and readout rotate in sync',
+      )
+    }
+    check(
+      tensorRow === $('#selectors .tensors') &&
+        JSON.stringify(tensorPosition) === JSON.stringify(box(tensorRow).toJSON()),
+      'Tensor row remains mounted and still',
+    )
+    await settle()
     if (width === 390) {
-      await settle()
       checkRotation('Undivise')
       check(positions() === beforeSwitch, 'Nested chart change keeps all segments')
     }

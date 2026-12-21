@@ -224,6 +224,10 @@ or 24 CSS pixels off the segment, whichever is smaller. Its name uses the
 same radial rule throughout. Reversing the switch retraces these arcs.
 The active chart determines adjacency, hit paths, pulses and compass
 names immediately. Selection remains attached to the operation ID.
+Swiping the first row triggers the same chart change as the toolbar.
+Its headings, choices and readout turn together on the same clock as
+the markers. The outgoing face is inert. Reversing the chart reuses the
+current angle and the tensor controls stay mounted and stationary.
 A wire crossing creates no new vertex. Picking, comparisons and pulses
 use endpoint identities from the active chart.
 
