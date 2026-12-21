@@ -106,10 +106,27 @@ export function setupCamera(drawing, frames, reduced, prefs) {
       gizmo.append(button)
       tips.push({ button, shaft, tip, label, i, sign })
     }
-  let sizes, radius, dimensions
+  let sizes, radius, dimensions, gap
   function measure() {
-    sizes = gizmo.clientWidth ? tips.map(({ label }) => textSize(label)) : null
-    radius = (Math.max(26, gizmo.clientHeight / 2 - 29) * prefs.compassSize) / 100
+    if (!dimensions || !gizmo.clientWidth) {
+      sizes = null
+      return
+    }
+    const css = getComputedStyle(gizmo)
+    radius = (Number(css.getPropertyValue('--arm')) * prefs.compassSize) / 100
+    gap = Number(css.getPropertyValue('--tip-gap'))
+    const compact = Number(css.getPropertyValue('--short'))
+    for (const { label, i, sign } of tips) {
+      const full = tipName(dimensions[i], sign)
+      const text = compact
+        ? full
+            .replace(/variant$/, '')
+            .replace('Domain ', 'Dom ')
+            .replace('Codomain ', 'Cod ')
+        : full
+      if (label.textContent !== text) label.textContent = text
+    }
+    sizes = tips.map(({ label }) => textSize(label))
     orient()
   }
   function orient() {
@@ -121,7 +138,7 @@ export function setupCamera(drawing, frames, reduced, prefs) {
       const x = u * radius,
         y = -v * radius
       const { width, height } = sizes[index]
-      const name = labelPosition(x, y, 0, 0, width, height)
+      const name = labelPosition(x, y, 0, 0, width, height, gap)
       const visibility = compassOpacity(Math.hypot(u, v), z)
       shaft.style.transform = 'rotate(' + Math.atan2(y, x) + 'rad) scaleX(' + Math.hypot(x, y) + ')'
       shaft.style.opacity = 0.78 + 0.2 * z
@@ -144,9 +161,8 @@ export function setupCamera(drawing, frames, reduced, prefs) {
   camera.legend = (next) => {
     if (dimensions === next && sizes) return
     dimensions = next
-    for (const { button, label, i, sign } of tips) {
+    for (const { button, i, sign } of tips) {
       const { label: name, choices } = dimensions[i]
-      label.textContent = tipName(dimensions[i], sign)
       button.title = name + ' · ' + choices[sign < 0 ? 0 : 1]
       button.setAttribute('aria-label', 'Align with ' + button.title)
     }

@@ -391,10 +391,11 @@
       const [lx, ly] = centre(label)
       const { width, height } = box(label)
       const d = Math.hypot(x - cx, y - cy)
+      const gap = parent.id === 'gizmo' ? Number(style(parent).getPropertyValue('--tip-gap')) : 9
       const norm = d < 6 ? 3 + (d * d) / 12 : d
       check(
-        Math.abs(lx - x - ((x - cx) / norm) * (9 + width / 2)) < 0.05 &&
-          Math.abs(ly - y - ((y - cy) / norm) * (9 + height / 2)) < 0.05,
+        Math.abs(lx - x - ((x - cx) / norm) * (gap + width / 2)) < 0.05 &&
+          Math.abs(ly - y - ((y - cy) / norm) * (gap + height / 2)) < 0.05,
         'Attached name ' + label.textContent,
       )
     }
@@ -582,7 +583,7 @@
     )
     const checkRotation = (third = 'Unapply') => {
       const gizmo = box($('#gizmo'))
-      const radius = Math.max(26, gizmo.height / 2 - 29)
+      const radius = Number(style($('#gizmo')).getPropertyValue('--arm'))
       const step = (2 * Number($('#drawing').dataset.radius)) / Math.sqrt(3)
       for (const tip of all('#gizmo button')) {
         const dot = box(tip.firstElementChild)
@@ -600,6 +601,14 @@
     checkRotation()
     const checkGizmo = (expected) => {
       const tips = all('#gizmo button')
+      const compact = Number(style($('#gizmo')).getPropertyValue('--short'))
+      if (compact)
+        expected = expected.map((text) =>
+          text
+            .replace(/variant$/, '')
+            .replace('Domain ', 'Dom ')
+            .replace('Codomain ', 'Cod '),
+        )
       check(
         tips.length === 6 && tips.every((b, i) => b.textContent === expected[i]),
         'Mathematical axis names',
@@ -608,9 +617,7 @@
       const canvas = box($('#drawing'))
       check(
         Math.abs(toolbar.left - canvas.left) < 1 &&
-          (toolbar.width <= 80
-            ? Math.abs(toolbar.bottom - canvas.bottom) < 1
-            : toolbar.top >= canvas.bottom - 1),
+          (compact ? toolbar.bottom >= canvas.bottom && toolbar.top >= canvas.bottom - 58 : toolbar.top >= canvas.bottom - 1),
         'Compass anchored at lower left',
       )
       const controls = box($('.spaceToolbar'))
@@ -629,13 +636,11 @@
         ),
         'Plain compass names and unmarked endpoints',
       )
-      if (toolbar.width <= 80) {
-        check(
-          tips.every((el) => +style(el.lastElementChild).opacity === 0 || el === doc.activeElement),
-          'Compact Auto compass',
-        )
-        return
-      }
+      check(
+        tips.some((el) => Number(style(el.lastElementChild).opacity) > 0.5) &&
+          tips.every((el) => el.getAttribute('aria-label').startsWith('Align with ')),
+        'Auto retains visible and accessible compass names',
+      )
       const rects = tips.map((el) => box(el.lastElementChild))
       for (const [i, r] of rects.entries()) {
         check(

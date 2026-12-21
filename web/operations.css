@@ -160,7 +160,7 @@ body:has(#operations:not([hidden])) .brand {font-size:var(--op-lg);font-weight:5
 #vertices button:is(.chosen,.paired,.counterpart) {color:var(--accent)}
 #selectors.nested [data-axis="3"] {touch-action:none;user-select:none;-webkit-touch-callout:none}
 /* Each control has a text target and a transparent target on its tip. */
-#gizmo {grid-area:3/1;place-self:end start;position:relative;width:288px;height:122px}
+#gizmo {--arm:32;--tip-gap:9;grid-area:3/1;place-self:end start;position:relative;width:288px;height:122px}
 #gizmo[data-mode=Hidden] {display:none}
 #viewGroups div:has(:disabled) {opacity:.55}
 #gizmo[data-mode="Lines only"] button:not(:focus-visible) span:last-child {opacity:0;pointer-events:none}
@@ -188,16 +188,18 @@ body:has(#operations:not([hidden])) .brand {font-size:var(--op-lg);font-weight:5
   /* Inner names are close together. Keep their padding off the next line. */
   #space:has([data-projection=nested][aria-pressed=true]) #vertices button[data-layer=Sum]::before {inset-block:0}
 }
-@container (max-width:670px) {
-  #gizmo {width:268px;height:114px}
+/* The same six controls follow the camera at every size. */
+@container (width < 670px) or (height < 500px) {
+  #gizmo {width:min(264px,100%);height:112px;--arm:25;--tip-gap:6}
 }
-
-/* Auto shares the drawing row when a separate compass would crowd it. */
-@container (height < 500px) or (width < 365px) {
-  #gizmo[data-mode=Auto] {grid-area:2/1;width:80px;height:80px;z-index:1;overflow:clip}
-  #gizmo[data-mode=Auto] button span:last-child {opacity:0;pointer-events:none}
-  #gizmo[data-mode=Auto] button:focus-visible span:last-child {
-    opacity:1;left:0;transform:translate(12px,-28px)!important
+@container (height < 380px) or (width < 290px) {
+  #gizmo[data-mode=Auto] {
+    grid-area:2/1;z-index:1;pointer-events:none;
+    width:178px;height:88px;--arm:18;--tip-gap:4;--short:1
+  }
+  #gizmo[data-mode=Auto]+#drawing {margin-bottom:clamp(32px,100cqh - 158px,76px)}
+  #gizmo[data-mode=Auto]::before {
+    content:"";position:absolute;inset:25% 36%;pointer-events:auto
   }
 }
 
