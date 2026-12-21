@@ -28,9 +28,13 @@
 <main id="operations" hidden>
   <section id="space" aria-label="Binary operations">
     <div class="spaceToolbar">
-      <div class="segment" role="group" aria-label="Projection">
-        <button data-projection="cube" data-icon="cube">Single cube</button>
-        <button data-projection="nested" data-icon="nested">Nested cubes</button>
+      <div id="projectionPicker" class="segment" role="group" aria-label="Projection">
+        <button data-projection="cube" data-icon="cube" aria-label="Single cube"><span>Single</span></button>
+        <button data-projection="nested" data-icon="nested" aria-label="Nested cubes"><span>Nested</span></button>
+      </div>
+      <div id="chartPicker" class="segment" role="group" aria-label="Coordinate system">
+        <button data-system="operational" aria-label="Operational">Op<span>erational</span></button>
+        <button data-system="categorical" aria-label="Categorical">Cat<span>egorical</span></button>
       </div>
       <div class="cameraTools">
       <button id="cameraReset" title="Reset camera (0)" aria-label="Reset camera" class="outline">↺<span>Reset</span></button>
@@ -57,10 +61,6 @@
   </section>
   <aside id="square" aria-label="Operation settings">
     <div id="selectors"></div>
-    <div id="chartPicker" class="segment" role="group" aria-label="Coordinate system">
-      <button data-system="operational">Operational</button>
-      <button data-system="categorical">Categorical</button>
-    </div>
   </aside>
   <div id="dock">
   <section id="sheet" aria-label="Operation details">

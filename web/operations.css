@@ -51,8 +51,55 @@ body:has(#operations:not([hidden])) .brand {font-size:var(--op-lg);font-weight:5
   background:var(--canvas,var(--bg));container-type:size;
 }
 .spaceToolbar,.opResult {display:flex;align-items:center;justify-content:space-between}
-.spaceToolbar {grid-area:1/1;width:fit-content;gap:10px;align-self:start}
-.spaceToolbar .segment .ic {width:16px;height:16px}
+.spaceToolbar {grid-area:1/1;gap:8px;align-self:start;width:100%}
+.spaceToolbar .segment {
+  position:relative;isolation:isolate;flex:none;gap:0;padding:2px;
+  --thumb:calc(50% - 2px)
+}
+#projectionPicker {width:186px}
+#chartPicker {width:202px}
+.spaceToolbar .segment::before {
+  content:"";position:absolute;inset:2px auto 2px 2px;z-index:-1;
+  width:var(--thumb);border-radius:4px;background:var(--tint);
+  transition:left var(--switch) ease-in-out
+}
+.spaceToolbar .segment:has(button:last-child[aria-pressed=true])::before {left:calc(100% - 2px - var(--thumb))}
+#operations .spaceToolbar .segment button {
+  height:36px;flex:1;gap:0;padding:0;min-width:0;background:transparent;
+  transition:flex-grow var(--switch) ease-in-out
+}
+.spaceToolbar .segment .ic {width:16px;height:16px;flex:none}
+#projectionPicker span {
+  margin-left:6px;max-width:56px;overflow:hidden;
+  transition:max-width var(--switch) ease-in-out,margin var(--switch) ease-in-out,opacity var(--switch)
+}
+@container(max-width:550px) {
+  #cameraReset span {display:none}
+  #operations #cameraReset {font-size:var(--op-lg);padding:0;width:36px;height:36px}
+}
+@container(max-width:485px) {
+  #projectionPicker {width:128px;--thumb:calc(100% - 42px)}
+   #operations #projectionPicker button[aria-pressed=false] {flex-grow:0}
+  #operations #projectionPicker button {flex:1 1 38px}
+  #projectionPicker button[aria-pressed=false] span {max-width:0;margin:0;opacity:0}
+}
+@container(max-width:425px) {
+  #chartPicker {width:92px}
+  #chartPicker span {display:none}
+}
+@container(max-width:309px) {
+  .spaceToolbar {gap:3px}
+  #projectionPicker {width:112px;--thumb:calc(100% - 38px)}
+  #operations #projectionPicker button {flex-basis:34px}
+  #operations .spaceToolbar .segment button {font-size:var(--op-xs)}
+  #chartPicker {width:80px}
+  #operations #cameraReset,#operations #viewToggle {width:34px}
+}
+@container(max-width:265px) {
+  #projectionPicker {width:78px;--thumb:calc(50% - 2px)}
+  #operations #projectionPicker button[aria-pressed=false] {flex:1}
+  #projectionPicker span {display:none}
+}
 #drawing,#gizmo {touch-action:none;user-select:none;cursor:grab}
 #drawing:active,#gizmo:active {cursor:grabbing}
 #drawing {grid-area:2/1;position:relative;isolation:isolate;min-height:0;overflow:hidden}
@@ -135,8 +182,6 @@ body:has(#operations:not([hidden])) .brand {font-size:var(--op-lg);font-weight:5
    around it. Both names remain separate buttons at every angle. */
 #gizmo button.endOn.front span:first-child {clip-path:inset(7px)}
 @container (max-width:700px) {
-  .spaceToolbar .segment .ic {display:none}
-  .spaceToolbar .segment button {padding:0 7px}
   #vertices button {font-size:var(--op-xs)}
   #space[data-labels=Small] #vertices button {font-size:.6875rem}
   #space[data-labels=Large] #vertices button {font-size:var(--op-md)}
@@ -145,14 +190,6 @@ body:has(#operations:not([hidden])) .brand {font-size:var(--op-lg);font-weight:5
 }
 @container (max-width:670px) {
   #gizmo {width:268px;height:114px}
-  .spaceToolbar {width:100%}
-}
-@container (max-width:470px) {
-  .spaceToolbar .outline {padding:6px 4px}
-  .spaceToolbar .segment button {padding:0 5px}
-}
-@container (max-width:340px) {
-  .spaceToolbar .segment button {padding:0 3px}
 }
 
 /* Auto shares the drawing row when a separate compass would crowd it. */
@@ -205,8 +242,6 @@ body:has(#operations:not([hidden])) .brand {font-size:var(--op-lg);font-weight:5
 .choice[aria-label="Variance"] button {flex:1 0 auto;padding-inline:8px}
 .choice.compact button span {display:none}
 #selectors .choice.inspected {border-color:var(--accent)}
-#chartPicker {display:flex;margin:0 0 16px}
-#chartPicker button {flex:1}
 @container(max-width:355px) {
   #selectors {font-size:var(--op-xs);--gap:5px}
   #selectors tr>:first-child {width:66px}
@@ -309,7 +344,6 @@ body:has(#operations:not([hidden])) .brand {font-size:var(--op-lg);font-weight:5
 .stacked :is(#square,#dock) {border-left:0}
 .stacked #square {border-top:1px solid var(--border)}
 .compact #square {padding-top:8px}
-.compact #chartPicker {margin:0 0 9px}
 .compact #dock {
   position:absolute;grid-area:auto;inset:0;z-index:2;overflow:clip;
   pointer-events:none;border:0;background:none
@@ -354,10 +388,8 @@ body:has(#operations:not([hidden])) .brand {font-size:var(--op-lg);font-weight:5
   #square {padding-top:5px}
   #selectors {--heading:19px;--gap:4px;margin-bottom:4px}
   #selectors .readout {margin-top:4px}
-  #chartPicker {margin-bottom:5px}
 }
 @media(max-height:360px) {
-  .compact #chartPicker {margin-bottom:0}
   .compact #selectors .choice {padding:1px}
   .compact #selectors {--heading:18px}
   .compact #square {padding-top:0}
@@ -368,13 +400,6 @@ body:has(#operations:not([hidden])) .brand {font-size:var(--op-lg);font-weight:5
 }
 @container(max-width:300px) {
   #selectors tr>:first-child {width:63px}
-  #operations .spaceToolbar .segment button {font-size:var(--op-xs)}
-  #operations #cameraReset {font-size:var(--op-lg);width:32px}
-  #cameraReset span {display:none}
-}
-@container(max-width:244px) {
-  #operations .spaceToolbar .segment button {font-size:0;gap:0;width:42px}
-  #operations .spaceToolbar .segment .ic {display:block}
 }
 @media (max-width:350px) {
   .top {padding-left:6px;padding-right:6px;gap:1px}
@@ -402,8 +427,7 @@ body:has(#operations:not([hidden])) .brand {font-size:var(--op-lg);font-weight:5
 }
 /* Raise the whole isolated stage above positioned inspector controls. */
 #space:has(#viewPanel:not([hidden])) {z-index:2}
-.spaceToolbar {width:100%}
-.cameraTools {display:flex;align-items:center;gap:2px}
+.cameraTools {display:flex;flex:none;margin-left:auto;align-items:center;gap:2px}
 #viewToggle,#viewClose {width:34px;height:34px;color:var(--muted);border-radius:5px}
 #viewToggle[aria-expanded=true] {background:var(--tint);color:var(--accent)}
 #viewPanel {

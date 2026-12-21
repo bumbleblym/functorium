@@ -716,9 +716,14 @@
         'Stable field positions',
       )
       check(
-        box($('#chartPicker')).top >= box($('#selectors')).bottom &&
-          box($('#chartPicker')).bottom <= box($('#square')).bottom,
-        'Chart controls below all fields',
+        box($('#chartPicker')).left >= box($('#projectionPicker')).right &&
+          box($('#chartPicker')).right <= box($('.cameraTools')).left + 1 &&
+          box($('#chartPicker')).top === box($('#projectionPicker')).top &&
+          all('.spaceToolbar .segment button').every(
+            (b) => b.getAttribute('aria-label') && box(b).height >= 34,
+          ) &&
+          all('#projectionPicker svg').every((s) => box(s).width > 0),
+        'Adjacent projection and coordinate controls with icons and accessible names',
       )
       check(
         groups.every((g) => g.scrollWidth <= g.clientWidth + 1),

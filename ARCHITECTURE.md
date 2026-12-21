@@ -242,8 +242,11 @@ animation and export order play no part in its identity.
 ### Operations layout
 
 The viewport grid uses the dynamic viewport height inside safe-area
-insets. The toolbar, both coordinate rows and the chart switch stay
-outside the scrollable inspector. Tall phones and tablets stack the
+insets. Projection and coordinate system share the top left of the stage.
+The two segmented groups have independent, fixed widths at each
+breakpoint. On narrow stages only the active projection keeps its text,
+and Op and Cat retain their full accessible names. Both coordinate rows
+stay outside the scrollable inspector. Tall phones and tablets stack the
 controls below the stage. Landscape puts them alongside it. Compact
 layouts reserve a fixed handle row so opening the inspector does not
 change the camera, fit or drawing bounds. Comparisons keep the same

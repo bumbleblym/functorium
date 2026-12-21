@@ -100,6 +100,7 @@ function scheduler(render) {
 export function setupOperations(update, icon, highlight, openModal) {
   const { prefs, configure } = setupPreferences(() => {
     sheet.motion()
+    switchTiming()
     if ($('gizmo').dataset.mode !== prefs.compass) $('gizmo').dataset.mode = prefs.compass
     camera.measure()
     measure()
@@ -117,6 +118,12 @@ export function setupOperations(update, icon, highlight, openModal) {
   }
   const space = $('space')
   const sheet = setupSheet(prefs, reduced)
+  function switchTiming() {
+    space
+      .querySelector('.spaceToolbar')
+      .style.setProperty('--switch', (reduced.matches ? 0 : 195 / prefs.speed) + 'ms')
+  }
+  switchTiming()
   let selectionSource
   new MutationObserver(paint).observe(document.documentElement, {
     attributes: true,
@@ -798,6 +805,8 @@ export function setupOperations(update, icon, highlight, openModal) {
     resize()
   })
   motionQuery.addEventListener('change', () => {
+    sheet.motion()
+    switchTiming()
     if (point && reduced.matches) move(false)
   })
   const notation = () =>
