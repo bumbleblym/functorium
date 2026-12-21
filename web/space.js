@@ -59,8 +59,10 @@ function chart(system, y, z) {
     })
     return { identity, edges: wires, layer: 1 }
   })
-  const binding = (angle, axis, forward = true) =>
-    angle > crossing || (angle === crossing && forward) ? sum[axis] : product
+  const binding = (angle, axis) => {
+    const phase = angle % (2 * Math.PI)
+    return phase >= crossing && phase < 3 * crossing ? sum[axis] : product
+  }
   return { axes, coordinates, slot, corners, flip, edges, binding }
 }
 
@@ -94,12 +96,57 @@ export function viewportRadius(
   return ((Math.max(1, room) * (1 - lens(perspective) * radius) * Math.sqrt(3)) / radius) * zoom
 }
 
-// Keep the same pair of faces throughout a turn, even if the user orbits.
-// The best-facing normal starts within acos(1/√3) of the line of sight.
-export function viewingAxis(pose) {
+// A small dead band in the normal's dot product prevents near ties
+// from alternating axes. Always recompute the sign for the current pose.
+export function viewingAxis(pose, previous) {
   const depths = [0, 1, 2].map((i) => rotate(pose, axisVector(i, 1))[2])
-  const axis = depths.map(Math.abs).indexOf(Math.max(...depths.map(Math.abs)))
+  const scores = depths.map(Math.abs)
+  const best = Math.max(...scores)
+  const axis = previous && best - scores[previous.axis] <= 0.02 ? previous.axis : scores.indexOf(best)
   return { axis, sign: Math.sign(depths[axis]) }
+}
+
+// The requested tensor may already be several clicks ahead of the
+// visible cube. Keep an integer count instead of retargeting an angle.
+export function createEversion() {
+  let pending = 0,
+    start = 0,
+    elapsed = 0
+  const turn = {
+    angle: 0,
+    face: null,
+    sum: 0,
+    get running() {
+      return pending > 0
+    },
+    reset(layer) {
+      elapsed = pending = 0
+      start = turn.sum = layer
+      turn.angle = layer * Math.PI
+    },
+    request(layer, pose) {
+      if (layer === (start + pending) % 2) return
+      if (!pending) turn.face = viewingAxis(pose, turn.face)
+      pending++
+    },
+    advance(ms, pose) {
+      if (!pending || ms <= 0) return
+      // Compress a burst without dropping a crossing or restarting
+      // the current half-turn. Always paint the exact invisible frame.
+      elapsed = Math.min(elapsed < 500 ? 500 : 1000, elapsed + ms * Math.min(4, pending))
+      const t = elapsed / 1000
+      const progress = t * t * (3 - 2 * t)
+      turn.angle = (start + progress) * Math.PI
+      turn.sum = start ? 1 - progress : progress
+      if (t === 1) {
+        start = 1 - start
+        pending--
+        elapsed = 0
+        if (pending) turn.face = viewingAxis(pose, turn.face)
+      }
+    },
+  }
+  return turn
 }
 
 // Rotate a centred unit cube (w=0) in the signed face-normal/W plane.
@@ -107,7 +154,7 @@ export function viewingAxis(pose) {
 // Subtracting the midpoint of the two projected face centres leaves the
 // signed axial coordinate s cos θ / (1 - (sin θ / 4)^2). See ARCHITECTURE.
 export const crossing = Math.PI / 2
-export const labelFade = (angle) => (angle === crossing ? 0 : Math.cos(angle) ** 2)
+export const labelFade = (angle) => (angle % Math.PI === crossing ? 0 : Math.cos(angle) ** 2)
 export function eversion(angle, { axis, sign }, strength = 0.25) {
   const sine = angle % Math.PI === 0 ? 0 : Math.sin(angle)
   const cosine = angle % Math.PI === Math.PI / 2 ? 0 : Math.cos(angle)
@@ -152,13 +199,13 @@ export function projectSpace(
   face = viewingAxis(pose),
   active,
   chart = charts.operational,
-  sum = angle / Math.PI,
+  sum = 1 - Math.abs(1 - ((angle / Math.PI) % 2)),
   options = {},
 ) {
   const innerRatio = options.innerRatio ?? 0.32
   const turn = eversion(angle, face, options.strength)
   const project = projectCamera(pose, options.perspective)
-  const binding = chart.binding(angle, face.axis, options.forward)
+  const binding = chart.binding(angle, face.axis)
   return vertices.map((key) => {
     const op = binding.identity(key)
     const coords = chart.coordinates.get(key),

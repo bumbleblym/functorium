@@ -6,6 +6,7 @@ import { labelPosition, vertexOpacity, compassOpacity } from '../dist/labels.js'
 import {
   projectSpace,
   eversion,
+  createEversion,
   labelFade,
   markerFrame,
   charts,
@@ -94,7 +95,7 @@ for (let i = 1; i <= 24; i++) {
 for (const chart of Object.values(charts)) {
   for (const axis of [0, 1, 2]) {
     const binding = chart.binding(Math.PI / 2, axis)
-    assert.equal(chart.binding(Math.PI / 2, axis, false).layer, -1)
+    assert.equal(chart.binding((3 * Math.PI) / 2, axis).layer, -1)
     for (const [i, e] of chart.edges.entries()) {
       const other = binding.edges[i]
       assert.equal(other.axis, e.axis)
@@ -215,12 +216,52 @@ for (const pose of poses)
       const end = frames[80].find((p) => p.op === chart.flip(start.op, 3))
       assert.deepEqual([end.x, end.y, end.depth], [start.x, start.y, start.depth])
     }
-    for (let i = 80; i >= 0; i--)
-      assert.deepEqual(projectSpace(Math.PI * (i / 80), 0, pose, face, undefined, chart), frames[i])
+    // During the second half the physical corners have already been
+    // reflected. Compare by the outgoing corner, including its depth.
+    for (let i = 0; i <= 80; i++) {
+      const angle = Math.PI * (1 + i / 80)
+      const second = projectSpace(angle, 0, pose, face, undefined, chart)
+      const binding = chart.binding(angle, face.axis)
+      assert.equal(binding.layer, i < 40 ? 1 : -1)
+      assert.equal(labelFade(angle), i === 40 ? 0 : Math.cos(angle) ** 2)
+      for (const first of frames[i].filter((p) => p.opacity)) {
+        const counterpart = second.find((p) => p.op === chart.flip(first.op, 3))
+        assert.equal(counterpart.opacity, 1)
+        for (const field of ['x', 'y', 'depth']) assert(Math.abs(counterpart[field] - first[field]) < 1e-10)
+      }
+    }
   }
-console.log(
-  'Centred 4D perspective, connectivity, monotonic crossing and reversal checked in both charts at 31 poses',
-)
+// At a near tie use the last plane, but never reuse a stale sign.
+const almost = orbit(align(2, 1), Math.PI / 4 + 0.008, 0)
+assert.equal(viewingAxis(almost).axis, 1)
+assert.deepEqual(viewingAxis(almost, { axis: 2, sign: 1 }), { axis: 2, sign: -1 })
+assert.equal(viewingAxis(orbit(almost, 0.03, 0), { axis: 2 }).axis, 1)
+for (const pose of poses) {
+  const turn = createEversion()
+  turn.request(1, pose)
+  const initial = turn.face
+  turn.advance(225, pose)
+  const before = turn.angle
+  const changed = align(1, -1)
+  for (const target of [0, 1, 0, 1, 0]) turn.request(target, changed)
+  assert.equal(turn.angle, before)
+  let count = 0,
+    prev = before
+  while (turn.running) {
+    turn.advance(23, changed)
+    const delta = (turn.angle - prev + 2 * Math.PI) % (2 * Math.PI)
+    assert(delta > 0 && delta < 0.46)
+    if (turn.angle < Math.PI && !count) assert.equal(turn.face, initial)
+    if (labelFade(turn.angle) === 0) count++
+    if (count >= 2) assert.deepEqual(turn.face, viewingAxis(changed))
+    assert(Math.abs(turn.sum - (1 - Math.abs(turn.angle / Math.PI - 1))) < 1e-12)
+    prev = turn.angle
+  }
+  assert.equal(count, 6)
+  assert.equal(turn.angle, 2 * Math.PI)
+  assert.equal(turn.sum, 0)
+}
+console.log('Circular 4D projection, normal ties and queued half-turns checked in both charts at 31 poses')
 
 // Switching the nested focus never moves a corner or drops a hit target.
 for (const pose of poses) {

@@ -93,10 +93,16 @@ remain keyboard accessible. Changing charts remeasures the names while
 keeping the tips and camera fixed.
 
 For a single-cube eversion, [space.js](web/space.js) chooses the local
-axis closest to the view direction, signed towards the viewer. It locks
-this choice while the turn is in progress, including interruptions.
-The fourth bit selects the layer. The displayed cube starts centred at
-w = 0. Rotating the signed face coordinate s = ±1 through θ ∈ [0, π]
+axis whose outward normal has the greatest dot product with the view
+direction. Within 0.02 of the maximum, it retains the previous axis.
+It recomputes the sign toward the viewer, then locks both for one
+half-turn. A forward clock counts pending toggles separately from the
+selected operation. Bursts accelerate up to fourfold without dropping
+crossings. Each new half-turn samples the current camera.
+
+The displayed cube starts centred at w = 0. Product to Sum advances
+from 0 to π and Sum to Product from π to 2π. Rotating the signed face
+coordinate s = ±1 through θ
 in the s,w plane produces (s cos θ, −s sin θ). Perspective from w = 4
 onto w = 0 scales all spatial coordinates by 1/(1 + s sin θ/4).
 
@@ -106,7 +112,9 @@ half-separation is h = cos θ/(1 − k² sin² θ). Its derivative is
 −sin θ (1 − k²(1 + cos² θ))/(1 − k² sin² θ)², strictly negative
 on (0, π). The faces cross exactly once at π/2 with scales 4/5 and
 4/3. At π the cube occupies the initial footprint with the axial
-coordinate reflected.
+coordinate reflected. At π the camera-facing face therefore starts at
+s = −1. Together with the negative sine on (π, 2π), this gives the
+same shrinking near face and expanding far face on both toggles.
 
 Each physical corner follows this rotation continuously. At the crossing
 the renderer flips the axial bit and the codomain tensor bit of each
@@ -118,8 +126,8 @@ corner. This exchange does not rotate the camera or the compass.
 Ordinary label visibility, including focus and hover, is multiplied by
 cos² θ. The renderer samples the invisible crossing even when it falls
 between animation frames. Selection, inspector and URL retain the requested
-operation. Reversing the toggle retraces the same geometry. In nested
-mode each layer keeps its own corners and only the emphasis changes.
+operation. The tint follows the displayed phase continuously, even
+when the selected tensor is several toggles ahead. In nested mode each layer keeps its own corners and only the emphasis changes.
 
 [surfaces.js](web/surfaces.js) enumerates six quadrilaterals per layer.
 In view space the plane normal dotted with a face vertex gives the

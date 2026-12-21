@@ -11,8 +11,7 @@ import {
   vertices,
   projectSpace,
   viewportRadius,
-  viewingAxis,
-  crossing,
+  createEversion,
   labelFade,
   shortestWaves,
   markerFrame,
@@ -81,8 +80,9 @@ export function setupOperations(update, icon, highlight, openModal) {
   })
   const drawing = $('drawing')
   const svg = $('skeleton')
-  let point, projection, system, chart, controls, wires, turnAxis
-  let angle = 0,
+  let point, projection, system, chart, controls, wires
+  const turn = createEversion()
+  let lastTurnTime = 0,
     sumShare = 0,
     nested = 0,
     animation = 0
@@ -276,8 +276,8 @@ export function setupOperations(update, icon, highlight, openModal) {
   function paint() {
     const { width: w, height: h } = drawing.getBoundingClientRect()
     if (!w || !h || !point) return
-    const forward = point.codomain.tensor === 'Sum'
-    const frameBinding = chart.binding(angle, turnAxis.axis, forward)
+    const { angle, face } = turn
+    const frameBinding = chart.binding(angle, face?.axis ?? 0)
     const fade = labelFade(angle)
     drawing.classList.toggle('everting', fade < 1)
     drawing.style.setProperty('--fade', fade)
@@ -304,7 +304,6 @@ export function setupOperations(update, icon, highlight, openModal) {
     const options = {
       perspective: prefs.perspective,
       strength: prefs.eversion / 100,
-      forward,
       innerRatio: prefs.inner / 100,
       gap: prefs.offset,
     }
@@ -314,8 +313,8 @@ export function setupOperations(update, icon, highlight, openModal) {
       angle,
       nested,
       camera.pose,
-      turnAxis,
-      nested || projection === 'nested' ? chart.coordinates.get(point)[3] : binding.layer,
+      face ?? { axis: 0, sign: 1 },
+      nested || (projection === 'nested' && !turn.running) ? chart.coordinates.get(point)[3] : binding.layer,
       chart,
       sumShare,
       options,
@@ -416,43 +415,45 @@ export function setupOperations(update, icon, highlight, openModal) {
     cancelAnimationFrame(animation)
     const endNested = projection === 'nested' ? 1 : 0
     const endSum = point.codomain.tensor === 'Sum' ? 1 : 0
-    const endAngle = endNested ? 0 : endSum * Math.PI
-    // At rest both representations have identical canonical positions.
-    // Entering or leaving nested mode never initiates an eversion.
-    const resting = angle === 0 || angle === Math.PI
-    if (resting && (nested || endNested || !previous)) angle = endAngle
     const startSum = sumShare
     const endBlend = system === 'categorical' ? 1 : 0
     const startBlend = categoricalShare
-    const startAngle = angle,
-      startNested = nested
-    // Choose the plane at rest. A reversal mid-flight retains the plane.
-    if (!turnAxis || (resting && angle !== endAngle)) turnAxis = viewingAxis(camera.pose)
+    const startNested = nested
+    const motion = animate && !reduced.matches
     let last = performance.now(),
       elapsed = 0
+    // A chart switch or a new operation need not restart an in-flight
+    // turn. The clock advances only from animation frames.
+    if (!motion || (!turn.running && (nested || endNested))) {
+      turn.reset(endNested ? 0 : endSum)
+    } else {
+      if (!turn.running) lastTurnTime = last
+      turn.request(endSum, camera.pose)
+    }
+    const spinning = turn.running
     const count = route?.waves.length ?? 0
     const duration = Math.max(
-      !endNested ? Math.max(300, (1000 * Math.abs(endAngle - startAngle)) / Math.PI) : 300,
+      300,
       startBlend === endBlend ? 0 : 520,
-      count ? 300 + count * 215 : 0,
+      count ? Math.max(spinning ? 1000 : 0, 300 + count * 215) : 0,
     )
     function tick(time) {
       elapsed += Math.max(0, time - last) * prefs.speed
       last = Math.max(time, last)
+      if (turn.running && time > lastTurnTime) {
+        turn.advance((time - lastTurnTime) * prefs.speed, camera.pose)
+        lastTurnTime = time
+      }
       const t = Math.min(1, elapsed / duration)
-      let progress = t * t * (3 - 2 * t)
-      const nextAngle = t === 1 ? endAngle : startAngle + (endAngle - startAngle) * progress
-      // Sample the invisible crossing even if RAF skips past it. Do not
-      // defer the final frame for reduced motion or immediate navigation.
-      const crosses = t < 1 && (angle - crossing) * (nextAngle - crossing) < 0
-      if (crosses) progress = (crossing - startAngle) / (endAngle - startAngle)
+      const progress = t * t * (3 - 2 * t)
       waveTime = t * (count + 0.44) - 0.09
       categoricalShare = t === 1 ? endBlend : startBlend + (endBlend - startBlend) * progress
-      angle = crosses ? crossing : nextAngle
-      sumShare = t === 1 ? endSum : startSum + (endSum - startSum) * progress
-      nested = t === 1 ? endNested : startNested + (endNested - startNested) * progress
+      sumShare = spinning ? turn.sum : t === 1 ? endSum : startSum + (endSum - startSum) * progress
+      nested = spinning ? 0 : t === 1 ? endNested : startNested + (endNested - startNested) * progress
       paint()
-      if (t < 1) animation = requestAnimationFrame(tick)
+      // Finish a running eversion before splitting the two layers.
+      if (spinning && !turn.running && endNested) return move(true)
+      if (turn.running || t < 1) animation = requestAnimationFrame(tick)
       else {
         animation = 0
         route = null
@@ -461,9 +462,8 @@ export function setupOperations(update, icon, highlight, openModal) {
       }
     }
     if (
-      animate &&
-      !reduced.matches &&
-      (angle !== endAngle || sumShare !== endSum || nested !== endNested || startBlend !== endBlend || route)
+      motion &&
+      (spinning || sumShare !== endSum || nested !== endNested || startBlend !== endBlend || route)
     ) {
       drawing.classList.add('moving')
       tick(last)
@@ -529,7 +529,7 @@ export function setupOperations(update, icon, highlight, openModal) {
     }
     const previous = point
     point = next.point
-    const current = chart.binding(angle, turnAxis?.axis ?? 0, point.codomain.tensor === 'Sum')
+    const current = chart.binding(turn.angle, turn.face?.axis ?? 0)
     if (binding !== current) bindSlots(current)
     camera.legend(chart.axes)
     projection = next.projection
