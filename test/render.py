@@ -29,8 +29,8 @@ def check_wires(page, projection, expected):
     page.locator(f'[data-projection="{projection}"]').click()
     page.mouse.move(1, 1)
     page.locator("#drawing:not(.moving)").wait_for()
-    lines = page.locator("#geometry line").evaluate_all(
-        "ls => ls.filter(l => +l.style.opacity > 0).map(l => l.id)"
+    lines = page.locator("#skeleton .cubeEdge").evaluate_all(
+        "ls => [...new Set(ls.filter(l => +l.style.opacity > 0).map(l => l.dataset.wire))]"
     )
     assert len(lines) == expected, (projection, lines)
 
@@ -44,7 +44,7 @@ def check_wires(page, projection, expected):
     reference = capture()
     missing = []
     for line in lines:
-        hide = page.add_style_tag(content=f'#skeleton use[href="#{line}"] {{ display:none }}')
+        hide = page.add_style_tag(content=f'#skeleton [data-wire="{line}"] {{ display:none }}')
         delta = ImageChops.difference(reference, capture()).convert("L")
         hide.evaluate("s => s.remove()")
         if sum(delta.histogram()[2:]) < 4:

@@ -84,7 +84,7 @@ export function interpolate(a, b, t) {
 
 const clamp = (n, lo, hi) => Math.max(lo, Math.min(n, hi))
 
-export function setupCamera(drawing, paint, reduced, prefs) {
+export function setupCamera(drawing, frames, reduced, prefs) {
   const $ = (id) => document.getElementById(id)
   const camera = { pose: resetPose, zoom: 1 }
   const gizmo = $('gizmo')
@@ -105,12 +105,16 @@ export function setupCamera(drawing, paint, reduced, prefs) {
       gizmo.append(button)
       tips.push({ button, shaft, tip, label, i, sign })
     }
+  let sizes, radius, dimensions
+  function measure() {
+    sizes = gizmo.clientWidth ? tips.map(({ label }) => textSize(label)) : null
+    radius = (Math.max(26, gizmo.clientHeight / 2 - 29) * prefs.compassSize) / 100
+    orient()
+  }
   function orient() {
     drawing.dataset.zoom = camera.zoom.toFixed(4)
     drawing.dataset.pose = camera.pose.map((n) => n.toFixed(5)).join()
-    if (!gizmo.clientWidth) return
-    const radius = (Math.max(26, gizmo.clientHeight / 2 - 29) * prefs.compassSize) / 100
-    const sizes = tips.map(({ label }) => textSize(label))
+    if (!sizes) return
     for (const [index, { button, shaft, label, i, sign }] of tips.entries()) {
       const [u, v, z] = rotate(camera.pose, axisVector(i, sign))
       const x = u * radius,
@@ -130,27 +134,25 @@ export function setupCamera(drawing, paint, reduced, prefs) {
       button.classList.toggle('front', z > 0)
     }
   }
+  camera.measure = measure
   camera.orient = orient
-  function refresh() {
-    orient()
-    paint()
-  }
   function tipName({ label, choices }, sign) {
     const value = choices[sign < 0 ? 0 : 1]
     return label.endsWith(' orientation') ? label.split(' ')[0] + ' ' + value : value
   }
-  camera.legend = (dimensions) => {
+  camera.legend = (next) => {
+    if (dimensions === next && sizes) return
+    dimensions = next
     for (const { button, label, i, sign } of tips) {
       const { label: name, choices } = dimensions[i]
       label.textContent = tipName(dimensions[i], sign)
       button.title = name + ' · ' + choices[sign < 0 ? 0 : 1]
       button.setAttribute('aria-label', 'Align with ' + button.title)
     }
-    orient()
+    measure()
   }
-  let animation = 0
   function ease(end, zoom = camera.zoom) {
-    cancelAnimationFrame(animation)
+    frames.cancel('camera')
     let last = performance.now(),
       elapsed = 0
     const from = camera.pose,
@@ -162,28 +164,28 @@ export function setupCamera(drawing, paint, reduced, prefs) {
         u = t * t * (3 - 2 * t)
       camera.pose = t === 1 ? end : interpolate(from, end, u)
       camera.zoom = z + (zoom - z) * u
-      refresh()
-      if (t < 1) animation = requestAnimationFrame(step)
+      frames.refresh()
+      if (t < 1) frames.queue('camera', step)
     }
     step(last)
   }
-  function drag(x, y, roll = 0) {
-    cancelAnimationFrame(animation)
+  function drag(x, y, roll = 0, defer = false) {
+    frames.cancel('camera')
     if (roll) camera.pose = normalize(multiply(turn(2, -roll), camera.pose))
     else if (prefs.lock) camera.pose = orbit(camera.pose, x, y)
     else camera.pose = normalize(multiply(orbitPose(x, y), camera.pose))
-    refresh()
+    frames.refresh(defer)
   }
-  function scale(factor) {
-    cancelAnimationFrame(animation)
+  function scale(factor, defer = false) {
+    frames.cancel('camera')
     camera.zoom = clamp(camera.zoom * factor, 0.5, 2.5)
-    refresh()
+    frames.refresh(defer)
   }
   const reset = () => ease(resetPose, 1)
   $('cameraReset').onclick = reset
   function wheel(e) {
     e.preventDefault()
-    scale(Math.exp(-e.deltaY * (e.deltaMode ? 0.04 : 0.0016)))
+    scale(Math.exp(-e.deltaY * (e.deltaMode ? 0.04 : 0.0016)), true)
   }
   const touches = new Map()
   const distance = () => {
@@ -194,7 +196,7 @@ export function setupCamera(drawing, paint, reduced, prefs) {
     velocity
   function down(e) {
     if (e.button !== 0) return
-    cancelAnimationFrame(animation)
+    frames.cancel('camera')
     velocity = null
     if (!touches.size) dragged = false
     touches.set(e.pointerId, { x: e.clientX, y: e.clientY, time: e.timeStamp })
@@ -217,13 +219,13 @@ export function setupCamera(drawing, paint, reduced, prefs) {
     touches.set(e.pointerId, { x: e.clientX, y: e.clientY, time: e.timeStamp })
     if (d > 0) {
       velocity = null
-      scale(distance() / d)
+      scale(distance() / d, true)
       return
     }
     const speed = 0.009 * prefs.sensitivity
     const dt = Math.max(12, e.timeStamp - prev.time)
     velocity = { x: (dx * speed) / dt, y: (dy * speed) / dt, time: e.timeStamp }
-    drag(dx * speed, dy * speed)
+    drag(dx * speed, dy * speed, 0, true)
   }
   function release(e) {
     if (
@@ -248,9 +250,9 @@ export function setupCamera(drawing, paint, reduced, prefs) {
       last = Math.max(last, now)
       decay = next
       drag(x * delta, y * delta)
-      if (Math.hypot(x, y) * tau * decay > 0.0005) animation = requestAnimationFrame(coast)
+      if (Math.hypot(x, y) * tau * decay > 0.0005) frames.queue('camera', coast)
     }
-    animation = requestAnimationFrame(coast)
+    frames.queue('camera', coast)
   }
   function keydown(e) {
     if (e.ctrlKey || e.metaKey || e.altKey) return
@@ -273,8 +275,7 @@ export function setupCamera(drawing, paint, reduced, prefs) {
       act()
     }
   }
-  // Both surfaces drive the same pose. refresh() projects the cube and
-  // the six tips synchronously, before the browser can paint either one.
+  // Coalesce continuous input. The keyboard still responds synchronously.
   for (const surface of [drawing, gizmo]) {
     surface.onpointerdown = down
     surface.onpointermove = move
@@ -292,6 +293,6 @@ export function setupCamera(drawing, paint, reduced, prefs) {
   }
   window.addEventListener('pointerup', release)
   window.addEventListener('blur', () => touches.clear())
-  new ResizeObserver(orient).observe(gizmo)
+  new ResizeObserver(measure).observe(gizmo)
   return camera
 }

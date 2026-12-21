@@ -67,12 +67,10 @@ body:has(#operations:not([hidden])) .brand {font-size:var(--op-lg);font-weight:5
 #skeleton circle.active {fill:color-mix(in srgb,var(--text) 70%,var(--accent))}
 #skeleton circle:is(.selected,.counterpart,.paired) {fill:var(--accent)}
 #drawing.everting #skeleton circle.selected {fill:color-mix(in srgb,var(--accent) calc(100% * var(--fade)),var(--text))}
-/* SVG use instances inherit the drawing variables but do not share
-   the source line’s ancestors. Keep all stroke selectors self-contained. */
 #skeleton circle:is(.active,.paired),
 .cubeEdge:is(.connecting,.inspected,.preview:not([data-layer=bridge])) {opacity:var(--present)!important}
 .cubeEdge {
-  vector-effect:non-scaling-stroke;
+  fill:none;pointer-events:none;
   stroke:color-mix(in srgb,var(--text) calc(46% + 13% * var(--depth) + 30% * var(--ink-boost)),var(--bg));
   stroke-width:max(.5px,calc(var(--weight) + .28px * var(--depth)));
 }
@@ -384,12 +382,12 @@ body:has(#operations:not([hidden])) .brand {font-size:var(--op-lg);font-weight:5
 /* Canvas contrast follows the local background, including mid-turn.
    The settings dialog and inspector inherit the application theme. */
 #space :is(#drawing,#gizmo,.cameraTools,.spaceToolbar .segment) {
-  --text:#f0f0f0;--mid:#c5c5c5;--muted:#a1a1a1;--bg:var(--canvas);
+  --text:#f0f0f0;--mid:#c5c5c5;--muted:#a1a1a1;--bg:#111112;
   --accent:var(--ink);--tint:color-mix(in srgb,var(--accent) 13%,transparent);
   --panel:#19191a;--surface:#222223;--border:#363637;--hover:#2c2c2d;
 }
 #space.bright :is(#drawing,#gizmo,.cameraTools,.spaceToolbar .segment) {
-  --text:#1c1c1c;--mid:#434343;--muted:#686868;
+  --text:#1c1c1c;--mid:#434343;--muted:#686868;--bg:#fff;
   --panel:#fafafa;--surface:#f1f1f1;--border:#d9d9d9;--hover:#e8e8e8;
 }
 #space.turning :is(#drawing,#gizmo,.cameraTools) {

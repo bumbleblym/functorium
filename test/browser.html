@@ -149,7 +149,7 @@
     const selected = () => $('#vertices [aria-pressed=true]').dataset.point
     const pressed = (axis) => $('#selectors [data-axis="' + axis + '"][aria-pressed=true]').dataset.value
     const labels = () => all('#vertices button:not([hidden])')
-    const wires = () => all('#skeleton line').filter((line) => Number(line.style.opacity) > 0)
+    const wires = () => [...new Map(all('#skeleton .cubeEdge').map((p) => [p.dataset.wire, p])).values()]
     const settle = async () => {
       while ($('#drawing').classList.contains('moving'))
         await new Promise((resolve) => win.requestAnimationFrame(resolve))
@@ -241,10 +241,7 @@
     check(rear.length === 3, 'Hidden edges retain keyboard comparisons')
     rear[0].focus({ preventScroll: true })
     const inspected = $('#skeleton .omitted.inspected')
-    check(
-      style(inspected).display !== 'none' && visible('#skeleton use[href="#' + inspected.id + '"]'),
-      'Focus reveals hidden wire',
-    )
+    check(style(inspected).display !== 'none' && inspected.getTotalLength() > 0, 'Focus reveals hidden wire')
     rear[0].blur()
     const sizes = new Set()
     for (const size of ['Large', 'Small', 'Medium']) {
@@ -409,17 +406,17 @@
           if (marker.depth > other.depth + 1e-8)
             check(marker.z > zIndex(other.name), 'Nearer dot covers a farther label')
       for (const line of wires()) {
-        const parts = all('#skeleton use[href="#' + line.id + '"]')
+        const parts = all('#skeleton [data-wire="' + line.dataset.wire + '"]')
+        const hit = all('#geometry .hit')[Number(line.dataset.wire)]
         let total = 0
         for (const part of parts) {
-          const m = part.transform.baseVal.getItem(0).matrix
-          total += m.a
+          total += part.getTotalLength()
           check(
             style(part).pointerEvents === 'none' && zIndex(part.parentNode) % 3 === 1,
             'Noninteractive wire depth band',
           )
         }
-        check(Math.abs(total - 1) < 1e-5, 'Complete visible wire')
+        check(Math.abs(total - hit.getTotalLength()) < 0.001, 'Complete visible wire')
       }
     }
     checkDepth()
@@ -721,9 +718,8 @@
     checkGizmo(operational)
     checkSelectors(['Domain tensor', 'Variance', 'Direction', 'Codomain tensor'])
     const home = pose()
-    // Inspect immediately, with no animation frame between input and
-    // measurement. Dragging a tip must not trigger its alignment click.
-    const orbit = (el, pointerType) => {
+    // Inspect the first frame after input. Dragging a tip must not trigger its alignment click.
+    const orbit = async (el, pointerType) => {
       const send = (type, x, y) =>
         el.dispatchEvent(
           new win.PointerEvent(type, { bubbles: true, pointerId: 1, pointerType, clientX: x, clientY: y }),
@@ -737,6 +733,7 @@
         const before = pose(),
           a = cubeCorner('Alt')
         send('pointermove', x, y)
+        await new Promise((resolve) => win.requestAnimationFrame(resolve))
         check(before !== pose() && String(a) !== String(cubeCorner('Alt')), 'Shared drag input')
         checkRotation()
       }
@@ -753,8 +750,8 @@
       el.dispatchEvent(new win.MouseEvent('click', { bubbles: true, detail: 1 }))
       check(!activated && released === pose(), 'Drag suppressed click')
     }
-    orbit($('#drawing'), 'mouse')
-    orbit($('#gizmo button span'), 'touch')
+    await orbit($('#drawing'), 'mouse')
+    await orbit($('#gizmo button span'), 'touch')
     const beforeKey = pose()
     $('#gizmo button').focus()
     keys('ArrowRight')
@@ -792,7 +789,7 @@
       JSON.stringify([
         pose(),
         $('#drawing').dataset.zoom,
-        wires().map((el) => ['x1', 'y1', 'x2', 'y2'].map((attr) => el.getAttribute(attr))),
+        reachable().map((el) => el.getAttribute('d')),
         all('#gizmo button').map((el) => box(el.firstElementChild).toJSON()),
         all('#gizmo i').map((el) => el.style.transform),
       ])
@@ -962,7 +959,7 @@
     click('#cameraReset')
     setView('transitions', 'System')
     const corners = labels(),
-      strokes = wires()
+      strokes = reachable()
     const checkCube = () => {
       check(labels().length === 8 && wires().length === 12, 'Single cube throughout eversion')
       check(
@@ -971,9 +968,7 @@
       )
       const degrees = new Map()
       for (const line of strokes) {
-        check(Number(line.style.opacity) === 1, 'Persistent wire')
-        for (const end of ['1', '2']) {
-          const key = [line.getAttribute('x' + end), line.getAttribute('y' + end)].join()
+        for (const key of line.getAttribute('d').slice(1).split('L')) {
           degrees.set(key, (degrees.get(key) ?? 0) + 1)
         }
       }
@@ -988,6 +983,17 @@
     const tipsBefore = tipsAtRest()
     click('#selectors [data-axis="2"][data-value=Oplax]')
     check($('#structureName').textContent === 'Unapply', 'Operational adjacency')
+    if (width === 1440 && $('#drawing').classList.contains('moving')) {
+      const records = []
+      const observer = new win.MutationObserver((changes) => records.push(...changes))
+      observer.observe($('#skeleton'), { subtree: true, attributes: true, childList: true })
+      await new Promise((r) => win.requestAnimationFrame(() => win.requestAnimationFrame(r)))
+      observer.disconnect()
+      check(
+        records.every((c) => c.target.closest('.lights')),
+        'Light frames leave wire and marker geometry alone',
+      )
+    }
     const beforeChart = positions()
     const targetCorner = cubeCorner('Undivise')
     const originalCorner = cubeCorner('Unapply')
@@ -1120,7 +1126,7 @@
     check(
       new URLSearchParams(win.location.hash.slice(1)).get('edge') === edgeId &&
         $('#comparison').textContent.includes('2 coordinates differ') &&
-        !$('#skeleton line.inspected'),
+        !$('#skeleton .cubeEdge.inspected'),
       'Retain a comparison that is no longer adjacent',
     )
     check($('#comparison').scrollWidth <= $('#comparison').clientWidth + 1, 'Comparison layout')

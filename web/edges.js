@@ -269,7 +269,7 @@ export function setupEdges(svg, lines, marks, update, highlight, updateNames) {
       button.classList.toggle('paired', paired)
       dot.classList.toggle('paired', paired)
     }
-    edges.forEach(({ pair: p }, i) => lines[i].classList.toggle('inspected', p === pair))
+    edges.forEach(({ pair: p }, i) => lines[i].toggle('inspected', p === pair))
     for (const el of $('selectors').querySelectorAll('[data-dim]'))
       el.classList.toggle('inspected', !!pair?.[state.system].includes(+el.dataset.dim))
     updateNames()
@@ -307,6 +307,7 @@ export function setupEdges(svg, lines, marks, update, highlight, updateNames) {
     edges = wires
     emphasize(null)
     edges.forEach(({ pair, axis }, i) => {
+      hits[i].setAttribute('aria-pressed', pair === state.edge)
       hits[i].dataset.edge = pair.id
       hits[i].setAttribute('aria-label', 'Compare ' + title(pair) + ' · ' + axisName(state.system, axis))
     })
@@ -328,13 +329,14 @@ export function setupEdges(svg, lines, marks, update, highlight, updateNames) {
       const reachable = u.opacity > 0.5 && v.opacity > 0.5
       const visible =
         reachable &&
-        !lines[i].classList.contains('omitted') &&
+        !lines[i].classes.has('omitted') &&
         (Math.abs(u.px - v.px) > 1e-6 || Math.abs(u.py - v.py) > 1e-6)
       hit.style.display = reachable ? '' : 'none'
       hit.style.pointerEvents = visible ? '' : 'none'
-      hit.setAttribute('tabindex', reachable ? '0' : '-1')
+      if (hit.tabIndex !== (reachable ? 0 : -1) || !hit.hasAttribute('tabindex'))
+        hit.setAttribute('tabindex', reachable ? '0' : '-1')
+      if (!reachable) return { u, v, axis, pair, visible }
       hit.setAttribute('d', 'M' + u.px + ',' + u.py + 'L' + v.px + ',' + v.py)
-      hit.setAttribute('aria-pressed', pair === state.edge)
       return { u, v, axis, pair, visible }
     })
   }

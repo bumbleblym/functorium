@@ -120,7 +120,7 @@ export function tonalRange(alpha) {
   const extra = extraDensity(alpha)
   return 0.32 / (0.32 + 0.68 * extra)
 }
-export function paintFaces(polygons, faces, prefs, sum, nested, light) {
+export function paintFaces(polygons, faces, prefs, sum, nested, light, changed = true, canvas) {
   const range = tonalRange(prefs.faceOpacity / 100)
   faces.forEach(({ points, visible, normal, layer }, i) => {
     const el = polygons[i],
@@ -131,8 +131,8 @@ export function paintFaces(polygons, faces, prefs, sum, nested, light) {
     const shade = 255 * tone(normal, prefs, sum + (layer - sum) * nested, light)
     const material = 'rgb(' + shade + ' ' + shade + ' ' + shade + ')'
     el.style.fill =
-      range === 1 ? material : 'color-mix(in srgb,' + material + ' ' + 100 * range + '%,var(--canvas))'
+      range === 1 ? material : 'color-mix(in srgb,' + material + ' ' + 100 * range + '%,' + canvas + ')'
     el.style.fillOpacity = (prefs.faceOpacity / 100) * p.opacity * layerOpacity(p.emphasis, prefs)
-    el.setAttribute('points', points.map((v) => v.px + ',' + v.py).join(' '))
+    if (changed) el.setAttribute('points', points.map((v) => v.px + ',' + v.py).join(' '))
   })
 }

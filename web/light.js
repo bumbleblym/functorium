@@ -7,32 +7,41 @@ export function makeLights(svg, nodes, inspector) {
   group.setAttribute('class', 'lights')
   group.setAttribute('aria-hidden', 'true')
   svg.parentNode.append(group)
-  let paths = []
+  const paths = [],
+    pool = []
   function stop() {
+    if (!paths.length) return
     group.replaceChildren()
-    paths = []
+    pool.push(...paths)
+    paths.length = 0
     for (const node of nodes.values()) node.style.removeProperty('--power')
     inspector.style.removeProperty('--arrival')
   }
+  function pulse() {
+    const el = create('g')
+    const head = create('circle')
+    head.setAttribute('r', 3.5)
+    const trail = Array.from({ length: 9 }, (_, i) => {
+      const part = create('path')
+      part.style.opacity = (9 - i) / 10
+      el.append(part)
+      return part
+    })
+    el.append(head)
+    const plane = create('svg')
+    plane.append(el)
+    return { plane, el, head, trail }
+  }
   function start({ waves }) {
-    stop()
     waves.forEach((wave, index) => {
       for (const edge of wave) {
-        const el = create('g')
+        const path = pool.pop() ?? pulse()
+        const { el, plane } = path
+        el.sourceVisible = undefined
+        el.style.opacity = ''
         el.dataset.dim = edge.axis
-        const head = create('circle')
-        head.setAttribute('r', 3.5)
-        const trail = Array.from({ length: 9 }, (_, i) => {
-          const part = create('path')
-          part.style.opacity = (9 - i) / 10
-          el.append(part)
-          return part
-        })
-        el.append(head)
-        const plane = create('svg')
-        plane.append(el)
         group.append(plane)
-        paths.push({ ...edge, index, el, head, trail })
+        paths.push(Object.assign(path, edge, { index }))
       }
     })
   }
@@ -84,5 +93,5 @@ export function makeLights(svg, nodes, inspector) {
       })
     }
   }
-  return { start, draw, stop }
+  return { start, draw, stop, fade: (value) => group.style.setProperty('--fade', value) }
 }

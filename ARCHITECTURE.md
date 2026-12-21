@@ -188,15 +188,26 @@ Hover, comparison and selection never raise a marker or its name.
 
 A wire can pass through multiple marker planes. For each crossing at
 spatial fraction t, the screen fraction is t d₁ / ((1 − t) d₀ + t d₁),
-where d₀ and d₁ are the camera projection divisors. SVG instances of
-the same line paint these intervals with a shared dash phase and stroke
-width. Each interval lies wholly in front of or behind each name.
+where d₀ and d₁ are the camera projection divisors. Each occupied (wire, depth band)
+slot reuses a single SVG path with the original stroke width and dash
+phase. Each interval lies wholly in front of or behind each name.
 Splits depend only on camera geometry and never on text bounds.
 At overlapping hits, invert the same fraction to recover camera depth
 at the pointer. Zero-opacity and omitted strokes have no pointer target
-but retain their keyboard comparison. Source lines use standalone CSS
-classes and inherited variables because SVG instances in Firefox cannot
-match selectors that require ancestors outside their shadow tree.
+but retain their keyboard comparison. Direct path styling avoids SVG
+instance shadow trees in Firefox.
+
+One animation frame callback advances the camera, projection, turn and
+wave clocks before drawing. Pointer samples accumulate into one pose.
+Viewport and font measurements happen on resize, font or preference
+changes. The projected frame, face classification and depth bands are
+cached across selections. Nested transfers update contrast and pulses
+without rebuilding geometry. Light-only frames reuse the projection
+and only write pulse and arrival styles. After building, run
+`python -B test/pacing.py` to sample frame intervals, script time,
+style recalculations and layouts in Chromium at desktop size and at
+390 × 844 with fourfold CPU throttling. Compare identical timelines
+on the same host. These are diagnostics, not CI time thresholds.
 
 After building, run `python test/render.py` with the Python packages
 `playwright` and `Pillow` and the browsers from `python -m playwright install`.

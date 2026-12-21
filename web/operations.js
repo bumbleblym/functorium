@@ -5,7 +5,7 @@ import { setupEdges } from './edges.js'
 import { renderStudy, studyFor } from './study.js'
 import { makeLights } from './light.js'
 import { setupCamera } from './camera.js'
-import { labelPosition, vertexOpacity, edgeClarity, smoothstep, textSize } from './labels.js'
+import { labelPosition, vertexOpacity, edgeClarity, smoothstep } from './labels.js'
 import {
   charts,
   otherChart,
@@ -59,10 +59,50 @@ function settings(system) {
 
 const motionQuery = matchMedia('(prefers-reduced-motion: reduce)')
 
+// One clock. Advance every live timeline before committing either view.
+// Camera input can arrive several times between two display frames.
+function scheduler(render) {
+  const jobs = new Map()
+  let raf,
+    running = false,
+    cameraDirty = false
+  function request() {
+    if (!raf) raf = requestAnimationFrame(run)
+  }
+  function run(time) {
+    raf = null
+    running = true
+    for (const [name, job] of [...jobs]) {
+      jobs.delete(name)
+      job(time)
+    }
+    running = false
+    render(cameraDirty)
+    cameraDirty = false
+  }
+  return {
+    queue(name, job) {
+      jobs.set(name, job)
+      request()
+    },
+    cancel(name) {
+      jobs.delete(name)
+    },
+    refresh(defer) {
+      if (defer || running) {
+        cameraDirty = true
+        if (!running) request()
+      } else render(true)
+    },
+  }
+}
+
 export function setupOperations(update, icon, highlight, openModal) {
   const { prefs, configure } = setupPreferences(() => {
     sheet.motion()
-    camera.orient()
+    if ($('gizmo').dataset.mode !== prefs.compass) $('gizmo').dataset.mode = prefs.compass
+    camera.measure()
+    measure()
     if (!prefs.propagation) {
       lights.stop()
       route = null
@@ -96,16 +136,18 @@ export function setupOperations(update, icon, highlight, openModal) {
     animation = 0
 
   const element = (tag) => document.createElementNS(svg.namespaceURI, tag)
-  const ink = element('defs')
   const polygons = Array.from({ length: 12 }, () => element('polygon'))
-  svg.append(...polygons, ink)
-  const lines = charts.operational.edges.map((_, i) => {
-    const line = element('line')
-    line.classList.add('cubeEdge')
-    line.id = 'edge-' + i
-    ink.append(line)
-    return line
-  })
+  svg.append(...polygons)
+  const lines = charts.operational.edges.map(() => ({
+    parts: [],
+    classes: new Set(['cubeEdge']),
+    toggle(name, on) {
+      if (this.classes.has(name) === on) return
+      if (on) this.classes.add(name)
+      else this.classes.delete(name)
+      for (const part of this.parts) part.classList.toggle(name, on)
+    },
+  }))
 
   function surface() {
     const layer = element('svg')
@@ -113,41 +155,65 @@ export function setupOperations(update, icon, highlight, openModal) {
     $('skeleton').append(layer)
     return layer
   }
-  // Reuse the complete styled line at each intersected depth, preserving
-  // stroke width and dash phase. Only the ink is split, never the hit path.
+  // Keep a path in each occupied (depth band, edge) slot. Moving
+  // endpoints only change d. No SVG shadow trees to rebuild on rotation.
   const bands = []
   function paintWires(projected, order) {
-    bands.forEach((band) => (band.used = 0))
+    for (const band of bands) if (band) band.used.clear()
     wires.forEach(({ a, b }, i) => {
-      const u = projected.get(a),
+      const line = lines[i],
+        u = projected.get(a),
         v = projected.get(b)
+      line.parts.length = 0
       if (!u.opacity || !v.opacity) return
       const dx = v.px - u.px,
-        dy = v.py - u.py
+        dy = v.py - u.py,
+        length = Math.hypot(dx, dy)
+      const xy = (t) => [u.px + t * dx, u.py + t * dy].join(',')
+      const depth = (u.depth / u.scale + v.depth / v.scale) / 2
+      const present = Math.min(u.opacity, v.opacity)
+      const classes = [...line.classes].join(' ')
       order.split(u, v, (index, start, end) => {
         if (!bands[index]) {
           const svg = surface()
           svg.style.zIndex = 3 * index + 1
-          bands[index] = { svg, used: 0 }
+          bands[index] = { svg, used: new Set(), paths: [] }
         }
         const band = bands[index]
-        const part = band.svg.children[band.used++] ?? element('use')
-        if (!part.parentNode) band.svg.append(part)
-        const ref = '#' + lines[i].id
-        if (part.getAttribute('href') !== ref) part.setAttribute('href', ref)
-        const scale = end - start
-        const x = u.px * (1 - scale) + start * dx,
-          y = u.py * (1 - scale) + start * dy
-        part.setAttribute('transform', 'matrix(' + [scale, 0, 0, scale, x, y].join(' ') + ')')
-        part.setAttribute('stroke-dashoffset', -start * Math.hypot(dx, dy))
+        const part = (band.paths[i] ??= element('path'))
+        band.used.add(i)
+        if (!part.parentNode) {
+          part.dataset.wire = i
+          band.svg.append(part)
+        }
+        if (part.getAttribute('class') !== classes) part.setAttribute('class', classes)
+        if (part.dataset.layer !== line.layer) part.dataset.layer = line.layer
+        part.style.setProperty('--depth', depth)
+        if (part.present !== present) {
+          part.present = present
+          part.style.setProperty('--present', present)
+        }
+        part.setAttribute('d', 'M' + xy(start) + 'L' + xy(end))
+        if (line.classes.has('rear') || line.layer === 'bridge') part.style.strokeDashoffset = -start * length
+        line.parts.push(part)
       })
     })
-    bands.forEach(({ svg, used }) => {
-      while (svg.childElementCount > used) svg.lastElementChild.remove()
-    })
+    bands.forEach(({ paths, used }) =>
+      paths.forEach((part, i) => {
+        if (!used.has(i) && part.parentNode) part.remove()
+      }),
+    )
   }
 
-  const camera = setupCamera(drawing, paint, reduced, prefs)
+  const frames = scheduler((cameraDirty) => {
+    if (cameraDirty) camera.orient()
+    if (cameraDirty || geometryChanged || !cache) paint()
+    else if (layerChanged) paintLayer(cache)
+    else lights.draw(cache.projected, route, waveTime, chart, cache.order)
+    if (settling) finish()
+  })
+  const camera = setupCamera(drawing, frames, reduced, prefs)
+  let geometryChanged, layerChanged, settling
   let binding, updateNames
   const marks = new Map()
   const nodes = new Map()
@@ -187,9 +253,7 @@ export function setupOperations(update, icon, highlight, openModal) {
     binding = next
     wires = binding.edges
     wires.forEach(({ a, axis }, i) => {
-      lines[i].dataset.layer = axis === 3 ? 'bridge' : a.codomain.tensor
-      lines[i].dataset.axis = axis
-      lines[i].dataset.dim = axis
+      lines[i].layer = axis === 3 ? 'bridge' : a.codomain.tensor
     })
     for (const slot of slots) {
       const { key, dot, button } = slot
@@ -364,57 +428,69 @@ export function setupOperations(update, icon, highlight, openModal) {
     wires.forEach(({ a, b }, i) => {
       const adjacent = a === target || b === target
       const connecting = hovered && adjacent && (a === point || b === point)
-      lines[i].classList.toggle('preview', !!hovered && adjacent)
-      lines[i].classList.toggle('adjacent', adjacent)
-      lines[i].classList.toggle('connecting', !!connecting)
+      lines[i].toggle('preview', !!hovered && adjacent)
+      lines[i].toggle('adjacent', adjacent)
+      lines[i].toggle('connecting', !!connecting)
     })
     updateNames?.()
   }
 
-  // Reserve the longest name in either layer, including the currently
-  // hidden one. This measurement never depends on a projected position.
+  let viewport, cache
   const metrics = document.createElement('canvas').getContext('2d')
-  let font, extent
-  function labelExtent() {
-    const style = getComputedStyle(slots[0].button)
-    const current = style.fontSize + ' ' + style.fontFamily
-    if (font !== current) {
-      metrics.font = font = current
-      extent = {
-        labelWidth: Math.ceil(Math.max(...vertices.map((op) => metrics.measureText(op.className).width))),
-        labelHeight: Math.ceil(parseFloat(style.lineHeight)),
-      }
+  function measure() {
+    space.dataset.labels = prefs.labelSize
+    $('gizmo').dataset.mode = prefs.compass
+    const { width, height } = drawing.getBoundingClientRect()
+    if (!width || !height) {
+      viewport = null
+      return
     }
-    return extent
+    const style = getComputedStyle(slots[0].button)
+    metrics.font = style.fontSize + ' ' + style.fontFamily
+    const widths = new Map(vertices.map((op) => [op, metrics.measureText(op.className).width]))
+    viewport = {
+      width,
+      height,
+      widths,
+      labelWidth: Math.ceil(Math.max(...widths.values())),
+      labelHeight: parseFloat(style.lineHeight),
+    }
+  }
+  let previousBackdrop
+  function backdrop() {
+    const light = document.documentElement.classList.contains('light')
+    const brightness = canvasBrightness(prefs.background, light, sumShare)
+    const key = [light, brightness, prefs.accent, prefs.rearOpacity, prefs.background]
+    if (previousBackdrop && key.every((v, i) => v === previousBackdrop.key[i])) return previousBackdrop
+    const canvas = 'color-mix(in srgb,white ' + brightness * 100 + '%,#111112)'
+    space.style.backgroundColor = canvas
+    $('vertices').style.setProperty('--canvas', canvas)
+    $('gizmo').style.setProperty('--canvas', canvas)
+    space.classList.toggle('bright', brightness > 0.42)
+    space.classList.toggle('turning', brightness > 0.22 && brightness < 0.76)
+    space.style.setProperty('--ink', accentOn(prefs.accent, brightness))
+    const rear = prefs.rearOpacity / 100
+    const boost = prefs.background === 'Invert' ? smoothstep(0, 0.5, Math.min(sumShare, 1 - sumShare)) : 0
+    return (previousBackdrop = { key, light, canvas, rearInk: rear + boost * Math.max(0, 0.85 - rear) })
   }
   function paint() {
-    $('gizmo').dataset.mode = prefs.compass
-    const { width: w, height: h } = drawing.getBoundingClientRect()
-    if (!w || !h || !point) return
+    if (!viewport || !point) return
+    const { width: w, height: h, widths, labelHeight } = viewport
     const { angle, face } = turn
     const frameBinding = chart.binding(angle, face?.axis ?? 0)
     const fade = labelFade(angle)
     drawing.classList.toggle('everting', fade < 1)
-    drawing.style.setProperty('--fade', fade)
+    $('vertices').style.setProperty('--fade', fade)
+    lights.fade(fade)
     if (binding !== frameBinding) {
       bindSlots(frameBinding)
       edgeView.bind(wires)
       hover(null)
     }
-    const light = document.documentElement.classList.contains('light')
-    const brightness = canvasBrightness(prefs.background, light, sumShare)
-    // Raise rear contrast smoothly on a mid-grey canvas. Apply this
-    // before layer, end-on and eversion fades so none can be undone.
-    const rear = prefs.rearOpacity / 100
-    const boost = prefs.background === 'Invert' ? smoothstep(0, 0.5, Math.min(sumShare, 1 - sumShare)) : 0
-    const rearInk = rear + boost * Math.max(0, 0.85 - rear)
-    space.style.setProperty('--canvas', 'color-mix(in srgb,white ' + brightness * 100 + '%,#111112)')
-    space.classList.toggle('bright', brightness > 0.42)
-    space.classList.toggle('turning', brightness > 0.22 && brightness < 0.76)
+    const backdropState = backdrop()
+    const { light } = backdropState
     drawing.style.setProperty('--rear-dashes', prefs.hiddenEdges === 'Dashed' ? '4 4' : 'none')
     drawing.style.setProperty('--bridge-dashes', prefs.bridges === 'Dashed' ? '4 5' : 'none')
-    space.dataset.labels = prefs.labelSize
-    space.style.setProperty('--ink', accentOn(prefs.accent, brightness))
     $('operations').style.setProperty('--accent', accentOn(prefs.accent, Number(light)))
     drawing.style.setProperty('--ink-boost', extraDensity(prefs.faceOpacity / 100))
     drawing.style.setProperty('--weight', prefs.thickness + 'px')
@@ -426,35 +502,57 @@ export function setupOperations(update, icon, highlight, openModal) {
       innerRatio: prefs.inner / 100,
       gap: prefs.offset,
     }
-    const radius = viewportRadius(w, h, camera.zoom, { ...labelExtent(), ...options })
-    drawing.dataset.radius = radius
-    const frame = projectSpace(
-      angle,
-      nested,
+    const active =
+      nested === 1
+        ? 1
+        : nested || (projection === 'nested' && !turn.running)
+          ? chart.coordinates.get(point)[3]
+          : binding.layer
+    const key = [
+      viewport,
       camera.pose,
-      face ?? { axis: 0, sign: 1 },
-      nested || (projection === 'nested' && !turn.running) ? chart.coordinates.get(point)[3] : binding.layer,
+      camera.zoom,
       chart,
-      sumShare,
-      options,
-    )
-    for (const v of frame) {
-      nodes.get(v.op).hidden = !v.opacity
-      if (holding) v.emphasis = 1
+      angle,
+      face,
+      active,
+      categoricalShare,
+      ...Object.values(options),
+    ]
+    const changed = !cache || key.some((item, i) => cache.key[i] !== item)
+    if (changed) {
+      const radius = viewportRadius(w, h, camera.zoom, { ...viewport, ...options })
+      if (drawing.dataset.radius !== String(radius)) drawing.dataset.radius = radius
+      const frame = projectSpace(
+        angle,
+        nested,
+        camera.pose,
+        face ?? { axis: 0, sign: 1 },
+        active,
+        chart,
+        sumShare,
+        options,
+      )
+      const projected = new Map()
+      for (const v of frame) {
+        const button = nodes.get(v.op)
+        if (button.hidden === !!v.opacity) button.hidden = !v.opacity
+        Object.assign(v, {
+          px: w / 2 + v.x * radius,
+          py: h / 2 + v.y * radius,
+          width: widths.get(v.op),
+          height: labelHeight,
+        })
+        projected.set(v.op, v)
+      }
+      const solid = surfaces(chart, projected)
+      const markers = markerFrame(projected, system, categoricalShare)
+      const order = depthBands(markers)
+      cache = { key, radius, projected, markers, solid, order }
     }
-    // Read all text bounds together, before writing any transforms.
-    const projected = new Map()
-    for (const v of frame) {
-      const { width, height } = v.opacity ? textSize(nodes.get(v.op)) : { width: 0, height: 0 }
-      Object.assign(v, { px: w / 2 + v.x * radius, py: h / 2 + v.y * radius, width, height })
-      projected.set(v.op, v)
-    }
-    const solid = surfaces(chart, projected)
-    paintFaces(polygons, solid.faces, prefs, sumShare, nested, light)
-    const markers = markerFrame(projected, system, categoricalShare)
-    const order = depthBands(markers)
+    const { radius, projected, markers, solid, order } = cache
     const chosen = markers.get(point).opacity ? markers.get(point) : markers.get(chart.flip(point, 3))
-    const names = new Map()
+    const names = (cache.names = new Map())
     updateNames = () => {
       let hint = ''
       for (const name of names.values()) {
@@ -475,54 +573,63 @@ export function setupOperations(update, icon, highlight, openModal) {
     }
     pickable = []
     for (const p of markers.values()) {
-      const { op, px, py, width, height, depth, opacity, scale, emphasis } = p
+      const { op, px, py, width, height, depth, opacity, scale } = p
       const { button, dot, cutout } = marks.get(op)
+      if (!opacity) {
+        dot.style.pointerEvents = 'none'
+        dot.style.opacity = cutout.style.opacity = 0
+        dot.style.setProperty('--present', 0)
+        dot.classList.remove('selected', 'counterpart')
+        button.classList.remove('chosen', 'counterpart')
+        continue
+      }
       const selected = p === chosen
       const counterpart = holding && op === chart.flip(point, 3)
       dot.classList.toggle('counterpart', counterpart)
       button.classList.toggle('counterpart', counterpart)
       const { x, y } = labelPosition(px, py, w / 2, h / 2, width, height, prefs.offset)
       const z = depth / (Math.sqrt(3) * scale)
-      const layer = layerOpacity(emphasis, prefs)
-      // Only vertices and wires retain a floor on the inactive layer.
-      const ink = opacity * emphasis * (selected || counterpart ? 1 : vertexOpacity(z, rearInk))
       const named =
         prefs.labels === 'All' ||
         (prefs.labels === 'Front' && solid.front.has(op)) ||
         (prefs.labels === 'Selected' && (selected || counterpart))
-      names.set(op, { button, p, ink, named, clarity: 1 })
+      names.set(op, { button, dot, cutout, p, z, prominent: selected || counterpart, named, clarity: 1 })
       button.classList.toggle('chosen', selected)
 
-      button.style.transform = 'translate(' + x + 'px,' + y + 'px) translate(-50%,-50%)'
-      const band = order.rank(depth)
-      button.style.zIndex = 3 * band + 3
-      dot.parentNode.style.zIndex = 3 * band + 2
-      // Suppress a covered dot and its hit area, never its nearer partner.
-      let exposed = 1
-      for (const other of markers.values()) {
-        if (!other.opacity || other.depth <= depth) continue
-        const distance = Math.hypot(px - other.px, py - other.py)
-        const cover = other.opacity * smoothstep(0, 0.1, other.depth - depth)
-        exposed = Math.min(exposed, 1 - cover * (1 - smoothstep(2, 6, distance)))
+      if (changed) {
+        button.style.transform = 'translate(' + x + 'px,' + y + 'px) translate(-50%,-50%)'
+        const band = order.rank(depth)
+        button.style.zIndex = 3 * band + 3
+        dot.parentNode.style.zIndex = 3 * band + 2
+        // Suppress a covered dot and its hit area, never its nearer partner.
+        let exposed = 1
+        for (const other of markers.values()) {
+          if (!other.opacity || other.depth <= depth) continue
+          const distance = Math.hypot(px - other.px, py - other.py)
+          const cover = other.opacity * smoothstep(0, 0.1, other.depth - depth)
+          exposed = Math.min(exposed, 1 - cover * (1 - smoothstep(2, 6, distance)))
+        }
+        dot.dataset.divisor = p.divisor
+        dot.setAttribute('cx', px)
+        dot.setAttribute('cy', py)
+        p.exposed = exposed
+        dot.style.setProperty('--present', exposed * opacity)
+        dot.style.setProperty('--depth', depth / scale)
+        dot.style.pointerEvents = exposed > 0 && opacity >= 0.5 ? 'all' : 'none'
       }
-      dot.dataset.divisor = p.divisor
-      dot.setAttribute('cx', px)
-      dot.setAttribute('cy', py)
+      if (selected) dot.style.setProperty('--fade', fade)
       const radius = prefs.radius + (selected || counterpart ? 1.25 * fade : 0)
       dot.setAttribute('r', radius)
-      dot.style.opacity = exposed * opacity * layer
       const hollow =
         prefs.vertexStyle === 'Hollow' ||
         (prefs.vertexStyle === 'By codomain' && op.codomain.tensor === 'Sum')
-      cutout.setAttribute('cx', px)
-      cutout.setAttribute('cy', py)
-      cutout.setAttribute('r', hollow ? Math.max(0.5, radius - 1.25) : 0)
-      cutout.style.opacity = dot.style.opacity
-      dot.style.setProperty('--present', exposed * opacity)
-      const interactive = exposed > 0 && opacity >= 0.5
-      dot.style.pointerEvents = interactive ? 'all' : 'none'
-      if (interactive) pickable.push(p)
-      dot.style.setProperty('--depth', depth / scale)
+      if (hollow && opacity) {
+        cutout.setAttribute('cx', px)
+        cutout.setAttribute('cy', py)
+      }
+      if (hollow || cutout.hasAttribute('r'))
+        cutout.setAttribute('r', hollow ? Math.max(0.5, radius - 1.25) : 0)
+      if (p.exposed > 0 && opacity >= 0.5) pickable.push(p)
       dot.classList.toggle('selected', selected)
     }
     // Visibility is a property of the physical edge. Changes in focus
@@ -531,36 +638,67 @@ export function setupOperations(update, icon, highlight, openModal) {
       if (axis === 3) continue
       const left = names.get(a),
         right = names.get(b)
+      if (!left || !right) continue
       left.clarity = Math.min(left.clarity, edgeClarity(left.p, right.p, radius))
       right.clarity = Math.min(right.clarity, edgeClarity(right.p, left.p, radius))
     }
     wires.forEach(({ a, b, axis }, i) => {
+      if (changed) lines[i].toggle('rear', axis !== 3 && solid.hidden(a, b))
+    })
+    if (changed) paintWires(projected, order)
+    paintLayer(cache, backdropState, changed)
+  }
+
+  // A layer transfer changes contrast but no coordinates, splits or depth planes.
+  function paintLayer(
+    { projected, names, solid, order },
+    { light, canvas, rearInk } = backdrop(),
+    changed = false,
+  ) {
+    for (const v of projected.values()) {
+      v.emphasis = holding ? 1 : 1 - nested * (v.op.codomain.tensor === 'Product' ? sumShare : 1 - sumShare)
+    }
+    paintFaces(polygons, solid.faces, prefs, sumShare, nested, light, changed, canvas)
+    for (const name of names.values()) {
+      const { p, dot, cutout, z, prominent } = name
+      const emphasis = projected.get(p.op).emphasis
+      name.ink = p.opacity * emphasis * (prominent ? 1 : vertexOpacity(z, rearInk))
+      dot.style.opacity = p.exposed * p.opacity * layerOpacity(emphasis, prefs)
+      if (prefs.vertexStyle !== 'Filled') {
+        cutout.style.fill = canvas
+        cutout.style.opacity = dot.style.opacity
+      }
+    }
+    let hitsChanged = changed
+    wires.forEach(({ a, b, axis }, i) => {
       const u = projected.get(a),
         v = projected.get(b),
         line = lines[i]
-      const rear = axis !== 3 && solid.hidden(a, b)
-      line.classList.toggle('rear', rear)
-      const opacity = axis === 3 ? prefs.bridgeOpacity / 100 : layerOpacity(u.emphasis, prefs)
-      line.classList.toggle(
-        'omitted',
-        opacity === 0 ||
-          (axis === 3
-            ? prefs.bridges === 'Hidden'
-            : rear && (prefs.hiddenEdges === 'Hidden' || prefs.hiddenOpacity === 0)),
-      )
-      line.style.setProperty('--depth', (u.depth / u.scale + v.depth / v.scale) / 2)
-      line.setAttribute('x1', u.px)
-      line.setAttribute('y1', u.py)
-      line.setAttribute('x2', v.px)
-      line.setAttribute('y2', v.py)
       const present = Math.min(u.opacity, v.opacity)
-      line.style.setProperty('--present', present)
-      line.style.opacity = present * opacity
+      const opacity = axis === 3 ? prefs.bridgeOpacity / 100 : layerOpacity(u.emphasis, prefs)
+      const omitted =
+        opacity === 0 ||
+        (axis === 3
+          ? prefs.bridges === 'Hidden'
+          : line.classes.has('rear') && (prefs.hiddenEdges === 'Hidden' || prefs.hiddenOpacity === 0))
+      if (line.classes.has('omitted') !== omitted) {
+        line.toggle('omitted', omitted)
+        hitsChanged = true
+      }
+      for (const part of line.parts) part.style.opacity = present * opacity
     })
     updateNames()
-    edgeView.paint(projected)
-    paintWires(projected, order)
+    if (hitsChanged) edgeView.paint(projected)
     lights.draw(projected, route, waveTime, chart, order)
+  }
+  function finish() {
+    settling = false
+    animation = 0
+    route = null
+    lights.stop()
+    drawing.classList.remove('moving')
+    geometryChanged = layerChanged = false
+    sheet.settled()
   }
 
   function move(animate, previous) {
@@ -570,7 +708,8 @@ export function setupOperations(update, icon, highlight, openModal) {
         ? shortestWaves(chart, previous, point)
         : null
     if (route) lights.start(route)
-    cancelAnimationFrame(animation)
+    frames.cancel('motion')
+    settling = false
     const endNested = projection === 'nested' ? 1 : 0
     const endSum = point.codomain.tensor === 'Sum' ? 1 : 0
     const startSum = sumShare
@@ -595,7 +734,11 @@ export function setupOperations(update, icon, highlight, openModal) {
       startBlend === endBlend ? 0 : 520,
       count ? Math.max(spinning ? 1000 : 0, 300 + count * 215) : 0,
     )
-    function tick(time) {
+    function tick(time, initial = false) {
+      const oldAngle = turn.angle,
+        oldBlend = categoricalShare,
+        oldNested = nested,
+        oldSum = sumShare
       elapsed += Math.max(0, time - last) * prefs.speed
       last = Math.max(time, last)
       if (turn.running && time > lastTurnTime) {
@@ -608,31 +751,38 @@ export function setupOperations(update, icon, highlight, openModal) {
       categoricalShare = t === 1 ? endBlend : startBlend + (endBlend - startBlend) * progress
       sumShare = spinning ? turn.sum : t === 1 ? endSum : startSum + (endSum - startSum) * progress
       nested = spinning ? 0 : t === 1 ? endNested : startNested + (endNested - startNested) * progress
-      paint()
+      geometryChanged = oldAngle !== turn.angle || oldBlend !== categoricalShare || oldNested !== nested
+      layerChanged = sumShare !== oldSum
+      if (initial) paint()
       // Finish a running eversion before splitting the two layers.
       if (spinning && !turn.running && endNested) return move(true)
-      if (turn.running || t < 1) animation = requestAnimationFrame(tick)
-      else {
-        animation = 0
-        route = null
-        lights.stop()
-        drawing.classList.remove('moving')
-        sheet.settled()
-      }
+      if (turn.running || t < 1) {
+        animation = 1
+        frames.queue('motion', tick)
+      } else if (initial) finish()
+      else settling = true
     }
     if (
       motion &&
       (spinning || sumShare !== endSum || nested !== endNested || startBlend !== endBlend || route)
     ) {
       drawing.classList.add('moving')
-      tick(last)
+      tick(last, true)
     } else {
       elapsed = duration
-      tick(last)
+      tick(last, true)
     }
   }
 
-  new ResizeObserver(paint).observe(drawing)
+  const resize = () => {
+    measure()
+    paint()
+  }
+  new ResizeObserver(resize).observe(drawing)
+  document.fonts.addEventListener('loadingdone', () => {
+    camera.measure()
+    resize()
+  })
   motionQuery.addEventListener('change', () => {
     if (point && reduced.matches) move(false)
   })
@@ -688,6 +838,7 @@ export function setupOperations(update, icon, highlight, openModal) {
       setChart(next.system)
       if (!point) categoricalShare = system === 'categorical' ? 1 : 0
     }
+    if (!viewport) measure()
     const previous = point
     point = next.point
     const current = chart.binding(turn.angle, turn.face?.axis ?? 0)
