@@ -63,6 +63,17 @@ for (let i = -12; i <= 12; i++) {
   for (const p of points)
     assert(Math.abs(p.x - points.find((v) => v.op === charts.operational.flip(p.op, 0)).x) < 1e-12)
 }
+for (const sign of [-1, 1]) {
+  const pole = orbit(resetPose, 0.72, sign * Math.PI)
+  let q = pole
+  for (let i = 0; i < 120; i++) {
+    q = orbit(q, 0.04, sign * 0.05)
+    const expected = orbit(pole, (i + 1) * 0.04, 0)
+    assert(Math.hypot(...rotate(q, [1, 0, 0]).map((x, j) => x - rotate(expected, [1, 0, 0])[j])) < 1e-10)
+  }
+  const leave = orbit(q, 0, -sign * 0.03)
+  assert(Math.abs(rotate(leave, [0, 1, 0])[2] - sign * Math.cos(0.03)) < 1e-9)
+}
 console.log('Home proportions 1:2, 1:3, 1.06 and upright orbit checked')
 
 // Measure the two actual square faces and their four connectors in model

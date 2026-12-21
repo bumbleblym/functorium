@@ -58,8 +58,11 @@ export function orbit(pose, x, y) {
   const right = rotate(pose, [1, 0, 0]),
     front = rotate(pose, [0, 0, 1]),
     up = rotate(pose, [0, 1, 0])
-  const elevation = Math.asin(clamp(up[2], -1, 1))
-  const yaw = Math.atan2(-right[2], front[2])
+  const reach = Math.hypot(right[2], front[2])
+  const elevation = Math.atan2(up[2], reach)
+  // Both depth components vanish at the poles. The horizontal screen
+  // row still contains the full heading, even looking straight down.
+  const yaw = reach < 1e-9 ? Math.atan2(front[0], right[0]) : Math.atan2(-right[2], front[2])
   return orbitPose(yaw + x, clamp(elevation + y, -Math.PI / 2, Math.PI / 2))
 }
 export function rotate(q, vec) {
