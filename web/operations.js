@@ -301,7 +301,17 @@ export function setupOperations(update, icon, highlight, openModal) {
     }
   }
 
-  const edgeView = setupEdges(svg, lines, marks, update, highlight, () => updateNames?.())
+  const edgeView = setupEdges(
+    svg,
+    lines,
+    marks,
+    (change, source) => {
+      selectionSource = source
+      update(change)
+    },
+    highlight,
+    () => updateNames?.(),
+  )
   const lights = makeLights(svg, nodes, $('derived'))
   for (const { dot, cutout } of slots) surface().append(dot, cutout)
   let route,
@@ -400,7 +410,7 @@ export function setupOperations(update, icon, highlight, openModal) {
       const axis = Number(button.dataset.axis)
       const target = () => (button.getAttribute('aria-pressed') === 'true' ? null : chart.flip(point, axis))
       button.onclick = () => {
-        if (target()) select(target(), button)
+        if (target()) select(target())
       }
       button.onpointerenter = (e) => {
         if (e.pointerType === 'mouse' && !holding) hover(target())
@@ -729,10 +739,14 @@ export function setupOperations(update, icon, highlight, openModal) {
     }
     const spinning = turn.running
     const count = route?.waves.length ?? 0
+    const mobile = sheet.compact
+    const turnDuration = mobile ? 420 : 1000
+    const propagation = mobile ? 185 * count : 300 + count * 215
     const duration = Math.max(
-      300,
+      startNested === endNested ? 0 : 300,
       startBlend === endBlend ? 0 : 520,
-      count ? Math.max(spinning ? 1000 : 0, 300 + count * 215) : 0,
+      spinning ? turnDuration : 0,
+      count ? propagation : mobile ? 185 : 300,
     )
     function tick(time, initial = false) {
       const oldAngle = turn.angle,
@@ -742,7 +756,7 @@ export function setupOperations(update, icon, highlight, openModal) {
       elapsed += Math.max(0, time - last) * prefs.speed
       last = Math.max(time, last)
       if (turn.running && time > lastTurnTime) {
-        turn.advance((time - lastTurnTime) * prefs.speed, camera.pose)
+        turn.advance((time - lastTurnTime) * prefs.speed * (1000 / turnDuration), camera.pose)
         lastTurnTime = time
       }
       const t = Math.min(1, elapsed / duration)

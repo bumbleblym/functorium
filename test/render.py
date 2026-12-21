@@ -120,7 +120,10 @@ def check_sheet(page):
         x, y = handle["x"]+60, handle["y"]+15
         page.mouse.move(x,y)
         page.mouse.down()
+        surface = page.locator("#sheet").bounding_box()
         page.mouse.move(x, y+56,steps=6)
+        moved = page.locator("#sheet").bounding_box()
+        assert moved["height"] == surface["height"] and abs(moved["y"] - surface["y"] - 56)<2
         page.mouse.up()
         assert state() == "collapsed" and geometry() == before
         page.locator("#viewToggle").tap()
@@ -130,9 +133,12 @@ def check_sheet(page):
         assert page.evaluate("document.activeElement.id") == "viewToggle"
         target = page.locator('#selectors [data-axis="3"][aria-pressed=false]')
         target.press("Enter")
+        assert state() == "collapsed" and geometry() == before
+        assert page.locator("#sheetHandle").text_content() == page.locator("#structureName").text_content()
+        page.locator("#vertices .chosen").press("Enter")
         assert state() == "half" and geometry() == before
         dismiss()
-        assert page.evaluate('document.activeElement.matches("#selectors [data-axis]")')
+        assert page.evaluate('document.activeElement.matches("#vertices .chosen")')
         edge = page.locator('#geometry .hit[tabindex="0"]').first
         edge.press("Enter")
         assert state() == "half" and page.locator("#comparison").is_visible()
@@ -154,11 +160,17 @@ def check_sheet(page):
     }""")
     assert state() == "collapsed"
     page.locator('#drawing:not(.moving)').wait_for()
+    assert state() == "collapsed"
+    page.evaluate("""() => {
+      for(let i=0;i<3;i++)document.querySelector('#vertices button:not([hidden]):not(.chosen)').click()
+    }""")
+    assert state() == "collapsed"
+    page.locator('#drawing:not(.moving)').wait_for()
     assert state() == "half"
     assert page.locator('#sheetHandle').text_content() == page.locator('#structureName').text_content()
     dismiss()
     page.evaluate("""() => {
-      document.querySelector('#selectors [data-axis="3"][aria-pressed=false]').click()
+      document.querySelector('#vertices button:not([hidden]):not(.chosen)').click()
       document.querySelector('#drawing').dispatchEvent(new WheelEvent('wheel',{deltaY:10}))
     }""")
     page.locator('#drawing:not(.moving)').wait_for()

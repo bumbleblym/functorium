@@ -23,9 +23,12 @@ export function setupSheet(prefs, reduced) {
     drag
   const focus = (el) => el?.focus({ preventScroll: true })
   function motion() {
-    sheet.style.setProperty('--duration', reduced.matches ? '0ms' : 180 / prefs.speed + 'ms')
+    sheet.style.setProperty('--duration', reduced.matches ? '0ms' : 150 / prefs.speed + 'ms')
   }
   function snap(value) {
+    drag = null
+    sheet.classList.remove('dragging')
+    sheet.style.removeProperty('transform')
     level = compact ? value : 0
     root.dataset.sheet = ['collapsed', 'half', 'expanded'][level]
     handle.setAttribute('aria-expanded', level > 0)
@@ -77,12 +80,8 @@ export function setupSheet(prefs, reduced) {
     if (selected || edgeChanged) inspector.scrollTop = 0
     pending = null
     if (compact && (selected || edgeChanged || changedView)) {
-      const target =
-        source ||
-        (next.edge && $('geometry').querySelector('.hit[aria-pressed=true]')) ||
-        document.activeElement
       dismiss(false)
-      if (next.edge ? edgeChanged : selected) pending = { target, edge: next.edge }
+      if (source) pending = { target: source, edge: next.edge }
     }
     if (panel.hidden) handle.textContent = title
     previous = next
@@ -146,36 +145,64 @@ export function setupSheet(prefs, reduced) {
     if (swiped && e.detail) return
     step(level === 2 ? -1 : 1)
   }
+  // Read the live transform once at grab time (including mid-snap).
+  // All pointer and touch samples after that write a translation only.
+  function begin(id, y, time) {
+    cancel()
+    const height = sheet.offsetHeight
+    const start = sheet.getBoundingClientRect().top - root.getBoundingClientRect().top
+    const stops = [height - bar.offsetHeight - 1, height / 2, 0]
+    drag = { id, y, time, start, stops, velocity: 0, last: y, offset: start, active: false }
+  }
+  function follow(y, time) {
+    const d = drag
+    if (!d.active && Math.abs(y - d.y) < 4) return
+    d.active = true
+    const dt = time - d.time
+    if (dt > 0) d.velocity = 0.3 * d.velocity + (0.7 * (y - d.last)) / dt
+    d.last = y
+    d.time = time
+    d.offset = Math.max(0, Math.min(d.stops[0], d.start + y - d.y))
+    sheet.classList.add('dragging')
+    sheet.style.transform = 'translateY(' + d.offset + 'px)'
+  }
+  function end(time, cancelled) {
+    const d = drag
+    drag = null
+    if (!d?.active) return
+    if (cancelled) return snap(level)
+    const velocity = time - d.time < 85 ? Math.max(-2, Math.min(2, d.velocity)) : 0
+    const travel = d.offset - d.stops[level]
+    const predicted = d.offset + velocity * 110
+    let next = d.stops.reduce(
+      (best, y, i) => (Math.abs(y - predicted) < Math.abs(d.stops[best] - predicted) ? i : best),
+      level,
+    )
+    if (next === level && (Math.abs(velocity) > 0.45 || Math.abs(travel) > Math.min(48, d.stops[0] * 0.18))) {
+      next = Math.max(0, Math.min(2, level - Math.sign(Math.abs(velocity) > 0.45 ? velocity : travel)))
+    }
+    if (next === 0) dismiss()
+    else snap(next)
+  }
   handle.onpointerdown = (e) => {
     if (!e.isPrimary || e.button !== 0) return
-    cancel()
     swiped = false
     handle.setPointerCapture(e.pointerId)
-    drag = { id: e.pointerId, y: e.clientY, height: sheet.offsetHeight }
+    begin(e.pointerId, e.clientY, e.timeStamp)
   }
   handle.onpointermove = (e) => {
     if (e.pointerId !== drag?.id) return
-    const distance = drag.y - e.clientY
-    if (!swiped && Math.abs(distance) < 6) return
-    swiped = true
-    sheet.classList.add('dragging')
-    sheet.style.height =
-      Math.max(bar.offsetHeight, Math.min(root.clientHeight, drag.height + distance)) + 'px'
+    follow(e.clientY, e.timeStamp)
+    swiped = drag.active
   }
-  function release(e) {
-    if (e.pointerId !== drag?.id) return
-    const distance = drag.y - e.clientY
-    drag = null
-    sheet.classList.remove('dragging')
-    sheet.style.removeProperty('height')
-    if (e.type === 'pointerup' && swiped && Math.abs(distance) > 25) {
-      const steps = Math.abs(distance) > root.clientHeight * 0.55 ? 2 : 1
-      step(Math.sign(distance) * steps)
-    }
-  }
-  handle.onpointerup = handle.onpointercancel = handle.onlostpointercapture = release
-  // A downward swipe starting at the top of the document also dismisses
-  // it. Leave native scrolling and slider gestures alone.
+  handle.onpointerup =
+    handle.onpointercancel =
+    handle.onlostpointercapture =
+      (e) => {
+        if (e.pointerId === drag?.id) end(e.timeStamp, e.type !== 'pointerup')
+      }
+  // Claim only downward, predominantly vertical movement at scrollTop zero.
+  // All other gestures, especially range inputs, stay with the browser.
   let touch
   sheet.addEventListener(
     'touchstart',
@@ -183,20 +210,47 @@ export function setupSheet(prefs, reduced) {
       const scroller = panel.hidden ? inspector : panel
       touch =
         e.touches.length === 1 &&
-        !scroller.scrollTop &&
-        !e.target.closest('button,input,select,textarea,#sheetBar')
-          ? e.touches[0]
+        scroller.scrollTop <= 0 &&
+        !e.target.closest('button,input,select,textarea,a,#sheetBar')
+          ? { origin: e.touches[0], time: e.timeStamp }
           : null
     },
     { passive: true },
   )
-  sheet.addEventListener('touchend', (e) => {
-    const t = e.changedTouches[0]
-    if (touch && t.clientY - touch.clientY > 65 && Math.abs(t.clientX - touch.clientX) < 45) step(-1)
-    touch = null
-  })
-  sheet.ontouchcancel = () => {
-    touch = null
+  sheet.addEventListener(
+    'touchmove',
+    (e) => {
+      if (!touch || e.touches.length !== 1) return
+      const t = e.touches[0]
+      if (!drag) {
+        const dx = t.clientX - touch.origin.clientX,
+          dy = t.clientY - touch.origin.clientY
+        if (Math.abs(dy) + Math.abs(dx) < 3) return
+        if (dy <= Math.abs(dx) || !e.cancelable) {
+          touch = null
+          return
+        }
+        begin('content', touch.origin.clientY, touch.time)
+      }
+      if (drag.id !== 'content') return
+      if (e.cancelable) e.preventDefault()
+      follow(t.clientY, e.timeStamp)
+    },
+    { passive: false },
+  )
+  for (const event of ['touchcancel', 'touchend'])
+    sheet.addEventListener(event, (e) => {
+      touch = null
+      if (drag?.id === 'content') end(e.timeStamp, event === 'touchcancel')
+    })
+  return {
+    change,
+    settled,
+    motion,
+    dismiss,
+    cancel,
+    get compact() {
+      return compact
+    },
   }
-  return { change, settled, motion, dismiss, cancel }
 }

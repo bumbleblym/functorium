@@ -246,7 +246,7 @@ export function setupEdges(svg, lines, marks, update, highlight, updateNames) {
   let state,
     edges,
     geometry = []
-  function choose(pair) {
+  function choose(pair, source) {
     if (!pair) {
       const previous = state.edge
       update({ edge: null })
@@ -257,7 +257,7 @@ export function setupEdges(svg, lines, marks, update, highlight, updateNames) {
       return
     }
     const point = [pair.a, pair.b].includes(state.point) ? state.point : pair.a
-    update({ edge: pair, point })
+    update({ edge: pair, point }, source)
     if (!$('operations').classList.contains('compact'))
       panel.querySelector('[data-exit]').focus({ preventScroll: true })
   }
@@ -285,11 +285,11 @@ export function setupEdges(svg, lines, marks, update, highlight, updateNames) {
     hit.onmouseenter = hit.onmousemove = (e) => emphasize(underPointer(e, i))
     hit.onfocus = () => emphasize(edges[i].pair)
     hit.onmouseleave = hit.onblur = () => emphasize(null)
-    hit.onclick = (e) => choose(e.detail ? underPointer(e, i) : edges[i].pair)
+    hit.onclick = (e) => choose(e.detail ? underPointer(e, i) : edges[i].pair, hit)
     hit.onkeydown = (e) => {
       if (e.key === 'Enter' || e.key === ' ') {
         e.preventDefault()
-        choose(edges[i].pair)
+        choose(edges[i].pair, hit)
       }
     }
     svg.append(hit)

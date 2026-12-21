@@ -256,12 +256,16 @@ at the top of the content steps down one level. Escape and the close
 button return focus to the originating control. The sheet is non-modal
 so that the camera remains available above it.
 
-The selection animation owns the completion signal. A new selection
-replaces the previous request, and input on the camera, compass or
-Reset clears it. The sheet opens halfway after the last light wave and
-any queued turns. Reduced motion completes synchronously. Changing the
-sheet height affects only the overlay. The inspector and settings each
-have their own scroll container with scroll chaining disabled.
+Only a direct activation of a dot, label or wire requests automatic
+opening. The animation clock opens the sheet halfway after the latest
+wave and any queued turns. Selector, camera, chart and projection
+changes cancel pending requests. The collapsed title stays current.
+A fixed-height sheet translates with the finger. Release position and
+recent velocity choose a snap point. Only downward drags starting at
+the top of the content take over from native scrolling. Controls retain
+their own gestures. The compact timings at 1× are 185 ms per wave,
+420 ms per half-turn and 150 ms per sheet snap. Reduced motion skips
+the transitions.
 
 ### View preferences
 

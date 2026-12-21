@@ -310,12 +310,16 @@ body:has(#operations:not([hidden])) .brand {font-size:var(--op-lg);font-weight:5
 .stacked #square {border-top:1px solid var(--border)}
 .compact #square {padding-top:8px}
 .compact #chartPicker {margin:0 0 9px}
+.compact #dock {
+  position:absolute;grid-area:auto;inset:0;z-index:2;overflow:clip;
+  pointer-events:none;border:0;background:none
+}
 .compact #sheet {
-  position:absolute;bottom:0;right:0;z-index:2;width:var(--side);
-  height:var(--handle);overflow:hidden;border-top:1px solid var(--border)
+  position:absolute;bottom:0;right:0;pointer-events:auto;width:var(--side);
+  height:100%;transform:translateY(calc(100% - var(--handle)));overflow:hidden;border-top:1px solid var(--border)
 }
 .stacked #sheet {width:100%}
-.compact #sheet {transition:height var(--duration) ease-out}
+.compact #sheet {transition:transform var(--duration) ease-out}
 .compact #sheetBar {
   display:flex;align-items:center;position:relative;flex:none;height:calc(var(--handle) - 1px);
 }
@@ -326,13 +330,13 @@ body:has(#operations:not([hidden])) .brand {font-size:var(--op-lg);font-weight:5
 #sheetHandle:focus-visible {outline-offset:-3px}
 #sheetHandle::before {content:"";width:34px;height:3px;border-radius:2px;background:var(--muted)}
 #sheetBar :is(#sheetClose,#viewClose) {position:absolute;right:4px;top:0;width:38px;height:100%;color:var(--mid);font-size:var(--op-lg)}
-.compact[data-sheet=half] #sheet {height:50%}
-.compact[data-sheet=expanded] #sheet {height:100%}
+.compact[data-sheet=half] #sheet {transform:translateY(50%)}
+.compact[data-sheet=expanded] #sheet {transform:translateY(0)}
+.compact[data-sheet=half] #sheet:not(.dragging) :is(#inspector,#viewPanel) {max-height:calc(50% - var(--handle))}
 .compact:not([data-sheet=collapsed]) #sheet,.compact #sheet.dragging {
   border-radius:12px 12px 0 0;box-shadow:var(--shadow)
 }
 .compact #sheet.dragging {transition:none}
-.compact[data-sheet=collapsed] #sheet:not(.dragging) #inspector {visibility:hidden}
 .compact[data-sheet=collapsed] #sheetClose,.compact #sheet.settings :is(#inspector,#sheetClose) {display:none}
 #sheet #viewPanel {
   position:static;width:100%;min-height:0;flex:1;max-height:none;box-shadow:none;
