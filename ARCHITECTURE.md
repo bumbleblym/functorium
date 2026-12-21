@@ -166,9 +166,11 @@ End-on fading compares the projected length of each spatial edge to
 its unforeshortened length at the same scale. A smoothstep between
 8% and 34% dims the rear name. A second smoothstep accounts for
 foreshortened edges shorter than 1.85 lines of text on small cubes.
-Selection takes precedence over depth,
-and direct hover or keyboard focus can temporarily reveal either end.
-Fading never moves a name. Compass names fade near their centre.
+The transverse component in camera space also bounds visibility so
+perspective cannot expose an aligned rear name. Depth decides which
+end fades, including when the rear operation is selected or focused.
+A temporary focus readout identifies a concealed keyboard target.
+Selection stays in the inspector. Fading never moves a name. Compass names fade near their centre.
 Both sets of labels paint a 3.5 px stroke in the current stage colour
 before painting the glyph fill. This leaves a 1.75 px halo that shares
 the text opacity through theme changes, tint, inversion and eversion.

@@ -268,34 +268,35 @@ console.log('Circular 4D projection, normal ties and queued half-turns checked i
 for (const chart of Object.values(charts))
   for (const axis of [0, 1, 2])
     for (const sign of [-1, 1]) {
-      const pose = align([1, 0, 2][axis], sign)
-      const points = new Map(
-        projectSpace(0, 1, pose, undefined, -1, chart).map((p) => [
-          p.op,
-          { ...p, px: 150 * p.x, py: 150 * p.y },
-        ]),
-      )
-      for (const edge of chart.edges.filter((e) => e.axis === axis)) {
-        const [front, back] = [points.get(edge.a), points.get(edge.b)].sort((a, b) => b.depth - a.depth)
-        assert.equal(edgeClarity(front, back, 150), 1)
-        assert.equal(edgeClarity(back, front, 150), 0)
-        assert.equal(edgeClarity(back, front, 150, 1), 1)
-        assert.equal(edgeClarity(front, back, 150, -1), 0)
+      const pose = align([1, 0, 2][axis], sign * (axis === 2 ? -1 : 1))
+      for (const perspective of [0, 6, 30]) {
+        const points = new Map(
+          projectSpace(0, 1, pose, undefined, -1, chart, 0, { perspective }).map((p) => [
+            p.op,
+            { ...p, px: 150 * p.x, py: 150 * p.y },
+          ]),
+        )
+        for (const edge of chart.edges.filter((e) => e.axis === axis)) {
+          const [front, back] = [points.get(edge.a), points.get(edge.b)].sort((a, b) => b.depth - a.depth)
+          assert.equal(chart.coordinates.get(front.op)[axis], sign)
+          assert.equal(edgeClarity(front, back, 150), 1)
+          assert.equal(edgeClarity(back, front, 150), 0)
+        }
       }
     }
 let lastClarity = 0
 for (let i = 0; i <= 1000; i++) {
-  const p = { px: 0, py: 0, depth: -1, scale: 1 },
-    q = { ...p, depth: 1, px: i / 10 }
+  const p = { px: 0, py: 0, depth: -1, scale: 1, view: [0, 0, -1] },
+    q = { ...p, depth: 1, px: i / 10, view: [1, 0, 1] }
   const alpha = edgeClarity(p, q, 100)
   assert(alpha >= lastClarity && alpha - lastClarity < 0.006)
   assert.equal(edgeClarity(p, { ...q, px: 2 * q.px }, 200), alpha)
   lastClarity = alpha
 }
 assert.equal(lastClarity, 1)
-const small = { px: 0, py: 0, height: 15, depth: -0.4, scale: 0.4 }
-assert.equal(edgeClarity(small, { ...small, px: 12, depth: 0.4 }, 50), 0)
-assert.equal(edgeClarity(small, { ...small, px: 21, depth: 0.4 }, 50), 1)
+const small = { px: 0, py: 0, height: 15, depth: -0.4, scale: 0.4, view: [0, 0, -0.4] }
+assert.equal(edgeClarity(small, { ...small, px: 12, depth: 0.4, view: [0.3, 0, 0.4] }, 50), 0)
+assert.equal(edgeClarity(small, { ...small, px: 21, depth: 0.4, view: [0.3, 0, 0.4] }, 50), 1)
 
 // Switching the nested focus never moves a corner or drops a hit target.
 for (const pose of poses) {

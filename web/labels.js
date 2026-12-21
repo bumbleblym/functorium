@@ -26,12 +26,15 @@ export function vertexOpacity(depth, rear = 0.5) {
 
 // Compare only the two ends of a physical edge. Normalizing by its
 // unforeshortened length keeps the angular fade independent of zoom.
-// Interaction priority can reverse which end yields to the other.
-export function edgeClarity(a, b, radius, priority = 0) {
+// Only the physically farther end yields, even during focus or selection.
+export function edgeClarity(a, b, radius) {
   const side = (2 * radius * a.scale) / Math.sqrt(3)
   const length = Math.hypot(a.px - b.px, a.py - b.py)
-  const behind = priority ? Number(priority < 0) : smoothstep(0, 0.5, (b.depth - a.depth) / a.scale)
-  const angular = smoothstep(0.08, 0.34, length / side)
+  const behind = smoothstep(0, 0.5, (b.depth - a.depth) / a.scale)
+  // Off-centre perspective rays can separate perfectly aligned corners
+  // on screen. Also check the edge transverse to the camera axis.
+  const transverse = Math.hypot(a.view[0] - b.view[0], a.view[1] - b.view[1]) / (2 * a.scale)
+  const angular = smoothstep(0.08, 0.34, Math.min(length / side, transverse))
   // A small inner cube can have depth edges shorter than a line of
   // text even at the home pose. Keep broadside edges unaffected.
   const line = Math.max(a.height || 0, b.height || 0)

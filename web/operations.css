@@ -84,6 +84,11 @@ body:has(#operations:not([hidden])) .brand {font-size:var(--op-lg);font-weight:5
   -webkit-text-stroke:3.5px var(--canvas);
   paint-order:stroke fill;
 }
+#focusName {
+  position:absolute;right:4px;bottom:4px;pointer-events:none;z-index:102;
+  font:400 var(--op-md)/1.25 var(--mono);color:var(--accent);
+}
+#focusName:not(:empty)::before {content:"Focus · ";color:var(--muted)}
 #vertices {pointer-events:none}
 #vertices button {
   pointer-events:auto;position:absolute;left:0;top:0;

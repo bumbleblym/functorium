@@ -79,6 +79,10 @@ export function setupOperations(update, icon, highlight, openModal) {
     attributeFilter: ['class'],
   })
   const drawing = $('drawing')
+  const focusName = document.createElement('span')
+  focusName.id = 'focusName'
+  focusName.setAttribute('aria-hidden', 'true')
+  drawing.append(focusName)
   const svg = $('skeleton')
   let point, projection, system, chart, controls, wires
   const turn = createEversion()
@@ -335,28 +339,19 @@ export function setupOperations(update, icon, highlight, openModal) {
     paintFaces(polygons, solid.faces, prefs, sumShare, nested, light)
     const markers = markerFrame(projected, system, categoricalShare)
     const chosen = markers.get(point).opacity ? markers.get(point) : markers.get(chart.flip(point, 3))
-    // Hover and focus can change clarity without moving any label.
     const names = new Map()
     updateNames = () => {
-      for (const [op, name] of names) {
+      let hint = ''
+      for (const name of names.values()) {
         const { button } = name
         const focus = button.matches(':focus-visible')
         const active = button.classList.contains('active')
         const paired = button.classList.contains('paired')
-        name.priority = focus ? 4 : active ? 3 : name.selected ? 2 : paired ? 1 : 0
+        if (focus && !name.clarity) hint = button.textContent
         name.reveal = active || paired || focus
         name.enabled = (name.named && (name.ink > 0 || name.reveal)) || focus
-        name.clarity = 1
       }
-      for (const { a, b, axis } of chart.edges) {
-        if (axis === 3) continue
-        const left = names.get(a),
-          right = names.get(b)
-        if (!left.enabled || !right.enabled) continue
-        const rank = left.priority - right.priority
-        left.clarity = Math.min(left.clarity, edgeClarity(left.p, right.p, radius, rank))
-        right.clarity = Math.min(right.clarity, edgeClarity(right.p, left.p, radius, -rank))
-      }
+      if (focusName.textContent !== hint) focusName.textContent = hint
       for (const { button, p, ink, enabled, clarity, reveal } of names.values()) {
         const visible = enabled && p.opacity && clarity > 0
         button.classList.toggle('unnamed', !visible)
@@ -377,13 +372,19 @@ export function setupOperations(update, icon, highlight, openModal) {
         prefs.labels === 'All' ||
         (prefs.labels === 'Front' && solid.front.has(op)) ||
         (prefs.labels === 'Selected' && selected)
-      names.set(op, { button, p, ink, selected, named })
+      names.set(op, { button, p, ink, named, clarity: 1 })
       button.classList.toggle('chosen', selected)
 
       button.style.transform = 'translate(' + x + 'px,' + y + 'px) translate(-50%,-50%)'
       button.style.setProperty('--rank', selected ? 100 : Math.round(20 + z * 16 + 40 * emphasis))
-      const separation = Math.hypot(px - chosen.px, py - chosen.py)
-      const exposed = selected ? 1 : smoothstep(2, 6, separation)
+      // Suppress a covered dot and its hit area, never its nearer partner.
+      let exposed = 1
+      for (const other of markers.values()) {
+        if (!other.opacity || other.depth <= depth) continue
+        const distance = Math.hypot(px - other.px, py - other.py)
+        const cover = other.opacity * smoothstep(0, 0.1, other.depth - depth)
+        exposed = Math.min(exposed, 1 - cover * (1 - smoothstep(2, 6, distance)))
+      }
       dot.dataset.divisor = p.divisor
       dot.setAttribute('cx', px)
       dot.setAttribute('cy', py)
@@ -403,6 +404,15 @@ export function setupOperations(update, icon, highlight, openModal) {
       if (interactive) pickable.push(p)
       dot.style.setProperty('--depth', depth / scale)
       dot.classList.toggle('selected', selected)
+    }
+    // Visibility is a property of the physical edge. Changes in focus
+    // and selection can emphasize a name but cannot exchange its ends.
+    for (const { a, b, axis } of chart.edges) {
+      if (axis === 3) continue
+      const left = names.get(a),
+        right = names.get(b)
+      left.clarity = Math.min(left.clarity, edgeClarity(left.p, right.p, radius))
+      right.clarity = Math.min(right.clarity, edgeClarity(right.p, left.p, radius))
     }
     wires.forEach(({ a, b, axis }, i) => {
       const u = projected.get(a),

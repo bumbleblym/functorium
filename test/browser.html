@@ -387,10 +387,7 @@
           .filter((el) => alpha(el) >= 0.39)
           .map((el) => el.textContent.toLowerCase().replace(/^(sum)?(un)?/, '')),
       )
-      check(
-        roots.size === 4 && alpha($('#vertices .chosen')) === 1,
-        'Readable near names or selected counterpart',
-      )
+      check(roots.size === 4, 'Readable near names regardless of selection')
       const dot = dots().find((el) => el.dataset.layer === muted)
       const name = labels().find((el) => el.dataset.point === dot.dataset.point)
       const position = centre(name)
@@ -788,17 +785,58 @@
       'Product cube',
     )
     setView('transitions', 'Off')
-    click('#gizmo button[data-dim="2"][data-sign="1"]')
-    const hiddenNames = () => labels().filter((el) => alpha(el) === 0)
-    check(
-      hiddenNames().length === 4 && alpha($('#vertices .chosen')) === 1,
-      'Priority for selected rear name',
-    )
-    const concealed = hiddenNames()[0]
-    concealed.focus({ preventScroll: true })
-    check(alpha(concealed) === 1 && hiddenNames().length === 4, 'Focus reveals one end-on label')
-    concealed.blur()
-    check(alpha(concealed) === 0, 'Focus release restores fading')
+    const readable = () =>
+      labels()
+        .filter((el) => alpha(el) > 0)
+        .map((el) => el.textContent)
+        .sort()
+        .join()
+    for (const chart of ['categorical', 'operational']) {
+      click('[data-system=' + chart + ']')
+      for (const tensor of ['Sum', 'Product']) {
+        click('#selectors [data-axis="3"][data-value=' + tensor + ']')
+        for (const axis of [0, 1, 2])
+          for (const sign of [-1, 1]) {
+            click('#gizmo button[data-dim="' + axis + '"][data-sign="' + sign + '"]')
+            const expected = operations
+              .filter((op) => {
+                const values = [
+                  op.domain.tensor,
+                  ...(chart === 'operational'
+                    ? [op.variance, op.direction]
+                    : [op.domain.orientation, op.codomain.orientation]),
+                ]
+                return (
+                  op.codomain.tensor === tensor &&
+                  values[axis] ===
+                    all('#selectors [data-axis="' + axis + '"]')[sign === 1 ? 1 : 0].dataset.value
+                )
+              })
+              .map((op) => op.className)
+              .sort()
+              .join()
+            check(readable() === expected, 'Physical foreground ' + [chart, tensor, axis, sign])
+            if (axis === 0 && sign === 1 && tensor === 'Product') {
+              check(
+                readable() === 'Alt,Decide,Unalt,Undecide' &&
+                  alpha($('#vertices .chosen')) === 0 &&
+                  $('#structureName').textContent === 'Apply',
+                'Sum above selected Apply',
+              )
+            }
+            const concealed = labels().find((el) => alpha(el) === 0)
+            concealed.focus({ preventScroll: true })
+            check(doc.activeElement === concealed && readable() === expected, 'Keyboard retains foreground')
+            concealed.click()
+            check(
+              selected() === concealed.dataset.point && readable() === expected,
+              'Select a concealed name',
+            )
+            concealed.blur()
+            click('#vertices [data-point="id-product.id-' + tensor.toLowerCase() + '"]')
+          }
+      }
+    }
     click('#cameraReset')
     setView('transitions', 'System')
     const corners = labels(),
