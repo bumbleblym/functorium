@@ -940,16 +940,22 @@
     await switchChart('operational')
     check(positions() === beforeSwitch, 'Interrupt chart change without exchanging endpoints')
     check(pose() === rotated && Number($('#drawing').dataset.zoom) > 1, 'Camera preserved')
+    // Wait for the frame that commits the pose. Timers can fire before
+    // that frame when multiple rendering engines share a test machine.
+    async function cameraAt(target, message) {
+      const deadline = performance.now() + 2000
+      while (!target() && performance.now() < deadline)
+        await new Promise(resolve => win.requestAnimationFrame(resolve))
+      check(target(), message)
+    }
     click('#gizmo button[data-dim="2"][data-sign="-1"]')
-    await new Promise((resolve) => setTimeout(resolve, 470))
+    await cameraAt(() => pose().split(',').map(Number).join() === '1,0,0,0', 'Align with Lax')
     checkGizmo(operational)
-    check(
-      pose().split(',').map(Number).join() === '1,0,0,0' && Number($('#drawing').dataset.zoom) > 1,
-      'Align and keep zoom',
-    )
+    check(Number($('#drawing').dataset.zoom) > 1 && !$('#cameraReset').classList.contains('home'),
+      'Alignment keeps zoom and activates Reset')
     click('#cameraReset')
-    await new Promise((resolve) => setTimeout(resolve, 480))
-    check(pose() === home && Number($('#drawing').dataset.zoom) === 1, 'Reset camera')
+    await cameraAt(() => pose() === home && Number($('#drawing').dataset.zoom) === 1 &&
+      $('#cameraReset').classList.contains('home'), 'Reset camera')
     const operations = await (await fetch('./operations.json')).json()
     for (const op of operations) {
       const key = (side) => (side.orientation + '-' + side.tensor).toLowerCase()
