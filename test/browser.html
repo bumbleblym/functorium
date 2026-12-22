@@ -627,25 +627,19 @@
     checkRotation()
     const checkGizmo = (expected) => {
       const tips = all('#gizmo button')
-      const compact = Number(style($('#gizmo')).getPropertyValue('--short'))
-      if (compact)
-        expected = expected.map((text) =>
-          text
-            .replace(/variant$/, '')
-            .replace('Domain ', 'Dom ')
-            .replace('Codomain ', 'Cod '),
-        )
-      check(
-        tips.length === 6 && tips.every((b, i) => b.textContent === expected[i]),
-        'Mathematical axis names',
-      )
       const toolbar = box($('#gizmo'))
       const canvas = box($('#drawing'))
+      const viewportBox = box($('#space'))
+      const abbreviated = expected.map(s => s.replace('Domain ', 'Dom ').replace('Codomain ', 'Cod '))
+      const shortest = abbreviated.map(s => s.replace(/variant$/, ''))
+      const labels = tips.map(b => b.textContent).join()
+      check(
+        tips.length === 6 && [expected,abbreviated,shortest].some(names => names.join() === labels),
+        'Mathematical axis names',
+      )
       check(
         Math.abs(toolbar.left - canvas.left) < 1 &&
-          (compact
-            ? toolbar.bottom >= canvas.bottom && toolbar.top >= canvas.bottom - 58
-            : toolbar.top >= canvas.bottom - 1),
+          Math.abs(toolbar.bottom - viewportBox.bottom) < 1,
         'Compass anchored at lower left',
       )
       const controls = box($('.spaceToolbar'))
@@ -672,10 +666,10 @@
       const rects = tips.map((el) => box(el.lastElementChild))
       for (const [i, r] of rects.entries()) {
         check(
-          r.left >= toolbar.left &&
-            r.right <= toolbar.right + 1 &&
-            r.top >= toolbar.top - 5 &&
-            r.bottom <= toolbar.bottom + 1,
+          r.left >= toolbar.left + 5.9 &&
+            r.right <= toolbar.right - 5.9 &&
+            r.top >= toolbar.top + 5.9 &&
+            r.bottom <= toolbar.bottom - 5.9,
           'Clipped axis name',
         )
       }

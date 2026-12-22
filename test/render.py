@@ -66,6 +66,76 @@ def check_wires(page, projection, expected):
     print(projection, expected, "edges painted")
 
 
+def check_compass(page):
+    """Sweep both legends, including the extrema of every signed axis."""
+    for w,h,size in [(1440,900,135), (390,844,100), (320,568,100),
+                     (568,320,135), (568,320,60), (844,390,100)]:
+        page.set_viewport_size(dict(width=w,height=h))
+        page.evaluate("new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))")
+        result = page.evaluate(r"""size => {
+          const $ = s => document.querySelector(s)
+          const g = $('#gizmo'), stage = $('#space'), drawing = $('#drawing')
+          const box = e => e.getBoundingClientRect()
+          const set = $('#view-compassSize')
+          const rect = JSON.stringify(box(drawing))
+          set.value = size
+          set.dispatchEvent(new Event('input',{bubbles:true}))
+          const fixed = JSON.stringify(box(g))
+          const tips = [...g.querySelectorAll('button')]
+          const key = key => g.dispatchEvent(new KeyboardEvent('keydown',{key,cancelable:true}))
+          const bounds = box(stage)
+          const names = [], labels = []
+          for (let pass=0;pass<2;pass++) {
+            const actual = tips.map(b=>b.lastElementChild.textContent)
+            names.push(actual)
+            if (tips.some(b=>b.getAttribute('aria-label')!=='Align with '+b.title ||
+                /\b(Dom|Cod|Co|Contra)\b/.test(b.title))) return 'short accessible name'
+            const inspect = () => {
+              if (JSON.stringify(box(g))!==fixed || JSON.stringify(box(drawing))!==rect)
+                throw Error('view moved')
+              for (const b of tips) {
+                const r = box(b.lastElementChild)
+                if (Math.min(r.left-bounds.left,bounds.right-r.right,r.top-bounds.top,
+                    bounds.bottom-r.bottom) < 5.9) throw Error('clipped '+b.title)
+              }
+            }
+            labels.push(...tips.map(b=>box(b.lastElementChild)))
+            for (const tip of tips) { tip.click(); inspect() }
+            for (const [direction,steps] of [['ArrowRight',36],['ArrowUp',21],['ArrowDown',21],[']',36]]) {
+              for (let i=0;i<steps;i++) { key(direction); inspect() }
+            }
+            key('Home')
+            $('.current .dial').click()
+            inspect()
+          }
+          const css = getComputedStyle(g)
+          const padding = +css.getPropertyValue('--arm') * size/100 + +css.getPropertyValue('--tip-gap') + 6
+          for (const dim of ['width','height']) {
+            const needed = Math.max(...labels.map(r=>r[dim])) + padding
+            const inset = box(g)[dim]/2
+            if (inset < needed-.05 || inset >= needed+1.05) return ['inset',dim,inset,needed]
+          }
+          // Measure the candidates independently of which legend is active.
+          const label = tips[0].lastElementChild
+          const old = label.textContent
+          const full = ['Product','Sum','Covariant','Contravariant','Lax','Oplax',
+                        'Product','Sum','Domain Id','Domain Dual','Codomain Id','Codomain Dual']
+          const narrow = full.map(s=>s.replace('Domain ','Dom ').replace('Codomain ','Cod '))
+          const compact = narrow.map(s=>s.replace(/variant$/,''))
+          const fits = list => list.every(s=>{
+            label.textContent = s
+            return Math.ceil(box(label).width + padding) <= stage.clientWidth/3
+          })
+          const best = fits(full) ? full : fits(narrow) ? narrow : compact
+          label.textContent = old
+          return names.flat().join() === best.join() ? null : [names,best]
+        }""",size)
+        assert result is None, (w,h,size,result)
+    page.set_viewport_size(dict(width=1440,height=960))
+    page.evaluate("new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))")
+    print("Compass insets, responsive legends, fixed centre and rotation bounds passed")
+
+
 def check_poles(page):
     """Measure the actual foreground and rear squares before and after eversion."""
     drawing = page.locator('#drawing')
@@ -571,6 +641,7 @@ def run(engine, url):
     page.locator("#vertices .chosen").wait_for()
     page.evaluate("document.fonts.ready")
     check_wires(page, "cube", 12)
+    check_compass(page)
     check_poles(page)
     check_wires(page, "nested", 32)
     check_nested(page)

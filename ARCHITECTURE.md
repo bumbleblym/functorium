@@ -118,8 +118,11 @@ The compass projects all six signed basis vectors with the cube's
 quaternion. Each alignment control sits on the projected tip. Its text
 is a separate hit target. Looking straight down an axis leaves a small
 central target for the near end and a ring for the far end. All six
-remain keyboard accessible. Changing charts remeasures the names while
-keeping the tips and camera fixed.
+remain keyboard accessible. The centre is inset from the stage's left
+and bottom edges by the arm length plus gap, the widest or tallest name
+respectively, and 6 px, rounded up. The two charts share those maxima.
+Resize, font changes and compass scaling remeasure the names. Camera and
+chart changes reuse those measurements without shifting the centre.
 
 For a single-cube eversion, [space.js](web/space.js) chooses the local
 axis whose outward normal has the greatest dot product with the view
@@ -377,9 +380,10 @@ The opacity control still determines how much of the surface behind a
 face is visible. The chosen accent remains stored verbatim.
 
 Auto keeps six labels at every size. Moderate stages tighten the radius
-and outward gap. The floating compass on constrained screens shortens
-Covariant and Contravariant to Co and Contra, or Domain and Codomain
-to Dom and Cod. Accessible names stay complete. Only Lines only hides
+and outward gap. The longest spelling that keeps the centre in the left
+third of the stage wins. First shorten Domain and Codomain to Dom and Cod,
+then Covariant and Contravariant to Co and Contra when necessary.
+Accessible names and tooltips stay complete. Only Lines only hides
 the text while retaining the axes. Hidden releases its entire row. Disabled controls keep
 their saved values. Nested fitting uses the ordinary bounding sphere
 without reserving any room for eversion. Visible faces retains the v1

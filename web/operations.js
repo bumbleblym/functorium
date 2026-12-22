@@ -208,7 +208,7 @@ export function setupOperations(update, icon, highlight, openModal) {
     if (settling) finish()
     else if (!animation && !picker.running) drawing.classList.remove('moving')
   })
-  const camera = setupCamera(drawing, frames, reduced, prefs)
+  const camera = setupCamera(drawing, frames, reduced, prefs, Object.values(charts).map((c) => c.axes))
   let geometryChanged, layerChanged, settling
   let binding, updateNames
   const marks = new Map()

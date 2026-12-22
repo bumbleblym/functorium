@@ -90,7 +90,7 @@ export function interpolate(a, b, t) {
 
 const clamp = (n, lo, hi) => Math.max(lo, Math.min(n, hi))
 
-export function setupCamera(drawing, frames, reduced, prefs) {
+export function setupCamera(drawing, frames, reduced, prefs, charts) {
   const $ = (id) => document.getElementById(id)
   const camera = { pose: resetPose, zoom: 1 }
   const gizmo = $('gizmo')
@@ -111,7 +111,40 @@ export function setupCamera(drawing, frames, reduced, prefs) {
       gizmo.append(button)
       tips.push({ button, shaft, tip, label, i, sign })
     }
-  let sizes, radius, dimensions, gap
+  const space = $('space')
+  // Measure each spelling in the actual UI font, once per resize or font
+  // change. Both legends share a single envelope, independent of pose.
+  const ruler = document.createElement('div')
+  ruler.className = 'compassMetrics'
+  ruler.setAttribute('aria-hidden', 'true')
+  gizmo.append(ruler)
+  const names = new Map()
+  const legends = charts.map((axes) => {
+    const tiers = [0, 1, 2].map((level) =>
+      tips.map(({ i, sign }) => {
+        let text = tipName(axes[i], sign)
+        if (level > 0) text = text.replace('Domain ', 'Dom ').replace('Codomain ', 'Cod ')
+        if (level > 1) text = text.replace(/variant$/, '')
+        if (!names.has(text)) {
+          const span = document.createElement('span')
+          span.textContent = text
+          ruler.append(span)
+          names.set(text, { text, span })
+        }
+        return names.get(text)
+      }),
+    )
+    return { axes, tiers }
+  })
+  let sizes, radius, dimensions, gap, level
+  function spell() {
+    sizes = legends.find((l) => l.axes === dimensions).tiers[level]
+    tips.forEach(({ label }, i) => {
+      const name = sizes[i].text
+      if (label.textContent !== name) label.textContent = name
+    })
+    orient()
+  }
   function measure() {
     if (!dimensions || !gizmo.clientWidth) {
       sizes = null
@@ -121,19 +154,18 @@ export function setupCamera(drawing, frames, reduced, prefs) {
     camera.size = prefs.compassSize
     radius = (Number(css.getPropertyValue('--arm')) * camera.size) / 100
     gap = Number(css.getPropertyValue('--tip-gap'))
-    const compact = Number(css.getPropertyValue('--short'))
-    for (const { label, i, sign } of tips) {
-      const full = tipName(dimensions[i], sign)
-      const text = compact
-        ? full
-            .replace(/variant$/, '')
-            .replace('Domain ', 'Dom ')
-            .replace('Codomain ', 'Cod ')
-        : full
-      if (label.textContent !== text) label.textContent = text
-    }
-    sizes = tips.map(({ label }) => textSize(label))
-    orient()
+    for (const name of names.values()) Object.assign(name, textSize(name.span))
+    // At an axis stop the whole word lies beyond the tip. Prefer the
+    // longest spelling whose centre fits in the left third of the stage.
+    const inset = (n) => Math.ceil(radius + gap + n + 6)
+    const width = (tier) =>
+      inset(Math.max(...legends.flatMap((l) => l.tiers[tier].map((name) => name.width))))
+    const budget = space.clientWidth / 3
+    level = width(0) <= budget ? 0 : width(1) <= budget ? 1 : 2
+    const bottom = inset(Math.max(...legends.flatMap((l) => l.tiers[level].map((name) => name.height))))
+    gizmo.style.setProperty('--span-x', 2 * width(level) + 'px')
+    gizmo.style.setProperty('--span-y', 2 * bottom + 'px')
+    spell()
   }
   function orient() {
     drawing.dataset.zoom = camera.zoom.toFixed(4)
@@ -172,7 +204,8 @@ export function setupCamera(drawing, frames, reduced, prefs) {
       button.title = name + ' · ' + choices[sign < 0 ? 0 : 1]
       button.setAttribute('aria-label', 'Align with ' + button.title)
     }
-    measure()
+    if (sizes) spell()
+    else measure()
   }
   function ease(end, zoom = camera.zoom) {
     frames.cancel('camera')
@@ -316,6 +349,8 @@ export function setupCamera(drawing, frames, reduced, prefs) {
   }
   window.addEventListener('pointerup', release)
   window.addEventListener('blur', () => touches.clear())
-  new ResizeObserver(measure).observe(gizmo)
+  const layout = new ResizeObserver(measure)
+  layout.observe(space)
+  layout.observe(ruler)
   return camera
 }

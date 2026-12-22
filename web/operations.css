@@ -42,9 +42,9 @@ body:has(#operations:not([hidden])) .brand {font-size:var(--op-lg);font-weight:5
 #operations .segment button {font-size:inherit;border-radius:4px}
 #operations button:is(:hover,:focus-visible) {color:var(--accent)}
 #space {
-  grid-area:space;min-height:0;
+  grid-area:space;min-height:0;--foot:4px;
   display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto;
-  position:relative;isolation:isolate;min-width:0;padding:14px 0 4px;--tool-inset:16px;
+  position:relative;isolation:isolate;min-width:0;padding:14px 0 var(--foot);--tool-inset:16px;
   background:var(--canvas,var(--bg));container-type:size;
 }
 .spaceToolbar,.opResult {display:flex;align-items:center;justify-content:space-between}
@@ -158,7 +158,19 @@ body:has(#operations:not([hidden])) .brand {font-size:var(--op-lg);font-weight:5
 #vertices button:is(.chosen,.paired,.counterpart) {color:var(--accent)}
 #selectors.nested [data-axis="3"] {touch-action:none;user-select:none;-webkit-touch-callout:none}
 /* Each control has a text target and a transparent target on its tip. */
-#gizmo {--arm:32;--tip-gap:9;grid-area:3/1;place-self:end start;position:relative;width:288px;height:122px}
+#gizmo {
+  --arm:32;--tip-gap:9;--rail:122px;
+  grid-area:3/1;place-self:end start;position:relative;
+  width:var(--span-x,100%);height:var(--span-y,var(--rail));
+  /* Reserve the same drawing area when a label or arm size changes. */
+  margin-top:calc(var(--rail) + var(--foot) - var(--span-y,var(--rail)));
+  margin-bottom:calc(-1 * var(--foot))
+}
+.compassMetrics {
+  position:absolute;visibility:hidden;pointer-events:none;
+  display:grid;width:max-content;font-size:var(--op-xs);line-height:1.3
+}
+.compassMetrics span {grid-area:1/1;display:block;width:max-content;white-space:nowrap}
 #gizmo[data-mode=Hidden] {display:none}
 #viewGroups div:has(:disabled) {opacity:.55}
 #gizmo[data-mode="Lines only"] button:not(:focus-visible) span:last-child {opacity:0;pointer-events:none}
@@ -188,12 +200,12 @@ body:has(#operations:not([hidden])) .brand {font-size:var(--op-lg);font-weight:5
 }
 /* The same six controls follow the camera at every size. */
 @container (width < 670px) or (height < 500px) {
-  #gizmo {width:min(264px,100%);height:112px;--arm:25;--tip-gap:6}
+  #gizmo {--rail:112px;--arm:25;--tip-gap:6}
 }
 @container (height < 380px) or (width < 290px) {
   #gizmo[data-mode=Auto] {
     grid-area:2/1;z-index:1;pointer-events:none;
-    width:178px;height:88px;--arm:18;--tip-gap:4;--short:1
+    --rail:88px;--arm:18;--tip-gap:4
   }
   #gizmo[data-mode=Auto]+#drawing {margin-bottom:clamp(28px,100cqh - 162px,68px)}
   #gizmo[data-mode=Auto]::before {
@@ -408,7 +420,7 @@ body:has(#operations:not([hidden])) .brand {font-size:var(--op-lg);font-weight:5
   body:has(#operations:not([hidden])) {--h:48px}
   body:has(#operations:not([hidden])) .top :is(.brand,.actions) {height:100%}
   #operations {--gutter:10px}
-  #space {padding-block:5px 1px;--tool-inset:6px}
+  #space {--foot:1px;padding-block:5px var(--foot);--tool-inset:6px}
   #square {padding-top:1px}
   #selectors {--heading:19px;--gap:4px;margin-bottom:4px}
 }
