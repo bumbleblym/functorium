@@ -13,9 +13,8 @@ export function setupSheet(prefs, reduced) {
     close = $('viewClose')
   const toolbar = panel.parentNode,
     heading = close.parentNode
-  const stacked = matchMedia('(orientation: portrait) and (max-width: 1024px)')
-  const phone = matchMedia('(max-width: 780px), (max-height: 560px)')
   let compact,
+    stacked,
     level = 0,
     title = '',
     previous,
@@ -35,7 +34,7 @@ export function setupSheet(prefs, reduced) {
     const operation = panel.hidden && !$('derived').hidden
     sheet.classList.toggle('operation', operation)
     root.dataset.sheet = ['collapsed', operation ? 'preview' : 'half', 'expanded'][level]
-    $('square').inert = compact && operation && level > 0 && (stacked.matches || level === 2)
+    $('square').inert = compact && operation && level > 0 && (stacked || level === 2)
     if (operation && level) handle.setAttribute('aria-label', level === 1 ? 'Expand details' : 'Show preview')
     else handle.removeAttribute('aria-label')
     if (operation && level === 1) inspector.scrollTop = 0
@@ -67,29 +66,37 @@ export function setupSheet(prefs, reduced) {
       )
     origin = null
   }
-  function layout() {
+  // Work in the actual grid below the navbar and safe areas. Allow a
+  // 480px stage and a 340px inspector, with 500px for controls and study.
+  // A shallow window can still fit two compact columns (240px + 272px).
+  function layout(width, height) {
+    const useSheet = width < 480 + 340 || height < 500
+    const stack = useSheet && (width < 240 + 272 || height >= 500)
+    if (useSheet === compact && stack === stacked) return
     dismiss(false)
-    compact = stacked.matches || phone.matches
-    root.classList.toggle('stacked', stacked.matches)
+    compact = useSheet
+    stacked = stack
+    root.classList.toggle('stacked', stacked)
     root.classList.toggle('compact', compact)
     ;(compact ? sheet : toolbar).append(panel)
     snap(0)
   }
-  // Portrait uses exactly the grid tracks under the stage. In landscape
-  // keep the preview in the right column, below the selectors where possible.
+  // Cover only the controls and handle when stacked. Otherwise stay
+  // in the right column, below the selectors wherever possible.
   let preview = 0
   function measure() {
-    if (!compact || !root.clientHeight) return
-    preview = stacked.matches
+    const height = root.clientHeight
+    if (!height) return
+    layout(root.clientWidth, height)
+    if (!compact) return
+    preview = stacked
       ? root.getBoundingClientRect().height - $('space').getBoundingClientRect().height
       // Reserve the front expression's full orbit on short landscapes.
-      : Math.min(181, Math.max(160, root.clientHeight - $('selectors').offsetHeight))
+      : Math.min(181, Math.max(160, height - $('selectors').offsetHeight))
     sheet.style.setProperty('--preview', preview + 'px')
   }
   const bounds = new ResizeObserver(measure)
   for (const el of [root, $('space'), $('selectors')]) bounds.observe(el)
-  layout()
-  for (const query of [stacked, phone]) query.addEventListener('change', layout)
 
   // Each state change replaces the pending request. The motion clock
   // calls settled only after both the last turn and the last light wave.
@@ -270,6 +277,7 @@ export function setupSheet(prefs, reduced) {
       if (drag?.id === 'content') end(e.timeStamp, event === 'touchcancel')
     })
   return {
+    measure,
     change,
     settled,
     motion,

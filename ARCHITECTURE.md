@@ -341,9 +341,13 @@ rearranging the header. The compass floats over the stage.
 Its hub, tips and labels accept input without reserving a layout row.
 The top-left projection switch and the chart picker in the first
 coordinate row retain their full accessible names. Both coordinate rows
-stay outside the scrollable inspector. Tall phones and tablets stack the
-controls below the stage. Landscape puts them alongside it. Compact
-layouts reserve a fixed handle row so opening the inspector does not
+stay outside the scrollable inspector. A resize observer chooses the grid
+from actual space below the navbar and inside the safe areas. A 480 px
+stage and a 340 px inspector fit side by side when at least 500 px tall.
+Smaller layouts use a sheet. Short windows with at least 512 px of width
+keep the controls alongside the stage. Other compact layouts stack them.
+CSS consumes the same two layout classes. A fixed handle row means
+opening the inspector does not
 change the camera, fit or drawing bounds. Comparisons keep the same
 coordinate controls and never scroll the document.
 
@@ -356,7 +360,7 @@ so that the camera remains available above it.
 
 Only a direct activation of a dot, label or wire requests automatic
 opening. The animation clock waits for the latest wave and any queued turns.
-An operation opens a summary in the selector and handle tracks. In landscape
+An operation opens a summary in the selector and handle tracks. In two columns
 it stays in the right column. Selecting a second vertex updates this preview
 in place. Expanding reveals the scrollable study. Comparisons and settings
 retain their half-height stop. Selector, camera, chart and projection

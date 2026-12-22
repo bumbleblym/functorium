@@ -451,8 +451,8 @@ body:has(#operations:not([hidden])) .brand {font-size:var(--op-lg);font-weight:5
   #square {padding-top:1px}
   #selectors {--heading:19px;--gap:4px;margin-bottom:4px}
 }
-@media(orientation:landscape) and (max-width:620px) {
-  #operations.compact {--side:272px;--gutter:5px}
+@media(max-width:620px) {
+  #operations.compact:not(.stacked) {--side:272px;--gutter:5px}
 }
 @media(max-height:360px) {
   .compact #selectors {--heading:18px}

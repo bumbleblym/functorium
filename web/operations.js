@@ -866,7 +866,12 @@ export function setupOperations(update, icon, highlight, openModal) {
     }
     system = next.system
     chart = charts[system]
-    if (!viewport || !animate) measure()
+    if (!viewport || !animate) {
+      // Apply the grid synchronously when returning from a hidden graph
+      // tab, before the first camera/label measurement.
+      sheet.measure()
+      measure()
+    }
     const previous = point
     point = next.point
     const current = chart.binding(turn.angle, turn.face?.axis ?? 0)

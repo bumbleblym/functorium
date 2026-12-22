@@ -71,12 +71,10 @@ def check_compass(page):
     for w,h,size in [(1440,900,60), (1440,900,135), (1920,1200,100), (402,874,100), (402,874,135), (874,402,100),
                      (402,681,60), (402,681,100), (402,681,135), (320,568,100), (375,667,100),
                      (568,320,135), (568,320,60), (844,390,100), (1440,1032,100),
-                     (1920,1477,135),(2560,1440,100),(2560,720,60)]:
+                     (1920,1477,135),(2560,1440,100),(2560,720,60),(900,900,100),(1024,1024,135)]:
         page.set_viewport_size(dict(width=w,height=h))
         page.evaluate("new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))")
-        page.wait_for_function("""([w,h]) => innerWidth===w && innerHeight===h &&
-          document.querySelector('#operations').classList.contains('stacked')===(h>=w && w<=1024)
-        """,arg=[w,h])
+        page.wait_for_function("([w,h]) => innerWidth===w && innerHeight===h",arg=[w,h])
         result = page.evaluate(r"""size => {
           const $ = s => document.querySelector(s)
           const g = $('#gizmo'), stage = $('#space'), drawing = $('#drawing')
@@ -597,6 +595,38 @@ def check_formula(page):
     print('Native equation, rotating tensors, interrupted orbit and fixed arrow passed')
 
 
+def check_breakpoints(page):
+    page.goto(page.url.split('?')[0].split('#')[0]+'?resize')
+    set_motion(page, reduced=True)
+    page.locator('#vertices .chosen').wait_for()
+    page.locator('[data-axis="0"][data-value=Sum]').click()
+    drawing = page.locator('#drawing')
+    drawing.press("ArrowRight")
+    drawing.press("+")
+    def state():
+        return page.evaluate("""()=>['pose','zoom'].map(k=>document.querySelector('#drawing').dataset[k])
+          .concat(document.querySelector('#vertices .chosen').textContent,location.hash)""")
+    fixed = state()
+    assert fixed[2]=='Alt' and float(fixed[1])>1
+    cases = [(1024,1023,'side'),(1024,1024,'side'),(1024,1025,'side'),(900,900,'side'),
+             (820,900,'side'),(819,900,'stack'),(768,1024,'stack'),(820,900,'side'),
+             (900,548,'side'),(900,547,'compact'),(874,402,'compact'),(756,352,'compact'),
+             (559,340,'compact'),(512,402,'compact'),(511,402,'stack'),(402,874,'stack'),(1440,900,'side')]
+    for w,h,expected in cases:
+        page.set_viewport_size(dict(width=w,height=h))
+        page.evaluate('new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))')
+        mode = page.evaluate("""()=>{
+          const box=s=>document.querySelector(s).getBoundingClientRect()
+          const stage=box('#space'), selectors=box('#square')
+          if(document.documentElement.scrollHeight>innerHeight+1 ||
+             stage.right>innerWidth+.1 || stage.bottom>innerHeight+.1) return 'overflow'
+          if(!box('#sheetHandle').height) return stage.width>=480 && selectors.width>=340?'side':'cramped'
+          return selectors.top>=stage.bottom-.1?'stack':'compact'
+        }""")
+        assert mode==expected and state()==fixed,(w,h,mode,state())
+    print('Sidebar, stacked controls and short-window sheet keep the same selection, orbit and zoom')
+
+
 def check_stage(page):
     page.goto(page.url.split("#")[0]+"?stage")
     set_motion(page, reduced=True)
@@ -604,7 +634,8 @@ def check_stage(page):
     page.evaluate("document.fonts.ready")
     header = None
     for w,h in [(320,568),(568,320),(402,681),(402,699),(402,700),(402,874),
-                (756,352),(874,402),(768,1024),(1024,768),(1920,1080)]:
+                (756,352),(874,402),(768,1024),(900,900),(1024,768),(1024,1023),
+                (1024,1024),(1440,900),(1440,1032),(1920,1080),(1920,1477),(2560,1440)]:
         page.set_viewport_size(dict(width=w,height=h))
         page.evaluate("new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))")
         info = page.evaluate("""() => {
@@ -1099,6 +1130,7 @@ def run(engine, url):
     check_sheet(page)
     check_preview(page)
     check_formula(page)
+    check_breakpoints(page)
     check_stage(page)
     check_small_controls(page)
     check_switches(page)
