@@ -839,7 +839,7 @@ def check_nested_legibility(browser, url):
           el.dispatchEvent(new Event('input',{bubbles:true}))
         }""",value)
     def saved():
-        return page.evaluate("JSON.parse(localStorage['functorium.view.v1']).settings")
+        return page.evaluate("JSON.parse(localStorage.getItem('functorium.view.v1'))?.settings ?? {}")
     scale = int(inner.input_value())
     assert scale > 46
     for theme in ('light','dark'):
@@ -1160,6 +1160,65 @@ def check_adjustments(browser, url):
         assert page.evaluate("document.activeElement.id")== 'viewToggle'
     page.close()
     print("Single-group preview, live sliders, scrolling, expansion and return passed")
+
+
+def check_overrides(browser, url):
+    page=browser.new_page(viewport=dict(width=1024,height=768),has_touch=True,
+                          reduced_motion='reduce',color_scheme='light')
+    page.goto(url+'#operations=id-sum.dual-sum&projection=nested')
+    page.locator('#vertices .chosen').wait_for()
+    # Simulate a full older export. Neither the value 46 nor 18 can
+    # distinguish an untouched default from a deliberate override.
+    page.evaluate("""async()=>{
+      const {defaults,serialize,storageKey}=await import('./preferences.js')
+      localStorage.setItem(storageKey,serialize({...defaults,thickness:2.5}))
+    }""")
+    page.reload()
+    page.locator('#viewToggle').tap()
+    page.evaluate("""()=>Object.defineProperty(navigator,'clipboard',{value:{writeText:t=>window.copied=t}})""")
+    def reset(key):
+        return page.locator('[data-reset="'+key+'"]')
+    def output(key):
+        return page.locator('output[for=view-'+key+']').text_content()
+    def saved():
+        return page.evaluate("JSON.parse(localStorage.getItem('functorium.view.v1'))?.settings ?? {}")
+    assert output('faceOpacity')=='18%' and output('inner')=='46%'
+    assert page.locator('#viewGroups .modified').count()==3
+    reset('faceOpacity').press('Enter')
+    assert output('faceOpacity')=='Auto · 12%' and saved()==dict(thickness=2.5,inner=46)
+    assert page.evaluate("document.activeElement.id")=='view-faceOpacity'
+    page.locator('#theme').tap()
+    assert output('faceOpacity')=='Auto · 18%' and reset('faceOpacity').is_hidden()
+    page.get_by_text('Nested cubes',exact=True).and_(page.locator('#viewGroups summary')).tap()
+    reset('inner').tap()
+    assert saved()==dict(thickness=2.5)
+    page.set_viewport_size(dict(width=402,height=681))
+    page.locator('#operations.compact').wait_for()
+    if not page.locator('#view-inner').is_visible():
+        page.locator('#viewGroups summary').and_(page.get_by_text('Nested cubes',exact=True)).tap()
+    page.wait_for_function("Number(document.querySelector('#view-inner').value)>46")
+    val=int(page.locator('#view-inner').input_value())
+    assert output('inner')==f'Auto · {val}%'
+    page.locator('#view-inner').press('ArrowRight')
+    page.locator('#view-inner').press('ArrowLeft')
+    assert saved()==dict(thickness=2.5,inner=val) and output('inner')==f'{val}%'
+    page.set_viewport_size(dict(width=1440,height=960))
+    page.locator('#operations:not(.compact)').wait_for()
+    page.locator('#viewCopy').click()
+    exported=page.evaluate('JSON.parse(window.copied)')
+    assert exported['version']==1 and exported['settings']['inner']==val
+    assert 'faceOpacity' not in exported['settings'] and 'pose' not in exported['settings']
+    page.locator('#viewRestore').click()
+    assert saved()=={} and output('inner')=='Auto · 46%'
+    page.locator('#viewPaste').click()
+    page.locator('#viewJSON').fill(page.evaluate('window.copied'))
+    page.locator('#viewApply').click()
+    assert saved()==dict(thickness=2.5,inner=val)
+    page.reload()
+    page.locator('#vertices .chosen').wait_for()
+    assert output('inner')==f'{val}%' and output('faceOpacity')=='Auto · 18%'
+    page.close()
+    print('Legacy snapshots, per-field restore, adaptive values and portable exports passed')
 
 
 def check_desktop_editor(browser, url):
@@ -2336,6 +2395,7 @@ def run(engine, url, typography_only=False):
     check_adjustments(browser, url)
     check_settings_camera(browser, url)
     check_desktop_editor(browser, url)
+    check_overrides(browser, url)
     check_preview(page)
     check_disclosures(browser, url)
     check_formula(page)

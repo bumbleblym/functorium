@@ -38,7 +38,8 @@ explains how the application implements them.
 
 ### View preferences
 
-- Keep the subject visible while adjusting its appearance. Preview changes immediately and offer a way to restore defaults.
+- Keep the subject visible while adjusting its appearance. Preview changes immediately.
+- Show the effective value of an automatic choice. Make each override reversible without disturbing other choices.
 - Separate personal presentation choices from mathematical state and camera position. Preserve inactive preferences when a control becomes irrelevant.
 
 ## View-specific rules

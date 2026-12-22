@@ -81,7 +81,7 @@ export function setupOperations(update, icon, highlight, openModal) {
     if (point && reduced.matches) formula(point, 0)
     if (reduced.matches && animation) move(false)
     else paint()
-  })
+  }, icon)
   const reduced = {
     get matches() {
       return prefs.transitions === 'Off' || (prefs.transitions === 'System' && motionQuery.matches)

@@ -270,7 +270,11 @@ and validation for `functorium.view.v1`. Exports contain version 1 and a
 settings object. Imports validate the entire object before applying it.
 Omitted fields use defaults. An omitted face opacity follows the theme.
 An omitted inner scale follows the measured viewport. Explicit percentages
-survive resize and export.
+survive resize and export. Old full snapshots cannot distinguish deliberate
+percentages from defaults written by earlier builds. Treat both as
+overrides until the user resets that field. Local writes omit unchanged
+fixed settings and clear the record when no overrides remain. Portable
+exports retain the nonempty v1 shape for earlier readers.
 The legacy `invertBackground` boolean migrates to the background enum.
 The internal label value `Front` remains stable. Camera and route state
 stay outside the record. Storage failure leaves in-memory state usable.

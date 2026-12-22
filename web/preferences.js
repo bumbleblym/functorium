@@ -65,6 +65,15 @@ const fields = Object.assign({}, ...Object.values(groups))
 export const defaults = Object.freeze(
   Object.fromEntries(Object.entries(fields).map(([key, f]) => [key, f.value])),
 )
+// Fixed settings equal to their default carry no additional information.
+// Older full snapshots may contain a percentage the user never touched.
+// Its presence cannot establish intent, so keep it until explicitly reset.
+const adaptive = new Set(['faceOpacity', 'inner'])
+function overrides(values) {
+  return Object.fromEntries(Object.entries(values).filter(
+    ([key, value]) => adaptive.has(key) || value !== defaults[key],
+  ))
+}
 export const storageKey = 'functorium.view.v1'
 export const serialize = (settings) => JSON.stringify({ version: 1, settings }, null, 2)
 function valid(f, v) {
@@ -98,7 +107,7 @@ function readSettings(text) {
   for (const [key, value] of Object.entries(settings)) {
     if (!Object.hasOwn(fields, key) || !valid(fields[key], value)) throw Error('Invalid view setting: ' + key)
   }
-  return settings
+  return overrides(settings)
 }
 export function parseSettings(text) {
   return { ...defaults, ...readSettings(text) }
@@ -155,9 +164,10 @@ function input(key, f) {
     '"></output>'
   )
 }
-function group([name, settings]) {
+function group([name, settings], icon) {
   const rows = Object.entries(settings).map(([key, f]) => {
-    return '<div><label for="view-' + key + '">' + f.label + '</label>' + input(key, f) + '</div>'
+    const reset = `<button hidden class="resetField" data-reset="${key}">${icon('reset')}</button>`
+    return `<div><label for="view-${key}">${f.label}</label>${input(key, f)}${reset}</div>`
   })
   return (
     '<details ' +
@@ -169,12 +179,10 @@ function group([name, settings]) {
     '</details>'
   )
 }
-export function setupPreferences(refresh) {
+export function setupPreferences(refresh, icon) {
   const $ = (id) => document.getElementById(id)
   const editor = $('viewJSON'),
     status = $('viewStatus')
-  // Omitted percentages follow the theme and measured diagram. A saved
-  // value, even if it matches a previous default, always stays literal.
   let saved = {}
   try {
     saved = readSettings(localStorage.getItem(storageKey))
@@ -184,8 +192,12 @@ export function setupPreferences(refresh) {
   const faceDefault = () => document.documentElement.classList.contains('light') ? 12 : defaults.faceOpacity
   const automatic = { faceOpacity: faceDefault(), inner: defaults.inner }
   const prefs = { ...defaults, ...automatic, ...saved }
-  const exportView = () => serialize({ ...prefs, faceOpacity: saved.faceOpacity, inner: saved.inner })
-  $('viewGroups').innerHTML = Object.entries(groups).map(group).join('')
+  // Keep a full portable v1 snapshot for older readers, which require a
+  // nonempty object. Local storage needs only the actual overrides.
+  const exportView = () => serialize({ ...defaults, ...saved, faceOpacity: saved.faceOpacity, inner: saved.inner })
+  const container = $('viewGroups')
+  container.innerHTML = Object.entries(groups).map(entry => group(entry, icon)).join('')
+  const resets = new Map([...container.querySelectorAll('[data-reset]')].map(b => [b.dataset.reset, b]))
   let nested = false
   function configure(projection) {
     if (projection) nested = projection === 'nested'
@@ -217,41 +229,69 @@ export function setupPreferences(refresh) {
     configure()
     for (const [key, value] of Object.entries(prefs)) {
       const control = $('view-' + key)
+      const reset = resets.get(key)
+      const modified = Object.hasOwn(saved, key)
+      const field = fields[key]
+      reset.hidden = !modified
+      if (modified) {
+        const target = adaptive.has(key) ? 'Auto (' + automatic[key] + field.unit + ')' : 'default'
+        reset.title = 'Reset ' + field.label + ' to ' + target
+        reset.setAttribute('aria-label', reset.title)
+      }
       if (control.type === 'checkbox') control.checked = value
       else control.value = value
       if (control.type === 'range') {
-        const text = value + fields[key].unit
+        const text = (adaptive.has(key) && !modified ? 'Auto · ' : '') + value + field.unit
         control.nextElementSibling.value = text
         control.setAttribute('aria-valuetext', text)
       }
     }
+    for (const section of container.children) {
+      const modified = !!section.querySelector('[data-reset]:not([hidden])')
+      section.classList.toggle('modified', modified)
+      const summary = section.querySelector('summary')
+      if (modified) summary.setAttribute('aria-description', 'Modified')
+      else summary.removeAttribute('aria-description')
+    }
   }
   sync()
   function updateDefault(key, value) {
+    if (automatic[key] === value) return
     automatic[key] = value
-    if (Object.hasOwn(saved, key) || prefs[key] === value) return
-    prefs[key] = value
+    if (!Object.hasOwn(saved, key)) prefs[key] = value
     sync()
   }
-  function apply(values, message = '', replace = false) {
-    saved = replace ? values : { ...saved, ...values }
+  function apply(values, message = '') {
+    saved = overrides(values)
     Object.assign(prefs, defaults, automatic, saved)
     sync()
     status.textContent = message
     try {
-      localStorage.setItem(storageKey, exportView())
+      if (Object.keys(saved).length) localStorage.setItem(storageKey, serialize(saved))
+      else localStorage.removeItem(storageKey)
     } catch {
       status.textContent = 'Storage unavailable. Changes apply to this tab only.'
     }
     refresh()
   }
-  $('viewGroups').oninput = ({ target: t }) => {
+  container.oninput = ({ target: t }) => {
     const v = t.type === 'range' ? t.valueAsNumber : t.type === 'checkbox' ? t.checked : t.value
-    if (Object.hasOwn(fields, t.name) && valid(fields[t.name], v)) apply({ [t.name]: v })
+    if (Object.hasOwn(fields, t.name) && valid(fields[t.name], v)) apply({ ...saved, [t.name]: v })
   }
+  container.addEventListener('click', event => {
+    const reset = event.target.closest('[data-reset]')
+    if (!reset) return
+    const key = reset.dataset.reset
+    const remaining = { ...saved }
+    delete remaining[key]
+    apply(remaining)
+    const control = $('view-' + key)
+    const heading = $('viewBack').hidden ? control.closest('details').querySelector('summary') : $('sheetHandle')
+    ;(control.disabled ? heading : control).focus({ preventScroll: true })
+  })
   $('viewRestore').onclick = () => {
     $('viewImport').hidden = true
-    apply({}, 'Defaults restored.', true)
+    apply({}, 'Defaults restored.')
   }
   function edit(text) {
     $('viewImport').hidden = false
@@ -282,7 +322,7 @@ export function setupPreferences(refresh) {
     try {
       const values = readSettings(editor.value)
       $('viewCancel').click()
-      apply(values, 'Settings imported.', true)
+      apply(values, 'Settings imported.')
     } catch (e) {
       status.textContent = e instanceof SyntaxError ? 'Invalid JSON. Check the pasted text.' : e.message
     }
