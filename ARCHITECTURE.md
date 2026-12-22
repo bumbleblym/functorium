@@ -213,7 +213,11 @@ share the outer depth range and interpolate contrast from the rear
 setting by t(2−t), t = (depth/√3+1)/2. Projected
 edge length and transverse camera span suppress aligned rear labels.
 A front-to-back pass attenuates residual overlaps using the nearer label's
-remaining visibility. Compass text yields to visible cube text.
+remaining visibility. Each nearer dot also contributes independently of
+its name. Subtract the painted radius from the distance between its centre
+and the text rectangle. Weight the fade by depth separation and dot ink.
+Compass text yields to visible cube text using the distance between their
+rectangles. Both calculations use stage-centred coordinates.
 Glyph strokes replay the viewport colour and projected translucent fills
 in paint order. Half-plane tests discard unrelated faces. Only boundaries
 need a polygon clip. All tests reuse projected geometry and cached metrics.
@@ -241,15 +245,18 @@ A fixed handle track isolates stage fitting from sheet movement. One
 registered property drives translation and interpolation of the native
 heading and formula through drags and interrupted snaps. The selector
 grid supplies the collapsed arrow position and the space available for
-a persistent summary on resize. While the inspector
+a persistent summary on resize. The sheet gains elevation as it
+crosses the measured selector gutter in landscape. While the inspector
 is inert the handle carries the formula as its accessible description.
 Opening the inspector removes that description so the native text is
 exposed exactly once.
 Only downward gestures at the scroll boundary transfer to the sheet.
-Controls retain their gestures. The compact settings index opens a single
-group at the same preview stop, with its own scroll area. The full editor
-and preview share native inputs with the desktop editor. On desktop
-settings replace the inspector below the selectors. Both surfaces retain
+Controls retain their gestures. The compact settings index measures its
+own content up to the half-height stop. The drag calculation and the
+resting position use this same height. A single group uses the fixed
+preview stop. Scroll and resize events update both scroll shadows.
+The preview and full editor share native inputs with the desktop editor.
+On desktop, settings replace the inspector below the selectors. Both surfaces retain
 independent scroll offsets. Compact navigation temporarily borrows the
 disclosures and restores their desktop state when it ends.
 A direct diagram activation can request opening after the last wave and
@@ -278,6 +285,12 @@ exports retain the nonempty v1 shape for earlier readers.
 The legacy `invertBackground` boolean migrates to the background enum.
 The internal label value `Front` remains stable. Camera and route state
 stay outside the record. Storage failure leaves in-memory state usable.
+
+Settings previews borrow the turn and propagation clocks without writing
+a route. Sum temporarily overrides the displayed layer. Eversion travels
+to the opposite layer and back. A selection trace starts at the spatially
+opposite corner of the current layer and ends at the selected operation.
+Dismissal, navigation or a new selection restores the committed view.
 
 The view preference model resolves system motion and its local override
 once for controls, CSS transitions and animation clocks. Disabled controls

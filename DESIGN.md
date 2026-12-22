@@ -13,9 +13,11 @@ explains how the application implements them.
 
 ### Space and legibility
 
-- Keep landmarks in place when attention changes. Preserve the user's framing when opening details or filtering a view.
+- Align related elements to shared reference points. Centre an icon and its caption as one unit.
+- Preserve visual centres through changes in size, state or depth. Keep the user's framing when opening details or filtering a view.
 - Use spatial relationships to communicate structure. Make the meaning of a connection explicit wherever it could be mistaken for a mathematical claim.
-- Keep labels attached to their subjects. Reduce competing detail before moving a label or shrinking its type.
+- Leave enough space between independent elements to prevent accidental groupings.
+- Keep labels attached to their subjects. Fade secondary detail progressively before moving a label or shrinking its type.
 
 ### Selection and feedback
 
@@ -25,20 +27,23 @@ explains how the application implements them.
 ### Controls and motion
 
 - Make the visible choice and its hit area agree. Keep controls stable as captions change.
+- Explain prerequisites where they limit an action. Make the explanation available with touch, pointer and keyboard.
 - Acknowledge a press immediately, commit on release and allow cancellation by dragging away. See [Studio Nine’s switch study](https://studionine.agency/insights/the-switch).
 - Use motion to preserve object identity. Move only what changes and keep common reference points still.
 - Direct manipulation takes precedence over animation. Follow the gesture, allow interruption and reverse from the current position.
 
 ### Responsive layout and accessibility
 
-- Choose layouts by the space the subject and its controls need. Scroll long details independently of the diagram.
+- Choose layouts by the space the subject and its controls need. Fit transient surfaces to their contents and keep them stable during interaction.
+- Use elevation to show actual overlap. Keep adjacent surfaces level.
+- Scroll long details independently of the diagram. Show where content continues and how much remains.
 - Keep targets generous even when marks are small. Provide keyboard equivalents, visible focus, complete accessible names and a way back to the triggering control.
 - Preserve selectable mathematical text and its reading order. Expose each expression once to assistive technology.
 - Follow system appearance and motion preferences unless overridden. Preserve every outcome with motion reduced.
 
 ### View preferences
 
-- Keep the subject visible while adjusting its appearance. Preview changes immediately.
+- Keep the subject visible and preview adjustments immediately in context. Offer a temporary preview for an inactive subject and a way to replay motion.
 - Show the effective value of an automatic choice. Make each override reversible without disturbing other choices.
 - Separate personal presentation choices from mathematical state and camera position. Preserve inactive preferences when a control becomes irrelevant.
 
