@@ -1147,9 +1147,9 @@ def check_adjustments(browser, url):
         }""")
         page.locator('#viewBack').tap()
         assert group('Appearance').evaluate('el=>document.activeElement===el')
-        group('Motion and interaction').press('Enter')
+        group('Motion').press('Enter')
         assert panel.evaluate('el=>el.scrollHeight>el.clientHeight')
-        page.locator('#view-transitions').scroll_into_view_if_needed()
+        page.locator('#view-eversion').scroll_into_view_if_needed()
         assert panel.evaluate('el=>el.scrollTop>0') and snapshot()==before
         page.locator('#sheetHandle').press('ArrowUp')
         assert page.locator('#operations').get_attribute('data-sheet')=='expanded'
@@ -1160,6 +1160,87 @@ def check_adjustments(browser, url):
         assert page.evaluate("document.activeElement.id")== 'viewToggle'
     page.close()
     print("Single-group preview, live sliders, scrolling, expansion and return passed")
+
+
+def check_view_dependencies(browser,url):
+    page = browser.new_page(viewport=dict(width=402,height=681), reduced_motion='reduce',has_touch=True)
+    page.goto(url)
+    page.locator('#vertices .chosen').wait_for()
+    page.locator('#viewToggle').tap()
+    page.locator('#sheetHandle').press('ArrowUp')
+    panel=page.locator('#viewPanel')
+    panel.evaluate("p=>p.querySelectorAll('details').forEach(d=>d.open=true)")
+    field=lambda key: page.locator('#view-'+key)
+    def disabled(*keys):
+        for key in keys:
+            assert field(key).is_disabled() and field(key).get_attribute('aria-description'),key
+    def motion(on):
+        page.wait_for_function("on=>document.querySelector('#view-speed').disabled!==on",arg=on)
+        for name in ['speed','inertia','propagation','eversion']:
+            assert field(name).is_enabled()==on,name
+    motion(False)
+    assert field('transitions').locator(':checked').text_content()=='System · Off'
+    field('transitions').select_option('On')
+    motion(True)
+    field('speed').press('ArrowLeft')
+    assert field('speed').get_attribute('aria-valuetext')=='0.75×'
+    field('inertia').check()
+    field('transitions').select_option('System')
+    motion(False)
+    set_motion(page,reduced=False)
+    motion(True)
+    assert field('inertia').is_checked() and field('speed').input_value()=='0.75'
+    field('transitions').select_option('Off')
+    set_motion(page,reduced=True)
+    set_motion(page,reduced=False)
+    motion(False)
+    field('transitions').select_option('System')
+    motion(True)
+    disabled('light','invertLighting')
+    field('shading').press('ArrowRight')
+    field('light').select_option('Ambient')
+    disabled('shading','invertLighting')
+    field('light').select_option('Below')
+    assert field('shading').is_enabled() and field('shading').input_value()=='1'
+    field('faceOpacity').press('Home')
+    disabled('shading','light','backfaces','invertMaterial','invertLighting')
+    page.locator('[data-reset=faceOpacity]').tap()
+    assert field('light').input_value()=='Below' and field('invertLighting').is_enabled()
+    field('labels').select_option('None')
+    disabled('offset','labelSize','rearOpacity')
+    field('labels').select_option('Selected')
+    disabled('rearOpacity')
+    assert field('labelSize').is_enabled()
+    field('hiddenEdges').select_option('Hidden')
+    disabled('hiddenOpacity')
+    assert field('compass').locator(':checked').text_content()=='Auto · Short'
+    field('compass').select_option('Full')
+    assert 'Contravariant' in page.locator('#gizmo').text_content()
+    field('compass').select_option('Hidden')
+    disabled('compassSize')
+    page.locator('[data-reset=compass]').tap()
+    assert field('compassSize').is_enabled()
+    # Restoring a modification while its input is disabled must not
+    # change the setting that made it unavailable.
+    field('light').select_option('Ambient')
+    page.locator('[data-reset=shading]').tap()
+    assert field('shading').input_value()=='0' and field('light').input_value()=='Ambient'
+    field('light').select_option('Camera')
+    assert field('shading').is_enabled()
+    page.locator('#viewRestore').click()
+    assert panel.locator('.modified').count()==0
+    page.locator('#viewClose').click()
+    # Interrupt a real turn by switching the system to reduced motion.
+    assert page.evaluate("""()=>{
+      document.querySelector('[data-axis="3"][data-value=Sum]').click()
+      return document.querySelector('#drawing').classList.contains('moving')
+    }""")
+    set_motion(page,reduced=True)
+    page.locator('#drawing:not(.moving)').wait_for()
+    assert page.locator('#vertices .chosen').text_content()=='SumApply'
+    assert page.locator('#equation').text_content()=='F a + F b → F (a × b)'
+    page.close()
+    print('Effective motion, interruption, lighting, labels, compass and inactive overrides passed')
 
 
 def check_overrides(browser, url):
@@ -1308,7 +1389,7 @@ def check_settings_camera(browser,url):
         if not compact:
             panel.evaluate("p=>p.querySelectorAll('details').forEach(d=>d.open=true)")
         else:
-            page.get_by_text('Motion and interaction', exact=True).tap()
+            page.locator('#viewGroups summary').and_(page.get_by_text('Camera', exact=True)).tap()
         slider = page.locator('#view-sensitivity')
         slider.press('ArrowRight')
         panel.evaluate('p=>p.scrollTop=p.scrollHeight')
@@ -2396,6 +2477,7 @@ def run(engine, url, typography_only=False):
     check_settings_camera(browser, url)
     check_desktop_editor(browser, url)
     check_overrides(browser, url)
+    check_view_dependencies(browser, url)
     check_preview(page)
     check_disclosures(browser, url)
     check_formula(page)

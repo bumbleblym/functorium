@@ -663,15 +663,20 @@ body:has(#operations:not([hidden])) .brand {font-size:var(--op-lg);font-weight:5
 #viewGroups .resetField .ic {width:15px;height:15px}
 #viewGroups :is(select,input:not([type=range])) {order:1}
 #viewGroups output+.resetField {position:absolute;right:3.9em}
-#viewGroups output {width:6.3em;white-space:nowrap;font-variant-numeric:tabular-nums;text-align:right}
+#viewGroups .adaptive .resetField {right:0;width:46px;gap:2px;font-size:var(--op-xs)}
+#viewGroups .adaptive:has(.resetField:not([hidden])) output {padding-right:50px}
+#viewGroups output {width:6.9em;flex:none;white-space:nowrap;font-variant-numeric:tabular-nums;text-align:right}
 @container view (width < 310px) {
   #viewGroups details>div {gap:4px}
   #viewGroups output {font-size:var(--op-xs)}
-  #viewGroups output+.resetField {right:3.5em}
+  #viewGroups :not(.adaptive)>output+.resetField {right:3.5em}
+  #viewGroups .adaptive:has(.resetField:not([hidden])) output {padding-right:48px}
   .compact #viewGroups input[type=range] {width:31%}
 }
 #viewGroups label {flex:1;color:var(--mid);cursor:pointer}
 #viewGroups input {margin:0;cursor:pointer}
+#viewGroups :is(input,select):disabled {cursor:default}
+#viewGroups label {overflow-wrap:anywhere}
 #viewGroups input[type=color] {width:36px;height:24px;border:1px solid var(--border);background:none;border-radius:4px}
 #viewGroups input[type=checkbox] {width:17px;height:17px}
 #viewGroups input[type=range] {width:32%;height:32px}

@@ -33,7 +33,8 @@ const bindAppearance = (() => {
   return (button, icon) => {
     notify = light => {
       button.innerHTML = icon(light ? 'moon' : 'sun')
-      button.title = 'Switch to ' + (light ? 'dark' : 'light') + ' mode'
+      const source = override ? 'app preference' : 'following system'
+      button.title = 'Switch to ' + (light ? 'dark' : 'light') + ' mode (' + source + ')'
       button.setAttribute('aria-label', button.title)
     }
     button.onclick = () => {

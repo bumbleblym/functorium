@@ -279,6 +279,9 @@ The legacy `invertBackground` boolean migrates to the background enum.
 The internal label value `Front` remains stable. Camera and route state
 stay outside the record. Storage failure leaves in-memory state usable.
 
+The view preference model resolves system motion and its local override
+once for controls, CSS transitions and animation clocks. Disabled controls
+keep their values. The application theme is separate from the view record.
 The [bootstrap](web/index.html) resolves appearance before loading styles.
 It migrates the legacy light flag and stores only explicit overrides.
 The diagram mixes its canvas colours in sRGB from the displayed Sum

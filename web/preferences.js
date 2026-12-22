@@ -15,50 +15,50 @@ const toggle = (label, value) => ({ label, value })
 const groups = {
   Appearance: {
     faceOpacity: slider('Face opacity', 18),
-    perspective: slider('Perspective', 12, 30),
+    shading: slider('Shading strength', 0),
+    light: choice('Light source', 'Above', 'Above', 'Below', 'Camera', 'Ambient'),
+    backfaces: toggle('Show back faces', false),
+    accent: { label: 'Selection colour', value: '#6342c6', color: true },
   },
-  'Codomain appearance': {
-    background: choice('Background', 'Tint', 'Unchanged', 'Tint', 'Invert'),
-    invertMaterial: toggle('Material inversion', true),
-    invertLighting: toggle('Lighting inversion', true),
+  Camera: {
+    perspective: slider('Perspective', 12, 30),
+    sensitivity: slider('Orbit sensitivity', 1, 3, 0.25, 0.25, '×'),
+    lock: toggle('Keep upright', true),
+    inertia: toggle('Orbit inertia', false),
   },
   'Edges and vertices': {
-    thickness: slider('Edge thickness', 1.25, 4, 0.5, 0.25, 'px'),
-    hiddenEdges: choice('Rear edge style', 'Dashed', 'Solid', 'Dashed', 'Hidden'),
+    thickness: slider('Edge width', 1.25, 4, 0.5, 0.25, 'px'),
+    hiddenEdges: choice('Rear edges', 'Dashed', 'Solid', 'Dashed', 'Hidden'),
     hiddenOpacity: slider('Rear edge opacity', 35),
     radius: slider('Vertex radius', 3, 8, 1, 0.5, 'px'),
     vertexStyle: choice('Vertex style', 'Filled', 'Filled', 'Hollow', 'By codomain'),
-    accent: { label: 'Selection accent colour', value: '#6342c6', color: true },
   },
   Labels: {
     labels: choice('Visibility', 'All', 'All', 'Front', 'Selected', 'None'),
-    rearOpacity: slider('Rear label opacity', 32),
+    labelSize: choice('Text size', 'Medium', 'Small', 'Medium', 'Large'),
     offset: slider('Label offset', 9, 24, 0, 1, 'px'),
-    labelSize: choice('Label size', 'Medium', 'Small', 'Medium', 'Large'),
+    rearOpacity: slider('Rear contrast', 32),
   },
   Compass: {
-    compass: choice('Mode', 'Auto', 'Auto', 'Full', 'Lines only', 'Hidden'),
-    compassSize: slider('Compass size', 100, 135, 60, 5),
+    compass: choice('Display', 'Auto', 'Auto', 'Full', 'Lines only', 'Hidden'),
+    compassSize: slider('Relative size', 100, 135, 60, 5),
+  },
+  'Sum codomain': {
+    background: choice('Background', 'Tint', 'Unchanged', 'Tint', 'Invert'),
+    invertMaterial: toggle('Invert face tone', true),
+    invertLighting: toggle('Reverse lighting', true),
+  },
+  Motion: {
+    transitions: choice('Animations', 'System', 'System', 'On', 'Off'),
+    speed: slider('Animation speed', 1, 3, 0.25, 0.25, '×'),
+    propagation: toggle('Trace selection along edges', true),
+    eversion: slider('Eversion depth', 25, 50),
   },
   'Nested cubes': {
     inner: slider('Inner cube scale', 46, 90, 10),
-    inactive: slider('Inactive geometry opacity', 14),
-    bridges: choice('Connecting edge style', 'Dashed', 'Solid', 'Dashed', 'Hidden'),
-    bridgeOpacity: slider('Connecting edge opacity', 20),
-  },
-  Lighting: {
-    light: choice('Light source', 'Above', 'Above', 'Below', 'Camera', 'Ambient'),
-    shading: slider('Shading strength', 0),
-    backfaces: toggle('Backface rendering', false),
-  },
-  'Motion and interaction': {
-    lock: toggle('Vertical lock', true),
-    sensitivity: slider('Rotation sensitivity', 1, 3, 0.25, 0.25, '×'),
-    inertia: toggle('Rotation inertia', false),
-    speed: slider('Animation speed', 1, 3, 0.25, 0.25, '×'),
-    eversion: slider('Eversion perspective strength', 25, 50, 0),
-    propagation: toggle('Edge light propagation', true),
-    transitions: choice('Transition animations', 'System', 'System', 'On', 'Off'),
+    inactive: slider('Inactive layer opacity', 14),
+    bridges: choice('Connecting edges', 'Dashed', 'Solid', 'Dashed', 'Hidden'),
+    bridgeOpacity: slider('Connector opacity', 20),
   },
 }
 const fields = Object.assign({}, ...Object.values(groups))
@@ -166,8 +166,10 @@ function input(key, f) {
 }
 function group([name, settings], icon) {
   const rows = Object.entries(settings).map(([key, f]) => {
-    const reset = `<button hidden class="resetField" data-reset="${key}">${icon('reset')}</button>`
-    return `<div><label for="view-${key}">${f.label}</label>${input(key, f)}${reset}</div>`
+    const restore = adaptive.has(key) ? icon('reset') + 'Auto' : icon('reset')
+    const reset = `<button hidden class="resetField" data-reset="${key}">${restore}</button>`
+    const row = adaptive.has(key) ? ' class="adaptive"' : ''
+    return `<div${row}><label for="view-${key}">${f.label}</label>${input(key, f)}${reset}</div>`
   })
   return (
     '<details ' +
@@ -179,7 +181,7 @@ function group([name, settings], icon) {
     '</details>'
   )
 }
-export function setupPreferences(refresh, icon) {
+export function setupPreferences(refresh, icon, motionQuery) {
   const $ = (id) => document.getElementById(id)
   const editor = $('viewJSON'),
     status = $('viewStatus')
@@ -194,36 +196,56 @@ export function setupPreferences(refresh, icon) {
   const prefs = { ...defaults, ...automatic, ...saved }
   // Keep a full portable v1 snapshot for older readers, which require a
   // nonempty object. Local storage needs only the actual overrides.
-  const exportView = () => serialize({ ...defaults, ...saved, faceOpacity: saved.faceOpacity, inner: saved.inner })
+  function exportView() {
+    const snapshot = { ...defaults, ...saved }
+    for (const key of adaptive) if (!Object.hasOwn(saved, key)) delete snapshot[key]
+    return serialize(snapshot)
+  }
   const container = $('viewGroups')
   container.innerHTML = Object.entries(groups).map(entry => group(entry, icon)).join('')
   const resets = new Map([...container.querySelectorAll('[data-reset]')].map(b => [b.dataset.reset, b]))
+  // Share the effective motion policy with every clock, including CSS.
+  const reduced = {
+    get matches() {
+      return prefs.transitions === 'Off' || (prefs.transitions === 'System' && motionQuery.matches)
+    },
+  }
   let nested = false
   function configure(projection) {
     if (projection) nested = projection === 'nested'
     $('view-inner').closest('details').hidden = !nested
-    const noFaces = prefs.faceOpacity === 0
-    const ambient = prefs.light === 'Ambient'
-    const noLabels = prefs.labels === 'None'
-    const noMotion = prefs.transitions === 'Off'
+    const system = $('view-transitions').querySelector('[value=System]')
+    const caption = 'System · ' + (motionQuery.matches ? 'Off' : 'On')
+    if (system.textContent !== caption) system.textContent = caption
+    const noFaces = !prefs.faceOpacity && 'Increase face opacity.'
+    const ambient = prefs.light === 'Ambient' && 'Choose a directional light.'
+    const unlit = !prefs.shading && 'Increase shading strength.'
+    const noLabels = prefs.labels === 'None' && 'Show labels first.'
+    const noMotion = reduced.matches && 'Enable animations in Motion.'
     const disabled = {
       invertMaterial: noFaces,
-      invertLighting: noFaces || ambient || !prefs.shading,
-      hiddenOpacity: prefs.hiddenEdges === 'Hidden',
-      rearOpacity: noLabels || prefs.labels === 'Selected',
+      invertLighting: noFaces || ambient || unlit,
+      hiddenOpacity: prefs.hiddenEdges === 'Hidden' && 'Choose a visible rear edge style.',
+      rearOpacity: noLabels || (prefs.labels === 'Selected' && 'Show unselected labels.'),
       offset: noLabels,
       labelSize: noLabels,
-      compassSize: prefs.compass === 'Hidden',
-      bridgeOpacity: prefs.bridges === 'Hidden',
-      light: noFaces || !prefs.shading,
-      shading: noFaces,
+      compassSize: prefs.compass === 'Hidden' && 'Show the compass first.',
+      bridgeOpacity: prefs.bridges === 'Hidden' && 'Choose a visible connector style.',
+      light: noFaces || (!ambient && unlit),
+      shading: noFaces || ambient,
       backfaces: noFaces,
       speed: noMotion,
       inertia: noMotion,
       propagation: noMotion,
-      eversion: noMotion || nested,
+      eversion: nested ? 'Switch to the single cube.' : noMotion,
     }
-    for (const [key, value] of Object.entries(disabled)) $('view-' + key).disabled = value
+    for (const [key, reason] of Object.entries(disabled)) {
+      const field = $('view-' + key)
+      field.disabled = !!reason
+      field.parentElement.title = reason || ''
+      if (reason) field.setAttribute('aria-description', reason)
+      else field.removeAttribute('aria-description')
+    }
   }
   function sync() {
     configure()
@@ -329,7 +351,13 @@ export function setupPreferences(refresh, icon) {
   }
   return {
     prefs,
+    reduced,
     configure,
+    compassChanged(short) {
+      const option = $('view-compass').querySelector('[value=Auto]')
+      const text = 'Auto · ' + (short ? 'Short' : 'Full')
+      if (option.textContent !== text) option.textContent = text
+    },
     appearanceChanged: () => updateDefault('faceOpacity', faceDefault()),
     setInnerDefault: value => updateDefault('inner', value),
   }

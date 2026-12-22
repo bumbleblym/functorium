@@ -67,12 +67,15 @@ function scheduler(render) {
 }
 
 export function setupOperations(update, icon, highlight, openModal) {
-  const { prefs, configure, appearanceChanged, setInnerDefault } = setupPreferences(() => {
+  const { prefs, reduced, configure, appearanceChanged, setInnerDefault, compassChanged } =
+    setupPreferences(refreshPreferences, icon, motionQuery)
+  function refreshPreferences() {
     sheet.motion()
     syncToggles()
     const modeChanged = $('gizmo').dataset.mode !== prefs.compass
     if (modeChanged || camera.size !== prefs.compassSize || space.dataset.labels !== prefs.labelSize)
       measure()
+    else if (viewport) measureInner()
     paintStyle()
     if (!prefs.propagation) {
       lights.stop()
@@ -81,11 +84,6 @@ export function setupOperations(update, icon, highlight, openModal) {
     if (point && reduced.matches) formula(point, 0)
     if (reduced.matches && animation) move(false)
     else paint()
-  }, icon)
-  const reduced = {
-    get matches() {
-      return prefs.transitions === 'Off' || (prefs.transitions === 'System' && motionQuery.matches)
-    },
   }
   const space = $('space')
   const sheet = setupSheet(prefs, reduced)
@@ -226,7 +224,7 @@ export function setupOperations(update, icon, highlight, openModal) {
     else if (!animation && !picker.running) drawing.classList.remove('moving')
   })
   const formula = setupFormula(frames, prefs, reduced)
-  const camera = setupCamera(drawing, frames, reduced, prefs, Object.values(charts).map((c) => c.axes))
+  const camera = setupCamera(drawing, frames, reduced, prefs, Object.values(charts).map(c => c.axes), compassChanged)
   let geometryChanged, layerChanged, settling
   let binding, updateNames
   const marks = new Map()
@@ -550,7 +548,12 @@ export function setupOperations(update, icon, highlight, openModal) {
       ),
       labelHeight: textSize(samples[0][1]).height,
     }
-    setInnerDefault(defaultInnerScale(viewport))
+    measureInner()
+  }
+  function measureInner() {
+    setInnerDefault(defaultInnerScale({
+      ...viewport, gap: prefs.offset, perspective: prefs.perspective, vertexRadius: prefs.radius,
+    }))
   }
   function markerStyle(name, amount) {
     const { dot, button, cutout, prominent, p, hollow, opacity } = name
@@ -941,6 +944,8 @@ export function setupOperations(update, icon, highlight, openModal) {
   })
   document.fonts.addEventListener('loadingdone', resize)
   motionQuery.addEventListener('change', () => {
+    configure()
+    if (prefs.transitions !== 'System') return
     sheet.motion()
     syncToggles()
     if (point && reduced.matches) move(false)

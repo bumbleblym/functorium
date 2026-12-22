@@ -108,7 +108,7 @@ export function compassLayout(width, height, percent, legends, auto = true) {
     const long = full.map(sized), brief = short.map(sized)
     const spare = width * (0.18 + 0.045 * room) - Math.max(...long.map(n => lengths[n.axis] + n.gap + n.width + margin))
     // Reserve the wider spelling gradually before changing the displayed text.
-    const blend = smoothstep(-16, 0, spare)
+    const blend = auto ? smoothstep(-16, 0, spare) : 1
     const reach = (n, i, key) => {
       const compact = extent(brief[i], key)
       return compact + blend * (extent(n, key) - compact)
@@ -117,14 +117,14 @@ export function compassLayout(width, height, percent, legends, auto = true) {
       x = Math.max(x, reach(n, i, 'width'))
       y = Math.max(y, reach(n, i, 'height'))
     })
-    return spare >= 0 ? long : brief
+    return !auto || spare >= 0 ? long : brief
   })
   // Only compact layouts need a soft boundary. The rounded join
   // leaves a positive gap even at the longest horizontal projection.
   return { x: x + margin, y: y + margin, boundary: margin - 6 * room, lengths, labels }
 }
 
-export function setupCamera(drawing, frames, reduced, prefs, charts) {
+export function setupCamera(drawing, frames, reduced, prefs, charts, compassChanged) {
   const $ = (id) => document.getElementById(id)
   const gizmo = $('gizmo')
   const resetButton = $('cameraReset')
@@ -177,7 +177,9 @@ export function setupCamera(drawing, frames, reduced, prefs, charts) {
   })
   let layout, sizes, dimensions, cubeNames = []
   function spell() {
-    sizes = layout.labels[charts.indexOf(dimensions)]
+    const chart = charts.indexOf(dimensions)
+    sizes = layout.labels[chart]
+    if (prefs.compass === 'Auto') compassChanged(sizes.some((n, i) => n.text !== legends[chart].full[i].text))
     tips.forEach(({ label }, i) => {
       const { text: name, gap } = sizes[i]
       label.style.setProperty('--tip-gap', gap)
@@ -188,14 +190,14 @@ export function setupCamera(drawing, frames, reduced, prefs, charts) {
   }
   function measure() {
     const { width, height } = space.getBoundingClientRect()
+    camera.size = prefs.compassSize
     if (!dimensions || !width || !height || gizmo.dataset.mode === 'Hidden') {
       camera.compass = null
       sizes = null
       return
     }
-    camera.size = prefs.compassSize
     for (const name of names.values()) Object.assign(name, textSize(name.span))
-    layout = compassLayout(width, height, camera.size, legends, gizmo.dataset.mode === 'Auto')
+    layout = compassLayout(width, height, camera.size, legends, gizmo.dataset.mode !== 'Full')
     layout.cx = layout.x - width / 2
     layout.cy = height / 2 - layout.y
     // Support of a rotating arm and its text rectangle in the direction
@@ -208,7 +210,7 @@ export function setupCamera(drawing, frames, reduced, prefs, charts) {
       return Math.hypot(u * (length + width / 2), v * (length + height / 2)) +
         (u * width + v * height) / 2
     }))
-    camera.compass = { distance: d, reach, arm }
+    camera.compass = { distance: d, reach: prefs.compass === 'Lines only' ? arm : reach, arm }
     gizmo.style.left = layout.x + 'px'
     gizmo.style.bottom = layout.y + 'px'
     for (const tip of tips) tip.vector = axisVector(tip.i, tip.sign * layout.lengths[tip.i])
