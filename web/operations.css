@@ -437,12 +437,14 @@ body:has(#operations:not([hidden])) .brand {font-size:var(--op-lg);font-weight:5
   position:absolute;grid-area:auto;inset:0;z-index:2;overflow:clip;
   pointer-events:none;border:0;background:none
 }
+@property --opening {syntax:"<number>";inherits:false;initial-value:0}
 .compact #sheet {
   position:absolute;bottom:0;right:0;pointer-events:auto;width:var(--side);
-  height:100%;transform:translateY(calc(100% - var(--handle)));overflow:hidden;border-top:1px solid var(--border)
+  height:100%;overflow:hidden;border-top:1px solid var(--border);
+  transform:translateY(calc(100% - var(--handle) - var(--opening) * 1px));
+  transition:--opening var(--duration) ease-out
 }
 .stacked #sheet {width:100%}
-.compact #sheet {transition:transform var(--duration) ease-out}
 .compact #sheetBar {
   display:flex;align-items:center;position:relative;flex:none;height:calc(var(--handle) - 1px);
 }
@@ -455,24 +457,42 @@ body:has(#operations:not([hidden])) .brand {font-size:var(--op-lg);font-weight:5
 #sheetBar :is(#sheetClose,#viewClose) {position:absolute;right:4px;top:0;width:38px;height:100%;color:var(--mid);font-size:var(--op-lg)}
 /* Keep the operation summary in the two tracks below the drawing.
    Comparison and settings retain their half-height stop. */
-.compact #sheet.operation #sheetHandle span {transition:opacity var(--duration)}
-.compact:not([data-sheet=collapsed]) #sheet.operation #sheetHandle span {opacity:0}
-.compact #sheet.operation.dragging #sheetHandle span {transition:none}
+/* One native heading travels from handle to preview. The handle keeps
+   its accessible name while the inspector is inert. Both translation
+   and typography use the same timeline, including during reversal. */
+.compact #sheet.operation {--reveal:clamp(0,var(--opening) / var(--preview-stop),1)}
+.compact #sheet.operation #sheetHandle span {opacity:0}
 .compact #sheet.operation #sheetHandle::before {position:absolute;top:9px}
 .compact #sheet.operation #sheetHandle {padding-top:10px}
 .compact #sheet.operation #sheetClose {top:0;height:32px}
 .compact #sheet.operation #derived {border:0;padding:0 0 8px}
-.compact:not([data-sheet=collapsed]) #sheet.operation #inspector {margin-top:-16px}
+.compact #sheet.operation #inspector {
+  margin-top:-32px;padding-top:16px;
+  clip-path:inset(calc(16px * var(--reveal)) 0 0)
+}
+.compact[data-sheet=collapsed] #sheet.operation #inspector {pointer-events:none}
+.compact #sheet.operation #sheetHandle:focus-visible {outline:none}
+.compact #sheet.operation #sheetHandle:focus-visible::before {outline:2px solid var(--accent);outline-offset:3px}
+.compact #sheet.operation #structureName {
+  --closed:calc(1 - var(--reveal));
+  position:relative;left:calc(50% * var(--closed));
+  translate:calc(-50% * var(--closed)) calc((7.2px - var(--handle)/2) * var(--closed));
+  font-size:calc(var(--op-sm) + .5625rem * var(--reveal));
+  line-height:1.7875rem;letter-spacing:calc(-.055rem * var(--reveal));
+  color:color-mix(in srgb,var(--text) calc(100% * var(--reveal)),var(--mid));
+  white-space:nowrap
+}
+.compact #sheet.operation #classLink {opacity:clamp(0,2 * var(--reveal) - 1,1)}
 .compact #sheet.operation #meaning {margin-top:3px;line-height:1.3}
 /* Leave additional room below the passing expression in short previews. */
 .compact #sheet.operation .formulaRow {padding-bottom:20px}
-.compact[data-sheet=preview] #sheet {transform:translateY(calc(100% - var(--preview)))}
+.compact[data-sheet=preview] #sheet {--opening:var(--preview-stop)}
 .compact[data-sheet=preview] #sheet:not(.dragging) #inspector {
-  flex:none;height:calc(var(--preview) - var(--handle) + 16px);overflow:clip;padding-bottom:0
+  flex:none;height:calc(var(--preview) - var(--handle) + 32px);overflow:clip;padding-bottom:0
 }
 .compact[data-sheet=preview] #sheet:not(.dragging) #study {display:none}
-.compact[data-sheet=half] #sheet {transform:translateY(50%)}
-.compact[data-sheet=expanded] #sheet {transform:translateY(0)}
+.compact[data-sheet=half] #sheet {--opening:var(--half-stop)}
+.compact[data-sheet=expanded] #sheet {--opening:var(--full-stop)}
 .compact[data-sheet=half] #sheet:not(.dragging) :is(#inspector,#viewPanel) {max-height:calc(50% - var(--handle))}
 .compact:not([data-sheet=collapsed]) #sheet,.compact #sheet.dragging {
   border-radius:12px 12px 0 0;box-shadow:var(--shadow)

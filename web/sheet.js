@@ -28,8 +28,7 @@ export function setupSheet(prefs, reduced) {
   function snap(value) {
     drag = null
     sheet.classList.remove('dragging')
-    caption.style.removeProperty('opacity')
-    sheet.style.removeProperty('transform')
+    sheet.style.removeProperty('--opening')
     level = compact ? value : 0
     const operation = panel.hidden && !$('derived').hidden
     sheet.classList.toggle('operation', operation)
@@ -37,7 +36,7 @@ export function setupSheet(prefs, reduced) {
     $('square').inert = compact && operation && level > 0 && (stacked || level === 2)
     if (operation && level) handle.setAttribute('aria-label', level === 1 ? 'Expand details' : 'Show preview')
     else handle.removeAttribute('aria-label')
-    if (operation && level === 1) inspector.scrollTop = 0
+    if (operation && compact && level < 2) inspector.scrollTop = 0
     handle.setAttribute('aria-expanded', level > 0)
     inspector.inert = compact && (!level || !panel.hidden)
     motion()
@@ -85,15 +84,20 @@ export function setupSheet(prefs, reduced) {
   // in the right column, below the selectors wherever possible.
   let preview = 0
   function measure() {
-    const height = root.clientHeight
+    const height = root.getBoundingClientRect().height
     if (!height) return
     layout(root.clientWidth, height)
     if (!compact) return
     preview = stacked
-      ? root.getBoundingClientRect().height - $('space').getBoundingClientRect().height
+      ? height - $('space').getBoundingClientRect().height
       // Reserve the front expression's full orbit on short landscapes.
       : Math.min(181, Math.max(160, height - $('selectors').offsetHeight))
     sheet.style.setProperty('--preview', preview + 'px')
+    const collapsed = bar.offsetHeight + 1
+    // Pixel distances keep integer stops exact even on short landscapes.
+    sheet.style.setProperty('--preview-stop', preview - collapsed)
+    sheet.style.setProperty('--half-stop', height / 2 - collapsed)
+    sheet.style.setProperty('--full-stop', height - collapsed)
   }
   const bounds = new ResizeObserver(measure)
   for (const el of [root, $('space'), $('selectors')]) bounds.observe(el)
@@ -176,7 +180,7 @@ export function setupSheet(prefs, reduced) {
     step(level === 2 ? -1 : 1)
   }
   // Read the live transform once at grab time (including mid-snap).
-  // All pointer and touch samples after that write a translation only.
+  // Subsequent samples share this geometry for translation and title motion.
   function begin(id, y, time) {
     cancel()
     const height = sheet.offsetHeight
@@ -195,9 +199,7 @@ export function setupSheet(prefs, reduced) {
     d.time = time
     d.offset = Math.max(0, Math.min(d.stops[0], d.start + y - d.y))
     sheet.classList.add('dragging')
-    sheet.style.transform = 'translateY(' + d.offset + 'px)'
-    if (sheet.classList.contains('operation'))
-      caption.style.opacity = Math.max(0, 1 - (d.stops[0] - d.offset) / 32)
+    sheet.style.setProperty('--opening', d.stops[0] - d.offset)
   }
   function end(time, cancelled) {
     const d = drag

@@ -951,6 +951,68 @@ def check_sheet(page):
     print("Latest selection and camera cancellation passed")
 
 
+def check_title(browser,url):
+    page=browser.new_page(viewport=dict(width=402,height=681),reduced_motion='no-preference',color_scheme='dark')
+    page.goto(url)
+    page.locator('#vertices .chosen').wait_for()
+    handle=page.locator('#sheetHandle')
+    page.evaluate("document.fonts.ready")
+    page.evaluate("Promise.all(document.getAnimations().map(a=>a.finished))")
+    def sample():
+        return page.evaluate("""()=>{
+          const $=s=>document.querySelector(s), box=s=>$(s).getBoundingClientRect()
+          const name=box('#structureName'),sheet=box('#sheet'),css=getComputedStyle($('#structureName'))
+          return [parseFloat(css.fontSize),name.left,name.top-sheet.top,innerHeight-sheet.top,
+                  box('#meaning').top-sheet.top,+getComputedStyle($('#sheetHandle span')).opacity,
+                  box('#drawing').toJSON()]
+        }""")
+    first=sample()
+    travel=page.evaluate("innerHeight-document.querySelector('#space').getBoundingClientRect().bottom")-first[3]
+    assert first[0]==13 and first[5]==0 and handle.text_content()=='Apply',first
+    b=handle.bounding_box()
+    x,y=b['x']+80,b['y']+18
+    page.mouse.move(x,y)
+    page.mouse.down()
+    for dy in (24,65,113,65,24):
+        page.mouse.move(x,y-dy)
+        s=sample()
+        assert abs(s[0]-13-9*dy/travel)<.2 and 14<s[1]<first[1] and first[2]<s[2]<28,s
+        assert abs(s[4]-first[4])<.2 and s[5:]==first[5:],s
+    page.mouse.move(x,y)
+    page.mouse.up()
+    page.keyboard.press('Escape')
+    page.evaluate("Promise.all(document.getAnimations().map(a=>a.finished))")
+    # Sample the native sheet transition without relying on wall-clock sleeps.
+    def midway(button):
+        page.evaluate("""button=>{
+          document.getElementById(button).click()
+          const sheet=document.querySelector('#sheet')
+          for (const a of sheet.getAnimations({subtree:true})) {
+            a.pause()
+            a.currentTime=a.effect.getTiming().duration*.4
+          }
+        }""",button)
+        s=sample()
+        t=(s[3]-first[3])/travel
+        assert 0<t<1 and abs(s[0]-13-9*t)<.3 and abs(s[4]-first[4])<.2 and s[5:]==first[5:],s
+        return s
+    opened=midway('sheetHandle')
+    closed=midway('sheetClose')
+    assert first[0]<closed[0]<opened[0]<22,(closed,opened)
+    page.evaluate("document.getAnimations().forEach(a=>a.finish())")
+    assert abs(sample()[0]-13)<.01
+    handle.press('Enter')
+    page.evaluate("Promise.all(document.getAnimations().map(a=>a.finished))")
+    assert abs(sample()[0]-22)<.01 and page.get_by_role('heading',name='Apply',exact=True).count()==1
+    assert page.locator('#structureName').evaluate("""el=>{
+      const selection=getSelection()
+      selection.selectAllChildren(el)
+      return selection.toString()
+    }""")=='Apply'
+    page.close()
+    print('One native heading follows sheet travel, reversals and interrupted snaps')
+
+
 def check_preview(page):
     set_motion(page, reduced=True)
     sizes = [(320,568),(375,667),(402,681),(402,699),(402,700),(402,874),
@@ -1803,6 +1865,7 @@ def run(engine, url, typography_only=False):
     check_nested(page)
     check_transparent_layers(page)
     check_sheet(page)
+    check_title(browser, url)
     check_preview(page)
     check_formula(page)
     check_breakpoints(page)

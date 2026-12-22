@@ -329,7 +329,12 @@ phases of an ellipse in the vertical and depth plane. Its projection
 keeps the text upright, dims the rear name at the crossing and leaves
 the preview at 90% scale and 65% opacity. Heading text shifts and
 shrinks as it fades. One Domain/Codomain pair changes rows only while
-invisible. The switch outlines and tensor row stay fixed.
+invisible. The switch outlines and tensor row stay fixed. Neutral thumbs keep the
+accent on the chosen icons. The first three signed coordinates link
+each choice to one compass tip for pointer and keyboard previews. A
+coordinate change briefly reinforces its destination on the frame clock.
+The fourth coordinate has no spatial tip. During direct manipulation
+the same clock raises compass contrast and softens the toolbar.
 
 A 28 px drag reaches the next selection in either direction. A full
 cycle takes 112 px. A discrete step settles in about 250 ms, while
@@ -395,7 +400,12 @@ An operation opens a summary in the selector and handle tracks. In two columns
 it stays in the right column. Selecting a second vertex updates this preview
 in place. Expanding reveals the scrollable study. Comparisons and settings
 retain their half-height stop. Selector, camera, chart and projection
-changes cancel pending requests. The collapsed title stays current.
+changes cancel pending requests. The collapsed handle retains its accessible name. One visible native
+heading moves from the handle centre to the inspector, interpolating
+font size and spacing without scaling a text bitmap. A registered CSS
+number tracks pixels of sheet travel. Both the translation and heading
+use it during drags and interrupted snaps. The heading stops changing
+at the preview position, leaving the summary and formula slots fixed.
 A fixed-height sheet translates with the finger. Release position and
 recent velocity choose a snap point. Only downward drags starting at
 the top of the content take over from native scrolling. Controls retain
