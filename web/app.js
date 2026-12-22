@@ -57,10 +57,10 @@ function highlight(s){
 const ids=Object.keys(entries), small=matchMedia('(max-width: 780px)');
 const panel=$('#details'),modal=$('#modal'),canvas=$('#canvas'),plane=$('#plane');
 let state, drawer=false, openSections=new Set(['def','rel','example']), toastTimer
-function update(change) {
+function update(change,replace=false) {
   const old=state
   state={...state,...change}
-  history.pushState(null,'',writeRoute(state))
+  history[replace?'replaceState':'pushState'](null,'',writeRoute(state))
   render(old)
 }
 function choose(id) {

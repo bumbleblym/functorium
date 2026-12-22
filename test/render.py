@@ -116,10 +116,10 @@ def check_sheet(page):
         system = lambda: page.locator("#chartPicker .current .dial").get_attribute("data-system")
         for direction in [1, -1]:
             original = system()
-            x, y = row["x"] + row["width"]/2, row["y"]+10
+            x, y = row["x"] + row["width"]/2, row["y"]+row["height"]/2
             page.mouse.move(x,y)
             page.mouse.down()
-            page.mouse.move(x+direction*65,y+2,steps=4)
+            page.mouse.move(x+2,y+direction*58,steps=5)
             page.mouse.up()
             assert system() != original and geometry() == before and state() == "collapsed"
             assert page.locator("#structureName").text_content() == before_name
@@ -191,6 +191,67 @@ def check_sheet(page):
     print("Latest selection and camera cancellation passed")
 
 
+def check_drum(page):
+    page.goto(page.url.split("#")[0] + "?drum")
+    page.set_viewport_size({"width": 390, "height": 844})
+    page.emulate_media(reduced_motion="no-preference")
+    page.locator("#vertices .chosen").wait_for()
+    def settle():
+        page.locator("#drawing:not(.moving)").wait_for(timeout=4500)
+    def angle():
+        return page.locator(".rotor").evaluate(
+            "el => Number(el.style.transform.match(/rotateX\\(([-.\\d]+)deg/)[1])")
+    def tap_tip(step):
+        box = page.locator(f'.dial[data-step="{step}"] span').bounding_box()
+        page.touchscreen.tap(box["x"]+box["width"]/2, box["y"]+box["height"]/2)
+    def chart():
+        return page.locator(".current .dial").get_attribute("data-system")
+    def pose():
+        return page.locator("#drawing").evaluate("e=>[e.dataset.pose,e.dataset.zoom,e.dataset.radius]")
+    before = pose()
+    assert page.locator(".rotor").count() == 1
+    tap_tip(-1)
+    settle()
+    assert angle() == -45 and chart() == "categorical", (angle(),chart())
+    tap_tip(1)
+    settle()
+    assert angle() == 0 and chart() == "operational"
+    # Direct reversal on a value must not click it or select a different operation.
+    b = page.locator('.current [data-axis="1"][aria-pressed=false]').bounding_box()
+    x, y = b["x"]+b["width"]/2, b["y"]+b["height"]/2
+    page.mouse.move(x, y)
+    page.mouse.down()
+    for offset, expected in [(-42, "categorical"), (-78, "categorical"), (12, "operational"),
+                             (49, "categorical"), (0, "operational")]:
+        page.mouse.move(x, y+offset, steps=4)
+        page.evaluate("new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))")
+        assert chart() == expected and abs(angle()+offset*.78)<4, (angle(),offset,chart())
+    page.mouse.up()
+    settle()
+    assert page.locator("#structureName").text_content() == "Apply" and pose() == before
+    assert page.locator("#operations").get_attribute("data-sheet") == "collapsed"
+    page.locator(".current .dial").press("ArrowDown")
+    page.wait_for_timeout(130)
+    assert 0 < angle() < 45, angle()
+    page.keyboard.press("ArrowUp")
+    settle()
+    assert angle() == 0
+    page.mouse.move(x,y)
+    page.mouse.wheel(0, 100)
+    page.wait_for_function("document.querySelector('.current').dataset.chart === 'categorical'")
+    settle()
+    assert angle() == 45
+    page.emulate_media(reduced_motion="reduce")
+    for key, sign in [("ArrowDown",1), ("ArrowUp",-1)]:
+        start = angle()
+        for i in range(10):
+            page.locator(".current .dial").press(key)
+            assert angle() == start + (i+1)*45*sign
+            assert pose() == before
+    assert page.locator("#operations").get_attribute("data-sheet") == "collapsed"
+    print("Drum previews, rotation, reversal, wheel, keyboard and repeated turns passed")
+
+
 def run(engine, url):
     browser = engine.launch(executable_path=os.getenv(engine.name.upper()))
     print(engine.name, browser.version)
@@ -204,6 +265,7 @@ def run(engine, url):
     check_wires(page, "nested", 32)
     check_nested(page)
     check_sheet(page)
+    check_drum(page)
     assert not errors, errors
     browser.close()
 

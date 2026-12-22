@@ -239,6 +239,13 @@ A single aperture reveals the adjacent names above and below the first
 column. The inactive fields remain inert, and only the current coordinate
 selector participates in the tab order. The selected operation, camera
 and tensor controls remain independent.
+
+Vertical drags use the arc length per step. Samples coalesce on the shared
+frame clock. Release projects recent velocity up to 0.38 of a step before
+rounding, then follows a monotone cubic to rest. A drag suppresses its
+compatibility click and contributes at most one history entry. Wheel input,
+the two previews and the arrow keys advance the same unwrapped position.
+Reduced motion keeps direct manipulation and snaps without coasting.
 A wire crossing creates no new vertex. Picking, comparisons and pulses
 use endpoint identities from the active chart.
 

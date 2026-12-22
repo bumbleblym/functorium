@@ -378,51 +378,22 @@ export function setupOperations(update, icon, highlight, openModal) {
   const selectors = $('selectors')
   let drumDirty = false,
     fromDrum = false
-  const drum = setupDrum(selectors, icon, frames, reduced, prefs, (name, blend, running) => {
+  const drum = setupDrum(selectors, icon, frames, reduced, prefs, (name, blend, running, replace) => {
     sheet.cancel()
     categoricalShare = blend
     drumDirty = true
     if (system !== name) {
       fromDrum = true
-      update({ system: name })
+      update({ system: name }, replace)
       fromDrum = false
     }
     if (running) drawing.classList.add('moving')
-    if (reduced.matches) {
+    if (reduced.matches || !running) {
       paint()
       drumDirty = false
       if (!animation) drawing.classList.remove('moving')
     }
   })
-
-  let swipe,
-    suppressTap = false
-  selectors.addEventListener('pointerdown', (e) => {
-    suppressTap = false
-    if (!e.isPrimary || e.button !== 0 || !e.target.closest('.drum')) return
-    swipe = { id: e.pointerId, x: e.clientX, y: e.clientY }
-    e.target.setPointerCapture(e.pointerId)
-  })
-  selectors.addEventListener('pointercancel', () => {
-    swipe = null
-  })
-  selectors.addEventListener('pointerup', (e) => {
-    if (swipe?.id !== e.pointerId) return
-    const x = e.clientX - swipe.x,
-      y = e.clientY - swipe.y
-    swipe = null
-    if (Math.abs(x) < 36 || Math.abs(x) < 1.5 * Math.abs(y)) return
-    suppressTap = true
-    drum.turn(Math.sign(x))
-  })
-  selectors.addEventListener(
-    'click',
-    (e) => {
-      if (suppressTap && e.detail) e.stopImmediatePropagation()
-      suppressTap = false
-    },
-    true,
-  )
 
   for (const button of drum.buttons) {
     const axis = Number(button.dataset.index)
@@ -431,7 +402,7 @@ export function setupOperations(update, icon, highlight, openModal) {
       if (target()) select(target())
     }
     button.onpointerenter = (e) => {
-      if (e.pointerType === 'mouse' && !holding) hover(target())
+      if (e.pointerType === 'mouse' && !holding && !drum.running) hover(target())
     }
     button.onfocus = () => {
       if (button.matches(':focus-visible')) hover(target())
@@ -866,7 +837,7 @@ export function setupOperations(update, icon, highlight, openModal) {
         <dt>View settings</dt><dd>Use the sliders beside Reset to adjust rendering. The background, material and lighting options for Sum affect only the diagram.</dd>
         <dt>Nested cubes</dt><dd>Tap the codomain tensor to switch layers. Hold either option to see both. Select a connecting edge to compare them.</dd>
         <dt>Single cube</dt><dd>Switch the codomain tensor to turn the cube inside out.</dd>
-        <dt>Coordinates</dt><dd>Turn the first row or use the up and down arrows to change systems.</dd>
+        <dt>Coordinates</dt><dd>Drag the first row vertically, tap a neighbouring face, scroll or use ↑ and ↓.</dd>
         <dt>Rotate</dt><dd>Drag the cube or compass. Select a compass tip to face it.</dd>
         <dt>Zoom</dt><dd>Scroll or pinch over either view.</dd>
         <dt>Details</dt><dd>On small screens, tap or drag the handle for details. Use the arrow keys to adjust the sheet or Escape to dismiss.</dd>

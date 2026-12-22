@@ -23,7 +23,7 @@ function facet(i, icon) {
   return `<div class="facet" data-chart="${system}" style="transform:rotateX(${-45 * i}deg) translateZ(var(--apothem))">
     <table aria-label="${label} coordinates">
       ${categorical ? headings('Domain', 'Codomain') : headings('Variance', 'Direction')}
-      <tbody><tr><th scope="row"><button class="dial" aria-label="${label}" title="${label} · Change coordinates">
+      <tbody><tr><th scope="row"><button class="dial" aria-label="${label}" title="${label} · Drag or use ↑ and ↓ to change coordinates">
         ${icon(label)}<span>${categorical ? 'Cat' : 'Op'}</span></button></th>
         ${field(system, 1, icon)}${field(system, 2, icon)}</tr></tbody>
     </table>
@@ -31,7 +31,7 @@ function facet(i, icon) {
 }
 
 export function setupDrum(root, icon, frames, reduced, prefs, change) {
-  root.innerHTML = `<div id="chartPicker" class="drum" role="region" aria-label="Coordinate system">
+  root.innerHTML = `<div id="chartPicker" class="drum" role="region" aria-label="Coordinate system" aria-description="Drag vertically or use the mouse wheel or up and down arrows.">
     <div class="rotor">${Array.from({ length: 8 }, (_, i) => facet(i, icon)).join('')}</div>
   </div>
   <table class="tensors">
@@ -98,33 +98,153 @@ export function setupDrum(root, icon, frames, reduced, prefs, change) {
   function reset(name) {
     frames.cancel('drum')
     running = false
+    drag = null
+    replace = false
+    stage.classList.remove('dragging')
     target = name === 'categorical' ? 1 : 0
     draw(target)
   }
-  function turn(delta) {
-    const from = position
-    target += delta
-    const start = performance.now()
-    running = true
+  // Each drag contributes at most one history entry, no matter how
+  // many chart boundaries it crosses. All updates use the shared clock.
+  let drag,
+    suppress = false,
+    replace = false
+  function publish(value, moving) {
+    const old = stop
+    draw(value)
+    running = moving
+    change(systemAt(stop), (1 - Math.cos(Math.PI * position)) / 2, moving, replace)
+    if (stop !== old) replace = true
+  }
+  function snap(destination, velocity = 0) {
+    frames.cancel('drum')
+    target = destination
+    const from = position,
+      distance = target - from
+    const duration = Math.min(680, 520 * Math.sqrt(Math.abs(distance)))
+    // A monotone cubic Hermite segment carries the release velocity
+    // into the chosen stop, with zero velocity at the detent.
+    const slope = Math.max(0, Math.min(3, (velocity * duration) / (distance || 1)))
+    let last = performance.now(),
+      elapsed = 0
     function tick(now) {
-      const t = reduced.matches ? 1 : Math.min(1, (Math.max(0, now - start) * prefs.speed) / 520)
-      draw(t === 1 ? target : from + (target - from) * t * t * (3 - 2 * t))
-      running = t < 1
-      change(systemAt(stop), (1 - Math.cos(Math.PI * position)) / 2, running)
+      elapsed += Math.max(0, now - last) * prefs.speed
+      last = Math.max(last, now)
+      const t = reduced.matches || !duration ? 1 : Math.min(1, elapsed / duration)
+      const u = t * t * (3 - 2 * t) + slope * t * (1 - t) ** 2
+      publish(t === 1 ? target : from + distance * u, t < 1)
       if (running) frames.queue('drum', tick)
     }
-    frames.cancel('drum')
-    tick(start)
+    tick(last)
   }
+  function step(delta) {
+    if (drag?.active) return
+    replace = false
+    snap(target + delta)
+  }
+
+  stage.addEventListener(
+    'click',
+    (e) => {
+      if (suppress && e.detail) {
+        e.stopImmediatePropagation()
+        e.preventDefault()
+      }
+      suppress = false
+    },
+    true,
+  )
   stage.onclick = (e) => {
     const dial = e.target.closest('.dial')
-    if (dial) turn(Number(dial.dataset.step) === -1 ? -1 : 1)
+    if (!dial) return
+    const offset = Number(dial.dataset.step)
+    if (!offset) return step(1)
+    replace = false
+    snap(stop + offset)
   }
   stage.onkeydown = (e) => {
     if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return
     e.preventDefault()
-    turn(e.key === 'ArrowUp' ? -1 : 1)
+    step(e.key === 'ArrowUp' ? -1 : 1)
   }
+  let wheelAt = -Infinity,
+    wheelSign = 0
+  stage.addEventListener(
+    'wheel',
+    (e) => {
+      if (!e.deltaY || e.ctrlKey || e.metaKey || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return
+      e.preventDefault()
+      const sign = Math.sign(e.deltaY)
+      // Treat a trackpad's inertial tail as part of the same notch.
+      if (sign !== wheelSign || e.timeStamp - wheelAt > 95 || e.deltaMode || Math.abs(e.deltaY) >= 90)
+        step(sign)
+      wheelSign = sign
+      wheelAt = e.timeStamp
+    },
+    { passive: false },
+  )
+
+  stage.onpointerdown = (e) => {
+    if (!e.isPrimary || e.button || drag) return
+    suppress = false
+    // Arc length at the centre of the front face per 45 degree step.
+    const travel = (rotor.offsetHeight * Math.PI) / (8 * Math.tan(Math.PI / 8))
+    drag = {
+      id: e.pointerId,
+      x: e.clientX,
+      y: e.clientY,
+      last: e.clientY,
+      travel,
+      time: e.timeStamp,
+      velocity: 0,
+      active: false,
+    }
+    e.target.setPointerCapture(e.pointerId)
+  }
+  function follow(e) {
+    const d = drag
+    if (!d || d.id !== e.pointerId) return
+    const dy = d.y - e.clientY
+    if (!d.active) {
+      if (Math.abs(e.clientX - d.x) > 6) suppress = true
+      if (Math.abs(dy) < 5) return
+      d.active = suppress = true
+      stage.setPointerCapture(e.pointerId)
+      stage.classList.add('dragging')
+      d.origin = position
+      replace = false
+      frames.cancel('drum')
+    }
+    const dt = e.timeStamp - d.time
+    if (dt > 0) {
+      const speed = (d.last - e.clientY) / (dt * d.travel)
+      d.velocity = dt > 75 ? speed : 0.35 * d.velocity + 0.65 * speed
+      d.last = e.clientY
+      d.time = e.timeStamp
+    }
+    d.value = d.origin + dy / d.travel
+    frames.queue('drum', () => publish(d.value, true))
+  }
+  stage.onpointermove = follow
+  function release(e) {
+    if (!drag || e.pointerId !== drag.id) return
+    const d = drag
+    drag = null
+    if (!d.active) return
+    stage.classList.remove('dragging')
+    const cancelled = e.type !== 'pointerup'
+    const velocity = cancelled || reduced.matches || e.timeStamp - d.time > 85 ? 0 : d.velocity
+    const coast = Math.max(-0.38, Math.min(0.38, velocity * 110))
+    publish(d.value, true)
+    snap(Math.round(d.value + coast), velocity)
+  }
+  stage.onpointercancel = stage.onpointerup = release
+  stage.onlostpointercapture = (e) => {
+    if (e.target === stage) release(e)
+  }
+  window.addEventListener('blur', () => {
+    if (drag) release({ pointerId: drag.id })
+  })
   for (const b of root.querySelectorAll('.tensors button')) b.dataset.axis = b.dataset.index
   function sync(point) {
     if (point !== lastPoint) {
@@ -138,7 +258,6 @@ export function setupDrum(root, icon, frames, reduced, prefs, change) {
     for (const span of summary.children) span.textContent = other.axes[span.dataset.derived].value(point)
   }
   return {
-    turn,
     reset,
     sync,
     buttons,
