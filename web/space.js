@@ -111,9 +111,9 @@ export function viewportRadius(
     innerRatio = defaults.inner / 100,
   } = {},
 ) {
-  // For a vertex of radius R and camera depth d, horizontal depth
-  // is at most (R+d)/2 by reflecting the vertex in the horizontal
-  // plane. Maximizing the resulting screen norm gives R/sqrt(1-kR).
+  // Both full depth d and horizontal depth (average of d and its
+  // reflection across the horizontal plane) are bounded by (R+d)/2.
+  // Every lens blend therefore fits the same R/sqrt(1-kR) envelope.
   const fit = (radius, text) => {
     const room = Math.min(width / 2 - text, height / 2 - labelHeight) - gap - 2
     return (Math.max(1, room) * Math.sqrt(3 * (1 - lens(perspective) * radius))) / radius

@@ -76,15 +76,23 @@ up and Z towards the viewer. Screen Y is negated at projection. The
 quaternion and zoom are local to the view. The compass uses the same
 basis and the derivative of the projection at the origin.
 
-A level lens keeps the denominator constant along world verticals.
+At home a level lens keeps the denominator constant along world verticals.
 Write a = cos(yaw) + sin(yaw), b = cos(yaw) − sin(yaw), q = 0.12/2.12.
 The nearest and furthest edge heights scale with 1/(1 ∓ q). At home the
 four projected horizontal positions, in order, are −a/(1+qb/a),
 −b/(1−q), b/(1+q), a/(1−qb/a). Bisect yaw until the first interval
 is half the width of the last two combined. Solving for top-face height
-gives tan(elevation) = ((1+q)/3 + q)/a. The vertical component of the
-view direction is removed before perspective division, so the lens also
-behaves continuously when looking straight down.
+gives tan(elevation) = ((1+q)/3 + q)/a.
+
+Let s be the sine of elevation, s₀ its value at home, d the physical
+camera depth and Y the world height. With t = clamp((|s| − s₀)/(1 − s₀), 0, 1)
+and w = 10t³ − 15t⁴ + 6t⁵, the perspective divisor is
+1 − k(d − (1 − w)sY). The level lens holds through the home elevation.
+The blend has zero slope and curvature at both ends and recovers full
+perspective at either pole. Vertical lock constrains orbit only. At k = 0
+the projection stays orthographic. Projected winding determines visible
+faces. Edge splitting and picking use the same endpoint divisors while
+ordering and fading retain physical depth.
 
 The bounding sphere covers the entire 4D turn. On each of 32 intervals
 of |sin θ|, a secant bounds the convex squared transverse radius. Taking
@@ -94,7 +102,8 @@ bound. The largest maximum covers every turn, including a camera change.
 For radius R, camera depth d and lens coefficient k, horizontal depth
 is at most (R + d)/2. Reflecting the point across the horizontal plane
 gives depth at most R, and averaging the two depths removes the vertical
-component. Maximizing √(R² − d²)/(1 − k(R + d)/2) gives R/√(1 − kR).
+component. Full depth d obeys the same bound, hence so does every blend.
+Maximizing √(R² − d²)/(1 − k(R + d)/2) gives R/√(1 − kR).
 The viewport reserves space for the text, gap and glyph halo. In nested
 mode each layer uses its own longest measured name and sphere radius.
 The tighter limit determines one scale. Selection, rotation and sheet

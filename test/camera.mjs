@@ -66,11 +66,70 @@ assert(edge > 0 && home.every((p) => p.depth <= near.depth))
 assert(Math.abs((near.x - named('Unalt').x) / (named('Decide').x - near.x) - 0.5) < 1e-12)
 assert(Math.abs((near.y - named('Undecide').y) / edge - 1 / 3) < 1e-12)
 assert(Math.abs(edge / (far.y - named('Undecide').y) - 1.12) < 1e-12)
-for (let i = -12; i <= 12; i++) {
-  const q = orbit(resetPose, i, 0.12 * i)
-  const points = projectSpace(0, 0, q)
-  for (const p of points)
-    assert(Math.abs(p.x - points.find((v) => v.op === charts.operational.flip(p.op, 0)).x) < 1e-12)
+const rise = rotate(resetPose, [0, 1, 0])[2]
+const homeElevation = Math.asin(rise)
+// The original level lens is unchanged throughout the home band.
+for (const q of [resetPose, ...[-1, 0, 1].map((s) => orbit(align(2, 1), s, s * homeElevation))]) {
+  const up = rotate(q, [0, 1, 0])[2]
+  for (const p of projectSpace(0, 0, q)) {
+    const world = spatial(charts.operational.coordinates.get(p.op))
+    const [x, y, z] = rotate(q, world)
+    const divisor = 1 - lens() * (z - up * world[1])
+    assert.equal(p.divisor, divisor)
+    assert.equal(p.x, x / divisor / Math.sqrt(3))
+    assert.equal(p.y, -y / divisor / Math.sqrt(3))
+  }
+}
+// Compare opposite projected squares at the six compass stops. Include
+// the poles with arbitrary heading, both layers and orthographic mode.
+for (const i of [0, 1, 2])
+  for (const sign of [-1, 1])
+    for (const yaw of i === 1 ? [0, 0.83, -2.4] : [0])
+      for (const percent of [0, 6, 12, 30])
+        for (const scale of [1, 0.4]) {
+          const pose = yaw ? orbit(align(i, sign), yaw, 0) : align(i, sign)
+          const project = projectCamera(pose, percent)
+          const side = (face) => {
+            const point = (end) =>
+              project([0, 1, 2].map((j) => scale * (j === i ? face * sign : j === (i + 1) % 3 ? end : 1)))
+            const a = point(1),
+              b = point(-1)
+            return Math.hypot(a.x - b.x, a.y - b.y)
+          }
+          const ratio = side(1) / side(-1)
+          const k = lens(percent) * scale
+          assert(Math.abs(ratio - (1 + k) / (1 - k)) < 1e-12)
+          if (percent) assert(ratio > 1)
+        }
+
+// Cross each boundary in free orbit. A one-sided finite difference
+// catches either a jump in position or a kink in projected motion.
+const pitch = (a) => [Math.cos(a / 2), Math.sin(a / 2), 0, 0]
+for (const sign of [-1, 1]) {
+  for (const angle of [0, homeElevation, Math.PI / 2, Math.PI - homeElevation]) {
+    const sample = (delta) => {
+      const p = projectCamera(pitch(sign * angle + delta), 30)([1, -1, 1])
+      return [p.x, p.y, p.divisor]
+    }
+    const h = 1e-5
+    const a = sample(-h),
+      b = sample(0),
+      c = sample(h)
+    for (let i = 0; i < 3; i++) {
+      assert(Math.abs(c[i] - a[i]) < 4 * h)
+      assert(Math.abs((c[i] - b[i]) / h - (b[i] - a[i]) / h) < 5 * h)
+    }
+  }
+  let last = 0
+  for (let i = 0; i <= 100; ++i) {
+    const t = i / 100
+    const s = rise + (1 - rise) * t
+    const q = pitch(sign * Math.asin(s))
+    const amount = (1 - projectCamera(q)([0, sign, 0]).divisor) / (lens() * s)
+    assert(amount >= last - 1e-12 && amount <= 1 + 1e-12)
+    assert(Math.abs(amount - (10 * t ** 3 - 15 * t ** 4 + 6 * t ** 5)) < 1e-12)
+    last = amount
+  }
 }
 for (const sign of [-1, 1]) {
   const pole = orbit(resetPose, 0.72, sign * Math.PI)
@@ -83,7 +142,7 @@ for (const sign of [-1, 1]) {
   const leave = orbit(q, 0, -sign * 0.03)
   assert(Math.abs(rotate(leave, [0, 1, 0])[2] - sign * Math.cos(0.03)) < 1e-9)
 }
-console.log('Home proportions 1:2, 1:3, 1.12 and upright orbit checked')
+console.log('Home proportions, six signed face ratios, continuous elevation and upright orbit checked')
 
 // Measure the two actual square faces and their four connectors in model
 // units. No per-frame normalization can preserve these absolute lengths.
@@ -517,7 +576,13 @@ for (const chart of Object.values(charts))
     for (const angle of [0, 0.8, Math.PI / 2, 2.1, Math.PI]) {
       const frame = projectSpace(angle, 1, pose, undefined, -1, chart)
       const solid = surfaces(chart, new Map(frame.map((p) => [p.op, p])))
-      const k = lens() * (1 - rotate(pose, [0, 1, 0])[2] ** 2)
+      // Sample the affine divisor one unit along the viewing ray.
+      // Its drop gives the inverse distance to the eye, even at a pole.
+      const towardEye = rotate(
+        pose.map((v, i) => (i ? -v : v)),
+        [0, 0, 1],
+      )
+      const k = 1 - projectCamera(pose)(towardEye).divisor
       for (const { normal, points, visible } of solid.faces) {
         const offset = normal.reduce((s, n, i) => s + n * points[0].view[i], 0)
         assert.equal(visible, normal[2] - k * offset > 1e-9)

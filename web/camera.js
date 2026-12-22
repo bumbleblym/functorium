@@ -43,15 +43,20 @@ const home = composition(1 / 2, 1 / 3, defaults.perspective / 100)
 export const resetPose = orbitPose(home.yaw, home.elevation)
 export const lens = (percent = defaults.perspective) => percent / (200 + percent) / home.reach
 
-// A shifted, level lens. Remove the world vertical from the depth
-// denominator. Its strength goes smoothly to zero at the poles.
+// Blend the level lens into full perspective above the home elevation.
+// The quintic has zero first and second derivatives at both limits.
+// Use the vertical component of the viewing direction, independent of roll.
+const homeRise = Math.abs(rotate(resetPose, [0, 1, 0])[2])
 export function projectCamera(pose, percent) {
-  const up = rotate(pose, [0, 1, 0])[2],
-    k = lens(percent)
+  const up = rotate(pose, [0, 1, 0])[2]
+  const t = clamp((Math.abs(up) - homeRise) / (1 - homeRise), 0, 1)
+  const blend = t ** 3 * (10 - 15 * t + 6 * t * t)
+  const correction = (1 - blend) * up
+  const k = lens(percent)
   return (world) => {
     const view = rotate(pose, world)
     const [x, y, depth] = view
-    const divisor = 1 - k * (depth - up * world[1])
+    const divisor = 1 - k * (depth - correction * world[1])
     return { x: x / divisor / Math.sqrt(3), y: -y / divisor / Math.sqrt(3), depth, divisor, view }
   }
 }

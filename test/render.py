@@ -54,6 +54,31 @@ def check_wires(page, projection, expected):
     print(projection, expected, "edges painted")
 
 
+def check_poles(page):
+    """Measure the actual foreground and rear squares before and after eversion."""
+    drawing = page.locator('#drawing')
+    radius = drawing.get_attribute('data-radius')
+    for sign, layer in [(1,'Sum'), (-1,'Product')]:
+        page.locator(f'#gizmo button[data-dim="0"][data-sign="{sign}"]').evaluate('b => b.click()')
+        pose = drawing.get_attribute('data-pose')
+        page.emulate_media(reduced_motion="no-preference")
+        page.locator(f'[data-axis="3"][data-value="{layer}"]').click()
+        page.locator('#drawing:not(.moving)').wait_for()
+        assert drawing.get_attribute('data-pose') == pose and drawing.get_attribute('data-radius') == radius
+        widths = page.locator(f'#skeleton circle[data-layer="{layer}"]').evaluate_all("""
+          dots => [1,-1].map(side => {
+            const xs = dots.filter(d => side * Number(d.style.getPropertyValue('--depth')) > 0)
+                           .map(d => d.cx.baseVal.value)
+            return xs.length === 4 ? Math.max(...xs) - Math.min(...xs) : 0
+          })
+        """)
+        assert widths[0] > widths[1] > 0, (sign,layer,widths)
+        page.emulate_media(reduced_motion="reduce")
+        page.locator('.current .dial').click()
+    page.locator('#cameraReset').click()
+    print("Polar perspective and eversion in both coordinate systems passed")
+
+
 def check_nested(page):
     tensor = lambda name: page.locator(f'#selectors [data-axis="3"][data-value="{name}"]')
     active = page.locator("#vertices .chosen")
@@ -516,6 +541,7 @@ def run(engine, url):
     page.locator("#vertices .chosen").wait_for()
     page.evaluate("document.fonts.ready")
     check_wires(page, "cube", 12)
+    check_poles(page)
     check_wires(page, "nested", 32)
     check_nested(page)
     check_transparent_layers(page)
