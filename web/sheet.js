@@ -2,7 +2,7 @@ import { expressions } from './formula.js'
 
 // One non-modal surface. Its reserved grid track never changes height.
 // The camera and coordinate controls remain operable outside the sheet.
-export function setupSheet(prefs, reduced, endSample) {
+export function setupSheet(prefs, reduced, endSample, setBoundary) {
   const $ = (id) => document.getElementById(id)
   const root = $('operations'),
     space = $('space'),
@@ -32,8 +32,32 @@ export function setupSheet(prefs, reduced, endSample) {
     drag
   const focus = (el) => el?.focus({ preventScroll: true })
   function motion() {
-    root.style.setProperty('--duration', reduced.matches ? '0ms' : 150 / prefs.speed + 'ms')
+    sheet.style.setProperty('--duration', reduced.matches ? '0ms' : 150 / prefs.speed + 'ms')
   }
+  // Only the sheet animates --opening. Follow its native easing and
+  // reversal without invalidating styles on the whole diagram each frame.
+  let stageHalf, previewStop, boundaryFrame
+  function boundaryAt(opening) {
+    const overlap = opening - previewStop
+    setBoundary(stacked && overlap > 0 ? stageHalf - overlap : Infinity)
+  }
+  function syncBoundary() {
+    cancelAnimationFrame(boundaryFrame)
+    if (!stacked) return setBoundary(Infinity)
+    if (stageHalf == null) return
+    if (drag?.active) return boundaryAt(drag.stops[0] - drag.offset)
+    const transition = sheet.getAnimations().find(a => a.transitionProperty === '--opening')
+    if (!transition) return boundaryAt(Number(getComputedStyle(sheet).getPropertyValue('--opening')))
+    const { effect } = transition
+    const [start, end] = effect.getKeyframes().map(k => Number(k['--opening']))
+    function followSnap() {
+      const t = effect.getComputedTiming().progress ?? 1
+      boundaryAt(start + (end - start) * t)
+      if (t < 1) boundaryFrame = requestAnimationFrame(followSnap)
+    }
+    followSnap()
+  }
+
   let indexHeight
   function scrollBounds() {
     if (panel.hidden) return
@@ -42,7 +66,10 @@ export function setupSheet(prefs, reduced, endSample) {
       // Only the index hugs its contents. Inputs keep a fixed preview
       // height, even as an edit adds a reset action or reveals a hint.
       indexHeight = height + bar.offsetHeight + 1
-      root.style.setProperty('--index-stop', height)
+      if (sheet.style.getPropertyValue('--index-stop') !== String(height)) {
+        sheet.style.setProperty('--index-stop', height)
+        syncBoundary()
+      }
     }
     sheet.classList.toggle('moreAbove', panel.scrollTop > 0.5)
     sheet.classList.toggle('moreBelow', panel.scrollHeight - height - panel.scrollTop > 0.5)
@@ -105,7 +132,7 @@ export function setupSheet(prefs, reduced, endSample) {
     }
     drag = null
     sheet.classList.remove('dragging')
-    root.style.removeProperty('--opening')
+    sheet.style.removeProperty('--opening')
     const operation = panel.hidden && !$('derived').hidden
     if (operation && value) folded = false
     const rest = operation && roomForSummary && !folded ? 1 : 0
@@ -127,6 +154,7 @@ export function setupSheet(prefs, reduced, endSample) {
     handle.setAttribute('aria-expanded', level > 0)
     inspector.inert = compact && (!level || !panel.hidden)
     motion()
+    syncBoundary()
   }
   function settings(show, resizing = false) {
     const returning = !compact && !panel.hidden && !show
@@ -216,7 +244,7 @@ export function setupSheet(prefs, reduced, endSample) {
     const height = root.getBoundingClientRect().height
     if (!height) return
     layout(root.clientWidth, height)
-    if (!compact) return
+    if (!compact) return syncBoundary()
     // Share the actual grid centre, including container-query gaps, with
     // the equation. The selector tracks never move with the sheet.
     const [left, right] = [...$('selectors').querySelectorAll('.tensors .choice')].map(
@@ -236,10 +264,14 @@ export function setupSheet(prefs, reduced, endSample) {
     sheet.style.setProperty('--preview', preview + 'px')
     const collapsed = bar.offsetHeight + 1
     // Pixel distances keep integer stops exact even on short landscapes.
-    root.style.setProperty('--preview-stop', preview - collapsed)
+    previewStop = preview - collapsed
+    sheet.style.setProperty('--preview-stop', previewStop)
     sheet.style.setProperty('--overlap-stop', available - collapsed)
-    root.style.setProperty('--half-stop', height / 2 - collapsed)
-    root.style.setProperty('--full-stop', height - collapsed)
+    sheet.style.setProperty('--half-stop', height / 2 - collapsed)
+    sheet.style.setProperty('--full-stop', height - collapsed)
+    // In stacked layouts the preview meets the bottom of the stage.
+    stageHalf = (height - preview) / 2
+    syncBoundary()
     if (fits !== roomForSummary) {
       roomForSummary = fits
       folded = false
@@ -352,6 +384,7 @@ export function setupSheet(prefs, reduced, endSample) {
   function follow(y, time) {
     const d = drag
     if (!d.active && Math.abs(y - d.y) < 4) return
+    if (!d.active) cancelAnimationFrame(boundaryFrame)
     d.active = true
     const dt = time - d.time
     if (dt > 0) d.velocity = 0.3 * d.velocity + (0.7 * (y - d.last)) / dt
@@ -359,7 +392,9 @@ export function setupSheet(prefs, reduced, endSample) {
     d.time = time
     d.offset = Math.max(0, Math.min(d.stops[0], d.start + y - d.y))
     sheet.classList.add('dragging')
-    root.style.setProperty('--opening', d.stops[0] - d.offset)
+    const opening = d.stops[0] - d.offset
+    sheet.style.setProperty('--opening', opening)
+    boundaryAt(opening)
   }
   function end(time, cancelled) {
     const d = drag

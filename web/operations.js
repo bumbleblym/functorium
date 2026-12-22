@@ -87,7 +87,7 @@ export function setupOperations(update, icon, highlight, openModal) {
     else paint()
   }
   const space = $('space')
-  const sheet = setupSheet(prefs, reduced, endSample)
+  const sheet = setupSheet(prefs, reduced, endSample, setBoundary)
   let selectionSource
   new MutationObserver(() => {
     appearanceChanged()
@@ -796,6 +796,24 @@ export function setupOperations(update, icon, highlight, openModal) {
     paintLayer(cache, backdropState, moved)
   }
 
+  // Both sets of projected boxes use the stage centre as their origin.
+  // Update only labels entering or leaving the moving clearance band.
+  let sheetTop = Infinity
+  function shadeBoundary(label, box) {
+    const ink = smoothstep(1.75, 6.75, sheetTop - box.y - box.height / 2)
+    if ((label.sheetInk ?? 1) === ink) return
+    label.sheetInk = ink
+    label.style.setProperty('--sheet-ink', ink)
+    label.classList.toggle('sheetCovered', !ink)
+  }
+  function setBoundary(top) {
+    if (sheetTop === top) return
+    sheetTop = top
+    if (!cache?.names) return
+    for (const { label, box } of camera.tips) if (box) shadeBoundary(label, box)
+    for (const name of cache.names.values()) shadeBoundary(name.button, name)
+  }
+
   // A layer transfer changes contrast but no coordinates, splits or depth planes.
   function paintLayer(
     { projected, names, solid, order },
@@ -806,14 +824,9 @@ export function setupOperations(update, icon, highlight, openModal) {
       v.emphasis = holding ? 1 : 1 - nested * (v.op.codomain.tensor === 'Product' ? sumShare : 1 - sumShare)
     }
     const coatings = paintFaces(polygons, solid.faces, prefs, sumShare, nested, light, changed, canvas)
-    const { width, height, stacked } = viewport
+    const { width, height } = viewport
     function paintLabel(label, box) {
-      // The compass and operation boxes already share the stage origin.
-      const bottom = box.y + box.height / 2
-      if (stacked && bottom !== label.bottom) {
-        label.bottom = bottom
-        label.style.setProperty('--label-bottom', bottom)
-      }
+      shadeBoundary(label, box)
       paintHalo(label, box, coatings, width, height)
     }
     for (const { label, box } of camera.tips)

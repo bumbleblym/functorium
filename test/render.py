@@ -1218,10 +1218,11 @@ def check_sheet_clearance(browser, url):
     def midway(button, fraction):
         page.evaluate("""([button,fraction])=>{
           document.getElementById(button).click()
-          const [a]=document.querySelector('#operations').getAnimations()
+          const [a]=document.querySelector('#sheet').getAnimations()
           a.pause()
           a.currentTime=a.effect.getTiming().duration*fraction
         }""", [button,fraction])
+        page.evaluate('new Promise(r=>requestAnimationFrame(r))')
         return sample()
     rest=sample()
     opening=midway('viewToggle',.8)
@@ -1430,6 +1431,8 @@ def check_setting_samples(browser, url):
             page.locator('#viewBack').tap()
         else:
             group('Sum codomain')
+            # Desktop disclosures close before the queued toggle ends the preview.
+            page.locator('#previewSum[aria-pressed=false]').wait_for(state='attached')
         assert set(active())=={'Product'} and state()==before
         if w<1000:
             page.locator('#sheetHandle').press('ArrowUp')
@@ -1717,7 +1720,7 @@ def check_title(browser,url):
     def midway(button):
         page.evaluate("""button=>{
           document.getElementById(button).click()
-          for (const a of document.querySelector('#operations').getAnimations()) {
+          for (const a of document.querySelector('#sheet').getAnimations()) {
             a.pause()
             a.currentTime=a.effect.getTiming().duration*.4
           }
