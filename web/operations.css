@@ -544,6 +544,16 @@ body:has(#operations:not([hidden])) .brand {font-size:var(--op-lg);font-weight:5
 .compact:not([data-sheet=collapsed]) #sheet,.compact #sheet.dragging {
   border-radius:12px 12px 0 0;box-shadow:var(--shadow)
 }
+/* The landscape summary shares the panel surface until it crosses the
+   selector gutter. Use the live stop during a drag or interrupted snap. */
+.compact:not(.stacked) #sheet.operation {
+  --lift:clamp(0,(var(--opening) - var(--overlap-stop)) / 48,1);
+  --shade:light-dark(#23244818,#0005);
+  border-top-color:color-mix(in srgb,var(--border) calc(100% * var(--lift)),var(--subtle));
+  border-radius:calc(12px * var(--lift)) calc(12px * var(--lift)) 0 0;
+  box-shadow:0 calc(10px * var(--lift)) calc(42px * var(--lift))
+    color-mix(in srgb,var(--shade) calc(100% * var(--lift)),transparent)
+}
 .compact #sheet.dragging {transition:none}
 .compact[data-sheet=collapsed] #sheetClose,#sheet.settings :is(#inspector,#sheetClose) {display:none}
 .compact #viewPanel header {display:none}

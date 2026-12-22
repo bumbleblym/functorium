@@ -1058,6 +1058,19 @@ def check_sheet(page):
         page.mouse.move(x,y)
         page.mouse.down()
         surface = page.locator("#sheet").bounding_box()
+        if resting == "preview":
+            gap = surface['y'] - page.locator('#selectors').evaluate('el=>el.getBoundingClientRect().bottom')
+            samples = []
+            for travel in (0, gap+12, gap+28, gap+60, gap+12, 0):
+                page.mouse.move(x,y-travel)
+                samples.append(page.locator('#sheet').evaluate("""el=>{
+                  const css=getComputedStyle(el)
+                  const arrow=el.querySelector('#formulaArrow').getBoundingClientRect()
+                  return [parseFloat(css.borderTopLeftRadius),css.boxShadow,arrow.top-el.getBoundingClientRect().top]
+                }"""))
+            assert 0==samples[0][0]<samples[1][0]<samples[2][0]<samples[3][0], samples
+            assert len({s[1] for s in samples})==4 and samples[:2]==samples[5:3:-1], samples
+            assert all(abs(s[2]-samples[0][2])<.1 for s in samples) and geometry()==before
         page.mouse.move(x, y+56,steps=6)
         moved = page.locator("#sheet").bounding_box()
         assert moved["height"] == surface["height"] and abs(moved["y"] - surface["y"] - 56)<2
