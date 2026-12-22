@@ -13,6 +13,8 @@ export function setupSheet(prefs, reduced) {
     close = $('viewClose')
   const toolbar = panel.parentNode,
     heading = close.parentNode
+  const groups = [...$('viewGroups').children], back = $('viewBack')
+  let group, savedGroups, listPosition = 0
   let compact,
     stacked,
     level = 0,
@@ -25,16 +27,54 @@ export function setupSheet(prefs, reduced) {
   function motion() {
     sheet.style.setProperty('--duration', reduced.matches ? '0ms' : 150 / prefs.speed + 'ms')
   }
+  // The compact index, single-group preview and full editor all use
+  // the same inputs. Preserve desktop disclosure state across resizes.
+  function editor() {
+    const adjusting = group && level === 1
+    sheet.classList.toggle('adjusting', !!adjusting)
+    back.hidden = !adjusting
+    caption.textContent = adjusting ? group.querySelector('summary').textContent : 'View settings'
+    for (const section of groups) {
+      section.classList.toggle('activeGroup', section === group)
+      section.open = level === 1 ? section === group : section === group || savedGroups.includes(section)
+    }
+    if (adjusting) {
+      $('viewImport').hidden = true
+      $('viewStatus').textContent = ''
+      panel.scrollTop = 0
+    } else if (level === 2 && group) {
+      panel.scrollTop = group.offsetTop - panel.offsetTop
+    } else if (level === 1) panel.scrollTop = listPosition
+  }
+  $('viewGroups').addEventListener('click', e => {
+    const summary = e.target.closest('summary')
+    if (!summary || !compact || level !== 1) return
+    e.preventDefault()
+    listPosition = panel.scrollTop
+    group = summary.parentElement
+    snap(1)
+    focus(handle)
+  })
+  back.onclick = () => {
+    const previous = group.querySelector('summary')
+    group = null
+    snap(1)
+    focus(previous)
+  }
   function snap(value) {
     drag = null
     sheet.classList.remove('dragging')
     sheet.style.removeProperty('--opening')
     level = compact ? value : 0
     const operation = panel.hidden && !$('derived').hidden
+    if (compact && !panel.hidden) editor()
     sheet.classList.toggle('operation', operation)
-    root.dataset.sheet = ['collapsed', operation ? 'preview' : 'half', 'expanded'][level]
-    $('square').inert = compact && operation && level > 0 && (stacked || level === 2)
+    const previewing = operation || !!group
+    root.dataset.sheet = ['collapsed', previewing ? 'preview' : 'half', 'expanded'][level]
+    $('square').inert = compact && (operation || !panel.hidden) && level > 0 && (stacked || level === 2)
     if (operation && level) handle.setAttribute('aria-label', level === 1 ? 'Expand details' : 'Show preview')
+    else if (!panel.hidden && group && level === 1)
+      handle.setAttribute('aria-label', caption.textContent + ', expand all view settings')
     else handle.removeAttribute('aria-label')
     if (operation && !level) handle.setAttribute('aria-describedby', 'equation')
     else handle.removeAttribute('aria-describedby')
@@ -52,9 +92,20 @@ export function setupSheet(prefs, reduced) {
     caption.textContent = show && compact ? 'View settings' : title
     handle.setAttribute('aria-controls', show ? 'viewPanel' : 'inspector')
     if (compact && show) {
+      savedGroups = groups.filter(section => section.open)
+      listPosition = 0
       bar.append(close)
       panel.scrollTop = 0
-    } else if (close.parentNode !== heading) heading.append(close)
+    } else if (close.parentNode !== heading) {
+      heading.append(close)
+      group = null
+      back.hidden = true
+      sheet.classList.remove('adjusting')
+      for (const section of groups) {
+        section.open = savedGroups.includes(section)
+        section.classList.remove('activeGroup')
+      }
+    }
   }
   function dismiss(restore = true) {
     pending = null
@@ -194,7 +245,7 @@ export function setupSheet(prefs, reduced) {
     cancel()
     const height = sheet.offsetHeight
     const start = sheet.getBoundingClientRect().top - root.getBoundingClientRect().top
-    const middle = sheet.classList.contains('operation') ? height - preview : height / 2
+    const middle = group || sheet.classList.contains('operation') ? height - preview : height / 2
     const stops = [height - bar.offsetHeight - 1, middle, 0]
     drag = { id, y, time, start, stops, velocity: 0, last: y, offset: start, active: false }
   }

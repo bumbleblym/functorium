@@ -232,8 +232,11 @@ registered property drives translation and interpolation of the native
 heading and formula through drags and interrupted snaps. The selector
 grid supplies the collapsed arrow position on resize. While the inspector
 is inert the handle refers to the equation as its accessible description.
-Only downward gestures at
-the scroll boundary transfer to the sheet. Controls retain their gestures.
+Only downward gestures at the scroll boundary transfer to the sheet.
+Controls retain their gestures. The compact settings index opens a single
+group at the same preview stop, with its own scroll area. The full editor
+and preview share native inputs. The sheet restores desktop disclosure
+state when it returns the panel to the toolbar.
 A direct diagram activation can request opening after the last wave and
 turn. A newer selection or camera input cancels that request.
 

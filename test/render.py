@@ -964,6 +964,64 @@ def check_sheet(page):
     print("Latest selection and camera cancellation passed")
 
 
+def check_adjustments(browser, url):
+    page = browser.new_page(has_touch=True, reduced_motion="reduce")
+    page.goto(url)
+    page.locator('#vertices .chosen').wait_for()
+    def snapshot():
+        return page.evaluate("""() => {
+          const $=s=>document.querySelector(s), rect=s=>$(s).getBoundingClientRect()
+          const drawing=$('#drawing')
+          return [rect('#space'),rect('#gizmo'),drawing.dataset.pose,drawing.dataset.zoom,
+                  $('#vertices .chosen').dataset.point,location.hash]
+        }""")
+    def group(text):
+        return page.locator('#viewGroups summary').and_(page.get_by_text(text,exact=True))
+    panel=page.locator('#viewPanel')
+    for i,(w,h) in enumerate([(320,568),(402,681),(568,320),(756,352)]):
+        page.set_viewport_size(dict(width=w,height=h))
+        page.emulate_media(color_scheme='dark' if i%2 else 'light')
+        page.locator('#operations.compact').wait_for()
+        page.locator('[data-projection=nested]' if i%2 else '[data-projection=cube]').tap()
+        page.locator('#drawing').press('ArrowRight')
+        page.evaluate('new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))')
+        before=snapshot()
+        page.locator('#viewToggle').tap()
+        group('Appearance').tap()
+        assert page.locator('#operations').get_attribute('data-sheet')=='preview'
+        stage=before[0]
+        sheet=page.locator('#sheet').bounding_box()
+        assert (abs(sheet['y']-stage['bottom'])<.5 if w<h else sheet['x']>=stage['right']-.5)
+        assert page.locator('#viewGroups details:visible').count()==1
+        slider=page.locator('#view-faceOpacity')
+        b=slider.bounding_box()
+        assert b['height']>=40 and b['y']+b['height']<=h
+        old=slider.input_value()
+        page.touchscreen.tap(b['x']+b['width']*(.32 if int(old)>50 else .72),b['y']+7)
+        assert slider.input_value()!=old and snapshot()==before
+        assert page.evaluate("""()=> {
+          const value=+document.querySelector('#view-faceOpacity').value
+          return JSON.parse(localStorage['functorium.view.v1']).settings.faceOpacity===value &&
+            [...document.querySelectorAll('#skeleton polygon')].some(p=>
+              p.style.display!=='none' && Math.abs(+p.style.fillOpacity-value/100)<.001)
+        }""")
+        page.locator('#viewBack').tap()
+        assert group('Appearance').evaluate('el=>document.activeElement===el')
+        group('Motion and interaction').press('Enter')
+        assert panel.evaluate('el=>el.scrollHeight>el.clientHeight')
+        page.locator('#view-transitions').scroll_into_view_if_needed()
+        assert panel.evaluate('el=>el.scrollTop>0') and snapshot()==before
+        page.locator('#sheetHandle').press('ArrowUp')
+        assert page.locator('#operations').get_attribute('data-sheet')=='expanded'
+        assert page.locator('#viewRestore').is_visible()
+        page.locator('#sheetHandle').press('ArrowDown')
+        assert page.locator('#viewBack').is_visible() and snapshot()==before
+        page.keyboard.press('Escape')
+        assert page.evaluate("document.activeElement.id")== 'viewToggle'
+    page.close()
+    print("Single-group preview, live sliders, scrolling, expansion and return passed")
+
+
 def check_title(browser,url):
     page=browser.new_page(viewport=dict(width=402,height=681),reduced_motion='no-preference',color_scheme='dark')
     page.goto(url)
@@ -1898,6 +1956,7 @@ def run(engine, url, typography_only=False):
     check_transparent_layers(page)
     check_sheet(page)
     check_title(browser, url)
+    check_adjustments(browser, url)
     check_preview(page)
     check_formula(page)
     check_breakpoints(page)
