@@ -117,6 +117,13 @@ export function edgeClarity(a, b, radius) {
   return 1 - behind * (1 - angular * (1 - short))
 }
 
+// Nearest distance between two centred rectangles, including diagonals.
+export function clearance(a, b) {
+  const dx = Math.abs(a.x - b.x) - (a.width + b.width) / 2
+  const dy = Math.abs(a.y - b.y) - (a.height + b.height) / 2
+  return Math.sqrt(Math.max(0, dx) ** 2 + Math.max(0, dy) ** 2)
+}
+
 // Screen-centred text boxes including the glyph halo. A few shared
 // characters are enough to obscure a name, even on a long label.
 export function textCover(a, b) {

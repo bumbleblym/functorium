@@ -1,5 +1,5 @@
 import { defaults } from './preferences.js'
-import { atLeast, labelPosition, compassOpacity, compassClarity, smoothstep, textSize, textCover } from './labels.js'
+import { atLeast, labelPosition, compassOpacity, compassClarity, smoothstep, textSize, clearance } from './labels.js'
 
 // Unit quaternions in scalar-first order. Right-handed X right, Y up, Z toward the viewer.
 const normalize = (q) => {
@@ -257,10 +257,9 @@ export function setupCamera(drawing, frames, reduced, prefs, charts, compassChan
       let alpha = item.ink
       for (const name of names) {
         // Yield to readable cube names, then recover as the last ink fades.
-        if (name.visible) {
-          const overlap = textCover(item.box, name)
-          if (overlap) alpha *= 1 - overlap * smoothstep(0.05, 0.4, name.visible)
-        }
+        if (!alpha || name.visible <= 0.05) continue
+        const gap = clearance(item.box, name)
+        if (gap < 7) alpha *= 1 - (1 - smoothstep(1, 7, gap)) * smoothstep(0.05, 0.4, name.visible)
       }
       if (alpha === item.alpha) continue
       item.alpha = alpha

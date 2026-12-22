@@ -398,8 +398,10 @@ def check_compass(page):
                 if (Math.min(x,y,canvas.width-x,canvas.height-y)<d.r.baseVal.value)
                   throw Error('clipped dot '+d.dataset.point)
               }
+              const readable = []
               for (const b of drawing.querySelectorAll('#vertices button:not([hidden])')) {
                 const r = box(b)
+                if (+getComputedStyle(b).opacity >= .4) readable.push(r)
                 if (Math.min(r.left-canvas.left,canvas.right-r.right,r.top-canvas.top,canvas.bottom-r.bottom)<1)
                   throw Error('clipped operation '+b.textContent)
                 if (widgets.some(t => t.bottom>r.top && t.left<r.right && t.right>r.left))
@@ -407,6 +409,9 @@ def check_compass(page):
               }
               for (const b of tips) {
                 const r = box(b.lastElementChild)
+                if (+getComputedStyle(b.lastElementChild).opacity>.01 && readable.some(t =>
+                    r.left<t.right && r.right>t.left && r.top<t.bottom && r.bottom>t.top))
+                  throw Error('compass touches operation '+b.title)
                 const tip=box(b.firstElementChild), tx=tip.left+tip.width/2, ty=tip.top+tip.height/2
                 if (tx<x-8 && Math.abs(ty-y)<.1 && r.right>tx-1.8)
                   throw Error('arm overlaps '+b.title)
@@ -1817,6 +1822,10 @@ def check_partial_overlap(page):
     page.locator('#vertices .chosen').wait_for()
     page.locator('.current .dial').click()
     page.locator('[data-axis="3"][data-value=Sum]').click()
+    # Isolate this pair. At narrow widths a second name can enter the
+    # clearance zone just as SumApply fades, keeping the compass dim.
+    labels = page.locator('#view-labels')
+    labels.select_option('Selected', force=True)
     for w,h in [(402,681),(375,667),(320,568)]:
         page.set_viewport_size(dict(width=w,height=h))
         page.locator('#drawing').press('Home')
@@ -1844,6 +1853,7 @@ def check_partial_overlap(page):
         # Recover gradually, then retrace the fade on reversal.
         assert low<samples[2][1]<samples[3][1] and samples[3][1]>.65,(w,h,samples)
         assert abs(samples[4][1]-low)<.01,(w,h,samples)
+    labels.select_option('All', force=True)
 
 
 def check_overlaps(page):
