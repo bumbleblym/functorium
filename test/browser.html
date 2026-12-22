@@ -375,6 +375,22 @@
     )
     setView('bridgeOpacity', 28)
     setView('bridges', 'Hidden')
+    setView('inactive', 0)
+    for (const dot of all('#skeleton circle[data-layer="Sum"]')) {
+      const rect = box(dot)
+      const name = $('#vertices [data-point="' + dot.dataset.point + '"]')
+      check(style(dot).pointerEvents === 'none' && style(dot).opacity === '0' &&
+        !doc.elementsFromPoint(rect.x+rect.width/2,rect.y+rect.height/2).includes(dot) &&
+        style(name).pointerEvents === 'none' && name.tabIndex === 0,
+        'Zero-opacity layer is keyboard reachable and cannot intercept taps')
+    }
+    const concealed = $('#vertices [data-layer="Sum"]')
+    concealed.focus({preventScroll:true})
+    check(doc.activeElement === concealed && +style(concealed).opacity > 0,
+      'Focus can inspect an invisible layer')
+    concealed.blur()
+    setView('inactive', 20)
+    check(style(innerDot).pointerEvents === 'all', 'Opacity restores native hits')
     setView('vertexStyle', 'By codomain')
     check(outerDot.cx.baseVal.value === outerX && innerDot.cx.baseVal.value !== innerX, 'Resize inner only')
     check(wires().filter((el) => style(el).display !== 'none').length === 24, 'Hide only connectors')

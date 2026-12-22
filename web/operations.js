@@ -225,7 +225,7 @@ export function setupOperations(update, icon, highlight, openModal) {
   // Dot strokes and label padding can overlap on the inner cube. Use the
   // closest projected centre through the entire shared hit area, regardless
   // of SVG paint order. Coincident vertices retain separate text controls.
-  let pickable = []
+  const pickable = []
   function nearest(event, fallback) {
     const { left, top } = viewport
     const x = event.clientX - left,
@@ -573,7 +573,6 @@ export function setupOperations(update, icon, highlight, openModal) {
         button.style.setProperty('--visibility', (reveal ? 1 : ink) * clarity)
       }
     }
-    pickable = []
     for (const p of markers.values()) {
       const { op, px, py, width, height, depth, opacity, scale } = p
       const { button, dot, cutout } = marks.get(op)
@@ -617,7 +616,6 @@ export function setupOperations(update, icon, highlight, openModal) {
         p.exposed = exposed
         dot.style.setProperty('--present', exposed * opacity)
         dot.style.setProperty('--depth', depth / scale)
-        dot.style.pointerEvents = exposed > 0 && opacity >= 0.5 ? 'all' : 'none'
       }
       if (selected) dot.style.setProperty('--fade', fade)
       const radius = prefs.radius + (selected || counterpart ? 1.25 * fade : 0)
@@ -634,7 +632,6 @@ export function setupOperations(update, icon, highlight, openModal) {
       }
       if (hollow || cutout.hasAttribute('r'))
         cutout.setAttribute('r', hollow ? Math.max(0.5, radius - 1.25) : 0)
-      if (p.exposed > 0 && opacity >= 0.5) pickable.push(p)
       dot.classList.toggle('selected', selected)
     }
     // Visibility is a property of the physical edge. Changes in focus
@@ -664,11 +661,18 @@ export function setupOperations(update, icon, highlight, openModal) {
       v.emphasis = holding ? 1 : 1 - nested * (v.op.codomain.tensor === 'Product' ? sumShare : 1 - sumShare)
     }
     paintFaces(polygons, solid.faces, prefs, sumShare, nested, light, changed, canvas)
+    pickable.length = 0
     for (const name of names.values()) {
       const { p, dot, cutout, z, prominent } = name
       const emphasis = projected.get(p.op).emphasis
       name.ink = p.opacity * emphasis * (prominent ? 1 : vertexOpacity(z, rearInk))
-      dot.style.opacity = p.exposed * p.opacity * layerOpacity(emphasis, prefs)
+      // A layer can become invisible without any change of coordinates.
+      // Native SVG hits and the nearest-centre tie breaker must agree.
+      const alpha = p.exposed * p.opacity * layerOpacity(emphasis, prefs)
+      const target = alpha > 0 && p.opacity >= 0.5
+      if (target) pickable.push(p)
+      dot.style.pointerEvents = target ? 'all' : 'none'
+      dot.style.opacity = alpha
       if (prefs.vertexStyle !== 'Filled') {
         cutout.style.fill = canvas
         cutout.style.opacity = dot.style.opacity
