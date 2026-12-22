@@ -1,6 +1,6 @@
 # Functorium architecture
 
-[Run and build](README.md) · [Design rules](DESIGN.md)
+[Run and build](README.md) · [Design rules](DESIGN.md) · [Testing](TESTING.md)
 
 ## Data flow and ownership
 
@@ -323,20 +323,15 @@ source and output digests before rebuilding. [Nix](flake.nix) filters
 Cabal inputs and caches the exported data separately from the frontend.
 For local build commands see the [README](README.md).
 
-Install browser-only dependencies in a virtual environment and run
-
-```sh
-python -m pip install -r test/requirements.txt
-python -m playwright install chromium firefox webkit
-python -B test/render.py
-```
-
-Append an engine name to [render.py](test/render.py) for a targeted run.
-The suite checks actual wire pixels, routes, gestures and responsive
-geometry. [pacing.py](test/pacing.py) compares frame intervals at native
-and throttled speed on the same host. Those timings are diagnostic.
+[Testing](TESTING.md) covers local commands and regression design.
+The Playwright runner owns one browser per engine and isolates groups
+in fresh contexts. The coordinate matrix uses a new document per size
+and projection to keep URL writes within WebKit's history limit.
 
 [CI](.github/workflows/ci.yml) tests the Linux x64 Pages archive in
 parallel browsers before serialised deployment. It checks main again
 immediately before publishing. ARM Linux and both macOS builds run
 independently. Apple Silicon also checks installed Chrome typography.
+The Nix package records the clean source revision in `revision.txt` and
+uses `local` for unversioned sources. Check the publish step and the
+served revision separately from the overall workflow result.

@@ -1,10 +1,15 @@
-"""Playwright regression checks against dist/. See ARCHITECTURE.md."""
+"""Playwright regression checks against dist/. See TESTING.md."""
 from argparse import ArgumentParser
 from contextlib import contextmanager
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from io import BytesIO
+import faulthandler
+from inspect import signature
 import os
+from time import monotonic
+
+from browser import viewport
 from threading import Thread
 
 from PIL import Image, ImageChops
@@ -1811,7 +1816,11 @@ def check_preview(page):
             result=page.evaluate("""async()=>{
               const $=s=>document.querySelector(s)
               const bounds=s=>$(s).getBoundingClientRect()
-              const frame=()=>new Promise(requestAnimationFrame)
+              const deadline = performance.now() + 10000
+              const frame = () => {
+                if (performance.now() > deadline) throw Error('Summary motion did not settle')
+                return new Promise(requestAnimationFrame)
+              }
               const set=(key,value)=>{
                 const input=$('#view-'+key)
                 input.value=value
@@ -1936,7 +1945,11 @@ def check_formula(page):
     result = page.evaluate("""async()=>{
       const $=s=>document.querySelector(s)
       const choose=name=>[...document.querySelectorAll('#vertices button')].find(b=>b.textContent===name).click()
-      const tick=()=>new Promise(requestAnimationFrame)
+      const deadline = performance.now() + 15000
+      const tick = () => {
+        if (performance.now() > deadline) throw Error('Formula motion did not settle')
+        return new Promise(requestAnimationFrame)
+      }
       const pos=()=>JSON.stringify($('#formulaArrow').getBoundingClientRect())
       const arrow=pos()
       const [a,b]=document.querySelectorAll('#formulaMotion .expression')
@@ -2568,184 +2581,237 @@ def check_slide(page):
     print("Flat slide, stationary tracks, heading fades, wheel and repeated gestures passed")
 
 
-def check_coordinates(browser, url):
-    """Visit all 16 states with single-bit moves, in both coordinate systems."""
-    for width, height in [(320, 568), (568, 320), (402, 681), (390, 760), (844, 390), (1440, 900)]:
-        for projection in ["cube", "nested"]:
-            # Fresh documents keep the exhaustive, unpaced matrix below
-            # WebKit's history write limit. No mocking of shared routes.
-            page = browser.new_page(viewport=dict(width=width,height=height), reduced_motion="reduce")
-            errors = []
-            page.on("pageerror", lambda error: errors.append(str(error)))
-            page.goto(url)
-            page.locator("#vertices .chosen").wait_for()
-            page.evaluate("document.fonts.ready")
-            page.locator(f'[data-projection={projection}]').click()
-            for chart in ["operational","categorical"]:
-                if page.locator("#chartPicker").get_attribute("data-system") != chart:
-                    page.locator(".current .dial").click()
-                for theme in range(2):
-                    page.locator("#theme").click()
-                    result = page.evaluate("""() => {
-                      const $ = s => document.querySelector(s)
-                      const all = s => [...document.querySelectorAll(s)]
-                      const box = el => el.getBoundingClientRect()
-                      const value = n => $('#selectors [data-axis="'+n+'"][aria-pressed=true]').dataset.value
-                      const layout = () => JSON.stringify(all('#projectionPicker,.current .choice,.tensors .choice,#drawing,.binary svg').map(el=> {
-                        const b=box(el)
-                        return [b.x,b.y,b.width,b.height].map(x=>Math.round(x*100))
-                      }))
-                      const before = layout()
-                      const [dial,peek,tensor] = ['.current .dial','.dial.peek','.tensors .rowLabel'].map($)
-                      const center = el => box(el).top + box(el).height/2
-                      const level = (a,b) => Math.abs(center(a)-center(b)) <= 1
-                      const slide = $('#chartPicker')
-                      if (!level(dial,$('.current .choice')) || !level(tensor,$('.tensors .choice')) ||
-                          Math.abs(center(dial)-center(peek)-22)>1 || $('.readout') ||
-                          Math.abs(box(peek).height-22*.9)>.15) return 'row alignment'
-                      const anchor = box(tensor).left + box(tensor).width/2
-                      for (const el of [dial,peek,tensor]) {
-                        const icon = box(el.querySelector('svg')), word = box(el.querySelector('span'))
-                        if (Math.abs((icon.left+word.right)/2-anchor)>1 ||
-                            icon.left<box(el).left-1 || word.right>box(el).right+1)
-                          return 'row centre or clipping '+el.innerText
-                      }
-                      if (peek.parentElement === dial.parentElement || all('#chartPicker .dial').length !== 2 ||
-                          [dial,peek].some(el => (getComputedStyle(el.querySelector('.chartSuffix')).display !== 'none')
-                            !== (box(slide).width >= 330))) return 'responsive chart names'
-                      const preview = all('.peek').filter(el=> {
-                        const b=box(el)
-                        return b.width>0 && document.elementFromPoint(b.x+b.width/2,center(el))?.closest('.peek')===el
-                      })
-                      if (preview.length!==1 || preview[0]!==peek) return 'alternate preview'
-                      const seen = new Set()
-                      for (let i=0; i<16; ++i) {
-                        if (i) {
-                          const axis = Math.log2(i & -i)
-                          $('#selectors [data-axis="'+axis+'"][aria-pressed=false]').click()
-                        }
-                        const name = $('#vertices .chosen')
-                        seen.add(name.dataset.point)
-                        const [domain,codomain] = name.dataset.point.split('.').map(s=>s.split('-'))
-                        const category = $('.current').dataset.chart === 'categorical'
-                        const orientations = [domain[0],codomain[0]]
-                        const mapping = [domain[0]===codomain[0]?'covariant':'contravariant', codomain[0]==='id'?'lax':'oplax']
-                        const expected = [domain[1], ...(category ? orientations : mapping),codomain[1]]
-                        if ([0,1,2,3].some(n => value(n).toLowerCase()!==expected[n])) return 'selectors '+name.dataset.point
-                        const summary = innerWidth===844
-                        if (layout()!==before || $('#operations').dataset.sheet!==(summary?'preview':'collapsed')) return 'shift or sheet '+name.dataset.point
-                        if ($('#structureName').textContent!==name.textContent) return 'identity'
-                        if (summary) {
-                          if ($('#inspector').inert || $('#square').inert || box($('#meaning')).height===0 ||
-                              box($('#sheet')).top<box($('#selectors')).bottom ||
-                              $('#sheetHandle').hasAttribute('aria-description')) return 'landscape summary'
-                        } else if ($('#operations').classList.contains('compact')) {
-                          const [a,b]=all('.tensors .choice').map(box), arrow=box($('#formulaArrow'))
-                          const title=box($('#structureName')), eq=box($('#equation'))
-                          if (Math.abs(arrow.left+arrow.width/2-(a.right+b.left)/2)>1 ||
-                              Math.abs(title.left-box(tensor).left)>1 || title.right+3>eq.left ||
-                              eq.bottom>innerHeight || eq.right>innerWidth || eq.top<box($('#sheet')).top)
-                            return ['handle placement',name.textContent,title,eq,a,b,arrow]
-                          const sign=t=>t==='sum'?'+':'×'
-                          const terms=['F a '+sign(codomain[1])+' F b','F (a '+sign(domain[1])+' b)']
-                          if (mapping[1]==='oplax') terms.reverse()
-                          if ($('#equation').textContent!==terms.join(' → ') ||
-                              $('#sheetHandle').getAttribute('aria-description')!==terms.join(' → ') ||
-                              !$('#inspector').inert) return 'collapsed expression'
-                        }
-                        for (const b of all('#projectionPicker button,[data-axis]')) {
-                          const caption = b.querySelector('span')
-                          const active = b.getAttribute('aria-pressed')==='true'
-                          if (!b.title || b.title !== b.getAttribute('aria-label') || !b.querySelector('svg')) return 'icon '+b.outerHTML
-                          if (+getComputedStyle(caption).opacity !== Number(active)) return 'caption '+b.title
-                          const hit = (x,y) => document.elementFromPoint(x,y)?.closest('button')
-                          const label = box(caption), target = box(b), cy = target.y+target.height/2
-                          const icon = box(b.querySelector('svg'))
-                          if (hit(icon.x+icon.width/2,cy)!==b) return 'icon hit '+b.title
-                          if (!active && (target.width < 24 || target.height < 34 ||
-                              [target.left+1,target.right-1].some(x=>hit(x,cy)!==b)))
-                            return 'inactive hit '+b.title+' '+target.width
-                          if (active && (label.left < target.left+3 || label.right>target.right-3 ||
-                              [label.left+1,label.right-1,target.left+3,target.right-3].some(x=>hit(x,cy)!==b)))
-                            return 'caption hit or padding '+b.title+' '+[label.left-target.left,target.right-label.right]
-                          if (active && b.title==='Product' && target.right-label.right <
-                              Math.min(7, (box(b.parentNode).width-6-label.width)/2-24)-.5)
-                            return 'Product clearance '+(target.right-label.right)
-                          const group = b.parentNode, r = box(group)
-                          const [left,right] = [...group.querySelectorAll('svg')].map(box)
-                          if (Math.abs(box(caption).x+box(caption).width/2-r.x-r.width/2)>1 ||
-                              box(caption).x < left.right+1 || box(caption).right > right.x-1) return 'alignment '+b.title+' '+r.width
-                        }
-                      }
-                      if (document.documentElement.scrollHeight > innerHeight+1 || box($('#selectors')).bottom>innerHeight+1) return 'overflow'
-                      return seen.size
-                    }""")
-                    assert result == 16, (width, height, projection, chart, theme, result)
-            assert not errors, errors
-            page.close()
-    print("All 16 operations and formulas in both charts, projections and themes at six sizes passed")
+# Include both sides of the desktop variance column threshold.
+VIEWPORTS = [(320, 568), (568, 320), (402, 681), (390, 760), (844, 390),
+             (1361, 900), (1362, 900), (1440, 900)]
 
 
-def run(engine, url, typography_only=False):
-    browser = engine.launch(executable_path=os.getenv(engine.name.upper()))
-    print(engine.name, browser.version)
-    page = browser.new_page(viewport={"width": 1440, "height": 960}, has_touch=True, reduced_motion="reduce")
-    errors = []
-    page.on("pageerror", lambda error: errors.append(str(error)))
-    page.goto(url)
-    page.locator("#vertices .chosen").wait_for()
-    page.evaluate("document.fonts.ready")
-    check_typography(page)
-    if typography_only:
-        browser.close()
-        return
-    check_appearance(browser, url)
-    check_inspection(browser, url)
-    check_halos(browser, url)
-    check_orbit_feedback(browser, url)
-    check_axis_feedback(browser, url)
-    check_feedback(browser, url)
-    check_clearance(page)
+def check_coordinates(browser, url, width, height):
+    """Visit all 16 states in both coordinate systems, projections and themes."""
+    for projection in ["cube", "nested"]:
+        # Fresh documents keep the exhaustive, unpaced matrix below
+        # WebKit's history write limit. No mocking of shared routes.
+        page = browser.new_page(viewport=dict(width=width,height=height), reduced_motion="reduce")
+        errors = []
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        page.goto(url)
+        page.locator("#vertices .chosen").wait_for()
+        page.evaluate("document.fonts.ready")
+        page.locator(f'[data-projection={projection}]').click()
+        for chart in ["operational","categorical"]:
+            if page.locator("#chartPicker").get_attribute("data-system") != chart:
+                page.locator(".current .dial").click()
+            for theme in range(2):
+                page.locator("#theme").click()
+                result = page.evaluate("""() => {
+                  const $ = s => document.querySelector(s)
+                  const all = s => [...document.querySelectorAll(s)]
+                  const box = el => el.getBoundingClientRect()
+                  const value = n => $('#selectors [data-axis="'+n+'"][aria-pressed=true]').dataset.value
+                  const layout = () => JSON.stringify(all('#projectionPicker,.current .choice,.tensors .choice,#drawing,.binary svg').map(el=> {
+                    const b=box(el)
+                    return [b.x,b.y,b.width,b.height].map(x=>Math.round(x*100))
+                  }))
+                  const before = layout()
+                  const [dial,peek,tensor] = ['.current .dial','.dial.peek','.tensors .rowLabel'].map($)
+                  const center = el => box(el).top + box(el).height/2
+                  const level = (a,b) => Math.abs(center(a)-center(b)) <= 1
+                  const slide = $('#chartPicker')
+                  if (!level(dial,$('.current .choice')) || !level(tensor,$('.tensors .choice')) ||
+                      Math.abs(center(dial)-center(peek)-22)>1 || $('.readout') ||
+                      Math.abs(box(peek).height-22*.9)>.15) return 'row alignment'
+                  const anchor = box(tensor).left + box(tensor).width/2
+                  for (const el of [dial,peek,tensor]) {
+                    const icon = box(el.querySelector('svg')), word = box(el.querySelector('span'))
+                    if (Math.abs((icon.left+word.right)/2-anchor)>1 ||
+                        icon.left<box(el).left-1 || word.right>box(el).right+1)
+                      return 'row centre or clipping '+el.innerText
+                  }
+                  if (peek.parentElement === dial.parentElement || all('#chartPicker .dial').length !== 2 ||
+                      [dial,peek].some(el => (getComputedStyle(el.querySelector('.chartSuffix')).display !== 'none')
+                        !== (box(slide).width >= 330))) return 'responsive chart names'
+                  const preview = all('.peek').filter(el=> {
+                    const b=box(el)
+                    return b.width>0 && document.elementFromPoint(b.x+b.width/2,center(el))?.closest('.peek')===el
+                  })
+                  if (preview.length!==1 || preview[0]!==peek) return 'alternate preview'
+                  const seen = new Set()
+                  for (let i=0; i<16; ++i) {
+                    if (i) {
+                      const axis = Math.log2(i & -i)
+                      $('#selectors [data-axis="'+axis+'"][aria-pressed=false]').click()
+                    }
+                    const name = $('#vertices .chosen')
+                    seen.add(name.dataset.point)
+                    const [domain,codomain] = name.dataset.point.split('.').map(s=>s.split('-'))
+                    const category = $('.current').dataset.chart === 'categorical'
+                    const orientations = [domain[0],codomain[0]]
+                    const mapping = [domain[0]===codomain[0]?'covariant':'contravariant', codomain[0]==='id'?'lax':'oplax']
+                    const expected = [domain[1], ...(category ? orientations : mapping),codomain[1]]
+                    if ([0,1,2,3].some(n => value(n).toLowerCase()!==expected[n])) return 'selectors '+name.dataset.point
+                    const summary = innerWidth===844
+                    if (layout()!==before || $('#operations').dataset.sheet!==(summary?'preview':'collapsed')) return 'shift or sheet '+name.dataset.point
+                    if ($('#structureName').textContent!==name.textContent) return 'identity'
+                    if (summary) {
+                      if ($('#inspector').inert || $('#square').inert || box($('#meaning')).height===0 ||
+                          box($('#sheet')).top<box($('#selectors')).bottom ||
+                          $('#sheetHandle').hasAttribute('aria-description')) return 'landscape summary'
+                    } else if ($('#operations').classList.contains('compact')) {
+                      const [a,b]=all('.tensors .choice').map(box), arrow=box($('#formulaArrow'))
+                      const title=box($('#structureName')), eq=box($('#equation'))
+                      if (Math.abs(arrow.left+arrow.width/2-(a.right+b.left)/2)>1 ||
+                          Math.abs(title.left-box(tensor).left)>1 || title.right+3>eq.left ||
+                          eq.bottom>innerHeight || eq.right>innerWidth || eq.top<box($('#sheet')).top)
+                        return ['handle placement',name.textContent,title,eq,a,b,arrow]
+                      const sign=t=>t==='sum'?'+':'×'
+                      const terms=['F a '+sign(codomain[1])+' F b','F (a '+sign(domain[1])+' b)']
+                      if (mapping[1]==='oplax') terms.reverse()
+                      if ($('#equation').textContent!==terms.join(' → ') ||
+                          $('#sheetHandle').getAttribute('aria-description')!==terms.join(' → ') ||
+                          !$('#inspector').inert) return 'collapsed expression'
+                    }
+                    for (const b of all('#projectionPicker button,[data-axis]')) {
+                      const caption = b.querySelector('span')
+                      const active = b.getAttribute('aria-pressed')==='true'
+                      if (!b.title || b.title !== b.getAttribute('aria-label') || !b.querySelector('svg')) return 'icon '+b.outerHTML
+                      if (+getComputedStyle(caption).opacity !== Number(active)) return 'caption '+b.title
+                      const hit = (x,y) => document.elementFromPoint(x,y)?.closest('button')
+                      const label = box(caption), target = box(b), cy = target.y+target.height/2
+                      const icon = box(b.querySelector('svg'))
+                      if (hit(icon.x+icon.width/2,cy)!==b) return 'icon hit '+b.title
+                      if (!active && (target.width < 24 || target.height < 34 ||
+                          [target.left+1,target.right-1].some(x=>hit(x,cy)!==b)))
+                        return 'inactive hit '+b.title+' '+target.width
+                      if (active && (label.left < target.left+3 || label.right>target.right-3 ||
+                          [label.left+1,label.right-1,target.left+3,target.right-3].some(x=>hit(x,cy)!==b)))
+                        return 'caption hit or padding '+b.title+' '+[label.left-target.left,target.right-label.right]
+                      if (active && b.title==='Product' && target.right-label.right <
+                          Math.min(7, (box(b.parentNode).width-6-label.width)/2-24)-.5)
+                        return 'Product clearance '+(target.right-label.right)
+                      const group = b.parentNode, r = box(group)
+                      const [left,right] = [...group.querySelectorAll('svg')].map(box)
+                      if (Math.abs(box(caption).x+box(caption).width/2-r.x-r.width/2)>1 ||
+                          box(caption).x < left.right+1 || box(caption).right > right.x-1) return 'alignment '+b.title+' '+r.width
+                    }
+                  }
+                  if (document.documentElement.scrollHeight > innerHeight+1 || box($('#selectors')).bottom>innerHeight+1) return 'overflow'
+                  return seen.size
+                }""")
+                assert result == 16, (width, height, projection, chart, theme, result)
+        assert not errors, errors
+        page.close()
+
+
+def check_cube_wires(page):
     check_wires(page, "cube", 12)
-    check_compass(page)
-    check_tip_targets(page)
-    check_poles(page)
+
+
+def check_nested_wires(page):
     check_wires(page, "nested", 32)
-    check_nested(page)
-    check_nested_legibility(browser, url)
-    check_transparent_layers(page)
-    check_sheet(page)
-    check_sheet_clearance(browser, url)
-    check_title(browser, url)
-    check_adjustments(browser, url)
-    check_settings_camera(browser, url)
-    check_desktop_editor(browser, url)
-    check_overrides(browser, url)
-    check_view_dependencies(browser, url)
-    check_setting_samples(browser, url)
-    check_preview(page)
-    check_disclosures(browser, url)
-    check_formula(page)
-    check_breakpoints(page)
-    check_partial_overlap(page)
-    check_overlaps(page)
-    check_stage(page)
-    check_small_controls(page)
-    check_switches(page)
-    check_slide(page)
-    assert not errors, errors
-    page.close()
-    check_coordinates(browser, url)
-    browser.close()
+
+
+# Each group starts with an independent session. Ordered page checks within
+# a group can share a gesture sequence (e.g. entering Nested then inspecting it).
+# Browser checks already create contexts with their own media and input options.
+GROUPS = {
+    "typography": (check_typography,),
+    "appearance": (check_appearance, check_halos),
+    "feedback": (check_inspection, check_orbit_feedback, check_axis_feedback, check_feedback),
+    "camera": (check_clearance, check_cube_wires, check_compass, check_tip_targets, check_poles),
+    "nested": (check_nested_wires, check_nested, check_nested_legibility, check_transparent_layers),
+    "sheets": (check_sheet, check_sheet_clearance, check_title, check_preview),
+    "settings": (check_adjustments, check_settings_camera, check_desktop_editor,
+                 check_overrides, check_view_dependencies, check_setting_samples),
+    "formula": (check_disclosures, check_formula),
+    "layout": (check_breakpoints, check_partial_overlap, check_overlaps, check_stage, check_small_controls),
+    "selectors": (check_switches, check_slide),
+    "coordinates": (check_coordinates,),
+}
+
+
+@contextmanager
+def timed(label, command):
+    print(f"Start {label}", flush=True)
+    start = monotonic()
+    # page.evaluate can otherwise wait forever on a stalled animation frame.
+    faulthandler.dump_traceback_later(120, exit=True)
+    try:
+        yield
+    except Exception:
+        print(f"Failed after {monotonic()-start:.1f}s. Reproduce with {command}", flush=True)
+        raise
+    else:
+        print(f"Passed {label} in {monotonic()-start:.1f}s", flush=True)
+    finally:
+        faulthandler.cancel_dump_traceback_later()
+
+
+def run_group(browser, url, engine, group, sizes):
+    page = None
+    errors = []
+    command = f"python3 test/render.py {engine} --group {group}"
+    try:
+        for check in GROUPS[group]:
+            case = check.__name__.removeprefix("check_")
+            label = f"{engine}/{group}" + (f"/{case}" if case != group else "")
+            if check is check_coordinates:
+                for w, h in sizes:
+                    size = f"{w}x{h}"
+                    with timed(f"{label}/{size}", f"{command} --viewport {size}"):
+                        check(browser, url, w, h)
+                continue
+            with timed(label, command):
+                if len(signature(check).parameters) == 2:
+                    check(browser, url)
+                else:
+                    if page is None:
+                        page = browser.new_page(viewport=dict(width=1440, height=960),
+                                                has_touch=True, reduced_motion="reduce")
+                        page.on("pageerror", lambda error: errors.append(str(error)))
+                        page.goto(url)
+                        page.locator("#vertices .chosen").wait_for()
+                        page.evaluate("document.fonts.ready")
+                    check(page)
+                    assert not errors, errors
+    finally:
+        if page:
+            page.close()
+
+
+def run(engine, url, groups, sizes):
+    start = monotonic()
+    browser = engine.launch(executable_path=os.getenv(engine.name.upper()))
+    print(engine.name, browser.version, flush=True)
+    try:
+        for group in groups:
+            run_group(browser, url, engine.name, group, sizes)
+    finally:
+        browser.close()
+    print(f"{engine.name} passed {len(groups)} groups in {monotonic()-start:.1f}s", flush=True)
+
+
+def main():
+    parser = ArgumentParser(description=__doc__, allow_abbrev=False)
+    engines = ("firefox", "chromium", "webkit")
+    parser.add_argument("engine", nargs="?", choices=engines)
+    parser.add_argument("--typography", action="store_true", help="alias for --group typography")
+    parser.add_argument("--group", choices=tuple(GROUPS), action="append", default=[],
+                        help="run a group, repeat to combine groups (default all)")
+    parser.add_argument("--viewport", action="append", type=viewport, default=[],
+                        help="select a coordinate matrix size, repeat for multiple sizes")
+    args = parser.parse_args()
+    groups = list(dict.fromkeys(args.group))
+    if args.typography and "typography" not in groups:
+        groups.append("typography")
+    if args.viewport:
+        if groups and "coordinates" not in groups:
+            parser.error("--viewport applies to the coordinates group")
+        groups = groups or ["coordinates"]
+    sizes = [tuple(map(int, s.split("x"))) for s in dict.fromkeys(args.viewport)]
+    with site() as url, sync_playwright() as pw:
+        for name in ([args.engine] if args.engine else engines):
+            run(getattr(pw, name), url, groups or GROUPS, sizes or VIEWPORTS)
 
 
 if __name__ == "__main__":
-    parser = ArgumentParser(description=__doc__)
-    engines = ("firefox", "chromium", "webkit")
-    parser.add_argument("engine", nargs="?", choices=engines)
-    parser.add_argument("--typography", action="store_true")
-    args = parser.parse_args()
-    selected = args.engine
-    with site() as url, sync_playwright() as pw:
-        for name in ([selected] if selected else engines):
-            run(getattr(pw, name), url, args.typography)
+    main()

@@ -18,7 +18,7 @@ def main():
             origin = f"http://127.0.0.1:{match[1]}/"
             assets = sorted(Path("result/share/functorium").iterdir())
             required = {
-                "index.html", "licences.html", "app.js", "catalogue.json", "operations.json", "operations.css",
+                "revision.txt", "index.html", "licences.html", "app.js", "catalogue.json", "operations.json", "operations.css",
                 "operations.js", "formula.js", "coordinates.js", "toggles.js", "sheet.js", "space.js", "labels.js", "surfaces.js",
                 "camera.js", "preferences.js", "LICENSE", "THIRD_PARTY_NOTICES.txt",
             }
@@ -27,6 +27,11 @@ def main():
                 path = "" if file.name == "index.html" else file.name
                 with urlopen(origin + path, timeout=10) as response:
                     assert response.status == 200, path
+                    if path == "revision.txt":
+                        revision = response.read().decode().strip()
+                        head = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
+                        assert revision == head, (revision, head)
+                        continue
                     assert response.read() == (Path("dist") / file.name).read_bytes(), path
                     if file.suffix in (".js", ".json"):
                         expected = "javascript" if file.suffix == ".js" else "json"

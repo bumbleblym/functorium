@@ -1,0 +1,75 @@
+# Testing Functorium
+
+[Design](DESIGN.md) defines the behaviour to protect. [Architecture](ARCHITECTURE.md)
+identifies the owner. Put each regression in the smallest check that can
+observe the failure, then run the affected integration paths.
+
+## Choose the evidence
+
+| Question | Start with |
+| --- | --- |
+| Does a declaration, law, constraint or codec agree with its source? | Check the pinned Haddock and add a typed example to [Cabal tests](test/Main.hs). |
+| Are routes, projections, relationships and geometry consistent? | Exercise the pure modules through [Node checks](check.mjs). |
+| Can a user complete a journey across views? | Exercise real controls through [Chrome](test/browser.py) and its [page harness](test/browser.html). |
+| Do layout, paint, keyboard, touch and motion work across engines? | Add an isolated group or case to [Playwright](test/render.py). |
+| Are the executable, exports and development cache consistent? | Run the [launcher](test/serve.py) and [reload](test/dev.py) checks. |
+
+Test both the positive case and the nearest counterexample. For a graph
+edge, check the declared constraint and a similar conceptual link. For
+label visibility, check a clear target and a genuinely occluded one.
+Reproduce the failure on the previous revision where practical.
+
+## Iterate locally
+
+Run `npm test` in `nix develop` for Cabal, export and Node checks. After
+frontend-only edits, reuse the generated JSON with `node build.mjs --frontend`
+and run `node check.mjs`. Both browser harnesses serve the current `dist/`.
+
+```sh
+python3 test/browser.py --viewport 320x568 --viewport 844x390 google-chrome
+python3 -m venv /tmp/functorium-tests
+. /tmp/functorium-tests/bin/activate
+python -m pip install -r test/requirements.txt
+python -m playwright install chromium firefox webkit
+python -B test/render.py --help
+python -B test/render.py chromium --viewport 844x390 --viewport 1362x900
+python -B test/render.py webkit --group selectors --group sheets
+```
+
+Omitting the engine runs all three Playwright engines. A viewport alone
+selects the coordinate matrix, including every operation, chart, projection
+and theme. Other groups own their resize and gesture sequences. Combine
+them explicitly with `--group coordinates` to restrict only that matrix.
+Run `python -B test/render.py` and `python3 test/browser.py google-chrome`
+without filters for full coverage. Installed Chrome can be selected with
+`CHROMIUM=/path/to/chrome python -B test/render.py chromium --typography`.
+
+## Write reliable checks
+
+- Give each group a fresh context. Keep dependent gestures in one sequence.
+  Verify a group in isolation and in the complete suite. Keep default CI
+  coverage when adding a faster invocation.
+- Exercise both sides of a layout transition and a representative real
+  device size. Derive clearances from actual text and painted bounds.
+  Check hit areas separately. Use pixel evidence for paint failures.
+- Wait for the application state or a frame boundary with a deadline.
+  Exercise reversal, cancellation and reduced motion. Check the committed
+  URL, selection, focus and camera after temporary interactions.
+- For catalogue changes, review the generated content, package versions,
+  examples, all prerequisite paths and duplicate names before refreshing
+  `node test/semantic-hash.mjs dist/catalogue.json > test/catalogue.sha256`.
+- Include enough context to reproduce a failure. Keep assertions on
+  observable results when changing implementation or timing.
+
+## Diagnose and publish
+
+Playwright prints each start, elapsed time and the rerun command on failure.
+If a check stalls, the watchdog prints its stack. Inspect that case before
+adjusting deadlines. Use [pacing.py](test/pacing.py) on the same host to
+compare motion costs. Keep machine-specific timings diagnostic.
+
+CI exercises the packaged archive in every browser. The publish step and
+[served revision](https://bumbleblym.github.io/functorium/revision.txt)
+identify what users can see. A newer push can cancel platform jobs after a
+successful deployment, or leave an older build live. Check the affected
+view against the served revision before diagnosing a repeated report.

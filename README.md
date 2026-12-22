@@ -41,6 +41,18 @@ python3 test/browser.py --viewport 320x568 google-chrome
 Repeat `--viewport` for additional sizes, e.g. `--viewport 320x568 --viewport 568x320`.
 Omit it to run the full CI matrix of sizes. Browser flags follow the executable.
 
+See the [testing guide](TESTING.md) for
+targeted runs. Repeat `--group` to combine suites. Use `--viewport` to
+exercise the coordinate matrix at specific sizes.
+
+```sh
+python3 -B test/render.py chromium --group selectors --group sheets
+python3 -B test/render.py chromium --viewport 844x390 --viewport 1362x900
+```
+
+The [published revision](https://bumbleblym.github.io/functorium/revision.txt)
+identifies the commit served by Pages.
+
 For the packaged site and flake checks, run
 
 ```sh

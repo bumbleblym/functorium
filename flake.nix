@@ -46,6 +46,8 @@
           buildPhase = ''
             runHook preBuild
             node build.mjs --frontend
+            # Stamp the packaged tree, including the exact archive tested by Pages.
+            echo "${self.rev or "local"}" > dist/revision.txt
             cp ${catalogue pkgs}/*.json dist/
             runHook postBuild
           '';
