@@ -48,7 +48,9 @@ export function depthBands(markers, cull = false) {
     }
     function overlaps(p) {
       return (
-        distance2(p.px, p.py) <= 14 ** 2 ||
+        // At maximum settings a selected dot spans 8 × 19/12 px
+        // radially and an inspected stroke adds another 4.75/2 px.
+        distance2(p.px, p.py) <= 16 ** 2 ||
         distance2(p.label.x, p.label.y) <= (p.width / 2 + 6) ** 2 + (p.height / 2 + 6) ** 2
       )
     }

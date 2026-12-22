@@ -399,6 +399,8 @@ for (const pose of poses)
 // Compare the optimized nested bands with the exact projected depth
 // wherever a stroke can cover a dot, text or its halo. All edge intervals
 // must remain contiguous, even when several markers share one plane.
+// Maximum configured radius and edge weight, with inspection emphasis.
+const clearance = vertexRadius(8, 1, 1, true) + (4 + 0.75) / 2
 let totalCuts = 0,
   retainedCuts = 0
 for (const chart of Object.values(charts))
@@ -433,7 +435,7 @@ for (const chart of Object.values(charts))
             const z = edgeDepth(u, v, s)
             for (const p of markers.values()) {
               const near =
-                (x - p.px) ** 2 + (y - p.py) ** 2 <= 14 ** 2 ||
+                (x - p.px) ** 2 + (y - p.py) ** 2 <= clearance ** 2 ||
                 (Math.abs(x - p.label.x) <= p.width / 2 + 6 && Math.abs(y - p.label.y) <= p.height / 2 + 6)
               if (near && Math.abs(z - p.depth) > 1e-8) assert.equal(band > full.rank(p.depth), z > p.depth)
             }
