@@ -156,7 +156,7 @@ export function setupCoordinates(root, icon, frames, reduced, prefs, change) {
     velocity = 0
     drag = null
     replace = false
-    stage.classList.remove('dragging')
+    stage.classList.remove('dragging', 'sliding')
     target = name === 'categorical' ? 1 : 0
     draw(target)
   }
@@ -168,6 +168,7 @@ export function setupCoordinates(root, icon, frames, reduced, prefs, change) {
   function publish(value, moving, nearest) {
     const old = stop
     draw(value, nearest)
+    if (running !== moving) stage.classList.toggle('sliding', moving)
     running = moving
     change(systemAt(stop), (1 - Math.cos(Math.PI * position)) / 2, moving, replace)
     if (stop !== old) replace = true
@@ -305,4 +306,81 @@ export function setupCoordinates(root, icon, frames, reduced, prefs, change) {
       return running
     },
   }
+}
+
+// Match the signed ends of the three spatial axes in the current chart.
+// A tensor change on the fourth axis has no projected arm.
+export function setupAxisLinks(picker, camera, frames, reduced, prefs) {
+  const tips = camera.tips
+  const values = new Map()
+  let active, blocked, chart
+  const pulses = new Map()
+  function paint(tip, amount) {
+    if (tip.link === amount) return
+    tip.link = amount
+    for (const el of [tip.shaft, tip.button, tip.value]) {
+      if (amount) el.style.setProperty('--link', amount)
+      else el.style.removeProperty('--link')
+    }
+  }
+  function pulse(time) {
+    for (const [tip, state] of pulses) {
+      state.elapsed += Math.max(0, time - state.last) * prefs.speed
+      state.last = time
+      const amount = reduced.matches ? 0 : 1 - smoothstep(60, 380, state.elapsed)
+      if (tip !== active) paint(tip, amount)
+      if (!amount) pulses.delete(tip)
+    }
+    if (pulses.size) frames.queue('axis-links', pulse)
+  }
+  function clear() {
+    if (active) paint(active, 0)
+    active = null
+    if (!pulses.size) return
+    frames.cancel('axis-links')
+    for (const tip of pulses.keys()) paint(tip, 0)
+    pulses.clear()
+  }
+  function indicate(tip) {
+    if (blocked || picker.running || frames.cameraMoving || tip === active) return
+    if (active) paint(active, 0)
+    active = tip
+    if (tip) paint(tip, 1)
+  }
+  function sync(next, previous, point, inspected, animate) {
+    const held = next === chart && active
+    clear()
+    blocked = inspected
+    if (chart !== next) {
+      chart = next
+      values.clear()
+      for (const tip of tips) {
+        const value = chart.axes[tip.i].choices[Number(tip.sign > 0)]
+        tip.value = picker.buttons.find(b => +b.dataset.axis === tip.i && b.dataset.value === value)
+        values.set(tip.value, tip)
+      }
+    }
+    if (held) indicate(held)
+    if (!animate || blocked || reduced.matches || !previous || previous === point) return
+    const before = chart.coordinates.get(previous), after = chart.coordinates.get(point)
+    const now = performance.now()
+    for (const tip of tips)
+      if (before[tip.i] !== after[tip.i] && after[tip.i] === tip.sign)
+        pulses.set(tip, { last: now, elapsed: 0 })
+    if (pulses.size) pulse(now)
+  }
+  const gizmo = document.getElementById('gizmo')
+  gizmo.onpointermove = (e) => {
+    if (e.buttons || e.pointerType === 'touch') return
+    const button = camera.pickTip(e)
+    indicate(tips.find(tip => tip.button === button))
+  }
+  gizmo.onpointerleave = () => indicate(null)
+  for (const tip of tips) {
+    tip.button.onfocus = () => {
+      if (tip.button.matches(':focus-visible')) indicate(tip)
+    }
+    tip.button.onblur = () => indicate(null)
+  }
+  return { sync, clear, preview: button => indicate(values.get(button)) }
 }

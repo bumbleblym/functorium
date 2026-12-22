@@ -533,6 +533,57 @@ def check_inspection(browser, url):
     print("Inspected wire, endpoints, coordinate and route survive camera movement")
 
 
+def check_axis_links(browser, url):
+    page = browser.new_page(viewport=dict(width=1280,height=820), has_touch=True, reduced_motion='reduce')
+    page.goto(url)
+    page.locator('#vertices .chosen').wait_for()
+    def linked():
+        return page.evaluate("""()=>{
+          const on=e=>+e.style.getPropertyValue('--link')===1
+          const all=s=>[...document.querySelectorAll(s)].filter(on)
+          return [all('#gizmo button').map(e=>[+e.dataset.dim,+e.dataset.sign]),
+                  all('#gizmo i').length,all('#selectors button').map(e=>[+e.dataset.axis,e.dataset.value])]
+        }""")
+    for system in ('operational','categorical'):
+        if system=='categorical':
+            page.locator('#theme').click()
+            page.locator('.current .dial').click()
+        for i in range(3):
+            for j,sign in enumerate((-1,1)):
+                tip=page.locator(f'#gizmo [data-dim="{i}"][data-sign="{sign}"]')
+                field=page.locator(f'[data-axis="{i}"]').nth(j)
+                value=field.get_attribute('data-value')
+                expected=[[[i,sign]],1,[[i,value]]]
+                page.mouse.move(2,2)
+                rest=tip.evaluate('e=>getComputedStyle(e).color')
+                field.hover()
+                assert linked()==expected,(system,value,linked())
+                assert tip.evaluate('e=>getComputedStyle(e).color')!=rest
+                page.mouse.move(2,2)
+                assert linked()==[[],0,[]]
+                tip.locator('span:first-child').hover(force=True)
+                assert linked()==expected,(system,value,linked())
+        page.locator('[data-axis="3"][data-value=Sum]').hover()
+        assert linked()==[[],0,[]]
+    page.locator('[data-axis="1"][data-value=Id]').press('Tab')
+    assert linked()==[[[1,1]],1,[[1,'Dual']]]
+    page.locator('[data-axis="2"][data-value=Dual]').tap()
+    assert linked()==[[],0,[]]
+    set_motion(page, reduced=False)
+    page.clock.install(time=1000000000)
+    page.clock.pause_at(1000000001)
+    page.evaluate("""()=>document.querySelector('[data-axis="1"][data-value=Dual]').click()""")
+    page.clock.run_for(32)
+    assert linked()==[[[1,1]],1,[[1,'Dual']]]
+    page.clock.run_for(160)
+    assert 0 < float(page.locator('#gizmo [data-dim="1"][data-sign="1"]').evaluate(
+        "e=>e.style.getPropertyValue('--link')")) < 1
+    page.clock.run_for(256)
+    assert linked()==[[],0,[]]
+    page.close()
+    print('Reciprocal compass links, keyboard focus and touch clearing passed')
+
+
 def check_feedback(browser, url):
     page = browser.new_page(viewport=dict(width=1440, height=960), has_touch=True,
                             reduced_motion="reduce", color_scheme="light")
@@ -1671,6 +1722,7 @@ def run(engine, url, typography_only=False):
         return
     check_appearance(browser, url)
     check_inspection(browser, url)
+    check_axis_links(browser, url)
     check_feedback(browser, url)
     check_wires(page, "cube", 12)
     check_compass(page)

@@ -273,12 +273,23 @@ body:has(#operations:not([hidden])) .brand {font-size:var(--op-lg);font-weight:5
 }
 #operations #chartPicker .chart:not(.current) .binary :is(button,button>span) {color:var(--mid)}
 #operations .binary button:focus-visible {--caption:var(--accent)}
-#operations #chartPicker:not(.dragging) .current .binary button:focus-visible {color:var(--accent)}
+#operations #chartPicker:not(.sliding) .current .binary button:focus-visible {color:var(--accent)}
 @media(hover:hover) {
   #operations .binary button:hover {--caption:var(--accent);color:var(--accent)}
-  #operations #chartPicker:not(.dragging) .current .binary button:hover {color:var(--accent)}
+  #operations #chartPicker:not(.sliding) .current .binary button:hover {color:var(--accent)}
 }
-#operations #chartPicker.dragging .binary button {--caption:var(--text)}
+#operations #chartPicker.sliding .binary button {--caption:var(--text)}
+#gizmo i,#gizmo button {
+  --linked:color-mix(in srgb,var(--accent) calc(100% * var(--link,0)),var(--muted))
+}
+#gizmo i {background:var(--linked)}
+#operations #gizmo button {color:var(--linked)}
+#selectors .binary button:not([aria-pressed=true]) .ic {
+  color:color-mix(in srgb,var(--accent) calc(100% * var(--link,0)),currentColor)
+}
+#selectors .binary:not(.inspected) button[aria-pressed=true] {
+  --caption:color-mix(in srgb,var(--accent) calc(100% * var(--link,0)),var(--text))
+}
 .fields .choice :is(.ic,button>span) {translate:0 calc(var(--offset) * var(--step))}
 .headings {
   position:absolute;left:0;right:0;height:var(--heading);text-align:center;
