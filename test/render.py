@@ -83,7 +83,10 @@ def check_compass(page):
           const fixed = JSON.stringify(box(g))
           const tips = [...g.querySelectorAll('button')]
           const key = key => g.dispatchEvent(new KeyboardEvent('keydown',{key,cancelable:true}))
-          const bounds = box(stage)
+          const bounds = box(stage), canvas = box(drawing)
+          if (Math.abs(canvas.left+canvas.right-bounds.left-bounds.right) > .1 ||
+              Math.abs(canvas.top+canvas.bottom-bounds.top-bounds.bottom) > .1)
+            return 'off-centre drawing'
           const names = [], labels = []
           for (let pass=0;pass<2;pass++) {
             const actual = tips.map(b=>b.lastElementChild.textContent)

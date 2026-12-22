@@ -312,10 +312,11 @@ animation and export order play no part in its identity.
 ### Operations layout
 
 The viewport grid uses the dynamic viewport height inside safe-area
-insets. Projection and coordinate system share the top left of the stage.
-The two segmented groups have independent, fixed widths at each
-breakpoint. On narrow stages only the active projection keeps its text,
-and Op and Cat retain their full accessible names. Both coordinate rows
+insets. Equal clearance above and below the drawing keeps the camera
+origin at the midpoint of the full stage. The compass floats over it.
+Its hub, tips and labels accept input without reserving a layout row.
+The top-left projection switch and the chart picker in the first
+coordinate row retain their full accessible names. Both coordinate rows
 stay outside the scrollable inspector. Tall phones and tablets stack the
 controls below the stage. Landscape puts them alongside it. Compact
 layouts reserve a fixed handle row so opening the inspector does not
@@ -390,7 +391,7 @@ and outward gap. The longest spelling that keeps the centre in the left
 third of the stage wins. First shorten Domain and Codomain to Dom and Cod,
 then Covariant and Contravariant to Co and Contra when necessary.
 Accessible names and tooltips stay complete. Only Lines only hides
-the text while retaining the axes. Hidden releases its entire row. Disabled controls keep
+the text while retaining the axes. Hidden removes the compass without changing the fit. Disabled controls keep
 their saved values. Nested fitting uses the ordinary bounding sphere
 without reserving any room for eversion. Visible faces retains the v1
 JSON value `Front` and means membership of at least one visible face. By codomain draws

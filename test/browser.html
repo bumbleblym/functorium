@@ -218,11 +218,12 @@
       'Auto and compatible labels',
     )
     setView('compass', 'Full')
-    const oldHeight = box($('#drawing')).height
+    const fullCompassDrawing = box($('#drawing'))
     setView('compass', 'Hidden')
     check(
-      !visible('#gizmo') && box($('#drawing')).height > oldHeight && $('#view-compassSize').disabled,
-      'Reclaim hidden compass space',
+      !visible('#gizmo') && box($('#drawing')).height === fullCompassDrawing.height &&
+        box($('#drawing')).top === fullCompassDrawing.top && $('#view-compassSize').disabled,
+      'Compass visibility leaves the drawing fixed',
     )
     setView('compass', 'Full')
     const shades = () =>
@@ -641,6 +642,11 @@
         Math.abs(toolbar.left - canvas.left) < 1 &&
           Math.abs(toolbar.bottom - viewportBox.bottom) < 1,
         'Compass anchored at lower left',
+      )
+      check(
+        Math.abs(canvas.left + canvas.right - viewportBox.left - viewportBox.right) < .1 &&
+          Math.abs(canvas.top + canvas.bottom - viewportBox.top - viewportBox.bottom) < .1,
+        'Cube origin centred on the full stage',
       )
       const controls = box($('.spaceToolbar'))
       const viewport = box($('#space'))
