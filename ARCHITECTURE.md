@@ -219,8 +219,10 @@ style recalculations and layouts in Chromium at desktop size and at
 390 × 844 with fourfold CPU throttling. Compare identical timelines
 on the same host. These are diagnostics, not CI time thresholds.
 
-After building, run `python test/render.py` with the Python packages
-`playwright` and `Pillow` and the browsers from `python -m playwright install`.
+The x86-64 Linux CI job runs `python -B test/render.py` against the
+built site before uploading it. To repeat locally, install the test-only
+packages with `python -m pip install -r test/requirements.txt` in a virtual
+environment and run `python -m playwright install chromium firefox webkit`.
 The test hides each wire individually and compares actual pixels in
 Firefox, Chromium and WebKit for all 12 single and 32 nested edges.
 These packages are only needed for the cross-browser suite.

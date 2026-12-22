@@ -41,6 +41,14 @@ jobs:
       - name: Test the desktop and mobile UI in Chrome
         if: matrix.runner == 'ubuntu-24.04'
         run: python3 test/browser.py google-chrome
+      - name: Verify rendering and interactions in Chromium, Firefox and WebKit
+        if: matrix.runner == 'ubuntu-24.04'
+        run: |
+          python3 -m venv "$RUNNER_TEMP/browsers"
+          source "$RUNNER_TEMP/browsers/bin/activate"
+          python -m pip install -r test/requirements.txt
+          python -m playwright install --with-deps chromium firefox webkit
+          python -B test/render.py
       - name: Upload the tested static site
         if: matrix.runner == 'ubuntu-24.04' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
@@ -54,6 +62,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
+      contents: read
       pages: write
       id-token: write
     environment:
@@ -63,6 +72,16 @@ jobs:
       group: github-pages
       cancel-in-progress: false
     steps:
+      # Slow runners can finish an earlier push after a later one.
+      # Check inside the serialized deployment job to avoid a rollback.
+      - name: Check that this commit is still main
+        id: current
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          head=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq '.object.sha')
+          echo "head=$head" >> "$GITHUB_OUTPUT"
       - name: Publish the artifact from this run
+        if: steps.current.outputs.head == github.sha
         id: publish
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
