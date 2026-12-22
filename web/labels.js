@@ -43,6 +43,19 @@ export function edgeClarity(a, b, radius) {
   return 1 - behind * (1 - angular * (1 - short))
 }
 
+// On the inner cube a steep edge may still project to less than a
+// line vertically, even when its total screen length is considerable.
+// Compare the edge components in text units, never the label positions.
+export function innerContrast(a, b) {
+  if (a.scale >= 1 || b.depth <= a.depth) return 1
+  const steepness = smoothstep(0.55, 0.84, (b.depth - a.depth) / (2 * a.scale))
+  if (!steepness) return 1
+  const dx = (a.px - b.px) / ((a.width + b.width) / 2)
+  const dy = (a.py - b.py) / (1.1 * Math.max(a.height, b.height))
+  const crowded = 1 - smoothstep(0.82, 1.6, Math.hypot(dx, dy))
+  return 1 - 0.9 * steepness * crowded * (1 - smoothstep(0.75, 1, a.scale))
+}
+
 // The two compass tips coincide end-on, so fade their names there.
 export function compassOpacity(distance, depth) {
   return smoothstep(0.04, 0.32, distance) * (0.64 + 0.36 * smoothstep(-0.62, 0.22, depth))

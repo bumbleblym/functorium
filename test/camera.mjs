@@ -2,7 +2,7 @@ import { depthBands, edgeDepth, surfaces } from '../dist/surfaces.js'
 import { lens } from '../dist/camera.js'
 import assert from 'node:assert/strict'
 import { align, rotate, interpolate, resetPose, spatial, projectCamera, orbit } from '../dist/camera.js'
-import { labelPosition, vertexOpacity, compassOpacity, edgeClarity } from '../dist/labels.js'
+import { labelPosition, vertexOpacity, compassOpacity, edgeClarity, innerContrast } from '../dist/labels.js'
 import {
   projectSpace,
   eversion,
@@ -444,6 +444,36 @@ assert.equal(lastClarity, 1)
 const small = { px: 0, py: 0, height: 15, depth: -0.4, scale: 0.4, view: [0, 0, -0.4] }
 assert.equal(edgeClarity(small, { ...small, px: 12, depth: 0.4, view: [0.3, 0, 0.4] }, 50), 0)
 assert.equal(edgeClarity(small, { ...small, px: 21, depth: 0.4, view: [0.3, 0, 0.4] }, 50), 1)
+
+// A foreshortened depth edge competes for less than one line of
+// vertical space on phones. The front name stays at full contrast.
+const inner = projectSpace(0, 1).filter((p) => p.scale < 1)
+function pairAt(radius) {
+  return ['SumAlt', 'SumUnalt'].map((name) => {
+    const p = inner.find((v) => v.op.className === name)
+    return { ...p, px: p.x * radius, py: p.y * radius, width: name.length * 7.2, height: 15 }
+  })
+}
+let priorContrast = 0
+for (let r = 40; r <= 320; r += 0.25) {
+  const [front, rear] = pairAt(r)
+  const contrast = innerContrast(rear, front)
+  assert.equal(innerContrast(front, rear), 1)
+  assert.equal(innerContrast({ ...rear, scale: 1 }, front), 1)
+  assert(contrast >= priorContrast && contrast <= 1)
+  if (r > 40) assert(contrast - priorContrast < 0.005)
+  if (r <= 122) assert(contrast < 0.25)
+  if (r >= 250) assert.equal(contrast, 1)
+  priorContrast = contrast
+}
+const [close, farther] = pairAt(90)
+let previousInk = 1
+for (let i = 0; i <= 1000; i++) {
+  const ink = innerContrast(farther, { ...close, depth: farther.depth + (2 * farther.scale * i) / 1000 })
+  assert(ink <= previousInk && previousInk - ink < 0.005)
+  previousInk = ink
+}
+assert(previousInk < 0.2)
 
 // Switching the nested focus never moves a corner or drops a hit target.
 for (const pose of poses) {

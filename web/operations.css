@@ -228,7 +228,7 @@ body:has(#operations:not([hidden])) .brand {font-size:var(--op-lg);font-weight:5
 
 /* Coordinates and inspector */
 #square,#dock {min-width:0;background:var(--panel);border-left:1px solid var(--border)}
-#square {grid-area:controls;padding:10px var(--gutter) 0;container-type:inline-size}
+#square {grid-area:controls;padding:10px var(--gutter) 0;container:selectors / inline-size}
 #dock {grid-area:details;min-height:0}
 #sheet {height:100%;background:var(--panel);display:flex;flex-direction:column}
 #sheetBar {display:none}
@@ -435,11 +435,23 @@ body:has(#operations:not([hidden])) .brand {font-size:var(--op-lg);font-weight:5
   body:has(#operations:not([hidden])) {--h:42px}
   #operations.compact {--handle:38px}
 }
-@container(max-width:300px) {
+@container selectors (max-width:300px) {
   #selectors {--col:58px;--row:38px}
   #selectors {--gap:3px}
   .rowLabel {gap:3px}
   #operations .choice {--pad:1px}
+}
+@container selectors (width < 300px) {
+  /* Use the padding and border for hits, preserving a clear gap
+     between neighbours and a minimum 24 by 38px inactive end. */
+  #selectors {--gap:2px}
+  #operations .choice {--target:clamp(22px,50cqi - 27px,30px)}
+  .fields .choice {overflow:visible;clip-path:inset(0)}
+  #operations .choice button[aria-pressed=false] {
+    flex-basis:calc(var(--target) + 2px);height:38px;margin-block:-2px
+  }
+  .choice button[aria-pressed=false]:first-child {margin-left:-2px}
+  .choice button[aria-pressed=false]:last-child {margin-right:-2px}
 }
 @media (max-width:350px) {
   .top {padding-left:6px;padding-right:6px;gap:1px}

@@ -49,7 +49,9 @@ caption as it conceals the outgoing one. The selected button owns the
 highlight, including the whole caption. The press
 previews a small displacement. Only release inside the original option
 commits a click. Reduced motion snaps to the selected end. Compact fields
-use Co and Contra. The first column of the sliding row selects the chart.
+use Co and Contra. In narrow grids the inactive end includes
+the padding and border for a minimum hit area of 24 × 38 CSS pixels.
+The first column of the sliding row selects the chart.
 Operational shows variance and direction. Categorical shows domain and
 codomain orientation. Tensor stays in the second row. The categorical
 headings apply to both rows. Derived values remain in the inspector.
@@ -201,7 +203,11 @@ its unforeshortened length at the same scale. A smoothstep between
 8% and 34% dims the rear name. A second smoothstep accounts for
 foreshortened edges shorter than 1.85 lines of text on small cubes.
 The transverse component in camera space also bounds visibility so
-perspective cannot expose an aligned rear name. Depth decides which
+perspective cannot expose an aligned rear name. On a small inner cube,
+the farther endpoint also loses contrast on steep edges. A smooth falloff
+uses the depth difference and the edge's horizontal and vertical spans
+in units of text width and line height. This leaves the foreground name
+in place and avoids comparing or moving label boxes. Depth decides which
 end fades, including when the rear operation is selected or focused.
 A temporary focus readout identifies a concealed keyboard target.
 Selection stays in the inspector. Fading never moves a name. Compass names fade near their centre.

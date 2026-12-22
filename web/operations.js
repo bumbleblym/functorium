@@ -7,7 +7,7 @@ import { setupEdges } from './edges.js'
 import { renderStudy, studyFor } from './study.js'
 import { makeLights } from './light.js'
 import { setupCamera } from './camera.js'
-import { labelPosition, vertexOpacity, edgeClarity, smoothstep } from './labels.js'
+import { labelPosition, vertexOpacity, edgeClarity, innerContrast, smoothstep } from './labels.js'
 import {
   charts,
   vertices,
@@ -599,7 +599,7 @@ export function setupOperations(update, icon, highlight, openModal) {
         prefs.labels === 'All' ||
         (prefs.labels === 'Front' && solid.front.has(op)) ||
         (prefs.labels === 'Selected' && (selected || counterpart))
-      names.set(op, { button, dot, cutout, p, z, prominent: selected || counterpart, named, clarity: 1 })
+      names.set(op, { button, dot, cutout, p, z, prominent: selected || counterpart, named, clarity: 1, contrast: 1 })
       button.classList.toggle('chosen', selected)
 
       if (changed) {
@@ -653,6 +653,8 @@ export function setupOperations(update, icon, highlight, openModal) {
       if (!left || !right) continue
       left.clarity = Math.min(left.clarity, edgeClarity(left.p, right.p, radius))
       right.clarity = Math.min(right.clarity, edgeClarity(right.p, left.p, radius))
+      const [rear, front] = left.p.depth < right.p.depth ? [left, right] : [right, left]
+      rear.contrast = Math.min(rear.contrast, innerContrast(rear.p, front.p))
     }
     wires.forEach(({ a, b, axis }, i) => {
       if (changed) lines[i].toggle('rear', axis !== 3 && solid.hidden(a, b))
@@ -675,7 +677,7 @@ export function setupOperations(update, icon, highlight, openModal) {
     for (const name of names.values()) {
       const { p, dot, cutout, z, prominent } = name
       const emphasis = projected.get(p.op).emphasis
-      name.ink = p.opacity * emphasis * (prominent ? 1 : vertexOpacity(z, rearInk))
+      name.ink = p.opacity * emphasis * name.contrast * (prominent ? 1 : vertexOpacity(z, rearInk))
       // A layer can become invisible without any change of coordinates.
       // Native SVG hits and the nearest-centre tie breaker must agree.
       const alpha = p.exposed * p.opacity * layerOpacity(emphasis, prefs)

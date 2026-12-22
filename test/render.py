@@ -331,6 +331,44 @@ def check_sheet(page):
     print("Latest selection and camera cancellation passed")
 
 
+def check_small_controls(page):
+    page.goto(page.url.split("#")[0] + "?small")
+    page.set_viewport_size(dict(width=568,height=320))
+    set_motion(page, reduced=True)
+    page.locator('#vertices .chosen').wait_for()
+    page.locator('[data-projection=nested]').tap()
+    for chart in ['operational','categorical']:
+        if page.locator('#chartPicker').get_attribute('data-system') != chart:
+            page.locator('.current .dial').tap()
+        for axis in range(4):
+            for side in [1,0]:
+                inactive = page.locator(f'[data-axis="{axis}"][aria-pressed=false]')
+                label = inactive.get_attribute('aria-label')
+                rect = inactive.bounding_box()
+                assert rect['width'] >= 24 and rect['height'] >= 38, rect
+                x = rect['x'] + (rect['width'] - 2 if side else 2)
+                page.touchscreen.tap(x, rect['y'] + rect['height']/2)
+                selected = page.locator(f'[data-axis="{axis}"][aria-pressed=true]')
+                assert selected.get_attribute('aria-label') == label
+                assert page.locator('#operations').get_attribute('data-sheet') == 'collapsed'
+    page.locator('.current .dial').tap()
+    page.set_viewport_size(dict(width=390,height=844))
+    page.locator('[data-axis="3"][data-value=Sum]').tap()
+    page.mouse.move(1,1)
+    page.evaluate("new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))")
+    def name(s):
+        return page.get_by_text(s,exact=True).and_(page.locator('#vertices button'))
+    def alpha(el):
+        return el.evaluate("el=>+getComputedStyle(el).opacity")
+    near, rear = name('SumAlt'), name('SumUnalt')
+    assert alpha(near) == 1 and alpha(rear) < .28, (alpha(near),alpha(rear))
+    position = rear.bounding_box()
+    rear.focus()
+    assert rear.bounding_box() == position
+    assert page.locator('#operations').get_attribute('data-sheet') == 'collapsed'
+    print("Landscape touch edges and inner label depth contrast passed")
+
+
 def check_switches(page):
     page.goto(page.url.split("#")[0] + "?switches")
     page.set_viewport_size({"width": 320, "height": 568})
@@ -613,6 +651,9 @@ def check_coordinates(browser, url):
                           const label = box(caption), target = box(b), cy = target.y+target.height/2
                           const icon = box(b.querySelector('svg'))
                           if (hit(icon.x+icon.width/2,cy)!==b) return 'icon hit '+b.title
+                          if (!active && (target.width < 24 || target.height < 34 ||
+                              [target.left+1,target.right-1].some(x=>hit(x,cy)!==b)))
+                            return 'inactive hit '+b.title+' '+target.width
                           if (active && (label.left < target.left+3 || label.right>target.right-3 ||
                               [label.left+1,label.right-1,target.left+3,target.right-3].some(x=>hit(x,cy)!==b)))
                             return 'caption hit or padding '+b.title+' '+[label.left-target.left,target.right-label.right]
@@ -647,6 +688,7 @@ def run(engine, url):
     check_nested(page)
     check_transparent_layers(page)
     check_sheet(page)
+    check_small_controls(page)
     check_switches(page)
     check_slide(page)
     assert not errors, errors
