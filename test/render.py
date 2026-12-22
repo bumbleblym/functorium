@@ -26,6 +26,18 @@ def site():
             server.shutdown()
 
 
+def set_motion(page, *, reduced):
+    # WebKit can return the new value for a fresh query before it updates
+    # the live MediaQueryList used by the application. Observe an existing
+    # query through the change before sending the next gesture.
+    query = page.evaluate_handle("matchMedia('(prefers-reduced-motion: reduce)')")
+    try:
+        page.emulate_media(reduced_motion="reduce" if reduced else "no-preference")
+        page.wait_for_function("([q, value]) => q.matches === value", arg=[query, reduced])
+    finally:
+        query.dispose()
+
+
 def check_wires(page, projection, expected):
     page.locator(f'[data-projection="{projection}"]').click()
     page.mouse.move(1, 1)
@@ -61,7 +73,7 @@ def check_poles(page):
     for sign, layer in [(1,'Sum'), (-1,'Product')]:
         page.locator(f'#gizmo button[data-dim="0"][data-sign="{sign}"]').evaluate('b => b.click()')
         pose = drawing.get_attribute('data-pose')
-        page.emulate_media(reduced_motion="no-preference")
+        set_motion(page, reduced=False)
         page.locator(f'[data-axis="3"][data-value="{layer}"]').click()
         page.locator('#drawing:not(.moving)').wait_for()
         assert drawing.get_attribute('data-pose') == pose and drawing.get_attribute('data-radius') == radius
@@ -73,7 +85,7 @@ def check_poles(page):
           })
         """)
         assert widths[0] > widths[1] > 0, (sign,layer,widths)
-        page.emulate_media(reduced_motion="reduce")
+        set_motion(page, reduced=True)
         page.locator('.current .dial').click()
     page.locator('#cameraReset').click()
     print("Polar perspective and eversion in both coordinate systems passed")
@@ -224,9 +236,7 @@ def check_sheet(page):
     print("Fixed geometry, swipe, keyboard and shared sheet passed")
 
     # Exercise interruptions using the actual animation clock.
-    page.emulate_media(reduced_motion="no-preference")
-    # Wait for existing MediaQueryList listeners to receive the change.
-    page.evaluate("new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))")
+    set_motion(page, reduced=False)
     page.evaluate("""() => {
       const change = i => document.querySelector('#selectors [data-axis="'+i+'"][aria-pressed=false]').click()
       change(0); change(1); change(2)
@@ -254,7 +264,7 @@ def check_sheet(page):
 def check_switches(page):
     page.goto(page.url.split("#")[0] + "?switches")
     page.set_viewport_size({"width": 320, "height": 568})
-    page.emulate_media(reduced_motion="no-preference")
+    set_motion(page, reduced=False)
     page.locator("#vertices .chosen").wait_for()
     # Probe the actual clip paths at the join. At every sample each point
     # belongs to exactly one caption, even with two unequal word lengths.
@@ -317,7 +327,7 @@ def check_switches(page):
       }
       return position()===0 && document.querySelector('#operations').dataset.sheet==='collapsed'
     }""")
-    page.emulate_media(reduced_motion="reduce")
+    set_motion(page, reduced=True)
     for width, height, short in [(320,568,True),(568,320,True),(1800,900,False)]:
         page.set_viewport_size(dict(width=width,height=height))
         variance = page.locator('.current [data-value=Contravariant]')
@@ -340,7 +350,7 @@ def check_switches(page):
 def check_drum(page):
     page.goto(page.url.split("#")[0] + "?drum")
     page.set_viewport_size({"width": 390, "height": 844})
-    page.emulate_media(reduced_motion="no-preference")
+    set_motion(page, reduced=False)
     page.locator("#vertices .chosen").wait_for()
     def settle():
         page.locator("#drawing:not(.moving)").wait_for(timeout=4500)
@@ -405,7 +415,7 @@ def check_drum(page):
     page.wait_for_function("document.querySelector('.current').dataset.chart === 'categorical'")
     settle()
     assert angle() == 45
-    page.emulate_media(reduced_motion="reduce")
+    set_motion(page, reduced=True)
     def scroll(deltas):
         page.locator("#chartPicker").evaluate("""(el, values) => {
           for (const deltaY of values)
