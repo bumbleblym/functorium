@@ -20,6 +20,8 @@ export function setupSheet(prefs, reduced) {
   let group, savedGroups, listPosition = 0
   let compact,
     stacked,
+    roomForSummary = false,
+    folded = false,
     level = 0,
     title = '',
     formula = '',
@@ -69,8 +71,10 @@ export function setupSheet(prefs, reduced) {
     drag = null
     sheet.classList.remove('dragging')
     sheet.style.removeProperty('--opening')
-    level = compact ? value : 0
     const operation = panel.hidden && !$('derived').hidden
+    if (operation && value) folded = false
+    const rest = operation && roomForSummary && !folded ? 1 : 0
+    level = compact ? Math.max(value, rest) : 0
     if (compact && !panel.hidden) editor()
     sheet.classList.toggle('operation', operation)
     const previewing = operation || !!group
@@ -115,6 +119,9 @@ export function setupSheet(prefs, reduced) {
   }
   function dismiss(restore = true) {
     pending = null
+    // Explicitly folding the summary lasts until the space changes or
+    // the user opens it again. Outside interactions return to its rest.
+    if (restore && panel.hidden && level === 1 && sheet.classList.contains('operation')) folded = true
     const target = panel.hidden ? origin : trigger
     settings(false)
     snap(0)
@@ -131,6 +138,7 @@ export function setupSheet(prefs, reduced) {
     const useSheet = width < 480 + 340 || height < 500
     const stack = useSheet && (width < 240 + 272 || height >= 500)
     if (useSheet === compact && stack === stacked) return
+    roomForSummary = folded = false
     dismiss(false)
     compact = useSheet
     stacked = stack
@@ -154,16 +162,26 @@ export function setupSheet(prefs, reduced) {
     )
     const grid = $('selectors').getBoundingClientRect()
     sheet.style.setProperty('--arrow-x', (left.right + right.left) / 2 - grid.left + 'px')
+    // The formula needs its full orbit below the two-line interpretation.
+    // Measure from the actual last row, including the selector gutter.
+    const available = root.getBoundingClientRect().bottom - grid.bottom -
+      parseFloat(getComputedStyle($('selectors')).marginBottom)
+    const minimum = 160
+    const fits = !stacked && available >= minimum
     preview = stacked
       ? height - $('space').getBoundingClientRect().height
-      // Reserve the front expression's full orbit on short landscapes.
-      : Math.min(181, Math.max(160, height - $('selectors').offsetHeight))
+      : Math.min(181, Math.max(minimum, available))
     sheet.style.setProperty('--preview', preview + 'px')
     const collapsed = bar.offsetHeight + 1
     // Pixel distances keep integer stops exact even on short landscapes.
     sheet.style.setProperty('--preview-stop', preview - collapsed)
     sheet.style.setProperty('--half-stop', height / 2 - collapsed)
     sheet.style.setProperty('--full-stop', height - collapsed)
+    if (fits !== roomForSummary) {
+      roomForSummary = fits
+      folded = false
+      if (panel.hidden && !$('derived').hidden && level < 2) snap(0)
+    }
   }
   const bounds = new ResizeObserver(measure)
   for (const el of [root, $('space'), $('selectors')]) bounds.observe(el)
@@ -178,8 +196,8 @@ export function setupSheet(prefs, reduced) {
     formula = next.edge ? '' : expressions(next.point).join(' → ')
     if (selected || edgeChanged) inspector.scrollTop = 0
     pending = null
-    if (panel.hidden && root.dataset.sheet === 'preview' && source && !next.edge && !edgeChanged) {
-      origin = source
+    if (panel.hidden && level === 1 && (source || roomForSummary) && !next.edge && !edgeChanged) {
+      if (source) origin = source
     } else if (compact && (selected || edgeChanged || changedView)) {
       dismiss(false)
       if (source) pending = { target: source, edge: next.edge }
@@ -220,6 +238,7 @@ export function setupSheet(prefs, reduced) {
     (e) => {
       if (inSettings(e.target) || (compact && sheet.contains(e.target))) return
       if (!panel.hidden && space.contains(e.target)) return
+      if (panel.hidden && level === 1 && roomForSummary && sheet.classList.contains('operation')) return
       if (root.dataset.sheet === 'preview' && e.target.closest('#vertices button,#skeleton circle[data-point]'))
         return
       if (level || !panel.hidden) dismiss(false)

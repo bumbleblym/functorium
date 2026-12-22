@@ -1005,7 +1005,7 @@ def check_sheet(page):
         page.keyboard.press("Escape")
         assert state() == "collapsed"
 
-    for width, height in [(320, 568), (568, 320), (390, 752), (844, 390)]:
+    for width, height in [(320, 568), (568, 320), (844, 390), (390, 752)]:
         page.set_viewport_size({"width": width, "height": height})
         page.locator("#operations.compact").wait_for()
         page.locator("#sheetHandle").wait_for()
@@ -1016,6 +1016,8 @@ def check_sheet(page):
             const b = document.querySelector(s).getBoundingClientRect()
             return b.top >= 0 && b.bottom <= innerHeight+1 && b.right <= innerWidth+1
           })""")
+        resting = "preview" if width==844 else "collapsed"
+        assert state()==resting
         before_name = page.locator("#structureName").text_content()
         row = page.locator("#chartPicker").bounding_box()
         system = lambda: page.locator("#chartPicker").get_attribute("data-system")
@@ -1026,9 +1028,10 @@ def check_sheet(page):
             page.mouse.down()
             page.mouse.move(x+2,y+direction*56,steps=5)
             page.mouse.up()
-            assert system() != original and geometry() == before and state() == "collapsed"
+            assert system() != original and geometry() == before and state() == resting
             assert page.locator("#structureName").text_content() == before_name
-        page.locator("#sheetHandle").tap()
+        if resting == "collapsed":
+            page.locator("#sheetHandle").tap()
         assert state() == "preview" and geometry() == before
         page.locator("#sheetHandle").press("ArrowUp")
         assert state() == "expanded" and geometry() == before
@@ -1324,7 +1327,11 @@ def check_preview(page):
             page.locator('[data-projection=nested]').click()
         page.set_viewport_size(dict(width=w,height=h))
         page.evaluate("new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))")
-        page.locator('#sheetHandle').tap()
+        if (w,h) in [(756,352),(874,402)]:
+            assert page.locator('#operations').get_attribute('data-sheet')=='preview'
+            assert page.locator('#sheet').bounding_box()['y'] >= page.locator('#selectors').evaluate('e=>e.getBoundingClientRect().bottom')
+        else:
+            page.locator('#sheetHandle').tap()
         # Changing a node from the open summary must not collapse the surface.
         result = page.evaluate("""() => {
           const $ = s=>document.querySelector(s), rect=s=>$(s).getBoundingClientRect()
@@ -1763,7 +1770,7 @@ def check_stage(page):
             reset.click()
             assert reset.evaluate("b=>b.classList.contains('home')")
             assert drawing.get_attribute('data-pose')==before
-        assert page.locator('#operations').get_attribute('data-sheet')=='collapsed'
+        assert page.locator('#operations').get_attribute('data-sheet')==('preview' if w==756 else 'collapsed')
     print('Compact navigation, stable browser-chrome resizing and full-stage orbit passed')
 
 
@@ -2180,9 +2187,14 @@ def check_coordinates(browser, url):
                         const mapping = [domain[0]===codomain[0]?'covariant':'contravariant', codomain[0]==='id'?'lax':'oplax']
                         const expected = [domain[1], ...(category ? orientations : mapping),codomain[1]]
                         if ([0,1,2,3].some(n => value(n).toLowerCase()!==expected[n])) return 'selectors '+name.dataset.point
-                        if (layout()!==before || $('#operations').dataset.sheet!=='collapsed') return 'shift or sheet '+name.dataset.point
+                        const summary = innerWidth===844
+                        if (layout()!==before || $('#operations').dataset.sheet!==(summary?'preview':'collapsed')) return 'shift or sheet '+name.dataset.point
                         if ($('#structureName').textContent!==name.textContent) return 'identity'
-                        if ($('#operations').classList.contains('compact')) {
+                        if (summary) {
+                          if ($('#inspector').inert || $('#square').inert || box($('#meaning')).height===0 ||
+                              box($('#sheet')).top<box($('#selectors')).bottom ||
+                              $('#sheetHandle').hasAttribute('aria-description')) return 'landscape summary'
+                        } else if ($('#operations').classList.contains('compact')) {
                           const [a,b]=all('.tensors .choice').map(box), arrow=box($('#formulaArrow'))
                           const title=box($('#structureName')), eq=box($('#equation'))
                           if (Math.abs(arrow.left+arrow.width/2-(a.right+b.left)/2)>1 ||
