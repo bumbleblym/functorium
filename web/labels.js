@@ -80,10 +80,18 @@ export function smoothstep(lo, hi, value) {
   return t * t * (3 - 2 * t)
 }
 
-// Front-facing operation names stay opaque all the way to the centre.
-// Only the back half fades. Nested layer contrast is applied separately.
+// Normalise each layer independently. An eversion can take a corner
+// outside the ordinary sphere, so saturate at its two depth extremes.
+const boundedDepth = (z) => Math.min(1, Math.max(-1, z))
 export function vertexOpacity(depth, rear = 0.32) {
-  return rear + (1 - rear) * smoothstep(-0.8, 0, depth)
+  const t = (boundedDepth(depth) + 1) / 2
+  return rear + (1 - rear) * t * (2 - t)
+}
+
+export function vertexRadius(base, depth, emphasis, selected) {
+  const rest = base * (1 + boundedDepth(depth) / 6)
+  const target = base * (selected ? 19 / 12 : 5 / 4)
+  return rest + (target - rest) * emphasis
 }
 
 // Compare only the two ends of a physical edge. Normalizing by its

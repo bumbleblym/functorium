@@ -58,10 +58,23 @@ def check_appearance(browser, url):
         assert page.evaluate("localStorage.getItem('functorium.theme')") == override
         assert page.evaluate("localStorage.getItem('light')") is None
 
+    def faces(percent):
+        assert page.locator('#view-faceOpacity').input_value() == str(percent)
+        result = page.locator('#skeleton polygon').evaluate_all("""els=>{
+          const visible=els.map(e=>getComputedStyle(e)).filter(s=>s.display!=='none')
+          return [visible.map(s=>+s.fillOpacity),new Set(visible.map(s=>s.fill)).size]
+        }""")
+        if percent:
+            assert result == [[percent/100]*3,1],result
+        else:
+            assert all(value==0 for value in result[0]),result
+
     page.goto(url)
     check(True, initial=True)
+    faces(12)
     page.emulate_media(color_scheme="dark")
     check(False)
+    faces(18)
     page.locator("#theme").click()
     check(True, "light")
     page.reload()
@@ -86,13 +99,33 @@ def check_appearance(browser, url):
     page.evaluate("localStorage.setItem('light','true')")
     page.reload()
     check(True, "light", True)
+    faces(12)
     page.locator('[data-axis="3"][data-value=Sum]').click()
     page.locator('#view-background').evaluate("""s=>{
       s.value='Invert'; s.dispatchEvent(new Event('input',{bubbles:true}))
     }""")
     page.wait_for_selector("#space:not(.bright)")
+    faces(12)
     page.locator("#theme").click()
     page.wait_for_selector("#space.bright")
+    faces(18)
+    # Changing another setting must not pin the theme-dependent default.
+    page.reload()
+    page.locator("#vertices .chosen").wait_for()
+    page.locator("#theme").click()
+    faces(12)
+    for percent in [0,1,50,99,100,18]:
+        page.locator('#view-faceOpacity').evaluate("""(e,v)=>{
+          e.value=v; e.dispatchEvent(new Event('input',{bubbles:true}))
+        }""",percent)
+        faces(percent)
+    page.reload()
+    page.locator("#vertices .chosen").wait_for()
+    faces(18)
+    page.locator("#viewRestore").evaluate("b=>b.click()")
+    faces(12)
+    page.locator("#theme").click()
+    faces(18)
     page.add_init_script("""Object.defineProperty(window,'localStorage',{
       get(){throw new DOMException('Blocked','SecurityError')}
     })""")
@@ -529,18 +562,22 @@ def check_feedback(browser, url):
         for chart in ["operational", "categorical"]:
             if page.locator("#chartPicker").get_attribute("data-system") != chart:
                 page.locator(".current .dial").click()
-            for style in ["Filled", "Hollow"]:
+            for style in ["Filled", "Hollow", "By codomain"]:
                 field("vertexStyle", style)
                 for _ in range(2):
                     page.locator("#theme").click()
                     rest = read(alt)
-                    assert rest["r"] == 3 and rest["selected"] == 4.25
+                    assert 3 < rest["r"] <= 3.5 and rest["selected"] == 4.75
+                    assert abs(rest["hit"] - 12) < .001
+                    if projection == "nested" and style == "By codomain":
+                        inner = read("id-sum.id-sum")
+                        assert abs(inner["r"] - rest["r"]) < .001 and inner["cut"] > 0
                     move('circle[data-point="'+alt+'"]')
                     over = read(alt)
-                    assert over["r"] == 3.75 and over["selected"] == 4.25, over
+                    assert over["r"] == 3.75 and over["selected"] == 4.75, over
                     assert over["cut"] == (2.5 if style == "Hollow" else 0)
                     assert over["fill"] != rest["fill"] and over["color"] not in (rest["color"],rest["accent"])
-                    assert over["position"] == rest["position"] and over["hit"] == rest["hit"]
+                    assert over["position"] == rest["position"] and abs(over["hit"] - rest["hit"]) < .001
                     page.mouse.move(1, 1)
                     move('#vertices [data-point="'+alt+'"]')
                     assert read(alt) == over, ("label", projection, chart, style)
@@ -556,17 +593,17 @@ def check_feedback(browser, url):
     page.keyboard.press("Tab")
     label = page.locator('#vertices [data-point="'+alt+'"]')
     label.focus()
-    assert read(alt)["r"] == 7.5 and read(alt)["selected"] == 8.5
+    assert read(alt)["r"] == 7.5 and read(alt)["selected"] == 9.5
     label.press("ArrowLeft")
-    assert read(alt)["r"] == 6
+    assert 5 <= read(alt)["r"] <= 7
     page.locator("#cameraReset").click()
     page.locator('[data-axis="0"][data-value=Product]').press("Tab")
     assert page.evaluate("document.activeElement.dataset.value") == "Sum"
     assert read(alt)["r"] == 7.5
     page.dispatch_event("#drawing", "pointercancel")
-    assert read(alt)["r"] == 6
+    assert 6 < read(alt)["r"] <= 7
     page.locator('[data-axis="0"][data-value=Sum]').tap()
-    assert page.locator('#vertices .active').count() == 0 and read(alt)["r"] == 8.5
+    assert page.locator('#vertices .active').count() == 0 and read(alt)["r"] == 9.5
     # Looking down from Sum, the Product selector previews Apply behind
     # Alt. Even full feedback must respect the end-on occlusion.
     page.locator('[data-projection=cube]').click()
@@ -594,7 +631,7 @@ def check_feedback(browser, url):
         assert rest["r"] < mid["r"] < end["r"] == 3.75, (rest,mid,end)
         assert rest["ink"] < mid["ink"] < end["ink"] == 1
         assert all(mid[key] not in (rest[key],end[key]) for key in ("color","fill"))
-        assert abs(rest["hit"]-mid["hit"]) < .001 and rest["hit"] == end["hit"]
+        assert abs(rest["hit"]-mid["hit"]) < .001 and abs(rest["hit"]-end["hit"]) < .001
         assert rest["position"] == mid["position"] == end["position"]
         page.mouse.move(2, 2)
         page.clock.run_for(int(64 / speed))
@@ -1063,7 +1100,10 @@ def check_overlaps(page):
             const dy=Math.min(first.bottom,second.bottom)-Math.max(first.top,second.top)
             const near=b.closest('#gizmo') || +a.style.zIndex>+b.style.zIndex ? a : b
             const far=near===a ? b : a
-            if(dx<12 || dy<7 || opacity(near)<.95 || opacity(far)>.08)
+            // A centre-plane name now has about 82% contrast, while
+            // the compass must still yield to its full measured box.
+            const minimum = far.closest('#gizmo') ? .82 : .95
+            if(dx<12 || dy<7 || opacity(near)<minimum || opacity(far)>.08)
               return [name,other,dx,dy,opacity(near),opacity(far)]
           }
           let error
@@ -1182,7 +1222,7 @@ def check_small_controls(page):
     def alpha(el):
         return el.evaluate("el=>+getComputedStyle(el).opacity")
     near, rear = name('SumAlt'), name('SumUnalt')
-    assert alpha(near) == 1 and alpha(rear) < .28, (alpha(near),alpha(rear))
+    assert alpha(near) > .98 and alpha(rear) < .28, (alpha(near),alpha(rear))
     position = rear.bounding_box()
     rear.focus()
     assert rear.bounding_box() == position
@@ -1198,7 +1238,7 @@ def check_small_controls(page):
             # At home the four near names occupy separate boxes in either chart.
             assert page.evaluate("""()=>{
               const names=[...document.querySelectorAll('#vertices button[data-layer=Sum]')]
-              const boxes=names.filter(el=>+getComputedStyle(el).opacity===1).map(el=>el.getBoundingClientRect())
+              const boxes=names.filter(el=>+getComputedStyle(el).opacity>=.82).map(el=>el.getBoundingClientRect())
               return boxes.length===4 && boxes.every(a=>boxes.every(b=>a===b ||
                 a.bottom<=b.top || b.bottom<=a.top || a.right<=b.left || b.right<=a.left))
             }"""),(width,height,chart)

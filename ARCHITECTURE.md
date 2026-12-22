@@ -207,12 +207,17 @@ state and one keyboard stop. When hit areas overlap, pointer input picks
 the closest visible centre. Tab reaches each operation even when two
 names or dots coincide.
 
+Divide camera depth by the layer's sphere radius and clamp to [−1, 1].
+For this depth z, the ordinary dot radius is r(1 + z/6). With t = (z+1)/2,
+label ink interpolates from the configured rear opacity to full contrast
+by t(2−t). This gives 32%, 83% and 100% across the default depth range.
+Layer, end-on and overlap attenuation still apply. A smoothstep of the
+remaining ink suppresses overlapping compass text.
+
 The dot, label and corresponding selector share a reversible 120 ms
-preview on the frame clock. Hover and keyboard focus increase the radius
-to 1.25 times its configured value. Selection uses the full accent and
-17/12 of the base radius. A narrower transparent stroke keeps the hover
-target fixed. Contrast changes before end-on and overlap attenuation,
-so the same projected geometry and depth order apply throughout.
+preview on the frame clock. Hover and keyboard focus approach 1.25r.
+Selection uses the full accent and 19r/12. Adjusting the transparent
+stroke keeps the original pick discs fixed across rotation and preview.
 
 [labels.js](web/labels.js) samples 24 directions around each cube corner.
 Each of the three projected incident rays downweights directions near it.
@@ -461,10 +466,13 @@ the theme, and Invert blends to the opposite colour. Only the diagram
 changes. Version 1 preferences migrate explicit `invertBackground`
 booleans to Invert or Unchanged and retain saved opacity values.
 Foreground and selection colours adapt to the canvas luminance.
-The default 18% face opacity and zero shading give every visible face
-in one layer the same fill. Raising shading enables directional lighting
-and its inversion. Rear label opacity starts at 32%. Explicit earlier
-values survive a reload or JSON import. Above 18% opacity, a narrower range
+Face opacity defaults to 12% in light mode and 18% in dark mode.
+An omitted v1 faceOpacity follows the theme. A saved or imported value
+overrides both defaults until Restore defaults. The slider reads the
+actual opacity, with the full 0–100% range in both themes. Zero shading
+gives every visible face in one layer the same fill. Raising shading enables
+directional lighting and its inversion. Rear label opacity starts at 32%.
+Above 18% opacity, a narrower range
 of material greys and stronger wire contrast keep the drawing legible.
 The opacity control still determines how much of the surface behind a
 face is visible. The chosen accent remains stored verbatim.

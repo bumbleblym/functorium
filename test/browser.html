@@ -283,7 +283,7 @@
     )
     click('#viewRestore')
     check(
-      $('#view-faceOpacity').value === '18' &&
+      +$('#view-faceOpacity').value === (doc.documentElement.classList.contains('light') ? 12 : 18) &&
         $('#view-perspective').value === '12' &&
         $('#view-rearOpacity').value === '32' &&
         $('#view-background').value === 'Tint' &&
@@ -327,7 +327,14 @@
     const dots = () => all('#skeleton circle[data-point]').filter((dot) => Number(dot.style.opacity) > 0)
     check(
       dots().length === 8 &&
-        dots().every((dot) => dot.r.baseVal.value <= 4.5 && parseFloat(style(dot).strokeWidth) >= 18),
+        dots().every((dot) => {
+          const selected = dot.classList.contains('selected')
+          const depth = Number(dot.style.getPropertyValue('--depth')) / Math.sqrt(3)
+          const radius = dot.r.baseVal.value
+          const reach = radius + parseFloat(style(dot).strokeWidth) / 2
+          return Math.abs(radius - (selected ? 4.75 : 3 + depth / 2)) < .001 &&
+            Math.abs(reach - (selected ? 13.25 : 12)) < .001
+        }),
       'Small dots with extended hit areas',
     )
     for (const el of labels()) {
@@ -510,7 +517,7 @@
       if (el.dataset.layer === 'Sum') check(style(el).opacity === '0', 'Invisible halo on inactive name')
       const dot = $('#skeleton circle[data-point="' + el.dataset.point + '"]')
       if (el.dataset.layer === 'Product' && Number(dot.style.getPropertyValue('--depth')) >= 0)
-        check(style(el).opacity === '1', 'Opaque foreground')
+        check(+style(el).opacity >= .82, 'Foreground depth contrast')
     }
     check(!$('#drawing .leader'), 'No label leaders')
     check(

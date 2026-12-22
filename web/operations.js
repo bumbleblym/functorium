@@ -8,7 +8,7 @@ import { setupEdges } from './edges.js'
 import { renderStudy, studyFor } from './study.js'
 import { makeLights } from './light.js'
 import { setupCamera } from './camera.js'
-import { vertexOpacity, edgeClarity, innerContrast, shadeNames, smoothstep, textSize } from './labels.js'
+import { vertexOpacity, vertexRadius, edgeClarity, innerContrast, shadeNames, smoothstep, textSize } from './labels.js'
 import {
   charts,
   vertices,
@@ -66,7 +66,7 @@ function scheduler(render) {
 }
 
 export function setupOperations(update, icon, highlight, openModal) {
-  const { prefs, configure } = setupPreferences(() => {
+  const { prefs, configure, appearanceChanged } = setupPreferences(() => {
     sheet.motion()
     syncToggles()
     const modeChanged = $('gizmo').dataset.mode !== prefs.compass
@@ -90,6 +90,7 @@ export function setupOperations(update, icon, highlight, openModal) {
   const sheet = setupSheet(prefs, reduced)
   let selectionSource
   new MutationObserver(() => {
+    appearanceChanged()
     paintStyle()
     paint()
   }).observe(document.documentElement, {
@@ -535,16 +536,16 @@ export function setupOperations(update, icon, highlight, openModal) {
       dot.style.setProperty('--feedback', amount)
       button.style.setProperty('--feedback', amount)
     }
-    const growth = prefs.radius * amount / 4
-    const radius = prefs.radius + (prominent ? prefs.radius * (5 / 12) * fade : growth)
-    // Subtract the extra diameter from the transparent stroke. Hover
-    // can never enlarge its own pointer target or an adjacent target.
-    if (dot.radius !== radius || dot.hollow !== hollow || dot.prominent !== prominent) {
+    const radius = vertexRadius(prefs.radius, name.z, prominent ? fade : amount, prominent)
+    // Preserve the existing pick discs, independent of visual depth
+    // and hover. The transparent stroke extends half its width outward.
+    const hit = 9 + prefs.radius * (prominent ? 17 / 12 : 1)
+    if (dot.radius !== radius || dot.hollow !== hollow || dot.hit !== hit) {
       dot.radius = radius
       dot.hollow = hollow
-      dot.prominent = prominent
+      dot.hit = hit
       dot.setAttribute('r', radius)
-      dot.style.strokeWidth = growth && !prominent ? 18 - 2 * growth + 'px' : ''
+      dot.style.strokeWidth = 2 * (hit - radius) + 'px'
       cutout.setAttribute('r', hollow ? Math.max(0.5, radius - 1.25) : 0)
     }
     const alpha = opacity + amount * (p.exposed * p.opacity - opacity)

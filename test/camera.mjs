@@ -2,7 +2,7 @@ import { depthBands, edgeDepth, surfaces } from '../dist/surfaces.js'
 import { compassLayout, lens } from '../dist/camera.js'
 import assert from 'node:assert/strict'
 import { align, rotate, interpolate, resetPose, spatial, projectCamera, orbit } from '../dist/camera.js'
-import { fitAnchor, incidentOffset, labelPosition, vertexOpacity, compassOpacity, compassClarity, textCover, shadeNames, edgeClarity, innerContrast } from '../dist/labels.js'
+import { fitAnchor, incidentOffset, labelPosition, vertexOpacity, vertexRadius, compassOpacity, compassClarity, textCover, shadeNames, edgeClarity, innerContrast } from '../dist/labels.js'
 import {
   projectSpace,
   eversion,
@@ -599,14 +599,24 @@ for (const [dx, dy] of [
 assert.equal(compassOpacity(0, 1), 0)
 assert.equal(compassOpacity(1, 1), 1)
 assert.equal(vertexOpacity(-1), 0.32)
+assert(Math.abs(vertexOpacity(0) - 0.82) < 0.011)
+assert.equal(vertexOpacity(1), 1)
+for (const base of [1, 3, 6, 8]) {
+  for (const z of [-1, 0, 1]) {
+    assert.equal(vertexRadius(base, z, 0, false), base * (1 + z / 6))
+    assert.equal(vertexRadius(base, z, 1, false), base * 1.25)
+    assert.equal(vertexRadius(base, z, 1, true), base * 19 / 12)
+  }
+}
 assert.equal(vertexOpacity(-1, 0.24), 0.24)
 for (let i = 1; i <= 1000; i++) {
   const d = i / 1000
-  assert.equal(vertexOpacity(d), 1)
+  assert(vertexOpacity(d) > vertexOpacity(d - 0.001))
   for (const f of [
     (r) => compassOpacity(r, 0),
     (r) => compassOpacity(0.7, r * 2 - 1),
     (r) => vertexOpacity(r * 2 - 1),
+    (r) => vertexRadius(3, r * 2 - 1, 0, false),
   ]) {
     const change = f(d) - f(d - 0.001)
     assert(change >= -1e-12 && change < 0.006)

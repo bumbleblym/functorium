@@ -75,7 +75,7 @@ function valid(f, v) {
   const steps = (v - f.min) / f.step
   return v >= f.min && v <= f.max && Math.abs(steps - Math.round(steps)) < 1e-8
 }
-export function parseSettings(text) {
+function readSettings(text) {
   const data = JSON.parse(text)
   if (
     data?.version !== 1 ||
@@ -98,7 +98,10 @@ export function parseSettings(text) {
   for (const [key, value] of Object.entries(settings)) {
     if (!Object.hasOwn(fields, key) || !valid(fields[key], value)) throw Error('Invalid view setting: ' + key)
   }
-  return { ...defaults, ...data.settings }
+  return settings
+}
+export function parseSettings(text) {
+  return { ...defaults, ...readSettings(text) }
 }
 // Mix the two viewport colours in sRGB. Sum is a continuous layer
 // fraction in both projections, independent of the label exchange.
@@ -170,12 +173,18 @@ export function setupPreferences(refresh) {
   const $ = (id) => document.getElementById(id)
   const editor = $('viewJSON'),
     status = $('viewStatus')
-  const prefs = { ...defaults }
+  // Absence in the v1 object means follow the application theme. A
+  // saved percentage, including a previous default, stays literal.
+  let saved = {}
   try {
-    Object.assign(prefs, parseSettings(localStorage.getItem(storageKey)))
+    saved = readSettings(localStorage.getItem(storageKey))
   } catch {
     /* Empty, invalid or unavailable browser storage. */
   }
+  const faceDefault = () => document.documentElement.classList.contains('light') ? 12 : defaults.faceOpacity
+  let automatic = !Object.hasOwn(saved, 'faceOpacity')
+  const prefs = { ...defaults, faceOpacity: faceDefault(), ...saved }
+  const exportView = () => serialize({ ...prefs, faceOpacity: automatic ? undefined : prefs.faceOpacity })
   $('viewGroups').innerHTML = Object.entries(groups).map(group).join('')
   let nested = false
   function configure(projection) {
@@ -218,12 +227,21 @@ export function setupPreferences(refresh) {
     }
   }
   sync()
-  function apply(values, message = '') {
+  function appearanceChanged() {
+    if (!automatic || prefs.faceOpacity === faceDefault()) return
+    prefs.faceOpacity = faceDefault()
+    sync()
+  }
+  function apply(values, message = '', replace = false) {
+    if (replace) {
+      automatic = !Object.hasOwn(values, 'faceOpacity')
+      Object.assign(prefs, defaults, { faceOpacity: faceDefault() })
+    } else if (Object.hasOwn(values, 'faceOpacity')) automatic = false
     Object.assign(prefs, values)
     sync()
     status.textContent = message
     try {
-      localStorage.setItem(storageKey, serialize(prefs))
+      localStorage.setItem(storageKey, exportView())
     } catch {
       status.textContent = 'Storage unavailable. Changes apply to this tab only.'
     }
@@ -235,7 +253,7 @@ export function setupPreferences(refresh) {
   }
   $('viewRestore').onclick = () => {
     $('viewImport').hidden = true
-    apply(defaults, 'Defaults restored.')
+    apply({}, 'Defaults restored.', true)
   }
   function edit(text) {
     $('viewImport').hidden = false
@@ -244,7 +262,7 @@ export function setupPreferences(refresh) {
     editor.select()
   }
   $('viewCopy').onclick = async () => {
-    const text = serialize(prefs)
+    const text = exportView()
     try {
       await navigator.clipboard.writeText(text)
       status.textContent = 'Settings copied.'
@@ -264,12 +282,12 @@ export function setupPreferences(refresh) {
   }
   $('viewApply').onclick = () => {
     try {
-      const values = parseSettings(editor.value)
+      const values = readSettings(editor.value)
       $('viewCancel').click()
-      apply(values, 'Settings imported.')
+      apply(values, 'Settings imported.', true)
     } catch (e) {
       status.textContent = e instanceof SyntaxError ? 'Invalid JSON. Check the pasted text.' : e.message
     }
   }
-  return { prefs, configure }
+  return { prefs, configure, appearanceChanged }
 }
