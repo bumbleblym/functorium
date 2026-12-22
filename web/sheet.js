@@ -34,6 +34,22 @@ export function setupSheet(prefs, reduced) {
   function motion() {
     sheet.style.setProperty('--duration', reduced.matches ? '0ms' : 150 / prefs.speed + 'ms')
   }
+  let indexHeight
+  function scrollBounds() {
+    if (panel.hidden) return
+    const height = panel.clientHeight
+    if (sheet.classList.contains('index')) {
+      // Only the index hugs its contents. Inputs keep a fixed preview
+      // height, even as an edit adds a reset action or reveals a hint.
+      indexHeight = height + bar.offsetHeight + 1
+      sheet.style.setProperty('--index-stop', height)
+    }
+    sheet.classList.toggle('moreAbove', panel.scrollTop > 0.5)
+    sheet.classList.toggle('moreBelow', panel.scrollHeight - height - panel.scrollTop > 0.5)
+  }
+  const panelBounds = new ResizeObserver(scrollBounds)
+  for (const el of [panel, ...panel.children]) panelBounds.observe(el)
+  panel.addEventListener('scroll', scrollBounds)
   // The compact index, single-group preview and full editor all use
   // the same inputs. Preserve desktop disclosure state across resizes.
   function editor() {
@@ -53,6 +69,7 @@ export function setupSheet(prefs, reduced) {
     }
     const start = level === 2 && group ? group.offsetTop - panel.offsetTop : 0
     panel.scrollTop = positions.get(editing) ?? start
+    scrollBounds()
   }
   $('viewGroups').addEventListener('click', e => {
     const summary = e.target.closest('summary')
@@ -316,7 +333,8 @@ export function setupSheet(prefs, reduced) {
     cancel()
     const height = sheet.offsetHeight
     const start = sheet.getBoundingClientRect().top - root.getBoundingClientRect().top
-    const middle = group || sheet.classList.contains('operation') ? height - preview : height / 2
+    const middle = group || sheet.classList.contains('operation') ? height - preview :
+      !panel.hidden && indexHeight ? height - Math.min(height / 2, indexHeight) : height / 2
     const stops = [height - bar.offsetHeight - 1, middle, 0]
     drag = { id, y, time, start, stops, velocity: 0, last: y, offset: start, active: false }
   }

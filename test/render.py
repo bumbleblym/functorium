@@ -1127,7 +1127,7 @@ def check_adjustments(browser, url):
     def group(text):
         return page.locator('#viewGroups summary').and_(page.get_by_text(text,exact=True))
     panel=page.locator('#viewPanel')
-    for i,(w,h) in enumerate([(320,568),(402,681),(568,320),(756,352)]):
+    for i,(w,h) in enumerate([(320,568),(402,681),(568,320),(756,352),(402,874)]):
         page.set_viewport_size(dict(width=w,height=h))
         page.emulate_media(color_scheme='dark' if i%2 else 'light')
         page.locator('#operations.compact').wait_for()
@@ -1138,8 +1138,10 @@ def check_adjustments(browser, url):
         page.locator('#viewToggle').tap()
         if w==402:
             assert panel.evaluate("""el=>{
-              const boxes=[...el.querySelectorAll('summary')].map(e=>e.getBoundingClientRect())
-              return boxes.length>=8 && boxes[0].top===boxes[1].top && boxes[1].left>=boxes[0].right &&
+              const boxes=[...el.querySelectorAll('details:not([hidden]) summary')].map(e=>e.getBoundingClientRect())
+              const bottom=el.querySelector('footer').getBoundingClientRect().bottom
+              return boxes.length>=7 && Math.abs(innerHeight-bottom-parseFloat(getComputedStyle(el).paddingBottom))<1 &&
+                !el.closest('#sheet').matches('.moreAbove,.moreBelow') && boxes[0].top===boxes[1].top && boxes[1].left>=boxes[0].right &&
                 boxes.every(b=>b.height>=42 && b.bottom<=innerHeight) &&
                 el.scrollHeight<=el.clientHeight+1 && el.scrollWidth<=el.clientWidth
             }""")
@@ -1155,6 +1157,7 @@ def check_adjustments(browser, url):
         old=slider.input_value()
         page.touchscreen.tap(b['x']+b['width']*(.32 if int(old)>50 else .72),b['y']+7)
         assert slider.input_value()!=old and snapshot()==before
+        assert page.locator('#sheet').bounding_box()==sheet
         assert page.evaluate("""()=> {
           const value=+document.querySelector('#view-faceOpacity').value
           return JSON.parse(localStorage['functorium.view.v1']).settings.faceOpacity===value &&
@@ -1165,7 +1168,9 @@ def check_adjustments(browser, url):
         assert group('Appearance').evaluate('el=>document.activeElement===el')
         group('Motion').press('Enter')
         assert panel.evaluate('el=>el.scrollHeight>el.clientHeight')
-        page.locator('#view-eversion').scroll_into_view_if_needed()
+        page.locator('#sheet.moreBelow:not(.moreAbove)').wait_for()
+        panel.evaluate('el=>el.scrollTop=el.scrollHeight')
+        page.locator('#sheet.moreAbove:not(.moreBelow)').wait_for()
         preview_scroll = panel.evaluate('el=>el.scrollTop')
         assert preview_scroll>0 and snapshot()==before
         page.locator('#sheetHandle').press('ArrowUp')
