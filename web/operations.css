@@ -249,9 +249,14 @@ body:has(#operations:not([hidden])) .brand {font-size:var(--op-lg);font-weight:5
   scrollbar-width:thin;scrollbar-color:var(--border) transparent
 }
 #selectors {margin-bottom:10px;--gap:8px;--col:96px;--heading:21px;--row:40px;font-size:var(--op-sm)}
+/* Reserve the full variance caption plus its icon ends and padding
+   once the other column can still fit Product. Wider tracks share equally. */
+@container selectors (min-width:398px) {
+  #selectors {--variance:164px}
+}
 #selectors :is(.fields,.headings,.tensors) {
-  display:grid;grid-template-columns:var(--col) repeat(2,minmax(0,1fr));column-gap:var(--gap);
-  align-items:center
+  display:grid;column-gap:var(--gap);align-items:center;
+  grid-template-columns:var(--col) minmax(var(--variance,0px),1fr) minmax(0,1fr)
 }
 .fields>:first-child,.headings>:first-child {grid-column:2}
 .rowLabel {display:flex;align-items:center;justify-content:flex-start;gap:4px;color:var(--muted)}

@@ -1777,13 +1777,29 @@ def check_switches(page):
       return position()===0 && document.querySelector('#operations').dataset.sheet==='collapsed'
     }""")
     set_motion(page, reduced=True)
-    for width, height, short in [(320,568,True),(568,320,True),(1800,900,False)]:
+    for width, height, short in [(320,568,True),(402,681,True),(402,874,True),(568,320,True),
+                                 (1024,768,True),(1366,900,False),(1440,960,False),(1800,900,False)]:
         page.set_viewport_size(dict(width=width,height=height))
-        variance = page.locator('.current [data-value=Contravariant]')
-        variance.click()
-        suffix = variance.locator('.suffix')
-        assert suffix.is_visible() != short
-        assert suffix.evaluate("s=>getComputedStyle(s).backgroundColor === 'rgba(0, 0, 0, 0)'")
+        page.evaluate("new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))")
+        def tracks():
+            return page.locator('#selectors .current .choice,#selectors .tensors .choice').evaluate_all(
+                "els=>els.map(e=>{const r=e.getBoundingClientRect();return [r.x,r.width]})")
+        layout = tracks()
+        assert layout[:2]==layout[2:], (width,layout)
+        for word in ('Covariant','Contravariant'):
+            variance = page.locator(f'.current [data-value={word}]')
+            variance.click()
+            suffix = variance.locator('.suffix')
+            assert suffix.is_visible() != short, (width,word)
+            assert suffix.evaluate("s=>getComputedStyle(s).backgroundColor === 'rgba(0, 0, 0, 0)'")
+            assert tracks()==layout
+            assert variance.evaluate("""b=>{
+              const r=b.getBoundingClientRect(), text=b.querySelector('span').getBoundingClientRect()
+              return Math.min(text.left-r.left,r.right-text.right)>=3
+            }"""), (width,word)
+        for _ in range(2):
+            page.locator('.current .dial').click()
+            assert tracks()==layout
         for selector in ["#projectionPicker", ".current .choice", ".tensors [data-dim='3']"]:
             group = page.locator(selector).first
             selected = group.locator("button[aria-pressed=true]")
