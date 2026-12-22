@@ -3,7 +3,7 @@ import { setupCoordinates, setupAxisLinks } from './coordinates.js'
 import { setupFormula } from './formula.js'
 import { setupSheet } from './sheet.js'
 import { setupPreferences, accentOn, canvasBrightness } from './preferences.js'
-import { depthBands, surfaces, paintFaces, layerOpacity, extraDensity } from './surfaces.js'
+import { depthBands, surfaces, paintFaces, paintHalo, layerOpacity, extraDensity } from './surfaces.js'
 import { setupEdges } from './edges.js'
 import { renderStudy, studyFor } from './study.js'
 import { makeLights } from './light.js'
@@ -779,10 +779,14 @@ export function setupOperations(update, icon, highlight, openModal) {
     for (const v of projected.values()) {
       v.emphasis = holding ? 1 : 1 - nested * (v.op.codomain.tensor === 'Product' ? sumShare : 1 - sumShare)
     }
-    paintFaces(polygons, solid.faces, prefs, sumShare, nested, light, changed, canvas)
+    const coatings = paintFaces(polygons, solid.faces, prefs, sumShare, nested, light, changed, canvas)
+    const { width, height } = viewport
+    for (const { label, box } of camera.tips)
+      if (box) paintHalo(label, box, coatings, width, height)
     pickable.length = 0
     for (const name of names.values()) {
       const { p, dot, cutout, z, prominent } = name
+      paintHalo(name.button, name, coatings, width, height)
       const emphasis = projected.get(p.op).emphasis
       name.ink = p.opacity * emphasis * name.contrast * (prominent ? 1 : vertexOpacity(z, rearInk))
       // A layer can become invisible without any change of coordinates.

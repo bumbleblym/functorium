@@ -254,9 +254,12 @@ tie. The compass uses the same screen centre and yields to visible cube
 text. No overlap calculation moves a label or reads layout in a frame.
 A temporary focus readout identifies a concealed keyboard target.
 Selection stays in the inspector. Fading never moves a name. Compass names fade near their centre.
-Both sets of labels paint a 3.5 px stroke in the current stage colour
-before painting the glyph fill. This leaves a 1.75 px halo that shares
-the text opacity through theme changes, tint, inversion and eversion.
+The 1.75 px halo replays the stage colour and translucent face fills
+behind each glyph in paint order. Four half-plane tests per face reject
+unrelated surfaces. Only a crossing face needs a local polygon clip.
+Reusable, non-interactive strokes share the native label's opacity and
+depth plane, including on the compass. This uses projected geometry
+and cached text metrics without reading pixels or layout.
 The original wire hit paths remain continuous.
 
 [Depth bands](web/surfaces.js) interleave SVG strokes, dots and HTML

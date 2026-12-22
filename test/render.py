@@ -185,6 +185,41 @@ def check_typography(page):
     print("Rendered labels, type families and formula cells passed")
 
 
+def check_halos(browser, url):
+    # Remove wires and glyph fill. The halo alone should reproduce the
+    # translucent surface underneath it, even for the active inner cube.
+    page = browser.new_page(viewport=dict(width=402,height=681), reduced_motion='reduce')
+    page.goto(url)
+    page.locator('#vertices .chosen').wait_for()
+    page.add_style_tag(content="""
+      #skeleton :is(.cubeEdge,circle) {visibility:hidden}
+      #vertices button {color:transparent!important}
+    """)
+    for theme in ('light','dark'):
+        page.emulate_media(color_scheme=theme)
+        page.wait_for_function("light=>document.documentElement.classList.contains('light')===light",
+                               arg=theme=='light')
+        for projection,tensor,op in [('cube','Product','Alt'),('nested','Sum','SumAlt')]:
+            page.locator(f'[data-projection={projection}]').click()
+            page.locator(f'[data-axis="3"][data-value={tensor}]').click()
+            page.mouse.move(1,1)
+            label=page.get_by_text(op,exact=True).and_(page.locator('#vertices button'))
+            clip=label.bounding_box()
+            def image():
+                return Image.open(BytesIO(page.screenshot(clip=clip))).convert('L')
+            reference=image()
+            hide=page.add_style_tag(content='.halo{visibility:hidden}')
+            surface=image()
+            hide.evaluate("s=>s.remove()")
+            flat=page.add_style_tag(content='.halo:not(:first-of-type){visibility:hidden}')
+            canvas=image()
+            flat.evaluate("s=>s.remove()")
+            diff=lambda im: sum(ImageChops.difference(surface,im).tobytes())
+            assert diff(reference)<diff(canvas)*.35,(theme,op,diff(reference),diff(canvas))
+    page.close()
+    print('Surface-matched glyph strokes passed in both themes and projections')
+
+
 def check_wires(page, projection, expected):
     page.locator(f'[data-projection="{projection}"]').click()
     page.mouse.move(1, 1)
@@ -1722,6 +1757,7 @@ def run(engine, url, typography_only=False):
         return
     check_appearance(browser, url)
     check_inspection(browser, url)
+    check_halos(browser, url)
     check_axis_links(browser, url)
     check_feedback(browser, url)
     check_wires(page, "cube", 12)

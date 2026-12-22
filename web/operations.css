@@ -144,12 +144,13 @@ body:has(#operations:not([hidden])) .brand {font-size:var(--op-lg);font-weight:5
 #skeleton .lights svg {opacity:var(--fade)}
 #skeleton .lights path {stroke:var(--accent);stroke-width:2.5;stroke-linecap:round}
 #skeleton .lights circle {fill:var(--accent);stroke:none}
-/* The stroke and fill share a glyph and a single opacity. Painting
-   the fill last leaves 1.75px of the local canvas around each glyph. */
-#vertices button,#gizmo button span:last-child {
-  -webkit-text-stroke:3.5px var(--canvas);
-  paint-order:stroke fill;
+/* The native text stays in front of its strokes in the same opacity
+   and depth plane. Face clips affect only the decorative glyphs. */
+.halo {
+  position:absolute;inset:0;z-index:-1;pointer-events:none;
+  font:inherit;letter-spacing:inherit;-webkit-text-stroke:3.5px currentColor
 }
+.halo::before {content:attr(data-glyphs)}
 #focusName {
   position:absolute;right:4px;bottom:4px;pointer-events:none;z-index:102;
   font:400 var(--op-md)/1.25 var(--mono);color:var(--accent);

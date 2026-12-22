@@ -151,7 +151,9 @@ export function tonalRange(alpha) {
 }
 export function paintFaces(polygons, faces, prefs, sum, nested, light, changed = true, canvas) {
   const range = tonalRange(prefs.faceOpacity / 100)
-  faces.forEach(({ points, visible, normal, layer }, i) => {
+  const coatings = []
+  faces.forEach((face, i) => {
+    const { points, visible, normal, layer } = face
     const el = polygons[i],
       [p] = points
     const show = (visible || prefs.backfaces) && p.opacity
@@ -160,12 +162,62 @@ export function paintFaces(polygons, faces, prefs, sum, nested, light, changed =
     if (!show) return
     const shade = 255 * tone(normal, prefs, sum + (layer - sum) * nested, light)
     const material = 'rgb(' + shade + ' ' + shade + ' ' + shade + ')'
-    el.style.fill =
+    const fill =
       range === 1 ? material : 'color-mix(in srgb,' + material + ' ' + 100 * range + '%,' + canvas + ')'
-    el.style.fillOpacity = (prefs.faceOpacity / 100) * p.opacity * layerOpacity(p.emphasis, prefs)
+    const alpha = (prefs.faceOpacity / 100) * p.opacity * layerOpacity(p.emphasis, prefs)
+    el.style.fill = fill
+    el.style.fillOpacity = alpha
+    if (alpha) coatings.push({ points, fill, alpha })
     if (changed || newlyVisible) {
       const coordinates = points.map((v) => v.px + ',' + v.py).join(' ')
       if (el.getAttribute('points') !== coordinates) el.setAttribute('points', coordinates)
     }
   })
+  return coatings
+}
+
+// Replay the same translucent faces over the canvas-coloured glyph stroke.
+// Reject separated boxes using the face's four half-planes. Only an actual
+// boundary needs a clip, in the label's own coordinates. All dimensions
+// come from the projection and the existing font measurements.
+export function paintHalo(label, box, coatings, width, height) {
+  const x = box.x + width / 2, y = box.y + height / 2
+  const rx = box.width / 2 + 2, ry = box.height / 2 + 2
+  const layers = label.halos ??= []
+  let used = 0
+  function stroke(fill, alpha, clip) {
+    let el = layers[used++]
+    if (!el) {
+      el = document.createElement('b')
+      el.className = 'halo'
+      el.setAttribute('aria-hidden', 'true')
+      layers.push(el)
+    }
+    if (!el.parentNode) {
+      el.dataset.glyphs = label.firstChild.data
+      label.append(el)
+    }
+    if (el.hidden) el.hidden = false
+    if (el.ink !== fill) el.style.color = el.ink = fill
+    if (el.alpha !== alpha) el.style.opacity = el.alpha = alpha
+    if (el.clip !== clip) el.style.clipPath = el.clip = clip
+  }
+  stroke('var(--canvas)', 1, '')
+  faces: for (const { points, fill, alpha } of coatings) {
+    let crossing = false
+    for (let j = 0; j < 4; j++) {
+      const a = points[j], b = points[(j + 1) % 4], c = points[(j + 2) % 4]
+      const dx = b.px - a.px, dy = b.py - a.py
+      const sign = Math.sign(dx * (c.py - a.py) - dy * (c.px - a.px))
+      const distance = sign * (dx * (y - a.py) - dy * (x - a.px))
+      const reach = Math.abs(dx) * ry + Math.abs(dy) * rx
+      if (!sign || distance <= -reach) continue faces
+      if (distance < reach) crossing = true
+    }
+    const clip = crossing ? 'polygon(' + points.map(p =>
+      (p.px - x + box.width / 2) + 'px ' + (p.py - y + box.height / 2) + 'px'
+    ).join(',') + ')' : ''
+    stroke(fill, alpha, clip)
+  }
+  for (; used < layers.length; used++) if (!layers[used].hidden) layers[used].hidden = true
 }
