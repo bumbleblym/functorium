@@ -32,6 +32,14 @@ regenerate it. Use `npm run build` for a static build and `npm start`
 to serve it. With Chrome or
 Chromium installed, run `python3 test/browser.py google-chrome` in the
 development shell, substituting your browser executable as needed.
+To run a single viewport against `dist/`, use
+
+```sh
+python3 test/browser.py --viewport 320x568 google-chrome
+```
+
+Repeat `--viewport` for additional sizes, e.g. `--viewport 320x568 --viewport 568x320`.
+Omit it to run the full CI matrix of sizes. Browser flags follow the executable.
 
 For the packaged site and flake checks, run
 

@@ -584,12 +584,20 @@
           .map((el) => el.textContent.toLowerCase().replace(/^(sum)?(un)?/, '')),
       )
       check(roots.size === 4, 'Readable near names regardless of selection')
-      // The two Apply names share a few pixels on short landscapes. Use
-      // a clear corner there so this tests full reveal independently of depth.
-      const dot = landscape && muted === 'Sum'
-        ? dots().find(el => el.dataset.point === 'id-product.dual-sum')
-        : dots().find(el => el.dataset.layer === muted)
-      const name = labels().find((el) => el.dataset.point === dot.dataset.point)
+      // Choose by projected geometry before feedback. A muted corner can
+      // sit behind a dot even when the two captions are well separated.
+      const obstacles = [...dots(), ...activeNames].filter(alpha).map(el => ({
+        rect: box(el), z: zIndex(el.matches('circle') ? el.parentNode : el),
+      }))
+      function clearance(name) {
+        const r = box(name)
+        return Math.min(...obstacles.filter(o => o.z > zIndex(name)).map(({ rect: t }) =>
+          Math.hypot(Math.max(0, r.left - t.right, t.left - r.right),
+                     Math.max(0, r.top - t.bottom, t.top - r.bottom))))
+      }
+      const name = labels().filter(el => el.dataset.layer === muted)
+        .sort((a, b) => clearance(b) - clearance(a))[0]
+      const dot = dots().find(el => el.dataset.point === name.dataset.point)
       const position = centre(name)
       function revealed() {
         check(alpha(dot) === 1 && alpha(name) === 1, 'Reveal muted dot and name')
@@ -617,6 +625,23 @@
       check(alpha(dot) <= 0.33 && alpha(name) === 0, 'Restore muted dot and hidden name')
     }
     await checkLayers('Product')
+    if (width === 320 && height === 568) {
+      // Grow the selected Apply disc across the focused SumApply caption.
+      // Full feedback must yield to the foreground even with focus held.
+      const rear = labels().find(el => el.textContent === 'SumApply')
+      rear.focus({ preventScroll: true })
+      await previewed(rear, 1)
+      const ink = []
+      for (let radius = 1; radius <= 8; radius += .5) {
+        setView('radius', radius)
+        ink.push(alpha(rear))
+      }
+      check(ink[0] === 1 && ink.some(a => a > 0 && a < 1) && ink.at(-1) === 0,
+        'Foreground dot progressively obscures a focused rear name')
+      setView('radius', 3)
+      rear.blur()
+      await previewed(rear, 0)
+    }
     for (const name of labels()) {
       const b = box(name),
         area = box($('#drawing'))
@@ -1292,15 +1317,16 @@
   }
   let report = 'OK'
   try {
-    for (const [w, h] of [
+    const requested = new URLSearchParams(location.search).getAll('viewport')
+    const sizes = requested.length ? requested.map(size => size.split('x').map(Number)) : [
       [1440, 900],
       [1024, 768],
       [660, 850],
       [390, 844],
       [320, 568],
       [568, 320],
-    ])
-      await exercise(w, h)
+    ]
+    for (const [w, h] of sizes) await exercise(w, h)
   } catch (e) {
     report = e.message + '\n' + e.stack
   }
