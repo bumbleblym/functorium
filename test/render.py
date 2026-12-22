@@ -1429,7 +1429,9 @@ def check_disclosures(browser,url):
         assert code.evaluate("e=>getComputedStyle(e).userSelect || getComputedStyle(e).webkitUserSelect")=='text'
     set_motion(page,reduced=False)
     summary = page.locator('#study summary').first
-    assert marker(summary)[3]>0
+    # The application updates the sheet duration in its own media change listener.
+    page.wait_for_function("""() => parseFloat(getComputedStyle(
+      document.querySelector('#study summary'), '::before').transitionDuration) > 0""")
     summary.click()
     summary.press('Enter')
     page.evaluate("Promise.allSettled(document.getAnimations().map(a=>a.finished))")
