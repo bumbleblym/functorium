@@ -1,9 +1,9 @@
 import { charts, otherChart } from './space.js'
 
-// Position is measured in detents. Six tangent planes share a horizontal
+// Position is measured in detents. Eight tangent planes share a horizontal
 // axis. Keep the turn count unwrapped even when a face comes round again.
 const systemAt = (index) => (index % 2 ? 'categorical' : 'operational')
-const wrap = (i) => ((i % 6) + 6) % 6
+const wrap = (i) => ((i % 8) + 8) % 8
 
 function field(system, axis, icon) {
   const { label, choices } = charts[system].axes[axis]
@@ -20,7 +20,7 @@ function facet(i, icon) {
   const system = systemAt(i)
   const categorical = system === 'categorical'
   const label = categorical ? 'Categorical' : 'Operational'
-  return `<div class="facet" data-chart="${system}" style="transform:rotateX(${-60 * i}deg) translateZ(var(--apothem))">
+  return `<div class="facet" data-chart="${system}" style="transform:rotateX(${-45 * i}deg) translateZ(var(--apothem))">
     <table aria-label="${label} coordinates">
       ${categorical ? headings('Domain', 'Codomain') : headings('Variance', 'Direction')}
       <tbody><tr><th scope="row"><button class="dial" aria-label="${label}" title="${label} · Change coordinates">
@@ -32,7 +32,7 @@ function facet(i, icon) {
 
 export function setupDrum(root, icon, frames, reduced, prefs, change) {
   root.innerHTML = `<div id="chartPicker" class="drum" role="region" aria-label="Coordinate system">
-    <div class="rotor">${Array.from({ length: 6 }, (_, i) => facet(i, icon)).join('')}</div>
+    <div class="rotor">${Array.from({ length: 8 }, (_, i) => facet(i, icon)).join('')}</div>
   </div>
   <table class="tensors">
     ${headings('Domain', 'Codomain')}
@@ -60,8 +60,12 @@ export function setupDrum(root, icon, frames, reduced, prefs, change) {
     for (const face of faces) {
       const active = face === current
       face.classList.toggle('current', active)
-      face.inert = !active
+      face.setAttribute('aria-hidden', !active)
+      for (const field of face.querySelectorAll('.choice')) field.inert = !active
       const dial = face.querySelector('.dial')
+      const step = wrap(faces.indexOf(face) - index)
+      dial.dataset.step = step === 7 ? -1 : step
+      dial.tabIndex = active ? 0 : -1
       if (active) dial.dataset.system = system
       else delete dial.dataset.system
       for (const b of face.querySelectorAll('[data-index]')) {
@@ -82,12 +86,12 @@ export function setupDrum(root, icon, frames, reduced, prefs, change) {
 
   function draw(value) {
     position = value
-    rotor.style.transform = 'translateZ(calc(-1 * var(--apothem))) rotateX(' + position * 60 + 'deg)'
+    rotor.style.transform = 'translateZ(calc(-1 * var(--apothem))) rotateX(' + position * 45 + 'deg)'
     const nearest = Math.round(position)
     if (nearest !== stop) activate(nearest)
     // Lighting falls off continuously with each surface normal.
-    for (let i = nearest - 1; i <= nearest + 1; i++) {
-      const shade = (1 - Math.cos(((position - i) * Math.PI) / 3)) * 12
+    for (let i = nearest - 2; i <= nearest + 2; i++) {
+      const shade = (1 - Math.cos(((position - i) * Math.PI) / 4)) * 9
       faces[wrap(i)].style.backgroundColor = 'color-mix(in srgb,var(--text) ' + shade + '%,var(--panel))'
     }
   }
@@ -113,7 +117,8 @@ export function setupDrum(root, icon, frames, reduced, prefs, change) {
     tick(start)
   }
   stage.onclick = (e) => {
-    if (e.target.closest('.dial')) turn(1)
+    const dial = e.target.closest('.dial')
+    if (dial) turn(Number(dial.dataset.step) === -1 ? -1 : 1)
   }
   stage.onkeydown = (e) => {
     if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return

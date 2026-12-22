@@ -229,13 +229,16 @@ Each exchanging pair follows opposite quadratic arcs, keeping its
 midpoint fixed. Each dot travels at most a quarter of the projected edge
 or 24 CSS pixels off the segment, whichever is smaller. Its name uses the
 same radial rule throughout. Reversing the switch retraces these arcs.
-[The coordinate drum](web/drum.js) has six alternating faces on one
-horizontal axis. With face height h the apothem is h√3/2. Translate the
+[The coordinate drum](web/drum.js) has eight alternating faces on one
+horizontal axis. With face height h the apothem is h/(2 tan(π/8)). Translate the
 axis back by that distance so the front plane meets the tensor row at
-unit scale. If u counts signed 60° steps, the nearest integer chooses
+unit scale. If u counts signed 45° steps, the nearest integer chooses
 the active chart and (1 − cos πu)/2 interpolates the marker positions.
 The compass, adjacency, heading and readout use the active chart.
-The selected operation, camera and tensor controls remain independent.
+A single aperture reveals the adjacent names above and below the first
+column. The inactive fields remain inert, and only the current coordinate
+selector participates in the tab order. The selected operation, camera
+and tensor controls remain independent.
 A wire crossing creates no new vertex. Picking, comparisons and pulses
 use endpoint identities from the active chart.
 

@@ -208,7 +208,7 @@ body:has(#operations:not([hidden])) .brand {font-size:var(--op-lg);font-weight:5
 
 /* Coordinates and inspector */
 #square,#dock {min-width:0;background:var(--panel);border-left:1px solid var(--border)}
-#square {grid-area:controls;padding:26px var(--gutter) 0;container-type:inline-size}
+#square {grid-area:controls;padding:10px var(--gutter) 0;container-type:inline-size}
 #dock {grid-area:details;min-height:0}
 #sheet {height:100%;background:var(--panel);display:flex;flex-direction:column}
 #sheetBar {display:none}
@@ -217,23 +217,28 @@ body:has(#operations:not([hidden])) .brand {font-size:var(--op-lg);font-weight:5
   padding:0 var(--gutter) 20px;container-type:inline-size;
   scrollbar-width:thin;scrollbar-color:var(--border) transparent
 }
-#selectors {margin-bottom:10px;--gap:8px;--col:78px;--heading:24px;font-size:var(--op-sm)}
+#selectors {margin-bottom:10px;--gap:8px;--col:78px;--heading:21px;font-size:var(--op-sm)}
 #selectors table {width:100%;table-layout:fixed;border-spacing:0}
 #selectors :is(td,th) {padding:0 0 0 var(--gap)}
 #selectors tr>:first-child {width:var(--col);padding-left:0;text-align:left}
 #selectors th {color:var(--muted)}
 #selectors th[scope=col] {height:var(--heading)}
-/* Six tangent planes. Translate the common axis back by the apothem
+/* Eight tangent planes. Translate the common axis back by the apothem
    so the front surface is exactly at z = 0 at every stop. */
 .drum {
-  --face:calc(40px + var(--heading));--apothem:calc(.866025404 * var(--face));
-  position:relative;height:var(--face);perspective:900px;overflow:clip;
-  touch-action:pan-y;user-select:none;margin-bottom:var(--gap)
+  --face:calc(40px + var(--heading));--apothem:calc(1.207106781 * var(--face));
+  --peek:calc(var(--face) * .435);
+  position:relative;z-index:1;height:calc(var(--face) + 2 * var(--peek));perspective:1400px;overflow:clip;
+  touch-action:pan-y;user-select:none;margin-bottom:calc(1px + var(--heading) * -.96);
+  clip-path:polygon(0 0,var(--col) 0,var(--col) var(--peek),100% var(--peek),
+    100% calc(100% - var(--peek)),var(--col) calc(100% - var(--peek)),var(--col) 100%,0 100%)
 }
-.rotor {position:absolute;inset:0;transform-style:preserve-3d}
+.rotor {position:absolute;inset:var(--peek) 0;transform-style:preserve-3d}
 .facet {position:absolute;inset:0;backface-visibility:hidden;background:var(--panel)}
 .dial {position:absolute;inset:0 auto 0 0;width:var(--col);gap:4px;color:var(--accent)}
 .dial .ic {width:16px;height:16px;stroke-width:1.8}
+.facet:not(.current) .dial {color:var(--muted)}
+.facet .dial:hover {color:var(--accent)}
 .dial:focus-visible {outline-offset:-3px}
 #selectors.categorical .tensors thead {visibility:hidden}
 #selectors .readout {text-align:center;font-size:var(--op-xs);color:var(--muted);margin-top:10px;white-space:nowrap}
@@ -339,7 +344,7 @@ body:has(#operations:not([hidden])) .brand {font-size:var(--op-lg);font-weight:5
 }
 .stacked :is(#square,#dock) {border-left:0}
 .stacked #square {border-top:1px solid var(--border)}
-.compact #square {padding-top:8px}
+.compact #square {padding-top:4px}
 .compact #dock {
   position:absolute;grid-area:auto;inset:0;z-index:2;overflow:clip;
   pointer-events:none;border:0;background:none
@@ -381,7 +386,7 @@ body:has(#operations:not([hidden])) .brand {font-size:var(--op-lg);font-weight:5
   body:has(#operations:not([hidden])) .top :is(.brand,.actions) {height:100%}
   #operations {--gutter:10px}
   #space {padding-block:5px 1px;--tool-inset:6px}
-  #square {padding-top:5px}
+  #square {padding-top:1px}
   #selectors {--heading:19px;--gap:4px;margin-bottom:4px}
   #selectors .readout {margin-top:4px}
 }
