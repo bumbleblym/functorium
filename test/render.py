@@ -1275,6 +1275,81 @@ def check_view_dependencies(browser,url):
     print('Effective motion, interruption, lighting, labels, compass and inactive overrides passed')
 
 
+def check_setting_samples(browser, url):
+    for w,h,projection in [(402,874,'cube'),(568,320,'nested'),(1440,900,'cube')]:
+        page=browser.new_page(viewport=dict(width=w,height=h),has_touch=True,
+                              reduced_motion='reduce',color_scheme='dark')
+        page.goto(url+'#operations=dual-sum.id-product&system=categorical&projection='+projection)
+        page.locator('#vertices .chosen').wait_for()
+        page.locator('#drawing').press('ArrowLeft')
+        page.locator('#drawing').press('+')
+        page.locator('#viewToggle').tap()
+        def group(name):
+            page.locator('#viewGroups summary').and_(page.get_by_text(name,exact=True)).tap()
+        def state():
+            return page.evaluate("""()=>{
+              const $=s=>document.querySelector(s), d=$('#drawing')
+              return [location.href,history.length,d.dataset.pose,d.dataset.zoom,d.dataset.radius,
+                      $('#structureName').textContent,$('#equation').textContent,
+                      [...document.querySelectorAll('[data-axis][aria-pressed=true]')].map(b=>b.dataset.value),
+                      $('#vertices [aria-pressed=true]').dataset.point]
+            }""")
+        def active():
+            return page.evaluate("""()=>[...document.querySelectorAll('#vertices button')]
+              .filter(e=>!e.hidden && +getComputedStyle(e).opacity>.2).map(e=>e.dataset.layer)""")
+        group('Sum codomain')
+        before = state()
+        preview=page.locator('#previewSum')
+        preview.tap()
+        assert preview.get_attribute('aria-pressed')=='true' and set(active())=={'Sum'}
+        assert state()==before and page.evaluate("localStorage.getItem('functorium.view.v1')") is None
+        page.locator('#view-background').select_option('Invert')
+        assert page.locator('#space.bright').count() and state()==before
+        preview.press('Enter')
+        assert set(active())=={'Product'} and state()==before
+        preview.tap()
+        if w<1000:
+            page.locator('#viewBack').tap()
+            page.locator('#sheetHandle').press('ArrowUp')
+        else:
+            group('Sum codomain')
+        group('Motion')
+        assert set(active())=={'Product'} and state()==before
+        trace=page.locator('#replayTrace')
+        turn=page.locator('#replayEversion')
+        assert trace.is_hidden() and turn.is_hidden()
+        set_motion(page,reduced=False)
+        trace.wait_for()
+        trace.tap()
+        page.locator('.lights g').first.wait_for(state='attached')
+        assert state()==before
+        if w<1000:
+            assert page.locator('#viewBack').is_visible()
+            page.wait_for_function("""()=>document.querySelector('#sheet').getBoundingClientRect().top >=
+              document.querySelector('#space').getBoundingClientRect().bottom-1 ||
+              !document.querySelector('#operations.stacked')""")
+        page.locator('#drawing:not(.moving)').wait_for()
+        assert page.locator('.lights g').count()==0 and state()==before
+        if projection=='cube':
+            turn.press('Enter')
+            page.locator('#drawing.everting').wait_for()
+            page.wait_for_function("document.querySelector('#vertices .chosen').dataset.layer==='Sum'")
+            assert state()==before
+            page.locator('#drawing:not(.moving)').wait_for()
+            assert set(active())=={'Product'} and state()==before
+            turn.tap()
+            page.locator('#drawing.everting').wait_for()
+            set_motion(page,reduced=True)
+            turn.wait_for(state='hidden')
+        else:
+            assert turn.is_hidden()
+            trace.tap()
+            page.locator('#viewClose').tap()
+        assert set(active())=={'Product'} and state()==before and page.locator('.lights g').count()==0
+        page.close()
+    print('Sum preview, trace and eversion preserve route, history, selection and camera')
+
+
 def check_overrides(browser, url):
     page=browser.new_page(viewport=dict(width=1024,height=768),has_touch=True,
                           reduced_motion='reduce',color_scheme='light')
@@ -2522,6 +2597,7 @@ def run(engine, url, typography_only=False):
     check_desktop_editor(browser, url)
     check_overrides(browser, url)
     check_view_dependencies(browser, url)
+    check_setting_samples(browser, url)
     check_preview(page)
     check_disclosures(browser, url)
     check_formula(page)

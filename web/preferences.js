@@ -172,6 +172,13 @@ function group([name, settings], icon) {
     return `<div${row}><label for="view-${key}">${f.label}</label>${input(key, f)}${reset}</div>
       <small class="requirement" aria-hidden="true"></small>`
   })
+  if (settings.background) rows.unshift(`<p class="samples">
+    <button id="previewSum" aria-pressed="false" aria-controls="drawing">Preview Sum</button>
+  </p>`)
+  if (settings.eversion) rows.push(`<p class="samples">
+    <button id="replayEversion" aria-controls="drawing">Replay eversion</button>
+    <button id="replayTrace" aria-controls="drawing">Replay selection</button>
+  </p>`)
   return (
     '<details ' +
     (name === 'Appearance' ? 'open' : '') +
@@ -240,6 +247,8 @@ export function setupPreferences(refresh, icon, motionQuery) {
       propagation: noMotion,
       eversion: nested ? 'Switch to the single cube.' : noMotion,
     }
+    $('replayEversion').hidden = !!disabled.eversion
+    $('replayTrace').hidden = !!noMotion || !prefs.propagation
     for (const [key, reason] of Object.entries(disabled)) {
       const field = $('view-' + key)
       field.disabled = !!reason

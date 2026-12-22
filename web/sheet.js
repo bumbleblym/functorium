@@ -2,7 +2,7 @@ import { expressions } from './formula.js'
 
 // One non-modal surface. Its reserved grid track never changes height.
 // The camera and coordinate controls remain operable outside the sheet.
-export function setupSheet(prefs, reduced) {
+export function setupSheet(prefs, reduced, endSample) {
   const $ = (id) => document.getElementById(id)
   const root = $('operations'),
     space = $('space'),
@@ -86,7 +86,17 @@ export function setupSheet(prefs, reduced) {
     snap(1)
     focus(previous)
   }
+  // A full compact editor covers the drawing. Bring the same native
+  // controls back to their adjustment stop before running a sample.
+  function reveal(control) {
+    if (!compact || level !== 2) return
+    group = control.closest('details')
+    snap(1)
+    focus(control)
+    control.scrollIntoView({ block: 'nearest' })
+  }
   function snap(value) {
+    endSample()
     // Record the outgoing scroll range before the next stop changes
     // the panel height or closes any disclosures.
     if (editing) {
@@ -429,6 +439,7 @@ export function setupSheet(prefs, reduced) {
     })
   return {
     measure,
+    reveal,
     change,
     settled,
     motion,

@@ -82,11 +82,12 @@ export function setupOperations(update, icon, highlight, openModal) {
       route = null
     }
     if (point && reduced.matches) formula(point, 0)
-    if (reduced.matches && animation) move(false)
+    if (sample?.hidden) endSample()
+    else if (reduced.matches && animation) move(false)
     else paint()
   }
   const space = $('space')
-  const sheet = setupSheet(prefs, reduced)
+  const sheet = setupSheet(prefs, reduced, endSample)
   let selectionSource
   new MutationObserver(() => {
     appearanceChanged()
@@ -853,6 +854,46 @@ export function setupOperations(update, icon, highlight, openModal) {
     if (hitsChanged) edgeView.paint(projected)
     lights.draw(projected, route, waveTime, chart, order)
   }
+  // Samples borrow the same clocks and projected layers as real changes.
+  // Only show() can commit a point. No sample calls the route writer.
+  const sum = $('previewSum'), eversion = $('replayEversion'), trace = $('replayTrace')
+  let sample
+  const selectedLayer = () => Number(point.codomain.tensor === 'Sum')
+  function indicate(control) {
+    sample = control
+    sum.setAttribute('aria-pressed', sample === sum)
+    for (const button of [eversion, trace]) {
+      const playing = button === sample
+      button.classList.toggle('playing', playing)
+      button.textContent = (playing ? 'Stop ' : 'Replay ') + (button === trace ? 'selection' : 'eversion')
+    }
+  }
+  function endSample() {
+    if (!sample) return
+    indicate(null)
+    move(false)
+  }
+  for (const control of [sum, eversion, trace]) {
+    control.onclick = () => {
+      const stop = control === sample
+      endSample()
+      if (stop || control.hidden) return
+      sheet.reveal(control)
+      indicate(control)
+      if (control === trace) {
+        // Traverse all three spatial axes, ending at the real selection.
+        const opposite = [0, 1, 2].reduce((op, axis) => chart.flip(op, axis), point)
+        move(true, opposite)
+      } else move(control === eversion, null, 1 - selectedLayer())
+    }
+  }
+  const panel = $('viewPanel')
+  panel.addEventListener('toggle', e => {
+    if (sample && !e.target.open && e.target.contains(sample)) endSample()
+  }, true)
+  for (const event of ['focusin', 'pointerdown']) panel.addEventListener(event, e => {
+    if (sample && !sample.closest('details').contains(e.target)) endSample()
+  })
   function finish() {
     settling = false
     animation = 0
@@ -860,10 +901,12 @@ export function setupOperations(update, icon, highlight, openModal) {
     lights.stop()
     if (!picker.running) drawing.classList.remove('moving')
     geometryChanged = layerChanged = false
+    if (sample === eversion && sumShare !== selectedLayer()) return move(true)
+    if (sample && sample !== sum) indicate(null)
     sheet.settled()
   }
 
-  function move(animate, previous) {
+  function move(animate, previous, endSum = selectedLayer()) {
     lights.stop()
     route =
       prefs.propagation && animate && !reduced.matches && previous && previous !== point
@@ -873,7 +916,6 @@ export function setupOperations(update, icon, highlight, openModal) {
     frames.cancel('motion')
     settling = false
     const endNested = projection === 'nested' ? 1 : 0
-    const endSum = point.codomain.tensor === 'Sum' ? 1 : 0
     const startSum = sumShare
     const startNested = nested
     const motion = animate && !reduced.matches
@@ -951,7 +993,8 @@ export function setupOperations(update, icon, highlight, openModal) {
     if (prefs.transitions !== 'System') return
     sheet.motion()
     syncToggles()
-    if (point && reduced.matches) move(false)
+    if (sample?.hidden) endSample()
+    else if (point && reduced.matches && sample !== sum) move(false)
   })
   const notation = () =>
     openModal(
@@ -1001,6 +1044,7 @@ export function setupOperations(update, icon, highlight, openModal) {
     )
 
   function show(next, animate) {
+    endSample()
     cancelHold()
     if (!fromSlide && (!animate || next.system !== system)) {
       picker.reset(next.system)
@@ -1017,6 +1061,7 @@ export function setupOperations(update, icon, highlight, openModal) {
     }
     const previous = point
     point = next.point
+    sum.hidden = !!selectedLayer()
     const current = chart.binding(turn.angle, turn.face?.axis ?? 0)
     if (binding !== current) bindSlots(current)
     if (projection !== next.projection) {

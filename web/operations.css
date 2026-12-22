@@ -670,6 +670,13 @@ body:has(#operations:not([hidden])) .brand {font-size:var(--op-lg);font-weight:5
 #viewGroups summary {padding:10px 0;cursor:pointer;border-top:1px solid var(--subtle)}
 #viewGroups details[open] {padding-bottom:8px}
 #viewGroups details>div {min-height:36px;position:relative}
+#viewGroups .samples {display:flex;gap:6px;margin:0}
+#viewGroups .samples:has(>button:not([hidden])) {padding-block:2px}
+#viewGroups .samples button {
+  flex:1;min-height:40px;color:var(--mid);background:var(--surface);
+  border:1px solid var(--subtle);border-radius:5px;white-space:normal
+}
+#viewGroups .samples button:is([aria-pressed=true],.playing) {color:var(--accent);border-color:currentColor}
 #viewGroups .requirement:not(:empty) {display:block;color:var(--muted);line-height:1.35;padding-bottom:6px}
 #viewGroups .modified summary {position:relative}
 #viewGroups .modified summary::after {
