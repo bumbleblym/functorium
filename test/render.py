@@ -87,6 +87,40 @@ def check_nested(page):
     print("Nested layer taps, previews, holds and drag cancellation passed")
 
 
+def check_transparent_layers(page):
+    """Hit-test both hidden layers, then inspect their operations with the keyboard."""
+    page.mouse.move(2, 2)
+    page.evaluate("""() => {
+      for (const [key, value] of [['inactive', 0], ['bridges', 'Hidden']]) {
+        const field = document.querySelector('#view-' + key)
+        field.value = value
+        field.dispatchEvent(new Event('input', { bubbles: true }))
+      }
+    }""")
+    for active, inactive in [('Sum', 'Product'), ('Product', 'Sum')]:
+        page.locator(f'#selectors [data-axis="3"][data-value="{active}"]').click()
+        page.mouse.move(2, 2)
+        dots = page.locator(f'#skeleton circle[data-layer="{inactive}"]')
+        assert dots.count() == 8 and dots.evaluate_all("""dots => dots.every(dot => {
+          const r = dot.getBoundingClientRect()
+          const stack = document.elementsFromPoint(r.left + r.width/2, r.top + r.height/2)
+          const label = document.querySelector('#vertices [data-point="' + dot.dataset.point + '"]')
+          return getComputedStyle(dot).opacity === '0' && !stack.includes(dot) &&
+            getComputedStyle(dot).pointerEvents === 'none' &&
+            getComputedStyle(label).pointerEvents === 'none' && label.tabIndex === 0
+        })""")
+        # The 12 inactive wires and 8 bridges still support keyboard comparisons.
+        assert page.locator('#geometry .hit[tabindex="0"]').evaluate_all(
+            "hits => hits.filter(h => getComputedStyle(h).pointerEvents === 'none').length"
+        ) == 20
+        label = page.locator(f'#vertices [data-layer="{inactive}"]').first
+        label.focus()
+        assert label.evaluate("el => document.activeElement === el && +getComputedStyle(el).opacity > 0")
+        label.blur()
+    page.locator("#viewRestore").evaluate("button => button.click()")
+    print("Transparent layers exclude pointer hits and retain keyboard inspection")
+
+
 def check_sheet(page):
     def state():
         return page.locator("#operations").get_attribute("data-sheet")
@@ -333,6 +367,7 @@ def run(engine, url):
     check_wires(page, "cube", 12)
     check_wires(page, "nested", 32)
     check_nested(page)
+    check_transparent_layers(page)
     check_sheet(page)
     check_drum(page)
     assert not errors, errors
