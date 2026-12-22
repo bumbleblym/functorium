@@ -356,8 +356,11 @@ button return focus to the originating control. The sheet is non-modal
 so that the camera remains available above it.
 
 Only a direct activation of a dot, label or wire requests automatic
-opening. The animation clock opens the sheet halfway after the latest
-wave and any queued turns. Selector, camera, chart and projection
+opening. The animation clock waits for the latest wave and any queued turns.
+An operation opens a summary in the selector and handle tracks. In landscape
+it stays in the right column. Selecting a second vertex updates this preview
+in place. Expanding reveals the scrollable study. Comparisons and settings
+retain their half-height stop. Selector, camera, chart and projection
 changes cancel pending requests. The collapsed title stays current.
 A fixed-height sheet translates with the finger. Release position and
 recent velocity choose a snap point. Only downward drags starting at

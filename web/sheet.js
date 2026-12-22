@@ -5,6 +5,7 @@ export function setupSheet(prefs, reduced) {
   const root = $('operations'),
     sheet = $('sheet'),
     handle = $('sheetHandle'),
+    caption = handle.firstElementChild,
     bar = $('sheetBar')
   const inspector = $('inspector'),
     panel = $('viewPanel'),
@@ -28,9 +29,16 @@ export function setupSheet(prefs, reduced) {
   function snap(value) {
     drag = null
     sheet.classList.remove('dragging')
+    caption.style.removeProperty('opacity')
     sheet.style.removeProperty('transform')
     level = compact ? value : 0
-    root.dataset.sheet = ['collapsed', 'half', 'expanded'][level]
+    const operation = panel.hidden && !$('derived').hidden
+    sheet.classList.toggle('operation', operation)
+    root.dataset.sheet = ['collapsed', operation ? 'preview' : 'half', 'expanded'][level]
+    $('square').inert = compact && operation && level > 0 && (stacked.matches || level === 2)
+    if (operation && level) handle.setAttribute('aria-label', level === 1 ? 'Expand details' : 'Show preview')
+    else handle.removeAttribute('aria-label')
+    if (operation && level === 1) inspector.scrollTop = 0
     handle.setAttribute('aria-expanded', level > 0)
     inspector.inert = compact && (!level || !panel.hidden)
     motion()
@@ -41,7 +49,7 @@ export function setupSheet(prefs, reduced) {
     $('viewImport').hidden = true
     $('viewStatus').textContent = ''
     sheet.classList.toggle('settings', compact && show)
-    handle.textContent = show && compact ? 'View settings' : title
+    caption.textContent = show && compact ? 'View settings' : title
     handle.setAttribute('aria-controls', show ? 'viewPanel' : 'inspector')
     if (compact && show) {
       bar.append(close)
@@ -67,6 +75,18 @@ export function setupSheet(prefs, reduced) {
     ;(compact ? sheet : toolbar).append(panel)
     snap(0)
   }
+  // Portrait uses exactly the grid tracks under the stage. In landscape
+  // keep the preview in the right column, below the selectors where possible.
+  let preview = 0
+  function measure() {
+    if (!compact || !root.clientHeight) return
+    preview = stacked.matches
+      ? root.getBoundingClientRect().height - $('space').getBoundingClientRect().height
+      : Math.min(181, Math.max(148, root.clientHeight - $('selectors').offsetHeight - 8))
+    sheet.style.setProperty('--preview', preview + 'px')
+  }
+  const bounds = new ResizeObserver(measure)
+  for (const el of [root, $('space'), $('selectors')]) bounds.observe(el)
   layout()
   for (const query of [stacked, phone]) query.addEventListener('change', layout)
 
@@ -79,11 +99,13 @@ export function setupSheet(prefs, reduced) {
     title = next.edge ? next.edge.a.className + ' ↔ ' + next.edge.b.className : next.point.className
     if (selected || edgeChanged) inspector.scrollTop = 0
     pending = null
-    if (compact && (selected || edgeChanged || changedView)) {
+    if (root.dataset.sheet === 'preview' && source && !next.edge && !edgeChanged) {
+      origin = source
+    } else if (compact && (selected || edgeChanged || changedView)) {
       dismiss(false)
       if (source) pending = { target: source, edge: next.edge }
     }
-    if (panel.hidden) handle.textContent = title
+    if (panel.hidden) caption.textContent = title
     previous = next
   }
   function settled() {
@@ -111,6 +133,8 @@ export function setupSheet(prefs, reduced) {
     'pointerdown',
     (e) => {
       if (trigger.contains(e.target) || panel.contains(e.target) || (sheet.contains(e.target) && compact))
+        return
+      if (root.dataset.sheet === 'preview' && e.target.closest('#vertices button,#skeleton circle[data-point]'))
         return
       if (level || !panel.hidden) dismiss(false)
     },
@@ -149,7 +173,8 @@ export function setupSheet(prefs, reduced) {
     cancel()
     const height = sheet.offsetHeight
     const start = sheet.getBoundingClientRect().top - root.getBoundingClientRect().top
-    const stops = [height - bar.offsetHeight - 1, height / 2, 0]
+    const middle = sheet.classList.contains('operation') ? height - preview : height / 2
+    const stops = [height - bar.offsetHeight - 1, middle, 0]
     drag = { id, y, time, start, stops, velocity: 0, last: y, offset: start, active: false }
   }
   function follow(y, time) {
@@ -163,6 +188,8 @@ export function setupSheet(prefs, reduced) {
     d.offset = Math.max(0, Math.min(d.stops[0], d.start + y - d.y))
     sheet.classList.add('dragging')
     sheet.style.transform = 'translateY(' + d.offset + 'px)'
+    if (sheet.classList.contains('operation'))
+      caption.style.opacity = Math.max(0, 1 - (d.stops[0] - d.offset) / 32)
   }
   function end(time, cancelled) {
     const d = drag

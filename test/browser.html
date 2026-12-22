@@ -700,6 +700,9 @@
     }
     let firstLayout
     const checkSelectors = async (names) => {
+      await settle()
+      if ($('#operations').dataset.sheet === 'preview') click('#sheetClose')
+      await Promise.all($('#sheet').getAnimations().map(a=>a.finished))
       for (let i = 0; i < 90; ++i) {
         if (all('.binary').every(group => +group.style.getPropertyValue('--position') ===
           Number(group.lastElementChild.getAttribute('aria-pressed') === 'true'))) break
@@ -932,6 +935,10 @@
         'Sync active coordinates',
       )
       check($('#vertices [aria-pressed=true]').textContent === op.className, 'Structural name')
+      if ($('#operations').dataset.sheet === 'preview') {
+        check(!visible('#study') && visible('#equation'), 'Only the operation summary in preview')
+        click('#sheetHandle')
+      }
       const sig = op.operationName + ' :: ' + op.signature
       check($('#opType').textContent === sig && $('#copyType').dataset.copy === sig, 'Signature')
       const unit = op.unitName + ' :: ' + op.unitSignature

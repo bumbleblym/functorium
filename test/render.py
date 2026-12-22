@@ -373,11 +373,11 @@ def check_sheet(page):
             assert system() != original and geometry() == before and state() == "collapsed"
             assert page.locator("#structureName").text_content() == before_name
         page.locator("#sheetHandle").tap()
-        assert state() == "half" and geometry() == before
+        assert state() == "preview" and geometry() == before
         page.locator("#sheetHandle").press("ArrowUp")
         assert state() == "expanded" and geometry() == before
         page.locator("#sheetHandle").press("ArrowDown")
-        assert state() == "half"
+        assert state() == "preview"
         handle = page.locator("#sheetHandle").bounding_box()
         x, y = handle["x"]+60, handle["y"]+15
         page.mouse.move(x,y)
@@ -398,7 +398,7 @@ def check_sheet(page):
         assert state() == "collapsed" and geometry() == before
         assert page.locator("#sheetHandle").text_content() == page.locator("#structureName").text_content()
         page.locator("#vertices .chosen").press("Enter")
-        assert state() == "half" and geometry() == before
+        assert state() == "preview" and geometry() == before
         dismiss()
         assert page.evaluate('document.activeElement.matches("#vertices .chosen")')
         edge = page.locator('#geometry .hit[tabindex="0"]').first
@@ -426,7 +426,7 @@ def check_sheet(page):
     }""")
     assert state() == "collapsed"
     page.locator('#drawing:not(.moving)').wait_for()
-    assert state() == "half"
+    assert state() == "preview"
     assert page.locator('#sheetHandle').text_content() == page.locator('#structureName').text_content()
     dismiss()
     page.evaluate("""() => {
@@ -436,6 +436,62 @@ def check_sheet(page):
     page.locator('#drawing:not(.moving)').wait_for()
     assert state() == "collapsed"
     print("Latest selection and camera cancellation passed")
+
+
+def check_preview(page):
+    page.goto(page.url.split('#')[0]+'?preview')
+    set_motion(page, reduced=True)
+    page.locator('#vertices .chosen').wait_for()
+    page.evaluate("document.fonts.ready")
+    for w,h in [(320,568),(375,667),(402,681),(402,699),(402,700),(402,874),
+                (568,320),(756,352),(874,402),(768,1024)]:
+        page.set_viewport_size(dict(width=w,height=h))
+        page.evaluate("new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))")
+        page.locator('#sheetHandle').tap()
+        # Changing a node from the open summary must not collapse the surface.
+        result = page.evaluate("""() => {
+          const $ = s=>document.querySelector(s), rect=s=>$(s).getBoundingClientRect()
+          const stage=rect('#space'), sheet=rect('#sheet')
+          const pose=()=>JSON.stringify([rect('#drawing'),rect('#gizmo'),$('#drawing').dataset.pose])
+          const fixed=pose()
+          if (innerHeight>innerWidth ? Math.abs(sheet.top-stage.bottom)>.2 : sheet.left<stage.right-.2)
+            return ['stage',stage,sheet]
+          if (getComputedStyle($('#sheetHandle span')).opacity!='0' || rect('#study').height)
+            return 'extra content'
+          const seen=new Set()
+          for (const b of document.querySelectorAll('#vertices button:not([hidden])')) {
+            b.click()
+            if ($('#operations').dataset.sheet!=='preview' || sheet.top!==rect('#sheet').top ||
+                fixed!==pose()) return 'reopened'
+            const name=$('#structureName').textContent
+            seen.add(name)
+            for (const s of ['#structureName','#classLink','#meaning','#equation']) {
+              const r=rect(s)
+              if (r.top<sheet.top || r.bottom>innerHeight || r.left<sheet.left ||
+                  r.right>sheet.right || $(s).scrollWidth>$(s).clientWidth+1)
+                return [name,s,r]
+            }
+          }
+          return seen.size
+        }""")
+        assert result==8,(w,h,result)
+        if w==402 and h==681:
+            page.evaluate("""() => {
+              window.stops=[]
+              new MutationObserver(records=>stops.push(...records.map(r=>r.oldValue)))
+                .observe(document.querySelector('#operations'),{
+                  attributeFilter:['data-sheet'],attributeOldValue:true
+                })
+            }""")
+            for name in ['Alt','Apply']:
+                page.get_by_text(name,exact=True).and_(page.locator('#vertices button')).tap()
+                assert page.locator('#structureName').text_content()==name
+                assert page.locator('#operations').get_attribute('data-sheet')=='preview'
+            assert page.evaluate('stops.every(s=>s==="preview")')
+        page.locator('#sheetClose').tap()
+        page.locator('[data-axis="3"][aria-pressed=false]').tap()
+        assert page.locator('#operations').get_attribute('data-sheet')=='collapsed'
+    print('Stable operation previews and unclipped summaries across phone and tablet sizes passed')
 
 
 def check_stage(page):
@@ -923,6 +979,7 @@ def run(engine, url):
     check_nested(page)
     check_transparent_layers(page)
     check_sheet(page)
+    check_preview(page)
     check_stage(page)
     check_small_controls(page)
     check_switches(page)

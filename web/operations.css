@@ -399,6 +399,23 @@ body:has(#operations:not([hidden])) .brand {font-size:var(--op-lg);font-weight:5
 #sheetHandle:focus-visible {outline-offset:-3px}
 #sheetHandle::before {content:"";width:34px;height:3px;border-radius:2px;background:var(--muted)}
 #sheetBar :is(#sheetClose,#viewClose) {position:absolute;right:4px;top:0;width:38px;height:100%;color:var(--mid);font-size:var(--op-lg)}
+/* Keep the operation summary in the two tracks below the drawing.
+   Comparison and settings retain their half-height stop. */
+.compact #sheet.operation #sheetHandle span {transition:opacity var(--duration)}
+.compact:not([data-sheet=collapsed]) #sheet.operation #sheetHandle span {opacity:0}
+.compact #sheet.operation.dragging #sheetHandle span {transition:none}
+.compact #sheet.operation #sheetHandle::before {position:absolute;top:9px}
+.compact #sheet.operation #sheetHandle {padding-top:10px}
+.compact #sheet.operation #sheetClose {top:0;height:32px}
+.compact #sheet.operation #derived {border:0;padding:0 0 8px}
+.compact:not([data-sheet=collapsed]) #sheet.operation #inspector {margin-top:-10px}
+.compact #sheet.operation #meaning {margin:4px 0;line-height:1.35}
+.compact #sheet.operation #equation {margin:6px 0 0}
+.compact[data-sheet=preview] #sheet {transform:translateY(calc(100% - var(--preview)))}
+.compact[data-sheet=preview] #sheet:not(.dragging) #inspector {
+  flex:none;height:calc(var(--preview) - var(--handle) + 10px);overflow:clip;padding-bottom:0
+}
+.compact[data-sheet=preview] #sheet:not(.dragging) #study {display:none}
 .compact[data-sheet=half] #sheet {transform:translateY(50%)}
 .compact[data-sheet=expanded] #sheet {transform:translateY(0)}
 .compact[data-sheet=half] #sheet:not(.dragging) :is(#inspector,#viewPanel) {max-height:calc(50% - var(--handle))}
