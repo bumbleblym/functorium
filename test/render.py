@@ -512,7 +512,7 @@ def check_sheet(page):
             x, y = row["x"] + row["width"]/2, row["y"]+row["height"]/2
             page.mouse.move(x,y)
             page.mouse.down()
-            page.mouse.move(x+2,y+direction*22,steps=5)
+            page.mouse.move(x+2,y+direction*56,steps=5)
             page.mouse.up()
             assert system() != original and geometry() == before and state() == "collapsed"
             assert page.locator("#structureName").text_content() == before_name
