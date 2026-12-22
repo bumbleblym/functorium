@@ -630,6 +630,28 @@ def check_slide(page):
               if (box(h).bottom>box(field).top+.5) return 'top heading'
             } else if (box(h).top<box(field).bottom-.5) return 'bottom heading'
           }
+          const ctx = document.createElement('canvas').getContext('2d',{willReadFrequently:true})
+          const rgb = color => {
+            ctx.fillStyle=color
+            ctx.fillRect(0,0,1,1)
+            return ctx.getImageData(0,0,1,1).data
+          }
+          const palette = getComputedStyle(el)
+          const mid = rgb(palette.getPropertyValue('--mid'))
+          const accent = rgb(palette.getPropertyValue('--accent'))
+          for (const row of all('.chart')) {
+            const away = +row.style.getPropertyValue('--away')
+            for (const b of row.querySelectorAll('button[data-index]')) {
+              if (Math.abs(+getComputedStyle(b).opacity-(1-away))>.01) return 'value fade'
+              for (const part of [b.querySelector('svg'),b.querySelector('span')]) {
+                // The binary spring wipes both caption halves in the selected ink.
+                const weight = part.matches('span') || b.ariaPressed==='true' ? Math.max(0,1-away/.45) : 0
+                const color = rgb(getComputedStyle(part).color)
+                if (color.some((c,i)=>Math.abs(c-mid[i]-(accent[i]-mid[i])*weight)>2))
+                  return ['accent',b.title,weight,Array.from(color),Array.from(mid),Array.from(accent)]
+              }
+            }
+          }
           const ink = getComputedStyle(field,'::before')
           const shift = Math.abs(dy) % 44
           const t = Math.min(shift,44-shift)/22
@@ -653,9 +675,37 @@ def check_slide(page):
     settle()
     assert page.locator("#structureName").text_content() == "Unapply" and pose() == before
     assert page.locator("#operations").get_attribute("data-sheet") == "collapsed"
+    # Speed affects the tangent, never the side of the midpoint we settle on.
+    for pause in [0,110]:
+        for dy in [-9,-13,9,13]:
+            previous = chart()
+            page.mouse.move(x,y)
+            page.mouse.down()
+            page.mouse.move(x,y+dy)
+            if pause:
+                page.wait_for_timeout(pause)
+            page.mouse.up()
+            settle()
+            assert offset()==0 and (chart()!=previous)==(abs(dy)>11), (dy,pause,chart())
+    picker = page.locator('#chartPicker')
+    for cause in ['pointercancel','lostpointercapture']:
+        picker.evaluate("""el => el.addEventListener('pointerdown',
+            e=>el.captured=e.pointerId,{once:true})""")
+        page.mouse.move(x,y)
+        page.mouse.down()
+        page.mouse.move(x,y-14,steps=3)
+        picker.evaluate("""(el,type) => {
+            const pointerId=el.captured
+            if (type==='pointercancel') el.dispatchEvent(new PointerEvent(type,{pointerId}))
+            else el.releasePointerCapture(pointerId)
+        }""",cause)
+        page.mouse.move(x,y-1)
+        page.mouse.up()
+        settle()
+        assert offset()==0 and chart()==('categorical' if cause=='pointercancel' else 'operational')
+        assert not picker.evaluate("el=>el.classList.contains('dragging')")
     page.locator(".current .dial").press("ArrowDown")
-    page.wait_for_function("Number(document.querySelector('.current').style.getPropertyValue('--offset')) < 0")
-    assert -.5 <= offset() < 0 or chart() == 'categorical'
+    page.wait_for_function("document.querySelector('#drawing').classList.contains('moving')")
     page.keyboard.press("ArrowUp")
     settle()
     assert offset() == 0 and chart() == "operational"

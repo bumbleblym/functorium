@@ -258,7 +258,14 @@ body:has(#operations:not([hidden])) .brand {font-size:var(--op-lg);font-weight:5
 .current .choice {pointer-events:auto}
 #operations .chart:not(.current) .choice {border-color:transparent}
 .chart:not(.current) .choice::before {display:none}
-.fields .choice button {opacity:clamp(0,calc(2 - 2 * var(--away)),1)}
+/* The departing selection reaches neutral before the new one gains colour. */
+#operations #chartPicker .binary button {
+  opacity:calc(1 - var(--away));color:var(--mid)
+}
+#operations #chartPicker .binary :is(button[aria-pressed=true],button>span) {
+  color:color-mix(in srgb,var(--accent) calc(var(--heading-alpha) * 100%),var(--mid))
+}
+#operations #chartPicker .chart:not(.current) .binary :is(button,button>span) {color:var(--mid)}
 .fields .choice :is(.ic,button>span) {translate:0 calc(var(--offset) * var(--step))}
 .headings {
   position:absolute;left:0;right:0;height:var(--heading);text-align:center;

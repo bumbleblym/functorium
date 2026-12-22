@@ -1,5 +1,6 @@
 import { charts } from './space.js'
 import { smoothstep } from './labels.js'
+import { spring } from './toggles.js'
 
 // Signed steps stay unwrapped for repeated gestures in either direction.
 const travel = 22
@@ -31,26 +32,23 @@ export function wheelGestures() {
 }
 
 export function slideTo(from, target, velocity = 0) {
-  const distance = target - from
-  // Carry the exact tangent into a new cubic Hermite segment. Shorten
-  // very fast releases to prevent overshoot. A reversal can coast a
-  // little in the old direction before pulling back to the new stop.
-  const limit = velocity * distance > 0 ? 3 * Math.abs(distance) : 1
-  const duration = Math.min(
-    480,
-    Math.max(100, 300 * Math.sqrt(Math.abs(distance))),
-    velocity ? limit / Math.abs(velocity) : distance ? Infinity : 0,
-  )
-  const tangent = velocity * duration
   return (elapsed) => {
-    if (elapsed >= duration) return { position: target, velocity: 0, moving: false }
-    const t = elapsed / duration
-    const rest = 1 - t
-    return {
-      position: from + distance * t * t * (3 - 2 * t) + tangent * t * rest ** 2,
-      velocity: (6 * distance * t * rest + tangent * rest * (1 - 3 * t)) / duration,
-      moving: true,
+    const state = spring(from, velocity, target, elapsed / 1000)
+    // A fast release can initially carry the slide away from its stop.
+    // Ease just that excursion into the available half-step, preserving
+    // the tangent at release without briefly committing the other chart.
+    if (state.moving && Math.abs(from - target) <= 0.5) {
+      const side = Math.sign(state.position - target)
+      const start = Math.max(0, side * (from - target))
+      const excursion = side * (state.position - target) - start
+      if (excursion > 0) {
+        const room = 0.5 - start
+        const gain = room / Math.hypot(room, excursion)
+        state.position = target + side * (start + excursion * gain)
+        state.velocity *= gain ** 3
+      }
     }
+    return state
   }
 }
 
@@ -67,7 +65,6 @@ function chartRow(system, icon) {
   const short = label === 'Operational' ? 'Op' : 'Cat'
   const name =
     icon(label) + `<span>${short}<span class="chartSuffix">${label.slice(short.length)}</span></span>`
-  // The name alone wraps at the upper edge of its two-line aperture.
   return `<div class="chart" data-chart="${system}">
     <div class="names"><button class="rowLabel dial" aria-label="${label}" title="${label} · Drag or use ↑ and ↓ to change coordinates">
       ${name}
@@ -256,7 +253,7 @@ export function setupCoordinates(root, icon, frames, reduced, prefs, change) {
     }
     const dt = e.timeStamp - d.time
     if (dt > 0) {
-      const speed = (d.last - e.clientY) / (dt * travel)
+      const speed = (1000 * (d.last - e.clientY)) / (dt * travel)
       d.velocity = dt > 75 ? speed : 0.35 * d.velocity + 0.65 * speed
       d.last = e.clientY
       d.time = e.timeStamp
@@ -273,13 +270,14 @@ export function setupCoordinates(root, icon, frames, reduced, prefs, change) {
     stage.classList.remove('dragging')
     const cancelled = e.type !== 'pointerup'
     const velocity = cancelled || reduced.matches || e.timeStamp - d.time > 85 ? 0 : d.velocity
-    const coast = Math.max(-0.38, Math.min(0.38, velocity * 110))
+    if (!cancelled) d.value = d.origin + (d.y - e.clientY) / travel
     publish(d.value, true)
-    snap(Math.round(d.value + coast), velocity / prefs.speed)
+    snap(Math.round(d.value), velocity / prefs.speed)
   }
   stage.onpointercancel = stage.onpointerup = release
   stage.onlostpointercapture = (e) => {
-    if (e.target === stage) release(e)
+    // Ignore capture transfer from a button to the slide as the drag starts.
+    if (e.target === stage || !drag?.active) release(e)
   }
   window.addEventListener('blur', () => {
     if (drag) release({ pointerId: drag.id })

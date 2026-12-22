@@ -1,3 +1,19 @@
+// Exact critically damped response shared by switches and chart slides.
+// Time is in seconds. A unit step settles in approximately 195 ms.
+export function spring(from, speed, target, time) {
+  if (Number.isFinite(time)) {
+    const omega = 42
+    const delta = from - target
+    const tangent = speed + omega * delta
+    const decay = Math.exp(-omega * time)
+    const position = time ? target + (delta + tangent * time) * decay : from
+    const velocity = (speed - omega * tangent * time) * decay
+    if (Math.abs(position - target) >= 0.003 || Math.abs(velocity) >= 0.12)
+      return { position, velocity, moving: true }
+  }
+  return { position: target, velocity: 0, moving: false }
+}
+
 // The two hit areas follow the committed value. The highlight and aperture
 // over the captions move. Keep velocity when a press or a selection reverses.
 export function setupToggles(root, frames, reduced, prefs) {
@@ -23,18 +39,15 @@ export function setupToggles(root, frames, reduced, prefs) {
   }
   function tick(time) {
     for (const c of moving) {
-      // Exact critically damped solution. At 195 ms the remaining
-      // displacement of a unit step is under 0.3% of the travel.
       const dt = (Math.max(0, time - c.time) * prefs.speed) / 1000
       c.time = Math.max(time, c.time)
-      const omega = 42
-      const d = c.x - c.target
-      const v = c.velocity + omega * d
-      const decay = Math.exp(-omega * dt)
-      c.x = c.target + (d + v * dt) * decay
-      c.velocity = (c.velocity - omega * v * dt) * decay
-      if (reduced.matches || (Math.abs(c.x - c.target) < 0.003 && Math.abs(c.velocity) < 0.12)) settle(c)
-      else paint(c)
+      const state = spring(c.x, c.velocity, c.target, dt)
+      if (reduced.matches || !state.moving) settle(c)
+      else {
+        c.x = state.position
+        c.velocity = state.velocity
+        paint(c)
+      }
     }
     if (moving.size) frames.queue('switches', tick)
   }
@@ -91,6 +104,9 @@ export function setupToggles(root, frames, reduced, prefs) {
   }
   for (const event of ['pointermove', 'pointerup', 'pointercancel'])
     window.addEventListener(event, track, true)
+  window.addEventListener('lostpointercapture', (e) => {
+    if (e.pointerId === press?.id) finish(true)
+  })
   window.addEventListener('blur', () => finish(true))
   return function sync(animate = true) {
     for (const control of controls) {

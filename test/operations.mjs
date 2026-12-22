@@ -16,10 +16,10 @@ assert.deepEqual(scroll([100, 100, 100], 80), [1, 1, 1])
 assert.deepEqual(scroll([15, 15], 200), [1, 1])
 
 const turn = slideTo(0, 1)
-assert.equal(turn(150).position, 0.5)
-assert.ok(turn(299).moving)
-assert.deepEqual(turn(300), { position: 1, velocity: 0, moving: false })
-for (const t of [5, 50, 128, 208, 289]) {
+assert.ok(Math.abs(turn(1000 / 42).position - (1 - 2 / Math.E)) < 1e-12)
+assert.ok(turn(185).moving)
+assert.deepEqual(turn(200), { position: 1, velocity: 0, moving: false })
+for (const t of [5, 50, 128, 183, 201]) {
   const { position, velocity } = turn(t)
   for (const target of [0, 2]) {
     const next = slideTo(position, target, velocity)
@@ -28,8 +28,19 @@ for (const t of [5, 50, 128, 208, 289]) {
     assert.deepEqual(next(500), { position: target, velocity: 0, moving: false })
   }
 }
-assert.ok(slideTo(0.3, 0, 0.005)(2).position > 0.3)
-console.log('Wheel bursts, deliberate notches and slide velocity continuity checked')
+for (const from of [-1.51, -0.5, -0.49, 0.35, 0.49, 0.501, 1.92]) {
+  const target = Math.round(from)
+  for (const speed of [-160, -4, 0, 4, 160]) {
+    const sample = slideTo(from, target, speed)
+    assert.equal(sample(0).velocity, speed)
+    for (let ms = 0; ms < 310; ms++)
+      assert.equal(Math.round(sample(ms).position) || 0, target || 0)
+    for (const time of [500, Infinity])
+      assert.deepEqual(sample(time), { position: target, velocity: 0, moving: false })
+  }
+}
+assert.ok(slideTo(0.3, 0, 5)(2).position > 0.3)
+console.log('Wheel bursts, nearest chart, interrupted spring and velocity continuity checked')
 
 const read = (hash) => readRoute(hash, () => 'Monad')
 assert.equal(read('').mode, 'operations')

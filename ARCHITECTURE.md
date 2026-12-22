@@ -304,11 +304,12 @@ shrinks as it fades. One Domain/Codomain pair changes rows only while
 invisible. The switch outlines and tensor row stay fixed.
 
 Vertical drags map directly to pixels. Samples coalesce on the shared
-frame clock. Release projects recent velocity up to 0.38 of a step before
-rounding. A one-step slide takes 300 ms at normal speed. Cubic Hermite
-segments carry release and interruption velocity into the next slide.
-A drag suppresses its
-compatibility click and contributes at most one history entry. Wheel input,
+frame clock. Release, cancellation and lost capture settle at the nearest
+integer. Release velocity sets only the initial tangent of the same critically
+damped spring used for binary switches. A bounded excursion prevents a fast
+release from crossing into the next chart. The highlight interpolates between
+the two switch positions. Accent strength follows the heading fade through
+neutral at the midpoint. A drag suppresses its compatibility click and contributes at most one history entry. Wheel input,
 the preview, current name and arrow keys advance the same unwrapped position.
 The wheel handler groups a burst and its decaying tail. A pause, reversal,
 distinct repeated notch or fresh acceleration after decay starts another slide.
