@@ -1150,12 +1150,20 @@ def check_adjustments(browser, url):
         group('Motion').press('Enter')
         assert panel.evaluate('el=>el.scrollHeight>el.clientHeight')
         page.locator('#view-eversion').scroll_into_view_if_needed()
-        assert panel.evaluate('el=>el.scrollTop>0') and snapshot()==before
+        preview_scroll = panel.evaluate('el=>el.scrollTop')
+        assert preview_scroll>0 and snapshot()==before
         page.locator('#sheetHandle').press('ArrowUp')
         assert page.locator('#operations').get_attribute('data-sheet')=='expanded'
         assert page.locator('#viewRestore').is_visible()
         page.locator('#sheetHandle').press('ArrowDown')
         assert page.locator('#viewBack').is_visible() and snapshot()==before
+        assert abs(panel.evaluate('el=>el.scrollTop')-preview_scroll)<1
+        if w==402:
+            for x,y in [(844,390),(402,681)]:
+                page.set_viewport_size(dict(width=x,height=y))
+                page.wait_for_function("stack=>document.querySelector('#square').inert===stack",arg=x<y)
+                assert page.locator('#viewBack').is_visible()
+                assert page.locator('#sheetHandle').text_content()=='Motion'
         page.keyboard.press('Escape')
         assert page.evaluate("document.activeElement.id")== 'viewToggle'
     page.close()

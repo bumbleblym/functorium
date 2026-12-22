@@ -17,7 +17,8 @@ export function setupSheet(prefs, reduced) {
   const heading = close.parentNode
   let desktopScroll = 0, inspectorScroll = 0
   const groups = [...$('viewGroups').children], back = $('viewBack')
-  let group, savedGroups, listPosition = 0
+  const positions = new Map()
+  let group, savedGroups, fullGroups, editing
   let compact,
     stacked,
     roomForSummary = false,
@@ -37,27 +38,27 @@ export function setupSheet(prefs, reduced) {
   // the same inputs. Preserve desktop disclosure state across resizes.
   function editor() {
     const adjusting = group && level === 1
+    editing = level === 2 ? 'full' : group || 'index'
     sheet.classList.toggle('index', level === 1 && !group)
     sheet.classList.toggle('adjusting', !!adjusting)
     back.hidden = !adjusting
     caption.textContent = adjusting ? group.querySelector('summary').textContent : 'View settings'
     for (const section of groups) {
       section.classList.toggle('activeGroup', section === group)
-      section.open = level === 1 ? section === group : section === group || savedGroups.includes(section)
+      section.open = level === 1 ? section === group : section === group || fullGroups.includes(section)
     }
     if (adjusting) {
       $('viewImport').hidden = true
       $('viewStatus').textContent = ''
-      panel.scrollTop = 0
-    } else if (level === 2 && group) {
-      panel.scrollTop = group.offsetTop - panel.offsetTop
-    } else if (level === 1) panel.scrollTop = listPosition
+    }
+    const start = level === 2 && group ? group.offsetTop - panel.offsetTop : 0
+    panel.scrollTop = positions.get(editing) ?? start
   }
   $('viewGroups').addEventListener('click', e => {
     const summary = e.target.closest('summary')
     if (!summary || !compact || level !== 1) return
     e.preventDefault()
-    listPosition = panel.scrollTop
+    positions.delete('full')
     group = summary.parentElement
     snap(1)
     focus(handle)
@@ -69,6 +70,12 @@ export function setupSheet(prefs, reduced) {
     focus(previous)
   }
   function snap(value) {
+    // Record the outgoing scroll range before the next stop changes
+    // the panel height or closes any disclosures.
+    if (editing) {
+      positions.set(editing, panel.scrollTop)
+      if (editing === 'full') fullGroups = groups.filter(section => section.open)
+    }
     drag = null
     sheet.classList.remove('dragging')
     sheet.style.removeProperty('--opening')
@@ -109,12 +116,13 @@ export function setupSheet(prefs, reduced) {
     handle.setAttribute('aria-controls', show ? 'viewPanel' : 'inspector')
     if (compact && show) {
       savedGroups = groups.filter(section => section.open)
-      listPosition = 0
+      fullGroups = savedGroups
+      positions.clear()
       bar.append(close)
       panel.scrollTop = 0
     } else if (close.parentNode !== heading) {
       heading.append(close)
-      group = null
+      editing = group = null
       back.hidden = true
       sheet.classList.remove('index', 'adjusting')
       for (const section of groups) {
@@ -150,19 +158,20 @@ export function setupSheet(prefs, reduced) {
     if (compact && useSheet && !panel.hidden) {
       stacked = stack
       root.classList.toggle('stacked', stacked)
+      $('square').inert = stacked || level === 2
       return
     }
-    const editing = !panel.hidden
+    const showingSettings = !panel.hidden
     const active = document.activeElement
     const focusedGroup = panel.contains(active) && active.closest('details')
     const importing = !$('viewImport').hidden
-    if (!editing) dismiss(false)
+    if (!showingSettings) dismiss(false)
     else if (!compact) desktopScroll = panel.scrollTop
     compact = useSheet
     stacked = stack
     root.classList.toggle('stacked', stacked)
     root.classList.toggle('compact', compact)
-    if (editing) {
+    if (showingSettings) {
       settings(true, true)
       if (compact && focusedGroup && !active.matches('summary')) group = focusedGroup
       snap(importing ? 2 : 1)
