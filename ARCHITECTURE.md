@@ -192,6 +192,9 @@ t d₁ / ((1 − t) d₀ + t d₁), where d₀ and d₁ are the endpoint divisor
 depth. Nested wires skip a plane only if conservative bounds exclude
 every marker and label on that plane. Reusable SVG paths preserve dash
 phase and carry their styles directly for Firefox compatibility.
+For incident wires, each painted interval excludes the selected radius
+and a small gap. Dash offsets still use distance from the original
+endpoint. Picking and pulse propagation use the entire projected edge.
 
 [labels.js](web/labels.js) scores sampled directions against incident rays,
 projecting the measured text rectangle onto each ray normal. A regularised

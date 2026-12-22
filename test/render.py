@@ -248,6 +248,62 @@ def check_wires(page, projection, expected):
     print(projection, expected, "edges painted")
 
 
+def check_clearance(page):
+    # Use actual SVG endpoints and path lengths, including strokes that
+    # span more than one marker plane. Hit paths stay corner to corner.
+    result=page.evaluate("""()=>{
+      const $=s=>document.querySelector(s), all=s=>[...document.querySelectorAll(s)]
+      const set=(id,value)=>{
+        const input=$('#view-'+id)
+        input.value=value
+        input.dispatchEvent(new Event('input',{bubbles:true}))
+      }
+      const hits=all('#geometry .hit')
+      for (const projection of ['cube','nested']) {
+        $('[data-projection='+projection+']').click()
+        for (const [r,style] of [[1,'Filled'],[3,'Hollow'],[8,'By codomain']]) {
+          set('radius',r)
+          set('vertexStyle',style)
+          for (const axis of [3,2,0,1]) {
+            $('#selectors [data-axis="'+axis+'"][aria-pressed=false]').click()
+            const dot=$('circle.selected'), id=dot.dataset.point, radius=+dot.getAttribute('r')
+            const gap=radius+1.75
+            let count=0
+            for (const [i,hit] of hits.entries()) {
+              if (hit.tabIndex!==0) continue
+              const full=hit.getTotalLength()
+              const incident=hit.dataset.edge.split('~').includes(id)
+              const parts=all('.cubeEdge[data-wire="'+i+'"]')
+              const ink=parts.reduce((sum,p)=>sum+p.getTotalLength(),0)
+              const expected=incident ? Math.max(0,full-gap) : full
+              if (Math.abs(ink-expected)>.002) return [id,hit.dataset.edge,ink,expected]
+              if (!incident) continue
+              count++
+              const dist=p=>Math.hypot(p.x-dot.cx.baseVal.value,p.y-dot.cy.baseVal.value)
+              if(Math.min(dist(hit.getPointAtLength(0)),dist(hit.getPointAtLength(full)))>.002)
+                return 'shortened hit path'
+              for(const path of parts) {
+                const length=path.getTotalLength()
+                if (!length) continue
+                const at=path.getPointAtLength(0), origin=hit.getPointAtLength(0)
+                if (Math.min(dist(at),dist(path.getPointAtLength(length)))<gap-.002)
+                  return 'wrong end trimmed'
+                if(getComputedStyle(path).strokeDasharray!=='none' &&
+                  Math.abs(parseFloat(path.style.strokeDashoffset)+Math.hypot(at.x-origin.x,at.y-origin.y))>.002)
+                  return 'shifted dash phase'
+              }
+            }
+            if(count!==(projection==='nested'?4:3)) return [projection,count]
+          }
+        }
+      }
+      $('#viewRestore').click()
+      $('[data-projection=cube]').click()
+    }""")
+    assert result is None,result
+    print("Selected vertex clearance, dashed intervals and full hit paths passed")
+
+
 def check_compass(page):
     """Sweep both charts through signed axis stops and complete turns."""
     for w,h,size in [(1440,900,60), (1440,900,135), (1920,1200,100), (402,874,100), (402,874,135), (874,402,100),
@@ -1947,6 +2003,7 @@ def run(engine, url, typography_only=False):
     check_orbit_feedback(browser, url)
     check_axis_links(browser, url)
     check_feedback(browser, url)
+    check_clearance(page)
     check_wires(page, "cube", 12)
     check_compass(page)
     check_tip_targets(page)

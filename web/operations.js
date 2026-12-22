@@ -143,7 +143,12 @@ export function setupOperations(update, icon, highlight, openModal) {
   // Keep a path in each occupied (depth band, edge) slot. Moving
   // endpoints only change d. No SVG shadow trees to rebuild on rotation.
   const bands = []
-  function paintWires(projected, order) {
+  function paintWires(projected, order, selected) {
+    // Shorten only ink. A chart exchange can lift the marker off its
+    // corner, so release the clearance as the marker moves away.
+    const corner = projected.get(selected.p.op)
+    const clearance = Math.max(0, selected.radius + 1.75 -
+      Math.hypot(corner.px - selected.p.px, corner.py - selected.p.py))
     for (const band of bands) if (band) band.used = 0
     wires.forEach(({ a, b }, i) => {
       const line = lines[i],
@@ -155,10 +160,15 @@ export function setupOperations(update, icon, highlight, openModal) {
         dy = v.py - u.py,
         length = Math.hypot(dx, dy)
       const xy = (t) => u.px + t * dx + ',' + (u.py + t * dy)
+      const trim = length ? Math.min(1, clearance / length) : 0
       const depth = (u.depth / u.scale + v.depth / v.scale) / 2
       const present = Math.min(u.opacity, v.opacity)
       const classes = [...line.classes].join(' ')
       order.split(u, v, (index, start, end) => {
+        // Intersect each depth band with the remaining screen interval.
+        // Keep the original arclength for dash phase, even across bands.
+        if (u === corner) start = Math.min(end, Math.max(start, trim))
+        if (v === corner) end = Math.max(start, Math.min(end, 1 - trim))
         if (!bands[index]) {
           const svg = surface()
           svg.style.zIndex = 3 * index + 1
@@ -535,14 +545,14 @@ export function setupOperations(update, icon, highlight, openModal) {
       labelHeight: textSize(samples[0][1]).height,
     }
   }
-  function markerStyle(name, amount, fade) {
+  function markerStyle(name, amount) {
     const { dot, button, cutout, prominent, p, hollow, opacity } = name
     if (dot.feedback !== amount) {
       dot.feedback = amount
       dot.style.setProperty('--feedback', amount)
       button.style.setProperty('--feedback', amount)
     }
-    const radius = vertexRadius(prefs.radius, name.z, prominent ? fade : amount, prominent)
+    const radius = name.radius ?? vertexRadius(prefs.radius, name.z, amount, false)
     // Preserve the existing pick discs, independent of visual depth
     // and hover. The transparent stroke extends half its width outward.
     const hit = 9 + prefs.radius * (prominent ? 17 / 12 : 1)
@@ -666,7 +676,7 @@ export function setupOperations(update, icon, highlight, openModal) {
       for (const name of ordered) {
         const { button, named, ink, clarity, p } = name
         const amount = feedback.get(p.op)?.amount ?? 0
-        markerStyle(name, amount, fade)
+        markerStyle(name, amount)
         name.focus = button.matches(':focus-visible')
         const paired = button.classList.contains('paired')
         // Restore available contrast before applying physical occlusion.
@@ -713,6 +723,7 @@ export function setupOperations(update, icon, highlight, openModal) {
         x: x - w / 2, y: y - h / 2, width: p.width, height: p.height, depth,
       }
       ordered.push(name)
+      if (name.prominent) name.radius = vertexRadius(prefs.radius, z, fade, true)
       names.set(op, name)
       button.classList.toggle('chosen', selected)
 
@@ -766,7 +777,10 @@ export function setupOperations(update, icon, highlight, openModal) {
     wires.forEach(({ a, b, axis }, i) => {
       if (changed) lines[i].toggle('rear', axis !== 3 && solid.hidden(a, b))
     })
-    if (changed) paintWires(projected, order)
+    if (changed || cache.selected !== chosen) {
+      paintWires(projected, order, names.get(chosen.op))
+      cache.selected = chosen
+    }
     paintLayer(cache, backdropState, moved)
   }
 

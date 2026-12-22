@@ -498,7 +498,11 @@
             'Noninteractive wire depth band',
           )
         }
-        check(Math.abs(total - hit.getTotalLength()) < 0.001, 'Complete visible wire')
+        const chosen = $('#skeleton circle.selected')
+        const incident = hit.dataset.edge.split('~').includes(chosen.dataset.point)
+        const gap = incident ? chosen.r.baseVal.value + 1.75 : 0
+        check(Math.abs(total - Math.max(0, hit.getTotalLength() - gap)) < 0.001,
+          'Full hit path with clearance only at the selected endpoint')
       }
     }
     checkDepth()
