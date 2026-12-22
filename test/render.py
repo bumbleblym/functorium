@@ -68,7 +68,7 @@ def check_wires(page, projection, expected):
 
 def check_compass(page):
     """Sweep both charts through signed axis stops and complete turns."""
-    for w,h,size in [(1440,900,60), (1440,900,135), (402,874,100), (874,402,100),
+    for w,h,size in [(1440,900,60), (1440,900,135), (1920,1200,100), (402,874,100), (402,874,135), (874,402,100),
                      (402,681,60), (402,681,100), (402,681,135), (320,568,100),
                      (568,320,135), (568,320,60), (844,390,100)]:
         page.set_viewport_size(dict(width=w,height=h))
@@ -94,8 +94,7 @@ def check_compass(page):
           const near = (a,b) => Math.abs(a-b) < .08
           const x = box(g).left + box(g).width/2, y = box(g).top + box(g).height/2
           const {width,height} = bounds
-          if (!near(x-bounds.left,width/5) || !near(bounds.bottom-y,height/5))
-            return ['insets',x,y,bounds]
+          let left = Math.min(width/5,224), bottom = Math.min(height/5,224)
           const reference = width===402 && innerHeight===681
           if (reference && !near(height,444)) return ['reference height',height]
           const arm = (b) => {
@@ -155,9 +154,12 @@ def check_compass(page):
               }
             }
             const ratios = lengths.map((length,i)=>length/Math.min(56,width/10,height/10,(i?width:height)/20))
-            if (Math.max(...ratios)-Math.min(...ratios)>.01 || ratios[0]<.59 || ratios[0]>size/100+.01 ||
-                ((reference && size===100 || width>800) && Math.abs(ratios[0]-size/100)>.01))
-              return ['arm proportions',lengths,ratios]
+            if (ratios.some(v=>Math.abs(v-size/100)>.005)) return ['arm proportions',lengths,ratios]
+            for (const tip of tips) {
+              const label = box(tip.lastElementChild), reach = lengths[+tip.dataset.dim]+2+6.05
+              left = Math.max(left,reach+label.width)
+              bottom = Math.max(bottom,reach+label.height)
+            }
             if (previous && previous.some((n,i)=>!near(lengths[i],n))) return 'chart resized arms'
             previous=lengths
             for (const [direction,steps] of [['ArrowRight',36],['ArrowUp',21],['ArrowDown',21],[']',36]]) {
@@ -175,6 +177,8 @@ def check_compass(page):
             }
             $('.current .dial').click()
           }
+          if (!near(x-bounds.left,left) || !near(bounds.bottom-y,bottom))
+            return ['insets',x-bounds.left,bounds.bottom-y,left,bottom]
           return null
         }""",size)
         assert result is None, (w,h,size,result)

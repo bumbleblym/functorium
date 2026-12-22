@@ -94,11 +94,12 @@ const clamp = (n, lo, hi) => Math.max(lo, Math.min(n, hi))
 // the full label extent lies beyond its tip. This bound also covers
 // every intermediate pose, including the regularized end-on limit.
 export function compassLayout(width, height, percent, preferredGap, legends) {
-  const x = width / 5
-  const y = height / 5
-  const cap = Math.min(56, width / 10, height / 10)
-  const arms = [height, width, width].map((span) => Math.min(cap, span / 20))
-  const requested = percent / 100
+  const a = Math.min(width / 20, 56)
+  const b = Math.min(height / 20, 56)
+  const x = 4 * a, y = 4 * b
+  // Only very elongated stages need a shorter cross-axis reach.
+  const cap = Math.min(width, height) / 10
+  const lengths = [b, a, a].map((arm) => Math.min(arm, cap) * (percent / 100))
   // Leave a fraction of a pixel for subpixel layout rounding.
   const margin = 6.05
   const room = (name) => Math.min(x - name.width, y - name.height) - margin
@@ -107,14 +108,14 @@ export function compassLayout(width, height, percent, preferredGap, legends) {
   const padding = (name, length) => Math.max(preferredGap, name.height * 1.2 - length * 0.65)
   const labels = legends.map(({ full, short }) =>
     full.every((name) => {
-      const length = arms[name.axis] * requested
+      const length = lengths[name.axis]
       return room(name) >= length + padding(name, length)
     }) ? full : short,
   )
   const names = labels.flat()
   const minimumGap = 2
-  const limit = Math.min(...names.map((n) => (room(n) - minimumGap) / arms[n.axis]))
-  const lengths = arms.map((arm) => arm * Math.max(0.6, Math.min(requested, limit)))
+  // Preserve the selected lengths. Only the inset that still lacks
+  // clearance after abbreviation and a tighter gap needs to grow.
   const inset = (size, property) =>
     Math.max(size, ...names.map((n) => lengths[n.axis] + minimumGap + n[property] + margin))
   return {

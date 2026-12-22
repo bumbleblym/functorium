@@ -625,7 +625,7 @@
         return [(x - gizmo.left - gizmo.width / 2) / arm(tip), (y - gizmo.top - gizmo.height / 2) / arm(tip)]
       })
       const factor = Math.hypot(...projected.flat()) / 2
-      check(factor >= .599 && factor <= 1.001, 'Uniformly bounded arm lengths')
+      check(Math.abs(factor - 1) < .002, 'Uniformly bounded arm lengths')
       const step = (2 * Number($('#drawing').dataset.radius)) / Math.sqrt(3)
       for (const [i, tip] of tips.entries()) {
         const [dx, dy] = projected[i].map(v => v / factor)
@@ -652,8 +652,8 @@
         'Mathematical axis names',
       )
       check(
-        Math.abs(cx - viewportBox.left - viewportBox.width/5) < .05 &&
-          Math.abs(viewportBox.bottom - cy - viewportBox.height/5) < .05,
+        cx - viewportBox.left >= Math.min(viewportBox.width/5,224) - .05 &&
+          viewportBox.bottom - cy >= Math.min(viewportBox.height/5,224) - .05,
         'Proportional compass centre',
       )
       check(

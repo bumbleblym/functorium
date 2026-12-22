@@ -70,6 +70,11 @@ for (const [width, height] of [
   assert.deepEqual([reference.x, reference.y], [80.4, 88.8])
   assert.deepEqual(reference.lengths, [22.2, 20.1, 20.1])
   assert.deepEqual(reference.labels.map((row) => row[1].width), [38, 29])
+  const tall = compassLayout(402, 593, 135, 6, legends)
+  assert(tall.x > 80.4 && tall.y === 118.6)
+  assert.deepEqual(tall.lengths, [29.65, 20.1, 20.1].map((arm) => arm * 1.35))
+  const wide = compassLayout(2400, 1600, 100, 9, legends)
+  assert.deepEqual([wide.x, wide.y, ...wide.lengths], [224, 224, 56, 56, 56])
   for (const percent of [60, 100, 135]) {
     const large = compassLayout(960, 800, percent, 9, legends)
     assert.deepEqual(large.lengths, [40, 48, 48].map((n) => n * (percent / 100)))

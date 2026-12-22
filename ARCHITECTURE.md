@@ -116,19 +116,20 @@ wheel and keyboard handlers. Pointer samples update one pose and
 render both views together on the next frame. A drag starting on a name or tip
 captures the pointer and suppresses the click that would align the camera.
 
-For a stage of width W and height H, the compass centre is W/5 from the
-left and H/5 from the bottom. The Sum/Product arms measure H/20 and the
-other arms W/20 in model space. Each length is capped at 56 CSS pixels
-and a tenth of the shorter side before applying the common size setting.
+For a stage of width W and height H, take a = min(W/20, 56 px) and
+b = min(H/20, 56 px). The compass starts 4a from the left and 4b from
+the bottom. Its model-space arms measure b for Sum/Product and a for
+the other two axes. Cap each at a tenth of the shorter side on extreme
+aspect ratios, then apply the user's common size multiplier.
 The camera quaternion rotates those signed vectors. Dividing the depth
 and projected length by the arm length keeps fading independent of size.
 
 The worst extent of a label along either screen axis is its arm length
 plus the outward gap and the full text dimension. Both charts are
 measured together, with each two-line name treated as one box. Choose
-short spellings first, then tighten gaps and bound the common scale to
-keep 6 px clear. Only if the minimum scale still cannot fit does the
-affected inset grow. Resize, font and size changes recompute the fit.
+short spellings first, then tighten gaps to 2 px before growing either
+inset just enough to keep 6 px clear. The size setting always scales
+the arms. Resize, font and size changes recompute the fit.
 Rotation, chart, tensor and projection changes all reuse it.
 
 A 24 px target follows each tip. The label is a separate hit target.
