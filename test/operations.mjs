@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { entries } from '../dist/data.js'
 import { readRoute, writeRoute } from '../dist/model.js'
 import { byId, charts, shortestWaves, initialPoint, projectSpace, vertices } from '../dist/space.js'
-import { drumTurn, wheelGestures } from '../dist/drum.js'
+import { slideTo, wheelGestures } from '../dist/coordinates.js'
 
 const wheel = wheelGestures()
 let time = 0
@@ -15,21 +15,21 @@ assert.deepEqual(scroll([3, 3, 3], 75, 1), [1, 1, 1])
 assert.deepEqual(scroll([100, 100, 100], 80), [1, 1, 1])
 assert.deepEqual(scroll([15, 15], 200), [1, 1])
 
-const turn = drumTurn(0, 1)
+const turn = slideTo(0, 1)
 assert.equal(turn(150).position, 0.5)
 assert.ok(turn(299).moving)
 assert.deepEqual(turn(300), { position: 1, velocity: 0, moving: false })
 for (const t of [5, 50, 128, 208, 289]) {
   const { position, velocity } = turn(t)
   for (const target of [0, 2]) {
-    const next = drumTurn(position, target, velocity)
+    const next = slideTo(position, target, velocity)
     assert.equal(next(0).position, position)
     assert.ok(Math.abs(next(0).velocity - velocity) < 1e-12)
     assert.deepEqual(next(500), { position: target, velocity: 0, moving: false })
   }
 }
-assert.ok(drumTurn(0.3, 0, 0.005)(2).position > 0.3)
-console.log('Wheel bursts, deliberate notches and drum velocity continuity checked')
+assert.ok(slideTo(0.3, 0, 0.005)(2).position > 0.3)
+console.log('Wheel bursts, deliberate notches and slide velocity continuity checked')
 
 const read = (hash) => readRoute(hash, () => 'Monad')
 assert.equal(read('').mode, 'operations')

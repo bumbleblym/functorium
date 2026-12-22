@@ -49,7 +49,7 @@ caption as it conceals the outgoing one. The selected button owns the
 highlight, including the whole caption. The press
 previews a small displacement. Only release inside the original option
 commits a click. Reduced motion snaps to the selected end. Compact fields
-use Co and Contra. The first column of the rotating row selects the chart.
+use Co and Contra. The first column of the sliding row selects the chart.
 Operational shows variance and direction. Categorical shows domain and
 codomain orientation. Tensor stays in the second row. The categorical
 headings apply to both rows. Derived values remain in the inspector.
@@ -251,7 +251,7 @@ packages with `python -m pip install -r test/requirements.txt` in a virtual
 environment and run `python -m playwright install chromium firefox webkit`.
 The test hides each wire individually and compares actual pixels in
 Firefox, Chromium and WebKit for all 12 single and 32 nested edges.
-The same suite exercises the drum, sheet and nested hold gestures, then
+The same suite exercises the chart slide, sheet and nested hold gestures, then
 visits all sixteen operations in both charts, projections and themes at
 five sizes from 320 × 568 to 1440 × 900. It compares the visible control
 values with each stable categorical identifier
@@ -265,33 +265,25 @@ Each exchanging pair follows opposite quadratic arcs, keeping its
 midpoint fixed. Each dot travels at most a quarter of the projected edge
 or 24 CSS pixels off the segment, whichever is smaller. Its name uses the
 same radial rule throughout. Reversing the switch retraces these arcs.
-[The coordinate drum](web/drum.js) has eight alternating faces on one
-horizontal axis. One step spans a switch and a heading, of total height h.
-The axis lies an apothem a = h/(2 tan(π/8)) behind the front plane.
-The eye is 6h in front, so the active fields stay at unit scale. If u
-counts signed 45° steps, the nearest integer chooses the chart and
-(1 − cos πu)/2 interpolates the markers. Inactive switches stay inert.
+[The flat chart picker](web/coordinates.js) keeps two chart rows on
+stationary tracks. A signed displacement u counts steps of 22 CSS pixels.
+The nearest integer selects the chart, and (1 − cos πu)/2 drives the
+marker exchange. Each row translates its icons, values and chart name by
+22 times its signed distance from u, wrapped every two steps. Only the
+chart name wraps into the preview above. The other switches are inert.
+The highlight interpolates between the two spring positions. The headings
+fade to zero at 0.45 steps from a stop. One Domain/Codomain pair changes
+rows while invisible. The tensor switches never move.
 
-Headings ride the seams at radius a/cos(π/8), half a step ahead of
-their switches. The Categorical seam serves both rows. It labels the
-tensors below the Operational switches and the orientations above the
-Categorical switches. The Variance/Direction seam is shaded out below.
-The recessed chart names turn about the same axis at radius r ≈ 0.784h,
-chosen so r sin(π/4)/(1 + (a − r cos(π/4))/(6h)) = h/2. This puts the
-actual preceding name in the upper third. A constant magnification
-compensates for the recess at rest, aligning the current name with Tensor.
-Each plane composes its rotations before projection to avoid flattening
-in WebKit. The tensor controls, selected operation and camera stay fixed.
-
-Vertical drags use the arc length per step. Samples coalesce on the shared
+Vertical drags map directly to pixels. Samples coalesce on the shared
 frame clock. Release projects recent velocity up to 0.38 of a step before
-rounding. A one-stop turn takes 300 ms at normal speed. Cubic Hermite
-segments carry release and interruption velocity into the next turn.
+rounding. A one-step slide takes 300 ms at normal speed. Cubic Hermite
+segments carry release and interruption velocity into the next slide.
 A drag suppresses its
 compatibility click and contributes at most one history entry. Wheel input,
 the preview, current name and arrow keys advance the same unwrapped position.
 The wheel handler groups a burst and its decaying tail. A pause, reversal,
-distinct repeated notch or fresh acceleration after decay starts another turn.
+distinct repeated notch or fresh acceleration after decay starts another slide.
 Reduced motion keeps direct manipulation and snaps without coasting.
 A wire crossing creates no new vertex. Picking, comparisons and pulses
 use endpoint identities from the active chart.

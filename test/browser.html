@@ -147,7 +147,7 @@
     }
     layoutCheck()
     const switchChart = async (name) => {
-      if ($('.dial[data-system]').dataset.system !== name) click('.current .dial')
+      if ($('#chartPicker').dataset.system !== name) click('.current .dial')
       await settle()
     }
     const selected = () => $('#vertices [aria-pressed=true]').dataset.point
@@ -309,7 +309,13 @@
     }
     checkTypeScale()
     check(style($('#space')).backgroundImage === 'none', 'Plain canvas')
-    const activeColours = all('#selectors [aria-pressed=true]').map((b) => style(b).color)
+    // Normalize rgb() and color(srgb …) to the actual painted channels.
+    const swatch = doc.createElement('canvas').getContext('2d')
+    const activeColours = all('#selectors [aria-pressed=true]').map((b) => {
+      swatch.fillStyle = style(b).color
+      swatch.fillRect(0,0,1,1)
+      return swatch.getImageData(0,0,1,1).data.join()
+    })
     check(new Set(activeColours).size === 1, 'Single accent across dimensions')
     const dots = () => all('#skeleton circle[data-point]').filter((dot) => Number(dot.style.opacity) > 0)
     check(
@@ -692,7 +698,7 @@
           .sort((a,b) => box(a).top - box(b).top)
           .flatMap((el) => [...el.children].map(s => s.textContent))
           .join() === (categorical ? 'Domain,Codomain' : 'Variance,Direction,Domain,Codomain') &&
-          $('.current .dial').dataset.system === (categorical ? 'categorical' : 'operational') &&
+          $('#chartPicker').dataset.system === (categorical ? 'categorical' : 'operational') &&
           $('.tensors .rowLabel span').textContent === 'Tensor',
         'Shared headings for active coordinates',
       )
@@ -737,13 +743,13 @@
         'Stable field positions',
       )
       check(
-        !$('.spaceToolbar #chartPicker') && all('.drum .rotor').length === 1 &&
-          all('.drum .current').length === 1 && !!$('.current .dial svg') &&
+        !$('.spaceToolbar #chartPicker') && all('#chartPicker .chart').length === 2 &&
+          all('#chartPicker .current').length === 1 && !!$('.current .dial svg') &&
           all('.spaceToolbar .segment button').every(
             (b) => b.getAttribute('aria-label') && box(b).height >= 34,
           ) &&
           all('#projectionPicker svg').every((s) => box(s).width > 0),
-        'One coordinate drum and an accessible projection toggle',
+        'One flat chart picker and an accessible projection toggle',
       )
       check(
         groups.every((g) => g.scrollWidth <= g.clientWidth + 1),
@@ -846,9 +852,9 @@
     if ($('#drawing').classList.contains('moving')) {
       observeInk.observe($('#geometry'), { subtree:true, attributes:true, attributeFilter:['d','points'] })
       await new Promise((resolve) => win.requestAnimationFrame(resolve))
-      check($('.drum .rotor').style.getPropertyValue('--angle').endsWith('deg') &&
-        style($('.drum .rotor')).transformStyle === 'preserve-3d' &&
-        style(tensorRow).transform === 'none', 'One shared 3D axis and stationary tensor row')
+      check(style($('#chartPicker')).perspective === 'none' &&
+        all('.fields,.headings,.choice').every(el => style(el).transform === 'none') &&
+        style(tensorRow).transform === 'none', 'Flat stationary tracks and tensor row')
     }
     await settle()
     check(positions() === beforeSwitch, 'Switch preserves rotated, zoomed corners and signed gizmo endpoints')

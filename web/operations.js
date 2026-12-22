@@ -1,5 +1,5 @@
 import { setupToggles } from './toggles.js'
-import { setupDrum } from './drum.js'
+import { setupCoordinates } from './coordinates.js'
 import { setupSheet } from './sheet.js'
 import { setupPreferences, accentOn, canvasBrightness } from './preferences.js'
 import { depthBands, surfaces, paintFaces, layerOpacity, extraDensity } from './surfaces.js'
@@ -201,12 +201,12 @@ export function setupOperations(update, icon, highlight, openModal) {
 
   const frames = scheduler((cameraDirty) => {
     if (cameraDirty) camera.orient()
-    if (cameraDirty || geometryChanged || drumDirty || !cache) paint()
+    if (cameraDirty || geometryChanged || slideDirty || !cache) paint()
     else if (layerChanged) paintLayer(cache)
     else lights.draw(cache.projected, route, waveTime, chart, cache.order)
-    drumDirty = false
+    slideDirty = false
     if (settling) finish()
-    else if (!animation && !drum.running) drawing.classList.remove('moving')
+    else if (!animation && !picker.running) drawing.classList.remove('moving')
   })
   const camera = setupCamera(drawing, frames, reduced, prefs)
   let geometryChanged, layerChanged, settling
@@ -377,34 +377,34 @@ export function setupOperations(update, icon, highlight, openModal) {
     )
   }
   const selectors = $('selectors')
-  let drumDirty = false,
-    fromDrum = false
-  const drum = setupDrum(selectors, icon, frames, reduced, prefs, (name, blend, running, replace) => {
+  let slideDirty = false,
+    fromSlide = false
+  const picker = setupCoordinates(selectors, icon, frames, reduced, prefs, (name, blend, running, replace) => {
     sheet.cancel()
     categoricalShare = blend
-    drumDirty = true
+    slideDirty = true
     if (system !== name) {
-      fromDrum = true
+      fromSlide = true
       update({ system: name }, replace)
-      fromDrum = false
+      fromSlide = false
     }
     if (running) drawing.classList.add('moving')
     if (reduced.matches || !running) {
       paint()
-      drumDirty = false
+      slideDirty = false
       if (!animation) drawing.classList.remove('moving')
     }
   })
 
   const syncToggles = setupToggles($('operations'), frames, reduced, prefs)
-  for (const button of drum.buttons) {
+  for (const button of picker.buttons) {
     const axis = Number(button.dataset.index)
     const target = () => (button.getAttribute('aria-pressed') === 'true' ? null : chart.flip(point, axis))
     button.onclick = () => {
       if (target()) select(target())
     }
     button.onpointerenter = (e) => {
-      if (e.pointerType === 'mouse' && !holding && !drum.running) hover(target())
+      if (e.pointerType === 'mouse' && !holding && !picker.running) hover(target())
     }
     button.onfocus = () => {
       if (button.matches(':focus-visible')) hover(target())
@@ -720,7 +720,7 @@ export function setupOperations(update, icon, highlight, openModal) {
     animation = 0
     route = null
     lights.stop()
-    if (!drum.running) drawing.classList.remove('moving')
+    if (!picker.running) drawing.classList.remove('moving')
     geometryChanged = layerChanged = false
     sheet.settled()
   }
@@ -863,8 +863,8 @@ export function setupOperations(update, icon, highlight, openModal) {
 
   function show(next, animate) {
     cancelHold()
-    if (!fromDrum && (!animate || next.system !== system)) {
-      drum.reset(next.system)
+    if (!fromSlide && (!animate || next.system !== system)) {
+      picker.reset(next.system)
       categoricalShare = next.system === 'categorical' ? 1 : 0
     }
     system = next.system
@@ -880,7 +880,7 @@ export function setupOperations(update, icon, highlight, openModal) {
       $('selectors').classList.toggle('nested', projection === 'nested')
       configure(projection)
     }
-    drum.sync(point)
+    picker.sync(point)
     for (const button of modes) button.setAttribute('aria-pressed', projection === button.dataset.projection)
     syncToggles(animate)
     for (const [v, button] of nodes) button.setAttribute('aria-pressed', v === point)
@@ -903,7 +903,7 @@ export function setupOperations(update, icon, highlight, openModal) {
     edgeView.show(next, wires)
     sheet.change(next, selectionSource)
     selectionSource = null
-    if (fromDrum) {
+    if (fromSlide) {
       route = null
       lights.stop()
     } else move(animate, next.edge ? null : previous)
@@ -912,7 +912,7 @@ export function setupOperations(update, icon, highlight, openModal) {
     show,
     notation,
     leave: () => {
-      drum.reset(system)
+      picker.reset(system)
       cancelHold()
       sheet.dismiss(false)
     },

@@ -19,7 +19,7 @@ def main():
             assets = sorted(Path("result/share/functorium").iterdir())
             required = {
                 "index.html", "licences.html", "app.js", "catalogue.json", "operations.json", "operations.css",
-                "operations.js", "drum.js", "toggles.js", "sheet.js", "space.js", "labels.js", "surfaces.js",
+                "operations.js", "coordinates.js", "toggles.js", "sheet.js", "space.js", "labels.js", "surfaces.js",
                 "camera.js", "preferences.js", "LICENSE", "THIRD_PARTY_NOTICES.txt",
             }
             assert required.issubset({file.name for file in assets})

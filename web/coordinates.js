@@ -1,9 +1,8 @@
 import { charts } from './space.js'
 
-// Position is measured in detents. Eight tangent planes share a horizontal
-// axis. Keep the turn count unwrapped even when a face comes round again.
+// Signed steps stay unwrapped for repeated gestures in either direction.
+const travel = 22
 const systemAt = (index) => (index % 2 ? 'categorical' : 'operational')
-const wrap = (i) => ((i % 8) + 8) % 8
 
 // WheelEvent has no portable gesture-end signal. Count the onset of a
 // burst, a reversal, or renewed acceleration after the previous peak.
@@ -30,7 +29,7 @@ export function wheelGestures() {
   }
 }
 
-export function drumTurn(from, target, velocity = 0) {
+export function slideTo(from, target, velocity = 0) {
   const distance = target - from
   // Carry the exact tangent into a new cubic Hermite segment. Shorten
   // very fast releases to prevent overshoot. A reversal can coast a
@@ -62,64 +61,55 @@ function field(system, axis, icon) {
   })
   return `<div class="choice binary" data-dim="${axis}" role="group" aria-label="${label}">${buttons.join('')}</div>`
 }
-// Each chart owns its leading seam. The Categorical seam is also the
-// trailing Domain/Codomain heading for the Operational tensor controls.
-function facet(i, icon) {
-  const system = systemAt(i)
-  const categorical = system === 'categorical'
-  const label = categorical ? 'Categorical' : 'Operational'
-  const names = categorical ? ['Domain', 'Codomain'] : ['Variance', 'Direction']
-  const short = categorical ? 'Cat' : 'Op'
-  return `<div class="facet" data-chart="${system}" style="--offset:${45 * i}deg">
-    <button class="rowLabel dial" aria-label="${label}" title="${label} · Drag or use ↑ and ↓ to change coordinates">
-      ${icon(label)}<span>${short}<span class="chartSuffix">${label.slice(short.length)}</span></span>
-    </button>
-    <div class="headings" aria-hidden="true"><span>${names[0]}</span><span>${names[1]}</span></div>
+function chartRow(system, icon) {
+  const label = system === 'categorical' ? 'Categorical' : 'Operational'
+  const short = label === 'Operational' ? 'Op' : 'Cat'
+  const name =
+    icon(label) + `<span>${short}<span class="chartSuffix">${label.slice(short.length)}</span></span>`
+  // The name alone wraps at the upper edge of its two-line aperture.
+  return `<div class="chart" data-chart="${system}">
+    <div class="names"><button class="rowLabel dial" aria-label="${label}" title="${label} · Drag or use ↑ and ↓ to change coordinates">
+      ${name}
+    </button></div>
     <div class="fields">${field(system, 1, icon)}${field(system, 2, icon)}</div>
   </div>`
 }
 
-export function setupDrum(root, icon, frames, reduced, prefs, change) {
-  root.innerHTML = `<div id="chartPicker" class="drum" role="region" aria-label="Coordinate system" aria-description="Drag vertically or use the mouse wheel or up and down arrows.">
-    <div class="rotor">${Array.from({ length: 8 }, (_, i) => facet(i, icon)).join('')}</div>
+export function setupCoordinates(root, icon, frames, reduced, prefs, change) {
+  root.innerHTML = `<div id="chartPicker" style="--step:${travel}px" role="region" aria-label="Coordinate system" aria-description="Drag vertically or use the mouse wheel or up and down arrows.">
+    <div class="headings mapping" aria-hidden="true"><span>Variance</span><span>Direction</span></div>
+    <div class="headings domains" aria-hidden="true"><span>Domain</span><span>Codomain</span></div>
+    ${chartRow('operational', icon)}${chartRow('categorical', icon)}
   </div>
   <div class="tensors">
     <div class="rowLabel">${icon('Tensor')}<span>Tensor</span></div>
     ${field('operational', 0, icon)}${field('operational', 3, icon)}
   </div>`
-  const stage = root.querySelector('.drum')
-  const rotor = stage.firstElementChild
-  const faces = [...rotor.children]
-  const bands = faces.map((face) => face.querySelector('.fields'))
+  const stage = root.firstElementChild
+  const rows = [...stage.querySelectorAll('.chart')]
   const buttons = [...root.querySelectorAll('[data-index]')]
   let position = 0,
     stop,
     target = 0,
-    turnVelocity = 0,
+    velocity = 0,
     running = false,
     lastPoint
 
   function activate(index) {
-    const current = faces[wrap(index)]
     const previous = document.activeElement
-    const focus = rotor.contains(previous)
+    const focus = stage.contains(previous)
     stop = index
-    const system = systemAt(index)
-    for (const face of faces) {
-      const active = face === current
-      face.classList.toggle('current', active)
-      face.setAttribute('aria-hidden', !active)
-      face.querySelector('.fields').inert = !active
-      const dial = face.querySelector('.dial')
-      const step = wrap(faces.indexOf(face) - index)
-      // WebKit can paint composited descendants through a hidden backface.
-      // Only the current plane and its two neighbours reach the aperture.
-      face.hidden = step > 1 && step < 7
-      dial.classList.toggle('peek', step === 7)
+    stage.dataset.system = systemAt(index)
+    const current = rows[Number(index % 2 !== 0)]
+    for (const row of rows) {
+      const active = row === current
+      row.classList.toggle('current', active)
+      row.querySelector('.fields').inert = !active
+      const dial = row.querySelector('.dial')
+      dial.classList.toggle('peek', !active)
       dial.tabIndex = active ? 0 : -1
-      if (active) dial.dataset.system = system
-      else delete dial.dataset.system
-      for (const b of face.querySelectorAll('[data-index]')) {
+      dial.setAttribute('aria-pressed', active)
+      for (const b of row.querySelectorAll('[data-index]')) {
         if (active) b.dataset.axis = b.dataset.index
         else delete b.dataset.axis
       }
@@ -133,22 +123,24 @@ export function setupDrum(root, icon, frames, reduced, prefs, change) {
 
   function draw(value) {
     position = value
-    rotor.style.setProperty('--angle', position * 45 + 'deg')
     const nearest = Math.round(position)
     if (nearest !== stop) activate(nearest)
-    // Lighting falls off continuously with each surface normal.
-    for (let i = nearest - 1; i <= nearest + 1; i++) {
-      const angle = ((position - i) * Math.PI) / 4
-      const cosine = Math.cos(angle)
-      const shade = (1 - cosine) * 9
-      const field = bands[wrap(i)]
-      field.style.setProperty('--shade', 'color-mix(in srgb,var(--text) ' + shade + '%,var(--panel))')
+    // A chart's two values move as one line. Wrap only at the fully
+    // concealed endpoint. Both headings clear before the chart changes.
+    const distance = Math.abs(position - nearest)
+    stage.style.setProperty('--heading-alpha', Math.max(0, 1 - distance / 0.45))
+    for (const [i, row] of rows.entries()) {
+      const offset = i - position - 2 * Math.floor((i - position + 1) / 2)
+      row.style.setProperty('--offset', offset)
+      row.style.setProperty('--away', Math.abs(offset))
+      // Move the single name back above the aperture where its opacity is zero.
+      row.style.setProperty('--name', offset > 2 / 3 ? offset - 2 : offset)
     }
   }
   function reset(name) {
-    frames.cancel('drum')
+    frames.cancel('slide')
     running = false
-    turnVelocity = 0
+    velocity = 0
     drag = null
     replace = false
     stage.classList.remove('dragging')
@@ -167,19 +159,19 @@ export function setupDrum(root, icon, frames, reduced, prefs, change) {
     change(systemAt(stop), (1 - Math.cos(Math.PI * position)) / 2, moving, replace)
     if (stop !== old) replace = true
   }
-  function snap(destination, velocity = turnVelocity) {
-    frames.cancel('drum')
+  function snap(destination, initial = velocity) {
+    frames.cancel('slide')
     target = destination
-    const sample = drumTurn(position, target, velocity)
+    const sample = slideTo(position, target, initial)
     let last = performance.now(),
       elapsed = 0
     function tick(now) {
       elapsed += Math.max(0, now - last) * prefs.speed
       last = Math.max(last, now)
       const turn = sample(reduced.matches ? Infinity : elapsed)
-      turnVelocity = turn.velocity
+      velocity = turn.velocity
       publish(turn.position, turn.moving)
-      if (running) frames.queue('drum', tick)
+      if (running) frames.queue('slide', tick)
     }
     tick(last)
   }
@@ -224,14 +216,11 @@ export function setupDrum(root, icon, frames, reduced, prefs, change) {
   stage.onpointerdown = (e) => {
     if (!e.isPrimary || e.button || drag) return
     suppress = false
-    // Arc length at the centre of the front face per 45 degree step.
-    const travel = (rotor.offsetHeight * Math.PI) / (8 * Math.tan(Math.PI / 8))
     drag = {
       id: e.pointerId,
       x: e.clientX,
       y: e.clientY,
       last: e.clientY,
-      travel,
       time: e.timeStamp,
       velocity: 0,
       active: false,
@@ -250,17 +239,17 @@ export function setupDrum(root, icon, frames, reduced, prefs, change) {
       stage.classList.add('dragging')
       d.origin = position
       replace = false
-      frames.cancel('drum')
+      frames.cancel('slide')
     }
     const dt = e.timeStamp - d.time
     if (dt > 0) {
-      const speed = (d.last - e.clientY) / (dt * d.travel)
+      const speed = (d.last - e.clientY) / (dt * travel)
       d.velocity = dt > 75 ? speed : 0.35 * d.velocity + 0.65 * speed
       d.last = e.clientY
       d.time = e.timeStamp
     }
-    d.value = d.origin + dy / d.travel
-    frames.queue('drum', () => publish(d.value, true))
+    d.value = d.origin + dy / travel
+    frames.queue('slide', () => publish(d.value, true))
   }
   stage.onpointermove = follow
   function release(e) {
@@ -287,7 +276,7 @@ export function setupDrum(root, icon, frames, reduced, prefs, change) {
     if (point !== lastPoint) {
       lastPoint = point
       for (const b of buttons) {
-        const chart = charts[b.closest('.facet')?.dataset.chart ?? 'operational']
+        const chart = charts[b.closest('.chart')?.dataset.chart ?? 'operational']
         b.setAttribute('aria-pressed', chart.axes[b.dataset.index].value(point) === b.dataset.value)
       }
     }

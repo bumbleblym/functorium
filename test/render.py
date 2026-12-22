@@ -95,7 +95,7 @@ def check_nested(page):
     tensor = lambda name: page.locator(f'#selectors [data-axis="3"][data-value="{name}"]')
     active = page.locator("#vertices .chosen")
     for chart in ["operational", "categorical"]:
-        if page.locator('.current .dial').get_attribute('data-system') != chart:
+        if page.locator('#chartPicker').get_attribute('data-system') != chart:
             page.locator('.current .dial').click()
         for layer, expected in [("Sum", "SumApply"), ("Product", "Apply")]:
             tensor(layer).click()
@@ -184,14 +184,14 @@ def check_sheet(page):
             return b.top >= 0 && b.bottom <= innerHeight+1 && b.right <= innerWidth+1
           })""")
         before_name = page.locator("#structureName").text_content()
-        row = page.locator("#selectors .drum").bounding_box()
-        system = lambda: page.locator("#chartPicker .current .dial").get_attribute("data-system")
+        row = page.locator("#chartPicker").bounding_box()
+        system = lambda: page.locator("#chartPicker").get_attribute("data-system")
         for direction in [1, -1]:
             original = system()
             x, y = row["x"] + row["width"]/2, row["y"]+row["height"]/2
             page.mouse.move(x,y)
             page.mouse.down()
-            page.mouse.move(x+2,y+direction*58,steps=5)
+            page.mouse.move(x+2,y+direction*22,steps=5)
             page.mouse.up()
             assert system() != original and geometry() == before and state() == "collapsed"
             assert page.locator("#structureName").text_content() == before_name
@@ -347,74 +347,107 @@ def check_switches(page):
     print("Switch hit areas, responsive captions, cancellation and complementary wipes passed")
 
 
-def check_drum(page):
-    page.goto(page.url.split("#")[0] + "?drum")
+def check_slide(page):
+    page.goto(page.url.split("#")[0] + "?slide")
     page.set_viewport_size({"width": 390, "height": 844})
     set_motion(page, reduced=False)
     page.locator("#vertices .chosen").wait_for()
     def settle():
         page.locator("#drawing:not(.moving)").wait_for(timeout=4500)
-    def angle():
-        return page.locator(".rotor").evaluate(
-            "el => parseFloat(el.style.getPropertyValue('--angle'))")
+    def offset():
+        return page.locator('.current').evaluate("e=>+e.style.getPropertyValue('--offset')")
     def tap_tip(kind):
-        box = page.locator('.dial.peek > span' if kind=='peek' else '.current .dial > span').bounding_box()
+        box = page.locator('.dial.peek' if kind=='peek' else '.current .dial').bounding_box()
         page.touchscreen.tap(box["x"]+box["width"]/2, box["y"]+box["height"]/2)
     def chart():
-        return page.locator(".current .dial").get_attribute("data-system")
+        return page.locator("#chartPicker").get_attribute("data-system")
     def pose():
         return page.locator("#drawing").evaluate("e=>[e.dataset.pose,e.dataset.zoom,e.dataset.radius]")
     before = pose()
-    assert page.locator(".rotor").count() == 1
+    assert page.locator("#chartPicker .chart").count() == 2
     # A real tap should change only that bit, never the angle or sheet.
     for expected in ["Divise", "Apply"]:
         page.locator('.current [data-axis="1"][aria-pressed=false]').tap()
         settle()
         assert page.locator("#structureName").text_content() == expected
-        assert angle() == 0 and chart() == "operational" and pose() == before
+        assert offset() == 0 and chart() == "operational" and pose() == before
         assert page.locator("#operations").get_attribute("data-sheet") == "collapsed"
     tap_tip('peek')
     settle()
-    assert angle() == -45 and chart() == "categorical", (angle(),chart())
+    assert offset() == 0 and chart() == "categorical"
     tap_tip('dial')
     settle()
-    assert angle() == 0 and chart() == "operational"
-    # Direct reversal on a value must not click it or select a different operation.
-    b = page.locator('.current [data-axis="1"][aria-pressed=false]').bounding_box()
-    x, y = b["x"]+b["width"]/2, b["y"]+b["height"]/2
-    page.mouse.move(x, y)
-    page.mouse.down()
+    assert offset() == 0 and chart() == "operational"
+    # On an Oplax point the first field selects opposite ends in the
+    # two charts. Check the highlight alongside the values in flight.
+    set_motion(page, reduced=True)
+    page.locator('.current [data-value=Oplax]').click()
+    set_motion(page, reduced=False)
     tensor = page.locator('.tensors').bounding_box()
-    for offset in [-14,-28,-42,-58,-78,-42,-12,12,28,49,64,0]:
-        expected = "categorical" if abs(offset) > 29 else "operational"
-        page.mouse.move(x, y+offset, steps=4)
-        page.evaluate("new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))")
-        assert chart() == expected and abs(angle()+offset*.78)<4, (angle(),offset,chart())
-        # Count projected heading strips inside the aperture, including
-        # those on neighbouring planes. Neither turn direction may double them.
-        headings = page.locator('#chartPicker').evaluate("""el => {
-          const {top,bottom} = el.getBoundingClientRect()
-          return [...el.querySelectorAll('[data-chart=categorical] .headings')].filter(h => {
-            const r = h.getBoundingClientRect()
-            return r.height > 0 && r.top < bottom && r.bottom > top && +getComputedStyle(h).opacity > 0
-          }).length
-        }""")
-        assert headings <= 1 and page.locator('.tensors').bounding_box() == tensor, (offset,headings)
+    track = page.locator('.current .choice').first.bounding_box()
+    x, y = round(track['x']+track['width']/2), round(track['y']+track['height']/2)
+    page.mouse.move(x,y)
+    page.mouse.down()
+    for dy in [-6,-10,-11,-12,-16,-22,-26,-44,-22,-6,0,6,10,11,12,16,22,11,0]:
+        page.mouse.move(x,y+dy,steps=2)
+        page.evaluate("new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))")
+        result = page.locator('#chartPicker').evaluate("""(el,dy) => {
+          const all = s => [...el.querySelectorAll(s)]
+          const box = e => e.getBoundingClientRect()
+          const centre = e => box(e).top + box(e).height/2
+          const active = el.querySelector('.current')
+          const field = active.querySelector('.choice')
+          const step = Math.round(-dy/22)
+          const distance = Math.abs(-dy/22-step)
+          if ((el.dataset.system === 'categorical') !== !!(step%2)) return 'chart'
+          if (getComputedStyle(el).perspective!=='none') return 'perspective'
+          const text = [active.querySelector('.dial'),field.querySelector('svg'),
+                        field.querySelector('[aria-pressed=true] > span')]
+          if (text.some(e=>Math.abs(centre(e)-centre(field)-dy-22*step)>.6)) return 'tracking'
+          const heads = all('.headings').filter(h=>box(h).height && +getComputedStyle(h).opacity>0)
+          if (all('.domains').length!==1 || heads.length !== (distance>=.45?0:step%2?1:2))
+            return 'duplicated headings'
+          for (const h of heads) {
+            if (Math.abs(+getComputedStyle(h).opacity-(1-distance/.45)) > .01 ||
+                getComputedStyle(h).transform!=='none') return 'heading fade'
+            if (h.classList.contains('mapping') || step%2) {
+              if (box(h).bottom>box(field).top+.5) return 'top heading'
+            } else if (box(h).top<box(field).bottom-.5) return 'bottom heading'
+          }
+          const ink = getComputedStyle(field,'::before')
+          const shift = Math.abs(dy) % 44
+          const t = Math.min(shift,44-shift)/22
+          // The initial press spring may still be relaxing while dragging.
+          const [op,cat] = all('[data-dim="1"]').map(g=>+g.style.getPropertyValue('--position'))
+          const progress = (1-t)*op+t*cat
+          if (Math.abs(progress-t)>.071) return 'unexpected press excursion'
+          const probe = document.createElement('div')
+          probe.style.cssText='position:absolute;width:calc(100px * '+ink.getPropertyValue('--thumb')+')'
+          document.body.append(probe)
+          const fraction = box(probe).width/100
+          probe.remove()
+          if (!ink.clipPath.startsWith('inset') || Math.abs(fraction-progress)>.01)
+            return ['highlight',ink.clipPath,progress,fraction]
+          return null
+        }""",dy)
+        assert result is None, (dy, result)
+        assert page.locator('.current .choice').first.bounding_box() == track
+        assert page.locator('.tensors').bounding_box() == tensor
     page.mouse.up()
     settle()
-    assert page.locator("#structureName").text_content() == "Apply" and pose() == before
+    assert page.locator("#structureName").text_content() == "Unapply" and pose() == before
     assert page.locator("#operations").get_attribute("data-sheet") == "collapsed"
     page.locator(".current .dial").press("ArrowDown")
-    page.wait_for_function("parseFloat(document.querySelector('.rotor').style.getPropertyValue('--angle')) > 0")
-    assert 0 < angle() < 45, angle()
+    page.wait_for_function("Number(document.querySelector('.current').style.getPropertyValue('--offset')) < 0")
+    assert -.5 <= offset() < 0 or chart() == 'categorical'
     page.keyboard.press("ArrowUp")
     settle()
-    assert angle() == 0
+    assert offset() == 0 and chart() == "operational"
     page.mouse.move(x,y)
     page.mouse.wheel(0, 100)
     page.wait_for_function("document.querySelector('.current').dataset.chart === 'categorical'")
     settle()
-    assert angle() == 45
+    assert offset() == 0 and chart() == "categorical"
     set_motion(page, reduced=True)
     def scroll(deltas):
         page.locator("#chartPicker").evaluate("""(el, values) => {
@@ -424,31 +457,18 @@ def check_drum(page):
     # One large trackpad flick, followed immediately by a fresh impulse
     # and a deliberate reversal. Each contributes exactly one step.
     scroll([-6, -38, -136, -118, -98, -70, -42, -18, -4, -1])
-    assert angle() == 0
+    assert offset() == 0 and chart() == "operational"
     scroll([-12, -91, -65, -22, -5])
-    assert angle() == -45
+    assert offset() == 0 and chart() == "categorical"
     scroll([3, 24, 109, 91, 62, 30, 3])
-    assert angle() == 0 and pose() == before
-    # WebKit may report correct DOM boxes but flatten composed 3D planes.
-    # Confirm each of the eight active faces actually contributes pixels.
-    clip = page.locator("#chartPicker").bounding_box()
-    def capture():
-        return Image.open(BytesIO(page.screenshot(clip=clip))).convert("RGB")
-
-    for key, sign in [("ArrowDown",1), ("ArrowUp",-1)]:
-        start = angle()
-        for i in range(10):
+    assert offset() == 0 and chart() == "operational" and pose() == before
+    for key in ["ArrowDown","ArrowUp"]:
+        for i in range(6):
             page.locator(".current .dial").press(key)
-            assert angle() == start + (i+1)*45*sign
-            if sign == 1 and i < 8:
-                front = capture()
-                hide = page.add_style_tag(content=".current .choice { visibility:hidden }")
-                diff = ImageChops.difference(front, capture()).convert("L")
-                hide.evaluate("s => s.remove()")
-                assert sum(diff.histogram()[4:]) > 200, ("missing drum face", angle())
+            assert chart() == ("operational" if i%2 else "categorical")
             assert pose() == before
     assert page.locator("#operations").get_attribute("data-sheet") == "collapsed"
-    print("Drum previews, rotation, reversal, wheel, keyboard and repeated turns passed")
+    print("Flat slide, stationary tracks, heading fades, wheel and repeated gestures passed")
 
 
 def check_coordinates(browser, url):
@@ -465,7 +485,7 @@ def check_coordinates(browser, url):
             page.evaluate("document.fonts.ready")
             page.locator(f'[data-projection={projection}]').click()
             for chart in ["operational","categorical"]:
-                if page.locator(".current .dial").get_attribute("data-system") != chart:
+                if page.locator("#chartPicker").get_attribute("data-system") != chart:
                     page.locator(".current .dial").click()
                 for theme in range(2):
                     page.locator("#theme").click()
@@ -482,17 +502,17 @@ def check_coordinates(browser, url):
                       const [dial,peek,tensor] = ['.current .dial','.dial.peek','.tensors .rowLabel'].map($)
                       const center = el => box(el).top + box(el).height/2
                       const level = (a,b) => Math.abs(center(a)-center(b)) <= 1
-                      const drum = $('#chartPicker')
+                      const slide = $('#chartPicker')
                       if (!level(dial,$('.current .choice')) || !level(tensor,$('.tensors .choice')) ||
-                          !level(peek,$('.current .headings')) || $('.readout') ||
-                          Math.abs(box(peek).height/box(drum).height - 1/3)>.08) return 'row alignment'
+                          Math.abs(center(dial)-center(peek)-22)>1 || $('.readout') ||
+                          Math.abs(box(peek).height/box(slide).height - 1/3)>.08) return 'row alignment'
                       for (const part of ['svg','span']) {
                         const left = el => box(el.querySelector(part)).left
                         if ([dial,peek].some(el=>Math.abs(left(el)-left(tensor))>1)) return 'row '+part
                       }
-                      if (peek.parentElement === dial.parentElement || all('.rotor .dial').length !== 8 ||
+                      if (peek.parentElement === dial.parentElement || all('#chartPicker .dial').length !== 2 ||
                           [dial,peek].some(el => (getComputedStyle(el.querySelector('.chartSuffix')).display !== 'none')
-                            !== (box(drum).width >= 330))) return 'responsive chart names'
+                            !== (box(slide).width >= 330))) return 'responsive chart names'
                       const preview = all('.peek').filter(el=> {
                         const b=box(el)
                         return b.width>0 && document.elementFromPoint(b.x+b.width/2,center(el))?.closest('.peek')===el
@@ -557,7 +577,7 @@ def run(engine, url):
     check_transparent_layers(page)
     check_sheet(page)
     check_switches(page)
-    check_drum(page)
+    check_slide(page)
     assert not errors, errors
     page.close()
     check_coordinates(browser, url)

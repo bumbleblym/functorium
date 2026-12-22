@@ -1,14 +1,19 @@
 // The two hit areas follow the committed value. The highlight and aperture
 // over the captions move. Keep velocity when a press or a selection reverses.
 export function setupToggles(root, frames, reduced, prefs) {
-  const controls = [...root.querySelectorAll('.binary')].map((group) => ({
-    group,
-    face: group.closest('.facet'),
-    velocity: 0,
-  }))
+  const controls = [...root.querySelectorAll('.binary')].map((group) => {
+    const row = group.closest('.chart')
+    const other =
+      row &&
+      [...root.querySelectorAll('.chart [data-dim="' + group.dataset.dim + '"]')].find(
+        (field) => field !== group,
+      )
+    return { group, row, other, velocity: 0 }
+  })
   const moving = new Set()
   function paint(c) {
     c.group.style.setProperty('--position', c.x)
+    c.other?.style.setProperty('--other', c.x)
   }
   function settle(c) {
     c.x = c.target
@@ -36,7 +41,7 @@ export function setupToggles(root, frames, reduced, prefs) {
   function aim(c, target, animate) {
     if (c.target === target && !moving.has(c)) return
     c.target = target
-    if (c.x == null || !animate || reduced.matches || (c.face && !c.face.classList.contains('current'))) {
+    if (c.x == null || !animate || reduced.matches || (c.row && !c.row.classList.contains('current'))) {
       settle(c)
       return
     }
@@ -48,7 +53,7 @@ export function setupToggles(root, frames, reduced, prefs) {
   }
 
   // Observe the native press without stealing capture from the coordinate
-  // drum or the nested-layer hold. Only a valid click commits a value.
+  // slide or the nested-layer hold. Only a valid click commits a value.
   let press, cancelled
   function finish(cancel) {
     if (!press) return

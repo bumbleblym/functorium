@@ -57,10 +57,11 @@ body:has(#operations:not([hidden])) .brand {font-size:var(--op-lg);font-weight:5
   border:1px solid var(--border);border-radius:6px;container-type:inline-size;user-select:none
 }
 .binary::before {
-  --stretch:calc(12px * var(--position) * (1 - var(--position)));
+  --thumb:calc((1 - var(--away,0)) * var(--position) + var(--away,0) * var(--other,0));
+  --stretch:calc(12px * var(--thumb) * (1 - var(--thumb)));
   content:"";position:absolute;inset:var(--pad);z-index:-1;background:var(--tint);
-  clip-path:inset(0 calc(var(--target) * (1 - var(--position)) - var(--stretch))
-    0 calc(var(--target) * var(--position) - var(--stretch)) round 4px)
+  clip-path:inset(0 calc(var(--target) * (1 - var(--thumb)) - var(--stretch))
+    0 calc(var(--target) * var(--thumb) - var(--stretch)) round 4px)
 }
 #operations .binary button {
   flex:0 0 var(--target);min-width:0;gap:0;padding:0;border-radius:4px;filter:none;
@@ -232,49 +233,35 @@ body:has(#operations:not([hidden])) .brand {font-size:var(--op-lg);font-weight:5
 .fields>:first-child,.headings>:first-child {grid-column:2}
 .rowLabel {display:flex;align-items:center;justify-content:flex-start;gap:4px;color:var(--muted)}
 .rowLabel .ic {width:16px;height:16px;flex:none;stroke-width:1.8}
-/* One octagonal rotor. The switches ride the outer planes, headings
-   straddle their seams and the dial is recessed on a smaller radius. */
-.drum {
-  --face:calc(var(--row) + var(--heading));--apothem:calc(1.207106781 * var(--face));
-  position:relative;isolation:isolate;height:calc(var(--face) + var(--heading));
-  perspective:calc(6 * var(--face));perspective-origin:left center;overflow:hidden;
+/* Two flat charts share a single pair of stationary tracks. */
+#chartPicker {
+  position:relative;height:calc(var(--row) + 2 * var(--heading));
   touch-action:none;user-select:none;cursor:grab
 }
-.drum.dragging,.drum.dragging button {cursor:grabbing}
-.rotor,.facet {position:absolute;inset:0;transform-style:preserve-3d;pointer-events:none}
-.rotor {inset:calc(var(--heading) / 2) 0}
-.facet {--turn:calc(var(--angle) - var(--offset));--axis:translateZ(calc(-1 * var(--apothem)))}
-.facet>* {position:absolute;left:0;right:0;top:50%;backface-visibility:hidden}
-.fields {
-  height:var(--row);margin-top:calc(-.5 * var(--row));
-  transform:var(--axis) rotateX(var(--turn)) translateZ(var(--apothem));
-  clip-path:inset(clamp(0px,calc((.86 - cos(var(--turn))) * 50px),8px) 0)
-}
-.fields .choice {background:var(--shade)}
+#chartPicker.dragging,#chartPicker.dragging button {cursor:grabbing}
+.chart {position:absolute;inset:0;pointer-events:none}
+.fields {position:absolute;inset:var(--heading) 0}
+.fields .choice {overflow:clip}
 .current .choice {pointer-events:auto}
+#operations .chart:not(.current) .choice {border-color:transparent}
+.chart:not(.current) .choice::before {display:none}
+.fields .choice button {opacity:clamp(0,calc(2 - 2 * var(--away)),1)}
+.fields .choice :is(.ic,button>span) {translate:0 calc(var(--offset) * var(--step))}
 .headings {
-  height:var(--heading);margin-top:calc(-.5 * var(--heading));text-align:center;color:var(--muted);
-  transform:var(--axis) rotateX(calc(var(--turn) + 22.5deg)) translateZ(calc(1.306562965 * var(--face)))
+  position:absolute;left:0;right:0;height:var(--heading);text-align:center;
+  color:var(--muted);opacity:var(--heading-alpha)
 }
-/* The Variance seam only appears above the selectors. */
-[data-chart=operational] .headings {
-  opacity:clamp(0,calc(1 + 3 * sin(calc(var(--turn) + 13deg))),1)
+#chartPicker[data-system=operational] .domains {bottom:0}
+#chartPicker[data-system=categorical] .mapping {display:none}
+.names {
+  position:absolute;top:calc(50% - 1.5 * var(--step));width:var(--col);
+  height:calc(2.5 * var(--step));overflow:clip
 }
 .dial {
-  width:var(--col);height:var(--row);margin-top:calc(-.5 * var(--row));transform-origin:left center;
-  transform:var(--axis) rotateX(var(--turn)) translateZ(calc(.78403 * var(--face))) scale(1.07051);
-  outline-offset:-2px
-}
-.current .dial {color:var(--accent);pointer-events:auto}
-.dial.peek {pointer-events:auto}
-.drum::before,.drum::after {position:absolute;content:"";pointer-events:none;z-index:1}
-.drum::before {
-  inset:0 0 0 0;
-  background:linear-gradient(to bottom,var(--subtle),transparent 18%,transparent 82%,var(--subtle));opacity:.38
-}
-.drum::after {
-  inset:0 auto var(--heading) 0;width:var(--col);border-radius:4px;
-  box-shadow:inset 0 3px 6px -3px #0004,inset 0 -2px 4px -3px #0003,0 var(--heading) var(--panel)
+  position:absolute;top:var(--step);left:0;width:100%;height:var(--step);pointer-events:auto;
+  outline-offset:-2px;transform:translateY(calc(var(--name) * var(--step)));
+  opacity:clamp(0,max(4 - 6 * var(--offset),6 * var(--offset) - 4),1);
+  color:color-mix(in srgb,var(--muted) calc(100% * var(--away)),var(--accent))
 }
 @container(width < 330px) {
   .chartSuffix {display:none}
