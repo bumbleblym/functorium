@@ -66,28 +66,28 @@ for (const [width, height] of [
     { full: [product, box(1, 78), box(2, 32)], short: [product, box(1, 38), box(2, 32)] },
     { full: [product, box(1, 43, 25), box(2, 58, 25)], short: [product, box(1, 29, 25), box(2, 27, 25)] },
   ]
-  const reference = compassLayout(402, 444, 100, 6, legends)
-  assert(Math.abs(reference.x - 61) < 2 && Math.abs(reference.y - 50) < 2)
-  assert.deepEqual(reference.lengths, [22.2, 20.1, 20.1])
+  const reference = compassLayout(402, 444, 100, legends)
+  assert(reference.x < 80 && reference.y < 55)
   assert.deepEqual(reference.labels.map((row) => row[1].width), [38, 29])
-  const tall = compassLayout(402, 593, 135, 6, legends)
-  assert(tall.x > reference.x && tall.y > reference.y)
-  assert.deepEqual(tall.lengths, [29.65, 20.1, 20.1].map((arm) => arm * 1.35))
-  const wide = compassLayout(2400, 1600, 100, 9, legends)
-  assert(wide.x < 120 && wide.y < 95)
-  assert.deepEqual(wide.lengths, [56, 56, 56])
   for (const percent of [60, 100, 135]) {
-    const large = compassLayout(960, 800, percent, 9, legends)
-    assert.deepEqual(large.lengths, [40, 48, 48].map((n) => n * (percent / 100)))
-    assert.deepEqual(large.labels.map((row) => row[1].width), [78, 43])
-    for (const [w, h] of [[280, 195], [402, 874], [874, 402], [350, 2400], [3840, 2160]]) {
-      const { x, y, lengths, labels } = compassLayout(w, h, percent, 6, legends)
-      assert(Math.max(...lengths) <= Math.min(56, w / 10, h / 10) * (percent / 100))
+    for (const [w, h] of [[280,195], [402,444], [402,874], [874,402], [350,2400],
+                           [900,900], [960,800], [1440,900], [3840,2160], [3440,720]]) {
+      const { x, y, lengths, labels } = compassLayout(w, h, percent, legends)
+      const s = Math.min(44, w/20, h/20) * (percent / 100)
+      assert.deepEqual(lengths, [1.25*s,s,s])
+      const desktop = Math.min(w,h)>=680
+      if (desktop) assert.deepEqual(labels.map((row) => row[1].width), [78, 43])
       for (const { axis, width, height, gap } of labels.flat()) {
-        const reach = lengths[axis] + 6
-        assert(reach + width / 2 <= Math.min(x, w - x))
-        assert(reach + height / 2 <= Math.min(y, h - y))
+        const reach = lengths[axis] + (desktop ? gap + 16 : 2 + 6)
+        assert(reach + width <= Math.min(x, w - x))
+        assert(reach + height <= Math.min(y, h - y))
       }
+    }
+    let last
+    for (let w=320;w<=1200;w+=0.25) {
+      const p = compassLayout(w, w, percent, legends)
+      if (last) assert(Math.hypot(p.x-last.x,p.y-last.y)<0.5)
+      last=p
     }
   }
 }

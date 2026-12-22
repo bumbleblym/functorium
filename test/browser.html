@@ -434,10 +434,12 @@
       const stage = box($('#space'))
       const freeX = x + ((x - cx) / norm) * (gap + width / 2)
       const freeY = y + ((y - cy) / norm) * (gap + height / 2)
+      const u = Math.max(0, Math.min(1,(Math.min(stage.width,stage.height)-420)/260))
+      const boundary = 6.75+3.5*u*u*(3-2*u)
       const reach = (v, min) => v >= min+6 ? v : min + Math.max(0, v-min+6)**2/24
       check(
-        Math.abs(lx - reach(freeX,stage.left + width/2 + 6.75)) < .1 &&
-          Math.abs(ly + reach(-freeY,height/2 + 6.75 - stage.bottom)) < .1,
+        Math.abs(lx - reach(freeX,stage.left + width/2 + boundary)) < .1 &&
+          Math.abs(ly + reach(-freeY,height/2 + boundary - stage.bottom)) < .1,
         'Attached name ' + label.textContent,
       )
     }
@@ -626,7 +628,7 @@
     const checkRotation = (third = 'Unapply') => {
       const gizmo = box($('#gizmo'))
       const { width, height } = box($('#space'))
-      const arm = (tip) => Math.min(56, width / 10, height / 10, (tip.dataset.dim === '0' ? height : width) / 20)
+      const arm = (tip) => Math.min(44, width/20, height/20) * (tip.dataset.dim==='0'?1.25:1)
       // Each screen row of the rotation matrix has norm one. Recover
       // the common scale from the projected arms, even at a pole.
       const tips = all('#gizmo button')
@@ -662,7 +664,7 @@
         'Mathematical axis names',
       )
       check(
-        cx - viewportBox.left < 150 && viewportBox.bottom - cy < 115,
+        cx - viewportBox.left < 180 && viewportBox.bottom - cy < 120,
         'Compact compass footprint',
       )
       check(

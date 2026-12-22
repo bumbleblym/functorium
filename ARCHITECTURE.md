@@ -118,19 +118,17 @@ wheel and keyboard handlers. Pointer samples update one pose and
 render both views together on the next frame. A drag starting on a name or tip
 captures the pointer and suppresses the click that would align the camera.
 
-For a stage of width W and height H, take a = min(W/20, 56 px) and
-b = min(H/20, 56 px). The compass model-space arms measure b for Sum/Product and a for
-the other two axes. Cap each at a tenth of the shorter side on extreme
-aspect ratios, then apply the user's common size multiplier.
-The camera quaternion rotates those signed vectors. Dividing the depth
-and projected length by the arm length keeps fading independent of size.
+For a stage of width W and height H, set s = min(44 px, W/20, H/20).
+Sum/Product has length 1.25s. Both orientation arms have length s.
+The size setting scales all three together before camera rotation.
+Relative depth and projected length govern the fade.
 
-Measure each two-line name as a box. Both charts share the tightest
-corner insets covering each arm, its gap, 60% of its label width and
-72% of its height, plus 6 px. A rounded boundary on each radial anchor
-keeps the full box inside that margin as the arm turns. Abbreviations
-depend on the available stage width. Resize, font and size changes
-recompute the fit.
+The shared hub reserves the complete measured extent of each legend,
+including the two-line names. A smooth function of the shorter side
+increases boundary clearance from 6 to 16 px. On compact stages the
+outward gap may tighten to 2 px at the boundary. The fit reserves space
+gradually before switching spellings and is recomputed on resize,
+font changes or a change of compass size.
 Rotation, chart, tensor and projection changes all reuse it.
 
 Overlapping names suppress the more distant one continuously according

@@ -70,7 +70,8 @@ def check_compass(page):
     """Sweep both charts through signed axis stops and complete turns."""
     for w,h,size in [(1440,900,60), (1440,900,135), (1920,1200,100), (402,874,100), (402,874,135), (874,402,100),
                      (402,681,60), (402,681,100), (402,681,135), (320,568,100), (375,667,100),
-                     (568,320,135), (568,320,60), (844,390,100)]:
+                     (568,320,135), (568,320,60), (844,390,100), (1440,1032,100),
+                     (1920,1477,135),(2560,1440,100),(2560,720,60)]:
         page.set_viewport_size(dict(width=w,height=h))
         page.evaluate("new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))")
         page.wait_for_function("""([w,h]) => innerWidth===w && innerHeight===h &&
@@ -159,8 +160,11 @@ def check_compass(page):
               }
               for (const b of tips) {
                 const r = box(b.lastElementChild)
+                const tip=box(b.firstElementChild), tx=tip.left+tip.width/2, ty=tip.top+tip.height/2
+                if (tx<x-8 && Math.abs(ty-y)<.1 && r.right>tx-1.8)
+                  throw Error('arm overlaps '+b.title)
                 if (Math.min(r.left-bounds.left,bounds.right-r.right,r.top-bounds.top,
-                    bounds.bottom-r.bottom) < 5.95) throw Error('clipped '+b.title+' '+JSON.stringify([bounds,size,r]))
+                    bounds.bottom-r.bottom) < (Math.min(width,height)>=680?15.5:5.95)) throw Error('clipped '+b.title+' '+JSON.stringify([bounds,size,r]))
               }
             }
             const lengths = [0,0,0]
@@ -177,7 +181,7 @@ def check_compass(page):
                 }
               }
             }
-            const ratios = lengths.map((length,i)=>length/Math.min(56,width/10,height/10,(i?width:height)/20))
+            const ratios = lengths.map((length,i)=>length/(Math.min(44,width/20,height/20)*(i?1:1.25)))
             if (ratios.some(v=>Math.abs(v-size/100)>.005)) return ['arm proportions',lengths,ratios]
             if (previous && previous.some((n,i)=>!near(lengths[i],n))) return 'chart resized arms'
             previous=lengths
@@ -196,7 +200,7 @@ def check_compass(page):
             }
             $('.current .dial').click()
           }
-          if (reference && size===100 && (Math.abs(left-61)>4 || Math.abs(bottom-50)>2))
+          if (reference && size===100 && (left>82 || bottom>56))
             return ['insets',left,bottom]
           return null
         }""",size)

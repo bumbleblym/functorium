@@ -1,5 +1,5 @@
 import { defaults } from './preferences.js'
-import { atLeast, labelPosition, compassOpacity, compassClarity, textSize } from './labels.js'
+import { atLeast, labelPosition, compassOpacity, compassClarity, smoothstep, textSize } from './labels.js'
 
 // Unit quaternions in scalar-first order. Right-handed X right, Y up, Z toward the viewer.
 const normalize = (q) => {
@@ -92,23 +92,36 @@ const clamp = (n, lo, hi) => Math.max(lo, Math.min(n, hi))
 
 // Choose the hub once for both charts. Each arm reserves room for
 // its own measured legend, including the two-line orientation names.
-export function compassLayout(width, height, percent, preferredGap, legends) {
-  const a = Math.min(width / 20, 56)
-  const b = Math.min(height / 20, 56)
-  // Only very elongated stages need a shorter cross-axis reach.
-  const cap = Math.min(width, height) / 10
-  const lengths = [b, a, a].map((arm) => Math.min(arm, cap) * (percent / 100))
-  const margin = 6.75 // Allow for fractional font metrics and transform rounding.
-  const labels = legends.map(({ full, short }) => {
-    const row = full.every((n) => n.width + lengths[n.axis] + preferredGap + margin <= width * 0.18)
-      ? full : short
-    return row.map((name) => ({
-      ...name, gap: Math.max(preferredGap, name.height * 1.2 - lengths[name.axis] * 0.65),
-    }))
+export function compassLayout(width, height, percent, legends, auto = true) {
+  const side = Math.min(width, height)
+  const s = Math.min(44, side / 20) * (percent / 100)
+  const lengths = [1.25 * s, s, s]
+  const room = smoothstep(420, 680, side)
+  const margin = 6.75 + 9.5 * room // Include subpixel rounding at the boundary.
+  const preferred = 6 + 3 * room - (auto ? 2 * (1 - smoothstep(300, 420, side)) : 0)
+  const sized = (name) => ({
+    ...name, gap: Math.max(preferred, name.height * 1.2 - lengths[name.axis] * 0.65),
   })
-  const extent = (property, part) => Math.max(...labels.flat().map((n) =>
-    lengths[n.axis] + preferredGap + n[property] * part + margin))
-  return { x: extent('width', 0.6), y: extent('height', 0.72), margin, lengths, labels }
+  const extent = (n, key) => lengths[n.axis] + n[key] + 2 + (n.gap - 2) * room
+  let x = 0, y = 0
+  const labels = legends.map(({ full, short }) => {
+    const long = full.map(sized), brief = short.map(sized)
+    const spare = width * (0.18 + 0.045 * room) - Math.max(...long.map(n => lengths[n.axis] + n.gap + n.width + margin))
+    // Reserve the wider spelling gradually before changing the displayed text.
+    const blend = smoothstep(-16, 0, spare)
+    const reach = (n, i, key) => {
+      const compact = extent(brief[i], key)
+      return compact + blend * (extent(n, key) - compact)
+    }
+    long.forEach((n, i) => {
+      x = Math.max(x, reach(n, i, 'width'))
+      y = Math.max(y, reach(n, i, 'height'))
+    })
+    return spare >= 0 ? long : brief
+  })
+  // Only compact layouts need a soft boundary. The rounded join
+  // leaves a positive gap even at the longest horizontal projection.
+  return { x: x + margin, y: y + margin, boundary: margin - 6 * room, lengths, labels }
 }
 
 export function setupCamera(drawing, frames, reduced, prefs, charts) {
@@ -178,9 +191,8 @@ export function setupCamera(drawing, frames, reduced, prefs, charts) {
       return
     }
     camera.size = prefs.compassSize
-    const preferredGap = Number(getComputedStyle(gizmo).getPropertyValue('--preferred-gap'))
     for (const name of names.values()) Object.assign(name, textSize(name.span))
-    layout = compassLayout(width, height, camera.size, preferredGap, legends)
+    layout = compassLayout(width, height, camera.size, legends, gizmo.dataset.mode === 'Auto')
     gizmo.style.left = layout.x + 'px'
     gizmo.style.bottom = layout.y + 'px'
     for (const tip of tips) tip.vector = axisVector(tip.i, tip.sign * layout.lengths[tip.i])
@@ -198,8 +210,8 @@ export function setupCamera(drawing, frames, reduced, prefs, charts) {
       const z = depth / length
       const { width, height, gap } = sizes[index]
       const name = labelPosition(x, y, 0, 0, width, height, gap)
-      name.x = atLeast(name.x, width / 2 + layout.margin - layout.x)
-      name.y = -atLeast(-name.y, height / 2 + layout.margin - layout.y)
+      name.x = atLeast(name.x, width / 2 + layout.boundary - layout.x)
+      name.y = -atLeast(-name.y, height / 2 + layout.boundary - layout.y)
       const visibility = compassOpacity(Math.hypot(x, y) / length, z)
       shaft.style.transform = 'rotate(' + Math.atan2(y, x) + 'rad) scaleX(' + Math.hypot(x, y) + ')'
       shaft.style.opacity = 0.78 + 0.2 * z

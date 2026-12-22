@@ -163,7 +163,6 @@ body:has(#operations:not([hidden])) .brand {font-size:var(--op-lg);font-weight:5
 #selectors.nested [data-axis="3"] {touch-action:none;user-select:none;-webkit-touch-callout:none}
 /* Each control has a text target and a transparent target on its tip. */
 #gizmo {
-  --preferred-gap:9;
   /* A fixed even-sized hub gives the arms and hit targets one exact
      origin even when the stage insets are fractional CSS pixels. */
   position:absolute;z-index:1;
@@ -204,14 +203,6 @@ body:has(#operations:not([hidden])) .brand {font-size:var(--op-lg);font-weight:5
   /* Inner names are close together. Keep their padding off the next line. */
   #space:has([data-projection=nested][aria-pressed=true]) #vertices button[data-layer=Sum]::before {inset-block:0}
 }
-/* The same six controls follow the camera at every size. */
-@container (width < 670px) or (height < 500px) {
-  #gizmo {--preferred-gap:6}
-}
-@container (height < 380px) or (width < 290px) {
-  #gizmo[data-mode=Auto] {--preferred-gap:4}
-}
-
 @container (width < 350px) {
   .compassMetrics span,#gizmo button span:last-child {letter-spacing:-.03em;line-height:1}
 }
