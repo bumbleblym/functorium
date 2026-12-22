@@ -859,11 +859,22 @@ def check_nested_legibility(browser, url):
                   const labels=[...document.querySelectorAll('#vertices button')]
                   const ink=b=>+getComputedStyle(b).opacity
                   const active=labels.filter(b=>b.dataset.layer==='Sum')
-                  return [active.map(ink), labels.filter(b=>b.dataset.layer==='Product').map(ink),
+                  const dots=[...document.querySelectorAll('circle[data-point]')].filter(d=>ink(d)>.6)
+                  const gap=b=>{
+                    const r=b.getBoundingClientRect()
+                    return Math.min(...dots.filter(d=>+d.parentNode.style.zIndex>+b.style.zIndex).map(d=>{
+                      const t=d.getBoundingClientRect(), x=t.left+t.width/2, y=t.top+t.height/2
+                      return Math.hypot(Math.max(0,r.left-x,x-r.right),Math.max(0,r.top-y,y-r.bottom))-t.width/2
+                    }),100)
+                  }
+                  return [active.map(b=>[ink(b),gap(b)]), labels.filter(b=>b.dataset.layer==='Product').map(ink),
                           ink(document.querySelector('#vertices .chosen'))]
                 }""")
                 active,inactive,chosen = result
-                assert len(active)==8 and min(active)>(.48 if w>h and h<500 else .5) and inactive==[0]*8, (theme,w,h,chart,result)
+                clear = [a for a,gap in active if gap>=3]
+                assert len(active)==8 and len(clear)>=7 and inactive==[0]*8, (theme,w,h,chart,result)
+                assert min(clear)>(.48 if w>h and h<500 else .5), (theme,w,h,chart,result)
+                assert all(a<.01 for a,gap in active if gap<0), (theme,w,h,chart,result)
                 assert chosen==1, (theme,w,h,chart,result)
                 if w>h and h<500 and chart=='operational':
                     # At home the rear name should clear the two foreground

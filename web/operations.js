@@ -575,6 +575,8 @@ export function setupOperations(update, icon, highlight, openModal) {
       cutout.setAttribute('r', hollow ? Math.max(0.5, radius - 1.25) : 0)
     }
     const alpha = opacity + amount * (p.exposed * p.opacity - opacity)
+    name.marker.radius = radius
+    name.marker.ink = alpha
     if (dot.ink !== alpha || (hollow && cutout.ink !== alpha)) {
       dot.ink = alpha
       dot.style.opacity = alpha
@@ -731,6 +733,7 @@ export function setupOperations(update, icon, highlight, openModal) {
       const name = {
         button, dot, cutout, p, z, prominent: selected || counterpart, named, clarity: 1,
         x: x - w / 2, y: y - h / 2, width: p.width, height: p.height, depth,
+        marker: { x: px - w / 2, y: py - h / 2, width: 0, height: 0 },
       }
       ordered.push(name)
       if (name.prominent) name.radius = vertexRadius(prefs.radius, z, fade, true)

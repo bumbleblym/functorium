@@ -574,6 +574,32 @@ for (const [dx, dy] of [
     last = b.visible
   }
   assert.equal(last, 1)
+  // An unlabelled foreground dot still hides the rear caption. Measure
+  // along the diagonal from the corner of the text box, then reverse.
+  const rear = label(0, 0)
+  const front = label(80, 1, 0)
+  const disc = front.marker = { width: 0, height: 0, ink: 1, radius: 5 }
+  last = 0
+  for (let i = 0; i <= 400; i++) {
+    const r = 4 + i / 100
+    disc.x = 20 + 0.6 * r
+    disc.y = 7.5 + 0.8 * r
+    shadeNames([front, rear], 1)
+    assert(rear.visible >= last && rear.visible - last < 0.006)
+    if (r <= 5) assert(rear.visible < 1e-10)
+    last = rear.visible
+  }
+  assert.equal(last, 1)
+  disc.radius = 9
+  shadeNames([front, rear], 1)
+  assert.equal(rear.visible, 0)
+  disc.ink = 0
+  shadeNames([front, rear], 1)
+  assert.equal(rear.visible, 1)
+  disc.ink = 1
+  front.depth = 0
+  shadeNames([front, rear], 1)
+  assert.equal(rear.visible, 1)
   for (const depth of [0,1e-6,-1e-6]) {
     const pair = [label(0,depth), label(0,0)].sort((a,b)=>b.depth-a.depth)
     shadeNames(pair,1)

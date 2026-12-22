@@ -144,9 +144,14 @@ export function shadeNames(names, fade) {
     let alpha = a.base
     for (let j = 0; alpha && j < i; j++) {
       const b = names[j]
-      if (!b.visible) continue
-      const cover = textCover(a, b)
-      if (cover) alpha *= 1 - cover * b.visible * smoothstep(0, 0.12, b.depth - a.depth)
+      const behind = smoothstep(0, 0.12, b.depth - a.depth)
+      // Even an unlabelled vertex can cover text. Use its painted disc,
+      // including live emphasis, independently of its pointer target.
+      if (b.marker?.ink) {
+        const gap = clearance(a, b.marker) - b.marker.radius
+        if (gap < 3) alpha *= 1 - behind * smoothstep(0.15, 0.6, b.marker.ink) * (1 - smoothstep(0, 3, gap))
+      }
+      if (b.visible) alpha *= 1 - behind * b.visible * textCover(a, b)
     }
     a.alpha = alpha
     a.visible = alpha * fade
