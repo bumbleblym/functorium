@@ -1,36 +1,14 @@
-import { createHash } from 'node:crypto'
-import { existsSync, readdirSync, readFileSync, watch } from 'node:fs'
+import { existsSync, readFileSync, watch } from 'node:fs'
 import { createServer } from 'node:http'
 import { extname } from 'node:path'
-import { buildFrontend, generateData } from './build.mjs'
+import { buildFrontend } from './build.mjs'
+import { generateData, metadata } from './catalogue.mjs'
 
 const clients = new Set()
-const metadata = ['functorium.cabal', 'cabal.project', 'cabal.project.local', 'cabal.project.freeze']
 const notices = ['LICENSE', 'THIRD_PARTY_NOTICES.txt']
 
-// Editors may replace files atomically or emit several notifications per save.
-function fingerprint() {
-  const hash = createHash('sha256')
-  for (const file of metadata.filter(existsSync).concat(
-    ['src', 'app'].flatMap((dir) =>
-      readdirSync(dir, { recursive: true })
-        .filter((file) => file.endsWith('.hs'))
-        .sort()
-        .map((file) => dir + '/' + file),
-    ),
-  ))
-    hash.update(file).update('\0').update(readFileSync(file)).update('\0')
-  return hash.digest('hex')
-}
-
-let generated
 function rebuild() {
-  const inputs = fingerprint()
-  if (generated !== inputs) {
-    console.log('Generating catalogue')
-    generateData()
-    generated = inputs
-  }
+  generateData()
   buildFrontend()
   for (const client of clients) client.write('data: reload\n\n')
 }

@@ -1,4 +1,3 @@
-import { execFileSync } from 'node:child_process'
 import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 
 export function buildFrontend() {
@@ -54,29 +53,10 @@ a {color:inherit}
   )
 }
 
-// Resolve Cabal's executable once for all four exports. Nix supplies it directly.
-export function generateData(generator) {
-  if (!generator) {
-    const target = 'exe:functorium-catalogue'
-    execFileSync('cabal', ['build', '-v0', target], { stdio: 'inherit' })
-    generator = execFileSync('cabal', ['list-bin', '-v0', target], { encoding: 'utf8' }).trim()
-  }
-  const exportData = (...args) => execFileSync(generator, args)
-  mkdirSync('dist', { recursive: true })
-  writeFileSync('dist/catalogue.json', exportData())
-  writeFileSync('dist/operations.json', exportData('--operations'))
-
-  // Display the exact definitions compiled by Cabal.
-  const guide = JSON.parse(exportData('--guide'))
-  const source = readFileSync('src/Functorium/Constructions.hs', 'utf8')
-  guide.snippets = Object.fromEntries(
-    [...source.matchAll(/^-- snippet (\w+)\n([\s\S]*?)\n-- end$/gm)].map(([, id, body]) => [id, body]),
-  )
-  writeFileSync('dist/guide.json', JSON.stringify(guide))
-  writeFileSync('dist/comparisons.json', exportData('--comparisons'))
-}
-
 if (import.meta.main) {
   buildFrontend()
-  generateData(process.argv[2])
+  if (process.argv[2] !== '--frontend') {
+    const { generateData } = await import('./catalogue.mjs')
+    generateData(process.argv[2])
+  }
 }

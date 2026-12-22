@@ -7,6 +7,12 @@ operations, documentation, comparisons and mathematical relationships.
 The exporter writes the version 1 catalogue. The frontend consumes it
 statically. No layout coordinates or browser state enter that contract.
 
+`npm run dev` serves the local build on loopback. A development-only
+event stream reloads open pages on edits. [The exporter](catalogue.mjs)
+checks the source and output digests before rebuilding the four JSON files.
+Nix caches the same exports separately from the frontend and filters the
+Cabal source to its package inputs.
+
 [The adapter](web/data.js) indexes class declarations and equivalent forms,
 preserves the basis and explanation of conceptual links and assigns display
 colors. Search and comparison operate on that entire index. A page and a

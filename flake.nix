@@ -27,6 +27,14 @@
         doCheck = true;
         license = pkgs.lib.licenses.mit;
       };
+      # Reuse all four exports across frontend builds. Only the executable,
+      # snippet source and export logic enter this derivation.
+      catalogue = pkgs: pkgs.runCommand "functorium-catalogue-json" {
+        nativeBuildInputs = [ pkgs.nodejs_24 ];
+      } ''
+        node ${./catalogue.mjs} ${library pkgs}/bin/functorium-catalogue ${./src/Functorium/Constructions.hs}
+        mv dist "$out"
+      '';
     in {
       packages = forSystem (pkgs: {
         functorium = library pkgs;
@@ -37,7 +45,8 @@
           nativeBuildInputs = [ pkgs.nodejs_24 ];
           buildPhase = ''
             runHook preBuild
-            node build.mjs ${library pkgs}/bin/functorium-catalogue
+            node build.mjs --frontend
+            cp ${catalogue pkgs}/*.json dist/
             runHook postBuild
           '';
           doCheck = true;

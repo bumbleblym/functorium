@@ -1,0 +1,66 @@
+import { execFileSync } from 'node:child_process'
+import { createHash } from 'node:crypto'
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
+
+export const metadata = ['functorium.cabal', 'cabal.project', 'cabal.project.local', 'cabal.project.freeze']
+
+const outputs = ['catalogue', 'operations', 'guide', 'comparisons'].map((name) => 'dist/' + name + '.json')
+const stamp = 'dist-newstyle/functorium-exports.sha256'
+
+// Include the outputs so deleting or editing a generated file repairs it.
+// The stamp stays outside the site and is written only after a successful export.
+function digest(files) {
+  const hash = createHash('sha256')
+  for (const file of files) hash.update(file).update('\0').update(readFileSync(file)).update('\0')
+  return hash.digest('hex')
+}
+
+function inputs() {
+  const sources = ['src', 'app'].flatMap((dir) =>
+    readdirSync(dir, { recursive: true })
+      .filter((file) => file.endsWith('.hs'))
+      .sort()
+      .map((file) => dir + '/' + file),
+  )
+  return digest(['catalogue.mjs', ...metadata.filter(existsSync), ...sources])
+}
+
+// Bind the files we wrote to the inputs from before Cabal started. An edit
+// arriving during compilation will therefore trigger a subsequent rebuild.
+const fingerprint = (source) => source + ':' + digest(outputs)
+
+// Resolve Cabal's executable once for all four exports. Nix supplies it directly.
+export function generateData(generator, constructions = 'src/Functorium/Constructions.hs') {
+  const sourceKey = generator ? null : inputs()
+  if (!generator) {
+    if (
+      existsSync(stamp) &&
+      outputs.every(existsSync) &&
+      readFileSync(stamp, 'utf8') === fingerprint(sourceKey)
+    )
+      return
+    console.log('Generating catalogue')
+    const target = 'exe:functorium-catalogue'
+    execFileSync('cabal', ['build', '-v0', target], { stdio: 'inherit' })
+    generator = execFileSync('cabal', ['list-bin', '-v0', target], { encoding: 'utf8' }).trim()
+  }
+  const exportData = (...args) => execFileSync(generator, args)
+  mkdirSync('dist', { recursive: true })
+  writeFileSync('dist/catalogue.json', exportData())
+  writeFileSync('dist/operations.json', exportData('--operations'))
+
+  // Display the exact definitions compiled by Cabal.
+  const guide = JSON.parse(exportData('--guide'))
+  const source = readFileSync(constructions, 'utf8')
+  guide.snippets = Object.fromEntries(
+    [...source.matchAll(/^-- snippet (\w+)\n([\s\S]*?)\n-- end$/gm)].map(([, id, body]) => [id, body]),
+  )
+  writeFileSync('dist/guide.json', JSON.stringify(guide))
+  writeFileSync('dist/comparisons.json', exportData('--comparisons'))
+  if (sourceKey) {
+    mkdirSync('dist-newstyle', { recursive: true })
+    writeFileSync(stamp, fingerprint(sourceKey))
+  }
+}
+
+if (import.meta.main) generateData(process.argv[2], process.argv[3])
