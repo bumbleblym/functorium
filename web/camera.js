@@ -90,6 +90,47 @@ export function interpolate(a, b, t) {
 
 const clamp = (n, lo, hi) => Math.max(lo, Math.min(n, hi))
 
+// A signed arm can turn straight left or straight down. In either case
+// the full label extent lies beyond its tip. This bound also covers
+// every intermediate pose, including the regularized end-on limit.
+export function compassLayout(width, height, percent, preferredGap, legends) {
+  const x = width / 5
+  const y = height / 5
+  const cap = Math.min(56, width / 10, height / 10)
+  const arms = [height, width, width].map((span) => Math.min(cap, span / 20))
+  const requested = percent / 100
+  // Leave a fraction of a pixel for subpixel layout rounding.
+  const margin = 6.05
+  const room = (name) => Math.min(x - name.width, y - name.height) - margin
+  // Reserve space for both lines on short arms, with one fixed gap
+  // for each kind of label throughout a rotation.
+  const padding = (name, length) => Math.max(preferredGap, name.height * 1.2 - length * 0.65)
+  const labels = legends.map(({ full, short }) =>
+    full.every((name) => {
+      const length = arms[name.axis] * requested
+      return room(name) >= length + padding(name, length)
+    }) ? full : short,
+  )
+  const names = labels.flat()
+  const minimumGap = 2
+  const limit = Math.min(...names.map((n) => (room(n) - minimumGap) / arms[n.axis]))
+  const lengths = arms.map((arm) => arm * Math.max(0.6, Math.min(requested, limit)))
+  const inset = (size, property) =>
+    Math.max(size, ...names.map((n) => lengths[n.axis] + minimumGap + n[property] + margin))
+  return {
+    x: inset(x, 'width'),
+    y: inset(y, 'height'),
+    lengths,
+    labels: labels.map((legend) =>
+      legend.map((name) => {
+        const length = lengths[name.axis]
+        const gap = clamp(room(name) - length, minimumGap, padding(name, length))
+        return { ...name, gap }
+      }),
+    ),
+  }
+}
+
 export function setupCamera(drawing, frames, reduced, prefs, charts) {
   const $ = (id) => document.getElementById(id)
   const camera = { pose: resetPose, zoom: 1 }
@@ -120,64 +161,63 @@ export function setupCamera(drawing, frames, reduced, prefs, charts) {
   gizmo.append(ruler)
   const names = new Map()
   const legends = charts.map((axes) => {
-    const tiers = [0, 1, 2].map((level) =>
-      tips.map(({ i, sign }) => {
-        let text = tipName(axes[i], sign)
-        if (level > 0) text = text.replace('Domain ', 'Dom ').replace('Codomain ', 'Cod ')
-        if (level > 1) text = text.replace(/variant$/, '')
+    function legend(compact) {
+      return tips.map(({ i, sign }) => {
+        const { label, choices } = axes[i]
+        let text = choices[sign < 0 ? 0 : 1]
+        if (label.endsWith(' orientation')) {
+          const side = label.split(' ')[0]
+          const prefix = compact ? (side === 'Domain' ? 'Dom.' : 'Cod.') : side
+          text = prefix + '\n' + text
+        } else if (compact) text = text.replace(/variant$/, '')
         if (!names.has(text)) {
           const span = document.createElement('span')
           span.textContent = text
           ruler.append(span)
-          names.set(text, { text, span })
+          names.set(text, { text, span, axis: i })
         }
         return names.get(text)
-      }),
-    )
-    return { axes, tiers }
+      })
+    }
+    return { full: legend(false), short: legend(true) }
   })
-  let sizes, radius, dimensions, gap, level
+  let layout, sizes, dimensions
   function spell() {
-    sizes = legends.find((l) => l.axes === dimensions).tiers[level]
+    sizes = layout.labels[charts.indexOf(dimensions)]
     tips.forEach(({ label }, i) => {
-      const name = sizes[i].text
+      const { text: name, gap } = sizes[i]
+      label.style.setProperty('--tip-gap', gap)
       if (label.textContent !== name) label.textContent = name
     })
     orient()
   }
   function measure() {
-    if (!dimensions || !gizmo.clientWidth) {
+    const { width, height } = space.getBoundingClientRect()
+    if (!dimensions || !width || !height || gizmo.dataset.mode === 'Hidden') {
       sizes = null
       return
     }
-    const css = getComputedStyle(gizmo)
     camera.size = prefs.compassSize
-    radius = (Number(css.getPropertyValue('--arm')) * camera.size) / 100
-    gap = Number(css.getPropertyValue('--tip-gap'))
+    const preferredGap = Number(getComputedStyle(gizmo).getPropertyValue('--preferred-gap'))
     for (const name of names.values()) Object.assign(name, textSize(name.span))
-    // At an axis stop the whole word lies beyond the tip. Prefer the
-    // longest spelling whose centre fits in the left third of the stage.
-    const inset = (n) => Math.ceil(radius + gap + n + 6)
-    const width = (tier) =>
-      inset(Math.max(...legends.flatMap((l) => l.tiers[tier].map((name) => name.width))))
-    const budget = space.clientWidth / 3
-    level = width(0) <= budget ? 0 : width(1) <= budget ? 1 : 2
-    const bottom = inset(Math.max(...legends.flatMap((l) => l.tiers[level].map((name) => name.height))))
-    gizmo.style.setProperty('--span-x', 2 * width(level) + 'px')
-    gizmo.style.setProperty('--span-y', 2 * bottom + 'px')
+    layout = compassLayout(width, height, camera.size, preferredGap, legends)
+    gizmo.style.left = layout.x + 'px'
+    gizmo.style.bottom = layout.y + 'px'
+    for (const tip of tips) tip.vector = axisVector(tip.i, tip.sign * layout.lengths[tip.i])
     spell()
   }
   function orient() {
     drawing.dataset.zoom = camera.zoom.toFixed(4)
     drawing.dataset.pose = camera.pose.map((n) => n.toFixed(5)).join()
     if (!sizes) return
-    for (const [index, { button, shaft, label, i, sign }] of tips.entries()) {
-      const [u, v, z] = rotate(camera.pose, axisVector(i, sign))
-      const x = u * radius,
-        y = -v * radius
-      const { width, height } = sizes[index]
+    for (const [index, { button, shaft, label, i, vector }] of tips.entries()) {
+      const [x, up, depth] = rotate(camera.pose, vector)
+      const y = -up
+      const length = layout.lengths[i]
+      const z = depth / length
+      const { width, height, gap } = sizes[index]
       const name = labelPosition(x, y, 0, 0, width, height, gap)
-      const visibility = compassOpacity(Math.hypot(u, v), z)
+      const visibility = compassOpacity(Math.hypot(x, y) / length, z)
       shaft.style.transform = 'rotate(' + Math.atan2(y, x) + 'rad) scaleX(' + Math.hypot(x, y) + ')'
       shaft.style.opacity = 0.78 + 0.2 * z
       button.style.transform = 'translate(' + x + 'px,' + y + 'px) translate(-50%,-50%)'
@@ -192,10 +232,6 @@ export function setupCamera(drawing, frames, reduced, prefs, charts) {
   }
   camera.measure = measure
   camera.orient = orient
-  function tipName({ label, choices }, sign) {
-    const value = choices[sign < 0 ? 0 : 1]
-    return label.endsWith(' orientation') ? label.split(' ')[0] + ' ' + value : value
-  }
   camera.legend = (next) => {
     if (dimensions === next && sizes) return
     dimensions = next
@@ -349,8 +385,8 @@ export function setupCamera(drawing, frames, reduced, prefs, charts) {
   }
   window.addEventListener('pointerup', release)
   window.addEventListener('blur', () => touches.clear())
-  const layout = new ResizeObserver(measure)
-  layout.observe(space)
-  layout.observe(ruler)
+  const observer = new ResizeObserver(measure)
+  observer.observe(space)
+  observer.observe(ruler)
   return camera
 }

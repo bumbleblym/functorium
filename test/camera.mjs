@@ -1,5 +1,5 @@
 import { depthBands, edgeDepth, surfaces } from '../dist/surfaces.js'
-import { lens } from '../dist/camera.js'
+import { compassLayout, lens } from '../dist/camera.js'
 import assert from 'node:assert/strict'
 import { align, rotate, interpolate, resetPose, spatial, projectCamera, orbit } from '../dist/camera.js'
 import { labelPosition, vertexOpacity, compassOpacity, edgeClarity, innerContrast } from '../dist/labels.js'
@@ -54,6 +54,35 @@ for (const [width, height] of [
   const radius = viewportRadius(width, height, 1)
   assert(radius < Math.min(width, height) / 2)
   assert.equal(viewportRadius(width, height, 1.25), radius * 1.25)
+}
+
+// Measured text boxes in CSS pixels. Exercise the bounds independently
+// of fonts, and force both very large and extreme-aspect stages.
+{
+  const box = (axis, width, height = 13) => ({ axis, width, height })
+  const product = box(0, 44)
+  const legends = [
+    { full: [product, box(1, 78), box(2, 32)], short: [product, box(1, 38), box(2, 32)] },
+    { full: [product, box(1, 43, 25), box(2, 58, 25)], short: [product, box(1, 29, 25), box(2, 27, 25)] },
+  ]
+  const reference = compassLayout(402, 444, 100, 6, legends)
+  assert.deepEqual([reference.x, reference.y], [80.4, 88.8])
+  assert.deepEqual(reference.lengths, [22.2, 20.1, 20.1])
+  assert.deepEqual(reference.labels.map((row) => row[1].width), [38, 29])
+  for (const percent of [60, 100, 135]) {
+    const large = compassLayout(960, 800, percent, 9, legends)
+    assert.deepEqual(large.lengths, [40, 48, 48].map((n) => n * (percent / 100)))
+    assert.deepEqual(large.labels.map((row) => row[1].width), [78, 43])
+    for (const [w, h] of [[280, 195], [402, 874], [874, 402], [350, 2400], [3840, 2160]]) {
+      const { x, y, lengths, labels } = compassLayout(w, h, percent, 6, legends)
+      assert(Math.max(...lengths) <= Math.min(56, w / 10, h / 10) * (percent / 100))
+      for (const { axis, width, height, gap } of labels.flat()) {
+        const reach = lengths[axis] + gap + 6
+        assert(reach + width <= Math.min(x, w - x))
+        assert(reach + height <= Math.min(y, h - y))
+      }
+    }
+  }
 }
 
 const home = projectSpace(0, 0).filter((p) => p.opacity)

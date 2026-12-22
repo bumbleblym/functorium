@@ -67,11 +67,15 @@ def check_wires(page, projection, expected):
 
 
 def check_compass(page):
-    """Sweep both legends, including the extrema of every signed axis."""
-    for w,h,size in [(1440,900,135), (390,844,100), (320,568,100),
+    """Sweep both charts through signed axis stops and complete turns."""
+    for w,h,size in [(1440,900,60), (1440,900,135), (402,874,100), (874,402,100),
+                     (402,681,60), (402,681,100), (402,681,135), (320,568,100),
                      (568,320,135), (568,320,60), (844,390,100)]:
         page.set_viewport_size(dict(width=w,height=h))
         page.evaluate("new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))")
+        page.wait_for_function("""([w,h]) => innerWidth===w && innerHeight===h &&
+          document.querySelector('#operations').classList.contains('stacked')===(h>=w && w<=1024)
+        """,arg=[w,h])
         result = page.evaluate(r"""size => {
           const $ = s => document.querySelector(s)
           const g = $('#gizmo'), stage = $('#space'), drawing = $('#drawing')
@@ -87,56 +91,96 @@ def check_compass(page):
           if (Math.abs(canvas.left+canvas.right-bounds.left-bounds.right) > .1 ||
               Math.abs(canvas.top+canvas.bottom-bounds.top-bounds.bottom) > .1)
             return 'off-centre drawing'
-          const names = [], labels = []
+          const near = (a,b) => Math.abs(a-b) < .08
+          const x = box(g).left + box(g).width/2, y = box(g).top + box(g).height/2
+          const {width,height} = bounds
+          if (!near(x-bounds.left,width/5) || !near(bounds.bottom-y,height/5))
+            return ['insets',x,y,bounds]
+          const reference = width===402 && innerHeight===681
+          if (reference && !near(height,444)) return ['reference height',height]
+          const arm = (b) => {
+            const r = box(b.firstElementChild)
+            return Math.hypot(r.left+r.width/2-x, r.top+r.height/2-y)
+          }
+          const chart = () => $('#chartPicker').dataset.system
+          const spelling = () => tips.map(b=>b.lastElementChild.textContent)
+          const format = {
+            operational: [
+              ['Product','Sum','Covariant','Contravariant','Lax','Oplax'],
+              ['Product','Sum','Co','Contra','Lax','Oplax']
+            ],
+            categorical: [
+              ['Product','Sum','Domain\nId','Domain\nDual','Codomain\nId','Codomain\nDual'],
+              ['Product','Sum','Dom.\nId','Dom.\nDual','Cod.\nId','Cod.\nDual']
+            ]
+          }
+          let previous
           for (let pass=0;pass<2;pass++) {
-            const actual = tips.map(b=>b.lastElementChild.textContent)
-            names.push(actual)
-            if (tips.some(b=>b.getAttribute('aria-label')!=='Align with '+b.title ||
-                /\b(Dom|Cod|Co|Contra)\b/.test(b.title))) return 'short accessible name'
+            const actual = spelling().join()
+            const variants = format[chart()]
+            const index = variants.findIndex(names=>names.join()===actual)
+            if (index<0 || (width>800 && index!==0) || (width<=402 && index!==1))
+              return ['format',actual,width,height,index]
+            for (const [i,b] of tips.entries()) {
+              const label=b.lastElementChild, style=getComputedStyle(label)
+              const lines=variants[index][i].split('\n').length
+              if (style.textAlign!=='center' || !near(box(label).height,lines*parseFloat(style.lineHeight)))
+                return ['line layout',actual,box(label),style.lineHeight]
+              if (b.getAttribute('aria-label')!=='Align with '+b.title ||
+                  !b.title.endsWith(' · '+variants[0][i].split('\n').at(-1)) ||
+                  /\b(Dom|Cod|Co|Contra)\b/.test(b.title)) return 'short accessible name'
+            }
             const inspect = () => {
               if (JSON.stringify(box(g))!==fixed || JSON.stringify(box(drawing))!==rect)
                 throw Error('view moved')
+              if (spelling().join()!==actual) throw Error('legend changed during rotation')
               for (const b of tips) {
                 const r = box(b.lastElementChild)
                 if (Math.min(r.left-bounds.left,bounds.right-r.right,r.top-bounds.top,
-                    bounds.bottom-r.bottom) < 5.9) throw Error('clipped '+b.title)
+                    bounds.bottom-r.bottom) < 5.95) throw Error('clipped '+b.title)
               }
             }
-            labels.push(...tips.map(b=>box(b.lastElementChild)))
-            for (const tip of tips) { tip.click(); inspect() }
+            const lengths = [0,0,0]
+            for (const tip of tips) {
+              tip.click()
+              inspect()
+              for (const b of tips) {
+                const i = +b.dataset.dim
+                if (i===+tip.dataset.dim) {
+                  if (!near(arm(b),0)) return 'misaligned axis'
+                } else {
+                  if (lengths[i] && !near(lengths[i],arm(b))) return 'arm resized'
+                  lengths[i]=arm(b)
+                }
+              }
+            }
+            const ratios = lengths.map((length,i)=>length/Math.min(56,width/10,height/10,(i?width:height)/20))
+            if (Math.max(...ratios)-Math.min(...ratios)>.01 || ratios[0]<.59 || ratios[0]>size/100+.01 ||
+                ((reference && size===100 || width>800) && Math.abs(ratios[0]-size/100)>.01))
+              return ['arm proportions',lengths,ratios]
+            if (previous && previous.some((n,i)=>!near(lengths[i],n))) return 'chart resized arms'
+            previous=lengths
             for (const [direction,steps] of [['ArrowRight',36],['ArrowUp',21],['ArrowDown',21],[']',36]]) {
               for (let i=0;i<steps;i++) { key(direction); inspect() }
             }
             key('Home')
+            // Exercise both projections and tensors at the reference size.
+            // Repeating them at every size exhausts WebKit's history quota.
+            if (reference && size===100) {
+              for (const selector of ['[data-projection=nested]','[data-axis="3"][data-value=Sum]',
+                                      '[data-projection=cube]','[data-axis="3"][data-value=Product]']) {
+                $(selector).click()
+                inspect()
+              }
+            }
             $('.current .dial').click()
-            inspect()
           }
-          const css = getComputedStyle(g)
-          const padding = +css.getPropertyValue('--arm') * size/100 + +css.getPropertyValue('--tip-gap') + 6
-          for (const dim of ['width','height']) {
-            const needed = Math.max(...labels.map(r=>r[dim])) + padding
-            const inset = box(g)[dim]/2
-            if (inset < needed-.05 || inset >= needed+1.05) return ['inset',dim,inset,needed]
-          }
-          // Measure the candidates independently of which legend is active.
-          const label = tips[0].lastElementChild
-          const old = label.textContent
-          const full = ['Product','Sum','Covariant','Contravariant','Lax','Oplax',
-                        'Product','Sum','Domain Id','Domain Dual','Codomain Id','Codomain Dual']
-          const narrow = full.map(s=>s.replace('Domain ','Dom ').replace('Codomain ','Cod '))
-          const compact = narrow.map(s=>s.replace(/variant$/,''))
-          const fits = list => list.every(s=>{
-            label.textContent = s
-            return Math.ceil(box(label).width + padding) <= stage.clientWidth/3
-          })
-          const best = fits(full) ? full : fits(narrow) ? narrow : compact
-          label.textContent = old
-          return names.flat().join() === best.join() ? null : [names,best]
+          return null
         }""",size)
         assert result is None, (w,h,size,result)
     page.set_viewport_size(dict(width=1440,height=960))
     page.evaluate("new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))")
-    print("Compass insets, responsive legends, fixed centre and rotation bounds passed")
+    print("Proportional compass, multiline names, fixed centre and rotation bounds passed")
 
 
 def check_poles(page):

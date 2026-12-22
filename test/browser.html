@@ -418,7 +418,7 @@
       const [lx, ly] = centre(label)
       const { width, height } = box(label)
       const d = Math.hypot(x - cx, y - cy)
-      const gap = parent.id === 'gizmo' ? Number(style(parent).getPropertyValue('--tip-gap')) : 9
+      const gap = parent.id === 'gizmo' ? Number(style(label).getPropertyValue('--tip-gap')) : 9
       const norm = d < 6 ? 3 + (d * d) / 12 : d
       check(
         Math.abs(lx - x - ((x - cx) / norm) * (gap + width / 2)) < 0.05 &&
@@ -610,12 +610,20 @@
     )
     const checkRotation = (third = 'Unapply') => {
       const gizmo = box($('#gizmo'))
-      const radius = Number(style($('#gizmo')).getPropertyValue('--arm'))
+      const { width, height } = box($('#space'))
+      const arm = (tip) => Math.min(56, width / 10, height / 10, (tip.dataset.dim === '0' ? height : width) / 20)
+      // Each screen row of the rotation matrix has norm one. Recover
+      // the common scale from the projected arms, even at a pole.
+      const tips = all('#gizmo button')
+      const projected = tips.map(tip => {
+        const [x, y] = centre(tip.firstElementChild)
+        return [(x - gizmo.left - gizmo.width / 2) / arm(tip), (y - gizmo.top - gizmo.height / 2) / arm(tip)]
+      })
+      const factor = Math.hypot(...projected.flat()) / 2
+      check(factor >= .599 && factor <= 1.001, 'Uniformly bounded arm lengths')
       const step = (2 * Number($('#drawing').dataset.radius)) / Math.sqrt(3)
-      for (const tip of all('#gizmo button')) {
-        const dot = box(tip.firstElementChild)
-        const dx = (dot.left + dot.width / 2 - gizmo.left - gizmo.width / 2) / radius
-        const dy = (dot.top + dot.height / 2 - gizmo.top - gizmo.height / 2) / radius
+      for (const [i, tip] of tips.entries()) {
+        const [dx, dy] = projected[i].map(v => v / factor)
         const [x, y] = cubeCorner(['Alt', 'Divise', third][tip.dataset.dim], true)
         const [ox, oy] = cubeCorner('Apply', true)
         const scale = Number(tip.dataset.sign) / step
@@ -628,20 +636,20 @@
     checkRotation()
     const checkGizmo = (expected) => {
       const tips = all('#gizmo button')
-      const toolbar = box($('#gizmo'))
+      const [cx, cy] = centre($('#gizmo'))
       const canvas = box($('#drawing'))
       const viewportBox = box($('#space'))
-      const abbreviated = expected.map(s => s.replace('Domain ', 'Dom ').replace('Codomain ', 'Cod '))
-      const shortest = abbreviated.map(s => s.replace(/variant$/, ''))
+      const full = expected.map(s => s.replace(' ', '\n'))
+      const abbreviated = full.map(s => s.replace('Domain\n', 'Dom.\n').replace('Codomain\n', 'Cod.\n').replace(/variant$/, ''))
       const labels = tips.map(b => b.textContent).join()
       check(
-        tips.length === 6 && [expected,abbreviated,shortest].some(names => names.join() === labels),
+        tips.length === 6 && [full,abbreviated].some(names => names.join() === labels),
         'Mathematical axis names',
       )
       check(
-        Math.abs(toolbar.left - canvas.left) < 1 &&
-          Math.abs(toolbar.bottom - viewportBox.bottom) < 1,
-        'Compass anchored at lower left',
+        Math.abs(cx - viewportBox.left - viewportBox.width/5) < .05 &&
+          Math.abs(viewportBox.bottom - cy - viewportBox.height/5) < .05,
+        'Proportional compass centre',
       )
       check(
         Math.abs(canvas.left + canvas.right - viewportBox.left - viewportBox.right) < .1 &&
@@ -649,16 +657,11 @@
         'Cube origin centred on the full stage',
       )
       const controls = box($('.spaceToolbar'))
-      const viewport = box($('#space'))
-      check(
-        controls.bottom <= canvas.top + 1 &&
-          toolbar.bottom <= viewport.bottom + 1 &&
-          toolbar.right <= viewport.right + 1,
-        'Compass clear of controls',
-      )
+      check(controls.bottom <= canvas.top + 1 && controls.bottom < cy, 'Compass clear of controls')
       check(
         tips.every(
           (button) =>
+            button.firstElementChild.offsetWidth >= 24 && button.firstElementChild.offsetHeight >= 24 &&
             win.getComputedStyle(button).fontWeight === '400' &&
             win.getComputedStyle(button.firstElementChild, '::after').content === 'none',
         ),
@@ -672,10 +675,10 @@
       const rects = tips.map((el) => box(el.lastElementChild))
       for (const [i, r] of rects.entries()) {
         check(
-          r.left >= toolbar.left + 5.9 &&
-            r.right <= toolbar.right - 5.9 &&
-            r.top >= toolbar.top + 5.9 &&
-            r.bottom <= toolbar.bottom - 5.9,
+          r.left >= viewportBox.left + 5.95 &&
+            r.right <= viewportBox.right - 5.95 &&
+            r.top >= viewportBox.top + 5.95 &&
+            r.bottom <= viewportBox.bottom - 5.95,
           'Clipped axis name',
         )
       }
@@ -843,6 +846,7 @@
     const tensorRow = $('#selectors .tensors')
     const tensorPosition = box(tensorRow).toJSON()
     const beforeSwitch = positions()
+    const compassAtRest = box($('#gizmo')).toJSON()
     const pairs = () => new Set(all('#skeleton .hit').map((el) => el.dataset.edge))
     const originalPairs = pairs()
     const studyNode = $('#study details')
@@ -855,6 +859,11 @@
       check(style($('#chartPicker')).perspective === 'none' &&
         all('.fields,.headings,.choice').every(el => style(el).transform === 'none') &&
         style(tensorRow).transform === 'none', 'Flat stationary tracks and tensor row')
+    }
+    while ($('#drawing').classList.contains('moving')) {
+      check(JSON.stringify(box($('#gizmo'))) === JSON.stringify(compassAtRest),
+        'Compass centre fixed during coordinate slide')
+      await new Promise(resolve => win.requestAnimationFrame(resolve))
     }
     await settle()
     check(positions() === beforeSwitch, 'Switch preserves rotated, zoomed corners and signed gizmo endpoints')

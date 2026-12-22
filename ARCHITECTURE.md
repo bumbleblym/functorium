@@ -116,15 +116,24 @@ wheel and keyboard handlers. Pointer samples update one pose and
 render both views together on the next frame. A drag starting on a name or tip
 captures the pointer and suppresses the click that would align the camera.
 
-The compass projects all six signed basis vectors with the cube's
-quaternion. Each alignment control sits on the projected tip. Its text
-is a separate hit target. Looking straight down an axis leaves a small
-central target for the near end and a ring for the far end. All six
-remain keyboard accessible. The centre is inset from the stage's left
-and bottom edges by the arm length plus gap, the widest or tallest name
-respectively, and 6 px, rounded up. The two charts share those maxima.
-Resize, font changes and compass scaling remeasure the names. Camera and
-chart changes reuse those measurements without shifting the centre.
+For a stage of width W and height H, the compass centre is W/5 from the
+left and H/5 from the bottom. The Sum/Product arms measure H/20 and the
+other arms W/20 in model space. Each length is capped at 56 CSS pixels
+and a tenth of the shorter side before applying the common size setting.
+The camera quaternion rotates those signed vectors. Dividing the depth
+and projected length by the arm length keeps fading independent of size.
+
+The worst extent of a label along either screen axis is its arm length
+plus the outward gap and the full text dimension. Both charts are
+measured together, with each two-line name treated as one box. Choose
+short spellings first, then tighten gaps and bound the common scale to
+keep 6 px clear. Only if the minimum scale still cannot fit does the
+affected inset grow. Resize, font and size changes recompute the fit.
+Rotation, chart, tensor and projection changes all reuse it.
+
+A 24 px target follows each tip. The label is a separate hit target.
+Looking straight down an axis leaves a small central target for the
+near end and a ring for the far end. All six remain keyboard accessible.
 
 For a single-cube eversion, [space.js](web/space.js) chooses the local
 axis whose outward normal has the greatest dot product with the view
@@ -386,12 +395,11 @@ of material greys and stronger wire contrast keep the drawing legible.
 The opacity control still determines how much of the surface behind a
 face is visible. The chosen accent remains stored verbatim.
 
-Auto keeps six labels at every size. Moderate stages tighten the radius
-and outward gap. The longest spelling that keeps the centre in the left
-third of the stage wins. First shorten Domain and Codomain to Dom and Cod,
-then Covariant and Contravariant to Co and Contra when necessary.
-Accessible names and tooltips stay complete. Only Lines only hides
-the text while retaining the axes. Hidden removes the compass without changing the fit. Disabled controls keep
+Auto keeps six labels at every size. Categorical orientation names
+always centre Id or Dual on a second line below Domain or Codomain.
+Compact labels use Dom. and Cod. or Co and Contra. Accessible names
+and tooltips stay complete. Lines only hides the text. Hidden removes
+the compass without changing the fit. Disabled controls keep
 their saved values. Nested fitting uses the ordinary bounding sphere
 without reserving any room for eversion. Visible faces retains the v1
 JSON value `Front` and means membership of at least one visible face. By codomain draws
