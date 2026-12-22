@@ -47,6 +47,7 @@ Object.assign(icons,{
 const icon=k=>'<svg class="ic" aria-hidden="true" viewBox="0 0 24 24">'+icons[k]+'</svg>';
 for(const el of $$('[data-icon]')) el.insertAdjacentHTML('afterbegin',icon(el.dataset.icon));
 const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
+const classLabel=id=>esc(id).replace(/(?=With[A-Z])|(?<=\.)/g,'<wbr>')
 const fmt=s=>esc(s).replace(/`([^`]+)`/g,'<code>$1</code>');
 function highlight(s){
  const pat=/--[^\n]*|"(?:[^"\\]|\\.)*"|'[^']'|\b(?:class|where|forall|if|then|else|let|in|do|import|qualified|as)\b|\b[A-Z]\w*|\b\d+\b|::|=>|->|>>[-=]|<[^\s]*?>|\b[a-zA-Z]\w*(?=\s+::)|\b(?:pure|mempty|empty|zero|return|fmap|join|traverse|traverse1|liftA2|liftF2)\b/g;
@@ -111,7 +112,7 @@ function presentationSwitch(id) {
     '<button data-go="'+esc(name)+'" aria-pressed="'+(id===name)+'">'+esc(name)+'</button>'
   ).join('')+'</div>'+(id===form?'<p class="note">'+esc(link.reason)+'</p>':'')
 }
-function tag(id,reason=''){return '<button title="'+esc(reason)+'" class="tag" data-go="'+esc(id)+'">'+esc(id)+'</button>'}
+function tag(id,reason=''){return '<button title="'+esc(reason)+'" class="tag" data-go="'+esc(id)+'"><span>'+classLabel(id)+'</span></button>'}
 function snippet(text,imp='',label='code'){
  return '<div class="snippet"><button class="iconBtn copy" title="Copy '+label+(imp?' with imports':'')+'" aria-label="Copy '+label+'" data-copy="'+esc(imp?imp+'\n'+text:text)+'">'+icon('copy')+'</button><pre>'+highlight(text)+'</pre></div>'+(imp?'<pre class="imports">'+esc(imp)+'</pre>':'');
 }
@@ -290,7 +291,7 @@ function drawGraph() {
     el.setAttribute('aria-pressed',key===slot)
     el.setAttribute('aria-label',id)
     el.title=key+' · '+entry.pkg+(filtered?' (filtered)':'')
-    const name = esc(key).replace(/(?=With[A-Z])|(?<=\.)/g,'<wbr>')
+    const name = classLabel(key)
     const label = id===key ? entry.op : '≃ '+id
     el.innerHTML='<span>'+name+'</span><small'+(id===key?'':' class="equivalent"')+'>'+esc(label)+'</small>'
   })
@@ -421,8 +422,7 @@ function overview(a,b){
  return esc(a)+' and '+esc(b)+' have no direct superclass relationship. Compare their operations and constraints below.';
 }
 function pick(id,slot){
- let d=entries[id];
- return '<div class="pickWrap"><button class="pick" data-pick="'+slot+'" aria-label="Change '+(slot==='a'?'left':'right')+' class, '+esc(id)+'">'+esc(id)+icon('down')+'</button><button class="iconBtn" title="Locate '+esc(id)+' on graph" aria-label="Locate '+esc(id)+' on graph" data-go="'+esc(id)+'">'+icon('graph')+'</button></div>';
+ return '<div class="pickWrap"><button class="pick" data-pick="'+slot+'" aria-label="Change '+(slot==='a'?'left':'right')+' class, '+esc(id)+'"><span>'+classLabel(id)+'</span>'+icon('down')+'</button><button class="iconBtn" title="Locate '+esc(id)+' on graph" aria-label="Locate '+esc(id)+' on graph" data-go="'+esc(id)+'">'+icon('graph')+'</button></div>';
 }
 function renderCompare(){
  const {a,b}=state, data=[entries[a],entries[b]];

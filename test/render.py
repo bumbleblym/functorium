@@ -2774,6 +2774,19 @@ def check_branches(browser, url):
             }""")
 
         assert toolbar(), (w, "toolbar")
+        # Inspect the expanded surface, including the longest page hint.
+        for menu in ("page", "branch", "libraries"):
+            trigger = page.locator("#" + menu)
+            if not trigger.is_visible():
+                continue
+            trigger.click()
+            assert trigger.evaluate("""el => {
+              const menu = el.nextElementSibling, r = menu.getBoundingClientRect()
+              const area = document.querySelector('#canvas').getBoundingClientRect()
+              return r.left >= area.left && r.right <= area.right + 1 &&
+                r.bottom <= area.bottom && menu.scrollWidth <= menu.clientWidth + 1
+            }"""), (w, menu)
+            page.keyboard.press("Escape")
         original = camera()
         page.locator("#libraries").click()
         page.locator('[data-package="semialign"]').uncheck()

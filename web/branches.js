@@ -96,7 +96,8 @@ export function branchFrame(graph, slots, span, height) {
   const scale = Math.min(1.1, span / (cols * dx), height / (rows * dy))
   const centre = (lo, hi, pitch, count, size) => {
     const full = pitch * count
-    const start = pitch * Math.round((lo + hi - full) / (2 * pitch))
+    // At a tie favour the preceding rank, where prerequisites usually sit.
+    const start = pitch * Math.floor((lo + hi - full) / (2 * pitch))
     return Math.max(0, Math.min(size - full, start)) + full / 2
   }
   return { x: centre(l, r, dx, cols, graph.w), y: centre(t, b, dy, rows, graph.h), scale }

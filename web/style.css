@@ -114,7 +114,9 @@ path.wire.filtered{opacity:.14}
 .picker>button .ic:last-child,.secTitle .chev .ic,.pick .ic{width:16px;height:16px;color:var(--muted)}
 .picker{position:relative}
 #pagePicker,.menu button:not([aria-current=page]) .ic{display:none}
-#pageMenu{right:auto;left:0}
+#pageMenu{right:auto;left:0;max-width:calc(100cqw - 24px)}
+#pageMenu button{white-space:normal}
+#pageMenu button span{min-width:0}
 .picker>button b{color:var(--accent);font: var(--font-xs) var(--mono)}
 #branchMenu{right:50%;transform:translateX(50%);min-width:218px}
 #libraryMenu{min-width:234px}
@@ -232,6 +234,7 @@ dialog::backdrop{background:#0005;backdrop-filter:blur(2px)}
 .suggestions span{color:var(--muted)}
 .suggestions .on,.suggestions button:hover{color:var(--accent);background:var(--tint)}
 .pickRow{position:sticky;top:0;z-index:2;gap:9px;background:var(--bg);padding:15px 0}
+.pick>span{min-width:0;overflow-wrap:anywhere}
 .pickWrap{flex:1;min-width:0;display:flex;gap:6px;align-items:center;border-bottom:1px solid var(--border);padding-right:4px}
 .pick{flex:1;color:var(--text);font:400 1.375rem/1.3 var(--mono);letter-spacing:-.04em;padding:12px 0;min-width:0;white-space:normal;text-align:left;overflow-wrap:anywhere}
 .pickWrap .iconBtn{color:var(--muted)}
