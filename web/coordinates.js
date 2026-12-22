@@ -1,4 +1,5 @@
 import { charts } from './space.js'
+import { smoothstep } from './labels.js'
 
 // Signed steps stay unwrapped for repeated gestures in either direction.
 const travel = 22
@@ -87,6 +88,7 @@ export function setupCoordinates(root, icon, frames, reduced, prefs, change) {
   </div>`
   const stage = root.firstElementChild
   const rows = [...stage.querySelectorAll('.chart')]
+  const dials = rows.map((row) => row.querySelector('.dial'))
   const buttons = [...root.querySelectorAll('[data-index]')]
   let position = 0,
     stop,
@@ -129,12 +131,23 @@ export function setupCoordinates(root, icon, frames, reduced, prefs, change) {
     // concealed endpoint. Both headings clear before the chart changes.
     const distance = Math.abs(position - nearest)
     stage.style.setProperty('--heading-alpha', Math.max(0, 1 - distance / 0.45))
+    stage.style.setProperty('--heading-shift', position - nearest)
     for (const [i, row] of rows.entries()) {
       const offset = i - position - 2 * Math.floor((i - position + 1) / 2)
       row.style.setProperty('--offset', offset)
       row.style.setProperty('--away', Math.abs(offset))
-      // Move the single name back above the aperture where its opacity is zero.
-      row.style.setProperty('--name', offset > 2 / 3 ? offset - 2 : offset)
+      // Project the two names from opposite points on a shallow ellipse.
+      // Only the rear name fades at the crossing. No copies or wrap jumps.
+      const phase = Math.PI * offset
+      const level = Math.cos(phase)
+      const depth = Math.sin(phase)
+      const dial = dials[i]
+      const opacity = (0.825 + 0.175 * level) * (1 - smoothstep(0.35, 0.93, -depth))
+      const scale = 0.95 + 0.05 * level + 0.035 * depth
+      dial.style.transform = 'translateY(' + travel * (level - 1) / 2 + 'px) scale(' + scale + ')'
+      dial.style.opacity = opacity
+      dial.style.pointerEvents = opacity < 0.2 ? 'none' : 'auto'
+      row.style.zIndex = depth > 0 ? 1 : 0
     }
   }
   function reset(name) {

@@ -597,8 +597,22 @@ def check_slide(page):
           const distance = Math.abs(-dy/22-step)
           if ((el.dataset.system === 'categorical') !== !!(step%2)) return 'chart'
           if (getComputedStyle(el).perspective!=='none') return 'perspective'
-          const text = [active.querySelector('.dial'),field.querySelector('svg'),
-                        field.querySelector('[aria-pressed=true] > span')]
+          const text = [field.querySelector('svg'),field.querySelector('[aria-pressed=true] > span')]
+          const neutral = getComputedStyle(document.querySelector('.tensors .rowLabel')).color
+          const dials = all('.dial')
+          for (const dial of dials) {
+            const offset = +dial.closest('.chart').style.getPropertyValue('--offset')
+            const style = getComputedStyle(dial)
+            const angle = Math.PI*offset
+            const height = 22*(.95 + .05*Math.cos(angle) + .035*Math.sin(angle))
+            const y = centre(field)+11*(Math.cos(angle)-1)
+            if (Math.abs(centre(dial)-y)>.15 || Math.abs(box(dial).height-height)>.15 ||
+                style.color!==neutral || getComputedStyle(dial.querySelector('svg')).color!==neutral)
+              return ['chart name',offset,height,box(dial).height,y,centre(dial),style.color,neutral]
+            if (!distance && Math.abs(+style.opacity-(offset ? .65 : 1))>.01) return 'rest opacity'
+          }
+          if (distance===.5 && dials.filter(d=>+getComputedStyle(d).opacity>0).length!==1)
+            return 'rear ink at crossing'
           if (text.some(e=>Math.abs(centre(e)-centre(field)-dy-22*step)>.6)) return 'tracking'
           const heads = all('.headings').filter(h=>box(h).height && +getComputedStyle(h).opacity>0)
           if (all('.domains').length!==1 || heads.length !== (distance>=.45?0:step%2?1:2))
@@ -606,6 +620,12 @@ def check_slide(page):
           for (const h of heads) {
             if (Math.abs(+getComputedStyle(h).opacity-(1-distance/.45)) > .01 ||
                 getComputedStyle(h).transform!=='none') return 'heading fade'
+            for (const [i,span] of [...h.children].entries()) {
+              const r = box(active.querySelectorAll('.choice')[i])
+              if (Math.abs(box(span).left+box(span).right-r.left-r.right)>.1 ||
+                  Math.abs(centre(span)-centre(h)-6*(dy/22+step))>.15)
+                return 'heading position'
+            }
             if (h.classList.contains('mapping') || step%2) {
               if (box(h).bottom>box(field).top+.5) return 'top heading'
             } else if (box(h).top<box(field).bottom-.5) return 'bottom heading'
@@ -701,9 +721,11 @@ def check_coordinates(browser, url):
                       const slide = $('#chartPicker')
                       if (!level(dial,$('.current .choice')) || !level(tensor,$('.tensors .choice')) ||
                           Math.abs(center(dial)-center(peek)-22)>1 || $('.readout') ||
-                          Math.abs(box(peek).height/box(slide).height - 1/3)>.08) return 'row alignment'
+                          Math.abs(box(peek).height-22*.9)>.15) return 'row alignment'
                       for (const part of ['svg','span']) {
-                        const left = el => box(el.querySelector(part)).left
+                        // Compare the grid anchors before the preview's 90% depth scale.
+                        const left = el => box(el).left +
+                          (box(el.querySelector(part)).left-box(el).left)/(el===peek ? .9 : 1)
                         if ([dial,peek].some(el=>Math.abs(left(el)-left(tensor))>1)) return 'row '+part
                       }
                       if (peek.parentElement === dial.parentElement || all('#chartPicker .dial').length !== 2 ||

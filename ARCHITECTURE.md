@@ -295,12 +295,13 @@ interpolated corner offsets throughout. Reversing the switch retraces these arcs
 [The flat chart picker](web/coordinates.js) keeps two chart rows on
 stationary tracks. A signed displacement u counts steps of 22 CSS pixels.
 The nearest integer selects the chart, and (1 − cos πu)/2 drives the
-marker exchange. Each row translates its icons, values and chart name by
-22 times its signed distance from u, wrapped every two steps. Only the
-chart name wraps into the preview above. The other switches are inert.
-The highlight interpolates between the two spring positions. The headings
-fade to zero at 0.45 steps from a stop. One Domain/Codomain pair changes
-rows while invisible. The tensor switches never move.
+marker exchange. The icons and values translate by 22 times the
+signed distance to the chart. The two neutral names trace opposite
+phases of an ellipse in the vertical and depth plane. Its projection
+keeps the text upright, dims the rear name at the crossing and leaves
+the preview at 90% scale and 65% opacity. Heading text shifts and
+shrinks as it fades. One Domain/Codomain pair changes rows only while
+invisible. The switch outlines and tensor row stay fixed.
 
 Vertical drags map directly to pixels. Samples coalesce on the shared
 frame clock. Release projects recent velocity up to 0.38 of a step before

@@ -312,12 +312,15 @@
     check(style($('#space')).backgroundImage === 'none', 'Plain canvas')
     // Normalize rgb() and color(srgb …) to the actual painted channels.
     const swatch = doc.createElement('canvas').getContext('2d')
-    const activeColours = all('#selectors [aria-pressed=true]').map((b) => {
+    const activeColours = all('#selectors [data-axis][aria-pressed=true]').map((b) => {
       swatch.fillStyle = style(b).color
       swatch.fillRect(0,0,1,1)
       return swatch.getImageData(0,0,1,1).data.join()
     })
-    check(new Set(activeColours).size === 1, 'Single accent across dimensions')
+    check(activeColours.length === 4 && new Set(activeColours).size === 1, 'Single accent across dimensions')
+    check(all('.dial').every(b => style(b).color === style($('.tensors .rowLabel')).color &&
+      Math.abs(+style(b).opacity - (b.classList.contains('peek') ? 0.65 : 1)) < .01),
+      'Neutral chart labels match Tensor with a muted preview')
     const dots = () => all('#skeleton circle[data-point]').filter((dot) => Number(dot.style.opacity) > 0)
     check(
       dots().length === 8 &&

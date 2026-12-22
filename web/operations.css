@@ -264,17 +264,18 @@ body:has(#operations:not([hidden])) .brand {font-size:var(--op-lg);font-weight:5
   position:absolute;left:0;right:0;height:var(--heading);text-align:center;
   color:var(--muted);opacity:var(--heading-alpha)
 }
+.headings span {
+  transform:translateY(calc(-6px * var(--heading-shift))) scale(calc(.93 + .07 * var(--heading-alpha)))
+}
 #chartPicker[data-system=operational] .domains {bottom:0}
 #chartPicker[data-system=categorical] .mapping {display:none}
 .names {
   position:absolute;top:calc(50% - 1.5 * var(--step));width:var(--col);
   height:calc(2.5 * var(--step));overflow:clip
 }
-.dial {
-  position:absolute;top:var(--step);left:0;width:100%;height:var(--step);pointer-events:auto;
-  outline-offset:-2px;transform:translateY(calc(var(--name) * var(--step)));
-  opacity:clamp(0,max(4 - 6 * var(--offset),6 * var(--offset) - 4),1);
-  color:color-mix(in srgb,var(--muted) calc(100% * var(--away)),var(--accent))
+#operations #chartPicker .dial {
+  position:absolute;top:var(--step);left:0;width:100%;height:var(--step);
+  outline-offset:-2px;transform-origin:left center;color:var(--muted)
 }
 @container(width < 330px) {
   .chartSuffix {display:none}
