@@ -508,7 +508,7 @@ def check_preview(page):
             const gap=rect('#copyFormula svg').left-rect('#equation').right
             if(gap<11.8 || gap>16 || Math.abs(rect('#meaning').left-rect('#equation').left)>.2)
               return [name,'formula alignment',gap]
-            if (rect('#equation').bottom+24.5>innerHeight) return [name,'orbit clearance']
+            if (rect('#equation').bottom+26.5>innerHeight) return [name,'orbit clearance']
             for (const s of ['#structureName','#classLink','#meaning','#equation']) {
               const r=rect(s)
               if (r.top<sheet.top || r.bottom>innerHeight || r.left<sheet.left ||
@@ -522,25 +522,41 @@ def check_preview(page):
         if (w,h) in [(320,568),(568,320),(402,681)]:
             # Follow a full exchange inside the clip of the open summary.
             page.locator('#vertices [data-point="id-product.id-product"]').evaluate("b=>b.click()")
-            set_motion(page,reduced=False)
-            passed=page.evaluate("""async()=>{
+            result=page.evaluate("""async()=>{
               const $=s=>document.querySelector(s)
               const bounds=s=>$(s).getBoundingClientRect()
-              const pos=()=>JSON.stringify(bounds('#formulaArrow'))
-              const start=pos()
+              const frame=()=>new Promise(requestAnimationFrame)
+              const set=(key,value)=>{
+                const input=$('#view-'+key)
+                input.value=value
+                input.dispatchEvent(new Event('input',{bubbles:true}))
+              }
+              // Exercise real motion without racing a change of media query.
+              // Leave enough samples near the peak even on loaded runners.
+              set('transitions','On')
+              set('speed',.5)
+              await frame()
+              await frame()
+              const start=bounds('#formulaArrow')
               $('#vertices [data-point="dual-sum.dual-product"]').click()
-              let peak=0
+              let peak=0, frames=0, clearance=Infinity
               do {
-                await new Promise(requestAnimationFrame)
-                const b=bounds('.expression.outer')
-                if(pos()!==start || b.bottom>Math.min(innerHeight,bounds('#inspector').bottom)+.2)
-                  return false
+                await frame()
+                frames++
+                const b=bounds('.expression.outer'), arrow=bounds('#formulaArrow')
+                const floor=Math.min(innerHeight,bounds('#inspector').bottom)
+                if(Math.abs(arrow.x-start.x)>.2 || Math.abs(arrow.y-start.y)>.2)
+                  return ['arrow moved',start,arrow]
+                clearance=Math.min(clearance,floor-b.bottom)
                 peak=Math.max(peak,b.bottom-bounds('#equation').bottom)
               } while($('#drawing').classList.contains('moving'))
-              return peak>18 && $('#operations').dataset.sheet==='preview'
+              set('speed',1)
+              set('transitions','System')
+              if(clearance<2) return ['orbit clearance',clearance]
+              if(peak<=18) return ['missed crossing',peak,frames]
+              if($('#operations').dataset.sheet!=='preview') return 'closed preview'
             }""")
-            assert passed,(w,h,'preview orbit')
-            set_motion(page,reduced=True)
+            assert result is None,(w,h,result)
         if w==402 and h==681:
             page.locator('#vertices [data-point="id-product.id-product"]').evaluate("b=>b.click()")
             page.evaluate("""() => {

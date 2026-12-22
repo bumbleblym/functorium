@@ -431,6 +431,8 @@ body:has(#operations:not([hidden])) .brand {font-size:var(--op-lg);font-weight:5
 .compact #sheet.operation #derived {border:0;padding:0 0 8px}
 .compact:not([data-sheet=collapsed]) #sheet.operation #inspector {margin-top:-16px}
 .compact #sheet.operation #meaning {margin-top:3px;line-height:1.3}
+/* Leave additional room below the passing expression in short previews. */
+.compact #sheet.operation .formulaRow {padding-bottom:20px}
 .compact[data-sheet=preview] #sheet {transform:translateY(calc(100% - var(--preview)))}
 .compact[data-sheet=preview] #sheet:not(.dragging) #inspector {
   flex:none;height:calc(var(--preview) - var(--handle) + 16px);overflow:clip;padding-bottom:0
