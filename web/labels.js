@@ -114,7 +114,7 @@ export function innerContrast(a, b) {
   if (!steepness) return 1
   const dx = (a.px - b.px) / ((a.width + b.width) / 2)
   const dy = (a.py - b.py) / (1.5 * Math.max(a.height, b.height))
-  const crowded = 1 - smoothstep(0.82, 1.6, Math.hypot(dx, dy))
+  const crowded = 1 - smoothstep(0.95, 1.8, Math.hypot(dx, dy))
   return 1 - 0.9 * steepness * crowded * (1 - smoothstep(0.75, 1, a.scale))
 }
 

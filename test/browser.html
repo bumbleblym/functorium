@@ -368,7 +368,7 @@
     check(dots().length === 16 && labels().length === 16 && wires().length === 32, 'Nested cubes')
     check(selected() === 'id-product.id-product' && pressed(3) === 'Product', 'Product by default')
     check(!$('#view-inner').closest('details').hidden, 'Nested settings available')
-    check($('#view-inner').value === '40', 'Default inner scale')
+    check($('#view-inner').value === '46', 'Default inner scale')
     const nestedRadius = $('#drawing').dataset.radius
     setView('eversion', 50)
     check(
@@ -456,7 +456,7 @@
       )
       const markers = dots().map((dot) => {
         const name = $('#vertices [data-point="' + dot.dataset.point + '"]')
-        const depth = Number(dot.style.getPropertyValue('--depth')) * (dot.dataset.layer === 'Sum' ? 0.4 : 1)
+        const depth = Number(dot.style.getPropertyValue('--depth')) * (dot.dataset.layer === 'Sum' ? Number($('#view-inner').value) / 100 : 1)
         const z = zIndex(dot.parentNode)
         check(zIndex(name) === z + 1, 'Label above its own dot')
         return { z, depth, name }

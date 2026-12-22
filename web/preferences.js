@@ -41,10 +41,10 @@ const groups = {
     compassSize: slider('Compass size', 100, 135, 60, 5),
   },
   'Nested cubes': {
-    inner: slider('Inner cube scale', 40, 90, 10),
-    inactive: slider('Inactive geometry opacity', 20),
+    inner: slider('Inner cube scale', 46, 90, 10),
+    inactive: slider('Inactive geometry opacity', 14),
     bridges: choice('Connecting edge style', 'Dashed', 'Solid', 'Dashed', 'Hidden'),
-    bridgeOpacity: slider('Connecting edge opacity', 28),
+    bridgeOpacity: slider('Connecting edge opacity', 20),
   },
   Lighting: {
     light: choice('Light source', 'Above', 'Above', 'Below', 'Camera', 'Ambient'),

@@ -528,7 +528,7 @@ for (const pose of poses) {
       const reference = outer.get(inner ? charts.operational.flip(p.op, 3) : p.op)
       assert.equal(p.opacity, 1)
       assert.equal(p.emphasis, inner ? t : 1 - t)
-      assert.equal(p.scale, inner ? 0.4 : 1)
+      assert.equal(p.scale, inner ? 0.46 : 1)
       for (const i of [0, 1, 2]) assert(Math.abs(p.view[i] - reference.view[i] * p.scale) < 1e-10)
     }
   }

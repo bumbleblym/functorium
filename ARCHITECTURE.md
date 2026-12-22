@@ -187,9 +187,10 @@ viewer. Nested cubes are classified separately. Translucent surfaces
 use a common camera-relative light and paint behind the wires.
 The nested overview retains
 two independently selectable sets of corners. The Product cube keeps
-the single cube's radius. The Sum cube defaults to 40% of that radius.
-The eased layer emphasis fades inactive names to zero and retains
-a faint wireframe and dots. Tapping a codomain tensor follows the
+its own fitted radius throughout a layer transfer. The Sum cube defaults
+to 46% of that radius. Only the layer emphasis changes. Inactive names
+fade to zero, while faces, wires and dots retain 14% of their usual
+opacity. Connecting edges default to 20% opacity. Tapping a codomain tensor follows the
 corresponding bridge, retaining all three spatial coordinates. A
 450 ms hold temporarily reveals both layers and the paired corner.
 Release, cancellation or more than 8 px of travel ends the preview

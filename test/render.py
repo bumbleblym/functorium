@@ -274,10 +274,29 @@ def check_nested(page):
     for chart in ["operational", "categorical"]:
         if page.locator('#chartPicker').get_attribute('data-system') != chart:
             page.locator('.current .dial').click()
+        positions = None
         for layer, expected in [("Sum", "SumApply"), ("Product", "Apply")]:
             tensor(layer).click()
             assert active.count() == 1 and active.text_content() == expected
             assert page.locator("#skeleton circle.selected").count() == 1
+            page.mouse.move(2, 2)
+            geometry = page.evaluate("""layer=>{
+              const dots = [...document.querySelectorAll('#skeleton circle[data-layer]')]
+              const labels = [...document.querySelectorAll('#vertices button')]
+              const inactive = el=>el.dataset.layer!==layer
+              return {
+                xy: dots.map(d=>[d.cx.baseVal.value,d.cy.baseVal.value]),
+                muted: dots.filter(inactive).map(d=>+getComputedStyle(d).opacity),
+                names: labels.filter(inactive).map(b=>+getComputedStyle(b).opacity),
+                faces: [...document.querySelectorAll('#skeleton polygon')]
+                  .filter(p=>p.style.display!=='none').map(p=>+p.style.fillOpacity)
+              }
+            }""",layer)
+            assert geometry['muted']==[.14]*8 and geometry['names']==[0]*8,geometry
+            assert len([a for a in geometry['faces'] if 0<a<.03])>=3,geometry
+            if positions is not None:
+                assert geometry['xy']==positions
+            positions = geometry['xy']
             before = page.url
             for value in ["Product", "Sum"]:
                 tensor(value).hover()
@@ -475,6 +494,7 @@ def check_preview(page):
             if(Math.abs(arrow.left-pos.left)>.2 || Math.abs(arrow.top-pos.top)>.2)
               return [name,'arrow moved',arrow,pos]
             if ($('#copyFormula').dataset.copy!==$('#equation').textContent) return 'copy'
+            if (rect('#equation').bottom+18.8>innerHeight) return [name,'orbit clearance']
             for (const s of ['#structureName','#classLink','#meaning','#equation']) {
               const r=rect(s)
               if (r.top<sheet.top || r.bottom>innerHeight || r.left<sheet.left ||
@@ -663,6 +683,21 @@ def check_small_controls(page):
     rear.focus()
     assert rear.bounding_box() == position
     assert page.locator('#operations').get_attribute('data-sheet') == 'collapsed'
+    rear.blur()
+    for width,height in [(320,568),(402,681),(756,352)]:
+        page.set_viewport_size(dict(width=width,height=height))
+        for chart in ['operational','categorical']:
+            if page.locator('#chartPicker').get_attribute('data-system') != chart:
+                page.locator('.current .dial').tap()
+            page.mouse.move(1,1)
+            page.evaluate("new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))")
+            # At home the four near names occupy separate boxes in either chart.
+            assert page.evaluate("""()=>{
+              const names=[...document.querySelectorAll('#vertices button[data-layer=Sum]')]
+              const boxes=names.filter(el=>+getComputedStyle(el).opacity===1).map(el=>el.getBoundingClientRect())
+              return boxes.length===4 && boxes.every(a=>boxes.every(b=>a===b ||
+                a.bottom<=b.top || b.bottom<=a.top || a.right<=b.left || b.right<=a.left))
+            }"""),(width,height,chart)
     print("Landscape touch edges and inner label depth contrast passed")
 
 

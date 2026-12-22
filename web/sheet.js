@@ -82,7 +82,8 @@ export function setupSheet(prefs, reduced) {
     if (!compact || !root.clientHeight) return
     preview = stacked.matches
       ? root.getBoundingClientRect().height - $('space').getBoundingClientRect().height
-      : Math.min(181, Math.max(148, root.clientHeight - $('selectors').offsetHeight - 8))
+      // Reserve the front expression's full orbit on short landscapes.
+      : Math.min(181, Math.max(160, root.clientHeight - $('selectors').offsetHeight))
     sheet.style.setProperty('--preview', preview + 'px')
   }
   const bounds = new ResizeObserver(measure)

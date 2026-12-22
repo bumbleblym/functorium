@@ -7,7 +7,13 @@ assert.equal(defaults.faceOpacity, 18)
 assert.equal(defaults.shading, 0)
 assert.equal(defaults.perspective, 12)
 assert.equal(defaults.rearOpacity, 32)
-const earlier = { faceOpacity: 25, shading: 30, perspective: 6, rearOpacity: 50 }
+assert.equal(defaults.inner, 46)
+assert.equal(defaults.inactive, 14)
+assert.equal(defaults.bridgeOpacity, 20)
+const earlier = {
+  faceOpacity: 25, shading: 30, perspective: 6, rearOpacity: 50,
+  inner: 40, inactive: 20, bridgeOpacity: 28,
+}
 assert.deepEqual(parseSettings(serialize(earlier)), { ...defaults, ...earlier })
 for (const sum of [0, 1])
   for (const light of [true, false])
