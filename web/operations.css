@@ -281,7 +281,8 @@ body:has(#operations:not([hidden])) .brand {font-size:var(--op-lg);font-weight:5
 }
 #operations #chartPicker.sliding .binary button {--caption:var(--text)}
 #gizmo i,#gizmo button {
-  --linked:color-mix(in srgb,var(--accent) calc(100% * var(--link,0)),var(--muted))
+  --compass:color-mix(in srgb,var(--text) calc(42% * var(--orbit,0)),var(--muted));
+  --linked:color-mix(in srgb,var(--accent) calc(100% * var(--link,0)),var(--compass))
 }
 #gizmo i {background:var(--linked)}
 #operations #gizmo button {color:var(--linked)}

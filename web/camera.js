@@ -298,8 +298,35 @@ export function setupCamera(drawing, frames, reduced, prefs, charts) {
   }
   const reset = () => ease(resetPose, 1)
   $('cameraReset').onclick = reset
+
+  // Keep a single reversible envelope for a whole drag or wheel burst.
+  // It never touches the drawing or the settings panel in the toolbar.
+  const tools = [$('projectionPicker'), space.querySelector('.cameraTools')]
+  let manipulating = false, progress = 0, lastFrame, wheelEnd, keyHeld
+  function feedback(now) {
+    const dt = Math.max(0, now - lastFrame) * prefs.speed
+    lastFrame = Math.max(now, lastFrame)
+    const target = Number(manipulating)
+    const next = reduced.matches ? target : clamp(progress + (target ? dt / 110 : -dt / 160), 0, 1)
+    if (next !== progress) {
+      progress = next
+      const amount = smoothstep(0, 1, progress)
+      gizmo.style.setProperty('--orbit', amount)
+      for (const control of tools) control.style.opacity = 1 - 0.18 * amount
+    }
+    if (progress !== target) frames.queue('orbit-feedback', feedback)
+  }
+  function manipulate(on) {
+    if (manipulating === on) return
+    manipulating = on
+    lastFrame = performance.now()
+    feedback(lastFrame)
+  }
   function wheel(e) {
     e.preventDefault()
+    manipulate(true)
+    clearTimeout(wheelEnd)
+    wheelEnd = setTimeout(() => { if (!touches.size && !keyHeld) manipulate(false) }, 150)
     scale(Math.exp(-e.deltaY * (e.deltaMode ? 0.04 : 0.0016)), true)
   }
   const touches = new Map()
@@ -358,6 +385,7 @@ export function setupCamera(drawing, frames, reduced, prefs, charts) {
       dy = e.clientY - prev.y
     if (!dragged && Math.hypot(dx, dy) < 4) return
     dragged = true
+    manipulate(true)
     const d = touches.size === 2 ? distance() : 0
     touches.set(e.pointerId, { x: e.clientX, y: e.clientY, time: e.timeStamp })
     if (d > 0) {
@@ -371,9 +399,9 @@ export function setupCamera(drawing, frames, reduced, prefs, charts) {
     drag(dx * speed, dy * speed, 0, true)
   }
   function release(e) {
+    if (!touches.delete(e.pointerId) || touches.size) return
+    if (!keyHeld) manipulate(false)
     if (
-      !touches.delete(e.pointerId) ||
-      touches.size ||
       !velocity ||
       e.type !== 'pointerup' ||
       e.timeStamp - velocity.time > 80 ||
@@ -415,6 +443,10 @@ export function setupCamera(drawing, frames, reduced, prefs, charts) {
     }[e.key]
     if (typeof act === 'function') {
       e.preventDefault()
+      if (act !== reset && e.isTrusted) {
+        keyHeld = e.code || e.key
+        manipulate(true)
+      }
       act()
     }
   }
@@ -447,7 +479,16 @@ export function setupCamera(drawing, frames, reduced, prefs, charts) {
     true,
   )
   window.addEventListener('pointerup', release)
-  window.addEventListener('blur', () => touches.clear())
+  window.addEventListener('keyup', (e) => {
+    if ((e.code || e.key) !== keyHeld) return
+    keyHeld = null
+    if (!touches.size) manipulate(false)
+  })
+  window.addEventListener('blur', () => {
+    touches.clear()
+    keyHeld = null
+    manipulate(false)
+  })
   const observer = new ResizeObserver(measure)
   observer.observe(space)
   observer.observe(ruler)

@@ -568,6 +568,40 @@ def check_inspection(browser, url):
     print("Inspected wire, endpoints, coordinate and route survive camera movement")
 
 
+def check_orbit_feedback(browser, url):
+    page=browser.new_page(viewport=dict(width=402,height=681),reduced_motion='no-preference')
+    page.clock.install(time=1000000000)
+    page.clock.pause_at(1000000001)
+    page.goto(url)
+    page.clock.run_for(160)
+    def ink():
+        return page.evaluate("""()=>{
+          const css=s=>getComputedStyle(document.querySelector(s))
+          return [+css('#projectionPicker').opacity,+css('.cameraTools').opacity,
+                  css('#gizmo button').color,css('circle.selected').fill]
+        }""")
+    resting=ink()
+    page.mouse.move(30,190)
+    page.mouse.down()
+    page.mouse.move(55,210)
+    page.clock.run_for(64)
+    mid=ink()
+    page.clock.run_for(96)
+    active=ink()
+    assert .8<active[0]==active[1]<mid[0]<resting[0]==1,(resting,mid,active)
+    assert active[2]!=resting[2] and active[3]==resting[3]
+    page.mouse.move(70,225)
+    page.clock.run_for(256)
+    assert ink()==active
+    page.mouse.up()
+    page.clock.run_for(80)
+    assert active[0]<ink()[0]<1
+    page.clock.run_for(128)
+    assert ink()==resting
+    page.close()
+    print('Sustained camera gesture and reversible toolbar and compass contrast passed')
+
+
 def check_axis_links(browser, url):
     page = browser.new_page(viewport=dict(width=1280,height=820), has_touch=True, reduced_motion='reduce')
     page.goto(url)
@@ -1758,6 +1792,7 @@ def run(engine, url, typography_only=False):
     check_appearance(browser, url)
     check_inspection(browser, url)
     check_halos(browser, url)
+    check_orbit_feedback(browser, url)
     check_axis_links(browser, url)
     check_feedback(browser, url)
     check_wires(page, "cube", 12)
