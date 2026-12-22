@@ -13,6 +13,20 @@ export function labelPosition(x, y, cx, cy, width, height, gap = 9) {
   }
 }
 
+// Round the join between a free anchor and a boundary over 12 CSS px.
+// The value and slope agree on both sides of the shoulder.
+export function atLeast(value, limit) {
+  const distance = value - limit
+  if (distance >= 6) return value
+  return distance <= -6 ? limit : limit + (distance + 6) ** 2 / 24
+}
+
+export function fitAnchor(value, point, extent, size) {
+  // Keep labels attached when the user explicitly zooms past an edge.
+  const inset = size / 2 + Math.min(3, point, extent - point)
+  return -atLeast(-atLeast(value, inset), inset - extent)
+}
+
 // Integrate free directions on the circle. Fixed quadrature avoids
 // sorting rays or selecting a winning gap as the camera turns.
 const directions = Array.from({ length: 24 }, (_, i) => {
@@ -99,7 +113,7 @@ export function innerContrast(a, b) {
   const steepness = smoothstep(0.55, 0.84, (b.depth - a.depth) / (2 * a.scale))
   if (!steepness) return 1
   const dx = (a.px - b.px) / ((a.width + b.width) / 2)
-  const dy = (a.py - b.py) / (1.1 * Math.max(a.height, b.height))
+  const dy = (a.py - b.py) / (1.5 * Math.max(a.height, b.height))
   const crowded = 1 - smoothstep(0.82, 1.6, Math.hypot(dx, dy))
   return 1 - 0.9 * steepness * crowded * (1 - smoothstep(0.75, 1, a.scale))
 }

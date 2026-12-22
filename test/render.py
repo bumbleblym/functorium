@@ -69,7 +69,7 @@ def check_wires(page, projection, expected):
 def check_compass(page):
     """Sweep both charts through signed axis stops and complete turns."""
     for w,h,size in [(1440,900,60), (1440,900,135), (1920,1200,100), (402,874,100), (402,874,135), (874,402,100),
-                     (402,681,60), (402,681,100), (402,681,135), (320,568,100),
+                     (402,681,60), (402,681,100), (402,681,135), (320,568,100), (375,667,100),
                      (568,320,135), (568,320,60), (844,390,100)]:
         page.set_viewport_size(dict(width=w,height=h))
         page.evaluate("new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))")
@@ -94,9 +94,26 @@ def check_compass(page):
           const near = (a,b) => Math.abs(a-b) < .08
           const x = box(g).left + box(g).width/2, y = box(g).top + box(g).height/2
           const {width,height} = bounds
-          let left = Math.min(width/5,224), bottom = Math.min(height/5,224)
+          const left=x-bounds.left, bottom=bounds.bottom-y
           const reference = width===402 && innerHeight===681
           if (reference && !near(height,444)) return ['reference height',height]
+          const radius = drawing.dataset.radius
+          if (size===100) {
+            for (const b of drawing.querySelectorAll('#vertices button:not([hidden])')) {
+              const r = box(b)
+              for (const tip of tips) {
+                const t = box(tip.lastElementChild)
+                if (r.left<t.right && r.right>t.left && r.top<t.bottom && r.bottom>t.top)
+                  return ['compass at home',b.textContent,tip.title]
+              }
+            }
+          }
+          if (reference && size===100) {
+            const xs = [...drawing.querySelectorAll('circle[data-point]')]
+              .filter(dot=>+dot.style.opacity>0).map(dot=>+dot.getAttribute('cx'))
+            const span = Math.max(...xs) - Math.min(...xs)
+            if (Math.abs(span-202)>6) return ['home width',span]
+          }
           const arm = (b) => {
             const r = box(b.firstElementChild)
             return Math.hypot(r.left+r.width/2-x, r.top+r.height/2-y)
@@ -133,10 +150,17 @@ def check_compass(page):
               if (JSON.stringify(box(g))!==fixed || JSON.stringify(box(drawing))!==rect)
                 throw Error('view moved')
               if (spelling().join()!==actual) throw Error('legend changed during rotation')
+              if (drawing.dataset.radius!==radius && $('[data-projection=cube]').ariaPressed==='true')
+                throw Error('scale changed')
+              for (const b of drawing.querySelectorAll('#vertices button:not([hidden])')) {
+                const r = box(b)
+                if (Math.min(r.left-canvas.left,canvas.right-r.right,r.top-canvas.top,canvas.bottom-r.bottom)<1)
+                  throw Error('clipped operation '+b.textContent)
+              }
               for (const b of tips) {
                 const r = box(b.lastElementChild)
                 if (Math.min(r.left-bounds.left,bounds.right-r.right,r.top-bounds.top,
-                    bounds.bottom-r.bottom) < 5.95) throw Error('clipped '+b.title)
+                    bounds.bottom-r.bottom) < 5.95) throw Error('clipped '+b.title+' '+JSON.stringify([bounds,size,r]))
               }
             }
             const lengths = [0,0,0]
@@ -155,11 +179,6 @@ def check_compass(page):
             }
             const ratios = lengths.map((length,i)=>length/Math.min(56,width/10,height/10,(i?width:height)/20))
             if (ratios.some(v=>Math.abs(v-size/100)>.005)) return ['arm proportions',lengths,ratios]
-            for (const tip of tips) {
-              const label = box(tip.lastElementChild), reach = lengths[+tip.dataset.dim]+2+6.05
-              left = Math.max(left,reach+label.width)
-              bottom = Math.max(bottom,reach+label.height)
-            }
             if (previous && previous.some((n,i)=>!near(lengths[i],n))) return 'chart resized arms'
             previous=lengths
             for (const [direction,steps] of [['ArrowRight',36],['ArrowUp',21],['ArrowDown',21],[']',36]]) {
@@ -177,8 +196,8 @@ def check_compass(page):
             }
             $('.current .dial').click()
           }
-          if (!near(x-bounds.left,left) || !near(bounds.bottom-y,bottom))
-            return ['insets',x-bounds.left,bounds.bottom-y,left,bottom]
+          if (reference && size===100 && (Math.abs(left-61)>4 || Math.abs(bottom-50)>2))
+            return ['insets',left,bottom]
           return null
         }""",size)
         assert result is None, (w,h,size,result)

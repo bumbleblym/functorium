@@ -106,7 +106,9 @@ is at most (R + d)/2. Reflecting the point across the horizontal plane
 gives depth at most R, and averaging the two depths removes the vertical
 component. Full depth d obeys the same bound, hence so does every blend.
 Maximizing √(R² − d²)/(1 − k(R + d)/2) gives R/√(1 − kR).
-The viewport reserves space for the text, gap and glyph halo. In nested
+The viewport reserves 53% of the longest text width and half the line
+height, plus the gap and halo. A quadratic shoulder smoothly shifts
+individual anchors inward near the boundary. In nested
 mode each layer uses its own longest measured name and sphere radius.
 The tighter limit determines one scale. Selection, rotation and sheet
 state are absent from the fit cache key.
@@ -117,19 +119,18 @@ render both views together on the next frame. A drag starting on a name or tip
 captures the pointer and suppresses the click that would align the camera.
 
 For a stage of width W and height H, take a = min(W/20, 56 px) and
-b = min(H/20, 56 px). The compass starts 4a from the left and 4b from
-the bottom. Its model-space arms measure b for Sum/Product and a for
+b = min(H/20, 56 px). The compass model-space arms measure b for Sum/Product and a for
 the other two axes. Cap each at a tenth of the shorter side on extreme
 aspect ratios, then apply the user's common size multiplier.
 The camera quaternion rotates those signed vectors. Dividing the depth
 and projected length by the arm length keeps fading independent of size.
 
-The worst extent of a label along either screen axis is its arm length
-plus the outward gap and the full text dimension. Both charts are
-measured together, with each two-line name treated as one box. Choose
-short spellings first, then tighten gaps to 2 px before growing either
-inset just enough to keep 6 px clear. The size setting always scales
-the arms. Resize, font and size changes recompute the fit.
+Measure each two-line name as a box. Both charts share the tightest
+corner insets covering each arm, its gap, 60% of its label width and
+72% of its height, plus 6 px. A rounded boundary on each radial anchor
+keeps the full box inside that margin as the arm turns. Abbreviations
+depend on the available stage width. Resize, font and size changes
+recompute the fit.
 Rotation, chart, tensor and projection changes all reuse it.
 
 Overlapping names suppress the more distant one continuously according

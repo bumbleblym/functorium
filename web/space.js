@@ -1,5 +1,5 @@
 import { defaults } from './preferences.js'
-import { incidentOffset } from './labels.js'
+import { incidentOffset, fitAnchor } from './labels.js'
 import comparisons from './comparisons.json' with { type: 'json' }
 import { resetPose, rotate, axisVector, spatial, lens, projectCamera } from './camera.js'
 import operations from './operations.json' with { type: 'json' }
@@ -117,7 +117,9 @@ export function viewportRadius(
   // reflection across the horizontal plane) are bounded by (R+d)/2.
   // Every lens blend therefore fits the same R/sqrt(1-kR) envelope.
   const fit = (radius, text) => {
-    const room = Math.min(width / 2 - text, height / 2 - labelHeight) - gap - 2
+    // Reserve the centre-to-boundary extent. The anchor can spend
+    // the other half of the text box on the inside of the sphere.
+    const room = Math.min(width / 2 - 0.53 * text, height / 2 - labelHeight / 2) - gap - 3
     return (Math.max(1, room) * Math.sqrt(3 * (1 - lens(perspective) * radius))) / radius
   }
   const outer = boundingRadius(strength * (1 - nested))
@@ -198,7 +200,7 @@ export function eversion(angle, { axis, sign }, strength = 0.25) {
 
 // Blend offsets at the two physical corners, keeping the name attached
 // to its marker on the same arc even when the active chart changes.
-export function placeNames(projected, markers, system, share, gap, height) {
+export function placeNames(projected, markers, system, share, gap, height, width) {
   const chart = charts[system]
   const other = charts[otherChart(system)]
   const t = system === 'categorical' ? share : 1 - share
@@ -212,11 +214,10 @@ export function placeNames(projected, markers, system, share, gap, height) {
     const to = offset(op)
     const from = p === projected.get(op) ? to : offset(chart.corners.get(other.slot(op)))
     const dy = from.y + t * (to.y - from.y)
-    // Spend extra clearance for wide labels only inside the drawing.
-    const top = Math.min(p.height / 2 + 2, p.py - p.height / 2 - gap, height - p.py - p.height / 2 - gap)
+    const dx = from.x + t * (to.x - from.x)
     p.label = {
-      x: p.px + from.x + t * (to.x - from.x),
-      y: Math.max(top, Math.min(height - top, p.py + dy)),
+      x: fitAnchor(p.px + dx, p.px, width, p.width),
+      y: fitAnchor(p.py + dy, p.py, height, p.height),
     }
   }
 }

@@ -553,7 +553,7 @@ export function setupOperations(update, icon, highlight, openModal) {
       // edge endpoints and uninterrupted hit paths remain stationary.
       cache.blend = categoricalShare
       cache.markers = markerFrame(cache.projected, system, categoricalShare)
-      placeNames(cache.projected, cache.markers, system, categoricalShare, prefs.offset, h)
+      placeNames(cache.projected, cache.markers, system, categoricalShare, prefs.offset, h, w)
       cache.order = depthBands(cache.markers, nested === 1)
     }
     const { radius, projected, markers, solid, order } = cache

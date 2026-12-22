@@ -1,5 +1,5 @@
 import { defaults } from './preferences.js'
-import { labelPosition, compassOpacity, compassClarity, textSize } from './labels.js'
+import { atLeast, labelPosition, compassOpacity, compassClarity, textSize } from './labels.js'
 
 // Unit quaternions in scalar-first order. Right-handed X right, Y up, Z toward the viewer.
 const normalize = (q) => {
@@ -90,46 +90,25 @@ export function interpolate(a, b, t) {
 
 const clamp = (n, lo, hi) => Math.max(lo, Math.min(n, hi))
 
-// A signed arm can turn straight left or straight down. In either case
-// the full label extent lies beyond its tip. This bound also covers
-// every intermediate pose, including the regularized end-on limit.
+// Choose the hub once for both charts. Each arm reserves room for
+// its own measured legend, including the two-line orientation names.
 export function compassLayout(width, height, percent, preferredGap, legends) {
   const a = Math.min(width / 20, 56)
   const b = Math.min(height / 20, 56)
-  const x = 4 * a, y = 4 * b
   // Only very elongated stages need a shorter cross-axis reach.
   const cap = Math.min(width, height) / 10
   const lengths = [b, a, a].map((arm) => Math.min(arm, cap) * (percent / 100))
-  // Leave a fraction of a pixel for subpixel layout rounding.
-  const margin = 6.05
-  const room = (name) => Math.min(x - name.width, y - name.height) - margin
-  // Reserve space for both lines on short arms, with one fixed gap
-  // for each kind of label throughout a rotation.
-  const padding = (name, length) => Math.max(preferredGap, name.height * 1.2 - length * 0.65)
-  const labels = legends.map(({ full, short }) =>
-    full.every((name) => {
-      const length = lengths[name.axis]
-      return room(name) >= length + padding(name, length)
-    }) ? full : short,
-  )
-  const names = labels.flat()
-  const minimumGap = 2
-  // Preserve the selected lengths. Only the inset that still lacks
-  // clearance after abbreviation and a tighter gap needs to grow.
-  const inset = (size, property) =>
-    Math.max(size, ...names.map((n) => lengths[n.axis] + minimumGap + n[property] + margin))
-  return {
-    x: inset(x, 'width'),
-    y: inset(y, 'height'),
-    lengths,
-    labels: labels.map((legend) =>
-      legend.map((name) => {
-        const length = lengths[name.axis]
-        const gap = clamp(room(name) - length, minimumGap, padding(name, length))
-        return { ...name, gap }
-      }),
-    ),
-  }
+  const margin = 6.75 // Allow for fractional font metrics and transform rounding.
+  const labels = legends.map(({ full, short }) => {
+    const row = full.every((n) => n.width + lengths[n.axis] + preferredGap + margin <= width * 0.18)
+      ? full : short
+    return row.map((name) => ({
+      ...name, gap: Math.max(preferredGap, name.height * 1.2 - lengths[name.axis] * 0.65),
+    }))
+  })
+  const extent = (property, part) => Math.max(...labels.flat().map((n) =>
+    lengths[n.axis] + preferredGap + n[property] * part + margin))
+  return { x: extent('width', 0.6), y: extent('height', 0.72), margin, lengths, labels }
 }
 
 export function setupCamera(drawing, frames, reduced, prefs, charts) {
@@ -219,6 +198,8 @@ export function setupCamera(drawing, frames, reduced, prefs, charts) {
       const z = depth / length
       const { width, height, gap } = sizes[index]
       const name = labelPosition(x, y, 0, 0, width, height, gap)
+      name.x = atLeast(name.x, width / 2 + layout.margin - layout.x)
+      name.y = -atLeast(-name.y, height / 2 + layout.margin - layout.y)
       const visibility = compassOpacity(Math.hypot(x, y) / length, z)
       shaft.style.transform = 'rotate(' + Math.atan2(y, x) + 'rad) scaleX(' + Math.hypot(x, y) + ')'
       shaft.style.opacity = 0.78 + 0.2 * z

@@ -302,6 +302,9 @@
     check(!visible('#viewPanel'), 'Dismiss view settings')
     const checkTypeScale = () => {
       const sizes = ['12px', '13px', '14px', '16px']
+      for (const [selector,px] of Object.entries({
+        '#structureName':22, '#equation':18, '#meaning':14, '#study':13, '#classLink':12,
+      })) check(style($(selector)).fontSize===px+'px','Inspector hierarchy '+selector)
       for (const el of all('#operations *')) {
         if (el.closest('#structureName, #equation') || !el.getClientRects().length) continue
         if ([...el.childNodes].some((child) => child.nodeType === 3 && child.textContent.trim()))
@@ -428,9 +431,13 @@
       }
       const gap = Number(style(label).getPropertyValue('--tip-gap'))
       const norm = d < 6 ? 3 + (d * d) / 12 : d
+      const stage = box($('#space'))
+      const freeX = x + ((x - cx) / norm) * (gap + width / 2)
+      const freeY = y + ((y - cy) / norm) * (gap + height / 2)
+      const reach = (v, min) => v >= min+6 ? v : min + Math.max(0, v-min+6)**2/24
       check(
-        Math.abs(lx - x - ((x - cx) / norm) * (gap + width / 2)) < 0.05 &&
-          Math.abs(ly - y - ((y - cy) / norm) * (gap + height / 2)) < 0.05,
+        Math.abs(lx - reach(freeX,stage.left + width/2 + 6.75)) < .1 &&
+          Math.abs(ly + reach(-freeY,height/2 + 6.75 - stage.bottom)) < .1,
         'Attached name ' + label.textContent,
       )
     }
@@ -655,9 +662,8 @@
         'Mathematical axis names',
       )
       check(
-        cx - viewportBox.left >= Math.min(viewportBox.width/5,224) - .05 &&
-          viewportBox.bottom - cy >= Math.min(viewportBox.height/5,224) - .05,
-        'Proportional compass centre',
+        cx - viewportBox.left < 150 && viewportBox.bottom - cy < 115,
+        'Compact compass footprint',
       )
       check(
         Math.abs(canvas.left + canvas.right - viewportBox.left - viewportBox.right) < .1 &&
