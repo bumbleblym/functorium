@@ -303,9 +303,11 @@
     await Promise.all($('#sheet').getAnimations().map(a => a.finished))
     const checkTypeScale = () => {
       const sizes = ['12px', '13px', '14px', '16px']
+      const handleSize = $('.compact[data-sheet=collapsed] #sheet.operation')
+        ? (box($('#selectors')).width <= 290 ? 12 : 13) : 0
       for (const [selector,px] of Object.entries({
-        '#structureName':$('.compact[data-sheet=collapsed] #sheet.operation') ? 13 : 22,
-        '#equation':18, '#meaning':14, '#study':13, '#classLink':12,
+        '#structureName':handleSize || 22, '#equation':handleSize || 18,
+        '#meaning':14, '#study':13, '#classLink':12,
       })) check(style($(selector)).fontSize===px+'px','Inspector hierarchy '+selector)
       for (const el of all('#operations *')) {
         if (el.closest('#structureName, #formula') || !el.getClientRects().length) continue

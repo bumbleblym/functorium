@@ -228,8 +228,11 @@ previous wave. Elapsed time is weighted by the motion preference.
 [sheet.js](web/sheet.js) chooses layout from the grid's measured space
 inside safe areas. CSS consumes the same compact and stacked flags.
 A fixed handle track isolates stage fitting from sheet movement. One
-registered property drives translation and title interpolation through
-direct drags, interrupted snaps and reversals. Only downward gestures at
+registered property drives translation and interpolation of the native
+heading and formula through drags and interrupted snaps. The selector
+grid supplies the collapsed arrow position on resize. While the inspector
+is inert the handle refers to the equation as its accessible description.
+Only downward gestures at
 the scroll boundary transfer to the sheet. Controls retain their gestures.
 A direct diagram activation can request opening after the last wave and
 turn. A newer selection or camera input cancels that request.

@@ -36,6 +36,8 @@ export function setupSheet(prefs, reduced) {
     $('square').inert = compact && operation && level > 0 && (stacked || level === 2)
     if (operation && level) handle.setAttribute('aria-label', level === 1 ? 'Expand details' : 'Show preview')
     else handle.removeAttribute('aria-label')
+    if (operation && !level) handle.setAttribute('aria-describedby', 'equation')
+    else handle.removeAttribute('aria-describedby')
     if (operation && compact && level < 2) inspector.scrollTop = 0
     handle.setAttribute('aria-expanded', level > 0)
     inspector.inert = compact && (!level || !panel.hidden)
@@ -88,6 +90,13 @@ export function setupSheet(prefs, reduced) {
     if (!height) return
     layout(root.clientWidth, height)
     if (!compact) return
+    // Share the actual grid centre, including container-query gaps, with
+    // the equation. The selector tracks never move with the sheet.
+    const [left, right] = [...$('selectors').querySelectorAll('.tensors .choice')].map(
+      el => el.getBoundingClientRect(),
+    )
+    const grid = $('selectors').getBoundingClientRect()
+    sheet.style.setProperty('--arrow-x', (left.right + right.left) / 2 - grid.left + 'px')
     preview = stacked
       ? height - $('space').getBoundingClientRect().height
       // Reserve the front expression's full orbit on short landscapes.

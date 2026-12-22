@@ -895,7 +895,7 @@ export function setupOperations(update, icon, highlight, openModal) {
       } else if (initial) finish()
       else settling = true
     }
-    const visible = !$('derived').hidden && (!mobile || $('operations').dataset.sheet !== 'collapsed')
+    const visible = !$('derived').hidden && $('viewPanel').hidden
     formula(point, visible && motion ? duration : 0, last)
     if (motion && (spinning || sumShare !== endSum || nested !== endNested || route)) {
       drawing.classList.add('moving')

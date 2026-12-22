@@ -339,7 +339,7 @@ body:has(#operations:not([hidden])) .brand {font-size:var(--op-lg);font-weight:5
 #formula {position:relative;font:400 1.125rem/1.35 var(--mono);letter-spacing:normal;white-space:nowrap}
 #equation {display:block;white-space:pre;color:transparent;user-select:text;-webkit-user-select:text;cursor:text}
 #equation::selection {color:transparent;background:color-mix(in srgb,var(--text) 20%,transparent)}
-#formulaArrow {display:inline-block;width:1ch;text-align:center;color:var(--text)}
+#formulaArrow {display:inline-block;width:1ch;text-align:center;color:var(--formula-ink,var(--text))}
 #formulaMotion {
   position:absolute;inset:0;pointer-events:none;user-select:none;-webkit-user-select:none
 }
@@ -445,6 +445,7 @@ body:has(#operations:not([hidden])) .brand {font-size:var(--op-lg);font-weight:5
   transition:--opening var(--duration) ease-out
 }
 .stacked #sheet {width:100%}
+.compact:not(.stacked) #sheet {border-left:1px solid var(--border)}
 .compact #sheetBar {
   display:flex;align-items:center;position:relative;flex:none;height:calc(var(--handle) - 1px);
 }
@@ -457,15 +458,19 @@ body:has(#operations:not([hidden])) .brand {font-size:var(--op-lg);font-weight:5
 #sheetBar :is(#sheetClose,#viewClose) {position:absolute;right:4px;top:0;width:38px;height:100%;color:var(--mid);font-size:var(--op-lg)}
 /* Keep the operation summary in the two tracks below the drawing.
    Comparison and settings retain their half-height stop. */
-/* One native heading travels from handle to preview. The handle keeps
-   its accessible name while the inspector is inert. Both translation
-   and typography use the same timeline, including during reversal. */
-.compact #sheet.operation {--reveal:clamp(0,var(--opening) / var(--preview-stop),1)}
+/* The native heading and equation occupy the handle while the inspector
+   is inert. Clear the heading vertically before moving the formula left. */
+.compact #sheet.operation {
+  --reveal:clamp(0,var(--opening) / var(--preview-stop),1);
+  --closed:calc(1 - var(--reveal));
+  --arrive:clamp(0,(var(--reveal) - .26) / .74,1);
+  --summary-size:var(--op-sm)
+}
 .compact #sheet.operation #sheetHandle span {opacity:0}
 .compact #sheet.operation #sheetHandle::before {position:absolute;top:9px}
 .compact #sheet.operation #sheetHandle {padding-top:10px}
 .compact #sheet.operation #sheetClose {top:0;height:32px}
-.compact #sheet.operation #derived {border:0;padding:0 0 8px}
+.compact #sheet.operation #derived {position:relative;border:0;padding:0 0 70px}
 .compact #sheet.operation #inspector {
   margin-top:-32px;padding-top:16px;
   clip-path:inset(calc(16px * var(--reveal)) 0 0)
@@ -474,18 +479,34 @@ body:has(#operations:not([hidden])) .brand {font-size:var(--op-lg);font-weight:5
 .compact #sheet.operation #sheetHandle:focus-visible {outline:none}
 .compact #sheet.operation #sheetHandle:focus-visible::before {outline:2px solid var(--accent);outline-offset:3px}
 .compact #sheet.operation #structureName {
-  --closed:calc(1 - var(--reveal));
-  position:relative;left:calc(50% * var(--closed));
-  translate:calc(-50% * var(--closed)) calc((7.2px - var(--handle)/2) * var(--closed));
-  font-size:calc(var(--op-sm) + .5625rem * var(--reveal));
+  translate:0 calc((5.7px - var(--handle)/2) * var(--closed));
+  font-size:calc(var(--summary-size) * var(--closed) + 1.375rem * var(--reveal));
   line-height:1.7875rem;letter-spacing:calc(-.055rem * var(--reveal));
   color:color-mix(in srgb,var(--text) calc(100% * var(--reveal)),var(--mid));
   white-space:nowrap
 }
 .compact #sheet.operation #classLink {opacity:clamp(0,2 * var(--reveal) - 1,1)}
-.compact #sheet.operation #meaning {margin-top:3px;line-height:1.3}
-/* Leave additional room below the passing expression in short previews. */
-.compact #sheet.operation .formulaRow {padding-bottom:20px}
+.compact #sheet.operation #meaning {
+  margin-top:3px;line-height:1.3;opacity:clamp(0,6 * var(--reveal) - 5,1)
+}
+.compact #sheet.operation .formulaRow {
+  position:absolute;left:0;right:0;padding-bottom:20px;
+  top:calc((100% - 70px) * var(--reveal) - (1px + var(--handle)/2) * var(--closed))
+}
+.compact #sheet.operation #formula {
+  --formula-ink:color-mix(in srgb,var(--text) calc(100% * var(--reveal)),var(--muted));
+  --orbit-height:calc((.65 + .35 * var(--reveal)) * 1em);
+  color:var(--formula-ink);
+  font-size:calc(var(--summary-size) + (1.125rem - var(--summary-size)) * var(--arrive));
+  left:calc((var(--arrow-x) - 10.5ch) * (1 - var(--arrive)))
+}
+.compact #sheet.operation #copyFormula {
+  opacity:clamp(0,8 * var(--reveal) - 7,1);
+  translate:calc((var(--arrow-x) - 7rem) * (1 - var(--arrive))) 0
+}
+@container (max-width:290px) {
+  .compact #sheet.operation #derived {--summary-size:var(--op-xs)}
+}
 .compact[data-sheet=preview] #sheet {--opening:var(--preview-stop)}
 .compact[data-sheet=preview] #sheet:not(.dragging) #inspector {
   flex:none;height:calc(var(--preview) - var(--handle) + 32px);overflow:clip;padding-bottom:0

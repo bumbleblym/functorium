@@ -977,7 +977,8 @@ def check_title(browser,url):
           const name=box('#structureName'),sheet=box('#sheet'),css=getComputedStyle($('#structureName'))
           return [parseFloat(css.fontSize),name.left,name.top-sheet.top,innerHeight-sheet.top,
                   box('#meaning').top-sheet.top,+getComputedStyle($('#sheetHandle span')).opacity,
-                  box('#drawing').toJSON()]
+                  box('#drawing').toJSON(),box('#formulaArrow').x,
+                  box('#formulaArrow').y-sheet.y,parseFloat(getComputedStyle($('#formula')).fontSize)]
         }""")
     first=sample()
     travel=page.evaluate("innerHeight-document.querySelector('#space').getBoundingClientRect().bottom")-first[3]
@@ -989,8 +990,9 @@ def check_title(browser,url):
     for dy in (24,65,113,65,24):
         page.mouse.move(x,y-dy)
         s=sample()
-        assert abs(s[0]-13-9*dy/travel)<.2 and 14<s[1]<first[1] and first[2]<s[2]<28,s
-        assert abs(s[4]-first[4])<.2 and s[5:]==first[5:],s
+        assert abs(s[0]-13-9*dy/travel)<.2 and abs(s[1]-first[1])<.2 and first[2]<s[2]<28,s
+        assert abs(s[4]-first[4])<.2 and s[5:7]==first[5:7],s
+        assert s[7]<=first[7]+.2 and s[8]>first[8] and 13<=s[9]<18,s
     page.mouse.move(x,y)
     page.mouse.up()
     page.keyboard.press('Escape')
@@ -1007,16 +1009,19 @@ def check_title(browser,url):
         }""",button)
         s=sample()
         t=(s[3]-first[3])/travel
-        assert 0<t<1 and abs(s[0]-13-9*t)<.3 and abs(s[4]-first[4])<.2 and s[5:]==first[5:],s
+        assert 0<t<1 and abs(s[0]-13-9*t)<.3 and abs(s[4]-first[4])<.2 and s[5:7]==first[5:7],s
         return s
     opened=midway('sheetHandle')
     closed=midway('sheetClose')
     assert first[0]<closed[0]<opened[0]<22,(closed,opened)
+    assert first[8]<closed[8]<opened[8] and first[7]>=closed[7]>opened[7],(closed,opened)
     page.evaluate("document.getAnimations().forEach(a=>a.finish())")
     assert abs(sample()[0]-13)<.01
     handle.press('Enter')
     page.evaluate("Promise.all(document.getAnimations().map(a=>a.finished))")
     assert abs(sample()[0]-22)<.01 and page.get_by_role('heading',name='Apply',exact=True).count()==1
+    assert handle.get_attribute('aria-describedby') is None
+    assert page.locator('#formula').aria_snapshot().count('F a × F b → F (a × b)')==1
     assert page.locator('#structureName').evaluate("""el=>{
       const selection=getSelection()
       selection.selectAllChildren(el)
@@ -1758,7 +1763,7 @@ def check_slide(page):
 
 def check_coordinates(browser, url):
     """Visit all 16 states with single-bit moves, in both coordinate systems."""
-    for width, height in [(320, 568), (568, 320), (390, 760), (844, 390), (1440, 900)]:
+    for width, height in [(320, 568), (568, 320), (402, 681), (390, 760), (844, 390), (1440, 900)]:
         for projection in ["cube", "nested"]:
             # Fresh documents keep the exhaustive, unpaced matrix below
             # WebKit's history write limit. No mocking of shared routes.
@@ -1821,6 +1826,20 @@ def check_coordinates(browser, url):
                         if ([0,1,2,3].some(n => value(n).toLowerCase()!==expected[n])) return 'selectors '+name.dataset.point
                         if (layout()!==before || $('#operations').dataset.sheet!=='collapsed') return 'shift or sheet '+name.dataset.point
                         if ($('#structureName').textContent!==name.textContent) return 'identity'
+                        if ($('#operations').classList.contains('compact')) {
+                          const [a,b]=all('.tensors .choice').map(box), arrow=box($('#formulaArrow'))
+                          const title=box($('#structureName')), eq=box($('#equation'))
+                          if (Math.abs(arrow.left+arrow.width/2-(a.right+b.left)/2)>1 ||
+                              Math.abs(title.left-box(tensor).left)>1 || title.right+3>eq.left ||
+                              eq.bottom>innerHeight || eq.right>innerWidth || eq.top<box($('#sheet')).top)
+                            return ['handle placement',name.textContent,title,eq,a,b,arrow]
+                          const sign=t=>t==='sum'?'+':'×'
+                          const terms=['F a '+sign(codomain[1])+' F b','F (a '+sign(domain[1])+' b)']
+                          if (mapping[1]==='oplax') terms.reverse()
+                          if ($('#equation').textContent!==terms.join(' → ') ||
+                              $('#sheetHandle').getAttribute('aria-describedby')!=='equation' ||
+                              !$('#inspector').inert) return 'collapsed expression'
+                        }
                         for (const b of all('#projectionPicker button,[data-axis]')) {
                           const caption = b.querySelector('span')
                           const active = b.getAttribute('aria-pressed')==='true'
@@ -1848,7 +1867,7 @@ def check_coordinates(browser, url):
                     assert result == 16, (width, height, projection, chart, theme, result)
             assert not errors, errors
             page.close()
-    print("All 16 operations in both charts, projections and themes at five sizes passed")
+    print("All 16 operations and formulas in both charts, projections and themes at six sizes passed")
 
 
 def run(engine, url, typography_only=False):

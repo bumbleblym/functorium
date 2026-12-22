@@ -68,7 +68,8 @@ export function setupFormula(frames, prefs, reduced) {
     if (terms[0].turn !== turn) {
       terms[0].turn = turn
       for (const [i, p] of orbit(turn).entries()) {
-        terms[i].style.transform = 'translate(' + p.x + 'ch,' + p.y + 'em) scale(' + p.scale + ')'
+        terms[i].style.transform =
+          'translate(' + p.x + 'ch,calc(' + p.y + ' * var(--orbit-height,1em))) scale(' + p.scale + ')'
         terms[i].style.opacity = p.opacity
       }
     }
