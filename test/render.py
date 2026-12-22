@@ -864,7 +864,7 @@ def check_nested_legibility(browser, url):
                     const r=b.getBoundingClientRect()
                     return Math.min(...dots.filter(d=>+d.parentNode.style.zIndex>+b.style.zIndex).map(d=>{
                       const t=d.getBoundingClientRect(), x=t.left+t.width/2, y=t.top+t.height/2
-                      return Math.hypot(Math.max(0,r.left-x,x-r.right),Math.max(0,r.top-y,y-r.bottom))-t.width/2
+                      return Math.hypot(Math.max(0,r.left-x,x-r.right),Math.max(0,r.top-y,y-r.bottom))-d.r.baseVal.value
                     }),100)
                   }
                   return [active.map(b=>[ink(b),gap(b)]), labels.filter(b=>b.dataset.layer==='Product').map(ink),
