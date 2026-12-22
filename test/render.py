@@ -393,6 +393,105 @@ def check_poles(page):
     print("Polar perspective and eversion in both coordinate systems passed")
 
 
+def check_inspection(browser, url):
+    """Camera movement changes projected paths but never the inspected pair."""
+    page = browser.new_page(viewport=dict(width=1440, height=960), has_touch=True,
+                            reduced_motion="reduce")
+    page.goto(url)
+    first = 'id-product.id-product~id-sum.id-product'
+    second = 'dual-product.id-product~id-product.id-product'
+    hit = lambda pair: page.locator(f'.hit[data-edge="{pair}"]')
+    hit(first).wait_for(state='attached')
+    def midpoint(pair):
+        return hit(pair).evaluate("""e=>{
+            const p=e.getPointAtLength(e.getTotalLength()/2).matrixTransform(e.getScreenCTM())
+            return [p.x,p.y]
+        }""")
+    def check(pair, dimension, inspected=True):
+        result = page.evaluate("""([pair,dim,inspected])=>{
+          const all=s=>[...document.querySelectorAll(s)]
+          const ids=(s,k)=>all(s).map(e=>e.dataset[k]).sort().join('~')
+          const wires=all('#geometry .hit'), i=wires.findIndex(e=>e.dataset.edge===pair)
+          const accent=getComputedStyle(document.querySelector('circle.paired')).fill
+          const parts=all('.cubeEdge.inspected')
+          const pressed=inspected ? pair : ''
+          if(!parts.length || parts.some(p=>+p.dataset.wire!==i || getComputedStyle(p).stroke!==accent ||
+              +getComputedStyle(p).opacity===0)) return 'wire '+parts.map(p=>wires[p.dataset.wire].dataset.edge)
+          if(ids('circle.paired','point')!==pair || ids('#vertices .paired','point')!==pair ||
+             all('#vertices .paired').some(e=>getComputedStyle(e).color!==accent)) return 'endpoints'
+          if(ids('#selectors .choice.inspected','dim')!==String(dim)) return 'selector'
+          if(ids('.hit[aria-pressed=true]','edge')!==pressed ||
+             ids('#comparison [data-endpoint]','endpoint')!==pressed ||
+             (new URLSearchParams(location.hash.slice(1)).get('edge')||'')!==pressed) return 'selection'
+        }""", [pair,dimension,inspected])
+        assert result is None, result
+
+    page.mouse.move(*midpoint(first))
+    check(first,0,False)
+    page.mouse.click(*midpoint(first))
+    check(first,0)
+    route = page.url
+    drawing = page.locator('#drawing')
+    pose = drawing.get_attribute('data-pose')
+    x,y = midpoint(second)
+    page.mouse.move(x,y)
+    page.mouse.down()
+    for dx,dy in [(35,10),(130,-55),(-45,60)]:
+        page.mouse.move(x+dx,y+dy,steps=4)
+        check(first,0)
+    page.mouse.up()
+    page.wait_for_function("p=>document.querySelector('#drawing').dataset.pose!==p",arg=pose)
+    page.mouse.wheel(0,-80)
+    page.wait_for_function("+document.querySelector('#drawing').dataset.zoom>1")
+    check(first,0)
+    assert page.url == route
+    page.locator('#cameraReset').click()
+    page.mouse.move(*midpoint(second))
+    check(first,0)
+    page.mouse.click(*midpoint(second))
+    check(second,1)
+    hit(first).press('Enter')
+    check(first,0)
+    page.touchscreen.tap(*midpoint(second))
+    check(second,1)
+    page.locator('#comparison [data-exit]').click()
+    page.mouse.move(*midpoint(first))
+    check(first,0,False)
+    page.mouse.wheel(0,-10)
+    page.wait_for_function("+document.querySelector('#drawing').dataset.zoom>1")
+    assert not page.locator('.cubeEdge.inspected,.choice.inspected,.paired').count()
+
+    # Drive the camera with the browser clock paused between frames. A
+    # pointer on the moving wire cannot start or leave behind a preview.
+    set_motion(page, reduced=False)
+    page.clock.install(time=1000000000)
+    page.clock.pause_at(1000000001)
+    page.locator('#view-inertia').evaluate("""e=>{
+        e.checked=true; e.dispatchEvent(new Event('input',{bubbles:true}))
+    }""")
+    x,y = midpoint(first)
+    page.mouse.move(x,y)
+    page.mouse.down()
+    page.mouse.move(x+35,y-15)
+    page.mouse.up()
+    page.clock.run_for(32)
+    start = drawing.get_attribute('data-pose')
+    page.mouse.move(*midpoint(second))
+    assert not page.locator('.cubeEdge.inspected').count()
+    page.clock.run_for(64)
+    assert drawing.get_attribute('data-pose') != start
+    page.locator('#cameraReset').evaluate('b=>b.click()')
+    page.clock.run_for(300)
+    page.mouse.move(*midpoint(first))
+    assert not page.locator('.cubeEdge.inspected').count()
+    page.clock.run_for(160)
+    assert not page.locator('.cubeEdge.inspected,.choice.inspected,.paired').count()
+    page.mouse.move(*midpoint(second))
+    check(second,1,False)
+    page.close()
+    print("Inspected wire, endpoints, coordinate and route survive camera movement")
+
+
 def check_feedback(browser, url):
     page = browser.new_page(viewport=dict(width=1440, height=960), has_touch=True,
                             reduced_motion="reduce", color_scheme="light")
@@ -1487,6 +1586,7 @@ def run(engine, url, typography_only=False):
         browser.close()
         return
     check_appearance(browser, url)
+    check_inspection(browser, url)
     check_feedback(browser, url)
     check_wires(page, "cube", 12)
     check_compass(page)

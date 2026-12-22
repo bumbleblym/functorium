@@ -523,7 +523,11 @@ evidence for entailment between specifications.
 over projected wires. Hover and click share a nearest-segment calculation
 with an interpolated depth tie-break. Each visible wire has an independent
 keyboard target, including coincident wires. The nested view exposes all
-32 comparisons. The inspector highlights changes
+32 comparisons. An inspected pair owns the highlighted wire, endpoints
+and coordinate until the user chooses another pair or closes the inspector.
+Camera movement clears transient previews. Only a new pointer movement
+or focus can preview a wire after the camera settles.
+The inspector highlights changes
 within each side of an arrow and joins evidence by endpoint membership.
 
 ## Graph projection and rendering

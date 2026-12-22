@@ -241,10 +241,11 @@ export function wireAt(x, y, geometry) {
   return best
 }
 
-export function setupEdges(svg, lines, marks, update, highlight, updateNames, viewport) {
+export function setupEdges(svg, lines, marks, update, highlight, updateNames, viewport, cameraMoving) {
   const panel = $('comparison')
   let state,
     edges,
+    preview,
     geometry = []
   function choose(pair, source) {
     if (!pair) {
@@ -262,8 +263,11 @@ export function setupEdges(svg, lines, marks, update, highlight, updateNames, vi
       panel.querySelector('[data-exit]').focus({ preventScroll: true })
   }
   function emphasize(pair) {
-    pair = pair ?? state?.edge
     if (!state) return
+    // Inspection owns the wire, both endpoints and the changed coordinate
+    // until a new choice is committed. Never queue a hover behind it.
+    preview = state.edge ? null : pair
+    pair = state.edge ?? preview
     for (const [op, { dot, button }] of marks) {
       const paired = !!pair && (pair.a === op || pair.b === op)
       button.classList.toggle('paired', paired)
@@ -282,9 +286,15 @@ export function setupEdges(svg, lines, marks, update, highlight, updateNames, vi
     const hit = document.createElementNS(svg.namespaceURI, 'path')
     hit.classList.add('hit')
     hit.setAttribute('role', 'button')
-    hit.onmouseenter = hit.onmousemove = (e) => emphasize(underPointer(e, i))
+    // Reprojection can generate enter events under a stationary pointer.
+    // Only actual movement can start a preview, never a captured drag.
+    hit.onpointermove = (e) => {
+      if (state.edge || e.buttons || e.pointerType === 'touch' || cameraMoving()) return
+      const pair = underPointer(e, i)
+      if (pair !== preview) emphasize(pair)
+    }
     hit.onfocus = () => emphasize(edges[i].pair)
-    hit.onmouseleave = hit.onblur = () => emphasize(null)
+    hit.onpointerleave = hit.onblur = clearPreview
     hit.onclick = (e) => choose(e.detail ? underPointer(e, i) : edges[i].pair, hit)
     hit.onkeydown = (e) => {
       if (e.key === 'Enter' || e.key === ' ') {
@@ -346,5 +356,8 @@ export function setupEdges(svg, lines, marks, update, highlight, updateNames, vi
       return { u, v, axis, pair, visible }
     })
   }
-  return { show, paint, bind }
+  function clearPreview() {
+    if (preview) emphasize(null)
+  }
+  return { show, paint, bind, clearPreview }
 }

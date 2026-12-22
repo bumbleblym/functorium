@@ -53,6 +53,9 @@ function scheduler(render) {
     cancel(name) {
       jobs.delete(name)
     },
+    get cameraMoving() {
+      return cameraDirty || jobs.has('camera')
+    },
     refresh(defer) {
       if (defer || running) {
         cameraDirty = true
@@ -196,6 +199,7 @@ export function setupOperations(update, icon, highlight, openModal) {
   const frames = scheduler((cameraDirty) => {
     if (cameraDirty) {
       cancelPreview()
+      edgeView.clearPreview()
       camera.orient()
     }
     if (cameraDirty || geometryChanged || slideDirty || !cache) paint()
@@ -290,7 +294,7 @@ export function setupOperations(update, icon, highlight, openModal) {
         // Real movement only. Reprojection under a stationary cursor can
         // generate enter/leave events, and taps synthesize mouse events.
         el.onpointermove = (event) => {
-          if (event.buttons || event.pointerType === 'touch') return
+          if (event.buttons || event.pointerType === 'touch' || frames.cameraMoving) return
           const target = nearest(event, op)
           if (target !== preview) hover(target)
         }
@@ -313,6 +317,7 @@ export function setupOperations(update, icon, highlight, openModal) {
     highlight,
     () => updateNames?.(),
     () => viewport,
+    () => frames.cameraMoving,
   )
   const lights = makeLights(svg, nodes)
   for (const { dot, cutout } of slots) surface().append(dot, cutout)
