@@ -1,3 +1,4 @@
+import { setupDrum } from './drum.js'
 import { setupSheet } from './sheet.js'
 import { setupPreferences, accentOn, canvasBrightness } from './preferences.js'
 import { depthBands, surfaces, paintFaces, layerOpacity, extraDensity } from './surfaces.js'
@@ -8,7 +9,6 @@ import { setupCamera } from './camera.js'
 import { labelPosition, vertexOpacity, edgeClarity, smoothstep } from './labels.js'
 import {
   charts,
-  otherChart,
   vertices,
   projectSpace,
   viewportRadius,
@@ -26,35 +26,6 @@ const arrow = (op, outside, inside) =>
 function equation(op) {
   const symbol = (side) => '<b>' + tensor(side) + '</b>'
   return arrow(op, 'F a ' + symbol(op.codomain) + ' F b', 'F (a ' + symbol(op.domain) + ' b)')
-}
-
-// The first row changes interpretation. The second always holds the
-// tensors. Keep the full variance names available to assistive technology.
-function settings(system, icon) {
-  const categorical = system === 'categorical'
-  function field(axis) {
-    const { label, choices } = charts[system].axes[axis]
-    const buttons = choices.map((choice) => {
-      const text = choice.replace(/variant$/, '<i>variant</i>')
-      return `<button data-axis="${axis}" data-value="${choice}" aria-label="${choice}" title="${choice}">${icon(choice)}<span>${text}</span></button>`
-    })
-    return `<td><div class="choice binary" data-dim="${axis}" role="group" aria-label="${label}">${buttons.join('')}</div></td>`
-  }
-  function columns(a, b) {
-    return `<tr><td></td><th scope="col">${a}</th><th scope="col">${b}</th></tr>`
-  }
-  const tensors = columns('Domain', 'Codomain')
-  const summary = categorical ? ['Variance', 'Direction'] : ['Domain', 'Codomain']
-  const readout = (i) => `<span>${summary[i - 1]} <span data-derived="${i}"></span></span>`
-  return `<div class="drum"><table aria-label="Mapping coordinates">
-    <thead>${categorical ? tensors : columns('Variance', 'Direction')}</thead>
-    <tbody><tr><th scope="row">${categorical ? 'Orientation' : 'Mapping'}</th>${field(1)}${field(2)}</tr></tbody>
-  </table></div>
-  <table class="tensors" aria-label="Tensor coordinates">
-    <thead>${tensors}</thead>
-    <tbody><tr><th scope="row">Tensor</th>${field(0)}${field(3)}</tr></tbody>
-  </table>
-  <div class="readout" aria-live="polite"><div>${readout(1)} · ${readout(2)}</div></div>`
 }
 
 const motionQuery = matchMedia('(prefers-reduced-motion: reduce)')
@@ -120,8 +91,7 @@ export function setupOperations(update, icon, highlight, openModal) {
   const space = $('space')
   const sheet = setupSheet(prefs, reduced)
   function switchTiming() {
-    $('operations')
-      .style.setProperty('--switch', (reduced.matches ? 0 : 195 / prefs.speed) + 'ms')
+    $('operations').style.setProperty('--switch', (reduced.matches ? 0 : 195 / prefs.speed) + 'ms')
   }
   switchTiming()
   let selectionSource
@@ -148,7 +118,7 @@ export function setupOperations(update, icon, highlight, openModal) {
   focusName.setAttribute('aria-hidden', 'true')
   drawing.append(focusName)
   const svg = $('geometry')
-  let point, projection, system, chart, controls, wires
+  let point, projection, system, chart, wires
   const turn = createEversion()
   let lastTurnTime = 0,
     sumShare = 0,
@@ -230,10 +200,12 @@ export function setupOperations(update, icon, highlight, openModal) {
 
   const frames = scheduler((cameraDirty) => {
     if (cameraDirty) camera.orient()
-    if (cameraDirty || geometryChanged || !cache) paint()
+    if (cameraDirty || geometryChanged || drumDirty || !cache) paint()
     else if (layerChanged) paintLayer(cache)
     else lights.draw(cache.projected, route, waveTime, chart, cache.order)
+    drumDirty = false
     if (settling) finish()
+    else if (!animation && !drum.running) drawing.classList.remove('moving')
   })
   const camera = setupCamera(drawing, frames, reduced, prefs)
   let geometryChanged, layerChanged, settling
@@ -347,11 +319,6 @@ export function setupOperations(update, icon, highlight, openModal) {
     update({ point: next, edge: null })
   }
 
-  const systems = [...$('chartPicker').querySelectorAll('button')]
-  for (const button of systems)
-    button.onclick = () => {
-      if (system !== button.dataset.system) update({ system: button.dataset.system })
-    }
   // A hold is a momentary inspection. Never push a route or change the
   // selected vertex. Capture keeps release and cancellation local.
   let holding = false
@@ -409,57 +376,24 @@ export function setupOperations(update, icon, highlight, openModal) {
     )
   }
   const selectors = $('selectors')
-  let faces = []
-  function roll() {
-    if (!faces.length) return
-    const progress = system === 'categorical' ? categoricalShare : 1 - categoricalShare
-    const sign = system === 'categorical' ? 1 : -1
-    for (const { incoming, outgoing } of faces) {
-      if (progress === 1) {
-        outgoing.remove()
-        incoming.style.transform = incoming.style.opacity = ''
-        continue
-      }
-      for (const [element, step] of [
-        [outgoing, -progress],
-        [incoming, 1 - progress],
-      ]) {
-        const angle = (step * sign * Math.PI) / 2
-        // Normalize the projected heights of the two rotating faces
-        // so even their shared mid-frame fits inside one fixed row.
-        const k = 1 / (Math.abs(Math.sin(angle)) + Math.cos(angle))
-        element.style.transform =
-          'translateY(' + 50 * k * Math.sin(angle) + '%) rotateX(' + angle + 'rad) scaleY(' + k + ')'
-        element.style.opacity = Math.cos(angle)
-      }
+  let drumDirty = false,
+    fromDrum = false
+  const drum = setupDrum(selectors, icon, frames, reduced, prefs, (name, blend, running) => {
+    sheet.cancel()
+    categoricalShare = blend
+    drumDirty = true
+    if (system !== name) {
+      fromDrum = true
+      update({ system: name })
+      fromDrum = false
     }
-    if (progress === 1) faces = []
-  }
-
-  // Keep the tensor controls mounted, including their focus and gestures.
-  // An outgoing face is inert and has no control identifiers.
-  function changeRows() {
-    const template = document.createElement('template')
-    template.innerHTML = settings(system, icon)
-    const first = !selectors.firstElementChild
-    if (first) selectors.append(template.content)
-    else {
-      faces = ['.drum', '.readout'].map((selector) => {
-        const container = selectors.querySelector(selector)
-        const outgoing = container.firstElementChild
-        const incoming = template.content.querySelector(selector).firstElementChild
-        outgoing.inert = true
-        outgoing.setAttribute('aria-hidden', 'true')
-        outgoing.querySelectorAll('[data-axis],[data-derived],[data-dim]').forEach((el) => {
-          for (const key of ['axis', 'derived', 'dim', 'value']) delete el.dataset[key]
-        })
-        container.replaceChildren(incoming, outgoing)
-        return { outgoing, incoming }
-      })
+    if (running) drawing.classList.add('moving')
+    if (reduced.matches) {
+      paint()
+      drumDirty = false
+      if (!animation) drawing.classList.remove('moving')
     }
-    selectors.classList.toggle('categorical', system === 'categorical')
-    return first
-  }
+  })
 
   let swipe,
     suppressTap = false
@@ -479,7 +413,7 @@ export function setupOperations(update, icon, highlight, openModal) {
     swipe = null
     if (Math.abs(x) < 36 || Math.abs(x) < 1.5 * Math.abs(y)) return
     suppressTap = true
-    update({ system: otherChart(system) })
+    drum.turn(Math.sign(x))
   })
   selectors.addEventListener(
     'click',
@@ -490,28 +424,20 @@ export function setupOperations(update, icon, highlight, openModal) {
     true,
   )
 
-  function setChart(name) {
-    system = name
-    chart = charts[name]
-    for (const button of systems) button.setAttribute('aria-pressed', button.dataset.system === system)
-    const first = changeRows()
-    controls = [...selectors.querySelectorAll('button[data-axis]')]
-    for (const button of controls) {
-      const axis = Number(button.dataset.axis)
-      if (!first && (axis === 0 || axis === 3)) continue
-      const target = () => (button.getAttribute('aria-pressed') === 'true' ? null : chart.flip(point, axis))
-      button.onclick = () => {
-        if (target()) select(target())
-      }
-      button.onpointerenter = (e) => {
-        if (e.pointerType === 'mouse' && !holding) hover(target())
-      }
-      button.onfocus = () => {
-        if (button.matches(':focus-visible')) hover(target())
-      }
-      button.onpointerleave = button.onblur = () => hover(null)
-      if (axis === 3) bindTensor(button)
+  for (const button of drum.buttons) {
+    const axis = Number(button.dataset.index)
+    const target = () => (button.getAttribute('aria-pressed') === 'true' ? null : chart.flip(point, axis))
+    button.onclick = () => {
+      if (target()) select(target())
     }
+    button.onpointerenter = (e) => {
+      if (e.pointerType === 'mouse' && !holding) hover(target())
+    }
+    button.onfocus = () => {
+      if (button.matches(':focus-visible')) hover(target())
+    }
+    button.onpointerleave = button.onblur = () => hover(null)
+    if (axis === 3) bindTensor(button)
   }
   const modes = [...$('operations').querySelectorAll('[data-projection]')]
   for (const button of modes)
@@ -809,7 +735,7 @@ export function setupOperations(update, icon, highlight, openModal) {
     animation = 0
     route = null
     lights.stop()
-    drawing.classList.remove('moving')
+    if (!drum.running) drawing.classList.remove('moving')
     geometryChanged = layerChanged = false
     sheet.settled()
   }
@@ -826,8 +752,6 @@ export function setupOperations(update, icon, highlight, openModal) {
     const endNested = projection === 'nested' ? 1 : 0
     const endSum = point.codomain.tensor === 'Sum' ? 1 : 0
     const startSum = sumShare
-    const endBlend = system === 'categorical' ? 1 : 0
-    const startBlend = categoricalShare
     const startNested = nested
     const motion = animate && !reduced.matches
     let last = performance.now(),
@@ -847,13 +771,11 @@ export function setupOperations(update, icon, highlight, openModal) {
     const propagation = mobile ? 185 * count : 300 + count * 215
     const duration = Math.max(
       startNested === endNested ? 0 : 300,
-      startBlend === endBlend ? 0 : 520,
       spinning ? turnDuration : 0,
       count ? propagation : mobile ? 185 : 300,
     )
     function tick(time, initial = false) {
       const oldAngle = turn.angle,
-        oldBlend = categoricalShare,
         oldNested = nested,
         oldSum = sumShare
       elapsed += Math.max(0, time - last) * prefs.speed
@@ -865,12 +787,10 @@ export function setupOperations(update, icon, highlight, openModal) {
       const t = Math.min(1, elapsed / duration)
       const progress = t * t * (3 - 2 * t)
       waveTime = t * (count + 0.44) - 0.09
-      categoricalShare = t === 1 ? endBlend : startBlend + (endBlend - startBlend) * progress
       sumShare = spinning ? turn.sum : t === 1 ? endSum : startSum + (endSum - startSum) * progress
       nested = spinning ? 0 : t === 1 ? endNested : startNested + (endNested - startNested) * progress
-      geometryChanged = oldAngle !== turn.angle || oldBlend !== categoricalShare || oldNested !== nested
+      geometryChanged = oldAngle !== turn.angle || oldNested !== nested
       layerChanged = sumShare !== oldSum
-      if (initial || oldBlend !== categoricalShare) roll()
       if (initial) paint()
       // Finish a running eversion before splitting the two layers.
       if (spinning && !turn.running && endNested) return move(true)
@@ -880,10 +800,7 @@ export function setupOperations(update, icon, highlight, openModal) {
       } else if (initial) finish()
       else settling = true
     }
-    if (
-      motion &&
-      (spinning || sumShare !== endSum || nested !== endNested || startBlend !== endBlend || route)
-    ) {
+    if (motion && (spinning || sumShare !== endSum || nested !== endNested || route)) {
       drawing.classList.add('moving')
       tick(last, true)
     } else {
@@ -949,7 +866,7 @@ export function setupOperations(update, icon, highlight, openModal) {
         <dt>View settings</dt><dd>Use the sliders beside Reset to adjust rendering. The background, material and lighting options for Sum affect only the diagram.</dd>
         <dt>Nested cubes</dt><dd>Tap the codomain tensor to switch layers. Hold either option to see both. Select a connecting edge to compare them.</dd>
         <dt>Single cube</dt><dd>Switch the codomain tensor to turn the cube inside out.</dd>
-        <dt>Coordinates</dt><dd>Use the toolbar or swipe across the first selector row to switch systems.</dd>
+        <dt>Coordinates</dt><dd>Turn the first row or use the up and down arrows to change systems.</dd>
         <dt>Rotate</dt><dd>Drag the cube or compass. Select a compass tip to face it.</dd>
         <dt>Zoom</dt><dd>Scroll or pinch over either view.</dd>
         <dt>Details</dt><dd>On small screens, tap or drag the handle for details. Use the arrow keys to adjust the sheet or Escape to dismiss.</dd>
@@ -961,10 +878,12 @@ export function setupOperations(update, icon, highlight, openModal) {
 
   function show(next, animate) {
     cancelHold()
-    if (next.system !== system) {
-      setChart(next.system)
-      if (!point) categoricalShare = system === 'categorical' ? 1 : 0
+    if (!fromDrum && (!animate || next.system !== system)) {
+      drum.reset(next.system)
+      categoricalShare = next.system === 'categorical' ? 1 : 0
     }
+    system = next.system
+    chart = charts[system]
     if (!viewport || !animate) measure()
     const previous = point
     point = next.point
@@ -976,10 +895,7 @@ export function setupOperations(update, icon, highlight, openModal) {
       $('selectors').classList.toggle('nested', projection === 'nested')
       configure(projection)
     }
-    for (const button of controls) {
-      const dim = chart.axes[Number(button.dataset.axis)]
-      button.setAttribute('aria-pressed', dim.value(point) === button.dataset.value)
-    }
+    drum.sync(point)
     for (const button of modes) button.setAttribute('aria-pressed', projection === button.dataset.projection)
     for (const [v, button] of nodes) button.setAttribute('aria-pressed', v === point)
     if (previous !== point) {
@@ -997,20 +913,20 @@ export function setupOperations(update, icon, highlight, openModal) {
         ? `<button class="outline" data-go="${point.relatedClass}" aria-label="Open ${point.relatedClass} in the class graph">${icon('graph')}Haskell class</button>`
         : 'Proposed'
     }
-    for (const field of $('selectors').querySelectorAll('[data-derived]')) {
-      const dim = charts[otherChart(system)].axes[Number(field.dataset.derived)]
-      field.textContent = dim.value(point)
-    }
     hover(null)
     edgeView.show(next, wires)
     sheet.change(next, selectionSource)
     selectionSource = null
-    move(animate, next.edge ? null : previous)
+    if (fromDrum) {
+      route = null
+      lights.stop()
+    } else move(animate, next.edge ? null : previous)
   }
   return {
     show,
     notation,
     leave: () => {
+      drum.reset(system)
       cancelHold()
       sheet.dismiss(false)
     },

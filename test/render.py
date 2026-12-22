@@ -57,7 +57,8 @@ def check_nested(page):
     tensor = lambda name: page.locator(f'#selectors [data-axis="3"][data-value="{name}"]')
     active = page.locator("#vertices .chosen")
     for chart in ["operational", "categorical"]:
-        page.locator(f"[data-system={chart}]").click()
+        if page.locator('.current .dial').get_attribute('data-system') != chart:
+            page.locator('.current .dial').click()
         for layer, expected in [("Sum", "SumApply"), ("Product", "Apply")]:
             tensor(layer).click()
             assert active.count() == 1 and active.text_content() == expected
@@ -112,7 +113,7 @@ def check_sheet(page):
           })""")
         before_name = page.locator("#structureName").text_content()
         row = page.locator("#selectors .drum").bounding_box()
-        system = lambda: page.locator("#chartPicker [aria-pressed=true]").get_attribute("data-system")
+        system = lambda: page.locator("#chartPicker .current .dial").get_attribute("data-system")
         for direction in [1, -1]:
             original = system()
             x, y = row["x"] + row["width"]/2, row["y"]+10

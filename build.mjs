@@ -29,6 +29,7 @@ for (const asset of [
   'study.js',
   'edges.js',
   'operations.js',
+  'drum.js',
   'sheet.js',
   'operations.css',
 ]) {

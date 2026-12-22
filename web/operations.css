@@ -79,17 +79,14 @@ body:has(#operations:not([hidden])) .brand {font-size:var(--op-lg);font-weight:5
 @container(max-width:158px) {.binary i {display:none}}
 .spaceToolbar .binary {flex:none}
 #projectionPicker {width:134px}
-#chartPicker {width:162px}
 #operations .spaceToolbar .binary button {height:36px}
 @container(max-width:575px) {
   #cameraReset span {display:none}
   #operations #cameraReset {font-size:var(--op-lg);padding:0;width:36px;height:36px}
 }
-@container(max-width:430px) {#chartPicker {width:98px}}
 @container(max-width:332px) {
   .spaceToolbar {gap:3px}
   #projectionPicker {width:114px}
-  #chartPicker {width:88px}
   #operations .spaceToolbar .binary {--target:31px;font-size:var(--op-xs)}
   #operations #cameraReset,#operations #viewToggle {width:34px}
 }
@@ -220,21 +217,30 @@ body:has(#operations:not([hidden])) .brand {font-size:var(--op-lg);font-weight:5
   padding:0 var(--gutter) 20px;container-type:inline-size;
   scrollbar-width:thin;scrollbar-color:var(--border) transparent
 }
-#selectors {margin-bottom:10px;--gap:8px;--heading:24px;font-size:var(--op-sm)}
+#selectors {margin-bottom:10px;--gap:8px;--col:78px;--heading:24px;font-size:var(--op-sm)}
 #selectors table {width:100%;table-layout:fixed;border-spacing:0}
 #selectors :is(td,th) {padding:0 0 0 var(--gap)}
-#selectors tr>:first-child {width:78px;padding-left:0;text-align:left}
+#selectors tr>:first-child {width:var(--col);padding-left:0;text-align:left}
 #selectors th {color:var(--muted)}
 #selectors th[scope=col] {height:var(--heading)}
-#selectors .drum,#selectors .readout {position:relative;overflow:clip}
-#selectors .drum {touch-action:pan-y;user-select:none;margin-bottom:var(--gap);overflow-clip-margin:2px}
-#selectors :is(.drum,.readout)>[inert] {position:absolute;inset:0;width:100%;pointer-events:none}
+/* Six tangent planes. Translate the common axis back by the apothem
+   so the front surface is exactly at z = 0 at every stop. */
+.drum {
+  --face:calc(40px + var(--heading));--apothem:calc(.866025404 * var(--face));
+  position:relative;height:var(--face);perspective:900px;overflow:clip;
+  touch-action:pan-y;user-select:none;margin-bottom:var(--gap)
+}
+.rotor {position:absolute;inset:0;transform-style:preserve-3d}
+.facet {position:absolute;inset:0;backface-visibility:hidden;background:var(--panel)}
+.dial {position:absolute;inset:0 auto 0 0;width:var(--col);gap:4px;color:var(--accent)}
+.dial .ic {width:16px;height:16px;stroke-width:1.8}
+.dial:focus-visible {outline-offset:-3px}
 #selectors.categorical .tensors thead {visibility:hidden}
 #selectors .readout {text-align:center;font-size:var(--op-xs);color:var(--muted);margin-top:10px;white-space:nowrap}
 #selectors .choice.inspected {border-color:var(--accent)}
 @container(max-width:355px) {
   #selectors {font-size:var(--op-xs);--gap:5px}
-  #selectors tr>:first-child {width:66px}
+  #selectors {--col:66px}
   #operations .choice {--target:32px}
 }
 #derived {border-top:1px solid var(--border);padding:20px 0 6px}
@@ -383,7 +389,7 @@ body:has(#operations:not([hidden])) .brand {font-size:var(--op-lg);font-weight:5
   #operations.compact {--side:272px;--gutter:7px}
 }
 @media(max-height:360px) {
-  .compact #selectors .choice {padding:1px}
+  .compact #selectors .drum {--face:calc(38px + var(--heading))}
   .compact #selectors {--heading:18px}
   .compact #square {padding-top:0}
 }
@@ -392,7 +398,7 @@ body:has(#operations:not([hidden])) .brand {font-size:var(--op-lg);font-weight:5
   #operations.compact {--handle:38px}
 }
 @container(max-width:300px) {
-  #selectors tr>:first-child {width:52px;overflow:hidden;text-overflow:ellipsis}
+  #selectors {--col:52px}
   #selectors {--gap:3px}
   #operations .choice {--target:29px;--pad:1px}
   .choice button[aria-pressed=true]>span {margin-left:2px}

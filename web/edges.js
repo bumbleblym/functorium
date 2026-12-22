@@ -270,7 +270,7 @@ export function setupEdges(svg, lines, marks, update, highlight, updateNames, vi
       dot.classList.toggle('paired', paired)
     }
     edges.forEach(({ pair: p }, i) => lines[i].toggle('inspected', p === pair))
-    for (const el of $('selectors').querySelectorAll('[data-dim]'))
+    for (const el of $('selectors').querySelectorAll('.current [data-dim],.tensors [data-dim]'))
       el.classList.toggle('inspected', !!pair?.[state.system].includes(+el.dataset.dim))
     updateNames()
   }
@@ -341,7 +341,8 @@ export function setupEdges(svg, lines, marks, update, highlight, updateNames, vi
       if (hit.tabIndex !== (reachable ? 0 : -1) || !hit.hasAttribute('tabindex'))
         hit.setAttribute('tabindex', reachable ? '0' : '-1')
       if (!reachable) return { u, v, axis, pair, visible }
-      hit.setAttribute('d', 'M' + u.px + ',' + u.py + 'L' + v.px + ',' + v.py)
+      const path = 'M' + u.px + ',' + u.py + 'L' + v.px + ',' + v.py
+      if (hit.getAttribute('d') !== path) hit.setAttribute('d', path)
       return { u, v, axis, pair, visible }
     })
   }

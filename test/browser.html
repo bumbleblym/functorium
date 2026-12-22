@@ -146,6 +146,10 @@
       )
     }
     layoutCheck()
+    const switchChart = async (name) => {
+      if ($('.dial[data-system]').dataset.system !== name) click('.current .dial')
+      await settle()
+    }
     const selected = () => $('#vertices [aria-pressed=true]').dataset.point
     const pressed = (axis) => $('#selectors [data-axis="' + axis + '"][aria-pressed=true]').dataset.value
     const labels = () => all('#vertices button:not([hidden])')
@@ -660,18 +664,17 @@
     const checkSelectors = async (names) => {
       await Promise.all(all('.binary').flatMap((group) =>
         group.getAnimations({subtree:true}).map((animation) => animation.finished.catch(() => {}))))
-      const groups = all('#selectors [role=group]')
+      const groups = all('#selectors .current .choice,#selectors .tensors .choice')
       const [left, right, domain, codomain] = groups.map(box)
       const categorical = names[1] === 'Domain orientation'
       const summary = $('#selectors .readout')
       check(
-        all('#selectors th[scope=col]')
+        all('.current th[scope=col],.tensors th[scope=col]')
           .filter((el) => style(el).visibility !== 'hidden')
           .map((el) => el.textContent)
           .join() === (categorical ? 'Domain,Codomain' : 'Variance,Direction,Domain,Codomain') &&
-          all('#selectors th[scope=row]')
-            .map((el) => el.textContent)
-            .join() === (categorical ? 'Orientation,Tensor' : 'Mapping,Tensor'),
+          $('.current .dial').dataset.system === (categorical ? 'categorical' : 'operational') &&
+          $('.tensors th[scope=row]').textContent === 'Tensor',
         'Shared headings for active coordinates',
       )
       check(
@@ -688,14 +691,14 @@
         'Two by two controls and a single derived line',
       )
       check(
-        all('#selectors button').length === 8 &&
-          all('#selectors button').every(
+        all('#selectors [data-axis]').length === 8 &&
+          all('#selectors [data-axis]').every(
             (el) =>
               el.getAttribute('aria-label') === el.dataset.value && el.scrollWidth <= el.clientWidth + 1,
           ),
         'Four binary controls with full names',
       )
-      for (const button of all('.binary button')) {
+      for (const button of all('.spaceToolbar .binary button,#selectors [data-axis]')) {
         const active = button.getAttribute('aria-pressed') === 'true'
         check(button.title === button.getAttribute('aria-label') &&
           box(button.querySelector('svg')).width > 0 &&
@@ -712,14 +715,13 @@
         'Stable field positions',
       )
       check(
-        box($('#chartPicker')).left >= box($('#projectionPicker')).right &&
-          box($('#chartPicker')).right <= box($('.cameraTools')).left + 1 &&
-          box($('#chartPicker')).top === box($('#projectionPicker')).top &&
+        !$('.spaceToolbar #chartPicker') && all('.drum .rotor').length === 1 &&
+          all('.drum .current').length === 1 && !!$('.current .dial svg') &&
           all('.spaceToolbar .segment button').every(
             (b) => b.getAttribute('aria-label') && box(b).height >= 34,
           ) &&
           all('#projectionPicker svg').every((s) => box(s).width > 0),
-        'Adjacent projection and coordinate controls with icons and accessible names',
+        'One coordinate drum and an accessible projection toggle',
       )
       check(
         groups.every((g) => g.scrollWidth <= g.clientWidth + 1),
@@ -819,7 +821,15 @@
     const studyNode = $('#study details')
     const fixedInk = []
     const observeInk = new win.MutationObserver((changes) => fixedInk.push(...changes))
-    click('[data-system=categorical]')
+    click('.current .dial')
+    if ($('#drawing').classList.contains('moving')) {
+      observeInk.observe($('#geometry'), { subtree:true, attributes:true, attributeFilter:['d','points'] })
+      await new Promise((resolve) => win.requestAnimationFrame(resolve))
+      check($('.drum .rotor').style.transform.includes('rotateX') &&
+        style($('.drum .rotor')).transformStyle === 'preserve-3d' &&
+        style($('#selectors .readout')).transform === 'none', 'One shared 3D axis and stationary readout')
+    }
+    await settle()
     check(positions() === beforeSwitch, 'Switch preserves rotated, zoomed corners and signed gizmo endpoints')
     check([...pairs()].filter((id) => originalPairs.has(id)).length === 24, 'Only eight connections change')
     check(
@@ -828,19 +838,6 @@
       'Apply connects to Undivise in Categorical',
     )
     check(studyNode === $('#study details'), 'Chart changes reuse the current inspector')
-    if ($('#drawing').classList.contains('moving')) {
-      observeInk.observe($('#geometry'), {
-        subtree: true,
-        attributes: true,
-        attributeFilter: ['d', 'points'],
-      })
-      await new Promise((resolve) => win.requestAnimationFrame(resolve))
-      check(
-        $('#selectors .drum table').style.transform.includes('rotateX') &&
-          $('#selectors .readout div').style.transform === $('#selectors .drum table').style.transform,
-        'Mapping and readout rotate in sync',
-      )
-    }
     check(
       tensorRow === $('#selectors .tensors') &&
         JSON.stringify(tensorPosition) === JSON.stringify(box(tensorRow).toJSON()),
@@ -855,7 +852,7 @@
     }
     await checkSelectors(['Domain tensor', 'Domain orientation', 'Codomain orientation', 'Codomain tensor'])
     checkGizmo(['Product', 'Sum', 'Domain Id', 'Domain Dual', 'Codomain Id', 'Codomain Dual'])
-    click('[data-system=operational]')
+    await switchChart('operational')
     check(positions() === beforeSwitch, 'Interrupt chart change without exchanging endpoints')
     check(pose() === rotated && Number($('#drawing').dataset.zoom) > 1, 'Camera preserved')
     click('#gizmo button[data-dim="2"][data-sign="-1"]')
@@ -953,7 +950,7 @@
         .sort()
         .join()
     for (const chart of ['categorical', 'operational']) {
-      click('[data-system=' + chart + ']')
+      await switchChart(chart)
       for (const tensor of ['Sum', 'Product']) {
         click('#selectors [data-axis="3"][data-value=' + tensor + ']')
         for (const axis of [0, 1, 2])
@@ -1041,7 +1038,7 @@
     const beforeChart = positions()
     const targetCorner = cubeCorner('Undivise')
     const originalCorner = cubeCorner('Unapply')
-    click('[data-system=categorical]')
+    await switchChart('categorical')
     if (width === 320 || width === 1440) {
       await new Promise((resolve) => setTimeout(resolve, 240))
       check(positions() === beforeChart, 'Stationary cube throughout identity swap')
@@ -1062,7 +1059,7 @@
         win.location.hash.endsWith('system=categorical&projection=cube'),
       'Switch chart',
     )
-    click('[data-system=operational]')
+    await switchChart('operational')
     click('#selectors [data-axis="2"][data-value=Lax]')
     click('#selectors [data-axis="3"][data-value=Sum]')
     const reduced = win.matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -1166,7 +1163,7 @@
       all('#comparison mark').length > 0 && $('#comparison').textContent.includes('Reader r'),
       'Comparison and witnesses',
     )
-    click('[data-system=categorical]')
+    await switchChart('categorical')
     check(
       new URLSearchParams(win.location.hash.slice(1)).get('edge') === edgeId &&
         $('#comparison').textContent.includes('2 coordinates differ') &&

@@ -134,6 +134,9 @@ export function paintFaces(polygons, faces, prefs, sum, nested, light, changed =
     el.style.fill =
       range === 1 ? material : 'color-mix(in srgb,' + material + ' ' + 100 * range + '%,' + canvas + ')'
     el.style.fillOpacity = (prefs.faceOpacity / 100) * p.opacity * layerOpacity(p.emphasis, prefs)
-    if (changed || newlyVisible) el.setAttribute('points', points.map((v) => v.px + ',' + v.py).join(' '))
+    if (changed || newlyVisible) {
+      const coordinates = points.map((v) => v.px + ',' + v.py).join(' ')
+      if (el.getAttribute('points') !== coordinates) el.setAttribute('points', coordinates)
+    }
   })
 }

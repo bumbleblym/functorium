@@ -36,13 +36,12 @@ The graph and comparison views use the graph guide.
 
 [space.js](web/space.js) gives each vertex four signed coordinates.
 The default Operational chart uses variance for Y and direction for Z.
-The inspector presents exactly four fields. The first row switches
-between Mapping (variance and direction) and Orientation (domain and
-codomain). Tensor stays in the second row. The categorical column headings
-apply to both rows. A single muted line reports the two derived properties
-above the chart switch. The four control positions stay fixed. A resize
-observer measures the full variance names with their horizontal padding
-and abbreviates both together when they would overflow.
+The inspector presents four binary controls. Each keeps a fixed width
+as the highlight and label slide between its two icons. Compact fields
+use Co and Contra. The first column of the rotating row selects the chart.
+Operational shows variance and direction. Categorical shows domain and
+codomain orientation. Tensor stays in the second row. The categorical
+headings apply to both rows. One fixed line reports the derived pair.
 The four active groups retain their full accessible names and coordinate
 indices regardless of display order. The table below describes Categorical. In Haskell, `toOperational` computes
 Y by exclusive-or of the two Dual flags and takes Z from the codomain.
@@ -230,12 +229,13 @@ Each exchanging pair follows opposite quadratic arcs, keeping its
 midpoint fixed. Each dot travels at most a quarter of the projected edge
 or 24 CSS pixels off the segment, whichever is smaller. Its name uses the
 same radial rule throughout. Reversing the switch retraces these arcs.
-The active chart determines adjacency, hit paths, pulses and compass
-names immediately. Selection remains attached to the operation ID.
-Swiping the first row triggers the same chart change as the toolbar.
-Its headings, choices and readout turn together on the same clock as
-the markers. The outgoing face is inert. Reversing the chart reuses the
-current angle and the tensor controls stay mounted and stationary.
+[The coordinate drum](web/drum.js) has six alternating faces on one
+horizontal axis. With face height h the apothem is h√3/2. Translate the
+axis back by that distance so the front plane meets the tensor row at
+unit scale. If u counts signed 60° steps, the nearest integer chooses
+the active chart and (1 − cos πu)/2 interpolates the marker positions.
+The compass, adjacency, heading and readout use the active chart.
+The selected operation, camera and tensor controls remain independent.
 A wire crossing creates no new vertex. Picking, comparisons and pulses
 use endpoint identities from the active chart.
 
