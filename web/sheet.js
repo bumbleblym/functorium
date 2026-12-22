@@ -5,6 +5,7 @@ import { expressions } from './formula.js'
 export function setupSheet(prefs, reduced) {
   const $ = (id) => document.getElementById(id)
   const root = $('operations'),
+    space = $('space'),
     sheet = $('sheet'),
     handle = $('sheetHandle'),
     caption = handle.firstElementChild,
@@ -177,7 +178,7 @@ export function setupSheet(prefs, reduced) {
     formula = next.edge ? '' : expressions(next.point).join(' → ')
     if (selected || edgeChanged) inspector.scrollTop = 0
     pending = null
-    if (root.dataset.sheet === 'preview' && source && !next.edge && !edgeChanged) {
+    if (panel.hidden && root.dataset.sheet === 'preview' && source && !next.edge && !edgeChanged) {
       origin = source
     } else if (compact && (selected || edgeChanged || changedView)) {
       dismiss(false)
@@ -199,7 +200,7 @@ export function setupSheet(prefs, reduced) {
     pending = null
   }
   for (const event of ['pointerdown', 'wheel', 'keydown', 'dblclick', 'click'])
-    $('space').addEventListener(event, cancel, true)
+    space.addEventListener(event, cancel, true)
   trigger.onclick = () => {
     if (!panel.hidden) return dismiss()
     cancel()
@@ -208,11 +209,17 @@ export function setupSheet(prefs, reduced) {
     focus(compact ? handle : panel.querySelector('summary'))
   }
   $('sheetClose').onclick = close.onclick = () => dismiss()
+  const inSettings = target => trigger.contains(target) || panel.contains(target)
+  // The camera filters clicks after drags and pinches during capture.
+  // Wait for a tap to bubble before closing settings anywhere on the stage.
+  space.addEventListener('click', (e) => {
+    if (!panel.hidden && !inSettings(e.target)) dismiss(false)
+  })
   document.addEventListener(
     'pointerdown',
     (e) => {
-      if (trigger.contains(e.target) || panel.contains(e.target) || (sheet.contains(e.target) && compact))
-        return
+      if (inSettings(e.target) || (compact && sheet.contains(e.target))) return
+      if (!panel.hidden && space.contains(e.target)) return
       if (root.dataset.sheet === 'preview' && e.target.closest('#vertices button,#skeleton circle[data-point]'))
         return
       if (level || !panel.hidden) dismiss(false)

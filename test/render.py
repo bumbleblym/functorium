@@ -1129,6 +1129,91 @@ def check_adjustments(browser, url):
     print("Single-group preview, live sliders, scrolling, expansion and return passed")
 
 
+def check_settings_camera(browser,url):
+    page = browser.new_page(has_touch=True, reduced_motion='reduce')
+    drawing, panel = page.locator('#drawing'), page.locator('#viewPanel')
+    def state():
+        return panel.evaluate("""panel=>{
+          const $=s=>document.querySelector(s)
+          let opacity=1
+          for(let e=panel;e;e=e.parentElement) opacity*=+getComputedStyle(e).opacity
+          return {hidden:panel.hidden,scroll:panel.scrollTop,opacity,sheet:$('#operations').dataset.sheet,
+                  groups:[...panel.querySelectorAll('details')].map(d=>[d.open,d.className]),
+                  sensitivity:$('#view-sensitivity').value,expanded:$('#viewToggle').ariaExpanded,hash:location.hash}
+        }""")
+    def camera():
+        return drawing.evaluate("async d=>{await new Promise(requestAnimationFrame);return [d.dataset.pose,d.dataset.zoom]}")
+    def centre(selector):
+        return page.locator(selector).first.evaluate("""el=>{
+          const r=el.getBoundingClientRect()
+          return [r.left+r.width/2,r.top+r.height/2]
+        }""")
+    for w,h in [(402,681),(874,402),(1440,900)]:
+        page.set_viewport_size(dict(width=w,height=h))
+        page.goto(url+f'?settings={w}'+('#operations=id-sum.dual-sum&projection=nested&system=categorical'
+                                      if w==402 else ''))
+        page.locator('#vertices .chosen').wait_for()
+        compact = page.locator('#operations.compact').count()
+        page.locator('#viewToggle').tap()
+        if not compact:
+            panel.evaluate("p=>p.querySelectorAll('details').forEach(d=>d.open=true)")
+        else:
+            page.get_by_text('Motion and interaction', exact=True).tap()
+        slider = page.locator('#view-sensitivity')
+        slider.press('ArrowRight')
+        panel.evaluate('p=>p.scrollTop=p.scrollHeight')
+        before = state()
+        assert not before['hidden'] and before['scroll']>0 and before['opacity']==1 and before['expanded']=='true', before
+        r = drawing.bounding_box()
+        empty = (r['x']+16,r['y']+40)
+        for target in [None,'.spaceToolbar','#vertices .chosen','#skeleton circle.selected','#geometry .hit[tabindex="0"]',
+                       '#gizmo button span:first-child']:
+            drawing.press('Home')
+            pose = camera()[0]
+            x,y = centre(target) if target else empty
+            page.mouse.move(x,y)
+            page.mouse.down()
+            assert state()==before, (w,target,'press')
+            page.mouse.move(x+34,y-20,steps=3)
+            assert camera()[0]!=pose and state()==before, (w,target,'drag')
+            page.mouse.up()
+            assert state()==before, (w,target,'release',state())
+        page.mouse.move(*empty)
+        for held in (False,True):
+            zoom = camera()[1]
+            if held:
+                page.mouse.down()
+            page.mouse.wheel(0,-120)
+            page.wait_for_function("z=>document.querySelector('#drawing').dataset.zoom!==z",arg=zoom)
+            if held:
+                page.mouse.up()
+            assert state()==before
+        # A pinch can start on different surfaces. A compatibility click
+        # after the last release must not dismiss settings or activate a dot.
+        zoom = camera()[1]
+        drawing.evaluate("""d=>{
+          const vertex=d.querySelector('circle.selected')
+          const send=(el,type,id,x)=>el.dispatchEvent(new PointerEvent(type,{
+            pointerId:id,pointerType:'touch',bubbles:true,clientX:x,clientY:200}))
+          send(d,'pointerdown',1,40)
+          send(vertex,'pointerdown',2,140)
+          send(vertex,'pointermove',2,190)
+          send(d,'pointerup',1,40)
+          send(vertex,'pointerup',2,190)
+          vertex.dispatchEvent(new MouseEvent('click',{bubbles:true,detail:1}))
+          send(d,'pointerdown',3,80)
+          send(d,'pointercancel',3,80)
+        }""")
+        assert float(camera()[1])>float(zoom) and state()==before
+        page.touchscreen.tap(*empty)
+        panel.wait_for(state='hidden')
+        page.locator('#viewToggle').tap()
+        page.locator('#viewClose').tap()
+        assert panel.is_hidden()
+    page.close()
+    print('Camera gestures, settings continuity and outside taps passed')
+
+
 def check_title(browser,url):
     page=browser.new_page(viewport=dict(width=402,height=681),reduced_motion='no-preference',color_scheme='dark')
     page.goto(url)
@@ -2147,6 +2232,7 @@ def run(engine, url, typography_only=False):
     check_sheet(page)
     check_title(browser, url)
     check_adjustments(browser, url)
+    check_settings_camera(browser, url)
     check_preview(page)
     check_disclosures(browser, url)
     check_formula(page)

@@ -326,6 +326,7 @@ export function setupCamera(drawing, frames, reduced, prefs, charts) {
   }
   function wheel(e) {
     e.preventDefault()
+    if (touches.size) dragged = true
     manipulate(true)
     clearTimeout(wheelEnd)
     wheelEnd = setTimeout(() => { if (!touches.size && !keyHeld) manipulate(false) }, 150)
