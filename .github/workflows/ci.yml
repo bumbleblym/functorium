@@ -10,15 +10,14 @@ permissions:
   contents: read
 
 jobs:
-  check:
-    name: Check (${{ matrix.runner }})
-    runs-on: ${{ matrix.runner }}
+  linux:
+    name: Check (ubuntu-24.04)
+    runs-on: ubuntu-24.04
     timeout-minutes: 45
-    strategy:
-      fail-fast: false
-      matrix:
-        runner: [ubuntu-24.04, ubuntu-24.04-arm, macos-15, macos-15-intel]
-    steps:
+    concurrency:
+      group: ${{ github.workflow }}-${{ github.ref }}-ubuntu-24.04
+      cancel-in-progress: true
+    steps: &checks
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -38,26 +37,68 @@ jobs:
           nix develop --no-update-lock-file -c npm test
           nix develop --no-update-lock-file -c python3 test/serve.py
           git diff --exit-code -- flake.lock
-      - name: Test the desktop and mobile UI in Chrome
-        if: matrix.runner == 'ubuntu-24.04'
-        run: python3 test/browser.py google-chrome
-      - name: Verify rendering and interactions in Chromium, Firefox and WebKit
-        if: matrix.runner == 'ubuntu-24.04'
-        run: |
-          python3 -m venv "$RUNNER_TEMP/browsers"
-          source "$RUNNER_TEMP/browsers/bin/activate"
-          python -m pip install -r test/requirements.txt
-          python -m playwright install --with-deps chromium firefox webkit
-          python -B test/render.py
-      - name: Upload the tested static site
-        if: matrix.runner == 'ubuntu-24.04' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+      - name: Archive the Linux x64 site once for tests and deployment
+        if: runner.os == 'Linux' && runner.arch == 'X64'
         uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:
           path: result/share/functorium
 
+  platforms:
+    name: Check (${{ matrix.runner }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04-arm, macos-15, macos-15-intel]
+    concurrency:
+      group: ${{ github.workflow }}-${{ github.ref }}-${{ matrix.runner }}
+      cancel-in-progress: true
+    steps: *checks
+
+  browser:
+    needs: linux
+    name: Browser (${{ matrix.engine }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      actions: read
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [chrome, chromium, firefox, webkit]
+    concurrency:
+      group: ${{ github.workflow }}-${{ github.ref }}-${{ matrix.engine }}
+      cancel-in-progress: true
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Extract this run's Pages archive
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run download "$GITHUB_RUN_ID" -n github-pages -D "$RUNNER_TEMP/pages"
+          mkdir dist
+          tar -xf "$RUNNER_TEMP/pages/artifact.tar" -C dist
+      - name: Test the desktop and mobile UI in Chrome
+        if: matrix.engine == 'chrome'
+        run: python3 test/browser.py google-chrome
+      - name: Verify rendering and interactions
+        if: matrix.engine != 'chrome'
+        env:
+          ENGINE: ${{ matrix.engine }}
+        run: |
+          python3 -m venv "$RUNNER_TEMP/browsers"
+          source "$RUNNER_TEMP/browsers/bin/activate"
+          python -m pip install -r test/requirements.txt
+          python -m playwright install --with-deps "$ENGINE"
+          python -B test/render.py "$ENGINE"
+
   deploy:
     name: Deploy GitHub Pages
-    needs: check
+    needs: [linux, browser]
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -70,6 +111,7 @@ jobs:
       url: ${{ steps.publish.outputs.page_url }}
     concurrency:
       group: github-pages
+      queue: max
       cancel-in-progress: false
     steps:
       # Slow runners can finish an earlier push after a later one.

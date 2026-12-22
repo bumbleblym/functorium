@@ -1,4 +1,5 @@
 """Playwright regression checks against dist/. See ARCHITECTURE.md."""
+from argparse import ArgumentParser
 from contextlib import contextmanager
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
@@ -377,6 +378,10 @@ def run(engine, url):
 
 
 if __name__ == "__main__":
+    parser = ArgumentParser(description=__doc__)
+    engines = ("firefox", "chromium", "webkit")
+    parser.add_argument("engine", nargs="?", choices=engines)
+    selected = parser.parse_args().engine
     with site() as url, sync_playwright() as pw:
-        for engine in [pw.firefox, pw.chromium, pw.webkit]:
-            run(engine, url)
+        for name in ([selected] if selected else engines):
+            run(getattr(pw, name), url)

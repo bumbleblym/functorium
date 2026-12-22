@@ -219,8 +219,14 @@ style recalculations and layouts in Chromium at desktop size and at
 390 × 844 with fourfold CPU throttling. Compare identical timelines
 on the same host. These are diagnostics, not CI time thresholds.
 
-The x86-64 Linux CI job runs `python -B test/render.py` against the
-built site before uploading it. To repeat locally, install the test-only
+Linux x64 uploads one Pages archive. Chrome and three parallel Playwright
+jobs extract that archive into a clean `dist/`. Pages waits for Linux x64
+and all four browsers. ARM Linux and both macOS checks run independently.
+Checks supersede older runs per ref and runner or browser. Deployments
+queue separately and check the tip of main just before publishing.
+
+Run `python -B test/render.py` for all engines or append one engine
+name, e.g. `webkit`. Install the test-only
 packages with `python -m pip install -r test/requirements.txt` in a virtual
 environment and run `python -m playwright install chromium firefox webkit`.
 The test hides each wire individually and compares actual pixels in
