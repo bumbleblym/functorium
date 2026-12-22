@@ -485,6 +485,8 @@ body:has(#operations:not([hidden])) .brand {font-size:var(--op-lg);font-weight:5
   /* Use the padding and border for hits, preserving a clear gap
      between neighbours and a minimum 24 by 38px inactive end. */
   #selectors {--gap:2px}
+  /* Keep a 3px caption gutter even with wide system fonts such as DejaVu Sans. */
+  .choice button>span {letter-spacing:-.015em}
   #operations .choice {--target:clamp(22px,50cqi - 27px,30px)}
   .fields .choice {overflow:visible;clip-path:inset(0)}
   #operations .choice button[aria-pressed=false] {
