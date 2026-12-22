@@ -393,6 +393,111 @@ def check_poles(page):
     print("Polar perspective and eversion in both coordinate systems passed")
 
 
+def check_feedback(browser, url):
+    page = browser.new_page(viewport=dict(width=1440, height=960), has_touch=True,
+                            reduced_motion="reduce", color_scheme="light")
+    page.goto(url)
+    page.locator("#vertices .chosen").wait_for()
+    alt, rear = "id-sum.id-product", "id-product.dual-product"
+    def read(point):
+        return page.evaluate("""id=>{
+          const dot=document.querySelector('circle[data-point="'+id+'"]')
+          const name=document.querySelector('#vertices [data-point="'+id+'"]')
+          const d=getComputedStyle(dot), b=getComputedStyle(name)
+          return {r:dot.r.baseVal.value, hit:dot.r.baseVal.value+parseFloat(d.strokeWidth)/2,
+            cut:dot.nextElementSibling.r.baseVal.value, fill:d.fill, color:b.color,
+            ink:+b.opacity, opacity:+d.opacity, position:name.style.transform,
+            selected:document.querySelector('circle.selected').r.baseVal.value,
+            accent:getComputedStyle(document.querySelector('#vertices .chosen')).color}
+        }""", point)
+    def move(selector):
+        b = page.locator(selector).bounding_box()
+        page.mouse.move(b["x"] + b["width"]/2, b["y"] + b["height"]/2)
+    def field(key, value):
+        page.locator("#view-"+key).evaluate("""(e,x)=>{
+          e.value=x; e.dispatchEvent(new Event("input",{bubbles:true}))
+        }""", value)
+    for projection in ["cube", "nested"]:
+        page.locator("[data-projection="+projection+"]").click()
+        for chart in ["operational", "categorical"]:
+            if page.locator("#chartPicker").get_attribute("data-system") != chart:
+                page.locator(".current .dial").click()
+            for style in ["Filled", "Hollow"]:
+                field("vertexStyle", style)
+                for _ in range(2):
+                    page.locator("#theme").click()
+                    rest = read(alt)
+                    assert rest["r"] == 3 and rest["selected"] == 4.25
+                    move('circle[data-point="'+alt+'"]')
+                    over = read(alt)
+                    assert over["r"] == 3.75 and over["selected"] == 4.25, over
+                    assert over["cut"] == (2.5 if style == "Hollow" else 0)
+                    assert over["fill"] != rest["fill"] and over["color"] not in (rest["color"],rest["accent"])
+                    assert over["position"] == rest["position"] and over["hit"] == rest["hit"]
+                    page.mouse.move(1, 1)
+                    move('#vertices [data-point="'+alt+'"]')
+                    assert read(alt) == over, ("label", projection, chart, style)
+                    move('[data-axis="0"][data-value=Sum]')
+                    assert read(alt) == over, ("selector", projection, chart, style)
+                    page.mouse.move(1, 1)
+                    assert read(alt) == rest
+                    original = read(rear)
+                    move('circle[data-point="'+rear+'"]')
+                    assert read(rear)["ink"] == 1 and original["ink"] < 1, (chart, original, read(rear))
+                    page.mouse.move(1, 1)
+    field("radius", 6)
+    page.keyboard.press("Tab")
+    label = page.locator('#vertices [data-point="'+alt+'"]')
+    label.focus()
+    assert read(alt)["r"] == 7.5 and read(alt)["selected"] == 8.5
+    label.press("ArrowLeft")
+    assert read(alt)["r"] == 6
+    page.locator("#cameraReset").click()
+    page.locator('[data-axis="0"][data-value=Product]').press("Tab")
+    assert page.evaluate("document.activeElement.dataset.value") == "Sum"
+    assert read(alt)["r"] == 7.5
+    page.dispatch_event("#drawing", "pointercancel")
+    assert read(alt)["r"] == 6
+    page.locator('[data-axis="0"][data-value=Sum]').tap()
+    assert page.locator('#vertices .active').count() == 0 and read(alt)["r"] == 8.5
+    # Looking down from Sum, the Product selector previews Apply behind
+    # Alt. Even full feedback must respect the end-on occlusion.
+    page.locator('[data-projection=cube]').click()
+    page.locator('#gizmo button[data-dim="0"][data-sign="1"]').press("Enter")
+    move('[data-axis="0"][data-value=Product]')
+    hidden = read("id-product.id-product")
+    assert hidden["r"] == 7.5 and hidden["ink"] == 0 and read(alt)["ink"] == 1, hidden
+    page.close()
+
+    # Sample the shared frame clock at normal and half speed. The native
+    # pointer event is the same for the nested inactive layer and rear dots.
+    page = browser.new_page(viewport=dict(width=1440,height=960), reduced_motion="no-preference")
+    page.clock.install(time=1000000000)
+    page.clock.pause_at(1000000001)
+    page.goto(url)
+    page.clock.run_for(64)
+    for speed in (1, .5):
+        field("speed", speed)
+        rest = read(rear)
+        move('circle[data-point="'+rear+'"]')
+        page.clock.run_for(int(64 / speed))
+        mid = read(rear)
+        page.clock.run_for(int(80 / speed))
+        end = read(rear)
+        assert rest["r"] < mid["r"] < end["r"] == 3.75, (rest,mid,end)
+        assert rest["ink"] < mid["ink"] < end["ink"] == 1
+        assert all(mid[key] not in (rest[key],end[key]) for key in ("color","fill"))
+        assert abs(rest["hit"]-mid["hit"]) < .001 and rest["hit"] == end["hit"]
+        assert rest["position"] == mid["position"] == end["position"]
+        page.mouse.move(2, 2)
+        page.clock.run_for(int(64 / speed))
+        assert rest["r"] < read(rear)["r"] < end["r"]
+        page.clock.run_for(int(80 / speed))
+        assert read(rear) == rest
+    page.close()
+    print("Linked dot, label and selector feedback, keyboard, touch and animation passed")
+
+
 def check_nested(page):
     tensor = lambda name: page.locator(f'#selectors [data-axis="3"][data-value="{name}"]')
     active = page.locator("#vertices .chosen")
@@ -1382,6 +1487,7 @@ def run(engine, url, typography_only=False):
         browser.close()
         return
     check_appearance(browser, url)
+    check_feedback(browser, url)
     check_wires(page, "cube", 12)
     check_compass(page)
     check_tip_targets(page)

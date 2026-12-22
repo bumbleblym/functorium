@@ -341,6 +341,13 @@
         'Plain monospace operation names',
       )
     }
+    const previewed = async (el, expected) => {
+      const until = performance.now() + 1500
+      while (+el.style.getPropertyValue('--feedback') !== expected) {
+        check(performance.now() < until, 'Preview settled ' + expected + ' ' + el.dataset.point)
+        await new Promise(resolve => win.requestAnimationFrame(resolve))
+      }
+    }
     const first = $('#skeleton circle.selected')
     const other = dots().find((dot) => dot !== first)
     const atCentre = (dot, event) => {
@@ -348,14 +355,14 @@
       const clientX = r.left + r.width / 2,
         clientY = r.top + r.height / 2
       const target = doc.elementFromPoint(clientX, clientY)
-      target.dispatchEvent(new MouseEvent(event, { clientX, clientY, detail: 1 }))
+      target.dispatchEvent(new win.PointerEvent(event, { clientX, clientY, pointerType: 'mouse', detail: 1 }))
     }
-    atCentre(other, 'mouseenter')
+    atCentre(other, 'pointermove')
     check(
       other.classList.contains('active') && $('#vertices .active').dataset.point === other.dataset.point,
       'Linked dot and label hover',
     )
-    other.dispatchEvent(new MouseEvent('mouseleave'))
+    other.dispatchEvent(new win.PointerEvent('pointerleave'))
     atCentre(other, 'click')
     check(
       selected() === other.dataset.point &&
@@ -399,9 +406,11 @@
     }
     const concealed = $('#vertices [data-layer="Sum"]')
     concealed.focus({preventScroll:true})
+    await previewed(concealed, 1)
     check(doc.activeElement === concealed && +style(concealed).opacity > 0,
       'Focus can inspect an invisible layer')
     concealed.blur()
+    await previewed(concealed, 0)
     setView('inactive', 20)
     check(style(innerDot).pointerEvents === 'all', 'Opacity restores native hits')
     setView('vertexStyle', 'By codomain')
@@ -532,13 +541,13 @@
     // Some transparent hit areas overlap at phone widths. The centre
     // of every distinct dot must still pick its own operation.
     for (const dot of dots()) {
-      atCentre(dot, 'mousemove')
+      atCentre(dot, 'pointermove')
       check(dot.classList.contains('active'), 'Closest dot on hover ' + dot.dataset.point)
-      dot.dispatchEvent(new MouseEvent('mouseleave'))
+      dot.dispatchEvent(new win.PointerEvent('pointerleave'))
     }
     const inner = $('#skeleton circle[data-point="id-sum.dual-sum"]')
     const alpha = (el) => Number(style(el).opacity)
-    function checkLayers(active) {
+    async function checkLayers(active) {
       const muted = active === 'Sum' ? 'Product' : 'Sum'
       for (const el of [...dots(), ...wires(), ...labels()]) {
         const value = alpha(el)
@@ -570,17 +579,21 @@
           'Stationary preview',
         )
       }
-      atCentre(dot, 'mousemove')
+      atCentre(dot, 'pointermove')
+      await previewed(dot, 1)
       revealed()
-      dot.dispatchEvent(new MouseEvent('mouseleave'))
+      dot.dispatchEvent(new win.PointerEvent('pointerleave'))
+      await previewed(dot, 0)
       check(alpha(name) === 0, 'Restore hidden name')
       name.focus({ preventScroll: true })
+      await previewed(dot, 1)
       revealed()
       checkDepth()
       name.blur()
+      await previewed(dot, 0)
       check(alpha(dot) <= 0.33 && alpha(name) === 0, 'Restore muted dot and hidden name')
     }
-    checkLayers('Product')
+    await checkLayers('Product')
     for (const name of labels()) {
       const b = box(name),
         area = box($('#drawing'))
@@ -603,7 +616,7 @@
         }
       }
       setView('background', 'Tint')
-      checkLayers('Sum')
+      await checkLayers('Sum')
       check(
         labels().every((el, i) => el.style.transform === layerPositions[i]),
         'Stationary layer change',

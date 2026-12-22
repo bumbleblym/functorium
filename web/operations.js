@@ -194,10 +194,17 @@ export function setupOperations(update, icon, highlight, openModal) {
   }
 
   const frames = scheduler((cameraDirty) => {
-    if (cameraDirty) camera.orient()
+    if (cameraDirty) {
+      cancelPreview()
+      camera.orient()
+    }
     if (cameraDirty || geometryChanged || slideDirty || !cache) paint()
     else if (layerChanged) paintLayer(cache)
-    else lights.draw(cache.projected, route, waveTime, chart, cache.order)
+    else {
+      if (feedbackDirty) updateNames?.()
+      lights.draw(cache.projected, route, waveTime, chart, cache.order)
+    }
+    feedbackDirty = false
     slideDirty = false
     if (settling) finish()
     else if (!animation && !picker.running) drawing.classList.remove('moving')
@@ -268,7 +275,7 @@ export function setupOperations(update, icon, highlight, openModal) {
       button.setAttribute('aria-label', button.title)
       dot.dataset.point = op.id
       button.onfocus = () => {
-        hover(op)
+        if (!touch) hover(op)
       }
       let pressed
       for (const el of [dot, button]) {
@@ -280,12 +287,15 @@ export function setupOperations(update, icon, highlight, openModal) {
           select(chosen, marks.get(chosen).button)
           pressed = null
         }
-        el.onmouseenter = el.onmousemove = (event) => {
+        // Real movement only. Reprojection under a stationary cursor can
+        // generate enter/leave events, and taps synthesize mouse events.
+        el.onpointermove = (event) => {
+          if (event.buttons || event.pointerType === 'touch') return
           const target = nearest(event, op)
-          if (!marks.get(target).dot.classList.contains('active')) hover(target)
+          if (target !== preview) hover(target)
         }
+        el.onpointerleave = () => hover(null)
       }
-      dot.onmouseleave = button.onmouseleave = () => hover(null)
       button.onblur = () => {
         hover(null)
       }
@@ -376,6 +386,7 @@ export function setupOperations(update, icon, highlight, openModal) {
     fromSlide = false
   const picker = setupCoordinates(selectors, icon, frames, reduced, prefs, (name, blend, running, replace) => {
     sheet.cancel()
+    cancelPreview()
     categoricalShare = blend
     slideDirty = true
     if (system !== name) {
@@ -399,10 +410,10 @@ export function setupOperations(update, icon, highlight, openModal) {
       if (target()) select(target())
     }
     button.onpointerenter = (e) => {
-      if (e.pointerType === 'mouse' && !holding && !picker.running) hover(target())
+      if (e.pointerType !== 'touch' && !e.buttons && !holding && !picker.running) hover(target())
     }
     button.onfocus = () => {
-      if (button.matches(':focus-visible')) hover(target())
+      if (!touch && button.matches(':focus-visible')) hover(target())
     }
     button.onpointerleave = button.onblur = () => hover(null)
     if (axis === 3) bindTensor(button)
@@ -413,9 +424,53 @@ export function setupOperations(update, icon, highlight, openModal) {
       if (projection !== button.dataset.projection) update({ projection: button.dataset.projection })
     }
 
-  function hover(hovered) {
+  // A reversible 120 ms ramp per affected operation. Only its ink and
+  // radius change. The scheduler reuses the cached occlusion order.
+  const feedback = new Map()
+  let preview = null, feedbackDirty = false, touch = false
+  function advanceFeedback(now) {
+    let moving = false
+    for (const [op, state] of feedback) {
+      const dt = Math.max(0, now - state.time) * prefs.speed / 120
+      state.time = Math.max(now, state.time)
+      const goal = Number(op === preview)
+      state.t = reduced.matches ? goal : Math.min(1, Math.max(0, state.t + (goal ? dt : -dt)))
+      state.amount = smoothstep(0, 1, state.t)
+      if (state.t !== goal) moving = true
+      else if (!goal) feedback.delete(op)
+    }
+    feedbackDirty = true
+    if (moving) frames.queue('feedback', advanceFeedback)
+  }
+  function cancelPreview() {
+    if (preview || feedback.size) hover(null, true)
+  }
+  window.addEventListener('pointerdown', (e) => {
+    touch = e.pointerType === 'touch'
+    if (touch) cancelPreview()
+  }, true)
+  window.addEventListener('keydown', () => { touch = false }, true)
+  window.addEventListener('pointercancel', cancelPreview, true)
+  window.addEventListener('blur', cancelPreview)
+
+  function hover(hovered, reset = false) {
     const target = hovered ?? point
     if (!target) return
+    if (reset) {
+      frames.cancel('feedback')
+      feedback.clear()
+      preview = null
+    } else if (hovered !== preview) {
+      const now = performance.now()
+      if (preview) feedback.get(preview).time = now
+      if (hovered) {
+        const state = feedback.get(hovered) ?? { t: 0, amount: 0 }
+        state.time = now
+        feedback.set(hovered, state)
+      }
+      preview = hovered
+      advanceFeedback(now)
+    }
     for (const [op, { dot, button }] of marks) {
       dot.classList.toggle('active', op === hovered)
       button.classList.toggle('active', op === hovered)
@@ -467,6 +522,33 @@ export function setupOperations(update, icon, highlight, openModal) {
       labelHeight: textSize(samples[0][1]).height,
     }
   }
+  function markerStyle(name, amount, fade) {
+    const { dot, button, cutout, prominent, p, hollow, opacity } = name
+    if (dot.feedback !== amount) {
+      dot.feedback = amount
+      dot.style.setProperty('--feedback', amount)
+      button.style.setProperty('--feedback', amount)
+    }
+    const growth = prefs.radius * amount / 4
+    const radius = prefs.radius + (prominent ? prefs.radius * (5 / 12) * fade : growth)
+    // Subtract the extra diameter from the transparent stroke. Hover
+    // can never enlarge its own pointer target or an adjacent target.
+    if (dot.radius !== radius || dot.hollow !== hollow || dot.prominent !== prominent) {
+      dot.radius = radius
+      dot.hollow = hollow
+      dot.prominent = prominent
+      dot.setAttribute('r', radius)
+      dot.style.strokeWidth = growth && !prominent ? 18 - 2 * growth + 'px' : ''
+      cutout.setAttribute('r', hollow ? Math.max(0.5, radius - 1.25) : 0)
+    }
+    const alpha = opacity + amount * (p.exposed * p.opacity - opacity)
+    if (dot.ink !== alpha || (hollow && cutout.ink !== alpha)) {
+      dot.ink = alpha
+      dot.style.opacity = alpha
+      if (hollow) cutout.ink = cutout.style.opacity = alpha
+    }
+  }
+
   let previousBackdrop
   function backdrop() {
     const light = document.documentElement.classList.contains('light')
@@ -497,7 +579,7 @@ export function setupOperations(update, icon, highlight, openModal) {
     if (binding !== frameBinding) {
       bindSlots(frameBinding)
       edgeView.bind(wires)
-      hover(null)
+      hover(null, true)
     }
     const backdropState = backdrop()
     const options = {
@@ -568,10 +650,15 @@ export function setupOperations(update, icon, highlight, openModal) {
     updateNames = () => {
       let hint = ''
       for (const name of ordered) {
-        const { button, named, ink, clarity } = name
+        const { button, named, ink, clarity, p } = name
+        const amount = feedback.get(p.op)?.amount ?? 0
+        markerStyle(name, amount, fade)
         name.focus = button.matches(':focus-visible')
-        const reveal = button.classList.contains('active') || button.classList.contains('paired') || name.focus
-        name.base = named || name.focus ? (reveal ? 1 : ink) * clarity : 0
+        const paired = button.classList.contains('paired')
+        // Restore available contrast before applying physical occlusion.
+        const rest = named ? ink : 0
+        const weight = named || name.focus ? amount : 0
+        name.base = clarity * (paired && named ? 1 : rest + weight * (p.opacity - rest))
       }
       shadeNames(ordered, fade)
       for (const { button, alpha, focus } of ordered) {
@@ -590,6 +677,7 @@ export function setupOperations(update, icon, highlight, openModal) {
       const { button, dot, cutout } = marks.get(op)
       if (!opacity) {
         dot.style.pointerEvents = 'none'
+        dot.ink = cutout.ink = 0
         dot.style.opacity = cutout.style.opacity = 0
         dot.style.setProperty('--present', 0)
         dot.classList.remove('selected', 'counterpart')
@@ -640,20 +728,12 @@ export function setupOperations(update, icon, highlight, openModal) {
         dot.style.setProperty('--depth', depth / scale)
       }
       if (selected) dot.style.setProperty('--fade', fade)
-      const radius = prefs.radius + (selected || counterpart ? 1.25 * fade : 0)
-      if (dot.radius !== radius) {
-        dot.radius = radius
-        dot.setAttribute('r', radius)
-      }
-      const hollow =
-        prefs.vertexStyle === 'Hollow' ||
+      name.hollow = prefs.vertexStyle === 'Hollow' ||
         (prefs.vertexStyle === 'By codomain' && op.codomain.tensor === 'Sum')
-      if (hollow && opacity) {
+      if (name.hollow && (changed || !dot.hollow)) {
         cutout.setAttribute('cx', px)
         cutout.setAttribute('cy', py)
       }
-      if (hollow || cutout.hasAttribute('r'))
-        cutout.setAttribute('r', hollow ? Math.max(0.5, radius - 1.25) : 0)
       dot.classList.toggle('selected', selected)
     }
     ordered.sort((a, b) => b.depth - a.depth)
@@ -697,11 +777,8 @@ export function setupOperations(update, icon, highlight, openModal) {
       const target = alpha > 0 && p.opacity >= 0.5
       if (target) pickable.push(p)
       dot.style.pointerEvents = target ? 'all' : 'none'
-      dot.style.opacity = alpha
-      if (prefs.vertexStyle !== 'Filled') {
-        cutout.style.fill = canvas
-        cutout.style.opacity = dot.style.opacity
-      }
+      name.opacity = alpha
+      if (name.hollow) cutout.style.fill = canvas
     }
     let hitsChanged = changed
     wires.forEach(({ a, b, axis }, i) => {
@@ -920,7 +997,7 @@ export function setupOperations(update, icon, highlight, openModal) {
         ? `<button class="outline" data-go="${point.relatedClass}" aria-label="Open ${point.relatedClass} in the class graph">${icon('graph')}Haskell class</button>`
         : 'Proposed'
     }
-    hover(null)
+    hover(null, true)
     edgeView.show(next, wires)
     sheet.change(next, selectionSource)
     selectionSource = null
@@ -933,6 +1010,7 @@ export function setupOperations(update, icon, highlight, openModal) {
     show,
     notation,
     leave: () => {
+      cancelPreview()
       picker.reset(system)
       cancelHold()
       sheet.dismiss(false)

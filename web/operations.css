@@ -108,14 +108,15 @@ body:has(#operations:not([hidden])) .brand {font-size:var(--op-lg);font-weight:5
 /* Keep the two semantic control groups in a common stacking context. */
 #skeleton svg {pointer-events:none}
 #skeleton circle[data-point] {
-  fill:color-mix(in srgb,var(--text) calc(82% + 10% * var(--depth)),var(--bg));
+  --rest:color-mix(in srgb,var(--text) calc(82% + 10% * var(--depth)),var(--bg));
+  fill:color-mix(in srgb,var(--preview-ink) calc(100% * var(--feedback,0)),var(--rest));
   stroke:transparent;stroke-width:18px;paint-order:stroke fill;cursor:pointer;
 }
 #skeleton circle.cutout {pointer-events:none;fill:var(--canvas)}
-#skeleton circle.active {fill:color-mix(in srgb,var(--text) 70%,var(--accent))}
+#space #drawing {--preview-ink:color-mix(in srgb,var(--text) 48%,var(--accent))}
 #skeleton circle:is(.selected,.counterpart,.paired) {fill:var(--accent)}
 #drawing.everting #skeleton circle.selected {fill:color-mix(in srgb,var(--accent) calc(100% * var(--fade)),var(--text))}
-#skeleton circle:is(.active,.paired),
+#skeleton circle.paired,
 .cubeEdge:is(.connecting,.inspected,.preview:not([data-layer=bridge])) {opacity:var(--present)!important}
 .cubeEdge {
   fill:none;pointer-events:none;
@@ -152,17 +153,17 @@ body:has(#operations:not([hidden])) .brand {font-size:var(--op-lg);font-weight:5
 #vertices button,.nameMetrics {font:400 var(--op-md)/1.25 var(--mono)}
 .nameMetrics {position:absolute;visibility:hidden;display:grid;width:max-content}
 .nameMetrics span {grid-area:1/1;width:max-content}
-#vertices button {
+#operations #vertices button {
   pointer-events:auto;position:absolute;left:0;top:0;
   opacity:calc(var(--fade) * var(--visibility));
-  color:color-mix(in srgb,var(--accent) calc(var(--power,0) * 100%),var(--text));
+  --rest:color-mix(in srgb,var(--accent) calc(var(--power,0) * 100%),var(--text));
+  color:color-mix(in srgb,var(--preview-ink) calc(100% * var(--feedback,0)),var(--rest));
 }
-#vertices button.unnamed {opacity:0!important;pointer-events:none}
+#operations #vertices button.unnamed {opacity:0!important;pointer-events:none}
 #space[data-labels=Small] :is(#vertices button,.nameMetrics) {font-size:var(--op-xs)}
 #space[data-labels=Large] :is(#vertices button,.nameMetrics) {font-size:var(--op-lg)}
 #vertices button::before {content:"";position:absolute;inset:-5px -3px}
-#vertices button.active {color:color-mix(in srgb,var(--text) 70%,var(--accent))}
-#vertices button:is(.chosen,.paired,.counterpart) {color:var(--accent)}
+#operations #vertices button:is(.chosen,.paired,.counterpart) {color:var(--accent)}
 #selectors.nested [data-axis="3"] {touch-action:none;user-select:none;-webkit-touch-callout:none}
 /* Each control has a text target and a transparent target on its tip. */
 #gizmo {

@@ -202,6 +202,13 @@ state and one keyboard stop. When hit areas overlap, pointer input picks
 the closest visible centre. Tab reaches each operation even when two
 names or dots coincide.
 
+The dot, label and corresponding selector share a reversible 120 ms
+preview on the frame clock. Hover and keyboard focus increase the radius
+to 1.25 times its configured value. Selection uses the full accent and
+17/12 of the base radius. A narrower transparent stroke keeps the hover
+target fixed. Contrast changes before end-on and overlap attenuation,
+so the same projected geometry and depth order apply throughout.
+
 [labels.js](web/labels.js) samples 24 directions around each cube corner.
 Each of the three projected incident rays downweights directions near it.
 The clearance term projects the measured text rectangle onto the normal
