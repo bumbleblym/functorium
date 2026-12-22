@@ -225,7 +225,7 @@ body:has(#operations:not([hidden])) .brand {font-size:var(--op-lg);font-weight:5
 }
 @container (width < 320px) {
   .compact:not(.stacked) #space[data-labels=Medium] :is(#vertices button,.nameMetrics) {
-    font-size:.6875rem;letter-spacing:-.055em
+    letter-spacing:-.06em
   }
 }
 @container (width < 350px) {

@@ -139,7 +139,7 @@ export function viewportRadius(
     // names. Always protect the arms, even with the largest markers.
     const { distance, arm, reach } = compass
     const room = distance - arm - marker
-    const spare = smoothstep(reach, 2.5 * reach, room)
+    const spare = smoothstep(1.25 * reach, 2.5 * reach, room)
     clearance = Math.min(clearance, room - spare * (reach - arm + 3))
   }
   const fit = (radius, text) => {

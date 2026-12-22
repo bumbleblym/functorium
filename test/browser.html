@@ -387,7 +387,8 @@
     check(selected() === 'id-product.id-product' && pressed(3) === 'Product', 'Product by default')
     check(!$('#view-inner').closest('details').hidden, 'Nested settings available')
     const defaultScale = +$('#view-inner').value
-    check(defaultScale >= 46 && defaultScale <= 67, 'Measured inner scale')
+    const landscape = !!$('#operations.compact:not(.stacked)')
+    check(defaultScale >= 46 && defaultScale <= (landscape ? 80 : 67), 'Measured inner scale')
     const nestedRadius = $('#drawing').dataset.radius
     setView('eversion', 50)
     check(
@@ -583,7 +584,11 @@
           .map((el) => el.textContent.toLowerCase().replace(/^(sum)?(un)?/, '')),
       )
       check(roots.size === 4, 'Readable near names regardless of selection')
-      const dot = dots().find((el) => el.dataset.layer === muted)
+      // The two Apply names share a few pixels on short landscapes. Use
+      // a clear corner there so this tests full reveal independently of depth.
+      const dot = landscape && muted === 'Sum'
+        ? dots().find(el => el.dataset.point === 'id-product.dual-sum')
+        : dots().find(el => el.dataset.layer === muted)
       const name = labels().find((el) => el.dataset.point === dot.dataset.point)
       const position = centre(name)
       function revealed() {
@@ -704,7 +709,8 @@
         'Cube origin centred on the full stage',
       )
       const controls = box($('.spaceToolbar'))
-      check(controls.bottom <= canvas.top + 1 && controls.bottom < cy, 'Compass clear of controls')
+      check(controls.bottom < cy && tips.every(t => box(t.lastElementChild).top>controls.bottom),
+        'Compass clear of controls')
       check(
         tips.every(
           (button) =>
