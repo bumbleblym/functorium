@@ -598,6 +598,19 @@ def check_orbit_feedback(browser, url):
     assert active[0]<ink()[0]<1
     page.clock.run_for(128)
     assert ink()==resting
+    # A drag through nested names must not leave native selection ink.
+    for selector in ('#cameraReset','.current .dial','[data-axis="3"][data-value=Sum]',
+                     '[data-projection=nested]'):
+        page.evaluate('s=>document.querySelector(s).click()',selector)
+        page.clock.run_for(512)
+    page.mouse.move(23,170)
+    page.mouse.down()
+    page.mouse.move(80,200)
+    page.clock.run_for(68)
+    page.mouse.move(120,242)
+    page.clock.run_for(150)
+    page.mouse.up()
+    assert page.evaluate("getSelection().toString()")==''
     page.close()
     print('Sustained camera gesture and reversible toolbar and compass contrast passed')
 
