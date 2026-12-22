@@ -8,7 +8,7 @@ import { setupEdges } from './edges.js'
 import { renderStudy, studyFor } from './study.js'
 import { makeLights } from './light.js'
 import { setupCamera } from './camera.js'
-import { vertexOpacity, edgeClarity, innerContrast, smoothstep } from './labels.js'
+import { vertexOpacity, edgeClarity, innerContrast, shadeNames, smoothstep } from './labels.js'
 import {
   charts,
   vertices,
@@ -553,23 +553,28 @@ export function setupOperations(update, icon, highlight, openModal) {
     const { radius, projected, markers, solid, order } = cache
     const chosen = markers.get(point).opacity ? markers.get(point) : markers.get(chart.flip(point, 3))
     const names = (cache.names = new Map())
+    // The drawing and stage share a centre. Relative text bounds stay
+    // independent of toolbars, viewport offsets and the sheet position.
+    const ordered = []
     updateNames = () => {
       let hint = ''
-      for (const name of names.values()) {
-        const { button } = name
-        const focus = button.matches(':focus-visible')
-        const active = button.classList.contains('active')
-        const paired = button.classList.contains('paired')
-        if (focus && !name.clarity) hint = button.textContent
-        name.reveal = active || paired || focus
-        name.enabled = (name.named && (name.ink > 0 || name.reveal)) || focus
+      for (const name of ordered) {
+        const { button, named, ink, clarity } = name
+        name.focus = button.matches(':focus-visible')
+        const reveal = button.classList.contains('active') || button.classList.contains('paired') || name.focus
+        name.base = named || name.focus ? (reveal ? 1 : ink) * clarity : 0
+      }
+      shadeNames(ordered, fade)
+      for (const { button, alpha, focus } of ordered) {
+        if (focus && !alpha) hint = button.textContent
+        button.classList.toggle('unnamed', !alpha)
+        if (button.alpha !== alpha) {
+          button.style.setProperty('--visibility', alpha)
+          button.alpha = alpha
+        }
       }
       if (focusName.textContent !== hint) focusName.textContent = hint
-      for (const { button, p, ink, enabled, clarity, reveal } of names.values()) {
-        const visible = enabled && p.opacity && clarity > 0
-        button.classList.toggle('unnamed', !visible)
-        button.style.setProperty('--visibility', (reveal ? 1 : ink) * clarity)
-      }
+      camera.shade(ordered)
     }
     for (const p of markers.values()) {
       const { op, px, py, depth, opacity, scale } = p
@@ -592,7 +597,12 @@ export function setupOperations(update, icon, highlight, openModal) {
         prefs.labels === 'All' ||
         (prefs.labels === 'Front' && solid.front.has(op)) ||
         (prefs.labels === 'Selected' && (selected || counterpart))
-      names.set(op, { button, dot, cutout, p, z, prominent: selected || counterpart, named, clarity: 1, contrast: 1 })
+      const name = {
+        button, dot, cutout, p, z, prominent: selected || counterpart, named, clarity: 1, contrast: 1,
+        x: x - w / 2, y: y - h / 2, width: p.width, height: p.height, depth,
+      }
+      ordered.push(name)
+      names.set(op, name)
       button.classList.toggle('chosen', selected)
 
       if (changed) {
@@ -637,6 +647,7 @@ export function setupOperations(update, icon, highlight, openModal) {
         cutout.setAttribute('r', hollow ? Math.max(0.5, radius - 1.25) : 0)
       dot.classList.toggle('selected', selected)
     }
+    ordered.sort((a, b) => b.depth - a.depth)
     // Visibility is a property of the physical edge. Changes in focus
     // and selection can emphasize a name but cannot exchange its ends.
     for (const { a, b, axis } of chart.edges) {

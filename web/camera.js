@@ -1,5 +1,5 @@
 import { defaults } from './preferences.js'
-import { atLeast, labelPosition, compassOpacity, compassClarity, smoothstep, textSize } from './labels.js'
+import { atLeast, labelPosition, compassOpacity, compassClarity, smoothstep, textSize, textCover } from './labels.js'
 
 // Unit quaternions in scalar-first order. Right-handed X right, Y up, Z toward the viewer.
 const normalize = (q) => {
@@ -174,7 +174,7 @@ export function setupCamera(drawing, frames, reduced, prefs, charts) {
     }
     return { full: legend(false), short: legend(true) }
   })
-  let layout, sizes, dimensions
+  let layout, sizes, dimensions, cubeNames = []
   function spell() {
     sizes = layout.labels[charts.indexOf(dimensions)]
     tips.forEach(({ label }, i) => {
@@ -183,6 +183,7 @@ export function setupCamera(drawing, frames, reduced, prefs, charts) {
       if (label.textContent !== name) label.textContent = name
     })
     orient()
+    shade(cubeNames)
   }
   function measure() {
     const { width, height } = space.getBoundingClientRect()
@@ -193,6 +194,8 @@ export function setupCamera(drawing, frames, reduced, prefs, charts) {
     camera.size = prefs.compassSize
     for (const name of names.values()) Object.assign(name, textSize(name.span))
     layout = compassLayout(width, height, camera.size, legends, gizmo.dataset.mode === 'Auto')
+    layout.cx = layout.x - width / 2
+    layout.cy = height / 2 - layout.y
     gizmo.style.left = layout.x + 'px'
     gizmo.style.bottom = layout.y + 'px'
     for (const tip of tips) tip.vector = axisVector(tip.i, tip.sign * layout.lengths[tip.i])
@@ -221,17 +224,29 @@ export function setupCamera(drawing, frames, reduced, prefs, charts) {
       label.style.transform = 'translate(' + name.x + 'px,' + name.y + 'px) translate(-50%,-50%)'
       label.style.zIndex = Math.round(1000 + depth * 10)
       Object.assign(item, { x, y, depth, name, width, height, visibility })
+      item.box = { x: layout.cx + name.x, y: layout.cy + name.y, width, height }
       // The invisible tip remains clickable when its name fades. At
       // alignment, leave a ring of the back target around the front one.
       button.classList.toggle('endOn', Math.hypot(x, y) < 5)
       button.classList.toggle('front', z > 0)
     }
+    for (const item of tips) item.ink = compassClarity(item, tips)
+  }
+  function shade(names) {
+    cubeNames = names
+    if (!sizes) return
     for (const item of tips) {
-      const alpha = compassClarity(item, tips)
+      let alpha = item.ink
+      for (const name of names) {
+        if (name.visible) alpha *= 1 - textCover(item.box, name) * name.visible
+      }
+      if (alpha === item.alpha) continue
+      item.alpha = alpha
       item.label.style.setProperty('--visibility', alpha)
       item.label.style.pointerEvents = alpha < 0.05 ? 'none' : ''
     }
   }
+  camera.shade = shade
   camera.measure = measure
   camera.orient = orient
   camera.legend = (next) => {

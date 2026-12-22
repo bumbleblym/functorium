@@ -118,6 +118,35 @@ export function innerContrast(a, b) {
   return 1 - 0.9 * steepness * crowded * (1 - smoothstep(0.75, 1, a.scale))
 }
 
+// Screen-centred text boxes including the glyph halo. A few shared
+// characters are enough to obscure a name, even on a long label.
+export function textCover(a, b) {
+  const dx = (a.width + b.width) / 2 + 1.75 - Math.abs(a.x - b.x)
+  if (dx <= 0) return 0
+  const dy = (a.height + b.height) / 2 + 1.75 - Math.abs(a.y - b.y)
+  if (dy <= 0) return 0
+  return smoothstep(0, Math.min(14, a.width, b.width), dx) *
+    smoothstep(0, 0.62 * Math.min(a.height, b.height), dy)
+}
+
+// Process the front-to-back list once. Only the ink remaining after
+// all nearer names and the eversion fade can obscure another label.
+// A vanishing depth difference gives zero occlusion in either order.
+export function shadeNames(names, fade) {
+  for (let i = 0; i < names.length; i++) {
+    const a = names[i]
+    let alpha = a.base
+    for (let j = 0; alpha && j < i; j++) {
+      const b = names[j]
+      if (!b.visible) continue
+      const cover = textCover(a, b)
+      if (cover) alpha *= 1 - cover * b.visible * smoothstep(0, 0.12, b.depth - a.depth)
+    }
+    a.alpha = alpha
+    a.visible = alpha * fade
+  }
+}
+
 // The two compass tips coincide end-on, so fade their names there.
 export function compassOpacity(distance, depth) {
   return smoothstep(0.04, 0.32, distance) * (0.64 + 0.36 * smoothstep(-0.62, 0.22, depth))

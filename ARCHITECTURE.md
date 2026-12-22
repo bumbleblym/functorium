@@ -225,8 +225,15 @@ perspective cannot expose an aligned rear name. On a small inner cube,
 the farther endpoint also loses contrast on steep edges. A smooth falloff
 uses the depth difference and the edge's horizontal and vertical spans
 in units of text width and line height. This leaves the foreground name
-in place and avoids comparing or moving label boxes. Depth decides which
-end fades, including when the rear operation is selected or focused.
+in place. Depth decides which end fades, including when the rear
+operation is selected or focused.
+
+A single front-to-back pass over the measured boxes handles residual
+overlaps, including nonadjacent corners. Each nearer name contributes
+only its remaining opacity after layer, depth and eversion fades.
+Smooth falloffs in both screen axes and in depth prevent a jump at a
+tie. The compass uses the same screen centre and yields to visible cube
+text. No overlap calculation moves a label or reads layout in a frame.
 A temporary focus readout identifies a concealed keyboard target.
 Selection stays in the inspector. Fading never moves a name. Compass names fade near their centre.
 Both sets of labels paint a 3.5 px stroke in the current stage colour

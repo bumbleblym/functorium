@@ -2,7 +2,7 @@ import { depthBands, edgeDepth, surfaces } from '../dist/surfaces.js'
 import { compassLayout, lens } from '../dist/camera.js'
 import assert from 'node:assert/strict'
 import { align, rotate, interpolate, resetPose, spatial, projectCamera, orbit } from '../dist/camera.js'
-import { fitAnchor, incidentOffset, labelPosition, vertexOpacity, compassOpacity, compassClarity, edgeClarity, innerContrast } from '../dist/labels.js'
+import { fitAnchor, incidentOffset, labelPosition, vertexOpacity, compassOpacity, compassClarity, textCover, shadeNames, edgeClarity, innerContrast } from '../dist/labels.js'
 import {
   projectSpace,
   eversion,
@@ -567,6 +567,33 @@ for (const [dx, dy] of [
     const value = compassClarity(back, [tip(x, 10)])
     assert(value >= last && value-last < 0.01)
     last = value
+  }
+}
+// Visibility propagates from front to back. The third label is not
+// suppressed by an intermediate one that is itself entirely covered.
+{
+  const label = (x, depth, base = 1) => ({ x, y: 0, width: 40, height: 15, depth, base })
+  const names = [label(0, 1), label(24, 0), label(48, -1)]
+  shadeNames(names, 1)
+  assert.deepEqual(names.map(n=>n.visible), [1,0,1])
+  shadeNames(names, 0.5)
+  assert.deepEqual(names.map(n=>n.visible), [0.5,0.25,0.375])
+  names[0].base = 0
+  shadeNames(names, 1)
+  assert.deepEqual(names.map(n=>n.visible), [0,1,0])
+  assert.equal(textCover(names[0], names[2]), 0)
+  let last = 0
+  for(let i=0;i<=5000;i++){
+    const a = label(i/100,1), b = label(0,0)
+    shadeNames([a,b],1)
+    assert(b.visible>=last && b.visible-last<.002 && a.visible===1)
+    last = b.visible
+  }
+  assert.equal(last, 1)
+  for (const depth of [0,1e-6,-1e-6]) {
+    const pair = [label(0,depth), label(0,0)].sort((a,b)=>b.depth-a.depth)
+    shadeNames(pair,1)
+    assert(pair[1].visible>0.999999)
   }
 }
 assert.equal(compassOpacity(0, 1), 0)

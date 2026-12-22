@@ -221,8 +221,17 @@ def check_tip_targets(page):
         button.press("Enter")
         expected = pose()
         drawing.press("Home")
-        page.touchscreen.tap(*centre(button.locator("span:last-child")))
-        assert pose() == expected, ("tap",i,pose(),expected)
+        # Let the new home hit regions reach the compositor before touch
+        # input. A synthesized click may arrive after touchscreen.tap returns.
+        page.evaluate("new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))")
+        label = button.locator("span:last-child")
+        assert label.evaluate("""el=>{
+          const r=el.getBoundingClientRect()
+          return document.elementFromPoint(r.left+r.width/2,r.top+r.height/2)===el
+        }"""), i
+        page.touchscreen.tap(*centre(label))
+        page.wait_for_function("pose=>document.querySelector('#drawing').dataset.pose===pose",
+                               arg=expected,timeout=2500)
         drawing.press("Home")
         page.mouse.click(*centre(button.locator("span:first-child")))
         assert pose() == expected, ("tip",i,pose(),expected)
@@ -625,6 +634,73 @@ def check_breakpoints(page):
         }""")
         assert mode==expected and state()==fixed,(w,h,mode,state())
     print('Sidebar, stacked controls and short-window sheet keep the same selection, orbit and zoom')
+
+
+def check_overlaps(page):
+    page.goto(page.url.split('?')[0].split('#')[0]+'?overlap')
+    set_motion(page, reduced=True)
+    page.locator('#vertices .chosen').wait_for()
+    page.mouse.move(1,1)
+    for w,h in [(402,681),(756,352)]:
+        page.set_viewport_size(dict(width=w,height=h))
+        page.evaluate("new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))")
+        result=page.evaluate(r"""()=>{
+          const $=s=>document.querySelector(s), all=s=>[...document.querySelectorAll(s)]
+          const key=k=>$('#drawing').dispatchEvent(new KeyboardEvent('keydown',{key:k,cancelable:true}))
+          const turn=(i,j)=>{
+            key('Home')
+            for(let n=0;n<j;n++)key('ArrowUp')
+            for(let n=0;n<i;n++)key('ArrowRight')
+          }
+          const opacity=el=>+getComputedStyle(el).opacity
+          const chart=c=>{ if($('#chartPicker').dataset.system!==c) $('.current .dial').click() }
+          const select=(pr,tensor,c)=>{
+            $('[data-projection='+pr+']').click()
+            $('[data-axis="3"][data-value='+tensor+']').click()
+            chart(c)
+          }
+          // Deliberately overlap the actual boxes. A pass must come from
+          // contrast, never from moving a name out of the test region.
+          const check=(i,j,name,other)=>{
+            turn(i,j)
+            const find=text=>all('#vertices button,#gizmo button span:last-child').find(el=>el.textContent===text)
+            const a=find(name), b=find(other)
+            const first=a.getBoundingClientRect(), second=b.getBoundingClientRect()
+            const dx=Math.min(first.right,second.right)-Math.max(first.left,second.left)
+            const dy=Math.min(first.bottom,second.bottom)-Math.max(first.top,second.top)
+            const near=b.closest('#gizmo') || +a.style.zIndex>+b.style.zIndex ? a : b
+            const far=near===a ? b : a
+            if(dx<12 || dy<7 || opacity(near)<.95 || opacity(far)>.08)
+              return [name,other,dx,dy,opacity(near),opacity(far)]
+          }
+          let error
+          if(innerWidth===402){
+            select('nested','Sum','operational')
+            error=check(32,6,'SumUndecide','SumDivise')
+          }else{
+            select('cube','Sum','operational')
+            error=check(20,1,'SumUndecide','SumAlt')
+            select('cube','Sum','categorical')
+            error ||= check(34,5,'SumUndivise','Cod.\nId')
+          }
+          if(error)return error
+          for(const pr of ['nested','cube'])for(const tensor of ['Product','Sum'])
+            for(const c of ['operational','categorical']){
+              select(pr,tensor,c)
+              key('Home')
+              const state=()=>all('#vertices button:not([hidden]),#gizmo button span:last-child')
+                .map(el=>[el.style.transform,opacity(el)])
+              const initial=JSON.stringify(state())
+              for(let n=0;n<35;n++) {
+                key('ArrowRight')
+                if(!state().every(([,a])=>a>=0 && a<=1))return 'invalid alpha'
+              }
+              key('Home')
+              if(initial!==JSON.stringify(state()))return 'history-dependent name'
+            }
+        }""")
+        assert result is None,(w,h,result)
+    print('Nonadjacent names, compass priority and repeatable full turns passed')
 
 
 def check_stage(page):
@@ -1131,6 +1207,7 @@ def run(engine, url):
     check_preview(page)
     check_formula(page)
     check_breakpoints(page)
+    check_overlaps(page)
     check_stage(page)
     check_small_controls(page)
     check_switches(page)
