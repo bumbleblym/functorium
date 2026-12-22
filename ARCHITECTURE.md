@@ -36,8 +36,11 @@ The graph and comparison views use the graph guide.
 
 [space.js](web/space.js) gives each vertex four signed coordinates.
 The default Operational chart uses variance for Y and direction for Z.
-The inspector presents four binary controls. Each keeps a fixed width
-as the highlight and label slide between its two icons. Compact fields
+The four coordinate switches and projection picker share
+[two fixed hit areas](web/toggles.js). An interruptible, critically damped
+spring moves the highlight and wipes between centred captions. The press
+previews a small displacement. Only release inside the original option
+commits a click. Reduced motion snaps to the selected end. Compact fields
 use Co and Contra. The first column of the rotating row selects the chart.
 Operational shows variance and direction. Categorical shows domain and
 codomain orientation. Tensor stays in the second row. The categorical

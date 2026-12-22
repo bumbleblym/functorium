@@ -226,6 +226,53 @@ def check_sheet(page):
     print("Latest selection and camera cancellation passed")
 
 
+def check_switches(page):
+    page.goto(page.url.split("#")[0] + "?switches")
+    page.set_viewport_size({"width": 320, "height": 568})
+    page.emulate_media(reduced_motion="no-preference")
+    page.locator("#vertices .chosen").wait_for()
+    for selector in ["#projectionPicker", ".tensors [data-dim='0']", ".current [data-dim='1']"]:
+        group = page.locator(selector)
+        button = group.locator("button[aria-pressed=false]")
+        name = button.get_attribute("aria-label")
+        box = button.bounding_box()
+        x, y = box["x"] + box["width"]/2, box["y"] + box["height"]/2
+        page.mouse.move(x, y)
+        page.mouse.down()
+        page.wait_for_function("""s => {
+          const p = +document.querySelector(s).style.getPropertyValue('--position')
+          return p > 0 && p < 1
+        }""", arg=selector, timeout=2000)
+        assert button.get_attribute("aria-label") == name
+        page.mouse.move(x + box["width"], y)
+        page.mouse.move(x, y)
+        page.mouse.up()
+        assert button.get_attribute("aria-label") == name
+    # Sample a spring in flight and reverse it before it settles.
+    assert page.evaluate("""async () => {
+      const group = document.querySelector('#projectionPicker')
+      const geometry = () => JSON.stringify([group,...group.querySelectorAll('svg,span')].map(
+        node => node.getBoundingClientRect().toJSON()))
+      const initial = geometry()
+      const toggle = () => group.querySelector('[aria-pressed=false]').click()
+      const position = () => +group.style.getPropertyValue('--position')
+      const frame = () => new Promise(resolve=>requestAnimationFrame(resolve))
+      toggle()
+      for (let i=0; i<30 && position()<.2; i++) await frame()
+      const p = position()
+      if (p<=0 || p>=1 || geometry()!==initial) return false
+      toggle()
+      if (position()!==p) return false
+      for (let i=0;i<90 && position()!==0;i++) {
+        await frame()
+        if (geometry()!==initial) return false
+        if ([...group.querySelectorAll('span')].every(s=>+getComputedStyle(s).opacity>0)) return false
+      }
+      return position()===0 && document.querySelector('#operations').dataset.sheet==='collapsed'
+    }""")
+    print("Switch press cancellation, stationary icons and interrupted caption wipes passed")
+
+
 def check_drum(page):
     page.goto(page.url.split("#")[0] + "?drum")
     page.set_viewport_size({"width": 390, "height": 844})
@@ -317,7 +364,7 @@ def check_coordinates(browser, url):
                       const all = s => [...document.querySelectorAll(s)]
                       const box = el => el.getBoundingClientRect()
                       const value = n => $('#selectors [data-axis="'+n+'"][aria-pressed=true]').dataset.value
-                      const layout = () => JSON.stringify(all('#projectionPicker,.current .choice,.tensors .choice,#drawing,.readout').map(el=> {
+                      const layout = () => JSON.stringify(all('#projectionPicker,.current .choice,.tensors .choice,#drawing,.readout,.binary svg').map(el=> {
                         const b=box(el)
                         return [b.x,b.y,b.width,b.height].map(x=>Math.round(x*100))
                       }))
@@ -344,7 +391,11 @@ def check_coordinates(browser, url):
                           const caption = b.querySelector('span')
                           const active = b.getAttribute('aria-pressed')==='true'
                           if (!b.title || b.title !== b.getAttribute('aria-label') || !b.querySelector('svg')) return 'icon '+b.outerHTML
-                          if ((box(caption).width>0) !== active || (active && caption.scrollWidth>caption.clientWidth+1)) return 'caption '+b.title+' '+box(caption).width+' / '+caption.scrollWidth
+                          if (+getComputedStyle(caption).opacity !== Number(active)) return 'caption '+b.title
+                          const group = b.parentNode, r = box(group)
+                          const [left,right] = [...group.querySelectorAll('svg')].map(box)
+                          if (Math.abs(box(caption).x+box(caption).width/2-r.x-r.width/2)>1 ||
+                              box(caption).x < left.right+1 || box(caption).right > right.x-1) return 'alignment '+b.title+' '+r.width
                         }
                       }
                       if (document.documentElement.scrollHeight > innerHeight+1 || box($('#selectors')).bottom>innerHeight+1) return 'overflow'
@@ -370,6 +421,7 @@ def run(engine, url):
     check_nested(page)
     check_transparent_layers(page)
     check_sheet(page)
+    check_switches(page)
     check_drum(page)
     assert not errors, errors
     page.close()

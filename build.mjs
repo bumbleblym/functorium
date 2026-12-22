@@ -21,6 +21,7 @@ export function buildFrontend() {
     'edges.js',
     'operations.js',
     'drum.js',
+    'toggles.js',
     'sheet.js',
     'operations.css',
   ]) {

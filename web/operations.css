@@ -49,34 +49,39 @@ body:has(#operations:not([hidden])) .brand {font-size:var(--op-lg);font-weight:5
 }
 .spaceToolbar,.opResult {display:flex;align-items:center;justify-content:space-between}
 .spaceToolbar {grid-area:1/1;gap:8px;align-self:start;margin-inline:var(--tool-inset)}
-/* The two flex bases never change. Only the active value gets the
-   spare width. The highlight and both captions use the same clock. */
+/* Two permanent hit areas and one fixed caption centre. Spring progress
+   moves only the highlight edges and complementary text apertures. */
 #operations .binary {
-  --target:36px;--pad:2px;
+  --target:36px;--pad:2px;--position:0;
   position:relative;isolation:isolate;display:flex;gap:0;padding:var(--pad);
-  border:1px solid var(--border);border-radius:6px;container-type:inline-size
+  border:1px solid var(--border);border-radius:6px;container-type:inline-size;user-select:none
 }
 .binary::before {
-  content:"";position:absolute;inset:var(--pad) auto var(--pad) var(--pad);z-index:-1;
-  width:calc(100% - 2 * var(--pad) - var(--target));border-radius:4px;background:var(--tint);
-  transition:transform var(--switch) ease-in-out
+  --travel:var(--target);--stretch:calc(12px * var(--position) * (1 - var(--position)));
+  content:"";position:absolute;inset:var(--pad);z-index:-1;background:var(--tint);
+  clip-path:inset(0 calc(var(--travel) * (1 - var(--position)) - var(--stretch))
+    0 calc(var(--travel) * var(--position) - var(--stretch)) round 4px)
 }
-.binary:has(>button:last-child[aria-pressed=true])::before {transform:translateX(var(--target))}
 #operations .binary button {
-  flex:0 0 var(--target);gap:0;min-width:0;padding:0;border-radius:4px;
-  color:var(--mid);height:34px;background:transparent;
-  transition:flex-grow var(--switch) ease-in-out
+  flex:1 1 0;min-width:0;gap:0;padding:0;border-radius:4px;filter:none;
+  color:var(--mid);height:34px;background:transparent;outline-offset:-1px
 }
-#operations .binary button[aria-pressed=true] {flex-grow:1;color:var(--accent)}
-#operations .binary button:is(:hover,:focus-visible) {color:var(--accent);background:var(--hover)}
-.binary .ic {width:16px;height:16px;flex:none;stroke-width:1.8}
+#operations .binary button:is([aria-pressed=true],:hover,:focus-visible) {color:var(--accent)}
+.binary .ic,.binary button>span {position:absolute;top:50%;transform:translate(-50%,-50%);pointer-events:none}
+.binary .ic {width:16px;height:16px;stroke-width:1.8;left:calc(var(--pad) + var(--target) / 2)}
+.binary button:last-child .ic {left:calc(100% - var(--pad) - var(--target) / 2)}
 .binary button>span {
-  overflow:hidden;max-width:0;opacity:0;
-  transition:max-width var(--switch) ease-in-out,margin var(--switch) ease-in-out,opacity var(--switch)
+  color:var(--accent);left:50%;width:max-content;
+  --cover:clamp(0,calc((var(--position) - .1) * 2.5),1);
+  opacity:clamp(0,calc(10 * (1 - var(--cover))),1);
+  clip-path:inset(0 0 0 calc(100% * var(--cover)))
 }
-.binary button[aria-pressed=true]>span {opacity:1;max-width:110px;margin-left:5px}
+.binary button:last-child>span {
+  --cover:clamp(0,calc((.9 - var(--position)) * 2.5),1);
+  clip-path:inset(0 calc(100% * var(--cover)) 0 0)
+}
 .binary i {font-style:normal}
-@container(max-width:158px) {.binary i {display:none}}
+@container(max-width:153px) {.binary i {display:none}}
 .spaceToolbar .binary {flex:none}
 #projectionPicker {width:134px}
 #operations .spaceToolbar .binary button {height:36px}
@@ -406,8 +411,8 @@ body:has(#operations:not([hidden])) .brand {font-size:var(--op-lg);font-weight:5
 @container(max-width:300px) {
   #selectors {--col:52px}
   #selectors {--gap:3px}
-  #operations .choice {--target:29px;--pad:1px}
-  .choice button[aria-pressed=true]>span {margin-left:2px}
+  #operations .choice {--target:25px;--pad:1px}
+  .choice::before {--travel:21px}
 }
 @media (max-width:350px) {
   .top {padding-left:6px;padding-right:6px;gap:1px}

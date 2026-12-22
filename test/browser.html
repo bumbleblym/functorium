@@ -678,8 +678,11 @@
     let firstLayout
     const readouts = () => all('#selectors [data-derived]').map((el) => el.textContent)
     const checkSelectors = async (names) => {
-      await Promise.all(all('.binary').flatMap((group) =>
-        group.getAnimations({subtree:true}).map((animation) => animation.finished.catch(() => {}))))
+      for (let i = 0; i < 90; ++i) {
+        if (all('.binary').every(group => +group.style.getPropertyValue('--position') ===
+          Number(group.lastElementChild.getAttribute('aria-pressed') === 'true'))) break
+        await new Promise(resolve => win.requestAnimationFrame(resolve))
+      }
       const groups = all('#selectors .current .choice,#selectors .tensors .choice')
       const [left, right, domain, codomain] = groups.map(box)
       const categorical = names[1] === 'Domain orientation'
@@ -718,7 +721,7 @@
         const active = button.getAttribute('aria-pressed') === 'true'
         check(button.title === button.getAttribute('aria-label') &&
           box(button.querySelector('svg')).width > 0 &&
-          (box(button.querySelector('span')).width > 0) === active,
+          (+style(button.querySelector('span')).opacity === Number(active)),
           'Icon and active caption for ' + button.title)
       }
       for (const step of [-1, 1]) {

@@ -1,3 +1,4 @@
+import { setupToggles } from './toggles.js'
 import { setupDrum } from './drum.js'
 import { setupSheet } from './sheet.js'
 import { setupPreferences, accentOn, canvasBrightness } from './preferences.js'
@@ -71,7 +72,7 @@ function scheduler(render) {
 export function setupOperations(update, icon, highlight, openModal) {
   const { prefs, configure } = setupPreferences(() => {
     sheet.motion()
-    switchTiming()
+    syncToggles()
     const modeChanged = $('gizmo').dataset.mode !== prefs.compass
     if (modeChanged || space.dataset.labels !== prefs.labelSize) measure()
     if (modeChanged || camera.size !== prefs.compassSize) camera.measure()
@@ -90,10 +91,6 @@ export function setupOperations(update, icon, highlight, openModal) {
   }
   const space = $('space')
   const sheet = setupSheet(prefs, reduced)
-  function switchTiming() {
-    $('operations').style.setProperty('--switch', (reduced.matches ? 0 : 195 / prefs.speed) + 'ms')
-  }
-  switchTiming()
   let selectionSource
   new MutationObserver(() => {
     paintStyle()
@@ -399,6 +396,7 @@ export function setupOperations(update, icon, highlight, openModal) {
     }
   })
 
+  const syncToggles = setupToggles($('operations'), frames, reduced, prefs)
   for (const button of drum.buttons) {
     const axis = Number(button.dataset.index)
     const target = () => (button.getAttribute('aria-pressed') === 'true' ? null : chart.flip(point, axis))
@@ -813,7 +811,7 @@ export function setupOperations(update, icon, highlight, openModal) {
   })
   motionQuery.addEventListener('change', () => {
     sheet.motion()
-    switchTiming()
+    syncToggles()
     if (point && reduced.matches) move(false)
   })
   const notation = () =>
@@ -884,6 +882,7 @@ export function setupOperations(update, icon, highlight, openModal) {
     }
     drum.sync(point)
     for (const button of modes) button.setAttribute('aria-pressed', projection === button.dataset.projection)
+    syncToggles(animate)
     for (const [v, button] of nodes) button.setAttribute('aria-pressed', v === point)
     if (previous !== point) {
       $('meaning').textContent = studyFor(point).interpretation

@@ -64,6 +64,9 @@ export function setupDrum(root, icon, frames, reduced, prefs, change) {
       for (const field of face.querySelectorAll('.choice')) field.inert = !active
       const dial = face.querySelector('.dial')
       const step = wrap(faces.indexOf(face) - index)
+      // WebKit can paint composited descendants through a hidden backface.
+      // Cull the three planes entirely outside the aperture.
+      face.hidden = step > 2 && step < 6
       dial.dataset.step = step === 7 ? -1 : step
       dial.tabIndex = active ? 0 : -1
       if (active) dial.dataset.system = system
