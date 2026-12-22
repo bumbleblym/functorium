@@ -51,6 +51,11 @@ body:has(#operations:not([hidden])) .brand {font-size:var(--op-lg);font-weight:5
 }
 .spaceToolbar,.opResult {display:flex;align-items:center;justify-content:space-between}
 .spaceToolbar {grid-area:1/1;gap:8px;align-self:start;margin-inline:var(--tool-inset)}
+.compact #space {--tool-inset:var(--gutter)}
+#cameraReset.home:not(:focus-visible) {opacity:.65}
+@media(hover:hover) {
+  #cameraReset.home:hover {opacity:1}
+}
 /* The inactive button occupies the icon end of the track. The selected
    button covers the remaining highlight. Neither changes size per frame. */
 #operations .binary {

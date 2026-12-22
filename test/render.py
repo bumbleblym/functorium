@@ -1504,6 +1504,12 @@ def check_stage(page):
           const stage = box(document.querySelector('#space'))
           const canvas = box(document.querySelector('#drawing'))
           const error = message => ({error:message})
+          if (document.querySelector('#operations.stacked')) {
+            const toolbar=box(document.querySelector('.spaceToolbar'))
+            const controls=box(document.querySelector('#selectors'))
+            if (Math.abs(toolbar.left-controls.left)>.2 || Math.abs(toolbar.right-controls.right)>.2)
+              return error('toolbar gutters')
+          }
           if (header.some((r,i)=>r.left<(i?header[i-1].right:0) || r.right>innerWidth+.1 ||
               Math.abs(r.top+r.bottom-top.top-top.bottom)>1.1)) return error('header overlap')
           if (nav.length!==3 || nav.some(b=>!b.textContent.trim() ||
@@ -1524,6 +1530,13 @@ def check_stage(page):
         if w not in [320,402,756,1920] or h in [699,700]:
             continue
         drawing=page.locator('#drawing')
+        reset=page.locator('#cameraReset')
+        assert reset.locator('svg').count()==1 and reset.text_content()=='Reset'
+        page.mouse.move(0,0)
+        assert reset.evaluate("b=>b.classList.contains('home') && +getComputedStyle(b).opacity<1")
+        drawing.press('+')
+        assert reset.evaluate("b=>!b.classList.contains('home') && +getComputedStyle(b).opacity===1")
+        drawing.press('0')
         before=drawing.get_attribute('data-pose')
         radius=drawing.get_attribute('data-radius')
         for y in [info['top'],info['top']+18,info['bottom']]:
@@ -1535,7 +1548,9 @@ def check_stage(page):
             page.evaluate("new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))")
             assert drawing.get_attribute('data-pose')!=before,(w,h,x,y)
             assert drawing.get_attribute('data-radius')==radius
-            page.locator('#cameraReset').click()
+            assert reset.evaluate("b=>!b.classList.contains('home')")
+            reset.click()
+            assert reset.evaluate("b=>b.classList.contains('home')")
             assert drawing.get_attribute('data-pose')==before
         assert page.locator('#operations').get_attribute('data-sheet')=='collapsed'
     print('Compact navigation, stable browser-chrome resizing and full-stage orbit passed')

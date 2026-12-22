@@ -127,6 +127,7 @@ export function compassLayout(width, height, percent, legends, auto = true) {
 export function setupCamera(drawing, frames, reduced, prefs, charts) {
   const $ = (id) => document.getElementById(id)
   const gizmo = $('gizmo')
+  const resetButton = $('cameraReset')
   const tips = []
   const camera = { pose: resetPose, zoom: 1, tips, pickTip }
   for (let i = 0; i < 3; i++)
@@ -206,6 +207,9 @@ export function setupCamera(drawing, frames, reduced, prefs, charts) {
   function orient() {
     drawing.dataset.zoom = camera.zoom.toFixed(4)
     drawing.dataset.pose = camera.pose.map((n) => n.toFixed(5)).join()
+    // Unit quaternions q and -q describe the same view.
+    const alignment = camera.pose.reduce((dot, v, i) => dot + v * resetPose[i], 0)
+    resetButton.classList.toggle('home', Math.abs(alignment) > 1 - 1e-10 && Math.abs(camera.zoom - 1) < 1e-6)
     if (!sizes) return
     for (const [index, item] of tips.entries()) {
       const { button, shaft, tip, label, i, vector } = item
@@ -297,7 +301,7 @@ export function setupCamera(drawing, frames, reduced, prefs, charts) {
     frames.refresh(defer)
   }
   const reset = () => ease(resetPose, 1)
-  $('cameraReset').onclick = reset
+  resetButton.onclick = reset
 
   // Keep a single reversible envelope for a whole drag or wheel burst.
   // It never touches the drawing or the settings panel in the toolbar.

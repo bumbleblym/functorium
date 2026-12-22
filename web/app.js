@@ -29,8 +29,9 @@ const icons={
  swap:'<path d="m16 3 4 4-4 4" /><path d="M20 7H4" /><path d="m8 21-4-4 4-4" /><path d="M4 17h16" />', // arrow-right-left
 };
 icons.nested=icons.cube+'<g transform="translate(6 6) scale(.5)" stroke-width="3">'+icons.cube+'</g>';
-// Original paths for the mathematical controls, in the same 24-unit grid.
+// Original paths for the Operations controls, in the same 24-unit grid.
 Object.assign(icons,{
+ reset:'<path d="M4 4v6h6M4.4 9.5a8 8 0 1 1 0 5"/>',
  Tensor:'<circle cx="12" cy="12" r="9"/><path d="M5.64 5.64 18.36 18.36M5.64 18.36 18.36 5.64"/>',
  Operational:'<path d="M20 5C19 2 14 2 13 6L9 18C8 21 5 22 3 19M6 10h12"/>',
  Categorical:'<path d="M4 4h15m-3-3 3 3-3 3M20 9v11m-3-3 3 3 3-3M4 8l11 11m-5 0h5v-5"/>',
