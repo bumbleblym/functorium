@@ -20,7 +20,7 @@ def main():
             required = {
                 "revision.txt", "index.html", "licences.html", "app.js", "catalogue.json", "operations.json", "operations.css",
                 "operations.js", "formula.js", "coordinates.js", "toggles.js", "sheet.js", "space.js", "labels.js", "surfaces.js",
-                "camera.js", "preferences.js", "LICENSE", "THIRD_PARTY_NOTICES.txt",
+                "camera.js", "graph.js", "branches.js", "preferences.js", "LICENSE", "THIRD_PARTY_NOTICES.txt",
             }
             assert required.issubset({file.name for file in assets})
             for file in assets:

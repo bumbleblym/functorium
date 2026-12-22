@@ -18,7 +18,7 @@ data Reference = Haddock M.ClassId | McBride | Monoidal | OplaxArticle | Natural
   deriving (Eq, Ord, Show)
 
 referenceId :: Reference -> Text
-referenceId (Haddock c) = T.pack (show c)
+referenceId (Haddock c) = M.conceptName (M.Class c)
 referenceId r = T.pack (show r)
 
 references :: [Reference]

@@ -19,7 +19,7 @@ function moduleUrl(id) {
   const c = concepts[id]
   const mod = c.module.replaceAll('.', '-')
   return (
-    'https://hackage-content.haskell.org/package/' + sourceRoots[c.package] + '/docs/' + mod + '.html#t:' + id
+    'https://hackage-content.haskell.org/package/' + sourceRoots[c.package] + '/docs/' + mod + '.html#t:' + id.split('.').at(-1)
   )
 }
 

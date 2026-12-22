@@ -9,6 +9,7 @@ export function buildFrontend() {
     'mark.svg',
     'app.js',
     'graph.js',
+    'branches.js',
     'data.js',
     'model.js',
     'space.js',

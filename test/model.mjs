@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { branches, branchFrame, functorLayout, nodeH, nodeW } from '../dist/branches.js'
 import { entries, pairings } from '../dist/data.js'
 import {
   pages,
@@ -70,7 +71,7 @@ for (const id of Object.keys(entries)) {
     }
 }
 assert.deepEqual([...read('#hide=base&hide=unknown&hide=comonad').hidden], ['base', 'comonad'])
-assert.equal(ecosystem.length, 34)
+assert.equal(ecosystem.length, 93)
 for (const e of ecosystem) assert.equal(e.kind, 'superclass')
 for (const [id, form] of Object.entries(pairings)) {
   assert.equal(slotOf(form), id)
@@ -84,6 +85,17 @@ for (const [root, ancestors] of [
   ['Decidable', ['Divisible', 'Contravariant']],
   ['Arrow', ['Category']],
   ['Profunctor', []],
+  ['Functor', []],
+  ['Invariant', []],
+  ['Internative', ['Inplus', 'Inplicative', 'Inalt', 'Inply', 'Invariant']],
+  ['ZipWithKey', ['Keyed', 'Key.Zip', 'Functor']],
+  ['RepeatWithIndex', ['ZipWithIndex', 'Repeat', 'SemialignWithIndex', 'Zip', 'FunctorWithIndex',
+                       'Semialign', 'Functor', 'Unzip']],
+  ['WitherableWithIndex', ['TraversableWithIndex', 'FilterableWithIndex', 'Witherable', 'FunctorWithIndex',
+                           'FoldableWithIndex', 'Traversable', 'Filterable', 'Functor', 'Foldable']],
+  ['Adjunction', ['Representable', 'Distributive', 'Functor']],
+  ['Contra.Adjunction', ['Contra.Representable', 'Contravariant']],
+  ['ComonadStore', ['Comonad', 'Functor']],
 ]) {
   const path = prerequisites(root)
   assert.deepEqual(path.slots, new Set([root, ...ancestors]))
@@ -103,5 +115,31 @@ for (const page of pages) {
     assert(entries[slot])
     for (const parent of entries[slot].parents)
       assert(page.slots.includes(parent), slot + ' missing ' + parent)
+  }
+}
+
+const functor = pageById('functor')
+assert.deepEqual(new Set(Object.values(branches).flat()), new Set(functor.slots))
+assert.deepEqual(new Set(functor.slots.map(id => entries[id].pkg)), new Set([
+  'base', 'semigroupoids', 'contravariant', 'invariant', 'functor-combinators', 'semialign',
+  'keys', 'adjunctions', 'witherable', 'comonad', 'distributive', 'indexed-traversable',
+]))
+for (const id of ['Key.Zip', 'Contra.Representable', 'Contra.Adjunction']) {
+  const name = id.split('.')[1]
+  assert.notEqual(entries[id].url, entries[name].url)
+  assert.equal(new URL(entries[id].url).hash, '#t:' + name)
+  assert.equal(read('#page=functor&selected=' + id).selected, id)
+}
+for (const compact of [false, true]) {
+  const graph = functorLayout(compact)
+  for (const group of Object.values(branches)) {
+    for (const [w, h] of [[300, 366], [382, 624], [462, 226], [918, 684]]) {
+      const { x, y, scale } = branchFrame(graph, group, w, h)
+      for (const id of group) {
+        const [u, v] = graph.coords[id]
+        assert((Math.abs(x-u) + nodeW(id)/2) * scale <= w/2, id + ' outside branch width')
+        assert((Math.abs(y-v) + nodeH/2) * scale <= h/2, id + ' outside branch height')
+      }
+    }
   }
 }

@@ -2748,6 +2748,70 @@ def check_catalogue(browser, url):
         page.close()
 
 
+def check_branches(browser, url):
+    """Navigate one plane, retaining independent filter, camera and focus state."""
+    for w, h in [(320, 568), (402, 874), (844, 390), (1440, 900)]:
+        errors = []
+        page = browser.new_page(viewport=dict(width=w, height=h), reduced_motion="reduce",
+                                color_scheme="dark" if w in (320, 1440) else "light")
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        page.set_default_timeout(5000)
+        page.goto(url + "#page=functor")
+        page.locator("#branch").wait_for()
+        page.evaluate("document.fonts.ready")
+        nodes = page.locator("#nodes .node")
+        assert nodes.count() == 60
+        assert page.locator(".node[aria-pressed=true]:not(.offstage)").count() == 1
+        def camera():
+            return page.locator("#plane").evaluate("el => el.style.transform")
+
+        def toolbar():
+            return page.evaluate("""() => {
+              const bounds = [...document.querySelector('.graphBar').children]
+                .filter(el => el.getClientRects().length).map(el => el.getBoundingClientRect())
+              return bounds.every((r,i) => (!i || r.left >= bounds[i-1].right) &&
+                r.right <= document.querySelector('#canvas').getBoundingClientRect().right + 1)
+            }""")
+
+        assert toolbar(), (w, "toolbar")
+        original = camera()
+        page.locator("#libraries").click()
+        page.locator('[data-package="semialign"]').uncheck()
+        page.keyboard.press("Escape")
+        assert toolbar() and original == camera(), (w, "filter")
+        assert page.locator('[data-slot="Zip"]').is_disabled()
+        assert page.locator('[data-slot="Key.Zip"]').is_enabled()
+        page.locator("#branch").click()
+        page.locator('[data-branch="Keys"]').click()
+        assert camera() != original and page.locator("#branchMenu").is_hidden()
+        assert page.locator("#branch").evaluate("el => el === document.activeElement")
+        assert page.locator("#details h1").text_content() == "Applicative"
+        page.locator('[data-slot="Key.Zip"]').click()
+        link = page.locator("#details .crumb a").get_attribute("href")
+        assert "/keys-" in link and link.endswith("Data-Key.html#t:Zip"), link
+        if w <= 780:
+            page.keyboard.press("Escape")
+        page.locator("#fit").click()
+        assert page.locator(".node.offstage").count() == 0
+        overview = camera()
+        page.locator("#searchBtn").click()
+        page.locator("#q").fill("RepeatWithIndex")
+        page.locator("#q").press("Enter")
+        assert page.locator("#details h1").text_content() == "RepeatWithIndex"
+        assert page.locator(".wire.dep").count() == 11
+        assert page.locator('[data-slot="Zip"]').is_enabled()
+        assert camera() == overview, (w, "search moved fitted graph")
+        if w <= 780:
+            page.keyboard.press("Escape")
+        page.locator("#percent").click()
+        assert camera() != overview
+        assert page.locator('[data-slot="RepeatWithIndex"]:not(.offstage)').count() == 1
+        assert nodes.evaluate_all("""nodes => nodes.every(el =>
+          el.scrollWidth <= el.clientWidth + 1 && el.scrollHeight <= el.clientHeight + 1)"""), w
+        assert not errors, errors
+        page.close()
+
+
 def check_cube_wires(page):
     check_wires(page, "cube", 12)
 
@@ -2762,6 +2826,7 @@ def check_nested_wires(page):
 GROUPS = {
     "typography": (check_typography,),
     "catalogue": (check_catalogue,),
+    "branches": (check_branches,),
     "appearance": (check_appearance, check_halos),
     "feedback": (check_inspection, check_orbit_feedback, check_axis_feedback, check_feedback),
     "camera": (check_clearance, check_cube_wires, check_compass, check_tip_targets, check_poles),

@@ -95,6 +95,10 @@
         <button id="page" aria-controls="pageMenu" aria-expanded="false"></button>
         <div id="pageMenu" class="menu" hidden></div>
       </div>
+      <div class="picker" id="branchPicker" hidden>
+        <button id="branch" aria-controls="branchMenu" aria-expanded="false" title="Zoom to a branch"></button>
+        <div id="branchMenu" class="menu" role="group" aria-label="Zoom to a branch" hidden></div>
+      </div>
       <div class="picker" id="libraryPicker">
         <button id="libraries" aria-controls="libraryMenu" aria-expanded="false"></button>
         <div id="libraryMenu" class="menu" role="group" aria-label="Filter libraries" hidden></div>
@@ -106,7 +110,7 @@
     <div class="bottomBar">
       <div class="zoom controls">
         <button data-icon="minus" aria-label="Zoom out" title="Zoom out (−)" id="out"></button>
-        <button id="percent" aria-label="Reset zoom" title="Reset zoom">100%</button>
+        <button id="percent" aria-label="Frame selection" title="Frame selection">100%</button>
         <button data-icon="plus" aria-label="Zoom in" title="Zoom in (+)" id="in"></button>
         <i></i>
         <button data-icon="fit" aria-label="Fit graph" title="Fit graph (0)" id="fit"></button>

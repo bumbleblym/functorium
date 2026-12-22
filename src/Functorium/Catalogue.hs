@@ -5,18 +5,19 @@ module Functorium.Catalogue (catalogue) where
 
 import qualified Data.Map.Strict as Map
 import Functorium.Model
+import qualified Functorium.Functors as Functors
 
 -- | The versioned collection consumed by the web application.
 catalogue :: Catalogue
 catalogue = Catalogue
-  { packages = Map.fromList
+  { packages = Map.fromList $ Functors.versions ++
     [ (Base, "4.22.0.0")
     , (Semigroupoids, "6.0.2")
     , (ComonadPackage, "5.0.9")
     , (ContravariantPackage, "1.5.5")
     , (Profunctors, "5.6.2")
     ]
-  , concepts = Map.fromList
+  , concepts = Map.fromList $ Functors.entries ++
     [ ( Class Functor
       , Typeclass Base "Data.Functor" Documentation
           { operations = ["fmap"]
@@ -1004,6 +1005,7 @@ catalogue = Catalogue
     , Conceptual Analogy (Class Profunctor) (Class Contravariant)
         "The first parameter varies contravariantly."
     ]
+    ++ Functors.links
   , comparisons =
     [ Comparison (Class Applicative) (Class Monad)
         "Applicative fixes the computations in advance. With Monad, a result can determine which computation comes next."

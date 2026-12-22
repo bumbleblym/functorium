@@ -70,8 +70,12 @@ nav button[aria-current=true]:after{content:'';position:absolute;height:2px;left
 #explore{display:grid;grid-template-columns:minmax(0,1fr) var(--side)}
 #workspace{container-type:inline-size;background:var(--bg);position:relative;isolation:isolate;overflow:hidden}
 #canvas{position:absolute;inset:0;cursor:grab;touch-action:none;overflow:clip;outline-offset:-3px;user-select:none;background:var(--bg)}
+#canvas{
+ mask-image:linear-gradient(to bottom,transparent calc(var(--frame-top) - 8px),black var(--frame-top),
+  black calc(100% - var(--frame-bottom)),transparent calc(100% - var(--frame-bottom) + 8px))
+}
 #canvas.dragging{cursor:grabbing}
-#plane{position:absolute;top:0;left:0;transform-origin:0 0;will-change:transform}
+#plane{position:absolute;top:0;left:0;transform-origin:0 0}
 #wires{position:absolute;inset:0;overflow:visible;width:100%;height:100%}
 path.wire{fill:none;stroke-width:1.3;stroke:var(--line);transition:stroke .15s,opacity .15s}
 path.wire.dep{stroke:var(--accent);stroke-width:2}
@@ -83,7 +87,11 @@ path.wire.filtered{opacity:.14}
  border-radius:6px;color:var(--text);font:400 17px/1.15 var(--mono);
  transition:color .15s,opacity .15s,background .15s;
 }
-.node small{color:var(--muted);font:400 14px/1.15 var(--mono)}
+.node.offstage{opacity:0!important;pointer-events:none;transition:none}
+.node span{white-space:normal;overflow-wrap:anywhere;max-width:100%}
+.node small{color:var(--muted);font:400 14px/1.15 var(--mono);max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.overview .node{font-size:19px}
+.overview .node small:not(.equivalent){display:none}
 .node.dim:not(:hover):not(:focus-visible){opacity:.58}
 .node.filtered{outline:1px dashed var(--line);outline-offset:-1px}
 .node.filtered:disabled{opacity:.22}
@@ -108,7 +116,8 @@ path.wire.filtered{opacity:.14}
 #pagePicker,.menu button:not([aria-current=page]) .ic{display:none}
 #pageMenu{right:auto;left:0}
 .picker>button b{color:var(--accent);font: var(--font-xs) var(--mono)}
-#libraryMenu{min-width:215px}
+#branchMenu{right:50%;transform:translateX(50%);min-width:218px}
+#libraryMenu{min-width:234px}
 .menuTitle{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:4px 8px 8px 11px;color:var(--muted);font-size:var(--font-md);border-bottom:1px solid var(--subtle)}
 .menuTitle #allLibraries{padding:6px;color:var(--accent)}
 #libraryMenu label{display:flex;gap:10px;align-items:center;padding:10px 12px;cursor:pointer;border-radius:6px;font:var(--font-md) var(--mono)}
@@ -116,7 +125,7 @@ path.wire.filtered{opacity:.14}
 #libraryMenu input{margin:0;accent-color:var(--accent);width:16px;height:16px}
 .forms{margin-top:15px;width:fit-content;max-width:100%;flex-wrap:wrap}
 .forms button{padding:0 11px}
-@container(max-width:730px){
+@container(max-width:830px){
  #pages{display:none}
  #pagePicker{display:block}
  #clear:not([hidden])+#key{display:none}
@@ -128,6 +137,7 @@ path.wire.filtered{opacity:.14}
 }
 @container(max-width:350px){
  #libraries .ic:first-child{display:none}
+ #branchPicker:not([hidden])~#libraryPicker #libraries b{display:none}
  #page{max-width:calc(100cqw - 140px)}
  .legend svg{width:19px}
 }
@@ -326,6 +336,10 @@ dialog::backdrop{background:#0005;backdrop-filter:blur(2px)}
 :is(.hero,.col,.cRow,.secBody,.rel,.tags,.crumb,.source,.cRow .reading){min-width:0;overflow-wrap:anywhere}
 .tag{white-space:normal;text-align:left;max-width:100%}
 
+@container(max-width:480px){
+ #branchPicker:not([hidden])~#libraryPicker #libraries .ic:first-child{display:none}
+ #branchPicker:not([hidden])~#libraryPicker #libraries,#branch,.graphBar:has(#branchPicker:not([hidden])) #page{padding:0 4px;gap:3px}
+}
 .licencesPage{overflow:auto}
 .licencesPage main{max-width:52rem;margin:auto;padding:24px var(--gutter) 48px}
 .licencesPage .brand{width:fit-content}

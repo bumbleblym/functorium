@@ -15,7 +15,7 @@ export const pages = [
     id: 'functor',
     title: 'Functor',
     start: 'Applicative',
-    hint: 'Variance, effects, folds and traversals',
+    hint: 'Variance, alignment, traversal and context',
     slots: [
       'Functor',
       'Alt',
@@ -33,6 +33,50 @@ export const pages = [
       'Divisible',
       'Conclude',
       'Decidable',
+      'Extend',
+      'Comonad',
+      'Invariant',
+      'Inply',
+      'Inplicative',
+      'Inalt',
+      'Inplus',
+      'Internative',
+      'Unzip',
+      'Zip',
+      'Repeat',
+      'Semialign',
+      'Align',
+      'Unalign',
+      'Crosswalk',
+      'Keyed',
+      'Key.Zip',
+      'ZipWithKey',
+      'Lookup',
+      'Indexable',
+      'Adjustable',
+      'FoldableWithKey',
+      'FoldableWithKey1',
+      'TraversableWithKey',
+      'TraversableWithKey1',
+      'FunctorWithIndex',
+      'FoldableWithIndex',
+      'TraversableWithIndex',
+      'SemialignWithIndex',
+      'ZipWithIndex',
+      'RepeatWithIndex',
+      'Filterable',
+      'Witherable',
+      'FilterableWithIndex',
+      'WitherableWithIndex',
+      'Distributive',
+      'Representable',
+      'Adjunction',
+      'Contra.Representable',
+      'Contra.Adjunction',
+      'ComonadApply',
+      'ComonadEnv',
+      'ComonadStore',
+      'ComonadTraced',
     ],
   },
   {
@@ -84,7 +128,10 @@ export const pageById = (id) => pages.find((page) => page.id === id)
 
 export function locate(id, preferred) {
   const slot = slotOf(id)
-  return preferred?.slots.includes(slot) ? preferred : pages.find((p) => p.slots.includes(slot))
+  if (preferred?.slots.includes(slot)) return preferred
+  // Preserve the original canonical destination of shared composition slots.
+  if (slot === 'Comonad' || slot === 'Extend') return pageById('composition')
+  return pages.find((p) => p.slots.includes(slot))
 }
 
 // Only declarations enter this interpretation. Constraints keep their original

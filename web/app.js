@@ -1,5 +1,6 @@
 import { setupOperations } from './operations.js'
 import { entries, pairings, structuralLinks, contrasts, sourceRoots, papers } from './data.js'
+import { branches, branchFrame } from './branches.js'
 import { compactLayout, layoutFor, pathFor, nodeW, nodeH } from './graph.js'
 import { pages, pageById, libraries, slotOf, locate, project, readRoute, writeRoute } from './model.js'
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
@@ -182,29 +183,57 @@ document.addEventListener('click',async e=>{
  cp.innerHTML=icon('check');toast('Copied to clipboard');setTimeout(()=>cp.innerHTML=icon('copy'),1500);
 });
 let scale=1,fitScale=1,tx=0,ty=0,graph=null,coords={},zoom=1;
+const maxZoom = () => Math.max(2.5, 1.5 / fitScale)
 function transform(){
- plane.style.transform='translate('+tx+'px,'+ty+'px) scale('+scale+')';
- canvas.style.backgroundPosition=tx+'px '+ty+'px';$('#percent').textContent=Math.round(zoom*100)+'%';
- $('#out').disabled=zoom<=.4;$('#in').disabled=zoom>=2.5;
+ plane.style.transform='translate('+tx+'px,'+ty+'px) scale('+scale+')'
+ plane.classList.toggle('overview',graph.page.id==='functor' && scale<.7)
+ // A label belongs to one slot. Suppress fragments as they cross the frame.
+ const {top,bottom}=graphInsets()
+ for(const el of $('#nodes').children) {
+   const id=el.dataset.slot,[x,y]=coords[id]
+   const px=x*scale+tx,py=y*scale+ty
+   const margin=Math.min(Math.min(px,width-px)-nodeW(id)*scale/2,
+     Math.min(py-top,height-bottom-py)-nodeH*scale/2)
+   el.classList.toggle('offstage',margin < -2)
+ }
+ canvas.style.backgroundPosition=tx+'px '+ty+'px';$('#percent').textContent=Math.round(scale*100)+'%'
+ $('#out').disabled=zoom<=.4;$('#in').disabled=zoom>=maxZoom()
 }
 let width, height
 function changedSize(){return width!==canvas.clientWidth || height!==canvas.clientHeight}
-function fitGraph(){
+// Framing a branch is a camera action. It never replaces the graph or changes the URL.
+function frameGraph(slots, initial=false) {
  if(!graph||!canvas.clientWidth)return
  width=canvas.clientWidth
  height=canvas.clientHeight
- const short=small.matches && height<600
- const top=small.matches?(short?52:64):80, bottom=small.matches?(short?102:130):80
- const usable=Math.max(90,height-top-bottom)
- fitScale=Math.min((width-(small.matches?20:42))/graph.w,usable/graph.h,1.33)
- scale=fitScale
- zoom=1
- tx=(width-graph.w*scale)/2
- ty=top+(usable-graph.h*scale)/2
+ const {top, bottom}=graphInsets()
+ canvas.style.setProperty('--frame-top', top+'px')
+ canvas.style.setProperty('--frame-bottom',bottom+'px')
+ const usable=Math.max(90,height-top-bottom), span=width-(small.matches?20:42)
+ fitScale=Math.min(span/graph.w,usable/graph.h,1.33)
+ const fit={x:graph.w/2,y:graph.h/2,scale:fitScale}
+ let view=slots && fitScale<.78 ? branchFrame(graph,slots,span,usable) : fit
+ // Short landscape screens can fit less than one complete branch.
+ if(initial && slots && view.scale<.67)
+   view=branchFrame(graph,[slotOf(state.selected)],span,usable)
+ scale=view.scale
+ zoom=scale/fitScale
+ tx=width/2-view.x*scale
+ ty=top+usable/2-view.y*scale
  transform()
 }
+function graphInsets() {
+ const short=height<600
+ if (small.matches) return short ? {top:52,bottom:102} : {top:64,bottom:130}
+ return short ? {top:56,bottom:60} : {top:72,bottom:72}
+}
+function fitGraph(){frameGraph(null)}
+function frameSelection() {
+ const slots=graph.page.id==='functor' && Object.values(branches).find(group=>group.includes(slotOf(state.selected)))
+ frameGraph(slots,true)
+}
 function zoomAt(target,x=canvas.clientWidth/2,y=canvas.clientHeight/2){
- zoom=Math.max(.4,Math.min(2.5,target));let sc=fitScale*zoom;
+ zoom=Math.max(.4,Math.min(maxZoom(),target));let sc=fitScale*zoom;
  tx=x-(x-tx)*sc/scale;ty=y-(y-ty)*sc/scale;scale=sc;clampPan();transform();
 }
 function clampPan(){
@@ -214,9 +243,10 @@ function clampPan(){
 function revealNode(id){
  if(!coords[id])return;
  let [x,y]=coords[id],px=x*scale+tx,py=y*scale+ty;
- let mx=Math.min(canvas.clientWidth/2,(nodeW(id)/2+10)*scale),my=Math.min(canvas.clientHeight/2,70+40*scale);
+ const {top,bottom}=graphInsets()
+ const mx=Math.min(width/2,(nodeW(id)/2+10)*scale),my=Math.min((height-top-bottom)/2,40*scale)
  tx+=Math.max(mx,Math.min(canvas.clientWidth-mx,px))-px;
- ty+=Math.max(my,Math.min(canvas.clientHeight-my,py))-py;
+ ty+=Math.max(top+my,Math.min(height-bottom-my,py))-py;
  transform();
 }
 function drawGraph() {
@@ -260,9 +290,12 @@ function drawGraph() {
     el.setAttribute('aria-pressed',key===slot)
     el.setAttribute('aria-label',id)
     el.title=key+' · '+entry.pkg+(filtered?' (filtered)':'')
-    el.innerHTML=esc(key)+'<small>'+esc(id===key?entry.op:'≃ '+id)+'</small>'
+    const name = esc(key).replace(/(?=With[A-Z])|(?<=\.)/g,'<wbr>')
+    const label = id===key ? entry.op : '≃ '+id
+    el.innerHTML='<span>'+name+'</span><small'+(id===key?'':' class="equivalent"')+'>'+esc(label)+'</small>'
   })
   $('#clear').hidden=!focused
+  $('#branchPicker').hidden=page.id!=='functor'
   $('#page').innerHTML=icon('layers')+page.title+icon('down')
   for (const el of $$('[data-page]')) {
     if (el.dataset.page===page.id) el.setAttribute('aria-current','page')
@@ -273,7 +306,8 @@ function drawGraph() {
   $('#allLibraries').disabled=!hidden.size
   const line=(dash,txt)=>'<span><svg width="28" height="10" viewBox="0 0 30 10" aria-hidden="true"><path d="M1 5h25" stroke="currentColor" stroke-width="1.5" '+(dash?'stroke-dasharray="5 4"':'')+'/><path d="M24 1l6 4-6 4" fill="currentColor"/></svg>'+txt+'</span>'
   $('#key').innerHTML=line(false,'Superclass')+(edges.some(e=>e.basis==='extension')?line(true,'Extension'):'')
-  if(reset || changedSize())fitGraph()
+  if(reset || changedSize())frameSelection()
+  else transform()
 }
 
 $('#nodes').addEventListener('focusin',e=>{
@@ -289,6 +323,16 @@ canvas.addEventListener('click',e=>{if(!dragged&&!e.composedPath().includes($('#
 
 $('#pages').innerHTML=pages.map(p=>'<button data-page="'+p.id+'">'+p.title+'</button>').join('')
 $('#pageMenu').innerHTML=pages.map(p=>'<button data-page="'+p.id+'"><span>'+p.title+'<small>'+p.hint+'</small></span>'+icon('check')+'</button>').join('')
+$('#branch').innerHTML='Branches'+icon('down')
+$('#branchMenu').innerHTML='<button data-branch="">Fit all</button>'+Object.keys(branches).map(name=>
+  '<button data-branch="'+esc(name)+'">'+esc(name)+'</button>').join('')
+$('#branchMenu').onclick=e=>{
+  const option=e.target.closest('[data-branch]')
+  if(!option)return
+  closeMenus()
+  frameGraph(branches[option.dataset.branch])
+  $('#branch').focus()
+}
 $('#libraryMenu').innerHTML='<div class="menuTitle">Libraries<button id="allLibraries">Show all</button></div>'+
   libraries.map(pkg=>'<label><input type="checkbox" data-package="'+pkg+'">'+pkg+'</label>').join('')
 const pickers=$$('.picker')
@@ -327,11 +371,12 @@ $('#libraryMenu').onchange=e=>{
   update({hidden})
 }
 $('#allLibraries').onclick=()=>update({hidden:new Set()})
-$('#in').onclick=()=>zoomAt(zoom+.2);$('#out').onclick=()=>zoomAt(zoom-.2);
-$('#fit').onclick=$('#percent').onclick=fitGraph;
+$('#in').onclick=()=>zoomAt(zoom*1.25);$('#out').onclick=()=>zoomAt(zoom/1.25);
+$('#fit').onclick=fitGraph
+$('#percent').onclick=frameSelection
 canvas.addEventListener('wheel',e=>{
  e.preventDefault();const r=canvas.getBoundingClientRect();
- zoomAt(zoom*Math.exp(-e.deltaY*.0016),e.clientX-r.left,e.clientY-r.top);
+ zoomAt(zoom*Math.exp(-e.deltaY*.001),e.clientX-r.left,e.clientY-r.top);
 },{passive:false});
 let dragged=false,pointers=new Map(),pinch=0;
 function spread(){const [p,q]=pointers.values();return Math.hypot(p.x-q.x,p.y-q.y)}
@@ -455,9 +500,9 @@ function guide(){
  openModal('info','<div class="modalTop">'+icon('book')+'<h2>Reading the graph</h2><button data-close class="iconBtn" aria-label="Close guide">'+icon('close')+'</button></div>'+
  '<div class="modalBody"><p><b>Solid arrows</b> point from a declared Haskell superclass to the class that requires it. Select a node to trace every prerequisite. Choose Clear focus, click the background or press Esc to see the whole page.</p>'+
  '<p><b>Dashed arrows</b> show conceptual extensions. For example, compatible bind can be extended with pure, but Bind is not a superclass of Monad. Compatibility and analogies appear in Relationships.</p>'+
- '<h3>Pages and libraries</h3><p>Switch pages to explore different topics. Use Libraries to filter the Haskell hierarchy by package. Faint dashed outlines mark filtered classes. A selected path keeps its prerequisites visible across packages.</p>'+
+ '<h3>Pages and libraries</h3><p>Switch pages to explore different topics. On Functor, use Branches to zoom into a topic. Use Libraries to filter the Haskell hierarchy by package. Faint dashed outlines mark filtered classes. A selected path keeps its prerequisites visible across packages.</p>'+
  '<h3>Equivalent forms</h3><p>Switch presentations in the details panel. A ≃ label marks a form sharing its class’s position. The arrows always refer to the named class. Search and Compare include both forms and classes.</p>'+
- '<h3>Controls</h3><p>Drag to pan, scroll or pinch to zoom. Press <kbd>0</kbd> to fit, <kbd>/</kbd> to search or <kbd>Esc</kbd> to close a panel. Share the URL to include your selection and filters.</p>'+
+ '<h3>Controls</h3><p>Drag to pan, scroll or pinch to zoom. Select the zoom percentage to return to the selected class. Press <kbd>0</kbd> to fit, <kbd>/</kbd> to search or <kbd>Esc</kbd> to close a panel. Share the URL to include your selection and filters.</p>'+
  '<h3>Sources and notation</h3><p>Each module name opens its own Haddock documentation. Definitions show one minimal implementation path with alternatives below it. Presentations are derived interfaces. Laws include defining equations and coherence checks, with equality understood extensionally. Examples show expected results in GHCi.</p>'+
  '<div class="sources">'+Object.values(sourceRoots).map(v=>'<a target="_blank" rel="noopener noreferrer" href="https://hackage-content.haskell.org/package/'+v+'">'+v+icon('external')+'</a>').join('')+papers.map(p=>'<a target="_blank" rel="noopener noreferrer" href="'+esc(p.url)+'">'+esc(p.title)+' · Section 7'+icon('external')+'</a>').join('')+'</div></div>');
 }
@@ -479,6 +524,8 @@ function render(old){
  if(ops)operationsView.show(state,old?.mode==='operations')
  else if(g){
    drawGraph()
+   if(old?.selected!==state.selected && state.focused && $('.node.offstage[aria-pressed=true]'))
+     revealNode(slotOf(state.selected))
    if(old?.selected!==state.selected||old?.mode!=='graph')showDetails()
    setDrawer()
  }else renderCompare()
@@ -506,8 +553,8 @@ document.addEventListener('keydown',e=>{
  if(e.key==='?'){help();return}
  if(e.metaKey||e.ctrlKey||e.altKey||state.mode!=='graph')return;
  if(e.key==='0')fitGraph();
- if(e.key==='+'||e.key==='=')zoomAt(zoom+.2);
- if(e.key==='-')zoomAt(zoom-.2);
+ if(e.key==='+'||e.key==='=')zoomAt(zoom*1.25);
+ if(e.key==='-')zoomAt(zoom/1.25);
 });
 function navigate(){
   const old=state

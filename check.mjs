@@ -14,7 +14,7 @@ import { layoutFor, route, nodeW, nodeH } from './dist/graph.js'
 import { pages, project, libraries } from './dist/model.js'
 
 execFileSync(process.execPath, ['--check', 'dist/app.js'])
-// Captured from the TypeScript exporter before migration. Keep no second catalogue.
+// The hash pins catalogue semantics independently of JSON object order.
 const digest = execFileSync(process.execPath, ['test/semantic-hash.mjs', 'dist/catalogue.json'], {
   encoding: 'utf8',
 })
@@ -26,11 +26,11 @@ for (const file of ['LICENSE', 'THIRD_PARTY_NOTICES.txt']) {
 const { concepts, relationships, comparisons } = data
 const classes = Object.keys(concepts).filter((id) => concepts[id].kind === 'class')
 const forms = Object.keys(concepts).filter((id) => concepts[id].kind === 'presentation')
-assert.equal(classes.length, 38)
+assert.equal(classes.length, 80)
 assert.equal(forms.length, 6)
 assert.deepEqual(Object.values(pairings).sort(), forms.sort())
 const declared = relationships.filter((r) => r.kind === 'superclass')
-assert.equal(declared.length, 34)
+assert.equal(declared.length, 93)
 const unique = new Set()
 for (const r of relationships) {
   let a, b
@@ -157,29 +157,32 @@ for (const page of pages)
         assert(Math.hypot(x - u, y - v) >= 14, 'Overlapping arrows at ' + edges[i].to)
       }
     }
-    for (let mask = 0; mask < 2 ** libraries.length; mask++) {
-      const hidden = new Set(libraries.filter((_, i) => mask & (1 << i)))
-      for (const focus of [null, ...page.slots]) {
-        const { nodes, edges: visible } = project(page, {
-          hidden,
-          focus,
-          presentation: new Map(Object.entries(pairings)),
-        })
-        assert.deepEqual(
-          nodes.map((n) => n.slot),
-          page.slots,
-        )
-        for (const n of nodes) {
-          assert.equal(n.filtered, hidden.has(entries[n.slot].pkg))
-          assert.equal(n.id, pairings[n.slot] ?? n.slot)
-        }
-        assert.deepEqual(
-          visible.map((e) => route(graph, e)),
-          paths,
-        )
-      }
-    }
   }
+
+// A filter changes visibility, focus changes emphasis and layout determines
+// geometry. Exercise all masks once and cross focus with their boundaries.
+for (const page of pages) {
+  const presentation = new Map(Object.entries(pairings))
+  const all = project(page, { hidden: new Set() })
+  const ids = page.slots.map(slot => pairings[slot] ?? slot)
+  const wires = all.edges.map(e => e.from + '/' + e.to)
+  const checkProjection = (hidden, focus) => {
+    const { nodes, edges } = project(page, { hidden, focus, presentation })
+    assert.deepEqual(nodes.map(n => n.slot), page.slots)
+    assert.deepEqual(nodes.map(n => n.id), ids)
+    assert.deepEqual(edges.map(e => e.from + '/' + e.to), wires)
+    for (const n of nodes) assert.equal(n.filtered, hidden.has(entries[n.slot].pkg))
+    for (const e of edges)
+      assert.equal(e.filtered, hidden.has(entries[e.from].pkg) || hidden.has(entries[e.to].pkg))
+  }
+  for (let mask = 0; mask < 2 ** libraries.length; mask++) {
+    const hidden = new Set(libraries.filter((_, i) => mask & (1 << i)))
+    checkProjection(hidden, null)
+  }
+  for (const focus of page.slots)
+    for (const mask of [[], libraries, ...libraries.map(pkg => [pkg])])
+      checkProjection(new Set(mask), focus)
+}
 assert.deepEqual(visited, new Set(names))
 for (const r of declared) assert(links.has(r.superclass + '→' + r.subclass))
 console.log(

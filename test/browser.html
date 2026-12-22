@@ -61,6 +61,13 @@
       check(visible(selector), 'Page choice')
       click(selector)
       check($(selector).getAttribute('aria-current') === 'page', 'Current page')
+      // Dense pages open on a readable branch. Fit is always the full plane.
+      if (page === 'functor') {
+        const selected = box($('.node[aria-pressed=true]'))
+        check(selected.width >= 72 && selected.left >= 0 && selected.right <= box($('#canvas')).right,
+          'Readable initial branch')
+      }
+      click('#fit')
       const canvas = box($('#canvas'))
       const top = box($('.graphBar')).bottom,
         bottom = box($('.bottomBar')).top

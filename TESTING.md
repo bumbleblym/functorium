@@ -34,7 +34,7 @@ python -m playwright install chromium firefox webkit
 python -B test/render.py --help
 python -B test/render.py chromium --viewport 844x390 --viewport 1362x900
 python -B test/render.py webkit --group selectors --group sheets
-python -B test/render.py --group catalogue
+python -B test/render.py --group catalogue --group branches
 ```
 
 Omitting the engine runs all three Playwright engines. A viewport alone
@@ -50,6 +50,10 @@ without filters for full coverage. Installed Chrome can be selected with
 - Give each group a fresh context. Keep dependent gestures in one sequence.
   Verify a group in isolation and in the complete suite. Keep default CI
   coverage when adding a faster invocation.
+- Split independent dimensions before multiplying a matrix. For graphs,
+  test every package mask once, exercise focus across package boundaries
+  and check each distinct layout and wire separately. Keep a browser
+  journey that combines selection, navigation and filtering.
 - Exercise both sides of a layout transition and a representative real
   device size. Derive clearances from actual text and painted bounds.
   Check hit areas separately. Use pixel evidence for paint failures.

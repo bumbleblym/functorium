@@ -10,6 +10,7 @@ import Functorium hiding (Contravariant, left, right)
 import qualified Data.Set as Set
 import Functorium.Operations
 import qualified Functorium.Edges as E
+import qualified Functorium.Guide as Guide
 import qualified Functorium.Interactions as I
 import qualified Functorium.Constructions as C
 import Data.Functor.Contravariant (Predicate (..))
@@ -28,6 +29,18 @@ main = do
   check "complete package metadata" (Map.keys (packages catalogue) == [minBound .. maxBound])
   check "declared parents only" (superclasses catalogue Monad == [Applicative])
   check "multiple parents" (superclasses catalogue Traversable == [Functor, Foldable])
+  check "separate Zip declarations" $
+    superclasses catalogue Zip == [Semialign] && superclasses catalogue KeyZip == [Functor]
+      && superclasses catalogue ZipWithKey == [Keyed, KeyZip]
+  check "invariant diamond" $
+    superclasses catalogue Invariant == [] && superclasses catalogue Functor == []
+      && superclasses catalogue Internative == [Inplus, Inplicative]
+  check "indexed traversal" $
+    superclasses catalogue WitherableWithIndex == [TraversableWithIndex, FilterableWithIndex, Witherable]
+  check "qualified names survive JSON" $
+    eitherDecode "\"Contra.Representable\"" == Right ContraRepresentable
+      && conceptName (Class KeyZip) == "Key.Zip"
+      && Guide.referenceId (Guide.Haddock ContraAdjunction) == "Contra.Adjunction"
   check "pairing" (equivalentForms catalogue Alt == [SumPairing])
   check "punctuation" (conceptName (Form UnitAndJoin) == "Unit & join")
   check "unknown class" (isLeft (eitherDecode "\"Unknown\"" :: Either String ClassId))

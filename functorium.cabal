@@ -37,6 +37,8 @@ library
     Functorium.Edges
     Functorium.Interactions
     Functorium.Catalogue
+  other-modules:
+    Functorium.Functors
   build-depends:
     containers >=0.6 && <0.9,
     text >=1.2 && <2.2

@@ -52,13 +52,29 @@ its active result with `aria-activedescendant`.
 | Visibility | `project` | Package exclusions come from the class occupying the slot. A form retains its own bibliographic source. |
 | Highlighting | `prerequisites` | Traverse all incoming hierarchy edges. Keep every edge even when two paths share a parent. |
 | Coordinates | `layoutFor` in [graph.js](web/graph.js) | Only page and viewport class determine the coordinates. |
-| Viewport | [app.js](web/app.js) | Fit on initial load, page change, resize or explicit reset. Selection and filter changes reuse the same plane. |
+| Viewport | [app.js](web/app.js) | Frame the selected branch on entry to a dense graph. Fit shows the whole plane. Revealing an offscreen target pans only as far as needed. |
 
 [model.js](web/model.js) keeps conceptual links separate from the declared
 superclass traversal. A presentation can share a class slot without
 participating in a GHC constraint. New packages supply provenance and
 declarations through the catalogue. Only new concepts require checking
 page membership, prerequisite closure and placement.
+
+[Functors](src/Functorium/Functors.hs) contributes unary classes and
+their pinned sources to [Catalogue](src/Functorium/Catalogue.hs).
+Include declared prerequisites from supporting packages, such as
+`indexed-traversable`. A construction via a wrapper belongs among
+analogies. It does not add a superclass to the declaration.
+
+`conceptName` keeps colliding names distinct in JSON keys, references and
+routes. For example, `Zip` in `semialign` and `Key.Zip` in `keys` have
+different parents. Only the Haddock anchor drops the qualifier.
+
+The [Functor layout](web/branches.js) defines one plane for each aspect
+ratio class. Branches are named groups of slots used to frame the camera.
+A branch jump preserves selection, filters and history. Fit and branch
+framing share the same toolbar clearances. Compute arrowhead positions
+and routing lanes from the complete set of links before filtering.
 
 The [renderer](web/graph.js) uses rank and column units with sparse
 overrides for narrow screens. Cubic wires use lanes around intervening
