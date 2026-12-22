@@ -686,12 +686,14 @@
       const [left, right, domain, codomain] = groups.map(box)
       const categorical = names[1] === 'Domain orientation'
       check(
-        all('.current th[scope=col],.tensors th[scope=col]')
-          .filter((el) => style(el).visibility !== 'hidden')
-          .map((el) => el.textContent)
+        all('.headings')
+          .filter((el) => box(el).height && +style(el).opacity > 0 &&
+            box(el).top < box($('#chartPicker')).bottom && box(el).bottom > box($('#chartPicker')).top)
+          .sort((a,b) => box(a).top - box(b).top)
+          .flatMap((el) => [...el.children].map(s => s.textContent))
           .join() === (categorical ? 'Domain,Codomain' : 'Variance,Direction,Domain,Codomain') &&
           $('.current .dial').dataset.system === (categorical ? 'categorical' : 'operational') &&
-          $('.tensors th[scope=row] span').textContent === 'Tensor',
+          $('.tensors .rowLabel span').textContent === 'Tensor',
         'Shared headings for active coordinates',
       )
       check(
@@ -719,10 +721,11 @@
           (+style(button.querySelector('span')).opacity === Number(active)),
           'Icon and active caption for ' + button.title)
       }
-      const tip = $('.current .peek')
+      const tip = $('.dial.peek')
       const r = box(tip.querySelector('span'))
       check(doc.elementFromPoint(r.x + r.width/2, r.y + r.height/2)?.closest('.peek') === tip &&
-        tip.tabIndex === -1 && tip.textContent.trim() === (categorical ? 'Op' : 'Cat'),
+        tip.tabIndex === -1 && !tip.closest('.current') &&
+        tip.getAttribute('aria-label') === (categorical ? 'Operational' : 'Categorical'),
         'One tappable alternate above the current value')
       const layout = [...groups, $('#chartPicker')].map((el) => {
         const r = box(el)

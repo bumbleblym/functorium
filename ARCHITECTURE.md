@@ -257,18 +257,22 @@ midpoint fixed. Each dot travels at most a quarter of the projected edge
 or 24 CSS pixels off the segment, whichever is smaller. Its name uses the
 same radial rule throughout. Reversing the switch retraces these arcs.
 [The coordinate drum](web/drum.js) has eight alternating faces on one
-horizontal axis. With face height h the apothem is h/(2 tan(π/8)). Translate the
-axis back by that distance so the front plane meets the tensor row at
-unit scale. If u counts signed 45° steps, the nearest integer chooses
-the active chart and (1 − cos πu)/2 interpolates the marker positions.
-The compass, adjacency and headings use the active chart.
-The top third of each facet pairs a muted preview with the column headings.
-Each plane combines a shared angle with its fixed angular offset before
-projection so WebKit cannot flatten intermediate transforms. The selected
-chart and Tensor share icon and text columns. Inactive fields stay inert.
-Only the current coordinate
-selector participates in the tab order. The selected operation, camera
-and tensor controls remain independent.
+horizontal axis. One step spans a switch and a heading, of total height h.
+The axis lies an apothem a = h/(2 tan(π/8)) behind the front plane.
+The eye is 6h in front, so the active fields stay at unit scale. If u
+counts signed 45° steps, the nearest integer chooses the chart and
+(1 − cos πu)/2 interpolates the markers. Inactive switches stay inert.
+
+Headings ride the seams at radius a/cos(π/8), half a step ahead of
+their switches. The Categorical seam serves both rows. It labels the
+tensors below the Operational switches and the orientations above the
+Categorical switches. The Variance/Direction seam is shaded out below.
+The recessed chart names turn about the same axis at radius r ≈ 0.784h,
+chosen so r sin(π/4)/(1 + (a − r cos(π/4))/(6h)) = h/2. This puts the
+actual preceding name in the upper third. A constant magnification
+compensates for the recess at rest, aligning the current name with Tensor.
+Each plane composes its rotations before projection to avoid flattening
+in WebKit. The tensor controls, selected operation and camera stay fixed.
 
 Vertical drags use the arc length per step. Samples coalesce on the shared
 frame clock. Release projects recent velocity up to 0.38 of a step before

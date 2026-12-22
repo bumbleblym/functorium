@@ -224,38 +224,65 @@ body:has(#operations:not([hidden])) .brand {font-size:var(--op-lg);font-weight:5
   padding:0 var(--gutter) 20px;container-type:inline-size;
   scrollbar-width:thin;scrollbar-color:var(--border) transparent
 }
-#selectors {margin-bottom:10px;--gap:8px;--col:78px;--heading:21px;--row:40px;font-size:var(--op-sm)}
-#selectors table {width:100%;table-layout:fixed;border-spacing:0}
-#selectors :is(td,th) {padding:0 0 0 var(--gap)}
-#selectors tr>:first-child {width:var(--col);padding-left:0;text-align:left}
-#selectors th {color:var(--muted)}
-#selectors th[scope=col] {height:var(--heading)}
-/* Eight tangent planes. Translate the common axis back by the apothem
-   so the front surface is exactly at z = 0 at every stop. */
+#selectors {margin-bottom:10px;--gap:8px;--col:96px;--heading:21px;--row:40px;font-size:var(--op-sm)}
+#selectors :is(.fields,.headings,.tensors) {
+  display:grid;grid-template-columns:var(--col) repeat(2,minmax(0,1fr));column-gap:var(--gap);
+  align-items:center
+}
+.fields>:first-child,.headings>:first-child {grid-column:2}
+.rowLabel {display:flex;align-items:center;justify-content:flex-start;gap:4px;color:var(--muted)}
+.rowLabel .ic {width:16px;height:16px;flex:none;stroke-width:1.8}
+/* One octagonal rotor. The switches ride the outer planes, headings
+   straddle their seams and the dial is recessed on a smaller radius. */
 .drum {
   --face:calc(var(--row) + var(--heading));--apothem:calc(1.207106781 * var(--face));
-  position:relative;z-index:1;height:var(--face);perspective:1400px;overflow:hidden;
+  position:relative;isolation:isolate;height:calc(var(--face) + var(--heading));
+  perspective:calc(6 * var(--face));perspective-origin:left center;overflow:hidden;
   touch-action:none;user-select:none;cursor:grab
 }
 .drum.dragging,.drum.dragging button {cursor:grabbing}
-.rotor {position:absolute;inset:0;transform-style:preserve-3d}
-/* Compose both rotations here. WebKit can flatten the rotor before
-   projecting its children if the two transforms are on different nodes. */
-.facet {
-  position:absolute;inset:0;backface-visibility:hidden;background:var(--panel);
-  transform:translateZ(calc(-1 * var(--apothem))) rotateX(calc(var(--angle) - var(--offset))) translateZ(var(--apothem))
+.rotor,.facet {position:absolute;inset:0;transform-style:preserve-3d;pointer-events:none}
+.rotor {inset:calc(var(--heading) / 2) 0}
+.facet {--turn:calc(var(--angle) - var(--offset));--axis:translateZ(calc(-1 * var(--apothem)))}
+.facet>* {position:absolute;left:0;right:0;top:50%;backface-visibility:hidden}
+.fields {
+  height:var(--row);margin-top:calc(-.5 * var(--row));
+  transform:var(--axis) rotateX(var(--turn)) translateZ(var(--apothem));
+  clip-path:inset(clamp(0px,calc((.86 - cos(var(--turn))) * 50px),8px) 0)
 }
-.rowLabel {display:flex;align-items:center;justify-content:flex-start;width:100%;gap:4px}
-.rowLabel .ic {width:16px;height:16px;flex:none;stroke-width:1.8}
-.dial {height:calc(var(--face) - var(--heading));color:var(--accent)}
-/* The upper third is the leading bevel of the same moving surface. */
-.peek {height:var(--heading);color:var(--muted);transform:rotateX(28deg)}
-.facet .rowLabel:focus-visible {outline-offset:-2px}
-#selectors.categorical .tensors thead {visibility:hidden}
+.fields .choice {background:var(--shade)}
+.current .choice {pointer-events:auto}
+.headings {
+  height:var(--heading);margin-top:calc(-.5 * var(--heading));text-align:center;color:var(--muted);
+  transform:var(--axis) rotateX(calc(var(--turn) + 22.5deg)) translateZ(calc(1.306562965 * var(--face)))
+}
+/* The Variance seam only appears above the selectors. */
+[data-chart=operational] .headings {
+  opacity:clamp(0,calc(1 + 3 * sin(calc(var(--turn) + 13deg))),1)
+}
+.dial {
+  width:var(--col);height:var(--row);margin-top:calc(-.5 * var(--row));transform-origin:left center;
+  transform:var(--axis) rotateX(var(--turn)) translateZ(calc(.78403 * var(--face))) scale(1.07051);
+  outline-offset:-2px
+}
+.current .dial {color:var(--accent);pointer-events:auto}
+.dial.peek {pointer-events:auto}
+.drum::before,.drum::after {position:absolute;content:"";pointer-events:none;z-index:1}
+.drum::before {
+  inset:0 0 0 0;
+  background:linear-gradient(to bottom,var(--subtle),transparent 18%,transparent 82%,var(--subtle));opacity:.38
+}
+.drum::after {
+  inset:0 auto var(--heading) 0;width:var(--col);border-radius:4px;
+  box-shadow:inset 0 3px 6px -3px #0004,inset 0 -2px 4px -3px #0003,0 var(--heading) var(--panel)
+}
+@container(width < 330px) {
+  .chartSuffix {display:none}
+  #selectors {--col:66px}
+}
 #selectors .choice.inspected {border-color:var(--accent)}
 @container(max-width:355px) {
   #selectors {font-size:var(--op-xs);--gap:5px}
-  #selectors {--col:66px}
 }
 #derived {border-top:1px solid var(--border);padding:20px 0 6px}
 #structureName {

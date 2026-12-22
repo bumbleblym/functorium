@@ -60,25 +60,22 @@ function field(system, axis, icon) {
     const text = choice.replace(/variant$/, '<span class="suffix">variant</span>')
     return `<button data-index="${axis}" data-value="${choice}" aria-label="${choice}" title="${choice}">${icon(choice)}<span>${text}</span></button>`
   })
-  return `<td><div class="choice binary" data-dim="${axis}" role="group" aria-label="${label}">${buttons.join('')}</div></td>`
+  return `<div class="choice binary" data-dim="${axis}" role="group" aria-label="${label}">${buttons.join('')}</div>`
 }
-function headings(a, b, preview = '') {
-  return `<thead><tr><td>${preview}</td><th scope="col">${a}</th><th scope="col">${b}</th></tr></thead>`
-}
+// Each chart owns its leading seam. The Categorical seam is also the
+// trailing Domain/Codomain heading for the Operational tensor controls.
 function facet(i, icon) {
   const system = systemAt(i)
   const categorical = system === 'categorical'
-  const alternate = categorical ? 'Operational' : 'Categorical'
-  const preview = `<button class="rowLabel peek" tabindex="-1" aria-label="${alternate}" title="${alternate}">
-    ${icon(alternate)}<span>${categorical ? 'Op' : 'Cat'}</span></button>`
   const label = categorical ? 'Categorical' : 'Operational'
+  const names = categorical ? ['Domain', 'Codomain'] : ['Variance', 'Direction']
+  const short = categorical ? 'Cat' : 'Op'
   return `<div class="facet" data-chart="${system}" style="--offset:${45 * i}deg">
-    <table aria-label="${label} coordinates">
-      ${categorical ? headings('Domain', 'Codomain', preview) : headings('Variance', 'Direction', preview)}
-      <tbody><tr><th scope="row"><button class="rowLabel dial" aria-label="${label}" title="${label} · Drag or use ↑ and ↓ to change coordinates">
-        ${icon(label)}<span>${categorical ? 'Cat' : 'Op'}</span></button></th>
-        ${field(system, 1, icon)}${field(system, 2, icon)}</tr></tbody>
-    </table>
+    <button class="rowLabel dial" aria-label="${label}" title="${label} · Drag or use ↑ and ↓ to change coordinates">
+      ${icon(label)}<span>${short}<span class="chartSuffix">${label.slice(short.length)}</span></span>
+    </button>
+    <div class="headings" aria-hidden="true"><span>${names[0]}</span><span>${names[1]}</span></div>
+    <div class="fields">${field(system, 1, icon)}${field(system, 2, icon)}</div>
   </div>`
 }
 
@@ -86,14 +83,14 @@ export function setupDrum(root, icon, frames, reduced, prefs, change) {
   root.innerHTML = `<div id="chartPicker" class="drum" role="region" aria-label="Coordinate system" aria-description="Drag vertically or use the mouse wheel or up and down arrows.">
     <div class="rotor">${Array.from({ length: 8 }, (_, i) => facet(i, icon)).join('')}</div>
   </div>
-  <table class="tensors">
-    ${headings('Domain', 'Codomain')}
-    <tbody><tr><th scope="row"><div class="rowLabel">${icon('Tensor')}<span>Tensor</span></div></th>${field('operational', 0, icon)}${field('operational', 3, icon)}</tr></tbody>
-  </table>`
+  <div class="tensors">
+    <div class="rowLabel">${icon('Tensor')}<span>Tensor</span></div>
+    ${field('operational', 0, icon)}${field('operational', 3, icon)}
+  </div>`
   const stage = root.querySelector('.drum')
   const rotor = stage.firstElementChild
   const faces = [...rotor.children]
-  const previews = faces.map((face) => face.querySelector('.peek'))
+  const bands = faces.map((face) => face.querySelector('.fields'))
   const buttons = [...root.querySelectorAll('[data-index]')]
   let position = 0,
     stop,
@@ -108,17 +105,17 @@ export function setupDrum(root, icon, frames, reduced, prefs, change) {
     const focus = rotor.contains(previous)
     stop = index
     const system = systemAt(index)
-    root.classList.toggle('categorical', system === 'categorical')
     for (const face of faces) {
       const active = face === current
       face.classList.toggle('current', active)
       face.setAttribute('aria-hidden', !active)
-      face.inert = !active
+      face.querySelector('.fields').inert = !active
       const dial = face.querySelector('.dial')
       const step = wrap(faces.indexOf(face) - index)
       // WebKit can paint composited descendants through a hidden backface.
       // Only the current plane and its two neighbours reach the aperture.
       face.hidden = step > 1 && step < 7
+      dial.classList.toggle('peek', step === 7)
       dial.tabIndex = active ? 0 : -1
       if (active) dial.dataset.system = system
       else delete dial.dataset.system
@@ -144,11 +141,8 @@ export function setupDrum(root, icon, frames, reduced, prefs, change) {
       const angle = ((position - i) * Math.PI) / 4
       const cosine = Math.cos(angle)
       const shade = (1 - cosine) * 9
-      // Limit the alternate name to the heading aperture. Its leading
-      // edge travels with the facet, so a second copy never trails the dial.
-      const shift = (1 - cosine) / 2 - Math.sin(angle) / (2 * Math.tan(Math.PI / 8))
-      previews[wrap(i)].style.clipPath = 'inset(0 0 calc(var(--face) * ' + Math.max(0, shift) + ') 0)'
-      faces[wrap(i)].style.backgroundColor = 'color-mix(in srgb,var(--text) ' + shade + '%,var(--panel))'
+      const field = bands[wrap(i)]
+      field.style.setProperty('--shade', 'color-mix(in srgb,var(--text) ' + shade + '%,var(--panel))')
     }
   }
   function reset(name) {
@@ -207,7 +201,7 @@ export function setupDrum(root, icon, frames, reduced, prefs, change) {
     true,
   )
   stage.onclick = (e) => {
-    const label = e.target.closest('.rowLabel')
+    const label = e.target.closest('.dial')
     if (label) step(label.classList.contains('peek') ? -1 : 1)
   }
   stage.onkeydown = (e) => {

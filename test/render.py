@@ -323,7 +323,7 @@ def check_drum(page):
         return page.locator(".rotor").evaluate(
             "el => parseFloat(el.style.getPropertyValue('--angle'))")
     def tap_tip(kind):
-        box = page.locator(f'.current .{kind} span').bounding_box()
+        box = page.locator('.dial.peek > span' if kind=='peek' else '.current .dial > span').bounding_box()
         page.touchscreen.tap(box["x"]+box["width"]/2, box["y"]+box["height"]/2)
     def chart():
         return page.locator(".current .dial").get_attribute("data-system")
@@ -349,11 +349,22 @@ def check_drum(page):
     x, y = b["x"]+b["width"]/2, b["y"]+b["height"]/2
     page.mouse.move(x, y)
     page.mouse.down()
-    for offset, expected in [(-42, "categorical"), (-78, "categorical"), (12, "operational"),
-                             (49, "categorical"), (0, "operational")]:
+    tensor = page.locator('.tensors').bounding_box()
+    for offset in [-14,-28,-42,-58,-78,-42,-12,12,28,49,64,0]:
+        expected = "categorical" if abs(offset) > 29 else "operational"
         page.mouse.move(x, y+offset, steps=4)
         page.evaluate("new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))")
         assert chart() == expected and abs(angle()+offset*.78)<4, (angle(),offset,chart())
+        # Count projected heading strips inside the aperture, including
+        # those on neighbouring planes. Neither turn direction may double them.
+        headings = page.locator('#chartPicker').evaluate("""el => {
+          const {top,bottom} = el.getBoundingClientRect()
+          return [...el.querySelectorAll('[data-chart=categorical] .headings')].filter(h => {
+            const r = h.getBoundingClientRect()
+            return r.height > 0 && r.top < bottom && r.bottom > top && +getComputedStyle(h).opacity > 0
+          }).length
+        }""")
+        assert headings <= 1 and page.locator('.tensors').bounding_box() == tensor, (offset,headings)
     page.mouse.up()
     settle()
     assert page.locator("#structureName").text_content() == "Apply" and pose() == before
@@ -433,17 +444,20 @@ def check_coordinates(browser, url):
                         return [b.x,b.y,b.width,b.height].map(x=>Math.round(x*100))
                       }))
                       const before = layout()
-                      const [dial,peek,tensor] = ['.current .dial','.current .peek','.tensors .rowLabel'].map($)
+                      const [dial,peek,tensor] = ['.current .dial','.dial.peek','.tensors .rowLabel'].map($)
                       const center = el => box(el).top + box(el).height/2
                       const level = (a,b) => Math.abs(center(a)-center(b)) <= 1
                       const drum = $('#chartPicker')
                       if (!level(dial,$('.current .choice')) || !level(tensor,$('.tensors .choice')) ||
-                          !level(peek,$('.current th[scope=col]')) || $('.readout') ||
+                          !level(peek,$('.current .headings')) || $('.readout') ||
                           Math.abs(box(peek).height/box(drum).height - 1/3)>.08) return 'row alignment'
                       for (const part of ['svg','span']) {
                         const left = el => box(el.querySelector(part)).left
                         if ([dial,peek].some(el=>Math.abs(left(el)-left(tensor))>1)) return 'row '+part
                       }
+                      if (peek.parentElement === dial.parentElement || all('.rotor .dial').length !== 8 ||
+                          [dial,peek].some(el => (getComputedStyle(el.querySelector('.chartSuffix')).display !== 'none')
+                            !== (box(drum).width >= 330))) return 'responsive chart names'
                       const preview = all('.peek').filter(el=> {
                         const b=box(el)
                         return b.width>0 && document.elementFromPoint(b.x+b.width/2,center(el))?.closest('.peek')===el
