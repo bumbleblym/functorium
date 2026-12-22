@@ -6,7 +6,8 @@ third-party JavaScript, web fonts or Haskell libraries are bundled.
 The mark adapts the Haskell logo by Darrin A. Thompson and Jeffrey Wheeler.
 https://commons.wikimedia.org/wiki/File:Haskell-Logo.svg
 
-Inline controls use SVG paths from lucide-static 1.94.0.
+Inline controls combine original mathematical symbols with SVG paths
+from lucide-static 1.94.0.
 https://registry.npmjs.org/lucide-static/-/lucide-static-1.94.0.tgz
 The archive contains the Lucide and Feather terms below in package/LICENSE.
 The filenames under package/icons are recorded beside each path in

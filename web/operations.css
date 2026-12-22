@@ -40,9 +40,6 @@ body:has(#operations:not([hidden])) .brand {font-size:var(--op-lg);font-weight:5
 #operations .segment,#operations .outline {font-size:var(--op-sm);box-shadow:none;border-radius:6px}
 #operations .outline {background:none;border-color:transparent;color:var(--muted)}
 #operations .segment button {font-size:inherit;border-radius:4px}
-#operations .segment button[aria-pressed=true],.choice button[aria-pressed=true] {
-  color:var(--accent);background:var(--tint)
-}
 #operations button:is(:hover,:focus-visible) {color:var(--accent)}
 #space {
   grid-area:space;min-height:0;
@@ -52,53 +49,49 @@ body:has(#operations:not([hidden])) .brand {font-size:var(--op-lg);font-weight:5
 }
 .spaceToolbar,.opResult {display:flex;align-items:center;justify-content:space-between}
 .spaceToolbar {grid-area:1/1;gap:8px;align-self:start;margin-inline:var(--tool-inset)}
-.spaceToolbar .segment {
-  position:relative;isolation:isolate;flex:none;gap:0;padding:2px;
-  --thumb:calc(50% - 2px)
+/* The two flex bases never change. Only the active value gets the
+   spare width. The highlight and both captions use the same clock. */
+#operations .binary {
+  --target:36px;--pad:2px;
+  position:relative;isolation:isolate;display:flex;gap:0;padding:var(--pad);
+  border:1px solid var(--border);border-radius:6px;container-type:inline-size
 }
-#projectionPicker {width:186px}
-#chartPicker {width:202px}
-.spaceToolbar .segment::before {
-  content:"";position:absolute;inset:2px auto 2px 2px;z-index:-1;
-  width:var(--thumb);border-radius:4px;background:var(--tint);
-  transition:left var(--switch) ease-in-out
+.binary::before {
+  content:"";position:absolute;inset:var(--pad) auto var(--pad) var(--pad);z-index:-1;
+  width:calc(100% - 2 * var(--pad) - var(--target));border-radius:4px;background:var(--tint);
+  transition:transform var(--switch) ease-in-out
 }
-.spaceToolbar .segment:has(button:last-child[aria-pressed=true])::before {left:calc(100% - 2px - var(--thumb))}
-#operations .spaceToolbar .segment button {
-  height:36px;flex:1;gap:0;padding:0;min-width:0;background:transparent;
+.binary:has(>button:last-child[aria-pressed=true])::before {transform:translateX(var(--target))}
+#operations .binary button {
+  flex:0 0 var(--target);gap:0;min-width:0;padding:0;border-radius:4px;
+  color:var(--mid);height:34px;background:transparent;
   transition:flex-grow var(--switch) ease-in-out
 }
-.spaceToolbar .segment .ic {width:16px;height:16px;flex:none}
-#projectionPicker span {
-  margin-left:6px;max-width:56px;overflow:hidden;
+#operations .binary button[aria-pressed=true] {flex-grow:1;color:var(--accent)}
+#operations .binary button:is(:hover,:focus-visible) {color:var(--accent);background:var(--hover)}
+.binary .ic {width:16px;height:16px;flex:none;stroke-width:1.8}
+.binary button>span {
+  overflow:hidden;max-width:0;opacity:0;
   transition:max-width var(--switch) ease-in-out,margin var(--switch) ease-in-out,opacity var(--switch)
 }
+.binary button[aria-pressed=true]>span {opacity:1;max-width:110px;margin-left:5px}
+.binary i {font-style:normal}
+@container(max-width:158px) {.binary i {display:none}}
+.spaceToolbar .binary {flex:none}
+#projectionPicker {width:134px}
+#chartPicker {width:162px}
+#operations .spaceToolbar .binary button {height:36px}
 @container(max-width:575px) {
   #cameraReset span {display:none}
   #operations #cameraReset {font-size:var(--op-lg);padding:0;width:36px;height:36px}
 }
-@container(max-width:510px) {
-  #projectionPicker {width:128px;--thumb:calc(100% - 42px)}
-   #operations #projectionPicker button[aria-pressed=false] {flex-grow:0}
-  #operations #projectionPicker button {flex:1 1 38px}
-  #projectionPicker button[aria-pressed=false] span {max-width:0;margin:0;opacity:0}
-}
-@container(max-width:448px) {
-  #chartPicker {width:92px}
-  #chartPicker span {display:none}
-}
+@container(max-width:430px) {#chartPicker {width:98px}}
 @container(max-width:332px) {
   .spaceToolbar {gap:3px}
-  #projectionPicker {width:112px;--thumb:calc(100% - 38px)}
-  #operations #projectionPicker button {flex-basis:34px}
-  #operations .spaceToolbar .segment button {font-size:var(--op-xs)}
-  #chartPicker {width:80px}
+  #projectionPicker {width:114px}
+  #chartPicker {width:88px}
+  #operations .spaceToolbar .binary {--target:31px;font-size:var(--op-xs)}
   #operations #cameraReset,#operations #viewToggle {width:34px}
-}
-@container(max-width:285px) {
-  #projectionPicker {width:78px;--thumb:calc(50% - 2px)}
-  #operations #projectionPicker button[aria-pressed=false] {flex:1}
-  #projectionPicker span {display:none}
 }
 #drawing,#gizmo {touch-action:none;user-select:none;cursor:grab}
 #drawing:active,#gizmo:active {cursor:grabbing}
@@ -238,17 +231,11 @@ body:has(#operations:not([hidden])) .brand {font-size:var(--op-lg);font-weight:5
 #selectors :is(.drum,.readout)>[inert] {position:absolute;inset:0;width:100%;pointer-events:none}
 #selectors.categorical .tensors thead {visibility:hidden}
 #selectors .readout {text-align:center;font-size:var(--op-xs);color:var(--muted);margin-top:10px;white-space:nowrap}
-.choice {display:flex;padding:3px;border-radius:6px;border:1px solid var(--border);container-type:inline-size}
-.choice button {flex:1 1 auto;min-height:32px;border-radius:4px;padding:0 2px;color:var(--mid);gap:0}
-.choice button:hover {background:var(--hover)}
-/* Measure both full names at their intrinsic widths, including padding. */
-.choice[aria-label="Variance"] button {flex:1 0 auto;padding-inline:8px}
-.choice.compact button span {display:none}
 #selectors .choice.inspected {border-color:var(--accent)}
 @container(max-width:355px) {
   #selectors {font-size:var(--op-xs);--gap:5px}
   #selectors tr>:first-child {width:66px}
-  .choice button {padding:0 1px}
+  #operations .choice {--target:32px}
 }
 #derived {border-top:1px solid var(--border);padding:20px 0 6px}
 #structureName {
@@ -405,7 +392,10 @@ body:has(#operations:not([hidden])) .brand {font-size:var(--op-lg);font-weight:5
   #operations.compact {--handle:38px}
 }
 @container(max-width:300px) {
-  #selectors tr>:first-child {width:63px}
+  #selectors tr>:first-child {width:52px;overflow:hidden;text-overflow:ellipsis}
+  #selectors {--gap:3px}
+  #operations .choice {--target:29px;--pad:1px}
+  .choice button[aria-pressed=true]>span {margin-left:2px}
 }
 @media (max-width:350px) {
   .top {padding-left:6px;padding-right:6px;gap:1px}

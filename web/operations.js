@@ -30,15 +30,15 @@ function equation(op) {
 
 // The first row changes interpretation. The second always holds the
 // tensors. Keep the full variance names available to assistive technology.
-function settings(system) {
+function settings(system, icon) {
   const categorical = system === 'categorical'
   function field(axis) {
     const { label, choices } = charts[system].axes[axis]
     const buttons = choices.map((choice) => {
-      const text = choice.replace(/variant$/, '<span>variant</span>')
-      return `<button data-axis="${axis}" data-value="${choice}" aria-label="${choice}">${text}</button>`
+      const text = choice.replace(/variant$/, '<i>variant</i>')
+      return `<button data-axis="${axis}" data-value="${choice}" aria-label="${choice}" title="${choice}">${icon(choice)}<span>${text}</span></button>`
     })
-    return `<td><div class="choice" data-dim="${axis}" role="group" aria-label="${label}">${buttons.join('')}</div></td>`
+    return `<td><div class="choice binary" data-dim="${axis}" role="group" aria-label="${label}">${buttons.join('')}</div></td>`
   }
   function columns(a, b) {
     return `<tr><td></td><th scope="col">${a}</th><th scope="col">${b}</th></tr>`
@@ -120,8 +120,7 @@ export function setupOperations(update, icon, highlight, openModal) {
   const space = $('space')
   const sheet = setupSheet(prefs, reduced)
   function switchTiming() {
-    space
-      .querySelector('.spaceToolbar')
+    $('operations')
       .style.setProperty('--switch', (reduced.matches ? 0 : 195 / prefs.speed) + 'ms')
   }
   switchTiming()
@@ -353,16 +352,6 @@ export function setupOperations(update, icon, highlight, openModal) {
     button.onclick = () => {
       if (system !== button.dataset.system) update({ system: button.dataset.system })
     }
-  function fitVariance(group) {
-    if (!group.clientWidth) return
-    group.classList.remove('compact')
-    const end = group.lastElementChild.getBoundingClientRect().right
-    const margin = group.firstElementChild.getBoundingClientRect().left - group.getBoundingClientRect().left
-    group.classList.toggle('compact', end > group.getBoundingClientRect().right - margin + 0.02)
-  }
-  const varianceObserver = new ResizeObserver((entries) => {
-    for (const { target } of entries) fitVariance(target)
-  })
   // A hold is a momentary inspection. Never push a route or change the
   // selected vertex. Capture keeps release and cancellation local.
   let holding = false
@@ -451,7 +440,7 @@ export function setupOperations(update, icon, highlight, openModal) {
   // An outgoing face is inert and has no control identifiers.
   function changeRows() {
     const template = document.createElement('template')
-    template.innerHTML = settings(system)
+    template.innerHTML = settings(system, icon)
     const first = !selectors.firstElementChild
     if (first) selectors.append(template.content)
     else {
@@ -505,13 +494,7 @@ export function setupOperations(update, icon, highlight, openModal) {
     system = name
     chart = charts[name]
     for (const button of systems) button.setAttribute('aria-pressed', button.dataset.system === system)
-    varianceObserver.disconnect()
     const first = changeRows()
-    if (system === 'operational') {
-      const group = $('selectors').querySelector('[data-dim="1"]')
-      fitVariance(group)
-      varianceObserver.observe(group)
-    }
     controls = [...selectors.querySelectorAll('button[data-axis]')]
     for (const button of controls) {
       const axis = Number(button.dataset.axis)

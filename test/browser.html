@@ -657,7 +657,9 @@
     }
     let firstLayout
     const readouts = () => all('#selectors [data-derived]').map((el) => el.textContent)
-    const checkSelectors = (names) => {
+    const checkSelectors = async (names) => {
+      await Promise.all(all('.binary').flatMap((group) =>
+        group.getAnimations({subtree:true}).map((animation) => animation.finished.catch(() => {}))))
       const groups = all('#selectors [role=group]')
       const [left, right, domain, codomain] = groups.map(box)
       const categorical = names[1] === 'Domain orientation'
@@ -693,26 +695,12 @@
           ),
         'Four binary controls with full names',
       )
-      if (!categorical) {
-        const variance = groups[0],
-          options = [...variance.children]
-        const probe = variance.cloneNode(true)
-        probe.classList.remove('compact')
-        probe.style.cssText = 'position:absolute;visibility:hidden;width:max-content;container-type:normal'
-        variance.parentNode.append(probe)
-        const fits = box(probe).width <= box(variance).width + 0.02
-        probe.remove()
-        for (const button of options) {
-          const range = doc.createRange()
-          range.selectNodeContents(button)
-          const text = range.getBoundingClientRect(),
-            r = box(button)
-          check(text.left - r.left >= 7.95 && r.right - text.right >= 7.95, 'Padded variance labels')
-          check(
-            box(button.querySelector('span')).width > 0 === fits,
-            'Use full variance names only when they fit',
-          )
-        }
+      for (const button of all('.binary button')) {
+        const active = button.getAttribute('aria-pressed') === 'true'
+        check(button.title === button.getAttribute('aria-label') &&
+          box(button.querySelector('svg')).width > 0 &&
+          (box(button.querySelector('span')).width > 0) === active,
+          'Icon and active caption for ' + button.title)
       }
       const layout = [...groups, summary, $('#chartPicker')].map((el) => {
         const r = box(el)
@@ -746,7 +734,7 @@
     }
     const operational = ['Product', 'Sum', 'Covariant', 'Contravariant', 'Lax', 'Oplax']
     checkGizmo(operational)
-    checkSelectors(['Domain tensor', 'Variance', 'Direction', 'Codomain tensor'])
+    await checkSelectors(['Domain tensor', 'Variance', 'Direction', 'Codomain tensor'])
     const home = pose()
     // Inspect the first frame after input. Dragging a tip must not trigger its alignment click.
     const orbit = async (el, pointerType) => {
@@ -865,7 +853,7 @@
       checkRotation('Undivise')
       check(positions() === beforeSwitch, 'Nested chart change keeps all segments')
     }
-    checkSelectors(['Domain tensor', 'Domain orientation', 'Codomain orientation', 'Codomain tensor'])
+    await checkSelectors(['Domain tensor', 'Domain orientation', 'Codomain orientation', 'Codomain tensor'])
     checkGizmo(['Product', 'Sum', 'Domain Id', 'Domain Dual', 'Codomain Id', 'Codomain Dual'])
     click('[data-system=operational]')
     check(positions() === beforeSwitch, 'Interrupt chart change without exchanging endpoints')

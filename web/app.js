@@ -29,6 +29,18 @@ const icons={
  swap:'<path d="m16 3 4 4-4 4" /><path d="M20 7H4" /><path d="m8 21-4-4 4-4" /><path d="M4 17h16" />', // arrow-right-left
 };
 icons.nested=icons.cube+'<g transform="translate(6 6) scale(.5)" stroke-width="3">'+icons.cube+'</g>';
+// Original paths for the mathematical controls, in the same 24-unit grid.
+Object.assign(icons,{
+ Operational:'<path d="M5 3h2q2 0 3 3l6 12q1 3 3 3h1M12 10 5 21"/>',
+ Categorical:'<path d="M4 4h15m-3-3 3 3-3 3M20 9v11m-3-3 3 3 3-3M4 8l11 11m-5 0h5v-5"/>',
+ Covariant:'<path d="M3 7h18l-3-3m3 3-3 3M3 17h18l-3-3m3 3-3 3"/>',
+ Contravariant:'<path d="M3 7h18l-3-3m3 3-3 3M21 17H3l3-3m-3 3 3 3"/>',
+ Lax:'<path d="M2 12h8L6 8m4 4-4 4m16-4h-8l4-4m-4 4 4 4"/>',
+ Oplax:'<path d="M10 12H2l4-4m-4 4 4 4m8-4h8l-4-4m4 4-4 4"/>',
+ Id:'<path d="M3 12h18l-5-5m5 5-5 5"/>',
+ Dual:'<path d="M21 12H3l5-5m-5 5 5 5"/>',
+ Sum:icons.plus,Product:icons.close
+})
 const icon=k=>'<svg class="ic" aria-hidden="true" viewBox="0 0 24 24">'+icons[k]+'</svg>';
 for(const el of $$('[data-icon]')) el.insertAdjacentHTML('afterbegin',icon(el.dataset.icon));
 const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
