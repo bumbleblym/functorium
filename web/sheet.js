@@ -32,7 +32,7 @@ export function setupSheet(prefs, reduced, endSample) {
     drag
   const focus = (el) => el?.focus({ preventScroll: true })
   function motion() {
-    sheet.style.setProperty('--duration', reduced.matches ? '0ms' : 150 / prefs.speed + 'ms')
+    root.style.setProperty('--duration', reduced.matches ? '0ms' : 150 / prefs.speed + 'ms')
   }
   let indexHeight
   function scrollBounds() {
@@ -42,7 +42,7 @@ export function setupSheet(prefs, reduced, endSample) {
       // Only the index hugs its contents. Inputs keep a fixed preview
       // height, even as an edit adds a reset action or reveals a hint.
       indexHeight = height + bar.offsetHeight + 1
-      sheet.style.setProperty('--index-stop', height)
+      root.style.setProperty('--index-stop', height)
     }
     sheet.classList.toggle('moreAbove', panel.scrollTop > 0.5)
     sheet.classList.toggle('moreBelow', panel.scrollHeight - height - panel.scrollTop > 0.5)
@@ -105,7 +105,7 @@ export function setupSheet(prefs, reduced, endSample) {
     }
     drag = null
     sheet.classList.remove('dragging')
-    sheet.style.removeProperty('--opening')
+    root.style.removeProperty('--opening')
     const operation = panel.hidden && !$('derived').hidden
     if (operation && value) folded = false
     const rest = operation && roomForSummary && !folded ? 1 : 0
@@ -236,10 +236,10 @@ export function setupSheet(prefs, reduced, endSample) {
     sheet.style.setProperty('--preview', preview + 'px')
     const collapsed = bar.offsetHeight + 1
     // Pixel distances keep integer stops exact even on short landscapes.
-    sheet.style.setProperty('--preview-stop', preview - collapsed)
+    root.style.setProperty('--preview-stop', preview - collapsed)
     sheet.style.setProperty('--overlap-stop', Math.max(0, available - collapsed))
-    sheet.style.setProperty('--half-stop', height / 2 - collapsed)
-    sheet.style.setProperty('--full-stop', height - collapsed)
+    root.style.setProperty('--half-stop', height / 2 - collapsed)
+    root.style.setProperty('--full-stop', height - collapsed)
     if (fits !== roomForSummary) {
       roomForSummary = fits
       folded = false
@@ -359,7 +359,7 @@ export function setupSheet(prefs, reduced, endSample) {
     d.time = time
     d.offset = Math.max(0, Math.min(d.stops[0], d.start + y - d.y))
     sheet.classList.add('dragging')
-    sheet.style.setProperty('--opening', d.stops[0] - d.offset)
+    root.style.setProperty('--opening', d.stops[0] - d.offset)
   }
   function end(time, cancelled) {
     const d = drag

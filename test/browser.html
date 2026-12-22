@@ -174,9 +174,18 @@
       t.dispatchEvent(new Event('input', { bubbles: true }))
     }
     check(!visible('#viewPanel'), 'Closed view settings')
+    for (const [mode, n] of [
+      ['Front', 7],
+      ['Selected', 1],
+      ['None', 0],
+      ['All', 8],
+    ]) {
+      setView('labels', mode)
+      check(labels().filter((el) => +style(el).opacity > 0).length === n, 'Label visibility ' + mode)
+    }
     click('#viewToggle')
     await Promise.all(
-      $('#sheet')
+      $('#operations')
         .getAnimations()
         .map((a) => a.finished),
     )
@@ -195,15 +204,6 @@
         doc.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2) === restore,
         'Inspector never intercepts View settings',
       )
-    }
-    for (const [mode, n] of [
-      ['Front', 7],
-      ['Selected', 1],
-      ['None', 0],
-      ['All', 8],
-    ]) {
-      setView('labels', mode)
-      check(labels().filter((el) => +style(el).opacity > 0).length === n, 'Label visibility ' + mode)
     }
     check(
       all('#viewGroups summary')
@@ -300,7 +300,7 @@
     click('#viewRestore')
     keys('Escape')
     check(!visible('#viewPanel'), 'Dismiss view settings')
-    await Promise.all($('#sheet').getAnimations().map(a => a.finished))
+    await Promise.all($('#operations').getAnimations().map(a => a.finished))
     const checkTypeScale = () => {
       const sizes = ['12px', '13px', '14px', '16px']
       const handleSize = $('.compact[data-sheet=collapsed] #sheet.operation')
@@ -766,7 +766,7 @@
     const checkSelectors = async (names) => {
       await settle()
       if ($('#operations').dataset.sheet === 'preview') click('#sheetClose')
-      await Promise.all($('#sheet').getAnimations().map(a=>a.finished))
+      await Promise.all($('#operations').getAnimations().map(a=>a.finished))
       for (let i = 0; i < 90; ++i) {
         if (all('.binary').every(group => +group.style.getPropertyValue('--position') ===
           Number(group.lastElementChild.getAttribute('aria-pressed') === 'true'))) break

@@ -806,13 +806,22 @@ export function setupOperations(update, icon, highlight, openModal) {
       v.emphasis = holding ? 1 : 1 - nested * (v.op.codomain.tensor === 'Product' ? sumShare : 1 - sumShare)
     }
     const coatings = paintFaces(polygons, solid.faces, prefs, sumShare, nested, light, changed, canvas)
-    const { width, height } = viewport
+    const { width, height, stacked } = viewport
+    function paintLabel(label, box) {
+      // The compass and operation boxes already share the stage origin.
+      const bottom = box.y + box.height / 2
+      if (stacked && bottom !== label.bottom) {
+        label.bottom = bottom
+        label.style.setProperty('--label-bottom', bottom)
+      }
+      paintHalo(label, box, coatings, width, height)
+    }
     for (const { label, box } of camera.tips)
-      if (box) paintHalo(label, box, coatings, width, height)
+      if (box) paintLabel(label, box)
     pickable.length = 0
     for (const name of names.values()) {
       const { p, dot, cutout, prominent } = name
-      paintHalo(name.button, name, coatings, width, height)
+      paintLabel(name.button, name)
       const emphasis = projected.get(p.op).emphasis
       // Both layers share the same depth range for text. Only actual
       // overlaps and end-on edges can reduce a selected name's contrast.

@@ -17,7 +17,7 @@ explains how the application implements them.
 - Preserve visual centres through changes in size, state or depth. Keep the user's framing when opening details or filtering a view.
 - Use spatial relationships to communicate structure. Make the meaning of a connection explicit wherever it could be mistaken for a mathematical claim.
 - Leave enough space between independent elements to prevent accidental groupings.
-- Keep labels attached to their subjects. Fade secondary detail progressively before moving a label or shrinking its type.
+- Keep labels attached to their subjects. Fade secondary detail progressively before moving a label or shrinking its type. Let a moving boundary hide a whole label before it clips the text.
 
 ### Selection and feedback
 

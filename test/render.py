@@ -1126,6 +1126,81 @@ def check_sheet(page):
     print("Latest selection and camera cancellation passed")
 
 
+def check_sheet_clearance(browser, url):
+    page = browser.new_page(viewport=dict(width=402, height=874), reduced_motion='reduce')
+    page.goto(url)
+    page.locator('#vertices .chosen').wait_for()
+    page.evaluate('document.fonts.ready')
+    # Read actual text and surface bounds independently of the projected boxes.
+    def sample():
+        return page.evaluate("""()=>{
+          const $=s=>document.querySelector(s), box=e=>e.getBoundingClientRect()
+          const sheet=box($('#sheet')), stage=box($('#space')), drawing=$('#drawing')
+          const overlap=sheet.left<stage.right-.1 && sheet.top<stage.bottom-.1
+          const labels=[...document.querySelectorAll('#vertices button:not([hidden]),#gizmo button span:last-child')]
+          const ink={}
+          for (const el of labels) {
+            const b=box(el), gap=sheet.top-b.bottom, css=getComputedStyle(el)
+            const alpha=+css.opacity, base=+css.getPropertyValue('--visibility')
+            ink[el.textContent]=alpha
+            if (overlap && gap<=0) {
+              if (alpha!==0) throw Error('Cut label '+el.textContent+' '+gap)
+              if (document.elementsFromPoint(b.x+b.width/2,b.top+1).includes(el))
+                throw Error('Invisible hit '+el.textContent)
+            } else if ((!overlap || gap>=7) && Math.abs(alpha-base)>.001)
+              throw Error('Unobstructed label '+el.textContent+' '+gap)
+          }
+          return {ink,top:sheet.top,frame:[drawing.dataset.pose,drawing.dataset.zoom,drawing.dataset.radius,
+                  ...labels.map(el=>[box(el).x,box(el).y])]}
+        }""")
+    handle = page.locator('#sheetHandle')
+    for projection, theme in [('cube','light'), ('nested','dark')]:
+        page.emulate_media(color_scheme=theme)
+        page.locator(f'[data-projection={projection}]').click()
+        page.locator('#viewToggle').click()
+        for w,h in [(402,874),(402,681),(568,320),(1440,900),(402,681)]:
+            page.set_viewport_size(dict(width=w,height=h))
+            page.evaluate("new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))")
+            sample()
+        page.locator('#viewClose').click()
+        # Drag the operation inspector from its flush preview across both kinds
+        # of label and back. The projected positions must not follow the sheet.
+        handle.click()
+        start = sample()
+        b = handle.bounding_box()
+        x,y = b['x']+70,b['y']+18
+        page.mouse.move(x,y)
+        page.mouse.down()
+        for target in ['#gizmo [data-dim="0"][data-sign="1"] span:last-child','#vertices .chosen']:
+            name,bottom = page.locator(target).evaluate('e=>[e.textContent,e.getBoundingClientRect().bottom]')
+            amounts = []
+            for gap in (10,5,3,0,3,5,10):
+                page.mouse.move(x,y+bottom-start['top']+gap)
+                s = sample()
+                assert s['frame']==start['frame']
+                amounts.append(s['ink'][name])
+            assert amounts==amounts[::-1] and amounts[0]>amounts[1]>amounts[2]>amounts[3]==0, (name,amounts)
+        page.mouse.up()
+        page.keyboard.press('Escape')
+    # Freeze a real snap, interrupt it with the close action and check that
+    # both frames use their current edge, even though the destination changed.
+    set_motion(page,reduced=False)
+    def midway(button, fraction):
+        page.evaluate("""([button,fraction])=>{
+          document.getElementById(button).click()
+          const [a]=document.querySelector('#operations').getAnimations()
+          a.pause()
+          a.currentTime=a.effect.getTiming().duration*fraction
+        }""", [button,fraction])
+        return sample()
+    rest=sample()
+    opening=midway('viewToggle',.8)
+    closing=midway('viewClose',.2)
+    assert opening['top']<closing['top']<rest['top'] and opening['frame']==closing['frame']==rest['frame']
+    page.close()
+    print('Live sheet clearance, label hits, resizing and interrupted motion passed')
+
+
 def check_adjustments(browser, url):
     page = browser.new_page(has_touch=True, reduced_motion="reduce")
     page.goto(url)
@@ -1323,11 +1398,15 @@ def check_setting_samples(browser, url):
         preview.tap()
         if w<1000:
             page.locator('#viewBack').tap()
-            page.locator('#sheetHandle').press('ArrowUp')
         else:
             group('Sum codomain')
-        group('Motion')
         assert set(active())=={'Product'} and state()==before
+        if w<1000:
+            page.locator('#sheetHandle').press('ArrowUp')
+        group('Motion')
+        assert state()==before
+        if page.locator('#operations.stacked').count():
+            assert not active()
         trace=page.locator('#replayTrace')
         turn=page.locator('#replayEversion')
         assert trace.is_hidden() and turn.is_hidden()
@@ -1608,8 +1687,7 @@ def check_title(browser,url):
     def midway(button):
         page.evaluate("""button=>{
           document.getElementById(button).click()
-          const sheet=document.querySelector('#sheet')
-          for (const a of sheet.getAnimations({subtree:true})) {
+          for (const a of document.querySelector('#operations').getAnimations()) {
             a.pause()
             a.currentTime=a.effect.getTiming().duration*.4
           }
@@ -2604,6 +2682,7 @@ def run(engine, url, typography_only=False):
     check_nested_legibility(browser, url)
     check_transparent_layers(page)
     check_sheet(page)
+    check_sheet_clearance(browser, url)
     check_title(browser, url)
     check_adjustments(browser, url)
     check_settings_camera(browser, url)

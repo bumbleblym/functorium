@@ -241,10 +241,21 @@ previous wave. Elapsed time is weighted by the motion preference.
 
 [sheet.js](web/sheet.js) chooses layout from the grid's measured space
 inside safe areas. CSS consumes the same compact and stacked flags.
-A fixed handle track isolates stage fitting from sheet movement. One
-registered property drives translation and interpolation of the native
-heading and formula through drags and interrupted snaps. The selector
-grid supplies the collapsed arrow position and the space available for
+A fixed handle track isolates stage fitting from sheet movement. A single
+registered property on the Operations grid drives sheet translation,
+heading and formula interpolation, and label clearance through drags
+and interrupted snaps.
+
+In the stacked layout, the preview and full stops coincide with the bottom
+and top of the stage. Their midpoint minus the live opening gives the
+sheet edge relative to the stage centre. The renderer publishes the lower
+edge of each compass and operation label from its projected text box.
+CSS fades the remaining ink as that gap closes, including the halo, and
+releases the label's pointer target at zero. Sheet movement needs no
+projection pass or per-frame geometry reads. Side-by-side layouts leave
+the diagram untouched.
+
+The selector grid supplies the collapsed arrow position and the space available for
 a persistent summary on resize. The sheet gains elevation as it
 crosses the measured selector gutter in landscape. While the inspector
 is inert the handle carries the formula as its accessible description.

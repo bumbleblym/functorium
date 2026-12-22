@@ -170,7 +170,7 @@ body:has(#operations:not([hidden])) .brand {font-size:var(--op-lg);font-weight:5
 .nameMetrics span {grid-area:1/1;width:max-content}
 #operations #vertices button {
   pointer-events:auto;position:absolute;left:0;top:0;
-  opacity:calc(var(--fade) * var(--visibility));
+  opacity:calc(var(--fade) * var(--visibility) * var(--sheet-ink,1));
   --rest:color-mix(in srgb,var(--accent) calc(var(--power,0) * 100%),var(--text));
   color:color-mix(in srgb,var(--preview-ink) calc(100% * var(--feedback,0)),var(--rest));
 }
@@ -207,11 +207,11 @@ body:has(#operations:not([hidden])) .brand {font-size:var(--op-lg);font-weight:5
 }
 #gizmo button span:last-child {
   position:absolute;width:max-content;left:50%;top:50%;
-  opacity:var(--visibility);pointer-events:auto
+  opacity:calc(var(--visibility) * var(--sheet-ink,1));pointer-events:auto
 }
 #gizmo button:focus-visible {outline:none}
 #gizmo button:focus-visible span:first-child {outline:1px solid var(--accent)}
-#gizmo button:focus-visible span:last-child {opacity:1;z-index:2000!important}
+#gizmo button:focus-visible span:last-child {opacity:var(--sheet-ink,1);z-index:2000!important}
 #gizmo button span:first-child {position:absolute;inset:0;pointer-events:auto}
 /* A small transparent centre target leaves a second end-on target
    around it. Both names remain separate buttons at every angle. */
@@ -461,12 +461,25 @@ body:has(#operations:not([hidden])) .brand {font-size:var(--op-lg);font-weight:5
   position:absolute;grid-area:auto;inset:0;z-index:2;overflow:clip;
   pointer-events:none;border:0;background:none
 }
-@property --opening {syntax:"<number>";inherits:false;initial-value:0}
+@property --opening {syntax:"<number>";inherits:true;initial-value:0}
+/* One native transition drives both the surface and label clearance.
+   Pass the live value only to the branches that use it. */
+#operations.compact {transition:--opening var(--duration) ease-out}
+#operations.compact:has(#sheet.dragging) {transition:none}
+.compact :is(#square,#skeleton,.spaceToolbar),.compact:not(.stacked) #space,.compact #sheet>* {--opening:initial}
+.stacked :is(#vertices button,#gizmo button span:last-child) {
+  /* Preview meets the stage bottom, full meets its top. */
+  --sheet-top:calc((var(--full-stop) + var(--preview-stop)) / 2 - var(--opening));
+  /* Smoothly clear the text and its halo before either is cut. */
+  --room:clamp(0,(var(--sheet-top) - var(--label-bottom) - 1.75) / 5,1);
+  --sheet-ink:calc(var(--room) * var(--room) * (3 - 2 * var(--room)));
+  /* Keep padded hits until the label vanishes, then release them. */
+  clip-path:inset(calc(50% - (50% + 6px) * sign(var(--room))) -6px)
+}
 .compact #sheet {
   position:absolute;bottom:0;right:0;pointer-events:auto;width:var(--side);
   height:100%;overflow:hidden;border-top:1px solid var(--border);
-  transform:translateY(calc(100% - var(--handle) - var(--opening) * 1px));
-  transition:--opening var(--duration) ease-out
+  transform:translateY(calc(100% - var(--handle) - var(--opening) * 1px))
 }
 .stacked #sheet {width:100%}
 .compact:not(.stacked) #sheet {border-left:1px solid var(--border)}
@@ -530,16 +543,16 @@ body:has(#operations:not([hidden])) .brand {font-size:var(--op-lg);font-weight:5
 @container (max-width:290px) {
   .compact #sheet.operation #derived {--summary-size:var(--op-xs)}
 }
-.compact[data-sheet=preview] #sheet {--opening:var(--preview-stop)}
+.compact[data-sheet=preview] {--opening:var(--preview-stop)}
 .compact[data-sheet=preview] #sheet:not(.dragging) #inspector {
   flex:none;height:calc(var(--preview) - var(--handle) + 32px);overflow:clip;padding-bottom:0
 }
 .compact[data-sheet=preview] #sheet:not(.dragging) #study {display:none}
-.compact[data-sheet=half] #sheet {--opening:var(--half-stop)}
-.compact[data-sheet=expanded] #sheet {--opening:var(--full-stop)}
+.compact[data-sheet=half] {--opening:var(--half-stop)}
+.compact[data-sheet=expanded] {--opening:var(--full-stop)}
 .compact[data-sheet=half] #sheet:not(.dragging) #inspector,
 #sheet.index #viewPanel {max-height:calc(50% - var(--handle))}
-.compact[data-sheet=half] #sheet.index {--opening:var(--index-stop,var(--half-stop))}
+.compact[data-sheet=half]:has(#sheet.index) {--opening:var(--index-stop,var(--half-stop))}
 #sheet.index #viewPanel {flex:none}
 .compact:not([data-sheet=collapsed]) #sheet,.compact #sheet.dragging {
   border-radius:12px 12px 0 0;box-shadow:var(--shadow)
@@ -554,7 +567,6 @@ body:has(#operations:not([hidden])) .brand {font-size:var(--op-lg);font-weight:5
   box-shadow:0 calc(10px * var(--lift)) calc(42px * var(--lift))
     color-mix(in srgb,var(--shade) calc(100% * var(--lift)),transparent)
 }
-.compact #sheet.dragging {transition:none}
 .compact[data-sheet=collapsed] #sheetClose,#sheet.settings :is(#inspector,#sheetClose) {display:none}
 .compact #viewPanel header {display:none}
 #sheet.settings #sheetHandle {font-family:inherit}
