@@ -264,9 +264,13 @@ and tensor controls remain independent.
 
 Vertical drags use the arc length per step. Samples coalesce on the shared
 frame clock. Release projects recent velocity up to 0.38 of a step before
-rounding, then follows a monotone cubic to rest. A drag suppresses its
+rounding. A one-stop turn takes 300 ms at normal speed. Cubic Hermite
+segments carry release and interruption velocity into the next turn.
+A drag suppresses its
 compatibility click and contributes at most one history entry. Wheel input,
 the preview, current name and arrow keys advance the same unwrapped position.
+The wheel handler groups a burst and its decaying tail. A pause, reversal,
+distinct repeated notch or fresh acceleration after decay starts another turn.
 Reduced motion keeps direct manipulation and snaps without coasting.
 A wire crossing creates no new vertex. Picking, comparisons and pulses
 use endpoint identities from the active chart.

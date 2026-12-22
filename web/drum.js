@@ -5,6 +5,55 @@ import { charts } from './space.js'
 const systemAt = (index) => (index % 2 ? 'categorical' : 'operational')
 const wrap = (i) => ((i % 8) + 8) % 8
 
+// WheelEvent has no portable gesture-end signal. Count the onset of a
+// burst, a reversal, or renewed acceleration after the previous peak.
+// A conventional wheel can send evenly spaced, identical notches.
+export function wheelGestures() {
+  let time = -Infinity,
+    mode,
+    sign = 0,
+    previous = 0,
+    peak = 0
+  return ({ timeStamp, deltaY, deltaMode }) => {
+    const gap = timeStamp - time
+    const size = Math.abs(deltaY)
+    const direction = Math.sign(deltaY)
+    const notch = (deltaMode !== 0 || size >= 40) && size === previous && previous === peak && gap >= 45
+    const renewed = previous <= peak * 0.45 && size >= Math.max(6, previous * 1.65, previous + 4)
+    const start = mode !== deltaMode || gap >= 180 || direction !== sign || notch || renewed
+    peak = start ? size : Math.max(size, peak)
+    mode = deltaMode
+    previous = size
+    sign = direction
+    time = timeStamp
+    return start ? direction : 0
+  }
+}
+
+export function drumTurn(from, target, velocity = 0) {
+  const distance = target - from
+  // Carry the exact tangent into a new cubic Hermite segment. Shorten
+  // very fast releases to prevent overshoot. A reversal can coast a
+  // little in the old direction before pulling back to the new stop.
+  const limit = velocity * distance > 0 ? 3 * Math.abs(distance) : 1
+  const duration = Math.min(
+    480,
+    Math.max(100, 300 * Math.sqrt(Math.abs(distance))),
+    velocity ? limit / Math.abs(velocity) : distance ? Infinity : 0,
+  )
+  const tangent = velocity * duration
+  return (elapsed) => {
+    if (elapsed >= duration) return { position: target, velocity: 0, moving: false }
+    const t = elapsed / duration
+    const rest = 1 - t
+    return {
+      position: from + distance * t * t * (3 - 2 * t) + tangent * t * rest ** 2,
+      velocity: (6 * distance * t * rest + tangent * rest * (1 - 3 * t)) / duration,
+      moving: true,
+    }
+  }
+}
+
 function field(system, axis, icon) {
   const { label, choices } = charts[system].axes[axis]
   const buttons = choices.map((choice) => {
@@ -44,10 +93,12 @@ export function setupDrum(root, icon, frames, reduced, prefs, change) {
   const stage = root.querySelector('.drum')
   const rotor = stage.firstElementChild
   const faces = [...rotor.children]
+  const previews = faces.map((face) => face.querySelector('.peek'))
   const buttons = [...root.querySelectorAll('[data-index]')]
   let position = 0,
     stop,
     target = 0,
+    turnVelocity = 0,
     running = false,
     lastPoint
 
@@ -90,13 +141,20 @@ export function setupDrum(root, icon, frames, reduced, prefs, change) {
     if (nearest !== stop) activate(nearest)
     // Lighting falls off continuously with each surface normal.
     for (let i = nearest - 1; i <= nearest + 1; i++) {
-      const shade = (1 - Math.cos(((position - i) * Math.PI) / 4)) * 9
+      const angle = ((position - i) * Math.PI) / 4
+      const cosine = Math.cos(angle)
+      const shade = (1 - cosine) * 9
+      // Limit the alternate name to the heading aperture. Its leading
+      // edge travels with the facet, so a second copy never trails the dial.
+      const shift = (1 - cosine) / 2 - Math.sin(angle) / (2 * Math.tan(Math.PI / 8))
+      previews[wrap(i)].style.clipPath = 'inset(0 0 calc(var(--face) * ' + Math.max(0, shift) + ') 0)'
       faces[wrap(i)].style.backgroundColor = 'color-mix(in srgb,var(--text) ' + shade + '%,var(--panel))'
     }
   }
   function reset(name) {
     frames.cancel('drum')
     running = false
+    turnVelocity = 0
     drag = null
     replace = false
     stage.classList.remove('dragging')
@@ -115,23 +173,18 @@ export function setupDrum(root, icon, frames, reduced, prefs, change) {
     change(systemAt(stop), (1 - Math.cos(Math.PI * position)) / 2, moving, replace)
     if (stop !== old) replace = true
   }
-  function snap(destination, velocity = 0) {
+  function snap(destination, velocity = turnVelocity) {
     frames.cancel('drum')
     target = destination
-    const from = position,
-      distance = target - from
-    const duration = Math.min(680, 520 * Math.sqrt(Math.abs(distance)))
-    // A monotone cubic Hermite segment carries the release velocity
-    // into the chosen stop, with zero velocity at the detent.
-    const slope = Math.max(0, Math.min(3, (velocity * duration) / (distance || 1)))
+    const sample = drumTurn(position, target, velocity)
     let last = performance.now(),
       elapsed = 0
     function tick(now) {
       elapsed += Math.max(0, now - last) * prefs.speed
       last = Math.max(last, now)
-      const t = reduced.matches || !duration ? 1 : Math.min(1, elapsed / duration)
-      const u = t * t * (3 - 2 * t) + slope * t * (1 - t) ** 2
-      publish(t === 1 ? target : from + distance * u, t < 1)
+      const turn = sample(reduced.matches ? Infinity : elapsed)
+      turnVelocity = turn.velocity
+      publish(turn.position, turn.moving)
       if (running) frames.queue('drum', tick)
     }
     tick(last)
@@ -162,19 +215,14 @@ export function setupDrum(root, icon, frames, reduced, prefs, change) {
     e.preventDefault()
     step(e.key === 'ArrowUp' ? -1 : 1)
   }
-  let wheelAt = -Infinity,
-    wheelSign = 0
+  const wheel = wheelGestures()
   stage.addEventListener(
     'wheel',
     (e) => {
       if (!e.deltaY || e.ctrlKey || e.metaKey || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return
       e.preventDefault()
-      const sign = Math.sign(e.deltaY)
-      // Treat a trackpad's inertial tail as part of the same notch.
-      if (sign !== wheelSign || e.timeStamp - wheelAt > 95 || e.deltaMode || Math.abs(e.deltaY) >= 90)
-        step(sign)
-      wheelSign = sign
-      wheelAt = e.timeStamp
+      const delta = wheel(e)
+      if (delta) step(delta)
     },
     { passive: false },
   )
@@ -231,7 +279,7 @@ export function setupDrum(root, icon, frames, reduced, prefs, change) {
     const velocity = cancelled || reduced.matches || e.timeStamp - d.time > 85 ? 0 : d.velocity
     const coast = Math.max(-0.38, Math.min(0.38, velocity * 110))
     publish(d.value, true)
-    snap(Math.round(d.value + coast), velocity)
+    snap(Math.round(d.value + coast), velocity / prefs.speed)
   }
   stage.onpointercancel = stage.onpointerup = release
   stage.onlostpointercapture = (e) => {

@@ -331,6 +331,19 @@ def check_drum(page):
     settle()
     assert angle() == 45
     page.emulate_media(reduced_motion="reduce")
+    def scroll(deltas):
+        page.locator("#chartPicker").evaluate("""(el, values) => {
+          for (const deltaY of values)
+            el.dispatchEvent(new WheelEvent('wheel',{deltaY,cancelable:true,bubbles:true}))
+        }""", deltas)
+    # One large trackpad flick, followed immediately by a fresh impulse
+    # and a deliberate reversal. Each contributes exactly one step.
+    scroll([-6, -38, -136, -118, -98, -70, -42, -18, -4, -1])
+    assert angle() == 0
+    scroll([-12, -91, -65, -22, -5])
+    assert angle() == -45
+    scroll([3, 24, 109, 91, 62, 30, 3])
+    assert angle() == 0 and pose() == before
     # WebKit may report correct DOM boxes but flatten composed 3D planes.
     # Confirm each of the eight active faces actually contributes pixels.
     clip = page.locator("#chartPicker").bounding_box()
