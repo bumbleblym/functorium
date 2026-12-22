@@ -502,13 +502,15 @@
     const checkHalos = () => {
       const backdrop = style($('#space')).backgroundColor
       for (const label of [...labels(), ...all('#gizmo button span:last-child')]) {
-        const css = style(label)
+        const layers = [...label.querySelectorAll('.halo:not([hidden])')]
+        const css = style(layers[0])
         check(
           css.webkitTextStrokeColor === backdrop &&
-            parseFloat(css.webkitTextStrokeWidth) >= 3 &&
-            parseFloat(css.webkitTextStrokeWidth) <= 4 &&
-            css.paintOrder.startsWith('stroke'),
-          'Glyph halo matches the stage for ' + label.textContent,
+            layers.every(layer => layer.dataset.glyphs === label.textContent &&
+              layer.getAttribute('aria-hidden') === 'true' &&
+              style(layer).pointerEvents === 'none' && +style(layer).zIndex < 0 &&
+              parseFloat(style(layer).webkitTextStrokeWidth) === 3.5),
+          'Noninteractive stage and face strokes behind ' + label.textContent,
         )
       }
     }
