@@ -1,5 +1,5 @@
 import { setupToggles } from './toggles.js'
-import { setupCoordinates, setupAxisLinks } from './coordinates.js'
+import { setupCoordinates } from './coordinates.js'
 import { setupFormula } from './formula.js'
 import { setupSheet } from './sheet.js'
 import { setupPreferences, accentOn, canvasBrightness } from './preferences.js'
@@ -419,24 +419,19 @@ export function setupOperations(update, icon, highlight, openModal) {
   })
 
   const syncToggles = setupToggles($('operations'), frames, reduced, prefs)
-  const links = setupAxisLinks(picker, camera, frames, reduced, prefs)
   for (const button of picker.buttons) {
     const axis = Number(button.dataset.index)
     const target = () => (button.getAttribute('aria-pressed') === 'true' ? null : chart.flip(point, axis))
     button.onclick = () => {
       if (target()) select(target())
     }
-    function previewValue(value) {
-      links.preview(value)
-      hover(value ? target() : null)
-    }
     button.onpointerenter = (e) => {
-      if (e.pointerType !== 'touch' && !e.buttons && !holding && !picker.running) previewValue(button)
+      if (e.pointerType !== 'touch' && !e.buttons && !holding && !picker.running) hover(target())
     }
     button.onfocus = () => {
-      if (!touch && button.matches(':focus-visible')) previewValue(button)
+      if (!touch && button.matches(':focus-visible')) hover(target())
     }
-    button.onpointerleave = button.onblur = () => previewValue(null)
+    button.onpointerleave = button.onblur = () => hover(null)
     if (axis === 3) bindTensor(button)
   }
   const modes = [...$('operations').querySelectorAll('[data-projection]')]
@@ -464,7 +459,6 @@ export function setupOperations(update, icon, highlight, openModal) {
     if (moving) frames.queue('feedback', advanceFeedback)
   }
   function cancelPreview() {
-    links.clear()
     if (preview || feedback.size) hover(null, true)
   }
   window.addEventListener('pointerdown', (e) => {
@@ -1031,7 +1025,6 @@ export function setupOperations(update, icon, highlight, openModal) {
     }
     hover(null, true)
     edgeView.show(next, wires)
-    links.sync(chart, previous, point, !!next.edge, animate && !fromSlide)
     sheet.change(next, selectionSource)
     selectionSource = null
     if (fromSlide) {

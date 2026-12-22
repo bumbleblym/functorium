@@ -179,6 +179,7 @@ body:has(#operations:not([hidden])) .brand {font-size:var(--op-lg);font-weight:5
 #selectors.nested [data-axis="3"] {touch-action:none;user-select:none;-webkit-touch-callout:none}
 /* Each control has a text target and a transparent target on its tip. */
 #gizmo {
+  --compass:color-mix(in srgb,var(--text) calc(42% * var(--orbit,0)),var(--muted));
   /* A fixed even-sized hub gives the arms and hit targets one exact
      origin even when the stage insets are fractional CSS pixels. */
   position:absolute;z-index:1;
@@ -196,10 +197,10 @@ body:has(#operations:not([hidden])) .brand {font-size:var(--op-lg);font-weight:5
 #viewGroups div:has(:disabled) {opacity:.55}
 #gizmo[data-mode="Lines only"] button:not(:focus-visible) span:last-child {opacity:0;pointer-events:none}
 #gizmo i,#gizmo button {position:absolute;top:50%;left:50%}
-#gizmo i {height:1px;width:1px;margin-top:-.5px;transform-origin:left center;background:var(--muted)}
-#gizmo button {
+#gizmo i {height:1px;width:1px;margin-top:-.5px;transform-origin:left center;background:var(--compass)}
+#operations #gizmo button {
   width:24px;height:24px;margin:-12px 0 0 -12px;font-size:var(--op-xs);pointer-events:none;
-  color:var(--muted);background:none
+  color:var(--compass);background:none
 }
 #gizmo button span:last-child {
   position:absolute;width:max-content;left:50%;top:50%;
@@ -285,18 +286,6 @@ body:has(#operations:not([hidden])) .brand {font-size:var(--op-lg);font-weight:5
   #operations #chartPicker:not(.sliding) .current .binary button:hover {color:var(--accent)}
 }
 #operations #chartPicker.sliding .binary button {--caption:var(--text)}
-#gizmo i,#gizmo button {
-  --compass:color-mix(in srgb,var(--text) calc(42% * var(--orbit,0)),var(--muted));
-  --linked:color-mix(in srgb,var(--accent) calc(100% * var(--link,0)),var(--compass))
-}
-#gizmo i {background:var(--linked)}
-#operations #gizmo button {color:var(--linked)}
-#selectors .binary button:not([aria-pressed=true]) .ic {
-  color:color-mix(in srgb,var(--accent) calc(100% * var(--link,0)),currentColor)
-}
-#selectors .binary:not(.inspected) button[aria-pressed=true] {
-  --caption:color-mix(in srgb,var(--accent) calc(100% * var(--link,0)),var(--text))
-}
 .fields .choice :is(.ic,button>span) {translate:0 calc(var(--offset) * var(--step))}
 .headings {
   position:absolute;left:0;right:0;height:var(--heading);text-align:center;

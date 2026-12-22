@@ -129,7 +129,7 @@ export function setupCamera(drawing, frames, reduced, prefs, charts) {
   const gizmo = $('gizmo')
   const resetButton = $('cameraReset')
   const tips = []
-  const camera = { pose: resetPose, zoom: 1, tips, pickTip }
+  const camera = { pose: resetPose, zoom: 1, tips }
   for (let i = 0; i < 3; i++)
     for (const sign of [-1, 1]) {
       const button = document.createElement('button')
@@ -187,7 +187,7 @@ export function setupCamera(drawing, frames, reduced, prefs, charts) {
     shade(cubeNames)
   }
   function measure() {
-    const { width, height, left, bottom } = space.getBoundingClientRect()
+    const { width, height } = space.getBoundingClientRect()
     if (!dimensions || !width || !height || gizmo.dataset.mode === 'Hidden') {
       sizes = null
       return
@@ -195,8 +195,6 @@ export function setupCamera(drawing, frames, reduced, prefs, charts) {
     camera.size = prefs.compassSize
     for (const name of names.values()) Object.assign(name, textSize(name.span))
     layout = compassLayout(width, height, camera.size, legends, gizmo.dataset.mode === 'Auto')
-    layout.hubX = left + layout.x
-    layout.hubY = bottom - layout.y
     layout.cx = layout.x - width / 2
     layout.cy = height / 2 - layout.y
     gizmo.style.left = layout.x + 'px'
@@ -345,10 +343,9 @@ export function setupCamera(drawing, frames, reduced, prefs, charts) {
     const text = tips.find((item) => item.label === e.target)
     if (text) return text.button
     if (!sizes) return
-    // Retain exact press targeting even if the page moved since resize.
-    const hub = e.type === 'pointerdown' && gizmo.getBoundingClientRect()
-    const x = e.clientX - (hub ? hub.left + hub.width / 2 : layout.hubX)
-    const y = e.clientY - (hub ? hub.top + hub.height / 2 : layout.hubY)
+    const hub = gizmo.getBoundingClientRect()
+    const x = e.clientX - hub.left - hub.width / 2
+    const y = e.clientY - hub.top - hub.height / 2
     let best = Infinity, match
     for (const item of tips) {
       const dx = x - item.x, dy = y - item.y
