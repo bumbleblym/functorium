@@ -312,7 +312,7 @@ body:has(#operations:not([hidden])) .brand {font-size:var(--op-lg);font-weight:5
 @container(max-width:355px) {
   #selectors {font-size:var(--op-xs);--gap:5px}
 }
-#derived {border-top:1px solid var(--border);padding:20px 0 6px}
+#derived {border-top:1px solid var(--subtle);padding:20px 0 6px}
 #structureName {
   font:400 1.375rem/1.3 var(--mono);letter-spacing:-.04em;
   color:var(--text)
@@ -348,7 +348,12 @@ body:has(#operations:not([hidden])) .brand {font-size:var(--op-lg);font-weight:5
   width:1em;height:1em;stroke:currentColor;stroke-width:1.5
 }
 .expression.inner svg {left:calc(5.5ch - .5em)}
-#copyFormula {flex:0 1 30px;min-width:25px;color:var(--muted)}
+#copyFormula {margin-left:auto;color:var(--muted)}
+/* Leave the full equation selectable even in a narrow landscape column. */
+@container (max-width:275px) {
+  .formulaRow {gap:0}
+  #inspector .copy {width:28px}
+}
 #study {font-size:var(--op-sm)}
 #classLink {color:var(--muted);font-size:var(--op-xs)}
 #operations #classLink button {font-size:inherit}
@@ -358,13 +363,22 @@ body:has(#operations:not([hidden])) .brand {font-size:var(--op-lg);font-weight:5
 .study .signature summary {padding:16px 0 14px}
 .study .signature summary code {
   display:block;white-space:pre-wrap;overflow-wrap:anywhere;
-  line-height:1.65;letter-spacing:-.18px;margin-top:10px;user-select:text
+  line-height:1.65;letter-spacing:-.18px;margin-top:10px;-webkit-user-select:text;user-select:text
 }
 .study .signature .copy {position:absolute;top:7px;right:0;color:var(--muted)}
 .study {color:var(--mid);overflow-wrap:anywhere}
 .study details {border-top:1px solid var(--border)}
 .study summary {cursor:pointer;padding:14px 0;color:var(--text)}
-.study summary::marker {color:var(--muted)}
+#study details {border-color:var(--subtle)}
+#study summary {display:block;list-style:none}
+#study summary::-webkit-details-marker {display:none}
+#study summary::before {
+  content:"";display:inline-block;width:6px;height:6px;margin:0 10px 2px 2px;
+  border:solid var(--muted);border-width:0 1.5px 1.5px 0;
+  transform:rotate(-45deg);transition:transform var(--duration) ease-out
+}
+#study details[open]>summary::before {transform:rotate(45deg)}
+#comparison summary::marker {color:var(--muted)}
 .study summary:hover,.study button,.studyRefs a {color:var(--accent)}
 .study details>div {padding:0 0 13px}
 .study p {margin:.45rem 0 .8rem}
@@ -495,8 +509,7 @@ body:has(#operations:not([hidden])) .brand {font-size:var(--op-lg);font-weight:5
   left:calc((var(--arrow-x) - 10.5ch) * (1 - var(--arrive)))
 }
 .compact #sheet.operation #copyFormula {
-  opacity:clamp(0,8 * var(--reveal) - 7,1);
-  translate:calc((var(--arrow-x) - 7rem) * (1 - var(--arrive))) 0
+  opacity:clamp(0,8 * var(--reveal) - 7,1)
 }
 @container (max-width:290px) {
   .compact #sheet.operation #derived {--summary-size:var(--op-xs)}

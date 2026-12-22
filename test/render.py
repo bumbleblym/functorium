@@ -1240,7 +1240,8 @@ def check_preview(page):
               return [name,'arrow moved',arrow,pos]
             if ($('#copyFormula').dataset.copy!==$('#equation').textContent) return 'copy'
             const gap=rect('#copyFormula svg').left-rect('#equation').right
-            if(gap<11.8 || gap>16 || Math.abs(rect('#meaning').left-rect('#equation').left)>.2)
+            if(gap<8 || Math.abs(rect('#copyFormula').right-rect('#derived').right)>.2 ||
+               Math.abs(rect('#meaning').left-rect('#equation').left)>.2)
               return [name,'formula alignment',gap]
             if (rect('#equation').bottom+26.5>innerHeight) return [name,'orbit clearance']
             for (const s of ['#structureName','#classLink','#meaning','#equation']) {
@@ -1311,6 +1312,47 @@ def check_preview(page):
     print('Stable operation previews and unclipped summaries across phone and tablet sizes passed')
 
 
+def check_disclosures(browser,url):
+    page = browser.new_page(viewport=dict(width=402,height=681), reduced_motion='reduce')
+    page.goto(url)
+    page.locator('#vertices .chosen').wait_for()
+    for w,h in [(402,681),(568,320),(320,568),(768,1024),(1440,960)]:
+        page.set_viewport_size(dict(width=w,height=h))
+        page.evaluate("new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))")
+        if page.locator('#operations.compact').count():
+            page.locator('#sheetHandle').press('ArrowUp')
+            page.locator('#sheetHandle').press('ArrowUp')
+        buttons = page.locator('#inspector .copy')
+        positions = buttons.evaluate_all("""els=>els.map(e=>{
+          const r=e.getBoundingClientRect(),icon=e.querySelector('svg').getBoundingClientRect()
+          return [r.right,icon.left+icon.width/2]
+        })""")
+        assert len(positions)==3 and all(max(xs)-min(xs)<.2 for xs in zip(*positions)), (w,h,positions)
+    def marker(summary):
+        return summary.evaluate("""s=>{
+          const icon=getComputedStyle(s,'::before')
+          return [s.parentElement.open, getComputedStyle(s).listStyleType,
+                  Math.sign(new DOMMatrix(icon.transform).b), parseFloat(icon.transitionDuration)]
+        }""")
+    for summary in page.locator('#study summary').all():
+        assert marker(summary)==[False,'none',-1,0]
+        summary.press('Enter')
+        assert marker(summary)==[True,'none',1,0]
+        summary.press('Space')
+        assert marker(summary)==[False,'none',-1,0]
+    for code in page.locator('#study summary code').all():
+        assert code.evaluate("e=>getComputedStyle(e).userSelect || getComputedStyle(e).webkitUserSelect")=='text'
+    set_motion(page,reduced=False)
+    summary = page.locator('#study summary').first
+    assert marker(summary)[3]>0
+    summary.click()
+    summary.press('Enter')
+    page.evaluate("Promise.allSettled(document.getAnimations().map(a=>a.finished))")
+    assert marker(summary)[:3]==[False,'none',-1]
+    page.close()
+    print('Aligned copies and reversible native keyboard disclosures passed')
+
+
 def check_formula(page):
     page.set_viewport_size(dict(width=1440,height=960))
     page.goto(page.url.split('?')[0].split('#')[0]+'?formula')
@@ -1350,7 +1392,8 @@ def check_formula(page):
       const initial=[turn(a),turn(b)]
       const bounds=e=>e.getBoundingClientRect()
       const gap=bounds($('#copyFormula svg')).left-bounds($('#equation')).right
-      if(gap<12 || gap>16 || Math.abs(bounds($('#meaning')).left-bounds($('#equation')).left)>.2)
+      if(gap<8 || Math.abs(bounds($('#copyFormula')).right-bounds($('#derived')).right)>.2 ||
+         Math.abs(bounds($('#meaning')).left-bounds($('#equation')).left)>.2)
         return 'formula alignment'
       for(const name of ['Decide','Alt']){
         choose(name)
@@ -1397,7 +1440,8 @@ def check_formula(page):
             const b=[...document.querySelectorAll('#vertices button')].find(b=>b.textContent===name)
             b.click()
             const gap=box('#copyFormula svg').left-box('#equation').right
-            if(gap<12 || gap>16 || layout()!==start || box('#meaning').left!==box('#formula').left)
+            if(gap<8 || layout()!==start || box('#meaning').left!==box('#formula').left ||
+               ['#copyType','#copyUnit'].some(s=>Math.abs(box(s).right-box('#copyFormula').right)>.2))
               return [name,gap,box('#formula')]
           }
         }""")
@@ -2088,6 +2132,7 @@ def run(engine, url, typography_only=False):
     check_title(browser, url)
     check_adjustments(browser, url)
     check_preview(page)
+    check_disclosures(browser, url)
     check_formula(page)
     check_breakpoints(page)
     check_partial_overlap(page)
