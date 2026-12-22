@@ -1066,6 +1066,39 @@ def check_breakpoints(page):
     print('Sidebar, stacked controls and short-window sheet keep the same selection, orbit and zoom')
 
 
+def check_partial_overlap(page):
+    page.goto(page.url.split('?')[0].split('#')[0]+'?compass-fade')
+    set_motion(page, reduced=True)
+    page.locator('#vertices .chosen').wait_for()
+    page.locator('.current .dial').click()
+    page.locator('[data-axis="3"][data-value=Sum]').click()
+    for w,h in [(402,681),(375,667),(320,568)]:
+        page.set_viewport_size(dict(width=w,height=h))
+        page.locator('#drawing').press('Home')
+        page.mouse.move(w//2,165)
+        page.mouse.down()
+        samples=[]
+        for dy in (112,116,120,112):
+            page.mouse.move(w//2,165+dy)
+            samples.append(page.evaluate(r"""async()=>{
+              await new Promise(requestAnimationFrame)
+              const name=document.querySelector('#vertices .chosen')
+              const tip=document.querySelector('#gizmo [data-dim="1"][data-sign="1"] span:last-child')
+              if(name.textContent!=='SumApply' || tip.textContent!=='Dom.\nDual') throw Error('wrong labels')
+              const a=name.getBoundingClientRect(), b=tip.getBoundingClientRect()
+              return [+getComputedStyle(name).opacity, +getComputedStyle(tip).opacity,
+                      Math.min(a.right,b.right)-Math.max(a.left,b.left),
+                      Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top)]
+            }"""))
+        page.mouse.up()
+        # The boxes still intersect as SumApply fades. Dom. Dual should
+        # yield to a readable name, recover gradually and retrace on reversal.
+        ink,low,dx,dy=samples[0]
+        assert dx>7 and dy>6 and .4<ink<.65 and low<.13,(w,h,samples)
+        assert low<samples[1][1]<samples[2][1] and samples[2][1]>.65,(w,h,samples)
+        assert abs(samples[3][1]-low)<.01,(w,h,samples)
+
+
 def check_overlaps(page):
     page.goto(page.url.split('?')[0].split('#')[0]+'?overlap')
     set_motion(page, reduced=True)
@@ -1647,6 +1680,7 @@ def run(engine, url, typography_only=False):
     check_preview(page)
     check_formula(page)
     check_breakpoints(page)
+    check_partial_overlap(page)
     check_overlaps(page)
     check_stage(page)
     check_small_controls(page)

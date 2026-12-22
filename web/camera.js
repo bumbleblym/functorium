@@ -238,11 +238,10 @@ export function setupCamera(drawing, frames, reduced, prefs, charts) {
     for (const item of tips) {
       let alpha = item.ink
       for (const name of names) {
-        // A foreground name can now be slightly translucent. Keep
-        // overlapping compass ink faint even at centre-plane contrast.
+        // Yield to readable cube names, then recover as the last ink fades.
         if (name.visible) {
           const overlap = textCover(item.box, name)
-          if (overlap) alpha *= 1 - overlap * smoothstep(0, 1, name.visible)
+          if (overlap) alpha *= 1 - overlap * smoothstep(0.05, 0.4, name.visible)
         }
       }
       if (alpha === item.alpha) continue

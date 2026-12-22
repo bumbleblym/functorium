@@ -211,8 +211,9 @@ Divide camera depth by the layer's sphere radius and clamp to [−1, 1].
 For this depth z, the ordinary dot radius is r(1 + z/6). With t = (z+1)/2,
 label ink interpolates from the configured rear opacity to full contrast
 by t(2−t). This gives 32%, 83% and 100% across the default depth range.
-Layer, end-on and overlap attenuation still apply. A smoothstep of the
-remaining ink suppresses overlapping compass text.
+Layer, end-on and overlap attenuation still apply. Overlapping compass
+text fades in proportion to the overlap, with a smoothstep from 5% to
+40% of the cube label's remaining opacity.
 
 The dot, label and corresponding selector share a reversible 120 ms
 preview on the frame clock. Hover and keyboard focus approach 1.25r.
