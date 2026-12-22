@@ -1120,7 +1120,7 @@ def check_slide(page):
     x, y = round(track['x']+track['width']/2), round(track['y']+track['height']/2)
     page.mouse.move(x,y)
     page.mouse.down()
-    for dy in [-6,-10,-11,-12,-16,-22,-26,-44,-22,-6,0,6,10,11,12,16,22,11,0]:
+    for dy in [-6,-22,-27,-28,-29,-42,-56,-70,-112,-168,-224,-56,-6,0,6,22,27,28,29,42,56,112,56,28,0]:
         page.mouse.move(x,y+dy,steps=2)
         page.evaluate("new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))")
         result = page.locator('#chartPicker').evaluate("""(el,dy) => {
@@ -1129,8 +1129,8 @@ def check_slide(page):
           const centre = e => box(e).top + box(e).height/2
           const active = el.querySelector('.current')
           const field = active.querySelector('.choice')
-          const step = Math.round(-dy/22)
-          const distance = Math.abs(-dy/22-step)
+          const step = -Math.sign(dy)*Math.round(Math.abs(dy)/56)
+          const distance = Math.abs(-dy/56-step)
           if ((el.dataset.system === 'categorical') !== !!(step%2)) return 'chart'
           if (getComputedStyle(el).perspective!=='none') return 'perspective'
           const text = [field.querySelector('svg'),field.querySelector('[aria-pressed=true] > span')]
@@ -1149,7 +1149,7 @@ def check_slide(page):
           }
           if (distance===.5 && dials.filter(d=>+getComputedStyle(d).opacity>0).length!==1)
             return 'rear ink at crossing'
-          if (text.some(e=>Math.abs(centre(e)-centre(field)-dy-22*step)>.6)) return 'tracking'
+          if (text.some(e=>Math.abs(centre(e)-centre(field)-22*(dy/56+step))>.6)) return 'tracking'
           const heads = all('.headings').filter(h=>box(h).height && +getComputedStyle(h).opacity>0)
           if (all('.domains').length!==1 || heads.length !== (distance>=.45?0:step%2?1:2))
             return 'duplicated headings'
@@ -1159,7 +1159,7 @@ def check_slide(page):
             for (const [i,span] of [...h.children].entries()) {
               const r = box(active.querySelectorAll('.choice')[i])
               if (Math.abs(box(span).left+box(span).right-r.left-r.right)>.1 ||
-                  Math.abs(centre(span)-centre(h)-6*(dy/22+step))>.15)
+                  Math.abs(centre(span)-centre(h)-6*(dy/56+step))>.15)
                 return 'heading position'
             }
             if (h.classList.contains('mapping') || step%2) {
@@ -1189,8 +1189,8 @@ def check_slide(page):
             }
           }
           const ink = getComputedStyle(field,'::before')
-          const shift = Math.abs(dy) % 44
-          const t = Math.min(shift,44-shift)/22
+          const shift = Math.abs(dy) % 112
+          const t = Math.min(shift,112-shift)/56
           // The initial press spring may still be relaxing while dragging.
           const [op,cat] = all('[data-dim="1"]').map(g=>+g.style.getPropertyValue('--position'))
           const progress = (1-t)*op+t*cat
@@ -1213,7 +1213,7 @@ def check_slide(page):
     assert page.locator("#operations").get_attribute("data-sheet") == "collapsed"
     # Speed affects the tangent, never the side of the midpoint we settle on.
     for pause in [0,110]:
-        for dy in [-9,-13,9,13]:
+        for dy in [-6,-27,-28,-29,6,27,28,29,-112,112]:
             previous = chart()
             page.mouse.move(x,y)
             page.mouse.down()
@@ -1222,14 +1222,14 @@ def check_slide(page):
                 page.wait_for_timeout(pause)
             page.mouse.up()
             settle()
-            assert offset()==0 and (chart()!=previous)==(abs(dy)>11), (dy,pause,chart())
+            assert offset()==0 and (chart()!=previous)==(28 <= abs(dy) < 84), (dy,pause,chart())
     picker = page.locator('#chartPicker')
     for cause in ['pointercancel','lostpointercapture']:
         picker.evaluate("""el => el.addEventListener('pointerdown',
             e=>el.captured=e.pointerId,{once:true})""")
         page.mouse.move(x,y)
         page.mouse.down()
-        page.mouse.move(x,y-14,steps=3)
+        page.mouse.move(x,y-34,steps=3)
         picker.evaluate("""(el,type) => {
             const pointerId=el.captured
             if (type==='pointercancel') el.dispatchEvent(new PointerEvent(type,{pointerId}))

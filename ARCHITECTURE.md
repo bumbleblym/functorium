@@ -300,7 +300,7 @@ midpoint fixed. Each dot travels at most a quarter of the projected edge
 or 24 CSS pixels off the segment, whichever is smaller. Its name uses the
 interpolated corner offsets throughout. Reversing the switch retraces these arcs.
 [The flat chart picker](web/coordinates.js) keeps two chart rows on
-stationary tracks. A signed displacement u counts steps of 22 CSS pixels.
+stationary tracks. A signed displacement u counts steps of 56 pointer pixels.
 The nearest integer selects the chart, and (1 − cos πu)/2 drives the
 marker exchange. The icons and values translate by 22 times the
 signed distance to the chart. The two neutral names trace opposite
@@ -310,7 +310,10 @@ the preview at 90% scale and 65% opacity. Heading text shifts and
 shrinks as it fades. One Domain/Codomain pair changes rows only while
 invisible. The switch outlines and tensor row stay fixed.
 
-Vertical drags map directly to pixels. Samples coalesce on the shared
+A 28 px drag reaches the next selection in either direction. A full
+cycle takes 112 px. A discrete step settles in about 250 ms, while
+ordinary binary switches retain their 195 ms response. Pointer position
+and velocity use the same conversion. Samples coalesce on the shared
 frame clock. Release, cancellation and lost capture settle at the nearest
 integer. Release velocity sets only the initial tangent of the same critically
 damped spring used for binary switches. A bounded excursion prevents a fast

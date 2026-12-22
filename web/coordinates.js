@@ -3,7 +3,10 @@ import { smoothstep } from './labels.js'
 import { spring } from './toggles.js'
 
 // Signed steps stay unwrapped for repeated gestures in either direction.
-const travel = 22
+const visualStep = 22
+const pointerStep = 56
+// At an exact half-step count 28 px in either direction as a change.
+const nearestStop = (value, origin) => value < origin ? -Math.round(-value) : Math.round(value)
 const systemAt = (index) => (index % 2 ? 'categorical' : 'operational')
 
 // WheelEvent has no portable gesture-end signal. Count the onset of a
@@ -33,7 +36,8 @@ export function wheelGestures() {
 
 export function slideTo(from, target, velocity = 0) {
   return (elapsed) => {
-    const state = spring(from, velocity, target, elapsed / 1000)
+    // A unit step reaches the shared settling tolerance in about 250 ms.
+    const state = spring(from, velocity, target, elapsed / 1000, 32)
     // A fast release can initially carry the slide away from its stop.
     // Ease just that excursion into the available half-step, preserving
     // the tangent at release without briefly committing the other chart.
@@ -74,7 +78,7 @@ function chartRow(system, icon) {
 }
 
 export function setupCoordinates(root, icon, frames, reduced, prefs, change) {
-  root.innerHTML = `<div id="chartPicker" style="--step:${travel}px" role="region" aria-label="Coordinate system" aria-description="Drag vertically or use the mouse wheel or up and down arrows.">
+  root.innerHTML = `<div id="chartPicker" style="--step:${visualStep}px" role="region" aria-label="Coordinate system" aria-description="Drag vertically or use the mouse wheel or up and down arrows.">
     <div class="headings mapping" aria-hidden="true"><span>Variance</span><span>Direction</span></div>
     <div class="headings domains" aria-hidden="true"><span>Domain</span><span>Codomain</span></div>
     ${chartRow('operational', icon)}${chartRow('categorical', icon)}
@@ -120,9 +124,8 @@ export function setupCoordinates(root, icon, frames, reduced, prefs, change) {
       ).focus({ preventScroll: true })
   }
 
-  function draw(value) {
+  function draw(value, nearest = Math.round(value)) {
     position = value
-    const nearest = Math.round(position)
     if (nearest !== stop) activate(nearest)
     // A chart's two values move as one line. Wrap only at the fully
     // concealed endpoint. Both headings clear before the chart changes.
@@ -141,7 +144,7 @@ export function setupCoordinates(root, icon, frames, reduced, prefs, change) {
       const dial = dials[i]
       const opacity = (0.825 + 0.175 * level) * (1 - smoothstep(0.35, 0.93, -depth))
       const scale = 0.95 + 0.05 * level + 0.035 * depth
-      dial.style.transform = 'translateY(' + travel * (level - 1) / 2 + 'px) scale(' + scale + ')'
+      dial.style.transform = 'translateY(' + visualStep * (level - 1) / 2 + 'px) scale(' + scale + ')'
       dial.style.opacity = opacity
       dial.style.pointerEvents = opacity < 0.2 ? 'none' : 'auto'
       row.style.zIndex = depth > 0 ? 1 : 0
@@ -162,9 +165,9 @@ export function setupCoordinates(root, icon, frames, reduced, prefs, change) {
   let drag,
     suppress = false,
     replace = false
-  function publish(value, moving) {
+  function publish(value, moving, nearest) {
     const old = stop
-    draw(value)
+    draw(value, nearest)
     running = moving
     change(systemAt(stop), (1 - Math.cos(Math.PI * position)) / 2, moving, replace)
     if (stop !== old) replace = true
@@ -180,7 +183,8 @@ export function setupCoordinates(root, icon, frames, reduced, prefs, change) {
       last = Math.max(last, now)
       const turn = sample(reduced.matches ? Infinity : elapsed)
       velocity = turn.velocity
-      publish(turn.position, turn.moving)
+      // Keep the release decision at the exact midpoint on the first frame.
+      publish(turn.position, turn.moving, Math.abs(turn.position - target) <= 0.5 ? target : undefined)
       if (running) frames.queue('slide', tick)
     }
     tick(last)
@@ -253,13 +257,13 @@ export function setupCoordinates(root, icon, frames, reduced, prefs, change) {
     }
     const dt = e.timeStamp - d.time
     if (dt > 0) {
-      const speed = (1000 * (d.last - e.clientY)) / (dt * travel)
+      const speed = (1000 * (d.last - e.clientY)) / (dt * pointerStep)
       d.velocity = dt > 75 ? speed : 0.35 * d.velocity + 0.65 * speed
       d.last = e.clientY
       d.time = e.timeStamp
     }
-    d.value = d.origin + dy / travel
-    frames.queue('slide', () => publish(d.value, true))
+    d.value = d.origin + dy / pointerStep
+    frames.queue('slide', () => publish(d.value, true, nearestStop(d.value, d.origin)))
   }
   stage.onpointermove = follow
   function release(e) {
@@ -270,9 +274,10 @@ export function setupCoordinates(root, icon, frames, reduced, prefs, change) {
     stage.classList.remove('dragging')
     const cancelled = e.type !== 'pointerup'
     const velocity = cancelled || reduced.matches || e.timeStamp - d.time > 85 ? 0 : d.velocity
-    if (!cancelled) d.value = d.origin + (d.y - e.clientY) / travel
-    publish(d.value, true)
-    snap(Math.round(d.value), velocity / prefs.speed)
+    if (!cancelled) d.value = d.origin + (d.y - e.clientY) / pointerStep
+    const nearest = nearestStop(d.value, d.origin)
+    publish(d.value, true, nearest)
+    snap(nearest, velocity / prefs.speed)
   }
   stage.onpointercancel = stage.onpointerup = release
   stage.onlostpointercapture = (e) => {
