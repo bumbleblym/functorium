@@ -1,3 +1,5 @@
+import { expressions } from './formula.js'
+
 // One non-modal surface. Its reserved grid track never changes height.
 // The camera and coordinate controls remain operable outside the sheet.
 export function setupSheet(prefs, reduced) {
@@ -19,6 +21,7 @@ export function setupSheet(prefs, reduced) {
     stacked,
     level = 0,
     title = '',
+    formula = '',
     previous,
     pending,
     origin,
@@ -76,8 +79,10 @@ export function setupSheet(prefs, reduced) {
     else if (!panel.hidden && group && level === 1)
       handle.setAttribute('aria-label', caption.textContent + ', expand all view settings')
     else handle.removeAttribute('aria-label')
-    if (operation && !level) handle.setAttribute('aria-describedby', 'equation')
-    else handle.removeAttribute('aria-describedby')
+    // An inert inspector cannot reliably supply an aria-describedby target.
+    // Expose the formula on the handle only while the inspector is inert.
+    if (operation && compact && !level) handle.setAttribute('aria-description', formula)
+    else handle.removeAttribute('aria-description')
     if (operation && compact && level < 2) inspector.scrollTop = 0
     handle.setAttribute('aria-expanded', level > 0)
     inspector.inert = compact && (!level || !panel.hidden)
@@ -169,6 +174,7 @@ export function setupSheet(prefs, reduced) {
     const selected = source || (previous && previous.point !== next.point)
     const changedView = previous?.projection !== next.projection || previous?.system !== next.system
     title = next.edge ? next.edge.a.className + ' ↔ ' + next.edge.b.className : next.point.className
+    formula = next.edge ? '' : expressions(next.point).join(' → ')
     if (selected || edgeChanged) inspector.scrollTop = 0
     pending = null
     if (root.dataset.sheet === 'preview' && source && !next.edge && !edgeChanged) {
@@ -178,6 +184,7 @@ export function setupSheet(prefs, reduced) {
       if (source) pending = { target: source, edge: next.edge }
     }
     if (panel.hidden) caption.textContent = title
+    if (compact && !level && !next.edge) handle.setAttribute('aria-description', formula)
     previous = next
   }
   function settled() {

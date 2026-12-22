@@ -234,7 +234,9 @@ A fixed handle track isolates stage fitting from sheet movement. One
 registered property drives translation and interpolation of the native
 heading and formula through drags and interrupted snaps. The selector
 grid supplies the collapsed arrow position on resize. While the inspector
-is inert the handle refers to the equation as its accessible description.
+is inert the handle carries the formula as its accessible description.
+Opening the inspector removes that description so the native text is
+exposed exactly once.
 Only downward gestures at the scroll boundary transfer to the sheet.
 Controls retain their gestures. The compact settings index opens a single
 group at the same preview stop, with its own scroll area. The full editor

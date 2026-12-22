@@ -1097,6 +1097,12 @@ def check_title(browser,url):
     first=sample()
     travel=page.evaluate("innerHeight-document.querySelector('#space').getBoundingClientRect().bottom")-first[3]
     assert first[0]==13 and first[5]==0 and handle.text_content()=='Apply',first
+    if browser.browser_type.name=='chromium':
+        session=page.context.new_cdp_session(page)
+        obj=session.send('Runtime.evaluate',{'expression':"document.getElementById('sheetHandle')"})['result']
+        node=session.send('Accessibility.getPartialAXTree',{'objectId':obj['objectId']})['nodes'][0]
+        assert node['name']['value']=='Apply' and node['description']['value']=='F a × F b → F (a × b)'
+        session.detach()
     b=handle.bounding_box()
     x,y=b['x']+80,b['y']+18
     page.mouse.move(x,y)
@@ -1134,7 +1140,7 @@ def check_title(browser,url):
     handle.press('Enter')
     page.evaluate("Promise.all(document.getAnimations().map(a=>a.finished))")
     assert abs(sample()[0]-22)<.01 and page.get_by_role('heading',name='Apply',exact=True).count()==1
-    assert handle.get_attribute('aria-describedby') is None
+    assert handle.get_attribute('aria-description') is None
     assert page.locator('#formula').aria_snapshot().count('F a × F b → F (a × b)')==1
     assert page.locator('#structureName').evaluate("""el=>{
       const selection=getSelection()
@@ -1966,7 +1972,7 @@ def check_coordinates(browser, url):
                           const terms=['F a '+sign(codomain[1])+' F b','F (a '+sign(domain[1])+' b)']
                           if (mapping[1]==='oplax') terms.reverse()
                           if ($('#equation').textContent!==terms.join(' → ') ||
-                              $('#sheetHandle').getAttribute('aria-describedby')!=='equation' ||
+                              $('#sheetHandle').getAttribute('aria-description')!==terms.join(' → ') ||
                               !$('#inspector').inert) return 'collapsed expression'
                         }
                         for (const b of all('#projectionPicker button,[data-axis]')) {
