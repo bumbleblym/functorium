@@ -267,7 +267,7 @@ body:has(#operations:not([hidden])) .brand {font-size:var(--op-lg);font-weight:5
   grid-template-columns:var(--col) minmax(var(--variance,0px),1fr) minmax(0,1fr)
 }
 .fields>:first-child,.headings>:first-child {grid-column:2}
-.rowLabel {display:flex;align-items:center;justify-content:flex-start;gap:4px;color:var(--muted)}
+.rowLabel {display:flex;align-items:center;justify-content:center;gap:4px;color:var(--muted)}
 .rowLabel .ic {width:16px;height:16px;flex:none;stroke-width:1.8}
 /* Two flat charts share a single pair of stationary tracks. */
 #chartPicker {
@@ -315,12 +315,15 @@ body:has(#operations:not([hidden])) .brand {font-size:var(--op-lg);font-weight:5
 }
 #operations #chartPicker .dial {
   position:absolute;top:var(--step);left:0;width:100%;height:var(--step);
-  outline-offset:-2px;transform-origin:left center;color:var(--muted)
+  outline-offset:-2px;transform-origin:center;color:var(--muted)
 }
 @container(width < 330px) {
   .chartSuffix {display:none}
   #selectors {--col:66px}
 }
+/* Allow 3.75em for Product and a gutter on either side. Use the
+   same icon centres on both rows and keep the inactive end tappable. */
+#operations .choice {--target:clamp(var(--end,24px),50cqi - 1.875em - 8px,30px)}
 #selectors .choice.inspected {border-color:var(--accent)}
 @container(max-width:355px) {
   #selectors {font-size:var(--op-xs);--gap:5px}
@@ -597,7 +600,7 @@ body:has(#operations:not([hidden])) .brand {font-size:var(--op-lg);font-weight:5
   #selectors {--gap:2px}
   /* Keep a 3px caption gutter even with wide system fonts such as DejaVu Sans. */
   .choice button>span {letter-spacing:-.015em}
-  #operations .choice {--target:clamp(22px,50cqi - 27px,30px)}
+  #operations .choice {--end:22px}
   .fields .choice {overflow:visible;clip-path:inset(0)}
   #operations .choice button[aria-pressed=false] {
     flex-basis:calc(var(--target) + 2px);height:38px;margin-block:-2px

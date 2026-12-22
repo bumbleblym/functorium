@@ -2205,6 +2205,9 @@ def check_slide(page):
             const angle = Math.PI*offset
             const height = 22*(.95 + .05*Math.cos(angle) + .035*Math.sin(angle))
             const y = centre(field)+11*(Math.cos(angle)-1)
+            const icon = box(dial.querySelector('svg')), word = box(dial.querySelector('span'))
+            if (Math.abs((icon.left+word.right)/2 - box(el).left - box(dial.parentNode).width/2)>1)
+              return 'chart centre'
             if (Math.abs(centre(dial)-y)>.15 || Math.abs(box(dial).height-height)>.15 ||
                 style.color!==neutral || getComputedStyle(dial.querySelector('svg')).color!==neutral)
               return ['chart name',offset,height,box(dial).height,y,centre(dial),style.color,neutral]
@@ -2372,11 +2375,12 @@ def check_coordinates(browser, url):
                       if (!level(dial,$('.current .choice')) || !level(tensor,$('.tensors .choice')) ||
                           Math.abs(center(dial)-center(peek)-22)>1 || $('.readout') ||
                           Math.abs(box(peek).height-22*.9)>.15) return 'row alignment'
-                      for (const part of ['svg','span']) {
-                        // Compare the grid anchors before the preview's 90% depth scale.
-                        const left = el => box(el).left +
-                          (box(el.querySelector(part)).left-box(el).left)/(el===peek ? .9 : 1)
-                        if ([dial,peek].some(el=>Math.abs(left(el)-left(tensor))>1)) return 'row '+part
+                      const anchor = box(tensor).left + box(tensor).width/2
+                      for (const el of [dial,peek,tensor]) {
+                        const icon = box(el.querySelector('svg')), word = box(el.querySelector('span'))
+                        if (Math.abs((icon.left+word.right)/2-anchor)>1 ||
+                            icon.left<box(el).left-1 || word.right>box(el).right+1)
+                          return 'row centre or clipping '+el.innerText
                       }
                       if (peek.parentElement === dial.parentElement || all('#chartPicker .dial').length !== 2 ||
                           [dial,peek].some(el => (getComputedStyle(el.querySelector('.chartSuffix')).display !== 'none')
@@ -2436,6 +2440,9 @@ def check_coordinates(browser, url):
                           if (active && (label.left < target.left+3 || label.right>target.right-3 ||
                               [label.left+1,label.right-1,target.left+3,target.right-3].some(x=>hit(x,cy)!==b)))
                             return 'caption hit or padding '+b.title+' '+[label.left-target.left,target.right-label.right]
+                          if (active && b.title==='Product' && target.right-label.right <
+                              Math.min(7, (box(b.parentNode).width-6-label.width)/2-24)-.5)
+                            return 'Product clearance '+(target.right-label.right)
                           const group = b.parentNode, r = box(group)
                           const [left,right] = [...group.querySelectorAll('svg')].map(box)
                           if (Math.abs(box(caption).x+box(caption).width/2-r.x-r.width/2)>1 ||
