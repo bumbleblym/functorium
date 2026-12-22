@@ -3,14 +3,14 @@ from argparse import ArgumentParser
 from contextlib import contextmanager
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
-from io import BytesIO
-import faulthandler
 from inspect import signature
-import os
+from io import BytesIO
+from threading import Thread
 from time import monotonic
+import faulthandler
+import os
 
 from browser import viewport
-from threading import Thread
 
 from PIL import Image, ImageChops
 from playwright.sync_api import sync_playwright
@@ -1220,10 +1220,21 @@ def check_sheet_clearance(browser, url):
     # Freeze a real snap, interrupt it with the close action and check that
     # both frames use their current edge, even though the destination changed.
     set_motion(page,reduced=False)
+    # A live MediaQueryList can change before its listener updates the sheet.
+    # Establish the painted starting style before triggering either snap.
+    page.wait_for_function("""() => {
+        const sheet=document.querySelector('#sheet'), css=getComputedStyle(sheet)
+        return document.querySelector('#operations').dataset.sheet==='collapsed' &&
+          css.transitionProperty==='--opening' && parseFloat(css.transitionDuration)>0 &&
+          +css.getPropertyValue('--opening')===0
+    }""", timeout=5000)
     def midway(button, fraction):
         page.evaluate("""([button,fraction])=>{
           document.getElementById(button).click()
-          const [a]=document.querySelector('#sheet').getAnimations()
+          const sheet=document.querySelector('#sheet')
+          const a=sheet.getAnimations().find(t=>t.transitionProperty==='--opening')
+          if(!a) throw Error('Missing --opening transition after '+button+
+            ', duration '+getComputedStyle(sheet).transitionDuration)
           a.pause()
           a.currentTime=a.effect.getTiming().duration*fraction
         }""", [button,fraction])
