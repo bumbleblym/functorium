@@ -676,7 +676,6 @@
       attached()
     }
     let firstLayout
-    const readouts = () => all('#selectors [data-derived]').map((el) => el.textContent)
     const checkSelectors = async (names) => {
       for (let i = 0; i < 90; ++i) {
         if (all('.binary').every(group => +group.style.getPropertyValue('--position') ===
@@ -686,14 +685,13 @@
       const groups = all('#selectors .current .choice,#selectors .tensors .choice')
       const [left, right, domain, codomain] = groups.map(box)
       const categorical = names[1] === 'Domain orientation'
-      const summary = $('#selectors .readout')
       check(
         all('.current th[scope=col],.tensors th[scope=col]')
           .filter((el) => style(el).visibility !== 'hidden')
           .map((el) => el.textContent)
           .join() === (categorical ? 'Domain,Codomain' : 'Variance,Direction,Domain,Codomain') &&
           $('.current .dial').dataset.system === (categorical ? 'categorical' : 'operational') &&
-          $('.tensors th[scope=row]').textContent === 'Tensor',
+          $('.tensors th[scope=row] span').textContent === 'Tensor',
         'Shared headings for active coordinates',
       )
       check(
@@ -703,11 +701,8 @@
           domain.top === codomain.top &&
           domain.top > left.top &&
           right.left > left.left &&
-          box(summary).top >= domain.bottom &&
-          box(summary).height < 24 &&
-          summary.scrollWidth <= summary.clientWidth + 1 &&
-          style(summary).borderWidth === '0px',
-        'Two by two controls and a single derived line',
+          !$('#selectors .readout') && !!$('.tensors .rowLabel svg'),
+        'Two by two controls with shared headings',
       )
       check(
         all('#selectors [data-axis]').length === 8 &&
@@ -724,14 +719,12 @@
           (+style(button.querySelector('span')).opacity === Number(active)),
           'Icon and active caption for ' + button.title)
       }
-      for (const step of [-1, 1]) {
-        const tip = $('.dial[data-step="' + step + '"]')
-        const r = box(tip.querySelector('span'))
-        check(doc.elementFromPoint(r.x + r.width/2, r.y + r.height/2)?.closest('.dial') === tip &&
-          tip.tabIndex === -1 && tip.textContent.trim() === (categorical ? 'Op' : 'Cat'),
-          'Both neighbouring faces expose a tappable preview')
-      }
-      const layout = [...groups, summary, $('#chartPicker')].map((el) => {
+      const tip = $('.current .peek')
+      const r = box(tip.querySelector('span'))
+      check(doc.elementFromPoint(r.x + r.width/2, r.y + r.height/2)?.closest('.peek') === tip &&
+        tip.tabIndex === -1 && tip.textContent.trim() === (categorical ? 'Op' : 'Cat'),
+        'One tappable alternate above the current value')
+      const layout = [...groups, $('#chartPicker')].map((el) => {
         const r = box(el)
         return [r.left, r.top - box($('#selectors')).top, r.width, r.height]
       })
@@ -755,9 +748,8 @@
       )
       check(
         groups.length === 4 &&
-          groups.every((group) => group.getAttribute('aria-label') === names[Number(group.dataset.dim)]) &&
-          readouts().join() === (names[1] === 'Variance' ? 'Id,Id' : 'Covariant,Lax'),
-        'Four named groups and two read-only values',
+          groups.every((group) => group.getAttribute('aria-label') === names[Number(group.dataset.dim)]),
+        'Four named groups',
       )
     }
     const operational = ['Product', 'Sum', 'Covariant', 'Contravariant', 'Lax', 'Oplax']
@@ -851,9 +843,9 @@
     if ($('#drawing').classList.contains('moving')) {
       observeInk.observe($('#geometry'), { subtree:true, attributes:true, attributeFilter:['d','points'] })
       await new Promise((resolve) => win.requestAnimationFrame(resolve))
-      check($('.drum .rotor').style.transform.includes('rotateX') &&
+      check($('.drum .rotor').style.getPropertyValue('--angle').endsWith('deg') &&
         style($('.drum .rotor')).transformStyle === 'preserve-3d' &&
-        style($('#selectors .readout')).transform === 'none', 'One shared 3D axis and stationary readout')
+        style(tensorRow).transform === 'none', 'One shared 3D axis and stationary tensor row')
     }
     await settle()
     check(positions() === beforeSwitch, 'Switch preserves rotated, zoomed corners and signed gizmo endpoints')
@@ -904,9 +896,8 @@
         pressed(0) === op.domain.tensor &&
           pressed(1) === op.variance &&
           pressed(2) === op.direction &&
-          pressed(3) === op.codomain.tensor &&
-          readouts().join() === [op.domain.orientation, op.codomain.orientation].join(),
-        'Sync controls and derived orientations',
+          pressed(3) === op.codomain.tensor,
+        'Sync active coordinates',
       )
       check($('#vertices [aria-pressed=true]').textContent === op.className, 'Structural name')
       const sig = op.operationName + ' :: ' + op.signature

@@ -57,7 +57,7 @@ body:has(#operations:not([hidden])) .brand {font-size:var(--op-lg);font-weight:5
   border:1px solid var(--border);border-radius:6px;container-type:inline-size;user-select:none
 }
 .binary::before {
-  --travel:var(--target);--stretch:calc(12px * var(--position) * (1 - var(--position)));
+  --travel:var(--narrow,var(--target));--stretch:calc(12px * var(--position) * (1 - var(--position)));
   content:"";position:absolute;inset:var(--pad);z-index:-1;background:var(--tint);
   clip-path:inset(0 calc(var(--travel) * (1 - var(--position)) - var(--stretch))
     0 calc(var(--travel) * var(--position) - var(--stretch)) round 4px)
@@ -222,7 +222,7 @@ body:has(#operations:not([hidden])) .brand {font-size:var(--op-lg);font-weight:5
   padding:0 var(--gutter) 20px;container-type:inline-size;
   scrollbar-width:thin;scrollbar-color:var(--border) transparent
 }
-#selectors {margin-bottom:10px;--gap:8px;--col:78px;--heading:21px;font-size:var(--op-sm)}
+#selectors {margin-bottom:10px;--gap:8px;--col:78px;--heading:21px;--row:40px;font-size:var(--op-sm)}
 #selectors table {width:100%;table-layout:fixed;border-spacing:0}
 #selectors :is(td,th) {padding:0 0 0 var(--gap)}
 #selectors tr>:first-child {width:var(--col);padding-left:0;text-align:left}
@@ -231,23 +231,25 @@ body:has(#operations:not([hidden])) .brand {font-size:var(--op-lg);font-weight:5
 /* Eight tangent planes. Translate the common axis back by the apothem
    so the front surface is exactly at z = 0 at every stop. */
 .drum {
-  --face:calc(40px + var(--heading));--apothem:calc(1.207106781 * var(--face));
-  --peek:calc(var(--face) * .435);
-  position:relative;z-index:1;height:calc(var(--face) + 2 * var(--peek));perspective:1400px;overflow:clip;
-  touch-action:none;user-select:none;cursor:grab;margin-bottom:calc(1px + var(--heading) * -.96);
-  clip-path:polygon(0 0,var(--col) 0,var(--col) var(--peek),100% var(--peek),
-    100% calc(100% - var(--peek)),var(--col) calc(100% - var(--peek)),var(--col) 100%,0 100%)
+  --face:calc(var(--row) + var(--heading));--apothem:calc(1.207106781 * var(--face));
+  position:relative;z-index:1;height:var(--face);perspective:1400px;overflow:hidden;
+  touch-action:none;user-select:none;cursor:grab
 }
 .drum.dragging,.drum.dragging button {cursor:grabbing}
-.rotor {position:absolute;inset:var(--peek) 0;transform-style:preserve-3d}
-.facet {position:absolute;inset:0;backface-visibility:hidden;background:var(--panel)}
-.dial {position:absolute;inset:0 auto 0 0;width:var(--col);gap:4px;color:var(--accent)}
-.dial .ic {width:16px;height:16px;stroke-width:1.8}
-.facet:not(.current) .dial {color:var(--muted)}
-.facet .dial:hover {color:var(--accent)}
-.dial:focus-visible {outline-offset:-3px}
+.rotor {position:absolute;inset:0;transform-style:preserve-3d}
+/* Compose both rotations here. WebKit can flatten the rotor before
+   projecting its children if the two transforms are on different nodes. */
+.facet {
+  position:absolute;inset:0;backface-visibility:hidden;background:var(--panel);
+  transform:translateZ(calc(-1 * var(--apothem))) rotateX(calc(var(--angle) - var(--offset))) translateZ(var(--apothem))
+}
+.rowLabel {display:flex;align-items:center;justify-content:flex-start;width:100%;gap:4px}
+.rowLabel .ic {width:16px;height:16px;flex:none;stroke-width:1.8}
+.dial {height:calc(var(--face) - var(--heading));color:var(--accent)}
+/* The upper third is the leading bevel of the same moving surface. */
+.peek {height:var(--heading);color:var(--muted);transform:rotateX(28deg)}
+.facet .rowLabel:focus-visible {outline-offset:-2px}
 #selectors.categorical .tensors thead {visibility:hidden}
-#selectors .readout {text-align:center;font-size:var(--op-xs);color:var(--muted);margin-top:10px;white-space:nowrap}
 #selectors .choice.inspected {border-color:var(--accent)}
 @container(max-width:355px) {
   #selectors {font-size:var(--op-xs);--gap:5px}
@@ -394,13 +396,11 @@ body:has(#operations:not([hidden])) .brand {font-size:var(--op-lg);font-weight:5
   #space {padding-block:5px 1px;--tool-inset:6px}
   #square {padding-top:1px}
   #selectors {--heading:19px;--gap:4px;margin-bottom:4px}
-  #selectors .readout {margin-top:4px}
 }
 @media(orientation:landscape) and (max-width:620px) {
   #operations.compact {--side:272px;--gutter:7px}
 }
 @media(max-height:360px) {
-  .compact #selectors .drum {--face:calc(38px + var(--heading))}
   .compact #selectors {--heading:18px}
   .compact #square {padding-top:0}
 }
@@ -409,10 +409,10 @@ body:has(#operations:not([hidden])) .brand {font-size:var(--op-lg);font-weight:5
   #operations.compact {--handle:38px}
 }
 @container(max-width:300px) {
-  #selectors {--col:52px}
+  #selectors {--col:58px;--row:38px}
   #selectors {--gap:3px}
-  #operations .choice {--target:25px;--pad:1px}
-  .choice::before {--travel:21px}
+  .rowLabel {gap:3px}
+  #operations .choice {--target:25px;--pad:1px;--narrow:22px}
 }
 @media (max-width:350px) {
   .top {padding-left:6px;padding-right:6px;gap:1px}

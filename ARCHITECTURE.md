@@ -44,7 +44,7 @@ commits a click. Reduced motion snaps to the selected end. Compact fields
 use Co and Contra. The first column of the rotating row selects the chart.
 Operational shows variance and direction. Categorical shows domain and
 codomain orientation. Tensor stays in the second row. The categorical
-headings apply to both rows. One fixed line reports the derived pair.
+headings apply to both rows. Derived values remain in the inspector.
 The four active groups retain their full accessible names and coordinate
 indices regardless of display order. The table below describes Categorical. In Haskell, `toOperational` computes
 Y by exclusive-or of the two Dual flags and takes Z from the codomain.
@@ -237,7 +237,7 @@ Firefox, Chromium and WebKit for all 12 single and 32 nested edges.
 The same suite exercises the drum, sheet and nested hold gestures, then
 visits all sixteen operations in both charts, projections and themes at
 five sizes from 320 × 568 to 1440 × 900. It compares the visible control
-values with each stable categorical identifier, including the derived pair,
+values with each stable categorical identifier
 and checks the selected caption, field positions and collapsed sheet.
 These packages are only needed for the cross-browser suite.
 
@@ -253,9 +253,12 @@ horizontal axis. With face height h the apothem is h/(2 tan(π/8)). Translate th
 axis back by that distance so the front plane meets the tensor row at
 unit scale. If u counts signed 45° steps, the nearest integer chooses
 the active chart and (1 − cos πu)/2 interpolates the marker positions.
-The compass, adjacency, heading and readout use the active chart.
-A single aperture reveals the adjacent names above and below the first
-column. The inactive fields remain inert, and only the current coordinate
+The compass, adjacency and headings use the active chart.
+The top third of each facet pairs a muted preview with the column headings.
+Each plane combines a shared angle with its fixed angular offset before
+projection so WebKit cannot flatten intermediate transforms. The selected
+chart and Tensor share icon and text columns. Inactive fields stay inert.
+Only the current coordinate
 selector participates in the tab order. The selected operation, camera
 and tensor controls remain independent.
 
@@ -263,7 +266,7 @@ Vertical drags use the arc length per step. Samples coalesce on the shared
 frame clock. Release projects recent velocity up to 0.38 of a step before
 rounding, then follows a monotone cubic to rest. A drag suppresses its
 compatibility click and contributes at most one history entry. Wheel input,
-the two previews and the arrow keys advance the same unwrapped position.
+the preview, current name and arrow keys advance the same unwrapped position.
 Reduced motion keeps direct manipulation and snaps without coasting.
 A wire crossing creates no new vertex. Picking, comparisons and pulses
 use endpoint identities from the active chart.

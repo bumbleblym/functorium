@@ -282,9 +282,9 @@ def check_drum(page):
         page.locator("#drawing:not(.moving)").wait_for(timeout=4500)
     def angle():
         return page.locator(".rotor").evaluate(
-            "el => Number(el.style.transform.match(/rotateX\\(([-.\\d]+)deg/)[1])")
-    def tap_tip(step):
-        box = page.locator(f'.dial[data-step="{step}"] span').bounding_box()
+            "el => parseFloat(el.style.getPropertyValue('--angle'))")
+    def tap_tip(kind):
+        box = page.locator(f'.current .{kind} span').bounding_box()
         page.touchscreen.tap(box["x"]+box["width"]/2, box["y"]+box["height"]/2)
     def chart():
         return page.locator(".current .dial").get_attribute("data-system")
@@ -299,10 +299,10 @@ def check_drum(page):
         assert page.locator("#structureName").text_content() == expected
         assert angle() == 0 and chart() == "operational" and pose() == before
         assert page.locator("#operations").get_attribute("data-sheet") == "collapsed"
-    tap_tip(-1)
+    tap_tip('peek')
     settle()
     assert angle() == -45 and chart() == "categorical", (angle(),chart())
-    tap_tip(1)
+    tap_tip('dial')
     settle()
     assert angle() == 0 and chart() == "operational"
     # Direct reversal on a value must not click it or select a different operation.
@@ -320,7 +320,7 @@ def check_drum(page):
     assert page.locator("#structureName").text_content() == "Apply" and pose() == before
     assert page.locator("#operations").get_attribute("data-sheet") == "collapsed"
     page.locator(".current .dial").press("ArrowDown")
-    page.wait_for_function("parseFloat(document.querySelector('.rotor').style.transform.split('rotateX(')[1]) > 0")
+    page.wait_for_function("parseFloat(document.querySelector('.rotor').style.getPropertyValue('--angle')) > 0")
     assert 0 < angle() < 45, angle()
     page.keyboard.press("ArrowUp")
     settle()
@@ -331,11 +331,23 @@ def check_drum(page):
     settle()
     assert angle() == 45
     page.emulate_media(reduced_motion="reduce")
+    # WebKit may report correct DOM boxes but flatten composed 3D planes.
+    # Confirm each of the eight active faces actually contributes pixels.
+    clip = page.locator("#chartPicker").bounding_box()
+    def capture():
+        return Image.open(BytesIO(page.screenshot(clip=clip))).convert("RGB")
+
     for key, sign in [("ArrowDown",1), ("ArrowUp",-1)]:
         start = angle()
         for i in range(10):
             page.locator(".current .dial").press(key)
             assert angle() == start + (i+1)*45*sign
+            if sign == 1 and i < 8:
+                front = capture()
+                hide = page.add_style_tag(content=".current .choice { visibility:hidden }")
+                diff = ImageChops.difference(front, capture()).convert("L")
+                hide.evaluate("s => s.remove()")
+                assert sum(diff.histogram()[4:]) > 200, ("missing drum face", angle())
             assert pose() == before
     assert page.locator("#operations").get_attribute("data-sheet") == "collapsed"
     print("Drum previews, rotation, reversal, wheel, keyboard and repeated turns passed")
@@ -364,11 +376,27 @@ def check_coordinates(browser, url):
                       const all = s => [...document.querySelectorAll(s)]
                       const box = el => el.getBoundingClientRect()
                       const value = n => $('#selectors [data-axis="'+n+'"][aria-pressed=true]').dataset.value
-                      const layout = () => JSON.stringify(all('#projectionPicker,.current .choice,.tensors .choice,#drawing,.readout,.binary svg').map(el=> {
+                      const layout = () => JSON.stringify(all('#projectionPicker,.current .choice,.tensors .choice,#drawing,.binary svg').map(el=> {
                         const b=box(el)
                         return [b.x,b.y,b.width,b.height].map(x=>Math.round(x*100))
                       }))
                       const before = layout()
+                      const [dial,peek,tensor] = ['.current .dial','.current .peek','.tensors .rowLabel'].map($)
+                      const center = el => box(el).top + box(el).height/2
+                      const level = (a,b) => Math.abs(center(a)-center(b)) <= 1
+                      const drum = $('#chartPicker')
+                      if (!level(dial,$('.current .choice')) || !level(tensor,$('.tensors .choice')) ||
+                          !level(peek,$('.current th[scope=col]')) || $('.readout') ||
+                          Math.abs(box(peek).height/box(drum).height - 1/3)>.08) return 'row alignment'
+                      for (const part of ['svg','span']) {
+                        const left = el => box(el.querySelector(part)).left
+                        if ([dial,peek].some(el=>Math.abs(left(el)-left(tensor))>1)) return 'row '+part
+                      }
+                      const preview = all('.peek').filter(el=> {
+                        const b=box(el)
+                        return b.width>0 && document.elementFromPoint(b.x+b.width/2,center(el))?.closest('.peek')===el
+                      })
+                      if (preview.length!==1 || preview[0]!==peek) return 'alternate preview'
                       const seen = new Set()
                       for (let i=0; i<16; ++i) {
                         if (i) {
@@ -383,8 +411,6 @@ def check_coordinates(browser, url):
                         const mapping = [domain[0]===codomain[0]?'covariant':'contravariant', codomain[0]==='id'?'lax':'oplax']
                         const expected = [domain[1], ...(category ? orientations : mapping),codomain[1]]
                         if ([0,1,2,3].some(n => value(n).toLowerCase()!==expected[n])) return 'selectors '+name.dataset.point
-                        const derived = all('[data-derived]').map(el=>el.textContent.toLowerCase())
-                        if (derived.join() !== (category ? mapping : orientations).join()) return 'derived '+name.dataset.point
                         if (layout()!==before || $('#operations').dataset.sheet!=='collapsed') return 'shift or sheet '+name.dataset.point
                         if ($('#structureName').textContent!==name.textContent) return 'identity'
                         for (const b of all('#projectionPicker button,[data-axis]')) {

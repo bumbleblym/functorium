@@ -31,6 +31,7 @@ const icons={
 icons.nested=icons.cube+'<g transform="translate(6 6) scale(.5)" stroke-width="3">'+icons.cube+'</g>';
 // Original paths for the mathematical controls, in the same 24-unit grid.
 Object.assign(icons,{
+ Tensor:'<circle cx="12" cy="12" r="9"/><path d="M5.64 5.64 18.36 18.36M5.64 18.36 18.36 5.64"/>',
  Operational:'<path d="M5 3h2q2 0 3 3l6 12q1 3 3 3h1M12 10 5 21"/>',
  Categorical:'<path d="M4 4h15m-3-3 3 3-3 3M20 9v11m-3-3 3 3 3-3M4 8l11 11m-5 0h5v-5"/>',
  Covariant:'<path d="M3 7h18l-3-3m3 3-3 3M3 17h18l-3-3m3 3-3 3"/>',

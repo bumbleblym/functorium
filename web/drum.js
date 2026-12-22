@@ -1,4 +1,4 @@
-import { charts, otherChart } from './space.js'
+import { charts } from './space.js'
 
 // Position is measured in detents. Eight tangent planes share a horizontal
 // axis. Keep the turn count unwrapped even when a face comes round again.
@@ -13,17 +13,20 @@ function field(system, axis, icon) {
   })
   return `<td><div class="choice binary" data-dim="${axis}" role="group" aria-label="${label}">${buttons.join('')}</div></td>`
 }
-function headings(a, b) {
-  return `<thead><tr><td></td><th scope="col">${a}</th><th scope="col">${b}</th></tr></thead>`
+function headings(a, b, preview = '') {
+  return `<thead><tr><td>${preview}</td><th scope="col">${a}</th><th scope="col">${b}</th></tr></thead>`
 }
 function facet(i, icon) {
   const system = systemAt(i)
   const categorical = system === 'categorical'
+  const alternate = categorical ? 'Operational' : 'Categorical'
+  const preview = `<button class="rowLabel peek" tabindex="-1" aria-label="${alternate}" title="${alternate}">
+    ${icon(alternate)}<span>${categorical ? 'Op' : 'Cat'}</span></button>`
   const label = categorical ? 'Categorical' : 'Operational'
-  return `<div class="facet" data-chart="${system}" style="transform:rotateX(${-45 * i}deg) translateZ(var(--apothem))">
+  return `<div class="facet" data-chart="${system}" style="--offset:${45 * i}deg">
     <table aria-label="${label} coordinates">
-      ${categorical ? headings('Domain', 'Codomain') : headings('Variance', 'Direction')}
-      <tbody><tr><th scope="row"><button class="dial" aria-label="${label}" title="${label} · Drag or use ↑ and ↓ to change coordinates">
+      ${categorical ? headings('Domain', 'Codomain', preview) : headings('Variance', 'Direction', preview)}
+      <tbody><tr><th scope="row"><button class="rowLabel dial" aria-label="${label}" title="${label} · Drag or use ↑ and ↓ to change coordinates">
         ${icon(label)}<span>${categorical ? 'Cat' : 'Op'}</span></button></th>
         ${field(system, 1, icon)}${field(system, 2, icon)}</tr></tbody>
     </table>
@@ -36,14 +39,12 @@ export function setupDrum(root, icon, frames, reduced, prefs, change) {
   </div>
   <table class="tensors">
     ${headings('Domain', 'Codomain')}
-    <tbody><tr><th scope="row">Tensor</th>${field('operational', 0, icon)}${field('operational', 3, icon)}</tr></tbody>
-  </table>
-  <div class="readout" aria-live="polite"></div>`
+    <tbody><tr><th scope="row"><div class="rowLabel">${icon('Tensor')}<span>Tensor</span></div></th>${field('operational', 0, icon)}${field('operational', 3, icon)}</tr></tbody>
+  </table>`
   const stage = root.querySelector('.drum')
   const rotor = stage.firstElementChild
   const faces = [...rotor.children]
   const buttons = [...root.querySelectorAll('[data-index]')]
-  const summary = root.querySelector('.readout')
   let position = 0,
     stop,
     target = 0,
@@ -61,13 +62,12 @@ export function setupDrum(root, icon, frames, reduced, prefs, change) {
       const active = face === current
       face.classList.toggle('current', active)
       face.setAttribute('aria-hidden', !active)
-      for (const field of face.querySelectorAll('.choice')) field.inert = !active
+      face.inert = !active
       const dial = face.querySelector('.dial')
       const step = wrap(faces.indexOf(face) - index)
       // WebKit can paint composited descendants through a hidden backface.
-      // Cull the three planes entirely outside the aperture.
-      face.hidden = step > 2 && step < 6
-      dial.dataset.step = step === 7 ? -1 : step
+      // Only the current plane and its two neighbours reach the aperture.
+      face.hidden = step > 1 && step < 7
       dial.tabIndex = active ? 0 : -1
       if (active) dial.dataset.system = system
       else delete dial.dataset.system
@@ -81,19 +81,15 @@ export function setupDrum(root, icon, frames, reduced, prefs, change) {
         current.querySelector('[data-index="' + previous.dataset.index + '"][aria-pressed=true]') ??
         current.querySelector('.dial')
       ).focus({ preventScroll: true })
-    const names = system === 'categorical' ? ['Variance', 'Direction'] : ['Domain', 'Codomain']
-    summary.innerHTML = names
-      .map((name, i) => name + ' <span data-derived="' + (i + 1) + '"></span>')
-      .join(' · ')
   }
 
   function draw(value) {
     position = value
-    rotor.style.transform = 'translateZ(calc(-1 * var(--apothem))) rotateX(' + position * 45 + 'deg)'
+    rotor.style.setProperty('--angle', position * 45 + 'deg')
     const nearest = Math.round(position)
     if (nearest !== stop) activate(nearest)
     // Lighting falls off continuously with each surface normal.
-    for (let i = nearest - 2; i <= nearest + 2; i++) {
+    for (let i = nearest - 1; i <= nearest + 1; i++) {
       const shade = (1 - Math.cos(((position - i) * Math.PI) / 4)) * 9
       faces[wrap(i)].style.backgroundColor = 'color-mix(in srgb,var(--text) ' + shade + '%,var(--panel))'
     }
@@ -158,12 +154,8 @@ export function setupDrum(root, icon, frames, reduced, prefs, change) {
     true,
   )
   stage.onclick = (e) => {
-    const dial = e.target.closest('.dial')
-    if (!dial) return
-    const offset = Number(dial.dataset.step)
-    if (!offset) return step(1)
-    replace = false
-    snap(stop + offset)
+    const label = e.target.closest('.rowLabel')
+    if (label) step(label.classList.contains('peek') ? -1 : 1)
   }
   stage.onkeydown = (e) => {
     if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return
@@ -257,8 +249,6 @@ export function setupDrum(root, icon, frames, reduced, prefs, change) {
         b.setAttribute('aria-pressed', chart.axes[b.dataset.index].value(point) === b.dataset.value)
       }
     }
-    const other = charts[otherChart(systemAt(stop))]
-    for (const span of summary.children) span.textContent = other.axes[span.dataset.derived].value(point)
   }
   return {
     reset,
