@@ -314,7 +314,7 @@ export function setupCamera(drawing, frames, reduced, prefs, charts) {
   resetButton.onclick = reset
 
   // Keep a single reversible envelope for a whole drag or wheel burst.
-  // It never touches the drawing or the settings panel in the toolbar.
+  // It never touches the drawing or the settings panel.
   const tools = [$('projectionPicker'), space.querySelector('.cameraTools')]
   let manipulating = false, progress = 0, lastFrame, wheelEnd, keyHeld
   function feedback(now) {
@@ -466,7 +466,7 @@ export function setupCamera(drawing, frames, reduced, prefs, charts) {
   }
   // The unoccupied toolbar gap and both margins share the drawing's
   // orbit surface. Native controls keep their own gestures and scrolling.
-  const control = (e) => e.target.closest('#projectionPicker,#cameraReset,#viewToggle,#viewPanel')
+  const control = (e) => e.target.closest('#projectionPicker,#cameraReset,#viewToggle')
   space.onpointerdown = (e) => {
     if (!control(e)) down(e)
   }

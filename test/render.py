@@ -1162,6 +1162,64 @@ def check_adjustments(browser, url):
     print("Single-group preview, live sliders, scrolling, expansion and return passed")
 
 
+def check_desktop_editor(browser, url):
+    page=browser.new_page(viewport=dict(width=1024,height=768),has_touch=True,reduced_motion='reduce')
+    page.goto(url)
+    page.locator('#vertices .chosen').wait_for()
+    panel=page.locator('#viewPanel')
+    inspector=page.locator('#inspector')
+    drawing=page.locator('#drawing')
+    trigger=page.locator('#viewToggle')
+    def framing():
+        return drawing.evaluate('d=>[d.getBoundingClientRect(),d.dataset.pose,d.dataset.zoom,d.dataset.radius]')
+    def scroll(el):
+        return el.evaluate('e=>e.scrollTop')
+    def groups():
+        return panel.locator('details').evaluate_all('els=>els.map(e=>e.open)')
+    page.locator('#study summary').first.press('Enter')
+    inspector.evaluate('e=>e.scrollTop=64')
+    initial=scroll(inspector)
+    assert initial>0
+    before=framing()
+    trigger.tap()
+    assert inspector.is_hidden() and panel.is_visible() and framing()==before
+    assert panel.bounding_box()['y']>=page.locator('#selectors').evaluate('e=>e.getBoundingClientRect().bottom')
+    panel.evaluate("p=>p.querySelectorAll('details').forEach(d=>d.open=true)")
+    panel.evaluate('e=>e.scrollTop=95')
+    offset=scroll(panel)
+    assert offset>0
+    opened=groups()
+    page.locator('#viewClose').tap()
+    assert scroll(inspector)==initial and page.locator('#study details').first.evaluate('d=>d.open')
+    trigger.press('Enter')
+    assert scroll(panel)==offset and groups()==opened,(scroll(panel),offset,groups(),opened)
+    for control in ['[data-axis="0"][data-value="Sum"]','.current .dial','[data-projection=nested]',
+                    '#theme','[data-projection=cube]']:
+        page.locator(control).tap()
+        assert panel.is_visible() and scroll(panel)==offset and groups()==opened, control
+        assert not page.locator('#square').evaluate('e=>e.inert')
+    assert framing()==before
+    drawing.press('ArrowLeft')
+    drawing.press('+')
+    changed=framing()
+    assert changed[1:3]!=before[1:3] and scroll(panel)==offset
+    page.locator('#view-faceOpacity').press('ArrowRight')
+    val=page.locator('#view-faceOpacity').input_value()
+    for width,height in [(402,681),(844,390),(1024,768)]:
+        page.set_viewport_size(dict(width=width,height=height))
+        page.evaluate("new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))")
+        assert panel.is_visible() and page.locator('#view-faceOpacity').is_visible()
+        assert page.locator('#view-faceOpacity').input_value()==val
+    assert groups()==opened and framing()==changed
+    page.keyboard.press('Escape')
+    assert panel.is_hidden() and inspector.is_visible() and scroll(inspector)==0
+    assert page.locator('#structureName').text_content()==page.locator('#vertices .chosen').text_content()=='Alt'
+    assert page.locator('#study details').first.evaluate('d=>d.open')
+    assert trigger.evaluate('b=>b===document.activeElement')
+    page.close()
+    print('Desktop editor, selector changes, independent scroll, focus and responsive handoff passed')
+
+
 def check_settings_camera(browser,url):
     page = browser.new_page(has_touch=True, reduced_motion='reduce')
     drawing, panel = page.locator('#drawing'), page.locator('#viewPanel')
@@ -2277,6 +2335,7 @@ def run(engine, url, typography_only=False):
     check_title(browser, url)
     check_adjustments(browser, url)
     check_settings_camera(browser, url)
+    check_desktop_editor(browser, url)
     check_preview(page)
     check_disclosures(browser, url)
     check_formula(page)

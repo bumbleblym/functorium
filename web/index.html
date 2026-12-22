@@ -80,16 +80,6 @@ const bindAppearance = (() => {
       <button id="cameraReset" data-icon="reset" title="Reset camera (0)" aria-label="Reset camera" class="outline"><span>Reset</span></button>
       <button id="viewToggle" data-icon="filter" title="View settings" aria-label="View settings" aria-controls="viewPanel" aria-expanded="false"></button>
       </div>
-      <section id="viewPanel" role="dialog" aria-label="View settings" hidden>
-        <header>View settings<button id="viewClose" aria-label="Close view settings">×</button></header>
-        <div id="viewGroups"></div>
-        <footer><button id="viewCopy" title="Copy settings as JSON">Copy JSON</button><button id="viewPaste">Import</button><button id="viewRestore">Restore defaults</button></footer>
-        <div id="viewImport" hidden>
-          <textarea id="viewJSON" rows="4" aria-label="View settings JSON" spellcheck="false" placeholder="Paste settings JSON"></textarea>
-          <button id="viewApply">Apply</button><button id="viewCancel">Cancel</button>
-        </div>
-        <p id="viewStatus" role="status"></p>
-      </section>
     </div>
     <div id="gizmo" role="group" aria-label="Drag or use arrow keys to rotate the camera. Select an endpoint to align."></div>
     <div id="drawing" tabindex="0" role="group" aria-label="Drag or use arrow keys to rotate. Scroll, pinch or use plus and minus to zoom. Press zero to reset.">
@@ -127,6 +117,16 @@ const bindAppearance = (() => {
     </div>
     <div id="study" class="study"></div>
     </div>
+    <section id="viewPanel" aria-label="View settings" hidden>
+      <header>View settings<button id="viewClose" aria-label="Close view settings">×</button></header>
+      <div id="viewGroups"></div>
+      <footer><button id="viewCopy" title="Copy settings as JSON">Copy JSON</button><button id="viewPaste">Import</button><button id="viewRestore">Restore defaults</button></footer>
+      <div id="viewImport" hidden>
+        <textarea id="viewJSON" rows="4" aria-label="View settings JSON" spellcheck="false" placeholder="Paste settings JSON"></textarea>
+        <button id="viewApply">Apply</button><button id="viewCancel">Cancel</button>
+      </div>
+      <p id="viewStatus" role="status"></p>
+    </section>
   </section>
   </div>
 </main>

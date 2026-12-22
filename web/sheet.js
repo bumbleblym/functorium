@@ -14,8 +14,8 @@ export function setupSheet(prefs, reduced) {
     panel = $('viewPanel'),
     trigger = $('viewToggle'),
     close = $('viewClose')
-  const toolbar = panel.parentNode,
-    heading = close.parentNode
+  const heading = close.parentNode
+  let desktopScroll = 0, inspectorScroll = 0
   const groups = [...$('viewGroups').children], back = $('viewBack')
   let group, savedGroups, listPosition = 0
   let compact,
@@ -94,12 +94,17 @@ export function setupSheet(prefs, reduced) {
     inspector.inert = compact && (!level || !panel.hidden)
     motion()
   }
-  function settings(show) {
+  function settings(show, resizing = false) {
+    const returning = !compact && !panel.hidden && !show
+    if (returning) desktopScroll = panel.scrollTop
+    if (show && !compact && !resizing) inspectorScroll = inspector.scrollTop
     panel.hidden = !show
     trigger.setAttribute('aria-expanded', show)
-    $('viewImport').hidden = true
-    $('viewStatus').textContent = ''
-    sheet.classList.toggle('settings', compact && show)
+    if (!resizing) {
+      $('viewImport').hidden = true
+      $('viewStatus').textContent = ''
+    }
+    sheet.classList.toggle('settings', show)
     caption.textContent = show && compact ? 'View settings' : title
     handle.setAttribute('aria-controls', show ? 'viewPanel' : 'inspector')
     if (compact && show) {
@@ -117,6 +122,8 @@ export function setupSheet(prefs, reduced) {
         section.classList.remove('activeGroup')
       }
     }
+    if (!compact && show) panel.scrollTop = desktopScroll
+    if (returning) inspector.scrollTop = inspectorScroll
   }
   function dismiss(restore = true) {
     pending = null
@@ -140,13 +147,31 @@ export function setupSheet(prefs, reduced) {
     const stack = useSheet && (width < 240 + 272 || height >= 500)
     if (useSheet === compact && stack === stacked) return
     roomForSummary = folded = false
-    dismiss(false)
+    if (compact && useSheet && !panel.hidden) {
+      stacked = stack
+      root.classList.toggle('stacked', stacked)
+      return
+    }
+    const editing = !panel.hidden
+    const active = document.activeElement
+    const focusedGroup = panel.contains(active) && active.closest('details')
+    const importing = !$('viewImport').hidden
+    if (!editing) dismiss(false)
+    else if (!compact) desktopScroll = panel.scrollTop
     compact = useSheet
     stacked = stack
     root.classList.toggle('stacked', stacked)
     root.classList.toggle('compact', compact)
-    ;(compact ? sheet : toolbar).append(panel)
-    snap(0)
+    if (editing) {
+      settings(true, true)
+      if (compact && focusedGroup && !active.matches('summary')) group = focusedGroup
+      snap(importing ? 2 : 1)
+      if (panel.contains(active) || active === handle || active === close) {
+        const target = active.getClientRects().length ? active : compact ? handle : close
+        focus(target)
+        if (target === active) target.scrollIntoView({ block: 'nearest' })
+      }
+    } else snap(0)
   }
   // Cover only the controls and handle when stacked. Otherwise stay
   // in the right column, below the selectors wherever possible.
@@ -195,7 +220,7 @@ export function setupSheet(prefs, reduced) {
     const changedView = previous?.projection !== next.projection || previous?.system !== next.system
     title = next.edge ? next.edge.a.className + ' ↔ ' + next.edge.b.className : next.point.className
     formula = next.edge ? '' : expressions(next.point).join(' → ')
-    if (selected || edgeChanged) inspector.scrollTop = 0
+    if (previous?.point !== next.point || edgeChanged) inspectorScroll = inspector.scrollTop = 0
     pending = null
     if (panel.hidden && level === 1 && (source || roomForSummary) && !next.edge && !edgeChanged) {
       if (source) origin = source
@@ -225,20 +250,23 @@ export function setupSheet(prefs, reduced) {
     cancel()
     settings(true)
     snap(1)
-    focus(compact ? handle : panel.querySelector('summary'))
+    focus(compact ? handle : close)
   }
   $('sheetClose').onclick = close.onclick = () => dismiss()
   const inSettings = target => trigger.contains(target) || panel.contains(target)
   // The camera filters clicks after drags and pinches during capture.
-  // Wait for a tap to bubble before closing settings anywhere on the stage.
+  // A desktop editor stays available while testing the controls and vertices.
   space.addEventListener('click', (e) => {
-    if (!panel.hidden && !inSettings(e.target)) dismiss(false)
+    if (panel.hidden || inSettings(e.target)) return
+    if (!compact && e.target.closest('button,#gizmo,[data-point]')) return
+    dismiss(false)
   })
   document.addEventListener(
     'pointerdown',
     (e) => {
       if (inSettings(e.target) || (compact && sheet.contains(e.target))) return
-      if (!panel.hidden && space.contains(e.target)) return
+      if (!panel.hidden && (space.contains(e.target) || $('theme').contains(e.target))) return
+      if (!compact && $('square').contains(e.target)) return
       if (panel.hidden && level === 1 && roomForSummary && sheet.classList.contains('operation')) return
       if (root.dataset.sheet === 'preview' && e.target.closest('#vertices button,#skeleton circle[data-point]'))
         return

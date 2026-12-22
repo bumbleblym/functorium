@@ -240,15 +240,18 @@ inside safe areas. CSS consumes the same compact and stacked flags.
 A fixed handle track isolates stage fitting from sheet movement. One
 registered property drives translation and interpolation of the native
 heading and formula through drags and interrupted snaps. The selector
-grid supplies the collapsed arrow position on resize. While the inspector
+grid supplies the collapsed arrow position and the space available for
+a persistent summary on resize. While the inspector
 is inert the handle carries the formula as its accessible description.
 Opening the inspector removes that description so the native text is
 exposed exactly once.
 Only downward gestures at the scroll boundary transfer to the sheet.
 Controls retain their gestures. The compact settings index opens a single
 group at the same preview stop, with its own scroll area. The full editor
-and preview share native inputs. The sheet restores desktop disclosure
-state when it returns the panel to the toolbar.
+and preview share native inputs with the desktop editor. On desktop
+settings replace the inspector below the selectors. Both surfaces retain
+independent scroll offsets. Compact navigation temporarily borrows the
+disclosures and restores their desktop state when it ends.
 A direct diagram activation can request opening after the last wave and
 turn. A newer selection or camera input cancels that request.
 

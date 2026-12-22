@@ -539,23 +539,19 @@ body:has(#operations:not([hidden])) .brand {font-size:var(--op-lg);font-weight:5
   border-radius:12px 12px 0 0;box-shadow:var(--shadow)
 }
 .compact #sheet.dragging {transition:none}
-.compact[data-sheet=collapsed] #sheetClose,.compact #sheet.settings :is(#inspector,#sheetClose) {display:none}
-#sheet #viewPanel {
-  position:static;width:100%;min-height:0;flex:1;max-height:none;box-shadow:none;
-  border:none;border-radius:0;padding:0 var(--gutter) 12px
-}
-#sheet #viewPanel header {display:none}
+.compact[data-sheet=collapsed] #sheetClose,#sheet.settings :is(#inspector,#sheetClose) {display:none}
+.compact #viewPanel header {display:none}
 #sheet.settings #sheetHandle {font-family:inherit}
 #viewBack {position:absolute;inset:0 auto 0 0;width:42px;color:var(--mid)}
 #viewBack svg {rotate:90deg}
 #sheet.adjusting #viewPanel {max-height:calc(var(--preview) - var(--handle));padding-bottom:0}
 #sheet.adjusting :is(#viewGroups details:not(.activeGroup),#viewGroups summary,#viewPanel footer) {display:none}
 #sheet.adjusting #viewGroups details {padding-bottom:0}
-#sheet.settings #viewGroups label {min-width:0}
-#sheet.settings #viewGroups select {max-width:51%}
-#sheet.settings #viewGroups input[type=range] {width:36%;height:42px;touch-action:pan-y}
-#sheet.settings #viewGroups output {width:4em}
-#sheet #viewGroups summary {padding-block:13px}
+.compact #viewGroups label {min-width:0}
+.compact #viewGroups select {max-width:51%}
+.compact #viewGroups input[type=range] {width:36%;height:42px;touch-action:pan-y}
+.compact #viewGroups output {width:4em}
+.compact #viewGroups summary {padding-block:13px}
 #sheet.index #viewGroups {
   display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:18px
 }
@@ -571,7 +567,7 @@ body:has(#operations:not([hidden])) .brand {font-size:var(--op-lg);font-weight:5
 @container view (width < 24em) {
   #sheet.index #viewGroups {grid-template-columns:minmax(0,1fr)}
 }
-#sheet #viewGroups details>div {min-height:40px}
+.compact #viewGroups details>div {min-height:40px}
 @media(max-height:680px) {
   body:has(#operations:not([hidden])) {--h:48px}
   #operations {--gutter:10px}
@@ -618,7 +614,7 @@ body:has(#operations:not([hidden])) .brand {font-size:var(--op-lg);font-weight:5
 }
 
 /* Canvas contrast follows the local background, including mid-turn.
-   The settings dialog and inspector inherit the application theme. */
+   Settings and the inspector inherit the application theme. */
 #space :is(#drawing,#gizmo,.cameraTools,.spaceToolbar .segment) {
   --text:#f0f0f0;--mid:#c5c5c5;--muted:#a1a1a1;--bg:#111112;
   --accent:var(--ink);--tint:color-mix(in srgb,var(--accent) 13%,transparent);
@@ -634,20 +630,20 @@ body:has(#operations:not([hidden])) .brand {font-size:var(--op-lg);font-weight:5
 #space.turning.bright :is(#drawing,#gizmo,.cameraTools) {
   --text:black;--mid:black;--muted:black;
 }
-/* Raise the whole isolated stage above positioned inspector controls. */
-#space:has(#viewPanel:not([hidden])) {z-index:2}
 .cameraTools {display:flex;flex:none;margin-left:auto;align-items:center;gap:2px}
 #viewToggle,#viewClose {width:34px;height:34px;color:var(--muted);border-radius:5px}
 #viewToggle[aria-expanded=true] {background:var(--tint);color:var(--accent)}
 #viewPanel {
-  position:absolute;top:16px;left:calc(100% + 12px);z-index:110;
-  background:var(--panel);border:1px solid var(--border);border-radius:10px;
-  width:min(354px,var(--side) - 24px);max-height:calc(100% - 32px);padding:4px 16px 12px;overflow:auto;
-  overscroll-behavior:contain;scrollbar-width:thin;box-shadow:var(--shadow);
+  flex:1;min-height:0;overflow:auto;padding:0 var(--gutter) 12px;
+  overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:var(--border) transparent;
   font-size:var(--op-sm);accent-color:var(--accent)
 }
 #viewPanel header,#viewPanel footer,#viewGroups details>div {display:flex;align-items:center;justify-content:space-between;gap:8px}
-#viewPanel header {height:42px;font-size:var(--op-md)}
+#viewPanel header {
+  position:sticky;top:0;z-index:1;background:var(--panel);
+  height:44px;font-size:var(--op-md);border-top:1px solid var(--subtle)
+}
+#operations:not(.compact) #viewGroups :is(summary,input,select,button) {scroll-margin-top:44px}
 #viewPanel footer {gap:14px;flex-wrap:wrap;border-top:1px solid var(--subtle);padding-top:4px;justify-content:start}
 #viewRestore {margin-left:auto}
 #viewStatus:empty {display:none}
