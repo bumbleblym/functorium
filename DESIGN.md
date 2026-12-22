@@ -35,7 +35,7 @@ explains how the application implements them.
 ### Responsive layout and accessibility
 
 - Choose layouts by the space the subject and its controls need. Fit transient surfaces to their contents and keep them stable during interaction.
-- Use elevation to show actual overlap. Keep adjacent surfaces level.
+- Keep adjacent surfaces level with a subtle separator. Increase elevation progressively with actual overlap.
 - Scroll long details independently of the diagram. Show where content continues and how much remains.
 - Keep targets generous even when marks are small. Provide keyboard equivalents, visible focus, complete accessible names and a way back to the triggering control.
 - Preserve selectable mathematical text and its reading order. Expose each expression once to assistive technology.

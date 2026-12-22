@@ -237,7 +237,7 @@ export function setupSheet(prefs, reduced, endSample) {
     const collapsed = bar.offsetHeight + 1
     // Pixel distances keep integer stops exact even on short landscapes.
     root.style.setProperty('--preview-stop', preview - collapsed)
-    sheet.style.setProperty('--overlap-stop', Math.max(0, available - collapsed))
+    sheet.style.setProperty('--overlap-stop', available - collapsed)
     root.style.setProperty('--half-stop', height / 2 - collapsed)
     root.style.setProperty('--full-stop', height - collapsed)
     if (fits !== roomForSummary) {

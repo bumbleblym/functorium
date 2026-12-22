@@ -255,10 +255,13 @@ releases the label's pointer target at zero. Sheet movement needs no
 projection pass or per-frame geometry reads. Side-by-side layouts leave
 the diagram untouched.
 
-The selector grid supplies the collapsed arrow position and the space available for
-a persistent summary on resize. The sheet gains elevation as it
-crosses the measured selector gutter in landscape. While the inspector
-is inert the handle carries the formula as its accessible description.
+The selector grid supplies the collapsed arrow position and the space
+available for a persistent summary on resize. In landscape, subtract the
+collapsed handle height from that space to find the opening at which the
+sheet meets the selector gutter. Travel past this point drives the corner
+radius, shadow and separator contrast for the inspector, comparisons and
+all settings stops. While the inspector is inert the handle carries the
+formula as its accessible description.
 Opening the inspector removes that description so the native text is
 exposed exactly once.
 Only downward gestures at the scroll boundary transfer to the sheet.

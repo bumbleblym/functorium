@@ -554,12 +554,12 @@ body:has(#operations:not([hidden])) .brand {font-size:var(--op-lg);font-weight:5
 #sheet.index #viewPanel {max-height:calc(50% - var(--handle))}
 .compact[data-sheet=half]:has(#sheet.index) {--opening:var(--index-stop,var(--half-stop))}
 #sheet.index #viewPanel {flex:none}
-.compact:not([data-sheet=collapsed]) #sheet,.compact #sheet.dragging {
+.stacked:not([data-sheet=collapsed]) #sheet,.stacked #sheet.dragging {
   border-radius:12px 12px 0 0;box-shadow:var(--shadow)
 }
-/* The landscape summary shares the panel surface until it crosses the
-   selector gutter. Use the live stop during a drag or interrupted snap. */
-.compact:not(.stacked) #sheet.operation {
+/* All landscape sheets share the selector plane until their live
+   top edge crosses the gutter, including during drags and snaps. */
+.compact:not(.stacked) #sheet {
   --lift:clamp(0,(var(--opening) - var(--overlap-stop)) / 48,1);
   --shade:light-dark(#23244818,#0005);
   border-top-color:color-mix(in srgb,var(--border) calc(100% * var(--lift)),var(--subtle));

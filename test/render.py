@@ -1021,6 +1021,27 @@ def check_sheet(page):
         page.keyboard.press("Escape")
         assert state() == "collapsed"
 
+    def elevation():
+        return page.locator('#sheet').evaluate("""el=>{
+          const css=getComputedStyle(el)
+          return [parseFloat(css.borderTopLeftRadius),css.boxShadow,css.borderTopColor]
+        }""")
+
+    def sweep(x, y, top):
+        gap = top - page.locator('#selectors').evaluate('el=>el.getBoundingClientRect().bottom')
+        operation = page.locator('#sheet.operation').count()
+        samples, arrows = [], []
+        for travel in (0, gap+12, gap+28, gap+60, gap+12, 0):
+            page.mouse.move(x,y-travel)
+            samples.append(elevation())
+            if operation:
+                arrows.append(page.locator('#formulaArrow').evaluate("""el=>
+                  el.getBoundingClientRect().top - el.closest('#sheet').getBoundingClientRect().top"""))
+        assert 0==samples[0][0]<samples[1][0]<samples[2][0]<samples[3][0], samples
+        assert len({s[1] for s in samples})==4 and samples[:2]==samples[5:3:-1], samples
+        assert all(abs(a-arrows[0])<.1 for a in arrows)
+        return samples
+
     for width, height in [(320, 568), (568, 320), (844, 390), (390, 752)]:
         page.set_viewport_size({"width": width, "height": height})
         page.locator("#operations.compact").wait_for()
@@ -1049,8 +1070,12 @@ def check_sheet(page):
         if resting == "collapsed":
             page.locator("#sheetHandle").tap()
         assert state() == "preview" and geometry() == before
+        preview = elevation()
         page.locator("#sheetHandle").press("ArrowUp")
         assert state() == "expanded" and geometry() == before
+        full = elevation()
+        if width==568:
+            assert 0 < preview[0] < full[0]
         page.locator("#sheetHandle").press("ArrowDown")
         assert state() == "preview"
         handle = page.locator("#sheetHandle").bounding_box()
@@ -1059,26 +1084,29 @@ def check_sheet(page):
         page.mouse.down()
         surface = page.locator("#sheet").bounding_box()
         if resting == "preview":
-            gap = surface['y'] - page.locator('#selectors').evaluate('el=>el.getBoundingClientRect().bottom')
-            samples = []
-            for travel in (0, gap+12, gap+28, gap+60, gap+12, 0):
-                page.mouse.move(x,y-travel)
-                samples.append(page.locator('#sheet').evaluate("""el=>{
-                  const css=getComputedStyle(el)
-                  const arrow=el.querySelector('#formulaArrow').getBoundingClientRect()
-                  return [parseFloat(css.borderTopLeftRadius),css.boxShadow,arrow.top-el.getBoundingClientRect().top]
-                }"""))
-            assert 0==samples[0][0]<samples[1][0]<samples[2][0]<samples[3][0], samples
-            assert len({s[1] for s in samples})==4 and samples[:2]==samples[5:3:-1], samples
-            assert all(abs(s[2]-samples[0][2])<.1 for s in samples) and geometry()==before
+            inspector = sweep(x,y,surface['y'])
+            assert geometry()==before
         page.mouse.move(x, y+56,steps=6)
         moved = page.locator("#sheet").bounding_box()
         assert moved["height"] == surface["height"] and abs(moved["y"] - surface["y"] - 56)<2
         page.mouse.up()
         assert state() == "collapsed" and geometry() == before
+        flat = elevation()
         page.locator("#viewToggle").tap()
         assert state() == "half" and geometry() == before
         assert page.locator("#sheet #viewPanel").is_visible()
+        if width>height:
+            assert flat[0]==0 and elevation()==flat
+            page.locator('#viewGroups summary').first.tap()
+            assert elevation()==preview
+            page.locator('#sheetHandle').press('ArrowUp')
+            assert elevation()==full and geometry()==before, (width,state(),elevation(),full)
+            if resting=="preview":
+                page.locator('#sheetHandle').press('ArrowDown')
+                page.mouse.move(x,y)
+                page.mouse.down()
+                assert sweep(x,y,surface['y'])==inspector
+                page.mouse.up()
         dismiss()
         assert page.evaluate("document.activeElement.id") == "viewToggle"
         target = page.locator('#selectors [data-axis="3"][aria-pressed=false]')
@@ -1092,6 +1120,8 @@ def check_sheet(page):
         edge = page.locator('#geometry .hit[tabindex="0"]').first
         edge.press("Enter")
         assert state() == "half" and page.locator("#comparison").is_visible()
+        if width>height:
+            assert elevation()==flat
         dismiss()
         assert page.evaluate('document.activeElement.matches(".hit")')
         page.locator("#sheetHandle").tap()
