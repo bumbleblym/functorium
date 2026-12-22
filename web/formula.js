@@ -45,9 +45,9 @@ export function orbit(step) {
     const scale = 1 / (1 - 0.055 * z)
     return {
       x: -6 * sign * cosine * scale,
-      y: 0.95 * z * scale,
+      y: 1.25 * z * scale,
       scale,
-      opacity: smoothstep(-0.82, -0.25, z),
+      opacity: smoothstep(-0.5, -0.12, z),
     }
   })
 }

@@ -505,7 +505,10 @@ def check_preview(page):
             if(Math.abs(arrow.left-pos.left)>.2 || Math.abs(arrow.top-pos.top)>.2)
               return [name,'arrow moved',arrow,pos]
             if ($('#copyFormula').dataset.copy!==$('#equation').textContent) return 'copy'
-            if (rect('#equation').bottom+18.8>innerHeight) return [name,'orbit clearance']
+            const gap=rect('#copyFormula svg').left-rect('#equation').right
+            if(gap<11.8 || gap>16 || Math.abs(rect('#meaning').left-rect('#equation').left)>.2)
+              return [name,'formula alignment',gap]
+            if (rect('#equation').bottom+24.5>innerHeight) return [name,'orbit clearance']
             for (const s of ['#structureName','#classLink','#meaning','#equation']) {
               const r=rect(s)
               if (r.top<sheet.top || r.bottom>innerHeight || r.left<sheet.left ||
@@ -516,6 +519,28 @@ def check_preview(page):
           return seen.size
         }""")
         assert result==16,(w,h,result)
+        if (w,h) in [(320,568),(568,320),(402,681)]:
+            # Follow a full exchange inside the clip of the open summary.
+            page.locator('#vertices [data-point="id-product.id-product"]').evaluate("b=>b.click()")
+            set_motion(page,reduced=False)
+            passed=page.evaluate("""async()=>{
+              const $=s=>document.querySelector(s)
+              const bounds=s=>$(s).getBoundingClientRect()
+              const pos=()=>JSON.stringify(bounds('#formulaArrow'))
+              const start=pos()
+              $('#vertices [data-point="dual-sum.dual-product"]').click()
+              let peak=0
+              do {
+                await new Promise(requestAnimationFrame)
+                const b=bounds('.expression.outer')
+                if(pos()!==start || b.bottom>Math.min(innerHeight,bounds('#inspector').bottom)+.2)
+                  return false
+                peak=Math.max(peak,b.bottom-bounds('#equation').bottom)
+              } while($('#drawing').classList.contains('moving'))
+              return peak>18 && $('#operations').dataset.sheet==='preview'
+            }""")
+            assert passed,(w,h,'preview orbit')
+            set_motion(page,reduced=True)
         if w==402 and h==681:
             page.locator('#vertices [data-point="id-product.id-product"]').evaluate("b=>b.click()")
             page.evaluate("""() => {
@@ -573,6 +598,10 @@ def check_formula(page):
       const turn=e=>parseFloat(e.querySelector('svg').style.transform.slice(7))
       const matrix=e=>new DOMMatrix(getComputedStyle(e).transform)
       const initial=[turn(a),turn(b)]
+      const bounds=e=>e.getBoundingClientRect()
+      const gap=bounds($('#copyFormula svg')).left-bounds($('#equation')).right
+      if(gap<12 || gap>16 || Math.abs(bounds($('#meaning')).left-bounds($('#equation')).left)>.2)
+        return 'formula alignment'
       for(const name of ['Decide','Alt']){
         choose(name)
         await tick()
@@ -586,7 +615,10 @@ def check_formula(page):
           await tick()
           if($('#copyFormula').dataset.copy!==target || $('#equation').textContent!==target ||
              pos()!==arrow || $('#formulaArrow').textContent!=='→') return 'destination or layout'
-          if(matrix(front).m11>1 && matrix(back).m11<1 && back.style.opacity==='0') crossing=true
+          const frontMatrix=matrix(front)
+          if(frontMatrix.m11>1 && matrix(back).m11<1 && back.style.opacity==='0') crossing=true
+          if(Math.abs(frontMatrix.m41)<18 && frontMatrix.m42<21) return 'arrow clearance'
+          if(bounds(front).bottom>bounds($('#study')).top+.5) return 'operation clearance'
         } while($('#drawing').classList.contains('moving'))
         if(!crossing || matrix(front).m41<=0 || matrix(back).m41>=0 ||
            turn(a)!==initial[0]+45*index || turn(b)!==initial[1]+45*index) return 'orbit '+name
@@ -601,6 +633,25 @@ def check_formula(page):
         return 'settled'
     }""")
     assert not result,result
+    set_motion(page,reduced=True)
+    for w,h in [(900,900),(1024,1023),(1024,1024),(1440,900),(1440,1032),
+                (1920,1080),(1920,1477),(2560,1440)]:
+        page.set_viewport_size(dict(width=w,height=h))
+        page.locator('#theme').click()
+        result=page.evaluate("""()=>{
+          const $=s=>document.querySelector(s)
+          const box=s=>$(s).getBoundingClientRect()
+          const layout=()=>JSON.stringify(['#formula','#formulaArrow','#copyFormula','#study'].map(s=>[box(s).x,box(s).y]))
+          const start=layout()
+          for(const name of ['Apply','Alt','SumUndecide','SumUnapply']){
+            const b=[...document.querySelectorAll('#vertices button')].find(b=>b.textContent===name)
+            b.click()
+            const gap=box('#copyFormula svg').left-box('#equation').right
+            if(gap<12 || gap>16 || layout()!==start || box('#meaning').left!==box('#formula').left)
+              return [name,gap,box('#formula')]
+          }
+        }""")
+        assert not result,(w,h,result)
     print('Native equation, rotating tensors, interrupted orbit and fixed arrow passed')
 
 

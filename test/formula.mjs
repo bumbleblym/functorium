@@ -15,11 +15,24 @@ for (let step = 0; step < 2; step++) {
   const coming = step ? back : front
   const going = step ? front : back
   assert(coming.scale > 1 && going.scale < 1 && going.opacity === 0)
-  assert(Math.abs(coming.x) < 1e-10 && coming.y > 0.8)
+  assert(Math.abs(coming.x) < 1e-10 && coming.y > 1.3)
   for (const term of orbit(step)) assert(term.scale === 1 && term.opacity === 1 && !term.y)
   assert.equal(orbit(step)[step].x, -6)
 }
 assert.deepEqual(orbit(2), orbit(0))
+for (let i = 0; i <= 2000; i++) {
+  for (const { x, y, scale, opacity } of orbit(i / 1000)) {
+    // The approaching expression clears the arrow, including at its
+    // leading and trailing glyphs. The far side has already faded.
+    if (Math.abs(x) <= 5 && opacity) assert(y > 0.75)
+    if (Math.abs(x) <= 4.5 && opacity) assert(y > 0.89)
+    if (Math.abs(x) <= 1.5 && opacity) assert(y > 1.25)
+    if (opacity) {
+      assert(y * 18 + 12.15 * scale < 37)
+      assert(y * 18 - 12.15 * scale > -26)
+    }
+  }
+}
 
 // A second tap during a step adds zero instantaneous displacement and velocity.
 for (const period of [2, 8]) {

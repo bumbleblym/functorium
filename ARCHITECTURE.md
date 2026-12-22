@@ -386,7 +386,11 @@ in logical order. The copy button uses that same string. A decorative
 layer aligns the two expressions with the text's monospace cells. The
 right arrow stays in the text layer. The two tensor signs turn by 45°
 independently. Direction advances the expressions halfway around a
-perspective ellipse, fading the rear term through the crossing.
+perspective ellipse with a 1.25 em vertical radius. The rear expression
+fades before passing the arrow. The fixed row reserves the larger arc
+below the baseline and keeps the copy control outside the orbit.
+Descriptions share a centred two-line slot where wrapping is possible.
+Changes of chart or variance alone leave the formula at rest.
 
 The shared frame scheduler uses the diagram duration. Each input adds
 a smooth step with zero endpoint velocity to the current phase. Completed
