@@ -34,6 +34,7 @@ python -m playwright install chromium firefox webkit
 python -B test/render.py --help
 python -B test/render.py chromium --viewport 844x390 --viewport 1362x900
 python -B test/render.py webkit --group selectors --group sheets
+python -B test/render.py --group catalogue
 ```
 
 Omitting the engine runs all three Playwright engines. A viewport alone

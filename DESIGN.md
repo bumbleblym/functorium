@@ -1,22 +1,25 @@
 # Functorium design rules
 
 Use these rules when changing a view. [Architecture](ARCHITECTURE.md)
-explains how the application implements them.
+explains how the application implements them. [Testing](TESTING.md) covers verification.
 
 ## Across the application
 
 ### Hierarchy, colour and type
 
 - Make the mathematical subject the first thing to read. Keep navigation and controls quieter than the subject.
-- Use colour to signal selection and emphasis. Reinforce meaning with position, shape or text so it survives without colour.
+- Keep the canvas, controls, source code and prose neutral. Reserve one accent for selection, active paths and direct feedback. Pair it with a marker, line weight or explicit state.
+- Give one subject one visual identity across views. Use shared type sizes for annotations, labels, prose and prominent controls. Reserve larger type for the subject and its mathematics.
 - Set identifiers, signatures and formulas in monospace. Use system sans serif for prose and controls. Establish hierarchy through alignment, space and contrast before adding weight.
 
 ### Space and legibility
 
+- Keep navigation, appearance and keyboard focus predictable when changing subjects. Reuse the same inspector rhythm for a name, a short interpretation and progressively disclosed detail.
 - Align related elements to shared reference points. Centre an icon and its caption as one unit.
 - Preserve visual centres through changes in size, state or depth. Keep the user's framing when opening details or filtering a view.
 - Use spatial relationships to communicate structure. Make the meaning of a connection explicit wherever it could be mistaken for a mathematical claim.
-- Leave enough space between independent elements to prevent accidental groupings.
+- Group related material with whitespace and alignment. Use fine rules between sections. Give a surface a visible boundary when it signals an interaction or protects text from overlap.
+- Give a small mark a generous target without enlarging the mark. Check both the painted area and the usable space around it.
 - Keep labels attached to their subjects. Fade secondary detail progressively before moving a label or shrinking its type. Let a moving boundary hide a whole label before it clips the text.
 
 ### Selection and feedback
@@ -37,7 +40,7 @@ explains how the application implements them.
 - Choose layouts by the space the subject and its controls need. Fit transient surfaces to their contents and keep them stable during interaction.
 - Keep adjacent surfaces level with a subtle separator. Increase elevation progressively with actual overlap.
 - Scroll long details independently of the diagram. Show where content continues and how much remains.
-- Keep targets generous even when marks are small. Provide keyboard equivalents, visible focus, complete accessible names and a way back to the triggering control.
+- Provide keyboard equivalents, visible focus, complete accessible names and a way back to the triggering control.
 - Preserve selectable mathematical text and its reading order. Expose each expression once to assistive technology.
 - Follow system appearance and motion preferences unless overridden. Preserve every outcome with motion reduced.
 
@@ -51,4 +54,6 @@ explains how the application implements them.
 
 **Operations** — Let position convey dimensions. Depth determines occlusion, even for a selected operation. Keep the compass and diagram in the same frame of reference and let axis endpoints align the view, as in [Blender’s navigation gizmo](https://docs.blender.org/manual/en/latest/editors/3dview/navigate/introduction.html).
 
-**Hierarchy** — Keep each concept in its place across filters and presentations. Show every prerequisite path. Distinguish declared constraints from conceptual relationships.
+**Hierarchy** — Keep each concept in its place across filters and presentations. Follow every declared prerequisite path. Distinguish conceptual relationships by line pattern. Keep package provenance available in details and search.
+
+**Comparison** — Keep the subjects visible while reading. Align corresponding sections and give both sides the same visual weight. Keep long identifiers, equations and copy actions within their own column.

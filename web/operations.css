@@ -1,43 +1,14 @@
-/* Operations shares the app accent. Keep the rest of the study neutral,
-   including syntax highlighting and the two sides of comparisons. */
-:root {
-  --op-xs:.75rem;
-  --op-sm:.8125rem;
-  --op-md:.875rem;
-  --op-lg:1rem;
-}
-body:has(#operations:not([hidden])) {
-  overflow:hidden;height:100dvh;
-  padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
-  --bg:#111112;--top:#151516;--panel:#19191a;--surface:#222223;
-  --code:#131314;--hover:#2c2c2d;--border:#363637;--subtle:#2b2b2c;
-  --text:#f0f0f0;--mid:#c5c5c5;--muted:#a1a1a1;
-  --accent:var(--purple);
-  --tint:color-mix(in srgb,var(--accent) 13%,transparent);
-}
-.light body:has(#operations:not([hidden])) {
-  --bg:#fff;--top:#fff;--panel:#fafafa;--surface:#f1f1f1;
-  --code:#f1f1f1;--hover:#e8e8e8;--border:#d9d9d9;--subtle:#e6e6e6;
-  --text:#1c1c1c;--mid:#434343;--muted:#686868;
-}
-body:has(#operations:not([hidden])) .top {color:var(--text)}
-body:has(#operations:not([hidden])) .brand {font-size:var(--op-lg);font-weight:500}
-@media(min-width:781px) {
-  body:has(#operations:not([hidden])) nav button {font-size:var(--op-md);font-weight:400}
-}
 #operations {
   --tint:color-mix(in srgb,var(--accent) 13%,transparent);
-  --syntax:var(--muted);--type:var(--text);--fn:var(--text);--lit:var(--mid);--comment:var(--muted);
-  --gutter:clamp(20px,2vw,34px);
   position:relative;display:grid;height:calc(100% - var(--h));
   grid-template-columns:minmax(0,1fr) var(--side);
   grid-template-rows:auto minmax(0,1fr);grid-template-areas:"space controls" "space details";
-  font-size:var(--op-md);color:var(--text)
+  font-size:var(--font-md);color:var(--text)
 }
 #operations :is(button,select,strong,b,h2,h4,th) {font-weight:400}
-#operations :is(code,pre) {font-size:var(--op-sm);color:var(--text)}
-#operations small {font-size:var(--op-xs)}
-#operations .segment,#operations .outline {font-size:var(--op-sm);box-shadow:none;border-radius:6px}
+#operations :is(code,pre) {font-size:var(--font-sm);color:var(--text)}
+#operations small {font-size:var(--font-xs)}
+#operations .segment,#operations .outline {font-size:var(--font-sm);box-shadow:none;border-radius:6px}
 #operations .outline {background:none;border-color:transparent;color:var(--muted)}
 #operations .segment button {font-size:inherit;border-radius:4px}
 #operations button:is(:hover,:focus-visible) {color:var(--accent)}
@@ -103,12 +74,12 @@ body:has(#operations:not([hidden])) .brand {font-size:var(--op-lg);font-weight:5
 #operations .spaceToolbar .binary button {height:36px}
 @container(max-width:575px) {
   #cameraReset span {display:none}
-  #operations #cameraReset {font-size:var(--op-lg);padding:0;width:36px;height:36px}
+  #operations #cameraReset {font-size:var(--font-lg);padding:0;width:36px;height:36px}
 }
 @container(max-width:332px) {
   .spaceToolbar {gap:3px}
   #projectionPicker {width:114px}
-  #operations .spaceToolbar .binary {--target:27px;font-size:var(--op-xs)}
+  #operations .spaceToolbar .binary {--target:27px;font-size:var(--font-xs)}
   #operations #cameraReset,#operations #viewToggle {width:34px}
 }
 #space {touch-action:none;-webkit-user-select:none;user-select:none;cursor:grab}
@@ -161,12 +132,12 @@ body:has(#operations:not([hidden])) .brand {font-size:var(--op-lg);font-weight:5
 .halo::before {content:attr(data-glyphs)}
 #focusName {
   position:absolute;right:4px;bottom:4px;pointer-events:none;z-index:102;
-  font:400 var(--op-md)/1.25 var(--mono);color:var(--accent);
+  font:400 var(--font-md)/1.25 var(--mono);color:var(--accent);
 }
 #focusName:not(:empty)::before {content:"Focus · ";color:var(--muted)}
 #space .sheetCovered {pointer-events:none!important}
 #vertices {pointer-events:none}
-#vertices button,.nameMetrics {font:400 var(--op-md)/1.25 var(--mono)}
+#vertices button,.nameMetrics {font:400 var(--font-md)/1.25 var(--mono)}
 .nameMetrics {position:absolute;visibility:hidden;display:grid;width:max-content}
 .nameMetrics span {grid-area:1/1;width:max-content}
 #operations #vertices button {
@@ -176,8 +147,8 @@ body:has(#operations:not([hidden])) .brand {font-size:var(--op-lg);font-weight:5
   color:color-mix(in srgb,var(--preview-ink) calc(100% * var(--feedback,0)),var(--rest));
 }
 #operations #vertices button.unnamed {opacity:0!important;pointer-events:none}
-#space[data-labels=Small] :is(#vertices button,.nameMetrics) {font-size:var(--op-xs)}
-#space[data-labels=Large] :is(#vertices button,.nameMetrics) {font-size:var(--op-lg)}
+#space[data-labels=Small] :is(#vertices button,.nameMetrics) {font-size:var(--font-xs)}
+#space[data-labels=Large] :is(#vertices button,.nameMetrics) {font-size:var(--font-lg)}
 #vertices button::before {content:"";position:absolute;inset:-5px -3px}
 #operations #vertices button:is(.chosen,.paired,.counterpart) {color:var(--accent)}
 #selectors.nested [data-axis="3"] {touch-action:none;user-select:none;-webkit-touch-callout:none}
@@ -191,7 +162,7 @@ body:has(#operations:not([hidden])) .brand {font-size:var(--op-lg);font-weight:5
 }
 .compassMetrics {
   position:absolute;visibility:hidden;pointer-events:none;
-  display:grid;width:max-content;font-size:var(--op-xs)
+  display:grid;width:max-content;font-size:var(--font-xs)
 }
 .compassMetrics span {grid-area:1/1;display:block;width:max-content;align-self:start}
 .compassMetrics span,#gizmo button span:last-child {
@@ -203,7 +174,7 @@ body:has(#operations:not([hidden])) .brand {font-size:var(--op-lg);font-weight:5
 #gizmo i,#gizmo button {position:absolute;top:50%;left:50%}
 #gizmo i {height:1px;width:1px;margin-top:-.5px;transform-origin:left center;background:var(--compass)}
 #operations #gizmo button {
-  width:24px;height:24px;margin:-12px 0 0 -12px;font-size:var(--op-xs);pointer-events:none;
+  width:24px;height:24px;margin:-12px 0 0 -12px;font-size:var(--font-xs);pointer-events:none;
   color:var(--compass);background:none
 }
 #gizmo button span:last-child {
@@ -218,9 +189,9 @@ body:has(#operations:not([hidden])) .brand {font-size:var(--op-lg);font-weight:5
    around it. Both names remain separate buttons at every angle. */
 #gizmo button.endOn.front span:first-child {clip-path:inset(7px)}
 @container (max-width:700px) {
-  :is(#vertices button,.nameMetrics) {font-size:var(--op-xs)}
+  :is(#vertices button,.nameMetrics) {font-size:var(--font-xs)}
   #space[data-labels=Small] :is(#vertices button,.nameMetrics) {font-size:.6875rem}
-  #space[data-labels=Large] :is(#vertices button,.nameMetrics) {font-size:var(--op-md)}
+  #space[data-labels=Large] :is(#vertices button,.nameMetrics) {font-size:var(--font-md)}
   /* Inner names are close together. Keep their padding off the next line. */
   #space:has([data-projection=nested][aria-pressed=true]) #vertices button[data-layer=Sum]::before {inset-block:0}
 }
@@ -234,16 +205,16 @@ body:has(#operations:not([hidden])) .brand {font-size:var(--op-lg);font-weight:5
 }
 
 /* Notation */
-#modal.notation {width:min(620px,94vw);font-size:var(--op-md)}
-.notation .modalTop h2,.notation .modalBody h3 {font-size:var(--op-lg);font-weight:400}
+#modal.notation {width:min(620px,94vw);font-size:var(--font-md)}
+.notation .modalTop h2,.notation .modalBody h3 {font-size:var(--font-lg);font-weight:400}
 .notation .modalBody h3:first-child {margin-top:0}
 .notation dl {display:grid;grid-template-columns:9em 1fr;margin:10px 0 0;gap:7px 1em}
 .notation dt {color:var(--text)}
 .notation dd {margin:0}
-.notation code {color:var(--text);font:var(--op-sm) var(--mono)}
+.notation code {color:var(--text);font:var(--font-sm) var(--mono)}
 @media (max-width:500px) {
   .notation .modalBody {padding:16px}
-  .notation dl {grid-template-columns:6.6em 1fr;gap:10px .8em;font-size:var(--op-sm)}
+  .notation dl {grid-template-columns:6.6em 1fr;gap:10px .8em;font-size:var(--font-sm)}
 }
 
 /* Coordinates and inspector */
@@ -257,7 +228,7 @@ body:has(#operations:not([hidden])) .brand {font-size:var(--op-lg);font-weight:5
   padding:0 var(--gutter) 20px;container-type:inline-size;
   scrollbar-width:thin;scrollbar-color:var(--border) transparent
 }
-#selectors {margin-bottom:10px;--gap:8px;--col:96px;--heading:21px;--row:40px;font-size:var(--op-sm)}
+#selectors {margin-bottom:10px;--gap:8px;--col:96px;--heading:21px;--row:40px;font-size:var(--font-sm)}
 /* Reserve the full variance caption plus its icon ends and padding
    once the other column can still fit Product. Wider tracks share equally. */
 @container selectors (min-width:398px) {
@@ -327,7 +298,7 @@ body:has(#operations:not([hidden])) .brand {font-size:var(--op-lg);font-weight:5
 #operations .choice {--target:clamp(var(--end,24px),50cqi - 1.875em - 8px,30px)}
 #selectors .choice.inspected {border-color:var(--accent)}
 @container(max-width:355px) {
-  #selectors {font-size:var(--op-xs);--gap:5px}
+  #selectors {font-size:var(--font-xs);--gap:5px}
 }
 #derived {border-top:1px solid var(--subtle);padding:20px 0 6px}
 #structureName {
@@ -337,7 +308,7 @@ body:has(#operations:not([hidden])) .brand {font-size:var(--op-lg);font-weight:5
 /* Centre single lines in the same slot as wrapped descriptions. */
 #meaning {
   display:grid;align-content:center;min-height:2lh;
-  font-size:var(--op-md);line-height:1.35;color:var(--mid);margin:4px 0 0
+  font-size:var(--font-md);line-height:1.35;color:var(--mid);margin:4px 0 0
 }
 @container (min-width:480px) {
   #meaning {min-height:1lh}
@@ -371,8 +342,8 @@ body:has(#operations:not([hidden])) .brand {font-size:var(--op-lg);font-weight:5
   .formulaRow {gap:0}
   #inspector .copy {width:28px}
 }
-#study {font-size:var(--op-sm)}
-#classLink {color:var(--muted);font-size:var(--op-xs)}
+#study {font-size:var(--font-sm)}
+#classLink {color:var(--muted);font-size:var(--font-xs)}
 #operations #classLink button {font-size:inherit}
 #classLink button {padding:4px 0;gap:5px}
 #classLink .ic {width:16px;height:16px}
@@ -399,47 +370,37 @@ body:has(#operations:not([hidden])) .brand {font-size:var(--op-lg);font-weight:5
 .study summary:hover,.study button,.studyRefs a {color:var(--accent)}
 .study details>div {padding:0 0 13px}
 .study p {margin:.45rem 0 .8rem}
-.study h4 {font-size:var(--op-md);color:var(--text);margin:1em 0 .45em}
+.study h4 {font-size:var(--font-md);color:var(--text);margin:1em 0 .45em}
 .study pre {padding:10px;background:var(--code);border-radius:5px;margin:.5em 0 .8em;line-height:1.55}
-.studyRefs {display:flex;flex-wrap:wrap;gap:6px 14px;font-size:var(--op-sm)}
+.studyRefs {display:flex;flex-wrap:wrap;gap:6px 14px;font-size:var(--font-sm)}
 .studyRefs a:hover,.study button:hover {text-decoration:underline}
 .routes {display:grid;grid-template-columns:1fr 1fr;gap:8px;background:var(--code);margin:.5rem 0;padding:10px 4px}
-.routes div {display:flex;flex-direction:column;align-items:center;text-align:center;gap:6px;font:var(--op-xs)/1.45 var(--mono)}
+.routes div {display:flex;flex-direction:column;align-items:center;text-align:center;gap:6px;font:var(--font-xs)/1.45 var(--mono)}
 .routes small {color:var(--muted)}
 #comparison {scroll-margin-top:8px}
-#comparison .opResult h1 {font-size:var(--op-lg);letter-spacing:normal;color:var(--text);font-weight:400}
+#comparison .opResult h1 {font-size:var(--font-lg);letter-spacing:normal;color:var(--text);font-weight:400}
 .pairCols {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .pairCols>div {min-width:0}
-.pairCols .endpoint {width:100%;padding:8px 0;margin:10px 0 4px;font:400 var(--op-sm) var(--mono)}
+.pairCols .endpoint {width:100%;padding:8px 0;margin:10px 0 4px;font:400 var(--font-sm) var(--mono)}
 .pairCols small {display:block;text-align:center}
-#operations .pairCols pre {padding:8px;font-size:var(--op-xs);margin:3px 0}
+#operations .pairCols pre {padding:8px;font-size:var(--font-xs);margin:3px 0}
 .pairCols mark {background:var(--tint);color:var(--text)}
-.changeRow {display:flex;justify-content:space-between;gap:5px;font-size:var(--op-sm);padding:5px 0}
+.changeRow {display:flex;justify-content:space-between;gap:5px;font-size:var(--font-sm);padding:5px 0}
 .changeRow :last-child {text-align:right}
 .changeRow.changed {color:var(--text)}
 .changed span:first-child {color:var(--accent)}
-#comparison table {font-size:var(--op-xs);border-collapse:collapse}
+#comparison table {font-size:var(--font-xs);border-collapse:collapse}
 #comparison :is(th,td) {padding:6px;text-align:left;border:1px solid var(--border)}
-#comparison .caveat {color:var(--muted);font-size:var(--op-sm)}
+#comparison .caveat {color:var(--muted);font-size:var(--font-sm)}
 .another {display:block;margin:1rem 0}
 .another select {max-width:100%;padding:5px;background:var(--code);border:1px solid var(--border);border-radius:5px}
 @media (max-width:1110px) {
   #space {padding-block:10px;--tool-inset:12px}
   #operations {--gutter:16px}
   #square {padding-top:18px}
-  .top {gap:18px}
-  nav {gap:12px}
-  #searchBtn {width:174px}
-  #searchBtn kbd {display:none}
-}
-@media (max-width:930px) {
-  #searchBtn {width:34px}
-  .top {gap:10px}
-  nav button {gap:5px;padding:0 2px}
 }
 @media(max-width:780px) {
   #space {--tool-inset:10px}
-  body:has(#operations:not([hidden])) .brand {font-size:var(--op-md)}
 }
 @media(max-width:610px) {
   #space {--tool-inset:8px}
@@ -476,11 +437,11 @@ body:has(#operations:not([hidden])) .brand {font-size:var(--op-lg);font-weight:5
 }
 .compact #sheetHandle {
   width:100%;height:100%;flex-direction:column;gap:5px;
-  font:400 var(--op-sm) var(--mono);touch-action:none;cursor:ns-resize;-webkit-user-select:none;user-select:none
+  font:400 var(--font-sm) var(--mono);touch-action:none;cursor:ns-resize;-webkit-user-select:none;user-select:none
 }
 #sheetHandle:focus-visible {outline-offset:-3px}
 #sheetHandle::before {content:"";width:34px;height:3px;border-radius:2px;background:var(--muted)}
-#sheetBar :is(#sheetClose,#viewClose) {position:absolute;right:4px;top:0;width:38px;height:100%;color:var(--mid);font-size:var(--op-lg)}
+#sheetBar :is(#sheetClose,#viewClose) {position:absolute;right:4px;top:0;width:38px;height:100%;color:var(--mid);font-size:var(--font-lg)}
 /* Keep the operation summary in the two tracks below the drawing.
    Comparisons retain their half-height stop. */
 /* The native heading and equation occupy the handle while the inspector
@@ -489,7 +450,7 @@ body:has(#operations:not([hidden])) .brand {font-size:var(--op-lg);font-weight:5
   --reveal:clamp(0,var(--opening) / var(--preview-stop),1);
   --closed:calc(1 - var(--reveal));
   --arrive:clamp(0,(var(--reveal) - .26) / .74,1);
-  --summary-size:var(--op-sm)
+  --summary-size:var(--font-sm)
 }
 .compact #sheet.operation #sheetHandle span {opacity:0}
 .compact #sheet.operation #sheetHandle::before {position:absolute;top:9px}
@@ -529,7 +490,7 @@ body:has(#operations:not([hidden])) .brand {font-size:var(--op-lg);font-weight:5
   opacity:clamp(0,8 * var(--reveal) - 7,1)
 }
 @container (max-width:290px) {
-  .compact #sheet.operation #derived {--summary-size:var(--op-xs)}
+  .compact #sheet.operation #derived {--summary-size:var(--font-xs)}
 }
 .compact[data-sheet=preview] #sheet {--opening:var(--preview-stop)}
 .compact[data-sheet=preview] #sheet:not(.dragging) #inspector {
@@ -585,7 +546,6 @@ body:has(#operations:not([hidden])) .brand {font-size:var(--op-lg);font-weight:5
 }
 .compact #viewGroups details>div {min-height:40px}
 @media(max-height:680px) {
-  body:has(#operations:not([hidden])) {--h:48px}
   #operations {--gutter:10px}
   #space {padding-block:5px;--tool-inset:6px}
   #square {padding-top:1px}
@@ -599,7 +559,6 @@ body:has(#operations:not([hidden])) .brand {font-size:var(--op-lg);font-weight:5
   .compact #square {padding-top:0}
 }
 @media(max-height:280px) {
-  body:has(#operations:not([hidden])) {--h:42px}
   #operations.compact {--handle:38px}
 }
 @container selectors (max-width:300px) {
@@ -622,13 +581,6 @@ body:has(#operations:not([hidden])) .brand {font-size:var(--op-lg);font-weight:5
   .choice button[aria-pressed=false]:first-child {margin-left:-2px}
   .choice button[aria-pressed=false]:last-child {margin-right:-2px}
 }
-@media (max-width:350px) {
-  .top {padding-left:6px;padding-right:6px;gap:1px}
-  .top .actions .iconBtn {width:29px}
-  .top .actions #searchBtn {width:29px}
-  .top .brand {font-size:var(--op-md)}
-}
-
 /* Canvas contrast follows the local background, including mid-turn.
    Settings and the inspector inherit the application theme. */
 #space :is(#drawing,#gizmo,.cameraTools,.spaceToolbar .segment) {
@@ -652,7 +604,7 @@ body:has(#operations:not([hidden])) .brand {font-size:var(--op-lg);font-weight:5
 #viewPanel {
   flex:1;min-height:0;overflow:auto;padding:0 var(--gutter) 12px;
   overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:var(--border) transparent;
-  font-size:var(--op-sm);accent-color:var(--accent)
+  font-size:var(--font-sm);accent-color:var(--accent)
 }
 /* Overlay the scrollport without extending it or intercepting gestures.
    The desktop header stays above the top edge of the scrolling rows. */
@@ -668,7 +620,7 @@ body:has(#operations:not([hidden])) .brand {font-size:var(--op-lg);font-weight:5
 #viewPanel header,#viewPanel footer,#viewGroups details>div {display:flex;align-items:center;justify-content:space-between;gap:8px}
 #viewPanel header {
   position:sticky;top:0;z-index:1;background:var(--panel);
-  height:44px;font-size:var(--op-md);border-top:1px solid var(--subtle)
+  height:44px;font-size:var(--font-md);border-top:1px solid var(--subtle)
 }
 #operations:not(.compact) #viewGroups :is(summary,input,select,button) {scroll-margin-top:44px}
 #viewPanel footer {gap:14px;flex-wrap:wrap;border-top:1px solid var(--subtle);padding-top:4px;justify-content:start}
@@ -676,7 +628,7 @@ body:has(#operations:not([hidden])) .brand {font-size:var(--op-lg);font-weight:5
 #viewStatus:empty {display:none}
 #viewPanel :is(footer,#viewImport) button {min-height:36px;color:var(--muted)}
 #viewPanel textarea,#viewPanel select {background:var(--surface);color:var(--text);border:1px solid var(--border);border-radius:5px;padding:4px 6px}
-#viewPanel textarea {width:100%;resize:vertical;font:var(--op-xs)/1.5 var(--mono)}
+#viewPanel textarea {width:100%;resize:vertical;font:var(--font-xs)/1.5 var(--mono)}
 #viewCancel {margin-left:16px}
 #viewGroups summary {padding:10px 0;cursor:pointer;border-top:1px solid var(--subtle)}
 #viewGroups details[open] {padding-bottom:8px}
@@ -699,12 +651,12 @@ body:has(#operations:not([hidden])) .brand {font-size:var(--op-lg);font-weight:5
 #viewGroups .resetField .ic {width:15px;height:15px}
 #viewGroups :is(select,input:not([type=range])) {order:1}
 #viewGroups output+.resetField {position:absolute;right:3.9em}
-#viewGroups .adaptive .resetField {right:0;width:46px;gap:2px;font-size:var(--op-xs)}
+#viewGroups .adaptive .resetField {right:0;width:46px;gap:2px;font-size:var(--font-xs)}
 #viewGroups .adaptive:has(.resetField:not([hidden])) output {padding-right:50px}
 #viewGroups output {width:6.9em;flex:none;white-space:nowrap;font-variant-numeric:tabular-nums;text-align:right}
 @container view (width < 310px) {
   #viewGroups details>div {gap:4px}
-  #viewGroups output {font-size:var(--op-xs)}
+  #viewGroups output {font-size:var(--font-xs)}
   #viewGroups :not(.adaptive)>output+.resetField {right:3.5em}
   #viewGroups .adaptive:has(.resetField:not([hidden])) output {padding-right:48px}
   .compact #viewGroups input[type=range] {width:31%}
@@ -720,5 +672,5 @@ body:has(#operations:not([hidden])) .brand {font-size:var(--op-lg);font-weight:5
 @container(max-width:340px) {
   .spaceToolbar {gap:3px}
   .cameraTools {gap:0}
-  #viewPanel footer {font-size:var(--op-xs)}
+  #viewPanel footer {font-size:var(--font-xs)}
 }

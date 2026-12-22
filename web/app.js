@@ -110,7 +110,7 @@ function presentationSwitch(id) {
     '<button data-go="'+esc(name)+'" aria-pressed="'+(id===name)+'">'+esc(name)+'</button>'
   ).join('')+'</div>'+(id===form?'<p class="note">'+esc(link.reason)+'</p>':'')
 }
-function tag(id,reason=''){return '<button title="'+esc(reason)+'" class="tag '+entries[id].tone+'" data-go="'+esc(id)+'">'+esc(id)+'</button>'}
+function tag(id,reason=''){return '<button title="'+esc(reason)+'" class="tag" data-go="'+esc(id)+'">'+esc(id)+'</button>'}
 function snippet(text,imp='',label='code'){
  return '<div class="snippet"><button class="iconBtn copy" title="Copy '+label+(imp?' with imports':'')+'" aria-label="Copy '+label+'" data-copy="'+esc(imp?imp+'\n'+text:text)+'">'+icon('copy')+'</button><pre>'+highlight(text)+'</pre></div>'+(imp?'<pre class="imports">'+esc(imp)+'</pre>':'');
 }
@@ -136,17 +136,17 @@ function secLabel(k,name,d){
 }
 function showDetails(){
  const d=entries[state.selected];
- panel.innerHTML='<div class="hero '+d.tone+'"><button class="iconBtn closePane" aria-label="Close details">'+icon('close')+'</button>'+crumb(d)+
+ panel.innerHTML='<div class="hero"><button class="iconBtn closePane" aria-label="Close details">'+icon('close')+'</button>'+crumb(d)+
  '<div class="nameRow"><h1>'+esc(d.id)+'</h1><button class="outline" id="pairNow">'+icon('compare')+'Compare</button></div><p class="lead">'+esc(d.description)+'</p>'+presentationSwitch(d.id)+'</div>'+
  sections.map(([k,name,ic,get])=>{
    const open=openSections.has(k);
-   return '<div class="sec '+d.tone+'"><h2 class="secTitle"><button class="toggle" aria-expanded="'+open+'" aria-controls="sec-'+k+'" data-section="'+k+'">'+icon(ic)+secLabel(k,name,d)+(Array.isArray(d[k])?'<b>'+d[k].length+'</b>':'')+'<span class="chev">'+icon('down')+'</span></button></h2>'+
+   return '<div class="sec"><h2 class="secTitle"><button class="toggle" aria-expanded="'+open+'" aria-controls="sec-'+k+'" data-section="'+k+'">'+icon(ic)+secLabel(k,name,d)+(Array.isArray(d[k])?'<b>'+d[k].length+'</b>':'')+'<span class="chev">'+icon('down')+'</span></button></h2>'+
      '<div id="sec-'+k+'" class="secBody" '+(open?'':'hidden')+'>'+get(d)+'</div></div>';
  }).join('')+'<div class="reading">'+(d.detail?'<p>'+fmt(d.detail)+'</p>':'')+sourceLink(d)+'</div>';
  panel.scrollTop=0;
  $('#pairNow').onclick=()=>compare(d.id,nearest(d.id));
  $('.closePane').onclick=hideDrawer;
- $('#mobilePeek').innerHTML='<span class="'+d.tone+'">'+icon('cube')+esc(d.id)+'</span> View details '+icon('down');
+ $('#mobilePeek').innerHTML='<span>'+esc(d.id)+'</span> View details '+icon('down');
 }
 function hideDrawer(){drawer=false;setDrawer();$('#mobilePeek').focus()}
 function setDrawer(){
@@ -162,7 +162,7 @@ panel.addEventListener('click',e=>{
  const k=b.dataset.section,open=!openSections.has(k);
  open?openSections.add(k):openSections.delete(k);
  b.setAttribute('aria-expanded',open);$('#sec-'+k).hidden=!open;
- if(open){const rect=b.parentElement.parentElement.getBoundingClientRect();if(rect.bottom>panel.getBoundingClientRect().bottom)panel.scrollBy({top:Math.min(rect.top-panel.getBoundingClientRect().top-12,rect.bottom-panel.getBoundingClientRect().bottom+18),behavior:'smooth'})}
+ if(open){const rect=b.parentElement.parentElement.getBoundingClientRect();if(rect.bottom>panel.getBoundingClientRect().bottom)panel.scrollBy({top:Math.min(rect.top-panel.getBoundingClientRect().top-12,rect.bottom-panel.getBoundingClientRect().bottom+18),behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'})}
 });
 document.addEventListener('click',async e=>{
  const go=e.target.closest('[data-go]'),cp=e.target.closest('[data-copy]');
@@ -238,7 +238,6 @@ function drawGraph() {
   const {nodes,edges} = project(page, {
     hidden, focus: focused ? slot : null, presentation: new Map([[slot,selected]]),
   })
-  plane.style.setProperty('--accent','var(--'+entries[slot].tone+')')
   const markers = ['line','accent'].map(k =>
     '<marker id="'+k+'" viewBox="0 0 10 10" refX="9.2" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 L10 5 0 10 2.3 5Z" fill="var(--'+k+')"/></marker>'
   )
@@ -255,7 +254,7 @@ function drawGraph() {
     const el=nodeLayer.children[i]
     const entry=entries[key]
     const context=focused&&!dim
-    el.className=['node',entry.tone,dim?'dim':'',filtered?'filtered':'',context?'path':''].join(' ')
+    el.className=['node',dim?'dim':'',filtered?'filtered':'',context?'path':''].join(' ')
     el.disabled=filtered&&!context
     el.dataset.node=id
     el.setAttribute('aria-pressed',key===slot)
@@ -378,15 +377,15 @@ function overview(a,b){
 }
 function pick(id,slot){
  let d=entries[id];
- return '<div class="pickWrap '+d.tone+'"><button class="pick" data-pick="'+slot+'" aria-label="Change '+(slot==='a'?'left':'right')+' class, '+esc(id)+'">'+esc(id)+icon('down')+'</button><button class="iconBtn" title="Locate '+esc(id)+' on graph" aria-label="Locate '+esc(id)+' on graph" data-go="'+esc(id)+'">'+icon('graph')+'</button></div>';
+ return '<div class="pickWrap"><button class="pick" data-pick="'+slot+'" aria-label="Change '+(slot==='a'?'left':'right')+' class, '+esc(id)+'">'+esc(id)+icon('down')+'</button><button class="iconBtn" title="Locate '+esc(id)+' on graph" aria-label="Locate '+esc(id)+' on graph" data-go="'+esc(id)+'">'+icon('graph')+'</button></div>';
 }
 function renderCompare(){
  const {a,b}=state, data=[entries[a],entries[b]];
  $('#compare').innerHTML='<div class="compareInner"><div class="compareTitle"><h1>Compare typeclasses</h1><button class="outline" id="goBack">'+icon('graph')+'Graph</button></div>'+
  '<div class="suggestions">'+contrasts.slice(1,6).map(([l,r])=>'<button data-pair="'+l+','+r+'" class="'+(a===l&&b===r?'on':'')+'">'+l+' <span>/</span> '+r+'</button>').join('')+'</div>'+
  '<div class="pickRow">'+pick(a,'a')+'<button class="iconBtn" id="swap" title="Swap sides" aria-label="Swap sides">'+icon('swap')+'</button>'+pick(b,'b')+'</div>'+
- '<div class="contrast">'+overview(a,b)+'</div><div class="cRow intro">'+data.map(d=>'<div class="col '+d.tone+'">'+crumb(d)+'<p class="lead">'+esc(d.description)+'</p></div>').join('')+'</div>'+
- sections.map(([k,name,ic,get])=>'<section class="cSection"><h2>'+icon(ic)+(k==='def'&&data.some(d=>d.pkg==='form')?'Definitions & forms':name)+'</h2><div class="cRow">'+data.map(d=>'<div class="col '+d.tone+'">'+get(d)+'</div>').join('')+'</div></section>').join('')+
+ '<div class="contrast">'+overview(a,b)+'</div><div class="cRow intro">'+data.map(d=>'<div class="col">'+crumb(d)+'<p class="lead">'+esc(d.description)+'</p></div>').join('')+'</div>'+
+ sections.map(([k,name,ic,get])=>'<section class="cSection"><h2>'+icon(ic)+(k==='def'&&data.some(d=>d.pkg==='form')?'Definitions & forms':name)+'</h2><div class="cRow">'+data.map(d=>'<div class="col">'+get(d)+'</div>').join('')+'</div></section>').join('')+
  '<div class="cRow">'+data.map(d=>'<div class="reading">'+fmt(d.detail)+'<br>'+sourceLink(d)+'</div>').join('')+'</div></div>';
  $('#compare').scrollTop=0;
  $('#swap').onclick=()=>compare(b,a);$('#goBack').onclick=()=>update({mode:'graph'});
@@ -409,7 +408,7 @@ function openModal(css,body){
 }
 function search(slot){
  let cursor=0,results=[];
- openModal('searchModal','<div class="modalTop">'+icon('search')+'<input id="q" placeholder="'+(slot?'Choose a class…':'Find a class, operator or instance…')+'" aria-label="Search classes" autocomplete="off" spellcheck="false"><button class="iconBtn" data-close aria-label="Close search">'+icon('close')+'</button></div><div class="results" role="listbox" aria-label="Results"></div><div class="modalFoot"><span>↑ ↓ Navigate</span><span>Enter to select</span><span>Esc to close</span></div>');
+ openModal('searchModal','<div class="modalTop">'+icon('search')+'<input id="q" role="combobox" aria-expanded="true" aria-autocomplete="list" aria-controls="matches" placeholder="'+(slot?'Choose a class…':'Find a class, operator or instance…')+'" aria-label="Search classes" autocomplete="off" spellcheck="false"><button class="iconBtn" data-close aria-label="Close search">'+icon('close')+'</button></div><div id="matches" class="results" role="listbox" aria-label="Results"></div><div class="modalFoot"><span>↑ ↓ Navigate</span><span>Enter to select</span><span>Esc to close</span></div>');
  const input=$('#q'),list=$('.results');input.focus();
  function select(i){
    let id=results[i];if(!id)return;
@@ -434,13 +433,16 @@ function search(slot){
    }
    results=ids.filter(id=>(!slot||id!==state[slot==='a'?'b':'a'])&&score(id)<6).sort((a,b)=>score(a)-score(b)||a.localeCompare(b));
    cursor=0; list.scrollTop=0;
+   if(results.length)input.setAttribute('aria-activedescendant','opt0')
+   else input.removeAttribute('aria-activedescendant')
    list.innerHTML=results.length?results.map((id,i)=>{
-     let d=entries[id];return '<button role="option" aria-selected="'+(i===cursor)+'" id="opt'+i+'" class="result '+d.tone+'" data-i="'+i+'"><span>'+esc(id)+'<small>'+esc(d.pkg==='form'?'Presentation of '+slotOf(id):d.mod)+'</small></span><code>'+esc(d.op)+'</code></button>';
+     let d=entries[id];return '<button role="option" aria-selected="'+(i===cursor)+'" id="opt'+i+'" class="result" data-i="'+i+'"><span>'+esc(id)+'<small>'+esc(d.pkg==='form'?'Presentation of '+slotOf(id):d.mod)+'</small></span><code>'+esc(d.op)+'</code></button>';
    }).join(''):'<p class="empty">No matches. Try a name like Apply or an operator like &lt;*&gt;.</p>';
  }
  function move(i){
    if(!results.length)return;
    $('#opt'+cursor).setAttribute('aria-selected','false');cursor=(i+results.length)%results.length;
+   input.setAttribute('aria-activedescendant','opt'+cursor)
    let target=$('#opt'+cursor);target.setAttribute('aria-selected','true');target.scrollIntoView({block:'nearest'});
  }
  input.oninput=draw;input.onkeydown=e=>{
@@ -453,7 +455,7 @@ function guide(){
  openModal('info','<div class="modalTop">'+icon('book')+'<h2>Reading the graph</h2><button data-close class="iconBtn" aria-label="Close guide">'+icon('close')+'</button></div>'+
  '<div class="modalBody"><p><b>Solid arrows</b> point from a declared Haskell superclass to the class that requires it. Select a node to trace every prerequisite. Choose Clear focus, click the background or press Esc to see the whole page.</p>'+
  '<p><b>Dashed arrows</b> show conceptual extensions. For example, compatible bind can be extended with pure, but Bind is not a superclass of Monad. Compatibility and analogies appear in Relationships.</p>'+
- '<h3>Pages and libraries</h3><p>Switch pages to explore different topics. Use Libraries to filter the Haskell hierarchy by package. Faint outlines show filtered classes. A selected path keeps its prerequisites visible across packages.</p>'+
+ '<h3>Pages and libraries</h3><p>Switch pages to explore different topics. Use Libraries to filter the Haskell hierarchy by package. Faint dashed outlines mark filtered classes. A selected path keeps its prerequisites visible across packages.</p>'+
  '<h3>Equivalent forms</h3><p>Switch presentations in the details panel. A ≃ label marks a form sharing its class’s position. The arrows always refer to the named class. Search and Compare include both forms and classes.</p>'+
  '<h3>Controls</h3><p>Drag to pan, scroll or pinch to zoom. Press <kbd>0</kbd> to fit, <kbd>/</kbd> to search or <kbd>Esc</kbd> to close a panel. Share the URL to include your selection and filters.</p>'+
  '<h3>Sources and notation</h3><p>Each module name opens its own Haddock documentation. Definitions show one minimal implementation path with alternatives below it. Presentations are derived interfaces. Laws include defining equations and coherence checks, with equality understood extensionally. Examples show expected results in GHCi.</p>'+

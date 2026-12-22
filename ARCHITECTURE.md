@@ -23,6 +23,23 @@ Section and retraction equations are independent at each arity. Reversing
 an arrow alone establishes neither. See the Haskell records for the
 assumptions, including totality and naturality.
 
+## Shared presentation
+
+[style.css](web/style.css) defines the neutral palette, accent, four type
+sizes, safe-area insets, application header and inspector rhythm. The
+same tokens are available to the graph, comparisons, catalogue search,
+guide and generated licences page. [operations.css](web/operations.css)
+owns projection-specific contrast, geometry and responsive sheet rules.
+An inverted stage changes its local colours without retheming the header.
+
+[appearance.js](web/appearance.js) runs synchronously before styles in
+both documents. It resolves system appearance, migrates the legacy light
+flag and persists explicit overrides only. [app.js](web/app.js) binds
+the theme button and owns selection, history, dialogs and page transitions.
+The comparison columns reuse the same definition, relationship, example
+and source renderers as the graph inspector. A focused search field exposes
+its active result with `aria-activedescendant`.
+
 ## Hierarchy graph
 
 | Concern | Owner | Invariant |
@@ -45,7 +62,7 @@ page membership, prerequisite closure and placement.
 
 The [renderer](web/graph.js) uses rank and column units with sparse
 overrides for narrow screens. Cubic wires use lanes around intervening
-cards. Filters retain slots in the DOM. A focused subgraph can therefore
+labels. Filters retain slots in the DOM. A focused subgraph can therefore
 show excluded prerequisites without relayout. Comparison suspends the
 graph and restores the viewport if its dimensions still match.
 
@@ -309,8 +326,6 @@ Dismissal, navigation or a new selection restores the committed view.
 The view preference model resolves system motion and its local override
 once for controls, CSS transitions and animation clocks. Disabled controls
 keep their values. The application theme is separate from the view record.
-The [bootstrap](web/index.html) resolves appearance before loading styles.
-It migrates the legacy light flag and stores only explicit overrides.
 The diagram mixes its canvas colours in sRGB from the displayed Sum
 fraction. Material and lighting inversion act on separate terms. Nested
 layers use their own tensor for both terms. Dense surfaces narrow the

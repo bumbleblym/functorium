@@ -75,7 +75,7 @@ const names = Object.keys(entries)
 const links = new Set(),
   visited = new Set()
 for (const [k, d] of Object.entries(entries)) {
-  assert(d.tone && d.op)
+  assert(d.op, k)
   assert.deepEqual(
     d.parents,
     declared.filter((r) => r.subclass === k).map((r) => r.superclass),

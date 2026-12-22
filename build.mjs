@@ -4,6 +4,7 @@ export function buildFrontend() {
   mkdirSync('dist', { recursive: true })
   for (const asset of [
     'index.html',
+    'appearance.js',
     'style.css',
     'mark.svg',
     'app.js',
@@ -40,16 +41,14 @@ export function buildFrontend() {
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Licences · Functorium</title>
-<style>
-:root {color-scheme:light dark;font:16px/1.6 system-ui,sans-serif}
-body {max-width:48rem;margin:2rem auto;padding:0 1rem}
-pre {font: .875rem/1.6 monospace;white-space:pre-wrap;overflow-wrap:anywhere}
-a {color:inherit}
-</style></head>
-<body><a href="./">Functorium</a><h1>Licences</h1>
+<script src="appearance.js"></script>
+<link rel="stylesheet" href="style.css">
+</head>
+<body class="licencesPage"><main><a class="brand" href="./"><img src="mark.svg" width="30" alt="">Functorium</a><h1>Licences</h1>
+<h2>MIT</h2>
 <pre>${licences[0]}</pre>
 <h2>Third-party notices</h2>
-<pre>${licences[1]}</pre></body></html>
+<pre>${licences[1]}</pre></main></body></html>
 `,
   )
 }

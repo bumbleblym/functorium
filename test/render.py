@@ -2702,6 +2702,41 @@ def check_coordinates(browser, url, width, height):
         page.close()
 
 
+def check_catalogue(browser, url):
+    """Keep the shell and navigation stable across subjects, including long names."""
+    for w, h, theme in [(320, 568, "dark"), (844, 390, "light"), (1362, 900, "light")]:
+        page = browser.new_page(viewport=dict(width=w, height=h), color_scheme=theme, reduced_motion="reduce")
+        page.goto(url)
+        page.locator("#vertices .chosen").wait_for()
+        page.evaluate("document.fonts.ready")
+        def chrome():
+            return page.evaluate("""() => ['.top','.brand','nav','#searchBtn'].map(s => {
+              const e=document.querySelector(s), r=e.getBoundingClientRect(), c=getComputedStyle(e)
+              return [r.left,r.top,r.width,r.height,c.fontSize,c.backgroundColor]
+            })""")
+        shell = chrome()
+        for target in ("Graph", "Compare", "Operations"):
+            page.locator("#to" + target).click()
+            assert shell == chrome(), (w, h, target)
+            assert page.locator("main:not([hidden])").evaluate("el => el.scrollWidth <= el.clientWidth+1"), (w, target)
+        page.locator("#searchBtn").click()
+        field = page.locator("#q")
+        field.fill("Traversable")
+        field.press("ArrowDown")
+        active = page.locator('#matches [aria-selected="true"]')
+        assert field.get_attribute("aria-activedescendant") == active.get_attribute("id")
+        field.fill("Traversable1")
+        field.press("Enter")
+        assert page.locator("#details h1").text_content() == "Traversable1"
+        assert page.locator(".wire.dep").count() == 5
+        page.locator("#pairNow").click()
+        assert page.locator("#compare").evaluate("e=>e.scrollWidth<=e.clientWidth+1"), (w, "compare")
+        page.goto(url+"licences.html")
+        assert page.locator("pre").count() == 2
+        assert page.evaluate("document.documentElement.classList.contains('light')") == (theme == "light")
+        page.close()
+
+
 def check_cube_wires(page):
     check_wires(page, "cube", 12)
 
@@ -2715,6 +2750,7 @@ def check_nested_wires(page):
 # Browser checks already create contexts with their own media and input options.
 GROUPS = {
     "typography": (check_typography,),
+    "catalogue": (check_catalogue,),
     "appearance": (check_appearance, check_halos),
     "feedback": (check_inspection, check_orbit_feedback, check_axis_feedback, check_feedback),
     "camera": (check_clearance, check_cube_wires, check_compass, check_tip_targets, check_poles),
