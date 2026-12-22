@@ -109,6 +109,22 @@ export function compassOpacity(distance, depth) {
   return smoothstep(0.04, 0.32, distance) * (0.64 + 0.36 * smoothstep(-0.62, 0.22, depth))
 }
 
+// Measured label boxes only affect ink. The nearer name wins smoothly
+// as the overlap grows, unless it is itself fading out end-on.
+export function compassClarity(a, tips) {
+  let visibility = a.visibility
+  for (const b of tips) {
+    if (b.depth <= a.depth) continue
+    const x = (a.width + b.width) / 2 - Math.abs(a.name.x - b.name.x)
+    const y = (a.height + b.height) / 2 - Math.abs(a.name.y - b.name.y)
+    if (x <= 0 || y <= 0) continue
+    const overlap = Math.min(1, x / Math.min(a.width, b.width)) * Math.min(1, y / Math.min(a.height, b.height))
+    const cover = b.visibility * smoothstep(0, 5, b.depth - a.depth) * smoothstep(0, 0.72, overlap)
+    visibility = Math.min(visibility, a.visibility * (1 - cover))
+  }
+  return visibility
+}
+
 // Read intrinsic CSS sizes, independent of the previous translated box.
 export function textSize(element) {
   const css = getComputedStyle(element)

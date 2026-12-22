@@ -132,7 +132,10 @@ inset just enough to keep 6 px clear. The size setting always scales
 the arms. Resize, font and size changes recompute the fit.
 Rotation, chart, tensor and projection changes all reuse it.
 
-A 24 px target follows each tip. The label is a separate hit target.
+Overlapping names suppress the more distant one continuously according
+to covered area, projected depth and foreground visibility. Names stay
+attached to their axes. Text paints above all 24 px tip targets. Presses
+in overlapping targets resolve to the closest tip in screen space.
 Looking straight down an axis leaves a small central target for the
 near end and a ring for the far end. All six remain keyboard accessible.
 

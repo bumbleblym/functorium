@@ -2,7 +2,7 @@ import { depthBands, edgeDepth, surfaces } from '../dist/surfaces.js'
 import { compassLayout, lens } from '../dist/camera.js'
 import assert from 'node:assert/strict'
 import { align, rotate, interpolate, resetPose, spatial, projectCamera, orbit } from '../dist/camera.js'
-import { incidentOffset, labelPosition, vertexOpacity, compassOpacity, edgeClarity, innerContrast } from '../dist/labels.js'
+import { incidentOffset, labelPosition, vertexOpacity, compassOpacity, compassClarity, edgeClarity, innerContrast } from '../dist/labels.js'
 import {
   projectSpace,
   eversion,
@@ -552,6 +552,20 @@ for (const [dx, dy] of [
     const before = sample(d - 1e-5),
       after = sample(d + 1e-5)
     assert(Math.hypot(before.x - after.x, before.y - after.y) < 0.0004)
+  }
+}
+{
+  const tip = (x, depth, visibility = 1) => ({ name: { x, y: 0 }, width: 40, height: 15, visibility, depth })
+  const back = tip(0, -10)
+  const front = tip(0, 10)
+  assert.equal(compassClarity(front, [back]), 1)
+  assert.equal(compassClarity(back, [front]), 0)
+  assert.equal(compassClarity(back, [tip(0, 10, 0)]), 1)
+  let last = 0
+  for (let x = 0; x <= 40; x += 0.1) {
+    const value = compassClarity(back, [tip(x, 10)])
+    assert(value >= last && value-last < 0.01)
+    last = value
   }
 }
 assert.equal(compassOpacity(0, 1), 0)

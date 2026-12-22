@@ -187,6 +187,43 @@ def check_compass(page):
     print("Proportional compass, multiline names, fixed centre and rotation bounds passed")
 
 
+def check_tip_targets(page):
+    page.set_viewport_size(dict(width=402,height=681))
+    drawing = page.locator("#drawing")
+    pose = lambda: drawing.get_attribute("data-pose")
+    tips = page.locator("#gizmo button")
+    def centre(el):
+        r = el.bounding_box()
+        return r["x"]+r["width"]/2, r["y"]+r["height"]/2
+    for i in range(6):
+        button = tips.nth(i)
+        button.press("Enter")
+        expected = pose()
+        drawing.press("Home")
+        page.touchscreen.tap(*centre(button.locator("span:last-child")))
+        assert pose() == expected, ("tap",i,pose(),expected)
+        drawing.press("Home")
+        page.mouse.click(*centre(button.locator("span:first-child")))
+        assert pose() == expected, ("tip",i,pose(),expected)
+    for w,h in [(402,681),(402,874),(756,352),(320,568)]:
+        page.set_viewport_size(dict(width=w,height=h))
+        drawing.press("Home")
+        for _ in range(6):
+            page.keyboard.press("ArrowRight")
+        label = tips.nth(3).locator("span:last-child")
+        assert label.text_content() == "Contra"
+        assert label.evaluate("""e=>{
+          const r=e.getBoundingClientRect()
+          return document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)===e
+        }""")
+        page.touchscreen.tap(*centre(label))
+        assert pose() == "0.70711,0.00000,-0.70711,0.00000", (w,h,pose())
+    drawing.press("Home")
+    page.set_viewport_size(dict(width=1440,height=960))
+    page.evaluate("new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))")
+    print("Mouse, keyboard, touch and Contra over the Sum hit target passed")
+
+
 def check_poles(page):
     """Measure the actual foreground and rear squares before and after eversion."""
     drawing = page.locator('#drawing')
@@ -734,6 +771,7 @@ def run(engine, url):
     page.evaluate("document.fonts.ready")
     check_wires(page, "cube", 12)
     check_compass(page)
+    check_tip_targets(page)
     check_poles(page)
     check_wires(page, "nested", 32)
     check_nested(page)

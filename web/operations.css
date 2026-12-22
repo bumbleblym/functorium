@@ -181,16 +181,16 @@ body:has(#operations:not([hidden])) .brand {font-size:var(--op-lg);font-weight:5
 #gizmo i,#gizmo button {position:absolute;top:50%;left:50%}
 #gizmo i {height:1px;width:1px;margin-top:-.5px;transform-origin:left center;background:var(--muted)}
 #gizmo button {
-  width:24px;height:24px;font-size:var(--op-xs);pointer-events:none;
+  width:24px;height:24px;margin:-12px 0 0 -12px;font-size:var(--op-xs);pointer-events:none;
   color:var(--muted);background:none
 }
 #gizmo button span:last-child {
   position:absolute;width:max-content;left:50%;top:50%;
   opacity:var(--visibility);pointer-events:auto
 }
-#gizmo button:is(:hover,:focus-visible) span:last-child {opacity:1}
-#gizmo button:focus-visible {z-index:32!important}
-#gizmo button.endOn span:last-child {pointer-events:none}
+#gizmo button:focus-visible {outline:none}
+#gizmo button:focus-visible span:first-child {outline:1px solid var(--accent)}
+#gizmo button:focus-visible span:last-child {opacity:1;z-index:2000!important}
 #gizmo button span:first-child {position:absolute;inset:0;pointer-events:auto}
 /* A small transparent centre target leaves a second end-on target
    around it. Both names remain separate buttons at every angle. */

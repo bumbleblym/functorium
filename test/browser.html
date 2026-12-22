@@ -1059,7 +1059,7 @@
     const originals = labels().map((el) => [el.textContent, cubeCorner(el.textContent)])
     const tipsAtRest = () =>
       all('#gizmo button')
-        .map((b) => b.style.transform)
+        .map((b) => b.firstElementChild.style.transform)
         .join()
     const tipsBefore = tipsAtRest()
     click('#selectors [data-axis="2"][data-value=Oplax]')

@@ -1,5 +1,5 @@
 import { defaults } from './preferences.js'
-import { labelPosition, compassOpacity, textSize } from './labels.js'
+import { labelPosition, compassOpacity, compassClarity, textSize } from './labels.js'
 
 // Unit quaternions in scalar-first order. Right-handed X right, Y up, Z toward the viewer.
 const normalize = (q) => {
@@ -211,7 +211,8 @@ export function setupCamera(drawing, frames, reduced, prefs, charts) {
     drawing.dataset.zoom = camera.zoom.toFixed(4)
     drawing.dataset.pose = camera.pose.map((n) => n.toFixed(5)).join()
     if (!sizes) return
-    for (const [index, { button, shaft, label, i, vector }] of tips.entries()) {
+    for (const [index, item] of tips.entries()) {
+      const { button, shaft, tip, label, i, vector } = item
       const [x, up, depth] = rotate(camera.pose, vector)
       const y = -up
       const length = layout.lengths[i]
@@ -221,14 +222,21 @@ export function setupCamera(drawing, frames, reduced, prefs, charts) {
       const visibility = compassOpacity(Math.hypot(x, y) / length, z)
       shaft.style.transform = 'rotate(' + Math.atan2(y, x) + 'rad) scaleX(' + Math.hypot(x, y) + ')'
       shaft.style.opacity = 0.78 + 0.2 * z
-      button.style.transform = 'translate(' + x + 'px,' + y + 'px) translate(-50%,-50%)'
-      label.style.transform = 'translate(' + (name.x - x) + 'px,' + (name.y - y) + 'px) translate(-50%,-50%)'
-      button.style.setProperty('--visibility', visibility)
-      button.style.zIndex = Math.round(10 + z * 8)
+      // Sibling labels share one stacking context above every invisible
+      // tip. Transform children separately so the button cannot trap text.
+      tip.style.transform = 'translate(' + x + 'px,' + y + 'px)'
+      label.style.transform = 'translate(' + name.x + 'px,' + name.y + 'px) translate(-50%,-50%)'
+      label.style.zIndex = Math.round(1000 + depth * 10)
+      Object.assign(item, { x, y, depth, name, width, height, visibility })
       // The invisible tip remains clickable when its name fades. At
       // alignment, leave a ring of the back target around the front one.
       button.classList.toggle('endOn', Math.hypot(x, y) < 5)
       button.classList.toggle('front', z > 0)
+    }
+    for (const item of tips) {
+      const alpha = compassClarity(item, tips)
+      item.label.style.setProperty('--visibility', alpha)
+      item.label.style.pointerEvents = alpha < 0.05 ? 'none' : ''
     }
   }
   camera.measure = measure
@@ -285,13 +293,39 @@ export function setupCamera(drawing, frames, reduced, prefs, charts) {
     const [a, b] = touches.values()
     return Math.hypot(a.x - b.x, a.y - b.y)
   }
+  // Resolve the press once. The camera can still be moving on release.
+  // Only transparent hit boxes compete by distance. At an exact axis
+  // stop keep the near centre and far ring distinct.
+  function pickTip(e) {
+    const text = tips.find((item) => item.label === e.target)
+    if (text) return text.button
+    const hub = gizmo.getBoundingClientRect()
+    const x = e.clientX - hub.left - hub.width / 2
+    const y = e.clientY - hub.top - hub.height / 2
+    let best = Infinity, match
+    for (const item of tips) {
+      const dx = x - item.x, dy = y - item.y
+      const reach = item.depth > 0 && Math.hypot(item.x, item.y) < 5 ? 5 : 12
+      if (Math.abs(dx) > reach || Math.abs(dy) > reach) continue
+      const d = dx * dx + dy * dy
+      if (d < best - 1e-6 || (Math.abs(d - best) < 1e-6 && item.depth > match.depth)) {
+        match = item
+        best = d
+      }
+    }
+    return match?.button
+  }
+  let pressedTip
   let dragged = false,
     velocity
   function down(e) {
     if (e.button !== 0) return
     frames.cancel('camera')
     velocity = null
-    if (!touches.size) dragged = false
+    if (!touches.size) {
+      dragged = false
+      pressedTip = gizmo.contains(e.target) ? pickTip(e) : null
+    }
     touches.set(e.pointerId, { x: e.clientX, y: e.clientY, time: e.timeStamp })
     if (touches.size > 1) dragged = true
     // Keep a tap on its original control, even if a label is still moving.
@@ -379,7 +413,13 @@ export function setupCamera(drawing, frames, reduced, prefs, charts) {
     surface.addEventListener(
       'click',
       (e) => {
-        if (dragged && e.detail) e.stopPropagation()
+        if (!e.detail) return
+        if (dragged) e.stopPropagation()
+        else if (pressedTip && gizmo.contains(e.target) && !pressedTip.contains(e.target)) {
+          e.stopPropagation()
+          pressedTip.click()
+        }
+        pressedTip = null
       },
       true,
     )
