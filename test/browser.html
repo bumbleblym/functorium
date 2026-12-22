@@ -386,7 +386,8 @@
     check(dots().length === 16 && labels().length === 16 && wires().length === 32, 'Nested cubes')
     check(selected() === 'id-product.id-product' && pressed(3) === 'Product', 'Product by default')
     check(!$('#view-inner').closest('details').hidden, 'Nested settings available')
-    check($('#view-inner').value === '46', 'Default inner scale')
+    const defaultScale = +$('#view-inner').value
+    check(defaultScale >= 46 && defaultScale <= 67, 'Measured inner scale')
     const nestedRadius = $('#drawing').dataset.radius
     setView('eversion', 50)
     check(
@@ -398,7 +399,7 @@
     const innerDot = dots().find((el) => el.dataset.layer === 'Sum')
     const outerX = outerDot.cx.baseVal.value,
       innerX = innerDot.cx.baseVal.value
-    setView('inner', 60)
+    setView('inner', defaultScale === 60 ? 55 : 60)
     setView('bridgeOpacity', 0)
     check(
       all('#skeleton .hit[tabindex="0"]').filter((el) => style(el).pointerEvents === 'none').length === 8,

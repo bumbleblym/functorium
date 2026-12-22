@@ -169,7 +169,9 @@ component. Full depth d obeys the same bound, hence so does every blend.
 Maximizing √(R² − d²)/(1 − k(R + d)/2) gives R/√(1 − kR).
 Each layer contributes its own radius and measured label bounds to
 `viewportRadius`. The tighter fit wins. Nested mode excludes the turn
-allowance. Boundary anchors use a quadratic shoulder. Compass proportions
+allowance. The default inner scale uses the unzoomed fit and measured
+Sum names, independent of camera pose, selection and active chart.
+Boundary anchors use a quadratic shoulder. Compass proportions
 and the measured extents across both charts determine a fixed hub.
 Resize, type and relevant preference changes invalidate these measurements.
 
@@ -202,8 +204,9 @@ mean blends angular gaps and discounts foreshortened edges. During chart
 exchange the offsets blend at the two physical corners. Compass names use
 a radial anchor with a regularised denominator near zero length.
 
-Normalised camera depth z gives ordinary radius r(1 + z/6) and interpolates
-label contrast from the rear setting by t(2−t), t = (z+1)/2. Projected
+Depth z normalised per layer gives ordinary radius r(1 + z/6). Labels
+share the outer depth range and interpolate contrast from the rear
+setting by t(2−t), t = (depth/√3+1)/2. Projected
 edge length and transverse camera span suppress aligned rear labels.
 A front-to-back pass attenuates residual overlaps using the nearer label's
 remaining visibility. Compass text yields to visible cube text.
@@ -259,6 +262,8 @@ chart or variance alone leave the expression unchanged.
 and validation for `functorium.view.v1`. Exports contain version 1 and a
 settings object. Imports validate the entire object before applying it.
 Omitted fields use defaults. An omitted face opacity follows the theme.
+An omitted inner scale follows the measured viewport. Explicit percentages
+survive resize and export.
 The legacy `invertBackground` boolean migrates to the background enum.
 The internal label value `Front` remains stable. Camera and route state
 stay outside the record. Storage failure leaves in-memory state usable.

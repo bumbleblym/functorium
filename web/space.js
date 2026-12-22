@@ -137,6 +137,16 @@ export function viewportRadius(
   return Math.min(fit(outer, productWidth), fit(inner, sumWidth)) * zoom
 }
 
+// Aim for an inner radius of at least six lines or one long name,
+// leaving a third of the outer radius between layers on tight stages.
+// Use the unzoomed fit so camera gestures never change the proportions.
+export function defaultInnerScale(viewport) {
+  const { width, height, sumWidth, labelHeight } = viewport
+  const radius = viewportRadius(width, height, 1, { ...viewport, nested: 1 })
+  const target = Math.max(sumWidth, 6 * labelHeight) / radius
+  return Math.max(defaults.inner, Math.round(100 * Math.min(2 / 3, target)))
+}
+
 // A small dead band in the normal's dot product prevents near ties
 // from alternating axes. Always recompute the sign for the current pose.
 export function viewingAxis(pose, previous) {

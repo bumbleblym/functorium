@@ -820,6 +820,68 @@ def check_feedback(browser, url):
     print("Linked dot, label and selector feedback, keyboard, touch and animation passed")
 
 
+def check_nested_legibility(browser, url):
+    page = browser.new_page(viewport=dict(width=402,height=681), reduced_motion='reduce')
+    page.goto(url+'#operations=id-sum.dual-sum&projection=nested')
+    selected = page.locator('#vertices .chosen')
+    selected.wait_for()
+    assert selected.text_content() == 'SumUndecide'
+    inner = page.locator('#view-inner')
+    def resize(w,h):
+        page.set_viewport_size(dict(width=w,height=h))
+        page.evaluate('new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))')
+    def set_field(name,value):
+        page.locator('#view-'+name).evaluate("""(el,v)=>{
+          el.value=v
+          el.dispatchEvent(new Event('input',{bubbles:true}))
+        }""",value)
+    def saved():
+        return page.evaluate("JSON.parse(localStorage['functorium.view.v1']).settings")
+    scale = int(inner.input_value())
+    assert scale > 46
+    for theme in ('light','dark'):
+        page.emulate_media(color_scheme=theme)
+        for w,h in [(402,681),(402,874),(320,568),(874,402),(768,1024),(1440,960)]:
+            resize(w,h)
+            for chart in ('operational','categorical'):
+                if page.locator('#chartPicker').get_attribute('data-system') != chart:
+                    page.locator('.current .dial').click()
+                page.mouse.move(1,1)
+                result = page.evaluate("""()=>{
+                  const labels=[...document.querySelectorAll('#vertices button')]
+                  const ink=b=>+getComputedStyle(b).opacity
+                  const active=labels.filter(b=>b.dataset.layer==='Sum')
+                  return [active.map(ink), labels.filter(b=>b.dataset.layer==='Product').map(ink),
+                          ink(document.querySelector('#vertices .chosen'))]
+                }""")
+                active,inactive,chosen = result
+                assert len(active)==8 and min(active)>.5 and inactive==[0]*8, (theme,w,h,chart,result)
+                assert chosen==1, (theme,w,h,chart,result)
+    assert int(inner.input_value()) == 46
+    set_field('radius',4)
+    assert 'inner' not in saved()
+    resize(402,681)
+    assert int(inner.input_value()) == scale
+    for key in ('ArrowRight','+','Home'):
+        page.locator('#drawing').press(key)
+        assert int(inner.input_value()) == scale
+    # A real nearer point can still hide the selected name end-on.
+    page.locator('#gizmo [data-dim="2"][data-sign="-1"]').press('Enter')
+    assert selected.evaluate('e=>+getComputedStyle(e).opacity') == 0
+    page.locator('#drawing').press('Home')
+    set_field('inner',46)
+    set_field('labelSize','Large')
+    assert saved()['inner']==46
+    page.reload()
+    selected.wait_for()
+    resize(320,568)
+    assert inner.input_value()=='46'
+    page.locator('#viewRestore').evaluate('b=>b.click()')
+    assert 'inner' not in saved() and int(inner.input_value())>46
+    page.close()
+    print('Nested label contrast, selected occlusion and responsive scale persistence passed')
+
+
 def check_nested(page):
     tensor = lambda name: page.locator(f'#selectors [data-axis="3"][data-value="{name}"]')
     active = page.locator("#vertices .chosen")
@@ -1581,7 +1643,7 @@ def check_small_controls(page):
     def alpha(el):
         return el.evaluate("el=>+getComputedStyle(el).opacity")
     near, rear = name('SumAlt'), name('SumUnalt')
-    assert alpha(near) > .98 and alpha(rear) < .28, (alpha(near),alpha(rear))
+    assert .6 < alpha(rear) < alpha(near) and alpha(near) > .9, (alpha(near),alpha(rear))
     position = rear.bounding_box()
     rear.focus()
     assert rear.bounding_box() == position
@@ -2020,6 +2082,7 @@ def run(engine, url, typography_only=False):
     check_poles(page)
     check_wires(page, "nested", 32)
     check_nested(page)
+    check_nested_legibility(browser, url)
     check_transparent_layers(page)
     check_sheet(page)
     check_title(browser, url)

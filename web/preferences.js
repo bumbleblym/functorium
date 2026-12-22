@@ -173,8 +173,8 @@ export function setupPreferences(refresh) {
   const $ = (id) => document.getElementById(id)
   const editor = $('viewJSON'),
     status = $('viewStatus')
-  // Absence in the v1 object means follow the application theme. A
-  // saved percentage, including a previous default, stays literal.
+  // Omitted percentages follow the theme and measured diagram. A saved
+  // value, even if it matches a previous default, always stays literal.
   let saved = {}
   try {
     saved = readSettings(localStorage.getItem(storageKey))
@@ -182,9 +182,9 @@ export function setupPreferences(refresh) {
     /* Empty, invalid or unavailable browser storage. */
   }
   const faceDefault = () => document.documentElement.classList.contains('light') ? 12 : defaults.faceOpacity
-  let automatic = !Object.hasOwn(saved, 'faceOpacity')
-  const prefs = { ...defaults, faceOpacity: faceDefault(), ...saved }
-  const exportView = () => serialize({ ...prefs, faceOpacity: automatic ? undefined : prefs.faceOpacity })
+  const automatic = { faceOpacity: faceDefault(), inner: defaults.inner }
+  const prefs = { ...defaults, ...automatic, ...saved }
+  const exportView = () => serialize({ ...prefs, faceOpacity: saved.faceOpacity, inner: saved.inner })
   $('viewGroups').innerHTML = Object.entries(groups).map(group).join('')
   let nested = false
   function configure(projection) {
@@ -227,17 +227,15 @@ export function setupPreferences(refresh) {
     }
   }
   sync()
-  function appearanceChanged() {
-    if (!automatic || prefs.faceOpacity === faceDefault()) return
-    prefs.faceOpacity = faceDefault()
+  function updateDefault(key, value) {
+    automatic[key] = value
+    if (Object.hasOwn(saved, key) || prefs[key] === value) return
+    prefs[key] = value
     sync()
   }
   function apply(values, message = '', replace = false) {
-    if (replace) {
-      automatic = !Object.hasOwn(values, 'faceOpacity')
-      Object.assign(prefs, defaults, { faceOpacity: faceDefault() })
-    } else if (Object.hasOwn(values, 'faceOpacity')) automatic = false
-    Object.assign(prefs, values)
+    saved = replace ? values : { ...saved, ...values }
+    Object.assign(prefs, defaults, automatic, saved)
     sync()
     status.textContent = message
     try {
@@ -289,5 +287,10 @@ export function setupPreferences(refresh) {
       status.textContent = e instanceof SyntaxError ? 'Invalid JSON. Check the pasted text.' : e.message
     }
   }
-  return { prefs, configure, appearanceChanged }
+  return {
+    prefs,
+    configure,
+    appearanceChanged: () => updateDefault('faceOpacity', faceDefault()),
+    setInnerDefault: value => updateDefault('inner', value),
+  }
 }

@@ -2,7 +2,7 @@ import { depthBands, edgeDepth, surfaces } from '../dist/surfaces.js'
 import { compassLayout, lens } from '../dist/camera.js'
 import assert from 'node:assert/strict'
 import { align, rotate, interpolate, resetPose, spatial, projectCamera, orbit } from '../dist/camera.js'
-import { fitAnchor, incidentOffset, labelPosition, vertexOpacity, vertexRadius, compassOpacity, compassClarity, textCover, shadeNames, edgeClarity, innerContrast } from '../dist/labels.js'
+import { fitAnchor, incidentOffset, labelPosition, vertexOpacity, vertexRadius, compassOpacity, compassClarity, textCover, shadeNames, edgeClarity } from '../dist/labels.js'
 import {
   projectSpace,
   eversion,
@@ -12,6 +12,7 @@ import {
   placeNames,
   charts,
   viewportRadius,
+  defaultInnerScale,
   viewingAxis,
 } from '../dist/space.js'
 for (const i of [0, 1, 2])
@@ -483,35 +484,16 @@ const small = { px: 0, py: 0, height: 15, depth: -0.4, scale: 0.4, view: [0, 0, 
 assert.equal(edgeClarity(small, { ...small, px: 12, depth: 0.4, view: [0.3, 0, 0.4] }, 50), 0)
 assert.equal(edgeClarity(small, { ...small, px: 21, depth: 0.4, view: [0.3, 0, 0.4] }, 50), 1)
 
-// A foreshortened depth edge competes for less than one line of
-// vertical space on phones. The front name stays at full contrast.
-const inner = projectSpace(0, 1).filter((p) => p.scale < 1)
-function pairAt(radius) {
-  return ['SumAlt', 'SumUnalt'].map((name) => {
-    const p = inner.find((v) => v.op.className === name)
-    return { ...p, px: p.x * radius, py: p.y * radius, width: name.length * 7.2, height: 15 }
-  })
-}
-let priorContrast = 0
-for (let r = 40; r <= 320; r += 0.25) {
-  const [front, rear] = pairAt(r)
-  const contrast = innerContrast(rear, front)
-  assert.equal(innerContrast(front, rear), 1)
-  assert.equal(innerContrast({ ...rear, scale: 1 }, front), 1)
-  assert(contrast >= priorContrast && contrast <= 1)
-  if (r > 40) assert(contrast - priorContrast < 0.005)
-  if (r <= 122) assert(contrast < 0.25)
-  if (r >= 250) assert.equal(contrast, 1)
-  priorContrast = contrast
-}
-const [close, farther] = pairAt(90)
-let previousInk = 1
-for (let i = 0; i <= 1000; i++) {
-  const ink = innerContrast(farther, { ...close, depth: farther.depth + (2 * farther.scale * i) / 1000 })
-  assert(ink <= previousInk && previousInk - ink < 0.005)
-  previousInk = ink
-}
-assert(previousInk < 0.2)
+// Fit to measured type, leaving room between cubes. The camera and
+// selection must never feed back into the measured default.
+const phone = { width: 402, height: 340, productWidth: 58, sumWidth: 80, labelHeight: 15, stacked: true }
+const phoneScale = defaultInnerScale(phone)
+assert(phoneScale > 46 && phoneScale < 67)
+assert(defaultInnerScale({ ...phone, height: 533 }) < phoneScale)
+assert(defaultInnerScale({ ...phone, labelHeight: 17 }) > phoneScale)
+assert.equal(defaultInnerScale({ ...phone, width: 960, height: 788 }), 46)
+assert.equal(defaultInnerScale({ ...phone, width: 296, height: 178 }), 67)
+assert.equal(defaultInnerScale({ ...phone, zoom: 2, pose: poses[5] }), phoneScale)
 
 // Switching the nested focus never moves a corner or drops a hit target.
 for (const pose of poses) {

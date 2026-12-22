@@ -47,7 +47,11 @@ export function incidentOffset(p, neighbours, width, height, gap) {
   const rx = half + gap
   // Wide names need extra vertical clearance only on the side into
   // which a slanted edge projects. Parallel or vertical rays add none.
-  const slope = rays.map(([dx, dy, influence]) => Math.abs(dx) * dy * influence)
+  // On a small inner cube the extra clearance can carry a rear name
+  // across the opposite face. Ease it out while retaining the normal gap.
+  const inner = 1 - smoothstep(0.7, 1, p.scale ?? 1)
+  const cramped = 0.25 * inner * (1 - smoothstep(width, 2 * width, longest))
+  const slope = rays.map(([dx, dy, influence]) => Math.abs(dx) * dy * influence * (1 - cramped))
   const reach = (v) => height / 2 + gap + half * Math.max(0, ...slope.map((s) => s * v))
   const above = reach(-1)
   const below = reach(1)
@@ -111,19 +115,6 @@ export function edgeClarity(a, b, radius) {
   const room = line ? smoothstep(0.9 * line, 1.85 * line, length) : 1
   const short = (1 - room) * (1 - smoothstep(0.57, 0.8, length / side))
   return 1 - behind * (1 - angular * (1 - short))
-}
-
-// On the inner cube a steep edge may still project to less than a
-// line vertically, even when its total screen length is considerable.
-// Compare the edge components in text units, never the label positions.
-export function innerContrast(a, b) {
-  if (a.scale >= 1 || b.depth <= a.depth) return 1
-  const steepness = smoothstep(0.55, 0.84, (b.depth - a.depth) / (2 * a.scale))
-  if (!steepness) return 1
-  const dx = (a.px - b.px) / ((a.width + b.width) / 2)
-  const dy = (a.py - b.py) / (1.5 * Math.max(a.height, b.height))
-  const crowded = 1 - smoothstep(0.95, 1.8, Math.hypot(dx, dy))
-  return 1 - 0.9 * steepness * crowded * (1 - smoothstep(0.75, 1, a.scale))
 }
 
 // Screen-centred text boxes including the glyph halo. A few shared

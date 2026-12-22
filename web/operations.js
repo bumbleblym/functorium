@@ -8,12 +8,13 @@ import { setupEdges } from './edges.js'
 import { renderStudy, studyFor } from './study.js'
 import { makeLights } from './light.js'
 import { setupCamera } from './camera.js'
-import { vertexOpacity, vertexRadius, edgeClarity, innerContrast, shadeNames, smoothstep, textSize } from './labels.js'
+import { vertexOpacity, vertexRadius, edgeClarity, shadeNames, smoothstep, textSize } from './labels.js'
 import {
   charts,
   vertices,
   projectSpace,
   viewportRadius,
+  defaultInnerScale,
   createEversion,
   labelFade,
   shortestWaves,
@@ -66,7 +67,7 @@ function scheduler(render) {
 }
 
 export function setupOperations(update, icon, highlight, openModal) {
-  const { prefs, configure, appearanceChanged } = setupPreferences(() => {
+  const { prefs, configure, appearanceChanged, setInnerDefault } = setupPreferences(() => {
     sheet.motion()
     syncToggles()
     const modeChanged = $('gizmo').dataset.mode !== prefs.compass
@@ -538,6 +539,7 @@ export function setupOperations(update, icon, highlight, openModal) {
       ),
       labelHeight: textSize(samples[0][1]).height,
     }
+    setInnerDefault(defaultInnerScale(viewport))
   }
   function markerStyle(name, amount) {
     const { dot, button, cutout, prominent, p, hollow, opacity } = name
@@ -713,7 +715,7 @@ export function setupOperations(update, icon, highlight, openModal) {
         (prefs.labels === 'Front' && solid.front.has(op)) ||
         (prefs.labels === 'Selected' && (selected || counterpart))
       const name = {
-        button, dot, cutout, p, z, prominent: selected || counterpart, named, clarity: 1, contrast: 1,
+        button, dot, cutout, p, z, prominent: selected || counterpart, named, clarity: 1,
         x: x - w / 2, y: y - h / 2, width: p.width, height: p.height, depth,
       }
       ordered.push(name)
@@ -765,8 +767,6 @@ export function setupOperations(update, icon, highlight, openModal) {
       if (!left || !right) continue
       left.clarity = Math.min(left.clarity, edgeClarity(left.p, right.p, radius))
       right.clarity = Math.min(right.clarity, edgeClarity(right.p, left.p, radius))
-      const [rear, front] = left.p.depth < right.p.depth ? [left, right] : [right, left]
-      rear.contrast = Math.min(rear.contrast, innerContrast(rear.p, front.p))
     }
     wires.forEach(({ a, b, axis }, i) => {
       if (changed) lines[i].toggle('rear', axis !== 3 && solid.hidden(a, b))
@@ -793,10 +793,13 @@ export function setupOperations(update, icon, highlight, openModal) {
       if (box) paintHalo(label, box, coatings, width, height)
     pickable.length = 0
     for (const name of names.values()) {
-      const { p, dot, cutout, z, prominent } = name
+      const { p, dot, cutout, prominent } = name
       paintHalo(name.button, name, coatings, width, height)
       const emphasis = projected.get(p.op).emphasis
-      name.ink = p.opacity * emphasis * name.contrast * (prominent ? 1 : vertexOpacity(z, rearInk))
+      // Both layers share the same depth range for text. Only actual
+      // overlaps and end-on edges can reduce a selected name's contrast.
+      const depthInk = prominent ? 1 : vertexOpacity(p.depth / Math.sqrt(3), rearInk)
+      name.ink = p.opacity * emphasis * depthInk
       // A layer can become invisible without any change of coordinates.
       // Native SVG hits and the nearest-centre tie breaker must agree.
       const alpha = p.exposed * p.opacity * layerOpacity(emphasis, prefs)
