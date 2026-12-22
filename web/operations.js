@@ -71,8 +71,8 @@ export function setupOperations(update, icon, highlight, openModal) {
     sheet.motion()
     syncToggles()
     const modeChanged = $('gizmo').dataset.mode !== prefs.compass
-    if (modeChanged || space.dataset.labels !== prefs.labelSize) measure()
-    if (modeChanged || camera.size !== prefs.compassSize) camera.measure()
+    if (modeChanged || camera.size !== prefs.compassSize || space.dataset.labels !== prefs.labelSize)
+      measure()
     paintStyle()
     if (!prefs.propagation) {
       lights.stop()
@@ -523,11 +523,22 @@ export function setupOperations(update, icon, highlight, openModal) {
       viewport = null
       return
     }
+    const landscape = $('operations').matches('.compact:not(.stacked)')
+    const corners = []
+    camera.measure()
+    if (landscape) {
+      for (const el of [$('projectionPicker'), space.querySelector('.cameraTools')]) {
+        const r = el.getBoundingClientRect()
+        corners.push({ left: r.left - left, right: r.right - left, bottom: r.bottom - top })
+      }
+    }
     const widths = new Map(samples.map(([op, sample]) => [op, textSize(sample).width]))
     viewport = {
       width,
       height,
       widths,
+      corners,
+      compass: landscape && camera.compass,
       stacked: $('operations').classList.contains('stacked'),
       left,
       top,
@@ -658,7 +669,7 @@ export function setupOperations(update, icon, highlight, openModal) {
       // edge endpoints and uninterrupted hit paths remain stationary.
       cache.blend = categoricalShare
       cache.markers = markerFrame(cache.projected, system, categoricalShare)
-      placeNames(cache.projected, cache.markers, system, categoricalShare, prefs.offset, h, w)
+      placeNames(cache.projected, cache.markers, system, categoricalShare, prefs.offset, h, w, viewport.corners)
       cache.order = depthBands(cache.markers, nested === 1)
     }
     const { radius, projected, markers, solid, order } = cache
@@ -928,10 +939,7 @@ export function setupOperations(update, icon, highlight, openModal) {
     const { left, top } = drawing.getBoundingClientRect()
     Object.assign(viewport, { left, top })
   })
-  document.fonts.addEventListener('loadingdone', () => {
-    camera.measure()
-    resize()
-  })
+  document.fonts.addEventListener('loadingdone', resize)
   motionQuery.addEventListener('change', () => {
     sheet.motion()
     syncToggles()
@@ -992,6 +1000,7 @@ export function setupOperations(update, icon, highlight, openModal) {
     }
     system = next.system
     chart = charts[system]
+    camera.legend(chart.axes)
     if (!viewport || !animate) {
       // Apply the grid synchronously when returning from a hidden graph
       // tab, before the first camera/label measurement.
@@ -1002,7 +1011,6 @@ export function setupOperations(update, icon, highlight, openModal) {
     point = next.point
     const current = chart.binding(turn.angle, turn.face?.axis ?? 0)
     if (binding !== current) bindSlots(current)
-    camera.legend(chart.axes)
     if (projection !== next.projection) {
       projection = next.projection
       $('selectors').classList.toggle('nested', projection === 'nested')

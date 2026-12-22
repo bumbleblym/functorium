@@ -43,7 +43,7 @@ body:has(#operations:not([hidden])) .brand {font-size:var(--op-lg);font-weight:5
 #operations button:is(:hover,:focus-visible) {color:var(--accent)}
 #space {
   grid-area:space;min-height:0;--tool-height:42px;
-  /* Centre the projection on the entire stage, with symmetric toolbar clearance. */
+  /* Landscape uses the corner widgets to fit the centred projection. */
   display:grid;grid-template-columns:minmax(0,1fr);
   grid-template-rows:var(--tool-height) minmax(0,1fr) var(--tool-height);
   position:relative;isolation:isolate;min-width:0;padding:8px 0;--tool-inset:16px;
@@ -115,6 +115,9 @@ body:has(#operations:not([hidden])) .brand {font-size:var(--op-lg);font-weight:5
 #space:active {cursor:grabbing}
 #viewPanel {cursor:auto;-webkit-user-select:text;user-select:text}
 #drawing {grid-area:2/1;position:relative;isolation:isolate;min-height:0;overflow:hidden}
+.compact:not(.stacked) #drawing {grid-row:1/-1}
+.compact:not(.stacked) .spaceToolbar {z-index:1;pointer-events:none}
+.compact:not(.stacked) .spaceToolbar>* {pointer-events:auto}
 #skeleton,#skeleton svg,#vertices {position:absolute;inset:0;width:100%;height:100%;overflow:visible}
 /* Keep the two semantic control groups in a common stacking context. */
 #skeleton svg {pointer-events:none}
@@ -219,6 +222,11 @@ body:has(#operations:not([hidden])) .brand {font-size:var(--op-lg);font-weight:5
   #space[data-labels=Large] :is(#vertices button,.nameMetrics) {font-size:var(--op-md)}
   /* Inner names are close together. Keep their padding off the next line. */
   #space:has([data-projection=nested][aria-pressed=true]) #vertices button[data-layer=Sum]::before {inset-block:0}
+}
+@container (width < 320px) {
+  .compact:not(.stacked) #space[data-labels=Medium] :is(#vertices button,.nameMetrics) {
+    font-size:.6875rem;letter-spacing:-.055em
+  }
 }
 @container (width < 350px) {
   .compassMetrics span,#gizmo button span:last-child {letter-spacing:-.03em;line-height:1}

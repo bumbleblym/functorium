@@ -103,6 +103,8 @@ export function viewportRadius(
   zoom,
   {
     stacked = false,
+    corners = [],
+    compass,
     vertexRadius = defaults.radius,
     labelWidth = 94,
     productWidth = labelWidth,
@@ -118,7 +120,6 @@ export function viewportRadius(
   // Both full depth d and horizontal depth (average of d and its
   // reflection across the horizontal plane) are bounded by (R+d)/2.
   // Every lens blend therefore fits the same R/sqrt(1-kR) envelope.
-  // The drawing already excludes a toolbar-height strip at each end.
   // On narrow stacked layouts, let fitAnchor use more of each name
   // inside the sphere. Keep more clearance when few names fit across
   // the stage or the outer sphere has no eversion allowance (Nested).
@@ -126,10 +127,25 @@ export function viewportRadius(
   const vertical = labelHeight / 2 + gap + 3
   const marker = Math.max(6, 1.6 * vertexRadius + 1)
   const roomY = height / 2 - vertical + compact * (vertical - marker)
+  // Reserve the actual toolbar corners. Label anchors account for the
+  // same rectangles locally, preserving the space between them.
+  let clearance = Infinity
+  for (const { left, right, bottom } of corners) {
+    const dx = Math.max(0, width / 2 - right, left - width / 2)
+    clearance = Math.min(clearance, Math.hypot(dx, height / 2 - bottom) - marker)
+  }
+  if (compass) {
+    // On very tight stages the compass legends can yield to nearer
+    // names. Always protect the arms, even with the largest markers.
+    const { distance, arm, reach } = compass
+    const room = distance - arm - marker
+    const spare = smoothstep(reach, 2.5 * reach, room)
+    clearance = Math.min(clearance, room - spare * (reach - arm + 3))
+  }
   const fit = (radius, text) => {
     const reclaim = compact * 0.4 * smoothstep(3, 5.5, width / text)
     const roomX = width / 2 - (0.53 - reclaim) * text - gap - 3
-    const room = Math.min(roomX, roomY)
+    const room = Math.min(roomX, roomY, clearance)
     return (Math.max(1, room) * Math.sqrt(3 * (1 - lens(perspective) * radius))) / radius
   }
   const outer = boundingRadius(strength * (1 - nested))
@@ -144,7 +160,10 @@ export function defaultInnerScale(viewport) {
   const { width, height, sumWidth, labelHeight } = viewport
   const radius = viewportRadius(width, height, 1, { ...viewport, nested: 1 })
   const target = Math.max(sumWidth, 6 * labelHeight) / radius
-  return Math.max(defaults.inner, Math.round(100 * Math.min(2 / 3, target)))
+  // On short landscape stages allow a narrower gap between layers
+  // when a long name would otherwise span both front uprights.
+  const limit = viewport.corners?.length ? Math.min(0.8, Math.max(2 / 3, (sumWidth + 3) / radius)) : 2 / 3
+  return Math.max(defaults.inner, Math.round(100 * Math.min(limit, target)))
 }
 
 // A small dead band in the normal's dot product prevents near ties
@@ -220,24 +239,43 @@ export function eversion(angle, { axis, sign }, strength = 0.25) {
 
 // Blend offsets at the two physical corners, keeping the name attached
 // to its marker on the same arc even when the active chart changes.
-export function placeNames(projected, markers, system, share, gap, height, width) {
+export function placeNames(projected, markers, system, share, gap, height, width, corners = []) {
   const chart = charts[system]
   const other = charts[otherChart(system)]
   const t = system === 'categorical' ? share : 1 - share
   for (const [op, p] of markers) {
     if (!p.opacity) continue
-    const offset = (corner) => incidentOffset(
-      projected.get(corner),
-      chart.neighbours.get(corner).map((o) => projected.get(o)),
-      p.width, p.height, gap,
-    )
+    const offset = (corner) => {
+      const point = projected.get(corner)
+      const neighbours = chart.neighbours.get(corner).map(o => projected.get(o))
+      const shift = incidentOffset(point, neighbours, p.width, p.height, gap)
+      if (!corners.length || point.scale === 1) return shift
+      // Ease the deepest name toward its vertex before its anchor
+      // reaches through the opposing face on a small inner cube.
+      const { px, py, scale, depth } = point
+      const line = p.height
+      const rear = smoothstep(0.72, 0.9, -depth / (Math.sqrt(3) * scale))
+      const down = Math.max(...neighbours.map(q => q.py - py))
+      const tight = (1 - smoothstep(0.8, 1, scale)) * rear *
+        (1 - smoothstep(2 * line, 3.5 * line, down)) * smoothstep(0, line, shift.y)
+      shift.x += tight * ((px - width / 2) / 5 - shift.x)
+      const tuck = Math.max(line, Math.min(line / 2 + gap, down - line / 2))
+      shift.y += tight * (tuck - shift.y)
+      return shift
+    }
     const to = offset(op)
     const from = p === projected.get(op) ? to : offset(chart.corners.get(other.slot(op)))
     const dy = from.y + t * (to.y - from.y)
     const dx = from.x + t * (to.x - from.x)
+    const x = fitAnchor(p.px + dx, p.px, width, p.width)
+    let inset = 0
+    for (const { left, right, bottom } of corners) {
+      const distance = Math.max(left - x, x - right) - p.width / 2
+      inset = Math.max(inset, bottom * (1 - smoothstep(3, 24, distance)))
+    }
     p.label = {
-      x: fitAnchor(p.px + dx, p.px, width, p.width),
-      y: fitAnchor(p.py + dy, p.py, height, p.height),
+      x,
+      y: inset + fitAnchor(p.py + dy - inset, inset ? Math.max(3, p.py - inset) : p.py, height - inset, p.height),
     }
   }
 }

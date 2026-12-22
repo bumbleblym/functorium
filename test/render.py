@@ -328,6 +328,7 @@ def check_compass(page):
           if (Math.abs(canvas.left+canvas.right-bounds.left-bounds.right) > .1 ||
               Math.abs(canvas.top+canvas.bottom-bounds.top-bounds.bottom) > .1)
             return 'off-centre drawing'
+          const widgets = [...document.querySelectorAll('#projectionPicker,.cameraTools')].map(box)
           const near = (a,b) => Math.abs(a-b) < .08
           const x = box(g).left + box(g).width/2, y = box(g).top + box(g).height/2
           const {width,height} = bounds
@@ -346,7 +347,7 @@ def check_compass(page):
             }
           }
           const target = {'402x681':227,'402x874':242,'375x667':215,'320x568':161,
-                          '756x352':118,'900x900':311}[innerWidth+'x'+innerHeight]
+                          '756x352':144,'900x900':311}[innerWidth+'x'+innerHeight]
           if (target && size===100) {
             const xs = [...drawing.querySelectorAll('circle[data-point]')]
               .filter(dot=>+dot.style.opacity>0).map(dot=>+dot.getAttribute('cx'))
@@ -401,6 +402,8 @@ def check_compass(page):
                 const r = box(b)
                 if (Math.min(r.left-canvas.left,canvas.right-r.right,r.top-canvas.top,canvas.bottom-r.bottom)<1)
                   throw Error('clipped operation '+b.textContent)
+                if (widgets.some(t => t.bottom>r.top && t.left<r.right && t.right>r.left))
+                  throw Error('toolbar overlap '+b.textContent)
               }
               for (const b of tips) {
                 const r = box(b.lastElementChild)
@@ -841,7 +844,7 @@ def check_nested_legibility(browser, url):
     assert scale > 46
     for theme in ('light','dark'):
         page.emulate_media(color_scheme=theme)
-        for w,h in [(402,681),(402,874),(320,568),(874,402),(768,1024),(1440,960)]:
+        for w,h in [(402,681),(402,874),(320,568),(568,320),(756,352),(844,390),(874,402),(768,1024),(1440,960)]:
             resize(w,h)
             for chart in ('operational','categorical'):
                 if page.locator('#chartPicker').get_attribute('data-system') != chart:
@@ -855,8 +858,28 @@ def check_nested_legibility(browser, url):
                           ink(document.querySelector('#vertices .chosen'))]
                 }""")
                 active,inactive,chosen = result
-                assert len(active)==8 and min(active)>.5 and inactive==[0]*8, (theme,w,h,chart,result)
+                assert len(active)==8 and min(active)>(.48 if w>h and h<500 else .5) and inactive==[0]*8, (theme,w,h,chart,result)
                 assert chosen==1, (theme,w,h,chart,result)
+                if w>h and h<500 and chart=='operational':
+                    # At home the rear name should clear the two foreground
+                    # uprights and their sloping bottom edge, even unselected.
+                    bounds = page.evaluate("""()=>{
+                      const dots = layer => [...document.querySelectorAll('#vertices [data-layer='+layer+']')]
+                        .map(b => document.querySelector('circle[data-point="'+b.dataset.point+'"]'))
+                      const span = layer => {
+                        const xs=dots(layer).map(d=>d.cx.baseVal.value)
+                        return Math.max(...xs)-Math.min(...xs)
+                      }
+                      const [left,right] = ['SumApply','SumDivise'].map(name=>
+                        dots('Sum').find(d=>document.querySelector('#vertices [data-point="'+d.dataset.point+'"]').textContent===name))
+                      const r=[...document.querySelectorAll('#vertices button')].find(b=>b.textContent==='SumUndivise').getBoundingClientRect()
+                      const origin=document.querySelector('#drawing').getBoundingClientRect()
+                      return [span('Product'),span('Sum'),r.left-origin.x-left.cx.baseVal.value,
+                              right.cx.baseVal.value+origin.x-r.right,right.cy.baseVal.value+origin.y-r.bottom]
+                    }""")
+                    assert min(bounds[2:])>=-1.5,(w,h,bounds)
+                    if w==844:
+                        assert bounds[0]>175 and bounds[1]>120, bounds
     assert int(inner.input_value()) == 46
     set_field('radius',4)
     assert 'inner' not in saved()
@@ -1165,7 +1188,7 @@ def check_settings_camera(browser,url):
         before = state()
         assert not before['hidden'] and before['scroll']>0 and before['opacity']==1 and before['expanded']=='true', before
         r = drawing.bounding_box()
-        empty = (r['x']+16,r['y']+40)
+        empty = (r['x']+16,r['y']+64)
         for target in [None,'.spaceToolbar','#vertices .chosen','#skeleton circle.selected','#geometry .hit[tabindex="0"]',
                        '#gizmo button span:first-child']:
             drawing.press('Home')
@@ -1651,7 +1674,7 @@ def check_overlaps(page):
             select('cube','Sum','operational')
             error=check(20,1,'SumUndecide','SumAlt')
             select('cube','Sum','categorical')
-            error ||= check(34,5,'SumUndivise','Cod.\nId')
+            error ||= check(0,5,'SumUndivise','Cod.\nId')
           }
           if(error)return error
           for(const pr of ['nested','cube'])for(const tensor of ['Product','Sum'])

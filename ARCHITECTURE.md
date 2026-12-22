@@ -171,6 +171,10 @@ Each layer contributes its own radius and measured label bounds to
 `viewportRadius`. The tighter fit wins. Nested mode excludes the turn
 allowance. The default inner scale uses the unzoomed fit and measured
 Sum names, independent of camera pose, selection and active chart.
+In short two-column layouts the drawing spans the stage. The fit uses
+the nearest points on the toolbar rectangles and the projected reach of
+both compass legends toward the centre. Local anchor limits keep names
+below each control without reserving that strip across the whole stage.
 Boundary anchors use a quadratic shoulder. Compass proportions
 and the measured extents across both charts determine a fixed hub.
 Resize, type and relevant preference changes invalidate these measurements.

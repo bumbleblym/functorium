@@ -189,6 +189,7 @@ export function setupCamera(drawing, frames, reduced, prefs, charts) {
   function measure() {
     const { width, height } = space.getBoundingClientRect()
     if (!dimensions || !width || !height || gizmo.dataset.mode === 'Hidden') {
+      camera.compass = null
       sizes = null
       return
     }
@@ -197,6 +198,17 @@ export function setupCamera(drawing, frames, reduced, prefs, charts) {
     layout = compassLayout(width, height, camera.size, legends, gizmo.dataset.mode === 'Auto')
     layout.cx = layout.x - width / 2
     layout.cy = height / 2 - layout.y
+    // Support of a rotating arm and its text rectangle in the direction
+    // of the stage centre. Use both legends, even during a chart change.
+    const d = Math.hypot(layout.cx, layout.cy) || 1
+    const u = Math.abs(layout.cx / d), v = Math.abs(layout.cy / d)
+    const arm = Math.max(...layout.lengths)
+    const reach = Math.max(...layout.labels.flat().map(({ axis, width, height, gap }) => {
+      const length = layout.lengths[axis] + gap
+      return Math.hypot(u * (length + width / 2), v * (length + height / 2)) +
+        (u * width + v * height) / 2
+    }))
+    camera.compass = { distance: d, reach, arm }
     gizmo.style.left = layout.x + 'px'
     gizmo.style.bottom = layout.y + 'px'
     for (const tip of tips) tip.vector = axisVector(tip.i, tip.sign * layout.lengths[tip.i])
