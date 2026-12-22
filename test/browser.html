@@ -306,7 +306,7 @@
         '#structureName':22, '#equation':18, '#meaning':14, '#study':13, '#classLink':12,
       })) check(style($(selector)).fontSize===px+'px','Inspector hierarchy '+selector)
       for (const el of all('#operations *')) {
-        if (el.closest('#structureName, #equation') || !el.getClientRects().length) continue
+        if (el.closest('#structureName, #formula') || !el.getClientRects().length) continue
         if ([...el.childNodes].some((child) => child.nodeType === 3 && child.textContent.trim()))
           check(sizes.includes(style(el).fontSize), 'Type scale for ' + (el.id || el.tagName))
       }

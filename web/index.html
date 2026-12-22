@@ -69,7 +69,16 @@
     <div id="derived" aria-live="polite" aria-atomic="true">
       <div class="opResult"><h1 id="structureName"></h1><div id="classLink"></div></div>
       <p id="meaning"></p>
-      <div id="equation"></div>
+      <div class="formulaRow">
+        <div id="formula">
+          <span id="equation"> <span id="formulaArrow">→</span> </span>
+          <span id="formulaMotion" aria-hidden="true">
+            <span class="expression outer"><svg viewBox="-9 -9 18 18"><path d="M-6 0H6 M0 -6V6"/></svg></span>
+            <span class="expression inner"><svg viewBox="-9 -9 18 18"><path d="M-6 0H6 M0 -6V6"/></svg></span>
+          </span>
+        </div>
+        <button id="copyFormula" class="iconBtn copy" aria-label="Copy formula" title="Copy formula" data-icon="copy"></button>
+      </div>
     </div>
     <div id="study" class="study"></div>
     </div>

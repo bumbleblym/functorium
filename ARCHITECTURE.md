@@ -369,6 +369,21 @@ their own gestures. The compact timings at 1× are 185 ms per wave,
 420 ms per half-turn and 150 ms per sheet snap. Reduced motion skips
 the transitions.
 
+### Operation formulas
+
+[The formula](web/formula.js) keeps one selectable Unicode destination
+in logical order. The copy button uses that same string. A decorative
+layer aligns the two expressions with the text's monospace cells. The
+right arrow stays in the text layer. The two tensor signs turn by 45°
+independently. Direction advances the expressions halfway around a
+perspective ellipse, fading the rear term through the crossing.
+
+The shared frame scheduler uses the diagram duration. Each input adds
+a smooth step with zero endpoint velocity to the current phase. Completed
+steps wrap at eight tensor turns or two direction changes. Hidden and
+reduced-motion updates resolve immediately, so opening details never
+replays a selection.
+
 ### View preferences
 
 [preferences.js](web/preferences.js) defines the controls, defaults and

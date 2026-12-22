@@ -1,7 +1,7 @@
 import { edgeDepth } from './surfaces.js'
 
 // Reproject every trail from the current endpoints, including during a W turn.
-export function makeLights(svg, nodes, inspector) {
+export function makeLights(svg, nodes) {
   const create = (tag) => document.createElementNS(svg.namespaceURI, tag)
   const group = document.createElement('div')
   group.setAttribute('class', 'lights')
@@ -15,7 +15,6 @@ export function makeLights(svg, nodes, inspector) {
     pool.push(...paths)
     paths.length = 0
     for (const node of nodes.values()) node.style.removeProperty('--power')
-    inspector.style.removeProperty('--arrival')
   }
   function pulse() {
     const el = create('g')
@@ -52,7 +51,6 @@ export function makeLights(svg, nodes, inspector) {
       const power = Math.max(0, 1 - Math.abs(time - step) * 2.5)
       const corner = frame.get(op).opacity ? op : chart.flip(op, 3)
       powers.set(corner, Math.max(power, powers.get(corner) ?? 0))
-      if (step === route.waves.length) inspector.style.setProperty('--arrival', power)
     }
     for (const [corner, power] of powers) nodes.get(corner).style.setProperty('--power', power)
     for (const { index, from, to, el, head, trail } of paths) {

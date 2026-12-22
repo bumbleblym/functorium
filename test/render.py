@@ -439,12 +439,17 @@ def check_sheet(page):
 
 
 def check_preview(page):
-    page.goto(page.url.split('#')[0]+'?preview')
     set_motion(page, reduced=True)
-    page.locator('#vertices .chosen').wait_for()
-    page.evaluate("document.fonts.ready")
-    for w,h in [(320,568),(375,667),(402,681),(402,699),(402,700),(402,874),
-                (568,320),(756,352),(874,402),(768,1024)]:
+    sizes = [(320,568),(375,667),(402,681),(402,699),(402,700),(402,874),
+             (568,320),(756,352),(874,402),(768,1024)]
+    url = page.url.split('?')[0].split('#')[0]
+    for i,(w,h) in enumerate(sizes):
+        # Each visit writes 16 shared URLs. Stay under WebKit's history limit.
+        if i%4==0:
+            page.goto(url+'?preview='+str(i))
+            page.locator('#vertices .chosen').wait_for()
+            page.evaluate("document.fonts.ready")
+            page.locator('[data-projection=nested]').click()
         page.set_viewport_size(dict(width=w,height=h))
         page.evaluate("new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))")
         page.locator('#sheetHandle').tap()
@@ -459,12 +464,17 @@ def check_preview(page):
           if (getComputedStyle($('#sheetHandle span')).opacity!='0' || rect('#study').height)
             return 'extra content'
           const seen=new Set()
+          const arrow=rect('#formulaArrow')
           for (const b of document.querySelectorAll('#vertices button:not([hidden])')) {
             b.click()
             if ($('#operations').dataset.sheet!=='preview' || sheet.top!==rect('#sheet').top ||
                 fixed!==pose()) return 'reopened'
             const name=$('#structureName').textContent
             seen.add(name)
+            const pos=rect('#formulaArrow')
+            if(Math.abs(arrow.left-pos.left)>.2 || Math.abs(arrow.top-pos.top)>.2)
+              return [name,'arrow moved',arrow,pos]
+            if ($('#copyFormula').dataset.copy!==$('#equation').textContent) return 'copy'
             for (const s of ['#structureName','#classLink','#meaning','#equation']) {
               const r=rect(s)
               if (r.top<sheet.top || r.bottom>innerHeight || r.left<sheet.left ||
@@ -474,8 +484,9 @@ def check_preview(page):
           }
           return seen.size
         }""")
-        assert result==8,(w,h,result)
+        assert result==16,(w,h,result)
         if w==402 and h==681:
+            page.locator('#vertices [data-point="id-product.id-product"]').evaluate("b=>b.click()")
             page.evaluate("""() => {
               window.stops=[]
               new MutationObserver(records=>stops.push(...records.map(r=>r.oldValue)))
@@ -492,6 +503,74 @@ def check_preview(page):
         page.locator('[data-axis="3"][aria-pressed=false]').tap()
         assert page.locator('#operations').get_attribute('data-sheet')=='collapsed'
     print('Stable operation previews and unclipped summaries across phone and tablet sizes passed')
+
+
+def check_formula(page):
+    page.set_viewport_size(dict(width=1440,height=960))
+    page.goto(page.url.split('?')[0].split('#')[0]+'?formula')
+    set_motion(page, reduced=True)
+    page.locator('#vertices .chosen').wait_for()
+    page.locator('[data-projection=nested]').click()
+    page.locator('[data-axis="0"][data-value="Sum"]').click()
+    formula = 'F a × F b → F (a + b)'
+    assert page.locator('#formula').aria_snapshot().count(formula)==1
+    box = page.locator('#equation').bounding_box()
+    x,y = box['x'],box['y']+box['height']/2
+    page.mouse.move(x+.3,y)
+    page.mouse.down()
+    page.mouse.move(x+box['width']-.5,y,steps=8)
+    page.mouse.up()
+    assert page.evaluate('getSelection().toString()')==formula
+    if page.context.browser.browser_type.name=='chromium':
+        page.bring_to_front()
+        page.context.grant_permissions(['clipboard-read','clipboard-write'])
+        page.keyboard.press('Control+c')
+        page.wait_for_function('async text=>await navigator.clipboard.readText()===text',arg=formula)
+        page.evaluate("navigator.clipboard.writeText('')")
+        page.get_by_role('button',name='Copy formula').click()
+        assert page.evaluate('navigator.clipboard.readText()')==formula
+        page.context.clear_permissions()
+    page.evaluate('getSelection().removeAllRanges()')
+    set_motion(page,reduced=False)
+    result = page.evaluate("""async()=>{
+      const $=s=>document.querySelector(s)
+      const choose=name=>[...document.querySelectorAll('#vertices button')].find(b=>b.textContent===name).click()
+      const tick=()=>new Promise(requestAnimationFrame)
+      const pos=()=>JSON.stringify($('#formulaArrow').getBoundingClientRect())
+      const arrow=pos()
+      const [a,b]=document.querySelectorAll('#formulaMotion .expression')
+      const turn=e=>parseFloat(e.querySelector('svg').style.transform.slice(7))
+      const matrix=e=>new DOMMatrix(getComputedStyle(e).transform)
+      const initial=[turn(a),turn(b)]
+      for(const name of ['Decide','Alt']){
+        choose(name)
+        await tick()
+        if(turn(a)!==initial[0]||turn(b)!==initial[1]||matrix(a).m42) return 'variance'
+      }
+      for(const [name,front,back,index] of [['SumUnapply',a,b,1],['Alt',b,a,2]]) {
+        const target=name==='Alt'?'F a × F b → F (a + b)':'F (a × b) → F a + F b'
+        choose(name)
+        let crossing=false
+        do {
+          await tick()
+          if($('#copyFormula').dataset.copy!==target || $('#equation').textContent!==target ||
+             pos()!==arrow || $('#formulaArrow').textContent!=='→') return 'destination or layout'
+          if(matrix(front).m11>1 && matrix(back).m11<1 && back.style.opacity==='0') crossing=true
+        } while($('#drawing').classList.contains('moving'))
+        if(!crossing || matrix(front).m41<=0 || matrix(back).m41>=0 ||
+           turn(a)!==initial[0]+45*index || turn(b)!==initial[1]+45*index) return 'orbit '+name
+      }
+      choose('SumUnapply')
+      while(matrix(a).m11===1 && $('#drawing').classList.contains('moving')) await tick()
+      const before=a.style.transform
+      choose('Alt')
+      if(before!==a.style.transform) return 'interruption'
+      while($('#drawing').classList.contains('moving')) await tick()
+      if(pos()!==arrow || matrix(a).m11!==1 || matrix(a).m41>=0 || turn(b)!==initial[1]+180)
+        return 'settled'
+    }""")
+    assert not result,result
+    print('Native equation, rotating tensors, interrupted orbit and fixed arrow passed')
 
 
 def check_stage(page):
@@ -980,6 +1059,7 @@ def run(engine, url):
     check_transparent_layers(page)
     check_sheet(page)
     check_preview(page)
+    check_formula(page)
     check_stage(page)
     check_small_controls(page)
     check_switches(page)

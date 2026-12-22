@@ -19,6 +19,7 @@ export function buildFrontend() {
     'study.js',
     'edges.js',
     'operations.js',
+    'formula.js',
     'coordinates.js',
     'toggles.js',
     'sheet.js',

@@ -1,5 +1,6 @@
 import { setupToggles } from './toggles.js'
 import { setupCoordinates } from './coordinates.js'
+import { setupFormula } from './formula.js'
 import { setupSheet } from './sheet.js'
 import { setupPreferences, accentOn, canvasBrightness } from './preferences.js'
 import { depthBands, surfaces, paintFaces, layerOpacity, extraDensity } from './surfaces.js'
@@ -21,15 +22,6 @@ import {
 } from './space.js'
 
 const $ = (id) => document.getElementById(id)
-const tensor = (side) => (side.tensor === 'Product' ? '×' : '+')
-const arrow = (op, outside, inside) =>
-  op.direction === 'Lax' ? outside + ' → ' + inside : inside + ' → ' + outside
-
-function equation(op) {
-  const symbol = (side) => '<b>' + tensor(side) + '</b>'
-  return arrow(op, 'F a ' + symbol(op.codomain) + ' F b', 'F (a ' + symbol(op.domain) + ' b)')
-}
-
 const motionQuery = matchMedia('(prefers-reduced-motion: reduce)')
 
 // One clock. Advance every live timeline before committing either view.
@@ -82,6 +74,7 @@ export function setupOperations(update, icon, highlight, openModal) {
       lights.stop()
       route = null
     }
+    if (point && reduced.matches) formula(point, 0)
     if (reduced.matches && animation) move(false)
     else paint()
   })
@@ -209,6 +202,7 @@ export function setupOperations(update, icon, highlight, openModal) {
     if (settling) finish()
     else if (!animation && !picker.running) drawing.classList.remove('moving')
   })
+  const formula = setupFormula(frames, prefs, reduced)
   const camera = setupCamera(drawing, frames, reduced, prefs, Object.values(charts).map((c) => c.axes))
   let geometryChanged, layerChanged, settling
   let binding, updateNames
@@ -310,7 +304,7 @@ export function setupOperations(update, icon, highlight, openModal) {
     () => updateNames?.(),
     () => viewport,
   )
-  const lights = makeLights(svg, nodes, $('derived'))
+  const lights = makeLights(svg, nodes)
   for (const { dot, cutout } of slots) surface().append(dot, cutout)
   let route,
     waveTime = 0,
@@ -786,6 +780,8 @@ export function setupOperations(update, icon, highlight, openModal) {
       } else if (initial) finish()
       else settling = true
     }
+    const visible = !$('derived').hidden && (!mobile || $('operations').dataset.sheet !== 'collapsed')
+    formula(point, visible && motion ? duration : 0, last)
     if (motion && (spinning || sumShare !== endSum || nested !== endNested || route)) {
       drawing.classList.add('moving')
       tick(last, true)
@@ -894,7 +890,6 @@ export function setupOperations(update, icon, highlight, openModal) {
         .forEach((d, i) => {
           d.open = !!expanded[i]
         })
-      $('equation').innerHTML = equation(point)
       $('structureName').textContent = point.className
       $('classLink').innerHTML = point.relatedClass
         ? `<button class="outline" data-go="${point.relatedClass}" aria-label="Open ${point.relatedClass} in the class graph">${icon('graph')}Haskell class</button>`
