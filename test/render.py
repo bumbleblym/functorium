@@ -1202,7 +1202,10 @@ def check_view_dependencies(browser,url):
     field=lambda key: page.locator('#view-'+key)
     def disabled(*keys):
         for key in keys:
-            assert field(key).is_disabled() and field(key).get_attribute('aria-description'),key
+            reason = field(key).get_attribute('aria-description')
+            assert field(key).is_disabled() and reason,key
+            assert field(key).evaluate('''(el, reason) => [...el.closest('details').querySelectorAll('.requirement')]
+              .some(n=>n.textContent===reason && n.getBoundingClientRect().height>0)''',reason), key
     def motion(on):
         page.wait_for_function("on=>document.querySelector('#view-speed').disabled!==on",arg=on)
         for name in ['speed','inertia','propagation','eversion']:

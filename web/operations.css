@@ -670,6 +670,7 @@ body:has(#operations:not([hidden])) .brand {font-size:var(--op-lg);font-weight:5
 #viewGroups summary {padding:10px 0;cursor:pointer;border-top:1px solid var(--subtle)}
 #viewGroups details[open] {padding-bottom:8px}
 #viewGroups details>div {min-height:36px;position:relative}
+#viewGroups .requirement:not(:empty) {display:block;color:var(--muted);line-height:1.35;padding-bottom:6px}
 #viewGroups .modified summary {position:relative}
 #viewGroups .modified summary::after {
   content:"";width:5px;height:5px;border-radius:50%;background:var(--accent);

@@ -169,7 +169,8 @@ function group([name, settings], icon) {
     const restore = adaptive.has(key) ? icon('reset') + 'Auto' : icon('reset')
     const reset = `<button hidden class="resetField" data-reset="${key}">${restore}</button>`
     const row = adaptive.has(key) ? ' class="adaptive"' : ''
-    return `<div${row}><label for="view-${key}">${f.label}</label>${input(key, f)}${reset}</div>`
+    return `<div${row}><label for="view-${key}">${f.label}</label>${input(key, f)}${reset}</div>
+      <small class="requirement" aria-hidden="true"></small>`
   })
   return (
     '<details ' +
@@ -217,9 +218,9 @@ export function setupPreferences(refresh, icon, motionQuery) {
     const system = $('view-transitions').querySelector('[value=System]')
     const caption = 'System · ' + (motionQuery.matches ? 'Off' : 'On')
     if (system.textContent !== caption) system.textContent = caption
-    const noFaces = !prefs.faceOpacity && 'Increase face opacity.'
-    const ambient = prefs.light === 'Ambient' && 'Choose a directional light.'
-    const unlit = !prefs.shading && 'Increase shading strength.'
+    const noFaces = !prefs.faceOpacity && 'Increase face opacity in Appearance.'
+    const ambient = prefs.light === 'Ambient' && 'Choose a directional light in Appearance.'
+    const unlit = !prefs.shading && 'Increase shading strength in Appearance.'
     const noLabels = prefs.labels === 'None' && 'Show labels first.'
     const noMotion = reduced.matches && 'Enable animations in Motion.'
     const disabled = {
@@ -242,7 +243,14 @@ export function setupPreferences(refresh, icon, motionQuery) {
     for (const [key, reason] of Object.entries(disabled)) {
       const field = $('view-' + key)
       field.disabled = !!reason
-      field.parentElement.title = reason || ''
+      // Keep the reason on each control for assistive technology. Adjacent
+      // rows with the same prerequisite share one visible explanation.
+      const row = field.parentElement
+      row.title = reason || ''
+      const note = row.nextElementSibling
+      const next = note.nextElementSibling?.querySelector('input,select')
+      const text = reason && reason !== disabled[next?.name] ? reason : ''
+      if (note.textContent !== text) note.textContent = text
       if (reason) field.setAttribute('aria-description', reason)
       else field.removeAttribute('aria-description')
     }
