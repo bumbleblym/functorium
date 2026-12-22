@@ -15,6 +15,12 @@ import time
 
 
 class Handler(SimpleHTTPRequestHandler):
+    def translate_path(self, path):
+        # Serve the harness alongside the read-only Pages archive.
+        if path == "/__test.html":
+            return str(Path(__file__).with_name("browser.html").resolve())
+        return super().translate_path(path)
+
     def do_POST(self):
         if self.path != "/__result":
             self.send_error(404)
@@ -48,10 +54,7 @@ def browser_directory():
 
 def main():
     with browser_directory() as tmp:
-        site = Path(tmp) / "site"
-        shutil.copytree("dist", site)
-        shutil.copyfile("test/browser.html", site / "__test.html")
-        handler = functools.partial(Handler, directory=str(site))
+        handler = functools.partial(Handler, directory="dist")
         with ThreadingHTTPServer(("127.0.0.1", 0), handler) as http:
             http.reports = Queue()
             threading.Thread(target=http.serve_forever, daemon=True).start()
