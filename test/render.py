@@ -1467,10 +1467,11 @@ def check_slide(page):
             for (const b of row.querySelectorAll('button[data-index]')) {
               if (Math.abs(+getComputedStyle(b).opacity-(1-away))>.01) return 'value fade'
               for (const part of [b.querySelector('svg'),b.querySelector('span')]) {
-                // The binary spring wipes both caption halves in the selected ink.
-                const weight = part.matches('span') || b.ariaPressed==='true' ? Math.max(0,1-away/.45) : 0
+                const caption = part.matches('span')
+                const target = caption ? rgb(palette.getPropertyValue('--text')) : accent
+                const weight = caption || b.ariaPressed==='true' ? Math.max(0,1-away/.45) : 0
                 const color = rgb(getComputedStyle(part).color)
-                if (color.some((c,i)=>Math.abs(c-mid[i]-(accent[i]-mid[i])*weight)>2))
+                if (color.some((c,i)=>Math.abs(c-mid[i]-(target[i]-mid[i])*weight)>2))
                   return ['accent',b.title,weight,Array.from(color),Array.from(mid),Array.from(accent)]
               }
             }

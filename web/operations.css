@@ -55,28 +55,34 @@ body:has(#operations:not([hidden])) .brand {font-size:var(--op-lg);font-weight:5
    button covers the remaining highlight. Neither changes size per frame. */
 #operations .binary {
   --target:clamp(21px,50cqi - 27px,30px);--pad:2px;--position:0;
+  --raised:#39393b;--caption:var(--text);background:var(--surface);
   position:relative;isolation:isolate;display:flex;gap:0;padding:var(--pad);
   border:1px solid var(--border);border-radius:6px;container-type:inline-size;user-select:none
 }
-.binary::before {
+#operations :is(.light #selectors,#space.bright) .binary {--raised:#fff}
+.binary::before,.binary::after {
   --thumb:calc((1 - var(--away,0)) * var(--position) + var(--away,0) * var(--other,0));
   --stretch:calc(12px * var(--thumb) * (1 - var(--thumb)));
-  content:"";position:absolute;inset:var(--pad);z-index:-1;background:var(--tint);
+  content:"";position:absolute;inset:var(--pad);z-index:-1;
+  background:color-mix(in srgb,var(--accent) calc(var(--thumb) * (1 - var(--thumb)) * 48%),var(--raised));
   clip-path:inset(0 calc(var(--target) * (1 - var(--thumb)) - var(--stretch))
     0 calc(var(--target) * var(--thumb) - var(--stretch)) round 4px)
 }
+.binary::after {z-index:-2;translate:0 1px;background:#0002}
+#operations .binary.inspected {--caption:var(--accent)}
+.binary.inspected::before {background:color-mix(in srgb,var(--accent) 13%,var(--raised))}
 #operations .binary button {
   flex:0 0 var(--target);min-width:0;gap:0;padding:0;border-radius:4px;filter:none;
   color:var(--mid);height:34px;background:transparent;outline-offset:-1px
 }
 #operations .binary button[aria-pressed=true] {flex-grow:1}
-#operations .binary button:is([aria-pressed=true],:hover,:focus-visible) {color:var(--accent)}
+#operations .binary button[aria-pressed=true] {color:var(--accent)}
 .binary .ic,.binary button>span {position:absolute;top:50%;transform:translate(-50%,-50%);pointer-events:none}
 .binary .ic {width:16px;height:16px;stroke-width:1.8;left:calc(var(--pad) + var(--target) / 2)}
 .binary button:last-child .ic {left:calc(100% - var(--pad) - var(--target) / 2)}
 /* Both clips meet at the same track coordinate, even for unequal words. */
 .binary button>span {
-  color:var(--accent);left:50%;width:max-content;
+  color:var(--caption);left:50%;width:max-content;
   --wipe:calc((var(--position) - .5) * (100cqi - 2 * var(--target)));
   clip-path:inset(0 0 0 calc(50% + var(--wipe)));
   opacity:clamp(0,calc(100 * (1 - var(--position))),1)
@@ -253,16 +259,26 @@ body:has(#operations:not([hidden])) .brand {font-size:var(--op-lg);font-weight:5
 .fields {position:absolute;inset:var(--heading) 0}
 .fields .choice {overflow:clip}
 .current .choice {pointer-events:auto}
-#operations .chart:not(.current) .choice {border-color:transparent}
-.chart:not(.current) .choice::before {display:none}
+#operations .chart:not(.current) .choice {border-color:transparent;background:transparent}
+.chart:not(.current) .choice::before,.chart:not(.current) .choice::after {display:none}
 /* The departing selection reaches neutral before the new one gains colour. */
 #operations #chartPicker .binary button {
   opacity:calc(1 - var(--away));color:var(--mid)
 }
-#operations #chartPicker .binary :is(button[aria-pressed=true],button>span) {
+#operations #chartPicker .binary button[aria-pressed=true] {
   color:color-mix(in srgb,var(--accent) calc(var(--heading-alpha) * 100%),var(--mid))
 }
+#operations #chartPicker .binary button>span {
+  color:color-mix(in srgb,var(--caption) calc(var(--heading-alpha) * 100%),var(--mid))
+}
 #operations #chartPicker .chart:not(.current) .binary :is(button,button>span) {color:var(--mid)}
+#operations .binary button:focus-visible {--caption:var(--accent)}
+#operations #chartPicker:not(.dragging) .current .binary button:focus-visible {color:var(--accent)}
+@media(hover:hover) {
+  #operations .binary button:hover {--caption:var(--accent);color:var(--accent)}
+  #operations #chartPicker:not(.dragging) .current .binary button:hover {color:var(--accent)}
+}
+#operations #chartPicker.dragging .binary button {--caption:var(--text)}
 .fields .choice :is(.ic,button>span) {translate:0 calc(var(--offset) * var(--step))}
 .headings {
   position:absolute;left:0;right:0;height:var(--heading);text-align:center;
