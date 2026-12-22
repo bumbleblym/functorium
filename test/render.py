@@ -210,6 +210,13 @@ def check_drum(page):
         return page.locator("#drawing").evaluate("e=>[e.dataset.pose,e.dataset.zoom,e.dataset.radius]")
     before = pose()
     assert page.locator(".rotor").count() == 1
+    # A real tap should change only that bit, never the angle or sheet.
+    for expected in ["Divise", "Apply"]:
+        page.locator('.current [data-axis="1"][aria-pressed=false]').tap()
+        settle()
+        assert page.locator("#structureName").text_content() == expected
+        assert angle() == 0 and chart() == "operational" and pose() == before
+        assert page.locator("#operations").get_attribute("data-sheet") == "collapsed"
     tap_tip(-1)
     settle()
     assert angle() == -45 and chart() == "categorical", (angle(),chart())
@@ -231,7 +238,7 @@ def check_drum(page):
     assert page.locator("#structureName").text_content() == "Apply" and pose() == before
     assert page.locator("#operations").get_attribute("data-sheet") == "collapsed"
     page.locator(".current .dial").press("ArrowDown")
-    page.wait_for_timeout(130)
+    page.wait_for_function("parseFloat(document.querySelector('.rotor').style.transform.split('rotateX(')[1]) > 0")
     assert 0 < angle() < 45, angle()
     page.keyboard.press("ArrowUp")
     settle()
@@ -252,6 +259,68 @@ def check_drum(page):
     print("Drum previews, rotation, reversal, wheel, keyboard and repeated turns passed")
 
 
+def check_coordinates(browser, url):
+    """Visit all 16 states with single-bit moves, in both coordinate systems."""
+    for width, height in [(320, 568), (568, 320), (390, 760), (844, 390), (1440, 900)]:
+        for projection in ["cube", "nested"]:
+            # Fresh documents keep the exhaustive, unpaced matrix below
+            # WebKit's history write limit. No mocking of shared routes.
+            page = browser.new_page(viewport=dict(width=width,height=height), reduced_motion="reduce")
+            errors = []
+            page.on("pageerror", lambda error: errors.append(str(error)))
+            page.goto(url)
+            page.locator("#vertices .chosen").wait_for()
+            page.evaluate("document.fonts.ready")
+            page.locator(f'[data-projection={projection}]').click()
+            for chart in ["operational","categorical"]:
+                if page.locator(".current .dial").get_attribute("data-system") != chart:
+                    page.locator(".current .dial").click()
+                for theme in range(2):
+                    page.locator("#theme").click()
+                    result = page.evaluate("""() => {
+                      const $ = s => document.querySelector(s)
+                      const all = s => [...document.querySelectorAll(s)]
+                      const box = el => el.getBoundingClientRect()
+                      const value = n => $('#selectors [data-axis="'+n+'"][aria-pressed=true]').dataset.value
+                      const layout = () => JSON.stringify(all('#projectionPicker,.current .choice,.tensors .choice,#drawing,.readout').map(el=> {
+                        const b=box(el)
+                        return [b.x,b.y,b.width,b.height].map(x=>Math.round(x*100))
+                      }))
+                      const before = layout()
+                      const seen = new Set()
+                      for (let i=0; i<16; ++i) {
+                        if (i) {
+                          const axis = Math.log2(i & -i)
+                          $('#selectors [data-axis="'+axis+'"][aria-pressed=false]').click()
+                        }
+                        const name = $('#vertices .chosen')
+                        seen.add(name.dataset.point)
+                        const [domain,codomain] = name.dataset.point.split('.').map(s=>s.split('-'))
+                        const category = $('.current').dataset.chart === 'categorical'
+                        const orientations = [domain[0],codomain[0]]
+                        const mapping = [domain[0]===codomain[0]?'covariant':'contravariant', codomain[0]==='id'?'lax':'oplax']
+                        const expected = [domain[1], ...(category ? orientations : mapping),codomain[1]]
+                        if ([0,1,2,3].some(n => value(n).toLowerCase()!==expected[n])) return 'selectors '+name.dataset.point
+                        const derived = all('[data-derived]').map(el=>el.textContent.toLowerCase())
+                        if (derived.join() !== (category ? mapping : orientations).join()) return 'derived '+name.dataset.point
+                        if (layout()!==before || $('#operations').dataset.sheet!=='collapsed') return 'shift or sheet '+name.dataset.point
+                        if ($('#structureName').textContent!==name.textContent) return 'identity'
+                        for (const b of all('#projectionPicker button,[data-axis]')) {
+                          const caption = b.querySelector('span')
+                          const active = b.getAttribute('aria-pressed')==='true'
+                          if (!b.title || b.title !== b.getAttribute('aria-label') || !b.querySelector('svg')) return 'icon '+b.outerHTML
+                          if ((box(caption).width>0) !== active || (active && caption.scrollWidth>caption.clientWidth+1)) return 'caption '+b.title+' '+box(caption).width+' / '+caption.scrollWidth
+                        }
+                      }
+                      if (document.documentElement.scrollHeight > innerHeight+1 || box($('#selectors')).bottom>innerHeight+1) return 'overflow'
+                      return seen.size
+                    }""")
+                    assert result == 16, (width, height, projection, chart, theme, result)
+            assert not errors, errors
+            page.close()
+    print("All 16 operations in both charts, projections and themes at five sizes passed")
+
+
 def run(engine, url):
     browser = engine.launch(executable_path=os.getenv(engine.name.upper()))
     print(engine.name, browser.version)
@@ -267,6 +336,8 @@ def run(engine, url):
     check_sheet(page)
     check_drum(page)
     assert not errors, errors
+    page.close()
+    check_coordinates(browser, url)
     browser.close()
 
 

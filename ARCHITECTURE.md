@@ -225,6 +225,11 @@ packages with `python -m pip install -r test/requirements.txt` in a virtual
 environment and run `python -m playwright install chromium firefox webkit`.
 The test hides each wire individually and compares actual pixels in
 Firefox, Chromium and WebKit for all 12 single and 32 nested edges.
+The same suite exercises the drum, sheet and nested hold gestures, then
+visits all sixteen operations in both charts, projections and themes at
+five sizes from 320 × 568 to 1440 × 900. It compares the visible control
+values with each stable categorical identifier, including the derived pair,
+and checks the selected caption, field positions and collapsed sheet.
 These packages are only needed for the cross-browser suite.
 
 Each chart maps operation IDs to the 16 signed corners. Edges are ordered
