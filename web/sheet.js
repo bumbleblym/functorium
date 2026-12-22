@@ -37,6 +37,7 @@ export function setupSheet(prefs, reduced) {
   // the same inputs. Preserve desktop disclosure state across resizes.
   function editor() {
     const adjusting = group && level === 1
+    sheet.classList.toggle('index', level === 1 && !group)
     sheet.classList.toggle('adjusting', !!adjusting)
     back.hidden = !adjusting
     caption.textContent = adjusting ? group.querySelector('summary').textContent : 'View settings'
@@ -75,10 +76,10 @@ export function setupSheet(prefs, reduced) {
     if (operation && value) folded = false
     const rest = operation && roomForSummary && !folded ? 1 : 0
     level = compact ? Math.max(value, rest) : 0
-    if (compact && !panel.hidden) editor()
     sheet.classList.toggle('operation', operation)
     const previewing = operation || !!group
     root.dataset.sheet = ['collapsed', previewing ? 'preview' : 'half', 'expanded'][level]
+    if (compact && !panel.hidden) editor()
     $('square').inert = compact && (operation || !panel.hidden) && level > 0 && (stacked || level === 2)
     if (operation && level) handle.setAttribute('aria-label', level === 1 ? 'Expand details' : 'Show preview')
     else if (!panel.hidden && group && level === 1)
@@ -110,7 +111,7 @@ export function setupSheet(prefs, reduced) {
       heading.append(close)
       group = null
       back.hidden = true
-      sheet.classList.remove('adjusting')
+      sheet.classList.remove('index', 'adjusting')
       for (const section of groups) {
         section.open = savedGroups.includes(section)
         section.classList.remove('activeGroup')

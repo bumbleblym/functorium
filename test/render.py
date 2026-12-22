@@ -1120,6 +1120,13 @@ def check_adjustments(browser, url):
         page.evaluate('new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))')
         before=snapshot()
         page.locator('#viewToggle').tap()
+        if w==402:
+            assert panel.evaluate("""el=>{
+              const boxes=[...el.querySelectorAll('summary')].map(e=>e.getBoundingClientRect())
+              return boxes.length>=8 && boxes[0].top===boxes[1].top && boxes[1].left>=boxes[0].right &&
+                boxes.every(b=>b.height>=42 && b.bottom<=innerHeight) &&
+                el.scrollHeight<=el.clientHeight+1 && el.scrollWidth<=el.clientWidth
+            }""")
         group('Appearance').tap()
         assert page.locator('#operations').get_attribute('data-sheet')=='preview'
         stage=before[0]

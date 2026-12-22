@@ -383,14 +383,14 @@ body:has(#operations:not([hidden])) .brand {font-size:var(--op-lg);font-weight:5
 .study details {border-top:1px solid var(--border)}
 .study summary {cursor:pointer;padding:14px 0;color:var(--text)}
 #study details {border-color:var(--subtle)}
-#study summary {display:block;list-style:none}
-#study summary::-webkit-details-marker {display:none}
-#study summary::before {
+#study summary,#viewGroups summary {display:block;list-style:none}
+#study summary::-webkit-details-marker,#viewGroups summary::-webkit-details-marker {display:none}
+#study summary::before,#viewGroups summary::before {
   content:"";display:inline-block;width:6px;height:6px;margin:0 10px 2px 2px;
   border:solid var(--muted);border-width:0 1.5px 1.5px 0;
   transform:rotate(-45deg);transition:transform var(--duration) ease-out
 }
-#study details[open]>summary::before {transform:rotate(45deg)}
+#study details[open]>summary::before,#viewGroups details[open]>summary::before {transform:rotate(45deg)}
 #comparison summary::marker {color:var(--muted)}
 .study summary:hover,.study button,.studyRefs a {color:var(--accent)}
 .study details>div {padding:0 0 13px}
@@ -555,7 +555,22 @@ body:has(#operations:not([hidden])) .brand {font-size:var(--op-lg);font-weight:5
 #sheet.settings #viewGroups select {max-width:51%}
 #sheet.settings #viewGroups input[type=range] {width:36%;height:42px;touch-action:pan-y}
 #sheet.settings #viewGroups output {width:4em}
-#sheet #viewGroups summary {padding-block:12px}
+#sheet #viewGroups summary {padding-block:13px}
+#sheet.index #viewGroups {
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:18px
+}
+#sheet.index #viewGroups summary {
+  display:flex;align-items:center;gap:6px;min-height:44px;height:100%;
+  padding:5px 0;line-height:1.25
+}
+#sheet.index #viewGroups summary::before {
+  order:1;flex:none;margin:0 4px 0 auto;transform:rotate(-45deg)
+}
+#sheet.index #viewGroups summary:focus-visible {outline-offset:-1px}
+#viewPanel {container:view / inline-size}
+@container view (width < 24em) {
+  #sheet.index #viewGroups {grid-template-columns:minmax(0,1fr)}
+}
 #sheet #viewGroups details>div {min-height:40px}
 @media(max-height:680px) {
   body:has(#operations:not([hidden])) {--h:48px}
@@ -633,12 +648,14 @@ body:has(#operations:not([hidden])) .brand {font-size:var(--op-lg);font-weight:5
 }
 #viewPanel header,#viewPanel footer,#viewGroups details>div {display:flex;align-items:center;justify-content:space-between;gap:8px}
 #viewPanel header {height:42px;font-size:var(--op-md)}
-#viewPanel footer {gap:4px;flex-wrap:wrap;border-top:1px solid var(--border);padding-top:8px}
-#viewPanel :is(footer,#viewImport) button {min-height:32px;color:var(--mid)}
+#viewPanel footer {gap:14px;flex-wrap:wrap;border-top:1px solid var(--subtle);padding-top:4px;justify-content:start}
+#viewRestore {margin-left:auto}
+#viewStatus:empty {display:none}
+#viewPanel :is(footer,#viewImport) button {min-height:36px;color:var(--muted)}
 #viewPanel textarea,#viewPanel select {background:var(--surface);color:var(--text);border:1px solid var(--border);border-radius:5px;padding:4px 6px}
 #viewPanel textarea {width:100%;resize:vertical;font:var(--op-xs)/1.5 var(--mono)}
 #viewCancel {margin-left:16px}
-#viewGroups summary {padding:10px 0;cursor:pointer;border-top:1px solid var(--border)}
+#viewGroups summary {padding:10px 0;cursor:pointer;border-top:1px solid var(--subtle)}
 #viewGroups details[open] {padding-bottom:8px}
 #viewGroups details>div {min-height:34px}
 #viewGroups label {flex:1;color:var(--mid);cursor:pointer}
