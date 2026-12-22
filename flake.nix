@@ -12,7 +12,13 @@
       library = pkgs: pkgs.haskellPackages.mkDerivation {
         pname = "functorium";
         version = "0.1.0.0";
-        src = self;
+        src = pkgs.lib.fileset.toSource {
+          root = ./.;
+          fileset = pkgs.lib.fileset.unions [
+            ./functorium.cabal ./src ./app ./test/Main.hs
+            ./LICENSE ./README.md ./THIRD_PARTY_NOTICES.txt
+          ];
+        };
         isLibrary = true;
         isExecutable = true;
         libraryHaskellDepends = with pkgs.haskellPackages; [ aeson base containers text ];

@@ -19,16 +19,17 @@ From a checkout, use `nix run .` to serve the local revision.
 
 ## Development
 
-From the repository root, enter the development shell, run the tests
-and serve the generated site.
+Use the development shell for local tests and automatic browser reload.
 
 ```sh
 nix develop
 npm test
-npm start
+npm run dev
 ```
 
-Use `npm run build` to regenerate `dist/` after edits. With Chrome or
+Frontend edits reuse the generated catalogue. Changes to Haskell inputs
+regenerate it. Use `npm run build` for a static build and `npm start`
+to serve it. With Chrome or
 Chromium installed, run `python3 test/browser.py google-chrome` in the
 development shell, substituting your browser executable as needed.
 
