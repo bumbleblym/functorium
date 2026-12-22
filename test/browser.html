@@ -418,7 +418,12 @@
       const [lx, ly] = centre(label)
       const { width, height } = box(label)
       const d = Math.hypot(x - cx, y - cy)
-      const gap = parent.id === 'gizmo' ? Number(style(label).getPropertyValue('--tip-gap')) : 9
+      if (parent.id !== 'gizmo') {
+        check(Math.abs(lx - x) <= 9 + width / 2 + .2 &&
+          Math.abs(ly - y) <= 9 + height / 2 + width / 4 + .2, 'Bounded incident offset')
+        return
+      }
+      const gap = Number(style(label).getPropertyValue('--tip-gap'))
       const norm = d < 6 ? 3 + (d * d) / 12 : d
       check(
         Math.abs(lx - x - ((x - cx) / norm) * (gap + width / 2)) < 0.05 &&

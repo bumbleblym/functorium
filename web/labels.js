@@ -13,6 +13,54 @@ export function labelPosition(x, y, cx, cy, width, height, gap = 9) {
   }
 }
 
+// Integrate free directions on the circle. Fixed quadrature avoids
+// sorting rays or selecting a winning gap as the camera turns.
+const directions = Array.from({ length: 24 }, (_, i) => {
+  const angle = (i * Math.PI) / 12
+  return [Math.cos(angle), Math.sin(angle)]
+})
+
+export function incidentOffset(p, neighbours, width, height, gap) {
+  const rays = neighbours.map((q) => {
+    const dx = q.px - p.px
+    const dy = q.py - p.py
+    const length = Math.sqrt(dx * dx + dy * dy + 36)
+    return [dx / length, dy / length, length]
+  })
+  const longest = Math.max(...rays.map((ray) => ray[2]))
+  for (const ray of rays) ray[2] = smoothstep(6, Math.max(10, 0.34 * longest), ray[2])
+  const half = width / 2
+  const rx = half + gap
+  // Wide names need extra vertical clearance only on the side into
+  // which a slanted edge projects. Parallel or vertical rays add none.
+  const slope = rays.map(([dx, dy, influence]) => Math.abs(dx) * dy * influence)
+  const reach = (v) => height / 2 + gap + half * Math.max(0, ...slope.map((s) => s * v))
+  const above = reach(-1)
+  const below = reach(1)
+  let x = 0, y = 0, total = 0
+  for (const [u, v] of directions) {
+    const ry = v < 0 ? above : below
+    let weight = 1
+    for (const [dx, dy, influence] of rays) {
+      const cosine = dx * u + dy * v
+      // Signed clearance along the edge normal, including the
+      // support of the horizontal text rectangle on that normal.
+      const room = Math.abs(dx * ry * v - dy * rx * u) -
+        (Math.abs(dy) * half + Math.abs(dx) * height / 2)
+      const open = 1 - smoothstep(-0.55, 0.98, cosine)
+      const covered = smoothstep(-0.65, 0.2, cosine) * (1 - smoothstep(-6, 6, room))
+      weight *= 1 - influence * (1 - open * (1 - covered))
+    }
+    x += weight * u
+    y += weight * v
+    total += weight
+  }
+  // Opposite lobes can cancel. Keep the first moment continuous even
+  // there, without a direction chosen from a previous frame.
+  const norm = Math.sqrt(x * x + y * y + (0.16 * total) ** 2 + 1e-10)
+  return { x: rx * x / norm, y: (y < 0 ? above : below) * y / norm }
+}
+
 export function smoothstep(lo, hi, value) {
   const t = Math.max(0, Math.min(1, (value - lo) / (hi - lo)))
   return t * t * (3 - 2 * t)

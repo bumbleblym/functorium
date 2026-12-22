@@ -7,7 +7,7 @@ import { setupEdges } from './edges.js'
 import { renderStudy, studyFor } from './study.js'
 import { makeLights } from './light.js'
 import { setupCamera } from './camera.js'
-import { labelPosition, vertexOpacity, edgeClarity, innerContrast, smoothstep } from './labels.js'
+import { vertexOpacity, edgeClarity, innerContrast, smoothstep } from './labels.js'
 import {
   charts,
   vertices,
@@ -17,6 +17,7 @@ import {
   labelFade,
   shortestWaves,
   markerFrame,
+  placeNames,
 } from './space.js'
 
 const $ = (id) => document.getElementById(id)
@@ -552,9 +553,7 @@ export function setupOperations(update, icon, highlight, openModal) {
       // edge endpoints and uninterrupted hit paths remain stationary.
       cache.blend = categoricalShare
       cache.markers = markerFrame(cache.projected, system, categoricalShare)
-      for (const p of cache.markers.values()) {
-        if (p.opacity) p.label = labelPosition(p.px, p.py, w / 2, h / 2, p.width, p.height, prefs.offset)
-      }
+      placeNames(cache.projected, cache.markers, system, categoricalShare, prefs.offset, h)
       cache.order = depthBands(cache.markers, nested === 1)
     }
     const { radius, projected, markers, solid, order } = cache

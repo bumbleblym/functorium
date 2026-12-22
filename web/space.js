@@ -1,4 +1,5 @@
 import { defaults } from './preferences.js'
+import { incidentOffset } from './labels.js'
 import comparisons from './comparisons.json' with { type: 'json' }
 import { resetPose, rotate, axisVector, spatial, lens, projectCamera } from './camera.js'
 import operations from './operations.json' with { type: 'json' }
@@ -50,6 +51,7 @@ function chart(system, y, z) {
   // At the crossing, reflect the identity along the turning axis and
   // toggle W together. This graph automorphism leaves every physical
   // connector attached, including the hit targets for comparisons.
+  const neighbours = new Map(vertices.map((op) => [op, [0, 1, 2].map((axis) => flip(op, axis))]))
   const product = { identity: (op) => op, edges, layer: -1 }
   const sum = [0, 1, 2].map((i) => {
     const identity = (op) => flip(flip(op, i), 3)
@@ -64,7 +66,7 @@ function chart(system, y, z) {
     const phase = angle % (2 * Math.PI)
     return phase >= crossing && phase < 3 * crossing ? sum[axis] : product
   }
-  return { axes, coordinates, slot, corners, flip, edges, binding }
+  return { axes, coordinates, slot, corners, flip, edges, binding, neighbours }
 }
 
 export const charts = {
@@ -192,6 +194,31 @@ export function eversion(angle, { axis, sign }, strength = 0.25) {
     return xyz.map((v, i) => v * (i === axis ? axial : perspective))
   }
   return { axis, axial, project }
+}
+
+// Blend offsets at the two physical corners, keeping the name attached
+// to its marker on the same arc even when the active chart changes.
+export function placeNames(projected, markers, system, share, gap, height) {
+  const chart = charts[system]
+  const other = charts[otherChart(system)]
+  const t = system === 'categorical' ? share : 1 - share
+  for (const [op, p] of markers) {
+    if (!p.opacity) continue
+    const offset = (corner) => incidentOffset(
+      projected.get(corner),
+      chart.neighbours.get(corner).map((o) => projected.get(o)),
+      p.width, p.height, gap,
+    )
+    const to = offset(op)
+    const from = p === projected.get(op) ? to : offset(chart.corners.get(other.slot(op)))
+    const dy = from.y + t * (to.y - from.y)
+    // Spend extra clearance for wide labels only inside the drawing.
+    const top = Math.min(p.height / 2 + 2, p.py - p.height / 2 - gap, height - p.py - p.height / 2 - gap)
+    p.label = {
+      x: p.px + from.x + t * (to.x - from.x),
+      y: Math.max(top, Math.min(height - top, p.py + dy)),
+    }
+  }
 }
 
 // Only identities move between charts. The corners, wires, light paths

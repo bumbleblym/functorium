@@ -2,13 +2,14 @@ import { depthBands, edgeDepth, surfaces } from '../dist/surfaces.js'
 import { compassLayout, lens } from '../dist/camera.js'
 import assert from 'node:assert/strict'
 import { align, rotate, interpolate, resetPose, spatial, projectCamera, orbit } from '../dist/camera.js'
-import { labelPosition, vertexOpacity, compassOpacity, edgeClarity, innerContrast } from '../dist/labels.js'
+import { incidentOffset, labelPosition, vertexOpacity, compassOpacity, edgeClarity, innerContrast } from '../dist/labels.js'
 import {
   projectSpace,
   eversion,
   createEversion,
   labelFade,
   markerFrame,
+  placeNames,
   charts,
   viewportRadius,
   viewingAxis,
@@ -401,12 +402,12 @@ for (const chart of Object.values(charts))
         const px = p.x * 120,
           py = p.y * 120,
           width = p.op.className.length * 8
-        return [p.op, { ...p, px, py, width, height: 18, label: labelPosition(px, py, 0, 0, width, 18) }]
+        return [p.op, { ...p, px, py, width, height: 18 }]
       }),
     )
     for (const share of [0, 0.32, 0.5, 1]) {
       const markers = markerFrame(frame, chart === charts.operational ? 'operational' : 'categorical', share)
-      for (const p of markers.values()) p.label = labelPosition(p.px, p.py, 0, 0, p.width, p.height)
+      placeNames(frame, markers, chart === charts.operational ? 'operational' : 'categorical', share, 9, Infinity)
       const compact = depthBands(markers, true),
         full = depthBands(markers)
       for (const { a, b } of chart.edges) {
@@ -565,19 +566,51 @@ for (let i = 1; i <= 1000; i++) {
   }
 }
 
-// Reproject the same samples in reverse order. The derivative of the
-// regularized direction has norm at most 1/3, bounding the movement of
-// any point even through the exact centre of the view.
+// Each name follows only its incident rays. Sample both sides of the
+// chart handover, signed axis stops and exact collapses.
+function namedFrame(system, pose, nested, angle, share = Number(system === 'categorical')) {
+  const frame = new Map(projectSpace(angle, nested, pose, viewingAxis(resetPose), undefined, charts[system])
+    .map((p) => [p.op, { ...p, px: p.x * 180, py: p.y * 180 + 250, width: p.op.className.length * 8, height: 17 }]))
+  const markers = markerFrame(frame, system, share)
+  placeNames(frame, markers, system, share, 9, 500)
+  return markers
+}
+for (const system of Object.keys(charts))
+  for (const nested of [0, 1])
+    for (const angle of [0, Math.PI]) {
+      const frame = namedFrame(system, resetPose, nested, angle)
+      for (const [op, p] of frame) {
+        if (!p.opacity) continue
+        for (const adjacent of charts[system].neighbours.get(op)) {
+          const q = frame.get(adjacent)
+          for (let s = 0; s <= 128; s++) {
+            const x = p.px + (q.px - p.px) * s / 128
+            const y = p.py + (q.py - p.py) * s / 128
+            assert(Math.max(Math.abs(x - p.label.x) - p.width/2, Math.abs(y - p.label.y) - p.height/2) > 1.75,
+              op.className + ' incident edge clearance')
+          }
+        }
+      }
+    }
+const origin = { px: 0, py: 0 }
+for (const ray of [origin, {px: 100, py: 0}]) {
+  const sample = (dx) => incidentOffset(origin, [ray, ray, {px: dx, py: 0}], 60, 18, 9)
+  const a = sample(-1e-6), b = sample(1e-6)
+  assert(Math.hypot(a.x-b.x, a.y-b.y) < 1e-4)
+}
+for (const angle of [0, Math.PI/2, Math.PI]) {
+  const a = namedFrame('operational', resetPose, 1, angle, 0.5)
+  const b = namedFrame('categorical', resetPose, 1, angle, 0.5)
+  for (const [op, p] of a) {
+    const other = b.get(op).label
+    assert(Math.hypot(other.x-p.label.x, other.y-p.label.y)<1e-7)
+  }
+}
 function measure(pose, nested, angle) {
-  const points = projectSpace(angle, nested, pose, viewingAxis(resetPose))
+  const points = [...namedFrame(nested ? 'categorical' : 'operational', pose, nested, angle).values()]
     .filter((p) => p.opacity)
-    .map(({ x, y, op, depth, scale }) => [
-      x * 180,
-      y * 180,
-      op.className.length * 8,
-      17,
-      depth / (Math.sqrt(3) * scale),
-      180 * scale,
+    .map(({ px, py, width, depth, scale, label }) => [
+      px, py, width, 17, depth / (Math.sqrt(3) * scale), 180 * scale, label,
     ])
   const corners = points.length
   for (let i = 0; i < 3; i++)
@@ -588,11 +621,11 @@ function measure(pose, nested, angle) {
       )
       points.push([x * 30, y * 30, [45, 78, 32][i], 16, z, 30])
     }
-  return points.map(([px, py, w, h, z, radius], index) => {
-    const { x, y } = labelPosition(px, py, 0, 0, w, h)
+  return points.map(([px, py, w, h, z, radius, label], index) => {
+    const { x, y } = label ?? labelPosition(px, py, 0, 0, w, h)
     const opacity = index < corners ? vertexOpacity(z) : compassOpacity(Math.hypot(px, py) / radius, z)
-    assert(Math.abs(x - px) <= 9 + w / 2 + 1e-9 && Math.abs(y - py) <= 9 + h / 2 + 1e-9)
-    assert((x - px) * px >= 0 && (y - py) * py >= 0)
+    assert(Math.abs(x - px) <= 9 + w / 2 + 1e-9 && Math.abs(y - py) <= 9 + h / 2 + w / 4 + 1e-9)
+    if (!label) assert((x - px) * px >= 0 && (y - py) * py >= 0)
     assert(opacity >= 0 && opacity <= 1)
     return { px, py, x, y, opacity }
   })
@@ -619,7 +652,7 @@ for (const axis of [
         if (step)
           frame.forEach((p, i) => {
             const q = history[step - 1][i]
-            assert(Math.hypot(p.x - q.x, p.y - q.y) <= 20 * Math.hypot(p.px - q.px, p.py - q.py) + 1e-9)
+            assert(Math.hypot(p.x - q.x, p.y - q.y) < 18, [axis, step, i, p.x-q.x, p.y-q.y])
             assert(Math.abs(p.opacity - q.opacity) < 0.1)
           })
         history.push(frame)
@@ -627,7 +660,7 @@ for (const axis of [
       for (let step = 360; step >= 0; step--) assert.deepEqual(at(step), history[step])
     }
 }
-console.log('Continuous radial placement, fading and reversal checked over 16 full turns')
+console.log('Incident-edge clearance, continuous placement, fading and reversal checked over 16 full turns')
 
 // Independent visibility test against the lens centre in view space.
 for (const chart of Object.values(charts))

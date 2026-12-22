@@ -198,14 +198,19 @@ state and one keyboard stop. When hit areas overlap, pointer input picks
 the closest visible centre. Tab reaches each operation even when two
 names or dots coincide.
 
-[labels.js](web/labels.js) positions compass and cube text in the same
-render pass. For a projected point P, centre C and distance r, take
-u = (P − C) / r. The label centre is P + (uₓ (9 + width/2),
-uᵧ (9 + height/2)) in CSS pixels. Below six pixels the denominator is
-3 + r²/12. It matches r in value and slope at six and gives zero offset
-at the centre. The renderer measures intrinsic text dimensions before
-applying transforms. No prior frame, neighbour or depth ordering enters
-the position calculation.
+[labels.js](web/labels.js) samples 24 directions around each cube corner.
+Each of the three projected incident rays downweights directions near it.
+The clearance term projects the measured text rectangle onto the normal
+of each ray. Foreshortened rays gradually lose influence. A regularized
+weighted mean blends competing gaps continuously, including ties. Slanted
+edges allow extra vertical clearance for wide names. There is no sorting,
+iteration or previous-frame state. During a chart slide, the marker follows
+its arc and its offset blends the placements at the two physical corners.
+
+Compass anchors remain radial. For projected tip P, centre C and distance
+r, use u = (P − C) / r. The label centre is P + (uₓ (gap + width/2),
+uᵧ (gap + height/2)). Below six pixels the denominator is 3 + r²/12.
+All dimensions are measured outside the animation loop.
 
 End-on fading compares the projected length of each spatial edge to
 its unforeshortened length at the same scale. A smoothstep between
@@ -282,7 +287,7 @@ chart. Changing charts exchanges the two Y positions on each Oplax face.
 Each exchanging pair follows opposite quadratic arcs, keeping its
 midpoint fixed. Each dot travels at most a quarter of the projected edge
 or 24 CSS pixels off the segment, whichever is smaller. Its name uses the
-same radial rule throughout. Reversing the switch retraces these arcs.
+interpolated corner offsets throughout. Reversing the switch retraces these arcs.
 [The flat chart picker](web/coordinates.js) keeps two chart rows on
 stationary tracks. A signed displacement u counts steps of 22 CSS pixels.
 The nearest integer selects the chart, and (1 − cos πu)/2 drives the
