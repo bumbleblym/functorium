@@ -1,4 +1,4 @@
-import { depthBands, surfaces } from '../dist/surfaces.js'
+import { depthBands, edgeDepth, surfaces } from '../dist/surfaces.js'
 import { lens } from '../dist/camera.js'
 import assert from 'node:assert/strict'
 import { align, rotate, interpolate, resetPose, spatial, projectCamera, orbit } from '../dist/camera.js'
@@ -301,6 +301,54 @@ for (const pose of poses)
       assert.equal(cursor, 1)
     }
   }
+// Compare the optimized nested bands with the exact projected depth
+// wherever a stroke can cover a dot, text or its halo. All edge intervals
+// must remain contiguous, even when several markers share one plane.
+let totalCuts = 0,
+  retainedCuts = 0
+for (const chart of Object.values(charts))
+  for (const pose of poses) {
+    const frame = new Map(
+      projectSpace(0, 1, pose, undefined, 1, chart).map((p) => {
+        const px = p.x * 120,
+          py = p.y * 120,
+          width = p.op.className.length * 8
+        return [p.op, { ...p, px, py, width, height: 18, label: labelPosition(px, py, 0, 0, width, 18) }]
+      }),
+    )
+    for (const share of [0, 0.32, 0.5, 1]) {
+      const markers = markerFrame(frame, chart === charts.operational ? 'operational' : 'categorical', share)
+      for (const p of markers.values()) p.label = labelPosition(p.px, p.py, 0, 0, p.width, p.height)
+      const compact = depthBands(markers, true),
+        full = depthBands(markers)
+      for (const { a, b } of chart.edges) {
+        const u = frame.get(a),
+          v = frame.get(b)
+        full.split(u, v, () => totalCuts++)
+        let cursor = 0
+        compact.split(u, v, (band, start, end) => {
+          retainedCuts++
+          assert.equal(start, cursor)
+          assert(end > start && end <= 1)
+          cursor = end
+          for (let k = 0; k <= 16; k++) {
+            const s = start + ((end - start) * k) / 16
+            const x = u.px + (v.px - u.px) * s,
+              y = u.py + (v.py - u.py) * s
+            const z = edgeDepth(u, v, s)
+            for (const p of markers.values()) {
+              const near =
+                (x - p.px) ** 2 + (y - p.py) ** 2 <= 14 ** 2 ||
+                (Math.abs(x - p.label.x) <= p.width / 2 + 6 && Math.abs(y - p.label.y) <= p.height / 2 + 6)
+              if (near && Math.abs(z - p.depth) > 1e-8) assert.equal(band > full.rank(p.depth), z > p.depth)
+            }
+          }
+        })
+        assert.equal(cursor, 1)
+      }
+    }
+  }
+assert(retainedCuts < totalCuts)
 console.log('Perspective-correct wire depth and continuous intervals checked at 31 poses')
 
 // Even the small depth-dependent perspective shift at an exact

@@ -12,11 +12,24 @@ export function edgeDepth(a, b, s) {
 // A label occupies its vertex's camera-depth plane. Each band paints
 // incoming wires, then dots, then names. Merge numerical ties at the
 // poles. Marker depth already includes layer scale and chart motion.
-export function depthBands(markers) {
+export function depthBands(markers, cull = false) {
   const depthKey = (z) => Math.round(z * 1e10) / 1e10
   const planes = [
     ...new Set([...markers.values()].filter((p) => p.opacity).map((p) => depthKey(p.depth))),
   ].sort((a, b) => a - b)
+  // A plane cannot change paint order if the entire stroke misses
+  // every marker on it. Conservative discs include the widest allowed
+  // stroke, selection radius and glyph halo, even for hidden labels that
+  // may reappear on hover. Never alter a projected position or hit path.
+  const byDepth = new Map()
+  if (cull) {
+    for (const p of markers.values()) {
+      if (!p.opacity) continue
+      const z = depthKey(p.depth)
+      if (!byDepth.has(z)) byDepth.set(z, [])
+      byDepth.get(z).push(p)
+    }
+  }
   const descending = planes.slice().reverse()
   const rank = (depth) => {
     const z = depthKey(depth)
@@ -26,6 +39,19 @@ export function depthBands(markers) {
   // Camera depth is linear along the spatial segment. After homogeneous
   // division its screen parameter is t*dB / ((1-t)*dA + t*dB).
   function split(a, b, emit) {
+    const dx = b.px - a.px,
+      dy = b.py - a.py
+    const length2 = dx * dx + dy * dy || 1
+    function distance2(x, y) {
+      const t = Math.max(0, Math.min(1, ((x - a.px) * dx + (y - a.py) * dy) / length2))
+      return (a.px + t * dx - x) ** 2 + (a.py + t * dy - y) ** 2
+    }
+    function overlaps(p) {
+      return (
+        distance2(p.px, p.py) <= 14 ** 2 ||
+        distance2(p.label.x, p.label.y) <= (p.width / 2 + 6) ** 2 + (p.height / 2 + 6) ** 2
+      )
+    }
     let start = 0,
       depth = a.depth
     function finish(z, end) {
@@ -38,6 +64,7 @@ export function depthBands(markers) {
     const ascending = from < to
     for (const z of ascending ? planes : descending) {
       if (z <= Math.min(from, to) || z >= Math.max(from, to)) continue
+      if (cull && !byDepth.get(z).some(overlaps)) continue
       const t = (z - a.depth) / (b.depth - a.depth)
       finish(z, fraction(t, a.divisor, b.divisor))
     }

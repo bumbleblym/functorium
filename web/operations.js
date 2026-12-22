@@ -149,7 +149,7 @@ export function setupOperations(update, icon, highlight, openModal) {
   // endpoints only change d. No SVG shadow trees to rebuild on rotation.
   const bands = []
   function paintWires(projected, order) {
-    for (const band of bands) if (band) band.used.clear()
+    for (const band of bands) if (band) band.used = 0
     wires.forEach(({ a, b }, i) => {
       const line = lines[i],
         u = projected.get(a),
@@ -159,7 +159,7 @@ export function setupOperations(update, icon, highlight, openModal) {
       const dx = v.px - u.px,
         dy = v.py - u.py,
         length = Math.hypot(dx, dy)
-      const xy = (t) => [u.px + t * dx, u.py + t * dy].join(',')
+      const xy = (t) => u.px + t * dx + ',' + (u.py + t * dy)
       const depth = (u.depth / u.scale + v.depth / v.scale) / 2
       const present = Math.min(u.opacity, v.opacity)
       const classes = [...line.classes].join(' ')
@@ -167,11 +167,11 @@ export function setupOperations(update, icon, highlight, openModal) {
         if (!bands[index]) {
           const svg = surface()
           svg.style.zIndex = 3 * index + 1
-          bands[index] = { svg, used: new Set(), paths: [] }
+          bands[index] = { svg, used: 0, paths: [] }
         }
         const band = bands[index]
         const part = (band.paths[i] ??= element('path'))
-        band.used.add(i)
+        band.used |= 1 << i
         if (!part.parentNode) {
           part.dataset.wire = i
           band.svg.append(part)
@@ -186,14 +186,18 @@ export function setupOperations(update, icon, highlight, openModal) {
           part.present = present
           part.style.setProperty('--present', present)
         }
-        part.setAttribute('d', 'M' + xy(start) + 'L' + xy(end))
+        const path = 'M' + xy(start) + 'L' + xy(end)
+        if (part.path !== path) {
+          part.path = path
+          part.setAttribute('d', path)
+        }
         if (line.classes.has('rear') || line.layer === 'bridge') part.style.strokeDashoffset = -start * length
         line.parts.push(part)
       })
     })
     bands.forEach(({ paths, used }) =>
       paths.forEach((part, i) => {
-        if (!used.has(i) && part.parentNode) part.remove()
+        if (!(used & (1 << i)) && part.parentNode) part.remove()
       }),
     )
   }
@@ -550,7 +554,10 @@ export function setupOperations(update, icon, highlight, openModal) {
       // edge endpoints and uninterrupted hit paths remain stationary.
       cache.blend = categoricalShare
       cache.markers = markerFrame(cache.projected, system, categoricalShare)
-      cache.order = depthBands(cache.markers)
+      for (const p of cache.markers.values()) {
+        if (p.opacity) p.label = labelPosition(p.px, p.py, w / 2, h / 2, p.width, p.height, prefs.offset)
+      }
+      cache.order = depthBands(cache.markers, nested === 1)
     }
     const { radius, projected, markers, solid, order } = cache
     const chosen = markers.get(point).opacity ? markers.get(point) : markers.get(chart.flip(point, 3))
@@ -574,7 +581,7 @@ export function setupOperations(update, icon, highlight, openModal) {
       }
     }
     for (const p of markers.values()) {
-      const { op, px, py, width, height, depth, opacity, scale } = p
+      const { op, px, py, depth, opacity, scale } = p
       const { button, dot, cutout } = marks.get(op)
       if (!opacity) {
         dot.style.pointerEvents = 'none'
@@ -588,7 +595,7 @@ export function setupOperations(update, icon, highlight, openModal) {
       const counterpart = holding && op === chart.flip(point, 3)
       dot.classList.toggle('counterpart', counterpart)
       button.classList.toggle('counterpart', counterpart)
-      const { x, y } = labelPosition(px, py, w / 2, h / 2, width, height, prefs.offset)
+      const { x, y } = p.label
       const z = depth / (Math.sqrt(3) * scale)
       const named =
         prefs.labels === 'All' ||
@@ -606,11 +613,16 @@ export function setupOperations(update, icon, highlight, openModal) {
         let exposed = 1
         for (const other of markers.values()) {
           if (!other.opacity || other.depth <= depth) continue
-          const distance = Math.hypot(px - other.px, py - other.py)
+          const squared = (px - other.px) ** 2 + (py - other.py) ** 2
+          if (squared >= 36) continue
+          const distance = Math.sqrt(squared)
           const cover = other.opacity * smoothstep(0, 0.1, other.depth - depth)
           exposed = Math.min(exposed, 1 - cover * (1 - smoothstep(2, 6, distance)))
         }
-        dot.dataset.divisor = p.divisor
+        if (dot.divisor !== p.divisor) {
+          dot.divisor = p.divisor
+          dot.dataset.divisor = p.divisor
+        }
         dot.setAttribute('cx', px)
         dot.setAttribute('cy', py)
         p.exposed = exposed

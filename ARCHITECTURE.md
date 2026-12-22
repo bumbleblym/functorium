@@ -197,10 +197,13 @@ A wire can pass through multiple marker planes. For each crossing at
 spatial fraction t, the screen fraction is t d₁ / ((1 − t) d₀ + t d₁),
 where d₀ and d₁ are the camera projection divisors. Each occupied (wire, depth band)
 slot reuses a single SVG path with the original stroke width and dash
-phase. Each interval lies wholly in front of or behind each name.
-Splits depend only on camera geometry and never on text bounds.
+phase. In nested mode, a depth plane can be skipped if the projected wire
+misses conservative discs around every dot and caption on that plane.
+This includes hidden names that can reappear on hover. All potential
+overlaps retain the exact perspective split. No ink is clipped.
 At overlapping hits, invert the same fraction to recover camera depth
-at the pointer. Zero-opacity and omitted strokes have no pointer target
+at the pointer. A fully transparent dot also leaves the nearest-centre search.
+Zero-opacity and omitted strokes have no pointer target
 but retain their keyboard comparison. Direct path styling avoids SVG
 instance shadow trees in Firefox.
 
