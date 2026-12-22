@@ -49,39 +49,41 @@ body:has(#operations:not([hidden])) .brand {font-size:var(--op-lg);font-weight:5
 }
 .spaceToolbar,.opResult {display:flex;align-items:center;justify-content:space-between}
 .spaceToolbar {grid-area:1/1;gap:8px;align-self:start;margin-inline:var(--tool-inset)}
-/* Two permanent hit areas and one fixed caption centre. Spring progress
-   moves only the highlight edges and complementary text apertures. */
+/* The inactive button occupies the icon end of the track. The selected
+   button covers the remaining highlight. Neither changes size per frame. */
 #operations .binary {
-  --target:36px;--pad:2px;--position:0;
+  --target:clamp(21px,50cqi - 27px,30px);--pad:2px;--position:0;
   position:relative;isolation:isolate;display:flex;gap:0;padding:var(--pad);
   border:1px solid var(--border);border-radius:6px;container-type:inline-size;user-select:none
 }
 .binary::before {
-  --travel:var(--narrow,var(--target));--stretch:calc(12px * var(--position) * (1 - var(--position)));
+  --stretch:calc(12px * var(--position) * (1 - var(--position)));
   content:"";position:absolute;inset:var(--pad);z-index:-1;background:var(--tint);
-  clip-path:inset(0 calc(var(--travel) * (1 - var(--position)) - var(--stretch))
-    0 calc(var(--travel) * var(--position) - var(--stretch)) round 4px)
+  clip-path:inset(0 calc(var(--target) * (1 - var(--position)) - var(--stretch))
+    0 calc(var(--target) * var(--position) - var(--stretch)) round 4px)
 }
 #operations .binary button {
-  flex:1 1 0;min-width:0;gap:0;padding:0;border-radius:4px;filter:none;
+  flex:0 0 var(--target);min-width:0;gap:0;padding:0;border-radius:4px;filter:none;
   color:var(--mid);height:34px;background:transparent;outline-offset:-1px
 }
+#operations .binary button[aria-pressed=true] {flex-grow:1}
 #operations .binary button:is([aria-pressed=true],:hover,:focus-visible) {color:var(--accent)}
 .binary .ic,.binary button>span {position:absolute;top:50%;transform:translate(-50%,-50%);pointer-events:none}
 .binary .ic {width:16px;height:16px;stroke-width:1.8;left:calc(var(--pad) + var(--target) / 2)}
 .binary button:last-child .ic {left:calc(100% - var(--pad) - var(--target) / 2)}
+/* Both clips meet at the same track coordinate, even for unequal words. */
 .binary button>span {
   color:var(--accent);left:50%;width:max-content;
-  --cover:clamp(0,calc((var(--position) - .1) * 2.5),1);
-  opacity:clamp(0,calc(10 * (1 - var(--cover))),1);
-  clip-path:inset(0 0 0 calc(100% * var(--cover)))
+  --wipe:calc((var(--position) - .5) * (100cqi - 2 * var(--target)));
+  clip-path:inset(0 0 0 calc(50% + var(--wipe)));
+  opacity:clamp(0,calc(100 * (1 - var(--position))),1)
 }
 .binary button:last-child>span {
-  --cover:clamp(0,calc((.9 - var(--position)) * 2.5),1);
-  clip-path:inset(0 calc(100% * var(--cover)) 0 0)
+  clip-path:inset(0 calc(50% - var(--wipe)) 0 0);
+  opacity:clamp(0,calc(100 * var(--position)),1)
 }
-.binary i {font-style:normal}
-@container(max-width:153px) {.binary i {display:none}}
+/* Reserve both icon ends and enough room for Contravariant with padding. */
+@container(width < calc(60px + 7.5em)) {.binary .suffix {display:none}}
 .spaceToolbar .binary {flex:none}
 #projectionPicker {width:134px}
 #operations .spaceToolbar .binary button {height:36px}
@@ -92,7 +94,7 @@ body:has(#operations:not([hidden])) .brand {font-size:var(--op-lg);font-weight:5
 @container(max-width:332px) {
   .spaceToolbar {gap:3px}
   #projectionPicker {width:114px}
-  #operations .spaceToolbar .binary {--target:31px;font-size:var(--op-xs)}
+  #operations .spaceToolbar .binary {--target:27px;font-size:var(--op-xs)}
   #operations #cameraReset,#operations #viewToggle {width:34px}
 }
 #drawing,#gizmo {touch-action:none;user-select:none;cursor:grab}
@@ -254,7 +256,6 @@ body:has(#operations:not([hidden])) .brand {font-size:var(--op-lg);font-weight:5
 @container(max-width:355px) {
   #selectors {font-size:var(--op-xs);--gap:5px}
   #selectors {--col:66px}
-  #operations .choice {--target:32px}
 }
 #derived {border-top:1px solid var(--border);padding:20px 0 6px}
 #structureName {
@@ -398,7 +399,7 @@ body:has(#operations:not([hidden])) .brand {font-size:var(--op-lg);font-weight:5
   #selectors {--heading:19px;--gap:4px;margin-bottom:4px}
 }
 @media(orientation:landscape) and (max-width:620px) {
-  #operations.compact {--side:272px;--gutter:7px}
+  #operations.compact {--side:272px;--gutter:5px}
 }
 @media(max-height:360px) {
   .compact #selectors {--heading:18px}
@@ -412,7 +413,7 @@ body:has(#operations:not([hidden])) .brand {font-size:var(--op-lg);font-weight:5
   #selectors {--col:58px;--row:38px}
   #selectors {--gap:3px}
   .rowLabel {gap:3px}
-  #operations .choice {--target:25px;--pad:1px;--narrow:22px}
+  #operations .choice {--pad:1px}
 }
 @media (max-width:350px) {
   .top {padding-left:6px;padding-right:6px;gap:1px}

@@ -57,7 +57,7 @@ export function drumTurn(from, target, velocity = 0) {
 function field(system, axis, icon) {
   const { label, choices } = charts[system].axes[axis]
   const buttons = choices.map((choice) => {
-    const text = choice.replace(/variant$/, '<i>variant</i>')
+    const text = choice.replace(/variant$/, '<span class="suffix">variant</span>')
     return `<button data-index="${axis}" data-value="${choice}" aria-label="${choice}" title="${choice}">${icon(choice)}<span>${text}</span></button>`
   })
   return `<td><div class="choice binary" data-dim="${axis}" role="group" aria-label="${label}">${buttons.join('')}</div></td>`

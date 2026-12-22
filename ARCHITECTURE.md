@@ -43,8 +43,10 @@ The graph and comparison views use the graph guide.
 [space.js](web/space.js) gives each vertex four signed coordinates.
 The default Operational chart uses variance for Y and direction for Z.
 The four coordinate switches and projection picker share
-[two fixed hit areas](web/toggles.js). An interruptible, critically damped
-spring moves the highlight and wipes between centred captions. The press
+[a track with fixed icons](web/toggles.js). An interruptible, critically damped
+spring moves the highlight. One cut across the track reveals the incoming
+caption as it conceals the outgoing one. The selected button owns the
+highlight, including the whole caption. The press
 previews a small displacement. Only release inside the original option
 commits a click. Reduced motion snaps to the selected end. Compact fields
 use Co and Contra. The first column of the rotating row selects the chart.

@@ -231,6 +231,28 @@ def check_switches(page):
     page.set_viewport_size({"width": 320, "height": 568})
     page.emulate_media(reduced_motion="no-preference")
     page.locator("#vertices .chosen").wait_for()
+    # Probe the actual clip paths at the join. At every sample each point
+    # belongs to exactly one caption, even with two unequal word lengths.
+    assert page.evaluate("""() => {
+      const g = document.querySelector('#projectionPicker')
+      const labels = [...g.querySelectorAll('button > span')]
+      const box = g.getBoundingClientRect(), x = box.x + box.width/2, y = box.y + box.height/2
+      const old = g.style.getPropertyValue('--position')
+      for (const l of labels) l.style.pointerEvents='auto'
+      try {
+        for (const p of [.4,.5,.6]) {
+          g.style.setProperty('--position',p)
+          for (const d of [-13,-2,2,13]) {
+            const hit = document.elementsFromPoint(x+d,y).filter(el=>labels.includes(el))
+            if (hit.length!==1 || (p===.5 && hit[0]!==labels[Number(d<0)])) return false
+          }
+        }
+        return true
+      } finally {
+        g.style.setProperty('--position',old)
+        for (const l of labels) l.style.removeProperty('pointer-events')
+      }
+    }""")
     for selector in ["#projectionPicker", ".tensors [data-dim='0']", ".current [data-dim='1']"]:
         group = page.locator(selector)
         button = group.locator("button[aria-pressed=false]")
@@ -266,11 +288,28 @@ def check_switches(page):
       for (let i=0;i<90 && position()!==0;i++) {
         await frame()
         if (geometry()!==initial) return false
-        if ([...group.querySelectorAll('span')].every(s=>+getComputedStyle(s).opacity>0)) return false
+        if (![...group.querySelectorAll('span')].some(s=>+getComputedStyle(s).opacity>0)) return false
       }
       return position()===0 && document.querySelector('#operations').dataset.sheet==='collapsed'
     }""")
-    print("Switch press cancellation, stationary icons and interrupted caption wipes passed")
+    page.emulate_media(reduced_motion="reduce")
+    for width, height, short in [(320,568,True),(568,320,True),(1800,900,False)]:
+        page.set_viewport_size(dict(width=width,height=height))
+        variance = page.locator('.current [data-value=Contravariant]')
+        variance.click()
+        suffix = variance.locator('.suffix')
+        assert suffix.is_visible() != short
+        assert suffix.evaluate("s=>getComputedStyle(s).backgroundColor === 'rgba(0, 0, 0, 0)'")
+        for selector in ["#projectionPicker", ".current .choice", ".tensors [data-dim='3']"]:
+            group = page.locator(selector).first
+            selected = group.locator("button[aria-pressed=true]")
+            name = selected.get_attribute('aria-label')
+            label = selected.locator(':scope > span').bounding_box()
+            for fraction in [.03, .5, .97]:
+                page.mouse.click(label["x"]+label["width"]*fraction,label["y"]+label["height"]/2)
+                assert selected.get_attribute('aria-label') == name, (width,name,fraction)
+        assert page.locator('#operations').get_attribute('data-sheet')=='collapsed' or width>1000
+    print("Switch hit areas, responsive captions, cancellation and complementary wipes passed")
 
 
 def check_drum(page):
@@ -431,6 +470,13 @@ def check_coordinates(browser, url):
                           const active = b.getAttribute('aria-pressed')==='true'
                           if (!b.title || b.title !== b.getAttribute('aria-label') || !b.querySelector('svg')) return 'icon '+b.outerHTML
                           if (+getComputedStyle(caption).opacity !== Number(active)) return 'caption '+b.title
+                          const hit = (x,y) => document.elementFromPoint(x,y)?.closest('button')
+                          const label = box(caption), target = box(b), cy = target.y+target.height/2
+                          const icon = box(b.querySelector('svg'))
+                          if (hit(icon.x+icon.width/2,cy)!==b) return 'icon hit '+b.title
+                          if (active && (label.left < target.left+3 || label.right>target.right-3 ||
+                              [label.left+1,label.right-1,target.left+3,target.right-3].some(x=>hit(x,cy)!==b)))
+                            return 'caption hit or padding '+b.title+' '+[label.left-target.left,target.right-label.right]
                           const group = b.parentNode, r = box(group)
                           const [left,right] = [...group.querySelectorAll('svg')].map(box)
                           if (Math.abs(box(caption).x+box(caption).width/2-r.x-r.width/2)>1 ||

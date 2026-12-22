@@ -1,4 +1,4 @@
-// Each switch has two fixed hit areas. Only the highlight and the aperture
+// The two hit areas follow the committed value. The highlight and aperture
 // over the captions move. Keep velocity when a press or a selection reverses.
 export function setupToggles(root, frames, reduced, prefs) {
   const controls = [...root.querySelectorAll('.binary')].map((group) => ({
