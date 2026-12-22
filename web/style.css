@@ -5,9 +5,9 @@
  --code:#101118;--purple:#b19aff;--purple-bg:#302a49;--line:#666b80;--halo:#ab8aff38;
  --violet:#b59aff;--blue:#81b9ff;--amber:#f3bd74;--mint:#65d7bf;--rose:#ed93be;
  --syntax:#c1a1fc;--type:#86c3fd;--fn:#78dacf;--lit:#f7c284;--comment:#8c92aa;
- --shadow:0 10px 42px #0005;--mono:'SFMono-Regular',Consolas,'Liberation Mono',monospace;
+ --shadow:0 10px 42px #0005;--mono:ui-monospace,SFMono-Regular,'SF Mono',Menlo,Consolas,'Liberation Mono',monospace;
  --h:72px;--side:clamp(410px,33.3vw,515px);
- font:16px/1.5 -apple-system,BlinkMacSystemFont,'Inter','Segoe UI',Arial,sans-serif;
+ font:16px/1.5 system-ui,sans-serif;
 }
 :root.light{
  color-scheme:light;--bg:#f6f7fc;--dot:#d9dce7;--top:white;--panel:#fff;--surface:#f5f5fb;--hover:#ececf5;--border:#dcdfe9;--subtle:#e6e8f0;
@@ -32,7 +32,13 @@ a:hover{color:var(--purple)}
 svg{flex-shrink:0;vertical-align:middle}
 svg.ic{width:19px;height:19px;stroke:currentColor;stroke-width:1.7;fill:none;stroke-linecap:round;stroke-linejoin:round}
 p,h1,h2,h3,h4{margin:0}
-code,pre,kbd{font-family:var(--mono);font-variant-ligatures:none}
+code,pre,kbd{font-family:var(--mono)}
+/* Font shorthands reset ligatures. Keep the same fixed cells in labels,
+   measurements and native code, including symbol sequences such as ->. */
+:where(code,pre,kbd,.node,.node small,.picker>button b,#libraryMenu label,#percent,
+  .crumb,.pkg,.tag,.secTitle b,.instance b,.suggestions button,.pick,#mobilePeek span,
+  #focusName,#vertices button,.nameMetrics,.notation code,#structureName,#formula,
+  .routes div,.pairCols .endpoint,#sheetHandle,#viewPanel textarea){font-variant-ligatures:none!important}
 code{font-size:.9em;color:var(--purple);overflow-wrap:anywhere}
 kbd{background:var(--surface);border:1px solid var(--border);border-radius:5px;font-size:.8rem;min-width:22px;text-align:center;padding:1px 4px;color:var(--muted)}
 i{height:21px;width:1px;background:var(--border)}

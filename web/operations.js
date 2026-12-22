@@ -8,7 +8,7 @@ import { setupEdges } from './edges.js'
 import { renderStudy, studyFor } from './study.js'
 import { makeLights } from './light.js'
 import { setupCamera } from './camera.js'
-import { vertexOpacity, edgeClarity, innerContrast, shadeNames, smoothstep } from './labels.js'
+import { vertexOpacity, edgeClarity, innerContrast, shadeNames, smoothstep, textSize } from './labels.js'
 import {
   charts,
   vertices,
@@ -431,7 +431,18 @@ export function setupOperations(update, icon, highlight, openModal) {
   }
 
   let viewport, cache
-  const metrics = document.createElement('canvas').getContext('2d')
+  // Share the label font and shaping with the browser, including hidden
+  // operations. Measure only on resize, font load or a label size change.
+  const ruler = document.createElement('div')
+  ruler.className = 'nameMetrics'
+  ruler.setAttribute('aria-hidden', 'true')
+  const samples = vertices.map((op) => {
+    const span = document.createElement('span')
+    span.textContent = op.className
+    ruler.append(span)
+    return [op, span]
+  })
+  drawing.append(ruler)
   function measure() {
     space.dataset.labels = prefs.labelSize
     $('gizmo').dataset.mode = prefs.compass
@@ -440,9 +451,7 @@ export function setupOperations(update, icon, highlight, openModal) {
       viewport = null
       return
     }
-    const style = getComputedStyle(slots[0].button)
-    metrics.font = style.fontSize + ' ' + style.fontFamily
-    const widths = new Map(vertices.map((op) => [op, metrics.measureText(op.className).width]))
+    const widths = new Map(samples.map(([op, sample]) => [op, textSize(sample).width]))
     viewport = {
       width,
       height,
@@ -455,7 +464,7 @@ export function setupOperations(update, icon, highlight, openModal) {
       sumWidth: Math.ceil(
         Math.max(...vertices.filter((op) => op.codomain.tensor === 'Sum').map((op) => widths.get(op))),
       ),
-      labelHeight: parseFloat(style.lineHeight),
+      labelHeight: textSize(samples[0][1]).height,
     }
   }
   let previousBackdrop

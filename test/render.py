@@ -38,6 +38,120 @@ def set_motion(page, *, reduced):
         query.dispose()
 
 
+def check_appearance(browser, url):
+    page = browser.new_page(color_scheme="light", reduced_motion="reduce")
+    page.add_init_script("""{
+      const observer = new MutationObserver(() => {
+        if (!document.querySelector('link[rel=stylesheet]')) return
+        window.initialLight = document.documentElement.classList.contains('light')
+        observer.disconnect()
+      })
+      observer.observe(document, {childList:true,subtree:true})
+    }""")
+
+    def check(light, override=None, initial=False):
+        page.locator("#vertices .chosen").wait_for()
+        page.wait_for_function("""light => document.documentElement.classList.contains('light') === light
+          && document.querySelector('#space').classList.contains('bright') === light""", arg=light)
+        if initial:
+            assert page.evaluate("initialLight") == light
+        assert page.evaluate("localStorage.getItem('functorium.theme')") == override
+        assert page.evaluate("localStorage.getItem('light')") is None
+
+    page.goto(url)
+    check(True, initial=True)
+    page.emulate_media(color_scheme="dark")
+    check(False)
+    page.locator("#theme").click()
+    check(True, "light")
+    page.reload()
+    check(True, "light", True)
+    page.emulate_media(color_scheme="light")
+    page.emulate_media(color_scheme="dark")
+    check(True, "light")
+    page.locator("#theme").click()
+    check(False)
+    page.emulate_media(color_scheme="light")
+    check(True)
+    page.locator("#theme").click()
+    page.reload()
+    check(False, "dark", True)
+    page.locator("#theme").click()
+    check(True)
+    page.evaluate("localStorage.setItem('light','false')")
+    page.reload()
+    check(True, initial=True)
+    page.emulate_media(color_scheme="dark")
+    check(False)
+    page.evaluate("localStorage.setItem('light','true')")
+    page.reload()
+    check(True, "light", True)
+    page.locator('[data-axis="3"][data-value=Sum]').click()
+    page.locator('#view-background').evaluate("""s=>{
+      s.value='Invert'; s.dispatchEvent(new Event('input',{bubbles:true}))
+    }""")
+    page.wait_for_selector("#space:not(.bright)")
+    page.locator("#theme").click()
+    page.wait_for_selector("#space.bright")
+    page.add_init_script("""Object.defineProperty(window,'localStorage',{
+      get(){throw new DOMException('Blocked','SecurityError')}
+    })""")
+    page.reload()
+    page.locator("#vertices .chosen").wait_for()
+    assert not page.evaluate("initialLight")
+    page.locator("#theme").click()
+    page.wait_for_selector("html.light #space.bright")
+    page.close()
+    print("System appearance, overrides, migration, inversion and blocked storage passed")
+
+
+def check_typography(page):
+    page.locator("#study .signature summary").first.click()
+    selectors = ["#vertices .chosen", "#gizmo button span:last-child",
+                 ".tensors button[aria-pressed=true]>span", "#structureName",
+                 "#meaning", "#study pre", "#equation", "#formulaArrow"]
+    if page.context.browser.browser_type.name == "chromium":
+        session = page.context.new_cdp_session(page)
+        session.send("DOM.enable")
+        session.send("CSS.enable")
+        root = session.send("DOM.getDocument")["root"]["nodeId"]
+        for selector in selectors:
+            node = session.send("DOM.querySelector", {"nodeId": root, "selector": selector})
+            fonts = session.send("CSS.getPlatformFontsForNode", node)["fonts"]
+            print(selector, [(f["postScriptName"], f["glyphCount"]) for f in fonts])
+            assert fonts, selector
+        session.detach()
+    result = page.evaluate("""selectors => {
+      const $=s=>document.querySelector(s), box=e=>e.getBoundingClientRect()
+      for (const [i,s] of selectors.entries()) {
+        const style=getComputedStyle($(s))
+        if ([1,2,4].includes(i)) {
+          if (!style.fontFamily.startsWith('system-ui')) return [s,style.fontFamily]
+        } else if (!style.fontFamily.includes('ui-monospace') || style.fontVariantLigatures!=='none')
+          return [s,style.fontFamily,style.fontVariantLigatures]
+      }
+      const metrics = new Map([...document.querySelectorAll('.nameMetrics span,.compassMetrics span')]
+          .map(e=>[e.textContent,box(e)]))
+      for (const b of document.querySelectorAll('#vertices button:not([hidden]), #gizmo button span:last-child')) {
+        const a=metrics.get(b.textContent), r=box(b)
+        if (Math.abs(a.width-r.width)>.2 || Math.abs(a.height-r.height)>.2)
+          return [b.textContent,a,r]
+      }
+      const arrow=box($('#formulaArrow')), eq=box($('#equation'))
+      const cell=eq.width/21
+      if (Math.abs(arrow.width-cell)>.2 || Math.abs(arrow.left-eq.left-10*cell)>.5)
+        return ['arrow',arrow,eq]
+      for(const s of ['.outer','.inner']){
+        const r=box($('#formulaMotion '+s))
+        if(Math.abs(r.width-9*cell)>.5 ||
+           Math.abs(r.left-eq.left-(s==='.outer'?0:12*cell))>.5) return [s,eq,r]
+      }
+    }""", selectors)
+    assert not result, result
+    page.locator("#study .signature summary").first.click()
+    print("Rendered labels, type families and formula cells passed")
+
+
 def check_wires(page, projection, expected):
     page.locator(f'[data-projection="{projection}"]').click()
     page.mouse.move(1, 1)
@@ -1254,7 +1368,7 @@ def check_coordinates(browser, url):
     print("All 16 operations in both charts, projections and themes at five sizes passed")
 
 
-def run(engine, url):
+def run(engine, url, typography_only=False):
     browser = engine.launch(executable_path=os.getenv(engine.name.upper()))
     print(engine.name, browser.version)
     page = browser.new_page(viewport={"width": 1440, "height": 960}, has_touch=True, reduced_motion="reduce")
@@ -1263,6 +1377,11 @@ def run(engine, url):
     page.goto(url)
     page.locator("#vertices .chosen").wait_for()
     page.evaluate("document.fonts.ready")
+    check_typography(page)
+    if typography_only:
+        browser.close()
+        return
+    check_appearance(browser, url)
     check_wires(page, "cube", 12)
     check_compass(page)
     check_tip_targets(page)
@@ -1289,7 +1408,9 @@ if __name__ == "__main__":
     parser = ArgumentParser(description=__doc__)
     engines = ("firefox", "chromium", "webkit")
     parser.add_argument("engine", nargs="?", choices=engines)
-    selected = parser.parse_args().engine
+    parser.add_argument("--typography", action="store_true")
+    args = parser.parse_args()
+    selected = args.engine
     with site() as url, sync_playwright() as pw:
         for name in ([selected] if selected else engines):
-            run(getattr(pw, name), url)
+            run(getattr(pw, name), url, args.typography)

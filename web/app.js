@@ -489,14 +489,7 @@ function help(){
 }
 $('#key').onclick=$('#guide').onclick=help;
 $('#searchBtn').onclick=()=>search();
-function theme(light){
- document.documentElement.classList.toggle('light',light);
- $('#theme').innerHTML=icon(light?'moon':'sun');
- $('#theme').title='Switch to '+(light?'dark':'light')+' mode';
- try{localStorage.setItem('light',String(light))}catch{}
-}
-$('#theme').onclick=()=>theme(!document.documentElement.classList.contains('light'));
-try{theme(localStorage.getItem('light')==='true')}catch{}
+bindAppearance($('#theme'), icon)
 document.addEventListener('keydown',e=>{
  if(modal.open)return;
  if(e.key==='/'||((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='k')){e.preventDefault();search();return}

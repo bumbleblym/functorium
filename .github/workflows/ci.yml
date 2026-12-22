@@ -37,6 +37,15 @@ jobs:
           nix develop --no-update-lock-file -c npm test
           nix develop --no-update-lock-file -c python3 test/serve.py
           git diff --exit-code -- flake.lock
+      - name: Check actual Chrome typography on Apple Silicon
+        if: runner.os == 'macOS' && runner.arch == 'ARM64'
+        env:
+          CHROMIUM: /Applications/Google Chrome.app/Contents/MacOS/Google Chrome
+        run: |
+          python3 -m venv "$RUNNER_TEMP/typography"
+          source "$RUNNER_TEMP/typography/bin/activate"
+          python -m pip install -r test/requirements.txt
+          python -B test/render.py chromium --typography
       - name: Verify local reload and catalogue reuse
         if: runner.os == 'Linux' && runner.arch == 'X64'
         run: nix develop --no-update-lock-file -c python3 test/dev.py

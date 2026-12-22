@@ -429,6 +429,17 @@ uses Sum, with independent layer emphasis. Material inversion negates
 the base tone's offset from middle grey. Lighting inversion negates
 the signed directional contribution. Ambient has no directional term.
 The viewport background follows the same continuous Sum fraction.
+The inline bootstrap resolves system appearance before the stylesheets load.
+Only explicit light or dark choices are stored under `functorium.theme`.
+Selecting the current system colour clears that choice. The old `light` key
+migrates true to light and false to automatic. With storage blocked, the same
+rules apply in memory. The diagram observes the resolved root class.
+
+Operation names and compass text use cached DOM metrics in the same type
+as their visible labels. The native formula reserves a fixed cell for its
+arrow. The Apple Silicon check runs `test/render.py chromium --typography`
+with installed Chrome and reports the platform fonts that painted each run.
+
 Product starts in the application theme. At Sum, Tint (the default)
 mixes in 5% of the opposite viewport colour in sRGB, Unchanged keeps
 the theme, and Invert blends to the opposite colour. Only the diagram
