@@ -97,10 +97,8 @@ export function setupSheet(prefs, reduced) {
   function cancel() {
     pending = null
   }
-  for (const id of ['drawing', 'gizmo', 'cameraReset']) {
-    for (const event of ['pointerdown', 'wheel', 'keydown', 'dblclick', 'click'])
-      $(id).addEventListener(event, cancel, true)
-  }
+  for (const event of ['pointerdown', 'wheel', 'keydown', 'dblclick', 'click'])
+    $('space').addEventListener(event, cancel, true)
   trigger.onclick = () => {
     if (!panel.hidden) return dismiss()
     cancel()

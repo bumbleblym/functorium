@@ -22,7 +22,7 @@ body:has(#operations:not([hidden])) {
 }
 body:has(#operations:not([hidden])) .top {color:var(--text)}
 body:has(#operations:not([hidden])) .brand {font-size:var(--op-lg);font-weight:500}
-@media(min-width:611px) {
+@media(min-width:781px) {
   body:has(#operations:not([hidden])) nav button {font-size:var(--op-md);font-weight:400}
 }
 #operations {
@@ -100,8 +100,9 @@ body:has(#operations:not([hidden])) .brand {font-size:var(--op-lg);font-weight:5
   #operations .spaceToolbar .binary {--target:27px;font-size:var(--op-xs)}
   #operations #cameraReset,#operations #viewToggle {width:34px}
 }
-#drawing,#gizmo {touch-action:none;user-select:none;cursor:grab}
-#drawing:active,#gizmo:active {cursor:grabbing}
+#space {touch-action:none;user-select:none;cursor:grab}
+#space:active {cursor:grabbing}
+#viewPanel {cursor:auto;user-select:text}
 #drawing {grid-area:2/1;position:relative;isolation:isolate;min-height:0;overflow:hidden}
 #skeleton,#skeleton svg,#vertices {position:absolute;inset:0;width:100%;height:100%;overflow:visible}
 /* Keep the two semantic control groups in a common stacking context. */
@@ -356,25 +357,11 @@ body:has(#operations:not([hidden])) .brand {font-size:var(--op-lg);font-weight:5
 }
 @media(max-width:780px) {
   #space {--tool-inset:10px}
-  .top .brand {gap:6px;font-size:var(--op-lg)}
-  nav {gap:8px}
-}
-@media(max-width:720px) and (min-width:611px) {
-  nav button .ic {display:none}
+  body:has(#operations:not([hidden])) .brand {font-size:var(--op-md)}
 }
 @media(max-width:610px) {
-  .top {row-gap:0}
-  .top nav {gap:3px}
-  .top nav button {width:33.33%;font-size:var(--op-sm)}
   #space {--tool-inset:8px}
   #operations {--gutter:14px}
-}
-@media(max-width:780px) and (max-height:699px) {
-  .top nav button {width:29px;font-size:0}
-  .top nav button svg {display:block}
-  .top .actions {gap:1px}
-  .top .brand {font-size:var(--op-md)}
-  .top .brand img {width:24px}
 }
 /* Reserve one fixed row for the handle. The inspector overlays it
    without changing either the drawing grid or the selector tracks. */
@@ -427,7 +414,6 @@ body:has(#operations:not([hidden])) .brand {font-size:var(--op-lg);font-weight:5
 #sheet #viewGroups details>div {min-height:40px}
 @media(max-height:680px) {
   body:has(#operations:not([hidden])) {--h:48px}
-  body:has(#operations:not([hidden])) .top :is(.brand,.actions) {height:100%}
   #operations {--gutter:10px}
   #space {padding-block:5px;--tool-inset:6px}
   #square {padding-top:1px}

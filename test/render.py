@@ -419,6 +419,61 @@ def check_sheet(page):
     print("Latest selection and camera cancellation passed")
 
 
+def check_stage(page):
+    page.goto(page.url.split("#")[0]+"?stage")
+    set_motion(page, reduced=True)
+    page.locator('#vertices .chosen').wait_for()
+    page.evaluate("document.fonts.ready")
+    header = None
+    for w,h in [(320,568),(568,320),(402,681),(402,699),(402,700),(402,874),
+                (756,352),(874,402),(768,1024),(1024,768),(1920,1080)]:
+        page.set_viewport_size(dict(width=w,height=h))
+        page.evaluate("new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))")
+        info = page.evaluate("""() => {
+          const box = e=>e.getBoundingClientRect()
+          const nav = [...document.querySelectorAll('.top nav button')]
+          const top = box(document.querySelector('.top'))
+          const header = ['.brand','nav','.actions'].map(s=>box(document.querySelector(s)))
+          const stage = box(document.querySelector('#space'))
+          const canvas = box(document.querySelector('#drawing'))
+          const error = message => ({error:message})
+          if (header.some((r,i)=>r.left<(i?header[i-1].right:0) || r.right>innerWidth+.1 ||
+              Math.abs(r.top+r.bottom-top.top-top.bottom)>1.1)) return error('header overlap')
+          if (nav.length!==3 || nav.some(b=>!b.textContent.trim() ||
+              b.scrollWidth>b.clientWidth+1 || (innerWidth<=780 &&
+              (parseFloat(getComputedStyle(b).fontSize)!==0 || box(b.querySelector('svg')).width<18))))
+            return error('navigation')
+          if (Math.abs(canvas.left+canvas.right-stage.left-stage.right)>.1 ||
+              Math.abs(canvas.top+canvas.bottom-stage.top-stage.bottom)>.1 ||
+              document.documentElement.scrollHeight>innerHeight+1) return error('stage')
+          return {header:header.concat(nav.map(box)).map(r=>[r.x,r.y,r.width,r.height]),
+              x:Math.round(stage.left+.57*stage.width),top:stage.top+3,bottom:stage.bottom-5}
+        }""")
+        assert 'error' not in info,(w,h,info)
+        if w==402:
+            if header:
+                assert header==info['header'],(h,header,info)
+            header=info['header']
+        if w not in [320,402,756,1920] or h in [699,700]:
+            continue
+        drawing=page.locator('#drawing')
+        before=drawing.get_attribute('data-pose')
+        radius=drawing.get_attribute('data-radius')
+        for y in [info['top'],info['top']+18,info['bottom']]:
+            x=info['x']
+            page.mouse.move(x,y)
+            page.mouse.down()
+            page.mouse.move(x+25,y,steps=3)
+            page.mouse.up()
+            page.evaluate("new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))")
+            assert drawing.get_attribute('data-pose')!=before,(w,h,x,y)
+            assert drawing.get_attribute('data-radius')==radius
+            page.locator('#cameraReset').click()
+            assert drawing.get_attribute('data-pose')==before
+        assert page.locator('#operations').get_attribute('data-sheet')=='collapsed'
+    print('Compact navigation, stable browser-chrome resizing and full-stage orbit passed')
+
+
 def check_small_controls(page):
     page.goto(page.url.split("#")[0] + "?small")
     page.set_viewport_size(dict(width=568,height=320))
@@ -849,6 +904,7 @@ def run(engine, url):
     check_nested(page)
     check_transparent_layers(page)
     check_sheet(page)
+    check_stage(page)
     check_small_controls(page)
     check_switches(page)
     check_slide(page)

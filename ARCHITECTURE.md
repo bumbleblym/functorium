@@ -333,7 +333,11 @@ animation and export order play no part in its identity.
 
 The viewport grid uses the dynamic viewport height inside safe-area
 insets. Equal clearance above and below the drawing keeps the camera
-origin at the midpoint of the full stage. The compass floats over it.
+origin at the midpoint of the full stage. The entire stage accepts orbit
+gestures, including its margins and the gap between toolbar controls.
+The controls and settings panel keep their native input. Compact navigation
+depends on viewport width so browser chrome can change the height without
+rearranging the header. The compass floats over the stage.
 Its hub, tips and labels accept input without reserving a layout row.
 The top-left projection switch and the chart picker in the first
 coordinate row retain their full accessible names. Both coordinate rows

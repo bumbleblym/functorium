@@ -402,28 +402,34 @@ export function setupCamera(drawing, frames, reduced, prefs, charts) {
       act()
     }
   }
-  // Coalesce continuous input. The keyboard still responds synchronously.
-  for (const surface of [drawing, gizmo]) {
-    surface.onpointerdown = down
-    surface.onpointermove = move
-    surface.onpointercancel = surface.onpointerup = release
-    surface.onkeydown = keydown
-    surface.ondblclick = reset
-    surface.addEventListener('wheel', wheel, { passive: false })
-    surface.addEventListener(
-      'click',
-      (e) => {
-        if (!e.detail) return
-        if (dragged) e.stopPropagation()
-        else if (pressedTip && gizmo.contains(e.target) && !pressedTip.contains(e.target)) {
-          e.stopPropagation()
-          pressedTip.click()
-        }
-        pressedTip = null
-      },
-      true,
-    )
+  // The unoccupied toolbar gap and both margins share the drawing's
+  // orbit surface. Native controls keep their own gestures and scrolling.
+  const control = (e) => e.target.closest('#projectionPicker,#cameraReset,#viewToggle,#viewPanel')
+  space.onpointerdown = (e) => {
+    if (!control(e)) down(e)
   }
+  space.onpointermove = move
+  space.onpointercancel = space.onpointerup = release
+  drawing.onkeydown = gizmo.onkeydown = keydown
+  space.ondblclick = (e) => {
+    if (!control(e)) reset()
+  }
+  space.addEventListener('wheel', (e) => {
+    if (!control(e)) wheel(e)
+  }, { passive: false })
+  space.addEventListener(
+    'click',
+    (e) => {
+      if (!e.detail || control(e)) return
+      if (dragged) e.stopPropagation()
+      else if (pressedTip && gizmo.contains(e.target) && !pressedTip.contains(e.target)) {
+        e.stopPropagation()
+        pressedTip.click()
+      }
+      pressedTip = null
+    },
+    true,
+  )
   window.addEventListener('pointerup', release)
   window.addEventListener('blur', () => touches.clear())
   const observer = new ResizeObserver(measure)
