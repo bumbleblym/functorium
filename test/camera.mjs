@@ -746,6 +746,36 @@ for (const chart of Object.values(charts))
     }
   }
 
+// The phone fit keeps every vertex and its halo inside the drawing
+// (the area between symmetric toolbar strips), even while exchanging
+// chart identities during an eversion or projection transition.
+for (const [width, height] of [[320,259], [375,354], [402,340], [402,533]]) {
+  for (const nested of [0, 0.5, 1]) {
+    const opts = { stacked: true, productWidth: 58, sumWidth: 80, labelHeight: 15, nested }
+    const radius = viewportRadius(width, height, 1, opts)
+    assert.equal(viewportRadius(width, height, 1.25, opts), radius * 1.25)
+    for (const pose of poses) {
+      for (const angle of nested ? [0] : [0, Math.PI/3, Math.PI/2, 2*Math.PI/3, Math.PI]) {
+        const frame = projectSpace(angle, nested, pose)
+        const points = new Map(frame.map(p => [p.op, {
+          ...p, px: width/2 + p.x * radius, py: height/2 + p.y * radius,
+          width: 7.2 * p.op.className.length, height: 15,
+        }]))
+        for (const share of [0, 0.5, 1]) {
+          const markers = markerFrame(points, 'operational', share)
+          placeNames(points, markers, 'operational', share, 9, height, width)
+          for (const p of markers.values()) {
+            if (!p.opacity) continue
+            assert(Math.min(p.px, width-p.px, p.py, height-p.py) >= 5)
+            assert(Math.min(p.label.x, width-p.label.x) >= p.width/2 + 2)
+            assert(Math.min(p.label.y, height-p.label.y) >= p.height/2 + 2)
+          }
+        }
+      }
+    }
+  }
+}
+
 // Sum names only constrain the inner sphere in the nested projection.
 for (const perspective of [0, 12, 30]) {
   const opts = { productWidth: 65, sumWidth: 95, labelHeight: 15, gap: 9, perspective, nested: 1 }

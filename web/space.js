@@ -1,5 +1,5 @@
 import { defaults } from './preferences.js'
-import { incidentOffset, fitAnchor } from './labels.js'
+import { incidentOffset, fitAnchor, smoothstep } from './labels.js'
 import comparisons from './comparisons.json' with { type: 'json' }
 import { resetPose, rotate, axisVector, spatial, lens, projectCamera } from './camera.js'
 import operations from './operations.json' with { type: 'json' }
@@ -102,6 +102,8 @@ export function viewportRadius(
   height,
   zoom,
   {
+    stacked = false,
+    vertexRadius = defaults.radius,
     labelWidth = 94,
     productWidth = labelWidth,
     sumWidth = labelWidth,
@@ -116,10 +118,18 @@ export function viewportRadius(
   // Both full depth d and horizontal depth (average of d and its
   // reflection across the horizontal plane) are bounded by (R+d)/2.
   // Every lens blend therefore fits the same R/sqrt(1-kR) envelope.
+  // The drawing already excludes a toolbar-height strip at each end.
+  // On narrow stacked layouts, let fitAnchor use more of each name
+  // inside the sphere. Keep more clearance when few names fit across
+  // the stage or the outer sphere has no eversion allowance (Nested).
+  const compact = stacked ? (1 - smoothstep(440, 620, width)) * (1 - 0.75 * nested) : 0
+  const vertical = labelHeight / 2 + gap + 3
+  const marker = Math.max(6, 1.6 * vertexRadius + 1)
+  const roomY = height / 2 - vertical + compact * (vertical - marker)
   const fit = (radius, text) => {
-    // Reserve the centre-to-boundary extent. The anchor can spend
-    // the other half of the text box on the inside of the sphere.
-    const room = Math.min(width / 2 - 0.53 * text, height / 2 - labelHeight / 2) - gap - 3
+    const reclaim = compact * 0.4 * smoothstep(3, 5.5, width / text)
+    const roomX = width / 2 - (0.53 - reclaim) * text - gap - 3
+    const room = Math.min(roomX, roomY)
     return (Math.max(1, room) * Math.sqrt(3 * (1 - lens(perspective) * radius))) / radius
   }
   const outer = boundingRadius(strength * (1 - nested))

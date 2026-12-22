@@ -184,7 +184,7 @@ def check_compass(page):
     """Sweep both charts through signed axis stops and complete turns."""
     for w,h,size in [(1440,900,60), (1440,900,135), (1920,1200,100), (402,874,100), (402,874,135), (874,402,100),
                      (402,681,60), (402,681,100), (402,681,135), (320,568,100), (375,667,100),
-                     (568,320,135), (568,320,60), (844,390,100), (1440,1032,100),
+                     (568,320,135), (568,320,60), (756,352,100), (844,390,100), (1440,1032,100),
                      (1920,1477,135),(2560,1440,100),(2560,720,60),(900,900,100),(1024,1024,135)]:
         page.set_viewport_size(dict(width=w,height=h))
         page.evaluate("new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))")
@@ -221,11 +221,13 @@ def check_compass(page):
               }
             }
           }
-          if (reference && size===100) {
+          const target = {'402x681':227,'402x874':242,'375x667':215,'320x568':161,
+                          '756x352':118,'900x900':311}[innerWidth+'x'+innerHeight]
+          if (target && size===100) {
             const xs = [...drawing.querySelectorAll('circle[data-point]')]
               .filter(dot=>+dot.style.opacity>0).map(dot=>+dot.getAttribute('cx'))
             const span = Math.max(...xs) - Math.min(...xs)
-            if (Math.abs(span-202)>6) return ['home width',span]
+            if (Math.abs(span-target)>5) return ['home width',span,target]
           }
           const arm = (b) => {
             const r = box(b.firstElementChild)
@@ -265,6 +267,12 @@ def check_compass(page):
               if (spelling().join()!==actual) throw Error('legend changed during rotation')
               if (drawing.dataset.radius!==radius && $('[data-projection=cube]').ariaPressed==='true')
                 throw Error('scale changed')
+              for (const d of drawing.querySelectorAll('circle[data-point]')) {
+                if (+d.style.opacity===0) continue
+                const x=d.cx.baseVal.value, y=d.cy.baseVal.value
+                if (Math.min(x,y,canvas.width-x,canvas.height-y)<d.r.baseVal.value)
+                  throw Error('clipped dot '+d.dataset.point)
+              }
               for (const b of drawing.querySelectorAll('#vertices button:not([hidden])')) {
                 const r = box(b)
                 if (Math.min(r.left-canvas.left,canvas.right-r.right,r.top-canvas.top,canvas.bottom-r.bottom)<1)

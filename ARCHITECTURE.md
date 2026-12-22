@@ -106,10 +106,15 @@ is at most (R + d)/2. Reflecting the point across the horizontal plane
 gives depth at most R, and averaging the two depths removes the vertical
 component. Full depth d obeys the same bound, hence so does every blend.
 Maximizing √(R² − d²)/(1 − k(R + d)/2) gives R/√(1 − kR).
-The viewport reserves 53% of the longest text width and half the line
-height, plus the gap and halo. A quadratic shoulder smoothly shifts
-individual anchors inward near the boundary. In nested
-mode each layer uses its own longest measured name and sphere radius.
+The sidebar fit reserves 53% of the longest text width and half the line
+height, plus the gap and halo. On narrow stacked layouts, more of the
+name may sit inside the projected sphere. The horizontal allowance
+depends on how many measured names fit across the stage. The drawing
+already excludes a toolbar strip at each end, so its vertical allowance
+can shrink to the marker clearance. A quadratic shoulder smoothly
+shifts individual anchors inward near the boundary. Nested mode reclaims
+less space because its outer cube needs no eversion allowance.
+Each layer uses its own longest measured name and sphere radius.
 The tighter limit determines one scale. Selection, rotation and sheet
 state are absent from the fit cache key.
 

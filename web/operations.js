@@ -516,6 +516,7 @@ export function setupOperations(update, icon, highlight, openModal) {
       width,
       height,
       widths,
+      stacked: $('operations').classList.contains('stacked'),
       left,
       top,
       productWidth: Math.ceil(
@@ -593,6 +594,7 @@ export function setupOperations(update, icon, highlight, openModal) {
       nested,
       innerRatio: prefs.inner / 100,
       gap: prefs.offset,
+      vertexRadius: prefs.radius,
     }
     const active =
       nested === 1
