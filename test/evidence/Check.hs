@@ -10,7 +10,7 @@ import Data.Void (Void)
 import qualified Functorium as C
 import Functorium.Evidence
 import Functorium.Normal (normalise)
-import Functorium.Operations (Operation (..), Orientation (..), Side (..), operationTerm)
+import Functorium.Operations (Operation (..), Orientation (..), Side (..), binaryOperations, operationTerm, unitTerm)
 import qualified Functorium.Term as T
 import Language.Haskell.TH
 
@@ -24,9 +24,12 @@ checkProvisions = do
   -- Each change isolates one mismatch while leaving a real witness in scope.
   let pair = operationTerm (Operation (Side Id T.Product) (Side Id T.Product))
       choice = operationTerm (Operation (Side Id T.Sum) (Side Id T.Product))
+      zero = unitTerm (Operation (Side Id T.Sum) (Side Id T.Product))
       consumer = operationTerm (Operation (Side Dual T.Product) (Side Id T.Product))
       wrong cls t w = Provision cls t (WitnessName (Text.pack w))
-  forM_ [ wrong C.KeyZip pair "zip'Zip"
+  forM_ [ wrong C.KeyZip pair "Data.Zip.zip"
+        , wrong C.Zip choice "Data.Zip.zip"
+        , wrong C.Applicative zero "Control.Applicative.pure"
         , wrong C.Apply choice "zip'Apply"
         , wrong C.Apply consumer "zip'Apply"
         , wrong C.Apply pair "missingWitness" ] $ \bad -> do
@@ -41,15 +44,24 @@ check (Provision cls expected (WitnessName label)) = do
   let witness = Text.unpack label
       reject msg = fail (witness ++ " (" ++ show cls ++ "): " ++ msg)
   here <- loc_module <$> location
-  found <- lookupValueName witness
-  name <- case found of
-    Just n | nameModule n == Just here -> pure n
-    _ -> reject "missing local definition"
-  VarI _ ty _ <- reify name
-  actual <- signature cls ty
+  owner <- className cls
+  name <- lookupValueName witness >>= maybe (reject "missing witness") pure
+  info <- reify name
+  (ty,unit) <- case info of
+    ClassOpI _ t c | c == owner -> pure (t, innerUnit expected)
+                   | otherwise -> reject ("method belongs to " ++ show c)
+    VarI _ t _ | nameModule name == Just here -> pure (t, Nothing)
+    _ -> reject "expected a class method or a local definition"
+  v <- variance cls
+  actual <- signature owner v unit ty
   unless (T.kindOf [] actual == Right T.Type && T.kindOf [] expected == Right T.Type &&
           normalise actual == normalise expected) $
     reject ("expected " ++ Text.unpack (T.renderTerm expected) ++ ", got " ++ pprint ty)
+
+-- Instantiate a declared unit method at the unit inside f. The exact
+-- closed term determines the cell before we compare normal forms.
+innerUnit :: T.Term -> Maybe T.Tensor
+innerUnit t = lookup t [(unitTerm op,x) | op@(Operation (Side _ x) _) <- binaryOperations]
 
 -- Resolve the public module's export. Re-exports may have a different
 -- defining module, and two distinct classes in the catalogue are named Zip.
@@ -73,28 +85,37 @@ variance cls = case (has C.Functor cls, has C.Contravariant cls) of
   where
     has target c = target == c || any (has target) (C.superclasses C.catalogue c)
 
-signature :: C.ClassId -> Type -> Q T.Term
-signature cls ty = do
-  expected <- className cls
-  v <- variance cls
+signature :: Name -> T.Variance -> Maybe T.Tensor -> Type -> Q T.Term
+signature expected v unit ty =
   case ty of
     ForallT bs [constraint] body
-      | Just (actual,f) <- provider constraint, actual == expected -> do
+      | Just (actual,f,indices) <- provider constraint, actual == expected -> do
           -- Keep GHC's variable identities even if printed names coincide.
-          let names = zip (map binderName bs) (map T.singletonName ['a'..])
+          let (locals,result) = methodBinders body
+              vars = map binderName bs ++ locals
+              -- Only the method's own element variable can be specialised.
+              inst = case (unit, filter (`notElem` (f:indices)) vars) of
+                (Just x,[a]) -> [(a,T.Former (T.Unit x))]
+                _ -> []
+              names = zip [n | n <- vars, n `notElem` map fst inst] (map T.singletonName ['a'..])
+              heads = inst ++ [(n,T.Var x) | (n,x) <- names]
               kind n = if n == f then T.Arrow v T.Type T.Type else T.Type
-          T.Quant T.Universal [T.Binder x (kind n) | (n,x) <- names] <$> term names body
+          T.Quant T.Universal [T.Binder x (kind n) | (n,x) <- names] <$> term heads result
     _ -> fail ("expected a single " ++ show expected ++ " constraint, got " ++ pprint ty)
   where
+    -- ClassOpI can quantify method variables after the class constraint.
+    methodBinders (ForallT bs [] t) =
+      let (ns,body) = methodBinders t in (map binderName bs ++ ns,body)
+    methodBinders t = ([],t)
     binderName (PlainTV n _) = n
     binderName (KindedTV n _ _) = n
-    provider (AppT (ConT c) (VarT f)) = Just (c,f)
+    provider (AppT (ConT c) (VarT f)) = Just (c,f,[])
     -- For indexed classes the index is determined by f and absent from
     -- the body. Normalisation removes its vacuous quantifier.
-    provider (AppT (AppT (ConT c) (VarT _)) (VarT f)) = Just (c,f)
+    provider (AppT (AppT (ConT c) (VarT i)) (VarT f)) = Just (c,f,[i])
     provider _ = Nothing
 
-term :: [(Name,T.Name)] -> Type -> Q T.Term
+term :: [(Name,T.Head)] -> Type -> Q T.Term
 term names = go
   where
     go (VarT n) = variable n []
@@ -108,5 +129,5 @@ term names = go
     go (ParensT t) = go t
     go t = fail ("unsupported witness type " ++ pprint t)
     variable n args = case lookup n names of
-      Just x -> pure (T.App (T.Var x) args)
+      Just h -> pure (T.App h args)
       Nothing -> fail ("unbound witness variable " ++ show n)

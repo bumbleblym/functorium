@@ -9,7 +9,7 @@ observe the failure, then run the affected integration paths.
 | Question | Start with |
 | --- | --- |
 | Does a declaration, law, constraint or codec agree with its source? | Check the pinned Haddock and add a typed example to [Cabal tests](test/Main.hs). |
-| Does a class supply a cube operation or unit? | Run `cabal test evidence`. [Reify its witness](test/evidence/Check.hs) and check the qualified class and normalised type independently. |
+| Does a class supply a cube operation or unit? | Run `cabal test evidence`. [Reify its witness](test/evidence/Check.hs) and check the declaring class, constraint and normalised type independently. |
 | Are routes, projections, relationships and geometry consistent? | Exercise the pure modules through [Node checks](check.mjs). |
 | Can a user complete a journey across views? | Exercise real controls through [Chrome](test/browser.py) and its [page harness](test/browser.html). |
 | Do layout, paint, keyboard, touch and motion work across engines? | Add an isolated group or case to [Playwright](test/render.py). |

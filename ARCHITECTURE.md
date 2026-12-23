@@ -23,9 +23,11 @@ in [References](REFERENCES.md), outside the exported catalogue.
 | `comparisons.json` | [Edges](src/Functorium/Edges.hs) enumerates differences. [Interactions](src/Functorium/Interactions.hs) attaches evidence to groups of operations independently of adjacency. |
 
 [Evidence](src/Functorium/Evidence.hs) records a class, the exact closed
-term it supplies and a named Haskell witness. Include the class’s own
-constructions and canonical maps from variance. Inheritance alone adds
-no entry. Normal forms compare witness types across presentations, but
+term it supplies and a named Haskell witness. A declared witness names
+the class method itself. For a unit, instantiate its element type at the
+inner tensor’s unit. Derived witnesses name local definitions, including
+the canonical maps from variance. Inheritance alone adds no entry.
+Normal forms compare witness types across presentations, but
 cannot identify cells since distinct counits can both normalise to `()`.
 Witnesses establish availability independently at each arity. Coherence
 requires separate laws.
