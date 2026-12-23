@@ -43,6 +43,26 @@ checkVariance = do
     meet T.Covariant T.Contravariant == [T.Invariant] &&
     join T.Covariant T.Contravariant == [T.Phantom]
 
+checkSubkind :: IO ()
+checkSubkind = do
+  let unary v = T.Arrow v Type Type
+      co = unary T.Covariant
+      takes k = T.Arrow T.Covariant k Type
+      returns k = T.Arrow T.Covariant Type k
+      vs = [minBound .. maxBound]
+  check "units are types and tensors are covariant in both arguments" $
+    and [formerKind (Unit t) == Type && formerKind (Tensor t) == returns co
+        | t <- [Product,Sum]]
+  check "functions are contravariant in the input and covariant in the result" $
+    formerKind Fun == T.Arrow T.Contravariant Type co
+  check "Type and constructors are incomparable" $
+    subkind Type Type && not (subkind co Type || subkind Type co)
+  check "subkinding reverses the domain and preserves the result and variance" $
+    and [subkind (unary v) (unary w) == subsumes v w &&
+         subkind (takes (unary v)) (takes (unary w)) == subsumes w v &&
+         subkind (returns (unary v)) (returns (unary w)) == subsumes v w
+        | v <- vs, w <- vs]
+
 checkBinders :: IO ()
 checkBinders = forM_ binaryOperations $ \op -> do
   let Operation (Side c _) (Side d _) = op
@@ -188,6 +208,7 @@ checkNormal = do
 main :: IO ()
 main = do
   checkVariance
+  checkSubkind
   checkBinders
   checkApplications
   checkNormalSoundness

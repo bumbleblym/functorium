@@ -3,8 +3,8 @@
 -- | The syntax of operation signatures, independent of any coordinate chart.
 module Functorium.Term
   ( Name, mkName, singletonName, nameText
-  , Variance (..), subsumes, Kind (..), Binder (..)
-  , Tensor (..), Former (..), Head (..), Term (..)
+  , Variance (..), subsumes, Kind (..), subkind, Binder (..)
+  , Tensor (..), Former (..), formerKind, Head (..), Term (..)
   , unit, tensor, fun, renderTerm
   ) where
 
@@ -38,10 +38,23 @@ subsumes available required = available == required
 data Kind = Type | Arrow Variance Kind Kind deriving (Eq, Ord, Show)
 data Binder = Binder Name Kind deriving (Eq, Ord, Show)
 
+-- | An available constructor must accept every required input and
+-- provide at least the required result and mapping capabilities.
+subkind :: Kind -> Kind -> Bool
+subkind Type Type = True
+subkind (Arrow v a b) (Arrow w c d) =
+  subsumes v w && subkind c a && subkind b d
+subkind _ _ = False
+
 data Tensor = Product | Sum deriving (Eq, Ord, Show, Enum, Bounded)
 data Former = Unit Tensor | Tensor Tensor | Fun deriving (Eq, Ord, Show)
 data Head = Bound Name | Former Former deriving (Eq, Ord, Show)
 data Term = App Head [Term] deriving (Eq, Ord, Show)
+
+formerKind :: Former -> Kind
+formerKind (Unit _) = Type
+formerKind (Tensor _) = Arrow Covariant Type (Arrow Covariant Type Type)
+formerKind Fun = Arrow Contravariant Type (Arrow Covariant Type Type)
 
 unit :: Tensor -> Term
 unit t = App (Former (Unit t)) []
