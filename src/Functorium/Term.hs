@@ -5,9 +5,12 @@ module Functorium.Term
   ( Name, mkName, singletonName, nameText
   , Variance (..), subsumes, Kind (..), subkind, Binder (..)
   , Tensor (..), Former (..), formerKind, Head (..), Term (..)
+  , KindError (..), kindOf
   , unit, tensor, fun, renderTerm
   ) where
 
+import Control.Monad (foldM)
+import qualified Data.Map.Strict as Map
 import Data.Text (Text)
 import qualified Data.Text as T
 
@@ -55,6 +58,37 @@ formerKind :: Former -> Kind
 formerKind (Unit _) = Type
 formerKind (Tensor _) = Arrow Covariant Type (Arrow Covariant Type Type)
 formerKind Fun = Arrow Contravariant Type (Arrow Covariant Type Type)
+
+data KindError
+  = DuplicateBinder Name
+  | UnboundName Name
+  | TooManyArguments Term
+  | KindMismatch Term Kind Kind  -- ^ Argument, expected kind, actual kind.
+  deriving (Eq, Ord, Show)
+
+-- | Check a term in a single scope. A partial application retains the
+-- kind of the remaining arguments.
+kindOf :: [Binder] -> Term -> Either KindError Kind
+kindOf binders term = do
+  scope <- foldM bind Map.empty binders
+  infer scope term
+  where
+    bind scope (Binder n k)
+      | Map.member n scope = Left (DuplicateBinder n)
+      | otherwise = Right (Map.insert n k scope)
+
+    infer scope app@(App h args) = do
+      k <- case h of
+        Former f -> Right (formerKind f)
+        Bound n -> maybe (Left (UnboundName n)) Right (Map.lookup n scope)
+      foldM apply k args
+      where
+        apply Type _ = Left (TooManyArguments app)
+        apply (Arrow _ expected result) arg = do
+          actual <- infer scope arg
+          if subkind actual expected
+            then Right result
+            else Left (KindMismatch arg expected actual)
 
 unit :: Tensor -> Term
 unit t = App (Former (Unit t)) []

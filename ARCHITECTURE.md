@@ -24,13 +24,15 @@ and can take zero or more arguments. Only fully applied built-in formers
 have structural rules. For `App (Former Fun) [input, output]`, reversal
 swaps only the outer endpoints. Rendering follows Haskell precedence.
 
-Binders assign kinds to names. Each kind arrow records the variance of
-its argument. `subsumes available required` compares mapping capabilities.
-Phantom supports both directions. Either direction suffices for invariant
-mapping when given both maps. An available constructor can replace a
-required one if it accepts at least the same inputs and provides at least
-the required result and mapping capabilities. Subkinding therefore
-reverses the comparison only for the input kind.
+Binders assign kinds to distinct names in one scope. Each argument
+consumes one kind arrow and leaves its result kind. Partial applications
+can therefore serve as constructors. Complete signatures have kind `Type`.
+
+Each kind arrow records its argument's variance. `subsumes available required`
+compares mapping capabilities. Phantom supports both directions. Either
+direction suffices for invariant mapping when given both maps. Subkinding
+requires at least the promised capabilities and result, and reverses the
+comparison for inputs so the constructor accepts every required argument.
 
 [Normal](src/Functorium/Normal.hs) derives comparison keys from terms
 under total, extensional equality. Each key is a sorted product of

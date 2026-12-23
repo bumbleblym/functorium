@@ -74,6 +74,10 @@ checkBinders = forM_ binaryOperations $ \op -> do
     toVariance v == (if c == d then T.Covariant else T.Contravariant)
   check ("both signatures bind f at the coordinate variance for " ++ show op) $
     functor op == f && unitBinders op == [f] && operationBinders op == [f,a,b]
+  check ("binary signature has kind Type for " ++ show op) $
+    kindOf (operationBinders op) (operationTerm op) == Right Type
+  check ("unit signature has kind Type for " ++ show op) $
+    kindOf (unitBinders op) (unitTerm op) == Right Type
 
 bound :: Char -> Head
 bound = Bound . singletonName
@@ -84,6 +88,33 @@ bTerm = App (bound 'b') []
 
 fTerm :: Term -> Term
 fTerm x = App (bound 'f') [x]
+
+checkKindOf :: IO ()
+checkKindOf = do
+  let a = singletonName 'a'
+      f = singletonName 'f'
+      one = unit Product
+      unary v = T.Arrow v Type Type
+      co = unary T.Covariant
+      partial = App (Former Fun) [one]
+      extra = App (Former Fun) [one,one,one]
+      accepts v = kindOf [Binder f (T.Arrow T.Covariant (unary v) Type)] . fTerm
+  check "a binder supplies the kind of a bare name" $
+    kindOf [Binder f co] (App (Bound f) []) == Right co
+  check "one scope cannot bind the same name twice" $
+    kindOf [Binder a Type, Binder a co] aTerm == Left (DuplicateBinder a)
+  check "a nested argument must be in scope" $
+    kindOf [Binder f co] (fTerm aTerm) == Left (UnboundName a)
+  check "each argument consumes one kind arrow" $
+    kindOf [] (App (Former Fun) []) == Right (formerKind Fun) &&
+    kindOf [] partial == Right co &&
+    kindOf [] (fun one one) == Right Type &&
+    kindOf [] extra == Left (TooManyArguments extra)
+  check "an unapplied constructor cannot stand for a type" $
+    kindOf [] (fun one partial) == Left (KindMismatch partial Type co)
+  check "a covariant partial application supports invariant but not contravariant mapping" $
+    accepts T.Invariant partial == Right Type &&
+    accepts T.Contravariant partial == Left (KindMismatch partial (unary T.Contravariant) co)
 
 -- Leaves have depth zero. Each composite occurs once, at its outer constructor.
 termsUpTo :: Int -> [Term]
@@ -210,6 +241,7 @@ main = do
   checkVariance
   checkSubkind
   checkBinders
+  checkKindOf
   checkApplications
   checkNormalSoundness
   checkNormal
