@@ -1,15 +1,16 @@
 -- | Normal forms for types of total functions. Keep the original 'Term'
 -- for presentation and for comparisons that depend on argument order.
 module Functorium.Normal
-  ( Normal (..), Power (..), Atom (..), normalise
+  ( Normal (..), Power (..), Atom (..), normalise, matches
   ) where
 
 import Control.Monad (guard)
 import Data.Either (partitionEithers)
-import Data.Foldable (asum)
 import qualified Data.IntSet as IntSet
 import Data.List (delete, elemIndex, isSubsequenceOf, nub, partition, sort)
-import Data.Maybe (fromMaybe)
+import Data.Maybe (fromMaybe, maybeToList)
+import Data.Set (Set)
+import qualified Data.Set as Set
 import Functorium.Term
 
 -- | A sorted product with multiplicities. The empty product is ().
@@ -159,6 +160,10 @@ renamePower indices (Power input output) = Power (go input) (result output)
 quantify :: [Kind] -> Normal -> Normal
 quantify ks (Normal ps) = productOf (map (bind ks) ps)
 
+-- Retain the whole representing object until a case split is chosen.
+arrow :: Normal -> Normal -> Normal
+arrow (Normal xs) (Normal ys) = productOf (map (addInputs xs) ys)
+
 function :: Normal -> Normal -> Normal
 function (Normal []) y = y
 function x (Normal ys) = productOf [addInputs xs y | y <- ys, xs <- inputs]
@@ -168,7 +173,7 @@ rebuild :: (Int -> [Normal] -> Normal) -> ([Kind] -> Normal -> Normal) -> Normal
 rebuild local scope = go
   where
     go (Normal ps) = productOf (concatMap factor ps)
-    factor (Power u a) = let Normal qs = function (go u) (result a) in qs
+    factor (Power u a) = let Normal qs = arrow (go u) (result a) in qs
     result (ALocal i xs) = local i (map go xs)
     result (AApp h xs) = atom (AApp h (map go xs))
     result (ASum xs) = sumOf (concatMap (summands . go) xs)
@@ -253,13 +258,13 @@ expose env i v args (Power (Normal ps) a) = do
 collect :: (a -> Maybe b) -> [a] -> ([b],[a])
 collect f xs = partitionEithers [maybe (Right x) Left (f x) | x <- xs]
 
--- Prefer a direct contraction to exposing new binders. The other inputs
--- are part of the functor and must pass the same variance check.
-contract :: [Kind] -> [Kind] -> Power -> Maybe Normal
-contract env ks (Power (Normal inputs) output) = asum
-  [ eliminate expand i v
-  | expand <- [False,True], (i,Type) <- zip [0..] (reverse ks)
-  , v <- [Covariant,Contravariant] ]
+-- Each binder, direction and simultaneous co-Yoneda exposure is a
+-- separate choice. Check the variance of the entire remaining arrow.
+contract :: [Kind] -> [Kind] -> Power -> [Normal]
+contract env ks (Power (Normal inputs) output) =
+  [ next | (i,Type) <- zip [0..] (reverse ks)
+         , v <- [Covariant,Contravariant], expand <- [False,True]
+         , next <- maybeToList (eliminate expand i v) ]
   where
     scope = reverse ks ++ env
     eliminate expand i v = do
@@ -271,22 +276,44 @@ contract env ks (Power (Normal inputs) output) = asum
                   else productOf [p | Normal ps <- objects, p <- ps]
       pure (quantify (ks ++ replicate n Type) (substitute (i+n) value (Normal [body])))
 
-yoneda :: [Kind] -> Normal -> Normal
-yoneda env = rebuild (\i xs -> atom (ALocal i xs)) scope
-  where
-    -- Preserve a factored representing object before splitting arrow
-    -- inputs into cases. A split or an inner reduction can expose more.
-    scope ks (Normal [p]) | Just n <- contract env ks p = yoneda env n
-    scope ks body = productOf (concatMap reduce ps)
-      where Normal ps = quantify ks (yoneda (reverse ks ++ env) body)
-    reduce p = case uncurry (contract env) (open p) of
-      Just n -> let Normal ps = yoneda env n in ps
-      Nothing -> [p]
+-- Change one occurrence, keeping the others in their original positions.
+replaceOne :: (a -> [a]) -> [a] -> [[a]]
+replaceOne _ [] = []
+replaceOne f (x:xs) = [y:xs | y <- f x] ++ map (x:) (replaceOne f xs)
 
--- | Apply the structural laws only to saturated formers. Other heads
--- preserve isomorphisms in their arguments without distributing over them.
-normalise :: Term -> Normal
-normalise = yoneda [] . normaliseIn []
+-- A step is local. In particular, an outer contraction can erase or copy
+-- an inner redex. Reducing all children first would lose those paths.
+steps :: [Kind] -> Normal -> [Normal]
+steps env (Normal ps) =
+  [productOf (qs ++ delete p ps) | p <- nub ps, Normal qs <- factor p]
+  where
+    go = steps env
+    factor (Power u a) =
+      [arrow u' (atom a) | u' <- go u] ++ [arrow u b | b <- result a] ++
+      [function u (atom a) | let Normal xs = u, any isSum xs]
+    isSum (Power (Normal []) (ASum _)) = True
+    isSum _ = False
+    result (ALocal i xs) = map (atom . ALocal i) (replaceOne go xs)
+    result (AApp h xs) = map (atom . AApp h) (replaceOne go xs)
+    result (ASum xs) = map (sumOf . concatMap summands) (replaceOne go xs)
+    result (AQuant Universal ks body@(Normal ps')) =
+      concatMap (contract env ks) ps' ++ map (quantify ks) (steps (reverse ks ++ env) body)
+
+-- | Visit a state once even if different reduction orders reach it.
+-- Only irreducible forms belong to the key.
+normalise :: Term -> Set Normal
+normalise term = search Set.empty (Set.singleton (normaliseIn [] term)) Set.empty
+  where
+    search seen pending forms = case Set.minView pending of
+      Nothing -> forms
+      Just (n,rest) ->
+        let next = Set.delete n (Set.fromList (steps [] n))
+            leaves = if Set.null next then Set.insert n forms else forms
+        in search (Set.insert n seen) (Set.union rest (next Set.\\ seen)) leaves
+
+-- | A common reduct witnesses an isomorphism. Overlap need not be transitive.
+matches :: Term -> Term -> Bool
+matches a b = not (Set.disjoint (normalise a) (normalise b))
 
 -- Resolve bound names before sorting factors so renaming cannot affect order.
 normaliseIn :: [Name] -> Term -> Normal
@@ -302,6 +329,5 @@ normaliseIn env (App h args) = apply h (map (normaliseIn env) args)
     apply (Former (Unit Sum)) [] = sumOf []
     apply (Former (Tensor Product)) [Normal xs,Normal ys] = productOf (xs ++ ys)
     apply (Former (Tensor Sum)) [x,y] = sumOf (summands x ++ summands y)
-    -- Uncurry now, but postpone splitting sum inputs until rebuild.
-    apply (Former Fun) [Normal xs, Normal ys] = productOf (map (addInputs xs) ys)
+    apply (Former Fun) [x,y] = arrow x y
     apply head' xs = atom (AApp head' xs)

@@ -1,6 +1,6 @@
 {-# LANGUAGE TemplateHaskell #-}
 
-module Methods (Method, methodIndex, className, ancestors, signature) where
+module Methods (Method, methodIndex, indexMethods, methodsAt, className, ancestors, signature) where
 
 import Control.Monad (forM, unless)
 import Data.List (nub)
@@ -28,8 +28,15 @@ methodIndex = do
       ClassOpI method ty parent <- reify name
       unless (parent == owner) (fail ("unexpected owner of " ++ show name))
       t <- signature cls owner ty
-      pure (normalise t, Set.singleton (cls,method))
-  pure (Map.fromListWith Set.union (concat entries))
+      pure (t,(cls,method))
+  pure (indexMethods (concat entries))
+
+indexMethods :: [(T.Term,Method)] -> Map Normal (Set Method)
+indexMethods entries = Map.fromListWith Set.union
+  [(form,Set.singleton method) | (t,method) <- entries, form <- Set.toList (normalise t)]
+
+methodsAt :: Map Normal (Set Method) -> T.Term -> Set Method
+methodsAt index t = Set.unions [ms | form <- Set.toList (normalise t), Just ms <- [Map.lookup form index]]
 
 -- Resolve the public module's export. Re-exports may have a different
 -- defining module, and two distinct classes in the catalogue are named Zip.

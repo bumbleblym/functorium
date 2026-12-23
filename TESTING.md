@@ -32,12 +32,16 @@ exchange inside a single factor when comparing against permutations of
 open variables. Separate product factors can exchange independently.
 Use an invariant head to isolate exchange from Yoneda. Test both mapping
 directions on composite representing objects and reject mixed variance,
-unknown mapping actions and recursive occurrences.
+unknown mapping actions and recursive occurrences. For competing reductions,
+check each branch against the source. Include disjoint outcomes and
+independent choices under nested constructors.
 
 Compare methods by declaring class and GHC name. Test an omitted method
 even when another method of that class remains. For a method shared by
 several cells, remove each canonical provider in turn and require the
-index check to fail. Cells can share a key freely when no method matches.
+index check to fail. Test both a single hit through several forms and
+several hits through different forms of one method. Unmatched forms may
+occur at any number of cells.
 Keep instance indices fixed and additional constraints visible when
 computing the key.
 

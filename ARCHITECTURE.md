@@ -23,9 +23,10 @@ in [References](REFERENCES.md), outside the exported catalogue.
 | `comparisons.json` | [Edges](src/Functorium/Edges.hs) enumerates differences. [Interactions](src/Functorium/Interactions.hs) attaches evidence to groups of operations independently of adjacency. |
 
 [Evidence](src/Functorium/Evidence.hs) records a class, the exact closed
-term it supplies and a named Haskell witness. Match each method to every
-operation and unit with the same full normal form. A method may match
-multiple cells only if all are canonical. A cell is canonical when its
+term it supplies and a named Haskell witness. Index a method under every
+irreducible form and union the hits for every form of a cell. Count each
+method once per cell. A method may match multiple cells, even through
+different forms, only if all are canonical. A cell is canonical when its
 variance’s base class (`Functor` or `Contravariant`) supplies its closed
 term. Link each class once, with the base class first. State the laws
 that force coincidence without inferring agreement between implementations.
@@ -49,7 +50,7 @@ requires at least the promised capabilities and result, and reverses the
 comparison for inputs so the constructor accepts every required argument.
 
 [Normal](src/Functorium/Normal.hs) derives comparison keys from terms
-under total, extensional equality. Each key is a sorted product of
+under total, extensional equality. Each form is a sorted product of
 functions with atomic results. The empty product is `()` and the empty
 sum is `Void`. Currying collects inputs, product results split into
 factors and sum inputs split into cases. Keep other sums factored.
@@ -67,15 +68,19 @@ Under parametricity, Yoneda identifies `forall x. (a -> x) -> F x` with
 representing objects by sum or product respectively, including the empty
 families `Void` and `()`. Check the variance of the entire remainder and
 keep the eliminated variable out of the representing object. Co-Yoneda
-can expose independent inputs before contraction. Preserve the representing
-object until contraction, then split any remaining sum inputs.
+can expose independent inputs before contraction. Contracting before a
+case split preserves a factored representing object.
+
+Yoneda reduction is sound under these assumptions but not confluent.
+Eliminating one binder can block another. Explore every reduction order,
+including nested scopes, and visit equal states once. A key is the finite
+set of reachable irreducible forms. Types match when their sets intersect.
+Overlap need not be transitive. Disjoint sets leave isomorphism open.
 
 Opaque applications retain their head and normalised arguments in order.
 Assume they preserve isomorphisms without assuming they preserve either
 tensor. A factor `u -> Void` determines any factor `(u,v) -> a` by
-absurdity. Equal keys imply an isomorphism under the corresponding
-assumptions. Different keys can still denote isomorphic types.
-Rendering follows Haskell precedence.
+absurdity. Rendering follows Haskell precedence.
 Syntactic reversal swaps only the outer arrow's endpoints.
 
 The [study renderer](web/study.js) uses the same source string for a

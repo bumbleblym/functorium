@@ -129,7 +129,7 @@ checkQuantifiers = do
       g = Binder (singletonName 'g') (unary T.Covariant)
       q = Quant Universal
       identity = q [a] (fun aTerm aTerm)
-      same x y = normalise x == normalise y
+      same = matches
   check "forall scopes over its body and groups under application and on the left of an arrow" $
     renderTerm identity == "forall a. a -> a" &&
     renderTerm (fun identity identity) == "(forall a. a -> a) -> forall a. a -> a" &&
@@ -188,7 +188,7 @@ checkQuantifiers = do
     let one = Normal []
         arg = Normal [Power one (ALocal 0 []), Power one (AApp (var 'b') [])]
         body = Normal [Power one (AApp (var 'f') [arg])]
-    in normalise (q [a] (fTerm (tensor Product bTerm aTerm))) ==
+    in uniqueForm (q [a] (fTerm (tensor Product bTerm aTerm))) ==
        Normal [Power one (AQuant Universal [Type] body)]
   check "quantified factors retain their binder kinds" $
     not (same (q [f] (fTerm (unit Product)))
@@ -236,7 +236,7 @@ checkYoneda = do
       choice = tensor Sum
       one = unit Product
       zero = unit Sum
-      same s t = normalise s == normalise t
+      same = matches
       represented t = allX (fun (fun t x) fx)
       dual t = allX (fun (fun x t) fx)
   check "Yoneda and its dual use the declared variance, including outer scopes" $
@@ -313,6 +313,34 @@ checkYoneda = do
     in same (q [a,f,ty 'x'] t) (q [ty 'x',f,a] t) &&
        same (q [a,f,ty 'x'] t) (q [f,a] (fTerm aTerm))
 
+-- Both eliminations are available at the root. The first can prevent
+-- the second, so each reduct must meet the source independently.
+checkReductionOrders :: IO ()
+checkReductionOrders = do
+  let v n = App (var n) []
+      q ns = Quant Universal [Binder (singletonName n) Type | n <- ns]
+      x = v 'x'
+      y = v 'y'
+      context t = fun (fun t (v 'w')) (v 'z')
+      fork t = q "xy" (fun (fun t (fun y x)) (context (fun y x)))
+      firstX t = q "y" (context (fun y (tensor Product t y)))
+      firstY t = q "x" (context (fun (fun t x) x))
+      branches t = [firstX t, firstY t]
+      forms = Set.unions . map normalise
+      original = fork aTerm
+  check "overlap with both branches does not imply overlap between them" $
+    Set.size (normalise original) == 2 &&
+    normalise original == forms (branches aTerm) &&
+    not (matches (firstX aTerm) (firstY aTerm))
+  forM_ (termsUpTo 1 aTerm bTerm) $ \t ->
+    check ("each first reduction reaches a form of " ++ show (fork t)) $
+      all (matches (fork t)) (branches t)
+  let nested u v' = fun (fTerm u) (tensor Sum v' aTerm)
+      alternatives = [nested u v' | u <- branches aTerm, v' <- branches aTerm]
+  check "independent nested occurrences can follow different paths" $
+    Set.size (normalise (nested original original)) == 4 &&
+    normalise (nested original original) == forms alternatives
+
 checkUniversalProducts :: IO ()
 checkUniversalProducts = do
   let a = Binder (singletonName 'a') Type
@@ -322,7 +350,7 @@ checkUniversalProducts = do
       pair = tensor Product
       choice = tensor Sum
       one = unit Product
-      same x y = normalise x == normalise y
+      same = matches
   check "universal quantification preserves the empty product" $
     same (q one) one && same (both (fun aTerm one)) one &&
     same (q (fun (unit Sum) aTerm)) one
@@ -398,7 +426,7 @@ checkNormalSoundness = do
       models = [(a,b,label,f) | a <- [0..3], b <- [0..3], (label,f) <- functors]
       terms = termsUpTo 2 aTerm bTerm
       swapped = termsUpTo 2 bTerm aTerm
-      keys = map normalise terms
+      keys = map uniqueForm terms
       groupByKeys ks = Map.fromListWith (<>) (zip ks (map (:| []) terms))
       groups = groupByKeys keys
       classes = Set.fromList . Map.elems . groupByKeys
@@ -406,7 +434,7 @@ checkNormalSoundness = do
                                Binder (singletonName 'a') Type, Binder (singletonName 'b') Type]
   -- An invariant head isolates binder exchange from Yoneda and product splitting.
   check "closing f t identifies exactly the open classes related by swapping a and b" $
-    classes (map (normalise . close . fTerm) terms) == classes (zipWith min keys (map normalise swapped))
+    classes (map (uniqueForm . close . fTerm) terms) == classes (zipWith min keys (map uniqueForm swapped))
   check "the model distinguishes the two variables and applies f recursively" $
     let size = cardinality 2 3 maybeOf
     in size (fun aTerm bTerm) == 9 && size (fTerm (fTerm aTerm)) == 4
@@ -423,6 +451,12 @@ checkNormalSoundness = do
           "\n  " ++ show x ++ " has size " ++ show expected ++
           "\n  " ++ show y ++ " has size " ++ show actual
 
+-- These syntax checks expect exactly one form, including multiplicities.
+uniqueForm :: Term -> Normal
+uniqueForm t = case Set.toList (normalise t) of
+  [n] -> n
+  ns -> error ("Expected a single normal form for " ++ show t ++ ", got " ++ show ns)
+
 checkApplications :: IO ()
 checkApplications = do
   check "empty names are rejected" (mkName "" == Nothing)
@@ -430,21 +464,21 @@ checkApplications = do
   Just eitherName <- pure (mkName "Either")
   let h = Var mapping
       apply x y = App h [x,y]
-      key head' args = Normal [Power (Normal []) (AApp head' (map normalise args))]
+      key head' args = Normal [Power (Normal []) (AApp head' (map uniqueForm args))]
   check "names retain their spelling" $
     nameText mapping == "mapping" && mkName "a" == Just (singletonName 'a')
   check "application groups each argument independently" $
     renderTerm (apply (fun aTerm bTerm) (fTerm aTerm)) == "mapping (a -> b) (f a)" &&
     renderTerm (fTerm (apply aTerm bTerm)) == "f (mapping a b)"
   check "applications of variables normalise each argument in order" $
-    normalise (apply (tensor Product aTerm (unit Product)) (fun (unit Product) bTerm)) ==
+    uniqueForm (apply (tensor Product aTerm (unit Product)) (fun (unit Product) bTerm)) ==
       key h [aTerm,bTerm] &&
-    normalise (apply aTerm bTerm) /= normalise (apply bTerm aTerm) &&
-    normalise (App (Var eitherName) [aTerm,bTerm]) /= normalise (tensor Sum aTerm bTerm)
+    uniqueForm (apply aTerm bTerm) /= uniqueForm (apply bTerm aTerm) &&
+    uniqueForm (App (Var eitherName) [aTerm,bTerm]) /= uniqueForm (tensor Sum aTerm bTerm)
   check "only saturated formers use structural rules" $
     renderTerm (App (Former Fun) [aTerm]) == "(->) a" &&
-    normalise (App (Former Fun) [aTerm]) == key (Former Fun) [aTerm] &&
-    normalise (App (Former (Unit Sum)) [aTerm]) == key (Former (Unit Sum)) [aTerm]
+    uniqueForm (App (Former Fun) [aTerm]) == key (Former Fun) [aTerm] &&
+    uniqueForm (App (Former (Unit Sum)) [aTerm]) == key (Former (Unit Sum)) [aTerm]
 
 checkNormal :: IO ()
 checkNormal = do
@@ -454,19 +488,19 @@ checkNormal = do
       zero = unit Sum
       pair = tensor Product
       choice = tensor Sum
-      same x y = normalise x == normalise y
+      same = matches
       terms = [one,zero,a,b,fTerm a,fun a b,fun a zero,fun (fun a zero) b,
                pair a b,choice a b,choice one a,pair b (choice one a)]
       triples label law = sequence_
         [check (label ++ " for " ++ show (x,y,z)) (law x y z) | x <- terms, y <- terms, z <- terms]
   check "powers store their input first, including the empty product" $
-    normalise a == Normal [Power (Normal []) (AApp (var 'a') [])] &&
-    normalise (fun a (fTerm b)) == Normal [Power (normalise a) (AApp (var 'f') [normalise b])] &&
-    normalise zero == Normal [Power (Normal []) (ASum [])] &&
-    normalise (fun a zero) == Normal [Power (normalise a) (ASum [])]
+    uniqueForm a == Normal [Power (Normal []) (AApp (var 'a') [])] &&
+    uniqueForm (fun a (fTerm b)) == Normal [Power (uniqueForm a) (AApp (var 'f') [uniqueForm b])] &&
+    uniqueForm zero == Normal [Power (Normal []) (ASum [])] &&
+    uniqueForm (fun a zero) == Normal [Power (uniqueForm a) (ASum [])]
   check "products and sums retain multiplicities and eliminate their units" $
-    normalise (pair b (pair a a)) == Normal [Power (Normal []) (AApp (var v) []) | v <- ['a','a','b']] &&
-    normalise (choice b (choice a a)) == Normal [Power (Normal []) (ASum (map normalise [a,a,b]))] &&
+    uniqueForm (pair b (pair a a)) == Normal [Power (Normal []) (AApp (var v) []) | v <- ['a','a','b']] &&
+    uniqueForm (choice b (choice a a)) == Normal [Power (Normal []) (ASum (map uniqueForm [a,a,b]))] &&
     and [same (pair x one) x && same (choice x zero) x && same (pair x zero) zero | x <- terms]
   check "terminal and initial arrows" $
     and [same (fun one x) x && same (fun x one) one && same (fun zero x) one | x <- terms]
@@ -494,6 +528,7 @@ main = do
   checkKindOf
   checkQuantifiers
   checkYoneda
+  checkReductionOrders
   checkUniversalProducts
   checkApplications
   checkNormalSoundness
@@ -541,7 +576,7 @@ main = do
     let apply = at Id Product Id Product
         divise = at Dual Product Id Product
     in signature apply == signature divise &&
-       all (\sig -> normalise (sig apply) /= normalise (sig divise)) [operationTerm,unitTerm]
+       all (\sig -> not (matches (sig apply) (sig divise))) [operationTerm,unitTerm]
   let ab = fun aTerm bTerm
   check "function arguments and results associate differently" $
     renderTerm (fun ab aTerm) == "(a -> b) -> a" &&

@@ -10,7 +10,7 @@ import qualified Data.Text as Text
 import Derivation (checkBody)
 import qualified Functorium as C
 import Functorium.Evidence
-import Functorium.Normal (Normal, normalise)
+import Functorium.Normal (Normal, matches)
 import Functorium.Operations (Operation (..), Orientation (..), Side (..), binaryOperations, operationTerm, unitTerm, variance)
 import qualified Functorium.Term as T
 import Language.Haskell.TH
@@ -31,13 +31,13 @@ checkProvisions = do
     pure (cls,t,method)
   unique "provision" checked
   let declared = [(t,(c,n)) | (c,t,Just n) <- checked]
-      expected t = Map.findWithDefault Set.empty (normalise t) index
+      expected = methodsAt index
       actual t = Set.fromList [m | (u,m) <- declared, u == t]
   forM_ cells $ \(t,_) -> exact t (expected t) (actual t)
   forM_ [(c,t) | (c,t,Nothing) <- checked] $ \(c,t) ->
     when (any (\(u,(d,_)) -> u == t && c == d) declared) $
       fail ("redundant derivation for " ++ show (c,t))
-  runIO (putStrLn ("Indexed " ++ show (sum (map Set.size (Map.elems index))) ++ " methods"))
+  runIO (putStrLn ("Indexed " ++ show (Set.size (Set.unions (Map.elems index))) ++ " methods"))
 
   -- Each change isolates one mismatch while leaving a real witness in scope.
   let pair = operationTerm (Operation (Side Id T.Product) (Side Id T.Product))
@@ -65,12 +65,30 @@ checkProvisions = do
   -- construction makes the entire match invalid, in either order.
   let split = operationTerm (Operation (Side Dual T.Product) (Side Dual T.Product))
       tagged = operationTerm (Operation (Side Id T.Sum) (Side Id T.Sum))
-  unless (normalise split == normalise tagged && not (Set.null (expected split))) $
+  unless (matches split tagged && not (Set.null (expected split))) $
     fail "expected a shared method key at Unapply and SumAlt"
   forM_ [[(split,False),(tagged,True)], [(split,True),(tagged,False)],
          [(tagged,False),(split,False)]] $ \mixed ->
     rejects "noncanonical match at a shared key" (checkMatches index mixed)
   checkMatches Map.empty [(split,False),(tagged,False)]
+
+  -- A single method reaches two disjoint cells through different forms.
+  -- Reverse the lookup as well, and count one cell only once if both hit.
+  let var c = T.App (T.Var (T.singletonName c)) []
+      x = var 'x'
+      pairWithA = T.tensor T.Product (var 'a')
+      l = pairWithA (T.tensor T.Sum (var 'b') (var 'c'))
+      r = T.tensor T.Sum (pairWithA (var 'b')) (pairWithA (var 'c'))
+      fork = T.Quant T.Universal [T.Binder (T.singletonName 'x') T.Type] (T.fun (T.fun l x) x)
+      m1 = (C.Apply,mkName "m1")
+      m2 = (C.Apply,mkName "m2")
+      shared = indexMethods [(fork,m1)]
+  unless (not (matches l r) && all ((== Set.singleton m1) . methodsAt shared) [fork,l,r] &&
+          methodsAt (indexMethods [(l,m1),(r,m2)]) fork == Set.fromList [m1,m2]) $
+    fail "index must collect methods across every common form"
+  checkMatches shared [(fork,False)]
+  checkMatches shared [(l,True),(r,True)]
+  rejects "different forms of one method" (checkMatches shared [(l,True),(r,False)])
 
   -- Losing one method must fail even if its class still appears. Also
   -- check a cell with no declared providers against a spurious addition.
@@ -96,17 +114,17 @@ checkProvisions = do
       when accepted (fail ("accepted invalid evidence " ++ label))
     unique what xs = unless (nub xs == xs) (fail ("duplicate " ++ what))
 
--- A repeated key matters only if a method actually inhabits it. In
--- particular, distinct counits to () can share an unmatched key.
+-- Group by method, since different forms of one method can reach
+-- different cells. Several common forms still count as one match.
 checkMatches :: Map.Map Normal (Set.Set Method) -> [(T.Term,Bool)] -> Q ()
 checkMatches index cells =
-  forM_ (Map.toList matches) $ \(key,ts) -> case Map.lookup key index of
-    Just methods | not (Set.null methods) && length ts > 1 && not (all snd ts) ->
-      fail ("methods " ++ show (Set.toList methods) ++ " match multiple cells including " ++
+  forM_ (Map.toList byMethod) $ \(method,ts) ->
+    when (length ts > 1 && not (all snd ts)) $
+      fail ("method " ++ show method ++ " matches multiple cells including " ++
             show [T.renderTerm t | (t,False) <- ts] ++ " without a canonical provider")
-    _ -> pure ()
   where
-    matches = Map.fromListWith (++) [(normalise t,[(t,flag)]) | (t,flag) <- cells]
+    byMethod = Map.fromListWith (++)
+      [(m,[cell]) | cell@(t,_) <- cells, m <- Set.toList (methodsAt index t)]
 
 exact :: T.Term -> Set.Set Method -> Set.Set Method -> Q ()
 exact t expected actual =
@@ -133,6 +151,6 @@ check (Provision cls expected (WitnessName label)) = do
     _ -> reject "expected a class method or a local definition"
   actual <- signature cls owner ty
   unless (T.kindOf [] actual == Right T.Type && T.kindOf [] expected == Right T.Type &&
-          normalise actual == normalise expected) $
+          matches actual expected) $
     reject ("expected " ++ Text.unpack (T.renderTerm expected) ++ ", got " ++ pprint ty)
   pure (method,inherited)
