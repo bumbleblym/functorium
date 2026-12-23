@@ -1,3 +1,4 @@
+import { icon } from './icons.js'
 import { setupToggles } from './toggles.js'
 import { setupCoordinates } from './coordinates.js'
 import { setupFormula } from './formula.js'
@@ -67,9 +68,9 @@ function scheduler(render) {
   }
 }
 
-export function setupOperations(update, icon, highlight, openModal) {
+export function setupOperations(update, openModal) {
   const { prefs, reduced, configure, appearanceChanged, setInnerDefault, compassChanged } =
-    setupPreferences(refreshPreferences, icon, motionQuery)
+    setupPreferences(refreshPreferences, motionQuery)
   function refreshPreferences() {
     sheet.motion()
     syncToggles()
@@ -324,7 +325,6 @@ export function setupOperations(update, icon, highlight, openModal) {
       selectionSource = source
       update(change)
     },
-    highlight,
     () => updateNames?.(),
     () => viewport,
     () => frames.cameraMoving,
@@ -399,7 +399,7 @@ export function setupOperations(update, icon, highlight, openModal) {
   const selectors = $('selectors')
   let slideDirty = false,
     fromSlide = false
-  const picker = setupCoordinates(selectors, icon, frames, reduced, prefs, (name, blend, running, replace) => {
+  const picker = setupCoordinates(selectors, frames, reduced, prefs, (name, blend, running, replace) => {
     sheet.cancel()
     cancelPreview()
     categoricalShare = blend
@@ -1085,7 +1085,7 @@ export function setupOperations(update, icon, highlight, openModal) {
       // of nested class disclosures depends on the selected cell.
       const sections = ':scope > details, :scope > .signature > details'
       const expanded = [...$('study').querySelectorAll(sections)].map((d) => d.open)
-      $('study').innerHTML = renderStudy(point, highlight, icon)
+      $('study').innerHTML = renderStudy(point)
       $('study')
         .querySelectorAll(sections)
         .forEach((d, i) => {

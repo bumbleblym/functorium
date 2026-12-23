@@ -351,26 +351,15 @@
   display:block;white-space:pre-wrap;overflow-wrap:anywhere;
   line-height:1.65;letter-spacing:-.18px;margin-top:10px;-webkit-user-select:text;user-select:text
 }
-.study .signature .copy {position:absolute;top:7px;right:0;color:var(--muted)}
+.study .signature>.copy {position:absolute;top:7px;right:0;color:var(--muted)}
 .study {color:var(--mid);overflow-wrap:anywhere}
-.study details {border-top:1px solid var(--border)}
-.study summary {cursor:pointer;padding:14px 0;color:var(--text)}
-#study details {border-color:var(--subtle)}
-#study summary,#viewGroups summary {display:block;list-style:none}
-#study summary::-webkit-details-marker,#viewGroups summary::-webkit-details-marker {display:none}
-#study summary::before,#viewGroups summary::before {
-  content:"";display:inline-block;width:6px;height:6px;margin:0 10px 2px 2px;
-  border:solid var(--muted);border-width:0 1.5px 1.5px 0;
-  transform:rotate(-45deg);transition:transform var(--duration) ease-out
-}
-#study details[open]>summary::before,#viewGroups details[open]>summary::before {transform:rotate(45deg)}
-#comparison summary::marker {color:var(--muted)}
-.study summary:hover,.study button,.studyRefs a {color:var(--accent)}
+.study button:not(.copy),.studyRefs a {color:var(--accent)}
 .study details>div {padding:0 0 13px}
 .study p {margin:.45rem 0 .8rem}
 .study p code {display:inline-block;max-width:100%}
 .study h4 {font-size:var(--font-md);color:var(--text);margin:1em 0 .45em}
-.study pre {padding:10px;background:var(--code);border-radius:5px;margin:.5em 0 .8em;line-height:1.55}
+.study .snippet {margin: .8em 0 1.1em}
+.pairCols pre {background:var(--code);border-radius:5px;line-height:1.55}
 .providers {display:flex;flex-wrap:wrap;gap:0 16px;margin-bottom:.65rem}
 .providers button {min-height:32px;gap:4px;font-family:var(--mono);white-space:normal;overflow-wrap:anywhere}
 .providers.canonical {align-items:center}
@@ -380,8 +369,8 @@ dl.providers {display:grid;grid-template-columns:max-content minmax(0,1fr);align
 .studyRefs {display:flex;flex-wrap:wrap;gap:6px 14px;font-size:var(--font-sm)}
 .study details>div>.studyRefs:first-child {padding-top:6px}
 .studyRefs a {text-wrap:balance}
-:is(.studyRefs a,.providers button)>span {font-family:"Apple Symbols","Segoe UI Symbol","DejaVu Sans",sans-serif}
-.studyRefs a:hover,.study button:hover {text-decoration:underline}
+:is(.studyRefs a,.providers button) .ic {width:1em;height:1em}
+.studyRefs a:hover,.study button:not(.copy):hover {text-decoration:underline}
 .routes {display:grid;grid-template-columns:1fr 1fr;gap:8px;background:var(--code);margin:.5rem 0;padding:10px 4px}
 .routes div {display:flex;flex-direction:column;align-items:center;text-align:center;gap:6px;font:var(--font-xs)/1.45 var(--mono)}
 .routes small {color:var(--muted)}
@@ -629,7 +618,7 @@ dl.providers {display:grid;grid-template-columns:max-content minmax(0,1fr);align
 #viewPanel textarea,#viewPanel select {background:var(--surface);color:var(--text);border:1px solid var(--border);border-radius:5px;padding:4px 6px}
 #viewPanel textarea {width:100%;resize:vertical;font:var(--font-xs)/1.5 var(--mono)}
 #viewCancel {margin-left:16px}
-#viewGroups summary {padding:10px 0;cursor:pointer;border-top:1px solid var(--subtle)}
+#viewGroups summary {padding:10px 0;border-top:1px solid var(--subtle)}
 #viewGroups details[open] {padding-bottom:8px}
 #viewGroups details>div {min-height:36px;position:relative}
 #viewGroups .samples {display:flex;gap:6px;margin:0}

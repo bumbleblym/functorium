@@ -110,6 +110,11 @@ guide and generated licences page. [operations.css](web/operations.css)
 owns projection-specific contrast, geometry and responsive sheet rules.
 The stage can tint its background within the current theme.
 
+[Markup](web/markup.js) renders source text, syntax spans and copy actions
+from the same string. [Icons](web/icons.js) supplies the shared glyphs.
+Native disclosures own keyboard behaviour and open state. Preserve the
+reader's open sections across subjects, independently of nested examples.
+
 [Sheet gestures](web/sheet.js) handle dragging, keyboard steps and transfer
 from scrolling. Each view supplies the stops and decides how settling
 affects its inspector. Opening details preserves the diagram camera.
@@ -118,8 +123,9 @@ affects its inspector. Opening details preserves the diagram camera.
 both documents. It resolves system appearance, migrates the legacy light
 flag and persists explicit overrides only. [app.js](web/app.js) binds
 the theme button and owns selection, history, dialogs and page transitions.
-The comparison columns reuse the same definition, relationship, example
-and source renderers as the graph inspector. A focused search field exposes
+The graph inspector and comparison columns use the same section definitions.
+Use the catalogue kind to choose headings, including when a class and a
+presentation appear side by side. A focused search field exposes
 its active result with `aria-activedescendant`.
 
 ## Hierarchy graph

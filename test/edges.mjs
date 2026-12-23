@@ -79,7 +79,7 @@ for (const pair of pairs.values()) {
     const next = parse(writeRoute({ ...route, system }))
     assert.equal(next.edge, pair)
     assert.equal(next.system, system)
-    const html = describe(pair, system, (x) => x)
+    const html = describe(pair, system)
     assert(html.includes(pair.a.className) && html.includes(pair.b.className) && !html.includes('undefined'))
     const unit = pair.a.direction !== pair.b.direction ? 'Unit and counit'
       : pair.a.direction === 'Lax' ? 'Unit' : 'Counit'

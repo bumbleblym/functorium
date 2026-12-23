@@ -1083,7 +1083,7 @@
         const expected = index === 0 ? study.operationClasses : study.unitClasses
         check(JSON.stringify(providers) === JSON.stringify(expected), 'All class links at the correct arity')
         const expectedCode = index === 0 ? (study.canonical ? op.operationName : null) : study.unitCode
-        const examples = [...detail.querySelectorAll(':scope > div > pre')].map(el => el.textContent)
+        const examples = [...detail.querySelectorAll(':scope > div > .snippet > pre')].map(el => el.textContent)
         check(
           expectedCode ? examples.length === 1 && examples[0].startsWith(expectedCode + ' ::') &&
             examples[0].split(' ::').length === 2 : examples.length === 0,

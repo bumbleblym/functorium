@@ -44,7 +44,7 @@ code,pre,kbd{font-family:var(--mono)}
 /* Font shorthands reset ligatures. Keep the same fixed cells in labels,
    measurements and native code, including symbol sequences such as ->. */
 :where(code,pre,kbd,.node,.node small,.picker>button b,#libraryMenu label,#percent,
-  .crumb,.pkg,.tag,.secTitle b,.instance b,.suggestions button,.pick,#classSheet h1,
+  .crumb,.pkg,.tag,.detailBody summary b,.instance b,.suggestions button,.pick,#classSheet h1,
   #focusName,#vertices button,.nameMetrics,.notation code,#structureName,#formula,
   .routes div,.pairCols .endpoint,#sheetHandle,#viewPanel textarea){font-variant-ligatures:none!important}
 code{font-size:var(--font-sm);color:var(--text);overflow-wrap:anywhere}
@@ -111,7 +111,7 @@ path.wire.filtered{opacity:.14}
 .segment button{height:36px;padding:0 13px;border-radius:4px;color:var(--muted)}
 .segment button:is([aria-pressed=true],[aria-current=page]){color:var(--text);background:var(--raised);box-shadow:0 1px 2px #0001}
 .picker>button{height:42px;padding:0 10px;gap:8px;background:var(--bg);border-color:transparent}
-.picker>button .ic:last-child,.secTitle .chev .ic,.pick .ic{width:16px;height:16px;color:var(--muted)}
+.picker>button .ic:last-child,.pick .ic{width:16px;height:16px;color:var(--muted)}
 .picker{position:relative}
 #pagePicker,.menu button:not([aria-current=page]) .ic{display:none}
 #pageMenu{right:auto;left:0;max-width:calc(100cqw - 24px)}
@@ -164,7 +164,7 @@ path.wire.filtered{opacity:.14}
 #details{height:100%;display:flex;flex-direction:column;outline:none}
 .classHead{padding:18px var(--gutter) 12px;border-bottom:1px solid var(--subtle)}
 .detailBody{min-height:0;flex:1;overflow:auto;overscroll-behavior:contain;padding:12px var(--gutter) 32px;outline-offset:-3px}
-.crumb,.nameRow,.secTitle,.secTitle span,.source,.tags,.rel,.titles,.modalTop,.suggestions,.compareTitle,.pick,.pickRow,.compareTitle>div{display:flex;align-items:center}
+.crumb,.nameRow,.source,.tags,.rel,.titles,.modalTop,.suggestions,.compareTitle,.pick,.pickRow,.compareTitle>div{display:flex;align-items:center}
 .crumb{gap:9px;color:var(--muted);font-size:var(--font-sm);font-family:var(--mono);min-height:26px}
 .crumb>a{min-width:0;display:flex;align-items:center;gap:6px;overflow-wrap:anywhere}
 .classHead .pkg{flex:none;max-width:50%}
@@ -180,20 +180,30 @@ h1{font:400 1.375rem/1.3 var(--mono);letter-spacing:-.04em;overflow-wrap:anywher
 .outline .ic{width:16px;height:16px}
 .lead{color:var(--mid);font-size:var(--font-md);line-height:1.5}
 .hero{padding-bottom:22px}
-.sec{border-top:1px solid var(--subtle)}
-.secTitle{height:49px;gap:5px;justify-content:space-between}
-.secTitle .toggle{font-weight:400;font-size:var(--font-sm);gap:7px;flex:1;height:100%;justify-content:flex-start;text-align:left}
-.toggle>.ic{display:none}
-.toggle .chev{order:-1;color:var(--muted);transform:rotate(-90deg)}
-.toggle[aria-expanded=true] .chev{transform:none}
-.secTitle b{font: var(--font-xs)/1.15 var(--mono);color:var(--muted);margin-left:auto}
+/* Native disclosures keep the same marker and keyboard behaviour in
+   inspectors, including comparisons. Settings specialise the index row. */
+:is(.detailBody,.study) details{border-top:1px solid var(--subtle)}
+:is(.detailBody,.study) summary{padding:14px 0}
+:is(.detailBody,.study,#viewGroups) summary{
+  display:block;list-style:none;cursor:pointer;font-size:var(--font-sm);color:var(--text)
+}
+:is(.detailBody,.study,#viewGroups) summary::-webkit-details-marker{display:none}
+:is(.detailBody,.study,#viewGroups) summary::before{
+  content:"";display:inline-block;width:6px;height:6px;margin:0 10px 2px 2px;
+  border:solid var(--muted);border-width:0 1.5px 1.5px 0;
+  transform:rotate(-45deg);transition:transform var(--duration,.15s) ease-out
+}
+:is(.detailBody,.study,#viewGroups) details[open]>summary::before{transform:rotate(45deg)}
+:is(.detailBody,.study,#viewGroups) summary:is(:hover,:focus-visible){color:var(--accent)}
+.detailBody summary h2{display:inline;font:inherit}
+.detailBody summary b{float:right;font:var(--font-xs)/1.6 var(--mono);color:var(--muted)}
+@media(prefers-reduced-motion:reduce){.detailBody summary::before{transition:none}}
 .secBody{padding-bottom:19px}
 .snippet{position:relative}
 pre{white-space:pre-wrap;overflow-wrap:anywhere;margin:0;font-size:var(--font-sm);line-height:1.68;letter-spacing:-.18px}
-.snippet pre{color:var(--text);padding-right:32px}
+.snippet pre{color:var(--text);padding-right:38px}
 .syn{color:var(--syntax)}.typ{color:var(--type)}.method{color:var(--fn)}.lit{color:var(--lit)}.comment{color:var(--comment)}
-.snippet .copy{position:absolute;right:0;top:-6px;width:30px;height:30px}
-.snippet .copy:hover{background:var(--hover)}
+.snippet .copy{position:absolute;right:0;top:-6px;color:var(--muted)}
 .copy .ic{height:15px;width:15px}
 .note{font-size:var(--font-md);line-height:1.55;color:var(--muted);margin-top:10px}
 .note code{color:var(--mid);font-size:.94em}
@@ -254,7 +264,6 @@ dialog::backdrop{background:#0005;backdrop-filter:blur(2px)}
 .cSection h2{display:flex;align-items:center;gap:8px;font-weight:500;font-size:var(--font-md);margin:18px 0}
 .cSection h2 svg{color:var(--muted);width:16px;height:16px}
 .col{min-width:0}
-.cRow pre{font-size:var(--font-md)}
 @media(max-width:1110px){
  :root{--side:374px;--h:64px}
  .top{gap:18px}.brand{gap:8px}nav{gap:12px}
@@ -275,7 +284,6 @@ dialog::backdrop{background:#0005;backdrop-filter:blur(2px)}
  .legend{flex-direction:column;align-items:flex-start;gap:3px}
  .rel>span:first-child{min-width:100px}
  .nameRow{flex-wrap:wrap}
- .secTitle{height:48px}
  .compareInner{padding:24px 20px}.cRow{gap:26px}
  .cRow .rel{flex-direction:column}
 }
@@ -319,10 +327,9 @@ dialog::backdrop{background:#0005;backdrop-filter:blur(2px)}
  #pairNow,.classHead .crumb{opacity:clamp(0,2 * var(--reveal-class) - 1,1)}
  .cRow{gap:16px}.pickWrap{gap:0;padding:0}.pick{font-size:var(--font-lg);padding:12px 10px}.pickRow{gap:5px}.pickWrap .iconBtn{width:29px;margin-right:2px}
  .cRow .crumb{flex-direction:column;align-items:start;gap:4px}.cRow .pkg{border:0}.cRow .instance{display:block}.cRow .instance b{display:block}
- .cRow pre,.cRow .snippet pre{font-size:var(--font-sm)}.cRow .snippet pre{padding:0}
+ .cRow .snippet pre{padding:0}
  .cRow .copy{position:static;margin-left:auto;display:flex}
  .cRow .col{overflow-wrap:anywhere}
- .cRow pre{white-space:pre-wrap;word-break:normal}
  .compareInner{padding:21px 16px}
 }
 @media(max-width:610px){
@@ -337,9 +344,8 @@ dialog::backdrop{background:#0005;backdrop-filter:blur(2px)}
  .compareInner{padding-left:10px;padding-right:10px}
  .contrast{font-size:var(--font-md);padding:6px 0}.cRow{gap:12px}
  .cRow .crumb{font-size:var(--font-xs)}.cRow .lead{font-size:var(--font-md)}
- .cRow .snippet pre,.cRow pre,.cRow .tag{font-size:var(--font-xs)}
+ .cRow pre,.cRow .tag{font-size:var(--font-xs)}
  .cSection h2{font-size:var(--font-md);gap:5px}
- .cRow .tag{white-space:normal;text-align:left;overflow-wrap:anywhere}
  .modalFoot{font-size:var(--font-xs);gap:11px}
  #toast{width:max-content;max-width:95vw}
 }

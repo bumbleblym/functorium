@@ -1,3 +1,5 @@
+import { icon } from './icons.js'
+import { classLabel, codeBlock, esc, fmt, highlight } from './markup.js'
 import { bindSheetGestures } from './sheet.js'
 import { setupOperations } from './operations.js'
 import { entries, pairings, structuralLinks, contrasts, sourceRoots, papers } from './data.js'
@@ -5,63 +7,10 @@ import { branches, branchFrame, nearbyFrame } from './branches.js'
 import { compactLayout, layoutFor, pathFor, nodeW, nodeH } from './graph.js'
 import { pages, pageById, libraries, slotOf, locate, project, readRoute, writeRoute } from './model.js'
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
-// lucide-static 1.94.0, icons/*.svg. See THIRD_PARTY_NOTICES.txt.
-// Only the SVG children are inlined. The wrapper sets size and stroke.
-const icons={
- cube:'<path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z" /><path d="m3.3 7 8.7 5 8.7-5" /><path d="M12 22V12" />', // box
- filter:'<path d="M10 5H3" /><path d="M12 19H3" /><path d="M14 3v4" /><path d="M16 17v4" /><path d="M21 12h-9" /><path d="M21 19h-5" /><path d="M21 5h-7" /><path d="M8 10v4" /><path d="M8 12H3" />', // sliders-horizontal
- graph:'<rect x="16" y="16" width="6" height="6" rx="1" /><rect x="2" y="16" width="6" height="6" rx="1" /><rect x="9" y="2" width="6" height="6" rx="1" /><path d="M5 16v-3a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v3" /><path d="M12 12V8" />', // network
- compare:'<rect width="18" height="18" x="3" y="3" rx="2" /><path d="M12 3v18" />', // columns-2
- search:'<path d="m21 21-4.34-4.34" /><circle cx="11" cy="11" r="8" />', // search
- sun:'<circle cx="12" cy="12" r="4" /><path d="M12 2v2" /><path d="M12 20v2" /><path d="m4.93 4.93 1.41 1.41" /><path d="m17.66 17.66 1.41 1.41" /><path d="M2 12h2" /><path d="M20 12h2" /><path d="m6.34 17.66-1.41 1.41" /><path d="m19.07 4.93-1.41 1.41" />', // sun
- moon:'<path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401" />', // moon
- book:'<path d="M12 5v16" /><path d="M20.001 19A2 2 0 0 0 22 17V5a2 2 0 0 0-1.999-2L16 3.002A5 5 0 0 0 12 5a5 5 0 0 0-4-2H4a2 2 0 0 0-2 2v12a2 2 0 0 0 1.999 2H8a5 5 0 0 1 4 2 5 5 0 0 1 4-2z" />', // book-open
- layers:'<path d="M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z" /><path d="M2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 12" /><path d="M2 17a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 17" />', // layers
- down:'<path d="m6 9 6 6 6-6" />', // chevron-down
- minus:'<path d="M5 12h14" />', // minus
- plus:'<path d="M5 12h14" /><path d="M12 5v14" />', // plus
- fit:'<path d="M8 3H5a2 2 0 0 0-2 2v3" /><path d="M21 8V5a2 2 0 0 0-2-2h-3" /><path d="M3 16v3a2 2 0 0 0 2 2h3" /><path d="M16 21h3a2 2 0 0 0 2-2v-3" />', // maximize
- external:'<path d="M15 3h6v6" /><path d="M10 14 21 3" /><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />', // external-link
- check:'<path d="M20 6 9 17l-5-5" />', // check
- close:'<path d="M18 6 6 18" /><path d="m6 6 12 12" />', // x
- code:'<path d="m18 16 4-4-4-4" /><path d="m6 8-4 4 4 4" /><path d="m14.5 4-5 16" />', // code-xml
- laws:'<path d="M12 3v18" /><path d="m19 8 3 8a5 5 0 0 1-6 0zV7" /><path d="M3 7h1a17 17 0 0 0 8-2 17 17 0 0 0 8 2h1" /><path d="m5 8 3 8a5 5 0 0 1-6 0zV7" /><path d="M7 21h10" />', // scale
- terminal:'<path d="m7 11 2-2-2-2" /><path d="M11 13h4" /><rect width="18" height="18" x="3" y="3" rx="2" ry="2" />', // square-terminal
- copy:'<rect width="14" height="14" x="8" y="8" rx="2" ry="2" /><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" />', // copy
- swap:'<path d="m16 3 4 4-4 4" /><path d="M20 7H4" /><path d="m8 21-4-4 4-4" /><path d="M4 17h16" />', // arrow-right-left
-};
-icons.nested=icons.cube+'<g transform="translate(6 6) scale(.5)" stroke-width="3">'+icons.cube+'</g>';
-// Original paths for the Operations controls, in the same 24-unit grid.
-Object.assign(icons,{
- reset:'<path d="M4 4v6h6M4.4 9.5a8 8 0 1 1 0 5"/>',
- Tensor:'<circle cx="12" cy="12" r="9"/><path d="M5.64 5.64 18.36 18.36M5.64 18.36 18.36 5.64"/>',
- Operational:'<path d="M20 5C19 2 14 2 13 6L9 18C8 21 5 22 3 19M6 10h12"/>',
- Categorical:'<path d="M4 4h15m-3-3 3 3-3 3M20 9v11m-3-3 3 3 3-3M4 8l11 11m-5 0h5v-5"/>',
- Covariant:'<path d="M3 7h18l-3-3m3 3-3 3M3 17h18l-3-3m3 3-3 3"/>',
- Contravariant:'<path d="M3 7h18l-3-3m3 3-3 3M21 17H3l3-3m-3 3 3 3"/>',
- Lax:'<path d="M2 12h8L6 8m4 4-4 4m16-4h-8l4-4m-4 4 4 4"/>',
- Oplax:'<path d="M10 12H2l4-4m-4 4 4 4m8-4h8l-4-4m4 4-4 4"/>',
- Id:'<path d="M3 12h18l-5-5m5 5-5 5"/>',
- Dual:'<path d="M21 12H3l5-5m-5 5 5 5"/>',
- Sum:icons.plus,Product:icons.close
-})
-const icon=k=>'<svg class="ic" aria-hidden="true" viewBox="0 0 24 24">'+icons[k]+'</svg>';
-for(const el of $$('[data-icon]')) el.insertAdjacentHTML('afterbegin',icon(el.dataset.icon));
-const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
-const classLabel=id=>esc(id).replace(/(?=With[A-Z])|(?<=\.)/g,'<wbr>')
-const fmt=s=>esc(s).replace(/`([^`]+)`/g,'<code>$1</code>');
-function highlight(s){
- const pat=/--[^\n]*|"(?:[^"\\]|\\.)*"|'[^']'|\b(?:class|where|forall|if|then|else|let|in|do|import|qualified|as)\b|\b[A-Z]\w*|\b\d+\b|::|=>|->|>>[-=]|<[^\s]*?>|\b[a-zA-Z]\w*(?=\s+::)|\b(?:pure|mempty|empty|zero|return|fmap|join|traverse|traverse1|liftA2|liftF2)\b/g;
- let last=0,h='';
- for (const m of s.matchAll(pat)) {
-   let w=m[0],kind=w.startsWith('--')?'comment':/^[A-Z]/.test(w)?'typ':/^[0-9"']/.test(w)?'lit':/^(class|where|forall|if|then|else|let|in|do|import|qualified|as|::|=>|->)$/.test(w)?'syn':'method';
-   h+=esc(s.slice(last,m.index))+'<span class="'+kind+'">'+esc(w)+'</span>';last=m.index+w.length;
- }
- return h+esc(s.slice(last));
-}
+for (const el of $$('[data-icon]')) el.insertAdjacentHTML('afterbegin', icon(el.dataset.icon))
 const ids=Object.keys(entries), small=matchMedia('(max-width: 780px)');
 const panel=$('#details'),modal=$('#modal'),canvas=$('#canvas'),plane=$('#plane');
-let state, drawer=false, openSections=new Set(['def','rel','example']), toastTimer
+let state, drawer=false, toastTimer
 function update(change,replace=false) {
   const old=state
   state={...state,...change}
@@ -88,12 +37,12 @@ function relations(d) {
   const links=structuralLinks.filter(r=>r.from===d.id||r.to===d.id)
   const rows=[]
   const add=(name,ids)=>rows.push([name,ids])
-  if(d.pkg!=='form') {
+  if(d.kind === 'class') {
     add('Superclasses',d.parents)
     add('Subclasses',childrenOf(d.id))
   }
   for(const [kind,label] of [
-    ['equivalence', d.pkg==='form'?'Equivalent class':'Equivalent form'],
+    ['equivalence', d.kind === 'presentation'?'Equivalent class':'Equivalent presentation'],
     ['from','Extended by'], ['to','Extends'], ['compatibility','Compatibility'], ['analogy','Analogies'],
   ]) {
     const matches=links.filter(r=>{
@@ -114,41 +63,60 @@ function presentationSwitch(id) {
   ).join('')+'</div>'+(id===form?'<p class="note">'+esc(link.reason)+'</p>':'')
 }
 function tag(id,reason=''){return '<button title="'+esc(reason)+'" class="tag" data-go="'+esc(id)+'"><span>'+classLabel(id)+'</span></button>'}
-function snippet(text,imp='',label='code'){
- return '<div class="snippet"><button class="iconBtn copy" title="Copy '+label+(imp?' with imports':'')+'" aria-label="Copy '+label+'" data-copy="'+esc(imp?imp+'\n'+text:text)+'">'+icon('copy')+'</button><pre>'+highlight(text)+'</pre></div>'+(imp?'<pre class="imports">'+esc(imp)+'</pre>':'');
-}
 function crumb(d){
- const label=d.paper?'Read the paper':d.pkg==='form'?'Based on '+d.mod:d.mod
+ const label=d.paper?'Read the paper':d.kind === 'presentation'?'Based on '+d.mod:d.mod
  const credit=d.paper?' title="'+esc(d.mod)+'" aria-label="Read the paper, '+esc(d.mod)+'"':''
- return '<div class="crumb"><span class="pkg">'+(d.pkg==='form'?'presentation':d.pkg)+'</span>'+
+ return '<div class="crumb"><span class="pkg">'+(d.pkg ?? d.kind)+'</span>'+
    '<a target="_blank" rel="noopener noreferrer" href="'+esc(d.url)+'"'+credit+'><span>'+classLabel(label)+'</span>'+icon('external')+'</a></div>'
 }
 function defText(d){
  const notes=[d.alt,d.detail,d.paper&&d.mod].filter(Boolean)
- return snippet(d.def,'','definition')+notes.map(note=>'<p class="note">'+fmt(note)+'</p>').join('')
+ return codeBlock(d.def, 'definition')+notes.map(note=>'<p class="note">'+fmt(note)+'</p>').join('')
 }
-const sections=[
- ['def','Minimal definition','code',defText],
- ['rel','Relationships','graph',relations],
- ['laws','Laws','laws',d=>d.laws.map(([k,v])=>'<div class="law"><h4>'+esc(k)+'</h4><pre>'+highlight(v)+'</pre></div>').join('')],
- ['instances','Instances','cube',d=>d.instances.map(([k,v])=>'<div class="instance"><b>'+esc(k)+'</b><span>'+esc(v)+'</span></div>').join('')],
- ['example','Example','terminal',d=>snippet(d.example,d.imp,'example')]
-];
-function secLabel(k,name,d){
- return (d.pkg==='form'&&k==='def')?'Presentation':(d.pkg==='form'&&k==='instances')?'Concrete types':name;
+// A presentation can share a graph slot with a class, but it has no
+// declaration or instances of its own. Keep that distinction in Compare.
+const sections = [
+  { key: 'def', title: 'Minimal definition', presentation: 'Presentation',
+    mixed: 'Definition and presentation', icon: 'code', render: defText },
+  { key: 'rel', title: 'Relationships', icon: 'graph', render: relations },
+  { key: 'laws', title: 'Laws', icon: 'laws', render: d => d.laws.map(([name, equation]) =>
+    `<div class="law"><h4>${esc(name)}</h4><pre>${highlight(equation)}</pre></div>`).join('') },
+  { key: 'instances', title: 'Instances', presentation: 'Concrete types',
+    mixed: 'Instances and concrete types', icon: 'cube', render: d => d.instances.map(([name, description]) =>
+      `<div class="instance"><b>${esc(name)}</b><span>${esc(description)}</span></div>`).join('') },
+  { key: 'example', title: 'Example', icon: 'terminal', render: d => codeBlock(d.example, 'example', d.imp) },
+]
+function sectionTitle(section, first, second = first) {
+  if (!section.presentation) return section.title
+  if (first.kind !== second.kind) return section.mixed
+  return first.kind === 'presentation' ? section.presentation : section.title
 }
-function showDetails(){
- const d=entries[state.selected];
- panel.innerHTML='<header class="classHead"><div class="nameRow"><h1>'+classLabel(d.id)+'</h1>'+
-   '<button class="outline" id="pairNow" aria-label="Compare '+esc(d.id)+'">'+icon('compare')+'<span>Compare</span></button></div>'+
-   crumb(d)+'</header><div class="detailBody" tabindex="0" role="region" aria-label="Details for '+esc(d.id)+'">'+
-   '<div class="hero"><p class="lead">'+esc(d.description)+'</p>'+presentationSwitch(d.id)+'</div>'+
- sections.map(([k,name,ic,get])=>{
-   const open=openSections.has(k);
-   return '<div class="sec"><h2 class="secTitle"><button class="toggle" aria-expanded="'+open+'" aria-controls="sec-'+k+'" data-section="'+k+'">'+icon(ic)+secLabel(k,name,d)+(Array.isArray(d[k])?'<b>'+d[k].length+'</b>':'')+'<span class="chev">'+icon('down')+'</span></button></h2>'+
-     '<div id="sec-'+k+'" class="secBody" '+(open?'':'hidden')+'>'+get(d)+'</div></div>';
- }).join('')+'</div>'
- $('#pairNow').onclick=()=>compare(d.id,nearest(d.id))
+function showDetails() {
+  const d = entries[state.selected]
+  // Preserve the reader's open sections across classes and presentations.
+  const previous = new Map([...panel.querySelectorAll('details[data-section]')]
+    .map(el => [el.dataset.section, el.open]))
+  const rows = sections.map(section => {
+    const { key, render } = section
+    const open = previous.get(key) ?? ['def', 'rel', 'example'].includes(key)
+    const count = Array.isArray(d[key]) ? `<b>${d[key].length}</b>` : ''
+    return `<details data-section="${key}"${open ? ' open' : ''}>
+      <summary><h2>${sectionTitle(section, d)}${count}</h2></summary>
+      <div id="sec-${key}" class="secBody">${render(d)}</div>
+    </details>`
+  })
+  panel.innerHTML = `<header class="classHead">
+    <div class="nameRow">
+      <h1>${classLabel(d.id)}</h1>
+      <button class="outline" id="pairNow" aria-label="Compare ${esc(d.id)}">${icon('compare')}<span>Compare</span></button>
+    </div>
+    ${crumb(d)}
+  </header>
+  <div class="detailBody" tabindex="0" role="region" aria-label="Details for ${esc(d.id)}">
+    <div class="hero"><p class="lead">${esc(d.description)}</p>${presentationSwitch(d.id)}</div>
+    ${rows.join('')}
+  </div>`
+  $('#pairNow').onclick = () => compare(d.id, nearest(d.id))
 }
 const classSheet=$('#classSheet'),peek=$('#mobilePeek')
 function setDrawer(){
@@ -187,35 +155,62 @@ small.addEventListener('change',()=>{
  setDrawer()
  if(active)(small.matches?peek:panel).focus({preventScroll:true})
 })
-panel.addEventListener('click',e=>{
- const b=e.target.closest('[data-section]'); if(!b)return;
- const k=b.dataset.section,open=!openSections.has(k);
- open?openSections.add(k):openSections.delete(k);
- b.setAttribute('aria-expanded',open);$('#sec-'+k).hidden=!open;
- if(open){
-   const body=b.closest('.detailBody'), bounds=body.getBoundingClientRect()
-   const rect=b.parentElement.parentElement.getBoundingClientRect()
-   if(rect.bottom>bounds.bottom)body.scrollBy({top:Math.min(rect.top-bounds.top-12,rect.bottom-bounds.bottom+18),
-     behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'})
- }
-});
-document.addEventListener('click',async e=>{
- const go=e.target.closest('[data-go]'),cp=e.target.closest('[data-copy]');
- if(go){
-   const formSwitch = go.closest('.forms')
-   choose(go.dataset.go)
-   if(formSwitch) panel.querySelector('.forms [aria-pressed=true]')?.focus({preventScroll:true})
-   return
- }
- if(!cp)return;
- const val=cp.dataset.copy;
- try{await navigator.clipboard.writeText(val)}
- catch{
-   const buf=document.createElement('textarea');buf.value=val;document.body.appendChild(buf);buf.select();let ok=false;try{ok=document.execCommand('copy')}catch{}buf.remove();
-   if(!ok){toast('Select the code to copy it');return;}
- }
- cp.innerHTML=icon('check');toast('Copied to clipboard');setTimeout(()=>cp.innerHTML=icon('copy'),1500);
-});
+// Reveal the newly opened section after the native disclosure has changed
+// size. Restoring open sections during navigation must not scroll the panel.
+panel.addEventListener('click', event => {
+  const section = event.target.closest('summary')?.parentElement
+  if (!section || section.open) return
+  requestAnimationFrame(() => {
+    if (!section.open || !section.isConnected) return
+    const body = section.closest('.detailBody')
+    const bounds = body.getBoundingClientRect()
+    const rect = section.getBoundingClientRect()
+    if (rect.bottom > bounds.bottom) body.scrollBy({
+      top: Math.min(rect.top - bounds.top - 12, rect.bottom - bounds.bottom + 18),
+      behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth',
+    })
+  })
+})
+async function copyText(text) {
+  try {
+    await navigator.clipboard.writeText(text)
+    return true
+  } catch {
+    // A local or embedded page can lack the async clipboard API.
+    const buffer = document.createElement('textarea')
+    const previous = document.activeElement
+    buffer.value = text
+    buffer.style.position = 'fixed'
+    document.body.append(buffer)
+    try {
+      buffer.select()
+      return document.execCommand('copy')
+    } catch {
+      return false
+    } finally {
+      buffer.remove()
+      previous?.focus({ preventScroll: true })
+    }
+  }
+}
+document.addEventListener('click', async event => {
+  const go = event.target.closest('[data-go]')
+  if (go) {
+    const formSwitch = go.closest('.forms')
+    choose(go.dataset.go)
+    if (formSwitch) panel.querySelector('.forms [aria-pressed=true]')?.focus({ preventScroll: true })
+    return
+  }
+  const copy = event.target.closest('[data-copy]')
+  if (!copy) return
+  if (!await copyText(copy.dataset.copy)) {
+    toast('Select the text to copy it')
+    return
+  }
+  copy.innerHTML = icon('check')
+  toast('Copied to clipboard')
+  setTimeout(() => { copy.innerHTML = icon('copy') }, 1500)
+})
 let scale=1,fitScale=1,tx=0,ty=0,graph=null,coords={},zoom=1;
 const maxZoom = () => Math.max(2.5, 1.5 / fitScale)
 function transform(){
@@ -461,7 +456,7 @@ function overview(a,b){
  return esc(a)+' and '+esc(b)+' have no direct superclass relationship. Compare their operations and constraints below.';
 }
 function pick(id,slot){
- return '<div class="pickWrap"><button class="pick" data-pick="'+slot+'" aria-label="Change '+(slot==='a'?'left':'right')+' class, '+esc(id)+'"><span>'+classLabel(id)+'</span>'+icon('down')+'</button><button class="iconBtn" title="Locate '+esc(id)+' on graph" aria-label="Locate '+esc(id)+' on graph" data-go="'+esc(id)+'">'+icon('graph')+'</button></div>';
+ return '<div class="pickWrap"><button class="pick" data-pick="'+slot+'" aria-label="Change '+(slot==='a'?'left':'right')+' '+entries[id].kind+', '+esc(id)+'"><span>'+classLabel(id)+'</span>'+icon('down')+'</button><button class="iconBtn" title="Locate '+esc(id)+' on graph" aria-label="Locate '+esc(id)+' on graph" data-go="'+esc(id)+'">'+icon('graph')+'</button></div>';
 }
 function renderCompare(){
  const {a,b}=state, data=[entries[a],entries[b]];
@@ -469,7 +464,10 @@ function renderCompare(){
  '<div class="suggestions">'+contrasts.slice(1,6).map(([l,r])=>'<button data-pair="'+l+','+r+'" class="'+(a===l&&b===r?'on':'')+'">'+l+' <span>/</span> '+r+'</button>').join('')+'</div>'+
  '<div class="pickRow">'+pick(a,'a')+'<button class="iconBtn" id="swap" title="Swap sides" aria-label="Swap sides">'+icon('swap')+'</button>'+pick(b,'b')+'</div>'+
  '<div class="contrast">'+overview(a,b)+'</div><div class="cRow intro">'+data.map(d=>'<div class="col">'+crumb(d)+'<p class="lead">'+esc(d.description)+'</p></div>').join('')+'</div>'+
- sections.map(([k,name,ic,get])=>'<section class="cSection"><h2>'+icon(ic)+(k==='def'&&data.some(d=>d.pkg==='form')?'Definitions & forms':name)+'</h2><div class="cRow">'+data.map(d=>'<div class="col">'+get(d)+'</div>').join('')+'</div></section>').join('')+
+ sections.map(section => `<section class="cSection">
+   <h2>${icon(section.icon)}${sectionTitle(section, ...data)}</h2>
+   <div class="cRow">${data.map(d => `<div class="col">${section.render(d)}</div>`).join('')}</div>
+ </section>`).join('')+
  '</div>';
  $('#compare').scrollTop=0;
  $('#swap').onclick=()=>compare(b,a);$('#goBack').onclick=()=>update({mode:'graph'});
@@ -510,7 +508,7 @@ function search(slot){
      if(q==='<$>'&&key==='functor')return 0;
      if(key.startsWith(q))return 1;
      if(op.includes(q)||key.includes(q))return 2;
-     if((d.def+' '+(d.alt.match(/`[^`]+`/g)||[]).join(' ')+' '+d.mod+' '+d.pkg).toLowerCase().includes(q))return 3;
+     if((d.def+' '+(d.alt.match(/`[^`]+`/g)||[]).join(' ')+' '+d.mod+' '+(d.pkg ?? d.kind)).toLowerCase().includes(q))return 3;
      if(d.instances.some(([s])=>s.toLowerCase().includes(q)))return 4;
      if(d.example.toLowerCase().includes(q))return 5;
      return 6;
@@ -520,7 +518,7 @@ function search(slot){
    if(results.length)input.setAttribute('aria-activedescendant','opt0')
    else input.removeAttribute('aria-activedescendant')
    list.innerHTML=results.length?results.map((id,i)=>{
-     let d=entries[id];return '<button role="option" aria-selected="'+(i===cursor)+'" id="opt'+i+'" class="result" data-i="'+i+'"><span>'+esc(id)+'<small>'+esc(d.pkg==='form'?'Presentation of '+slotOf(id):d.mod)+'</small></span><code>'+esc(d.op)+'</code></button>';
+     let d=entries[id];return '<button role="option" aria-selected="'+(i===cursor)+'" id="opt'+i+'" class="result" data-i="'+i+'"><span>'+esc(id)+'<small>'+esc(d.kind === 'presentation'?'Presentation of '+slotOf(id):d.mod)+'</small></span><code>'+esc(d.op)+'</code></button>';
    }).join(''):'<p class="empty">No matches. Try a name like Apply or an operator like &lt;*&gt;.</p>';
  }
  function move(i){
@@ -540,13 +538,13 @@ function guide(){
  '<div class="modalBody"><p><b>Solid arrows</b> point from a declared Haskell superclass to the class that requires it. Select a node to trace every prerequisite. Choose Clear focus, click the background or press Esc to see the whole page.</p>'+
  '<p><b>Dashed arrows</b> show conceptual extensions. For example, compatible bind can be extended with pure, but Bind is not a superclass of Monad. Compatibility and analogies appear in Relationships.</p>'+
  '<h3>Pages and libraries</h3><p>Switch pages to explore different topics. On Functor, use Branches to zoom into a topic. Use Libraries to filter the Haskell hierarchy by package. Faint dashed outlines mark filtered classes. A selected path keeps its prerequisites visible across packages.</p>'+
- '<h3>Equivalent forms</h3><p>Switch presentations in the details panel. A ≃ label marks a form sharing its class’s position. The arrows always refer to the named class. Search and Compare include both forms and classes.</p>'+
+ '<h3>Equivalent presentations</h3><p>Switch presentations in the details panel. A ≃ label marks a presentation sharing its class’s position. The arrows always refer to the named class. Search and Compare include both forms and classes.</p>'+
  '<h3>Controls</h3><p>Drag to pan, scroll or pinch to zoom. Select the zoom percentage to return to the selected class. Press <kbd>0</kbd> to fit, <kbd>/</kbd> to search or <kbd>Esc</kbd> to close a panel. Share the URL to include your selection and filters.</p>'+
  '<h3>Sources and notation</h3><p>Each module name opens its own Haddock documentation. Definitions show one minimal implementation path with alternatives below it. Presentations are derived interfaces. Laws include defining equations and coherence checks, with equality understood extensionally. Examples show expected results in GHCi.</p>'+
  '<div class="sources">'+Object.values(sourceRoots).map(v=>'<a target="_blank" rel="noopener noreferrer" href="https://hackage-content.haskell.org/package/'+v+'">'+v+icon('external')+'</a>').join('')+papers.map(p=>'<a target="_blank" rel="noopener noreferrer" href="'+esc(p.url)+'">'+esc(p.title)+icon('external')+'</a>').join('')+'</div></div>');
 }
 modal.onclick=e=>{if(e.target.closest('[data-close]'))modal.close();else if(e.target===modal){let r=modal.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)modal.close()}};
-const operationsView = setupOperations(update,icon,highlight,openModal)
+const operationsView = setupOperations(update, openModal)
 function render(old){
  const g=state.mode==='graph', ops=state.mode==='operations'
  if(!ops&&old?.mode==='operations')operationsView.leave()
@@ -582,6 +580,7 @@ $('#searchBtn').onclick=()=>search();
 bindAppearance($('#theme'), icon)
 document.addEventListener('keydown',e=>{
  if(modal.open)return;
+ if (e.target.matches('input,textarea,select,[contenteditable]') && e.key !== 'Escape') return
  if(e.key==='/'||((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='k')){e.preventDefault();search();return}
  if(e.key==='Escape'){
   const open=pickers.find(p=>!p.lastElementChild.hidden)

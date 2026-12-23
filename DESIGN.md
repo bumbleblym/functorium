@@ -17,6 +17,7 @@ Record changes to responsibilities and invariants in Architecture.
 - Make the mathematical subject the first thing to read. Keep navigation and controls quieter than the subject.
 - Keep the canvas, controls, source code and prose neutral. Reserve one accent for selection, active paths and direct feedback. Pair it with a marker, line weight or explicit state.
 - Give one subject one visual identity across views. Use shared type sizes for annotations, labels, prose and prominent controls. Reserve larger type for the subject and its mathematics.
+- Give the same action the same marker and keyboard behaviour across views. Distinguish links within the explorer from links to external sources.
 - Set identifiers, signatures and formulas in monospace. Use system sans serif for prose and controls. Establish hierarchy through alignment, space and contrast before adding weight.
 
 ### Space and legibility
@@ -50,7 +51,7 @@ Record changes to responsibilities and invariants in Architecture.
 - Keep adjacent surfaces level with a subtle separator. Increase elevation progressively with actual overlap.
 - Keep the subject and its source visible while long details scroll independently of the diagram. Show where content continues and how much remains.
 - Provide keyboard equivalents, visible focus, complete accessible names and a way back to the triggering control.
-- Preserve selectable mathematical text and its reading order. Expose each expression once to assistive technology.
+- Preserve selectable mathematical text and its reading order. Expose each expression once to assistive technology. Copy the displayed source verbatim and identify any included imports.
 - Follow system appearance and motion preferences unless overridden. Preserve every outcome with motion reduced.
 
 ### View preferences

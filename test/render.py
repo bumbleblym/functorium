@@ -1923,7 +1923,7 @@ def check_disclosures(browser,url):
         if page.locator('#operations.compact').count():
             page.locator('#sheetHandle').press('ArrowUp')
             page.locator('#sheetHandle').press('ArrowUp')
-        buttons = page.locator('#inspector .copy')
+        buttons = page.locator('#inspector .copy:visible')
         positions = buttons.evaluate_all("""els=>els.map(e=>{
           const r=e.getBoundingClientRect(),icon=e.querySelector('svg').getBoundingClientRect()
           return [r.right,icon.left+icon.width/2]
@@ -2882,6 +2882,50 @@ def check_catalogue(browser, url):
         page.close()
 
 
+def check_inspector_actions(browser, url):
+    """Use the same controls on a construction, its graph entry and a comparison."""
+    page = browser.new_page(viewport=dict(width=402,height=874), reduced_motion='reduce')
+    page.add_init_script("""Object.defineProperty(navigator, 'clipboard', {
+      value: {writeText(text) { window.copied = text }}
+    })""")
+    page.goto(url+'#operations=dual-product.dual-product')
+    page.locator('#vertices .chosen').wait_for()
+    for _ in range(2):
+        page.locator('#sheetHandle').press('ArrowUp')
+    def copy(block, imports=''):
+        text = block.locator('pre').text_content()
+        button = block.get_by_role('button',name='Copy')
+        page.evaluate("window.copied = null")
+        button.press('Enter')
+        assert page.evaluate("window.copied") == imports + text
+        assert button.evaluate("b=>document.activeElement===b")
+        return text
+    operation = page.locator('#study .signature').first
+    operation.locator('summary').first.press('Enter')
+    source = copy(operation.locator('.snippet:visible').first)
+    assert source.startswith('unapply ::') and '<$>' in source
+    operation.locator('button[data-go=Functor]').press('Enter')
+    definition = copy(page.locator('#sec-def .snippet'))
+    assert 'class Functor' in definition
+    laws = page.locator('[data-section=laws]')
+    laws.locator('summary').press('Space')
+    assert page.locator('#sec-laws').is_visible()
+    page.locator('#sec-rel [data-go=Apply]').first.press('Enter')
+    assert page.locator('#details h1').text_content() == 'Apply'
+    assert page.locator('#sec-laws').is_visible()
+    imports = page.locator('#sec-example .imports').text_content()
+    copy(page.locator('#sec-example .snippet'), imports+'\n')
+    laws.locator('summary').press('Enter')
+    assert page.locator('#sec-laws').is_hidden()
+    page.locator('#pairNow').press('Enter')
+    assert 'Apply' in copy(page.locator('#compare .snippet').first)
+    for other, heading in [('Apply', 'Instances and concrete types'), ('Monoidal', 'Concrete types')]:
+        page.goto(url + '#compare=1&a=Semigroupal&b=' + other)
+        page.get_by_role('heading', name=heading, exact=True).wait_for()
+        assert page.locator('#compare').evaluate('e=>e.scrollWidth<=e.clientWidth+1')
+    page.close()
+
+
 def check_graph_sheet(browser, url):
     """The class sheet covers the graph without moving it or burying the source."""
     for w,h,subject in [(320,568,'Contra.Representable'), (402,874,'Apply'), (568,320,'Monoidal')]:
@@ -3026,7 +3070,7 @@ def check_nested_wires(page):
 # Browser checks already create contexts with their own media and input options.
 GROUPS = {
     "typography": (check_typography,),
-    "catalogue": (check_catalogue, check_graph_sheet),
+    "catalogue": (check_catalogue, check_graph_sheet, check_inspector_actions),
     "branches": (check_branches,),
     "appearance": (check_appearance, check_halos),
     "feedback": (check_inspection, check_orbit_feedback, check_axis_feedback, check_feedback),

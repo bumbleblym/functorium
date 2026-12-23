@@ -1,3 +1,4 @@
+import { icon } from './icons.js'
 import { charts } from './space.js'
 import { smoothstep } from './labels.js'
 import { spring } from './toggles.js'
@@ -56,7 +57,7 @@ export function slideTo(from, target, velocity = 0) {
   }
 }
 
-function field(system, axis, icon) {
+function field(system, axis) {
   const { label, choices } = charts[system].axes[axis]
   const buttons = choices.map((choice) => {
     const text = choice.replace(/variant$/, '<span class="suffix">variant</span>')
@@ -64,7 +65,7 @@ function field(system, axis, icon) {
   })
   return `<div class="choice binary" data-dim="${axis}" role="group" aria-label="${label}">${buttons.join('')}</div>`
 }
-function chartRow(system, icon) {
+function chartRow(system) {
   const label = system === 'categorical' ? 'Categorical' : 'Operational'
   const short = label === 'Operational' ? 'Op' : 'Cat'
   const name =
@@ -73,19 +74,19 @@ function chartRow(system, icon) {
     <div class="names"><button class="rowLabel dial" aria-label="${label}" title="${label} · Drag or use ↑ and ↓ to change coordinates">
       ${name}
     </button></div>
-    <div class="fields">${field(system, 1, icon)}${field(system, 2, icon)}</div>
+    <div class="fields">${field(system, 1)}${field(system, 2)}</div>
   </div>`
 }
 
-export function setupCoordinates(root, icon, frames, reduced, prefs, change) {
+export function setupCoordinates(root, frames, reduced, prefs, change) {
   root.innerHTML = `<div id="chartPicker" style="--step:${visualStep}px" role="region" aria-label="Coordinate system" aria-description="Drag vertically or use the mouse wheel or up and down arrows.">
     <div class="headings mapping" aria-hidden="true"><span>Variance</span><span>Direction</span></div>
     <div class="headings domains" aria-hidden="true"><span>Domain</span><span>Codomain</span></div>
-    ${chartRow('operational', icon)}${chartRow('categorical', icon)}
+    ${chartRow('operational')}${chartRow('categorical')}
   </div>
   <div class="tensors">
     <div class="rowLabel">${icon('Tensor')}<span>Tensor</span></div>
-    ${field('operational', 0, icon)}${field('operational', 3, icon)}
+    ${field('operational', 0)}${field('operational', 3)}
   </div>`
   const stage = root.firstElementChild
   const rows = [...stage.querySelectorAll('.chart')]

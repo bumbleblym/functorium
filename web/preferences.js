@@ -1,3 +1,4 @@
+import { icon } from './icons.js'
 // A single description drives defaults, controls and JSON validation.
 // Camera state and catalogue coordinates are deliberately absent.
 const slider = (label, value, max = 100, min = 0, step = 1, unit = '%') => ({
@@ -174,7 +175,7 @@ function input(key, f) {
     '"></output>'
   )
 }
-function group([name, settings], icon) {
+function group([name, settings]) {
   const rows = Object.entries(settings).map(([key, f]) => {
     const restore = adaptive.has(key) ? icon('reset') + 'Auto' : icon('reset')
     const reset = `<button hidden class="resetField" data-reset="${key}">${restore}</button>`
@@ -192,7 +193,7 @@ function group([name, settings], icon) {
   </p>`)
   return `<details><summary>${name}</summary>${rows.join('')}</details>`
 }
-export function setupPreferences(refresh, icon, motionQuery) {
+export function setupPreferences(refresh, motionQuery) {
   const $ = (id) => document.getElementById(id)
   const editor = $('viewJSON'),
     status = $('viewStatus')
@@ -213,7 +214,7 @@ export function setupPreferences(refresh, icon, motionQuery) {
     return serialize(snapshot)
   }
   const container = $('viewGroups')
-  container.innerHTML = Object.entries(groups).map(entry => group(entry, icon)).join('')
+  container.innerHTML = Object.entries(groups).map(group).join('')
   // Repeated captions such as Size are unambiguous outside the group too.
   for (const [name, group] of Object.entries(groups))
     for (const [key, field] of Object.entries(group))

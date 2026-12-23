@@ -1,6 +1,7 @@
+import { esc } from './markup.js'
 import { edgeDepth } from './surfaces.js'
 import { charts, otherChart, interactions, roundTripCases, vertices, pairFor, byId } from './space.js'
-import { studyFor, lawsFor, unitLabel, classSources, esc, refs, references, paragraph, section, snippet } from './study.js'
+import { studyFor, lawsFor, unitLabel, classSources, refs, references, paragraph, section, snippet } from './study.js'
 const $ = (id) => document.getElementById(id)
 const title = (pair) => pair.a.className + ' ↔ ' + pair.b.className
 const columns = (pair, render) =>
@@ -137,7 +138,7 @@ function roundTrips(pair) {
     refs(['Retract'])
   )
 }
-function interaction(i, highlight) {
+function interaction(i) {
   const evidence = (e) =>
     '<p><code>' + esc(e.claim) + '</code> · <strong>' + e.status + '</strong><br>' + esc(e.reason) + '</p>'
   const trips = (label, t) =>
@@ -148,12 +149,12 @@ function interaction(i, highlight) {
       i.laws.map(evidence).join('') +
       trips('Operation', i.binary) +
       trips('Unit and counit', i.unit) +
-      i.implementations.map((id) => snippet(id, highlight)).join('') +
+      i.implementations.map(snippet).join('') +
       refs(i.refs),
   )
 }
 
-export function describe(pair, system, highlight) {
+export function describe(pair, system) {
   const other = otherChart(system)
   const laws = [pair.a, pair.b].flatMap(lawsFor)
   const examples = interactions.filter((i) => i.members.includes(pair.a.id) && i.members.includes(pair.b.id))
@@ -192,7 +193,7 @@ export function describe(pair, system, highlight) {
         columns(pair, (op) => '<b>' + op.className + '</b>' + paragraph(studyFor(op).interpretation)),
     ) +
     roundTrips(pair) +
-    examples.map((i) => interaction(i, highlight)).join('') +
+    examples.map(interaction).join('') +
     section(
       'Constructions and limits',
       [pair.a, pair.b]
@@ -251,7 +252,7 @@ export function wireAt(x, y, geometry) {
   return best
 }
 
-export function setupEdges(svg, lines, marks, update, highlight, updateNames, viewport, cameraMoving) {
+export function setupEdges(svg, lines, marks, update, updateNames, viewport, cameraMoving) {
   const panel = $('comparison')
   let state,
     edges,
@@ -342,7 +343,7 @@ export function setupEdges(svg, lines, marks, update, highlight, updateNames, vi
     if (!panelChanged) return
     for (const id of ['derived', 'study']) $(id).hidden = !!state.edge
     panel.hidden = !state.edge
-    panel.innerHTML = state.edge ? describe(state.edge, state.system, highlight) : ''
+    panel.innerHTML = state.edge ? describe(state.edge, state.system) : ''
   }
   function paint(projected) {
     geometry = edges.map(({ a, b, axis, pair }, i) => {

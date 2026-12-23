@@ -1,13 +1,9 @@
 import guide from './guide.json' with { type: 'json' }
+import { icon } from './icons.js'
+import { classLabel, codeBlock, copyButton, esc, highlight } from './markup.js'
 import { entries } from './data.js'
 
 export const studyFor = (op) => guide.studies[op.className]
-export const esc = (value) =>
-  String(value)
-    .replaceAll('&', '&amp;')
-    .replaceAll('<', '&lt;')
-    .replaceAll('>', '&gt;')
-    .replaceAll('"', '&quot;')
 export const paragraph = (text) => '<p>' + esc(text) + '</p>'
 export const section = (title, body) =>
   '<details><summary>' + esc(title) + '</summary><div>' + body + '</div></details>'
@@ -24,7 +20,7 @@ export function refs(ids) {
           esc(r.url ?? entry.url) +
           '">' +
           esc(name) +
-          '&nbsp;<span aria-hidden="true">↗&#xfe0e;</span></a>'
+          '&nbsp;' + icon('external') + '</a>'
         )
       })
       .join('') +
@@ -37,7 +33,7 @@ export const references = (ids) =>
   section('References', refs(ids.filter((id) => !guide.references[id].class)))
 export const unitLabel = (op) => op.direction === 'Lax' ? 'Unit' : 'Counit'
 export const lawsFor = (op) => guide.conditions[op.direction]
-export const snippet = (key, highlight) => '<pre>' + highlight(guide.snippets[key]) + '</pre>'
+export const snippet = key => codeBlock(guide.snippets[key], 'construction')
 
 function diagram(law) {
   const columns = law.paths.map((text) => {
@@ -54,7 +50,7 @@ function diagram(law) {
 }
 
 function classLink(id) {
-  return `<button data-go="${id}" aria-label="Open ${id} in the class graph">${esc(id)}<span aria-hidden="true">↗&#xfe0e;</span></button>`
+  return `<button data-go="${esc(id)}" aria-label="Open ${esc(id)} in the class graph"><span>${classLabel(id)}</span>${icon('graph')}</button>`
 }
 
 function canonicalProviders([base, ...others], methods) {
@@ -68,7 +64,7 @@ function canonicalProviders([base, ...others], methods) {
   return primary + '<h4>Coinciding by law</h4><dl class="providers">' + rows.join('') + '</dl>'
 }
 
-function classes(ids, highlight, canonical = false, methods) {
+function classes(ids, canonical = false, methods) {
   if (!ids.length) return ''
   const links = canonical
     ? canonicalProviders(ids, methods)
@@ -78,9 +74,8 @@ function classes(ids, highlight, canonical = false, methods) {
     .map((id) => {
       const c = entries[id]
       return (
-        '<h4>' + esc(id) + '</h4><pre>' +
-        highlight(c.def) +
-        '</pre>' +
+        '<h4>' + esc(id) + '</h4>' +
+        codeBlock(c.def, id + ' definition') +
         c.instances
           .slice(0, 2)
           .map(([name, desc]) => '<p><code>' + esc(name) + '</code> · ' + esc(desc) + '</p>')
@@ -94,22 +89,21 @@ function classes(ids, highlight, canonical = false, methods) {
 
 // Keep the copy action outside the disclosure. It stays available
 // with the signature and never toggles the explanation.
-function signature(title, codeId, copyId, value, body, highlight, icon) {
-  const label = 'Copy ' + title.toLowerCase() + ' signature'
+function signature(title, codeId, copyId, value, body) {
   return `<div class="signature">
     <details>
       <summary><span>${title}</span><code id="${codeId}">${highlight(value)}</code></summary>
       <div>${body}</div>
     </details>
-    <button id="${copyId}" class="iconBtn copy" data-copy="${esc(value)}" aria-label="${label}" title="${label}">${icon('copy')}</button>
+    ${copyButton(value, title.toLowerCase() + ' signature', copyId)}
   </div>`
 }
 
-export function renderStudy(op, highlight, icon) {
+export function renderStudy(op) {
   const s = studyFor(op)
   const [natural, associative, left, right] = lawsFor(op)
   const base = s.mappingClass
-  const code = s.canonical ? snippet(op.operationName, highlight) : ''
+  const code = s.canonical ? snippet(op.operationName) : ''
   const titles =
     op.direction === 'Lax'
       ? 'μ combines two contexts and η introduces the unit.'
@@ -131,7 +125,7 @@ export function renderStudy(op, highlight, icon) {
         esc(c.title) +
         '</h4>' +
         paragraph(c.assumptions) +
-        snippet(c.code, highlight) +
+        snippet(c.code) +
         '<p><code>back . forth = id</code> and <code>forth . back = id</code> under these assumptions.</p>' +
         paragraph(c.proof) +
         refs(c.refs),
@@ -144,15 +138,13 @@ export function renderStudy(op, highlight, icon) {
       'copyType',
       op.operationName + ' :: ' + op.signature,
       paragraph(s.construction) +
-        classes(s.operationClasses, highlight, s.canonical, s.coincidingMethods) +
+        classes(s.operationClasses, s.canonical, s.coincidingMethods) +
         code +
         '<h4>Boundary case</h4>' +
         paragraph(s.boundary) +
         refs([base]) +
         diagram(natural) +
         diagram(associative),
-      highlight,
-      icon,
     ) +
     signature(
       unitLabel(op),
@@ -160,8 +152,8 @@ export function renderStudy(op, highlight, icon) {
       'copyUnit',
       op.unitName + ' :: ' + op.unitSignature,
       paragraph(s.unitNote) +
-        classes(s.unitClasses, highlight) +
-        (s.unitCode ? snippet(s.unitCode, highlight) : '') +
+        classes(s.unitClasses) +
+        (s.unitCode ? snippet(s.unitCode) : '') +
         (s.unitClasses.length || s.unitCode ? '' : paragraph('No class in the catalogue provides this ' + unitLabel(op).toLowerCase() + '.')) +
         '<h4>Boundary case</h4>' +
         paragraph(s.unitBoundary) +
@@ -171,8 +163,6 @@ export function renderStudy(op, highlight, icon) {
         ' may violate these laws.</p>' +
         diagram(left) +
         diagram(right),
-      highlight,
-      icon,
     ) +
     section('Overview and notation', notation) +
     section(
