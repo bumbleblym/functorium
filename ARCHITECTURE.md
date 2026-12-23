@@ -9,8 +9,9 @@ operations, laws and references. [The exporter](catalogue.mjs) produces
 four static JSON documents. The browser needs no application server.
 Keep layout, camera and interaction state outside this interchange boundary.
 
-Identify a paper by the work. Use a distinctive title-based key, credit
-all authors in publication order and keep section links with their source.
+Identify each work by a distinctive title-based key and credit all authors
+in publication order. Match reading notes and page numbers to the linked
+edition. Keep section links with their source.
 
 | Document | Source and interpretation |
 | --- | --- |

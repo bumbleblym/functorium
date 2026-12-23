@@ -21,6 +21,9 @@ data Reference
   | AFormulationOfTheSimpleTheoryOfTypes
   | UsingTypesAsSearchKeysInFunctionLibraries
   | ProvableIsomorphismsOfTypes
+  | ASystemOfConstructorClasses
+  | PolarizedHigherOrderSubtyping
+  | PolarizedSubtypingForSizedTypes
   | Monoidal | OplaxArticle | Natural | Cartesian | Retract
   deriving (Eq, Ord, Show)
 
@@ -33,6 +36,7 @@ references =
   [ Monoidal, OplaxArticle, Natural, Cartesian, Retract
   , ApplicativeProgrammingWithEffects, AFormulationOfTheSimpleTheoryOfTypes
   , UsingTypesAsSearchKeysInFunctionLibraries, ProvableIsomorphismsOfTypes
+  , ASystemOfConstructorClasses, PolarizedHigherOrderSubtyping, PolarizedSubtypingForSizedTypes
   ] ++
   map Haddock [M.Functor,M.Contravariant,M.Apply,M.Applicative,M.Alt,M.Plus,M.Alternative,
                M.Divise,M.Divisible,M.Decide,M.Conclude,M.Decidable]
@@ -47,6 +51,14 @@ instance ToJSON Reference where
   toJSON ProvableIsomorphismsOfTypes =
     paper "Provable isomorphisms of types" "Kim B. Bruce, Roberto Di Cosmo & Giuseppe Longo (1992)"
           "10.1017/S0960129500001444"
+  toJSON ASystemOfConstructorClasses =
+    paper "A system of constructor classes: overloading and implicit higher-order polymorphism"
+          "Mark P. Jones (1995)" "10.1017/S0956796800001210"
+  toJSON PolarizedHigherOrderSubtyping =
+    publication "Polarized Higher-Order Subtyping" "Martin Steffen (1998)"
+                "https://martinsteffen.github.io/assets/download/theses/diss/diss.pdf#page=80"
+  toJSON PolarizedSubtypingForSizedTypes =
+    paper "Polarized Subtyping for Sized Types" "Andreas Abel (2006)" "10.1007/11753728_39"
   toJSON Monoidal = article "monoidal functor"
   toJSON OplaxArticle = article "oplax monoidal functor"
   toJSON Natural = article "natural transformation"
@@ -54,7 +66,10 @@ instance ToJSON Reference where
   toJSON Retract = article "retract"
 
 paper :: Text -> Text -> Text -> Value
-paper title credit doi = object ["title" .= (title <> " · " <> credit), "url" .= ("https://doi.org/" <> doi)]
+paper title credit doi = publication title credit ("https://doi.org/" <> doi)
+
+publication :: Text -> Text -> Text -> Value
+publication title credit url = object ["title" .= (title <> " · " <> credit), "url" .= url]
 
 article :: Text -> Value
 article title = object ["title" .= ("nLab · " <> title),

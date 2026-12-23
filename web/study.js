@@ -168,7 +168,13 @@ export function renderStudy(op, highlight, icon) {
         refs(['UsingTypesAsSearchKeysInFunctionLibraries']) +
         '<p>Section 4.1 shows how to give <code>(a, b) → c</code> and <code>a → b → c</code> the same search key.</p>' +
         refs(['ProvableIsomorphismsOfTypes']) +
-        '<p>Section 2 gives inverse maps for currying, splitting a pair of results and removing the unit type.</p>',
+        '<p>Section 2 gives inverse maps for currying, splitting a pair of results and removing the unit type.</p>' +
+        refs(['ASystemOfConstructorClasses']) +
+        '<p>On pp. 6–7, Jones explains why <code>f</code> in <code>Functor f</code> has kind <code>* → *</code> and <code>f a</code> has kind <code>*</code>.</p>' +
+        refs(['PolarizedHigherOrderSubtyping']) +
+        '<p>Fix the shape of a kind and vary the polarities on its arrows. Lemma 5.12 shows that the resulting kinds form a lattice.</p>' +
+        refs(['PolarizedSubtypingForSizedTypes']) +
+        '<p>On p. 381, Abel shows why covariance is safe for a read-only list and unsafe for an array that also allows writes.</p>',
     )
   )
 }

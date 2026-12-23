@@ -1924,18 +1924,24 @@ def check_disclosures(browser,url):
         assert len(positions)==3 and all(max(xs)-min(xs)<.2 for xs in zip(*positions)), (w,h,positions)
         references = page.locator('#study summary',has_text='References')
         references.press('Enter')
-        for work,credit,href in [
-            ('Applicative programming with effects','Conor McBride & Ross Paterson',
-             'https://www.staff.city.ac.uk/~ross/papers/Applicative.pdf#page=10'),
+        cited = ('Applicative programming with effects','Conor McBride & Ross Paterson',
+                 'https://www.staff.city.ac.uk/~ross/papers/Applicative.pdf#page=10')
+        further_reading = [
             ('A formulation of the simple theory of types','Alonzo Church','https://doi.org/10.2307/2266170'),
             ('Using types as search keys in function libraries','Mikael Rittri','https://doi.org/10.1017/S095679680000006X'),
             ('Provable isomorphisms of types','Kim B. Bruce, Roberto Di Cosmo & Giuseppe Longo',
              'https://doi.org/10.1017/S0960129500001444'),
-        ]:
+            ('A system of constructor classes: overloading and implicit higher-order polymorphism',
+             'Mark P. Jones (1995)','https://doi.org/10.1017/S0956796800001210'),
+            ('Polarized Higher-Order Subtyping','Martin Steffen (1998)',
+             'https://martinsteffen.github.io/assets/download/theses/diss/diss.pdf#page=80'),
+            ('Polarized Subtyping for Sized Types','Andreas Abel (2006)','https://doi.org/10.1007/11753728_39'),
+        ]
+        for work,_,href in further_reading:
+            assert page.locator(f'#study a[href="{href}"]').count()==1, work
+        for work,credit,href in [cited,*further_reading]:
             paper = page.get_by_role('link',name=work)
             assert paper.get_attribute('href')==href and credit in paper.text_content(), work
-            if 'doi.org' in href:
-                assert page.locator(f'#study a[href="{href}"]').count()==1, work
             # A long source title can wrap. Keep its link marker with the last word.
             assert paper.evaluate("""a=>{
               const title=document.createRange()
