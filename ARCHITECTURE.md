@@ -24,6 +24,11 @@ and can take zero or more arguments. Only fully applied built-in formers
 have structural rules. For `App (Former Fun) [input, output]`, reversal
 swaps only the outer endpoints. Rendering follows Haskell precedence.
 
+Binders assign kinds to names. Each kind arrow records the variance of
+its argument. `subsumes available required` compares mapping capabilities.
+Phantom supports both directions. Either direction suffices for invariant
+mapping when given both maps.
+
 [Normal](src/Functorium/Normal.hs) derives comparison keys from terms
 under total, extensional equality. Each key is a sorted product of
 functions with atomic results. The empty product is `()` and the empty

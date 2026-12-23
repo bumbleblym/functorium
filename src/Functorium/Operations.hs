@@ -15,7 +15,7 @@ import Data.Aeson.Types (Pair)
 import Data.Char (toLower)
 import Data.Text (Text)
 import qualified Data.Text as T
-import Functorium.Term
+import Functorium.Term hiding (Variance (..))
 
 data Orientation = Id | Dual deriving (Eq, Ord, Show, Enum, Bounded)
 data Side = Side Orientation Tensor deriving (Eq, Ord, Show)

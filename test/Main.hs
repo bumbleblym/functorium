@@ -11,7 +11,8 @@ import Functorium hiding (Contravariant, left, right)
 import qualified Data.Set as Set
 import Functorium.Normal
 import Functorium.Operations
-import Functorium.Term
+import Functorium.Term hiding (Variance (..))
+import qualified Functorium.Term as T
 import qualified Functorium.Edges as E
 import qualified Functorium.Guide as Guide
 import qualified Functorium.Interactions as I
@@ -22,6 +23,25 @@ import Data.Void (absurd)
 
 check :: String -> Bool -> IO ()
 check label ok = unless ok (fail label)
+
+checkVariance :: IO ()
+checkVariance = do
+  let vs = [minBound .. maxBound] :: [T.Variance]
+      -- Reversing the order turns greatest lower bounds into least upper bounds.
+      meets above x y = [m | m <- lower, all (above m) lower]
+        where lower = [z | z <- vs, above x z, above y z]
+      meet = meets subsumes
+      join = meets (flip subsumes)
+  check "variance subsumption is reflexive" $ all (\x -> subsumes x x) vs
+  check "variance subsumption is antisymmetric" $
+    and [x == y | x <- vs, y <- vs, subsumes x y, subsumes y x]
+  check "variance subsumption is transitive" $
+    and [subsumes x z | x <- vs, y <- vs, z <- vs, subsumes x y, subsumes y z]
+  check "every pair of variances has a unique meet and join" $
+    and [length (boundOf x y) == 1 | x <- vs, y <- vs, boundOf <- [meet,join]]
+  check "covariance and contravariance meet at invariant and join at phantom" $
+    meet T.Covariant T.Contravariant == [T.Invariant] &&
+    join T.Covariant T.Contravariant == [T.Phantom]
 
 bound :: Char -> Head
 bound = Bound . singletonName
@@ -155,6 +175,7 @@ checkNormal = do
 
 main :: IO ()
 main = do
+  checkVariance
   checkApplications
   checkNormalSoundness
   checkNormal
