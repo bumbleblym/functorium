@@ -75,6 +75,14 @@ Chapter 5 studies isomorphisms of polymorphic types. Pairing with `()` and
 projecting back work for every `a`, so `∀a. (a, ()) → a` and `∀a. a → a` are
 isomorphic.
 
+### [The Yoneda Reduction of Polymorphic Types](https://doi.org/10.4230/LIPIcs.CSL.2021.35)
+
+Paolo Pistone & Luca Tranchini (2021)
+
+Equations (1) and (2) on p. 35:4 eliminate a quantifier using variance.
+For covariant `F`, `∀x. (a → x) → F x` reduces to `F a`. For contravariant
+`F`, reverse the arrow inside the parentheses.
+
 ## Kinds and variance
 
 ### [A system of constructor classes: overloading and implicit higher-order polymorphism](https://doi.org/10.1017/S0956796800001210)
