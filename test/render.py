@@ -142,10 +142,16 @@ def check_appearance(browser, url):
 
 
 def check_typography(page):
-    page.locator("#study .signature summary").first.click()
+    operation = page.locator("#study .signature").first
+    heading = operation.locator(":scope > details > summary")
+    heading.click()
+    definitions = operation.locator("summary", has_text="Definitions and examples")
+    definitions.click()
+    code = "#study .signature details[open] details[open] pre"
+    page.locator(code).first.scroll_into_view_if_needed()
     selectors = ["#vertices .chosen", "#gizmo button span:last-child",
                  ".tensors button[aria-pressed=true]>span", "#structureName",
-                 "#meaning", "#study pre", "#equation", "#formulaArrow"]
+                 "#meaning", code, "#equation", "#formulaArrow"]
     if page.context.browser.browser_type.name == "chromium":
         session = page.context.new_cdp_session(page)
         session.send("DOM.enable")
@@ -184,7 +190,8 @@ def check_typography(page):
       }
     }""", selectors)
     assert not result, result
-    page.locator("#study .signature summary").first.click()
+    definitions.click()
+    heading.click()
     print("Rendered labels, type families and formula cells passed")
 
 
@@ -1971,12 +1978,19 @@ def check_disclosures(browser,url):
           return [s.parentElement.open, getComputedStyle(s).listStyleType,
                   Math.sign(new DOMMatrix(icon.transform).b), parseFloat(icon.transitionDuration)]
         }""")
-    for summary in page.locator('#study summary:visible').all():
-        assert marker(summary)==[False,'none',-1,0]
+    def exercise(detail):
+        summary = detail.locator(':scope > summary')
+        label = summary.text_content()
+        assert marker(summary)==[False,'none',-1,0], label
         summary.press('Enter')
-        assert marker(summary)==[True,'none',1,0]
+        assert marker(summary)==[True,'none',1,0], label
+        # A nested summary accepts keyboard input only while its parent is open.
+        for child in detail.locator(':scope > div > details').all():
+            exercise(child)
         summary.press('Space')
-        assert marker(summary)==[False,'none',-1,0]
+        assert marker(summary)==[False,'none',-1,0], label
+    for detail in page.locator('#study > details, #study > .signature > details').all():
+        exercise(detail)
     for code in page.locator('#study summary code').all():
         assert code.evaluate("e=>getComputedStyle(e).userSelect || getComputedStyle(e).webkitUserSelect")=='text'
     set_motion(page,reduced=False)

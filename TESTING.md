@@ -69,6 +69,9 @@ without filters for full coverage. Installed Chrome can be selected with
 - Exercise both sides of a layout transition and a representative real
   device size. Derive clearances from actual text and painted bounds.
   Check hit areas separately. Use pixel evidence for paint failures.
+- Open each enclosing disclosure before measuring its contents or using
+  the keyboard inside it. Engines can disagree on which descendants of
+  a closed disclosure match a visibility filter.
 - Wait for the application state or a frame boundary with a deadline.
   Exercise reversal, cancellation and reduced motion. Check the committed
   URL, selection, focus and camera after temporary interactions.
