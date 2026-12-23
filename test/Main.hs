@@ -2,9 +2,10 @@
 
 module Main (main) where
 
-import Control.Monad (unless)
+import Control.Monad (forM_, unless)
 import Data.Aeson (eitherDecode, encode, fromJSON, toJSON, Result (..))
 import Data.Either (isLeft)
+import Data.List.NonEmpty (NonEmpty (..))
 import qualified Data.Map.Strict as Map
 import Functorium hiding (Contravariant, left, right)
 import qualified Data.Set as Set
@@ -21,6 +22,50 @@ import Data.Void (absurd)
 
 check :: String -> Bool -> IO ()
 check label ok = unless ok (fail label)
+
+-- Leaves have depth zero. Each composite occurs once, at its outer constructor.
+termsUpTo :: Int -> [Term]
+termsUpTo depth
+  | depth <= 0 = leaves
+  | otherwise = leaves ++ map F ts ++
+      [op x y | op <- [Tensor Product, Tensor Sum, Fun], x <- ts, y <- ts]
+  where
+    leaves = [Var A, Var B, Unit Product, Unit Sum]
+    ts = termsUpTo (depth - 1)
+
+-- Interpret the original syntax independently of normalisation. In particular,
+-- there is one function from the empty set to itself, so 0 ^ 0 = 1.
+cardinality :: Integer -> Integer -> (Integer -> Integer) -> Term -> Integer
+cardinality a b f = size
+  where
+    size (Var A) = a
+    size (Var B) = b
+    size (F x) = f (size x)
+    size (Unit Product) = 1
+    size (Unit Sum) = 0
+    size (Tensor Product x y) = size x * size y
+    size (Tensor Sum x y) = size x + size y
+    size (Fun x y) = size y ^ size x
+
+checkNormalSoundness :: IO ()
+checkNormalSoundness = do
+  let terms = termsUpTo 2
+      models = [(a,b,label,f) | a <- [0..3], b <- [0..3],
+                (label,f) <- [("n+1",(+1)), ("n+n",\n -> n+n), ("n*n+1",\n -> n*n+1)]]
+      groups = Map.fromListWith (<>) [(normalise t, t :| []) | t <- terms]
+  check "bounded term and model coverage" (length terms == 9468 && length models == 48)
+  -- Equality with one representative implies equality for every pair in the group.
+  forM_ (Map.toList groups) $ \(key, x :| xs) ->
+    forM_ models $ \(a,b,label,f) -> do
+      let size = cardinality a b f
+          expected = size x
+      forM_ xs $ \y -> do
+        let actual = size y
+        unless (expected == actual) $ fail $
+          "Unequal cardinalities for key " ++ show key ++
+          " with a=" ++ show a ++ ", b=" ++ show b ++ ", f(n)=" ++ label ++
+          "\n  " ++ show x ++ " has size " ++ show expected ++
+          "\n  " ++ show y ++ " has size " ++ show actual
 
 checkNormal :: IO ()
 checkNormal = do
@@ -63,6 +108,7 @@ checkNormal = do
 
 main :: IO ()
 main = do
+  checkNormalSoundness
   checkNormal
   check "Aeson byte round trip" (eitherDecode (encode catalogue) == Right catalogue)
   check "Aeson value round trip" (fromJSON (toJSON catalogue) == Success catalogue)
