@@ -5,6 +5,7 @@
 module Functorium.Model
   ( Catalogue (..), schemaVersion
   , ClassId (..), PresentationId (..), ConceptId (..), conceptName
+  , relatedClass, operationJSON
   , Package (..), Concept (..), Source (..), Documentation (..)
   , Law (..), Instance (..), Example (..), Relationship (..), Basis (..), Comparison (..)
   ) where
@@ -19,6 +20,8 @@ import Data.Map.Strict (Map)
 import qualified Data.Map.Strict as Map
 import Data.Text (Text)
 import qualified Data.Text as T
+import Functorium.Operations (Operation (..), Orientation (..), Side (..), operationFields)
+import Functorium.Term (Tensor (..))
 import GHC.Generics (Generic)
 
 -- | Names of Haskell classes, distinct from mathematical presentations.
@@ -39,6 +42,19 @@ data ClassId
   | Representable | Adjunction | ContraRepresentable | ContraAdjunction | ComonadApply
   | ComonadEnv | ComonadStore | ComonadTraced
   deriving (Eq, Ord, Show, Enum, Bounded, Generic)
+
+-- | Explicit links to related operations in the class catalogue.
+relatedClass :: Operation -> Maybe ClassId
+relatedClass (Operation (Side o t) (Side Id Product)) = Just $ case (o,t) of
+  (Id, Product) -> Apply
+  (Id, Sum) -> Alt
+  (Dual, Product) -> Divise
+  (Dual, Sum) -> Decide
+relatedClass _ = Nothing
+
+-- | Include the catalogue link, even when the operation has no class.
+operationJSON :: Operation -> Value
+operationJSON op = object (("relatedClass" .= relatedClass op) : operationFields op)
 
 -- | Names of the six equivalent mathematical presentations.
 data PresentationId = Semigroupal | Monoidal | SumPairing | SumUnit | Join | UnitAndJoin

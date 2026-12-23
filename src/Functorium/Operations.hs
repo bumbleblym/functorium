@@ -7,14 +7,14 @@ module Functorium.Operations
   , Variance (..), Direction (..)
   , Operational (..), toOperational, toCategorical, className, operationName
   , nullarySignature, binarySignature, unitName
-  , binaryOperations, variance, direction, signature, relatedClass
+  , binaryOperations, variance, direction, signature, operationFields
   ) where
 
 import Data.Aeson (ToJSON (..), object, (.=))
+import Data.Aeson.Types (Pair)
 import Data.Char (toLower)
 import Data.Text (Text)
 import qualified Data.Text as T
-import Functorium.Model (ClassId (Apply, Alt, Divise, Decide))
 import Functorium.Term
 
 data Orientation = Id | Dual deriving (Eq, Ord, Show, Enum, Bounded)
@@ -45,7 +45,7 @@ toCategorical (Operational x y z w) = Operation (Side c x) (Side d w)
 lowerHead :: Text -> Text
 lowerHead s = maybe s (\(h,t) -> T.cons (toLower h) t) (T.uncons s)
 
--- | These are structural names. Only 'relatedClass' claims provenance.
+-- | A structural name makes no claim about a Haskell class.
 className :: Operation -> Text
 className op = prefix <> directed
   where
@@ -98,29 +98,22 @@ unitName op = case w of
 signature :: Operation -> Text
 signature = renderSignature . binarySignature
 
--- | Explicit links to related operations in the class catalogue.
-relatedClass :: Operation -> Maybe ClassId
-relatedClass (Operation (Side o t) (Side Id Product)) = Just $ case (o,t) of
-  (Id, Product) -> Apply
-  (Id, Sum) -> Alt
-  (Dual, Product) -> Divise
-  (Dual, Sum) -> Decide
-relatedClass _ = Nothing
-
 instance ToJSON Side where
   toJSON (Side o t) = object ["orientation" .= show o, "tensor" .= show t]
 
--- | Derived fields are computed from the coordinates on export.
+-- | Fields determined by the coordinates alone.
+operationFields :: Operation -> [Pair]
+operationFields op =
+  [ "domain" .= domain op
+  , "codomain" .= codomain op
+  , "variance" .= show (variance op)
+  , "direction" .= show (direction op)
+  , "className" .= className op
+  , "operationName" .= operationName op
+  , "signature" .= signature op
+  , "unitName" .= unitName op
+  , "unitSignature" .= renderSignature (nullarySignature op)
+  ]
+
 instance ToJSON Operation where
-  toJSON op = object
-    [ "domain" .= domain op
-    , "codomain" .= codomain op
-    , "variance" .= show (variance op)
-    , "direction" .= show (direction op)
-    , "className" .= className op
-    , "operationName" .= operationName op
-    , "signature" .= signature op
-    , "unitName" .= unitName op
-    , "unitSignature" .= renderSignature (nullarySignature op)
-    , "relatedClass" .= relatedClass op
-    ]
+  toJSON = object . operationFields

@@ -83,7 +83,7 @@ instance ToJSON Correspondence where
 
 -- | The implementation keys index compiled regions in Constructions.hs.
 alternatives :: Operation -> [Correspondence]
-alternatives op = case relatedClass op of
+alternatives op = case M.relatedClass op of
   Just M.Apply ->
     [ Correspondence "Apply · (<.>)" "pairing"
       "Lawful fmap, natural pairing and the Apply composition and mapping laws. Use (<*>) for compatible Applicative."
@@ -242,7 +242,7 @@ study op = Study intent example limit unitNote' unitLimit classes code refs (alt
       _ -> Nothing
     base = case v of Covariant -> M.Functor; Contravariant -> M.Contravariant
     refs = [Natural,Cartesian,Monoidal,McBride] ++ [OplaxArticle | z==Oplax] ++
-      map Haddock (base : maybe classes (:classes) (relatedClass op))
+      map Haddock (base : maybe classes (:classes) (M.relatedClass op))
 
 guide :: Value
 guide = object
