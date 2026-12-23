@@ -239,6 +239,16 @@ checkYoneda = do
       same s t = normalise s == normalise t
       represented t = allX (fun (fun t x) fx)
       dual t = allX (fun (fun x t) fx)
+  let split = operationTerm (Operation (Side Dual Product) (Side Dual Product))
+      tagged = operationTerm (Operation (Side Id Sum) (Side Id Sum))
+      quantifyAB = co . q [ty 'a',ty 'b']
+      branch t = fun (fTerm t) (fTerm (choice aTerm bTerm))
+  check "structural keys preserve the distinction between splitting and tagging" $
+    structuralKey split /= structuralKey tagged && same split tagged &&
+    structuralKey tagged == structuralKey (quantifyAB (pair (branch aTerm) (branch bTerm)))
+  check "structural keys stop before either Yoneda contraction" $
+    structuralKey (co (represented aTerm)) /= structuralKey (co (fTerm aTerm)) &&
+    structuralKey (contra (dual aTerm)) /= structuralKey (contra (fTerm aTerm))
   check "Yoneda and its dual use the declared variance, including outer scopes" $
     same (co (represented aTerm)) (co (fTerm aTerm)) &&
     same (contra (dual aTerm)) (contra (fTerm aTerm)) &&
@@ -404,6 +414,8 @@ checkNormalSoundness = do
       classes = Set.fromList . Map.elems . groupByKeys
       close = Quant Universal [Binder (singletonName 'f') (T.Arrow T.Invariant Type Type),
                                Binder (singletonName 'a') Type, Binder (singletonName 'b') Type]
+  check "structural and full keys agree on unquantified terms" $
+    map structuralKey terms == keys
   -- An invariant head isolates binder exchange from Yoneda and product splitting.
   check "closing f t identifies exactly the open classes related by swapping a and b" $
     classes (map (normalise . close . fTerm) terms) == classes (zipWith min keys (map normalise swapped))

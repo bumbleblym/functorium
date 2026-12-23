@@ -61,7 +61,8 @@ parametric polymorphism and drop binders unused in that factor. Sort the
 remaining binders by kind and take the least body over exchanges within
 each kind.
 
-Under parametricity, Yoneda identifies `forall x. (a -> x) -> F x` with
+`structuralKey` stops at these isomorphisms. `normalise` also uses
+parametricity. Yoneda identifies `forall x. (a -> x) -> F x` with
 `F a` for covariant `F`. Reverse the map for contravariant `F`. Combine
 representing objects by sum or product respectively, including the empty
 families `Void` and `()`. Check the variance of the entire remainder and
@@ -72,8 +73,9 @@ object until contraction, then split any remaining sum inputs.
 Opaque applications retain their head and normalised arguments in order.
 Assume they preserve isomorphisms without assuming they preserve either
 tensor. A factor `u -> Void` determines any factor `(u,v) -> a` by
-absurdity. Equal keys imply a structural isomorphism. Different keys can
-still denote isomorphic types. Rendering follows Haskell precedence.
+absurdity. Equal keys imply an isomorphism under the corresponding
+assumptions. Different keys can still denote isomorphic types.
+Rendering follows Haskell precedence.
 Syntactic reversal swaps only the outer arrow's endpoints.
 
 The [study renderer](web/study.js) uses the same source string for a
