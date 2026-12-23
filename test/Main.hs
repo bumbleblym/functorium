@@ -43,6 +43,18 @@ checkVariance = do
     meet T.Covariant T.Contravariant == [T.Invariant] &&
     join T.Covariant T.Contravariant == [T.Phantom]
 
+checkBinders :: IO ()
+checkBinders = forM_ binaryOperations $ \op -> do
+  let Operation (Side c _) (Side d _) = op
+      Operational _ v _ _ = toOperational op
+      f = Binder (singletonName 'f') (T.Arrow (toVariance v) Type Type)
+      a = Binder (singletonName 'a') Type
+      b = Binder (singletonName 'b') Type
+  check ("variance follows both orientations for " ++ show op) $
+    toVariance v == (if c == d then T.Covariant else T.Contravariant)
+  check ("both signatures bind f at the coordinate variance for " ++ show op) $
+    functor op == f && unitBinders op == [f] && operationBinders op == [f,a,b]
+
 bound :: Char -> Head
 bound = Bound . singletonName
 
@@ -176,6 +188,7 @@ checkNormal = do
 main :: IO ()
 main = do
   checkVariance
+  checkBinders
   checkApplications
   checkNormalSoundness
   checkNormal

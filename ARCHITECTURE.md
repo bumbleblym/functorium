@@ -136,7 +136,9 @@ For domain tensor C and codomain tensor D, the lax binary arrow is
 `F a ⊗D F b → F (a ⊗C b)` and the unit is `ID → F IC`. Codomain Dual
 reverses both. For orientation bits d and c, the operational bits are
 variance d XOR c and direction c. The inverse takes variance XOR direction
-for d and direction for c. Two vertices can share a signature.
+for d and direction for c. Two vertices can share a signature. Both the
+binary and unit binders take the variance of `f` from the coordinates,
+since the term alone cannot distinguish the two mapping directions.
 
 The charts index domain tensor, variance or domain orientation, direction
 or codomain orientation, then codomain tensor. A one-bit difference gives

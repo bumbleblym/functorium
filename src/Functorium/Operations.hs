@@ -4,8 +4,9 @@
 -- assertion that an implementation exists, or that any laws hold.
 module Functorium.Operations
   ( Orientation (..), Side (..), Operation (..)
-  , Variance (..), Direction (..)
+  , Variance (..), toVariance, Direction (..)
   , Operational (..), toOperational, toCategorical, className, operationName
+  , functor, unitBinders, operationBinders
   , unitTerm, operationTerm, unitName
   , binaryOperations, variance, direction, signature, operationFields
   ) where
@@ -16,6 +17,7 @@ import Data.Char (toLower)
 import Data.Text (Text)
 import qualified Data.Text as T
 import Functorium.Term hiding (Variance (..))
+import qualified Functorium.Term as Term (Variance (..))
 
 data Orientation = Id | Dual deriving (Eq, Ord, Show, Enum, Bounded)
 data Side = Side Orientation Tensor deriving (Eq, Ord, Show)
@@ -71,23 +73,39 @@ variance (Operation (Side c _) (Side d _))
   | c == d = Covariant
   | otherwise = Contravariant
 
+toVariance :: Variance -> Term.Variance
+toVariance Covariant = Term.Covariant
+toVariance Contravariant = Term.Contravariant
+
 direction :: Operation -> Direction
 direction (Operation _ (Side Id _)) = Lax
 direction (Operation _ (Side Dual _)) = Oplax
+
+fName, aName, bName :: Name
+fName = singletonName 'f'
+aName = singletonName 'a'
+bName = singletonName 'b'
+
+functor :: Operation -> Binder
+functor op = Binder fName (Arrow (toVariance (variance op)) Type Type)
+
+unitBinders, operationBinders :: Operation -> [Binder]
+unitBinders op = [functor op]
+operationBinders op = [functor op, Binder aName Type, Binder bName Type]
 
 direct :: Operation -> Term -> Term -> Term
 direct op = case direction op of Lax -> fun; Oplax -> flip fun
 
 applyF :: Term -> Term
-applyF x = App (Bound (singletonName 'f')) [x]
+applyF x = App (Bound fName) [x]
 
 unitTerm, operationTerm :: Operation -> Term
 unitTerm op@(Operation (Side _ c) (Side _ d)) = direct op (unit d) (applyF (unit c))
 operationTerm op@(Operation (Side _ c) (Side _ d)) =
   direct op (tensor d (applyF a) (applyF b)) (applyF (tensor c a b))
   where
-    a = App (Bound (singletonName 'a')) []
-    b = App (Bound (singletonName 'b')) []
+    a = App (Bound aName) []
+    b = App (Bound bName) []
 
 unitName :: Operation -> Text
 unitName op = case w of
