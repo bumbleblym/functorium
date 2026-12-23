@@ -38,6 +38,12 @@ Compare methods by declaring class and GHC name. Test an omitted method
 even when another method of that class remains. Keep instance indices
 fixed and additional constraints visible when computing the key.
 
+Check a [derived witness](test/evidence/Derivation.hs) against the same
+quoted definition GHC compiles. Build it from its arguments, methods of
+the class or its superclasses, and fixed polymorphic combinators and
+constructors. A type alone cannot rule out a chosen value such as the
+message in `fail ""`.
+
 ## Iterate locally
 
 Run `npm test` in `nix develop` for Cabal, export and Node checks. After

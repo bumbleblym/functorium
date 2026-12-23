@@ -6,6 +6,7 @@
 module Main where
 
 import Check (checkProvisions)
+import Derivation (derivations)
 import qualified Control.Applicative
 import qualified Control.Arrow
 import qualified Control.Category
@@ -63,51 +64,77 @@ import qualified Functorium.Constructions as C
 import Functorium.Evidence (provisions)
 import Prelude hiding (Functor)
 
-zip'Representable :: Data.Functor.Rep.Representable f => f a -> f b -> f (a,b)
-zip'Representable = Data.Functor.Rep.liftR2 (,)
+-- Negative controls for a chosen value and a polymorphic helper hiding it.
+message :: String
+message = "empty"
 
-one'Distributive :: Distributive f => f ()
-one'Distributive = getConst <$> distribute (Const ())
+messageFor :: a -> String
+messageFor _ = message
 
-decide'ContraRepresentable :: Data.Functor.Contravariant.Rep.Representable f =>
-                             f a -> f b -> f (Either a b)
-decide'ContraRepresentable x y = Data.Functor.Contravariant.Rep.tabulate $
-  either (Data.Functor.Contravariant.Rep.index x) (Data.Functor.Contravariant.Rep.index y)
+$(derivations [d|
+  zip'Representable :: Data.Functor.Rep.Representable f => f a -> f b -> f (a,b)
+  zip'Representable = Data.Functor.Rep.liftR2 (,)
 
-zero'ContraRepresentable :: Data.Functor.Contravariant.Rep.Representable f => f Void
-zero'ContraRepresentable = Data.Functor.Contravariant.Rep.tabulate absurd
+  one'Distributive :: Distributive f => () -> f ()
+  one'Distributive u = getConst <$> distribute (Const u)
 
-unzip'Functor :: Functor f => f (a,b) -> (f a,f b)
-unzip'Functor = C.unapply
+  decide'ContraRepresentable :: Data.Functor.Contravariant.Rep.Representable f =>
+                               f a -> f b -> f (Either a b)
+  decide'ContraRepresentable x y = Data.Functor.Contravariant.Rep.tabulate $
+    either (Data.Functor.Contravariant.Rep.index x) (Data.Functor.Contravariant.Rep.index y)
 
-unalt'Filterable :: Witherable.Filterable f => f (Either a b) -> (f a,f b)
-unalt'Filterable x =
-  (Witherable.mapMaybe (either Just (const Nothing)) x, Witherable.mapMaybe (either (const Nothing) Just) x)
+  zero'ContraRepresentable :: Data.Functor.Contravariant.Rep.Representable f => f Void
+  zero'ContraRepresentable = Data.Functor.Contravariant.Rep.tabulate absurd
 
-unalt'Unalign :: Data.Align.Unalign f => f (Either a b) -> (f a,f b)
-unalt'Unalign = Data.Align.unalignWith (either This That)
+  unzip'Functor :: Functor f => f (a,b) -> (f a,f b)
+  unzip'Functor = C.unapply
 
-undecide'Contravariant :: Contravariant f => f (Either a b) -> (f a,f b)
-undecide'Contravariant = C.undecide
+  unalt'Filterable :: Witherable.Filterable f => f (Either a b) -> (f a,f b)
+  unalt'Filterable x =
+    (Witherable.mapMaybe (either Just (const Nothing)) x
+    , Witherable.mapMaybe (either (const Nothing) Just) x)
 
-sumAlt'Functor :: Functor f => Either (f a) (f b) -> f (Either a b)
-sumAlt'Functor = C.sumAlt
+  unalt'Unalign :: Data.Align.Unalign f => f (Either a b) -> (f a,f b)
+  unalt'Unalign = Data.Align.unalignWith (either This That)
 
-sumDivise'Contravariant :: Contravariant f => Either (f a) (f b) -> f (a,b)
-sumDivise'Contravariant = C.sumDivise
+  undecide'Contravariant :: Contravariant f => f (Either a b) -> (f a,f b)
+  undecide'Contravariant = C.undecide
 
--- A counit at Void uses just one component of extract. In general it
--- cannot recover the polymorphic method (consider the two projections).
-sumUnzero'Comonad :: Comonad f => f Void -> Void
-sumUnzero'Comonad = extract
+  sumAlt'Functor :: Functor f => Either (f a) (f b) -> f (Either a b)
+  sumAlt'Functor = C.sumAlt
 
--- Negative controls. These aliases have the types of the declared methods
--- but their constraints are stronger than necessary for local derivations.
-derivedZip :: Control.Monad.Zip.MonadZip f => f a -> f b -> f (a,b)
-derivedZip = Control.Monad.Zip.mzip
+  sumDivise'Contravariant :: Contravariant f => Either (f a) (f b) -> f (a,b)
+  sumDivise'Contravariant = C.sumDivise
 
-derivedZero :: Control.Monad.MonadPlus f => f Void
-derivedZero = Control.Monad.mzero
+  -- A counit at Void uses just one component of extract. In general it
+  -- cannot recover the polymorphic method (consider the two projections).
+  sumUnzero'Comonad :: Comonad f => f Void -> Void
+  sumUnzero'Comonad = extract
+
+  -- Negative controls. These aliases have the types of the declared methods
+  -- but their constraints are stronger than necessary for local derivations.
+  derivedZip :: Control.Monad.Zip.MonadZip f => f a -> f b -> f (a,b)
+  derivedZip = Control.Monad.Zip.mzip
+
+  derivedZero :: Control.Monad.MonadPlus f => f Void
+  derivedZero = Control.Monad.mzero
+
+  -- These have valid cell types but introduce a choice outside the inputs.
+  chosenZero :: Control.Monad.Fail.MonadFail f => f Void
+  chosenZero = Control.Monad.Fail.fail ""
+
+  namedZero :: Control.Monad.Fail.MonadFail f => f Void
+  namedZero = Control.Monad.Fail.fail message
+
+  hiddenZero :: Control.Monad.Fail.MonadFail f => f Void
+  hiddenZero = Control.Monad.Fail.fail (messageFor Nothing)
+
+  unrelatedZero :: Control.Monad.Fail.MonadFail f => f Void
+  unrelatedZero = Control.Monad.Fail.fail mempty
+  |])
+
+unquotedZero :: Control.Monad.MonadPlus f => f Void
+unquotedZero = Control.Monad.mzero
 
 $(checkProvisions)
 

@@ -7,6 +7,7 @@ import Data.List (intersect, nub)
 import qualified Data.Map.Strict as Map
 import qualified Data.Set as Set
 import qualified Data.Text as Text
+import Derivation (checkBody)
 import qualified Functorium as C
 import Functorium.Evidence
 import Functorium.Normal (normalise)
@@ -50,6 +51,11 @@ checkProvisions = do
         , candidate C.Comonad counit "Control.Comonad.extract"
         , candidate C.Representable choice "zip'Representable"
         , candidate C.Apply consumer "Data.Functor.Apply.<.>"
+        , candidate C.MonadFail zero "chosenZero"
+        , candidate C.MonadFail zero "namedZero"
+        , candidate C.MonadFail zero "hiddenZero"
+        , candidate C.MonadFail zero "unrelatedZero"
+        , candidate C.MonadPlus zero "unquotedZero"
         , candidate C.Apply pair "missingWitness" ] $ \bad ->
     rejects (show bad) (check bad)
 
@@ -96,7 +102,8 @@ check (Provision cls expected (WitnessName label)) = do
   (ty,method,inherited) <- case info of
     ClassOpI _ t c | c == owner -> pure (t, Just name, [])
                    | otherwise -> reject ("method belongs to " ++ show c)
-    VarI _ t _ | nameModule name == Just here ->
+    VarI _ t _ | nameModule name == Just here -> do
+      checkBody cls name
       pure (t, Nothing, ancestors cls `intersect` providers expected)
     _ -> reject "expected a class method or a local definition"
   actual <- signature cls owner ty
