@@ -2296,9 +2296,12 @@ def check_small_controls(page):
             page.evaluate("new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))")
             # At home the four near names occupy separate boxes in either chart.
             assert page.evaluate("""()=>{
-              const names=[...document.querySelectorAll('#vertices button[data-layer=Sum]')]
-              const boxes=names.filter(el=>+getComputedStyle(el).opacity>=.82).map(el=>el.getBoundingClientRect())
-              return boxes.length===4 && boxes.every(a=>boxes.every(b=>a===b ||
+              const dots=[...document.querySelectorAll('#skeleton circle[data-layer=Sum]')]
+              const near=dots.filter(dot=>+dot.style.getPropertyValue('--depth')>0)
+              const names=near.map(dot=>document.querySelector('#vertices [data-point="'+dot.dataset.point+'"]'))
+              if(names.length!==4 || names.some(el=>+getComputedStyle(el).opacity<.82)) return false
+              const boxes=names.map(el=>el.getBoundingClientRect())
+              return boxes.every(a=>boxes.every(b=>a===b ||
                 a.bottom<=b.top || b.bottom<=a.top || a.right<=b.left || b.right<=a.left))
             }"""),(width,height,chart)
     print("Landscape touch edges and inner label depth contrast passed")

@@ -17,7 +17,9 @@ observe the failure, then run the affected integration paths.
 Test both the positive case and the nearest counterexample. For a graph
 edge, check the declared constraint and a similar conceptual link. For
 label visibility, check a clear target and a genuinely occluded one.
-Reproduce the failure on the previous revision where practical.
+Identify the subject independently of the effect being tested. For example,
+use projected depth to find foreground labels before measuring their
+contrast. Reproduce the failure on the previous revision where practical.
 
 ## Iterate locally
 
