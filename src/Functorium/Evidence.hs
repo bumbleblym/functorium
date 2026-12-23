@@ -45,18 +45,16 @@ provisions = concat
       , (C.Decidable, "Data.Functor.Contravariant.Divisible.lose")
       , (C.ContraRepresentable, "zero'ContraRepresentable") ]
   , at Product Covariant Oplax Product
-      (splits ++ [(C.Functor, "unzip'Functor")]) []
+      [ (C.Unzip, "Data.Zip.unzip"), (C.Unzip, "Data.Zip.unzipWith")
+      , (C.MonadZip, "Control.Monad.Zip.munzip"), (C.Functor, "unzip'Functor") ] []
   , at Sum Covariant Oplax Product
       [ (C.Filterable, "unalt'Filterable"), (C.Unalign, "unalt'Unalign") ] []
   , at Sum Contravariant Oplax Product [ (C.Contravariant, "undecide'Contravariant") ] []
-  , at Sum Covariant Lax Sum ((C.Functor, "sumAlt'Functor") : splits) []
+  , at Sum Covariant Lax Sum [ (C.Functor, "sumAlt'Functor") ] []
   , at Product Contravariant Lax Sum [ (C.Contravariant, "sumDivise'Contravariant") ] []
   , at Sum Covariant Oplax Sum [] [ (C.Comonad, "sumUnzero'Comonad") ]
   ]
   where
-    -- Unapply and SumAlt both amount to two natural endomorphisms of f.
-    splits = [ (C.Unzip, "Data.Zip.unzip"), (C.Unzip, "Data.Zip.unzipWith")
-             , (C.MonadZip, "Control.Monad.Zip.munzip") ]
     at x v z w binary units =
       let op = toCategorical (Operational x v z w)
           provide term (cls, name) = Provision cls (term op) (WitnessName name)

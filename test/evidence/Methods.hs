@@ -1,6 +1,9 @@
 {-# LANGUAGE TemplateHaskell #-}
 
-module Methods (Method, methodIndex, className, ancestors, signature) where
+module Methods
+  ( Method, Keys, keys, methodIndex, matchCells
+  , className, ancestors, signature
+  ) where
 
 import Control.Monad (forM, unless)
 import Data.List (nub)
@@ -11,15 +14,40 @@ import qualified Data.Set as Set
 import qualified Data.Text as Text
 import Data.Void (Void)
 import qualified Functorium as C
-import Functorium.Normal (Normal, normalise)
+import Functorium.Normal (Normal, normalise, structuralKey)
 import qualified Functorium.Term as T
 import Language.Haskell.TH
 
 type Method = (C.ClassId, Name)
+type Keys = (Normal, Normal)
+type Index = Map Keys (Set Method)
+
+keys :: T.Term -> Keys
+keys t = (structuralKey t, normalise t)
+
+-- Match from each method to the entire cube. A per-cell fallback would
+-- assign a structurally matched method to every Yoneda-equivalent cell.
+matchCells :: [T.Term] -> Index -> C.ClassId -> Keys -> [T.Term]
+matchCells cells index = classify
+  where
+    by key = Map.fromListWith (++) [(key t,[t]) | t <- cells]
+    structural = by structuralKey
+    full = by normalise
+    direct k = Map.findWithDefault [] k structural
+    -- When a mapping argument obscures the shape (as in unzipWith), only
+    -- a unique structural match from the same class can resolve a tie.
+    structuralProviders = Set.fromList
+      [(c,t) | ((k,_),ms) <- Map.toList index, t <- direct k, (c,_) <- Set.toList ms]
+    classify cls (k,y)
+      | ts@(_:_) <- direct k = ts
+      | [t] <- candidates = [t]
+      | [t] <- filter (\cell -> Set.member (cls,cell) structuralProviders) candidates = [t]
+      | otherwise = []
+      where candidates = Map.findWithDefault [] y full
 
 -- Enumerate the actual declarations, including methods omitted from a
 -- class's introductory example. Never discard a failed reification.
-methodIndex :: Q (Map Normal (Set Method))
+methodIndex :: Q Index
 methodIndex = do
   entries <- forM [c | C.Class c <- Map.keys (C.concepts C.catalogue)] $ \cls -> do
     owner <- className cls
@@ -28,7 +56,7 @@ methodIndex = do
       ClassOpI method ty parent <- reify name
       unless (parent == owner) (fail ("unexpected owner of " ++ show name))
       t <- signature cls owner ty
-      pure (normalise t, Set.singleton (cls,method))
+      pure (keys t, Set.singleton (cls,method))
   pure (Map.fromListWith Set.union (concat entries))
 
 -- Resolve the public module's export. Re-exports may have a different

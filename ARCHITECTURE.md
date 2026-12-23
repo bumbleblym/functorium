@@ -23,11 +23,12 @@ in [References](REFERENCES.md), outside the exported catalogue.
 | `comparisons.json` | [Edges](src/Functorium/Edges.hs) enumerates differences. [Interactions](src/Functorium/Interactions.hs) attaches evidence to groups of operations independently of adjacency. |
 
 [Evidence](src/Functorium/Evidence.hs) records a class, the exact closed
-term it supplies and a named Haskell witness. Retain every class method
-whose full polymorphic type has the cell’s normal form. Several methods
-can supply one cell, and one method can supply several cells. Link each
-class once per cell, preserving the primary provider. Keep cells distinct
-by closed term even when their keys coincide.
+term it supplies and a named Haskell witness. Match each method against
+all cells by structural key first. Only a method without a structural
+match falls back to Yoneda. If several cells share its full key, prefer
+the unique candidate supplied structurally by another method of the same
+class. Leave unresolved ties unclassified. Link each class once per cell,
+preserving the primary provider.
 
 Derived witnesses name local definitions, including the canonical maps
 from variance. Keep a derivation only if neither the class nor any of its

@@ -7,10 +7,10 @@ import Data.List (intersect, nub)
 import qualified Data.Map.Strict as Map
 import qualified Data.Set as Set
 import qualified Data.Text as Text
+import qualified Data.Zip
 import Derivation (checkBody)
 import qualified Functorium as C
 import Functorium.Evidence
-import Functorium.Normal (normalise)
 import Functorium.Operations (Operation (..), Orientation (..), Side (..), binaryOperations, operationTerm, unitTerm)
 import qualified Functorium.Term as T
 import Language.Haskell.TH
@@ -20,6 +20,12 @@ import Methods
 checkProvisions :: Q [Dec]
 checkProvisions = do
   index <- methodIndex
+  let cells = [f op | op <- binaryOperations, f <- [operationTerm,unitTerm]]
+      classify = matchCells cells index
+      check = checkWitness classify
+      assignments = Map.fromListWith Set.union
+        [(t,Set.singleton m) | (ks,ms) <- Map.toList index, m@(c,_) <- Set.toList ms, t <- classify c ks]
+      expected t = Map.findWithDefault Set.empty t assignments
   checked <- forM provisions $ \p@(Provision cls t (WitnessName label)) -> do
     (method,inherited) <- check p
     unless (null inherited) $ reportError $
@@ -27,9 +33,7 @@ checkProvisions = do
       ++ " is already provided by " ++ show inherited
     pure (cls,t,method)
   unique "provision" checked
-  let cells = [f op | op <- binaryOperations, f <- [operationTerm,unitTerm]]
-      declared = [(t,(c,n)) | (c,t,Just n) <- checked]
-      expected t = Map.findWithDefault Set.empty (normalise t) index
+  let declared = [(t,(c,n)) | (c,t,Just n) <- checked]
       actual t = Set.fromList [m | (u,m) <- declared, u == t]
   forM_ cells $ \t -> exact t (expected t) (actual t)
   forM_ [(c,t) | (c,t,Nothing) <- checked] $ \(c,t) ->
@@ -39,6 +43,8 @@ checkProvisions = do
 
   -- Each change isolates one mismatch while leaving a real witness in scope.
   let pair = operationTerm (Operation (Side Id T.Product) (Side Id T.Product))
+      tagged = operationTerm (Operation (Side Id T.Sum) (Side Id T.Sum))
+      split = operationTerm (Operation (Side Dual T.Product) (Side Dual T.Product))
       choice = operationTerm (Operation (Side Id T.Sum) (Side Id T.Product))
       zero = unitTerm (Operation (Side Id T.Sum) (Side Id T.Product))
       counit = unitTerm (Operation (Side Dual T.Sum) (Side Dual T.Sum))
@@ -46,6 +52,11 @@ checkProvisions = do
       candidate cls t w = Provision cls t (WitnessName (Text.pack w))
   forM_ [ candidate C.KeyZip pair "Data.Zip.zip"
         , candidate C.Zip choice "Data.Zip.zip"
+        , candidate C.Unzip tagged "Data.Zip.unzip"
+        , candidate C.Unzip tagged "Data.Zip.unzipWith"
+        , candidate C.MonadZip tagged "Control.Monad.Zip.munzip"
+        , candidate C.Functor split "sumAlt'Functor"
+        , candidate C.Functor tagged "unzip'Functor"
         , candidate C.Applicative zero "Control.Applicative.pure"
         , candidate C.RepeatWithIndex zero "Data.Semialign.Indexed.irepeat"
         , candidate C.Comonad counit "Control.Comonad.extract"
@@ -58,6 +69,17 @@ checkProvisions = do
         , candidate C.MonadPlus zero "unquotedZero"
         , candidate C.Apply pair "missingWitness" ] $ \bad ->
     rejects (show bad) (check bad)
+
+  -- Full keys coincide, but splitting and preserving a tag are different
+  -- cells. Removing the structural evidence must leave the tie unresolved.
+  let withMap = (C.Unzip,'Data.Zip.unzipWith)
+  case [ks | (ks,ms) <- Map.toList index, Set.member withMap ms] of
+    [ks] -> do
+      unless (classify C.Unzip ks == [split] && null (matchCells cells Map.empty C.Unzip ks)) $
+        fail "unzipWith needs the structural evidence from unzip to break the tie"
+      unless (matchCells [split] Map.empty C.Unzip ks == [split]) $
+        fail "a unique Yoneda match needs no other method"
+    _ -> fail "expected one reified signature for unzipWith"
 
   -- Losing one method must fail even if its class still appears. Also
   -- check a cell with no declared providers against a spurious addition.
@@ -91,8 +113,8 @@ exact t expected actual =
 
 -- Check the witness first, then report any superclasses that make a
 -- local derivation redundant. Declared methods always stand on their own.
-check :: Provision -> Q (Maybe Name,[C.ClassId])
-check (Provision cls expected (WitnessName label)) = do
+checkWitness :: (C.ClassId -> Keys -> [T.Term]) -> Provision -> Q (Maybe Name,[C.ClassId])
+checkWitness classify (Provision cls expected (WitnessName label)) = do
   let witness = Text.unpack label
       reject msg = fail (witness ++ " (" ++ show cls ++ "): " ++ msg)
   here <- loc_module <$> location
@@ -108,6 +130,6 @@ check (Provision cls expected (WitnessName label)) = do
     _ -> reject "expected a class method or a local definition"
   actual <- signature cls owner ty
   unless (T.kindOf [] actual == Right T.Type && T.kindOf [] expected == Right T.Type &&
-          normalise actual == normalise expected) $
+          expected `elem` classify cls (keys actual)) $
     reject ("expected " ++ Text.unpack (T.renderTerm expected) ++ ", got " ++ pprint ty)
   pure (method,inherited)

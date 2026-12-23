@@ -182,7 +182,7 @@ binary (Operational x v z w) = case (w,z,v,x) of
      "On Const Bool, always returning (False,False) is natural and coassociative, yet loses True under either counit.")
   (Sum,Lax,Covariant,Sum) ->
     ("Preserve a known tag inside the context.",
-     "With Functor, map the matching injection. To use unzip or munzip, first map each x to (x, x) and unzip. Take the first context for Left or the second for Right, then map the injection.",
+     "Canonical from Functor alone. Map the matching injection. For Maybe, either tagged Nothing maps to Nothing.",
      "The two Nothing inputs coincide after mapping. Canonical construction does not guarantee injectivity.")
   (Sum,Lax,Contravariant,Product) ->
     ("Use a single consumer on the indicated component.",

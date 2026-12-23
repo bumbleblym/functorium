@@ -54,7 +54,7 @@ assert(Alt.operationClasses.includes('MonadPlus') && Alt.extensions.includes('Mo
 assert(!Alt.operationClasses.includes('Align') && Alt.extensions.includes('Align'))
 assert.deepEqual(Divise.operationClasses, ['Divise', 'Divisible'])
 assert.deepEqual(Unapply.operationClasses, ['Unzip', 'MonadZip', 'Functor'])
-assert.deepEqual(guide.studies.SumAlt.operationClasses, ['Functor', 'Unzip', 'MonadZip'])
+assert.deepEqual(guide.studies.SumAlt.operationClasses, ['Functor'])
 assert.deepEqual(Unalt.operationClasses, ['Filterable', 'Unalign'])
 assert.deepEqual(SumUnalt.operationClasses, [])
 assert.deepEqual(SumUnalt.extensions, ['Comonad'])

@@ -1991,7 +1991,7 @@ def check_providers(browser,url):
     cases = [
         (320,568,'id-product.id-product','Apply','Key.Zip'),
         (402,874,'dual-sum.dual-product','Filterable','Filterable'),
-        (402,681,'id-sum.id-sum','Functor','MonadZip'),
+        (402,681,'id-sum.id-sum','Functor','Functor'),
         (844,390,'dual-product.dual-product','Unzip','Functor'),
         (1440,960,'dual-product.dual-product','Unzip','Unzip'),
     ]
@@ -2011,6 +2011,8 @@ def check_providers(browser,url):
         links=operation.locator('.providers button')
         ids=links.evaluate_all('els=>els.map(e=>e.dataset.go)')
         assert ids[0]==primary and destination in ids and len(set(ids))==len(ids)
+        if point=='id-sum.id-sum':
+            assert ids==['Functor'],ids
         assert links.evaluate_all("""els=>els.every(e=>{
           const p=e.parentElement.getBoundingClientRect(),r=e.getBoundingClientRect()
           return r.left>=p.left-1 && r.right<=p.right+1 && r.height>=24 &&
