@@ -16,6 +16,7 @@ export function buildFrontend() {
     'model.js',
     'space.js',
     'surfaces.js',
+    'settings.js',
     'preferences.js',
     'camera.js',
     'labels.js',

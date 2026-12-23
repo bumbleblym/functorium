@@ -1,4 +1,4 @@
-import { defaults } from './preferences.js'
+import { defaults } from './settings.js'
 import { atLeast, labelPosition, compassOpacity, compassClarity, smoothstep, textSize, clearance } from './labels.js'
 
 // Unit quaternions in scalar-first order. Right-handed X right, Y up, Z toward the viewer.

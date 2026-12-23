@@ -1,4 +1,4 @@
-import { defaults } from './preferences.js'
+import { defaults } from './settings.js'
 import { incidentOffset, fitAnchor, smoothstep } from './labels.js'
 import comparisons from './comparisons.json' with { type: 'json' }
 import { resetPose, rotate, axisVector, spatial, lens, projectCamera } from './camera.js'

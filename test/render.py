@@ -96,6 +96,11 @@ def check_appearance(browser, url):
     check(False, "dark", True)
     page.locator("#theme").click()
     check(True)
+    # An unrelated value at this unscoped key must survive a reload.
+    page.evaluate("localStorage.setItem('light','other')")
+    page.reload()
+    page.locator('#vertices .chosen').wait_for()
+    assert page.evaluate("localStorage.getItem('light')") == 'other'
     page.evaluate("localStorage.setItem('light','false')")
     page.reload()
     check(True, initial=True)
@@ -1516,12 +1521,12 @@ def check_overrides(browser, url):
                           reduced_motion='reduce',color_scheme='light')
     page.goto(url+'#operations=id-sum.dual-sum&projection=nested')
     page.locator('#vertices .chosen').wait_for()
-    # Simulate a full older export. Neither the value 46 nor 18 can
-    # distinguish an untouched default from a deliberate override.
-    page.evaluate("""async()=>{
-      const {defaults,serialize,storageKey}=await import('./preferences.js')
-      localStorage.setItem(storageKey,serialize({...defaults,thickness:2.5}))
-    }""")
+    # Use an actual v1 record independent of today's defaults and serializer.
+    # Explicit adaptive values remain fixed even at their old defaults.
+    page.evaluate("""() => localStorage.setItem('functorium.view.v1', JSON.stringify({
+      version: 1, settings: {faceOpacity: 18, inner: 46, thickness: 2.5,
+                             background: 'Tint', light: 'Ambient', shading: 30}
+    }))""")
     page.reload()
     page.locator('#viewToggle').tap()
     page.evaluate("""()=>Object.defineProperty(navigator,'clipboard',{value:{writeText:t=>window.copied=t}})""")
@@ -1532,6 +1537,7 @@ def check_overrides(browser, url):
     def saved():
         return page.evaluate("JSON.parse(localStorage.getItem('functorium.view.v1'))?.settings ?? {}")
     assert output('faceOpacity')=='18%' and output('inner')=='46%'
+    assert output('shading')=='0%'
     assert page.locator('#viewGroups .modified').count()==3
     page.locator('#viewGroups summary').and_(page.get_by_text('Faces',exact=True)).tap()
     reset('faceOpacity').press('Enter')

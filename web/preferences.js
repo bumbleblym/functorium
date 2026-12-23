@@ -1,130 +1,12 @@
 import { icon } from './icons.js'
-// A single description drives defaults, controls and JSON validation.
-// Camera state and catalogue coordinates are deliberately absent.
-const slider = (label, value, max = 100, min = 0, step = 1, unit = '%') => ({
-  label,
-  value,
-  max,
-  min,
-  step,
-  unit,
-})
-const choice = (label, value, ...options) => ({ label, value, options })
-const toggle = (label, value) => ({ label, value })
-// Express attenuation as fade and dot size as diameter. Keep v1 storage
-// and the renderer in opacity and radius units.
-const fade = (label, value) => ({ ...slider(label, value), fade: true })
-const edgeStyle = label => choice(label, 'Dashed', 'Dashed', 'Solid', 'Hidden')
-const groups = {
-  Labels: {
-    labels: choice('Show', 'All', 'All', 'Front', 'Selected', 'None'),
-    labelSize: choice('Size', 'Medium', 'Small', 'Medium', 'Large'),
-    rearOpacity: fade('Depth fade', 50),
-  },
-  Selection: {
-    accent: { label: 'Colour', value: '#6342c6', color: true },
-    propagation: toggle('Trace selection', true),
-  },
-  'Vertices & edges': {
-    radius: { ...slider('Vertex size', 3, 8, 1, 0.5, 'px'), diameter: true },
-    thickness: slider('Edge width', 1.25, 4, 0.5, 0.25, 'px'),
-    hiddenEdges: edgeStyle('Rear edges'),
-    hiddenOpacity: fade('Rear fade', 35),
-  },
-  Faces: {
-    faceOpacity: slider('Fill', 18),
-    shading: slider('Shading', 0),
-    light: choice('Light source', 'Above', 'Above', 'Below', 'Camera'),
-  },
-  Compass: {
-    compass: choice('Show', 'Auto', 'Auto', 'Full', 'Lines only', 'Hidden'),
-    compassSize: slider('Size', 100, 135, 60, 5),
-  },
-  Camera: {
-    perspective: slider('Perspective', 12, 30),
-    sensitivity: slider('Sensitivity', 1, 3, 0.25, 0.25, '×'),
-  },
-  Motion: {
-    transitions: choice('Animations', 'System', 'System', 'On', 'Off'),
-    speed: slider('Speed', 1, 3, 0.25, 0.25, '×'),
-  },
-  'Nested cubes': {
-    inner: slider('Inner size', 46, 90, 10),
-    inactive: fade('Inactive fade', 14),
-    bridges: edgeStyle('Connectors'),
-    bridgeOpacity: fade('Connector fade', 20),
-  },
-}
-// Recognise retired controls only when validating older snapshots. Never
-// apply a preference that the user can no longer see or reset.
-const retired = {
-  backfaces: toggle('', false),
-  lock: toggle('', true),
-  inertia: toggle('', false),
-  vertexStyle: choice('', 'Filled', 'Filled', 'Hollow', 'By codomain'),
-  offset: slider('', 9, 24),
-  background: choice('', 'Tint', 'Unchanged', 'Tint', 'Invert'),
-  invertBackground: toggle('', false),
-  invertMaterial: toggle('', true),
-  invertLighting: toggle('', true),
-  eversion: slider('', 25, 50),
-}
+import { esc } from './markup.js'
+import {
+  adaptive, defaults, exportSettings, fields, groups, overrides, readSettings, serialize, storageKey, valid,
+} from './settings.js'
+
 const display = (f, v) => f.fade ? 100 - v : f.diameter ? 2 * v : v
 const stored = (f, v) => f.fade ? 100 - v : f.diameter ? v / 2 : v
-const fields = Object.assign({}, ...Object.values(groups))
-export const defaults = Object.freeze(
-  Object.fromEntries(Object.entries(fields).map(([key, f]) => [key, f.value])),
-)
-// Fixed settings equal to their default carry no additional information.
-// Older full snapshots may contain a percentage the user never touched.
-// Its presence cannot establish intent, so keep it until explicitly reset.
-const adaptive = new Set(['faceOpacity', 'inner'])
-function overrides(values) {
-  return Object.fromEntries(Object.entries(values).filter(
-    ([key, value]) => adaptive.has(key) || value !== defaults[key],
-  ))
-}
-export const storageKey = 'functorium.view.v1'
-export const serialize = (settings) => JSON.stringify({ version: 1, settings }, null, 2)
-function valid(f, v) {
-  if (typeof f.value !== typeof v) return false
-  if (f.color) return /^#[0-9a-f]{6}$/i.test(v)
-  if (f.options) return f.options.includes(v)
-  if (typeof v === 'boolean') return true
-  const steps = (v - f.min) / f.step
-  return v >= f.min && v <= f.max && Math.abs(steps - Math.round(steps)) < 1e-8
-}
-function readSettings(text) {
-  const data = JSON.parse(text)
-  if (
-    data?.version !== 1 ||
-    Object.keys(data).length !== 2 ||
-    !data.settings ||
-    typeof data.settings !== 'object' ||
-    Array.isArray(data.settings) ||
-    !Object.keys(data.settings).length
-  )
-    throw Error('Expected a version 1 settings object.')
-  const { settings } = data
-  if (Object.hasOwn(settings, 'invertBackground') && Object.hasOwn(settings, 'background'))
-    throw Error('Invalid background settings.')
-  for (const [key, value] of Object.entries(settings)) {
-    const legacy = Object.hasOwn(retired, key)
-    const field = legacy ? retired[key] : Object.hasOwn(fields, key) && fields[key]
-    if (key === 'light' && value === 'Ambient') continue
-    if (!field || !valid(field, value)) throw Error('Invalid view setting: ' + key)
-    if (legacy) delete settings[key]
-  }
-  // Ambient had no directional component, even with nonzero shading.
-  if (settings.light === 'Ambient') {
-    settings.shading = 0
-    delete settings.light
-  }
-  return overrides(settings)
-}
-export function parseSettings(text) {
-  return { ...defaults, ...readSettings(text) }
-}
+
 // Sum tints the stage without switching its colour scheme.
 export function canvasBrightness(light, sum) {
   const tint = 0.05 * sum
@@ -147,8 +29,8 @@ export function accentOn(hex, brightness) {
   }
   return pole ? 'white' : 'black'
 }
-function input(key, f) {
-  const id = 'id="view-' + key + '" name="' + key + '"'
+function input(group, key, f) {
+  const id = `id="view-${key}" name="${key}" aria-label="${esc(group)}, ${esc(f.label)}"`
   if (f.color) return '<input ' + id + ' type="color">'
   if (f.options)
     return (
@@ -180,7 +62,7 @@ function group([name, settings]) {
     const restore = adaptive.has(key) ? icon('reset') + 'Auto' : icon('reset')
     const reset = `<button hidden class="resetField" data-reset="${key}">${restore}</button>`
     const row = adaptive.has(key) ? ' class="adaptive"' : ''
-    return `<div${row}><label for="view-${key}">${f.label}</label>${input(key, f)}${reset}</div>`
+    return `<div${row}><label for="view-${key}">${f.label}</label>${input(name, key, f)}${reset}</div>`
   })
   if (settings.faceOpacity) rows.push(`<p class="samples">
     <button id="previewSum" aria-pressed="false" aria-controls="drawing">Preview Sum</button>
@@ -191,7 +73,7 @@ function group([name, settings]) {
   if (settings.propagation) rows.push(`<p class="samples">
     <button id="replayTrace" aria-controls="drawing">Replay trace</button>
   </p>`)
-  return `<details><summary>${name}</summary>${rows.join('')}</details>`
+  return `<details><summary>${esc(name)}</summary>${rows.join('')}</details>`
 }
 export function setupPreferences(refresh, motionQuery) {
   const $ = (id) => document.getElementById(id)
@@ -206,19 +88,8 @@ export function setupPreferences(refresh, motionQuery) {
   const faceDefault = () => document.documentElement.classList.contains('light') ? 12 : defaults.faceOpacity
   const automatic = { faceOpacity: faceDefault(), inner: defaults.inner }
   const prefs = { ...defaults, ...automatic, ...saved }
-  // Keep a full portable v1 snapshot for older readers, which require a
-  // nonempty object. Local storage needs only the actual overrides.
-  function exportView() {
-    const snapshot = { ...defaults, ...saved }
-    for (const key of adaptive) if (!Object.hasOwn(saved, key)) delete snapshot[key]
-    return serialize(snapshot)
-  }
   const container = $('viewGroups')
   container.innerHTML = Object.entries(groups).map(group).join('')
-  // Repeated captions such as Size are unambiguous outside the group too.
-  for (const [name, group] of Object.entries(groups))
-    for (const [key, field] of Object.entries(group))
-      $('view-' + key).setAttribute('aria-label', name + ', ' + field.label)
   const resets = new Map([...container.querySelectorAll('[data-reset]')].map(b => [b.dataset.reset, b]))
   // Share the effective motion policy with every clock, including CSS.
   const reduced = {
@@ -337,7 +208,7 @@ export function setupPreferences(refresh, motionQuery) {
     editor.select()
   }
   $('viewCopy').onclick = async () => {
-    const text = exportView()
+    const text = exportSettings(saved)
     try {
       await navigator.clipboard.writeText(text)
       status.textContent = 'Settings copied.'

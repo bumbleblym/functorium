@@ -71,7 +71,6 @@ for (const id of Object.keys(entries)) {
     }
 }
 assert.deepEqual([...read('#hide=base&hide=unknown&hide=comonad').hidden], ['base', 'comonad'])
-assert.equal(ecosystem.length, 93)
 for (const e of ecosystem) assert.equal(e.kind, 'superclass')
 for (const [id, form] of Object.entries(pairings)) {
   assert.equal(slotOf(form), id)

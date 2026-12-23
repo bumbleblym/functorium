@@ -1,4 +1,4 @@
-import { defaults } from './preferences.js'
+import { defaults } from './settings.js'
 
 // Homogeneous division maps a spatial fraction to a screen fraction.
 // Swap the divisors to invert it for the pointer and light pulses.

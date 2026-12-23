@@ -76,6 +76,9 @@ python -B test/render.py webkit --group selectors --group sheets
 python -B test/render.py --group catalogue --group branches
 ```
 
+Repeat `--viewport` to add sizes to the Chrome harness. With no viewport
+arguments it runs every size. Pass browser flags after the executable.
+
 Omitting the engine runs all three Playwright engines. A viewport alone
 selects the coordinate matrix, including every operation, chart, projection
 and theme. Other groups own their resize and gesture sequences. Combine
@@ -102,6 +105,9 @@ without filters for full coverage. Installed Chrome can be selected with
 - Wait for the application state or a frame boundary with a deadline.
   Exercise reversal, cancellation and reduced motion. Check the committed
   URL, selection, focus and camera after temporary interactions.
+- Exercise every live preference at its limits. Use saved records from
+  earlier versions to check compatibility independently of the current
+  writer. Failed imports must leave both the visible view and storage intact.
 - For catalogue changes, review the generated content, package versions,
   examples, all prerequisite paths and duplicate names before refreshing
   `node test/semantic-hash.mjs dist/catalogue.json > test/catalogue.sha256`.

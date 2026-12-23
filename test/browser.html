@@ -333,9 +333,13 @@
       $('#viewJSON').value = text
       click('#viewApply')
     }
-    paste(saved.replace('24', '9999'))
+    const invalid = JSON.parse(saved)
+    invalid.settings.faceOpacity = 12
+    invalid.settings.perspective = 9999
+    paste(JSON.stringify(invalid))
     check(
-      visible('#viewImport') && win.localStorage.getItem('functorium.view.v1') === saved,
+      visible('#viewImport') && $('#view-faceOpacity').value === '24' &&
+        win.localStorage.getItem('functorium.view.v1') === saved,
       'Invalid import is atomic',
     )
     click('#viewRestore')

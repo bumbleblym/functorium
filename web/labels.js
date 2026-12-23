@@ -1,4 +1,4 @@
-import { defaults } from './preferences.js'
+import { defaults } from './settings.js'
 
 // CSS pixels, in the same coordinate system as the projected point.
 // Inside six pixels replace r by a quadratic matching both its value

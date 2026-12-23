@@ -418,9 +418,10 @@ chart or variance alone leave the expression unchanged.
 
 ### Appearance and persistence
 
-[preferences.js](web/preferences.js) owns one ordered definition of groups,
-fields and defaults. Desktop disclosures and compact sheets use the same
-DOM controls. Projection and effective settings determine which rows apply.
+[Settings](web/settings.js) defines the fields, defaults and portable
+format. Geometry reads defaults without loading the editor. The
+[editor](web/preferences.js) renders one set of DOM controls in both
+desktop disclosures and compact sheets. Projection and effective settings determine which rows apply.
 Hide the entire dependent row, including its reset action, without deleting
 its override. Viewport changes can affect automatic values and presentation.
 When a system preference hides the focused control, move focus to the
@@ -428,9 +429,10 @@ first field in the same group before disabling it.
 
 The editor shows fade and vertex diameter. Rendering and version 1 JSON
 use opacity and radius. Convert in both directions at the input boundary.
-Imports validate the complete record before applying any field. Validate
-retired keys from older snapshots and discard them. An old ambient light
-choice maps to zero shading. Unknown keys and ambiguous records fail.
+Storage and imports share one reader. Validate the whole record before
+applying it. Translate older values at this boundary and discard retired
+fields. Only current settings reach the editor, renderer and next export.
+Unknown keys and ambiguous records fail.
 
 Local storage at `functorium.view.v1` contains only overrides. An omitted
 face fill follows the theme and an omitted inner size follows the viewport.

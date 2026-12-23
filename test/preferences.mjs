@@ -1,40 +1,42 @@
 import assert from 'node:assert/strict'
-import { defaults, canvasBrightness, parseSettings, serialize } from '../dist/preferences.js'
+import { canvasBrightness } from '../dist/preferences.js'
+import { defaults, exportSettings, fields, readSettings, serialize } from '../dist/settings.js'
 import { tone, tonalRange } from '../dist/surfaces.js'
-assert.deepEqual(parseSettings(serialize(defaults)), defaults)
-assert.equal(Object.keys(defaults).length, 22)
-assert.equal(defaults.faceOpacity, 18)
-assert.equal(defaults.shading, 0)
-assert.equal(defaults.perspective, 12)
-assert.equal(defaults.rearOpacity, 50)
-assert.equal(defaults.inner, 46)
-assert.equal(defaults.inactive, 14)
-assert.equal(defaults.bridgeOpacity, 20)
-const earlier = {
-  faceOpacity: 25, shading: 30, perspective: 6, rearOpacity: 50,
-  inner: 40, inactive: 20, bridgeOpacity: 28,
+
+// A portable snapshot must preserve absence as well as explicit values.
+// Even a current default can be a deliberate override for an adaptive field.
+for (const saved of [{}, { inner: defaults.inner }, { faceOpacity: defaults.faceOpacity },
+                     { inner: 30, faceOpacity: 0, accent: '#162718', propagation: false }]) {
+  assert.deepEqual(readSettings(exportSettings(saved)), saved)
 }
-assert.deepEqual(parseSettings(serialize(earlier)), { ...defaults, ...earlier })
+// Walk the live schema instead of maintaining another list of slider defaults.
+for (const [key, field] of Object.entries(fields)) {
+  const values = field.options ?? (field.color ? ['#ABCDEF']
+    : typeof field.value === 'boolean' ? [true, false] : [field.min, field.max])
+  for (const value of values) {
+    const saved = readSettings(serialize({ [key]: value }))
+    assert.equal(saved[key] ?? defaults[key], value, key)
+    assert.deepEqual(readSettings(exportSettings(saved)), saved, key)
+  }
+  if (field.step) for (const value of [field.min - field.step, field.max + field.step, field.min + field.step / 2])
+    assert.throws(() => readSettings(serialize({ [key]: value })), /Invalid view setting/, key)
+}
 for (const sum of [0, 1])
   for (const light of [true, false])
     assert.equal(tone([0, 1, 0], defaults, sum, light), tone([0, 0, 1], defaults, sum, light))
-assert.equal(defaults.compass, 'Auto')
-for (const compass of ['Full', 'Lines only', 'Hidden', 'Auto']) {
-  const old = parseSettings(serialize({ compass, labels: 'Front' }))
-  assert.equal(old.compass, compass)
-  assert.equal(old.labels, 'Front')
-}
 const legacy = {
-  ...earlier, backfaces: true, lock: false, inertia: true, vertexStyle: 'By codomain',
+  faceOpacity: 25, shading: 30, inner: 40, labels: 'Front',
+  backfaces: true, lock: false, inertia: true, vertexStyle: 'By codomain',
   offset: 16, eversion: 45, invertMaterial: false, invertLighting: true,
 }
-for (const obsolete of [{ invertBackground: false }, { invertBackground: true }, { background: 'Invert' }]) {
-  const restored = parseSettings(serialize({ ...legacy, ...obsolete }))
-  assert.deepEqual(restored, { ...defaults, ...earlier })
-  assert.deepEqual(parseSettings(serialize(restored)), restored)
+for (const obsolete of [{ invertBackground: true }, { background: 'Invert' }]) {
+  const restored = readSettings(serialize({ ...legacy, ...obsolete }))
+  assert.deepEqual(restored, { faceOpacity: 25, shading: 30, inner: 40, labels: 'Front' })
+  assert.deepEqual(readSettings(exportSettings(restored)), restored)
 }
-assert.deepEqual(parseSettings(serialize({ light: 'Ambient', shading: 20 })), defaults)
-assert.deepEqual(parseSettings(serialize({ light: 'Camera', shading: 0 })), { ...defaults, light: 'Camera' })
+assert.deepEqual(readSettings(serialize({ light: 'Ambient', shading: 20 })), {})
+assert.deepEqual(readSettings(serialize({ shading: 20, light: 'Ambient' })), {})
+assert.deepEqual(readSettings(serialize({ light: 'Camera', shading: 0 })), { light: 'Camera' })
 for (const bad of [
   { invertBackground: 'false' },
   { invertBackground: false, background: 'Tint' },
@@ -42,23 +44,24 @@ for (const bad of [
   null,
   [],
   {},
-  { perspective: 31 },
-  { shading: 1.25 },
+  { accent: '#bad' },
+  { propagation: 'true' },
   { faceOpacity: '9' },
   { hiddenEdges: 'Thin' },
   { invertMaterial: 0 },
   { faceOpacity: 22, eversion: 51 },
   { shading: '30', light: 'Ambient' },
   { unknown: true },
+  { constructor: 'unused' },
   { pose: [1, 0, 0, 0] },
 ])
-  assert.throws(() => parseSettings(serialize(bad)))
+  assert.throws(() => readSettings(serialize(bad)))
 for (const bad of [
   '{',
   '{"version":2,"settings":{"shading":1}}',
   '{"version":1,"settings":{"__proto__":{}}}',
 ])
-  assert.throws(() => parseSettings(bad))
+  assert.throws(() => readSettings(bad))
 for (const light of [true, false]) {
   const at = sum => canvasBrightness(light, sum)
   assert.equal(at(0), Number(light))

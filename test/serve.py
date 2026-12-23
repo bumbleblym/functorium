@@ -17,12 +17,15 @@ def main():
                 raise RuntimeError(f"Unexpected startup message: {line!r}")
             origin = f"http://127.0.0.1:{match[1]}/"
             assets = sorted(Path("result/share/functorium").iterdir())
-            required = {
-                "revision.txt", "index.html", "licences.html", "app.js", "catalogue.json", "operations.json", "operations.css",
-                "operations.js", "formula.js", "coordinates.js", "toggles.js", "sheet.js", "space.js", "labels.js", "surfaces.js",
-                "camera.js", "graph.js", "branches.js", "preferences.js", "LICENSE", "THIRD_PARTY_NOTICES.txt",
+            # Compare the full package with the tracked web sources and
+            # generated outputs, including modules loaded only on some pages.
+            tracked = subprocess.check_output(['git', 'ls-files', 'web/'], text=True)
+            required = {Path(path).name for path in tracked.splitlines()} | {
+                'revision.txt', 'licences.html', 'LICENSE', 'THIRD_PARTY_NOTICES.txt',
+                'catalogue.json', 'operations.json', 'guide.json', 'comparisons.json',
             }
-            assert required.issubset({file.name for file in assets})
+            packaged = {file.name for file in assets}
+            assert packaged == required, (required - packaged, packaged - required)
             for file in assets:
                 path = "" if file.name == "index.html" else file.name
                 with urlopen(origin + path, timeout=10) as response:

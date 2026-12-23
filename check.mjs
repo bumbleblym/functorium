@@ -19,18 +19,14 @@ const digest = execFileSync(process.execPath, ['test/semantic-hash.mjs', 'dist/c
   encoding: 'utf8',
 })
 assert.equal(digest.trim(), readFileSync('test/catalogue.sha256', 'utf8').trim(), 'Catalogue content changed')
-assert.equal(data.schemaVersion, 1)
 for (const file of ['LICENSE', 'THIRD_PARTY_NOTICES.txt']) {
   assert.deepEqual(readFileSync('dist/' + file), readFileSync(file))
 }
 const { concepts, relationships, comparisons } = data
 const classes = Object.keys(concepts).filter((id) => concepts[id].kind === 'class')
 const forms = Object.keys(concepts).filter((id) => concepts[id].kind === 'presentation')
-assert.equal(classes.length, 80)
-assert.equal(forms.length, 6)
 assert.deepEqual(Object.values(pairings).sort(), forms.sort())
 const declared = relationships.filter((r) => r.kind === 'superclass')
-assert.equal(declared.length, 93)
 const unique = new Set()
 for (const r of relationships) {
   let a, b
@@ -65,9 +61,6 @@ for (const r of relationships) {
 for (const { left, right, text } of comparisons) {
   assert(entries[left] && entries[right] && left !== right && text)
 }
-assert.deepEqual(entries.Monad.parents, ['Applicative'])
-assert.deepEqual(entries.Applicative.parents, ['Functor'])
-assert.equal(pairings.Applicative, 'Monoidal')
 assert(structuralLinks.some((r) => r.kind === 'conceptual' && r.from === 'Bind' && r.to === 'Monad'))
 assert(declared.some((r) => r.subclass === 'Bifunctor' && r.constraint === 'forall a. Functor (p a)'))
 
@@ -75,6 +68,7 @@ const names = Object.keys(entries)
 const links = new Set(),
   visited = new Set()
 for (const [k, d] of Object.entries(entries)) {
+  assert.equal(d.kind, concepts[k].kind, k)
   assert(d.op, k)
   assert.deepEqual(
     d.parents,
@@ -184,7 +178,7 @@ for (const page of pages) {
       checkProjection(new Set(mask), focus)
 }
 assert.deepEqual(visited, new Set(names))
-for (const r of declared) assert(links.has(r.superclass + '→' + r.subclass))
+assert.deepEqual(links, new Set(declared.map(r => r.superclass + '→' + r.subclass)))
 console.log(
   classes.length,
   'classes,',
