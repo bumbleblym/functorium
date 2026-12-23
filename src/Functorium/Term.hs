@@ -4,7 +4,7 @@
 module Functorium.Term
   ( Name, mkName, singletonName, nameText
   , Variance (..), subsumes, Kind (..), subkind, Binder (..)
-  , Tensor (..), Former (..), formerKind, Head (..), Term (..)
+  , Tensor (..), Former (..), formerKind, Head (..), Quantifier (..), Term (..)
   , KindError (..), kindOf
   , unit, tensor, fun, renderTerm
   ) where
@@ -52,7 +52,8 @@ subkind _ _ = False
 data Tensor = Product | Sum deriving (Eq, Ord, Show, Enum, Bounded)
 data Former = Unit Tensor | Tensor Tensor | Fun deriving (Eq, Ord, Show)
 data Head = Bound Name | Former Former deriving (Eq, Ord, Show)
-data Term = App Head [Term] deriving (Eq, Ord, Show)
+data Quantifier = Universal deriving (Eq, Ord, Show)
+data Term = App Head [Term] | Quant Quantifier [Binder] Term deriving (Eq, Ord, Show)
 
 formerKind :: Former -> Kind
 formerKind (Unit _) = Type
@@ -63,20 +64,25 @@ data KindError
   = DuplicateBinder Name
   | UnboundName Name
   | TooManyArguments Term
-  | KindMismatch Term Kind Kind  -- ^ Argument, expected kind, actual kind.
+  | KindMismatch Term Kind Kind  -- ^ Term, expected kind, actual kind.
   deriving (Eq, Ord, Show)
 
--- | Check a term in a single scope. A partial application retains the
--- kind of the remaining arguments.
+-- | Each quantifier introduces a fresh scope. Local names can shadow
+-- outer names, but must be distinct within a binder group.
 kindOf :: [Binder] -> Term -> Either KindError Kind
 kindOf binders term = do
-  scope <- foldM bind Map.empty binders
+  scope <- bindings binders
   infer scope term
   where
+    bindings = foldM bind Map.empty
     bind scope (Binder n k)
       | Map.member n scope = Left (DuplicateBinder n)
       | otherwise = Right (Map.insert n k scope)
 
+    infer scope (Quant Universal bs body) = do
+      local <- bindings bs
+      check (Map.union local scope) body Type
+      pure Type
     infer scope app@(App h args) = do
       k <- case h of
         Former f -> Right (formerKind f)
@@ -84,11 +90,13 @@ kindOf binders term = do
       foldM apply k args
       where
         apply Type _ = Left (TooManyArguments app)
-        apply (Arrow _ expected result) arg = do
-          actual <- infer scope arg
-          if subkind actual expected
-            then Right result
-            else Left (KindMismatch arg expected actual)
+        apply (Arrow _ expected result) arg = check scope arg expected >> pure result
+
+    check scope t expected = do
+      actual <- infer scope t
+      if subkind actual expected
+        then Right ()
+        else Left (KindMismatch t expected actual)
 
 unit :: Tensor -> Term
 unit t = App (Former (Unit t)) []
@@ -114,6 +122,9 @@ renderTerm :: Term -> Text
 renderTerm = render TopPrec
   where
     render :: TyPrec -> Term -> Text
+    render p (Quant Universal bs body) =
+      parens (p >= FunPrec) (T.unwords ("forall" : [nameText n | Binder n _ <- bs]) <>
+                             ". " <> render TopPrec body)
     render _ (App (Former (Tensor Product)) [x,y]) =
       "(" <> render TopPrec x <> ", " <> render TopPrec y <> ")"
     render p (App (Former Fun) [x,y]) =

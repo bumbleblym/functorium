@@ -116,6 +116,46 @@ checkKindOf = do
     accepts T.Invariant partial == Right Type &&
     accepts T.Contravariant partial == Left (KindMismatch partial (unary T.Contravariant) co)
 
+checkQuantifiers :: IO ()
+checkQuantifiers = do
+  let a = Binder (singletonName 'a') Type
+      b = Binder (singletonName 'b') Type
+      c = Binder (singletonName 'c') Type
+      unary v = T.Arrow v Type Type
+      f = Binder (singletonName 'f') (unary T.Covariant)
+      g = Binder (singletonName 'g') (unary T.Covariant)
+      q = Quant Universal
+      identity = q [a] (fun aTerm aTerm)
+      same x y = normalise x == normalise y
+  check "forall scopes over its body and groups under application and on the left of an arrow" $
+    renderTerm identity == "forall a. a -> a" &&
+    renderTerm (fun identity identity) == "(forall a. a -> a) -> forall a. a -> a" &&
+    renderTerm (fTerm (q [a,b] (fun aTerm bTerm))) == "f (forall a b. a -> b)"
+  check "nested binders inherit and can shadow an outer scope locally" $
+    kindOf [] (q [f] (q [a] (fTerm aTerm))) == Right Type &&
+    kindOf [] (q [Binder (singletonName 'a') (unary T.Covariant)]
+      (fun identity (App (bound 'a') [unit Product]))) == Right Type
+  check "a binder cannot escape its body or occur twice in one group" $
+    kindOf [] (fun identity aTerm) == Left (UnboundName (singletonName 'a')) &&
+    kindOf [] (q [a,a] aTerm) == Left (DuplicateBinder (singletonName 'a'))
+  check "a quantified body must have kind Type" $
+    let bare = App (bound 'f') []
+    in kindOf [] (q [f] bare) == Left (KindMismatch bare Type (unary T.Covariant))
+  check "alpha-conversion covers applied heads and references to outer binders" $
+    same (q [f] (q [a] (fTerm aTerm))) (q [g] (q [b] (App (bound 'g') [bTerm]))) &&
+    same (q [a] (q [a] aTerm)) (q [a] (q [b] bTerm))
+  check "renaming preserves free names, binder positions and the nearest binding" $
+    same (q [a] bTerm) (q [c] bTerm) &&
+    not (same (q [a] bTerm) (q [a] (App (bound 'c') []))) &&
+    not (same (q [a] bTerm) (q [b] bTerm)) &&
+    not (same (q [a,b] aTerm) (q [a,b] bTerm)) &&
+    not (same (q [a] (q [a] aTerm)) (q [a] (q [b] aTerm)))
+  check "quantified types are opaque atoms with their binder kinds" $
+    not (same (q [a] (tensor Product aTerm (unit Product))) (q [a] aTerm)) &&
+    not (same (q [f] (fTerm (unit Product)))
+              (q [Binder (singletonName 'f') (unary T.Contravariant)] (fTerm (unit Product)))) &&
+    same (tensor Product identity (unit Product)) identity
+
 -- Leaves have depth zero. Each composite occurs once, at its outer constructor.
 termsUpTo :: Int -> [Term]
 termsUpTo depth
@@ -131,6 +171,7 @@ termsUpTo depth
 cardinality :: Integer -> Integer -> (Term -> Term) -> Term -> Integer
 cardinality a b f = size
   where
+    size term@(Quant _ _ _) = outside term
     size term@(App h args) = case h of
       Bound n -> case (nameText n,args) of
         ("a",[]) -> a
@@ -145,7 +186,8 @@ cardinality a b f = size
       where
         nullary n = case args of [] -> n; _ -> unsupported
         binary op = case args of [x,y] -> op (size x) (size y); _ -> unsupported
-        unsupported = error ("Outside the finite model: " ++ show term)
+        unsupported = outside term
+    outside term = error ("Outside the finite model: " ++ show term)
 
 checkNormalSoundness :: IO ()
 checkNormalSoundness = do
@@ -242,6 +284,7 @@ main = do
   checkSubkind
   checkBinders
   checkKindOf
+  checkQuantifiers
   checkApplications
   checkNormalSoundness
   checkNormal

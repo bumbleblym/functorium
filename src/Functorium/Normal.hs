@@ -4,7 +4,7 @@ module Functorium.Normal
   ( Normal (..), Power (..), Atom (..), normalise
   ) where
 
-import Data.List (isSubsequenceOf, nub, partition, sort)
+import Data.List (elemIndex, isSubsequenceOf, nub, partition, sort)
 import Functorium.Term
 
 -- | A sorted product with multiplicities. The empty product is ().
@@ -13,8 +13,23 @@ newtype Normal = Normal [Power] deriving (Eq, Ord, Show)
 -- | @Power input result@ represents @input -> result@, or result ^ input.
 data Power = Power Normal Atom deriving (Eq, Ord, Show)
 
-data Atom = AApp Head [Normal] | ASum [Normal]
+data Atom = AApp Head [Normal] | ASum [Normal] | AQuant ScopedTerm
   deriving (Eq, Ord, Show)
+
+-- A quantified type is opaque except for alpha-conversion. Use de Bruijn
+-- indices for local heads and keep free names and formers unchanged.
+data ScopedTerm
+  = Local Int [ScopedTerm]
+  | External Head [ScopedTerm]
+  | Scope Quantifier [Kind] ScopedTerm
+  deriving (Eq, Ord, Show)
+
+scoped :: [Name] -> Term -> ScopedTerm
+scoped env (Quant q bs body) = Scope q kinds (scoped (reverse names ++ env) body)
+  where (names,kinds) = unzip [(n,k) | Binder n k <- bs]
+scoped env (App (Bound n) args)
+  | Just i <- elemIndex n env = Local i (map (scoped env) args)
+scoped env (App h args) = External h (map (scoped env) args)
 
 one :: Normal
 one = Normal []
@@ -56,6 +71,7 @@ cases (Normal ps) = concat <$> traverse split ps
 -- | Apply the structural laws only to saturated formers. Other heads
 -- preserve isomorphisms in their arguments without distributing over them.
 normalise :: Term -> Normal
+normalise t@(Quant _ _ _) = atom (AQuant (scoped [] t))
 normalise (App h args) = apply h (map normalise args)
   where
     apply (Former (Unit Product)) [] = one
