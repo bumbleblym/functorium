@@ -23,14 +23,24 @@ import Data.Void (absurd)
 check :: String -> Bool -> IO ()
 check label ok = unless ok (fail label)
 
+bound :: Char -> Head
+bound = Bound . singletonName
+
+aTerm, bTerm :: Term
+aTerm = App (bound 'a') []
+bTerm = App (bound 'b') []
+
+fTerm :: Term -> Term
+fTerm x = App (bound 'f') [x]
+
 -- Leaves have depth zero. Each composite occurs once, at its outer constructor.
 termsUpTo :: Int -> [Term]
 termsUpTo depth
   | depth <= 0 = leaves
-  | otherwise = leaves ++ map F ts ++
-      [op x y | op <- [Tensor Product, Tensor Sum, Fun], x <- ts, y <- ts]
+  | otherwise = leaves ++ map fTerm ts ++
+      [op x y | op <- [tensor Product, tensor Sum, fun], x <- ts, y <- ts]
   where
-    leaves = [Var A, Var B, Unit Product, Unit Sum]
+    leaves = [aTerm, bTerm, unit Product, unit Sum]
     ts = termsUpTo (depth - 1)
 
 -- Interpret the original syntax independently of normalisation. In particular,
@@ -38,25 +48,35 @@ termsUpTo depth
 cardinality :: Integer -> Integer -> (Term -> Term) -> Term -> Integer
 cardinality a b f = size
   where
-    size (Var A) = a
-    size (Var B) = b
-    size (F x) = size (f x)
-    size (Unit Product) = 1
-    size (Unit Sum) = 0
-    size (Tensor Product x y) = size x * size y
-    size (Tensor Sum x y) = size x + size y
-    size (Fun x y) = size y ^ size x
+    size term@(App h args) = case h of
+      Bound n -> case (nameText n,args) of
+        ("a",[]) -> a
+        ("b",[]) -> b
+        ("f",[x]) -> size (f x)
+        _ -> unsupported
+      Former (Unit Product) -> nullary 1
+      Former (Unit Sum) -> nullary 0
+      Former (Tensor Product) -> binary (*)
+      Former (Tensor Sum) -> binary (+)
+      Former Fun -> binary (flip (^))
+      where
+        nullary n = case args of [] -> n; _ -> unsupported
+        binary op = case args of [x,y] -> op (size x) (size y); _ -> unsupported
+        unsupported = error ("Outside the finite model: " ++ show term)
 
 checkNormalSoundness :: IO ()
 checkNormalSoundness = do
-  let maybeOf = Tensor Sum (Unit Product)
+  let maybeOf = tensor Sum (unit Product)
       functors =
         [ ("Maybe a", maybeOf)
-        , ("Either a a", \x -> Tensor Sum x x)
-        , ("Maybe (a, a)", \x -> maybeOf (Tensor Product x x))
+        , ("Either a a", \x -> tensor Sum x x)
+        , ("Maybe (a, a)", \x -> maybeOf (tensor Product x x))
         ]
       models = [(a,b,label,f) | a <- [0..3], b <- [0..3], (label,f) <- functors]
       groups = Map.fromListWith (<>) [(normalise t, t :| []) | t <- termsUpTo 2]
+  check "the model distinguishes the two variables and applies f recursively" $
+    let size = cardinality 2 3 maybeOf
+    in size (fun aTerm bTerm) == 9 && size (fTerm (fTerm aTerm)) == 4
   -- Equality with one representative implies equality for every pair in the group.
   forM_ (Map.toList groups) $ \(key, x :| xs) ->
     forM_ models $ \(a,b,label,f) -> do
@@ -70,48 +90,72 @@ checkNormalSoundness = do
           "\n  " ++ show x ++ " has size " ++ show expected ++
           "\n  " ++ show y ++ " has size " ++ show actual
 
+checkApplications :: IO ()
+checkApplications = do
+  check "empty names are rejected" (mkName "" == Nothing)
+  Just mapping <- pure (mkName "mapping")
+  Just eitherName <- pure (mkName "Either")
+  let h = Bound mapping
+      apply x y = App h [x,y]
+      key head' args = Normal [Power (Normal []) (AApp head' (map normalise args))]
+  check "names retain their spelling" $
+    nameText mapping == "mapping" && mkName "a" == Just (singletonName 'a')
+  check "application groups each argument independently" $
+    renderTerm (apply (fun aTerm bTerm) (fTerm aTerm)) == "mapping (a -> b) (f a)" &&
+    renderTerm (fTerm (apply aTerm bTerm)) == "f (mapping a b)"
+  check "bound applications normalise each argument in order" $
+    normalise (apply (tensor Product aTerm (unit Product)) (fun (unit Product) bTerm)) ==
+      key h [aTerm,bTerm] &&
+    normalise (apply aTerm bTerm) /= normalise (apply bTerm aTerm) &&
+    normalise (App (Bound eitherName) [aTerm,bTerm]) /= normalise (tensor Sum aTerm bTerm)
+  check "only saturated formers use structural rules" $
+    renderTerm (App (Former Fun) [aTerm]) == "(->) a" &&
+    normalise (App (Former Fun) [aTerm]) == key (Former Fun) [aTerm] &&
+    normalise (App (Former (Unit Sum)) [aTerm]) == key (Former (Unit Sum)) [aTerm]
+
 checkNormal :: IO ()
 checkNormal = do
-  let a = Var A
-      b = Var B
-      one = Unit Product
-      zero = Unit Sum
-      pair = Tensor Product
-      choice = Tensor Sum
+  let a = aTerm
+      b = bTerm
+      one = unit Product
+      zero = unit Sum
+      pair = tensor Product
+      choice = tensor Sum
       same x y = normalise x == normalise y
-      terms = [one,zero,a,b,F a,Fun a b,Fun a zero,Fun (Fun a zero) b,
+      terms = [one,zero,a,b,fTerm a,fun a b,fun a zero,fun (fun a zero) b,
                pair a b,choice a b,choice one a,pair b (choice one a)]
       triples label law = sequence_
         [check (label ++ " for " ++ show (x,y,z)) (law x y z) | x <- terms, y <- terms, z <- terms]
   check "powers store their input first, including the empty product" $
-    normalise a == Normal [Power (Normal []) (AVar A)] &&
-    normalise (Fun a (F b)) == Normal [Power (normalise a) (AF (normalise b))] &&
+    normalise a == Normal [Power (Normal []) (AApp (bound 'a') [])] &&
+    normalise (fun a (fTerm b)) == Normal [Power (normalise a) (AApp (bound 'f') [normalise b])] &&
     normalise zero == Normal [Power (Normal []) (ASum [])] &&
-    normalise (Fun a zero) == Normal [Power (normalise a) (ASum [])]
+    normalise (fun a zero) == Normal [Power (normalise a) (ASum [])]
   check "products and sums retain multiplicities and eliminate their units" $
-    normalise (pair b (pair a a)) == Normal [Power (Normal []) (AVar v) | v <- [A,A,B]] &&
+    normalise (pair b (pair a a)) == Normal [Power (Normal []) (AApp (bound v) []) | v <- ['a','a','b']] &&
     normalise (choice b (choice a a)) == Normal [Power (Normal []) (ASum (map normalise [a,a,b]))] &&
     and [same (pair x one) x && same (choice x zero) x && same (pair x zero) zero | x <- terms]
   check "terminal and initial arrows" $
-    and [same (Fun one x) x && same (Fun x one) one && same (Fun zero x) one | x <- terms]
+    and [same (fun one x) x && same (fun x one) one && same (fun zero x) one | x <- terms]
   triples "currying and argument permutation" $ \x y z ->
-    same (Fun (pair x y) z) (Fun y (Fun x z))
+    same (fun (pair x y) z) (fun y (fun x z))
   triples "product results split even when one component is Void" $ \x y z ->
-    same (Fun x (pair y z)) (pair (Fun x y) (Fun x z))
+    same (fun x (pair y z)) (pair (fun x y) (fun x z))
   triples "sum inputs split into cases" $ \x y z ->
-    same (Fun (choice x y) z) (pair (Fun x z) (Fun y z))
+    same (fun (choice x y) z) (pair (fun x z) (fun y z))
   check "a function into Void only determines factors with the required input" $
-    same (pair (Fun a zero) (Fun (pair a b) b)) (Fun a zero) &&
-    not (same (pair (Fun a zero) (Fun b a)) (Fun a zero))
+    same (pair (fun a zero) (fun (pair a b) b)) (fun a zero) &&
+    not (same (pair (fun a zero) (fun b a)) (fun a zero))
   check "a choice of functions is different from a function returning a choice" $
-    not (same (choice (Fun a a) (Fun a b)) (Fun a (choice a b)))
+    not (same (choice (fun a a) (fun a b)) (fun a (choice a b)))
   check "F preserves isomorphisms without distributing over tensors" $
-    and [same (F (Tensor t a b)) (F (Tensor t b a)) &&
-         not (same (F (Tensor t a b)) (Tensor t (F a) (F b))) &&
-         not (same (F (Unit t)) (Unit t)) | t <- [Product,Sum]]
+    and [same (fTerm (tensor t a b)) (fTerm (tensor t b a)) &&
+         not (same (fTerm (tensor t a b)) (tensor t (fTerm a) (fTerm b))) &&
+         not (same (fTerm (unit t)) (unit t)) | t <- [Product,Sum]]
 
 main :: IO ()
 main = do
+  checkApplications
   checkNormalSoundness
   checkNormal
   check "Aeson byte round trip" (eitherDecode (encode catalogue) == Right catalogue)
@@ -150,20 +194,20 @@ main = do
   let at c inner d outer = Operation (Side c inner) (Side d outer)
   let mixed = at Dual Sum Id Product
   check "unit and tensor use the same domain and codomain" $
-    unitTerm mixed == Fun (Unit Product) (F (Unit Sum)) &&
-    operationTerm mixed == Fun (Tensor Product (F (Var A)) (F (Var B)))
-                               (F (Tensor Sum (Var A) (Var B)))
-  let ab = Fun (Var A) (Var B)
+    unitTerm mixed == fun (unit Product) (fTerm (unit Sum)) &&
+    operationTerm mixed == fun (tensor Product (fTerm aTerm) (fTerm bTerm))
+                               (fTerm (tensor Sum aTerm bTerm))
+  let ab = fun aTerm bTerm
   check "function arguments and results associate differently" $
-    renderTerm (Fun ab (Var A)) == "(a -> b) -> a" &&
-    renderTerm (Fun (Var A) ab) == "a -> a -> b"
+    renderTerm (fun ab aTerm) == "(a -> b) -> a" &&
+    renderTerm (fun aTerm ab) == "a -> a -> b"
   check "type applications bind tightly on both sides of an arrow" $
-    renderTerm (Fun (F (F (Var A))) (F (Var B))) == "f (f a) -> f b" &&
-    renderTerm (F (Tensor Sum (Var A) (Var B))) == "f (Either a b)"
+    renderTerm (fun (fTerm (fTerm aTerm)) (fTerm bTerm)) == "f (f a) -> f b" &&
+    renderTerm (fTerm (tensor Sum aTerm bTerm)) == "f (Either a b)"
   check "function types nest under applications and tensor constructors" $
-    renderTerm (F ab) == "f (a -> b)" &&
-    renderTerm (Tensor Sum ab (F ab)) == "Either (a -> b) (f (a -> b))" &&
-    renderTerm (Tensor Product ab (Unit Product)) == "(a -> b, ())"
+    renderTerm (fTerm ab) == "f (a -> b)" &&
+    renderTerm (tensor Sum ab (fTerm ab)) == "Either (a -> b) (f (a -> b))" &&
+    renderTerm (tensor Product ab (unit Product)) == "(a -> b, ())"
   check "domain tensor inside, codomain outside" $
     signature mixed == "(f a, f b) -> f (Either a b)"
   check "dual codomain reverses the arrow" $
@@ -188,7 +232,7 @@ main = do
     and [let f = toCategorical (Operational x y Lax w)
              g = toCategorical (Operational x y Oplax w)
          in case (sig f, sig g) of
-              (Fun a b, Fun c d) -> a == d && b == c
+              (App (Former Fun) [a,b], App (Former Fun) [c,d]) -> a == d && b == c
               _ -> False
         | x <- [Product,Sum], y <- [Covariant,Contravariant], w <- [Product,Sum]
         , sig <- [operationTerm,unitTerm]]

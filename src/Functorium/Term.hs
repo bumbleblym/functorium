@@ -2,36 +2,62 @@
 
 -- | The syntax of operation signatures, independent of any coordinate chart.
 module Functorium.Term
-  ( Tensor (..), Variable (..), Term (..), renderTerm
+  ( Name, mkName, singletonName, nameText
+  , Tensor (..), Former (..), Head (..), Term (..)
+  , unit, tensor, fun, renderTerm
   ) where
 
 import Data.Text (Text)
+import qualified Data.Text as T
+
+-- | A nonempty name. Its spelling does not determine its arity.
+newtype Name = Name Text deriving (Eq, Ord, Show)
+
+mkName :: Text -> Maybe Name
+mkName t
+  | T.null t = Nothing
+  | otherwise = Just (Name t)
+
+singletonName :: Char -> Name
+singletonName = Name . T.singleton
+
+nameText :: Name -> Text
+nameText (Name t) = t
 
 data Tensor = Product | Sum deriving (Eq, Ord, Show, Enum, Bounded)
-data Variable = A | B deriving (Eq, Ord, Show)
+data Former = Unit Tensor | Tensor Tensor | Fun deriving (Eq, Ord, Show)
+data Head = Bound Name | Former Former deriving (Eq, Ord, Show)
+data Term = App Head [Term] deriving (Eq, Ord, Show)
 
-data Term
-  = Var Variable
-  | F Term
-  | Unit Tensor
-  | Tensor Tensor Term Term
-  | Fun Term Term
-  deriving (Eq, Show)
+unit :: Tensor -> Term
+unit t = App (Former (Unit t)) []
+
+tensor :: Tensor -> Term -> Term -> Term
+tensor t x y = App (Former (Tensor t)) [x,y]
+
+fun :: Term -> Term -> Term
+fun x y = App (Former Fun) [x,y]
 
 -- Haskell arrows associate to the right. Application binds more tightly.
 data TyPrec = TopPrec | FunPrec | AppPrec deriving (Eq, Ord)
+
+renderHead :: Head -> Text
+renderHead (Bound n) = nameText n
+renderHead (Former (Unit Product)) = "()"
+renderHead (Former (Unit Sum)) = "Void"
+renderHead (Former (Tensor Product)) = "(,)"
+renderHead (Former (Tensor Sum)) = "Either"
+renderHead (Former Fun) = "(->)"
 
 renderTerm :: Term -> Text
 renderTerm = render TopPrec
   where
     render :: TyPrec -> Term -> Text
-    render _ (Var A) = "a"
-    render _ (Var B) = "b"
-    render p (F x) = parens (p >= AppPrec) ("f " <> render AppPrec x)
-    render _ (Unit Product) = "()"
-    render _ (Unit Sum) = "Void"
-    render _ (Tensor Product x y) = "(" <> render TopPrec x <> ", " <> render TopPrec y <> ")"
-    render p (Tensor Sum x y) = parens (p >= AppPrec) ("Either " <> render AppPrec x <> " " <> render AppPrec y)
-    render p (Fun x y) = parens (p >= FunPrec) (render FunPrec x <> " -> " <> render TopPrec y)
+    render _ (App (Former (Tensor Product)) [x,y]) =
+      "(" <> render TopPrec x <> ", " <> render TopPrec y <> ")"
+    render p (App (Former Fun) [x,y]) =
+      parens (p >= FunPrec) (render FunPrec x <> " -> " <> render TopPrec y)
+    render _ (App h []) = renderHead h
+    render p (App h args) = parens (p >= AppPrec) (T.unwords (renderHead h : map (render AppPrec) args))
     parens True s = "(" <> s <> ")"
     parens False s = s

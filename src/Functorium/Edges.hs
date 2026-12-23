@@ -11,7 +11,7 @@ import Data.List (tails)
 import Data.Text (Text)
 import qualified Data.Text as T
 import Functorium.Operations
-import Functorium.Term (Term (Fun))
+import Functorium.Term (Former (Fun), Head (Former), Term (App), fun)
 
 data Chart = OperationalChart | CategoricalChart deriving (Eq, Ord, Show)
 data Axis = X | Y | Z | W deriving (Eq, Ord, Show, Enum, Bounded)
@@ -54,7 +54,7 @@ reversed :: Pair -> Bool
 reversed (Pair a b) = all opposite [operationTerm,unitTerm]
   where
     opposite sig = case sig a of
-      Fun x y -> sig b == Fun y x
+      App (Former Fun) [x,y] -> sig b == fun y x
       _ -> False
 
 pairs :: [Pair]

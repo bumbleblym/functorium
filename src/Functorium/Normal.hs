@@ -13,7 +13,7 @@ newtype Normal = Normal [Power] deriving (Eq, Ord, Show)
 -- | @Power input result@ represents @input -> result@, or result ^ input.
 data Power = Power Normal Atom deriving (Eq, Ord, Show)
 
-data Atom = AVar Variable | AF Normal | ASum [Normal]
+data Atom = AApp Head [Normal] | ASum [Normal]
   deriving (Eq, Ord, Show)
 
 one :: Normal
@@ -53,21 +53,17 @@ cases (Normal ps) = concat <$> traverse split ps
     split (Power (Normal []) (ASum xs)) = concatMap cases xs
     split p = [[p]]
 
--- | Uncurry each output factor and give each input case its own copy.
--- A function from Void or to () has no factors. F preserves isomorphisms
--- but need not preserve products, sums or their units.
+-- | Apply the structural laws only to saturated formers. Other heads
+-- preserve isomorphisms in their arguments without distributing over them.
 normalise :: Term -> Normal
-normalise (Var v) = atom (AVar v)
-normalise (F x) = atom (AF (normalise x))
-normalise (Unit Product) = one
-normalise (Unit Sum) = sumOf []
-normalise (Tensor Product x y) = productOf (xs ++ ys)
+normalise (App h args) = apply h (map normalise args)
   where
-    Normal xs = normalise x
-    Normal ys = normalise y
-normalise (Tensor Sum x y) = sumOf (summands (normalise x) ++ summands (normalise y))
-normalise (Fun x y) = productOf
-  [Power (productOf (xs ++ zs)) a | Power (Normal zs) a <- ys, xs <- inputs]
-  where
-    inputs = cases (normalise x)
-    Normal ys = normalise y
+    apply (Former (Unit Product)) [] = one
+    apply (Former (Unit Sum)) [] = sumOf []
+    apply (Former (Tensor Product)) [Normal xs,Normal ys] = productOf (xs ++ ys)
+    apply (Former (Tensor Sum)) [x,y] = sumOf (summands x ++ summands y)
+    -- Uncurry each output factor and give each input case its own copy.
+    apply (Former Fun) [x,Normal ys] = productOf
+      [Power (productOf (xs ++ zs)) a | Power (Normal zs) a <- ys, xs <- inputs]
+      where inputs = cases x
+    apply head' xs = atom (AApp head' xs)

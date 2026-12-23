@@ -19,17 +19,18 @@ all authors in publication order and keep section links with their source.
 | `guide.json` | [Guide](src/Functorium/Guide.hs) links studies to sources, diagram paths and examples. The build embeds marked definitions from [Constructions](src/Functorium/Constructions.hs) so the displayed code is what Cabal compiles. |
 | `comparisons.json` | [Edges](src/Functorium/Edges.hs) enumerates differences. [Interactions](src/Functorium/Interactions.hs) attaches evidence to groups of operations independently of adjacency. |
 
-Function types are recursive terms. `Fun input output` follows Haskell
-argument order. Reversal swaps only the outer endpoints at each arity.
-The renderer preserves grouping with right-associative arrows and
-tighter type application.
+Every term applies a head to ordered arguments. A bound name is nonempty
+and can take zero or more arguments. Only fully applied built-in formers
+have structural rules. For `App (Former Fun) [input, output]`, reversal
+swaps only the outer endpoints. Rendering follows Haskell precedence.
 
 [Normal](src/Functorium/Normal.hs) derives comparison keys from terms
 under total, extensional equality. Each key is a sorted product of
 functions with atomic results. The empty product is `()` and the empty
 sum is `Void`. Currying collects inputs, product results split into
-factors and sum inputs split into cases. Keep other sums
-factored and normalise inside `F` without assuming it preserves either
+factors and sum inputs split into cases. Keep other sums factored.
+Opaque applications retain their head and normalised arguments in order.
+Assume they preserve isomorphisms without assuming they preserve either
 tensor. A factor `u -> Void` determines any factor `(u,v) -> a` by
 absurdity. Equal keys imply a structural isomorphism. Different keys can
 still denote isomorphic types. Display and syntactic reversal use the

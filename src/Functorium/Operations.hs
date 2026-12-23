@@ -76,12 +76,18 @@ direction (Operation _ (Side Id _)) = Lax
 direction (Operation _ (Side Dual _)) = Oplax
 
 direct :: Operation -> Term -> Term -> Term
-direct op = case direction op of Lax -> Fun; Oplax -> flip Fun
+direct op = case direction op of Lax -> fun; Oplax -> flip fun
+
+applyF :: Term -> Term
+applyF x = App (Bound (singletonName 'f')) [x]
 
 unitTerm, operationTerm :: Operation -> Term
-unitTerm op@(Operation (Side _ c) (Side _ d)) = direct op (Unit d) (F (Unit c))
+unitTerm op@(Operation (Side _ c) (Side _ d)) = direct op (unit d) (applyF (unit c))
 operationTerm op@(Operation (Side _ c) (Side _ d)) =
-  direct op (Tensor d (F (Var A)) (F (Var B))) (F (Tensor c (Var A) (Var B)))
+  direct op (tensor d (applyF a) (applyF b)) (applyF (tensor c a b))
+  where
+    a = App (Bound (singletonName 'a')) []
+    b = App (Bound (singletonName 'b')) []
 
 unitName :: Operation -> Text
 unitName op = case w of
