@@ -56,13 +56,16 @@ main = do
   let at c inner d outer = Operation (Side c inner) (Side d outer)
   let mixed = at Dual Sum Id Product
   check "unit and tensor use the same domain and codomain" $
-    nullarySignature mixed == Fun (Unit Product) (F (Unit Sum)) &&
-    binarySignature mixed == Fun (Tensor Product (F (Var A)) (F (Var B)))
-                                 (F (Tensor Sum (Var A) (Var B)))
+    unitTerm mixed == Fun (Unit Product) (F (Unit Sum)) &&
+    operationTerm mixed == Fun (Tensor Product (F (Var A)) (F (Var B)))
+                               (F (Tensor Sum (Var A) (Var B)))
   let ab = Fun (Var A) (Var B)
   check "function arguments and results associate differently" $
     renderTerm (Fun ab (Var A)) == "(a -> b) -> a" &&
     renderTerm (Fun (Var A) ab) == "a -> a -> b"
+  check "type applications bind tightly on both sides of an arrow" $
+    renderTerm (Fun (F (F (Var A))) (F (Var B))) == "f (f a) -> f b" &&
+    renderTerm (F (Tensor Sum (Var A) (Var B))) == "f (Either a b)"
   check "function types nest under applications and tensor constructors" $
     renderTerm (F ab) == "f (a -> b)" &&
     renderTerm (Tensor Sum ab (F ab)) == "Either (a -> b) (f (a -> b))" &&
@@ -94,9 +97,9 @@ main = do
               (Fun a b, Fun c d) -> a == d && b == c
               _ -> False
         | x <- [Product,Sum], y <- [Covariant,Contravariant], w <- [Product,Sum]
-        , sig <- [binarySignature,nullarySignature]]
+        , sig <- [operationTerm,unitTerm]]
   check "unit arrows" $
-    map (renderSignature . nullarySignature) binaryOperations ==
+    map (renderTerm . unitTerm) binaryOperations ==
       [ "() -> f ()","() -> f Void","() -> f ()","() -> f Void"
       , "Void -> f ()","Void -> f Void","Void -> f ()","Void -> f Void"
       , "f () -> ()","f Void -> ()","f () -> ()","f Void -> ()"

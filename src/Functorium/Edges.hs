@@ -51,7 +51,7 @@ differences chart (Pair a b) = [axis | (axis,True) <- zip [X,Y,Z,W] flags]
 -- | Syntactic reversal. The functor and its actions must also be compatible
 -- before the arrows can be compared as natural transformations.
 reversed :: Pair -> Bool
-reversed (Pair a b) = all opposite [binarySignature,nullarySignature]
+reversed (Pair a b) = all opposite [operationTerm,unitTerm]
   where
     opposite sig = case sig a of
       Fun x y -> sig b == Fun y x

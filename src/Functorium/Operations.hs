@@ -6,7 +6,7 @@ module Functorium.Operations
   ( Orientation (..), Side (..), Operation (..)
   , Variance (..), Direction (..)
   , Operational (..), toOperational, toCategorical, className, operationName
-  , nullarySignature, binarySignature, unitName
+  , unitTerm, operationTerm, unitName
   , binaryOperations, variance, direction, signature, operationFields
   ) where
 
@@ -78,9 +78,9 @@ direction (Operation _ (Side Dual _)) = Oplax
 direct :: Operation -> Term -> Term -> Term
 direct op = case direction op of Lax -> Fun; Oplax -> flip Fun
 
-nullarySignature, binarySignature :: Operation -> Term
-nullarySignature op@(Operation (Side _ c) (Side _ d)) = direct op (Unit d) (F (Unit c))
-binarySignature op@(Operation (Side _ c) (Side _ d)) =
+unitTerm, operationTerm :: Operation -> Term
+unitTerm op@(Operation (Side _ c) (Side _ d)) = direct op (Unit d) (F (Unit c))
+operationTerm op@(Operation (Side _ c) (Side _ d)) =
   direct op (Tensor d (F (Var A)) (F (Var B))) (F (Tensor c (Var A) (Var B)))
 
 unitName :: Operation -> Text
@@ -96,7 +96,7 @@ unitName op = case w of
       (Sum,Oplax) -> "Unzero"
 
 signature :: Operation -> Text
-signature = renderSignature . binarySignature
+signature = renderTerm . operationTerm
 
 instance ToJSON Side where
   toJSON (Side o t) = object ["orientation" .= show o, "tensor" .= show t]
@@ -112,7 +112,7 @@ operationFields op =
   , "operationName" .= operationName op
   , "signature" .= signature op
   , "unitName" .= unitName op
-  , "unitSignature" .= renderSignature (nullarySignature op)
+  , "unitSignature" .= renderTerm (unitTerm op)
   ]
 
 instance ToJSON Operation where
