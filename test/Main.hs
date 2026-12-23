@@ -147,12 +147,35 @@ checkQuantifiers = do
   check "alpha-conversion covers applied heads and references to outer binders" $
     same (q [f] (q [a] (fTerm aTerm))) (q [g] (q [b] (App (var 'g') [bTerm]))) &&
     same (q [a] (q [a] aTerm)) (q [a] (q [b] bTerm))
-  check "renaming preserves free names, binder positions and the nearest binding" $
+  check "renaming preserves free names and the nearest binding" $
     same (q [a] bTerm) (q [c] bTerm) &&
     not (same (q [a] bTerm) (q [a] (App (var 'c') []))) &&
     not (same (q [a] bTerm) (q [b] bTerm)) &&
-    not (same (q [a,b] aTerm) (q [a,b] bTerm)) &&
-    not (same (q [a] (q [a] aTerm)) (q [a] (q [b] aTerm)))
+    not (same (q [a] (fun aTerm (q [a] aTerm))) (q [a] (fun aTerm (q [b] aTerm))))
+  check "universal binders exchange without identifying distinct variables" $
+    let arrow = fun aTerm bTerm
+    in same (q [a,b] arrow) (q [b,a] arrow) &&
+       same (q [a,b] aTerm) (q [a,b] bTerm) &&
+       not (same (q [a,b] arrow) (q [a,b] (fun aTerm aTerm))) &&
+       not (same (q [a,b] aTerm) (q [a] aTerm))
+  check "merge adjacent universals even when the product unit exposes them" $
+    let arrow = fun aTerm bTerm
+        nested = q [b] arrow
+    in same (q [a] nested) (q [b,a] arrow) &&
+       same (q [a] (tensor Product (unit Product) nested)) (q [b,a] arrow) &&
+       not (same (q [a] (fun aTerm (q [b] bTerm))) (q [a,b] arrow))
+  check "exchange moves kinds with their binders after resolving shadowing" $
+    let outer = Binder (singletonName 'a') (unary T.Covariant)
+        contra = Binder (singletonName 'g') (unary T.Contravariant)
+    in same (q [outer] (q [a] aTerm)) (q [a,f] aTerm) &&
+       same (q [f] (q [a] (fTerm aTerm))) (q [a,f] (fTerm aTerm)) &&
+       not (same (q [f,contra] (fTerm aTerm)) (q [f,contra] (App (var 'g') [aTerm])))
+  check "an outer exchange can change the least order of an inner scope" $
+    let d = Binder (singletonName 'd') Type
+        inner = q [c,d] (tensor Product (fun aTerm (App (var 'c') []))
+                                        (fun bTerm (App (var 'd') [])))
+        body = fun aTerm inner
+    in same (q [a,b] body) (q [b,a] body)
   check "normalisation under a quantifier respects renaming and nested applications" $
     same (q [a] (tensor Product aTerm (unit Product))) (q [b] bTerm) &&
     same (q [f] (q [a] (fTerm (tensor Sum aTerm (unit Sum)))))
@@ -173,14 +196,14 @@ checkQuantifiers = do
     same (tensor Product identity (unit Product)) identity
 
 -- Leaves have depth zero. Each composite occurs once, at its outer constructor.
-termsUpTo :: Int -> [Term]
-termsUpTo depth
+termsUpTo :: Int -> Term -> Term -> [Term]
+termsUpTo depth a b
   | depth <= 0 = leaves
   | otherwise = leaves ++ map fTerm ts ++
       [op x y | op <- [tensor Product, tensor Sum, fun], x <- ts, y <- ts]
   where
-    leaves = [aTerm, bTerm, unit Product, unit Sum]
-    ts = termsUpTo (depth - 1)
+    leaves = [a, b, unit Product, unit Sum]
+    ts = termsUpTo (depth - 1) a b
 
 -- Interpret the original syntax independently of normalisation. In particular,
 -- there is one function from the empty set to itself, so 0 ^ 0 = 1.
@@ -214,13 +237,17 @@ checkNormalSoundness = do
         , ("Maybe (a, a)", \x -> maybeOf (tensor Product x x))
         ]
       models = [(a,b,label,f) | a <- [0..3], b <- [0..3], (label,f) <- functors]
-      terms = termsUpTo 2
-      groupByKey key = Map.fromListWith (<>) [(key t, t :| []) | t <- terms]
-      groups = groupByKey normalise
+      terms = termsUpTo 2 aTerm bTerm
+      swapped = termsUpTo 2 bTerm aTerm
+      keys = map normalise terms
+      groupByKeys ks = Map.fromListWith (<>) (zip ks (map (:| []) terms))
+      groups = groupByKeys keys
+      classes = Set.fromList . Map.elems . groupByKeys
       close = Quant Universal [Binder (singletonName 'f') (T.Arrow T.Covariant Type Type),
                                Binder (singletonName 'a') Type, Binder (singletonName 'b') Type]
-  check "closing terms under fixed binders preserves their equivalence classes" $
-    Set.fromList (Map.elems groups) == Set.fromList (Map.elems (groupByKey (normalise . close)))
+  -- Only a and b share a kind. Compare the two open instantiations independently.
+  check "closing terms identifies exactly the open classes related by swapping a and b" $
+    classes (map (normalise . close) terms) == classes (zipWith min keys (map normalise swapped))
   check "the model distinguishes the two variables and applies f recursively" $
     let size = cardinality 2 3 maybeOf
     in size (fun aTerm bTerm) == 9 && size (fTerm (fTerm aTerm)) == 4

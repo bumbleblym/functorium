@@ -4,7 +4,9 @@ module Functorium.Normal
   ( Normal (..), Power (..), Atom (..), normalise
   ) where
 
-import Data.List (elemIndex, isSubsequenceOf, nub, partition, sort)
+import Data.List (elemIndex, isSubsequenceOf, nub, partition, permutations, sort)
+import qualified Data.Map.Strict as Map
+import Data.Maybe (fromMaybe)
 import Functorium.Term
 
 -- | A sorted product with multiplicities. The empty product is ().
@@ -57,6 +59,37 @@ cases (Normal ps) = concat <$> traverse split ps
     split (Power (Normal []) (ASum xs)) = concatMap cases xs
     split p = [[p]]
 
+-- Old and new de Bruijn indices for the binders that move.
+type Renaming = [(Int, Int)]
+
+-- Adjacent scopes already number their binders from the inside out, so
+-- concatenating the kinds preserves every reference, including shadowing.
+universal :: Renaming -> [Kind] -> Normal -> Atom
+universal outer ks (Normal [Power (Normal []) (AQuant Universal ls body)]) =
+  universal outer (ks ++ ls) body
+universal outer ks body = AQuant Universal (sort ks) (minimum (map candidate orders))
+  where
+    -- Kinds compare before bodies. Only ties need permutations. Index zero
+    -- refers to the last binder, so visit kinds in descending order.
+    groups = Map.fromListWith (++) [(k,[i]) | (k,i) <- zip (reverse ks) [0..]]
+    orders = concat <$> traverse permutations (reverse (Map.elems groups))
+    n = length ks
+    shifted = [(i+n,j+n) | (i,j) <- outer]
+    candidate order = rename (local ++ shifted) body
+      where local = [(i,j) | (i,j) <- zip order [0..], i /= j]
+
+-- A bijection preserves the structural reductions but can change the order
+-- of factors, summands and the least representative of a nested scope.
+rename :: Renaming -> Normal -> Normal
+rename [] x = x
+rename indices (Normal ps) = Normal (sort [Power (go u) (result a) | Power u a <- ps])
+  where
+    go = rename indices
+    result (ALocal i xs) = ALocal (fromMaybe i (lookup i indices)) (map go xs)
+    result (AApp h xs) = AApp h (map go xs)
+    result (ASum xs) = ASum (sort (map go xs))
+    result (AQuant Universal ks body) = universal indices ks body
+
 -- | Apply the structural laws only to saturated formers. Other heads
 -- preserve isomorphisms in their arguments without distributing over them.
 normalise :: Term -> Normal
@@ -64,8 +97,8 @@ normalise = normaliseIn []
 
 -- Resolve bound names before sorting factors so renaming cannot affect order.
 normaliseIn :: [Name] -> Term -> Normal
-normaliseIn env (Quant q bs body) =
-  atom (AQuant q kinds (normaliseIn (reverse names ++ env) body))
+normaliseIn env (Quant Universal bs body) =
+  atom (universal [] kinds (normaliseIn (reverse names ++ env) body))
   where (names,kinds) = unzip [(n,k) | Binder n k <- bs]
 normaliseIn env (App h args) = apply h (map (normaliseIn env) args)
   where
