@@ -1297,6 +1297,9 @@ def check_adjustments(browser, url):
         animations = page.locator('#view-transitions')
         animations.select_option('On')
         assert page.locator('#view-speed').is_visible()
+        animations.select_option('System')
+        page.locator('#viewBack').tap()
+        group('Vertices & edges').press('Enter')
         overflowing = panel.evaluate('el=>el.scrollHeight>el.clientHeight+1')
         if overflowing:
             page.locator('#sheet.moreBelow:not(.moreAbove)').wait_for()
@@ -1315,8 +1318,7 @@ def check_adjustments(browser, url):
                 page.set_viewport_size(dict(width=x,height=y))
                 page.wait_for_function("stack=>document.querySelector('#square').inert===stack",arg=x<y)
                 assert page.locator('#viewBack').is_visible()
-                assert page.locator('#sheetHandle').text_content()=='Motion'
-        animations.select_option('System')
+                assert page.locator('#sheetHandle').text_content()=='Vertices & edges'
         page.keyboard.press('Escape')
         assert page.evaluate("document.activeElement.id")== 'viewToggle'
     page.close()
@@ -1361,6 +1363,12 @@ def check_view_dependencies(browser,url):
     set_motion(page,reduced=True)
     motion(False)
     assert field('transitions').evaluate("el=>document.activeElement===el")
+    set_motion(page,reduced=False)
+    motion(True)
+    field('propagation').focus()
+    set_motion(page,reduced=True)
+    motion(False)
+    assert field('accent').evaluate("el=>document.activeElement===el")
     set_motion(page,reduced=False)
     motion(True)
     hidden('light')
@@ -1453,13 +1461,13 @@ def check_setting_samples(browser, url):
         assert set(active())=={'Product'} and state()==before
         if w<1000:
             page.locator('#sheetHandle').press('ArrowUp')
-        group('Motion')
+        group('Selection')
         assert state()==before
         if page.locator('#operations.stacked').count():
             assert not active()
         trace=page.locator('#replayTrace')
         turn=page.locator('#replayEversion')
-        assert trace.is_hidden() and turn.is_hidden()
+        assert trace.is_hidden() and turn.evaluate('b=>b.hidden')
         set_motion(page,reduced=False)
         trace.wait_for()
         trace.tap()
@@ -1473,6 +1481,9 @@ def check_setting_samples(browser, url):
         page.locator('#drawing:not(.moving)').wait_for()
         assert page.locator('.lights g').count()==0 and state()==before
         if projection=='cube':
+            if w<1000:
+                page.locator('#viewBack').tap()
+            group('Motion')
             turn.press('Enter')
             page.locator('#drawing.everting').wait_for()
             page.wait_for_function("document.querySelector('#vertices .chosen').dataset.layer==='Sum'")
@@ -1484,7 +1495,7 @@ def check_setting_samples(browser, url):
             set_motion(page,reduced=True)
             turn.wait_for(state='hidden')
         else:
-            assert turn.is_hidden()
+            assert turn.evaluate('b=>b.hidden')
             trace.tap()
             page.locator('#viewClose').tap()
         assert set(active())=={'Product'} and state()==before and page.locator('.lights g').count()==0

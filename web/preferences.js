@@ -18,14 +18,15 @@ const groups = {
   Labels: {
     labels: choice('Show', 'All', 'All', 'Front', 'Selected', 'None'),
     labelSize: choice('Size', 'Medium', 'Small', 'Medium', 'Large'),
-    rearOpacity: fade('Rear fade', 50),
+    rearOpacity: fade('Depth fade', 50),
   },
-  Vertices: {
-    radius: { ...slider('Size', 3, 8, 1, 0.5, 'px'), diameter: true },
-    accent: { label: 'Selection colour', value: '#6342c6', color: true },
+  Selection: {
+    accent: { label: 'Colour', value: '#6342c6', color: true },
+    propagation: toggle('Trace selection', true),
   },
-  Edges: {
-    thickness: slider('Width', 1.25, 4, 0.5, 0.25, 'px'),
+  'Vertices & edges': {
+    radius: { ...slider('Vertex size', 3, 8, 1, 0.5, 'px'), diameter: true },
+    thickness: slider('Edge width', 1.25, 4, 0.5, 0.25, 'px'),
     hiddenEdges: edgeStyle('Rear edges'),
     hiddenOpacity: fade('Rear fade', 35),
   },
@@ -45,7 +46,6 @@ const groups = {
   Motion: {
     transitions: choice('Animations', 'System', 'System', 'On', 'Off'),
     speed: slider('Speed', 1, 3, 0.25, 0.25, '×'),
-    propagation: toggle('Trace selection', true),
   },
   'Nested cubes': {
     inner: slider('Inner size', 46, 90, 10),
@@ -186,6 +186,8 @@ function group([name, settings], icon) {
   </p>`)
   if (settings.transitions) rows.push(`<p class="samples">
     <button id="replayEversion" aria-controls="drawing">Replay turn</button>
+  </p>`)
+  if (settings.propagation) rows.push(`<p class="samples">
     <button id="replayTrace" aria-controls="drawing">Replay trace</button>
   </p>`)
   return `<details><summary>${name}</summary>${rows.join('')}</details>`
@@ -223,6 +225,13 @@ export function setupPreferences(refresh, icon, motionQuery) {
       return prefs.transitions === 'Off' || (prefs.transitions === 'System' && motionQuery.matches)
     },
   }
+  // A system motion change can hide controls in several groups.
+  // Keep focus in the current group before disabling the active row.
+  function setVisible(element, visible) {
+    if (!visible && element.contains(document.activeElement))
+      element.closest('details').querySelector('input,select').focus({ preventScroll: true })
+    element.hidden = !visible
+  }
   let nested = false
   function configure(projection) {
     if (projection) nested = projection === 'nested'
@@ -231,13 +240,6 @@ export function setupPreferences(refresh, icon, motionQuery) {
     const caption = 'System · ' + (motionQuery.matches ? 'Off' : 'On')
     if (system.textContent !== caption) system.textContent = caption
     const motion = !reduced.matches
-    // Move focus before disabling a focused input. Browsers may otherwise
-    // return it to the document when the system reduces motion.
-    const animations = $('view-transitions')
-    const active = document.activeElement
-    if (!motion && animations.closest('details').contains(active) &&
-        (active.closest('.samples') || active.closest('details > div')?.querySelector('#view-speed,#view-propagation')))
-      animations.focus({ preventScroll: true })
     const shown = {
       labelSize: prefs.labels !== 'None',
       rearOpacity: prefs.labels === 'All' || prefs.labels === 'Front',
@@ -249,11 +251,11 @@ export function setupPreferences(refresh, icon, motionQuery) {
       propagation: motion,
       bridgeOpacity: prefs.bridges !== 'Hidden',
     }
-    $('replayEversion').hidden = !motion || nested
-    $('replayTrace').hidden = !motion || !prefs.propagation
+    setVisible($('replayEversion'), motion && !nested)
+    setVisible($('replayTrace'), motion && prefs.propagation)
     for (const [key, visible] of Object.entries(shown)) {
       const control = $('view-' + key)
-      control.parentElement.hidden = !visible
+      setVisible(control.parentElement, visible)
       control.disabled = !visible
     }
   }

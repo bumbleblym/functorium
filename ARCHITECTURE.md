@@ -245,9 +245,13 @@ mean blends angular gaps and discounts foreshortened edges. During chart
 exchange the offsets blend at the two physical corners. Compass names use
 a radial anchor with a regularised denominator near zero length.
 
-Depth z normalised per layer gives ordinary radius r(1 + z/6). Labels
-share the outer depth range and interpolate contrast from the rear
-setting by t(2−t), t = (depth/√3+1)/2. Projected
+Depth z normalised per layer gives ordinary radius r(1 + z/6).
+The Visible faces filter takes the union of corners on camera-facing
+faces. Those corners span different depths. Both All and Visible faces
+apply the same depth fade to ordinary labels, independently of rear edge
+classification.
+Labels share the outer depth range and interpolate from the configured
+rear opacity to full contrast by t(2−t), t = (depth/√3+1)/2. Projected
 edge length and transverse camera span suppress aligned rear labels.
 A front-to-back pass attenuates residual overlaps using the nearer label's
 remaining visibility. Each nearer dot also contributes independently of
@@ -328,6 +332,8 @@ fields and defaults. Desktop disclosures and compact sheets use the same
 DOM controls. Projection and effective settings determine which rows apply.
 Hide the entire dependent row, including its reset action, without deleting
 its override. Viewport changes can affect automatic values and presentation.
+When a system preference hides the focused control, move focus to the
+first field in the same group before disabling it.
 
 The editor shows fade and vertex diameter. Rendering and version 1 JSON
 use opacity and radius. Convert in both directions at the input boundary.
@@ -349,10 +355,12 @@ of the current layer and ends at the selected operation. Dismissal, navigation o
 restores the committed view. One effective motion policy drives controls,
 CSS transitions and animation clocks.
 
-The diagram mixes its canvas colours in sRGB from the displayed Sum
-fraction. The face tone and optional shading reverse together. Nested
-layers use their own tensor. Dense surfaces narrow the material range
-independently of alpha to retain contrast.
+Operations derives the selection accent for controls from the page theme
+and for diagram marks from the current canvas brightness. Both use the
+same colour preference. The diagram mixes its canvas colours in sRGB from
+the displayed Sum fraction. The face tone and optional shading reverse
+together. Nested layers use their own tensor. Dense surfaces narrow the
+material range independently of alpha to retain contrast.
 
 ## Build and verification
 

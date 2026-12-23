@@ -54,8 +54,8 @@ Record changes to responsibilities and invariants in Architecture.
 ### View preferences
 
 - Offer a preference when people need different ways to read or operate a view. Resolve purely decorative choices in the design.
-- Group controls by the subject they change. Keep names, order and meaning consistent across screen sizes. Let the group supply context for short labels.
-- Name the visible effect and keep its direction predictable. Increasing size makes a mark larger. Increasing fade makes it fainter.
+- Group controls by what they affect. Put shared feedback with the interaction that triggers it. Let the group supply context for short labels. Keep names, order and meaning consistent across screen sizes.
+- Distinguish visibility from emphasis. Name a fade for what drives it, such as depth or inactivity. Keep the direction predictable. Increasing fade makes a mark fainter.
 - Show a dependent control only while it can have an effect. Preserve its value when hidden and keep the controlling choice reachable.
 - Keep the subject visible while adjusting it. Preview changes immediately and let people replay motion.
 - Follow system and layout defaults until overridden. Show the effective value and let people restore one default without disturbing other choices, camera position or mathematical state.

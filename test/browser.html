@@ -199,7 +199,30 @@
     ]) {
       setView('labels', mode)
       check(labels().filter((el) => +style(el).opacity > 0).length === n, 'Label visibility ' + mode)
+      check($('#view-rearOpacity').disabled === (n <= 1), 'Depth fade availability ' + mode)
+      if (mode === 'Front') {
+        setView('rearOpacity', 0)
+        const visible = labels().filter(el => +style(el).opacity > 0)
+        const before = visible.map(el => +style(el).opacity)
+        setView('rearOpacity', 100)
+        check(
+          visible.length === n && visible.every(el => +style(el).opacity > 0) &&
+            visible.some((el, i) => +style(el).opacity < before[i]) &&
+            +style($('#vertices .chosen')).opacity === 1,
+          'Visible faces include labels at different depths and preserve selection emphasis',
+        )
+        setView('rearOpacity', 50)
+      }
     }
+    const selectionColours = () => [
+      style($('#vertices .chosen')).color,
+      style($('#skeleton circle.selected')).fill,
+      style($('#selectors .binary button[aria-pressed=true]')).color,
+    ]
+    const original = selectionColours()
+    setView('accent', '#126641')
+    check(selectionColours().every((c, i) => c !== original[i]), 'Selection colour reaches labels, dots and selectors')
+    setView('accent', '#6342c6')
     click('#viewToggle')
     await Promise.all(
       $('#sheet')
@@ -226,7 +249,7 @@
       all('#viewGroups summary')
         .map((el) => el.textContent)
         .join('|') ===
-        'Labels|Vertices|Edges|Faces|Compass|Camera|Motion|Nested cubes',
+        'Labels|Selection|Vertices & edges|Faces|Compass|Camera|Motion|Nested cubes',
       'Shared settings groups',
     )
     check(
@@ -236,6 +259,12 @@
     )
     const captions = all('#viewGroups input,#viewGroups select').map(el => el.getAttribute('aria-label'))
     check(!captions.includes(null) && new Set(captions).size === captions.length, 'Distinct control names')
+    check(
+      $('#view-accent').getAttribute('aria-label') === 'Selection, Colour' &&
+        $('#view-rearOpacity').getAttribute('aria-label') === 'Labels, Depth fade' &&
+        $('#view-hiddenOpacity').getAttribute('aria-label') === 'Vertices & edges, Rear fade',
+      'Scope of selection and fading controls',
+    )
     setView('compass', 'Full')
     const fullCompassDrawing = box($('#drawing'))
     setView('compass', 'Hidden')
