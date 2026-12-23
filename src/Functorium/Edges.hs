@@ -11,7 +11,7 @@ import Data.List (tails)
 import Data.Text (Text)
 import qualified Data.Text as T
 import Functorium.Operations
-import Functorium.Term (Former (Fun), Head (Former), Term (App), fun, splitForall)
+import Functorium.Term (Former (Fun), Head (Former), Term (App), fun, splitUniversal)
 
 data Chart = OperationalChart | CategoricalChart deriving (Eq, Ord, Show)
 data Axis = X | Y | Z | W deriving (Eq, Ord, Show, Enum, Bounded)
@@ -56,7 +56,7 @@ reversed (Pair a b) = all opposite [operationTerm,unitTerm]
     opposite sig = case body a of
       App (Former Fun) [x,y] -> body b == fun y x
       _ -> False
-      where body = snd . splitForall . sig
+      where body = snd . splitUniversal . sig
 
 pairs :: [Pair]
 pairs = [p | a:rest <- tails binaryOperations, b <- rest, Just p <- [pair a b]]

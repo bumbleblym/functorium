@@ -6,7 +6,7 @@ module Functorium.Term
   , Variance (..), subsumes, Kind (..), subkind, Binder (..)
   , Tensor (..), Former (..), formerKind, Head (..), Quantifier (..), Term (..)
   , KindError (..), kindOf
-  , unit, tensor, fun, splitForall, renderTerm
+  , unit, tensor, fun, splitUniversal, renderTerm
   ) where
 
 import Control.Monad (foldM)
@@ -51,7 +51,7 @@ subkind _ _ = False
 
 data Tensor = Product | Sum deriving (Eq, Ord, Show, Enum, Bounded)
 data Former = Unit Tensor | Tensor Tensor | Fun deriving (Eq, Ord, Show)
-data Head = Bound Name | Former Former deriving (Eq, Ord, Show)
+data Head = Var Name | Former Former deriving (Eq, Ord, Show)
 data Quantifier = Universal deriving (Eq, Ord, Show)
 data Term = App Head [Term] | Quant Quantifier [Binder] Term deriving (Eq, Ord, Show)
 
@@ -86,7 +86,7 @@ kindOf binders term = do
     infer scope app@(App h args) = do
       k <- case h of
         Former f -> Right (formerKind f)
-        Bound n -> maybe (Left (UnboundName n)) Right (Map.lookup n scope)
+        Var n -> maybe (Left (UnboundName n)) Right (Map.lookup n scope)
       foldM apply k args
       where
         apply Type _ = Left (TooManyArguments app)
@@ -108,15 +108,15 @@ fun :: Term -> Term -> Term
 fun x y = App (Former Fun) [x,y]
 
 -- | Inspect just the outer binder group, leaving nested scopes intact.
-splitForall :: Term -> ([Binder], Term)
-splitForall (Quant Universal bs body) = (bs,body)
-splitForall t = ([],t)
+splitUniversal :: Term -> ([Binder], Term)
+splitUniversal (Quant Universal bs body) = (bs,body)
+splitUniversal t = ([],t)
 
 -- Haskell arrows associate to the right. Application binds more tightly.
 data TyPrec = TopPrec | FunPrec | AppPrec deriving (Eq, Ord)
 
 renderHead :: Head -> Text
-renderHead (Bound n) = nameText n
+renderHead (Var n) = nameText n
 renderHead (Former (Unit Product)) = "()"
 renderHead (Former (Unit Sum)) = "Void"
 renderHead (Former (Tensor Product)) = "(,)"

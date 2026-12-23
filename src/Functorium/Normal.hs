@@ -14,8 +14,8 @@ newtype Normal = Normal [Power] deriving (Eq, Ord, Show)
 data Power = Power Normal Atom deriving (Eq, Ord, Show)
 
 data Atom
-  = AApp Head [Normal]
-  | ALocal Int [Normal]  -- ^ De Bruijn index of a locally bound head.
+  = ALocal Int [Normal]  -- ^ De Bruijn index of a locally bound head.
+  | AApp Head [Normal]
   | ASum [Normal]
   | AQuant Quantifier [Kind] Normal
   deriving (Eq, Ord, Show)
@@ -69,7 +69,7 @@ normaliseIn env (Quant q bs body) =
   where (names,kinds) = unzip [(n,k) | Binder n k <- bs]
 normaliseIn env (App h args) = apply h (map (normaliseIn env) args)
   where
-    apply (Bound n) xs | Just i <- elemIndex n env = atom (ALocal i xs)
+    apply (Var n) xs | Just i <- elemIndex n env = atom (ALocal i xs)
     apply (Former (Unit Product)) [] = one
     apply (Former (Unit Sum)) [] = sumOf []
     apply (Former (Tensor Product)) [Normal xs,Normal ys] = productOf (xs ++ ys)

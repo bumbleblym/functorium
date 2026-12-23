@@ -90,14 +90,14 @@ functorBinder :: Operation -> Binder
 functorBinder op = Binder fName (Arrow (toVariance (variance op)) Type Type)
 
 unitBinders, operationBinders :: Operation -> [Binder]
-unitBinders = fst . splitForall . unitTerm
-operationBinders = fst . splitForall . operationTerm
+unitBinders = fst . splitUniversal . unitTerm
+operationBinders = fst . splitUniversal . operationTerm
 
 direct :: Operation -> Term -> Term -> Term
 direct op = case direction op of Lax -> fun; Oplax -> flip fun
 
 applyF :: Term -> Term
-applyF x = App (Bound fName) [x]
+applyF x = App (Var fName) [x]
 
 unitTerm, operationTerm :: Operation -> Term
 unitTerm op@(Operation (Side _ c) (Side _ d)) =
@@ -107,8 +107,8 @@ operationTerm op@(Operation (Side _ c) (Side _ d)) =
   Quant Universal [functorBinder op, Binder aName Type, Binder bName Type] $
     direct op (tensor d (applyF a) (applyF b)) (applyF (tensor c a b))
   where
-    a = App (Bound aName) []
-    b = App (Bound bName) []
+    a = App (Var aName) []
+    b = App (Var bName) []
 
 unitName :: Operation -> Text
 unitName op = case w of
@@ -124,7 +124,7 @@ unitName op = case w of
 
 -- Haskell signatures implicitly quantify their outer type variables.
 renderSignature :: Term -> Text
-renderSignature = renderTerm . snd . splitForall
+renderSignature = renderTerm . snd . splitUniversal
 
 signature :: Operation -> Text
 signature = renderSignature . operationTerm

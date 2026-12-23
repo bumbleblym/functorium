@@ -80,15 +80,15 @@ checkBinders = forM_ binaryOperations $ \op -> do
   check ("closed unit signature for " ++ show op) $
     kindOf [] (unitTerm op) == Right Type
 
-bound :: Char -> Head
-bound = Bound . singletonName
+var :: Char -> Head
+var = Var . singletonName
 
 aTerm, bTerm :: Term
-aTerm = App (bound 'a') []
-bTerm = App (bound 'b') []
+aTerm = App (var 'a') []
+bTerm = App (var 'b') []
 
 fTerm :: Term -> Term
-fTerm x = App (bound 'f') [x]
+fTerm x = App (var 'f') [x]
 
 checkKindOf :: IO ()
 checkKindOf = do
@@ -101,7 +101,7 @@ checkKindOf = do
       extra = App (Former Fun) [one,one,one]
       accepts v = kindOf [Binder f (T.Arrow T.Covariant (unary v) Type)] . fTerm
   check "a binder supplies the kind of a bare name" $
-    kindOf [Binder f co] (App (Bound f) []) == Right co
+    kindOf [Binder f co] (App (Var f) []) == Right co
   check "one scope cannot bind the same name twice" $
     kindOf [Binder a Type, Binder a co] aTerm == Left (DuplicateBinder a)
   check "a nested argument must be in scope" $
@@ -135,31 +135,36 @@ checkQuantifiers = do
   check "nested binders inherit and can shadow an outer scope locally" $
     kindOf [] (q [f] (q [a] (fTerm aTerm))) == Right Type &&
     kindOf [] (q [Binder (singletonName 'a') (unary T.Covariant)]
-      (fun identity (App (bound 'a') [unit Product]))) == Right Type
+      (fun identity (App (var 'a') [unit Product]))) == Right Type
   check "a binder cannot escape its body or occur twice in one group" $
     kindOf [] (fun identity aTerm) == Left (UnboundName (singletonName 'a')) &&
     kindOf [] (q [a,a] aTerm) == Left (DuplicateBinder (singletonName 'a'))
   check "opening one quantifier leaves inner scopes intact" $
-    splitForall (q [b] identity) == ([b],identity) && splitForall aTerm == ([],aTerm)
+    splitUniversal (q [b] identity) == ([b],identity) && splitUniversal aTerm == ([],aTerm)
   check "a quantified body must have kind Type" $
-    let bare = App (bound 'f') []
+    let bare = App (var 'f') []
     in kindOf [] (q [f] bare) == Left (KindMismatch bare Type (unary T.Covariant))
   check "alpha-conversion covers applied heads and references to outer binders" $
-    same (q [f] (q [a] (fTerm aTerm))) (q [g] (q [b] (App (bound 'g') [bTerm]))) &&
+    same (q [f] (q [a] (fTerm aTerm))) (q [g] (q [b] (App (var 'g') [bTerm]))) &&
     same (q [a] (q [a] aTerm)) (q [a] (q [b] bTerm))
   check "renaming preserves free names, binder positions and the nearest binding" $
     same (q [a] bTerm) (q [c] bTerm) &&
-    not (same (q [a] bTerm) (q [a] (App (bound 'c') []))) &&
+    not (same (q [a] bTerm) (q [a] (App (var 'c') []))) &&
     not (same (q [a] bTerm) (q [b] bTerm)) &&
     not (same (q [a,b] aTerm) (q [a,b] bTerm)) &&
     not (same (q [a] (q [a] aTerm)) (q [a] (q [b] aTerm)))
   check "normalisation under a quantifier respects renaming and nested applications" $
     same (q [a] (tensor Product aTerm (unit Product))) (q [b] bTerm) &&
     same (q [f] (q [a] (fTerm (tensor Sum aTerm (unit Sum)))))
-         (q [g] (q [b] (App (bound 'g') [bTerm])))
+         (q [g] (q [b] (App (var 'g') [bTerm])))
   check "renaming binders cannot change the order of curried input factors" $
     same (q [a,b] (fun (tensor Product aTerm bTerm) aTerm))
          (q [b,a] (fun bTerm (fun aTerm bTerm)))
+  check "local variables sort before free variables in a quantified product" $
+    let one = Normal []
+        body = Normal [Power one (ALocal 0 []), Power one (AApp (var 'b') [])]
+    in normalise (q [a] (tensor Product bTerm aTerm)) ==
+       Normal [Power one (AQuant Universal [Type] body)]
   check "quantified types remain single atoms with their binder kinds" $
     not (same (q [a] (tensor Product aTerm aTerm)) (tensor Product (q [a] aTerm) (q [a] aTerm))) &&
     not (same (q [a] (unit Product)) (unit Product)) &&
@@ -184,7 +189,7 @@ cardinality a b f = size
   where
     size term@(Quant _ _ _) = outside term
     size term@(App h args) = case h of
-      Bound n -> case (nameText n,args) of
+      Var n -> case (nameText n,args) of
         ("a",[]) -> a
         ("b",[]) -> b
         ("f",[x]) -> size (f x)
@@ -237,7 +242,7 @@ checkApplications = do
   check "empty names are rejected" (mkName "" == Nothing)
   Just mapping <- pure (mkName "mapping")
   Just eitherName <- pure (mkName "Either")
-  let h = Bound mapping
+  let h = Var mapping
       apply x y = App h [x,y]
       key head' args = Normal [Power (Normal []) (AApp head' (map normalise args))]
   check "names retain their spelling" $
@@ -245,11 +250,11 @@ checkApplications = do
   check "application groups each argument independently" $
     renderTerm (apply (fun aTerm bTerm) (fTerm aTerm)) == "mapping (a -> b) (f a)" &&
     renderTerm (fTerm (apply aTerm bTerm)) == "f (mapping a b)"
-  check "bound applications normalise each argument in order" $
+  check "applications of variables normalise each argument in order" $
     normalise (apply (tensor Product aTerm (unit Product)) (fun (unit Product) bTerm)) ==
       key h [aTerm,bTerm] &&
     normalise (apply aTerm bTerm) /= normalise (apply bTerm aTerm) &&
-    normalise (App (Bound eitherName) [aTerm,bTerm]) /= normalise (tensor Sum aTerm bTerm)
+    normalise (App (Var eitherName) [aTerm,bTerm]) /= normalise (tensor Sum aTerm bTerm)
   check "only saturated formers use structural rules" $
     renderTerm (App (Former Fun) [aTerm]) == "(->) a" &&
     normalise (App (Former Fun) [aTerm]) == key (Former Fun) [aTerm] &&
@@ -269,12 +274,12 @@ checkNormal = do
       triples label law = sequence_
         [check (label ++ " for " ++ show (x,y,z)) (law x y z) | x <- terms, y <- terms, z <- terms]
   check "powers store their input first, including the empty product" $
-    normalise a == Normal [Power (Normal []) (AApp (bound 'a') [])] &&
-    normalise (fun a (fTerm b)) == Normal [Power (normalise a) (AApp (bound 'f') [normalise b])] &&
+    normalise a == Normal [Power (Normal []) (AApp (var 'a') [])] &&
+    normalise (fun a (fTerm b)) == Normal [Power (normalise a) (AApp (var 'f') [normalise b])] &&
     normalise zero == Normal [Power (Normal []) (ASum [])] &&
     normalise (fun a zero) == Normal [Power (normalise a) (ASum [])]
   check "products and sums retain multiplicities and eliminate their units" $
-    normalise (pair b (pair a a)) == Normal [Power (Normal []) (AApp (bound v) []) | v <- ['a','a','b']] &&
+    normalise (pair b (pair a a)) == Normal [Power (Normal []) (AApp (var v) []) | v <- ['a','a','b']] &&
     normalise (choice b (choice a a)) == Normal [Power (Normal []) (ASum (map normalise [a,a,b]))] &&
     and [same (pair x one) x && same (choice x zero) x && same (pair x zero) zero | x <- terms]
   check "terminal and initial arrows" $
@@ -390,7 +395,7 @@ main = do
         | x <- [Product,Sum], y <- [Covariant,Contravariant], w <- [Product,Sum]
         , sig <- [operationTerm,unitTerm]]
   check "unit arrows" $
-    map (renderTerm . snd . splitForall . unitTerm) binaryOperations ==
+    map (renderTerm . snd . splitUniversal . unitTerm) binaryOperations ==
       [ "() -> f ()","() -> f Void","() -> f ()","() -> f Void"
       , "Void -> f ()","Void -> f Void","Void -> f ()","Void -> f Void"
       , "f () -> ()","f Void -> ()","f () -> ()","f Void -> ()"

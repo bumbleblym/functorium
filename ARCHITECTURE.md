@@ -21,10 +21,10 @@ edition. Keep section links with their source.
 | `comparisons.json` | [Edges](src/Functorium/Edges.hs) enumerates differences. [Interactions](src/Functorium/Interactions.hs) attaches evidence to groups of operations independently of adjacency. |
 
 A term applies a head to ordered arguments or quantifies over a body.
-Binders assign kinds to distinct, nonempty names in each scope. An inner
-binder shadows an outer name only within its body. Each argument consumes
-one kind arrow. Partial applications can serve as constructors. Quantified
-bodies and complete signatures must have kind `Type`.
+Binders assign kinds to distinct, nonempty names in each scope. A variable
+refers to the nearest enclosing binder of its name or is free if none exists.
+Each argument consumes one kind arrow. Partial applications can serve as
+constructors. Quantified bodies and complete signatures must have kind `Type`.
 
 Each kind arrow records its argument's variance. `subsumes available required`
 compares mapping capabilities. Phantom supports both directions. Either
