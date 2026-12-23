@@ -73,7 +73,7 @@ checkBinders = forM_ binaryOperations $ \op -> do
   check ("variance follows both orientations for " ++ show op) $
     toVariance v == (if c == d then T.Covariant else T.Contravariant)
   check ("both signatures bind f at the coordinate variance for " ++ show op) $
-    functor op == f && unitBinders op == [f] && operationBinders op == [f,a,b]
+    functorBinder op == f && unitBinders op == [f] && operationBinders op == [f,a,b]
   check ("binary signature has kind Type for " ++ show op) $
     kindOf (operationBinders op) (operationTerm op) == Right Type
   check ("unit signature has kind Type for " ++ show op) $

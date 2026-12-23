@@ -6,7 +6,7 @@ module Functorium.Operations
   ( Orientation (..), Side (..), Operation (..)
   , Variance (..), toVariance, Direction (..)
   , Operational (..), toOperational, toCategorical, className, operationName
-  , functor, unitBinders, operationBinders
+  , functorBinder, unitBinders, operationBinders
   , unitTerm, operationTerm, unitName
   , binaryOperations, variance, direction, signature, operationFields
   ) where
@@ -86,12 +86,12 @@ fName = singletonName 'f'
 aName = singletonName 'a'
 bName = singletonName 'b'
 
-functor :: Operation -> Binder
-functor op = Binder fName (Arrow (toVariance (variance op)) Type Type)
+functorBinder :: Operation -> Binder
+functorBinder op = Binder fName (Arrow (toVariance (variance op)) Type Type)
 
 unitBinders, operationBinders :: Operation -> [Binder]
-unitBinders op = [functor op]
-operationBinders op = [functor op, Binder aName Type, Binder bName Type]
+unitBinders op = [functorBinder op]
+operationBinders op = [functorBinder op, Binder aName Type, Binder bName Type]
 
 direct :: Operation -> Term -> Term -> Term
 direct op = case direction op of Lax -> fun; Oplax -> flip fun
