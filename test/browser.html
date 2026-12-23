@@ -34,6 +34,10 @@
       ])
     const mobile = width <= 780
     check($('#details h1')?.textContent === 'Monoidal', 'Legacy form link')
+    const form = $('[data-slot=Applicative]')
+    check(form.querySelector('span').textContent === 'Applicative' &&
+      form.querySelector('.equivalent')?.textContent === '≃' &&
+      form.getAttribute('aria-label').includes('Monoidal'), 'Presentation preserves the class name')
     check(visible('.closePane') === mobile, 'Drawer')
     dismiss()
     check(visible('#mobilePeek') === mobile, 'Mobile summary')
@@ -63,6 +67,7 @@
       check($(selector).getAttribute('aria-current') === 'page', 'Current page')
       // Dense pages open on a readable branch. Fit is always the full plane.
       if (page === 'functor') {
+        check($('.wire:not(.offstage)[data-b=Applicative]'), 'Initial branch shows a prerequisite')
         const selected = box($('.node[aria-pressed=true]'))
         check(selected.width >= 72 && selected.left >= 0 && selected.right <= box($('#canvas')).right,
           'Readable initial branch')
@@ -79,7 +84,12 @@
           r.top >= top && r.bottom <= bottom && r.left >= canvas.left && r.right <= canvas.right,
           'Clipped ' + node.dataset.slot,
         )
-        check(node.scrollWidth <= node.clientWidth + 1, 'Overflow ' + node.dataset.slot)
+        const label = node.querySelector('span')
+        check(label.textContent === node.dataset.slot && !node.querySelector('small:not(.equivalent)'),
+          'Single class name ' + node.dataset.slot)
+        check(label.scrollWidth <= label.clientWidth + 1 && node.scrollWidth <= node.clientWidth + 1,
+          'Overflow ' + node.dataset.slot)
+        check(box(label).height < r.height && box(label).width < r.width, 'Hit area surrounds label')
       }
     }
     for (const page of ['algebra', 'profunctor', 'composition', 'functor']) {
@@ -96,8 +106,8 @@
     $('#canvas').dispatchEvent(new WheelEvent('wheel', { deltaY: -120, clientX: 140, clientY: 210 }))
     const after = camera()
     check(before !== after, 'Wheel zoom')
-    click('[data-slot=Applicative] small')
-    check(!$('#clear').hidden, 'Operation label selects the node')
+    click('[data-slot=Applicative] span')
+    check(!$('#clear').hidden, 'Class label selects the node')
     click('.forms [data-go=Monoidal]')
     dismiss()
     check($('[data-slot=Applicative]').dataset.node === 'Monoidal' && camera() === after, 'Shared slot')

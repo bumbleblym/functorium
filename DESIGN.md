@@ -54,6 +54,10 @@ explains how the application implements them. [Testing](TESTING.md) covers verif
 
 **Operations** — Let position convey dimensions. Depth determines occlusion, even for a selected operation. Keep the compass and diagram in the same frame of reference and let axis endpoints align the view, as in [Blender’s navigation gizmo](https://docs.blender.org/manual/en/latest/editors/3dview/navigate/introduction.html).
 
-**Hierarchy** — Keep each concept in its place across filters and presentations. When the whole graph would make labels unreadable, open on the subject and keep the overview one action away. Follow every declared prerequisite path. Distinguish conceptual relationships by line pattern. Keep package provenance available in details and search.
+**Hierarchy**
+
+- Follow [Figure 1 of the Typeclassopedia](https://caiorss.github.io/Functional-Programming/papers/Typeclassopedia.pdf#page=3). Fit a fine outline to one class name. Fan subclasses out below their parents and bend arrows only to clear intervening labels.
+- Keep positions stable across filters and presentations. Trace all declared prerequisite paths. Distinguish conceptual links by line pattern.
+- Open dense graphs on a readable branch and keep the overview one action away. Keep methods and package provenance available in details and search.
 
 **Comparison** — Keep the subjects visible while reading. Align corresponding sections and give both sides the same visual weight. Keep long identifiers, equations and copy actions within their own column.

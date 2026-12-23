@@ -47,7 +47,7 @@ its active result with `aria-activedescendant`.
 | Identity | Haskell `ConceptId` | A presentation has its own stable ID even when it shares a position with a class. |
 | Page membership | `pages` and `locate` in [model.js](web/model.js) | A page contains all declared prerequisites of its slots. Shared prerequisites can appear on several pages. |
 | Selection | `readRoute`, `writeRoute` and `choose` | The selected ID drives details. A separate flag controls focus. |
-| Presentation | `slotOf` and the presentation map passed to `project` | Equivalence records resolve a form to a class slot. Selecting a form changes its label and inspector. |
+| Presentation | `slotOf` and the presentation map passed to `project` | Equivalence records resolve a form to a class slot. Selecting a form adds a ≃ badge and updates the inspector while preserving the class name. |
 | Hierarchy | `ecosystem` | A directed edge records an explicit declaration and its original constraint, including quantified constraints. |
 | Visibility | `project` | Package exclusions come from the class occupying the slot. A form retains its own bibliographic source. |
 | Highlighting | `prerequisites` | Traverse all incoming hierarchy edges. Keep every edge even when two paths share a parent. |
@@ -73,14 +73,18 @@ different parents. Only the Haddock anchor drops the qualifier.
 The [Functor layout](web/branches.js) defines one plane for each aspect
 ratio class. Branches are named groups of slots used to frame the camera.
 A branch jump preserves selection, filters and history. Fit and branch
-framing share the same toolbar clearances. Compute arrowhead positions
-and routing lanes from the complete set of links before filtering.
+framing share the same toolbar clearances. If the initial branch would
+be too small to read, frame the selection with a nearby relative when
+one fits.
 
-The [renderer](web/graph.js) uses rank and column units with sparse
-overrides for narrow screens. Cubic wires use lanes around intervening
-labels. Filters retain slots in the DOM. A focused subgraph can therefore
-show excluded prerequisites without relayout. Comparison suspends the
-graph and restores the viewport if its dimensions still match.
+The [renderer](web/graph.js) places siblings by rank and uses separate
+portrait layouts where needed. Each label has a fixed height and a width
+derived from its monospace identifier. Trim straight lines and the tangent
+of each curved endpoint to the label outline. The surrounding hit area
+does not affect arrow placement. Draw a connection when both labels fit
+inside the viewport. Filters retain slots in the DOM so a focused path
+can show excluded prerequisites without relayout. Comparison suspends
+the graph and restores the viewport if its dimensions still match.
 
 ### Route compatibility
 

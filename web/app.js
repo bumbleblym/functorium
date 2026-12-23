@@ -1,6 +1,6 @@
 import { setupOperations } from './operations.js'
 import { entries, pairings, structuralLinks, contrasts, sourceRoots, papers } from './data.js'
-import { branches, branchFrame } from './branches.js'
+import { branches, branchFrame, nearbyFrame } from './branches.js'
 import { compactLayout, layoutFor, pathFor, nodeW, nodeH } from './graph.js'
 import { pages, pageById, libraries, slotOf, locate, project, readRoute, writeRoute } from './model.js'
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
@@ -187,15 +187,20 @@ let scale=1,fitScale=1,tx=0,ty=0,graph=null,coords={},zoom=1;
 const maxZoom = () => Math.max(2.5, 1.5 / fitScale)
 function transform(){
  plane.style.transform='translate('+tx+'px,'+ty+'px) scale('+scale+')'
- plane.classList.toggle('overview',graph.page.id==='functor' && scale<.7)
  // A label belongs to one slot. Suppress fragments as they cross the frame.
  const {top,bottom}=graphInsets()
+ const outside=new Set()
  for(const el of $('#nodes').children) {
    const id=el.dataset.slot,[x,y]=coords[id]
    const px=x*scale+tx,py=y*scale+ty
    const margin=Math.min(Math.min(px,width-px)-nodeW(id)*scale/2,
      Math.min(py-top,height-bottom-py)-nodeH*scale/2)
-   el.classList.toggle('offstage',margin < -2)
+   if(margin < -2)outside.add(id)
+   el.classList.toggle('offstage',outside.has(id))
+ }
+ for(const wire of $$('#wires .wire')){
+   const {a,b}=wire.dataset
+   wire.classList.toggle('offstage',outside.has(a)||outside.has(b))
  }
  canvas.style.backgroundPosition=tx+'px '+ty+'px';$('#percent').textContent=Math.round(scale*100)+'%'
  $('#out').disabled=zoom<=.4;$('#in').disabled=zoom>=maxZoom()
@@ -216,7 +221,7 @@ function frameGraph(slots, initial=false) {
  let view=slots && fitScale<.78 ? branchFrame(graph,slots,span,usable) : fit
  // Short landscape screens can fit less than one complete branch.
  if(initial && slots && view.scale<.67)
-   view=branchFrame(graph,[slotOf(state.selected)],span,usable)
+   view=nearbyFrame(graph,slots,slotOf(state.selected),span,usable)
  scale=view.scale
  zoom=scale/fitScale
  tx=width/2-view.x*scale
@@ -265,12 +270,13 @@ function drawGraph() {
       return '<button data-slot="'+esc(key)+'" style="left:'+x+'px;top:'+y+'px;width:'+nodeW(key)+'px;height:'+nodeH+'px"></button>'
     }).join('')
   }
-  // Presentation changes the label in one slot, never its incident constraints.
+  // Presentation changes the badge on one slot, never its incident constraints.
   const {nodes,edges} = project(page, {
     hidden, focus: focused ? slot : null, presentation: new Map([[slot,selected]]),
   })
+  graph.edges=edges
   const markers = ['line','accent'].map(k =>
-    '<marker id="'+k+'" viewBox="0 0 10 10" refX="9.2" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 L10 5 0 10 2.3 5Z" fill="var(--'+k+')"/></marker>'
+    '<marker id="'+k+'" viewBox="0 0 10 9" refX="9" refY="4.5" markerWidth="9" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0 L10 4.5 0 9Z" fill="var(--'+k+')"/></marker>'
   )
   $('#wires').innerHTML = '<defs>'+markers.join('')+'</defs>'+edges.map(edge => {
     const {from,to,kind,reason,lit,filtered}=edge
@@ -289,11 +295,10 @@ function drawGraph() {
     el.disabled=filtered&&!context
     el.dataset.node=id
     el.setAttribute('aria-pressed',key===slot)
-    el.setAttribute('aria-label',id)
-    el.title=key+' · '+entry.pkg+(filtered?' (filtered)':'')
-    const name = classLabel(key)
-    const label = id===key ? entry.op : '≃ '+id
-    el.innerHTML='<span>'+name+'</span><small'+(id===key?'':' class="equivalent"')+'>'+esc(label)+'</small>'
+    const name=id===key ? key : key+' ≃ '+id
+    el.setAttribute('aria-label',name)
+    el.title=[name,entry.op,entry.pkg].join(' · ')+(filtered?' (filtered)':'')
+    el.innerHTML='<span>'+esc(key)+'</span>'+(id===key?'':'<small class="equivalent" aria-hidden="true">≃</small>')
   })
   $('#clear').hidden=!focused
   $('#branchPicker').hidden=page.id!=='functor'
@@ -305,7 +310,7 @@ function drawGraph() {
   $('#libraries').innerHTML=icon('filter')+'Libraries'+(hidden.size?' <b>'+(libraries.length-hidden.size)+'/'+libraries.length+'</b>':'')+icon('down')
   for (const el of $$('[data-package]')) el.checked=!hidden.has(el.dataset.package)
   $('#allLibraries').disabled=!hidden.size
-  const line=(dash,txt)=>'<span><svg width="28" height="10" viewBox="0 0 30 10" aria-hidden="true"><path d="M1 5h25" stroke="currentColor" stroke-width="1.5" '+(dash?'stroke-dasharray="5 4"':'')+'/><path d="M24 1l6 4-6 4" fill="currentColor"/></svg>'+txt+'</span>'
+  const line=(dash,txt)=>'<span><svg width="28" height="10" viewBox="0 0 30 10" aria-hidden="true"><path d="M1 5h25" stroke="currentColor" stroke-width="1.5" '+(dash?'stroke-dasharray="4 4"':'')+'/><path d="M24 1l6 4-6 4" fill="currentColor"/></svg>'+txt+'</span>'
   $('#key').innerHTML=line(false,'Superclass')+(edges.some(e=>e.basis==='extension')?line(true,'Extension'):'')
   if(reset || changedSize())frameSelection()
   else transform()
