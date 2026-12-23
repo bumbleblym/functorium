@@ -7,6 +7,7 @@ from inspect import signature
 from io import BytesIO
 from threading import Thread
 from time import monotonic
+from urllib.parse import urljoin
 import faulthandler
 import os
 
@@ -29,6 +30,17 @@ def site():
             yield f"http://127.0.0.1:{server.server_port}/"
         finally:
             server.shutdown()
+
+
+def open_operations(page, case, size=(1440, 960), *, reduced=True):
+    # A visible vertex can still have the previous layout's radius if a
+    # resize is pending. Establish the baseline before the first paint.
+    width, height = size
+    page.set_viewport_size(dict(width=width, height=height))
+    page.emulate_media(reduced_motion="reduce" if reduced else "no-preference")
+    page.goto(urljoin(page.url, "?" + case))
+    page.locator("#vertices .chosen").wait_for()
+    page.evaluate("document.fonts.ready")
 
 
 def set_motion(page, *, reduced):
@@ -1802,18 +1814,15 @@ def check_title(browser,url):
 
 
 def check_preview(page):
-    set_motion(page, reduced=True)
     sizes = [(320,568),(375,667),(402,681),(402,699),(402,700),(402,874),
              (568,320),(756,352),(874,402),(768,1024)]
-    url = page.url.split('?')[0].split('#')[0]
     for i,(w,h) in enumerate(sizes):
         # Each visit writes 16 shared URLs. Stay under WebKit's history limit.
         if i%4==0:
-            page.goto(url+'?preview='+str(i))
-            page.locator('#vertices .chosen').wait_for()
-            page.evaluate("document.fonts.ready")
+            open_operations(page, f"preview={i}", (w,h))
             page.locator('[data-projection=nested]').click()
-        page.set_viewport_size(dict(width=w,height=h))
+        else:
+            page.set_viewport_size(dict(width=w,height=h))
         page.evaluate("new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))")
         if (w,h) in [(756,352),(874,402)]:
             assert page.locator('#operations').get_attribute('data-sheet')=='preview'
@@ -2064,10 +2073,7 @@ def check_providers(browser,url):
 
 
 def check_formula(page):
-    page.set_viewport_size(dict(width=1440,height=960))
-    page.goto(page.url.split('?')[0].split('#')[0]+'?formula')
-    set_motion(page, reduced=True)
-    page.locator('#vertices .chosen').wait_for()
+    open_operations(page, "formula")
     page.locator('[data-projection=nested]').click()
     page.locator('[data-axis="0"][data-value="Sum"]').click()
     formula = 'F a × F b → F (a + b)'
@@ -2164,9 +2170,7 @@ def check_formula(page):
 
 
 def check_breakpoints(page):
-    page.goto(page.url.split('?')[0].split('#')[0]+'?resize')
-    set_motion(page, reduced=True)
-    page.locator('#vertices .chosen').wait_for()
+    open_operations(page, "resize")
     page.locator('[data-axis="0"][data-value=Sum]').click()
     drawing = page.locator('#drawing')
     drawing.press("ArrowRight")
@@ -2196,9 +2200,7 @@ def check_breakpoints(page):
 
 
 def check_partial_overlap(page):
-    page.goto(page.url.split('?')[0].split('#')[0]+'?compass-fade')
-    set_motion(page, reduced=True)
-    page.locator('#vertices .chosen').wait_for()
+    open_operations(page, "compass-fade")
     page.locator('.current .dial').click()
     page.locator('[data-axis="3"][data-value=Sum]').click()
     # Isolate this pair. At narrow widths a second name can enter the
@@ -2236,9 +2238,7 @@ def check_partial_overlap(page):
 
 
 def check_overlaps(page):
-    page.goto(page.url.split('?')[0].split('#')[0]+'?overlap')
-    set_motion(page, reduced=True)
-    page.locator('#vertices .chosen').wait_for()
+    open_operations(page, "overlap")
     page.mouse.move(1,1)
     for w,h in [(402,681),(756,352)]:
         page.set_viewport_size(dict(width=w,height=h))
@@ -2306,10 +2306,7 @@ def check_overlaps(page):
 
 
 def check_stage(page):
-    page.goto(page.url.split("#")[0]+"?stage")
-    set_motion(page, reduced=True)
-    page.locator('#vertices .chosen').wait_for()
-    page.evaluate("document.fonts.ready")
+    open_operations(page, "stage")
     header = None
     for w,h in [(320,568),(568,320),(402,681),(402,699),(402,700),(402,874),
                 (756,352),(874,402),(768,1024),(900,900),(1024,768),(1024,1023),
@@ -2377,10 +2374,7 @@ def check_stage(page):
 
 
 def check_small_controls(page):
-    page.goto(page.url.split("#")[0] + "?small")
-    page.set_viewport_size(dict(width=568,height=320))
-    set_motion(page, reduced=True)
-    page.locator('#vertices .chosen').wait_for()
+    open_operations(page, "small", (568,320))
     page.locator('[data-projection=nested]').tap()
     for chart in ['operational','categorical']:
         if page.locator('#chartPicker').get_attribute('data-system') != chart:
@@ -2433,10 +2427,7 @@ def check_small_controls(page):
 
 
 def check_switches(page):
-    page.goto(page.url.split("#")[0] + "?switches")
-    page.set_viewport_size({"width": 320, "height": 568})
-    set_motion(page, reduced=False)
-    page.locator("#vertices .chosen").wait_for()
+    open_operations(page, "switches", (320,568), reduced=False)
     # Probe the actual clip paths at the join. At every sample each point
     # belongs to exactly one caption, even with two unequal word lengths.
     assert page.evaluate("""() => {
@@ -2535,10 +2526,7 @@ def check_switches(page):
 
 
 def check_slide(page):
-    page.goto(page.url.split("#")[0] + "?slide")
-    page.set_viewport_size({"width": 390, "height": 844})
-    set_motion(page, reduced=False)
-    page.locator("#vertices .chosen").wait_for()
+    open_operations(page, "slide", (390,844), reduced=False)
     def settle():
         page.locator("#drawing:not(.moving)").wait_for(timeout=4500)
     def offset():
@@ -2557,7 +2545,8 @@ def check_slide(page):
         page.locator('.current [data-axis="1"][aria-pressed=false]').tap()
         settle()
         assert page.locator("#structureName").text_content() == expected
-        assert offset() == 0 and chart() == "operational" and pose() == before
+        actual = (offset(), chart(), pose())
+        assert actual == (0, "operational", before), (expected, before, actual)
         assert page.locator("#operations").get_attribute("data-sheet") == "collapsed"
     tap_tip('peek')
     settle()

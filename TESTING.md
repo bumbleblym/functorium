@@ -27,8 +27,10 @@ Compare guide providers with the compiled witnesses, check exported links
 against the catalogue and open the corresponding signature in the browser.
 Avoid copying the same list of expected names into every layer.
 
-Compare the cardinality of the original term with every reachable form,
-including intermediate steps. Use [independent interpretations](test/Finite.hs)
+Check that the traversal visits every reported successor exactly once,
+including when two paths converge. Compare the cardinality of the original
+term with every reachable form, including intermediate steps.
+Use [independent interpretations](test/Finite.hs)
 and match constructors explicitly so GHC flags missing cases. For small
 polymorphic examples, count families that respect all maps between the
 sample sets. Hold the chosen functor fixed. Finite checks can expose
@@ -99,6 +101,9 @@ without filters for full coverage. Installed Chrome can be selected with
 - Exercise both sides of a layout transition and a representative real
   device size. Derive clearances from actual text and painted bounds.
   Check hit areas separately. Use pixel evidence for paint failures.
+- Set the viewport and motion preference before navigation when testing
+  a gesture. For resize tests, let layout settle before measuring the new
+  geometry. An existing vertex can remain visible across both layouts.
 - Open each enclosing disclosure before measuring its contents or using
   the keyboard inside it. Engines can disagree on which descendants of
   a closed disclosure match a visibility filter.
