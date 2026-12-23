@@ -7,6 +7,7 @@ import Data.Aeson (eitherDecode, encode, fromJSON, toJSON, Result (..))
 import Data.Either (isLeft)
 import Data.List.NonEmpty (NonEmpty (..))
 import qualified Data.Map.Strict as Map
+import qualified Finite
 import Functorium hiding (Contravariant, left, right)
 import qualified Data.Set as Set
 import Functorium.Evidence (Provision (..), baseClass, isCanonical, providers, provisions)
@@ -327,6 +328,9 @@ checkReductionOrders = do
       firstY t = q "x" (context (fun (fun t x) x))
       branches t = [firstX t, firstY t]
       forms = Set.unions . map normalise
+      step t u = case (reductions t, reductions u) of
+        ((_,next):_, (n,_):_) -> Set.member n next
+        _ -> False
       original = fork aTerm
   -- Pistone & Tranchini, extended version §5.2, pp. 13–14.
   -- Eliminating X needs the initial algebra of X ↦ X × Y. Eliminating
@@ -335,7 +339,7 @@ checkReductionOrders = do
       afterX = q "y" (context (fun y foldY))
       afterY = firstY x
   check "the two incompatible reductions in section 5.2" $
-    Set.size (normalise (fork x)) == 2 &&
+    all (step (fork x)) [afterX, afterY] && Set.size (normalise (fork x)) == 2 &&
     normalise (fork x) == forms [afterX, afterY] &&
     all (matches (fork x)) [afterX, afterY] && not (matches afterX afterY)
   -- The separately numbered Example 5.2 (Figs. 7b and 8) eliminates
@@ -347,7 +351,8 @@ checkReductionOrders = do
       zero = unit Sum
       path = [q "y" (fun (q "z" (fun (carrier y) z)) y), q "y" (at y zero), at zero zero]
   check "Example 5.2 reaches the fold through X, Z, Y and keeps the other branch" $
-    all (matches e2) (zero:path) && normalise e2 == forms [zero, at zero zero]
+    and (zipWith step (e2:path) path) && all (matches e2) (zero:path) &&
+    normalise e2 == forms [zero, at zero zero]
   check "overlap with both branches does not imply overlap between them" $
     Set.size (normalise original) == 2 &&
     normalise original == forms (branches aTerm) &&
@@ -412,64 +417,19 @@ termsUpTo depth a b
     leaves = [a, b, unit Product, unit Sum]
     ts = termsUpTo (depth - 1) a b
 
--- Interpret the original syntax independently of normalisation. In particular,
--- there is one function from the empty set to itself, so 0 ^ 0 = 1.
-cardinality :: Integer -> Integer -> (Term -> Term) -> Term -> Integer
-cardinality a b f = size
-  where
-    size term@(Quant _ _ _) = outside term
-    size term@(App h args) = case h of
-      Var n -> case (nameText n,args) of
-        ("a",[]) -> a
-        ("b",[]) -> b
-        ("f",[x]) -> size (f x)
-        _ -> unsupported
-      Former (Unit Product) -> nullary 1
-      Former (Unit Sum) -> nullary 0
-      Former (Tensor Product) -> binary (*)
-      Former (Tensor Sum) -> binary (+)
-      Former Fun -> binary (flip (^))
-      where
-        nullary n = case args of [] -> n; _ -> unsupported
-        binary op = case args of [x,y] -> op (size x) (size y); _ -> unsupported
-        unsupported = outside term
-    outside term = error ("Outside the finite model: " ++ show term)
-
 checkNormalSoundness :: IO ()
 checkNormalSoundness = do
-  let maybeOf = tensor Sum (unit Product)
-      functors =
-        [ ("Maybe a", maybeOf)
-        , ("Either a a", \x -> tensor Sum x x)
-        , ("Maybe (a, a)", \x -> maybeOf (tensor Product x x))
-        ]
-      models = [(a,b,label,f) | a <- [0..3], b <- [0..3], (label,f) <- functors]
-      terms = termsUpTo 2 aTerm bTerm
+  let terms = termsUpTo 2 aTerm bTerm
       swapped = termsUpTo 2 bTerm aTerm
       keys = map uniqueForm terms
       groupByKeys ks = Map.fromListWith (<>) (zip ks (map (:| []) terms))
-      groups = groupByKeys keys
       classes = Set.fromList . Map.elems . groupByKeys
       close = Quant Universal [Binder (singletonName 'f') (T.Arrow T.Invariant Type Type),
                                Binder (singletonName 'a') Type, Binder (singletonName 'b') Type]
   -- An invariant head isolates binder exchange from Yoneda and product splitting.
   check "closing f t identifies exactly the open classes related by swapping a and b" $
     classes (map (uniqueForm . close . fTerm) terms) == classes (zipWith min keys (map uniqueForm swapped))
-  check "the model distinguishes the two variables and applies f recursively" $
-    let size = cardinality 2 3 maybeOf
-    in size (fun aTerm bTerm) == 9 && size (fTerm (fTerm aTerm)) == 4
-  -- Equality with one representative implies equality for every pair in the group.
-  forM_ (Map.toList groups) $ \(key, x :| xs) ->
-    forM_ models $ \(a,b,label,f) -> do
-      let size = cardinality a b f
-          expected = size x
-      forM_ xs $ \y -> do
-        let actual = size y
-        unless (expected == actual) $ fail $
-          "Unequal cardinalities for key " ++ show key ++
-          " with |a|=" ++ show a ++ ", |b|=" ++ show b ++ ", f a = " ++ label ++
-          "\n  " ++ show x ++ " has size " ++ show expected ++
-          "\n  " ++ show y ++ " has size " ++ show actual
+  Finite.checkReductions terms
 
 -- These syntax checks expect exactly one form, including multiplicities.
 uniqueForm :: Term -> Normal

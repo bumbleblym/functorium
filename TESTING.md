@@ -22,19 +22,21 @@ Identify the subject independently of the effect being tested. For example,
 use projected depth to find foreground labels before measuring their
 contrast. Reproduce the failure on the previous revision where practical.
 
-Check normalisation with an independent interpreter for the original terms.
-Match each constructor explicitly so GHC can flag missing cases as the
-syntax grows. Equal keys must give equal cardinalities in every tested model.
-A mismatch refutes soundness. Agreement on finite examples cannot prove it.
+Compare the cardinality of the original term with every reachable form,
+including intermediate steps. Use [independent interpretations](test/Finite.hs)
+and match constructors explicitly so GHC flags missing cases. For small
+polymorphic examples, count families that respect all maps between the
+sample sets. Hold the chosen functor fixed. Finite checks can expose
+mistakes, but cannot establish parametricity or prove soundness.
 
 Test quantified laws with both fresh names and potential capture. Isolate
 exchange inside a single factor when comparing against permutations of
 open variables. Separate product factors can exchange independently.
 Use an invariant head to isolate exchange from Yoneda. Test both mapping
 directions on composite representing objects and reject mixed variance,
-unknown mapping actions and open recursive substitutions. For competing reductions,
-check each branch against the source. Include disjoint outcomes and
-independent choices under nested constructors.
+unknown mapping actions and open recursive substitutions. For competing
+reductions, check each branch against the source. Include disjoint
+outcomes and independent choices under nested constructors.
 
 Compare methods by declaring class and GHC name. Test an omitted method
 even when another method of that class remains. For a method shared by

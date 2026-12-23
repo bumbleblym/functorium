@@ -1,7 +1,7 @@
 -- | Normal forms for types of total functions. Keep the original 'Term'
 -- for presentation and for comparisons that depend on argument order.
 module Functorium.Normal
-  ( Normal (..), Power (..), Atom (..), normalise, matches
+  ( Normal (..), Power (..), Atom (..), normalise, matches, reductions
   ) where
 
 import Control.Monad (guard)
@@ -319,17 +319,20 @@ steps env (Normal ps) =
     result (AQuant Universal ks body@(Normal ps')) =
       concatMap (contract env ks) ps' ++ map (quantify ks) (steps (reverse ks ++ env) body)
 
--- | Visit a state once even if different reduction orders reach it.
--- Only irreducible forms belong to the key.
-normalise :: Term -> Set Normal
-normalise term = search Set.empty (Set.singleton (normaliseIn [] term)) Set.empty
+-- | Each reachable form and its one-step reducts, starting with the input
+-- in factored form. Visit a state once even if several orders reach it.
+reductions :: Term -> [(Normal, Set Normal)]
+reductions term = search Set.empty (Set.singleton (normaliseIn [] term))
   where
-    search seen pending forms = case Set.minView pending of
-      Nothing -> forms
+    search seen pending = case Set.minView pending of
+      Nothing -> []
       Just (n,rest) ->
         let next = Set.delete n (Set.fromList (steps [] n))
-            leaves = if Set.null next then Set.insert n forms else forms
-        in search (Set.insert n seen) (Set.union rest (next Set.\\ seen)) leaves
+        in (n,next) : search (Set.insert n seen) (Set.union rest (next Set.\\ seen))
+
+-- | Only irreducible forms belong to the key.
+normalise :: Term -> Set Normal
+normalise t = Set.fromList [n | (n,next) <- reductions t, Set.null next]
 
 -- | A common reduct witnesses an isomorphism. Overlap need not be transitive.
 matches :: Term -> Term -> Bool

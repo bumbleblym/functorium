@@ -60,6 +60,7 @@ test-suite catalogue-test
   type: exitcode-stdio-1.0
   hs-source-dirs: test
   main-is: Main.hs
+  other-modules: Finite
   build-depends:
     functorium,
     containers >=0.6 && <0.9

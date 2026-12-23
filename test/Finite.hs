@@ -1,0 +1,178 @@
+{-# LANGUAGE OverloadedStrings #-}
+
+-- Independent finite interpretations of the syntax and of each result.
+module Finite (checkReductions) where
+
+import Control.Monad (forM_, unless)
+import Data.List (elemIndex)
+import qualified Data.Set as Set
+import Functorium.Normal
+import Functorium.Term
+
+-- Type parameters vary over small sets. The constructor parameter is
+-- held fixed at the chosen functor throughout a comparison.
+data Shape = K Integer | X Int | Add Shape Shape | Mul Shape Shape | Arr Shape Shape | All Shape
+
+type Model = (Integer, Integer, String, Shape -> Shape)
+
+covariant :: [(String,Shape -> Shape)]
+covariant =
+  [ ("Maybe a", Add (K 1))
+  , ("Either a a", \x -> Add x x)
+  , ("Maybe (a, a)", \x -> Add (K 1) (Mul x x))
+  ]
+
+models :: [Model]
+models = [(a,b,label,f) | a <- [0..3], b <- [0..3], (label,f) <- covariant]
+
+-- In particular there is one function from the empty set to itself.
+size :: Shape -> Integer
+size (K k) = k
+size (X _) = error "Unbound finite parameter"
+size (Add s t) = size s + size t
+size (Mul s t) = size s * size t
+size (Arr s t) = size t ^ size s
+size s@(All _) = toInteger (length (elements [] s))
+
+-- Enumerate actual function tables only for small quantified probes.
+data Value = Point Int | InL Value | InR Value | Pair Value Value
+           | Table [(Value,Value)] | Family [Value] deriving Eq
+
+objects :: [Int]
+objects = [0..2]
+
+elements :: [Int] -> Shape -> [Value]
+elements env s = case s of
+  K k -> map Point [0..fromInteger k - 1]
+  X i -> map Point [0..env !! i - 1]
+  Add a b -> map InL (go a) ++ map InR (go b)
+  Mul a b -> [Pair x y | x <- go a, y <- go b]
+  Arr a b -> map Table (traverse (\x -> [(x,y) | y <- go b]) (go a))
+  All t -> [family | vs <- traverse (\n -> elements (n:env) t) objects,
+                     let family = Family vs, related identities s family family]
+  where
+    go = elements env
+    identities = [[0..n-1] | n <- env]
+
+-- Lift the graph of a map through the type. At an arrow, related inputs
+-- must have related outputs. This works for both variances.
+related :: [[Int]] -> Shape -> Value -> Value -> Bool
+related h s u v = case (s,u,v) of
+  (K _,_,_) -> u == v
+  (X k,Point i,Point j) -> h !! k !! i == j
+  (Add a _,InL x,InL y) -> go a x y
+  (Add _ b,InR x,InR y) -> go b x y
+  (Mul a b,Pair x y,Pair z w) -> go a x z && go b y w
+  (Arr a b,Table xs,Table ys) ->
+    and [go b r t | (x,r) <- xs, (y,t) <- ys, go a x y]
+  (All t,Family xs,Family ys) ->
+    and [related (g:h) t (xs !! i) (ys !! j)
+        | i <- objects, j <- objects, g <- sequence (replicate i [0..j-1])]
+  _ -> False
+  where go = related h
+
+application :: Model -> Head -> [Shape] -> Shape
+application (a,b,_,f) h args = case h of
+  Var n -> case (nameText n,args) of
+    ("a",[]) -> K a
+    ("b",[]) -> K b
+    ("f",[x]) -> f x
+    _ -> unsupported
+  Former (Unit Product) -> constant 1
+  Former (Unit Sum) -> constant 0
+  Former (Tensor Product) -> binary Mul
+  Former (Tensor Sum) -> binary Add
+  Former Fun -> binary Arr
+  where
+    constant n = case args of [] -> K n; _ -> unsupported
+    binary op = case args of [x,y] -> op x y; _ -> unsupported
+    unsupported = error ("Outside the finite model: " ++ show h)
+
+cardinality :: Model -> Term -> Integer
+cardinality m = size . go []
+  where
+    go env (Quant Universal bs body) = foldr (const All) (go (reverse ns ++ env) body) ns
+      where ns = [n | Binder n Type <- bs]
+    go env (App (Var x) []) | Just i <- elemIndex x env = X i
+    go env (App h args) = application m h (map (go env) args)
+
+formSize :: Model -> Normal -> Integer
+formSize m@(_,_,_,f) = size . normal []
+  where
+    normal env (Normal ps) = foldr (Mul . power env) (K 1) ps
+    power env (Power u a) = Arr (normal env u) (result env a)
+    result env (ALocal i xs) = case (env !! i,xs) of
+      (Type,[]) -> X (length (filter (== Type) (take i env)))
+      (Arrow _ Type Type,[x]) -> f (normal env x)
+      _ -> error "Unexpected local application"
+    result env (AApp h xs) = application m h (map (normal env) xs)
+    result env (ASum xs) = foldr (Add . normal env) (K 0) xs
+    result env (AQuant Universal ks body) =
+      foldr (const All) (normal (reverse ks ++ env) body) (filter (== Type) ks)
+
+-- Comparing the original with every reachable form checks each step,
+-- including intermediate states and terms that match no other sample.
+verify :: [Model] -> Term -> IO ()
+verify ms t = do
+  let graph = reductions t
+  unless (any (Set.null . snd) graph) (fail ("No irreducible form for " ++ show t))
+  forM_ ms $ \m@(i,j,label,_) -> do
+    let original = cardinality m t
+    forM_ graph $ \(n,_) -> do
+      let reduced = formSize m n
+      unless (original == reduced) $
+        fail ("Finite reduction mismatch for " ++ show (renderTerm t) ++ " in " ++ show (i,j,label)
+              ++ ": " ++ show original ++ " vs " ++ show reduced ++ " at " ++ show n)
+
+checkReductions :: [Term] -> IO ()
+checkReductions terms = do
+  forM_ terms (verify models)
+  let v c = App (Var (singletonName c)) []
+      a = v 'a'
+      b = v 'b'
+      x = v 'x'
+      f t = App (Var (singletonName 'f')) [t]
+      at variance = Quant Universal [Binder (singletonName 'f') (Arrow variance Type Type),
+                                     Binder (singletonName 'x') Type]
+      hom Covariant t = fun t x
+      hom Contravariant t = fun x t
+      hom _ _ = error "Expected a mapping direction"
+      probes variance dual =
+        [ f x
+        , fun (hom variance a) (f x)
+        , fun (hom variance a) (fun (hom variance b) (f x))
+        , fun (f x) (fun (hom dual a) b)
+        ]
+  forM_ [(Covariant,Contravariant,covariant),
+         (Contravariant,Covariant,[("Op Bool",\t -> Arr t (K 2))])] $ \(variance,dual,fs) ->
+    forM_ fs $ \(label,action) -> do
+      forM_ [0,1] $ \i -> forM_ [0,1] $ \j ->
+        forM_ (probes variance dual) (verify [(i,j,label,action)] . at variance)
+      verify [(2,2,label,action)] (at variance (fun (hom variance a) (f x)))
+      verify [(1,2,label,action)] (at variance (fun (f x) (fun (hom dual a) b)))
+  let q = Quant Universal [Binder (singletonName 'x') Type]
+      m = (1,2,"Maybe a",Add (K 1))
+      sizeAB = cardinality (2,3,"Maybe a",Add (K 1))
+  unless (sizeAB (fun a b) == 9 && sizeAB (f (f a)) == 4) $
+    fail "The model must distinguish a and b and apply f recursively"
+  unless (cardinality m (q (fun x x)) == 1 && cardinality m (q (fun x (fun x x))) == 2) $
+    fail "Expected one polymorphic identity and two projections"
+  forM_ [q x, q (fun x x), q (fun a (fun x x)), q (tensor Product x (fun x x)),
+         q (tensor Sum x (unit Sum)), at Covariant (fun (fun x (fun a x)) (f x))] (verify [m])
+  -- Contract before or after case splitting. Check both distinct results.
+  let factored = tensor Product a (tensor Sum a a)
+      split = q (fun (fun factored x) x)
+  unless (Set.size (normalise split) == 2) (fail "Expected both factored and expanded forms")
+  verify [m] split
+  -- Exposing independent inputs by co-Yoneda introduces two type parameters.
+  let combine = fun (f x) (fun (f x) (f x))
+  verify [(1,2,"Identity",id)] (at Covariant combine)
+  verify [(1,2,"Op Void",\t -> Arr t (K 0))] (at Contravariant combine)
+  -- The conflicting reductions of §5.2 with W empty and Z two-valued.
+  let y = v 'y'
+      both = Quant Universal [Binder (singletonName c) Type | c <- "xy"]
+      fork u = both (fun (fun u (fun y x)) (fun (fun (fun y x) (unit Sum)) b))
+  forM_ [x,a] (verify [m] . fork)
+  let z = v 'z'
+      allZ = Quant Universal [Binder (singletonName 'z') Type]
+  verify [m] (both (fun (fun x x) (fun (allZ (fun x z)) (fun (fun y x) y))))
