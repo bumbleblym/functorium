@@ -13,7 +13,7 @@ newtype Normal = Normal [Power] deriving (Eq, Ord, Show)
 -- | @Power input result@ represents @input -> result@, or result ^ input.
 data Power = Power Normal Atom deriving (Eq, Ord, Show)
 
-data Atom = AVar Variable | AF Normal | ASum [Normal] | AVoid
+data Atom = AVar Variable | AF Normal | ASum [Normal]
   deriving (Eq, Ord, Show)
 
 one :: Normal
@@ -26,7 +26,7 @@ atom a = Normal [Power one a]
 productOf :: [Power] -> Normal
 productOf ps = Normal (sort (filter (needed negatives) (nub negatives ++ others)))
   where
-    (negatives,others) = partition (\(Power _ a) -> a == AVoid) ps
+    (negatives,others) = partition (\(Power _ a) -> a == ASum []) ps
 
 -- Given u -> Void, any (u,v) -> a is determined by absurdity. This includes
 -- Void × a ≅ Void. Check containment on sorted factors, omitting arguments
@@ -34,16 +34,14 @@ productOf ps = Normal (sort (filter (needed negatives) (nub negatives ++ others)
 needed :: [Power] -> Power -> Bool
 needed context p@(Power (Normal xs) _) = not (any determines context)
   where
-    determines q@(Power (Normal ys) AVoid) = p /= q && filter (needed xs) ys `isSubsequenceOf` xs
+    determines q@(Power (Normal ys) (ASum [])) = p /= q && filter (needed xs) ys `isSubsequenceOf` xs
     determines _ = False
 
 summands :: Normal -> [Normal]
-summands (Normal [Power (Normal []) AVoid]) = []
 summands (Normal [Power (Normal []) (ASum xs)]) = xs
 summands x = [x]
 
 sumOf :: [Normal] -> Normal
-sumOf [] = atom AVoid
 sumOf [x] = x
 sumOf xs = atom (ASum (sort xs))
 
@@ -52,7 +50,6 @@ sumOf xs = atom (ASum (sort xs))
 cases :: Normal -> [[Power]]
 cases (Normal ps) = concat <$> traverse split ps
   where
-    split (Power (Normal []) AVoid) = []
     split (Power (Normal []) (ASum xs)) = concatMap cases xs
     split p = [[p]]
 
@@ -63,7 +60,7 @@ normalise :: Term -> Normal
 normalise (Var v) = atom (AVar v)
 normalise (F x) = atom (AF (normalise x))
 normalise (Unit Product) = one
-normalise (Unit Sum) = atom AVoid
+normalise (Unit Sum) = sumOf []
 normalise (Tensor Product x y) = productOf (xs ++ ys)
   where
     Normal xs = normalise x

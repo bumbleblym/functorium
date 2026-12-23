@@ -26,8 +26,9 @@ tighter type application.
 
 [Normal](src/Functorium/Normal.hs) derives comparison keys from terms
 under total, extensional equality. Each key is a sorted product of
-functions with atomic results. Currying collects inputs, product results
-split into factors and sum inputs split into cases. Keep other sums
+functions with atomic results. The empty product is `()` and the empty
+sum is `Void`. Currying collects inputs, product results split into
+factors and sum inputs split into cases. Keep other sums
 factored and normalise inside `F` without assuming it preserves either
 tensor. A factor `u -> Void` determines any factor `(u,v) -> a` by
 absurdity. Equal keys imply a structural isomorphism. Different keys can

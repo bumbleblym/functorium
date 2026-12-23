@@ -86,7 +86,8 @@ checkNormal = do
   check "powers store their input first, including the empty product" $
     normalise a == Normal [Power (Normal []) (AVar A)] &&
     normalise (Fun a (F b)) == Normal [Power (normalise a) (AF (normalise b))] &&
-    normalise (Fun a zero) == Normal [Power (normalise a) AVoid]
+    normalise zero == Normal [Power (Normal []) (ASum [])] &&
+    normalise (Fun a zero) == Normal [Power (normalise a) (ASum [])]
   check "products and sums retain multiplicities and eliminate their units" $
     normalise (pair b (pair a a)) == Normal [Power (Normal []) (AVar v) | v <- [A,A,B]] &&
     normalise (choice b (choice a a)) == Normal [Power (Normal []) (ASum (map normalise [a,a,b]))] &&
