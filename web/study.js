@@ -175,6 +175,8 @@ export function renderStudy(op, highlight, icon) {
         '<p>Section 4.1 shows how to give <code>(a, b) → c</code> and <code>a → b → c</code> the same search key.</p>' +
         refs(['ProvableIsomorphismsOfTypes']) +
         '<p>Section 2 gives inverse maps for currying, splitting a pair of results and removing the unit type.</p>' +
+        refs(['IsomorphismsOfTypes']) +
+        '<p>Chapter 5 studies isomorphisms of polymorphic types. Pairing with <code>()</code> and projecting back work for every <code>a</code>, so <code>∀a. (a, ()) → a</code> and <code>∀a. a → a</code> are isomorphic.</p>' +
         refs(['ASystemOfConstructorClasses']) +
         '<p>On pp. 6–7, Jones explains why <code>f</code> in <code>Functor f</code> has kind <code>* → *</code> and <code>f a</code> has kind <code>*</code>.</p>' +
         refs(['PolarizedHigherOrderSubtyping']) +

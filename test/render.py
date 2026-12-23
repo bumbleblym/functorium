@@ -1936,6 +1936,8 @@ def check_disclosures(browser,url):
             ('Using types as search keys in function libraries','Mikael Rittri','https://doi.org/10.1017/S095679680000006X'),
             ('Provable isomorphisms of types','Kim B. Bruce, Roberto Di Cosmo & Giuseppe Longo',
              'https://doi.org/10.1017/S0960129500001444'),
+            ('Isomorphisms of Types: from λ-calculus to information retrieval and language design',
+             'Roberto Di Cosmo (1995)','https://doi.org/10.1007/978-1-4612-2572-0'),
             ('A system of constructor classes: overloading and implicit higher-order polymorphism',
              'Mark P. Jones (1995)','https://doi.org/10.1017/S0956796800001210'),
             ('Polarized Higher-Order Subtyping','Martin Steffen (1998)',

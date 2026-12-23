@@ -24,6 +24,7 @@ data Reference
   | TheLambdaCalculus
   | UsingTypesAsSearchKeysInFunctionLibraries
   | ProvableIsomorphismsOfTypes
+  | IsomorphismsOfTypes
   | ASystemOfConstructorClasses
   | PolarizedHigherOrderSubtyping
   | PolarizedSubtypingForSizedTypes
@@ -39,7 +40,7 @@ references =
   [ Monoidal, OplaxArticle, Natural, Cartesian, Retract
   , ApplicativeProgrammingWithEffects, AFormulationOfTheSimpleTheoryOfTypes
   , TheSystemFOfVariableTypesFifteenYearsLater, TowardsATheoryOfTypeStructure, TheLambdaCalculus
-  , UsingTypesAsSearchKeysInFunctionLibraries, ProvableIsomorphismsOfTypes
+  , UsingTypesAsSearchKeysInFunctionLibraries, ProvableIsomorphismsOfTypes, IsomorphismsOfTypes
   , ASystemOfConstructorClasses, PolarizedHigherOrderSubtyping, PolarizedSubtypingForSizedTypes
   ] ++
   map Haddock [M.Functor,M.Contravariant,M.Apply,M.Applicative,M.Alt,M.Plus,M.Alternative,
@@ -49,36 +50,39 @@ instance ToJSON Reference where
   toJSON (Haddock c) = object ["class" .= c]
   toJSON ApplicativeProgrammingWithEffects = object ["paper" .= M.Form M.Monoidal]
   toJSON AFormulationOfTheSimpleTheoryOfTypes =
-    paper "A formulation of the simple theory of types" "Alonzo Church (1940)" "10.2307/2266170"
+    byDOI "A formulation of the simple theory of types" "Alonzo Church (1940)" "10.2307/2266170"
   toJSON TheSystemFOfVariableTypesFifteenYearsLater =
-    paper "The system F of variable types, fifteen years later" "Jean-Yves Girard (1986)"
+    byDOI "The system F of variable types, fifteen years later" "Jean-Yves Girard (1986)"
           "10.1016/0304-3975(86)90044-7"
   toJSON TowardsATheoryOfTypeStructure =
-    paper "Towards a theory of type structure" "John C. Reynolds (1974)" "10.1007/3-540-06859-7_148"
+    byDOI "Towards a theory of type structure" "John C. Reynolds (1974)" "10.1007/3-540-06859-7_148"
   toJSON TheLambdaCalculus =
     publication "The Lambda Calculus: Its Syntax and Semantics" "H. P. Barendregt (1984)"
                 "https://shop.elsevier.com/books/the-lambda-calculus/barendregt/978-0-444-87508-2"
   toJSON UsingTypesAsSearchKeysInFunctionLibraries =
-    paper "Using types as search keys in function libraries" "Mikael Rittri (1991)" "10.1017/S095679680000006X"
+    byDOI "Using types as search keys in function libraries" "Mikael Rittri (1991)" "10.1017/S095679680000006X"
   toJSON ProvableIsomorphismsOfTypes =
-    paper "Provable isomorphisms of types" "Kim B. Bruce, Roberto Di Cosmo & Giuseppe Longo (1992)"
+    byDOI "Provable isomorphisms of types" "Kim B. Bruce, Roberto Di Cosmo & Giuseppe Longo (1992)"
           "10.1017/S0960129500001444"
+  toJSON IsomorphismsOfTypes =
+    byDOI "Isomorphisms of Types: from λ-calculus to information retrieval and language design"
+          "Roberto Di Cosmo (1995)" "10.1007/978-1-4612-2572-0"
   toJSON ASystemOfConstructorClasses =
-    paper "A system of constructor classes: overloading and implicit higher-order polymorphism"
+    byDOI "A system of constructor classes: overloading and implicit higher-order polymorphism"
           "Mark P. Jones (1995)" "10.1017/S0956796800001210"
   toJSON PolarizedHigherOrderSubtyping =
     publication "Polarized Higher-Order Subtyping" "Martin Steffen (1998)"
                 "https://martinsteffen.github.io/assets/download/theses/diss/diss.pdf#page=80"
   toJSON PolarizedSubtypingForSizedTypes =
-    paper "Polarized Subtyping for Sized Types" "Andreas Abel (2006)" "10.1007/11753728_39"
+    byDOI "Polarized Subtyping for Sized Types" "Andreas Abel (2006)" "10.1007/11753728_39"
   toJSON Monoidal = article "monoidal functor"
   toJSON OplaxArticle = article "oplax monoidal functor"
   toJSON Natural = article "natural transformation"
   toJSON Cartesian = article "cartesian monoidal category"
   toJSON Retract = article "retract"
 
-paper :: Text -> Text -> Text -> Value
-paper title credit doi = publication title credit ("https://doi.org/" <> doi)
+byDOI :: Text -> Text -> Text -> Value
+byDOI title credit doi = publication title credit ("https://doi.org/" <> doi)
 
 publication :: Text -> Text -> Text -> Value
 publication title credit url = object ["title" .= (title <> " · " <> credit), "url" .= url]
