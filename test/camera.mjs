@@ -608,8 +608,8 @@ for (const [dx, dy] of [
 }
 assert.equal(compassOpacity(0, 1), 0)
 assert.equal(compassOpacity(1, 1), 1)
-assert.equal(vertexOpacity(-1), 0.32)
-assert(Math.abs(vertexOpacity(0) - 0.82) < 0.011)
+assert.equal(vertexOpacity(-1), 0.5)
+assert.equal(vertexOpacity(0), 0.875)
 assert.equal(vertexOpacity(1), 1)
 for (const base of [1, 3, 6, 8]) {
   for (const z of [-1, 0, 1]) {

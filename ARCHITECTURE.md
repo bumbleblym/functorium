@@ -30,7 +30,7 @@ sizes, safe-area insets, application header and inspector rhythm. The
 same tokens are available to the graph, comparisons, catalogue search,
 guide and generated licences page. [operations.css](web/operations.css)
 owns projection-specific contrast, geometry and responsive sheet rules.
-An inverted stage changes its local colours without retheming the header.
+The stage can tint its background within the current theme.
 
 [appearance.js](web/appearance.js) runs synchronously before styles in
 both documents. It resolves system appearance, migrates the legacy light
@@ -323,33 +323,36 @@ chart or variance alone leave the expression unchanged.
 
 ### Appearance and persistence
 
-[preferences.js](web/preferences.js) owns controls, dependencies, defaults
-and validation for `functorium.view.v1`. Exports contain version 1 and a
-settings object. Imports validate the entire object before applying it.
-Omitted fields use defaults. An omitted face opacity follows the theme.
-An omitted inner scale follows the measured viewport. Explicit percentages
-survive resize and export. Old full snapshots cannot distinguish deliberate
-percentages from defaults written by earlier builds. Treat both as
-overrides until the user resets that field. Local writes omit unchanged
-fixed settings and clear the record when no overrides remain. Portable
-exports retain the nonempty v1 shape for earlier readers.
-The legacy `invertBackground` boolean migrates to the background enum.
-The internal label value `Front` remains stable. Camera and route state
-stay outside the record. Storage failure leaves in-memory state usable.
+[preferences.js](web/preferences.js) owns one ordered definition of groups,
+fields and defaults. Desktop disclosures and compact sheets use the same
+DOM controls. Projection and effective settings determine which rows apply.
+Hide the entire dependent row, including its reset action, without deleting
+its override. Viewport changes can affect automatic values and presentation.
 
-Settings previews borrow the turn and propagation clocks without writing
-a route. Sum temporarily overrides the displayed layer. Eversion travels
-to the opposite layer and back. A selection trace starts at the spatially
-opposite corner of the current layer and ends at the selected operation.
-Dismissal, navigation or a new selection restores the committed view.
+The editor shows fade and vertex diameter. Rendering and version 1 JSON
+use opacity and radius. Convert in both directions at the input boundary.
+Imports validate the complete record before applying any field. Validate
+retired keys from older snapshots and discard them. An old ambient light
+choice maps to zero shading. Unknown keys and ambiguous records fail.
 
-The view preference model resolves system motion and its local override
-once for controls, CSS transitions and animation clocks. Disabled controls
-keep their values. The application theme is separate from the view record.
+Local storage at `functorium.view.v1` contains only overrides. An omitted
+face fill follows the theme and an omitted inner size follows the viewport.
+Explicit adaptive values stay fixed until reset, including those in older
+full snapshots. Portable exports include fixed defaults for readers that
+require a nonempty settings object. Camera and route state stay outside
+the record. Storage failure leaves the current tab usable.
+
+Previews borrow the turn and propagation clocks without writing a route.
+Sum temporarily switches the displayed layer. Eversion travels to the
+opposite layer and back. A selection trace starts at the opposite corner
+of the current layer and ends at the selected operation. Dismissal, navigation or a new selection
+restores the committed view. One effective motion policy drives controls,
+CSS transitions and animation clocks.
+
 The diagram mixes its canvas colours in sRGB from the displayed Sum
-fraction. Material and lighting inversion act on separate terms. Nested
-layers use their own tensor for both terms. Dense surfaces narrow the
-material range independently of alpha to retain contrast.
+fraction. The face tone and optional shading reverse together. Nested
+layers use their own tensor. Dense surfaces narrow the material range
+independently of alpha to retain contrast.
 
 ## Build and verification
 

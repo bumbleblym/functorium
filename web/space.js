@@ -97,6 +97,7 @@ export function boundingRadius(k = 0.25) {
   return Math.sqrt(peak)
 }
 
+export const labelGap = 9
 export function viewportRadius(
   width,
   height,
@@ -110,7 +111,7 @@ export function viewportRadius(
     productWidth = labelWidth,
     sumWidth = labelWidth,
     labelHeight = 18,
-    gap = 9,
+    gap = labelGap,
     perspective = defaults.perspective,
     strength = 0.25,
     nested = 0,

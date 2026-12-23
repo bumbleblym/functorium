@@ -226,14 +226,16 @@
       all('#viewGroups summary')
         .map((el) => el.textContent)
         .join('|') ===
-        'Appearance|Camera|Edges and vertices|Labels|Compass|Sum codomain|Motion|Nested cubes',
-      'View settings groups',
+        'Labels|Vertices|Edges|Faces|Compass|Camera|Motion|Nested cubes',
+      'Shared settings groups',
     )
     check(
       $('#view-compass').value === 'Auto' &&
         $('#view-labels option[value=Front]').textContent === 'Visible faces',
       'Auto and compatible labels',
     )
+    const captions = all('#viewGroups input,#viewGroups select').map(el => el.getAttribute('aria-label'))
+    check(!captions.includes(null) && new Set(captions).size === captions.length, 'Distinct control names')
     setView('compass', 'Full')
     const fullCompassDrawing = box($('#drawing'))
     setView('compass', 'Hidden')
@@ -250,28 +252,29 @@
           .map((p) => style(p).fill),
       )
     check(
-      shades().size === 1 && $('#view-light').disabled && $('#view-invertLighting').disabled,
+      shades().size === 1 && $('#view-light').parentElement.hidden,
       'Uniform unlit default',
     )
     setView('shading', 30)
     check(
-      shades().size === 3 && !$('#view-light').disabled && !$('#view-invertLighting').disabled,
+      shades().size === 3 && !$('#view-light').parentElement.hidden,
       'Optional directional shading',
     )
     setView('faceOpacity', 24)
-    setView('backfaces', true)
+    setView('light', 'Below')
     check(
       all('#skeleton polygon').filter(
         (p) => p.style.display !== 'none' && Number(style(p).fillOpacity) === 0.24,
-      ).length === 6,
+      ).length === 3,
       'Live faces',
     )
-    setView('hiddenOpacity', 0)
+    setView('hiddenOpacity', 100)
     check(
       all('#skeleton .hit[tabindex="0"]').filter((el) => style(el).pointerEvents === 'none').length === 3,
       'Transparent rear edges cannot intercept',
     )
-    setView('hiddenOpacity', 35)
+    setView('hiddenOpacity', 65)
+    check(style($('.cubeEdge.rear')).strokeOpacity === '0.35', 'Fade complements opacity')
     setView('hiddenEdges', 'Hidden')
     check(wires().filter((el) => style(el).display !== 'none').length === 9, 'Hide rear edges')
     const rear = all('#skeleton .hit[tabindex="0"]').filter((el) => style(el).pointerEvents === 'none')
@@ -302,14 +305,15 @@
     check(
       +$('#view-faceOpacity').value === (doc.documentElement.classList.contains('light') ? 12 : 18) &&
         $('#view-perspective').value === '12' &&
-        $('#view-rearOpacity').value === '32' &&
-        $('#view-background').value === 'Tint' &&
+        $('#view-rearOpacity').value === '50' &&
+        $('#view-radius').value === '6' &&
         pressed(3) === 'Product',
       'View defaults',
     )
     paste(JSON.stringify({ version: 1, settings: { invertBackground: true, faceOpacity: 15 } }))
     check(
-      $('#view-faceOpacity').value === '15' && $('#view-background').value === 'Invert',
+      $('#view-faceOpacity').value === '15' && !$('#view-background') &&
+        !('invertBackground' in JSON.parse(win.localStorage.getItem('functorium.view.v1')).settings),
       'Legacy v1 import',
     )
     paste(saved)
@@ -406,26 +410,20 @@
     const defaultScale = +$('#view-inner').value
     const landscape = !!$('#operations.compact:not(.stacked)')
     check(defaultScale >= 46 && defaultScale <= (landscape ? 80 : 67), 'Measured inner scale')
-    const nestedRadius = $('#drawing').dataset.radius
-    setView('eversion', 50)
-    check(
-      $('#view-eversion').disabled && nestedRadius === $('#drawing').dataset.radius,
-      'Independent nested fit',
-    )
-    setView('eversion', 25)
+    check($('#replayEversion').hidden, 'No turn preview for nested cubes')
     const outerDot = dots().find((el) => el.dataset.layer === 'Product')
     const innerDot = dots().find((el) => el.dataset.layer === 'Sum')
     const outerX = outerDot.cx.baseVal.value,
       innerX = innerDot.cx.baseVal.value
     setView('inner', defaultScale === 60 ? 55 : 60)
-    setView('bridgeOpacity', 0)
+    setView('bridgeOpacity', 100)
     check(
       all('#skeleton .hit[tabindex="0"]').filter((el) => style(el).pointerEvents === 'none').length === 8,
       'Transparent connectors cannot intercept',
     )
-    setView('bridgeOpacity', 28)
+    setView('bridgeOpacity', 72)
     setView('bridges', 'Hidden')
-    setView('inactive', 0)
+    setView('inactive', 100)
     for (const dot of all('#skeleton circle[data-layer="Sum"]')) {
       const rect = box(dot)
       const name = $('#vertices [data-point="' + dot.dataset.point + '"]')
@@ -441,12 +439,11 @@
       'Focus can inspect an invisible layer')
     concealed.blur()
     await previewed(concealed, 0)
-    setView('inactive', 20)
+    setView('inactive', 80)
     check(style(innerDot).pointerEvents === 'all', 'Opacity restores native hits')
-    setView('vertexStyle', 'By codomain')
     check(outerDot.cx.baseVal.value === outerX && innerDot.cx.baseVal.value !== innerX, 'Resize inner only')
     check(wires().filter((el) => style(el).display !== 'none').length === 24, 'Hide only connectors')
-    check(all('#skeleton .cutout').filter((el) => el.r.baseVal.value > 0).length === 8, 'Hollow Sum')
+    check($('#view-bridgeOpacity').parentElement.hidden, 'No fade for hidden connectors')
     click('#viewRestore')
     for (const sel of ['.top', '.spaceToolbar', '#selectors', '#square', '#space']) {
       const el = $(sel)
@@ -650,12 +647,12 @@
       await previewed(rear, 1)
       const ink = []
       for (let radius = 1; radius <= 8; radius += .5) {
-        setView('radius', radius)
+        setView('radius', 2 * radius)
         ink.push(alpha(rear))
       }
       check(ink[0] === 1 && ink.some(a => a > 0 && a < 1) && ink.at(-1) === 0,
         'Foreground dot progressively obscures a focused rear name')
-      setView('radius', 3)
+      setView('radius', 6)
       rear.blur()
       await previewed(rear, 0)
     }
@@ -668,7 +665,6 @@
       )
     }
     const layerPositions = labels().map((el) => el.style.transform)
-    if (width === 390) setView('background', 'Invert')
     atCentre(inner, 'click')
     check(selected() === inner.dataset.point, 'Pick inner dot inside neighbouring label padding')
     if (width === 390) {
@@ -677,10 +673,9 @@
         for (const el of labels()) {
           if (el.matches('.active,.paired,:focus-visible,.unnamed')) continue
           const opacity = Number(el.style.getPropertyValue('--visibility'))
-          check(Math.abs(alpha(el) - opacity) < 1e-5, 'Canvas inversion respects nested label visibility')
+          check(Math.abs(alpha(el) - opacity) < 1e-5, 'Layer change respects nested label visibility')
         }
       }
-      setView('background', 'Tint')
       await checkLayers('Sum')
       check(
         labels().every((el, i) => el.style.transform === layerPositions[i]),
@@ -1259,7 +1254,6 @@
     check(!$('#drawing').classList.contains('moving'), 'Turn finishes immediately')
     click('#selectors [data-axis="3"][data-value=Product]')
     check(!$('#drawing').classList.contains('moving'), 'Disabled transitions')
-    setView('lock', false)
     setView('sensitivity', 1.5)
     $('#drawing').focus()
     keys('ArrowRight')
@@ -1320,7 +1314,6 @@
     check(visible('#explore') && $('#details h1').textContent === 'Apply', 'Open class from operation')
     setView('perspective', 0)
     const stored = JSON.parse(win.localStorage.getItem('functorium.view.v1'))
-    delete stored.settings.background
     stored.settings.invertBackground = false
     win.localStorage.setItem('functorium.view.v1', JSON.stringify(stored))
     const reloaded = new Promise((resolve) => (frame.onload = resolve))
@@ -1328,7 +1321,7 @@
     await reloaded
     const fresh = frame.contentDocument
     check(fresh.querySelector('#view-perspective').value === '0', 'Orthographic setting survives reload')
-    check(fresh.querySelector('#view-background').value === 'Unchanged', 'Legacy background survives reload')
+    check(!fresh.querySelector('#view-background'), 'Old snapshots ignore retired controls')
     fresh.querySelector('#viewRestore').click()
     frame.remove()
   }

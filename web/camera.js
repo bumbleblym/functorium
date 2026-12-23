@@ -302,8 +302,7 @@ export function setupCamera(drawing, frames, reduced, prefs, charts, compassChan
   function drag(x, y, roll = 0, defer = false) {
     frames.cancel('camera')
     if (roll) camera.pose = normalize(multiply(turn(2, -roll), camera.pose))
-    else if (prefs.lock) camera.pose = orbit(camera.pose, x, y)
-    else camera.pose = normalize(multiply(orbitPose(x, y), camera.pose))
+    else camera.pose = orbit(camera.pose, x, y)
     frames.refresh(defer)
   }
   function scale(factor, defer = false) {
@@ -374,17 +373,15 @@ export function setupCamera(drawing, frames, reduced, prefs, charts, compassChan
     return match?.button
   }
   let pressedTip
-  let dragged = false,
-    velocity
+  let dragged = false
   function down(e) {
     if (e.button !== 0) return
     frames.cancel('camera')
-    velocity = null
     if (!touches.size) {
       dragged = false
       pressedTip = gizmo.contains(e.target) ? pickTip(e) : null
     }
-    touches.set(e.pointerId, { x: e.clientX, y: e.clientY, time: e.timeStamp })
+    touches.set(e.pointerId, { x: e.clientX, y: e.clientY })
     if (touches.size > 1) dragged = true
     // Keep a tap on its original control, even if a label is still moving.
     // Native capture also keeps an orbit alive outside either viewport.
@@ -402,43 +399,17 @@ export function setupCamera(drawing, frames, reduced, prefs, charts, compassChan
     dragged = true
     manipulate(true)
     const d = touches.size === 2 ? distance() : 0
-    touches.set(e.pointerId, { x: e.clientX, y: e.clientY, time: e.timeStamp })
+    touches.set(e.pointerId, { x: e.clientX, y: e.clientY })
     if (d > 0) {
-      velocity = null
       scale(distance() / d, true)
       return
     }
     const speed = 0.009 * prefs.sensitivity
-    const dt = Math.max(12, e.timeStamp - prev.time)
-    velocity = { x: (dx * speed) / dt, y: (dy * speed) / dt, time: e.timeStamp }
     drag(dx * speed, dy * speed, 0, true)
   }
   function release(e) {
     if (!touches.delete(e.pointerId) || touches.size) return
     if (!keyHeld) manipulate(false)
-    if (
-      !velocity ||
-      e.type !== 'pointerup' ||
-      e.timeStamp - velocity.time > 80 ||
-      !prefs.inertia ||
-      reduced.matches
-    )
-      return
-    const { x, y } = velocity
-    let last = performance.now(),
-      decay = 1
-    // Integrate exp(-t/tau) over the actual frame interval.
-    function coast(now) {
-      if (!prefs.inertia || reduced.matches) return
-      const tau = 180,
-        next = decay * Math.exp(-Math.max(0, now - last) / tau)
-      const delta = tau * (decay - next)
-      last = Math.max(last, now)
-      decay = next
-      drag(x * delta, y * delta)
-      if (Math.hypot(x, y) * tau * decay > 0.0005) frames.queue('camera', coast)
-    }
-    frames.queue('camera', coast)
   }
   function keydown(e) {
     if (e.ctrlKey || e.metaKey || e.altKey) return

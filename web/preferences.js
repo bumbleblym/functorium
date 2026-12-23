@@ -1,5 +1,3 @@
-import { smoothstep } from './labels.js'
-
 // A single description drives defaults, controls and JSON validation.
 // Camera state and catalogue coordinates are deliberately absent.
 const slider = (label, value, max = 100, min = 0, step = 1, unit = '%') => ({
@@ -12,55 +10,66 @@ const slider = (label, value, max = 100, min = 0, step = 1, unit = '%') => ({
 })
 const choice = (label, value, ...options) => ({ label, value, options })
 const toggle = (label, value) => ({ label, value })
+// Express attenuation as fade and dot size as diameter. Keep v1 storage
+// and the renderer in opacity and radius units.
+const fade = (label, value) => ({ ...slider(label, value), fade: true })
+const edgeStyle = label => choice(label, 'Dashed', 'Dashed', 'Solid', 'Hidden')
 const groups = {
-  Appearance: {
-    faceOpacity: slider('Face opacity', 18),
-    shading: slider('Shading strength', 0),
-    light: choice('Light source', 'Above', 'Above', 'Below', 'Camera', 'Ambient'),
-    backfaces: toggle('Show back faces', false),
+  Labels: {
+    labels: choice('Show', 'All', 'All', 'Front', 'Selected', 'None'),
+    labelSize: choice('Size', 'Medium', 'Small', 'Medium', 'Large'),
+    rearOpacity: fade('Rear fade', 50),
+  },
+  Vertices: {
+    radius: { ...slider('Size', 3, 8, 1, 0.5, 'px'), diameter: true },
     accent: { label: 'Selection colour', value: '#6342c6', color: true },
+  },
+  Edges: {
+    thickness: slider('Width', 1.25, 4, 0.5, 0.25, 'px'),
+    hiddenEdges: edgeStyle('Rear edges'),
+    hiddenOpacity: fade('Rear fade', 35),
+  },
+  Faces: {
+    faceOpacity: slider('Fill', 18),
+    shading: slider('Shading', 0),
+    light: choice('Light source', 'Above', 'Above', 'Below', 'Camera'),
+  },
+  Compass: {
+    compass: choice('Show', 'Auto', 'Auto', 'Full', 'Lines only', 'Hidden'),
+    compassSize: slider('Size', 100, 135, 60, 5),
   },
   Camera: {
     perspective: slider('Perspective', 12, 30),
-    sensitivity: slider('Orbit sensitivity', 1, 3, 0.25, 0.25, '×'),
-    lock: toggle('Keep upright', true),
-    inertia: toggle('Orbit inertia', false),
-  },
-  'Edges and vertices': {
-    thickness: slider('Edge width', 1.25, 4, 0.5, 0.25, 'px'),
-    hiddenEdges: choice('Rear edges', 'Dashed', 'Solid', 'Dashed', 'Hidden'),
-    hiddenOpacity: slider('Rear edge opacity', 35),
-    radius: slider('Vertex radius', 3, 8, 1, 0.5, 'px'),
-    vertexStyle: choice('Vertex style', 'Filled', 'Filled', 'Hollow', 'By codomain'),
-  },
-  Labels: {
-    labels: choice('Visibility', 'All', 'All', 'Front', 'Selected', 'None'),
-    labelSize: choice('Text size', 'Medium', 'Small', 'Medium', 'Large'),
-    offset: slider('Label offset', 9, 24, 0, 1, 'px'),
-    rearOpacity: slider('Rear contrast', 32),
-  },
-  Compass: {
-    compass: choice('Display', 'Auto', 'Auto', 'Full', 'Lines only', 'Hidden'),
-    compassSize: slider('Relative size', 100, 135, 60, 5),
-  },
-  'Sum codomain': {
-    background: choice('Background', 'Tint', 'Unchanged', 'Tint', 'Invert'),
-    invertMaterial: toggle('Invert face tone', true),
-    invertLighting: toggle('Reverse lighting', true),
+    sensitivity: slider('Sensitivity', 1, 3, 0.25, 0.25, '×'),
   },
   Motion: {
     transitions: choice('Animations', 'System', 'System', 'On', 'Off'),
-    speed: slider('Animation speed', 1, 3, 0.25, 0.25, '×'),
-    propagation: toggle('Trace selection along edges', true),
-    eversion: slider('Eversion depth', 25, 50),
+    speed: slider('Speed', 1, 3, 0.25, 0.25, '×'),
+    propagation: toggle('Trace selection', true),
   },
   'Nested cubes': {
-    inner: slider('Inner cube scale', 46, 90, 10),
-    inactive: slider('Inactive layer opacity', 14),
-    bridges: choice('Connecting edges', 'Dashed', 'Solid', 'Dashed', 'Hidden'),
-    bridgeOpacity: slider('Connector opacity', 20),
+    inner: slider('Inner size', 46, 90, 10),
+    inactive: fade('Inactive fade', 14),
+    bridges: edgeStyle('Connectors'),
+    bridgeOpacity: fade('Connector fade', 20),
   },
 }
+// Recognise retired controls only when validating older snapshots. Never
+// apply a preference that the user can no longer see or reset.
+const retired = {
+  backfaces: toggle('', false),
+  lock: toggle('', true),
+  inertia: toggle('', false),
+  vertexStyle: choice('', 'Filled', 'Filled', 'Hollow', 'By codomain'),
+  offset: slider('', 9, 24),
+  background: choice('', 'Tint', 'Unchanged', 'Tint', 'Invert'),
+  invertBackground: toggle('', false),
+  invertMaterial: toggle('', true),
+  invertLighting: toggle('', true),
+  eversion: slider('', 25, 50),
+}
+const display = (f, v) => f.fade ? 100 - v : f.diameter ? 2 * v : v
+const stored = (f, v) => f.fade ? 100 - v : f.diameter ? v / 2 : v
 const fields = Object.assign({}, ...Object.values(groups))
 export const defaults = Object.freeze(
   Object.fromEntries(Object.entries(fields).map(([key, f]) => [key, f.value])),
@@ -95,31 +104,32 @@ function readSettings(text) {
     !Object.keys(data.settings).length
   )
     throw Error('Expected a version 1 settings object.')
-  // Earlier v1 exports stored a boolean. Preserve explicit choices,
-  // including false, and reject ambiguous imports.
   const { settings } = data
-  if (Object.hasOwn(settings, 'invertBackground')) {
-    if (typeof settings.invertBackground !== 'boolean' || Object.hasOwn(settings, 'background'))
-      throw Error('Invalid background settings.')
-    settings.background = settings.invertBackground ? 'Invert' : 'Unchanged'
-    delete settings.invertBackground
-  }
+  if (Object.hasOwn(settings, 'invertBackground') && Object.hasOwn(settings, 'background'))
+    throw Error('Invalid background settings.')
   for (const [key, value] of Object.entries(settings)) {
-    if (!Object.hasOwn(fields, key) || !valid(fields[key], value)) throw Error('Invalid view setting: ' + key)
+    const legacy = Object.hasOwn(retired, key)
+    const field = legacy ? retired[key] : Object.hasOwn(fields, key) && fields[key]
+    if (key === 'light' && value === 'Ambient') continue
+    if (!field || !valid(field, value)) throw Error('Invalid view setting: ' + key)
+    if (legacy) delete settings[key]
+  }
+  // Ambient had no directional component, even with nonzero shading.
+  if (settings.light === 'Ambient') {
+    settings.shading = 0
+    delete settings.light
   }
   return overrides(settings)
 }
 export function parseSettings(text) {
   return { ...defaults, ...readSettings(text) }
 }
-// Mix the two viewport colours in sRGB. Sum is a continuous layer
-// fraction in both projections, independent of the label exchange.
-export function canvasBrightness(background, light, sum) {
-  const mix = background === 'Tint' ? 0.05 * sum : background === 'Invert' ? smoothstep(0.28, 0.72, sum) : 0
-  return light ? 1 - mix : mix
+// Sum tints the stage without switching its colour scheme.
+export function canvasBrightness(light, sum) {
+  const tint = 0.05 * sum
+  return light ? 1 - tint : tint
 }
-// Retain the chosen hue. Mix towards the high-contrast pole when
-// necessary, including during a background reversal.
+// Keep the selection readable on both canvas colours.
 export function accentOn(hex, brightness) {
   const linear = (v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)
   const bg = linear((17 + 238 * brightness) / 255)
@@ -154,11 +164,11 @@ function input(key, f) {
     '<input ' +
     id +
     ' type="range" min="' +
-    f.min +
+    display(f, f.fade ? f.max : f.min) +
     '" max="' +
-    f.max +
+    display(f, f.fade ? f.min : f.max) +
     '" step="' +
-    f.step +
+    (f.diameter ? 2 * f.step : f.step) +
     '"><output for="view-' +
     key +
     '"></output>'
@@ -169,25 +179,16 @@ function group([name, settings], icon) {
     const restore = adaptive.has(key) ? icon('reset') + 'Auto' : icon('reset')
     const reset = `<button hidden class="resetField" data-reset="${key}">${restore}</button>`
     const row = adaptive.has(key) ? ' class="adaptive"' : ''
-    return `<div${row}><label for="view-${key}">${f.label}</label>${input(key, f)}${reset}</div>
-      <small class="requirement" aria-hidden="true"></small>`
+    return `<div${row}><label for="view-${key}">${f.label}</label>${input(key, f)}${reset}</div>`
   })
-  if (settings.background) rows.unshift(`<p class="samples">
+  if (settings.faceOpacity) rows.push(`<p class="samples">
     <button id="previewSum" aria-pressed="false" aria-controls="drawing">Preview Sum</button>
   </p>`)
-  if (settings.eversion) rows.push(`<p class="samples">
-    <button id="replayEversion" aria-controls="drawing">Replay eversion</button>
-    <button id="replayTrace" aria-controls="drawing">Replay selection</button>
+  if (settings.transitions) rows.push(`<p class="samples">
+    <button id="replayEversion" aria-controls="drawing">Replay turn</button>
+    <button id="replayTrace" aria-controls="drawing">Replay trace</button>
   </p>`)
-  return (
-    '<details ' +
-    (name === 'Appearance' ? 'open' : '') +
-    '><summary>' +
-    name +
-    '</summary>' +
-    rows.join('') +
-    '</details>'
-  )
+  return `<details><summary>${name}</summary>${rows.join('')}</details>`
 }
 export function setupPreferences(refresh, icon, motionQuery) {
   const $ = (id) => document.getElementById(id)
@@ -211,6 +212,10 @@ export function setupPreferences(refresh, icon, motionQuery) {
   }
   const container = $('viewGroups')
   container.innerHTML = Object.entries(groups).map(entry => group(entry, icon)).join('')
+  // Repeated captions such as Size are unambiguous outside the group too.
+  for (const [name, group] of Object.entries(groups))
+    for (const [key, field] of Object.entries(group))
+      $('view-' + key).setAttribute('aria-label', name + ', ' + field.label)
   const resets = new Map([...container.querySelectorAll('[data-reset]')].map(b => [b.dataset.reset, b]))
   // Share the effective motion policy with every clock, including CSS.
   const reduced = {
@@ -225,43 +230,31 @@ export function setupPreferences(refresh, icon, motionQuery) {
     const system = $('view-transitions').querySelector('[value=System]')
     const caption = 'System · ' + (motionQuery.matches ? 'Off' : 'On')
     if (system.textContent !== caption) system.textContent = caption
-    const noFaces = !prefs.faceOpacity && 'Increase face opacity in Appearance.'
-    const ambient = prefs.light === 'Ambient' && 'Choose a directional light in Appearance.'
-    const unlit = !prefs.shading && 'Increase shading strength in Appearance.'
-    const noLabels = prefs.labels === 'None' && 'Show labels first.'
-    const noMotion = reduced.matches && 'Enable animations in Motion.'
-    const disabled = {
-      invertMaterial: noFaces,
-      invertLighting: noFaces || ambient || unlit,
-      hiddenOpacity: prefs.hiddenEdges === 'Hidden' && 'Choose a visible rear edge style.',
-      rearOpacity: noLabels || (prefs.labels === 'Selected' && 'Show unselected labels.'),
-      offset: noLabels,
-      labelSize: noLabels,
-      compassSize: prefs.compass === 'Hidden' && 'Show the compass first.',
-      bridgeOpacity: prefs.bridges === 'Hidden' && 'Choose a visible connector style.',
-      light: noFaces || (!ambient && unlit),
-      shading: noFaces || ambient,
-      backfaces: noFaces,
-      speed: noMotion,
-      inertia: noMotion,
-      propagation: noMotion,
-      eversion: nested ? 'Switch to the single cube.' : noMotion,
+    const motion = !reduced.matches
+    // Move focus before disabling a focused input. Browsers may otherwise
+    // return it to the document when the system reduces motion.
+    const animations = $('view-transitions')
+    const active = document.activeElement
+    if (!motion && animations.closest('details').contains(active) &&
+        (active.closest('.samples') || active.closest('details > div')?.querySelector('#view-speed,#view-propagation')))
+      animations.focus({ preventScroll: true })
+    const shown = {
+      labelSize: prefs.labels !== 'None',
+      rearOpacity: prefs.labels === 'All' || prefs.labels === 'Front',
+      hiddenOpacity: prefs.hiddenEdges !== 'Hidden',
+      shading: prefs.faceOpacity > 0,
+      light: prefs.faceOpacity > 0 && prefs.shading > 0,
+      compassSize: prefs.compass !== 'Hidden',
+      speed: motion,
+      propagation: motion,
+      bridgeOpacity: prefs.bridges !== 'Hidden',
     }
-    $('replayEversion').hidden = !!disabled.eversion
-    $('replayTrace').hidden = !!noMotion || !prefs.propagation
-    for (const [key, reason] of Object.entries(disabled)) {
-      const field = $('view-' + key)
-      field.disabled = !!reason
-      // Keep the reason on each control for assistive technology. Adjacent
-      // rows with the same prerequisite share one visible explanation.
-      const row = field.parentElement
-      row.title = reason || ''
-      const note = row.nextElementSibling
-      const next = note.nextElementSibling?.querySelector('input,select')
-      const text = reason && reason !== disabled[next?.name] ? reason : ''
-      if (note.textContent !== text) note.textContent = text
-      if (reason) field.setAttribute('aria-description', reason)
-      else field.removeAttribute('aria-description')
+    $('replayEversion').hidden = !motion || nested
+    $('replayTrace').hidden = !motion || !prefs.propagation
+    for (const [key, visible] of Object.entries(shown)) {
+      const control = $('view-' + key)
+      control.parentElement.hidden = !visible
+      control.disabled = !visible
     }
   }
   function sync() {
@@ -274,13 +267,13 @@ export function setupPreferences(refresh, icon, motionQuery) {
       reset.hidden = !modified
       if (modified) {
         const target = adaptive.has(key) ? 'Auto (' + automatic[key] + field.unit + ')' : 'default'
-        reset.title = 'Reset ' + field.label + ' to ' + target
+        reset.title = 'Reset ' + control.getAttribute('aria-label') + ' to ' + target
         reset.setAttribute('aria-label', reset.title)
       }
       if (control.type === 'checkbox') control.checked = value
-      else control.value = value
+      else control.value = display(field, value)
       if (control.type === 'range') {
-        const text = (adaptive.has(key) && !modified ? 'Auto · ' : '') + value + field.unit
+        const text = (adaptive.has(key) && !modified ? 'Auto · ' : '') + control.value + field.unit
         control.nextElementSibling.value = text
         control.setAttribute('aria-valuetext', text)
       }
@@ -314,8 +307,10 @@ export function setupPreferences(refresh, icon, motionQuery) {
     refresh()
   }
   container.oninput = ({ target: t }) => {
-    const v = t.type === 'range' ? t.valueAsNumber : t.type === 'checkbox' ? t.checked : t.value
-    if (Object.hasOwn(fields, t.name) && valid(fields[t.name], v)) apply({ ...saved, [t.name]: v })
+    if (!Object.hasOwn(fields, t.name)) return
+    const field = fields[t.name]
+    const v = t.type === 'range' ? stored(field, t.valueAsNumber) : t.type === 'checkbox' ? t.checked : t.value
+    if (valid(field, v)) apply({ ...saved, [t.name]: v })
   }
   container.addEventListener('click', event => {
     const reset = event.target.closest('[data-reset]')

@@ -1,7 +1,14 @@
 # Functorium design rules
 
+Make a relationship easy to discover, inspect and compare on first use.
+People should be able to start exploring with the defaults.
+
 Use these rules when changing a view. [Architecture](ARCHITECTURE.md)
 explains how the application implements them. [Testing](TESTING.md) covers verification.
+
+For each change, identify the principle that should guide the next similar
+decision. Refine the relevant rule here when that principle changes.
+Record changes to responsibilities and invariants in Architecture.
 
 ## Across the application
 
@@ -30,7 +37,7 @@ explains how the application implements them. [Testing](TESTING.md) covers verif
 ### Controls and motion
 
 - Make the visible choice and its hit area agree. Keep controls stable as captions change.
-- Explain prerequisites where they limit an action. Make the explanation available with touch, pointer and keyboard.
+- Explain prerequisites for actions that must remain visible while unavailable. Make the explanation available with touch, pointer and keyboard.
 - Acknowledge a press immediately, commit on release and allow cancellation by dragging away. See [Studio Nine’s switch study](https://studionine.agency/insights/the-switch).
 - Use motion to preserve object identity. Move only what changes and keep common reference points still.
 - Direct manipulation takes precedence over animation. Follow the gesture, allow interruption and reverse from the current position.
@@ -46,9 +53,12 @@ explains how the application implements them. [Testing](TESTING.md) covers verif
 
 ### View preferences
 
-- Keep the subject visible and preview adjustments immediately in context. Offer a temporary preview for an inactive subject and a way to replay motion.
-- Show the effective value of an automatic choice. Make each override reversible without disturbing other choices.
-- Separate personal presentation choices from mathematical state and camera position. Preserve inactive preferences when a control becomes irrelevant.
+- Offer a preference when people need different ways to read or operate a view. Resolve purely decorative choices in the design.
+- Group controls by the subject they change. Keep names, order and meaning consistent across screen sizes. Let the group supply context for short labels.
+- Name the visible effect and keep its direction predictable. Increasing size makes a mark larger. Increasing fade makes it fainter.
+- Show a dependent control only while it can have an effect. Preserve its value when hidden and keep the controlling choice reachable.
+- Keep the subject visible while adjusting it. Preview changes immediately and let people replay motion.
+- Follow system and layout defaults until overridden. Show the effective value and let people restore one default without disturbing other choices, camera position or mathematical state.
 
 ## View-specific rules
 

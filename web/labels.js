@@ -1,3 +1,5 @@
+import { defaults } from './preferences.js'
+
 // CSS pixels, in the same coordinate system as the projected point.
 // Inside six pixels replace r by a quadratic matching both its value
 // and slope at the boundary. Opposite tips then pass through the same
@@ -87,7 +89,7 @@ export function smoothstep(lo, hi, value) {
 // Normalise each layer independently. An eversion can take a corner
 // outside the ordinary sphere, so saturate at its two depth extremes.
 const boundedDepth = (z) => Math.min(1, Math.max(-1, z))
-export function vertexOpacity(depth, rear = 0.32) {
+export function vertexOpacity(depth, rear = defaults.rearOpacity / 100) {
   const t = (boundedDepth(depth) + 1) / 2
   return rear + (1 - rear) * t * (2 - t)
 }

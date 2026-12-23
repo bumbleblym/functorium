@@ -106,13 +106,11 @@ def check_appearance(browser, url):
     check(True, "light", True)
     faces(12)
     page.locator('[data-axis="3"][data-value=Sum]').click()
-    page.locator('#view-background').evaluate("""s=>{
-      s.value='Invert'; s.dispatchEvent(new Event('input',{bubbles:true}))
-    }""")
-    page.wait_for_selector("#space:not(.bright)")
+    # The Sum tint must leave the active theme and adaptive fill intact.
+    page.wait_for_selector("#space.bright")
     faces(12)
     page.locator("#theme").click()
-    page.wait_for_selector("#space.bright")
+    page.wait_for_selector("#space:not(.bright)")
     faces(18)
     # Changing another setting must not pin the theme-dependent default.
     page.reload()
@@ -140,7 +138,7 @@ def check_appearance(browser, url):
     page.locator("#theme").click()
     page.wait_for_selector("html.light #space.bright")
     page.close()
-    print("System appearance, overrides, migration, inversion and blocked storage passed")
+    print("System appearance, overrides, migration, tint and blocked storage passed")
 
 
 def check_typography(page):
@@ -266,9 +264,8 @@ def check_clearance(page):
       const hits=all('#geometry .hit')
       for (const projection of ['cube','nested']) {
         $('[data-projection='+projection+']').click()
-        for (const [r,style] of [[1,'Filled'],[3,'Hollow'],[8,'By codomain']]) {
-          set('radius',r)
-          set('vertexStyle',style)
+        for (const diameter of [2,6,16]) {
+          set('radius',diameter)
           for (const axis of [3,2,0,1]) {
             $('#selectors [data-axis="'+axis+'"][aria-pressed=false]').click()
             const dot=$('circle.selected'), id=dot.dataset.point, radius=+dot.getAttribute('r')
@@ -611,22 +608,23 @@ def check_inspection(browser, url):
     set_motion(page, reduced=False)
     page.clock.install(time=1000000000)
     page.clock.pause_at(1000000001)
-    page.locator('#view-inertia').evaluate("""e=>{
-        e.checked=true; e.dispatchEvent(new Event('input',{bubbles:true}))
-    }""")
     x,y = midpoint(first)
     page.mouse.move(x,y)
     page.mouse.down()
     page.mouse.move(x+35,y-15)
     page.mouse.up()
     page.clock.run_for(32)
+    released = drawing.get_attribute('data-pose')
+    page.clock.run_for(64)
+    assert drawing.get_attribute('data-pose') == released
+    page.locator('#cameraReset').evaluate('b=>b.click()')
+    page.clock.run_for(32)
     start = drawing.get_attribute('data-pose')
     page.mouse.move(*midpoint(second))
     assert not page.locator('.cubeEdge.inspected').count()
     page.clock.run_for(64)
     assert drawing.get_attribute('data-pose') != start
-    page.locator('#cameraReset').evaluate('b=>b.click()')
-    page.clock.run_for(300)
+    page.clock.run_for(200)
     page.mouse.move(*midpoint(first))
     assert not page.locator('.cubeEdge.inspected').count()
     page.clock.run_for(160)
@@ -736,7 +734,7 @@ def check_feedback(browser, url):
           const name=document.querySelector('#vertices [data-point="'+id+'"]')
           const d=getComputedStyle(dot), b=getComputedStyle(name)
           return {r:dot.r.baseVal.value, hit:dot.r.baseVal.value+parseFloat(d.strokeWidth)/2,
-            cut:dot.nextElementSibling.r.baseVal.value, fill:d.fill, color:b.color,
+            fill:d.fill, color:b.color,
             ink:+b.opacity, opacity:+d.opacity, position:name.style.transform,
             selected:document.querySelector('circle.selected').r.baseVal.value,
             accent:getComputedStyle(document.querySelector('#vertices .chosen')).color}
@@ -753,34 +751,28 @@ def check_feedback(browser, url):
         for chart in ["operational", "categorical"]:
             if page.locator("#chartPicker").get_attribute("data-system") != chart:
                 page.locator(".current .dial").click()
-            for style in ["Filled", "Hollow", "By codomain"]:
-                field("vertexStyle", style)
-                for _ in range(2):
-                    page.locator("#theme").click()
-                    rest = read(alt)
-                    assert 3 < rest["r"] <= 3.5 and rest["selected"] == 4.75
-                    assert abs(rest["hit"] - 12) < .001
-                    if projection == "nested" and style == "By codomain":
-                        inner = read("id-sum.id-sum")
-                        assert abs(inner["r"] - rest["r"]) < .001 and inner["cut"] > 0
-                    move('circle[data-point="'+alt+'"]')
-                    over = read(alt)
-                    assert over["r"] == 3.75 and over["selected"] == 4.75, over
-                    assert over["cut"] == (2.5 if style == "Hollow" else 0)
-                    assert over["fill"] != rest["fill"] and over["color"] not in (rest["color"],rest["accent"])
-                    assert over["position"] == rest["position"] and abs(over["hit"] - rest["hit"]) < .001
-                    page.mouse.move(1, 1)
-                    move('#vertices [data-point="'+alt+'"]')
-                    assert read(alt) == over, ("label", projection, chart, style)
-                    move('[data-axis="0"][data-value=Sum]')
-                    assert read(alt) == over, ("selector", projection, chart, style)
-                    page.mouse.move(1, 1)
-                    assert read(alt) == rest
-                    original = read(rear)
-                    move('circle[data-point="'+rear+'"]')
-                    assert read(rear)["ink"] == 1 and original["ink"] < 1, (chart, original, read(rear))
-                    page.mouse.move(1, 1)
-    field("radius", 6)
+            for _ in range(2):
+                page.locator("#theme").click()
+                rest = read(alt)
+                assert 3 < rest["r"] <= 3.5 and rest["selected"] == 4.75
+                assert abs(rest["hit"] - 12) < .001
+                move('circle[data-point="'+alt+'"]')
+                over = read(alt)
+                assert over["r"] == 3.75 and over["selected"] == 4.75, over
+                assert over["fill"] != rest["fill"] and over["color"] not in (rest["color"],rest["accent"])
+                assert over["position"] == rest["position"] and abs(over["hit"] - rest["hit"]) < .001
+                page.mouse.move(1, 1)
+                move('#vertices [data-point="'+alt+'"]')
+                assert read(alt) == over, ("label", projection, chart)
+                move('[data-axis="0"][data-value=Sum]')
+                assert read(alt) == over, ("selector", projection, chart)
+                page.mouse.move(1, 1)
+                assert read(alt) == rest
+                original = read(rear)
+                move('circle[data-point="'+rear+'"]')
+                assert read(rear)["ink"] == 1 and original["ink"] < 1, (chart, original, read(rear))
+                page.mouse.move(1, 1)
+    field("radius", 12)
     page.keyboard.press("Tab")
     label = page.locator('#vertices [data-point="'+alt+'"]')
     label.focus()
@@ -902,7 +894,7 @@ def check_nested_legibility(browser, url):
                     if w==844:
                         assert bounds[0]>175 and bounds[1]>120, bounds
     assert int(inner.input_value()) == 46
-    set_field('radius',4)
+    set_field('radius',8)
     assert 'inner' not in saved()
     resize(402,681)
     assert int(inner.input_value()) == scale
@@ -983,7 +975,7 @@ def check_transparent_layers(page):
     """Hit-test both hidden layers, then inspect their operations with the keyboard."""
     page.mouse.move(2, 2)
     page.evaluate("""() => {
-      for (const [key, value] of [['inactive', 0], ['bridges', 'Hidden']]) {
+      for (const [key, value] of [['inactive', 100], ['bridges', 'Hidden']]) {
         const field = document.querySelector('#view-' + key)
         field.value = value
         field.dispatchEvent(new Event('input', { bubbles: true }))
@@ -1271,7 +1263,7 @@ def check_adjustments(browser, url):
         page.evaluate('new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))')
         before=snapshot()
         page.locator('#viewToggle').tap()
-        if w==402:
+        if w in (320,402):
             assert panel.evaluate("""el=>{
               const boxes=[...el.querySelectorAll('details:not([hidden]) summary')].map(e=>e.getBoundingClientRect())
               const bottom=el.querySelector('footer').getBoundingClientRect().bottom
@@ -1280,7 +1272,7 @@ def check_adjustments(browser, url):
                 boxes.every(b=>b.height>=42 && b.bottom<=innerHeight) &&
                 el.scrollHeight<=el.clientHeight+1 && el.scrollWidth<=el.clientWidth
             }""")
-        group('Appearance').tap()
+        group('Faces').tap()
         assert page.locator('#operations').get_attribute('data-sheet')=='preview'
         stage=before[0]
         sheet=page.locator('#sheet').bounding_box()
@@ -1300,14 +1292,18 @@ def check_adjustments(browser, url):
               p.style.display!=='none' && Math.abs(+p.style.fillOpacity-value/100)<.001)
         }""")
         page.locator('#viewBack').tap()
-        assert group('Appearance').evaluate('el=>document.activeElement===el')
+        assert group('Faces').evaluate('el=>document.activeElement===el')
         group('Motion').press('Enter')
-        assert panel.evaluate('el=>el.scrollHeight>el.clientHeight')
-        page.locator('#sheet.moreBelow:not(.moreAbove)').wait_for()
-        panel.evaluate('el=>el.scrollTop=el.scrollHeight')
-        page.locator('#sheet.moreAbove:not(.moreBelow)').wait_for()
+        animations = page.locator('#view-transitions')
+        animations.select_option('On')
+        assert page.locator('#view-speed').is_visible()
+        overflowing = panel.evaluate('el=>el.scrollHeight>el.clientHeight+1')
+        if overflowing:
+            page.locator('#sheet.moreBelow:not(.moreAbove)').wait_for()
+            panel.evaluate('el=>el.scrollTop=el.scrollHeight')
+            page.locator('#sheet.moreAbove:not(.moreBelow)').wait_for()
         preview_scroll = panel.evaluate('el=>el.scrollTop')
-        assert preview_scroll>0 and snapshot()==before
+        assert (preview_scroll>0)==overflowing and snapshot()==before
         page.locator('#sheetHandle').press('ArrowUp')
         assert page.locator('#operations').get_attribute('data-sheet')=='expanded'
         assert page.locator('#viewRestore').is_visible()
@@ -1320,6 +1316,7 @@ def check_adjustments(browser, url):
                 page.wait_for_function("stack=>document.querySelector('#square').inert===stack",arg=x<y)
                 assert page.locator('#viewBack').is_visible()
                 assert page.locator('#sheetHandle').text_content()=='Motion'
+        animations.select_option('System')
         page.keyboard.press('Escape')
         assert page.evaluate("document.activeElement.id")== 'viewToggle'
     page.close()
@@ -1335,65 +1332,65 @@ def check_view_dependencies(browser,url):
     panel=page.locator('#viewPanel')
     panel.evaluate("p=>p.querySelectorAll('details').forEach(d=>d.open=true)")
     field=lambda key: page.locator('#view-'+key)
-    def disabled(*keys):
+    def hidden(*keys):
         for key in keys:
-            reason = field(key).get_attribute('aria-description')
-            assert field(key).is_disabled() and reason,key
-            assert field(key).evaluate('''(el, reason) => [...el.closest('details').querySelectorAll('.requirement')]
-              .some(n=>n.textContent===reason && n.getBoundingClientRect().height>0)''',reason), key
+            assert field(key).is_hidden() and field(key).is_disabled(),key
     def motion(on):
         page.wait_for_function("on=>document.querySelector('#view-speed').disabled!==on",arg=on)
-        for name in ['speed','inertia','propagation','eversion']:
-            assert field(name).is_enabled()==on,name
+        for name in ['speed','propagation']:
+            assert field(name).is_enabled()==on and field(name).is_visible()==on,name
     motion(False)
     assert field('transitions').locator(':checked').text_content()=='System · Off'
     field('transitions').select_option('On')
     motion(True)
     field('speed').press('ArrowLeft')
     assert field('speed').get_attribute('aria-valuetext')=='0.75×'
-    field('inertia').check()
+    field('propagation').uncheck()
     field('transitions').select_option('System')
     motion(False)
     set_motion(page,reduced=False)
     motion(True)
-    assert field('inertia').is_checked() and field('speed').input_value()=='0.75'
+    assert not field('propagation').is_checked() and field('speed').input_value()=='0.75'
     field('transitions').select_option('Off')
     set_motion(page,reduced=True)
     set_motion(page,reduced=False)
     motion(False)
     field('transitions').select_option('System')
     motion(True)
-    disabled('light','invertLighting')
+    field('speed').focus()
+    set_motion(page,reduced=True)
+    motion(False)
+    assert field('transitions').evaluate("el=>document.activeElement===el")
+    set_motion(page,reduced=False)
+    motion(True)
+    hidden('light')
     field('shading').press('ArrowRight')
-    field('light').select_option('Ambient')
-    disabled('shading','invertLighting')
     field('light').select_option('Below')
-    assert field('shading').is_enabled() and field('shading').input_value()=='1'
     field('faceOpacity').press('Home')
-    disabled('shading','light','backfaces','invertMaterial','invertLighting')
+    hidden('shading','light')
     page.locator('[data-reset=faceOpacity]').tap()
-    assert field('light').input_value()=='Below' and field('invertLighting').is_enabled()
+    assert field('shading').input_value()=='1' and field('light').input_value()=='Below'
+    page.locator('[data-reset=shading]').tap()
+    hidden('light')
+    field('shading').press('ArrowRight')
+    assert field('light').is_visible() and field('light').input_value()=='Below'
     field('labels').select_option('None')
-    disabled('offset','labelSize','rearOpacity')
+    hidden('labelSize','rearOpacity')
     field('labels').select_option('Selected')
-    disabled('rearOpacity')
-    assert field('labelSize').is_enabled()
+    hidden('rearOpacity')
+    assert field('labelSize').is_visible()
+    field('hiddenOpacity').press('ArrowRight')
     field('hiddenEdges').select_option('Hidden')
-    disabled('hiddenOpacity')
+    hidden('hiddenOpacity')
+    field('hiddenEdges').select_option('Dashed')
+    assert field('hiddenOpacity').get_attribute('aria-valuetext')=='66%'
     assert field('compass').locator(':checked').text_content()=='Auto · Short'
     field('compass').select_option('Full')
     assert 'Contravariant' in page.locator('#gizmo').text_content()
     field('compass').select_option('Hidden')
-    disabled('compassSize')
+    hidden('compassSize')
     page.locator('[data-reset=compass]').tap()
-    assert field('compassSize').is_enabled()
-    # Restoring a modification while its input is disabled must not
-    # change the setting that made it unavailable.
-    field('light').select_option('Ambient')
-    page.locator('[data-reset=shading]').tap()
-    assert field('shading').input_value()=='0' and field('light').input_value()=='Ambient'
-    field('light').select_option('Camera')
-    assert field('shading').is_enabled()
+    assert field('compassSize').is_visible()
     page.locator('#viewRestore').click()
     assert panel.locator('.modified').count()==0
     page.locator('#viewClose').click()
@@ -1432,21 +1429,25 @@ def check_setting_samples(browser, url):
         def active():
             return page.evaluate("""()=>[...document.querySelectorAll('#vertices button')]
               .filter(e=>!e.hidden && +getComputedStyle(e).opacity>.2).map(e=>e.dataset.layer)""")
-        group('Sum codomain')
+        group('Faces')
         before = state()
         preview=page.locator('#previewSum')
         preview.tap()
         assert preview.get_attribute('aria-pressed')=='true' and set(active())=={'Sum'}
         assert state()==before and page.evaluate("localStorage.getItem('functorium.view.v1')") is None
-        page.locator('#view-background').select_option('Invert')
-        assert page.locator('#space.bright').count() and state()==before
+        assert page.locator('#space.bright').count()==0 and state()==before
+        original=page.locator('#view-shading').input_value()
+        page.locator('#view-shading').press('ArrowRight')
+        assert page.locator('#view-light').is_visible() and set(active())=={'Sum'}
+        page.locator('[data-reset=shading]').tap()
+        assert page.locator('#view-shading').input_value()==original and state()==before
         preview.press('Enter')
         assert set(active())=={'Product'} and state()==before
         preview.tap()
         if w<1000:
             page.locator('#viewBack').tap()
         else:
-            group('Sum codomain')
+            group('Faces')
             # Desktop disclosures close before the queued toggle ends the preview.
             page.locator('#previewSum[aria-pressed=false]').wait_for(state='attached')
         assert set(active())=={'Product'} and state()==before
@@ -1487,6 +1488,7 @@ def check_setting_samples(browser, url):
             trace.tap()
             page.locator('#viewClose').tap()
         assert set(active())=={'Product'} and state()==before and page.locator('.lights g').count()==0
+        assert page.evaluate("localStorage.getItem('functorium.view.v1')") is None
         page.close()
     print('Sum preview, trace and eversion preserve route, history, selection and camera')
 
@@ -1513,6 +1515,7 @@ def check_overrides(browser, url):
         return page.evaluate("JSON.parse(localStorage.getItem('functorium.view.v1'))?.settings ?? {}")
     assert output('faceOpacity')=='18%' and output('inner')=='46%'
     assert page.locator('#viewGroups .modified').count()==3
+    page.locator('#viewGroups summary').and_(page.get_by_text('Faces',exact=True)).tap()
     reset('faceOpacity').press('Enter')
     assert output('faceOpacity')=='Auto · 12%' and saved()==dict(thickness=2.5,inner=46)
     assert page.evaluate("document.activeElement.id")=='view-faceOpacity'
@@ -1537,6 +1540,7 @@ def check_overrides(browser, url):
     exported=page.evaluate('JSON.parse(window.copied)')
     assert exported['version']==1 and exported['settings']['inner']==val
     assert 'faceOpacity' not in exported['settings'] and 'pose' not in exported['settings']
+    assert not {'inertia','eversion','background','vertexStyle','offset'} & exported['settings'].keys()
     page.locator('#viewRestore').click()
     assert saved()=={} and output('inner')=='Auto · 46%'
     page.locator('#viewPaste').click()
@@ -1564,6 +1568,11 @@ def check_desktop_editor(browser, url):
         return el.evaluate('e=>e.scrollTop')
     def groups():
         return panel.locator('details').evaluate_all('els=>els.map(e=>e.open)')
+    def captions():
+        return panel.locator('details:not([hidden])').evaluate_all('''groups=>groups.map(g=>[
+          g.querySelector('summary').textContent,
+          ...[...g.querySelectorAll('div:not([hidden]) label')].map(l=>l.textContent)
+        ])''')
     page.locator('#study summary').first.press('Enter')
     inspector.evaluate('e=>e.scrollTop=64')
     initial=scroll(inspector)
@@ -1577,6 +1586,7 @@ def check_desktop_editor(browser, url):
     offset=scroll(panel)
     assert offset>0
     opened=groups()
+    desktop=captions()
     page.locator('#viewClose').tap()
     assert scroll(inspector)==initial and page.locator('#study details').first.evaluate('d=>d.open')
     trigger.press('Enter')
@@ -1597,6 +1607,7 @@ def check_desktop_editor(browser, url):
         page.set_viewport_size(dict(width=width,height=height))
         page.evaluate("new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))")
         assert panel.is_visible() and page.locator('#view-faceOpacity').is_visible()
+        assert captions()==desktop, (width,height,captions())
         assert page.locator('#view-faceOpacity').input_value()==val
     assert groups()==opened and framing()==changed
     page.keyboard.press('Escape')
@@ -1642,7 +1653,8 @@ def check_settings_camera(browser,url):
         slider.press('ArrowRight')
         panel.evaluate('p=>p.scrollTop=p.scrollHeight')
         before = state()
-        assert not before['hidden'] and before['scroll']>0 and before['opacity']==1 and before['expanded']=='true', before
+        assert not before['hidden'] and before['opacity']==1 and before['expanded']=='true', before
+        assert abs(before['scroll']-panel.evaluate('p=>p.scrollHeight-p.clientHeight'))<=1
         r = drawing.bounding_box()
         empty = (r['x']+16,r['y']+64)
         for target in [None,'.spaceToolbar','#vertices .chosen','#skeleton circle.selected','#geometry .hit[tabindex="0"]',

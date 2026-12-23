@@ -97,7 +97,6 @@
   fill:color-mix(in srgb,var(--preview-ink) calc(100% * var(--feedback,0)),var(--rest));
   stroke:transparent;stroke-width:18px;paint-order:stroke fill;cursor:pointer;
 }
-#skeleton circle.cutout {pointer-events:none;fill:var(--canvas)}
 #space #drawing {--preview-ink:color-mix(in srgb,var(--text) 48%,var(--accent))}
 #skeleton circle:is(.selected,.counterpart,.paired) {fill:var(--accent)}
 #drawing.everting #skeleton circle.selected {fill:color-mix(in srgb,var(--accent) calc(100% * var(--fade)),var(--text))}
@@ -169,7 +168,6 @@
   white-space:pre;line-height:1.04;text-align:center
 }
 #gizmo[data-mode=Hidden] {display:none}
-#viewGroups div:has(:disabled) :is(label,output) {opacity:.55}
 #gizmo[data-mode="Lines only"] button:not(:focus-visible) span:last-child {opacity:0;pointer-events:none}
 #gizmo i,#gizmo button {position:absolute;top:50%;left:50%}
 #gizmo i {height:1px;width:1px;margin-top:-.5px;transform-origin:left center;background:var(--compass)}
@@ -541,7 +539,11 @@
 }
 #sheet.index #viewGroups summary:focus-visible {outline-offset:-1px}
 #viewPanel {container:view / inline-size}
-@container view (width < 24em) {
+@media(max-height:600px) {
+  #sheet.index #viewGroups summary {min-height:42px}
+  #sheet.index #viewPanel {padding-bottom:4px}
+}
+@container view (width < 19em) {
   #sheet.index #viewGroups {grid-template-columns:minmax(0,1fr)}
 }
 .compact #viewGroups details>div {min-height:40px}
@@ -581,8 +583,7 @@
   .choice button[aria-pressed=false]:first-child {margin-left:-2px}
   .choice button[aria-pressed=false]:last-child {margin-right:-2px}
 }
-/* Canvas contrast follows the local background, including mid-turn.
-   Settings and the inspector inherit the application theme. */
+/* The canvas and the inspector share the application theme. */
 #space :is(#drawing,#gizmo,.cameraTools,.spaceToolbar .segment) {
   --text:#f0f0f0;--mid:#c5c5c5;--muted:#a1a1a1;--bg:#111112;
   --accent:var(--ink);--tint:color-mix(in srgb,var(--accent) 13%,transparent);
@@ -591,12 +592,6 @@
 #space.bright :is(#drawing,#gizmo,.cameraTools,.spaceToolbar .segment) {
   --text:#1c1c1c;--mid:#434343;--muted:#686868;--bg:#fff;
   --panel:#fafafa;--surface:#f1f1f1;--border:#d9d9d9;--hover:#e8e8e8;
-}
-#space.turning :is(#drawing,#gizmo,.cameraTools) {
-  --text:white;--mid:white;--muted:white;
-}
-#space.turning.bright :is(#drawing,#gizmo,.cameraTools) {
-  --text:black;--mid:black;--muted:black;
 }
 .cameraTools {display:flex;flex:none;margin-left:auto;align-items:center;gap:2px}
 #viewToggle,#viewClose {width:34px;height:34px;color:var(--muted);border-radius:5px}
@@ -640,7 +635,6 @@
   border:1px solid var(--subtle);border-radius:5px;white-space:normal
 }
 #viewGroups .samples button:is([aria-pressed=true],.playing) {color:var(--accent);border-color:currentColor}
-#viewGroups .requirement:not(:empty) {display:block;color:var(--muted);line-height:1.35;padding-bottom:6px}
 #viewGroups .modified summary {position:relative}
 #viewGroups .modified summary::after {
   content:"";width:5px;height:5px;border-radius:50%;background:var(--accent);
@@ -663,7 +657,6 @@
 }
 #viewGroups label {flex:1;color:var(--mid);cursor:pointer}
 #viewGroups input {margin:0;cursor:pointer}
-#viewGroups :is(input,select):disabled {cursor:default}
 #viewGroups label {overflow-wrap:anywhere}
 #viewGroups input[type=color] {width:36px;height:24px;border:1px solid var(--border);background:none;border-radius:4px}
 #viewGroups input[type=checkbox] {width:17px;height:17px}

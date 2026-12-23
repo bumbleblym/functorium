@@ -126,15 +126,12 @@ const lights = {
   Above: [-0.36, 0.8, 0.48],
   Below: [-0.36, -0.8, 0.48],
   Camera: [0, 0, 1],
-  Ambient: [0, 0, 0],
 }
-// Base albedo and signed diffuse contribution are independent. Neither
-// references the viewport background, which can invert separately.
+// The Sum layer reverses the face tone. Shading is optional and the
+// unshaded faces share one fill at any camera angle.
 export function tone(normal, prefs, sum, light) {
-  const material = prefs.invertMaterial ? 1 - 2 * sum : 1
-  const lighting = prefs.invertLighting ? 1 - 2 * sum : 1
   const diffuse = dot(normal, lights[prefs.light])
-  const value = 0.5 + (light ? -1 : 1) * (0.2 * material - (prefs.shading / 100) * diffuse * lighting)
+  const value = 0.5 + (light ? -1 : 1) * (1 - 2 * sum) * (0.2 - prefs.shading * diffuse / 100)
   return Math.min(1, Math.max(0, value))
 }
 // With dense surfaces, reserve the far end of the tonal scale for
@@ -156,7 +153,7 @@ export function paintFaces(polygons, faces, prefs, sum, nested, light, changed =
     const { points, visible, normal, layer } = face
     const el = polygons[i],
       [p] = points
-    const show = (visible || prefs.backfaces) && p.opacity
+    const show = visible && p.opacity
     const newlyVisible = show && el.style.display === 'none'
     el.style.display = show ? '' : 'none'
     if (!show) return

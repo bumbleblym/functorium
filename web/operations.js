@@ -14,6 +14,7 @@ import {
   vertices,
   projectSpace,
   viewportRadius,
+  labelGap,
   defaultInnerScale,
   createEversion,
   labelFade,
@@ -235,9 +236,7 @@ export function setupOperations(update, icon, highlight, openModal) {
     dot.setAttribute('aria-hidden', 'true')
     const button = document.createElement('button')
     $('vertices').append(button)
-    const cutout = element('circle')
-    cutout.setAttribute('class', 'cutout')
-    return { key, dot, button, cutout }
+    return { key, dot, button }
   })
 
   // Dot strokes and label padding can overlap on the inner cube. Use the
@@ -331,7 +330,7 @@ export function setupOperations(update, icon, highlight, openModal) {
     () => frames.cameraMoving,
   )
   const lights = makeLights(svg, nodes)
-  for (const { dot, cutout } of slots) surface().append(dot, cutout)
+  for (const { dot } of slots) surface().append(dot)
   let route,
     waveTime = 0,
     categoricalShare = 0
@@ -553,11 +552,11 @@ export function setupOperations(update, icon, highlight, openModal) {
   }
   function measureInner() {
     setInnerDefault(defaultInnerScale({
-      ...viewport, gap: prefs.offset, perspective: prefs.perspective, vertexRadius: prefs.radius,
+      ...viewport, perspective: prefs.perspective, vertexRadius: prefs.radius,
     }))
   }
   function markerStyle(name, amount) {
-    const { dot, button, cutout, prominent, p, hollow, opacity } = name
+    const { dot, button, prominent, p, opacity } = name
     if (dot.feedback !== amount) {
       dot.feedback = amount
       dot.style.setProperty('--feedback', amount)
@@ -567,41 +566,35 @@ export function setupOperations(update, icon, highlight, openModal) {
     // Preserve the existing pick discs, independent of visual depth
     // and hover. The transparent stroke extends half its width outward.
     const hit = 9 + prefs.radius * (prominent ? 17 / 12 : 1)
-    if (dot.radius !== radius || dot.hollow !== hollow || dot.hit !== hit) {
+    if (dot.radius !== radius || dot.hit !== hit) {
       dot.radius = radius
-      dot.hollow = hollow
       dot.hit = hit
       dot.setAttribute('r', radius)
       dot.style.strokeWidth = 2 * (hit - radius) + 'px'
-      cutout.setAttribute('r', hollow ? Math.max(0.5, radius - 1.25) : 0)
     }
     const alpha = opacity + amount * (p.exposed * p.opacity - opacity)
     name.marker.radius = radius
     name.marker.ink = alpha
-    if (dot.ink !== alpha || (hollow && cutout.ink !== alpha)) {
+    if (dot.ink !== alpha) {
       dot.ink = alpha
       dot.style.opacity = alpha
-      if (hollow) cutout.ink = cutout.style.opacity = alpha
     }
   }
 
   let previousBackdrop
   function backdrop() {
     const light = document.documentElement.classList.contains('light')
-    const brightness = canvasBrightness(prefs.background, light, sumShare)
-    const key = [light, brightness, prefs.accent, prefs.rearOpacity, prefs.background]
+    const brightness = canvasBrightness(light, sumShare)
+    const key = [light, brightness, prefs.accent, prefs.rearOpacity]
     if (previousBackdrop && key.every((v, i) => v === previousBackdrop.key[i])) return previousBackdrop
     const canvas = 'color-mix(in srgb,white ' + brightness * 100 + '%,#111112)'
     space.style.backgroundColor = canvas
     $('vertices').style.setProperty('--canvas', canvas)
     $('gizmo').style.setProperty('--canvas', canvas)
-    space.classList.toggle('bright', brightness > 0.42)
-    space.classList.toggle('turning', brightness > 0.22 && brightness < 0.76)
+    space.classList.toggle('bright', light)
     const ink = accentOn(prefs.accent, brightness)
     if (ink !== previousBackdrop?.ink) space.style.setProperty('--ink', ink)
-    const rear = prefs.rearOpacity / 100
-    const boost = prefs.background === 'Invert' ? smoothstep(0, 0.5, Math.min(sumShare, 1 - sumShare)) : 0
-    return (previousBackdrop = { key, ink, light, canvas, rearInk: rear + boost * Math.max(0, 0.85 - rear) })
+    return (previousBackdrop = { key, ink, light, canvas, rearInk: prefs.rearOpacity / 100 })
   }
   function paint() {
     if (!viewport || !point) return
@@ -620,10 +613,8 @@ export function setupOperations(update, icon, highlight, openModal) {
     const backdropState = backdrop()
     const options = {
       perspective: prefs.perspective,
-      strength: prefs.eversion / 100,
       nested,
       innerRatio: prefs.inner / 100,
-      gap: prefs.offset,
       vertexRadius: prefs.radius,
     }
     const active =
@@ -675,7 +666,7 @@ export function setupOperations(update, icon, highlight, openModal) {
       // edge endpoints and uninterrupted hit paths remain stationary.
       cache.blend = categoricalShare
       cache.markers = markerFrame(cache.projected, system, categoricalShare)
-      placeNames(cache.projected, cache.markers, system, categoricalShare, prefs.offset, h, w, viewport.corners)
+      placeNames(cache.projected, cache.markers, system, categoricalShare, labelGap, h, w, viewport.corners)
       cache.order = depthBands(cache.markers, nested === 1)
     }
     const { radius, projected, markers, solid, order } = cache
@@ -711,11 +702,11 @@ export function setupOperations(update, icon, highlight, openModal) {
     }
     for (const p of markers.values()) {
       const { op, px, py, depth, opacity, scale } = p
-      const { button, dot, cutout } = marks.get(op)
+      const { button, dot } = marks.get(op)
       if (!opacity) {
         dot.style.pointerEvents = 'none'
-        dot.ink = cutout.ink = 0
-        dot.style.opacity = cutout.style.opacity = 0
+        dot.ink = 0
+        dot.style.opacity = 0
         dot.style.setProperty('--present', 0)
         dot.classList.remove('selected', 'counterpart')
         button.classList.remove('chosen', 'counterpart')
@@ -732,7 +723,7 @@ export function setupOperations(update, icon, highlight, openModal) {
         (prefs.labels === 'Front' && solid.front.has(op)) ||
         (prefs.labels === 'Selected' && (selected || counterpart))
       const name = {
-        button, dot, cutout, p, z, prominent: selected || counterpart, named, clarity: 1,
+        button, dot, p, z, prominent: selected || counterpart, named, clarity: 1,
         x: x - w / 2, y: y - h / 2, width: p.width, height: p.height, depth,
         marker: { x: px - w / 2, y: py - h / 2, width: 0, height: 0 },
       }
@@ -767,12 +758,6 @@ export function setupOperations(update, icon, highlight, openModal) {
         dot.style.setProperty('--depth', depth / scale)
       }
       if (selected) dot.style.setProperty('--fade', fade)
-      name.hollow = prefs.vertexStyle === 'Hollow' ||
-        (prefs.vertexStyle === 'By codomain' && op.codomain.tensor === 'Sum')
-      if (name.hollow && (changed || !dot.hollow)) {
-        cutout.setAttribute('cx', px)
-        cutout.setAttribute('cy', py)
-      }
       dot.classList.toggle('selected', selected)
     }
     ordered.sort((a, b) => b.depth - a.depth)
@@ -833,7 +818,7 @@ export function setupOperations(update, icon, highlight, openModal) {
       if (box) paintLabel(label, box)
     pickable.length = 0
     for (const name of names.values()) {
-      const { p, dot, cutout, prominent } = name
+      const { p, dot, prominent } = name
       paintLabel(name.button, name)
       const emphasis = projected.get(p.op).emphasis
       // Both layers share the same depth range for text. Only actual
@@ -847,7 +832,6 @@ export function setupOperations(update, icon, highlight, openModal) {
       if (target) pickable.push(p)
       dot.style.pointerEvents = target ? 'all' : 'none'
       name.opacity = alpha
-      if (name.hollow) cutout.style.fill = canvas
     }
     let hitsChanged = changed
     wires.forEach(({ a, b, axis }, i) => {
@@ -887,7 +871,7 @@ export function setupOperations(update, icon, highlight, openModal) {
     for (const button of [eversion, trace]) {
       const playing = button === sample
       button.classList.toggle('playing', playing)
-      button.textContent = (playing ? 'Stop ' : 'Replay ') + (button === trace ? 'selection' : 'eversion')
+      button.textContent = (playing ? 'Stop ' : 'Replay ') + (button === trace ? 'trace' : 'turn')
     }
   }
   function endSample() {
@@ -1052,7 +1036,7 @@ export function setupOperations(update, icon, highlight, openModal) {
       <h3>Interaction</h3>
       <dl>
         <dt>Compare</dt><dd>Click a line or Tab to it and press Enter or Space.</dd>
-        <dt>View settings</dt><dd>Use the sliders beside Reset to adjust rendering. The background, material and lighting options for Sum affect only the diagram.</dd>
+        <dt>View settings</dt><dd>Adjust legibility and motion. Increase fade to make an element fainter. Nested cubes adds controls for the inner cube and its connections.</dd>
         <dt>Nested cubes</dt><dd>Tap the codomain tensor to switch layers. Hold either option to see both. Select a connecting edge to compare them.</dd>
         <dt>Single cube</dt><dd>Switch the codomain tensor to turn the cube inside out.</dd>
         <dt>Coordinates</dt><dd>Drag the first row vertically, tap a neighbouring face, scroll or use ↑ and ↓.</dd>
