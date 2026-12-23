@@ -165,6 +165,12 @@ export function renderStudy(op, highlight, icon) {
         '<h4>Further reading</h4>' +
         refs(['AFormulationOfTheSimpleTheoryOfTypes']) +
         '<p>On pp. 56–57, Church writes <code>(αβ)</code> for <code>β → α</code>. Either side of the arrow can itself be a function type.</p>' +
+        refs(['TheSystemFOfVariableTypesFifteenYearsLater']) +
+        '<p>Definition 3.1 introduces universal types in System F. The polymorphic identity function has type <code>∀a. a → a</code>.</p>' +
+        refs(['TowardsATheoryOfTypeStructure']) +
+        '<p>On p. 410, Reynolds applies the polymorphic identity to a function type. The resulting identity takes a function and returns it unchanged.</p>' +
+        refs(['TheLambdaCalculus']) +
+        '<p>Definition 2.1.11 explains α-conversion. In <code>∀a. a → b</code>, renaming <code>a</code> to <code>b</code> would capture the free <code>b</code>.</p>' +
         refs(['UsingTypesAsSearchKeysInFunctionLibraries']) +
         '<p>Section 4.1 shows how to give <code>(a, b) → c</code> and <code>a → b → c</code> the same search key.</p>' +
         refs(['ProvableIsomorphismsOfTypes']) +

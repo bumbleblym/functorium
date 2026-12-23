@@ -1928,6 +1928,11 @@ def check_disclosures(browser,url):
                  'https://www.staff.city.ac.uk/~ross/papers/Applicative.pdf#page=10')
         further_reading = [
             ('A formulation of the simple theory of types','Alonzo Church','https://doi.org/10.2307/2266170'),
+            ('The system F of variable types, fifteen years later','Jean-Yves Girard (1986)',
+             'https://doi.org/10.1016/0304-3975(86)90044-7'),
+            ('Towards a theory of type structure','John C. Reynolds (1974)','https://doi.org/10.1007/3-540-06859-7_148'),
+            ('The Lambda Calculus: Its Syntax and Semantics','H. P. Barendregt (1984)',
+             'https://shop.elsevier.com/books/the-lambda-calculus/barendregt/978-0-444-87508-2'),
             ('Using types as search keys in function libraries','Mikael Rittri','https://doi.org/10.1017/S095679680000006X'),
             ('Provable isomorphisms of types','Kim B. Bruce, Roberto Di Cosmo & Giuseppe Longo',
              'https://doi.org/10.1017/S0960129500001444'),

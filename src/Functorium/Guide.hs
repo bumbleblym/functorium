@@ -19,6 +19,9 @@ data Reference
   = Haddock M.ClassId
   | ApplicativeProgrammingWithEffects
   | AFormulationOfTheSimpleTheoryOfTypes
+  | TheSystemFOfVariableTypesFifteenYearsLater
+  | TowardsATheoryOfTypeStructure
+  | TheLambdaCalculus
   | UsingTypesAsSearchKeysInFunctionLibraries
   | ProvableIsomorphismsOfTypes
   | ASystemOfConstructorClasses
@@ -35,6 +38,7 @@ references :: [Reference]
 references =
   [ Monoidal, OplaxArticle, Natural, Cartesian, Retract
   , ApplicativeProgrammingWithEffects, AFormulationOfTheSimpleTheoryOfTypes
+  , TheSystemFOfVariableTypesFifteenYearsLater, TowardsATheoryOfTypeStructure, TheLambdaCalculus
   , UsingTypesAsSearchKeysInFunctionLibraries, ProvableIsomorphismsOfTypes
   , ASystemOfConstructorClasses, PolarizedHigherOrderSubtyping, PolarizedSubtypingForSizedTypes
   ] ++
@@ -46,6 +50,14 @@ instance ToJSON Reference where
   toJSON ApplicativeProgrammingWithEffects = object ["paper" .= M.Form M.Monoidal]
   toJSON AFormulationOfTheSimpleTheoryOfTypes =
     paper "A formulation of the simple theory of types" "Alonzo Church (1940)" "10.2307/2266170"
+  toJSON TheSystemFOfVariableTypesFifteenYearsLater =
+    paper "The system F of variable types, fifteen years later" "Jean-Yves Girard (1986)"
+          "10.1016/0304-3975(86)90044-7"
+  toJSON TowardsATheoryOfTypeStructure =
+    paper "Towards a theory of type structure" "John C. Reynolds (1974)" "10.1007/3-540-06859-7_148"
+  toJSON TheLambdaCalculus =
+    publication "The Lambda Calculus: Its Syntax and Semantics" "H. P. Barendregt (1984)"
+                "https://shop.elsevier.com/books/the-lambda-calculus/barendregt/978-0-444-87508-2"
   toJSON UsingTypesAsSearchKeysInFunctionLibraries =
     paper "Using types as search keys in function libraries" "Mikael Rittri (1991)" "10.1017/S095679680000006X"
   toJSON ProvableIsomorphismsOfTypes =
