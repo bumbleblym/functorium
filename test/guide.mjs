@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import guide from '../dist/guide.json' with { type: 'json' }
 import { entries } from '../dist/data.js'
-import { vertices } from '../dist/space.js'
+import { interactions, vertices } from '../dist/space.js'
 
 assert.equal(Object.keys(guide.studies).length, 16)
 for (const ref of Object.values(guide.references)) {
@@ -9,6 +9,7 @@ for (const ref of Object.values(guide.references)) {
   assert(url.startsWith('https://'))
   if (ref.class) assert.match(url, /-\d+\.\d+.*\/docs\/.*#t:/)
 }
+const cited = new Set(['Retract', ...interactions.flatMap((i) => i.refs)])
 for (const op of vertices) {
   const study = guide.studies[op.className]
   assert(study.interpretation && study.construction && study.boundary)
@@ -31,8 +32,17 @@ for (const op of vertices) {
       assert.equal(guide.references[id].class, id)
     }
   }
-  assert.equal(new Set(study.refs).size, study.refs.length)
+  const base = op.variance === 'Covariant' ? 'Functor' : 'Contravariant'
+  const expected = new Set([
+    base, ...study.operationClasses, ...study.extensions,
+    ...[...laws, ...study.conversions].flatMap((item) => item.refs),
+  ])
+  assert.deepEqual(new Set(study.refs), expected, op.className)
+  assert.equal(study.refs.length, expected.size)
+  assert.equal(study.refs.includes('ApplicativeProgrammingWithEffects'), op.className === 'Apply')
+  for (const id of expected) cited.add(id)
 }
+assert.deepEqual(new Set(Object.keys(guide.references)), cited, 'Only cited works belong in the explorer')
 const { Apply, Alt, Divise, Unapply, Unalt, SumUnalt } = guide.studies
 assert(Apply.operationClasses.includes('Zip') && Apply.operationClasses.includes('Key.Zip'))
 assert(!Apply.operationClasses.includes('Repeat') && Apply.extensions.includes('Repeat'))

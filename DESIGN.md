@@ -21,7 +21,7 @@ Record changes to responsibilities and invariants in Architecture.
 
 ### Space and legibility
 
-- Cite sources where readers encounter a claim. Distinguish supporting evidence from further reading and explain what to look for.
+- Cite sources beside the claims they support. Keep reading lists specific to the subject in view.
 - Keep navigation, appearance and keyboard focus predictable when changing subjects. Reuse the same inspector rhythm for a name, a short interpretation and progressively disclosed detail.
 - Align related elements to shared reference points. Centre an icon and its caption as one unit.
 - Preserve visual centres through changes in size, state or depth. Keep the user's framing when opening details or filtering a view.

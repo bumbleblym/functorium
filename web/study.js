@@ -24,13 +24,18 @@ export function refs(ids) {
           esc(r.url ?? entry.url) +
           '">' +
           esc(name) +
-          '&nbsp;<span aria-hidden="true">↗</span></a>'
+          '&nbsp;<span aria-hidden="true">↗&#xfe0e;</span></a>'
         )
       })
       .join('') +
     '</div>'
   )
 }
+// Haddock links accompany the classes they document.
+export const classSources = (study) => study.refs.filter((id) => guide.references[id].class)
+export const references = (ids) =>
+  section('References', refs(ids.filter((id) => !guide.references[id].class)))
+export const lawsFor = (op) => guide.conditions[op.direction]
 export const snippet = (key, highlight) => '<pre>' + highlight(guide.snippets[key]) + '</pre>'
 
 function diagram(law) {
@@ -50,7 +55,7 @@ function diagram(law) {
 function classes(ids, highlight) {
   if (!ids.length) return ''
   const links = ids.map((id) =>
-    `<button data-go="${id}" aria-label="Open ${id} in the class graph">${esc(id)}<span aria-hidden="true">↗</span></button>`,
+    `<button data-go="${id}" aria-label="Open ${id} in the class graph">${esc(id)}<span aria-hidden="true">↗&#xfe0e;</span></button>`,
   )
   const definitions = ids
     .map((id) => {
@@ -89,7 +94,7 @@ function signature(title, codeId, copyId, value, body, highlight, icon) {
 
 export function renderStudy(op, highlight, icon) {
   const s = studyFor(op)
-  const [natural, associative, left, right] = guide.conditions[op.direction]
+  const [natural, associative, left, right] = lawsFor(op)
   const base = op.variance === 'Covariant' ? 'Functor' : 'Contravariant'
   const code = s.canonicalCode ? snippet(s.canonicalCode, highlight) : ''
   const trivial = op.direction === 'Lax' ? op.codomain.tensor === 'Sum' : op.codomain.tensor === 'Product'
@@ -163,32 +168,6 @@ export function renderStudy(op, highlight, icon) {
       '<p>Compiled Haskell with RankNTypes. Each correspondence has a proof sketch below. Tests cover representative values and do not constitute a formal proof.</p>' +
         alternatives,
     ) +
-    section(
-      'References',
-      refs(s.refs) +
-        '<h4>Further reading</h4>' +
-        refs(['AFormulationOfTheSimpleTheoryOfTypes']) +
-        '<p>On pp. 56–57, Church writes <code>(αβ)</code> for <code>β → α</code>. Either side of the arrow can itself be a function type.</p>' +
-        refs(['TheSystemFOfVariableTypesFifteenYearsLater']) +
-        '<p>Definition 3.1 introduces universal types in System F. The polymorphic identity function has type <code>∀a. a → a</code>.</p>' +
-        refs(['TowardsATheoryOfTypeStructure']) +
-        '<p>On p. 410, Reynolds applies the polymorphic identity to a function type. The resulting identity takes a function and returns it unchanged.</p>' +
-        refs(['TheLambdaCalculus']) +
-        '<p>Definition 2.1.11 explains α-conversion. In <code>∀a. a → b</code>, renaming <code>a</code> to <code>b</code> would capture the free <code>b</code>.</p>' +
-        refs(['UsingTypesAsSearchKeysInFunctionLibraries']) +
-        '<p>Section 4.1 shows how to give <code>(a, b) → c</code> and <code>a → b → c</code> the same search key.</p>' +
-        refs(['ProvableIsomorphismsOfTypes']) +
-        '<p>Section 2 gives inverse maps for currying, splitting a pair of results and removing the unit type.</p>' +
-        refs(['IsomorphismsOfTypes']) +
-        '<p>Chapter 5 studies isomorphisms of polymorphic types. Pairing with <code>()</code> and projecting back work for every <code>a</code>, so <code>∀a. (a, ()) → a</code> and <code>∀a. a → a</code> are isomorphic.</p>' +
-        refs(['ASystemOfConstructorClasses']) +
-        '<p>On pp. 6–7, Jones explains why <code>f</code> in <code>Functor f</code> has kind <code>* → *</code> and <code>f a</code> has kind <code>*</code>.</p>' +
-        refs(['PolarizedHigherOrderSubtyping']) +
-        '<p>Fix the shape of a kind and vary the polarities on its arrows. Lemma 5.12 shows that the resulting kinds form a lattice.</p>' +
-        refs(['PolarizedSubtypingForSizedTypes']) +
-        '<p>On p. 381, Abel shows why covariance is safe for a read-only list and unsafe for an array that also allows writes.</p>' +
-        refs(['TemplateMetaProgrammingForHaskell']) +
-        '<p>Section 8.1 describes reification. Functorium asks GHC for each witness’s type to check its class constraint and compare its signature with the operation or unit.</p>',
-    )
+    references(s.refs)
   )
 }

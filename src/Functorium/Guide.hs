@@ -20,17 +20,6 @@ import Functorium.Term (Tensor (..))
 data Reference
   = Haddock M.ClassId
   | ApplicativeProgrammingWithEffects
-  | AFormulationOfTheSimpleTheoryOfTypes
-  | TheSystemFOfVariableTypesFifteenYearsLater
-  | TowardsATheoryOfTypeStructure
-  | TheLambdaCalculus
-  | UsingTypesAsSearchKeysInFunctionLibraries
-  | ProvableIsomorphismsOfTypes
-  | IsomorphismsOfTypes
-  | ASystemOfConstructorClasses
-  | PolarizedHigherOrderSubtyping
-  | PolarizedSubtypingForSizedTypes
-  | TemplateMetaProgrammingForHaskell
   | Monoidal | OplaxArticle | Natural | Cartesian | Retract
   deriving (Eq, Ord, Show)
 
@@ -41,56 +30,17 @@ referenceId r = T.pack (show r)
 references :: [Reference]
 references =
   [ Monoidal, OplaxArticle, Natural, Cartesian, Retract
-  , ApplicativeProgrammingWithEffects, AFormulationOfTheSimpleTheoryOfTypes
-  , TheSystemFOfVariableTypesFifteenYearsLater, TowardsATheoryOfTypeStructure, TheLambdaCalculus
-  , UsingTypesAsSearchKeysInFunctionLibraries, ProvableIsomorphismsOfTypes, IsomorphismsOfTypes
-  , ASystemOfConstructorClasses, PolarizedHigherOrderSubtyping, PolarizedSubtypingForSizedTypes
-  , TemplateMetaProgrammingForHaskell
+  , ApplicativeProgrammingWithEffects
   ] ++ map Haddock (nub [cls | Provision cls _ _ <- provisions])
 
 instance ToJSON Reference where
   toJSON (Haddock c) = object ["class" .= c]
   toJSON ApplicativeProgrammingWithEffects = object ["paper" .= M.Form M.Monoidal]
-  toJSON AFormulationOfTheSimpleTheoryOfTypes =
-    byDOI "A formulation of the simple theory of types" "Alonzo Church (1940)" "10.2307/2266170"
-  toJSON TheSystemFOfVariableTypesFifteenYearsLater =
-    byDOI "The system F of variable types, fifteen years later" "Jean-Yves Girard (1986)"
-          "10.1016/0304-3975(86)90044-7"
-  toJSON TowardsATheoryOfTypeStructure =
-    byDOI "Towards a theory of type structure" "John C. Reynolds (1974)" "10.1007/3-540-06859-7_148"
-  toJSON TheLambdaCalculus =
-    publication "The Lambda Calculus: Its Syntax and Semantics" "H. P. Barendregt (1984)"
-                "https://shop.elsevier.com/books/the-lambda-calculus/barendregt/978-0-444-87508-2"
-  toJSON UsingTypesAsSearchKeysInFunctionLibraries =
-    byDOI "Using types as search keys in function libraries" "Mikael Rittri (1991)" "10.1017/S095679680000006X"
-  toJSON ProvableIsomorphismsOfTypes =
-    byDOI "Provable isomorphisms of types" "Kim B. Bruce, Roberto Di Cosmo & Giuseppe Longo (1992)"
-          "10.1017/S0960129500001444"
-  toJSON IsomorphismsOfTypes =
-    byDOI "Isomorphisms of Types: from λ-calculus to information retrieval and language design"
-          "Roberto Di Cosmo (1995)" "10.1007/978-1-4612-2572-0"
-  toJSON ASystemOfConstructorClasses =
-    byDOI "A system of constructor classes: overloading and implicit higher-order polymorphism"
-          "Mark P. Jones (1995)" "10.1017/S0956796800001210"
-  toJSON PolarizedHigherOrderSubtyping =
-    publication "Polarized Higher-Order Subtyping" "Martin Steffen (1998)"
-                "https://martinsteffen.github.io/assets/download/theses/diss/diss.pdf#page=80"
-  toJSON PolarizedSubtypingForSizedTypes =
-    byDOI "Polarized Subtyping for Sized Types" "Andreas Abel (2006)" "10.1007/11753728_39"
-  toJSON TemplateMetaProgrammingForHaskell =
-    byDOI "Template meta-programming for Haskell" "Tim Sheard & Simon Peyton Jones (2002)"
-          "10.1145/581690.581691"
   toJSON Monoidal = article "monoidal functor"
   toJSON OplaxArticle = article "oplax monoidal functor"
   toJSON Natural = article "natural transformation"
   toJSON Cartesian = article "cartesian monoidal category"
   toJSON Retract = article "retract"
-
-byDOI :: Text -> Text -> Text -> Value
-byDOI title credit doi = publication title credit ("https://doi.org/" <> doi)
-
-publication :: Text -> Text -> Text -> Value
-publication title credit url = object ["title" .= (title <> " · " <> credit), "url" .= url]
 
 article :: Text -> Value
 article title = object ["title" .= ("nLab · " <> title),
@@ -289,7 +239,7 @@ unitInfo (Operational x v Oplax Sum) =
    "Const () is a counterexample to unconditional existence. Its unit object image is inhabited.")
 
 study :: Operation -> Study
-study op = Study intent example limit binaryClasses unitNote' unitLimit classes code refs (alternatives op)
+study op = Study intent example limit binaryClasses unitNote' unitLimit classes code refs forms
   where
     coords@(Operational _ v z _) = toOperational op
     (intent,example,limit) = binary coords
@@ -298,8 +248,11 @@ study op = Study intent example limit binaryClasses unitNote' unitLimit classes 
     classes = providers (unitTerm op)
     code = if base `elem` binaryClasses then Just "canonical" else Nothing
     base = case v of Covariant -> M.Functor; Contravariant -> M.Contravariant
-    refs = [Natural,Cartesian,Monoidal,ApplicativeProgrammingWithEffects] ++ [OplaxArticle | z==Oplax] ++
-      map Haddock (nub (base : binaryClasses ++ classes))
+    forms = alternatives op
+    refs = nub $
+      concat [rs | Condition _ _ _ rs <- conditions z] ++
+      concat [rs | Correspondence _ _ _ _ rs <- forms] ++
+      map Haddock (base : binaryClasses ++ classes)
 
 guide :: Value
 guide = object

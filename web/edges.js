@@ -1,6 +1,6 @@
 import { edgeDepth } from './surfaces.js'
 import { charts, otherChart, interactions, roundTripCases, vertices, pairFor, byId } from './space.js'
-import { studyFor, esc, refs, paragraph, section, snippet } from './study.js'
+import { studyFor, lawsFor, classSources, esc, refs, references, paragraph, section, snippet } from './study.js'
 const $ = (id) => document.getElementById(id)
 const title = (pair) => pair.a.className + ' ↔ ' + pair.b.className
 const columns = (pair, render) =>
@@ -155,7 +155,7 @@ function interaction(i, highlight) {
 
 export function describe(pair, system, highlight) {
   const other = otherChart(system)
-  const docs = [pair.a, pair.b].map(studyFor)
+  const laws = [pair.a, pair.b].flatMap(lawsFor)
   const examples = interactions.filter((i) => i.members.includes(pair.a.id) && i.members.includes(pair.b.id))
   const sameDirection = pair.a.direction === pair.b.direction
   const sameVariance = pair.a.variance === pair.b.variance
@@ -203,12 +203,12 @@ export function describe(pair, system, highlight) {
             op.className +
             '</h4>' +
             [s.construction, s.boundary, s.unitNote, s.unitBoundary].map(paragraph).join('') +
-            refs(s.refs)
+            refs(classSources(s))
           )
         })
         .join(''),
     ) +
-    section('References', refs(docs.flatMap((s) => s.refs).concat(examples.flatMap((i) => i.refs)))) +
+    references([...laws, ...examples].flatMap((item) => item.refs).concat(pair.reversed ? ['Retract'] : [])) +
     '<label class="another">Compare ' +
     pair.a.className +
     ' with <select id="compareWith">' +

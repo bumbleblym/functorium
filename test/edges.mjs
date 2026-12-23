@@ -82,6 +82,10 @@ for (const pair of pairs.values()) {
     const html = describe(pair, system, (x) => x)
     assert(html.includes(pair.a.className) && html.includes(pair.b.className) && !html.includes('undefined'))
     assert.equal(html.includes('Reversed signatures'), pair.reversed)
+    const sources = html.split('<summary>References</summary>')[1].split('</details>')[0]
+    assert(!sources.includes('Haddock') && !sources.includes('Applicative.pdf'))
+    assert.equal(sources.includes('nLab · monoidal functor'), [pair.a, pair.b].some((op) => op.direction === 'Lax'))
+    assert.equal(sources.includes('nLab · oplax monoidal functor'), [pair.a, pair.b].some((op) => op.direction === 'Oplax'))
   }
 }
 assert.deepEqual(difference('f a', 'f a'), ['f a', 'f a'])

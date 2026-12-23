@@ -1931,46 +1931,27 @@ def check_disclosures(browser,url):
         assert len(positions)==3 and all(max(xs)-min(xs)<.2 for xs in zip(*positions)), (w,h,positions)
         references = page.locator('#study summary',has_text='References')
         references.press('Enter')
-        cited = ('Applicative programming with effects','Conor McBride & Ross Paterson',
-                 'https://www.staff.city.ac.uk/~ross/papers/Applicative.pdf#page=10')
-        further_reading = [
-            ('A formulation of the simple theory of types','Alonzo Church','https://doi.org/10.2307/2266170'),
-            ('The system F of variable types, fifteen years later','Jean-Yves Girard (1986)',
-             'https://doi.org/10.1016/0304-3975(86)90044-7'),
-            ('Towards a theory of type structure','John C. Reynolds (1974)','https://doi.org/10.1007/3-540-06859-7_148'),
-            ('The Lambda Calculus: Its Syntax and Semantics','H. P. Barendregt (1984)',
-             'https://shop.elsevier.com/books/the-lambda-calculus/barendregt/978-0-444-87508-2'),
-            ('Using types as search keys in function libraries','Mikael Rittri','https://doi.org/10.1017/S095679680000006X'),
-            ('Provable isomorphisms of types','Kim B. Bruce, Roberto Di Cosmo & Giuseppe Longo',
-             'https://doi.org/10.1017/S0960129500001444'),
-            ('Isomorphisms of Types: from λ-calculus to information retrieval and language design',
-             'Roberto Di Cosmo (1995)','https://doi.org/10.1007/978-1-4612-2572-0'),
-            ('A system of constructor classes: overloading and implicit higher-order polymorphism',
-             'Mark P. Jones (1995)','https://doi.org/10.1017/S0956796800001210'),
-            ('Polarized Higher-Order Subtyping','Martin Steffen (1998)',
-             'https://martinsteffen.github.io/assets/download/theses/diss/diss.pdf#page=80'),
-            ('Polarized Subtyping for Sized Types','Andreas Abel (2006)','https://doi.org/10.1007/11753728_39'),
-            ('Template meta-programming for Haskell','Tim Sheard & Simon Peyton Jones (2002)',
-             'https://doi.org/10.1145/581690.581691'),
-        ]
-        for work,_,href in further_reading:
-            assert page.locator(f'#study a[href="{href}"]').count()==1, work
-        for work,credit,href in [cited,*further_reading]:
-            paper = page.get_by_role('link',name=work)
-            assert paper.get_attribute('href')==href and credit in paper.text_content(), work
-            # A long source title can wrap. Keep its link marker with the last word.
-            assert paper.evaluate("""a=>{
-              const title=document.createRange()
-              title.selectNodeContents(a.firstChild)
-              const last=Array.from(title.getClientRects()).at(-1)
-              const marker=a.lastElementChild.getBoundingClientRect()
-              return marker.top<last.bottom && last.top<marker.bottom && a.scrollWidth<=a.clientWidth+1
-            }"""), (work,w,h)
-        assert references.evaluate("""s=>[...s.parentElement.querySelectorAll('p code')].every(code=>{
-          const text=document.createRange()
-          text.selectNodeContents(code)
-          return text.getBoundingClientRect().height <= parseFloat(getComputedStyle(code).lineHeight)+1
-        })"""), (w,h)
+        # Apply cites its laws and pairing. Provider links stay with the definitions.
+        links = references.locator('..').get_by_role('link')
+        assert links.count()==3 and not links.filter(has_text='Haddock').count(), (w,h)
+        assert references.evaluate("""s=>{
+          const style=getComputedStyle(s)
+          const focus=s.getBoundingClientRect().bottom+parseFloat(style.outlineWidth)+parseFloat(style.outlineOffset)
+          return focus <= s.parentElement.querySelector('a').getBoundingClientRect().top
+        }"""), (w,h)
+        work = 'Applicative programming with effects'
+        credit = 'Conor McBride & Ross Paterson'
+        href = 'https://www.staff.city.ac.uk/~ross/papers/Applicative.pdf#page=10'
+        paper = page.get_by_role('link',name=work)
+        assert paper.get_attribute('href')==href and credit in paper.text_content(), work
+        # A long source title can wrap. Keep its link marker with the last word.
+        assert paper.evaluate("""a=>{
+          const title=document.createRange()
+          title.selectNodeContents(a.firstChild)
+          const last=Array.from(title.getClientRects()).at(-1)
+          const marker=a.lastElementChild.getBoundingClientRect()
+          return marker.top<last.bottom && last.top<marker.bottom && a.scrollWidth<=a.clientWidth+1
+        }"""), (work,w,h)
         references.press('Space')
     def marker(summary):
         return summary.evaluate("""s=>{
@@ -2037,6 +2018,8 @@ def check_providers(browser,url):
         definitions=operation.locator('summary',has_text='Definitions and examples')
         definitions.press('Enter')
         assert operation.locator('details details h4').all_text_contents()==ids
+        sources = operation.locator('details details .studyRefs a').all_text_contents()
+        assert [label.split(' · ')[0] for label in sources]==ids
         definitions.press('Space')
         if primary!=destination:
             link=operation.locator(f'button[data-go="{destination}"]')

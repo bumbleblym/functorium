@@ -374,7 +374,9 @@
 .providers {display:flex;flex-wrap:wrap;gap:0 16px;margin-bottom:.65rem}
 .providers button {min-height:32px;gap:4px;font-family:var(--mono);white-space:normal;overflow-wrap:anywhere}
 .studyRefs {display:flex;flex-wrap:wrap;gap:6px 14px;font-size:var(--font-sm)}
+.study details>div>.studyRefs:first-child {padding-top:6px}
 .studyRefs a {text-wrap:balance}
+:is(.studyRefs a,.providers button)>span {font-family:"Apple Symbols","Segoe UI Symbol","DejaVu Sans",sans-serif}
 .studyRefs a:hover,.study button:hover {text-decoration:underline}
 .routes {display:grid;grid-template-columns:1fr 1fr;gap:8px;background:var(--code);margin:.5rem 0;padding:10px 4px}
 .routes div {display:flex;flex-direction:column;align-items:center;text-align:center;gap:6px;font:var(--font-xs)/1.45 var(--mono)}

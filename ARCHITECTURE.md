@@ -11,7 +11,9 @@ Keep layout, camera and interaction state outside this interchange boundary.
 
 Identify each work by a distinctive title-based key and credit all authors
 in publication order. Match reading notes and page numbers to the linked
-edition. Keep section links with their source.
+edition. Keep section links with their source. Derive a study’s sources
+from its providers, laws and constructions. Keep implementation background
+in [References](REFERENCES.md), outside the exported catalogue.
 
 | Document | Source and interpretation |
 | --- | --- |
