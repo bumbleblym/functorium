@@ -11,7 +11,7 @@ import Data.List (tails)
 import Data.Text (Text)
 import qualified Data.Text as T
 import Functorium.Operations
-import Functorium.Term (Signature (..))
+import Functorium.Term (Term (Fun))
 
 data Chart = OperationalChart | CategoricalChart deriving (Eq, Ord, Show)
 data Axis = X | Y | Z | W deriving (Eq, Ord, Show, Enum, Bounded)
@@ -52,7 +52,10 @@ differences chart (Pair a b) = [axis | (axis,True) <- zip [X,Y,Z,W] flags]
 -- before the arrows can be compared as natural transformations.
 reversed :: Pair -> Bool
 reversed (Pair a b) = all opposite [binarySignature,nullarySignature]
-  where opposite sig = let Signature l r = sig a in sig b == Signature r l
+  where
+    opposite sig = case sig a of
+      Fun x y -> sig b == Fun y x
+      _ -> False
 
 pairs :: [Pair]
 pairs = [p | a:rest <- tails binaryOperations, b <- rest, Just p <- [pair a b]]

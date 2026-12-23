@@ -75,10 +75,10 @@ direction :: Operation -> Direction
 direction (Operation _ (Side Id _)) = Lax
 direction (Operation _ (Side Dual _)) = Oplax
 
-direct :: Operation -> Term -> Term -> Signature
-direct op = case direction op of Lax -> Signature; Oplax -> flip Signature
+direct :: Operation -> Term -> Term -> Term
+direct op = case direction op of Lax -> Fun; Oplax -> flip Fun
 
-nullarySignature, binarySignature :: Operation -> Signature
+nullarySignature, binarySignature :: Operation -> Term
 nullarySignature op@(Operation (Side _ c) (Side _ d)) = direct op (Unit d) (F (Unit c))
 binarySignature op@(Operation (Side _ c) (Side _ d)) =
   direct op (Tensor d (F (Var A)) (F (Var B))) (F (Tensor c (Var A) (Var B)))

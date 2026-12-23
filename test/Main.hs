@@ -56,9 +56,17 @@ main = do
   let at c inner d outer = Operation (Side c inner) (Side d outer)
   let mixed = at Dual Sum Id Product
   check "unit and tensor use the same domain and codomain" $
-    nullarySignature mixed == Signature (Unit Product) (F (Unit Sum)) &&
-    binarySignature mixed == Signature (Tensor Product (F (Var A)) (F (Var B)))
-                                       (F (Tensor Sum (Var A) (Var B)))
+    nullarySignature mixed == Fun (Unit Product) (F (Unit Sum)) &&
+    binarySignature mixed == Fun (Tensor Product (F (Var A)) (F (Var B)))
+                                 (F (Tensor Sum (Var A) (Var B)))
+  let ab = Fun (Var A) (Var B)
+  check "function arguments and results associate differently" $
+    renderTerm (Fun ab (Var A)) == "(a -> b) -> a" &&
+    renderTerm (Fun (Var A) ab) == "a -> a -> b"
+  check "function types nest under applications and tensor constructors" $
+    renderTerm (F ab) == "f (a -> b)" &&
+    renderTerm (Tensor Sum ab (F ab)) == "Either (a -> b) (f (a -> b))" &&
+    renderTerm (Tensor Product ab (Unit Product)) == "(a -> b, ())"
   check "domain tensor inside, codomain outside" $
     signature mixed == "(f a, f b) -> f (Either a b)"
   check "dual codomain reverses the arrow" $
@@ -82,8 +90,9 @@ main = do
   check "each direction reverses both typed signatures" $
     and [let f = toCategorical (Operational x y Lax w)
              g = toCategorical (Operational x y Oplax w)
-             rev (Signature a b) = Signature b a
-         in rev (sig f) == sig g
+         in case (sig f, sig g) of
+              (Fun a b, Fun c d) -> a == d && b == c
+              _ -> False
         | x <- [Product,Sum], y <- [Covariant,Contravariant], w <- [Product,Sum]
         , sig <- [binarySignature,nullarySignature]]
   check "unit arrows" $

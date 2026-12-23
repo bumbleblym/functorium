@@ -16,6 +16,11 @@ Keep layout, camera and interaction state outside this interchange boundary.
 | `guide.json` | [Guide](src/Functorium/Guide.hs) links studies to sources, diagram paths and examples. The build embeds marked definitions from [Constructions](src/Functorium/Constructions.hs) so the displayed code is what Cabal compiles. |
 | `comparisons.json` | [Edges](src/Functorium/Edges.hs) enumerates differences. [Interactions](src/Functorium/Interactions.hs) attaches evidence to groups of operations independently of adjacency. |
 
+Function types are recursive terms. `Fun input output` follows Haskell
+argument order. Reversal swaps only the outer endpoints at each arity.
+The renderer preserves grouping with right-associative arrows and
+tighter type application.
+
 The [study renderer](web/study.js) uses the same source string for a
 signature and its copy action. Diagram paths express obligations. Proof
 sketches, finite tests and counterexamples carry different evidence.

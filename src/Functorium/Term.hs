@@ -2,7 +2,7 @@
 
 -- | The syntax of operation signatures, independent of any coordinate chart.
 module Functorium.Term
-  ( Tensor (..), Variable (..), Term (..), Signature (..), renderSignature
+  ( Tensor (..), Variable (..), Term (..), renderTerm, renderSignature
   ) where
 
 import Data.Text (Text)
@@ -15,20 +15,26 @@ data Term
   | F Term
   | Unit Tensor
   | Tensor Tensor Term Term
+  | Fun Term Term
   deriving (Eq, Show)
 
-data Signature = Signature Term Term deriving (Eq, Show)
+-- Haskell arrows associate to the right. Application binds more tightly.
+data Precedence = Arrow | Application | Atom deriving (Eq, Ord)
 
-renderSignature :: Signature -> Text
-renderSignature (Signature input output) = render input <> " -> " <> render output
+renderTerm :: Term -> Text
+renderTerm = render Arrow
   where
-    render (Var A) = "a"
-    render (Var B) = "b"
-    render (F x) = "f " <> arg x
-    render (Unit Product) = "()"
-    render (Unit Sum) = "Void"
-    render (Tensor Product x y) = "(" <> render x <> ", " <> render y <> ")"
-    render (Tensor Sum x y) = "Either " <> arg x <> " " <> arg y
-    arg x@(F _) = "(" <> render x <> ")"
-    arg x@(Tensor Sum _ _) = "(" <> render x <> ")"
-    arg x = render x
+    render _ (Var A) = "a"
+    render _ (Var B) = "b"
+    render p (F x) = parens (p > Application) ("f " <> render Atom x)
+    render _ (Unit Product) = "()"
+    render _ (Unit Sum) = "Void"
+    render _ (Tensor Product x y) = "(" <> render Arrow x <> ", " <> render Arrow y <> ")"
+    render p (Tensor Sum x y) = parens (p > Application) ("Either " <> render Atom x <> " " <> render Atom y)
+    render p (Fun x y) = parens (p > Arrow) (render Application x <> " -> " <> render Arrow y)
+    parens True s = "(" <> s <> ")"
+    parens False s = s
+
+-- | Render a complete operation signature using the same rules as any subterm.
+renderSignature :: Term -> Text
+renderSignature = renderTerm

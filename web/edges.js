@@ -36,14 +36,24 @@ function changes(pair, system) {
   )
 }
 
+// The first arrow outside parentheses separates the input from the result.
+// A further arrow in the result belongs to that result.
+function splitArrow(type) {
+  let depth = 0
+  for (let i = 0; i < type.length; i++) {
+    if (type[i] === '(') depth++
+    else if (type[i] === ')') depth--
+    else if (!depth && type.startsWith(' -> ', i)) return [type.slice(0, i), type.slice(i + 4)]
+  }
+}
+
 // Align lexical tokens by longest common subsequence so repeated f, a and b
 // don't turn an inserted Either into a highlight of the whole remaining type.
 export function difference(a, b) {
-  if (a.includes(' -> ') && b.includes(' -> ')) {
-    const [inputA, outputA] = a.split(' -> '),
-      [inputB, outputB] = b.split(' -> ')
-    const input = difference(inputA, inputB),
-      output = difference(outputA, outputB)
+  const left = splitArrow(a), right = splitArrow(b)
+  if (left && right) {
+    const input = difference(left[0], right[0]),
+      output = difference(left[1], right[1])
     return [0, 1].map((i) => input[i] + ' -> ' + output[i])
   }
   const tokens = (s) => s.match(/->|\w+|[^\s]/g)
