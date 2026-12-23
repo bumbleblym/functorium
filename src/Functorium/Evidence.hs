@@ -5,6 +5,7 @@ module Functorium.Evidence
   ( WitnessName (..), Provision (..), provisions, providers
   ) where
 
+import Data.List (nub)
 import Data.Text (Text)
 import qualified Functorium.Identifiers as C
 import Functorium.Operations
@@ -18,8 +19,11 @@ data Provision = Provision C.ClassId Term WitnessName deriving (Eq, Ord, Show)
 provisions :: [Provision]
 provisions = concat
   [ at Product Covariant Lax Product
-      [ (C.Apply, "Data.Functor.Apply.<.>"), (C.Applicative, "Control.Applicative.<*>")
-      , (C.Zip, "Data.Zip.zip"), (C.KeyZip, "Data.Key.zip"), (C.MonadZip, "Control.Monad.Zip.mzip")
+      [ (C.Apply, "Data.Functor.Apply.<.>"), (C.Apply, "Data.Functor.Apply.liftF2")
+      , (C.Applicative, "Control.Applicative.<*>"), (C.Applicative, "Control.Applicative.liftA2")
+      , (C.Zip, "Data.Zip.zip"), (C.Zip, "Data.Zip.zipWith")
+      , (C.KeyZip, "Data.Key.zip"), (C.KeyZip, "Data.Key.zipWith"), (C.KeyZip, "Data.Key.zap")
+      , (C.MonadZip, "Control.Monad.Zip.mzip"), (C.MonadZip, "Control.Monad.Zip.mzipWith")
       , (C.ComonadApply, "Control.Comonad.<@>")
       , (C.Representable, "zip'Representable") ]
       [ (C.Applicative, "Control.Applicative.pure"), (C.Monad, "Control.Monad.return")
@@ -41,22 +45,24 @@ provisions = concat
       , (C.Decidable, "Data.Functor.Contravariant.Divisible.lose")
       , (C.ContraRepresentable, "zero'ContraRepresentable") ]
   , at Product Covariant Oplax Product
-      [ (C.Unzip, "Data.Zip.unzip"), (C.MonadZip, "Control.Monad.Zip.munzip")
-      , (C.Functor, "unzip'Functor") ] []
+      (splits ++ [(C.Functor, "unzip'Functor")]) []
   , at Sum Covariant Oplax Product
       [ (C.Filterable, "unalt'Filterable"), (C.Unalign, "unalt'Unalign") ] []
   , at Sum Contravariant Oplax Product [ (C.Contravariant, "undecide'Contravariant") ] []
-  , at Sum Covariant Lax Sum [ (C.Functor, "sumAlt'Functor") ] []
+  , at Sum Covariant Lax Sum ((C.Functor, "sumAlt'Functor") : splits) []
   , at Product Contravariant Lax Sum [ (C.Contravariant, "sumDivise'Contravariant") ] []
   , at Sum Covariant Oplax Sum [] [ (C.Comonad, "sumUnzero'Comonad") ]
   ]
   where
+    -- Unapply and SumAlt both amount to two natural endomorphisms of f.
+    splits = [ (C.Unzip, "Data.Zip.unzip"), (C.Unzip, "Data.Zip.unzipWith")
+             , (C.MonadZip, "Control.Monad.Zip.munzip") ]
     at x v z w binary units =
       let op = toCategorical (Operational x v z w)
           provide term (cls, name) = Provision cls (term op) (WitnessName name)
       in map (provide operationTerm) binary ++ map (provide unitTerm) units
 
--- | Use the original closed term for identity. For example, all maps to
--- () share a normal form even when their sources are different.
+-- | Show each class once, even when several methods supply the same cell.
+-- Use the closed term for identity since all maps to () share a key.
 providers :: Term -> [C.ClassId]
-providers term = [cls | Provision cls provided _ <- provisions, provided == term]
+providers term = nub [cls | Provision cls provided _ <- provisions, provided == term]

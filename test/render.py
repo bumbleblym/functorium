@@ -1991,6 +1991,7 @@ def check_providers(browser,url):
     cases = [
         (320,568,'id-product.id-product','Apply','Key.Zip'),
         (402,874,'dual-sum.dual-product','Filterable','Filterable'),
+        (402,681,'id-sum.id-sum','Functor','MonadZip'),
         (844,390,'dual-product.dual-product','Unzip','Functor'),
         (1440,960,'dual-product.dual-product','Unzip','Unzip'),
     ]

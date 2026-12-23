@@ -10,7 +10,8 @@
       ];
       forSystem = f: eachSystem (system: f nixpkgs.legacyPackages.${system});
       evidencePackages = p: with p; [
-        adjunctions comonad contravariant distributive keys semialign semigroupoids these witherable
+        adjunctions comonad contravariant distributive functor-combinators indexed-traversable
+        invariant keys profunctors semialign semigroupoids these witherable
       ];
       library = pkgs: pkgs.haskellPackages.mkDerivation {
         pname = "functorium";

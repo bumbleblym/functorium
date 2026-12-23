@@ -9,7 +9,7 @@ observe the failure, then run the affected integration paths.
 | Question | Start with |
 | --- | --- |
 | Does a declaration, law, constraint or codec agree with its source? | Check the pinned Haddock and add a typed example to [Cabal tests](test/Main.hs). |
-| Does a class supply a cube operation or unit? | Run `cabal test evidence`. [Reify its witness](test/evidence/Check.hs) and check the declaring class, constraint and normalised type independently. |
+| Does a class supply a cube operation or unit? | Run `cabal test evidence`. Compare each cell’s declared witnesses with the [index of reified methods](test/evidence/Methods.hs) from every catalogue class, including methods omitted from examples. |
 | Are routes, projections, relationships and geometry consistent? | Exercise the pure modules through [Node checks](check.mjs). |
 | Can a user complete a journey across views? | Exercise real controls through [Chrome](test/browser.py) and its [page harness](test/browser.html). |
 | Do layout, paint, keyboard, touch and motion work across engines? | Add an isolated group or case to [Playwright](test/render.py). |
@@ -33,6 +33,10 @@ open variables. Separate product factors can exchange independently.
 Use an invariant head to isolate exchange from Yoneda. Test both mapping
 directions on composite representing objects and reject mixed variance,
 unknown mapping actions and recursive occurrences.
+
+Compare methods by declaring class and GHC name. Test an omitted method
+even when another method of that class remains. Keep instance indices
+fixed and additional constraints visible when computing the key.
 
 ## Iterate locally
 

@@ -23,13 +23,15 @@ in [References](REFERENCES.md), outside the exported catalogue.
 | `comparisons.json` | [Edges](src/Functorium/Edges.hs) enumerates differences. [Interactions](src/Functorium/Interactions.hs) attaches evidence to groups of operations independently of adjacency. |
 
 [Evidence](src/Functorium/Evidence.hs) records a class, the exact closed
-term it supplies and a named Haskell witness. A declared witness names
-the class method itself. Compare its full polymorphic type at both
-arities. Derived witnesses name local definitions, including
-the canonical maps from variance. Keep every declared method. Keep a
-derivation only if no direct or transitive superclass provides the same
-closed term. Normal forms compare witness types across presentations,
-but distinct counits can both normalise to `()`.
+term it supplies and a named Haskell witness. Retain every class method
+whose full polymorphic type has the cell’s normal form. Several methods
+can supply one cell, and one method can supply several cells. Link each
+class once per cell, preserving the primary provider. Keep cells distinct
+by closed term even when their keys coincide.
+
+Derived witnesses name local definitions, including the canonical maps
+from variance. Keep a derivation only if neither the class nor any of its
+direct or transitive superclasses already supplies the same closed term.
 Witnesses establish availability independently at each arity. Coherence
 requires separate laws.
 

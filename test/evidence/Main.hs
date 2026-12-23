@@ -1,3 +1,4 @@
+{-# LANGUAGE PackageImports #-}
 {-# LANGUAGE TemplateHaskell #-}
 
 -- Declared witnesses name imported class methods. Only derived witnesses
@@ -6,30 +7,60 @@ module Main where
 
 import Check (checkProvisions)
 import qualified Control.Applicative
+import qualified Control.Arrow
+import qualified Control.Category
 import Control.Comonad (Comonad (..), ComonadApply (..))
+import qualified Control.Comonad.Env.Class
+import qualified Control.Comonad.Store.Class
+import qualified Control.Comonad.Traced.Class
 import qualified Control.Monad
+import qualified Control.Monad.Fail
+import qualified Control.Monad.Fix
 import qualified Control.Monad.Zip
-import Data.Align (Align (..), Unalign (..))
+import qualified Data.Align
+import qualified Data.Bifoldable
+import qualified Data.Bifunctor
+import qualified Data.Bitraversable
+import qualified Data.Crosswalk
 import Data.Distributive (Distributive (..))
+import qualified Data.Foldable
+import qualified Data.Foldable.WithIndex
+import qualified Data.Foldable1
 import Data.Functor (Functor)
+import qualified Data.Functor.Adjunction
 import qualified Data.Functor.Alt
 import qualified Data.Functor.Apply
-import Data.Functor.Const (Const (..))
+import qualified Data.Functor.Bind
 import Data.Functor.Contravariant (Contravariant)
-import qualified Data.Functor.Contravariant.Conclude
-import qualified Data.Functor.Contravariant.Decide
-import qualified Data.Functor.Contravariant.Divise
+import qualified Data.Functor.Contravariant.Adjunction
+import qualified "semigroupoids" Data.Functor.Contravariant.Conclude
+import qualified "semigroupoids" Data.Functor.Contravariant.Decide
+import qualified "semigroupoids" Data.Functor.Contravariant.Divise
 import qualified Data.Functor.Contravariant.Divisible
 import qualified Data.Functor.Contravariant.Rep
+import qualified Data.Functor.Extend
+import qualified Data.Functor.Invariant
+import qualified Data.Functor.Invariant.Inplicative
+import qualified Data.Functor.Invariant.Internative
 import qualified Data.Functor.Plus
 import qualified Data.Functor.Rep
+import qualified Data.Functor.WithIndex
 import qualified Data.Key
+import qualified Data.Monoid
+import qualified Data.Profunctor
+import qualified Data.Semialign.Indexed
+import qualified Data.Semigroup
+import qualified Data.Semigroup.Traversable
+import qualified Data.Semigroupoid
+import qualified Data.Traversable
+import qualified Data.Traversable.WithIndex
+import qualified Data.Zip
+import qualified Witherable
+import Data.Functor.Const (Const (..))
 import Data.These (These (..))
 import Data.Void (Void, absurd)
-import qualified Data.Zip
 import qualified Functorium.Constructions as C
 import Functorium.Evidence (provisions)
-import Witherable (Filterable (..))
 import Prelude hiding (Functor)
 
 zip'Representable :: Data.Functor.Rep.Representable f => f a -> f b -> f (a,b)
@@ -49,12 +80,12 @@ zero'ContraRepresentable = Data.Functor.Contravariant.Rep.tabulate absurd
 unzip'Functor :: Functor f => f (a,b) -> (f a,f b)
 unzip'Functor = C.unapply
 
-unalt'Filterable :: Filterable f => f (Either a b) -> (f a,f b)
+unalt'Filterable :: Witherable.Filterable f => f (Either a b) -> (f a,f b)
 unalt'Filterable x =
-  (mapMaybe (either Just (const Nothing)) x, mapMaybe (either (const Nothing) Just) x)
+  (Witherable.mapMaybe (either Just (const Nothing)) x, Witherable.mapMaybe (either (const Nothing) Just) x)
 
-unalt'Unalign :: Unalign f => f (Either a b) -> (f a,f b)
-unalt'Unalign = unalignWith (either This That)
+unalt'Unalign :: Data.Align.Unalign f => f (Either a b) -> (f a,f b)
+unalt'Unalign = Data.Align.unalignWith (either This That)
 
 undecide'Contravariant :: Contravariant f => f (Either a b) -> (f a,f b)
 undecide'Contravariant = C.undecide
