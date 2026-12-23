@@ -20,6 +20,14 @@ edition. Keep section links with their source.
 | `guide.json` | [Guide](src/Functorium/Guide.hs) links studies to sources, diagram paths and examples. The build embeds marked definitions from [Constructions](src/Functorium/Constructions.hs) so the displayed code is what Cabal compiles. |
 | `comparisons.json` | [Edges](src/Functorium/Edges.hs) enumerates differences. [Interactions](src/Functorium/Interactions.hs) attaches evidence to groups of operations independently of adjacency. |
 
+[Evidence](src/Functorium/Evidence.hs) records a class, the exact closed
+term it supplies and a named Haskell witness. Include the class’s own
+constructions and canonical maps from variance. Inheritance alone adds
+no entry. Normal forms compare witness types across presentations, but
+cannot identify cells since distinct counits can both normalise to `()`.
+Witnesses establish availability independently at each arity. Coherence
+requires separate laws.
+
 A term applies a head to ordered arguments or quantifies over a body.
 Binders assign kinds to distinct, nonempty names in each scope. A variable
 refers to the nearest enclosing binder of its name or is free if none exists.

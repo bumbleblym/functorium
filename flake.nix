@@ -9,13 +9,16 @@
         "aarch64-linux" "x86_64-linux"
       ];
       forSystem = f: eachSystem (system: f nixpkgs.legacyPackages.${system});
+      evidencePackages = p: with p; [
+        adjunctions comonad contravariant distributive keys semialign semigroupoids these witherable
+      ];
       library = pkgs: pkgs.haskellPackages.mkDerivation {
         pname = "functorium";
         version = "0.1.0.0";
         src = pkgs.lib.fileset.toSource {
           root = ./.;
           fileset = pkgs.lib.fileset.unions [
-            ./functorium.cabal ./src ./app ./test/Main.hs
+            ./functorium.cabal ./src ./app ./test/Main.hs ./test/evidence
             ./LICENSE ./README.md ./THIRD_PARTY_NOTICES.txt
           ];
         };
@@ -23,7 +26,8 @@
         isExecutable = true;
         libraryHaskellDepends = with pkgs.haskellPackages; [ aeson base containers text ];
         executableHaskellDepends = with pkgs.haskellPackages; [ aeson base bytestring ];
-        testHaskellDepends = with pkgs.haskellPackages; [ aeson base containers ];
+        testHaskellDepends = with pkgs.haskellPackages;
+          [ aeson base containers text template-haskell ] ++ evidencePackages pkgs.haskellPackages;
         doCheck = true;
         license = pkgs.lib.licenses.mit;
       };
@@ -87,7 +91,7 @@
         default = pkgs.mkShellNoCC {
           packages = [
             pkgs.nodejs_24 pkgs.python3 pkgs.cabal-install
-            (pkgs.haskellPackages.ghcWithPackages (p: [ p.aeson ]))
+            (pkgs.haskellPackages.ghcWithPackages (p: [ p.aeson ] ++ evidencePackages p))
           ];
           # All library dependencies are in GHC's package database.
           CABAL_CONFIG = pkgs.writeText "cabal-config" "active-repositories: :none\n";

@@ -1,0 +1,112 @@
+{-# LANGUAGE TemplateHaskell #-}
+
+module Check (checkProvisions) where
+
+import Control.Monad (forM_, unless, when)
+import Data.List (nub)
+import qualified Data.Map.Strict as Map
+import qualified Data.Text as Text
+import Data.Void (Void)
+import qualified Functorium as C
+import Functorium.Evidence
+import Functorium.Normal (normalise)
+import Functorium.Operations (Operation (..), Orientation (..), Side (..), operationTerm)
+import qualified Functorium.Term as T
+import Language.Haskell.TH
+
+-- Run after the witness declaration group, so reify sees GHC's checked types.
+checkProvisions :: Q [Dec]
+checkProvisions = do
+  unique "witness" [w | Provision _ _ w <- provisions]
+  unique "provision" [(cls,t) | Provision cls t _ <- provisions]
+  mapM_ check provisions
+
+  -- Each change isolates one mismatch while leaving a real witness in scope.
+  let pair = operationTerm (Operation (Side Id T.Product) (Side Id T.Product))
+      choice = operationTerm (Operation (Side Id T.Sum) (Side Id T.Product))
+      consumer = operationTerm (Operation (Side Dual T.Product) (Side Id T.Product))
+      wrong cls t w = Provision cls t (WitnessName (Text.pack w))
+  forM_ [ wrong C.KeyZip pair "zip'Zip"
+        , wrong C.Apply choice "zip'Apply"
+        , wrong C.Apply consumer "zip'Apply"
+        , wrong C.Apply pair "missingWitness" ] $ \bad -> do
+    accepted <- recover (pure False) (check bad >> pure True)
+    when accepted (fail ("accepted invalid evidence " ++ show bad))
+  pure []
+  where
+    unique what xs = unless (nub xs == xs) (fail ("duplicate " ++ what))
+
+check :: Provision -> Q ()
+check (Provision cls expected (WitnessName label)) = do
+  let witness = Text.unpack label
+      reject msg = fail (witness ++ " (" ++ show cls ++ "): " ++ msg)
+  here <- loc_module <$> location
+  found <- lookupValueName witness
+  name <- case found of
+    Just n | nameModule n == Just here -> pure n
+    _ -> reject "missing local definition"
+  VarI _ ty _ <- reify name
+  actual <- signature cls ty
+  unless (T.kindOf [] actual == Right T.Type && T.kindOf [] expected == Right T.Type &&
+          normalise actual == normalise expected) $
+    reject ("expected " ++ Text.unpack (T.renderTerm expected) ++ ", got " ++ pprint ty)
+
+-- Resolve the public module's export. Re-exports may have a different
+-- defining module, and two distinct classes in the catalogue are named Zip.
+className :: C.ClassId -> Q Name
+className cls = do
+  let key = C.Class cls
+      short = Text.takeWhileEnd (/= '.') (C.conceptName key)
+  case Map.lookup key (C.concepts C.catalogue) of
+    Just (C.Typeclass _ m _) -> do
+      let qualified = Text.unpack m ++ "." ++ Text.unpack short
+      lookupTypeName qualified >>= maybe (fail ("cannot resolve " ++ qualified)) pure
+    _ -> fail ("missing class " ++ show cls)
+
+-- Haskell kinds omit variance. Recover it from the class's mapping
+-- superclasses independently of the cell we are checking.
+variance :: C.ClassId -> Q T.Variance
+variance cls = case (has C.Functor cls, has C.Contravariant cls) of
+  (True,False) -> pure T.Covariant
+  (False,True) -> pure T.Contravariant
+  _ -> fail ("ambiguous or missing mapping for " ++ show cls)
+  where
+    has target c = target == c || any (has target) (C.superclasses C.catalogue c)
+
+signature :: C.ClassId -> Type -> Q T.Term
+signature cls ty = do
+  expected <- className cls
+  v <- variance cls
+  case ty of
+    ForallT bs [constraint] body
+      | Just (actual,f) <- provider constraint, actual == expected -> do
+          -- Keep GHC's variable identities even if printed names coincide.
+          let names = zip (map binderName bs) (map T.singletonName ['a'..])
+              kind n = if n == f then T.Arrow v T.Type T.Type else T.Type
+          T.Quant T.Universal [T.Binder x (kind n) | (n,x) <- names] <$> term names body
+    _ -> fail ("expected a single " ++ show expected ++ " constraint, got " ++ pprint ty)
+  where
+    binderName (PlainTV n _) = n
+    binderName (KindedTV n _ _) = n
+    provider (AppT (ConT c) (VarT f)) = Just (c,f)
+    -- For indexed classes the index is determined by f and absent from
+    -- the body. Normalisation removes its vacuous quantifier.
+    provider (AppT (AppT (ConT c) (VarT _)) (VarT f)) = Just (c,f)
+    provider _ = Nothing
+
+term :: [(Name,T.Name)] -> Type -> Q T.Term
+term names = go
+  where
+    go (VarT n) = variable n []
+    go (AppT (VarT n) a) = go a >>= \x -> variable n [x]
+    go (AppT (AppT ArrowT x) y) = T.fun <$> go x <*> go y
+    go (AppT (AppT (TupleT 2) x) y) = T.tensor T.Product <$> go x <*> go y
+    go (AppT (AppT (ConT c) x) y) | c == ''Either = T.tensor T.Sum <$> go x <*> go y
+    go (TupleT 0) = pure (T.unit T.Product)
+    go (ConT c) | c == ''Void = pure (T.unit T.Sum)
+    go (SigT t _) = go t
+    go (ParensT t) = go t
+    go t = fail ("unsupported witness type " ++ pprint t)
+    variable n args = case lookup n names of
+      Just x -> pure (T.App (T.Var x) args)
+      Nothing -> fail ("unbound witness variable " ++ show n)
