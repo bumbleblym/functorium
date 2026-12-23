@@ -34,6 +34,23 @@ H. P. Barendregt (1984)
 Definition 2.1.11 explains α-conversion. In `∀a. a → b`, renaming `a` to `b`
 would capture the free `b`.
 
+## Parametricity
+
+### [Types, Abstraction and Parametric Polymorphism](https://people.mpi-sws.org/~dreyer/ats/papers/reynolds.pdf)
+
+John C. Reynolds (1983)
+
+Section 8, rule R5, relates two polymorphic values by testing their
+instances at every pair of types and every relation between them.
+
+### [Theorems for free!](https://doi.org/10.1145/99370.99404)
+
+Philip Wadler (1989)
+
+Section 1 derives a naturality equation from the type of a list
+transformation. For a parametric `r :: forall a. [a] -> [a]` and a total
+`h`, mapping before or after `r` gives the same result.
+
 ## Type isomorphisms
 
 ### [Using types as search keys in function libraries](https://doi.org/10.1017/S095679680000006X)
