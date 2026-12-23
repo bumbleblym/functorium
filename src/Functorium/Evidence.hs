@@ -18,20 +18,24 @@ data Provision = Provision C.ClassId Term WitnessName deriving (Eq, Ord, Show)
 provisions :: [Provision]
 provisions = concat
   [ at Product Covariant Lax Product
-      [ (C.Apply, "zip'Apply"), (C.Applicative, "zip'Applicative")
+      [ (C.Apply, "Data.Functor.Apply.<.>"), (C.Applicative, "Control.Applicative.<*>")
       , (C.Zip, "Data.Zip.zip"), (C.KeyZip, "Data.Key.zip"), (C.MonadZip, "Control.Monad.Zip.mzip")
-      , (C.ComonadApply, "zip'ComonadApply"), (C.Representable, "zip'Representable") ]
-      [ (C.Applicative, "Control.Applicative.pure"), (C.Repeat, "Data.Zip.repeat")
-      , (C.Distributive, "one'Distributive") ]
+      , (C.ComonadApply, "Control.Comonad.<@>")
+      , (C.Representable, "zip'Representable") ]
+      [ (C.Applicative, "Control.Applicative.pure"), (C.Monad, "Control.Monad.return")
+      , (C.Repeat, "Data.Zip.repeat"), (C.Distributive, "one'Distributive") ]
   , at Sum Covariant Lax Product
-      [ (C.Alt, "alt'Alt"), (C.Alternative, "alt'Alternative") ]
+      [ (C.Alt, "Data.Functor.Alt.<!>"), (C.Alternative, "Control.Applicative.<|>")
+      , (C.MonadPlus, "Control.Monad.mplus") ]
       [ (C.Plus, "Data.Functor.Plus.zero"), (C.Alternative, "Control.Applicative.empty")
       , (C.MonadPlus, "Control.Monad.mzero"), (C.Align, "Data.Align.nil") ]
   , at Product Contravariant Lax Product
-      [ (C.Divise, "divise'Divise"), (C.Divisible, "divise'Divisible") ]
+      [ (C.Divise, "Data.Functor.Contravariant.Divise.divise")
+      , (C.Divisible, "Data.Functor.Contravariant.Divisible.divide") ]
       [ (C.Divisible, "Data.Functor.Contravariant.Divisible.conquer") ]
   , at Sum Contravariant Lax Product
-      [ (C.Decide, "decide'Decide"), (C.Decidable, "decide'Decidable")
+      [ (C.Decide, "Data.Functor.Contravariant.Decide.decide")
+      , (C.Decidable, "Data.Functor.Contravariant.Divisible.choose")
       , (C.ContraRepresentable, "decide'ContraRepresentable") ]
       [ (C.Conclude, "Data.Functor.Contravariant.Conclude.conclude")
       , (C.Decidable, "Data.Functor.Contravariant.Divisible.lose")
@@ -44,7 +48,7 @@ provisions = concat
   , at Sum Contravariant Oplax Product [ (C.Contravariant, "undecide'Contravariant") ] []
   , at Sum Covariant Lax Sum [ (C.Functor, "sumAlt'Functor") ] []
   , at Product Contravariant Lax Sum [ (C.Contravariant, "sumDivise'Contravariant") ] []
-  , at Sum Covariant Oplax Sum [] [ (C.Comonad, "Control.Comonad.extract") ]
+  , at Sum Covariant Oplax Sum [] [ (C.Comonad, "sumUnzero'Comonad") ]
   ]
   where
     at x v z w binary units =

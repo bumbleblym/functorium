@@ -154,7 +154,7 @@ binary (Operational x v z w) = case (w,z,v,x) of
      "Functoriality alone specifies no choice between Cartesian and pointwise list pairing. Both can be associative.")
   (Product,Lax,Covariant,Sum) ->
     ("Combine two alternatives while tagging the source of each result.",
-     "Given natural choice, map Left and Right before choosing. Maybe keeps the first success. Lists can concatenate the tagged results.",
+     "Map Left and Right before choosing with (<!>), (<|>) or mplus. Maybe keeps the first success. Lists can concatenate the tagged results.",
      "Choosing the first tagged input is associative, yet has no left unit on a nontrivial constant functor.")
   (Product,Lax,Contravariant,Product) ->
     ("Run two consumers on the parts of a pair.",
@@ -215,7 +215,7 @@ binary (Operational x v z w) = case (w,z,v,x) of
 
 unitInfo :: Operational -> (Text,Text)
 unitInfo (Operational x v Lax Product) = case (v,x) of
-  (Covariant,Product) -> ("Choose a point in F (). Applicative supplies pure (). Reader uses the constant unit function.",
+  (Covariant,Product) -> ("Choose a point in F (). Applicative supplies pure (). Monad declares return, which must agree with pure. Reader uses the constant unit function.",
     "Maybe allows both Nothing and Just (). Nothing annihilates the usual pairing. Only Just () is neutral.")
   (Covariant,Sum) -> ("Choose a point in F Void. Plus supplies zero. Alternative bundles choice and empty with Applicative and repetition. Agreement with Alt and Plus must be checked.",
     "Maybe uses Nothing. Identity would need a total Void.")

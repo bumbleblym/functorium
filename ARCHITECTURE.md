@@ -24,8 +24,8 @@ in [References](REFERENCES.md), outside the exported catalogue.
 
 [Evidence](src/Functorium/Evidence.hs) records a class, the exact closed
 term it supplies and a named Haskell witness. A declared witness names
-the class method itself. For a unit, instantiate its element type at the
-inner tensor’s unit. Derived witnesses name local definitions, including
+the class method itself. Compare its full polymorphic type at both
+arities. Derived witnesses name local definitions, including
 the canonical maps from variance. Keep every declared method. Keep a
 derivation only if no direct or transitive superclass provides the same
 closed term. Normal forms compare witness types across presentations,
