@@ -21,8 +21,9 @@ Identify the subject independently of the effect being tested. For example,
 use projected depth to find foreground labels before measuring their
 contrast. Reproduce the failure on the previous revision where practical.
 
-Check normalisation against an independent interpretation of the original
-terms. Equal keys must give equal cardinalities in every tested model.
+Check normalisation with an independent interpreter for the original terms.
+Match each constructor explicitly so GHC can flag missing cases as the
+syntax grows. Equal keys must give equal cardinalities in every tested model.
 A mismatch refutes soundness. Agreement on finite examples cannot prove it.
 
 ## Iterate locally

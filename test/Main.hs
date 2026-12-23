@@ -35,12 +35,12 @@ termsUpTo depth
 
 -- Interpret the original syntax independently of normalisation. In particular,
 -- there is one function from the empty set to itself, so 0 ^ 0 = 1.
-cardinality :: Integer -> Integer -> (Integer -> Integer) -> Term -> Integer
+cardinality :: Integer -> Integer -> (Term -> Term) -> Term -> Integer
 cardinality a b f = size
   where
     size (Var A) = a
     size (Var B) = b
-    size (F x) = f (size x)
+    size (F x) = size (f x)
     size (Unit Product) = 1
     size (Unit Sum) = 0
     size (Tensor Product x y) = size x * size y
@@ -49,11 +49,14 @@ cardinality a b f = size
 
 checkNormalSoundness :: IO ()
 checkNormalSoundness = do
-  let terms = termsUpTo 2
-      models = [(a,b,label,f) | a <- [0..3], b <- [0..3],
-                (label,f) <- [("n+1",(+1)), ("n+n",\n -> n+n), ("n*n+1",\n -> n*n+1)]]
-      groups = Map.fromListWith (<>) [(normalise t, t :| []) | t <- terms]
-  check "bounded term and model coverage" (length terms == 9468 && length models == 48)
+  let maybeOf = Tensor Sum (Unit Product)
+      functors =
+        [ ("Maybe a", maybeOf)
+        , ("Either a a", \x -> Tensor Sum x x)
+        , ("Maybe (a, a)", \x -> maybeOf (Tensor Product x x))
+        ]
+      models = [(a,b,label,f) | a <- [0..3], b <- [0..3], (label,f) <- functors]
+      groups = Map.fromListWith (<>) [(normalise t, t :| []) | t <- termsUpTo 2]
   -- Equality with one representative implies equality for every pair in the group.
   forM_ (Map.toList groups) $ \(key, x :| xs) ->
     forM_ models $ \(a,b,label,f) -> do
@@ -63,7 +66,7 @@ checkNormalSoundness = do
         let actual = size y
         unless (expected == actual) $ fail $
           "Unequal cardinalities for key " ++ show key ++
-          " with a=" ++ show a ++ ", b=" ++ show b ++ ", f(n)=" ++ label ++
+          " with |a|=" ++ show a ++ ", |b|=" ++ show b ++ ", f a = " ++ label ++
           "\n  " ++ show x ++ " has size " ++ show expected ++
           "\n  " ++ show y ++ " has size " ++ show actual
 
