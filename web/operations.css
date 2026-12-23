@@ -368,6 +368,7 @@
 .study summary:hover,.study button,.studyRefs a {color:var(--accent)}
 .study details>div {padding:0 0 13px}
 .study p {margin:.45rem 0 .8rem}
+.study p code {display:inline-block;max-width:100%}
 .study h4 {font-size:var(--font-md);color:var(--text);margin:1em 0 .45em}
 .study pre {padding:10px;background:var(--code);border-radius:5px;margin:.5em 0 .8em;line-height:1.55}
 .studyRefs {display:flex;flex-wrap:wrap;gap:6px 14px;font-size:var(--font-sm)}

@@ -1924,17 +1924,25 @@ def check_disclosures(browser,url):
         assert len(positions)==3 and all(max(xs)-min(xs)<.2 for xs in zip(*positions)), (w,h,positions)
         references = page.locator('#study summary',has_text='References')
         references.press('Enter')
-        paper = page.get_by_role('link',name='Alonzo Church')
-        doi = 'https://doi.org/10.2307/2266170'
-        assert paper.get_attribute('href')==doi and page.locator(f'#study a[href="{doi}"]').count()==1
-        # A long source title can wrap. Keep its link marker with the last word.
-        assert paper.evaluate("""a=>{
-          const title=document.createRange()
-          title.selectNodeContents(a.firstChild)
-          const last=Array.from(title.getClientRects()).at(-1)
-          const marker=a.lastElementChild.getBoundingClientRect()
-          return marker.top<last.bottom && last.top<marker.bottom && a.scrollWidth<=a.clientWidth+1
-        }"""), (w,h)
+        for author,doi in [('Alonzo Church','10.2307/2266170'),
+                           ('Mikael Rittri','10.1017/S095679680000006X'),
+                           ('Kim B. Bruce','10.1017/S0960129500001444')]:
+            paper = page.get_by_role('link',name=author)
+            href = 'https://doi.org/' + doi
+            assert paper.get_attribute('href')==href and page.locator(f'#study a[href="{href}"]').count()==1
+            # A long source title can wrap. Keep its link marker with the last word.
+            assert paper.evaluate("""a=>{
+              const title=document.createRange()
+              title.selectNodeContents(a.firstChild)
+              const last=Array.from(title.getClientRects()).at(-1)
+              const marker=a.lastElementChild.getBoundingClientRect()
+              return marker.top<last.bottom && last.top<marker.bottom && a.scrollWidth<=a.clientWidth+1
+            }"""), (author,w,h)
+        assert references.evaluate("""s=>[...s.parentElement.querySelectorAll('p code')].every(code=>{
+          const text=document.createRange()
+          text.selectNodeContents(code)
+          return text.getBoundingClientRect().height <= parseFloat(getComputedStyle(code).lineHeight)+1
+        })"""), (w,h)
         references.press('Space')
     def marker(summary):
         return summary.evaluate("""s=>{

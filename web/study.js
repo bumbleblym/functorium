@@ -164,7 +164,11 @@ export function renderStudy(op, highlight, icon) {
       refs(s.refs) +
         '<h4>Further reading</h4>' +
         refs(['Church']) +
-        '<p>On pp. 56–57, Church writes <code>(αβ)</code> for <code>β&nbsp;→&nbsp;α</code>. Either side of the arrow can itself be a function type.</p>',
+        '<p>On pp. 56–57, Church writes <code>(αβ)</code> for <code>β → α</code>. Either side of the arrow can itself be a function type.</p>' +
+        refs(['Rittri']) +
+        '<p>Section 4.1 shows how to give <code>(a, b) → c</code> and <code>a → b → c</code> the same search key.</p>' +
+        refs(['Bruce']) +
+        '<p>Section 2 gives inverse maps for currying, splitting a pair of results and removing the unit type.</p>',
     )
   )
 }

@@ -15,7 +15,9 @@ import qualified Functorium.Model as M
 import Functorium.Operations
 import Functorium.Term (Tensor (..))
 
-data Reference = Haddock M.ClassId | McBride | Church | Monoidal | OplaxArticle | Natural | Cartesian | Retract
+data Reference
+  = Haddock M.ClassId | McBride | Church | Rittri | Bruce
+  | Monoidal | OplaxArticle | Natural | Cartesian | Retract
   deriving (Eq, Ord, Show)
 
 referenceId :: Reference -> Text
@@ -23,21 +25,27 @@ referenceId (Haddock c) = M.conceptName (M.Class c)
 referenceId r = T.pack (show r)
 
 references :: [Reference]
-references = [Monoidal,OplaxArticle,Natural,Cartesian,Retract,McBride,Church] ++
+references = [Monoidal,OplaxArticle,Natural,Cartesian,Retract,McBride,Church,Rittri,Bruce] ++
   map Haddock [M.Functor,M.Contravariant,M.Apply,M.Applicative,M.Alt,M.Plus,M.Alternative,
                M.Divise,M.Divisible,M.Decide,M.Conclude,M.Decidable]
 
 instance ToJSON Reference where
   toJSON (Haddock c) = object ["class" .= c]
   toJSON McBride = object ["paper" .= M.Form M.Monoidal]
-  toJSON Church = object
-    [ "title" .= ("Alonzo Church (1940) · A formulation of the simple theory of types" :: Text)
-    , "url" .= ("https://doi.org/10.2307/2266170" :: Text) ]
+  toJSON Church = paper "Alonzo Church (1940) · A formulation of the simple theory of types"
+                         "10.2307/2266170"
+  toJSON Rittri = paper "Mikael Rittri (1991) · Using types as search keys in function libraries"
+                         "10.1017/S095679680000006X"
+  toJSON Bruce = paper "Kim B. Bruce, Roberto Di Cosmo & Giuseppe Longo (1992) · Provable isomorphisms of types"
+                        "10.1017/S0960129500001444"
   toJSON Monoidal = article "monoidal functor"
   toJSON OplaxArticle = article "oplax monoidal functor"
   toJSON Natural = article "natural transformation"
   toJSON Cartesian = article "cartesian monoidal category"
   toJSON Retract = article "retract"
+
+paper :: Text -> Text -> Value
+paper title doi = object ["title" .= title, "url" .= ("https://doi.org/" <> doi)]
 
 article :: Text -> Value
 article title = object ["title" .= ("nLab · " <> title),
