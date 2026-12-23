@@ -371,6 +371,7 @@
 .study h4 {font-size:var(--font-md);color:var(--text);margin:1em 0 .45em}
 .study pre {padding:10px;background:var(--code);border-radius:5px;margin:.5em 0 .8em;line-height:1.55}
 .studyRefs {display:flex;flex-wrap:wrap;gap:6px 14px;font-size:var(--font-sm)}
+.studyRefs a {text-wrap:balance}
 .studyRefs a:hover,.study button:hover {text-decoration:underline}
 .routes {display:grid;grid-template-columns:1fr 1fr;gap:8px;background:var(--code);margin:.5rem 0;padding:10px 4px}
 .routes div {display:flex;flex-direction:column;align-items:center;text-align:center;gap:6px;font:var(--font-xs)/1.45 var(--mono)}

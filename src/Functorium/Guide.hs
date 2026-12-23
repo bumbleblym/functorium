@@ -1,7 +1,7 @@
 {-# LANGUAGE OverloadedStrings #-}
 
 -- | Reusable mathematical evidence. The graph's versioned class catalogue
--- supplies Haddock links, conventional methods, examples and the paper.
+-- supplies Haddock links, conventional methods, examples and presentation sources.
 module Functorium.Guide
   ( Reference (..), referenceId, references, Condition (..), Correspondence (..)
   , Study (..), study, conditions, guide
@@ -15,7 +15,7 @@ import qualified Functorium.Model as M
 import Functorium.Operations
 import Functorium.Term (Tensor (..))
 
-data Reference = Haddock M.ClassId | McBride | Monoidal | OplaxArticle | Natural | Cartesian | Retract
+data Reference = Haddock M.ClassId | McBride | Church | Monoidal | OplaxArticle | Natural | Cartesian | Retract
   deriving (Eq, Ord, Show)
 
 referenceId :: Reference -> Text
@@ -23,13 +23,16 @@ referenceId (Haddock c) = M.conceptName (M.Class c)
 referenceId r = T.pack (show r)
 
 references :: [Reference]
-references = [Monoidal,OplaxArticle,Natural,Cartesian,Retract,McBride] ++
+references = [Monoidal,OplaxArticle,Natural,Cartesian,Retract,McBride,Church] ++
   map Haddock [M.Functor,M.Contravariant,M.Apply,M.Applicative,M.Alt,M.Plus,M.Alternative,
                M.Divise,M.Divisible,M.Decide,M.Conclude,M.Decidable]
 
 instance ToJSON Reference where
   toJSON (Haddock c) = object ["class" .= c]
   toJSON McBride = object ["paper" .= M.Form M.Monoidal]
+  toJSON Church = object
+    [ "title" .= ("Alonzo Church (1940) · A formulation of the simple theory of types" :: Text)
+    , "url" .= ("https://doi.org/10.2307/2266170" :: Text) ]
   toJSON Monoidal = article "monoidal functor"
   toJSON OplaxArticle = article "oplax monoidal functor"
   toJSON Natural = article "natural transformation"

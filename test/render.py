@@ -1922,6 +1922,20 @@ def check_disclosures(browser,url):
           return [r.right,icon.left+icon.width/2]
         })""")
         assert len(positions)==3 and all(max(xs)-min(xs)<.2 for xs in zip(*positions)), (w,h,positions)
+        references = page.locator('#study summary',has_text='References')
+        references.press('Enter')
+        paper = page.get_by_role('link',name='Alonzo Church')
+        doi = 'https://doi.org/10.2307/2266170'
+        assert paper.get_attribute('href')==doi and page.locator(f'#study a[href="{doi}"]').count()==1
+        # A long source title can wrap. Keep its link marker with the last word.
+        assert paper.evaluate("""a=>{
+          const title=document.createRange()
+          title.selectNodeContents(a.firstChild)
+          const last=Array.from(title.getClientRects()).at(-1)
+          const marker=a.lastElementChild.getBoundingClientRect()
+          return marker.top<last.bottom && last.top<marker.bottom && a.scrollWidth<=a.clientWidth+1
+        }"""), (w,h)
+        references.press('Space')
     def marker(summary):
         return summary.evaluate("""s=>{
           const icon=getComputedStyle(s,'::before')

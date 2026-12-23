@@ -24,7 +24,7 @@ export function refs(ids) {
           esc(r.url ?? entry.url) +
           '">' +
           esc(name) +
-          ' ↗</a>'
+          '&nbsp;<span aria-hidden="true">↗</span></a>'
         )
       })
       .join('') +
@@ -159,6 +159,12 @@ export function renderStudy(op, highlight, icon) {
       '<p>Compiled Haskell with RankNTypes. Each correspondence has a proof sketch below. Tests cover representative values and do not constitute a formal proof.</p>' +
         alternatives,
     ) +
-    section('References', refs(s.refs))
+    section(
+      'References',
+      refs(s.refs) +
+        '<h4>Further reading</h4>' +
+        refs(['Church']) +
+        '<p>On pp. 56–57, Church writes <code>(αβ)</code> for <code>β&nbsp;→&nbsp;α</code>. Either side of the arrow can itself be a function type.</p>',
+    )
   )
 }
