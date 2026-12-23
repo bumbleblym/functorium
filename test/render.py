@@ -2888,6 +2888,60 @@ def check_catalogue(browser, url):
         page.close()
 
 
+def check_graph_sheet(browser, url):
+    """The class sheet covers the graph without moving it or burying the source."""
+    for w,h,subject in [(320,568,'Contra.Representable'), (402,874,'Apply'), (568,320,'Monoidal')]:
+        page = browser.new_page(viewport=dict(width=w,height=h), has_touch=True, reduced_motion='reduce')
+        page.goto(url+'#selected='+subject)
+        page.locator('#details h1').wait_for()
+        page.evaluate("document.fonts.ready")
+        handle = page.locator('#mobilePeek')
+        sheet = page.locator('#classSheet')
+        body = page.locator('.detailBody')
+        header = page.locator('.classHead')
+        camera = page.locator('#plane').evaluate("el=>el.style.transform")
+        def check(opened):
+            assert handle.get_attribute('aria-expanded') == str(opened).lower()
+            assert page.locator('#workspace').evaluate("el=>el.inert") == opened
+            assert page.locator('#details').evaluate("el=>el.inert") != opened
+            assert page.locator('#plane').evaluate("el=>el.style.transform") == camera
+            if opened:
+                assert sheet.bounding_box() == page.locator('#workspace').bounding_box(), (w,h)
+                assert header.evaluate("el=>el.scrollWidth<=el.clientWidth+1")
+            else:
+                assert handle.evaluate("el=>el===document.activeElement")
+                assert handle.evaluate("""el=>{
+                  const name = document.querySelector('#details h1')
+                  const r = name.getBoundingClientRect(), bar = el.getBoundingClientRect()
+                  return r.top>=bar.top && r.bottom<=bar.bottom+1 &&
+                    getComputedStyle(name).fontSize === getComputedStyle(document.querySelector('.crumb')).fontSize &&
+                    getComputedStyle(el,'::before').content !== 'none'
+                }"""), (w,h)
+        check(True)
+        assert page.locator('#details a').count()==1 and header.locator('a').is_visible()
+        before = header.bounding_box()
+        body.evaluate("el=>el.scrollTop=el.scrollHeight")
+        assert body.evaluate("el=>el.scrollTop>0") and header.bounding_box()==before, subject
+        page.keyboard.press('Escape')
+        check(False)
+        handle.press('ArrowUp')
+        check(True)
+        page.locator('.closePane').click()
+        check(False)
+        for direction in (-1,1):
+            y = handle.bounding_box()['y']+9
+            page.mouse.move(w/2,y)
+            page.mouse.down()
+            page.mouse.move(w/2,y+direction*100,steps=5)
+            page.mouse.up()
+            check(direction<0)
+        handle.click()
+        check(True)
+        page.locator('#pairNow').click()
+        assert page.locator('#compare a').count()==page.locator('#compare .crumb a').count()==2
+        page.close()
+
+
 def check_branches(browser, url):
     """Navigate one plane, retaining independent filter, camera and focus state."""
     for w, h in [(320, 568), (402, 874), (844, 390), (1440, 900)]:
@@ -2978,7 +3032,7 @@ def check_nested_wires(page):
 # Browser checks already create contexts with their own media and input options.
 GROUPS = {
     "typography": (check_typography,),
-    "catalogue": (check_catalogue,),
+    "catalogue": (check_catalogue, check_graph_sheet),
     "branches": (check_branches,),
     "appearance": (check_appearance, check_halos),
     "feedback": (check_inspection, check_orbit_feedback, check_axis_feedback, check_feedback),

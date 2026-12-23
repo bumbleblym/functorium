@@ -52,7 +52,7 @@
   <div id="dock">
   <section id="sheet" aria-label="Operation details">
     <div id="sheetBar">
-      <button id="sheetHandle" aria-expanded="false" aria-controls="inspector"><span></span></button>
+      <button id="sheetHandle" class="sheetHandle" aria-expanded="false" aria-controls="inspector"><span></span></button>
       <button id="viewBack" hidden data-icon="down" aria-label="Back to all view settings" title="All settings"></button>
       <button id="sheetClose" aria-label="Dismiss details">×</button>
     </div>
@@ -119,8 +119,11 @@
       <button class="legend" id="key" title="How to read this graph"></button>
     </div>
   </section>
-  <aside id="details" aria-label="Typeclass details" tabindex="-1"></aside>
-  <button id="mobilePeek" hidden></button>
+  <aside id="classSheet" aria-label="Typeclass details">
+    <button id="mobilePeek" class="sheetHandle" aria-controls="details"></button>
+    <button class="closePane" aria-label="Close details">×</button>
+    <div id="details" tabindex="-1"></div>
+  </aside>
 </main>
 <main id="compare" hidden></main>
 <dialog id="modal"></dialog>

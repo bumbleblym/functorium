@@ -411,7 +411,7 @@
 /* Reserve one fixed row for the handle. The inspector overlays it
    without changing either the drawing grid or the selector tracks. */
 #operations.compact {
-  --handle:44px;--side:clamp(284px,43vw,380px);
+  --side:clamp(284px,43vw,380px);
   grid-template-rows:minmax(0,1fr) var(--handle);
 }
 #operations.stacked {
@@ -438,11 +438,8 @@
   display:flex;align-items:center;position:relative;flex:none;height:calc(var(--handle) - 1px);
 }
 .compact #sheetHandle {
-  width:100%;height:100%;flex-direction:column;gap:5px;
-  font:400 var(--font-sm) var(--mono);touch-action:none;cursor:ns-resize;-webkit-user-select:none;user-select:none
+  flex-direction:column;gap:5px;font:400 var(--font-sm) var(--mono)
 }
-#sheetHandle:focus-visible {outline-offset:-3px}
-#sheetHandle::before {content:"";width:34px;height:3px;border-radius:2px;background:var(--muted)}
 #sheetBar :is(#sheetClose,#viewClose) {position:absolute;right:4px;top:0;width:38px;height:100%;color:var(--mid);font-size:var(--font-lg)}
 /* Keep the operation summary in the two tracks below the drawing.
    Comparisons retain their half-height stop. */
@@ -563,9 +560,6 @@
 @media(max-height:360px) {
   .compact #selectors {--heading:18px}
   .compact #square {padding-top:0}
-}
-@media(max-height:280px) {
-  #operations.compact {--handle:38px}
 }
 @container selectors (max-width:300px) {
   #selectors {--col:58px;--row:38px}

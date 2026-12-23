@@ -1,3 +1,4 @@
+import { bindSheetGestures } from './sheet.js'
 import { setupOperations } from './operations.js'
 import { entries, pairings, structuralLinks, contrasts, sourceRoots, papers } from './data.js'
 import { branches, branchFrame, nearbyFrame } from './branches.js'
@@ -71,7 +72,7 @@ function choose(id) {
   if (!entries[id]) return
   drawer=small.matches
   update({selected:id, page:locate(id,state.page), focused:true, mode:'graph'})
-  if(drawer)panel.focus({preventScroll:true})
+  if(drawer)peek.focus({preventScroll:true})
 }
 function clearFocus() {
   if (!state.focused) return
@@ -116,18 +117,15 @@ function tag(id,reason=''){return '<button title="'+esc(reason)+'" class="tag" d
 function snippet(text,imp='',label='code'){
  return '<div class="snippet"><button class="iconBtn copy" title="Copy '+label+(imp?' with imports':'')+'" aria-label="Copy '+label+'" data-copy="'+esc(imp?imp+'\n'+text:text)+'">'+icon('copy')+'</button><pre>'+highlight(text)+'</pre></div>'+(imp?'<pre class="imports">'+esc(imp)+'</pre>':'');
 }
-function sourceLink(d,short=false){
- const label=d.paper
-   ? (short?'Read the paper':d.mod)
-   : (short?(d.pkg==='form'?'Based on '+d.mod:d.mod):'Open '+d.mod+' documentation')
- const credit=short&&d.paper?' title="'+esc(d.mod)+'"':''
- return '<a target="_blank" rel="noopener noreferrer" href="'+esc(d.url)+'"'+credit+'>'+esc(label)+icon('external')+'</a>'
-}
 function crumb(d){
- return '<div class="crumb"><span class="pkg">'+(d.pkg==='form'?'presentation':d.pkg)+'</span>'+sourceLink(d,true)+'</div>';
+ const label=d.paper?'Read the paper':d.pkg==='form'?'Based on '+d.mod:d.mod
+ const credit=d.paper?' title="'+esc(d.mod)+'" aria-label="Read the paper, '+esc(d.mod)+'"':''
+ return '<div class="crumb"><span class="pkg">'+(d.pkg==='form'?'presentation':d.pkg)+'</span>'+
+   '<a target="_blank" rel="noopener noreferrer" href="'+esc(d.url)+'"'+credit+'><span>'+classLabel(label)+'</span>'+icon('external')+'</a></div>'
 }
 function defText(d){
- return snippet(d.def,'','definition')+(d.alt?'<p class="note">'+fmt(d.alt)+'</p>':'');
+ const notes=[d.alt,d.detail,d.paper&&d.mod].filter(Boolean)
+ return snippet(d.def,'','definition')+notes.map(note=>'<p class="note">'+fmt(note)+'</p>').join('')
 }
 const sections=[
  ['def','Minimal definition','code',defText],
@@ -141,33 +139,65 @@ function secLabel(k,name,d){
 }
 function showDetails(){
  const d=entries[state.selected];
- panel.innerHTML='<div class="hero"><button class="iconBtn closePane" aria-label="Close details">'+icon('close')+'</button>'+crumb(d)+
- '<div class="nameRow"><h1>'+esc(d.id)+'</h1><button class="outline" id="pairNow">'+icon('compare')+'Compare</button></div><p class="lead">'+esc(d.description)+'</p>'+presentationSwitch(d.id)+'</div>'+
+ panel.innerHTML='<header class="classHead"><div class="nameRow"><h1>'+classLabel(d.id)+'</h1>'+
+   '<button class="outline" id="pairNow" aria-label="Compare '+esc(d.id)+'">'+icon('compare')+'<span>Compare</span></button></div>'+
+   crumb(d)+'</header><div class="detailBody" tabindex="0" role="region" aria-label="Details for '+esc(d.id)+'">'+
+   '<div class="hero"><p class="lead">'+esc(d.description)+'</p>'+presentationSwitch(d.id)+'</div>'+
  sections.map(([k,name,ic,get])=>{
    const open=openSections.has(k);
    return '<div class="sec"><h2 class="secTitle"><button class="toggle" aria-expanded="'+open+'" aria-controls="sec-'+k+'" data-section="'+k+'">'+icon(ic)+secLabel(k,name,d)+(Array.isArray(d[k])?'<b>'+d[k].length+'</b>':'')+'<span class="chev">'+icon('down')+'</span></button></h2>'+
      '<div id="sec-'+k+'" class="secBody" '+(open?'':'hidden')+'>'+get(d)+'</div></div>';
- }).join('')+'<div class="reading">'+(d.detail?'<p>'+fmt(d.detail)+'</p>':'')+sourceLink(d)+'</div>';
- panel.scrollTop=0;
- $('#pairNow').onclick=()=>compare(d.id,nearest(d.id));
- $('.closePane').onclick=hideDrawer;
- $('#mobilePeek').innerHTML='<span>'+esc(d.id)+'</span> View details '+icon('down');
+ }).join('')+'</div>'
+ $('#pairNow').onclick=()=>compare(d.id,nearest(d.id))
 }
-function hideDrawer(){drawer=false;setDrawer();$('#mobilePeek').focus()}
+const classSheet=$('#classSheet'),peek=$('#mobilePeek')
 function setDrawer(){
- panel.classList.toggle('open',drawer&&small.matches);
- panel.inert=small.matches&&!drawer;
- $('#mobilePeek').hidden=!small.matches||drawer;
- $('#explore').classList.toggle('drawer',small.matches&&drawer);
+ const open=small.matches&&drawer
+ graphGesture.reset()
+ classSheet.style.removeProperty('--reveal-class')
+ panel.inert=small.matches&&!open
+ $('#workspace').inert=open
+ peek.setAttribute('aria-expanded',open)
+ peek.setAttribute('aria-label',state.selected+(open?', collapse details':', expand details'))
+ $('.closePane').hidden=!open
+ $('#explore').classList.toggle('drawer',open)
 }
-$('#mobilePeek').onclick=()=>{drawer=true;setDrawer();panel.focus()};
-small.addEventListener('change',()=>{drawer=false;setDrawer()});
+function toggleDrawer(open){
+ drawer=open
+ setDrawer()
+ peek.focus({preventScroll:true})
+}
+function hideDrawer(){toggleDrawer(false)}
+const graphGesture=bindSheetGestures({
+ root:$('#explore'),sheet:classSheet,handle:peek,
+ scroller:()=>drawer&&$('.detailBody'),
+ level:()=>Number(drawer),
+ stops:height=>[height-peek.offsetHeight,0],
+ step:(delta=drawer?-1:1)=>toggleDrawer(delta>0),
+ move:(opening,travel)=>classSheet.style.setProperty('--reveal-class',opening/travel),
+ release(next,cancelled){
+   if(cancelled) setDrawer()
+   else toggleDrawer(next===1)
+ },
+})
+$('.closePane').onclick=hideDrawer
+small.addEventListener('change',()=>{
+ const active=classSheet.contains(document.activeElement)
+ drawer=false
+ setDrawer()
+ if(active)(small.matches?peek:panel).focus({preventScroll:true})
+})
 panel.addEventListener('click',e=>{
  const b=e.target.closest('[data-section]'); if(!b)return;
  const k=b.dataset.section,open=!openSections.has(k);
  open?openSections.add(k):openSections.delete(k);
  b.setAttribute('aria-expanded',open);$('#sec-'+k).hidden=!open;
- if(open){const rect=b.parentElement.parentElement.getBoundingClientRect();if(rect.bottom>panel.getBoundingClientRect().bottom)panel.scrollBy({top:Math.min(rect.top-panel.getBoundingClientRect().top-12,rect.bottom-panel.getBoundingClientRect().bottom+18),behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'})}
+ if(open){
+   const body=b.closest('.detailBody'), bounds=body.getBoundingClientRect()
+   const rect=b.parentElement.parentElement.getBoundingClientRect()
+   if(rect.bottom>bounds.bottom)body.scrollBy({top:Math.min(rect.top-bounds.top-12,rect.bottom-bounds.bottom+18),
+     behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'})
+ }
 });
 document.addEventListener('click',async e=>{
  const go=e.target.closest('[data-go]'),cp=e.target.closest('[data-copy]');
@@ -191,7 +221,7 @@ const maxZoom = () => Math.max(2.5, 1.5 / fitScale)
 function transform(){
  plane.style.transform='translate('+tx+'px,'+ty+'px) scale('+scale+')'
  // A label belongs to one slot. Suppress fragments as they cross the frame.
- const {top,bottom}=graphInsets()
+ const {top,bottom}=insets
  const outside=new Set()
  for(const el of $('#nodes').children) {
    const id=el.dataset.slot,[x,y]=coords[id]
@@ -208,14 +238,15 @@ function transform(){
  canvas.style.backgroundPosition=tx+'px '+ty+'px';$('#percent').textContent=Math.round(scale*100)+'%'
  $('#out').disabled=zoom<=.4;$('#in').disabled=zoom>=maxZoom()
 }
-let width, height
+let width, height, insets
 function changedSize(){return width!==canvas.clientWidth || height!==canvas.clientHeight}
 // Framing a branch is a camera action. It never replaces the graph or changes the URL.
 function frameGraph(slots, initial=false) {
  if(!graph||!canvas.clientWidth)return
  width=canvas.clientWidth
  height=canvas.clientHeight
- const {top, bottom}=graphInsets()
+ insets=graphInsets()
+ const {top,bottom}=insets
  canvas.style.setProperty('--frame-top', top+'px')
  canvas.style.setProperty('--frame-bottom',bottom+'px')
  const usable=Math.max(90,height-top-bottom), span=width-(small.matches?20:42)
@@ -233,7 +264,7 @@ function frameGraph(slots, initial=false) {
 }
 function graphInsets() {
  const short=height<600
- if (small.matches) return short ? {top:52,bottom:102} : {top:64,bottom:130}
+ if (small.matches) return {top:short?52:64,bottom:Math.ceil(canvas.getBoundingClientRect().bottom-$('.bottomBar').getBoundingClientRect().top)+6}
  return short ? {top:56,bottom:60} : {top:72,bottom:72}
 }
 function fitGraph(){frameGraph(null)}
@@ -252,7 +283,7 @@ function clampPan(){
 function revealNode(id){
  if(!coords[id])return;
  let [x,y]=coords[id],px=x*scale+tx,py=y*scale+ty;
- const {top,bottom}=graphInsets()
+ const {top,bottom}=insets
  const mx=Math.min(width/2,(nodeW(id)/2+10)*scale),my=Math.min((height-top-bottom)/2,40*scale)
  tx+=Math.max(mx,Math.min(canvas.clientWidth-mx,px))-px;
  ty+=Math.max(top+my,Math.min(height-bottom-my,py))-py;
@@ -439,7 +470,7 @@ function renderCompare(){
  '<div class="pickRow">'+pick(a,'a')+'<button class="iconBtn" id="swap" title="Swap sides" aria-label="Swap sides">'+icon('swap')+'</button>'+pick(b,'b')+'</div>'+
  '<div class="contrast">'+overview(a,b)+'</div><div class="cRow intro">'+data.map(d=>'<div class="col">'+crumb(d)+'<p class="lead">'+esc(d.description)+'</p></div>').join('')+'</div>'+
  sections.map(([k,name,ic,get])=>'<section class="cSection"><h2>'+icon(ic)+(k==='def'&&data.some(d=>d.pkg==='form')?'Definitions & forms':name)+'</h2><div class="cRow">'+data.map(d=>'<div class="col">'+get(d)+'</div>').join('')+'</div></section>').join('')+
- '<div class="cRow">'+data.map(d=>'<div class="reading">'+fmt(d.detail)+'<br>'+sourceLink(d)+'</div>').join('')+'</div></div>';
+ '</div>';
  $('#compare').scrollTop=0;
  $('#swap').onclick=()=>compare(b,a);$('#goBack').onclick=()=>update({mode:'graph'});
  for(let el of $$('[data-pair]'))el.onclick=()=>compare(...el.dataset.pair.split(','));
@@ -519,6 +550,7 @@ const operationsView = setupOperations(update,icon,highlight,openModal)
 function render(old){
  const g=state.mode==='graph', ops=state.mode==='operations'
  if(!ops&&old?.mode==='operations')operationsView.leave()
+ if(!g&&drawer){drawer=false;setDrawer()}
  $('#operations').hidden=!ops
  $('#explore').hidden=!g
  $('#compare').hidden=state.mode!=='compare'
@@ -560,6 +592,7 @@ document.addEventListener('keydown',e=>{
  }
  if(e.key==='?'){help();return}
  if(e.metaKey||e.ctrlKey||e.altKey||state.mode!=='graph')return;
+ if(drawer)return
  if(e.key==='0')fitGraph();
  if(e.key==='+'||e.key==='=')zoomAt(zoom*1.25);
  if(e.key==='-')zoomAt(zoom/1.25);

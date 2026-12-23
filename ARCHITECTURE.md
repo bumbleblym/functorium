@@ -77,6 +77,10 @@ guide and generated licences page. [operations.css](web/operations.css)
 owns projection-specific contrast, geometry and responsive sheet rules.
 The stage can tint its background within the current theme.
 
+[Sheet gestures](web/sheet.js) handle dragging, keyboard steps and transfer
+from scrolling. Each view supplies the stops and decides how settling
+affects its inspector. Opening details preserves the diagram camera.
+
 [appearance.js](web/appearance.js) runs synchronously before styles in
 both documents. It resolves system appearance, migrates the legacy light
 flag and persists explicit overrides only. [app.js](web/app.js) binds

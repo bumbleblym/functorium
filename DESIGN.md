@@ -47,7 +47,7 @@ Record changes to responsibilities and invariants in Architecture.
 
 - Choose layouts by the space the subject and its controls need. Fit transient surfaces to their contents and keep them stable during interaction.
 - Keep adjacent surfaces level with a subtle separator. Increase elevation progressively with actual overlap.
-- Scroll long details independently of the diagram. Show where content continues and how much remains.
+- Keep the subject and its source visible while long details scroll independently of the diagram. Show where content continues and how much remains.
 - Provide keyboard equivalents, visible focus, complete accessible names and a way back to the triggering control.
 - Preserve selectable mathematical text and its reading order. Expose each expression once to assistive technology.
 - Follow system appearance and motion preferences unless overridden. Preserve every outcome with motion reduced.

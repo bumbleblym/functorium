@@ -28,8 +28,7 @@ export function setupSheet(prefs, reduced, endSample, setBoundary) {
     formula = '',
     previous,
     pending,
-    origin,
-    drag
+    origin
   const focus = (el) => el?.focus({ preventScroll: true })
   function motion() {
     sheet.style.setProperty('--duration', reduced.matches ? '0ms' : 150 / prefs.speed + 'ms')
@@ -45,7 +44,7 @@ export function setupSheet(prefs, reduced, endSample, setBoundary) {
     cancelAnimationFrame(boundaryFrame)
     if (!stacked) return setBoundary(Infinity)
     if (stageHalf == null) return
-    if (drag?.active) return boundaryAt(drag.stops[0] - drag.offset)
+    if (gesture.opening != null) return boundaryAt(gesture.opening)
     const transition = sheet.getAnimations().find(a => a.transitionProperty === '--opening')
     if (!transition) return boundaryAt(Number(getComputedStyle(sheet).getPropertyValue('--opening')))
     const { effect } = transition
@@ -130,8 +129,7 @@ export function setupSheet(prefs, reduced, endSample, setBoundary) {
       positions.set(editing, panel.scrollTop)
       if (editing === 'full') fullGroups = groups.filter(section => section.open)
     }
-    drag = null
-    sheet.classList.remove('dragging')
+    gesture.reset()
     sheet.style.removeProperty('--opening')
     const operation = panel.hidden && !$('derived').hidden
     if (operation && value) folded = false
@@ -354,12 +352,51 @@ export function setupSheet(prefs, reduced, endSample, setBoundary) {
   panel.onkeydown = (e) => {
     if (e.key !== 'Escape') e.stopPropagation()
   }
-  function step(delta) {
+  function step(delta = level === 2 ? -1 : 1) {
     cancel()
     if (!level) origin = handle
     if (level + delta <= 0) dismiss()
     else snap(Math.min(2, level + delta))
   }
+  const gesture = bindSheetGestures({
+    root, sheet, handle, step,
+    scroller: () => compact && (panel.hidden ? inspector : panel),
+    level: () => level,
+    stops(height) {
+      cancel()
+      const middle = group || sheet.classList.contains('operation') ? height - preview :
+        !panel.hidden && indexHeight ? height - Math.min(height / 2, indexHeight) : height / 2
+      return [height - bar.offsetHeight - 1, middle, 0]
+    },
+    move(opening) {
+      cancelAnimationFrame(boundaryFrame)
+      sheet.style.setProperty('--opening', opening)
+      boundaryAt(opening)
+    },
+    release(next, cancelled) {
+      if (cancelled) snap(level)
+      else if (next === 0) dismiss()
+      else snap(next)
+    },
+  })
+  return {
+    measure,
+    reveal,
+    change,
+    settled,
+    motion,
+    dismiss,
+    cancel,
+    get compact() {
+      return compact
+    },
+  }
+}
+
+// A handle moves between ordered stops, from folded to fully open. Each
+// view owns the available stops, scroll area and effects of settling.
+export function bindSheetGestures({ root, sheet, handle, scroller, level, stops: positions, step, move, release }) {
+  let drag
   handle.onkeydown = (e) => {
     if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return
     e.preventDefault()
@@ -368,23 +405,18 @@ export function setupSheet(prefs, reduced, endSample, setBoundary) {
   let swiped = false
   handle.onclick = (e) => {
     if (swiped && e.detail) return
-    step(level === 2 ? -1 : 1)
+    step()
   }
   // Read the live transform once at grab time (including mid-snap).
   // Subsequent samples share this geometry for translation and title motion.
   function begin(id, y, time) {
-    cancel()
-    const height = sheet.offsetHeight
+    const stops = positions(sheet.offsetHeight)
     const start = sheet.getBoundingClientRect().top - root.getBoundingClientRect().top
-    const middle = group || sheet.classList.contains('operation') ? height - preview :
-      !panel.hidden && indexHeight ? height - Math.min(height / 2, indexHeight) : height / 2
-    const stops = [height - bar.offsetHeight - 1, middle, 0]
     drag = { id, y, time, start, stops, velocity: 0, last: y, offset: start, active: false }
   }
   function follow(y, time) {
     const d = drag
     if (!d.active && Math.abs(y - d.y) < 4) return
-    if (!d.active) cancelAnimationFrame(boundaryFrame)
     d.active = true
     const dt = time - d.time
     if (dt > 0) d.velocity = 0.3 * d.velocity + (0.7 * (y - d.last)) / dt
@@ -392,27 +424,25 @@ export function setupSheet(prefs, reduced, endSample, setBoundary) {
     d.time = time
     d.offset = Math.max(0, Math.min(d.stops[0], d.start + y - d.y))
     sheet.classList.add('dragging')
-    const opening = d.stops[0] - d.offset
-    sheet.style.setProperty('--opening', opening)
-    boundaryAt(opening)
+    move(d.stops[0] - d.offset, d.stops[0])
   }
   function end(time, cancelled) {
     const d = drag
     drag = null
     if (!d?.active) return
-    if (cancelled) return snap(level)
+    const current = level()
+    if (cancelled) return release(current, true)
     const velocity = time - d.time < 85 ? Math.max(-2, Math.min(2, d.velocity)) : 0
-    const travel = d.offset - d.stops[level]
+    const travel = d.offset - d.stops[current]
     const predicted = d.offset + velocity * 110
     let next = d.stops.reduce(
       (best, y, i) => (Math.abs(y - predicted) < Math.abs(d.stops[best] - predicted) ? i : best),
-      level,
+      current,
     )
-    if (next === level && (Math.abs(velocity) > 0.45 || Math.abs(travel) > Math.min(48, d.stops[0] * 0.18))) {
-      next = Math.max(0, Math.min(2, level - Math.sign(Math.abs(velocity) > 0.45 ? velocity : travel)))
+    if (next === current && (Math.abs(velocity) > 0.45 || Math.abs(travel) > Math.min(48, d.stops[0] * 0.18))) {
+      next = Math.max(0, Math.min(d.stops.length - 1, current - Math.sign(Math.abs(velocity) > 0.45 ? velocity : travel)))
     }
-    if (next === 0) dismiss()
-    else snap(next)
+    release(next, false)
   }
   handle.onpointerdown = (e) => {
     if (!e.isPrimary || e.button !== 0) return
@@ -437,10 +467,10 @@ export function setupSheet(prefs, reduced, endSample, setBoundary) {
   sheet.addEventListener(
     'touchstart',
     (e) => {
-      const scroller = panel.hidden ? inspector : panel
+      const content = scroller()
       touch =
         e.touches.length === 1 &&
-        scroller.scrollTop <= 0 &&
+        content && content.scrollTop <= 0 &&
         !e.target.closest('button,input,select,textarea,a,#sheetBar')
           ? { origin: e.touches[0], time: e.timeStamp }
           : null
@@ -474,15 +504,12 @@ export function setupSheet(prefs, reduced, endSample, setBoundary) {
       if (drag?.id === 'content') end(e.timeStamp, event === 'touchcancel')
     })
   return {
-    measure,
-    reveal,
-    change,
-    settled,
-    motion,
-    dismiss,
-    cancel,
-    get compact() {
-      return compact
+    get opening() {
+      return drag?.active ? drag.stops[0] - drag.offset : null
+    },
+    reset() {
+      drag = touch = null
+      sheet.classList.remove('dragging')
     },
   }
 }

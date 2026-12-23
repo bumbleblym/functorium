@@ -34,12 +34,13 @@
       ])
     const mobile = width <= 780
     check($('#details h1')?.textContent === 'Monoidal', 'Legacy form link')
-    const paper = $('#details .reading a')
+    const paper = $('#details .crumb a')
     check(
-      paper.textContent.includes('Applicative programming with effects') &&
-        paper.textContent.includes('Conor McBride & Ross Paterson') &&
-        paper.href === $('#details .crumb a').href,
-      'Monoidal source and full citation identify the same work',
+      paper.href.endsWith('Applicative.pdf#page=10') &&
+        paper.title.includes('Applicative programming with effects') &&
+        paper.title.includes('Conor McBride & Ross Paterson') &&
+        $('#sec-def').textContent.includes(paper.title) && all('#details a').length === 1,
+      'One Monoidal source link with the full citation beside the definition',
     )
     const form = $('[data-slot=Applicative]')
     check(form.querySelector('span').textContent === 'Applicative' &&
