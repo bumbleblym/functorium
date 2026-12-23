@@ -8,6 +8,7 @@ import Data.Either (isLeft)
 import qualified Data.Map.Strict as Map
 import Functorium hiding (Contravariant, left, right)
 import qualified Data.Set as Set
+import Functorium.Normal
 import Functorium.Operations
 import Functorium.Term
 import qualified Functorium.Edges as E
@@ -21,8 +22,48 @@ import Data.Void (absurd)
 check :: String -> Bool -> IO ()
 check label ok = unless ok (fail label)
 
+checkNormal :: IO ()
+checkNormal = do
+  let a = Var A
+      b = Var B
+      one = Unit Product
+      zero = Unit Sum
+      pair = Tensor Product
+      choice = Tensor Sum
+      same x y = normalise x == normalise y
+      terms = [one,zero,a,b,F a,Fun a b,Fun a zero,Fun (Fun a zero) b,
+               pair a b,choice a b,choice one a,pair b (choice one a)]
+      triples label law = sequence_
+        [check (label ++ " for " ++ show (x,y,z)) (law x y z) | x <- terms, y <- terms, z <- terms]
+  check "powers store their input first, including the empty product" $
+    normalise a == Normal [Power (Normal []) (AVar A)] &&
+    normalise (Fun a (F b)) == Normal [Power (normalise a) (AF (normalise b))] &&
+    normalise (Fun a zero) == Normal [Power (normalise a) AVoid]
+  check "products and sums retain multiplicities and eliminate their units" $
+    normalise (pair b (pair a a)) == Normal [Power (Normal []) (AVar v) | v <- [A,A,B]] &&
+    normalise (choice b (choice a a)) == Normal [Power (Normal []) (ASum (map normalise [a,a,b]))] &&
+    and [same (pair x one) x && same (choice x zero) x && same (pair x zero) zero | x <- terms]
+  check "terminal and initial arrows" $
+    and [same (Fun one x) x && same (Fun x one) one && same (Fun zero x) one | x <- terms]
+  triples "currying and argument permutation" $ \x y z ->
+    same (Fun (pair x y) z) (Fun y (Fun x z))
+  triples "product results split even when one component is Void" $ \x y z ->
+    same (Fun x (pair y z)) (pair (Fun x y) (Fun x z))
+  triples "sum inputs split into cases" $ \x y z ->
+    same (Fun (choice x y) z) (pair (Fun x z) (Fun y z))
+  check "a function into Void only determines factors with the required input" $
+    same (pair (Fun a zero) (Fun (pair a b) b)) (Fun a zero) &&
+    not (same (pair (Fun a zero) (Fun b a)) (Fun a zero))
+  check "a choice of functions is different from a function returning a choice" $
+    not (same (choice (Fun a a) (Fun a b)) (Fun a (choice a b)))
+  check "F preserves isomorphisms without distributing over tensors" $
+    and [same (F (Tensor t a b)) (F (Tensor t b a)) &&
+         not (same (F (Tensor t a b)) (Tensor t (F a) (F b))) &&
+         not (same (F (Unit t)) (Unit t)) | t <- [Product,Sum]]
+
 main :: IO ()
 main = do
+  checkNormal
   check "Aeson byte round trip" (eitherDecode (encode catalogue) == Right catalogue)
   check "Aeson value round trip" (fromJSON (toJSON catalogue) == Success catalogue)
   check "all class and presentation IDs have matching entries" $

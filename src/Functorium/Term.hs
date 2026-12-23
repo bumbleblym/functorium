@@ -8,7 +8,7 @@ module Functorium.Term
 import Data.Text (Text)
 
 data Tensor = Product | Sum deriving (Eq, Ord, Show, Enum, Bounded)
-data Variable = A | B deriving (Eq, Show)
+data Variable = A | B deriving (Eq, Ord, Show)
 
 data Term
   = Var Variable

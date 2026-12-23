@@ -21,6 +21,16 @@ argument order. Reversal swaps only the outer endpoints at each arity.
 The renderer preserves grouping with right-associative arrows and
 tighter type application.
 
+[Normal](src/Functorium/Normal.hs) derives comparison keys from terms
+under total, extensional equality. Each key is a sorted product of
+functions with atomic results. Currying collects inputs, product results
+split into factors and sum inputs split into cases. Keep other sums
+factored and normalise inside `F` without assuming it preserves either
+tensor. A factor `u -> Void` determines any factor `(u,v) -> a` by
+absurdity. Equal keys imply a structural isomorphism. Different keys can
+still denote isomorphic types. Display and syntactic reversal use the
+original terms.
+
 The [study renderer](web/study.js) uses the same source string for a
 signature and its copy action. Diagram paths express obligations. Proof
 sketches, finite tests and counterexamples carry different evidence.
