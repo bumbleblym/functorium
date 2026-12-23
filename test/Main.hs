@@ -74,10 +74,11 @@ checkBinders = forM_ binaryOperations $ \op -> do
     toVariance v == (if c == d then T.Covariant else T.Contravariant)
   check ("both signatures bind f at the coordinate variance for " ++ show op) $
     functorBinder op == f && unitBinders op == [f] && operationBinders op == [f,a,b]
-  check ("binary signature has kind Type for " ++ show op) $
-    kindOf (operationBinders op) (operationTerm op) == Right Type
-  check ("unit signature has kind Type for " ++ show op) $
-    kindOf (unitBinders op) (unitTerm op) == Right Type
+  check ("closed binary signature for " ++ show op) $
+    kindOf [] (operationTerm op) == Right Type &&
+    renderTerm (operationTerm op) == "forall f a b. " <> signature op
+  check ("closed unit signature for " ++ show op) $
+    kindOf [] (unitTerm op) == Right Type
 
 bound :: Char -> Head
 bound = Bound . singletonName
@@ -138,6 +139,8 @@ checkQuantifiers = do
   check "a binder cannot escape its body or occur twice in one group" $
     kindOf [] (fun identity aTerm) == Left (UnboundName (singletonName 'a')) &&
     kindOf [] (q [a,a] aTerm) == Left (DuplicateBinder (singletonName 'a'))
+  check "opening one quantifier leaves inner scopes intact" $
+    splitForall (q [b] identity) == ([b],identity) && splitForall aTerm == ([],aTerm)
   check "a quantified body must have kind Type" $
     let bare = App (bound 'f') []
     in kindOf [] (q [f] bare) == Left (KindMismatch bare Type (unary T.Covariant))
@@ -324,9 +327,14 @@ main = do
   let at c inner d outer = Operation (Side c inner) (Side d outer)
   let mixed = at Dual Sum Id Product
   check "unit and tensor use the same domain and codomain" $
-    unitTerm mixed == fun (unit Product) (fTerm (unit Sum)) &&
-    operationTerm mixed == fun (tensor Product (fTerm aTerm) (fTerm bTerm))
-                               (fTerm (tensor Sum aTerm bTerm))
+    unitTerm mixed == Quant Universal (unitBinders mixed) (fun (unit Product) (fTerm (unit Sum))) &&
+    operationTerm mixed == Quant Universal (operationBinders mixed)
+      (fun (tensor Product (fTerm aTerm) (fTerm bTerm)) (fTerm (tensor Sum aTerm bTerm)))
+  check "identical arrow shapes retain different quantified mapping requirements" $
+    let apply = at Id Product Id Product
+        divise = at Dual Product Id Product
+    in signature apply == signature divise &&
+       all (\sig -> normalise (sig apply) /= normalise (sig divise)) [operationTerm,unitTerm]
   let ab = fun aTerm bTerm
   check "function arguments and results associate differently" $
     renderTerm (fun ab aTerm) == "(a -> b) -> a" &&
@@ -362,12 +370,13 @@ main = do
     and [let f = toCategorical (Operational x y Lax w)
              g = toCategorical (Operational x y Oplax w)
          in case (sig f, sig g) of
-              (App (Former Fun) [a,b], App (Former Fun) [c,d]) -> a == d && b == c
+              (Quant Universal bs (App (Former Fun) [a,b]), Quant Universal cs (App (Former Fun) [c,d])) ->
+                bs == cs && a == d && b == c
               _ -> False
         | x <- [Product,Sum], y <- [Covariant,Contravariant], w <- [Product,Sum]
         , sig <- [operationTerm,unitTerm]]
   check "unit arrows" $
-    map (renderTerm . unitTerm) binaryOperations ==
+    map (renderTerm . snd . splitForall . unitTerm) binaryOperations ==
       [ "() -> f ()","() -> f Void","() -> f ()","() -> f Void"
       , "Void -> f ()","Void -> f Void","Void -> f ()","Void -> f Void"
       , "f () -> ()","f Void -> ()","f () -> ()","f Void -> ()"

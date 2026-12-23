@@ -90,8 +90,8 @@ functorBinder :: Operation -> Binder
 functorBinder op = Binder fName (Arrow (toVariance (variance op)) Type Type)
 
 unitBinders, operationBinders :: Operation -> [Binder]
-unitBinders op = [functorBinder op]
-operationBinders op = [functorBinder op, Binder aName Type, Binder bName Type]
+unitBinders = fst . splitForall . unitTerm
+operationBinders = fst . splitForall . operationTerm
 
 direct :: Operation -> Term -> Term -> Term
 direct op = case direction op of Lax -> fun; Oplax -> flip fun
@@ -100,9 +100,12 @@ applyF :: Term -> Term
 applyF x = App (Bound fName) [x]
 
 unitTerm, operationTerm :: Operation -> Term
-unitTerm op@(Operation (Side _ c) (Side _ d)) = direct op (unit d) (applyF (unit c))
+unitTerm op@(Operation (Side _ c) (Side _ d)) =
+  Quant Universal [functorBinder op] $
+    direct op (unit d) (applyF (unit c))
 operationTerm op@(Operation (Side _ c) (Side _ d)) =
-  direct op (tensor d (applyF a) (applyF b)) (applyF (tensor c a b))
+  Quant Universal [functorBinder op, Binder aName Type, Binder bName Type] $
+    direct op (tensor d (applyF a) (applyF b)) (applyF (tensor c a b))
   where
     a = App (Bound aName) []
     b = App (Bound bName) []
@@ -119,8 +122,12 @@ unitName op = case w of
       (Product,Oplax) -> "Unone"
       (Sum,Oplax) -> "Unzero"
 
+-- Haskell signatures implicitly quantify their outer type variables.
+renderSignature :: Term -> Text
+renderSignature = renderTerm . snd . splitForall
+
 signature :: Operation -> Text
-signature = renderTerm . operationTerm
+signature = renderSignature . operationTerm
 
 instance ToJSON Side where
   toJSON (Side o t) = object ["orientation" .= show o, "tensor" .= show t]
@@ -136,7 +143,7 @@ operationFields op =
   , "operationName" .= operationName op
   , "signature" .= signature op
   , "unitName" .= unitName op
-  , "unitSignature" .= renderTerm (unitTerm op)
+  , "unitSignature" .= renderSignature (unitTerm op)
   ]
 
 instance ToJSON Operation where

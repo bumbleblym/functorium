@@ -6,7 +6,7 @@ module Functorium.Term
   , Variance (..), subsumes, Kind (..), subkind, Binder (..)
   , Tensor (..), Former (..), formerKind, Head (..), Quantifier (..), Term (..)
   , KindError (..), kindOf
-  , unit, tensor, fun, renderTerm
+  , unit, tensor, fun, splitForall, renderTerm
   ) where
 
 import Control.Monad (foldM)
@@ -106,6 +106,11 @@ tensor t x y = App (Former (Tensor t)) [x,y]
 
 fun :: Term -> Term -> Term
 fun x y = App (Former Fun) [x,y]
+
+-- | Inspect just the outer binder group, leaving nested scopes intact.
+splitForall :: Term -> ([Binder], Term)
+splitForall (Quant Universal bs body) = (bs,body)
+splitForall t = ([],t)
 
 -- Haskell arrows associate to the right. Application binds more tightly.
 data TyPrec = TopPrec | FunPrec | AppPrec deriving (Eq, Ord)
