@@ -25,9 +25,10 @@ Check normalisation with an independent interpreter for the original terms.
 Match each constructor explicitly so GHC can flag missing cases as the
 syntax grows. Equal keys must give equal cardinalities in every tested model.
 A mismatch refutes soundness. Agreement on finite examples cannot prove it.
-For quantifier exchange, compare the classes of closed terms with those
-obtained by permuting open variables of the same kind. Keep each variable's
-interpretation fixed when checking the open terms themselves.
+
+Test quantified laws with both fresh names and potential capture. Isolate
+exchange inside a single factor when comparing against permutations of
+open variables. Separate product factors can exchange independently.
 
 ## Iterate locally
 

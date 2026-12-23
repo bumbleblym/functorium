@@ -156,14 +156,13 @@ checkQuantifiers = do
     let arrow = fun aTerm bTerm
     in same (q [a,b] arrow) (q [b,a] arrow) &&
        same (q [a,b] aTerm) (q [a,b] bTerm) &&
-       not (same (q [a,b] arrow) (q [a,b] (fun aTerm aTerm))) &&
-       not (same (q [a,b] aTerm) (q [a] aTerm))
+       not (same (q [a,b] arrow) (q [a,b] (fun aTerm aTerm)))
   check "merge adjacent universals even when the product unit exposes them" $
     let arrow = fun aTerm bTerm
         nested = q [b] arrow
     in same (q [a] nested) (q [b,a] arrow) &&
        same (q [a] (tensor Product (unit Product) nested)) (q [b,a] arrow) &&
-       not (same (q [a] (fun aTerm (q [b] bTerm))) (q [a,b] arrow))
+       same (q [a] (fun aTerm (q [b] bTerm))) (q [a,b] arrow)
   check "exchange moves kinds with their binders after resolving shadowing" $
     let outer = Binder (singletonName 'a') (unary T.Covariant)
         contra = Binder (singletonName 'g') (unary T.Contravariant)
@@ -172,9 +171,9 @@ checkQuantifiers = do
        not (same (q [f,contra] (fTerm aTerm)) (q [f,contra] (App (var 'g') [aTerm])))
   check "an outer exchange can change the least order of an inner scope" $
     let d = Binder (singletonName 'd') Type
-        inner = q [c,d] (tensor Product (fun aTerm (App (var 'c') []))
-                                        (fun bTerm (App (var 'd') [])))
-        body = fun aTerm inner
+        inner = q [c,d] (tensor Sum (fun aTerm (App (var 'c') []))
+                                    (fun bTerm (App (var 'd') [])))
+        body = fun aTerm (fTerm inner)
     in same (q [a,b] body) (q [b,a] body)
   check "normalisation under a quantifier respects renaming and nested applications" $
     same (q [a] (tensor Product aTerm (unit Product))) (q [b] bTerm) &&
@@ -183,17 +182,80 @@ checkQuantifiers = do
   check "renaming binders cannot change the order of curried input factors" $
     same (q [a,b] (fun (tensor Product aTerm bTerm) aTerm))
          (q [b,a] (fun bTerm (fun aTerm bTerm)))
-  check "local variables sort before free variables in a quantified product" $
+  check "local variables sort before free variables inside a constructor argument" $
     let one = Normal []
-        body = Normal [Power one (ALocal 0 []), Power one (AApp (var 'b') [])]
-    in normalise (q [a] (tensor Product bTerm aTerm)) ==
+        arg = Normal [Power one (ALocal 0 []), Power one (AApp (var 'b') [])]
+        body = Normal [Power one (AApp (var 'f') [arg])]
+    in normalise (q [a] (fTerm (tensor Product bTerm aTerm))) ==
        Normal [Power one (AQuant Universal [Type] body)]
-  check "quantified types remain single atoms with their binder kinds" $
-    not (same (q [a] (tensor Product aTerm aTerm)) (tensor Product (q [a] aTerm) (q [a] aTerm))) &&
-    not (same (q [a] (unit Product)) (unit Product)) &&
+  check "quantified factors retain their binder kinds" $
     not (same (q [f] (fTerm (unit Product)))
               (q [Binder (singletonName 'f') (unary T.Contravariant)] (fTerm (unit Product)))) &&
     same (tensor Product identity (unit Product)) identity
+  check "remove only vacuous binders, including shadowed names and unused constructors" $
+    same (q [a] bTerm) bTerm && same (q [f,a,b] aTerm) (q [a] aTerm) &&
+    same (q [a] identity) identity && same (q [] aTerm) aTerm &&
+    same (q [a] (tensor Product aTerm (unit Sum))) (unit Sum) &&
+    not (same (q [f] (fTerm bTerm)) (fTerm bTerm))
+  check "outer occurrences survive vacuous binders and nested constructor arguments" $
+    let inner = q [b] (fun bTerm aTerm)
+    in same (q [a] (fTerm (q [c] inner))) (q [a] (fTerm inner)) &&
+       not (same (q [a] (fTerm inner)) (fTerm inner))
+  check "moving a universal out of the result avoids capturing the input" $
+    same (fun aTerm identity) (q [b] (fun aTerm (fun bTerm bTerm))) &&
+    not (same (fun aTerm identity) (q [a] (fun aTerm (fun aTerm aTerm)))) &&
+    not (same (q [a] (fun (fTerm aTerm) aTerm)) (fun (fTerm aTerm) (q [a] aTerm))) &&
+    not (same (fun identity bTerm) (q [a] (fun (fun aTerm aTerm) bTerm)))
+  check "result quantifiers cross curried inputs and preserve nested scopes" $
+    let x = fTerm (q [b] (fun bTerm aTerm))
+        y = App (var 'c') []
+    in same (q [a,f] (fun x (fun aTerm (q [c] y))))
+            (q [a,f,c] (fun (tensor Product x aTerm) y))
+  let independent = termsUpTo 1 bTerm (App (var 'c') [])
+  forM_ independent $ \x -> do
+    check ("unused universal over " ++ show x) $ same (q [a] x) x
+    forM_ (termsUpTo 1 aTerm bTerm) $ \y ->
+      check ("universal in arrow result for " ++ show (x,y)) $
+        same (q [b] (fun x (q [a] y))) (q [b,a] (fun x y))
+
+checkUniversalProducts :: IO ()
+checkUniversalProducts = do
+  let a = Binder (singletonName 'a') Type
+      b = Binder (singletonName 'b') Type
+      q = Quant Universal [a]
+      both = Quant Universal [a,b]
+      pair = tensor Product
+      choice = tensor Sum
+      one = unit Product
+      same x y = normalise x == normalise y
+  check "universal quantification preserves the empty product" $
+    same (q one) one && same (both (fun aTerm one)) one &&
+    same (q (fun (unit Sum) aTerm)) one
+  check "product factors exchange their binders independently and retain multiplicity" $
+    same (both (pair aTerm bTerm)) (pair (both aTerm) (both aTerm)) &&
+    not (same (both (pair aTerm bTerm)) (both aTerm))
+  check "each factor keeps only its own binders, even after shadowing" $
+    same (q (pair aTerm (q aTerm))) (pair (q aTerm) (q aTerm)) &&
+    same (q (pair aTerm bTerm)) (pair (q aTerm) bTerm)
+  check "quantification splits products exposed by arrows" $
+    let x = fun aTerm aTerm
+        y = fun bTerm aTerm
+    in same (q (fun (choice aTerm bTerm) aTerm)) (pair (q x) (q y)) &&
+       same (q (fun aTerm (pair aTerm bTerm))) (pair (q x) (q (fun aTerm bTerm)))
+  check "quantification stays outside sums and opaque applications" $
+    not (same (q (choice aTerm bTerm)) (choice (q aTerm) (q bTerm))) &&
+    not (same (q (fTerm (pair aTerm bTerm))) (pair (q (fTerm aTerm)) (q (fTerm bTerm)))) &&
+    not (same (q (fTerm aTerm)) (fTerm (q aTerm)))
+  check "absurdity matches quantified inputs after removing unused binders" $
+    let negative = fun (fTerm aTerm) (unit Sum)
+        result = fun (fTerm aTerm) bTerm
+        unrelated = fun aTerm bTerm
+    in same (pair (q negative) (both result)) (q negative) &&
+       not (same (pair (q negative) (both unrelated)) (q negative))
+  let terms = termsUpTo 1 aTerm bTerm
+  forM_ terms $ \x -> forM_ terms $ \y ->
+    check ("universal product law for " ++ show (x,y)) $
+      same (both (pair x y)) (pair (both x) (both y))
 
 -- Leaves have depth zero. Each composite occurs once, at its outer constructor.
 termsUpTo :: Int -> Term -> Term -> [Term]
@@ -245,9 +307,9 @@ checkNormalSoundness = do
       classes = Set.fromList . Map.elems . groupByKeys
       close = Quant Universal [Binder (singletonName 'f') (T.Arrow T.Covariant Type Type),
                                Binder (singletonName 'a') Type, Binder (singletonName 'b') Type]
-  -- Only a and b share a kind. Compare the two open instantiations independently.
-  check "closing terms identifies exactly the open classes related by swapping a and b" $
-    classes (map (normalise . close) terms) == classes (zipWith min keys (map normalise swapped))
+  -- Keep each body in one opaque argument so its factors cannot exchange independently.
+  check "closing f t identifies exactly the open classes related by swapping a and b" $
+    classes (map (normalise . close . fTerm) terms) == classes (zipWith min keys (map normalise swapped))
   check "the model distinguishes the two variables and applies f recursively" $
     let size = cardinality 2 3 maybeOf
     in size (fun aTerm bTerm) == 9 && size (fTerm (fTerm aTerm)) == 4
@@ -334,6 +396,7 @@ main = do
   checkBinders
   checkKindOf
   checkQuantifiers
+  checkUniversalProducts
   checkApplications
   checkNormalSoundness
   checkNormal

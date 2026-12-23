@@ -37,11 +37,15 @@ under total, extensional equality. Each key is a sorted product of
 functions with atomic results. The empty product is `()` and the empty
 sum is `Void`. Currying collects inputs, product results split into
 factors and sum inputs split into cases. Keep other sums factored.
-Only fully applied formers have structural rules. Resolve local names by
-binding position and preserve free names. Merge adjacent universals after
-normalising the body. Their independent binders can exchange, so sort
-by kind and take the least body over permutations within each kind.
-Keep the whole quantified type as one atom, including unused binders.
+Only fully applied formers have structural rules.
+
+Resolve local names by binding position and preserve free names. Lift
+result quantifiers over arrows without capturing inputs. Universals
+distribute over products, so merge adjacent scopes per factor. Assume
+parametric polymorphism and drop binders unused in that factor. Sort the
+remaining binders by kind and take the least body over exchanges within
+each kind.
+
 Opaque applications retain their head and normalised arguments in order.
 Assume they preserve isomorphisms without assuming they preserve either
 tensor. A factor `u -> Void` determines any factor `(u,v) -> a` by

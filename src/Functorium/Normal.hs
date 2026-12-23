@@ -4,8 +4,8 @@ module Functorium.Normal
   ( Normal (..), Power (..), Atom (..), normalise
   ) where
 
-import Data.List (elemIndex, isSubsequenceOf, nub, partition, permutations, sort)
-import qualified Data.Map.Strict as Map
+import qualified Data.IntSet as IntSet
+import Data.List (delete, elemIndex, isSubsequenceOf, nub, partition, sort)
 import Data.Maybe (fromMaybe)
 import Functorium.Term
 
@@ -28,20 +28,35 @@ one = Normal []
 atom :: Atom -> Normal
 atom a = Normal [Power one a]
 
+-- A quantified factor stores a single arrow under its binders.
+open :: Power -> ([Kind], Power)
+open (Power (Normal []) (AQuant Universal ks (Normal [p]))) = (ks,p)
+open p = ([],p)
+
 -- A function into Void, if it exists, is unique. Keep all other multiplicities.
 productOf :: [Power] -> Normal
 productOf ps = Normal (sort (filter (needed negatives) (nub negatives ++ others)))
   where
-    (negatives,others) = partition (\(Power _ a) -> a == ASum []) ps
+    (negatives,others) = partition negative ps
+    negative p = let (_,Power _ result) = open p in result == ASum []
 
 -- Given u -> Void, any (u,v) -> a is determined by absurdity. This includes
 -- Void × a ≅ Void. Check containment on sorted factors, omitting arguments
 -- already determined by a function into Void inside the input itself.
 needed :: [Power] -> Power -> Bool
-needed context p@(Power (Normal xs) _) = not (any determines context)
+needed context p = not (any determines context)
   where
-    determines q@(Power (Normal ys) (ASum [])) = p /= q && filter (needed xs) ys `isSubsequenceOf` xs
-    determines _ = False
+    (ks,Power (Normal xs) _) = open p
+    -- After distribution the two factors can use different subsets of
+    -- the original binders. Compare their inputs in a common scope.
+    determines q = case open q of
+      (ls,Power u (ASum [])) | p /= q ->
+        let outer = shift (length ls) (length ks) q
+            covers local =
+              let Normal ys = rename (local ++ outer) u
+              in filter (needed xs) ys `isSubsequenceOf` xs
+        in any covers (align ls ks)
+      _ -> False
 
 summands :: Normal -> [Normal]
 summands (Normal [Power (Normal []) (ASum xs)]) = xs
@@ -59,30 +74,76 @@ cases (Normal ps) = concat <$> traverse split ps
     split (Power (Normal []) (ASum xs)) = concatMap cases xs
     split p = [[p]]
 
+-- Slots in the surrounding scope referenced by a factor. An applied
+-- constructor can reference a binder both at its head and in its arguments.
+freeIndices :: Power -> IntSet.IntSet
+freeIndices = power 0
+  where
+    normal d (Normal ps) = foldMap (power d) ps
+    power d (Power u a) = normal d u <> case a of
+      ALocal i xs -> outer i d <> foldMap (normal d) xs
+      AApp _ xs -> foldMap (normal d) xs
+      ASum xs -> foldMap (normal d) xs
+      AQuant _ ks body -> normal (d + length ks) body
+    outer i d = if i < d then mempty else IntSet.singleton (i-d)
+
 -- Old and new de Bruijn indices for the binders that move.
 type Renaming = [(Int, Int)]
 
--- Adjacent scopes already number their binders from the inside out, so
--- concatenating the kinds preserves every reference, including shadowing.
-universal :: Renaming -> [Kind] -> Normal -> Atom
-universal outer ks (Normal [Power (Normal []) (AQuant Universal ls body)]) =
-  universal outer (ks ++ ls) body
-universal outer ks body = AQuant Universal (sort ks) (minimum (map candidate orders))
+-- Match each binder to a distinct slot of the same kind. With the same
+-- kinds on both sides this enumerates exactly the permitted exchanges.
+align :: [Kind] -> [Kind] -> [Renaming]
+align source target = map changes (match (reverse source) (zip [0..] (reverse target)))
   where
-    -- Kinds compare before bodies. Only ties need permutations. Index zero
-    -- refers to the last binder, so visit kinds in descending order.
-    groups = Map.fromListWith (++) [(k,[i]) | (k,i) <- zip (reverse ks) [0..]]
-    orders = concat <$> traverse permutations (reverse (Map.elems groups))
+    match [] _ = [[]]
+    match (k:ks) slots = [i:is | s@(i,l) <- slots, k == l, is <- match ks (delete s slots)]
+    changes order = [(i,j) | (i,j) <- zip [0..] order, i /= j]
+
+shift :: Int -> Int -> Power -> Renaming
+shift old new p = [(i+old,i+new) | old /= new, i <- IntSet.toList (freeIndices p)]
+
+-- Adjacent scopes number their binders from the inside out. Drop unused
+-- slots per factor, closing gaps in both local and enclosing references.
+bind :: [Kind] -> Power -> Power
+bind [] p = p
+bind outer factor
+  | null kept = body
+  | otherwise = Power one (universal [] (reverse kept) (Normal [body]))
+  where
+    (inner,p) = open factor
+    ks = outer ++ inner
+    used = freeIndices p
+    (slots,kept) = unzip [(i,k) | (i,k) <- zip [0..] (reverse ks), IntSet.member i used]
+    local = [(i,j) | (i,j) <- zip slots [0..], i /= j]
+    dropped = length ks - length kept
+    enclosing = [(i,i-dropped) | dropped > 0, i <- IntSet.toList used, i >= length ks]
+    body = renamePower (local ++ enclosing) p
+
+-- Lift a result quantifier over the arrow. The input is outside its scope,
+-- so shift enclosing references past the new binders to avoid capture.
+addInputs :: [Power] -> Power -> Power
+addInputs xs p = bind ks (Power (productOf (map liftInput xs ++ ys)) a)
+  where
+    (ks,Power (Normal ys) a) = open p
+    liftInput x = renamePower (shift 0 (length ks) x) x
+
+universal :: Renaming -> [Kind] -> Normal -> Atom
+universal outer ks body = AQuant Universal sorted (minimum (map candidate (align ks sorted)))
+  where
+    sorted = sort ks
     n = length ks
     shifted = [(i+n,j+n) | (i,j) <- outer]
-    candidate order = rename (local ++ shifted) body
-      where local = [(i,j) | (i,j) <- zip order [0..], i /= j]
+    candidate local = rename (local ++ shifted) body
 
--- A bijection preserves the structural reductions but can change the order
+-- Reindexing preserves the structural reductions but can change the order
 -- of factors, summands and the least representative of a nested scope.
 rename :: Renaming -> Normal -> Normal
 rename [] x = x
-rename indices (Normal ps) = Normal (sort [Power (go u) (result a) | Power u a <- ps])
+rename indices (Normal ps) = Normal (sort (map (renamePower indices) ps))
+
+renamePower :: Renaming -> Power -> Power
+renamePower [] p = p
+renamePower indices (Power input output) = Power (go input) (result output)
   where
     go = rename indices
     result (ALocal i xs) = ALocal (fromMaybe i (lookup i indices)) (map go xs)
@@ -98,8 +159,11 @@ normalise = normaliseIn []
 -- Resolve bound names before sorting factors so renaming cannot affect order.
 normaliseIn :: [Name] -> Term -> Normal
 normaliseIn env (Quant Universal bs body) =
-  atom (universal [] kinds (normaliseIn (reverse names ++ env) body))
-  where (names,kinds) = unzip [(n,k) | Binder n k <- bs]
+  -- Quantify each factor independently. The empty product stays empty.
+  productOf (map (bind kinds) factors)
+  where
+    (names,kinds) = unzip [(n,k) | Binder n k <- bs]
+    Normal factors = normaliseIn (reverse names ++ env) body
 normaliseIn env (App h args) = apply h (map (normaliseIn env) args)
   where
     apply (Var n) xs | Just i <- elemIndex n env = atom (ALocal i xs)
@@ -109,6 +173,6 @@ normaliseIn env (App h args) = apply h (map (normaliseIn env) args)
     apply (Former (Tensor Sum)) [x,y] = sumOf (summands x ++ summands y)
     -- Uncurry each output factor and give each input case its own copy.
     apply (Former Fun) [x,Normal ys] = productOf
-      [Power (productOf (xs ++ zs)) a | Power (Normal zs) a <- ys, xs <- inputs]
+      [addInputs xs y | y <- ys, xs <- inputs]
       where inputs = cases x
     apply head' xs = atom (AApp head' xs)
