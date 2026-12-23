@@ -115,6 +115,10 @@ formSize m@(_,_,_,f) = size . normal []
 verify :: [Model] -> Term -> IO ()
 verify ms t = do
   let graph = reductions t
+      visited = Set.fromList (map fst graph)
+      missing = Set.unions (map snd graph) Set.\\ visited
+  unless (Set.size visited == length graph) (fail ("Repeated reduction state for " ++ show t))
+  unless (Set.null missing) (fail ("Unvisited reducts for " ++ show t ++ ": " ++ show missing))
   unless (any (Set.null . snd) graph) (fail ("No irreducible form for " ++ show t))
   forM_ ms $ \m@(i,j,label,_) -> do
     let original = cardinality m t

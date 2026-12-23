@@ -283,18 +283,21 @@ contract env ks factor@(Power (Normal inputs) output) =
   [next | (i,Type) <- zip [0..] (reverse ks), next <- choices i]
   where
     choices i =
-      [next | v <- [Covariant,Contravariant], expand <- [False,True]
-            , next <- maybeToList (eliminate expand i v)] ++
+      concatMap (eliminate i) [Covariant,Contravariant] ++
       [quantify ks next | next <- maybeToList (algebra scope i factor)]
     scope = reverse ks ++ env
-    eliminate expand i v = do
+    eliminate i v = do
       let (args,other) = collect (representative i v) inputs
           rest = Power (Normal other) output
-      (n,objects,body) <- if expand then expose scope i v args rest else pure (0,args,rest)
-      guard (maps (replicate n Type ++ scope) (i+n) v body)
+      -- Direct contraction and co-Yoneda exposure share the same inputs.
+      -- Keep both candidates even when the direct step succeeds.
+      (n,objects,body) <- (0,args,rest) : maybeToList (expose scope i v args rest)
+      let fresh = replicate n Type
+          slot = i + n
+      guard (maps (fresh ++ scope) slot v body)
       let value = if v == Covariant then sumOf (concatMap summands objects)
                   else productOf [p | Normal ps <- objects, p <- ps]
-      pure (quantify (ks ++ replicate n Type) (substitute (i+n) value (Normal [body])))
+      pure (quantify (ks ++ fresh) (substitute slot value (Normal [body])))
 
 -- Change one occurrence, keeping the others in their original positions.
 replaceOne :: (a -> [a]) -> [a] -> [[a]]
