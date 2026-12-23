@@ -1991,9 +1991,10 @@ def check_providers(browser,url):
     cases = [
         (320,568,'id-product.id-product','Apply','Key.Zip'),
         (402,874,'dual-sum.dual-product','Filterable','Filterable'),
-        (402,681,'id-sum.id-sum','Functor','Functor'),
-        (844,390,'dual-product.dual-product','Unzip','Functor'),
-        (1440,960,'dual-product.dual-product','Unzip','Unzip'),
+        (402,681,'id-sum.id-sum','Functor','MonadZip'),
+        (320,568,'dual-product.id-sum','Contravariant','Contravariant'),
+        (844,390,'dual-product.dual-product','Functor','Functor'),
+        (1440,960,'dual-product.dual-product','Functor','Unzip'),
     ]
     for w,h,point,primary,destination in cases:
         page=browser.new_page(viewport=dict(width=w,height=h), reduced_motion='reduce')
@@ -2011,8 +2012,15 @@ def check_providers(browser,url):
         links=operation.locator('.providers button')
         ids=links.evaluate_all('els=>els.map(e=>e.dataset.go)')
         assert ids[0]==primary and destination in ids and len(set(ids))==len(ids)
-        if point=='id-sum.id-sum':
-            assert ids==['Functor'],ids
+        canonical = primary in ('Functor','Contravariant')
+        assert operation.locator('.providers.canonical button').count()==int(canonical)
+        if point in ('id-sum.id-sum','dual-product.dual-product'):
+            assert ids==['Functor','Unzip','MonadZip'],ids
+            assert operation.get_by_role('heading',name='Coinciding by law').is_visible()
+            assert operation.locator('dt button').evaluate_all('els=>els.map(e=>e.dataset.go)')==ids[1:]
+            assert operation.locator('dd code').all_text_contents()==['unzip, unzipWith','munzip']
+        else:
+            assert not operation.locator('dl.providers').count()
         assert links.evaluate_all("""els=>els.every(e=>{
           const p=e.parentElement.getBoundingClientRect(),r=e.getBoundingClientRect()
           return r.left>=p.left-1 && r.right<=p.right+1 && r.height>=24 &&

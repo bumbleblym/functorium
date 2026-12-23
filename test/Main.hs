@@ -9,7 +9,7 @@ import Data.List.NonEmpty (NonEmpty (..))
 import qualified Data.Map.Strict as Map
 import Functorium hiding (Contravariant, left, right)
 import qualified Data.Set as Set
-import Functorium.Evidence (Provision (..), providers, provisions)
+import Functorium.Evidence (Provision (..), baseClass, isCanonical, providers, provisions)
 import qualified Functorium.Model as M
 import Functorium.Normal
 import Functorium.Operations
@@ -239,16 +239,6 @@ checkYoneda = do
       same s t = normalise s == normalise t
       represented t = allX (fun (fun t x) fx)
       dual t = allX (fun (fun x t) fx)
-  let split = operationTerm (Operation (Side Dual Product) (Side Dual Product))
-      tagged = operationTerm (Operation (Side Id Sum) (Side Id Sum))
-      quantifyAB = co . q [ty 'a',ty 'b']
-      branch t = fun (fTerm t) (fTerm (choice aTerm bTerm))
-  check "structural keys preserve the distinction between splitting and tagging" $
-    structuralKey split /= structuralKey tagged && same split tagged &&
-    structuralKey tagged == structuralKey (quantifyAB (pair (branch aTerm) (branch bTerm)))
-  check "structural keys stop before either Yoneda contraction" $
-    structuralKey (co (represented aTerm)) /= structuralKey (co (fTerm aTerm)) &&
-    structuralKey (contra (dual aTerm)) /= structuralKey (contra (fTerm aTerm))
   check "Yoneda and its dual use the declared variance, including outer scopes" $
     same (co (represented aTerm)) (co (fTerm aTerm)) &&
     same (contra (dual aTerm)) (contra (fTerm aTerm)) &&
@@ -414,8 +404,6 @@ checkNormalSoundness = do
       classes = Set.fromList . Map.elems . groupByKeys
       close = Quant Universal [Binder (singletonName 'f') (T.Arrow T.Invariant Type Type),
                                Binder (singletonName 'a') Type, Binder (singletonName 'b') Type]
-  check "structural and full keys agree on unquantified terms" $
-    map structuralKey terms == keys
   -- An invariant head isolates binder exchange from Yoneda and product splitting.
   check "closing f t identifies exactly the open classes related by swapping a and b" $
     classes (map (normalise . close . fTerm) terms) == classes (zipWith min keys (map normalise swapped))
@@ -576,15 +564,20 @@ main = do
     in all (\(Provision _ t _) -> length (filter (== t) terms) == 1) provisions
   check "binary classes and units are linked independently" $
     and [let study = Guide.study op
+             base = case variance op of Covariant -> Functor; Contravariant -> M.Contravariant
              binary = providers (operationTerm op)
              units = providers (unitTerm op)
-         in Guide.operationClasses study == binary && Guide.extensions study == units &&
+         in baseClass (variance op) == base &&
+            Guide.canonical study == (base `elem` binary) &&
+            isCanonical (variance op) (unitTerm op) == (base `elem` units) &&
+            all (\cs -> base `notElem` cs || take 1 cs == [base]) [binary,units] &&
+            Guide.operationClasses study == binary && Guide.extensions study == units &&
             take 1 binary == [c | Just c <- [relatedClass op]] &&
             all (\c -> Guide.Haddock c `elem` Guide.sources study) (binary ++ units)
         | op <- binaryOperations]
   check "mapping alone supplies the four canonical operations" $
     [className op | op <- binaryOperations,
-                    any (`elem` providers (operationTerm op)) [Functor,M.Contravariant]]
+                    Guide.canonical (Guide.study op)]
       == ["SumAlt","SumDivise","Undecide","Unapply"]
   check "a counit alone supplies no binary class" $
     let op = at Dual Sum Dual Sum

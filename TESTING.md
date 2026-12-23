@@ -35,10 +35,11 @@ directions on composite representing objects and reject mixed variance,
 unknown mapping actions and recursive occurrences.
 
 Compare methods by declaring class and GHC name. Test an omitted method
-even when another method of that class remains. Check cells with distinct
-structural keys that coincide under Yoneda, including a tie with no
-structural evidence. Keep instance indices fixed and additional
-constraints visible when computing the key.
+even when another method of that class remains. For a method shared by
+several cells, remove each canonical provider in turn and require the
+index check to fail. Cells can share a key freely when no method matches.
+Keep instance indices fixed and additional constraints visible when
+computing the key.
 
 Check a [derived witness](test/evidence/Derivation.hs) against the same
 quoted definition GHC compiles. Build it from its arguments, methods of

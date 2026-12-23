@@ -373,6 +373,10 @@
 .study pre {padding:10px;background:var(--code);border-radius:5px;margin:.5em 0 .8em;line-height:1.55}
 .providers {display:flex;flex-wrap:wrap;gap:0 16px;margin-bottom:.65rem}
 .providers button {min-height:32px;gap:4px;font-family:var(--mono);white-space:normal;overflow-wrap:anywhere}
+.providers.canonical {align-items:center}
+.providers.canonical h4 {margin:0}
+dl.providers {display:grid;grid-template-columns:max-content minmax(0,1fr);align-items:center;margin-top:0}
+.providers dd {margin:0}
 .studyRefs {display:flex;flex-wrap:wrap;gap:6px 14px;font-size:var(--font-sm)}
 .study details>div>.studyRefs:first-child {padding-top:6px}
 .studyRefs a {text-wrap:balance}

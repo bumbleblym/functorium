@@ -14,7 +14,14 @@ for (const op of vertices) {
   const study = guide.studies[op.className]
   assert(study.interpretation && study.construction && study.boundary)
   assert(op.unitName && op.unitSignature && study.unitNote && study.unitBoundary)
-  if (study.canonicalCode) assert(guide.snippets[study.canonicalCode])
+  const base = op.variance === 'Covariant' ? 'Functor' : 'Contravariant'
+  assert.equal(study.canonical, study.operationClasses.includes(base), op.className)
+  if (study.canonical) {
+    assert.equal(study.operationClasses[0], base)
+    assert(guide.snippets.canonical.includes(op.operationName + ' ::'))
+  }
+  const others = study.canonical ? study.operationClasses.slice(1) : []
+  assert.deepEqual(Object.keys(study.coincidingMethods).sort(), others.sort())
   assert(study.conversions.length >= 1)
   for (const c of study.conversions) assert(c.assumptions && c.proof && guide.snippets[c.code])
   const laws = guide.conditions[op.direction]
@@ -32,7 +39,6 @@ for (const op of vertices) {
       assert.equal(guide.references[id].class, id)
     }
   }
-  const base = op.variance === 'Covariant' ? 'Functor' : 'Contravariant'
   const expected = new Set([
     base, ...study.operationClasses, ...study.extensions,
     ...[...laws, ...study.conversions].flatMap((item) => item.refs),
@@ -53,8 +59,13 @@ assert(Apply.extensions.includes('Monad'))
 assert(Alt.operationClasses.includes('MonadPlus') && Alt.extensions.includes('MonadPlus'))
 assert(!Alt.operationClasses.includes('Align') && Alt.extensions.includes('Align'))
 assert.deepEqual(Divise.operationClasses, ['Divise', 'Divisible'])
-assert.deepEqual(Unapply.operationClasses, ['Unzip', 'MonadZip', 'Functor'])
-assert.deepEqual(guide.studies.SumAlt.operationClasses, ['Functor'])
+for (const study of [Unapply, guide.studies.SumAlt]) {
+  assert.deepEqual(study.operationClasses, ['Functor', 'Unzip', 'MonadZip'])
+  assert.deepEqual(study.coincidingMethods, {
+    Unzip: ['Data.Zip.unzip', 'Data.Zip.unzipWith'],
+    MonadZip: ['Control.Monad.Zip.munzip'],
+  })
+}
 assert.deepEqual(Unalt.operationClasses, ['Filterable', 'Unalign'])
 assert.deepEqual(SumUnalt.operationClasses, [])
 assert.deepEqual(SumUnalt.extensions, ['Comonad'])

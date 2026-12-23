@@ -1,7 +1,7 @@
--- | Structural keys for types of total functions. Keep the original 'Term'
+-- | Normal forms for types of total functions. Keep the original 'Term'
 -- for presentation and for comparisons that depend on argument order.
 module Functorium.Normal
-  ( Normal (..), Power (..), Atom (..), structuralKey, normalise
+  ( Normal (..), Power (..), Atom (..), normalise
   ) where
 
 import Control.Monad (guard)
@@ -283,32 +283,25 @@ yoneda env = rebuild (\i xs -> atom (ALocal i xs)) scope
       Just n -> let Normal ps = yoneda env n in ps
       Nothing -> [p]
 
--- | Structural isomorphisms alone, without using the functor's mapping
--- action. Split sum inputs even under quantifiers.
-structuralKey :: Term -> Normal
-structuralKey = normaliseWith function
-
--- | Also use Yoneda. Delay splitting sum inputs until contraction has
--- had a chance to use the original representing object.
+-- | Apply the structural laws only to saturated formers. Other heads
+-- preserve isomorphisms in their arguments without distributing over them.
 normalise :: Term -> Normal
-normalise = yoneda [] . normaliseWith factored
-  where
-    factored (Normal xs) (Normal ys) = productOf (map (addInputs xs) ys)
+normalise = yoneda [] . normaliseIn []
 
--- Resolve bound names before sorting factors. Only saturated formers
--- have structural rules. Other heads preserve the order of arguments.
-normaliseWith :: (Normal -> Normal -> Normal) -> Term -> Normal
-normaliseWith arrow = go []
+-- Resolve bound names before sorting factors so renaming cannot affect order.
+normaliseIn :: [Name] -> Term -> Normal
+normaliseIn env (Quant Universal bs body) =
+  -- Quantify each factor independently. The empty product stays empty.
+  quantify kinds (normaliseIn (reverse names ++ env) body)
   where
-    go env (Quant Universal bs body) =
-      quantify kinds (go (reverse names ++ env) body)
-      where (names,kinds) = unzip [(n,k) | Binder n k <- bs]
-    go env (App h args) = apply env h (map (go env) args)
-
-    apply env (Var n) xs | Just i <- elemIndex n env = atom (ALocal i xs)
-    apply _ (Former (Unit Product)) [] = one
-    apply _ (Former (Unit Sum)) [] = sumOf []
-    apply _ (Former (Tensor Product)) [Normal xs,Normal ys] = productOf (xs ++ ys)
-    apply _ (Former (Tensor Sum)) [x,y] = sumOf (summands x ++ summands y)
-    apply _ (Former Fun) [x,y] = arrow x y
-    apply _ h xs = atom (AApp h xs)
+    (names,kinds) = unzip [(n,k) | Binder n k <- bs]
+normaliseIn env (App h args) = apply h (map (normaliseIn env) args)
+  where
+    apply (Var n) xs | Just i <- elemIndex n env = atom (ALocal i xs)
+    apply (Former (Unit Product)) [] = one
+    apply (Former (Unit Sum)) [] = sumOf []
+    apply (Former (Tensor Product)) [Normal xs,Normal ys] = productOf (xs ++ ys)
+    apply (Former (Tensor Sum)) [x,y] = sumOf (summands x ++ summands y)
+    -- Uncurry now, but postpone splitting sum inputs until rebuild.
+    apply (Former Fun) [Normal xs, Normal ys] = productOf (map (addInputs xs) ys)
+    apply head' xs = atom (AApp head' xs)

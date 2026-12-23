@@ -52,11 +52,27 @@ function diagram(law) {
   return '<h4>' + law.label + '</h4><div class="routes">' + columns.join('') + '</div>' + refs(law.refs)
 }
 
-function classes(ids, highlight) {
+function classLink(id) {
+  return `<button data-go="${id}" aria-label="Open ${id} in the class graph">${esc(id)}<span aria-hidden="true">↗&#xfe0e;</span></button>`
+}
+
+function canonicalProviders([base, ...others], methods) {
+  const primary = '<div class="providers canonical"><h4>Canonical provider</h4>' + classLink(base) + '</div>'
+  if (!others.length) return primary
+  const rows = others.map((id) => {
+    const prefix = entries[id].mod + '.'
+    const names = methods[id].map((name) => esc(name.startsWith(prefix) ? name.slice(prefix.length) : name))
+    return '<dt>' + classLink(id) + '</dt><dd><code>' + names.join(', ') + '</code></dd>'
+  })
+  return primary + '<h4>Coinciding by law</h4><dl class="providers">' + rows.join('') + '</dl>'
+}
+
+function classes(ids, highlight, canonical = false, methods) {
   if (!ids.length) return ''
-  const links = ids.map((id) =>
-    `<button data-go="${id}" aria-label="Open ${id} in the class graph">${esc(id)}<span aria-hidden="true">↗&#xfe0e;</span></button>`,
-  )
+  const links = canonical
+    ? canonicalProviders(ids, methods)
+    : '<h4>' + (ids.length === 1 ? 'Haskell class' : 'Haskell classes') + '</h4>' +
+      '<div class="providers">' + ids.map(classLink).join('') + '</div>'
   const definitions = ids
     .map((id) => {
       const c = entries[id]
@@ -72,11 +88,7 @@ function classes(ids, highlight) {
       )
     })
     .join('')
-  return (
-    '<h4>' + (ids.length === 1 ? 'Haskell class' : 'Haskell classes') + '</h4>' +
-    '<div class="providers">' + links.join('') + '</div>' +
-    section('Definitions and examples', definitions)
-  )
+  return links + section('Definitions and examples', definitions)
 }
 
 // Keep the copy action outside the disclosure. It stays available
@@ -96,7 +108,7 @@ export function renderStudy(op, highlight, icon) {
   const s = studyFor(op)
   const [natural, associative, left, right] = lawsFor(op)
   const base = op.variance === 'Covariant' ? 'Functor' : 'Contravariant'
-  const code = s.canonicalCode ? snippet(s.canonicalCode, highlight) : ''
+  const code = s.canonical ? snippet('canonical', highlight) : ''
   const trivial = op.direction === 'Lax' ? op.codomain.tensor === 'Sum' : op.codomain.tensor === 'Product'
   const titles =
     op.direction === 'Lax'
@@ -132,7 +144,7 @@ export function renderStudy(op, highlight, icon) {
       'copyType',
       op.operationName + ' :: ' + op.signature,
       paragraph(s.construction) +
-        classes(s.operationClasses, highlight) +
+        classes(s.operationClasses, highlight, s.canonical, s.coincidingMethods) +
         code +
         '<h4>Boundary case</h4>' +
         paragraph(s.boundary) +

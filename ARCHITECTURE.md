@@ -23,12 +23,12 @@ in [References](REFERENCES.md), outside the exported catalogue.
 | `comparisons.json` | [Edges](src/Functorium/Edges.hs) enumerates differences. [Interactions](src/Functorium/Interactions.hs) attaches evidence to groups of operations independently of adjacency. |
 
 [Evidence](src/Functorium/Evidence.hs) records a class, the exact closed
-term it supplies and a named Haskell witness. Match each method against
-all cells by structural key first. Only a method without a structural
-match falls back to Yoneda. If several cells share its full key, prefer
-the unique candidate supplied structurally by another method of the same
-class. Leave unresolved ties unclassified. Link each class once per cell,
-preserving the primary provider.
+term it supplies and a named Haskell witness. Match each method to every
+operation and unit with the same full normal form. A method may match
+multiple cells only if all are canonical. A cell is canonical when its
+variance’s base class (`Functor` or `Contravariant`) supplies its closed
+term. Link each class once, with the base class first. State the laws
+that force coincidence without inferring agreement between implementations.
 
 Derived witnesses name local definitions, including the canonical maps
 from variance. Keep a derivation only if neither the class nor any of its
@@ -62,8 +62,7 @@ parametric polymorphism and drop binders unused in that factor. Sort the
 remaining binders by kind and take the least body over exchanges within
 each kind.
 
-`structuralKey` stops at these isomorphisms. `normalise` also uses
-parametricity. Yoneda identifies `forall x. (a -> x) -> F x` with
+Under parametricity, Yoneda identifies `forall x. (a -> x) -> F x` with
 `F a` for covariant `F`. Reverse the map for contravariant `F`. Combine
 representing objects by sum or product respectively, including the empty
 families `Void` and `()`. Check the variance of the entire remainder and

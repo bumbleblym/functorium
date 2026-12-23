@@ -12,7 +12,7 @@ import Data.List (nub)
 import qualified Data.Map.Strict as Map
 import Data.Text (Text)
 import qualified Data.Text as T
-import Functorium.Evidence (Provision (..), providers, provisions)
+import Functorium.Evidence (Provision (..), WitnessName (..), baseClass, isCanonical, providers, provisions)
 import qualified Functorium.Model as M
 import Functorium.Operations
 import Functorium.Term (Tensor (..))
@@ -135,7 +135,8 @@ data Study = Study
   { interpretation :: Text, construction :: Text, boundary :: Text
   , operationClasses :: [M.ClassId]
   , unitNote :: Text, unitBoundary :: Text, extensions :: [M.ClassId]
-  , canonicalCode :: Maybe Text, sources :: [Reference], conversions :: [Correspondence]
+  , canonical :: Bool, coincidingMethods :: Map.Map M.ConceptId [Text]
+  , sources :: [Reference], conversions :: [Correspondence]
   } deriving (Eq,Show)
 
 instance ToJSON Study where
@@ -143,7 +144,8 @@ instance ToJSON Study where
     [ "interpretation" .= interpretation s, "construction" .= construction s
     , "boundary" .= boundary s, "unitNote" .= unitNote s, "unitBoundary" .= unitBoundary s
     , "operationClasses" .= operationClasses s
-    , "extensions" .= extensions s, "canonicalCode" .= canonicalCode s
+    , "extensions" .= extensions s, "canonical" .= canonical s
+    , "coincidingMethods" .= coincidingMethods s
     , "refs" .= map referenceId (sources s), "conversions" .= conversions s ]
 
 binary :: Operational -> (Text,Text,Text)
@@ -166,7 +168,7 @@ binary (Operational x v z w) = case (w,z,v,x) of
      "A constant functor can always keep the first consumer value, but that choice fails the left unit for distinct constants.")
   (Product,Oplax,Covariant,Product) ->
     ("Read the two projections of a paired context.",
-     "Unzip supplies unzip. For any Functor, map fst and snd to get the canonical pair. The projection equations give naturality, coassociativity and both counit laws.",
+     "Map fst and snd separately. For a natural split, the two counit laws force these projections.",
      "Maybe loses independent failure information when re-paired. The counit laws do not make pairing invertible.")
   (Product,Oplax,Covariant,Sum) ->
     ("Separate a tagged context into two contexts.",
@@ -178,15 +180,15 @@ binary (Operational x v z w) = case (w,z,v,x) of
      "For Op Void, a = () and b = Void, the input exists by absurd . snd. A total first output () → Void cannot exist.")
   (Product,Oplax,Contravariant,Sum) ->
     ("Restrict a consumer to each injection.",
-     "Canonical from Contravariant alone. Precompose with Left and Right. For Predicate these are the two tests recovered from a tagged test.",
+     "Precompose with Left and Right. For Predicate these are the two tests recovered from a tagged test.",
      "On Const Bool, always returning (False,False) is natural and coassociative, yet loses True under either counit.")
   (Sum,Lax,Covariant,Sum) ->
     ("Preserve a known tag inside the context.",
-     "Canonical from Functor alone. Map the matching injection. For Maybe, either tagged Nothing maps to Nothing.",
-     "The two Nothing inputs coincide after mapping. Canonical construction does not guarantee injectivity.")
+     "Map Left or Right according to the tag. For a natural operation, the two unit laws force these injections.",
+     "For Maybe, Left Nothing and Right Nothing both map to Nothing. The original tag can be lost.")
   (Sum,Lax,Contravariant,Product) ->
     ("Use a single consumer on the indicated component.",
-     "Canonical from Contravariant alone. Precompose the left consumer with fst or the right consumer with snd. Predicate ignores the unused field.",
+     "Precompose the left consumer with fst or the right consumer with snd. Predicate ignores the unused field.",
      "Two constantly true predicates on opposite sides give the same result. The source tag need not be recoverable.")
   (Sum,Lax,Covariant,Product) ->
     ("Build a paired context given only one side.",
@@ -224,10 +226,10 @@ unitInfo (Operational x v Lax Product) = case (v,x) of
   (Contravariant,Sum) -> ("Choose a consumer at Void. Conclude uses conclude id. Decidable bundles choose and lose with Divisible. Check that the choices agree.",
     "Predicate Void has a unique total extensional test. Const Bool has two candidates, so contravariance alone does not ensure uniqueness.")
 unitInfo (Operational _ _ Lax Sum) =
-  ("Canonical and unique from initiality. Use absurd from Void. This gives the nullary map independently of the binary choice.",
+  ("Initiality gives a unique map from Void. Use absurd independently of the binary choice.",
    "On Const Bool, folding either id id works with this unit. A constant False binary operation fails on True in the surviving branch.")
 unitInfo (Operational _ _ Oplax Product) =
-  ("Canonical and unique by terminality. Discard the context and return (). Both counit equations must still hold.",
+  ("Terminality gives a unique map to (). Discard the context and return (). Both counit equations must still hold.",
    "Const Bool with diagonal duplication is coherent. The constant pair (False,False) instead loses True.")
 unitInfo (Operational x v Oplax Sum) =
   ("A total counit exists exactly when the set F I is empty, and is then unique. Const Void works vacuously. " <>
@@ -239,15 +241,19 @@ unitInfo (Operational x v Oplax Sum) =
    "Const () is a counterexample to unconditional existence. Its unit object image is inhabited.")
 
 study :: Operation -> Study
-study op = Study intent example limit binaryClasses unitNote' unitLimit classes code refs forms
+study op = Study intent example limit binaryClasses unitNote' unitLimit classes fromBase others refs forms
   where
     coords@(Operational _ v z _) = toOperational op
     (intent,example,limit) = binary coords
     (unitNote',unitLimit) = unitInfo coords
-    binaryClasses = providers (operationTerm op)
+    term = operationTerm op
+    binaryClasses = providers term
     classes = providers (unitTerm op)
-    code = if base `elem` binaryClasses then Just "canonical" else Nothing
-    base = case v of Covariant -> M.Functor; Contravariant -> M.Contravariant
+    base = baseClass v
+    fromBase = isCanonical v term
+    others = Map.fromListWith (flip (++))
+      [(M.Class cls,[name]) | fromBase, Provision cls t (WitnessName name) <- provisions
+                            , t == term, cls /= base]
     forms = alternatives op
     refs = nub $
       concat [rs | Condition _ _ _ rs <- conditions z] ++
