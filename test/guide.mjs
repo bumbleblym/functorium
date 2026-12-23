@@ -15,11 +15,16 @@ for (const op of vertices) {
   assert(study.interpretation && study.construction && study.boundary)
   assert(op.unitName && op.unitSignature && study.unitNote && study.unitBoundary)
   const base = op.variance === 'Covariant' ? 'Functor' : 'Contravariant'
+  assert.equal(study.mappingClass, base, op.className)
   assert.equal(study.canonical, study.operationClasses.includes(base), op.className)
   if (study.canonical) {
     assert.equal(study.operationClasses[0], base)
-    assert(guide.snippets.canonical.includes(op.operationName + ' ::'))
+    assert(guide.snippets[op.operationName].startsWith(op.operationName + ' ::'))
   }
+  const code = op.unitSignature.startsWith('Void -> ') ? 'fromVoid'
+    : op.unitSignature.endsWith(' -> ()') ? 'discard' : null
+  assert.equal(study.unitCode, code, op.className)
+  if (code) assert(guide.snippets[code].startsWith(code + ' ::'))
   const others = study.canonical ? study.operationClasses.slice(1) : []
   assert.deepEqual(Object.keys(study.coincidingMethods).sort(), others.sort())
   assert(study.conversions.length >= 1)
@@ -27,20 +32,17 @@ for (const op of vertices) {
   const laws = guide.conditions[op.direction]
   assert.equal(laws.length, 4)
   for (const law of laws) assert.equal(law.paths.length, 2)
-  for (const item of [study, ...laws, ...study.conversions]) {
-    assert(item.refs.length > 0)
-    for (const id of item.refs) assert(Object.hasOwn(guide.references, id))
-  }
+  for (const item of [...laws, ...study.conversions]) assert(item.refs.length > 0)
   assert.equal(op.relatedClass, study.operationClasses[0] ?? null, op.className)
-  for (const classes of [study.operationClasses, study.extensions]) {
+  for (const classes of [study.operationClasses, study.unitClasses]) {
     assert.equal(new Set(classes).size, classes.length)
     for (const id of classes) {
-      assert(study.refs.includes(id) && entries[id])
+      assert(entries[id])
       assert.equal(guide.references[id].class, id)
     }
   }
   const expected = new Set([
-    base, ...study.operationClasses, ...study.extensions,
+    base, ...study.operationClasses, ...study.unitClasses,
     ...[...laws, ...study.conversions].flatMap((item) => item.refs),
   ])
   assert.deepEqual(new Set(study.refs), expected, op.className)
@@ -49,24 +51,10 @@ for (const op of vertices) {
   for (const id of expected) cited.add(id)
 }
 assert.deepEqual(new Set(Object.keys(guide.references)), cited, 'Only cited works belong in the explorer')
-const { Apply, Alt, Divise, Unapply, Unalt, SumUnalt } = guide.studies
-assert(Apply.operationClasses.includes('Zip') && Apply.operationClasses.includes('Key.Zip'))
-assert(Apply.operationClasses.includes('MonadZip'))
-assert(!Apply.operationClasses.some((id) => ['Bind', 'Monad', 'ZipWithKey', 'ZipWithIndex'].includes(id)))
-assert(Apply.operationClasses.includes('Representable') && !Apply.extensions.includes('Representable'))
-assert(!Apply.operationClasses.includes('Repeat') && Apply.extensions.includes('Repeat'))
-assert(Apply.extensions.includes('Monad'))
-assert(Alt.operationClasses.includes('MonadPlus') && Alt.extensions.includes('MonadPlus'))
-assert(!Alt.operationClasses.includes('Align') && Alt.extensions.includes('Align'))
-assert.deepEqual(Divise.operationClasses, ['Divise', 'Divisible'])
-for (const study of [Unapply, guide.studies.SumAlt]) {
-  assert.deepEqual(study.operationClasses, ['Functor', 'Unzip', 'MonadZip'])
-  assert.deepEqual(study.coincidingMethods, {
-    Unzip: ['Data.Zip.unzip', 'Data.Zip.unzipWith'],
-    MonadZip: ['Control.Monad.Zip.munzip'],
-  })
+// Unit-only witnesses must never become operation links, even where
+// there are several other providers or no operation provider at all.
+for (const [name, id] of [['Apply', 'Repeat'], ['Alt', 'Align'], ['SumUnalt', 'Comonad']]) {
+  const study = guide.studies[name]
+  assert(study.unitClasses.includes(id) && !study.operationClasses.includes(id), name)
 }
-assert.deepEqual(Unalt.operationClasses, ['Filterable', 'Unalign'])
-assert.deepEqual(SumUnalt.operationClasses, [])
-assert.deepEqual(SumUnalt.extensions, ['Comonad'])
 console.log('Guide links, laws, units and compiled examples checked')

@@ -133,9 +133,9 @@ alternatives op = case M.relatedClass op of
 
 data Study = Study
   { interpretation :: Text, construction :: Text, boundary :: Text
-  , operationClasses :: [M.ClassId]
-  , unitNote :: Text, unitBoundary :: Text, extensions :: [M.ClassId]
-  , canonical :: Bool, coincidingMethods :: Map.Map M.ConceptId [Text]
+  , mappingClass :: M.ClassId, operationClasses :: [M.ClassId]
+  , unitNote :: Text, unitBoundary :: Text, unitClasses :: [M.ClassId]
+  , unitCode :: Maybe Text, canonical :: Bool, coincidingMethods :: Map.Map M.ConceptId [Text]
   , sources :: [Reference], conversions :: [Correspondence]
   } deriving (Eq,Show)
 
@@ -143,8 +143,9 @@ instance ToJSON Study where
   toJSON s = object
     [ "interpretation" .= interpretation s, "construction" .= construction s
     , "boundary" .= boundary s, "unitNote" .= unitNote s, "unitBoundary" .= unitBoundary s
-    , "operationClasses" .= operationClasses s
-    , "extensions" .= extensions s, "canonical" .= canonical s
+    , "mappingClass" .= mappingClass s, "operationClasses" .= operationClasses s
+    , "unitClasses" .= unitClasses s, "unitCode" .= unitCode s
+    , "canonical" .= canonical s
     , "coincidingMethods" .= coincidingMethods s
     , "refs" .= map referenceId (sources s), "conversions" .= conversions s ]
 
@@ -241,14 +242,24 @@ unitInfo (Operational x v Oplax Sum) =
    "Const () is a counterexample to unconditional existence. Its unit object image is inhabited.")
 
 study :: Operation -> Study
-study op = Study intent example limit binaryClasses unitNote' unitLimit classes fromBase others refs forms
+study op = Study
+  { interpretation = intent, construction = example, boundary = limit
+  , mappingClass = base, operationClasses = binaryClasses
+  , canonical = fromBase, coincidingMethods = others
+  , unitNote = note, unitBoundary = unitLimit, unitClasses = nullaryClasses
+  , unitCode = case (z,w) of
+      (Lax,Sum) -> Just "fromVoid"
+      (Oplax,Product) -> Just "discard"
+      _ -> Nothing
+  , sources = refs, conversions = forms
+  }
   where
-    coords@(Operational _ v z _) = toOperational op
+    coords@(Operational _ v z w) = toOperational op
     (intent,example,limit) = binary coords
-    (unitNote',unitLimit) = unitInfo coords
+    (note,unitLimit) = unitInfo coords
     term = operationTerm op
     binaryClasses = providers term
-    classes = providers (unitTerm op)
+    nullaryClasses = providers (unitTerm op)
     base = baseClass v
     fromBase = isCanonical v term
     others = Map.fromListWith (flip (++))
@@ -258,7 +269,7 @@ study op = Study intent example limit binaryClasses unitNote' unitLimit classes 
     refs = nub $
       concat [rs | Condition _ _ _ rs <- conditions z] ++
       concat [rs | Correspondence _ _ _ _ rs <- forms] ++
-      map Haddock (base : binaryClasses ++ classes)
+      map Haddock (base : binaryClasses ++ nullaryClasses)
 
 guide :: Value
 guide = object

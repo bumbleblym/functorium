@@ -1,6 +1,6 @@
 import { edgeDepth } from './surfaces.js'
 import { charts, otherChart, interactions, roundTripCases, vertices, pairFor, byId } from './space.js'
-import { studyFor, lawsFor, classSources, esc, refs, references, paragraph, section, snippet } from './study.js'
+import { studyFor, lawsFor, unitLabel, classSources, esc, refs, references, paragraph, section, snippet } from './study.js'
 const $ = (id) => document.getElementById(id)
 const title = (pair) => pair.a.className + ' ↔ ' + pair.b.className
 const columns = (pair, render) =>
@@ -86,7 +86,7 @@ function signatures(pair, binary) {
   const values = difference(pair.a[key], pair.b[key])
   return (
     '<h4>' +
-    (binary ? 'Binary' : 'Nullary') +
+    (binary ? 'Operation' : pair.a.direction === pair.b.direction ? unitLabel(pair.a) : 'Unit and counit') +
     '</h4>' +
     columns(
       pair,
@@ -109,7 +109,7 @@ function roundTrips(pair) {
         f.operationName +
         ' and g = ' +
         g.operationName +
-        '. For the nullary maps use f = ' +
+        '. For the unit and counit use f = ' +
         f.unitName +
         ' and g = ' +
         g.unitName +
@@ -146,8 +146,8 @@ function interaction(i, highlight) {
     i.title,
     paragraph(i.assumptions) +
       i.laws.map(evidence).join('') +
-      trips('Binary', i.binary) +
-      trips('Nullary', i.unit) +
+      trips('Operation', i.binary) +
+      trips('Unit and counit', i.unit) +
       i.implementations.map((id) => snippet(id, highlight)).join('') +
       refs(i.refs),
   )
@@ -185,7 +185,7 @@ export function describe(pair, system, highlight) {
     section('Other coordinate system', changes(pair, other)) +
     signatures(pair, true) +
     signatures(pair, false) +
-    '<p class="caveat">Adjacency records one changed setting. It establishes no implication, equivalence or inverse.</p>' +
+    '<p class="caveat">An edge marks a change of one coordinate. It implies no class relationship or round trip.</p>' +
     section(
       'Law comparison',
       paragraph(relationship) +

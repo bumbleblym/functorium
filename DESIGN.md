@@ -22,6 +22,7 @@ Record changes to responsibilities and invariants in Architecture.
 ### Space and legibility
 
 - Cite sources beside the claims they support. Keep reading lists specific to the subject in view.
+- Use the same name for the same concept across views. Keep evidence with the exact operation, unit or counit it supports. Distinguish a shared type from a shared law.
 - Keep navigation, appearance and keyboard focus predictable when changing subjects. Reuse the same inspector rhythm for a name, a short interpretation and progressively disclosed detail.
 - Align related elements to shared reference points. Centre an icon and its caption as one unit.
 - Preserve visual centres through changes in size, state or depth. Keep the user's framing when opening details or filtering a view.

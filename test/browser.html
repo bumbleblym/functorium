@@ -1075,19 +1075,20 @@
           summaries[1].firstElementChild.textContent === title,
         'Operation and ' + title,
       )
-      check(
-        !$('#study').textContent.match(/Binary operation|Nullary operation/) &&
-          all('#study > details, #study > .signature > details').length === 5 &&
-          all('#study .routes').length === 4,
-        'Consolidated documentation',
-      )
       check(op.relatedClass || $('#classLink').textContent === 'Proposed', 'Short proposed label')
       const study = studies[op.className]
       for (const [index, summary] of summaries.entries()) {
         const detail = summary.parentElement
         const providers = [...detail.querySelectorAll('.providers button')].map((b) => b.dataset.go)
-        const expected = index === 0 ? study.operationClasses : study.extensions
+        const expected = index === 0 ? study.operationClasses : study.unitClasses
         check(JSON.stringify(providers) === JSON.stringify(expected), 'All class links at the correct arity')
+        const expectedCode = index === 0 ? (study.canonical ? op.operationName : null) : study.unitCode
+        const examples = [...detail.querySelectorAll(':scope > div > pre')].map(el => el.textContent)
+        check(
+          expectedCode ? examples.length === 1 && examples[0].startsWith(expectedCode + ' ::') &&
+            examples[0].split(' ::').length === 2 : examples.length === 0,
+          'Display only the construction for the selected signature ' + op.className,
+        )
         const copy = detail.nextElementSibling
         const signature = summary.querySelector('code')
         const available = () =>

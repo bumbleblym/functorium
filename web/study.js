@@ -35,6 +35,7 @@ export function refs(ids) {
 export const classSources = (study) => study.refs.filter((id) => guide.references[id].class)
 export const references = (ids) =>
   section('References', refs(ids.filter((id) => !guide.references[id].class)))
+export const unitLabel = (op) => op.direction === 'Lax' ? 'Unit' : 'Counit'
 export const lawsFor = (op) => guide.conditions[op.direction]
 export const snippet = (key, highlight) => '<pre>' + highlight(guide.snippets[key]) + '</pre>'
 
@@ -107,9 +108,8 @@ function signature(title, codeId, copyId, value, body, highlight, icon) {
 export function renderStudy(op, highlight, icon) {
   const s = studyFor(op)
   const [natural, associative, left, right] = lawsFor(op)
-  const base = op.variance === 'Covariant' ? 'Functor' : 'Contravariant'
-  const code = s.canonical ? snippet('canonical', highlight) : ''
-  const trivial = op.direction === 'Lax' ? op.codomain.tensor === 'Sum' : op.codomain.tensor === 'Product'
+  const base = s.mappingClass
+  const code = s.canonical ? snippet(op.operationName, highlight) : ''
   const titles =
     op.direction === 'Lax'
       ? 'μ combines two contexts and η introduces the unit.'
@@ -155,19 +155,19 @@ export function renderStudy(op, highlight, icon) {
       icon,
     ) +
     signature(
-      op.direction === 'Lax' ? 'Unit' : 'Counit',
+      unitLabel(op),
       'unitType',
       'copyUnit',
       op.unitName + ' :: ' + op.unitSignature,
       paragraph(s.unitNote) +
-        classes(s.extensions, highlight) +
-        (trivial ? snippet('trivial', highlight) : '') +
-        (s.extensions.length || trivial ? '' : '<p>The catalogue has no class for this counit.</p>') +
+        classes(s.unitClasses, highlight) +
+        (s.unitCode ? snippet(s.unitCode, highlight) : '') +
+        (s.unitClasses.length || s.unitCode ? '' : paragraph('No class in the catalogue provides this ' + unitLabel(op).toLowerCase() + '.')) +
         '<h4>Boundary case</h4>' +
         paragraph(s.unitBoundary) +
         refs([base]) +
         '<h4>Coherence</h4><p>Both diagrams must commute for the same mapping action and the chosen pair of operations. A separately available ' +
-        (op.direction === 'Lax' ? 'unit' : 'counit') +
+        unitLabel(op).toLowerCase() +
         ' may violate these laws.</p>' +
         diagram(left) +
         diagram(right),

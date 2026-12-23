@@ -37,6 +37,13 @@ direct or transitive superclasses already supplies the same closed term.
 Witnesses establish availability independently at each arity. Coherence
 requires separate laws.
 
+The guide keeps `operationClasses` and `unitClasses` separate. Only an
+operation provider can be the primary graph link. The mapping class
+supplies variance even where neither list contains it. Keep a graph
+extension distinct from a class that supplies a unit. Scope compiled
+examples to one signature using the canonical operation name or the
+unit construction key selected by the guide.
+
 A term applies a head to ordered arguments or quantifies over a body.
 Binders assign kinds to distinct, nonempty names in each scope. A variable
 refers to the nearest enclosing binder of its name or is free if none exists.

@@ -81,6 +81,9 @@ for (const pair of pairs.values()) {
     assert.equal(next.system, system)
     const html = describe(pair, system, (x) => x)
     assert(html.includes(pair.a.className) && html.includes(pair.b.className) && !html.includes('undefined'))
+    const unit = pair.a.direction !== pair.b.direction ? 'Unit and counit'
+      : pair.a.direction === 'Lax' ? 'Unit' : 'Counit'
+    assert(html.includes('<h4>' + unit + '</h4>'))
     assert.equal(html.includes('Reversed signatures'), pair.reversed)
     const sources = html.split('<summary>References</summary>')[1].split('</details>')[0]
     assert(!sources.includes('Haddock') && !sources.includes('Applicative.pdf'))

@@ -5,12 +5,13 @@ module Main (main) where
 import Control.Monad (forM_, unless)
 import Data.Aeson (eitherDecode, encode, fromJSON, toJSON, Result (..))
 import Data.Either (isLeft)
+import Data.List (nub)
 import Data.List.NonEmpty (NonEmpty (..))
 import qualified Data.Map.Strict as Map
 import qualified Finite
 import Functorium hiding (Contravariant, left, right)
 import qualified Data.Set as Set
-import Functorium.Evidence (Provision (..), baseClass, isCanonical, providers, provisions)
+import Functorium.Evidence (Provision (..), providers, provisions)
 import qualified Functorium.Model as M
 import Functorium.Normal
 import Functorium.Operations
@@ -577,19 +578,16 @@ main = do
   check "each witness belongs to exactly one closed operation or unit" $
     let terms = [term op | op <- binaryOperations, term <- [operationTerm, unitTerm]]
     in all (\(Provision _ t _) -> length (filter (== t) terms) == 1) provisions
-  check "binary classes and units are linked independently" $
-    and [let study = Guide.study op
-             base = case variance op of Covariant -> Functor; Contravariant -> M.Contravariant
-             binary = providers (operationTerm op)
-             units = providers (unitTerm op)
-         in baseClass (variance op) == base &&
-            Guide.canonical study == (base `elem` binary) &&
-            isCanonical (variance op) (unitTerm op) == (base `elem` units) &&
-            all (\cs -> base `notElem` cs || take 1 cs == [base]) [binary,units] &&
-            Guide.operationClasses study == binary && Guide.extensions study == units &&
-            take 1 binary == [c | Just c <- [relatedClass op]] &&
-            all (\c -> Guide.Haddock c `elem` Guide.sources study) (binary ++ units)
-        | op <- binaryOperations]
+  -- Compare the guide with the witnesses directly, independently of the
+  -- provider lookup. Keep class order, including each class only once.
+  forM_ binaryOperations $ \op -> do
+    let study = Guide.study op
+        declared term = nub [cls | Provision cls t _ <- provisions, t == term op]
+        base = case variance op of Covariant -> Functor; Contravariant -> M.Contravariant
+    check ("mapping class and providers at " ++ show op) $
+      Guide.mappingClass study == base &&
+      Guide.operationClasses study == declared operationTerm &&
+      Guide.unitClasses study == declared unitTerm
   check "mapping alone supplies the four canonical operations" $
     [className op | op <- binaryOperations,
                     Guide.canonical (Guide.study op)]
@@ -605,10 +603,6 @@ main = do
     map className binaryOperations ==
       [ "Apply","Alt","Divise","Decide","SumApply","SumAlt","SumDivise","SumDecide"
       , "Undivise","Undecide","Unapply","Unalt","SumUndivise","SumUndecide","SumUnapply","SumUnalt" ]
-  check "operation names" $
-    map operationName binaryOperations ==
-      [ "apply","alt","divise","decide","sumApply","sumAlt","sumDivise","sumDecide"
-      , "undivise","undecide","unapply","unalt","sumUndivise","sumUndecide","sumUnapply","sumUnalt" ]
   check "each direction reverses both typed signatures" $
     and [let f = toCategorical (Operational x y Lax w)
              g = toCategorical (Operational x y Oplax w)
@@ -618,12 +612,14 @@ main = do
               _ -> False
         | x <- [Product,Sum], y <- [Covariant,Contravariant], w <- [Product,Sum]
         , sig <- [operationTerm,unitTerm]]
-  check "unit arrows" $
-    map (renderTerm . snd . splitUniversal . unitTerm) binaryOperations ==
-      [ "() -> f ()","() -> f Void","() -> f ()","() -> f Void"
-      , "Void -> f ()","Void -> f Void","Void -> f ()","Void -> f Void"
-      , "f () -> ()","f Void -> ()","f () -> ()","f Void -> ()"
-      , "f () -> Void","f Void -> Void","f () -> Void","f Void -> Void" ]
+  check "unit signatures follow both tensors and the arrow direction" $
+    and [renderTerm (snd (splitUniversal (unitTerm op))) == lhs <> " -> " <> rhs
+        | op@(Operation (Side _ x) (Side _ w)) <- binaryOperations
+        , let inside = if x == Product then "f ()" else "f Void"
+              outside = if w == Product then "()" else "Void"
+              (lhs,rhs) = case direction op of
+                Lax -> (outside,inside)
+                Oplax -> (inside,outside)]
   let ms = [Nothing,Just True,Just False]
   check "Apply and Alt conversions on Maybe" $
     and [C.pairFromAp (C.apFromPair (C.pairFromAp (<*>))) (x,y) == ((,) <$> x <*> y)

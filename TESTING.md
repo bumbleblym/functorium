@@ -22,6 +22,11 @@ Identify the subject independently of the effect being tested. For example,
 use projected depth to find foreground labels before measuring their
 contrast. Reproduce the failure on the previous revision where practical.
 
+Give each claim an independent check at the layer that can disprove it.
+Compare guide providers with the compiled witnesses, check exported links
+against the catalogue and open the corresponding signature in the browser.
+Avoid copying the same list of expected names into every layer.
+
 Compare the cardinality of the original term with every reachable form,
 including intermediate steps. Use [independent interpretations](test/Finite.hs)
 and match constructors explicitly so GHC flags missing cases. For small

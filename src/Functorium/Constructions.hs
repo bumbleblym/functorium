@@ -104,24 +104,32 @@ fromElim :: (t -> Elim a b) -> t -> Either a b
 fromElim k x = k x Left Right
 -- end
 
--- snippet canonical
+-- snippet unapply
 unapply :: Functor f => f (a,b) -> (f a,f b)
 unapply p = (fst <$> p,snd <$> p)
+-- end
 
+-- snippet undecide
 undecide :: Contravariant f => f (Either a b) -> (f a,f b)
 undecide p = (contramap Left p,contramap Right p)
+-- end
 
+-- snippet sumAlt
 sumAlt :: Functor f => Either (f a) (f b) -> f (Either a b)
 sumAlt = either (fmap Left) (fmap Right)
+-- end
 
+-- snippet sumDivise
 sumDivise :: Contravariant f => Either (f a) (f b) -> f (a,b)
 sumDivise = either (contramap fst) (contramap snd)
 -- end
 
--- snippet trivial
+-- snippet fromVoid
 fromVoid :: Void -> f i
 fromVoid = absurd
+-- end
 
+-- snippet discard
 discard :: f i -> ()
 discard _ = ()
 -- end
