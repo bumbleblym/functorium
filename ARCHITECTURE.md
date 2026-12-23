@@ -26,9 +26,10 @@ in [References](REFERENCES.md), outside the exported catalogue.
 term it supplies and a named Haskell witness. A declared witness names
 the class method itself. For a unit, instantiate its element type at the
 inner tensor’s unit. Derived witnesses name local definitions, including
-the canonical maps from variance. Inheritance alone adds no entry.
-Normal forms compare witness types across presentations, but
-cannot identify cells since distinct counits can both normalise to `()`.
+the canonical maps from variance. Keep every declared method. Keep a
+derivation only if no direct or transitive superclass provides the same
+closed term. Normal forms compare witness types across presentations,
+but distinct counits can both normalise to `()`.
 Witnesses establish availability independently at each arity. Coherence
 requires separate laws.
 

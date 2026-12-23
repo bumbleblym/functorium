@@ -13,21 +13,18 @@ import Functorium.Term (Tensor (..), Term)
 newtype WitnessName = WitnessName Text deriving (Eq, Ord, Show)
 data Provision = Provision C.ClassId Term WitnessName deriving (Eq, Ord, Show)
 
--- | Put the conventional class first. Include a class's own constructions
--- and the canonical maps from variance, without closing under inheritance.
+-- | Put the conventional class first. Retain declared methods and only
+-- those derivations for which no superclass supplies the same closed term.
 provisions :: [Provision]
 provisions = concat
   [ at Product Covariant Lax Product
       [ (C.Apply, "zip'Apply"), (C.Applicative, "zip'Applicative")
       , (C.Zip, "Data.Zip.zip"), (C.KeyZip, "Data.Key.zip"), (C.MonadZip, "Control.Monad.Zip.mzip")
-      , (C.ComonadApply, "zip'ComonadApply"), (C.Representable, "zip'Representable")
-      , (C.Bind, "zip'Bind"), (C.Monad, "zip'Monad")
-      , (C.ZipWithKey, "zip'ZipWithKey"), (C.ZipWithIndex, "zip'ZipWithIndex") ]
+      , (C.ComonadApply, "zip'ComonadApply"), (C.Representable, "zip'Representable") ]
       [ (C.Applicative, "Control.Applicative.pure"), (C.Repeat, "Data.Zip.repeat")
-      , (C.Representable, "one'Representable"), (C.RepeatWithIndex, "one'RepeatWithIndex")
       , (C.Distributive, "one'Distributive") ]
   , at Sum Covariant Lax Product
-      [ (C.Alt, "alt'Alt"), (C.Alternative, "alt'Alternative"), (C.MonadPlus, "alt'MonadPlus") ]
+      [ (C.Alt, "alt'Alt"), (C.Alternative, "alt'Alternative") ]
       [ (C.Plus, "Data.Functor.Plus.zero"), (C.Alternative, "Control.Applicative.empty")
       , (C.MonadPlus, "Control.Monad.mzero"), (C.Align, "Data.Align.nil") ]
   , at Product Contravariant Lax Product
@@ -43,9 +40,7 @@ provisions = concat
       [ (C.Unzip, "Data.Zip.unzip"), (C.MonadZip, "Control.Monad.Zip.munzip")
       , (C.Functor, "unzip'Functor") ] []
   , at Sum Covariant Oplax Product
-      [ (C.Filterable, "unalt'Filterable"), (C.Unalign, "unalt'Unalign")
-      , (C.FilterableWithIndex, "unalt'FilterableWithIndex"), (C.Witherable, "unalt'Witherable")
-      , (C.WitherableWithIndex, "unalt'WitherableWithIndex") ] []
+      [ (C.Filterable, "unalt'Filterable"), (C.Unalign, "unalt'Unalign") ] []
   , at Sum Contravariant Oplax Product [ (C.Contravariant, "undecide'Contravariant") ] []
   , at Sum Covariant Lax Sum [ (C.Functor, "sumAlt'Functor") ] []
   , at Product Contravariant Lax Sum [ (C.Contravariant, "sumDivise'Contravariant") ] []
