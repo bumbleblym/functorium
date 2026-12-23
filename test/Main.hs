@@ -9,6 +9,8 @@ import Data.List.NonEmpty (NonEmpty (..))
 import qualified Data.Map.Strict as Map
 import Functorium hiding (Contravariant, left, right)
 import qualified Data.Set as Set
+import Functorium.Evidence (Provision (..), providers, provisions)
+import qualified Functorium.Model as M
 import Functorium.Normal
 import Functorium.Operations
 import Functorium.Term hiding (Variance (..))
@@ -461,8 +463,24 @@ main = do
     signature (at Id Product Dual Sum) == "f (a, b) -> Either (f a) (f b)"
   check "double dual is covariant and oplax" $
     let op = at Dual Product Dual Product in variance op == Covariant && direction op == Oplax
-  check "related classes are explicit" $
-    [c | op <- binaryOperations, Just c <- [relatedClass op]] == [Apply, Alt, Divise, Decide]
+  check "each witness belongs to exactly one closed operation or unit" $
+    let terms = [term op | op <- binaryOperations, term <- [operationTerm, unitTerm]]
+    in all (\(Provision _ t _) -> length (filter (== t) terms) == 1) provisions
+  check "binary classes and units are linked independently" $
+    and [let study = Guide.study op
+             binary = providers (operationTerm op)
+             units = providers (unitTerm op)
+         in Guide.operationClasses study == binary && Guide.extensions study == units &&
+            take 1 binary == [c | Just c <- [relatedClass op]] &&
+            all (\c -> Guide.Haddock c `elem` Guide.sources study) (binary ++ units)
+        | op <- binaryOperations]
+  check "mapping alone supplies the four canonical operations" $
+    [className op | op <- binaryOperations,
+                    any (`elem` providers (operationTerm op)) [Functor,M.Contravariant]]
+      == ["SumAlt","SumDivise","Undecide","Unapply"]
+  check "a counit alone supplies no binary class" $
+    let op = at Dual Sum Dual Sum
+    in relatedClass op == Nothing && providers (unitTerm op) == [Comonad]
   let chart = [Operational x y z w | x <- [Product,Sum], y <- [Covariant,Contravariant]
                                    , z <- [Lax,Oplax], w <- [Product,Sum]]
   check "categorical round trip" $ all (\op -> toCategorical (toOperational op) == op) binaryOperations

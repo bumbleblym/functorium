@@ -48,15 +48,15 @@ function diagram(law) {
 }
 
 function classes(ids, highlight) {
-  return ids
+  if (!ids.length) return ''
+  const links = ids.map((id) =>
+    `<button data-go="${id}" aria-label="Open ${id} in the class graph">${esc(id)}<span aria-hidden="true">↗</span></button>`,
+  )
+  const definitions = ids
     .map((id) => {
       const c = entries[id]
       return (
-        '<h4><button data-go="' +
-        id +
-        '">' +
-        id +
-        ' ↗</button></h4><pre>' +
+        '<h4>' + esc(id) + '</h4><pre>' +
         highlight(c.def) +
         '</pre>' +
         c.instances
@@ -67,6 +67,11 @@ function classes(ids, highlight) {
       )
     })
     .join('')
+  return (
+    '<h4>' + (ids.length === 1 ? 'Haskell class' : 'Haskell classes') + '</h4>' +
+    '<div class="providers">' + links.join('') + '</div>' +
+    section('Definitions and examples', definitions)
+  )
 }
 
 // Keep the copy action outside the disclosure. It stays available
@@ -87,7 +92,6 @@ export function renderStudy(op, highlight, icon) {
   const [natural, associative, left, right] = guide.conditions[op.direction]
   const base = op.variance === 'Covariant' ? 'Functor' : 'Contravariant'
   const code = s.canonicalCode ? snippet(s.canonicalCode, highlight) : ''
-  const cls = op.relatedClass ? [op.relatedClass] : []
   const trivial = op.direction === 'Lax' ? op.codomain.tensor === 'Sum' : op.codomain.tensor === 'Product'
   const titles =
     op.direction === 'Lax'
@@ -123,10 +127,10 @@ export function renderStudy(op, highlight, icon) {
       'copyType',
       op.operationName + ' :: ' + op.signature,
       paragraph(s.construction) +
+        classes(s.operationClasses, highlight) +
         code +
         '<h4>Boundary case</h4>' +
         paragraph(s.boundary) +
-        classes(cls, highlight) +
         refs([base]) +
         diagram(natural) +
         diagram(associative),
@@ -139,11 +143,11 @@ export function renderStudy(op, highlight, icon) {
       'copyUnit',
       op.unitName + ' :: ' + op.unitSignature,
       paragraph(s.unitNote) +
+        classes(s.extensions, highlight) +
         (trivial ? snippet('trivial', highlight) : '') +
+        (s.extensions.length || trivial ? '' : '<p>The catalogue has no class for this counit.</p>') +
         '<h4>Boundary case</h4>' +
         paragraph(s.unitBoundary) +
-        classes(s.extensions, highlight) +
-        (s.extensions.length ? '' : '<p>No corresponding unital class is assigned in this catalogue.</p>') +
         refs([base]) +
         '<h4>Coherence</h4><p>Both diagrams must commute for the same mapping action and the chosen pair of operations. A separately available ' +
         (op.direction === 'Lax' ? 'unit' : 'counit') +
@@ -182,7 +186,9 @@ export function renderStudy(op, highlight, icon) {
         refs(['PolarizedHigherOrderSubtyping']) +
         '<p>Fix the shape of a kind and vary the polarities on its arrows. Lemma 5.12 shows that the resulting kinds form a lattice.</p>' +
         refs(['PolarizedSubtypingForSizedTypes']) +
-        '<p>On p. 381, Abel shows why covariance is safe for a read-only list and unsafe for an array that also allows writes.</p>',
+        '<p>On p. 381, Abel shows why covariance is safe for a read-only list and unsafe for an array that also allows writes.</p>' +
+        refs(['TemplateMetaProgrammingForHaskell']) +
+        '<p>Section 8.1 describes reification. Functorium asks GHC for each witness’s type to check its class constraint and compare its signature with the operation or unit.</p>',
     )
   )
 }

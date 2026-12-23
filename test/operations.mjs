@@ -96,8 +96,8 @@ for (const op of vertices) {
   assert.equal(op.variance, op.domain.orientation === op.codomain.orientation ? 'Covariant' : 'Contravariant')
   assert.equal(op.direction, op.codomain.orientation === 'Id' ? 'Lax' : 'Oplax')
   assert.equal(op.operationName, op.className[0].toLowerCase() + op.className.slice(1))
-  const linked = op.codomain.orientation === 'Id' && op.codomain.tensor === 'Product'
-  assert.equal(op.relatedClass, linked ? op.className : null, op.className)
+  if (op.direction === 'Lax' && op.codomain.tensor === 'Product')
+    assert.equal(op.relatedClass, op.className)
 }
 
 // Every identity returns to its original projected position in one turn.

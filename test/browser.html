@@ -1037,6 +1037,7 @@
     await cameraAt(() => pose() === home && Number($('#drawing').dataset.zoom) === 1 &&
       $('#cameraReset').classList.contains('home'), 'Reset camera')
     const operations = await (await fetch('./operations.json')).json()
+    const { studies } = await (await fetch('./guide.json')).json()
     for (const op of operations) {
       const key = (side) => (side.orientation + '-' + side.tensor).toLowerCase()
       const id = key(op.domain) + '.' + key(op.codomain)
@@ -1065,7 +1066,7 @@
         $('#unitType').textContent === unit && $('#copyUnit').dataset.copy === unit,
         'Unit signature and copy',
       )
-      const summaries = all('#study .signature summary')
+      const summaries = all('#study .signature > details > summary')
       check(
         !$('#position') &&
           summaries.length === 2 &&
@@ -1075,13 +1076,17 @@
       )
       check(
         !$('#study').textContent.match(/Binary operation|Nullary operation/) &&
-          all('#study details').length === 5 &&
+          all('#study > details, #study > .signature > details').length === 5 &&
           all('#study .routes').length === 4,
         'Consolidated documentation',
       )
       check(op.relatedClass || $('#classLink').textContent === 'Proposed', 'Short proposed label')
-      for (const summary of summaries) {
+      const study = studies[op.className]
+      for (const [index, summary] of summaries.entries()) {
         const detail = summary.parentElement
+        const providers = [...detail.querySelectorAll('.providers button')].map((b) => b.dataset.go)
+        const expected = index === 0 ? study.operationClasses : study.extensions
+        check(JSON.stringify(providers) === JSON.stringify(expected), 'All class links at the correct arity')
         const copy = detail.nextElementSibling
         const signature = summary.querySelector('code')
         const available = () =>

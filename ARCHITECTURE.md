@@ -16,8 +16,8 @@ edition. Keep section links with their source.
 | Document | Source and interpretation |
 | --- | --- |
 | `catalogue.json` | Version 1 class declarations, packages and presentations. [data.js](web/data.js) indexes the entire catalogue for search and comparison before filtering the graph. |
-| `operations.json` | [Operations](src/Functorium/Operations.hs) derives signatures from coordinates. [Term](src/Functorium/Term.hs) defines and renders the syntax. A bare operation encodes structural fields. [Model](src/Functorium/Model.hs) adds the explicit class link through `operationJSON`. |
-| `guide.json` | [Guide](src/Functorium/Guide.hs) links studies to sources, diagram paths and examples. The build embeds marked definitions from [Constructions](src/Functorium/Constructions.hs) so the displayed code is what Cabal compiles. |
+| `operations.json` | [Operations](src/Functorium/Operations.hs) derives signatures from coordinates. [Term](src/Functorium/Term.hs) defines and renders the syntax. A bare operation encodes structural fields. [Model](src/Functorium/Model.hs) selects the first binary provider as the primary graph link. |
+| `guide.json` | [Guide](src/Functorium/Guide.hs) links each operation and unit to all its providers, sources, diagram paths and examples. The build embeds marked definitions from [Constructions](src/Functorium/Constructions.hs) so the displayed code is what Cabal compiles. |
 | `comparisons.json` | [Edges](src/Functorium/Edges.hs) enumerates differences. [Interactions](src/Functorium/Interactions.hs) attaches evidence to groups of operations independently of adjacency. |
 
 [Evidence](src/Functorium/Evidence.hs) records a class, the exact closed

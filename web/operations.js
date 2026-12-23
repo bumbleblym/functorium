@@ -279,7 +279,7 @@ export function setupOperations(update, icon, highlight, openModal) {
       button.textContent = op.className
       button.title = [
         op.className,
-        op.relatedClass ? 'Haskell class' : 'Proposed',
+        op.relatedClass ? 'Provided by ' + op.relatedClass : 'Proposed',
         op.variance,
         op.direction,
         op.signature,
@@ -1031,7 +1031,7 @@ export function setupOperations(update, icon, highlight, openModal) {
         <dt><code>Decide</code></dt><dd>Contravariant with domain Sum.</dd>
         <dt><code>Sum</code> prefix</dt><dd>Use Sum in the codomain.</dd>
         <dt><code>Un</code> prefix</dt><dd>Reverse the arrow. Neither round trip is assumed.</dd>
-        <dt>Proposed</dt><dd>The four roots name Haskell classes. Prefixed names describe structural signatures here and imply no class instance or laws.</dd>
+        <dt>Proposed</dt><dd>No class is linked to this binary operation. Prefixed names describe the shape of a map. A class link gives a construction, and coherence requires separate laws.</dd>
       </dl>
       <h3>Interaction</h3>
       <dl>
@@ -1081,16 +1081,21 @@ export function setupOperations(update, icon, highlight, openModal) {
     for (const [v, button] of nodes) button.setAttribute('aria-pressed', v === point)
     if (previous !== point) {
       $('meaning').textContent = studyFor(point).interpretation
-      const expanded = [...$('study').querySelectorAll('details')].map((d) => d.open)
+      // Only the main sections are shared across operations. The number
+      // of nested class disclosures depends on the selected cell.
+      const sections = ':scope > details, :scope > .signature > details'
+      const expanded = [...$('study').querySelectorAll(sections)].map((d) => d.open)
       $('study').innerHTML = renderStudy(point, highlight, icon)
       $('study')
-        .querySelectorAll('details')
+        .querySelectorAll(sections)
         .forEach((d, i) => {
           d.open = !!expanded[i]
         })
       $('structureName').textContent = point.className
-      $('classLink').innerHTML = point.relatedClass
-        ? `<button class="outline" data-go="${point.relatedClass}" aria-label="Open ${point.relatedClass} in the class graph">${icon('graph')}Haskell class</button>`
+      const cls = point.relatedClass
+      const label = cls === point.className ? 'Haskell class' : cls
+      $('classLink').innerHTML = cls
+        ? `<button class="outline" data-go="${cls}" aria-label="Open Haskell class ${cls} in the class graph">${icon('graph')}${label}</button>`
         : 'Proposed'
     }
     hover(null, true)

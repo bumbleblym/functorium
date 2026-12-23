@@ -23,6 +23,24 @@ for (const op of vertices) {
     assert(item.refs.length > 0)
     for (const id of item.refs) assert(Object.hasOwn(guide.references, id))
   }
-  for (const id of study.extensions) assert(study.refs.includes(id) && entries[id])
+  assert.equal(op.relatedClass, study.operationClasses[0] ?? null, op.className)
+  for (const classes of [study.operationClasses, study.extensions]) {
+    assert.equal(new Set(classes).size, classes.length)
+    for (const id of classes) {
+      assert(study.refs.includes(id) && entries[id])
+      assert.equal(guide.references[id].class, id)
+    }
+  }
+  assert.equal(new Set(study.refs).size, study.refs.length)
 }
+const { Apply, Alt, Divise, Unapply, Unalt, SumUnalt } = guide.studies
+assert(Apply.operationClasses.includes('Zip') && Apply.operationClasses.includes('Key.Zip'))
+assert(!Apply.operationClasses.includes('Repeat') && Apply.extensions.includes('Repeat'))
+assert(!Alt.operationClasses.includes('Align') && Alt.extensions.includes('Align'))
+assert.deepEqual(Divise.operationClasses, ['Divise', 'Divisible'])
+assert.deepEqual(Unapply.operationClasses, ['Unzip', 'MonadZip', 'Functor'])
+assert.equal(Unalt.operationClasses[0], 'Filterable')
+assert(!Unalt.operationClasses.includes('Functor'))
+assert.deepEqual(SumUnalt.operationClasses, [])
+assert.deepEqual(SumUnalt.extensions, ['Comonad'])
 console.log('Guide links, laws, units and compiled examples checked')

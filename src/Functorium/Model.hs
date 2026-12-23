@@ -16,20 +16,16 @@ import Data.Aeson.Types (Parser, toJSONKeyText)
 import Data.Char (toLower)
 import Data.Map.Strict (Map)
 import qualified Data.Map.Strict as Map
+import Data.Maybe (listToMaybe)
 import Data.Text (Text)
+import Functorium.Evidence (providers)
 import Functorium.Identifiers
-import Functorium.Operations (Operation (..), Orientation (..), Side (..), operationFields)
-import Functorium.Term (Tensor (..))
+import Functorium.Operations (Operation, operationFields, operationTerm)
 import GHC.Generics (Generic)
 
--- | Explicit links to related operations in the class catalogue.
+-- | Primary graph destination for the binary operation.
 relatedClass :: Operation -> Maybe ClassId
-relatedClass (Operation (Side o t) (Side Id Product)) = Just $ case (o,t) of
-  (Id, Product) -> Apply
-  (Id, Sum) -> Alt
-  (Dual, Product) -> Divise
-  (Dual, Sum) -> Decide
-relatedClass _ = Nothing
+relatedClass = listToMaybe . providers . operationTerm
 
 -- | Include the catalogue link, even when the operation has no class.
 operationJSON :: Operation -> Value

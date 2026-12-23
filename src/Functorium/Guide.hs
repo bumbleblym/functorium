@@ -8,9 +8,11 @@ module Functorium.Guide
   ) where
 
 import Data.Aeson (ToJSON (..), Value, object, (.=))
+import Data.List (nub)
 import qualified Data.Map.Strict as Map
 import Data.Text (Text)
 import qualified Data.Text as T
+import Functorium.Evidence (Provision (..), providers, provisions)
 import qualified Functorium.Model as M
 import Functorium.Operations
 import Functorium.Term (Tensor (..))
@@ -28,6 +30,7 @@ data Reference
   | ASystemOfConstructorClasses
   | PolarizedHigherOrderSubtyping
   | PolarizedSubtypingForSizedTypes
+  | TemplateMetaProgrammingForHaskell
   | Monoidal | OplaxArticle | Natural | Cartesian | Retract
   deriving (Eq, Ord, Show)
 
@@ -42,9 +45,8 @@ references =
   , TheSystemFOfVariableTypesFifteenYearsLater, TowardsATheoryOfTypeStructure, TheLambdaCalculus
   , UsingTypesAsSearchKeysInFunctionLibraries, ProvableIsomorphismsOfTypes, IsomorphismsOfTypes
   , ASystemOfConstructorClasses, PolarizedHigherOrderSubtyping, PolarizedSubtypingForSizedTypes
-  ] ++
-  map Haddock [M.Functor,M.Contravariant,M.Apply,M.Applicative,M.Alt,M.Plus,M.Alternative,
-               M.Divise,M.Divisible,M.Decide,M.Conclude,M.Decidable]
+  , TemplateMetaProgrammingForHaskell
+  ] ++ map Haddock (nub [cls | Provision cls _ _ <- provisions])
 
 instance ToJSON Reference where
   toJSON (Haddock c) = object ["class" .= c]
@@ -75,6 +77,9 @@ instance ToJSON Reference where
                 "https://martinsteffen.github.io/assets/download/theses/diss/diss.pdf#page=80"
   toJSON PolarizedSubtypingForSizedTypes =
     byDOI "Polarized Subtyping for Sized Types" "Andreas Abel (2006)" "10.1007/11753728_39"
+  toJSON TemplateMetaProgrammingForHaskell =
+    byDOI "Template meta-programming for Haskell" "Tim Sheard & Simon Peyton Jones (2002)"
+          "10.1145/581690.581691"
   toJSON Monoidal = article "monoidal functor"
   toJSON OplaxArticle = article "oplax monoidal functor"
   toJSON Natural = article "natural transformation"
@@ -178,6 +183,7 @@ alternatives op = case M.relatedClass op of
 
 data Study = Study
   { interpretation :: Text, construction :: Text, boundary :: Text
+  , operationClasses :: [M.ClassId]
   , unitNote :: Text, unitBoundary :: Text, extensions :: [M.ClassId]
   , canonicalCode :: Maybe Text, sources :: [Reference], conversions :: [Correspondence]
   } deriving (Eq,Show)
@@ -186,6 +192,7 @@ instance ToJSON Study where
   toJSON s = object
     [ "interpretation" .= interpretation s, "construction" .= construction s
     , "boundary" .= boundary s, "unitNote" .= unitNote s, "unitBoundary" .= unitBoundary s
+    , "operationClasses" .= operationClasses s
     , "extensions" .= extensions s, "canonicalCode" .= canonicalCode s
     , "refs" .= map referenceId (sources s), "conversions" .= conversions s ]
 
@@ -209,11 +216,11 @@ binary (Operational x v z w) = case (w,z,v,x) of
      "A constant functor can always keep the first consumer value, but that choice fails the left unit for distinct constants.")
   (Product,Oplax,Covariant,Product) ->
     ("Read the two projections of a paired context.",
-     "Canonical from Functor alone. Map fst and snd. The projection equations give naturality, coassociativity and both counit laws.",
+     "Unzip supplies unzip. For any Functor, map fst and snd to get the canonical pair. The projection equations give naturality, coassociativity and both counit laws.",
      "Maybe loses independent failure information when re-paired. The counit laws do not make pairing invertible.")
   (Product,Oplax,Covariant,Sum) ->
     ("Separate a tagged context into two contexts.",
-     "Lists can partition by tag, preserving order within each branch. Maybe can return Nothing on the missing side.",
+     "Use Filterable’s mapMaybe twice, keeping Left values on one side and Right values on the other. Lists preserve order within each branch. Maybe returns Nothing on the missing side.",
      "For Identity with a = () and b = Void, Left () supplies input but the second output needs a Void. Total covariance alone cannot supply it.")
   (Product,Oplax,Contravariant,Product) ->
     ("Extract individual consumers from a consumer of pairs.",
@@ -256,46 +263,43 @@ binary (Operational x v z w) = case (w,z,v,x) of
      "Const m can tag its value Left. This is a binary example only. A coherent nonconstant classification is left open here.",
      "For Const (), a total counit would send () to Void. A binary tag alone supplies no such map.")
 
-unitInfo :: Operational -> (Text,Text,[M.ClassId])
+unitInfo :: Operational -> (Text,Text)
 unitInfo (Operational x v Lax Product) = case (v,x) of
   (Covariant,Product) -> ("Choose a point in F (). Applicative supplies pure (). Reader uses the constant unit function.",
-    "Maybe allows both Nothing and Just (). Nothing annihilates the usual pairing. Only Just () is neutral.",[M.Applicative])
+    "Maybe allows both Nothing and Just (). Nothing annihilates the usual pairing. Only Just () is neutral.")
   (Covariant,Sum) -> ("Choose a point in F Void. Plus supplies zero. Alternative bundles choice and empty with Applicative and repetition. Agreement with Alt and Plus must be checked.",
-    "Maybe uses Nothing. Identity would need a total Void.",[M.Plus,M.Alternative])
+    "Maybe uses Nothing. Identity would need a total Void.")
   (Contravariant,Product) -> ("Choose a consumer at (). Divisible supplies conquer, neutral for its divide. Agreement with divise is extra.",
-    "For conjunctive Predicate the neutral consumer always succeeds. Always failing violates neutrality.",[M.Divisible])
+    "For conjunctive Predicate the neutral consumer always succeeds. Always failing violates neutrality.")
   (Contravariant,Sum) -> ("Choose a consumer at Void. Conclude uses conclude id. Decidable bundles choose and lose with Divisible. Check that the choices agree.",
-    "Predicate Void has a unique total extensional test. Const Bool has two candidates, so contravariance alone does not ensure uniqueness.",[M.Conclude,M.Decidable])
+    "Predicate Void has a unique total extensional test. Const Bool has two candidates, so contravariance alone does not ensure uniqueness.")
 unitInfo (Operational _ _ Lax Sum) =
   ("Canonical and unique from initiality. Use absurd from Void. This gives the nullary map independently of the binary choice.",
-   "On Const Bool, folding either id id works with this unit. A constant False binary operation fails on True in the surviving branch.",[])
+   "On Const Bool, folding either id id works with this unit. A constant False binary operation fails on True in the surviving branch.")
 unitInfo (Operational _ _ Oplax Product) =
   ("Canonical and unique by terminality. Discard the context and return (). Both counit equations must still hold.",
-   "Const Bool with diagonal duplication is coherent. The constant pair (False,False) instead loses True.",[])
+   "Const Bool with diagonal duplication is coherent. The constant pair (False,False) instead loses True.")
 unitInfo (Operational x v Oplax Sum) =
   ("A total counit exists exactly when the set F I is empty, and is then unique. Const Void works vacuously. " <>
     case (v,x) of
-      (Covariant,Sum) -> "Identity has F Void = Void, with counit id."
+      (Covariant,Sum) -> "Comonad supplies extract at Void. For Identity this unwraps the value."
       (Contravariant,Product) -> "Op Void at () is empty. Evaluating at () yields a counit, without supplying the binary operation."
       (Covariant,Product) -> "Mapping each a → () forces every F a empty if F () is empty."
       (Contravariant,Sum) -> "Precomposition along Void → a forces every F a empty if F Void is empty.",
-   "Const () is a counterexample to unconditional existence. Its unit object image is inhabited.",[])
+   "Const () is a counterexample to unconditional existence. Its unit object image is inhabited.")
 
 study :: Operation -> Study
-study op = Study intent example limit unitNote' unitLimit classes code refs (alternatives op)
+study op = Study intent example limit binaryClasses unitNote' unitLimit classes code refs (alternatives op)
   where
-    coords@(Operational x v z w) = toOperational op
+    coords@(Operational _ v z _) = toOperational op
     (intent,example,limit) = binary coords
-    (unitNote',unitLimit,classes) = unitInfo coords
-    code = case (x,v,z,w) of
-      (Product,Covariant,Oplax,Product) -> Just "canonical"
-      (Sum,Contravariant,Oplax,Product) -> Just "canonical"
-      (Sum,Covariant,Lax,Sum) -> Just "canonical"
-      (Product,Contravariant,Lax,Sum) -> Just "canonical"
-      _ -> Nothing
+    (unitNote',unitLimit) = unitInfo coords
+    binaryClasses = providers (operationTerm op)
+    classes = providers (unitTerm op)
+    code = if base `elem` binaryClasses then Just "canonical" else Nothing
     base = case v of Covariant -> M.Functor; Contravariant -> M.Contravariant
     refs = [Natural,Cartesian,Monoidal,ApplicativeProgrammingWithEffects] ++ [OplaxArticle | z==Oplax] ++
-      map Haddock (base : maybe classes (:classes) (M.relatedClass op))
+      map Haddock (nub (base : binaryClasses ++ classes))
 
 guide :: Value
 guide = object

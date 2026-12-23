@@ -1943,6 +1943,8 @@ def check_disclosures(browser,url):
             ('Polarized Higher-Order Subtyping','Martin Steffen (1998)',
              'https://martinsteffen.github.io/assets/download/theses/diss/diss.pdf#page=80'),
             ('Polarized Subtyping for Sized Types','Andreas Abel (2006)','https://doi.org/10.1007/11753728_39'),
+            ('Template meta-programming for Haskell','Tim Sheard & Simon Peyton Jones (2002)',
+             'https://doi.org/10.1145/581690.581691'),
         ]
         for work,_,href in further_reading:
             assert page.locator(f'#study a[href="{href}"]').count()==1, work
@@ -1969,7 +1971,7 @@ def check_disclosures(browser,url):
           return [s.parentElement.open, getComputedStyle(s).listStyleType,
                   Math.sign(new DOMMatrix(icon.transform).b), parseFloat(icon.transitionDuration)]
         }""")
-    for summary in page.locator('#study summary').all():
+    for summary in page.locator('#study summary:visible').all():
         assert marker(summary)==[False,'none',-1,0]
         summary.press('Enter')
         assert marker(summary)==[True,'none',1,0]
@@ -1988,6 +1990,63 @@ def check_disclosures(browser,url):
     assert marker(summary)[:3]==[False,'none',-1]
     page.close()
     print('Aligned copies and reversible native keyboard disclosures passed')
+
+
+def check_providers(browser,url):
+    cases = [
+        (320,568,'id-product.id-product','Apply','Key.Zip'),
+        (402,874,'dual-sum.dual-product','Filterable','Filterable'),
+        (844,390,'dual-product.dual-product','Unzip','Functor'),
+        (1440,960,'dual-product.dual-product','Unzip','Unzip'),
+    ]
+    for w,h,point,primary,destination in cases:
+        page=browser.new_page(viewport=dict(width=w,height=h), reduced_motion='reduce')
+        page.goto(url+'#operations='+point)
+        page.locator('#vertices .chosen').wait_for()
+        if page.locator('#operations.compact').count():
+            page.locator('#sheetHandle').press('ArrowUp')
+            page.locator('#sheetHandle').press('ArrowUp')
+        link=page.locator('#classLink button')
+        assert link.get_attribute('data-go')==primary and primary in link.get_attribute('aria-label')
+        if primary!='Apply':
+            assert link.text_content()==primary
+        operation=page.locator('#study .signature').first
+        operation.locator('summary').first.press('Enter')
+        links=operation.locator('.providers button')
+        ids=links.evaluate_all('els=>els.map(e=>e.dataset.go)')
+        assert ids[0]==primary and destination in ids and len(set(ids))==len(ids)
+        assert links.evaluate_all("""els=>els.every(e=>{
+          const p=e.parentElement.getBoundingClientRect(),r=e.getBoundingClientRect()
+          return r.left>=p.left-1 && r.right<=p.right+1 && r.height>=24 &&
+            e.getAttribute('aria-label').includes(e.dataset.go)
+        })"""), (w,ids)
+        definitions=operation.locator('summary',has_text='Definitions and examples')
+        definitions.press('Enter')
+        assert operation.locator('details details h4').all_text_contents()==ids
+        definitions.press('Space')
+        if primary!=destination:
+            link=operation.locator(f'button[data-go="{destination}"]')
+        link.press('Enter')
+        assert page.locator('#details h1').text_content()==destination
+        assert page.locator('.node[aria-pressed=true]').get_attribute('data-node')==destination
+        page.close()
+    # A new set of providers must not shift the open unit to a different section.
+    page=browser.new_page(viewport=dict(width=1440,height=960), reduced_motion='reduce')
+    page.goto(url+'#operations=id-product.id-product')
+    unit=page.locator('#study .signature').last
+    unit.locator('summary').first.press('Enter')
+    assert unit.locator('[data-go="Repeat"]').is_visible()
+    page.locator('#selectors [data-axis="0"][data-value="Sum"]').click()
+    page.locator('#selectors [data-axis="2"][data-value="Oplax"]').click()
+    page.locator('#selectors [data-axis="3"][data-value="Sum"]').click()
+    assert page.locator('#structureName').text_content()=='SumUnalt'
+    assert page.locator('#classLink').text_content()=='Proposed'
+    counit=unit.locator('[data-go="Comonad"]')
+    assert counit.is_visible()
+    counit.press('Enter')
+    assert page.locator('#details h1').text_content()=='Comonad'
+    page.close()
+    print('Operation and unit providers open the corresponding class graph')
 
 
 def check_formula(page):
@@ -2914,7 +2973,7 @@ GROUPS = {
     "sheets": (check_sheet, check_sheet_clearance, check_title, check_preview),
     "settings": (check_adjustments, check_settings_camera, check_desktop_editor,
                  check_overrides, check_view_dependencies, check_setting_samples),
-    "formula": (check_disclosures, check_formula),
+    "formula": (check_disclosures, check_providers, check_formula),
     "layout": (check_breakpoints, check_partial_overlap, check_overlaps, check_stage, check_small_controls),
     "selectors": (check_switches, check_slide),
     "coordinates": (check_coordinates,),
