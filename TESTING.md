@@ -30,6 +30,9 @@ A mismatch refutes soundness. Agreement on finite examples cannot prove it.
 Test quantified laws with both fresh names and potential capture. Isolate
 exchange inside a single factor when comparing against permutations of
 open variables. Separate product factors can exchange independently.
+Use an invariant head to isolate exchange from Yoneda. Test both mapping
+directions on composite representing objects and reject mixed variance,
+unknown mapping actions and recursive occurrences.
 
 ## Iterate locally
 

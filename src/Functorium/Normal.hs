@@ -4,6 +4,9 @@ module Functorium.Normal
   ( Normal (..), Power (..), Atom (..), normalise
   ) where
 
+import Control.Monad (guard)
+import Data.Either (partitionEithers)
+import Data.Foldable (asum)
 import qualified Data.IntSet as IntSet
 import Data.List (delete, elemIndex, isSubsequenceOf, nub, partition, sort)
 import Data.Maybe (fromMaybe)
@@ -151,19 +154,147 @@ renamePower indices (Power input output) = Power (go input) (result output)
     result (ASum xs) = ASum (sort (map go xs))
     result (AQuant Universal ks body) = universal indices ks body
 
+-- Structural operations also rebuild a term after a Yoneda substitution.
+-- A variable may turn into a product, a sum, or another arrow.
+quantify :: [Kind] -> Normal -> Normal
+quantify ks (Normal ps) = productOf (map (bind ks) ps)
+
+function :: Normal -> Normal -> Normal
+function (Normal []) y = y
+function x (Normal ys) = productOf [addInputs xs y | y <- ys, xs <- inputs]
+  where inputs = cases x
+
+rebuild :: (Int -> [Normal] -> Normal) -> ([Kind] -> Normal -> Normal) -> Normal -> Normal
+rebuild local scope = go
+  where
+    go (Normal ps) = productOf (concatMap factor ps)
+    factor (Power u a) = let Normal qs = function (go u) (result a) in qs
+    result (ALocal i xs) = local i (map go xs)
+    result (AApp h xs) = atom (AApp h (map go xs))
+    result (ASum xs) = sumOf (concatMap (summands . go) xs)
+    result (AQuant Universal ks body) = scope ks body
+
+-- Leave the slot in place until bind drops it. Crossing another universal
+-- shifts both the slot and all references in its replacement.
+substitute :: Int -> Normal -> Normal -> Normal
+substitute i x = rebuild local scope
+  where
+    local j [] | i == j = x
+    local j xs = atom (ALocal j xs)
+    scope ks = quantify ks . substitute (i + length ks) (weaken (length ks) x)
+
+weaken :: Int -> Normal -> Normal
+weaken n (Normal ps) = Normal (sort [renamePower (shift 0 n p) p | p <- ps])
+
+-- Does the remainder map in the required direction in slot i? Arrow
+-- inputs reverse the direction. Unknown heads promise no mapping action.
+maps :: [Kind] -> Int -> Variance -> Power -> Bool
+maps env i v (Power u a) = normal (reverseV v) u && result a
+  where
+    normal w (Normal ps) = all (maps env i w) ps
+    reverseV Covariant = Contravariant
+    reverseV Contravariant = Covariant
+    reverseV w = w
+    result (ALocal j xs)
+      | i == j = v == Covariant && null xs
+      | otherwise = arguments (env !! j) xs
+    result (AApp (Var _) xs) = all (normal Invariant) xs
+    result (AApp (Former h) xs) = arguments (formerKind h) xs
+    result (ASum xs) = all (normal v) xs
+    result (AQuant Universal ks (Normal ps)) =
+      all (maps (reverse ks ++ env) (i + length ks) v) ps
+    arguments _ [] = True
+    arguments (Arrow w _ k) (x:xs) = arg w x && arguments k xs
+    arguments Type _ = False
+    arg Covariant = normal v
+    arg Contravariant = normal (reverseV v)
+    arg Invariant = normal Invariant
+    arg Phantom = const True
+
+-- Hom(A,x) factors combine by coproduct. Dually, Hom(x,A) factors
+-- combine by product. An empty family represents Void or () respectively.
+representative :: Int -> Variance -> Power -> Maybe Normal
+representative i Covariant (Power u (ALocal j []))
+  | i == j, all (IntSet.notMember i . freeIndices) ps = Just u
+  where Normal ps = u
+representative i Contravariant factor
+  | x `elem` ps, IntSet.notMember i (freeIndices p) = Just (Normal [p])
+  where
+    (ks,Power (Normal ps) a) = open factor
+    x = Power one (ALocal (i + length ks) [])
+    p = bind ks (Power (Normal (delete x ps)) a)
+representative _ _ _ = Nothing
+
+-- A functor input can itself be presented by co-Yoneda:
+--   f t -> r  ≅  forall p. f p -> (p -> t) -> r
+-- Reverse the map for a contravariant f. Expose a fresh slot per input
+-- only when all the resulting maps can be consumed in the same step.
+expose :: [Kind] -> Int -> Variance -> [Normal] -> Power -> Maybe (Int,[Normal],Power)
+expose env i v args (Power (Normal ps) a) = do
+  let (heads,rest) = collect input ps
+      n = length heads
+  guard (n > 0 && all independent rest)
+  -- Replacing a single f x by f p alone would just rename x.
+  guard (n > 1 || not (null args) || map snd heads /= [atom (ALocal i [])])
+  let fresh j = atom (ALocal j [])
+      hom = if v == Covariant then function else flip function
+      mapsIn = [hom (fresh j) (weaken n t) | (j,(_,t)) <- zip [0..] heads]
+      fs = [Power one (ALocal (h+n) [fresh j]) | (j,(h,_)) <- zip [0..] heads]
+      body = Power (Normal rest) a
+      Power (Normal ys) result = renamePower (shift 0 n body) body
+  more <- traverse (representative (i+n) v) [p | Normal xs <- mapsIn, p <- xs]
+  pure (n, map (weaken n) args ++ more, Power (productOf (fs ++ ys)) result)
+  where
+    independent = IntSet.notMember i . freeIndices
+    input p@(Power (Normal []) (ALocal h [t]))
+      | Arrow w Type Type <- env !! h, w == v, not (independent p) = Just (h,t)
+    input _ = Nothing
+
+collect :: (a -> Maybe b) -> [a] -> ([b],[a])
+collect f xs = partitionEithers [maybe (Right x) Left (f x) | x <- xs]
+
+-- Prefer a direct contraction to exposing new binders. The other inputs
+-- are part of the functor and must pass the same variance check.
+contract :: [Kind] -> [Kind] -> Power -> Maybe Normal
+contract env ks (Power (Normal inputs) output) = asum
+  [ eliminate expand i v
+  | expand <- [False,True], (i,Type) <- zip [0..] (reverse ks)
+  , v <- [Covariant,Contravariant] ]
+  where
+    scope = reverse ks ++ env
+    eliminate expand i v = do
+      let (args,other) = collect (representative i v) inputs
+          rest = Power (Normal other) output
+      (n,objects,body) <- if expand then expose scope i v args rest else pure (0,args,rest)
+      guard (maps (replicate n Type ++ scope) (i+n) v body)
+      let value = if v == Covariant then sumOf (concatMap summands objects)
+                  else productOf [p | Normal ps <- objects, p <- ps]
+      pure (quantify (ks ++ replicate n Type) (substitute (i+n) value (Normal [body])))
+
+yoneda :: [Kind] -> Normal -> Normal
+yoneda env = rebuild (\i xs -> atom (ALocal i xs)) scope
+  where
+    -- Preserve a factored representing object before splitting arrow
+    -- inputs into cases. A split or an inner reduction can expose more.
+    scope ks (Normal [p]) | Just n <- contract env ks p = yoneda env n
+    scope ks body = productOf (concatMap reduce ps)
+      where Normal ps = quantify ks (yoneda (reverse ks ++ env) body)
+    reduce p = case uncurry (contract env) (open p) of
+      Just n -> let Normal ps = yoneda env n in ps
+      Nothing -> [p]
+
 -- | Apply the structural laws only to saturated formers. Other heads
 -- preserve isomorphisms in their arguments without distributing over them.
 normalise :: Term -> Normal
-normalise = normaliseIn []
+normalise = yoneda [] . normaliseIn []
 
 -- Resolve bound names before sorting factors so renaming cannot affect order.
 normaliseIn :: [Name] -> Term -> Normal
 normaliseIn env (Quant Universal bs body) =
   -- Quantify each factor independently. The empty product stays empty.
-  productOf (map (bind kinds) factors)
+  quantify kinds (normaliseIn (reverse names ++ env) body)
   where
     (names,kinds) = unzip [(n,k) | Binder n k <- bs]
-    Normal factors = normaliseIn (reverse names ++ env) body
 normaliseIn env (App h args) = apply h (map (normaliseIn env) args)
   where
     apply (Var n) xs | Just i <- elemIndex n env = atom (ALocal i xs)
@@ -171,8 +302,6 @@ normaliseIn env (App h args) = apply h (map (normaliseIn env) args)
     apply (Former (Unit Sum)) [] = sumOf []
     apply (Former (Tensor Product)) [Normal xs,Normal ys] = productOf (xs ++ ys)
     apply (Former (Tensor Sum)) [x,y] = sumOf (summands x ++ summands y)
-    -- Uncurry each output factor and give each input case its own copy.
-    apply (Former Fun) [x,Normal ys] = productOf
-      [addInputs xs y | y <- ys, xs <- inputs]
-      where inputs = cases x
+    -- Uncurry now, but postpone splitting sum inputs until rebuild.
+    apply (Former Fun) [Normal xs, Normal ys] = productOf (map (addInputs xs) ys)
     apply head' xs = atom (AApp head' xs)

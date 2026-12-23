@@ -220,6 +220,99 @@ checkQuantifiers = do
       check ("universal in arrow result for " ++ show (x,y)) $
         same (q [b] (fun x (q [a] y))) (q [b,a] (fun x y))
 
+checkYoneda :: IO ()
+checkYoneda = do
+  let x = App (var 'x') []
+      ty n = Binder (singletonName n) Type
+      unary n v = Binder (singletonName n) (T.Arrow v Type Type)
+      q = Quant Universal
+      at v = q [unary 'f' v]
+      co = at T.Covariant
+      contra = at T.Contravariant
+      allX = q [ty 'x']
+      fx = fTerm x
+      g t = App (var 'g') [t]
+      pair = tensor Product
+      choice = tensor Sum
+      one = unit Product
+      zero = unit Sum
+      same s t = normalise s == normalise t
+      represented t = allX (fun (fun t x) fx)
+      dual t = allX (fun (fun x t) fx)
+  check "Yoneda and its dual use the declared variance, including outer scopes" $
+    same (co (represented aTerm)) (co (fTerm aTerm)) &&
+    same (contra (dual aTerm)) (contra (fTerm aTerm)) &&
+    not (same (contra (represented aTerm)) (contra (fTerm aTerm))) &&
+    not (same (co (dual aTerm)) (co (fTerm aTerm)))
+  check "invariant and unknown heads do not promise a mapping direction" $
+    not (same (at T.Invariant (represented aTerm)) (at T.Invariant (fTerm aTerm))) &&
+    not (same (represented aTerm) (fTerm aTerm)) &&
+    not (same (dual aTerm) (fTerm aTerm))
+  check "empty hom families give the initial and terminal arguments" $
+    same (co (allX fx)) (co (fTerm zero)) &&
+    same (contra (allX fx)) (contra (fTerm one)) &&
+    same (allX x) zero && same (allX (fun x x)) one
+  check "pure and conclude are represented by their respective units" $
+    same (co (allX (fun x fx))) (co (fTerm one)) &&
+    same (contra (dual zero)) (contra (fTerm zero)) &&
+    not (same (co (allX (fun fx x))) (co (fun (fTerm zero) zero)))
+  check "hom families combine before substitution, including repeated factors" $
+    same (co (allX (fun (fun aTerm x) (fun (fun bTerm x) fx))))
+         (co (fTerm (choice aTerm bTerm))) &&
+    same (contra (allX (fun (fun x aTerm) (fun (fun x aTerm) fx))))
+         (contra (fTerm (pair aTerm aTerm))) &&
+    same (allX (fun (fun aTerm (fun bTerm x)) x)) (pair aTerm bTerm)
+  check "co-Yoneda under an arrow, with independent arguments on both sides" $
+    same (co (allX (fun fx (fun (fun x aTerm) bTerm)))) (co (fun (fTerm aTerm) bTerm)) &&
+    same (contra (allX (fun (fun aTerm x) (fun fx bTerm)))) (contra (fun (fTerm aTerm) bTerm))
+  -- Include factored products of sums. Splitting (a, Either b c) -> x
+  -- into cases too early loses the original representing object.
+  forM_ (termsUpTo 2 aTerm bTerm) $ \t -> do
+    let consume u = fun (fTerm u) bTerm
+    check ("Yoneda and co-Yoneda at " ++ show t) $
+      same (co (represented t)) (co (fTerm t)) &&
+      same (contra (dual t)) (contra (fTerm t)) &&
+      same (co (allX (fun (fun x t) (consume x)))) (co (consume t)) &&
+      same (contra (allX (fun (fun t x) (consume x)))) (contra (consume t))
+  let binary u v w = fun (fTerm u) (fun (fTerm v) (fTerm w))
+      both = q [ty 'a',ty 'b']
+      cell op = both (binary aTerm bTerm (op aTerm bTerm))
+      choiceAtX = allX (binary x x x)
+  check "application, binary lifting and pairing share a key" $
+    same (co (both (binary (fun aTerm bTerm) aTerm bTerm))) (co (cell pair)) &&
+    same (co (both (allX (fun (fun aTerm (fun bTerm x)) (binary aTerm bTerm x)))))
+         (co (cell pair))
+  check "a shared parameter separates into independent inputs according to variance" $
+    same (co choiceAtX) (co (cell choice)) &&
+    same (contra choiceAtX) (contra (cell pair)) &&
+    not (same (co choiceAtX) (co (cell pair))) &&
+    not (same (contra choiceAtX) (contra (cell choice)))
+  forM_ [pair,choice] $ \op ->
+    check "a consumer's routing map is represented by its target" $
+      same (contra (both (allX (fun (fun x (op aTerm bTerm)) (binary aTerm bTerm x)))))
+           (contra (cell op))
+  check "variance composes under nested constructors and function inputs" $
+    let bind = q [unary 'f' T.Contravariant,unary 'g' T.Contravariant]
+    in same (bind (allX (fun (fun aTerm x) (g fx)))) (bind (g (fTerm aTerm))) &&
+       same (co (allX (fun (fun aTerm x) (fun (fun fx bTerm) bTerm))))
+            (co (fun (fun (fTerm aTerm) bTerm) bTerm))
+  check "mixed variance and a recursive representing object block elimination" $
+    not (same (co (allX (fun (fun aTerm x) (fun fx fx)))) (co (fun (fTerm aTerm) (fTerm aTerm)))) &&
+    not (same (co (allX (fun (fun x x) fx))) (co (fTerm zero)))
+  check "substitution respects shadowing and re-normalises exposed sums and products" $
+    let y = App (var 'y') []
+        inner t = q [ty 'y'] (fun (g y) (fTerm (pair t y)))
+        nested t = q [unary 'f' T.Covariant,ty 'a'] (fTerm (pair aTerm t))
+    in same (nested (allX (fun (fun aTerm x) (inner x)))) (nested (inner aTerm)) &&
+       same (allX (fun (fun (choice aTerm bTerm) x) x)) (choice aTerm bTerm) &&
+       same (allX (fun (fun x (pair aTerm bTerm)) (fun x zero))) (fun (pair aTerm bTerm) zero)
+  check "Yoneda commutes with exchange and semantic equality under the head" $
+    let a = ty 'a'
+        f = unary 'f' T.Covariant
+        t = fun (fun (pair aTerm one) x) fx
+    in same (q [a,f,ty 'x'] t) (q [ty 'x',f,a] t) &&
+       same (q [a,f,ty 'x'] t) (q [f,a] (fTerm aTerm))
+
 checkUniversalProducts :: IO ()
 checkUniversalProducts = do
   let a = Binder (singletonName 'a') Type
@@ -234,8 +327,10 @@ checkUniversalProducts = do
     same (q one) one && same (both (fun aTerm one)) one &&
     same (q (fun (unit Sum) aTerm)) one
   check "product factors exchange their binders independently and retain multiplicity" $
-    same (both (pair aTerm bTerm)) (pair (both aTerm) (both aTerm)) &&
-    not (same (both (pair aTerm bTerm)) (both aTerm))
+    let x = fTerm aTerm
+        y = fTerm bTerm
+    in same (both (pair x y)) (pair (both x) (both x)) &&
+       not (same (both (pair x y)) (both x))
   check "each factor keeps only its own binders, even after shadowing" $
     same (q (pair aTerm (q aTerm))) (pair (q aTerm) (q aTerm)) &&
     same (q (pair aTerm bTerm)) (pair (q aTerm) bTerm)
@@ -245,7 +340,7 @@ checkUniversalProducts = do
     in same (q (fun (choice aTerm bTerm) aTerm)) (pair (q x) (q y)) &&
        same (q (fun aTerm (pair aTerm bTerm))) (pair (q x) (q (fun aTerm bTerm)))
   check "quantification stays outside sums and opaque applications" $
-    not (same (q (choice aTerm bTerm)) (choice (q aTerm) (q bTerm))) &&
+    not (same (q (choice (fTerm aTerm) bTerm)) (choice (q (fTerm aTerm)) (q bTerm))) &&
     not (same (q (fTerm (pair aTerm bTerm))) (pair (q (fTerm aTerm)) (q (fTerm bTerm)))) &&
     not (same (q (fTerm aTerm)) (fTerm (q aTerm)))
   check "absurdity matches quantified inputs after removing unused binders" $
@@ -307,9 +402,9 @@ checkNormalSoundness = do
       groupByKeys ks = Map.fromListWith (<>) (zip ks (map (:| []) terms))
       groups = groupByKeys keys
       classes = Set.fromList . Map.elems . groupByKeys
-      close = Quant Universal [Binder (singletonName 'f') (T.Arrow T.Covariant Type Type),
+      close = Quant Universal [Binder (singletonName 'f') (T.Arrow T.Invariant Type Type),
                                Binder (singletonName 'a') Type, Binder (singletonName 'b') Type]
-  -- Keep each body in one opaque argument so its factors cannot exchange independently.
+  -- An invariant head isolates binder exchange from Yoneda and product splitting.
   check "closing f t identifies exactly the open classes related by swapping a and b" $
     classes (map (normalise . close . fTerm) terms) == classes (zipWith min keys (map normalise swapped))
   check "the model distinguishes the two variables and applies f recursively" $
@@ -398,6 +493,7 @@ main = do
   checkBinders
   checkKindOf
   checkQuantifiers
+  checkYoneda
   checkUniversalProducts
   checkApplications
   checkNormalSoundness
