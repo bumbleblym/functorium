@@ -13,23 +13,12 @@ newtype Normal = Normal [Power] deriving (Eq, Ord, Show)
 -- | @Power input result@ represents @input -> result@, or result ^ input.
 data Power = Power Normal Atom deriving (Eq, Ord, Show)
 
-data Atom = AApp Head [Normal] | ASum [Normal] | AQuant ScopedTerm
+data Atom
+  = AApp Head [Normal]
+  | ALocal Int [Normal]  -- ^ De Bruijn index of a locally bound head.
+  | ASum [Normal]
+  | AQuant Quantifier [Kind] Normal
   deriving (Eq, Ord, Show)
-
--- A quantified type is opaque except for alpha-conversion. Use de Bruijn
--- indices for local heads and keep free names and formers unchanged.
-data ScopedTerm
-  = Local Int [ScopedTerm]
-  | External Head [ScopedTerm]
-  | Scope Quantifier [Kind] ScopedTerm
-  deriving (Eq, Ord, Show)
-
-scoped :: [Name] -> Term -> ScopedTerm
-scoped env (Quant q bs body) = Scope q kinds (scoped (reverse names ++ env) body)
-  where (names,kinds) = unzip [(n,k) | Binder n k <- bs]
-scoped env (App (Bound n) args)
-  | Just i <- elemIndex n env = Local i (map (scoped env) args)
-scoped env (App h args) = External h (map (scoped env) args)
 
 one :: Normal
 one = Normal []
@@ -71,9 +60,16 @@ cases (Normal ps) = concat <$> traverse split ps
 -- | Apply the structural laws only to saturated formers. Other heads
 -- preserve isomorphisms in their arguments without distributing over them.
 normalise :: Term -> Normal
-normalise t@(Quant _ _ _) = atom (AQuant (scoped [] t))
-normalise (App h args) = apply h (map normalise args)
+normalise = normaliseIn []
+
+-- Resolve bound names before sorting factors so renaming cannot affect order.
+normaliseIn :: [Name] -> Term -> Normal
+normaliseIn env (Quant q bs body) =
+  atom (AQuant q kinds (normaliseIn (reverse names ++ env) body))
+  where (names,kinds) = unzip [(n,k) | Binder n k <- bs]
+normaliseIn env (App h args) = apply h (map (normaliseIn env) args)
   where
+    apply (Bound n) xs | Just i <- elemIndex n env = atom (ALocal i xs)
     apply (Former (Unit Product)) [] = one
     apply (Former (Unit Sum)) [] = sumOf []
     apply (Former (Tensor Product)) [Normal xs,Normal ys] = productOf (xs ++ ys)

@@ -37,9 +37,10 @@ under total, extensional equality. Each key is a sorted product of
 functions with atomic results. The empty product is `()` and the empty
 sum is `Void`. Currying collects inputs, product results split into
 factors and sum inputs split into cases. Keep other sums factored.
-Only fully applied formers have structural rules. A quantified type is
-one atom up to renaming its bound variables. Preserve binder kinds,
-scope, free names and the syntax of the body.
+Only fully applied formers have structural rules. Normalise each quantified
+body in its own scope, resolving local names by binding position before
+sorting. Keep the quantifier, ordered binder kinds and normalised body
+together as one atom. Free names retain their spelling.
 Opaque applications retain their head and normalised arguments in order.
 Assume they preserve isomorphisms without assuming they preserve either
 tensor. A factor `u -> Void` determines any factor `(u,v) -> a` by

@@ -153,8 +153,16 @@ checkQuantifiers = do
     not (same (q [a] bTerm) (q [b] bTerm)) &&
     not (same (q [a,b] aTerm) (q [a,b] bTerm)) &&
     not (same (q [a] (q [a] aTerm)) (q [a] (q [b] aTerm)))
-  check "quantified types are opaque atoms with their binder kinds" $
-    not (same (q [a] (tensor Product aTerm (unit Product))) (q [a] aTerm)) &&
+  check "normalisation under a quantifier respects renaming and nested applications" $
+    same (q [a] (tensor Product aTerm (unit Product))) (q [b] bTerm) &&
+    same (q [f] (q [a] (fTerm (tensor Sum aTerm (unit Sum)))))
+         (q [g] (q [b] (App (bound 'g') [bTerm])))
+  check "renaming binders cannot change the order of curried input factors" $
+    same (q [a,b] (fun (tensor Product aTerm bTerm) aTerm))
+         (q [b,a] (fun bTerm (fun aTerm bTerm)))
+  check "quantified types remain single atoms with their binder kinds" $
+    not (same (q [a] (tensor Product aTerm aTerm)) (tensor Product (q [a] aTerm) (q [a] aTerm))) &&
+    not (same (q [a] (unit Product)) (unit Product)) &&
     not (same (q [f] (fTerm (unit Product)))
               (q [Binder (singletonName 'f') (unary T.Contravariant)] (fTerm (unit Product)))) &&
     same (tensor Product identity (unit Product)) identity
@@ -201,7 +209,13 @@ checkNormalSoundness = do
         , ("Maybe (a, a)", \x -> maybeOf (tensor Product x x))
         ]
       models = [(a,b,label,f) | a <- [0..3], b <- [0..3], (label,f) <- functors]
-      groups = Map.fromListWith (<>) [(normalise t, t :| []) | t <- termsUpTo 2]
+      terms = termsUpTo 2
+      groupByKey key = Map.fromListWith (<>) [(key t, t :| []) | t <- terms]
+      groups = groupByKey normalise
+      close = Quant Universal [Binder (singletonName 'f') (T.Arrow T.Covariant Type Type),
+                               Binder (singletonName 'a') Type, Binder (singletonName 'b') Type]
+  check "closing terms under fixed binders preserves their equivalence classes" $
+    Set.fromList (Map.elems groups) == Set.fromList (Map.elems (groupByKey (normalise . close)))
   check "the model distinguishes the two variables and applies f recursively" $
     let size = cardinality 2 3 maybeOf
     in size (fun aTerm bTerm) == 9 && size (fTerm (fTerm aTerm)) == 4
