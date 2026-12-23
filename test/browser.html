@@ -34,6 +34,13 @@
       ])
     const mobile = width <= 780
     check($('#details h1')?.textContent === 'Monoidal', 'Legacy form link')
+    const paper = $('#details .reading a')
+    check(
+      paper.textContent.includes('Applicative programming with effects') &&
+        paper.textContent.includes('Conor McBride & Ross Paterson') &&
+        paper.href === $('#details .crumb a').href,
+      'Monoidal source and full citation identify the same work',
+    )
     const form = $('[data-slot=Applicative]')
     check(form.querySelector('span').textContent === 'Applicative' &&
       form.querySelector('.equivalent')?.textContent === '≃' &&

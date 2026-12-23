@@ -83,6 +83,9 @@ main = do
     eitherDecode "\"Contra.Representable\"" == Right ContraRepresentable
       && conceptName (Class KeyZip) == "Key.Zip"
       && Guide.referenceId (Guide.Haddock ContraAdjunction) == "Contra.Adjunction"
+  check "reference keys are unique before indexing the guide" $
+    let keys = map Guide.referenceId Guide.references
+    in Set.size (Set.fromList keys) == length keys
   check "pairing" (equivalentForms catalogue Alt == [SumPairing])
   check "punctuation" (conceptName (Form UnitAndJoin) == "Unit & join")
   check "unknown class" (isLeft (eitherDecode "\"Unknown\"" :: Either String ClassId))

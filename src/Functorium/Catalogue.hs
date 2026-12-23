@@ -332,7 +332,8 @@ catalogue = Catalogue
           }
       )
     , ( Form Monoidal
-      , Presentation (Paper "McBride & Paterson" "https://www.staff.city.ac.uk/~ross/papers/Applicative.pdf#page=10") Documentation
+      , Presentation (Paper "Applicative programming with effects · Conor McBride & Ross Paterson (2008) · Section 7"
+                            "https://www.staff.city.ac.uk/~ross/papers/Applicative.pdf#page=10") Documentation
           { operations = ["unit", "pair"]
           , description = "Add a unit to product pairing. This is the strong lax monoidal presentation of Applicative."
           , definition = "unit :: Applicative f => f ()\nunit = pure ()\n\npair :: Applicative f => f a -> f b -> f (a,b)\npair = liftA2 (,)"

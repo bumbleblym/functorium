@@ -16,7 +16,11 @@ import Functorium.Operations
 import Functorium.Term (Tensor (..))
 
 data Reference
-  = Haddock M.ClassId | McBride | Church | Rittri | Bruce
+  = Haddock M.ClassId
+  | ApplicativeProgrammingWithEffects
+  | AFormulationOfTheSimpleTheoryOfTypes
+  | UsingTypesAsSearchKeysInFunctionLibraries
+  | ProvableIsomorphismsOfTypes
   | Monoidal | OplaxArticle | Natural | Cartesian | Retract
   deriving (Eq, Ord, Show)
 
@@ -25,27 +29,32 @@ referenceId (Haddock c) = M.conceptName (M.Class c)
 referenceId r = T.pack (show r)
 
 references :: [Reference]
-references = [Monoidal,OplaxArticle,Natural,Cartesian,Retract,McBride,Church,Rittri,Bruce] ++
+references =
+  [ Monoidal, OplaxArticle, Natural, Cartesian, Retract
+  , ApplicativeProgrammingWithEffects, AFormulationOfTheSimpleTheoryOfTypes
+  , UsingTypesAsSearchKeysInFunctionLibraries, ProvableIsomorphismsOfTypes
+  ] ++
   map Haddock [M.Functor,M.Contravariant,M.Apply,M.Applicative,M.Alt,M.Plus,M.Alternative,
                M.Divise,M.Divisible,M.Decide,M.Conclude,M.Decidable]
 
 instance ToJSON Reference where
   toJSON (Haddock c) = object ["class" .= c]
-  toJSON McBride = object ["paper" .= M.Form M.Monoidal]
-  toJSON Church = paper "Alonzo Church (1940) · A formulation of the simple theory of types"
-                         "10.2307/2266170"
-  toJSON Rittri = paper "Mikael Rittri (1991) · Using types as search keys in function libraries"
-                         "10.1017/S095679680000006X"
-  toJSON Bruce = paper "Kim B. Bruce, Roberto Di Cosmo & Giuseppe Longo (1992) · Provable isomorphisms of types"
-                        "10.1017/S0960129500001444"
+  toJSON ApplicativeProgrammingWithEffects = object ["paper" .= M.Form M.Monoidal]
+  toJSON AFormulationOfTheSimpleTheoryOfTypes =
+    paper "A formulation of the simple theory of types" "Alonzo Church (1940)" "10.2307/2266170"
+  toJSON UsingTypesAsSearchKeysInFunctionLibraries =
+    paper "Using types as search keys in function libraries" "Mikael Rittri (1991)" "10.1017/S095679680000006X"
+  toJSON ProvableIsomorphismsOfTypes =
+    paper "Provable isomorphisms of types" "Kim B. Bruce, Roberto Di Cosmo & Giuseppe Longo (1992)"
+          "10.1017/S0960129500001444"
   toJSON Monoidal = article "monoidal functor"
   toJSON OplaxArticle = article "oplax monoidal functor"
   toJSON Natural = article "natural transformation"
   toJSON Cartesian = article "cartesian monoidal category"
   toJSON Retract = article "retract"
 
-paper :: Text -> Text -> Value
-paper title doi = object ["title" .= title, "url" .= ("https://doi.org/" <> doi)]
+paper :: Text -> Text -> Text -> Value
+paper title credit doi = object ["title" .= (title <> " · " <> credit), "url" .= ("https://doi.org/" <> doi)]
 
 article :: Text -> Value
 article title = object ["title" .= ("nLab · " <> title),
@@ -98,10 +107,12 @@ alternatives op = case M.relatedClass op of
   Just M.Apply ->
     [ Correspondence "Apply · (<.>)" "pairing"
       "Lawful fmap, natural pairing and the Apply composition and mapping laws. Use (<*>) for compatible Applicative."
-      "apFromPair undoes pairFromAp by evaluation. In the other order naturality moves (,) through the pair, then evaluation restores the tuple." [Haddock M.Apply,McBride]
+      "apFromPair undoes pairFromAp by evaluation. In the other order naturality moves (,) through the pair, then evaluation restores the tuple."
+      [Haddock M.Apply,ApplicativeProgrammingWithEffects]
     , Correspondence "Applicative · pure" "pure"
       "A natural pure and the same Functor. Both unit laws and associativity are extra conditions for the bundle."
-      "Mapping const a across pure () gives pure a. At () the constant map is identity." [Haddock M.Applicative,McBride] ]
+      "Mapping const a across pure () gives pure a. At () the constant map is identity."
+      [Haddock M.Applicative,ApplicativeProgrammingWithEffects] ]
   Just M.Alt ->
     [ Correspondence "Alt · (<!>)" "choice"
       "Choice must commute with fmap. Branching must be natural in both slots."
@@ -252,7 +263,7 @@ study op = Study intent example limit unitNote' unitLimit classes code refs (alt
       (Product,Contravariant,Lax,Sum) -> Just "canonical"
       _ -> Nothing
     base = case v of Covariant -> M.Functor; Contravariant -> M.Contravariant
-    refs = [Natural,Cartesian,Monoidal,McBride] ++ [OplaxArticle | z==Oplax] ++
+    refs = [Natural,Cartesian,Monoidal,ApplicativeProgrammingWithEffects] ++ [OplaxArticle | z==Oplax] ++
       map Haddock (base : maybe classes (:classes) (M.relatedClass op))
 
 guide :: Value

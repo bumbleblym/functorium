@@ -117,8 +117,11 @@ function snippet(text,imp='',label='code'){
  return '<div class="snippet"><button class="iconBtn copy" title="Copy '+label+(imp?' with imports':'')+'" aria-label="Copy '+label+'" data-copy="'+esc(imp?imp+'\n'+text:text)+'">'+icon('copy')+'</button><pre>'+highlight(text)+'</pre></div>'+(imp?'<pre class="imports">'+esc(imp)+'</pre>':'');
 }
 function sourceLink(d,short=false){
- let txt=d.pkg==='form'&&!d.paper?'Based on '+d.mod:d.mod;
- return '<a target="_blank" rel="noopener noreferrer" href="'+d.url+'">'+esc(short?txt:(d.paper?'Read the paper':'Open '+(d.pkg==='form'?d.mod:txt)+' documentation'))+icon('external')+'</a>';
+ const label=d.paper
+   ? (short?'Read the paper':d.mod)
+   : (short?(d.pkg==='form'?'Based on '+d.mod:d.mod):'Open '+d.mod+' documentation')
+ const credit=short&&d.paper?' title="'+esc(d.mod)+'"':''
+ return '<a target="_blank" rel="noopener noreferrer" href="'+esc(d.url)+'"'+credit+'>'+esc(label)+icon('external')+'</a>'
 }
 function crumb(d){
  return '<div class="crumb"><span class="pkg">'+(d.pkg==='form'?'presentation':d.pkg)+'</span>'+sourceLink(d,true)+'</div>';
@@ -509,7 +512,7 @@ function guide(){
  '<h3>Equivalent forms</h3><p>Switch presentations in the details panel. A ≃ label marks a form sharing its class’s position. The arrows always refer to the named class. Search and Compare include both forms and classes.</p>'+
  '<h3>Controls</h3><p>Drag to pan, scroll or pinch to zoom. Select the zoom percentage to return to the selected class. Press <kbd>0</kbd> to fit, <kbd>/</kbd> to search or <kbd>Esc</kbd> to close a panel. Share the URL to include your selection and filters.</p>'+
  '<h3>Sources and notation</h3><p>Each module name opens its own Haddock documentation. Definitions show one minimal implementation path with alternatives below it. Presentations are derived interfaces. Laws include defining equations and coherence checks, with equality understood extensionally. Examples show expected results in GHCi.</p>'+
- '<div class="sources">'+Object.values(sourceRoots).map(v=>'<a target="_blank" rel="noopener noreferrer" href="https://hackage-content.haskell.org/package/'+v+'">'+v+icon('external')+'</a>').join('')+papers.map(p=>'<a target="_blank" rel="noopener noreferrer" href="'+esc(p.url)+'">'+esc(p.title)+' · Section 7'+icon('external')+'</a>').join('')+'</div></div>');
+ '<div class="sources">'+Object.values(sourceRoots).map(v=>'<a target="_blank" rel="noopener noreferrer" href="https://hackage-content.haskell.org/package/'+v+'">'+v+icon('external')+'</a>').join('')+papers.map(p=>'<a target="_blank" rel="noopener noreferrer" href="'+esc(p.url)+'">'+esc(p.title)+icon('external')+'</a>').join('')+'</div></div>');
 }
 modal.onclick=e=>{if(e.target.closest('[data-close]'))modal.close();else if(e.target===modal){let r=modal.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)modal.close()}};
 const operationsView = setupOperations(update,icon,highlight,openModal)

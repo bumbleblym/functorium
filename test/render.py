@@ -1924,12 +1924,18 @@ def check_disclosures(browser,url):
         assert len(positions)==3 and all(max(xs)-min(xs)<.2 for xs in zip(*positions)), (w,h,positions)
         references = page.locator('#study summary',has_text='References')
         references.press('Enter')
-        for author,doi in [('Alonzo Church','10.2307/2266170'),
-                           ('Mikael Rittri','10.1017/S095679680000006X'),
-                           ('Kim B. Bruce','10.1017/S0960129500001444')]:
-            paper = page.get_by_role('link',name=author)
-            href = 'https://doi.org/' + doi
-            assert paper.get_attribute('href')==href and page.locator(f'#study a[href="{href}"]').count()==1
+        for work,credit,href in [
+            ('Applicative programming with effects','Conor McBride & Ross Paterson',
+             'https://www.staff.city.ac.uk/~ross/papers/Applicative.pdf#page=10'),
+            ('A formulation of the simple theory of types','Alonzo Church','https://doi.org/10.2307/2266170'),
+            ('Using types as search keys in function libraries','Mikael Rittri','https://doi.org/10.1017/S095679680000006X'),
+            ('Provable isomorphisms of types','Kim B. Bruce, Roberto Di Cosmo & Giuseppe Longo',
+             'https://doi.org/10.1017/S0960129500001444'),
+        ]:
+            paper = page.get_by_role('link',name=work)
+            assert paper.get_attribute('href')==href and credit in paper.text_content(), work
+            if 'doi.org' in href:
+                assert page.locator(f'#study a[href="{href}"]').count()==1, work
             # A long source title can wrap. Keep its link marker with the last word.
             assert paper.evaluate("""a=>{
               const title=document.createRange()
@@ -1937,7 +1943,7 @@ def check_disclosures(browser,url):
               const last=Array.from(title.getClientRects()).at(-1)
               const marker=a.lastElementChild.getBoundingClientRect()
               return marker.top<last.bottom && last.top<marker.bottom && a.scrollWidth<=a.clientWidth+1
-            }"""), (author,w,h)
+            }"""), (work,w,h)
         assert references.evaluate("""s=>[...s.parentElement.querySelectorAll('p code')].every(code=>{
           const text=document.createRange()
           text.selectNodeContents(code)

@@ -9,6 +9,9 @@ operations, laws and references. [The exporter](catalogue.mjs) produces
 four static JSON documents. The browser needs no application server.
 Keep layout, camera and interaction state outside this interchange boundary.
 
+Identify a paper by the work. Use a distinctive title-based key, credit
+all authors in publication order and keep section links with their source.
+
 | Document | Source and interpretation |
 | --- | --- |
 | `catalogue.json` | Version 1 class declarations, packages and presentations. [data.js](web/data.js) indexes the entire catalogue for search and comparison before filtering the graph. |
