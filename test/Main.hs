@@ -296,7 +296,7 @@ checkYoneda = do
     in same (bind (allX (fun (fun aTerm x) (g fx)))) (bind (g (fTerm aTerm))) &&
        same (co (allX (fun (fun aTerm x) (fun (fun fx bTerm) bTerm))))
             (co (fun (fun (fTerm aTerm) bTerm) bTerm))
-  check "mixed variance and a recursive representing object block elimination" $
+  check "mixed variance and open recursive objects forbid direct substitution" $
     not (same (co (allX (fun (fun aTerm x) (fun fx fx)))) (co (fun (fTerm aTerm) (fTerm aTerm)))) &&
     not (same (co (allX (fun (fun x x) fx))) (co (fTerm zero)))
   check "substitution respects shadowing and re-normalises exposed sums and products" $
@@ -328,6 +328,26 @@ checkReductionOrders = do
       branches t = [firstX t, firstY t]
       forms = Set.unions . map normalise
       original = fork aTerm
+  -- Pistone & Tranchini, extended version §5.2, pp. 13–14.
+  -- Eliminating X needs the initial algebra of X ↦ X × Y. Eliminating
+  -- Y first instead uses Y -> (X -> X), leaving X in mixed positions.
+  let foldY = q "x" (fun (fun x (fun y x)) x)
+      afterX = q "y" (context (fun y foldY))
+      afterY = firstY x
+  check "the two incompatible reductions in section 5.2" $
+    Set.size (normalise (fork x)) == 2 &&
+    normalise (fork x) == forms [afterX, afterY] &&
+    all (matches (fork x)) [afterX, afterY] && not (matches afterX afterY)
+  -- The separately numbered Example 5.2 (Figs. 7b and 8) eliminates
+  -- X, Z, Y. Its intermediate carrier is the fold of X ↦ X + Y.
+  let z = v 'z'
+      e2 = q "xy" (fun (fun x x) (fun (q "z" (fun x z)) (fun (fun y x) y)))
+      carrier t = q "x" (fun (fun x x) (fun (fun t x) x))
+      at t u = fun (fun (carrier t) u) t
+      zero = unit Sum
+      path = [q "y" (fun (q "z" (fun (carrier y) z)) y), q "y" (at y zero), at zero zero]
+  check "Example 5.2 reaches the fold through X, Z, Y and keeps the other branch" $
+    all (matches e2) (zero:path) && normalise e2 == forms [zero, at zero zero]
   check "overlap with both branches does not imply overlap between them" $
     Set.size (normalise original) == 2 &&
     normalise original == forms (branches aTerm) &&

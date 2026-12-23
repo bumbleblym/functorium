@@ -32,7 +32,7 @@ exchange inside a single factor when comparing against permutations of
 open variables. Separate product factors can exchange independently.
 Use an invariant head to isolate exchange from Yoneda. Test both mapping
 directions on composite representing objects and reject mixed variance,
-unknown mapping actions and recursive occurrences. For competing reductions,
+unknown mapping actions and open recursive substitutions. For competing reductions,
 check each branch against the source. Include disjoint outcomes and
 independent choices under nested constructors.
 

@@ -67,9 +67,13 @@ Under parametricity, Yoneda identifies `forall x. (a -> x) -> F x` with
 `F a` for covariant `F`. Reverse the map for contravariant `F`. Combine
 representing objects by sum or product respectively, including the empty
 families `Void` and `()`. Check the variance of the entire remainder and
-keep the eliminated variable out of the representing object. Co-Yoneda
-can expose independent inputs before contraction. Contracting before a
-case split preserves a factored representing object.
+keep the eliminated variable out of a direct substitution. Co-Yoneda can
+expose independent inputs before contraction. Contracting before a case
+split preserves a factored representing object.
+
+For recursive polynomial inputs `Dᵢ x -> x`, each field must be `x` or
+independent of it. A covariant use of `x` in the remainder can then take
+the initial algebra, encoded as `forall r. (D₁ r -> r) -> … -> r`.
 
 Yoneda reduction is sound under these assumptions but not confluent.
 Eliminating one binder can block another. Explore every reduction order,

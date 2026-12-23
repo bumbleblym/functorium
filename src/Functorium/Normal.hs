@@ -258,14 +258,34 @@ expose env i v args (Power (Normal ps) a) = do
 collect :: (a -> Maybe b) -> [a] -> ([b],[a])
 collect f xs = partitionEithers [maybe (Right x) Left (f x) | x <- xs]
 
+-- A recursive polynomial family (D₁ x -> x), ... represents its
+-- initial algebra. Keep the Church encoding forall r. (D₁ r -> r) -> ... -> r.
+-- Each field is either x itself or independent of x. Never substitute
+-- the open recursive expression for its own variable.
+algebra :: [Kind] -> Int -> Power -> Maybe Normal
+algebra scope i (Power (Normal inputs) output) = do
+  let x = ALocal i []
+      (ops,rest) = partition (\(Power _ a) -> a == x) inputs
+      fields = [p | Power (Normal ps) _ <- ops, p <- ps]
+      recursive = Power one x
+      body = Power (Normal rest) output
+  guard (recursive `elem` fields &&
+         all (\p -> p == recursive || IntSet.notMember i (freeIndices p)) fields)
+  guard (IntSet.member i (freeIndices body) && maps scope i Covariant body)
+  let abstract p = renamePower ((i,0) : shift 0 1 p) p
+      carrier = quantify [Type] (Normal [Power (productOf (map abstract ops)) (ALocal 0 [])])
+  pure (substitute i carrier (Normal [body]))
+
 -- Each binder, direction and simultaneous co-Yoneda exposure is a
 -- separate choice. Check the variance of the entire remaining arrow.
 contract :: [Kind] -> [Kind] -> Power -> [Normal]
-contract env ks (Power (Normal inputs) output) =
-  [ next | (i,Type) <- zip [0..] (reverse ks)
-         , v <- [Covariant,Contravariant], expand <- [False,True]
-         , next <- maybeToList (eliminate expand i v) ]
+contract env ks factor@(Power (Normal inputs) output) =
+  [next | (i,Type) <- zip [0..] (reverse ks), next <- choices i]
   where
+    choices i =
+      [next | v <- [Covariant,Contravariant], expand <- [False,True]
+            , next <- maybeToList (eliminate expand i v)] ++
+      [quantify ks next | next <- maybeToList (algebra scope i factor)]
     scope = reverse ks ++ env
     eliminate expand i v = do
       let (args,other) = collect (representative i v) inputs

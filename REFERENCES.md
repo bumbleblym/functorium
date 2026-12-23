@@ -83,6 +83,13 @@ Equations (1) and (2) on p. 35:4 eliminate a quantifier using variance.
 For covariant `F`, `∀x. (a → x) → F x` reduces to `F a`. For contravariant
 `F`, reverse the arrow inside the parentheses.
 
+In the [extended version](https://arxiv.org/pdf/1907.03481#page=13),
+§5.2 shows how eliminating either of two variables can block the other.
+Coherence ensures standard reductions eliminate all quantifiers. It does
+not select a unique result. Lemma 7.2 gives uniqueness for convergent
+uniform reductions with the same skeleton. See §6 and Appendix A for
+the naturality assumptions behind the isomorphisms.
+
 ## Kinds and variance
 
 ### [A system of constructor classes: overloading and implicit higher-order polymorphism](https://doi.org/10.1017/S0956796800001210)
