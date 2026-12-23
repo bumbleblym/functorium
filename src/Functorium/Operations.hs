@@ -3,11 +3,10 @@
 -- | The sixteen coordinates for binary maps. A point of this space makes no
 -- assertion that an implementation exists, or that any laws hold.
 module Functorium.Operations
-  ( Orientation (..), Tensor (..), Side (..), Operation (..)
+  ( Orientation (..), Side (..), Operation (..)
   , Variance (..), Direction (..)
   , Operational (..), toOperational, toCategorical, className, operationName
-  , Variable (..), Structure (..), Signature (..)
-  , binarySignature, nullarySignature, renderSignature, unitName
+  , nullarySignature, binarySignature, unitName
   , binaryOperations, variance, direction, signature, relatedClass
   ) where
 
@@ -16,9 +15,9 @@ import Data.Char (toLower)
 import Data.Text (Text)
 import qualified Data.Text as T
 import Functorium.Model (ClassId (Apply, Alt, Divise, Decide))
+import Functorium.Term
 
 data Orientation = Id | Dual deriving (Eq, Ord, Show, Enum, Bounded)
-data Tensor = Product | Sum deriving (Eq, Ord, Show, Enum, Bounded)
 data Side = Side Orientation Tensor deriving (Eq, Ord, Show)
 data Operation = Operation { domain :: Side, codomain :: Side }
   deriving (Eq, Ord, Show)
@@ -76,19 +75,13 @@ direction :: Operation -> Direction
 direction (Operation _ (Side Id _)) = Lax
 direction (Operation _ (Side Dual _)) = Oplax
 
--- | Structural vocabulary, independent of the Haskell pretty-printer.
-data Variable = A | B deriving (Eq, Show)
-data Structure = Var Variable | F Structure | Combine Tensor Structure Structure | Unit Tensor
-  deriving (Eq, Show)
-data Signature = Signature Structure Structure deriving (Eq, Show)
-
-direct :: Operation -> Structure -> Structure -> Signature
+direct :: Operation -> Term -> Term -> Signature
 direct op = case direction op of Lax -> Signature; Oplax -> flip Signature
 
-binarySignature, nullarySignature :: Operation -> Signature
-binarySignature op@(Operation (Side _ c) (Side _ d)) =
-  direct op (Combine d (F (Var A)) (F (Var B))) (F (Combine c (Var A) (Var B)))
+nullarySignature, binarySignature :: Operation -> Signature
 nullarySignature op@(Operation (Side _ c) (Side _ d)) = direct op (Unit d) (F (Unit c))
+binarySignature op@(Operation (Side _ c) (Side _ d)) =
+  direct op (Tensor d (F (Var A)) (F (Var B))) (F (Tensor c (Var A) (Var B)))
 
 unitName :: Operation -> Text
 unitName op = case w of
@@ -101,20 +94,6 @@ unitName op = case w of
       (Sum,Lax) -> "Zero"
       (Product,Oplax) -> "Unone"
       (Sum,Oplax) -> "Unzero"
-
-renderSignature :: Signature -> Text
-renderSignature (Signature input output) = render input <> " -> " <> render output
-  where
-    render (Var A) = "a"
-    render (Var B) = "b"
-    render (Unit Product) = "()"
-    render (Unit Sum) = "Void"
-    render (F x) = "f " <> arg x
-    render (Combine Product x y) = "(" <> render x <> ", " <> render y <> ")"
-    render (Combine Sum x y) = "Either " <> arg x <> " " <> arg y
-    arg x@(F _) = "(" <> render x <> ")"
-    arg x@(Combine Sum _ _) = "(" <> render x <> ")"
-    arg x = render x
 
 signature :: Operation -> Text
 signature = renderSignature . binarySignature

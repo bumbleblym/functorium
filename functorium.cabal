@@ -31,6 +31,7 @@ library
   exposed-modules:
     Functorium
     Functorium.Model
+    Functorium.Term
     Functorium.Operations
     Functorium.Constructions
     Functorium.Guide

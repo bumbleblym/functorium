@@ -12,7 +12,7 @@ Keep layout, camera and interaction state outside this interchange boundary.
 | Document | Source and interpretation |
 | --- | --- |
 | `catalogue.json` | Version 1 class declarations, packages and presentations. [data.js](web/data.js) indexes the entire catalogue for search and comparison before filtering the graph. |
-| `operations.json` | [Operations](src/Functorium/Operations.hs) constructs coordinates and typed binary and nullary signatures before rendering them. |
+| `operations.json` | [Operations](src/Functorium/Operations.hs) derives signatures from coordinates. [Term](src/Functorium/Term.hs) defines their syntax and renders them independently of the chart. |
 | `guide.json` | [Guide](src/Functorium/Guide.hs) links studies to sources, diagram paths and examples. The build embeds marked definitions from [Constructions](src/Functorium/Constructions.hs) so the displayed code is what Cabal compiles. |
 | `comparisons.json` | [Edges](src/Functorium/Edges.hs) enumerates differences. [Interactions](src/Functorium/Interactions.hs) attaches evidence to groups of operations independently of adjacency. |
 

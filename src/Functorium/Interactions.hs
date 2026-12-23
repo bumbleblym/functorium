@@ -13,6 +13,7 @@ import Functorium.Edges (operationId)
 import Functorium.Guide (Reference (..), referenceId)
 import qualified Functorium.Model as M
 import Functorium.Operations
+import Functorium.Term (Tensor (..))
 
 data Kind = Compatibility | Distributivity | Annihilation | Section | Retraction
           | Isomorphism | LaxOplax | Specification deriving (Eq,Show)

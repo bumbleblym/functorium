@@ -11,6 +11,7 @@ import Data.List (tails)
 import Data.Text (Text)
 import qualified Data.Text as T
 import Functorium.Operations
+import Functorium.Term (Signature (..))
 
 data Chart = OperationalChart | CategoricalChart deriving (Eq, Ord, Show)
 data Axis = X | Y | Z | W deriving (Eq, Ord, Show, Enum, Bounded)

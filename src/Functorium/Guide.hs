@@ -13,6 +13,7 @@ import Data.Text (Text)
 import qualified Data.Text as T
 import qualified Functorium.Model as M
 import Functorium.Operations
+import Functorium.Term (Tensor (..))
 
 data Reference = Haddock M.ClassId | McBride | Monoidal | OplaxArticle | Natural | Cartesian | Retract
   deriving (Eq, Ord, Show)

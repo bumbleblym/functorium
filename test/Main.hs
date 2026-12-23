@@ -9,6 +9,7 @@ import qualified Data.Map.Strict as Map
 import Functorium hiding (Contravariant, left, right)
 import qualified Data.Set as Set
 import Functorium.Operations
+import Functorium.Term
 import qualified Functorium.Edges as E
 import qualified Functorium.Guide as Guide
 import qualified Functorium.Interactions as I
@@ -53,8 +54,13 @@ main = do
   check "two variances for each arrow type" $
     Set.size (Set.fromList [(variance op, signature op) | op <- binaryOperations]) == 16
   let at c inner d outer = Operation (Side c inner) (Side d outer)
+  let mixed = at Dual Sum Id Product
+  check "unit and tensor use the same domain and codomain" $
+    nullarySignature mixed == Signature (Unit Product) (F (Unit Sum)) &&
+    binarySignature mixed == Signature (Tensor Product (F (Var A)) (F (Var B)))
+                                       (F (Tensor Sum (Var A) (Var B)))
   check "domain tensor inside, codomain outside" $
-    signature (at Dual Sum Id Product) == "(f a, f b) -> f (Either a b)"
+    signature mixed == "(f a, f b) -> f (Either a b)"
   check "dual codomain reverses the arrow" $
     signature (at Id Product Dual Sum) == "f (a, b) -> Either (f a) (f b)"
   check "double dual is covariant and oplax" $
