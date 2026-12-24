@@ -243,23 +243,23 @@ checkYoneda = do
       zero = unit Sum
       same = matches
       represented t = allX (fun (fun t x) fx)
-      dual t = allX (fun (fun x t) fx)
+      corepresented t = allX (fun (fun x t) fx)
   check "Yoneda and its dual use the declared variance, including outer scopes" $
     same (co (represented aTerm)) (co (fTerm aTerm)) &&
-    same (contra (dual aTerm)) (contra (fTerm aTerm)) &&
+    same (contra (corepresented aTerm)) (contra (fTerm aTerm)) &&
     not (same (contra (represented aTerm)) (contra (fTerm aTerm))) &&
-    not (same (co (dual aTerm)) (co (fTerm aTerm)))
+    not (same (co (corepresented aTerm)) (co (fTerm aTerm)))
   check "invariant and unknown heads do not promise a mapping direction" $
     not (same (at T.Invariant (represented aTerm)) (at T.Invariant (fTerm aTerm))) &&
     not (same (represented aTerm) (fTerm aTerm)) &&
-    not (same (dual aTerm) (fTerm aTerm))
+    not (same (corepresented aTerm) (fTerm aTerm))
   check "empty hom families give the initial and terminal arguments" $
     same (co (allX fx)) (co (fTerm zero)) &&
     same (contra (allX fx)) (contra (fTerm one)) &&
     same (allX x) zero && same (allX (fun x x)) one
   check "pure and conclude are represented by their respective units" $
     same (co (allX (fun x fx))) (co (fTerm one)) &&
-    same (contra (dual zero)) (contra (fTerm zero)) &&
+    same (contra (corepresented zero)) (contra (fTerm zero)) &&
     not (same (co (allX (fun fx x))) (co (fun (fTerm zero) zero)))
   check "hom families combine before substitution, including repeated factors" $
     same (co (allX (fun (fun aTerm x) (fun (fun bTerm x) fx))))
@@ -276,7 +276,7 @@ checkYoneda = do
     let consume u = fun (fTerm u) bTerm
     check ("Yoneda and co-Yoneda at " ++ show t) $
       same (co (represented t)) (co (fTerm t)) &&
-      same (contra (dual t)) (contra (fTerm t)) &&
+      same (contra (corepresented t)) (contra (fTerm t)) &&
       same (co (allX (fun (fun x t) (consume x)))) (co (consume t)) &&
       same (contra (allX (fun (fun t x) (consume x)))) (contra (consume t))
   let binary u v w = fun (fTerm u) (fun (fTerm v) (fTerm w))
@@ -341,7 +341,7 @@ checkReductionOrders = do
       afterX = q "y" (context (fun y foldY))
       afterY = firstY x
   check "the two incompatible reductions in section 5.2" $
-    step FoldPolynomial (fork x) afterX && step DualYoneda (fork x) afterY &&
+    step FoldPolynomial (fork x) afterX && step (Yoneda Contravariant) (fork x) afterY &&
     Set.size (normalise (fork x)) == 2 &&
     normalise (fork x) == forms [afterX, afterY] &&
     all (matches (fork x)) [afterX, afterY] && not (matches afterX afterY)
@@ -354,7 +354,7 @@ checkReductionOrders = do
       zero = unit Sum
       path = [q "y" (fun (q "z" (fun (carrier y) z)) y), q "y" (at y zero), at zero zero]
   check "Example 5.2 reaches the fold through X, Z, Y and keeps the other branch" $
-    and (zipWith3 step [FoldPolynomial,AtVoid,AtVoid] (e2:path) path) &&
+    and (zipWith3 step [FoldPolynomial,Empty Covariant,Empty Covariant] (e2:path) path) &&
     all (matches e2) (zero:path) &&
     normalise e2 == forms [zero, at zero zero]
   check "overlap with both branches does not imply overlap between them" $

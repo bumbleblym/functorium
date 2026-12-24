@@ -34,7 +34,7 @@ and run all four cases. Within each side, vary one premise. Across sides,
 dualise the input, the premise under test and the expected result together.
 Check each side independently so a shared mistake cannot pass by symmetry.
 
-For example, [the two Yoneda rules](ARCHITECTURE.md#single-step-theory)
+For example, [both directions of Yoneda](ARCHITECTURE.md#single-step-theory)
 use equations (1) and (2) of [Pistone and Tranchini](REFERENCES.md#the-yoneda-reduction-of-polymorphic-types).
 Assume total, parametric functions and a lawful mapping in the declared
 direction. Keep `a` independent of `x` and change only the declared variance
@@ -42,8 +42,8 @@ of `F` within each row.
 
 | Judgment | Fixed input | Admitted | Rejected |
 | --- | --- | --- | --- |
-| `Yoneda` | `∀x. (a → x) → F x` | Covariant `F` gives `F a` | Contravariant `F` |
-| `DualYoneda` | `∀x. (x → a) → F x` | Contravariant `F` gives `F a` | Covariant `F` |
+| `Yoneda Covariant` | `∀x. (a → x) → F x` | Covariant `F` gives `F a` | Contravariant `F` |
+| `Yoneda Contravariant` | `∀x. (x → a) → F x` | Contravariant `F` gives `F a` | Covariant `F` |
 
 ## Choose the evidence
 
@@ -81,7 +81,10 @@ compare the exact immediate targets of the named rule with independently
 written terms. Rejection means that rule has no target. Other rules may
 still fire.
 
-Keep examples exhaustive over `Rule`. Run just those checks in the
+Pattern match exhaustively on `Rule` and run the examples for every
+label in `rules`. For `Yoneda`, `Empty` and `Expose`, share the example
+between directions and state both expected tensors independently of
+`representingTensor`. Run just those checks in the
 development shell with `ghc -isrc -itest -e 'Reduction.checkSteps' test/Reduction.hs`.
 Use `matches` for end-to-end comparisons. Keep executable counterexamples
 separate from syntactic rejections.

@@ -7,7 +7,7 @@ module Functorium.Normal
   ( Nat (..), Fin (..), index
   , Normal (..), Power (..), Atom (..), Closed
   , rename, weaken, strengthenAt, substitute
-  , Rule (..), factorise, oneStep
+  , Rule (..), rules, representingTensor, factorise, oneStep
   , normalise, matches, reductions
   ) where
 
@@ -17,23 +17,33 @@ import Data.List (delete, nub, partition)
 import Data.Maybe (isJust, isNothing, maybeToList)
 import Data.Set (Set)
 import qualified Data.Set as Set
-import Functorium.Dual (dual)
+import Functorium.Dual (Dual (..))
 import Functorium.Normal.Scope
 import Functorium.Normal.Structure
 import Functorium.Term
+import qualified Functorium.Variance as V
 
 -- | The rule at the changed occurrence, including under other constructors.
 -- Exposure is atomic with the contraction that consumes the fresh maps.
 data Rule
   = SplitCases           -- ^ Split an arrow's sum input, including Void.
-  | Yoneda               -- ^ Combine maps into the bound variable by sum.
-  | DualYoneda           -- ^ Combine maps out of it by product.
-  | AtVoid               -- ^ Empty covariant family.
-  | AtUnit               -- ^ Empty contravariant family.
-  | ExposeCovariant      -- ^ Introduce a fresh source per covariant input.
-  | ExposeContravariant  -- ^ Introduce a fresh target per contravariant input.
+  | Yoneda V.Variance    -- ^ Combine a nonempty family of representing maps.
+  | Empty V.Variance     -- ^ Use the unit of the representing tensor.
+  | Expose V.Variance    -- ^ Introduce a fresh endpoint per dependent input.
   | FoldPolynomial       -- ^ Substitute the Church-encoded initial algebra.
-  deriving (Eq, Ord, Show, Enum, Bounded)
+  deriving (Eq, Ord, Show)
+
+-- Reverse just the variance index. Unindexed labels have no such choice.
+instance Dual Rule where
+  dual SplitCases = SplitCases
+  dual (Yoneda v) = Yoneda (dual v)
+  dual (Empty v) = Empty (dual v)
+  dual (Expose v) = Expose (dual v)
+  dual FoldPolynomial = FoldPolynomial
+
+rules :: [Rule]
+rules = [SplitCases] ++ [r v | r <- [Yoneda,Empty,Expose], v <- [minBound .. maxBound]]
+                     ++ [FoldPolynomial]
 
 type Step a = (Rule, a)
 
@@ -64,9 +74,13 @@ maps env i v (Normal ps) = all factor ps
 
 -- Hom(A,x) factors combine by coproduct. Dually, Hom(x,A) factors
 -- combine by product. An empty family represents Void or () respectively.
-representative :: Fin ('S n) -> Variance -> Power ('S n) -> Maybe (Normal n)
-representative i Covariant (Power u (ALocal j [])) | i == j = strengthenAt i u
-representative i Contravariant p = removeInput i p >>= strengthenAt i
+representingTensor :: V.Variance -> Tensor
+representingTensor V.Covariant = Sum
+representingTensor V.Contravariant = Product
+
+representative :: Fin ('S n) -> V.Variance -> Power ('S n) -> Maybe (Normal n)
+representative i V.Covariant (Power u (ALocal j [])) | i == j = strengthenAt i u
+representative i V.Contravariant p = removeInput i p >>= strengthenAt i
 representative _ _ _ = Nothing
 
 -- Remove one argument of the hom, keeping its surrounding binders.
@@ -79,17 +93,15 @@ removeInput i (Power (Normal ps) a) = do
   pure (Normal [Power (Normal (delete x ps)) a])
 
 -- The representing objects are already outside the eliminated scope.
-eliminate :: Env ('S n) -> Fin ('S n) -> Variance -> [Normal n] -> Normal ('S n) -> Maybe (Normal n)
+eliminate :: Env ('S n) -> Fin ('S n) -> V.Variance -> [Normal n] -> Normal ('S n) -> Maybe (Normal n)
 eliminate env i v objects body = do
-  guard (maps env i v body)
-  let value = if v == Covariant then sumOf (concatMap summands objects)
-              else productOf [p | Normal ps <- objects, p <- ps]
-  substitute i value body
+  guard (maps env i (V.toVariance v) body)
+  substitute i (combine (representingTensor v) objects) body
 
 -- Expose f t as f p and a map from p to t (reversed for contravariance).
 -- Each recursive call adds one fresh p. Consume all maps before closing
 -- the fresh scopes, so no intermediate renaming becomes a search step.
-expose :: Env ('S n) -> Fin ('S n) -> Variance -> [Normal n] -> Power ('S n) -> Maybe (Normal n)
+expose :: Env ('S n) -> Fin ('S n) -> V.Variance -> [Normal n] -> Power ('S n) -> Maybe (Normal n)
 expose env i v args (Power (Normal ps) a) = do
   let (heads,rest) = collect input ps
   guard (not (null heads) && all independent rest)
@@ -98,14 +110,16 @@ expose env i v args (Power (Normal ps) a) = do
   where
     independent p = isJust (strengthenAt i (Normal [p]))
     input p@(Power (Normal []) (ALocal h [t]))
-      | Arrow w Type Type <- env h, w == v, not (independent p) = Just (h,t)
+      | Arrow w Type Type <- env h, w == V.toVariance v, not (independent p) = Just (h,t)
     input _ = Nothing
 
-expand :: Env ('S n) -> Fin ('S n) -> Variance -> [Normal n]
+expand :: Env ('S n) -> Fin ('S n) -> V.Variance -> [Normal n]
        -> [(Fin ('S n),Normal ('S n))] -> Normal ('S n) -> Maybe (Normal n)
 expand env i v args [] body = eliminate env i v args body
 expand env i v args ((h,t):heads) body = do
-  let hom = if v == Covariant then function else flip function
+  let hom = case v of
+        V.Covariant -> function
+        V.Contravariant -> flip function
       Normal mapsIn = hom (local FZ) (weaken t)
       input = atom (ALocal (FS h) [local FZ])
       rest = [(FS j,weaken u) | (j,u) <- heads]
@@ -138,17 +152,15 @@ contract :: Env ('S n) -> Fin ('S n) -> Normal ('S n) -> [Step (Normal n)]
 contract env i (Normal [Power (Normal []) (AQuant Universal k body)]) =
   under (quantify k) (contract (extend k env) (FS i) body)
 contract env i (Normal [p@(Power (Normal inputs) output)]) =
-  concatMap yoneda [Covariant,Contravariant] ++
+  concatMap yoneda [minBound .. maxBound] ++
     [(FoldPolynomial,next) | next <- maybeToList (algebra env i p)]
   where
     yoneda v =
       let (args,other) = collect (representative i v) inputs
           rest = Power (Normal other) output
-          (direct,exposed)
-            | v == Covariant = (if null args then AtVoid else Yoneda, ExposeCovariant)
-            | otherwise = (if null args then AtUnit else DualYoneda, ExposeContravariant)
+          direct = if null args then Empty v else Yoneda v
       in [(direct,t) | t <- maybeToList (eliminate env i v args (Normal [rest]))] ++
-         [(exposed,t) | t <- maybeToList (expose env i v args rest)]
+         [(Expose v,t) | t <- maybeToList (expose env i v args rest)]
 contract _ _ _ = []
 
 splitCases :: Power n -> [Step (Normal n)]
@@ -177,7 +189,7 @@ steps env (Normal ps) =
       splitCases p ++ under (\u' -> arrow u' (atom a)) (go u) ++ under (arrow u) (result a)
     result (ALocal i xs) = under (atom . ALocal i) (replaceOne go xs)
     result (AApp h xs) = under (atom . AApp h) (replaceOne go xs)
-    result (ASum xs) = under (sumOf . concatMap summands) (replaceOne go xs)
+    result (ASum xs) = under (combine Sum) (replaceOne go xs)
     result (AQuant Universal k body) =
       let inner = extend k env
           here = if k == Type then contract inner FZ body else []

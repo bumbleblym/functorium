@@ -6,8 +6,10 @@ module Finite (checkReductions) where
 import Control.Monad (forM_, unless)
 import Data.List (elemIndex)
 import qualified Data.Set as Set
+import Functorium.Dual (dual)
 import Functorium.Normal
 import Functorium.Term
+import qualified Functorium.Variance as V
 
 -- Type parameters vary over small sets. The constructor parameter is
 -- held fixed at the chosen functor throughout a comparison.
@@ -147,24 +149,24 @@ checkReductions terms = do
       b = v 'b'
       x = v 'x'
       f t = App (Var (singletonName 'f')) [t]
-      at variance = Quant Universal [Binder (singletonName 'f') (Arrow variance Type Type),
+      at variance = Quant Universal [Binder (singletonName 'f') (Arrow (V.toVariance variance) Type Type),
                                      Binder (singletonName 'x') Type]
-      hom Covariant t = fun t x
-      hom Contravariant t = fun x t
-      hom _ _ = error "Expected a mapping direction"
-      probes variance dual =
+      hom V.Covariant t = fun t x
+      hom V.Contravariant t = fun x t
+      actions V.Covariant = covariant
+      actions V.Contravariant = [("Op Bool",\t -> Arr t (K 2))]
+      probes variance =
         [ f x
         , fun (hom variance a) (f x)
         , fun (hom variance a) (fun (hom variance b) (f x))
-        , fun (f x) (fun (hom dual a) b)
+        , fun (f x) (fun (hom (dual variance) a) b)
         ]
-  forM_ [(Covariant,Contravariant,covariant),
-         (Contravariant,Covariant,[("Op Bool",\t -> Arr t (K 2))])] $ \(variance,dual,fs) ->
-    forM_ fs $ \(label,action) -> do
+  forM_ [minBound .. maxBound] $ \variance ->
+    forM_ (actions variance) $ \(label,action) -> do
       forM_ [0,1] $ \i -> forM_ [0,1] $ \j ->
-        forM_ (probes variance dual) (verify [(i,j,label,action)] . at variance)
+        forM_ (probes variance) (verify [(i,j,label,action)] . at variance)
       verify [(2,2,label,action)] (at variance (fun (hom variance a) (f x)))
-      verify [(1,2,label,action)] (at variance (fun (f x) (fun (hom dual a) b)))
+      verify [(1,2,label,action)] (at variance (fun (f x) (fun (hom (dual variance) a) b)))
   let q = Quant Universal [Binder (singletonName 'x') Type]
       m = (1,2,"Maybe a",Add (K 1))
       sizeAB = cardinality (2,3,"Maybe a",Add (K 1))
@@ -173,7 +175,7 @@ checkReductions terms = do
   unless (cardinality m (q (fun x x)) == 1 && cardinality m (q (fun x (fun x x))) == 2) $
     fail "Expected one polymorphic identity and two projections"
   forM_ [q x, q (fun x x), q (fun a (fun x x)), q (tensor Product x (fun x x)),
-         q (tensor Sum x (unit Sum)), at Covariant (fun (fun x (fun a x)) (f x))] (verify [m])
+         q (tensor Sum x (unit Sum)), at V.Covariant (fun (fun x (fun a x)) (f x))] (verify [m])
   -- Contract before or after case splitting. Check both distinct results.
   let factored = tensor Product a (tensor Sum a a)
       split = q (fun (fun factored x) x)
@@ -181,8 +183,8 @@ checkReductions terms = do
   verify [m] split
   -- Exposing independent inputs by co-Yoneda introduces two type parameters.
   let combine = fun (f x) (fun (f x) (f x))
-  verify [(1,2,"Identity",id)] (at Covariant combine)
-  verify [(1,2,"Op Void",\t -> Arr t (K 0))] (at Contravariant combine)
+  verify [(1,2,"Identity",id)] (at V.Covariant combine)
+  verify [(1,2,"Op Void",\t -> Arr t (K 0))] (at V.Contravariant combine)
   -- The conflicting reductions of §5.2 with W empty and Z two-valued.
   let y = v 'y'
       both = Quant Universal [Binder (singletonName c) Type | c <- "xy"]

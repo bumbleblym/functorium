@@ -10,8 +10,10 @@ import Control.Monad (forM_, unless)
 import Data.Either (isLeft)
 import Data.List.NonEmpty (NonEmpty (..))
 import qualified Data.Set as Set
+import Functorium.Dual (dual)
 import Functorium.Normal
 import Functorium.Term
+import qualified Functorium.Variance as V
 
 -- Each constructor must provide both kinds of example.
 data Examples = Examples (NonEmpty (Term,Term)) (NonEmpty Term)
@@ -32,29 +34,28 @@ examples rule = case rule of
       [(fun zero a, one), (fun (pair a (choice b c)) x,
         pair (fun (pair a b) x) (fun (pair a c) x))])
     (fun a (choice b c) :| [fun (pair a b) c, fun (f (choice a b)) c])
-  Yoneda -> Examples
-    ((co (represented a), co (f a)) :|
-      [(co (allX (fun (fun a x) (fun (fun b x) fx))), co (f (choice a b)))])
-    (contra (represented a) :| [invariant (represented a), represented a,
-      co (allX (fun (fun a x) (fun fx fx))), co (represented (fun x a))])
-  DualYoneda -> Examples
-    ((contra (dual a), contra (f a)) :|
-      [(contra (allX (fun (fun x a) (fun (fun x b) fx))), contra (f (pair a b)))])
-    (co (dual a) :| [invariant (dual a), dual a, contra (dual (fun a x))])
-  AtVoid -> Examples
-    ((co (allX fx), co (f zero)) :| [(allX x, zero), (at Phantom (allX fx), at Phantom (f zero))])
-    (contra (allX fx) :| [invariant (allX fx), co (represented a)])
-  AtUnit -> Examples
-    ((contra (allX fx), contra (f one)) :| [(allX (fun x b), b), (at Phantom (allX fx), at Phantom (f one))])
-    (co (allX fx) :| [invariant (allX fx), contra (dual a)])
-  ExposeCovariant -> Examples
-    ((co shared, co (separate choice)) :|
-      [(co (allX (fun (fun a x) (fun fx fx))), co (allX (fun fx (f (choice a x)))))])
-    (contra shared :| [invariant shared, co renameOnly, co (blocked (g x))])
-  ExposeContravariant -> Examples
-    ((contra shared, contra (separate pair)) :|
-      [(contra (allX (fun (fun x a) (fun fx fx))), contra (allX (fun fx (f (pair a x)))))])
-    (co shared :| [invariant shared, contra renameOnly, contra (blocked (g x))])
+  Yoneda v ->
+    let here = mapped v
+        source = represented v a
+        many t = allX (fun (hom v a) (fun (hom v t) fx))
+    in Examples
+      ((here source, here (f a)) :|
+        [(here (many t), here (f (joinAt v a t))) | t <- [a,b]])
+      (mapped (dual v) source :| [invariant source, source,
+        here (mixed v), here (represented v (hom (dual v) a))])
+  Empty v ->
+    let here = mapped v
+        source = allX fx
+        target = f (unit (tensorAt v))
+    in Examples
+      ((here source, here target) :| [bare v, (at Phantom source, at Phantom target)])
+      (mapped (dual v) source :| [invariant source, source, here (represented v a)])
+  Expose v ->
+    let here = mapped v
+    in Examples
+      ((here shared, here (separate (joinAt v))) :|
+        [(here (mixed v), here (allX (fun fx (f (joinAt v a x)))))])
+      (mapped (dual v) shared :| [invariant shared, here renameOnly, here (blocked (g x))])
   FoldPolynomial -> Examples
     ((co (foldWith x), co (f (carrier x))) :|
       [(co (foldWith (pair a x)), co (f (carrier (pair a x))))])
@@ -76,8 +77,18 @@ examples rule = case rule of
     contra = at Contravariant
     invariant = at Invariant
     allX = bind "x"
-    represented t = allX (fun (fun t x) fx)
-    dual t = allX (fun (fun x t) fx)
+    -- State the expected arrow, tensor and mapping independently of the reducer.
+    mapped V.Covariant = co
+    mapped V.Contravariant = contra
+    tensorAt V.Covariant = Sum
+    tensorAt V.Contravariant = Product
+    joinAt = tensor . tensorAt
+    hom V.Covariant t = fun t x
+    hom V.Contravariant t = fun x t
+    represented v t = allX (fun (hom v t) fx)
+    mixed v = allX (fun (hom v a) (fun fx fx))
+    bare V.Covariant = (allX x, zero)
+    bare V.Contravariant = (allX (fun x b), b)
     binary p q r = fun (f p) (fun (f q) (f r))
     shared = allX (binary x x x)
     separate op = bind "ab" (binary a b (op a b))
@@ -109,12 +120,12 @@ checkAlternatives = do
       split = q (fun (fun (pair a a) x) (fun (fun (pair a b) x) x))
   -- The first step may be inside the argument or at the outer binder.
   unless (oneStep (factorise source) == Set.fromList
-           [(SplitCases,factorise split), (Yoneda,factorise factored)]) $
+           [(SplitCases,factorise split), (Yoneda V.Covariant,factorise factored)]) $
     fail "A case split must not suppress the competing Yoneda contraction"
   -- The same target can have two different justifications.
   let constant = q (fun x b)
       target = factorise b
-  unless (oneStep (factorise constant) == Set.fromList [(Yoneda,target),(AtUnit,target)] &&
+  unless (oneStep (factorise constant) == Set.fromList [(Yoneda V.Covariant,target),(Empty V.Contravariant,target)] &&
           reductions constant == [(factorise constant,Set.singleton target),(target,Set.empty)]) $
     fail "Keep both rule labels but visit the target once"
 
@@ -170,7 +181,7 @@ checkScopes = do
           substitute FZ (ref FZ) (nested FZ) == Just small &&
           substitute (FS FZ) (ref FZ) (weaken small) == Just small) $
     fail "A replacement from the outer scope must cross a binder without capture"
-  forM_ [minBound .. maxBound] $ \rule -> do
+  forM_ rules $ \rule -> do
     let Examples inputs _ = examples rule
     forM_ inputs $ \(t,_) -> forM_ (reductions t) $ \(n,_) ->
       unless (rename id n == n && strengthenAt FZ (weaken n) == Just n) $
@@ -179,6 +190,6 @@ checkScopes = do
 checkSteps :: IO ()
 checkSteps = do
   checkScopes
-  forM_ [minBound .. maxBound] checkRule
+  forM_ rules checkRule
   checkAlternatives
   checkAssumptions

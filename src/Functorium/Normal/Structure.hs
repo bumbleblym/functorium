@@ -4,7 +4,7 @@
 -- and after substitution, without committing to a case split or a binder.
 module Functorium.Normal.Structure
   ( Normal (..), Power (..), Atom (..), Closed, factorise
-  , one, atom, local, productOf, sumOf, summands, arrow, function, quantify
+  , one, atom, local, productOf, combine, arrow, function, quantify
   , rename, weaken, strengthenAt, substitute
   ) where
 
@@ -80,6 +80,11 @@ sumOf :: [Normal n] -> Normal n
 sumOf [x] = x
 sumOf xs = atom (ASum (sort xs))
 
+-- | Flatten a family under its tensor. An empty family gives that tensor's unit.
+combine :: Tensor -> [Normal n] -> Normal n
+combine Product = products
+combine Sum = sumOf . concatMap summands
+
 -- Split an input into cases even when a sum is one argument among many.
 cases :: Normal n -> [[Power n]]
 cases (Normal ps) = concat <$> traverse split ps
@@ -144,7 +149,7 @@ walk action (Normal ps) = products <$> traverse factor ps
     result (ALocal i []) = valueAt action i
     result (ALocal i xs) = atom <$> (ALocal <$> headAt action i <*> traverse go xs)
     result (AApp h xs) = atom . AApp h <$> traverse go xs
-    result (ASum xs) = sumOf . concatMap summands <$> traverse go xs
+    result (ASum xs) = combine Sum <$> traverse go xs
     result (AQuant Universal k body) = quantify k <$> walk (liftAction action) body
 
 reindex :: Applicative f => (Fin n -> f (Fin m)) -> Normal n -> f (Normal m)
@@ -183,9 +188,7 @@ normaliseIn env (Quant Universal (Binder n k:bs) body) =
 normaliseIn env (App h args) = apply h (map (normaliseIn env) args)
   where
     apply (Var n) xs | Just i <- env n = atom (ALocal i xs)
-    apply (Former (Unit Product)) [] = one
-    apply (Former (Unit Sum)) [] = sumOf []
-    apply (Former (Tensor Product)) [Normal xs,Normal ys] = productOf (xs ++ ys)
-    apply (Former (Tensor Sum)) [x,y] = sumOf (summands x ++ summands y)
+    apply (Former (Unit t)) [] = combine t []
+    apply (Former (Tensor t)) [x,y] = combine t [x,y]
     apply (Former Fun) [x,y] = arrow x y
     apply head' xs = atom (AApp head' xs)

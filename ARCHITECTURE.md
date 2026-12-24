@@ -141,7 +141,7 @@ The figure and equation numbers here and below refer to the
 | Operation | Law and boundary | Basis |
 | --- | --- | --- |
 | `normaliseIn` | Resolve bound heads by position before sorting. Preserve free names, ordered arguments and unsaturated formers. | [α-conversion](REFERENCES.md#type-structure-and-binding) |
-| `productOf`, `sumOf` | Flatten and sort each tensor with its own unit, preserving multiplicity. The empty product is `()` and the empty sum is `Void`. | Fig. 4b |
+| `combine` | Flatten and sort each tensor with its own unit, preserving multiplicity. The empty product is `()` and the empty sum is `Void`. | Fig. 4b |
 | `absorb` | Given `u → Void`, an arrow from `(u,v)` is uniquely determined. Compare inputs in a common scope. Repeated negative factors collapse in products. | Fig. 4b, by currying and uniqueness of maps out of the empty type |
 | `arrow`, `addInputs` | Collect curried arguments and split product results. Shift inputs when lifting a result quantifier to avoid capture. | Fig. 4a–b and [Bruce, Di Cosmo & Longo §2](REFERENCES.md#provable-isomorphisms-of-types) |
 | `quantify`, `bind`, `universal` | Distribute a universal over products. Drop unused binders per factor and exchange adjacent binders with their kinds. Select the least body among equal-kind permutations. | Fig. 4a–b |
@@ -155,21 +155,28 @@ An invariant or unknown argument cannot justify dependence on `x` in
 one direction alone. A direct representing object must be independent
 of `x`. Only binders of kind `Type` can be eliminated this way.
 
+Index a paired rule by the required direction `v` of the remainder.
+The same [duality](#duality) determines the representing maps, how their
+objects combine and which unit represents the empty family.
+
+| `v` | Representing map | `representingTensor v` | Empty family | Basis |
+| --- | --- | --- | --- | --- |
+| `Covariant` | `a → x` | Sum of sources | `Void`, since `Void → x ≅ ()` | Eq. (1) |
+| `Contravariant` | `x → a` | Product of targets | `()`, since `x → () ≅ ()` | Eq. (2) |
+
 | Rule | Admitted step | Basis |
 | --- | --- | --- |
 | `SplitCases` | Turn `(a + b) → c` into `(a → c, b → c)`, including sums among several inputs. A `Void` input gives `()`. Leave result sums intact. | Fig. 4b |
-| `Yoneda` | Replace `∀x. (a → x) → B x` by `B a` for covariant `B`. Combine multiple sources by sum. | Eq. (1), Fig. 3 |
-| `DualYoneda` | Replace `∀x. (x → a) → B x` by `B a` for contravariant `B`. Combine multiple targets by product. | Eq. (2), Fig. 3 |
-| `AtVoid` | With no representing maps and covariant `B`, use `B Void`. | Eq. (1) with `Void → x ≅ ()` |
-| `AtUnit` | With no representing maps and contravariant `B`, use `B ()`. | Eq. (2) with `x → () ≅ ()` |
-| `ExposeCovariant` | Present each covariant input `f t` as `f p` and `p → t` for a fresh `p`, then contract by `Yoneda`. | Eq. (2) backwards on `f p → r`, then (1) |
-| `ExposeContravariant` | Present each contravariant input `f t` as `f p` and `t → p` for a fresh `p`, then contract by `DualYoneda`. | Eq. (1) backwards on `f p → r`, then (2) |
+| `Yoneda v` | Remove a nonempty family of representing maps from the inputs of `∀x`. Substitute their combined object for `x` in `B x`. | Eq. (1) or (2) above, Fig. 3 |
+| `Empty v` | With no representing maps, substitute the unit of `representingTensor v` in `B x`. | The same equation with a unit input |
+| `Expose v` | Give each dependent input `f t` of variance `v` its own fresh `p`. Replace it by `f p` and a map `p → t` for covariance or `t → p` for contravariance, then contract. | Apply the equation for `dual v` backwards on `f p → r`, then the equation for `v` |
 | `FoldPolynomial` | For inputs `Dᵢ x → x`, substitute the initial algebra in a covariant remainder that uses `x`. Each field must be `x` or independent of it, with at least one recursive field. | Eq. (3) and Fig. 3. Taking the identity remainder gives the Church encoding `∀r. (D₁ r → r) → … → r`. |
 
 Exposure and contraction form one step. Consume every fresh map and skip
 a mere renaming. Preserve direct alternatives even when exposure succeeds.
-For example, `∀x. x → b` reaches `b` by both `Yoneda` with source `()`
-and `AtUnit` with remainder `x → b`. Keep both explanations in `oneStep`.
+For example, `∀x. x → b` reaches `b` by both `Yoneda Covariant` with source
+`()` and `Empty Contravariant` with remainder `x → b`. Keep both
+explanations in `oneStep`.
 
 #### Search and matching
 
@@ -286,6 +293,8 @@ The [two mapping directions](src/Functorium/Variance.hs) exchange under
 arrow reversal. Their embedding into [term variance](src/Functorium/Term.hs)
 preserves this exchange. Invariant and phantom are fixed because they
 offer neither action or both. Only a direction can index a paired rule.
+On rule labels, `dual` acts only on this index. It leaves `SplitCases`
+and `FoldPolynomial` unchanged and makes no claim about inverse reductions.
 
 ## Operations and identity
 
