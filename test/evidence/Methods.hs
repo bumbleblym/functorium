@@ -11,7 +11,7 @@ import qualified Data.Set as Set
 import qualified Data.Text as Text
 import Data.Void (Void)
 import qualified Functorium as C
-import Functorium.Normal (Normal, normalise)
+import Functorium.Normal (Closed, normalise)
 import qualified Functorium.Term as T
 import Language.Haskell.TH
 
@@ -19,7 +19,7 @@ type Method = (C.ClassId, Name)
 
 -- Enumerate the actual declarations, including methods omitted from a
 -- class's introductory example. Never discard a failed reification.
-methodIndex :: Q (Map Normal (Set Method))
+methodIndex :: Q (Map Closed (Set Method))
 methodIndex = do
   entries <- forM [c | C.Class c <- Map.keys (C.concepts C.catalogue)] $ \cls -> do
     owner <- className cls
@@ -31,11 +31,11 @@ methodIndex = do
       pure (t,(cls,method))
   pure (indexMethods (concat entries))
 
-indexMethods :: [(T.Term,Method)] -> Map Normal (Set Method)
+indexMethods :: [(T.Term,Method)] -> Map Closed (Set Method)
 indexMethods entries = Map.fromListWith Set.union
   [(form,Set.singleton method) | (t,method) <- entries, form <- Set.toList (normalise t)]
 
-methodsAt :: Map Normal (Set Method) -> T.Term -> Set Method
+methodsAt :: Map Closed (Set Method) -> T.Term -> Set Method
 methodsAt index t = Set.unions [ms | form <- Set.toList (normalise t), Just ms <- [Map.lookup form index]]
 
 -- Resolve the public module's export. Re-exports may have a different

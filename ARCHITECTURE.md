@@ -63,6 +63,34 @@ comparison for inputs so the constructor accepts every required argument.
 permitted change as a pair of its rule and its immediate result.
 Keep the original term for display and for reversing the outer arrow.
 
+The reduction implementation is tested. It has no formal correctness
+proof. The model assumptions below are stated premises. The executable
+counterexamples illustrate what can fail outside the model. They do
+not verify those assumptions for Haskell programs or instances.
+
+#### Scope depth
+
+The source `Term` retains written binder groups. In a `Normal n`, the
+index `n` counts enclosing binders. Each `AQuant` stores one kind and
+accepts a body at depth `'S n`. For example, `forall f a. f a` introduces
+two nested quantifiers. Inside the body, `FZ` names `a` and `FS FZ` names
+the applied head `f`. [Finite indices](src/Functorium/Normal/Scope.hs)
+keep every local reference in scope. `Closed` abbreviates `Normal 'Z`,
+which may still contain named free heads. Kind checking remains separate.
+
+Use the result of removing a binder as evidence of independence.
+`strengthen i` checks a zero-based position and returns the term one scope
+shallower if that slot is unused. A missing or referenced slot fails.
+`strengthenAt` takes an existing finite index. In particular, a direct
+representing object already lives outside the eliminated scope before
+substitution begins.
+
+Renaming, weakening, strengthening and substitution share `walk`. At a
+binder, `liftAction` preserves the new local variable and weakens outer
+replacements. An applied head must remain a slot. A bare variable can
+be replaced by an entire term. Only exchange and absorption temporarily
+inspect a chain of adjacent binders together.
+
 #### Assumptions
 
 The reducer checks shapes, scope and variance. Its conclusions depend
@@ -93,8 +121,8 @@ The figure and equation numbers here and below refer to the
 | `productOf`, `sumOf` | Flatten and sort each tensor with its own unit, preserving multiplicity. The empty product is `()` and the empty sum is `Void`. | Fig. 4b |
 | `absorb` | Given `u → Void`, an arrow from `(u,v)` is uniquely determined. Compare inputs in a common scope. Repeated negative factors collapse in products. | Fig. 4b, by currying and uniqueness of maps out of the empty type |
 | `arrow`, `addInputs` | Collect curried arguments and split product results. Shift inputs when lifting a result quantifier to avoid capture. | Fig. 4a–b and [Bruce, Di Cosmo & Longo §2](REFERENCES.md#provable-isomorphisms-of-types) |
-| `quantify`, `bind`, `universal` | Distribute a universal over products. Merge adjacent scopes, drop unused binders per factor and exchange binders with their kinds. Select the least body among equal-kind permutations. | Fig. 4a–b |
-| `substitute` | Shift the replacement and slot under every intervening binder. Rebuild the surrounding structure without capturing free variables. | [Capture-avoiding substitution](REFERENCES.md#type-structure-and-binding) and §2, eqs. (1)–(3) |
+| `quantify`, `bind`, `universal` | Distribute a universal over products. Drop unused binders per factor and exchange adjacent binders with their kinds. Select the least body among equal-kind permutations. | Fig. 4a–b |
+| `rename`, `strengthen`, `substitute` | Preserve local binding under each quantifier. Removing a slot closes the gap for all surviving references. | [Capture-avoiding substitution](REFERENCES.md#type-structure-and-binding) and §2, eqs. (1)–(3) |
 
 #### Single-step theory
 

@@ -43,6 +43,7 @@ library
   other-modules:
     Functorium.Functors
     Functorium.Identifiers
+    Functorium.Normal.Scope
     Functorium.Normal.Structure
   build-depends:
     containers >=0.6 && <0.9,

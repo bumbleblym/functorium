@@ -10,7 +10,7 @@ import qualified Data.Text as Text
 import Derivation (checkBody)
 import qualified Functorium as C
 import Functorium.Evidence
-import Functorium.Normal (Normal, matches)
+import Functorium.Normal (Closed, matches)
 import Functorium.Operations (Operation (..), Orientation (..), Side (..), binaryOperations, operationTerm, unitTerm, variance)
 import qualified Functorium.Term as T
 import Language.Haskell.TH
@@ -116,7 +116,7 @@ checkProvisions = do
 
 -- Group by method, since different forms of one method can reach
 -- different cells. Several common forms still count as one match.
-checkMatches :: Map.Map Normal (Set.Set Method) -> [(T.Term,Bool)] -> Q ()
+checkMatches :: Map.Map Closed (Set.Set Method) -> [(T.Term,Bool)] -> Q ()
 checkMatches index cells =
   forM_ (Map.toList byMethod) $ \(method,ts) ->
     when (length ts > 1 && not (all snd ts)) $

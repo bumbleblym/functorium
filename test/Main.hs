@@ -190,10 +190,10 @@ checkQuantifiers = do
          (q [b,a] (fun bTerm (fun aTerm bTerm)))
   check "local variables sort before free variables inside a constructor argument" $
     let one = Normal []
-        arg = Normal [Power one (ALocal 0 []), Power one (AApp (var 'b') [])]
+        arg = Normal [Power one (ALocal FZ []), Power one (AApp (var 'b') [])]
         body = Normal [Power one (AApp (var 'f') [arg])]
     in uniqueForm (q [a] (fTerm (tensor Product bTerm aTerm))) ==
-       Normal [Power one (AQuant Universal [Type] body)]
+       Normal [Power one (AQuant Universal Type body)]
   check "quantified factors retain their binder kinds" $
     not (same (q [f] (fTerm (unit Product)))
               (q [Binder (singletonName 'f') (unary T.Contravariant)] (fTerm (unit Product)))) &&
@@ -435,7 +435,7 @@ checkNormalSoundness = do
   Finite.checkReductions terms
 
 -- These syntax checks expect exactly one form, including multiplicities.
-uniqueForm :: Term -> Normal
+uniqueForm :: Term -> Closed
 uniqueForm t = case Set.toList (normalise t) of
   [n] -> n
   ns -> error ("Expected a single normal form for " ++ show t ++ ", got " ++ show ns)

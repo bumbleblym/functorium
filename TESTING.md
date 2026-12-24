@@ -38,9 +38,17 @@ terms. Change one premise in the rejected case. Other rules may still fire.
 
 Keep examples exhaustive over `Rule`. Run just those checks in the
 development shell with `ghc -isrc -itest -e 'Reduction.checkSteps' test/Reduction.hs`.
-Use `matches` for end-to-end comparisons. Keep counterexamples to model
-assumptions separate from syntactic rejections. A type cannot reveal a
-use of `seq` or an unlawful mapping implementation.
+Use `matches` for end-to-end comparisons. Tests exercise the implementation
+and provide no formal proof of the reduction. State its assumptions as
+premises. Keep executable counterexamples separate from syntactic rejections.
+They demonstrate the consequences of `seq` and an unlawful mapping without
+establishing parametricity or lawfulness for any class of programs.
+
+For changes to [scope handling](ARCHITECTURE.md#scope-depth), check a
+used, unused and out-of-range slot. Include both a bare variable and an
+applied head. Substituting under a binder must preserve its nearest slot.
+Check identity renaming and the weakening then strengthening round trip
+on intermediate forms as well as on the original type.
 
 Check that the traversal visits every reported successor exactly once,
 including when two paths converge. Compare the cardinality of the original

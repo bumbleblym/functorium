@@ -1,3 +1,4 @@
+{-# LANGUAGE DataKinds #-}
 {-# OPTIONS_GHC -Werror=incomplete-patterns #-}
 
 -- Test the labelled relation itself. A different path to the expected
@@ -137,8 +138,48 @@ checkAssumptions = do
   unless (restore fmap value == value && restore flipFlag value /= value) $
     fail "A mapping of the right type alone does not give a round trip"
 
+-- Indices are relative to the nearest binder. Keep these expectations
+-- independent of the traversal that reindexes both heads and arguments.
+checkScopes :: IO ()
+checkScopes = do
+  let atom a = Normal [Power (Normal []) a]
+      ref i = atom (ALocal i [])
+      quant = atom . AQuant Universal Type
+      nested i = quant (Normal [Power (ref FZ) (ALocal (FS i) [])])
+      chain = quant (quant (Normal [Power (ref FZ) (ALocal (FS FZ) [])]))
+      source = fun (var 'a') (var 'b')
+  unless (factorise (bind "ab" source) == chain &&
+          factorise (bind "a" (bind "b" source)) == chain) $
+    fail "Two binders must produce two nested one-slot quantifiers"
+
+  let small = nested FZ :: Normal ('S 'Z)
+      large = nested (FS (FS FZ)) :: Normal ('S ('S ('S 'Z)))
+  unless (strengthen 0 (weaken small) == Just small &&
+          strengthen 1 large == Just (weaken small) &&
+          strengthen 2 large == Nothing &&
+          strengthen (-1) large == Nothing && strengthen 3 large == Nothing) $
+    fail "Strengthening must delete exactly one unused in-scope slot"
+
+  let applied = atom (ALocal (FS FZ) [ref FZ]) :: Normal ('S ('S 'Z))
+      argument = factorise (tensor Sum (var 'a') (var 'b'))
+  unless (strengthen 0 applied == Nothing && strengthen 1 applied == Nothing &&
+          substitute (FS FZ) (weaken argument) applied == Nothing &&
+          substitute FZ (weaken argument) applied == Just (atom (ALocal FZ [weaken argument]))) $
+    fail "Applied heads are references but cannot be replaced by a Type argument"
+
+  unless (rename (const FZ) (weaken small) == small &&
+          substitute FZ (ref FZ) (nested FZ) == Just small &&
+          substitute (FS FZ) (ref FZ) (weaken small) == Just small) $
+    fail "A replacement from the outer scope must cross a binder without capture"
+  forM_ [minBound .. maxBound] $ \rule -> do
+    let Examples inputs _ = examples rule
+    forM_ inputs $ \(t,_) -> forM_ (reductions t) $ \(n,_) ->
+      unless (rename id n == n && strengthen 0 (weaken n) == Just n) $
+        fail ("Reindexing changed a reachable form of " ++ show (renderTerm t))
+
 checkSteps :: IO ()
 checkSteps = do
+  checkScopes
   forM_ [minBound .. maxBound] checkRule
   checkAlternatives
   checkAssumptions

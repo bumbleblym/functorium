@@ -1,4 +1,4 @@
-{-# LANGUAGE OverloadedStrings #-}
+{-# LANGUAGE DataKinds, EmptyCase, GADTs, OverloadedStrings #-}
 
 -- Independent finite interpretations of the syntax and of each result.
 module Finite (checkReductions) where
@@ -96,19 +96,30 @@ cardinality m = size . go []
     go env (App (Var x) []) | Just i <- elemIndex x env = X i
     go env (App h args) = application m h (map (go env) args)
 
-formSize :: Model -> Normal -> Integer
-formSize m@(_,_,_,f) = size . normal []
+-- The finite model quantifies only over Type slots. Keep the functor
+-- fixed, while still counting its binder in the syntax.
+type Locals n = Fin n -> (Kind,Int)
+
+enter :: Kind -> Locals n -> Locals ('S n)
+enter k _ FZ = (k,0)
+enter k env (FS i) = let (l,j) = env i in (l,if k == Type then j+1 else j)
+
+formSize :: Model -> Closed -> Integer
+formSize m@(_,_,_,f) = size . normal (\i -> case i of {})
   where
+    normal :: Locals n -> Normal n -> Shape
     normal env (Normal ps) = foldr (Mul . power env) (K 1) ps
+    power :: Locals n -> Power n -> Shape
     power env (Power u a) = Arr (normal env u) (result env a)
-    result env (ALocal i xs) = case (env !! i,xs) of
-      (Type,[]) -> X (length (filter (== Type) (take i env)))
-      (Arrow _ Type Type,[x]) -> f (normal env x)
+    result :: Locals n -> Atom n -> Shape
+    result env (ALocal i xs) = case (env i,xs) of
+      ((Type,j),[]) -> X j
+      ((Arrow _ Type Type,_),[x]) -> f (normal env x)
       _ -> error "Unexpected local application"
     result env (AApp h xs) = application m h (map (normal env) xs)
     result env (ASum xs) = foldr (Add . normal env) (K 0) xs
-    result env (AQuant Universal ks body) =
-      foldr (const All) (normal (reverse ks ++ env) body) (filter (== Type) ks)
+    result env (AQuant Universal k body) =
+      let inner = normal (enter k env) body in if k == Type then All inner else inner
 
 -- Comparing the original with every reachable form checks each step,
 -- including intermediate states and terms that match no other sample.
