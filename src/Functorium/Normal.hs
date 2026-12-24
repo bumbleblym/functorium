@@ -4,7 +4,7 @@
 -- REDUCTION.md. Tests exercise the implementation. Soundness relies
 -- on the stated assumptions, including the laws of declared mappings.
 module Functorium.Normal
-  ( Nat (..), Fin (..), Scope, index
+  ( Nat (..), Fin (..), index
   , Normal (..), Power (..), Atom (..), Closed
   , rename, weaken, strengthenAt, substitute, churchEncode
   , module Functorium.Normal.Rule
@@ -34,7 +34,7 @@ import Functorium.Term
 -- parameters introduced by exposure do not increase the first coordinate.
 data Measure = Measure !Natural !Natural deriving (Eq, Ord, Show)
 
-parameter :: Scope n => Fin ('S n) -> Normal ('S n) -> Bool
+parameter :: Fin ('S n) -> Normal ('S n) -> Bool
 parameter i (Normal [Power (Normal []) (AQuant Universal _ [] body)]) = parameter (FS i) body
 parameter i (Normal [Power (Normal inputs) _]) =
   case [p | p <- inputs, not (isJust (strengthenAt i (Normal [p])))] of
@@ -42,7 +42,7 @@ parameter i (Normal [Power (Normal inputs) _]) =
     _ -> False
 parameter _ _ = False
 
-weight :: Scope n => Normal n -> Measure
+weight :: Normal n -> Measure
 weight (Normal ps) = add (Measure 0 1) (foldr (add . factor) (Measure 0 0) ps)
   where
     add (Measure x m) (Measure y n) = Measure (x+y) (m+n)
@@ -55,8 +55,7 @@ weight (Normal ps) = add (Measure 0 1) (foldr (add . factor) (Measure 0 0) ps)
       where slot | q == Universal && k == Type && not (parameter FZ body) = Measure 1 0
                  | otherwise = Measure 0 0
     result (AFix _ body) = weight body
-    predicate (Class _ _) = Measure 0 0
-    predicate (Equal x y) = add (weight x) (weight y)
+    predicate = foldr (add . weight) (Measure 0 0)
 
 -- Splits and substitution can duplicate an arbitrary subtree. Include
 -- their largest possible expansion, charging one for every step in it.

@@ -50,9 +50,12 @@ witnesses stay shared across the entire body, including product factors.
 ## Qualified types
 
 A [source quantifier](src/Functorium/Term.hs) binds a group over both
-its predicates and its body. `Class C [a,b]` records ordered names.
-`Equal s t` records two types, including applications such as `Rep f`.
-For example, the full signature of `foldMap` has two predicates.
+its predicates and its body. In `Constraint t`, `Class Name [t]` records
+the class and its ordered type arguments. `Equal t t` records two types.
+Both can contain applications. For example, the superclass
+`forall a. Functor (p a)` of `Bifunctor p` applies the class to a partial
+application of `p`.
+The full signature of `foldMap` has two predicates.
 
 ```haskell
 forall t m a. (Foldable t, Monoid m) => (a -> m) -> t a -> m
@@ -62,24 +65,26 @@ forall t m a. (Foldable t, Monoid m) => (a -> m) -> t a -> m
 first. Its identity is already part of the method key, so projecting the
 method for comparison removes just that predicate. The residual
 `Monoid m` still qualifies the whole operation. An instance index of
-kind `Type` stays fixed. Reject a compound class argument that cannot
-be represented by a name. The [five sources on qualified signatures](REFERENCES.md#qualified-signatures)
+kind `Type` stays fixed as a constant identified by class and parameter.
+The [five sources on qualified signatures](REFERENCES.md#qualified-signatures)
 explain the distinction between a predicate, its evidence and its discharge.
 
 The innermost `AQuant` of a group carries its context at the same depth
 as the body. A context without written binders uses an anonymous slot.
-Bound class arguments use positions distinct from free names. The scope
-traversal moves them with the variables in equality operands and the body.
-An occurrence in a predicate prevents strengthening. Substitution into a
-class argument must yield a name. Sort predicates together with each
-candidate binder alignment, retaining multiplicity and argument order.
-Keep equality operands nominal. In particular, exchanging product
-factors in the body cannot turn `(a,b) ~ c` into `(b,a) ~ c`.
+At depth `n`, every class argument and equality operand is a `Normal n`.
+Its local variables use `Fin n`, just as in the body. In `Functor (p a)`
+under binders `p` and `a`, the applied head is `FS FZ` and the argument is
+`FZ`. The shared traversal checks every occurrence during strengthening
+and substitutes whole types for bare variables. Sort predicates together
+with each candidate binder alignment, retaining multiplicity and argument
+order. Preserve nominal syntax throughout each predicate. Exchanging
+product factors in the body cannot turn `C (a,b)` into `C (b,a)` or
+`(a,b) ~ c` into `(b,a) ~ c`.
 
 Treat residual predicates as assumptions. Search can reduce the body
 under them. It cannot split or eliminate the guarded binder, pass
-through its context to select a Yoneda variable, or rewrite inside an
-equality. A tracked variable in a predicate has no assumed mapping
+through its context to select a Yoneda variable, or rewrite a predicate
+operand. A tracked variable in a predicate has no assumed mapping
 action. No instance search, superclass discharge or type-family
 evaluation takes place. This leaves a method requiring `Rep f ~ Bool`
 distinct from an unconditional method even when their bodies coincide.
@@ -141,7 +146,7 @@ on additional promises about the interpretation of those types.
 | Total, extensional equality | Functions agree when their results agree on total inputs. Observations of partial values lie outside the comparison. |
 | Parametricity | Polymorphic families satisfy the naturality equations used by Yoneda. A signature alone cannot establish this for arbitrary Haskell with `seq`. |
 | Lawful mapping | Declared covariant and contravariant actions preserve identities and composition in their respective directions. A phantom parameter admits both directions independently of its argument. |
-| Transport through opaque applications | Replacing an argument by an isomorphic type preserves the application up to isomorphism. This grants neither a one-way map for an unknown head nor distribution over sums or products. |
+| Transport through opaque applications | Assume that an opaque head transports isomorphisms in arguments whose roles allow it. A nominal position retains its syntax. An unknown head has no guaranteed one-way map or distributive law. |
 
 See [Danielsson et al. and Johann & Voigtländer](REFERENCES.md#totality-and-parametricity)
 for the scope of these assumptions. A match supplies no evidence that a
@@ -185,6 +190,14 @@ input contributes `Contravariant`. An unknown head guarantees only
 by `subsumes`. This checks the join of all paths without collecting them.
 A phantom argument absorbs the path to any outer binder. A fixed point
 inside that argument still starts its own path and requires positivity.
+
+A known constructor also carries [GHC roles](REFERENCES.md#roles).
+Require independence of tracked variables in every nominal argument,
+including under a phantom path. Preserve that argument during
+factorisation and rebuilding, and omit steps inside it. For example,
+an isomorphism of `f` and `g` gives no licence to replace `Rep f` with
+`Rep g`. A mixed occurrence in `Endo a` still allows transport along
+an isomorphism using both directions.
 
 [Definition 1](REFERENCES.md#the-yoneda-reduction-of-polymorphic-types)
 gives the substitution in type notation (extended Fig. 3). Each `zᵢ`
@@ -331,15 +344,15 @@ sums.** With `M` ranging over types containing no universal, this gives
 
 ```text
 T ::= M | T × T | T + T | ∀x. [P] T
-P ::= a finite list of class predicates or equalities M ~ M
+P ::= a finite list of predicates C M₁ … Mₖ or equalities M ~ M
 ```
 
 The empty context recovers the unqualified rule. Existential contexts
 in `M` obey the same restriction on predicates. The
 [grammar judgment](src/Functorium/Normal/Grammar.hs) starts in `T`.
 Products and sums keep the current judgment. Under either side of an
-arrow, an application argument, an existential, a fixed point or an
-equality operand, require `M` all the way down. A universal succeeds
+arrow, an application argument, an existential, a fixed point or a
+predicate operand, require `M` all the way down. A universal succeeds
 only in `T`. Kind inference and this judgment are independent.
 
 `checkSeed` checks the source before factorisation can move a result
@@ -392,12 +405,12 @@ and $c=W(C)$.
 | `∃x. A`, `μx. A` or `νx. A` | $a+3$ |
 | Opaque head applied to arguments $A_i$ | $3+\sum_i W(A_i)$ |
 | `∀x. A` | $Q(a)$ |
-| Class predicate with $k$ arguments | $3+3k$ |
+| Class predicate with arguments $A_i$ | $3+\sum_i W(A_i)$ |
 | Equality `A ~ B` | $3+a+b$ |
 | Guard `[p] A` | $3+W(p)+a$ |
 
 For a qualified binder, weigh the guards inside the binder, one per
-predicate. Read a nominal application in an equality as an opaque head.
+predicate. Weigh every nominal application as an opaque head.
 Predicate order does not change the sum. Binder exchange keeps the
 context inside the same block. Removing a vacuous slot can transfer
 its guards to the next binder without adding a guard.
@@ -445,8 +458,9 @@ Exchange adjacent universals to put the selected binder innermost.
 Write its redex as `∀x. E`. First suppose `E` contains no universal.
 Count one node per variable, constant, binary constructor or binder.
 Count an opaque head once and add one application node per argument.
-Count a class predicate and its names, an equality and its two
-subtrees, and one node for each guard.
+Count a class predicate like an opaque application, including each
+argument subtree. Count an equality and its two subtrees and one node
+for each guard.
 For a universal-free type $U$ of size $s$, induction gives
 
 $$
@@ -505,7 +519,7 @@ The measure is a Functorium search policy. Start with two natural numbers.
    Look through adjacent universals. A parameter has exactly one dependent
    input, a plain `F x` for that slot `x`. The result may still use `x`.
 2. Count occurrences of `Normal`, including empty domains and the
-   operands of equality predicates.
+   type arguments of classes and both operands of equalities.
 
 A case split or substitution can copy a subtree. For each path through
 `Distributivity`, `SplitProductResult`, `SplitSumDomain`, `UniversalProduct`

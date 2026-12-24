@@ -90,6 +90,27 @@ Compare guide providers with the compiled witnesses, check exported links
 against the catalogue and open the corresponding signature in the browser.
 Avoid copying the same list of expected names into every layer.
 
+## Check declarations against GHC
+
+Run `cabal test catalogue-test evidence`. The [catalogue checks](test/Signatures.hs)
+require one row per class, distinct methods, well-kinded declarations and
+exactly the direct superclass edges projected from the rows. Exercise the
+bound application in `forall a. Functor (p a)`, including substitution
+and a higher-rank argument rejected before search.
+
+[Reify](test/evidence/Methods.hs) each class and compare its identity,
+parameter kinds, ordered superclass applications, functional dependencies
+and all method types. Check the installed API with the version choices in
+the shared table. Check the published catalogue independently with its
+pinned versions. Kind-check every projected method in an empty scope.
+
+Use `NonEmpty`, `Predicate` and `Endo` for positive, negative and mixed
+field paths. Check both directions for a phantom parameter and preserve
+the syntax under nominal families through every phase of reduction.
+The [compile-time controls](test/evidence/Check.hs) reject a wrong kind,
+a visible constructor offered as abstract, missing or extra directions,
+duplicate witnesses, the wrong class and a missing instance.
+
 ## Test a kind judgment
 
 Use the [named steps and their assumptions](ARCHITECTURE.md#kinds-and-variance).

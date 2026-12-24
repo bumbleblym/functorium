@@ -31,6 +31,25 @@ A cell is canonical when its variance’s base class (`Functor` or
 the base class first. State the laws
 that force coincidence without inferring agreement between implementations.
 
+### Class declarations
+
+Each [class row](src/Functorium/Declarations/Table.hs) gives its package,
+module, kinded parameters, superclass applications, functional dependencies
+and methods. A superclass can bind local variables, as in
+`forall a. Functor (p a)` for `Bifunctor p`. The
+[projections](src/Functorium/Declarations.hs) render the class header and
+selected method signatures, and emit one edge per direct superclass.
+Documentation chooses introductory operations and may supply associated
+types and default equations. Inherited operations do not create declarations.
+
+[Evidence](test/evidence/Methods.hs) checks the full inventory against
+GHC, including methods omitted from the examples. Compare signatures
+before reduction, allowing renaming, binder exchange and context order.
+The site uses its documented package versions. Select the corresponding
+rows for installed `semialign` and `witherable` when checking a build.
+For example, `Unzip` requires `Zip` in 1.3 and `Functor` in 1.4.
+A change of build environment must leave the published graph stable.
+
 ### Derived provisions
 
 Resolve the witness, its owner and its signature before applying the
@@ -79,8 +98,10 @@ binder declares it.
 `Variance` (`VarianceF Bool`). `index` asks whether a direction is available
 and `tabulate` builds both entries from one function. `toVariance` selects
 exactly one action. The catalogue keeps the variance names. When
-indexing a method, check each direction against the declaring class and
-its superclasses. A class that supplies both actions yields `Phantom`.
+indexing a method, follow each unary class parameter through superclass
+applications that pass it unchanged. Reaching `Functor` supplies the
+positive action and reaching `Contravariant` supplies the negative one.
+A parameter with both actions has variance `Phantom`.
 
 [Steffen](REFERENCES.md#polarized-higher-order-subtyping) calls the four
 values polarities. His order places the stronger guarantee below the weaker
@@ -106,8 +127,26 @@ inner action. A contravariant one reverses it. An invariant one requires
 both directions from `G`. A phantom one ignores its argument. Consequently
 `Covariant` is the unit and `Phantom` absorbs on either side.
 
-[Kind inference](src/Functorium/Term.hs) trusts binder declarations and
-the kinds of built-in formers. It checks their use. Each application
+The [constructor table](src/Functorium/Constructor/Registry.hs) identifies
+each named head by its GHC name and declares its argument kinds.
+[Reification](src/Functorium/Constructor/Infer.hs) checks the kind at
+compile time, specialising polymorphic kinds to `Type`. For visible
+definitions, compose the paths from the fields to each parameter and
+join across all occurrences. Start recursive references at `Phantom`
+and iterate to stability in the finite variance order. Arrow domains
+reverse the path. Thus `Predicate a` is negative and `Endo a` is mixed.
+
+[GHC roles](REFERENCES.md#roles) constrain transport. A phantom parameter
+can be ignored. A representational role leaves the actions to field
+analysis. A nominal role blocks even structural rewriting of its argument.
+For an abstract unary head such as `IO`, specify the available directions
+and check exactly one instance per direction, `Functor` for positive and
+`Contravariant` for negative. A visible definition never uses that route.
+Keep associated families nominal and distinguish the two `Rep` families
+by identity.
+
+[Kind inference](src/Functorium/Term.hs) uses binder declarations, named
+constructors and built-in formers. Each application
 consumes one arrow, so a partial application can itself be a constructor.
 A complete signature must have kind `Type`. `inferKind` identifies the
 first failing rule and preserves errors from inner judgments. `kindOf`
@@ -120,7 +159,7 @@ returns the same result with just the diagnostic.
 | `DistinctBinders` | Names in one group are distinct. A nested group may shadow outer names. | Functorium’s named scopes |
 | `KTVar` | Use the nearest declaration. A free name fails kind inference. | Def. 5.16, K-TVar |
 | `KArrowEA` | The head must have an arrow kind. The argument’s inferred kind must be a subkind of its input. Return its result kind. | Def. 5.16, K-Arrow-E-A |
-| `KClass` | Each named class argument is in scope. Checking the class declaration and its arity belongs to GHC. | Functorium’s predicate syntax |
+| `KClass` | Infer every type argument in scope. With a class table, require a known class, the declared arity and a subkind of each parameter kind. | Functorium’s predicate syntax |
 | `KEqual` | Both operands have the same inferred kind. | Functorium’s equality syntax |
 | `KQuant q` | Check the predicates in the extended scope and the body at `Type` under the group of binders. Return `Type`. | Def. 5.16, K-All for unbounded universals. Functorium extends this check to existentials. |
 | `KFix fp` | Bind one recursive variable at `Type` and check the body at `Type`. Return `Type`. | Functorium’s rule for μ and ν. The reducer checks positivity separately. |

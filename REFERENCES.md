@@ -193,6 +193,15 @@ Andreas Abel (2006)
 On p. 381, Abel shows why covariance is safe for a read-only list and unsafe
 for an array that also allows writes.
 
+### [Roles](https://downloads.haskell.org/ghc/9.10.3/docs/users_guide/exts/roles.html)
+
+GHC User’s Guide (9.10.3)
+
+The role of a parameter constrains the equality needed to lift a
+coercion. Type family arguments are nominal. Functorium uses this
+information to guard transport and derives the direction of a mapping
+separately from occurrences in fields.
+
 ## Qualified signatures
 
 ### [How to make ad-hoc polymorphism less ad hoc](https://users.csc.calpoly.edu/~akeen/courses/csc530/references/wadler.pdf)
@@ -220,7 +229,7 @@ It preserves repeated predicates and performs no entailment.
 Simon Peyton Jones, Mark Jones & Erik Meijer (1997)
 
 Section 2 motivates classes with several parameters and discusses
-ambiguity. A predicate must remember the position of each argument.
+ambiguity. A predicate retains every argument type in parameter order.
 In `RepeatWithIndex i f`, the chosen instance fixes `i`. Treating that
 index as a universally selectable method argument would allow a spurious
 Yoneda reduction of `irepeat`.

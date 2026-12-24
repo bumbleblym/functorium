@@ -1,101 +1,180 @@
-{-# LANGUAGE TemplateHaskell #-}
+{-# LANGUAGE CPP, TemplateHaskell #-}
 
 module Methods (Method, methodSignatures, className, ancestors, qualifiedSignature, signature) where
 
 import Control.Monad (forM, unless)
-import Data.List (nub)
-import qualified Data.Map.Strict as Map
+import Data.Coerce (Coercible)
+import Data.List (nub, sort)
 import qualified Data.Text as Text
 import Data.Void (Void)
 import qualified Functorium as C
-import Functorium.Evidence (baseClass)
+import Functorium.Constructors (reifiedConstructor)
+import qualified Functorium.Declarations as D
 import qualified Functorium.Term as T
-import Functorium.Variance (tabulate)
 import Language.Haskell.TH
 
 type Method = (C.ClassId, Name)
+type Names = [(Name,T.Head)]
 
--- Enumerate the actual declarations, including methods omitted from a
--- class's introductory example. Never discard a failed reification.
-methodSignatures :: Q [(T.Term,Method)]
-methodSignatures = do
-  entries <- forM [c | C.Class c <- Map.keys (C.concepts C.catalogue)] $ \cls -> do
-    owner <- className cls
-    ClassI (ClassD _ _ _ _ ds) _ <- reify owner
-    forM [n | SigD n _ <- ds] $ \name -> do
-      ClassOpI method ty parent <- reify name
-      unless (parent == owner) (fail ("unexpected owner of " ++ show name))
-      t <- signature cls owner ty
-      pure (t,(cls,method))
-  pure (concat entries)
+-- Check the installed API. The site describes semialign 1.4 and
+-- witherable 0.5 even when a compiler ships an older package set.
+installed :: [D.ClassDecl]
+installed = D.declarationsFor (D.Versions newAlign newWither)
+  where
+#if MIN_VERSION_semialign(1,4,0)
+    newAlign = True
+#else
+    newAlign = False
+#endif
+#if MIN_VERSION_witherable(0,5,0)
+    newWither = True
+#else
+    newWither = False
+#endif
 
--- Resolve the public module's export. Re-exports may have a different
--- defining module, and two distinct classes in the catalogue are named Zip.
 className :: C.ClassId -> Q Name
 className cls = do
-  let key = C.Class cls
-      short = Text.takeWhileEnd (/= '.') (C.conceptName key)
-  case Map.lookup key (C.concepts C.catalogue) of
-    Just (C.Typeclass _ m _) -> do
-      let qualified = Text.unpack m ++ "." ++ Text.unpack short
-      lookupTypeName qualified >>= maybe (fail ("cannot resolve " ++ qualified)) pure
-    _ -> fail ("missing class " ++ show cls)
+  let short = Text.takeWhileEnd (/= '.') (D.classLabel cls)
+      qualified = Text.unpack (D.classModule (D.declaration cls) <> Text.pack "." <> short)
+  lookupTypeName qualified >>= maybe (fail ("cannot resolve " ++ qualified)) pure
 
 ancestors :: C.ClassId -> [C.ClassId]
 ancestors cls = nub [a | c <- C.superclasses C.catalogue cls, a <- c : ancestors c]
 
--- Only a declared mapping capability justifies a Yoneda reduction.
-variance :: C.ClassId -> T.Variance
-variance cls = tabulate (has . baseClass)
-  where has target = target `elem` (cls : ancestors cls)
+-- Check identity, parameter kinds, ordered superclass applications,
+-- functional dependencies, and every method (including defaults).
+-- Only after checking the inventory can we project entries for indexing.
+methodSignatures :: Q [(T.Term,Method)]
+methodSignatures = do
+  owners <- forM installed $ \d -> do
+    n <- className (D.classId d)
+    pure (n,D.classId d)
+  unless (length (nub (map fst owners)) == length installed) (fail "duplicate class identity")
+  fmap concat $ forM installed $ \decl -> do
+    let cls = D.classId decl
+        require label x y = unless (x == y) $
+          fail (show cls ++ " " ++ label ++ " expected " ++ show x ++ ", got " ++ show y)
+    either (fail . ((show cls ++ ": ") ++) . show) pure (D.checkDeclaration decl)
+    owner <- className cls
+    ClassI (ClassD supers actual bs fds ds) _ <- reify owner
+    require "owner" owner actual
+    let params = D.parameters decl
+    scope <- alignBinders params bs
+    parents <- forM supers $ \constraint -> do
+      let (locals,cs,body) = split constraint
+      unless (null cs) (fail ("unsupported implication " ++ pprint constraint))
+      binders <- traverse binder locals
+      let inner = zip (map tvName locals) [T.Var x | T.Binder x _ <- binders] ++ scope
+      case unwind body of
+        (ConT parent,args) | Just key <- lookup parent owners ->
+          D.Super binders key <$> traverse (term False inner) args
+        _ -> fail ("unknown superclass " ++ pprint constraint)
+    require "superclasses" (map superKey (D.parents decl)) (map superKey parents)
+    let parameter n = case lookup n scope of
+          Just (T.Var x) -> pure (T.nameText x)
+          _ -> fail ("unknown dependency " ++ show n)
+    dependencies <- forM fds $ \fd -> case fd of
+      FunDep [a] [b] -> (,) <$> parameter a <*> parameter b
+      _ -> fail ("unsupported dependency " ++ pprint fd)
+    require "functional dependencies" (sort (D.dependencies decl)) (sort dependencies)
+    let methods = [(Text.pack (nameBase n),(n,t)) | SigD n t <- ds]
+    require "methods" (sort [m | D.MethodDecl m _ <- D.methods decl]) (sort (map fst methods))
+    forM (D.methods decl) $ \(D.MethodDecl label expected) -> do
+      Just (name,local) <- pure (lookup label methods)
+      let (locals,cs,body) = split local
+      inner <- forM (zip locals ['a'..]) $ \(tv,letter) -> do
+        x <- opaque ('$':[letter])
+        T.Binder _ k <- binder tv
+        pure ((tvName tv,T.Var x),T.Binder x k)
+      let names = map fst inner ++ scope
+      ty <- T.Quant T.Universal (map snd inner) <$> traverse (predicate names) cs <*> term False names body
+      require (Text.unpack label) (schemeKey expected) (schemeKey ty)
+      ClassOpI method full parent <- reify name
+      require (Text.unpack label ++ " owner") owner parent
+      projected <- signature cls owner full
+      case T.inferKindWith (Just D.classKinds) [] projected of
+        Right T.Type -> pure (projected,(cls,method))
+        err -> fail (show name ++ " has an invalid projection " ++ show err)
 
--- Compare methods under their declaring class, already recorded by Method.
--- Project out exactly that predicate, keeping all residual requirements.
+-- Keep argument order, multiplicity and all type constructors. Only local
+-- binder spelling, independent binder order and context order may vary.
+schemeKey :: T.Term -> ([T.Kind], [T.Constraint T.Term], T.Term)
+schemeKey (T.Quant T.Universal bs cs t) = canonical bs cs t
+schemeKey t = canonical [] [] t
+
+superKey :: D.Super -> ([T.Kind], [T.Constraint T.Term], T.Term)
+superKey (D.Super bs cls args) =
+  canonical bs [] (T.App (T.Var (nameOf (D.classLabel cls))) args)
+
+canonical :: [T.Binder] -> [T.Constraint T.Term] -> T.Term -> ([T.Kind], [T.Constraint T.Term], T.Term)
+canonical bs cs t = (map snd ordered,sort (map (fmap rename) cs),rename t)
+  where
+    vars (T.App h xs) = [x | T.Var x <- [h]] ++ concatMap vars xs
+    vars _ = error "expected a monotype in the method table"
+    order = nub (vars t ++ concatMap (foldMap vars) cs ++ [x | T.Binder x _ <- bs])
+    ordered = [(x,k) | x <- order, T.Binder y k <- bs, x == y]
+    names = zip (map fst ordered) [nameOf (Text.pack ('$':[c])) | c <- ['a'..]]
+    rename (T.App (T.Var x) xs) = T.App (T.Var (maybe x id (lookup x names))) (map rename xs)
+    rename (T.App h xs) = T.App h (map rename xs)
+    rename _ = error "expected a monotype in the method table"
+
+tvName :: TyVarBndr flag -> Name
+tvName (PlainTV x _) = x
+tvName (KindedTV x _ _) = x
+
+binder :: TyVarBndr flag -> Q T.Binder
+binder tv = T.Binder <$> opaque (nameBase (tvName tv)) <*> case tv of
+  PlainTV _ _ -> pure T.Type
+  KindedTV _ _ k -> toKind k
+  where
+    toKind (AppT (AppT ArrowT a) b) = T.Arrow T.Invariant <$> toKind a <*> toKind b
+    toKind StarT = pure T.Type
+    toKind (VarT _) = pure T.Type
+    toKind k = fail ("unsupported kind " ++ pprint k)
+
+alignBinders :: [T.Binder] -> [TyVarBndr flag] -> Q Names
+alignBinders expected bs = do
+  actual <- traverse binder bs
+  let kinds xs = [k | T.Binder _ k <- xs]
+  unless (kinds expected == kinds actual) $
+    fail ("parameter mismatch " ++ show (expected,actual))
+  pure (zip (map tvName bs) [T.Var x | T.Binder x _ <- expected])
+
+split :: Type -> ([TyVarBndr Specificity],Cxt,Type)
+split (ForallT bs cs t) = let (ns,ds,r) = split t in (bs ++ ns,cs ++ ds,r)
+split t = ([],[],t)
+
+-- Compare under the declaring class and keep all residual requirements.
 signature :: C.ClassId -> Name -> Type -> Q T.Term
 signature cls owner ty = do
   T.Quant q bs (T.Class _ _ : cs) t <- qualifiedSignature cls owner ty
   pure (T.Quant q bs cs t)
 
--- Put the owner first. An index such as i in RepeatWithIndex i f is
--- fixed by the instance. A free choice of i would turn irepeat into a
--- spurious zero by Yoneda.
 qualifiedSignature :: C.ClassId -> Name -> Type -> Q T.Term
-qualifiedSignature cls owner ty = case ty of
-  ForallT bs constraints body
-    | ([args],extra) <- owners constraints -> do
-        let (locals,context,result) = split body
-            params = [n | VarT n <- args]
-        bindings <- forM (zip (bs ++ locals) ['a'..]) $ \(tv,letter) -> do
-          let (n,k) = case tv of
-                PlainTV a _ -> (a,StarT)
-                KindedTV a _ t -> (a,t)
-              x = T.singletonName letter
-              v = if n `elem` params then variance cls else T.Invariant
-          kind <- toKind v k
-          if kind == T.Type && n `elem` params
-            then do
-              fixed <- opaque (show owner ++ "." ++ [letter])
-              pure ((n,fixed),[])
-            else pure ((n,x),[T.Binder x kind])
-        let convert = term True (map fst bindings)
-            binders = concatMap snd bindings
-            declared = foldl AppT (ConT owner) args
-        predicates <- traverse (predicate (map fst bindings)) (declared : extra ++ context)
-        output <- convert result
-        pure (T.Quant T.Universal binders predicates output)
-  _ -> fail ("expected a single " ++ show owner ++ " constraint, got " ++ pprint ty)
-  where
-    owners = foldr collect ([],[])
-      where collect t (os,cs) = case unwind t of
-              (ConT c,args) | c == owner -> (args:os,cs)
-              _ -> (os,t:cs)
-    split (ForallT bs cs t) = let (ns,ds,r) = split t in (bs ++ ns,cs ++ ds,r)
-    split t = ([],[],t)
-    toKind v (AppT (AppT ArrowT a) b) =
-      T.Arrow v <$> toKind T.Invariant a <*> toKind v b
-    toKind _ StarT = pure T.Type
-    toKind _ (VarT _) = pure T.Type  -- object kind of a poly-kinded category
-    toKind _ k = fail ("unsupported kind " ++ pprint k ++ " in " ++ pprint ty)
+qualifiedSignature cls owner ty = do
+  let (bs,cs,result) = split ty
+      isOwner t = fst (unwind t) == ConT owner
+      decl = D.declaration cls
+  case [args | c <- cs, isOwner c, let (_,args) = unwind c] of
+    [args] -> do
+      let params = [(n,p) | (VarT n,p) <- zip args (D.parameters decl)]
+      unless (length params == length (D.parameters decl)) (fail ("invalid owner " ++ pprint ty))
+      bindings <- forM (zip bs ['a'..]) $ \(tv,letter) -> do
+        let n = tvName tv
+            x = T.singletonName letter
+        T.Binder _ k <- binder tv
+        case lookup n params of
+          -- The instance fixes a Type index such as i in RepeatWithIndex i f.
+          Just (T.Binder param T.Type) ->
+            let key = D.classLabel cls <> Text.pack "." <> T.nameText param
+            in pure ((n,T.Con (T.Constructor key T.Type [])),[])
+          p -> pure ((n,T.Var x),[T.Binder x (maybe k (D.parameterKind decl) p)])
+      let names = map fst bindings
+      ownerArgs <- traverse (term False names) args
+      let declared = T.Class (nameOf (D.classLabel cls)) ownerArgs
+      extra <- traverse (predicate names) (filter (not . isOwner) cs)
+      T.Quant T.Universal (concatMap snd bindings) (declared:extra) <$> term True names result
+    _ -> fail ("expected a single " ++ show owner ++ " constraint, got " ++ pprint ty)
 
 unwind :: Type -> (Type,[Type])
 unwind = go []
@@ -105,48 +184,49 @@ unwind = go []
     go xs (ParensT t) = go xs t
     go xs t = (t,xs)
 
--- Preserve residual evidence. Reject compound class arguments explicitly
--- rather than losing their free variables in a printed name.
-predicate :: [(Name,T.Name)] -> Type -> Q (T.Constraint T.Term)
+predicate :: Names -> Type -> Q (T.Constraint T.Term)
 predicate names t = case unwind t of
   (EqualityT,[x,y]) -> equal x y
   (ConT c,[x,y]) | nameBase c == "~" -> equal x y
-  (ConT c,args) -> T.Class <$> opaque (show c) <*> traverse argument args
+  (ConT c,args) -> do
+    let label = Text.pack (nameBase c)
+    case [D.classId d | d <- installed, D.classLabel (D.classId d) == label] of
+      [key] -> do
+        actual <- className key
+        unless (actual == c) (fail ("different class identity " ++ show c))
+      _ -> unless (c `elem` [''Eq,''Ord,''Num,''Integral,''Coercible]) $
+             fail ("unknown constraint " ++ pprint t)
+    T.Class (nameOf label) <$> traverse (term False names) args
   _ -> fail ("unsupported predicate " ++ pprint t)
-  where
-    equal x y = T.Equal <$> term False names x <*> term False names y
-    argument arg = case unwind arg of
-      (VarT n,[]) | Just x <- lookup n names -> pure x
-      (ConT n,[]) -> opaque (show n)
-      _ -> fail ("expected a named argument in " ++ pprint t)
+  where equal x y = T.Equal <$> term False names x <*> term False names y
 
--- Rigid, qualified heads keep type families distinct from the cube's formers.
+nameOf :: Text.Text -> T.Name
+nameOf text = maybe (error "empty declaration name") id (T.mkName text)
+
 opaque :: String -> Q T.Name
-opaque s = case T.mkName (Text.pack s) of
-  Just n -> pure n
-  Nothing -> fail "empty reified name"
+opaque = pure . nameOf . Text.pack
 
--- Interpret the list and Maybe isomorphisms only in value signatures.
--- Under nominal equality these are the original named constructors.
-term :: Bool -> [(Name,T.Name)] -> Type -> Q T.Term
+-- Nominal arguments and predicates retain the actual written constructor.
+term :: Bool -> Names -> Type -> Q T.Term
 term structural names t = do
   let (h,args) = unwind t
+      constructor c = maybe (fail ("unregistered type constructor " ++ show c))
+                            (pure . T.Con) (reifiedConstructor c)
   head' <- case h of
-    VarT n -> maybe (fail ("unbound witness variable " ++ show n)) (pure . T.Var) (lookup n names)
+    VarT n -> maybe (fail ("unbound witness variable " ++ show n)) pure (lookup n names)
     ArrowT -> pure (T.Former T.Fun)
     TupleT 2 -> pure (T.Former (T.Tensor T.Product))
     TupleT 0 -> pure (T.Former (T.Unit T.Product))
     ConT c | c == ''Either -> pure (T.Former (T.Tensor T.Sum))
            | c == ''Void -> pure (T.Former (T.Unit T.Sum))
-           | otherwise -> T.Var <$> opaque (show c)
-    ListT -> T.Var <$> opaque "[]"
+           | otherwise -> constructor c
+    ListT -> constructor ''[]
     _ -> fail ("unsupported witness type " ++ pprint t)
-  xs <- traverse (term structural names) args
-  case (h,xs) of
-    (ListT,[a]) | structural -> do
-      -- Fresh with respect to the letter names assigned by signature.
+  xs <- sequence [term (structural && role /= T.Nominal) names x | (role,x) <- zip (T.rolesOf head') args]
+  case (head',xs) of
+    (T.Con c,[a]) | structural, Just c == reifiedConstructor ''[] -> do
       r <- opaque "$list"
       pure (T.Fix T.Least r (T.tensor T.Sum (T.unit T.Product)
                           (T.tensor T.Product a (T.App (T.Var r) []))))
-    (ConT c,[a]) | structural, c == ''Maybe -> pure (T.tensor T.Sum (T.unit T.Product) a)
+    (T.Con c,[a]) | structural, Just c == reifiedConstructor ''Maybe -> pure (T.tensor T.Sum (T.unit T.Product) a)
     _ -> pure (T.App head' xs)

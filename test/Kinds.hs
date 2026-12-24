@@ -12,6 +12,7 @@ import Functorium.Universe (universe)
 import Functorium.Variance (Polarity (..), variances, (\/), (/\), after)
 import qualified Functorium.Variance as V
 import Timing (timed)
+import qualified Data.Map.Strict as Map
 import Laws (check, checkCase, checkAll, roundTrip)
 
 -- §4.4, pp. 51–52. List the requirements each declaration can satisfy.
@@ -136,8 +137,8 @@ examples rule = case rule of
     body (quantifyTerm q [bindA]) :|
       [Example ([bindF],quantifyTerm q [bindA] (apply a),Type)
                ([bindF],quantifyTerm q [bindA] f,KindMismatch f Type co)]
-  KClass -> Example ([],Quant Universal [bindA] [Class y [x]] a,Type)
-                    ([],Quant Universal [bindA] [Class y [y]] a,UnboundName y) :| []
+  KClass -> Example ([],Quant Universal [bindA] [Class y [a]] a,Type)
+                    ([],Quant Universal [bindA] [Class y []] a,ClassArity y 1 0) :| []
   KEqual -> Example ([bindF],Quant Universal [bindA] [Equal a one] a,Type)
                     ([bindF],Quant Universal [bindA] [Equal a f] a,KindMismatch f Type co) :| []
   KFix fp -> body (Fix fp x) :| []
@@ -162,12 +163,16 @@ examples rule = case rule of
 
 checkRule :: KindRule -> IO ()
 checkRule rule = forM_ (examples rule) $ \(Example (bs,t,k) (cs,u,err)) -> do
-  let actual = inferKind bs t
-      rejected = inferKind cs u
+  let infer = inferKindWith (Just (Map.singleton (singletonName 'f') [Type]))
+      actual = infer bs t
+      rejected = infer cs u
   checkCase (show (rule,"admit",bs,t,k,actual)) (actual == Right k)
   checkCase (show (rule,"reject",cs,u,err,rejected)) (rejected == Left (rule,err))
-  checkCase "kindOf preserves the result and diagnostic" $
-    kindOf bs t == Right k && kindOf cs u == Left err
+  case rule of
+    KClass -> checkCase "open kind inference has no declared arity" $
+      kindOf bs t == Right k && kindOf cs u == Right k
+    _ -> checkCase "kindOf preserves the result and diagnostic" $
+      kindOf bs t == Right k && kindOf cs u == Left err
 
 checkKinds :: IO ()
 checkKinds = do

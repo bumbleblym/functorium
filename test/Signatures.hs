@@ -5,7 +5,12 @@ module Signatures (checkSignatures) where
 import Control.Monad (forM_)
 import qualified Data.Foldable as Foldable
 import qualified Data.List as List
+import qualified Data.Map.Strict as Map
 import qualified Data.Set as Set
+import qualified Functorium as C
+import Functorium.Constructors (known)
+import qualified Functorium.Declarations as D
+import Functorium.Universe (universe)
 import Functorium.Evidence (indexSignatures)
 import qualified Functorium.Normal as N
 import Functorium.Term
@@ -64,7 +69,7 @@ checkConstraints = do
   let a = v 'a'
       b = v 'b'
       c = name 'C'
-      cls args = Class c (map name args)
+      cls args = Class c (map v args)
       qualified xs = Quant Universal (binders xs)
       t = qualified "ab" [cls "ab",Equal a b] (fun a b)
       other = qualified "yx" [Equal (v 'x') (v 'y'),cls "xy"] (fun (v 'x') (v 'y'))
@@ -78,7 +83,7 @@ checkConstraints = do
     N.factorise t == N.factorise other && N.matches t other == Right True
   check "preserve argument order, predicate identity and nominal type arguments" $
     distinct (guardWith (cls "ab")) (guardWith (cls "ba")) &&
-    distinct (guardWith (cls "ab")) (guardWith (Class (name 'D') (map name "ab"))) &&
+    distinct (guardWith (cls "ab")) (guardWith (Class (name 'D') [a,b])) &&
     distinct (guardWith (Equal (tensor Product a b) a)) (guardWith (Equal (tensor Product b a) a)) &&
     distinct (guardWith (Equal a b)) (guardWith (Equal b a)) &&
     distinct (guardWith (Equal a a)) (allOf "ab" (fun a b))
@@ -104,9 +109,11 @@ checkConstraints = do
       check "predicate occurrences survive weakening and strengthening" $
         N.strengthenAt N.FZ body == Nothing &&
         N.strengthenAt N.FZ (N.weaken body) == Just body
-      check "substitution renames both predicates and rejects compound class arguments" $
+      check "substitution carries compound types through both predicates" $
         N.substitute N.FZ (N.factorise (v 'z')) body == Just (N.factorise (inside 'z')) &&
-        N.substitute N.FZ (N.factorise (tensor Product a b)) body == Nothing
+        let compound = App (Var (name 'g')) [v 'z']
+            expected = Quant Existential (binders "b") [Class c [compound,b],Equal compound b] b
+        in N.substitute N.FZ (N.factorise compound) body == Just (N.factorise expected)
     _ -> fail "lost the outer binding in a qualified type"
   check "a reduction under a guard retains its assumptions" $
     N.matches (qualified "a" [cls "a"] (allOf "b" (fun (fun a b) b)))
@@ -163,8 +170,96 @@ checkComparison = do
     graph <- either (fail . show) pure (N.reductionGraph [s,t])
     checkCase ("two-root comparison " ++ show (s,t)) (N.matches s t == Right (N.connected graph s t))
 
+checkDeclarations :: IO ()
+checkDeclarations = do
+  let ds = D.declarations
+      keys = map D.classId ds
+      isRightType = (== Right Type) . inferKindWith (Just D.classKinds) []
+      c = name 'C'
+      x = name 'x'
+      f = name 'f'
+      apply t = App (Var f) [t]
+      cls t = Class c [t]
+      binder = Binder f (Arrow Invariant Type Type)
+      test pred' = Quant Universal [binder, Binder x Type] [pred'] (v 'x')
+      infer = inferKindWith (Just (Map.singleton c [Type])) []
+      parent = D.Super [Binder (name 'a') Type] C.Functor [App (Var (name 'p')) [v 'a']]
+  check "one row per class and distinct methods within each row" $
+    keys == universe && all (\d -> let ns = [m | D.MethodDecl m _ <- D.methods d]
+                                   in length ns == Set.size (Set.fromList ns)) ds
+  check "every declared method and superclass is well kinded" $
+    all ((== Right ()) . D.checkDeclaration) ds
+  check "quantified superclass retains its application" $
+    D.parents (D.declaration C.Bifunctor) == [parent] &&
+    C.superclasses C.catalogue C.Bifunctor == [C.Functor] &&
+    C.Superclass C.Functor C.Bifunctor "forall a. Functor (p a)" `elem` C.relationships C.catalogue
+  check "the graph projects only declared superclasses" $
+    [edge | edge@C.Superclass{} <- C.relationships C.catalogue] == D.superclassEdges
+  check "class arguments check their full kinds, arity and scope" $
+    infer (test (cls (apply (v 'x')))) == Right Type &&
+    infer (test (Class c [])) == Left (KClass,ClassArity c 1 0) &&
+    infer (test (cls (v 'f'))) == Left (KClass,KindMismatch (v 'f') Type (Arrow Invariant Type Type)) &&
+    infer (test (cls (apply (v 'a')))) == Left (KTVar,UnboundName (name 'a')) &&
+    infer (test (Class x [])) == Left (KClass,UnknownClass x) &&
+    isRightType (test (Class (required "Eq") [apply (v 'x')]))
+  check "partially applied class arguments preserve nominal equality" $
+    let left = test (cls (tensor Product (v 'x') (unit Product)))
+        right = test (cls (v 'x'))
+    in N.matches left right == Right False &&
+       renderTerm (test (cls (apply (v 'x')))) == "forall f x. C (f x) => x"
+  check "a nested universal inside a class argument is rejected" $
+    let bad = test (cls (apply (allOf "a" (v 'a'))))
+    in N.checkSeed bad == Left (N.OutsideGrammar 1 bad N.ConstraintOperand) &&
+       N.checkForm (N.factorise bad) == Left (N.OutsideForm (N.factorise bad) N.ConstraintOperand)
+  where required = maybe (error "empty name") id . mkName
+
+checkConstructors :: IO ()
+checkConstructors = do
+  let get label = maybe (error ("missing constructor " ++ show label)) id (known label)
+      unary variance = Arrow variance Type Type
+      binary l r = Arrow l Type (unary r)
+      kind = constructorKind . get
+      con label = App (Con (get label))
+      family = con "Rep" . (:[])
+      x = v 'x'
+      t = tensor Product x (unit Product)
+      app label arg = con label [arg]
+      reduce label polarity =
+        let hom = case polarity of Positive -> fun (v 'a') x; Negative -> fun x (v 'a')
+        in N.matches (allOf "x" (fun hom (app label x))) (app label (v 'a')) == Right True
+  check "field paths give positive, negative and mixed actions" $
+    kind "Maybe" == unary Covariant && kind "[]" == unary Covariant &&
+    kind "These" == binary Covariant Covariant && kind "NonEmpty" == unary Covariant &&
+    kind "Predicate" == unary Contravariant && kind "Endo" == unary Invariant &&
+    kind "Either" == formerKind (Tensor Sum)
+  check "GHC roles distinguish unused arguments from nominal families" $
+    kind "Proxy" == unary Phantom && kind "Const" == binary Covariant Phantom &&
+    constructorRoles (get "Const") == [Representational,PhantomRole] &&
+    all ((== [Nominal]) . constructorRoles . get) ["Key","Rep","Contra.Rep"] &&
+    N.factorise (family x) /= N.factorise (app "Contra.Rep" x)
+  check "only an admitted action enables Yoneda" $
+    reduce "NonEmpty" Positive && not (reduce "NonEmpty" Negative) &&
+    reduce "Predicate" Negative && not (reduce "Predicate" Positive) &&
+    not (reduce "Endo" Positive || reduce "Endo" Negative) &&
+    reduce "Proxy" Positive && reduce "Proxy" Negative &&
+    kind "IO" == unary Covariant && reduce "IO" Positive && not (reduce "IO" Negative)
+  -- A higher-kinded family argument with nominal role must keep its
+  -- syntax through initial construction, rebuilding and local steps.
+  let held u = family (App (Former (Tensor Product)) [u])
+      split = fun (tensor Sum x (v 'b')) (v 'a')
+      cases = tensor Product (fun x (v 'a')) (fun (v 'b') (v 'a'))
+  check "nominal positions block transport even during rebuilding" $
+    N.matches (held t) (held x) == Right False &&
+    N.matches (held split) (held cases) == Right False &&
+    N.oneStep (N.factorise (held split)) == Right Set.empty &&
+    N.rename id (N.factorise (held t)) == N.factorise (held t) &&
+    N.matches (app "Endo" t) (app "Endo" x) == Right True &&
+    N.matches (app "Endo" split) (app "Endo" cases) == Right True
+
 checkSignatures :: IO ()
 checkSignatures = do
+  timed "declaration table" checkDeclarations
+  timed "constructor evidence" checkConstructors
   timed "search grammar" checkGrammar
   timed "qualified signatures" checkConstraints
   timed "list carriers" checkLists

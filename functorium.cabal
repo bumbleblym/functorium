@@ -35,6 +35,8 @@ library
     Functorium.Universe
     Functorium.Variance
     Functorium.Term
+    Functorium.Constructors
+    Functorium.Declarations
     Functorium.Normal
     Functorium.Operations
     Functorium.Evidence
@@ -47,12 +49,16 @@ library
     Functorium.Functors
     Functorium.Identifiers
     Functorium.Name
+    Functorium.Constructor.Infer
+    Functorium.Constructor.Registry
+    Functorium.Declarations.Table
     Functorium.Normal.Grammar
     Functorium.Normal.Rule
     Functorium.Normal.Scope
     Functorium.Normal.Step
     Functorium.Normal.Structure
   build-depends:
+    template-haskell, adjunctions, keys, these,
     containers >=0.6 && <0.9,
     text >=1.2 && <2.2
 

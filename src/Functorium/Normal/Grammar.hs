@@ -23,10 +23,6 @@ type Judgment = Either Boundary ()
 universal :: Maybe Boundary -> Judgment
 universal = maybe (Right ()) Left
 
-predicate :: (t -> Judgment) -> Constraint t -> Judgment
-predicate _ (Class _ _) = Right ()
-predicate check (Equal x y) = check x >> check y
-
 -- Once the path leaves T, all descendants must belong to M.
 below :: Maybe Boundary -> Boundary -> Maybe Boundary
 below Nothing b = Just b
@@ -40,7 +36,7 @@ source m (App _ xs) = mapM_ (source (below m Application)) xs
 source m (Fix fp _ t) = source (below m (Recursion fp)) t
 source m (Quant _ [] [] t) = source m t
 source m (Quant q _ cs t) = do
-  mapM_ (predicate (source (Just ConstraintOperand))) cs
+  mapM_ (mapM_ (source (Just ConstraintOperand))) cs
   case q of
     Universal -> universal m >> source m t
     Existential -> source (below m Witness) t
@@ -57,7 +53,7 @@ form m (Normal ps) = mapM_ power ps
     result b (ALocal _ xs) = mapM_ (form (below b Application)) xs
     result b (AFix fp t) = form (below b (Recursion fp)) t
     result b (AQuant q _ cs t) = do
-      mapM_ (predicate (form (Just ConstraintOperand))) cs
+      mapM_ (mapM_ (form (Just ConstraintOperand))) cs
       case q of
         Universal -> universal b >> form b t
         Existential -> form (below b Witness) t

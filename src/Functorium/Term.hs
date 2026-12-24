@@ -1,13 +1,13 @@
-{-# LANGUAGE OverloadedStrings, PatternSynonyms #-}
+{-# LANGUAGE DeriveTraversable, OverloadedStrings, PatternSynonyms #-}
 
 -- | The syntax of operation signatures, independent of any coordinate chart.
 module Functorium.Term
   ( Name, mkName, singletonName, nameText
   , Variance, pattern Invariant, pattern Covariant, pattern Contravariant, pattern Phantom
   , subsumes, Kind (..), SubkindRule (..), subkindBy, subkind, Binder (..)
-  , Tensor (..), Former (..), formerKind, Head (..)
+  , Tensor (..), Former (..), formerKind, Head (..), Constructor (..), Role (..), rolesOf
   , Quantifier (..), FixedPoint (..), Constraint (..), Term (..), quantifyTerm
-  , KindRule (..), KindError (..), inferKind, kindOf
+  , KindRule (..), KindError (..), inferKind, inferKindWith, kindOf
   , unit, tensor, fun, splitUniversal, renderTerm
   ) where
 
@@ -46,7 +46,22 @@ instance Dual Tensor where
   dual Sum = Product
 
 data Former = Unit Tensor | Tensor Tensor | Fun deriving (Eq, Ord, Show)
-data Head = Var Name | Former Former deriving (Eq, Ord, Show)
+-- A named type constructor has a stable identity distinct from any
+-- variable, even when a local binder has the same printed name.
+data Role = Nominal | Representational | PhantomRole deriving (Eq, Ord, Show)
+data Constructor = Constructor
+  { constructorName :: Text
+  , constructorKind :: Kind
+  , constructorRoles :: [Role]
+  } deriving (Eq, Ord, Show)
+
+data Head = Var Name | Former Former | Con Constructor deriving (Eq, Ord, Show)
+
+-- Unknown applications keep the existing assumption of iso transport.
+-- Explicit nominal roles override it, including during factorisation.
+rolesOf :: Head -> [Role]
+rolesOf (Con c) = constructorRoles c ++ repeat Nominal
+rolesOf _ = repeat Representational
 
 data Quantifier = Universal | Existential deriving (Eq, Ord, Show, Enum, Bounded)
 
@@ -60,9 +75,9 @@ instance Dual FixedPoint where
   dual Least = Greatest
   dual Greatest = Least
 
--- | Class arguments are names in declaration order. Equalities may contain
+-- | Class arguments are types in declaration order. Equalities may contain
 -- type applications on either side, including associated type families.
-data Constraint t = Class Name [Name] | Equal t t deriving (Eq, Ord, Show)
+data Constraint t = Class Name [t] | Equal t t deriving (Eq, Ord, Show, Functor, Foldable, Traversable)
 
 -- | A fixed point binds one recursive variable of kind Type.
 -- Its interpretation requires a positive body (Pistone & Tranchini, §2).
@@ -88,7 +103,7 @@ data KindRule
   | KTVar               -- ^ K-TVar. Look up the nearest declaration.
   | KArrowEA            -- ^ K-Arrow-E-A. Check one argument by subkinding.
   | KQuant Quantifier   -- ^ K-All for universals, extended to existentials.
-  | KClass               -- ^ Each class argument is in scope.
+  | KClass               -- ^ Class arguments are well kinded.
   | KEqual               -- ^ The two sides have the same kind.
   | KFix FixedPoint     -- ^ Local rule for μ and ν. Check the body at Type.
   deriving (Eq, Ord, Show)
@@ -96,6 +111,8 @@ data KindRule
 data KindError
   = DuplicateBinder Name
   | UnboundName Name
+  | ClassArity Name Int Int
+  | UnknownClass Name
   | TooManyArguments Term
   | KindMismatch Term Kind Kind  -- ^ Term, expected kind, actual kind.
   deriving (Eq, Ord, Show)
@@ -108,7 +125,12 @@ kindOf binders = first snd . inferKind binders
 -- | Report the rule whose own premise failed. A nested rejection keeps
 -- its original rule, even when encountered while checking an argument.
 inferKind :: [Binder] -> Term -> Either (KindRule, KindError) Kind
-inferKind binders term = do
+inferKind = inferKindWith Nothing
+
+-- With a declaration environment require the right number and kinds
+-- of arguments. A standalone open signature may mention unknown classes.
+inferKindWith :: Maybe (Map.Map Name [Kind]) -> [Binder] -> Term -> Either (KindRule, KindError) Kind
+inferKindWith classes binders term = do
   scope <- bindings binders
   infer scope term
   where
@@ -117,10 +139,12 @@ inferKind binders term = do
       | Map.member n scope = Left (DistinctBinders, DuplicateBinder n)
       | otherwise = Right (Map.insert n k scope)
 
-    predicate scope (Class _ xs) = mapM_ argument xs
-      where argument x
-              | Map.member x scope = Right ()
-              | otherwise = Left (KClass, UnboundName x)
+    predicate scope (Class cls xs) = case classes of
+      Nothing -> mapM_ (infer scope) xs
+      Just table -> case Map.lookup cls table of
+        Nothing -> Left (KClass, UnknownClass cls)
+        Just ks | length ks /= length xs -> Left (KClass, ClassArity cls (length ks) (length xs))
+                | otherwise -> sequence_ (zipWith (check KClass scope) xs ks)
     predicate scope (Equal a b) = do
       ka <- infer scope a
       kb <- infer scope b
@@ -138,6 +162,7 @@ inferKind binders term = do
     infer scope app@(App h args) = do
       k <- case h of
         Former f -> Right (formerKind f)
+        Con c -> Right (constructorKind c)
         Var n -> maybe (Left (KTVar, UnboundName n)) Right (Map.lookup n scope)
       foldM apply k args
       where
@@ -172,6 +197,7 @@ data TyPrec = TopPrec | FunPrec | AppPrec deriving (Eq, Ord)
 
 renderHead :: Head -> Text
 renderHead (Var n) = nameText n
+renderHead (Con c) = constructorName c
 renderHead (Former (Unit Product)) = "()"
 renderHead (Former (Unit Sum)) = "Void"
 renderHead (Former (Tensor Product)) = "(,)"
@@ -198,7 +224,7 @@ renderTerm = render TopPrec
     context [] = ""
     context [c] = predicate c <> " => "
     context cs = "(" <> T.intercalate ", " (map predicate cs) <> ") => "
-    predicate (Class cls xs) = T.unwords (map nameText (cls:xs))
+    predicate (Class cls xs) = T.unwords (nameText cls : map (render AppPrec) xs)
     predicate (Equal a b) = render FunPrec a <> " ~ " <> render FunPrec b
     quantifier Universal = "forall"
     quantifier Existential = "exists"

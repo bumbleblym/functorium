@@ -3,8 +3,10 @@
 -- | Canonical definitions, laws, instances, links and comparison notes.
 module Functorium.Catalogue (catalogue) where
 
+import Data.List (partition)
 import qualified Data.Map.Strict as Map
 import Functorium.Model
+import Functorium.Declarations (classEntry, superclassEdges)
 import qualified Functorium.Functors as Functors
 
 -- | The versioned collection consumed by the web application.
@@ -18,11 +20,10 @@ catalogue = Catalogue
     , (Profunctors, "5.6.2")
     ]
   , concepts = Map.fromList $ Functors.entries ++
-    [ ( Class Functor
-      , Typeclass Base "Data.Functor" Documentation
+    [ ( classEntry Functor Documentation
           { operations = ["fmap"]
           , description = "Transform the values inside a context while preserving its structure."
-          , definition = "class Functor f where\n  fmap :: (a -> b) -> f a -> f b"
+          , definition = ""
           , alternative = ""
           , laws =
             [ Law "Identity" "fmap id x = x"
@@ -39,11 +40,10 @@ catalogue = Catalogue
           , detail = "The operator <$> is the infix spelling of fmap. A Functor alone cannot combine two independent contexts."
           }
       )
-    , ( Class Apply
-      , Typeclass Semigroupoids "Data.Functor.Apply" Documentation
+    , ( classEntry Apply Documentation
           { operations = ["<.>"]
           , description = "Apply a function in one context to a value in another. Both contexts must already exist."
-          , definition = "class Functor f => Apply f where\n  (<.>) :: f (a -> b) -> f a -> f b"
+          , definition = ""
           , alternative = "You can define `liftF2` instead of `(<.>)`."
           , laws =
             [ Law "Composition" "(.) <$> u <.> v <.> w = u <.> (v <.> w)"
@@ -61,11 +61,10 @@ catalogue = Catalogue
           , detail = "IntMap is a useful dividing line. Application intersects its key sets. A lawful pure would need to supply a value at every key, which this instance does not provide."
           }
       )
-    , ( Class Applicative
-      , Typeclass Base "Control.Applicative" Documentation
+    , ( classEntry Applicative Documentation
           { operations = ["pure", "<*>"]
           , description = "Lift pure values into a context and combine independent computations."
-          , definition = "class Functor f => Applicative f where\n  pure  :: a -> f a\n  (<*>) :: f (a -> b) -> f a -> f b"
+          , definition = ""
           , alternative = "You can define `liftA2` instead of `(<*>)`."
           , laws =
             [ Law "Identity" "pure id <*> v = v"
@@ -85,11 +84,10 @@ catalogue = Catalogue
           , detail = "Independence means the next computation is chosen in advance. Effects can still run in order. For a lawful instance, `fmap f x = pure f <*> x`."
           }
       )
-    , ( Class Alt
-      , Typeclass Semigroupoids "Data.Functor.Alt" Documentation
+    , ( classEntry Alt Documentation
           { operations = ["<!>"]
           , description = "Combine two alternatives of the same type with an associative choice."
-          , definition = "class Functor f => Alt f where\n  (<!>) :: f a -> f a -> f a"
+          , definition = ""
           , alternative = ""
           , laws =
             [ Law "Associativity" "(x <!> y) <!> z = x <!> (y <!> z)"
@@ -105,11 +103,10 @@ catalogue = Catalogue
           , detail = "Choice on `f a` behaves like a semigroup and is preserved by fmap. With a compatible Alternative instance, `<!>` agrees with `<|>`."
           }
       )
-    , ( Class Plus
-      , Typeclass Semigroupoids "Data.Functor.Plus" Documentation
+    , ( classEntry Plus Documentation
           { operations = ["zero"]
           , description = "Add an empty alternative that leaves either side of a choice unchanged."
-          , definition = "class Alt f => Plus f where\n  zero :: f a"
+          , definition = ""
           , alternative = ""
           , laws =
             [ Law "Left identity" "zero <!> x = x"
@@ -125,11 +122,10 @@ catalogue = Catalogue
           , detail = "At each result type, `zero` and `<!>` give a monoid. Plus requires no way to inject a value with pure."
           }
       )
-    , ( Class Bind
-      , Typeclass Semigroupoids "Data.Functor.Bind" Documentation
+    , ( classEntry Bind Documentation
           { operations = [">>-"]
           , description = "Choose the next computation from a previous result, without requiring pure."
-          , definition = "class Apply m => Bind m where\n  (>>-) :: m a -> (a -> m b) -> m b"
+          , definition = ""
           , alternative = "You can define `join :: m (m a) -> m a` instead."
           , laws =
             [ Law "Associativity" "(m >>- f) >>- g = m >>- (\\x -> f x >>- g)"
@@ -148,11 +144,10 @@ catalogue = Catalogue
           , detail = "Like multiplication of a semigroup, join is associative. Here the operation combines two layers of the same functor by composition."
           }
       )
-    , ( Class Monad
-      , Typeclass Base "Control.Monad" Documentation
+    , ( classEntry Monad Documentation
           { operations = [">>="]
           , description = "Sequence computations where an earlier result determines what happens next."
-          , definition = "class Applicative m => Monad m where\n  (>>=) :: m a -> (a -> m b) -> m b"
+          , definition = ""
           , alternative = "The unit is `pure`, inherited from Applicative."
           , laws =
             [ Law "Left identity" "pure a >>= k = k a"
@@ -171,11 +166,10 @@ catalogue = Catalogue
           , detail = "A do block with a variable binding desugars to bind. You can recover `join` as `(>>= id)`. The class declaration in base does not mention Bind."
           }
       )
-    , ( Class Alternative
-      , Typeclass Base "Control.Applicative" Documentation
+    , ( classEntry Alternative Documentation
           { operations = ["empty", "<|>"]
           , description = "Choose between computations and represent failure with an empty alternative."
-          , definition = "class Applicative f => Alternative f where\n  empty :: f a\n  (<|>) :: f a -> f a -> f a"
+          , definition = ""
           , alternative = ""
           , laws =
             [ Law "Associativity" "(x <|> y) <|> z = x <|> (y <|> z)"
@@ -193,11 +187,10 @@ catalogue = Catalogue
           , detail = "Compatible Alt and Plus operations match `<|>` and `empty`. The superclass in base is Applicative. Choice need not be left-biased."
           }
       )
-    , ( Class MonadPlus
-      , Typeclass Base "Control.Monad" Documentation
+    , ( classEntry MonadPlus Documentation
           { operations = ["mzero", "mplus"]
           , description = "Use failure and associative choice together with dependent sequencing."
-          , definition = "class (Alternative m, Monad m) =>\n      MonadPlus m where\n  mzero :: m a\n  mzero = empty\n  mplus :: m a -> m a -> m a\n  mplus = (<|>)"
+          , definition = "  mzero = empty\n  mplus = (<|>)"
           , alternative = "No methods are required. Both have defaults."
           , laws =
             [ Law "Left zero" "mzero >>= k = mzero"
@@ -214,11 +207,10 @@ catalogue = Catalogue
           , detail = "The zero equations are the expectations in Control.Monad. Observable effects such as IO can complicate right zero. Left catch and distribution are distinct stronger conventions."
           }
       )
-    , ( Class MonadFail
-      , Typeclass Base "Control.Monad.Fail" Documentation
+    , ( classEntry MonadFail Documentation
           { operations = ["fail"]
           , description = "Handle a failed pattern match in do notation inside the computation."
-          , definition = "class Monad m => MonadFail m where\n  fail :: String -> m a"
+          , definition = ""
           , alternative = ""
           , laws =
             [ Law "Left zero" "fail msg >>= k = fail msg"
@@ -232,11 +224,10 @@ catalogue = Catalogue
           , detail = "A refutable pattern such as `Just x <- action` may need MonadFail. An ordinary variable pattern always matches."
           }
       )
-    , ( Class MonadFix
-      , Typeclass Base "Control.Monad.Fix" Documentation
+    , ( classEntry MonadFix Documentation
           { operations = ["mfix"]
           , description = "Feed the eventual result back into a computation through a lazy fixed point."
-          , definition = "class Monad m => MonadFix m where\n  mfix :: (a -> m a) -> m a"
+          , definition = ""
           , alternative = ""
           , laws =
             [ Law "Purity" "mfix (pure . h) = pure (fix h)"
@@ -253,11 +244,10 @@ catalogue = Catalogue
           , detail = "Demanding the feedback value before producing any output can cause divergence. This class supports recursive do notation."
           }
       )
-    , ( Class MonadZip
-      , Typeclass Base "Control.Monad.Zip" Documentation
+    , ( classEntry MonadZip Documentation
           { operations = ["mzip"]
           , description = "Combine matching positions from two monadic structures."
-          , definition = "class Monad m => MonadZip m where\n  mzip :: m a -> m b -> m (a,b)"
+          , definition = ""
           , alternative = "You can define `mzipWith` instead."
           , laws =
             [ Law "Naturality" "fmap (f *** g) (mzip x y) = mzip (fmap f x) (fmap g y)"
@@ -272,11 +262,10 @@ catalogue = Catalogue
           , detail = "The operator `***` acts on each half of a pair. For lists, mzip pairs corresponding positions while applicative pairing produces every combination."
           }
       )
-    , ( Class Semigroup
-      , Typeclass Base "Data.Semigroup" Documentation
+    , ( classEntry Semigroup Documentation
           { operations = ["<>"]
           , description = "Combine two values of the same type. Grouping the operations does not affect the result."
-          , definition = "class Semigroup a where\n  (<>) :: a -> a -> a"
+          , definition = ""
           , alternative = "You can define `sconcat` instead."
           , laws =
             [ Law "Associativity" "(x <> y) <> z = x <> (y <> z)"
@@ -291,11 +280,10 @@ catalogue = Catalogue
           , detail = "A semigroup can combine one or more values. A nonempty list has an associative append but no empty list of the same type."
           }
       )
-    , ( Class Monoid
-      , Typeclass Base "Data.Monoid" Documentation
+    , ( classEntry Monoid Documentation
           { operations = ["mempty"]
           , description = "Equip an associative operation with an identity, allowing even an empty collection to fold."
-          , definition = "class Semigroup a => Monoid a where\n  mempty :: a"
+          , definition = ""
           , alternative = "You can define `mconcat` instead. The default `mappend` is `(<>)`."
           , laws =
             [ Law "Left identity" "mempty <> x = x"
@@ -435,11 +423,10 @@ catalogue = Catalogue
           , detail = "The unit transformation goes from the identity functor to m. Here unitM names the inherited pure operation. The signature of join is its derived Monad version."
           }
       )
-    , ( Class Foldable
-      , Typeclass Base "Data.Foldable" Documentation
+    , ( classEntry Foldable Documentation
           { operations = ["foldMap"]
           , description = "Summarize a structure by combining its elements in a consistent order."
-          , definition = "class Foldable t where\n  foldMap :: Monoid m => (a -> m) -> t a -> m"
+          , definition = ""
           , alternative = "You can define `foldr` instead."
           , laws =
             [ Law "Right fold" "foldr f z t = appEndo (foldMap (Endo . f) t) z"
@@ -456,11 +443,10 @@ catalogue = Catalogue
           , detail = "Empty structures contribute mempty. Endo wraps an endomorphism, and Dual reverses the order of the monoid operation."
           }
       )
-    , ( Class Foldable1
-      , Typeclass Base "Data.Foldable1" Documentation
+    , ( classEntry Foldable1 Documentation
           { operations = ["foldMap1"]
           , description = "Fold a nonempty structure using a Semigroup. There is no empty case to handle."
-          , definition = "class Foldable t => Foldable1 t where\n  foldMap1 :: Semigroup m => (a -> m) -> t a -> m"
+          , definition = ""
           , alternative = "You can define `foldrMap1` instead."
           , laws =
             [ Law "Consistency for monoids" "foldMap1 f t = foldMap f t"
@@ -476,11 +462,10 @@ catalogue = Catalogue
           , detail = "Foldable1 is in base since 4.18. Its extra guarantee on the structure allows a weaker constraint on the accumulator."
           }
       )
-    , ( Class Traversable
-      , Typeclass Base "Data.Traversable" Documentation
+    , ( classEntry Traversable Documentation
           { operations = ["traverse"]
           , description = "Run an effect at each position and rebuild the original shape inside the effect."
-          , definition = "class (Functor t, Foldable t) =>\n      Traversable t where\n  traverse :: Applicative f =>\n    (a -> f b) -> t a -> f (t b)"
+          , definition = ""
           , alternative = "You can define `sequenceA` instead."
           , laws =
             [ Law "Identity" "traverse Identity = Identity"
@@ -498,11 +483,10 @@ catalogue = Catalogue
           , detail = "The Applicative constraint belongs to the effect f. The container t needs Functor and Foldable instances."
           }
       )
-    , ( Class Traversable1
-      , Typeclass Semigroupoids "Data.Semigroup.Traversable" Documentation
+    , ( classEntry Traversable1 Documentation
           { operations = ["traverse1"]
           , description = "Traverse at least one element, so the effect only needs Apply."
-          , definition = "class (Foldable1 t, Traversable t) =>\n      Traversable1 t where\n  traverse1 :: Apply f =>\n    (a -> f b) -> t a -> f (t b)"
+          , definition = ""
           , alternative = "You can define `sequence1` instead."
           , laws =
             [ Law "Identity" "traverse1 Identity = Identity"
@@ -519,11 +503,10 @@ catalogue = Catalogue
           , detail = "A traversal of an empty structure would have to manufacture an effect. Nonemptiness means the first element can supply it."
           }
       )
-    , ( Class Bifunctor
-      , Typeclass Base "Data.Bifunctor" Documentation
+    , ( classEntry Bifunctor Documentation
           { operations = ["bimap"]
           , description = "Map covariantly over both parameters of a two-argument type constructor."
-          , definition = "class (forall a. Functor (p a)) =>\n      Bifunctor p where\n  bimap :: (a -> b) -> (c -> d) -> p a c -> p b d"
+          , definition = ""
           , alternative = "Alternatively, define both `first` and `second`."
           , laws =
             [ Law "Identity" "bimap id id = id"
@@ -538,11 +521,10 @@ catalogue = Catalogue
           , detail = "Since base 4.18, fixing any first argument must give a Functor. The graph shows this quantified requirement with one edge."
           }
       )
-    , ( Class Bifoldable
-      , Typeclass Base "Data.Bifoldable" Documentation
+    , ( classEntry Bifoldable Documentation
           { operations = ["bifoldMap"]
           , description = "Map both parameter positions to a common monoid and combine the contributions."
-          , definition = "class Bifoldable t where\n  bifoldMap :: Monoid m =>\n    (a -> m) -> (b -> m) -> t a b -> m"
+          , definition = ""
           , alternative = "You can define `bifoldr` instead."
           , laws =
             [ Law "Reduction" "bifold = bifoldMap id id"
@@ -557,11 +539,10 @@ catalogue = Catalogue
           , detail = ""
           }
       )
-    , ( Class Bitraversable
-      , Typeclass Base "Data.Bitraversable" Documentation
+    , ( classEntry Bitraversable Documentation
           { operations = ["bitraverse"]
           , description = "Traverse both parameters using the same applicative effect."
-          , definition = "class (Bifunctor t, Bifoldable t) =>\n      Bitraversable t where\n  bitraverse :: Applicative f =>\n    (a -> f c) -> (b -> f d) -> t a b -> f (t c d)"
+          , definition = ""
           , alternative = "`bisequenceA` is a derived helper."
           , laws =
             [ Law "Identity" "bitraverse Identity Identity = Identity"
@@ -576,11 +557,10 @@ catalogue = Catalogue
           , detail = ""
           }
       )
-    , ( Class Extend
-      , Typeclass Semigroupoids "Data.Functor.Extend" Documentation
+    , ( classEntry Extend Documentation
           { operations = ["extended"]
           , description = "Compute a new result at each position by inspecting its surrounding context."
-          , definition = "class Functor w => Extend w where\n  extended :: (w a -> b) -> w a -> w b"
+          , definition = ""
           , alternative = "You can define `duplicated` instead."
           , laws =
             [ Law "Coassociativity" "duplicated . duplicated = fmap duplicated . duplicated"
@@ -597,11 +577,10 @@ catalogue = Catalogue
           , detail = "The dual of Bind. A possibly empty list has no total way to extract its first element, but it can still expose all suffixes."
           }
       )
-    , ( Class Comonad
-      , Typeclass ComonadPackage "Control.Comonad" Documentation
+    , ( classEntry Comonad Documentation
           { operations = ["extract", "extend"]
           , description = "Observe a focused value and extend a context-dependent calculation to every focus."
-          , definition = "class Functor w => Comonad w where\n  extract :: w a -> a\n  extend :: (w a -> b) -> w a -> w b"
+          , definition = ""
           , alternative = "You can replace `extend` with `duplicate`."
           , laws =
             [ Law "Left counit" "extract . duplicate = id"
@@ -618,11 +597,10 @@ catalogue = Catalogue
           , detail = "Comonad is the categorical dual of Monad. Control.Comonad declares Functor as its superclass, with no Extend constraint."
           }
       )
-    , ( Class Semigroupoid
-      , Typeclass Semigroupoids "Data.Semigroupoid" Documentation
+    , ( classEntry Semigroupoid Documentation
           { operations = ["o"]
           , description = "Compose arrows with matching endpoints. No identity arrow is required."
-          , definition = "class Semigroupoid c where\n  o :: c b d -> c a b -> c a d"
+          , definition = ""
           , alternative = ""
           , laws =
             [ Law "Associativity" "o h (o g f) = o (o h g) f"
@@ -637,11 +615,10 @@ catalogue = Catalogue
           , detail = "A semigroupoid with one object behaves like a semigroup. A Kleisli arrow only needs Bind for composition."
           }
       )
-    , ( Class Category
-      , Typeclass Base "Control.Category" Documentation
+    , ( classEntry Category Documentation
           { operations = ["id", "(.)"]
           , description = "Compose compatible arrows and provide an identity at every object."
-          , definition = "class Category c where\n  id  :: c a a\n  (.) :: c b d -> c a b -> c a d"
+          , definition = ""
           , alternative = ""
           , laws =
             [ Law "Associativity" "h . (g . f) = (h . g) . f"
@@ -657,11 +634,10 @@ catalogue = Catalogue
           , detail = "The actual class is kind-polymorphic. The simpler signature here suppresses the kind annotation. No Semigroupoid instance is required by base."
           }
       )
-    , ( Class Arrow
-      , Typeclass Base "Control.Arrow" Documentation
+    , ( classEntry Arrow Documentation
           { operations = ["arr", "first"]
           , description = "Embed functions into a category and run an arrow on one component of a pair."
-          , definition = "class Category a => Arrow a where\n  arr :: (b -> c) -> a b c\n  first :: a b c -> a (b,d) (c,d)"
+          , definition = ""
           , alternative = "You can replace `first` with `(***)`."
           , laws =
             [ Law "Identity" "arr id = id"
@@ -681,11 +657,10 @@ catalogue = Catalogue
           , detail = "Use the standard reassociation of tuples, `assoc ((a,b),c) = (a,(b,c))`. Its inverse is unassoc."
           }
       )
-    , ( Class ArrowChoice
-      , Typeclass Base "Control.Arrow" Documentation
+    , ( classEntry ArrowChoice Documentation
           { operations = ["left"]
           , description = "Route a sum through different arrows according to its constructor."
-          , definition = "class Arrow a => ArrowChoice a where\n  left :: a b c -> a (Either b d) (Either c d)"
+          , definition = ""
           , alternative = "You can define `(+++)` instead."
           , laws =
             [ Law "Lifting" "left (arr f) = arr (left f)"
@@ -703,11 +678,10 @@ catalogue = Catalogue
           , detail = "Here assocSum converts Either (Either a b) c into Either a (Either b c) without changing the selected case."
           }
       )
-    , ( Class ArrowApply
-      , Typeclass Base "Control.Arrow" Documentation
+    , ( classEntry ArrowApply Documentation
           { operations = ["app"]
           , description = "Accept an arrow as part of the input and apply it dynamically."
-          , definition = "class Arrow a => ArrowApply a where\n  app :: a (a b c, b) c"
+          , definition = ""
           , alternative = ""
           , laws =
             [ Law "Evaluation" "first (arr (\\x -> arr (\\y -> (x,y)))) >>> app = id"
@@ -723,11 +697,10 @@ catalogue = Catalogue
           , detail = "ArrowApply supports dynamic selection. The ArrowMonad wrapper uses this power to implement bind."
           }
       )
-    , ( Class ArrowLoop
-      , Typeclass Base "Control.Arrow" Documentation
+    , ( classEntry ArrowLoop Documentation
           { operations = ["loop"]
           , description = "Feed part of an output back as input using a lazy feedback loop."
-          , definition = "class Arrow a => ArrowLoop a where\n  loop :: a (b,d) (c,d) -> a b c"
+          , definition = ""
           , alternative = ""
           , laws =
             [ Law "Extension" "loop (arr f) = arr (\\b -> fst (fix (\\ ~(_,d) -> f (b,d))))"
@@ -745,11 +718,10 @@ catalogue = Catalogue
           , detail = "Use the standard reassociation of tuples, `assoc ((a,b),c) = (a,(b,c))`. Its inverse is unassoc."
           }
       )
-    , ( Class ArrowZero
-      , Typeclass Base "Control.Arrow" Documentation
+    , ( classEntry ArrowZero Documentation
           { operations = ["zeroArrow"]
           , description = "Represent an arrow that produces no successful result."
-          , definition = "class Arrow a => ArrowZero a where\n  zeroArrow :: a b c"
+          , definition = ""
           , alternative = "No standalone equations are specified in Control.Arrow."
           , laws =
             [ Law "When ArrowPlus is present" "zeroArrow <+> f = f\nf <+> zeroArrow = f"
@@ -762,11 +734,10 @@ catalogue = Catalogue
           , detail = ""
           }
       )
-    , ( Class ArrowPlus
-      , Typeclass Base "Control.Arrow" Documentation
+    , ( classEntry ArrowPlus Documentation
           { operations = ["<+>"]
           , description = "Combine arrows with the same input and output types using associative choice."
-          , definition = "class ArrowZero a => ArrowPlus a where\n  (<+>) :: a b c -> a b c -> a b c"
+          , definition = ""
           , alternative = ""
           , laws =
             [ Law "Associativity" "(f <+> g) <+> h = f <+> (g <+> h)"
@@ -780,11 +751,10 @@ catalogue = Catalogue
           , detail = ""
           }
       )
-    , ( Class Contravariant
-      , Typeclass Base "Data.Functor.Contravariant" Documentation
+    , ( classEntry Contravariant Documentation
           { operations = ["contramap"]
           , description = "Adapt a consumer by transforming values before it receives them."
-          , definition = "class Contravariant f where\n  contramap :: (b -> a) -> f a -> f b"
+          , definition = ""
           , alternative = ""
           , laws =
             [ Law "Identity" "contramap id = id"
@@ -800,11 +770,10 @@ catalogue = Catalogue
           , detail = ""
           }
       )
-    , ( Class Divise
-      , Typeclass Semigroupoids "Data.Functor.Contravariant.Divise" Documentation
+    , ( classEntry Divise Documentation
           { operations = ["divise"]
           , description = "Split one input and feed both pieces to consumers. This is the contravariant counterpart of Apply."
-          , definition = "class Contravariant f => Divise f where\n  divise :: (a -> (b,c)) -> f b -> f c -> f a"
+          , definition = ""
           , alternative = ""
           , laws =
             [ Law "Associativity of splitting" "both (both x y) z = both x (both y z)"
@@ -819,11 +788,10 @@ catalogue = Catalogue
           , detail = "In the law, `both = divise (\\x -> (x,x))` sends the same value to both consumers."
           }
       )
-    , ( Class Divisible
-      , Typeclass ContravariantPackage "Data.Functor.Contravariant.Divisible" Documentation
+    , ( classEntry Divisible Documentation
           { operations = ["divide", "conquer"]
           , description = "Combine two consumers and provide a neutral consumer that ignores its input."
-          , definition = "class Contravariant f => Divisible f where\n  divide :: (a -> (b,c)) -> f b -> f c -> f a\n  conquer :: f a"
+          , definition = ""
           , alternative = ""
           , laws =
             [ Law "Associativity of splitting" "both (both x y) z = both x (both y z)"
@@ -839,11 +807,10 @@ catalogue = Catalogue
           , detail = "In the laws, `both = divide (\\x -> (x,x))`. For predicates, both is conjunction and conquer always returns True."
           }
       )
-    , ( Class Decide
-      , Typeclass Semigroupoids "Data.Functor.Contravariant.Decide" Documentation
+    , ( classEntry Decide Documentation
           { operations = ["decide"]
           , description = "Route each input to one of two consumers. This is the contravariant counterpart of Alt."
-          , definition = "class Contravariant f => Decide f where\n  decide :: (a -> Either b c) -> f b -> f c -> f a"
+          , definition = ""
           , alternative = ""
           , laws =
             [ Law "Reassociation" "route (route x y) z = contramap assocSum (route x (route y z))"
@@ -858,11 +825,10 @@ catalogue = Catalogue
           , detail = "Here route combines consumers using the identity split on Either. assocSum moves the parentheses in Either (Either a b) c to the right."
           }
       )
-    , ( Class Conclude
-      , Typeclass Semigroupoids "Data.Functor.Contravariant.Conclude" Documentation
+    , ( classEntry Conclude Documentation
           { operations = ["conclude"]
           , description = "Give a consumer an impossible input as the identity for routing."
-          , definition = "class Decide f => Conclude f where\n  conclude :: (a -> Void) -> f a"
+          , definition = ""
           , alternative = ""
           , laws =
             [ Law "Left unit" "route none x = contramap (either absurd id) x"
@@ -877,11 +843,10 @@ catalogue = Catalogue
           , detail = "Use `route = decide id` and `none = conclude id`. A value of Void cannot be supplied, so the other consumer handles every possible input."
           }
       )
-    , ( Class Decidable
-      , Typeclass ContravariantPackage "Data.Functor.Contravariant.Divisible" Documentation
+    , ( classEntry Decidable Documentation
           { operations = ["choose", "lose"]
           , description = "Extend product consumers with a choice of branches and an impossible branch."
-          , definition = "class Divisible f => Decidable f where\n  choose :: (a -> Either b c) -> f b -> f c -> f a\n  lose :: (a -> Void) -> f a"
+          , definition = ""
           , alternative = ""
           , laws =
             [ Law "Reassociation" "route (route x y) z = contramap assocSum (route x (route y z))"
@@ -897,11 +862,10 @@ catalogue = Catalogue
           , detail = "Use `route = choose id` and `none = lose id`. Here route combines consumers using the identity split on Either. assocSum moves the parentheses in Either (Either a b) c to the right."
           }
       )
-    , ( Class Profunctor
-      , Typeclass Profunctors "Data.Profunctor" Documentation
+    , ( classEntry Profunctor Documentation
           { operations = ["dimap"]
           , description = "Adapt the input contravariantly and the output covariantly."
-          , definition = "class Profunctor p where\n  dimap :: (a -> b) -> (c -> d) -> p b c -> p a d"
+          , definition = ""
           , alternative = "Alternatively, define both `lmap` and `rmap`."
           , laws =
             [ Law "Identity" "dimap id id = id"
@@ -918,42 +882,8 @@ catalogue = Catalogue
           }
       )
     ]
-  , relationships =
-    [ Superclass Functor Apply "Functor f"
-    , Superclass Functor Applicative "Functor f"
-    , Superclass Functor Alt "Functor f"
-    , Superclass Alt Plus "Alt f"
-    , Superclass Apply Bind "Apply m"
-    , Superclass Applicative Monad "Applicative m"
-    , Superclass Applicative Alternative "Applicative f"
-    , Superclass Alternative MonadPlus "Alternative m"
-    , Superclass Monad MonadPlus "Monad m"
-    , Superclass Monad MonadFail "Monad m"
-    , Superclass Monad MonadFix "Monad m"
-    , Superclass Monad MonadZip "Monad m"
-    , Superclass Semigroup Monoid "Semigroup a"
-    , Superclass Foldable Foldable1 "Foldable t"
-    , Superclass Functor Traversable "Functor t"
-    , Superclass Foldable Traversable "Foldable t"
-    , Superclass Foldable1 Traversable1 "Foldable1 t"
-    , Superclass Traversable Traversable1 "Traversable t"
-    , Superclass Functor Bifunctor "forall a. Functor (p a)"
-    , Superclass Bifunctor Bitraversable "Bifunctor t"
-    , Superclass Bifoldable Bitraversable "Bifoldable t"
-    , Superclass Functor Extend "Functor w"
-    , Superclass Functor Comonad "Functor w"
-    , Superclass Category Arrow "Category a"
-    , Superclass Arrow ArrowChoice "Arrow a"
-    , Superclass Arrow ArrowApply "Arrow a"
-    , Superclass Arrow ArrowLoop "Arrow a"
-    , Superclass Arrow ArrowZero "Arrow a"
-    , Superclass ArrowZero ArrowPlus "ArrowZero a"
-    , Superclass Contravariant Divise "Contravariant f"
-    , Superclass Contravariant Divisible "Contravariant f"
-    , Superclass Contravariant Decide "Contravariant f"
-    , Superclass Decide Conclude "Decide f"
-    , Superclass Divisible Decidable "Divisible f"
-    , Conceptual Extension (Class Apply) (Class Applicative)
+  , relationships = coreParents ++
+    [ Conceptual Extension (Class Apply) (Class Applicative)
         "Add pure to compatible application."
     , Conceptual Extension (Class Bind) (Class Monad)
         "Add pure to compatible bind."
@@ -1006,7 +936,7 @@ catalogue = Catalogue
     , Conceptual Analogy (Class Profunctor) (Class Contravariant)
         "The first parameter varies contravariantly."
     ]
-    ++ Functors.links
+    ++ extraParents ++ Functors.links
   , comparisons =
     [ Comparison (Class Applicative) (Class Monad)
         "Applicative fixes the computations in advance. With Monad, a result can determine which computation comes next."
@@ -1062,3 +992,8 @@ catalogue = Catalogue
         "Conclude adds a neutral impossible branch to the routing operation of Decide."
     ]
   }
+  where
+    -- Retain the order of both sections in the version 1 export.
+    (extraParents,coreParents) = partition fromExtras superclassEdges
+    fromExtras (Superclass _ cls _) = Class cls `elem` map fst Functors.entries
+    fromExtras _ = False

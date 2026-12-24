@@ -4,6 +4,7 @@ module Check (checkProvisions) where
 
 import Control.Exception (evaluate)
 import Control.Monad (forM, forM_, unless, when)
+import Data.Functor.Contravariant (Contravariant)
 import Data.List (nub)
 import qualified Data.Map.Strict as Map
 import qualified Data.Set as Set
@@ -11,6 +12,7 @@ import qualified Data.Text as Text
 import Derivation (DerivationCheck (..), checkDerivation)
 import qualified Functorium as C
 import Functorium.Universe (universe)
+import Functorium.Constructors (Source (..), Spec (..), checkConstructor)
 import Functorium.Evidence
 import Functorium.Normal (ReductionGraph, connected, graphEdges, componentIds, graphMeasures, matches)
 import Functorium.Operations (Operation (..), Orientation (..), Side (..), binaryOperations, operationTerm, unitTerm, polarity)
@@ -37,7 +39,8 @@ timedQ label check = do
 checkProvisions :: Q Exp
 checkProvisions = do
   putQ (Samples [])
-  entries <- timedQ "reify method signatures" methodSignatures
+  timedQ "constructor roles and instance evidence" checkConstructors
+  entries <- timedQ "check declarations and reify method signatures" methodSignatures
   let cells = [(t,isCanonical (polarity op) t)
               | op <- binaryOperations, f <- [operationTerm,unitTerm], let t = f op]
   index <- timedQ "validate seeds and index signatures" $ do
@@ -85,6 +88,28 @@ checkProvisions = do
   Just (Samples times) <- getQ
   lift (reverse times)
 
+-- One witness for each available direction, with a matching class and
+-- instance. A wrong kind or an incorrect source must also be rejected.
+checkConstructors :: Q ()
+checkConstructors = do
+  let pos = (V.Positive,''Functor)
+      neg = (V.Negative,''Contravariant)
+      abstract v ws = Spec "IO" ''IO [T.Type] (Abstract v ws)
+      reject (label,spec) = do
+        accepted <- recover (pure False) (checkConstructor spec >> pure True)
+        when accepted (fail ("accepted " ++ label))
+  _ <- checkConstructor (abstract V.Covariant [pos])
+  mapM_ reject
+    [ ("missing evidence",abstract V.Covariant [])
+    , ("duplicate evidence",abstract V.Covariant [pos,pos])
+    , ("extra direction",abstract V.Covariant [pos,neg])
+    , ("wrong class",abstract V.Covariant [(V.Positive,''Contravariant)])
+    , ("missing instance",abstract V.Contravariant [neg])
+    , ("visible instance",Spec "Maybe" ''Maybe [T.Type] (Abstract V.Covariant [pos]))
+    , ("wrong kind",Spec "Maybe" ''Maybe [] Visible)
+    , ("wrong source",Spec "Maybe" ''Maybe [T.Type] Family)
+    ]
+
 -- Inspect the predicates before testing the graph so a rejected witness
 -- cannot mask a missing or mistranslated constraint.
 checkQualified :: [(T.Term,Method)] -> Q ()
@@ -96,8 +121,8 @@ checkQualified entries = do
       full <- qualifiedSignature C.Foldable owner ty
       case full of
         T.Quant q bs [T.Class cls [f],p@(T.Class monoid [m])] body
-          | T.nameText cls == Text.pack (show owner)
-          , Text.isSuffixOf (Text.pack ".Monoid") (T.nameText monoid)
+          | T.nameText cls == Text.pack "Foldable"
+          , T.nameText monoid == Text.pack "Monoid"
           , f /= m, T.kindOf [] full == Right T.Type
           , projected == T.Quant q bs [p] body -> pure ()
         _ -> fail ("expected Foldable t and Monoid m in " ++ show full)
@@ -107,9 +132,9 @@ checkQualified entries = do
   parent <- className C.Representable
   t <- signature C.Representable parent ty
   case t of
-    T.Quant q bs [T.Equal (T.App (T.Var rep) [T.App (T.Var f) []]) (T.App (T.Var bool) [])] body
-      | Text.isSuffixOf (Text.pack ".Rep") (T.nameText rep)
-      , Text.isSuffixOf (Text.pack ".Bool") (T.nameText bool)
+    T.Quant q bs [T.Equal (T.App (T.Con rep) [T.App (T.Var f) []]) (T.App (T.Con bool) [])] body
+      | T.constructorName rep == Text.pack "Rep"
+      , T.constructorName bool == Text.pack "Bool"
       , f `elem` [x | T.Binder x _ <- bs]
       , matches t (T.Quant q bs [] body) == Right False -> pure ()
     _ -> fail ("expected a distinct Rep f ~ Bool qualification in " ++ show t)

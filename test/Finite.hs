@@ -102,6 +102,7 @@ application (a,b,_,f) h args = case h of
     ("b",[]) -> K b
     ("f",[x]) -> f x
     _ -> unsupported
+  Con _ -> unsupported
   Former (Unit Product) -> constant 1
   Former (Unit Sum) -> constant 0
   Former (Tensor Product) -> binary Mul
