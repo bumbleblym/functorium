@@ -4,14 +4,15 @@
 module Functorium.Term
   ( Name, mkName, singletonName, nameText
   , Variance, pattern Invariant, pattern Covariant, pattern Contravariant, pattern Phantom
-  , subsumes, Kind (..), subkind, Binder (..)
+  , subsumes, Kind (..), SubkindRule (..), subkindBy, subkind, Binder (..)
   , Tensor (..), Former (..), formerKind, Head (..)
   , Quantifier (..), FixedPoint (..), Term (..)
-  , KindError (..), kindOf
+  , KindRule (..), KindError (..), inferKind, kindOf
   , unit, tensor, fun, splitUniversal, renderTerm
   ) where
 
 import Control.Monad (foldM)
+import Data.Bifunctor (first)
 import qualified Data.Map.Strict as Map
 import Data.Text (Text)
 import qualified Data.Text as T
@@ -35,13 +36,26 @@ nameText (Name t) = t
 data Kind = Type | Arrow Variance Kind Kind deriving (Eq, Ord, Show)
 data Binder = Binder Name Kind deriving (Eq, Ord, Show)
 
--- | An available constructor must accept every required input and
--- provide at least the required result and mapping capabilities.
+-- Reverse the mapping actions throughout a kind, keeping its shape.
+instance Dual Kind where
+  dual Type = Type
+  dual (Arrow v a b) = Arrow (dual v) (dual a) (dual b)
+
+-- | Steffen, Polarized Higher-Order Subtyping, §4.4, p. 52.
+data SubkindRule = KRefl | KSub deriving (Eq, Ord, Show, Enum, Bounded)
+
+-- | K-Refl compares identical kinds. K-Sub accepts every required input
+-- and provides at least the required result and mapping capabilities.
+subkindBy :: SubkindRule -> Kind -> Kind -> Bool
+subkindBy KRefl a b = a == b
+subkindBy KSub (Arrow v a b) (Arrow w c d) =
+  subkind c a && subkind b d && subsumes v w
+subkindBy KSub _ _ = False
+
+-- | Reflexivity at an arrow follows recursively from K-Sub.
 subkind :: Kind -> Kind -> Bool
-subkind Type Type = True
-subkind (Arrow v a b) (Arrow w c d) =
-  subsumes v w && subkind c a && subkind b d
-subkind _ _ = False
+subkind a@Arrow{} b@Arrow{} = subkindBy KSub a b
+subkind a b = subkindBy KRefl a b
 
 data Tensor = Product | Sum deriving (Eq, Ord, Show, Enum, Bounded)
 
@@ -77,6 +91,16 @@ formerKind (Unit _) = Type
 formerKind (Tensor _) = Arrow Covariant Type (Arrow Covariant Type Type)
 formerKind Fun = Arrow Contravariant Type (Arrow Covariant Type Type)
 
+-- | Steffen, Definition 5.16, pp. 69–70, specialised to our syntax.
+-- The initial kinds of built-in formers are declarations.
+data KindRule
+  = DistinctBinders     -- ^ Local convention for a group of named binders.
+  | KTVar               -- ^ K-TVar. Look up the nearest declaration.
+  | KArrowEA            -- ^ K-Arrow-E-A. Check one argument by subkinding.
+  | KQuant Quantifier   -- ^ K-All for universals, extended to existentials.
+  | KFix FixedPoint     -- ^ Local rule for μ and ν. Check the body at Type.
+  deriving (Eq, Ord, Show)
+
 data KindError
   = DuplicateBinder Name
   | UnboundName Name
@@ -87,36 +111,43 @@ data KindError
 -- | Each quantifier introduces a fresh scope. Local names can shadow
 -- outer names, but must be distinct within a binder group.
 kindOf :: [Binder] -> Term -> Either KindError Kind
-kindOf binders term = do
+kindOf binders = first snd . inferKind binders
+
+-- | Report the rule whose own premise failed. A nested rejection keeps
+-- its original rule, even when encountered while checking an argument.
+inferKind :: [Binder] -> Term -> Either (KindRule, KindError) Kind
+inferKind binders term = do
   scope <- bindings binders
   infer scope term
   where
     bindings = foldM bind Map.empty
     bind scope (Binder n k)
-      | Map.member n scope = Left (DuplicateBinder n)
+      | Map.member n scope = Left (DistinctBinders, DuplicateBinder n)
       | otherwise = Right (Map.insert n k scope)
 
-    infer scope (Quant _ bs body) = do
+    infer scope (Quant q bs body) = do
       local <- bindings bs
-      check (Map.union local scope) body Type
+      check (KQuant q) (Map.union local scope) body Type
       pure Type
-    infer scope (Fix _ n body) = do
-      check (Map.insert n Type scope) body Type
+    infer scope (Fix fp n body) = do
+      check (KFix fp) (Map.insert n Type scope) body Type
       pure Type
     infer scope app@(App h args) = do
       k <- case h of
         Former f -> Right (formerKind f)
-        Var n -> maybe (Left (UnboundName n)) Right (Map.lookup n scope)
+        Var n -> maybe (Left (KTVar, UnboundName n)) Right (Map.lookup n scope)
       foldM apply k args
       where
-        apply Type _ = Left (TooManyArguments app)
-        apply (Arrow _ expected result) arg = check scope arg expected >> pure result
+        apply Type _ = Left (KArrowEA, TooManyArguments app)
+        apply (Arrow _ expected result) arg = do
+          check KArrowEA scope arg expected
+          pure result
 
-    check scope t expected = do
+    check rule scope t expected = do
       actual <- infer scope t
       if subkind actual expected
         then Right ()
-        else Left (KindMismatch t expected actual)
+        else Left (rule, KindMismatch t expected actual)
 
 unit :: Tensor -> Term
 unit t = App (Former (Unit t)) []

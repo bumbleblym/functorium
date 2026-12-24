@@ -29,6 +29,22 @@ equivariant label f = forM_ universe $ \x ->
   unless (f (dual x) == dual (f x)) $
     fail (label ++ " does not commute with dual at " ++ show x)
 
+-- Reversing both arguments preserves the judgment, including rejection.
+underDual :: (Dual a, Show a) => String -> [a] -> (a -> a -> Bool) -> IO ()
+underDual label xs relation = forM_ xs $ \a -> forM_ xs $ \b ->
+  unless (relation a b == relation (dual a) (dual b)) $
+    fail (label ++ " changed under dual at " ++ show (a,b))
+
+-- All kinds of arrow depth at most two, including higher-order input
+-- and result kinds with independent actions. Check the action itself
+-- against the expected child pairs before comparing the judgments.
+kindPairs :: Int -> [(T.Kind,T.Kind)]
+kindPairs 0 = [(T.Type,T.Type)]
+kindPairs n = (T.Type,T.Type) :
+  [(T.Arrow v a b,T.Arrow (dual v) da db)
+  | v <- universe, (a,da) <- children, (b,db) <- children]
+  where children = kindPairs (n-1)
+
 checkDuality :: IO ()
 checkDuality = do
   involution universe [(Product,Sum)]
@@ -44,9 +60,13 @@ checkDuality = do
     forM_ universe $ \p ->
       unless (V.index (dual v) p == V.index v (dual p)) $
         fail ("variance dual changed a capability at " ++ show (v,p))
-    forM_ universe $ \w ->
-      unless (V.subsumes v w == V.subsumes (dual v) (dual w)) $
-        fail ("subsumes changed under dual at " ++ show (v,w))
+  underDual "subsumes" universe V.subsumes
+  let expectedKinds = kindPairs 2
+      kinds = map fst expectedKinds
+  involution kinds [(k,d) | (k,d) <- expectedKinds, k <= d]
+  underDual "subkind" kinds T.subkind
+  forM_ universe $ \rule ->
+    underDual (show rule) kinds (T.subkindBy rule)
   equivariant "toVariance" toVariance
   equivariant "toOrientation" toOrientation
   equivariant "toDirection" toDirection

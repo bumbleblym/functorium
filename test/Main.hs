@@ -11,17 +11,16 @@ import Data.List.NonEmpty (NonEmpty (..))
 import qualified Data.Map.Strict as Map
 import qualified Duality
 import qualified Finite
+import qualified Kinds
 import qualified Reduction
 import Functorium hiding (Contravariant, left, right)
 import qualified Data.Set as Set
-import Functorium.Dual (dual)
 import Functorium.Evidence (Provision (..), providers, provisions)
 import qualified Functorium.Model as M
 import Functorium.Normal
 import Functorium.Operations
 import Functorium.Term hiding (Invariant, Contravariant)
 import qualified Functorium.Term as T
-import qualified Functorium.Variance as V
 import qualified Functorium.Edges as E
 import qualified Functorium.Guide as Guide
 import qualified Functorium.Interactions as I
@@ -32,50 +31,6 @@ import Data.Void (absurd)
 
 check :: String -> Bool -> IO ()
 check label ok = unless ok (fail label)
-
-checkVariance :: IO ()
-checkVariance = do
-  let vs = [minBound .. maxBound] :: [T.Variance]
-      -- Reversing the order turns greatest lower bounds into least upper bounds.
-      meets above x y = [m | m <- lower, all (above m) lower]
-        where lower = [z | z <- vs, above x z, above y z]
-      meet = meets subsumes
-      join = meets (flip subsumes)
-  check "each pattern supplies exactly its declared directions" $
-    [(v,[p | p <- [Positive,Negative], V.index v p]) | v <- vs] ==
-      [(T.Invariant,[]),(T.Covariant,[Positive]),(T.Contravariant,[Negative]),(T.Phantom,[Positive,Negative])]
-  check "index retrieves either entry of a tabulated function" $
-    and [V.index (V.tabulate f) p == f p | f <- [id,dual], p <- [Positive,Negative]]
-  check "variance subsumption is reflexive" $ all (\x -> subsumes x x) vs
-  check "variance subsumption is antisymmetric" $
-    and [x == y | x <- vs, y <- vs, subsumes x y, subsumes y x]
-  check "variance subsumption is transitive" $
-    and [subsumes x z | x <- vs, y <- vs, z <- vs, subsumes x y, subsumes y z]
-  check "every pair of variances has a unique meet and join" $
-    and [length (boundOf x y) == 1 | x <- vs, y <- vs, boundOf <- [meet,join]]
-  check "covariance and contravariance meet at invariant and join at phantom" $
-    meet T.Covariant T.Contravariant == [T.Invariant] &&
-    join T.Covariant T.Contravariant == [T.Phantom]
-
-checkSubkind :: IO ()
-checkSubkind = do
-  let unary v = T.Arrow v Type Type
-      co = unary T.Covariant
-      takes k = T.Arrow T.Covariant k Type
-      returns k = T.Arrow T.Covariant Type k
-      vs = [minBound .. maxBound]
-  check "units are types and tensors are covariant in both arguments" $
-    and [formerKind (Unit t) == Type && formerKind (Tensor t) == returns co
-        | t <- [Product,Sum]]
-  check "functions are contravariant in the input and covariant in the result" $
-    formerKind Fun == T.Arrow T.Contravariant Type co
-  check "Type and constructors are incomparable" $
-    subkind Type Type && not (subkind co Type || subkind Type co)
-  check "subkinding reverses the domain and preserves the result and variance" $
-    and [subkind (unary v) (unary w) == subsumes v w &&
-         subkind (takes (unary v)) (takes (unary w)) == subsumes w v &&
-         subkind (returns (unary v)) (returns (unary w)) == subsumes v w
-        | v <- vs, w <- vs]
 
 checkBinders :: IO ()
 checkBinders = forM_ binaryOperations $ \op -> do
@@ -104,52 +59,16 @@ bTerm = App (var 'b') []
 fTerm :: Term -> Term
 fTerm x = App (var 'f') [x]
 
-checkKindOf :: IO ()
-checkKindOf = do
-  let a = singletonName 'a'
-      f = singletonName 'f'
-      one = unit Product
-      unary v = T.Arrow v Type Type
-      co = unary T.Covariant
-      partial = App (Former Fun) [one]
-      extra = App (Former Fun) [one,one,one]
-      accepts v = kindOf [Binder f (T.Arrow T.Covariant (unary v) Type)] . fTerm
-  check "a binder supplies the kind of a bare name" $
-    kindOf [Binder f co] (App (Var f) []) == Right co
-  check "one scope cannot bind the same name twice" $
-    kindOf [Binder a Type, Binder a co] aTerm == Left (DuplicateBinder a)
-  check "a nested argument must be in scope" $
-    kindOf [Binder f co] (fTerm aTerm) == Left (UnboundName a)
-  check "each argument consumes one kind arrow" $
-    kindOf [] (App (Former Fun) []) == Right (formerKind Fun) &&
-    kindOf [] partial == Right co &&
-    kindOf [] (fun one one) == Right Type &&
-    kindOf [] extra == Left (TooManyArguments extra)
-  check "an unapplied constructor cannot stand for a type" $
-    kindOf [] (fun one partial) == Left (KindMismatch partial Type co)
-  check "a covariant partial application supports invariant but not contravariant mapping" $
-    accepts T.Invariant partial == Right Type &&
-    accepts T.Contravariant partial == Left (KindMismatch partial (unary T.Contravariant) co)
-
 checkBindingSyntax :: IO ()
 checkBindingSyntax = do
   let boundName = singletonName 'a'
       a = Binder boundName Type
-      other = Binder boundName (T.Arrow T.Covariant Type Type)
-      partial = App (Former Fun) [unit Product]
-      badBody = Left (KindMismatch partial Type (T.Arrow T.Covariant Type Type))
-      scope tag close = do
-        check "each binder introduces its own Type slot and requires a Type body" $
-          kindOf [other] (close aTerm) == Right Type &&
-          kindOf [] (close partial) == badBody &&
-          kindOf [] (close bTerm) == Left (UnboundName (singletonName 'b'))
+      scope tag close =
         check "binder scope extends right and groups in an application or arrow input" $
           renderTerm (fun (close aTerm) (close aTerm)) == "(" <> tag <> ") -> " <> tag &&
           renderTerm (fTerm (close aTerm)) == "f (" <> tag <> ")"
-  forM_ [(Universal,"forall a. a"),(Existential,"exists a. a")] $ \(q,tag) -> do
+  forM_ [(Universal,"forall a. a"),(Existential,"exists a. a")] $ \(q,tag) ->
     scope tag (Quant q [a])
-    check "a quantifier group cannot duplicate a name" $
-      kindOf [] (Quant q [a,a] aTerm) == Left (DuplicateBinder boundName)
   forM_ [(Least,"μ a. a"),(Greatest,"ν a. a")] $ \(fp,tag) ->
     scope tag (Fix fp boundName)
   let hidden = Quant Existential [a] aTerm
@@ -172,18 +91,8 @@ checkQuantifiers = do
     renderTerm identity == "forall a. a -> a" &&
     renderTerm (fun identity identity) == "(forall a. a -> a) -> forall a. a -> a" &&
     renderTerm (fTerm (q [a,b] (fun aTerm bTerm))) == "f (forall a b. a -> b)"
-  check "nested binders inherit and can shadow an outer scope locally" $
-    kindOf [] (q [f] (q [a] (fTerm aTerm))) == Right Type &&
-    kindOf [] (q [Binder (singletonName 'a') (unary T.Covariant)]
-      (fun identity (App (var 'a') [unit Product]))) == Right Type
-  check "a binder cannot escape its body or occur twice in one group" $
-    kindOf [] (fun identity aTerm) == Left (UnboundName (singletonName 'a')) &&
-    kindOf [] (q [a,a] aTerm) == Left (DuplicateBinder (singletonName 'a'))
   check "opening one quantifier leaves inner scopes intact" $
     splitUniversal (q [b] identity) == ([b],identity) && splitUniversal aTerm == ([],aTerm)
-  check "a quantified body must have kind Type" $
-    let bare = App (var 'f') []
-    in kindOf [] (q [f] bare) == Left (KindMismatch bare Type (unary T.Covariant))
   -- De Bruijn §§4–5. Bound references use positions, free names survive.
   check "alpha-conversion covers applied heads and references to outer binders" $
     same (q [f] (q [a] (fTerm aTerm))) (q [g] (q [b] (App (var 'g') [bTerm]))) &&
@@ -587,10 +496,8 @@ checkStructuralLaws = do
 main :: IO ()
 main = do
   Duality.checkDuality
-  checkVariance
-  checkSubkind
+  Kinds.checkKinds
   checkBinders
-  checkKindOf
   checkBindingSyntax
   Reduction.checkSteps
   checkYoneda

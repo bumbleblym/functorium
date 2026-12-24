@@ -74,6 +74,24 @@ Compare guide providers with the compiled witnesses, check exported links
 against the catalogue and open the corresponding signature in the browser.
 Avoid copying the same list of expected names into every layer.
 
+## Test a kind judgment
+
+Use the [named steps and their assumptions](ARCHITECTURE.md#kinds-and-variance).
+[Kind examples](test/Kinds.hs) exercise `KRefl` and `KSub` separately.
+For `KSub`, vary the input, result and mapping action independently.
+For each `KindRule`, pair an inferred kind with a rejection that identifies
+both the rule and the exact diagnostic. An unbound argument fails `KTVar`
+even inside an application. A bound argument of the wrong kind fails
+`KArrowEA`. Run both quantifiers and both fixed points.
+
+Check the complete variance order against independent rows. Then check
+[duality](test/Duality.hs) on every variance pair and every pair of kinds
+through arrow depth two. That bound exercises nested inputs and results
+together. Compare each judgment before and after dualising both operands.
+
+Run these checks alone with
+`ghc -isrc -itest -e 'Kinds.checkKinds >> Duality.checkDuality' test/Kinds.hs test/Duality.hs`.
+
 ## Test a reduction
 
 Test the published laws independently of catalogue usage. Require a

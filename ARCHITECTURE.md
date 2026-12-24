@@ -67,27 +67,54 @@ extension distinct from a class that supplies a unit. Scope compiled
 examples to one signature using the canonical operation name or the
 unit construction key selected by the guide.
 
+### Kinds and variance
+
 A term applies a head to ordered arguments, quantifies over a body or
-forms a least or greatest fixed point.
-Binders assign kinds to distinct, nonempty names in each scope. A variable
-refers to the nearest enclosing binder of its name or is free if none exists.
-Each argument consumes one kind arrow. Partial applications can serve as
-constructors. Quantified bodies, fixed-point bodies and complete signatures
-must have kind `Type`. A fixed point binds one variable of kind `Type`.
+forms a least or greatest fixed point. A name is free when no enclosing
+binder declares it.
 
 [Polarity](src/Functorium/Variance.hs) chooses one direction, `Positive` or
 `Negative`, for an operation or reduction. Each kind arrow records a
 `Variance` (`VarianceF Bool`). `index` asks whether a direction is available
-and `tabulate` builds both entries from one function. The four patterns
-`Invariant`, `Covariant`, `Contravariant` and `Phantom` offer neither
-one-way action, the positive action, the negative action or both.
-`toVariance` selects exactly one action. Keep the variance name in the
-catalogue so internal direction names stay independent of the chart.
+and `tabulate` builds both entries from one function. `toVariance` selects
+exactly one action. The catalogue keeps the variance names. When
+indexing a method, check each direction against the declaring class and
+its superclasses. A class that supplies both actions yields `Phantom`.
 
-`subsumes available required` checks inclusion of the required actions.
-Either direction suffices for invariant mapping when given both maps.
-Subkinding requires the promised actions and result. It reverses the
-comparison for inputs so the constructor accepts every required argument.
+[Steffen](REFERENCES.md#polarized-higher-order-subtyping) calls the four
+values polarities. His order places the stronger guarantee below the weaker
+one. `subsumes available required` means `available ≤ required`. Every
+required one-way action must be available. An invariant argument supplies
+both maps to the constructor, so it requires no one-way action.
+
+| Variance | Steffen §4.4 | Positive action | Negative action |
+| --- | --- | --- | --- |
+| `Invariant` | ± | No | No |
+| `Covariant` | + | Yes | No |
+| `Contravariant` | − | No | Yes |
+| `Phantom` | ◦ | Yes | Yes |
+
+[Kind inference](src/Functorium/Term.hs) trusts binder declarations and
+the kinds of built-in formers. It checks their use. Each application
+consumes one arrow, so a partial application can itself be a constructor.
+A complete signature must have kind `Type`. `inferKind` identifies the
+first failing rule and preserves errors from inner judgments. `kindOf`
+returns the same result with just the diagnostic.
+
+| Step | Checked premise and result | Basis |
+| --- | --- | --- |
+| `KRefl` | Equal kinds compare. | §4.4, K-Refl |
+| `KSub` | Compare arrow inputs in reverse, results and mapping capabilities forward. | §4.4, K-Sub |
+| `DistinctBinders` | Names in one group are distinct. A nested group may shadow outer names. | Functorium’s named scopes |
+| `KTVar` | Use the nearest declaration. A free name fails kind inference. | Def. 5.16, K-TVar |
+| `KArrowEA` | The head must have an arrow kind. The argument’s inferred kind must be a subkind of its input. Return its result kind. | Def. 5.16, K-Arrow-E-A |
+| `KQuant q` | Check the body at `Type` under the group of binders. Return `Type`. | Def. 5.16, K-All for unbounded universals. Functorium extends this check to existentials. |
+| `KFix fp` | Bind one recursive variable at `Type` and check the body at `Type`. Return `Type`. | Functorium’s rule for μ and ν. The reducer checks positivity separately. |
+
+`subkind` uses `KSub` for two arrows, deriving reflexivity recursively.
+It uses `KRefl` at the leaves. Comparable kinds share a shape. The built-in
+function former has a negative input and positive result. Applying it twice
+implements K-Arrow using the same argument check as other constructors.
 
 ### Signature reduction
 
@@ -439,9 +466,11 @@ Maps that preserve the action satisfy `f (dual x) = dual (f x)`.
 
 Arrow reversal exchanges the polarities and swaps the entries of
 `VarianceF`. Both `index` and `toVariance` respect that exchange.
-Invariant and phantom are fixed. Reversing both sides of `subsumes`
-preserves its answer. Quantifiers exchange universal with
-existential. Fixed points exchange least with greatest.
+Invariant and phantom are fixed. Dualising a kind swaps the actions
+on every arrow and preserves the input and result positions. Applying
+`dual` to both operands preserves `subsumes` and `subkind`.
+Quantifiers exchange universal with existential. Fixed points exchange
+least with greatest.
 
 Dualise the coordinate of a paired judgment, as in `Yoneda (dual v)` or
 `TensorUnit (dual t)`. There is no `Dual Rule` instance. The absence of a

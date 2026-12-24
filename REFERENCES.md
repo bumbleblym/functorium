@@ -176,12 +176,14 @@ Mark P. Jones (1995)
 On pp. 6–7, Jones explains why `f` in `Functor f` has kind `* → *` and `f a`
 has kind `*`.
 
-### [Polarized Higher-Order Subtyping](https://martinsteffen.github.io/assets/download/theses/diss/diss.pdf#page=80)
+### [Polarized Higher-Order Subtyping](https://martinsteffen.github.io/assets/download/theses/diss/diss.pdf#page=60)
 
-Martin Steffen (1998)
+Martin Steffen ([1998](https://martinsteffen.github.io/publications/), PhD thesis)
 
-Fix the shape of a kind and vary the polarities on its arrows. Lemma 5.12
-shows that the resulting kinds form a lattice.
+- [§4.4, pp. 51–53](https://martinsteffen.github.io/assets/download/theses/diss/diss.pdf#page=59) orders the four polarities and gives K-Refl and K-Sub.
+- [§5.3, Table 5.1, p. 63](https://martinsteffen.github.io/assets/download/theses/diss/diss.pdf#page=71) gives negation on polarities.
+- [§5.4, Lemmas 5.10 and 5.12, p. 68](https://martinsteffen.github.io/assets/download/theses/diss/diss.pdf#page=76) relate comparable kinds to their erased shape and give the lattice for each shape.
+- [§5.4, Definition 5.16, pp. 69–70](https://martinsteffen.github.io/assets/download/theses/diss/diss.pdf#page=78) gives algorithmic kinding. See K-TVar, K-Arrow-E-A, K-Arrow and K-All for [the fragment used here](ARCHITECTURE.md#kinds-and-variance).
 
 ### [Polarized Subtyping for Sized Types](https://doi.org/10.1007/11753728_39)
 
