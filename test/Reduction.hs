@@ -92,7 +92,8 @@ examples rule = case rule of
   QuantifierMovement ->
     let move t = (fun t (allX x), allX (fun t x))
     in Canonical (move a) (move x)
-  -- Fig. 4b, rows 1–2 and 4–5. Check both tensors with multiplicity.
+  -- Bruce, Di Cosmo & Longo, Theorem 2.6, axioms 5, 7, 2 and 1 for
+  -- products and terminal domains. Sums use Pistone & Tranchini, Fig. 4b, rows 4–5.
   TensorUnit t ->
     let withUnit u = (tensor t a (unit u), a)
     in Canonical (withUnit t) (withUnit (dual t))
@@ -105,10 +106,11 @@ examples rule = case rule of
   Commutativity t ->
     let swap u = (tensor t a b, tensor t b u)
     in Canonical (swap a) (swap b)
-  -- Fig. 4b, row 3. Both laws require a product.
+  -- Bruce, Di Cosmo & Longo, axiom 3.
   Currying ->
     let curryInputs op = (fun (op a b) c, fun a (fun b c))
     in Canonical (curryInputs pair) (curryInputs fun)
+  -- Pistone & Tranchini, Fig. 4b, row 3.
   UniversalProduct ->
     let distribute op = (allX (op fx (g x)), op (allX fx) (allX (g x)))
     in Canonical (distribute pair) (distribute choice)

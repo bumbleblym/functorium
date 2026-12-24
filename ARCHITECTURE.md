@@ -206,22 +206,27 @@ contravariance with an empty family. Keep both labels in `oneStep`.
 #### Structural theory
 
 [Structure](src/Functorium/Normal/Structure.hs) builds a sorted product of
-arrows with atomic results on entry and after substitution. The table
-follows [Figure 4](https://arxiv.org/pdf/1907.03481#page=6). Each row
-names the law separately from the helpers that implement it.
+arrows with atomic results on entry and after substitution. The seven
+numbered axioms follow [Bruce, Di Cosmo & Longo (1992), Theorem 2.6](REFERENCES.md#provable-isomorphisms-of-types).
+[Pistone & Tranchini, Figure 4b](https://arxiv.org/pdf/1907.03481#page=6)
+also lists five of them. Each shared law has one implementation.
 
 | Law | Operation and boundary | Basis |
 | --- | --- | --- |
 | `ArgumentExchange` | Collect arrow inputs in a sorted product. | Fig. 4a, row 1 |
 | `QuantifierExchange` | Exchange adjacent universal binders with their kinds. | Fig. 4a, row 2 |
 | `VacuousQuantification`, `QuantifierMovement` | Drop unused slots. Weaken inputs before moving them under a result binder. | Fig. 4a, row 3, §4.1, Lemma 4.1 |
-| `TensorUnit Product`, `TerminalDomain` | Remove `()` as a product factor or arrow domain. | Fig. 4b, row 1 |
-| `Associativity Product`, `Commutativity Product` | Flatten and sort factors. | Fig. 4b, row 2 |
-| `Currying`, `UniversalProduct` | Flatten curried inputs. Quantify each product factor independently. | Fig. 4b, row 3 |
+| `Commutativity Product` | Sort product factors. | Axiom 1, also Fig. 4b, row 2 |
+| `Associativity Product` | Flatten nested products. | Axiom 2, also Fig. 4b, row 2 |
+| `Currying` | Collect curried inputs in one product. | Axiom 3, also Fig. 4b, row 3 |
+| `SplitProductResult` | Split a map into a product into its components. | Axiom 4 |
+| `TensorUnit Product` | Remove `()` as a product factor. | Axiom 5, also Fig. 4b, row 1 |
+| `TerminalResult` | A map to `()` is unique. | Axiom 6 |
+| `TerminalDomain` | Remove `()` as an arrow domain. | Axiom 7, also Fig. 4b, row 1 |
+| `UniversalProduct` | Quantify each product factor independently. | Fig. 4b, row 3 |
 | `TensorUnit Sum`, `ProductAnnihilation`, `EmptyDomain` | Drop `Void` summands, collapse products containing `Void` and reduce `Void → a` to `()`. | Fig. 4b, row 4 |
 | `Associativity Sum`, `Commutativity Sum` | Flatten and sort summands with multiplicity. | Fig. 4b, row 5 |
 | `Distributivity`, `SplitSumDomain` | Distribute products over sums within an input. Split a map out of a sum into a product of maps. | Fig. 4b, row 6 |
-| `SplitProductResult`, `TerminalResult` | Split a map into a product into its components. A map to `()` is unique. | [Bruce, Di Cosmo & Longo, Theorem 2.6](REFERENCES.md#provable-isomorphisms-of-types), axioms 4 and 6 |
 
 #### Functorium rules
 
@@ -229,8 +234,8 @@ Both steps compose isomorphisms under the assumptions above.
 
 **`Absorption`** removes a map determined by a map into `Void`. Curry
 the extra inputs, apply `SplitProductResult` backwards and use
-`ProductAnnihilation` (Fig. 4b, rows 3–4 and Bruce, Di Cosmo & Longo,
-Theorem 2.6, axiom 4).
+`ProductAnnihilation` (Bruce, Di Cosmo & Longo, axioms 3–4, then
+Pistone & Tranchini, Fig. 4b, row 4).
 
 ```text
 (u → Void) × ((u × v) → a)

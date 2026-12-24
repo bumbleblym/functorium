@@ -98,11 +98,14 @@ key.
 
 ### [Provable isomorphisms of types](https://doi.org/10.1017/S0960129500001444)
 
-Kim B. Bruce, Roberto Di Cosmo & Giuseppe Longo (1992)
+Kim B. Bruce, Roberto Di Cosmo & Giuseppe Longo (June 1992)
 
 The [proof of Theorem 2.6](https://www.di.ens.fr/users/longo/files/Provable_isomorphisms_of_types.pdf#page=6)
-gives inverse maps for currying (axiom 3), splitting product results
-(4) and removing the terminal object from products and arrows (5–7).
+gives inverse maps for product commutativity (1), product associativity
+(2), currying (3), splitting product results (4), the product unit (5),
+terminal results (6) and terminal domains (7). The [structural laws](ARCHITECTURE.md#structural-theory)
+use this numbering. Pistone & Tranchini also list axioms 1–3, 5 and 7
+in CSL Figure 10 (extended Figure 4b).
 
 ### [Isomorphisms of Types: from λ-calculus to information retrieval and language design](https://doi.org/10.1007/978-1-4612-2572-0)
 

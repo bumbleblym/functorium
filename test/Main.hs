@@ -439,7 +439,8 @@ checkUniversalProducts = do
     not (same (q (choice (fTerm aTerm) bTerm)) (choice (q (fTerm aTerm)) (q bTerm))) &&
     not (same (q (fTerm (pair aTerm bTerm))) (pair (q (fTerm aTerm)) (q (fTerm bTerm)))) &&
     not (same (q (fTerm aTerm)) (fTerm (q aTerm)))
-  -- Absorption under aligned universal binders (Fig. 4a–b and axiom 4).
+  -- Absorption under aligned universal binders (Bruce, Di Cosmo & Longo,
+  -- axioms 3–4, and Pistone & Tranchini, Fig. 4a–b).
   check "absurdity matches quantified inputs after removing unused binders" $
     let negative = fun (fTerm aTerm) (unit Sum)
         result = fun (fTerm aTerm) bTerm
@@ -524,14 +525,15 @@ checkStructuralLaws = do
     factorise (fun a (fTerm b)) == Normal [Power (factorise a) (AApp (var 'f') [factorise b])] &&
     factorise zero == Normal [Power (Normal []) (ASum [])] &&
     factorise (fun a zero) == Normal [Power (factorise a) (ASum [])]
+  -- Axioms 1, 2 and 5 for products. Fig. 4b, rows 4–5 for sums and annihilation.
   check "products and sums retain multiplicities and eliminate their units" $
     factorise (pair b (pair a a)) == Normal [Power (Normal []) (AApp (var v) []) | v <- ['a','a','b']] &&
     factorise (choice b (choice a a)) == Normal [Power (Normal []) (ASum (map factorise [a,a,b]))] &&
     and [same (pair x one) x && same (choice x zero) x && same (pair x zero) zero | x <- terms]
-  -- Fig. 4b and axioms 5–7. The initial domain requires a branch.
+  -- Axioms 6–7 for terminal arrows. Fig. 4b, row 4 for the initial domain.
   check "terminal and initial arrows" $
     and [same (fun one x) x && same (fun x one) one && matches (fun zero x) one | x <- terms]
-  -- Fig. 4a–b and axiom 3.
+  -- Axiom 3 for currying and Fig. 4a for argument exchange.
   triples "currying and argument permutation" $ \x y z ->
     same (fun (pair x y) z) (fun y (fun x z))
   -- Axiom 4 splits product results.

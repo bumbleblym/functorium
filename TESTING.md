@@ -93,6 +93,8 @@ observable. A subsequent reduction can hide a mistake.
 Give each step one name across the [vocabulary](src/Functorium/Normal/Rule.hs),
 [theory](ARCHITECTURE.md#single-step-theory) and examples. Cite the specific
 equation, figure or theorem using the [edition correspondence](REFERENCES.md#the-yoneda-reduction-of-polymorphic-types).
+When a later paper restates a law, cite the earlier source for the law
+and cross-reference the later presentation. Count the law once.
 For a composition, give the constituent laws and their directions. Record
 narrower implementation limits separately from the premises of the law.
 Where a step enables a catalogue match, test the step directly and check the

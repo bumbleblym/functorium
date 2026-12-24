@@ -73,27 +73,27 @@ universal ks p = close target least
     close Here t = t
     close (Push k more) t = close more (atom (AQuant Universal k t))
 
--- Fig. 4a (argument exchange and quantifier movement), Fig. 4b (currying).
+-- Axiom 3 (currying), Fig. 4a (argument exchange and quantifier movement).
 -- Inputs come from outside the result binder, so weaken before crossing.
 addInputs :: Normal n -> Power n -> Normal n
 addInputs u (Power (Normal []) (AQuant Universal k (Normal [p]))) =
   quantify Universal k (addInputs (weaken u) p)
 addInputs (Normal xs) (Power (Normal ys) a) = Normal [Power (productOf (xs ++ ys)) a]
 
--- Fig. 4b and axioms 4, 6–7 (product results and terminal object).
+-- Axioms 4, 6–7 (product results and terminal object).
 -- Retain the whole representing object until a case split is chosen.
 arrow :: Normal n -> Normal n -> Normal n
 arrow (Normal []) y = y
 arrow x (Normal ys) = products (map (addInputs x) ys)
 
--- Fig. 4b. Product exchange and associativity permit a sorted list of factors.
+-- Axioms 1, 2 and 5. Flatten and sort product factors. The empty list is ().
 productOf :: [Power n] -> Normal n
 productOf = Normal . sort . absorb
 
 products :: [Normal n] -> Normal n
 products ns = productOf [p | Normal ps <- ns, p <- ps]
 
--- Curry extra inputs, then use axiom 4 backwards and Fig. 4b, row 4:
+-- Apply axiom 3, then axiom 4 backwards and Fig. 4b, row 4.
 -- (u → Void) × (u → a) ≅ u → (Void × a) ≅ u → Void.
 -- Keep all other multiplicities.
 absorb :: [Power n] -> [Power n]
@@ -123,7 +123,8 @@ sumOf :: [Normal n] -> Normal n
 sumOf [x] = x
 sumOf xs = atom (ASum (sort xs))
 
--- | Fig. 4b. Flatten a family under its tensor, including its unit.
+-- | Flatten a family under its tensor, including its unit.
+-- Products use axioms 1, 2 and 5. Sums use Fig. 4b, rows 4–5.
 combine :: Tensor -> [Normal n] -> Normal n
 combine Product = products
 combine Sum = sumOf . concatMap summands
