@@ -154,15 +154,14 @@ checkScopes = do
 
   let small = nested FZ :: Normal ('S 'Z)
       large = nested (FS (FS FZ)) :: Normal ('S ('S ('S 'Z)))
-  unless (strengthen 0 (weaken small) == Just small &&
-          strengthen 1 large == Just (weaken small) &&
-          strengthen 2 large == Nothing &&
-          strengthen (-1) large == Nothing && strengthen 3 large == Nothing) $
+  unless (strengthenAt FZ (weaken small) == Just small &&
+          strengthenAt (FS FZ) large == Just (weaken small) &&
+          strengthenAt (FS (FS FZ)) large == Nothing) $
     fail "Strengthening must delete exactly one unused in-scope slot"
 
   let applied = atom (ALocal (FS FZ) [ref FZ]) :: Normal ('S ('S 'Z))
       argument = factorise (tensor Sum (var 'a') (var 'b'))
-  unless (strengthen 0 applied == Nothing && strengthen 1 applied == Nothing &&
+  unless (strengthenAt FZ applied == Nothing && strengthenAt (FS FZ) applied == Nothing &&
           substitute (FS FZ) (weaken argument) applied == Nothing &&
           substitute FZ (weaken argument) applied == Just (atom (ALocal FZ [weaken argument]))) $
     fail "Applied heads are references but cannot be replaced by a Type argument"
@@ -174,7 +173,7 @@ checkScopes = do
   forM_ [minBound .. maxBound] $ \rule -> do
     let Examples inputs _ = examples rule
     forM_ inputs $ \(t,_) -> forM_ (reductions t) $ \(n,_) ->
-      unless (rename id n == n && strengthen 0 (weaken n) == Just n) $
+      unless (rename id n == n && strengthenAt FZ (weaken n) == Just n) $
         fail ("Reindexing changed a reachable form of " ++ show (renderTerm t))
 
 checkSteps :: IO ()

@@ -5,7 +5,7 @@
 module Functorium.Normal.Structure
   ( Normal (..), Power (..), Atom (..), Closed, factorise
   , one, atom, local, productOf, sumOf, summands, arrow, function, quantify
-  , rename, weaken, strengthen, strengthenAt, substitute
+  , rename, weaken, strengthenAt, substitute
   ) where
 
 import Data.Functor.Identity (Identity (..))
@@ -158,12 +158,8 @@ rename f = runIdentity . reindex (Identity . f)
 weaken :: Normal n -> Normal ('S n)
 weaken = rename FS
 
--- | Delete an unused slot, counting from zero at the nearest binder.
--- Fail for a missing slot or any reference to it, including applied heads.
-strengthen :: KnownDepth n => Int -> Normal ('S n) -> Maybe (Normal n)
-strengthen i t = slotAt i >>= (`strengthenAt` t)
-
--- | Strengthen at a slot already known to be in scope.
+-- | Delete an unused slot, closing the gap in surviving indices. Fail
+-- on any reference to that slot, including an applied constructor head.
 strengthenAt :: Fin ('S n) -> Normal ('S n) -> Maybe (Normal n)
 strengthenAt i = reindex (remove i)
 

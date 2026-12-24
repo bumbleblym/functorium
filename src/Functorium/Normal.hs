@@ -4,9 +4,9 @@
 -- ARCHITECTURE.md. Tests exercise the implementation. Soundness relies
 -- on the stated assumptions, including the laws of declared mappings.
 module Functorium.Normal
-  ( Nat (..), Fin (..), index, KnownDepth
+  ( Nat (..), Fin (..), index
   , Normal (..), Power (..), Atom (..), Closed
-  , rename, weaken, strengthen, strengthenAt, substitute
+  , rename, weaken, strengthenAt, substitute
   , Rule (..), factorise, oneStep
   , normalise, matches, reductions
   ) where

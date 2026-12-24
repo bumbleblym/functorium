@@ -63,10 +63,11 @@ comparison for inputs so the constructor accepts every required argument.
 permitted change as a pair of its rule and its immediate result.
 Keep the original term for display and for reversing the outer arrow.
 
-The reduction implementation is tested. It has no formal correctness
-proof. The model assumptions below are stated premises. The executable
-counterexamples illustrate what can fail outside the model. They do
-not verify those assumptions for Haskell programs or instances.
+Every reduction step has [implementation tests](test/Reduction.hs) for
+both admitted and rejected cases. No step has a formal proof of its
+implementation. The references justify the mathematical laws under the
+stated assumptions. Executable counterexamples illustrate the limits of
+those assumptions without verifying them for Haskell programs or instances.
 
 #### Scope depth
 
@@ -79,11 +80,10 @@ keep every local reference in scope. `Closed` abbreviates `Normal 'Z`,
 which may still contain named free heads. Kind checking remains separate.
 
 Use the result of removing a binder as evidence of independence.
-`strengthen i` checks a zero-based position and returns the term one scope
-shallower if that slot is unused. A missing or referenced slot fails.
-`strengthenAt` takes an existing finite index. In particular, a direct
-representing object already lives outside the eliminated scope before
-substitution begins.
+`strengthenAt` takes a finite index in the current scope. It returns the
+term one scope shallower when the slot is unused and fails on any reference
+to that slot. A direct representing object therefore lives outside the
+eliminated scope before substitution begins.
 
 Renaming, weakening, strengthening and substitution share `walk`. At a
 binder, `liftAction` preserves the new local variable and weakens outer
@@ -122,7 +122,7 @@ The figure and equation numbers here and below refer to the
 | `absorb` | Given `u → Void`, an arrow from `(u,v)` is uniquely determined. Compare inputs in a common scope. Repeated negative factors collapse in products. | Fig. 4b, by currying and uniqueness of maps out of the empty type |
 | `arrow`, `addInputs` | Collect curried arguments and split product results. Shift inputs when lifting a result quantifier to avoid capture. | Fig. 4a–b and [Bruce, Di Cosmo & Longo §2](REFERENCES.md#provable-isomorphisms-of-types) |
 | `quantify`, `bind`, `universal` | Distribute a universal over products. Drop unused binders per factor and exchange adjacent binders with their kinds. Select the least body among equal-kind permutations. | Fig. 4a–b |
-| `rename`, `strengthen`, `substitute` | Preserve local binding under each quantifier. Removing a slot closes the gap for all surviving references. | [Capture-avoiding substitution](REFERENCES.md#type-structure-and-binding) and §2, eqs. (1)–(3) |
+| `rename`, `strengthenAt`, `substitute` | Preserve local binding under each quantifier. Removing a slot closes the gap for all surviving references. | [Capture-avoiding substitution](REFERENCES.md#type-structure-and-binding) and §2, eqs. (1)–(3) |
 
 #### Single-step theory
 

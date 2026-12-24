@@ -44,9 +44,10 @@ premises. Keep executable counterexamples separate from syntactic rejections.
 They demonstrate the consequences of `seq` and an unlawful mapping without
 establishing parametricity or lawfulness for any class of programs.
 
-For changes to [scope handling](ARCHITECTURE.md#scope-depth), check a
-used, unused and out-of-range slot. Include both a bare variable and an
-applied head. Substituting under a binder must preserve its nearest slot.
+For changes to [scope handling](ARCHITECTURE.md#scope-depth), exercise
+`strengthenAt` on used and unused slots at different depths. The type
+`Fin n` excludes out-of-range indices. Include both a bare variable and
+an applied head. Substitution under a binder must preserve its nearest slot.
 Check identity renaming and the weakening then strengthening round trip
 on intermediate forms as well as on the original type.
 

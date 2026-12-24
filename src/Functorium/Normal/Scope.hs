@@ -3,7 +3,7 @@
 -- | A scope extension adds one available index. Zero is always the
 -- nearest binder. There is no local index at depth zero.
 module Functorium.Normal.Scope
-  ( Nat (..), Fin (..), index, KnownDepth, slotAt, remove, empty, extend
+  ( Nat (..), Fin (..), index, remove, empty, extend
   , Binders (..), sorted, align
   ) where
 
@@ -23,18 +23,6 @@ deriving instance Show (Fin n)
 index :: Fin n -> Int
 index FZ = 0
 index (FS i) = 1 + index i
-
--- Only the integer interface to strengthening needs to reify the bound.
-class KnownDepth (n :: Nat) where
-  slotAt :: Int -> Maybe (Fin n)
-
-instance KnownDepth 'Z where
-  slotAt _ = Nothing
-
-instance KnownDepth n => KnownDepth ('S n) where
-  slotAt 0 = Just FZ
-  slotAt i | i > 0 = FS <$> slotAt (i-1)
-           | otherwise = Nothing
 
 empty :: Fin 'Z -> a
 empty i = case i of {}
