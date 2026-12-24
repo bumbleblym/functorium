@@ -174,7 +174,8 @@ examples rule = case rule of
     let here = mapped v
     in Branch
       ((here shared, here (separate (joinAt v))) :|
-        [(here (mixed v), here (allX (fun fx (f (joinAt v a x))))),
+        [(at Phantom shared, at Phantom (separate (joinAt v))),
+         (here (mixed v), here (allX (fun fx (f (joinAt v a x))))),
          (here (application v x), here (allX (binary x a (argument (dual v) x))))])
       (mapped (dual v) shared :|
         [invariant shared, here renameOnly, here (blocked (g x)), here (application v (g x))])
@@ -217,6 +218,9 @@ examples rule = case rule of
     renameOnly = allX (fun fx fx)
     blocked t = allX (fun t (binary x x x))
 
+targets :: Rule -> Term -> Set.Set Closed
+targets rule = Set.map snd . Set.filter ((== rule) . fst) . oneStep . factorise
+
 checkRule :: Rule -> IO ()
 checkRule rule = case examples rule of
   Canonical yes no -> do
@@ -224,7 +228,7 @@ checkRule rule = case examples rule of
     checkPair same yes no
   Branch admitted rejected -> do
     let expect source wanted = do
-          let actual = Set.map snd (Set.filter ((== rule) . fst) (oneStep (factorise source)))
+          let actual = targets rule source
           unless (actual == wanted) $
             fail (show rule ++ " on " ++ show (renderTerm source) ++
                   " expected " ++ show wanted ++ " but got " ++ show actual)
@@ -373,6 +377,27 @@ checkEncodings = do
         same (fun a (hideX x)) (hideX (fun a x))) $
     fail "A universal structural law crossed an existential binder"
 
+-- Steffen, Table 5.2, applied to the two Yoneda premises. Change
+-- only the declared actions of f and g in the remainder f (g x).
+checkComposition :: IO ()
+checkComposition = do
+  let unary n w = Binder (singletonName n) (Arrow w Type Type)
+      apply n t = App (Var (singletonName n)) [t]
+      body = apply 'f' . apply 'g'
+      x = var 'x'
+      a = var 'a'
+      hom V.Positive = fun a x
+      hom V.Negative = fun x a
+  forM_ V.variances $ \f -> forM_ V.variances $ \g ->
+    forM_ [V.Positive,V.Negative] $ \v -> do
+      let close = Quant Universal [unary 'f' f,unary 'g' g]
+          source = close (bind "x" (fun (hom v) (body x)))
+          actual = targets (Yoneda v) source
+          expected | V.index (V.after f g) v = Set.singleton (factorise (close (body a)))
+                   | otherwise = Set.empty
+      unless (actual == expected) $
+        fail ("Incorrect Yoneda step for f (g x) at " ++ show (f,g,v))
+
 -- A binder introduces a fresh slot. Outer contractions may substitute
 -- through it, and a redex in its body remains independently accessible.
 checkNested :: IO ()
@@ -384,7 +409,7 @@ checkNested = do
       represented V.Negative t = bind "x" (fun (fun x a) t)
       use V.Positive t = t
       use V.Negative t = fun t a
-      step v t = Set.map snd (Set.filter ((== Yoneda v) . fst) (oneStep (factorise t)))
+      step = targets . Yoneda
       check close = do
         let nested = close . tensor Sum y
         unless (Set.null (oneStep (factorise (close y)))) $
@@ -413,9 +438,17 @@ checkNested = do
             substitute FZ (factorise (unit Product)) family ==
               Just (Normal [Power (Normal []) (AFix fp (slot FZ))])) $
       fail ("Incorrect fixed-point scope after rebuilding " ++ show fp)
-    forM_ [minBound .. maxBound] $ \v ->
+    -- A phantom outer argument supplies either action on x. The
+    -- recursive variable y still needs its own positive path.
+    let f body = App (Var (singletonName 'f')) [fixY body]
+    forM_ [minBound .. maxBound] $ \v -> do
       unless (Set.null (step v (represented v (fixY (fun y (use v x)))))) $
         fail ("Assumed covariance through a negative recursive body at " ++ show fp)
+      let underF t = at Phantom (represented v (f (fun t x)))
+          expected = at Phantom (f (fun (fun y a) a))
+      unless (step v (underF (fun y a)) == Set.singleton (factorise expected) &&
+              Set.null (step v (underF y))) $
+        fail ("Lost recursive polarity under a phantom at " ++ show (fp,v))
 
 -- A type alone cannot discharge the model assumptions. The two inhabitants
 -- agree at id and on total maps, but a partial map exposes the extra force.
@@ -494,6 +527,7 @@ checkSteps = do
   checkScopes
   checkEncodings
   checkNested
+  checkComposition
   forM_ rules checkRule
   checkAlternatives
   checkAssumptions

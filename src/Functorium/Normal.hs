@@ -1,4 +1,4 @@
-{-# LANGUAGE DataKinds, GADTs #-}
+{-# LANGUAGE DataKinds, DeriveFunctor, GADTs #-}
 
 -- | Comparison in the total, extensional, parametric model described in
 -- ARCHITECTURE.md. Tests exercise the implementation. Soundness relies
@@ -19,7 +19,6 @@ import Data.List (delete, isSubsequenceOf, nub)
 import Data.Maybe (isJust, maybeToList)
 import Data.Set (Set)
 import qualified Data.Set as Set
-import Functorium.Dual (dual)
 import Functorium.Normal.Rule
 import Functorium.Normal.Scope
 import Functorium.Normal.Structure
@@ -34,34 +33,35 @@ type Env n = Fin n -> Kind
 -- §2, Notation 2.1. Check the outer variable and all enclosing recursive
 -- variables together. Descending under μ or ν adds a fresh positive
 -- requirement, independent of the polarity at which the binder occurs.
-data Slot = Parameter Kind | Required Variance
+-- A tracked slot keeps its required action and the path from its
+-- binder. Extend only the path when crossing a constructor argument.
+data Slot a = Parameter Kind | Required Variance a deriving Functor
+
+-- The empty path is the identity for composition.
+track :: Variance -> Slot Variance
+track v = Required v Covariant
 
 maps :: Env n -> Fin n -> Variance -> Normal n -> Bool
-maps env i v = respects (\j -> if i == j then Required v else Parameter (env j))
+maps env i v = respects (\j -> if i == j then track v else Parameter (env j))
 
-respects :: (Fin n -> Slot) -> Normal n -> Bool
+respects :: (Fin n -> Slot Variance) -> Normal n -> Bool
 respects slots (Normal ps) = all factor ps
   where
-    through f = respects (adjust . slots)
-      where
-        adjust (Required v) = Required (f v)
-        adjust p = p
-    factor (Power u a) = through dual u && result a
+    -- Steffen §5.3, Table 5.2. Checking every occurrence separately
+    -- is equivalent to checking the join of all its paths.
+    arg w = respects (fmap (`V.after` w) . slots)
+    factor (Power u a) = arg Contravariant u && result a
     result (ALocal j xs) = case slots j of
-      Required v -> v == Covariant && null xs
+      Required required path -> null xs && subsumes path required
       Parameter k -> arguments k xs
     result (AApp (Var _) xs) = all (arg Invariant) xs
     result (AApp (Former h) xs) = arguments (formerKind h) xs
     result (ASum xs) = all (respects slots) xs
     result (AQuant _ k body) = respects (extend (Parameter k) slots) body
-    result (AFix _ body) = respects (extend (Required Covariant) slots) body
+    result (AFix _ body) = respects (extend (track Covariant) slots) body
     arguments _ [] = True
     arguments (Arrow w _ k) (x:xs) = arg w x && arguments k xs
     arguments Type _ = False
-    arg Covariant = respects slots
-    arg Contravariant = through dual
-    arg Invariant = through (const Invariant)
-    arg Phantom = const True
 
 -- | §2, Fig. 3. Hom(A,x) factors combine by coproduct. Dually, Hom(x,A) factors
 -- combine by product. An empty family represents Void or () respectively.
@@ -119,7 +119,7 @@ exposeRepresentingMaps env i v args (Power (Normal ps) a) = do
   where
     independent p = isJust (strengthenAt i (Normal [p]))
     input p@(Power (Normal []) (ALocal h [t]))
-      | Arrow w Type Type <- env h, w == V.toVariance v, not (independent p) = Just (h,t)
+      | Arrow w Type Type <- env h, V.index w v, not (independent p) = Just (h,t)
     input _ = Nothing
 
 expand :: Env ('S n) -> Fin ('S n) -> V.Polarity -> [Normal ('S n)]

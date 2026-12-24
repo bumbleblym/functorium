@@ -167,6 +167,11 @@ independently of the recursive slot. The identity family distinguishes
 the two carriers in the finite model, with zero elements for `μx. x`
 and one for `νx. x`.
 
+Run both Yoneda directions on `F (G x)` for every pair of declared
+variances. Compare the immediate steps with the tested composition table.
+A phantom head must allow both directions of `ExposeRepresentingMaps`.
+Keep checking the positivity of a recursive slot inside a phantom argument.
+
 Check both fixed points with an unused slot, a genuinely recursive
 occurrence and a reference shadowed by a nested binder. Exercise
 vacuity after rebuilding as well as on entry.

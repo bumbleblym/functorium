@@ -243,10 +243,16 @@ the positivity check. This rules out that direction only.
 
 The remaining occurrences must have the polarities in Proposition 13.
 Every family member must be positive in `x`. The remainder `B`, including
-all uncollected inputs, must have the action in the table. For Haskell
-constructor applications, compose declared variances along each path.
-Unknown and invariant heads cannot justify a one-way action. Only
-variables of kind `Type` can be eliminated.
+all uncollected inputs, must have the action in the table. Only variables
+of kind `Type` can be eliminated.
+
+`respects` starts each tracked binder at `Covariant` and composes the
+[variance](#kinds-and-variance) of each argument with `after`. An arrow
+input contributes `Contravariant`. An unknown head guarantees only
+`Invariant`. Each occurrence must supply the binder’s required action
+by `subsumes`. This checks the join of all paths without collecting them.
+A phantom argument absorbs the path to any outer binder. A fixed point
+inside that argument still starts its own path and requires positivity.
 
 [Definition 1](REFERENCES.md#the-yoneda-reduction-of-polymorphic-types)
 gives the substitution in type notation (extended Fig. 3). Each `zᵢ`
@@ -329,6 +335,8 @@ For example, exposing both inputs of `∀x. F x → F x → F x` gives
 `∀a b. F a → F b → F (a + b)` for covariant `F`. This relates `(<|>)`
 to the Alt cell. Exposing the function input of `(<*>)` gives the Apply
 cell by currying. Neither signature provides the required maps directly.
+Check the requested action with `index`. A phantom head supports each
+direction independently, so both labelled steps can be available.
 Exposure requires nonrecursive representing objects. Consume the fresh
 maps in the same step, skip mere renamings and retain direct alternatives.
 
