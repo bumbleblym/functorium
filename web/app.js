@@ -33,7 +33,7 @@ function clearFocus() {
   drawer=false
   update({focused:false,operation:null})
 }
-function inspect(operation) {
+function inspectOperation(operation) {
   const providers = providersOf(operation)
   const selected = providers.includes(state.selected) ? state.selected : providers[0] ?? state.selected
   drawer = small.matches
@@ -57,7 +57,7 @@ function selectOperation(id) {
     const table = op.slices.find(s => slices.get(s).rows?.some(r => r.operation === id && r.name === op.name))
     openSlice(table ?? op.slices[0],id)
   }
-  else inspect(id)
+  else inspectOperation(id)
 }
 function toast(msg){
  clearTimeout(toastTimer);$('#toast').textContent=msg;$('#toast').classList.add('show');
@@ -237,7 +237,7 @@ document.addEventListener('click', async event => {
   const action = event.target.closest('button')?.dataset
   if (action?.slice) return openSlice(action.slice)
   if (action?.operation) return selectOperation(action.operation)
-  if (action?.inspect) return inspect(action.inspect)
+  if (action?.inspect) return inspectOperation(action.inspect)
   if (action?.cell) return update({point:byId.get(action.cell),edge:null})
   if (action?.trips) return update({edge:pairFor(state.point,byId.get(action.trips))})
   const go = event.target.closest('[data-go]')
@@ -330,6 +330,24 @@ function revealNode(id){
  ty+=Math.max(top+my,Math.min(height-bottom-my,py))-py;
  transform();
 }
+// Page membership and layout determine the paths. Selection and filters
+// only change emphasis, so keep the same SVG and accessible titles.
+function drawWires(edges) {
+  const markers = ['line','accent'].map(k =>
+    '<marker id="'+k+'" viewBox="0 0 10 9" refX="9" refY="4.5" markerWidth="9" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0 L10 4.5 0 9Z" fill="var(--'+k+')"/></marker>'
+  )
+  const paths = edges.map(edge => {
+    const {from, to, kind, reason} = edge
+    const evidence = edge.evidence?.map(id => operations.get(id).name).join(', ')
+    const type = kind === 'superclass' ? 'Superclass' : 'Extension'
+    const title = from+' → '+to+' · '+type+' · '+reason+(evidence?' Shared operations · '+evidence:'')
+    return `<path data-kind="${kind}" data-a="${esc(from)}" data-b="${esc(to)}" class="wire"
+      d="${pathFor(graph,edge)}"><title>${esc(title)}</title></path>`
+  })
+  $('#wires').innerHTML = '<defs>'+markers.join('')+'</defs>'+paths.join('')
+  return $$('#wires .wire')
+}
+
 function drawGraph() {
   const { page, selected, focused, hidden } = state
   const slot = slotOf(selected)
@@ -350,18 +368,14 @@ function drawGraph() {
     hidden, focus: focused ? slot : null, presentation: new Map([[slot,selected]]),
   })
   graph.edges=edges
-  const markers = ['line','accent'].map(k =>
-    '<marker id="'+k+'" viewBox="0 0 10 9" refX="9" refY="4.5" markerWidth="9" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0 L10 4.5 0 9Z" fill="var(--'+k+')"/></marker>'
-  )
-  $('#wires').innerHTML = '<defs>'+markers.join('')+'</defs>'+edges.map(edge => {
-    const {from,to,kind,reason,lit,filtered}=edge
-    const evidence=edge.evidence?.map(id => operations.get(id).name).join(', ')
-    const type=kind==='superclass'?'Superclass':'Extension'
-    const style=[lit?'dep':'',focused&&!lit?'dim':'',filtered&&!lit?'filtered':''].join(' ')
-    return '<path data-kind="'+kind+'" data-a="'+esc(from)+'" data-b="'+esc(to)+'" class="wire '+style+'" d="'+
-      pathFor(graph,edge)+'" marker-end="url(#'+(lit?'accent':'line')+')"><title>'+
-      esc(from+' → '+to+' · '+type+' · '+reason+(evidence?' Shared operations · '+evidence:''))+'</title></path>'
-  }).join('')
+  if (reset) graph.paths = drawWires(edges)
+  edges.forEach(({lit, filtered}, i) => {
+    const path = graph.paths[i]
+    path.classList.toggle('dep', lit)
+    path.classList.toggle('dim', focused && !lit)
+    path.classList.toggle('filtered', filtered && !lit)
+    path.setAttribute('marker-end', lit ? 'url(#accent)' : 'url(#line)')
+  })
   const providers = providersOf(state.operation)
   const nodeLayer=$('#nodes')
   nodes.forEach(({slot:key,id,filtered,dim},i)=>{
@@ -371,12 +385,14 @@ function drawGraph() {
     const context=provider || (focused&&!dim)
     el.className=['node',provider?'provider':'',dim?'dim':'',filtered?'filtered':'',context?'path':''].join(' ')
     el.disabled=filtered&&!context
-    el.dataset.node=id
+    if (el.dataset.node !== id) {
+      el.dataset.node = id
+      el.innerHTML='<span>'+esc(key)+'</span>'+(id===key?'':'<small class="equivalent" aria-hidden="true">≃</small>')
+    }
     el.setAttribute('aria-pressed',key===slot)
     const name=id===key ? key : key+' ≃ '+id
     el.setAttribute('aria-label',provider ? name + ', provides ' + operations.get(state.operation).name : name)
     el.title=[name,entry.op,entry.pkg].join(' · ')+(filtered?' (filtered)':'')
-    el.innerHTML='<span>'+esc(key)+'</span>'+(id===key?'':'<small class="equivalent" aria-hidden="true">≃</small>')
   })
   $('#clear').hidden=!focused&&!state.operation
   $('#branchPicker').hidden=page.id!=='functor'
@@ -556,9 +572,9 @@ function search(slot){
    function score(id){
      const component = operations.get(id)
      if (component) {
+       if (!q) return 1
        const name = component.name.toLowerCase()
        const aliases = component.edges.map(e=>e.witness.toLowerCase())
-       if (!q) return 1
        if (name===q || aliases.includes(q)) return -0.5
        if (name.startsWith(q)) return 1
        if (aliases.some(a=>a.includes(q)) || name.includes(q)) return 2
@@ -651,7 +667,7 @@ $('#slice').innerHTML='<option value="" disabled>Operation slices</option>'+[...
   `<option value="${s.id}">${esc(s.name)}</option>`).join('')
 $('#slice').onchange=e=>openSlice(e.target.value)
 $('#toOperations').onclick=()=>{if(state.mode!=='operations')openSlice('cube')}
-$('#toGraph').onclick=()=>{if(state.mode!=='graph')state.operation?inspect(state.operation):update({mode:'graph'})};
+$('#toGraph').onclick=()=>{if(state.mode!=='graph')state.operation?inspectOperation(state.operation):update({mode:'graph'})};
 $('#toCompare').onclick=()=>{if(state.mode!=='compare'){if(state.a===state.selected||state.b===state.selected)compare(state.a,state.b);else compare(state.selected,nearest(state.selected))}};
 function help(){
  if(state.mode==='operations')operationsView.notation()

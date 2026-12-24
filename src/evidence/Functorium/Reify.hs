@@ -15,7 +15,7 @@ import Data.Maybe (fromMaybe)
 import qualified Data.Set as Set
 import qualified Data.Text as Text
 import Data.Void (Void)
-import Functorium.Constructor.Infer (inferConstructors, kind)
+import Functorium.Constructor.Infer (directionalClasses, inferConstructors, kind)
 import qualified Functorium.Identifiers as C
 import Functorium.Encoding (encodeReading, decodeReading)
 import Functorium.Inventory
@@ -210,10 +210,13 @@ collect sources = do
   let classes = [(n,c) | (c,_,_,n) <- sources]
   (roots,readers) <- unzip <$> traverse (readClass classes) sources
   let ns = sortOn qualified (Set.toList (Set.fromList (concat roots)))
-      readAll cs = traverse ($ Map.fromList (zip ns cs)) readers
+      -- Only directional instances contribute to abstract variance. Read
+      -- those against the skeleton, then elaborate every class with solved kinds.
+      directional = [r | ((_,c),r) <- zip classes readers, c `elem` map fst directionalClasses]
+      elaborate rs cs = let env = Map.fromList (zip ns cs) in traverse ($ env) rs
   heads <- labels ns
-  rows <- inferConstructors heads readAll
-  ds <- readAll [c | (_,c,_) <- rows]
+  rows <- inferConstructors heads (elaborate directional)
+  ds <- elaborate readers [c | (_,c,_) <- rows]
   pure (Reading rows (sortOn (qualified . classNameGHC) ds))
 
 readCatalogue :: [Source] -> Q Exp

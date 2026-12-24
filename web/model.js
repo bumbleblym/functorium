@@ -161,6 +161,13 @@ export function prerequisites(root, hierarchy = ecosystem) {
 // Analogies stay in the inspector. Only explicit extensions
 // receive secondary wires. Never collapse a form's links onto its class.
 const extensions = structuralLinks.filter((r) => r.basis === 'extension')
+function pageEdges(page, hierarchy) {
+  const slots = new Set(page.slots)
+  return [...hierarchy, ...extensions].filter(e => slots.has(e.from) && slots.has(e.to))
+}
+
+// Filtering and focus affect emphasis, never the wires on a page.
+const wires = new Map(pages.map(page => [page, pageEdges(page, ecosystem)]))
 export function project(page, { hidden, focus, presentation }, hierarchy = ecosystem) {
   const path = focus ? prerequisites(focus, hierarchy) : null
   const nodes = page.slots.map((slot) => ({
@@ -169,13 +176,12 @@ export function project(page, { hidden, focus, presentation }, hierarchy = ecosy
     filtered: hidden.has(entries[slot].pkg),
     dim: !!path && !path.slots.has(slot),
   }))
-  const edges = [...hierarchy, ...extensions]
-    .filter((e) => page.slots.includes(e.from) && page.slots.includes(e.to))
-    .map((e) => ({
-      ...e,
-      lit: !!path && path.edges.has(e),
-      filtered: hidden.has(entries[e.from].pkg) || hidden.has(entries[e.to].pkg),
-    }))
+  const links = hierarchy === ecosystem && wires.has(page) ? wires.get(page) : pageEdges(page, hierarchy)
+  const edges = links.map((e) => ({
+    ...e,
+    lit: !!path && path.edges.has(e),
+    filtered: hidden.has(entries[e.from].pkg) || hidden.has(entries[e.to].pkg),
+  }))
   return { nodes, edges }
 }
 

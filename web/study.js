@@ -159,7 +159,7 @@ export function renderStudy(op, system = 'operational') {
         classes(op.unitProviders) +
         restatements(op.unit) +
         (s.unitCode ? snippet(s.unitCode) : '') +
-        (s.unitClasses.length || s.unitCode ? '' : paragraph('No class in the catalogue provides this ' + unitLabel(op).toLowerCase() + '.')) +
+        (op.unitProviders.length || s.unitCode ? '' : paragraph('No class in the catalogue provides this ' + unitLabel(op).toLowerCase() + '.')) +
         '<h4>Boundary case</h4>' +
         paragraph(s.unitBoundary) +
         refs([base]) +

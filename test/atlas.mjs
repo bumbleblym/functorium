@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
-import { atlas, entries, operations, providersOf, slices, structuralLinks, supplied } from '../dist/data.js'
+import { atlas, entries, operations, operationsOf, providersOf, slices, structuralLinks } from '../dist/data.js'
 import { byId, charts, initialPoint, vertices } from '../dist/space.js'
 import { readRoute, writeRoute } from '../dist/model.js'
-import { renderStudy, studyFor } from '../dist/study.js'
+import { renderStudy } from '../dist/study.js'
 import { tableView, provisionGraph } from '../dist/atlas.js'
 import downloads from '../dist/operations.json' with { type: 'json' }
 import comparisons from '../dist/comparisons.json' with { type: 'json' }
@@ -15,25 +15,33 @@ for (const e of atlas.provisions) {
   assert(['declared','derived'].includes(e.basis) && e.signature && e.witness)
   assert(operations.has(e.operation))
 }
+const byOperation = Map.groupBy(atlas.provisions, edge => edge.operation)
+const byClass = Map.groupBy(atlas.provisions, edge => edge.class)
 for (const [id, op] of operations) {
   assert(op.name && op.signature && (op.slices.length || op.edges.length))
-  for (const cls of providersOf(id)) assert(supplied.get(cls).has(id))
+  const edges = byOperation.get(id) ?? []
+  assert.deepEqual(op.edges, edges, id)
+  const providers = providersOf(id)
+  assert.equal(new Set(providers).size, providers.length, id)
+  assert.deepEqual(new Set(providers), new Set(edges.map(e => e.class)), id)
 }
-for (const [key, value] of Object.entries(comparisons)) assert.deepEqual(atlas[key], value)
+for (const [id, entry] of Object.entries(entries)) {
+  if (entry.kind !== 'class') continue
+  const expected = (byClass.get(id) ?? []).map(e => e.operation)
+  assert.deepEqual(operationsOf(id), new Set(expected), id)
+}
+
+const { pairs, interactions, roundTripCases } = atlas
+assert.deepEqual(comparisons, { pairs, interactions, roundTripCases })
 assert.equal(vertices.length, downloads.length)
+const studies = new Map()
 for (const [i, cell] of vertices.entries()) {
   for (const [key, value] of Object.entries(downloads[i])) assert.deepEqual(cell[key], value)
-  const study = studyFor(cell)
-  for (const [id, actual, expected] of [[cell.operation,cell.providers,study.operationClasses],
-                                      [cell.unit,cell.unitProviders,study.unitClasses]]) {
-    assert.deepEqual(actual, expected)
-    assert.deepEqual(actual, providersOf(id))
-    assert.deepEqual(new Set(actual), new Set(operations.get(id).edges.map(e => e.class)))
-    if (actual.includes(study.mappingClass)) assert.equal(actual[0],study.mappingClass)
-  }
   assert.equal(byId.get(cell.mirror), charts.operational.flip(cell,1))
   assert.equal(byId.get(cell.converse), charts.operational.flip(cell,2))
-  assert.equal(renderStudy(cell).includes('class="unitStatus">open question'), !cell.unitProviders.length)
+  const html = renderStudy(cell)
+  studies.set(cell.id, html)
+  assert.equal(html.includes('class="unitStatus">open question'), !cell.unitProviders.length)
 }
 for (const link of structuralLinks) {
   if (link.basis === 'extension' && entries[link.from].kind === 'class') {
@@ -43,14 +51,14 @@ for (const link of structuralLinks) {
 }
 const pairing = initialPoint.operation
 const choice = byId.get('id-sum.id-product').operation
-assert(supplied.get('Apply').has(pairing))
-assert(!supplied.get('Apply').has(choice))
+assert(operationsOf('Apply').has(pairing))
+assert(!operationsOf('Apply').has(choice))
 assert.equal(slices.get('closed').rows[0].operation, pairing)
-const html = renderStudy(initialPoint)
+const html = studies.get(initialPoint.id)
 for (const text of ['Zip.zip','MonadZip.mzip','Disagreement','[(1,3),(2,4)]','Reader r'])
   assert(html.includes(text), text)
-assert(!renderStudy(byId.get('id-sum.id-product')).includes('MonadZip.mzip'))
-const [fix] = supplied.get('MonadFix')
+assert(!studies.get('id-sum.id-product').includes('MonadZip.mzip'))
+const [fix] = operationsOf('MonadFix')
 assert.equal(operations.get(fix).name, 'mfix')
 assert.deepEqual(operations.get(fix).slices, [])
 assert(provisionGraph('MonadFix',fix).includes('mfix'))

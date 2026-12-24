@@ -17,11 +17,11 @@
 .neighbours>div {justify-content:space-between;border-bottom:1px solid var(--subtle)}
 .neighbours button,.places button,.sliceList button {min-height:36px;font-size:var(--font-sm)}
 .neighbours button {font-family:var(--mono)}
-.methodList,.provided ul {padding:0;margin:0;list-style:none}
+.methodList,.provisions ul {padding:0;margin:0;list-style:none}
 .methodList li {padding:6px 0;line-height:1.6}
 .methodList code span,.provision code {color:var(--muted)}
-.detailBody>.provided,.operationFocus {padding:16px 0;border-top:1px solid var(--border);overflow-wrap:anywhere}
-.provided h3,.operationFocus h2,.operationFocus h4 {font-size:var(--font-md);font-weight:500;margin:0 0 6px}
+.detailBody>.provisions,.operationFocus {padding:16px 0;border-top:1px solid var(--border);overflow-wrap:anywhere}
+.provisions h3,.operationFocus h2,.operationFocus h4 {font-size:var(--font-md);font-weight:500;margin:0 0 6px}
 .provision {display:flex;gap:4px 10px;flex-wrap:wrap;align-items:baseline;position:relative;padding-left:24px}
 .provision:before {content:'';position:absolute;top:-16px;bottom:50%;left:5px;width:12px;border:solid var(--line);border-width:0 0 1px 1px}
 .provision:first-child:before {top:0}

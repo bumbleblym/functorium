@@ -264,7 +264,8 @@ export function setupOperations(update, openModal) {
   }
 
   let selectedClass, selectedOperation
-  function markProvider(button, op) {
+  function markSelection(button, op) {
+    button.setAttribute('aria-pressed', op === point)
     const binary = op.providers.includes(selectedClass) || op.operation === selectedOperation
     const unit = op.unitProviders.includes(selectedClass) || op.unit === selectedOperation
     button.classList.toggle('provided', binary)
@@ -280,13 +281,12 @@ export function setupOperations(update, openModal) {
     for (const slot of slots) {
       const { key, dot, button } = slot
       const op = binding.identity(key)
-      button.setAttribute('aria-pressed', op === point)
       nodes.set(op, button)
       marks.set(op, slot)
       dot.dataset.layer = op.codomain.tensor
       button.dataset.point = op.id
       button.dataset.layer = op.codomain.tensor
-      markProvider(button, op)
+      markSelection(button, op)
       button.textContent = op.className
       button.title = [
         op.className,
@@ -1080,7 +1080,12 @@ export function setupOperations(update, openModal) {
     point = next.point
     sum.hidden = !!selectedLayer()
     const current = chart.binding(turn.angle, turn.face?.axis ?? 0)
+    const nextClass = next.focused ? slotOf(next.selected) : null
+    const changed = previous !== point || selectedClass !== nextClass || selectedOperation !== next.operation
+    selectedClass = nextClass
+    selectedOperation = next.operation
     if (binding !== current) bindSlots(current)
+    else if (changed) for (const [op, button] of nodes) markSelection(button, op)
     if (projection !== next.projection) {
       projection = next.projection
       $('selectors').classList.toggle('nested', projection === 'nested')
@@ -1089,12 +1094,6 @@ export function setupOperations(update, openModal) {
     picker.sync(point)
     for (const button of modes) button.setAttribute('aria-pressed', projection === button.dataset.projection)
     syncToggles(animate)
-    selectedClass = next.focused ? slotOf(next.selected) : null
-    selectedOperation = next.operation
-    for (const [v, button] of nodes) {
-      button.setAttribute('aria-pressed', v === point)
-      markProvider(button, v)
-    }
     if (previous !== point) {
       $('meaning').textContent = studyFor(point).interpretation
       // Only the main sections are shared across operations. The number

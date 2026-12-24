@@ -69,8 +69,12 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        engine: [chrome, chromium, firefox]
+        engine: [chrome, chromium]
         include:
+          - engine: firefox
+            shard: '1/2'
+          - engine: firefox
+            shard: '2/2'
           - engine: webkit
             shard: '1/2'
           - engine: webkit

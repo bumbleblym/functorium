@@ -432,6 +432,32 @@ compilation. The revised run includes the new signature tests and timers.
 | Shared graph for every query, `bd95c45` | 37.36 s | 17.13 GB |
 | Early pair witnesses and carrier check | 10.49 s | 9.70 GB |
 
+### Separating build and runner costs
+
+Compare the same GHC, package set, cache state and number of cores.
+In the Haskell shell, time a clean build of both suites in a new directory.
+Inspect the module dumps separately from the elapsed wall time because
+independent phases can run concurrently.
+
+```sh
+time cabal test --builddir=dist-newstyle/timed --test-show-details=direct \
+  --ghc-options="-ddump-timings -ddump-to-file"
+```
+
+On a four-core Linux x64 workspace with GHC 9.12.4.20261102 the
+`0144046` run took 48.9 s. Limiting optimisation of Identifiers and
+Model and reading just the directional classes against the initial kinds
+gave 41.4 s. Two GHC jobs per component gave 36.8 s. The codec check
+rose from 39 to 60 ms. Both readings contained 3,358 instances in
+440,286 bytes. A packaged CI run also builds Haddock. Count the
+`Reading:` lines separately for the package build, Haddock and the
+Haskell shell. The combined shell should reuse the Haskell build.
+
+Profile `node --cpu-prof --cpu-prof-dir=/tmp check.mjs` in the frontend
+shell with an existing snapshot. Keep all 101 samples per cubic, both
+layouts, every package mask and every label integration direction.
+Check each unordered pair of nodes once per layout.
+
 ## Iterate locally
 
 Run `npm test` in `nix develop` for Cabal, export and Node checks. Use
@@ -461,9 +487,18 @@ python -B test/render.py --group catalogue --group branches
 Repeat `--viewport` to add sizes to the Chrome harness. With no viewport
 arguments it runs every size. Pass browser flags after the executable.
 
-CI runs WebKit with `--shard 1/2` and `--shard 2/2`. The runner distributes
+CI runs Firefox and WebKit each with `--shard 1/2` and `--shard 2/2`. The runner distributes
 whole groups in turn, keeping their ordered gestures together. New groups
 are included automatically. Omitting `--shard` runs every selected group.
+Compare the slowest job for elapsed time and the sum of group durations
+for test work. Report installation and browser startup separately.
+
+For example, Firefox took 153.4 s at `198910e` and 199.9 s at `0144046`
+on hosted runners. The added atlas journey took 2.9 s on CI. On the
+same local machine the coordinate and camera groups together took
+41.5 s and 41.6 s respectively across those revisions. Reproduce with
+`python -B test/render.py firefox --group coordinates --group camera`
+against each revision's site. Use these samples for diagnosis only.
 
 Omitting the engine runs all three Playwright engines. A viewport alone
 selects the coordinate matrix, including every operation, chart, projection

@@ -1,11 +1,11 @@
-import { atlas, operations, providersOf, slices, supplied } from './data.js'
+import { atlas, operations, operationsOf, providersOf, slices } from './data.js'
 import { byId, charts } from './space.js'
 import { classLabel, esc, highlight } from './markup.js'
 import { icon } from './icons.js'
 
 const link = id => `<button class="tag" data-go="${esc(id)}">${classLabel(id)}</button>`
 const links = ids => ids.map(link).join(' ')
-const cellLink = (id, label) => `<button data-cell="${id}">${esc(label || byId.get(id).className)}</button>`
+const cellLink = id => `<button data-cell="${id}">${esc(byId.get(id).className)}</button>`
 
 export function restatements(id) {
   const methods = operations.get(id).edges.filter(e => e.basis === 'declared')
@@ -43,29 +43,28 @@ function operationLink(id, name, attribute = 'operation') {
   return `<button data-${attribute}="${esc(id)}">${esc(name)}</button>`
 }
 
-function selection(id, graph = false) {
+function operationDetails(id, inGraph = false) {
   const op = operations.get(id)
-  const providers = providersOf(id)
   const places = op.slices.map(s => `<button data-slice="${s}">${slices.get(s).name}</button>`)
   return `<section tabindex="-1" class="operationFocus"><h2>${esc(op.name)}</h2><code>${highlight(op.signature)}</code>
-    <div class="providerLinks">${links(providers) || 'No single class provider recorded'}</div>
+    <div class="providerLinks">${links(op.providers) || 'No single class provider recorded'}</div>
     <div class="places">${places.join('') || 'Outside the named slices'}
-    ${graph ? '' : operationLink(id,'View providers in graph','inspect')}</div>
+    ${inGraph ? '' : operationLink(id,'View providers in graph','inspect')}</div>
     ${restatements(id)}</section>`
 }
 
 // One-hop provision graph beside the stable superclass plane. Group parallel
 // edges by target, retaining the individual method and derivation labels.
 export function provisionGraph(cls, selected) {
-  const edges = [...supplied.get(cls)].map(id => {
+  const edges = [...operationsOf(cls)].map(id => {
     const op = operations.get(id)
     const witnesses = op.edges.filter(e => e.class === cls).map(e =>
       esc(e.witness) + (e.basis === 'derived' ? ' (derived)' : ''))
     return `<li class="provision${!selected || selected === id ? ' lit' : ''}">
       ${operationLink(id,op.name)}<code>${witnesses.join(' · ')}</code></li>`
   })
-  return (selected ? selection(selected,true) : '') + (edges.length ?
-    `<div class="provided"><h3>${esc(cls)} provides</h3><ul>${edges.join('')}</ul></div>` : '')
+  return (selected ? operationDetails(selected,true) : '') + (edges.length ?
+    `<div class="provisions"><h3>${esc(cls)} provides</h3><ul>${edges.join('')}</ul></div>` : '')
 }
 
 export function tableView(slice, cls, selected) {
@@ -74,7 +73,7 @@ export function tableView(slice, cls, selected) {
   const body = slice.rows.map(row => {
     const id = row.operation
     const providers = providersOf(id)
-    const active = selected === id || supplied.get(cls)?.has(id)
+    const active = selected === id || operationsOf(cls)?.has(id)
     const cells = ['lax','oplax','strong'].map(column => {
       const ids = column === row.direction ? providers : column === 'strong' ? row.strong : []
       const value = links(ids) || (column === row.direction && row.name === 'phantom'
@@ -94,5 +93,5 @@ export function tableView(slice, cls, selected) {
     <p class="key">— No provision recorded here. ${slice.id === 'base'
       ? 'Strong marks actions using both directions. Phantom requires both constraints on the same constructor.'
       : 'Strong requires inverse maps in both directions.'}</p>
-    ${slice.rows.some(r => r.operation === selected) ? selection(selected) : ''}</div>`
+    ${slice.rows.some(r => r.operation === selected) ? operationDetails(selected) : ''}</div>`
 }

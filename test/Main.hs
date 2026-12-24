@@ -296,7 +296,7 @@ checkReductionOrders = do
       fig2 = [start, outer two (inner two), outer two (fun z two),
               q "y" (fun (fun four y) (fun (fun two y) y)), tensor Sum four two]
   check "Figure 2 preserves both nullary inputs and reaches six inhabitants" $
-    and (zipWith3 step (map Yoneda [Positive,Positive,Negative,Positive]) fig2 (tail fig2)) &&
+    and (zipWith3 step (map Yoneda [Positive,Positive,Negative,Positive]) fig2 (drop 1 fig2)) &&
     isLeft (Search.normalise start) && matches (tensor Sum four two) six
   -- Pistone & Tranchini, extended version §5.2, pp. 13–14.
   -- Eliminating X needs the initial algebra of X ↦ X × Y. Eliminating

@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict'
 import guide from '../dist/guide.json' with { type: 'json' }
-import { entries } from '../dist/data.js'
+import { entries, providersOf } from '../dist/data.js'
 import { interactions, vertices } from '../dist/space.js'
+import { studyFor } from '../dist/study.js'
 
 assert.equal(Object.keys(guide.studies).length, 16)
 for (const ref of Object.values(guide.references)) {
@@ -11,14 +12,14 @@ for (const ref of Object.values(guide.references)) {
 }
 const cited = new Set(['Retract', ...interactions.flatMap((i) => i.refs)])
 for (const op of vertices) {
-  const study = guide.studies[op.className]
+  const study = studyFor(op)
+  assert.equal(study, guide.studies[op.className])
   assert(study.interpretation && study.construction && study.boundary)
   assert(op.unitName && op.unitSignature && study.unitNote && study.unitBoundary)
   const base = op.variance === 'Covariant' ? 'Functor' : 'Contravariant'
   assert.equal(study.mappingClass, base, op.className)
   assert.equal(study.canonical, study.operationClasses.includes(base), op.className)
   if (study.canonical) {
-    assert.equal(study.operationClasses[0], base)
     assert(guide.snippets[op.operationName].startsWith(op.operationName + ' ::'))
   }
   const code = op.unitSignature.startsWith('Void -> ') ? 'fromVoid'
@@ -34,11 +35,16 @@ for (const op of vertices) {
   for (const law of laws) assert.equal(law.paths.length, 2)
   for (const item of [...laws, ...study.conversions]) assert(item.refs.length > 0)
   assert.equal(op.relatedClass, study.operationClasses[0] ?? null, op.className)
-  for (const classes of [study.operationClasses, study.unitClasses]) {
-    assert.equal(new Set(classes).size, classes.length)
-    for (const id of classes) {
-      assert(entries[id])
-      assert.equal(guide.references[id].class, id)
+  for (const [id, providers, classes] of [
+    [op.operation, op.providers, study.operationClasses],
+    [op.unit, op.unitProviders, study.unitClasses],
+  ]) {
+    assert.deepEqual(providers, classes, id)
+    assert.deepEqual(providers, providersOf(id), id)
+    if (providers.includes(base)) assert.equal(providers[0], base, id)
+    for (const cls of classes) {
+      assert(entries[cls])
+      assert.equal(guide.references[cls].class, cls)
     }
   }
   const expected = new Set([

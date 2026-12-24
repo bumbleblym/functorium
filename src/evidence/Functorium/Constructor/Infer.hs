@@ -2,7 +2,7 @@
 
 -- | Roles and field paths are read once per discovered head. Only the
 -- finite variance calculation is iterated for recursive definitions.
-module Functorium.Constructor.Infer (inferConstructors, kind, witnesses) where
+module Functorium.Constructor.Infer (inferConstructors, kind, directionalClasses, witnesses) where
 
 import Control.Monad (forM, unless)
 import Data.List (nub)
@@ -72,6 +72,9 @@ definition n = reify n >>= \info -> case info of
       accessible <- traverse (\c -> (== Just c) <$> lookupValueName (nameBase c)) (concat names)
       pure $ if n == ''[] || and accessible then (Fields,(,) bs . concat <$> sequence ts) else (Abstract,Nothing)
 
+directionalClasses :: [(C.ClassId,V.Polarity)]
+directionalClasses = [(C.Functor,V.Positive),(C.Contravariant,V.Negative)]
+
 -- Only a universally available instance can give an action on the
 -- entire last parameter. A specialised or conditional instance remains
 -- in the catalogue with its own prerequisites.
@@ -82,7 +85,7 @@ witnesses ds = \ctor -> Map.findWithDefault [] ctor byHead
     -- the ambiguity check can reject them.
     byHead = Map.fromListWith (flip (++))
       [(c,[(direction,i)])
-      | (cls,direction) <- [(C.Functor,V.Positive),(C.Contravariant,V.Negative)]
+      | (cls,direction) <- directionalClasses
       , d <- ds, classId d == cls
       , i@(InstanceDecl [] owner [T.App (T.Con c) args]) <- instanceDecls d, owner == cls
       , let vars = [x | T.App (T.Var x) [] <- args]

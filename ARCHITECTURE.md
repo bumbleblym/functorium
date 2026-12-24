@@ -251,8 +251,10 @@ instance, `Functor` for positive and `Contravariant` for negative. The
 prefix arguments must be distinct variables and the context must be empty.
 For example, `Functor IO` supplies a positive action. A conditional
 instance remains visible with its prerequisites and grants no
-unconditional mapping. The reader checks the heads against the original
-kind shapes before adding those actions to the kinds.
+unconditional mapping. The reader queries every class in source order.
+It elaborates just the two directional classes against the initial kinds,
+then elaborates every declaration against the solved kinds. The reverse
+reading repeats both stages independently.
 
 [Kind inference](src/core/Functorium/Term.hs) uses binder declarations, named
 constructors and built-in formers. Each application
@@ -336,6 +338,10 @@ its active result with `aria-activedescendant`.
 | Highlighting | `prerequisites` | Traverse all incoming hierarchy edges. Keep every edge even when two paths share a parent. |
 | Coordinates | `layoutFor` in [graph.js](web/graph.js) | Only page and viewport class determine the coordinates. |
 | Viewport | [app.js](web/app.js) | Frame the selected branch on entry to a dense graph. Fit shows the whole plane. Revealing an offscreen target pans only as far as needed. |
+
+Page membership fixes the ordered wire list. A new page or layout rebuilds
+the SVG geometry and titles. Focus, selection and package filters update
+the existing paths and node states in place.
 
 [model.js](web/model.js) keeps conceptual links separate from the declared
 superclass traversal. A presentation can share a class slot without
@@ -688,8 +694,11 @@ pin, and both paths run the same frontend compatibility checks.
 separately from the frontend. The packaged executable uses ordinary
 libraries. An additional set of profiling objects would repeat both
 splices. Keep Haddock and both test suites in the build. The Cabal
-project keeps tests enabled for exports and uses two jobs. The combined
-shell passes the Haskell tool path to Cabal so npm and the frontend
+project keeps tests enabled for exports and uses two jobs, with up to
+two independent modules per component. Identifiers and Model use
+`-O0` to keep the cost of compiling the generated ID instances and
+generic Aeson codecs small. Reduction and variance inference retain
+the normal optimisation level. The combined shell passes the Haskell tool path to Cabal so npm and the frontend
 tools do not invalidate its configuration cache.
 Include Haskell test sources by extension so new modules reach the
 packaged build without making it depend on browser fixtures.
@@ -701,8 +710,8 @@ in fresh contexts. The coordinate matrix uses a new document per size
 and projection to keep URL writes within WebKit's history limit.
 
 [CI](.github/workflows/ci.yml) tests the Linux x64 Pages archive in
-parallel browsers before serialised deployment. WebKit splits independent
-groups between two jobs. Each Linux architecture also checks the named
+parallel browsers before serialised deployment. Firefox and WebKit each
+split independent groups between two jobs. Each Linux architecture also checks the named
 Haskell and frontend shells and the combined development shell. It checks main again
 immediately before publishing. ARM Linux runs alongside x64.
 The [Apple Silicon workflow](.github/workflows/macos.yml) runs weekly

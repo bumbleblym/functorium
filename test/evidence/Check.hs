@@ -48,14 +48,16 @@ checkProvisions = do
       resolve = resolveIn graph
       expected = (methodMatches index Map.!)
   timedQ "compiled graph covers every method and cell" $ do
-    let roots = map fst entries ++ map fst cells ++ [t | (_,_,_,t) <- seeds]
-    unless (Map.keysSet (seedComponents index) == Set.fromList roots &&
-            all (\t -> seedComponents index Map.! t == Map.findIndex
-              (componentIds graph Map.! N.factorise t) (graphEdges graph)) roots) $
-      fail "wrong component for atlas seed"
-    unless (all (\t -> Map.member (N.factorise t) (graphEdges graph)) roots &&
+    let roots = Set.fromList (map fst entries ++ map fst cells ++ [t | (_,_,_,t) <- seeds])
+    unless (Map.keysSet (seedComponents index) == roots &&
             Map.keysSet (methodMatches index) == Set.fromList (map fst cells)) $
       fail "incomplete compiled signature index"
+    forM_ roots $ \t -> do
+      let form = N.factorise t
+      unless (Map.member form (graphEdges graph)) $ fail ("missing atlas seed " ++ show t)
+      unless (seedComponents index Map.! t == Map.findIndex
+              (componentIds graph Map.! form) (graphEdges graph)) $
+        fail ("wrong component for atlas seed " ++ show t)
   timedQ "canonical providers" $ checkMatches index (Set.fromList [t | (t,True) <- cells])
   timedQ "grammar preserved at every vertex" $
     forM_ (Map.keys (graphEdges graph)) (either (fail . show) pure . N.checkForm)

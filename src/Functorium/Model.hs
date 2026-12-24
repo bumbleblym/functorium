@@ -1,3 +1,6 @@
+-- These codecs run once per export. Specialising the generic Aeson
+-- machinery costs several seconds in each clean build.
+{-# OPTIONS_GHC -O0 #-}
 {-# LANGUAGE DeriveGeneric #-}
 {-# LANGUAGE OverloadedStrings #-}
 

@@ -63,6 +63,19 @@ assert(structuralLinks.some((r) => r.kind === 'conceptual' && r.from === 'Bind' 
 assert(declared.some((r) => r.subclass === 'Bifunctor' && r.constraint === 'forall a. Functor (p a)'))
 
 const names = Object.keys(entries)
+const checked = new Set()
+function checkParents(id, path = new Set()) {
+  if (checked.has(id)) return
+  assert(!path.has(id), 'Superclass cycle at ' + id)
+  path.add(id)
+  for (const parent of entries[id].parents) {
+    assert(entries[parent], parent)
+    checkParents(parent, path)
+  }
+  path.delete(id)
+  checked.add(id)
+}
+
 const links = new Set(),
   visited = new Set()
 for (const [k, d] of Object.entries(entries)) {
@@ -88,18 +101,17 @@ for (const [k, d] of Object.entries(entries)) {
     k,
   )
   assert.ok(!/undefined|\[object Object\]/.test(JSON.stringify(d)))
-  for (const p of d.parents) assert.ok(entries[p], p)
-  const parentPaths = (n, stack = []) => {
-    assert(!stack.includes(n))
-    entries[n].parents.forEach((p) => parentPaths(p, [...stack, n]))
-  }
-  parentPaths(k)
+  checkParents(k)
 }
 
 // Check each rendered cubic, including both halves of long routes.
 function checkWire(graph, edge) {
   const { from, to } = edge
   const path = route(graph, edge)
+  const obstacles = Object.entries(graph.coords).map(([name, [cx, cy]]) => {
+    const gap = name === from || name === to ? -0.1 : 5
+    return { name, cx, cy, dx: nodeW(name) / 2 + gap, dy: nodeH / 2 + gap }
+  })
   for (let i = 0; i < path.length - 1; i += 3) {
     const [a, b, c, d] = path.slice(i, i + 4)
     for (let j = 0; j <= 100; j++) {
@@ -109,41 +121,42 @@ function checkWire(graph, edge) {
         (k) => s ** 3 * a[k] + 3 * t * s * s * b[k] + 3 * t * t * s * c[k] + t ** 3 * d[k],
       )
       assert(x >= 0 && x <= graph.w && y >= 0 && y <= graph.h, from + ' → ' + to + ' outside canvas')
-      for (const [name, [cx, cy]] of Object.entries(graph.coords)) {
-        const gap = name === from || name === to ? -0.1 : 5
-        assert(
-          Math.abs(x - cx) >= nodeW(name) / 2 + gap || Math.abs(y - cy) >= nodeH / 2 + gap,
-          from + ' → ' + to + ' obstructed by ' + name + ' at ' + [x, y] + ' compact=' + graph.compact,
-        )
+      for (const { name, cx, cy, dx, dy } of obstacles) {
+        if (!(Math.abs(x - cx) >= dx || Math.abs(y - cy) >= dy))
+          assert.fail(`${from} → ${to} obstructed by ${name} at ${x},${y} compact=${graph.compact}`)
       }
     }
   }
+  return path
 }
-for (const page of pages)
+const presentation = new Map(Object.entries(pairings))
+for (const page of pages) {
+  const { edges } = project(page, { hidden: new Set() })
+  for (const edge of edges) {
+    if (edge.kind === 'superclass') {
+      assert(entries[edge.to].parents.includes(edge.from))
+      links.add(edge.from + '→' + edge.to)
+    } else assert.equal(edge.basis, 'extension')
+  }
+  for (const slot of page.slots) {
+    visited.add(slot)
+    if (pairings[slot]) visited.add(pairings[slot])
+  }
+
   for (const compact of [false, true]) {
     const graph = layoutFor(page, compact)
-    const { coords } = graph
-    assert.deepEqual(Object.keys(coords).sort(), [...page.slots].sort())
-    for (const [slot, [x, y]] of Object.entries(coords)) {
-      visited.add(slot)
-      if (pairings[slot]) visited.add(pairings[slot])
-      for (const [other, [u, v]] of Object.entries(coords)) {
-        if (slot !== other)
-          assert(
-            Math.abs(y - v) >= nodeH + 16 || Math.abs(x - u) >= (nodeW(slot) + nodeW(other)) / 2 + 10,
-            slot + ' too close to ' + other,
-          )
+    const positions = Object.entries(graph.coords)
+    assert.deepEqual(Object.keys(graph.coords).sort(), [...page.slots].sort())
+    // Clearance is symmetric. Check each unordered pair once per layout.
+    for (const [i, [slot, [x, y]]] of positions.entries()) {
+      for (const [other, [u, v]] of positions.slice(i + 1)) {
+        assert(
+          Math.abs(y - v) >= nodeH + 16 || Math.abs(x - u) >= (nodeW(slot) + nodeW(other)) / 2 + 10,
+          slot + ' too close to ' + other,
+        )
       }
     }
-    const { edges } = project(page, { hidden: new Set() })
-    for (const edge of edges) {
-      if (edge.kind === 'superclass') {
-        assert(entries[edge.to].parents.includes(edge.from))
-        links.add(edge.from + '→' + edge.to)
-      } else assert.equal(edge.basis, 'extension')
-      checkWire(graph, edge)
-    }
-    const paths = edges.map((edge) => route(graph, edge))
+    const paths = edges.map(edge => checkWire(graph, edge))
     for (let i = 0; i < edges.length; i++) {
       const [x, y] = paths[i].at(-1)
       for (const other of paths.slice(i + 1)) {
@@ -153,13 +166,9 @@ for (const page of pages)
     }
   }
 
-// A filter changes visibility, focus changes emphasis and layout determines
-// geometry. Exercise all masks once and cross focus with their boundaries.
-for (const page of pages) {
-  const presentation = new Map(Object.entries(pairings))
-  const all = project(page, { hidden: new Set() })
+  // Exercise all masks once and cross focus with their boundaries.
   const ids = page.slots.map(slot => pairings[slot] ?? slot)
-  const wires = all.edges.map(e => e.from + '/' + e.to)
+  const wires = edges.map(e => e.from + '/' + e.to)
   const checkProjection = (hidden, focus) => {
     const { nodes, edges } = project(page, { hidden, focus, presentation })
     assert.deepEqual(nodes.map(n => n.slot), page.slots)

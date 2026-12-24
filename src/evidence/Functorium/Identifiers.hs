@@ -1,3 +1,6 @@
+-- The 80-way derived instances are also compiled by Haddock. Keep
+-- their code generation small and share the public-name lookups.
+{-# OPTIONS_GHC -O0 #-}
 {-# LANGUAGE DeriveDataTypeable #-}
 {-# LANGUAGE DeriveGeneric, PackageImports, TemplateHaskell #-}
 {-# LANGUAGE OverloadedStrings #-}
@@ -11,7 +14,7 @@ import Control.Applicative ((<|>))
 import Data.Aeson
 import Data.Data (Data)
 import Data.Aeson.Types (Parser, toJSONKeyText)
-import Data.List (find)
+import qualified Data.Map.Strict as Map
 import Data.Text (Text)
 import qualified Data.Text as T
 import Functorium.Universe (universe)
@@ -180,20 +183,28 @@ conceptName (Form UnitAndJoin) = "Unit & join"
 conceptName (Form f) = T.pack (show f)
 
 parseName :: (Bounded a, Enum a) => (a -> Text) -> Text -> Parser a
-parseName label key = case find ((== key) . label) universe of
-  Just value -> pure value
-  Nothing -> fail ("Unknown ID: " ++ T.unpack key)
+parseName label = parse
+  where
+    names = Map.fromList [(label value,value) | value <- universe]
+    parse key = case Map.lookup key names of
+      Just value -> pure value
+      Nothing -> fail ("Unknown ID: " ++ T.unpack key)
+
+parseClass :: Text -> Parser ClassId
+parseClass = parseName (conceptName . Class)
+
+parsePresentation :: Text -> Parser PresentationId
+parsePresentation = parseName (conceptName . Form)
 
 parseConceptId :: Text -> Parser ConceptId
-parseConceptId key = (Class <$> parseName (conceptName . Class) key)
-                 <|> (Form <$> parseName (conceptName . Form) key)
+parseConceptId key = (Class <$> parseClass key) <|> (Form <$> parsePresentation key)
 
 instance ToJSON ClassId where toJSON = String . conceptName . Class
 instance FromJSON ClassId where
-  parseJSON = withText "class ID" (parseName (conceptName . Class))
+  parseJSON = withText "class ID" parseClass
 instance ToJSON PresentationId where toJSON = String . conceptName . Form
 instance FromJSON PresentationId where
-  parseJSON = withText "presentation ID" (parseName (conceptName . Form))
+  parseJSON = withText "presentation ID" parsePresentation
 instance ToJSON ConceptId where toJSON = String . conceptName
 instance FromJSON ConceptId where parseJSON = withText "concept ID" parseConceptId
 instance ToJSONKey ConceptId where toJSONKey = toJSONKeyText conceptName

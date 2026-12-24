@@ -37,15 +37,15 @@ const directions = Array.from({ length: 24 }, (_, i) => {
 })
 
 export function incidentOffset(p, neighbours, width, height, gap) {
+  const half = width / 2
+  let longest = 0
   const rays = neighbours.map((q) => {
     const dx = q.px - p.px
     const dy = q.py - p.py
     const length = Math.sqrt(dx * dx + dy * dy + 36)
-    return [dx / length, dy / length, length]
+    longest = Math.max(longest, length)
+    return { dx: dx / length, dy: dy / length, length }
   })
-  const longest = Math.max(...rays.map((ray) => ray[2]))
-  for (const ray of rays) ray[2] = smoothstep(6, Math.max(10, 0.34 * longest), ray[2])
-  const half = width / 2
   const rx = half + gap
   // Wide names need extra vertical clearance only on the side into
   // which a slanted edge projects. Parallel or vertical rays add none.
@@ -53,20 +53,29 @@ export function incidentOffset(p, neighbours, width, height, gap) {
   // across the opposite face. Ease it out while retaining the normal gap.
   const inner = 1 - smoothstep(0.7, 1, p.scale ?? 1)
   const cramped = 0.25 * inner * (1 - smoothstep(width, 2 * width, longest))
-  const slope = rays.map(([dx, dy, influence]) => Math.abs(dx) * dy * influence * (1 - cramped))
-  const reach = (v) => height / 2 + gap + half * Math.max(0, ...slope.map((s) => s * v))
-  const above = reach(-1)
-  const below = reach(1)
+  // Project the text rectangle onto each edge normal once. Only the
+  // offset of its centre changes across the 24 integration directions.
+  let above = 0, below = 0
+  const limit = Math.max(10, 0.34 * longest)
+  for (const ray of rays) {
+    const { dx, dy, length } = ray
+    ray.influence = smoothstep(6, limit, length)
+    ray.support = Math.abs(dy) * half + Math.abs(dx) * height / 2
+    const slope = Math.abs(dx) * dy * ray.influence * (1 - cramped)
+    above = Math.max(above, -slope)
+    below = Math.max(below, slope)
+  }
+  above = height / 2 + gap + half * above
+  below = height / 2 + gap + half * below
   let x = 0, y = 0, total = 0
   for (const [u, v] of directions) {
     const ry = v < 0 ? above : below
     let weight = 1
-    for (const [dx, dy, influence] of rays) {
+    for (const { dx, dy, influence, support } of rays) {
       const cosine = dx * u + dy * v
       // Signed clearance along the edge normal, including the
       // support of the horizontal text rectangle on that normal.
-      const room = Math.abs(dx * ry * v - dy * rx * u) -
-        (Math.abs(dy) * half + Math.abs(dx) * height / 2)
+      const room = Math.abs(dx * ry * v - dy * rx * u) - support
       const open = 1 - smoothstep(-0.55, 0.98, cosine)
       const covered = smoothstep(-0.65, 0.2, cosine) * (1 - smoothstep(-6, 6, room))
       weight *= 1 - influence * (1 - open * (1 - covered))

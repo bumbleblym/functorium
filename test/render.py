@@ -34,15 +34,19 @@ def site():
             server.shutdown()
 
 
+def load_cube(page, url):
+    page.goto(url)
+    page.locator("#vertices .chosen").wait_for()
+    page.evaluate("document.fonts.ready")
+
+
 def open_operations(page, case, size=(1440, 960), *, reduced=True):
     # A visible vertex can still have the previous layout's radius if a
     # resize is pending. Establish the baseline before the first paint.
     width, height = size
     page.set_viewport_size(dict(width=width, height=height))
     page.emulate_media(reduced_motion="reduce" if reduced else "no-preference")
-    page.goto(urljoin(page.url, "?" + case))
-    page.locator("#vertices .chosen").wait_for()
-    page.evaluate("document.fonts.ready")
+    load_cube(page, urljoin(page.url, "?" + case))
 
 
 def set_motion(page, *, reduced):
@@ -2739,9 +2743,7 @@ def check_coordinates(browser, url, width, height):
         page = browser.new_page(viewport=dict(width=width,height=height), reduced_motion="reduce")
         errors = []
         page.on("pageerror", lambda error: errors.append(str(error)))
-        page.goto(url)
-        page.locator("#vertices .chosen").wait_for()
-        page.evaluate("document.fonts.ready")
+        load_cube(page, url)
         page.locator(f'[data-projection={projection}]').click()
         for chart in ["operational","categorical"]:
             if page.locator("#chartPicker").get_attribute("data-system") != chart:
@@ -2857,14 +2859,18 @@ def check_atlas(browser, url):
         pairing = "id-product.id-product"
         for point, active in [(pairing, True), ("id-sum.id-product", False)]:
             assert bool(page.locator(f'#vertices .provided[data-point="{point}"]').count()) == active
-        operation = page.locator('#study .signature').first
+        signature_text = page.locator('#study .signature').first.text_content()
         for text in ("Zip.zip", "MonadZip.mzip", "disagree on lists"):
-            assert text in operation.text_content()
+            assert text in signature_text, text
         for name in ("composition", "strengths", "distributive", "fixed", "base", "closed"):
             page.locator("#slice").select_option(name)
-            assert page.locator("#tableView tbody tr[aria-selected=true]").count() == int(name == "closed")
-            assert page.locator("#tableView").evaluate("el => el.scrollWidth <= el.clientWidth+1")
-            assert page.locator("#tableView thead th").all_text_contents() == ["Operation", "Lax", "Oplax", "Strong"]
+            selected, fits, headings = page.locator("#tableView").evaluate("""el => [
+              el.querySelectorAll('tbody tr[aria-selected=true]').length,
+              el.scrollWidth <= el.clientWidth+1,
+              [...el.querySelectorAll('thead th')].map(th => th.textContent)
+            ]""")
+            assert selected == int(name == "closed") and fits, (name, selected, fits)
+            assert headings == ["Operation", "Lax", "Oplax", "Strong"], name
         page.locator("tbody [data-operation]").first.click()
         page.locator("#tableView [data-inspect]").click()
         for cls in ("Apply", "Zip", "Applicative"):
@@ -2887,9 +2893,7 @@ def check_catalogue(browser, url):
     """Keep the shell and navigation stable across subjects, including long names."""
     for w, h, theme in [(320, 568, "dark"), (844, 390, "light"), (1362, 900, "light")]:
         page = browser.new_page(viewport=dict(width=w, height=h), color_scheme=theme, reduced_motion="reduce")
-        page.goto(url)
-        page.locator("#vertices .chosen").wait_for()
-        page.evaluate("document.fonts.ready")
+        load_cube(page, url)
         def chrome():
             return page.evaluate("""() => ['.top','.brand','nav','#searchBtn'].map(s => {
               const e=document.querySelector(s), r=e.getBoundingClientRect(), c=getComputedStyle(e)
@@ -3173,9 +3177,7 @@ def run_group(browser, url, engine, group, sizes):
                         page = browser.new_page(viewport=dict(width=1440, height=960),
                                                 has_touch=True, reduced_motion="reduce")
                         page.on("pageerror", lambda error: errors.append(str(error)))
-                        page.goto(url)
-                        page.locator("#vertices .chosen").wait_for()
-                        page.evaluate("document.fonts.ready")
+                        load_cube(page, url)
                     check(page)
                     assert not errors, errors
     finally:
