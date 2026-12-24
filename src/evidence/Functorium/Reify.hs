@@ -134,7 +134,11 @@ names ns = go [] (nub ns)
   where
     go _ [] = []
     go seen (n:rest) = (n,T.Var (named x)) : go (x:seen) rest
-      where x = head [s | suffix <- "" : map show [1::Int ..], let s = nameBase n ++ suffix, s `notElem` seen]
+      where
+        x = fresh (0::Int)
+        fresh i | candidate `elem` seen = fresh (i+1)
+                | otherwise = candidate
+          where candidate = nameBase n ++ if i == 0 then "" else show i
 
 variables :: Type -> [Name]
 variables t = case unwind t of (h,xs) -> [n | VarT n <- [h]] ++ concatMap variables xs
@@ -179,7 +183,7 @@ readClass classes (cls,pkg,source,n) = do
       _ -> fail ("unsupported instance " ++ pprint d)
     pure (Decl cls n pkg (Text.pack source) params ps deps ms (sort is)))
 
-readCatalogue :: [Source] -> Q Exp
+readCatalogue :: [Source] -> Q [Dec]
 readCatalogue sources = do
   let classes = [(n,c) | (c,_,_,n) <- sources]
   unless (map snd classes == [minBound..maxBound] && nub (map fst classes) == map fst classes)
@@ -191,7 +195,7 @@ readCatalogue sources = do
   rows <- inferConstructors heads readAll
   decls <- readAll [c | (_,c,_) <- rows]
   -- Share the constructor values across thousands of instance arguments.
-  refs <- forM rows $ \(_,c,_) -> (,) c <$> newName "ctor"
+  let refs = [(c,mkName ("ctor" ++ show i)) | (i,(_,c,_)) <- zip [0::Int ..] rows]
   let expand :: forall a. Data a => a -> Maybe (Q Exp)
       expand x | Just s <- cast x = Just [| Text.pack $(stringE (Text.unpack s)) |]
                | Just c <- cast x, Just v <- Map.lookup c env = Just (varE v)
@@ -199,9 +203,38 @@ readCatalogue sources = do
       env = Map.fromList refs
   unless (length refs == Set.size (Set.fromList (map (T.constructorName . fst) refs)))
     (fail "constructor label collision")
-  letE [valD (varP v) (normalB (dataToExpQ textOnly c)) [] | (c,v) <- refs]
-       (dataToExpQ expand (Reading rows decls))
+  -- Give each class its own top-level binding. The profiling code
+  -- generator cannot allocate a whole catalogue in one heap check.
+  ctorDefs <- forM refs $ \(c,v) -> binding v [t| T.Constructor |] (dataToExpQ textOnly c)
+  (headsExpr,headDefs) <- chunks "heads" [t| (Name,T.Constructor,Origin) |] expand rows
+  classDefs <- forM decls $ \d -> do
+    let label = "class" ++ show (classId d)
+        v = mkName label
+    (is,defs) <- chunks label [t| InstanceDecl |] expand (instanceDecls d)
+    header <- dataToExpQ expand d { instanceDecls = [] }
+    ds <- binding v [t| ClassDecl |] [| $(pure header) { instanceDecls = $(pure is) } |]
+    pure (varE v,defs ++ ds)
+  mainDef <- binding (mkName "reading") [t| Reading |]
+    [| Reading $(pure headsExpr) $(listE (map fst classDefs)) |]
+  pure (concat ctorDefs ++ headDefs ++ concatMap snd classDefs ++ mainDef)
   where
     textOnly :: forall a. Data a => a -> Maybe (Q Exp)
     textOnly x | Just s <- cast x = Just [| Text.pack $(stringE (Text.unpack s)) |]
                | otherwise = Nothing
+
+binding :: Name -> Q Type -> Q Exp -> Q [Dec]
+binding n t e = sequence [sigD n t, valD (varP n) (normalB e) []]
+
+-- Bound the size of each static expression independently of the number
+-- of visible instances. Chunk boundaries preserve order and multiplicity.
+chunks :: Data a => String -> Q Type -> (forall b. Data b => b -> Maybe (Q Exp)) -> [a] -> Q (Exp,[Dec])
+chunks prefix ty expand xs = do
+  parts <- forM (zip [0::Int ..] (groups xs)) $ \(i,part) -> do
+    let v = mkName (prefix ++ "Chunk" ++ show i)
+    ds <- binding v (appT listT ty) (dataToExpQ expand part)
+    pure (varE v,ds)
+  expr <- [| concat $(listE (map fst parts)) |]
+  pure (expr,concatMap snd parts)
+  where
+    groups [] = []
+    groups ys = let (part,rest) = splitAt 16 ys in part : groups rest

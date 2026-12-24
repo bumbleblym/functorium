@@ -71,8 +71,7 @@ import qualified Data.Traversable.WithIndex
 import qualified Data.Zip
 import qualified Witherable
 
-reading :: Reading
-reading = $(readCatalogue
+$(readCatalogue
   [ (Functor, Base, "Data.Functor", ''Data.Functor.Functor)
   , (Apply, Semigroupoids, "Data.Functor.Apply", ''Data.Functor.Apply.Apply)
   , (Applicative, Base, "Control.Applicative", ''Control.Applicative.Applicative)
