@@ -52,15 +52,38 @@ The [class selection](src/evidence/Functorium/Identifiers.hs) records
 each quoted GHC name with its public module and package. From those
 resolved names [generate](src/evidence/Functorium/ClassNames.hs) both
 `ClassId` and the input to the [reading](src/evidence/Functorium/Reading.hs).
-Distinguish homonyms by GHC identity, including re-exports. For each class,
+Distinguish homonyms by GHC identity, including re-exports.
+
+Before any instance query, [generate imports](src/evidence/import-modules)
+from one `ghc-pkg dump` of the build database. Import every exposed
+module of each [evidence package](src/evidence/packages) with its package
+qualifier. Different packages can expose the same module name. Include
+`ghc-boot-th` and `vector` directly. Otherwise GHC can see their
+`PprM` and `Id` instances in one build but miss them when reusing
+previously compiled interfaces. Explicit imports
+select the public constructor spellings and representations available
+for variance inference.
+
+For each class,
 [read](src/evidence/Functorium/Reify.hs) its parameters, quantified
 superclasses, functional dependencies and all method signatures with
 `reify`. Ask `reifyInstances` for the same class with a distinct fresh
 variable at every parameter. An [instance declaration](src/evidence/Functorium/Inventory.hs)
 keeps the complete argument list and its context in one scope. For example,
 `Monad m => Arrow (Kleisli m)` shares `m` between the prerequisite and
-the head. The inventory covers the instances visible to these imports.
-It cannot enumerate orphan instances in packages outside this build.
+the head. A quantified prerequisite binds its own variables locally.
+
+Inspecting instance heads can load further defining interfaces. Repeat
+the reading until it stabilises. Each additional pass that changes the
+reading must discover more instances in the finite package database.
+Sort declarations, superclasses and instance heads by qualified GHC
+names before comparing with a second reading in reverse source order.
+Orphan instances outside the imported environment remain out of scope.
+
+[Encode](src/evidence/Functorium/Encoding.hs) the complete reading into
+one byte string at compile time. The splice checks the round trip and
+emits one shared value decoded on demand. Constructor tags are local
+to the build. Only the catalogue JSON is a public interchange format.
 
 [Catalogue projection](src/Functorium/ClassEntry.hs) emits one edge per
 direct superclass and renders the class header, selected methods and all
@@ -621,8 +644,10 @@ and projection to keep URL writes within WebKit's history limit.
 
 [CI](.github/workflows/ci.yml) tests the Linux x64 Pages archive in
 parallel browsers before serialised deployment. It checks main again
-immediately before publishing. ARM Linux and Apple Silicon builds run
-independently. Apple Silicon also checks installed Chrome typography.
+immediately before publishing. ARM Linux runs alongside x64.
+The [Apple Silicon workflow](.github/workflows/macos.yml) runs weekly
+and on manual dispatch, including the installed Chrome typography check.
+Push and pull request checks have no dependency on a macOS runner.
 The Nix package records the clean source revision in `revision.txt` and
 uses `local` for unversioned sources. Check the publish step and the
 served revision separately from the overall workflow result.

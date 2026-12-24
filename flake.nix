@@ -8,10 +8,8 @@
         "aarch64-darwin" "aarch64-linux" "x86_64-linux"
       ];
       forSystem = f: eachSystem (system: f nixpkgs.legacyPackages.${system});
-      evidencePackages = p: with p; [
-        adjunctions comonad contravariant distributive functor-combinators indexed-traversable
-        invariant keys profunctors semialign semigroupoids these witherable
-      ];
+      evidencePackages = p: map (name: p.${name})
+        (nixpkgs.lib.splitString "\n" (nixpkgs.lib.removeSuffix "\n" (builtins.readFile ./src/evidence/packages)));
       library = pkgs: pkgs.haskellPackages.mkDerivation {
         pname = "functorium";
         version = "0.1.0.0";
@@ -23,10 +21,14 @@
             ./LICENSE ./README.md ./THIRD_PARTY_NOTICES.txt
           ];
         };
+        # ghc-pkg in the preprocessor must see the DB used by Cabal.
+        preConfigure = ''
+          export FUNCTORIUM_PACKAGE_DB="$packageConfDir"
+        '';
         isLibrary = true;
         isExecutable = true;
         libraryHaskellDepends = with pkgs.haskellPackages;
-          [ aeson base containers text template-haskell ] ++ evidencePackages pkgs.haskellPackages;
+          [ aeson base binary bytestring containers text template-haskell ] ++ evidencePackages pkgs.haskellPackages;
         executableHaskellDepends = with pkgs.haskellPackages; [ aeson base bytestring ];
         testHaskellDepends = with pkgs.haskellPackages;
           [ aeson base containers text template-haskell ] ++ evidencePackages pkgs.haskellPackages;

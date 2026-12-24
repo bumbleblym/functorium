@@ -9,7 +9,7 @@ module Functorium
 import Functorium.Catalogue (catalogue)
 import Functorium.Model
 
--- | Only direct constraints from class declarations, in declaration order.
+-- | Only direct constraints from class declarations, in qualified-name order.
 superclasses :: Catalogue -> ClassId -> [ClassId]
 superclasses guide child =
   [parent | Superclass parent sub _ <- relationships guide, sub == child]

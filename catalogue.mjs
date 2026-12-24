@@ -5,7 +5,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 
 export const frontendOnly = process.env.FUNCTORIUM_FRONTEND_ONLY === '1'
 export const metadata = [
   'functorium.cabal', 'cabal.project', 'cabal.project.local', 'cabal.project.freeze',
-  'flake.nix', 'flake.lock',
+  'flake.nix', 'flake.lock', 'src/evidence/packages', 'src/evidence/import-modules',
 ]
 
 const outputs = ['catalogue', 'operations', 'guide', 'comparisons'].map((name) => 'dist/' + name + '.json')

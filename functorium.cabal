@@ -12,6 +12,7 @@ maintainer:    bumbleblym@users.noreply.github.com
 homepage:      https://bumbleblym.github.io/functorium/
 bug-reports:   https://github.com/bumbleblym/functorium/issues
 build-type:    Simple
+extra-source-files: src/evidence/packages, src/evidence/import-modules
 extra-doc-files: README.md, THIRD_PARTY_NOTICES.txt
 
 source-repository head
@@ -59,14 +60,15 @@ library functorium-evidence
   other-modules:
     Functorium.ClassNames
     Functorium.Inventory
+    Functorium.Encoding
     Functorium.Reading
     Functorium.Reify
     Functorium.Constructor.Infer
   build-depends:
-    core, containers, text, template-haskell,
+    core, binary, bytestring >=0.11.2, containers, ghc-boot-th, text, template-haskell,
     adjunctions, comonad, contravariant, distributive, functor-combinators,
     indexed-traversable, invariant, keys, profunctors, semialign, semigroupoids,
-    these, witherable
+    these, vector, witherable
   if impl(ghc < 9.6)
     build-depends: foldable1-classes-compat
 

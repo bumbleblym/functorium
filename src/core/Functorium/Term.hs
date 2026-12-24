@@ -9,7 +9,7 @@ module Functorium.Term
   , Tensor (..), Former (..), formerKind, Head (..), Constructor (..), Role (..), rolesOf
   , Quantifier (..), FixedPoint (..), Constraint (..), Term (..), quantifyTerm
   , KindRule (..), KindError (..), inferKind, inferKindWith, kindOf
-  , unit, tensor, fun, splitUniversal, renderTerm
+  , unit, tensor, fun, splitUniversal, renderTerm, renderConstraint, renderContext
   ) where
 
 import Data.Data (Data)
@@ -208,30 +208,38 @@ renderHead (Former Fun) = "(->)"
 
 renderTerm :: Term -> Text
 renderTerm = render TopPrec
-  where
-    render :: TyPrec -> Term -> Text
-    render p (Quant _ [] [] body) = render p body
-    render p (Quant q bs cs body) = parens (p >= FunPrec) $
-      (if null bs then "" else T.unwords (quantifier q : [nameText n | Binder n _ <- bs]) <> ". ")
-      <> context cs <> render TopPrec body
-    render p (Fix fp n body) = binder p (fixedPoint fp) [nameText n] body
-    render _ (App (Con c) [x]) | constructorName c == "[]" = "[" <> render TopPrec x <> "]"
-    render _ (App (Former (Tensor Product)) [x,y]) =
-      "(" <> render TopPrec x <> ", " <> render TopPrec y <> ")"
-    render p (App (Former Fun) [x,y]) =
-      parens (p >= FunPrec) (render FunPrec x <> " -> " <> render TopPrec y)
-    render _ (App h []) = renderHead h
-    render p (App h args) = parens (p >= AppPrec) (T.unwords (renderHead h : map (render AppPrec) args))
-    binder p tag names body =
-      parens (p >= FunPrec) (T.unwords (tag : names) <> ". " <> render TopPrec body)
-    context [] = ""
-    context [c] = predicate c <> " => "
-    context cs = "(" <> T.intercalate ", " (map predicate cs) <> ") => "
-    predicate (Class cls xs) = T.unwords (nameText cls : map (render AppPrec) xs)
-    predicate (Equal a b) = render FunPrec a <> " ~ " <> render FunPrec b
-    quantifier Universal = "forall"
-    quantifier Existential = "exists"
-    fixedPoint Least = "μ"
-    fixedPoint Greatest = "ν"
-    parens True s = "(" <> s <> ")"
-    parens False s = s
+
+renderConstraint :: Constraint Term -> Text
+renderConstraint (Class cls xs) = T.unwords (nameText cls : map (render AppPrec) xs)
+renderConstraint (Equal a b) = render FunPrec a <> " ~ " <> render FunPrec b
+
+renderContext :: [Text] -> Text
+renderContext [] = ""
+renderContext [c] = c <> " => "
+renderContext cs = "(" <> T.intercalate ", " cs <> ") => "
+
+render :: TyPrec -> Term -> Text
+render p (Quant _ [] [] body) = render p body
+render p (Quant q bs cs body) = parens (p >= FunPrec) $
+  (if null bs then "" else T.unwords (quantifier q : [nameText n | Binder n _ <- bs]) <> ". ")
+  <> renderContext (map renderConstraint cs) <> render TopPrec body
+render p (Fix fp n body) = parens (p >= FunPrec) (fixedPoint fp <> " " <> nameText n <> ". " <> render TopPrec body)
+render _ (App (Con c) [x]) | constructorName c == "[]" = "[" <> render TopPrec x <> "]"
+render _ (App (Former (Tensor Product)) [x,y]) =
+  "(" <> render TopPrec x <> ", " <> render TopPrec y <> ")"
+render p (App (Former Fun) [x,y]) =
+  parens (p >= FunPrec) (render FunPrec x <> " -> " <> render TopPrec y)
+render _ (App h []) = renderHead h
+render p (App h args) = parens (p >= AppPrec) (T.unwords (renderHead h : map (render AppPrec) args))
+
+quantifier :: Quantifier -> Text
+quantifier Universal = "forall"
+quantifier Existential = "exists"
+
+fixedPoint :: FixedPoint -> Text
+fixedPoint Least = "μ"
+fixedPoint Greatest = "ν"
+
+parens :: Bool -> Text -> Text
+parens True s = "(" <> s <> ")"
+parens False s = s

@@ -1,0 +1,37 @@
+#!/bin/sh
+# GHC -F preprocessor. Keep package qualification even for duplicate module names.
+set -eu
+export LC_ALL=C
+# ghc-pkg sees the dev shell's packages by default. Nix builds configure
+# Cabal with a separate package database.
+if [ -n "${FUNCTORIUM_PACKAGE_DB:-}" ]; then
+    export GHC_PACKAGE_PATH="$FUNCTORIUM_PACKAGE_DB:"
+fi
+{
+    sed '/^-- Import exposed modules here\./,$d' "$2"
+    # Read the database once. A re-export is printed as "M from unit:N".
+    ghc-pkg dump | awk '
+        NR == FNR { wanted[$1] = 1; next }
+        /^[^[:space:]]/ { modules = 0 }
+        /^name:/ { pkg = $2 }
+        /^exposed-modules:/ && pkg in wanted { modules = 1; $1 = "" }
+        modules {
+            for (i = 1; i <= NF; i++) {
+                if (skip) { skip = 0; continue }
+                if ($i == "from") { skip = 1; continue }
+                sub(/,$/, "", $i)
+                if ($i != "") {
+                    print "import \"" pkg "\" " $i " ()"
+                    seen[pkg] = 1
+                }
+            }
+        }
+        END {
+            for (pkg in wanted) if (!(pkg in seen)) {
+                print "No exposed modules for " pkg > "/dev/stderr"
+                exit 1
+            }
+        }
+    ' src/evidence/packages -
+    sed '1,/^-- Import exposed modules here\./d' "$2"
+} > "$3"

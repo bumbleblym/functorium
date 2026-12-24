@@ -682,7 +682,7 @@ entries =
         }
     )
   , ( classEntry ComonadStore
-        [ Note ["a", "StoreT a b"] "Store s — A lookup function paired with the current position."
+        [ Note ["a", "Control.Comonad.Trans.Store.StoreT a b"] "Store s — A lookup function paired with the current position."
         ] Documentation
         { operations = ["pos", "peek"]
         , description = "Inspect a value at a position while retaining the current focus."

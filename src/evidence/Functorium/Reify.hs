@@ -1,4 +1,4 @@
-{-# LANGUAGE RankNTypes, TemplateHaskell #-}
+{-# LANGUAGE TemplateHaskell #-}
 
 -- | One account of class declarations, instance contexts and witness types.
 module Functorium.Reify
@@ -6,10 +6,10 @@ module Functorium.Reify
 
 import Control.Monad (forM, unless)
 import Data.Char (isDigit)
-import Data.Data (Data, cast)
+import qualified Data.ByteString as BS
 import qualified Data.Functor.Contravariant.Rep as Contra
 import qualified Data.Functor.Rep as Cov
-import Data.List (nub, sort)
+import Data.List (nub, sortOn)
 import qualified Data.Map.Strict as Map
 import Data.Maybe (fromMaybe)
 import qualified Data.Set as Set
@@ -17,10 +17,11 @@ import qualified Data.Text as Text
 import Data.Void (Void)
 import Functorium.Constructor.Infer (inferConstructors, kind)
 import qualified Functorium.Identifiers as C
+import Functorium.Encoding (encodeReading, decodeReading)
 import Functorium.Inventory
 import qualified Functorium.Term as T
 import Language.Haskell.TH
-import Language.Haskell.TH.Syntax (dataToExpQ)
+import Language.Haskell.TH.Syntax (lift)
 
 type Names = [(Name,T.Head)]
 type ClassNames = [(Name,C.ClassId)]
@@ -58,8 +59,8 @@ mentions t = case unwind t of
   (h,xs) -> [n | ConT n <- [h]] ++ [''[] | h == ListT] ++ concatMap mentions xs
 
 predicateNames :: Type -> [Name]
-predicateNames t = concatMap mentions (snd (unwind body))
-  where (_,_,body) = split t
+predicateNames t = concatMap predicateNames cs ++ concatMap mentions (snd (unwind body))
+  where (_,cs,body) = split t
 
 -- Prefer public spellings. Disambiguate colliding names with their
 -- defining module, including the unrelated Sum and Product functors.
@@ -150,7 +151,13 @@ names ns = go [] (nub ns)
           where candidate = nameBase n ++ if i == 0 then "" else show i
 
 variables :: Type -> [Name]
+variables (ForallT bs cs t) = filter (`notElem` map variable bs) (concatMap variables (t:cs))
 variables t = case unwind t of (h,xs) -> [n | VarT n <- [h]] ++ concatMap variables xs
+
+-- Qualify before applying display aliases. A package disambiguates
+-- equal module and occurrence names from different installations.
+qualified :: Name -> (Maybe String,String,Maybe String)
+qualified n = (nameModule n,nameBase n,namePackage n)
 
 type Source = (C.ClassId,C.Package,String,Name)
 type Reader = Constructors -> Q ClassDecl
@@ -172,7 +179,7 @@ readClass classes (cls,pkg,source,n) = do
   let roots = concatMap predicateNames supers ++ concatMap (mentions . snd) signatures ++
               concat [concatMap predicateNames (h:ctx) | InstanceD _ ctx h _ <- inst]
   pure (roots,\heads -> do
-    ps <- forM supers $ \s -> do
+    ps <- forM (sortOn (map qualified . mentions . bodyOf) supers) $ \s -> do
       let (locals,cs,body) = split s
       unless (null cs) (fail ("unsupported superclass " ++ pprint s))
       let inner = names (map variable locals) ++ scope
@@ -186,61 +193,49 @@ readClass classes (cls,pkg,source,n) = do
     is <- forM inst $ \d -> case d of
       InstanceD _ ctx h _ | (ConT c,xs) <- unwind h, c == n -> do
         let bound = names (concatMap variables (h:ctx))
-        either fail pure $ InstanceDecl <$> traverse (predicate classes heads bound) ctx <*> pure cls
+            requirement ty =
+              let (locals,cs,body) = split ty
+                  readPred = predicate classes heads (names (map variable locals) ++ bound)
+              in Requires <$> traverse binder locals <*> traverse readPred cs <*> readPred body
+        row <- either fail pure $ InstanceDecl <$> traverse requirement ctx <*> pure cls
                      <*> traverse (term heads False bound) xs
+        pure ((map qualified (concatMap mentions xs), instanceArguments row, instanceContext row),row)
       _ -> fail ("unsupported instance " ++ pprint d)
-    pure (Decl cls n pkg (Text.pack source) params ps deps ms (sort is)))
+    pure (Decl cls n pkg (Text.pack source) params ps deps ms (map snd (sortOn fst is))))
+  where bodyOf t = let (_,_,body) = split t in body
 
-readCatalogue :: [Source] -> Q [Dec]
-readCatalogue sources = do
+-- Query in caller order. Canonicalise the results, never the input order.
+collect :: [Source] -> Q Reading
+collect sources = do
   let classes = [(n,c) | (c,_,_,n) <- sources]
   (roots,readers) <- unzip <$> traverse (readClass classes) sources
-  let ns = Set.toAscList (Set.fromList (concat roots))
+  let ns = sortOn qualified (Set.toList (Set.fromList (concat roots)))
       readAll cs = traverse ($ Map.fromList (zip ns cs)) readers
   heads <- labels ns
   rows <- inferConstructors heads readAll
-  decls <- readAll [c | (_,c,_) <- rows]
-  -- Share the constructor values across thousands of instance arguments.
-  let refs = [(c,mkName ("ctor" ++ show i)) | (i,(_,c,_)) <- zip [0::Int ..] rows]
-  let expand :: forall a. Data a => a -> Maybe (Q Exp)
-      expand x | Just s <- cast x = Just [| Text.pack $(stringE (Text.unpack s)) |]
-               | Just c <- cast x, Just v <- Map.lookup c env = Just (varE v)
-               | otherwise = Nothing
-      env = Map.fromList refs
-  unless (length refs == Set.size (Set.fromList (map (T.constructorName . fst) refs)))
-    (fail "constructor label collision")
-  -- Give each class its own top-level binding. The profiling code
-  -- generator cannot allocate a whole catalogue in one heap check.
-  ctorDefs <- forM refs $ \(c,v) -> binding v [t| T.Constructor |] (dataToExpQ textOnly c)
-  (headsExpr,headDefs) <- chunks "heads" [t| (Name,T.Constructor,Origin) |] expand rows
-  classDefs <- forM decls $ \d -> do
-    let label = "class" ++ show (classId d)
-        v = mkName label
-    (is,defs) <- chunks label [t| InstanceDecl |] expand (instanceDecls d)
-    header <- dataToExpQ expand d { instanceDecls = [] }
-    ds <- binding v [t| ClassDecl |] [| $(pure header) { instanceDecls = $(pure is) } |]
-    pure (varE v,defs ++ ds)
-  mainDef <- binding (mkName "reading") [t| Reading |]
-    [| Reading $(pure headsExpr) $(listE (map fst classDefs)) |]
-  pure (concat ctorDefs ++ headDefs ++ concatMap snd classDefs ++ mainDef)
-  where
-    textOnly :: forall a. Data a => a -> Maybe (Q Exp)
-    textOnly x | Just s <- cast x = Just [| Text.pack $(stringE (Text.unpack s)) |]
-               | otherwise = Nothing
+  ds <- readAll [c | (_,c,_) <- rows]
+  pure (Reading rows (sortOn (qualified . classNameGHC) ds))
 
-binding :: Name -> Q Type -> Q Exp -> Q [Dec]
-binding n t e = sequence [sigD n t, valD (varP n) (normalB e) []]
-
--- Bound the size of each static expression independently of the number
--- of visible instances. Chunk boundaries preserve order and multiplicity.
-chunks :: Data a => String -> Q Type -> (forall b. Data b => b -> Maybe (Q Exp)) -> [a] -> Q (Exp,[Dec])
-chunks prefix ty expand xs = do
-  parts <- forM (zip [0::Int ..] (groups xs)) $ \(i,part) -> do
-    let v = mkName (prefix ++ "Chunk" ++ show i)
-    ds <- binding v (appT listT ty) (dataToExpQ expand part)
-    pure (varE v,ds)
-  expr <- [| concat $(listE (map fst parts)) |]
-  pure (expr,concatMap snd parts)
-  where
-    groups [] = []
-    groups ys = let (part,rest) = splitAt 16 ys in part : groups rest
+readCatalogue :: [Source] -> Q Exp
+readCatalogue sources = do
+  -- Inspecting the instance heads can demand additional defining
+  -- interfaces (including transitive re-exports). The package database
+  -- is finite and loaded instances only grow.
+  let size = sum . map (length . instanceDecls) . classRows
+      settle previous = do
+        next <- collect sources
+        if previous == next then pure next
+          else if size next > size previous then settle next
+          else fail "the GHC reading changed without new instances"
+  reading <- collect sources >>= settle
+  backwards <- collect (reverse sources)
+  unless (reading == backwards) $ fail $
+    "reading depends on source order: " ++ show
+    [(classId x,length (instanceDecls x),length (instanceDecls y))
+    | (x,y) <- zip (classRows reading) (classRows backwards), x /= y]
+  let bytes = encodeReading reading
+  unless (decodeReading bytes == reading) (fail "reading failed its binary round trip")
+  runIO $ putStrLn ("Reading: " ++ show (length sources) ++ " classes, " ++
+    show (sum (map (length . instanceDecls) (classRows reading))) ++ " instances, " ++
+    show (BS.length bytes) ++ " bytes")
+  [| decodeReading $(lift bytes) |]

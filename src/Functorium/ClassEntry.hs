@@ -42,8 +42,13 @@ headKey i = map (renderTerm . rename) args
     rename t = t
 
 renderInstance :: InstanceDecl -> Text
-renderInstance i = renderTerm (Quant Universal [] (instanceContext i) (App (Var owner) (instanceArguments i)))
-  where owner = maybe (error "empty class name") id (mkName (classLabel (instanceClass i)))
+renderInstance i = renderContext (map requirement (instanceContext i)) <>
+  renderConstraint (Class (className (instanceClass i)) (instanceArguments i))
+  where
+    requirement (Requires [] [] goal) = renderConstraint goal
+    requirement (Requires bs cs goal) =
+      let prefix = if null bs then "" else "forall " <> Text.unwords [nameText n | Binder n _ <- bs] <> ". "
+      in "(" <> prefix <> renderContext (map renderConstraint cs) <> renderConstraint goal <> ")"
 
 -- A description may annotate an existing instance only. Report missing
 -- and ambiguous targets with their class and full argument list.
@@ -54,8 +59,7 @@ attachDescriptions d notes = do
       annotate i = case Map.lookup i descriptions of
         Just ns@((rank,_):_) -> (rank,C.Instance (renderInstance i) (Text.intercalate " " (map snd ns)))
         _ -> (length notes,C.Instance (renderInstance i) "")
-      order (rank,i) = (rank,C.instanceType i)
-  pure (map snd (sortOn order (map annotate (instanceDecls d))))
+  pure (map snd (sortOn fst (map annotate (instanceDecls d))))
   where
     index = Map.fromListWith (++) [(headKey i,[i]) | i <- instanceDecls d]
     target (rank,Note args desc) = case Map.findWithDefault [] args index of

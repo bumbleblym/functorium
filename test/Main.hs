@@ -531,7 +531,7 @@ checkCatalogue = do
       && superclasses catalogue ZipWithKey == [Keyed, KeyZip]
   check "invariant diamond" $
     superclasses catalogue Invariant == [] && superclasses catalogue Functor == []
-      && superclasses catalogue Internative == [Inplus, Inplicative]
+      && superclasses catalogue Internative == [Inplicative, Inplus]
   check "indexed traversal" $
     superclasses catalogue WitherableWithIndex `elem`
       [[TraversableWithIndex, Witherable], [TraversableWithIndex, FilterableWithIndex, Witherable]]

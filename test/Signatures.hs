@@ -186,7 +186,7 @@ checkDeclarations = do
       infer = inferKindWith (Just (Map.singleton c [Type])) []
       parent = D.Super [Binder (name 'a') Type] C.Functor [App (Var (name 'p')) [v 'a']]
   check "one row per class and distinct methods within each row" $
-    keys == universe && all (\d -> let ns = [m | D.MethodDecl m _ <- D.methods d]
+    List.sort keys == universe && all (\d -> let ns = [m | D.MethodDecl m _ <- D.methods d]
                                    in length ns == Set.size (Set.fromList ns)) ds
   check "every declared method and superclass is well kinded" $
     all ((== Right ()) . D.checkDeclaration) ds
@@ -274,7 +274,15 @@ checkInstances = do
         | c <- universe]
   check "conditional instances retain the variable shared by the context and head" $
     case filter (headIs "Kleisli") (rows C.Arrow) of
-      [D.InstanceDecl [Class cls [m]] _ [App _ [t]]] -> nameText cls == "Monad" && m == t
+      [D.InstanceDecl [D.Requires [] [] (Class cls [m])] _ [App _ [t]]] -> nameText cls == "Monad" && m == t
+      _ -> False
+  check "instances from exposed modules outside the class selection" $
+    mentions "ListF" C.Functor && mentions "ListF" C.Alt &&
+    mentions "Data.Profunctor.Yoneda.Yoneda" C.Functor
+  check "a quantified prerequisite retains its local variable" $
+    case filter (headIs "PostT") (rows C.Invariant) of
+      [i] -> or [nameText cls == "Contravariant" && x == y
+                | D.Requires [Binder x _] [] (Class cls [App _ [App _ [App (Var y) [],_]]]) <- D.instanceContext i]
       _ -> False
   check "a multi-parameter head includes its concrete index" $
     any (\i -> map renderTerm (D.instanceArguments i) == ["Int","[]"]) (rows C.FunctorWithIndex)

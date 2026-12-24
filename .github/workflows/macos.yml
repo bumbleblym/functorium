@@ -1,0 +1,46 @@
+name: Apple Silicon
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '17 3 * * 1'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: apple-silicon-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  macos:
+    name: Check (macos-15)
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c # v32.1.1
+        with:
+          install_url: https://releases.nixos.org/nix/nix-2.35.2/install
+          install_sha256: 9adda97297d9e8ab360df95c729eabff4f4f93d6db091953c3a68f29e3fb130c
+      - name: Check flake and build from the committed lock
+        run: |
+          nix flake check --no-update-lock-file -L
+          nix build --no-update-lock-file -L
+      - name: Verify a reproducible rebuild
+        run: nix build --no-update-lock-file --rebuild --no-link -L
+      - name: Exercise the development shell and packaged launcher
+        run: |
+          nix develop --no-update-lock-file -c npm test
+          nix develop --no-update-lock-file -c python3 test/serve.py
+          git diff --exit-code -- flake.lock
+      - name: Check actual Chrome typography on Apple Silicon
+        env:
+          CHROMIUM: /Applications/Google Chrome.app/Contents/MacOS/Google Chrome
+        run: |
+          python3 -m venv "$RUNNER_TEMP/typography"
+          source "$RUNNER_TEMP/typography/bin/activate"
+          python -m pip install -r test/requirements.txt
+          python -B test/render.py chromium --typography

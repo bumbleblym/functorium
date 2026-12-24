@@ -103,6 +103,12 @@ Exercise the bound application in `forall a. Functor (p a)`, including
 substitution and higher-rank rejection. Kind-check every projected method
 in an empty scope.
 
+The splice compares the entire reading against a fresh query in reverse
+source order. Keep the queries in the supplied order and sort their
+results. Check that the encoded bytes decode to the same reading.
+Exercise instances from exposed modules outside the class selection,
+including `ListF` and the quantified constraint on `PostT`.
+
 Compare the exported instance count of each class with its reading.
 Check a concrete index, a shared context variable, several descriptions
 on the same instance and an unmatched description. For a different
@@ -327,6 +333,41 @@ splice records reification, indexing, witness and control times at
 compile time. Its test executable prints the samples from the last build
 and measures the reading prism and position check afresh. Rebuild the evidence
 suite to remeasure the splice.
+
+### Profile the reading
+
+In the Haskell shell, use a fresh build directory for each measurement.
+
+```sh
+cabal build lib:functorium-evidence --builddir=dist-newstyle/profile \
+  --ghc-options="-ddump-timings -ddump-splices -ddump-to-file"
+find dist-newstyle/profile -name 'Reading.dump-timings' -exec cat {} \;
+find dist-newstyle/profile -name 'Reading.dump-splices' -exec wc -c {} \;
+```
+
+Compare the same GHC version, optimisation and build mode. The splice
+reports the payload size. The dump includes escaped bytes and generated
+syntax. Inspect code generation separately from typechecking, which
+includes splice execution. Measure full build wall time separately.
+
+With GHC 9.12.4.20261102 on Linux x64, the following measurements compare
+the previous declaration splice at `eac8c98` with the single literal.
+The latter also reads every exposed evidence module and checks reversal.
+
+| Measurement | Declarations | One literal |
+| --- | ---: | ---: |
+| Instances | 2,766 | 3,358 |
+| Splice dump, bytes | 8,967,697 | 1,389,308 |
+| Renaming and typechecking, ms | 18,127 | 6,970 |
+| Code generation, ms | 9,358 | 79 |
+| Sum of reported phase times, ms | 38,084 | 9,466 |
+
+The Cabal payload was 440,286 bytes. Reversing the source list in a
+separate compilation emitted identical bytes. The Nix package uses a
+different Cabal unit ID in its GHC names, so compare exported JSON across
+build environments. These are diagnostic figures.
+Rerun the comparison on the same machine before drawing conclusions
+about another compiler or package set.
 
 ### Catalogue regression
 

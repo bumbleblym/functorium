@@ -7,7 +7,7 @@ module Prism (checkReading) where
 
 import Control.Monad (forM_, unless)
 import Data.Either (isLeft)
-import Data.List (nub)
+import Data.List (nub, sort, sortOn)
 import qualified Data.Map.Strict as Map
 import qualified Data.Text as Text
 import Data.Void (Void)
@@ -76,8 +76,14 @@ checkReading :: IO ()
 checkReading = do
   let ids = map D.classId D.declarations
       names = map D.classNameGHC D.declarations
-  unless (ids == universe && nub names == names && all (\c -> D.classId (D.declaration c) == c) ids)
+      key n = (TH.nameModule n,TH.nameBase n,TH.namePackage n)
+  unless (sort ids == universe && nub names == names && names == sortOn key names &&
+          all (\c -> D.classId (D.declaration c) == c) ids)
     (fail "class identities and GHC declarations disagree")
+  forM_ D.declarations $ \d -> do
+    let supers = [D.classNameGHC (D.declaration c) | D.Super _ c _ <- D.parents d]
+    unless (supers == sortOn key supers) $
+      fail ("superclasses out of order for " ++ show (D.classNameGHC d))
   forM_ generated $ \t -> do
     unless (T.inferKindWith (Just D.classKinds) [] t == Right T.Type)
       (fail ("ill-kinded generated input " ++ show t))

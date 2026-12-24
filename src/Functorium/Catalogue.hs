@@ -3,7 +3,6 @@
 -- | Canonical definitions, laws, instances, links and comparison notes.
 module Functorium.Catalogue (catalogue) where
 
-import Data.List (partition)
 import qualified Data.Map.Strict as Map
 import Functorium.Declarations (packageVersions)
 import Functorium.Model
@@ -877,7 +876,7 @@ catalogue = Catalogue
           }
       )
     ]
-  , relationships = coreParents ++
+  , relationships = superclassEdges ++
     [ Conceptual Extension (Class Apply) (Class Applicative)
         "Add pure to compatible application."
     , Conceptual Extension (Class Bind) (Class Monad)
@@ -927,7 +926,7 @@ catalogue = Catalogue
     , Conceptual Analogy (Class Profunctor) (Class Contravariant)
         "The first parameter varies contravariantly."
     ]
-    ++ extraParents ++ Functors.links
+    ++ Functors.links
   , comparisons =
     [ Comparison (Class Applicative) (Class Monad)
         "Applicative fixes the computations in advance. With Monad, a result can determine which computation comes next."
@@ -983,8 +982,3 @@ catalogue = Catalogue
         "Conclude adds a neutral impossible branch to the routing operation of Decide."
     ]
   }
-  where
-    -- Retain the order of both sections in the version 1 export.
-    (extraParents,coreParents) = partition fromExtras superclassEdges
-    fromExtras (Superclass _ cls _) = Class cls `elem` map fst Functors.entries
-    fromExtras _ = False
