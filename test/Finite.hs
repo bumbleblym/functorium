@@ -163,6 +163,60 @@ verify ms t = do
         fail ("Finite reduction mismatch for " ++ show (renderTerm t) ++ " in " ++ show (i,j,label)
               ++ ": " ++ show original ++ " vs " ++ show reduced ++ " at " ++ show n)
 
+-- The reference laws give expected answers independently of the search.
+-- Reject false matches and report how many valid pairs search recognises.
+-- A missed isomorphism is a coverage gap, never a negative example.
+checkCoverage :: String -> [(Term,Term,Bool)] -> IO ()
+checkCoverage label cases = do
+  let results = [(s,t,valid,matches s t) | (s,t,valid) <- cases]
+      hits = length [() | (_,_,True,True) <- results]
+      total = length [() | (_,_,True,_) <- results]
+  forM_ results $ \(s,t,valid,found) ->
+    unless (valid || not found) $
+      fail (label ++ " admitted " ++ show (renderTerm s,renderTerm t))
+  putStrLn (label ++ " coverage: " ++ show hits ++ "/" ++ show total)
+
+-- Fiore, Di Cosmo & Balat (2006), Lemma 2.5. Check each premise with
+-- the structural laws, separately from coverage of the conclusion.
+checkExchange :: IO ()
+checkExchange = do
+  let var n = App (Var (singletonName n)) []
+      x = var 'x'
+      z = var 'z'
+      y = var 'y'
+      u = var 'u'
+      w = var 'w'
+      pair = tensor Product
+      choice = tensor Sum
+      one = unit Product
+      block s t i j = fun j (choice (fun i s) (fun i t))
+      exchange s t p r i j k l =
+        ((pair s r,pair p t),(pair i j,pair k l),
+         (pair (block s t i j) (block p r k l),pair (block s t k l) (block p r i j)))
+      -- (x × u) × w ≅ u × (x × w). Vary either premise independently.
+      general r l = exchange x (pair x z) y (pair y r) u (pair l w) (pair x u) w
+      martin = exchange x x y y u w w u
+      pending = pair x (choice x y)
+      deferred = exchange pending pending y y u w w u
+      inside h (p,q,(s,t)) = (p,q,(h s,h t))
+      f t = App (Var (singletonName 'f')) [t]
+      hidden = Quant Existential [Binder (singletonName 'x') Type]
+      power t n = foldr pair one (replicate n t)
+      series n t r = foldr1 choice [pair (power t (n-1-i)) (power r i) | i <- [0..n-1]]
+      -- Eqs. (6), (8) and (9). Distribution establishes the first premise.
+      family n t i j = exchange (choice t x) (series n t x)
+        (choice (power t n) (power x n)) (series n (pair t t) (pair x x)) i j j i
+      valid = [general z x,martin,inside f martin,inside hidden martin,deferred,
+               family 3 one x y,family 3 one x (fun x (choice one one)),
+               family 3 y u w,family 5 y u w]
+      cases = [(e,(True,True)) | e <- valid] ++
+              [(general u x,(False,True)),(general z y,(True,False))]
+  forM_ cases $ \((p,q,_),expected) ->
+    unless ((uncurry matches p,uncurry matches q) == expected) $
+      fail ("Lemma 2.5 premises at " ++ show (p,q))
+  checkCoverage "Fiore et al. Lemma 2.5"
+    [(s,t,l && r) | ((_,_,(s,t)),(l,r)) <- cases]
+
 -- Fiore, Di Cosmo & Balat §2.3. Calculate the four finite-set cases
 -- directly on the source. Only the zero/nonzero distinction matters.
 checkEmptiness :: Term -> Term -> IO ()
@@ -173,12 +227,22 @@ checkEmptiness a b = do
       combine ts = [op x y | op <- [tensor Product,tensor Sum,fun], x <- ts, y <- ts]
       terms = small ++ combine small
       emptyAt t = [cardinality (i,j,"Identity",id) t == 0 | i <- [0,1], j <- [0,1]]
-  forM_ (combine terms) $ \t ->
-    unless (matches t zero == and (emptyAt t)) $
-      fail ("Corollary 2.8 at " ++ show (renderTerm t))
-  forM_ [(x,y) | x <- terms, y <- terms, x < y] $ \(x,y) ->
-    unless (matches (neg x) (neg y) == (emptyAt x == emptyAt y)) $
-      fail ("Proposition 2.7 at " ++ show (renderTerm x,renderTerm y))
+  checkCoverage "Fiore et al. Corollary 2.8"
+    [(t,zero,and (emptyAt t)) | t <- combine terms]
+  checkCoverage "Fiore et al. Proposition 2.7"
+    [(neg x,neg y,emptyAt x == emptyAt y) | x <- terms, y <- terms, x < y]
+  -- Keep representative positive and negative examples beyond the
+  -- generated depths. Only require matches for implemented laws.
+  let via t = tensor Product a (tensor Product (fun a b) (neg t))
+      split = neg (tensor Sum a b)
+      components = tensor Product (neg a) (neg b)
+  unless (matches split components && matches (neg (unit Product)) zero) $
+    fail "Expected sum-domain splitting and terminal-domain elimination"
+  checkCoverage "Fiore et al. examples"
+    [(neg (neg (neg a)),neg a,True), (neg (fun a b),tensor Product (neg (neg a)) (neg b),True),
+     (tensor Product a (neg a),zero,True), (via b,zero,True), (neg (fun a a),zero,True),
+     (tensor Product a (neg b),zero,False), (neg (fun a b),zero,False),
+     (neg (neg a),a,False), (tensor Product a a,a,False), (tensor Sum (neg a) (neg a),neg a,False)]
   -- §2.3, including Eq. (10). Even equal cardinalities in all finite
   -- models do not license comparison of arbitrary sums and arrows.
   unless (not (matches (fun (neg (neg a)) a) (tensor Sum a (neg a))) &&
@@ -207,6 +271,7 @@ checkReductions terms = do
         , fun (hom variance a) (fun (hom variance b) (f x))
         , fun (f x) (fun (hom (dual variance) a) b)
         ]
+  checkExchange
   checkEmptiness a b
   forM_ [minBound .. maxBound] $ \variance ->
     forM_ (actions variance) $ \(label,action) -> do
@@ -222,10 +287,13 @@ checkReductions terms = do
   let churchBool = q (fun x (fun x x))
   unless (cardinality m (q (fun x x)) == 1 && cardinality m churchBool == 2) $
     fail "Expected one polymorphic identity and two projections"
-  -- Lemma 2.5 on Martin's identity. Check the actual reduct in each
-  -- model, including zero exponents and repeated alternatives.
+  -- Compare both sides of Martin's identity independently of matches.
   let block t i j = fun j (tensor Sum (fun i t) (fun i t))
-  verify models (tensor Product (block a a b) (block b b a))
+      side i j = tensor Product (block a i j) (block b j i)
+  forM_ models $ \model ->
+    unless (cardinality model (side a b) == cardinality model (side b a)) $
+      fail "Martin's identity in the finite model"
+  forM_ [side a b,side b a] (verify models)
   -- The initial and final carriers of the identity have different sizes.
   let identityCarrier fp = Fix fp (singletonName 'x') x
       hidden = Quant Existential [Binder (singletonName 'x') Type] x

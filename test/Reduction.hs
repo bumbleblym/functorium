@@ -153,55 +153,21 @@ examples rule = case rule of
   TerminalResult ->
     let terminal t = (fun a (unit t), one)
     in Canonical (terminal Product) (terminal Sum)
-  -- Fiore, Di Cosmo & Balat (2006), Lemma 2.5. The second premise
-  -- need not be a simple swap. Here (x × u) × w ≅ u × (x × w).
-  WilkieGurevic ->
-    let z = var 'z'
-        y = var 'y'
-        u = var 'u'
-        w = var 'w'
-        block s t i j = fun j (choice (fun i s) (fun i t))
-        exchange s t p r i j k l =
-          (pair (block s t i j) (block p r k l),pair (block s t k l) (block p r i j))
-        general r l = exchange x (pair x z) y (pair y r) u (pair l w) (pair x u) w
-        martin = exchange x x y y u w w u
-        pending = pair x (choice x y)
-        deferred = exchange pending pending y y u w w u
-        inside h (s,t) = (h s,h t)
-        hidden = Quant Existential [Binder (singletonName 'x') Type]
-        power t n = foldr pair one (replicate n t)
-        series n t r = foldr1 choice [pair (power t (n-1-i)) (power r i) | i <- [0..n-1]]
-        -- Eqs. (6), (8) and (9). The premise is polynomial equality
-        -- after distribution, so syntactic identity would be insufficient.
-        family n t i j = exchange (choice t x) (series n t x)
-          (choice (power t n) (power x n)) (series n (pair t t) (pair x x)) i j j i
-        wilkie = family 3 one x y
-        bothSides (s,t) = [s,t]
-    in Branch (general z x :| [martin,inside f martin,inside hidden martin,
-                               deferred,wilkie,family 3 one x (fun x (choice one one)),
-                               family 3 y u w,family 5 y u w])
-         (snd martin :| concatMap bothSides [general u x,general z y])
-  -- Fiore, Di Cosmo & Balat (2006), Prop. 2.7 and Cor. 2.8.
-  -- Boolean equivalence applies to negations, not arbitrary types.
-  NegatedType ->
-    let neg t = fun t zero
-    in Branch ((neg (neg (neg a)),neg a) :|
-         [(neg (fun a b),pair (neg (neg a)) (neg b)),
-          (neg (choice a b),pair (neg a) (neg b))])
-       (neg (neg a) :| [pair a a,choice (neg a) (neg a)])
-  EmptyType ->
-    let contradiction t = pair a (fun t zero)
-        indirect t = pair a (pair (fun a b) (fun t zero))
-    in Branch ((contradiction a,zero) :| [(indirect b,zero),(fun (fun a a) zero,zero)])
-       (contradiction b :| [indirect c, fun (fun a b) zero])
-  -- A map is determined when its input cannot coexist with
-  -- these hypotheses. The second case needs both hypotheses together.
+  -- Curry, reverse SplitProductResult, then annihilate the result.
+  -- One explicit map must witness every input, including duplicates.
   Absorption ->
-    let direct t = pair (fun a zero) (fun (pair t b) c)
-        context t = pair (fun a b) (fun t zero)
-        indirect t = pair (context t) (fun a c)
-    in Branch ((direct a,fun a zero) :| [(indirect b,context b)])
-       (direct x :| [indirect x])
+    let neg t = fun t zero
+        direct t = pair (neg a) (fun (pair t b) c)
+        repeated t = pair (neg (pair a a)) (fun (pair a t) c)
+        pending = pair b (choice a c)
+        indirect = pair (fun a b) (pair (neg b) (fun a c))
+        quantified t = pair (bind "a" (neg (f a))) (bind "ab" (fun t b))
+    in Branch ((direct a,neg a) :|
+         [(pair (neg a) (fun a b),neg a), (pair (neg a) (neg a),neg a),
+          (repeated a,neg (pair a a)), (pair (neg a) (fun a pending),neg a),
+          (quantified (f a),bind "a" (neg (f a))), (f (direct a),f (neg a))])
+       (direct x :| [repeated b,indirect,quantified a,
+         pair (fun a b) (fun a c),pair (neg a) a,choice (neg a) (fun a b)])
   -- Reverse Eq. (2) then use the upper schema of Fig. 3 for covariance.
   -- Reverse Eq. (1) then use the lower schema for contravariance.
   ExposeRepresentingMaps v ->
@@ -301,20 +267,27 @@ checkAlternatives = do
     fail "Both orders must reach the same four summands"
   -- Retain both alternatives before the surrounding operation splits
   -- the product. The two results need not reduce to each other.
-  let alternatives rule wrap =
-        let separate = pair (wrap a) (wrap (plus a b))
-        in oneStep (factorise (wrap factored)) == Set.fromList
-             [(Distributivity,factorise (wrap expandedInput)),(rule,factorise separate)]
+  let components wrap = pair (wrap a) (wrap left)
+      alternatives rule wrap = oneStep (factorise (wrap factored)) == Set.fromList
+        [(Distributivity,factorise (wrap expandedInput)),(rule,factorise (components wrap))]
   unless (alternatives SplitProductResult (fun x) &&
           alternatives UniversalProduct (bind "a")) $
     fail "Splitting the result must preserve the alternative of distributing first"
   let fromSum = fun left
       fromCases = pair (fun a factored) (fun b factored)
-      toComponents = pair (fromSum a) (fromSum left)
   unless (oneStep (factorise (fromSum factored)) == Set.fromList
-           [(SplitSumDomain,factorise fromCases), (SplitProductResult,factorise toComponents),
+           [(SplitSumDomain,factorise fromCases), (SplitProductResult,factorise (components fromSum)),
             (Distributivity,factorise (fromSum expandedInput))]) $
     fail "A pending product result must still allow its input to split"
+  -- Removing the extra map is one choice. It must leave both
+  -- reductions inside the map available at the same starting node.
+  let witness = fun x (unit Sum)
+      alongside t = pair witness (fun x t)
+  unless (oneStep (factorise (alongside factored)) == Set.fromList
+           [(Absorption,factorise witness),
+            (Distributivity,factorise (alongside expandedInput)),
+            (SplitProductResult,factorise (pair witness (components (fun x))))]) $
+    fail "Absorption must compete with splitting and distribution"
   -- The same target can have two different justifications.
   let constant = q (fun x b)
       target = factorise b

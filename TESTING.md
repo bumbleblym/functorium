@@ -113,19 +113,19 @@ separate from syntactic rejections.
 They demonstrate the consequences of `seq` and an unlawful mapping without
 establishing parametricity or lawfulness for any class of programs.
 
-For [Wilkie–Gurevič](ARCHITECTURE.md#generalised-wilkiegurevič-identities),
-include a polynomial premise requiring distribution and an exponent
-premise beyond commutativity. Break one premise at a time. Check both
-directions of each rejected pair so the orientation of the exchange
-cannot mask a missing premise.
+Distinguish a law's validity from the current search's coverage.
+Keep [Fiore et al.](REFERENCES.md#remarks-on-isomorphisms-in-typed-lambda-calculi-with-empty-and-sum-types)
+as [reference cases](test/Finite.hs). Fail on incorrect matches and
+report the fraction of valid pairs recognised. For Lemma 2.5 check the
+two premises separately, including distribution and an exponent product
+beyond commutativity. Break one premise at a time. For Proposition 2.7
+and Corollary 2.8 calculate emptiness on the source terms while varying
+the base types independently. Include ordinary types with equal finite
+cardinalities that lack an isomorphism.
 
-For [empty and negated types](ARCHITECTURE.md#empty-and-negated-types),
-calculate zero and nonzero cardinalities on the original syntax in
-[finite models](test/Finite.hs). Vary the base types independently.
-Check both directions of each criterion. Keep a pair of ordinary types
-that agree in every finite model yet lack an isomorphism. For absorption,
-vary a single hypothesis in the remaining context and check the labelled
-step before checking the shared key.
+For `Absorption`, require the exact labelled step before comparing keys.
+Vary the shared input, its multiplicity and the result of the witness.
+Reject an indirect chain even if composing its maps could give a witness.
 
 For changes to [scope handling](ARCHITECTURE.md#scope-depth), exercise
 `strengthenAt` on used and unused slots at different depths. The type

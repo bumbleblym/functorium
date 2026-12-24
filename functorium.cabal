@@ -45,7 +45,6 @@ library
   other-modules:
     Functorium.Functors
     Functorium.Identifiers
-    Functorium.Normal.Fiore
     Functorium.Normal.Rule
     Functorium.Normal.Scope
     Functorium.Normal.Structure

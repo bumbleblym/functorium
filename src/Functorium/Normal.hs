@@ -1,4 +1,4 @@
-{-# LANGUAGE DataKinds #-}
+{-# LANGUAGE DataKinds, GADTs #-}
 
 -- | Comparison in the total, extensional, parametric model described in
 -- ARCHITECTURE.md. Tests exercise the implementation. Soundness relies
@@ -15,12 +15,11 @@ module Functorium.Normal
 
 import Control.Monad (guard)
 import Data.Either (partitionEithers)
-import Data.List (delete, nub)
+import Data.List (delete, isSubsequenceOf, nub)
 import Data.Maybe (isJust, maybeToList)
 import Data.Set (Set)
 import qualified Data.Set as Set
 import Functorium.Dual (dual)
-import Functorium.Normal.Fiore (emptySteps, wilkieGurevic)
 import Functorium.Normal.Rule
 import Functorium.Normal.Scope
 import Functorium.Normal.Structure
@@ -167,6 +166,29 @@ splitSumDomain u@(Normal xs) y =
   where
     law = if u == combine Sum [] then EmptyDomain else SplitSumDomain
 
+-- Compare just two maps. Align their universal slots without opening
+-- existential witnesses or collecting facts about the rest of the product.
+data Open n where
+  Open :: Binders n m -> Power m -> Open n
+
+open :: Binders n m -> Power m -> Open n
+open ks (Power (Normal []) (AQuant Universal k (Normal [p]))) = open (Push k ks) p
+open ks p = Open ks p
+
+-- (u → Void) × ((u × v) → a) ≅ u → Void. Currying has already
+-- sorted the inputs, so a subsequence checks the full multiplicity of u.
+absorbs :: Power n -> Power n -> Bool
+absorbs witness candidate = case (open Here witness, open Here candidate) of
+  (Open ls (Power u (ASum [])), Open ks p) ->
+    let Normal xs = domain p
+        covers f = let Normal ys = rename f u in isSubsequenceOf ys xs
+    in any covers (align ls ks)
+  _ -> False
+  where
+    -- A distributable result delays splitting the arrow into powers.
+    domain (Power (Normal []) (AApp (Former Fun) [u,_])) = u
+    domain (Power u _) = u
+
 -- Rebuild only the surrounding context. The label describes the inner
 -- redex even when rebuilding sorts factors or removes a vacuous binder.
 under :: (a -> b) -> [Step a] -> [Step b]
@@ -179,19 +201,19 @@ replaceOne f (x:xs) = under (:xs) (f x) ++ under (x:) (replaceOne f xs)
 -- Contract either here or at one nested occurrence. Contracting the
 -- outside first can erase or copy an inner redex.
 steps :: Env n -> Normal n -> [Step (Normal n)]
-steps env n@(Normal ps) = emptySteps n ++ wilkieGurevic (commonForm env) n ++ structural
+steps env (Normal ps) = do
+  p <- nub ps
+  let rest = delete p ps
+      rebuild (Normal qs) = productOf (qs ++ rest)
+      -- Fig. 4b, row 6. Choose one sum factor at this product. Keep
+      -- the factored input available to competing contractions.
+      distribute = case p of
+        Power (Normal []) (ASum xs) | not (null rest) ->
+          [(Distributivity,combine Sum (map rebuild xs))]
+        _ -> []
+      absorb = [(Absorption,productOf rest) | any (\q -> absorbs q p) rest]
+  absorb ++ distribute ++ under rebuild (factor p)
   where
-    structural = do
-      p <- nub ps
-      let rest = delete p ps
-          rebuild (Normal qs) = productOf (qs ++ rest)
-          -- Fig. 4b, row 6. Choose one sum factor at this product. Keep
-          -- the factored input available to competing contractions.
-          distribute = case p of
-            Power (Normal []) (ASum xs) | not (null rest) ->
-              [(Distributivity,combine Sum (map rebuild xs))]
-            _ -> []
-      distribute ++ under rebuild (factor p)
     go = steps env
     arrowSteps u y outputs =
       splitSumDomain u y ++ under (\u' -> arrow u' y) (go u) ++ under (arrow u) outputs
@@ -215,37 +237,23 @@ steps env n@(Normal ps) = emptySteps n ++ wilkieGurevic (commonForm env) n ++ st
 -- | All distinct single steps from a 'factorise' or 'reductions' result.
 -- Preserve different reasons for the same target. Ignore self-loops.
 oneStep :: Closed -> Set (Rule, Closed)
-oneStep = nextSteps empty
-
-nextSteps :: Env n -> Normal n -> Set (Step (Normal n))
-nextSteps env n = Set.fromList [edge | edge@(_,target) <- steps env n, target /= n]
+oneStep n = Set.fromList [edge | edge@(_,target) <- steps empty n, target /= n]
 
 -- | Each reachable form and its one-step reducts, starting with the input
 -- in factored form. Visit a state once even if several orders reach it.
 reductions :: Term -> [(Closed, Set Closed)]
-reductions = explore empty . factorise
-
--- Check premises in the same scope as the redex. Starting from a
--- factored subterm preserves its outer slots and their mapping actions.
-explore :: Env n -> Normal n -> [(Normal n, Set (Normal n))]
-explore env start = search Set.empty (Set.singleton start)
+reductions term = search Set.empty (Set.singleton (factorise term))
   where
     search seen pending = case Set.minView pending of
       Nothing -> []
       Just (n,rest) ->
-        let next = Set.map snd (nextSteps env n)
+        let next = Set.map snd (oneStep n)
         in (n,next) : search (Set.insert n seen) (Set.union rest (next Set.\\ seen))
 
 -- | Only irreducible forms belong to the key.
 normalise :: Term -> Set Closed
-normalise = forms empty . factorise
-
-forms :: Env n -> Normal n -> Set (Normal n)
-forms env t = Set.fromList [n | (n,next) <- explore env t, Set.null next]
-
-commonForm :: Env n -> Normal n -> Normal n -> Bool
-commonForm env a b = not (Set.disjoint (forms env a) (forms env b))
+normalise t = Set.fromList [n | (n,next) <- reductions t, Set.null next]
 
 -- | A common reduct witnesses an isomorphism. Overlap need not be transitive.
 matches :: Term -> Term -> Bool
-matches a b = commonForm empty (factorise a) (factorise b)
+matches a b = not (Set.disjoint (normalise a) (normalise b))

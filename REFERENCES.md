@@ -121,17 +121,26 @@ Marcelo Fiore, Roberto Di Cosmo & Vincent Balat (2006)
 
 Use the journal numbering. Section 2 relates E1–E11 and D1–D2 to type
 isomorphisms and gives `A × (A → 0) ≅ 0`. Lemma 2.5 gives the
-[generalised Wilkie–Gurevič exchange](ARCHITECTURE.md#generalised-wilkiegurevič-identities)
-behind equations (6) and (8). In [LICS 2002, Lemma 4.5](https://www.dicosmo.org/Articles/2002-BalatDiCosmoFiore-Lics.pdf#page=7)
+generalised Wilkie–Gurevič exchange behind equations (6) and (8).
+In [LICS 2002, Lemma 4.5](https://www.dicosmo.org/Articles/2002-BalatDiCosmoFiore-Lics.pdf#page=7)
 the second premise is witnessed by swapping the two factors.
 The journal version allows any isomorphism of the exponent products.
 
+Write `A^U` for `U → A`. Given `A × D ≅ C × B` and `U × V ≅ X × Y`,
+Lemma 2.5 establishes the following isomorphism.
+
+```text
+  (A^U + B^U)^V × (C^X + D^X)^Y
+≅ (A^X + B^X)^Y × (C^U + D^U)^V
+```
+
 Proposition 2.7 compares negations by the interpretations where their
-arguments are empty.
-Corollary 2.8 characterises isomorphism to zero. These correspond to
-Proposition 4.7 and Corollary 4.8 in the [LICS 2002 version](https://www.dicosmo.org/Articles/2002-BalatDiCosmoFiore-Lics.pdf#page=8).
+arguments are empty. Corollary 2.8 characterises isomorphism to zero.
+These correspond to Proposition 4.7 and Corollary 4.8 in the
+[LICS 2002 version](https://www.dicosmo.org/Articles/2002-BalatDiCosmoFiore-Lics.pdf#page=8).
 Section 2.3 also gives counterexamples to extending finite-set equality
-to arbitrary types.
+to arbitrary types. [Finite models](test/Finite.hs) track coverage of
+these results independently of the active reduction rules.
 
 ### [The Yoneda Reduction of Polymorphic Types](https://doi.org/10.4230/LIPIcs.CSL.2021.35)
 

@@ -245,67 +245,29 @@ also lists five of them. Each shared law has one implementation.
 | `SplitSumDomain` | Split a map out of a sum into a product of maps. | Fig. 4b, row 6 |
 | `VacuousFixedPoint Least`, `VacuousFixedPoint Greatest` | Remove either fixed-point binder exactly when its slot is unused. | Fig. 4c, row 1 |
 
-#### Generalised Wilkie–Gurevič identities
-
-[Fiore, Di Cosmo & Balat, Lemma 2.5](REFERENCES.md#remarks-on-isomorphisms-in-typed-lambda-calculi-with-empty-and-sum-types)
-gives `WilkieGurevic`. Write `A^U` for `U → A`. Given **both**
-`A × D ≅ C × B` and `U × V ≅ X × Y`, the following types are isomorphic.
-
-```text
-  (A^U + B^U)^V × (C^X + D^X)^Y
-≅ (A^X + B^X)^Y × (C^U + D^U)^V
-```
-
-Check each premise by identity or a common reduct in the same scope.
-Try both pairings of the sorted summands. Currying and splitting product
-results can spread the inner exponent across many powers. Recover common
-inputs with multiplicity and require that rebuilding both arrows restores
-their exact summands. This also covers a pending result split.
-
-Choose the smaller sorted product to orient the exchange. This prevents
-an immediate reversal. The lemma itself has no ordering premise. Search
-requires two visible binary sums and makes no attempt to reconstruct
-grouping lost by flattening sums or eliminating units. Enumerating shared\ninputs can take exponential time in the number of distinct arguments.
-
-#### Empty and negated types
-
-[Fiore, Di Cosmo & Balat (2006)](REFERENCES.md#remarks-on-isomorphisms-in-typed-lambda-calculi-with-empty-and-sum-types)
-give two decisions for simple types. Use `¬A` as shorthand for
-`A → Void`. A product of negations is itself a negation by reversing
-`SplitSumDomain`.
-
-[Non-emptiness](src/Functorium/Normal/Fiore.hs) is a Boolean function
-of the base types. Product uses conjunction, sum uses disjunction and
-arrow uses implication. Treat each distinct opaque application, quantified
-type or fixed point as an independent atom within its scope. This can
-miss relationships between atoms. It never assumes that an unknown
-constructor preserves emptiness.
-
-| Rule | Judgment | Basis |
-| --- | --- | --- |
-| `NegatedType` | Give negations with the same non-emptiness function a common product of maps into `Void`. | Proposition 2.7 |
-| `EmptyType` | Reduce a type to `Void` if no assignment makes it nonempty. | Corollary 2.8 |
-
-Read the paths to false in an ordered decision tree as forbidden
-products of literals. Negating each product and taking their product
-writes the condition back in the existing type language. Omit redundant
-guards and clauses. Keep Boolean comparison confined to these judgments.
-For example, equal non-emptiness does not license `¬¬A ≅ A`.
-
 #### Functorium rules
 
-**`Absorption`** drops a map `A → B` from a product with remaining
-factors `Γ` when `Γ × A ≅ Void` by Corollary 2.8. Projection has a
-unique inverse since constructing the missing map amounts to a map
-from `Γ × A` to `B`. For example, `A → C` and `C → Void` together
-determine `A → B`. Under universal binders, instantiate hypotheses at
-aligned slots of the same kinds. Keep existential witnesses opaque.
+Both steps compose isomorphisms under the assumptions above.
 
-With `Γ = A → Void`, this recovers the consequence of currying,
-`SplitProductResult` backwards and `ProductAnnihilation` (E6, E7 and D1).
-Keep the contextual check in search so it can compete with currying,
-distribution and binder elimination. Only an explicit zero factor
-annihilates a product during factorisation.
+**`Absorption`** removes a map determined by a map into `Void`. Curry
+the extra inputs, apply `SplitProductResult` backwards and use
+`ProductAnnihilation` (Bruce, Di Cosmo & Longo, axioms 3–4, then
+Pistone & Tranchini, Fig. 4b, row 4).
+
+```text
+(u → Void) × ((u × v) → a)
+  ≅ (u → Void) × (u → (v → a))
+  ≅ u → (Void × (v → a))
+  ≅ u → Void
+```
+
+Keep this as a labelled search step so other orders remain available.
+Require one explicit map into `Void` among the remaining factors.
+Its sorted inputs must occur in the candidate's domain with at least
+the same multiplicities. Align universal slots of matching kinds and
+keep existential witnesses opaque. The extra input `v` can be `()`,
+so a repeated map into `Void` also contracts. The pair `u → b` and
+`b → Void` cannot stand in for an explicit `u → Void`.
 
 **`ExposeRepresentingMaps v`** introduces a fresh `p` for each dependent
 input `F t`. For a fixed surrounding result `R`, the first step is an
@@ -328,7 +290,8 @@ maps in the same step, skip mere renamings and retain direct alternatives.
 
 `rules` lists judgments for documentation and tests. The reducer applies
 deterministic laws while building and rebuilding forms. `oneStep` labels
-choices, including Yoneda, exposure, distribution, domain splitting,\nthe rules of Fiore et al. and contextual absorption.
+choices, including Yoneda, exposure, distribution, domain splitting
+and absorption.
 The label identifies the chosen step even when rebuilding simplifies
 the surrounding term.
 
@@ -350,6 +313,12 @@ their sets intersect. This relation need not be transitive. Disjoint sets
 leave isomorphism open.
 
 #### Coverage gaps
+
+[Fiore, Di Cosmo & Balat](REFERENCES.md#remarks-on-isomorphisms-in-typed-lambda-calculi-with-empty-and-sum-types)
+supply [independent coverage tests](TESTING.md#test-a-reduction).
+Search has no general Wilkie–Gurevič exchange (Lemma 2.5), comparison
+of negations (Proposition 2.7) or emptiness decision (Corollary 2.8).
+Individual instances can follow from the structural laws.
 
 The remaining structural equations are the two unfolding laws
 ([Fig. 4c, row 2](https://arxiv.org/pdf/1907.03481#page=6)).

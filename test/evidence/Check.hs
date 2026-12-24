@@ -89,14 +89,19 @@ checkProvisions = do
   checkMatches shared [(l,True),(r,True)]
   rejects "different forms of one method" (checkMatches shared [(l,True),(r,False)])
 
-  -- Fiore et al. §2.3. A negative method and an impossible input
-  -- should be found by their reduced keys, without matching a bare x.
+  -- Require the explicit absorption hit. Track the Fiore examples
+  -- against direct comparison as their coverage changes.
   let void = T.unit T.Sum
       neg t = T.fun t void
-      byVoid = indexMethods [(neg (neg (neg x)),m1),(T.tensor T.Product x (neg x),m2)]
-  unless (methodsAt byVoid (neg x) == Set.singleton m1 &&
-          methodsAt byVoid void == Set.singleton m2 && Set.null (methodsAt byVoid x)) $
-    fail "index must preserve the distinction between negation, emptiness and x"
+      both = T.tensor T.Product
+      direct = both (neg x) (T.fun x y)
+      entries = [(neg (neg (neg x)),m1),(both x (neg x),m2)]
+      byVoid = indexMethods entries
+  unless (methodsAt (indexMethods [(direct,m1)]) (neg x) == Set.singleton m1) $
+    fail "index missed an explicit absorption"
+  forM_ [neg x,void,x] $ \t ->
+    unless (methodsAt byVoid t == Set.fromList [m | (s,m) <- entries, matches s t]) $
+      fail "index and comparison disagree on the Fiore examples"
 
   -- Losing one method must fail even if its class still appears. Also
   -- check a cell with no declared providers against a spurious addition.
