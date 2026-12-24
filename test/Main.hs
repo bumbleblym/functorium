@@ -364,6 +364,21 @@ checkReductionOrders = do
       forms = Set.unions . map normalise
       step rule t u = Set.member (rule,factorise u) (oneStep (factorise t))
       original = fork aTerm
+  -- CSL Fig. 2. Eliminate X, W, Z, Y. Follow the published path
+  -- independently of the other orders available at each step.
+  let z = v 'z'
+      w = v 'w'
+      two = tensor Sum (unit Product) (unit Product)
+      four = tensor Product two two
+      six = foldr1 (tensor Sum) (replicate 6 (unit Product))
+      inner t = q "w" (fun (fun w z) (fun w t))
+      outer t p = q "y" (fun (q "z" (fun (fun z t) (fun p (fun z y)))) (fun (fun t y) y))
+      start = q "x" (fun x (fun x (outer x (inner x))))
+      fig2 = [start, outer two (inner two), outer two (fun z two),
+              q "y" (fun (fun four y) (fun (fun two y) y)), tensor Sum four two]
+  check "Figure 2 preserves both nullary inputs and reaches six inhabitants" $
+    and (zipWith3 step (map Yoneda [Covariant,Covariant,Contravariant,Covariant]) fig2 (tail fig2)) &&
+    Set.member (factorise six) (normalise start)
   -- Pistone & Tranchini, extended version §5.2, pp. 13–14.
   -- Eliminating X needs the initial algebra of X ↦ X × Y. Eliminating
   -- Y first instead uses Y -> (X -> X), leaving X in mixed positions.
@@ -377,8 +392,7 @@ checkReductionOrders = do
     all (matches (fork x)) [afterX, afterY] && not (matches afterX afterY)
   -- CSL Examples 12 and 15, Figs. 4–6. In E1 the head blocks the
   -- second direction. E2 admits both eliminations of X.
-  let z = v 'z'
-      e1 = q "x" (fun (fun x x) (fun (q "y" (fun x y)) x))
+  let e1 = q "x" (fun (fun x x) (fun (q "y" (fun x y)) x))
       e2 = q "xy" (fun (fun x x) (fun (q "z" (fun x z)) (fun (fun y x) y)))
       carrier t = Fix Least (singletonName 'x') (tensor Sum x t)
       initial = Fix Least (singletonName 'x') x

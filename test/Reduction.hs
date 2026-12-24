@@ -55,11 +55,19 @@ examples rule = case rule of
         negative = fun (fun a x) (g b)
         witness = here (f (carrier (close v positive)))
         input t = fun t c
-        -- Def. 9. A second bare x at the same node prevents this step.
-        parallel V.Covariant t = allX (fun x (fun t x))
-        parallel V.Contravariant t = allX (fun (fun x (fun t a)) (fun x b))
-        alone V.Covariant = one
-        alone V.Contravariant = fun a b
+        -- CSL Fig. 1. Two nullary alternatives give Church Bool.
+        -- Two maps out of x contribute independent product factors.
+        repeated V.Covariant = (allX (fun x (fun x x)), choice one one)
+        repeated V.Contravariant =
+          (allX (fun (fun x a) (fun (fun x a) (fun x b))), fun (pair a a) b)
+        -- Keep the other occurrences fixed and vary one field. For
+        -- contravariance a second x in the same input is left negative.
+        member V.Covariant t = allX (fun x (fun (fun t x) x))
+        member V.Contravariant t = allX (fun (fun x (fun t a)) (fun x b))
+        valid V.Covariant = (member V.Covariant a, choice one a)
+        valid V.Contravariant = (member V.Contravariant a, fun (fun a a) b)
+        invalid V.Covariant = member V.Covariant (fun x a)
+        invalid V.Contravariant = member V.Contravariant x
         empty = allX fx
         target = f (unit (tensorAt v))
     in Branch
@@ -67,13 +75,13 @@ examples rule = case rule of
         recursive (pair x (field v)), (local (g b), here (f (close v (g b)))),
         recursive (fun (fun x a) b), (here empty, here target), bare v,
         (local positive, witness), (input (local positive), input witness),
-        (parallel v one, alone v), (allX (fun (fun x x) b), b),
+        repeated v, valid v, (allX (fun (fun x x) b), b),
         (at Phantom empty, at Phantom target)] ++
         [(here (many t), here (f (joinAt v a t))) | t <- [a,b]])
       (mapped (dual v) source :| [invariant source, source,
         here (mixed v), here (represented v (fun x a)),
         here (represented v (pair x (field (dual v)))),
-        here (represented v (closed x)), parallel v x,
+        here (represented v (closed x)), invalid v,
         local negative, input (local negative),
         mapped (dual v) empty, invariant empty, empty])
   -- Fig. 4a. Exchange only inputs or adjacent universal binders.

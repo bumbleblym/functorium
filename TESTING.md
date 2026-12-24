@@ -154,9 +154,13 @@ open variables. Separate product factors can exchange independently.
 Use an invariant head to isolate exchange from Yoneda. Test both mapping
 directions on empty, constant and recursive families. Check local witnesses
 and both fixed points under an arrow input as well as at the root.
-Reject parallel occurrences, negative recursion and unknown actions. For competing
-reductions, check each branch against the source. Include disjoint
-outcomes and independent choices under nested constructors.
+Preserve repeated family members, including nullary ones. Distinguish
+two independent maps from two arguments of one map. Reject a residual
+negative occurrence for the affected direction only. Check published
+examples step by step with their stated labels and expected results,
+including [Figures 1–2](REFERENCES.md#the-yoneda-reduction-of-polymorphic-types).
+For competing reductions, check each branch against the source. Include
+disjoint outcomes and independent choices under nested constructors.
 
 ## Check evidence
 

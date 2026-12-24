@@ -177,13 +177,16 @@ An arrow input reverses polarity. Reading polarity relative to the binder
 lets the same two cases handle positive contexts (Fig. 5a/b) and negative
 contexts (Fig. 5d/c).
 
-To eliminate `x`, collect the input heads equal to `x` for covariance,
-or a bare argument `x` within each matching input for contravariance.
-These are the modular positions one or two edges from the binder.
-The binder's own head is excluded, as are parallel occurrences of the
-same colour (Definitions 9–10). Removing one of two parallel arguments
-leaves a negative occurrence in the proposed family. Two bare inputs
-at the root are checked directly. Different maps may share a target.
+Apply modularity to the occurrences in each input subtree (Definitions
+5, 9–10). The binder's own head cannot supply a map. For covariance,
+collect each input with head `x`. A bare `x` is a nullary input, with
+source `()`. Retain every copy. In `∀x. x → x → x` the two inputs give
+two empty products, so Church Bool reduces to `() + ()` (Fig. 1, first equation).
+
+For contravariance, remove one bare argument `x` from each matching
+input. Two separate maps `x → a` contribute two factors. Within a single
+input `x → x → a`, removing either argument leaves `x → a`, which fails
+the positivity check. This rules out that direction only.
 
 The remaining occurrences must have the polarities in Proposition 13.
 Every family member must be positive in `x`. The remainder `B`, including

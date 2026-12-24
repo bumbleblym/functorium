@@ -93,16 +93,6 @@ representative i V.Contravariant (Power (Normal ps) a) = do
   pure (Normal [Power (Normal (delete x ps)) a])
 representative _ _ _ = Nothing
 
--- Def. 9 excludes parallel occurrences of the same colour. At the
--- root this can only happen for two bare x inputs. Within an input,
--- removing one x leaves any parallel x negative and fails positivity.
-familyAt :: Fin n -> V.Variance -> Power n -> Maybe ([Normal n], Power n)
-familyAt i v (Power (Normal inputs) output) = do
-  let x = Power one (ALocal i [])
-  guard (v /= V.Covariant || length (filter (== x) inputs) <= 1)
-  let (objects,rest) = collect (representative i v) inputs
-  pure (objects, Power (Normal rest) output)
-
 -- Def. 14, Fig. 5. All occurrences of the selected colour must have
 -- been consumed. Only positive recursion can enter the carrier.
 yoneda :: Env ('S n) -> Fin ('S n) -> V.Variance -> [Normal ('S n)]
@@ -158,10 +148,13 @@ collect f xs = partitionEithers [maybe (Right x) Left (f x) | x <- xs]
 contract :: Env ('S n) -> Fin ('S n) -> Normal ('S n) -> [Step (Normal n)]
 contract env i (Normal [Power (Normal []) (AQuant Universal k body)]) =
   under (quantify Universal k) (contract (extend k env) (FS i) body)
-contract env i (Normal [p]) = do
+contract env i (Normal [Power (Normal inputs) output]) = do
   v <- [minBound .. maxBound]
-  (args,rest) <- maybeToList (familyAt i v p)
-  let expose = exposeRepresentingMaps env i v args rest
+  -- CSL Defs. 1, 5 and Fig. 1 (*). Each input is a separate subtree.
+  -- A bare x contributes one empty product, even when repeated.
+  let (args,others) = collect (representative i v) inputs
+      rest = Power (Normal others) output
+      expose = exposeRepresentingMaps env i v args rest
   [(Yoneda v,t) | t <- maybeToList (yoneda env i v args (Normal [rest]))] ++
     [(ExposeRepresentingMaps v,t) | t <- maybeToList expose]
 contract _ _ _ = []

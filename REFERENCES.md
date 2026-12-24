@@ -126,6 +126,7 @@ numbers follow the [extended version](https://arxiv.org/pdf/1907.03481v3).
 
 | Subject | CSL 2021 | Extended version |
 | --- | --- | --- |
+| Repeated inputs and the six-inhabitant example | [§1, Figs. 1–2](https://drops.dagstuhl.de/storage/00lipics/lipics-vol183-csl2021/LIPIcs.CSL.2021.35/LIPIcs.CSL.2021.35.pdf#page=2) | [§1.1, Figs. 1–2](https://arxiv.org/pdf/1907.03481#page=3) |
 | Yoneda schemas, Eqs. (1)–(4) and existential encoding | §2, Definition 1 | [§2, Definition 2.1, Fig. 3](https://arxiv.org/pdf/1907.03481#page=5) |
 | Structural isomorphisms for arrows and quantifiers, products and sums, fixed points | Appendix A, Figs. 9–11 | [Fig. 4a–c](https://arxiv.org/pdf/1907.03481#page=6) |
 | Arrow and universal normal form, polynomial trees | §4, Definitions 5–7 | [§§4.1–4.2, Lemma 4.1, Definitions 4.1–4.3](https://arxiv.org/pdf/1907.03481#page=9) |

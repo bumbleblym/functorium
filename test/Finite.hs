@@ -196,7 +196,8 @@ checkReductions terms = do
       sizeAB = cardinality (2,3,"Maybe a",Add (K 1))
   unless (sizeAB (fun a b) == 9 && sizeAB (f (f a)) == 4) $
     fail "The model must distinguish a and b and apply f recursively"
-  unless (cardinality m (q (fun x x)) == 1 && cardinality m (q (fun x (fun x x))) == 2) $
+  let churchBool = q (fun x (fun x x))
+  unless (cardinality m (q (fun x x)) == 1 && cardinality m churchBool == 2) $
     fail "Expected one polymorphic identity and two projections"
   -- The initial and final carriers of the identity have different sizes.
   let identityCarrier fp = Fix fp (singletonName 'x') x
@@ -206,7 +207,7 @@ checkReductions terms = do
             formSize m (churchEncode (factorise t)) == wanted) $
       fail ("Unexpected finite interpretation of " ++ show (renderTerm t))
     verify [m] t
-  forM_ [q x, q (fun x x), q (fun a (fun x x)), q (tensor Product x (fun x x)),
+  forM_ [q x, q (fun x x), churchBool, q (fun a (fun x x)), q (tensor Product x (fun x x)),
          q (tensor Sum x (unit Sum)), at V.Covariant (fun (fun x (fun a x)) (f x))] (verify [m])
   -- A constant fixed point has the size of its body for both binders.
   forM_ [Least,Greatest] $ \fp -> verify [m] (Fix fp (singletonName 'x') a)
