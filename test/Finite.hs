@@ -7,7 +7,8 @@ import Control.Monad (forM_, unless)
 import Data.List (elemIndex)
 import qualified Data.Set as Set
 import Functorium.Dual (dual)
-import Functorium.Normal
+import Checked
+import Timing (timed)
 import Functorium.Term
 import Functorium.Universe (universe)
 import qualified Functorium.Variance as V
@@ -114,7 +115,8 @@ application (a,b,_,f) h args = case h of
 cardinality :: Model -> Term -> Integer
 cardinality m = size . go []
   where
-    go env (Quant q bs body) = foldr (const (quantified q)) (go (reverse ns ++ env) body) ns
+    go _ (Quant _ _ (_:_) _) = error "Constraints need an evidence model"
+    go env (Quant q bs [] body) = foldr (const (quantified q)) (go (reverse ns ++ env) body) ns
       where ns = [n | Binder n Type <- bs]
     go env (Fix fp n body) = fixed fp (go (n:env) body)
     go env (App (Var x) []) | Just i <- elemIndex x env = X i
@@ -142,7 +144,8 @@ formSize m@(_,_,_,f) = size . normal (\i -> case i of {})
       _ -> error "Unexpected local application"
     result env (AApp h xs) = application m h (map (normal env) xs)
     result env (ASum xs) = foldr (Add . normal env) (K 0) xs
-    result env (AQuant q k body) =
+    result _ (AQuant _ _ (_:_) _) = error "Constraints need an evidence model"
+    result env (AQuant q k [] body) =
       let inner = normal (enter k env) body in if k == Type then quantified q inner else inner
     result env (AFix fp body) = fixed fp (normal (enter Type env) body)
 
@@ -164,11 +167,18 @@ verify ms t = do
         fail ("Finite reduction mismatch for " ++ show (renderTerm t) ++ " in " ++ show (i,j,label)
               ++ ": " ++ show original ++ " vs " ++ show reduced ++ " at " ++ show n)
 
+-- The published higher-rank examples admit local comparisons only.
+verifyLocal :: Model -> Term -> IO ()
+verifyLocal model t = do
+  let edges = localSteps t
+  unless (not (Set.null edges) && all ((== cardinality model t) . formSize model . snd) edges) $
+    fail ("Incorrect local reduction of " ++ show (renderTerm t))
+
 -- The reference laws give expected answers independently of the search.
 -- Reject false matches and report how many valid pairs search recognises.
 -- A missed isomorphism is a coverage gap, never a negative example.
 checkCoverage :: String -> [(Term,Term,Bool)] -> IO ()
-checkCoverage label cases = do
+checkCoverage label cases = timed label $ do
   let results = [(s,t,valid,matches s t) | (s,t,valid) <- cases]
       hits = length [() | (_,_,True,True) <- results]
       total = length [() | (_,_,True,_) <- results]
@@ -201,7 +211,7 @@ checkExchange = do
       deferred = exchange pending pending y y u w w u
       inside h (p,q,(s,t)) = (p,q,(h s,h t))
       f t = App (Var (singletonName 'f')) [t]
-      hidden = Quant Existential [Binder (singletonName 'x') Type]
+      hidden = quantifyTerm Existential [Binder (singletonName 'x') Type]
       power t n = foldr pair one (replicate n t)
       series n t r = foldr1 choice [pair (power t (n-1-i)) (power r i) | i <- [0..n-1]]
       -- Eqs. (6), (8) and (9). Distribution establishes the first premise.
@@ -252,13 +262,13 @@ checkEmptiness a b = do
 
 checkReductions :: [Term] -> IO ()
 checkReductions terms = do
-  forM_ terms (verify models)
+  timed "generated finite models" (forM_ terms (verify models))
   let v c = App (Var (singletonName c)) []
       a = v 'a'
       b = v 'b'
       x = v 'x'
       f t = App (Var (singletonName 'f')) [t]
-      at polarity = Quant Universal [Binder (singletonName 'f') (Arrow (V.toVariance polarity) Type Type),
+      at polarity = quantifyTerm Universal [Binder (singletonName 'f') (Arrow (V.toVariance polarity) Type Type),
                                      Binder (singletonName 'x') Type]
       hom V.Positive t = fun t x
       hom V.Negative t = fun x t
@@ -272,15 +282,15 @@ checkReductions terms = do
         , fun (hom polarity a) (fun (hom polarity b) (f x))
         , fun (f x) (fun (hom (dual polarity) a) b)
         ]
-  checkExchange
-  checkEmptiness a b
+  timed "Fiore exchange" checkExchange
+  timed "Fiore emptiness" (checkEmptiness a b)
   forM_ universe $ \polarity ->
-    forM_ (actions polarity) $ \(label,action) -> do
+    forM_ (actions polarity) $ \(label,action) -> timed (show polarity ++ " " ++ label) $ do
       forM_ [0,1] $ \i -> forM_ [0,1] $ \j ->
         forM_ (probes polarity) (verify [(i,j,label,action)] . at polarity)
       verify [(2,2,label,action)] (at polarity (fun (hom polarity a) (f x)))
       verify [(1,2,label,action)] (at polarity (fun (f x) (fun (hom (dual polarity) a) b)))
-  let q = Quant Universal [Binder (singletonName 'x') Type]
+  let q = quantifyTerm Universal [Binder (singletonName 'x') Type]
       m = (1,2,"Maybe a",Add (K 1))
       sizeAB = cardinality (2,3,"Maybe a",Add (K 1))
   unless (sizeAB (fun a b) == 9 && sizeAB (f (f a)) == 4) $
@@ -297,7 +307,7 @@ checkReductions terms = do
   forM_ [side a b,side b a] (verify models)
   -- The initial and final carriers of the identity have different sizes.
   let identityCarrier fp = Fix fp (singletonName 'x') x
-      hidden = Quant Existential [Binder (singletonName 'x') Type] x
+      hidden = quantifyTerm Existential [Binder (singletonName 'x') Type] x
   forM_ [(identityCarrier Least,0),(identityCarrier Greatest,1),(hidden,1)] $ \(t,wanted) -> do
     unless (cardinality m t == wanted && formSize m (factorise t) == wanted &&
             formSize m (churchEncode (factorise t)) == wanted) $
@@ -329,16 +339,16 @@ checkReductions terms = do
   -- CSL Fig. 5. Observe both recursive identity carriers and the
   -- local witness introduced by a polymorphic map into x.
   let endo = fun x x
-      allA = Quant Universal [Binder (singletonName 'a') Type]
+      allA = quantifyTerm Universal [Binder (singletonName 'a') Type]
   verify [m] (q (fun endo x))
   verify [m] (q (fun endo (fun x a)))
-  verify [m] (q (fun (allA (fun a x)) x))
+  verifyLocal m (q (fun (allA (fun a x)) x))
   -- The conflicting reductions of §5.2 with W empty and Z two-valued.
   let y = v 'y'
-      both = Quant Universal [Binder (singletonName c) Type | c <- "xy"]
+      both = quantifyTerm Universal [Binder (singletonName c) Type | c <- "xy"]
       fork u = both (fun (fun u (fun y x)) (fun (fun (fun y x) (unit Sum)) b))
   forM_ [x,a] (verify [m] . fork)
   -- §5.1, Example 5.2 (Figs. 7b and 8).
   let z = v 'z'
-      allZ = Quant Universal [Binder (singletonName 'z') Type]
-  verify [m] (both (fun (fun x x) (fun (allZ (fun x z)) (fun (fun y x) y))))
+      allZ = quantifyTerm Universal [Binder (singletonName 'z') Type]
+  verifyLocal m (both (fun (fun x x) (fun (allZ (fun x z)) (fun (fun y x) y))))

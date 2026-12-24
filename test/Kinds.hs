@@ -11,7 +11,8 @@ import Functorium.Term
 import Functorium.Universe (universe)
 import Functorium.Variance (Polarity (..), variances, (\/), (/\), after)
 import qualified Functorium.Variance as V
-import Laws (check, checkAll, roundTrip)
+import Timing (timed)
+import Laws (check, checkCase, checkAll, roundTrip)
 
 -- §4.4, pp. 51–52. List the requirements each declaration can satisfy.
 -- Each row checks both membership and exclusion against the whole lattice.
@@ -43,25 +44,25 @@ checkVariance = do
   check "Steffen, Table 5.2" $
     [[after f g | g <- columns] | f <- columns] == rows
   forM_ variances $ \f -> do
-    check ("Covariant is the unit at " ++ show f) $
+    checkCase ("Covariant is the unit at " ++ show f) $
       after Covariant f == f && after f Covariant == f
-    check ("Phantom absorbs " ++ show f) $
+    checkCase ("Phantom absorbs " ++ show f) $
       after Phantom f == Phantom && after f Phantom == Phantom
     forM_ variances $ \g -> do
-      check ("subsumes at " ++ show (f,g)) $
+      checkCase ("subsumes at " ++ show (f,g)) $
         subsumes f g == (g `elem` requirements f)
-      check ("commutativity at " ++ show (f,g)) $
+      checkCase ("commutativity at " ++ show (f,g)) $
         after f g == after g f
-      check ("opposite category at " ++ show (f,g)) $
+      checkCase ("opposite category at " ++ show (f,g)) $
         dual (after f g) == after (dual f) g &&
         dual (after f g) == after f (dual g)
       forM_ variances $ \h -> do
-        check ("associativity at " ++ show (f,g,h)) $
+        checkCase ("associativity at " ++ show (f,g,h)) $
           after (after f g) h == after f (after g h)
         -- Steffen §4.4. Test the defining bounds, including uniqueness.
-        check ("join at " ++ show (f,g,h)) $
+        checkCase ("join at " ++ show (f,g,h)) $
           subsumes (f \/ g) h == (subsumes f h && subsumes g h)
-        check ("meet at " ++ show (f,g,h)) $
+        checkCase ("meet at " ++ show (f,g,h)) $
           subsumes h (f /\ g) == (subsumes h f && subsumes h g)
 
 unary :: Variance -> Kind
@@ -75,8 +76,8 @@ checkSubkind rule = forM_ (map V.toVariance universe) $ \v -> do
       other = unary (dual v)
       weak = unary Invariant
       strong = unary Phantom
-      admit a b = check (show (rule,"admit",a,b)) (subkindBy rule a b && subkind a b)
-      reject a b = check (show (rule,"reject",a,b)) (not (subkindBy rule a b))
+      admit a b = checkCase (show (rule,"admit",a,b)) (subkindBy rule a b && subkind a b)
+      reject a b = checkCase (show (rule,"reject",a,b)) (not (subkindBy rule a b))
   case rule of
     KRefl -> do
       admit Type Type
@@ -101,7 +102,7 @@ checkOrder = do
     check "Type and constructors are incomparable" $
       not (subkind (unary v) Type || subkind Type (unary v))
     forM_ variances $ \w ->
-      check ("subkind at " ++ show (v,w)) $
+      checkCase ("subkind at " ++ show (v,w)) $
         subkind (unary v) (unary w) == subsumes v w &&
         subkind (takes (unary v)) (takes (unary w)) == subsumes w v &&
         subkind (returns (unary v)) (returns (unary w)) == subsumes v w
@@ -114,7 +115,7 @@ examples :: KindRule -> NonEmpty Example
 examples rule = case rule of
   DistinctBinders ->
     Example ([bindA],a,Type) ([bindA,bindA],a,DuplicateBinder x) :|
-      [Example ([],Quant q [bindA] a,Type) ([],Quant q [bindA,bindA] a,DuplicateBinder x)
+      [Example ([],quantifyTerm q [bindA] a,Type) ([],quantifyTerm q [bindA,bindA] a,DuplicateBinder x)
       | q <- universe]
   KTVar ->
     Example ([bindF],f,co) ([],f,UnboundName y) :|
@@ -132,9 +133,13 @@ examples rule = case rule of
        ,higher [] Covariant partial] ++
        [higher [Binder x (unary v)] v a | v <- map V.toVariance universe]
   KQuant q ->
-    body (Quant q [bindA]) :|
-      [Example ([bindF],Quant q [bindA] (apply a),Type)
-               ([bindF],Quant q [bindA] f,KindMismatch f Type co)]
+    body (quantifyTerm q [bindA]) :|
+      [Example ([bindF],quantifyTerm q [bindA] (apply a),Type)
+               ([bindF],quantifyTerm q [bindA] f,KindMismatch f Type co)]
+  KClass -> Example ([],Quant Universal [bindA] [Class y [x]] a,Type)
+                    ([],Quant Universal [bindA] [Class y [y]] a,UnboundName y) :| []
+  KEqual -> Example ([bindF],Quant Universal [bindA] [Equal a one] a,Type)
+                    ([bindF],Quant Universal [bindA] [Equal a f] a,KindMismatch f Type co) :| []
   KFix fp -> body (Fix fp x) :| []
   where
     x = singletonName 'a'
@@ -147,7 +152,7 @@ examples rule = case rule of
     bindF = Binder y co
     one = unit Product
     partial = App (Former Fun) [one]
-    closures = [Quant q [bindA] | q <- universe] ++
+    closures = [quantifyTerm q [bindA] | q <- universe] ++
                [Fix fp x | fp <- universe]
     -- Shadow the outer constructor, then use it again outside the body.
     body close =
@@ -159,16 +164,16 @@ checkRule :: KindRule -> IO ()
 checkRule rule = forM_ (examples rule) $ \(Example (bs,t,k) (cs,u,err)) -> do
   let actual = inferKind bs t
       rejected = inferKind cs u
-  check (show (rule,"admit",bs,t,k,actual)) (actual == Right k)
-  check (show (rule,"reject",cs,u,err,rejected)) (rejected == Left (rule,err))
-  check "kindOf preserves the result and diagnostic" $
+  checkCase (show (rule,"admit",bs,t,k,actual)) (actual == Right k)
+  checkCase (show (rule,"reject",cs,u,err,rejected)) (rejected == Left (rule,err))
+  checkCase "kindOf preserves the result and diagnostic" $
     kindOf bs t == Right k && kindOf cs u == Left err
 
 checkKinds :: IO ()
 checkKinds = do
-  checkVariance
-  mapM_ checkSubkind universe
-  checkOrder
+  timed "Kinds.checkVariance" checkVariance
+  forM_ universe $ \r -> timed (show r) (checkSubkind r)
+  timed "Kinds.checkOrder" checkOrder
   let co = unary Covariant
   forM_ universe $ \t -> do
     check "units have kind Type" $ formerKind (Unit t) == Type
@@ -177,6 +182,6 @@ checkKinds = do
   check "functions reverse the input and preserve the result" $
     kindOf [] (App (Former Fun) []) == Right (Arrow Contravariant Type co) &&
     kindOf [] (App (Former Fun) [unit Product]) == Right co
-  mapM_ checkRule [DistinctBinders,KTVar,KArrowEA]
-  mapM_ (checkRule . KQuant) universe
-  mapM_ (checkRule . KFix) universe
+  let rules = [DistinctBinders,KTVar,KArrowEA,KClass,KEqual] ++
+              map KQuant universe ++ map KFix universe
+  forM_ rules $ \r -> timed (show r) (checkRule r)

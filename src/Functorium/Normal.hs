@@ -4,12 +4,13 @@
 -- REDUCTION.md. Tests exercise the implementation. Soundness relies
 -- on the stated assumptions, including the laws of declared mappings.
 module Functorium.Normal
-  ( Nat (..), Fin (..), index
+  ( Nat (..), Fin (..), Scope, index
   , Normal (..), Power (..), Atom (..), Closed
   , rename, weaken, strengthenAt, substitute, churchEncode
   , module Functorium.Normal.Rule
   , representingTensor, representingQuantifier, representingFixedPoint
-  , factorise, domainCases, oneStep
+  , Boundary (..), SeedError (..), checkSeed, checkForm
+  , factorise, domainCases, candidates, oneStep
   , unfold, Measure (..), measure, normalise, matches, reductions
   , ReductionGraph, reductionGraph, graphEdges, graphMeasures, componentIds, connected
   ) where
@@ -21,6 +22,7 @@ import Data.Set (Set)
 import qualified Data.Set as Set
 import Data.Tree (flatten)
 import Numeric.Natural (Natural)
+import Functorium.Normal.Grammar
 import Functorium.Normal.Rule
 import Functorium.Normal.Scope
 import Functorium.Normal.Step
@@ -32,15 +34,15 @@ import Functorium.Term
 -- parameters introduced by exposure do not increase the first coordinate.
 data Measure = Measure !Natural !Natural deriving (Eq, Ord, Show)
 
-parameter :: Fin ('S n) -> Normal ('S n) -> Bool
-parameter i (Normal [Power (Normal []) (AQuant Universal _ body)]) = parameter (FS i) body
+parameter :: Scope n => Fin ('S n) -> Normal ('S n) -> Bool
+parameter i (Normal [Power (Normal []) (AQuant Universal _ [] body)]) = parameter (FS i) body
 parameter i (Normal [Power (Normal inputs) _]) =
   case [p | p <- inputs, not (isJust (strengthenAt i (Normal [p])))] of
     [Power (Normal []) (ALocal _ [t])] -> t == local i
     _ -> False
 parameter _ _ = False
 
-weight :: Normal n -> Measure
+weight :: Scope n => Normal n -> Measure
 weight (Normal ps) = add (Measure 0 1) (foldr (add . factor) (Measure 0 0) ps)
   where
     add (Measure x m) (Measure y n) = Measure (x+y) (m+n)
@@ -49,9 +51,12 @@ weight (Normal ps) = add (Measure 0 1) (foldr (add . factor) (Measure 0 0) ps)
     result (ALocal _ xs) = children xs
     result (AApp _ xs) = children xs
     result (ASum xs) = children xs
-    result (AQuant Universal Type body) | not (parameter FZ body) = add (Measure 1 0) (weight body)
-    result (AQuant _ _ body) = weight body
+    result (AQuant q k cs body) = add slot (add (weight body) (foldr (add . predicate) (Measure 0 0) cs))
+      where slot | q == Universal && k == Type && not (parameter FZ body) = Measure 1 0
+                 | otherwise = Measure 0 0
     result (AFix _ body) = weight body
+    predicate (Class _ _) = Measure 0 0
+    predicate (Equal x y) = add (weight x) (weight y)
 
 -- Splits and substitution can duplicate an arbitrary subtree. Include
 -- their largest possible expansion, charging one for every step in it.
@@ -84,8 +89,8 @@ prepare n cache = case Map.lookup n cache of
 -- adding the path length to the second coordinate. REDUCTION.md proves
 -- termination of these paths for catalogue signatures. Higher-rank inputs
 -- outside that fragment require a separate termination argument.
-measure :: Closed -> Measure
-measure n = fst (fst (prepare n Map.empty))
+measure :: Closed -> Either SeedError Measure
+measure n = checkForm n >> pure (fst (fst (prepare n Map.empty)))
 
 -- Canonical equalities have already been taken by factorise. Enforce
 -- strict descent on the rebuilt form, including the surrounding context.
@@ -102,8 +107,8 @@ outgoing n cache =
   in ((source,next),cache'')
 
 -- | Distinct immediate steps, keeping different reasons for one target.
-oneStep :: Closed -> Edges
-oneStep n = snd (fst (outgoing n Map.empty))
+oneStep :: Closed -> Either SeedError Edges
+oneStep n = checkForm n >> pure (snd (fst (outgoing n Map.empty)))
 
 -- | Each reachable form and its one-step reducts. The cache shares
 -- structural descendants even when different roots have the same form.
@@ -118,12 +123,16 @@ search = go Map.empty Set.empty
         in (n,entry) : go cache' (Set.insert n seen) (Set.union rest fresh)
 
 -- | A single-root traversal for inspecting reduction orders.
-reductions :: Term -> [(Closed, Set Closed)]
-reductions term = [(n,Set.map snd next) | (n,(_,next)) <- search (Set.singleton (factorise term))]
+reductions :: Term -> Either SeedError [(Closed, Set Closed)]
+reductions term = do
+  root <- checkSeed term
+  pure [(n,Set.map snd next) | (n,(_,next)) <- search (Set.singleton root)]
 
 -- | Terminal forms are diagnostic. Component membership decides matches.
-normalise :: Term -> Set Closed
-normalise t = Set.fromList [n | (n,next) <- reductions t, Set.null next]
+normalise :: Term -> Either SeedError (Set Closed)
+normalise t = do
+  graph <- reductions t
+  pure (Set.fromList [n | (n,next) <- graph, Set.null next])
 
 -- | Keep the directed and labelled evidence. Component membership
 -- forgets direction only after search, since each step witnesses an iso.
@@ -135,11 +144,14 @@ data ReductionGraph = ReductionGraph
 
 -- | Seed every signature together. Even an isolated vertex belongs to
 -- one component. The least form is just a deterministic component ID.
-reductionGraph :: [Term] -> ReductionGraph
-reductionGraph ts = ReductionGraph graph (Map.map fst states) labels
+reductionGraph :: [Term] -> Either SeedError ReductionGraph
+reductionGraph ts = build <$> checkSeeds ts
+
+build :: [Closed] -> ReductionGraph
+build roots = ReductionGraph graph (Map.map fst states) labels
   where
     graph = Map.map snd states
-    states = Map.fromList (search (Set.fromList (map factorise ts)))
+    states = Map.fromList (search (Set.fromList roots))
     (g,vertex,_) = Graph.graphFromEdges
       [(source,source,map snd (Set.toList next)) | (source,next) <- Map.toList graph]
     form v = let (n,_,_) = vertex v in n
@@ -154,6 +166,18 @@ connected graph a b = case Map.lookup (factorise a) (componentIds graph) of
   Nothing -> False
   Just key -> Map.lookup (factorise b) (componentIds graph) == Just key
 
--- | A two-root query. A larger graph can supply additional witnesses.
-matches :: Term -> Term -> Bool
-matches a b = connected (reductionGraph [a,b]) a b
+-- | With exactly two roots their components meet iff their forward
+-- closures intersect. An immediate copying edge always passes progress
+-- (REDUCTION.md, Progress). Stop at such a witness before constructing
+-- the graph. Indirect matches still use all admitted alternatives.
+matches :: Term -> Term -> Either SeedError Bool
+matches a b = uncurry pair <$> checkPair a b
+  where
+    pair x y = x == y || y `elem` xs || x `elem` ys || any (`Set.member` first) ys ||
+      let left = Set.fromList (map fst (search (Set.singleton x)))
+      in any (flip Set.member left . fst) (search (Set.singleton y))
+      where
+        xs = copies x
+        ys = copies y
+        first = Set.fromList xs
+    copies n = [t | (r,t) <- candidates n, canCopy r]

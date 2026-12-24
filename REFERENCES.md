@@ -193,6 +193,58 @@ Andreas Abel (2006)
 On p. 381, Abel shows why covariance is safe for a read-only list and unsafe
 for an array that also allows writes.
 
+## Qualified signatures
+
+### [How to make ad-hoc polymorphism less ad hoc](https://users.csc.calpoly.edu/~akeen/courses/csc530/references/wadler.pdf)
+
+Philip Wadler & Stephen Blott (1989)
+
+Section 3 illustrates how an overloaded operation can take an explicit
+dictionary in the translation. Figure 5 keeps the class predicate in the
+source type. This distinction matters to reduction. Turning `Monoid m`
+in `foldMap` into an ordinary input would let the arrow rules manipulate
+the evidence as part of the operation.
+
+### [Qualified Types: Theory and Practice](https://www.cs.ox.ac.uk/files/3432/PRG106.pdf)
+
+Mark P. Jones (1992), Oxford technical report PRG-106
+
+Sections 2.2 and 3.1–3.2 separate the predicates qualifying a type from
+the relation that entails them. Chapter 5 studies evidence for predicates.
+A variable occurring only in a predicate is still in scope. Functorium
+renames the context with the body and compares contexts up to ordering.
+It preserves repeated predicates and performs no entailment.
+
+### [Type classes: an exploration of the design space](https://www.haskell.org/haskell-symposium/1997/hw1997.pdf#page=5)
+
+Simon Peyton Jones, Mark Jones & Erik Meijer (1997)
+
+Section 2 motivates classes with several parameters and discusses
+ambiguity. A predicate must remember the position of each argument.
+In `RepeatWithIndex i f`, the chosen instance fixes `i`. Treating that
+index as a universally selectable method argument would allow a spurious
+Yoneda reduction of `irepeat`.
+
+### [Associated Types with Class](https://www.microsoft.com/en-us/research/publication/associated-types-with-class/)
+
+Manuel M. T. Chakravarty, Gabriele Keller, Simon Peyton Jones & Simon Marlow (2005)
+
+Sections 3 and 4 describe associated data types. The class declares a
+family and instances supply its data definitions. A class application
+alone therefore supplies no particular representation. Keep the family
+head and its arguments visible in a signature. The next paper addresses
+equations for type functions such as the associated type synonym `Rep`.
+
+### [Type Checking with Open Type Functions](https://www.microsoft.com/en-us/research/wp-content/uploads/2008/01/icfp2008.pdf)
+
+Tom Schrijvers, Simon Peyton Jones, Manuel Chakravarty & Martin Sulzmann (2008)
+
+Section 3 distinguishes equality constraints from proving them under
+given equations. Open type functions need not be injective. The
+[signature representation](REDUCTION.md#qualified-types) retains both
+operands of `Rep f ~ Bool`. It neither infers the argument from a family
+result nor treats an isomorphism between two types as nominal equality.
+
 ## Checking witnesses
 
 ### [Template meta-programming for Haskell](https://doi.org/10.1145/581690.581691)

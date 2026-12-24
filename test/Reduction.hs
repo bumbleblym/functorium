@@ -12,7 +12,9 @@ import qualified Data.Map.Strict as Map
 import Data.List.NonEmpty (NonEmpty (..))
 import qualified Data.Set as Set
 import Functorium.Dual (dual)
-import Functorium.Normal
+import Checked
+import qualified Functorium.Normal as Search
+import Timing (timed)
 import Functorium.Term
 import Functorium.Universe (universe)
 import qualified Functorium.Variance as V
@@ -26,10 +28,10 @@ var :: Char -> Term
 var n = App (Var (singletonName n)) []
 
 bind :: String -> Term -> Term
-bind ns = Quant Universal [Binder (singletonName n) Type | n <- ns]
+bind ns = quantifyTerm Universal [Binder (singletonName n) Type | n <- ns]
 
 at :: Variance -> Term -> Term
-at v = Quant Universal [Binder (singletonName 'f') (Arrow v Type Type)]
+at v = quantifyTerm Universal [Binder (singletonName 'f') (Arrow v Type Type)]
 
 examples :: Rule -> Examples
 examples rule = case rule of
@@ -49,7 +51,7 @@ examples rule = case rule of
         field V.Negative = f (fun x a)
         -- Fig. 5a/b at the root and 5d/c under an arrow input. Keep
         -- the local parameter opaque so it has no step of its own.
-        close V.Positive = Quant Existential [Binder (singletonName 'b') Type]
+        close V.Positive = quantifyTerm Existential [Binder (singletonName 'b') Type]
         close V.Negative = bind "b"
         closed t = close v (g (pair b t))
         local t = here (allX (fun (bind "b" (hom v t)) fx))
@@ -136,7 +138,7 @@ examples rule = case rule of
         under h = (h source,h target)
     in Branch
       (under id :| [under f, under (fun x), under (\t -> fun t x),
-        under (bind "a"), under (Quant Existential [Binder (singletonName 'a') Type]),
+        under (bind "a"), under (quantifyTerm Existential [Binder (singletonName 'a') Type]),
         (pair a (choice b b),choice (pair a b) (pair a b))])
       (pair a (pair b c) :| [choice b c, target, pair a (f (choice b c)),
         pair a (fun x (choice b c)), fun x (choice (pair a b) (pair x c))])
@@ -243,6 +245,15 @@ examples rule = case rule of
 targets :: Rule -> Term -> Set.Set Closed
 targets rule = Set.map snd . Set.filter ((== rule) . fst) . oneStep . factorise
 
+-- Polymorphic inputs and the universal-result movement example are
+-- local judgments. Any other rejection here is a test failure.
+localOnly :: Rule -> Term -> Bool
+localOnly rule t = case (rule,checkSeed t) of
+  (Yoneda _, Left (OutsideGrammar _ _ ArrowInput)) -> True
+  (QuantifierMovement, Left (OutsideGrammar _ _ ArrowResult)) -> True
+  (_, Left err) -> error ("Unexpected seed rejection: " ++ show err)
+  (_, Right _) -> False
+
 checkRule :: Rule -> IO ()
 checkRule rule = case examples rule of
   Canonical yes no -> do
@@ -259,18 +270,22 @@ checkRule rule = case examples rule of
   Branch admitted rejected -> do
     unless (progress rule == Contraction) (fail ("expected a contraction for " ++ show rule))
     let expect source wanted = do
-          let actual = targets rule source
+          let actual
+                | localOnly rule source = Set.map snd (Set.filter ((== rule) . fst) (localSteps source))
+                | otherwise = targets rule source
           unless (actual == wanted) $
             fail (show rule ++ " on " ++ show (renderTerm source) ++
                   " expected " ++ show wanted ++ " but got " ++ show actual)
     forM_ admitted $ \(source,target) -> do
       expect source (Set.singleton (factorise target))
-      unless (measure (factorise target) < measure (factorise source) &&
-              not (Set.member (factorise source) (targets rule target))) $
-        fail ("expected a one-way decrease by " ++ show rule ++ " at " ++ show (renderTerm source))
+      if localOnly rule source
+        then unless (isLeft (Search.reductions source)) (fail "searched a higher-rank fixture")
+        else unless (measure (factorise target) < measure (factorise source) &&
+                     not (Set.member (factorise source) (targets rule target))) $
+          fail ("expected a one-way decrease by " ++ show rule ++ " at " ++ show (renderTerm source))
     forM_ rejected $ \source -> expect source Set.empty
   where
-    sameLevel a b = measure (factorise a) == measure (factorise b)
+    sameLevel a b = factorise a == factorise b
     checkPair judge yes no = do
       unless (judge yes) (fail (show rule ++ " rejected " ++ show yes))
       when (judge no) (fail (show rule ++ " admitted " ++ show no))
@@ -321,7 +336,7 @@ checkFixedPoints = forM_ universe $ \fp -> do
       opaque t = App (Var (singletonName 'f')) [t]
       outer v = at v (opaque (close (opaque x)))
       inner v = at v (close (opaque x))
-      under t = Quant Existential [Binder (singletonName 'a') Type] (tensor Product a t)
+      under t = quantifyTerm Existential [Binder (singletonName 'a') Type] (tensor Product a t)
       scoped = close (under x)
   unless (unfold (factorise carrier) == Just (factorise layer) &&
           unfold (factorise scoped) == Just (factorise (under scoped)) &&
@@ -417,7 +432,7 @@ checkEncodings = do
       a = var 'a'
       allX = bind "x"
       allR = bind "r"
-      hide ns = Quant Existential [Binder (singletonName n) Type | n <- ns]
+      hide ns = quantifyTerm Existential [Binder (singletonName n) Type | n <- ns]
       hideX = hide "x"
       fixX fp = Fix fp (singletonName 'x')
       pair = tensor Product
@@ -442,7 +457,7 @@ checkEncodings = do
       single = witnesses 'r' "xa" body
       dualSource = allR (fun (bind "xa" (fun r body)) (fun r (var 'b')))
       dualTarget = fun (bind "ax" body) (var 'b')
-      reaches v t u = Set.member (Yoneda v,factorise u) (oneStep (factorise t))
+      reaches v t u = Set.member (Yoneda v,factorise u) (localSteps t)
   unless (reaches V.Positive single group &&
           reaches V.Negative dualSource dualTarget &&
           factorise group == factorise (hide "ax" body)) $
@@ -452,7 +467,7 @@ checkEncodings = do
         (bind "r" (witnesses 's' "ax" (pair r body)))
   -- A witness may disappear only when its slot is unused.
   unless (factorise (hideX a) == factorise a && factorise (hideX body) /= factorise body &&
-          matches (witnesses 'r' "x" a) (hideX a)) $
+          reaches V.Positive (witnesses 'r' "x" a) (hideX a)) $
     fail "Only unused local witnesses may disappear"
   forM_ universe $ \fp -> do
     let source = fixX fp family
@@ -487,7 +502,7 @@ checkComposition = do
       hom V.Negative = fun x a
   forM_ V.variances $ \f -> forM_ V.variances $ \g ->
     forM_ universe $ \v -> do
-      let close = Quant Universal [unary 'f' f,unary 'g' g]
+      let close = quantifyTerm Universal [unary 'f' f,unary 'g' g]
           source = close (bind "x" (fun (hom v) (body x)))
           actual = targets (Yoneda v) source
           expected | V.index (V.after f g) v = Set.singleton (factorise (close (body a)))
@@ -506,7 +521,7 @@ checkNested = do
       represented V.Negative t = bind "x" (fun (fun x a) t)
       use V.Positive t = t
       use V.Negative t = fun t a
-      step = targets . Yoneda
+      step v t = Set.map snd (Set.filter ((== Yoneda v) . fst) (localSteps t))
       check close = do
         let nested = close . tensor Sum y
         unless (Set.null (oneStep (factorise (close y)))) $
@@ -517,7 +532,7 @@ checkNested = do
                   step v (nested (represented v (use v x))) == target &&
                   Set.null (step v (represented v (nested (use (dual v) x))))) $
             fail ("Incorrect " ++ show v ++ " reduction under " ++ show (renderTerm (close y)))
-  check (Quant Existential [Binder (singletonName 'y') Type])
+  check (quantifyTerm Existential [Binder (singletonName 'y') Type])
   forM_ universe $ \fp -> do
     let fixY = Fix fp (singletonName 'y')
     check fixY
@@ -573,7 +588,7 @@ checkScopes :: IO ()
 checkScopes = do
   let atom a = Normal [Power (Normal []) a]
       ref i = atom (ALocal i [])
-      quant = atom . AQuant Universal Type
+      quant = atom . AQuant Universal Type []
       nested i = quant (Normal [Power (ref FZ) (ALocal (FS i) [])])
       chain = quant (quant (Normal [Power (ref FZ) (ALocal (FS FZ) [])]))
       source = fun (var 'a') (var 'b')
@@ -602,7 +617,7 @@ checkScopes = do
   -- Under a fixed point and an existential the outer slot is two steps
   -- past the witness. A replacement must cross both untouched.
   forM_ universe $ \fp -> do
-    let nestedPair t = atom (AFix fp (atom (AQuant Existential Type
+    let nestedPair t = atom (AFix fp (atom (AQuant Existential Type []
                          (atom (ASum [ref FZ,ref (FS FZ),t])))))
         sourcePair = nestedPair (ref (FS (FS FZ))) :: Normal ('S 'Z)
         outer = atom (AApp (Var (singletonName 'a')) [])
@@ -615,18 +630,21 @@ checkScopes = do
     let inputs = case examples rule of
           Canonical (t,_) _ -> t :| []
           Branch admitted _ -> fmap fst admitted
-    forM_ inputs $ \t -> forM_ (reductions t) $ \(n,_) ->
+    let forms t
+          | localOnly rule t = factorise t : map snd (Set.toList (localSteps t))
+          | otherwise = map fst (reductions t)
+    forM_ inputs $ \t -> forM_ (forms t) $ \n ->
       unless (rename id n == n && strengthenAt FZ (weaken n) == Just n) $
         fail ("Reindexing changed a reachable form of " ++ show (renderTerm t))
 
 checkSteps :: IO ()
 checkSteps = do
-  checkScopes
-  checkProgress
-  checkFixedPoints
-  checkEncodings
-  checkNested
-  checkComposition
-  forM_ rules checkRule
-  checkAlternatives
-  checkAssumptions
+  timed "Reduction.checkScopes" checkScopes
+  timed "Reduction.checkProgress" checkProgress
+  timed "Reduction.checkFixedPoints" checkFixedPoints
+  timed "Reduction.checkEncodings" checkEncodings
+  timed "Reduction.checkNested" checkNested
+  timed "Reduction.checkComposition" checkComposition
+  forM_ rules $ \rule -> timed (show rule) (checkRule rule)
+  timed "Reduction.checkAlternatives" checkAlternatives
+  timed "Reduction.checkAssumptions" checkAssumptions

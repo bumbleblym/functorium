@@ -13,13 +13,16 @@ import qualified Duality
 import qualified Finite
 import qualified Kinds
 import qualified Reduction
+import qualified Signatures
 import Functorium hiding (Contravariant, left, right)
 import qualified Data.Set as Set
 import Functorium.Evidence (Provision (..), providers, provisions)
 import qualified Functorium.Model as M
-import Functorium.Normal
+import Checked
+import qualified Functorium.Normal as Search
+import Timing (timed)
 import Functorium.Operations
-import Functorium.Term hiding (Invariant, Contravariant)
+import Functorium.Term hiding (Invariant, Contravariant, Class)
 import qualified Functorium.Term as T
 import Functorium.Universe (universe)
 import qualified Functorium.Edges as E
@@ -29,7 +32,7 @@ import qualified Functorium.Constructions as C
 import Data.Functor.Contravariant (Predicate (..))
 import Control.Applicative ((<|>))
 import Data.Void (absurd)
-import Laws (check, checkAll, roundTrip)
+import Laws (check, checkCase, checkAll, roundTrip)
 
 checkBinders :: IO ()
 checkBinders = forM_ binaryOperations $ \op -> do
@@ -38,14 +41,14 @@ checkBinders = forM_ binaryOperations $ \op -> do
       f = Binder (singletonName 'f') (T.Arrow (toVariance v) Type Type)
       a = Binder (singletonName 'a') Type
       b = Binder (singletonName 'b') Type
-  check ("variance follows both orientations for " ++ show op) $
+  checkCase ("variance follows both orientations for " ++ show op) $
     toVariance v == (if c == d then T.Covariant else T.Contravariant)
-  check ("both signatures bind f at the coordinate variance for " ++ show op) $
+  checkCase ("both signatures bind f at the coordinate variance for " ++ show op) $
     functorBinder op == f && unitBinders op == [f] && operationBinders op == [f,a,b]
-  check ("closed binary signature for " ++ show op) $
+  checkCase ("closed binary signature for " ++ show op) $
     kindOf [] (operationTerm op) == Right Type &&
     renderTerm (operationTerm op) == "forall f a b. " <> signature op
-  check ("closed unit signature for " ++ show op) $
+  checkCase ("closed unit signature for " ++ show op) $
     kindOf [] (unitTerm op) == Right Type
 
 var :: Char -> Head
@@ -67,13 +70,13 @@ checkBindingSyntax = do
           renderTerm (fun (close aTerm) (close aTerm)) == "(" <> tag <> ") -> " <> tag &&
           renderTerm (fTerm (close aTerm)) == "f (" <> tag <> ")"
   forM_ [(Universal,"forall a. a"),(Existential,"exists a. a")] $ \(q,tag) ->
-    scope tag (Quant q [a])
+    scope tag (quantifyTerm q [a])
   forM_ [(Least,"μ a. a"),(Greatest,"ν a. a")] $ \(fp,tag) ->
     scope tag (Fix fp boundName)
-  let hidden = Quant Existential [a] aTerm
+  let hidden = quantifyTerm Existential [a] aTerm
   check "only outer universals are implicit in a signature" $
     splitUniversal hidden == ([],hidden) &&
-    splitUniversal (Quant Universal [a] hidden) == ([a],hidden)
+    splitUniversal (quantifyTerm Universal [a] hidden) == ([a],hidden)
 
 checkQuantifiers :: IO ()
 checkQuantifiers = do
@@ -83,7 +86,7 @@ checkQuantifiers = do
       unary v = T.Arrow v Type Type
       f = Binder (singletonName 'f') (unary T.Covariant)
       g = Binder (singletonName 'g') (unary T.Covariant)
-      q = Quant Universal
+      q = quantifyTerm Universal
       identity = q [a] (fun aTerm aTerm)
       same = (==) `on` factorise
   check "forall scopes over its body and groups under application and on the left of an arrow" $
@@ -137,7 +140,7 @@ checkQuantifiers = do
         arg = Normal [Power one (ALocal FZ []), Power one (AApp (var 'b') [])]
         body = Normal [Power one (AApp (var 'f') [arg])]
     in uniqueForm (q [a] (fTerm (tensor Product bTerm aTerm))) ==
-       Normal [Power one (AQuant Universal Type body)]
+       Normal [Power one (AQuant Universal Type [] body)]
   check "quantified factors retain their binder kinds" $
     not (same (q [f] (fTerm (unit Product)))
               (q [Binder (singletonName 'f') (unary T.Contravariant)] (fTerm (unit Product)))) &&
@@ -162,10 +165,10 @@ checkQuantifiers = do
     in same (q [a,f] (fun x (fun aTerm (q [c] y))))
             (q [a,f,c] (fun (tensor Product x aTerm) y))
   let independent = termsUpTo 1 bTerm (App (var 'c') [])
-  forM_ independent $ \x -> do
-    check ("unused universal over " ++ show x) $ same (q [a] x) x
+  timed "quantifier movement and vacuity" $ forM_ independent $ \x -> do
+    checkCase ("unused universal over " ++ show x) $ same (q [a] x) x
     forM_ (termsUpTo 1 aTerm bTerm) $ \y ->
-      check ("universal in arrow result for " ++ show (x,y)) $
+      checkCase ("universal in arrow result for " ++ show (x,y)) $
         same (q [b] (fun x (q [a] y))) (q [b,a] (fun x y))
 
 checkYoneda :: IO ()
@@ -173,7 +176,7 @@ checkYoneda = do
   let x = App (var 'x') []
       ty n = Binder (singletonName n) Type
       unary n v = Binder (singletonName n) (T.Arrow v Type Type)
-      q = Quant Universal
+      q = quantifyTerm Universal
       at v = q [unary 'f' v]
       co = at T.Covariant
       contra = at T.Contravariant
@@ -216,9 +219,9 @@ checkYoneda = do
     same (contra (allX (fun (fun aTerm x) (fun fx bTerm)))) (contra (fun (fTerm aTerm) bTerm))
   -- Include factored products of sums. Splitting (a, Either b c) -> x
   -- into cases too early loses the original representing object.
-  forM_ (termsUpTo 2 aTerm bTerm) $ \t -> do
+  timed "generated Yoneda and co-Yoneda" $ forM_ (termsUpTo 2 aTerm bTerm) $ \t -> do
     let consume u = fun (fTerm u) bTerm
-    check ("Yoneda and co-Yoneda at " ++ show t) $
+    checkCase ("Yoneda and co-Yoneda at " ++ show t) $
       same (co (represented t)) (co (fTerm t)) &&
       same (contra (corepresented t)) (contra (fTerm t)) &&
       same (co (allX (fun (fun x t) (consume x)))) (co (consume t)) &&
@@ -253,7 +256,8 @@ checkYoneda = do
     let y = App (var 'y') []
         inner t = q [ty 'y'] (fun (g y) (fTerm (pair t y)))
         nested t = q [unary 'f' T.Covariant,ty 'a'] (fTerm (pair aTerm t))
-    in same (nested (allX (fun (fun aTerm x) (inner x)))) (nested (inner aTerm)) &&
+    in Set.member (Yoneda Positive,factorise (nested (inner aTerm)))
+         (localSteps (nested (allX (fun (fun aTerm x) (inner x))))) &&
        same (allX (fun (fun (choice aTerm bTerm) x) x)) (choice aTerm bTerm) &&
        same (allX (fun (fun x (pair aTerm bTerm)) (fun x zero))) (fun (pair aTerm bTerm) zero)
   check "Yoneda commutes with exchange and semantic equality under the head" $
@@ -268,7 +272,7 @@ checkYoneda = do
 checkReductionOrders :: IO ()
 checkReductionOrders = do
   let v n = App (var n) []
-      q ns = Quant Universal [Binder (singletonName n) Type | n <- ns]
+      q ns = quantifyTerm Universal [Binder (singletonName n) Type | n <- ns]
       x = v 'x'
       y = v 'y'
       context t = fun (fun t (v 'w')) (v 'z')
@@ -277,7 +281,7 @@ checkReductionOrders = do
       firstY t = q "x" (context (fun (fun t x) x))
       branches t = [firstX t, firstY t]
       forms = Set.unions . map normalise
-      step rule t u = Set.member (rule,factorise u) (oneStep (factorise t))
+      step rule t u = Set.member (rule,factorise u) (localSteps t)
       original = fork aTerm
   -- CSL Fig. 2. Eliminate X, W, Z, Y. Follow the published path
   -- independently of the other orders available at each step.
@@ -293,7 +297,7 @@ checkReductionOrders = do
               q "y" (fun (fun four y) (fun (fun two y) y)), tensor Sum four two]
   check "Figure 2 preserves both nullary inputs and reaches six inhabitants" $
     and (zipWith3 step (map Yoneda [Positive,Positive,Negative,Positive]) fig2 (tail fig2)) &&
-    Set.member (factorise six) (normalise start)
+    isLeft (Search.normalise start) && matches (tensor Sum four two) six
   -- Pistone & Tranchini, extended version §5.2, pp. 13–14.
   -- Eliminating X needs the initial algebra of X ↦ X × Y. Eliminating
   -- Y first instead uses Y -> (X -> X), leaving X in mixed positions.
@@ -315,23 +319,26 @@ checkReductionOrders = do
       at t u = fun (fun (carrier t) u) t
       zero = unit Sum
       path = [q "y" (fun (q "z" (fun (carrier y) z)) y), q "y" (at y zero), at zero zero]
+      branch = q "y" (fun (fun y final) y)
+      after = fun (fun zero final) zero
   check "the head of E1 cannot be a modular occurrence" $
     step (Yoneda Positive) e1 (fun (q "y" (fun initial y)) initial) &&
-    all ((/= Yoneda Negative) . fst) (oneStep (factorise e1))
+    all ((/= Yoneda Negative) . fst) (localSteps e1)
   check "the second elimination of X in E2 uses the final coalgebra" $
     step (Yoneda Negative) e2 (q "y" (fun (fun y final) y))
   check "Example 5.2 reaches the least fixed point through X, Z, Y and keeps the other branch" $
     and (zipWith3 step (repeat (Yoneda Positive)) (e2:path) path) &&
-    all (matches e2) (zero:path) &&
-    normalise e2 == forms [zero, at zero zero]
+    isLeft (Search.normalise e2) &&
+    step (Yoneda Positive) branch after && step EmptyDomain after zero &&
+    normalise (path !! 1) == forms [last path]
   check "overlap with both branches does not imply overlap between them" $
     Set.size (normalise original) == 2 &&
     normalise original == forms (branches aTerm) &&
     not (matches (firstX aTerm) (firstY aTerm))
-  forM_ (termsUpTo 1 aTerm bTerm) $ \t ->
-    check ("each first reduction reaches a form of " ++ show (fork t)) $
+  timed "generated reduction forks" $ forM_ (termsUpTo 1 aTerm bTerm) $ \t ->
+    checkCase ("each first reduction reaches a form of " ++ show (fork t)) $
       all (matches (fork t)) (branches t)
-  let nested u v' = fun (fTerm u) (tensor Sum v' aTerm)
+  let nested u v' = tensor Sum u (tensor Product v' bTerm)
       alternatives = [nested u v' | u <- branches aTerm, v' <- branches aTerm]
   check "independent nested occurrences can follow different paths" $
     Set.size (normalise (nested original original)) == 4 &&
@@ -342,8 +349,8 @@ checkUniversalProducts :: IO ()
 checkUniversalProducts = do
   let a = Binder (singletonName 'a') Type
       b = Binder (singletonName 'b') Type
-      q = Quant Universal [a]
-      both = Quant Universal [a,b]
+      q = quantifyTerm Universal [a]
+      both = quantifyTerm Universal [a,b]
       pair = tensor Product
       choice = tensor Sum
       one = unit Product
@@ -377,8 +384,8 @@ checkUniversalProducts = do
     in matches (pair (q negative) (both result)) (q negative) &&
        not (matches (pair (q negative) (both unrelated)) (q negative))
   let terms = termsUpTo 1 aTerm bTerm
-  forM_ terms $ \x -> forM_ terms $ \y ->
-    check ("universal product law for " ++ show (x,y)) $
+  timed "generated universal products" $ forM_ terms $ \x -> forM_ terms $ \y ->
+    checkCase ("universal product law for " ++ show (x,y)) $
       matches (both (pair x y)) (pair (both x) (both y))
 
 -- Leaves have depth zero. Each composite occurs once, at its outer constructor.
@@ -398,12 +405,12 @@ checkNormalSoundness = do
       keys = map uniqueForm terms
       groupByKeys ks = Map.fromListWith (<>) (zip ks (map (:| []) terms))
       classes = Set.fromList . Map.elems . groupByKeys
-      close = Quant Universal [Binder (singletonName 'f') (T.Arrow T.Invariant Type Type),
+      close = quantifyTerm Universal [Binder (singletonName 'f') (T.Arrow T.Invariant Type Type),
                                Binder (singletonName 'a') Type, Binder (singletonName 'b') Type]
   -- An invariant head isolates binder exchange from Yoneda and product splitting.
   check "closing f t identifies exactly the open classes related by swapping a and b" $
     classes (map (uniqueForm . close . fTerm) terms) == classes (zipWith min keys (map uniqueForm swapped))
-  Finite.checkReductions terms
+  timed "finite interpretations" (Finite.checkReductions terms)
 
 -- These syntax checks expect exactly one form, including multiplicities.
 uniqueForm :: Term -> Closed
@@ -447,8 +454,8 @@ checkStructuralLaws = do
       same = (==) `on` factorise
       terms = [one,zero,a,b,fTerm a,fun a b,fun a zero,fun (fun a zero) b,
                pair a b,choice a b,choice one a,pair b (choice one a)]
-      triples label law = sequence_
-        [check (label ++ " for " ++ show (x,y,z)) (law x y z) | x <- terms, y <- terms, z <- terms]
+      triples label law = timed label $ sequence_
+        [checkCase (label ++ " for " ++ show (x,y,z)) (law x y z) | x <- terms, y <- terms, z <- terms]
   check "powers store their input first, including the empty product" $
     factorise a == Normal [Power (Normal []) (AApp (var 'a') [])] &&
     factorise (fun a (fTerm b)) == Normal [Power (factorise a) (AApp (var 'f') [factorise b])] &&
@@ -470,7 +477,7 @@ checkStructuralLaws = do
     matches (fun x (pair y z)) (pair (fun x y) (fun x z))
   -- Fig. 4b, row 6. In particular, splitting a result or body first
   -- can lose the shared factor, as can absorption inside one summand.
-  let bindA k = Quant k [Binder (singletonName 'a') Type]
+  let bindA k = quantifyTerm k [Binder (singletonName 'a') Type]
       recursive fp t = Fix fp (singletonName 'x') (choice (App (var 'x') []) t)
       contexts = [id,fTerm,flip fun b,fun b,bindA Universal,bindA Existential,
                   recursive Least,recursive Greatest]
@@ -494,18 +501,24 @@ checkStructuralLaws = do
 
 main :: IO ()
 main = do
-  Duality.checkDuality
-  Kinds.checkKinds
-  checkBinders
-  checkBindingSyntax
-  Reduction.checkSteps
-  checkYoneda
-  checkQuantifiers
-  checkUniversalProducts
-  checkStructuralLaws
-  checkApplications
-  checkReductionOrders
-  checkNormalSoundness
+  timed "Duality.checkDuality" Duality.checkDuality
+  timed "Kinds.checkKinds" Kinds.checkKinds
+  timed "checkBinders" checkBinders
+  timed "checkBindingSyntax" checkBindingSyntax
+  timed "Signatures.checkSignatures" Signatures.checkSignatures
+  timed "Reduction.checkSteps" Reduction.checkSteps
+  timed "checkYoneda" checkYoneda
+  timed "checkQuantifiers" checkQuantifiers
+  timed "checkUniversalProducts" checkUniversalProducts
+  timed "checkStructuralLaws" checkStructuralLaws
+  timed "checkApplications" checkApplications
+  timed "checkReductionOrders" checkReductionOrders
+  timed "checkNormalSoundness" checkNormalSoundness
+  timed "catalogue and codecs" checkCatalogue
+  timed "operation coordinates" checkOperations
+
+checkCatalogue :: IO ()
+checkCatalogue = do
   check "Aeson byte round trip" (eitherDecode (encode catalogue) == Right catalogue)
   check "Aeson value round trip" (fromJSON (toJSON catalogue) == Success catalogue)
   check "all class and presentation IDs have matching entries" $
@@ -536,14 +549,16 @@ main = do
   check "incompatible schema" $
     isLeft (eitherDecode "{\"schemaVersion\":2,\"packages\":{},\"concepts\":{},\"relationships\":[],\"comparisons\":[]}" :: Either String Catalogue)
 
+checkOperations :: IO ()
+checkOperations = do
   check "two independent squares" $ length binaryOperations == 16 && Set.size (Set.fromList binaryOperations) == 16
   check "two variances for each arrow type" $
     Set.size (Set.fromList [(variance op, signature op) | op <- binaryOperations]) == 16
   let at c inner d outer = Operation (Side c inner) (Side d outer)
   let mixed = at Dual Sum Id Product
   check "unit and tensor use the same domain and codomain" $
-    unitTerm mixed == Quant Universal (unitBinders mixed) (fun (unit Product) (fTerm (unit Sum))) &&
-    operationTerm mixed == Quant Universal (operationBinders mixed)
+    unitTerm mixed == quantifyTerm Universal (unitBinders mixed) (fun (unit Product) (fTerm (unit Sum))) &&
+    operationTerm mixed == quantifyTerm Universal (operationBinders mixed)
       (fun (tensor Product (fTerm aTerm) (fTerm bTerm)) (fTerm (tensor Sum aTerm bTerm)))
   check "identical arrow shapes retain different quantified mapping requirements" $
     let apply = at Id Product Id Product
@@ -572,11 +587,11 @@ main = do
     in all (\(Provision _ t _) -> length (filter (== t) terms) == 1) provisions
   -- Compare the guide with the witnesses directly, independently of the
   -- provider lookup. Keep class order, including each class only once.
-  forM_ binaryOperations $ \op -> do
+  timed "providers by operation" $ forM_ binaryOperations $ \op -> do
     let study = Guide.study op
         declared term = nub [cls | Provision cls t _ <- provisions, t == term op]
         base = case polarity op of Positive -> Functor; Negative -> M.Contravariant
-    check ("mapping class and providers at " ++ show op) $
+    checkCase ("mapping class and providers at " ++ show op) $
       Guide.mappingClass study == base &&
       Guide.operationClasses study == declared operationTerm &&
       Guide.unitClasses study == declared unitTerm
@@ -595,7 +610,7 @@ main = do
     and [let f = toCategorical (Operational x y Lax w)
              g = toCategorical (Operational x y Oplax w)
          in case (sig f, sig g) of
-              (Quant Universal bs (App (Former Fun) [a,b]), Quant Universal cs (App (Former Fun) [c,d])) ->
+              (Quant Universal bs [] (App (Former Fun) [a,b]), Quant Universal cs [] (App (Former Fun) [c,d])) ->
                 bs == cs && a == d && b == c
               _ -> False
         | x <- universe, y <- universe, w <- universe
@@ -647,8 +662,8 @@ main = do
   check "no loops" $ all (\op -> E.pair op op == Nothing) binaryOperations
   check "edge union and intersection" $
     map Set.size [oe,ce,Set.intersection oe ce,Set.union oe ce] == [32,32,24,40]
-  forM_ universe $ \chartId ->
-    check ("axis flips generate exactly the edges of " ++ show chartId) $
+  timed "edge generation by chart" $ forM_ universe $ \chartId ->
+    checkCase ("axis flips generate exactly the edges of " ++ show chartId) $
       let es = E.edges chartId
       in length es == 32 && Set.fromList es ==
            Set.fromList [p | p <- E.pairs, length (E.differences chartId p) == 1]

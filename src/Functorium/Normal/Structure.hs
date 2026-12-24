@@ -7,13 +7,14 @@
 -- Axiom numbers refer to Bruce, Di Cosmo & Longo, Theorem 2.6.
 module Functorium.Normal.Structure
   ( Normal (..), Power (..), Atom (..), Closed, factorise
-  , one, atom, local, quantify, fixedPoint, arrow, productOf, combine, domainCases, arrowByCases
+  , one, atom, local, quantify, qualifiedBody, independentOf, fixedPoint, arrow, productOf, combine, domainCases, arrowByCases
   , isSum, splitProductResult, universalProduct
   , rename, weaken, strengthenAt, substitute, churchEncode
   ) where
 
 import Data.Functor.Identity (Identity (..))
 import Data.List (sort)
+import Functorium.Name (Name (..))
 import Functorium.Normal.Scope
 import Functorium.Term
 
@@ -30,7 +31,7 @@ data Atom n
   = ALocal (Fin n) [Normal n]
   | AApp Head [Normal n]
   | ASum [Normal n]
-  | AQuant Quantifier Kind (Normal ('S n))
+  | AQuant Quantifier Kind [Constraint (Normal ('S n))] (Normal ('S n))
   | AFix FixedPoint (Normal ('S n))
   deriving (Eq, Ord, Show)
 
@@ -47,44 +48,55 @@ local i = atom (ALocal i [])
 -- If the body can distribute, leave the choice of which law to use to
 -- oneStep. In Def. 2.1 the witnesses form one universal block in
 -- the consumer, so exchange and vacuity also apply to that block.
-quantify :: Quantifier -> Kind -> Normal ('S n) -> Normal n
+quantify :: Scope n => Quantifier -> Kind -> Normal ('S n) -> Normal n
 quantify Universal k body
   | not (distributable body) = universalProduct k body
 quantify q k body = bind q k body
 
-universalProduct :: Kind -> Normal ('S n) -> Normal n
+universalProduct :: Scope n => Kind -> Normal ('S n) -> Normal n
 universalProduct k (Normal ps) = products [bind Universal k (Normal [p]) | p <- ps]
 
 -- Fig. 4c, row 1. Dropping an unused recursive slot also lowers every
 -- outer reference. A recursive body stays folded, even for the identity.
-fixedPoint :: FixedPoint -> Normal ('S n) -> Normal n
+fixedPoint :: Scope n => FixedPoint -> Normal ('S n) -> Normal n
 fixedPoint fp body = case strengthenAt FZ body of
   Just constant -> constant
   Nothing -> atom (AFix fp body)
 
-bind :: Quantifier -> Kind -> Normal ('S n) -> Normal n
+bind :: Scope n => Quantifier -> Kind -> Normal ('S n) -> Normal n
+-- If the innermost slot was vacuous, carry the context on the next
+-- binder in its group. This also handles a context written with no
+-- binders after splitUniversal.
+bind q k (Normal [Power (Normal []) (AQuant q' _ cs t)])
+  | q == q', not (null cs)
+  , Just ds <- traverse (walkPredicate (relabel (remove FZ))) cs
+  , Just body <- strengthenAt FZ t = qualifiedBody q k ds body
 bind q k t = case strengthenAt FZ t of
   Just smaller -> smaller
-  Nothing -> canonical q (Push k Here) t
+  Nothing -> canonical q (Push k Here) [] t
 
--- Exchange adjacent binders of the same quantifier. Keep the whole
--- body so that all product factors share the same existential witnesses.
-canonical :: Quantifier -> Binders n m -> Normal m -> Normal n
-canonical q ks (Normal [Power (Normal []) (AQuant q' k body)])
-  | q == q' = canonical q (Push k ks) body
-canonical q ks body = close target least
+-- A context guards the body of its whole group. Exchange renames
+-- predicates with the body. Never move a binder across a predicate.
+qualifiedBody :: Scope n => Quantifier -> Kind -> [Constraint (Normal ('S n))] -> Normal ('S n) -> Normal n
+qualifiedBody q k [] t = quantify q k t
+qualifiedBody q k cs t = atom (AQuant q k (sort cs) t)
+
+canonical :: Scope m => Quantifier -> Binders n m -> [Constraint (Normal m)] -> Normal m -> Normal n
+canonical q ks [] (Normal [Power (Normal []) (AQuant q' k cs body)])
+  | q == q' = canonical q (Push k ks) cs body
+canonical q ks cs body = close target least
   where
     target = sorted ks
     -- Sorting preserves the kind multiset, hence at least one alignment.
-    least = minimum [rename f body | f <- align ks target]
-    close :: Binders a b -> Normal b -> Normal a
-    close Here t = t
-    close (Push k more) t = close more (atom (AQuant q k t))
+    least = minimum [(sort (map (renamePredicate f) cs),rename f body) | f <- align ks target]
+    close :: Binders a b -> ([Constraint (Normal b)],Normal b) -> Normal a
+    close Here (_,t) = t
+    close (Push k more) (ds,t) = close more ([],atom (AQuant q k ds t))
 
 -- Axiom 3 (currying), Fig. 4a (argument exchange and quantifier movement).
 -- Inputs come from outside the result binder, so weaken before crossing.
-addInputs :: Normal n -> Power n -> Normal n
-addInputs u (Power (Normal []) (AQuant Universal k (Normal [p]))) =
+addInputs :: Scope n => Normal n -> Power n -> Normal n
+addInputs u (Power (Normal []) (AQuant Universal k [] (Normal [p]))) =
   quantify Universal k (addInputs (weaken u) p)
 addInputs u (Power (Normal []) (AApp (Former Fun) [v,y])) =
   arrow (products [u,v]) y
@@ -93,13 +105,13 @@ addInputs (Normal xs) (Power (Normal ys) a) = Normal [Power (productOf (xs ++ ys
 -- Axioms 4, 6–7 (product results and terminal object).
 -- Keep the arrow application intact when splitting its result would
 -- preclude distribution. Both steps can then start from the same term.
-arrow :: Normal n -> Normal n -> Normal n
+arrow :: Scope n => Normal n -> Normal n -> Normal n
 arrow (Normal []) y = y
 arrow x y
   | distributable y = atom (AApp (Former Fun) [x,y])
   | otherwise = splitProductResult x y
 
-splitProductResult :: Normal n -> Normal n -> Normal n
+splitProductResult :: Scope n => Normal n -> Normal n -> Normal n
 splitProductResult x (Normal ys) = products (map (addInputs x) ys)
 
 isSum :: Power n -> Bool
@@ -146,7 +158,7 @@ cases (Normal ps) = concat <$> traverse split ps
     split p = [[p]]
 
 -- Fig. 4b. A map out of a sum gives a product of maps. Void gives ().
-arrowByCases :: Normal n -> Normal n -> Normal n
+arrowByCases :: Scope n => Normal n -> Normal n -> Normal n
 arrowByCases x y = products [arrow u y | u <- domainCases x]
 
 -- De Bruijn §6 (substitution). The finite slots and the restriction on
@@ -156,15 +168,23 @@ arrowByCases x y = products [arrow u y | u <- domainCases x]
 data Action f n m = Action
   { headAt :: Fin n -> f (Fin m)
   , valueAt :: Fin n -> f (Normal m)
+  , argumentAt :: Fin n -> f Name
   }
 
-liftAction :: Applicative f => Action f n m -> Action f ('S n) ('S m)
+relabel :: Functor f => (Fin n -> f (Fin m)) -> Action f n m
+relabel f = Action f (fmap local . f) (fmap (Slot . index) . f)
+
+liftAction :: (Scope m, Applicative f) => Action f n m -> Action f ('S n) ('S m)
 liftAction a = Action (extend (pure FZ) (fmap FS . headAt a))
                       (extend (pure (local FZ)) (fmap weaken . valueAt a))
+                      (extend (pure (Slot 0)) (fmap shift . argumentAt a))
+  where
+    shift (Slot i) = Slot (i+1)
+    shift n = n
 
 -- Translate a binder before descent so its whole witness group is
 -- visible. Renaming and substitution keep all binders in native syntax.
-walk :: Applicative f => (forall i. Atom i -> Maybe (Normal i)) -> Action f n m -> Normal n -> f (Normal m)
+walk :: (Scope n, Scope m, Applicative f) => (forall i. Scope i => Atom i -> Maybe (Normal i)) -> Action f n m -> Normal n -> f (Normal m)
 walk translate action (Normal ps) = products <$> traverse factor ps
   where
     go = walk translate action
@@ -176,17 +196,53 @@ walk translate action (Normal ps) = products <$> traverse factor ps
     result (AApp h xs) = atom . AApp h <$> traverse go xs
     result (ASum xs) = combine Sum <$> traverse go xs
     result a | Just t <- translate a = go t
-    result (AQuant q k body) = quantify q k <$> inside body
+    result (AQuant q k cs body) =
+      qualifiedBody q k <$> traverse (walkPredicate (liftAction action)) cs <*> inside body
     result (AFix fp body) = fixedPoint fp <$> inside body
+
+-- A class argument must remain a name. A slot cannot be strengthened
+-- away while a predicate refers to it. Equality operands retain nominal
+-- syntax, so tensor exchange in the body cannot rewrite an equality.
+walkPredicate :: (Scope n, Scope m, Applicative f)
+              => Action f n m -> Constraint (Normal n) -> f (Constraint (Normal m))
+walkPredicate a (Class c xs) = Class c <$> traverse move xs
+  where
+    move (Slot i) | Just j <- atIndex i = argumentAt a j
+    move name = pure name
+walkPredicate a (Equal x y) = Equal <$> rigid a x <*> rigid a y
+
+independentOf :: Scope n => Fin ('S n) -> Constraint (Normal ('S n)) -> Bool
+independentOf i c = case walkPredicate (relabel (remove i)) c of
+  Nothing -> False
+  Just _ -> True
+
+renamePredicate :: (Scope n, Scope m) => (Fin n -> Fin m)
+                -> Constraint (Normal n) -> Constraint (Normal m)
+renamePredicate f = runIdentity . walkPredicate (relabel (Identity . f))
+
+rigid :: (Scope n, Scope m, Applicative f) => Action f n m -> Normal n -> f (Normal m)
+rigid action (Normal ps) = Normal . concat <$> traverse factor ps
+  where
+    go = rigid action
+    inner = liftAction action
+    factor (Power (Normal []) (ALocal i [])) =
+      (\(Normal xs) -> xs) <$> valueAt action i
+    factor (Power u a) = (\v b -> [Power v b]) <$> go u <*> result a
+    result (ALocal i xs) = ALocal <$> headAt action i <*> traverse go xs
+    result (AApp h xs) = AApp h <$> traverse go xs
+    result (ASum xs) = ASum <$> traverse go xs
+    result (AQuant q k cs body) =
+      AQuant q k <$> traverse (walkPredicate inner) cs <*> rigid inner body
+    result (AFix fp body) = AFix fp <$> rigid inner body
 
 -- | Translate existential and fixed-point binders into universals.
 -- Keep native sums and products. This is an explicit translation, never
 -- a search step. See §2, Definition 2.1 and Fig. 13a.
-churchEncode :: Normal n -> Normal n
-churchEncode = runIdentity . walk encode (Action Identity (Identity . local))
+churchEncode :: Scope n => Normal n -> Normal n
+churchEncode = runIdentity . walk encode (relabel Identity)
   where
-    encode :: Atom i -> Maybe (Normal i)
-    encode a@(AQuant Existential _ _) =
+    encode :: Scope i => Atom i -> Maybe (Normal i)
+    encode a@(AQuant Existential _ [] _) =
       Just (quantify Universal Type (arrow (consume FZ (weaken (atom a))) (local FZ)))
     -- μX.A = ∀X. (A → X) → X
     encode (AFix Least body) =
@@ -197,31 +253,37 @@ churchEncode = runIdentity . walk encode (Action Identity (Identity . local))
     encode _ = Nothing
 
     -- ∃Xs.A = ∀R. (∀Xs. A → R) → R. Insert R outside all witnesses.
-    consume :: Fin i -> Normal i -> Normal i
-    consume r (Normal [Power (Normal []) (AQuant Existential k body)]) =
+    consume :: Scope i => Fin i -> Normal i -> Normal i
+    consume r (Normal [Power (Normal []) (AQuant Existential k [] body)]) =
       quantify Universal k (consume (FS r) body)
     consume r body = arrow body (local r)
 
-reindex :: Applicative f => (Fin n -> f (Fin m)) -> Normal n -> f (Normal m)
-reindex f = walk (const Nothing) (Action f (fmap local . f))
+reindex :: (Scope n, Scope m, Applicative f) => (Fin n -> f (Fin m)) -> Normal n -> f (Normal m)
+reindex f = walk (const Nothing) (relabel f)
 
 -- | Reindex outer references, preserving the slots bound inside the term.
-rename :: (Fin n -> Fin m) -> Normal n -> Normal m
+rename :: (Scope n, Scope m) => (Fin n -> Fin m) -> Normal n -> Normal m
 rename f = runIdentity . reindex (Identity . f)
 
 -- | Move a term under one fresh binder.
-weaken :: Normal n -> Normal ('S n)
+weaken :: Scope n => Normal n -> Normal ('S n)
 weaken = rename FS
 
 -- | Delete an unused slot, closing the gap in surviving indices. Fail
 -- on any reference to that slot, including an applied constructor head.
-strengthenAt :: Fin ('S n) -> Normal ('S n) -> Maybe (Normal n)
+strengthenAt :: Scope n => Fin ('S n) -> Normal ('S n) -> Maybe (Normal n)
 strengthenAt i = reindex (remove i)
 
 -- | Replace a Type slot and close it in the same traversal. A use as a
 -- constructor head cannot accept a Type and rejects the substitution.
-substitute :: Fin ('S n) -> Normal n -> Normal ('S n) -> Maybe (Normal n)
-substitute i x = walk (const Nothing) (Action (remove i) (Just . maybe x local . remove i))
+substitute :: Scope n => Fin ('S n) -> Normal n -> Normal ('S n) -> Maybe (Normal n)
+substitute i x = walk (const Nothing) (Action (remove i) (Just . value) argument)
+  where
+    value = maybe x local . remove i
+    argument j = case value j of
+      Normal [Power (Normal []) (ALocal k [])] -> Just (Slot (index k))
+      Normal [Power (Normal []) (AApp (Var name) [])] -> Just name
+      _ -> Nothing
 
 -- | Apply deterministic structural laws. Keep competing steps for search.
 factorise :: Term -> Closed
@@ -229,14 +291,32 @@ factorise = normaliseIn (const Nothing)
 
 -- De Bruijn §§4–5. Resolve bound names before sorting factors. Here the
 -- nearest slot is zero and free heads keep their names.
-normaliseIn :: (Name -> Maybe (Fin n)) -> Term -> Normal n
-normaliseIn env (Quant _ [] body) = normaliseIn env body
-normaliseIn env (Quant q (Binder n k:bs) body) =
-  quantify q k (normaliseIn (introduce n env) (Quant q bs body))
-normaliseIn env (Fix fp n body) = fixedPoint fp (normaliseIn (introduce n env) body)
-normaliseIn env (App h args) = apply h (map (normaliseIn env) args)
+normaliseIn :: Scope n => (Name -> Maybe (Fin n)) -> Term -> Normal n
+normaliseIn = build False
+
+-- Equality compares types nominally. Keep constructors and argument order
+-- there, even for built-ins that have structural laws in a signature.
+build :: Scope n => Bool -> (Name -> Maybe (Fin n)) -> Term -> Normal n
+build raw env (Quant _ [] [] body) = build raw env body
+build raw env (Quant q bs cs body) = case bs of
+  [] -> close Type (fmap FS . env)
+  [Binder n k] -> close k (introduce n env)
+  Binder n k:more -> wrap k [] (build raw (introduce n env) (Quant q more cs body))
+  where
+    close k scope = wrap k (map predicate cs) (build raw scope body)
+      where
+        name x = maybe x (Slot . index) (scope x)
+        predicate (Class c xs) = Class c (map name xs)
+        predicate (Equal x y) = Equal (build True scope x) (build True scope y)
+    wrap k ds t | raw = atom (AQuant q k ds t)
+                | otherwise = qualifiedBody q k ds t
+build raw env (Fix fp n body) =
+  let t = build raw (introduce n env) body
+  in if raw then atom (AFix fp t) else fixedPoint fp t
+build raw env (App h args) = apply h (map (build raw env) args)
   where
     apply (Var n) xs | Just i <- env n = atom (ALocal i xs)
+    apply head' xs | raw = atom (AApp head' xs)
     apply (Former (Unit t)) [] = combine t []
     apply (Former (Tensor t)) [x,y] = combine t [x,y]
     apply (Former Fun) [x,y] = arrow x y

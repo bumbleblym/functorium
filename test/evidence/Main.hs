@@ -8,6 +8,7 @@
 module Main where
 
 import Check (checkProvisions)
+import Timing (report, timed)
 import Derivation (derivations)
 import qualified Control.Applicative
 import qualified Control.Arrow
@@ -152,12 +153,17 @@ $(derivations [d|
 unquotedZero :: Control.Monad.MonadPlus f => f Void
 unquotedZero = Control.Monad.mzero
 
-$(checkProvisions)
+$(pure [])
+
+spliceTimes :: [(String,Double)]
+spliceTimes = $(checkProvisions)
 
 main :: IO ()
 main = do
   -- With f = (->) Bool and identity inputs, the outputs reveal both positions.
-  mapM_ checkPosition universe
+  putStrLn "Evidence checks at compile time (last build)"
+  mapM_ (uncurry report) spliceTimes
+  timed "representable positions (runtime)" (mapM_ checkPosition universe)
   putStrLn ("Checked " ++ show (length provisions) ++ " class witnesses")
   where
     checkPosition i

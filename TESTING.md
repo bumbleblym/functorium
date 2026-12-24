@@ -98,7 +98,9 @@ For `KSub`, vary the input, result and mapping action independently.
 For each `KindRule`, pair an inferred kind with a rejection that identifies
 both the rule and the exact diagnostic. An unbound argument fails `KTVar`
 even inside an application. A bound argument of the wrong kind fails
-`KArrowEA`. Run both quantifiers and both fixed points.
+`KArrowEA`. Run both quantifiers and both fixed points. Check predicate-only
+occurrences under `KClass` and a kind mismatch between equality operands
+under `KEqual`.
 
 Check the complete variance order and Steffen’s multiplication table
 against independent rows. Use all triples to test associativity and the
@@ -109,9 +111,16 @@ input and the result of a higher-order kind. Only the input reverses
 the comparison.
 
 Run these checks alone with
-`ghc -isrc -itest -e 'Kinds.checkKinds >> Duality.checkDuality' test/Kinds.hs test/Duality.hs`.
+`ghc -isrc -itest -itest/common -e 'Kinds.checkKinds >> Duality.checkDuality' test/Kinds.hs test/Duality.hs`.
 
 ## Test a reduction
+
+Start by [checking membership](test/Signatures.hs) in the
+[catalogue grammar](REDUCTION.md#catalogue-signatures). Test every
+boundary, including a vacuous universal erased by factorisation and a
+bad later seed in a mixed batch. A rejection must identify the input
+and boundary. Keep higher-rank paper examples as explicit local
+`candidates` judgments. Never traverse their reduction graphs.
 
 Test the published laws independently of catalogue usage. Require a
 failing example for each Functorium extension. When checking whether
@@ -136,7 +145,7 @@ level law. For a contraction, require the named edge, a strict decrease
 and no reverse step. Cover deferred result and universal splitting at
 their competing redexes. Check both directions of exposure on shared
 inputs that become independent and a Yoneda substitution that duplicates
-a binder. Check every edge in the catalogue graph against its cached
+a subtree. Check every edge in the catalogue graph against its cached
 measure.
 
 Give each step one name across the [vocabulary](src/Functorium/Normal/Rule.hs),
@@ -153,7 +162,7 @@ Pattern match exhaustively on `Rule` and run every entry in `rules`.
 Share the tensor examples across product and sum.
 For polarity-indexed rules, specify both expected
 tensors independently of `representingTensor`. Run just those checks in the
-development shell with `ghc -isrc -itest -e 'Reduction.checkSteps' test/Reduction.hs`.
+development shell with `ghc -isrc -itest -itest/common -e 'Reduction.checkSteps' test/Reduction.hs`.
 Use `matches` for end-to-end comparisons. Keep executable counterexamples
 separate from syntactic rejections.
 They demonstrate the consequences of `seq` and an unlawful mapping without
@@ -241,7 +250,12 @@ Compare methods by declaring class and GHC name. Test an omitted method
 even when another method of that class remains. For a method shared by
 several cells, remove each canonical provider in turn and require the
 index check to fail. Keep instance indices fixed and additional constraints
-visible in the graph.
+visible in the graph. Reify `Foldable.foldMap` with both its owner and
+its method constraint, then check that projection retains `Monoid m`.
+Inspect the equality operands of the reindexed zip independently of
+witness rejection. The [fold and unfold examples](REDUCTION.md#folding-and-unfolding-lists)
+check the labelled edge, reject the opposite fixed point and observe
+a productive unfold through a finite prefix.
 
 Test [all three projections](REDUCTION.md#search-and-matching) on the
 same fork. Start with its disjoint branches, then add the source once as
@@ -266,6 +280,57 @@ test even when the derivation should be rejected.
   same class, a direct or transitive superclass, or an inherited derivation.
   Check a distinct cell in the same component as a near miss.
 - Include a case that fails both checks to catch early exits.
+
+## Time the Haskell checks
+
+```sh
+cabal test catalogue-test evidence --test-show-details=direct
+```
+
+Both suites report [monotonic elapsed milliseconds](test/common/Timing.hs).
+Time a generated law once for all its cases. A group includes its nested
+checks, so adding every printed row double-counts work. The evidence
+splice records reification, indexing, witness and control times at
+compile time. Its test executable prints the samples from the last build
+and measures the runtime position check afresh. Rebuild the evidence
+suite to remeasure the splice.
+
+### Catalogue regression
+
+On Ubuntu x64, the Cabal interval from `RUNNING` to `PASS` increased
+from [5.83 s at f9604b0](https://github.com/bumbleblym/functorium/actions/runs/51552178671/job/159326655048)
+to [22.61 s at 35e3e71](https://github.com/bumbleblym/functorium/actions/runs/51559314134/job/159350323011)
+with GHC 9.10.3 and `-O1`. That is 3.88×. The evidence executable
+took under 10 ms in both jobs. Its splice had already run during compilation.
+The [documentation-only rerun](https://github.com/bumbleblym/functorium/actions/runs/51583172470/job/159430006173)
+took 15.68 s for the same catalogue code. Compare like builds and keep
+timings diagnostic.
+
+The generated structural and Yoneda laws repeatedly compare **two**
+signatures. The graph change built all reachable vertices, prepared
+copying paths for progress, looked for folds at each subtree and
+computed components for every pair. Local runs isolating fold discovery,
+progress and component construction each reduced the cost. The fold
+scan was particularly expensive for the generated Yoneda examples,
+which usually have no carrier at all.
+
+[Pair comparison](REDUCTION.md#search-and-matching) now stops at a
+witness shared by the two roots. A single carrier check skips fold
+discovery throughout a carrier-free form. Compare this path against
+the full two-root graph on positive and negative cases. Keep the
+joint graph for indexing and verify every vertex against the grammar
+and every edge against its cached measure.
+
+For a local comparison, build the three `catalogue-test` executables
+with the same GHC and run them sequentially with `+RTS -s`. A Linux
+x64 run with GHC 9.6.6 and `-O1` gave the following results, excluding
+compilation. The revised run includes the new signature tests and timers.
+
+| Revision | Elapsed | Heap allocated |
+| --- | ---: | ---: |
+| Before graph indexing, `f9604b0` | 14.32 s | 12.48 GB |
+| Shared graph for every query, `bd95c45` | 37.36 s | 17.13 GB |
+| Early pair witnesses and carrier check | 10.49 s | 9.70 GB |
 
 ## Iterate locally
 

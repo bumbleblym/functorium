@@ -6,7 +6,7 @@ module Functorium.Term
   , Variance, pattern Invariant, pattern Covariant, pattern Contravariant, pattern Phantom
   , subsumes, Kind (..), SubkindRule (..), subkindBy, subkind, Binder (..)
   , Tensor (..), Former (..), formerKind, Head (..)
-  , Quantifier (..), FixedPoint (..), Term (..)
+  , Quantifier (..), FixedPoint (..), Constraint (..), Term (..), quantifyTerm
   , KindRule (..), KindError (..), inferKind, kindOf
   , unit, tensor, fun, splitUniversal, renderTerm
   ) where
@@ -16,23 +16,10 @@ import Data.Bifunctor (first)
 import qualified Data.Map.Strict as Map
 import Data.Text (Text)
 import qualified Data.Text as T
+import Functorium.Name (Name, mkName, singletonName, nameText)
 import Functorium.Dual (Dual (..))
 import Functorium.Universe (universe)
 import Functorium.Variance
-
--- | A nonempty name. Its spelling does not determine its arity.
-newtype Name = Name Text deriving (Eq, Ord, Show)
-
-mkName :: Text -> Maybe Name
-mkName t
-  | T.null t = Nothing
-  | otherwise = Just (Name t)
-
-singletonName :: Char -> Name
-singletonName = Name . T.singleton
-
-nameText :: Name -> Text
-nameText (Name t) = t
 
 data Kind = Type | Arrow Variance Kind Kind deriving (Eq, Ord, Show)
 data Binder = Binder Name Kind deriving (Eq, Ord, Show)
@@ -73,13 +60,21 @@ instance Dual FixedPoint where
   dual Least = Greatest
   dual Greatest = Least
 
+-- | Class arguments are names in declaration order. Equalities may contain
+-- type applications on either side, including associated type families.
+data Constraint t = Class Name [Name] | Equal t t deriving (Eq, Ord, Show)
+
 -- | A fixed point binds one recursive variable of kind Type.
 -- Its interpretation requires a positive body (Pistone & Tranchini, §2).
 data Term
   = App Head [Term]
-  | Quant Quantifier [Binder] Term
+  | Quant Quantifier [Binder] [Constraint Term] Term
   | Fix FixedPoint Name Term
   deriving (Eq, Ord, Show)
+
+-- | An unqualified binder group.
+quantifyTerm :: Quantifier -> [Binder] -> Term -> Term
+quantifyTerm q bs = Quant q bs []
 
 formerKind :: Former -> Kind
 formerKind (Unit _) = Type
@@ -93,6 +88,8 @@ data KindRule
   | KTVar               -- ^ K-TVar. Look up the nearest declaration.
   | KArrowEA            -- ^ K-Arrow-E-A. Check one argument by subkinding.
   | KQuant Quantifier   -- ^ K-All for universals, extended to existentials.
+  | KClass               -- ^ Each class argument is in scope.
+  | KEqual               -- ^ The two sides have the same kind.
   | KFix FixedPoint     -- ^ Local rule for μ and ν. Check the body at Type.
   deriving (Eq, Ord, Show)
 
@@ -120,9 +117,20 @@ inferKind binders term = do
       | Map.member n scope = Left (DistinctBinders, DuplicateBinder n)
       | otherwise = Right (Map.insert n k scope)
 
-    infer scope (Quant q bs body) = do
+    predicate scope (Class _ xs) = mapM_ argument xs
+      where argument x
+              | Map.member x scope = Right ()
+              | otherwise = Left (KClass, UnboundName x)
+    predicate scope (Equal a b) = do
+      ka <- infer scope a
+      kb <- infer scope b
+      if ka == kb then Right () else Left (KEqual, KindMismatch b ka kb)
+
+    infer scope (Quant q bs cs body) = do
       local <- bindings bs
-      check (KQuant q) (Map.union local scope) body Type
+      let inner = Map.union local scope
+      mapM_ (predicate inner) cs
+      check (KQuant q) inner body Type
       pure Type
     infer scope (Fix fp n body) = do
       check (KFix fp) (Map.insert n Type scope) body Type
@@ -155,7 +163,8 @@ fun x y = App (Former Fun) [x,y]
 
 -- | Inspect just the outer binder group, leaving nested scopes intact.
 splitUniversal :: Term -> ([Binder], Term)
-splitUniversal (Quant Universal bs body) = (bs,body)
+splitUniversal (Quant Universal bs [] body) = (bs,body)
+splitUniversal (Quant Universal bs cs body) = (bs,Quant Universal [] cs body)
 splitUniversal t = ([],t)
 
 -- Haskell arrows associate to the right. Application binds more tightly.
@@ -173,7 +182,10 @@ renderTerm :: Term -> Text
 renderTerm = render TopPrec
   where
     render :: TyPrec -> Term -> Text
-    render p (Quant q bs body) = binder p (quantifier q) [nameText n | Binder n _ <- bs] body
+    render p (Quant _ [] [] body) = render p body
+    render p (Quant q bs cs body) = parens (p >= FunPrec) $
+      (if null bs then "" else T.unwords (quantifier q : [nameText n | Binder n _ <- bs]) <> ". ")
+      <> context cs <> render TopPrec body
     render p (Fix fp n body) = binder p (fixedPoint fp) [nameText n] body
     render _ (App (Former (Tensor Product)) [x,y]) =
       "(" <> render TopPrec x <> ", " <> render TopPrec y <> ")"
@@ -183,6 +195,11 @@ renderTerm = render TopPrec
     render p (App h args) = parens (p >= AppPrec) (T.unwords (renderHead h : map (render AppPrec) args))
     binder p tag names body =
       parens (p >= FunPrec) (T.unwords (tag : names) <> ". " <> render TopPrec body)
+    context [] = ""
+    context [c] = predicate c <> " => "
+    context cs = "(" <> T.intercalate ", " (map predicate cs) <> ") => "
+    predicate (Class cls xs) = T.unwords (map nameText (cls:xs))
+    predicate (Equal a b) = render FunPrec a <> " ~ " <> render FunPrec b
     quantifier Universal = "forall"
     quantifier Existential = "exists"
     fixedPoint Least = "μ"

@@ -1,6 +1,6 @@
 {-# LANGUAGE TemplateHaskell #-}
 
-module Methods (Method, methodSignatures, className, ancestors, signature) where
+module Methods (Method, methodSignatures, className, ancestors, qualifiedSignature, signature) where
 
 import Control.Monad (forM, unless)
 import Data.List (nub)
@@ -49,14 +49,20 @@ variance :: C.ClassId -> T.Variance
 variance cls = tabulate (has . baseClass)
   where has target = target `elem` (cls : ancestors cls)
 
--- Strip the owner's constraint. Keep other constraints as opaque dictionary
--- inputs. A class parameter such as the i in RepeatWithIndex i f is fixed
--- by the instance. Quantifying it as a free choice would turn irepeat into
--- a spurious zero by Yoneda.
+-- Compare methods under their declaring class, already recorded by Method.
+-- Project out exactly that predicate, keeping all residual requirements.
 signature :: C.ClassId -> Name -> Type -> Q T.Term
-signature cls owner ty = case ty of
-  ForallT bs [constraint] body
-    | (ConT c,args) <- unwind constraint, c == owner -> do
+signature cls owner ty = do
+  T.Quant q bs (T.Class _ _ : cs) t <- qualifiedSignature cls owner ty
+  pure (T.Quant q bs cs t)
+
+-- Put the owner first. An index such as i in RepeatWithIndex i f is
+-- fixed by the instance. A free choice of i would turn irepeat into a
+-- spurious zero by Yoneda.
+qualifiedSignature :: C.ClassId -> Name -> Type -> Q T.Term
+qualifiedSignature cls owner ty = case ty of
+  ForallT bs constraints body
+    | ([args],extra) <- owners constraints -> do
         let (locals,context,result) = split body
             params = [n | VarT n <- args]
         bindings <- forM (zip (bs ++ locals) ['a'..]) $ \(tv,letter) -> do
@@ -71,13 +77,18 @@ signature cls owner ty = case ty of
               fixed <- opaque (show owner ++ "." ++ [letter])
               pure ((n,fixed),[])
             else pure ((n,x),[T.Binder x kind])
-        let convert = term (map fst bindings)
+        let convert = term True (map fst bindings)
             binders = concatMap snd bindings
-        inputs <- traverse convert context
+            declared = foldl AppT (ConT owner) args
+        predicates <- traverse (predicate (map fst bindings)) (declared : extra ++ context)
         output <- convert result
-        pure (T.Quant T.Universal binders (foldr T.fun output inputs))
+        pure (T.Quant T.Universal binders predicates output)
   _ -> fail ("expected a single " ++ show owner ++ " constraint, got " ++ pprint ty)
   where
+    owners = foldr collect ([],[])
+      where collect t (os,cs) = case unwind t of
+              (ConT c,args) | c == owner -> (args:os,cs)
+              _ -> (os,t:cs)
     split (ForallT bs cs t) = let (ns,ds,r) = split t in (bs ++ ns,cs ++ ds,r)
     split t = ([],[],t)
     toKind v (AppT (AppT ArrowT a) b) =
@@ -94,15 +105,31 @@ unwind = go []
     go xs (ParensT t) = go xs t
     go xs t = (t,xs)
 
--- Rigid, qualified heads keep lists, type families and dictionary types
--- distinct from the cube's formers. Their arguments still normalise.
+-- Preserve residual evidence. Reject compound class arguments explicitly
+-- rather than losing their free variables in a printed name.
+predicate :: [(Name,T.Name)] -> Type -> Q (T.Constraint T.Term)
+predicate names t = case unwind t of
+  (EqualityT,[x,y]) -> equal x y
+  (ConT c,[x,y]) | nameBase c == "~" -> equal x y
+  (ConT c,args) -> T.Class <$> opaque (show c) <*> traverse argument args
+  _ -> fail ("unsupported predicate " ++ pprint t)
+  where
+    equal x y = T.Equal <$> term False names x <*> term False names y
+    argument arg = case unwind arg of
+      (VarT n,[]) | Just x <- lookup n names -> pure x
+      (ConT n,[]) -> opaque (show n)
+      _ -> fail ("expected a named argument in " ++ pprint t)
+
+-- Rigid, qualified heads keep type families distinct from the cube's formers.
 opaque :: String -> Q T.Name
 opaque s = case T.mkName (Text.pack s) of
   Just n -> pure n
   Nothing -> fail "empty reified name"
 
-term :: [(Name,T.Name)] -> Type -> Q T.Term
-term names t = do
+-- Interpret the list and Maybe isomorphisms only in value signatures.
+-- Under nominal equality these are the original named constructors.
+term :: Bool -> [(Name,T.Name)] -> Type -> Q T.Term
+term structural names t = do
   let (h,args) = unwind t
   head' <- case h of
     VarT n -> maybe (fail ("unbound witness variable " ++ show n)) (pure . T.Var) (lookup n names)
@@ -114,4 +141,12 @@ term names t = do
            | otherwise -> T.Var <$> opaque (show c)
     ListT -> T.Var <$> opaque "[]"
     _ -> fail ("unsupported witness type " ++ pprint t)
-  T.App head' <$> traverse (term names) args
+  xs <- traverse (term structural names) args
+  case (h,xs) of
+    (ListT,[a]) | structural -> do
+      -- Fresh with respect to the letter names assigned by signature.
+      r <- opaque "$list"
+      pure (T.Fix T.Least r (T.tensor T.Sum (T.unit T.Product)
+                          (T.tensor T.Product a (T.App (T.Var r) []))))
+    (ConT c,[a]) | structural, c == ''Maybe -> pure (T.tensor T.Sum (T.unit T.Product) a)
+    _ -> pure (T.App head' xs)

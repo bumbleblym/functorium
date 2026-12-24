@@ -22,7 +22,7 @@ those assumptions without verifying them for Haskell programs or instances.
 ## Scope depth
 
 The source `Term` retains written binder groups. In a `Normal n`, the
-index `n` counts enclosing binders. `AQuant` stores a quantifier and one kind.
+index `n` counts enclosing binders. `AQuant` stores a quantifier, one kind and a context.
 `AFix` stores the choice of fixed point. Each binds one slot and accepts
 a body at depth `'S n`. For example, `forall f a. f a` introduces
 two nested quantifiers. Inside the body, `FZ` names `a` and `FS FZ` names
@@ -47,6 +47,43 @@ quantifier or a fixed point ends the group. Only universal groups can be
 instantiated during absorption or move out of an arrow result. Existential
 witnesses stay shared across the entire body, including product factors.
 
+## Qualified types
+
+A [source quantifier](src/Functorium/Term.hs) binds a group over both
+its predicates and its body. `Class C [a,b]` records ordered names.
+`Equal s t` records two types, including applications such as `Rep f`.
+For example, the full signature of `foldMap` has two predicates.
+
+```haskell
+forall t m a. (Foldable t, Monoid m) => (a -> m) -> t a -> m
+```
+
+[Reification](test/evidence/Methods.hs) records the declaring class
+first. Its identity is already part of the method key, so projecting the
+method for comparison removes just that predicate. The residual
+`Monoid m` still qualifies the whole operation. An instance index of
+kind `Type` stays fixed. Reject a compound class argument that cannot
+be represented by a name. The [five sources on qualified signatures](REFERENCES.md#qualified-signatures)
+explain the distinction between a predicate, its evidence and its discharge.
+
+The innermost `AQuant` of a group carries its context at the same depth
+as the body. A context without written binders uses an anonymous slot.
+Bound class arguments use positions distinct from free names. The scope
+traversal moves them with the variables in equality operands and the body.
+An occurrence in a predicate prevents strengthening. Substitution into a
+class argument must yield a name. Sort predicates together with each
+candidate binder alignment, retaining multiplicity and argument order.
+Keep equality operands nominal. In particular, exchanging product
+factors in the body cannot turn `(a,b) ~ c` into `(b,a) ~ c`.
+
+Treat residual predicates as assumptions. Search can reduce the body
+under them. It cannot split or eliminate the guarded binder, pass
+through its context to select a Yoneda variable, or rewrite inside an
+equality. A tracked variable in a predicate has no assumed mapping
+action. No instance search, superclass discharge or type-family
+evaluation takes place. This leaves a method requiring `Rep f ~ Bool`
+distinct from an unconditional method even when their bodies coincide.
+
 ## Binder translations
 
 Keep used existential binders and genuinely recursive fixed points explicit
@@ -55,7 +92,7 @@ or rebuilding `μx. A` or `νx. A`, use `strengthenAt FZ` to drop an unused
 `x` and lower outer references. This also covers a last occurrence erased
 by substitution or an inner reduction. Only a universal binder is a
 candidate for Yoneda elimination.
-The separate `churchEncode` traversal translates binders on request and
+The separate `churchEncode` traversal translates unqualified binders on request and
 retains native sums, products and units. It uses the same scope machinery
 as substitution. In the existential encoding one fresh result variable
 sits outside the entire group of witnesses.
@@ -164,6 +201,33 @@ An empty sum gives `Void` and an empty product gives `()`. For example,
 `∀x. x → b` reaches `b` by covariance with one source `()` and by
 contravariance with an empty family. Keep both labels in `oneStep`.
 
+### Folding and unfolding lists
+
+Fix the constructor `t` and element type `a`. Both examples use
+`L r = 1 + a × r`. Only the accumulator or seed `b` is eliminated.
+
+| Signature quantified over `b` | Representing map | Result |
+| --- | --- | --- |
+| `foldr :: (a → b → b) → b → t a → b` | `L b → b` | `t a → μr. L r` |
+| `unfoldr :: (b → L b) → b → t a` | `b → L b` | `(νr. L r) → t a` |
+
+For `foldr`, currying gives a map from `a × b` to `b`. The initial
+value contributes a map from `1` to `b`. Their coproduct is the algebra
+in the first row. Positive Yoneda substitutes the initial algebra in
+`t a → b`. In the total model this is a finite list. The corresponding
+Haskell operation is `toList = foldr (:) []`.
+
+The mirror takes one coalgebra, a step of type
+`b -> Maybe (a,b)`. Negative Yoneda substitutes the final coalgebra in
+`b → t a`. A step can keep yielding a head and a new seed forever,
+so the builder must accept a possibly infinite list. Given such a
+builder `build`, the operation is `build . Data.List.unfoldr step`.
+The polymorphic builder is an input to this construction. `Foldable`
+alone does not supply one. Lazy Haskell lists can represent both
+behaviours. The [paired tests](test/Signatures.hs) distinguish the two
+carriers and [evidence](test/evidence/Check.hs) also compares the actual
+`Foldable.foldr` and `Foldable.toList` declarations.
+
 ## Structural theory
 
 [Structure](src/Functorium/Normal/Structure.hs) builds a sorted product of
@@ -266,12 +330,35 @@ the root to a universal passes only through universals, products and
 sums.** With `M` ranging over types containing no universal, this gives
 
 ```text
-T ::= M | T × T | T + T | ∀x. T
+T ::= M | T × T | T + T | ∀x. [P] T
+P ::= a finite list of class predicates or equalities M ~ M
 ```
 
-Read a power with empty input as its result. A genuine arrow, an opaque
-application, an existential or a fixed point can occur in `M`. In
-particular every representing input lies under an arrow and contains
+The empty context recovers the unqualified rule. Existential contexts
+in `M` obey the same restriction on predicates. The
+[grammar judgment](src/Functorium/Normal/Grammar.hs) starts in `T`.
+Products and sums keep the current judgment. Under either side of an
+arrow, an application argument, an existential, a fixed point or an
+equality operand, require `M` all the way down. A universal succeeds
+only in `T`. Kind inference and this judgment are independent.
+
+`checkSeed` checks the source before factorisation can move a result
+binder or erase a vacuous one. Every source search returns
+`Either SeedError …`. Check the entire batch before exploring any root,
+including both sides of `matches`, even for identical inputs.
+`OutsideGrammar` identifies the one-based seed position, original term
+and enclosing boundary. In `indexSignatures` methods precede cells.
+For example, `(∀a. a) → b` fails at `ArrowInput`. A failed check is
+distinct from a successful search that finds no match.
+
+`measure` and `oneStep` accept already factored forms. `checkForm`
+checks the corresponding tree and reports `OutsideForm`. Read a power
+with empty input as its result and a deferred saturated `Fun` as an
+arrow. The local `candidates` judgment checks one rewrite at a time
+without exploring its targets or computing a measure. This allows
+individual steps of the higher-rank examples to be checked separately.
+
+Every representing input lies under an arrow and contains
 no universal. Building the carrier from those inputs and substituting it
 therefore preserves the grammar. Distribution and universal splitting
 stay within the outer grammar. Both arrow splits take place inside `M`.
@@ -305,6 +392,15 @@ and $c=W(C)$.
 | `∃x. A`, `μx. A` or `νx. A` | $a+3$ |
 | Opaque head applied to arguments $A_i$ | $3+\sum_i W(A_i)$ |
 | `∀x. A` | $Q(a)$ |
+| Class predicate with $k$ arguments | $3+3k$ |
+| Equality `A ~ B` | $3+a+b$ |
+| Guard `[p] A` | $3+W(p)+a$ |
+
+For a qualified binder, weigh the guards inside the binder, one per
+predicate. Read a nominal application in an equality as an opaque head.
+Predicate order does not change the sum. Binder exchange keeps the
+context inside the same block. Removing a vacuous slot can transfer
+its guards to the next binder without adding a guard.
 
 Let $H(t)=2^{t^2}$ and let $H^k$ mean $k$ iterations of $H$. Set
 
@@ -349,6 +445,8 @@ Exchange adjacent universals to put the selected binder innermost.
 Write its redex as `∀x. E`. First suppose `E` contains no universal.
 Count one node per variable, constant, binary constructor or binder.
 Count an opaque head once and add one application node per argument.
+Count a class predicate and its names, an equality and its two
+subtrees, and one node for each guard.
 For a universal-free type $U$ of size $s$, induction gives
 
 $$
@@ -364,7 +462,8 @@ Set $n=W(E)$. The [two Yoneda rules](#single-step-theory) remove
 disjoint inputs from `E`. The positive rule takes each source of a map
 to `x`, using `()` for a bare `x`. The negative rule deletes one bare
 `x` argument from each selected map. Neither operation enlarges the
-selected input. Joining $k>0$ objects into a sum or product needs
+selected input. Predicates remain opaque and no selected variable can
+occur in them. Joining $k>0$ objects into a sum or product needs
 $k-1$ binary nodes, already available in the input product. An empty
 family costs one unit node. Thus the family has at most $n$ nodes
 and its carrier `C` at most $n+1$, including a possible `μ` or `ν`.
@@ -379,7 +478,8 @@ $$
 
 If `E` still contains a universal after passing the adjacent binders,
 the grammar and [`contract`](src/Functorium/Normal/Step.hs) leave only
-a bare sum as a possible Yoneda redex body. A product with several
+a bare sum as a possible Yoneda redex body. Contraction stops at a
+guarded universal. A product with several
 factors admits no direct Yoneda step. The sum supplies no inputs, so either
 permitted direction substitutes a unit of the same weight as `x`.
 Removing `∀x` strictly decreases the weight. Reclosing the remaining
@@ -404,7 +504,8 @@ The measure is a Functorium search policy. Start with two natural numbers.
 1. Count universal `Type` slots except independent input parameters.
    Look through adjacent universals. A parameter has exactly one dependent
    input, a plain `F x` for that slot `x`. The result may still use `x`.
-2. Count occurrences of `Normal`, including empty domains.
+2. Count occurrences of `Normal`, including empty domains and the
+   operands of equality predicates.
 
 A case split or substitution can copy a subtree. For each path through
 `Distributivity`, `SplitProductResult`, `SplitSumDomain`, `UniversalProduct`
@@ -477,6 +578,15 @@ A restatement concerns signatures. It makes no claim that implementations
 agree. Check declared and derived witnesses against the shared graph.
 Keep `normalise` for inspecting terminal forms and `matches` for isolated
 two-root comparisons. Disconnected components leave isomorphism open.
+
+For exactly two roots, each forward closure is connected through its
+own root. Every edge belongs to at least one closure, so the union
+connects the roots exactly when the closures intersect. `matches` checks
+for equal roots, a direct copying edge or a common immediate copying
+target first. [Strict descent](#progress) already establishes admission
+for those edges. Otherwise intersect the full forward closures, stopping
+at the first witness. A third root can bridge disjoint closures, so
+catalogue indexing still requires the shared graph.
 
 ## Coverage gaps
 

@@ -69,8 +69,9 @@ unit construction key selected by the guide.
 
 ### Kinds and variance
 
-A term applies a head to ordered arguments, quantifies over a body or
-forms a least or greatest fixed point. A name is free when no enclosing
+A term applies a head to ordered arguments, quantifies over a
+[context and body](REDUCTION.md#qualified-types) or forms a least or
+greatest fixed point. A name is free when no enclosing
 binder declares it.
 
 [Polarity](src/Functorium/Variance.hs) chooses one direction, `Positive` or
@@ -119,7 +120,9 @@ returns the same result with just the diagnostic.
 | `DistinctBinders` | Names in one group are distinct. A nested group may shadow outer names. | Functorium’s named scopes |
 | `KTVar` | Use the nearest declaration. A free name fails kind inference. | Def. 5.16, K-TVar |
 | `KArrowEA` | The head must have an arrow kind. The argument’s inferred kind must be a subkind of its input. Return its result kind. | Def. 5.16, K-Arrow-E-A |
-| `KQuant q` | Check the body at `Type` under the group of binders. Return `Type`. | Def. 5.16, K-All for unbounded universals. Functorium extends this check to existentials. |
+| `KClass` | Each named class argument is in scope. Checking the class declaration and its arity belongs to GHC. | Functorium’s predicate syntax |
+| `KEqual` | Both operands have the same inferred kind. | Functorium’s equality syntax |
+| `KQuant q` | Check the predicates in the extended scope and the body at `Type` under the group of binders. Return `Type`. | Def. 5.16, K-All for unbounded universals. Functorium extends this check to existentials. |
 | `KFix fp` | Bind one recursive variable at `Type` and check the body at `Type`. Return `Type`. | Functorium’s rule for μ and ν. The reducer checks positivity separately. |
 
 `subkind` accepts a comparison when either rule admits it. Equal kinds

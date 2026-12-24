@@ -3,7 +3,7 @@
 -- | A scope extension adds one available index. Zero is always the
 -- nearest binder. There is no local index at depth zero.
 module Functorium.Normal.Scope
-  ( Nat (..), Fin (..), index, remove, empty, extend
+  ( Nat (..), Fin (..), Scope (..), index, remove, empty, extend
   , Binders (..), sorted, align
   ) where
 
@@ -19,6 +19,17 @@ data Fin (n :: Nat) where
 deriving instance Eq (Fin n)
 deriving instance Ord (Fin n)
 deriving instance Show (Fin n)
+
+-- | Recover a typed slot for a positional class argument.
+class Scope n where
+  atIndex :: Int -> Maybe (Fin n)
+
+instance Scope 'Z where
+  atIndex _ = Nothing
+
+instance Scope n => Scope ('S n) where
+  atIndex 0 = Just FZ
+  atIndex i = FS <$> atIndex (i-1)
 
 index :: Fin n -> Int
 index FZ = 0

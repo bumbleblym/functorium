@@ -1,20 +1,25 @@
 -- Laws for explicit maps. A map can have a one-sided inverse or be
 -- involutive without either type carrying a categorical duality.
 module Laws
-  ( check, checkAll, roundTrip, involutive, equivariant
+  ( check, checkCase, checkAll, roundTrip, involutive, equivariant
   , checkIsomorphism, checkOrbits
   ) where
 
 import Control.Monad (forM_, unless)
 import Data.List (sort)
 import Data.Tuple (swap)
+import Timing (timed)
 
 check :: String -> Bool -> IO ()
-check label ok = unless ok (fail label)
+check label ok = timed label (checkCase label ok)
+
+-- One case of a timed law. Keep the full diagnostic lazy on success.
+checkCase :: String -> Bool -> IO ()
+checkCase label ok = unless ok (fail label)
 
 checkAll :: Show a => String -> [a] -> (a -> Bool) -> IO ()
-checkAll label xs holds = forM_ xs $ \x ->
-  check (label ++ " failed at " ++ show x) (holds x)
+checkAll label xs holds = timed label $ forM_ xs $ \x ->
+  checkCase (label ++ " failed at " ++ show x) (holds x)
 
 -- Check just one composite, starting in the domain of f.
 roundTrip :: Eq a => (a -> b) -> (b -> a) -> a -> Bool
@@ -42,5 +47,5 @@ checkOrbits f xs orbits = do
   checkAll ("involution " ++ show orbits) xs (involutive f)
   let expected = orbits ++ [swap p | p@(x,y) <- orbits, x /= y]
       actual = [(x,f x) | x <- xs]
-  check ("expected " ++ show expected ++ ", got " ++ show actual) $
+  checkCase ("expected " ++ show expected ++ ", got " ++ show actual) $
     sort actual == sort expected

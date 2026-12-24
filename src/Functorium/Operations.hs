@@ -117,10 +117,10 @@ applyF x = App (Var fName) [x]
 
 unitTerm, operationTerm :: Operation -> Term
 unitTerm op@(Operation (Side _ c) (Side _ d)) =
-  Quant Universal [functorBinder op] $
+  quantifyTerm Universal [functorBinder op] $
     direct op (unit d) (applyF (unit c))
 operationTerm op@(Operation (Side _ c) (Side _ d)) =
-  Quant Universal [functorBinder op, Binder aName Type, Binder bName Type] $
+  quantifyTerm Universal [functorBinder op, Binder aName Type, Binder bName Type] $
     direct op (tensor d (applyF a) (applyF b)) (applyF (tensor c a b))
   where
     a = App (Var aName) []

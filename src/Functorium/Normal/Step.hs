@@ -33,10 +33,10 @@ data Slot a = Parameter Kind | Required Variance a deriving Functor
 track :: Variance -> Slot Variance
 track v = Required v Covariant
 
-maps :: Env n -> Fin n -> Variance -> Normal n -> Bool
+maps :: Scope n => Env n -> Fin n -> Variance -> Normal n -> Bool
 maps env i v = respects (\j -> if i == j then track v else Parameter (env j))
 
-respects :: (Fin n -> Slot Variance) -> Normal n -> Bool
+respects :: Scope n => (Fin n -> Slot Variance) -> Normal n -> Bool
 respects slots (Normal ps) = all factor ps
   where
     -- Steffen §5.3, Table 5.2. Checking every occurrence separately
@@ -49,11 +49,22 @@ respects slots (Normal ps) = all factor ps
     result (AApp (Var _) xs) = all (arg Invariant) xs
     result (AApp (Former h) xs) = arguments (formerKind h) xs
     result (ASum xs) = all (respects slots) xs
-    result (AQuant _ k body) = respects (extend (Parameter k) slots) body
+    result (AQuant _ k cs body) =
+      let inner = extend (Parameter k) slots
+          independent i = case inner i of
+            Required _ _ -> all (independentOf i) cs
+            Parameter _ -> True
+      in (null cs || all independent (indices inner)) && respects inner body
     result (AFix _ body) = respects (extend (track Covariant) slots) body
     arguments _ [] = True
     arguments (Arrow w _ k) (x:xs) = arg w x && arguments k xs
     arguments Type _ = False
+
+indices :: Scope n => (Fin n -> a) -> [Fin n]
+indices _ = takeSlots 0
+  where takeSlots j = case atIndex j of
+          Nothing -> []
+          Just i -> i : takeSlots (j+1)
 
 -- | §2, Fig. 3. Hom(A,x) factors combine by coproduct. Dually, Hom(x,A) factors
 -- combine by product. An empty family represents Void or () respectively.
@@ -75,8 +86,8 @@ representingFixedPoint V.Negative = Greatest
 -- reversing the surrounding polarity exchanges Fig. 5a/d and 5b/c.
 -- Consecutive universals decorate a single node. A modular occurrence
 -- is either the head of an input, or a bare argument of an input.
-representative :: Fin n -> V.Polarity -> Power n -> Maybe (Normal n)
-representative i v (Power (Normal []) (AQuant Universal k (Normal [p]))) =
+representative :: Scope n => Fin n -> V.Polarity -> Power n -> Maybe (Normal n)
+representative i v (Power (Normal []) (AQuant Universal k [] (Normal [p]))) =
   quantify (representingQuantifier v) k <$> representative (FS i) v p
 representative i V.Positive (Power u (ALocal j [])) | i == j = Just u
 representative i V.Negative (Power (Normal ps) a) = do
@@ -87,7 +98,7 @@ representative _ _ _ = Nothing
 
 -- Def. 14, Fig. 5. All occurrences of the selected colour must have
 -- been consumed. Only positive recursion can enter the carrier.
-yoneda :: Env ('S n) -> Fin ('S n) -> V.Polarity -> [Normal ('S n)]
+yoneda :: Scope n => Env ('S n) -> Fin ('S n) -> V.Polarity -> [Normal ('S n)]
        -> Normal ('S n) -> Maybe (Normal n)
 yoneda env i v objects body = do
   guard (all (maps env i Covariant) objects && maps env i (V.toVariance v) body)
@@ -101,7 +112,7 @@ yoneda env i v objects body = do
 -- For contravariant f reverse Eq. (1) and use the lower schema.
 -- Each recursive call adds one fresh p. Consume all maps before closing
 -- the fresh scopes, so no intermediate renaming becomes a search step.
-exposeRepresentingMaps :: Env ('S n) -> Fin ('S n) -> V.Polarity -> [Normal ('S n)]
+exposeRepresentingMaps :: Scope n => Env ('S n) -> Fin ('S n) -> V.Polarity -> [Normal ('S n)]
                        -> Power ('S n) -> Maybe (Normal n)
 exposeRepresentingMaps env i v args (Power (Normal ps) a) = do
   let (heads,rest) = collect input ps
@@ -114,7 +125,7 @@ exposeRepresentingMaps env i v args (Power (Normal ps) a) = do
       | Arrow w Type Type <- env h, V.index w v, not (independent p) = Just (h,t)
     input _ = Nothing
 
-expand :: Env ('S n) -> Fin ('S n) -> V.Polarity -> [Normal ('S n)]
+expand :: Scope n => Env ('S n) -> Fin ('S n) -> V.Polarity -> [Normal ('S n)]
        -> [(Fin ('S n),Normal ('S n))] -> Normal ('S n) -> Maybe (Normal n)
 expand env i v args [] body = do
   -- Exposure is only used for nonrecursive maps. The introduced
@@ -137,9 +148,10 @@ collect f xs = partitionEithers [maybe (Right x) Left (f x) | x <- xs]
 
 -- A universal can contract through adjacent universals. Reclose the
 -- intervening scopes, leaving their own independent choices to steps.
-contract :: Env ('S n) -> Fin ('S n) -> Normal ('S n) -> [Step (Normal n)]
-contract env i (Normal [Power (Normal []) (AQuant Universal k body)]) =
+contract :: Scope n => Env ('S n) -> Fin ('S n) -> Normal ('S n) -> [Step (Normal n)]
+contract env i (Normal [Power (Normal []) (AQuant Universal k [] body)]) =
   under (quantify Universal k) (contract (extend k env) (FS i) body)
+contract _ _ (Normal [Power (Normal []) (AQuant Universal _ (_:_) _)]) = []
 contract env i (Normal [Power (Normal inputs) output]) = do
   v <- universe
   -- CSL Defs. 1, 5 and Fig. 1 (*). Each input is a separate subtree.
@@ -152,7 +164,7 @@ contract env i (Normal [Power (Normal inputs) output]) = do
 contract _ _ _ = []
 
 -- Fig. 4b. Keep this alternative alongside contraction of the factored input.
-splitSumDomain :: Normal n -> Normal n -> [Step (Normal n)]
+splitSumDomain :: Scope n => Normal n -> Normal n -> [Step (Normal n)]
 splitSumDomain u@(Normal xs) y =
   [(law,arrowByCases u y) | any isSum xs]
   where
@@ -161,15 +173,15 @@ splitSumDomain u@(Normal xs) y =
 -- Compare just two maps. Align their universal slots without opening
 -- existential witnesses or collecting facts about the rest of the product.
 data Open n where
-  Open :: Binders n m -> Power m -> Open n
+  Open :: Scope m => Binders n m -> Power m -> Open n
 
-open :: Binders n m -> Power m -> Open n
-open ks (Power (Normal []) (AQuant Universal k (Normal [p]))) = open (Push k ks) p
+open :: Scope m => Binders n m -> Power m -> Open n
+open ks (Power (Normal []) (AQuant Universal k [] (Normal [p]))) = open (Push k ks) p
 open ks p = Open ks p
 
 -- (u → Void) × ((u × v) → a) ≅ u → Void. Currying has already
 -- sorted the inputs, so a subsequence checks the full multiplicity of u.
-absorbs :: Power n -> Power n -> Bool
+absorbs :: Scope n => Power n -> Power n -> Bool
 absorbs witness candidate = case (open Here witness, open Here candidate) of
   (Open ls (Power u (ASum [])), Open ks p) ->
     let Normal xs = domain p
@@ -187,7 +199,7 @@ unfold :: Closed -> Maybe Closed
 unfold (Normal [Power (Normal []) (AFix fp body)]) = unfoldAt empty fp body
 unfold _ = Nothing
 
-unfoldAt :: Env n -> FixedPoint -> Normal ('S n) -> Maybe (Normal n)
+unfoldAt :: Scope n => Env n -> FixedPoint -> Normal ('S n) -> Maybe (Normal n)
 unfoldAt env fp body = do
   guard (not (isJust (strengthenAt FZ body)))
   guard (maps (extend Type env) FZ Covariant body)
@@ -198,19 +210,19 @@ unfoldAt env fp body = do
 
 -- Find carriers that can be named in the scope of the proposed fold.
 -- In particular, do not let a local witness escape from its binder.
-carriers :: Normal n -> [Atom n]
+carriers :: Scope n => Normal n -> [Atom n]
 carriers (Normal ps) = concat [carriers u ++ result a | Power u a <- ps]
   where
     result (ALocal _ xs) = concatMap carriers xs
     result (AApp _ xs) = concatMap carriers xs
     result (ASum xs) = concatMap carriers xs
-    result (AQuant _ _ body) = outside body
+    result (AQuant _ _ _ body) = outside body
     result a@(AFix _ body) = a : outside body
     outside body = [a | c <- carriers body, Just (Normal [Power _ a]) <- [strengthenAt FZ (atom c)]]
 
 -- Fold in the decreasing direction. The same edge witnesses unfolding
 -- in reverse, without generating an unbounded tower of fresh images.
-folds :: Env n -> Normal n -> [Step (Normal n)]
+folds :: Scope n => Env n -> Normal n -> [Step (Normal n)]
 folds env n@(Normal ps) = do
   c@(AFix fp body) <- nub (carriers n)
   layer@(Normal qs) <- maybeToList (unfoldAt env fp body)
@@ -242,9 +254,10 @@ replaceOne f (x:xs) = under (:xs) (f x) ++ under (x:) (replaceOne f xs)
 
 -- Contract either here or at one nested occurrence. Contracting the
 -- outside first can erase or copy an inner redex.
-steps :: Env n -> Normal n -> [Step (Normal n)]
-steps env n@(Normal ps) = folds env n ++ factors
+steps :: Scope n => Bool -> Env n -> Normal n -> [Step (Normal n)]
+steps withFolds env n@(Normal ps) = foldHere n ++ factors
   where
+    foldHere t = if withFolds then folds env t else []
     factors = do
       p <- nub ps
       let rest = delete p ps
@@ -257,14 +270,14 @@ steps env n@(Normal ps) = folds env n ++ factors
             _ -> []
           absorb = [(Absorption,productOf rest) | any (\q -> absorbs q p) rest]
       absorb ++ distribute ++ under rebuild (factor p)
-    go = steps env
+    go = steps withFolds env
     arrowSteps u y outputs =
       splitSumDomain u y ++ under (\u' -> arrow u' y) (go u) ++ under (arrow u) outputs
     factor (Power u a) = arrowSteps u (atom a) (result a ++ sumFolds)
       where
         -- A flattened sum can have extra alternatives inside one factor.
         sumFolds = case a of
-          ASum _ | u /= one || length ps > 1 -> folds env (atom a)
+          ASum _ | u /= one || length ps > 1 -> foldHere (atom a)
           _ -> []
     result (ALocal i xs) = under (atom . ALocal i) (replaceOne go xs)
     -- A saturated arrow survives factorisation only when its result
@@ -273,14 +286,27 @@ steps env n@(Normal ps) = folds env n ++ factors
       (SplitProductResult,splitProductResult u y) : arrowSteps u y (go y)
     result (AApp h xs) = under (atom . AApp h) (replaceOne go xs)
     result (ASum xs) = under (combine Sum) (replaceOne go xs)
-    result (AQuant q k body) =
+    result (AQuant q k cs body) =
       let inner = extend k env
-          here = case (q,body) of
-            (Universal,Normal (_:_:_)) -> [(UniversalProduct,universalProduct k body)]
-            (Universal,_) | k == Type -> contract inner FZ body
+          here = case (q,cs,body) of
+            (Universal,[],Normal (_:_:_)) -> [(UniversalProduct,universalProduct k body)]
+            (Universal,[],_) | k == Type -> contract inner FZ body
             _ -> []
-      in here ++ under (quantify q k) (steps inner body)
-    result (AFix fp body) = under (fixedPoint fp) (steps (extend Type env) body)
+      in here ++ under (qualifiedBody q k cs) (steps withFolds inner body)
+    result (AFix fp body) = under (fixedPoint fp) (steps withFolds (extend Type env) body)
 
+-- A fold needs an explicit carrier somewhere in the source. Most
+-- signatures have none. Test once instead of traversing every subtree
+-- again at each ancestor to find a carrier that could be in scope.
+hasCarrier :: Normal n -> Bool
+hasCarrier (Normal ps) = any (\(Power u a) -> hasCarrier u || result a) ps
+  where
+    result (ALocal _ xs) = any hasCarrier xs
+    result (AApp _ xs) = any hasCarrier xs
+    result (ASum xs) = any hasCarrier xs
+    result (AQuant _ _ _ body) = hasCarrier body
+    result (AFix _ _) = True
+
+-- | Local rule premises only. No recursive search or progress check.
 candidates :: Closed -> [(Rule,Closed)]
-candidates n = [edge | edge@(_,m) <- steps empty n, m /= n]
+candidates n = [edge | edge@(_,m) <- steps (hasCarrier n) empty n, m /= n]

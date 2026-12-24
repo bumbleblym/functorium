@@ -10,7 +10,7 @@ import Data.List (nub, partition)
 import qualified Data.Map.Strict as Map
 import qualified Data.Set as Set
 import Data.Text (Text)
-import Functorium.Normal (ReductionGraph, reductionGraph, componentIds, factorise)
+import Functorium.Normal (SeedError, ReductionGraph, reductionGraph, componentIds, factorise)
 import qualified Functorium.Identifiers as C
 import Functorium.Operations
 import Functorium.Term (Tensor (..), Term)
@@ -24,10 +24,14 @@ data SignatureIndex method = SignatureIndex
   , restatements :: Set.Set (Set.Set method)
   }
 
-indexSignatures :: Ord method => [(Term,method)] -> [Term] -> SignatureIndex method
-indexSignatures declarations cells = SignatureIndex graph hits (groups cs) (groups ms)
+indexSignatures :: Ord method => [(Term,method)] -> [Term] -> Either SeedError (SignatureIndex method)
+indexSignatures declarations cells = do
+  graph <- reductionGraph (map fst declarations ++ cells)
+  pure (project graph declarations cells)
+
+project :: Ord method => ReductionGraph -> [(Term,method)] -> [Term] -> SignatureIndex method
+project graph declarations cells = SignatureIndex graph hits (groups cs) (groups ms)
   where
-    graph = reductionGraph (map fst declarations ++ cells)
     -- Every entry is a seed, including cells with no declared method.
     component t = componentIds graph Map.! factorise t
     bucket entries = Map.fromListWith Set.union

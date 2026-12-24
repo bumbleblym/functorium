@@ -46,6 +46,8 @@ library
   other-modules:
     Functorium.Functors
     Functorium.Identifiers
+    Functorium.Name
+    Functorium.Normal.Grammar
     Functorium.Normal.Rule
     Functorium.Normal.Scope
     Functorium.Normal.Step
@@ -65,9 +67,9 @@ executable functorium-catalogue
 test-suite catalogue-test
   import: defaults
   type: exitcode-stdio-1.0
-  hs-source-dirs: test
+  hs-source-dirs: test test/common
   main-is: Main.hs
-  other-modules: Duality, Finite, Kinds, Laws, Reduction
+  other-modules: Timing, Checked, Duality, Finite, Kinds, Laws, Reduction, Signatures
   build-depends:
     functorium,
     containers >=0.6 && <0.9
@@ -76,9 +78,9 @@ test-suite evidence
   type: exitcode-stdio-1.0
   default-language: Haskell2010
   ghc-options: -Wall
-  hs-source-dirs: test/evidence
+  hs-source-dirs: test/evidence test/common
   main-is: Main.hs
-  other-modules: Check, Derivation, Methods
+  other-modules: Timing, Check, Derivation, Methods
   build-depends:
     functorium,
     base >=4.16 && <5,

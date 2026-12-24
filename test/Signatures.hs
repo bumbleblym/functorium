@@ -1,0 +1,171 @@
+{-# LANGUAGE GADTs, OverloadedStrings #-}
+
+module Signatures (checkSignatures) where
+
+import Control.Monad (forM_)
+import qualified Data.Foldable as Foldable
+import qualified Data.List as List
+import qualified Data.Set as Set
+import Functorium.Evidence (indexSignatures)
+import qualified Functorium.Normal as N
+import Functorium.Term
+import Functorium.Variance (Polarity (..))
+import Laws (check, checkCase)
+import Timing (timed)
+
+name :: Char -> Name
+name = singletonName
+
+v :: Char -> Term
+v c = App (Var (name c)) []
+
+binders :: String -> [Binder]
+binders = map (flip Binder Type . name)
+
+allOf :: String -> Term -> Term
+allOf = quantifyTerm Universal . binders
+
+checkGrammar :: IO ()
+checkGrammar = do
+  let u = allOf "a" (v 'a')
+      good = tensor Sum (tensor Product u u) (allOf "b" (fun (v 'b') (v 'b')))
+      bad = fun u (v 'b')
+      wrong i = N.OutsideGrammar i bad N.ArrowInput
+      rejected e = either (== e) (const False)
+      seed t b = check (show (renderTerm t,b)) (N.checkSeed t == Left (N.OutsideGrammar 1 t b))
+  check "products and sums of universal signatures" $
+    N.checkSeed good == Right (N.factorise good)
+  seed bad N.ArrowInput
+  seed (fun (v 'b') u) N.ArrowResult
+  seed (App (Var (name 'f')) [u]) N.Application
+  seed (quantifyTerm Existential (binders "b") u) N.Witness
+  forM_ [Least,Greatest] $ \fp -> seed (Fix fp (name 'b') u) (N.Recursion fp)
+  seed (Quant Universal (binders "b") [Equal (v 'b') u] (v 'b')) N.ConstraintOperand
+  -- Vacuity and terminal results would both hide this higher-rank input.
+  let erased = fun (allOf "a" (unit Product)) (unit Product)
+  check "validate before factorisation" (N.factorise erased == N.factorise (unit Product))
+  seed erased N.ArrowInput
+  check "every source root is checked even on an immediate match" $
+    rejected (wrong 1) (N.normalise bad) && rejected (wrong 1) (N.reductions bad) &&
+    rejected (wrong 1) (N.matches bad bad) && rejected (wrong 2) (N.matches good bad) &&
+    rejected (wrong 2) (N.reductionGraph [good,bad]) &&
+    rejected (wrong 1) (indexSignatures [(bad,())] [good]) &&
+    rejected (wrong 2) (indexSignatures [(good,())] [bad])
+  let form = N.factorise bad
+      problem = N.OutsideForm form N.ArrowInput
+  check "form entry points reject higher-rank inputs before computing progress" $
+    rejected problem (N.measure form) && rejected problem (N.oneStep form)
+  let delayed = fun (v 'b') (tensor Product u (tensor Sum (v 'c') (v 'd')))
+  check "deferred arrows retain the same boundary" $
+    N.checkForm (N.factorise delayed) == Left (N.OutsideForm (N.factorise delayed) N.ArrowResult)
+
+checkConstraints :: IO ()
+checkConstraints = do
+  let a = v 'a'
+      b = v 'b'
+      c = name 'C'
+      cls args = Class c (map name args)
+      qualified xs = Quant Universal (binders xs)
+      t = qualified "ab" [cls "ab",Equal a b] (fun a b)
+      other = qualified "yx" [Equal (v 'x') (v 'y'),cls "xy"] (fun (v 'x') (v 'y'))
+      guardWith p = qualified "ab" [p] (fun a b)
+      distinct x y = N.matches x y == Right False
+  check "qualified rendering and scope" $
+    renderTerm t == "forall a b. (C a b, a ~ b) => a -> b" &&
+    kindOf [] t == Right Type &&
+    splitUniversal t == (binders "ab",qualified "" [cls "ab",Equal a b] (fun a b))
+  check "contexts follow alpha conversion, exchange and predicate order" $
+    N.factorise t == N.factorise other && N.matches t other == Right True
+  check "preserve argument order, predicate identity and nominal type arguments" $
+    distinct (guardWith (cls "ab")) (guardWith (cls "ba")) &&
+    distinct (guardWith (cls "ab")) (guardWith (Class (name 'D') (map name "ab"))) &&
+    distinct (guardWith (Equal (tensor Product a b) a)) (guardWith (Equal (tensor Product b a) a)) &&
+    distinct (guardWith (Equal a b)) (guardWith (Equal b a)) &&
+    distinct (guardWith (Equal a a)) (allOf "ab" (fun a b))
+  let guarded = qualified "a" [cls "a"] (fun a a)
+      witness = Quant Existential (binders "a") [cls "a"] a
+  check "guards block elimination, binder splitting and unqualified matching" $
+    distinct guarded (allOf "a" (fun a a)) &&
+    distinct (qualified "a" [cls "a"] (tensor Product a a))
+             (tensor Product (qualified "a" [cls "a"] a) (qualified "a" [cls "a"] a)) &&
+    N.churchEncode (N.factorise witness) == N.factorise witness &&
+    N.normalise guarded == Right (Set.singleton (N.factorise guarded))
+  check "a predicate alone can keep a binder live" $
+    distinct (qualified "a" [cls "a"] (unit Product)) (unit Product) &&
+    N.factorise (allOf "a" guarded) == N.factorise guarded &&
+    N.factorise (qualified "ab" [cls "a"] (fun a a)) == N.factorise guarded &&
+    N.factorise (uncurry (quantifyTerm Universal) (splitUniversal t)) == N.factorise t &&
+    distinct (qualified "" [cls "a"] b) b
+  -- Extract an open context. Only its predicates mention the outer slot.
+  let inside x = Quant Existential (binders "b") [cls [x,'b'], Equal (v x) b] b
+      closed = allOf "a" (inside 'a')
+  case N.factorise closed of
+    N.Normal [N.Power _ (N.AQuant Universal _ [] body)] -> do
+      check "predicate occurrences survive weakening and strengthening" $
+        N.strengthenAt N.FZ body == Nothing &&
+        N.strengthenAt N.FZ (N.weaken body) == Just body
+      check "substitution renames both predicates and rejects compound class arguments" $
+        N.substitute N.FZ (N.factorise (v 'z')) body == Just (N.factorise (inside 'z')) &&
+        N.substitute N.FZ (N.factorise (tensor Product a b)) body == Nothing
+    _ -> fail "lost the outer binding in a qualified type"
+  check "a reduction under a guard retains its assumptions" $
+    N.matches (qualified "a" [cls "a"] (allOf "b" (fun (fun a b) b)))
+              (qualified "a" [cls "a"] a) == Right True
+  let mentions x = Quant Existential (binders "b") [cls [x,'b']] b
+      constrained = allOf "a" (fun (fun (v 'z') a) (mentions 'a'))
+  check "Yoneda cannot replace a variable in a predicate" $
+    N.normalise constrained == Right (Set.singleton (N.factorise constrained))
+
+unfoldWith :: ([a] -> t a) -> (b -> Maybe (a,b)) -> b -> t a
+unfoldWith build step = build . List.unfoldr step
+
+checkLists :: IO ()
+checkLists = do
+  let a = v 'a'
+      b = v 'b'
+      ta = App (Var (name 't')) [a]
+      close xs = quantifyTerm Universal (Binder (name 't') (Arrow Invariant Type Type) : binders xs)
+      layer x = tensor Sum (unit Product) (tensor Product a x)
+      list fp = Fix fp (name 'r') (layer (v 'r'))
+      foldType = close "ab" (fun (fun a (fun b b)) (fun b (fun ta b)))
+      unfoldType = close "ab" (fun (fun b (layer b)) (fun b ta))
+      toList fp = close "a" (fun ta (list fp))
+      fromList fp = close "a" (fun (list fp) ta)
+      example label polarity source target other = timed label $ do
+        edges <- either (fail . show) pure (N.oneStep (N.factorise source))
+        checkCase label $
+          kindOf [] source == Right Type && kindOf [] target == Right Type &&
+          Set.member (N.Yoneda polarity,N.factorise target) edges &&
+          N.matches source target == Right True && N.matches source other == Right False
+  example "foldr to finite list" Positive foldType (toList Least) (toList Greatest)
+  example "unfoldr from possibly infinite list" Negative unfoldType (fromList Greatest) (fromList Least)
+  let down n | n <= (0 :: Int) = Nothing
+             | otherwise = Just (n,n-1)
+      up n = Just (n,n+1)
+  check "finite fold and productive unfold" $
+    all (\xs -> Foldable.foldr (:) [] xs == Foldable.toList xs) [Nothing,Just True] &&
+    unfoldWith reverse down 3 == [1,2,3] && unfoldWith (take 4) up 1 == [1,2,3,4 :: Int]
+
+checkComparison :: IO ()
+checkComparison = do
+  let a = v 'a'
+      b = v 'b'
+      q = allOf "x"
+      x = v 'x'
+      f t = fun t b
+      pair = tensor Product
+      plus = tensor Sum
+      cases = [a,b,unit Product,unit Sum,q x,q (fun (fun a x) x),
+               f (plus a b),pair (f a) (f b),pair a (plus a b),plus (pair a a) (pair a b),
+               q (pair x (plus x b)),fun a (pair b (plus a b)),fun (unit Sum) a,
+               Fix Least (name 'x') (plus b x),Quant Universal (binders "x") [Equal x a] x]
+  forM_ cases $ \s -> forM_ cases $ \t -> do
+    graph <- either (fail . show) pure (N.reductionGraph [s,t])
+    checkCase ("two-root comparison " ++ show (s,t)) (N.matches s t == Right (N.connected graph s t))
+
+checkSignatures :: IO ()
+checkSignatures = do
+  timed "search grammar" checkGrammar
+  timed "qualified signatures" checkConstraints
+  timed "list carriers" checkLists
+  timed "pair comparison against components" checkComparison
