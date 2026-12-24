@@ -42,7 +42,7 @@ kindPairs :: Int -> [(T.Kind,T.Kind)]
 kindPairs 0 = [(T.Type,T.Type)]
 kindPairs n = (T.Type,T.Type) :
   [(T.Arrow v a b,T.Arrow (dual v) da db)
-  | v <- universe, (a,da) <- children, (b,db) <- children]
+  | v <- V.variances, (a,da) <- children, (b,db) <- children]
   where children = kindPairs (n-1)
 
 checkDuality :: IO ()
@@ -53,14 +53,16 @@ checkDuality = do
   involution universe [(Id,Dual)]
   involution universe [(Lax,Oplax)]
   involution universe [(Positive,Negative)]
-  involution universe [(T.Covariant,T.Contravariant),(T.Invariant,T.Invariant),(T.Phantom,T.Phantom)]
-  forM_ universe $ \v -> do
-    unless (V.tabulate (V.index v) == (v :: T.Variance)) $
+  involution V.variances [(T.Covariant,T.Contravariant),(T.Invariant,T.Invariant),(T.Phantom,T.Phantom)]
+  forM_ V.variances $ \v -> do
+    unless (V.tabulate (V.index v) == v) $
       fail ("variance tabulation lost a direction at " ++ show v)
+    unless (dual v == V.after T.Contravariant v) $
+      fail ("opposite category did not reverse " ++ show v)
     forM_ universe $ \p ->
       unless (V.index (dual v) p == V.index v (dual p)) $
         fail ("variance dual changed a capability at " ++ show (v,p))
-  underDual "subsumes" universe V.subsumes
+  underDual "subsumes" V.variances V.subsumes
   let expectedKinds = kindPairs 2
       kinds = map fst expectedKinds
   involution kinds [(k,d) | (k,d) <- expectedKinds, k <= d]

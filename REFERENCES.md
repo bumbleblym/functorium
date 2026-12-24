@@ -182,6 +182,7 @@ Martin Steffen ([1998](https://martinsteffen.github.io/publications/), PhD thesi
 
 - [§4.4, pp. 51–53](https://martinsteffen.github.io/assets/download/theses/diss/diss.pdf#page=59) orders the four polarities and gives K-Refl and K-Sub.
 - [§5.3, Table 5.1, p. 63](https://martinsteffen.github.io/assets/download/theses/diss/diss.pdf#page=71) gives negation on polarities.
+- [§5.3, Table 5.2, p. 64](https://martinsteffen.github.io/assets/download/theses/diss/diss.pdf#page=72) gives the operator × used for `after`. [Lemma 5.22, p. 72](https://martinsteffen.github.io/assets/download/theses/diss/diss.pdf#page=80) establishes associativity and commutativity of × and ∨.
 - [§5.4, Lemmas 5.10 and 5.12, p. 68](https://martinsteffen.github.io/assets/download/theses/diss/diss.pdf#page=76) relate comparable kinds to their erased shape and give the lattice for each shape.
 - [§5.4, Definition 5.16, pp. 69–70](https://martinsteffen.github.io/assets/download/theses/diss/diss.pdf#page=78) gives algorithmic kinding. See K-TVar, K-Arrow-E-A, K-Arrow and K-All for [the fragment used here](ARCHITECTURE.md#kinds-and-variance).
 

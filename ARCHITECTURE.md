@@ -94,6 +94,17 @@ both maps to the constructor, so it requires no one-way action.
 | `Contravariant` | − | No | Yes |
 | `Phantom` | ◦ | Yes | Yes |
 
+The two entries vary independently. Enumerate `variances` by traversing
+both Boolean choices. Compare, join and meet pointwise. With Steffen’s
+order, join (`\/`) retains common actions and meet (`/\`) combines all
+available actions. The syntax order used to sort normal forms is separate.
+
+For `F (G x)`, `after f g` composes the declared variances of `F` and `G`
+(Steffen §5.3, Table 5.2, ×). A covariant outer constructor preserves the
+inner action. A contravariant one reverses it. An invariant one requires
+both directions from `G`. A phantom one ignores its argument. Consequently
+`Covariant` is the unit and `Phantom` absorbs on either side.
+
 [Kind inference](src/Functorium/Term.hs) trusts binder declarations and
 the kinds of built-in formers. It checks their use. Each application
 consumes one arrow, so a partial application can itself be a constructor.
@@ -464,8 +475,11 @@ A link to a former Monoidal forms entry opens its class slot directly.
 Choose the coordinate before dualising a value with several axes.
 Maps that preserve the action satisfy `f (dual x) = dual (f x)`.
 
-Arrow reversal exchanges the polarities and swaps the entries of
-`VarianceF`. Both `index` and `toVariance` respect that exchange.
+Passing to the opposite category reverses arrows. This exchanges the
+polarities and swaps the entries of `VarianceF`. On variances,
+`dual v = after Contravariant v`. Reversing either factor reverses
+the composite. Reversing both restores it. Both `index` and `toVariance`
+respect the exchange.
 Invariant and phantom are fixed. Dualising a kind swaps the actions
 on every arrow and preserves the input and result positions. Applying
 `dual` to both operands preserves `subsumes` and `subkind`.

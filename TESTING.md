@@ -84,10 +84,13 @@ both the rule and the exact diagnostic. An unbound argument fails `KTVar`
 even inside an application. A bound argument of the wrong kind fails
 `KArrowEA`. Run both quantifiers and both fixed points.
 
-Check the complete variance order against independent rows. Then check
-[duality](test/Duality.hs) on every variance pair and every pair of kinds
-through arrow depth two. That bound exercises nested inputs and results
-together. Compare each judgment before and after dualising both operands.
+Check the complete variance order and Steffen’s multiplication table
+against independent rows. Use all triples to test associativity and the
+defining bounds of join and meet. Test the opposite category by reversing
+one factor at a time. Check [duality](test/Duality.hs) on every variance
+pair and every pair of kinds through arrow depth two. That bound exercises
+nested inputs and results together. Compare each judgment before and
+after dualising both operands.
 
 Run these checks alone with
 `ghc -isrc -itest -e 'Kinds.checkKinds >> Duality.checkDuality' test/Kinds.hs test/Duality.hs`.
