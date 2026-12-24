@@ -8,6 +8,7 @@ module Reduction (checkSteps) where
 import Control.Exception (ErrorCall, evaluate, try)
 import Control.Monad (forM_, unless, when)
 import Data.Either (isLeft)
+import qualified Data.Map.Strict as Map
 import Data.List.NonEmpty (NonEmpty (..))
 import qualified Data.Set as Set
 import Functorium.Dual (dual)
@@ -147,6 +148,26 @@ examples rule = case rule of
   VacuousFixedPoint fp ->
     let dropX t = (Fix fp (singletonName 'x') (choice t b), choice t b)
     in Canonical (dropX a) (dropX x)
+  -- Fig. 4c, row 2. Require the actual carrier at every recursive
+  -- occurrence. The two binders have the same equation independently.
+  FoldFixedPoint fp ->
+    let fixX = Fix fp (singletonName 'x')
+        layer t = choice a (pair b t)
+        mu = fixX (layer x)
+        twice = fixX (pair x x)
+        function = fixX (fun a x)
+        negative = fixX (fun x a)
+        opaque = fixX (g x)
+        other = Fix (dual fp) (singletonName 'x') (layer x)
+    in Branch ((layer mu,mu) :|
+       [(layer (layer mu),layer mu), (pair twice twice,twice),
+        (f (layer mu),f mu), (bind "a" (layer mu),bind "a" mu),
+        (choice c (fixX (choice c x)),fixX (choice c x)),
+        (fun c (layer mu),fun c mu),
+        (pair b (choice c (layer mu)),pair b (choice c mu)),
+        (fun c (fun a function),fun c function)])
+       (choice c (pair b mu) :|
+         [layer other, pair twice a, fun negative a, g opaque, fixX x, mu])
   -- Bruce, Di Cosmo & Longo, Theorem 2.6, axioms 4 and 6.
   SplitProductResult ->
     let split op = (fun a (op b c), pair (fun a b) (fun a c))
@@ -225,20 +246,95 @@ targets rule = Set.map snd . Set.filter ((== rule) . fst) . oneStep . factorise
 checkRule :: Rule -> IO ()
 checkRule rule = case examples rule of
   Canonical yes no -> do
+    -- Two of these equations can instead be a deferred choice. Their
+    -- nontrivial search cases below must strictly decrease the measure.
+    let status = case rule of
+          UniversalProduct -> Contraction
+          SplitProductResult -> Contraction
+          _ -> Level
+    unless (progress rule == status && uncurry sameLevel yes) $
+      fail ("incorrect classification of " ++ show rule)
     let same (a,b) = factorise a == factorise b
     checkPair same yes no
   Branch admitted rejected -> do
+    unless (progress rule == Contraction) (fail ("expected a contraction for " ++ show rule))
     let expect source wanted = do
           let actual = targets rule source
           unless (actual == wanted) $
             fail (show rule ++ " on " ++ show (renderTerm source) ++
                   " expected " ++ show wanted ++ " but got " ++ show actual)
-    forM_ admitted $ \(source,target) -> expect source (Set.singleton (factorise target))
+    forM_ admitted $ \(source,target) -> do
+      expect source (Set.singleton (factorise target))
+      unless (measure (factorise target) < measure (factorise source) &&
+              not (Set.member (factorise source) (targets rule target))) $
+        fail ("expected a one-way decrease by " ++ show rule ++ " at " ++ show (renderTerm source))
     forM_ rejected $ \source -> expect source Set.empty
   where
+    sameLevel a b = measure (factorise a) == measure (factorise b)
     checkPair judge yes no = do
       unless (judge yes) (fail (show rule ++ " rejected " ++ show yes))
       when (judge no) (fail (show rule ++ " admitted " ++ show no))
+
+-- Substitution and distribution can grow the tree. In the first case,
+-- each exposed argument becomes a parameter, despite the extra binder.
+checkProgress :: IO ()
+checkProgress = do
+  let f t = App (Var (singletonName 'f')) [t]
+      x = var 'x'
+      a = var 'a'
+      b = var 'b'
+      tied = bind "x" (fun (f x) (fun (f x) (f x)))
+      free t = bind "ab" (fun (f a) (fun (f b) (f (tensor t a b))))
+      costs = measure . factorise
+  forM_ universe $ \v -> do
+    let close = at (V.toVariance v)
+        tensorFor V.Positive = Sum
+        tensorFor V.Negative = Product
+        Measure before _ = costs (close tied)
+        Measure after _ = costs (close (free (tensorFor v)))
+    unless (before == 1 && after == 0) $
+      fail ("exposure failed to separate inputs for " ++ show v)
+  -- The outer quantifier splits across the three surviving factors.
+  let three = tensor Product a (tensor Product a a)
+      copies = bind "ax" (tensor Sum three (tensor Product a x))
+      result = bind "a" three
+  unless (Set.member (factorise result) (targets (Yoneda V.Positive) copies) &&
+          costs copies > costs result) $
+    fail "a substitution can reveal more quantifiers than it removes"
+
+-- Fig. 4c, row 2. Compute a finite image even when it contains
+-- several copies of the carrier. A reversed fold witnesses unfolding.
+checkFixedPoints :: IO ()
+checkFixedPoints = forM_ universe $ \fp -> do
+  let x = var 'x'
+      a = var 'a'
+      close = Fix fp (singletonName 'x')
+      image t = tensor Product a (tensor Product t t)
+      carrier = close (image x)
+      layer = image carrier
+      twice = image layer
+      other = Fix (dual fp) (singletonName 'x') (image x)
+      graph = reductionGraph [twice,other]
+      intermediate = tensor Product a (tensor Product carrier layer)
+      reached = Set.fromList (map factorise [twice,intermediate,layer,carrier,other])
+      foldAt = targets (FoldFixedPoint fp)
+      opaque t = App (Var (singletonName 'f')) [t]
+      outer v = at v (opaque (close (opaque x)))
+      inner v = at v (close (opaque x))
+      under t = Quant Existential [Binder (singletonName 'a') Type] (tensor Product a t)
+      scoped = close (under x)
+  unless (unfold (factorise carrier) == Just (factorise layer) &&
+          unfold (factorise scoped) == Just (factorise (under scoped)) &&
+          all ((== Nothing) . unfold . factorise) [close x, close a, close (fun x a), close (opaque x)] &&
+          foldAt (under scoped) == Set.singleton (factorise scoped) &&
+          foldAt (outer Covariant) == Set.singleton (factorise (inner Covariant)) &&
+          Set.null (foldAt (outer Contravariant))) $
+    fail ("incorrect scope or positivity in " ++ show fp)
+  unless (connected graph carrier twice && connected graph twice carrier &&
+          not (connected graph carrier other) && Map.keysSet (graphEdges graph) == reached &&
+          normalise twice == Set.singleton (factorise carrier) &&
+          Set.null (oneStep (factorise carrier))) $
+    fail ("expected finite repeated folding at " ++ show fp)
 
 checkAlternatives :: IO ()
 checkAlternatives = do
@@ -526,6 +622,8 @@ checkScopes = do
 checkSteps :: IO ()
 checkSteps = do
   checkScopes
+  checkProgress
+  checkFixedPoints
   checkEncodings
   checkNested
   checkComposition

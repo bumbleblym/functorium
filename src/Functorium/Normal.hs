@@ -1,4 +1,4 @@
-{-# LANGUAGE DataKinds, DeriveFunctor, GADTs #-}
+{-# LANGUAGE DataKinds, GADTs #-}
 
 -- | Comparison in the total, extensional, parametric model described in
 -- ARCHITECTURE.md. Tests exercise the implementation. Soundness relies
@@ -10,251 +10,149 @@ module Functorium.Normal
   , module Functorium.Normal.Rule
   , representingTensor, representingQuantifier, representingFixedPoint
   , factorise, domainCases, oneStep
-  , normalise, matches, reductions
+  , unfold, Measure (..), measure, normalise, matches, reductions
+  , ReductionGraph, reductionGraph, graphEdges, graphMeasures, componentIds, connected
   ) where
 
-import Control.Monad (guard)
-import Data.Either (partitionEithers)
-import Data.List (delete, isSubsequenceOf, nub)
-import Data.Maybe (isJust, maybeToList)
+import qualified Data.Graph as Graph
+import qualified Data.Map.Strict as Map
+import Data.Maybe (isJust)
 import Data.Set (Set)
 import qualified Data.Set as Set
+import Data.Tree (flatten)
+import Numeric.Natural (Natural)
 import Functorium.Normal.Rule
 import Functorium.Normal.Scope
+import Functorium.Normal.Step
 import Functorium.Normal.Structure
 import Functorium.Term
-import Functorium.Universe (universe)
-import qualified Functorium.Variance as V
 
-type Step a = (Rule, a)
+-- | First compare the number of universal Type slots still to be
+-- resolved, then the size of the syntax and pending work. Independent
+-- parameters introduced by exposure do not increase the first coordinate.
+data Measure = Measure !Natural !Natural deriving (Eq, Ord, Show)
 
--- An environment has exactly one kind per accessible slot.
-type Env n = Fin n -> Kind
+parameter :: Fin ('S n) -> Normal ('S n) -> Bool
+parameter i (Normal [Power (Normal []) (AQuant Universal _ body)]) = parameter (FS i) body
+parameter i (Normal [Power (Normal inputs) _]) =
+  case [p | p <- inputs, not (isJust (strengthenAt i (Normal [p])))] of
+    [Power (Normal []) (ALocal _ [t])] -> t == local i
+    _ -> False
+parameter _ _ = False
 
--- §2, Notation 2.1. Check the outer variable and all enclosing recursive
--- variables together. Descending under μ or ν adds a fresh positive
--- requirement, independent of the polarity at which the binder occurs.
--- A tracked slot keeps its required action and the path from its
--- binder. Extend only the path when crossing a constructor argument.
-data Slot a = Parameter Kind | Required Variance a deriving Functor
-
--- The empty path is the identity for composition.
-track :: Variance -> Slot Variance
-track v = Required v Covariant
-
-maps :: Env n -> Fin n -> Variance -> Normal n -> Bool
-maps env i v = respects (\j -> if i == j then track v else Parameter (env j))
-
-respects :: (Fin n -> Slot Variance) -> Normal n -> Bool
-respects slots (Normal ps) = all factor ps
+weight :: Normal n -> Measure
+weight (Normal ps) = add (Measure 0 1) (foldr (add . factor) (Measure 0 0) ps)
   where
-    -- Steffen §5.3, Table 5.2. Checking every occurrence separately
-    -- is equivalent to checking the join of all its paths.
-    arg w = respects (fmap (`V.after` w) . slots)
-    factor (Power u a) = arg Contravariant u && result a
-    result (ALocal j xs) = case slots j of
-      Required required path -> null xs && subsumes path required
-      Parameter k -> arguments k xs
-    result (AApp (Var _) xs) = all (arg Invariant) xs
-    result (AApp (Former h) xs) = arguments (formerKind h) xs
-    result (ASum xs) = all (respects slots) xs
-    result (AQuant _ k body) = respects (extend (Parameter k) slots) body
-    result (AFix _ body) = respects (extend (track Covariant) slots) body
-    arguments _ [] = True
-    arguments (Arrow w _ k) (x:xs) = arg w x && arguments k xs
-    arguments Type _ = False
+    add (Measure x m) (Measure y n) = Measure (x+y) (m+n)
+    children = foldr (add . weight) (Measure 0 0)
+    factor (Power u a) = add (weight u) (result a)
+    result (ALocal _ xs) = children xs
+    result (AApp _ xs) = children xs
+    result (ASum xs) = children xs
+    result (AQuant Universal Type body) | not (parameter FZ body) = add (Measure 1 0) (weight body)
+    result (AQuant _ _ body) = weight body
+    result (AFix _ body) = weight body
 
--- | §2, Fig. 3. Hom(A,x) factors combine by coproduct. Dually, Hom(x,A) factors
--- combine by product. An empty family represents Void or () respectively.
-representingTensor :: V.Polarity -> Tensor
-representingTensor V.Positive = Sum
-representingTensor V.Negative = Product
+-- Splits and substitution can duplicate an arbitrary subtree. Include
+-- their largest possible expansion, charging one for every step in it.
+-- Never rely on exposure or fixed-point expansion to compute this bound.
+canCopy :: Rule -> Bool
+canCopy (Yoneda _) = True
+canCopy Distributivity = True
+canCopy SplitProductResult = True
+canCopy SplitSumDomain = True
+canCopy UniversalProduct = True
+canCopy _ = False
 
--- | Pistone & Tranchini, CSL 2021, Def. 1. Each alternative binds its
--- local parameters inside the representing object, before taking μ or ν.
-representingQuantifier :: V.Polarity -> Quantifier
-representingQuantifier V.Positive = Existential
-representingQuantifier V.Negative = Universal
+type Edges = Set (Rule,Closed)
+type Cache = Map.Map Closed (Measure,Edges)
 
-representingFixedPoint :: V.Polarity -> FixedPoint
-representingFixedPoint V.Positive = Least
-representingFixedPoint V.Negative = Greatest
+prepare :: Closed -> Cache -> ((Measure,Edges),Cache)
+prepare n cache = case Map.lookup n cache of
+  Just entry -> (entry,cache)
+  Nothing ->
+    let choices = Set.fromList (candidates n)
+        targets = Set.map snd (Set.filter (canCopy . fst) choices)
+        charge (w,acc) m =
+          let ((Measure slots size,_),acc') = prepare m acc
+          in (max w (Measure slots (size+1)),acc')
+        (cost,cache') = Set.foldl' charge (weight n,cache) targets
+        entry = (cost,choices)
+    in (entry,Map.insert n entry cache')
 
--- Defs. 9–10 and Prop. 13. Read the tree relative to its binder, so
--- reversing the surrounding polarity exchanges Fig. 5a/d and 5b/c.
--- Consecutive universals decorate a single node. A modular occurrence
--- is either the head of an input, or a bare argument of an input.
-representative :: Fin n -> V.Polarity -> Power n -> Maybe (Normal n)
-representative i v (Power (Normal []) (AQuant Universal k (Normal [p]))) =
-  quantify (representingQuantifier v) k <$> representative (FS i) v p
-representative i V.Positive (Power u (ALocal j [])) | i == j = Just u
-representative i V.Negative (Power (Normal ps) a) = do
-  let x = Power one (ALocal i [])
-  guard (x `elem` ps)
-  pure (Normal [Power (Normal (delete x ps)) a])
-representative _ _ _ = Nothing
+-- | Lexicographic maximum of the syntax weights along copying paths,
+-- adding the path length to the second coordinate. The copying fragment
+-- must itself terminate. This is not a termination proof for that fragment.
+measure :: Closed -> Measure
+measure n = fst (fst (prepare n Map.empty))
 
--- Def. 14, Fig. 5. All occurrences of the selected colour must have
--- been consumed. Only positive recursion can enter the carrier.
-yoneda :: Env ('S n) -> Fin ('S n) -> V.Polarity -> [Normal ('S n)]
-       -> Normal ('S n) -> Maybe (Normal n)
-yoneda env i v objects body = do
-  guard (all (maps env i Covariant) objects && maps env i (V.toVariance v) body)
-  let family = combine (representingTensor v) objects
-      abstract j = maybe FZ FS (remove i j)
-      carrier = fixedPoint (representingFixedPoint v) (rename abstract family)
-  substitute i carrier body
+-- Canonical equalities have already been taken by factorise. Enforce
+-- strict descent on the rebuilt form, including the surrounding context.
+outgoing :: Closed -> Cache -> ((Measure,Edges),Cache)
+outgoing n cache =
+  let ((source,choices),cache') = prepare n cache
+      admit (accepted,acc) edge@(rule,m) =
+        let ((target,_),acc') = prepare m acc
+            allowed = case progress rule of
+              Level -> target == source
+              Contraction -> target < source
+        in (if allowed then Set.insert edge accepted else accepted,acc')
+      (next,cache'') = Set.foldl' admit (Set.empty,cache') choices
+  in ((source,next),cache'')
 
--- For covariant f use Eq. (2) backwards on f t -> r to expose f p
--- and p -> t, then contract the family by Fig. 3 (upper schema).
--- For contravariant f reverse Eq. (1) and use the lower schema.
--- Each recursive call adds one fresh p. Consume all maps before closing
--- the fresh scopes, so no intermediate renaming becomes a search step.
-exposeRepresentingMaps :: Env ('S n) -> Fin ('S n) -> V.Polarity -> [Normal ('S n)]
-                       -> Power ('S n) -> Maybe (Normal n)
-exposeRepresentingMaps env i v args (Power (Normal ps) a) = do
-  let (heads,rest) = collect input ps
-  guard (not (null heads) && all independent rest)
-  guard (not (null args) || map snd heads /= [local i])
-  expand env i v args heads (Normal [Power (Normal rest) a])
+-- | Distinct immediate steps, keeping different reasons for one target.
+oneStep :: Closed -> Edges
+oneStep n = snd (fst (outgoing n Map.empty))
+
+-- | Each reachable form and its one-step reducts. The cache shares
+-- structural descendants even when different roots have the same form.
+search :: Set Closed -> [(Closed,(Measure,Edges))]
+search = go Map.empty Set.empty
   where
-    independent p = isJust (strengthenAt i (Normal [p]))
-    input p@(Power (Normal []) (ALocal h [t]))
-      | Arrow w Type Type <- env h, V.index w v, not (independent p) = Just (h,t)
-    input _ = Nothing
-
-expand :: Env ('S n) -> Fin ('S n) -> V.Polarity -> [Normal ('S n)]
-       -> [(Fin ('S n),Normal ('S n))] -> Normal ('S n) -> Maybe (Normal n)
-expand env i v args [] body = do
-  -- Exposure is only used for nonrecursive maps. The introduced
-  -- parameters are inside the scope of the slot being eliminated.
-  guard (all (isJust . strengthenAt i) args)
-  yoneda env i v args body
-expand env i v args ((h,t):heads) body = do
-  let hom = case v of
-        V.Positive -> arrowByCases
-        V.Negative -> flip arrowByCases
-      Normal mapsIn = hom (local FZ) (weaken t)
-      input = atom (ALocal (FS h) [local FZ])
-      rest = [(FS j,weaken u) | (j,u) <- heads]
-  more <- traverse (representative (FS i) v) mapsIn
-  quantify Universal Type <$>
-    expand (extend Type env) (FS i) v (map weaken args ++ more) rest (arrow input (weaken body))
-
-collect :: (a -> Maybe b) -> [a] -> ([b],[a])
-collect f xs = partitionEithers [maybe (Right x) Left (f x) | x <- xs]
-
--- A universal can contract through adjacent universals. Reclose the
--- intervening scopes, leaving their own independent choices to steps.
-contract :: Env ('S n) -> Fin ('S n) -> Normal ('S n) -> [Step (Normal n)]
-contract env i (Normal [Power (Normal []) (AQuant Universal k body)]) =
-  under (quantify Universal k) (contract (extend k env) (FS i) body)
-contract env i (Normal [Power (Normal inputs) output]) = do
-  v <- universe
-  -- CSL Defs. 1, 5 and Fig. 1 (*). Each input is a separate subtree.
-  -- A bare x contributes one empty product, even when repeated.
-  let (args,others) = collect (representative i v) inputs
-      rest = Power (Normal others) output
-      expose = exposeRepresentingMaps env i v args rest
-  [(Yoneda v,t) | t <- maybeToList (yoneda env i v args (Normal [rest]))] ++
-    [(ExposeRepresentingMaps v,t) | t <- maybeToList expose]
-contract _ _ _ = []
-
--- Fig. 4b. Keep this alternative alongside contraction of the factored input.
-splitSumDomain :: Normal n -> Normal n -> [Step (Normal n)]
-splitSumDomain u@(Normal xs) y =
-  [(law,arrowByCases u y) | any isSum xs]
-  where
-    law = if u == combine Sum [] then EmptyDomain else SplitSumDomain
-
--- Compare just two maps. Align their universal slots without opening
--- existential witnesses or collecting facts about the rest of the product.
-data Open n where
-  Open :: Binders n m -> Power m -> Open n
-
-open :: Binders n m -> Power m -> Open n
-open ks (Power (Normal []) (AQuant Universal k (Normal [p]))) = open (Push k ks) p
-open ks p = Open ks p
-
--- (u → Void) × ((u × v) → a) ≅ u → Void. Currying has already
--- sorted the inputs, so a subsequence checks the full multiplicity of u.
-absorbs :: Power n -> Power n -> Bool
-absorbs witness candidate = case (open Here witness, open Here candidate) of
-  (Open ls (Power u (ASum [])), Open ks p) ->
-    let Normal xs = domain p
-        covers f = let Normal ys = rename f u in isSubsequenceOf ys xs
-    in any covers (align ls ks)
-  _ -> False
-  where
-    -- A distributable result delays splitting the arrow into powers.
-    domain (Power (Normal []) (AApp (Former Fun) [u,_])) = u
-    domain (Power u _) = u
-
--- Rebuild only the surrounding context. The label describes the inner
--- redex even when rebuilding sorts factors or removes a vacuous binder.
-under :: (a -> b) -> [Step a] -> [Step b]
-under f = map (fmap f)
-
-replaceOne :: (a -> [Step a]) -> [a] -> [Step [a]]
-replaceOne _ [] = []
-replaceOne f (x:xs) = under (:xs) (f x) ++ under (x:) (replaceOne f xs)
-
--- Contract either here or at one nested occurrence. Contracting the
--- outside first can erase or copy an inner redex.
-steps :: Env n -> Normal n -> [Step (Normal n)]
-steps env (Normal ps) = do
-  p <- nub ps
-  let rest = delete p ps
-      rebuild (Normal qs) = productOf (qs ++ rest)
-      -- Fig. 4b, row 6. Choose one sum factor at this product. Keep
-      -- the factored input available to competing contractions.
-      distribute = case p of
-        Power (Normal []) (ASum xs) | not (null rest) ->
-          [(Distributivity,combine Sum (map rebuild xs))]
-        _ -> []
-      absorb = [(Absorption,productOf rest) | any (\q -> absorbs q p) rest]
-  absorb ++ distribute ++ under rebuild (factor p)
-  where
-    go = steps env
-    arrowSteps u y outputs =
-      splitSumDomain u y ++ under (\u' -> arrow u' y) (go u) ++ under (arrow u) outputs
-    factor (Power u a) = arrowSteps u (atom a) (result a)
-    result (ALocal i xs) = under (atom . ALocal i) (replaceOne go xs)
-    -- A saturated arrow survives factorisation only when its result
-    -- can distribute before splitting. Explore both orders.
-    result (AApp (Former Fun) [u,y]) =
-      (SplitProductResult,splitProductResult u y) : arrowSteps u y (go y)
-    result (AApp h xs) = under (atom . AApp h) (replaceOne go xs)
-    result (ASum xs) = under (combine Sum) (replaceOne go xs)
-    result (AQuant q k body) =
-      let inner = extend k env
-          here = case (q,body) of
-            (Universal,Normal (_:_:_)) -> [(UniversalProduct,universalProduct k body)]
-            (Universal,_) | k == Type -> contract inner FZ body
-            _ -> []
-      in here ++ under (quantify q k) (steps inner body)
-    result (AFix fp body) = under (fixedPoint fp) (steps (extend Type env) body)
-
--- | All distinct single steps from a 'factorise' or 'reductions' result.
--- Preserve different reasons for the same target. Ignore self-loops.
-oneStep :: Closed -> Set (Rule, Closed)
-oneStep n = Set.fromList [edge | edge@(_,target) <- steps empty n, target /= n]
-
--- | Each reachable form and its one-step reducts, starting with the input
--- in factored form. Visit a state once even if several orders reach it.
-reductions :: Term -> [(Closed, Set Closed)]
-reductions term = search Set.empty (Set.singleton (factorise term))
-  where
-    search seen pending = case Set.minView pending of
+    go cache seen pending = case Set.minView pending of
       Nothing -> []
       Just (n,rest) ->
-        let next = Set.map snd (oneStep n)
-        in (n,next) : search (Set.insert n seen) (Set.union rest (next Set.\\ seen))
+        let (entry@(_,next),cache') = outgoing n cache
+            fresh = Set.map snd next Set.\\ seen
+        in (n,entry) : go cache' (Set.insert n seen) (Set.union rest fresh)
 
--- | Only irreducible forms belong to the key.
+-- | A single-root traversal for inspecting reduction orders.
+reductions :: Term -> [(Closed, Set Closed)]
+reductions term = [(n,Set.map snd next) | (n,(_,next)) <- search (Set.singleton (factorise term))]
+
+-- | Terminal forms are diagnostic. Component membership decides matches.
 normalise :: Term -> Set Closed
 normalise t = Set.fromList [n | (n,next) <- reductions t, Set.null next]
 
--- | A common reduct witnesses an isomorphism. Overlap need not be transitive.
+-- | Keep the directed and labelled evidence. Component membership
+-- forgets direction only after search, since each step witnesses an iso.
+data ReductionGraph = ReductionGraph
+  { graphEdges :: Map.Map Closed (Set (Rule,Closed))
+  , graphMeasures :: Map.Map Closed Measure
+  , componentIds :: Map.Map Closed Closed
+  }
+
+-- | Seed every signature together. Even an isolated vertex belongs to
+-- one component. The least form is just a deterministic component ID.
+reductionGraph :: [Term] -> ReductionGraph
+reductionGraph ts = ReductionGraph graph (Map.map fst states) labels
+  where
+    graph = Map.map snd states
+    states = Map.fromList (search (Set.fromList (map factorise ts)))
+    (g,vertex,_) = Graph.graphFromEdges
+      [(source,source,map snd (Set.toList next)) | (source,next) <- Map.toList graph]
+    form v = let (n,_,_) = vertex v in n
+    labels = Map.fromList
+      [(n,key) | tree <- Graph.components g, let ns = map form (flatten tree),
+                 let key = minimum ns, n <- ns]
+
+-- | An unvisited signature has no component. Two missing lookups
+-- must never count as evidence.
+connected :: ReductionGraph -> Term -> Term -> Bool
+connected graph a b = case Map.lookup (factorise a) (componentIds graph) of
+  Nothing -> False
+  Just key -> Map.lookup (factorise b) (componentIds graph) == Just key
+
+-- | A two-root query. A larger graph can supply additional witnesses.
 matches :: Term -> Term -> Bool
-matches a b = not (Set.disjoint (normalise a) (normalise b))
+matches a b = connected (reductionGraph [a,b]) a b

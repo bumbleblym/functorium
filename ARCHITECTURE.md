@@ -23,12 +23,12 @@ in [References](REFERENCES.md), outside the exported catalogue.
 | `comparisons.json` | [Edges](src/Functorium/Edges.hs) enumerates differences. [Interactions](src/Functorium/Interactions.hs) attaches evidence to groups of operations independently of adjacency. |
 
 [Evidence](src/Functorium/Evidence.hs) records a class, the exact closed
-term it supplies and a named Haskell witness. Index a method under every
-irreducible form and union the hits for every form of a cell. Count each
-method once per cell. A method may match multiple cells, even through
-different forms, only if all are canonical. A cell is canonical when its
-variance’s base class (`Functor` or `Contravariant`) supplies its closed
-term. Link each class once, with the base class first. State the laws
+term it supplies and a named Haskell witness. Seed one [reduction graph](#search-and-matching)
+with every reified method and every operation and unit. A method may
+match multiple cells in its component only if all are canonical.
+A cell is canonical when its variance’s base class (`Functor` or
+`Contravariant`) supplies its closed term. Link each class once, with
+the base class first. State the laws
 that force coincidence without inferring agreement between implementations.
 
 ### Derived provisions
@@ -47,7 +47,7 @@ and record a provision at the weakest known constraint.
 | Check | Admission criterion | Boundary |
 | --- | --- | --- |
 | `NoChosenValues` | Inspect the declaration GHC compiles. Allow its arguments, methods of the class or its superclasses, and explicitly trusted constructors and polymorphic combinators. | A literal, arbitrary constant or unapproved helper can introduce a choice outside the inputs. A type alone cannot exclude that choice. |
-| `Minimality` | Remove the candidate once. Reject it if another provision of the class or any direct or transitive superclass supplies the exact same closed term. | Both declared and derived provisions count. An overlapping reduction key alone cannot make another cell redundant. |
+| `Minimality` | Remove the candidate once. Reject it if another provision of the class or any direct or transitive superclass supplies the exact same closed term. | Both declared and derived provisions count. Sharing a component alone cannot make another cell redundant. |
 
 For example, [`liftR2 (,)`](https://hackage.haskell.org/package/adjunctions/docs/Data-Functor-Rep.html#v:liftR2)
 reads both inputs at the same position. Reading the second at `not i`
@@ -172,7 +172,7 @@ witnesses stay shared across the entire body, including product factors.
 #### Binder translations
 
 Keep used existential binders and genuinely recursive fixed points explicit
-in reduction keys. Search may reduce inside their bodies. When building
+in the graph. Search may reduce inside their bodies. When building
 or rebuilding `μx. A` or `νx. A`, use `strengthenAt FZ` to drop an unused
 `x` and lower outer references. This also covers a last occurrence erased
 by substitution or an inner reduction. Only a universal binder is a
@@ -199,6 +199,22 @@ algebra or final coalgebra respectively. `kindOf` checks kinds alone. When
 mapping through a fixed point, `respects` checks the recursive slot for
 covariance alongside the required action on the enclosing variables.
 The recursive slot starts positive even in a negative context.
+
+[Figure 4c, row 2](https://arxiv.org/pdf/1907.03481#page=6) gives the
+same equation for either choice of carrier. For `C = μx. A` or
+`C = νx. A`, `unfold` computes one layer `A[C/x]` by capture-avoiding
+substitution. [FoldFixedPoint](src/Functorium/Normal/Step.hs) checks
+the equation in reverse. Find an explicit carrier in scope, verify
+positivity and compare the entire layer, including multiplicities.
+Flattened sums and products can contain extra terms outside the layer.
+Keep extra curried inputs on the folded result. A witness local to a
+binder cannot escape it.
+
+Generate the edge from the layer to its carrier. Reading it backwards
+witnesses unfolding. This lets an input contain arbitrarily many written
+layers without growing an infinite tower from a bare carrier. An identity
+body gives a self-loop, so it adds no edge. Least and greatest carriers
+remain distinct.
 
 #### Assumptions
 
@@ -297,6 +313,7 @@ also lists five of them. Each shared law has one implementation.
 | `Distributivity` | Expand `a × (b + c)` to `(a × b) + (a × c)` in any context, preserving multiplicity. | Fig. 4b, row 6 |
 | `SplitSumDomain` | Split a map out of a sum into a product of maps. | Fig. 4b, row 6 |
 | `VacuousFixedPoint Least`, `VacuousFixedPoint Greatest` | Remove either fixed-point binder exactly when its slot is unused. | Fig. 4c, row 1 |
+| `FoldFixedPoint Least`, `FoldFixedPoint Greatest` | Fold an exact [one-layer unfolding](#binder-translations) of a positive family. | Fig. 4c, row 2 |
 
 #### Functorium rules
 
@@ -341,6 +358,34 @@ direction independently, so both labelled steps can be available.
 Exposure requires nonrecursive representing objects. Consume the fresh
 maps in the same step, skip mere renamings and retain direct alternatives.
 
+#### Progress
+
+[Classify each rule](src/Functorium/Normal/Rule.hs) by its effect on the
+rebuilt form. A `Level` equation already identifies its sides during
+factorisation. Each `Contraction` must strictly lower the lexicographic
+measure of the whole form. `UniversalProduct` and `SplitProductResult`
+can also act on entry, in which case both inputs already name one vertex.
+
+The measure is a Functorium search policy. Start with two natural numbers.
+
+1. Count universal `Type` slots except independent input parameters.
+   Look through adjacent universals. A parameter has exactly one dependent
+   input, a plain `F x` for that slot `x`. The result may still use `x`.
+2. Count occurrences of `Normal`, including empty domains.
+
+A case split or substitution can copy a subtree. For each path through
+`Distributivity`, `SplitProductResult`, `SplitSumDomain`, `UniversalProduct`
+and `Yoneda`, add the path length to the second coordinate of its endpoint.
+Use the lexicographic maximum, including the empty path. Cache the result
+with the immediate candidates so shared descendants are computed once.
+Computing this measure assumes that the copying fragment terminates.
+The measure gives no independent proof of that assumption.
+
+Check `Absorption`, `FoldFixedPoint` and `ExposeRepresentingMaps` against
+the same bound without using them to compute it. Exposure is one-way.
+In the Alt example, the one shared slot becomes two independent inputs.
+The first coordinate decreases even though the syntax grows.
+
 #### Search and matching
 
 `rules` lists judgments for documentation and tests. The reducer applies
@@ -363,9 +408,27 @@ A case split can change the representing object. Eliminating one binder can
 block another. Explore one occurrence at a time, including nested choices.
 Ignore self-loops and visit each target once regardless of how it was reached.
 
-The key is the set of reachable irreducible forms. Two types match when
-their sets intersect. This relation need not be transitive. Disjoint sets
-leave isomorphism open.
+`reductionGraph` shares one worklist across all factored roots. Keep
+isolated forms, intermediate forms and every rule label. Compute weakly
+connected components after the directed search. Every edge witnesses an
+isomorphism in the stated model, so a path may traverse it either way.
+In the §5.2 fork the two disjoint reducts become connected through their
+common source. Adding a new root can therefore join existing components.
+The least form in each component serves only as a deterministic local ID.
+
+[`indexSignatures`](src/Functorium/Evidence.hs) projects each component
+onto its original method and cell identities.
+
+| Projection | Result |
+| --- | --- |
+| `methodMatches` | Each cell receives the set of methods in its component, possibly empty. |
+| `cellMerges` | All groups with at least two cells, even without methods. |
+| `restatements` | All groups with at least two methods, even without cells. |
+
+A restatement concerns signatures. It makes no claim that implementations
+agree. Check declared and derived witnesses against the shared graph.
+Keep `normalise` for inspecting terminal forms and `matches` for isolated
+two-root comparisons. Disconnected components leave isomorphism open.
 
 #### Coverage gaps
 
@@ -375,10 +438,9 @@ Search has no general Wilkie–Gurevič exchange (Lemma 2.5), comparison
 of negations (Proposition 2.7) or emptiness decision (Corollary 2.8).
 Individual instances can follow from the structural laws.
 
-The remaining structural equations are the two unfolding laws
-([Fig. 4c, row 2](https://arxiv.org/pdf/1907.03481#page=6)).
-Search leaves `μx. A(x)` and `νx. A(x)` folded. Repeatedly replacing
-either carrier by its image under `A` can generate infinitely many terms.
+Folding requires an explicit layer. Search cannot discover a route
+that first needs fresh unfolded syntax absent from all reachable forms.
+A candidate outside its rule's progress classification is also excluded.
 
 Search does not compute coherence, standard reduction or characteristic
 (CSL §6). Proposition 17 establishes termination for the directed tree

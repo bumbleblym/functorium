@@ -306,7 +306,15 @@ checkReductions terms = do
   forM_ [q x, q (fun x x), churchBool, q (fun a (fun x x)), q (tensor Product x (fun x x)),
          q (tensor Sum x (unit Sum)), at V.Positive (fun (fun x (fun a x)) (f x))] (verify [m])
   -- A constant fixed point has the size of its body for both binders.
-  forM_ universe $ \fp -> verify [m] (Fix fp (singletonName 'x') a)
+  forM_ universe $ \fp -> do
+    let fixX = Fix fp (singletonName 'x')
+        layer = tensor Product a
+        carrier = fixX (layer x)
+    verify [m] (fixX a)
+    -- A singleton coefficient keeps the independent table model small.
+    verify [m] (layer carrier)
+    unless (Set.member (FoldFixedPoint fp,factorise carrier) (oneStep (factorise (layer carrier)))) $
+      fail ("missing finite folding example for " ++ show fp)
   -- Contract before or after distribution. Equal summands count twice.
   let factored = tensor Product a (tensor Sum a a)
       expanded = tensor Sum (tensor Product a a) (tensor Product a a)

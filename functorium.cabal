@@ -48,6 +48,7 @@ library
     Functorium.Identifiers
     Functorium.Normal.Rule
     Functorium.Normal.Scope
+    Functorium.Normal.Step
     Functorium.Normal.Structure
   build-depends:
     containers >=0.6 && <0.9,

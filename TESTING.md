@@ -118,7 +118,7 @@ failing example for each Functorium extension. When checking whether
 extensions are still needed, run every combination, keeping both
 directions of a paired rule together. Preserve the underlying laws
 such as product annihilation when omitting absorption. Compare the
-structural laws, full method and cell keys, matches and witnesses
+structural laws, components, matches and witnesses
 separately. An unchanged catalogue can still hide a failed law.
 
 Start with the [rule and its assumptions](ARCHITECTURE.md#signature-reduction).
@@ -129,6 +129,15 @@ observable. A subsequent reduction can hide a mistake.
 | --- | --- | --- |
 | Canonicalisation | Both sides have equal `factorise` results. | The changed pair remains distinct. |
 | Branching | `oneStep` returns the exact immediate targets for that label. | The label has no target, even when another rule fires. |
+
+Check each rule's [progress classification](ARCHITECTURE.md#progress)
+alongside admission and rejection. Compare the factored sides for a
+level law. For a contraction, require the named edge, a strict decrease
+and no reverse step. Cover deferred result and universal splitting at
+their competing redexes. Check both directions of exposure on shared
+inputs that become independent and a Yoneda substitution that duplicates
+a binder. Check every edge in the catalogue graph against its cached
+measure.
 
 Give each step one name across the [vocabulary](src/Functorium/Normal/Rule.hs),
 [theory](ARCHITECTURE.md#single-step-theory) and examples. Cite the specific
@@ -190,7 +199,12 @@ Keep checking the positivity of a recursive slot inside a phantom argument.
 
 Check both fixed points with an unused slot, a genuinely recursive
 occurrence and a reference shadowed by a nested binder. Exercise
-vacuity after rebuilding as well as on entry.
+vacuity after rebuilding as well as on entry. Write one unfolding in
+named syntax, then test substitution, the directed fold and connectivity
+in both directions. Include repeated slots, an outer variable, a local
+witness and a curried context. Reject a wrong layer, negative recursion
+and an opaque recursive action. Check the exact reachable forms from
+several written layers and the absence of a self-loop for the identity.
 
 Check distribution at the root and under constructors and binders.
 When result splitting or universal distribution would discard a choice,
@@ -226,11 +240,15 @@ disjoint outcomes and independent choices under nested constructors.
 Compare methods by declaring class and GHC name. Test an omitted method
 even when another method of that class remains. For a method shared by
 several cells, remove each canonical provider in turn and require the
-index check to fail. Test both a single hit through several forms and
-several hits through different forms of one method. Unmatched forms may
-occur at any number of cells.
-Keep instance indices fixed and additional constraints visible when
-computing the key.
+index check to fail. Keep instance indices fixed and additional constraints
+visible in the graph.
+
+Test [all three projections](ARCHITECTURE.md#search-and-matching) on the
+same fork. Start with its disjoint branches, then add the source once as
+a method and once as a cell. Require the connection through the source.
+Permuting and duplicating roots must preserve edges, components and
+projections. Include groups with only methods or only cells. Check real
+merged cells independently of the declarations attached to them.
 
 For [derived provisions](ARCHITECTURE.md#derived-provisions), first resolve
 a well-typed witness. Assert the exact set of failed checks, including
@@ -246,7 +264,7 @@ test even when the derivation should be rejected.
   the body separately. Identity inputs expose the positions at both booleans.
 - For `Minimality`, keep the witness fixed. Add a competing method of the
   same class, a direct or transitive superclass, or an inherited derivation.
-  Check an overlapping key at a distinct cell as a near miss.
+  Check a distinct cell in the same component as a near miss.
 - Include a case that fails both checks to catch early exits.
 
 ## Iterate locally

@@ -3,13 +3,40 @@
 -- | Class operations and units, witnessed in the evidence test suite.
 module Functorium.Evidence
   ( WitnessName (..), Provision (..), provisions, providers, baseClass, isCanonical
+  , SignatureIndex (..), indexSignatures
   ) where
 
 import Data.List (nub, partition)
+import qualified Data.Map.Strict as Map
+import qualified Data.Set as Set
 import Data.Text (Text)
+import Functorium.Normal (ReductionGraph, reductionGraph, componentIds, factorise)
 import qualified Functorium.Identifiers as C
 import Functorium.Operations
 import Functorium.Term (Tensor (..), Term)
+
+-- | The three projections of a family of signatures. Keep the original
+-- terms for cell identity, even when several share a component.
+data SignatureIndex method = SignatureIndex
+  { signatureGraph :: ReductionGraph
+  , methodMatches :: Map.Map Term (Set.Set method)
+  , cellMerges :: Set.Set (Set.Set Term)
+  , restatements :: Set.Set (Set.Set method)
+  }
+
+indexSignatures :: Ord method => [(Term,method)] -> [Term] -> SignatureIndex method
+indexSignatures declarations cells = SignatureIndex graph hits (groups cs) (groups ms)
+  where
+    graph = reductionGraph (map fst declarations ++ cells)
+    -- Every entry is a seed, including cells with no declared method.
+    component t = componentIds graph Map.! factorise t
+    bucket entries = Map.fromListWith Set.union
+      [(component t,Set.singleton name) | (t,name) <- entries]
+    cs = bucket [(t,t) | t <- cells]
+    ms = bucket declarations
+    hits = Map.fromList [(t,Map.findWithDefault Set.empty key ms)
+                        | (key,ts) <- Map.toList cs, t <- Set.toList ts]
+    groups entries = Set.fromList (filter ((>1) . Set.size) (Map.elems entries))
 
 newtype WitnessName = WitnessName Text deriving (Eq, Ord, Show)
 data Provision = Provision C.ClassId Term WitnessName deriving (Eq, Ord, Show)

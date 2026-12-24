@@ -1,18 +1,14 @@
 {-# LANGUAGE TemplateHaskell #-}
 
-module Methods (Method, methodIndex, indexMethods, methodsAt, className, ancestors, signature) where
+module Methods (Method, methodSignatures, className, ancestors, signature) where
 
 import Control.Monad (forM, unless)
 import Data.List (nub)
-import Data.Map.Strict (Map)
 import qualified Data.Map.Strict as Map
-import Data.Set (Set)
-import qualified Data.Set as Set
 import qualified Data.Text as Text
 import Data.Void (Void)
 import qualified Functorium as C
 import Functorium.Evidence (baseClass)
-import Functorium.Normal (Closed, normalise)
 import qualified Functorium.Term as T
 import Functorium.Variance (tabulate)
 import Language.Haskell.TH
@@ -21,8 +17,8 @@ type Method = (C.ClassId, Name)
 
 -- Enumerate the actual declarations, including methods omitted from a
 -- class's introductory example. Never discard a failed reification.
-methodIndex :: Q (Map Closed (Set Method))
-methodIndex = do
+methodSignatures :: Q [(T.Term,Method)]
+methodSignatures = do
   entries <- forM [c | C.Class c <- Map.keys (C.concepts C.catalogue)] $ \cls -> do
     owner <- className cls
     ClassI (ClassD _ _ _ _ ds) _ <- reify owner
@@ -31,14 +27,7 @@ methodIndex = do
       unless (parent == owner) (fail ("unexpected owner of " ++ show name))
       t <- signature cls owner ty
       pure (t,(cls,method))
-  pure (indexMethods (concat entries))
-
-indexMethods :: [(T.Term,Method)] -> Map Closed (Set Method)
-indexMethods entries = Map.fromListWith Set.union
-  [(form,Set.singleton method) | (t,method) <- entries, form <- Set.toList (normalise t)]
-
-methodsAt :: Map Closed (Set Method) -> T.Term -> Set Method
-methodsAt index t = Set.unions [ms | form <- Set.toList (normalise t), Just ms <- [Map.lookup form index]]
+  pure (concat entries)
 
 -- Resolve the public module's export. Re-exports may have a different
 -- defining module, and two distinct classes in the catalogue are named Zip.

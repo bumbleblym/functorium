@@ -8,7 +8,7 @@
 -- Longo, /Provable isomorphisms of types/ (1992).
 -- REFERENCES.md maps both editions, including the tree rules in §5.
 module Functorium.Normal.Rule
-  ( Rule (..), rules ) where
+  ( Rule (..), rules, Progress (..), progress ) where
 
 import Functorium.Term (FixedPoint, Tensor (..))
 import Functorium.Universe (universe)
@@ -35,6 +35,7 @@ data Rule
   | Distributivity         -- ^ Fig. 4b, row 6. Distribute a product over one sum.
   | SplitSumDomain         -- ^ Fig. 4b, row 6.
   | VacuousFixedPoint FixedPoint -- ^ Fig. 4c, row 1. The recursive slot must be unused.
+  | FoldFixedPoint FixedPoint -- ^ Fig. 4c, row 2. Recognise one unfolding of this carrier.
   | SplitProductResult     -- ^ Axiom 4.
   | TerminalResult         -- ^ Axiom 6.
   | Absorption
@@ -55,6 +56,35 @@ rules = both Yoneda
         , Currying, UniversalProduct
         , TensorUnit Sum, ProductAnnihilation, EmptyDomain, Associativity Sum, Commutativity Sum
         , Distributivity, SplitSumDomain ]
-     ++ both VacuousFixedPoint
+     ++ both VacuousFixedPoint ++ both FoldFixedPoint
      ++ [SplitProductResult, TerminalResult, Absorption] ++ both ExposeRepresentingMaps
   where both r = map r universe
+
+-- | Equalities built into the representation keep the measure level.
+-- Every directed edge strictly decreases it. Splitting a result or a
+-- universal can also happen on entry, before there is a choice to make.
+data Progress = Level | Contraction deriving (Eq, Show)
+
+progress :: Rule -> Progress
+progress rule = case rule of
+  Yoneda _ -> Contraction
+  ArgumentExchange -> Level
+  QuantifierExchange -> Level
+  VacuousQuantification -> Level
+  QuantifierMovement -> Level
+  TensorUnit _ -> Level
+  TerminalDomain -> Level
+  Associativity _ -> Level
+  Commutativity _ -> Level
+  Currying -> Level
+  UniversalProduct -> Contraction
+  ProductAnnihilation -> Level
+  EmptyDomain -> Contraction
+  Distributivity -> Contraction
+  SplitSumDomain -> Contraction
+  VacuousFixedPoint _ -> Level
+  FoldFixedPoint _ -> Contraction
+  SplitProductResult -> Contraction
+  TerminalResult -> Level
+  Absorption -> Contraction
+  ExposeRepresentingMaps _ -> Contraction
