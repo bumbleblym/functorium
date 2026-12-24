@@ -122,10 +122,11 @@ returns the same result with just the diagnostic.
 | `KQuant q` | Check the body at `Type` under the group of binders. Return `Type`. | Def. 5.16, K-All for unbounded universals. Functorium extends this check to existentials. |
 | `KFix fp` | Bind one recursive variable at `Type` and check the body at `Type`. Return `Type`. | Functorium’s rule for μ and ν. The reducer checks positivity separately. |
 
-`subkind` uses `KSub` for two arrows, deriving reflexivity recursively.
-It uses `KRefl` at the leaves. Comparable kinds share a shape. The built-in
-function former has a negative input and positive result. Applying it twice
-implements K-Arrow using the same argument check as other constructors.
+`subkind` accepts a comparison when either rule admits it. Equal kinds
+satisfy `KRefl`. For different arrow kinds, `KSub` can still admit the
+argument. For example, a covariant constructor can fill an invariant
+slot. The function former has a negative input and positive result.
+Applying it twice implements K-Arrow through the ordinary argument check.
 
 ### Signature reduction
 
@@ -479,20 +480,20 @@ A link to a former Monoidal forms entry opens its class slot directly.
 
 ## Duality
 
-[`Dual`](src/Functorium/Dual.hs) names an involution, `dual . dual = id`.
-Choose the coordinate before dualising a value with several axes.
-Maps that preserve the action satisfy `f (dual x) = dual (f x)`.
+[`Dual`](src/Functorium/Dual.hs) records the action of passing to the
+opposite category. The type determines that action. Passing to the
+opposite twice gives `dual . dual = id`. A type may admit several
+involutions. Give each other involution a name that identifies the
+choice it makes. For example, `flipAxis chart axis` selects one of
+several involutions on `Operation`.
 
-Passing to the opposite category reverses arrows. This exchanges the
-polarities and swaps the entries of `VarianceF`. On variances,
-`dual v = after Contravariant v`. Reversing either factor reverses
-the composite. Reversing both restores it. Both `index` and `toVariance`
-respect the exchange.
-Invariant and phantom are fixed. Dualising a kind swaps the actions
-on every arrow and preserves the input and result positions. Applying
-`dual` to both operands preserves `subsumes` and `subkind`.
+Arrow reversal exchanges polarities and swaps the entries of `VarianceF`.
+On variances, `dual v = after Contravariant v`. Reversing either factor
+reverses the composite. Reversing both restores it. Invariant and phantom
+are fixed. Applying `dual` to both operands preserves `subsumes`.
 Quantifiers exchange universal with existential. Fixed points exchange
-least with greatest.
+least with greatest. A kind can describe several argument positions.
+Reversing all of their variances would be a separate choice.
 
 Dualise the coordinate of a paired judgment, as in `Yoneda (dual v)` or
 `TensorUnit (dual t)`. There is no `Dual Rule` instance. The absence of a
@@ -777,6 +778,8 @@ material range independently of alpha to retain contrast.
 [Development reload](dev.mjs) serves loopback only. The exporter checks
 source and output digests before rebuilding. [Nix](flake.nix) filters
 Cabal inputs and caches the exported data separately from the frontend.
+Include Haskell test sources by extension so new modules reach the
+packaged build without making it depend on browser fixtures.
 For local build commands see the [README](README.md).
 
 [Testing](TESTING.md) covers local commands and regression design.

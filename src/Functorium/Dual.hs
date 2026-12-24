@@ -1,7 +1,10 @@
--- | An involution may have fixed points. A choice of axis belongs to
--- the caller when a value has several independent coordinates.
+-- | Duality induced by passing to the opposite category.
 module Functorium.Dual (Dual (..)) where
 
--- | Law: @dual . dual = id@.
+-- | The type determines the action of arrow reversal. Applying it twice
+-- recovers the original value, so @dual . dual = id@.
+--
+-- A type can have several involutions. Give other involutions their own
+-- names, especially when the caller must choose an axis or a convention.
 class Dual a where
   dual :: a -> a

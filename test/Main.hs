@@ -2,7 +2,7 @@
 
 module Main (main) where
 
-import Control.Monad (forM_, unless)
+import Control.Monad (forM_)
 import Data.Aeson (eitherDecode, encode, fromJSON, toJSON, Result (..))
 import Data.Either (isLeft)
 import Data.Function (on)
@@ -21,6 +21,7 @@ import Functorium.Normal
 import Functorium.Operations
 import Functorium.Term hiding (Invariant, Contravariant)
 import qualified Functorium.Term as T
+import Functorium.Universe (universe)
 import qualified Functorium.Edges as E
 import qualified Functorium.Guide as Guide
 import qualified Functorium.Interactions as I
@@ -28,9 +29,7 @@ import qualified Functorium.Constructions as C
 import Data.Functor.Contravariant (Predicate (..))
 import Control.Applicative ((<|>))
 import Data.Void (absurd)
-
-check :: String -> Bool -> IO ()
-check label ok = unless ok (fail label)
+import Laws (check, checkAll, roundTrip)
 
 checkBinders :: IO ()
 checkBinders = forM_ binaryOperations $ \op -> do
@@ -491,7 +490,7 @@ checkStructuralLaws = do
   check "F preserves isomorphisms without distributing over tensors" $
     and [same (fTerm (tensor t a b)) (fTerm (tensor t b a)) &&
          not (same (fTerm (tensor t a b)) (tensor t (fTerm a) (fTerm b))) &&
-         not (same (fTerm (unit t)) (unit t)) | t <- [Product,Sum]]
+         not (same (fTerm (unit t)) (unit t)) | t <- universe]
 
 main :: IO ()
 main = do
@@ -510,8 +509,8 @@ main = do
   check "Aeson byte round trip" (eitherDecode (encode catalogue) == Right catalogue)
   check "Aeson value round trip" (fromJSON (toJSON catalogue) == Success catalogue)
   check "all class and presentation IDs have matching entries" $
-    Map.keys (concepts catalogue) == map Class [minBound .. maxBound] ++ map Form [minBound .. maxBound]
-  check "complete package metadata" (Map.keys (packages catalogue) == [minBound .. maxBound])
+    Map.keys (concepts catalogue) == map Class universe ++ map Form universe
+  check "complete package metadata" (Map.keys (packages catalogue) == universe)
   check "declared parents only" (superclasses catalogue Monad == [Applicative])
   check "multiple parents" (superclasses catalogue Traversable == [Functor, Foldable])
   check "separate Zip declarations" $
@@ -588,10 +587,6 @@ main = do
   check "a counit alone supplies no binary class" $
     let op = at Dual Sum Dual Sum
     in relatedClass op == Nothing && providers (unitTerm op) == [Comonad]
-  let chart = [Operational x y z w | x <- [Product,Sum], y <- [Positive,Negative]
-                                   , z <- [Lax,Oplax], w <- [Product,Sum]]
-  check "categorical round trip" $ all (\op -> toCategorical (toOperational op) == op) binaryOperations
-  check "operational round trip" $ all (\o -> toOperational (toCategorical o) == o) chart
   check "structural class names in categorical order" $
     map className binaryOperations ==
       [ "Apply","Alt","Divise","Decide","SumApply","SumAlt","SumDivise","SumDecide"
@@ -603,7 +598,7 @@ main = do
               (Quant Universal bs (App (Former Fun) [a,b]), Quant Universal cs (App (Former Fun) [c,d])) ->
                 bs == cs && a == d && b == c
               _ -> False
-        | x <- [Product,Sum], y <- [Positive,Negative], w <- [Product,Sum]
+        | x <- universe, y <- universe, w <- universe
         , sig <- [operationTerm,unitTerm]]
   check "unit signatures follow both tensors and the arrow direction" $
     and [renderTerm (snd (splitUniversal (unitTerm op))) == lhs <> " -> " <> rhs
@@ -613,7 +608,8 @@ main = do
               (lhs,rhs) = case direction op of
                 Lax -> (outside,inside)
                 Oplax -> (inside,outside)]
-  let ms = [Nothing,Just True,Just False]
+  let bs = universe :: [Bool]
+      ms = Nothing : map Just bs
   check "Apply and Alt conversions on Maybe" $
     and [C.pairFromAp (C.apFromPair (C.pairFromAp (<*>))) (x,y) == ((,) <$> x <*> y)
       && C.merge (C.tag (<|>)) x y == (x <|> y)
@@ -633,7 +629,7 @@ main = do
       && getPredicate (choose Left p1 p2) b == b
       && getPredicate (C.conquerFromOne (C.oneFromConquer (Predicate (const True)))) b
       && getPredicate (C.branchFromDecide route (p1,C.zeroFromConclude (Predicate . (absurd .)) ())) (Left b) == b
-    | b <- [True,False]]
+    | b <- universe]
   check "injections and projections" $
     C.sumAlt (Left (Just True)) == Just (Left True :: Either Bool Bool)
     && getPredicate (C.sumDivise (Right p1)) ((),True)
@@ -643,7 +639,7 @@ main = do
     [C.copair (C.restrict (either id not)) e == either id not e
       && C.assemble (C.components (\x -> (x,x))) e == (e,e)
       && C.fromElim (C.toElim id) e == e
-    | e <- [Left True,Right False]]
+    | e <- map Left bs ++ map Right bs]
   let oe = Set.fromList (E.edges E.OperationalChart)
       ce = Set.fromList (E.edges E.CategoricalChart)
   check "unordered stable pairs" $ Set.size (Set.fromList (map E.pairId E.pairs)) == 120 &&
@@ -651,7 +647,7 @@ main = do
   check "no loops" $ all (\op -> E.pair op op == Nothing) binaryOperations
   check "edge union and intersection" $
     map Set.size [oe,ce,Set.intersection oe ce,Set.union oe ce] == [32,32,24,40]
-  forM_ [minBound .. maxBound] $ \chartId ->
+  forM_ universe $ \chartId ->
     check ("axis flips generate exactly the edges of " ++ show chartId) $
       let es = E.edges chartId
       in length es == 32 && Set.fromList es ==
@@ -666,15 +662,15 @@ main = do
   let left p = C.projectMap (C.productMap p)
       right p = C.productMap (C.projectMap p)
       unitRight p = C.pointMap (C.discardMap p)
-      bs = [True,False]
-      readers = [id,not,const True,const False]
+      readers = [id,not] ++ map const bs
   check "Reader identities pointwise" $ and
     [ let (l,r) = left (p,q)
       in l x == p x && r x == q x && right (\t -> (p t,q t)) x == (p x,q x)
       && unitRight (const ()) x == () && C.discardMap (C.pointMap () :: Bool -> ()) == ()
     | p <- readers, q <- readers, x <- bs ]
-  check "Maybe retraction and failed section" $
-    all (\p -> right p == p) (Nothing : [Just (x,y) | x <- bs,y <- bs]) &&
+  checkAll "Maybe retraction" (Nothing : [Just (x,y) | x <- bs,y <- bs]) $
+    roundTrip C.projectMap C.productMap
+  check "Maybe failed section and units" $
     left (Nothing,Just True) == (Nothing :: Maybe Bool,Nothing) &&
     unitRight Nothing == Just () && C.discardMap (C.pointMap () :: Maybe ()) == ()
   check "list counterexamples" $

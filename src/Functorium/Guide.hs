@@ -16,6 +16,7 @@ import Functorium.Evidence (Provision (..), WitnessName (..), baseClass, isCanon
 import qualified Functorium.Model as M
 import Functorium.Operations
 import Functorium.Term (Tensor (..))
+import Functorium.Universe (universe)
 
 data Reference
   = Haddock M.ClassId
@@ -275,5 +276,5 @@ guide :: Value
 guide = object
   [ "references" .= Map.fromList [(referenceId r,r) | r <- references]
   , "studies" .= Map.fromList [(className op,study op) | op <- binaryOperations]
-  , "conditions" .= Map.fromList [(show z,conditions z) | z <- [Lax,Oplax]]
+  , "conditions" .= Map.fromList [(show z,conditions z) | z <- universe]
   ]

@@ -23,6 +23,7 @@ import Functorium.Normal.Rule
 import Functorium.Normal.Scope
 import Functorium.Normal.Structure
 import Functorium.Term
+import Functorium.Universe (universe)
 import qualified Functorium.Variance as V
 
 type Step a = (Rule, a)
@@ -149,7 +150,7 @@ contract :: Env ('S n) -> Fin ('S n) -> Normal ('S n) -> [Step (Normal n)]
 contract env i (Normal [Power (Normal []) (AQuant Universal k body)]) =
   under (quantify Universal k) (contract (extend k env) (FS i) body)
 contract env i (Normal [Power (Normal inputs) output]) = do
-  v <- [minBound .. maxBound]
+  v <- universe
   -- CSL Defs. 1, 5 and Fig. 1 (*). Each input is a separate subtree.
   -- A bare x contributes one empty product, even when repeated.
   let (args,others) = collect (representative i v) inputs

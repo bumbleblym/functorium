@@ -13,6 +13,7 @@ import qualified Data.Text as T
 import Functorium.Dual (Dual (..))
 import Functorium.Operations
 import Functorium.Term (Former (Fun), Head (Former), Term (App), fun, splitUniversal)
+import Functorium.Universe (universe)
 
 data Chart = OperationalChart | CategoricalChart deriving (Eq, Ord, Show, Enum, Bounded)
 data Axis = X | Y | Z | W deriving (Eq, Ord, Show, Enum, Bounded)
@@ -50,7 +51,7 @@ flipAxis chart axis op = case chart of
     at i = if axis == i then dual else id
 
 differences :: Chart -> Pair -> [Axis]
-differences chart (Pair a b) = [axis | (axis,True) <- zip [X,Y,Z,W] flags]
+differences chart (Pair a b) = [axis | (axis,True) <- zip universe flags]
   where
     flags = case chart of
       OperationalChart ->
@@ -77,7 +78,7 @@ pairs = [p | a:rest <- tails binaryOperations, b <- rest, Just p <- [pair a b]]
 
 edges :: Chart -> [Pair]
 edges chart =
-  [p | op <- binaryOperations, axis <- [minBound .. maxBound]
+  [p | op <- binaryOperations, axis <- universe
      , Just p@(Pair first _) <- [pair op (flipAxis chart axis op)], first == op]
 
 instance ToJSON Pair where

@@ -4,15 +4,14 @@
 -- Assume the declarations of built-in formers and the actions of binders.
 module Kinds (checkKinds) where
 
-import Control.Monad (forM_, unless)
+import Control.Monad (forM_)
 import Data.List.NonEmpty (NonEmpty (..))
 import Functorium.Dual (dual)
 import Functorium.Term
+import Functorium.Universe (universe)
 import Functorium.Variance (Polarity (..), variances, (\/), (/\), after)
 import qualified Functorium.Variance as V
-
-check :: String -> Bool -> IO ()
-check label ok = unless ok (fail label)
+import Laws (check, checkAll, roundTrip)
 
 -- §4.4, pp. 51–52. List the requirements each declaration can satisfy.
 -- Each row checks both membership and exclusion against the whole lattice.
@@ -31,16 +30,16 @@ checkVariance = do
               [Phantom,Covariant,Contravariant,Invariant],
               [Phantom,Contravariant,Covariant,Invariant],
               [Phantom,Invariant,Invariant,Invariant]]
-      positions = [Positive,Negative]
   check "traversal enumerates the four combinations in polarity order" $
-    [(v,[p | p <- positions, V.index v p]) | v <- variances] ==
-      [(Invariant,[]),(Contravariant,[Negative]),(Covariant,[Positive]),(Phantom,positions)]
-  check "index retrieves either entry of a tabulated function" $
-    and [V.index (V.tabulate f) p == f p | f <- [id,dual], p <- positions]
+    [(v,[p | p <- universe, V.index v p]) | v <- variances] ==
+      [(Invariant,[]),(Contravariant,[Negative]),(Covariant,[Positive]),(Phantom,[Positive,Negative])]
+  checkAll "index then tabulate" variances (roundTrip V.index V.tabulate)
+  check "tabulate then index on every polarity endomorphism" $
+    and [V.index (V.tabulate f) p == f p | f <- [id,dual] ++ map const universe, p <- universe]
   let actions = V.VarianceF id not
   check "application is pointwise in polarity" $
     and [V.index (actions <*> v) p == V.index actions p (V.index v p)
-        | v <- variances, p <- positions]
+        | v <- variances, p <- universe]
   check "Steffen, Table 5.2" $
     [[after f g | g <- columns] | f <- columns] == rows
   forM_ variances $ \f -> do
@@ -71,7 +70,7 @@ unary v = Arrow v Type Type
 -- §4.4, K-Refl and K-Sub. Change one premise at a time. In particular,
 -- a comparison can fail K-Refl and still be admitted by K-Sub.
 checkSubkind :: SubkindRule -> IO ()
-checkSubkind rule = forM_ [Covariant,Contravariant] $ \v -> do
+checkSubkind rule = forM_ (map V.toVariance universe) $ \v -> do
   let here = unary v
       other = unary (dual v)
       weak = unary Invariant
@@ -116,7 +115,7 @@ examples rule = case rule of
   DistinctBinders ->
     Example ([bindA],a,Type) ([bindA,bindA],a,DuplicateBinder x) :|
       [Example ([],Quant q [bindA] a,Type) ([],Quant q [bindA,bindA] a,DuplicateBinder x)
-      | q <- [Universal,Existential]]
+      | q <- universe]
   KTVar ->
     Example ([bindF],f,co) ([],f,UnboundName y) :|
       [Example ([bindF,bindA],apply a,Type) ([bindF],apply a,UnboundName x)] ++
@@ -131,7 +130,7 @@ examples rule = case rule of
     in Example ([],fun one one,Type) ([],more,TooManyArguments more) :|
        [Example ([],fun one one,Type) ([],fun one partial,KindMismatch partial Type co)
        ,higher [] Covariant partial] ++
-       [higher [Binder x (unary v)] v a | v <- [Covariant,Contravariant]]
+       [higher [Binder x (unary v)] v a | v <- map V.toVariance universe]
   KQuant q ->
     body (Quant q [bindA]) :|
       [Example ([bindF],Quant q [bindA] (apply a),Type)
@@ -148,8 +147,8 @@ examples rule = case rule of
     bindF = Binder y co
     one = unit Product
     partial = App (Former Fun) [one]
-    closures = [Quant q [bindA] | q <- [Universal,Existential]] ++
-               [Fix fp x | fp <- [Least,Greatest]]
+    closures = [Quant q [bindA] | q <- universe] ++
+               [Fix fp x | fp <- universe]
     -- Shadow the outer constructor, then use it again outside the body.
     body close =
       let outer t = fun (close t) (App (Var x) [one])
@@ -168,10 +167,10 @@ checkRule rule = forM_ (examples rule) $ \(Example (bs,t,k) (cs,u,err)) -> do
 checkKinds :: IO ()
 checkKinds = do
   checkVariance
-  mapM_ checkSubkind [minBound .. maxBound]
+  mapM_ checkSubkind universe
   checkOrder
   let co = unary Covariant
-  forM_ [Product,Sum] $ \t -> do
+  forM_ universe $ \t -> do
     check "units have kind Type" $ formerKind (Unit t) == Type
     check "tensors are covariant in both arguments" $
       formerKind (Tensor t) == Arrow Covariant Type co
@@ -179,5 +178,5 @@ checkKinds = do
     kindOf [] (App (Former Fun) []) == Right (Arrow Contravariant Type co) &&
     kindOf [] (App (Former Fun) [unit Product]) == Right co
   mapM_ checkRule [DistinctBinders,KTVar,KArrowEA]
-  mapM_ (checkRule . KQuant) [minBound .. maxBound]
-  mapM_ (checkRule . KFix) [minBound .. maxBound]
+  mapM_ (checkRule . KQuant) universe
+  mapM_ (checkRule . KFix) universe

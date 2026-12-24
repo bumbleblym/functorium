@@ -17,6 +17,7 @@ import qualified Data.Map.Strict as Map
 import Data.Text (Text)
 import qualified Data.Text as T
 import Functorium.Dual (Dual (..))
+import Functorium.Universe (universe)
 import Functorium.Variance
 
 -- | A nonempty name. Its spelling does not determine its arity.
@@ -36,11 +37,6 @@ nameText (Name t) = t
 data Kind = Type | Arrow Variance Kind Kind deriving (Eq, Ord, Show)
 data Binder = Binder Name Kind deriving (Eq, Ord, Show)
 
--- Reverse the mapping actions throughout a kind, keeping its shape.
-instance Dual Kind where
-  dual Type = Type
-  dual (Arrow v a b) = Arrow (dual v) (dual a) (dual b)
-
 -- | Steffen, Polarized Higher-Order Subtyping, §4.4, p. 52.
 data SubkindRule = KRefl | KSub deriving (Eq, Ord, Show, Enum, Bounded)
 
@@ -52,10 +48,9 @@ subkindBy KSub (Arrow v a b) (Arrow w c d) =
   subkind c a && subkind b d && subsumes v w
 subkindBy KSub _ _ = False
 
--- | Reflexivity at an arrow follows recursively from K-Sub.
+-- | Either rule suffices. K-Refl also handles identical arrow kinds.
 subkind :: Kind -> Kind -> Bool
-subkind a@Arrow{} b@Arrow{} = subkindBy KSub a b
-subkind a b = subkindBy KRefl a b
+subkind a b = any (\rule -> subkindBy rule a b) universe
 
 data Tensor = Product | Sum deriving (Eq, Ord, Show, Enum, Bounded)
 

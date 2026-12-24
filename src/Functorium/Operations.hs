@@ -18,6 +18,7 @@ import Data.Text (Text)
 import qualified Data.Text as T
 import Functorium.Dual (Dual (..))
 import Functorium.Term
+import Functorium.Universe (universe)
 import Functorium.Variance
 
 data Orientation = Id | Dual deriving (Eq, Ord, Show, Enum, Bounded)
@@ -83,7 +84,7 @@ operationName = lowerHead . className
 -- | Codomain rows, domain columns. Neither order nor labels identify a point.
 binaryOperations :: [Operation]
 binaryOperations = [Operation c d | d <- sides, c <- sides]
-  where sides = [Side o t | o <- [minBound .. maxBound], t <- [minBound .. maxBound]]
+  where sides = Side <$> universe <*> universe
 
 polarity :: Operation -> Polarity
 polarity (Operation (Side c _) (Side d _))

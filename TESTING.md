@@ -21,13 +21,29 @@ applies to a particular input and what result it permits.
 Tests exercise the implementation. They provide no formal proof and do
 not establish the stated assumptions.
 
+### Involutions and isomorphisms
+
+Use [`universe`](src/Functorium/Universe.hs) for a bounded enumeration.
+Build composite domains from their coordinates, as in `variances`.
+Keep independently specified expectations explicit, including reference
+tables, fixed points and pairs.
+
+The [law helpers](test/Laws.hs) take functions directly. Choose the
+check that matches the claim.
+
+| Claim | Check |
+| --- | --- |
+| A composite returns its input | `roundTrip f g` checks `g . f` on the source. The other composite is a separate claim. |
+| Two maps are inverses | `checkIsomorphism` checks both composites over independently supplied domains. |
+| A map is its own inverse | `involutive f` checks `f . f`. Use `checkOrbits` to check the intended pairs and fixed points too. |
+| A map transports an action | `equivariant s t f` checks `f . s = t . f`. Use `id` as the target action for an invariant observation. |
+
 ### Dual pairs
 
-For each finite [involution](ARCHITECTURE.md#duality), enumerate its
-domain and check both `dual (dual x) == x` and the intended pairs and
-fixed points. Test equivariance of each map between them at every input.
-For a chart change, translate the axis action too. Check each cube flip
-against the independently computed coordinate differences.
+Use [`dual`](ARCHITECTURE.md#duality) for the action of the opposite
+category. Check its orbits and the equivariance of maps between dualities.
+For a cube flip, pass `flipAxis chart axis` to `involutive`. Check its
+coordinate differences independently and transport the flip across charts.
 
 When a judgment is indexed by a two-sided type, dualise **both** examples
 and run all four cases. Within each side, vary one premise. Across sides,
@@ -87,10 +103,10 @@ even inside an application. A bound argument of the wrong kind fails
 Check the complete variance order and Steffen’s multiplication table
 against independent rows. Use all triples to test associativity and the
 defining bounds of join and meet. Test the opposite category by reversing
-one factor at a time. Check [duality](test/Duality.hs) on every variance
-pair and every pair of kinds through arrow depth two. That bound exercises
-nested inputs and results together. Compare each judgment before and
-after dualising both operands.
+one factor at a time. Check [duality](test/Duality.hs) of `subsumes`
+on every variance pair. For `subkind`, put every pair in both the
+input and the result of a higher-order kind. Only the input reverses
+the comparison.
 
 Run these checks alone with
 `ghc -isrc -itest -e 'Kinds.checkKinds >> Duality.checkDuality' test/Kinds.hs test/Duality.hs`.

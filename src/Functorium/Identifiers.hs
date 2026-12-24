@@ -13,6 +13,7 @@ import Data.List (find)
 import Data.Text (Text)
 import qualified Data.Text as T
 import GHC.Generics (Generic)
+import Functorium.Universe (universe)
 
 -- | Names of Haskell classes, distinct from mathematical presentations.
 data ClassId
@@ -55,7 +56,7 @@ conceptName (Form UnitAndJoin) = "Unit & join"
 conceptName (Form f) = T.pack (show f)
 
 parseName :: (Bounded a, Enum a) => (a -> Text) -> Text -> Parser a
-parseName label key = case find ((== key) . label) [minBound .. maxBound] of
+parseName label key = case find ((== key) . label) universe of
   Just value -> pure value
   Nothing -> fail ("Unknown ID: " ++ T.unpack key)
 

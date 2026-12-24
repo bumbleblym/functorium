@@ -11,6 +11,7 @@ module Functorium.Variance
 import Prelude hiding (Applicative (..))
 import Control.Applicative (Applicative (..))
 import Functorium.Dual (Dual (..))
+import Functorium.Universe (universe)
 
 data Polarity = Positive | Negative deriving (Eq, Ord, Show, Enum, Bounded)
 
@@ -50,7 +51,7 @@ toVariance :: Polarity -> Variance
 toVariance p = tabulate (== p)
 
 variances :: [Variance]
-variances = sequenceA (pure [False, True])
+variances = sequenceA (pure universe)
 
 -- | Steffen §4.4 puts stronger guarantees lower. Join keeps only shared
 -- actions, while meet supplies every action available on either side.

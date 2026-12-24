@@ -11,6 +11,7 @@ module Functorium.Normal.Rule
   ( Rule (..), rules ) where
 
 import Functorium.Term (FixedPoint, Tensor (..))
+import Functorium.Universe (universe)
 import Functorium.Variance (Polarity)
 
 -- | Only the index of a paired judgment has a dual. A rule need not
@@ -56,4 +57,4 @@ rules = both Yoneda
         , Distributivity, SplitSumDomain ]
      ++ both VacuousFixedPoint
      ++ [SplitProductResult, TerminalResult, Absorption] ++ both ExposeRepresentingMaps
-  where both r = map r [minBound .. maxBound]
+  where both r = map r universe

@@ -64,6 +64,7 @@ import Data.These (These (..))
 import Data.Void (Void, absurd)
 import qualified Functorium.Constructions as C
 import Functorium.Evidence (provisions)
+import Functorium.Universe (universe)
 import Prelude hiding (Functor)
 
 -- Negative controls for a chosen value and a polymorphic helper hiding it.
@@ -156,7 +157,7 @@ $(checkProvisions)
 main :: IO ()
 main = do
   -- With f = (->) Bool and identity inputs, the outputs reveal both positions.
-  mapM_ checkPosition [False, True]
+  mapM_ checkPosition universe
   putStrLn ("Checked " ++ show (length provisions) ++ " class witnesses")
   where
     checkPosition i

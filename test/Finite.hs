@@ -9,6 +9,7 @@ import qualified Data.Set as Set
 import Functorium.Dual (dual)
 import Functorium.Normal
 import Functorium.Term
+import Functorium.Universe (universe)
 import qualified Functorium.Variance as V
 
 -- Type parameters vary over small sets. The constructor parameter is
@@ -273,7 +274,7 @@ checkReductions terms = do
         ]
   checkExchange
   checkEmptiness a b
-  forM_ [minBound .. maxBound] $ \polarity ->
+  forM_ universe $ \polarity ->
     forM_ (actions polarity) $ \(label,action) -> do
       forM_ [0,1] $ \i -> forM_ [0,1] $ \j ->
         forM_ (probes polarity) (verify [(i,j,label,action)] . at polarity)
@@ -305,7 +306,7 @@ checkReductions terms = do
   forM_ [q x, q (fun x x), churchBool, q (fun a (fun x x)), q (tensor Product x (fun x x)),
          q (tensor Sum x (unit Sum)), at V.Positive (fun (fun x (fun a x)) (f x))] (verify [m])
   -- A constant fixed point has the size of its body for both binders.
-  forM_ [Least,Greatest] $ \fp -> verify [m] (Fix fp (singletonName 'x') a)
+  forM_ universe $ \fp -> verify [m] (Fix fp (singletonName 'x') a)
   -- Contract before or after distribution. Equal summands count twice.
   let factored = tensor Product a (tensor Sum a a)
       expanded = tensor Sum (tensor Product a a) (tensor Product a a)

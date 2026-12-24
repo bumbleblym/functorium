@@ -13,6 +13,7 @@ import qualified Data.Set as Set
 import Functorium.Dual (dual)
 import Functorium.Normal
 import Functorium.Term
+import Functorium.Universe (universe)
 import qualified Functorium.Variance as V
 
 -- Each constructor must provide both kinds of example.
@@ -357,7 +358,7 @@ checkEncodings = do
   unless (factorise (hideX a) == factorise a && factorise (hideX body) /= factorise body &&
           matches (witnesses 'r' "x" a) (hideX a)) $
     fail "Only unused local witnesses may disappear"
-  forM_ [minBound .. maxBound] $ \fp -> do
+  forM_ universe $ \fp -> do
     let source = fixX fp family
     check source (expected fp family)
     check (bind "a" source) (bind "a" (expected fp family))
@@ -389,7 +390,7 @@ checkComposition = do
       hom V.Positive = fun a x
       hom V.Negative = fun x a
   forM_ V.variances $ \f -> forM_ V.variances $ \g ->
-    forM_ [V.Positive,V.Negative] $ \v -> do
+    forM_ universe $ \v -> do
       let close = Quant Universal [unary 'f' f,unary 'g' g]
           source = close (bind "x" (fun (hom v) (body x)))
           actual = targets (Yoneda v) source
@@ -414,14 +415,14 @@ checkNested = do
         let nested = close . tensor Sum y
         unless (Set.null (oneStep (factorise (close y)))) $
           fail ("Unexpected contraction of " ++ show (renderTerm (close y)))
-        forM_ [minBound .. maxBound] $ \v -> do
+        forM_ universe $ \v -> do
           let target = Set.singleton (factorise (nested (use v a)))
           unless (step v (represented v (nested (use v x))) == target &&
                   step v (nested (represented v (use v x))) == target &&
                   Set.null (step v (represented v (nested (use (dual v) x))))) $
             fail ("Incorrect " ++ show v ++ " reduction under " ++ show (renderTerm (close y)))
   check (Quant Existential [Binder (singletonName 'y') Type])
-  forM_ [minBound .. maxBound] $ \fp -> do
+  forM_ universe $ \fp -> do
     let fixY = Fix fp (singletonName 'y')
     check fixY
     -- Fig. 4c, row 1. Recheck vacuity when substitution or an inner
@@ -441,7 +442,7 @@ checkNested = do
     -- A phantom outer argument supplies either action on x. The
     -- recursive variable y still needs its own positive path.
     let f body = App (Var (singletonName 'f')) [fixY body]
-    forM_ [minBound .. maxBound] $ \v -> do
+    forM_ universe $ \v -> do
       unless (Set.null (step v (represented v (fixY (fun y (use v x)))))) $
         fail ("Assumed covariance through a negative recursive body at " ++ show fp)
       let underF t = at Phantom (represented v (f (fun t x)))
@@ -504,7 +505,7 @@ checkScopes = do
     fail "A replacement from the outer scope must cross a binder without capture"
   -- Under a fixed point and an existential the outer slot is two steps
   -- past the witness. A replacement must cross both untouched.
-  forM_ [minBound .. maxBound] $ \fp -> do
+  forM_ universe $ \fp -> do
     let nestedPair t = atom (AFix fp (atom (AQuant Existential Type
                          (atom (ASum [ref FZ,ref (FS FZ),t])))))
         sourcePair = nestedPair (ref (FS (FS FZ))) :: Normal ('S 'Z)
