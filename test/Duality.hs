@@ -35,15 +35,15 @@ checkDuality = do
   involution universe [(Lax,Oplax)]
   involution universe [(Covariant,Contravariant)]
   involution universe [(T.Covariant,T.Contravariant),(T.Invariant,T.Invariant),(T.Phantom,T.Phantom)]
-  involution rules ([(SplitCases,SplitCases),(FoldPolynomial,FoldPolynomial)] ++
-                    [(r Covariant,r Contravariant) | r <- [Yoneda,Empty,Expose]])
+  involution rules ([(LeastFixedPoint,LeastFixedPoint),(SplitSumDomain,SplitSumDomain)] ++
+                    [(r Covariant,r Contravariant) | r <- [Yoneda,EmptyFamily,ExposeRepresentingMaps]])
   equivariant "toVariance" toVariance
   equivariant "toOrientation" toOrientation
   equivariant "toDirection" toDirection
   equivariant "representingTensor" representingTensor
   equivariant "Yoneda" Yoneda
-  equivariant "Empty" Empty
-  equivariant "Expose" Expose
+  equivariant "EmptyFamily" EmptyFamily
+  equivariant "ExposeRepresentingMaps" ExposeRepresentingMaps
 
   forM_ binaryOperations $ \op -> do
     let operational = flipAxis OperationalChart

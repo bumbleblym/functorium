@@ -2,9 +2,12 @@
 
 -- | Deterministic structural laws. Build the same representation on entry
 -- and after substitution, without committing to a case split or a binder.
+-- Figure numbers refer to Pistone & Tranchini, /The Yoneda Reduction of
+-- Polymorphic Types/ (<https://arxiv.org/pdf/1907.03481#page=6 extended version>).
+-- Axiom numbers refer to Bruce, Di Cosmo & Longo, Theorem 2.6.
 module Functorium.Normal.Structure
   ( Normal (..), Power (..), Atom (..), Closed, factorise
-  , one, atom, local, productOf, combine, arrow, function, quantify
+  , one, atom, local, quantify, arrow, productOf, combine, arrowByCases
   , rename, weaken, strengthenAt, substitute
   ) where
 
@@ -46,13 +49,50 @@ open :: Binders n m -> Power m -> Open n
 open ks (Power (Normal []) (AQuant Universal k (Normal [p]))) = open (Push k ks) p
 open ks p = Open ks p
 
+-- Fig. 4a and §4.1, Lemma 4.1 (exchange and vacuity), Fig. 4b (products).
+-- Close exactly one binder. Drop it independently in each factor when
+-- strengthening succeeds. Otherwise canonicalise all adjacent binders.
+quantify :: Kind -> Normal ('S n) -> Normal n
+quantify k (Normal ps) = products (map (bind k) ps)
+
+bind :: Kind -> Power ('S n) -> Normal n
+bind k p = case strengthenAt FZ (Normal [p]) of
+  Just smaller -> smaller
+  Nothing -> case open (Push k Here) p of
+    Open ks body -> universal ks body
+
+universal :: Binders n m -> Power m -> Normal n
+universal ks p = close target least
+  where
+    target = sorted ks
+    -- Sorting preserves the kind multiset, hence at least one alignment.
+    least = minimum [rename f (Normal [p]) | f <- align ks target]
+    close :: Binders a b -> Normal b -> Normal a
+    close Here t = t
+    close (Push k more) t = close more (atom (AQuant Universal k t))
+
+-- Fig. 4a (argument exchange and quantifier movement), Fig. 4b (currying).
+-- Inputs come from outside the result binder, so weaken before crossing.
+addInputs :: Normal n -> Power n -> Normal n
+addInputs u (Power (Normal []) (AQuant Universal k (Normal [p]))) =
+  quantify k (addInputs (weaken u) p)
+addInputs (Normal xs) (Power (Normal ys) a) = Normal [Power (productOf (xs ++ ys)) a]
+
+-- Fig. 4b and axioms 4, 6–7 (product results and terminal object).
+-- Retain the whole representing object until a case split is chosen.
+arrow :: Normal n -> Normal n -> Normal n
+arrow (Normal []) y = y
+arrow x (Normal ys) = products (map (addInputs x) ys)
+
+-- Fig. 4b. Product exchange and associativity permit a sorted list of factors.
 productOf :: [Power n] -> Normal n
 productOf = Normal . sort . absorb
 
 products :: [Normal n] -> Normal n
 products ns = productOf [p | Normal ps <- ns, p <- ps]
 
--- A function into Void, if it exists, is unique. Keep all other multiplicities.
+-- Derived from Fig. 4b. A map into Void makes the corresponding domain
+-- initial, so any map out of it is unique. Keep all other multiplicities.
 absorb :: [Power n] -> [Power n]
 absorb ps = filter (needed negatives) (nub negatives ++ others)
   where
@@ -80,54 +120,25 @@ sumOf :: [Normal n] -> Normal n
 sumOf [x] = x
 sumOf xs = atom (ASum (sort xs))
 
--- | Flatten a family under its tensor. An empty family gives that tensor's unit.
+-- | Fig. 4b. Flatten a family under its tensor, including its unit.
 combine :: Tensor -> [Normal n] -> Normal n
 combine Product = products
 combine Sum = sumOf . concatMap summands
 
--- Split an input into cases even when a sum is one argument among many.
+-- Fig. 4b. Distribute products over sums only while splitting a domain.
 cases :: Normal n -> [[Power n]]
 cases (Normal ps) = concat <$> traverse split ps
   where
     split (Power (Normal []) (ASum xs)) = concatMap cases xs
     split p = [[p]]
 
--- Close exactly one binder. Drop it independently in each factor when
--- strengthening succeeds. Otherwise canonicalise all adjacent binders.
-quantify :: Kind -> Normal ('S n) -> Normal n
-quantify k (Normal ps) = products (map (bind k) ps)
+-- Fig. 4b. A map out of a sum gives a product of maps. Void gives ().
+arrowByCases :: Normal n -> Normal n -> Normal n
+arrowByCases (Normal []) y = y
+arrowByCases x (Normal ys) = products [addInputs (Normal xs) y | y <- ys, xs <- cases x]
 
-bind :: Kind -> Power ('S n) -> Normal n
-bind k p = case strengthenAt FZ (Normal [p]) of
-  Just smaller -> smaller
-  Nothing -> case open (Push k Here) p of
-    Open ks body -> universal ks body
-
-universal :: Binders n m -> Power m -> Normal n
-universal ks p = close target least
-  where
-    target = sorted ks
-    -- Sorting preserves the kind multiset, hence at least one alignment.
-    least = minimum [rename f (Normal [p]) | f <- align ks target]
-    close :: Binders a b -> Normal b -> Normal a
-    close Here t = t
-    close (Push k more) t = close more (atom (AQuant Universal k t))
-
--- Inputs come from outside the result binder, so weaken before crossing.
-addInputs :: Normal n -> Power n -> Normal n
-addInputs u (Power (Normal []) (AQuant Universal k (Normal [p]))) =
-  quantify k (addInputs (weaken u) p)
-addInputs (Normal xs) (Power (Normal ys) a) = Normal [Power (productOf (xs ++ ys)) a]
-
--- Retain the whole representing object until a case split is chosen.
-arrow :: Normal n -> Normal n -> Normal n
-arrow (Normal []) y = y
-arrow x (Normal ys) = products (map (addInputs x) ys)
-
-function :: Normal n -> Normal n -> Normal n
-function (Normal []) y = y
-function x (Normal ys) = products [addInputs (Normal xs) y | y <- ys, xs <- cases x]
-
+-- De Bruijn §6 (substitution). The finite slots and the restriction on
+-- applied heads are specific to this representation.
 -- An applied head must stay a slot. A bare variable can also be replaced
 -- by a whole term. Lifting either action protects the nearest binder.
 data Action f n m = Action
@@ -177,7 +188,8 @@ substitute i x = walk (Action (remove i) (Just . maybe x local . remove i))
 factorise :: Term -> Closed
 factorise = normaliseIn (const Nothing)
 
--- Resolve bound names before sorting factors so renaming cannot affect order.
+-- De Bruijn §§4–5. Resolve bound names before sorting factors. Here the
+-- nearest slot is zero and free heads keep their names.
 normaliseIn :: (Name -> Maybe (Fin n)) -> Term -> Normal n
 normaliseIn env (Quant Universal [] body) = normaliseIn env body
 normaliseIn env (Quant Universal (Binder n k:bs) body) =

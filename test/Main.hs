@@ -151,6 +151,7 @@ checkQuantifiers = do
   check "a quantified body must have kind Type" $
     let bare = App (var 'f') []
     in kindOf [] (q [f] bare) == Left (KindMismatch bare Type (unary T.Covariant))
+  -- De Bruijn §§4–5. Bound references use positions, free names survive.
   check "alpha-conversion covers applied heads and references to outer binders" $
     same (q [f] (q [a] (fTerm aTerm))) (q [g] (q [b] (App (var 'g') [bTerm]))) &&
     same (q [a] (q [a] aTerm)) (q [a] (q [b] bTerm))
@@ -159,6 +160,7 @@ checkQuantifiers = do
     not (same (q [a] bTerm) (q [a] (App (var 'c') []))) &&
     not (same (q [a] bTerm) (q [b] bTerm)) &&
     not (same (q [a] (fun aTerm (q [a] aTerm))) (q [a] (fun aTerm (q [b] aTerm))))
+  -- Pistone & Tranchini, Fig. 4a and §4.1, Lemma 4.1.
   check "universal binders exchange without identifying distinct variables" $
     let arrow = fun aTerm bTerm
     in same (q [a,b] arrow) (q [b,a] arrow) &&
@@ -244,6 +246,7 @@ checkYoneda = do
       same = matches
       represented t = allX (fun (fun t x) fx)
       corepresented t = allX (fun (fun x t) fx)
+  -- Pistone & Tranchini, extended §2, Eqs. (1)–(2) and Fig. 3.
   check "Yoneda and its dual use the declared variance, including outer scopes" $
     same (co (represented aTerm)) (co (fTerm aTerm)) &&
     same (contra (corepresented aTerm)) (contra (fTerm aTerm)) &&
@@ -287,6 +290,7 @@ checkYoneda = do
     same (co (both (binary (fun aTerm bTerm) aTerm bTerm))) (co (cell pair)) &&
     same (co (both (allX (fun (fun aTerm (fun bTerm x)) (binary aTerm bTerm x)))))
          (co (cell pair))
+  -- ExposeRepresentingMaps combines the two equations in opposite directions.
   check "a shared parameter separates into independent inputs according to variance" $
     same (co choiceAtX) (co (cell choice)) &&
     same (contra choiceAtX) (contra (cell pair)) &&
@@ -337,24 +341,24 @@ checkReductionOrders = do
   -- Pistone & Tranchini, extended version §5.2, pp. 13–14.
   -- Eliminating X needs the initial algebra of X ↦ X × Y. Eliminating
   -- Y first instead uses Y -> (X -> X), leaving X in mixed positions.
-  let foldY = q "x" (fun (fun x (fun y x)) x)
-      afterX = q "y" (context (fun y foldY))
+  let leastFixedPointY = q "x" (fun (fun x (fun y x)) x)
+      afterX = q "y" (context (fun y leastFixedPointY))
       afterY = firstY x
   check "the two incompatible reductions in section 5.2" $
-    step FoldPolynomial (fork x) afterX && step (Yoneda Contravariant) (fork x) afterY &&
+    step LeastFixedPoint (fork x) afterX && step (Yoneda Contravariant) (fork x) afterY &&
     Set.size (normalise (fork x)) == 2 &&
     normalise (fork x) == forms [afterX, afterY] &&
     all (matches (fork x)) [afterX, afterY] && not (matches afterX afterY)
-  -- The separately numbered Example 5.2 (Figs. 7b and 8) eliminates
-  -- X, Z, Y. Its intermediate carrier is the fold of X ↦ X + Y.
+  -- §5.1, Example 5.2 (Figs. 7b and 8) eliminates X, Z, Y.
+  -- The intermediate carrier is the least fixed point of X ↦ X + Y.
   let z = v 'z'
       e2 = q "xy" (fun (fun x x) (fun (q "z" (fun x z)) (fun (fun y x) y)))
       carrier t = q "x" (fun (fun x x) (fun (fun t x) x))
       at t u = fun (fun (carrier t) u) t
       zero = unit Sum
       path = [q "y" (fun (q "z" (fun (carrier y) z)) y), q "y" (at y zero), at zero zero]
-  check "Example 5.2 reaches the fold through X, Z, Y and keeps the other branch" $
-    and (zipWith3 step [FoldPolynomial,Empty Covariant,Empty Covariant] (e2:path) path) &&
+  check "Example 5.2 reaches the least fixed point through X, Z, Y and keeps the other branch" $
+    and (zipWith3 step [LeastFixedPoint,EmptyFamily Covariant,EmptyFamily Covariant] (e2:path) path) &&
     all (matches e2) (zero:path) &&
     normalise e2 == forms [zero, at zero zero]
   check "overlap with both branches does not imply overlap between them" $
@@ -370,6 +374,7 @@ checkReductionOrders = do
     Set.size (normalise (nested original original)) == 4 &&
     normalise (nested original original) == forms alternatives
 
+-- Fig. 4b. A universal distributes over a product, including the empty product.
 checkUniversalProducts :: IO ()
 checkUniversalProducts = do
   let a = Binder (singletonName 'a') Type
@@ -400,6 +405,7 @@ checkUniversalProducts = do
     not (same (q (choice (fTerm aTerm) bTerm)) (choice (q (fTerm aTerm)) (q bTerm))) &&
     not (same (q (fTerm (pair aTerm bTerm))) (pair (q (fTerm aTerm)) (q (fTerm bTerm)))) &&
     not (same (q (fTerm aTerm)) (fTerm (q aTerm)))
+  -- Absorption is derived using the empty domain of Fig. 4b.
   check "absurdity matches quantified inputs after removing unused binders" $
     let negative = fun (fTerm aTerm) (unit Sum)
         result = fun (fTerm aTerm) bTerm
@@ -464,8 +470,10 @@ checkApplications = do
     factorise (App (Former Fun) [aTerm]) == key (Former Fun) [aTerm] &&
     factorise (App (Former (Unit Sum)) [aTerm]) == key (Former (Unit Sum)) [aTerm]
 
-checkNormal :: IO ()
-checkNormal = do
+-- Pistone & Tranchini, Fig. 4a–b. The numbered axioms below are from
+-- Bruce, Di Cosmo & Longo, Theorem 2.6.
+checkStructuralLaws :: IO ()
+checkStructuralLaws = do
   let a = aTerm
       b = bTerm
       one = unit Product
@@ -486,14 +494,22 @@ checkNormal = do
     factorise (pair b (pair a a)) == Normal [Power (Normal []) (AApp (var v) []) | v <- ['a','a','b']] &&
     factorise (choice b (choice a a)) == Normal [Power (Normal []) (ASum (map factorise [a,a,b]))] &&
     and [same (pair x one) x && same (choice x zero) x && same (pair x zero) zero | x <- terms]
+  -- Fig. 4b and axioms 5–7. The initial domain requires a branch.
   check "terminal and initial arrows" $
     and [same (fun one x) x && same (fun x one) one && matches (fun zero x) one | x <- terms]
+  -- Fig. 4a–b and axiom 3.
   triples "currying and argument permutation" $ \x y z ->
     same (fun (pair x y) z) (fun y (fun x z))
+  check "currying flattens arguments, never the input of a function argument" $
+    same (fun (pair a b) a) (fun a (fun b a)) &&
+    not (same (fun (fun a b) a) (fun a (fun b a)))
+  -- Axiom 4 splits product results.
   triples "product results split even when one component is Void" $ \x y z ->
     same (fun x (pair y z)) (pair (fun x y) (fun x z))
-  triples "sum inputs split into cases" $ \x y z ->
-    matches (fun (choice x y) z) (pair (fun x z) (fun y z))
+  check "only product results split into a product of arrows" $
+    same (fun a (pair a b)) (pair (fun a a) (fun a b)) &&
+    not (same (fun a (choice a b)) (pair (fun a a) (fun a b)))
+  -- Absorption follows from uniqueness of maps from the initial object.
   check "a function into Void only determines factors with the required input" $
     same (pair (fun a zero) (fun (pair a b) b)) (fun a zero) &&
     not (same (pair (fun a zero) (fun b a)) (fun a zero))
@@ -501,12 +517,9 @@ checkNormal = do
     same (pair (fun a zero) (fun a zero)) (fun a zero) &&
     not (same (pair (fun a b) (fun a b)) (fun a b)) &&
     not (same (choice (fun a zero) (fun a zero)) (fun a zero))
-  check "currying flattens arguments, never the input of a function argument" $
-    same (fun (pair a b) a) (fun a (fun b a)) &&
-    not (same (fun (fun a b) a) (fun a (fun b a)))
-  check "only product results split into a product of arrows" $
-    same (fun a (pair a b)) (pair (fun a a) (fun a b)) &&
-    not (same (fun a (choice a b)) (pair (fun a a) (fun a b)))
+  -- Fig. 4b splits sums in the domain.
+  triples "sum inputs split into cases" $ \x y z ->
+    matches (fun (choice x y) z) (pair (fun x z) (fun y z))
   check "a choice of functions is different from a function returning a choice" $
     not (same (choice (fun a a) (fun a b)) (fun a (choice a b)))
   check "F preserves isomorphisms without distributing over tensors" $
@@ -521,14 +534,14 @@ main = do
   checkSubkind
   checkBinders
   checkKindOf
-  checkQuantifiers
   Reduction.checkSteps
   checkYoneda
-  checkReductionOrders
+  checkQuantifiers
   checkUniversalProducts
+  checkStructuralLaws
   checkApplications
+  checkReductionOrders
   checkNormalSoundness
-  checkNormal
   check "Aeson byte round trip" (eitherDecode (encode catalogue) == Right catalogue)
   check "Aeson value round trip" (fromJSON (toJSON catalogue) == Success catalogue)
   check "all class and presentation IDs have matching entries" $

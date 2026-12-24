@@ -155,6 +155,8 @@ checkReductions terms = do
       hom V.Contravariant t = fun x t
       actions V.Covariant = covariant
       actions V.Contravariant = [("Op Bool",\t -> Arr t (K 2))]
+      -- Pistone & Tranchini, §2, Eqs. (1)–(2) and Fig. 3 at zero, one
+      -- and two inputs. An arrow domain reverses the required action.
       probes variance =
         [ f x
         , fun (hom variance a) (f x)
@@ -181,7 +183,7 @@ checkReductions terms = do
       split = q (fun (fun factored x) x)
   unless (Set.size (normalise split) == 2) (fail "Expected both factored and expanded forms")
   verify [m] split
-  -- Exposing independent inputs by co-Yoneda introduces two type parameters.
+  -- ExposeRepresentingMaps uses Eqs. (1) and (2) in opposite directions.
   let combine = fun (f x) (fun (f x) (f x))
   verify [(1,2,"Identity",id)] (at V.Covariant combine)
   verify [(1,2,"Op Void",\t -> Arr t (K 0))] (at V.Contravariant combine)
@@ -190,6 +192,7 @@ checkReductions terms = do
       both = Quant Universal [Binder (singletonName c) Type | c <- "xy"]
       fork u = both (fun (fun u (fun y x)) (fun (fun (fun y x) (unit Sum)) b))
   forM_ [x,a] (verify [m] . fork)
+  -- §5.1, Example 5.2 (Figs. 7b and 8).
   let z = v 'z'
       allZ = Quant Universal [Binder (singletonName 'z') Type]
   verify [m] (both (fun (fun x x) (fun (allZ (fun x z)) (fun (fun y x) y))))

@@ -29,11 +29,7 @@ at v = Quant Universal [Binder (singletonName 'f') (Arrow v Type Type)]
 
 examples :: Rule -> Examples
 examples rule = case rule of
-  SplitCases -> Examples
-    ((fun (choice a b) c, pair (fun a c) (fun b c)) :|
-      [(fun zero a, one), (fun (pair a (choice b c)) x,
-        pair (fun (pair a b) x) (fun (pair a c) x))])
-    (fun a (choice b c) :| [fun (pair a b) c, fun (f (choice a b)) c])
+  -- Pistone & Tranchini, extended §2, Eqs. (1)–(2) and Fig. 3.
   Yoneda v ->
     let here = mapped v
         source = represented v a
@@ -43,24 +39,34 @@ examples rule = case rule of
         [(here (many t), here (f (joinAt v a t))) | t <- [a,b]])
       (mapped (dual v) source :| [invariant source, source,
         here (mixed v), here (represented v (hom (dual v) a))])
-  Empty v ->
+  -- Eq. (3) and Fig. 13a. The field restriction belongs to this recogniser.
+  LeastFixedPoint -> Examples
+    ((co (algebraInput x), co (f (churchEncoding x))) :|
+      [(co (algebraInput (pair a x)), co (f (churchEncoding (pair a x))))])
+    (contra (algebraInput x) :|
+      [co (algebraInput a), co (algebraInput (pair x fx)),
+       co (algebraInput (pair x (fun x a))), churchEncoding x])
+  -- Fig. 3 at zero inputs, using the tensor units of Fig. 4b.
+  EmptyFamily v ->
     let here = mapped v
         source = allX fx
         target = f (unit (tensorAt v))
     in Examples
       ((here source, here target) :| [bare v, (at Phantom source, at Phantom target)])
       (mapped (dual v) source :| [invariant source, source, here (represented v a)])
-  Expose v ->
+  -- Derived by using Eqs. (1) and (2) in opposite directions.
+  ExposeRepresentingMaps v ->
     let here = mapped v
     in Examples
       ((here shared, here (separate (joinAt v))) :|
         [(here (mixed v), here (allX (fun fx (f (joinAt v a x)))))])
       (mapped (dual v) shared :| [invariant shared, here renameOnly, here (blocked (g x))])
-  FoldPolynomial -> Examples
-    ((co (foldWith x), co (f (carrier x))) :|
-      [(co (foldWith (pair a x)), co (f (carrier (pair a x))))])
-    (contra (foldWith x) :| [co (foldWith a), co (foldWith (pair x fx)),
-                            co (foldWith (pair x (fun x a))), carrier x])
+  -- Fig. 4b, including the empty sum and distribution in an input.
+  SplitSumDomain -> Examples
+    ((fun (choice a b) c, pair (fun a c) (fun b c)) :|
+      [(fun zero a, one), (fun (pair a (choice b c)) x,
+        pair (fun (pair a b) x) (fun (pair a c) x))])
+    (fun a (choice b c) :| [fun (pair a b) c, fun (f (choice a b)) c])
   where
     a = var 'a'
     b = var 'b'
@@ -94,8 +100,8 @@ examples rule = case rule of
     separate op = bind "ab" (binary a b (op a b))
     renameOnly = allX (fun fx fx)
     blocked t = allX (fun t (binary x x x))
-    foldWith t = allX (fun (fun t x) fx)
-    carrier t = allX (fun (fun t x) x)
+    algebraInput t = allX (fun (fun t x) fx)
+    churchEncoding t = allX (fun (fun t x) x)
 
 checkRule :: Rule -> IO ()
 checkRule rule = do
@@ -120,12 +126,12 @@ checkAlternatives = do
       split = q (fun (fun (pair a a) x) (fun (fun (pair a b) x) x))
   -- The first step may be inside the argument or at the outer binder.
   unless (oneStep (factorise source) == Set.fromList
-           [(SplitCases,factorise split), (Yoneda V.Covariant,factorise factored)]) $
+           [(Yoneda V.Covariant,factorise factored), (SplitSumDomain,factorise split)]) $
     fail "A case split must not suppress the competing Yoneda contraction"
   -- The same target can have two different justifications.
   let constant = q (fun x b)
       target = factorise b
-  unless (oneStep (factorise constant) == Set.fromList [(Yoneda V.Covariant,target),(Empty V.Contravariant,target)] &&
+  unless (oneStep (factorise constant) == Set.fromList [(Yoneda V.Covariant,target),(EmptyFamily V.Contravariant,target)] &&
           reductions constant == [(factorise constant,Set.singleton target),(target,Set.empty)]) $
     fail "Keep both rule labels but visit the target once"
 
@@ -149,7 +155,7 @@ checkAssumptions = do
   unless (restore fmap value == value && restore flipFlag value /= value) $
     fail "A mapping of the right type alone does not give a round trip"
 
--- Indices are relative to the nearest binder. Keep these expectations
+-- De Bruijn §§4–6. Indices are relative to the nearest binder. Keep these expectations
 -- independent of the traversal that reindexes both heads and arguments.
 checkScopes :: IO ()
 checkScopes = do

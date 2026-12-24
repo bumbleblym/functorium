@@ -34,6 +34,14 @@ H. P. Barendregt (1984)
 Definition 2.1.11 explains α-conversion. In `∀a. a → b`, renaming `a` to `b`
 would capture the free `b`.
 
+### [Lambda calculus notation with nameless dummies](https://lawrencecpaulson.github.io/papers/deBruijn-nameless-dummies.pdf)
+
+N. G. de Bruijn (1972)
+
+Sections 4–5 replace a bound name by the distance to its binder. Section 6
+defines substitution under a binder. [Our representation](ARCHITECTURE.md#scope-depth)
+counts from zero and preserves the names of free variables.
+
 ## Totality and parametricity
 
 ### [Fast and Loose Reasoning is Morally Correct](https://www.cs.ox.ac.uk/jeremy.gibbons/publications/fast%2Bloose.pdf)
@@ -92,8 +100,9 @@ key.
 
 Kim B. Bruce, Roberto Di Cosmo & Giuseppe Longo (1992)
 
-Section 2 gives inverse maps for currying, splitting a pair of results and
-removing the unit type.
+The [proof of Theorem 2.6](https://www.di.ens.fr/users/longo/files/Provable_isomorphisms_of_types.pdf#page=5)
+gives inverse maps for currying (axiom 3), splitting product results
+(4) and removing the terminal object from products and arrows (5–7).
 
 ### [Isomorphisms of Types: from λ-calculus to information retrieval and language design](https://doi.org/10.1007/978-1-4612-2572-0)
 
@@ -107,22 +116,32 @@ isomorphic.
 
 Paolo Pistone & Luca Tranchini (2021)
 
-Equations (1) and (2) on p. 35:4 eliminate a quantifier using variance.
-For covariant `F`, `∀x. (a → x) → F x` reduces to `F a`. For contravariant
-`F`, reverse the arrow inside the parentheses.
+The conference paper gives Eqs. (1)–(4) on pp. 35:4–35:5. The
+[reducer](ARCHITECTURE.md#single-step-theory) and its tests use the
+section, equation and figure numbers of the extended version (arXiv v3).
 
-In the [extended version](https://arxiv.org/pdf/1907.03481#page=5),
-§2 gives both directions of Yoneda in equations (1) and (2), and the
-initial algebra form in (3). Figure 3 combines families of inputs.
-Figure 4 on p. 6 lists structural laws for quantifiers, products,
-sums and functions.
-
-[Section 5.2](https://arxiv.org/pdf/1907.03481#page=13) shows how
-eliminating either of two variables can block the other.
-Coherence ensures standard reductions eliminate all quantifiers. It does
-not select a unique result. Lemma 7.2 gives uniqueness for convergent
-uniform reductions with the same skeleton. See §6 and Appendix A for
-the naturality assumptions behind the isomorphisms.
+- [§2, p. 5](https://arxiv.org/pdf/1907.03481#page=5). Eqs. (1)–(2)
+  eliminate a quantifier using a representable or corepresentable input.
+  Eqs. (3)–(4) use least and greatest fixed points of a positive type.
+  Definition 2.1 and Fig. 3 combine families of inputs and introduce a
+  fixed point only when the eliminated variable occurs in the family.
+- [Fig. 4, p. 6](https://arxiv.org/pdf/1907.03481#page=6). Parts a–c
+  group the structural isomorphisms for arrows and quantifiers, products
+  and sums, and fixed points. [§4.1, Lemma 4.1](https://arxiv.org/pdf/1907.03481#page=9)
+  describes the normal form for the arrow and universal fragment.
+- [§5.1, Figs. 6–8](https://arxiv.org/pdf/1907.03481#page=12).
+  Proposition 5.2 and Definition 5.3 describe reduction on polynomial
+  trees. Example 5.2 supplies the three-step example in the tests.
+- [§5.2, pp. 13–15](https://arxiv.org/pdf/1907.03481#page=13).
+  Eliminating either of two variables can block the other. Theorem 5.6
+  relates coherence to convergence under standard reduction.
+  [Lemma 7.2](https://arxiv.org/pdf/1907.03481#page=22) gives uniqueness
+  for convergent uniform reductions with the same skeleton.
+- [§6, Definition 6.2](https://arxiv.org/pdf/1907.03481#page=19) and
+  [Appendix A](https://arxiv.org/pdf/1907.03481#page=32) give the
+  naturality assumptions and justification of the schemas.
+  [Fig. 13a](https://arxiv.org/pdf/1907.03481#page=21) gives the
+  polymorphic encodings of both fixed points.
 
 ## Kinds and variance
 

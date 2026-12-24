@@ -23,35 +23,45 @@ import Functorium.Normal.Structure
 import Functorium.Term
 import qualified Functorium.Variance as V
 
--- | The rule at the changed occurrence, including under other constructors.
--- Exposure is atomic with the contraction that consumes the fresh maps.
+-- | The rule at the changed occurrence. Follow the equations in Pistone &
+-- Tranchini, /The Yoneda Reduction of Polymorphic Types/ (extended version,
+-- <https://arxiv.org/pdf/1907.03481#page=5 §2>). Eq. (4) has no implementation.
+-- Derived cases follow the equations. This order is for presentation.
+-- 'oneStep' keeps all applicable steps.
 data Rule
-  = SplitCases           -- ^ Split an arrow's sum input, including Void.
-  | Yoneda V.Variance    -- ^ Combine a nonempty family of representing maps.
-  | Empty V.Variance     -- ^ Use the unit of the representing tensor.
-  | Expose V.Variance    -- ^ Introduce a fresh endpoint per dependent input.
-  | FoldPolynomial       -- ^ Substitute the Church-encoded initial algebra.
+  = Yoneda V.Variance
+    -- ^ Eqs. (1) and (2), Fig. 3. Combine a nonempty family of representing maps.
+  | LeastFixedPoint
+    -- ^ Eq. (3) and Fig. 13a. Use a Church-encoded polynomial initial algebra.
+  | EmptyFamily V.Variance
+    -- ^ Fig. 3 with no representing maps. Use the unit of the representing tensor.
+  | ExposeRepresentingMaps V.Variance
+    -- ^ Derived from Eqs. (1) and (2). Use the opposite equation
+    -- backwards and contract the fresh maps in the same step.
+  | SplitSumDomain
+    -- ^ Fig. 4b. Split a sum in the arrow domain, including the empty sum.
   deriving (Eq, Ord, Show)
 
 -- Reverse just the variance index. Unindexed labels have no such choice.
 instance Dual Rule where
-  dual SplitCases = SplitCases
   dual (Yoneda v) = Yoneda (dual v)
-  dual (Empty v) = Empty (dual v)
-  dual (Expose v) = Expose (dual v)
-  dual FoldPolynomial = FoldPolynomial
+  dual LeastFixedPoint = LeastFixedPoint
+  dual (EmptyFamily v) = EmptyFamily (dual v)
+  dual (ExposeRepresentingMaps v) = ExposeRepresentingMaps (dual v)
+  dual SplitSumDomain = SplitSumDomain
 
 rules :: [Rule]
-rules = [SplitCases] ++ [r v | r <- [Yoneda,Empty,Expose], v <- [minBound .. maxBound]]
-                     ++ [FoldPolynomial]
+rules = both Yoneda ++ [LeastFixedPoint] ++ both EmptyFamily
+     ++ both ExposeRepresentingMaps ++ [SplitSumDomain]
+  where both r = map r [minBound .. maxBound]
 
 type Step a = (Rule, a)
 
 -- An environment has exactly one kind per accessible slot.
 type Env n = Fin n -> Kind
 
--- Does the remainder map in the required direction in slot i? Arrow
--- inputs reverse the direction. Unknown heads promise no mapping action.
+-- §2, Notation 2.1. Arrow inputs reverse polarity. For constructor
+-- arguments, use the declared action. Unknown heads promise none.
 maps :: Env n -> Fin n -> Variance -> Normal n -> Bool
 maps env i v (Normal ps) = all factor ps
   where
@@ -72,7 +82,7 @@ maps env i v (Normal ps) = all factor ps
     arg Invariant = normal Invariant
     arg Phantom = const True
 
--- Hom(A,x) factors combine by coproduct. Dually, Hom(x,A) factors
+-- | §2, Fig. 3. Hom(A,x) factors combine by coproduct. Dually, Hom(x,A) factors
 -- combine by product. An empty family represents Void or () respectively.
 representingTensor :: V.Variance -> Tensor
 representingTensor V.Covariant = Sum
@@ -92,17 +102,37 @@ removeInput i (Power (Normal ps) a) = do
   guard (x `elem` ps)
   pure (Normal [Power (Normal (delete x ps)) a])
 
--- The representing objects are already outside the eliminated scope.
+-- §2, Eqs. (1) and (2), Fig. 3. Empty and nonempty families use the
+-- same substitution. Their objects already live outside the removed scope.
 eliminate :: Env ('S n) -> Fin ('S n) -> V.Variance -> [Normal n] -> Normal ('S n) -> Maybe (Normal n)
 eliminate env i v objects body = do
   guard (maps env i (V.toVariance v) body)
   substitute i (combine (representingTensor v) objects) body
 
--- Expose f t as f p and a map from p to t (reversed for contravariance).
+-- §2, Eq. (3) and Fig. 3. Only bare recursive fields are admitted here.
+-- The carrier rebinds the recursive slot as its own nearest variable.
+-- Every other field must be independent of that slot.
+leastFixedPoint :: Env ('S n) -> Fin ('S n) -> Power ('S n) -> Maybe (Normal n)
+leastFixedPoint env i (Power (Normal inputs) output) = do
+  let x = ALocal i []
+      (ops,rest) = partition (\(Power _ a) -> a == x) inputs
+      fields = [p | Power (Normal ps) _ <- ops, p <- ps]
+      recursive = Power one x
+      body = Normal [Power (Normal rest) output]
+      allowed p = p == recursive || isJust (strengthenAt i (Normal [p]))
+  guard (recursive `elem` fields && all allowed fields)
+  guard (isNothing (strengthenAt i body) && maps env i Covariant body)
+  let abstract j = maybe FZ FS (remove i j)
+      carrier = quantify Type (rename abstract (Normal [Power (productOf ops) x]))
+  substitute i carrier body
+
+-- Derived from §2. For covariant f use Eq. (2) backwards on f p -> r
+-- to expose f p and p -> t, then Eq. (1). Swap equations for contravariance.
 -- Each recursive call adds one fresh p. Consume all maps before closing
 -- the fresh scopes, so no intermediate renaming becomes a search step.
-expose :: Env ('S n) -> Fin ('S n) -> V.Variance -> [Normal n] -> Power ('S n) -> Maybe (Normal n)
-expose env i v args (Power (Normal ps) a) = do
+exposeRepresentingMaps :: Env ('S n) -> Fin ('S n) -> V.Variance -> [Normal n]
+                       -> Power ('S n) -> Maybe (Normal n)
+exposeRepresentingMaps env i v args (Power (Normal ps) a) = do
   let (heads,rest) = collect input ps
   guard (not (null heads) && all independent rest)
   guard (not (null args) || map snd heads /= [local i])
@@ -118,8 +148,8 @@ expand :: Env ('S n) -> Fin ('S n) -> V.Variance -> [Normal n]
 expand env i v args [] body = eliminate env i v args body
 expand env i v args ((h,t):heads) body = do
   let hom = case v of
-        V.Covariant -> function
-        V.Contravariant -> flip function
+        V.Covariant -> arrowByCases
+        V.Contravariant -> flip arrowByCases
       Normal mapsIn = hom (local FZ) (weaken t)
       input = atom (ALocal (FS h) [local FZ])
       rest = [(FS j,weaken u) | (j,u) <- heads]
@@ -130,22 +160,6 @@ expand env i v args ((h,t):heads) body = do
 collect :: (a -> Maybe b) -> [a] -> ([b],[a])
 collect f xs = partitionEithers [maybe (Right x) Left (f x) | x <- xs]
 
--- The carrier rebinds the recursive slot as its own nearest variable.
--- Every other field must be independent of that slot.
-algebra :: Env ('S n) -> Fin ('S n) -> Power ('S n) -> Maybe (Normal n)
-algebra env i (Power (Normal inputs) output) = do
-  let x = ALocal i []
-      (ops,rest) = partition (\(Power _ a) -> a == x) inputs
-      fields = [p | Power (Normal ps) _ <- ops, p <- ps]
-      recursive = Power one x
-      body = Normal [Power (Normal rest) output]
-      allowed p = p == recursive || isJust (strengthenAt i (Normal [p]))
-  guard (recursive `elem` fields && all allowed fields)
-  guard (isNothing (strengthenAt i body) && maps env i Covariant body)
-  let abstract j = maybe FZ FS (remove i j)
-      carrier = quantify Type (rename abstract (Normal [Power (productOf ops) x]))
-  substitute i carrier body
-
 -- A binder can contract through adjacent quantifiers. Reclose the
 -- intervening scopes, leaving their own independent choices to steps.
 contract :: Env ('S n) -> Fin ('S n) -> Normal ('S n) -> [Step (Normal n)]
@@ -153,18 +167,20 @@ contract env i (Normal [Power (Normal []) (AQuant Universal k body)]) =
   under (quantify k) (contract (extend k env) (FS i) body)
 contract env i (Normal [p@(Power (Normal inputs) output)]) =
   concatMap yoneda [minBound .. maxBound] ++
-    [(FoldPolynomial,next) | next <- maybeToList (algebra env i p)]
+    [(LeastFixedPoint,next) | next <- maybeToList (leastFixedPoint env i p)]
   where
     yoneda v =
       let (args,other) = collect (representative i v) inputs
           rest = Power (Normal other) output
-          direct = if null args then Empty v else Yoneda v
+          direct = if null args then EmptyFamily v else Yoneda v
       in [(direct,t) | t <- maybeToList (eliminate env i v args (Normal [rest]))] ++
-         [(Expose v,t) | t <- maybeToList (expose env i v args rest)]
+         [(ExposeRepresentingMaps v,t) | t <- maybeToList (exposeRepresentingMaps env i v args rest)]
 contract _ _ _ = []
 
-splitCases :: Power n -> [Step (Normal n)]
-splitCases (Power u@(Normal xs) a) = [(SplitCases,function u (atom a)) | any isSum xs]
+-- Fig. 4b. Keep this alternative alongside contraction of the factored input.
+splitSumDomain :: Power n -> [Step (Normal n)]
+splitSumDomain (Power u@(Normal xs) a) =
+  [(SplitSumDomain,arrowByCases u (atom a)) | any isSum xs]
   where
     isSum (Power (Normal []) (ASum _)) = True
     isSum _ = False
@@ -186,7 +202,7 @@ steps env (Normal ps) =
   where
     go = steps env
     factor p@(Power u a) =
-      splitCases p ++ under (\u' -> arrow u' (atom a)) (go u) ++ under (arrow u) (result a)
+      splitSumDomain p ++ under (\u' -> arrow u' (atom a)) (go u) ++ under (arrow u) (result a)
     result (ALocal i xs) = under (atom . ALocal i) (replaceOne go xs)
     result (AApp h xs) = under (atom . AApp h) (replaceOne go xs)
     result (ASum xs) = under (combine Sum) (replaceOne go xs)

@@ -108,11 +108,14 @@ term one scope shallower when the slot is unused and fails on any reference
 to that slot. A direct representing object therefore lives outside the
 eliminated scope before substitution begins.
 
-Renaming, weakening, strengthening and substitution share `walk`. At a
-binder, `liftAction` preserves the new local variable and weakens outer
-replacements. An applied head must remain a slot. A bare variable can
-be replaced by an entire term. Only exchange and absorption temporarily
-inspect a chain of adjacent binders together.
+Following [de Bruijn §§4–6](REFERENCES.md#type-structure-and-binding),
+`normaliseIn` resolves bound heads by position before sorting. Free heads
+keep their names. `rename`, `weaken`, `strengthenAt` and `substitute` share
+the capture-avoiding traversal `walk`. At a binder, `liftAction` preserves
+the new local variable and weakens outer replacements. An applied head
+must remain a slot. A bare variable can be replaced by an entire term.
+Only exchange and absorption temporarily inspect a chain of adjacent
+binders together.
 
 #### Assumptions
 
@@ -130,53 +133,68 @@ See [Danielsson et al. and Johann & Voigtländer](REFERENCES.md#totality-and-par
 for the scope of these assumptions. A match supplies no evidence that a
 particular instance obeys its laws.
 
-#### Structural theory
-
-[Structure](src/Functorium/Normal/Structure.hs) applies these laws on entry
-and when rebuilding after substitution. Each form is a sorted product of
-arrows with atomic results. Keep sums factored until a case split is chosen.
-The figure and equation numbers here and below refer to the
-[extended Yoneda paper](https://arxiv.org/pdf/1907.03481#page=5).
-
-| Operation | Law and boundary | Basis |
-| --- | --- | --- |
-| `normaliseIn` | Resolve bound heads by position before sorting. Preserve free names, ordered arguments and unsaturated formers. | [α-conversion](REFERENCES.md#type-structure-and-binding) |
-| `combine` | Flatten and sort each tensor with its own unit, preserving multiplicity. The empty product is `()` and the empty sum is `Void`. | Fig. 4b |
-| `absorb` | Given `u → Void`, an arrow from `(u,v)` is uniquely determined. Compare inputs in a common scope. Repeated negative factors collapse in products. | Fig. 4b, by currying and uniqueness of maps out of the empty type |
-| `arrow`, `addInputs` | Collect curried arguments and split product results. Shift inputs when lifting a result quantifier to avoid capture. | Fig. 4a–b and [Bruce, Di Cosmo & Longo §2](REFERENCES.md#provable-isomorphisms-of-types) |
-| `quantify`, `bind`, `universal` | Distribute a universal over products. Drop unused binders per factor and exchange adjacent binders with their kinds. Select the least body among equal-kind permutations. | Fig. 4a–b |
-| `rename`, `strengthenAt`, `substitute` | Preserve local binding under each quantifier. Removing a slot closes the gap for all surviving references. | [Capture-avoiding substitution](REFERENCES.md#type-structure-and-binding) and §2, eqs. (1)–(3) |
-
 #### Single-step theory
 
-In the table, `B x` denotes the *whole remaining arrow*. The `maps` check
-reverses direction in function inputs and composes declared variances.
-An invariant or unknown argument cannot justify dependence on `x` in
-one direction alone. A direct representing object must be independent
-of `x`. Only binders of kind `Type` can be eliminated this way.
+The [rule labels](src/Functorium/Normal.hs) follow the equations in
+[Pistone & Tranchini, extended §2](REFERENCES.md#the-yoneda-reduction-of-polymorphic-types),
+then their specialisations and derived steps. This is the order of
+`rules` and the derived `Ord` instance. It gives no step priority.
 
-Index a paired rule by the required direction `v` of the remainder.
-The same [duality](#duality) determines the representing maps, how their
-objects combine and which unit represents the empty family.
+In `∀x. (a → x) → B x`, the remainder `B x` includes every input left
+after collecting the representing maps. Following [§2, Notation 2.1](https://arxiv.org/pdf/1907.03481#page=4),
+`maps` reverses polarity in arrow inputs. For constructor arguments it
+also composes the declared variances. An invariant or unknown
+argument cannot justify dependence on `x` in one direction alone.
+Only binders of kind `Type` can be eliminated this way.
 
-| `v` | Representing map | `representingTensor v` | Empty family | Basis |
-| --- | --- | --- | --- | --- |
-| `Covariant` | `a → x` | Sum of sources | `Void`, since `Void → x ≅ ()` | Eq. (1) |
-| `Contravariant` | `x → a` | Product of targets | `()`, since `x → () ≅ ()` | Eq. (2) |
-
-| Rule | Admitted step | Basis |
+| Rule | What the implementation recognises | Basis |
 | --- | --- | --- |
-| `SplitCases` | Turn `(a + b) → c` into `(a → c, b → c)`, including sums among several inputs. A `Void` input gives `()`. Leave result sums intact. | Fig. 4b |
-| `Yoneda v` | Remove a nonempty family of representing maps from the inputs of `∀x`. Substitute their combined object for `x` in `B x`. | Eq. (1) or (2) above, Fig. 3 |
-| `Empty v` | With no representing maps, substitute the unit of `representingTensor v` in `B x`. | The same equation with a unit input |
-| `Expose v` | Give each dependent input `f t` of variance `v` its own fresh `p`. Replace it by `f p` and a map `p → t` for covariance or `t → p` for contravariance, then contract. | Apply the equation for `dual v` backwards on `f p → r`, then the equation for `v` |
-| `FoldPolynomial` | For inputs `Dᵢ x → x`, substitute the initial algebra in a covariant remainder that uses `x`. Each field must be `x` or independent of it, with at least one recursive field. | Eq. (3) and Fig. 3. Taking the identity remainder gives the Church encoding `∀r. (D₁ r → r) → … → r`. |
+| `Yoneda Covariant` | Remove maps `aᵢ → x` and substitute the sum of the sources in covariant `B x`. | §2, Eq. (1), Fig. 3 |
+| `Yoneda Contravariant` | Remove maps `x → aᵢ` and substitute the product of the targets in contravariant `B x`. | §2, Eq. (2), Fig. 3 |
+| `LeastFixedPoint` | For inputs `Dᵢ x → x`, substitute the initial algebra in a covariant remainder that uses `x`. The carrier is `∀r. (D₁ r → r) → … → r`. | §2, Eq. (3), Fig. 3, [Fig. 13a](https://arxiv.org/pdf/1907.03481#page=21) |
+| `EmptyFamily v` | With no representing maps, the same substitution uses the unit of `representingTensor v`. The empty sum is `Void`, the empty product `()`. | Fig. 3 at zero inputs, Eqs. (1)–(2) with the unit laws of Fig. 4b |
+| `ExposeRepresentingMaps v` | Give each dependent input `f t` a fresh `p`. Replace it by `f p` and a map `p → t` for covariance or `t → p` for contravariance. Consume every fresh map in the same step. | Derived. For covariance apply Eq. (2) backwards to `f p → r`, then (1). Reverse the roles for contravariance. |
+| `SplitSumDomain` | Turn `(a + b) → c` into `(a → c, b → c)`, including sums among several inputs. A `Void` input gives `()`. | Fig. 4b, empty domain and final row |
 
-Exposure and contraction form one step. Consume every fresh map and skip
-a mere renaming. Preserve direct alternatives even when exposure succeeds.
-For example, `∀x. x → b` reaches `b` by both `Yoneda Covariant` with source
-`()` and `Empty Contravariant` with remainder `x → b`. Keep both
-explanations in `oneStep`.
+The first two labels require a nonempty family of objects independent of
+`x`. For `LeastFixedPoint`, each field must be `x` or independent of it,
+with at least one recursive field. This restriction belongs to our
+recogniser. Figure 3 also allows local quantifiers and more general
+positive recursion. The greatest fixed point of Eq. (4) has no rule here.
+
+Exposure skips mere renamings and preserves direct alternatives.
+Two labels may explain one result. For example, `∀x. x → b` reaches
+`b` by `Yoneda Covariant` with source `()` and by `EmptyFamily Contravariant`
+with remainder `x → b`. Keep both explanations in `oneStep`.
+
+#### Structural theory
+
+[Structure](src/Functorium/Normal/Structure.hs) builds a sorted product of
+arrows with atomic results on entry and after substitution. The table
+follows [Figure 4](https://arxiv.org/pdf/1907.03481#page=6). Each row
+names the law separately from the helpers that implement it.
+
+| Law | Operation and boundary | Basis |
+| --- | --- | --- |
+| Argument exchange | `addInputs` collects arguments into a product, ordered by `productOf`. | Fig. 4a, row 1 |
+| Quantifier exchange | `universal` exchanges adjacent binders with their kinds and selects the least body among equal-kind permutations. | Fig. 4a, row 2 |
+| Vacuous quantification and quantifier movement | `bind` drops unused slots. `addInputs` weakens an input before moving it under a result binder. | Fig. 4a, row 3, §4.1, Lemma 4.1 |
+| Product unit, associativity and commutativity | `combine Product` flattens and sorts factors. `arrow` removes a unit input. | Fig. 4b, rows 1–2 |
+| Currying and universal quantification over products | `addInputs` flattens curried inputs. `quantify` closes each result factor separately. | Fig. 4b, row 3 |
+| Sum unit, product annihilation and empty domain | `combine Sum` removes `Void`. `absorb` collapses a product containing `Void`. `SplitSumDomain` handles `Void → a`. | Fig. 4b, row 4 |
+| Sum associativity and commutativity | `combine Sum` flattens and sorts summands with multiplicity. | Fig. 4b, row 5 |
+| Distributivity and maps out of sums | `cases` distributes products over sums only within a domain. `arrowByCases` splits that domain. `arrow` keeps the factored alternative. | Fig. 4b, row 6 |
+| Fixed-point identities | The syntax has no explicit μ or ν binder to drop or unfold. | Fig. 4c, outside the implemented structural laws |
+
+Two further laws need separate justification.
+
+- **Maps into products.** `arrow` splits product results and sends a terminal
+  result to the terminal object. See [Bruce, Di Cosmo & Longo, Theorem 2.6](REFERENCES.md#provable-isomorphisms-of-types),
+  axioms 4 and 6.
+- **Absorption.** Given `u → Void`, a map from `(u,v)` is uniquely determined.
+  Thus `absorb` can remove that factor or a duplicate `u → Void` in a product.
+  This follows from Fig. 4b by currying and uniqueness of maps out of the
+  initial object. Compare the inputs in a common scope.
 
 #### Search and matching
 
@@ -293,8 +311,8 @@ The [two mapping directions](src/Functorium/Variance.hs) exchange under
 arrow reversal. Their embedding into [term variance](src/Functorium/Term.hs)
 preserves this exchange. Invariant and phantom are fixed because they
 offer neither action or both. Only a direction can index a paired rule.
-On rule labels, `dual` acts only on this index. It leaves `SplitCases`
-and `FoldPolynomial` unchanged and makes no claim about inverse reductions.
+On rule labels, `dual` acts only on this index. It leaves `LeastFixedPoint`
+and `SplitSumDomain` unchanged and makes no claim about inverse reductions.
 
 ## Operations and identity
 

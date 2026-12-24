@@ -81,8 +81,15 @@ compare the exact immediate targets of the named rule with independently
 written terms. Rejection means that rule has no target. Other rules may
 still fire.
 
-Pattern match exhaustively on `Rule` and run the examples for every
-label in `rules`. For `Yoneda`, `Empty` and `Expose`, share the example
+Use the same names and presentation order in `Rule`, `rules`, the
+[examples](test/Reduction.hs) and the [rule table](ARCHITECTURE.md#single-step-theory).
+Cite the equation or figure at each case. For a derived step, name the
+equations used and their directions. Identify any narrower implementation
+restriction separately. For [structural laws](ARCHITECTURE.md#structural-theory),
+use the order of Fig. 4, citing other sources for laws absent there.
+
+Pattern match exhaustively on `Rule` and run every label in `rules`.
+For `Yoneda`, `EmptyFamily` and `ExposeRepresentingMaps`, share the example
 between directions and state both expected tensors independently of
 `representingTensor`. Run just those checks in the
 development shell with `ghc -isrc -itest -e 'Reduction.checkSteps' test/Reduction.hs`.
