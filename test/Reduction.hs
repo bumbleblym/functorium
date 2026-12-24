@@ -153,6 +153,34 @@ examples rule = case rule of
   TerminalResult ->
     let terminal t = (fun a (unit t), one)
     in Canonical (terminal Product) (terminal Sum)
+  -- Fiore, Di Cosmo & Balat (2006), Lemma 2.5. The second premise
+  -- need not be a simple swap. Here (x × u) × w ≅ u × (x × w).
+  WilkieGurevic ->
+    let z = var 'z'
+        y = var 'y'
+        u = var 'u'
+        w = var 'w'
+        block s t i j = fun j (choice (fun i s) (fun i t))
+        exchange s t p r i j k l =
+          (pair (block s t i j) (block p r k l),pair (block s t k l) (block p r i j))
+        general r l = exchange x (pair x z) y (pair y r) u (pair l w) (pair x u) w
+        martin = exchange x x y y u w w u
+        pending = pair x (choice x y)
+        deferred = exchange pending pending y y u w w u
+        inside h (s,t) = (h s,h t)
+        hidden = Quant Existential [Binder (singletonName 'x') Type]
+        power t n = foldr pair one (replicate n t)
+        series n t r = foldr1 choice [pair (power t (n-1-i)) (power r i) | i <- [0..n-1]]
+        -- Eqs. (6), (8) and (9). The premise is polynomial equality
+        -- after distribution, so syntactic identity would be insufficient.
+        family n t i j = exchange (choice t x) (series n t x)
+          (choice (power t n) (power x n)) (series n (pair t t) (pair x x)) i j j i
+        wilkie = family 3 one x y
+        bothSides (s,t) = [s,t]
+    in Branch (general z x :| [martin,inside f martin,inside hidden martin,
+                               deferred,wilkie,family 3 one x (fun x (choice one one)),
+                               family 3 y u w,family 5 y u w])
+         (snd martin :| concatMap bothSides [general u x,general z y])
   -- Fiore, Di Cosmo & Balat (2006), Prop. 2.7 and Cor. 2.8.
   -- Boolean equivalence applies to negations, not arbitrary types.
   NegatedType ->
@@ -166,7 +194,7 @@ examples rule = case rule of
         indirect t = pair a (pair (fun a b) (fun t zero))
     in Branch ((contradiction a,zero) :| [(indirect b,zero),(fun (fun a a) zero,zero)])
        (contradiction b :| [indirect c, fun (fun a b) zero])
-  -- A map is determined exactly when its input cannot coexist with
+  -- A map is determined when its input cannot coexist with
   -- these hypotheses. The second case needs both hypotheses together.
   Absorption ->
     let direct t = pair (fun a zero) (fun (pair t b) c)

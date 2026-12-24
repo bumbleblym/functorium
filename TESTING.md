@@ -113,6 +113,12 @@ separate from syntactic rejections.
 They demonstrate the consequences of `seq` and an unlawful mapping without
 establishing parametricity or lawfulness for any class of programs.
 
+For [Wilkie–Gurevič](ARCHITECTURE.md#generalised-wilkiegurevič-identities),
+include a polynomial premise requiring distribution and an exponent
+premise beyond commutativity. Break one premise at a time. Check both
+directions of each rejected pair so the orientation of the exchange
+cannot mask a missing premise.
+
 For [empty and negated types](ARCHITECTURE.md#empty-and-negated-types),
 calculate zero and nonzero cardinalities on the original syntax in
 [finite models](test/Finite.hs). Vary the base types independently.

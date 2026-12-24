@@ -36,7 +36,8 @@ data Rule
   | VacuousFixedPoint FixedPoint -- ^ Fig. 4c, row 1. The recursive slot must be unused.
   | SplitProductResult     -- ^ Axiom 4.
   | TerminalResult         -- ^ Axiom 6.
-  | NegatedType    -- ^ Fiore, Di Cosmo & Balat (2006), Proposition 2.7.
+  | WilkieGurevic  -- ^ Fiore, Di Cosmo & Balat (2006), Lemma 2.5.
+  | NegatedType    -- ^ Proposition 2.7. Compare functions into Void.
   | EmptyType      -- ^ Corollary 2.8. Empty in every finite interpretation.
   | Absorption     -- ^ Drop a map whose input is impossible in the remaining context.
   | ExposeRepresentingMaps V.Variance
@@ -54,5 +55,6 @@ rules = both Yoneda
         , TensorUnit Sum, ProductAnnihilation, EmptyDomain, Associativity Sum, Commutativity Sum
         , Distributivity, SplitSumDomain ]
      ++ both VacuousFixedPoint
-     ++ [SplitProductResult, TerminalResult, NegatedType, EmptyType, Absorption] ++ both ExposeRepresentingMaps
+     ++ [SplitProductResult, TerminalResult, WilkieGurevic, NegatedType, EmptyType, Absorption]
+     ++ both ExposeRepresentingMaps
   where both r = map r [minBound .. maxBound]

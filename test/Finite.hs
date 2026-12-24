@@ -222,6 +222,10 @@ checkReductions terms = do
   let churchBool = q (fun x (fun x x))
   unless (cardinality m (q (fun x x)) == 1 && cardinality m churchBool == 2) $
     fail "Expected one polymorphic identity and two projections"
+  -- Lemma 2.5 on Martin's identity. Check the actual reduct in each
+  -- model, including zero exponents and repeated alternatives.
+  let block t i j = fun j (tensor Sum (fun i t) (fun i t))
+  verify models (tensor Product (block a a b) (block b b a))
   -- The initial and final carriers of the identity have different sizes.
   let identityCarrier fp = Fix fp (singletonName 'x') x
       hidden = Quant Existential [Binder (singletonName 'x') Type] x

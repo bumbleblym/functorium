@@ -20,7 +20,7 @@ import Data.Maybe (isJust, maybeToList)
 import Data.Set (Set)
 import qualified Data.Set as Set
 import Functorium.Dual (dual)
-import Functorium.Normal.Fiore (emptySteps)
+import Functorium.Normal.Fiore (emptySteps, wilkieGurevic)
 import Functorium.Normal.Rule
 import Functorium.Normal.Scope
 import Functorium.Normal.Structure
@@ -179,7 +179,7 @@ replaceOne f (x:xs) = under (:xs) (f x) ++ under (x:) (replaceOne f xs)
 -- Contract either here or at one nested occurrence. Contracting the
 -- outside first can erase or copy an inner redex.
 steps :: Env n -> Normal n -> [Step (Normal n)]
-steps env n@(Normal ps) = emptySteps n ++ structural
+steps env n@(Normal ps) = emptySteps n ++ wilkieGurevic (commonForm env) n ++ structural
   where
     structural = do
       p <- nub ps
@@ -215,23 +215,37 @@ steps env n@(Normal ps) = emptySteps n ++ structural
 -- | All distinct single steps from a 'factorise' or 'reductions' result.
 -- Preserve different reasons for the same target. Ignore self-loops.
 oneStep :: Closed -> Set (Rule, Closed)
-oneStep n = Set.fromList [edge | edge@(_,target) <- steps empty n, target /= n]
+oneStep = nextSteps empty
+
+nextSteps :: Env n -> Normal n -> Set (Step (Normal n))
+nextSteps env n = Set.fromList [edge | edge@(_,target) <- steps env n, target /= n]
 
 -- | Each reachable form and its one-step reducts, starting with the input
 -- in factored form. Visit a state once even if several orders reach it.
 reductions :: Term -> [(Closed, Set Closed)]
-reductions term = search Set.empty (Set.singleton (factorise term))
+reductions = explore empty . factorise
+
+-- Check premises in the same scope as the redex. Starting from a
+-- factored subterm preserves its outer slots and their mapping actions.
+explore :: Env n -> Normal n -> [(Normal n, Set (Normal n))]
+explore env start = search Set.empty (Set.singleton start)
   where
     search seen pending = case Set.minView pending of
       Nothing -> []
       Just (n,rest) ->
-        let next = Set.map snd (oneStep n)
+        let next = Set.map snd (nextSteps env n)
         in (n,next) : search (Set.insert n seen) (Set.union rest (next Set.\\ seen))
 
 -- | Only irreducible forms belong to the key.
 normalise :: Term -> Set Closed
-normalise t = Set.fromList [n | (n,next) <- reductions t, Set.null next]
+normalise = forms empty . factorise
+
+forms :: Env n -> Normal n -> Set (Normal n)
+forms env t = Set.fromList [n | (n,next) <- explore env t, Set.null next]
+
+commonForm :: Env n -> Normal n -> Normal n -> Bool
+commonForm env a b = not (Set.disjoint (forms env a) (forms env b))
 
 -- | A common reduct witnesses an isomorphism. Overlap need not be transitive.
 matches :: Term -> Term -> Bool
-matches a b = not (Set.disjoint (normalise a) (normalise b))
+matches a b = commonForm empty (factorise a) (factorise b)

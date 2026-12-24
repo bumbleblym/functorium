@@ -245,6 +245,28 @@ also lists five of them. Each shared law has one implementation.
 | `SplitSumDomain` | Split a map out of a sum into a product of maps. | Fig. 4b, row 6 |
 | `VacuousFixedPoint Least`, `VacuousFixedPoint Greatest` | Remove either fixed-point binder exactly when its slot is unused. | Fig. 4c, row 1 |
 
+#### Generalised Wilkie–Gurevič identities
+
+[Fiore, Di Cosmo & Balat, Lemma 2.5](REFERENCES.md#remarks-on-isomorphisms-in-typed-lambda-calculi-with-empty-and-sum-types)
+gives `WilkieGurevic`. Write `A^U` for `U → A`. Given **both**
+`A × D ≅ C × B` and `U × V ≅ X × Y`, the following types are isomorphic.
+
+```text
+  (A^U + B^U)^V × (C^X + D^X)^Y
+≅ (A^X + B^X)^Y × (C^U + D^U)^V
+```
+
+Check each premise by identity or a common reduct in the same scope.
+Try both pairings of the sorted summands. Currying and splitting product
+results can spread the inner exponent across many powers. Recover common
+inputs with multiplicity and require that rebuilding both arrows restores
+their exact summands. This also covers a pending result split.
+
+Choose the smaller sorted product to orient the exchange. This prevents
+an immediate reversal. The lemma itself has no ordering premise. Search
+requires two visible binary sums and makes no attempt to reconstruct
+grouping lost by flattening sums or eliminating units. Enumerating shared\ninputs can take exponential time in the number of distinct arguments.
+
 #### Empty and negated types
 
 [Fiore, Di Cosmo & Balat (2006)](REFERENCES.md#remarks-on-isomorphisms-in-typed-lambda-calculi-with-empty-and-sum-types)
@@ -306,7 +328,7 @@ maps in the same step, skip mere renamings and retain direct alternatives.
 
 `rules` lists judgments for documentation and tests. The reducer applies
 deterministic laws while building and rebuilding forms. `oneStep` labels
-choices, including Yoneda, exposure, distribution and domain splitting.
+choices, including Yoneda, exposure, distribution, domain splitting,\nthe rules of Fiore et al. and contextual absorption.
 The label identifies the chosen step even when rebuilding simplifies
 the surrounding term.
 

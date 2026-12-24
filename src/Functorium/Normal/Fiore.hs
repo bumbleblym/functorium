@@ -1,15 +1,15 @@
 {-# LANGUAGE GADTs #-}
 
 -- | Fiore, Di Cosmo & Balat, /Remarks on isomorphisms in typed lambda
--- calculi with empty and sum types/ (2006), §2.3. Only emptiness and
--- negated types admit this Boolean comparison.
-module Functorium.Normal.Fiore (emptySteps) where
+-- calculi with empty and sum types/ (2006), §§2.2–2.3.
+module Functorium.Normal.Fiore (emptySteps, wilkieGurevic) where
 
-import Data.List (delete, nub, partition)
+import Control.Monad (guard)
+import Data.List (delete, group, inits, nub, partition, tails, (\\))
 import Functorium.Normal.Rule
 import Functorium.Normal.Scope
 import Functorium.Normal.Structure
-import Functorium.Term (Former (Fun), Head (Former), Quantifier (Universal))
+import Functorium.Term (Former (Fun), Head (Former), Quantifier (Universal), Tensor (..))
 
 -- A reduced ordered decision tree for non-emptiness. Each test names
 -- a whole opaque atom in the current scope. Follow the empty branch
@@ -112,3 +112,52 @@ determined rest p = case open Here p of
 instances :: Binders n m -> Power n -> [Power m]
 instances ks q = case open Here q of
   Open ls r -> [p | f <- align ls ks, Normal ps <- [rename f (Normal [r])], p <- ps]
+
+-- Lemma 2.5. In a product choose two factors (A^U + B^U)^V and
+-- (C^X + D^X)^Y. Either pairing of the unordered summands may witness
+-- A × D ≅ C × B. Exchange the exponent pairs only if U × V ≅ X × Y.
+-- Orient the exchange by the order of the resulting sorted product.
+wilkieGurevic :: (Normal n -> Normal n -> Bool) -> Normal n -> [(Rule, Normal n)]
+wilkieGurevic commonForm source@(Normal ps) = do
+  p:qs <- tails [r | r@(Power _ (ASum [_,_])) <- ps]
+  q <- qs
+  (a,b,u,v) <- block p
+  (c,d,x,y) <- block q
+  guard ((u,v) /= (x,y))
+  let pair s t = combine Product [s,t]
+      target = combine Product [build a b x y,build c d u v,Normal (delete q (delete p ps))]
+  guard (target < source)
+  guard (equivalent (pair u v) (pair x y))
+  guard (equivalent (pair a d) (pair c b) || equivalent (pair a c) (pair d b))
+  pure (WilkieGurevic,target)
+  where
+    equivalent a b = a == b || commonForm a b
+    build a b u v = arrow v (combine Sum [arrow u a,arrow u b])
+
+-- Currying and splitting results can spread an exponent across several
+-- powers. Recover the common inputs with multiplicity. Check the round
+-- trip so the proposed factorisation cannot change either summand.
+block :: Power n -> [(Normal n, Normal n, Normal n, Normal n)]
+block (Power v (ASum [s,t])) = do
+  let ps = powers s
+      qs = powers t
+      domains = [xs | Power (Normal xs) _ <- ps ++ qs]
+      common = case domains of
+        [] -> []
+        xs:more -> foldl intersection xs more
+      -- Multiset intersection, keeping the smaller multiplicity.
+      intersection us vs = us \\ (us \\ vs)
+  inputs <- map concat (traverse inits (group common))
+  let u = productOf inputs
+      strip rs = productOf [Power (productOf (xs \\ inputs)) h | Power (Normal xs) h <- rs]
+      a = strip ps
+      b = strip qs
+  guard (arrow u a == s && arrow u b == t)
+  pure (a,b,u,v)
+  where
+    -- Read a delayed split without committing the surrounding search
+    -- to it. Rebuilding a distributable result delays it again.
+    powers (Normal [Power (Normal []) (AApp (Former Fun) [u,y])]) =
+      let Normal rs = splitProductResult u y in rs
+    powers (Normal rs) = rs
+block _ = []
