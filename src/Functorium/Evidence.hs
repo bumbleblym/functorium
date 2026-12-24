@@ -23,8 +23,8 @@ baseClass Contravariant = C.Contravariant
 isCanonical :: Variance -> Term -> Bool
 isCanonical v t = baseClass v `elem` providers t
 
--- | Retain declared methods and only those derivations for which no
--- superclass supplies the same closed term.
+-- | Retain declared methods. A derived witness must introduce no chosen
+-- values and add a closed term unavailable from its class or superclasses.
 provisions :: [Provision]
 provisions = concat
   [ at Product Covariant Lax Product

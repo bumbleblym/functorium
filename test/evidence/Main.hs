@@ -119,6 +119,10 @@ $(derivations [d|
   derivedZero :: Control.Monad.MonadPlus f => f Void
   derivedZero = Control.Monad.mzero
 
+  -- The superclass's competing construction is itself derived.
+  derivedUnzip :: Applicative f => f (a,b) -> (f a,f b)
+  derivedUnzip = C.unapply
+
   -- These have valid cell types but introduce a choice outside the inputs.
   chosenZero :: Control.Monad.Fail.MonadFail f => f Void
   chosenZero = Control.Monad.Fail.fail ""

@@ -31,11 +31,24 @@ variance’s base class (`Functor` or `Contravariant`) supplies its closed
 term. Link each class once, with the base class first. State the laws
 that force coincidence without inferring agreement between implementations.
 
-Derived witnesses name local definitions, including the canonical maps
-from variance. Keep a derivation only if neither the class nor any of its
-direct or transitive superclasses already supplies the same closed term.
-Witnesses establish availability independently at each arity. Coherence
-requires separate laws.
+### Derived provisions
+
+Resolve the witness, its owner and its signature before applying the
+[derivation checks](test/evidence/Derivation.hs). A declared method is
+evidence in its own right. A local derivation, including a canonical map
+from variance, must pass both checks independently.
+
+| Check | Admission criterion | Boundary |
+| --- | --- | --- |
+| `NoChosenValues` | Inspect the declaration GHC compiles. Allow its arguments, methods of the class or its superclasses, and explicitly trusted constructors and polymorphic combinators. | A literal, arbitrary constant or unapproved helper can introduce a choice outside the inputs. A type alone cannot exclude that choice. |
+| `Minimality` | Remove the candidate once. Reject it if another provision of the class or any direct or transitive superclass supplies the exact same closed term. | Both declared and derived provisions count. An overlapping reduction key alone cannot make another cell redundant. |
+
+These are tested catalogue criteria. The structural check assumes the
+trusted primitives behave as intended. Minimality is relative to the
+recorded provisions and superclass graph. Neither check establishes
+coherence between an operation and a unit.
+
+### Guide and signatures
 
 The guide keeps `operationClasses` and `unitClasses` separate. Only an
 operation provider can be the primary graph link. The mapping class

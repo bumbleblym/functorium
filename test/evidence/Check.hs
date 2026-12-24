@@ -3,11 +3,11 @@
 module Check (checkProvisions) where
 
 import Control.Monad (forM, forM_, unless, when)
-import Data.List (intersect, nub)
+import Data.List (nub)
 import qualified Data.Map.Strict as Map
 import qualified Data.Set as Set
 import qualified Data.Text as Text
-import Derivation (checkBody)
+import Derivation (DerivationCheck (..), checkDerivation)
 import qualified Functorium as C
 import Functorium.Evidence
 import Functorium.Normal (Closed, matches)
@@ -24,19 +24,20 @@ checkProvisions = do
               | op <- binaryOperations, f <- [operationTerm,unitTerm], let t = f op]
   checkMatches index cells
   checked <- forM provisions $ \p@(Provision cls t (WitnessName label)) -> do
-    (method,inherited) <- check p
-    unless (null inherited) $ reportError $
-      Text.unpack label ++ " (" ++ show cls ++ ") at " ++ Text.unpack (T.renderTerm t)
-      ++ " is already provided by " ++ show inherited
-    pure (cls,t,method)
+    witness <- resolve p
+    case witness of
+      Declared name -> pure (cls,t,Just name)
+      Derived name -> do
+        issues <- checkDerivation provisions p name
+        forM_ issues $ \(rule,reason) -> reportError $
+          show rule ++ " failed for " ++ Text.unpack label ++ " (" ++ show cls ++ ") at "
+          ++ Text.unpack (T.renderTerm t) ++ ": " ++ reason
+        pure (cls,t,Nothing)
   unique "provision" checked
   let declared = [(t,(c,n)) | (c,t,Just n) <- checked]
       expected = methodsAt index
       actual t = Set.fromList [m | (u,m) <- declared, u == t]
   forM_ cells $ \(t,_) -> exact t (expected t) (actual t)
-  forM_ [(c,t) | (c,t,Nothing) <- checked] $ \(c,t) ->
-    when (any (\(u,(d,_)) -> u == t && c == d) declared) $
-      fail ("redundant derivation for " ++ show (c,t))
   runIO (putStrLn ("Indexed " ++ show (Set.size (Set.unions (Map.elems index))) ++ " methods"))
 
   -- Each change isolates one mismatch while leaving a real witness in scope.
@@ -53,13 +54,8 @@ checkProvisions = do
         , candidate C.Comonad counit "Control.Comonad.extract"
         , candidate C.Representable choice "zip'Representable"
         , candidate C.Apply consumer "Data.Functor.Apply.<.>"
-        , candidate C.MonadFail zero "chosenZero"
-        , candidate C.MonadFail zero "namedZero"
-        , candidate C.MonadFail zero "hiddenZero"
-        , candidate C.MonadFail zero "unrelatedZero"
-        , candidate C.MonadPlus zero "unquotedZero"
         , candidate C.Apply pair "missingWitness" ] $ \bad ->
-    rejects (show bad) (check bad)
+    rejects (show bad) (resolve bad)
 
   -- Unapply and SumAlt share a key. Either one losing its canonical
   -- construction makes the entire match invalid, in either order.
@@ -101,12 +97,36 @@ checkProvisions = do
   when (any ((== C.RepeatWithIndex) . fst) (expected zero)) $
     fail "the instance index of irepeat became a universally quantified element"
 
-  -- The corresponding class methods are retained. Local aliases must
-  -- pass the type check and still expose the direct or transitive provider.
+  -- Resolve the type before checking the body. Each negative control
+  -- must fail exactly the named checks, independently of reporting order.
+  let expect checks pool p = do
+        Derived name <- resolve p
+        issues <- checkDerivation pool p name
+        unless (Set.fromList (map fst issues) == Set.fromList checks) $
+          fail (show p ++ " expected " ++ show checks ++ ", got " ++ show issues)
+      fromClass cls = [p | p@(Provision c _ _) <- provisions, c == cls]
+      unquoted = candidate C.MonadPlus zero "unquotedZero"
+      unzipF = candidate C.Functor split "unzip'Functor"
+      sumAltF = candidate C.Functor tagged "sumAlt'Functor"
+      alias = candidate C.Applicative split "derivedUnzip"
+  -- Two derived cells can share a method key. Only the exact term of
+  -- the superclass makes this stronger constraint redundant.
+  expect [] provisions unzipF
+  expect [] [alias,sumAltF] alias
+  expect [Minimality] [alias,unzipF] alias
+  forM_ ["chosenZero","namedZero","hiddenZero","unrelatedZero"] $ \w -> do
+    let p = candidate C.MonadFail zero w
+    expect [NoChosenValues] [p] p
+  expect [NoChosenValues] [unquoted] unquoted
+
+  -- Keep the body fixed and change only its competing providers.
+  -- Alternative is a direct superclass, Applicative a transitive one.
   forM_ [ (candidate C.MonadPlus zero "derivedZero", C.Alternative)
-        , (candidate C.MonadZip pair "derivedZip", C.Applicative) ] $ \(p,parent) -> do
-    (_,inherited) <- check p
-    unless (inherited == [parent]) (fail ("expected " ++ show parent ++ " to supply " ++ show p))
+        , (candidate C.MonadZip pair "derivedZip", C.Applicative) ] $ \(p@(Provision cls _ _),parent) -> do
+    expect [] [p] p
+    expect [Minimality] (p : fromClass cls) p
+    expect [Minimality] (p : fromClass parent) p
+  expect [NoChosenValues,Minimality] (unquoted : provisions) unquoted
   pure []
   where
     rejects label action = do
@@ -132,25 +152,25 @@ exact t expected actual =
     Text.unpack (T.renderTerm t) ++ " missing " ++ show (Set.toList (expected Set.\\ actual))
     ++ ", unexpected " ++ show (Set.toList (actual Set.\\ expected))
 
--- Check the witness first, then report any superclasses that make a
--- local derivation redundant. Declared methods always stand on their own.
-check :: Provision -> Q (Maybe Name,[C.ClassId])
-check (Provision cls expected (WitnessName label)) = do
+data Witness = Declared Name | Derived Name
+
+-- Establish the witness's identity, owner and type independently of the
+-- two checks that apply only to local derivations.
+resolve :: Provision -> Q Witness
+resolve (Provision cls expected (WitnessName label)) = do
   let witness = Text.unpack label
       reject msg = fail (witness ++ " (" ++ show cls ++ "): " ++ msg)
   here <- loc_module <$> location
   owner <- className cls
   name <- lookupValueName witness >>= maybe (reject "missing witness") pure
   info <- reify name
-  (ty,method,inherited) <- case info of
-    ClassOpI _ t c | c == owner -> pure (t, Just name, [])
+  (ty,source) <- case info of
+    ClassOpI _ t c | c == owner -> pure (t, Declared name)
                    | otherwise -> reject ("method belongs to " ++ show c)
-    VarI _ t _ | nameModule name == Just here -> do
-      checkBody cls name
-      pure (t, Nothing, ancestors cls `intersect` providers expected)
+    VarI _ t _ | nameModule name == Just here -> pure (t, Derived name)
     _ -> reject "expected a class method or a local definition"
   actual <- signature cls owner ty
   unless (T.kindOf [] actual == Right T.Type && T.kindOf [] expected == Right T.Type &&
           matches actual expected) $
     reject ("expected " ++ Text.unpack (T.renderTerm expected) ++ ", got " ++ pprint ty)
-  pure (method,inherited)
+  pure source

@@ -80,11 +80,19 @@ occur at any number of cells.
 Keep instance indices fixed and additional constraints visible when
 computing the key.
 
-Check a [derived witness](test/evidence/Derivation.hs) against the same
-quoted definition GHC compiles. Build it from its arguments, methods of
-the class or its superclasses, and fixed polymorphic combinators and
-constructors. A type alone cannot rule out a chosen value such as the
-message in `fail ""`.
+For [derived provisions](ARCHITECTURE.md#derived-provisions), first resolve
+a well-typed witness. Assert the exact set of failed checks, including
+the empty set for an admitted case. A resolution error must fail the
+test even when the derivation should be rejected.
+
+- For `NoChosenValues`, hold competing providers fixed. Compare an
+  approved construction with a literal such as the message in `fail ""`,
+  a named constant, a helper hiding the choice and an unrelated method.
+  Require the same quoted body that GHC compiles.
+- For `Minimality`, keep the witness fixed. Add a competing method of the
+  same class, a direct or transitive superclass, or an inherited derivation.
+  Check an overlapping key at a distinct cell as a near miss.
+- Include a case that fails both checks to catch early exits.
 
 ## Iterate locally
 
