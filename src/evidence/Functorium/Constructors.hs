@@ -25,10 +25,12 @@ reifiedConstructor :: TH.Name -> Maybe Constructor
 reifiedConstructor = flip Map.lookup byGHC
 
 origin :: Constructor -> Maybe Origin
-origin c = lookup c [(ctor,o) | (_,ctor,o) <- constructorRows reading]
+origin = flip Map.lookup origins
+  where origins = Map.fromList [(c,o) | (_,c,o) <- constructorRows reading]
 
 directionalWitnesses :: Constructor -> [(Polarity,InstanceDecl)]
 directionalWitnesses c
   | origin c == Just Abstract, Representational:_ <- reverse (constructorRoles c) =
-      witnesses (classRows reading) c
+      evidence c
   | otherwise = []
+  where evidence = witnesses (classRows reading)

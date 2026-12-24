@@ -4,6 +4,7 @@
 
 -- | The preprocessor loads all exposed evidence modules for their instances.
 -- Explicit imports below select public spellings and visible representations.
+-- Build the reduction graph downstream, outside this import environment.
 module Functorium.Reading (reading) where
 
 import Functorium.Inventory

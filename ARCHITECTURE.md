@@ -26,7 +26,16 @@ in [References](REFERENCES.md), outside the exported catalogue.
 term it supplies and a named Haskell witness. Seed one [reduction graph](REDUCTION.md#search-and-matching)
 with every reified method and every operation and unit. At build time,
 [project each component](src/evidence/Functorium/SignatureIndex.hs) onto
-its cells. Each method in the component supplies each of those cells.
+its cells. The [index splice](src/evidence/Functorium/SignatureIndex/Compile.hs)
+reifies the method signatures and runs the catalogue search once. It
+stores the seeds, labelled graph, measures, component IDs and projections
+in separate literals. The exporter needs only the matches. The evidence
+suite reads the same index and checks every vertex and edge. Graph
+references use positions in the sorted vertex table. Decoding a bound
+variable checks its position against the enclosing scope. Each literal
+must round trip during compilation.
+
+Each method in the component supplies each of its cells.
 For example, `Alt` and `Alternative` both provide choice. The inspector
 lists them at that operation. The graph retains curated extensions with
 their reasons and curated analogies between classes.
@@ -631,6 +640,9 @@ material range independently of alpha to retain contrast.
 [Development reload](dev.mjs) serves loopback only. In the combined shell
 the exporter checks source, dependency and output digests before rebuilding.
 The frontend shell reads an existing snapshot and never invokes Cabal.
+It reports the snapshot revision. A difference from the checkout or
+its content pin warns of stale exports. Generated builds enforce the
+pin, and both paths run the same frontend compatibility checks.
 [Nix](flake.nix) filters Cabal inputs and caches the exported data
 separately from the frontend.
 Include Haskell test sources by extension so new modules reach the
@@ -638,12 +650,14 @@ packaged build without making it depend on browser fixtures.
 For local build commands see the [README](README.md).
 
 [Testing](TESTING.md) covers local commands and regression design.
-The Playwright runner owns one browser per engine and isolates groups
+Each Playwright process owns one browser per engine and isolates groups
 in fresh contexts. The coordinate matrix uses a new document per size
 and projection to keep URL writes within WebKit's history limit.
 
 [CI](.github/workflows/ci.yml) tests the Linux x64 Pages archive in
-parallel browsers before serialised deployment. It checks main again
+parallel browsers before serialised deployment. WebKit splits independent
+groups between two jobs. Each Linux architecture also checks the named
+Haskell and frontend shells and the combined development shell. It checks main again
 immediately before publishing. ARM Linux runs alongside x64.
 The [Apple Silicon workflow](.github/workflows/macos.yml) runs weekly
 and on manual dispatch, including the installed Chrome typography check.

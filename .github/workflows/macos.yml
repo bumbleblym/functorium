@@ -31,7 +31,11 @@ jobs:
           nix build --no-update-lock-file -L
       - name: Verify a reproducible rebuild
         run: nix build --no-update-lock-file --rebuild --no-link -L
-      - name: Exercise the development shell and packaged launcher
+      - name: Run Haskell tests in the Haskell shell
+        run: nix develop --no-update-lock-file .#haskell -c cabal test --test-show-details=direct
+      - name: Test the packaged snapshot in the frontend shell
+        run: nix develop --no-update-lock-file .#frontend -c python3 test/snapshot.py
+      - name: Exercise the combined shell and packaged launcher
         run: |
           nix develop --no-update-lock-file -c npm test
           nix develop --no-update-lock-file -c python3 test/serve.py

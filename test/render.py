@@ -3163,6 +3163,8 @@ def main():
     parser = ArgumentParser(description=__doc__, allow_abbrev=False)
     engines = ("firefox", "chromium", "webkit")
     parser.add_argument("engine", nargs="?", choices=engines)
+    parser.add_argument("--shard", default="1/1", metavar="I/N",
+                        help="run part I of N, distributing whole groups round-robin")
     parser.add_argument("--typography", action="store_true", help="alias for --group typography")
     parser.add_argument("--group", choices=tuple(GROUPS), action="append", default=[],
                         help="run a group, repeat to combine groups (default all)")
@@ -3176,10 +3178,18 @@ def main():
         if groups and "coordinates" not in groups:
             parser.error("--viewport applies to the coordinates group")
         groups = groups or ["coordinates"]
+    groups = groups or list(GROUPS)
+    try:
+        part, count = map(int, args.shard.split("/"))
+    except ValueError:
+        parser.error("--shard expects I/N")
+    if not 1 <= part <= count <= len(groups):
+        parser.error("--shard requires 1 <= I <= N <= number of selected groups")
+    groups = groups[part - 1::count]
     sizes = [tuple(map(int, s.split("x"))) for s in dict.fromkeys(args.viewport)]
     with site() as url, sync_playwright() as pw:
         for name in ([args.engine] if args.engine else engines):
-            run(getattr(pw, name), url, groups or GROUPS, sizes or VIEWPORTS)
+            run(getattr(pw, name), url, groups, sizes or VIEWPORTS)
 
 
 if __name__ == "__main__":

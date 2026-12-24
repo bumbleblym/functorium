@@ -23,15 +23,18 @@ Use `nix develop .#haskell` for GHC and Cabal. Run `cabal test` there.
 
 Use `nix develop .#frontend` for Node and Python. This shell reuses the
 four JSON files in `dist/`. On a fresh checkout, download the published
-snapshot once inside the shell.
+snapshot and its revision together inside the shell.
 
 ```sh
 mkdir -p dist
-curl -fsSL --fail-early 'https://bumbleblym.github.io/functorium/{catalogue,operations,guide,comparisons}.json' -o 'dist/#1.json'
+curl -fsSL --fail-early 'https://bumbleblym.github.io/functorium/{catalogue.json,operations.json,guide.json,comparisons.json,revision.txt}' -o 'dist/#1'
 ```
 
 In the frontend shell, `npm run dev` reloads web edits and `npm test` runs
-the frontend checks. Both leave the snapshot unchanged.
+the frontend checks. Both leave the snapshot unchanged. Tests report
+the snapshot revision and warn if the exports may be stale. Refresh the
+download above or use the full shell to regenerate from local sources.
+An incompatible snapshot still fails the frontend checks.
 
 For the full CI toolchain and automatic catalogue regeneration, use
 

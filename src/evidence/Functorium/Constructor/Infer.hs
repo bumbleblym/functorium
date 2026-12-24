@@ -76,13 +76,17 @@ definition n = reify n >>= \info -> case info of
 -- entire last parameter. A specialised or conditional instance remains
 -- in the catalogue with its own prerequisites.
 witnesses :: [ClassDecl] -> T.Constructor -> [(V.Polarity,InstanceDecl)]
-witnesses ds ctor =
-  [(direction,i)
-  | (cls,direction) <- [(C.Functor,V.Positive),(C.Contravariant,V.Negative)]
-  , d <- ds, classId d == cls, i@(InstanceDecl [] _ [T.App (T.Con c) args]) <- instanceDecls d
-  , T.constructorName c == T.constructorName ctor
-  , let vars = [x | T.App (T.Var x) [] <- args]
-  , length args + 1 == length (T.constructorRoles ctor), length (nub vars) == length args]
+witnesses ds = \ctor -> Map.findWithDefault [] ctor byHead
+  where
+    -- Build one lookup per reading. Preserve duplicate instances so
+    -- the ambiguity check can reject them.
+    byHead = Map.fromListWith (flip (++))
+      [(c,[(direction,i)])
+      | (cls,direction) <- [(C.Functor,V.Positive),(C.Contravariant,V.Negative)]
+      , d <- ds, classId d == cls
+      , i@(InstanceDecl [] owner [T.App (T.Con c) args]) <- instanceDecls d, owner == cls
+      , let vars = [x | T.App (T.Var x) [] <- args]
+      , length args + 1 == length (T.constructorRoles c), length (nub vars) == length args]
 
 inferConstructors :: [(Name,Text.Text)] -> ([T.Constructor] -> Q [ClassDecl])
                   -> Q [(Name,T.Constructor,Origin)]
@@ -98,10 +102,11 @@ inferConstructors heads readClasses = do
   -- Read the instance heads against the kind skeleton first. This breaks
   -- the dependency of abstract actions on the kinds they will annotate.
   ds <- readClasses [c | (_,c,_,_) <- rows]
-  let row (n,ctor,source,def) = do
+  let evidence = witnesses ds
+      row (n,ctor,source,def) = do
         let rs = T.constructorRoles ctor
             arity = length rs
-            dirs = [p | source == Abstract, (p,_) <- witnesses ds ctor]
+            dirs = [p | source == Abstract, (p,_) <- evidence ctor]
             actions env = case (source,def) of
               (Fields,Just (bs,ts)) | length bs == arity ->
                 [foldr (V.\/) V.Phantom (map (field env b) ts) | b <- bs]

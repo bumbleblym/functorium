@@ -1,3 +1,5 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 -- | Judgments in the total, extensional model of REDUCTION.md.
 -- Rewriting under an opaque head assumes transport of isomorphisms.
 -- Yoneda also assumes parametricity and lawful declared mapping actions.
@@ -10,6 +12,7 @@
 module Functorium.Normal.Rule
   ( Rule (..), rules, Progress (..), progress ) where
 
+import Data.Data (Data)
 import Functorium.Term (FixedPoint, Tensor (..))
 import Functorium.Universe (universe)
 import Functorium.Variance (Polarity)
@@ -45,7 +48,7 @@ data Rule
   | ExposeRepresentingMaps Polarity
     -- ^ Reverse Eq. (2) then use Fig. 3's upper schema for covariance.
     -- Reverse Eq. (1) then use the lower schema for contravariance.
-  deriving (Eq, Ord, Show)
+  deriving (Data, Eq, Ord, Show)
 
 -- | Presentation order, independent of search. Follow Fig. 4 row by row,
 -- instantiating the paired tensor laws where each appears.

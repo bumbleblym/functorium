@@ -1,3 +1,4 @@
+import './test/exports.mjs'
 import './test/preferences.mjs'
 import './test/edges.mjs'
 import './test/guide.mjs'
@@ -14,11 +15,6 @@ import { layoutFor, route, nodeW, nodeH } from './dist/graph.js'
 import { pages, project, libraries } from './dist/model.js'
 
 execFileSync(process.execPath, ['--check', 'dist/app.js'])
-// The hash pins authored content across different GHC package sets.
-const digest = execFileSync(process.execPath, ['test/semantic-hash.mjs', 'dist/catalogue.json'], {
-  encoding: 'utf8',
-})
-assert.equal(digest.trim(), readFileSync('test/catalogue.sha256', 'utf8').trim(), 'Catalogue content changed')
 for (const file of ['LICENSE', 'THIRD_PARTY_NOTICES.txt']) {
   assert.deepEqual(readFileSync('dist/' + file), readFileSync(file))
 }

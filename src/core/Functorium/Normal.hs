@@ -12,7 +12,7 @@ module Functorium.Normal
   , Boundary (..), SeedError (..), checkSeed, checkForm
   , factorise, domainCases, candidates, oneStep
   , unfold, Measure (..), measure, normalise, matches, reductions
-  , ReductionGraph, reductionGraph, graphEdges, graphMeasures, componentIds, connected
+  , ReductionGraph (..), reductionGraph, connected
   ) where
 
 import qualified Data.Graph as Graph
@@ -139,7 +139,7 @@ data ReductionGraph = ReductionGraph
   { graphEdges :: Map.Map Closed (Set (Rule,Closed))
   , graphMeasures :: Map.Map Closed Measure
   , componentIds :: Map.Map Closed Closed
-  }
+  } deriving (Eq)
 
 -- | Seed every signature together. Even an isolated vertex belongs to
 -- one component. The least form is just a deterministic component ID.

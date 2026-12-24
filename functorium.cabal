@@ -57,6 +57,7 @@ library functorium-evidence
     Functorium.Declarations
     Functorium.Reification
     Functorium.SignatureIndex
+    Functorium.SignatureIndex.Compile
   other-modules:
     Functorium.ClassNames
     Functorium.Inventory
@@ -120,7 +121,7 @@ test-suite evidence
   ghc-options: -Wall
   hs-source-dirs: test/evidence test/common
   main-is: Main.hs
-  other-modules: Timing, Check, Derivation, Methods, Prism
+  other-modules: Timing, Check, ConstructorWitnesses, Derivation, Methods, Prism
   build-depends:
     functorium,
     base >=4.16 && <5,

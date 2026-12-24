@@ -2,7 +2,7 @@
 
 module Check (checkProvisions) where
 
-import Control.Exception (evaluate)
+import ConstructorWitnesses (checkConstructors)
 import Control.Monad (forM, forM_, unless, when)
 import Data.List (nub)
 import qualified Data.Map.Strict as Map
@@ -11,8 +11,6 @@ import qualified Data.Text as Text
 import Derivation (DerivationCheck (..), checkDerivation)
 import qualified Functorium as C
 import Functorium.Universe (universe)
-import Functorium.Constructors (constructors, directionalWitnesses, origin)
-import qualified Functorium.Declarations as D
 import Functorium.Evidence
 import Functorium.Normal (ReductionGraph, connected, graphEdges, componentIds, graphMeasures, matches)
 import Functorium.Operations (Operation (..), Orientation (..), Side (..), binaryOperations, operationTerm, unitTerm, polarity)
@@ -40,18 +38,19 @@ checkProvisions :: Q Exp
 checkProvisions = do
   putQ (Samples [])
   timedQ "constructor roles and instance evidence" checkConstructors
-  entries <- timedQ "check declarations and reify method signatures" methodSignatures
-  let cells = [(t,isCanonical (polarity op) t)
+  let index = catalogueIndex
+      entries = indexedMethods index
+      cells = [(t,isCanonical (polarity op) t)
               | op <- binaryOperations, f <- [operationTerm,unitTerm], let t = f op]
-  index <- timedQ "validate seeds and index signatures" $ do
-    i <- either (fail . show) pure (indexSignatures entries (map fst cells))
-    _ <- runIO (evaluate (Map.size (methodMatches i) + Set.size (restatements i) +
-                          Set.size (cellMerges i) + Map.size (graphEdges (signatureGraph i))))
-    pure i
-  let graph = signatureGraph index
+      graph = signatureGraph index
       cost = (graphMeasures graph Map.!)
       resolve = resolveIn graph
       expected = (methodMatches index Map.!)
+  timedQ "compiled graph covers every method and cell" $ do
+    let roots = map fst entries ++ map fst cells
+    unless (all (\t -> Map.member (N.factorise t) (graphEdges graph)) roots &&
+            Map.keysSet (methodMatches index) == Set.fromList (map fst cells)) $
+      fail "incomplete compiled signature index"
   timedQ "canonical providers" $ checkMatches index (Set.fromList [t | (t,True) <- cells])
   timedQ "grammar preserved at every vertex" $
     forM_ (Map.keys (graphEdges graph)) (either (fail . show) pure . N.checkForm)
@@ -87,22 +86,6 @@ checkProvisions = do
   timedQ "negative controls and graph projections" (checkControls index resolve expected actual)
   Just (Samples times) <- getQ
   lift (reverse times)
-
--- The only directional instance witnesses are from the class reading.
-checkConstructors :: Q ()
-checkConstructors = forM_ constructors $ \c -> do
-  let ws = directionalWitnesses c
-      lastAction (T.Arrow v _ T.Type) = v
-      lastAction (T.Arrow _ _ k) = lastAction k
-      lastAction T.Type = T.Invariant
-      admitted = [p | origin c == Just D.Abstract
-                     , T.Representational:_ <- [reverse (T.constructorRoles c)]
-                     , p <- [V.Positive,V.Negative], V.index (lastAction (T.constructorKind c)) p]
-  unless (map fst ws == admitted) (fail ("wrong directional evidence for " ++ show c))
-  forM_ ws $ \(p,i) -> do
-    let cls = case p of V.Positive -> C.Functor; V.Negative -> C.Contravariant
-    unless (null (D.instanceContext i) && i `elem` D.instanceDecls (D.declaration cls))
-      (fail ("instance from outside the class reading for " ++ show c))
 
 -- Inspect the predicates before testing the graph so a rejected witness
 -- cannot mask a missing or mistranslated constraint.
@@ -158,7 +141,31 @@ checkControls index resolve expected actual = do
       counit = unitTerm (Operation (Side Dual T.Sum) (Side Dual T.Sum))
       consumer = operationTerm (Operation (Side Dual T.Product) (Side Id T.Product))
       candidate cls t w = Provision cls t (WitnessName (Text.pack w))
-  let decide = operationTerm (Operation (Side Dual T.Sum) (Side Id T.Product))
+      decide = operationTerm (Operation (Side Dual T.Sum) (Side Id T.Product))
+      split = operationTerm (Operation (Side Dual T.Product) (Side Dual T.Product))
+  -- Independent lower bounds. The index and its projection can agree
+  -- even if both lose a method, including one of several from one class.
+  let require label t witnesses = timedQ ("provider lower bound: " ++ label) $
+        forM_ witnesses $ \(cls,w) ->
+          unless (candidate cls t w `elem` provisions && cls `elem` providers t) $
+            fail ("missing " ++ show cls ++ " witness " ++ w ++ " at " ++ label)
+  require "pairing" pair
+    [ (C.Apply,"Data.Functor.Apply.<.>"), (C.Apply,"Data.Functor.Apply.liftF2")
+    , (C.Applicative,"Control.Applicative.<*>"), (C.Applicative,"Control.Applicative.liftA2")
+    , (C.Zip,"Data.Zip.zip"), (C.Zip,"Data.Zip.zipWith")
+    , (C.KeyZip,"Data.Key.zip"), (C.KeyZip,"Data.Key.zipWith"), (C.KeyZip,"Data.Key.zap")
+    , (C.MonadZip,"Control.Monad.Zip.mzip"), (C.MonadZip,"Control.Monad.Zip.mzipWith")
+    , (C.ComonadApply,"Control.Comonad.<@>"), (C.Representable,"zip'Representable") ]
+  require "choice" choice
+    [ (C.Alt,"Data.Functor.Alt.<!>"), (C.Alternative,"Control.Applicative.<|>")
+    , (C.MonadPlus,"Control.Monad.mplus") ]
+  require "zero" zero
+    [ (C.Plus,"Data.Functor.Plus.zero"), (C.Alternative,"Control.Applicative.empty")
+    , (C.MonadPlus,"Control.Monad.mzero"), (C.Align,"Data.Align.nil") ]
+  require "split" split
+    [ (C.Unzip,"Data.Zip.unzip"), (C.Unzip,"Data.Zip.unzipWith")
+    , (C.MonadZip,"Control.Monad.Zip.munzip"), (C.Functor,"unzip'Functor") ]
+
   timedQ "choice restatements provide their operations" $
     forM_ [(choice, [C.Alt,C.Alternative]), (decide, [C.Decide,C.Decidable])] $ \(t,owners) -> do
       let methods = expected t
@@ -179,8 +186,7 @@ checkControls index resolve expected actual = do
 
   -- Unapply and SumAlt share a component. Either one losing its canonical
   -- construction makes the entire match invalid, in either order.
-  let split = operationTerm (Operation (Side Dual T.Product) (Side Dual T.Product))
-      tagged = operationTerm (Operation (Side Id T.Sum) (Side Id T.Sum))
+  let tagged = operationTerm (Operation (Side Id T.Sum) (Side Id T.Sum))
       coSplit = operationTerm (Operation (Side Id T.Sum) (Side Dual T.Product))
       coTagged = operationTerm (Operation (Side Dual T.Product) (Side Id T.Sum))
       trivial = [unitTerm (Operation (Side o t) target) | o <- universe, t <- universe,

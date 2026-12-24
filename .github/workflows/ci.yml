@@ -31,7 +31,11 @@ jobs:
           nix build --no-update-lock-file -L
       - name: Verify a reproducible rebuild
         run: nix build --no-update-lock-file --rebuild --no-link -L
-      - name: Exercise the development shell and packaged launcher
+      - name: Run Haskell tests in the Haskell shell
+        run: nix develop --no-update-lock-file .#haskell -c cabal test --test-show-details=direct
+      - name: Test the packaged snapshot in the frontend shell
+        run: nix develop --no-update-lock-file .#frontend -c python3 test/snapshot.py
+      - name: Exercise the combined shell and packaged launcher
         run: |
           nix develop --no-update-lock-file -c npm test
           nix develop --no-update-lock-file -c python3 test/serve.py
@@ -56,7 +60,7 @@ jobs:
 
   browser:
     needs: linux
-    name: Browser (${{ matrix.engine }})
+    name: Browser (${{ matrix.engine }}${{ matrix.shard && format(' {0}', matrix.shard) || '' }})
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
@@ -65,9 +69,14 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        engine: [chrome, chromium, firefox, webkit]
+        engine: [chrome, chromium, firefox]
+        include:
+          - engine: webkit
+            shard: '1/2'
+          - engine: webkit
+            shard: '2/2'
     concurrency:
-      group: ${{ github.workflow }}-${{ github.ref }}-${{ matrix.engine }}
+      group: ${{ github.workflow }}-${{ github.ref }}-${{ matrix.engine }}-${{ matrix.shard }}
       cancel-in-progress: true
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -87,12 +96,13 @@ jobs:
         if: matrix.engine != 'chrome'
         env:
           ENGINE: ${{ matrix.engine }}
+          SHARD: ${{ matrix.shard }}
         run: |
           python3 -m venv "$RUNNER_TEMP/browsers"
           source "$RUNNER_TEMP/browsers/bin/activate"
           python -m pip install -r test/requirements.txt
           python -m playwright install --with-deps "$ENGINE"
-          python -B test/render.py "$ENGINE"
+          python -B test/render.py "$ENGINE" --shard "${SHARD:-1/1}"
 
   deploy:
     name: Deploy GitHub Pages

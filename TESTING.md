@@ -119,9 +119,13 @@ the indexed filtering superclass introduced by witherable 0.5.
 Use `NonEmpty`, `Predicate` and `Endo` for positive, negative and mixed
 field paths. Check both directions for a phantom parameter and preserve
 nominal arguments through every phase of reduction. The
-[compile-time checks](test/evidence/Check.hs) require exactly one matching
+[compile-time checks](test/evidence/ConstructorWitnesses.hs) require exactly one matching
 instance from the class reading for each available abstract direction.
 Visible types such as `Maybe` obtain their actions from fields.
+Use independent positive fixtures for `IO` and `Maybe`. Reject a missing,
+duplicate or extra direction, an incorrect class or head, a conditional
+instance, an instance for a visible constructor, a wrong kind and a wrong
+source. Check the specific reason for each rejection.
 
 ## Test a kind judgment
 
@@ -285,7 +289,13 @@ syntax, encode them independently and require `fromTH (toTH t) == Right t`.
 Cover higher-kinded parameters, applied predicates, equality and classes
 with the same short name. Reject unbound variables and unread constructors.
 
-Compare methods by declaring class and GHC name. Test an omitted method
+Compare methods by declaring class and GHC name. The declared provisions
+and the evidence suite share the compiled index. Keep hand-written
+[lower bounds](test/evidence/Check.hs) on the witnesses and provider
+classes at pairing, choice, zero and split. A missing witness must fail
+even if the index and its projection agree. Allow additional witnesses.
+
+Test an omitted method
 even when another method of that class remains. For a method shared by
 several cells, remove each canonical provider in turn and require the
 index check to fail. Keep instance indices fixed and additional constraints
@@ -329,10 +339,11 @@ cabal test catalogue-test evidence --test-show-details=direct
 Both suites report [monotonic elapsed milliseconds](test/common/Timing.hs).
 Time a generated law once for all its cases. A group includes its nested
 checks, so adding every printed row double-counts work. The evidence
-splice records reification, indexing, witness and control times at
+splice records graph validation, witness and control times at
 compile time. Its test executable prints the samples from the last build
 and measures the reading prism and position check afresh. Rebuild the evidence
-suite to remeasure the splice.
+suite to remeasure the splice. Measure the initial reification and
+index construction in the library build of `Functorium.Evidence`.
 
 ### Profile the reading
 
@@ -411,8 +422,14 @@ compilation. The revised run includes the new signature tests and timers.
 Run `npm test` in `nix develop` for Cabal, export and Node checks. Use
 `nix develop .#haskell` for individual Cabal suites. In
 `nix develop .#frontend`, `npm test` checks the frontend against an
-[existing JSON snapshot](README.md#development). Both browser harnesses
-serve the current `dist/`.
+[existing JSON snapshot](README.md#development). It reports
+`dist/revision.txt` when supplied. Stale exports trigger a warning.
+Missing JSON files, malformed data and incompatible frontend behaviour
+still fail. The combined shell and packaged build require the current
+catalogue hash. After `nix build`, run
+`nix develop .#frontend -c python3 test/snapshot.py` to exercise the
+downloaded layout without Haskell sources or a Cabal cache. Both browser
+harnesses serve the current `dist/`.
 
 ```sh
 python3 test/browser.py --viewport 320x568 --viewport 844x390 google-chrome
@@ -428,6 +445,10 @@ python -B test/render.py --group catalogue --group branches
 
 Repeat `--viewport` to add sizes to the Chrome harness. With no viewport
 arguments it runs every size. Pass browser flags after the executable.
+
+CI runs WebKit with `--shard 1/2` and `--shard 2/2`. The runner distributes
+whole groups in turn, keeping their ordered gestures together. New groups
+are included automatically. Omitting `--shard` runs every selected group.
 
 Omitting the engine runs all three Playwright engines. A viewport alone
 selects the coordinate matrix, including every operation, chart, projection

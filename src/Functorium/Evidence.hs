@@ -3,13 +3,14 @@
 -- | Class operations and units, witnessed in the evidence test suite.
 module Functorium.Evidence
   ( WitnessName (..), Provision (..), provisions, providers, baseClass, isCanonical
-  , SignatureIndex (..), indexSignatures
+  , SignatureIndex (..), indexSignatures, catalogueIndex
   ) where
 
 import Data.List (nub, partition)
 import Data.Text (Text)
-import qualified Data.Text as Text
+import Functorium.Reification (Method)
 import Functorium.SignatureIndex
+import Functorium.SignatureIndex.Compile (compileIndex)
 import qualified Functorium.Identifiers as C
 import Functorium.Operations
 import Functorium.Term (Tensor (..), Term)
@@ -28,8 +29,8 @@ isCanonical v t = baseClass v `elem` providers t
 
 -- Declared witnesses come from the shared graph, including methods
 -- restating an operation under a different class or method name.
-declared :: [(Term,[(C.ClassId,String)])]
-declared = $(declaredProvisions [f op | op <- binaryOperations, f <- [operationTerm,unitTerm]])
+catalogueIndex :: SignatureIndex Method
+catalogueIndex = $(compileIndex [f op | op <- binaryOperations, f <- [operationTerm,unitTerm]])
 
 -- Only constructions without a declared method need a supplied witness.
 -- Their types and minimality are checked separately in the evidence suite.
@@ -57,10 +58,12 @@ provisions :: [Provision]
 provisions =
   [ Provision cls t (WitnessName name)
   | op <- binaryOperations, t <- [operationTerm op,unitTerm op]
-  , let methods = [(c,Text.pack n) | (c,n) <- at declared t]
+  , let methods = at declared t
         (base,others) = partition ((== baseClass (polarity op)) . fst) (methods ++ at derived t)
   , (cls,name) <- base ++ others ]
-  where at table t = maybe [] id (lookup t table)
+  where
+    declared = declaredProvisions catalogueIndex
+    at table t = maybe [] id (lookup t table)
 
 -- | Show each class once, even when several methods supply the same cell.
 -- Use the closed term for identity since all maps to () share a key.
