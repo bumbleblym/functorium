@@ -117,13 +117,14 @@ keep their names. `rename`, `weaken`, `strengthenAt` and `substitute` share
 the capture-avoiding traversal `walk`. At a binder, `liftAction` preserves
 the new local variable and weakens outer replacements. An applied head
 must remain a slot. A bare variable can be replaced by an entire term.
-Exchange and absorption can inspect adjacent universal binders together.
-An existential keeps one witness shared across its entire body. Neither
-an existential nor a fixed point can enter a universal binder group.
+Exchange groups adjacent binders of the same quantifier. A change of
+quantifier or a fixed point ends the group. Only universal groups can
+participate in absorption or move out of an arrow result. Existential
+witnesses stay shared across the entire body, including product factors.
 
 #### Binder translations
 
-Keep existential binders and genuinely recursive fixed points explicit
+Keep used existential binders and genuinely recursive fixed points explicit
 in reduction keys. Search may reduce inside their bodies. When building
 or rebuilding `μx. A` or `νx. A`, use `strengthenAt FZ` to drop an unused
 `x` and lower outer references. This also covers a last occurrence erased
@@ -131,14 +132,20 @@ by substitution or an inner reduction. Only a universal binder is a
 candidate for Yoneda elimination.
 The separate `churchEncode` traversal translates binders on request and
 retains native sums, products and units. It uses the same scope machinery
-as substitution. In the existential encoding the result variable is fresh
-and sits immediately outside the witness.
+as substitution. In the existential encoding one fresh result variable
+sits outside the entire group of witnesses.
 
 | Binder | Translation | Basis |
 | --- | --- | --- |
-| `∃x. A` | `∀r. (∀x. A → r) → r` | [§2, Definition 2.1](https://arxiv.org/pdf/1907.03481#page=5) |
+| `∃x₁…xₙ. A` | `∀r. (∀x₁…xₙ. A → r) → r` | [§2, Definition 2.1](https://arxiv.org/pdf/1907.03481#page=5) |
 | `μx. A` | `∀x. (A → x) → x` | [Fig. 13a](https://arxiv.org/pdf/1907.03481#page=21) |
 | `νx. A` | `∀r. (∀x. x → (x → A) → r) → r` | Fig. 13a, equivalently `∃x. (x, x → A)` |
+
+The consumer binds the witnesses universally. Exchanging them or
+dropping an unused witness there gives the same laws for the explicit
+existential group. When the last witness drops out, Eq. (1) reduces
+`∀r. (A → r) → r` to `A`. Apply these laws directly so that a Yoneda
+step and its written target agree regardless of witness order.
 
 The fixed-point interpretations assume a positive family with an initial
 algebra or final coalgebra respectively. `kindOf` checks kinds alone. When
@@ -221,8 +228,9 @@ also lists five of them. Each shared law has one implementation.
 | Law | Operation and boundary | Basis |
 | --- | --- | --- |
 | `ArgumentExchange` | Collect arrow inputs in a sorted product. | Fig. 4a, row 1 |
-| `QuantifierExchange` | Exchange adjacent universal binders with their kinds. | Fig. 4a, row 2 |
-| `VacuousQuantification`, `QuantifierMovement` | Drop unused slots. Weaken inputs before moving them under a result binder. | Fig. 4a, row 3, §4.1, Lemma 4.1 |
+| `QuantifierExchange` | Exchange adjacent binders of the same quantifier with their kinds. | Fig. 4a, row 2, via Def. 2.1 for witnesses |
+| `VacuousQuantification` | Drop unused slots. | Fig. 4a, row 3, via Def. 2.1 and Eq. (1) for witnesses |
+| `QuantifierMovement` | Weaken inputs before moving them under a universal result binder. | Fig. 4a, row 3, §4.1, Lemma 4.1 |
 | `Commutativity Product` | Sort product factors. | Axiom 1, also Fig. 4b, row 2 |
 | `Associativity Product` | Flatten nested products. | Axiom 2, also Fig. 4b, row 2 |
 | `Currying` | Collect curried inputs in one product. | Axiom 3, also Fig. 4b, row 3 |

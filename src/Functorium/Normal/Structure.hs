@@ -43,7 +43,7 @@ atom a = Normal [Power one a]
 local :: Fin n -> Normal n
 local i = atom (ALocal i [])
 
--- Only adjacent universal binders can exchange or participate in absorption.
+-- Absorption compares individual maps under universal binders only.
 data Open n where
   Open :: Binders n m -> Power m -> Open n
 
@@ -53,17 +53,15 @@ open ks p = Open ks p
 
 -- Fig. 4a and §4.1, Lemma 4.1 (exchange and vacuity), Fig. 4b (products).
 -- If the body can distribute, leave the choice of which law to use to
--- oneStep. Existential factors must always share one witness.
+-- oneStep. In Def. 2.1 the witnesses form one universal block in
+-- the consumer, so exchange and vacuity also apply to that block.
 quantify :: Quantifier -> Kind -> Normal ('S n) -> Normal n
 quantify Universal k body
-  | distributable body = case strengthenAt FZ body of
-      Just constant -> constant
-      Nothing -> atom (AQuant Universal k body)
-  | otherwise = universalProduct k body
-quantify Existential k body = atom (AQuant Existential k body)
+  | not (distributable body) = universalProduct k body
+quantify q k body = bind q k body
 
 universalProduct :: Kind -> Normal ('S n) -> Normal n
-universalProduct k (Normal ps) = products (map (bind k) ps)
+universalProduct k (Normal ps) = products [bind Universal k (Normal [p]) | p <- ps]
 
 -- Fig. 4c, row 1. Dropping an unused recursive slot also lowers every
 -- outer reference. A recursive body stays folded, even for the identity.
@@ -72,21 +70,24 @@ fixedPoint fp body = case strengthenAt FZ body of
   Just constant -> constant
   Nothing -> atom (AFix fp body)
 
-bind :: Kind -> Power ('S n) -> Normal n
-bind k p = case strengthenAt FZ (Normal [p]) of
+bind :: Quantifier -> Kind -> Normal ('S n) -> Normal n
+bind q k t = case strengthenAt FZ t of
   Just smaller -> smaller
-  Nothing -> case open (Push k Here) p of
-    Open ks body -> universal ks body
+  Nothing -> canonical q (Push k Here) t
 
-universal :: Binders n m -> Power m -> Normal n
-universal ks p = close target least
+-- Exchange adjacent binders of the same quantifier. Keep the whole
+-- body so that all product factors share the same existential witnesses.
+canonical :: Quantifier -> Binders n m -> Normal m -> Normal n
+canonical q ks (Normal [Power (Normal []) (AQuant q' k body)])
+  | q == q' = canonical q (Push k ks) body
+canonical q ks body = close target least
   where
     target = sorted ks
     -- Sorting preserves the kind multiset, hence at least one alignment.
-    least = minimum [rename f (Normal [p]) | f <- align ks target]
+    least = minimum [rename f body | f <- align ks target]
     close :: Binders a b -> Normal b -> Normal a
     close Here t = t
-    close (Push k more) t = close more (atom (AQuant Universal k t))
+    close (Push k more) t = close more (atom (AQuant q k t))
 
 -- Axiom 3 (currying), Fig. 4a (argument exchange and quantifier movement).
 -- Inputs come from outside the result binder, so weaken before crossing.
@@ -188,26 +189,22 @@ liftAction :: Applicative f => Action f n m -> Action f ('S n) ('S m)
 liftAction a = Action (extend (pure FZ) (fmap FS . headAt a))
                       (extend (pure (local FZ)) (fmap weaken . valueAt a))
 
--- Rebuild binders at any depth. Encoding changes only this operation,
--- leaving the index traversal shared with renaming and substitution.
-walk :: Applicative f => (forall i. Atom i -> Normal i) -> Action f n m -> Normal n -> f (Normal m)
-walk close action (Normal ps) = products <$> traverse factor ps
+-- Translate a binder before descent so its whole witness group is
+-- visible. Renaming and substitution keep all binders in native syntax.
+walk :: Applicative f => (forall i. Atom i -> Maybe (Normal i)) -> Action f n m -> Normal n -> f (Normal m)
+walk translate action (Normal ps) = products <$> traverse factor ps
   where
-    go = walk close action
-    inside = walk close (liftAction action)
+    go = walk translate action
+    inside = walk translate (liftAction action)
     factor (Power u a) = arrow <$> go u <*> result a
     result (ALocal i []) = valueAt action i
     result (ALocal i xs) = atom <$> (ALocal <$> headAt action i <*> traverse go xs)
     result (AApp (Former Fun) [u,y]) = arrow <$> go u <*> go y
     result (AApp h xs) = atom . AApp h <$> traverse go xs
     result (ASum xs) = combine Sum <$> traverse go xs
-    result (AQuant q k body) = close . AQuant q k <$> inside body
-    result (AFix fp body) = close . AFix fp <$> inside body
-
-explicit :: Atom n -> Normal n
-explicit (AQuant q k body) = quantify q k body
-explicit (AFix fp body) = fixedPoint fp body
-explicit a = atom a
+    result a | Just t <- translate a = go t
+    result (AQuant q k body) = quantify q k <$> inside body
+    result (AFix fp body) = fixedPoint fp <$> inside body
 
 -- | Translate existential and fixed-point binders into universals.
 -- Keep native sums and products. This is an explicit translation, never
@@ -215,25 +212,25 @@ explicit a = atom a
 churchEncode :: Normal n -> Normal n
 churchEncode = runIdentity . walk encode (Action Identity (Identity . local))
   where
-    encode :: Atom i -> Normal i
-    encode (AQuant Existential k body) = exists k body
+    encode :: Atom i -> Maybe (Normal i)
+    encode a@(AQuant Existential _ _) =
+      Just (quantify Universal Type (arrow (consume FZ (weaken (atom a))) (local FZ)))
     -- μX.A = ∀X. (A → X) → X
     encode (AFix Least body) =
-      quantify Universal Type (arrow (arrow body (local FZ)) (local FZ))
+      Just (quantify Universal Type (arrow (arrow body (local FZ)) (local FZ)))
     -- νX.A = ∃X. (X, X → A)
     encode (AFix Greatest body) =
-      exists Type (combine Product [local FZ, arrow (local FZ) body])
-    encode a = explicit a
+      Just (quantify Existential Type (combine Product [local FZ, arrow (local FZ) body]))
+    encode _ = Nothing
 
-    -- ∃X.A = ∀R. (∀X. A → R) → R. Insert R immediately outside X.
-    exists :: Kind -> Normal ('S i) -> Normal i
-    exists k body =
-      let lifted = rename (extend FZ (FS . FS)) body
-          consume = quantify Universal k (arrow lifted (local (FS FZ)))
-      in quantify Universal Type (arrow consume (local FZ))
+    -- ∃Xs.A = ∀R. (∀Xs. A → R) → R. Insert R outside all witnesses.
+    consume :: Fin i -> Normal i -> Normal i
+    consume r (Normal [Power (Normal []) (AQuant Existential k body)]) =
+      quantify Universal k (consume (FS r) body)
+    consume r body = arrow body (local r)
 
 reindex :: Applicative f => (Fin n -> f (Fin m)) -> Normal n -> f (Normal m)
-reindex f = walk explicit (Action f (fmap local . f))
+reindex f = walk (const Nothing) (Action f (fmap local . f))
 
 -- | Reindex outer references, preserving the slots bound inside the term.
 rename :: (Fin n -> Fin m) -> Normal n -> Normal m
@@ -251,7 +248,7 @@ strengthenAt i = reindex (remove i)
 -- | Replace a Type slot and close it in the same traversal. A use as a
 -- constructor head cannot accept a Type and rejects the substitution.
 substitute :: Fin ('S n) -> Normal n -> Normal ('S n) -> Maybe (Normal n)
-substitute i x = walk explicit (Action (remove i) (Just . maybe x local . remove i))
+substitute i x = walk (const Nothing) (Action (remove i) (Just . maybe x local . remove i))
 
 -- | Apply deterministic structural laws. Keep competing steps for search.
 factorise :: Term -> Closed

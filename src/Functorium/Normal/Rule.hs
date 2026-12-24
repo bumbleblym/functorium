@@ -20,8 +20,8 @@ data Rule
     -- ^ CSL Defs. 9–10, 14 and Fig. 5. Includes constant, empty and
     -- recursive families in both polarities (extended Fig. 3).
   | ArgumentExchange       -- ^ Fig. 4a, row 1.
-  | QuantifierExchange     -- ^ Fig. 4a, row 2. Keep each kind with its binder.
-  | VacuousQuantification  -- ^ Fig. 4a, row 3. The slot must be unused.
+  | QuantifierExchange     -- ^ Fig. 4a, row 2. Includes a witness block via Def. 2.1.
+  | VacuousQuantification  -- ^ Fig. 4a, row 3. For an unused witness use Def. 2.1 and Eq. (1).
   | QuantifierMovement     -- ^ Fig. 4a, row 3. Avoid capturing the input.
   | TensorUnit Tensor      -- ^ Product uses axiom 5 (also Fig. 4b, row 1). Sum uses Fig. 4b, row 4.
   | TerminalDomain         -- ^ Axiom 7 (also Fig. 4b, row 1).

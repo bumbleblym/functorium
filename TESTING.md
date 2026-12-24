@@ -122,8 +122,11 @@ on intermediate forms as well as on the original type.
 
 For [binder translations](ARCHITECTURE.md#binder-translations), write the
 target independently in named syntax, including an outer variable that
-could be captured. Check the explicit form before translating. Verify
-that a shared existential witness stays shared and that neither fixed
+could be captured. Check the explicit form before translating. Use
+asymmetric bodies to expose order and scope errors. Adjacent witnesses
+share one result variable in the translation and may exchange. Test an
+unused witness beside a used one. Keep witnesses together across product
+factors and separate from universal groups. Verify that neither fixed
 point contracts as a universal. Vary the polarity of an outer variable
 independently of the recursive slot. The identity family distinguishes
 the two carriers in the finite model, with zero elements for `μx. x`

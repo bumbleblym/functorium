@@ -299,7 +299,8 @@ checkEncodings = do
       a = var 'a'
       allX = bind "x"
       allR = bind "r"
-      hideX = Quant Existential [Binder (singletonName 'x') Type]
+      hide ns = Quant Existential [Binder (singletonName n) Type | n <- ns]
+      hideX = hide "x"
       fixX fp = Fix fp (singletonName 'x')
       pair = tensor Product
       family = tensor Sum x a
@@ -313,12 +314,34 @@ checkEncodings = do
           fail ("Unexpected binder translation for " ++ show (renderTerm source))
   check hidden consumer
   check (bind "a" hidden) (bind "a" consumer)
+  -- CSL Def. 1 binds the whole local family under a single result.
+  -- Its order is immaterial even when the body's two slots differ.
+  let witnesses result ns t =
+        let out = var result
+        in bind [result] (fun (bind ns (fun t out)) out)
+      body = fun x a
+      group = hide "xa" body
+      single = witnesses 'r' "xa" body
+      dualSource = allR (fun (bind "xa" (fun r body)) (fun r (var 'b')))
+      dualTarget = fun (bind "ax" body) (var 'b')
+      reaches v t u = Set.member (Yoneda v,factorise u) (oneStep (factorise t))
+  unless (reaches V.Covariant single group &&
+          reaches V.Contravariant dualSource dualTarget &&
+          factorise group == factorise (hide "ax" body)) $
+    fail "The order of local witnesses changed the Yoneda target"
+  check group single
+  check (bind "r" (hide "ax" (pair r body)))
+        (bind "r" (witnesses 's' "ax" (pair r body)))
+  -- A witness may disappear only when its slot is unused.
+  unless (factorise (hideX a) == factorise a && factorise (hideX body) /= factorise body &&
+          matches (witnesses 'r' "x" a) (hideX a)) $
+    fail "Only unused local witnesses may disappear"
   forM_ [minBound .. maxBound] $ \fp -> do
     let source = fixX fp family
     check source (expected fp family)
     check (bind "a" source) (bind "a" (expected fp family))
     -- The existential here binds a different slot from the recursive x.
-    let hideA = Quant Existential [Binder (singletonName 'a') Type]
+    let hideA = hide "a"
         field = pair x a
     check (fixX fp (hideA field)) (expected fp (allR (fun (bind "a" (fun field r)) r)))
     unless (factorise (fixX fp hidden) == factorise hidden) $
@@ -329,6 +352,7 @@ checkEncodings = do
   let same t u = factorise t == factorise u
   when (same (hideX (pair x x)) (pair (hideX x) (hideX x)) ||
         same (bind "a" hidden) (hideX (bind "a" (pair x a))) ||
+        same (hideX (bind "a" body)) (bind "a" (hideX body)) ||
         same (fun a (hideX x)) (hideX (fun a x))) $
     fail "A universal structural law crossed an existential binder"
 
