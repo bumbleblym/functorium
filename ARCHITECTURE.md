@@ -38,15 +38,25 @@ Resolve the witness, its owner and its signature before applying the
 evidence in its own right. A local derivation, including a canonical map
 from variance, must pass both checks independently.
 
+[Parametricity](REFERENCES.md#totality-and-parametricity) is the basis
+for asking what can be constructed uniformly from the declared evidence
+(Reynolds §8, Wadler §3.4). Assume total, parametric functions and lawful
+class operations. Apply two catalogue criteria to keep choices explicit
+and record a provision at the weakest known constraint.
+
 | Check | Admission criterion | Boundary |
 | --- | --- | --- |
 | `NoChosenValues` | Inspect the declaration GHC compiles. Allow its arguments, methods of the class or its superclasses, and explicitly trusted constructors and polymorphic combinators. | A literal, arbitrary constant or unapproved helper can introduce a choice outside the inputs. A type alone cannot exclude that choice. |
 | `Minimality` | Remove the candidate once. Reject it if another provision of the class or any direct or transitive superclass supplies the exact same closed term. | Both declared and derived provisions count. An overlapping reduction key alone cannot make another cell redundant. |
 
-These are tested catalogue criteria. The structural check assumes the
-trusted primitives behave as intended. Minimality is relative to the
-recorded provisions and superclass graph. Neither check establishes
-coherence between an operation and a unit.
+For example, [`liftR2 (,)`](https://hackage.haskell.org/package/adjunctions/docs/Data-Functor-Rep.html#v:liftR2)
+reads both inputs at the same position. Reading the second at `not i`
+is still parametric in the elements, but requires `Rep f ~ Bool` and
+chooses a permutation that `Representable f` does not supply.
+
+The structural check trusts the listed primitives. Minimality is relative
+to the recorded provisions and superclass graph. Parametricity alone
+proves neither minimality nor coherence with a unit.
 
 ### Guide and signatures
 

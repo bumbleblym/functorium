@@ -60,6 +60,9 @@ Philip Wadler (1989)
 Section 1 derives a naturality equation from the type of a list
 transformation. For a parametric `r :: forall a. [a] -> [a]` and a total
 `h`, mapping before or after `r` gives the same result.
+Section 3.4 explains how a class constraint restricts the relations
+that a polymorphic function must respect. This motivates checking which
+evidence a [derived provision](ARCHITECTURE.md#derived-provisions) uses.
 
 ### [Free Theorems in the Presence of seq](https://janis-voigtlaender.eu/JV04.html)
 

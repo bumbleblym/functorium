@@ -26,6 +26,8 @@ derivations quoted = do
 
 -- Return named violations so that tests can distinguish a failed premise
 -- from an unrelated failure to resolve or type-check a witness.
+-- Parametricity motivates uniform use of the declared evidence (Wadler
+-- §3.4). See ARCHITECTURE.md, Derived provisions, for our two criteria.
 data DerivationCheck = NoChosenValues | Minimality deriving (Eq, Ord, Show)
 
 checkDerivation :: [Provision] -> Provision -> Name -> Q [(DerivationCheck,String)]
@@ -49,18 +51,19 @@ noChosenValues cls witness = do
   -- definitions reach here, so the binding is unique within this module.
   let bodies = [(n,ps,e) | FunD n [Clause ps (NormalB e) []] <- ds]
             ++ [(n,[],e) | ValD (VarP n) (NormalB e) [] <- ds]
-      argument (VarP n) = Just n
-      argument _ = Nothing
   case [(ps,e) | (n,ps,e) <- bodies, nameBase n == nameBase witness] of
     [(ps,e)] | Just args <- traverse argument ps -> do
       owners <- traverse className (cls : ancestors cls)
       visit owners args e
     _ -> pure ["expected one quoted definition with variable arguments and no local bindings"]
   where
+    argument (VarP n) = Just n
+    argument _ = Nothing
     visit owners args = go
       where
         children = fmap concat . traverse go
         go (AppE f x) = children [f,x]
+        go (LamE ps body) | Just ns <- traverse argument ps = visit owners (ns ++ args) body
         go (InfixE (Just x) op (Just y)) = children [op,x,y]
         go (ParensE x) = go x
         go (TupE [Just x,Just y]) = children [x,y]

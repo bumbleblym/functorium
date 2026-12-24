@@ -127,6 +127,9 @@ test even when the derivation should be rejected.
   approved construction with a literal such as the message in `fail ""`,
   a named constant, a helper hiding the choice and an unrelated method.
   Require the same quoted body that GHC compiles.
+  For representable zip, admit both `liftR2 (,)` and its pointwise expansion.
+  Check the extra `Rep f ~ Bool` constraint and the choice of `not i` in
+  the body separately. Identity inputs expose the positions at both booleans.
 - For `Minimality`, keep the witness fixed. Add a competing method of the
   same class, a direct or transitive superclass, or an inherited derivation.
   Check an overlapping key at a distinct cell as a near miss.

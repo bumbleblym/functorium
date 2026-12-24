@@ -1,5 +1,7 @@
 {-# LANGUAGE PackageImports #-}
 {-# LANGUAGE TemplateHaskell #-}
+{-# LANGUAGE TypeFamilies #-}
+{-# LANGUAGE TypeOperators #-}
 
 -- Declared witnesses name imported class methods. Only derived witnesses
 -- need local definitions for the splice to reify.
@@ -75,6 +77,15 @@ $(derivations [d|
   zip'Representable :: Data.Functor.Rep.Representable f => f a -> f b -> f (a,b)
   zip'Representable = Data.Functor.Rep.liftR2 (,)
 
+  zip'SamePosition :: Data.Functor.Rep.Representable f => f a -> f b -> f (a,b)
+  zip'SamePosition x y = Data.Functor.Rep.tabulate $ \i ->
+    (Data.Functor.Rep.index x i, Data.Functor.Rep.index y i)
+
+  zip'DifferentPositions :: (Data.Functor.Rep.Representable f, Data.Functor.Rep.Rep f ~ Bool)
+                         => f a -> f b -> f (a,b)
+  zip'DifferentPositions x y = Data.Functor.Rep.tabulate $ \i ->
+    (Data.Functor.Rep.index x i, Data.Functor.Rep.index y (not i))
+
   one'Distributive :: Distributive f => () -> f ()
   one'Distributive u = getConst <$> distribute (Const u)
 
@@ -143,4 +154,13 @@ unquotedZero = Control.Monad.mzero
 $(checkProvisions)
 
 main :: IO ()
-main = putStrLn ("Checked " ++ show (length provisions) ++ " class witnesses")
+main = do
+  -- With f = (->) Bool and identity inputs, the outputs reveal both positions.
+  mapM_ checkPosition [False, True]
+  putStrLn ("Checked " ++ show (length provisions) ++ " class witnesses")
+  where
+    checkPosition i
+      | zip'Representable id id i == (i,i)
+      , zip'SamePosition id id i == (i,i)
+      , zip'DifferentPositions id id i == (i,not i) = pure ()
+      | otherwise = fail ("unexpected representable zip at " ++ show i)

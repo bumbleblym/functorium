@@ -119,6 +119,19 @@ checkProvisions = do
     expect [NoChosenValues] [p] p
   expect [NoChosenValues] [unquoted] unquoted
 
+  -- Rep f ~ Bool is extra evidence. Check the quoted body independently
+  -- so that rejecting the constraint cannot mask acceptance of the reindexing.
+  let zipAt = candidate C.Representable pair
+      same = zipAt "zip'SamePosition"
+      different = zipAt "zip'DifferentPositions"
+  expect [] provisions (zipAt "zip'Representable")
+  expect [] [same] same
+  rejects "zip requiring Rep f ~ Bool" (resolve different)
+  Just reindexed <- lookupValueName "zip'DifferentPositions"
+  issues <- checkDerivation [different] different reindexed
+  unless (map fst issues == [NoChosenValues]) $
+    fail ("expected only the choice of a different position, got " ++ show issues)
+
   -- Keep the body fixed and change only its competing providers.
   -- Alternative is a direct superclass, Applicative a transitive one.
   forM_ [ (candidate C.MonadPlus zero "derivedZero", C.Alternative)
