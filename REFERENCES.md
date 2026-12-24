@@ -39,7 +39,7 @@ would capture the free `b`.
 N. G. de Bruijn (1972)
 
 Sections 4–5 replace a bound name by the distance to its binder. Section 6
-defines substitution under a binder. [Our representation](ARCHITECTURE.md#scope-depth)
+defines substitution under a binder. [Our representation](REDUCTION.md#scope-depth)
 counts from zero and preserves the names of free variables.
 
 ## Totality and parametricity
@@ -81,7 +81,7 @@ the instantiating functions to strict, total maps alone does not repair
 the argument. The authors derive inequalities using an asymmetric relation.
 Recovering an equality requires checking the conditions in both directions.
 
-For the [reducer's assumptions](ARCHITECTURE.md#signature-reduction),
+For the [reducer's assumptions](REDUCTION.md#assumptions),
 consider two inhabitants of `forall x. (Bool -> x) -> x`. Both `\k -> k True`
 and `\k -> seq (k False) (k True)` return `True` at `id`. Only the second
 forces `k False` when that branch diverges. The [executable example](test/Reduction.hs)
@@ -103,7 +103,7 @@ Kim B. Bruce, Roberto Di Cosmo & Giuseppe Longo (June 1992)
 The [proof of Theorem 2.6](https://www.di.ens.fr/users/longo/files/Provable_isomorphisms_of_types.pdf#page=6)
 gives inverse maps for product commutativity (1), product associativity
 (2), currying (3), splitting product results (4), the product unit (5),
-terminal results (6) and terminal domains (7). The [structural laws](ARCHITECTURE.md#structural-theory)
+terminal results (6) and terminal domains (7). The [structural laws](REDUCTION.md#structural-theory)
 use this numbering. Pistone & Tranchini also list axioms 1–3, 5 and 7
 in CSL Figure 10 (extended Figure 4b).
 
@@ -147,7 +147,7 @@ these results independently of the active reduction rules.
 Paolo Pistone & Luca Tranchini (2021)
 
 [CSL 2021](https://drops.dagstuhl.de/storage/00lipics/lipics-vol183-csl2021/LIPIcs.CSL.2021.35/LIPIcs.CSL.2021.35.pdf)
-is the baseline for the [directed reduction](ARCHITECTURE.md#single-step-theory).
+is the baseline for the [directed reduction](REDUCTION.md#single-step-theory).
 References marked CSL use the published numbering. Other equation and figure
 numbers follow the [extended version](https://arxiv.org/pdf/1907.03481v3).
 

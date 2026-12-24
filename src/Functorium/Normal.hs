@@ -1,7 +1,7 @@
 {-# LANGUAGE DataKinds, GADTs #-}
 
 -- | Comparison in the total, extensional, parametric model described in
--- ARCHITECTURE.md. Tests exercise the implementation. Soundness relies
+-- REDUCTION.md. Tests exercise the implementation. Soundness relies
 -- on the stated assumptions, including the laws of declared mappings.
 module Functorium.Normal
   ( Nat (..), Fin (..), index
@@ -81,8 +81,9 @@ prepare n cache = case Map.lookup n cache of
     in (entry,Map.insert n entry cache')
 
 -- | Lexicographic maximum of the syntax weights along copying paths,
--- adding the path length to the second coordinate. The copying fragment
--- must itself terminate. This is not a termination proof for that fragment.
+-- adding the path length to the second coordinate. REDUCTION.md proves
+-- termination of these paths for catalogue signatures. Higher-rank inputs
+-- outside that fragment require a separate termination argument.
 measure :: Closed -> Measure
 measure n = fst (fst (prepare n Map.empty))
 

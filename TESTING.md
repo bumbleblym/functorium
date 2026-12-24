@@ -52,7 +52,7 @@ Check each side independently so a shared mistake cannot pass by symmetry.
 Apply `dual` to the index. Never assign a fixed point to an unpaired rule
 just to make the collection of judgments an involution.
 
-For example, [both directions of Yoneda](ARCHITECTURE.md#single-step-theory)
+For example, [both directions of Yoneda](REDUCTION.md#single-step-theory)
 use equations (1) and (2) of [Pistone and Tranchini](REFERENCES.md#the-yoneda-reduction-of-polymorphic-types).
 Assume total, parametric functions and a lawful mapping in the declared
 direction. Keep `a` independent of `x` and change only the declared variance
@@ -121,7 +121,7 @@ such as product annihilation when omitting absorption. Compare the
 structural laws, components, matches and witnesses
 separately. An unchanged catalogue can still hide a failed law.
 
-Start with the [rule and its assumptions](ARCHITECTURE.md#signature-reduction).
+Start with the [rule and its assumptions](REDUCTION.md#assumptions).
 Check each [example](test/Reduction.hs) at the point where its result is
 observable. A subsequent reduction can hide a mistake.
 
@@ -130,7 +130,7 @@ observable. A subsequent reduction can hide a mistake.
 | Canonicalisation | Both sides have equal `factorise` results. | The changed pair remains distinct. |
 | Branching | `oneStep` returns the exact immediate targets for that label. | The label has no target, even when another rule fires. |
 
-Check each rule's [progress classification](ARCHITECTURE.md#progress)
+Check each rule's [progress classification](REDUCTION.md#progress)
 alongside admission and rejection. Compare the factored sides for a
 level law. For a contraction, require the named edge, a strict decrease
 and no reverse step. Cover deferred result and universal splitting at
@@ -140,7 +140,7 @@ a binder. Check every edge in the catalogue graph against its cached
 measure.
 
 Give each step one name across the [vocabulary](src/Functorium/Normal/Rule.hs),
-[theory](ARCHITECTURE.md#single-step-theory) and examples. Cite the specific
+[theory](REDUCTION.md#single-step-theory) and examples. Cite the specific
 equation, figure or theorem using the [edition correspondence](REFERENCES.md#the-yoneda-reduction-of-polymorphic-types).
 When a later paper restates a law, cite the earlier source for the law
 and cross-reference the later presentation. Count the law once.
@@ -173,14 +173,14 @@ For `Absorption`, require the exact labelled step before comparing keys.
 Vary the shared input, its multiplicity and the result of the witness.
 Reject an indirect chain even if composing its maps could give a witness.
 
-For changes to [scope handling](ARCHITECTURE.md#scope-depth), exercise
+For changes to [scope handling](REDUCTION.md#scope-depth), exercise
 `strengthenAt` on used and unused slots at different depths. The type
 `Fin n` excludes out-of-range indices. Include both a bare variable and
 an applied head. Substitution under a binder must preserve its nearest slot.
 Check identity renaming and the weakening then strengthening round trip
 on intermediate forms as well as on the original type.
 
-For [binder translations](ARCHITECTURE.md#binder-translations), write the
+For [binder translations](REDUCTION.md#binder-translations), write the
 target independently in named syntax, including an outer variable that
 could be captured. Check the explicit form before translating. Use
 asymmetric bodies to expose order and scope errors. Adjacent witnesses
@@ -243,7 +243,7 @@ several cells, remove each canonical provider in turn and require the
 index check to fail. Keep instance indices fixed and additional constraints
 visible in the graph.
 
-Test [all three projections](ARCHITECTURE.md#search-and-matching) on the
+Test [all three projections](REDUCTION.md#search-and-matching) on the
 same fork. Start with its disjoint branches, then add the source once as
 a method and once as a cell. Require the connection through the source.
 Permuting and duplicating roots must preserve edges, components and

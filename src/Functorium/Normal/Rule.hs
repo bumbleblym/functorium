@@ -1,4 +1,4 @@
--- | Judgments in the total, extensional model of ARCHITECTURE.md.
+-- | Judgments in the total, extensional model of REDUCTION.md.
 -- Rewriting under an opaque head assumes transport of isomorphisms.
 -- Yoneda also assumes parametricity and lawful declared mapping actions.
 -- The baseline is Pistone & Tranchini, /The Yoneda Reduction of Polymorphic
