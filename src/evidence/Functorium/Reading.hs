@@ -18,7 +18,8 @@ import Data.Proxy (Proxy (..))
 import Data.These (These (..))
 import qualified Data.IntMap
 import qualified Data.Sequence
-import qualified Text.ParserCombinators.ReadP
+import Text.ParserCombinators.ReadP (ReadP)
+import Language.Haskell.TH (reify)
 import qualified Control.Comonad.Store
 import qualified Control.Applicative
 import qualified Control.Arrow
@@ -71,7 +72,10 @@ import qualified Data.Traversable.WithIndex
 import qualified Data.Zip
 import qualified Witherable
 
-$(readCatalogue
+-- Since base 4.20 ReadP is re-exported from ghc-internal. Load its
+-- defining interface before the open instance queries. The query results
+-- alone determine whether ReadP enters the constructor inventory.
+$(reify ''ReadP >> readCatalogue
   [ (Functor, Base, "Data.Functor", ''Data.Functor.Functor)
   , (Apply, Semigroupoids, "Data.Functor.Apply", ''Data.Functor.Apply.Apply)
   , (Applicative, Base, "Control.Applicative", ''Control.Applicative.Applicative)
