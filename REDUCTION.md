@@ -2,7 +2,7 @@
 
 [Architecture](ARCHITECTURE.md) · [Testing](TESTING.md#test-a-reduction) · [References](REFERENCES.md)
 
-[Normal](src/Functorium/Normal.hs) compares signatures in two phases.
+[Normal](src/core/Functorium/Normal.hs) compares signatures in two phases.
 `factorise` builds a common representation. `oneStep` returns each
 permitted change as a pair of its rule and its immediate result.
 Keep the original term for display and for reversing the outer arrow.
@@ -26,7 +26,7 @@ index `n` counts enclosing binders. `AQuant` stores a quantifier, one kind and a
 `AFix` stores the choice of fixed point. Each binds one slot and accepts
 a body at depth `'S n`. For example, `forall f a. f a` introduces
 two nested quantifiers. Inside the body, `FZ` names `a` and `FS FZ` names
-the applied head `f`. [Finite indices](src/Functorium/Normal/Scope.hs)
+the applied head `f`. [Finite indices](src/core/Functorium/Normal/Scope.hs)
 keep every local reference in scope. `Closed` abbreviates `Normal 'Z`,
 which may still contain named free heads. Kind checking remains separate.
 
@@ -49,7 +49,7 @@ witnesses stay shared across the entire body, including product factors.
 
 ## Qualified types
 
-A [source quantifier](src/Functorium/Term.hs) binds a group over both
+A [source quantifier](src/core/Functorium/Term.hs) binds a group over both
 its predicates and its body. In `Constraint t`, `Class Name [t]` records
 the class and its ordered type arguments. `Equal t t` records two types.
 Both can contain applications. For example, the superclass
@@ -61,7 +61,7 @@ The full signature of `foldMap` has two predicates.
 forall t m a. (Foldable t, Monoid m) => (a -> m) -> t a -> m
 ```
 
-[Reification](test/evidence/Methods.hs) records the declaring class
+[Reification](src/evidence/Functorium/Reification.hs) records the declaring class
 first. Its identity is already part of the method key, so projecting the
 method for comparison removes just that predicate. The residual
 `Monoid m` still qualifies the whole operation. An instance index of
@@ -123,7 +123,7 @@ The recursive slot starts positive even in a negative context.
 [Figure 4c, row 2](https://arxiv.org/pdf/1907.03481#page=6) gives the
 same equation for either choice of carrier. For `C = μx. A` or
 `C = νx. A`, `unfold` computes one layer `A[C/x]` by capture-avoiding
-substitution. [FoldFixedPoint](src/Functorium/Normal/Step.hs) checks
+substitution. [FoldFixedPoint](src/core/Functorium/Normal/Step.hs) checks
 the equation in reverse. Find an explicit carrier in scope, verify
 positivity and compare the entire layer, including multiplicities.
 Flattened sums and products can contain extra terms outside the layer.
@@ -157,7 +157,7 @@ particular instance obeys its laws.
 Use [Pistone & Tranchini, CSL 2021](REFERENCES.md#the-yoneda-reduction-of-polymorphic-types),
 Definition 14 and Figure 5, for the directed Yoneda step. Add a rule only
 when a [failing example](TESTING.md#test-a-reduction) requires it. Keep
-one [rule vocabulary](src/Functorium/Normal/Rule.hs) and one search.
+one [rule vocabulary](src/core/Functorium/Normal/Rule.hs) and one search.
 The order of the names gives no step priority.
 
 For arrows and universals, the factored form stores the tree of
@@ -243,7 +243,7 @@ carriers and [evidence](test/evidence/Check.hs) also compares the actual
 
 ## Structural theory
 
-[Structure](src/Functorium/Normal/Structure.hs) builds a sorted product of
+[Structure](src/core/Functorium/Normal/Structure.hs) builds a sorted product of
 arrows with atomic results on entry and after substitution. The seven
 numbered axioms follow [Bruce, Di Cosmo & Longo (1992), Theorem 2.6](REFERENCES.md#provable-isomorphisms-of-types).
 [Pistone & Tranchini, Figure 4b](https://arxiv.org/pdf/1907.03481#page=6)
@@ -320,8 +320,8 @@ polarity), `Distributivity`, `SplitProductResult`, `SplitSumDomain` and
 `UniversalProduct` steps is finite, in any order and in any context.
 Each step includes rebuilding the surrounding form.
 
-These are the [`canCopy` rules](src/Functorium/Normal.hs). `prepare`
-visits their [immediate candidates](src/Functorium/Normal/Step.hs) before
+These are the [`canCopy` rules](src/core/Functorium/Normal.hs). `prepare`
+visits their [immediate candidates](src/core/Functorium/Normal/Step.hs) before
 `outgoing` checks progress. We therefore need a termination argument
 independent of `Measure`.
 
@@ -335,7 +335,7 @@ one decreasing weight and uses no bound from Proposition 5.4.
 
 ### Catalogue signatures
 
-[Reified methods](test/evidence/Methods.hs) and [operation and unit
+[Reified methods](src/evidence/Functorium/Reification.hs) and [operation and unit
 signatures](src/Functorium/Operations.hs) start with their universals
 in a single outer block. Splitting a product can separate the block
 into several copies. The invariant we need is weaker. **Every path from
@@ -349,7 +349,7 @@ P ::= a finite list of predicates C M₁ … Mₖ or equalities M ~ M
 
 The empty context recovers the unqualified rule. Existential contexts
 in `M` obey the same restriction on predicates. The
-[grammar judgment](src/Functorium/Normal/Grammar.hs) starts in `T`.
+[grammar judgment](src/core/Functorium/Normal/Grammar.hs) starts in `T`.
 Products and sums keep the current judgment. Under either side of an
 arrow, an application argument, an existential, a fixed point or a
 predicate operand, require `M` all the way down. A universal succeeds
@@ -375,7 +375,7 @@ Every representing input lies under an arrow and contains
 no universal. Building the carrier from those inputs and substituting it
 therefore preserves the grammar. Distribution and universal splitting
 stay within the outer grammar. Both arrow splits take place inside `M`.
-The same observations apply during [rebuilding](src/Functorium/Normal/Structure.hs).
+The same observations apply during [rebuilding](src/core/Functorium/Normal/Structure.hs).
 
 For example, in [`checkProgress`](test/Reduction.hs) the positive
 empty family replaces `x` by `Void` in
@@ -491,7 +491,7 @@ W(B[C/x])\le H^{n(n+1)}(3)<Q(n)=W(\forall x.\,E).
 $$
 
 If `E` still contains a universal after passing the adjacent binders,
-the grammar and [`contract`](src/Functorium/Normal/Step.hs) leave only
+the grammar and [`contract`](src/core/Functorium/Normal/Step.hs) leave only
 a bare sum as a possible Yoneda redex body. Contraction stops at a
 guarded universal. A product with several
 factors admits no direct Yoneda step. The sum supplies no inputs, so either
@@ -507,7 +507,7 @@ termination guarantee for arbitrary `Normal` values.
 
 ## Progress
 
-[Classify each rule](src/Functorium/Normal/Rule.hs) by its effect on the
+[Classify each rule](src/core/Functorium/Normal/Rule.hs) by its effect on the
 rebuilt form. A `Level` equation already identifies its sides during
 factorisation. Each `Contraction` must strictly lower the lexicographic
 measure of the whole form. `UniversalProduct` and `SplitProductResult`

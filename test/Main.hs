@@ -533,7 +533,8 @@ checkCatalogue = do
     superclasses catalogue Invariant == [] && superclasses catalogue Functor == []
       && superclasses catalogue Internative == [Inplus, Inplicative]
   check "indexed traversal" $
-    superclasses catalogue WitherableWithIndex == [TraversableWithIndex, FilterableWithIndex, Witherable]
+    superclasses catalogue WitherableWithIndex `elem`
+      [[TraversableWithIndex, Witherable], [TraversableWithIndex, FilterableWithIndex, Witherable]]
   check "qualified names survive JSON" $
     eitherDecode "\"Contra.Representable\"" == Right ContraRepresentable
       && conceptName (Class KeyZip) == "Key.Zip"

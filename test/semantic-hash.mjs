@@ -8,4 +8,26 @@ function canonical(_key, value) {
 }
 
 const catalogue = JSON.parse(readFileSync(process.argv[2], 'utf8'))
+// Dependency versions determine method signatures and visible instances.
+// Pin the authored material, including which heads carry each note. A
+// compiler can rename instance variables without changing their identity.
+function headKey(type) {
+  const names = new Map()
+  return type.split(' => ').at(-1).replace(/\b[a-z]\w*\b/g, (name) => {
+    if (!names.has(name)) names.set(name, names.size)
+    return '$' + names.get(name)
+  })
+}
+catalogue.packages = Object.keys(catalogue.packages).sort()
+for (const c of Object.values(catalogue.concepts)) {
+  if (c.kind !== 'class') continue
+  c.definition = c.definition.split('\n').filter(line => /^  (type |\w+ = )/.test(line))
+  c.instances = c.instances.filter(i => i.description).map(i => [headKey(i.type), i.description])
+}
+// The version-specific prerequisite paths are checked by test/model.mjs.
+catalogue.relationships = catalogue.relationships.flatMap(r => {
+  if (r.kind !== 'superclass') return [r]
+  if (['Unzip', 'Semialign', 'WitherableWithIndex'].includes(r.subclass)) return []
+  return [[r.superclass, r.subclass]]
+})
 console.log(createHash('sha256').update(JSON.stringify(catalogue, canonical)).digest('hex'))

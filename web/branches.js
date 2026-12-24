@@ -1,3 +1,5 @@
+import { entries } from './data.js'
+
 // The outline follows the monospace identifier. Slots use the class name
 // even when an equivalent presentation is open in the inspector.
 export const nodeH = 34
@@ -50,6 +52,14 @@ export function functorLayout(compact) {
     Filterable: [1225, 520], Witherable: [1310, 630],
     FoldableWithIndex: [1610, 520], TraversableWithIndex: [1540, 630],
     FilterableWithIndex: [1155, 740], WitherableWithIndex: [1360, 850],
+  }
+  // The installed semialign hierarchy determines the vertical order.
+  if (entries.Unzip.parents.includes('Zip')) {
+    coords.Semialign = [675, 520]
+    coords.Zip = [675, 630]
+    coords.Unzip = [548, 850]
+    coords.Align = [440, 630]
+    coords.Unalign = [554, 630]
   }
   const place = (x, y, family) => {
     for (const [slot, [u, v]] of Object.entries(family)) coords[slot] = [x + u, y + v]

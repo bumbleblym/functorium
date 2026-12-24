@@ -1,13 +1,15 @@
+{-# LANGUAGE DeriveDataTypeable #-}
 {-# LANGUAGE DeriveGeneric #-}
 {-# LANGUAGE OverloadedStrings #-}
 
 -- | Shared identities for the catalogue and its operation witnesses.
 module Functorium.Identifiers
-  ( ClassId (..), PresentationId (..), ConceptId (..), conceptName, parseName
+  ( Package (..), packageName, ClassId (..), PresentationId (..), ConceptId (..), conceptName, parseName
   ) where
 
 import Control.Applicative ((<|>))
 import Data.Aeson
+import Data.Data (Data)
 import Data.Aeson.Types (Parser, toJSONKeyText)
 import Data.List (find)
 import Data.Text (Text)
@@ -32,15 +34,15 @@ data ClassId
   | Filterable | Witherable | FilterableWithIndex | WitherableWithIndex | Distributive
   | Representable | Adjunction | ContraRepresentable | ContraAdjunction | ComonadApply
   | ComonadEnv | ComonadStore | ComonadTraced
-  deriving (Eq, Ord, Show, Enum, Bounded, Generic)
+  deriving (Data, Eq, Ord, Show, Enum, Bounded, Generic)
 
 -- | Names of the six equivalent mathematical presentations.
 data PresentationId = Semigroupal | Monoidal | SumPairing | SumUnit | Join | UnitAndJoin
-  deriving (Eq, Ord, Show, Enum, Bounded)
+  deriving (Data, Eq, Ord, Show, Enum, Bounded)
 
 -- | A reference to either kind of catalogue entry.
 data ConceptId = Class ClassId | Form PresentationId
-  deriving (Eq, Ord, Show)
+  deriving (Data, Eq, Ord, Show)
 
 -- | A stable URL and JSON key, including the original punctuation.
 conceptName :: ConceptId -> Text
@@ -74,3 +76,29 @@ instance ToJSON ConceptId where toJSON = String . conceptName
 instance FromJSON ConceptId where parseJSON = withText "concept ID" parseConceptId
 instance ToJSONKey ConceptId where toJSONKey = toJSONKeyText conceptName
 instance FromJSONKey ConceptId where fromJSONKey = FromJSONKeyTextParser parseConceptId
+
+-- | The source packages whose versions are pinned in the catalogue.
+data Package = Base | Semigroupoids | ComonadPackage | ContravariantPackage | Profunctors
+  | InvariantPackage | FunctorCombinators | SemialignPackage | Keys | Adjunctions
+  | WitherablePackage | DistributivePackage | IndexedTraversable
+  deriving (Data, Eq, Ord, Show, Enum, Bounded)
+
+packageName :: Package -> Text
+packageName Base = "base"
+packageName Semigroupoids = "semigroupoids"
+packageName ComonadPackage = "comonad"
+packageName ContravariantPackage = "contravariant"
+packageName Profunctors = "profunctors"
+packageName InvariantPackage = "invariant"
+packageName FunctorCombinators = "functor-combinators"
+packageName SemialignPackage = "semialign"
+packageName Keys = "keys"
+packageName Adjunctions = "adjunctions"
+packageName WitherablePackage = "witherable"
+packageName DistributivePackage = "distributive"
+packageName IndexedTraversable = "indexed-traversable"
+
+instance ToJSON Package where toJSON = String . packageName
+instance FromJSON Package where parseJSON = withText "package" (parseName packageName)
+instance ToJSONKey Package where toJSONKey = toJSONKeyText packageName
+instance FromJSONKey Package where fromJSONKey = FromJSONKeyTextParser (parseName packageName)

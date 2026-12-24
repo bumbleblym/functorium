@@ -60,6 +60,7 @@ export function layoutFor(page, compact) {
 const curves = {
   functor: {
     'Functor/Applicative': [[1150, 120], [1180, 267]],
+    'Functor/Semialign': [[825, 191], [836, 210], [851, 310], [866, 410], [772, 488]],
     'Functor/Unzip': [[825, 191], [836, 210], [851, 310], [866, 410], [772, 488]],
     'Functor/Crosswalk': [[1110, 124], [1515, 137]],
     'Functor/Keyed': [[1350, 180], [1820, 70]],

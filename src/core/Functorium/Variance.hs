@@ -1,3 +1,4 @@
+{-# LANGUAGE DeriveDataTypeable #-}
 {-# LANGUAGE DeriveTraversable, FlexibleInstances, PatternSynonyms #-}
 
 -- | A polarity chooses a direction. A variance records which directions
@@ -8,12 +9,13 @@ module Functorium.Variance
   , toVariance, variances, subsumes, (\/), (/\), after
   ) where
 
+import Data.Data (Data)
 import Prelude hiding (Applicative (..))
 import Control.Applicative (Applicative (..))
 import Functorium.Dual (Dual (..))
 import Functorium.Universe (universe)
 
-data Polarity = Positive | Negative deriving (Eq, Ord, Show, Enum, Bounded)
+data Polarity = Positive | Negative deriving (Data, Eq, Ord, Show, Enum, Bounded)
 
 instance Dual Polarity where
   dual Positive = Negative
@@ -21,7 +23,7 @@ instance Dual Polarity where
 
 -- | Entries in positive, negative order.
 data VarianceF a = VarianceF a a
-  deriving (Eq, Bounded, Functor, Foldable, Traversable)
+  deriving (Data, Eq, Bounded, Functor, Foldable, Traversable)
 
 index :: VarianceF a -> Polarity -> a
 index (VarianceF p _) Positive = p

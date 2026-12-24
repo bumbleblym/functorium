@@ -26,7 +26,8 @@
         };
         isLibrary = true;
         isExecutable = true;
-        libraryHaskellDepends = with pkgs.haskellPackages; [ aeson base containers text template-haskell adjunctions keys these ];
+        libraryHaskellDepends = with pkgs.haskellPackages;
+          [ aeson base containers text template-haskell ] ++ evidencePackages pkgs.haskellPackages;
         executableHaskellDepends = with pkgs.haskellPackages; [ aeson base bytestring ];
         testHaskellDepends = with pkgs.haskellPackages;
           [ aeson base containers text template-haskell ] ++ evidencePackages pkgs.haskellPackages;

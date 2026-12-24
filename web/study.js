@@ -77,6 +77,7 @@ function classes(ids, canonical = false, methods) {
         '<h4>' + esc(id) + '</h4>' +
         codeBlock(c.def, id + ' definition') +
         c.instances
+          .filter(([, desc]) => desc)
           .slice(0, 2)
           .map(([name, desc]) => '<p><code>' + esc(name) + '</code> · ' + esc(desc) + '</p>')
           .join('') +

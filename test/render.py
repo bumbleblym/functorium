@@ -9,6 +9,8 @@ from threading import Thread
 from time import monotonic
 from urllib.parse import urljoin
 import faulthandler
+import json
+from pathlib import Path
 import os
 
 from browser import viewport
@@ -2902,6 +2904,16 @@ def check_inspector_actions(browser, url):
     operation.locator('button[data-go=Functor]').press('Enter')
     definition = copy(page.locator('#sec-def .snippet'))
     assert 'class Functor' in definition
+    instances = page.locator('#sec-instances')
+    page.locator('[data-section=instances] > summary').press('Enter')
+    expected = json.loads(Path("dist/catalogue.json").read_text())["concepts"]["Functor"]["instances"]
+    assert instances.locator('.instance').count() == sum(bool(i['description']) for i in expected)
+    instances.locator('.otherInstances summary').press('Enter')
+    rest = instances.locator('.otherInstances code')
+    assert rest.first.is_visible()
+    assert rest.all_text_contents() == [i['type'] for i in expected if not i['description']]
+    assert instances.evaluate("e => e.scrollWidth <= e.clientWidth + 1")
+    page.locator('[data-section=instances] > summary').press('Enter')
     laws = page.locator('[data-section=laws]')
     laws.locator('summary').press('Space')
     assert page.locator('#sec-laws').is_visible()
@@ -3038,7 +3050,9 @@ def check_branches(browser, url):
         page.locator("#q").fill("RepeatWithIndex")
         page.locator("#q").press("Enter")
         assert page.locator("#details h1").text_content() == "RepeatWithIndex"
-        assert page.locator(".wire.dep").count() == 11
+        version = json.loads(Path("dist/catalogue.json").read_text())["packages"]["semialign"]
+        split_zip = tuple(map(int, version.split(".")[:2])) >= (1, 4)
+        assert page.locator(".wire.dep").count() == (11 if split_zip else 10)
         assert page.locator('[data-slot="Zip"]').is_enabled()
         assert camera() == overview, (w, "search moved fitted graph")
         if w <= 780:

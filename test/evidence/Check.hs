@@ -4,7 +4,6 @@ module Check (checkProvisions) where
 
 import Control.Exception (evaluate)
 import Control.Monad (forM, forM_, unless, when)
-import Data.Functor.Contravariant (Contravariant)
 import Data.List (nub)
 import qualified Data.Map.Strict as Map
 import qualified Data.Set as Set
@@ -12,7 +11,8 @@ import qualified Data.Text as Text
 import Derivation (DerivationCheck (..), checkDerivation)
 import qualified Functorium as C
 import Functorium.Universe (universe)
-import Functorium.Constructors (Source (..), Spec (..), checkConstructor)
+import Functorium.Constructors (constructors, directionalWitnesses, origin)
+import qualified Functorium.Declarations as D
 import Functorium.Evidence
 import Functorium.Normal (ReductionGraph, connected, graphEdges, componentIds, graphMeasures, matches)
 import Functorium.Operations (Operation (..), Orientation (..), Side (..), binaryOperations, operationTerm, unitTerm, polarity)
@@ -88,27 +88,21 @@ checkProvisions = do
   Just (Samples times) <- getQ
   lift (reverse times)
 
--- One witness for each available direction, with a matching class and
--- instance. A wrong kind or an incorrect source must also be rejected.
+-- The only directional instance witnesses are from the class reading.
 checkConstructors :: Q ()
-checkConstructors = do
-  let pos = (V.Positive,''Functor)
-      neg = (V.Negative,''Contravariant)
-      abstract v ws = Spec "IO" ''IO [T.Type] (Abstract v ws)
-      reject (label,spec) = do
-        accepted <- recover (pure False) (checkConstructor spec >> pure True)
-        when accepted (fail ("accepted " ++ label))
-  _ <- checkConstructor (abstract V.Covariant [pos])
-  mapM_ reject
-    [ ("missing evidence",abstract V.Covariant [])
-    , ("duplicate evidence",abstract V.Covariant [pos,pos])
-    , ("extra direction",abstract V.Covariant [pos,neg])
-    , ("wrong class",abstract V.Covariant [(V.Positive,''Contravariant)])
-    , ("missing instance",abstract V.Contravariant [neg])
-    , ("visible instance",Spec "Maybe" ''Maybe [T.Type] (Abstract V.Covariant [pos]))
-    , ("wrong kind",Spec "Maybe" ''Maybe [] Visible)
-    , ("wrong source",Spec "Maybe" ''Maybe [T.Type] Family)
-    ]
+checkConstructors = forM_ constructors $ \c -> do
+  let ws = directionalWitnesses c
+      lastAction (T.Arrow v _ T.Type) = v
+      lastAction (T.Arrow _ _ k) = lastAction k
+      lastAction T.Type = T.Invariant
+      admitted = [p | origin c == Just D.Abstract
+                     , T.Representational:_ <- [reverse (T.constructorRoles c)]
+                     , p <- [V.Positive,V.Negative], V.index (lastAction (T.constructorKind c)) p]
+  unless (map fst ws == admitted) (fail ("wrong directional evidence for " ++ show c))
+  forM_ ws $ \(p,i) -> do
+    let cls = case p of V.Positive -> C.Functor; V.Negative -> C.Contravariant
+    unless (null (D.instanceContext i) && i `elem` D.instanceDecls (D.declaration cls))
+      (fail ("instance from outside the class reading for " ++ show c))
 
 -- Inspect the predicates before testing the graph so a rejected witness
 -- cannot mask a missing or mistranslated constraint.

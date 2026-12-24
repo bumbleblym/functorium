@@ -18,7 +18,7 @@ in [References](REFERENCES.md), outside the exported catalogue.
 | Document | Source and interpretation |
 | --- | --- |
 | `catalogue.json` | Version 1 class declarations, packages and presentations. [data.js](web/data.js) indexes the entire catalogue for search and comparison before filtering the graph. |
-| `operations.json` | [Operations](src/Functorium/Operations.hs) derives signatures from coordinates. [Term](src/Functorium/Term.hs) defines and renders the syntax. A bare operation encodes structural fields. [Model](src/Functorium/Model.hs) selects the first binary provider as the primary graph link. |
+| `operations.json` | [Operations](src/Functorium/Operations.hs) derives signatures from coordinates. [Term](src/core/Functorium/Term.hs) defines and renders the syntax. A bare operation encodes structural fields. [Model](src/Functorium/Model.hs) selects the first binary provider as the primary graph link. |
 | `guide.json` | [Guide](src/Functorium/Guide.hs) links each operation and unit to all its providers, sources, diagram paths and examples. The build embeds marked definitions from [Constructions](src/Functorium/Constructions.hs) so the displayed code is what Cabal compiles. |
 | `comparisons.json` | [Edges](src/Functorium/Edges.hs) enumerates differences. [Interactions](src/Functorium/Interactions.hs) attaches evidence to groups of operations independently of adjacency. |
 
@@ -31,24 +31,40 @@ A cell is canonical when its variance’s base class (`Functor` or
 the base class first. State the laws
 that force coincidence without inferring agreement between implementations.
 
-### Class declarations
+### Class declarations and instances
 
-Each [class row](src/Functorium/Declarations/Table.hs) gives its package,
-module, kinded parameters, superclass applications, functional dependencies
-and methods. A superclass can bind local variables, as in
-`forall a. Functor (p a)` for `Bifunctor p`. The
-[projections](src/Functorium/Declarations.hs) render the class header and
-selected method signatures, and emit one edge per direct superclass.
-Documentation chooses introductory operations and may supply associated
-types and default equations. Inherited operations do not create declarations.
+The [Cabal package](functorium.cabal) builds three layers in order.
 
-[Evidence](test/evidence/Methods.hs) checks the full inventory against
-GHC, including methods omitted from the examples. Compare signatures
-before reduction, allowing renaming, binder exchange and context order.
-The site uses its documented package versions. Select the corresponding
-rows for installed `semialign` and `witherable` when checking a build.
-For example, `Unzip` requires `Zip` in 1.3 and `Functor` in 1.4.
-A change of build environment must leave the published graph stable.
+| Component | Responsibility |
+| --- | --- |
+| `core` | Signature syntax, kinds, variance, finite scopes and reduction. Uses only `base`, `containers` and `text`. |
+| `functorium-evidence` | Imports the ecosystem, reads GHC declarations and projects signatures. |
+| Public library | Combines those declarations with teaching material, operations, witnesses and JSON codecs. Re-exports the signature API. |
+
+The [import boundary](src/evidence/Functorium/Reading.hs) selects class
+identities and their public modules. For each class,
+[read](src/evidence/Functorium/Reify.hs) its parameters, quantified
+superclasses, functional dependencies and all method signatures with
+`reify`. Ask `reifyInstances` for the same class with a distinct fresh
+variable at every parameter. An [instance declaration](src/evidence/Functorium/Inventory.hs)
+keeps the complete argument list and its context in one scope. For example,
+`Monad m => Arrow (Kleisli m)` shares `m` between the prerequisite and
+the head. The inventory covers the instances visible to these imports.
+It cannot enumerate orphan instances in packages outside this build.
+
+[Catalogue projection](src/Functorium/ClassEntry.hs) emits one edge per
+direct superclass and renders the class header, selected methods and all
+instances. The documentation supplies examples and notes. Match a note
+by class and ordered head arguments after renaming variables in order of
+first occurrence. Report a missing or ambiguous match. Two examples of
+`Kleisli m` can annotate one general instance. Preserve its constraint.
+Show annotated instances first and keep the remainder available in the
+inspector and in search. Mathematical presentations keep their own examples.
+
+The build records the installed package versions for source links. The
+lock file pins the published build. A local build can expose different
+declarations, such as `Zip` as the parent of `Unzip` in semialign 1.3
+and `Functor` in 1.4. Lay out the corresponding graph.
 
 ### Derived provisions
 
@@ -93,7 +109,7 @@ A term applies a head to ordered arguments, quantifies over a
 greatest fixed point. A name is free when no enclosing
 binder declares it.
 
-[Polarity](src/Functorium/Variance.hs) chooses one direction, `Positive` or
+[Polarity](src/core/Functorium/Variance.hs) chooses one direction, `Positive` or
 `Negative`, for an operation or reduction. Each kind arrow records a
 `Variance` (`VarianceF Bool`). `index` asks whether a direction is available
 and `tabulate` builds both entries from one function. `toVariance` selects
@@ -127,25 +143,35 @@ inner action. A contravariant one reverses it. An invariant one requires
 both directions from `G`. A phantom one ignores its argument. Consequently
 `Covariant` is the unit and `Phantom` absorbs on either side.
 
-The [constructor table](src/Functorium/Constructor/Registry.hs) identifies
-each named head by its GHC name and declares its argument kinds.
-[Reification](src/Functorium/Constructor/Infer.hs) checks the kind at
-compile time, specialising polymorphic kinds to `Type`. For visible
-definitions, compose the paths from the fields to each parameter and
-join across all occurrences. Start recursive references at `Phantom`
-and iterate to stability in the finite variance order. Arrow domains
-reverse the path. Thus `Predicate a` is negative and `Endo a` is mixed.
+Collect named constructors from the types in the class and instance
+declarations, including method constraints and instance contexts.
+[Identify](src/evidence/Functorium/Constructors.hs) them by GHC name.
+For display, prefer an unambiguous public spelling and qualify collisions
+by module or package. [Read kinds and roles](src/evidence/Functorium/Constructor/Infer.hs)
+once per head. Specialise polymorphic kind variables to `Type`. Promoted
+indices in instance listings remain rigid syntax.
+
+For data constructors visible at the splice, compose paths from fields
+to each parameter and join across occurrences. Start recursive references
+at `Phantom` and iterate to stability in the finite variance order.
+Arrow domains reverse the path. Thus `Predicate a` is negative and
+`Endo a` is mixed. Unsupported field shapes give no directional guarantee.
 
 [GHC roles](REFERENCES.md#roles) constrain transport. A phantom parameter
 can be ignored. A representational role leaves the actions to field
 analysis. A nominal role blocks even structural rewriting of its argument.
-For an abstract unary head such as `IO`, specify the available directions
-and check exactly one instance per direction, `Functor` for positive and
-`Contravariant` for negative. A visible definition never uses that route.
-Keep associated families nominal and distinguish the two `Rep` families
-by identity.
+Keep associated families nominal and distinguish the two `Rep` families.
 
-[Kind inference](src/Functorium/Term.hs) uses binder declarations, named
+For an abstract constructor, inspect the same instance declarations.
+Each action on its final representational parameter requires one general
+instance, `Functor` for positive and `Contravariant` for negative. The
+prefix arguments must be distinct variables and the context must be empty.
+For example, `Functor IO` supplies a positive action. A conditional
+instance remains visible with its prerequisites and grants no
+unconditional mapping. The reader checks the heads against the original
+kind shapes before adding those actions to the kinds.
+
+[Kind inference](src/core/Functorium/Term.hs) uses binder declarations, named
 constructors and built-in formers. Each application
 consumes one arrow, so a partial application can itself be a constructor.
 A complete signature must have kind `Type`. `inferKind` identifies the
@@ -234,8 +260,8 @@ participating in a GHC constraint. New packages supply provenance and
 declarations through the catalogue. Only new concepts require checking
 page membership, prerequisite closure and placement.
 
-[Functors](src/Functorium/Functors.hs) contributes unary classes and
-their pinned sources to [Catalogue](src/Functorium/Catalogue.hs).
+[Functors](src/Functorium/Functors.hs) contributes unary class notes and
+examples to [Catalogue](src/Functorium/Catalogue.hs).
 Include declared prerequisites from supporting packages, such as
 `indexed-traversable`. A construction via a wrapper belongs among
 analogies. It does not add a superclass to the declaration.
@@ -274,7 +300,7 @@ A link to a former Monoidal forms entry opens its class slot directly.
 
 ## Duality
 
-[`Dual`](src/Functorium/Dual.hs) records the action of passing to the
+[`Dual`](src/core/Functorium/Dual.hs) records the action of passing to the
 opposite category. The type determines that action. Passing to the
 opposite twice gives `dual . dual = id`. A type may admit several
 involutions. Give each other involution a name that identifies the

@@ -82,10 +82,18 @@ const sections = [
   { key: 'laws', title: 'Laws', icon: 'laws', render: d => d.laws.map(([name, equation]) =>
     `<div class="law"><h4>${esc(name)}</h4><pre>${highlight(equation)}</pre></div>`).join('') },
   { key: 'instances', title: 'Instances', presentation: 'Concrete types',
-    mixed: 'Instances and concrete types', icon: 'cube', render: d => d.instances.map(([name, description]) =>
-      `<div class="instance"><b>${esc(name)}</b><span>${esc(description)}</span></div>`).join('') },
+    mixed: 'Instances and concrete types', icon: 'cube', render: d => instanceList(d.instances) },
   { key: 'example', title: 'Example', icon: 'terminal', render: d => codeBlock(d.example, 'example', d.imp) },
 ]
+function instanceList(rows) {
+ const annotated = rows.filter(([, description]) => description)
+ const remaining = rows.filter(([, description]) => !description)
+ const examples = annotated.map(([name, description]) =>
+   `<div class="instance"><b>${esc(name)}</b><span>${esc(description)}</span></div>`).join('')
+ if (!remaining.length) return examples
+ const rest = remaining.map(([name]) => `<li><code>${esc(name)}</code></li>`).join('')
+ return examples + `<details class="otherInstances"><summary>${remaining.length} ${examples ? 'more ' : ''}instance${remaining.length === 1 ? '' : 's'}</summary><ul>${rest}</ul></details>`
+}
 function sectionTitle(section, first, second = first) {
   if (!section.presentation) return section.title
   if (first.kind !== second.kind) return section.mixed

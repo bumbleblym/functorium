@@ -14,7 +14,7 @@ import { layoutFor, route, nodeW, nodeH } from './dist/graph.js'
 import { pages, project, libraries } from './dist/model.js'
 
 execFileSync(process.execPath, ['--check', 'dist/app.js'])
-// The hash pins catalogue semantics independently of JSON object order.
+// The hash pins authored content across different GHC package sets.
 const digest = execFileSync(process.execPath, ['test/semantic-hash.mjs', 'dist/catalogue.json'], {
   encoding: 'utf8',
 })
@@ -84,7 +84,9 @@ for (const [k, d] of Object.entries(entries)) {
     k,
   )
   assert.ok(
-    d.laws.concat(d.instances).every((t) => t.length === 2 && t[1]),
+    d.laws.every((t) => t.length === 2 && t[1]) &&
+      d.instances.every(([head, description]) => head && typeof description === 'string') &&
+      d.instances.some(([, description]) => description),
     k,
   )
   assert.ok(!/undefined|\[object Object\]/.test(JSON.stringify(d)))

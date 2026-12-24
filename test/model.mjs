@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { branches, branchFrame, functorLayout, nodeH, nodeW } from '../dist/branches.js'
-import { entries, pairings } from '../dist/data.js'
+import { entries, pairings, sourceRoots } from '../dist/data.js'
 import {
   pages,
   pageById,
@@ -77,6 +77,12 @@ for (const [id, form] of Object.entries(pairings)) {
   assert(!ecosystem.some((e) => e.from === form || e.to === form))
 }
 
+const atLeast = (pkg, major, minor) => {
+  const [x, y] = sourceRoots[pkg].slice(pkg.length + 1).split('.').map(Number)
+  return x > major || (x === major && y >= minor)
+}
+const splitZip = atLeast('semialign', 1, 4)
+const indexedFilter = atLeast('witherable', 0, 5)
 for (const [root, ancestors] of [
   ['MonadPlus', ['Monad', 'Alternative', 'Applicative', 'Functor']],
   ['Traversable1', ['Foldable1', 'Traversable', 'Foldable', 'Functor']],
@@ -89,8 +95,9 @@ for (const [root, ancestors] of [
   ['Internative', ['Inplus', 'Inplicative', 'Inalt', 'Inply', 'Invariant']],
   ['ZipWithKey', ['Keyed', 'Key.Zip', 'Functor']],
   ['RepeatWithIndex', ['ZipWithIndex', 'Repeat', 'SemialignWithIndex', 'Zip', 'FunctorWithIndex',
-                       'Semialign', 'Functor', 'Unzip']],
-  ['WitherableWithIndex', ['TraversableWithIndex', 'FilterableWithIndex', 'Witherable', 'FunctorWithIndex',
+                       'Semialign', 'Functor', ...(splitZip ? ['Unzip'] : [])]],
+  ['Unzip', splitZip ? ['Functor'] : ['Zip', 'Semialign', 'Functor']],
+  ['WitherableWithIndex', ['TraversableWithIndex', ...(indexedFilter ? ['FilterableWithIndex'] : []), 'Witherable', 'FunctorWithIndex',
                            'FoldableWithIndex', 'Traversable', 'Filterable', 'Functor', 'Foldable']],
   ['Adjunction', ['Representable', 'Distributive', 'Functor']],
   ['Contra.Adjunction', ['Contra.Representable', 'Contravariant']],

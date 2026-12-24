@@ -12,7 +12,7 @@ module Functorium.Model
 
 import Control.Monad (unless)
 import Data.Aeson
-import Data.Aeson.Types (Parser, toJSONKeyText)
+import Data.Aeson.Types (Parser)
 import Data.Char (toLower)
 import Data.Map.Strict (Map)
 import qualified Data.Map.Strict as Map
@@ -30,12 +30,6 @@ relatedClass = listToMaybe . providers . operationTerm
 -- | Include the catalogue link, even when the operation has no class.
 operationJSON :: Operation -> Value
 operationJSON op = object (("relatedClass" .= relatedClass op) : operationFields op)
-
--- | The source packages whose versions are pinned in the catalogue.
-data Package = Base | Semigroupoids | ComonadPackage | ContravariantPackage | Profunctors
-  | InvariantPackage | FunctorCombinators | SemialignPackage | Keys | Adjunctions
-  | WitherablePackage | DistributivePackage | IndexedTraversable
-  deriving (Eq, Ord, Show, Enum, Bounded)
 
 data Concept
   = Typeclass { package :: Package, moduleName :: Text, documentation :: Documentation }
@@ -90,26 +84,6 @@ data Catalogue = Catalogue
 -- | The schema accepted and emitted by the Aeson instances.
 schemaVersion :: Int
 schemaVersion = 1
-
-packageName :: Package -> Text
-packageName Base = "base"
-packageName Semigroupoids = "semigroupoids"
-packageName ComonadPackage = "comonad"
-packageName ContravariantPackage = "contravariant"
-packageName Profunctors = "profunctors"
-packageName InvariantPackage = "invariant"
-packageName FunctorCombinators = "functor-combinators"
-packageName SemialignPackage = "semialign"
-packageName Keys = "keys"
-packageName Adjunctions = "adjunctions"
-packageName WitherablePackage = "witherable"
-packageName DistributivePackage = "distributive"
-packageName IndexedTraversable = "indexed-traversable"
-
-instance ToJSON Package where toJSON = String . packageName
-instance FromJSON Package where parseJSON = withText "package" (parseName packageName)
-instance ToJSONKey Package where toJSONKey = toJSONKeyText packageName
-instance FromJSONKey Package where fromJSONKey = FromJSONKeyTextParser (parseName packageName)
 
 instance ToJSON Law
 instance FromJSON Law

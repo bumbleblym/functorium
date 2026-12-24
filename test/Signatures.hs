@@ -8,7 +8,8 @@ import qualified Data.List as List
 import qualified Data.Map.Strict as Map
 import qualified Data.Set as Set
 import qualified Functorium as C
-import Functorium.Constructors (known)
+import Functorium.Constructors (known, origin, directionalWitnesses)
+import Functorium.ClassEntry (superclassEdges, Note (..), attachDescriptions)
 import qualified Functorium.Declarations as D
 import Functorium.Universe (universe)
 import Functorium.Evidence (indexSignatures)
@@ -194,7 +195,7 @@ checkDeclarations = do
     C.superclasses C.catalogue C.Bifunctor == [C.Functor] &&
     C.Superclass C.Functor C.Bifunctor "forall a. Functor (p a)" `elem` C.relationships C.catalogue
   check "the graph projects only declared superclasses" $
-    [edge | edge@C.Superclass{} <- C.relationships C.catalogue] == D.superclassEdges
+    [edge | edge@C.Superclass{} <- C.relationships C.catalogue] == superclassEdges
   check "class arguments check their full kinds, arity and scope" $
     infer (test (cls (apply (v 'x')))) == Right Type &&
     infer (test (Class c [])) == Left (KClass,ClassArity c 1 0) &&
@@ -256,9 +257,49 @@ checkConstructors = do
     N.matches (app "Endo" t) (app "Endo" x) == Right True &&
     N.matches (app "Endo" split) (app "Endo" cases) == Right True
 
+checkInstances :: IO ()
+checkInstances = do
+  let rows = D.instanceDecls . D.declaration
+      exported c = C.instances . C.documentation $ C.concepts C.catalogue Map.! C.Class c
+      asConstructor (App (Con c) xs) = Just (constructorName c,xs)
+      asConstructor _ = Nothing
+      headIs label i = case D.instanceArguments i of
+        [t] | Just (n,_) <- asConstructor t -> n == label
+        _ -> False
+      mentions label = any (headIs label) . rows
+      ctor n = maybe (error "missing constructor") id (known n)
+      notes = [Note ["Kleisli a"] "Maybe",Note ["Kleisli a"] "List"]
+  check "all and only read instances are exported under their declaring class" $
+    and [length (exported c) == length (rows c) && all ((== c) . D.instanceClass) (rows c)
+        | c <- universe]
+  check "conditional instances retain the variable shared by the context and head" $
+    case filter (headIs "Kleisli") (rows C.Arrow) of
+      [D.InstanceDecl [Class cls [m]] _ [App _ [t]]] -> nameText cls == "Monad" && m == t
+      _ -> False
+  check "a multi-parameter head includes its concrete index" $
+    any (\i -> map renderTerm (D.instanceArguments i) == ["Int","[]"]) (rows C.FunctorWithIndex)
+  check "a missing instance is diagnosed with the class and arguments" $
+    attachDescriptions (D.declaration C.Functor) [Note ["UnknownHead"] "stray"] ==
+      Left "no instance for Functor UnknownHead"
+  check "several examples annotate a single general instance" $
+    case attachDescriptions (D.declaration C.Arrow) notes of
+      Right result -> length result == length (rows C.Arrow) &&
+        filter (/= "") (map C.instanceDescription result) == ["Maybe List"]
+      _ -> False
+  check "semialign without Unalign [] rejects the obsolete list description" $
+    mentions "[]" C.Unalign ||
+    attachDescriptions (D.declaration C.Unalign) [Note ["[]"] "stray"] == Left "no instance for Unalign []"
+  check "the read instance environment supplies abstract actions only" $
+    mentions "IntMap" C.Functor && origin (ctor "IntMap") == Just D.Abstract &&
+    origin (ctor "Maybe") == Just D.Fields && null (directionalWitnesses (ctor "Maybe")) &&
+    case directionalWitnesses (ctor "IO") of
+      [(Positive,i)] -> i `elem` rows C.Functor && headIs "IO" i && null (D.instanceContext i)
+      _ -> False
+
 checkSignatures :: IO ()
 checkSignatures = do
-  timed "declaration table" checkDeclarations
+  timed "reified declarations" checkDeclarations
+  timed "instances and annotations" checkInstances
   timed "constructor evidence" checkConstructors
   timed "search grammar" checkGrammar
   timed "qualified signatures" checkConstraints

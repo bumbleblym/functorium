@@ -1,0 +1,75 @@
+{-# LANGUAGE TemplateHaskell #-}
+
+-- | Project reified method types and independently typed witnesses into
+-- signatures for the same search. The declaration splice owns discovery.
+module Functorium.Reification
+  ( Method, methodSignatures, className, qualifiedSignature, signature ) where
+
+import Control.Monad (forM, unless)
+import qualified Data.Text as Text
+import Functorium.Constructors (byGHC)
+import qualified Functorium.Declarations as D
+import qualified Functorium.Identifiers as C
+import Functorium.Reify (binder, named, predicate, split, term, variable)
+import qualified Functorium.Term as T
+import Language.Haskell.TH
+
+type Method = (C.ClassId, Name)
+
+classes :: [(Name,C.ClassId)]
+classes = [(D.classNameGHC d,D.classId d) | d <- D.declarations]
+
+className :: C.ClassId -> Q Name
+className = pure . D.classNameGHC . D.declaration
+
+methodSignatures :: Q [(T.Term,Method)]
+methodSignatures = fmap concat $ forM D.declarations $ \d -> do
+  let cls = D.classId d
+  either (fail . ((show cls ++ ": ") ++) . show) pure (D.checkDeclaration d)
+  forM (D.methods d) $ \(D.MethodDecl name _) -> do
+    ClassOpI method full owner <- reify name
+    unless (owner == D.classNameGHC d) (fail ("wrong owner for " ++ show name))
+    projected <- signature cls owner full
+    case T.inferKindWith (Just D.classKinds) [] projected of
+      Right T.Type -> pure (projected,(cls,method))
+      err -> fail (show name ++ " has an invalid projection " ++ show err)
+
+-- Compare under the declaring class and keep all residual requirements.
+signature :: C.ClassId -> Name -> Type -> Q T.Term
+signature cls owner ty = do
+  T.Quant q bs (T.Class _ _ : cs) t <- qualifiedSignature cls owner ty
+  pure (T.Quant q bs cs t)
+
+qualifiedSignature :: C.ClassId -> Name -> Type -> Q T.Term
+qualifiedSignature cls owner ty = do
+  let (bs,cs,result) = split ty
+      isOwner t = fst (unwind t) == ConT owner
+      decl = D.declaration cls
+  case [args | c <- cs, isOwner c, let (_,args) = unwind c] of
+    [args] -> do
+      let params = [(n,p) | (VarT n,p) <- zip args (D.parameters decl)]
+      unless (length params == length (D.parameters decl)) (fail ("invalid owner " ++ pprint ty))
+      bindings <- forM (zip bs ['a'..]) $ \(tv,letter) -> do
+        let n = variable tv
+            x = T.singletonName letter
+        T.Binder _ k <- binder tv
+        case lookup n params of
+          -- The instance fixes a Type index such as i in RepeatWithIndex i f.
+          Just (T.Binder param T.Type) ->
+            let key = D.classLabel cls <> Text.pack "." <> T.nameText param
+            in pure ((n,T.Con (T.Constructor key T.Type [])),[])
+          p -> pure ((n,T.Var x),[T.Binder x (maybe k (D.parameterKind decl) p)])
+      let names = map fst bindings
+      ownerArgs <- traverse (term byGHC False names) args
+      let declared = T.Class (named (Text.unpack (D.classLabel cls))) ownerArgs
+      extra <- traverse (predicate classes byGHC names) (filter (not . isOwner) cs)
+      T.Quant T.Universal (concatMap snd bindings) (declared:extra) <$> term byGHC True names result
+    _ -> fail ("expected a single " ++ show owner ++ " constraint, got " ++ pprint ty)
+
+unwind :: Type -> (Type,[Type])
+unwind = go []
+  where
+    go xs (AppT f t) = go (t:xs) f
+    go xs (SigT t _) = go xs t
+    go xs (ParensT t) = go xs t
+    go xs t = (t,xs)

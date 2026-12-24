@@ -216,6 +216,10 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;margin:0;font-size:var(--font-sm
 .law h4,.instance b{font-size:var(--font-md);color:var(--mid);font-weight:500;margin-bottom:5px}
 .law pre{color:var(--muted)}
 .instance{display:grid;grid-template-columns:minmax(80px,auto) 1fr;gap:8px;font-size:var(--font-md);color:var(--muted);margin-bottom:10px}
+.otherInstances{margin-block:12px}
+.otherInstances summary{cursor:pointer;color:var(--mid);font-size:var(--font-md)}
+.otherInstances ul{list-style:none;padding:0}
+.otherInstances li{font-size:var(--font-sm);overflow-wrap:anywhere;margin-block:10px}
 .instance b{font-family:var(--mono);color:var(--text);font-size:var(--font-sm);overflow-wrap:anywhere}
 .imports{font-size:var(--font-sm);margin:10px 0 0;color:var(--muted);line-height:1.5}
 .modalBody a{color:var(--mid);text-decoration:underline;text-underline-offset:3px;display:inline-flex;align-items:center;gap:6px;font-size:var(--font-md)}

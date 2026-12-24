@@ -11,53 +11,25 @@ import Check (checkProvisions)
 import Timing (report, timed)
 import Derivation (derivations)
 import qualified Control.Applicative
-import qualified Control.Arrow
-import qualified Control.Category
 import Control.Comonad (Comonad (..), ComonadApply (..))
-import qualified Control.Comonad.Env.Class
-import qualified Control.Comonad.Store.Class
-import qualified Control.Comonad.Traced.Class
 import qualified Control.Monad
 import qualified Control.Monad.Fail
-import qualified Control.Monad.Fix
 import qualified Control.Monad.Zip
 import qualified Data.Align
-import qualified Data.Bifoldable
-import qualified Data.Bifunctor
-import qualified Data.Bitraversable
-import qualified Data.Crosswalk
 import Data.Distributive (Distributive (..))
-import qualified Data.Foldable
-import qualified Data.Foldable.WithIndex
-import qualified Data.Foldable1
 import Data.Functor (Functor)
-import qualified Data.Functor.Adjunction
 import qualified Data.Functor.Alt
 import qualified Data.Functor.Apply
-import qualified Data.Functor.Bind
 import Data.Functor.Contravariant (Contravariant)
-import qualified Data.Functor.Contravariant.Adjunction
 import qualified "semigroupoids" Data.Functor.Contravariant.Conclude
 import qualified "semigroupoids" Data.Functor.Contravariant.Decide
 import qualified "semigroupoids" Data.Functor.Contravariant.Divise
 import qualified Data.Functor.Contravariant.Divisible
 import qualified Data.Functor.Contravariant.Rep
-import qualified Data.Functor.Extend
-import qualified Data.Functor.Invariant
-import qualified Data.Functor.Invariant.Inplicative
-import qualified Data.Functor.Invariant.Internative
 import qualified Data.Functor.Plus
 import qualified Data.Functor.Rep
-import qualified Data.Functor.WithIndex
 import qualified Data.Key
-import qualified Data.Monoid
-import qualified Data.Profunctor
 import qualified Data.Semialign.Indexed
-import qualified Data.Semigroup
-import qualified Data.Semigroup.Traversable
-import qualified Data.Semigroupoid
-import qualified Data.Traversable
-import qualified Data.Traversable.WithIndex
 import qualified Data.Zip
 import qualified Witherable
 import Data.Functor.Const (Const (..))

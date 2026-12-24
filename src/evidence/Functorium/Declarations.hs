@@ -1,0 +1,76 @@
+{-# LANGUAGE CPP, OverloadedStrings #-}
+
+module Functorium.Declarations
+  ( module Functorium.Inventory
+  , packageVersions, declarations, declaration, classKinds, checkDeclaration, classLabel, parameterKind ) where
+
+import qualified Data.Map.Strict as Map
+import Data.Text (Text)
+import Functorium.Inventory
+import Functorium.Reading (reading)
+import qualified Functorium.Identifiers as C
+import Functorium.Term
+import qualified Functorium.Variance as V
+
+declarations :: [ClassDecl]
+declarations = classRows reading
+
+declaration :: C.ClassId -> ClassDecl
+declaration = (byId Map.!)
+  where byId = Map.fromList [(classId d,d) | d <- declarations]
+
+classLabel :: C.ClassId -> Text
+classLabel = C.conceptName . C.Class
+
+className :: C.ClassId -> Name
+className = named . classLabel
+
+named :: Text -> Name
+named text = maybe (error "empty predicate name") id (mkName text)
+
+classKinds :: Map.Map Name [Kind]
+classKinds = Map.fromList $
+  [(className (classId d),[kind | Binder _ kind <- parameters d]) | d <- declarations] ++
+  [(named label,[Type]) | label <- ["Eq","Ord","Num","Integral"]] ++ [(named "Coercible",[Type,Type])]
+
+-- Class variables and method variables are distinct scopes. Check each
+-- superclass at the full applied type, including any quantified arguments.
+checkDeclaration :: ClassDecl -> Either (KindRule,KindError) ()
+checkDeclaration decl = do
+  let check = inferKindWith (Just classKinds) (parameters decl)
+  _ <- check (unit Product)
+  mapM_ (\(Super bs cls xs) -> check (Quant Universal bs [Class (className cls) xs] (unit Product))) (parents decl)
+  mapM_ (\(MethodDecl _ t) -> check t) (methods decl)
+
+-- A class constraint licenses an action only for the parameter to
+-- which it applies. Follow that parameter through direct superclasses.
+parameterKind :: ClassDecl -> Binder -> Kind
+parameterKind owner (Binder x (Arrow _ Type Type)) = Arrow actions Type Type
+  where
+    actions = V.tabulate (\p -> supplies p owner x)
+    supplies p d y = classId d == base p || or
+      [ supplies p parent z
+      | Super [] cls args <- parents d
+      , let parent = declaration cls
+      , (Binder z _, App (Var arg) []) <- zip (parameters parent) args, y == arg ]
+    base V.Positive = C.Functor
+    base V.Negative = C.Contravariant
+parameterKind _ (Binder _ kind) = kind
+
+-- Cabal supplies the actual version of each package visible to the splice.
+packageVersions :: [(C.Package, Text)]
+packageVersions =
+  [ (C.Base, VERSION_base)
+  , (C.Semigroupoids, VERSION_semigroupoids)
+  , (C.ComonadPackage, VERSION_comonad)
+  , (C.ContravariantPackage, VERSION_contravariant)
+  , (C.Profunctors, VERSION_profunctors)
+  , (C.InvariantPackage, VERSION_invariant)
+  , (C.FunctorCombinators, VERSION_functor_combinators)
+  , (C.SemialignPackage, VERSION_semialign)
+  , (C.Keys, VERSION_keys)
+  , (C.Adjunctions, VERSION_adjunctions)
+  , (C.WitherablePackage, VERSION_witherable)
+  , (C.DistributivePackage, VERSION_distributive)
+  , (C.IndexedTraversable, VERSION_indexed_traversable)
+  ]

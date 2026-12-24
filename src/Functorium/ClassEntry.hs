@@ -1,68 +1,18 @@
 {-# LANGUAGE OverloadedStrings #-}
 
--- | Projections of the typed class table used by the catalogue and evidence.
-module Functorium.Declarations
-  ( module Functorium.Declarations.Table
-  , declarations, declaration, classKinds, checkDeclaration, superclassEdges, classEntry
-  , classLabel, parameterKind ) where
+module Functorium.ClassEntry (classEntry, superclassEdges, Note (..), attachDescriptions) where
 
 import Data.Char (isAlpha)
+import Data.List (nub,sortOn)
 import qualified Data.Map.Strict as Map
 import Data.Text (Text)
 import qualified Data.Text as Text
-import Functorium.Declarations.Table
+import Functorium.Declarations
 import qualified Functorium.Model as C
 import Functorium.Term
-import qualified Functorium.Variance as V
-
--- The published package versions are independent of the build machine.
-declarations :: [ClassDecl]
-declarations = declarationsFor (Versions True True)
-
-declaration :: C.ClassId -> ClassDecl
-declaration = (byId Map.!)
-  where byId = Map.fromList [(classId d,d) | d <- declarations]
-
-classLabel :: C.ClassId -> Text
-classLabel = C.conceptName . C.Class
 
 short :: C.ClassId -> Text
 short = Text.takeWhileEnd (/= '.') . classLabel
-
-className :: C.ClassId -> Name
-className = named . classLabel
-
-named :: Text -> Name
-named text = maybe (error "empty predicate name") id (mkName text)
-
-classKinds :: Map.Map Name [Kind]
-classKinds = Map.fromList $
-  [(className (classId d),[kind | Binder _ kind <- parameters d]) | d <- declarations] ++
-  [(named label,[Type]) | label <- ["Eq","Ord","Num","Integral"]] ++ [(named "Coercible",[Type,Type])]
-
--- Class variables and method variables are distinct scopes. Check each
--- superclass at the full applied type, including any quantified arguments.
-checkDeclaration :: ClassDecl -> Either (KindRule,KindError) ()
-checkDeclaration decl = do
-  let check = inferKindWith (Just classKinds) (parameters decl)
-  _ <- check (unit Product)
-  mapM_ (\(Super bs cls xs) -> check (Quant Universal bs [Class (className cls) xs] (unit Product))) (parents decl)
-  mapM_ (\(MethodDecl _ t) -> check t) (methods decl)
-
--- A class constraint licenses an action only for the parameter to
--- which it applies. Follow that parameter through direct superclasses.
-parameterKind :: ClassDecl -> Binder -> Kind
-parameterKind owner (Binder x (Arrow _ Type Type)) = Arrow actions Type Type
-  where
-    actions = V.tabulate (\p -> supplies p owner x)
-    supplies p d y = classId d == base p || or
-      [ supplies p parent z
-      | Super [] cls args <- parents d
-      , let parent = declaration cls
-      , (Binder z _, App (Var arg) []) <- zip (parameters parent) args, y == arg ]
-    base V.Positive = C.Functor
-    base V.Negative = C.Contravariant
-parameterKind _ (Binder _ kind) = kind
 
 renderSuper :: Super -> Text
 renderSuper (Super bs cls args) = prefix <> Text.unwords (short cls : map argument args)
@@ -76,13 +26,52 @@ superclassEdges :: [C.Relationship]
 superclassEdges =
   [C.Superclass cls (classId d) (renderSuper s) | d <- declarations, s@(Super _ cls _) <- parents d]
 
+-- Keys are the ordered, alpha-normalised arguments of an instance head.
+-- Notes on specialisations share their general instance and its context.
+data Note = Note [Text] Text deriving (Eq,Show)
+
+headKey :: InstanceDecl -> [Text]
+headKey i = map (renderTerm . rename) args
+  where
+    args = instanceArguments i
+    vars (App h xs) = [x | Var x <- [h]] ++ concatMap vars xs
+    vars _ = []
+    env = Map.fromList (zip (nub (concatMap vars args)) (map singletonName ['a'..]))
+    rename (App (Var x) xs) = App (Var (env Map.! x)) (map rename xs)
+    rename (App h xs) = App h (map rename xs)
+    rename t = t
+
+renderInstance :: InstanceDecl -> Text
+renderInstance i = renderTerm (Quant Universal [] (instanceContext i) (App (Var owner) (instanceArguments i)))
+  where owner = maybe (error "empty class name") id (mkName (classLabel (instanceClass i)))
+
+-- A description may annotate an existing instance only. Report missing
+-- and ambiguous targets with their class and full argument list.
+attachDescriptions :: ClassDecl -> [Note] -> Either Text [C.Instance]
+attachDescriptions d notes = do
+  links <- traverse target (zip [0::Int ..] notes)
+  let descriptions = Map.fromListWith (flip (++)) [(i,[pair]) | (i,pair) <- links]
+      annotate i = case Map.lookup i descriptions of
+        Just ns@((rank,_):_) -> (rank,C.Instance (renderInstance i) (Text.intercalate " " (map snd ns)))
+        _ -> (length notes,C.Instance (renderInstance i) "")
+      order (rank,i) = (rank,C.instanceType i)
+  pure (map snd (sortOn order (map annotate (instanceDecls d))))
+  where
+    index = Map.fromListWith (++) [(headKey i,[i]) | i <- instanceDecls d]
+    target (rank,Note args desc) = case Map.findWithDefault [] args index of
+      [i] -> Right (i,(rank,desc))
+      [] -> Left ("no instance for " <> key)
+      _ -> Left ("ambiguous instance for " <> key)
+      where key = Text.unwords (classLabel (classId d) : args)
+
 -- Examples select introductory methods and can include default bodies.
 -- The class header and every edge come from the same ordered context.
-classEntry :: C.ClassId -> C.Documentation -> (C.ConceptId,C.Concept)
-classEntry key doc = (C.Class key,C.Typeclass (classPackage d) (classModule d)
-                       doc { C.definition = header <> body })
+classEntry :: C.ClassId -> [Note] -> C.Documentation -> (C.ConceptId,C.Concept)
+classEntry key notes doc = (C.Class key,C.Typeclass (classPackage d) (classModule d)
+                       doc { C.definition = header <> body, C.instances = rows })
   where
     d = declaration key
+    rows = either (error . Text.unpack) id (attachDescriptions d notes)
     header = "class " <> context <> Text.unwords (short key : args) <> deps
     args = [nameText n | Binder n _ <- parameters d]
     context = case parents d of
@@ -99,7 +88,8 @@ classEntry key doc = (C.Class key,C.Typeclass (classPackage d) (classModule d)
     -- in the guide but have no method declaration here.
     extras = Text.lines (C.definition doc)
     selected = [(label,t) | op <- C.operations doc
-                           , MethodDecl name t <- methods d
+                           , m@(MethodDecl _ t) <- methods d
+                           , let name = methodLabel m
                            , let label = prefix name, op == name || op == label]
     prefix name | Text.any isAlpha name = name
                 | otherwise = "(" <> name <> ")"

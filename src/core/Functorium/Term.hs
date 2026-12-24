@@ -1,3 +1,4 @@
+{-# LANGUAGE DeriveDataTypeable #-}
 {-# LANGUAGE DeriveTraversable, OverloadedStrings, PatternSynonyms #-}
 
 -- | The syntax of operation signatures, independent of any coordinate chart.
@@ -11,6 +12,7 @@ module Functorium.Term
   , unit, tensor, fun, splitUniversal, renderTerm
   ) where
 
+import Data.Data (Data)
 import Control.Monad (foldM)
 import Data.Bifunctor (first)
 import qualified Data.Map.Strict as Map
@@ -21,11 +23,11 @@ import Functorium.Dual (Dual (..))
 import Functorium.Universe (universe)
 import Functorium.Variance
 
-data Kind = Type | Arrow Variance Kind Kind deriving (Eq, Ord, Show)
-data Binder = Binder Name Kind deriving (Eq, Ord, Show)
+data Kind = Type | Arrow Variance Kind Kind deriving (Data, Eq, Ord, Show)
+data Binder = Binder Name Kind deriving (Data, Eq, Ord, Show)
 
 -- | Steffen, Polarized Higher-Order Subtyping, §4.4, p. 52.
-data SubkindRule = KRefl | KSub deriving (Eq, Ord, Show, Enum, Bounded)
+data SubkindRule = KRefl | KSub deriving (Data, Eq, Ord, Show, Enum, Bounded)
 
 -- | K-Refl compares identical kinds. K-Sub accepts every required input
 -- and provides at least the required result and mapping capabilities.
@@ -39,23 +41,23 @@ subkindBy KSub _ _ = False
 subkind :: Kind -> Kind -> Bool
 subkind a b = any (\rule -> subkindBy rule a b) universe
 
-data Tensor = Product | Sum deriving (Eq, Ord, Show, Enum, Bounded)
+data Tensor = Product | Sum deriving (Data, Eq, Ord, Show, Enum, Bounded)
 
 instance Dual Tensor where
   dual Product = Sum
   dual Sum = Product
 
-data Former = Unit Tensor | Tensor Tensor | Fun deriving (Eq, Ord, Show)
+data Former = Unit Tensor | Tensor Tensor | Fun deriving (Data, Eq, Ord, Show)
 -- A named type constructor has a stable identity distinct from any
 -- variable, even when a local binder has the same printed name.
-data Role = Nominal | Representational | PhantomRole deriving (Eq, Ord, Show)
+data Role = Nominal | Representational | PhantomRole deriving (Data, Eq, Ord, Show)
 data Constructor = Constructor
   { constructorName :: Text
   , constructorKind :: Kind
   , constructorRoles :: [Role]
-  } deriving (Eq, Ord, Show)
+  } deriving (Data, Eq, Ord, Show)
 
-data Head = Var Name | Former Former | Con Constructor deriving (Eq, Ord, Show)
+data Head = Var Name | Former Former | Con Constructor deriving (Data, Eq, Ord, Show)
 
 -- Unknown applications keep the existing assumption of iso transport.
 -- Explicit nominal roles override it, including during factorisation.
@@ -63,13 +65,13 @@ rolesOf :: Head -> [Role]
 rolesOf (Con c) = constructorRoles c ++ repeat Nominal
 rolesOf _ = repeat Representational
 
-data Quantifier = Universal | Existential deriving (Eq, Ord, Show, Enum, Bounded)
+data Quantifier = Universal | Existential deriving (Data, Eq, Ord, Show, Enum, Bounded)
 
 instance Dual Quantifier where
   dual Universal = Existential
   dual Existential = Universal
 
-data FixedPoint = Least | Greatest deriving (Eq, Ord, Show, Enum, Bounded)
+data FixedPoint = Least | Greatest deriving (Data, Eq, Ord, Show, Enum, Bounded)
 
 instance Dual FixedPoint where
   dual Least = Greatest
@@ -77,7 +79,7 @@ instance Dual FixedPoint where
 
 -- | Class arguments are types in declaration order. Equalities may contain
 -- type applications on either side, including associated type families.
-data Constraint t = Class Name [t] | Equal t t deriving (Eq, Ord, Show, Functor, Foldable, Traversable)
+data Constraint t = Class Name [t] | Equal t t deriving (Data, Eq, Ord, Show, Functor, Foldable, Traversable)
 
 -- | A fixed point binds one recursive variable of kind Type.
 -- Its interpretation requires a positive body (Pistone & Tranchini, §2).
@@ -85,7 +87,7 @@ data Term
   = App Head [Term]
   | Quant Quantifier [Binder] [Constraint Term] Term
   | Fix FixedPoint Name Term
-  deriving (Eq, Ord, Show)
+  deriving (Data, Eq, Ord, Show)
 
 -- | An unqualified binder group.
 quantifyTerm :: Quantifier -> [Binder] -> Term -> Term
@@ -106,7 +108,7 @@ data KindRule
   | KClass               -- ^ Class arguments are well kinded.
   | KEqual               -- ^ The two sides have the same kind.
   | KFix FixedPoint     -- ^ Local rule for μ and ν. Check the body at Type.
-  deriving (Eq, Ord, Show)
+  deriving (Data, Eq, Ord, Show)
 
 data KindError
   = DuplicateBinder Name
@@ -115,7 +117,7 @@ data KindError
   | UnknownClass Name
   | TooManyArguments Term
   | KindMismatch Term Kind Kind  -- ^ Term, expected kind, actual kind.
-  deriving (Eq, Ord, Show)
+  deriving (Data, Eq, Ord, Show)
 
 -- | Each quantifier introduces a fresh scope. Local names can shadow
 -- outer names, but must be distinct within a binder group.
@@ -193,7 +195,7 @@ splitUniversal (Quant Universal bs cs body) = (bs,Quant Universal [] cs body)
 splitUniversal t = ([],t)
 
 -- Haskell arrows associate to the right. Application binds more tightly.
-data TyPrec = TopPrec | FunPrec | AppPrec deriving (Eq, Ord)
+data TyPrec = TopPrec | FunPrec | AppPrec deriving (Data, Eq, Ord)
 
 renderHead :: Head -> Text
 renderHead (Var n) = nameText n
@@ -213,6 +215,7 @@ renderTerm = render TopPrec
       (if null bs then "" else T.unwords (quantifier q : [nameText n | Binder n _ <- bs]) <> ". ")
       <> context cs <> render TopPrec body
     render p (Fix fp n body) = binder p (fixedPoint fp) [nameText n] body
+    render _ (App (Con c) [x]) | constructorName c == "[]" = "[" <> render TopPrec x <> "]"
     render _ (App (Former (Tensor Product)) [x,y]) =
       "(" <> render TopPrec x <> ", " <> render TopPrec y <> ")"
     render p (App (Former Fun) [x,y]) =

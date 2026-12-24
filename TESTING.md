@@ -6,7 +6,7 @@ Organise tests around **judgments**. Each judgment decides whether a rule
 applies to a particular input and what result it permits.
 
 1. **Name the judgment.** Give each judgment a constructor in a closed type, such as
-   [`Rule`](src/Functorium/Normal/Rule.hs) or [`DerivationCheck`](test/evidence/Derivation.hs).
+   [`Rule`](src/core/Functorium/Normal/Rule.hs) or [`DerivationCheck`](test/evidence/Derivation.hs).
    Cover the constructors exhaustively so adding one exposes missing examples.
 2. **Cite the basis and state the assumptions.** Link to the equation,
    declaration or project rule that justifies the judgment. Distinguish
@@ -23,7 +23,7 @@ not establish the stated assumptions.
 
 ### Involutions and isomorphisms
 
-Use [`universe`](src/Functorium/Universe.hs) for a bounded enumeration.
+Use [`universe`](src/core/Functorium/Universe.hs) for a bounded enumeration.
 Build composite domains from their coordinates, as in `variances`.
 Keep independently specified expectations explicit, including reference
 tables, fixed points and pairs.
@@ -72,7 +72,7 @@ observe the failure, then run the affected integration paths.
 | Question | Start with |
 | --- | --- |
 | Does a declaration, law, constraint or codec agree with its source? | Check the pinned Haddock and add a typed example to [Cabal tests](test/Main.hs). |
-| Does a class supply a cube operation or unit? | Run `cabal test evidence`. Compare each cell’s declared witnesses with the [index of reified methods](test/evidence/Methods.hs) from every catalogue class, including methods omitted from examples. |
+| Does a class supply a cube operation or unit? | Run `cabal test evidence`. Compare each cell’s declared witnesses with the [index of reified methods](src/evidence/Functorium/Reification.hs) from every catalogue class, including methods omitted from examples. |
 | Are routes, projections, relationships and geometry consistent? | Exercise the pure modules through [Node checks](check.mjs). |
 | Can a user complete a journey across views? | Exercise real controls through [Chrome](test/browser.py) and its [page harness](test/browser.html). |
 | Do layout, paint, keyboard, touch and motion work across engines? | Add an isolated group or case to [Playwright](test/render.py). |
@@ -92,24 +92,30 @@ Avoid copying the same list of expected names into every layer.
 
 ## Check declarations against GHC
 
-Run `cabal test catalogue-test evidence`. The [catalogue checks](test/Signatures.hs)
-require one row per class, distinct methods, well-kinded declarations and
-exactly the direct superclass edges projected from the rows. Exercise the
-bound application in `forall a. Functor (p a)`, including substitution
-and a higher-rank argument rejected before search.
+Build the signature language alone with `cabal build lib:core`. Build the
+GHC reading with `cabal build lib:functorium-evidence`. Run
+`cabal test catalogue-test evidence` to check the public projections.
 
-[Reify](test/evidence/Methods.hs) each class and compare its identity,
-parameter kinds, ordered superclass applications, functional dependencies
-and all method types. Check the installed API with the version choices in
-the shared table. Check the published catalogue independently with its
-pinned versions. Kind-check every projected method in an empty scope.
+The [catalogue checks](test/Signatures.hs) require one row per class,
+distinct methods, well-kinded declarations and exactly the direct
+superclass edges from the [GHC reading](src/evidence/Functorium/Reify.hs).
+Exercise the bound application in `forall a. Functor (p a)`, including
+substitution and higher-rank rejection. Kind-check every projected method
+in an empty scope.
+
+Compare the exported instance count of each class with its reading.
+Check a concrete index, a shared context variable, several descriptions
+on the same instance and an unmatched description. For a different
+package set, inspect `packages` in the export before diagnosing a changed
+prerequisite path. In particular, check both semialign hierarchies and
+the indexed filtering superclass introduced by witherable 0.5.
 
 Use `NonEmpty`, `Predicate` and `Endo` for positive, negative and mixed
 field paths. Check both directions for a phantom parameter and preserve
-the syntax under nominal families through every phase of reduction.
-The [compile-time controls](test/evidence/Check.hs) reject a wrong kind,
-a visible constructor offered as abstract, missing or extra directions,
-duplicate witnesses, the wrong class and a missing instance.
+nominal arguments through every phase of reduction. The
+[compile-time checks](test/evidence/Check.hs) require exactly one matching
+instance from the class reading for each available abstract direction.
+Visible types such as `Maybe` obtain their actions from fields.
 
 ## Test a kind judgment
 
@@ -169,7 +175,7 @@ inputs that become independent and a Yoneda substitution that duplicates
 a subtree. Check every edge in the catalogue graph against its cached
 measure.
 
-Give each step one name across the [vocabulary](src/Functorium/Normal/Rule.hs),
+Give each step one name across the [vocabulary](src/core/Functorium/Normal/Rule.hs),
 [theory](REDUCTION.md#single-step-theory) and examples. Cite the specific
 equation, figure or theorem using the [edition correspondence](REFERENCES.md#the-yoneda-reduction-of-polymorphic-types).
 When a later paper restates a law, cite the earlier source for the law
@@ -409,6 +415,9 @@ without filters for full coverage. Installed Chrome can be selected with
 - For catalogue changes, review the generated content, package versions,
   examples, all prerequisite paths and duplicate names before refreshing
   `node test/semantic-hash.mjs dist/catalogue.json > test/catalogue.sha256`.
+  The hash pins authored material and the heads carrying notes.
+  Check generated signatures and instances against GHC and the
+  version-dependent prerequisite paths in [model tests](test/model.mjs).
 - Include enough context to reproduce a failure. Keep assertions on
   observable results when changing implementation or timing.
 

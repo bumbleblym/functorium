@@ -5,22 +5,23 @@ module Functorium.Catalogue (catalogue) where
 
 import Data.List (partition)
 import qualified Data.Map.Strict as Map
+import Functorium.Declarations (packageVersions)
 import Functorium.Model
-import Functorium.Declarations (classEntry, superclassEdges)
+import Functorium.ClassEntry (Note (..), classEntry, superclassEdges)
 import qualified Functorium.Functors as Functors
 
 -- | The versioned collection consumed by the web application.
 catalogue :: Catalogue
 catalogue = Catalogue
-  { packages = Map.fromList $ Functors.versions ++
-    [ (Base, "4.22.0.0")
-    , (Semigroupoids, "6.0.2")
-    , (ComonadPackage, "5.0.9")
-    , (ContravariantPackage, "1.5.5")
-    , (Profunctors, "5.6.2")
-    ]
+  { packages = Map.fromList packageVersions
   , concepts = Map.fromList $ Functors.entries ++
-    [ ( classEntry Functor Documentation
+    [ ( classEntry Functor
+          [ Note ["Maybe"] "Maps over Just and preserves Nothing."
+          , Note ["[]"] "Maps over each element."
+          , Note ["Either a"] "Transforms only Right."
+          , Note ["(->) a"] "Post-composes the result of a function."
+          , Note ["IO"] "Transforms the result of an action."
+          ] Documentation
           { operations = ["fmap"]
           , description = "Transform the values inside a context while preserving its structure."
           , definition = ""
@@ -29,18 +30,18 @@ catalogue = Catalogue
             [ Law "Identity" "fmap id x = x"
             , Law "Composition" "fmap (g . f) x = fmap g (fmap f x)"
             ]
-          , instances =
-            [ Instance "Maybe" "Maps over Just and preserves Nothing."
-            , Instance "[]" "Maps over each element."
-            , Instance "Either e" "Transforms only Right."
-            , Instance "(->) r" "Post-composes the result of a function."
-            , Instance "IO" "Transforms the result of an action."
-            ]
+          , instances = []
           , example = Example "fmap length (Just \"Haskell\")\n-- Just 7" ""
           , detail = "The operator <$> is the infix spelling of fmap. A Functor alone cannot combine two independent contexts."
           }
       )
-    , ( classEntry Apply Documentation
+    , ( classEntry Apply
+          [ Note ["Maybe"] "A missing value propagates as Nothing."
+          , Note ["[]"] "Combines every possible result in list order."
+          , Note ["IntMap"] "Combines values only at matching keys."
+          , Note ["Const a"] "Accumulates a Semigroup s. There is no need for mempty."
+          , Note ["IO"] "Performs actions in sequence."
+          ] Documentation
           { operations = ["<.>"]
           , description = "Apply a function in one context to a value in another. Both contexts must already exist."
           , definition = ""
@@ -50,18 +51,19 @@ catalogue = Catalogue
             , Law "Map the argument" "x <.> (f <$> y) = (. f) <$> x <.> y"
             , Law "Map the result" "f <$> (x <.> y) = (f .) <$> x <.> y"
             ]
-          , instances =
-            [ Instance "Maybe" "A missing value propagates as Nothing."
-            , Instance "[]" "Combines every possible result in list order."
-            , Instance "IntMap" "Combines values only at matching keys."
-            , Instance "Const s" "Accumulates a Semigroup s. There is no need for mempty."
-            , Instance "IO" "Performs actions in sequence."
-            ]
+          , instances = []
           , example = Example "(+) <$> Just 2 <.> Just 3\n-- Just 5" "import Data.Functor.Apply"
           , detail = "IntMap is a useful dividing line. Application intersects its key sets. A lawful pure would need to supply a value at every key, which this instance does not provide."
           }
       )
-    , ( classEntry Applicative Documentation
+    , ( classEntry Applicative
+          [ Note ["Maybe"] "A missing value propagates as Nothing."
+          , Note ["[]"] "Combines every possible result in list order."
+          , Note ["Either a"] "Stops at the first Left."
+          , Note ["IO"] "Performs actions in sequence."
+          , Note ["ZipList"] "Zips functions and arguments pointwise. Its pure repeats a value indefinitely."
+          , Note ["Const a"] "Accumulates a Monoid m and uses mempty for pure."
+          ] Documentation
           { operations = ["pure", "<*>"]
           , description = "Lift pure values into a context and combine independent computations."
           , definition = ""
@@ -72,19 +74,17 @@ catalogue = Catalogue
             , Law "Homomorphism" "pure f <*> pure x = pure (f x)"
             , Law "Interchange" "u <*> pure y = pure ($ y) <*> u"
             ]
-          , instances =
-            [ Instance "Maybe" "A missing value propagates as Nothing."
-            , Instance "[]" "Combines every possible result in list order."
-            , Instance "Either e" "Stops at the first Left."
-            , Instance "IO" "Performs actions in sequence."
-            , Instance "ZipList" "Zips functions and arguments pointwise. Its pure repeats a value indefinitely."
-            , Instance "Const m" "Accumulates a Monoid m and uses mempty for pure."
-            ]
+          , instances = []
           , example = Example "(+) <$> Just 2 <*> Just 3\n-- Just 5\n\npure 42 :: Maybe Int\n-- Just 42" ""
           , detail = "Independence means the next computation is chosen in advance. Effects can still run in order. For a lawful instance, `fmap f x = pure f <*> x`."
           }
       )
-    , ( classEntry Alt Documentation
+    , ( classEntry Alt
+          [ Note ["Maybe"] "Keeps the first Just. If both sides fail, the result is Nothing."
+          , Note ["[]"] "Concatenates both lists in order."
+          , Note ["IntMap"] "Takes a left-biased union of keys."
+          , Note ["NonEmpty"] "Concatenation has no empty nonempty list."
+          ] Documentation
           { operations = ["<!>"]
           , description = "Combine two alternatives of the same type with an associative choice."
           , definition = ""
@@ -93,17 +93,17 @@ catalogue = Catalogue
             [ Law "Associativity" "(x <!> y) <!> z = x <!> (y <!> z)"
             , Law "Mapping preserves choice" "f <$> (x <!> y) = (f <$> x) <!> (f <$> y)"
             ]
-          , instances =
-            [ Instance "Maybe" "Keeps the first Just. If both sides fail, the result is Nothing."
-            , Instance "[]" "Concatenates both lists in order."
-            , Instance "IntMap" "Takes a left-biased union of keys."
-            , Instance "NonEmpty" "Concatenation has no empty nonempty list."
-            ]
+          , instances = []
           , example = Example "Nothing <!> Just 7\n-- Just 7\n\n[1,2] <!> [3]\n-- [1,2,3]" "import Data.Functor.Alt"
           , detail = "Choice on `f a` behaves like a semigroup and is preserved by fmap. With a compatible Alternative instance, `<!>` agrees with `<|>`."
           }
       )
-    , ( classEntry Plus Documentation
+    , ( classEntry Plus
+          [ Note ["Maybe"] "Nothing is the identity for choice."
+          , Note ["[]"] "The empty list is the identity."
+          , Note ["IntMap"] "An empty map contributes no keys."
+          , Note ["Seq"] "The identity is the empty sequence."
+          ] Documentation
           { operations = ["zero"]
           , description = "Add an empty alternative that leaves either side of a choice unchanged."
           , definition = ""
@@ -112,17 +112,18 @@ catalogue = Catalogue
             [ Law "Left identity" "zero <!> x = x"
             , Law "Right identity" "x <!> zero = x"
             ]
-          , instances =
-            [ Instance "Maybe" "Nothing is the identity for choice."
-            , Instance "[]" "The empty list is the identity."
-            , Instance "IntMap" "An empty map contributes no keys."
-            , Instance "Seq" "The identity is the empty sequence."
-            ]
+          , instances = []
           , example = Example "zero <!> Just 7\n-- Just 7\n\n[1,2] <!> zero\n-- [1,2]" "import Data.Functor.Plus"
           , detail = "At each result type, `zero` and `<!>` give a monoid. Plus requires no way to inject a value with pure."
           }
       )
-    , ( classEntry Bind Documentation
+    , ( classEntry Bind
+          [ Note ["Maybe"] "A missing value propagates as Nothing."
+          , Note ["[]"] "Combines every possible result in list order."
+          , Note ["IntMap"] "Combines values only at matching keys."
+          , Note ["NonEmpty"] "The result always has at least one element."
+          , Note ["IO"] "Performs actions in sequence."
+          ] Documentation
           { operations = [">>-"]
           , description = "Choose the next computation from a previous result, without requiring pure."
           , definition = ""
@@ -133,18 +134,18 @@ catalogue = Catalogue
             , Law "Agreement with Apply" "u <.> v = u >>- (\\f -> fmap f v)"
             , Law "Agreement with join" "m >>- f = join (fmap f m)"
             ]
-          , instances =
-            [ Instance "Maybe" "A missing value propagates as Nothing."
-            , Instance "[]" "Combines every possible result in list order."
-            , Instance "IntMap" "Combines values only at matching keys."
-            , Instance "NonEmpty" "The result always has at least one element."
-            , Instance "IO" "Performs actions in sequence."
-            ]
+          , instances = []
           , example = Example "[1,2] >>- (\\x -> [x, -x])\n-- [1,-1,2,-2]" "import Data.Functor.Bind"
           , detail = "Like multiplication of a semigroup, join is associative. Here the operation combines two layers of the same functor by composition."
           }
       )
-    , ( classEntry Monad Documentation
+    , ( classEntry Monad
+          [ Note ["Maybe"] "A missing value propagates as Nothing."
+          , Note ["[]"] "Combines every possible result in list order."
+          , Note ["Either a"] "Stops at the first Left."
+          , Note ["IO"] "Performs actions in sequence."
+          , Note ["(->) a"] "Passes the same environment to both computations."
+          ] Documentation
           { operations = [">>="]
           , description = "Sequence computations where an earlier result determines what happens next."
           , definition = ""
@@ -155,18 +156,17 @@ catalogue = Catalogue
             , Law "Associativity" "(m >>= f) >>= g = m >>= (\\x -> f x >>= g)"
             , Law "Applicative coherence" "u <*> v = u >>= (\\f -> fmap f v)"
             ]
-          , instances =
-            [ Instance "Maybe" "A missing value propagates as Nothing."
-            , Instance "[]" "Combines every possible result in list order."
-            , Instance "Either e" "Stops at the first Left."
-            , Instance "IO" "Performs actions in sequence."
-            , Instance "(->) r" "Passes the same environment to both computations."
-            ]
+          , instances = []
           , example = Example "Just 4 >>= \\x ->\n  if even x then Just (x `div` 2) else Nothing\n-- Just 2" ""
           , detail = "A do block with a variable binding desugars to bind. You can recover `join` as `(>>= id)`. The class declaration in base does not mention Bind."
           }
       )
-    , ( classEntry Alternative Documentation
+    , ( classEntry Alternative
+          [ Note ["Maybe"] "Keeps the first Just. If both sides fail, the result is Nothing."
+          , Note ["[]"] "Concatenates both lists in order."
+          , Note ["IO"] "Runs the second action if the first raises an IO exception."
+          , Note ["ReadP"] "Combines possible parses."
+          ] Documentation
           { operations = ["empty", "<|>"]
           , description = "Choose between computations and represent failure with an empty alternative."
           , definition = ""
@@ -177,17 +177,16 @@ catalogue = Catalogue
             , Law "Right identity" "x <|> empty = x"
             , Law "Repetition (least solutions)" "some v = (:) <$> v <*> many v\nmany v = some v <|> pure []"
             ]
-          , instances =
-            [ Instance "Maybe" "Keeps the first Just. If both sides fail, the result is Nothing."
-            , Instance "[]" "Concatenates both lists in order."
-            , Instance "IO" "Runs the second action if the first raises an IO exception."
-            , Instance "ReadP" "Combines possible parses."
-            ]
+          , instances = []
           , example = Example "empty <|> Just 8 <|> Just 9\n-- Just 8\n\n[1] <|> [2]\n-- [1,2]" "import Control.Applicative"
           , detail = "Compatible Alt and Plus operations match `<|>` and `empty`. The superclass in base is Applicative. Choice need not be left-biased."
           }
       )
-    , ( classEntry MonadPlus Documentation
+    , ( classEntry MonadPlus
+          [ Note ["Maybe"] "Keeps the first Just. If both sides fail, the result is Nothing."
+          , Note ["[]"] "Concatenates both lists in order."
+          , Note ["ReadP"] "Backtracks across possible parses."
+          ] Documentation
           { operations = ["mzero", "mplus"]
           , description = "Use failure and associative choice together with dependent sequencing."
           , definition = "  mzero = empty\n  mplus = (<|>)"
@@ -198,16 +197,16 @@ catalogue = Catalogue
             , Law "Monoid identity" "mplus mzero m = m = mplus m mzero"
             , Law "Associativity" "mplus (mplus x y) z = mplus x (mplus y z)"
             ]
-          , instances =
-            [ Instance "Maybe" "Keeps the first Just. If both sides fail, the result is Nothing."
-            , Instance "[]" "Concatenates both lists in order."
-            , Instance "ReadP" "Backtracks across possible parses."
-            ]
+          , instances = []
           , example = Example "[1..5] >>= \\n ->\n  if even n then pure n else mzero\n-- [2,4]" "import Control.Monad"
           , detail = "The zero equations are the expectations in Control.Monad. Observable effects such as IO can complicate right zero. Left catch and distribution are distinct stronger conventions."
           }
       )
-    , ( classEntry MonadFail Documentation
+    , ( classEntry MonadFail
+          [ Note ["Maybe"] "Returns Nothing."
+          , Note ["[]"] "Produces no results."
+          , Note ["IO"] "Raises an IO error with the message."
+          ] Documentation
           { operations = ["fail"]
           , description = "Handle a failed pattern match in do notation inside the computation."
           , definition = ""
@@ -215,16 +214,16 @@ catalogue = Catalogue
           , laws =
             [ Law "Left zero" "fail msg >>= k = fail msg"
             ]
-          , instances =
-            [ Instance "Maybe" "Returns Nothing."
-            , Instance "[]" "Produces no results."
-            , Instance "IO" "Raises an IO error with the message."
-            ]
+          , instances = []
           , example = Example "fail \"no match\" :: Maybe Int\n-- Nothing" ""
           , detail = "A refutable pattern such as `Just x <- action` may need MonadFail. An ordinary variable pattern always matches."
           }
       )
-    , ( classEntry MonadFix Documentation
+    , ( classEntry MonadFix
+          [ Note ["Maybe"] "Can tie a knot inside Just."
+          , Note ["IO"] "Executes the action once and shares its result."
+          , Note ["Identity"] "Reduces to an ordinary lazy fixed point."
+          ] Documentation
           { operations = ["mfix"]
           , description = "Feed the eventual result back into a computation through a lazy fixed point."
           , definition = ""
@@ -235,16 +234,16 @@ catalogue = Catalogue
             , Law "Sliding (strict h)" "mfix (fmap h . f) = fmap h (mfix (f . h))"
             , Law "Nesting" "mfix (\\x -> mfix (\\y -> f x y)) = mfix (\\x -> f x x)"
             ]
-          , instances =
-            [ Instance "Maybe" "Can tie a knot inside Just."
-            , Instance "IO" "Executes the action once and shares its result."
-            , Instance "Identity" "Reduces to an ordinary lazy fixed point."
-            ]
+          , instances = []
           , example = Example "fmap (take 4) (mfix (\\xs -> Just (1:xs)))\n-- Just [1,1,1,1]" "import Control.Monad.Fix"
           , detail = "Demanding the feedback value before producing any output can cause divergence. This class supports recursive do notation."
           }
       )
-    , ( classEntry MonadZip Documentation
+    , ( classEntry MonadZip
+          [ Note ["[]"] "Zips to the length of the shorter list."
+          , Note ["Maybe"] "A missing value propagates as Nothing."
+          , Note ["NonEmpty"] "Zips two nonempty lists."
+          ] Documentation
           { operations = ["mzip"]
           , description = "Combine matching positions from two monadic structures."
           , definition = ""
@@ -253,16 +252,17 @@ catalogue = Catalogue
             [ Law "Naturality" "fmap (f *** g) (mzip x y) = mzip (fmap f x) (fmap g y)"
             , Law "Information preservation" "If (() <$ x) = (() <$ y), then\nmunzip (mzip x y) = (x,y)"
             ]
-          , instances =
-            [ Instance "[]" "Zips to the length of the shorter list."
-            , Instance "Maybe" "A missing value propagates as Nothing."
-            , Instance "NonEmpty" "Zips two nonempty lists."
-            ]
+          , instances = []
           , example = Example "mzip [1,2,3] \"ab\"\n-- [(1,'a'),(2,'b')]" "import Control.Monad.Zip"
           , detail = "The operator `***` acts on each half of a pair. For lists, mzip pairs corresponding positions while applicative pairing produces every combination."
           }
       )
-    , ( classEntry Semigroup Documentation
+    , ( classEntry Semigroup
+          [ Note ["[a]"] "Appends two lists."
+          , Note ["NonEmpty a"] "Appends lists that must each have an element."
+          , Note ["Sum a"] "Sum Int — Adds the wrapped numbers."
+          , Note ["Ordering"] "Keeps the first non-EQ result."
+          ] Documentation
           { operations = ["<>"]
           , description = "Combine two values of the same type. Grouping the operations does not affect the result."
           , definition = ""
@@ -270,17 +270,17 @@ catalogue = Catalogue
           , laws =
             [ Law "Associativity" "(x <> y) <> z = x <> (y <> z)"
             ]
-          , instances =
-            [ Instance "[a]" "Appends two lists."
-            , Instance "NonEmpty a" "Appends lists that must each have an element."
-            , Instance "Sum Int" "Adds the wrapped numbers."
-            , Instance "Ordering" "Keeps the first non-EQ result."
-            ]
+          , instances = []
           , example = Example "\"type\" <> \"class\"\n-- \"typeclass\"" ""
           , detail = "A semigroup can combine one or more values. A nonempty list has an associative append but no empty list of the same type."
           }
       )
-    , ( classEntry Monoid Documentation
+    , ( classEntry Monoid
+          [ Note ["[a]"] "Uses the empty list."
+          , Note ["Sum a"] "Sum Int — The identity for addition is zero."
+          , Note ["Product a"] "Product Int — The identity for multiplication is one."
+          , Note ["Ordering"] "EQ lets the next comparison decide."
+          ] Documentation
           { operations = ["mempty"]
           , description = "Equip an associative operation with an identity, allowing even an empty collection to fold."
           , definition = ""
@@ -290,12 +290,7 @@ catalogue = Catalogue
             , Law "Right identity" "x <> mempty = x"
             , Law "Concatenation" "mconcat xs = foldr (<>) mempty xs"
             ]
-          , instances =
-            [ Instance "[a]" "Uses the empty list."
-            , Instance "Sum Int" "The identity for addition is zero."
-            , Instance "Product Int" "The identity for multiplication is one."
-            , Instance "Ordering" "EQ lets the next comparison decide."
-            ]
+          , instances = []
           , example = Example "mconcat [\"type\", mempty, \"class\"]\n-- \"typeclass\"" ""
           , detail = "The same underlying type can carry several monoids. Sum and Product select different operations and identities for numbers."
           }
@@ -423,7 +418,12 @@ catalogue = Catalogue
           , detail = "The unit transformation goes from the identity functor to m. Here unitM names the inherited pure operation. The signature of join is its derived Monad version."
           }
       )
-    , ( classEntry Foldable Documentation
+    , ( classEntry Foldable
+          [ Note ["[]"] "Combines elements from left to right."
+          , Note ["Maybe"] "Contributes zero or one value."
+          , Note ["(,) a"] "Visits only the second position."
+          , Note ["NonEmpty"] "Visits at least one element."
+          ] Documentation
           { operations = ["foldMap"]
           , description = "Summarize a structure by combining its elements in a consistent order."
           , definition = ""
@@ -433,17 +433,16 @@ catalogue = Catalogue
             , Law "Left fold" "foldl f z t = appEndo (getDual (foldMap (Dual . Endo . flip f) t)) z"
             , Law "Consistency" "fold t = foldMap id t"
             ]
-          , instances =
-            [ Instance "[]" "Combines elements from left to right."
-            , Instance "Maybe" "Contributes zero or one value."
-            , Instance "(,) e" "Visits only the second position."
-            , Instance "NonEmpty" "Visits at least one element."
-            ]
+          , instances = []
           , example = Example "foldMap show [1,2,3]\n-- \"123\"" ""
           , detail = "Empty structures contribute mempty. Endo wraps an endomorphism, and Dual reverses the order of the monoid operation."
           }
       )
-    , ( classEntry Foldable1 Documentation
+    , ( classEntry Foldable1
+          [ Note ["NonEmpty"] "The result always has at least one element."
+          , Note ["Identity"] "Contains exactly one value."
+          , Note ["(,) a"] "Visits only the second position."
+          ] Documentation
           { operations = ["foldMap1"]
           , description = "Fold a nonempty structure using a Semigroup. There is no empty case to handle."
           , definition = ""
@@ -453,16 +452,17 @@ catalogue = Catalogue
             , Law "Reduction" "fold1 t = foldMap1 id t"
             , Law "Order" "foldMap1 f t = sconcat (fmap f (toNonEmpty t))"
             ]
-          , instances =
-            [ Instance "NonEmpty" "The result always has at least one element."
-            , Instance "Identity" "Contains exactly one value."
-            , Instance "(,) e" "Visits only the second position."
-            ]
+          , instances = []
           , example = Example "foldMap1 show (1 :| [2,3])\n-- \"123\"" "import Data.Foldable1\nimport Data.List.NonEmpty (NonEmpty(..))"
           , detail = "Foldable1 is in base since 4.18. Its extra guarantee on the structure allows a weaker constraint on the accumulator."
           }
       )
-    , ( classEntry Traversable Documentation
+    , ( classEntry Traversable
+          [ Note ["[]"] "Visits elements from left to right."
+          , Note ["Maybe"] "Nothing requires no effects."
+          , Note ["(,) a"] "Visits only the second position."
+          , Note ["Either a"] "Traverses the Right branch."
+          ] Documentation
           { operations = ["traverse"]
           , description = "Run an effect at each position and rebuild the original shape inside the effect."
           , definition = ""
@@ -473,17 +473,16 @@ catalogue = Catalogue
             , Law "Naturality" "h . traverse f = traverse (h . f)\n-- for applicative transformations h"
             , Law "Coherence" "fmap = fmapDefault\nfoldMap = foldMapDefault"
             ]
-          , instances =
-            [ Instance "[]" "Visits elements from left to right."
-            , Instance "Maybe" "Nothing requires no effects."
-            , Instance "(,) e" "Visits only the second position."
-            , Instance "Either e" "Traverses the Right branch."
-            ]
+          , instances = []
           , example = Example "traverse (\\x -> if x > 0 then Just x else Nothing) [1,2]\n-- Just [1,2]" ""
           , detail = "The Applicative constraint belongs to the effect f. The container t needs Functor and Foldable instances."
           }
       )
-    , ( classEntry Traversable1 Documentation
+    , ( classEntry Traversable1
+          [ Note ["NonEmpty"] "The result always has at least one element."
+          , Note ["Identity"] "Contains exactly one value."
+          , Note ["(,) a"] "Visits only the second position."
+          ] Documentation
           { operations = ["traverse1"]
           , description = "Traverse at least one element, so the effect only needs Apply."
           , definition = ""
@@ -494,16 +493,15 @@ catalogue = Catalogue
             , Law "Agreement for compatible effects" "traverse1 f t = traverse f t"
             , Law "Composition" "traverse1 (Compose . fmap g . f) = Compose . fmap (traverse1 g) . traverse1 f"
             ]
-          , instances =
-            [ Instance "NonEmpty" "The result always has at least one element."
-            , Instance "Identity" "Contains exactly one value."
-            , Instance "(,) e" "Visits only the second position."
-            ]
+          , instances = []
           , example = Example "traverse1 Just (1 :| [2,3])\n-- Just (1 :| [2,3])" "import Data.Semigroup.Traversable\nimport Data.List.NonEmpty (NonEmpty(..))"
           , detail = "A traversal of an empty structure would have to manufacture an effect. Nonemptiness means the first element can supply it."
           }
       )
-    , ( classEntry Bifunctor Documentation
+    , ( classEntry Bifunctor
+          [ Note ["Either"] "Acts on the branch that is present."
+          , Note ["(,)"] "Uses both positions of a pair."
+          ] Documentation
           { operations = ["bimap"]
           , description = "Map covariantly over both parameters of a two-argument type constructor."
           , definition = ""
@@ -513,15 +511,15 @@ catalogue = Catalogue
             , Law "Composition" "bimap (f . g) (h . i) = bimap f h . bimap g i"
             , Law "Superclass coherence" "second = fmap"
             ]
-          , instances =
-            [ Instance "Either" "Acts on the branch that is present."
-            , Instance "(,)" "Uses both positions of a pair."
-            ]
+          , instances = []
           , example = Example "bimap length (+1) (\"hi\", 3)\n-- (2,4)" "import Data.Bifunctor"
           , detail = "Since base 4.18, fixing any first argument must give a Functor. The graph shows this quantified requirement with one edge."
           }
       )
-    , ( classEntry Bifoldable Documentation
+    , ( classEntry Bifoldable
+          [ Note ["Either"] "Acts on the branch that is present."
+          , Note ["(,)"] "Uses both positions of a pair."
+          ] Documentation
           { operations = ["bifoldMap"]
           , description = "Map both parameter positions to a common monoid and combine the contributions."
           , definition = ""
@@ -531,15 +529,15 @@ catalogue = Catalogue
             , Law "Right fold" "bifoldMap f g = bifoldr ((<>) . f) ((<>) . g) mempty"
             , Law "With Bifunctor" "bifoldMap f g = bifold . bimap f g"
             ]
-          , instances =
-            [ Instance "Either" "Acts on the branch that is present."
-            , Instance "(,)" "Uses both positions of a pair."
-            ]
+          , instances = []
           , example = Example "bifoldMap show id (3,\" apples\")\n-- \"3 apples\"" "import Data.Bifoldable"
           , detail = ""
           }
       )
-    , ( classEntry Bitraversable Documentation
+    , ( classEntry Bitraversable
+          [ Note ["Either"] "Acts on the branch that is present."
+          , Note ["(,)"] "Uses both positions of a pair."
+          ] Documentation
           { operations = ["bitraverse"]
           , description = "Traverse both parameters using the same applicative effect."
           , definition = ""
@@ -549,15 +547,17 @@ catalogue = Catalogue
             , Law "Naturality for applicative transformations" "h . bitraverse f g = bitraverse (h . f) (h . g)"
             , Law "Composition" "bitraverse (Compose . fmap h . f) (Compose . fmap k . g) = Compose . fmap (bitraverse h k) . bitraverse f g"
             ]
-          , instances =
-            [ Instance "Either" "Acts on the branch that is present."
-            , Instance "(,)" "Uses both positions of a pair."
-            ]
+          , instances = []
           , example = Example "bitraverse Just Just (1,True)\n-- Just (1,True)" "import Data.Bitraversable"
           , detail = ""
           }
       )
-    , ( classEntry Extend Documentation
+    , ( classEntry Extend
+          [ Note ["[]"] "Each position sees the suffix starting there."
+          , Note ["Maybe"] "There is no observation position in Nothing."
+          , Note ["Identity"] "Contains exactly one value."
+          , Note ["NonEmpty"] "The result always has at least one element."
+          ] Documentation
           { operations = ["extended"]
           , description = "Compute a new result at each position by inspecting its surrounding context."
           , definition = ""
@@ -567,17 +567,16 @@ catalogue = Catalogue
             , Law "Extension" "extended f . extended g = extended (f . extended g)"
             , Law "Coherence" "extended f = fmap f . duplicated\nduplicated = extended id"
             ]
-          , instances =
-            [ Instance "[]" "Each position sees the suffix starting there."
-            , Instance "Maybe" "There is no observation position in Nothing."
-            , Instance "Identity" "Contains exactly one value."
-            , Instance "NonEmpty" "The result always has at least one element."
-            ]
+          , instances = []
           , example = Example "extended length [1,2,3]\n-- [3,2,1]" "import Data.Functor.Extend"
           , detail = "The dual of Bind. A possibly empty list has no total way to extract its first element, but it can still expose all suffixes."
           }
       )
-    , ( classEntry Comonad Documentation
+    , ( classEntry Comonad
+          [ Note ["NonEmpty"] "Observes the head and extends over nonempty suffixes."
+          , Note ["Identity"] "Contains exactly one value."
+          , Note ["(,) a"] "Observes a value paired with a fixed environment."
+          ] Documentation
           { operations = ["extract", "extend"]
           , description = "Observe a focused value and extend a context-dependent calculation to every focus."
           , definition = ""
@@ -588,16 +587,17 @@ catalogue = Catalogue
             , Law "Coassociativity" "duplicate . duplicate = fmap duplicate . duplicate"
             , Law "Coherence" "extend f = fmap f . duplicate"
             ]
-          , instances =
-            [ Instance "NonEmpty" "Observes the head and extends over nonempty suffixes."
-            , Instance "Identity" "Contains exactly one value."
-            , Instance "(,) e" "Observes a value paired with a fixed environment."
-            ]
+          , instances = []
           , example = Example "extract (1 :| [2,3])\n-- 1" "import Control.Comonad\nimport Data.List.NonEmpty (NonEmpty(..))"
           , detail = "Comonad is the categorical dual of Monad. Control.Comonad declares Functor as its superclass, with no Extend constraint."
           }
       )
-    , ( classEntry Semigroupoid Documentation
+    , ( classEntry Semigroupoid
+          [ Note ["(->)"] "Ordinary functions."
+          , Note ["Kleisli a"] "Kleisli Maybe — Functions that can return Nothing."
+          , Note ["Kleisli a"] "Kleisli [] — Functions with zero or more possible results."
+          , Note ["(,)"] "Composition retains the two outer endpoints."
+          ] Documentation
           { operations = ["o"]
           , description = "Compose arrows with matching endpoints. No identity arrow is required."
           , definition = ""
@@ -605,17 +605,16 @@ catalogue = Catalogue
           , laws =
             [ Law "Associativity" "o h (o g f) = o (o h g) f"
             ]
-          , instances =
-            [ Instance "(->)" "Ordinary functions."
-            , Instance "Kleisli Maybe" "Functions that can return Nothing."
-            , Instance "Kleisli []" "Functions with zero or more possible results."
-            , Instance "(,)" "Composition retains the two outer endpoints."
-            ]
+          , instances = []
           , example = Example "o (+1) (*2) 3\n-- 7" "import Data.Semigroupoid"
           , detail = "A semigroupoid with one object behaves like a semigroup. A Kleisli arrow only needs Bind for composition."
           }
       )
-    , ( classEntry Category Documentation
+    , ( classEntry Category
+          [ Note ["(->)"] "Ordinary functions."
+          , Note ["Kleisli a"] "Kleisli Maybe — Functions that can return Nothing."
+          , Note ["Kleisli a"] "Kleisli [] — Functions with zero or more possible results."
+          ] Documentation
           { operations = ["id", "(.)"]
           , description = "Compose compatible arrows and provide an identity at every object."
           , definition = ""
@@ -625,16 +624,16 @@ catalogue = Catalogue
             , Law "Left identity" "id . f = f"
             , Law "Right identity" "f . id = f"
             ]
-          , instances =
-            [ Instance "(->)" "Ordinary functions."
-            , Instance "Kleisli Maybe" "Functions that can return Nothing."
-            , Instance "Kleisli []" "Functions with zero or more possible results."
-            ]
+          , instances = []
           , example = Example "(C.id C.. (+1)) 4\n-- 5" "import qualified Control.Category as C"
           , detail = "The actual class is kind-polymorphic. The simpler signature here suppresses the kind annotation. No Semigroupoid instance is required by base."
           }
       )
-    , ( classEntry Arrow Documentation
+    , ( classEntry Arrow
+          [ Note ["(->)"] "Ordinary functions."
+          , Note ["Kleisli a"] "Kleisli Maybe — Functions that can return Nothing."
+          , Note ["Kleisli a"] "Kleisli [] — Functions with zero or more possible results."
+          ] Documentation
           { operations = ["arr", "first"]
           , description = "Embed functions into a category and run an arrow on one component of a pair."
           , definition = ""
@@ -648,16 +647,16 @@ catalogue = Catalogue
             , Law "Independence" "first f >>> arr (id *** g) = arr (id *** g) >>> first f"
             , Law "Reassociation" "first (first f) >>> arr assoc = arr assoc >>> first f"
             ]
-          , instances =
-            [ Instance "(->)" "Ordinary functions."
-            , Instance "Kleisli Maybe" "Functions that can return Nothing."
-            , Instance "Kleisli []" "Functions with zero or more possible results."
-            ]
+          , instances = []
           , example = Example "first (+1) (3, \"ok\")\n-- (4,\"ok\")" "import Control.Arrow"
           , detail = "Use the standard reassociation of tuples, `assoc ((a,b),c) = (a,(b,c))`. Its inverse is unassoc."
           }
       )
-    , ( classEntry ArrowChoice Documentation
+    , ( classEntry ArrowChoice
+          [ Note ["(->)"] "Ordinary functions."
+          , Note ["Kleisli a"] "Kleisli Maybe — Functions that can return Nothing."
+          , Note ["Kleisli a"] "Kleisli [] — Functions with zero or more possible results."
+          ] Documentation
           { operations = ["left"]
           , description = "Route a sum through different arrows according to its constructor."
           , definition = ""
@@ -669,16 +668,16 @@ catalogue = Catalogue
             , Law "Independence" "left f >>> arr (id +++ g) = arr (id +++ g) >>> left f"
             , Law "Reassociation" "left (left f) >>> arr assocSum = arr assocSum >>> left f"
             ]
-          , instances =
-            [ Instance "(->)" "Ordinary functions."
-            , Instance "Kleisli Maybe" "Functions that can return Nothing."
-            , Instance "Kleisli []" "Functions with zero or more possible results."
-            ]
+          , instances = []
           , example = Example "((+1) ||| length) (Right \"hi\")\n-- 2" "import Control.Arrow"
           , detail = "Here assocSum converts Either (Either a b) c into Either a (Either b c) without changing the selected case."
           }
       )
-    , ( classEntry ArrowApply Documentation
+    , ( classEntry ArrowApply
+          [ Note ["(->)"] "Ordinary functions."
+          , Note ["Kleisli a"] "Kleisli Maybe — Functions that can return Nothing."
+          , Note ["Kleisli a"] "Kleisli [] — Functions with zero or more possible results."
+          ] Documentation
           { operations = ["app"]
           , description = "Accept an arrow as part of the input and apply it dynamically."
           , definition = ""
@@ -688,16 +687,15 @@ catalogue = Catalogue
             , Law "Input composition" "first (arr (g >>>)) >>> app = second g >>> app"
             , Law "Output composition" "first (arr (>>> h)) >>> app = app >>> h"
             ]
-          , instances =
-            [ Instance "(->)" "Ordinary functions."
-            , Instance "Kleisli Maybe" "Functions that can return Nothing."
-            , Instance "Kleisli []" "Functions with zero or more possible results."
-            ]
+          , instances = []
           , example = Example "app ((*2), 6)\n-- 12" "import Control.Arrow"
           , detail = "ArrowApply supports dynamic selection. The ArrowMonad wrapper uses this power to implement bind."
           }
       )
-    , ( classEntry ArrowLoop Documentation
+    , ( classEntry ArrowLoop
+          [ Note ["(->)"] "Ties a lazy recursive knot."
+          , Note ["Kleisli a"] "Kleisli Maybe — Uses the MonadFix instance of Maybe."
+          ] Documentation
           { operations = ["loop"]
           , description = "Feed part of an output back as input using a lazy feedback loop."
           , definition = ""
@@ -710,15 +708,15 @@ catalogue = Catalogue
             , Law "Vanishing" "loop (loop f) = loop (arr unassoc >>> f >>> arr assoc)"
             , Law "Superposing" "second (loop f) = loop (arr assoc >>> second f >>> arr unassoc)"
             ]
-          , instances =
-            [ Instance "(->)" "Ties a lazy recursive knot."
-            , Instance "Kleisli Maybe" "Uses the MonadFix instance of Maybe."
-            ]
+          , instances = []
           , example = Example "loop (\\(x,y) -> (y + 1, x * 2)) 3\n-- 7" "import Control.Arrow"
           , detail = "Use the standard reassociation of tuples, `assoc ((a,b),c) = (a,(b,c))`. Its inverse is unassoc."
           }
       )
-    , ( classEntry ArrowZero Documentation
+    , ( classEntry ArrowZero
+          [ Note ["Kleisli a"] "Kleisli Maybe — Uses Nothing for failure and first success for choice."
+          , Note ["Kleisli a"] "Kleisli [] — Uses no results for failure and concatenation for choice."
+          ] Documentation
           { operations = ["zeroArrow"]
           , description = "Represent an arrow that produces no successful result."
           , definition = ""
@@ -726,15 +724,15 @@ catalogue = Catalogue
           , laws =
             [ Law "When ArrowPlus is present" "zeroArrow <+> f = f\nf <+> zeroArrow = f"
             ]
-          , instances =
-            [ Instance "Kleisli Maybe" "Uses Nothing for failure and first success for choice."
-            , Instance "Kleisli []" "Uses no results for failure and concatenation for choice."
-            ]
+          , instances = []
           , example = Example "runKleisli zeroArrow 3 :: Maybe Int\n-- Nothing" "import Control.Arrow"
           , detail = ""
           }
       )
-    , ( classEntry ArrowPlus Documentation
+    , ( classEntry ArrowPlus
+          [ Note ["Kleisli a"] "Kleisli Maybe — Uses Nothing for failure and first success for choice."
+          , Note ["Kleisli a"] "Kleisli [] — Uses no results for failure and concatenation for choice."
+          ] Documentation
           { operations = ["<+>"]
           , description = "Combine arrows with the same input and output types using associative choice."
           , definition = ""
@@ -743,15 +741,17 @@ catalogue = Catalogue
             [ Law "Associativity" "(f <+> g) <+> h = f <+> (g <+> h)"
             , Law "Identity" "zeroArrow <+> f = f = f <+> zeroArrow"
             ]
-          , instances =
-            [ Instance "Kleisli Maybe" "Uses Nothing for failure and first success for choice."
-            , Instance "Kleisli []" "Uses no results for failure and concatenation for choice."
-            ]
+          , instances = []
           , example = Example "let f = Kleisli (\\x -> [x])\nrunKleisli (f <+> f) 4\n-- [4,4]" "import Control.Arrow"
           , detail = ""
           }
       )
-    , ( classEntry Contravariant Documentation
+    , ( classEntry Contravariant
+          [ Note ["Predicate"] "Consumes a value to produce a Boolean."
+          , Note ["Comparison"] "Compares two inputs."
+          , Note ["Equivalence"] "Checks whether two inputs are equivalent."
+          , Note ["Op a"] "Pre-composes a function whose result type is fixed."
+          ] Documentation
           { operations = ["contramap"]
           , description = "Adapt a consumer by transforming values before it receives them."
           , definition = ""
@@ -760,17 +760,16 @@ catalogue = Catalogue
             [ Law "Identity" "contramap id = id"
             , Law "Composition" "contramap (g . f) = contramap f . contramap g"
             ]
-          , instances =
-            [ Instance "Predicate" "Consumes a value to produce a Boolean."
-            , Instance "Comparison" "Compares two inputs."
-            , Instance "Equivalence" "Checks whether two inputs are equivalent."
-            , Instance "Op r" "Pre-composes a function whose result type is fixed."
-            ]
+          , instances = []
           , example = Example "let p = contramap length (Predicate even)\ngetPredicate p \"hi\"\n-- True" "import Data.Functor.Contravariant"
           , detail = ""
           }
       )
-    , ( classEntry Divise Documentation
+    , ( classEntry Divise
+          [ Note ["Predicate"] "Consumes a value to produce a Boolean."
+          , Note ["Comparison"] "Compares two inputs."
+          , Note ["Equivalence"] "Checks whether two inputs are equivalent."
+          ] Documentation
           { operations = ["divise"]
           , description = "Split one input and feed both pieces to consumers. This is the contravariant counterpart of Apply."
           , definition = ""
@@ -779,16 +778,16 @@ catalogue = Catalogue
             [ Law "Associativity of splitting" "both (both x y) z = both x (both y z)"
             , Law "With compatible Divisible" "divise = divide"
             ]
-          , instances =
-            [ Instance "Predicate" "Consumes a value to produce a Boolean."
-            , Instance "Comparison" "Compares two inputs."
-            , Instance "Equivalence" "Checks whether two inputs are equivalent."
-            ]
+          , instances = []
           , example = Example "let p = divise id (Predicate even) (Predicate odd)\ngetPredicate p (2,3)\n-- True" "import Data.Functor.Contravariant\nimport Data.Functor.Contravariant.Divise"
           , detail = "In the law, `both = divise (\\x -> (x,x))` sends the same value to both consumers."
           }
       )
-    , ( classEntry Divisible Documentation
+    , ( classEntry Divisible
+          [ Note ["Predicate"] "Consumes a value to produce a Boolean."
+          , Note ["Comparison"] "Compares two inputs."
+          , Note ["Equivalence"] "Checks whether two inputs are equivalent."
+          ] Documentation
           { operations = ["divide", "conquer"]
           , description = "Combine two consumers and provide a neutral consumer that ignores its input."
           , definition = ""
@@ -798,16 +797,16 @@ catalogue = Catalogue
             , Law "Left unit" "both conquer x = x"
             , Law "Right unit" "both x conquer = x"
             ]
-          , instances =
-            [ Instance "Predicate" "Consumes a value to produce a Boolean."
-            , Instance "Comparison" "Compares two inputs."
-            , Instance "Equivalence" "Checks whether two inputs are equivalent."
-            ]
+          , instances = []
           , example = Example "let p = divide id (Predicate even) conquer\ngetPredicate p (4,False)\n-- True" "import Data.Functor.Contravariant\nimport Data.Functor.Contravariant.Divisible"
           , detail = "In the laws, `both = divide (\\x -> (x,x))`. For predicates, both is conjunction and conquer always returns True."
           }
       )
-    , ( classEntry Decide Documentation
+    , ( classEntry Decide
+          [ Note ["Predicate"] "Consumes a value to produce a Boolean."
+          , Note ["Comparison"] "Compares two inputs."
+          , Note ["Equivalence"] "Checks whether two inputs are equivalent."
+          ] Documentation
           { operations = ["decide"]
           , description = "Route each input to one of two consumers. This is the contravariant counterpart of Alt."
           , definition = ""
@@ -816,16 +815,16 @@ catalogue = Catalogue
             [ Law "Reassociation" "route (route x y) z = contramap assocSum (route x (route y z))"
             , Law "With compatible Decidable" "decide = choose"
             ]
-          , instances =
-            [ Instance "Predicate" "Consumes a value to produce a Boolean."
-            , Instance "Comparison" "Compares two inputs."
-            , Instance "Equivalence" "Checks whether two inputs are equivalent."
-            ]
+          , instances = []
           , example = Example "let p = decide id (Predicate even) (Predicate (null :: String -> Bool))\ngetPredicate p (Right \"\")\n-- True" "import Data.Functor.Contravariant\nimport Data.Functor.Contravariant.Decide"
           , detail = "Here route combines consumers using the identity split on Either. assocSum moves the parentheses in Either (Either a b) c to the right."
           }
       )
-    , ( classEntry Conclude Documentation
+    , ( classEntry Conclude
+          [ Note ["Predicate"] "Consumes a value to produce a Boolean."
+          , Note ["Comparison"] "Compares two inputs."
+          , Note ["Equivalence"] "Checks whether two inputs are equivalent."
+          ] Documentation
           { operations = ["conclude"]
           , description = "Give a consumer an impossible input as the identity for routing."
           , definition = ""
@@ -834,16 +833,16 @@ catalogue = Catalogue
             [ Law "Left unit" "route none x = contramap (either absurd id) x"
             , Law "Right unit" "route x none = contramap (either id absurd) x"
             ]
-          , instances =
-            [ Instance "Predicate" "Consumes a value to produce a Boolean."
-            , Instance "Comparison" "Compares two inputs."
-            , Instance "Equivalence" "Checks whether two inputs are equivalent."
-            ]
+          , instances = []
           , example = Example "let p = decide Left (Predicate odd) (conclude id)\ngetPredicate p 5\n-- True" "import Data.Functor.Contravariant\nimport Data.Functor.Contravariant.Decide\nimport Data.Functor.Contravariant.Conclude"
           , detail = "Use `route = decide id` and `none = conclude id`. A value of Void cannot be supplied, so the other consumer handles every possible input."
           }
       )
-    , ( classEntry Decidable Documentation
+    , ( classEntry Decidable
+          [ Note ["Predicate"] "Consumes a value to produce a Boolean."
+          , Note ["Comparison"] "Compares two inputs."
+          , Note ["Equivalence"] "Checks whether two inputs are equivalent."
+          ] Documentation
           { operations = ["choose", "lose"]
           , description = "Extend product consumers with a choice of branches and an impossible branch."
           , definition = ""
@@ -853,16 +852,16 @@ catalogue = Catalogue
             , Law "Left unit" "route none x = contramap (either absurd id) x"
             , Law "Right unit" "route x none = contramap (either id absurd) x"
             ]
-          , instances =
-            [ Instance "Predicate" "Consumes a value to produce a Boolean."
-            , Instance "Comparison" "Compares two inputs."
-            , Instance "Equivalence" "Checks whether two inputs are equivalent."
-            ]
+          , instances = []
           , example = Example "let p = choose id (Predicate even) (Predicate (null :: String -> Bool))\ngetPredicate p (Left 4)\n-- True" "import Data.Functor.Contravariant\nimport Data.Functor.Contravariant.Divisible"
           , detail = "Use `route = choose id` and `none = lose id`. Here route combines consumers using the identity split on Either. assocSum moves the parentheses in Either (Either a b) c to the right."
           }
       )
-    , ( classEntry Profunctor Documentation
+    , ( classEntry Profunctor
+          [ Note ["(->)"] "Ordinary functions."
+          , Note ["Kleisli a"] "Kleisli Maybe — Functions that can return Nothing."
+          , Note ["Kleisli a"] "Kleisli [] — Functions with zero or more possible results."
+          ] Documentation
           { operations = ["dimap"]
           , description = "Adapt the input contravariantly and the output covariantly."
           , definition = ""
@@ -872,11 +871,7 @@ catalogue = Catalogue
             , Law "Composition" "dimap (f . g) (h . i) = dimap g h . dimap f i"
             , Law "Coherence" "dimap f g = lmap f . rmap g"
             ]
-          , instances =
-            [ Instance "(->)" "Ordinary functions."
-            , Instance "Kleisli Maybe" "Functions that can return Nothing."
-            , Instance "Kleisli []" "Functions with zero or more possible results."
-            ]
+          , instances = []
           , example = Example "dimap length show (+1) \"cat\"\n-- \"4\"" "import Data.Profunctor"
           , detail = "For functions, `dimap f g h = g . h . f`. A Bifunctor maps both arguments in the same direction."
           }
