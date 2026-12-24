@@ -595,9 +595,11 @@ material range independently of alpha to retain contrast.
 
 ## Build and verification
 
-[Development reload](dev.mjs) serves loopback only. The exporter checks
-source and output digests before rebuilding. [Nix](flake.nix) filters
-Cabal inputs and caches the exported data separately from the frontend.
+[Development reload](dev.mjs) serves loopback only. In the combined shell
+the exporter checks source, dependency and output digests before rebuilding.
+The frontend shell reads an existing snapshot and never invokes Cabal.
+[Nix](flake.nix) filters Cabal inputs and caches the exported data
+separately from the frontend.
 Include Haskell test sources by extension so new modules reach the
 packaged build without making it depend on browser fixtures.
 For local build commands see the [README](README.md).
@@ -609,7 +611,7 @@ and projection to keep URL writes within WebKit's history limit.
 
 [CI](.github/workflows/ci.yml) tests the Linux x64 Pages archive in
 parallel browsers before serialised deployment. It checks main again
-immediately before publishing. ARM Linux and both macOS builds run
+immediately before publishing. ARM Linux and Apple Silicon builds run
 independently. Apple Silicon also checks installed Chrome typography.
 The Nix package records the clean source revision in `revision.txt` and
 uses `local` for unversioned sources. Check the publish step and the

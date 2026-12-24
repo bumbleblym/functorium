@@ -22,7 +22,6 @@ jobs:
         with:
           persist-credentials: false
       - uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c # v32.1.1
-        # Nix 2.36 dropped the Intel macOS binary distribution.
         with:
           install_url: https://releases.nixos.org/nix/nix-2.35.2/install
           install_sha256: 9adda97297d9e8ab360df95c729eabff4f4f93d6db091953c3a68f29e3fb130c
@@ -62,7 +61,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        runner: [ubuntu-24.04-arm, macos-15, macos-15-intel]
+        runner: [ubuntu-24.04-arm, macos-15]
     concurrency:
       group: ${{ github.workflow }}-${{ github.ref }}-${{ matrix.runner }}
       cancel-in-progress: true

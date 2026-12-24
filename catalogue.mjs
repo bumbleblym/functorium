@@ -2,7 +2,11 @@ import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 
-export const metadata = ['functorium.cabal', 'cabal.project', 'cabal.project.local', 'cabal.project.freeze']
+export const frontendOnly = process.env.FUNCTORIUM_FRONTEND_ONLY === '1'
+export const metadata = [
+  'functorium.cabal', 'cabal.project', 'cabal.project.local', 'cabal.project.freeze',
+  'flake.nix', 'flake.lock',
+]
 
 const outputs = ['catalogue', 'operations', 'guide', 'comparisons'].map((name) => 'dist/' + name + '.json')
 const stamp = 'dist-newstyle/functorium-exports.sha256'
@@ -31,6 +35,13 @@ const fingerprint = (source) => source + ':' + digest(outputs)
 
 // Resolve Cabal's executable once for all four exports. Nix supplies it directly.
 export function generateData(generator, constructions = 'src/Functorium/Constructions.hs') {
+  // The frontend shell consumes a snapshot, even on hosts with Cabal installed.
+  if (!generator && frontendOnly) {
+    const missing = outputs.filter(file => !existsSync(file))
+    if (missing.length)
+      throw new Error(`Missing ${missing.join(', ')}. See README.md for the published JSON snapshot.`)
+    return
+  }
   const sourceKey = generator ? null : inputs()
   if (!generator) {
     if (

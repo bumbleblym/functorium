@@ -1,12 +1,11 @@
 {
   description = "Functorium — an interactive guide to Haskell typeclasses";
-  inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.05";
+  inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.11";
 
   outputs = { self, nixpkgs }:
     let
       eachSystem = nixpkgs.lib.genAttrs [
-        "aarch64-darwin" "x86_64-darwin"
-        "aarch64-linux" "x86_64-linux"
+        "aarch64-darwin" "aarch64-linux" "x86_64-linux"
       ];
       forSystem = f: eachSystem (system: f nixpkgs.legacyPackages.${system});
       evidencePackages = p: with p; [
@@ -90,16 +89,28 @@
         };
       });
 
-      devShells = forSystem (pkgs: {
-        default = pkgs.mkShellNoCC {
-          packages = [
-            pkgs.nodejs_24 pkgs.python3 pkgs.cabal-install
-            (pkgs.haskellPackages.ghcWithPackages (p: [ p.aeson ] ++ evidencePackages p))
-          ];
-          # All library dependencies are in GHC's package database.
-          CABAL_CONFIG = pkgs.writeText "cabal-config" "active-repositories: :none\n";
-        };
-      });
+      devShells = forSystem (pkgs:
+        let
+          frontend = [ pkgs.nodejs_24 pkgs.python3 ];
+          haskell = {
+            packages = [
+              pkgs.cabal-install
+              (pkgs.haskellPackages.ghcWithPackages (p: [ p.aeson ] ++ evidencePackages p))
+            ];
+            # All library dependencies are in GHC's package database.
+            CABAL_CONFIG = pkgs.writeText "cabal-config" "active-repositories: :none\n";
+          };
+        in {
+          haskell = pkgs.mkShellNoCC haskell;
+          frontend = pkgs.mkShellNoCC {
+            packages = frontend;
+            FUNCTORIUM_FRONTEND_ONLY = "1";
+          };
+          default = pkgs.mkShellNoCC (haskell // {
+            packages = haskell.packages ++ frontend;
+            FUNCTORIUM_FRONTEND_ONLY = "0";
+          });
+        });
 
       checks = eachSystem (system: {
         default = self.packages.${system}.default;

@@ -361,9 +361,11 @@ compilation. The revised run includes the new signature tests and timers.
 
 ## Iterate locally
 
-Run `npm test` in `nix develop` for Cabal, export and Node checks. After
-frontend-only edits, reuse the generated JSON with `node build.mjs --frontend`
-and run `node check.mjs`. Both browser harnesses serve the current `dist/`.
+Run `npm test` in `nix develop` for Cabal, export and Node checks. Use
+`nix develop .#haskell` for individual Cabal suites. In
+`nix develop .#frontend`, `npm test` checks the frontend against an
+[existing JSON snapshot](README.md#development). Both browser harnesses
+serve the current `dist/`.
 
 ```sh
 python3 test/browser.py --viewport 320x568 --viewport 844x390 google-chrome

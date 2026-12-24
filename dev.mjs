@@ -2,7 +2,7 @@ import { existsSync, readFileSync, watch } from 'node:fs'
 import { createServer } from 'node:http'
 import { extname } from 'node:path'
 import { buildFrontend } from './build.mjs'
-import { generateData, metadata } from './catalogue.mjs'
+import { frontendOnly, generateData, metadata } from './catalogue.mjs'
 
 const clients = new Set()
 const notices = ['LICENSE', 'THIRD_PARTY_NOTICES.txt']
@@ -24,9 +24,12 @@ function schedule() {
     }
   }, 75)
 }
-for (const dir of ['src', 'app', 'web']) watch(dir, { recursive: true }, schedule)
+watch('web', { recursive: true }, schedule)
+if (!frontendOnly) {
+  for (const dir of ['src', 'app']) watch(dir, { recursive: true }, schedule)
+}
 watch('.', (_, file) => {
-  if (!file || metadata.includes(file) || notices.includes(file)) schedule()
+  if (!file || notices.includes(file) || (!frontendOnly && metadata.includes(file))) schedule()
 })
 rebuild()
 
