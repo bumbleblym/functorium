@@ -125,6 +125,7 @@ section, equation and figure numbers of the extended version (arXiv v3).
   Eqs. (3)–(4) use least and greatest fixed points of a positive type.
   Definition 2.1 and Fig. 3 combine families of inputs and introduce a
   fixed point only when the eliminated variable occurs in the family.
+  Definition 2.1 also gives the [existential encoding](ARCHITECTURE.md#binder-translations).
 - [Fig. 4, p. 6](https://arxiv.org/pdf/1907.03481#page=6). Parts a–c
   group the structural isomorphisms for arrows and quantifiers, products
   and sums, and fixed points. [§4.1, Lemma 4.1](https://arxiv.org/pdf/1907.03481#page=9)

@@ -1,4 +1,4 @@
-{-# LANGUAGE DataKinds, GADTs, KindSignatures #-}
+{-# LANGUAGE DataKinds, GADTs, KindSignatures, RankNTypes #-}
 
 -- | Deterministic structural laws. Build the same representation on entry
 -- and after substitution, without committing to a case split or a binder.
@@ -8,7 +8,7 @@
 module Functorium.Normal.Structure
   ( Normal (..), Power (..), Atom (..), Closed, factorise
   , one, atom, local, quantify, arrow, productOf, combine, domainCases, arrowByCases
-  , rename, weaken, strengthenAt, substitute
+  , rename, weaken, strengthenAt, substitute, churchEncode
   ) where
 
 import Data.Functor.Identity (Identity (..))
@@ -30,6 +30,7 @@ data Atom n
   | AApp Head [Normal n]
   | ASum [Normal n]
   | AQuant Quantifier Kind (Normal ('S n))
+  | AFix FixedPoint (Normal ('S n))
   deriving (Eq, Ord, Show)
 
 one :: Normal n
@@ -41,7 +42,7 @@ atom a = Normal [Power one a]
 local :: Fin n -> Normal n
 local i = atom (ALocal i [])
 
--- Only exchange and absorption need to see an entire quantifier chain.
+-- Only adjacent universal binders can exchange or participate in absorption.
 data Open n where
   Open :: Binders n m -> Power m -> Open n
 
@@ -50,10 +51,11 @@ open ks (Power (Normal []) (AQuant Universal k (Normal [p]))) = open (Push k ks)
 open ks p = Open ks p
 
 -- Fig. 4a and §4.1, Lemma 4.1 (exchange and vacuity), Fig. 4b (products).
--- Close exactly one binder. Drop it independently in each factor when
--- strengthening succeeds. Otherwise canonicalise all adjacent binders.
-quantify :: Kind -> Normal ('S n) -> Normal n
-quantify k (Normal ps) = products (map (bind k) ps)
+-- Universal binders distribute over products. Existential factors must
+-- share one witness, so keep the entire body under the same binder.
+quantify :: Quantifier -> Kind -> Normal ('S n) -> Normal n
+quantify Universal k (Normal ps) = products (map (bind k) ps)
+quantify Existential k body = atom (AQuant Existential k body)
 
 bind :: Kind -> Power ('S n) -> Normal n
 bind k p = case strengthenAt FZ (Normal [p]) of
@@ -75,7 +77,7 @@ universal ks p = close target least
 -- Inputs come from outside the result binder, so weaken before crossing.
 addInputs :: Normal n -> Power n -> Normal n
 addInputs u (Power (Normal []) (AQuant Universal k (Normal [p]))) =
-  quantify k (addInputs (weaken u) p)
+  quantify Universal k (addInputs (weaken u) p)
 addInputs (Normal xs) (Power (Normal ys) a) = Normal [Power (productOf (xs ++ ys)) a]
 
 -- Fig. 4b and axioms 4, 6–7 (product results and terminal object).
@@ -154,21 +156,50 @@ liftAction :: Applicative f => Action f n m -> Action f ('S n) ('S m)
 liftAction a = Action (extend (pure FZ) (fmap FS . headAt a))
                       (extend (pure (local FZ)) (fmap weaken . valueAt a))
 
--- Renaming, strengthening and substitution all rebuild through the same
--- structural laws, including when a replacement exposes a product or sum.
-walk :: Applicative f => Action f n m -> Normal n -> f (Normal m)
-walk action (Normal ps) = products <$> traverse factor ps
+-- Rebuild binders at any depth. Encoding changes only this operation,
+-- leaving the index traversal shared with renaming and substitution.
+walk :: Applicative f => (forall i. Atom i -> Normal i) -> Action f n m -> Normal n -> f (Normal m)
+walk close action (Normal ps) = products <$> traverse factor ps
   where
-    go = walk action
+    go = walk close action
+    inside = walk close (liftAction action)
     factor (Power u a) = arrow <$> go u <*> result a
     result (ALocal i []) = valueAt action i
     result (ALocal i xs) = atom <$> (ALocal <$> headAt action i <*> traverse go xs)
     result (AApp h xs) = atom . AApp h <$> traverse go xs
     result (ASum xs) = combine Sum <$> traverse go xs
-    result (AQuant Universal k body) = quantify k <$> walk (liftAction action) body
+    result (AQuant q k body) = close . AQuant q k <$> inside body
+    result (AFix fp body) = close . AFix fp <$> inside body
+
+explicit :: Atom n -> Normal n
+explicit (AQuant q k body) = quantify q k body
+explicit a = atom a
+
+-- | Translate existential and fixed-point binders into universals.
+-- Keep native sums and products. This is an explicit translation, never
+-- a search step. See §2, Definition 2.1 and Fig. 13a.
+churchEncode :: Normal n -> Normal n
+churchEncode = runIdentity . walk encode (Action Identity (Identity . local))
+  where
+    encode :: Atom i -> Normal i
+    encode (AQuant Existential k body) = exists k body
+    -- μX.A = ∀X. (A → X) → X
+    encode (AFix Least body) =
+      quantify Universal Type (arrow (arrow body (local FZ)) (local FZ))
+    -- νX.A = ∃X. (X, X → A)
+    encode (AFix Greatest body) =
+      exists Type (combine Product [local FZ, arrow (local FZ) body])
+    encode a = explicit a
+
+    -- ∃X.A = ∀R. (∀X. A → R) → R. Insert R immediately outside X.
+    exists :: Kind -> Normal ('S i) -> Normal i
+    exists k body =
+      let lifted = rename (extend FZ (FS . FS)) body
+          consume = quantify Universal k (arrow lifted (local (FS FZ)))
+      in quantify Universal Type (arrow consume (local FZ))
 
 reindex :: Applicative f => (Fin n -> f (Fin m)) -> Normal n -> f (Normal m)
-reindex f = walk (Action f (fmap local . f))
+reindex f = walk explicit (Action f (fmap local . f))
 
 -- | Reindex outer references, preserving the slots bound inside the term.
 rename :: (Fin n -> Fin m) -> Normal n -> Normal m
@@ -186,7 +217,7 @@ strengthenAt i = reindex (remove i)
 -- | Replace a Type slot and close it in the same traversal. A use as a
 -- constructor head cannot accept a Type and rejects the substitution.
 substitute :: Fin ('S n) -> Normal n -> Normal ('S n) -> Maybe (Normal n)
-substitute i x = walk (Action (remove i) (Just . maybe x local . remove i))
+substitute i x = walk explicit (Action (remove i) (Just . maybe x local . remove i))
 
 -- | Apply just the structural laws, retaining factored sum inputs.
 factorise :: Term -> Closed
@@ -195,12 +226,10 @@ factorise = normaliseIn (const Nothing)
 -- De Bruijn §§4–5. Resolve bound names before sorting factors. Here the
 -- nearest slot is zero and free heads keep their names.
 normaliseIn :: (Name -> Maybe (Fin n)) -> Term -> Normal n
-normaliseIn env (Quant Universal [] body) = normaliseIn env body
-normaliseIn env (Quant Universal (Binder n k:bs) body) =
-  quantify k (normaliseIn inside (Quant Universal bs body))
-  where
-    inside x | x == n = Just FZ
-             | otherwise = FS <$> env x
+normaliseIn env (Quant _ [] body) = normaliseIn env body
+normaliseIn env (Quant q (Binder n k:bs) body) =
+  quantify q k (normaliseIn (introduce n env) (Quant q bs body))
+normaliseIn env (Fix fp n body) = atom (AFix fp (normaliseIn (introduce n env) body))
 normaliseIn env (App h args) = apply h (map (normaliseIn env) args)
   where
     apply (Var n) xs | Just i <- env n = atom (ALocal i xs)
@@ -208,3 +237,8 @@ normaliseIn env (App h args) = apply h (map (normaliseIn env) args)
     apply (Former (Tensor t)) [x,y] = combine t [x,y]
     apply (Former Fun) [x,y] = arrow x y
     apply head' xs = atom (AApp head' xs)
+
+introduce :: Name -> (Name -> Maybe (Fin n)) -> Name -> Maybe (Fin ('S n))
+introduce n env x
+  | x == n = Just FZ
+  | otherwise = FS <$> env x

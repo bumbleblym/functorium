@@ -124,6 +124,32 @@ checkKindOf = do
     accepts T.Invariant partial == Right Type &&
     accepts T.Contravariant partial == Left (KindMismatch partial (unary T.Contravariant) co)
 
+checkBindingSyntax :: IO ()
+checkBindingSyntax = do
+  let boundName = singletonName 'a'
+      a = Binder boundName Type
+      other = Binder boundName (T.Arrow T.Covariant Type Type)
+      partial = App (Former Fun) [unit Product]
+      badBody = Left (KindMismatch partial Type (T.Arrow T.Covariant Type Type))
+      scope tag close = do
+        check "each binder introduces its own Type slot and requires a Type body" $
+          kindOf [other] (close aTerm) == Right Type &&
+          kindOf [] (close partial) == badBody &&
+          kindOf [] (close bTerm) == Left (UnboundName (singletonName 'b'))
+        check "binder scope extends right and groups in an application or arrow input" $
+          renderTerm (fun (close aTerm) (close aTerm)) == "(" <> tag <> ") -> " <> tag &&
+          renderTerm (fTerm (close aTerm)) == "f (" <> tag <> ")"
+  forM_ [(Universal,"forall a. a"),(Existential,"exists a. a")] $ \(q,tag) -> do
+    scope tag (Quant q [a])
+    check "a quantifier group cannot duplicate a name" $
+      kindOf [] (Quant q [a,a] aTerm) == Left (DuplicateBinder boundName)
+  forM_ [(Least,"μ a. a"),(Greatest,"ν a. a")] $ \(fp,tag) ->
+    scope tag (Fix fp boundName)
+  let hidden = Quant Existential [a] aTerm
+  check "only outer universals are implicit in a signature" $
+    splitUniversal hidden == ([],hidden) &&
+    splitUniversal (Quant Universal [a] hidden) == ([a],hidden)
+
 checkQuantifiers :: IO ()
 checkQuantifiers = do
   let a = Binder (singletonName 'a') Type
@@ -341,7 +367,7 @@ checkReductionOrders = do
   -- Pistone & Tranchini, extended version §5.2, pp. 13–14.
   -- Eliminating X needs the initial algebra of X ↦ X × Y. Eliminating
   -- Y first instead uses Y -> (X -> X), leaving X in mixed positions.
-  let leastFixedPointY = q "x" (fun (fun x (fun y x)) x)
+  let leastFixedPointY = Fix Least (singletonName 'x') (tensor Product x y)
       afterX = q "y" (context (fun y leastFixedPointY))
       afterY = firstY x
   check "the two incompatible reductions in section 5.2" $
@@ -353,7 +379,7 @@ checkReductionOrders = do
   -- The intermediate carrier is the least fixed point of X ↦ X + Y.
   let z = v 'z'
       e2 = q "xy" (fun (fun x x) (fun (q "z" (fun x z)) (fun (fun y x) y)))
-      carrier t = q "x" (fun (fun x x) (fun (fun t x) x))
+      carrier t = Fix Least (singletonName 'x') (tensor Sum x t)
       at t u = fun (fun (carrier t) u) t
       zero = unit Sum
       path = [q "y" (fun (q "z" (fun (carrier y) z)) y), q "y" (at y zero), at zero zero]
@@ -525,6 +551,7 @@ main = do
   checkSubkind
   checkBinders
   checkKindOf
+  checkBindingSyntax
   Reduction.checkSteps
   checkYoneda
   checkQuantifiers

@@ -15,7 +15,7 @@ data Rule
   = Yoneda V.Variance
     -- ^ Eqs. (1)–(2), Fig. 3. A nonempty, nonrecursive family.
   | LeastFixedPoint
-    -- ^ Eq. (3), Fig. 13a. The Church encoding assumes an initial algebra.
+    -- ^ Eq. (3) and Fig. 3. Form the initial algebra of the family.
     -- The recogniser accepts only bare recursive fields.
   | EmptyFamily V.Variance
     -- ^ Fig. 3 with no inputs. Use the unit of the representing tensor.

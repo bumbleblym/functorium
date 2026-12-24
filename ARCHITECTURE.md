@@ -67,11 +67,13 @@ extension distinct from a class that supplies a unit. Scope compiled
 examples to one signature using the canonical operation name or the
 unit construction key selected by the guide.
 
-A term applies a head to ordered arguments or quantifies over a body.
+A term applies a head to ordered arguments, quantifies over a body or
+forms a least or greatest fixed point.
 Binders assign kinds to distinct, nonempty names in each scope. A variable
 refers to the nearest enclosing binder of its name or is free if none exists.
 Each argument consumes one kind arrow. Partial applications can serve as
-constructors. Quantified bodies and complete signatures must have kind `Type`.
+constructors. Quantified bodies, fixed-point bodies and complete signatures
+must have kind `Type`. A fixed point binds one variable of kind `Type`.
 
 Each kind arrow records its argument's variance. `subsumes available required`
 compares mapping capabilities. Phantom supports both directions. Either
@@ -95,8 +97,9 @@ those assumptions without verifying them for Haskell programs or instances.
 #### Scope depth
 
 The source `Term` retains written binder groups. In a `Normal n`, the
-index `n` counts enclosing binders. Each `AQuant` stores one kind and
-accepts a body at depth `'S n`. For example, `forall f a. f a` introduces
+index `n` counts enclosing binders. `AQuant` stores a quantifier and one kind.
+`AFix` stores the choice of fixed point. Each binds one slot and accepts
+a body at depth `'S n`. For example, `forall f a. f a` introduces
 two nested quantifiers. Inside the body, `FZ` names `a` and `FS FZ` names
 the applied head `f`. [Finite indices](src/Functorium/Normal/Scope.hs)
 keep every local reference in scope. `Closed` abbreviates `Normal 'Z`,
@@ -114,8 +117,30 @@ keep their names. `rename`, `weaken`, `strengthenAt` and `substitute` share
 the capture-avoiding traversal `walk`. At a binder, `liftAction` preserves
 the new local variable and weakens outer replacements. An applied head
 must remain a slot. A bare variable can be replaced by an entire term.
-Only exchange and absorption temporarily inspect a chain of adjacent
-binders together.
+Exchange and absorption can inspect adjacent universal binders together.
+An existential keeps one witness shared across its entire body. Neither
+an existential nor a fixed point can enter a universal binder group.
+
+#### Binder translations
+
+Keep `∃`, `μ` and `ν` explicit in reduction keys. Search may reduce inside
+their bodies. Only a universal binder is a candidate for Yoneda elimination.
+The separate `churchEncode` traversal translates binders on request and
+retains native sums, products and units. It uses the same scope machinery
+as substitution. In the existential encoding the result variable is fresh
+and sits immediately outside the witness.
+
+| Binder | Translation | Basis |
+| --- | --- | --- |
+| `∃x. A` | `∀r. (∀x. A → r) → r` | [§2, Definition 2.1](https://arxiv.org/pdf/1907.03481#page=5) |
+| `μx. A` | `∀x. (A → x) → x` | [Fig. 13a](https://arxiv.org/pdf/1907.03481#page=21) |
+| `νx. A` | `∀r. (∀x. x → (x → A) → r) → r` | Fig. 13a, equivalently `∃x. (x, x → A)` |
+
+The fixed-point interpretations assume a positive family with an initial
+algebra or final coalgebra respectively. `kindOf` checks kinds alone. When
+mapping through a fixed point, `respects` checks the recursive slot for
+covariance alongside the required action on the enclosing variables.
+The recursive slot starts positive even in a negative context.
 
 #### Assumptions
 
@@ -157,7 +182,7 @@ Only binders of kind `Type` can be eliminated this way.
 | --- | --- | --- |
 | `Yoneda Covariant` | Remove maps `aᵢ → x` and substitute the sum of the sources in covariant `B x`. | §2, Eq. (1), Fig. 3 |
 | `Yoneda Contravariant` | Remove maps `x → aᵢ` and substitute the product of the targets in contravariant `B x`. | §2, Eq. (2), Fig. 3 |
-| `LeastFixedPoint` | For inputs `Dᵢ x → x`, substitute the initial algebra in a covariant remainder that uses `x`. The carrier is `∀r. (D₁ r → r) → … → r`. | §2, Eq. (3), Fig. 3, [Fig. 13a](https://arxiv.org/pdf/1907.03481#page=21) |
+| `LeastFixedPoint` | For inputs `Dᵢ x → x`, substitute `μx. Σᵢ Dᵢ x` in a covariant remainder that uses `x`. | §2, Eq. (3), Fig. 3 |
 | `EmptyFamily v` | With no representing maps, the same substitution uses the unit of `representingTensor v`. The empty sum is `Void`, the empty product `()`. | Fig. 3 at zero inputs, Eqs. (1)–(2) with the unit laws of Fig. 4b |
 
 [Figure 3 and Definition 2.1](https://arxiv.org/pdf/1907.03481#page=5)
@@ -179,6 +204,11 @@ direction then determines whether to take the least or greatest fixed point.
 The implementation splits these cases. `Yoneda` and `EmptyFamily`
 handle non-recursive families. `LeastFixedPoint` recognises a subset of
 the recursive covariant case separately.
+
+For example, eliminating `x` before splitting `(x × (a + b)) → x` gives
+`μx. x × (a + b)`. Splitting first gives `μx. (x × a) + (x × b)`.
+The two families remain distinct in the current representation because
+distributivity acts only in arrow domains.
 
 Two labels may explain one result. For example, `∀x. x → b` reaches
 `b` by `Yoneda Covariant` with source `()` and by `EmptyFamily Contravariant`
@@ -354,7 +384,8 @@ Maps that preserve the action satisfy `f (dual x) = dual (f x)`.
 The [two mapping directions](src/Functorium/Variance.hs) exchange under
 arrow reversal. Their embedding into [term variance](src/Functorium/Term.hs)
 preserves this exchange. Invariant and phantom are fixed because they
-offer neither action or both.
+offer neither action or both. Quantifiers exchange universal with
+existential. Fixed points exchange least with greatest.
 
 Dualise the coordinate of a paired judgment, as in `Yoneda (dual v)` or
 `TensorUnit (dual t)`. There is no `Dual Rule` instance. The absence of a

@@ -31,6 +31,8 @@ equivariant label f = forM_ universe $ \x ->
 checkDuality :: IO ()
 checkDuality = do
   involution universe [(Product,Sum)]
+  involution universe [(T.Universal,T.Existential)]
+  involution universe [(T.Least,T.Greatest)]
   involution universe [(Id,Dual)]
   involution universe [(Lax,Oplax)]
   involution universe [(Covariant,Contravariant)]

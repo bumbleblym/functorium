@@ -43,13 +43,14 @@ examples rule = case rule of
         [(here (many t), here (f (joinAt v a t))) | t <- [a,b]])
       (mapped (dual v) source :| [invariant source, source,
         here (mixed v), here (represented v (hom (dual v) a))])
-  -- Eq. (3) and Fig. 13a. The field restriction belongs to this recogniser.
+  -- Eq. (3) and Fig. 3. The field restriction belongs to this recogniser.
   LeastFixedPoint -> Branch
-    ((co (algebraInput x), co (f (churchEncoding x))) :|
-      [(co (algebraInput (pair a x)), co (f (churchEncoding (pair a x))))])
+    ((co (algebraInput x), co (f (least x))) :|
+      [(co (algebraInput (pair a x)), co (f (least (pair a x)))),
+       (allX (fun (fun x x) x), least x)])
     (contra (algebraInput x) :|
       [co (algebraInput a), co (algebraInput (pair x fx)),
-       co (algebraInput (pair x (fun x a))), churchEncoding x])
+       co (algebraInput (pair x (fun x a))), allX (fun (fun x x) a)])
   -- Fig. 3 at zero inputs, using the tensor units of Fig. 4b.
   EmptyFamily v ->
     let here = mapped v
@@ -158,7 +159,7 @@ examples rule = case rule of
     renameOnly = allX (fun fx fx)
     blocked t = allX (fun t (binary x x x))
     algebraInput t = allX (fun (fun t x) fx)
-    churchEncoding t = allX (fun (fun t x) x)
+    least = Fix Least (singletonName 'x')
 
 checkRule :: Rule -> IO ()
 checkRule rule = case examples rule of
@@ -203,6 +204,83 @@ checkAlternatives = do
   unless (oneStep (factorise constant) == Set.fromList [(Yoneda V.Covariant,target),(EmptyFamily V.Contravariant,target)] &&
           reductions constant == [(factorise constant,Set.singleton target),(target,Set.empty)]) $
     fail "Keep both rule labels but visit the target once"
+  -- Contracting before splitting preserves the factored family under μ.
+  -- Splitting first builds the sum of the two recursive domains instead.
+  let least = Fix Least (singletonName 'x')
+      f t = App (Var (singletonName 'f')) [t]
+      family = pair x (tensor Sum a b)
+      expanded = tensor Sum (pair x a) (pair x b)
+      recursive = at Covariant (q (fun (fun family x) (f x)))
+      carrier t = factorise (at Covariant (f (least t)))
+  unless (normalise recursive == Set.fromList (map carrier [family,expanded])) $
+    fail "Both factored and distributed initial algebras should be reachable"
+
+-- Definition 2.1 and Fig. 13a. Write the target independently in named
+-- syntax, with free parameters and a result binder outside the witness.
+checkEncodings :: IO ()
+checkEncodings = do
+  let x = var 'x'
+      r = var 'r'
+      a = var 'a'
+      allX = bind "x"
+      allR = bind "r"
+      hideX = Quant Existential [Binder (singletonName 'x') Type]
+      fixX fp = Fix fp (singletonName 'x')
+      pair = tensor Product
+      family = tensor Sum x a
+      expected Least t = allX (fun (fun t x) x)
+      expected Greatest t = allR (fun (allX (fun x (fun (fun x t) r))) r)
+      hidden = hideX (pair x a)
+      consumer = allR (fun (allX (fun (pair x a) r)) r)
+      encode = churchEncode . factorise
+      check source target =
+        unless (encode source == factorise target && encode target == factorise target) $
+          fail ("Unexpected binder translation for " ++ show (renderTerm source))
+  check hidden consumer
+  check (bind "a" hidden) (bind "a" consumer)
+  forM_ [minBound .. maxBound] $ \fp -> do
+    let source = fixX fp family
+    check source (expected fp family)
+    check (bind "a" source) (bind "a" (expected fp family))
+    check (fixX fp hidden) (expected fp consumer)
+    when (encode source == factorise (expected (dual fp) family)) $
+      fail ("Confused the two fixed points at " ++ show fp)
+  -- Existential witnesses must be shared and stay on their side of ∀.
+  let same t u = factorise t == factorise u
+  when (same (hideX (pair x x)) (pair (hideX x) (hideX x)) ||
+        same (bind "a" hidden) (hideX (bind "a" (pair x a))) ||
+        same (fun a (hideX x)) (hideX (fun a x))) $
+    fail "A universal structural law crossed an existential binder"
+
+-- A binder introduces a fresh slot. Outer contractions may substitute
+-- through it, and a redex in its body remains independently accessible.
+checkNested :: IO ()
+checkNested = do
+  let x = var 'x'
+      a = var 'a'
+      y = var 'y'
+      represented V.Covariant t = bind "x" (fun (fun a x) t)
+      represented V.Contravariant t = bind "x" (fun (fun x a) t)
+      use V.Covariant t = t
+      use V.Contravariant t = fun t a
+      step v t = Set.map snd (Set.filter ((== Yoneda v) . fst) (oneStep (factorise t)))
+      check close = do
+        let nested = close . tensor Sum y
+        unless (Set.null (oneStep (factorise (close y)))) $
+          fail ("Unexpected contraction of " ++ show (renderTerm (close y)))
+        forM_ [minBound .. maxBound] $ \v -> do
+          let target = Set.singleton (factorise (nested (use v a)))
+          unless (step v (represented v (nested (use v x))) == target &&
+                  step v (nested (represented v (use v x))) == target &&
+                  Set.null (step v (represented v (nested (use (dual v) x))))) $
+            fail ("Incorrect " ++ show v ++ " reduction under " ++ show (renderTerm (close y)))
+  check (Quant Existential [Binder (singletonName 'y') Type])
+  forM_ [minBound .. maxBound] $ \fp -> do
+    let fixY = Fix fp (singletonName 'y')
+    check fixY
+    forM_ [minBound .. maxBound] $ \v ->
+      unless (Set.null (step v (represented v (fixY (fun y (use v x)))))) $
+        fail ("Assumed covariance through a negative recursive body at " ++ show fp)
 
 -- A type alone cannot discharge the model assumptions. The two inhabitants
 -- agree at id and on total maps, but a partial map exposes the extra force.
@@ -256,6 +334,18 @@ checkScopes = do
           substitute FZ (ref FZ) (nested FZ) == Just small &&
           substitute (FS FZ) (ref FZ) (weaken small) == Just small) $
     fail "A replacement from the outer scope must cross a binder without capture"
+  -- Under a fixed point and an existential the outer slot is two steps
+  -- past the witness. A replacement must cross both untouched.
+  forM_ [minBound .. maxBound] $ \fp -> do
+    let nestedPair t = atom (AFix fp (atom (AQuant Existential Type
+                         (atom (ASum [ref FZ,ref (FS FZ),t])))))
+        sourcePair = nestedPair (ref (FS (FS FZ))) :: Normal ('S 'Z)
+        outer = atom (AApp (Var (singletonName 'a')) [])
+    unless (strengthenAt FZ sourcePair == Nothing &&
+            strengthenAt FZ (weaken sourcePair) == Just sourcePair &&
+            substitute FZ (ref FZ) (nestedPair (ref (FS (FS FZ)))) == Just sourcePair &&
+            substitute FZ outer sourcePair == Just (nestedPair (weaken (weaken outer)))) $
+      fail ("Reindexing captured an outer slot under " ++ show fp)
   forM_ rules $ \rule -> do
     let inputs = case examples rule of
           Canonical (t,_) _ -> t :| []
@@ -268,6 +358,8 @@ checkScopes = do
 checkSteps :: IO ()
 checkSteps = do
   checkScopes
+  checkEncodings
+  checkNested
   forM_ rules checkRule
   checkAlternatives
   checkAssumptions

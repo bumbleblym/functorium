@@ -15,6 +15,26 @@ import qualified Functorium.Variance as V
 -- held fixed at the chosen functor throughout a comparison.
 data Shape = K Integer | X Int | Add Shape Shape | Mul Shape Shape | Arr Shape Shape | All Shape
 
+-- Interpret binders directly as families of finite tables. These formulas
+-- are independent of the reducer and its scope traversal (Definition 2.1,
+-- Fig. 13a). The continuation result sits immediately outside the witness.
+quantified :: Quantifier -> Shape -> Shape
+quantified Universal t = All t
+quantified Existential t = All (Arr (All (Arr (insertResult 1 t) (X 1))) (X 0))
+  where
+    insertResult depth s = case s of
+      K _ -> s
+      X i -> if i < depth then s else X (i+1)
+      Add a b -> Add (go a) (go b)
+      Mul a b -> Mul (go a) (go b)
+      Arr a b -> Arr (go a) (go b)
+      All a -> All (insertResult (depth+1) a)
+      where go = insertResult depth
+
+fixed :: FixedPoint -> Shape -> Shape
+fixed Least t = All (Arr (Arr t (X 0)) (X 0))
+fixed Greatest t = quantified Existential (Mul (X 0) (Arr (X 0) t))
+
 type Model = (Integer, Integer, String, Shape -> Shape)
 
 covariant :: [(String,Shape -> Shape)]
@@ -93,8 +113,9 @@ application (a,b,_,f) h args = case h of
 cardinality :: Model -> Term -> Integer
 cardinality m = size . go []
   where
-    go env (Quant Universal bs body) = foldr (const All) (go (reverse ns ++ env) body) ns
+    go env (Quant q bs body) = foldr (const (quantified q)) (go (reverse ns ++ env) body) ns
       where ns = [n | Binder n Type <- bs]
+    go env (Fix fp n body) = fixed fp (go (n:env) body)
     go env (App (Var x) []) | Just i <- elemIndex x env = X i
     go env (App h args) = application m h (map (go env) args)
 
@@ -120,8 +141,9 @@ formSize m@(_,_,_,f) = size . normal (\i -> case i of {})
       _ -> error "Unexpected local application"
     result env (AApp h xs) = application m h (map (normal env) xs)
     result env (ASum xs) = foldr (Add . normal env) (K 0) xs
-    result env (AQuant Universal k body) =
-      let inner = normal (enter k env) body in if k == Type then All inner else inner
+    result env (AQuant q k body) =
+      let inner = normal (enter k env) body in if k == Type then quantified q inner else inner
+    result env (AFix fp body) = fixed fp (normal (enter Type env) body)
 
 -- Comparing the original with every reachable form checks each step,
 -- including intermediate states and terms that match no other sample.
@@ -176,6 +198,14 @@ checkReductions terms = do
     fail "The model must distinguish a and b and apply f recursively"
   unless (cardinality m (q (fun x x)) == 1 && cardinality m (q (fun x (fun x x))) == 2) $
     fail "Expected one polymorphic identity and two projections"
+  -- The initial and final carriers of the identity have different sizes.
+  let identityCarrier fp = Fix fp (singletonName 'x') x
+      hidden = Quant Existential [Binder (singletonName 'x') Type] x
+  forM_ [(identityCarrier Least,0),(identityCarrier Greatest,1),(hidden,1)] $ \(t,wanted) -> do
+    unless (cardinality m t == wanted && formSize m (factorise t) == wanted &&
+            formSize m (churchEncode (factorise t)) == wanted) $
+      fail ("Unexpected finite interpretation of " ++ show (renderTerm t))
+    verify [m] t
   forM_ [q x, q (fun x x), q (fun a (fun x x)), q (tensor Product x (fun x x)),
          q (tensor Sum x (unit Sum)), at V.Covariant (fun (fun x (fun a x)) (f x))] (verify [m])
   -- Contract before or after case splitting. Check both distinct results.

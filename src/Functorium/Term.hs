@@ -4,7 +4,8 @@
 module Functorium.Term
   ( Name, mkName, singletonName, nameText
   , Variance (..), subsumes, Kind (..), subkind, Binder (..)
-  , Tensor (..), Former (..), formerKind, Head (..), Quantifier (..), Term (..)
+  , Tensor (..), Former (..), formerKind, Head (..)
+  , Quantifier (..), FixedPoint (..), Term (..)
   , KindError (..), kindOf
   , unit, tensor, fun, splitUniversal, renderTerm
   ) where
@@ -65,8 +66,26 @@ instance Dual Tensor where
 
 data Former = Unit Tensor | Tensor Tensor | Fun deriving (Eq, Ord, Show)
 data Head = Var Name | Former Former deriving (Eq, Ord, Show)
-data Quantifier = Universal deriving (Eq, Ord, Show)
-data Term = App Head [Term] | Quant Quantifier [Binder] Term deriving (Eq, Ord, Show)
+
+data Quantifier = Universal | Existential deriving (Eq, Ord, Show, Enum, Bounded)
+
+instance Dual Quantifier where
+  dual Universal = Existential
+  dual Existential = Universal
+
+data FixedPoint = Least | Greatest deriving (Eq, Ord, Show, Enum, Bounded)
+
+instance Dual FixedPoint where
+  dual Least = Greatest
+  dual Greatest = Least
+
+-- | A fixed point binds one recursive variable of kind Type.
+-- Its interpretation requires a positive body (Pistone & Tranchini, §2).
+data Term
+  = App Head [Term]
+  | Quant Quantifier [Binder] Term
+  | Fix FixedPoint Name Term
+  deriving (Eq, Ord, Show)
 
 formerKind :: Former -> Kind
 formerKind (Unit _) = Type
@@ -92,9 +111,12 @@ kindOf binders term = do
       | Map.member n scope = Left (DuplicateBinder n)
       | otherwise = Right (Map.insert n k scope)
 
-    infer scope (Quant Universal bs body) = do
+    infer scope (Quant _ bs body) = do
       local <- bindings bs
       check (Map.union local scope) body Type
+      pure Type
+    infer scope (Fix _ n body) = do
+      check (Map.insert n Type scope) body Type
       pure Type
     infer scope app@(App h args) = do
       k <- case h of
@@ -140,14 +162,19 @@ renderTerm :: Term -> Text
 renderTerm = render TopPrec
   where
     render :: TyPrec -> Term -> Text
-    render p (Quant Universal bs body) =
-      parens (p >= FunPrec) (T.unwords ("forall" : [nameText n | Binder n _ <- bs]) <>
-                             ". " <> render TopPrec body)
+    render p (Quant q bs body) = binder p (quantifier q) [nameText n | Binder n _ <- bs] body
+    render p (Fix fp n body) = binder p (fixedPoint fp) [nameText n] body
     render _ (App (Former (Tensor Product)) [x,y]) =
       "(" <> render TopPrec x <> ", " <> render TopPrec y <> ")"
     render p (App (Former Fun) [x,y]) =
       parens (p >= FunPrec) (render FunPrec x <> " -> " <> render TopPrec y)
     render _ (App h []) = renderHead h
     render p (App h args) = parens (p >= AppPrec) (T.unwords (renderHead h : map (render AppPrec) args))
+    binder p tag names body =
+      parens (p >= FunPrec) (T.unwords (tag : names) <> ". " <> render TopPrec body)
+    quantifier Universal = "forall"
+    quantifier Existential = "exists"
+    fixedPoint Least = "μ"
+    fixedPoint Greatest = "ν"
     parens True s = "(" <> s <> ")"
     parens False s = s

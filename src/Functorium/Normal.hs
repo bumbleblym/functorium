@@ -6,7 +6,7 @@
 module Functorium.Normal
   ( Nat (..), Fin (..), index
   , Normal (..), Power (..), Atom (..), Closed
-  , rename, weaken, strengthenAt, substitute
+  , rename, weaken, strengthenAt, substitute, churchEncode
   , module Functorium.Normal.Rule
   , representingTensor, factorise, domainCases, oneStep
   , normalise, matches, reductions
@@ -30,26 +30,36 @@ type Step a = (Rule, a)
 -- An environment has exactly one kind per accessible slot.
 type Env n = Fin n -> Kind
 
--- §2, Notation 2.1. Arrow inputs reverse polarity. For constructor
--- arguments, use the declared action. Unknown heads promise none.
+-- §2, Notation 2.1. Check the outer variable and all enclosing recursive
+-- variables together. Descending under μ or ν adds a fresh positive
+-- requirement, independent of the polarity at which the binder occurs.
+data Slot = Parameter Kind | Required Variance
+
 maps :: Env n -> Fin n -> Variance -> Normal n -> Bool
-maps env i v (Normal ps) = all factor ps
+maps env i v = respects (\j -> if i == j then Required v else Parameter (env j))
+
+respects :: (Fin n -> Slot) -> Normal n -> Bool
+respects slots (Normal ps) = all factor ps
   where
-    factor (Power u a) = normal (dual v) u && result a
-    normal = maps env i
-    result (ALocal j xs)
-      | i == j = v == Covariant && null xs
-      | otherwise = arguments (env j) xs
-    result (AApp (Var _) xs) = all (normal Invariant) xs
+    through f = respects (adjust . slots)
+      where
+        adjust (Required v) = Required (f v)
+        adjust p = p
+    factor (Power u a) = through dual u && result a
+    result (ALocal j xs) = case slots j of
+      Required v -> v == Covariant && null xs
+      Parameter k -> arguments k xs
+    result (AApp (Var _) xs) = all (arg Invariant) xs
     result (AApp (Former h) xs) = arguments (formerKind h) xs
-    result (ASum xs) = all (normal v) xs
-    result (AQuant Universal k body) = maps (extend k env) (FS i) v body
+    result (ASum xs) = all (respects slots) xs
+    result (AQuant _ k body) = respects (extend (Parameter k) slots) body
+    result (AFix _ body) = respects (extend (Required Covariant) slots) body
     arguments _ [] = True
     arguments (Arrow w _ k) (x:xs) = arg w x && arguments k xs
     arguments Type _ = False
-    arg Covariant = normal v
-    arg Contravariant = normal (dual v)
-    arg Invariant = normal Invariant
+    arg Covariant = respects slots
+    arg Contravariant = through dual
+    arg Invariant = through (const Invariant)
     arg Phantom = const True
 
 -- | §2, Fig. 3. Hom(A,x) factors combine by coproduct. Dually, Hom(x,A) factors
@@ -66,7 +76,7 @@ representative _ _ _ = Nothing
 -- Remove one argument of the hom, keeping its surrounding binders.
 removeInput :: Fin n -> Power n -> Maybe (Normal n)
 removeInput i (Power (Normal []) (AQuant Universal k (Normal [p]))) =
-  quantify k <$> removeInput (FS i) p
+  quantify Universal k <$> removeInput (FS i) p
 removeInput i (Power (Normal ps) a) = do
   let x = Power one (ALocal i [])
   guard (x `elem` ps)
@@ -93,7 +103,8 @@ leastFixedPoint env i (Power (Normal inputs) output) = do
   guard (recursive `elem` fields && all allowed fields)
   guard (isNothing (strengthenAt i body) && maps env i Covariant body)
   let abstract j = maybe FZ FS (remove i j)
-      carrier = quantify Type (rename abstract (Normal [Power (productOf ops) x]))
+      family = combine Sum [u | Power u _ <- ops]
+      carrier = atom (AFix Least (rename abstract family))
   substitute i carrier body
 
 -- Derived from §2. For covariant f use Eq. (2) backwards on f p -> r
@@ -124,17 +135,17 @@ expand env i v args ((h,t):heads) body = do
       input = atom (ALocal (FS h) [local FZ])
       rest = [(FS j,weaken u) | (j,u) <- heads]
   more <- traverse (representative (FS i) v) mapsIn
-  quantify Type <$> expand (extend Type env) (FS i) v (map weaken args ++ more)
-                          rest (arrow input (weaken body))
+  quantify Universal Type <$>
+    expand (extend Type env) (FS i) v (map weaken args ++ more) rest (arrow input (weaken body))
 
 collect :: (a -> Maybe b) -> [a] -> ([b],[a])
 collect f xs = partitionEithers [maybe (Right x) Left (f x) | x <- xs]
 
--- A binder can contract through adjacent quantifiers. Reclose the
+-- A universal can contract through adjacent universals. Reclose the
 -- intervening scopes, leaving their own independent choices to steps.
 contract :: Env ('S n) -> Fin ('S n) -> Normal ('S n) -> [Step (Normal n)]
 contract env i (Normal [Power (Normal []) (AQuant Universal k body)]) =
-  under (quantify k) (contract (extend k env) (FS i) body)
+  under (quantify Universal k) (contract (extend k env) (FS i) body)
 contract env i (Normal [p@(Power (Normal inputs) output)]) =
   concatMap yoneda [minBound .. maxBound] ++
     [(LeastFixedPoint,next) | next <- maybeToList (leastFixedPoint env i p)]
@@ -177,10 +188,11 @@ steps env (Normal ps) =
     result (ALocal i xs) = under (atom . ALocal i) (replaceOne go xs)
     result (AApp h xs) = under (atom . AApp h) (replaceOne go xs)
     result (ASum xs) = under (combine Sum) (replaceOne go xs)
-    result (AQuant Universal k body) =
+    result (AQuant q k body) =
       let inner = extend k env
-          here = if k == Type then contract inner FZ body else []
-      in here ++ under (quantify k) (steps inner body)
+          here = if q == Universal && k == Type then contract inner FZ body else []
+      in here ++ under (quantify q k) (steps inner body)
+    result (AFix fp body) = under (atom . AFix fp) (steps (extend Type env) body)
 
 -- | All distinct single steps from a 'factorise' or 'reductions' result.
 -- Preserve different reasons for the same target. Ignore self-loops.

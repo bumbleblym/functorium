@@ -108,6 +108,15 @@ an applied head. Substitution under a binder must preserve its nearest slot.
 Check identity renaming and the weakening then strengthening round trip
 on intermediate forms as well as on the original type.
 
+For [binder translations](ARCHITECTURE.md#binder-translations), write the
+target independently in named syntax, including an outer variable that
+could be captured. Check the explicit form before translating. Verify
+that a shared existential witness stays shared and that neither fixed
+point contracts as a universal. Vary the polarity of an outer variable
+independently of the recursive slot. The identity family distinguishes
+the two carriers in the finite model, with zero elements for `μx. x`
+and one for `νx. x`.
+
 Check that the traversal visits every reported successor exactly once,
 including when two paths converge. Compare the cardinality of the original
 term with every reachable form, including intermediate steps.
