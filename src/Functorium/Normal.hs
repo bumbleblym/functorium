@@ -20,6 +20,7 @@ import Data.Maybe (isJust, maybeToList)
 import Data.Set (Set)
 import qualified Data.Set as Set
 import Functorium.Dual (dual)
+import Functorium.Normal.Fiore (emptySteps)
 import Functorium.Normal.Rule
 import Functorium.Normal.Scope
 import Functorium.Normal.Structure
@@ -178,18 +179,19 @@ replaceOne f (x:xs) = under (:xs) (f x) ++ under (x:) (replaceOne f xs)
 -- Contract either here or at one nested occurrence. Contracting the
 -- outside first can erase or copy an inner redex.
 steps :: Env n -> Normal n -> [Step (Normal n)]
-steps env (Normal ps) = do
-  p <- nub ps
-  let rest = delete p ps
-      rebuild (Normal qs) = productOf (qs ++ rest)
-      -- Fig. 4b, row 6. Choose one sum factor at this product. Keep
-      -- the factored input available to competing contractions.
-      distribute = case p of
-        Power (Normal []) (ASum xs) | not (null rest) ->
-          [(Distributivity,combine Sum (map rebuild xs))]
-        _ -> []
-  distribute ++ under rebuild (factor p)
+steps env n@(Normal ps) = emptySteps n ++ structural
   where
+    structural = do
+      p <- nub ps
+      let rest = delete p ps
+          rebuild (Normal qs) = productOf (qs ++ rest)
+          -- Fig. 4b, row 6. Choose one sum factor at this product. Keep
+          -- the factored input available to competing contractions.
+          distribute = case p of
+            Power (Normal []) (ASum xs) | not (null rest) ->
+              [(Distributivity,combine Sum (map rebuild xs))]
+            _ -> []
+      distribute ++ under rebuild (factor p)
     go = steps env
     arrowSteps u y outputs =
       splitSumDomain u y ++ under (\u' -> arrow u' y) (go u) ++ under (arrow u) outputs

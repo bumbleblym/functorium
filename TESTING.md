@@ -113,6 +113,14 @@ separate from syntactic rejections.
 They demonstrate the consequences of `seq` and an unlawful mapping without
 establishing parametricity or lawfulness for any class of programs.
 
+For [empty and negated types](ARCHITECTURE.md#empty-and-negated-types),
+calculate zero and nonzero cardinalities on the original syntax in
+[finite models](test/Finite.hs). Vary the base types independently.
+Check both directions of each criterion. Keep a pair of ordinary types
+that agree in every finite model yet lack an isomorphism. For absorption,
+vary a single hypothesis in the remaining context and check the labelled
+step before checking the shared key.
+
 For changes to [scope handling](ARCHITECTURE.md#scope-depth), exercise
 `strengthenAt` on used and unused slots at different depths. The type
 `Fin n` excludes out-of-range indices. Include both a bare variable and

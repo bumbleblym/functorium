@@ -118,8 +118,8 @@ the capture-avoiding traversal `walk`. At a binder, `liftAction` preserves
 the new local variable and weakens outer replacements. An applied head
 must remain a slot. A bare variable can be replaced by an entire term.
 Exchange groups adjacent binders of the same quantifier. A change of
-quantifier or a fixed point ends the group. Only universal groups can
-participate in absorption or move out of an arrow result. Existential
+quantifier or a fixed point ends the group. Only universal groups can be
+instantiated during absorption or move out of an arrow result. Existential
 witnesses stay shared across the entire body, including product factors.
 
 #### Binder translations
@@ -245,26 +245,45 @@ also lists five of them. Each shared law has one implementation.
 | `SplitSumDomain` | Split a map out of a sum into a product of maps. | Fig. 4b, row 6 |
 | `VacuousFixedPoint Least`, `VacuousFixedPoint Greatest` | Remove either fixed-point binder exactly when its slot is unused. | Fig. 4c, row 1 |
 
+#### Empty and negated types
+
+[Fiore, Di Cosmo & Balat (2006)](REFERENCES.md#remarks-on-isomorphisms-in-typed-lambda-calculi-with-empty-and-sum-types)
+give two decisions for simple types. Use `¬A` as shorthand for
+`A → Void`. A product of negations is itself a negation by reversing
+`SplitSumDomain`.
+
+[Non-emptiness](src/Functorium/Normal/Fiore.hs) is a Boolean function
+of the base types. Product uses conjunction, sum uses disjunction and
+arrow uses implication. Treat each distinct opaque application, quantified
+type or fixed point as an independent atom within its scope. This can
+miss relationships between atoms. It never assumes that an unknown
+constructor preserves emptiness.
+
+| Rule | Judgment | Basis |
+| --- | --- | --- |
+| `NegatedType` | Give negations with the same non-emptiness function a common product of maps into `Void`. | Proposition 2.7 |
+| `EmptyType` | Reduce a type to `Void` if no assignment makes it nonempty. | Corollary 2.8 |
+
+Read the paths to false in an ordered decision tree as forbidden
+products of literals. Negating each product and taking their product
+writes the condition back in the existing type language. Omit redundant
+guards and clauses. Keep Boolean comparison confined to these judgments.
+For example, equal non-emptiness does not license `¬¬A ≅ A`.
+
 #### Functorium rules
 
-Both steps compose isomorphisms under the assumptions above.
+**`Absorption`** drops a map `A → B` from a product with remaining
+factors `Γ` when `Γ × A ≅ Void` by Corollary 2.8. Projection has a
+unique inverse since constructing the missing map amounts to a map
+from `Γ × A` to `B`. For example, `A → C` and `C → Void` together
+determine `A → B`. Under universal binders, instantiate hypotheses at
+aligned slots of the same kinds. Keep existential witnesses opaque.
 
-**`Absorption`** removes a map determined by a map into `Void`. Curry
-the extra inputs, apply `SplitProductResult` backwards and use
-`ProductAnnihilation` (Bruce, Di Cosmo & Longo, axioms 3–4, then
-Pistone & Tranchini, Fig. 4b, row 4).
-
-```text
-(u → Void) × ((u × v) → a)
-  ≅ (u → Void) × (u → (v → a))
-  ≅ u → (Void × (v → a))
-  ≅ u → Void
-```
-
-Without absorption, splitting `u → (Void × a)` before simplifying the
-product gives a different key. Compare inputs under aligned universal
-binders. Taking the second map to be another `u → Void` also explains why
-that factor can be deduplicated.
+With `Γ = A → Void`, this recovers the consequence of currying,
+`SplitProductResult` backwards and `ProductAnnihilation` (E6, E7 and D1).
+Keep the contextual check in search so it can compete with currying,
+distribution and binder elimination. Only an explicit zero factor
+annihilates a product during factorisation.
 
 **`ExposeRepresentingMaps v`** introduces a fresh `p` for each dependent
 input `F t`. For a fixed surrounding result `R`, the first step is an

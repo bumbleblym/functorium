@@ -163,6 +163,28 @@ verify ms t = do
         fail ("Finite reduction mismatch for " ++ show (renderTerm t) ++ " in " ++ show (i,j,label)
               ++ ": " ++ show original ++ " vs " ++ show reduced ++ " at " ++ show n)
 
+-- Fiore, Di Cosmo & Balat §2.3. Calculate the four finite-set cases
+-- directly on the source. Only the zero/nonzero distinction matters.
+checkEmptiness :: Term -> Term -> IO ()
+checkEmptiness a b = do
+  let zero = unit Sum
+      neg t = fun t zero
+      small = [a,b,zero,unit Product]
+      combine ts = [op x y | op <- [tensor Product,tensor Sum,fun], x <- ts, y <- ts]
+      terms = small ++ combine small
+      emptyAt t = [cardinality (i,j,"Identity",id) t == 0 | i <- [0,1], j <- [0,1]]
+  forM_ (combine terms) $ \t ->
+    unless (matches t zero == and (emptyAt t)) $
+      fail ("Corollary 2.8 at " ++ show (renderTerm t))
+  forM_ [(x,y) | x <- terms, y <- terms, x < y] $ \(x,y) ->
+    unless (matches (neg x) (neg y) == (emptyAt x == emptyAt y)) $
+      fail ("Proposition 2.7 at " ++ show (renderTerm x,renderTerm y))
+  -- §2.3, including Eq. (10). Even equal cardinalities in all finite
+  -- models do not license comparison of arbitrary sums and arrows.
+  unless (not (matches (fun (neg (neg a)) a) (tensor Sum a (neg a))) &&
+          not (matches (unit Product) (tensor Sum (neg a) (neg (neg a))))) $
+    fail "Classical equalities escaped the empty and negated fragment"
+
 checkReductions :: [Term] -> IO ()
 checkReductions terms = do
   forM_ terms (verify models)
@@ -185,6 +207,7 @@ checkReductions terms = do
         , fun (hom variance a) (fun (hom variance b) (f x))
         , fun (f x) (fun (hom (dual variance) a) b)
         ]
+  checkEmptiness a b
   forM_ [minBound .. maxBound] $ \variance ->
     forM_ (actions variance) $ \(label,action) -> do
       forM_ [0,1] $ \i -> forM_ [0,1] $ \j ->

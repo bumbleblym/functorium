@@ -115,6 +115,18 @@ Chapter 5 studies isomorphisms of polymorphic types. Pairing with `()` and
 projecting back work for every `a`, so `∀a. (a, ()) → a` and `∀a. a → a` are
 isomorphic.
 
+### [Remarks on isomorphisms in typed lambda calculi with empty and sum types](https://doi.org/10.1016/j.apal.2005.09.001)
+
+Marcelo Fiore, Roberto Di Cosmo & Vincent Balat (2006)
+
+Use the journal numbering. Section 2 relates E1–E11 and D1–D2 to type
+isomorphisms and gives `A × (A → 0) ≅ 0`. Proposition 2.7 compares
+negations by the interpretations where their arguments are empty.
+Corollary 2.8 characterises isomorphism to zero. These correspond to
+Proposition 4.7 and Corollary 4.8 in the [LICS 2002 version](https://www.dicosmo.org/Articles/2002-BalatDiCosmoFiore-Lics.pdf#page=8).
+Section 2.3 also gives counterexamples to extending finite-set equality
+to arbitrary types.
+
 ### [The Yoneda Reduction of Polymorphic Types](https://doi.org/10.4230/LIPIcs.CSL.2021.35)
 
 Paolo Pistone & Luca Tranchini (2021)

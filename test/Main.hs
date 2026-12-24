@@ -453,14 +453,14 @@ checkUniversalProducts = do
     not (same (q (choice (fTerm aTerm) bTerm)) (choice (q (fTerm aTerm)) (q bTerm))) &&
     not (same (q (fTerm (pair aTerm bTerm))) (pair (q (fTerm aTerm)) (q (fTerm bTerm)))) &&
     not (same (q (fTerm aTerm)) (fTerm (q aTerm)))
-  -- Absorption under aligned universal binders (Bruce, Di Cosmo & Longo,
-  -- axioms 3–4, and Pistone & Tranchini, Fig. 4a–b).
+  -- Absorption under aligned universal binders. Only a hypothesis
+  -- at the same argument establishes the contextual contradiction.
   check "absurdity matches quantified inputs after removing unused binders" $
     let negative = fun (fTerm aTerm) (unit Sum)
         result = fun (fTerm aTerm) bTerm
         unrelated = fun aTerm bTerm
-    in same (pair (q negative) (both result)) (q negative) &&
-       not (same (pair (q negative) (both unrelated)) (q negative))
+    in matches (pair (q negative) (both result)) (q negative) &&
+       not (matches (pair (q negative) (both unrelated)) (q negative))
   let terms = termsUpTo 1 aTerm bTerm
   forM_ terms $ \x -> forM_ terms $ \y ->
     check ("universal product law for " ++ show (x,y)) $
@@ -564,9 +564,9 @@ checkStructuralLaws = do
                           (wrap (choice (pair x y) (pair x z)))) contexts
   -- Absorption follows from uniqueness of maps from the initial object.
   check "repeated functions into Void collapse only in a product" $
-    same (pair (fun a zero) (fun a zero)) (fun a zero) &&
-    not (same (pair (fun a b) (fun a b)) (fun a b)) &&
-    not (same (choice (fun a zero) (fun a zero)) (fun a zero))
+    matches (pair (fun a zero) (fun a zero)) (fun a zero) &&
+    not (matches (pair (fun a b) (fun a b)) (fun a b)) &&
+    not (matches (choice (fun a zero) (fun a zero)) (fun a zero))
   -- Fig. 4b splits sums in the domain.
   triples "sum inputs split into cases" $ \x y z ->
     matches (fun (choice x y) z) (pair (fun x z) (fun y z))

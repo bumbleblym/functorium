@@ -153,11 +153,27 @@ examples rule = case rule of
   TerminalResult ->
     let terminal t = (fun a (unit t), one)
     in Canonical (terminal Product) (terminal Sum)
-  -- Curry, use SplitProductResult backwards, then product annihilation.
-  -- The extra map needs the entire input.
+  -- Fiore, Di Cosmo & Balat (2006), Prop. 2.7 and Cor. 2.8.
+  -- Boolean equivalence applies to negations, not arbitrary types.
+  NegatedType ->
+    let neg t = fun t zero
+    in Branch ((neg (neg (neg a)),neg a) :|
+         [(neg (fun a b),pair (neg (neg a)) (neg b)),
+          (neg (choice a b),pair (neg a) (neg b))])
+       (neg (neg a) :| [pair a a,choice (neg a) (neg a)])
+  EmptyType ->
+    let contradiction t = pair a (fun t zero)
+        indirect t = pair a (pair (fun a b) (fun t zero))
+    in Branch ((contradiction a,zero) :| [(indirect b,zero),(fun (fun a a) zero,zero)])
+       (contradiction b :| [indirect c, fun (fun a b) zero])
+  -- A map is determined exactly when its input cannot coexist with
+  -- these hypotheses. The second case needs both hypotheses together.
   Absorption ->
-    let absorb t = (pair (fun a zero) (fun (pair t b) c), fun a zero)
-    in Canonical (absorb a) (absorb x)
+    let direct t = pair (fun a zero) (fun (pair t b) c)
+        context t = pair (fun a b) (fun t zero)
+        indirect t = pair (context t) (fun a c)
+    in Branch ((direct a,fun a zero) :| [(indirect b,context b)])
+       (direct x :| [indirect x])
   -- Reverse Eq. (2) then use the upper schema of Fig. 3 for covariance.
   -- Reverse Eq. (1) then use the lower schema for contravariance.
   ExposeRepresentingMaps v ->

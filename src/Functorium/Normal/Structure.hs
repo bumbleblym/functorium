@@ -13,7 +13,7 @@ module Functorium.Normal.Structure
   ) where
 
 import Data.Functor.Identity (Identity (..))
-import Data.List (isSubsequenceOf, nub, partition, sort)
+import Data.List (sort)
 import Functorium.Normal.Scope
 import Functorium.Term
 
@@ -42,14 +42,6 @@ atom a = Normal [Power one a]
 
 local :: Fin n -> Normal n
 local i = atom (ALocal i [])
-
--- Absorption compares individual maps under universal binders only.
-data Open n where
-  Open :: Binders n m -> Power m -> Open n
-
-open :: Binders n m -> Power m -> Open n
-open ks (Power (Normal []) (AQuant Universal k (Normal [p]))) = open (Push k ks) p
-open ks p = Open ks p
 
 -- Fig. 4a and §4.1, Lemma 4.1 (exchange and vacuity), Fig. 4b (products).
 -- If the body can distribute, leave the choice of which law to use to
@@ -120,32 +112,13 @@ distributable _ = False
 
 -- Axioms 1, 2 and 5. Flatten and sort product factors. The empty list is ().
 productOf :: [Power n] -> Normal n
-productOf = Normal . sort . absorb
+productOf ps
+  | zero `elem` ps = Normal [zero]
+  | otherwise = Normal (sort ps)
+  where zero = Power one (ASum [])
 
 products :: [Normal n] -> Normal n
 products ns = productOf [p | Normal ps <- ns, p <- ps]
-
--- Apply axiom 3, then axiom 4 backwards and Fig. 4b, row 4.
--- (u → Void) × (u → a) ≅ u → (Void × a) ≅ u → Void.
--- Keep all other multiplicities.
-absorb :: [Power n] -> [Power n]
-absorb ps = filter (needed negatives) (nub negatives ++ others)
-  where
-    (negatives,others) = partition negative ps
-    negative p = case open Here p of
-      Open _ (Power _ result) -> result == ASum []
-
--- Given u -> Void, any (u,v) -> a is determined by absurdity. Compare
--- inputs in a common scope, ignoring arguments already determined there.
-needed :: [Power n] -> Power n -> Bool
-needed context p = not (any determines context)
-  where
-    determines q = case (open Here p, open Here q) of
-      (Open ks (Power (Normal xs) _), Open ls (Power u (ASum []))) | p /= q ->
-        let covers f = let Normal ys = rename f u
-                       in filter (needed xs) ys `isSubsequenceOf` xs
-        in any covers (align ls ks)
-      _ -> False
 
 summands :: Normal n -> [Normal n]
 summands (Normal [Power (Normal []) (ASum xs)]) = xs
