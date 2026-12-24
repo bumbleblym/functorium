@@ -156,11 +156,21 @@ Only binders of kind `Type` can be eliminated this way.
 | `ExposeRepresentingMaps v` | Give each dependent input `f t` a fresh `p`. Replace it by `f p` and a map `p → t` for covariance or `t → p` for contravariance. Consume every fresh map in the same step. | Derived. For covariance apply Eq. (2) backwards to `f p → r`, then (1). Reverse the roles for contravariance. |
 | `SplitSumDomain` | Turn `(a + b) → c` into `(a → c, b → c)`, including sums among several inputs. A `Void` input gives `()`. | Fig. 4b, empty domain and final row |
 
-The first two labels require a nonempty family of objects independent of
-`x`. For `LeastFixedPoint`, each field must be `x` or independent of it,
-with at least one recursive field. This restriction belongs to our
-recogniser. Figure 3 also allows local quantifiers and more general
-positive recursion. The greatest fixed point of Eq. (4) has no rule here.
+[Figure 3 and Definition 2.1](https://arxiv.org/pdf/1907.03481#page=5)
+generalise Eqs. (3)–(4) to families of maps with local quantifiers.
+First combine the family into a single positive type `A(x)`. The variance
+of the remainder and the occurrence of `x` in `A` determine the substitution.
+For the non-recursive cases, `Yoneda` labels nonempty families and
+`EmptyFamily` labels the zero-input case.
+
+| Remainder | How to form `A(x)` | Independent of `x` | Recursive in `x` |
+| --- | --- | --- | --- |
+| Covariant | Sum the sources, existentially binding each source's local parameters. | `A`, Eq. (1) | `μx. A(x)`, Eq. (3) |
+| Contravariant | Form the product of targets, universally binding each target's local parameters. | `A`, Eq. (2) | `νx. A(x)`, Eq. (4) |
+
+For example, `a → x` and `(b × x) → x` together give `A(x) = a + b × x`.
+The covariant schema substitutes `μx. (a + b × x)`. Replacing the second
+map by `b → x` instead gives `a + b`, with no fixed point.
 
 Exposure skips mere renamings and preserves direct alternatives.
 Two labels may explain one result. For example, `∀x. x → b` reaches
@@ -206,6 +216,25 @@ Ignore self-loops and visit each target once regardless of how it was reached.
 The key is the set of reachable irreducible forms. Two types match when
 their sets intersect. This relation need not be transitive. Disjoint sets
 leave isomorphism open.
+
+#### Coverage gaps
+
+Search enumerates every branch admitted by `oneStep`. The implementation
+recognises forms directly in the factored syntax. It does not implement
+the paper's [polynomial trees](https://arxiv.org/pdf/1907.03481#page=10)
+or [eliminability criterion](https://arxiv.org/pdf/1907.03481#page=11)
+from §§4.2–5.1.
+
+- **Generalised Yoneda (Fig. 3).** The recogniser handles non-recursive
+  families in both directions, with limited support for local quantifiers.
+  It lacks general existential packaging of sources. `LeastFixedPoint`
+  requires at least one bare recursive field and all other fields to be
+  bare `x` or independent of `x`. This excludes positive fields such as
+  `(x → a) → b`. There is no greatest-fixed-point rule for Eq. (4).
+- **Structural isomorphisms (Fig. 4b–c).** Standalone `a × (b + c)` and
+  `a × b + a × c` currently have disjoint keys, even though the same
+  expressions match as arrow domains. Explicit μ and ν identities and
+  unfolding are also outside the structural normaliser.
 
 ### Study evidence
 
