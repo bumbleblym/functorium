@@ -24,7 +24,14 @@ in [References](REFERENCES.md), outside the exported catalogue.
 
 [Evidence](src/Functorium/Evidence.hs) records a class, the exact closed
 term it supplies and a named Haskell witness. Seed one [reduction graph](REDUCTION.md#search-and-matching)
-with every reified method and every operation and unit. A method may
+with every reified method and every operation and unit. At build time,
+[project each component](src/evidence/Functorium/SignatureIndex.hs) onto
+its cells. Each method in the component supplies each of those cells.
+For example, `Alt` and `Alternative` both provide choice. The inspector
+lists them at that operation. The graph retains curated extensions with
+their reasons and curated analogies between classes.
+
+A method may
 match multiple cells in its component only if all are canonical.
 A cell is canonical when its variance’s base class (`Functor` or
 `Contravariant`) supplies its closed term. Link each class once, with
@@ -41,8 +48,11 @@ The [Cabal package](functorium.cabal) builds three layers in order.
 | `functorium-evidence` | Imports the ecosystem, reads GHC declarations and projects signatures. |
 | Public library | Combines those declarations with teaching material, operations, witnesses and JSON codecs. Re-exports the signature API. |
 
-The [import boundary](src/evidence/Functorium/Reading.hs) selects class
-identities and their public modules. For each class,
+The [class selection](src/evidence/Functorium/Identifiers.hs) records
+each quoted GHC name with its public module and package. From those
+resolved names [generate](src/evidence/Functorium/ClassNames.hs) both
+`ClassId` and the input to the [reading](src/evidence/Functorium/Reading.hs).
+Distinguish homonyms by GHC identity, including re-exports. For each class,
 [read](src/evidence/Functorium/Reify.hs) its parameters, quantified
 superclasses, functional dependencies and all method signatures with
 `reify`. Ask `reifyInstances` for the same class with a distinct fresh

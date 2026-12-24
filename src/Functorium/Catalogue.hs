@@ -884,8 +884,6 @@ catalogue = Catalogue
         "Add pure to compatible bind."
     , Conceptual Extension (Class Plus) (Class Alternative)
         "Supply compatible applicative structure."
-    , Conceptual Compatibility (Class Alt) (Class Alternative)
-        "Choice agrees when both instances are compatible."
     , Conceptual Extension (Class Semigroupoid) (Class Category)
         "Add identity arrows."
     , Conceptual Extension (Class Extend) (Class Comonad)
@@ -894,8 +892,6 @@ catalogue = Catalogue
         "Add the neutral consumer conquer."
     , Conceptual Extension (Class Conclude) (Class Decidable)
         "Supply compatible Divisible operations."
-    , Conceptual Compatibility (Class Decide) (Class Decidable)
-        "Choice agrees when both instances are compatible."
     , Conceptual Extension (Form Semigroupal) (Form Monoidal)
         "Add unit to pairing."
     , Conceptual Extension (Form SumPairing) (Form SumUnit)

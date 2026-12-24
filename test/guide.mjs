@@ -57,4 +57,10 @@ for (const [name, id] of [['Apply', 'Repeat'], ['Alt', 'Align'], ['SumUnalt', 'C
   const study = guide.studies[name]
   assert(study.unitClasses.includes(id) && !study.operationClasses.includes(id), name)
 }
+// A shared signature supplies the operation, independently of a unit or a law.
+for (const [operation, first, second] of [['Alt', 'Alt', 'Alternative'], ['Decide', 'Decide', 'Decidable']]) {
+  const study = guide.studies[operation]
+  assert(study.operationClasses.includes(first) && study.operationClasses.includes(second))
+  assert(!study.unitClasses.includes(first) && study.unitClasses.includes(second))
+}
 console.log('Guide links, laws, units and compiled examples checked')

@@ -47,6 +47,7 @@ for (const r of relationships) {
     case 'conceptual':
       a = r.from
       b = r.to
+      assert(['extension', 'analogy'].includes(r.basis))
       assert(r.reason && entries[a] && entries[b])
       assert(structuralLinks.some(link => link.basis === r.basis && link.from === a && link.to === b))
       break

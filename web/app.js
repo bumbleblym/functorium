@@ -43,7 +43,7 @@ function relations(d) {
   }
   for(const [kind,label] of [
     ['equivalence', d.kind === 'presentation'?'Equivalent class':'Equivalent presentation'],
-    ['from','Extended by'], ['to','Extends'], ['compatibility','Compatibility'], ['analogy','Analogies'],
+    ['from','Extended by'], ['to','Extends'], ['analogy','Analogies'],
   ]) {
     const matches=links.filter(r=>{
       if(kind==='from'||kind==='to') return r.basis==='extension'&&r[kind]===d.id
@@ -544,7 +544,7 @@ function search(slot){
 function guide(){
  openModal('info','<div class="modalTop">'+icon('book')+'<h2>Reading the graph</h2><button data-close class="iconBtn" aria-label="Close guide">'+icon('close')+'</button></div>'+
  '<div class="modalBody"><p><b>Solid arrows</b> point from a declared Haskell superclass to the class that requires it. Select a node to trace every prerequisite. Choose Clear focus, click the background or press Esc to see the whole page.</p>'+
- '<p><b>Dashed arrows</b> show conceptual extensions. For example, compatible bind can be extended with pure, but Bind is not a superclass of Monad. Compatibility and analogies appear in Relationships.</p>'+
+ '<p><b>Dashed arrows</b> show conceptual extensions. For example, compatible bind can be extended with pure, but Bind is not a superclass of Monad. Analogies appear in Relationships. Operations lists the classes that provide each operation and unit.</p>'+
  '<h3>Pages and libraries</h3><p>Switch pages to explore different topics. On Functor, use Branches to zoom into a topic. Use Libraries to filter the Haskell hierarchy by package. Faint dashed outlines mark filtered classes. A selected path keeps its prerequisites visible across packages.</p>'+
  '<h3>Equivalent presentations</h3><p>Switch presentations in the details panel. A ≃ label marks a presentation sharing its class’s position. The arrows always refer to the named class. Search and Compare include both forms and classes.</p>'+
  '<h3>Controls</h3><p>Drag to pan, scroll or pinch to zoom. Select the zoom percentage to return to the selected class. Press <kbd>0</kbd> to fit, <kbd>/</kbd> to search or <kbd>Esc</kbd> to close a panel. Share the URL to include your selection and filters.</p>'+

@@ -68,7 +68,7 @@ data Relationship
   deriving (Eq, Show, Generic)
 
 -- | The reason for a conceptual link, independent of any constraint.
-data Basis = Extension | Compatibility | Analogy deriving (Eq, Show, Generic)
+data Basis = Extension | Analogy deriving (Eq, Show, Generic)
 -- | A short explanation of how two concepts differ or correspond.
 data Comparison = Comparison { left :: ConceptId, right :: ConceptId, text :: Text }
   deriving (Eq, Show, Generic)

@@ -3,14 +3,14 @@
 -- | Project reified method types and independently typed witnesses into
 -- signatures for the same search. The declaration splice owns discovery.
 module Functorium.Reification
-  ( Method, methodSignatures, className, qualifiedSignature, signature ) where
+  ( Method, methodSignatures, className, qualifiedSignature, signature, fromTH ) where
 
 import Control.Monad (forM, unless)
 import qualified Data.Text as Text
 import Functorium.Constructors (byGHC)
 import qualified Functorium.Declarations as D
 import qualified Functorium.Identifiers as C
-import Functorium.Reify (binder, named, predicate, split, term, variable)
+import Functorium.Reify (binder, named, predicate, readType, split, term, variable)
 import qualified Functorium.Term as T
 import Language.Haskell.TH
 
@@ -18,6 +18,11 @@ type Method = (C.ClassId, Name)
 
 classes :: [(Name,C.ClassId)]
 classes = [(D.classNameGHC d,D.classId d) | d <- D.declarations]
+
+-- | The declaration side of the reading. No list or Maybe expansion,
+-- owner specialisation or reduction takes place here.
+fromTH :: Type -> Either String T.Term
+fromTH = readType classes byGHC []
 
 className :: C.ClassId -> Q Name
 className = pure . D.classNameGHC . D.declaration
@@ -60,10 +65,10 @@ qualifiedSignature cls owner ty = do
             in pure ((n,T.Con (T.Constructor key T.Type [])),[])
           p -> pure ((n,T.Var x),[T.Binder x (maybe k (D.parameterKind decl) p)])
       let names = map fst bindings
-      ownerArgs <- traverse (term byGHC False names) args
+      ownerArgs <- either fail pure $ traverse (term byGHC False names) args
       let declared = T.Class (named (Text.unpack (D.classLabel cls))) ownerArgs
-      extra <- traverse (predicate classes byGHC names) (filter (not . isOwner) cs)
-      T.Quant T.Universal (concatMap snd bindings) (declared:extra) <$> term byGHC True names result
+      extra <- either fail pure $ traverse (predicate classes byGHC names) (filter (not . isOwner) cs)
+      either fail pure $ T.Quant T.Universal (concatMap snd bindings) (declared:extra) <$> term byGHC True names result
     _ -> fail ("expected a single " ++ show owner ++ " constraint, got " ++ pprint ty)
 
 unwind :: Type -> (Type,[Type])

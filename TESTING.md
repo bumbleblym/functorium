@@ -273,6 +273,12 @@ disjoint outcomes and independent choices under nested constructors.
 
 ## Check evidence
 
+Check the [reading prism](test/evidence/Prism.hs) before structural
+expansion. Generate well-kinded terms over the supported GHC surface
+syntax, encode them independently and require `fromTH (toTH t) == Right t`.
+Cover higher-kinded parameters, applied predicates, equality and classes
+with the same short name. Reject unbound variables and unread constructors.
+
 Compare methods by declaring class and GHC name. Test an omitted method
 even when another method of that class remains. For a method shared by
 several cells, remove each canonical provider in turn and require the
@@ -319,7 +325,7 @@ Time a generated law once for all its cases. A group includes its nested
 checks, so adding every printed row double-counts work. The evidence
 splice records reification, indexing, witness and control times at
 compile time. Its test executable prints the samples from the last build
-and measures the runtime position check afresh. Rebuild the evidence
+and measures the reading prism and position check afresh. Rebuild the evidence
 suite to remeasure the splice.
 
 ### Catalogue regression

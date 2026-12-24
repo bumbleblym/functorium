@@ -2,7 +2,7 @@
 
 module Functorium.Declarations
   ( module Functorium.Inventory
-  , packageVersions, declarations, declaration, classKinds, checkDeclaration, classLabel, parameterKind ) where
+  , packageVersions, declarations, declaration, classKinds, checkDeclaration, classLabel, className, parameterKind ) where
 
 import qualified Data.Map.Strict as Map
 import Data.Text (Text)

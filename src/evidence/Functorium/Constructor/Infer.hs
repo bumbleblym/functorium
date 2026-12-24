@@ -15,7 +15,7 @@ import qualified Functorium.Variance as V
 import Language.Haskell.TH
 
 -- Type arguments in the catalogue specialise poly-kinded parameters to Type.
-kind :: Type -> Q T.Kind
+kind :: Applicative f => Type -> f T.Kind
 kind (ForallT _ _ t) = kind t
 kind (SigT t _) = kind t
 kind (AppT (AppT ArrowT a) b) = T.Arrow V.Invariant <$> kind a <*> kind b

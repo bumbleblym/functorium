@@ -2,7 +2,7 @@
 
 -- | One account of class declarations, instance contexts and witness types.
 module Functorium.Reify
-  ( readCatalogue, Names, split, variable, binder, predicate, term, named ) where
+  ( readCatalogue, Names, split, variable, binder, predicate, term, readType, named ) where
 
 import Control.Monad (forM, unless)
 import Data.Char (isDigit)
@@ -33,7 +33,7 @@ variable :: TyVarBndr flag -> Name
 variable (PlainTV n _) = n
 variable (KindedTV n _ _) = n
 
-binder :: TyVarBndr flag -> Q T.Binder
+binder :: Applicative f => TyVarBndr flag -> f T.Binder
 binder b = T.Binder (named (nameBase (variable b))) <$> case b of
   PlainTV _ _ -> pure T.Type
   KindedTV _ _ k -> kind k
@@ -82,12 +82,12 @@ labels ns = forM ns $ \n -> do
             | Map.lookup (show n) modules == Just 1 = show n
             | otherwise = package (fromMaybe "" (namePackage n)) ++ ":" ++ show n
 
-predicate :: ClassNames -> Constructors -> Names -> Type -> Q (T.Constraint T.Term)
+predicate :: ClassNames -> Constructors -> Names -> Type -> Either String (T.Constraint T.Term)
 predicate classes heads scope t = case unwind t of
   (EqualityT,[x,y]) -> equal x y
   (ConT c,[x,y]) | nameBase c == "~" -> equal x y
   (ConT c,args) -> T.Class (classLabel c) <$> traverse raw args
-  _ -> fail ("unsupported predicate " ++ pprint t)
+  _ -> Left ("unsupported predicate " ++ pprint t)
   where
     raw = term heads False scope
     equal x y = T.Equal <$> raw x <*> raw y
@@ -96,13 +96,13 @@ predicate classes heads scope t = case unwind t of
       Nothing -> named (if nameBase c `elem` ["Eq","Ord","Num","Integral","Coercible"]
                          then nameBase c else show c)
 
-term :: Constructors -> Bool -> Names -> Type -> Q T.Term
+term :: Constructors -> Bool -> Names -> Type -> Either String T.Term
 term heads structural scope t = do
   let (h,args) = unwind t
-      con c = maybe (fail ("unread constructor " ++ show c)) (pure . T.Con) (Map.lookup c heads)
+      con c = maybe (Left ("unread constructor " ++ show c)) (pure . T.Con) (Map.lookup c heads)
       rigid s = pure (T.Con (T.Constructor (Text.pack s) T.Type []))
   head' <- case h of
-    VarT n -> maybe (fail ("unbound variable " ++ show n)) pure (lookup n scope)
+    VarT n -> maybe (Left ("unbound variable " ++ show n)) pure (lookup n scope)
     ArrowT -> pure (T.Former T.Fun)
     TupleT 2 -> pure (T.Former (T.Tensor T.Product))
     TupleT 0 -> pure (T.Former (T.Unit T.Product))
@@ -116,7 +116,7 @@ term heads structural scope t = do
     PromotedNilT -> rigid "'[]"
     PromotedT _ -> rigid (pprint h)
     LitT _ -> rigid (pprint h)
-    _ -> fail ("unsupported type " ++ pprint t)
+    _ -> Left ("unsupported type " ++ pprint t)
   xs <- sequence [term heads (structural && r /= T.Nominal) scope x | (r,x) <- zip (T.rolesOf head') args]
   case (head',xs) of
     (T.Con c,[a]) | structural, Just c == Map.lookup ''[] heads ->
@@ -126,6 +126,15 @@ term heads structural scope t = do
     (T.Con c,[a]) | structural, Just c == Map.lookup ''Maybe heads ->
       pure (T.tensor T.Sum (T.unit T.Product) a)
     _ -> pure (T.App head' xs)
+
+-- Read declaration syntax before any structural or variance projection.
+-- A method's outer class variables are provided by the caller.
+readType :: ClassNames -> Constructors -> Names -> Type -> Either String T.Term
+readType classes heads scope (ForallT bs cs t) =
+  let inner = names (map variable bs) ++ scope
+  in T.Quant T.Universal <$> traverse binder bs
+       <*> traverse (predicate classes heads inner) cs <*> readType classes heads inner t
+readType _ heads scope t = term heads False scope t
 
 -- Some GHC-generated variables in one instance share a base spelling.
 -- Assign one stable distinct name per identity, visiting the head first.
@@ -148,7 +157,8 @@ type Reader = Constructors -> Q ClassDecl
 
 readClass :: ClassNames -> Source -> Q ([Name],Reader)
 readClass classes (cls,pkg,source,n) = do
-  ClassI (ClassD supers _ bs fds ds) _ <- reify n
+  ClassI (ClassD supers clsName bs fds ds) _ <- reify n
+  unless (clsName == n) (fail ("unexpected class identity " ++ show clsName))
   params <- traverse binder bs
   let scope = names (map variable bs)
       signatures = [(m,t) | SigD m t <- ds]
@@ -168,17 +178,15 @@ readClass classes (cls,pkg,source,n) = do
       let inner = names (map variable locals) ++ scope
       case unwind body of
         (ConT p,xs) | Just parent <- lookup p classes ->
-          Super <$> traverse binder locals <*> pure parent <*> traverse (term heads False inner) xs
+          either fail pure $ Super <$> traverse binder locals <*> pure parent <*> traverse (term heads False inner) xs
         _ -> fail ("uncatalogued superclass " ++ pprint s)
     ms <- forM signatures $ \(m,t) -> do
       let (locals,cs,body) = split t
-          inner = names (map variable locals) ++ scope
-      MethodDecl m <$> (T.Quant T.Universal <$> traverse binder locals
-        <*> traverse (predicate classes heads inner) cs <*> term heads False inner body)
+      MethodDecl m <$> either fail pure (readType classes heads scope (ForallT locals cs body))
     is <- forM inst $ \d -> case d of
       InstanceD _ ctx h _ | (ConT c,xs) <- unwind h, c == n -> do
         let bound = names (concatMap variables (h:ctx))
-        InstanceDecl <$> traverse (predicate classes heads bound) ctx <*> pure cls
+        either fail pure $ InstanceDecl <$> traverse (predicate classes heads bound) ctx <*> pure cls
                      <*> traverse (term heads False bound) xs
       _ -> fail ("unsupported instance " ++ pprint d)
     pure (Decl cls n pkg (Text.pack source) params ps deps ms (sort is)))
@@ -186,8 +194,6 @@ readClass classes (cls,pkg,source,n) = do
 readCatalogue :: [Source] -> Q [Dec]
 readCatalogue sources = do
   let classes = [(n,c) | (c,_,_,n) <- sources]
-  unless (map snd classes == [minBound..maxBound] && nub (map fst classes) == map fst classes)
-    (fail "expected one GHC name per catalogue class")
   (roots,readers) <- unzip <$> traverse (readClass classes) sources
   let ns = Set.toAscList (Set.fromList (concat roots))
       readAll cs = traverse ($ Map.fromList (zip ns cs)) readers

@@ -158,6 +158,15 @@ checkControls index resolve expected actual = do
       counit = unitTerm (Operation (Side Dual T.Sum) (Side Dual T.Sum))
       consumer = operationTerm (Operation (Side Dual T.Product) (Side Id T.Product))
       candidate cls t w = Provision cls t (WitnessName (Text.pack w))
+  let decide = operationTerm (Operation (Side Dual T.Sum) (Side Id T.Product))
+  timedQ "choice restatements provide their operations" $
+    forM_ [(choice, [C.Alt,C.Alternative]), (decide, [C.Decide,C.Decidable])] $ \(t,owners) -> do
+      let methods = expected t
+      unless (methods `Set.member` restatements index &&
+              methods == actual t && all (\cls -> cls `elem` providers t) owners &&
+              all (\cls -> Set.member cls (Set.map fst methods)) owners) $
+        fail ("missing choice restatement at " ++ show t)
+
   forM_ [ candidate C.KeyZip pair "Data.Zip.zip"
         , candidate C.Zip choice "Data.Zip.zip"
         , candidate C.Applicative zero "Control.Applicative.pure"

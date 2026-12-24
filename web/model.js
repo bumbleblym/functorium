@@ -158,7 +158,7 @@ export function prerequisites(root, hierarchy = ecosystem) {
   return { slots, edges }
 }
 
-// Compatibility and analogy stay in the inspector. Only explicit extensions
+// Analogies stay in the inspector. Only explicit extensions
 // receive secondary wires. Never collapse a form's links onto its class.
 const extensions = structuralLinks.filter((r) => r.basis === 'extension')
 export function project(page, { hidden, focus, presentation }, hierarchy = ecosystem) {

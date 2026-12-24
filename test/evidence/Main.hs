@@ -8,6 +8,7 @@
 module Main where
 
 import Check (checkProvisions)
+import Prism (checkReading)
 import Timing (report, timed)
 import Derivation (derivations)
 import qualified Control.Applicative
@@ -135,6 +136,7 @@ main = do
   -- With f = (->) Bool and identity inputs, the outputs reveal both positions.
   putStrLn "Evidence checks at compile time (last build)"
   mapM_ (uncurry report) spliceTimes
+  timed "TH reading prism" checkReading
   timed "representable positions (runtime)" (mapM_ checkPosition universe)
   putStrLn ("Checked " ++ show (length provisions) ++ " class witnesses")
   where

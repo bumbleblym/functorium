@@ -579,7 +579,7 @@ In the §5.2 fork the two disjoint reducts become connected through their
 common source. Adding a new root can therefore join existing components.
 The least form in each component serves only as a deterministic local ID.
 
-[`indexSignatures`](src/Functorium/Evidence.hs) projects each component
+[`indexSignatures`](src/evidence/Functorium/SignatureIndex.hs) projects each component
 onto its original method and cell identities.
 
 | Projection | Result |
@@ -587,6 +587,12 @@ onto its original method and cell identities.
 | `methodMatches` | Each cell receives the set of methods in its component, possibly empty. |
 | `cellMerges` | All groups with at least two cells, even without methods. |
 | `restatements` | All groups with at least two methods, even without cells. |
+
+At each closed cell, emit a provision for every method in its component,
+including a lone method. For example, `decide` and `choose` restate the
+same operation, so `Decide` and `Decidable` both provide it. Only the
+separate unit lookup can establish who supplies `lose`. A component
+with methods alone contributes no provisions.
 
 A restatement concerns signatures. It makes no claim that implementations
 agree. Check declared and derived witnesses against the shared graph.

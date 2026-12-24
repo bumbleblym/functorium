@@ -2007,6 +2007,8 @@ def check_disclosures(browser,url):
 def check_providers(browser,url):
     cases = [
         (320,568,'id-product.id-product','Apply','Key.Zip'),
+        (402,874,'id-sum.id-product','Alt','Alternative'),
+        (402,874,'dual-sum.id-product','Decide','Decidable'),
         (402,874,'dual-sum.dual-product','Filterable','Filterable'),
         (402,681,'id-sum.id-sum','Functor','MonadZip'),
         (320,568,'dual-product.id-sum','Contravariant','Contravariant'),
@@ -2022,8 +2024,8 @@ def check_providers(browser,url):
             page.locator('#sheetHandle').press('ArrowUp')
         link=page.locator('#classLink button')
         assert link.get_attribute('data-go')==primary and primary in link.get_attribute('aria-label')
-        if primary!='Apply':
-            assert link.text_content()==primary
+        title=page.locator('#structureName').text_content()
+        assert link.text_content()==('Haskell class' if primary==title else primary)
         operation=page.locator('#study .signature').first
         operation.locator('summary').first.press('Enter')
         links=operation.locator('.providers button')
@@ -2032,10 +2034,10 @@ def check_providers(browser,url):
         canonical = primary in ('Functor','Contravariant')
         assert operation.locator('.providers.canonical button').count()==int(canonical)
         if point in ('id-sum.id-sum','dual-product.dual-product'):
-            assert ids==['Functor','Unzip','MonadZip'],ids
+            assert ids==['Functor','MonadZip','Unzip'],ids
             assert operation.get_by_role('heading',name='Coinciding by law').is_visible()
             assert operation.locator('dt button').evaluate_all('els=>els.map(e=>e.dataset.go)')==ids[1:]
-            assert operation.locator('dd code').all_text_contents()==['unzip, unzipWith','munzip']
+            assert operation.locator('dd code').all_text_contents()==['munzip','unzip, unzipWith']
         else:
             assert not operation.locator('dl.providers').count()
         assert links.evaluate_all("""els=>els.every(e=>{
@@ -2053,6 +2055,7 @@ def check_providers(browser,url):
             link=operation.locator(f'button[data-go="{destination}"]')
         link.press('Enter')
         assert page.locator('#details h1').text_content()==destination
+        assert not page.locator('#details').get_by_text('Compatibility', exact=True).count()
         assert page.locator('.node[aria-pressed=true]').get_attribute('data-node')==destination
         page.close()
     # A new set of providers must not shift the open unit to a different section.
