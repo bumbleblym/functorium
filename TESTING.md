@@ -1,10 +1,49 @@
 # Testing Functorium
 
+## Admission and rejection
+
+Organise tests around **judgments**. Each judgment decides whether a rule
+applies to a particular input and what result it permits.
+
+1. **Name the judgment.** Give each judgment a constructor in a closed type, such as
+   [`Rule`](src/Functorium/Normal.hs) or [`DerivationCheck`](test/evidence/Derivation.hs).
+   Cover the constructors exhaustively so adding one exposes missing examples.
+2. **Cite the basis and state the assumptions.** Link to the equation,
+   declaration or project rule that justifies the judgment. Distinguish
+   assumed properties from premises the implementation can check.
+3. **Admit an example.** Satisfy every premise and specify the exact
+   result independently of the implementation.
+4. **Isolate the rejection.** Change exactly one checked premise, keeping
+   the others fixed. Assert that the named judgment rejects it. Repeat for
+   each independent premise. An unrelated failure cannot stand in for
+   the intended rejection.
+
+Tests exercise the implementation. They provide no formal proof and do
+not establish the stated assumptions.
+
+### Dual pairs
+
+When a judgment is indexed by a two-sided type, dualise **both** examples
+and run all four cases. Within each side, vary one premise. Across sides,
+dualise the input, the premise under test and the expected result together.
+Check each side independently so a shared mistake cannot pass by symmetry.
+
+For example, [the two Yoneda rules](ARCHITECTURE.md#single-step-theory)
+use equations (1) and (2) of [Pistone and Tranchini](REFERENCES.md#the-yoneda-reduction-of-polymorphic-types).
+Assume total, parametric functions and a lawful mapping in the declared
+direction. Keep `a` independent of `x` and change only the declared variance
+of `F` within each row.
+
+| Judgment | Fixed input | Admitted | Rejected |
+| --- | --- | --- | --- |
+| `Yoneda` | `∀x. (a → x) → F x` | Covariant `F` gives `F a` | Contravariant `F` |
+| `DualYoneda` | `∀x. (x → a) → F x` | Contravariant `F` gives `F a` | Covariant `F` |
+
+## Choose the evidence
+
 [Design](DESIGN.md) defines the behaviour to protect. [Architecture](ARCHITECTURE.md)
 identifies the owner. Put each regression in the smallest check that can
 observe the failure, then run the affected integration paths.
-
-## Choose the evidence
 
 | Question | Start with |
 | --- | --- |
@@ -15,9 +54,9 @@ observe the failure, then run the affected integration paths.
 | Do layout, paint, keyboard, touch and motion work across engines? | Add an isolated group or case to [Playwright](test/render.py). |
 | Are the executable, exports and development cache consistent? | Run the [launcher](test/serve.py) and [reload](test/dev.py) checks. |
 
-Test both the positive case and the nearest counterexample. For a graph
-edge, check the declared constraint and a similar conceptual link. For
-label visibility, check a clear target and a genuinely occluded one.
+For a superclass edge, compare a declared constraint with a similar
+conceptual link. For label visibility, cover and uncover the same target
+while holding selection and camera settings fixed.
 Identify the subject independently of the effect being tested. For example,
 use projected depth to find foreground labels before measuring their
 contrast. Reproduce the failure on the previous revision where practical.
@@ -31,16 +70,15 @@ Avoid copying the same list of expected names into every layer.
 
 Start with the [rule and its assumptions](ARCHITECTURE.md#signature-reduction).
 Compare `factorise` results for structural laws so a later step cannot
-rescue an incorrect equality. For a branching rule, give
-[examples](test/Reduction.hs) of both admission and rejection. Compare
-the exact immediate targets for that rule against independently written
-terms. Change one premise in the rejected case. Other rules may still fire.
+rescue an incorrect equality. In the [branching examples](test/Reduction.hs),
+compare the exact immediate targets of the named rule with independently
+written terms. Rejection means that rule has no target. Other rules may
+still fire.
 
 Keep examples exhaustive over `Rule`. Run just those checks in the
 development shell with `ghc -isrc -itest -e 'Reduction.checkSteps' test/Reduction.hs`.
-Use `matches` for end-to-end comparisons. Tests exercise the implementation
-and provide no formal proof of the reduction. State its assumptions as
-premises. Keep executable counterexamples separate from syntactic rejections.
+Use `matches` for end-to-end comparisons. Keep executable counterexamples
+separate from syntactic rejections.
 They demonstrate the consequences of `seq` and an unlawful mapping without
 establishing parametricity or lawfulness for any class of programs.
 
