@@ -5,7 +5,7 @@ import Data.List (sort)
 import Data.Tuple (swap)
 import Functorium.Dual (Dual (..))
 import Functorium.Edges
-import Functorium.Normal (Rule (..), representingTensor, rules)
+import Functorium.Normal (representingTensor)
 import Functorium.Operations
 import Functorium.Term (Tensor (..))
 import qualified Functorium.Term as T
@@ -35,15 +35,10 @@ checkDuality = do
   involution universe [(Lax,Oplax)]
   involution universe [(Covariant,Contravariant)]
   involution universe [(T.Covariant,T.Contravariant),(T.Invariant,T.Invariant),(T.Phantom,T.Phantom)]
-  involution rules ([(LeastFixedPoint,LeastFixedPoint),(SplitSumDomain,SplitSumDomain)] ++
-                    [(r Covariant,r Contravariant) | r <- [Yoneda,EmptyFamily,ExposeRepresentingMaps]])
   equivariant "toVariance" toVariance
   equivariant "toOrientation" toOrientation
   equivariant "toDirection" toDirection
   equivariant "representingTensor" representingTensor
-  equivariant "Yoneda" Yoneda
-  equivariant "EmptyFamily" EmptyFamily
-  equivariant "ExposeRepresentingMaps" ExposeRepresentingMaps
 
   forM_ binaryOperations $ \op -> do
     let operational = flipAxis OperationalChart

@@ -135,10 +135,16 @@ particular instance obeys its laws.
 
 #### Single-step theory
 
-The [rule labels](src/Functorium/Normal.hs) follow the equations in
-[Pistone & Tranchini, extended §2](REFERENCES.md#the-yoneda-reduction-of-polymorphic-types),
-then their specialisations and derived steps. This is the order of
-`rules` and the derived `Ord` instance. It gives no step priority.
+The [rule vocabulary](src/Functorium/Normal/Rule.hs) names each mathematical
+judgment independently of the reduction strategy. `rules` lists the implemented
+judgments in the order of [Pistone & Tranchini, extended §2](REFERENCES.md#the-yoneda-reduction-of-polymorphic-types),
+followed by additional structural laws and derived rules. Neither presentation
+order nor `Ord` gives a step priority.
+
+Structural laws and absorption assume total, extensional equality. Congruence
+under opaque heads requires transport of isomorphisms. The Yoneda family and
+exposure additionally require parametricity and lawful mapping. The recursive
+case uses the initial algebra of the positive family.
 
 In `∀x. (a → x) → B x`, the remainder `B x` includes every input left
 after collecting the representing maps. Following [§2, Notation 2.1](https://arxiv.org/pdf/1907.03481#page=4),
@@ -153,8 +159,6 @@ Only binders of kind `Type` can be eliminated this way.
 | `Yoneda Contravariant` | Remove maps `x → aᵢ` and substitute the product of the targets in contravariant `B x`. | §2, Eq. (2), Fig. 3 |
 | `LeastFixedPoint` | For inputs `Dᵢ x → x`, substitute the initial algebra in a covariant remainder that uses `x`. The carrier is `∀r. (D₁ r → r) → … → r`. | §2, Eq. (3), Fig. 3, [Fig. 13a](https://arxiv.org/pdf/1907.03481#page=21) |
 | `EmptyFamily v` | With no representing maps, the same substitution uses the unit of `representingTensor v`. The empty sum is `Void`, the empty product `()`. | Fig. 3 at zero inputs, Eqs. (1)–(2) with the unit laws of Fig. 4b |
-| `ExposeRepresentingMaps v` | Give each dependent input `f t` a fresh `p`. Replace it by `f p` and a map `p → t` for covariance or `t → p` for contravariance. Consume every fresh map in the same step. | Derived. For covariance apply Eq. (2) backwards to `f p → r`, then (1). Reverse the roles for contravariance. |
-| `SplitSumDomain` | Turn `(a + b) → c` into `(a → c, b → c)`, including sums among several inputs. A `Void` input gives `()`. | Fig. 4b, empty domain and final row |
 
 [Figure 3 and Definition 2.1](https://arxiv.org/pdf/1907.03481#page=5)
 give two generalised Yoneda schemas. Eqs. (1)–(4) are their single-map
@@ -176,7 +180,6 @@ The implementation splits these cases. `Yoneda` and `EmptyFamily`
 handle non-recursive families. `LeastFixedPoint` recognises a subset of
 the recursive covariant case separately.
 
-Exposure skips mere renamings and preserves direct alternatives.
 Two labels may explain one result. For example, `∀x. x → b` reaches
 `b` by `Yoneda Covariant` with source `()` and by `EmptyFamily Contravariant`
 with remainder `x → b`. Keep both explanations in `oneStep`.
@@ -190,27 +193,36 @@ names the law separately from the helpers that implement it.
 
 | Law | Operation and boundary | Basis |
 | --- | --- | --- |
-| Argument exchange | `addInputs` collects arguments into a product, ordered by `productOf`. | Fig. 4a, row 1 |
-| Quantifier exchange | `universal` exchanges adjacent binders with their kinds and selects the least body among equal-kind permutations. | Fig. 4a, row 2 |
-| Vacuous quantification and quantifier movement | `bind` drops unused slots. `addInputs` weakens an input before moving it under a result binder. | Fig. 4a, row 3, §4.1, Lemma 4.1 |
-| Product unit, associativity and commutativity | `combine Product` flattens and sorts factors. `arrow` removes a unit input. | Fig. 4b, rows 1–2 |
-| Currying and universal quantification over products | `addInputs` flattens curried inputs. `quantify` closes each result factor separately. | Fig. 4b, row 3 |
-| Sum unit, product annihilation and empty domain | `combine Sum` removes `Void`. `absorb` collapses a product containing `Void`. `SplitSumDomain` handles `Void → a`. | Fig. 4b, row 4 |
-| Sum associativity and commutativity | `combine Sum` flattens and sorts summands with multiplicity. | Fig. 4b, row 5 |
-| Distributivity and maps out of sums | `cases` distributes products over sums only within a domain. `arrowByCases` splits that domain. `arrow` keeps the factored alternative. | Fig. 4b, row 6 |
-| Fixed-point identities | The syntax has no explicit μ or ν binder to drop or unfold. | Fig. 4c, outside the implemented structural laws |
+| `ArgumentExchange` | Collect arrow inputs in a sorted product. | Fig. 4a, row 1 |
+| `QuantifierExchange` | Exchange adjacent universal binders with their kinds. | Fig. 4a, row 2 |
+| `VacuousQuantification`, `QuantifierMovement` | Drop unused slots. Weaken inputs before moving them under a result binder. | Fig. 4a, row 3, §4.1, Lemma 4.1 |
+| `TensorUnit Product`, `TerminalDomain` | Remove `()` as a product factor or arrow domain. | Fig. 4b, row 1 |
+| `Associativity Product`, `Commutativity Product` | Flatten and sort factors. | Fig. 4b, row 2 |
+| `Currying`, `UniversalProduct` | Flatten curried inputs. Quantify each product factor independently. | Fig. 4b, row 3 |
+| `TensorUnit Sum`, `ProductAnnihilation`, `EmptyDomain` | Drop `Void` summands, collapse products containing `Void` and reduce `Void → a` to `()`. | Fig. 4b, row 4 |
+| `Associativity Sum`, `Commutativity Sum` | Flatten and sort summands with multiplicity. | Fig. 4b, row 5 |
+| `Distributivity`, `SplitSumDomain` | Distribute products over sums within an input. Split a map out of a sum into a product of maps. | Fig. 4b, row 6 |
+| `SplitProductResult`, `TerminalResult` | Split a map into a product into its components. A map to `()` is unique. | [Bruce, Di Cosmo & Longo, Theorem 2.6](REFERENCES.md#provable-isomorphisms-of-types), axioms 4 and 6 |
 
-Two further laws need separate justification.
+#### Derived rules
 
-- **Maps into products.** `arrow` splits product results and sends a terminal
-  result to the terminal object. See [Bruce, Di Cosmo & Longo, Theorem 2.6](REFERENCES.md#provable-isomorphisms-of-types),
-  axioms 4 and 6.
-- **Absorption.** Given `u → Void`, a map from `(u,v)` is uniquely determined.
-  Thus `absorb` can remove that factor or a duplicate `u → Void` in a product.
-  This follows from Fig. 4b by currying and uniqueness of maps out of the
-  initial object. Compare the inputs in a common scope.
+- **`Absorption`** follows from Fig. 4b, rows 3–4. Given `u → Void`, a map
+  from `(u,v)` is uniquely determined. Compare the inputs in a common scope
+  before removing that factor or a duplicate `u → Void` in a product.
+- **`ExposeRepresentingMaps v`** gives each dependent input `f t` a fresh
+  `p`. For covariance use Eq. (2) backwards to replace the input by `f p`
+  and `p → t`, then contract with Eq. (1). For contravariance exchange the
+  equations and use `t → p`. Consume all fresh maps in the same step,
+  skipping mere renamings and retaining direct alternatives.
 
 #### Search and matching
+
+`factorise` applies deterministic structural laws and absorption.
+`domainCases` performs distributivity only when splitting an input.
+Only alternative steps get labels in `oneStep` — Yoneda contractions,
+`Structural EmptyDomain`, `Structural SplitSumDomain` and
+`Derived (ExposeRepresentingMaps v)`. Rebuilding a surrounding term can
+apply several deterministic laws without changing the step's label.
 
 [Reduction order matters](REFERENCES.md#the-yoneda-reduction-of-polymorphic-types).
 A case split can change the representing object. Eliminating one binder can
@@ -342,9 +354,12 @@ Maps that preserve the action satisfy `f (dual x) = dual (f x)`.
 The [two mapping directions](src/Functorium/Variance.hs) exchange under
 arrow reversal. Their embedding into [term variance](src/Functorium/Term.hs)
 preserves this exchange. Invariant and phantom are fixed because they
-offer neither action or both. Only a direction can index a paired rule.
-On rule labels, `dual` acts only on this index. It leaves `LeastFixedPoint`
-and `SplitSumDomain` unchanged and makes no claim about inverse reductions.
+offer neither action or both.
+
+Dualise the coordinate of a paired judgment, as in `Yoneda (dual v)` or
+`TensorUnit (dual t)`. There is no `Dual Rule` instance. The absence of a
+counterpart does not establish self-duality. A pair of laws also implies
+nothing about reversing a reduction.
 
 ## Operations and identity
 

@@ -7,7 +7,8 @@ module Functorium.Normal
   ( Nat (..), Fin (..), index
   , Normal (..), Power (..), Atom (..), Closed
   , rename, weaken, strengthenAt, substitute
-  , Rule (..), rules, representingTensor, factorise, oneStep
+  , module Functorium.Normal.Rule
+  , representingTensor, factorise, domainCases, oneStep
   , normalise, matches, reductions
   ) where
 
@@ -17,43 +18,12 @@ import Data.List (delete, nub, partition)
 import Data.Maybe (isJust, isNothing, maybeToList)
 import Data.Set (Set)
 import qualified Data.Set as Set
-import Functorium.Dual (Dual (..))
+import Functorium.Dual (dual)
+import Functorium.Normal.Rule
 import Functorium.Normal.Scope
 import Functorium.Normal.Structure
 import Functorium.Term
 import qualified Functorium.Variance as V
-
--- | The rule at the changed occurrence. Follow the equations in Pistone &
--- Tranchini, /The Yoneda Reduction of Polymorphic Types/ (extended version,
--- <https://arxiv.org/pdf/1907.03481#page=5 §2>). Eq. (4) has no implementation.
--- Derived cases follow the equations. This order is for presentation.
--- 'oneStep' keeps all applicable steps.
-data Rule
-  = Yoneda V.Variance
-    -- ^ Eqs. (1) and (2), Fig. 3. Combine a nonempty family of representing maps.
-  | LeastFixedPoint
-    -- ^ Eq. (3) and Fig. 13a. Use a Church-encoded polynomial initial algebra.
-  | EmptyFamily V.Variance
-    -- ^ Fig. 3 with no representing maps. Use the unit of the representing tensor.
-  | ExposeRepresentingMaps V.Variance
-    -- ^ Derived from Eqs. (1) and (2). Use the opposite equation
-    -- backwards and contract the fresh maps in the same step.
-  | SplitSumDomain
-    -- ^ Fig. 4b. Split a sum in the arrow domain, including the empty sum.
-  deriving (Eq, Ord, Show)
-
--- Reverse just the variance index. Unindexed labels have no such choice.
-instance Dual Rule where
-  dual (Yoneda v) = Yoneda (dual v)
-  dual LeastFixedPoint = LeastFixedPoint
-  dual (EmptyFamily v) = EmptyFamily (dual v)
-  dual (ExposeRepresentingMaps v) = ExposeRepresentingMaps (dual v)
-  dual SplitSumDomain = SplitSumDomain
-
-rules :: [Rule]
-rules = both Yoneda ++ [LeastFixedPoint] ++ both EmptyFamily
-     ++ both ExposeRepresentingMaps ++ [SplitSumDomain]
-  where both r = map r [minBound .. maxBound]
 
 type Step a = (Rule, a)
 
@@ -174,14 +144,15 @@ contract env i (Normal [p@(Power (Normal inputs) output)]) =
           rest = Power (Normal other) output
           direct = if null args then EmptyFamily v else Yoneda v
       in [(direct,t) | t <- maybeToList (eliminate env i v args (Normal [rest]))] ++
-         [(ExposeRepresentingMaps v,t) | t <- maybeToList (exposeRepresentingMaps env i v args rest)]
+         [(Derived (ExposeRepresentingMaps v),t) | t <- maybeToList (exposeRepresentingMaps env i v args rest)]
 contract _ _ _ = []
 
 -- Fig. 4b. Keep this alternative alongside contraction of the factored input.
 splitSumDomain :: Power n -> [Step (Normal n)]
 splitSumDomain (Power u@(Normal xs) a) =
-  [(SplitSumDomain,arrowByCases u (atom a)) | any isSum xs]
+  [(Structural law,arrowByCases u (atom a)) | any isSum xs]
   where
+    law = if u == combine Sum [] then EmptyDomain else SplitSumDomain
     isSum (Power (Normal []) (ASum _)) = True
     isSum _ = False
 

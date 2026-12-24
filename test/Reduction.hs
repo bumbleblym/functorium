@@ -1,13 +1,14 @@
 {-# LANGUAGE DataKinds #-}
 {-# OPTIONS_GHC -Werror=incomplete-patterns #-}
 
--- Test the labelled relation itself. A different path to the expected
--- normal form must not count as evidence that a rule fired.
+-- Test each judgment where it acts. Later reductions cannot rescue
+-- an incorrect factorisation, distribution or labelled step.
 module Reduction (checkSteps) where
 
 import Control.Exception (ErrorCall, evaluate, try)
-import Control.Monad (forM_, unless)
+import Control.Monad (forM_, unless, when)
 import Data.Either (isLeft)
+import Data.List (sort)
 import Data.List.NonEmpty (NonEmpty (..))
 import qualified Data.Set as Set
 import Functorium.Dual (dual)
@@ -16,7 +17,10 @@ import Functorium.Term
 import qualified Functorium.Variance as V
 
 -- Each constructor must provide both kinds of example.
-data Examples = Examples (NonEmpty (Term,Term)) (NonEmpty Term)
+data Examples
+  = Canonical (Term,Term) (Term,Term)
+  | Cases (Term,[Term]) Term
+  | Branch (NonEmpty (Term,Term)) (NonEmpty Term)
 
 var :: Char -> Term
 var n = App (Var (singletonName n)) []
@@ -34,13 +38,13 @@ examples rule = case rule of
     let here = mapped v
         source = represented v a
         many t = allX (fun (hom v a) (fun (hom v t) fx))
-    in Examples
+    in Branch
       ((here source, here (f a)) :|
         [(here (many t), here (f (joinAt v a t))) | t <- [a,b]])
       (mapped (dual v) source :| [invariant source, source,
         here (mixed v), here (represented v (hom (dual v) a))])
   -- Eq. (3) and Fig. 13a. The field restriction belongs to this recogniser.
-  LeastFixedPoint -> Examples
+  LeastFixedPoint -> Branch
     ((co (algebraInput x), co (f (churchEncoding x))) :|
       [(co (algebraInput (pair a x)), co (f (churchEncoding (pair a x))))])
     (contra (algebraInput x) :|
@@ -51,22 +55,75 @@ examples rule = case rule of
     let here = mapped v
         source = allX fx
         target = f (unit (tensorAt v))
-    in Examples
+    in Branch
       ((here source, here target) :| [bare v, (at Phantom source, at Phantom target)])
       (mapped (dual v) source :| [invariant source, source, here (represented v a)])
+  -- Fig. 4a. Exchange only inputs or adjacent universal binders.
+  Structural ArgumentExchange ->
+    let permute u w = (fun a (fun b c), fun u (fun a w))
+    in Canonical (permute b c) (permute c b)
+  Structural QuantifierExchange ->
+    let exchange between = (allX (between (bind "a" (fun x a))),
+                            bind "a" (between (allX (fun x a))))
+    in Canonical (exchange id) (exchange f)
+  Structural VacuousQuantification ->
+    let dropX t = (allX t, t)
+    in Canonical (dropX (f a)) (dropX fx)
+  Structural QuantifierMovement ->
+    let move t = (fun t (allX x), allX (fun t x))
+    in Canonical (move a) (move x)
+  -- Fig. 4b, rows 1–2 and 4–5. Check both tensors with multiplicity.
+  Structural (TensorUnit t) ->
+    let withUnit u = (tensor t a (unit u), a)
+    in Canonical (withUnit t) (withUnit (dual t))
+  Structural TerminalDomain ->
+    let remove t = (fun (unit t) a, a)
+    in Canonical (remove Product) (remove Sum)
+  Structural (Associativity t) ->
+    let group u = (tensor t a (tensor u b c), tensor u (tensor t a b) c)
+    in Canonical (group t) (group (dual t))
+  Structural (Commutativity t) ->
+    let swap u = (tensor t a b, tensor t b u)
+    in Canonical (swap a) (swap b)
+  -- Fig. 4b, row 3. Both laws require a product.
+  Structural Currying ->
+    let curryInputs op = (fun (op a b) c, fun a (fun b c))
+    in Canonical (curryInputs pair) (curryInputs fun)
+  Structural UniversalProduct ->
+    let distribute op = (allX (op fx (g x)), op (allX fx) (allX (g x)))
+    in Canonical (distribute pair) (distribute choice)
+  -- Fig. 4b, row 4. Distinguish a zero factor from an empty domain.
+  Structural ProductAnnihilation ->
+    let annihilate op = (op a zero, zero)
+    in Canonical (annihilate pair) (annihilate choice)
+  Structural EmptyDomain -> Branch
+    ((fun zero a, one) :| [(fun (pair b zero) a, one)])
+    (fun one a :| [fun (choice a b) c, fun (f zero) a])
+  -- Fig. 4b, row 6. Inspect the distributed domain before splitting arrows.
+  Structural Distributivity ->
+    Cases (pair a (choice b c), [pair a b,pair a c]) (pair a (pair b c))
+  Structural SplitSumDomain -> Branch
+    ((fun (choice a b) c, pair (fun a c) (fun b c)) :|
+      [(fun (pair a (choice b c)) x, pair (fun (pair a b) x) (fun (pair a c) x))])
+    (fun (pair a b) c :| [fun a (choice b c), fun (f (choice a b)) c, fun zero a])
+  -- Bruce, Di Cosmo & Longo, Theorem 2.6, axioms 4 and 6.
+  Structural SplitProductResult ->
+    let split op = (fun a (op b c), pair (fun a b) (fun a c))
+    in Canonical (split pair) (split choice)
+  Structural TerminalResult ->
+    let terminal t = (fun a (unit t), one)
+    in Canonical (terminal Product) (terminal Sum)
+  -- Derived from Fig. 4b, rows 3–4. The extra map needs the entire input.
+  Derived Absorption ->
+    let absorb t = (pair (fun a zero) (fun (pair t b) c), fun a zero)
+    in Canonical (absorb a) (absorb x)
   -- Derived by using Eqs. (1) and (2) in opposite directions.
-  ExposeRepresentingMaps v ->
+  Derived (ExposeRepresentingMaps v) ->
     let here = mapped v
-    in Examples
+    in Branch
       ((here shared, here (separate (joinAt v))) :|
         [(here (mixed v), here (allX (fun fx (f (joinAt v a x)))))])
       (mapped (dual v) shared :| [invariant shared, here renameOnly, here (blocked (g x))])
-  -- Fig. 4b, including the empty sum and distribution in an input.
-  SplitSumDomain -> Examples
-    ((fun (choice a b) c, pair (fun a c) (fun b c)) :|
-      [(fun zero a, one), (fun (pair a (choice b c)) x,
-        pair (fun (pair a b) x) (fun (pair a c) x))])
-    (fun a (choice b c) :| [fun (pair a b) c, fun (f (choice a b)) c])
   where
     a = var 'a'
     b = var 'b'
@@ -104,15 +161,27 @@ examples rule = case rule of
     churchEncoding t = allX (fun (fun t x) x)
 
 checkRule :: Rule -> IO ()
-checkRule rule = do
-  let Examples admitted rejected = examples rule
-      expect source wanted = do
-        let actual = Set.map snd (Set.filter ((== rule) . fst) (oneStep (factorise source)))
-        unless (actual == wanted) $
-          fail (show rule ++ " on " ++ show (renderTerm source) ++
-                " expected " ++ show wanted ++ " but got " ++ show actual)
-  forM_ admitted $ \(source,target) -> expect source (Set.singleton (factorise target))
-  forM_ rejected $ \source -> expect source Set.empty
+checkRule rule = case examples rule of
+  Canonical yes no -> do
+    let same (a,b) = factorise a == factorise b
+    checkPair same yes no
+  Cases (t,expected) unchanged -> do
+    unless (sort (domainCases (factorise t)) == sort (map factorise expected)) $
+      fail (show rule ++ " failed to distribute " ++ show t)
+    unless (domainCases (factorise unchanged) == [factorise unchanged]) $
+      fail (show rule ++ " distributed " ++ show unchanged)
+  Branch admitted rejected -> do
+    let expect source wanted = do
+          let actual = Set.map snd (Set.filter ((== rule) . fst) (oneStep (factorise source)))
+          unless (actual == wanted) $
+            fail (show rule ++ " on " ++ show (renderTerm source) ++
+                  " expected " ++ show wanted ++ " but got " ++ show actual)
+    forM_ admitted $ \(source,target) -> expect source (Set.singleton (factorise target))
+    forM_ rejected $ \source -> expect source Set.empty
+  where
+    checkPair judge yes no = do
+      unless (judge yes) (fail (show rule ++ " rejected " ++ show yes))
+      when (judge no) (fail (show rule ++ " admitted " ++ show no))
 
 checkAlternatives :: IO ()
 checkAlternatives = do
@@ -126,7 +195,7 @@ checkAlternatives = do
       split = q (fun (fun (pair a a) x) (fun (fun (pair a b) x) x))
   -- The first step may be inside the argument or at the outer binder.
   unless (oneStep (factorise source) == Set.fromList
-           [(Yoneda V.Covariant,factorise factored), (SplitSumDomain,factorise split)]) $
+           [(Yoneda V.Covariant,factorise factored), (Structural SplitSumDomain,factorise split)]) $
     fail "A case split must not suppress the competing Yoneda contraction"
   -- The same target can have two different justifications.
   let constant = q (fun x b)
@@ -188,8 +257,11 @@ checkScopes = do
           substitute (FS FZ) (ref FZ) (weaken small) == Just small) $
     fail "A replacement from the outer scope must cross a binder without capture"
   forM_ rules $ \rule -> do
-    let Examples inputs _ = examples rule
-    forM_ inputs $ \(t,_) -> forM_ (reductions t) $ \(n,_) ->
+    let inputs = case examples rule of
+          Canonical (t,_) _ -> t :| []
+          Cases (t,_) _ -> t :| []
+          Branch admitted _ -> fmap fst admitted
+    forM_ inputs $ \t -> forM_ (reductions t) $ \(n,_) ->
       unless (rename id n == n && strengthenAt FZ (weaken n) == Just n) $
         fail ("Reindexing changed a reachable form of " ++ show (renderTerm t))
 

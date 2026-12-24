@@ -45,6 +45,7 @@ library
   other-modules:
     Functorium.Functors
     Functorium.Identifiers
+    Functorium.Normal.Rule
     Functorium.Normal.Scope
     Functorium.Normal.Structure
   build-depends:

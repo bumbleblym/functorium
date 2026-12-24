@@ -7,7 +7,7 @@
 -- Axiom numbers refer to Bruce, Di Cosmo & Longo, Theorem 2.6.
 module Functorium.Normal.Structure
   ( Normal (..), Power (..), Atom (..), Closed, factorise
-  , one, atom, local, quantify, arrow, productOf, combine, arrowByCases
+  , one, atom, local, quantify, arrow, productOf, combine, domainCases, arrowByCases
   , rename, weaken, strengthenAt, substitute
   ) where
 
@@ -125,7 +125,11 @@ combine :: Tensor -> [Normal n] -> Normal n
 combine Product = products
 combine Sum = sumOf . concatMap summands
 
--- Fig. 4b. Distribute products over sums only while splitting a domain.
+-- | Fig. 4b, row 6. Distribute an arrow input into its alternatives.
+-- Keep multiplicities. The empty sum gives no alternatives.
+domainCases :: Normal n -> [Normal n]
+domainCases = map productOf . cases
+
 cases :: Normal n -> [[Power n]]
 cases (Normal ps) = concat <$> traverse split ps
   where
@@ -135,7 +139,7 @@ cases (Normal ps) = concat <$> traverse split ps
 -- Fig. 4b. A map out of a sum gives a product of maps. Void gives ().
 arrowByCases :: Normal n -> Normal n -> Normal n
 arrowByCases (Normal []) y = y
-arrowByCases x (Normal ys) = products [addInputs (Normal xs) y | y <- ys, xs <- cases x]
+arrowByCases x (Normal ys) = products [addInputs u y | y <- ys, u <- domainCases x]
 
 -- De Bruijn §6 (substitution). The finite slots and the restriction on
 -- applied heads are specific to this representation.

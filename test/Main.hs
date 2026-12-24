@@ -500,19 +500,10 @@ checkStructuralLaws = do
   -- Fig. 4a–b and axiom 3.
   triples "currying and argument permutation" $ \x y z ->
     same (fun (pair x y) z) (fun y (fun x z))
-  check "currying flattens arguments, never the input of a function argument" $
-    same (fun (pair a b) a) (fun a (fun b a)) &&
-    not (same (fun (fun a b) a) (fun a (fun b a)))
   -- Axiom 4 splits product results.
   triples "product results split even when one component is Void" $ \x y z ->
     same (fun x (pair y z)) (pair (fun x y) (fun x z))
-  check "only product results split into a product of arrows" $
-    same (fun a (pair a b)) (pair (fun a a) (fun a b)) &&
-    not (same (fun a (choice a b)) (pair (fun a a) (fun a b)))
   -- Absorption follows from uniqueness of maps from the initial object.
-  check "a function into Void only determines factors with the required input" $
-    same (pair (fun a zero) (fun (pair a b) b)) (fun a zero) &&
-    not (same (pair (fun a zero) (fun b a)) (fun a zero))
   check "repeated functions into Void collapse only in a product" $
     same (pair (fun a zero) (fun a zero)) (fun a zero) &&
     not (same (pair (fun a b) (fun a b)) (fun a b)) &&

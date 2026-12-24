@@ -6,7 +6,7 @@ Organise tests around **judgments**. Each judgment decides whether a rule
 applies to a particular input and what result it permits.
 
 1. **Name the judgment.** Give each judgment a constructor in a closed type, such as
-   [`Rule`](src/Functorium/Normal.hs) or [`DerivationCheck`](test/evidence/Derivation.hs).
+   [`Rule`](src/Functorium/Normal/Rule.hs) or [`DerivationCheck`](test/evidence/Derivation.hs).
    Cover the constructors exhaustively so adding one exposes missing examples.
 2. **Cite the basis and state the assumptions.** Link to the equation,
    declaration or project rule that justifies the judgment. Distinguish
@@ -33,6 +33,8 @@ When a judgment is indexed by a two-sided type, dualise **both** examples
 and run all four cases. Within each side, vary one premise. Across sides,
 dualise the input, the premise under test and the expected result together.
 Check each side independently so a shared mistake cannot pass by symmetry.
+Apply `dual` to the index. Never assign a fixed point to an unpaired rule
+just to make the collection of judgments an involution.
 
 For example, [both directions of Yoneda](ARCHITECTURE.md#single-step-theory)
 use equations (1) and (2) of [Pistone and Tranchini](REFERENCES.md#the-yoneda-reduction-of-polymorphic-types).
@@ -75,23 +77,24 @@ Avoid copying the same list of expected names into every layer.
 ## Test a reduction
 
 Start with the [rule and its assumptions](ARCHITECTURE.md#signature-reduction).
-Compare `factorise` results for structural laws so a later step cannot
-rescue an incorrect equality. In the [branching examples](test/Reduction.hs),
-compare the exact immediate targets of the named rule with independently
-written terms. Rejection means that rule has no target. Other rules may
-still fire.
+Check each [example](test/Reduction.hs) at the point where its result is
+observable. A subsequent reduction can hide a mistake.
 
-Use the same names and presentation order in `Rule`, `rules`, the
-[examples](test/Reduction.hs) and the [rule table](ARCHITECTURE.md#single-step-theory).
-Cite the equation or figure at each case. For a derived step, name the
-equations used and their directions. Identify any narrower implementation
-restriction separately. For [structural laws](ARCHITECTURE.md#structural-theory),
-use the order of Fig. 4, citing other sources for laws absent there.
+| Judgment | Admission | Rejection |
+| --- | --- | --- |
+| Canonicalisation | Both sides have equal `factorise` results. | The changed pair remains distinct. |
+| Domain distribution | `domainCases` returns the expected alternatives, preserving multiplicity. | An input with no sum remains a single unchanged case. |
+| Branching | `oneStep` returns the exact immediate targets for that label. | The label has no target, even when another rule fires. |
 
-Pattern match exhaustively on `Rule` and run every label in `rules`.
-For `Yoneda`, `EmptyFamily` and `ExposeRepresentingMaps`, share the example
-between directions and state both expected tensors independently of
-`representingTensor`. Run just those checks in the
+Keep the [vocabulary](src/Functorium/Normal/Rule.hs) and
+[theory](ARCHITECTURE.md#single-step-theory) in source order. Cite the
+equation or figure for each judgment. For a derived step, identify the
+equations and their directions. State any narrower implementation restriction.
+
+Pattern match exhaustively on `Rule`, including `StructuralLaw` and
+`DerivedRule`, and run every entry in `rules`. Share the tensor examples
+across product and sum. For variance-indexed rules, specify both expected
+tensors independently of `representingTensor`. Run just those checks in the
 development shell with `ghc -isrc -itest -e 'Reduction.checkSteps' test/Reduction.hs`.
 Use `matches` for end-to-end comparisons. Keep executable counterexamples
 separate from syntactic rejections.
