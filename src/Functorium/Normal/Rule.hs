@@ -11,12 +11,12 @@ module Functorium.Normal.Rule
   ( Rule (..), rules ) where
 
 import Functorium.Term (FixedPoint, Tensor (..))
-import qualified Functorium.Variance as V
+import Functorium.Variance (Polarity)
 
 -- | Only the index of a paired judgment has a dual. A rule need not
 -- have a counterpart, and a reduction need not run in reverse.
 data Rule
-  = Yoneda V.Variance
+  = Yoneda Polarity
     -- ^ CSL Defs. 9–10, 14 and Fig. 5. Includes constant, empty and
     -- recursive families in both polarities (extended Fig. 3).
   | ArgumentExchange       -- ^ Fig. 4a, row 1.
@@ -40,7 +40,7 @@ data Rule
     -- ^ (u → Void) × ((u × v) → a) ≅ u → Void.
     -- Curry extra inputs, reverse 'SplitProductResult' and apply
     -- 'ProductAnnihilation'. See axioms 3–4 and Fig. 4b, row 4.
-  | ExposeRepresentingMaps V.Variance
+  | ExposeRepresentingMaps Polarity
     -- ^ Reverse Eq. (2) then use Fig. 3's upper schema for covariance.
     -- Reverse Eq. (1) then use the lower schema for contravariance.
   deriving (Eq, Ord, Show)

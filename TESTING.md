@@ -44,8 +44,8 @@ of `F` within each row.
 
 | Judgment | Fixed input | Admitted | Rejected |
 | --- | --- | --- | --- |
-| `Yoneda Covariant` | `∀x. (a → x) → F x` | Covariant `F` gives `F a` | Contravariant `F` |
-| `Yoneda Contravariant` | `∀x. (x → a) → F x` | Contravariant `F` gives `F a` | Covariant `F` |
+| `Yoneda Positive` | `∀x. (a → x) → F x` | Covariant `F` gives `F a` | Contravariant `F` |
+| `Yoneda Negative` | `∀x. (x → a) → F x` | Contravariant `F` gives `F a` | Covariant `F` |
 
 ## Choose the evidence
 
@@ -105,7 +105,7 @@ real method through the evidence index.
 
 Pattern match exhaustively on `Rule` and run every entry in `rules`.
 Share the tensor examples across product and sum.
-For variance-indexed rules, specify both expected
+For polarity-indexed rules, specify both expected
 tensors independently of `representingTensor`. Run just those checks in the
 development shell with `ghc -isrc -itest -e 'Reduction.checkSteps' test/Reduction.hs`.
 Use `matches` for end-to-end comparisons. Keep executable counterexamples

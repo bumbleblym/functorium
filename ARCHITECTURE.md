@@ -75,10 +75,18 @@ Each argument consumes one kind arrow. Partial applications can serve as
 constructors. Quantified bodies, fixed-point bodies and complete signatures
 must have kind `Type`. A fixed point binds one variable of kind `Type`.
 
-Each kind arrow records its argument's variance. `subsumes available required`
-compares mapping capabilities. Phantom supports both directions. Either
-direction suffices for invariant mapping when given both maps. Subkinding
-requires at least the promised capabilities and result, and reverses the
+[Polarity](src/Functorium/Variance.hs) chooses one direction, `Positive` or
+`Negative`, for an operation or reduction. Each kind arrow records a
+`Variance` (`VarianceF Bool`). `index` asks whether a direction is available
+and `tabulate` builds both entries from one function. The four patterns
+`Invariant`, `Covariant`, `Contravariant` and `Phantom` offer neither
+one-way action, the positive action, the negative action or both.
+`toVariance` selects exactly one action. Keep the variance name in the
+catalogue so internal direction names stay independent of the chart.
+
+`subsumes available required` checks inclusion of the required actions.
+Either direction suffices for invariant mapping when given both maps.
+Subkinding requires the promised actions and result. It reverses the
 comparison for inputs so the constructor accepts every required argument.
 
 ### Signature reduction
@@ -209,8 +217,8 @@ combine the family and substitute the resulting carrier in `B`.
 
 | Rule and required action of `B` | Inputs | Family `A(x)` | Constant carrier | Recursive carrier |
 | --- | --- | --- | --- | --- |
-| `Yoneda Covariant` | `∀zᵢ. Dᵢ(x,zᵢ) → x` | `Σᵢ ∃zᵢ. Dᵢ(x,zᵢ)` | `A`, Eq. (1) | `μx. A(x)`, Eq. (3) |
-| `Yoneda Contravariant` | `∀zᵢ. x → Dᵢ(x,zᵢ)` | `Πᵢ ∀zᵢ. Dᵢ(x,zᵢ)` | `A`, Eq. (2) | `νx. A(x)`, Eq. (4) |
+| `Yoneda Positive` | `∀zᵢ. Dᵢ(x,zᵢ) → x` | `Σᵢ ∃zᵢ. Dᵢ(x,zᵢ)` | `A`, Eq. (1) | `μx. A(x)`, Eq. (3) |
+| `Yoneda Negative` | `∀zᵢ. x → Dᵢ(x,zᵢ)` | `Πᵢ ∀zᵢ. Dᵢ(x,zᵢ)` | `A`, Eq. (2) | `νx. A(x)`, Eq. (4) |
 
 Eqs. (1)–(4) are the single-map instances without local quantifiers.
 An empty sum gives `Void` and an empty product gives `()`. For example,
@@ -429,10 +437,10 @@ A link to a former Monoidal forms entry opens its class slot directly.
 Choose the coordinate before dualising a value with several axes.
 Maps that preserve the action satisfy `f (dual x) = dual (f x)`.
 
-The [two mapping directions](src/Functorium/Variance.hs) exchange under
-arrow reversal. Their embedding into [term variance](src/Functorium/Term.hs)
-preserves this exchange. Invariant and phantom are fixed because they
-offer neither action or both. Quantifiers exchange universal with
+Arrow reversal exchanges the polarities and swaps the entries of
+`VarianceF`. Both `index` and `toVariance` respect that exchange.
+Invariant and phantom are fixed. Reversing both sides of `subsumes`
+preserves its answer. Quantifiers exchange universal with
 existential. Fixed points exchange least with greatest.
 
 Dualise the coordinate of a paired judgment, as in `Yoneda (dual v)` or

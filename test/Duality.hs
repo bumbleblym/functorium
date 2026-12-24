@@ -9,6 +9,7 @@ import Functorium.Normal (representingTensor, representingQuantifier, representi
 import Functorium.Operations
 import Functorium.Term (Tensor (..))
 import qualified Functorium.Term as T
+import qualified Functorium.Variance as V
 
 -- Check the intended orbits too. The identity satisfies involution.
 involution :: (Dual a, Ord a, Show a) => [a] -> [(a,a)] -> IO ()
@@ -35,8 +36,17 @@ checkDuality = do
   involution universe [(T.Least,T.Greatest)]
   involution universe [(Id,Dual)]
   involution universe [(Lax,Oplax)]
-  involution universe [(Covariant,Contravariant)]
+  involution universe [(Positive,Negative)]
   involution universe [(T.Covariant,T.Contravariant),(T.Invariant,T.Invariant),(T.Phantom,T.Phantom)]
+  forM_ universe $ \v -> do
+    unless (V.tabulate (V.index v) == (v :: T.Variance)) $
+      fail ("variance tabulation lost a direction at " ++ show v)
+    forM_ universe $ \p ->
+      unless (V.index (dual v) p == V.index v (dual p)) $
+        fail ("variance dual changed a capability at " ++ show (v,p))
+    forM_ universe $ \w ->
+      unless (V.subsumes v w == V.subsumes (dual v) (dual w)) $
+        fail ("subsumes changed under dual at " ++ show (v,w))
   equivariant "toVariance" toVariance
   equivariant "toOrientation" toOrientation
   equivariant "toDirection" toDirection

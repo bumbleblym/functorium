@@ -151,80 +151,80 @@ instance ToJSON Study where
 
 binary :: Operational -> (Text,Text,Text)
 binary (Operational x v z w) = case (w,z,v,x) of
-  (Product,Lax,Covariant,Product) ->
+  (Product,Lax,Positive,Product) ->
     ("Combine two contexts and retain both values.",
      "Requires a pairing. Reader evaluates both functions at the same environment. Lists take the Cartesian product in left-to-right order.",
      "Functoriality alone specifies no choice between Cartesian and pointwise list pairing. Both can be associative.")
-  (Product,Lax,Covariant,Sum) ->
+  (Product,Lax,Positive,Sum) ->
     ("Combine two alternatives while tagging the source of each result.",
      "Map Left and Right before choosing with (<!>), (<|>) or mplus. Maybe keeps the first success. Lists can concatenate the tagged results.",
      "Choosing the first tagged input is associative, yet has no left unit on a nontrivial constant functor.")
-  (Product,Lax,Contravariant,Product) ->
+  (Product,Lax,Negative,Product) ->
     ("Run two consumers on the parts of a pair.",
      "For Predicate, test each component and combine with (&&). More generally Op r needs a chosen associative result combiner.",
      "Boolean disjunction gives a different associative pairing. Subtraction for integer results fails associativity at 1, 2, 3.")
-  (Product,Lax,Contravariant,Sum) ->
+  (Product,Lax,Negative,Sum) ->
     ("Route an input to the consumer for its tag.",
      "For Op r, combine p and q with either p q. Predicate is the Boolean example. This uses the function representation of Op.",
      "A constant functor can always keep the first consumer value, but that choice fails the left unit for distinct constants.")
-  (Product,Oplax,Covariant,Product) ->
+  (Product,Oplax,Positive,Product) ->
     ("Read the two projections of a paired context.",
      "Map fst and snd separately. For a natural split, the two counit laws force these projections.",
      "Maybe loses independent failure information when re-paired. The counit laws do not make pairing invertible.")
-  (Product,Oplax,Covariant,Sum) ->
+  (Product,Oplax,Positive,Sum) ->
     ("Separate a tagged context into two contexts.",
      "Use Filterable’s mapMaybe twice, keeping Left values on one side and Right values on the other. Lists preserve order within each branch. Maybe returns Nothing on the missing side.",
      "For Identity with a = () and b = Void, Left () supplies input but the second output needs a Void. Total covariance alone cannot supply it.")
-  (Product,Oplax,Contravariant,Product) ->
+  (Product,Oplax,Negative,Product) ->
     ("Extract individual consumers from a consumer of pairs.",
      "Const m can duplicate its stored value. This uses constancy. For general consumers, supplying a missing partner needs further data and naturality checks.",
      "For Op Void, a = () and b = Void, the input exists by absurd . snd. A total first output () → Void cannot exist.")
-  (Product,Oplax,Contravariant,Sum) ->
+  (Product,Oplax,Negative,Sum) ->
     ("Restrict a consumer to each injection.",
      "Precompose with Left and Right. For Predicate these are the two tests recovered from a tagged test.",
      "On Const Bool, always returning (False,False) is natural and coassociative, yet loses True under either counit.")
-  (Sum,Lax,Covariant,Sum) ->
+  (Sum,Lax,Positive,Sum) ->
     ("Preserve a known tag inside the context.",
      "Map Left or Right according to the tag. For a natural operation, the two unit laws force these injections.",
      "For Maybe, Left Nothing and Right Nothing both map to Nothing. The original tag can be lost.")
-  (Sum,Lax,Contravariant,Product) ->
+  (Sum,Lax,Negative,Product) ->
     ("Use a single consumer on the indicated component.",
      "Precompose the left consumer with fst or the right consumer with snd. Predicate ignores the unused field.",
      "Two constantly true predicates on opposite sides give the same result. The source tag need not be recoverable.")
-  (Sum,Lax,Covariant,Product) ->
+  (Sum,Lax,Positive,Product) ->
     ("Build a paired context given only one side.",
      "Const m can forget the tag with either id id. The input already contains the entire constant.",
      "Identity, with a = () and b = Void, admits Left () as input but no total output pair.")
-  (Sum,Lax,Contravariant,Sum) ->
+  (Sum,Lax,Negative,Sum) ->
     ("Build a consumer of either input from one consumer.",
      "Const m can discard the tag. An ordinary predicate would need a policy for the other branch.",
      "For Op Void, a = Void and b = (), Left id is available. A consumer of Right () returning Void cannot be total.")
-  (Sum,Oplax,Covariant,Sum) ->
+  (Sum,Oplax,Positive,Sum) ->
     ("Choose one tagged output from a context of alternatives.",
      "Identity exposes the tag directly. NonEmpty lists can keep the first tag and retain only values of that tag, a candidate requiring its own law checks.",
      "Maybe permits Nothing at Void. Its proposed counit would have to produce a total Void from Nothing.")
-  (Sum,Oplax,Covariant,Product) ->
+  (Sum,Oplax,Positive,Product) ->
     ("Choose one projected side of a paired context.",
      "Always choose Left after mapping fst. This is a natural, coassociative binary choice, as is always choosing Right after snd.",
      "Identity () supplies a value at the unit. No total counit to Void can accept it.")
-  (Sum,Oplax,Contravariant,Sum) ->
+  (Sum,Oplax,Negative,Sum) ->
     ("Choose one restriction of a consumer of alternatives.",
      "Always choose Left after precomposing with Left, or choose Right using Right. These natural coassociative choices are distinct.",
      "Predicate Void is inhabited, so a total counit to Void is unavailable for Predicate.")
-  (Sum,Oplax,Contravariant,Product) ->
+  (Sum,Oplax,Negative,Product) ->
     ("Choose one consumer from a paired-input consumer.",
      "Const m can tag its value Left. This is a binary example only. A coherent nonconstant classification is left open here.",
      "For Const (), a total counit would send () to Void. A binary tag alone supplies no such map.")
 
 unitInfo :: Operational -> (Text,Text)
 unitInfo (Operational x v Lax Product) = case (v,x) of
-  (Covariant,Product) -> ("Choose a point in F (). Applicative supplies pure (). Monad declares return, which must agree with pure. Reader uses the constant unit function.",
+  (Positive,Product) -> ("Choose a point in F (). Applicative supplies pure (). Monad declares return, which must agree with pure. Reader uses the constant unit function.",
     "Maybe allows both Nothing and Just (). Nothing annihilates the usual pairing. Only Just () is neutral.")
-  (Covariant,Sum) -> ("Choose a point in F Void. Plus supplies zero. Alternative bundles choice and empty with Applicative and repetition. Agreement with Alt and Plus must be checked.",
+  (Positive,Sum) -> ("Choose a point in F Void. Plus supplies zero. Alternative bundles choice and empty with Applicative and repetition. Agreement with Alt and Plus must be checked.",
     "Maybe uses Nothing. Identity would need a total Void.")
-  (Contravariant,Product) -> ("Choose a consumer at (). Divisible supplies conquer, neutral for its divide. Agreement with divise is extra.",
+  (Negative,Product) -> ("Choose a consumer at (). Divisible supplies conquer, neutral for its divide. Agreement with divise is extra.",
     "For conjunctive Predicate the neutral consumer always succeeds. Always failing violates neutrality.")
-  (Contravariant,Sum) -> ("Choose a consumer at Void. Conclude uses conclude id. Decidable bundles choose and lose with Divisible. Check that the choices agree.",
+  (Negative,Sum) -> ("Choose a consumer at Void. Conclude uses conclude id. Decidable bundles choose and lose with Divisible. Check that the choices agree.",
     "Predicate Void has a unique total extensional test. Const Bool has two candidates, so contravariance alone does not ensure uniqueness.")
 unitInfo (Operational _ _ Lax Sum) =
   ("Initiality gives a unique map from Void. Use absurd independently of the binary choice.",
@@ -235,10 +235,10 @@ unitInfo (Operational _ _ Oplax Product) =
 unitInfo (Operational x v Oplax Sum) =
   ("A total counit exists exactly when the set F I is empty, and is then unique. Const Void works vacuously. " <>
     case (v,x) of
-      (Covariant,Sum) -> "Comonad supplies extract at Void. For Identity this unwraps the value."
-      (Contravariant,Product) -> "Op Void at () is empty. Evaluating at () yields a counit, without supplying the binary operation."
-      (Covariant,Product) -> "Mapping each a → () forces every F a empty if F () is empty."
-      (Contravariant,Sum) -> "Precomposition along Void → a forces every F a empty if F Void is empty.",
+      (Positive,Sum) -> "Comonad supplies extract at Void. For Identity this unwraps the value."
+      (Negative,Product) -> "Op Void at () is empty. Evaluating at () yields a counit, without supplying the binary operation."
+      (Positive,Product) -> "Mapping each a → () forces every F a empty if F () is empty."
+      (Negative,Sum) -> "Precomposition along Void → a forces every F a empty if F Void is empty.",
    "Const () is a counterexample to unconditional existence. Its unit object image is inhabited.")
 
 study :: Operation -> Study

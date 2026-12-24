@@ -39,16 +39,16 @@ examples rule = case rule of
         many t = allX (fun (hom v a) (fun (hom v t) fx))
         single t u = (here (represented v t), here (f u))
         constant t = single t t
-        fixed V.Covariant = Least
-        fixed V.Contravariant = Greatest
+        fixed V.Positive = Least
+        fixed V.Negative = Greatest
         carrier = Fix (fixed v) (singletonName 'x')
         recursive t = single t (carrier t)
-        field V.Covariant = fx
-        field V.Contravariant = f (fun x a)
+        field V.Positive = fx
+        field V.Negative = f (fun x a)
         -- Fig. 5a/b at the root and 5d/c under an arrow input. Keep
         -- the local parameter opaque so it has no step of its own.
-        close V.Covariant = Quant Existential [Binder (singletonName 'b') Type]
-        close V.Contravariant = bind "b"
+        close V.Positive = Quant Existential [Binder (singletonName 'b') Type]
+        close V.Negative = bind "b"
         closed t = close v (g (pair b t))
         local t = here (allX (fun (bind "b" (hom v t)) fx))
         positive = fun (fun x a) (g b)
@@ -57,17 +57,17 @@ examples rule = case rule of
         input t = fun t c
         -- CSL Fig. 1. Two nullary alternatives give Church Bool.
         -- Two maps out of x contribute independent product factors.
-        repeated V.Covariant = (allX (fun x (fun x x)), choice one one)
-        repeated V.Contravariant =
+        repeated V.Positive = (allX (fun x (fun x x)), choice one one)
+        repeated V.Negative =
           (allX (fun (fun x a) (fun (fun x a) (fun x b))), fun (pair a a) b)
         -- Keep the other occurrences fixed and vary one field. For
         -- contravariance a second x in the same input is left negative.
-        member V.Covariant t = allX (fun x (fun (fun t x) x))
-        member V.Contravariant t = allX (fun (fun x (fun t a)) (fun x b))
-        valid V.Covariant = (member V.Covariant a, choice one a)
-        valid V.Contravariant = (member V.Contravariant a, fun (fun a a) b)
-        invalid V.Covariant = member V.Covariant (fun x a)
-        invalid V.Contravariant = member V.Contravariant x
+        member V.Positive t = allX (fun x (fun (fun t x) x))
+        member V.Negative t = allX (fun (fun x (fun t a)) (fun x b))
+        valid V.Positive = (member V.Positive a, choice one a)
+        valid V.Negative = (member V.Negative a, fun (fun a a) b)
+        invalid V.Positive = member V.Positive (fun x a)
+        invalid V.Negative = member V.Negative x
         empty = allX fx
         target = f (unit (tensorAt v))
     in Branch
@@ -195,24 +195,24 @@ examples rule = case rule of
     invariant = at Invariant
     allX = bind "x"
     -- State the expected arrow, tensor and mapping independently of the reducer.
-    mapped V.Covariant = co
-    mapped V.Contravariant = contra
-    tensorAt V.Covariant = Sum
-    tensorAt V.Contravariant = Product
+    mapped V.Positive = co
+    mapped V.Negative = contra
+    tensorAt V.Positive = Sum
+    tensorAt V.Negative = Product
     joinAt = tensor . tensorAt
-    hom V.Covariant t = fun t x
-    hom V.Contravariant t = fun x t
+    hom V.Positive t = fun t x
+    hom V.Negative t = fun x t
     represented v t = allX (fun (hom v t) fx)
     mixed v = allX (fun (hom v a) (fun fx fx))
-    bare V.Covariant = (allX x, zero)
-    bare V.Contravariant = (allX (fun x b), b)
+    bare V.Positive = (allX x, zero)
+    bare V.Negative = (allX (fun x b), b)
     binary p q r = fun (f p) (fun (f q) (f r))
     shared = allX (binary x x x)
     separate op = bind "ab" (binary a b (op a b))
     -- Hold a fixed in (<*>) and its contravariant counterpart. An opaque
     -- g around x prevents recovery of the representing map.
-    argument V.Covariant = fun a
-    argument V.Contravariant = pair a
+    argument V.Positive = fun a
+    argument V.Negative = pair a
     application v t = allX (binary (argument v t) a x)
     renameOnly = allX (fun fx fx)
     blocked t = allX (fun t (binary x x x))
@@ -249,7 +249,7 @@ checkAlternatives = do
       split = q (fun (fun (pair a a) x) (fun (fun (pair a b) x) x))
   -- All three choices survive at the root and converge in this example.
   unless (oneStep (factorise source) == Set.fromList
-           [(Yoneda V.Covariant,factorise factored), (Distributivity,factorise distributed),
+           [(Yoneda V.Positive,factorise factored), (Distributivity,factorise distributed),
             (SplitSumDomain,factorise split)] &&
           normalise source == Set.singleton (factorise expandedInput)) $
     fail "Distribution, case splitting and Yoneda must all be available"
@@ -291,7 +291,7 @@ checkAlternatives = do
   -- The same target can have two different justifications.
   let constant = q (fun x b)
       target = factorise b
-  unless (oneStep (factorise constant) == Set.fromList [(Yoneda V.Covariant,target),(Yoneda V.Contravariant,target)] &&
+  unless (oneStep (factorise constant) == Set.fromList [(Yoneda V.Positive,target),(Yoneda V.Negative,target)] &&
           reductions constant == [(factorise constant,Set.singleton target),(target,Set.empty)]) $
     fail "Keep both rule labels but visit the target once"
   -- Contracting first preserves the factored family under μ until the
@@ -302,7 +302,7 @@ checkAlternatives = do
       expanded = tensor Sum (pair x a) (pair x b)
       recursive = at Covariant (q (fun (fun family x) (f x)))
       carrier t = factorise (at Covariant (f (least t)))
-  unless (Set.member (Yoneda V.Covariant,carrier family) (oneStep (factorise recursive)) &&
+  unless (Set.member (Yoneda V.Positive,carrier family) (oneStep (factorise recursive)) &&
           oneStep (carrier family) == Set.singleton (Distributivity,carrier expanded) &&
           normalise recursive == Set.singleton (carrier expanded)) $
     fail "Distribution must also reach the family inside a fixed point"
@@ -342,8 +342,8 @@ checkEncodings = do
       dualSource = allR (fun (bind "xa" (fun r body)) (fun r (var 'b')))
       dualTarget = fun (bind "ax" body) (var 'b')
       reaches v t u = Set.member (Yoneda v,factorise u) (oneStep (factorise t))
-  unless (reaches V.Covariant single group &&
-          reaches V.Contravariant dualSource dualTarget &&
+  unless (reaches V.Positive single group &&
+          reaches V.Negative dualSource dualTarget &&
           factorise group == factorise (hide "ax" body)) $
     fail "The order of local witnesses changed the Yoneda target"
   check group single
@@ -380,10 +380,10 @@ checkNested = do
   let x = var 'x'
       a = var 'a'
       y = var 'y'
-      represented V.Covariant t = bind "x" (fun (fun a x) t)
-      represented V.Contravariant t = bind "x" (fun (fun x a) t)
-      use V.Covariant t = t
-      use V.Contravariant t = fun t a
+      represented V.Positive t = bind "x" (fun (fun a x) t)
+      represented V.Negative t = bind "x" (fun (fun x a) t)
+      use V.Positive t = t
+      use V.Negative t = fun t a
       step v t = Set.map snd (Set.filter ((== Yoneda v) . fst) (oneStep (factorise t)))
       check close = do
         let nested = close . tensor Sum y
@@ -408,7 +408,7 @@ checkNested = do
                             Power (Normal []) (ALocal (FS FZ) [])]))]
         useY = fixY (bind "x" (fun (fun y x) a))
     unless (factorise (bind "x" (fixY x)) == factorise (bind "x" x) &&
-            step V.Covariant useY == Set.singleton (factorise a) &&
+            step V.Positive useY == Set.singleton (factorise a) &&
             substitute FZ zero family == Just zero &&
             substitute FZ (factorise (unit Product)) family ==
               Just (Normal [Power (Normal []) (AFix fp (slot FZ))])) $

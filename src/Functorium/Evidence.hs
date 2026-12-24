@@ -15,19 +15,19 @@ newtype WitnessName = WitnessName Text deriving (Eq, Ord, Show)
 data Provision = Provision C.ClassId Term WitnessName deriving (Eq, Ord, Show)
 
 -- | The mapping action available at a cell is determined by its variance.
-baseClass :: Variance -> C.ClassId
-baseClass Covariant = C.Functor
-baseClass Contravariant = C.Contravariant
+baseClass :: Polarity -> C.ClassId
+baseClass Positive = C.Functor
+baseClass Negative = C.Contravariant
 
 -- | Check the particular closed term. Operation and unit are independent.
-isCanonical :: Variance -> Term -> Bool
+isCanonical :: Polarity -> Term -> Bool
 isCanonical v t = baseClass v `elem` providers t
 
 -- | Retain declared methods. A derived witness must introduce no chosen
 -- values and add a closed term unavailable from its class or superclasses.
 provisions :: [Provision]
 provisions = concat
-  [ at Product Covariant Lax Product
+  [ at Product Positive Lax Product
       [ (C.Apply, "Data.Functor.Apply.<.>"), (C.Apply, "Data.Functor.Apply.liftF2")
       , (C.Applicative, "Control.Applicative.<*>"), (C.Applicative, "Control.Applicative.liftA2")
       , (C.Zip, "Data.Zip.zip"), (C.Zip, "Data.Zip.zipWith")
@@ -37,30 +37,30 @@ provisions = concat
       , (C.Representable, "zip'Representable") ]
       [ (C.Applicative, "Control.Applicative.pure"), (C.Monad, "Control.Monad.return")
       , (C.Repeat, "Data.Zip.repeat"), (C.Distributive, "one'Distributive") ]
-  , at Sum Covariant Lax Product
+  , at Sum Positive Lax Product
       [ (C.Alt, "Data.Functor.Alt.<!>"), (C.Alternative, "Control.Applicative.<|>")
       , (C.MonadPlus, "Control.Monad.mplus") ]
       [ (C.Plus, "Data.Functor.Plus.zero"), (C.Alternative, "Control.Applicative.empty")
       , (C.MonadPlus, "Control.Monad.mzero"), (C.Align, "Data.Align.nil") ]
-  , at Product Contravariant Lax Product
+  , at Product Negative Lax Product
       [ (C.Divise, "Data.Functor.Contravariant.Divise.divise")
       , (C.Divisible, "Data.Functor.Contravariant.Divisible.divide") ]
       [ (C.Divisible, "Data.Functor.Contravariant.Divisible.conquer") ]
-  , at Sum Contravariant Lax Product
+  , at Sum Negative Lax Product
       [ (C.Decide, "Data.Functor.Contravariant.Decide.decide")
       , (C.Decidable, "Data.Functor.Contravariant.Divisible.choose")
       , (C.ContraRepresentable, "decide'ContraRepresentable") ]
       [ (C.Conclude, "Data.Functor.Contravariant.Conclude.conclude")
       , (C.Decidable, "Data.Functor.Contravariant.Divisible.lose")
       , (C.ContraRepresentable, "zero'ContraRepresentable") ]
-  , at Product Covariant Oplax Product
+  , at Product Positive Oplax Product
       (splits ++ [(C.Functor, "unzip'Functor")]) []
-  , at Sum Covariant Oplax Product
+  , at Sum Positive Oplax Product
       [ (C.Filterable, "unalt'Filterable"), (C.Unalign, "unalt'Unalign") ] []
-  , at Sum Contravariant Oplax Product [ (C.Contravariant, "undecide'Contravariant") ] []
-  , at Sum Covariant Lax Sum ((C.Functor, "sumAlt'Functor") : splits) []
-  , at Product Contravariant Lax Sum [ (C.Contravariant, "sumDivise'Contravariant") ] []
-  , at Sum Covariant Oplax Sum [] [ (C.Comonad, "sumUnzero'Comonad") ]
+  , at Sum Negative Oplax Product [ (C.Contravariant, "undecide'Contravariant") ] []
+  , at Sum Positive Lax Sum ((C.Functor, "sumAlt'Functor") : splits) []
+  , at Product Negative Lax Sum [ (C.Contravariant, "sumDivise'Contravariant") ] []
+  , at Sum Positive Oplax Sum [] [ (C.Comonad, "sumUnzero'Comonad") ]
   ]
   where
     -- Unapply and SumAlt both amount to two natural endomorphisms of f.

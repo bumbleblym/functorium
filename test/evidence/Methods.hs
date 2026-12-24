@@ -11,8 +11,10 @@ import qualified Data.Set as Set
 import qualified Data.Text as Text
 import Data.Void (Void)
 import qualified Functorium as C
+import Functorium.Evidence (baseClass)
 import Functorium.Normal (Closed, normalise)
 import qualified Functorium.Term as T
+import Functorium.Variance (tabulate)
 import Language.Haskell.TH
 
 type Method = (C.ClassId, Name)
@@ -55,10 +57,7 @@ ancestors cls = nub [a | c <- C.superclasses C.catalogue cls, a <- c : ancestors
 
 -- Only a declared mapping capability justifies a Yoneda reduction.
 variance :: C.ClassId -> T.Variance
-variance cls = case (has C.Functor, has C.Contravariant) of
-  (True,False) -> T.Covariant
-  (False,True) -> T.Contravariant
-  _ -> T.Invariant
+variance cls = tabulate (has . baseClass)
   where has target = target `elem` (cls : ancestors cls)
 
 -- Strip the owner's constraint. Keep other constraints as opaque dictionary

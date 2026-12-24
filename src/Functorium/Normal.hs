@@ -65,29 +65,29 @@ respects slots (Normal ps) = all factor ps
 
 -- | §2, Fig. 3. Hom(A,x) factors combine by coproduct. Dually, Hom(x,A) factors
 -- combine by product. An empty family represents Void or () respectively.
-representingTensor :: V.Variance -> Tensor
-representingTensor V.Covariant = Sum
-representingTensor V.Contravariant = Product
+representingTensor :: V.Polarity -> Tensor
+representingTensor V.Positive = Sum
+representingTensor V.Negative = Product
 
 -- | Pistone & Tranchini, CSL 2021, Def. 1. Each alternative binds its
 -- local parameters inside the representing object, before taking μ or ν.
-representingQuantifier :: V.Variance -> Quantifier
-representingQuantifier V.Covariant = Existential
-representingQuantifier V.Contravariant = Universal
+representingQuantifier :: V.Polarity -> Quantifier
+representingQuantifier V.Positive = Existential
+representingQuantifier V.Negative = Universal
 
-representingFixedPoint :: V.Variance -> FixedPoint
-representingFixedPoint V.Covariant = Least
-representingFixedPoint V.Contravariant = Greatest
+representingFixedPoint :: V.Polarity -> FixedPoint
+representingFixedPoint V.Positive = Least
+representingFixedPoint V.Negative = Greatest
 
 -- Defs. 9–10 and Prop. 13. Read the tree relative to its binder, so
 -- reversing the surrounding polarity exchanges Fig. 5a/d and 5b/c.
 -- Consecutive universals decorate a single node. A modular occurrence
 -- is either the head of an input, or a bare argument of an input.
-representative :: Fin n -> V.Variance -> Power n -> Maybe (Normal n)
+representative :: Fin n -> V.Polarity -> Power n -> Maybe (Normal n)
 representative i v (Power (Normal []) (AQuant Universal k (Normal [p]))) =
   quantify (representingQuantifier v) k <$> representative (FS i) v p
-representative i V.Covariant (Power u (ALocal j [])) | i == j = Just u
-representative i V.Contravariant (Power (Normal ps) a) = do
+representative i V.Positive (Power u (ALocal j [])) | i == j = Just u
+representative i V.Negative (Power (Normal ps) a) = do
   let x = Power one (ALocal i [])
   guard (x `elem` ps)
   pure (Normal [Power (Normal (delete x ps)) a])
@@ -95,7 +95,7 @@ representative _ _ _ = Nothing
 
 -- Def. 14, Fig. 5. All occurrences of the selected colour must have
 -- been consumed. Only positive recursion can enter the carrier.
-yoneda :: Env ('S n) -> Fin ('S n) -> V.Variance -> [Normal ('S n)]
+yoneda :: Env ('S n) -> Fin ('S n) -> V.Polarity -> [Normal ('S n)]
        -> Normal ('S n) -> Maybe (Normal n)
 yoneda env i v objects body = do
   guard (all (maps env i Covariant) objects && maps env i (V.toVariance v) body)
@@ -109,7 +109,7 @@ yoneda env i v objects body = do
 -- For contravariant f reverse Eq. (1) and use the lower schema.
 -- Each recursive call adds one fresh p. Consume all maps before closing
 -- the fresh scopes, so no intermediate renaming becomes a search step.
-exposeRepresentingMaps :: Env ('S n) -> Fin ('S n) -> V.Variance -> [Normal ('S n)]
+exposeRepresentingMaps :: Env ('S n) -> Fin ('S n) -> V.Polarity -> [Normal ('S n)]
                        -> Power ('S n) -> Maybe (Normal n)
 exposeRepresentingMaps env i v args (Power (Normal ps) a) = do
   let (heads,rest) = collect input ps
@@ -122,7 +122,7 @@ exposeRepresentingMaps env i v args (Power (Normal ps) a) = do
       | Arrow w Type Type <- env h, w == V.toVariance v, not (independent p) = Just (h,t)
     input _ = Nothing
 
-expand :: Env ('S n) -> Fin ('S n) -> V.Variance -> [Normal ('S n)]
+expand :: Env ('S n) -> Fin ('S n) -> V.Polarity -> [Normal ('S n)]
        -> [(Fin ('S n),Normal ('S n))] -> Normal ('S n) -> Maybe (Normal n)
 expand env i v args [] body = do
   -- Exposure is only used for nonrecursive maps. The introduced
@@ -131,8 +131,8 @@ expand env i v args [] body = do
   yoneda env i v args body
 expand env i v args ((h,t):heads) body = do
   let hom = case v of
-        V.Covariant -> arrowByCases
-        V.Contravariant -> flip arrowByCases
+        V.Positive -> arrowByCases
+        V.Negative -> flip arrowByCases
       Normal mapsIn = hom (local FZ) (weaken t)
       input = atom (ALocal (FS h) [local FZ])
       rest = [(FS j,weaken u) | (j,u) <- heads]

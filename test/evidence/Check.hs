@@ -11,7 +11,7 @@ import Derivation (DerivationCheck (..), checkDerivation)
 import qualified Functorium as C
 import Functorium.Evidence
 import Functorium.Normal (Closed, matches)
-import Functorium.Operations (Operation (..), Orientation (..), Side (..), binaryOperations, operationTerm, unitTerm, variance)
+import Functorium.Operations (Operation (..), Orientation (..), Side (..), binaryOperations, operationTerm, unitTerm, polarity)
 import qualified Functorium.Term as T
 import Language.Haskell.TH
 import Methods
@@ -20,7 +20,7 @@ import Methods
 checkProvisions :: Q [Dec]
 checkProvisions = do
   index <- methodIndex
-  let cells = [(t,isCanonical (variance op) t)
+  let cells = [(t,isCanonical (polarity op) t)
               | op <- binaryOperations, f <- [operationTerm,unitTerm], let t = f op]
   checkMatches index cells
   checked <- forM provisions $ \p@(Provision cls t (WitnessName label)) -> do

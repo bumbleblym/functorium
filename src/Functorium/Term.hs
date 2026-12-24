@@ -1,9 +1,10 @@
-{-# LANGUAGE OverloadedStrings #-}
+{-# LANGUAGE OverloadedStrings, PatternSynonyms #-}
 
 -- | The syntax of operation signatures, independent of any coordinate chart.
 module Functorium.Term
   ( Name, mkName, singletonName, nameText
-  , Variance (..), subsumes, Kind (..), subkind, Binder (..)
+  , Variance, pattern Invariant, pattern Covariant, pattern Contravariant, pattern Phantom
+  , subsumes, Kind (..), subkind, Binder (..)
   , Tensor (..), Former (..), formerKind, Head (..)
   , Quantifier (..), FixedPoint (..), Term (..)
   , KindError (..), kindOf
@@ -15,6 +16,7 @@ import qualified Data.Map.Strict as Map
 import Data.Text (Text)
 import qualified Data.Text as T
 import Functorium.Dual (Dual (..))
+import Functorium.Variance
 
 -- | A nonempty name. Its spelling does not determine its arity.
 newtype Name = Name Text deriving (Eq, Ord, Show)
@@ -29,23 +31,6 @@ singletonName = Name . T.singleton
 
 nameText :: Name -> Text
 nameText (Name t) = t
-
-data Variance = Invariant | Covariant | Contravariant | Phantom
-  deriving (Eq, Ord, Show, Enum, Bounded)
-
--- Reversing an arrow swaps the two actions. Having neither or both is fixed.
-instance Dual Variance where
-  dual Invariant = Invariant
-  dual Covariant = Contravariant
-  dual Contravariant = Covariant
-  dual Phantom = Phantom
-
--- | Can the available variance supply the required mapping?
--- 'Ord' orders syntax. This partial order compares capabilities.
-subsumes :: Variance -> Variance -> Bool
-subsumes Phantom _ = True
-subsumes _ Invariant = True
-subsumes available required = available == required
 
 data Kind = Type | Arrow Variance Kind Kind deriving (Eq, Ord, Show)
 data Binder = Binder Name Kind deriving (Eq, Ord, Show)

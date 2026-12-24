@@ -14,12 +14,14 @@ import qualified Finite
 import qualified Reduction
 import Functorium hiding (Contravariant, left, right)
 import qualified Data.Set as Set
+import Functorium.Dual (dual)
 import Functorium.Evidence (Provision (..), providers, provisions)
 import qualified Functorium.Model as M
 import Functorium.Normal
 import Functorium.Operations
-import Functorium.Term hiding (Variance (..))
+import Functorium.Term hiding (Invariant, Contravariant)
 import qualified Functorium.Term as T
+import qualified Functorium.Variance as V
 import qualified Functorium.Edges as E
 import qualified Functorium.Guide as Guide
 import qualified Functorium.Interactions as I
@@ -39,6 +41,11 @@ checkVariance = do
         where lower = [z | z <- vs, above x z, above y z]
       meet = meets subsumes
       join = meets (flip subsumes)
+  check "each pattern supplies exactly its declared directions" $
+    [(v,[p | p <- [Positive,Negative], V.index v p]) | v <- vs] ==
+      [(T.Invariant,[]),(T.Covariant,[Positive]),(T.Contravariant,[Negative]),(T.Phantom,[Positive,Negative])]
+  check "index retrieves either entry of a tabulated function" $
+    and [V.index (V.tabulate f) p == f p | f <- [id,dual], p <- [Positive,Negative]]
   check "variance subsumption is reflexive" $ all (\x -> subsumes x x) vs
   check "variance subsumption is antisymmetric" $
     and [x == y | x <- vs, y <- vs, subsumes x y, subsumes y x]
@@ -377,7 +384,7 @@ checkReductionOrders = do
       fig2 = [start, outer two (inner two), outer two (fun z two),
               q "y" (fun (fun four y) (fun (fun two y) y)), tensor Sum four two]
   check "Figure 2 preserves both nullary inputs and reaches six inhabitants" $
-    and (zipWith3 step (map Yoneda [Covariant,Covariant,Contravariant,Covariant]) fig2 (tail fig2)) &&
+    and (zipWith3 step (map Yoneda [Positive,Positive,Negative,Positive]) fig2 (tail fig2)) &&
     Set.member (factorise six) (normalise start)
   -- Pistone & Tranchini, extended version §5.2, pp. 13–14.
   -- Eliminating X needs the initial algebra of X ↦ X × Y. Eliminating
@@ -386,7 +393,7 @@ checkReductionOrders = do
       afterX = q "y" (context (fun y leastFixedPointY))
       afterY = firstY x
   check "the two incompatible reductions in section 5.2" $
-    step (Yoneda Covariant) (fork x) afterX && step (Yoneda Contravariant) (fork x) afterY &&
+    step (Yoneda Positive) (fork x) afterX && step (Yoneda Negative) (fork x) afterY &&
     Set.size (normalise (fork x)) == 2 &&
     normalise (fork x) == forms [afterX, afterY] &&
     all (matches (fork x)) [afterX, afterY] && not (matches afterX afterY)
@@ -401,12 +408,12 @@ checkReductionOrders = do
       zero = unit Sum
       path = [q "y" (fun (q "z" (fun (carrier y) z)) y), q "y" (at y zero), at zero zero]
   check "the head of E1 cannot be a modular occurrence" $
-    step (Yoneda Covariant) e1 (fun (q "y" (fun initial y)) initial) &&
-    all ((/= Yoneda Contravariant) . fst) (oneStep (factorise e1))
+    step (Yoneda Positive) e1 (fun (q "y" (fun initial y)) initial) &&
+    all ((/= Yoneda Negative) . fst) (oneStep (factorise e1))
   check "the second elimination of X in E2 uses the final coalgebra" $
-    step (Yoneda Contravariant) e2 (q "y" (fun (fun y final) y))
+    step (Yoneda Negative) e2 (q "y" (fun (fun y final) y))
   check "Example 5.2 reaches the least fixed point through X, Z, Y and keeps the other branch" $
-    and (zipWith3 step (repeat (Yoneda Covariant)) (e2:path) path) &&
+    and (zipWith3 step (repeat (Yoneda Positive)) (e2:path) path) &&
     all (matches e2) (zero:path) &&
     normalise e2 == forms [zero, at zero zero]
   check "overlap with both branches does not imply overlap between them" $
@@ -653,7 +660,7 @@ main = do
   check "dual codomain reverses the arrow" $
     signature (at Id Product Dual Sum) == "f (a, b) -> Either (f a) (f b)"
   check "double dual is covariant and oplax" $
-    let op = at Dual Product Dual Product in variance op == Covariant && direction op == Oplax
+    let op = at Dual Product Dual Product in polarity op == Positive && direction op == Oplax
   check "each witness belongs to exactly one closed operation or unit" $
     let terms = [term op | op <- binaryOperations, term <- [operationTerm, unitTerm]]
     in all (\(Provision _ t _) -> length (filter (== t) terms) == 1) provisions
@@ -662,7 +669,7 @@ main = do
   forM_ binaryOperations $ \op -> do
     let study = Guide.study op
         declared term = nub [cls | Provision cls t _ <- provisions, t == term op]
-        base = case variance op of Covariant -> Functor; Contravariant -> M.Contravariant
+        base = case polarity op of Positive -> Functor; Negative -> M.Contravariant
     check ("mapping class and providers at " ++ show op) $
       Guide.mappingClass study == base &&
       Guide.operationClasses study == declared operationTerm &&
@@ -674,7 +681,7 @@ main = do
   check "a counit alone supplies no binary class" $
     let op = at Dual Sum Dual Sum
     in relatedClass op == Nothing && providers (unitTerm op) == [Comonad]
-  let chart = [Operational x y z w | x <- [Product,Sum], y <- [Covariant,Contravariant]
+  let chart = [Operational x y z w | x <- [Product,Sum], y <- [Positive,Negative]
                                    , z <- [Lax,Oplax], w <- [Product,Sum]]
   check "categorical round trip" $ all (\op -> toCategorical (toOperational op) == op) binaryOperations
   check "operational round trip" $ all (\o -> toOperational (toCategorical o) == o) chart
@@ -689,7 +696,7 @@ main = do
               (Quant Universal bs (App (Former Fun) [a,b]), Quant Universal cs (App (Former Fun) [c,d])) ->
                 bs == cs && a == d && b == c
               _ -> False
-        | x <- [Product,Sum], y <- [Covariant,Contravariant], w <- [Product,Sum]
+        | x <- [Product,Sum], y <- [Positive,Negative], w <- [Product,Sum]
         , sig <- [operationTerm,unitTerm]]
   check "unit signatures follow both tensors and the arrow direction" $
     and [renderTerm (snd (splitUniversal (unitTerm op))) == lhs <> " -> " <> rhs

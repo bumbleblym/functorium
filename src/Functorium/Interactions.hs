@@ -54,9 +54,9 @@ roundTripCases =
   , (True,True,"Isomorphism") ]
 
 productLax, productOplax, choice :: Operation
-productLax = toCategorical (Operational Product Covariant Lax Product)
-productOplax = toCategorical (Operational Product Covariant Oplax Product)
-choice = toCategorical (Operational Sum Covariant Lax Product)
+productLax = toCategorical (Operational Product Positive Lax Product)
+productOplax = toCategorical (Operational Product Positive Oplax Product)
+choice = toCategorical (Operational Sum Positive Lax Product)
 
 trips :: (Status,Text) -> (Status,Text) -> RoundTrips
 trips (s,u) (r,v) = RoundTrips (Evidence "g . f = id" s u) (Evidence "f . g = id" r v)
@@ -86,8 +86,8 @@ interactions =
     [Evidence "Associative choice with a two-sided empty" Required "The same empty must serve both sides. Repetition adds further requirements.",
      Evidence "Distribution of application over argument choice" Counterexample "No general distribution law is inferred. In [] with fs = [(+1),(*2)], fs <*> ([2] ++ [4]) gives [3,5,4,8], whereas appending the separate applications gives [3,4,5,8]."]
     [] Nothing Nothing [Haddock M.Alternative,Haddock M.Applicative,Haddock M.Alt,Haddock M.Plus]
-  , Interaction "Decidable" (toCategorical (Operational Product Contravariant Lax Product) :|
-       [toCategorical (Operational Sum Contravariant Lax Product)]) [Compatibility]
+  , Interaction "Decidable" (toCategorical (Operational Product Negative Lax Product) :|
+       [toCategorical (Operational Sum Negative Lax Product)]) [Compatibility]
     "Decidable bundles routing and loss with Divisible. Compare implementations for the same consumer."
     [Evidence "divide = divise, choose = decide, lose = conclude" Required
       "Check these agreements when identifying separately defined dictionaries. Predicate can use conjunction on pairs and case analysis on alternatives."]

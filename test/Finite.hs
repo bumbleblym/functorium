@@ -257,28 +257,28 @@ checkReductions terms = do
       b = v 'b'
       x = v 'x'
       f t = App (Var (singletonName 'f')) [t]
-      at variance = Quant Universal [Binder (singletonName 'f') (Arrow (V.toVariance variance) Type Type),
+      at polarity = Quant Universal [Binder (singletonName 'f') (Arrow (V.toVariance polarity) Type Type),
                                      Binder (singletonName 'x') Type]
-      hom V.Covariant t = fun t x
-      hom V.Contravariant t = fun x t
-      actions V.Covariant = covariant
-      actions V.Contravariant = [("Op Bool",\t -> Arr t (K 2))]
+      hom V.Positive t = fun t x
+      hom V.Negative t = fun x t
+      actions V.Positive = covariant
+      actions V.Negative = [("Op Bool",\t -> Arr t (K 2))]
       -- Pistone & Tranchini, §2, Eqs. (1)–(2) and Fig. 3 at zero, one
       -- and two inputs. An arrow domain reverses the required action.
-      probes variance =
+      probes polarity =
         [ f x
-        , fun (hom variance a) (f x)
-        , fun (hom variance a) (fun (hom variance b) (f x))
-        , fun (f x) (fun (hom (dual variance) a) b)
+        , fun (hom polarity a) (f x)
+        , fun (hom polarity a) (fun (hom polarity b) (f x))
+        , fun (f x) (fun (hom (dual polarity) a) b)
         ]
   checkExchange
   checkEmptiness a b
-  forM_ [minBound .. maxBound] $ \variance ->
-    forM_ (actions variance) $ \(label,action) -> do
+  forM_ [minBound .. maxBound] $ \polarity ->
+    forM_ (actions polarity) $ \(label,action) -> do
       forM_ [0,1] $ \i -> forM_ [0,1] $ \j ->
-        forM_ (probes variance) (verify [(i,j,label,action)] . at variance)
-      verify [(2,2,label,action)] (at variance (fun (hom variance a) (f x)))
-      verify [(1,2,label,action)] (at variance (fun (f x) (fun (hom (dual variance) a) b)))
+        forM_ (probes polarity) (verify [(i,j,label,action)] . at polarity)
+      verify [(2,2,label,action)] (at polarity (fun (hom polarity a) (f x)))
+      verify [(1,2,label,action)] (at polarity (fun (f x) (fun (hom (dual polarity) a) b)))
   let q = Quant Universal [Binder (singletonName 'x') Type]
       m = (1,2,"Maybe a",Add (K 1))
       sizeAB = cardinality (2,3,"Maybe a",Add (K 1))
@@ -303,7 +303,7 @@ checkReductions terms = do
       fail ("Unexpected finite interpretation of " ++ show (renderTerm t))
     verify [m] t
   forM_ [q x, q (fun x x), churchBool, q (fun a (fun x x)), q (tensor Product x (fun x x)),
-         q (tensor Sum x (unit Sum)), at V.Covariant (fun (fun x (fun a x)) (f x))] (verify [m])
+         q (tensor Sum x (unit Sum)), at V.Positive (fun (fun x (fun a x)) (f x))] (verify [m])
   -- A constant fixed point has the size of its body for both binders.
   forM_ [Least,Greatest] $ \fp -> verify [m] (Fix fp (singletonName 'x') a)
   -- Contract before or after distribution. Equal summands count twice.
@@ -315,8 +315,8 @@ checkReductions terms = do
   forM_ [split, fun a factored, q (tensor Product x (tensor Sum a a))] (verify [m])
   -- ExposeRepresentingMaps uses Eqs. (1) and (2) in opposite directions.
   let combine = fun (f x) (fun (f x) (f x))
-  verify [(1,2,"Identity",id)] (at V.Covariant combine)
-  verify [(1,2,"Op Void",\t -> Arr t (K 0))] (at V.Contravariant combine)
+  verify [(1,2,"Identity",id)] (at V.Positive combine)
+  verify [(1,2,"Op Void",\t -> Arr t (K 0))] (at V.Negative combine)
   -- CSL Fig. 5. Observe both recursive identity carriers and the
   -- local witness introduced by a polymorphic map into x.
   let endo = fun x x

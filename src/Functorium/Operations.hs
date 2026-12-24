@@ -4,11 +4,11 @@
 -- assertion that an implementation exists, or that any laws hold.
 module Functorium.Operations
   ( Orientation (..), Side (..), Operation (..)
-  , Variance (..), toVariance, Direction (..), toOrientation, toDirection
+  , Polarity (..), toVariance, Direction (..), toOrientation, toDirection
   , Operational (..), toOperational, toCategorical, className, operationName
   , functorBinder, unitBinders, operationBinders
   , unitTerm, operationTerm, unitName
-  , binaryOperations, variance, direction, signature, operationFields
+  , binaryOperations, polarity, variance, direction, signature, operationFields
   ) where
 
 import Data.Aeson (ToJSON (..), object, (.=))
@@ -17,7 +17,7 @@ import Data.Char (toLower)
 import Data.Text (Text)
 import qualified Data.Text as T
 import Functorium.Dual (Dual (..))
-import Functorium.Term hiding (Variance (..))
+import Functorium.Term
 import Functorium.Variance
 
 data Orientation = Id | Dual deriving (Eq, Ord, Show, Enum, Bounded)
@@ -46,20 +46,20 @@ data Operation = Operation { domain :: Side, codomain :: Side }
 
 -- | The operational chart, in X, Y, Z, W order. 'Operation' remains
 -- the identity, independently of the chart being displayed.
-data Operational = Operational Tensor Variance Direction Tensor
+data Operational = Operational Tensor Polarity Direction Tensor
   deriving (Eq, Ord, Show)
 
 toOperational :: Operation -> Operational
 toOperational op@(Operation (Side _ x) (Side _ w)) =
-  Operational x (variance op) (direction op) w
+  Operational x (polarity op) (direction op) w
 
 toCategorical :: Operational -> Operation
 toCategorical (Operational x y z w) = Operation (Side c x) (Side d w)
   where
     d = toOrientation z
     c = case y of
-      Covariant -> d
-      Contravariant -> dual d
+      Positive -> d
+      Negative -> dual d
 
 lowerHead :: Text -> Text
 lowerHead s = maybe s (\(h,t) -> T.cons (toLower h) t) (T.uncons s)
@@ -72,10 +72,10 @@ className op = prefix <> directed
     prefix = case w of Product -> ""; Sum -> "Sum"
     directed = case z of Lax -> root; Oplax -> "Un" <> lowerHead root
     root = case (y,x) of
-      (Covariant,Product) -> "Apply"
-      (Covariant,Sum) -> "Alt"
-      (Contravariant,Product) -> "Divise"
-      (Contravariant,Sum) -> "Decide"
+      (Positive,Product) -> "Apply"
+      (Positive,Sum) -> "Alt"
+      (Negative,Product) -> "Divise"
+      (Negative,Sum) -> "Decide"
 
 operationName :: Operation -> Text
 operationName = lowerHead . className
@@ -85,10 +85,13 @@ binaryOperations :: [Operation]
 binaryOperations = [Operation c d | d <- sides, c <- sides]
   where sides = [Side o t | o <- [minBound .. maxBound], t <- [minBound .. maxBound]]
 
+polarity :: Operation -> Polarity
+polarity (Operation (Side c _) (Side d _))
+  | c == d = Positive
+  | otherwise = Negative
+
 variance :: Operation -> Variance
-variance (Operation (Side c _) (Side d _))
-  | c == d = Covariant
-  | otherwise = Contravariant
+variance = toVariance . polarity
 
 direction :: Operation -> Direction
 direction (Operation _ (Side d _)) = toDirection d
@@ -99,7 +102,7 @@ aName = singletonName 'a'
 bName = singletonName 'b'
 
 functorBinder :: Operation -> Binder
-functorBinder op = Binder fName (Arrow (toVariance (variance op)) Type Type)
+functorBinder op = Binder fName (Arrow (variance op) Type Type)
 
 unitBinders, operationBinders :: Operation -> [Binder]
 unitBinders = fst . splitUniversal . unitTerm
