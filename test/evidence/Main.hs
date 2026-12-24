@@ -49,6 +49,15 @@ messageFor :: a -> String
 messageFor _ = message
 
 $(derivations [d|
+  strength'Functor :: Functor f => c -> f a -> f (c,a)
+  strength'Functor c = fmap (\a -> (c,a))
+
+  strength'Applicative :: Applicative f => Either c (f a) -> f (Either c a)
+  strength'Applicative = either (\c -> pure (Left c)) (fmap Right)
+
+  strength'Distributive :: Distributive f => (c -> f a) -> f (c -> a)
+  strength'Distributive = distribute
+
   zip'Representable :: Data.Functor.Rep.Representable f => f a -> f b -> f (a,b)
   zip'Representable = Data.Functor.Rep.liftR2 (,)
 

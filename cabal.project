@@ -1,0 +1,6 @@
+packages: .
+jobs: 2
+
+-- Keep the same plan for the exporter and both development test runs.
+package functorium
+  tests: True

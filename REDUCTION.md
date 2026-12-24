@@ -592,7 +592,10 @@ At each closed cell, emit a provision for every method in its component,
 including a lone method. For example, `decide` and `choose` restate the
 same operation, so `Decide` and `Decidable` both provide it. Only the
 separate unit lookup can establish who supplies `lose`. A component
-with methods alone contributes no provisions.
+with methods alone still has an operation node and declared provisions
+in the atlas. It contributes no cube witnesses. Shape roots participate
+in the same search and have component positions, but only actual cube
+cells enter `methodMatches` and `cellMerges`.
 
 A restatement concerns signatures. It makes no claim that implementations
 agree. Check declared and derived witnesses against the shared graph.
@@ -604,7 +607,10 @@ own root. Every edge belongs to at least one closure, so the union
 connects the roots exactly when the closures intersect. `matches` checks
 for equal roots, a direct copying edge or a common immediate copying
 target first. [Strict descent](#progress) already establishes admission
-for those edges. Otherwise intersect the full forward closures, stopping
+for those edges. Next try one deterministic path of sum-domain and
+product-result splits on each side. Each step is a copying edge, so
+equal endpoints give a witness. Unequal endpoints settle nothing.
+Intersect the full forward closures in that case, stopping
 at the first witness. A third root can bridge disjoint closures, so
 catalogue indexing still requires the shared graph.
 

@@ -6,6 +6,8 @@ import { setupSheet } from './sheet.js'
 import { setupPreferences, accentOn, canvasBrightness } from './preferences.js'
 import { depthBands, surfaces, paintFaces, paintHalo, layerOpacity, extraDensity } from './surfaces.js'
 import { setupEdges } from './edges.js'
+import { neighbourhood } from './atlas.js'
+import { slotOf } from './model.js'
 import { renderStudy, studyFor } from './study.js'
 import { makeLights } from './light.js'
 import { setupCamera } from './camera.js'
@@ -261,6 +263,13 @@ export function setupOperations(update, openModal) {
     return choice?.op ?? fallback
   }
 
+  let selectedClass, selectedOperation
+  function markProvider(button, op) {
+    const binary = op.providers.includes(selectedClass) || op.operation === selectedOperation
+    const unit = op.unitProviders.includes(selectedClass) || op.unit === selectedOperation
+    button.classList.toggle('provided', binary)
+    button.classList.toggle('unitProvided', unit)
+  }
   function bindSlots(next) {
     updateNames = null
     binding = next
@@ -277,10 +286,11 @@ export function setupOperations(update, openModal) {
       dot.dataset.layer = op.codomain.tensor
       button.dataset.point = op.id
       button.dataset.layer = op.codomain.tensor
+      markProvider(button, op)
       button.textContent = op.className
       button.title = [
         op.className,
-        op.relatedClass ? 'Provided by ' + op.relatedClass : 'Proposed',
+        op.relatedClass ? 'Provided by ' + op.relatedClass : 'open question',
         op.variance,
         op.direction,
         op.signature,
@@ -1056,6 +1066,7 @@ export function setupOperations(update, openModal) {
       picker.reset(next.system)
       categoricalShare = next.system === 'categorical' ? 1 : 0
     }
+    const switched = system !== next.system
     system = next.system
     chart = charts[system]
     camera.legend(chart.axes)
@@ -1078,14 +1089,19 @@ export function setupOperations(update, openModal) {
     picker.sync(point)
     for (const button of modes) button.setAttribute('aria-pressed', projection === button.dataset.projection)
     syncToggles(animate)
-    for (const [v, button] of nodes) button.setAttribute('aria-pressed', v === point)
+    selectedClass = next.focused ? slotOf(next.selected) : null
+    selectedOperation = next.operation
+    for (const [v, button] of nodes) {
+      button.setAttribute('aria-pressed', v === point)
+      markProvider(button, v)
+    }
     if (previous !== point) {
       $('meaning').textContent = studyFor(point).interpretation
       // Only the main sections are shared across operations. The number
       // of nested class disclosures depends on the selected cell.
       const sections = ':scope > details, :scope > .signature > details'
       const expanded = [...$('study').querySelectorAll(sections)].map((d) => d.open)
-      $('study').innerHTML = renderStudy(point)
+      $('study').innerHTML = renderStudy(point, system)
       $('study')
         .querySelectorAll(sections)
         .forEach((d, i) => {
@@ -1096,8 +1112,10 @@ export function setupOperations(update, openModal) {
       const label = cls === point.className ? 'Haskell class' : cls
       $('classLink').innerHTML = cls
         ? `<button class="outline" data-go="${cls}" aria-label="Open Haskell class ${cls} in the class graph">${icon('graph')}${label}</button>`
-        : 'Proposed'
+        : 'open question'
     }
+    if (next.operation === point.unit) $('unitType').closest('details').open = true
+    if (switched && previous === point) $('neighbourhood').innerHTML = neighbourhood(point, system)
     hover(null, true)
     edgeView.show(next, wires)
     sheet.change(next, selectionSource)

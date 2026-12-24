@@ -4,23 +4,27 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Functorium · Haskell</title>
-<meta name="description" content="Explore 16 functor operations, follow Haskell typeclass hierarchies and compare laws and examples.">
+<meta name="description" content="Explore functor operations, follow Haskell typeclass hierarchies and compare laws and examples.">
 <script src="appearance.js"></script>
 <link rel="icon" href="mark.svg" type="image/svg+xml">
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="operations.css">
+<link rel="stylesheet" href="atlas.css">
 <script type="module" src="app.js"></script>
 </head>
 <body>
 <header class="top">
   <a href="#operations" class="brand" aria-label="Functorium home"><img src="mark.svg" width="38" height="28" alt="">Functorium</a>
   <nav aria-label="View">
-    <button id="toOperations" data-icon="cube">Operations</button>
+    <div class="sliceNav">
+      <button id="toOperations" data-icon="cube">Operations</button>
+      <label title="Choose an operation slice" data-icon="down"><select id="slice" aria-label="Operation slice"></select></label>
+    </div>
     <button id="toGraph" data-icon="graph">Graph</button>
     <button id="toCompare" data-icon="compare">Compare</button>
   </nav>
   <div class="actions">
-    <button id="searchBtn" aria-label="Search typeclasses" data-icon="search"><span>Search typeclasses…</span><kbd>/</kbd></button>
+    <button id="searchBtn" aria-label="Search typeclasses" data-icon="search"><span>Search the atlas…</span><kbd>/</kbd></button>
     <i></i>
     <button class="iconBtn" id="guide" data-icon="book" aria-label="Guide and sources" title="Guide and sources"></button>
     <button class="iconBtn" id="theme" aria-label="Switch theme" title="Switch theme"></button>
@@ -87,6 +91,7 @@
   </section>
   </div>
 </main>
+<main id="tableView" hidden></main>
 <main id="explore" hidden>
   <section id="workspace" aria-label="Interactive hierarchy">
     <div class="graphBar">

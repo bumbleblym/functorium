@@ -7,7 +7,7 @@
 The [Cabal library](src/Functorium.hs) owns stable identifiers, declarations,
 operations, laws and references. [The exporter](catalogue.mjs) produces
 four static JSON documents. The browser needs no application server.
-Keep layout, camera and interaction state outside this interchange boundary.
+Keep pixel layout, camera and interaction state outside this interchange boundary.
 
 Identify each work by a distinctive title-based key and credit all authors
 in publication order. Match reading notes and page numbers to the linked
@@ -17,19 +17,21 @@ in [References](REFERENCES.md), outside the exported catalogue.
 
 | Document | Source and interpretation |
 | --- | --- |
-| `catalogue.json` | Version 1 class declarations, packages and presentations. [data.js](web/data.js) indexes the entire catalogue for search and comparison before filtering the graph. |
-| `operations.json` | [Operations](src/Functorium/Operations.hs) derives signatures from coordinates. [Term](src/core/Functorium/Term.hs) defines and renders the syntax. A bare operation encodes structural fields. [Model](src/Functorium/Model.hs) selects the first binary provider as the primary graph link. |
+| `catalogue.json` | Version 1 class declarations, packages, presentations and the operation atlas. [data.js](web/data.js) indexes the entire catalogue for search and comparison before filtering the graph. |
+| `operations.json` | Standalone projection of the cube cells in the atlas. [Operations](src/Functorium/Operations.hs) derives signatures from coordinates. [Term](src/core/Functorium/Term.hs) defines and renders the syntax. A bare operation encodes structural fields. [Model](src/Functorium/Model.hs) selects the first binary provider as the primary graph link. |
 | `guide.json` | [Guide](src/Functorium/Guide.hs) links each operation and unit to all its providers, sources, diagram paths and examples. The build embeds marked definitions from [Constructions](src/Functorium/Constructions.hs) so the displayed code is what Cabal compiles. |
-| `comparisons.json` | [Edges](src/Functorium/Edges.hs) enumerates differences. [Interactions](src/Functorium/Interactions.hs) attaches evidence to groups of operations independently of adjacency. |
+| `comparisons.json` | Standalone projection of the atlas pairs and interactions. [Edges](src/Functorium/Edges.hs) enumerates differences. [Interactions](src/Functorium/Interactions.hs) attaches evidence to groups of operations independently of adjacency. |
 
 [Evidence](src/Functorium/Evidence.hs) records a class, the exact closed
 term it supplies and a named Haskell witness. Seed one [reduction graph](REDUCTION.md#search-and-matching)
-with every reified method and every operation and unit. At build time,
+with every reified method, cube operation and unit and the additional closed roots in [Shapes](src/Functorium/Shapes.hs). At build time,
 [project each component](src/evidence/Functorium/SignatureIndex.hs) onto
 its cells. The [index splice](src/evidence/Functorium/SignatureIndex/Compile.hs)
 reifies the method signatures and runs the catalogue search once. It
 stores the seeds, labelled graph, measures, component IDs and projections
-in separate literals. The exporter needs only the matches. The evidence
+in separate literals. The exporter reads the methods, matches and seed positions without
+decoding the graph. The component position vector follows the method,
+sorted cell and shape roots, including duplicate terms. The evidence
 suite reads the same index and checks every vertex and edge. Graph
 references use positions in the sorted vertex table. Decoding a bound
 variable checks its position against the enclosing scope. Each literal
@@ -46,6 +48,45 @@ A cell is canonical when its variance’s base class (`Functor` or
 `Contravariant`) supplies its closed term. Link each class once, with
 the base class first. State the laws
 that force coincidence without inferring agreement between implementations.
+
+### Atlas
+
+[Atlas](src/Functorium/Atlas.hs) gives each weak component one operation ID.
+The public key uses a categorical cell, qualified method or shape name.
+A node has a display signature. Each provision edge also keeps the class,
+witness, declared or derived basis and its own signature. Class nodes and
+direct superclass links remain in `concepts` and `relationships`. Preserve
+the reason on each extension. An implementation disagreement belongs in
+[Interactions](src/Functorium/Interactions.hs), outside the class graph.
+
+A slice owns its layout. Cube cells reference two nodes independently,
+one for the binary map and one for the unit. They keep the ordered
+providers of the exact terms. The two charts contain signed-axis choices
+encoded as bits and undirected flips between cell occurrences. Retain
+every occurrence, even when several refer to one component. The
+operational Y flip is the polarity mirror. The Z flip at fixed variance
+is the converse. A strong example needs both round trips for both the
+binary maps and units.
+
+The other six slices have one row per component with a signature in the
+stated shape. For example application and pairing share an ID, as do
+product strength and fmap. For a constrained exchange, require the
+predicate on the other constructor and the element unchanged. A mapped
+traversal stays distinct where the guarded binder blocks reduction.
+Fixed targets use a constant, a reader at a fixed index, or the list
+carrier. Lax points into the functor, oplax points out. In Composition
+join and pure are lax. Representable supplies both inverse laws for
+index and tabulate. Base uses the columns for forward, backward and
+two-direction actions. Phantom requires both mapping dictionaries.
+
+[The browser](web/data.js) indexes every provision in both directions
+before applying any filter. [The inspector](web/atlas.js) draws the
+selected class’s outgoing provisions alongside the stable superclass
+plane, including operations with no slice. Select an operation to see
+all its providers across pages and highlight the visible ones. The
+`slice` and `op` parameters retain a table and component. Cube points
+still use their original categorical routes. A `selected` class can
+accompany a slice, independently of its current camera.
 
 ### Class declarations and instances
 
@@ -644,7 +685,12 @@ It reports the snapshot revision. A difference from the checkout or
 its content pin warns of stale exports. Generated builds enforce the
 pin, and both paths run the same frontend compatibility checks.
 [Nix](flake.nix) filters Cabal inputs and caches the exported data
-separately from the frontend.
+separately from the frontend. The packaged executable uses ordinary
+libraries. An additional set of profiling objects would repeat both
+splices. Keep Haddock and both test suites in the build. The Cabal
+project keeps tests enabled for exports and uses two jobs. The combined
+shell passes the Haskell tool path to Cabal so npm and the frontend
+tools do not invalidate its configuration cache.
 Include Haskell test sources by extension so new modules reach the
 packaged build without making it depend on browser fixtures.
 For local build commands see the [README](README.md).

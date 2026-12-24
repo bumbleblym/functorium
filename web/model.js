@@ -1,7 +1,7 @@
 // Navigation is a projection of the catalogue. A slot is a stable place on
 // a page, independent of the displayed concept and its operation names.
 import { byId, initialPoint, pairs } from './space.js'
-import { declarations, entries, pairings, sourceRoots, structuralLinks } from './data.js'
+import { operations, slices, declarations, entries, pairings, sourceRoots, structuralLinks } from './data.js'
 
 export const pages = [
   {
@@ -196,6 +196,12 @@ export function readRoute(hash, nearest) {
   const valid = (key) => entries[p.get(key)]?.id
   const selected = valid('selected') ?? (p.has('page') ? preferred?.start : old?.[1]) ?? 'Applicative'
   const page = locate(selected, preferred)
+  const point = byId.get(p.get('operations')) ?? edge?.a ?? initialPoint
+  const slice = slices.get(p.get('slice'))?.id ?? 'cube'
+  const mode = p.has('compare') ? 'compare' : slice !== 'cube' ? 'table'
+    : !hash || edge || p.has('operations') ? 'operations' : 'graph'
+  const operation = operations.get(p.get('op'))?.id ??
+    (mode === 'operations' && !valid('selected') && !edge ? point.operation : null)
   const a = valid('a') ?? 'Applicative'
   const b = valid('b') ?? 'Monad'
   return {
@@ -204,24 +210,28 @@ export function readRoute(hash, nearest) {
     focused: !!valid('selected') && p.get('focus') !== '0',
     hidden: new Set(libraries.filter((pkg) => p.getAll('hide').includes(pkg))),
     edge,
-    point: byId.get(p.get('operations')) ?? edge?.a ?? initialPoint,
+    point, slice, operation,
     system: p.get('system') === 'categorical' ? 'categorical' : 'operational',
     projection: p.get('projection') === 'nested' ? 'nested' : 'cube',
-    mode: p.has('compare') ? 'compare' : !hash || edge || p.has('operations') ? 'operations' : 'graph',
+    mode,
     a,
     b: a === b ? nearest(a) : b,
   }
 }
 
-export function writeRoute({ page, selected, focused, hidden, mode, a, b, point, projection, system, edge }) {
-  if (mode === 'operations') {
+export function writeRoute({ page, selected, focused, hidden, mode, a, b, point, projection, system, edge, slice, operation }) {
+  if (mode === 'operations' || mode === 'table') {
     const p = new URLSearchParams({ operations: point.id })
+    if (mode === 'table') p.set('slice', slice)
+    if (operation && (mode === 'table' || operation !== point.operation)) p.set('op', operation)
+    if (focused && !operation) p.set('selected', selected)
     if (edge) p.set('edge', edge.id)
     if (system === 'categorical') p.set('system', system)
     if (projection) p.set('projection', projection)
     return '#' + p
   }
   const p = new URLSearchParams({ page: page.id, selected })
+  if (operation) p.set('op', operation)
   if (!focused) p.set('focus', '0')
   for (const pkg of libraries) if (hidden.has(pkg)) p.append('hide', pkg)
   if (mode === 'compare') {

@@ -173,10 +173,19 @@ matches :: Term -> Term -> Either SeedError Bool
 matches a b = uncurry pair <$> checkPair a b
   where
     pair x y = x == y || y `elem` xs || x `elem` ys || any (`Set.member` first) ys ||
+      split x leftSteps == split y rightSteps ||
       let left = Set.fromList (map fst (search (Set.singleton x)))
       in any (flip Set.member left . fst) (search (Set.singleton y))
       where
-        xs = copies x
-        ys = copies y
+        leftSteps = candidates x
+        rightSteps = candidates y
+        xs = copies leftSteps
+        ys = copies rightSteps
         first = Set.fromList xs
-    copies n = [t | (r,t) <- candidates n, canCopy r]
+    copies steps = [t | (r,t) <- steps, canCopy r]
+    -- A nested sum or product can require several splits on both
+    -- sides. Try one deterministic path of strictly descending copying
+    -- steps before paying for all the competing progress measures.
+    split n steps = case [t | (r,t) <- steps, r == SplitSumDomain || r == SplitProductResult] of
+      t:_ -> split t (candidates t)
+      [] -> n

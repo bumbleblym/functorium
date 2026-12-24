@@ -68,7 +68,7 @@ noChosenValues cls witness = do
         go (ParensE x) = go x
         go (TupE [Just x,Just y]) = children [x,y]
         go (TupE [Nothing,Nothing]) = pure []
-        go (ConE n) | n `elem` ['(,), 'Const, 'Just, 'Nothing, 'This, 'That] = pure []
+        go (ConE n) | n `elem` ['(,), 'Const, 'Just, 'Nothing, 'This, 'That, 'Left, 'Right] = pure []
         go (VarE n) | n `elem` args = pure []
         go (VarE n) = do
           info <- reify n

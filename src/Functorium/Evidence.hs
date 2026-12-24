@@ -2,7 +2,7 @@
 
 -- | Class operations and units, witnessed in the evidence test suite.
 module Functorium.Evidence
-  ( WitnessName (..), Provision (..), provisions, providers, baseClass, isCanonical
+  ( WitnessName (..), Provision (..), provisions, derivedProvisions, strengthProvisions, providers, baseClass, isCanonical
   , SignatureIndex (..), indexSignatures, catalogueIndex
   ) where
 
@@ -13,7 +13,8 @@ import Functorium.SignatureIndex
 import Functorium.SignatureIndex.Compile (compileIndex)
 import qualified Functorium.Identifiers as C
 import Functorium.Operations
-import Functorium.Term (Tensor (..), Term)
+import Functorium.Shapes (seeds, strength)
+import Functorium.Term (Former (..), Tensor (..), Term)
 
 newtype WitnessName = WitnessName Text deriving (Eq, Ord, Show)
 data Provision = Provision C.ClassId Term WitnessName deriving (Eq, Ord, Show)
@@ -30,7 +31,8 @@ isCanonical v t = baseClass v `elem` providers t
 -- Declared witnesses come from the shared graph, including methods
 -- restating an operation under a different class or method name.
 catalogueIndex :: SignatureIndex Method
-catalogueIndex = $(compileIndex [f op | op <- binaryOperations, f <- [operationTerm,unitTerm]])
+catalogueIndex = $(compileIndex [f op | op <- binaryOperations, f <- [operationTerm,unitTerm]]
+                    [t | (_,_,_,t) <- seeds])
 
 -- Only constructions without a declared method need a supplied witness.
 -- Their types and minimality are checked separately in the evidence suite.
@@ -69,3 +71,15 @@ provisions =
 -- Use the closed term for identity since all maps to () share a key.
 providers :: Term -> [C.ClassId]
 providers term = nub [cls | Provision cls provided _ <- provisions, provided == term]
+
+-- Independent constructions, checked like the cube witnesses.
+strengthProvisions :: [Provision]
+strengthProvisions =
+  [ Provision C.Functor (strength (Tensor Product)) (WitnessName "strength'Functor")
+  , Provision C.Applicative (strength (Tensor Sum)) (WitnessName "strength'Applicative")
+  , Provision C.Distributive (strength Fun) (WitnessName "strength'Distributive")
+  ]
+
+derivedProvisions :: [Provision]
+derivedProvisions = strengthProvisions ++
+  [Provision cls t (WitnessName name) | (t,ws) <- derived, (cls,name) <- ws]

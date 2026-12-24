@@ -2068,7 +2068,7 @@ def check_providers(browser,url):
     page.locator('#selectors [data-axis="2"][data-value="Oplax"]').click()
     page.locator('#selectors [data-axis="3"][data-value="Sum"]').click()
     assert page.locator('#structureName').text_content()=='SumUnalt'
-    assert page.locator('#classLink').text_content()=='Proposed'
+    assert page.locator('#classLink').text_content()=='open question'
     counit=unit.locator('[data-go="Comonad"]')
     assert counit.is_visible()
     counit.press('Enter')
@@ -2847,6 +2847,42 @@ def check_coordinates(browser, url, width, height):
         page.close()
 
 
+def check_atlas(browser, url):
+    for width, height in [(320, 568), (1280, 860)]:
+        page = browser.new_page(viewport=dict(width=width, height=height), reduced_motion="reduce")
+        page.goto(url + "#page=functor&selected=Apply")
+        page.locator("#details .provision.lit").first.wait_for()
+        assert page.locator('.wire.dep[data-a="Functor"][data-b="Apply"]').count() == 1
+        page.locator("#toOperations").click()
+        pairing = "id-product.id-product"
+        for point, active in [(pairing, True), ("id-sum.id-product", False)]:
+            assert bool(page.locator(f'#vertices .provided[data-point="{point}"]').count()) == active
+        operation = page.locator('#study .signature').first
+        for text in ("Zip.zip", "MonadZip.mzip", "disagree on lists"):
+            assert text in operation.text_content()
+        for name in ("composition", "strengths", "distributive", "fixed", "base", "closed"):
+            page.locator("#slice").select_option(name)
+            assert page.locator("#tableView tbody tr[aria-selected=true]").count() == int(name == "closed")
+            assert page.locator("#tableView").evaluate("el => el.scrollWidth <= el.clientWidth+1")
+            assert page.locator("#tableView thead th").all_text_contents() == ["Operation", "Lax", "Oplax", "Strong"]
+        page.locator("tbody [data-operation]").first.click()
+        page.locator("#tableView [data-inspect]").click()
+        for cls in ("Apply", "Zip", "Applicative"):
+            assert page.locator(f'#nodes .provider[data-slot="{cls}"]').count() == 1
+        assert not page.locator('#nodes .provider[data-slot="Alt"]').count()
+        assert page.locator('#details .providerLinks [data-go="MonadZip"]').is_visible()
+        page.locator("#searchBtn").click()
+        page.locator("#q").fill("mfix")
+        page.locator("#matches .result").filter(has_text="Operation · Class graph").first.click()
+        assert page.locator("#details h1").text_content() == "MonadFix"
+        assert page.locator("#details .provision.lit [data-operation]").text_content() == "mfix"
+        assert not page.locator("#details .places [data-slice]").count()
+        page.reload()
+        page.locator("#details .operationFocus").wait_for()
+        assert page.locator('#nodes .provider[data-slot="MonadFix"]').count() == 1
+        page.close()
+
+
 def check_catalogue(browser, url):
     """Keep the shell and navigation stable across subjects, including long names."""
     for w, h, theme in [(320, 568, "dark"), (844, 390, "light"), (1362, 900, "light")]:
@@ -3082,7 +3118,7 @@ def check_nested_wires(page):
 # Browser checks already create contexts with their own media and input options.
 GROUPS = {
     "typography": (check_typography,),
-    "catalogue": (check_catalogue, check_graph_sheet, check_inspector_actions),
+    "catalogue": (check_atlas, check_catalogue, check_graph_sheet, check_inspector_actions),
     "branches": (check_branches,),
     "appearance": (check_appearance, check_halos),
     "feedback": (check_inspection, check_orbit_feedback, check_axis_feedback, check_feedback),

@@ -8,7 +8,7 @@
  --accent:#b19aff;--tint:color-mix(in srgb,var(--accent) 13%,transparent);
  --syntax:var(--muted);--type:var(--text);--fn:var(--text);--lit:var(--mid);--comment:var(--muted);
  --shadow:0 10px 42px #0005;
- --mono:ui-monospace,SFMono-Regular,'SF Mono',Menlo,Consolas,'Liberation Mono',monospace;
+ --mono:"DejaVu Sans Mono",ui-monospace,SFMono-Regular,'SF Mono',Menlo,Consolas,'Liberation Mono',monospace;
  --font-xs:.75rem;--font-sm:.8125rem;--font-md:.875rem;--font-lg:1rem;
  --handle:44px;--h:72px;--side:clamp(410px,33.3vw,515px);--gutter:clamp(20px,2vw,34px);
  font:16px/1.5 system-ui,sans-serif;

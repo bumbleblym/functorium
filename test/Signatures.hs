@@ -14,6 +14,7 @@ import qualified Functorium.Declarations as D
 import Functorium.Universe (universe)
 import Functorium.Evidence (indexSignatures)
 import qualified Functorium.Normal as N
+import qualified Functorium.Shapes as Shapes
 import Functorium.Term
 import Functorium.Variance (Polarity (..))
 import Laws (check, checkCase)
@@ -163,7 +164,9 @@ checkComparison = do
       f t = fun t b
       pair = tensor Product
       plus = tensor Sum
-      cases = [a,b,unit Product,unit Sum,q x,q (fun (fun a x) x),
+      nested = plus a (plus a b)
+      cases = [fun nested b, pair (f a) (pair (f a) (f b)), pair (f b) (pair (f b) (f a)),
+               a,b,unit Product,unit Sum,q x,q (fun (fun a x) x),
                f (plus a b),pair (f a) (f b),pair a (plus a b),plus (pair a a) (pair a b),
                q (pair x (plus x b)),fun a (pair b (plus a b)),fun (unit Sum) a,
                Fix Least (name 'x') (plus b x),Quant Universal (binders "x") [Equal x a] x]
@@ -304,11 +307,39 @@ checkInstances = do
       [(Positive,i)] -> i `elem` rows C.Functor && headIs "IO" i && null (D.instanceContext i)
       _ -> False
 
+checkShapes :: IO ()
+checkShapes = do
+  let unary c = Binder (name c) (Arrow Covariant Type Type)
+      at c x = App (Var (name c)) [x]
+      t = at 't'
+      g = at 'g'
+      a = v 'a'
+      law cs = Quant Universal [unary 't', unary 'g', Binder (name 'a') Type] cs
+      premise c = [Class (D.className C.Applicative) [v c]]
+      exchange = fun (t (g a)) (g (t a))
+      fixed x = quantifyTerm Universal [unary 't',Binder (name 'a') Type] (fun (t a) x)
+      e = App (Con (Constructor "e" Type [])) []
+  check "every shape seed is closed and well kinded" $
+    all (\(_,_,_,term) -> kindOf [] term == Right Type) Shapes.seeds
+  check "only a constrained exchange, with the other functor constrained" $
+    Shapes.distributive (law (premise 'g') exchange) == Just "lax" &&
+    Shapes.distributive (law (premise 'g') (fun (g (t a)) (t (g a)))) == Just "oplax" &&
+    Shapes.distributive (law [] exchange) == Nothing &&
+    Shapes.distributive (law (premise 't') exchange) == Nothing &&
+    Shapes.distributive (law (premise 'g') (fun (t (g a)) (t (g a)))) == Nothing
+  check "fixed indices cannot depend on the element" $
+    Shapes.fixed (fixed e) == Just "oplax" &&
+    Shapes.fixed (fixed (fun e a)) == Just "oplax" &&
+    Shapes.fixed (fixed a) == Nothing &&
+    Shapes.fixed (fixed (fun a a)) == Nothing &&
+    Shapes.fixed (fixed (fun e e)) == Nothing
+
 checkSignatures :: IO ()
 checkSignatures = do
   timed "reified declarations" checkDeclarations
   timed "instances and annotations" checkInstances
   timed "constructor evidence" checkConstructors
+  timed "slice shapes" checkShapes
   timed "search grammar" checkGrammar
   timed "qualified signatures" checkConstraints
   timed "list carriers" checkLists

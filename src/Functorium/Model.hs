@@ -79,6 +79,7 @@ data Catalogue = Catalogue
   , concepts :: Map ConceptId Concept
   , relationships :: [Relationship]
   , comparisons :: [Comparison]
+  , atlas :: Value
   } deriving (Eq, Show)
 
 -- | The schema accepted and emitted by the Aeson instances.
@@ -148,13 +149,13 @@ instance ToJSON Catalogue where
   toJSON c = object
     [ "schemaVersion" .= schemaVersion, "packages" .= packages c
     , "concepts" .= concepts c, "relationships" .= relationships c
-    , "comparisons" .= comparisons c
+    , "comparisons" .= comparisons c, "atlas" .= atlas c
     ]
   -- Encode maps in declaration order to keep sidebar links in the same order.
   toEncoding c = pairs
     (  "schemaVersion" .= schemaVersion <> "packages" .= packages c
     <> "concepts" .= concepts c <> "relationships" .= relationships c
-    <> "comparisons" .= comparisons c
+    <> "comparisons" .= comparisons c <> "atlas" .= atlas c
     )
 
 instance FromJSON Catalogue where
@@ -166,4 +167,4 @@ instance FromJSON Catalogue where
         matches (Form _, Presentation {}) = True
         matches _ = False
     unless (all matches (Map.toList entries)) (fail "Concept ID and kind disagree")
-    Catalogue <$> o .: "packages" <*> pure entries <*> o .: "relationships" <*> o .: "comparisons"
+    Catalogue <$> o .: "packages" <*> pure entries <*> o .: "relationships" <*> o .: "comparisons" <*> o .: "atlas"

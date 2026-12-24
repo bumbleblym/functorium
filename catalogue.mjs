@@ -52,13 +52,19 @@ export function generateData(generator, constructions = 'src/Functorium/Construc
       return
     console.log('Generating catalogue')
     const target = 'exe:functorium-catalogue'
-    execFileSync('cabal', ['build', '-v0', target], { stdio: 'inherit' })
-    generator = execFileSync('cabal', ['list-bin', '-v0', target], { encoding: 'utf8' }).trim()
+    const env = { ...process.env, PATH: process.env.FUNCTORIUM_CABAL_PATH ?? process.env.PATH }
+    execFileSync('cabal', ['build', '-v0', target], { env, stdio: 'inherit' })
+    generator = execFileSync('cabal', ['list-bin', '-v0', target], { env, encoding: 'utf8' }).trim()
   }
   const exportData = (...args) => execFileSync(generator, args)
   mkdirSync('dist', { recursive: true })
-  writeFileSync('dist/catalogue.json', exportData())
-  writeFileSync('dist/operations.json', exportData('--operations'))
+  const catalogue = exportData()
+  writeFileSync('dist/catalogue.json', catalogue)
+  // Preserve the standalone downloads as projections of the same atlas.
+  const { slices, pairs, interactions, roundTripCases } = JSON.parse(catalogue).atlas
+  const cells = slices.find(s => s.id === 'cube').cells
+  const operations = cells.map(({ id, operation, unit, providers, unitProviders, mirror, converse, ...op }) => op)
+  writeFileSync('dist/operations.json', JSON.stringify(operations))
 
   // Display the exact definitions compiled by Cabal.
   const guide = JSON.parse(exportData('--guide'))
@@ -67,7 +73,7 @@ export function generateData(generator, constructions = 'src/Functorium/Construc
     [...source.matchAll(/^-- snippet (\w+)\n([\s\S]*?)\n-- end$/gm)].map(([, id, body]) => [id, body]),
   )
   writeFileSync('dist/guide.json', JSON.stringify(guide))
-  writeFileSync('dist/comparisons.json', exportData('--comparisons'))
+  writeFileSync('dist/comparisons.json', JSON.stringify({ pairs, interactions, roundTripCases }))
   if (sourceKey) {
     mkdirSync('dist-newstyle', { recursive: true })
     writeFileSync(stamp, fingerprint(sourceKey))

@@ -2,7 +2,9 @@ import { icon } from './icons.js'
 import { classLabel, codeBlock, esc, fmt, highlight } from './markup.js'
 import { bindSheetGestures } from './sheet.js'
 import { setupOperations } from './operations.js'
-import { entries, pairings, structuralLinks, contrasts, sourceRoots, papers } from './data.js'
+import { provisionGraph, tableView } from './atlas.js'
+import { byId, pairFor, vertices } from './space.js'
+import { operations, providersOf, slices, entries, pairings, structuralLinks, contrasts, sourceRoots, papers } from './data.js'
 import { branches, branchFrame, nearbyFrame } from './branches.js'
 import { compactLayout, layoutFor, pathFor, nodeW, nodeH } from './graph.js'
 import { pages, pageById, libraries, slotOf, locate, project, readRoute, writeRoute } from './model.js'
@@ -13,6 +15,9 @@ const panel=$('#details'),modal=$('#modal'),canvas=$('#canvas'),plane=$('#plane'
 let state, drawer=false, toastTimer
 function update(change,replace=false) {
   const old=state
+  if (change.point && !('operation' in change)) {
+    change = {...change, focused:false, operation:change.edge ? null : change.point.operation}
+  }
   state={...state,...change}
   history[replace?'replaceState':'pushState'](null,'',writeRoute(state))
   render(old)
@@ -20,13 +25,39 @@ function update(change,replace=false) {
 function choose(id) {
   if (!entries[id]) return
   drawer=small.matches
-  update({selected:id, page:locate(id,state.page), focused:true, mode:'graph'})
+  update({selected:id, operation:null, page:locate(id,state.page), focused:true, mode:'graph'})
   if(drawer)peek.focus({preventScroll:true})
 }
 function clearFocus() {
-  if (!state.focused) return
+  if (!state.focused && !state.operation) return
   drawer=false
-  update({focused:false})
+  update({focused:false,operation:null})
+}
+function inspect(operation) {
+  const providers = providersOf(operation)
+  const selected = providers.includes(state.selected) ? state.selected : providers[0] ?? state.selected
+  drawer = small.matches
+  update({mode:'graph',operation,selected,page:locate(selected,state.page),focused:false})
+  if (drawer) peek.focus({preventScroll:true})
+}
+function openSlice(slice, operation = state.operation) {
+  const mode = slice === 'cube' ? 'operations' : 'table'
+  const at = op => op.operation === operation || op.unit === operation
+  const point = mode === 'operations' && !at(state.point) ? vertices.find(at) ?? state.point : state.point
+  update({mode,slice,point,edge:null,operation,focused:!operation && state.focused})
+}
+function selectOperation(id) {
+  const op = operations.get(id)
+  if (state.mode === 'table' && op.slices.includes(state.slice)) {
+    update({operation:id,focused:false})
+    const panel = $('#tableView .operationFocus')
+    panel.focus({preventScroll:true})
+    panel.scrollIntoView({block:'nearest'})
+  } else if (op.slices.length) {
+    const table = op.slices.find(s => slices.get(s).rows?.some(r => r.operation === id && r.name === op.name))
+    openSlice(table ?? op.slices[0],id)
+  }
+  else inspect(id)
 }
 function toast(msg){
  clearTimeout(toastTimer);$('#toast').textContent=msg;$('#toast').classList.add('show');
@@ -122,6 +153,7 @@ function showDetails() {
   </header>
   <div class="detailBody" tabindex="0" role="region" aria-label="Details for ${esc(d.id)}">
     <div class="hero"><p class="lead">${esc(d.description)}</p>${presentationSwitch(d.id)}</div>
+    ${d.kind === 'class' ? provisionGraph(d.id,state.operation) : ''}
     ${rows.join('')}
   </div>`
   $('#pairNow').onclick = () => compare(d.id, nearest(d.id))
@@ -202,6 +234,12 @@ async function copyText(text) {
   }
 }
 document.addEventListener('click', async event => {
+  const action = event.target.closest('button')?.dataset
+  if (action?.slice) return openSlice(action.slice)
+  if (action?.operation) return selectOperation(action.operation)
+  if (action?.inspect) return inspect(action.inspect)
+  if (action?.cell) return update({point:byId.get(action.cell),edge:null})
+  if (action?.trips) return update({edge:pairFor(state.point,byId.get(action.trips))})
   const go = event.target.closest('[data-go]')
   if (go) {
     const formSwitch = go.closest('.forms')
@@ -317,27 +355,30 @@ function drawGraph() {
   )
   $('#wires').innerHTML = '<defs>'+markers.join('')+'</defs>'+edges.map(edge => {
     const {from,to,kind,reason,lit,filtered}=edge
+    const evidence=edge.evidence?.map(id => operations.get(id).name).join(', ')
     const type=kind==='superclass'?'Superclass':'Extension'
     const style=[lit?'dep':'',focused&&!lit?'dim':'',filtered&&!lit?'filtered':''].join(' ')
     return '<path data-kind="'+kind+'" data-a="'+esc(from)+'" data-b="'+esc(to)+'" class="wire '+style+'" d="'+
       pathFor(graph,edge)+'" marker-end="url(#'+(lit?'accent':'line')+')"><title>'+
-      esc(from+' → '+to+' · '+type+' · '+reason)+'</title></path>'
+      esc(from+' → '+to+' · '+type+' · '+reason+(evidence?' Shared operations · '+evidence:''))+'</title></path>'
   }).join('')
+  const providers = providersOf(state.operation)
   const nodeLayer=$('#nodes')
   nodes.forEach(({slot:key,id,filtered,dim},i)=>{
     const el=nodeLayer.children[i]
     const entry=entries[key]
-    const context=focused&&!dim
-    el.className=['node',dim?'dim':'',filtered?'filtered':'',context?'path':''].join(' ')
+    const provider=providers.includes(key)
+    const context=provider || (focused&&!dim)
+    el.className=['node',provider?'provider':'',dim?'dim':'',filtered?'filtered':'',context?'path':''].join(' ')
     el.disabled=filtered&&!context
     el.dataset.node=id
     el.setAttribute('aria-pressed',key===slot)
     const name=id===key ? key : key+' ≃ '+id
-    el.setAttribute('aria-label',name)
+    el.setAttribute('aria-label',provider ? name + ', provides ' + operations.get(state.operation).name : name)
     el.title=[name,entry.op,entry.pkg].join(' · ')+(filtered?' (filtered)':'')
     el.innerHTML='<span>'+esc(key)+'</span>'+(id===key?'':'<small class="equivalent" aria-hidden="true">≃</small>')
   })
-  $('#clear').hidden=!focused
+  $('#clear').hidden=!focused&&!state.operation
   $('#branchPicker').hidden=page.id!=='functor'
   $('#page').innerHTML=icon('layers')+page.title+icon('down')
   for (const el of $$('[data-page]')) {
@@ -402,7 +443,10 @@ document.addEventListener('click',e=>{
   const page=pageById(button.dataset.page)
   closeMenus()
   drawer=false
-  if (page!==state.page) update({page,selected:page.start,focused:false})
+  if (page!==state.page) {
+    const provider = providersOf(state.operation).find(id => page.slots.includes(id))
+    update({page,selected:provider ?? page.start,focused:false})
+  }
   else setDrawer()
   if(button.closest('#pageMenu'))$('#page').focus()
 })
@@ -504,11 +548,24 @@ function search(slot){
    let id=results[i];if(!id)return;
    modal.close();
    if(slot)compare(slot==='a'?id:state.a,slot==='b'?id:state.b);
+   else if(operations.has(id))selectOperation(id);
    else choose(id);
  }
  function draw(){
    let q=input.value.trim().toLowerCase();
    function score(id){
+     const component = operations.get(id)
+     if (component) {
+       const name = component.name.toLowerCase()
+       const aliases = component.edges.map(e=>e.witness.toLowerCase())
+       if (!q) return 1
+       if (name===q || aliases.includes(q)) return -0.5
+       if (name.startsWith(q)) return 1
+       if (aliases.some(a=>a.includes(q)) || name.includes(q)) return 2
+       if (component.edges.some(e=>(e.class+'.'+e.witness).toLowerCase().includes(q)) ||
+           component.signature.toLowerCase().includes(q)) return 3
+       return 6
+     }
      const d=entries[id],key=id.toLowerCase(),op=d.op.toLowerCase();
      if(!q)return 0;
      if(key===q)return -1;
@@ -521,11 +578,15 @@ function search(slot){
      if(d.example.toLowerCase().includes(q))return 5;
      return 6;
    }
-   results=ids.filter(id=>(!slot||id!==state[slot==='a'?'b':'a'])&&score(id)<6).sort((a,b)=>score(a)-score(b)||a.localeCompare(b));
+   const candidates=slot ? ids.filter(id=>id!==state[slot==='a'?'b':'a']) : [...ids,...operations.keys()]
+   results=candidates.map(id=>({id,rank:score(id)})).filter(r=>r.rank<6)
+     .sort((a,b)=>a.rank-b.rank||a.id.localeCompare(b.id)).map(r=>r.id)
    cursor=0; list.scrollTop=0;
    if(results.length)input.setAttribute('aria-activedescendant','opt0')
    else input.removeAttribute('aria-activedescendant')
    list.innerHTML=results.length?results.map((id,i)=>{
+     const op=operations.get(id)
+     if(op)return `<button role="option" aria-selected="${i===cursor}" id="opt${i}" class="result" data-i="${i}"><span>${esc(op.name)}<small>Operation · ${esc(op.slices.map(s=>slices.get(s).name).join(', ') || 'Class graph')}</small></span><code>${esc(op.signature)}</code></button>`
      let d=entries[id];return '<button role="option" aria-selected="'+(i===cursor)+'" id="opt'+i+'" class="result" data-i="'+i+'"><span>'+esc(id)+'<small>'+esc(d.kind === 'presentation'?'Presentation of '+slotOf(id):d.mod)+'</small></span><code>'+esc(d.op)+'</code></button>';
    }).join(''):'<p class="empty">No matches. Try a name like Apply or an operator like &lt;*&gt;.</p>';
  }
@@ -545,6 +606,7 @@ function guide(){
  openModal('info','<div class="modalTop">'+icon('book')+'<h2>Reading the graph</h2><button data-close class="iconBtn" aria-label="Close guide">'+icon('close')+'</button></div>'+
  '<div class="modalBody"><p><b>Solid arrows</b> point from a declared Haskell superclass to the class that requires it. Select a node to trace every prerequisite. Choose Clear focus, click the background or press Esc to see the whole page.</p>'+
  '<p><b>Dashed arrows</b> show conceptual extensions. For example, compatible bind can be extended with pure, but Bind is not a superclass of Monad. Analogies appear in Relationships. Operations lists the classes that provide each operation and unit.</p>'+
+ '<h3>Operation slices</h3><p>Use the arrow beside Operations to switch slices. A solid underline on the cube marks a supplied operation. A dotted underline marks a unit alone. Select an operation to highlight its providers on the graph. Matching types can have different implementations.</p>'+
  '<h3>Pages and libraries</h3><p>Switch pages to explore different topics. On Functor, use Branches to zoom into a topic. Use Libraries to filter the Haskell hierarchy by package. Faint dashed outlines mark filtered classes. A selected path keeps its prerequisites visible across packages.</p>'+
  '<h3>Equivalent presentations</h3><p>Switch presentations in the details panel. A ≃ label marks a presentation sharing its class’s position. The arrows always refer to the named class. Search and Compare include both forms and classes.</p>'+
  '<h3>Controls</h3><p>Drag to pan, scroll or pinch to zoom. Select the zoom percentage to return to the selected class. Press <kbd>0</kbd> to fit, <kbd>/</kbd> to search or <kbd>Esc</kbd> to close a panel. Share the URL to include your selection and filters.</p>'+
@@ -554,30 +616,42 @@ function guide(){
 modal.onclick=e=>{if(e.target.closest('[data-close]'))modal.close();else if(e.target===modal){let r=modal.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)modal.close()}};
 const operationsView = setupOperations(update, openModal)
 function render(old){
- const g=state.mode==='graph', ops=state.mode==='operations'
+ const g=state.mode==='graph', ops=state.mode==='operations', table=state.mode==='table'
+ $('#tableView').hidden=!table
+ $('#slice').value=table?state.slice:ops?'cube':''
  if(!ops&&old?.mode==='operations')operationsView.leave()
  if(!g&&drawer){drawer=false;setDrawer()}
  $('#operations').hidden=!ops
  $('#explore').hidden=!g
  $('#compare').hidden=state.mode!=='compare'
- $('#toOperations').setAttribute('aria-current',ops)
+ $('#toOperations').setAttribute('aria-current',ops||table)
  const helpLabel = ops ? 'Reading the cubes' : 'Guide and sources'
  $('#guide').title=helpLabel
  $('#guide').setAttribute('aria-label',helpLabel)
  $('#toGraph').setAttribute('aria-current',g)
  $('#toCompare').setAttribute('aria-current',state.mode==='compare')
- document.title=(ops?'Operations':g?state.selected:state.a+' vs '+state.b)+' · Functorium'
+ document.title=(table?slices.get(state.slice).name:ops?'Operations':g?state.selected:state.a+' vs '+state.b)+' · Functorium'
  if(ops)operationsView.show(state,old?.mode==='operations')
- else if(g){
+ else if(table){
+   $('#tableView').innerHTML=tableView(slices.get(state.slice),state.focused?slotOf(state.selected):null,state.operation)
+   if(old?.slice!==state.slice || old?.mode!=='table') {
+     $('#tableView').scrollTop=0
+     if (old && document.activeElement === document.body)
+       $('#tableView [aria-pressed=true]').focus({preventScroll:true})
+   }
+ } else if(g){
    drawGraph()
-   if(old?.selected!==state.selected && state.focused && $('.node.offstage[aria-pressed=true]'))
+   if(old?.selected!==state.selected && (state.focused||state.operation) && $('.node.offstage[aria-pressed=true]'))
      revealNode(slotOf(state.selected))
-   if(old?.selected!==state.selected||old?.mode!=='graph')showDetails()
+   if(old?.selected!==state.selected||old?.mode!=='graph'||old.operation!==state.operation)showDetails()
    setDrawer()
  }else renderCompare()
 }
-$('#toOperations').onclick=()=>{if(state.mode!=='operations')update({mode:'operations'})}
-$('#toGraph').onclick=()=>{if(state.mode!=='graph')update({mode:'graph'})};
+$('#slice').innerHTML='<option value="" disabled>Operation slices</option>'+[...slices.values()].map(s=>
+  `<option value="${s.id}">${esc(s.name)}</option>`).join('')
+$('#slice').onchange=e=>openSlice(e.target.value)
+$('#toOperations').onclick=()=>{if(state.mode!=='operations')openSlice('cube')}
+$('#toGraph').onclick=()=>{if(state.mode!=='graph')state.operation?inspect(state.operation):update({mode:'graph'})};
 $('#toCompare').onclick=()=>{if(state.mode!=='compare'){if(state.a===state.selected||state.b===state.selected)compare(state.a,state.b);else compare(state.selected,nearest(state.selected))}};
 function help(){
  if(state.mode==='operations')operationsView.notation()
@@ -609,7 +683,7 @@ function navigate(){
   state=readRoute(location.hash,nearest)
   closeMenus()
   if(modal.open)modal.close()
-  drawer=small.matches && state.mode==='graph' && state.focused
+  drawer=small.matches && state.mode==='graph' && (state.focused||!!state.operation)
   render(old)
 }
 window.addEventListener('hashchange',navigate)

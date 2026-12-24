@@ -1,6 +1,7 @@
 import guide from './guide.json' with { type: 'json' }
 import { icon } from './icons.js'
 import { classLabel, codeBlock, copyButton, esc, highlight } from './markup.js'
+import { restatements, disagreement, neighbourhood } from './atlas.js'
 import { entries } from './data.js'
 
 export const studyFor = (op) => guide.studies[op.className]
@@ -100,7 +101,7 @@ function signature(title, codeId, copyId, value, body) {
   </div>`
 }
 
-export function renderStudy(op) {
+export function renderStudy(op, system = 'operational') {
   const s = studyFor(op)
   const [natural, associative, left, right] = lawsFor(op)
   const base = s.mappingClass
@@ -139,7 +140,8 @@ export function renderStudy(op) {
       'copyType',
       op.operationName + ' :: ' + op.signature,
       paragraph(s.construction) +
-        classes(s.operationClasses, s.canonical, s.coincidingMethods) +
+        classes(op.providers, s.canonical, s.coincidingMethods) +
+        restatements(op.operation) + disagreement(op) +
         code +
         '<h4>Boundary case</h4>' +
         paragraph(s.boundary) +
@@ -152,8 +154,10 @@ export function renderStudy(op) {
       'unitType',
       'copyUnit',
       op.unitName + ' :: ' + op.unitSignature,
-      paragraph(s.unitNote) +
-        classes(s.unitClasses) +
+      (op.unitProviders.length ? '' : '<p class="unitStatus">open question</p>') +
+        paragraph(s.unitNote) +
+        classes(op.unitProviders) +
+        restatements(op.unit) +
         (s.unitCode ? snippet(s.unitCode) : '') +
         (s.unitClasses.length || s.unitCode ? '' : paragraph('No class in the catalogue provides this ' + unitLabel(op).toLowerCase() + '.')) +
         '<h4>Boundary case</h4>' +
@@ -165,6 +169,7 @@ export function renderStudy(op) {
         diagram(left) +
         diagram(right),
     ) +
+    section('Neighbours and strong pairs', '<div id="neighbourhood">' + neighbourhood(op, system) + '</div>') +
     section('Overview and notation', notation) +
     section(
       'Alternative presentations',

@@ -66,3 +66,36 @@ for (const r of relationships) {
       throw new Error('Unknown relationship kind')
   }
 }
+
+// All views use the same component identities. A coordinate describes
+// one presentation, while provisions point to the whole operation.
+export const { atlas } = catalogue
+export const slices = new Map(atlas.slices.map(s => [s.id, s]))
+export const operations = new Map(atlas.operations.map(o => [o.id, { ...o, edges: [], slices: [] }]))
+export const supplied = new Map(Object.keys(entries).map(id => [id, new Set()]))
+for (const edge of atlas.provisions) {
+  operations.get(edge.operation).edges.push(edge)
+  supplied.get(edge.class).add(edge.operation)
+}
+for (const slice of atlas.slices) {
+  const ids = slice.cells ? slice.cells.flatMap(c => [c.operation, c.unit]) : slice.rows.map(r => r.operation)
+  for (const id of new Set(ids)) operations.get(id).slices.push(slice.id)
+}
+// Retain the exact witness ordering of the cell, including canonical
+// mapping classes first, then include any other edges in the component.
+const providers = new Map()
+for (const { operation, providers: binary, unit, unitProviders } of slices.get('cube').cells) {
+  providers.set(operation, binary)
+  providers.set(unit, unitProviders)
+}
+for (const op of operations.values()) {
+  providers.set(op.id, [...new Set([...(providers.get(op.id) ?? []), ...op.edges.map(e => e.class)])])
+}
+export const providersOf = id => providers.get(id) ?? []
+
+// Keep each curated reason, and attach the actual common operations to
+// class extensions. Shared signatures do not assert dictionary agreement.
+for (const link of structuralLinks) {
+  if (link.basis !== 'extension' || entries[link.from].kind !== 'class') continue
+  link.evidence = [...supplied.get(link.from)].filter(id => supplied.get(link.to).has(id))
+}

@@ -1,12 +1,9 @@
 import { defaults } from './settings.js'
 import { incidentOffset, fitAnchor, smoothstep } from './labels.js'
-import comparisons from './comparisons.json' with { type: 'json' }
+import { atlas, slices } from './data.js'
 import { resetPose, rotate, axisVector, spatial, lens, projectCamera } from './camera.js'
-import operations from './operations.json' with { type: 'json' }
-
-// The categorical key survives changes of chart, display name and export order.
-const key = (side) => (side.orientation + '-' + side.tensor).toLowerCase()
-export const vertices = operations.map((op) => ({ ...op, id: key(op.domain) + '.' + key(op.codomain) }))
+const cube = slices.get('cube')
+export const vertices = cube.cells
 export const byId = new Map(vertices.map((v) => [v.id, v]))
 export const initialPoint = byId.get('id-product.id-product')
 const tensor = (side) => ({
@@ -23,24 +20,22 @@ const x = tensor('Domain'),
   w = tensor('Codomain')
 
 export const pairs = new Map(
-  comparisons.pairs.map((record) => [record.id, { ...record, a: byId.get(record.a), b: byId.get(record.b) }]),
+  atlas.pairs.map((record) => [record.id, { ...record, a: byId.get(record.a), b: byId.get(record.b) }]),
 )
 export const pairFor = (a, b) => pairs.get([a.id, b.id].sort().join('~'))
-export const { interactions, roundTripCases } = comparisons
+export const { interactions, roundTripCases } = atlas
 
 function chart(system, y, z) {
   const axes = [x, y, z, w]
-  const coordinates = new Map(
-    vertices.map((op) => [op, axes.map((axis) => (axis.value(op) === axis.choices[0] ? -1 : 1))]),
-  )
+  const layout = cube.charts[system]
+  const coordinates = new Map(vertices.map(op => [op, layout.coordinates[op.id].map(bit => 2 * bit - 1)]))
   // Give physical wires a stable order, independent of endpoint names.
   const slot = (op) => coordinates.get(op).reduce((k, v) => 2 * k + Number(v > 0), 0)
   const corners = new Map(vertices.map((op) => [slot(op), op]))
-  const edges = [...pairs.values()]
-    .filter((pair) => pair[system].length === 1)
-    .map((pair) => {
-      const { a, b } = pair
-      const axis = pair[system][0]
+  const edges = layout.flips
+    .map(record => {
+      const a = byId.get(record.a), b = byId.get(record.b)
+      const pair = pairFor(a, b), axis = record.axis
       return slot(a) < slot(b) ? { a, b, axis, pair } : { a: b, b: a, axis, pair }
     })
     .sort((a, b) => a.axis - b.axis || slot(a.a) - slot(b.a))

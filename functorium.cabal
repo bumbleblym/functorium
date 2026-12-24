@@ -82,6 +82,8 @@ library
     Functorium.ClassEntry
     Functorium.Operations
     Functorium.Evidence
+    Functorium.Atlas
+    Functorium.Shapes
     Functorium.Constructions
     Functorium.Guide
     Functorium.Edges

@@ -1,4 +1,5 @@
 import './test/exports.mjs'
+import './test/atlas.mjs'
 import './test/preferences.mjs'
 import './test/edges.mjs'
 import './test/guide.mjs'

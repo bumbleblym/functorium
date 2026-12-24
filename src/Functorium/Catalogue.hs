@@ -6,13 +6,15 @@ module Functorium.Catalogue (catalogue) where
 import qualified Data.Map.Strict as Map
 import Functorium.Declarations (packageVersions)
 import Functorium.Model
+import qualified Functorium.Atlas as A
 import Functorium.ClassEntry (Note (..), classEntry, superclassEdges)
 import qualified Functorium.Functors as Functors
 
 -- | The versioned collection consumed by the web application.
 catalogue :: Catalogue
 catalogue = Catalogue
-  { packages = Map.fromList packageVersions
+  { atlas = A.atlas
+  , packages = Map.fromList packageVersions
   , concepts = Map.fromList $ Functors.entries ++
     [ ( classEntry Functor
           [ Note ["Maybe"] "Maps over Just and preserves Nothing."

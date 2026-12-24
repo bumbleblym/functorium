@@ -1,13 +1,13 @@
 -- | Project one graph onto the methods and cells that seeded it.
 module Functorium.SignatureIndex
-  ( SignatureIndex (..), indexSignatures, declaredProvisions ) where
+  ( SignatureIndex (..), indexSignatures, indexWithShapes, declaredProvisions ) where
 
 import qualified Data.Map.Strict as Map
 import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified Functorium.Declarations as D
 import Functorium.Identifiers (ClassId)
-import Functorium.Normal (SeedError, ReductionGraph, reductionGraph, componentIds, factorise)
+import Functorium.Normal (SeedError, ReductionGraph, reductionGraph, graphEdges, componentIds, factorise)
 import Functorium.Reification (Method)
 import Functorium.Term (Term)
 import Language.Haskell.TH (nameBase)
@@ -16,6 +16,7 @@ import Language.Haskell.TH (nameBase)
 -- terms for cell identity, even when several share a component.
 data SignatureIndex method = SignatureIndex
   { indexedMethods :: [(Term,method)]
+  , seedComponents :: Map.Map Term Int
   , signatureGraph :: ReductionGraph
   , methodMatches :: Map.Map Term (Set.Set method)
   , cellMerges :: Set.Set (Set.Set Term)
@@ -23,15 +24,22 @@ data SignatureIndex method = SignatureIndex
   }
 
 indexSignatures :: Ord method => [(Term,method)] -> [Term] -> Either SeedError (SignatureIndex method)
-indexSignatures declarations cells = do
-  graph <- reductionGraph (map fst declarations ++ cells)
-  pure (project graph declarations cells)
+indexSignatures = indexWithShapes []
 
-project :: Ord method => ReductionGraph -> [(Term,method)] -> [Term] -> SignatureIndex method
-project graph declarations cells = SignatureIndex declarations graph hits (groups cs) (groups ms)
+-- Extra roots have no cube coordinate. Keep them out of the checks
+-- specific to multiple canonical cells at a single method.
+indexWithShapes :: Ord method => [Term] -> [(Term,method)] -> [Term] -> Either SeedError (SignatureIndex method)
+indexWithShapes shapes declarations cells = do
+  let roots = map fst declarations ++ cells ++ shapes
+  graph <- reductionGraph roots
+  pure (project graph roots declarations cells)
+
+project :: Ord method => ReductionGraph -> [Term] -> [(Term,method)] -> [Term] -> SignatureIndex method
+project graph roots declarations cells = SignatureIndex declarations labels graph hits (groups cs) (groups ms)
   where
     -- Every entry is a seed, including cells with no declared method.
-    component t = componentIds graph Map.! factorise t
+    labels = Map.fromList [(t,Map.findIndex (componentIds graph Map.! factorise t) (graphEdges graph)) | t <- roots]
+    component = (labels Map.!)
     bucket entries = Map.fromListWith Set.union
       [(component t,Set.singleton name) | (t,name) <- entries]
     cs = bucket [(t,t) | t <- cells]

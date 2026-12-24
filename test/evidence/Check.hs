@@ -11,6 +11,7 @@ import qualified Data.Text as Text
 import Derivation (DerivationCheck (..), checkDerivation)
 import qualified Functorium as C
 import Functorium.Universe (universe)
+import Functorium.Shapes (seeds)
 import Functorium.Evidence
 import Functorium.Normal (ReductionGraph, connected, graphEdges, componentIds, graphMeasures, matches)
 import Functorium.Operations (Operation (..), Orientation (..), Side (..), binaryOperations, operationTerm, unitTerm, polarity)
@@ -47,7 +48,11 @@ checkProvisions = do
       resolve = resolveIn graph
       expected = (methodMatches index Map.!)
   timedQ "compiled graph covers every method and cell" $ do
-    let roots = map fst entries ++ map fst cells
+    let roots = map fst entries ++ map fst cells ++ [t | (_,_,_,t) <- seeds]
+    unless (Map.keysSet (seedComponents index) == Set.fromList roots &&
+            all (\t -> seedComponents index Map.! t == Map.findIndex
+              (componentIds graph Map.! N.factorise t) (graphEdges graph)) roots) $
+      fail "wrong component for atlas seed"
     unless (all (\t -> Map.member (N.factorise t) (graphEdges graph)) roots &&
             Map.keysSet (methodMatches index) == Set.fromList (map fst cells)) $
       fail "incomplete compiled signature index"
@@ -60,12 +65,13 @@ checkProvisions = do
         fail ("nondecreasing " ++ show rule ++ " at " ++ show source)
   timedQ "qualified method signatures" (checkQualified entries)
   timedQ "Foldable.foldr to Foldable.toList" (checkFold entries)
-  checked <- forM provisions $ \p@(Provision cls t (WitnessName label)) -> timedQ (Text.unpack label) $ do
+  let allProvisions = provisions ++ strengthProvisions
+  checked <- forM allProvisions $ \p@(Provision cls t (WitnessName label)) -> timedQ (Text.unpack label) $ do
     witness <- resolve p
     case witness of
       Declared name -> pure (cls,t,Just name)
       Derived name -> do
-        issues <- checkDerivation provisions p name
+        issues <- checkDerivation allProvisions p name
         forM_ issues $ \(rule,reason) -> reportError $
           show rule ++ " failed for " ++ Text.unpack label ++ " (" ++ show cls ++ ") at "
           ++ Text.unpack (T.renderTerm t) ++ ": " ++ reason

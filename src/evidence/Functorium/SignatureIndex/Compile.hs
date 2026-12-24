@@ -22,15 +22,24 @@ import Language.Haskell.TH.Syntax (lift)
 
 -- | Run the full catalogue search in one splice. Separate literals let
 -- an exporter demand the matches without decoding the graph or its seeds.
-compileIndex :: [Term] -> Q Exp
-compileIndex cells = do
+compileIndex :: [Term] -> [Term] -> Q Exp
+compileIndex cells shapes = do
   entries <- methodSignatures
-  i <- either (fail . show) pure (indexSignatures entries cells)
+  i <- either (fail . show) pure (indexWithShapes shapes entries cells)
   let graph = signatureGraph i
       bytes = pack (putGraph graph)
+      -- Reuse the existing method and cell literals. Store just a vector
+      -- of component positions in seed order, including duplicates.
+      positions = map (seedComponents i Map.!) (map fst entries ++ Map.keys (methodMatches i) ++ shapes)
+      labels = pack (put positions)
+  unless (unpack get labels == positions) (fail "component positions failed their binary round trip")
   unless (unpack getGraph bytes == graph) (fail "graph failed its binary round trip")
-  [| SignatureIndex $(literal entries) (unpack getGraph $(lift bytes))
-       $(literal (methodMatches i)) $(literal (cellMerges i)) $(literal (restatements i)) |]
+  [| let methods = $(literal entries)
+         hits = $(literal (methodMatches i))
+         roots = map fst methods ++ Map.keys hits ++ $(literal shapes)
+         components = Map.fromList (zip roots (unpack get $(lift labels)))
+     in SignatureIndex methods components (unpack getGraph $(lift bytes))
+          hits $(literal (cellMerges i)) $(literal (restatements i)) |]
   where
     literal :: (Data a, Eq a) => a -> Q Exp
     literal value = do

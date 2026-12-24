@@ -90,6 +90,21 @@ Compare guide providers with the compiled witnesses, check exported links
 against the catalogue and open the corresponding signature in the browser.
 Avoid copying the same list of expected names into every layer.
 
+## Check the atlas
+
+Check every seed position against the compiled graph and keep the exact
+cube merge fixtures. Exercise the fixed and constrained shapes with a
+changed index, missing predicate and wrong constraint owner. Compare the
+[export](test/atlas.mjs) with independent row signatures and directions,
+including negative membership and shared coordinates. Keep the standalone
+downloads consistent with the atlas. Check every binary and unit label
+against its own provider set in the Chrome harness.
+
+Run `python3 -B test/render.py --group catalogue` for the selection journey.
+Trace Apply to pairing and exclude choice, follow an operation back to
+its providers, then search for an unsliced method and reload the route.
+Check both phone and desktop layouts.
+
 ## Check declarations against GHC
 
 Build the signature language alone with `cabal build lib:core`. Build the

@@ -1079,8 +1079,10 @@
           summaries[1].firstElementChild.textContent === title,
         'Operation and ' + title,
       )
-      check(op.relatedClass || $('#classLink').textContent === 'Proposed', 'Short proposed label')
+      check(($('#classLink').textContent === 'open question') === !op.relatedClass, 'Exactly empty binary cells are open')
       const study = studies[op.className]
+      check(($('#study .unitStatus')?.textContent === 'open question') === !study.unitClasses.length,
+        'Exactly empty units are open')
       for (const [index, summary] of summaries.entries()) {
         const detail = summary.parentElement
         const providers = [...detail.querySelectorAll('.providers button')].map((b) => b.dataset.go)

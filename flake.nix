@@ -25,6 +25,9 @@
         preConfigure = ''
           export FUNCTORIUM_PACKAGE_DB="$packageConfDir"
         '';
+        # The site and both test executables use the ordinary libraries.
+        # Building a second set of .p_o files reruns both GHC splices.
+        enableLibraryProfiling = false;
         isLibrary = true;
         isExecutable = true;
         libraryHaskellDepends = with pkgs.haskellPackages;
@@ -111,6 +114,13 @@
           default = pkgs.mkShellNoCC (haskell // {
             packages = haskell.packages ++ frontend;
             FUNCTORIUM_FRONTEND_ONLY = "0";
+            # Cabal includes PATH in its configuration cache key. Use the
+            # Haskell shell's path for Cabal, even inside npm scripts.
+            shellHook = ''
+              frontendBins="${pkgs.lib.makeBinPath frontend}:"
+              export FUNCTORIUM_CABAL_PATH="''${PATH/$frontendBins/}"
+              unset frontendBins
+            '';
           });
         });
 
