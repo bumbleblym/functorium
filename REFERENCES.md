@@ -100,7 +100,7 @@ key.
 
 Kim B. Bruce, Roberto Di Cosmo & Giuseppe Longo (1992)
 
-The [proof of Theorem 2.6](https://www.di.ens.fr/users/longo/files/Provable_isomorphisms_of_types.pdf#page=5)
+The [proof of Theorem 2.6](https://www.di.ens.fr/users/longo/files/Provable_isomorphisms_of_types.pdf#page=6)
 gives inverse maps for currying (axiom 3), splitting product results
 (4) and removing the terminal object from products and arrows (5–7).
 
@@ -116,33 +116,25 @@ isomorphic.
 
 Paolo Pistone & Luca Tranchini (2021)
 
-The conference paper gives Eqs. (1)–(4) on pp. 35:4–35:5. The
-[reducer](ARCHITECTURE.md#single-step-theory) and its tests use the
-section, equation and figure numbers of the extended version (arXiv v3).
+[CSL 2021](https://drops.dagstuhl.de/storage/00lipics/lipics-vol183-csl2021/LIPIcs.CSL.2021.35/LIPIcs.CSL.2021.35.pdf)
+is the published baseline. The [reducer](ARCHITECTURE.md#single-step-theory)
+and its tests use the numbering of the [extended version](https://arxiv.org/pdf/1907.03481v3).
+Use this correspondence when checking a rule against the publication.
 
-- [§2, p. 5](https://arxiv.org/pdf/1907.03481#page=5). Eqs. (1)–(2)
-  eliminate a quantifier using a representable or corepresentable input.
-  Eqs. (3)–(4) use least and greatest fixed points of a positive type.
-  Definition 2.1 and Fig. 3 combine families of inputs and introduce a
-  fixed point only when the eliminated variable occurs in the family.
-  Definition 2.1 also gives the [existential encoding](ARCHITECTURE.md#binder-translations).
-- [Fig. 4, p. 6](https://arxiv.org/pdf/1907.03481#page=6). Parts a–c
-  group the structural isomorphisms for arrows and quantifiers, products
-  and sums, and fixed points. [§4.1, Lemma 4.1](https://arxiv.org/pdf/1907.03481#page=9)
-  describes the normal form for the arrow and universal fragment.
-- [§5.1, Figs. 6–8](https://arxiv.org/pdf/1907.03481#page=12).
-  Proposition 5.2 and Definition 5.3 describe reduction on polynomial
-  trees. Example 5.2 supplies the three-step example in the tests.
-- [§5.2, pp. 13–15](https://arxiv.org/pdf/1907.03481#page=13).
-  Eliminating either of two variables can block the other. Theorem 5.6
-  relates coherence to convergence under standard reduction.
-  [Lemma 7.2](https://arxiv.org/pdf/1907.03481#page=22) gives uniqueness
-  for convergent uniform reductions with the same skeleton.
-- [§6, Definition 6.2](https://arxiv.org/pdf/1907.03481#page=19) and
-  [Appendix A](https://arxiv.org/pdf/1907.03481#page=32) give the
-  naturality assumptions and justification of the schemas.
-  [Fig. 13a](https://arxiv.org/pdf/1907.03481#page=21) gives the
-  polymorphic encodings of both fixed points.
+| Subject | CSL 2021 | Extended version |
+| --- | --- | --- |
+| Yoneda schemas, Eqs. (1)–(4) and existential encoding | §2, Definition 1 | [§2, Definition 2.1, Fig. 3](https://arxiv.org/pdf/1907.03481#page=5) |
+| Structural isomorphisms for arrows and quantifiers, products and sums, fixed points | Appendix A, Figs. 9–11 | [Fig. 4a–c](https://arxiv.org/pdf/1907.03481#page=6) |
+| Arrow and universal normal form, polynomial trees | §4, Definitions 5–7 | [§§4.1–4.2, Lemma 4.1, Definitions 4.1–4.3](https://arxiv.org/pdf/1907.03481#page=9) |
+| Modular occurrences and eliminability | §5, Definitions 9–10 | [§5.1, Definitions 5.1–5.2](https://arxiv.org/pdf/1907.03481#page=11) |
+| Four tree rewrites and the three-step example | Proposition 13, Definition 14, Example 15, Figs. 4–6 | [Proposition 5.2, Definition 5.3, Example 5.2, Figs. 6–8](https://arxiv.org/pdf/1907.03481#page=12) |
+| Termination, coherence and standard reduction | §6, Proposition 17, Definitions 18, 20, 22, Theorem 23 | [§5.2, Proposition 5.4, Definitions 5.4–5.6, Theorem 5.6](https://arxiv.org/pdf/1907.03481#page=13) |
+| Alternating paths and characteristic | §6, Definitions 25–26 | [§5.3, Definitions 5.7–5.8](https://arxiv.org/pdf/1907.03481#page=16) |
+| Naturality and justification of the schemas | Appendix B, Definition 37 | [§6, Definition 6.2](https://arxiv.org/pdf/1907.03481#page=19) and [Appendix A](https://arxiv.org/pdf/1907.03481#page=32) |
+
+The extended version gives the [fixed-point encodings in Fig. 13a](https://arxiv.org/pdf/1907.03481#page=21).
+[Lemma 7.2](https://arxiv.org/pdf/1907.03481#page=22) gives uniqueness
+for convergent uniform reductions with the same skeleton.
 
 ## Kinds and variance
 

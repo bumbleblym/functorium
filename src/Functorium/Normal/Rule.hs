@@ -1,8 +1,10 @@
 -- | Judgments in the total, extensional model of ARCHITECTURE.md.
 -- Rewriting under an opaque head assumes transport of isomorphisms.
 -- Yoneda also assumes parametricity and lawful declared mapping actions.
--- Equation and figure numbers follow Pistone & Tranchini, extended §2
--- <https://arxiv.org/pdf/1907.03481#page=5 The Yoneda Reduction of Polymorphic Types>.
+-- The baseline is Pistone & Tranchini, /The Yoneda Reduction of Polymorphic
+-- Types/, CSL 2021, Definition 1 and Figs. 9–11. Use the numbering of the
+-- <https://arxiv.org/pdf/1907.03481#page=5 extended version> below.
+-- REFERENCES.md maps both editions, including the tree rules in §5.
 module Functorium.Normal.Rule
   ( Rule (..), StructuralLaw (..), DerivedRule (..), rules ) where
 
@@ -46,11 +48,11 @@ data StructuralLaw
 
 data DerivedRule
   = Absorption
-    -- ^ Fig. 4b, rows 3–4. Given a map to Void, any map out of
-    -- the same domain is determined, even with extra arguments.
+    -- ^ Curry extra inputs, reverse 'SplitProductResult' and apply
+    -- 'ProductAnnihilation'. See Fig. 4b, rows 3–4 and Theorem 2.6, axiom 4.
   | ExposeRepresentingMaps V.Variance
-    -- ^ Use Eq. (2) backwards then (1) for covariance. Exchange
-    -- equations for contravariance. Consume the fresh maps at once.
+    -- ^ Reverse Eq. (2) then use Fig. 3's upper schema for covariance.
+    -- Reverse Eq. (1) then use the lower schema for contravariance.
   deriving (Eq, Ord, Show)
 
 -- | Presentation order, independent of search. Follow Fig. 4 row by row,

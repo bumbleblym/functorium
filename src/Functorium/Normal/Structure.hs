@@ -93,8 +93,9 @@ productOf = Normal . sort . absorb
 products :: [Normal n] -> Normal n
 products ns = productOf [p | Normal ps <- ns, p <- ps]
 
--- Derived from Fig. 4b. A map into Void makes the corresponding domain
--- initial, so any map out of it is unique. Keep all other multiplicities.
+-- Curry extra inputs, then use axiom 4 backwards and Fig. 4b, row 4:
+-- (u → Void) × (u → a) ≅ u → (Void × a) ≅ u → Void.
+-- Keep all other multiplicities.
 absorb :: [Power n] -> [Power n]
 absorb ps = filter (needed negatives) (nub negatives ++ others)
   where

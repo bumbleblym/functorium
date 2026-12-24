@@ -160,11 +160,19 @@ particular instance obeys its laws.
 
 #### Single-step theory
 
-The [rule vocabulary](src/Functorium/Normal/Rule.hs) names each mathematical
-judgment independently of the reduction strategy. `rules` lists the implemented
-judgments in the order of [Pistone & Tranchini, extended §2](REFERENCES.md#the-yoneda-reduction-of-polymorphic-types),
-followed by additional structural laws and derived rules. Neither presentation
-order nor `Ord` gives a step priority.
+Use [Pistone & Tranchini](REFERENCES.md#the-yoneda-reduction-of-polymorphic-types)
+as the baseline. Their Definition 1 specifies isomorphisms. Definition 14
+specifies a directed reduction on polynomial trees. Functorium implements
+a [subset](#coverage-gaps) directly on factored signatures. A published
+equation can justify a transformation even when the paper's directed
+procedure would never take that step.
+
+The [rule vocabulary](src/Functorium/Normal/Rule.hs) follows the extended
+version's numbering. The Yoneda cases specialise Fig. 3. The structural
+laws follow Fig. 4, then two laws from Bruce, Di Cosmo & Longo. Document
+any further step by giving its derivation and the assumptions it uses.
+Overlapping laws can explain the same result. Neither presentation order
+nor `Ord` gives a step priority.
 
 Structural laws and absorption assume total, extensional equality. Congruence
 under opaque heads requires transport of isomorphisms. The Yoneda family and
@@ -201,9 +209,11 @@ form a product in the source. Both rows require `A` to be positive in
 family. Only a recursive family needs a fixed-point binder. The same
 direction then determines whether to take the least or greatest fixed point.
 
-The implementation splits these cases. `Yoneda` and `EmptyFamily`
-handle non-recursive families. `LeastFixedPoint` recognises a subset of
-the recursive covariant case separately.
+`Yoneda` and `EmptyFamily` handle non-recursive families. A covariant
+source can already contain an explicit existential. A contravariant
+target can retain its local universals when `removeInput` removes `x`.
+`LeastFixedPoint` handles recursive covariant families with bare recursive
+fields and a remainder that uses `x`.
 
 For example, eliminating `x` before splitting `(x × (a + b)) → x` gives
 `μx. x × (a + b)`. Splitting first gives `μx. (x × a) + (x × b)`.
@@ -236,14 +246,39 @@ names the law separately from the helpers that implement it.
 
 #### Derived rules
 
-- **`Absorption`** follows from Fig. 4b, rows 3–4. Given `u → Void`, a map
-  from `(u,v)` is uniquely determined. Compare the inputs in a common scope
-  before removing that factor or a duplicate `u → Void` in a product.
-- **`ExposeRepresentingMaps v`** gives each dependent input `f t` a fresh
-  `p`. For covariance use Eq. (2) backwards to replace the input by `f p`
-  and `p → t`, then contract with Eq. (1). For contravariance exchange the
-  equations and use `t → p`. Consume all fresh maps in the same step,
-  skipping mere renamings and retaining direct alternatives.
+These steps combine existing isomorphisms. Their names describe the
+combinations used by Functorium.
+
+**`Absorption`** removes a map determined by a map into `Void`. Curry
+the extra inputs, apply `SplitProductResult` backwards and use
+`ProductAnnihilation` (Fig. 4b, rows 3–4 and Bruce, Di Cosmo & Longo,
+Theorem 2.6, axiom 4).
+
+```text
+(u → Void) × ((u × v) → a)
+  ≅ (u → Void) × (u → (v → a))
+  ≅ u → (Void × (v → a))
+  ≅ u → Void
+```
+
+Compare inputs under aligned universal binders. Taking the second map to
+be another `u → Void` also explains why that factor can be deduplicated.
+
+**`ExposeRepresentingMaps v`** introduces a fresh `p` for each dependent
+input `F t`. For a fixed surrounding result `R`, the first step is an
+inverse Yoneda isomorphism. The second eliminates the original variable
+using the whole family of maps, including any already present.
+
+| Action of `F` | Replace `F t → R` by | First step | Second step |
+| --- | --- | --- | --- |
+| Covariant | `∀p. (p → t) → F p → R` | Eq. (2) backwards | Fig. 3, upper schema |
+| Contravariant | `∀p. (t → p) → F p → R` | Eq. (1) backwards | Fig. 3, lower schema |
+
+For example, exposing both inputs of `∀x. F x → F x → F x` gives
+`∀a b. F a → F b → F (a + b)` for covariant `F`. This relates `(<|>)`
+to the Alt cell. Exposing the function input of `(<*>)` gives the Apply
+cell by currying. Consume the fresh maps in the same step, skip mere
+renamings and retain direct alternatives.
 
 #### Search and matching
 
@@ -276,10 +311,14 @@ the extended paper remain unported in whole or in part.
 | Fig. 4c, row 1 | Vacuous fixed-point elimination | `μx. A ≅ A ≅ νx. A` when `x` is absent from `A`. |
 | Fig. 4c, row 2 | Least and greatest fixed-point unfolding | `μx. A(x) ≅ A(μx. A(x))` and `νx. A(x) ≅ A(νx. A(x))`. |
 
-The [four tree rewrites in Fig. 6a–d](https://arxiv.org/pdf/1907.03481#page=12)
-present the two schemas on polynomial trees (§5.1, Proposition 5.2 and
-Definition 5.3). The reducer works directly on factored types. It has
-no implementation of the tree eliminability test or those rewrites.
+The [polynomial-tree procedure](REFERENCES.md#the-yoneda-reduction-of-polymorphic-types)
+is a separate coverage gap. Functorium does not construct the trees (§4),
+test modularity and eliminability or implement the four tree rewrites
+(§5.1, Fig. 6a–d). The tests reproduce Example 5.2 on factored types.
+Search explores alternatives without computing coherence, standard reduction
+or characteristic (§§5.2–5.3). Proposition 5.4 establishes termination for
+the paper's directed tree rules. It gives no termination guarantee for
+additional steps or unrestricted unfolding.
 
 ### Study evidence
 

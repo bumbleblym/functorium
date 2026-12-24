@@ -107,8 +107,9 @@ leastFixedPoint env i (Power (Normal inputs) output) = do
       carrier = atom (AFix Least (rename abstract family))
   substitute i carrier body
 
--- Derived from §2. For covariant f use Eq. (2) backwards on f p -> r
--- to expose f p and p -> t, then Eq. (1). Swap equations for contravariance.
+-- For covariant f use Eq. (2) backwards on f t -> r to expose f p
+-- and p -> t, then contract the family by Fig. 3 (upper schema).
+-- For contravariant f reverse Eq. (1) and use the lower schema.
 -- Each recursive call adds one fresh p. Consume all maps before closing
 -- the fresh scopes, so no intermediate renaming becomes a search step.
 exposeRepresentingMaps :: Env ('S n) -> Fin ('S n) -> V.Variance -> [Normal n]

@@ -38,11 +38,13 @@ examples rule = case rule of
     let here = mapped v
         source = represented v a
         many t = allX (fun (hom v a) (fun (hom v t) fx))
+        single t = (here (represented v t), here (f t))
     in Branch
-      ((here source, here (f a)) :|
+      (single a :| [single (closedOverB v a)] ++
         [(here (many t), here (f (joinAt v a t))) | t <- [a,b]])
       (mapped (dual v) source :| [invariant source, source,
-        here (mixed v), here (represented v (hom (dual v) a))])
+        here (mixed v), here (represented v (hom (dual v) a)),
+        here (represented v (closedOverB v x))])
   -- Eq. (3) and Fig. 3. The field restriction belongs to this recogniser.
   LeastFixedPoint -> Branch
     ((co (algebraInput x), co (f (least x))) :|
@@ -114,17 +116,21 @@ examples rule = case rule of
   Structural TerminalResult ->
     let terminal t = (fun a (unit t), one)
     in Canonical (terminal Product) (terminal Sum)
-  -- Derived from Fig. 4b, rows 3–4. The extra map needs the entire input.
+  -- Curry, use SplitProductResult backwards, then product annihilation.
+  -- The extra map needs the entire input.
   Derived Absorption ->
     let absorb t = (pair (fun a zero) (fun (pair t b) c), fun a zero)
     in Canonical (absorb a) (absorb x)
-  -- Derived by using Eqs. (1) and (2) in opposite directions.
+  -- Reverse Eq. (2) then use the upper schema of Fig. 3 for covariance.
+  -- Reverse Eq. (1) then use the lower schema for contravariance.
   Derived (ExposeRepresentingMaps v) ->
     let here = mapped v
     in Branch
       ((here shared, here (separate (joinAt v))) :|
-        [(here (mixed v), here (allX (fun fx (f (joinAt v a x)))))])
-      (mapped (dual v) shared :| [invariant shared, here renameOnly, here (blocked (g x))])
+        [(here (mixed v), here (allX (fun fx (f (joinAt v a x))))),
+         (here (application v x), here (allX (binary x a (argument (dual v) x))))])
+      (mapped (dual v) shared :|
+        [invariant shared, here renameOnly, here (blocked (g x)), here (application v (g x))])
   where
     a = var 'a'
     b = var 'b'
@@ -149,6 +155,11 @@ examples rule = case rule of
     joinAt = tensor . tensorAt
     hom V.Covariant t = fun t x
     hom V.Contravariant t = fun x t
+    -- Fig. 3 with the local parameter already closed. Only the second
+    -- case moves its binder across the hom during factorisation.
+    closedOverB V.Covariant t =
+      Quant Existential [Binder (singletonName 'b') Type] (g (pair b t))
+    closedOverB V.Contravariant t = bind "b" (g (pair b t))
     represented v t = allX (fun (hom v t) fx)
     mixed v = allX (fun (hom v a) (fun fx fx))
     bare V.Covariant = (allX x, zero)
@@ -156,6 +167,11 @@ examples rule = case rule of
     binary p q r = fun (f p) (fun (f q) (f r))
     shared = allX (binary x x x)
     separate op = bind "ab" (binary a b (op a b))
+    -- Hold a fixed in (<*>) and its contravariant counterpart. An opaque
+    -- g around x prevents recovery of the representing map.
+    argument V.Covariant = fun a
+    argument V.Contravariant = pair a
+    application v t = allX (binary (argument v t) a x)
     renameOnly = allX (fun fx fx)
     blocked t = allX (fun t (binary x x x))
     algebraInput t = allX (fun (fun t x) fx)

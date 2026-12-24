@@ -316,7 +316,7 @@ checkYoneda = do
     same (co (both (binary (fun aTerm bTerm) aTerm bTerm))) (co (cell pair)) &&
     same (co (both (allX (fun (fun aTerm (fun bTerm x)) (binary aTerm bTerm x)))))
          (co (cell pair))
-  -- ExposeRepresentingMaps combines the two equations in opposite directions.
+  -- ExposeRepresentingMaps introduces fresh maps before family elimination.
   check "a shared parameter separates into independent inputs according to variance" $
     same (co choiceAtX) (co (cell choice)) &&
     same (contra choiceAtX) (contra (cell pair)) &&
@@ -431,7 +431,7 @@ checkUniversalProducts = do
     not (same (q (choice (fTerm aTerm) bTerm)) (choice (q (fTerm aTerm)) (q bTerm))) &&
     not (same (q (fTerm (pair aTerm bTerm))) (pair (q (fTerm aTerm)) (q (fTerm bTerm)))) &&
     not (same (q (fTerm aTerm)) (fTerm (q aTerm)))
-  -- Absorption is derived using the empty domain of Fig. 4b.
+  -- Absorption under aligned universal binders (Fig. 4a–b and axiom 4).
   check "absurdity matches quantified inputs after removing unused binders" $
     let negative = fun (fTerm aTerm) (unit Sum)
         result = fun (fTerm aTerm) bTerm

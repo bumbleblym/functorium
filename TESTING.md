@@ -86,10 +86,13 @@ observable. A subsequent reduction can hide a mistake.
 | Domain distribution | `domainCases` returns the expected alternatives, preserving multiplicity. | An input with no sum remains a single unchanged case. |
 | Branching | `oneStep` returns the exact immediate targets for that label. | The label has no target, even when another rule fires. |
 
-Keep the [vocabulary](src/Functorium/Normal/Rule.hs) and
-[theory](ARCHITECTURE.md#single-step-theory) in source order. Cite the
-equation or figure for each judgment. For a derived step, identify the
-equations and their directions. State any narrower implementation restriction.
+Give each step one name across the [vocabulary](src/Functorium/Normal/Rule.hs),
+[theory](ARCHITECTURE.md#single-step-theory) and examples. Cite the specific
+equation, figure or theorem using the [edition correspondence](REFERENCES.md#the-yoneda-reduction-of-polymorphic-types).
+For a composition, give the constituent laws and their directions. Record
+narrower implementation limits separately from the premises of the law.
+Where a step enables a catalogue match, test the step directly and check the
+real method through the evidence index.
 
 Pattern match exhaustively on `Rule`, including `StructuralLaw` and
 `DerivedRule`, and run every entry in `rules`. Share the tensor examples
