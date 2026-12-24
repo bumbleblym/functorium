@@ -108,8 +108,8 @@ which may still contain named free heads. Kind checking remains separate.
 Use the result of removing a binder as evidence of independence.
 `strengthenAt` takes a finite index in the current scope. It returns the
 term one scope shallower when the slot is unused and fails on any reference
-to that slot. A direct representing object therefore lives outside the
-eliminated scope before substitution begins.
+to that slot. If the family depends on that slot, rebind it under
+the chosen fixed point before substitution.
 
 Following [de Bruijn §§4–6](REFERENCES.md#type-structure-and-binding),
 `normaliseIn` resolves bound heads by position before sorting. Free heads
@@ -160,69 +160,48 @@ particular instance obeys its laws.
 
 #### Single-step theory
 
-Use [Pistone & Tranchini](REFERENCES.md#the-yoneda-reduction-of-polymorphic-types)
-as the baseline. Their Definition 1 specifies isomorphisms. Definition 14
-specifies a directed reduction on polynomial trees. Functorium implements
-a [subset](#coverage-gaps) directly on factored signatures. A published
-equation can justify a transformation even when the paper's directed
-procedure would never take that step.
+Use [Pistone & Tranchini, CSL 2021](REFERENCES.md#the-yoneda-reduction-of-polymorphic-types),
+Definition 14 and Figure 5, for the directed Yoneda step. Add a rule only
+when a [failing example](TESTING.md#test-a-reduction) requires it. Keep
+one [rule vocabulary](src/Functorium/Normal/Rule.hs) and one search.
+The order of the names gives no step priority.
 
-The [rule vocabulary](src/Functorium/Normal/Rule.hs) follows the extended
-version's numbering. The Yoneda cases specialise Fig. 3. The structural
-laws follow Fig. 4, then two laws from Bruce, Di Cosmo & Longo. Document
-any further step by giving its derivation and the assumptions it uses.
-Overlapping laws can explain the same result. Neither presentation order
-nor `Ord` gives a step priority.
+For arrows and universals, the factored form stores the tree of
+Definitions 5–6 directly. Adjacent universals bind at one node. Its
+`Power` stores the children in the input and the head in the result.
+An arrow input reverses polarity. Reading polarity relative to the binder
+lets the same two cases handle positive contexts (Fig. 5a/b) and negative
+contexts (Fig. 5d/c).
 
-Structural laws and absorption assume total, extensional equality. Congruence
-under opaque heads requires transport of isomorphisms. The Yoneda family and
-exposure additionally require parametricity and lawful mapping. The recursive
-case uses the initial algebra of the positive family.
+To eliminate `x`, collect the input heads equal to `x` for covariance,
+or a bare argument `x` within each matching input for contravariance.
+These are the modular positions one or two edges from the binder.
+The binder's own head is excluded, as are parallel occurrences of the
+same colour (Definitions 9–10). Removing one of two parallel arguments
+leaves a negative occurrence in the proposed family. Two bare inputs
+at the root are checked directly. Different maps may share a target.
 
-In `∀x. (a → x) → B x`, the remainder `B x` includes every input left
-after collecting the representing maps. Following [§2, Notation 2.1](https://arxiv.org/pdf/1907.03481#page=4),
-`maps` reverses polarity in arrow inputs. For constructor arguments it
-also composes the declared variances. An invariant or unknown
-argument cannot justify dependence on `x` in one direction alone.
-Only binders of kind `Type` can be eliminated this way.
+The remaining occurrences must have the polarities in Proposition 13.
+Every family member must be positive in `x`. The remainder `B`, including
+all uncollected inputs, must have the action in the table. For Haskell
+constructor applications, compose declared variances along each path.
+Unknown and invariant heads cannot justify a one-way action. Only
+variables of kind `Type` can be eliminated.
 
-| Rule | What the implementation recognises | Basis |
-| --- | --- | --- |
-| `Yoneda Covariant` | Remove maps `aᵢ → x` and substitute the sum of the sources in covariant `B x`. | §2, Eq. (1), Fig. 3 |
-| `Yoneda Contravariant` | Remove maps `x → aᵢ` and substitute the product of the targets in contravariant `B x`. | §2, Eq. (2), Fig. 3 |
-| `LeastFixedPoint` | For inputs `Dᵢ x → x`, substitute `μx. Σᵢ Dᵢ x` in a covariant remainder that uses `x`. | §2, Eq. (3), Fig. 3 |
-| `EmptyFamily v` | With no representing maps, the same substitution uses the unit of `representingTensor v`. The empty sum is `Void`, the empty product `()`. | Fig. 3 at zero inputs, Eqs. (1)–(2) with the unit laws of Fig. 4b |
+[Definition 1](REFERENCES.md#the-yoneda-reduction-of-polymorphic-types)
+gives the substitution in type notation (extended Fig. 3). Each `zᵢ`
+stands for the variables local to one input. Close each member separately,
+combine the family and substitute the resulting carrier in `B`.
 
-[Figure 3 and Definition 2.1](https://arxiv.org/pdf/1907.03481#page=5)
-give two generalised Yoneda schemas. Eqs. (1)–(4) are their single-map
-instances without local quantifiers. The two rows below are the schemas.
-The last two columns show what replaces `x` in the remainder `B(x)`.
-
-| Required variance of `B` | Family of inputs | Combined type `A(x)` | `x` absent from `A` | `x` occurs in `A` |
+| Rule and required action of `B` | Inputs | Family `A(x)` | Constant carrier | Recursive carrier |
 | --- | --- | --- | --- | --- |
-| Covariant | `∀zᵢ. Dᵢ(x,zᵢ) → x` | `Σᵢ ∃zᵢ. Dᵢ(x,zᵢ)` | `A`, Eq. (1) | `μx. A(x)`, Eq. (3) |
-| Contravariant | `∀zᵢ. x → Dᵢ(x,zᵢ)` | `Πᵢ ∀zᵢ. Dᵢ(x,zᵢ)` | `A`, Eq. (2) | `νx. A(x)`, Eq. (4) |
+| `Yoneda Covariant` | `∀zᵢ. Dᵢ(x,zᵢ) → x` | `Σᵢ ∃zᵢ. Dᵢ(x,zᵢ)` | `A`, Eq. (1) | `μx. A(x)`, Eq. (3) |
+| `Yoneda Contravariant` | `∀zᵢ. x → Dᵢ(x,zᵢ)` | `Πᵢ ∀zᵢ. Dᵢ(x,zᵢ)` | `A`, Eq. (2) | `νx. A(x)`, Eq. (4) |
 
-Each `zᵢ` stands for the parameters local to that input. Curried fields
-form a product in the source. Both rows require `A` to be positive in
-`x`. The direction determines how to combine inputs even for an empty
-family. Only a recursive family needs a fixed-point binder. The same
-direction then determines whether to take the least or greatest fixed point.
-
-`Yoneda` and `EmptyFamily` handle non-recursive families. A covariant
-source can already contain an explicit existential. A contravariant
-target can retain its local universals when `removeInput` removes `x`.
-`LeastFixedPoint` handles recursive covariant families with bare recursive
-fields and a remainder that uses `x`.
-
-For example, eliminating `x` before splitting `(x × (a + b)) → x` gives
-`μx. x × (a + b)`. Splitting first gives `μx. (x × a) + (x × b)`.
-The two families remain distinct in the current representation because
-distributivity acts only in arrow domains.
-
-Two labels may explain one result. For example, `∀x. x → b` reaches
-`b` by `Yoneda Covariant` with source `()` and by `EmptyFamily Contravariant`
-with remainder `x → b`. Keep both explanations in `oneStep`.
+Eqs. (1)–(4) are the single-map instances without local quantifiers.
+An empty sum gives `Void` and an empty product gives `()`. For example,
+`∀x. x → b` reaches `b` by covariance with one source `()` and by
+contravariance with an empty family. Keep both labels in `oneStep`.
 
 #### Structural theory
 
@@ -244,10 +223,9 @@ names the law separately from the helpers that implement it.
 | `Distributivity`, `SplitSumDomain` | Distribute products over sums within an input. Split a map out of a sum into a product of maps. | Fig. 4b, row 6 |
 | `SplitProductResult`, `TerminalResult` | Split a map into a product into its components. A map to `()` is unique. | [Bruce, Di Cosmo & Longo, Theorem 2.6](REFERENCES.md#provable-isomorphisms-of-types), axioms 4 and 6 |
 
-#### Derived rules
+#### Functorium rules
 
-These steps combine existing isomorphisms. Their names describe the
-combinations used by Functorium.
+Both steps compose isomorphisms under the assumptions above.
 
 **`Absorption`** removes a map determined by a map into `Void`. Curry
 the extra inputs, apply `SplitProductResult` backwards and use
@@ -261,8 +239,10 @@ Theorem 2.6, axiom 4).
   ≅ u → Void
 ```
 
-Compare inputs under aligned universal binders. Taking the second map to
-be another `u → Void` also explains why that factor can be deduplicated.
+Without absorption, splitting `u → (Void × a)` before simplifying the
+product gives a different key. Compare inputs under aligned universal
+binders. Taking the second map to be another `u → Void` also explains why
+that factor can be deduplicated.
 
 **`ExposeRepresentingMaps v`** introduces a fresh `p` for each dependent
 input `F t`. For a fixed surrounding result `R`, the first step is an
@@ -277,16 +257,16 @@ using the whole family of maps, including any already present.
 For example, exposing both inputs of `∀x. F x → F x → F x` gives
 `∀a b. F a → F b → F (a + b)` for covariant `F`. This relates `(<|>)`
 to the Alt cell. Exposing the function input of `(<*>)` gives the Apply
-cell by currying. Consume the fresh maps in the same step, skip mere
-renamings and retain direct alternatives.
+cell by currying. Neither signature provides the required maps directly.
+Exposure requires nonrecursive representing objects. Consume the fresh
+maps in the same step, skip mere renamings and retain direct alternatives.
 
 #### Search and matching
 
 `factorise` applies deterministic structural laws and absorption.
 `domainCases` performs distributivity only when splitting an input.
-Only alternative steps get labels in `oneStep` — Yoneda contractions,
-`Structural EmptyDomain`, `Structural SplitSumDomain` and
-`Derived (ExposeRepresentingMaps v)`. Rebuilding a surrounding term can
+The alternatives labelled in `oneStep` are `Yoneda v`, `EmptyDomain`,
+`SplitSumDomain` and `ExposeRepresentingMaps v`. Rebuilding a surrounding term can
 apply several deterministic laws without changing the step's label.
 
 [Reduction order matters](REFERENCES.md#the-yoneda-reduction-of-polymorphic-types).
@@ -305,20 +285,14 @@ the extended paper remain unported in whole or in part.
 
 | Source | Rule | Missing coverage |
 | --- | --- | --- |
-| [Fig. 3, upper schema](https://arxiv.org/pdf/1907.03481#page=5) | Covariant family elimination | Existentially close each source over its local parameters before taking the sum. Allow general positive recursion under μ. Currently a recursive field must be exactly `x`. |
-| Fig. 3, lower schema | Contravariant family elimination | Eliminate recursive families by taking ν of the product of universally closed targets. This includes Eq. (4). |
 | [Fig. 4b, row 6](https://arxiv.org/pdf/1907.03481#page=6) | Product distributivity over sums | Apply `a × (b + c) ≅ (a × b) + (a × c)` outside arrow domains. |
-| Fig. 4c, row 1 | Vacuous fixed-point elimination | `μx. A ≅ A ≅ νx. A` when `x` is absent from `A`. |
+| Fig. 4c, row 1 | Vacuous fixed-point elimination | Yoneda omits vacuous fixed points. Explicit input binders still remain when `x` is absent from `A`. |
 | Fig. 4c, row 2 | Least and greatest fixed-point unfolding | `μx. A(x) ≅ A(μx. A(x))` and `νx. A(x) ≅ A(νx. A(x))`. |
 
-The [polynomial-tree procedure](REFERENCES.md#the-yoneda-reduction-of-polymorphic-types)
-is a separate coverage gap. Functorium does not construct the trees (§4),
-test modularity and eliminability or implement the four tree rewrites
-(§5.1, Fig. 6a–d). The tests reproduce Example 5.2 on factored types.
-Search explores alternatives without computing coherence, standard reduction
-or characteristic (§§5.2–5.3). Proposition 5.4 establishes termination for
-the paper's directed tree rules. It gives no termination guarantee for
-additional steps or unrestricted unfolding.
+Search does not compute coherence, standard reduction or characteristic
+(CSL §6). Proposition 17 establishes
+termination for the directed tree rules. It gives no termination guarantee
+for additional steps or unrestricted unfolding.
 
 ### Study evidence
 

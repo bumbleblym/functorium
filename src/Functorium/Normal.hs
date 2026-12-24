@@ -8,14 +8,15 @@ module Functorium.Normal
   , Normal (..), Power (..), Atom (..), Closed
   , rename, weaken, strengthenAt, substitute, churchEncode
   , module Functorium.Normal.Rule
-  , representingTensor, factorise, domainCases, oneStep
+  , representingTensor, representingQuantifier, representingFixedPoint
+  , factorise, domainCases, oneStep
   , normalise, matches, reductions
   ) where
 
 import Control.Monad (guard)
 import Data.Either (partitionEithers)
-import Data.List (delete, nub, partition)
-import Data.Maybe (isJust, isNothing, maybeToList)
+import Data.List (delete, nub)
+import Data.Maybe (isJust, maybeToList)
 import Data.Set (Set)
 import qualified Data.Set as Set
 import Functorium.Dual (dual)
@@ -68,43 +69,51 @@ representingTensor :: V.Variance -> Tensor
 representingTensor V.Covariant = Sum
 representingTensor V.Contravariant = Product
 
-representative :: Fin ('S n) -> V.Variance -> Power ('S n) -> Maybe (Normal n)
-representative i V.Covariant (Power u (ALocal j [])) | i == j = strengthenAt i u
-representative i V.Contravariant p = removeInput i p >>= strengthenAt i
-representative _ _ _ = Nothing
+-- | Pistone & Tranchini, CSL 2021, Def. 1. Each alternative binds its
+-- local parameters inside the representing object, before taking μ or ν.
+representingQuantifier :: V.Variance -> Quantifier
+representingQuantifier V.Covariant = Existential
+representingQuantifier V.Contravariant = Universal
 
--- Remove one argument of the hom, keeping its surrounding binders.
-removeInput :: Fin n -> Power n -> Maybe (Normal n)
-removeInput i (Power (Normal []) (AQuant Universal k (Normal [p]))) =
-  quantify Universal k <$> removeInput (FS i) p
-removeInput i (Power (Normal ps) a) = do
+representingFixedPoint :: V.Variance -> FixedPoint
+representingFixedPoint V.Covariant = Least
+representingFixedPoint V.Contravariant = Greatest
+
+-- Defs. 9–10 and Prop. 13. Read the tree relative to its binder, so
+-- reversing the surrounding polarity exchanges Fig. 5a/d and 5b/c.
+-- Consecutive universals decorate a single node. A modular occurrence
+-- is either the head of an input, or a bare argument of an input.
+representative :: Fin n -> V.Variance -> Power n -> Maybe (Normal n)
+representative i v (Power (Normal []) (AQuant Universal k (Normal [p]))) =
+  quantify (representingQuantifier v) k <$> representative (FS i) v p
+representative i V.Covariant (Power u (ALocal j [])) | i == j = Just u
+representative i V.Contravariant (Power (Normal ps) a) = do
   let x = Power one (ALocal i [])
   guard (x `elem` ps)
   pure (Normal [Power (Normal (delete x ps)) a])
+representative _ _ _ = Nothing
 
--- §2, Eqs. (1) and (2), Fig. 3. Empty and nonempty families use the
--- same substitution. Their objects already live outside the removed scope.
-eliminate :: Env ('S n) -> Fin ('S n) -> V.Variance -> [Normal n] -> Normal ('S n) -> Maybe (Normal n)
-eliminate env i v objects body = do
-  guard (maps env i (V.toVariance v) body)
-  substitute i (combine (representingTensor v) objects) body
+-- Def. 9 excludes parallel occurrences of the same colour. At the
+-- root this can only happen for two bare x inputs. Within an input,
+-- removing one x leaves any parallel x negative and fails positivity.
+familyAt :: Fin n -> V.Variance -> Power n -> Maybe ([Normal n], Power n)
+familyAt i v (Power (Normal inputs) output) = do
+  let x = Power one (ALocal i [])
+  guard (v /= V.Covariant || length (filter (== x) inputs) <= 1)
+  let (objects,rest) = collect (representative i v) inputs
+  pure (objects, Power (Normal rest) output)
 
--- §2, Eq. (3) and Fig. 3. Only bare recursive fields are admitted here.
--- The carrier rebinds the recursive slot as its own nearest variable.
--- Every other field must be independent of that slot.
-leastFixedPoint :: Env ('S n) -> Fin ('S n) -> Power ('S n) -> Maybe (Normal n)
-leastFixedPoint env i (Power (Normal inputs) output) = do
-  let x = ALocal i []
-      (ops,rest) = partition (\(Power _ a) -> a == x) inputs
-      fields = [p | Power (Normal ps) _ <- ops, p <- ps]
-      recursive = Power one x
-      body = Normal [Power (Normal rest) output]
-      allowed p = p == recursive || isJust (strengthenAt i (Normal [p]))
-  guard (recursive `elem` fields && all allowed fields)
-  guard (isNothing (strengthenAt i body) && maps env i Covariant body)
-  let abstract j = maybe FZ FS (remove i j)
-      family = combine Sum [u | Power u _ <- ops]
-      carrier = atom (AFix Least (rename abstract family))
+-- Def. 14, Fig. 5. All occurrences of the selected colour must have
+-- been consumed. Only positive recursion can enter the carrier.
+yoneda :: Env ('S n) -> Fin ('S n) -> V.Variance -> [Normal ('S n)]
+       -> Normal ('S n) -> Maybe (Normal n)
+yoneda env i v objects body = do
+  guard (all (maps env i Covariant) objects && maps env i (V.toVariance v) body)
+  let family = combine (representingTensor v) objects
+      abstract j = maybe FZ FS (remove i j)
+      carrier = case strengthenAt i family of
+        Just constant -> constant
+        Nothing -> atom (AFix (representingFixedPoint v) (rename abstract family))
   substitute i carrier body
 
 -- For covariant f use Eq. (2) backwards on f t -> r to expose f p
@@ -112,7 +121,7 @@ leastFixedPoint env i (Power (Normal inputs) output) = do
 -- For contravariant f reverse Eq. (1) and use the lower schema.
 -- Each recursive call adds one fresh p. Consume all maps before closing
 -- the fresh scopes, so no intermediate renaming becomes a search step.
-exposeRepresentingMaps :: Env ('S n) -> Fin ('S n) -> V.Variance -> [Normal n]
+exposeRepresentingMaps :: Env ('S n) -> Fin ('S n) -> V.Variance -> [Normal ('S n)]
                        -> Power ('S n) -> Maybe (Normal n)
 exposeRepresentingMaps env i v args (Power (Normal ps) a) = do
   let (heads,rest) = collect input ps
@@ -125,9 +134,13 @@ exposeRepresentingMaps env i v args (Power (Normal ps) a) = do
       | Arrow w Type Type <- env h, w == V.toVariance v, not (independent p) = Just (h,t)
     input _ = Nothing
 
-expand :: Env ('S n) -> Fin ('S n) -> V.Variance -> [Normal n]
+expand :: Env ('S n) -> Fin ('S n) -> V.Variance -> [Normal ('S n)]
        -> [(Fin ('S n),Normal ('S n))] -> Normal ('S n) -> Maybe (Normal n)
-expand env i v args [] body = eliminate env i v args body
+expand env i v args [] body = do
+  -- Exposure is only used for nonrecursive maps. The introduced
+  -- parameters are inside the scope of the slot being eliminated.
+  guard (all (isJust . strengthenAt i) args)
+  yoneda env i v args body
 expand env i v args ((h,t):heads) body = do
   let hom = case v of
         V.Covariant -> arrowByCases
@@ -147,22 +160,18 @@ collect f xs = partitionEithers [maybe (Right x) Left (f x) | x <- xs]
 contract :: Env ('S n) -> Fin ('S n) -> Normal ('S n) -> [Step (Normal n)]
 contract env i (Normal [Power (Normal []) (AQuant Universal k body)]) =
   under (quantify Universal k) (contract (extend k env) (FS i) body)
-contract env i (Normal [p@(Power (Normal inputs) output)]) =
-  concatMap yoneda [minBound .. maxBound] ++
-    [(LeastFixedPoint,next) | next <- maybeToList (leastFixedPoint env i p)]
-  where
-    yoneda v =
-      let (args,other) = collect (representative i v) inputs
-          rest = Power (Normal other) output
-          direct = if null args then EmptyFamily v else Yoneda v
-      in [(direct,t) | t <- maybeToList (eliminate env i v args (Normal [rest]))] ++
-         [(Derived (ExposeRepresentingMaps v),t) | t <- maybeToList (exposeRepresentingMaps env i v args rest)]
+contract env i (Normal [p]) = do
+  v <- [minBound .. maxBound]
+  (args,rest) <- maybeToList (familyAt i v p)
+  let expose = exposeRepresentingMaps env i v args rest
+  [(Yoneda v,t) | t <- maybeToList (yoneda env i v args (Normal [rest]))] ++
+    [(ExposeRepresentingMaps v,t) | t <- maybeToList expose]
 contract _ _ _ = []
 
 -- Fig. 4b. Keep this alternative alongside contraction of the factored input.
 splitSumDomain :: Power n -> [Step (Normal n)]
 splitSumDomain (Power u@(Normal xs) a) =
-  [(Structural law,arrowByCases u (atom a)) | any isSum xs]
+  [(law,arrowByCases u (atom a)) | any isSum xs]
   where
     law = if u == combine Sum [] then EmptyDomain else SplitSumDomain
     isSum (Power (Normal []) (ASum _)) = True

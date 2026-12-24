@@ -217,6 +217,13 @@ checkReductions terms = do
   let combine = fun (f x) (fun (f x) (f x))
   verify [(1,2,"Identity",id)] (at V.Covariant combine)
   verify [(1,2,"Op Void",\t -> Arr t (K 0))] (at V.Contravariant combine)
+  -- CSL Fig. 5. Observe both recursive identity carriers and the
+  -- local witness introduced by a polymorphic map into x.
+  let endo = fun x x
+      allA = Quant Universal [Binder (singletonName 'a') Type]
+  verify [m] (q (fun endo x))
+  verify [m] (q (fun endo (fun x a)))
+  verify [m] (q (fun (allA (fun a x)) x))
   -- The conflicting reductions of §5.2 with W empty and Z two-valued.
   let y = v 'y'
       both = Quant Universal [Binder (singletonName c) Type | c <- "xy"]

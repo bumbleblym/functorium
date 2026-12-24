@@ -33,97 +33,114 @@ at v = Quant Universal [Binder (singletonName 'f') (Arrow v Type Type)]
 
 examples :: Rule -> Examples
 examples rule = case rule of
-  -- Pistone & Tranchini, extended §2, Eqs. (1)–(2) and Fig. 3.
+  -- CSL 2021, Definition 1 and Fig. 5. Empty, constant and recursive
+  -- families all use the same step. Reverse only the remainder's action.
   Yoneda v ->
     let here = mapped v
         source = represented v a
         many t = allX (fun (hom v a) (fun (hom v t) fx))
-        single t = (here (represented v t), here (f t))
-    in Branch
-      (single a :| [single (closedOverB v a)] ++
-        [(here (many t), here (f (joinAt v a t))) | t <- [a,b]])
-      (mapped (dual v) source :| [invariant source, source,
-        here (mixed v), here (represented v (hom (dual v) a)),
-        here (represented v (closedOverB v x))])
-  -- Eq. (3) and Fig. 3. The field restriction belongs to this recogniser.
-  LeastFixedPoint -> Branch
-    ((co (algebraInput x), co (f (least x))) :|
-      [(co (algebraInput (pair a x)), co (f (least (pair a x)))),
-       (allX (fun (fun x x) x), least x)])
-    (contra (algebraInput x) :|
-      [co (algebraInput a), co (algebraInput (pair x fx)),
-       co (algebraInput (pair x (fun x a))), allX (fun (fun x x) a)])
-  -- Fig. 3 at zero inputs, using the tensor units of Fig. 4b.
-  EmptyFamily v ->
-    let here = mapped v
-        source = allX fx
+        single t u = (here (represented v t), here (f u))
+        constant t = single t t
+        fixed V.Covariant = Least
+        fixed V.Contravariant = Greatest
+        carrier = Fix (fixed v) (singletonName 'x')
+        recursive t = single t (carrier t)
+        field V.Covariant = fx
+        field V.Contravariant = f (fun x a)
+        -- Fig. 5a/b at the root and 5d/c under an arrow input. Keep
+        -- the local parameter opaque so it has no step of its own.
+        close V.Covariant = Quant Existential [Binder (singletonName 'b') Type]
+        close V.Contravariant = bind "b"
+        closed t = close v (g (pair b t))
+        local t = here (allX (fun (bind "b" (hom v t)) fx))
+        positive = fun (fun x a) (g b)
+        negative = fun (fun a x) (g b)
+        witness = here (f (carrier (close v positive)))
+        input t = fun t c
+        -- Def. 9. A second bare x at the same node prevents this step.
+        parallel V.Covariant t = allX (fun x (fun t x))
+        parallel V.Contravariant t = allX (fun (fun x (fun t a)) (fun x b))
+        alone V.Covariant = one
+        alone V.Contravariant = fun a b
+        empty = allX fx
         target = f (unit (tensorAt v))
     in Branch
-      ((here source, here target) :| [bare v, (at Phantom source, at Phantom target)])
-      (mapped (dual v) source :| [invariant source, source, here (represented v a)])
+      (constant a :| [constant (closed a), recursive x, recursive (pair a x),
+        recursive (pair x (field v)), (local (g b), here (f (close v (g b)))),
+        recursive (fun (fun x a) b), (here empty, here target), bare v,
+        (local positive, witness), (input (local positive), input witness),
+        (parallel v one, alone v), (allX (fun (fun x x) b), b),
+        (at Phantom empty, at Phantom target)] ++
+        [(here (many t), here (f (joinAt v a t))) | t <- [a,b]])
+      (mapped (dual v) source :| [invariant source, source,
+        here (mixed v), here (represented v (fun x a)),
+        here (represented v (pair x (field (dual v)))),
+        here (represented v (closed x)), parallel v x,
+        local negative, input (local negative),
+        mapped (dual v) empty, invariant empty, empty])
   -- Fig. 4a. Exchange only inputs or adjacent universal binders.
-  Structural ArgumentExchange ->
+  ArgumentExchange ->
     let permute u w = (fun a (fun b c), fun u (fun a w))
     in Canonical (permute b c) (permute c b)
-  Structural QuantifierExchange ->
+  QuantifierExchange ->
     let exchange between = (allX (between (bind "a" (fun x a))),
                             bind "a" (between (allX (fun x a))))
     in Canonical (exchange id) (exchange f)
-  Structural VacuousQuantification ->
+  VacuousQuantification ->
     let dropX t = (allX t, t)
     in Canonical (dropX (f a)) (dropX fx)
-  Structural QuantifierMovement ->
+  QuantifierMovement ->
     let move t = (fun t (allX x), allX (fun t x))
     in Canonical (move a) (move x)
   -- Fig. 4b, rows 1–2 and 4–5. Check both tensors with multiplicity.
-  Structural (TensorUnit t) ->
+  TensorUnit t ->
     let withUnit u = (tensor t a (unit u), a)
     in Canonical (withUnit t) (withUnit (dual t))
-  Structural TerminalDomain ->
+  TerminalDomain ->
     let remove t = (fun (unit t) a, a)
     in Canonical (remove Product) (remove Sum)
-  Structural (Associativity t) ->
+  Associativity t ->
     let group u = (tensor t a (tensor u b c), tensor u (tensor t a b) c)
     in Canonical (group t) (group (dual t))
-  Structural (Commutativity t) ->
+  Commutativity t ->
     let swap u = (tensor t a b, tensor t b u)
     in Canonical (swap a) (swap b)
   -- Fig. 4b, row 3. Both laws require a product.
-  Structural Currying ->
+  Currying ->
     let curryInputs op = (fun (op a b) c, fun a (fun b c))
     in Canonical (curryInputs pair) (curryInputs fun)
-  Structural UniversalProduct ->
+  UniversalProduct ->
     let distribute op = (allX (op fx (g x)), op (allX fx) (allX (g x)))
     in Canonical (distribute pair) (distribute choice)
   -- Fig. 4b, row 4. Distinguish a zero factor from an empty domain.
-  Structural ProductAnnihilation ->
+  ProductAnnihilation ->
     let annihilate op = (op a zero, zero)
     in Canonical (annihilate pair) (annihilate choice)
-  Structural EmptyDomain -> Branch
+  EmptyDomain -> Branch
     ((fun zero a, one) :| [(fun (pair b zero) a, one)])
     (fun one a :| [fun (choice a b) c, fun (f zero) a])
   -- Fig. 4b, row 6. Inspect the distributed domain before splitting arrows.
-  Structural Distributivity ->
+  Distributivity ->
     Cases (pair a (choice b c), [pair a b,pair a c]) (pair a (pair b c))
-  Structural SplitSumDomain -> Branch
+  SplitSumDomain -> Branch
     ((fun (choice a b) c, pair (fun a c) (fun b c)) :|
       [(fun (pair a (choice b c)) x, pair (fun (pair a b) x) (fun (pair a c) x))])
     (fun (pair a b) c :| [fun a (choice b c), fun (f (choice a b)) c, fun zero a])
   -- Bruce, Di Cosmo & Longo, Theorem 2.6, axioms 4 and 6.
-  Structural SplitProductResult ->
+  SplitProductResult ->
     let split op = (fun a (op b c), pair (fun a b) (fun a c))
     in Canonical (split pair) (split choice)
-  Structural TerminalResult ->
+  TerminalResult ->
     let terminal t = (fun a (unit t), one)
     in Canonical (terminal Product) (terminal Sum)
   -- Curry, use SplitProductResult backwards, then product annihilation.
   -- The extra map needs the entire input.
-  Derived Absorption ->
+  Absorption ->
     let absorb t = (pair (fun a zero) (fun (pair t b) c), fun a zero)
     in Canonical (absorb a) (absorb x)
   -- Reverse Eq. (2) then use the upper schema of Fig. 3 for covariance.
   -- Reverse Eq. (1) then use the lower schema for contravariance.
-  Derived (ExposeRepresentingMaps v) ->
+  ExposeRepresentingMaps v ->
     let here = mapped v
     in Branch
       ((here shared, here (separate (joinAt v))) :|
@@ -155,11 +172,6 @@ examples rule = case rule of
     joinAt = tensor . tensorAt
     hom V.Covariant t = fun t x
     hom V.Contravariant t = fun x t
-    -- Fig. 3 with the local parameter already closed. Only the second
-    -- case moves its binder across the hom during factorisation.
-    closedOverB V.Covariant t =
-      Quant Existential [Binder (singletonName 'b') Type] (g (pair b t))
-    closedOverB V.Contravariant t = bind "b" (g (pair b t))
     represented v t = allX (fun (hom v t) fx)
     mixed v = allX (fun (hom v a) (fun fx fx))
     bare V.Covariant = (allX x, zero)
@@ -174,8 +186,6 @@ examples rule = case rule of
     application v t = allX (binary (argument v t) a x)
     renameOnly = allX (fun fx fx)
     blocked t = allX (fun t (binary x x x))
-    algebraInput t = allX (fun (fun t x) fx)
-    least = Fix Least (singletonName 'x')
 
 checkRule :: Rule -> IO ()
 checkRule rule = case examples rule of
@@ -212,12 +222,12 @@ checkAlternatives = do
       split = q (fun (fun (pair a a) x) (fun (fun (pair a b) x) x))
   -- The first step may be inside the argument or at the outer binder.
   unless (oneStep (factorise source) == Set.fromList
-           [(Yoneda V.Covariant,factorise factored), (Structural SplitSumDomain,factorise split)]) $
+           [(Yoneda V.Covariant,factorise factored), (SplitSumDomain,factorise split)]) $
     fail "A case split must not suppress the competing Yoneda contraction"
   -- The same target can have two different justifications.
   let constant = q (fun x b)
       target = factorise b
-  unless (oneStep (factorise constant) == Set.fromList [(Yoneda V.Covariant,target),(EmptyFamily V.Contravariant,target)] &&
+  unless (oneStep (factorise constant) == Set.fromList [(Yoneda V.Covariant,target),(Yoneda V.Contravariant,target)] &&
           reductions constant == [(factorise constant,Set.singleton target),(target,Set.empty)]) $
     fail "Keep both rule labels but visit the target once"
   -- Contracting before splitting preserves the factored family under μ.

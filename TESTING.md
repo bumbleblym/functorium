@@ -76,6 +76,10 @@ Avoid copying the same list of expected names into every layer.
 
 ## Test a reduction
 
+Run the published reduction on the failing example first. Add one
+rule only if that example still fails. Check the new rule in isolation,
+then rerun the affected laws and catalogue matches before adding another.
+
 Start with the [rule and its assumptions](ARCHITECTURE.md#signature-reduction).
 Check each [example](test/Reduction.hs) at the point where its result is
 observable. A subsequent reduction can hide a mistake.
@@ -94,9 +98,9 @@ narrower implementation limits separately from the premises of the law.
 Where a step enables a catalogue match, test the step directly and check the
 real method through the evidence index.
 
-Pattern match exhaustively on `Rule`, including `StructuralLaw` and
-`DerivedRule`, and run every entry in `rules`. Share the tensor examples
-across product and sum. For variance-indexed rules, specify both expected
+Pattern match exhaustively on `Rule` and run every entry in `rules`.
+Share the tensor examples across product and sum.
+For variance-indexed rules, specify both expected
 tensors independently of `representingTensor`. Run just those checks in the
 development shell with `ghc -isrc -itest -e 'Reduction.checkSteps' test/Reduction.hs`.
 Use `matches` for end-to-end comparisons. Keep executable counterexamples
@@ -133,8 +137,9 @@ Test quantified laws with both fresh names and potential capture. Isolate
 exchange inside a single factor when comparing against permutations of
 open variables. Separate product factors can exchange independently.
 Use an invariant head to isolate exchange from Yoneda. Test both mapping
-directions on composite representing objects and reject mixed variance,
-unknown mapping actions and open recursive substitutions. For competing
+directions on empty, constant and recursive families. Check local witnesses
+and both fixed points under an arrow input as well as at the root.
+Reject parallel occurrences, negative recursion and unknown actions. For competing
 reductions, check each branch against the source. Include disjoint
 outcomes and independent choices under nested constructors.
 

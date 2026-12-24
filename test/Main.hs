@@ -371,20 +371,28 @@ checkReductionOrders = do
       afterX = q "y" (context (fun y leastFixedPointY))
       afterY = firstY x
   check "the two incompatible reductions in section 5.2" $
-    step LeastFixedPoint (fork x) afterX && step (Yoneda Contravariant) (fork x) afterY &&
+    step (Yoneda Covariant) (fork x) afterX && step (Yoneda Contravariant) (fork x) afterY &&
     Set.size (normalise (fork x)) == 2 &&
     normalise (fork x) == forms [afterX, afterY] &&
     all (matches (fork x)) [afterX, afterY] && not (matches afterX afterY)
-  -- §5.1, Example 5.2 (Figs. 7b and 8) eliminates X, Z, Y.
-  -- The intermediate carrier is the least fixed point of X ↦ X + Y.
+  -- CSL Examples 12 and 15, Figs. 4–6. In E1 the head blocks the
+  -- second direction. E2 admits both eliminations of X.
   let z = v 'z'
+      e1 = q "x" (fun (fun x x) (fun (q "y" (fun x y)) x))
       e2 = q "xy" (fun (fun x x) (fun (q "z" (fun x z)) (fun (fun y x) y)))
       carrier t = Fix Least (singletonName 'x') (tensor Sum x t)
+      initial = Fix Least (singletonName 'x') x
+      final = Fix Greatest (singletonName 'x') (tensor Product x (q "z" z))
       at t u = fun (fun (carrier t) u) t
       zero = unit Sum
       path = [q "y" (fun (q "z" (fun (carrier y) z)) y), q "y" (at y zero), at zero zero]
+  check "the head of E1 cannot be a modular occurrence" $
+    step (Yoneda Covariant) e1 (fun (q "y" (fun initial y)) initial) &&
+    all ((/= Yoneda Contravariant) . fst) (oneStep (factorise e1))
+  check "the second elimination of X in E2 uses the final coalgebra" $
+    step (Yoneda Contravariant) e2 (q "y" (fun (fun y final) y))
   check "Example 5.2 reaches the least fixed point through X, Z, Y and keeps the other branch" $
-    and (zipWith3 step [LeastFixedPoint,EmptyFamily Covariant,EmptyFamily Covariant] (e2:path) path) &&
+    and (zipWith3 step (repeat (Yoneda Covariant)) (e2:path) path) &&
     all (matches e2) (zero:path) &&
     normalise e2 == forms [zero, at zero zero]
   check "overlap with both branches does not imply overlap between them" $

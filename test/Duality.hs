@@ -5,7 +5,7 @@ import Data.List (sort)
 import Data.Tuple (swap)
 import Functorium.Dual (Dual (..))
 import Functorium.Edges
-import Functorium.Normal (representingTensor)
+import Functorium.Normal (representingTensor, representingQuantifier, representingFixedPoint)
 import Functorium.Operations
 import Functorium.Term (Tensor (..))
 import qualified Functorium.Term as T
@@ -41,6 +41,8 @@ checkDuality = do
   equivariant "toOrientation" toOrientation
   equivariant "toDirection" toDirection
   equivariant "representingTensor" representingTensor
+  equivariant "representingQuantifier" representingQuantifier
+  equivariant "representingFixedPoint" representingFixedPoint
 
   forM_ binaryOperations $ \op -> do
     let operational = flipAxis OperationalChart

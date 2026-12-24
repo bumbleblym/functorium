@@ -117,9 +117,9 @@ isomorphic.
 Paolo Pistone & Luca Tranchini (2021)
 
 [CSL 2021](https://drops.dagstuhl.de/storage/00lipics/lipics-vol183-csl2021/LIPIcs.CSL.2021.35/LIPIcs.CSL.2021.35.pdf)
-is the published baseline. The [reducer](ARCHITECTURE.md#single-step-theory)
-and its tests use the numbering of the [extended version](https://arxiv.org/pdf/1907.03481v3).
-Use this correspondence when checking a rule against the publication.
+is the baseline for the [directed reduction](ARCHITECTURE.md#single-step-theory).
+References marked CSL use the published numbering. Other equation and figure
+numbers follow the [extended version](https://arxiv.org/pdf/1907.03481v3).
 
 | Subject | CSL 2021 | Extended version |
 | --- | --- | --- |
