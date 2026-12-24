@@ -19,7 +19,8 @@
         src = pkgs.lib.fileset.toSource {
           root = ./.;
           fileset = pkgs.lib.fileset.unions [
-            ./functorium.cabal ./src ./app ./test/Main.hs ./test/Finite.hs ./test/Reduction.hs ./test/evidence
+            ./functorium.cabal ./src ./app
+            ./test/Main.hs ./test/Duality.hs ./test/Finite.hs ./test/Reduction.hs ./test/evidence
             ./LICENSE ./README.md ./THIRD_PARTY_NOTICES.txt
           ];
         };

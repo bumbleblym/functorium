@@ -4,7 +4,7 @@
 -- assertion that an implementation exists, or that any laws hold.
 module Functorium.Operations
   ( Orientation (..), Side (..), Operation (..)
-  , Variance (..), toVariance, Direction (..)
+  , Variance (..), toVariance, Direction (..), toOrientation, toDirection
   , Operational (..), toOperational, toCategorical, className, operationName
   , functorBinder, unitBinders, operationBinders
   , unitTerm, operationTerm, unitName
@@ -16,15 +16,33 @@ import Data.Aeson.Types (Pair)
 import Data.Char (toLower)
 import Data.Text (Text)
 import qualified Data.Text as T
+import Functorium.Dual (Dual (..))
 import Functorium.Term hiding (Variance (..))
-import qualified Functorium.Term as Term (Variance (..))
+import Functorium.Variance
 
 data Orientation = Id | Dual deriving (Eq, Ord, Show, Enum, Bounded)
+data Direction = Lax | Oplax deriving (Eq, Ord, Show, Enum, Bounded)
+
+instance Dual Orientation where
+  dual Id = Dual
+  dual Dual = Id
+
+instance Dual Direction where
+  dual Lax = Oplax
+  dual Oplax = Lax
+
+-- | The codomain orientation determines the direction of both arrows.
+toDirection :: Orientation -> Direction
+toDirection Id = Lax
+toDirection Dual = Oplax
+
+toOrientation :: Direction -> Orientation
+toOrientation Lax = Id
+toOrientation Oplax = Dual
+
 data Side = Side Orientation Tensor deriving (Eq, Ord, Show)
 data Operation = Operation { domain :: Side, codomain :: Side }
   deriving (Eq, Ord, Show)
-data Variance = Covariant | Contravariant deriving (Eq, Ord, Show)
-data Direction = Lax | Oplax deriving (Eq, Ord, Show)
 
 -- | The operational chart, in X, Y, Z, W order. 'Operation' remains
 -- the identity, independently of the chart being displayed.
@@ -38,11 +56,10 @@ toOperational op@(Operation (Side _ x) (Side _ w)) =
 toCategorical :: Operational -> Operation
 toCategorical (Operational x y z w) = Operation (Side c x) (Side d w)
   where
-    d = case z of Lax -> Id; Oplax -> Dual
-    c = case (y,d) of
-      (Covariant,_) -> d
-      (Contravariant,Id) -> Dual
-      (Contravariant,Dual) -> Id
+    d = toOrientation z
+    c = case y of
+      Covariant -> d
+      Contravariant -> dual d
 
 lowerHead :: Text -> Text
 lowerHead s = maybe s (\(h,t) -> T.cons (toLower h) t) (T.uncons s)
@@ -73,13 +90,8 @@ variance (Operation (Side c _) (Side d _))
   | c == d = Covariant
   | otherwise = Contravariant
 
-toVariance :: Variance -> Term.Variance
-toVariance Covariant = Term.Covariant
-toVariance Contravariant = Term.Contravariant
-
 direction :: Operation -> Direction
-direction (Operation _ (Side Id _)) = Lax
-direction (Operation _ (Side Dual _)) = Oplax
+direction (Operation _ (Side d _)) = toDirection d
 
 fName, aName, bName :: Name
 fName = singletonName 'f'

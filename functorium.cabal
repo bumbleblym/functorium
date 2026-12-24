@@ -31,6 +31,8 @@ library
   exposed-modules:
     Functorium
     Functorium.Model
+    Functorium.Dual
+    Functorium.Variance
     Functorium.Term
     Functorium.Normal
     Functorium.Operations
@@ -62,7 +64,7 @@ test-suite catalogue-test
   type: exitcode-stdio-1.0
   hs-source-dirs: test
   main-is: Main.hs
-  other-modules: Finite, Reduction
+  other-modules: Duality, Finite, Reduction
   build-depends:
     functorium,
     containers >=0.6 && <0.9

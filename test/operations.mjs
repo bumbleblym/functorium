@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { entries } from '../dist/data.js'
 import { readRoute, writeRoute } from '../dist/model.js'
-import { byId, charts, shortestWaves, initialPoint, projectSpace, vertices } from '../dist/space.js'
+import { byId, charts, pairFor, shortestWaves, initialPoint, projectSpace, vertices } from '../dist/space.js'
 import { spring } from '../dist/toggles.js'
 import { slideTo, wheelGestures } from '../dist/coordinates.js'
 
@@ -77,6 +77,7 @@ for (const [system, chart] of Object.entries(charts)) {
       assert.notEqual(axis.value(op), axis.value(neighbor))
       assert.equal(chart.axes.filter((d) => d.value(op) !== d.value(neighbor)).length, 1)
       assert.equal(chart.flip(neighbor, i), op)
+      assert.deepEqual(pairFor(op, neighbor)[system], [i])
       neighbors.add(neighbor)
     }
     assert.equal(neighbors.size, 4)

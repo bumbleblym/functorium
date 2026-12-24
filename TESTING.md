@@ -23,6 +23,12 @@ not establish the stated assumptions.
 
 ### Dual pairs
 
+For each finite [involution](ARCHITECTURE.md#duality), enumerate its
+domain and check both `dual (dual x) == x` and the intended pairs and
+fixed points. Test equivariance of each map between them at every input.
+For a chart change, translate the axis action too. Check each cube flip
+against the independently computed coordinate differences.
+
 When a judgment is indexed by a two-sided type, dualise **both** examples
 and run all four cases. Within each side, vary one premise. Across sides,
 dualise the input, the premise under test and the expected result together.

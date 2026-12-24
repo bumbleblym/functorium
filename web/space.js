@@ -44,10 +44,8 @@ function chart(system, y, z) {
       return slot(a) < slot(b) ? { a, b, axis, pair } : { a: b, b: a, axis, pair }
     })
     .sort((a, b) => a.axis - b.axis || slot(a.a) - slot(b.a))
-  const flip = (op, i) => {
-    const edge = edges.find((e) => e.axis === i && (e.a === op || e.b === op))
-    return edge.a === op ? edge.b : edge.a
-  }
+  // Dualise one coordinate. The first axis is the most significant slot bit.
+  const flip = (op, i) => corners.get(slot(op) ^ (1 << (axes.length - 1 - i)))
   // At the crossing, reflect the identity along the turning axis and
   // toggle W together. This graph automorphism leaves every physical
   // connector attached, including the hit targets for comparisons.

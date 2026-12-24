@@ -3,17 +3,18 @@
 -- | Geometry describes differences. No implication or law is inferred.
 module Functorium.Edges
   ( Chart (..), Axis (..), Pair, pair, endpoints, operationId, pairId
-  , differences, reversed, pairs, edges, comparisons
+  , flipAxis, differences, reversed, pairs, edges, comparisons
   ) where
 
 import Data.Aeson (ToJSON (..), Value, object, (.=))
 import Data.List (tails)
 import Data.Text (Text)
 import qualified Data.Text as T
+import Functorium.Dual (Dual (..))
 import Functorium.Operations
 import Functorium.Term (Former (Fun), Head (Former), Term (App), fun, splitUniversal)
 
-data Chart = OperationalChart | CategoricalChart deriving (Eq, Ord, Show)
+data Chart = OperationalChart | CategoricalChart deriving (Eq, Ord, Show, Enum, Bounded)
 data Axis = X | Y | Z | W deriving (Eq, Ord, Show, Enum, Bounded)
 
 -- | Constructor is private. The ID is a sorted pair of categorical keys.
@@ -34,6 +35,19 @@ endpoints (Pair a b) = (a,b)
 
 pairId :: Pair -> Text
 pairId (Pair a b) = operationId a <> "~" <> operationId b
+
+-- | Dualise exactly one coordinate in the chosen chart.
+flipAxis :: Chart -> Axis -> Operation -> Operation
+flipAxis chart axis op = case chart of
+  OperationalChart ->
+    let Operational x y z w = toOperational op
+    in toCategorical (Operational (at X x) (at Y y) (at Z z) (at W w))
+  CategoricalChart ->
+    let Operation (Side y x) (Side z w) = op
+    in Operation (Side (at Y y) (at X x)) (Side (at Z z) (at W w))
+  where
+    at :: Dual a => Axis -> a -> a
+    at i = if axis == i then dual else id
 
 differences :: Chart -> Pair -> [Axis]
 differences chart (Pair a b) = [axis | (axis,True) <- zip [X,Y,Z,W] flags]
@@ -62,7 +76,9 @@ pairs :: [Pair]
 pairs = [p | a:rest <- tails binaryOperations, b <- rest, Just p <- [pair a b]]
 
 edges :: Chart -> [Pair]
-edges chart = filter ((==1) . length . differences chart) pairs
+edges chart =
+  [p | op <- binaryOperations, axis <- [minBound .. maxBound]
+     , Just p@(Pair first _) <- [pair op (flipAxis chart axis op)], first == op]
 
 instance ToJSON Pair where
   toJSON p@(Pair a b) = object

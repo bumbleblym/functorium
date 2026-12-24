@@ -17,6 +17,7 @@ import Data.List (delete, nub, partition)
 import Data.Maybe (isJust, isNothing, maybeToList)
 import Data.Set (Set)
 import qualified Data.Set as Set
+import Functorium.Dual (dual)
 import Functorium.Normal.Scope
 import Functorium.Normal.Structure
 import Functorium.Term
@@ -44,11 +45,8 @@ type Env n = Fin n -> Kind
 maps :: Env n -> Fin n -> Variance -> Normal n -> Bool
 maps env i v (Normal ps) = all factor ps
   where
-    factor (Power u a) = normal (reverseV v) u && result a
+    factor (Power u a) = normal (dual v) u && result a
     normal = maps env i
-    reverseV Covariant = Contravariant
-    reverseV Contravariant = Covariant
-    reverseV w = w
     result (ALocal j xs)
       | i == j = v == Covariant && null xs
       | otherwise = arguments (env j) xs
@@ -60,7 +58,7 @@ maps env i v (Normal ps) = all factor ps
     arguments (Arrow w _ k) (x:xs) = arg w x && arguments k xs
     arguments Type _ = False
     arg Covariant = normal v
-    arg Contravariant = normal (reverseV v)
+    arg Contravariant = normal (dual v)
     arg Invariant = normal Invariant
     arg Phantom = const True
 

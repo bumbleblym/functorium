@@ -276,6 +276,17 @@ hints. An explicit valid concept wins over a stale hint. Old `mode=standard`
 and `mode=fine` links use the unified ecosystem with all packages enabled.
 A link to a former Monoidal forms entry opens its class slot directly.
 
+## Duality
+
+[`Dual`](src/Functorium/Dual.hs) names an involution, `dual . dual = id`.
+Choose the coordinate before dualising a value with several axes.
+Maps that preserve the action satisfy `f (dual x) = dual (f x)`.
+
+The [two mapping directions](src/Functorium/Variance.hs) exchange under
+arrow reversal. Their embedding into [term variance](src/Functorium/Term.hs)
+preserves this exchange. Invariant and phantom are fixed because they
+offer neither action or both. Only a direction can index a paired rule.
+
 ## Operations and identity
 
 An empty hash or `#operations` opens the default operation.
@@ -295,7 +306,11 @@ and syntactic reversal use the body, so vertices with different mapping
 requirements can share a displayed signature.
 
 The charts index domain tensor, variance or domain orientation, direction
-or codomain orientation, then codomain tensor. A one-bit difference gives
+or codomain orientation, then codomain tensor. [`flipAxis`](src/Functorium/Edges.hs)
+applies `dual` to the selected coordinate. The browser complements the
+corresponding corner bit. X, Y and W flips commute with the chart change.
+A Z flip corresponds to flipping both Y and Z in the other chart.
+A one-bit difference gives
 32 edges per chart among 120 unordered pairs. The charts share 24 edges.
 Wire slots sort by axis and corner. Changing charts exchanges the mapping
 positions of oplax pairs along opposing quadratic arcs with fixed midpoint.

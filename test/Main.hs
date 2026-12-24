@@ -9,6 +9,7 @@ import Data.Function (on)
 import Data.List (nub)
 import Data.List.NonEmpty (NonEmpty (..))
 import qualified Data.Map.Strict as Map
+import qualified Duality
 import qualified Finite
 import qualified Reduction
 import Functorium hiding (Contravariant, left, right)
@@ -515,6 +516,7 @@ checkNormal = do
 
 main :: IO ()
 main = do
+  Duality.checkDuality
   checkVariance
   checkSubkind
   checkBinders
@@ -671,8 +673,11 @@ main = do
   check "no loops" $ all (\op -> E.pair op op == Nothing) binaryOperations
   check "edge union and intersection" $
     map Set.size [oe,ce,Set.intersection oe ce,Set.union oe ce] == [32,32,24,40]
-  check "all degrees" $ and [length [p | p <- Set.toList es, let (a,b) = E.endpoints p, op==a || op==b] == 4
-                           | es <- [oe,ce], op <- binaryOperations]
+  forM_ [minBound .. maxBound] $ \chartId ->
+    check ("axis flips generate exactly the edges of " ++ show chartId) $
+      let es = E.edges chartId
+      in length es == 32 && Set.fromList es ==
+           Set.fromList [p | p <- E.pairs, length (E.differences chartId p) == 1]
   check "chart-sensitive reversal" $
     let f = at Id Product Id Product
         g = at Dual Product Dual Product

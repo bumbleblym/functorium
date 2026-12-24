@@ -13,6 +13,7 @@ import Control.Monad (foldM)
 import qualified Data.Map.Strict as Map
 import Data.Text (Text)
 import qualified Data.Text as T
+import Functorium.Dual (Dual (..))
 
 -- | A nonempty name. Its spelling does not determine its arity.
 newtype Name = Name Text deriving (Eq, Ord, Show)
@@ -30,6 +31,13 @@ nameText (Name t) = t
 
 data Variance = Invariant | Covariant | Contravariant | Phantom
   deriving (Eq, Ord, Show, Enum, Bounded)
+
+-- Reversing an arrow swaps the two actions. Having neither or both is fixed.
+instance Dual Variance where
+  dual Invariant = Invariant
+  dual Covariant = Contravariant
+  dual Contravariant = Covariant
+  dual Phantom = Phantom
 
 -- | Can the available variance supply the required mapping?
 -- 'Ord' orders syntax. This partial order compares capabilities.
@@ -50,6 +58,11 @@ subkind (Arrow v a b) (Arrow w c d) =
 subkind _ _ = False
 
 data Tensor = Product | Sum deriving (Eq, Ord, Show, Enum, Bounded)
+
+instance Dual Tensor where
+  dual Product = Sum
+  dual Sum = Product
+
 data Former = Unit Tensor | Tensor Tensor | Fun deriving (Eq, Ord, Show)
 data Head = Var Name | Former Former deriving (Eq, Ord, Show)
 data Quantifier = Universal deriving (Eq, Ord, Show)
