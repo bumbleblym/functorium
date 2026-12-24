@@ -8,7 +8,6 @@ module Reduction (checkSteps) where
 import Control.Exception (ErrorCall, evaluate, try)
 import Control.Monad (forM_, unless, when)
 import Data.Either (isLeft)
-import Data.List (sort)
 import Data.List.NonEmpty (NonEmpty (..))
 import qualified Data.Set as Set
 import Functorium.Dual (dual)
@@ -19,7 +18,6 @@ import qualified Functorium.Variance as V
 -- Each constructor must provide both kinds of example.
 data Examples
   = Canonical (Term,Term) (Term,Term)
-  | Cases (Term,[Term]) Term
   | Branch (NonEmpty (Term,Term)) (NonEmpty Term)
 
 var :: Char -> Term
@@ -121,13 +119,25 @@ examples rule = case rule of
   EmptyDomain -> Branch
     ((fun zero a, one) :| [(fun (pair b zero) a, one)])
     (fun one a :| [fun (choice a b) c, fun (f zero) a])
-  -- Fig. 4b, row 6. Inspect the distributed domain before splitting arrows.
+  -- Fig. 4b, row 6. Distribute at the product, wherever it occurs.
   Distributivity ->
-    Cases (pair a (choice b c), [pair a b,pair a c]) (pair a (pair b c))
+    let source = pair a (choice b c)
+        target = choice (pair a b) (pair a c)
+        under h = (h source,h target)
+    in Branch
+      (under id :| [under f, under (fun x), under (\t -> fun t x),
+        under (bind "a"), under (Quant Existential [Binder (singletonName 'a') Type]),
+        (pair a (choice b b),choice (pair a b) (pair a b))])
+      (pair a (pair b c) :| [choice b c, target, pair a (f (choice b c)),
+        pair a (fun x (choice b c)), fun x (choice (pair a b) (pair x c))])
   SplitSumDomain -> Branch
     ((fun (choice a b) c, pair (fun a c) (fun b c)) :|
       [(fun (pair a (choice b c)) x, pair (fun (pair a b) x) (fun (pair a c) x))])
     (fun (pair a b) c :| [fun a (choice b c), fun (f (choice a b)) c, fun zero a])
+  -- Fig. 4c, row 1. Only a reference to the recursive slot prevents removal.
+  VacuousFixedPoint fp ->
+    let dropX t = (Fix fp (singletonName 'x') (choice t b), choice t b)
+    in Canonical (dropX a) (dropX x)
   -- Bruce, Di Cosmo & Longo, Theorem 2.6, axioms 4 and 6.
   SplitProductResult ->
     let split op = (fun a (op b c), pair (fun a b) (fun a c))
@@ -194,11 +204,6 @@ checkRule rule = case examples rule of
   Canonical yes no -> do
     let same (a,b) = factorise a == factorise b
     checkPair same yes no
-  Cases (t,expected) unchanged -> do
-    unless (sort (domainCases (factorise t)) == sort (map factorise expected)) $
-      fail (show rule ++ " failed to distribute " ++ show t)
-    unless (domainCases (factorise unchanged) == [factorise unchanged]) $
-      fail (show rule ++ " distributed " ++ show unchanged)
   Branch admitted rejected -> do
     let expect source wanted = do
           let actual = Set.map snd (Set.filter ((== rule) . fst) (oneStep (factorise source)))
@@ -221,27 +226,61 @@ checkAlternatives = do
       pair = tensor Product
       factored = pair a (tensor Sum a b)
       source = q (fun (fun factored x) x)
+      expandedInput = tensor Sum (pair a a) (pair a b)
+      distributed = q (fun (fun expandedInput x) x)
       split = q (fun (fun (pair a a) x) (fun (fun (pair a b) x) x))
-  -- The first step may be inside the argument or at the outer binder.
+  -- All three choices survive at the root and converge in this example.
   unless (oneStep (factorise source) == Set.fromList
-           [(Yoneda V.Covariant,factorise factored), (SplitSumDomain,factorise split)]) $
-    fail "A case split must not suppress the competing Yoneda contraction"
+           [(Yoneda V.Covariant,factorise factored), (Distributivity,factorise distributed),
+            (SplitSumDomain,factorise split)] &&
+          normalise source == Set.singleton (factorise expandedInput)) $
+    fail "Distribution, case splitting and Yoneda must all be available"
+  -- Either sum can be chosen first. Distribute one occurrence at a time.
+  let plus = tensor Sum
+      left = plus a b
+      right = plus x b
+      first = plus (pair a right) (pair b right)
+      second = plus (pair left x) (pair left b)
+      final = plus (plus (pair a x) (pair a b)) (plus (pair b x) (pair b b))
+      both = pair left right
+  unless (oneStep (factorise both) == Set.fromList
+           [(Distributivity,factorise t) | t <- [first,second]] &&
+          normalise both == Set.singleton (factorise final)) $
+    fail "Both orders must reach the same four summands"
+  -- Retain both alternatives before the surrounding operation splits
+  -- the product. The two results need not reduce to each other.
+  let alternatives rule wrap =
+        let separate = pair (wrap a) (wrap (plus a b))
+        in oneStep (factorise (wrap factored)) == Set.fromList
+             [(Distributivity,factorise (wrap expandedInput)),(rule,factorise separate)]
+  unless (alternatives SplitProductResult (fun x) &&
+          alternatives UniversalProduct (bind "a")) $
+    fail "Splitting the result must preserve the alternative of distributing first"
+  let fromSum = fun left
+      fromCases = pair (fun a factored) (fun b factored)
+      toComponents = pair (fromSum a) (fromSum left)
+  unless (oneStep (factorise (fromSum factored)) == Set.fromList
+           [(SplitSumDomain,factorise fromCases), (SplitProductResult,factorise toComponents),
+            (Distributivity,factorise (fromSum expandedInput))]) $
+    fail "A pending product result must still allow its input to split"
   -- The same target can have two different justifications.
   let constant = q (fun x b)
       target = factorise b
   unless (oneStep (factorise constant) == Set.fromList [(Yoneda V.Covariant,target),(Yoneda V.Contravariant,target)] &&
           reductions constant == [(factorise constant,Set.singleton target),(target,Set.empty)]) $
     fail "Keep both rule labels but visit the target once"
-  -- Contracting before splitting preserves the factored family under μ.
-  -- Splitting first builds the sum of the two recursive domains instead.
+  -- Contracting first preserves the factored family under μ until the
+  -- next step. Distributing there reaches the same carrier as splitting first.
   let least = Fix Least (singletonName 'x')
       f t = App (Var (singletonName 'f')) [t]
       family = pair x (tensor Sum a b)
       expanded = tensor Sum (pair x a) (pair x b)
       recursive = at Covariant (q (fun (fun family x) (f x)))
       carrier t = factorise (at Covariant (f (least t)))
-  unless (normalise recursive == Set.fromList (map carrier [family,expanded])) $
-    fail "Both factored and distributed initial algebras should be reachable"
+  unless (Set.member (Yoneda V.Covariant,carrier family) (oneStep (factorise recursive)) &&
+          oneStep (carrier family) == Set.singleton (Distributivity,carrier expanded) &&
+          normalise recursive == Set.singleton (carrier expanded)) $
+    fail "Distribution must also reach the family inside a fixed point"
 
 -- Definition 2.1 and Fig. 13a. Write the target independently in named
 -- syntax, with free parameters and a result binder outside the witness.
@@ -270,7 +309,12 @@ checkEncodings = do
     let source = fixX fp family
     check source (expected fp family)
     check (bind "a" source) (bind "a" (expected fp family))
-    check (fixX fp hidden) (expected fp consumer)
+    -- The existential here binds a different slot from the recursive x.
+    let hideA = Quant Existential [Binder (singletonName 'a') Type]
+        field = pair x a
+    check (fixX fp (hideA field)) (expected fp (allR (fun (bind "a" (fun field r)) r)))
+    unless (factorise (fixX fp hidden) == factorise hidden) $
+      fail "The existential shadows x, leaving the fixed point vacuous"
     when (encode source == factorise (expected (dual fp) family)) $
       fail ("Confused the two fixed points at " ++ show fp)
   -- Existential witnesses must be shared and stay on their side of ∀.
@@ -306,6 +350,20 @@ checkNested = do
   forM_ [minBound .. maxBound] $ \fp -> do
     let fixY = Fix fp (singletonName 'y')
     check fixY
+    -- Fig. 4c, row 1. Recheck vacuity when substitution or an inner
+    -- contraction erases the last recursive reference.
+    let zero = factorise (unit Sum)
+        slot i = Normal [Power (Normal []) (ALocal i [])]
+        family = Normal [Power (Normal []) (AFix fp
+                   (Normal [Power (Normal []) (ALocal FZ []),
+                            Power (Normal []) (ALocal (FS FZ) [])]))]
+        useY = fixY (bind "x" (fun (fun y x) a))
+    unless (factorise (bind "x" (fixY x)) == factorise (bind "x" x) &&
+            step V.Covariant useY == Set.singleton (factorise a) &&
+            substitute FZ zero family == Just zero &&
+            substitute FZ (factorise (unit Product)) family ==
+              Just (Normal [Power (Normal []) (AFix fp (slot FZ))])) $
+      fail ("Incorrect fixed-point scope after rebuilding " ++ show fp)
     forM_ [minBound .. maxBound] $ \v ->
       unless (Set.null (step v (represented v (fixY (fun y (use v x)))))) $
         fail ("Assumed covariance through a negative recursive body at " ++ show fp)
@@ -377,7 +435,6 @@ checkScopes = do
   forM_ rules $ \rule -> do
     let inputs = case examples rule of
           Canonical (t,_) _ -> t :| []
-          Cases (t,_) _ -> t :| []
           Branch admitted _ -> fmap fst admitted
     forM_ inputs $ \t -> forM_ (reductions t) $ \(n,_) ->
       unless (rename id n == n && strengthenAt FZ (weaken n) == Just n) $

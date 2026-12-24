@@ -10,7 +10,7 @@
 module Functorium.Normal.Rule
   ( Rule (..), rules ) where
 
-import Functorium.Term (Tensor (..))
+import Functorium.Term (FixedPoint, Tensor (..))
 import qualified Functorium.Variance as V
 
 -- | Only the index of a paired judgment has a dual. A rule need not
@@ -31,8 +31,9 @@ data Rule
   | UniversalProduct       -- ^ Fig. 4b, row 3.
   | ProductAnnihilation    -- ^ Fig. 4b, row 4.
   | EmptyDomain            -- ^ Fig. 4b, row 4.
-  | Distributivity         -- ^ Fig. 4b, row 6. Currently only in a domain.
+  | Distributivity         -- ^ Fig. 4b, row 6. Distribute a product over one sum.
   | SplitSumDomain         -- ^ Fig. 4b, row 6.
+  | VacuousFixedPoint FixedPoint -- ^ Fig. 4c, row 1. The recursive slot must be unused.
   | SplitProductResult     -- ^ Axiom 4.
   | TerminalResult         -- ^ Axiom 6.
   | Absorption
@@ -51,6 +52,7 @@ rules = both Yoneda
         , TensorUnit Product, TerminalDomain, Associativity Product, Commutativity Product
         , Currying, UniversalProduct
         , TensorUnit Sum, ProductAnnihilation, EmptyDomain, Associativity Sum, Commutativity Sum
-        , Distributivity, SplitSumDomain, SplitProductResult, TerminalResult ]
-     ++ [Absorption] ++ both ExposeRepresentingMaps
+        , Distributivity, SplitSumDomain ]
+     ++ both VacuousFixedPoint
+     ++ [SplitProductResult, TerminalResult, Absorption] ++ both ExposeRepresentingMaps
   where both r = map r [minBound .. maxBound]

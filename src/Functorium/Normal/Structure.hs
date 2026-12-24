@@ -7,7 +7,8 @@
 -- Axiom numbers refer to Bruce, Di Cosmo & Longo, Theorem 2.6.
 module Functorium.Normal.Structure
   ( Normal (..), Power (..), Atom (..), Closed, factorise
-  , one, atom, local, quantify, arrow, productOf, combine, domainCases, arrowByCases
+  , one, atom, local, quantify, fixedPoint, arrow, productOf, combine, domainCases, arrowByCases
+  , isSum, splitProductResult, universalProduct
   , rename, weaken, strengthenAt, substitute, churchEncode
   ) where
 
@@ -51,11 +52,25 @@ open ks (Power (Normal []) (AQuant Universal k (Normal [p]))) = open (Push k ks)
 open ks p = Open ks p
 
 -- Fig. 4a and §4.1, Lemma 4.1 (exchange and vacuity), Fig. 4b (products).
--- Universal binders distribute over products. Existential factors must
--- share one witness, so keep the entire body under the same binder.
+-- If the body can distribute, leave the choice of which law to use to
+-- oneStep. Existential factors must always share one witness.
 quantify :: Quantifier -> Kind -> Normal ('S n) -> Normal n
-quantify Universal k (Normal ps) = products (map (bind k) ps)
+quantify Universal k body
+  | distributable body = case strengthenAt FZ body of
+      Just constant -> constant
+      Nothing -> atom (AQuant Universal k body)
+  | otherwise = universalProduct k body
 quantify Existential k body = atom (AQuant Existential k body)
+
+universalProduct :: Kind -> Normal ('S n) -> Normal n
+universalProduct k (Normal ps) = products (map (bind k) ps)
+
+-- Fig. 4c, row 1. Dropping an unused recursive slot also lowers every
+-- outer reference. A recursive body stays folded, even for the identity.
+fixedPoint :: FixedPoint -> Normal ('S n) -> Normal n
+fixedPoint fp body = case strengthenAt FZ body of
+  Just constant -> constant
+  Nothing -> atom (AFix fp body)
 
 bind :: Kind -> Power ('S n) -> Normal n
 bind k p = case strengthenAt FZ (Normal [p]) of
@@ -78,13 +93,29 @@ universal ks p = close target least
 addInputs :: Normal n -> Power n -> Normal n
 addInputs u (Power (Normal []) (AQuant Universal k (Normal [p]))) =
   quantify Universal k (addInputs (weaken u) p)
+addInputs u (Power (Normal []) (AApp (Former Fun) [v,y])) =
+  arrow (products [u,v]) y
 addInputs (Normal xs) (Power (Normal ys) a) = Normal [Power (productOf (xs ++ ys)) a]
 
 -- Axioms 4, 6–7 (product results and terminal object).
--- Retain the whole representing object until a case split is chosen.
+-- Keep the arrow application intact when splitting its result would
+-- preclude distribution. Both steps can then start from the same term.
 arrow :: Normal n -> Normal n -> Normal n
 arrow (Normal []) y = y
-arrow x (Normal ys) = products (map (addInputs x) ys)
+arrow x y
+  | distributable y = atom (AApp (Former Fun) [x,y])
+  | otherwise = splitProductResult x y
+
+splitProductResult :: Normal n -> Normal n -> Normal n
+splitProductResult x (Normal ys) = products (map (addInputs x) ys)
+
+isSum :: Power n -> Bool
+isSum (Power (Normal []) (ASum _)) = True
+isSum _ = False
+
+distributable :: Normal n -> Bool
+distributable (Normal ps@(_:_:_)) = any isSum ps
+distributable _ = False
 
 -- Axioms 1, 2 and 5. Flatten and sort product factors. The empty list is ().
 productOf :: [Power n] -> Normal n
@@ -142,8 +173,7 @@ cases (Normal ps) = concat <$> traverse split ps
 
 -- Fig. 4b. A map out of a sum gives a product of maps. Void gives ().
 arrowByCases :: Normal n -> Normal n -> Normal n
-arrowByCases (Normal []) y = y
-arrowByCases x (Normal ys) = products [addInputs u y | y <- ys, u <- domainCases x]
+arrowByCases x y = products [arrow u y | u <- domainCases x]
 
 -- De Bruijn §6 (substitution). The finite slots and the restriction on
 -- applied heads are specific to this representation.
@@ -168,6 +198,7 @@ walk close action (Normal ps) = products <$> traverse factor ps
     factor (Power u a) = arrow <$> go u <*> result a
     result (ALocal i []) = valueAt action i
     result (ALocal i xs) = atom <$> (ALocal <$> headAt action i <*> traverse go xs)
+    result (AApp (Former Fun) [u,y]) = arrow <$> go u <*> go y
     result (AApp h xs) = atom . AApp h <$> traverse go xs
     result (ASum xs) = combine Sum <$> traverse go xs
     result (AQuant q k body) = close . AQuant q k <$> inside body
@@ -175,6 +206,7 @@ walk close action (Normal ps) = products <$> traverse factor ps
 
 explicit :: Atom n -> Normal n
 explicit (AQuant q k body) = quantify q k body
+explicit (AFix fp body) = fixedPoint fp body
 explicit a = atom a
 
 -- | Translate existential and fixed-point binders into universals.
@@ -221,7 +253,7 @@ strengthenAt i = reindex (remove i)
 substitute :: Fin ('S n) -> Normal n -> Normal ('S n) -> Maybe (Normal n)
 substitute i x = walk explicit (Action (remove i) (Just . maybe x local . remove i))
 
--- | Apply just the structural laws, retaining factored sum inputs.
+-- | Apply deterministic structural laws. Keep competing steps for search.
 factorise :: Term -> Closed
 factorise = normaliseIn (const Nothing)
 
@@ -231,7 +263,7 @@ normaliseIn :: (Name -> Maybe (Fin n)) -> Term -> Normal n
 normaliseIn env (Quant _ [] body) = normaliseIn env body
 normaliseIn env (Quant q (Binder n k:bs) body) =
   quantify q k (normaliseIn (introduce n env) (Quant q bs body))
-normaliseIn env (Fix fp n body) = atom (AFix fp (normaliseIn (introduce n env) body))
+normaliseIn env (Fix fp n body) = fixedPoint fp (normaliseIn (introduce n env) body)
 normaliseIn env (App h args) = apply h (map (normaliseIn env) args)
   where
     apply (Var n) xs | Just i <- env n = atom (ALocal i xs)

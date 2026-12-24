@@ -123,8 +123,12 @@ an existential nor a fixed point can enter a universal binder group.
 
 #### Binder translations
 
-Keep `∃`, `μ` and `ν` explicit in reduction keys. Search may reduce inside
-their bodies. Only a universal binder is a candidate for Yoneda elimination.
+Keep existential binders and genuinely recursive fixed points explicit
+in reduction keys. Search may reduce inside their bodies. When building
+or rebuilding `μx. A` or `νx. A`, use `strengthenAt FZ` to drop an unused
+`x` and lower outer references. This also covers a last occurrence erased
+by substitution or an inner reduction. Only a universal binder is a
+candidate for Yoneda elimination.
 The separate `churchEncode` traversal translates binders on request and
 retains native sums, products and units. It uses the same scope machinery
 as substitution. In the existential encoding the result variable is fresh
@@ -226,7 +230,9 @@ also lists five of them. Each shared law has one implementation.
 | `UniversalProduct` | Quantify each product factor independently. | Fig. 4b, row 3 |
 | `TensorUnit Sum`, `ProductAnnihilation`, `EmptyDomain` | Drop `Void` summands, collapse products containing `Void` and reduce `Void → a` to `()`. | Fig. 4b, row 4 |
 | `Associativity Sum`, `Commutativity Sum` | Flatten and sort summands with multiplicity. | Fig. 4b, row 5 |
-| `Distributivity`, `SplitSumDomain` | Distribute products over sums within an input. Split a map out of a sum into a product of maps. | Fig. 4b, row 6 |
+| `Distributivity` | Expand `a × (b + c)` to `(a × b) + (a × c)` in any context, preserving multiplicity. | Fig. 4b, row 6 |
+| `SplitSumDomain` | Split a map out of a sum into a product of maps. | Fig. 4b, row 6 |
+| `VacuousFixedPoint Least`, `VacuousFixedPoint Greatest` | Remove either fixed-point binder exactly when its slot is unused. | Fig. 4c, row 1 |
 
 #### Functorium rules
 
@@ -268,11 +274,19 @@ maps in the same step, skip mere renamings and retain direct alternatives.
 
 #### Search and matching
 
-`factorise` applies deterministic structural laws and absorption.
-`domainCases` performs distributivity only when splitting an input.
-The alternatives labelled in `oneStep` are `Yoneda v`, `EmptyDomain`,
-`SplitSumDomain` and `ExposeRepresentingMaps v`. Rebuilding a surrounding term can
-apply several deterministic laws without changing the step's label.
+`rules` lists judgments for documentation and tests. The reducer applies
+deterministic laws while building and rebuilding forms. `oneStep` labels
+choices, including Yoneda, exposure, distribution and domain splitting.
+The label identifies the chosen step even when rebuilding simplifies
+the surrounding term.
+
+Preserve a choice until search can explore both orders. In
+`x → (a × (b + c))`, splitting the result first separates `a` from the
+sum. Keep the arrow as a saturated `AApp (Former Fun)` until search can
+choose `SplitProductResult` or `Distributivity`. The same principle delays
+`UniversalProduct` for a distributable universal body. Each distribution
+step selects one sum factor. A map out of a sum can still split directly
+using `domainCases`.
 
 [Reduction order matters](REFERENCES.md#the-yoneda-reduction-of-polymorphic-types).
 A case split can change the representing object. Eliminating one binder can
@@ -285,19 +299,14 @@ leave isomorphism open.
 
 #### Coverage gaps
 
-Search enumerates every branch admitted by `oneStep`. These rules from
-the extended paper remain unported in whole or in part.
-
-| Source | Rule | Missing coverage |
-| --- | --- | --- |
-| [Fig. 4b, row 6](https://arxiv.org/pdf/1907.03481#page=6) | Product distributivity over sums | Apply `a × (b + c) ≅ (a × b) + (a × c)` outside arrow domains. |
-| Fig. 4c, row 1 | Vacuous fixed-point elimination | Yoneda omits vacuous fixed points. Explicit input binders still remain when `x` is absent from `A`. |
-| Fig. 4c, row 2 | Least and greatest fixed-point unfolding | `μx. A(x) ≅ A(μx. A(x))` and `νx. A(x) ≅ A(νx. A(x))`. |
+The remaining structural equations are the two unfolding laws
+([Fig. 4c, row 2](https://arxiv.org/pdf/1907.03481#page=6)).
+Search leaves `μx. A(x)` and `νx. A(x)` folded. Repeatedly replacing
+either carrier by its image under `A` can generate infinitely many terms.
 
 Search does not compute coherence, standard reduction or characteristic
-(CSL §6). Proposition 17 establishes
-termination for the directed tree rules. It gives no termination guarantee
-for additional steps or unrestricted unfolding.
+(CSL §6). Proposition 17 establishes termination for the directed tree
+rules. It gives no termination guarantee for additional steps.
 
 ### Study evidence
 

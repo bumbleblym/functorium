@@ -208,11 +208,15 @@ checkReductions terms = do
     verify [m] t
   forM_ [q x, q (fun x x), q (fun a (fun x x)), q (tensor Product x (fun x x)),
          q (tensor Sum x (unit Sum)), at V.Covariant (fun (fun x (fun a x)) (f x))] (verify [m])
-  -- Contract before or after case splitting. Check both distinct results.
+  -- A constant fixed point has the size of its body for both binders.
+  forM_ [Least,Greatest] $ \fp -> verify [m] (Fix fp (singletonName 'x') a)
+  -- Contract before or after distribution. Equal summands count twice.
   let factored = tensor Product a (tensor Sum a a)
+      expanded = tensor Sum (tensor Product a a) (tensor Product a a)
       split = q (fun (fun factored x) x)
-  unless (Set.size (normalise split) == 2) (fail "Expected both factored and expanded forms")
-  verify [m] split
+  unless (normalise split == Set.singleton (factorise expanded)) $
+    fail "Expected both orders to reach the same sum with multiplicity"
+  forM_ [split, fun a factored, q (tensor Product x (tensor Sum a a))] (verify [m])
   -- ExposeRepresentingMaps uses Eqs. (1) and (2) in opposite directions.
   let combine = fun (f x) (fun (f x) (f x))
   verify [(1,2,"Identity",id)] (at V.Covariant combine)

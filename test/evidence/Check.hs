@@ -68,14 +68,17 @@ checkProvisions = do
     rejects "noncanonical match at a shared key" (checkMatches index mixed)
   checkMatches Map.empty [(split,False),(tagged,False)]
 
-  -- A single method reaches two disjoint cells through different forms.
-  -- Reverse the lookup as well, and count one cell only once if both hit.
+  -- Pistone & Tranchini, extended §5.2. Eliminating x or y first gives
+  -- two disjoint cells. Reverse the lookup as well, and count a cell
+  -- only once when both forms hit.
   let var c = T.App (T.Var (T.singletonName c)) []
       x = var 'x'
-      pairWithA = T.tensor T.Product (var 'a')
-      l = pairWithA (T.tensor T.Sum (var 'b') (var 'c'))
-      r = T.tensor T.Sum (pairWithA (var 'b')) (pairWithA (var 'c'))
-      fork = T.Quant T.Universal [T.Binder (T.singletonName 'x') T.Type] (T.fun (T.fun l x) x)
+      y = var 'y'
+      quantify ns = T.Quant T.Universal [T.Binder (T.singletonName n) T.Type | n <- ns]
+      context t = T.fun (T.fun t (var 'w')) (var 'z')
+      fork = quantify "xy" (T.fun (T.fun x (T.fun y x)) (context (T.fun y x)))
+      l = quantify "y" (context (T.fun y (T.Fix T.Least (T.singletonName 'x') (T.tensor T.Product x y))))
+      r = quantify "x" (context (T.fun (T.fun x x) x))
       m1 = (C.Apply,mkName "m1")
       m2 = (C.Apply,mkName "m2")
       shared = indexMethods [(fork,m1)]

@@ -76,9 +76,13 @@ Avoid copying the same list of expected names into every layer.
 
 ## Test a reduction
 
-Run the published reduction on the failing example first. Add one
-rule only if that example still fails. Check the new rule in isolation,
-then rerun the affected laws and catalogue matches before adding another.
+Test the published laws independently of catalogue usage. Require a
+failing example for each Functorium extension. When checking whether
+extensions are still needed, run every combination, keeping both
+directions of a paired rule together. Preserve the underlying laws
+such as product annihilation when omitting absorption. Compare the
+structural laws, full method and cell keys, matches and witnesses
+separately. An unchanged catalogue can still hide a failed law.
 
 Start with the [rule and its assumptions](ARCHITECTURE.md#signature-reduction).
 Check each [example](test/Reduction.hs) at the point where its result is
@@ -87,7 +91,6 @@ observable. A subsequent reduction can hide a mistake.
 | Judgment | Admission | Rejection |
 | --- | --- | --- |
 | Canonicalisation | Both sides have equal `factorise` results. | The changed pair remains distinct. |
-| Domain distribution | `domainCases` returns the expected alternatives, preserving multiplicity. | An input with no sum remains a single unchanged case. |
 | Branching | `oneStep` returns the exact immediate targets for that label. | The label has no target, even when another rule fires. |
 
 Give each step one name across the [vocabulary](src/Functorium/Normal/Rule.hs),
@@ -125,6 +128,16 @@ point contracts as a universal. Vary the polarity of an outer variable
 independently of the recursive slot. The identity family distinguishes
 the two carriers in the finite model, with zero elements for `μx. x`
 and one for `νx. x`.
+
+Check both fixed points with an unused slot, a genuinely recursive
+occurrence and a reference shadowed by a nested binder. Exercise
+vacuity after rebuilding as well as on entry.
+
+Check distribution at the root and under constructors and binders.
+When result splitting or universal distribution would discard a choice,
+assert both immediate steps. Use an independent divergent example for
+the method index so convergence of a structural law cannot mask a
+missing lookup.
 
 Check that the traversal visits every reported successor exactly once,
 including when two paths converge. Compare the cardinality of the original

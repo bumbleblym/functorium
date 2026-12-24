@@ -111,9 +111,7 @@ yoneda env i v objects body = do
   guard (all (maps env i Covariant) objects && maps env i (V.toVariance v) body)
   let family = combine (representingTensor v) objects
       abstract j = maybe FZ FS (remove i j)
-      carrier = case strengthenAt i family of
-        Just constant -> constant
-        Nothing -> atom (AFix (representingFixedPoint v) (rename abstract family))
+      carrier = fixedPoint (representingFixedPoint v) (rename abstract family)
   substitute i carrier body
 
 -- For covariant f use Eq. (2) backwards on f t -> r to expose f p
@@ -169,13 +167,11 @@ contract env i (Normal [p]) = do
 contract _ _ _ = []
 
 -- Fig. 4b. Keep this alternative alongside contraction of the factored input.
-splitSumDomain :: Power n -> [Step (Normal n)]
-splitSumDomain (Power u@(Normal xs) a) =
-  [(law,arrowByCases u (atom a)) | any isSum xs]
+splitSumDomain :: Normal n -> Normal n -> [Step (Normal n)]
+splitSumDomain u@(Normal xs) y =
+  [(law,arrowByCases u y) | any isSum xs]
   where
     law = if u == combine Sum [] then EmptyDomain else SplitSumDomain
-    isSum (Power (Normal []) (ASum _)) = True
-    isSum _ = False
 
 -- Rebuild only the surrounding context. The label describes the inner
 -- redex even when rebuilding sorts factors or removes a vacuous binder.
@@ -189,20 +185,37 @@ replaceOne f (x:xs) = under (:xs) (f x) ++ under (x:) (replaceOne f xs)
 -- Contract either here or at one nested occurrence. Contracting the
 -- outside first can erase or copy an inner redex.
 steps :: Env n -> Normal n -> [Step (Normal n)]
-steps env (Normal ps) =
-  [(rule,productOf (qs ++ delete p ps)) | p <- nub ps, (rule,Normal qs) <- factor p]
+steps env (Normal ps) = do
+  p <- nub ps
+  let rest = delete p ps
+      rebuild (Normal qs) = productOf (qs ++ rest)
+      -- Fig. 4b, row 6. Choose one sum factor at this product. Keep
+      -- the factored input available to competing contractions.
+      distribute = case p of
+        Power (Normal []) (ASum xs) | not (null rest) ->
+          [(Distributivity,combine Sum (map rebuild xs))]
+        _ -> []
+  distribute ++ under rebuild (factor p)
   where
     go = steps env
-    factor p@(Power u a) =
-      splitSumDomain p ++ under (\u' -> arrow u' (atom a)) (go u) ++ under (arrow u) (result a)
+    arrowSteps u y outputs =
+      splitSumDomain u y ++ under (\u' -> arrow u' y) (go u) ++ under (arrow u) outputs
+    factor (Power u a) = arrowSteps u (atom a) (result a)
     result (ALocal i xs) = under (atom . ALocal i) (replaceOne go xs)
+    -- A saturated arrow survives factorisation only when its result
+    -- can distribute before splitting. Explore both orders.
+    result (AApp (Former Fun) [u,y]) =
+      (SplitProductResult,splitProductResult u y) : arrowSteps u y (go y)
     result (AApp h xs) = under (atom . AApp h) (replaceOne go xs)
     result (ASum xs) = under (combine Sum) (replaceOne go xs)
     result (AQuant q k body) =
       let inner = extend k env
-          here = if q == Universal && k == Type then contract inner FZ body else []
+          here = case (q,body) of
+            (Universal,Normal (_:_:_)) -> [(UniversalProduct,universalProduct k body)]
+            (Universal,_) | k == Type -> contract inner FZ body
+            _ -> []
       in here ++ under (quantify q k) (steps inner body)
-    result (AFix fp body) = under (atom . AFix fp) (steps (extend Type env) body)
+    result (AFix fp body) = under (fixedPoint fp) (steps (extend Type env) body)
 
 -- | All distinct single steps from a 'factorise' or 'reductions' result.
 -- Preserve different reasons for the same target. Ignore self-loops.

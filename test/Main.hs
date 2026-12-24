@@ -536,9 +536,18 @@ checkStructuralLaws = do
   -- Axiom 3 for currying and Fig. 4a for argument exchange.
   triples "currying and argument permutation" $ \x y z ->
     same (fun (pair x y) z) (fun y (fun x z))
-  -- Axiom 4 splits product results.
+  -- Axiom 4 can compete with distribution, so compare reachable forms.
   triples "product results split even when one component is Void" $ \x y z ->
-    same (fun x (pair y z)) (pair (fun x y) (fun x z))
+    matches (fun x (pair y z)) (pair (fun x y) (fun x z))
+  -- Fig. 4b, row 6. In particular, splitting a result or body first
+  -- can lose the shared factor, as can absorption inside one summand.
+  let bindA k = Quant k [Binder (singletonName 'a') Type]
+      recursive fp t = Fix fp (singletonName 'x') (choice (App (var 'x') []) t)
+      contexts = [id,fTerm,flip fun b,fun b,bindA Universal,bindA Existential,
+                  recursive Least,recursive Greatest]
+  triples "product distribution in each context" $ \x y z ->
+    all (\wrap -> matches (wrap (pair x (choice y z)))
+                          (wrap (choice (pair x y) (pair x z)))) contexts
   -- Absorption follows from uniqueness of maps from the initial object.
   check "repeated functions into Void collapse only in a product" $
     same (pair (fun a zero) (fun a zero)) (fun a zero) &&
