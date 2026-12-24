@@ -56,43 +56,82 @@ direction suffices for invariant mapping when given both maps. Subkinding
 requires at least the promised capabilities and result, and reverses the
 comparison for inputs so the constructor accepts every required argument.
 
-[Normal](src/Functorium/Normal.hs) derives comparison keys from terms
-under total, extensional equality. Each form is a sorted product of
-functions with atomic results. The empty product is `()` and the empty
-sum is `Void`. Currying collects inputs, product results split into
-factors and sum inputs split into cases. Keep other sums factored.
-Only fully applied formers have structural rules.
+### Signature reduction
 
-Resolve local names by binding position and preserve free names. Lift
-result quantifiers over arrows without capturing inputs. Universals
-distribute over products, so merge adjacent scopes per factor. Assume
-parametric polymorphism and drop binders unused in that factor. Sort the
-remaining binders by kind and take the least body over exchanges within
-each kind.
+[Normal](src/Functorium/Normal.hs) compares signatures in two phases.
+`factorise` builds a common representation. `oneStep` returns each
+permitted change as a pair of its rule and its immediate result.
+Keep the original term for display and for reversing the outer arrow.
 
-Under parametricity, Yoneda identifies `forall x. (a -> x) -> F x` with
-`F a` for covariant `F`. Reverse the map for contravariant `F`. Combine
-representing objects by sum or product respectively, including the empty
-families `Void` and `()`. Check the variance of the entire remainder and
-keep the eliminated variable out of a direct substitution. Co-Yoneda can
-expose independent inputs before contraction. Contracting before a case
-split preserves a factored representing object.
+#### Assumptions
 
-For recursive polynomial inputs `Dᵢ x -> x`, each field must be `x` or
-independent of it. A covariant use of `x` in the remainder can then take
-the initial algebra, encoded as `forall r. (D₁ r -> r) -> … -> r`.
+The reducer checks shapes, scope and variance. Its conclusions depend
+on additional promises about the interpretation of those types.
 
-Yoneda reduction is sound under these assumptions but not confluent.
-Eliminating one binder can block another. Explore every reduction order,
-including nested scopes, and visit equal states once. A key is the finite
-set of reachable irreducible forms. Types match when their sets intersect.
-Overlap need not be transitive. Disjoint sets leave isomorphism open.
+| Assumption | What the reducer relies on |
+| --- | --- |
+| Total, extensional equality | Functions agree when their results agree on total inputs. Observations of partial values lie outside the comparison. |
+| Parametricity | Polymorphic families satisfy the naturality equations used by Yoneda. A signature alone cannot establish this for arbitrary Haskell with `seq`. |
+| Lawful mapping | Declared covariant and contravariant actions preserve identities and composition in their respective directions. A phantom parameter admits both directions independently of its argument. |
+| Transport through opaque applications | Replacing an argument by an isomorphic type preserves the application up to isomorphism. This grants neither a one-way map for an unknown head nor distribution over sums or products. |
 
-Opaque applications retain their head and normalised arguments in order.
-Assume they preserve isomorphisms without assuming they preserve either
-tensor. A factor `u -> Void` determines any factor `(u,v) -> a` by
-absurdity. Rendering follows Haskell precedence.
-Syntactic reversal swaps only the outer arrow's endpoints.
+See [Danielsson et al. and Johann & Voigtländer](REFERENCES.md#totality-and-parametricity)
+for the scope of these assumptions. A match supplies no evidence that a
+particular instance obeys its laws.
+
+#### Structural theory
+
+[Structure](src/Functorium/Normal/Structure.hs) applies these laws on entry
+and when rebuilding after substitution. Each form is a sorted product of
+arrows with atomic results. Keep sums factored until a case split is chosen.
+The figure and equation numbers here and below refer to the
+[extended Yoneda paper](https://arxiv.org/pdf/1907.03481#page=5).
+
+| Operation | Law and boundary | Basis |
+| --- | --- | --- |
+| `normaliseIn` | Resolve bound heads by position before sorting. Preserve free names, ordered arguments and unsaturated formers. | [α-conversion](REFERENCES.md#type-structure-and-binding) |
+| `productOf`, `sumOf` | Flatten and sort each tensor with its own unit, preserving multiplicity. The empty product is `()` and the empty sum is `Void`. | Fig. 4b |
+| `absorb` | Given `u → Void`, an arrow from `(u,v)` is uniquely determined. Compare inputs in a common scope. Repeated negative factors collapse in products. | Fig. 4b, by currying and uniqueness of maps out of the empty type |
+| `arrow`, `addInputs` | Collect curried arguments and split product results. Shift inputs when lifting a result quantifier to avoid capture. | Fig. 4a–b and [Bruce, Di Cosmo & Longo §2](REFERENCES.md#provable-isomorphisms-of-types) |
+| `quantify`, `bind`, `universal` | Distribute a universal over products. Merge adjacent scopes, drop unused binders per factor and exchange binders with their kinds. Select the least body among equal-kind permutations. | Fig. 4a–b |
+| `substitute` | Shift the replacement and slot under every intervening binder. Rebuild the surrounding structure without capturing free variables. | [Capture-avoiding substitution](REFERENCES.md#type-structure-and-binding) and §2, eqs. (1)–(3) |
+
+#### Single-step theory
+
+In the table, `B x` denotes the *whole remaining arrow*. The `maps` check
+reverses direction in function inputs and composes declared variances.
+An invariant or unknown argument cannot justify dependence on `x` in
+one direction alone. A direct representing object must be independent
+of `x`. Only binders of kind `Type` can be eliminated this way.
+
+| Rule | Admitted step | Basis |
+| --- | --- | --- |
+| `SplitCases` | Turn `(a + b) → c` into `(a → c, b → c)`, including sums among several inputs. A `Void` input gives `()`. Leave result sums intact. | Fig. 4b |
+| `Yoneda` | Replace `∀x. (a → x) → B x` by `B a` for covariant `B`. Combine multiple sources by sum. | Eq. (1), Fig. 3 |
+| `DualYoneda` | Replace `∀x. (x → a) → B x` by `B a` for contravariant `B`. Combine multiple targets by product. | Eq. (2), Fig. 3 |
+| `AtVoid` | With no representing maps and covariant `B`, use `B Void`. | Eq. (1) with `Void → x ≅ ()` |
+| `AtUnit` | With no representing maps and contravariant `B`, use `B ()`. | Eq. (2) with `x → () ≅ ()` |
+| `ExposeCovariant` | Present each covariant input `f t` as `f p` and `p → t` for a fresh `p`, then contract by `Yoneda`. | Eq. (2) backwards on `f p → r`, then (1) |
+| `ExposeContravariant` | Present each contravariant input `f t` as `f p` and `t → p` for a fresh `p`, then contract by `DualYoneda`. | Eq. (1) backwards on `f p → r`, then (2) |
+| `FoldPolynomial` | For inputs `Dᵢ x → x`, substitute the initial algebra in a covariant remainder that uses `x`. Each field must be `x` or independent of it, with at least one recursive field. | Eq. (3) and Fig. 3. Taking the identity remainder gives the Church encoding `∀r. (D₁ r → r) → … → r`. |
+
+Exposure and contraction form one step. Consume every fresh map and skip
+a mere renaming. Preserve direct alternatives even when exposure succeeds.
+For example, `∀x. x → b` reaches `b` by both `Yoneda` with source `()`
+and `AtUnit` with remainder `x → b`. Keep both explanations in `oneStep`.
+
+#### Search and matching
+
+[Reduction order matters](REFERENCES.md#the-yoneda-reduction-of-polymorphic-types).
+A case split can change the representing object. Eliminating one binder can
+block another. Explore one occurrence at a time, including nested choices.
+Ignore self-loops and visit each target once regardless of how it was reached.
+
+The key is the set of reachable irreducible forms. Two types match when
+their sets intersect. This relation need not be transitive. Disjoint sets
+leave isomorphism open.
+
+### Study evidence
 
 The [study renderer](web/study.js) uses the same source string for a
 signature and its copy action. Diagram paths express obligations. Proof

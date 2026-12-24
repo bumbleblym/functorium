@@ -34,7 +34,17 @@ H. P. Barendregt (1984)
 Definition 2.1.11 explains α-conversion. In `∀a. a → b`, renaming `a` to `b`
 would capture the free `b`.
 
-## Parametricity
+## Totality and parametricity
+
+### [Fast and Loose Reasoning is Morally Correct](https://www.cs.ox.ac.uk/jeremy.gibbons/publications/fast%2Bloose.pdf)
+
+Nils Anders Danielsson, John Hughes, Patrik Jansson & Jeremy Gibbons (2006)
+
+In §7, equation (46) transfers an equality in the total language to a
+partial equivalence relation in the partial language. Section 8 constructs
+a bicartesian closed category using equivalence classes of total maps.
+This gives a model for our product, sum and arrow laws. Applying those
+laws to a particular Haskell program still requires a totality argument.
 
 ### [Types, Abstraction and Parametric Polymorphism](https://people.mpi-sws.org/~dreyer/ats/papers/reynolds.pdf)
 
@@ -50,6 +60,21 @@ Philip Wadler (1989)
 Section 1 derives a naturality equation from the type of a list
 transformation. For a parametric `r :: forall a. [a] -> [a]` and a total
 `h`, mapping before or after `r` gives the same result.
+
+### [Free Theorems in the Presence of seq](https://janis-voigtlaender.eu/JV04.html)
+
+Patricia Johann & Janis Voigtländer (2004)
+
+Sections 5–7 show how `seq` breaks unrestricted free theorems. Restricting
+the instantiating functions to strict, total maps alone does not repair
+the argument. The authors derive inequalities using an asymmetric relation.
+Recovering an equality requires checking the conditions in both directions.
+
+For the [reducer's assumptions](ARCHITECTURE.md#signature-reduction),
+consider two inhabitants of `forall x. (Bool -> x) -> x`. Both `\k -> k True`
+and `\k -> seq (k False) (k True)` return `True` at `id`. Only the second
+forces `k False` when that branch diverges. The [executable example](test/Reduction.hs)
+marks the limit of identification by evaluation at `id`.
 
 ## Type isomorphisms
 
@@ -83,8 +108,14 @@ Equations (1) and (2) on p. 35:4 eliminate a quantifier using variance.
 For covariant `F`, `∀x. (a → x) → F x` reduces to `F a`. For contravariant
 `F`, reverse the arrow inside the parentheses.
 
-In the [extended version](https://arxiv.org/pdf/1907.03481#page=13),
-§5.2 shows how eliminating either of two variables can block the other.
+In the [extended version](https://arxiv.org/pdf/1907.03481#page=5),
+§2 gives both directions of Yoneda in equations (1) and (2), and the
+initial algebra form in (3). Figure 3 combines families of inputs.
+Figure 4 on p. 6 lists structural laws for quantifiers, products,
+sums and functions.
+
+[Section 5.2](https://arxiv.org/pdf/1907.03481#page=13) shows how
+eliminating either of two variables can block the other.
 Coherence ensures standard reductions eliminate all quantifiers. It does
 not select a unique result. Lemma 7.2 gives uniqueness for convergent
 uniform reductions with the same skeleton. See §6 and Appendix A for

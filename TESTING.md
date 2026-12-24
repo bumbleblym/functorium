@@ -27,6 +27,21 @@ Compare guide providers with the compiled witnesses, check exported links
 against the catalogue and open the corresponding signature in the browser.
 Avoid copying the same list of expected names into every layer.
 
+## Test a reduction
+
+Start with the [rule and its assumptions](ARCHITECTURE.md#signature-reduction).
+Compare `factorise` results for structural laws so a later step cannot
+rescue an incorrect equality. For a branching rule, give
+[examples](test/Reduction.hs) of both admission and rejection. Compare
+the exact immediate targets for that rule against independently written
+terms. Change one premise in the rejected case. Other rules may still fire.
+
+Keep examples exhaustive over `Rule`. Run just those checks in the
+development shell with `ghc -isrc -itest -e 'Reduction.checkSteps' test/Reduction.hs`.
+Use `matches` for end-to-end comparisons. Keep counterexamples to model
+assumptions separate from syntactic rejections. A type cannot reveal a
+use of `seq` or an unlawful mapping implementation.
+
 Check that the traversal visits every reported successor exactly once,
 including when two paths converge. Compare the cardinality of the original
 term with every reachable form, including intermediate steps.
@@ -44,6 +59,8 @@ directions on composite representing objects and reject mixed variance,
 unknown mapping actions and open recursive substitutions. For competing
 reductions, check each branch against the source. Include disjoint
 outcomes and independent choices under nested constructors.
+
+## Check evidence
 
 Compare methods by declaring class and GHC name. Test an omitted method
 even when another method of that class remains. For a method shared by

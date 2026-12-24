@@ -5,10 +5,12 @@ module Main (main) where
 import Control.Monad (forM_, unless)
 import Data.Aeson (eitherDecode, encode, fromJSON, toJSON, Result (..))
 import Data.Either (isLeft)
+import Data.Function (on)
 import Data.List (nub)
 import Data.List.NonEmpty (NonEmpty (..))
 import qualified Data.Map.Strict as Map
 import qualified Finite
+import qualified Reduction
 import Functorium hiding (Contravariant, left, right)
 import qualified Data.Set as Set
 import Functorium.Evidence (Provision (..), providers, provisions)
@@ -131,7 +133,7 @@ checkQuantifiers = do
       g = Binder (singletonName 'g') (unary T.Covariant)
       q = Quant Universal
       identity = q [a] (fun aTerm aTerm)
-      same = matches
+      same = (==) `on` factorise
   check "forall scopes over its body and groups under application and on the left of an arrow" $
     renderTerm identity == "forall a. a -> a" &&
     renderTerm (fun identity identity) == "(forall a. a -> a) -> forall a. a -> a" &&
@@ -329,9 +331,7 @@ checkReductionOrders = do
       firstY t = q "x" (context (fun (fun t x) x))
       branches t = [firstX t, firstY t]
       forms = Set.unions . map normalise
-      step t u = case (reductions t, reductions u) of
-        ((_,next):_, (n,_):_) -> Set.member n next
-        _ -> False
+      step rule t u = Set.member (rule,factorise u) (oneStep (factorise t))
       original = fork aTerm
   -- Pistone & Tranchini, extended version §5.2, pp. 13–14.
   -- Eliminating X needs the initial algebra of X ↦ X × Y. Eliminating
@@ -340,7 +340,8 @@ checkReductionOrders = do
       afterX = q "y" (context (fun y foldY))
       afterY = firstY x
   check "the two incompatible reductions in section 5.2" $
-    all (step (fork x)) [afterX, afterY] && Set.size (normalise (fork x)) == 2 &&
+    step FoldPolynomial (fork x) afterX && step DualYoneda (fork x) afterY &&
+    Set.size (normalise (fork x)) == 2 &&
     normalise (fork x) == forms [afterX, afterY] &&
     all (matches (fork x)) [afterX, afterY] && not (matches afterX afterY)
   -- The separately numbered Example 5.2 (Figs. 7b and 8) eliminates
@@ -352,7 +353,8 @@ checkReductionOrders = do
       zero = unit Sum
       path = [q "y" (fun (q "z" (fun (carrier y) z)) y), q "y" (at y zero), at zero zero]
   check "Example 5.2 reaches the fold through X, Z, Y and keeps the other branch" $
-    and (zipWith step (e2:path) path) && all (matches e2) (zero:path) &&
+    and (zipWith3 step [FoldPolynomial,AtVoid,AtVoid] (e2:path) path) &&
+    all (matches e2) (zero:path) &&
     normalise e2 == forms [zero, at zero zero]
   check "overlap with both branches does not imply overlap between them" $
     Set.size (normalise original) == 2 &&
@@ -376,10 +378,10 @@ checkUniversalProducts = do
       pair = tensor Product
       choice = tensor Sum
       one = unit Product
-      same = matches
+      same = (==) `on` factorise
   check "universal quantification preserves the empty product" $
     same (q one) one && same (both (fun aTerm one)) one &&
-    same (q (fun (unit Sum) aTerm)) one
+    matches (q (fun (unit Sum) aTerm)) one
   check "product factors exchange their binders independently and retain multiplicity" $
     let x = fTerm aTerm
         y = fTerm bTerm
@@ -391,7 +393,7 @@ checkUniversalProducts = do
   check "quantification splits products exposed by arrows" $
     let x = fun aTerm aTerm
         y = fun bTerm aTerm
-    in same (q (fun (choice aTerm bTerm) aTerm)) (pair (q x) (q y)) &&
+    in matches (q (fun (choice aTerm bTerm) aTerm)) (pair (q x) (q y)) &&
        same (q (fun aTerm (pair aTerm bTerm))) (pair (q x) (q (fun aTerm bTerm)))
   check "quantification stays outside sums and opaque applications" $
     not (same (q (choice (fTerm aTerm) bTerm)) (choice (q (fTerm aTerm)) (q bTerm))) &&
@@ -406,7 +408,7 @@ checkUniversalProducts = do
   let terms = termsUpTo 1 aTerm bTerm
   forM_ terms $ \x -> forM_ terms $ \y ->
     check ("universal product law for " ++ show (x,y)) $
-      same (both (pair x y)) (pair (both x) (both y))
+      matches (both (pair x y)) (pair (both x) (both y))
 
 -- Leaves have depth zero. Each composite occurs once, at its outer constructor.
 termsUpTo :: Int -> Term -> Term -> [Term]
@@ -445,21 +447,21 @@ checkApplications = do
   Just eitherName <- pure (mkName "Either")
   let h = Var mapping
       apply x y = App h [x,y]
-      key head' args = Normal [Power (Normal []) (AApp head' (map uniqueForm args))]
+      key head' args = Normal [Power (Normal []) (AApp head' (map factorise args))]
   check "names retain their spelling" $
     nameText mapping == "mapping" && mkName "a" == Just (singletonName 'a')
   check "application groups each argument independently" $
     renderTerm (apply (fun aTerm bTerm) (fTerm aTerm)) == "mapping (a -> b) (f a)" &&
     renderTerm (fTerm (apply aTerm bTerm)) == "f (mapping a b)"
   check "applications of variables normalise each argument in order" $
-    uniqueForm (apply (tensor Product aTerm (unit Product)) (fun (unit Product) bTerm)) ==
+    factorise (apply (tensor Product aTerm (unit Product)) (fun (unit Product) bTerm)) ==
       key h [aTerm,bTerm] &&
-    uniqueForm (apply aTerm bTerm) /= uniqueForm (apply bTerm aTerm) &&
-    uniqueForm (App (Var eitherName) [aTerm,bTerm]) /= uniqueForm (tensor Sum aTerm bTerm)
+    factorise (apply aTerm bTerm) /= factorise (apply bTerm aTerm) &&
+    factorise (App (Var eitherName) [aTerm,bTerm]) /= factorise (tensor Sum aTerm bTerm)
   check "only saturated formers use structural rules" $
     renderTerm (App (Former Fun) [aTerm]) == "(->) a" &&
-    uniqueForm (App (Former Fun) [aTerm]) == key (Former Fun) [aTerm] &&
-    uniqueForm (App (Former (Unit Sum)) [aTerm]) == key (Former (Unit Sum)) [aTerm]
+    factorise (App (Former Fun) [aTerm]) == key (Former Fun) [aTerm] &&
+    factorise (App (Former (Unit Sum)) [aTerm]) == key (Former (Unit Sum)) [aTerm]
 
 checkNormal :: IO ()
 checkNormal = do
@@ -469,31 +471,41 @@ checkNormal = do
       zero = unit Sum
       pair = tensor Product
       choice = tensor Sum
-      same = matches
+      same = (==) `on` factorise
       terms = [one,zero,a,b,fTerm a,fun a b,fun a zero,fun (fun a zero) b,
                pair a b,choice a b,choice one a,pair b (choice one a)]
       triples label law = sequence_
         [check (label ++ " for " ++ show (x,y,z)) (law x y z) | x <- terms, y <- terms, z <- terms]
   check "powers store their input first, including the empty product" $
-    uniqueForm a == Normal [Power (Normal []) (AApp (var 'a') [])] &&
-    uniqueForm (fun a (fTerm b)) == Normal [Power (uniqueForm a) (AApp (var 'f') [uniqueForm b])] &&
-    uniqueForm zero == Normal [Power (Normal []) (ASum [])] &&
-    uniqueForm (fun a zero) == Normal [Power (uniqueForm a) (ASum [])]
+    factorise a == Normal [Power (Normal []) (AApp (var 'a') [])] &&
+    factorise (fun a (fTerm b)) == Normal [Power (factorise a) (AApp (var 'f') [factorise b])] &&
+    factorise zero == Normal [Power (Normal []) (ASum [])] &&
+    factorise (fun a zero) == Normal [Power (factorise a) (ASum [])]
   check "products and sums retain multiplicities and eliminate their units" $
-    uniqueForm (pair b (pair a a)) == Normal [Power (Normal []) (AApp (var v) []) | v <- ['a','a','b']] &&
-    uniqueForm (choice b (choice a a)) == Normal [Power (Normal []) (ASum (map uniqueForm [a,a,b]))] &&
+    factorise (pair b (pair a a)) == Normal [Power (Normal []) (AApp (var v) []) | v <- ['a','a','b']] &&
+    factorise (choice b (choice a a)) == Normal [Power (Normal []) (ASum (map factorise [a,a,b]))] &&
     and [same (pair x one) x && same (choice x zero) x && same (pair x zero) zero | x <- terms]
   check "terminal and initial arrows" $
-    and [same (fun one x) x && same (fun x one) one && same (fun zero x) one | x <- terms]
+    and [same (fun one x) x && same (fun x one) one && matches (fun zero x) one | x <- terms]
   triples "currying and argument permutation" $ \x y z ->
     same (fun (pair x y) z) (fun y (fun x z))
   triples "product results split even when one component is Void" $ \x y z ->
     same (fun x (pair y z)) (pair (fun x y) (fun x z))
   triples "sum inputs split into cases" $ \x y z ->
-    same (fun (choice x y) z) (pair (fun x z) (fun y z))
+    matches (fun (choice x y) z) (pair (fun x z) (fun y z))
   check "a function into Void only determines factors with the required input" $
     same (pair (fun a zero) (fun (pair a b) b)) (fun a zero) &&
     not (same (pair (fun a zero) (fun b a)) (fun a zero))
+  check "repeated functions into Void collapse only in a product" $
+    same (pair (fun a zero) (fun a zero)) (fun a zero) &&
+    not (same (pair (fun a b) (fun a b)) (fun a b)) &&
+    not (same (choice (fun a zero) (fun a zero)) (fun a zero))
+  check "currying flattens arguments, never the input of a function argument" $
+    same (fun (pair a b) a) (fun a (fun b a)) &&
+    not (same (fun (fun a b) a) (fun a (fun b a)))
+  check "only product results split into a product of arrows" $
+    same (fun a (pair a b)) (pair (fun a a) (fun a b)) &&
+    not (same (fun a (choice a b)) (pair (fun a a) (fun a b)))
   check "a choice of functions is different from a function returning a choice" $
     not (same (choice (fun a a) (fun a b)) (fun a (choice a b)))
   check "F preserves isomorphisms without distributing over tensors" $
@@ -508,6 +520,7 @@ main = do
   checkBinders
   checkKindOf
   checkQuantifiers
+  Reduction.checkSteps
   checkYoneda
   checkReductionOrders
   checkUniversalProducts
