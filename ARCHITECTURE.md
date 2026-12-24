@@ -157,20 +157,24 @@ Only binders of kind `Type` can be eliminated this way.
 | `SplitSumDomain` | Turn `(a + b) → c` into `(a → c, b → c)`, including sums among several inputs. A `Void` input gives `()`. | Fig. 4b, empty domain and final row |
 
 [Figure 3 and Definition 2.1](https://arxiv.org/pdf/1907.03481#page=5)
-generalise Eqs. (3)–(4) to families of maps with local quantifiers.
-First combine the family into a single positive type `A(x)`. The variance
-of the remainder and the occurrence of `x` in `A` determine the substitution.
-For the non-recursive cases, `Yoneda` labels nonempty families and
-`EmptyFamily` labels the zero-input case.
+give two generalised Yoneda schemas. Eqs. (1)–(4) are their single-map
+instances without local quantifiers. The two rows below are the schemas.
+The last two columns show what replaces `x` in the remainder `B(x)`.
 
-| Remainder | How to form `A(x)` | Independent of `x` | Recursive in `x` |
-| --- | --- | --- | --- |
-| Covariant | Sum the sources, existentially binding each source's local parameters. | `A`, Eq. (1) | `μx. A(x)`, Eq. (3) |
-| Contravariant | Form the product of targets, universally binding each target's local parameters. | `A`, Eq. (2) | `νx. A(x)`, Eq. (4) |
+| Required variance of `B` | Family of inputs | Combined type `A(x)` | `x` absent from `A` | `x` occurs in `A` |
+| --- | --- | --- | --- | --- |
+| Covariant | `∀zᵢ. Dᵢ(x,zᵢ) → x` | `Σᵢ ∃zᵢ. Dᵢ(x,zᵢ)` | `A`, Eq. (1) | `μx. A(x)`, Eq. (3) |
+| Contravariant | `∀zᵢ. x → Dᵢ(x,zᵢ)` | `Πᵢ ∀zᵢ. Dᵢ(x,zᵢ)` | `A`, Eq. (2) | `νx. A(x)`, Eq. (4) |
 
-For example, `a → x` and `(b × x) → x` together give `A(x) = a + b × x`.
-The covariant schema substitutes `μx. (a + b × x)`. Replacing the second
-map by `b → x` instead gives `a + b`, with no fixed point.
+Each `zᵢ` stands for the parameters local to that input. Curried fields
+form a product in the source. Both rows require `A` to be positive in
+`x`. The direction determines how to combine inputs even for an empty
+family. Only a recursive family needs a fixed-point binder. The same
+direction then determines whether to take the least or greatest fixed point.
+
+The implementation splits these cases. `Yoneda` and `EmptyFamily`
+handle non-recursive families. `LeastFixedPoint` recognises a subset of
+the recursive covariant case separately.
 
 Exposure skips mere renamings and preserves direct alternatives.
 Two labels may explain one result. For example, `∀x. x → b` reaches
@@ -219,22 +223,21 @@ leave isomorphism open.
 
 #### Coverage gaps
 
-Search enumerates every branch admitted by `oneStep`. The implementation
-recognises forms directly in the factored syntax. It does not implement
-the paper's [polynomial trees](https://arxiv.org/pdf/1907.03481#page=10)
-or [eliminability criterion](https://arxiv.org/pdf/1907.03481#page=11)
-from §§4.2–5.1.
+Search enumerates every branch admitted by `oneStep`. These rules from
+the extended paper remain unported in whole or in part.
 
-- **Generalised Yoneda (Fig. 3).** The recogniser handles non-recursive
-  families in both directions, with limited support for local quantifiers.
-  It lacks general existential packaging of sources. `LeastFixedPoint`
-  requires at least one bare recursive field and all other fields to be
-  bare `x` or independent of `x`. This excludes positive fields such as
-  `(x → a) → b`. There is no greatest-fixed-point rule for Eq. (4).
-- **Structural isomorphisms (Fig. 4b–c).** Standalone `a × (b + c)` and
-  `a × b + a × c` currently have disjoint keys, even though the same
-  expressions match as arrow domains. Explicit μ and ν identities and
-  unfolding are also outside the structural normaliser.
+| Source | Rule | Missing coverage |
+| --- | --- | --- |
+| [Fig. 3, upper schema](https://arxiv.org/pdf/1907.03481#page=5) | Covariant family elimination | Existentially close each source over its local parameters before taking the sum. Allow general positive recursion under μ. Currently a recursive field must be exactly `x`. |
+| Fig. 3, lower schema | Contravariant family elimination | Eliminate recursive families by taking ν of the product of universally closed targets. This includes Eq. (4). |
+| [Fig. 4b, row 6](https://arxiv.org/pdf/1907.03481#page=6) | Product distributivity over sums | Apply `a × (b + c) ≅ (a × b) + (a × c)` outside arrow domains. |
+| Fig. 4c, row 1 | Vacuous fixed-point elimination | `μx. A ≅ A ≅ νx. A` when `x` is absent from `A`. |
+| Fig. 4c, row 2 | Least and greatest fixed-point unfolding | `μx. A(x) ≅ A(μx. A(x))` and `νx. A(x) ≅ A(νx. A(x))`. |
+
+The [four tree rewrites in Fig. 6a–d](https://arxiv.org/pdf/1907.03481#page=12)
+present the two schemas on polynomial trees (§5.1, Proposition 5.2 and
+Definition 5.3). The reducer works directly on factored types. It has
+no implementation of the tree eliminability test or those rewrites.
 
 ### Study evidence
 
