@@ -89,6 +89,8 @@ for (const [root, ancestors] of [
   ['Comonad', ['Functor']],
   ['Decidable', ['Divisible', 'Contravariant']],
   ['Arrow', ['Category']],
+  ['Bifunctor', []],
+  ['Bitraversable', ['Bifunctor','Bifoldable']],
   ['Profunctor', []],
   ['Functor', []],
   ['Invariant', []],

@@ -32,6 +32,15 @@
         # Cabal still installs the original shared libraries.
         configureFlags = pkgs.lib.optional (!pkgs.stdenv.hostPlatform.isLinux)
           "--ghc-option=-fexternal-interpreter" ++ [
+          # Only the public library writes directly into dist/build. Even
+          # with -fobject-determinism, GHC 9.12 can number Shapes constants
+          # differently with parallel workers. TH then hashes different objects.
+          "--with-ghc=${pkgs.writeShellScript "public-library-ghc" ''
+            case " $* " in
+              *" -outputdir dist/build "*) set -- "$@" -j1 ;;
+            esac
+            exec ghc "$@"
+          ''}"
           "--with-ghc-pkg=${pkgs.writeShellScript "in-tree-ghc-pkg" ''
             set -eu
             if [[ "$*" == "recache --package-db=dist/package.conf.inplace" ]]; then
@@ -65,6 +74,8 @@
         '';
         postHaddock = ''
           NIX_BUILD_CORES="$buildCores"
+          # GHC uniques in hyperlinked source can still vary with one job.
+          ${pkgs.python3}/bin/python3 ${./nix/haddock.py} dist/doc/html
         '';
         isLibrary = true;
         isExecutable = true;

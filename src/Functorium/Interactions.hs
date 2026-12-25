@@ -1,3 +1,4 @@
+{-# OPTIONS_GHC -O0 #-}
 {-# LANGUAGE OverloadedStrings #-}
 
 -- | Evidence about chosen structures is independent of either coordinate graph.

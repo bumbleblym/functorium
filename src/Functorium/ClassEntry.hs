@@ -1,3 +1,4 @@
+{-# OPTIONS_GHC -O0 #-}
 {-# LANGUAGE OverloadedStrings #-}
 
 module Functorium.ClassEntry (classEntry, classWithAliases, resolveLaws, resolveIdentifier, superclassEdges, Note (..), attachDescriptions) where
@@ -25,7 +26,7 @@ renderSuper (Super bs cls args) = prefix <> Text.unwords (short cls : map argume
 
 superclassEdges :: [C.Superclass]
 superclassEdges =
-  [C.Superclass cls (classId d) (renderSuper s) [nameText n | Binder n _ <- bs] (map renderTerm args)
+  [C.Superclass cls (classId d) (renderSuper s) [nameText n | Binder n _ <- bs] (map renderTerm args) (plainParent s)
   | d <- declarations, s@(Super bs cls args) <- parents d]
 
 -- Keys are the ordered, alpha-normalised arguments of an instance head.
@@ -75,11 +76,11 @@ attachDescriptions d notes = do
 -- Use a unique external declaration only after searching the hierarchy.
 -- Shared paths to the same declaration do not introduce ambiguity.
 resolveIdentifier :: C.ClassId -> [C.ClassId] -> Text -> Either Text (Maybe C.LawIdentifier)
-resolveIdentifier cls ancestors n
-  | n `elem` ["id",".","<$>"] = Right (Just (C.Builtin n))
+resolveIdentifier cls scope n
   | cls `elem` owners = method cls
-  | otherwise = case filter (`elem` ancestors) owners of
-      [] -> unique owners
+  | otherwise = case filter (`elem` scope) owners of
+      [] | n `elem` ["id",".","<$>"] -> Right (Just (C.Builtin n))
+         | otherwise -> unique owners
       inherited -> unique inherited
   where
     method c = Right (Just (C.MethodRef c n))
@@ -97,8 +98,7 @@ methodNames = Map.fromListWith (++)
 resolveLaws :: C.ClassId -> [Text] -> [(Text,Text)] -> [C.Law] -> [C.Law]
 resolveLaws cls presented aliases = map resolve
   where
-    ancestors c = [a | Super _ p _ <- parents (declaration c), a <- p : ancestors p]
-    scope = nub (ancestors cls)
+    scope = ancestors cls
     resolve law = law { C.identifiers = either (error . Text.unpack) catMaybes $
                          traverse (reference law) (tokens (C.equation law)) }
     reference law n = case [c | C.MethodRef c m <- C.identifiers law, m == n] of

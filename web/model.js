@@ -1,7 +1,7 @@
 // Navigation is a projection of the catalogue. A slot is a stable place on
 // a page, independent of the displayed concept and its operation names.
 import { byId, initialPoint, pairs } from './space.js'
-import { operationId, slices, declarations, entries, pairings, sourceRoots, structuralLinks } from './data.js'
+import { operationId, slices, classParents, entries, pairings, sourceRoots, structuralLinks } from './data.js'
 
 export const pages = [
   {
@@ -134,9 +134,8 @@ export function locate(id, preferred) {
   return pages.find((p) => p.slots.includes(slot))
 }
 
-// Only declarations enter this interpretation. Constraints keep their original
-// text (e.g. the quantified superclass of Bifunctor).
-export const ecosystem = declarations.map(({ superclass: from, subclass: to, constraint, kind }) => ({
+// An applied predicate such as Functor (p a) does not make p a Functor.
+export const ecosystem = classParents.map(({ superclass: from, subclass: to, constraint, kind }) => ({
   from,
   to,
   kind,

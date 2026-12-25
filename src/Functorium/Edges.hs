@@ -1,3 +1,4 @@
+{-# OPTIONS_GHC -O0 #-}
 {-# LANGUAGE OverloadedStrings #-}
 
 -- | Geometry describes differences. No implication or law is inferred.

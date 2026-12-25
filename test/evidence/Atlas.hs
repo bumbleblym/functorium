@@ -95,6 +95,16 @@ checkAtlas witnesses = do
       pure ((cls,n),Quant q bs cs body,args)
   expect "GHC method projections" [(m,t) | (m,t,_) <- methods]
     [(m,t) | (t,m) <- indexedMethods catalogueIndex]
+  -- Reify the compiled witness, independently of the exporter's quoted
+  -- declaration. Its owner need not be the first (or only) unary binder.
+  constructions <- forM witnesses $ \(Provision c t (WitnessName n)) -> do
+    Just name <- TH.lookupValueName (Text.unpack n)
+    TH.VarI _ (TH.ForallT _ context _) _ <- TH.reify name
+    let d = D.declaration c
+    case ([param | Binder param _ <- D.parameters d],
+          [x | TH.AppT (TH.ConT owner) (TH.VarT x) <- context, owner == D.classNameGHC d]) of
+      ([param],[x]) -> pure (c,n,t,Map.singleton (nameText param) (Text.pack (TH.nameBase x)))
+      _ -> fail ("missing or ambiguous witness constraint for " ++ Text.unpack n)
   let graph = signatureGraph catalogueIndex
       component t = N.componentIds graph Map.! N.factorise t
       label = Text.pack . TH.nameBase
@@ -114,9 +124,8 @@ checkAtlas witnesses = do
       supplied c t = any (\((d,_),u,_) -> c == d && N.connected graph t u) methods
       identity (c,_,_,k,_,_) = (c,k)
       derived =
-        [(c,n,"derived",route t,display t,Map.singleton param (nameText x))
-        | Provision c t (WitnessName n) <- witnesses, not (supplied c t),
-          [param] <- [parameterNames c], [x] <- [[a | Binder a (Arrow _ Type Type) <- fst (splitUniversal t)]]]
+        [(c,n,"derived",route t,display t,args)
+        | (c,n,t,args) <- constructions, not (supplied c t)]
       readings = [((t,m),(s,dir,form)) | (m,t,owners) <- methods,
                   (s,dir,form) <- coordinates owners t, N.connected graph t form]
       candidates = [(s,route t,label n,dir,display form)
@@ -136,4 +145,8 @@ checkAtlas witnesses = do
                  [nameText n | Binder n _ <- locals],map renderTerm args)
                | d <- D.declarations, D.Super locals c args <- D.parents d,
                  Just name <- [mkName (Text.takeWhileEnd (/= '.') (D.classLabel c))]]
+  expect "plain superclass paths"
+    [(D.classId d,c) | d <- D.declarations, D.Super [] c args <- D.parents d,
+       length [() | App (Var _) [] <- args] == length args]
+    [(C.subclass e,C.superclass e) | e <- parents, C.classParent e]
   expect "direct parents" direct [(C.subclass e,C.superclass e,C.constraint e,C.binders e,C.arguments e) | e <- parents]

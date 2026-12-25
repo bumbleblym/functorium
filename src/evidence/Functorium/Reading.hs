@@ -25,4 +25,4 @@ reading :: Reading
 reading = $(do
   addDependentFile "src/evidence/import-modules"
   addDependentFile "src/evidence/packages"
-  readCatalogue classSources)
+  readCatalogue (words CLOSURE_UNITS) classSources)

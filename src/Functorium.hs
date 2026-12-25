@@ -9,10 +9,10 @@ module Functorium
 import Functorium.Catalogue (catalogue)
 import Functorium.Model
 
--- | Only direct constraints from class declarations, in qualified-name order.
+-- | Direct parents on bare variables. The atlas retains every constraint.
 superclasses :: Catalogue -> ClassId -> [ClassId]
 superclasses guide child =
-  [parent | Superclass parent sub _ _ _ <- atlasSuperclasses (atlas guide), sub == child]
+  [superclass e | e <- atlasSuperclasses (atlas guide), subclass e == child, classParent e]
 
 -- | Presentations of the same operations under the stated laws.
 equivalentForms :: Catalogue -> ClassId -> [PresentationId]

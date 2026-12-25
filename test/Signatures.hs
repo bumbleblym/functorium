@@ -203,10 +203,18 @@ checkDeclarations = do
     all ((== Right ()) . D.checkDeclaration) ds
   check "quantified superclass retains its application" $
     D.parents (D.declaration C.Bifunctor) == [parent] &&
-    C.superclasses C.catalogue C.Bifunctor == [C.Functor] &&
-    C.Superclass C.Functor C.Bifunctor "forall a. Functor (p a)" ["a"] ["p a"] `elem` C.atlasSuperclasses (C.atlas C.catalogue)
+    null (C.superclasses C.catalogue C.Bifunctor) &&
+    null (D.ancestors C.Bifunctor) && C.Functor `notElem` D.ancestors C.Bitraversable &&
+    not (D.plainParent (D.Super [] C.Functor [apply (v 'x')])) &&
+    not (D.plainParent (D.Super [Binder (name 'a') Type] C.Functor [v 'p'])) &&
+    C.Superclass C.Functor C.Bifunctor "forall a. Functor (p a)" ["a"] ["p a"] False `elem` C.atlasSuperclasses (C.atlas C.catalogue)
   check "the graph projects every declared parent, including classes with none" $
-    and [C.superclasses C.catalogue (D.classId d) == [parentId | D.Super _ parentId _ <- D.parents d] | d <- ds]
+    and [let child = D.classId d
+             edges = [e | e <- C.atlasSuperclasses (C.atlas C.catalogue), C.subclass e == child]
+         in map C.superclass edges == [p | D.Super _ p _ <- D.parents d] &&
+            C.superclasses C.catalogue child == [p | D.Super [] p xs <- D.parents d,
+                                                length [() | App (Var _) [] <- xs] == length xs]
+        | d <- ds]
   check "class arguments check their full kinds, arity and scope" $
     infer (test (cls (apply (v 'x')))) == Right Type &&
     infer (test (Class c [])) == Left (KClass,ClassArity c 1 0) &&
@@ -367,7 +375,9 @@ checkSignatures = do
     in resolves C.Representable [C.Indexable] "index" &&
        index [C.Indexable,C.Indexable] "index" == Right (Just (C.MethodRef C.Indexable "index")) &&
        either (const True) (const False) (index [C.Indexable,C.Representable] "index") &&
-       all (\n -> resolveIdentifier C.Category [] n == Right (Just (C.Builtin n))) ["id",".","<$>"]
+       all (resolves C.Category []) ["id","."] &&
+       all (\n -> resolveIdentifier C.Arrow [C.Category] n == Right (Just (C.MethodRef C.Category n))) ["id","."] &&
+       all (\n -> resolveIdentifier C.Functor [] n == Right (Just (C.Builtin n))) ["id",".","<$>"]
   timed "reified declarations" checkDeclarations
   timed "instances and annotations" checkInstances
   timed "constructor evidence" checkConstructors

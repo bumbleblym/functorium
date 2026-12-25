@@ -29,38 +29,38 @@ jobs:
         run: |
           set -euo pipefail
           # The shells share Cabal's build tree. The package builds in the Nix
-          # store, and snapshot.py copies its exports into a temporary checkout.
+          # store. The reload check uses a private copy of the npm build.
           (
             time nix develop --no-update-lock-file .#haskell -c cabal test --test-show-details=direct
-            time nix develop --no-update-lock-file -c npm test
+            time nix develop --no-update-lock-file -c bash -euc '
+              npm test
+              if [[ "$RUNNER_ARCH" == X64 ]]; then python3 test/dev.py; fi
+            '
           ) &
           shells=$!
           time nix flake check --no-update-lock-file -L
           time nix build --no-update-lock-file -L
-          # The snapshot reads the completed output through result. Both
-          # byte comparisons use --no-link and leave that symlink intact.
-          time nix develop --no-update-lock-file .#frontend -c bash -ec '
-            python3 test/snapshot.py
-            python3 -B test/workers.py
-            python3 -B test/ubuntu_test.py
-          ' &
-          frontend=$!
+          # Both byte comparisons leave result pointing at the checked site.
           if [[ "$RUNNER_ARCH" == ARM64 ]]; then
             # Check both library and Haddock in the warm ARM store.
             (time nix build --no-update-lock-file --rebuild --no-link -L .#functorium) &
             library=$!
           fi
-          time nix build --no-update-lock-file --rebuild --no-link -L
-          wait "$frontend"
-          if [[ "$RUNNER_ARCH" == ARM64 ]]; then wait "$library"; fi
+          time nix build --no-update-lock-file --rebuild --no-link -L &
+          site=$!
+          # The launcher compares result with dist. Both builds must finish
+          # first. Share the frontend shell with the isolated snapshot tests.
           wait "$shells"
-      - name: Compare the packaged launcher with the development build
-        run: |
-          nix develop --no-update-lock-file -c python3 test/serve.py
+          time nix develop --no-update-lock-file .#frontend -c bash -ec '
+            python3 test/serve.py
+            python3 test/snapshot.py
+            python3 -B test/haddock.py
+            python3 -B test/workers.py
+            python3 -B test/ubuntu_test.py
+          '
+          wait "$site"
+          if [[ "$RUNNER_ARCH" == ARM64 ]]; then wait "$library"; fi
           git diff --exit-code -- flake.lock
-      - name: Verify local reload and catalogue reuse
-        if: runner.os == 'Linux' && runner.arch == 'X64'
-        run: nix develop --no-update-lock-file -c python3 test/dev.py
       - name: Archive the Linux x64 site once for tests and deployment
         if: runner.os == 'Linux' && runner.arch == 'X64'
         uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1

@@ -2,10 +2,11 @@
 
 -- | One account of class declarations, instance contexts and witness types.
 module Functorium.Reify
-  ( readCatalogue, Names, split, variable, binder, predicate, term, readType, named ) where
+  ( readCatalogue, inClosure, Names, split, variable, binder, predicate, term, readType, named ) where
 
 import Control.Monad (forM, unless)
 import Data.Char (isDigit)
+import Data.Data (Data, cast, gmapQ)
 import qualified Data.ByteString as BS
 import qualified Data.Functor.Contravariant.Rep as Contra
 import qualified Data.Functor.Rep as Cov
@@ -168,8 +169,16 @@ qualified n = (nameModule n,nameBase n,namePackage n)
 type Source = (C.ClassId,C.Package,String,Name)
 type Reader = Constructors -> Q ClassDecl
 
-readClass :: ClassNames -> Source -> Q ([Name],Reader)
-readClass classes (cls,pkg,source,n) = do
+-- A hidden module can bring additional non-orphan instances into the
+-- interface cache. Check global names throughout the head and context,
+-- including kinds and promoted constructors, before gathering roots.
+inClosure :: Data a => Set.Set String -> a -> Bool
+inClosure units x = case cast x of
+  Just n -> maybe True (`Set.member` units) (namePackage n)
+  Nothing -> and (gmapQ (inClosure units) x)
+
+readClass :: Set.Set String -> ClassNames -> Source -> Q ([Name],Reader)
+readClass units classes (cls,pkg,source,n) = do
   ClassI (ClassD supers clsName bs fds ds) _ <- reify n
   unless (clsName == n) (fail ("unexpected class identity " ++ show clsName))
   let (parametersQ,scope) = introduce [] bs
@@ -181,7 +190,7 @@ readClass classes (cls,pkg,source,n) = do
   -- A different wildcard per parameter also finds multi-parameter
   -- instances whose indices differ or whose head repeats a variable.
   args <- traverse (const (VarT <$> newName "arg")) bs
-  inst <- reifyInstances n args
+  inst <- filter (inClosure units) <$> reifyInstances n args
   let roots = concatMap predicateNames supers ++ concatMap (mentions . snd) signatures ++
               concat [concatMap predicateNames (h:ctx) | InstanceD _ ctx h _ <- inst]
   pure (roots,\heads -> do
@@ -214,10 +223,10 @@ readClass classes (cls,pkg,source,n) = do
   where bodyOf t = let (_,_,body) = split t in body
 
 -- Query in caller order. Canonicalise the results, never the input order.
-collect :: [Source] -> Q Reading
-collect sources = do
+collect :: Set.Set String -> [Source] -> Q Reading
+collect units sources = do
   let classes = [(n,c) | (c,_,_,n) <- sources]
-  (roots,readers) <- unzip <$> traverse (readClass classes) sources
+  (roots,readers) <- unzip <$> traverse (readClass units classes) sources
   let ns = sortOn qualified (Set.toList (Set.fromList (concat roots)))
       -- Only directional instances contribute to abstract variance. Read
       -- those against the skeleton, then elaborate every class with solved kinds.
@@ -228,12 +237,13 @@ collect sources = do
   ds <- elaborate readers [c | (_,c,_) <- rows]
   pure (Reading rows (sortOn (qualified . classNameGHC) ds))
 
-readCatalogue :: [Source] -> Q Exp
-readCatalogue sources = do
+readCatalogue :: [String] -> [Source] -> Q Exp
+readCatalogue ids sources = do
+  let units = Set.fromList ids
   -- All exposed modules in the installed closure have already been
   -- imported. An extra pass must never be needed to grow the reading.
-  reading <- collect sources
-  backwards <- collect (reverse sources)
+  reading <- collect units sources
+  backwards <- collect units (reverse sources)
   unless (reading == backwards) $ fail $
     "reading depends on source order: " ++ show
     [(classId x,length (instanceDecls x),length (instanceDecls y))

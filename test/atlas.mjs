@@ -11,9 +11,11 @@ import comparisons from '../dist/comparisons.json' with { type: 'json' }
 assert.equal(operations.size, atlas.operations.length)
 assert(!catalogue.relationships.some(r => r.kind === 'superclass'))
 assert.deepEqual(declarations, atlas.superclasses)
-for (const { subclass, superclass } of declarations) {
+for (const { subclass, superclass, arguments: args, binders, classParent } of declarations) {
   assert.equal(entries[superclass].kind, 'class')
-  assert(entries[subclass].parents.includes(superclass))
+  const plain = binders.length === 0 && args.every(arg => /^[a-z_][a-zA-Z0-9_']*$/.test(arg))
+  assert.equal(classParent, plain, subclass)
+  assert.equal(entries[subclass].parents.includes(superclass), plain, subclass)
 }
 for (const e of atlas.provisions) {
   assert.equal(entries[e.class].kind, 'class')
@@ -28,6 +30,9 @@ assert.match(atlas.derivedCoverage,/curated lower bound/i)
 const quantified = declarations.find(e => e.subclass === 'Bifunctor' && e.superclass === 'Functor')
 assert.deepEqual(quantified.binders, ['a'])
 assert.deepEqual(quantified.arguments, ['p a'])
+assert.equal(quantified.classParent, false)
+assert.deepEqual(entries.Bifunctor.parents, [])
+assert(entries.Bifunctor.def.includes(quantified.constraint))
 const byOperation = Map.groupBy(atlas.provisions, edge => edge.operation)
 const byClass = Map.groupBy(atlas.provisions, edge => edge.class)
 for (const [id, op] of operations) {
@@ -147,9 +152,17 @@ for (const [cls,alias,owner,name] of [
   ['Divise','both','Divise','divise'], ['Divisible','both','Divisible','divide'],
   ['Conclude','route','Decide','decide'], ['Decidable','route','Decidable','choose'],
 ]) assert(refs(cls).some(r => r.alias === alias && r.class === owner && r.name === name))
+for (const name of ['id','.'])
+  assert(refs('Category').some(r => r.kind === 'method' && r.class === 'Category' && r.name === name))
+assert(refs('Arrow').some(r => r.class === 'Category' && r.name === 'id'))
+assert(refs('Functor').some(r => r.kind === 'builtin' && r.name === 'id'))
 assert(refs('Monoidal').some(r => r.kind === 'presentation' && r.class === 'Applicative' && r.name === 'unit'))
 for (const id of Object.keys(entries)) for (const ref of refs(id)) {
-  if (['id','.','<$>'].includes(ref.name)) assert.equal(ref.kind,'builtin')
+  if (['id','.'].includes(ref.name) &&
+      ['Category','Arrow','ArrowChoice','ArrowZero','ArrowApply','ArrowLoop','ArrowPlus'].includes(id)) {
+    assert.deepEqual(ref, { kind:'method', class:'Category', name:ref.name })
+    method(ref.class,ref.name)
+  } else if (['id','.','<$>'].includes(ref.name)) assert.equal(ref.kind,'builtin')
   else if (ref.kind === 'presentation') {
     assert.equal(entries[id].kind,'presentation')
     assert(catalogue.concepts[id].operations.includes(ref.name))

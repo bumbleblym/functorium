@@ -301,15 +301,18 @@ checkControls index resolve expected actual = do
   expect [] provisions unzipF
   expect [] [alias,sumAltF] alias
   expect [Minimality] [alias,unzipF] alias
-  forM_ ["chosenZero","namedZero","hiddenZero","unrelatedZero","emptyMessage"] $ \w -> do
+  forM_ ["chosenZero","namedZero","hiddenZero","unrelatedZero"] $ \w -> do
     let p = candidate C.MonadFail zero w
     expect [NoChosenValues] [p] p
-  let wrong = candidate C.MonadPlus zero "wrongParameter"
-  Derived foreignUse <- resolve wrong
-  violations <- checkDerivation [wrong] wrong foreignUse
-  case violations of
-    [(NoChosenValues,reason)] | "needs the witness parameter" `isInfixOf` reason -> pure ()
-    _ -> fail ("expected a method at Maybe to be rejected: " ++ show violations)
+  forM_ [("wrongParameter","fmap"), ("foreignEmpty","empty"), ("foreignMap","<$>"),
+         ("foreignLift","liftR2")] $ \(label,operation) -> do
+    let wrong = candidate C.MonadPlus zero label
+    Derived foreignUse <- resolve wrong
+    violations <- checkDerivation [wrong] wrong foreignUse
+    let expectedReason = if label == "foreignLift" then "unapproved constraint" else "needs the witness parameter"
+    case violations of
+      [(NoChosenValues,reason)] | operation `isInfixOf` reason, expectedReason `isInfixOf` reason -> pure ()
+      _ -> fail ("expected a rejected dictionary for " ++ label ++ ": " ++ show violations)
   expect [NoChosenValues] [unquoted] unquoted
 
   -- Rep f ~ Bool is extra evidence. Check the quoted body independently

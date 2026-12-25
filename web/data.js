@@ -15,6 +15,9 @@ export const pairings = Object.create(null)
 export const structuralLinks = []
 export const { atlas } = catalogue
 export const declarations = atlas.superclasses
+// Keep quantified constraints in class headers and in the downloaded atlas.
+// A class slot stands for the class on its own variables.
+export const classParents = declarations.filter(edge => edge.classParent)
 
 function moduleUrl(id) {
   const c = concepts[id]
@@ -46,7 +49,7 @@ for (const [id, c] of Object.entries(concepts)) {
   }
 }
 
-for (const { subclass, superclass } of declarations) entries[subclass].parents.push(superclass)
+for (const { subclass, superclass } of classParents) entries[subclass].parents.push(superclass)
 
 for (const r of relationships) {
   switch (r.kind) {

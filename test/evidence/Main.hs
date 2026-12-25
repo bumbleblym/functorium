@@ -18,29 +18,21 @@ import qualified Control.Monad
 import qualified Control.Monad.Fail
 import qualified Control.Monad.Zip
 import qualified Data.Align
-import Data.Distributive (Distributive (..))
-import Data.Functor (Functor)
 import qualified Data.Functor.Alt
 import qualified Data.Functor.Apply
-import Data.Functor.Contravariant (Contravariant)
 import qualified "semigroupoids" Data.Functor.Contravariant.Conclude
 import qualified "semigroupoids" Data.Functor.Contravariant.Decide
 import qualified "semigroupoids" Data.Functor.Contravariant.Divise
 import qualified Data.Functor.Contravariant.Divisible
-import qualified Data.Functor.Contravariant.Rep
 import qualified Data.Functor.Plus
 import qualified Data.Functor.Rep
 import qualified Data.Key
 import qualified Data.Semialign.Indexed
 import qualified Data.Zip
-import qualified Witherable
-import Data.Functor.Const (Const (..))
-import Data.These (These (..))
-import Data.Void (Void, absurd)
+import Data.Void (Void)
 import qualified Functorium.Constructions as C
 import Functorium.Evidence (provisions)
 import Functorium.Universe (universe)
-import Prelude hiding (Functor)
 
 -- Negative controls for a chosen value and a polymorphic helper hiding it.
 message :: String
@@ -50,18 +42,6 @@ messageFor :: a -> String
 messageFor _ = message
 
 $(derivations [d|
-  strength'Functor :: Functor f => c -> f a -> f (c,a)
-  strength'Functor c = fmap (\a -> (c,a))
-
-  strength'Applicative :: Applicative f => Either c (f a) -> f (Either c a)
-  strength'Applicative = either (\c -> pure (Left c)) (fmap Right)
-
-  strength'Distributive :: Distributive f => (c -> f a) -> f (c -> a)
-  strength'Distributive = distribute
-
-  zip'Representable :: Data.Functor.Rep.Representable f => f a -> f b -> f (a,b)
-  zip'Representable = Data.Functor.Rep.liftR2 (,)
-
   zip'SamePosition :: Data.Functor.Rep.Representable f => f a -> f b -> f (a,b)
   zip'SamePosition x y = Data.Functor.Rep.tabulate $ \i ->
     (Data.Functor.Rep.index x i, Data.Functor.Rep.index y i)
@@ -70,42 +50,6 @@ $(derivations [d|
                          => f a -> f b -> f (a,b)
   zip'DifferentPositions x y = Data.Functor.Rep.tabulate $ \i ->
     (Data.Functor.Rep.index x i, Data.Functor.Rep.index y (not i))
-
-  one'Distributive :: Distributive f => () -> f ()
-  one'Distributive u = getConst <$> distribute (Const u)
-
-  decide'ContraRepresentable :: Data.Functor.Contravariant.Rep.Representable f =>
-                               f a -> f b -> f (Either a b)
-  decide'ContraRepresentable x y = Data.Functor.Contravariant.Rep.tabulate $
-    either (Data.Functor.Contravariant.Rep.index x) (Data.Functor.Contravariant.Rep.index y)
-
-  zero'ContraRepresentable :: Data.Functor.Contravariant.Rep.Representable f => f Void
-  zero'ContraRepresentable = Data.Functor.Contravariant.Rep.tabulate absurd
-
-  unzip'Functor :: Functor f => f (a,b) -> (f a,f b)
-  unzip'Functor = C.unapply
-
-  unalt'Filterable :: Witherable.Filterable f => f (Either a b) -> (f a,f b)
-  unalt'Filterable x =
-    (Witherable.mapMaybe (either Just (const Nothing)) x
-    , Witherable.mapMaybe (either (const Nothing) Just) x)
-
-  unalt'Unalign :: Data.Align.Unalign f => f (Either a b) -> (f a,f b)
-  unalt'Unalign = Data.Align.unalignWith (either This That)
-
-  undecide'Contravariant :: Contravariant f => f (Either a b) -> (f a,f b)
-  undecide'Contravariant = C.undecide
-
-  sumAlt'Functor :: Functor f => Either (f a) (f b) -> f (Either a b)
-  sumAlt'Functor = C.sumAlt
-
-  sumDivise'Contravariant :: Contravariant f => Either (f a) (f b) -> f (a,b)
-  sumDivise'Contravariant = C.sumDivise
-
-  -- A counit at Void uses just one component of extract. In general it
-  -- cannot recover the polymorphic method (consider the two projections).
-  sumUnzero'Comonad :: Comonad f => f Void -> Void
-  sumUnzero'Comonad = extract
 
   -- Negative controls. These aliases have the types of the declared methods
   -- but their constraints are stronger than necessary for local derivations.
@@ -129,8 +73,16 @@ $(derivations [d|
   hiddenZero :: Control.Monad.Fail.MonadFail f => f Void
   hiddenZero = Control.Monad.Fail.fail (messageFor Nothing)
 
-  emptyMessage :: Control.Monad.Fail.MonadFail f => f Void
-  emptyMessage = Control.Monad.Fail.fail Control.Applicative.empty
+  -- Alternative owns empty, but this use takes the Maybe dictionary.
+  foreignEmpty :: Control.Monad.MonadPlus f => f Void
+  foreignEmpty = const Control.Monad.mzero
+    (either (const Control.Applicative.empty) (const Nothing) (Left Nothing))
+
+  foreignMap :: Control.Monad.MonadPlus f => f Void
+  foreignMap = const Control.Monad.mzero (Just <$> Nothing)
+
+  foreignLift :: Control.Monad.MonadPlus f => f Void
+  foreignLift = const Control.Monad.mzero (Data.Functor.Rep.liftR2 (,) Just Just)
 
   -- Both names belong to the class or an ancestor. fmap uses Maybe.
   wrongParameter :: Control.Monad.MonadPlus f => f Void

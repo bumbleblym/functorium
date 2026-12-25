@@ -1,3 +1,4 @@
+{-# OPTIONS_GHC -O0 #-}
 {-# LANGUAGE OverloadedStrings #-}
 
 -- | Reusable mathematical evidence. The graph's versioned class catalogue

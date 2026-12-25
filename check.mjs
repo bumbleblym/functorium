@@ -26,6 +26,7 @@ assert.deepEqual(Object.values(pairings).sort(), forms.sort())
 const declared = data.atlas.superclasses
 assert(declared.every(r => r.kind === 'superclass'))
 assert(relationships.every(r => r.kind !== 'superclass'))
+const parents = declared.filter(edge => edge.classParent)
 const unique = new Set()
 for (const r of [...declared, ...relationships]) {
   let a, b
@@ -85,7 +86,7 @@ for (const [k, d] of Object.entries(entries)) {
   assert(d.op, k)
   assert.deepEqual(
     d.parents,
-    declared.filter((r) => r.subclass === k).map((r) => r.superclass),
+    parents.filter((r) => r.subclass === k).map((r) => r.superclass),
   )
   assert.ok(
     d.description &&
@@ -189,7 +190,7 @@ for (const page of pages) {
       checkProjection(new Set(mask), focus)
 }
 assert.deepEqual(visited, new Set(names))
-assert.deepEqual(links, new Set(declared.map(r => r.superclass + '→' + r.subclass)))
+assert.deepEqual(links, new Set(parents.map(r => r.superclass + '→' + r.subclass)))
 console.log(
   classes.length,
   'classes,',

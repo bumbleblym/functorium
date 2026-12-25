@@ -2,8 +2,9 @@
 
 module Functorium.Declarations
   ( module Functorium.Inventory
-  , packageVersions, declarations, declaration, classKinds, checkDeclaration, classLabel, className, parameterKind ) where
+  , packageVersions, declarations, declaration, classKinds, checkDeclaration, classLabel, className, plainParent, ancestors, parameterKind ) where
 
+import Data.List (nub)
 import qualified Data.Map.Strict as Map
 import Data.Text (Text)
 import Functorium.Inventory
@@ -42,6 +43,18 @@ checkDeclaration decl = do
   mapM_ (\(Super bs cls xs) -> check (Quant Universal bs [Class (className cls) xs] (unit Product))) (parents decl)
   mapM_ (\(MethodDecl _ t) -> check t) (methods decl)
 
+-- An applied or locally quantified constraint belongs in the declaration,
+-- but cannot supply its class directly at the child's parameters.
+plainParent :: Super -> Bool
+plainParent (Super bs _ args) = null bs && all bare args
+  where
+    bare (App (Var _) []) = True
+    bare _ = False
+
+ancestors :: C.ClassId -> [C.ClassId]
+ancestors cls = nub [a | s@(Super _ p _) <- parents (declaration cls), plainParent s,
+                         a <- p : ancestors p]
+
 -- A class constraint licenses an action only for the parameter to
 -- which it applies. Follow that parameter through direct superclasses.
 parameterKind :: ClassDecl -> Binder -> Kind
@@ -50,7 +63,7 @@ parameterKind owner (Binder x (Arrow _ Type Type)) = Arrow actions Type Type
     actions = V.tabulate (\p -> supplies p owner x)
     supplies p d y = classId d == base p || or
       [ supplies p parent z
-      | Super [] cls args <- parents d
+      | s@(Super _ cls args) <- parents d, plainParent s
       , let parent = declaration cls
       , (Binder z _, App (Var arg) []) <- zip (parameters parent) args, y == arg ]
     base V.Positive = C.Functor

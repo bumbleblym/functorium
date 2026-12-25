@@ -54,7 +54,7 @@ provisionEdges :: [Value]
 provisionEdges =
   [edge c "declared" (D.methodLabel (D.MethodDecl m t)) t (map renderTerm args)
   | ((t,(c,m)),args) <- methodOwners] ++
-  [edge c "derived" m t [nameText x | Binder x (Arrow _ Type Type) <- fst (splitUniversal t)]
+  [edge c "derived" m t [derivedOwner c m]
   | Provision c t (WitnessName m) <- derivedProvisions]
   where
     edge :: M.ClassId -> Text -> Text -> Term -> [Text] -> Value

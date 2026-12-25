@@ -50,8 +50,11 @@ library core
 
 library functorium-evidence
   import: defaults
-  hs-source-dirs: src/evidence
+  -- The witness declarations share the compiled guide constructions.
+  hs-source-dirs: src/evidence src
   exposed-modules:
+    Functorium.Witnesses
+    Functorium.Constructions
     Functorium.Identifiers
     Functorium.Constructors
     Functorium.Declarations
@@ -99,7 +102,6 @@ library
     Functorium.Evidence
     Functorium.Atlas
     Functorium.Shapes
-    Functorium.Constructions
     Functorium.Guide
     Functorium.Edges
     Functorium.Interactions
@@ -107,7 +109,8 @@ library
   reexported-modules:
     Functorium.Dual, Functorium.Universe, Functorium.Variance,
     Functorium.Term, Functorium.Normal,
-    Functorium.Constructors, Functorium.Declarations, Functorium.Reification
+    Functorium.Constructors, Functorium.Declarations, Functorium.Reification,
+    Functorium.Constructions
   other-modules: Functorium.Functors
   build-depends:
     core, functorium-evidence,
@@ -140,7 +143,7 @@ test-suite evidence
   main-is: Main.hs
   other-modules: Timing, Check, Atlas, ConstructorWitnesses, Derivation, Methods, Prism
   build-depends:
-    functorium,
+    functorium, functorium-evidence,
     aeson,
     base >=4.16 && <5,
     containers,

@@ -58,14 +58,20 @@ a merge changes the public key. A node has a display signature. Each provision e
 witness, declared or derived basis and its own signature. Its `owner`
 maps each class parameter to the corresponding argument in that
 signature. For example `irepeat` fixes the index and maps the constructor
-parameter to the second variable. Keep all declared
-methods in a component. Omit a derived edge if that class already declares
+parameter to the second variable. Read a derived owner from the class
+constraint on the [quoted witness](src/evidence/Functorium/Witnesses.hs).
+The evidence suite compiles that declaration and independently reifies
+its checked type. Keep all declared methods in a component. Omit a derived edge if that class already declares
 a method there. For example, Functor supplies product strength through
 fmap. Its separate construction still passes the evidence checks.
 Class nodes live in `concepts`. The graph reads direct GHC constraints
 from `atlas.superclasses`. Each edge carries the local binders and
-ordered arguments as well as the rendered constraint. Only authored
-links appear in `relationships`.
+ordered arguments as well as the rendered constraint. A `classParent`
+has no local binders and only bare variables as arguments. Follow only
+these edges in the class view and when resolving inherited methods.
+For example, Bifunctor retains `forall a. Functor (p a)` in its header
+and the atlas. This says nothing about a Functor instance for `p` itself.
+Only authored links appear in `relationships`.
 Preserve the reason on each extension. An implementation disagreement in
 [Interactions](src/Functorium/Interactions.hs) names the operation,
 the instance and both methods by class and name. It follows the
@@ -81,8 +87,10 @@ export unless the author identifies the external method explicitly,
 as in Lookup’s reference to Indexable.index. Presentations use the
 class of their equivalence link and retain their local operation names.
 The documented helpers `both`, `route` and `none` keep their spelling
-alongside the resolved method. The notation `id`, `.` and `<$>` has
-its own builtin namespace. Resolve complete operator tokens, preserving
+alongside the resolved method. Consult the builtin namespace for
+`id`, `.` and `<$>` after checking the class and its ancestors, before
+external declarations. Thus Category and Arrow use Category’s own
+`id` and `(.)`. Resolve complete operator tokens, preserving
 the distinction between `.` and `<.>`.
 
 Resolve display names separately from route keys. A cube method named
@@ -148,7 +156,7 @@ The [Cabal package](functorium.cabal) builds three layers in order.
 | Component | Responsibility |
 | --- | --- |
 | `core` | Signature syntax, kinds, variance, finite scopes and reduction. Uses only `base`, `containers` and `text`. |
-| `functorium-evidence` | Imports the ecosystem, reads GHC declarations and projects signatures. |
+| `functorium-evidence` | Imports the ecosystem, reads GHC declarations, projects signatures and quotes witness definitions using the compiled guide constructions. |
 | Public library | Combines those declarations with teaching material, operations, witnesses and JSON codecs. Re-exports the signature API. |
 
 The [class selection](src/evidence/Functorium/Identifiers.hs) records
@@ -160,8 +168,12 @@ Distinguish homonyms by GHC identity, including re-exports.
 Before any instance query, [generate imports](src/evidence/import-modules)
 from one `ghc-pkg dump` of the build database. Import every exposed
 module in the dependency closure of the [evidence roots](src/evidence/packages).
-Walk installed unit IDs in one `ghc-pkg dump` and sort the imports
-before the first instance query. Package qualifiers distinguish
+Sort the imports and retain the exact installed unit IDs from the same
+walk, including GHC’s unversioned names for wired-in units. Check every
+global name in each instance head and context against this set before
+collecting constructor roots. Loading an interface for the implementation
+can otherwise introduce its own instances, such as `Functor VarianceF`.
+Package qualifiers distinguish
 duplicate module names. Cabal hides transitive dependencies, so the
 evidence library declares import access to the closure as well. When
 updating the lock file, check for new packages in that closure.
@@ -231,8 +243,11 @@ and record a provision at the weakest known constraint.
 Recover each method’s instantiation from the quoted definition using
 fresh variables for polymorphic uses and rigid variables for the
 witness. Solve the application equations before checking the owner.
-Reject unsupported syntax or an undetermined parameter. Even an
-inherited fmap used at Maybe can introduce an unrelated dictionary.
+Each constraint of a trusted combinator contributes a separate use.
+It must name an allowed unary class at the witness parameter. Reject
+other constraints, unsupported syntax and undetermined parameters.
+For instance, even inherited `fmap` or trusted `<$>` used at Maybe can
+introduce an unrelated dictionary.
 
 For example, [`liftR2 (,)`](https://hackage.haskell.org/package/adjunctions/docs/Data-Functor-Rep.html#v:liftR2)
 reads both inputs at the same position. Reading the second at `not i`
@@ -763,9 +778,21 @@ libraries. An additional set of profiling objects would repeat both
 splices. Keep Haddock and both test suites in the build.
 
 The Nix build runs Haddock with one worker to stabilise the order of its
-module table. Leave the runtime’s garbage collector at its defaults.
-GHC and tests retain their normal parallelism. Source line pragmas identify
-the original file across generated imports. GHC also hashes the paths
+module table. Hyperlinked source still uses GHC’s unique numbers for local
+anchors. [Renumber](nix/haddock.py) them in declaration order on each page,
+including forward references. Require distinct binders, resolved links and
+an exact inverse back to the original bytes. Public links, source text and
+binary interfaces stay intact. Leave the runtime’s garbage collector at
+its defaults.
+
+GHC 9.12 can assign different generated names to the constants in
+`Shapes` when compiling modules in parallel, even with
+`-fobject-determinism`. The signature splice hashes those objects.
+In the Nix package, compile just the public library with one worker.
+Cabal places it directly in `dist/build`. The other components each
+have their own output directory and retain their normal parallelism.
+
+Source line pragmas identify the original file across generated imports. GHC also hashes the paths
 and contents of the libraries loaded by Template Haskell. Nix changes its
 temporary output prefix on a rebuild, including in linker search paths.
 
@@ -779,11 +806,14 @@ registers their absolute store paths.
 The Cabal project keeps tests enabled for exports and uses two jobs, with up to
 two independent modules per component. Identifiers and Model use
 `-O0` to keep the cost of compiling the generated ID instances and
-generic Aeson codecs small. Use the same option for the two test drivers
-and the large assertion modules. The reducer, variance inference and
+generic Aeson codecs small. Use the same option for the catalogue data
+modules measured in [Testing](TESTING.md#separating-build-and-runner-costs),
+both test drivers and the large assertion modules. The reducer, variance inference and
 finite interpretation loops retain normal optimisation. The combined
 shell passes the Haskell tool path to Cabal so npm and the frontend
-tools do not invalidate its configuration cache.
+tools do not invalidate its configuration cache. Run the x64 reload test
+there after npm. Run the launcher comparison in the frontend shell after
+both builds finish, alongside the independent Nix byte comparisons.
 Include Haskell test sources by extension so new modules reach the
 packaged build without making it depend on browser fixtures.
 For local build commands see the [README](README.md).

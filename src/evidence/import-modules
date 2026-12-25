@@ -44,6 +44,10 @@ fi
             }
             if (u in seen) return
             seen[u] = 1
+            print "unit " u
+            # Wired-in names carry an unversioned unit in TH.
+            if (name[u] ~ /^(ghc-prim|ghc-bignum|ghc-internal|base|template-haskell|integer-gmp|integer-simple)$/)
+                print "unit " name[u]
             for (j=1; j<=nd[u]; j++) visit(dep[u,j])
             for (j=1; j<=nm[u]; j++)
                 print "import \"" name[u] "\" " mod[u,j] " ()"
@@ -62,9 +66,12 @@ fi
             }
         }
     ' src/evidence/packages - > "$3.imports"
-    sort -u "$3.imports"
+    sort -u -o "$3.imports" "$3.imports"
+    sed -n '/^import /p' "$3.imports"
+    units=$(awk '/^unit / {printf "%s ", $2}' "$3.imports")
     rm "$3.imports"
     first=$(awk '/^-- Import exposed modules here\./ {print NR+1; exit}' "$2")
     printf '{-# LINE %s "%s" #-}\n' "$first" "$1"
-    sed '1,/^-- Import exposed modules here\./d' "$2"
+    sed -e '1,/^-- Import exposed modules here\./d' \
+        -e "s|CLOSURE_UNITS|\"$units\"|" "$2"
 } > "$3"

@@ -96,8 +96,12 @@ Check every seed position against the compiled graph and keep the exact
 cube merge fixtures. The [evidence check](test/evidence/Atlas.hs) reifies
 each class method, locates its normal form in the compiled graph and
 resolves its route from public anchors. Compare all declared and witnessed
-edges, including signatures and owner arguments, with the exported JSON. Match each direct
-parent and its applied constraint, including quantified parameters.
+edges, including signatures and owner arguments, with the exported JSON.
+Reify each compiled derived witness and identify its owner by the class
+in its constraint. Match each direct parent and its applied constraint,
+including quantified parameters. Keep Bifunctor’s quantified constraint
+in the declaration and exclude it from class traversal. Check Category’s
+`id` and `(.)` both locally and in Arrow, and builtin notation elsewhere.
 Read the arrow arguments of GHC declarations separately to test inferred
 coordinates both before and after merging equivalent methods.
 Require a distinct node for every component and a provision or a slice
@@ -151,7 +155,11 @@ including `ListF` and the quantified constraint on `PostT`. Require
 the transitive Free applicative and the prerequisite of `Monoid (Dict a)`.
 
 Run `nix develop .#haskell -c sh test/reading.sh` to compare the normal
-Cabal export byte for byte with a fresh build in a temporary tree.
+Cabal export byte for byte with a fresh full build in a private tree.
+Touch Reading and change only a comment so Cabal cannot skip the splice
+on a content hash hit. Require exactly one recompiled module, one splice
+report and a third identical export. Check for instances leaking from core
+and test a foreign installed unit separately in the head and context.
 The Linux launcher check independently compares the Nix package against
 the combined shell’s exports. The ARM job also rebuilds the library
 and documentation with Nix’s byte comparison.
@@ -368,9 +376,10 @@ test even when the derivation should be rejected.
 - For `NoChosenValues`, hold competing providers fixed. Compare an
   approved construction with a literal such as the message in `fail ""`,
   a named constant, a helper hiding the choice and an unrelated method.
-  Reject `fail empty` even though the list instance supplies the string.
-  Also check a witness using only allowed names with an inherited fmap
-  specialised to Maybe. Require a parameter mismatch in that case.
+  Under MonadPlus, Alternative is an ancestor. Require a parameter
+  mismatch for `empty` at Maybe, as well as for inherited `fmap` and
+  trusted `<$>` there. Reject trusted `liftR2` when its Representable
+  constraint falls outside the witness’s class and ancestors.
   Require the same quoted body that GHC compiles.
   For representable zip, admit both `liftR2 (,)` and its pointwise expansion.
   Check the extra `Rep f ~ Bool` constraint and the choice of `not i` in
@@ -496,6 +505,14 @@ built. On four local cores the two components compiled and ran in
 Atlas assertions. The finite models alone rose from about 0.23 to
 0.63 s when compiled with `-O0`, so Finite keeps normal optimisation.
 
+For a library comparison, keep core and evidence built and rebuild
+the public library and exporter. With the same compiler on four cores
+this took 14.91 and 15.01 s with the earlier flags, then 9.48 and
+9.39 s with `-O0` on Guide, Operations, ClassEntry, Edges, Interactions,
+Catalogue and Functors in an alternating trial. Six consecutive exports
+went from 0.93 to 0.99 s on average. Compare the bytes as well as the
+time. Keep the reducer and index at their usual optimisation level.
+
 Check the library separately from the site. Nix compares all outputs,
 including installed interfaces, Haddock indexes and HTML. Use
 `--keep-failed` to compare retained outputs with `diff -qr` and use
@@ -515,7 +532,12 @@ Look for actual compilation lines before counting another graph search.
 When tuning Haddock compare the full documentation trees, including
 hyperlinked sources and the binary interfaces. Reading existing GHC
 interfaces alone lost instance source line numbers in Haddock 2.32.
-Keep one module worker. Compare CPU time and peak memory as well as elapsed time.
+Keep one module worker. [Check local anchors](test/haddock.py) with
+forward references and shadowing. Reordering GHC’s unique numbers must
+leave the same links. Reject missing, duplicate and cross-page local
+binders. Compare the entire installed output including every source
+annotation after renumbering. Compare CPU time and peak memory as well
+as elapsed time.
 
 Profile `node --cpu-prof --cpu-prof-dir=/tmp check.mjs` in the frontend
 shell with an existing snapshot. Keep all 101 samples per cubic, both

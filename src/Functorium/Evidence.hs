@@ -3,13 +3,15 @@
 -- | Class operations and units, witnessed in the evidence test suite.
 module Functorium.Evidence
   ( WitnessName (..), Provision (..), provisions, derivedProvisions, strengthProvisions, providers, baseClass, isCanonical
-  , SignatureIndex (..), indexSignatures, catalogueIndex, methodOwners, methodCoordinates
+  , SignatureIndex (..), indexSignatures, catalogueIndex, methodOwners, methodCoordinates, derivedOwner
   ) where
 
 import Data.List (nub, nubBy, partition)
 import qualified Data.Map.Strict as Map
 import qualified Data.Set as Set
 import Data.Text (Text)
+import qualified Data.Text as Text
+import Functorium.Witnesses (witnessOwners)
 import Functorium.Reification (Method)
 import Functorium.SignatureIndex
 import Functorium.SignatureIndex.Compile (compileIndex)
@@ -37,6 +39,12 @@ methodOwners :: [((Term,Method),[Term])]
 methodCoordinates :: [((Term,Method),(Text,Text,Term))]
 (catalogueIndex,methodOwners,methodCoordinates) = $(compileIndex [f op | op <- binaryOperations, f <- [operationTerm,unitTerm]]
                     [t | (_,_,_,t) <- seeds] classify)
+
+-- | Look up the owner's parameter in the witness's own constraint.
+derivedOwner :: C.ClassId -> Text -> Text
+derivedOwner c name = owners Map.! (c,name)
+  where
+    owners = Map.fromList [((cls,Text.pack n),Text.pack arg) | ((cls,n),arg) <- $(witnessOwners)]
 
 -- Only constructions without a declared method need a supplied witness.
 -- Their types and minimality are checked separately in the evidence suite.

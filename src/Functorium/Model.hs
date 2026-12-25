@@ -89,7 +89,7 @@ data Example = Example { code :: Text, imports :: Text } deriving (Eq, Show, Gen
 -- | A direct GHC constraint lives only in the atlas.
 data Superclass = Superclass
   { superclass :: ClassId, subclass :: ClassId, constraint :: Text
-  , binders :: [Text], arguments :: [Text] }
+  , binders :: [Text], arguments :: [Text], classParent :: Bool }
   deriving (Eq, Show, Generic)
 
 -- | Authored links between concepts.

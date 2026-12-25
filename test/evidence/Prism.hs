@@ -9,15 +9,18 @@ import Control.Monad (forM_, unless)
 import Data.Either (isLeft)
 import Data.List (nub, sort, sortOn)
 import qualified Data.Map.Strict as Map
+import qualified Data.Set as Set
 import qualified Data.Text as Text
 import Data.Void (Void)
 import qualified Functorium as C
 import Functorium.Constructors (byGHC, reifiedConstructor)
 import qualified Functorium.Declarations as D
-import Functorium.Reification (fromTH)
+import Functorium.Reification (fromTH, inClosure)
 import qualified Functorium.Term as T
 import Functorium.Universe (universe)
+import qualified Functorium.Variance as V
 import qualified Language.Haskell.TH as TH
+import Language.Haskell.TH.Syntax (mkNameG_tc)
 
 name :: T.Name -> TH.Name
 name = TH.mkName . Text.unpack . T.nameText
@@ -74,6 +77,19 @@ generated =
 
 checkReading :: IO ()
 checkReading = do
+  -- These Core instances are visible to the splice through its own imports.
+  unless (all (`Map.notMember` byGHC) [''T.Constraint, ''V.VarianceF]) $
+    error "local implementation types leaked into the ecosystem"
+  -- Same module, type and package version, different installed unit.
+  let local = "example-1-abc"
+      foreignUnit = "example-1-def"
+      con unit = TH.ConT (mkNameG_tc unit "Hidden" "T")
+      row headUnit contextUnit = TH.InstanceD Nothing
+        [TH.AppT (con local) (con contextUnit)] (TH.AppT (con local) (con headUnit)) []
+      visible = inClosure (Set.singleton local)
+  unless (visible (row local local) && not (visible (row foreignUnit local))
+       && not (visible (row local foreignUnit))) $
+    error "instance escaped the installed unit closure"
   let ids = map D.classId D.declarations
       names = map D.classNameGHC D.declarations
       key n = (TH.nameModule n,TH.nameBase n,TH.namePackage n)

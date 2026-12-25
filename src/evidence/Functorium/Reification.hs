@@ -3,14 +3,14 @@
 -- | Project reified method types and independently typed witnesses into
 -- signatures for the same search. The declaration splice owns discovery.
 module Functorium.Reification
-  ( Method, methodSignatures, methodReadings, className, qualifiedSignature, signature, fromTH ) where
+  ( Method, methodSignatures, methodReadings, className, qualifiedSignature, signature, fromTH, inClosure ) where
 
 import Control.Monad (forM, unless)
 import qualified Data.Text as Text
 import Functorium.Constructors (byGHC)
 import qualified Functorium.Declarations as D
 import qualified Functorium.Identifiers as C
-import Functorium.Reify (binder, named, predicate, readType, split, term, variable)
+import Functorium.Reify (binder, inClosure, named, predicate, readType, split, term, variable)
 import qualified Functorium.Term as T
 import qualified Functorium.Variance as V
 import Language.Haskell.TH

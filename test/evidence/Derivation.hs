@@ -10,6 +10,7 @@ import Data.These (These (..))
 import Data.Void (absurd)
 import qualified Functorium as C
 import qualified Functorium.Constructions as Examples
+import Functorium.Witnesses (witnesses)
 import Functorium.Evidence (Provision (..))
 import Language.Haskell.TH
 import Language.Haskell.TH.Syntax (getQ, putQ)
@@ -21,7 +22,7 @@ newtype Definitions = Definitions [Dec]
 
 derivations :: Q [Dec] -> Q [Dec]
 derivations quoted = do
-  ds <- quoted
+  ds <- (++) <$> witnesses <*> quoted
   putQ (Definitions ds)
   pure ds
 
@@ -64,7 +65,7 @@ noChosenValues cls witness = do
           pure $ case solve Map.empty equations of
             Left why -> [why]
             Right env -> [reason | Left reason <- uses] ++
-              ["method " ++ show m ++ " needs the witness parameter, got " ++ pprint t
+              ["use of " ++ show m ++ " needs the witness parameter, got " ++ pprint t
               | Right (m,arg) <- uses, let t = apply env arg, t /= ConT own]
         _ -> pure ["expected one unary witness parameter"]
     _ -> pure ["expected one quoted definition with variable arguments and no local bindings"]
@@ -121,16 +122,25 @@ visit owners args target = go
   where
     fresh = VarT <$> newName "slot"
     reject why = pure ([Left why],[])
-    use method ty = do
+    use ref method ty = do
       let (ns,cs,body) = signature ty
       xs <- traverse (const fresh) ns
       let instantiate = replace (\n -> maybe (ConT n) id (lookup n (zip ns xs)))
-          result uses = pure (uses,[(target,instantiate body)])
-      case method of
-        Nothing -> result []
-        Just (m,c) -> case [a | AppT (ConT d) a <- cs, c == d] of
-          [a] -> result [Right (m,instantiate a)]
-          _ -> reject ("expected a unary class method " ++ show m)
+          -- A trusted combinator is trusted for its body only. Every
+          -- dictionary it takes must be available at this occurrence.
+          require (AppT (ConT owner) arg) | owner `elem` owners =
+            Right (ref,instantiate arg)
+          require constraint = Left ("unapproved constraint " ++ pprint constraint ++ " on " ++ show ref)
+          -- Methods also quantify over local arguments (e.g. distribute's
+          -- second functor). Only their declaring predicate is the owner.
+          uses = case method of
+            Nothing -> map require cs
+            Just owner -> case filter (owns owner) cs of
+              [predicate] -> [require predicate]
+              _ -> [Left ("expected one owner for " ++ show ref)]
+      pure (uses,[(target,instantiate body)])
+    owns owner (AppT (ConT c) _) = c == owner
+    owns _ _ = False
     go (AppE f x) = do
       a <- fresh
       (<>) <$> visit owners args (arrow a target) f <*> visit owners args a x
@@ -145,13 +155,13 @@ visit owners args target = go
     go (TupE [Nothing,Nothing]) = go (ConE '(,))
     go (ConE n) | n `elem` ['(,), 'Const, 'Just, 'Nothing, 'This, 'That, 'Left, 'Right] = do
       DataConI _ ty _ <- reify n
-      use Nothing ty
+      use n Nothing ty
     go (VarE n) | Just ty <- lookup n args = pure ([],[(target,ty)])
     go (VarE n) = do
       info <- reify n
       case info of
-        ClassOpI _ ty owner | owner `elem` owners -> use (Just (n,owner)) ty
-        VarI _ ty@(ForallT (_:_) _ _) _ | n `elem` fixed -> use Nothing ty
+        ClassOpI _ ty owner | owner `elem` owners -> use n (Just owner) ty
+        VarI _ ty@(ForallT (_:_) _ _) _ | n `elem` fixed -> use n Nothing ty
         _ -> reject ("unapproved reference " ++ show n)
     go e = reject ("expected structural construction, got " ++ pprint e)
 
