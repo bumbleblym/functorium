@@ -729,9 +729,12 @@ and projection to keep URL writes within WebKit's history limit.
 [CI](.github/workflows/ci.yml) tests the Linux x64 Pages archive in
 parallel browsers before serialised deployment. One runner per engine
 shares the archive and installation across three isolated browser
-processes. Each Linux architecture also checks the named
-Haskell and frontend shells and the combined development shell. It checks main again
-immediately before publishing. ARM Linux runs alongside x64.
+processes. ARM Linux runs alongside x64. On both architectures the Haskell
+shell runs before the combined shell, which reuses Cabal’s build. In
+parallel, Nix builds and rebuilds the package and the frontend shell tests
+a copy of its snapshot. Both sequences must pass before comparing the
+installed site with the development build. Check main again immediately
+before publishing.
 The [Apple Silicon workflow](.github/workflows/macos.yml) runs weekly
 and on manual dispatch, including the installed Chrome typography check.
 Push and pull request checks have no dependency on a macOS runner.

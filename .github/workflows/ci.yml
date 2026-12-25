@@ -25,19 +25,23 @@ jobs:
         with:
           install_url: https://releases.nixos.org/nix/nix-2.35.2/install
           install_sha256: 9adda97297d9e8ab360df95c729eabff4f4f93d6db091953c3a68f29e3fb130c
-      - name: Check flake and build from the committed lock
+      - name: Verify package and frontend snapshot alongside Haskell and combined shell tests
         run: |
-          nix flake check --no-update-lock-file -L
-          nix build --no-update-lock-file -L
-      - name: Verify a reproducible rebuild
-        run: nix build --no-update-lock-file --rebuild --no-link -L
-      - name: Run Haskell tests in the Haskell shell
-        run: nix develop --no-update-lock-file .#haskell -c cabal test --test-show-details=direct
-      - name: Test the packaged snapshot in the frontend shell
-        run: nix develop --no-update-lock-file .#frontend -c python3 test/snapshot.py
-      - name: Exercise the combined shell and packaged launcher
+          set -euo pipefail
+          # The shells share Cabal's build tree. The package builds in the Nix
+          # store, and snapshot.py copies its exports into a temporary checkout.
+          (
+            time nix develop --no-update-lock-file .#haskell -c cabal test --test-show-details=direct
+            time nix develop --no-update-lock-file -c npm test
+          ) &
+          shells=$!
+          time nix flake check --no-update-lock-file -L
+          time nix build --no-update-lock-file -L
+          time nix build --no-update-lock-file --rebuild --no-link -L
+          time nix develop --no-update-lock-file .#frontend -c python3 test/snapshot.py
+          wait "$shells"
+      - name: Compare the packaged launcher with the development build
         run: |
-          nix develop --no-update-lock-file -c npm test
           nix develop --no-update-lock-file -c python3 test/serve.py
           git diff --exit-code -- flake.lock
       - name: Verify local reload and catalogue reuse
