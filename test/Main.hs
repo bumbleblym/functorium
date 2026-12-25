@@ -16,6 +16,7 @@ import qualified Duality
 import qualified Finite
 import qualified Kinds
 import qualified Reduction
+import qualified Printer
 import qualified Signatures
 import Functorium hiding (Contravariant, left, right)
 import qualified Data.Set as Set
@@ -518,6 +519,7 @@ main = do
   timed "checkApplications" checkApplications
   timed "checkReductionOrders" checkReductionOrders
   timed "checkNormalSoundness" checkNormalSoundness
+  timed "law printer and scope" Printer.checkPrinter
   timed "catalogue and codecs" checkCatalogue
   timed "operation coordinates" checkOperations
 
@@ -532,10 +534,10 @@ checkCatalogue = do
     let replace alt = Map.adjust (\c -> c { documentation = docs
           { laws = [if l == target then alt else l | l <- laws docs] } }) (Class Representable) (concepts catalogue)
         losesPair alt = atlasSlices (Atlas.atlas (replace alt)) /= atlasSlices (atlas catalogue)
-        sameText = target { expression = case expression target of
-          lhs :=: _ -> lhs :=: Variable "id"
+        sameText = target { expressions = case expressions target of
+          lhs :| [_] -> lhs :| [Variable "id"]
           _ -> error "expected equality" }
-        conditional = target { expression = Implies ("x" :=: "y") (expression target) }
+        conditional = target { premises = [ForAll ("x" :| ["y"]), Assuming "x" "y"] }
     check "an identically spelled variable cannot prove a strong pair" $
       equation sameText == equation target && inversePair sameText == Nothing && losesPair sameText
     check "identical references in a conditional law do not prove a strong pair" $
@@ -548,7 +550,8 @@ checkCatalogue = do
           _ -> False
     check "contradictory inverse metadata cannot be decoded" $
       and [corrupt "kind" JSON.Null, corrupt "equation" "id", corrupt "identifiers" (toJSON ([] :: [LawIdentifier])),
-           corrupt "expression" (toJSON (expression conditional)), corrupt "expression" (toJSON (expression sameText))]
+           corrupt "premises" (toJSON (premises conditional)), corrupt "expressions" (toJSON (expressions sameText)),
+           corrupt "expressions" (toJSON ([] :: [Expr LawIdentifier]))]
   check "a rendered formula cannot replace the tree" $
     isLeft (eitherDecode "{\"name\":\"bad\",\"kind\":\"leftInverse\",\"equation\":\"id\",\"identifiers\":[]}"
       :: Either String Law)

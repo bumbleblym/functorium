@@ -3263,7 +3263,18 @@ def main():
     sizes = [tuple(map(int, s.split("x"))) for s in dict.fromkeys(args.viewport)]
 
     for name in ([args.engine] if args.engine else engines):
-        run_batches(groups, args.workers, partial(batch, name, sizes or VIEWPORTS))
+        schedule = groups.copy()
+        if args.workers == 4 and groups == list(GROUPS):
+            # Balance the tail of the four round-robin batches. Coordinates
+            # cost more relative to camera gestures on Firefox and WebKit.
+            a, b = {
+                "chromium": ("sheets", "nested"),
+                "firefox": ("branches", "feedback"),
+                "webkit": ("nested", "catalogue"),
+            }[name]
+            i, j = schedule.index(a), schedule.index(b)
+            schedule[i], schedule[j] = schedule[j], schedule[i]
+        run_batches(schedule, args.workers, partial(batch, name, sizes or VIEWPORTS))
 
 
 def batch(name, sizes, groups):

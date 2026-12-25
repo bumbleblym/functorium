@@ -85,40 +85,55 @@ named instance examples and keys both the operation and unit of every
 participating cell.
 
 Declare laws in [Catalogue](src/Functorium/Catalogue.hs) and
-[Functors](src/Functorium/Functors.hs) using the value expressions in
-[Law](src/Functorium/Law.hs). The type reducer works on a different
-language. A `LawF ref` pairs a title with a `Claim ref`. An equality
-joins two expression trees. Chains, conjunctions, hypotheses and
-qualifications retain their scope. `Expr ref` represents variables,
-constant symbols, references, application, infix operations, sections,
-pairs, grouping and lambda abstraction. Patterns distinguish names,
-wildcards, lazy matches and pairs. A name must be a single atom.
+[Functors](src/Functorium/Functors.hs). The
+[core syntax](src/core/Functorium/Law/Syntax.hs) is independent of
+GHC, Aeson and the type reducer. A `LawF ref` has a name, a list of
+premises and a nonempty list of expressions. Adjacent expressions in
+the list are equal. Give independent equalities their own names.
 
-For instance, Arrow’s identity law is declared as
-`Law "Identity" $ method "arr" :@ fnId :=: method "id"`.
-[ClassEntry](src/Functorium/ClassEntry.hs) traverses the tree to resolve
-each `Reference` to a `LawIdentifier`. Variables and symbols such as
-`x` and `Just` contribute no references. The same unresolved tree can
-serve multiple presentations because resolution uses each one's scope.
+For instance, Arrow’s identity law is
+`Law "Identity" [] (method "arr" :@ fnId =:= method "id")`.
+An expression is a variable, reference, application or lambda.
+`ForAll` binds the law variables. `Define` binds a local name after
+checking its body, so `both`, `route` and `none` carry their actual
+definitions. `Assuming`, `Strict` and `Transformation` record
+conditions. Premises scope from left to right. A lambda binds only
+its body, including through lazy constructor patterns. Reject unbound
+variables, duplicate binders and out-of-scope local references.
 
-- `Method` names a GHC declaration of the class or its ancestors. Prefer
-  the class itself. Multiple paths to one declaration are harmless.
-  Reject unknown and ambiguous names.
+[ClassEntry](src/Functorium/ClassEntry.hs) resolves each `Reference`
+to a `LawIdentifier`. Shared laws resolve in each presentation’s scope.
+
+- `Method` names a GHC declaration of the class or its ancestors.
+  Prefer the class itself. Multiple paths to one declaration are
+  harmless. Reject unknown and ambiguous names.
 - `Qualified` names an external declaration explicitly, as in Lookup’s
-  reference to Indexable.index. `Alias` gives a local spelling such as
-  `both`, `route` or `none` to a method in scope.
+  reference to Indexable.index.
 - `Presented` names an operation of this presentation. Its class comes
   from the equivalence link, including when its source is a paper.
-- `Function` selects one of the builtins `id`, `.` and `<$>`. In Arrow’s
-  `arr id = id` the argument is `Function "id"` and the result is
-  `Method "id"`, inherited from Category.
+- `Function` selects a [GHC quotation](src/evidence/Functorium/LawNames.hs).
+  Each builtin records the defining module and whether the name is a
+  constructor. In `arr id = id` the argument denotes function identity
+  and the result denotes Category.id. In `first (arr f) = arr (first f)`
+  only the first occurrence denotes a method at the abstract arrow.
+- `LocalName` refers to a preceding definition. `ClassName` identifies
+  the class preserved by a transformation.
 
-The catalogue exports the resolved tree as `expression`. Each node
-has a `kind` and its children or value in `contents`. Derive the
-displayed `equation` by rendering it and `identifiers` by folding it
-in display order, including repeated references. The Aeson decoder
-checks both projections and the optional `leftInverse` tag against the
-tree. Older downloaded snapshots still work in the frontend.
+The core printer uses GHC’s declared fixities and default fixity for
+symbolic names. It renders saturated operator applications infix and
+partial applications as left sections. A lambda that supplies only the
+left operand can render as a right section if its variable is absent
+from the right operand. Equal precedences require compatible associativity
+on the appropriate side. Constructor applications and patterns include
+the tuple constructor.
+
+The [codec](src/Functorium/Law.hs) exports `premises` and `expressions`.
+Each node has a `kind` and its children or value in `contents`. Derive
+`equation` by rendering and `identifiers` by folding in tree order,
+including repeated references, constructors and local uses. In an
+application the operator precedes its operands. The Aeson decoder
+checks binding, references, both projections and the optional
+`leftInverse` tag. Older downloaded snapshots still work in the frontend.
 
 The atlas recognises a left inverse only in an unconditional equality
 whose left side composes two references with function composition and
@@ -845,6 +860,13 @@ including forward references. Require distinct binders, resolved links and
 an exact inverse back to the original bytes. Public links, source text and
 binary interfaces stay intact. Leave the runtime’s garbage collector at
 its defaults.
+
+Core modules share GHC’s cache of imported interfaces. Law.Syntax
+uses `-O0` for the one-shot catalogue traversals and
+`-fno-ignore-interface-pragmas` to preserve imported unfoldings.
+Otherwise loading Data.Text here before Name can change the optimised
+Show instance of Name, its interface and downstream object files.
+Keep the ordinary core build parallel and compare the whole library.
 
 GHC 9.12 can assign different generated names to the constants in
 `Shapes` when compiling modules in parallel, even with

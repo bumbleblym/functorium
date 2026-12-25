@@ -2,7 +2,7 @@
 {-# LANGUAGE OverloadedStrings #-}
 
 module Functorium.ClassEntry (classEntry, resolveLaws, resolveLaw, resolveIdentifier
-  , Statement, Reference (..), method, fnId, lam, (.:.), superclassEdges, Note (..), attachDescriptions) where
+  , Statement, Reference (..), method, fnId, fn, lam, (.:.), (=:=), superclassEdges, Note (..), attachDescriptions) where
 
 import Data.Char (isAlpha)
 import Data.List (nub,sortOn)
@@ -74,7 +74,8 @@ attachDescriptions d notes = do
       where key = Text.unwords (classLabel (classId d) : args)
 
 -- | The same expression language is used on both sides of name resolution.
-data Reference = Method Text | Qualified C.ClassId Text | Alias Text Text
+data Reference = Method Text | Qualified C.ClassId Text | LocalName Text
+               | ClassName C.ClassId
                | Presented Text | Function Text
 
 type Statement = C.LawF Reference
@@ -83,14 +84,21 @@ type Expression = C.Expr Reference
 method :: Text -> Expression
 method = C.Ref . Method
 
+fn :: Text -> Expression
+fn = C.Ref . Function
+
+infix 1 =:=
+(=:=) :: Expression -> Expression -> NonEmpty Expression
+x =:= y = x :| [y]
+
 fnId :: Expression
-fnId = C.Ref (Function "id")
+fnId = fn "id"
 
 infixr 8 .:.
 (.:.) :: Expression -> Expression -> Expression
-f .:. g = C.Infix f (C.Ref (Function ".")) g
+f .:. g = fn "." C.:@ f C.:@ g
 
-lam :: C.Pattern -> Expression -> Expression
+lam :: C.Pattern Reference -> Expression -> Expression
 lam x = C.Lambda (x :| [])
 
 -- | Unqualified methods must have an unambiguous declaration in scope.
@@ -117,17 +125,12 @@ resolveLaw cls presented statement = traverse reference statement >>= C.validate
     scoped = resolveIdentifier cls (ancestors cls)
     reference (Method n) = scoped n
     reference (Qualified c n) = resolveIdentifier c [] n
-    reference (Alias alias n) = do
-      ref <- scoped n
-      case ref of
-        C.MethodRef c m -> Right (C.MethodAlias alias c m)
-        _ -> Left ("Expected a method for " <> alias)
+    reference (LocalName n) = Right (C.Local n)
+    reference (ClassName c) = Right (C.ClassRef c (classLabel c))
     reference (Presented n)
       | n `elem` presented = Right (C.PresentationRef cls n)
       | otherwise = Left ("Unknown presentation operation " <> n)
-    reference (Function n)
-      | n `elem` ["id",".","<$>"] = Right (C.Builtin n)
-      | otherwise = Left ("Unknown builtin " <> n)
+    reference (Function n) = C.builtin n
 
 resolveLaws :: C.ClassId -> [Text] -> C.DocumentationFor Statement -> C.Documentation
 resolveLaws cls presented doc =

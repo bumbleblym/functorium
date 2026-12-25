@@ -14,7 +14,7 @@ class Provisioning(unittest.TestCase):
     def exercise(self, *, timeout=None, fail=None, missing=False, ready=False):
         self.calls = []
         self.sources = []
-        started, installing = Event(), Event()
+        started, installing, validating = Event(), Event(), Event()
 
         def run(command, **kwargs):
             args = list(map(str, command))
@@ -23,7 +23,13 @@ class Provisioning(unittest.TestCase):
                 self.assertEqual(args[-1], "webkit")
                 self.assertTrue(args[0].endswith("/playwright/driver/node"))
                 started.set()
-                self.assertTrue(installing.wait(5))
+                if fail not in ("--download-only", "both mirrors"):
+                    self.assertTrue(installing.wait(5))
+            if "--download-only" in args:
+                self.assertTrue(started.wait(5))
+            if "--only-shell" in args:
+                self.assertTrue(ready or installing.is_set())
+                validating.set()
             if "--no-download" in args:
                 installing.set()
                 self.assertTrue(started.wait(5))
@@ -35,7 +41,11 @@ class Provisioning(unittest.TestCase):
                 raise CalledProcessError(124, args)
             if "--dry-run" in args:
                 self.assertEqual(args[-3:], ["install-deps", "--dry-run", "webkit"])
-                if not ready and (missing or not any("--no-download" in call for call in self.calls)):
+                if installing.is_set() and fail != "test/prepare-browser.cjs":
+                    self.assertTrue(validating.wait(5))
+                    if fail == "second probe":
+                        raise CalledProcessError(100, args)
+                if not ready and (missing or not installing.is_set()):
                     return CompletedProcess(args, 1, "Missing system dependencies (2):\n  font\n  libx:amd64\n")
                 return CompletedProcess(args, 0, "All system dependencies are installed.\n")
             self.assertTrue(kwargs["check"])
@@ -49,6 +59,7 @@ class Provisioning(unittest.TestCase):
             with self.subTest(timeout=timeout):
                 self.exercise(timeout=timeout)
                 self.assertIn("ubuntu.sources", self.sources[0])
+                self.assertTrue(all("--error-on=any" in call for call in self.calls if "update" in call))
                 self.assertEqual(len(self.sources), 2 if timeout else 1)
                 if timeout:
                     self.assertIn("archive.sources", self.sources[1])
@@ -60,7 +71,11 @@ class Provisioning(unittest.TestCase):
                 self.assertNotIn("timeout", native[0])
                 self.assertEqual(native[0][-4:], ["--no-install-recommends", "font", "libx:amd64", "--no-download"])
                 self.assertEqual(sum("--require-hashes" in args for args in self.calls), 1)
-                self.assertEqual(self.calls[-1][-3:], ["install", "--only-shell", "webkit"])
+                final = [args for args in self.calls if "--only-shell" in args]
+                self.assertEqual(len(final), 1)
+                self.assertEqual(final[0][-3:], ["install", "--only-shell", "webkit"])
+                self.assertLess(self.calls.index(native[0]), self.calls.index(final[0]))
+                self.assertLess(self.calls.index(native[0]), max(i for i,a in enumerate(self.calls) if "--dry-run" in a))
 
     def test_ready_host_still_installs_browser(self):
         self.exercise(ready=True)
@@ -69,7 +84,8 @@ class Provisioning(unittest.TestCase):
         self.assertEqual(self.calls[-1][-3:], ["install", "--only-shell", "webkit"])
 
     def test_failures(self):
-        for fail in ["pip", "update", "--download-only", "--no-download", "test/prepare-browser.cjs", "--only-shell"]:
+        for fail in ["pip", "update", "--download-only", "--no-download", "test/prepare-browser.cjs",
+                     "second probe", "--only-shell"]:
             with self.subTest(fail=fail), self.assertRaises(CalledProcessError):
                 self.exercise(fail=fail)
             self.assertEqual(len(self.sources), 1)

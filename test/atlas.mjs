@@ -149,40 +149,180 @@ const refs = c => catalogue.concepts[c].laws.flatMap(law => law.identifiers)
 for (const [c,d,n] of [['Representable','Representable','index'],['Contra.Representable','Contra.Representable','index'],
                        ['Lookup','Indexable','index'],['Monad','Applicative','pure'],['Key.Zip','Key.Zip','zip'],['Join','Bind','join']])
   assert(refs(c).some(m => m.kind === 'method' && m.class === d && m.name === n), c+'.'+n)
-for (const [cls,alias,owner,name] of [
+// Older downloaded snapshots keep their original tree and display checks.
+const allLaws = Object.values(catalogue.concepts).flatMap(c => c.laws)
+const legacy = frontendOnly && allLaws.every(l => l.expressions === undefined)
+const lawOf = (cls, name) => catalogue.concepts[cls].laws.find(l => l.name === name)
+for (const [cls,local,owner,name] of [
   ['Divise','both','Divise','divise'], ['Divisible','both','Divisible','divide'],
   ['Conclude','route','Decide','decide'], ['Decidable','route','Decidable','choose'],
-]) assert(refs(cls).some(r => r.alias === alias && r.class === owner && r.name === name))
+  ['Conclude','none','Conclude','conclude'], ['Decidable','none','Decidable','lose'],
+]) {
+  if (legacy) assert(refs(cls).some(r => r.alias === local && r.class === owner && r.name === name))
+  else {
+    const uses = catalogue.concepts[cls].laws.filter(l => l.identifiers.some(r => r.kind === 'local' && r.name === local))
+    assert(uses.length)
+    for (const law of uses) {
+      const body = law.premises.find(p => p.kind === 'define' && p.contents[0] === local).contents[1]
+      assert.equal(body.kind, 'apply')
+      assert.deepEqual(body.contents[0], {kind:'ref',contents:{kind:'method',class:owner,name}})
+      if (local === 'both') assert.equal(body.contents[1].kind,'lambda')
+      else assert.equal(body.contents[1].contents.name,'id')
+    }
+  }
+}
 for (const name of ['id','.'])
   assert(refs('Category').some(r => r.kind === 'method' && r.class === 'Category' && r.name === name))
-const identity = {kind:'builtin', name:'id'}
+const identity = refs('Functor').find(r => r.kind === 'builtin' && r.name === 'id')
 const categoryId = {kind:'method', class:'Category', name:'id'}
-const identities = (cls, name) => catalogue.concepts[cls].laws.find(l => l.name === name)
-  .identifiers.filter(r => r.name === 'id')
+const identities = (cls, name) => lawOf(cls,name).identifiers.filter(r => r.name === 'id')
+assert(identity)
 assert.deepEqual(identities('Arrow','Identity'), [identity, categoryId])
 for (const [cls, law] of [['Arrow','Independence'], ['ArrowChoice','Independence'], ['ArrowLoop','Sliding']])
   assert.deepEqual(identities(cls,law), [identity,identity])
 assert.deepEqual(identities('ArrowApply','Evaluation'), [categoryId])
-assert(refs('Functor').some(r => r.kind === 'builtin' && r.name === 'id'))
 assert(refs('Monoidal').some(r => r.kind === 'presentation' && r.class === 'Applicative' && r.name === 'unit'))
-const liftedIds = new Set([
+const lifted = new Set([
   identities('Arrow','Identity')[0], ...identities('Arrow','Independence'),
   ...identities('ArrowChoice','Independence'), ...identities('ArrowLoop','Sliding'),
+  // The local sum associator composes Left and Right at (->).
+  ...lawOf('ArrowChoice','Reassociation').identifiers.filter(r => r.name === '.'),
 ])
 for (const id of Object.keys(entries)) for (const ref of refs(id)) {
-  if (['id','.'].includes(ref.name) && !liftedIds.has(ref) &&
+  if (['id','.'].includes(ref.name) && !lifted.has(ref) &&
       ['Category','Arrow','ArrowChoice','ArrowZero','ArrowApply','ArrowLoop','ArrowPlus'].includes(id)) {
-    assert.deepEqual(ref, { kind:'method', class:'Category', name:ref.name })
+    assert.deepEqual(ref, {kind:'method',class:'Category',name:ref.name})
     method(ref.class,ref.name)
   } else if (['id','.','<$>'].includes(ref.name)) assert.equal(ref.kind,'builtin')
-  else if (ref.kind === 'presentation') {
+  if (!legacy) {
+    assert(!('alias' in ref))
+    if (ref.kind === 'builtin') {
+      assert.match(ref.module, /^[A-Z]\w*(\.[A-Z]\w*)*$/)
+      assert.equal(ref.constructor, /^[A-Z:(\[]/.test(ref.name))
+      continue
+    }
+    if (ref.kind === 'local') continue
+    if (ref.kind === 'class') {
+      assert.equal(ref.name,ref.class)
+      assert.equal(entries[ref.class].kind,'class')
+      continue
+    }
+  }
+  if (ref.kind === 'presentation') {
     assert.equal(entries[id].kind,'presentation')
     assert(catalogue.concepts[id].operations.includes(ref.name))
     assert(catalogue.relationships.some(e => e.presentationId === id && e.classId === ref.class))
-  } else method(ref.class,ref.name)
+  } else if (ref.kind !== 'builtin') method(ref.class,ref.name)
 }
-// Walk actual syntax, including references under binders and premises. Earlier
-// downloaded snapshots still support the original display and identifier checks.
+
+// Check lexical scope independently and collect references in application
+// order (operator before arguments), including constructor patterns.
+function references(law) {
+  const refs = [], locals = new Set(), vars = new Set()
+  const bind = (scope,n) => {
+    assert.match(n,/^[a-z][\w']*$/)
+    assert(!scope.has(n) && !locals.has(n), law.name)
+    scope.add(n)
+  }
+  function pattern({kind,contents},scope) {
+    switch (kind) {
+      case 'parameter': return bind(scope,contents)
+      case 'wildcard': return
+      case 'lazy': return pattern(contents,scope)
+      case 'match':
+        assert.equal(contents[0].kind,'builtin')
+        assert(contents[0].constructor)
+        refs.push(contents[0])
+        return contents[1].forEach(p => pattern(p,scope))
+      default: assert.fail('Unknown pattern ' + kind)
+    }
+  }
+  function term({kind,contents},scope = vars) {
+    switch (kind) {
+      case 'ref':
+        assert(['method','builtin','presentation','local'].includes(contents.kind))
+        if (contents.kind === 'local') assert(locals.has(contents.name))
+        refs.push(contents)
+        return
+      case 'variable': return assert(scope.has(contents),law.name)
+      case 'apply':
+        assert.equal(contents.length,2)
+        return contents.forEach(t => term(t,scope))
+      case 'lambda': {
+        assert(contents[0].length)
+        const inner = new Set(scope)
+        contents[0].forEach(p => pattern(p,inner))
+        return term(contents[1],inner)
+      }
+      default: assert.fail('Unknown expression ' + kind)
+    }
+  }
+  for (const {kind,contents} of law.premises) {
+    switch (kind) {
+      case 'forAll':
+        assert(contents.length)
+        contents.forEach(n => bind(vars,n))
+        break
+      case 'define':
+        term(contents[1])
+        assert(!vars.has(contents[0]))
+        bind(locals,contents[0])
+        break
+      case 'assuming':
+        assert.equal(contents.length,2)
+        contents.forEach(t => term(t))
+        break
+      case 'strict': term(contents); break
+      case 'transformation':
+        assert.equal(contents[0].kind,'class')
+        refs.push(contents[0])
+        term(contents[1])
+        break
+      default: assert.fail('Unknown premise ' + kind)
+    }
+  }
+  assert(law.expressions.length)
+  law.expressions.forEach(t => term(t))
+  return refs
+}
+
+if (!legacy) {
+  for (const law of allLaws) {
+    assert.deepEqual(references(law),law.identifiers,law.name)
+    const [lhs,rhs] = law.expressions
+    const [partial,g] = lhs.kind === 'apply' ? lhs.contents : []
+    const [dot,f] = partial?.kind === 'apply' ? partial.contents : []
+    const inverse = law.premises.length === 0 && law.expressions.length === 2 &&
+      f?.kind === 'ref' && g?.kind === 'ref' && dot.kind === 'ref' && dot.contents.kind === 'builtin' &&
+      dot.contents.name === '.' && rhs.kind === 'ref' && rhs.contents.kind === 'builtin' && rhs.contents.name === 'id'
+    assert.equal(law.kind === 'leftInverse',inverse,law.name)
+  }
+  const ref = contents => ({kind:'ref', contents})
+  assert.deepEqual(lawOf('Arrow','Identity').expressions, [
+    {kind:'apply', contents:[ref({kind:'method', class:'Arrow', name:'arr'}), ref(identity)]},
+    ref(categoryId),
+  ])
+  for (const [cls,n] of [['Arrow','first'],['ArrowChoice','left']]) {
+    const law = lawOf(cls,'Lifting')
+    assert.deepEqual(law.identifiers.filter(r => r.name === n).map(r => r.kind),['method','builtin'])
+  }
+  for (const cls of ['Arrow','ArrowChoice','ArrowLoop','MonadZip','Monoidal','Semigroupal']) {
+    const ops = refs(cls).filter(r => ['***','+++'].includes(r.name))
+    assert(ops.length && ops.every(r => r.kind === 'builtin'))
+  }
+  for (const [cls,n] of [['MonadZip','Information preservation'],['Indexable','Present keys']])
+    assert(lawOf(cls,n).premises.some(p => p.kind === 'assuming'))
+  assert.equal(lawOf('MonadPlus','Monoid identity').expressions.length,3)
+  for (const side of ['some','many']) assert.equal(lawOf('Alternative','Repetition (least solutions) · '+side).expressions.length,2)
+  const zip = lawOf('ZipWithKey','Keyed pairing').expressions[0]
+  const lambda = zip.contents[0].contents[0].contents[1]
+  assert.equal(lambda.kind, 'lambda')
+  assert.deepEqual(lambda.contents[0], ['k','a','b'].map(contents => ({kind:'parameter', contents})))
+  for (const pair of [lambda.contents[1],lambda.contents[1].contents[1]])
+    assert.equal(pair.contents[0].contents[0].contents.name,'(,)')
+}
+
+// Prior export format, only for frontend-only snapshots.
 function lawRefs({kind, contents}) {
   switch (kind) {
     case 'ref': return [contents]
@@ -206,8 +346,7 @@ function lawRefs({kind, contents}) {
   }
 }
 
-const allLaws = Object.values(catalogue.concepts).flatMap(c => c.laws)
-if (!frontendOnly || allLaws.some(law => law.expression !== undefined)) {
+if (legacy && allLaws.some(law => law.expression !== undefined)) {
   for (const law of allLaws) {
     assert.deepEqual(lawRefs(law.expression), law.identifiers, law.name)
     const [lhs, rhs] = law.expression.contents
@@ -236,9 +375,11 @@ if (!frontendOnly || allLaws.some(law => law.expression !== undefined)) {
 for (const law of allLaws) {
   if (law.kind === undefined) continue
   assert.equal(law.kind, 'leftInverse')
-  const [outer, composition, inner, result] = law.identifiers
+  const [composition,outer,inner,result] = legacy
+    ? [law.identifiers[1],law.identifiers[0],...law.identifiers.slice(2)] : law.identifiers
   assert.equal(law.identifiers.length, 4)
-  assert.deepEqual(composition, {kind:'builtin', name:'.'})
+  assert.equal(composition.kind,'builtin')
+  assert.equal(composition.name,'.')
   assert.deepEqual(result, identity)
   assert.equal(law.equation, (outer.alias ?? outer.name) + ' . ' + (inner.alias ?? inner.name) + ' = id')
 }

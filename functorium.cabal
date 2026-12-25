@@ -32,6 +32,7 @@ library core
   hs-source-dirs: src/core
   exposed-modules:
     Functorium.Dual
+    Functorium.Law.Syntax
     Functorium.Universe
     Functorium.Variance
     Functorium.Term
@@ -54,6 +55,7 @@ library functorium-evidence
   hs-source-dirs: src/evidence src
   exposed-modules:
     Functorium.Witnesses
+    Functorium.LawNames
     Functorium.Constructions
     Functorium.Identifiers
     Functorium.Constructors
@@ -109,7 +111,7 @@ library
     Functorium.Catalogue
   reexported-modules:
     Functorium.Dual, Functorium.Universe, Functorium.Variance,
-    Functorium.Term, Functorium.Normal,
+    Functorium.Term, Functorium.Normal, Functorium.Law.Syntax,
     Functorium.Constructors, Functorium.Declarations, Functorium.Reification,
     Functorium.Constructions
   other-modules: Functorium.Functors
@@ -131,7 +133,7 @@ test-suite catalogue-test
   type: exitcode-stdio-1.0
   hs-source-dirs: test test/common
   main-is: Main.hs
-  other-modules: Timing, Checked, Duality, Finite, Kinds, Laws, Reduction, Signatures
+  other-modules: Timing, Checked, Duality, Finite, Kinds, Laws, Printer, Reduction, Signatures
   build-depends:
     functorium,
     containers >=0.6 && <0.9

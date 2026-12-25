@@ -64,10 +64,11 @@ Suites: noble noble-updates noble-security noble-backports
 Components: main restricted universe multiverse
 Signed-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg
 """)
-    with ThreadPoolExecutor(max_workers=1) as pool:
+    with ThreadPoolExecutor(max_workers=2) as pool:
         wheels = pool.submit(timed, "Wheels", sys.executable, "-m", "pip", "--python", envdir,
                              "install", "--only-binary=:all:", "--require-hashes",
                              "-r", "test/requirements-linux.txt")
+        browser = None
         for sources, seconds in [(runner, 45), (primary, 90)]:
             if sources == runner and not runner.is_file():
                 continue
@@ -81,6 +82,11 @@ APT::Get::List-Cleanup "false";
                 wheels.result()
                 packages = dependencies(probe, config)
                 if packages:
+                    # Neither the signed archives nor a mirror switch affect
+                    # the locked browser. Start it once, even on a retry.
+                    if browser is None:
+                        node = envdir / "lib/python3.12/site-packages/playwright/driver/node"
+                        browser = pool.submit(timed, "Browser download", node, "test/prepare-browser.cjs", engine)
                     plan = [*apt, "install", "-y", "--no-install-recommends", *packages]
                     fetch("Archives", seconds, *plan, "--download-only")
                 break
@@ -88,17 +94,16 @@ APT::Get::List-Cleanup "false";
                 if sources == primary:
                     raise
                 print("Ubuntu mirror timed out. Retrying from the signed primary archive.", flush=True)
-        # The locked wheel is ready and no further mirror switches are
-        # possible. Fetch the browser once alongside the native install.
+        # The second simulation reads the installed package database.
+        # It can overlap the normal CLI's independent host validation.
         if packages:
-            node = envdir / "lib/python3.12/site-packages/playwright/driver/node"
-            browser = pool.submit(timed, "Browser download", node, "test/prepare-browser.cjs", engine)
             timed("Native", "sudo", *plan, "--no-download")
-            if missing := dependencies(probe, config):
-                raise RuntimeError(f"Unmet Playwright dependencies after installation: {missing}")
+            verify = pool.submit(dependencies, probe, config)
+        if browser is not None:
             browser.result()
-    # Check the full CLI selection and validate the host after both installs.
-    timed("Playwright", *playwright, "install", "--only-shell", engine)
+        timed("Playwright", *playwright, "install", "--only-shell", engine)
+        if packages and (missing := verify.result()):
+            raise RuntimeError(f"Unmet Playwright dependencies after installation: {missing}")
 
 
 if __name__ == "__main__":

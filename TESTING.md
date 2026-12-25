@@ -116,12 +116,25 @@ contravariant index and tabulate, and indexed traversals. Require
 traverse, mapM, traverse1, crosswalk, collect and collectM to meet their
 respective exchange methods. Keep Applicative and Monad distinct.
 Resolve namesakes by class and reject ambiguous inherited methods.
-Check both orders of the builtin and inherited `id` in Arrow. Labels
-and variables supply no references. Reject whole equations disguised
-as variable names, invalid operators, unknown methods, builtins, aliases
-and presentation operations. Traverse the exported trees in Node and
-check ordered references, including those inside sections, lambdas and
-implications. Check the shape of nested pairs and lambda patterns.
+When changing core optimisation flags, check the GHC interface cache.
+Compile private copies of Law.Syntax and Name together with `ghc --make
+-O1 -dynamic-too -fforce-recomp -no-link`. Give the syntax module a
+name sorting before Name, then after it. Compare the ABI hash of Name
+from `ghc --show-iface` with one and two jobs. On GHC 9.12.4.20261102,
+`-O0` alone on the syntax module yielded three different hashes. Keeping
+interface pragmas gave one hash and the same Name object as uniform
+optimisation. Repeat the full Nix comparison, including documentation.
+
+Check both orders of the builtin and inherited `id` in Arrow. Compare
+the method and function uses of `first` and `left`. Require GHC origins
+for quoted functions and constructors. Check local definitions against
+their actual methods. Reject malformed names, unbound variables, scope
+leaks, duplicate binders, recursive definitions, functions used as pattern
+constructors and unknown references. Traverse each tree independently in
+Node, including premises, patterns and nested pairs. Check the ordered
+references and inverse tag. [Printer tests](test/Printer.hs) cover
+application, both sections, variable capture, mixed and non-associative
+fixities, overapplication, lambda patterns and equality chains.
 
 For each direction of Representable’s inverse laws, substitute a
 variable for the identically spelled identity reference. Separately
@@ -643,14 +656,16 @@ the signed Ubuntu index refresh. It reads the pinned Playwright CLI’s
 `install-deps --dry-run` output and checks the count and package names.
 Review that format on Playwright upgrades. APT downloads the full plan,
 including upgrades and fonts, then installs it from the checked archives.
-During that installation [the download helper](test/prepare-browser.cjs)
-uses the locked wheel’s own Node executable, registry and `--only-shell`
-selection. Review this internal API and the wheel path on upgrades.
-Require the download to succeed and Playwright’s second dependency
-probe to report no missing packages. Then run the normal install CLI to
-confirm the selection and validate the host. A ready host goes straight
-to that CLI. System package versions still depend on the Ubuntu image
-and repositories.
+Once the first plan needs packages, [the browser helper](test/prepare-browser.cjs)
+starts alongside the archive download. It uses the locked wheel’s own
+Node executable, registry and `--only-shell` selection. A mirror retry
+reuses that download. Review the internal API and wheel path on upgrades.
+After native installation, the second dependency probe must report no
+missing packages. Run this read-only check concurrently with the normal
+Playwright install CLI, which requires both downloads and native installation
+to succeed before it confirms the selection and validates the host.
+A ready host goes straight to that CLI. System package versions still
+depend on the Ubuntu image and repositories.
 
 The first WebKit attempt at `2a5069a` spent 97 s fetching indexes and
 755 s fetching packages. The retry took 1 and 5 s. A connection that
@@ -669,8 +684,10 @@ The Pages archive download overlaps installation. Measure setup from the start
 of the job to the first Chrome harness request or Playwright case. Compare
 the same set of case names, including each coordinate viewport, and
 look for duplicate names. Compare the slowest job for elapsed time and
-sum the job durations for runner time. Worker timings overlap, so
-adding them measures neither of those costs. Separate setup
+sum the job durations for runner time. The full four-worker schedule
+swaps one pair of groups per engine to balance the longest batches. Keep each group intact and
+leave selected groups and shards in their original order. Worker timings
+overlap, so adding them measures neither of those costs. Separate setup
 and browser launch from time in the page. For example, from `0144046` to
 `6adaad1` Chrome’s first request moved from 0.9 to 8.0 seconds after
 starting the harness, while the six viewport checks took 49.8 and 50.0
