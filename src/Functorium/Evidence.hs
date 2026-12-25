@@ -18,7 +18,7 @@ import Functorium.SignatureIndex.Compile (compileIndex)
 import qualified Functorium.Identifiers as C
 import Functorium.Operations
 import Functorium.Shapes (seeds, strength, classify)
-import Functorium.Term (Former (..), Tensor (..), Term)
+import Functorium.Term (Former (..), Tensor (..), Term, Binder (..), Kind (..), nameText, splitUniversal)
 
 newtype WitnessName = WitnessName Text deriving (Eq, Ord, Show)
 data Provision = Provision C.ClassId Term WitnessName deriving (Eq, Ord, Show)
@@ -40,11 +40,14 @@ methodCoordinates :: [((Term,Method),(Text,Text,Term))]
 (catalogueIndex,methodOwners,methodCoordinates) = $(compileIndex [f op | op <- binaryOperations, f <- [operationTerm,unitTerm]]
                     [t | (_,_,_,t) <- seeds] classify)
 
--- | Look up the owner's parameter in the witness's own constraint.
-derivedOwner :: C.ClassId -> Text -> Text
-derivedOwner c name = owners Map.! (c,name)
+-- | Translate the witness's owner into the catalogue term's binder scope.
+derivedOwner :: C.ClassId -> Text -> Term -> Text
+derivedOwner c name term =
+  case drop (positions Map.! (c,name)) (fst (splitUniversal term)) of
+    Binder x (Arrow _ Type Type) : _ -> nameText x
+    _ -> error ("missing constructor binder for " ++ Text.unpack name)
   where
-    owners = Map.fromList [((cls,Text.pack n),Text.pack arg) | ((cls,n),arg) <- $(witnessOwners)]
+    positions = Map.fromList [((cls,Text.pack n),i) | ((cls,n),i) <- $(witnessOwners)]
 
 -- Only constructions without a declared method need a supplied witness.
 -- Their types and minimality are checked separately in the evidence suite.

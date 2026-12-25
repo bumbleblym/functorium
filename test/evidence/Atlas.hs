@@ -99,11 +99,15 @@ checkAtlas witnesses = do
   -- declaration. Its owner need not be the first (or only) unary binder.
   constructions <- forM witnesses $ \(Provision c t (WitnessName n)) -> do
     Just name <- TH.lookupValueName (Text.unpack n)
-    TH.VarI _ (TH.ForallT _ context _) _ <- TH.reify name
+    TH.VarI _ (TH.ForallT quantified context _) _ <- TH.reify name
     let d = D.declaration c
+        local (TH.KindedTV x _ _) = x
+        local (TH.PlainTV x _) = x
+        bindings = zip (map local quantified) (fst (splitUniversal t))
     case ([param | Binder param _ <- D.parameters d],
           [x | TH.AppT (TH.ConT owner) (TH.VarT x) <- context, owner == D.classNameGHC d]) of
-      ([param],[x]) -> pure (c,n,t,Map.singleton (nameText param) (Text.pack (TH.nameBase x)))
+      ([param],[x]) | Just (Binder arg (Arrow _ Type Type)) <- lookup x bindings ->
+        pure (c,n,t,Map.singleton (nameText param) (nameText arg))
       _ -> fail ("missing or ambiguous witness constraint for " ++ Text.unpack n)
   let graph = signatureGraph catalogueIndex
       component t = N.componentIds graph Map.! N.factorise t

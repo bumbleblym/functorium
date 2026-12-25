@@ -116,7 +116,9 @@ contravariant index and tabulate, and indexed traversals. Require
 traverse, mapM, traverse1, crosswalk, collect and collectM to meet their
 respective exchange methods. Keep Applicative and Monad distinct.
 Resolve namesakes by class, check ambiguous inherited methods and
-exercise the builtin symbols separately. Check disagreement keys in
+exercise the builtin symbols separately. Check the two meanings of `id`
+in `arr id = id` in order. Reject invalid methods, unknown builtins and
+unused annotations. Check disagreement keys in
 both orders and require an open result on a different instance.
 Distinguish free units from unanswered cells.
 Keep the standalone downloads consistent with the atlas. Check every
@@ -380,6 +382,9 @@ test even when the derivation should be rejected.
   mismatch for `empty` at Maybe, as well as for inherited `fmap` and
   trusted `<$>` there. Reject trusted `liftR2` when its Representable
   constraint falls outside the witness’s class and ancestors.
+  Admit `distribute` with both dictionaries at the witness constructor.
+  Keep the declaring dictionary correct and require a failure specifically
+  for Functor Maybe in `distribute Nothing` and Applicative Maybe in `wither`.
   Require the same quoted body that GHC compiles.
   For representable zip, admit both `liftR2 (,)` and its pointwise expansion.
   Check the extra `Rep f ~ Bool` constraint and the choice of `not i` in
@@ -606,9 +611,14 @@ the signed Ubuntu index refresh. It reads the pinned Playwright CLI’s
 `install-deps --dry-run` output and checks the count and package names.
 Review that format on Playwright upgrades. APT downloads the full plan,
 including upgrades and fonts, then installs it from the checked archives.
-Playwright must report no remaining dependencies before it installs and
-validates the browser. System package versions still depend on the Ubuntu
-image and repositories.
+During that installation [the download helper](test/prepare-browser.cjs)
+uses the locked wheel’s own Node executable, registry and `--only-shell`
+selection. Review this internal API and the wheel path on upgrades.
+Require the download to succeed and Playwright’s second dependency
+probe to report no missing packages. Then run the normal install CLI to
+confirm the selection and validate the host. A ready host goes straight
+to that CLI. System package versions still depend on the Ubuntu image
+and repositories.
 
 The first WebKit attempt at `2a5069a` spent 97 s fetching indexes and
 755 s fetching packages. The retry took 1 and 5 s. A connection that
@@ -617,11 +627,12 @@ download phase to 45 s on the runner mirror. On timeout, refresh the
 signed indexes, recalculate the plan and try Ubuntu’s primary archive
 once with 90 s per transfer phase. Keep dpkg, browser checks and all
 other failures outside that retry. Run `python3 -B test/ubuntu_test.py`
-to exercise fallback, malformed plans and failure propagation without
-installing packages.
+to exercise fallback, malformed plans, download overlap and failure
+propagation without installing packages.
 
 The log separates the Pages archive, environment, wheel, index, package
-download, installation, dependency probe and Playwright times.
+download, native installation, dependency probe, browser download and
+Playwright validation times. Count concurrent downloads only once.
 The Pages archive download overlaps installation. Measure setup from the start
 of the job to the first Chrome harness request or Playwright case. Compare
 the same set of case names, including each coordinate viewport, and

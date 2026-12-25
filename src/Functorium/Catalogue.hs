@@ -650,12 +650,13 @@ catalogue = Catalogue
           , definition = ""
           , alternative = "You can replace `first` with `(***)`."
           , laws =
-            [ Law "Identity" "arr id = id"
+            [ Equation "Identity" "arr id = id" [Builtin "id"]
             , Law "Composition" "arr (f >>> g) = arr f >>> arr g"
             , Law "Lifting" "first (arr f) = arr (first f)"
             , Law "Sequencing" "first (f >>> g) = first f >>> first g"
             , Law "Projection" "first f >>> arr fst = arr fst >>> f"
-            , Law "Independence" "first f >>> arr (id *** g) = arr (id *** g) >>> first f"
+            , Equation "Independence" "first f >>> arr (id *** g) = arr (id *** g) >>> first f"
+                [Builtin "id", Builtin "id"]
             , Law "Reassociation" "first (first f) >>> arr assoc = arr assoc >>> first f"
             ]
           , instances = []
@@ -676,7 +677,8 @@ catalogue = Catalogue
             [ Law "Lifting" "left (arr f) = arr (left f)"
             , Law "Sequencing" "left (f >>> g) = left f >>> left g"
             , Law "Injection" "f >>> arr Left = arr Left >>> left f"
-            , Law "Independence" "left f >>> arr (id +++ g) = arr (id +++ g) >>> left f"
+            , Equation "Independence" "left f >>> arr (id +++ g) = arr (id +++ g) >>> left f"
+                [Builtin "id", Builtin "id"]
             , Law "Reassociation" "left (left f) >>> arr assocSum = arr assocSum >>> left f"
             ]
           , instances = []
@@ -715,7 +717,8 @@ catalogue = Catalogue
             [ Law "Extension" "loop (arr f) = arr (\\b -> fst (fix (\\ ~(_,d) -> f (b,d))))"
             , Law "Left tightening" "loop (first h >>> f) = h >>> loop f"
             , Law "Right tightening" "loop (f >>> first h) = loop f >>> h"
-            , Law "Sliding" "loop (f >>> arr (id *** k)) = loop (arr (id *** k) >>> f)"
+            , Equation "Sliding" "loop (f >>> arr (id *** k)) = loop (arr (id *** k) >>> f)"
+                [Builtin "id", Builtin "id"]
             , Law "Vanishing" "loop (loop f) = loop (arr unassoc >>> f >>> arr assoc)"
             , Law "Superposing" "second (loop f) = loop (arr assoc >>> second f >>> arr unassoc)"
             ]

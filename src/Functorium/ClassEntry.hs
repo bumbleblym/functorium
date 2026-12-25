@@ -72,6 +72,9 @@ attachDescriptions d notes = do
       _ -> Left ("ambiguous instance for " <> key)
       where key = Text.unwords (classLabel (classId d) : args)
 
+builtin :: Text -> Bool
+builtin n = n `elem` ["id",".","<$>"]
+
 -- A law can also cite another interface (e.g. divide in Divise).
 -- Use a unique external declaration only after searching the hierarchy.
 -- Shared paths to the same declaration do not introduce ambiguity.
@@ -79,7 +82,7 @@ resolveIdentifier :: C.ClassId -> [C.ClassId] -> Text -> Either Text (Maybe C.La
 resolveIdentifier cls scope n
   | cls `elem` owners = method cls
   | otherwise = case filter (`elem` scope) owners of
-      [] | n `elem` ["id",".","<$>"] -> Right (Just (C.Builtin n))
+      [] | builtin n -> Right (Just (C.Builtin n))
          | otherwise -> unique owners
       inherited -> unique inherited
   where
@@ -100,18 +103,28 @@ resolveLaws cls presented aliases = map resolve
   where
     scope = ancestors cls
     resolve law = law { C.identifiers = either (error . Text.unpack) catMaybes $
-                         traverse (reference law) (tokens (C.equation law)) }
-    reference law n = case [c | C.MethodRef c m <- C.identifiers law, m == n] of
-      [] | Just m <- lookup n aliases -> do
-             ref <- resolveIdentifier cls scope m
-             case ref of
-               Just (C.MethodRef c _) | c `elem` (cls:scope) -> Right (Just (C.MethodAlias n c m))
-               _ -> Left ("Invalid local spelling " <> n)
-         | n `elem` presented, not (any (`elem` (cls:scope)) (Map.findWithDefault [] n methodNames)) ->
-             Right (Just (C.PresentationRef cls n))
-         | otherwise -> resolveIdentifier cls scope n
-      [c] | c `elem` Map.findWithDefault [] n methodNames -> Right (Just (C.MethodRef c n))
-      _ -> Left ("Invalid explicit law reference " <> n)
+      references (C.identifiers law) (tokens (C.equation law)) }
+    -- An explicit reference consumes one occurrence, in equation order.
+    -- This lets the two identities in arr id = id have different types.
+    references [] ns = traverse reference ns
+    references _ [] = Left "Unused explicit law reference"
+    references hints@(hint:rest) (n:ns) = case hint of
+      C.Builtin m | m == n ->
+        if builtin n then use else Left ("Unknown builtin " <> n)
+      C.MethodRef c m | m == n ->
+        if c `elem` Map.findWithDefault [] n methodNames then use
+        else Left ("Invalid explicit law reference " <> n)
+      _ -> (:) <$> reference n <*> references hints ns
+      where use = (Just hint :) <$> references rest ns
+    reference n
+      | Just m <- lookup n aliases = do
+          ref <- resolveIdentifier cls scope m
+          case ref of
+            Just (C.MethodRef c _) | c `elem` (cls:scope) -> Right (Just (C.MethodAlias n c m))
+            _ -> Left ("Invalid local spelling " <> n)
+      | n `elem` presented, not (any (`elem` (cls:scope)) (Map.findWithDefault [] n methodNames)) =
+          Right (Just (C.PresentationRef cls n))
+      | otherwise = resolveIdentifier cls scope n
     tokens t = case Text.uncons t of
       Nothing -> []
       Just (x,xs) | word x -> takeToken word

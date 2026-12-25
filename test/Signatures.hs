@@ -3,6 +3,7 @@
 
 module Signatures (checkSignatures) where
 
+import Control.Exception (ErrorCall, evaluate, try)
 import Control.Monad (forM_)
 import qualified Data.Foldable as Foldable
 import qualified Data.List as List
@@ -10,10 +11,10 @@ import qualified Data.Map.Strict as Map
 import qualified Data.Set as Set
 import qualified Functorium as C
 import Functorium.Constructors (known, origin, directionalWitnesses)
-import Functorium.ClassEntry (Note (..), attachDescriptions, resolveIdentifier)
+import Functorium.ClassEntry (Note (..), attachDescriptions, resolveIdentifier, resolveLaws)
 import qualified Functorium.Declarations as D
 import Functorium.Universe (universe)
-import Functorium.Evidence (indexSignatures)
+import Functorium.Evidence (derivedOwner, indexSignatures)
 import qualified Functorium.Normal as N
 import qualified Functorium.Shapes as Shapes
 import Functorium.Term
@@ -378,6 +379,20 @@ checkSignatures = do
        all (resolves C.Category []) ["id","."] &&
        all (\n -> resolveIdentifier C.Arrow [C.Category] n == Right (Just (C.MethodRef C.Category n))) ["id","."] &&
        all (\n -> resolveIdentifier C.Functor [] n == Right (Just (C.Builtin n))) ["id",".","<$>"]
+  check "arr embeds function identity into the category" $
+    let law = C.Equation "Identity" "arr id = id" [C.Builtin "id", C.MethodRef C.Category "id"]
+    in map C.identifiers (resolveLaws C.Arrow [] [] [law]) ==
+       [[C.MethodRef C.Arrow "arr",C.Builtin "id",C.MethodRef C.Category "id"]]
+  forM_ [C.Builtin "arr",C.Builtin ".",C.MethodRef C.Functor "id"] $ \ref -> do
+    let law = C.Equation "Identity" "arr id = id" [ref]
+    result <- try (evaluate (length (concatMap C.identifiers (resolveLaws C.Arrow [] [] [law]))))
+    check ("invalid or unused law reference " ++ show ref) $ case (result :: Either ErrorCall Int) of
+      Left _ -> True
+      Right _ -> False
+  let term = quantifyTerm Universal (Binder (name 'u') (Arrow Covariant Type Type) : binders "ab")
+               (App (Var (name 'u')) [tensor Product (v 'a') (v 'b')])
+  check "derived owner uses the catalogue binder, independent of both source spellings" $
+    derivedOwner C.Representable "zip'Representable" term == "u"
   timed "reified declarations" checkDeclarations
   timed "instances and annotations" checkInstances
   timed "constructor evidence" checkConstructors

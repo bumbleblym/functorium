@@ -2,6 +2,7 @@
 
 module Derivation (derivations, DerivationCheck (..), checkDerivation) where
 
+import Data.Distributive (distribute)
 import Data.Functor.Const (Const (..))
 import qualified Data.Functor.Rep as Rep
 import Data.List (delete, intersect)
@@ -64,9 +65,7 @@ noChosenValues cls witness = do
           (uses,equations) <- visit (owner:parents) [] (rigid body) (foldr (LamE . pure . VarP) e args)
           pure $ case solve Map.empty equations of
             Left why -> [why]
-            Right env -> [reason | Left reason <- uses] ++
-              ["use of " ++ show m ++ " needs the witness parameter, got " ++ pprint t
-              | Right (m,arg) <- uses, let t = apply env arg, t /= ConT own]
+            Right env -> concatMap (checkUse (owner:parents) (ConT own) (rigid body) env) uses
         _ -> pure ["expected one unary witness parameter"]
     _ -> pure ["expected one quoted definition with variable arguments and no local bindings"]
   where
@@ -78,7 +77,7 @@ noChosenValues cls witness = do
 -- instantiation in the admitted first-order fragment. Witness variables
 -- are rigid, while each use of a polymorphic name gets fresh variables.
 -- Never assume the desired dictionary when solving for its argument.
-type Use = Either String (Name,Type)
+data Use = Rejected String | Dictionary Name Name Type
 type Equations = [(Type,Type)]
 
 signature :: Type -> ([Name],Cxt,Type)
@@ -117,27 +116,49 @@ solve env ((x,y):rest) = case (apply env x,apply env y) of
     occurs n (AppT a b) = occurs n a || occurs n b
     occurs n t = VarT n == t
 
+-- Check the solved argument of every predicate, including those on
+-- method-local variables. An eligible class alone cannot license Maybe.
+checkUse :: [Name] -> Type -> Type -> Env -> Use -> [String]
+checkUse _ _ _ _ (Rejected why) = [why]
+checkUse owners own body env (Dictionary ref cls arg)
+  | cls `notElem` owners = ["unapproved constraint " ++ constraint ++ " on " ++ show ref]
+  | actual == own = []
+  | ref == 'distribute, cls == ''Functor, structuralSlot own body actual = []
+  | otherwise = ["use of " ++ show ref ++ " via " ++ constraint ++ " needs the witness parameter"]
+  where
+    actual = apply env arg
+    constraint = nameBase cls ++ " " ++ pprint actual
+
+-- The two structural uses of distribute get their local functor from
+-- the witness parameter. Reader carries its domain unchanged through
+-- strength. Const carries the supplied unit through the unit map.
+structuralSlot :: Type -> Type -> Type -> Bool
+structuralSlot f (AppT (AppT ArrowT input) (AppT g out)) slot
+  | f == g = case slot of
+      AppT ArrowT c | AppT (AppT ArrowT d) a <- out ->
+        c == d && input == arrow c (AppT f a)
+      AppT (ConT k) u | k == ''Const ->
+        u == TupleT 0 && input == u && out == u
+      _ -> False
+structuralSlot _ _ _ = False
+
 visit :: [Name] -> [(Name,Type)] -> Type -> Exp -> Q ([Use],Equations)
 visit owners args target = go
   where
     fresh = VarT <$> newName "slot"
-    reject why = pure ([Left why],[])
+    reject why = pure ([Rejected why],[])
     use ref method ty = do
       let (ns,cs,body) = signature ty
       xs <- traverse (const fresh) ns
       let instantiate = replace (\n -> maybe (ConT n) id (lookup n (zip ns xs)))
-          -- A trusted combinator is trusted for its body only. Every
-          -- dictionary it takes must be available at this occurrence.
-          require (AppT (ConT owner) arg) | owner `elem` owners =
-            Right (ref,instantiate arg)
-          require constraint = Left ("unapproved constraint " ++ pprint constraint ++ " on " ++ show ref)
-          -- Methods also quantify over local arguments (e.g. distribute's
-          -- second functor). Only their declaring predicate is the owner.
+          -- A class method can require further dictionaries. Freshen
+          -- them with the very same variables as this occurrence's body.
+          require (AppT (ConT cls) arg) = Dictionary ref cls (instantiate arg)
+          require constraint = Rejected ("unapproved constraint " ++ pprint constraint ++ " on " ++ show ref)
           uses = case method of
-            Nothing -> map require cs
-            Just owner -> case filter (owns owner) cs of
-              [predicate] -> [require predicate]
-              _ -> [Left ("expected one owner for " ++ show ref)]
+            Just owner | length (filter (owns owner) cs) /= 1 ->
+              [Rejected ("expected one owner for " ++ show ref)]
+            _ -> map require cs
       pure (uses,[(target,instantiate body)])
     owns owner (AppT (ConT c) _) = c == owner
     owns _ _ = False

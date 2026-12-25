@@ -18,6 +18,7 @@ import qualified Control.Monad
 import qualified Control.Monad.Fail
 import qualified Control.Monad.Zip
 import qualified Data.Align
+import Data.Distributive (Distributive (distribute))
 import qualified Data.Functor.Alt
 import qualified Data.Functor.Apply
 import qualified "semigroupoids" Data.Functor.Contravariant.Conclude
@@ -33,6 +34,7 @@ import Data.Void (Void)
 import qualified Functorium.Constructions as C
 import Functorium.Evidence (provisions)
 import Functorium.Universe (universe)
+import qualified Witherable
 
 -- Negative controls for a chosen value and a polymorphic helper hiding it.
 message :: String
@@ -83,6 +85,18 @@ $(derivations [d|
 
   foreignLift :: Control.Monad.MonadPlus f => f Void
   foreignLift = const Control.Monad.mzero (Data.Functor.Rep.liftR2 (,) Just Just)
+
+  -- Both dictionaries refer to the very same constructor.
+  ownDistribute :: Distributive f => f (a,b) -> (f a,f b)
+  ownDistribute xs = const (C.unapply xs) (distribute (const xs <$> xs))
+
+  -- The declaring dictionary is correct in both cases. Only the method's
+  -- second dictionary would introduce an unrelated choice.
+  foreignDistribute :: Distributive f => () -> f ()
+  foreignDistribute u = const u <$> distribute Nothing
+
+  foreignWither :: Witherable.Witherable f => f (a,b) -> (f a,f b)
+  foreignWither xs = const (C.unapply xs) (Witherable.wither (const Nothing) xs)
 
   -- Both names belong to the class or an ancestor. fmap uses Maybe.
   wrongParameter :: Control.Monad.MonadPlus f => f Void

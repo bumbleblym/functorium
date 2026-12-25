@@ -154,11 +154,22 @@ for (const [cls,alias,owner,name] of [
 ]) assert(refs(cls).some(r => r.alias === alias && r.class === owner && r.name === name))
 for (const name of ['id','.'])
   assert(refs('Category').some(r => r.kind === 'method' && r.class === 'Category' && r.name === name))
-assert(refs('Arrow').some(r => r.class === 'Category' && r.name === 'id'))
+const identity = {kind:'builtin', name:'id'}
+const categoryId = {kind:'method', class:'Category', name:'id'}
+const identities = (cls, name) => catalogue.concepts[cls].laws.find(l => l.name === name)
+  .identifiers.filter(r => r.name === 'id')
+assert.deepEqual(identities('Arrow','Identity'), [identity, categoryId])
+for (const [cls, law] of [['Arrow','Independence'], ['ArrowChoice','Independence'], ['ArrowLoop','Sliding']])
+  assert.deepEqual(identities(cls,law), [identity,identity])
+assert.deepEqual(identities('ArrowApply','Evaluation'), [categoryId])
 assert(refs('Functor').some(r => r.kind === 'builtin' && r.name === 'id'))
 assert(refs('Monoidal').some(r => r.kind === 'presentation' && r.class === 'Applicative' && r.name === 'unit'))
+const liftedIds = new Set([
+  identities('Arrow','Identity')[0], ...identities('Arrow','Independence'),
+  ...identities('ArrowChoice','Independence'), ...identities('ArrowLoop','Sliding'),
+])
 for (const id of Object.keys(entries)) for (const ref of refs(id)) {
-  if (['id','.'].includes(ref.name) &&
+  if (['id','.'].includes(ref.name) && !liftedIds.has(ref) &&
       ['Category','Arrow','ArrowChoice','ArrowZero','ArrowApply','ArrowLoop','ArrowPlus'].includes(id)) {
     assert.deepEqual(ref, { kind:'method', class:'Category', name:ref.name })
     method(ref.class,ref.name)

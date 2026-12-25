@@ -60,8 +60,12 @@ maps each class parameter to the corresponding argument in that
 signature. For example `irepeat` fixes the index and maps the constructor
 parameter to the second variable. Read a derived owner from the class
 constraint on the [quoted witness](src/evidence/Functorium/Witnesses.hs).
-The evidence suite compiles that declaration and independently reifies
-its checked type. Keep all declared methods in a component. Omit a derived edge if that class already declares
+Find that parameter in the explicit `forall` and take the binder at the
+same position in the catalogue signature. Witness names are local. For
+example, `zip'Representable` calls its constructor `h` and the pairing
+signature calls it `f`. The evidence suite independently reifies the
+compiled declaration and pairs up its binders with the signature.
+Keep all declared methods in a component. Omit a derived edge if that class already declares
 a method there. For example, Functor supplies product strength through
 fmap. Its separate construction still passes the evidence checks.
 Class nodes live in `concepts`. The graph reads direct GHC constraints
@@ -89,9 +93,12 @@ class of their equivalence link and retain their local operation names.
 The documented helpers `both`, `route` and `none` keep their spelling
 alongside the resolved method. Consult the builtin namespace for
 `id`, `.` and `<$>` after checking the class and its ancestors, before
-external declarations. Thus Category and Arrow use Category’s own
-`id` and `(.)`. Resolve complete operator tokens, preserving
-the distinction between `.` and `<.>`.
+external declarations. A law can identify a builtin or method explicitly
+for a single occurrence. Consume these annotations in equation order.
+In Arrow’s `arr id = id` the argument of `arr` is the builtin function
+and the result is Category’s method. Reject invalid or unused references.
+Resolve complete operator tokens, preserving the distinction between
+`.` and `<.>`.
 
 Resolve display names separately from route keys. A cube method named
 for its class can name a cell with the same normal form. Guide conversions
@@ -243,11 +250,17 @@ and record a provision at the weakest known constraint.
 Recover each method’s instantiation from the quoted definition using
 fresh variables for polymorphic uses and rigid variables for the
 witness. Solve the application equations before checking the owner.
-Each constraint of a trusted combinator contributes a separate use.
-It must name an allowed unary class at the witness parameter. Reject
-other constraints, unsupported syntax and undetermined parameters.
-For instance, even inherited `fmap` or trusted `<$>` used at Maybe can
-introduce an unrelated dictionary.
+Each constraint of a method or trusted combinator contributes a use,
+including predicates on method-local variables. Solve the predicate
+and the occurrence’s type with the same fresh variables. Require an
+allowed unary class at the witness parameter. For the local Functor
+of `distribute`, also check two structural instantiations against the
+witness signature. Function strength carries its domain `c` unchanged
+in `(->) c`. The unit construction carries the supplied `()` in `Const ()`.
+These cases do not license a general Functor dictionary. Reject other
+constraints, unsupported syntax and undetermined parameters. For
+example, `distribute Nothing` requires Functor Maybe even when the
+Distributive dictionary is correct.
 
 For example, [`liftR2 (,)`](https://hackage.haskell.org/package/adjunctions/docs/Data-Functor-Rep.html#v:liftR2)
 reads both inputs at the same position. Reading the second at `not i`
@@ -829,8 +842,9 @@ the archive once and checks its revision before testing. Playwright
 installation overlaps the download. Workers on one runner share the
 installation while keeping separate browsers and profiles. The Ubuntu
 installer uses the pinned Playwright dependency plan and checks it again
-after package installation. Only index and archive transfers can switch
-mirrors. See [browser setup](TESTING.md#iterate-locally).
+after package installation. Browser downloads overlap the installation
+of verified native packages. Validate the host after both finish.
+Only index and archive transfers can switch Ubuntu mirrors. See [browser setup](TESTING.md#iterate-locally).
 
 ARM Linux runs alongside x64. On both architectures the Haskell
 shell runs before the combined shell, which reuses Cabal’s build. In

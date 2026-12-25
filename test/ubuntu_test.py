@@ -3,6 +3,7 @@
 from pathlib import Path
 from subprocess import CalledProcessError, CompletedProcess
 from tempfile import TemporaryDirectory
+from threading import Event
 import unittest
 from unittest.mock import patch
 
@@ -13,10 +14,19 @@ class Provisioning(unittest.TestCase):
     def exercise(self, *, timeout=None, fail=None, missing=False, ready=False):
         self.calls = []
         self.sources = []
+        started, installing = Event(), Event()
 
         def run(command, **kwargs):
             args = list(map(str, command))
             self.calls.append(args)
+            if "test/prepare-browser.cjs" in args:
+                self.assertEqual(args[-1], "webkit")
+                self.assertTrue(args[0].endswith("/playwright/driver/node"))
+                started.set()
+                self.assertTrue(installing.wait(5))
+            if "--no-download" in args:
+                installing.set()
+                self.assertTrue(started.wait(5))
             if "update" in args:
                 self.sources.append(Path(args[args.index("-c") + 1]).read_text())
             if fail in args:
@@ -46,6 +56,7 @@ class Provisioning(unittest.TestCase):
                 self.assertEqual(sum("--dry-run" in args for args in self.calls),
                                  3 if timeout == "--download-only" else 2)
                 self.assertEqual(len(native), 1)
+                self.assertEqual(sum("test/prepare-browser.cjs" in call for call in self.calls), 1)
                 self.assertNotIn("timeout", native[0])
                 self.assertEqual(native[0][-4:], ["--no-install-recommends", "font", "libx:amd64", "--no-download"])
                 self.assertEqual(sum("--require-hashes" in args for args in self.calls), 1)
@@ -54,10 +65,11 @@ class Provisioning(unittest.TestCase):
     def test_ready_host_still_installs_browser(self):
         self.exercise(ready=True)
         self.assertFalse(any("--no-download" in args for args in self.calls))
+        self.assertFalse(any("test/prepare-browser.cjs" in args for args in self.calls))
         self.assertEqual(self.calls[-1][-3:], ["install", "--only-shell", "webkit"])
 
     def test_failures(self):
-        for fail in ["pip", "update", "--download-only", "--no-download", "--only-shell"]:
+        for fail in ["pip", "update", "--download-only", "--no-download", "test/prepare-browser.cjs", "--only-shell"]:
             with self.subTest(fail=fail), self.assertRaises(CalledProcessError):
                 self.exercise(fail=fail)
             self.assertEqual(len(self.sources), 1)

@@ -88,12 +88,16 @@ APT::Get::List-Cleanup "false";
                 if sources == primary:
                     raise
                 print("Ubuntu mirror timed out. Retrying from the signed primary archive.", flush=True)
-    # Never interrupt dpkg or retry a failed check. Require a clean simulation
-    # and let Playwright validate the installed browser on this host as usual.
-    if packages:
-        timed("Native", "sudo", *plan, "--no-download")
-        if missing := dependencies(probe, config):
-            raise RuntimeError(f"Unmet Playwright dependencies after installation: {missing}")
+        # The locked wheel is ready and no further mirror switches are
+        # possible. Fetch the browser once alongside the native install.
+        if packages:
+            node = envdir / "lib/python3.12/site-packages/playwright/driver/node"
+            browser = pool.submit(timed, "Browser download", node, "test/prepare-browser.cjs", engine)
+            timed("Native", "sudo", *plan, "--no-download")
+            if missing := dependencies(probe, config):
+                raise RuntimeError(f"Unmet Playwright dependencies after installation: {missing}")
+            browser.result()
+    # Check the full CLI selection and validate the host after both installs.
     timed("Playwright", *playwright, "install", "--only-shell", engine)
 
 

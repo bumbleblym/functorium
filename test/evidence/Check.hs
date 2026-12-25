@@ -313,6 +313,17 @@ checkControls index resolve expected actual = do
     case violations of
       [(NoChosenValues,reason)] | operation `isInfixOf` reason, expectedReason `isInfixOf` reason -> pure ()
       _ -> fail ("expected a rejected dictionary for " ++ label ++ ": " ++ show violations)
+  let one = unitTerm (Operation (Side Id T.Product) (Side Id T.Product))
+      own = candidate C.Distributive split "ownDistribute"
+  expect [] [own] own
+  forM_ [(C.Distributive,one,"foreignDistribute","Functor"),
+         (C.Witherable,split,"foreignWither","Applicative")] $ \(cls,t,label,predicate) -> do
+    let wrong = candidate cls t label
+    Derived name <- resolve wrong
+    issues <- checkDerivation [wrong] wrong name
+    case issues of
+      [(NoChosenValues,reason)] | predicate `isInfixOf` reason, "Maybe" `isInfixOf` reason -> pure ()
+      _ -> fail ("expected a foreign " ++ predicate ++ " in " ++ label ++ ": " ++ show issues)
   expect [NoChosenValues] [unquoted] unquoted
 
   -- Rep f ~ Bool is extra evidence. Check the quoted body independently
