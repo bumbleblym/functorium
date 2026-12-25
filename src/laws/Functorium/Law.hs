@@ -142,11 +142,6 @@ instance ToJSON (Premise LawIdentifier) where
             Strict x -> ("strict",toJSON x)
             Transformation key x -> ("transformation",toJSON (show key,x))
 
-parseSetId :: Text -> Parser LawSetId
-parseSetId key = case [i | i <- [minBound..maxBound], Text.pack (show i) == key] of
-  [i] -> pure i
-  _ -> fail "Unknown law set"
-
 instance FromJSON (Premise LawIdentifier) where
   parseJSON = withObject "premise" $ \o -> do
     k <- o .: "kind" :: Parser Text
@@ -198,9 +193,9 @@ instance FromJSON Law where
     body <- o .: "equation"
     spans <- o .: "spans"
     refs <- o .: "identifiers"
-    kind <- o .:? "kind" :: Parser (Maybe Text)
+    tagName <- o .:? "kind" :: Parser (Maybe Text)
     unless (projection law == (body,spans) && identifiers law == refs &&
-            kind == ("leftInverse" <$ inversePair law)) (fail "Inconsistent law projections")
+            tagName == ("leftInverse" <$ inversePair law)) (fail "Inconsistent law projections")
     pure law
 
 -- | What the cited Haddock supplies and where each equation comes from.

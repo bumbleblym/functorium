@@ -40,10 +40,12 @@ supplementary = Map.fromList $
 -- and the laws used as premises. A documentation edit only needs this value.
 bookClaims :: [(LawRef, Status, Text.Text)]
 bookClaims = concat $
-  [rows (conceptName (Class c)) (credits specs) (classLaws c)
+  [rows c ClassLaw (credits specs) (classLaws c)
   | c <- [minBound..maxBound], let Article _ _ _ specs = article c] ++
-  [other (conceptName (Form f)) (formLaws f) | f <- [minBound..maxBound]] ++
-  [other (Text.pack (show (lawSetId s))) (toList (conditions s)) | s <- transformationSets]
+  [rows (formOwner f) (PresentationLaw f) (supplementary Map.! conceptName (Form f)) (formLaws f) | f <- [minBound..maxBound]] ++
+  [rows (fst (transformationSpecs k)) (TransformationLaw k)
+     (supplementary Map.! Text.pack (show k)) (toList (conditions s))
+  | s <- transformationSets, let k = lawSetId s]
   where
-    rows owner labels ls = [(LawRef owner (name l), labels Map.! name l, equation l) | l <- ls]
-    other k = rows k (supplementary Map.! k)
+    rows owner qualify labels ls =
+      [(LawRef owner (qualify (name l)), labels Map.! name l, equation l) | l <- ls]

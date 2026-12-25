@@ -4,7 +4,7 @@
 -- | Additional unary functor interfaces, their constraints and examples.
 module Functorium.Functors (entries, links) where
 
-import Functorium.Model
+import Functorium.Model hiding (entries)
 import Functorium.ClassEntry (Note (..), classEntry)
 
 entries :: [(ConceptId, Concept)]

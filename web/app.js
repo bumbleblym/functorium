@@ -4,7 +4,7 @@ import { bindSheetGestures } from './sheet.js'
 import { setupOperations } from './operations.js'
 import { provisionGraph, tableView } from './atlas.js'
 import { byId, pairFor, vertices } from './space.js'
-import { operations, providersOf, slices, entries, pairings, structuralLinks, contrasts, sourceRoots, papers } from './data.js'
+import { operations, providersOf, slices, entries, pairings, structuralLinks, contrasts, sourceRoots, papers, lawAddress, citationTitle } from './data.js'
 import { branches, branchFrame, nearbyFrame } from './branches.js'
 import { compactLayout, layoutFor, pathFor, nodeW, nodeH } from './graph.js'
 import { pages, pageById, libraries, slotOf, locate, project, readRoute, writeRoute } from './model.js'
@@ -133,24 +133,31 @@ document.addEventListener('toggle', ({ target }) => {
 
 function readingBody(readings) {
   function address({ kind, contents }) {
-    if (kind === 'classDoc') return contents
+    if (kind === 'documentTarget') return citationTitle(contents)
+    if (['classTarget','moduleTarget','classDoc'].includes(kind)) return contents
     return contents.join(kind === 'methodDoc' ? '.' : ' · ')
   }
   function label({ kind, contents }) {
+    if (kind === 'document') {
+      const [c, at] = contents
+      return citationTitle(c) + ' · ' + at.kind[0].toUpperCase() + at.kind.slice(1) + ' ' + at.contents
+    }
     if (kind === 'citation') return [contents[1], contents[3]].filter(Boolean).join(' · ')
     const [pkg, version, location] = contents
     return address(location) + ' · ' + pkg + ' ' + version
   }
-  function detail({ kind, contents: [who, why] }) {
-    if (kind === 'written') return who + ' · ' + why
+  function detail({ kind, contents }) {
+    if (kind === 'written') return lawAddress(contents).join(' · ')
+    const [who, why] = contents
     if (kind === 'refers') return 'See ' + address(who) + '. ' + why
     return (kind === 'outside' ? 'Outside the logic' : 'Omitted') + ' · ' +
       (who === 'InstanceSpecific' ? 'Instance specific' : who) + '. ' + why
   }
   function note(correction) {
     if (!correction || correction.kind === 'equivalenceSign') return ''
-    const label = correction.kind === 'restated' ? 'Rendering' : 'Correction'
-    return `<p>${label} · ${esc(correction.contents?.[0] ?? correction)}</p>`
+    const label = { restated: 'Context', notation: 'Notation', formalised: 'Formalisation' }
+    const why = Array.isArray(correction.contents) ? correction.contents[0] : correction.contents
+    return `<p>${label[correction.kind] ?? 'Correction'} · ${esc(why ?? correction)}</p>`
   }
   const item = ({ passage, disposition, correction }) =>
     `<blockquote>${esc(passage)}</blockquote><p>${esc(detail(disposition))}</p>` + note(correction)

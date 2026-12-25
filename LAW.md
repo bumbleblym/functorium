@@ -16,13 +16,16 @@ a hypothesis has been missed or a source states another law.
   the class `doc` separate from the list of method pairs. Include **every**
   declared method exactly once, with its declared spelling. An empty list
   means the reader found no law there. Never infer missing reviews from GHC.
-* Give each paper one citation with its presentation ID, title and link.
-  Pair every passage with its location in that paper. Passages at the
-  same location form one reading.
+* In `documents` give each work a citation with its title, ordered authors,
+  optional year and unique URL. Choose `Paper`, `Report`, `Wiki`, `Proposal`,
+  `LawLibrary` or `PackageDocs`. Pair each claim with a named section,
+  positive page number or equation label. Entries at one location form
+  one reading. A book credit uses the URL and that location.
 * The catalogue ships this tree as `lawRecord`. The [Haskell](src/laws/Functorium/Law/Reading.hs)
   and [web](web/data.js) projections recover flat readings with source
-  addresses. A reference uses an address, so it never repeats the package
-  version, citation or the target passage.
+  addresses. A `refers` target identifies a class, a module or a complete
+  citation. Check for cycles across all methods of each class and all
+  locations of each document, including indirect returns to the same work.
 
 ## Run a completeness pass
 
@@ -48,7 +51,7 @@ there is a separate claim to record.
 
 | Disposition | Obligation |
 |---|---|
-| `written` | Name the owner and local law name. Include every expressible law, even when another class owns it. |
+| `written` | Use `lawClass` and `lawName`. Qualify presentation and transformation names within their owning class. Include every expressible law, even when another class owns it. |
 | `refers` | Name another source and say what it supplies. Every target must exist. Following references must terminate. |
 | `omitted` | Explain which claim is `Deprecated` or `InstanceSpecific`. |
 | `outside` | Explain the gap in terms of `Leastness`, `Operational`, `Totality` or `Complexity`. Still write any expressible part. |
@@ -60,20 +63,30 @@ leastness requires an order.
 ## Check the text and the types
 
 The printer must match the quoted equation, ignoring whitespace and treating
-`==` and `≣` as `=`. Thus `fmap id == id` needs no correction. Variable
-names, direction, parentheses and the number of equalities matter. Where
-the rendering must differ, keep the original and give an explicit correction.
+`==` and `≡` (U+2261) as `=`. Thus `fmap id == id` needs no correction.
+Variable names, direction, parentheses and the number of equalities matter.
 
-* `equivalenceSign` translates the separate symbol `≡` to `=` and changes
-  nothing else.
-* `restated` gives a reason and the required rendering when expanding
-  prose, a definition, an implicit premise or a different notation.
-* `erratum` explains a source error and supplies the corrected equation.
-  Explain it in the article notes too. For example, the three-argument
-  operation in the symmetry law of `Key.Zip` is `zipWith`.
+* For `restated` supply a reason and the missing context. An
+  `underHypothesis` adds a premise, `withDefinitions` scopes a nonempty
+  sequence of name and body pairs, and `defaultOf` supplies the left side
+  of a quoted definition. The checker constructs the result around the
+  quotation. It checks the full rendering and requires the quote to survive
+  intact after normalisation. For example, the naturality equation for
+  `traverse` gets the premise `t is an ApplicativeTransformation`.
+* Use `notation` only for a checked change of spelling, such as grouping
+  at a different fixity or translating the paper’s product notation.
+  Haskell translates the quotation forward. Node checks it in reverse.
+* When a source states a law solely in words, leave `equation` absent.
+  Use `formalised` with the reason and the key phrase verbatim. Review
+  the translation by hand. Keep its independent printer expectation in
+  [the atlas tests](test/atlas.mjs).
+* Only `erratum` permits a replacement equation. Record the reason, the
+  original faulty expression and the repair. Verify the original against
+  the passage and the repair against the book. Explain the error in the
+  article notes too. For example, the three-argument operation in the
+  symmetry law of `Key.Zip` is `zipWith`.
 
-Check the corrected text by hand. A reason alone cannot satisfy the
-printer check. Never regenerate expected text from the printer.
+Never regenerate expected text from the printer.
 
 In the book use `Cited (ClassDoc Functor :| [])` for Functor identity.
 List each distinct source of a law once. The reverse credits in
@@ -89,6 +102,28 @@ GHC supplies the owner constraint. Specify other instances with `at` and
 quote globals through [LawNames.hs](src/evidence/Functorium/LawNames.hs).
 Type checking establishes that the statements are well typed. Equality,
 strictness and termination still require mathematical justification.
+
+## Iterate on quotations
+
+For a series of record edits, keep the typed book loaded. Start
+`cabal repl lib:functorium-laws` from a passing tree. At the GHCi prompt
+define a check that reads the current file on each invocation.
+
+```haskell
+:module *Functorium.Laws
+:{
+let audit = do
+      bytes <- BS.readFile "src/laws/readings.json"
+      record <- either fail pure (eitherDecodeStrict' bytes)
+      either (fail . Text.unpack) pure (validateReadings record bookClaims)
+:}
+audit
+```
+
+Run `audit` again after each save. This checks every reading against the
+same resolved equations as the splice. Restart the session for changes
+to the book, declarations or package environment. Finish with the build
+below to embed the reviewed bytes and exercise the exported projections.
 
 ## Verify the changes
 

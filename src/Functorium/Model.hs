@@ -29,6 +29,7 @@ import Functorium.Evidence (providers)
 import Functorium.Declarations (classPackage, classModule, declaration, packageVersions)
 import Functorium.Identifiers
 import Functorium.Law
+import Functorium.Laws (formOwner, transformationOwner)
 import Functorium.Operations (Operation, operationTerm)
 import GHC.Generics (Generic)
 
@@ -42,7 +43,7 @@ data Concept
   deriving (Eq, Show)
 
 -- | Provenance of a presentation, either a class or a published paper.
-data Source = BasedOn ClassId | Paper { title :: Text, url :: Text }
+data Source = BasedOn ClassId | PaperSource Text Text
   deriving (Eq, Show)
 
 -- | Teaching material shared by classes and presentations.
@@ -150,13 +151,13 @@ instance FromJSON Relationship where parseJSON = genericParseJSON tagged
 
 instance ToJSON Source where
   toJSON (BasedOn c) = object ["kind" .= String "class", "id" .= c]
-  toJSON (Paper t u) = object ["kind" .= String "paper", "title" .= t, "url" .= u]
+  toJSON (PaperSource t u) = object ["kind" .= String "paper", "title" .= t, "url" .= u]
 instance FromJSON Source where
   parseJSON = withObject "source" $ \o -> do
-    kind <- o .: "kind" :: Parser Text
-    case kind of
+    tagName <- o .: "kind" :: Parser Text
+    case tagName of
       "class" -> BasedOn <$> o .: "id"
-      "paper" -> Paper <$> o .: "title" <*> o .: "url"
+      "paper" -> PaperSource <$> o .: "title" <*> o .: "url"
       _ -> fail "Unknown source kind"
 
 -- The browser expects the documentation fields beside the discriminator.
@@ -176,8 +177,8 @@ instance ToJSON Concept where
 
 instance FromJSON Concept where
   parseJSON v = withObject "concept" (\o -> do
-    kind <- o .: "kind" :: Parser Text
-    case kind of
+    tagName <- o .: "kind" :: Parser Text
+    case tagName of
       "class" -> Typeclass <$> o .: "package" <*> o .: "module" <*> parseJSON v
       "presentation" -> Presentation <$> o .: "source" <*> parseJSON v
       _ -> fail "Unknown concept kind") v
@@ -213,26 +214,34 @@ instance FromJSON Catalogue where
         original (Own Corrected _) = False
         original _ = True
         validSource (Form _) _ = False
-        validSource k@Class{} src =
+        validSource (Class c) src =
           not (Text.null (Text.strip (passage src))) &&
           not (Map.null (status src)) &&
-          ((all original (status src) && Set.notMember (conceptName k) repaired) ||
+          ((all original (status src) && Set.notMember c repaired) ||
             any (not . Text.null . Text.strip) (notes src))
     -- Reject stale or incomplete metadata before decoding all law trees,
     -- reference spans and instance descriptions.
     unless (Map.keys sources == map Class [minBound..maxBound] &&
             and (Map.mapWithKey validSource sources)) (fail "Invalid class law source")
-    entries <- o .: "concepts"
+    items <- o .: "concepts"
     let matches (Class _, Typeclass {}) = True
         matches (Form _, Presentation {}) = True
         matches _ = False
-    let papers = [Citation f t u | (Form f,Presentation (Paper t u) _) <- Map.toList entries]
-    unless (Set.fromList papers == Set.fromList (map paperCitation (recordPapers record))) (fail "Unreviewed paper")
-    unless (all matches (Map.toList entries)) (fail "Concept ID and kind disagree")
+    let reviewed f = [PaperSource (citationLabel c) (url c)
+          | d <- documents record, kind d == Paper, let c = citation d,
+            any (cites f) (entries d)]
+        cites f (_,e) = case docDisposition e of
+          Written (LawRef _ (PresentationLaw g _)) -> f == g
+          _ -> False
+    unless (and [case (src,reviewed f) of
+                   (BasedOn _,[]) -> True
+                   (_,sourcesForForm) -> [src] == sourcesForForm
+                | (Form f,Presentation src _) <- Map.toList items]) (fail "Unreviewed paper")
+    unless (all matches (Map.toList items)) (fail "Concept ID and kind disagree")
     let checked = either (fail . Text.unpack) pure
     sets <- o .: "lawSets" >>= checked . validateLawSets
-    mapM_ (checked . uniqueLaws . laws . documentation) entries
-    let classes = Map.filter isClass entries
+    mapM_ (checked . uniqueLaws . laws . documentation) items
+    let classes = Map.filter isClass items
         isClass Typeclass{} = True
         isClass Presentation{} = False
         covered (Form _) _ = False
@@ -244,13 +253,16 @@ instance FromJSON Catalogue where
                                      Map.keysSet (status src) == Set.fromList (map name ls)
     unless (Map.keysSet classes == Map.keysSet sources &&
             and (Map.mapWithKey covered sources)) (fail "Incomplete class law sources")
-    let extra = Map.fromList $
-          [(conceptName k,laws (documentation e)) | (k@Form{},e) <- Map.toList entries] ++
-          [(Text.pack (show (lawSetId s)),toList (conditions s)) | s <- sets]
-        names = Set.fromList . map name
-        rows k labels ls = [(LawRef k (name l), labels Map.! name l, equation l) | l <- ls]
-    unless (fmap names extra == fmap Map.keysSet credits) (fail "Incomplete supplementary law credits")
+    let extra =
+          [(conceptName (Form f),formOwner f,PresentationLaw f,laws (documentation e))
+          | (Form f,e) <- Map.toList items] ++
+          [(Text.pack (show k),transformationOwner k,TransformationLaw k,toList (conditions s))
+          | s <- sets, let k = lawSetId s]
+        rows c qualify labels ls =
+          [(LawRef c (qualify (name l)), labels Map.! name l, equation l) | l <- ls]
+    unless (Map.fromList [(k,Set.fromList (map name ls)) | (k,_,_,ls) <- extra] == fmap Map.keysSet credits)
+      (fail "Incomplete supplementary law credits")
     checked $ validateReadings record $ concat $
-      [rows (conceptName k) (status src) (laws (documentation (classes Map.! k))) | (k,src) <- Map.toList sources] ++
-      [rows k (credits Map.! k) ls | (k,ls) <- Map.toList extra]
-    Catalogue versions sources sets record credits entries <$> o .: "relationships" <*> o .: "comparisons" <*> o .: "atlas"
+      [rows c ClassLaw (status src) (laws (documentation (classes Map.! k))) | (k@(Class c),src) <- Map.toList sources] ++
+      [rows c qualify (credits Map.! k) ls | (k,c,qualify,ls) <- extra]
+    Catalogue versions sources sets record credits items <$> o .: "relationships" <*> o .: "comparisons" <*> o .: "atlas"

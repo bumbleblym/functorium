@@ -1,4 +1,5 @@
-{-# OPTIONS_GHC -O0 #-}
+-- Share repeated literal subexpressions before generating both object formats.
+{-# OPTIONS_GHC -O0 -ffull-laziness -fcse #-}
 {-# LANGUAGE TypeFamilies, TypeOperators, FlexibleContexts, OverloadedStrings, RankNTypes, TemplateHaskell #-}
 
 -- | The canonical reading. Signature parameters follow the owner declaration.
@@ -2455,6 +2456,9 @@ lawsComonadTraced = Article Unspecified
         method "trace" :@ at "m" Monoid "mempty" :@ "w" =:= method "extract" :@ "w"
   ]
 
+applicativePaper :: Location
+applicativePaper = Publication "https://www.staff.city.ac.uk/~ross/papers/Applicative.pdf#page=10" (Section "7")
+
 formOwner :: PresentationId -> ClassId
 formOwner Semigroupal = Apply
 formOwner Monoidal = Applicative
@@ -2493,20 +2497,20 @@ type Monoidal_RightUnit f = forall a. f a -> f a
 
 lawsMonoidal :: [Spec]
 lawsMonoidal =
-  [ Spec (Cited (Publication Monoidal "Section 7" :| [])) ''Monoidal_Naturality $
+  [ Spec (Cited (applicativePaper :| [])) ''Monoidal_Naturality $
       Law "Naturality" [ForAll ("f" :| ["g", "u", "v"])] $
           method "fmap" :@ (fn QBoth :@ "f" :@ "g") :@ (Ref (Presented "pair") :@ "u" :@ "v") =:=
             Ref (Presented "pair") :@ (method "fmap" :@ "f" :@ "u") :@ (method "fmap" :@ "g" :@ "v")
-  , Spec (Cited (Publication Monoidal "Section 7" :| [])) ''Monoidal_Associativity $
+  , Spec (Cited (applicativePaper :| [])) ''Monoidal_Associativity $
       Law "Associativity" [ForAll ("u" :| ["v", "w"]),
         Define "assoc" (lam (pairPattern "a" (pairPattern "b" "c"))
           (fn QPair :@ (fn QPair :@ "a" :@ "b") :@ "c"))] $
           method "fmap" :@ Ref (LocalName "assoc") :@ (Ref (Presented "pair") :@ "u" :@ (Ref (Presented "pair") :@ "v" :@ "w")) =:=
             Ref (Presented "pair") :@ (Ref (Presented "pair") :@ "u" :@ "v") :@ "w"
-  , Spec (Cited (Publication Monoidal "Section 7" :| [])) ''Monoidal_LeftUnit $
+  , Spec (Cited (applicativePaper :| [])) ''Monoidal_LeftUnit $
       Law "Left unit" [ForAll ("v" :| [])] $
         method "fmap" :@ fn QSnd :@ (Ref (Presented "pair") :@ Ref (Presented "unit") :@ "v") =:= "v"
-  , Spec (Cited (Publication Monoidal "Section 7" :| [])) ''Monoidal_RightUnit $
+  , Spec (Cited (applicativePaper :| [])) ''Monoidal_RightUnit $
       Law "Right unit" [ForAll ("u" :| [])] $
         method "fmap" :@ fn QFst :@ (Ref (Presented "pair") :@ "u" :@ Ref (Presented "unit")) =:= "u"
   ]

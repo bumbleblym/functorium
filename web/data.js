@@ -6,6 +6,16 @@ const { concepts, packages, relationships, comparisons } = catalogue
 const lawSets = new Map(catalogue.lawSets?.map(set => [set.id, set.conditions]))
 // Index the audit once, including readings with no equations and citations
 // from another class. The catalogue stores each passage only at its source.
+export function lawAddress(ref) {
+  if (Array.isArray(ref)) return ref // Legacy snapshot
+  const { lawClass, lawName } = ref
+  return lawName.kind === 'classLaw' ? [lawClass, lawName.contents] : lawName.contents
+}
+
+export function citationTitle({title,authors,year}) {
+  return title + (authors.length ? ' · ' + authors.join(' & ') : '') + (year ? ' (' + year + ')' : '')
+}
+
 function* projectReadings(record) {
   for (const { name: pkg, version, modules } of record.packages) {
     const row = (kind, contents, entries) => ({
@@ -19,14 +29,19 @@ function* projectReadings(record) {
       }
     }
   }
-  for (const { citation: { owner, title, url }, entries } of record.papers) {
+  for (const { citation, entries } of record.documents ?? record.papers) {
     const locations = new Map()
     for (const [at, entry] of entries) {
-      if (!locations.has(at)) locations.set(at, [])
-      locations.get(at).push(entry)
+      const key = JSON.stringify(at)
+      if (!locations.has(key)) locations.set(key, [at, []])
+      locations.get(key)[1].push(entry)
     }
-    for (const [at, claims] of locations)
-      yield { source: { kind: 'citation', contents: [owner, title, url, at] }, entries: claims }
+    for (const [at, claims] of locations.values()) {
+      const {owner,title,url} = citation
+      const source = owner ? { kind: 'citation', contents: [owner, title, url, at] }
+        : { kind: 'document', contents: [citation, at] }
+      yield { source, entries: claims }
+    }
   }
 }
 
@@ -38,7 +53,9 @@ for (const reading of lawReadings) {
   const { source, entries } = reading
   const [pkg,,location] = source.contents
   const owners = new Set()
-  if (source.kind === 'citation') owners.add(pkg)
+  if (source.kind === 'document') {
+    for (const [id,c] of Object.entries(concepts)) if (c.source?.url === pkg.url) owners.add(id)
+  } else if (source.kind === 'citation') owners.add(pkg)
   else if (location.kind === 'methodDoc') owners.add(location.contents[0])
   else if (location.kind === 'classDoc') owners.add(location.contents)
   else for (const [id,c] of Object.entries(concepts))
@@ -47,7 +64,7 @@ for (const reading of lawReadings) {
       sections.set(id, location.contents[1])
     }
   for (const { disposition } of entries)
-    if (disposition.kind === 'written') owners.add(disposition.contents[0])
+    if (disposition.kind === 'written') owners.add(lawAddress(disposition.contents)[0])
   for (const id of owners) {
     if (!readings.has(id)) readings.set(id, [])
     readings.get(id).push(reading)

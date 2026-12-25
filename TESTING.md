@@ -152,9 +152,13 @@ Delete an empty method reading, move a class to a different module,
 change a version, duplicate a citation and remove a reverse citation.
 Create a dangling reference, a self-reference and a cycle through another
 source. Change the passage and its quoted equation together while leaving
-the book alone. Supply a correction with an incorrect rendering, then a
-blank reason. Require each fault to fail. Derive module sections and
-paper locations from the tree and compare the flat projection with it.
+the book alone. Repeat under a hypothesis and under nested definitions.
+Change the hypothesis and one definition separately. Test an erratum with
+a different faulty original, a wrong repair and a blank reason. Check
+that `≡` normalises to `=` and `≣` does not. Require each fault to fail.
+Derive module sections and document locations from the tree and compare
+the flat projection with it. Exercise cycles through different locations
+in a single document and through a class’s methods.
 
 Iterate on equations with `cabal build lib:functorium-laws`. As a negative
 control in a private tree, replace the right side of Functor identity

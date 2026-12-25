@@ -86,8 +86,8 @@ participating cell.
 
 The [law book](src/laws/Functorium/Law/Book.hs) owns the class,
 presentation and transformation equations. The [record](src/laws/readings.json)
-groups quotations by package, module, class and method, and paper claims
-by citation and location. See [LAW.md](LAW.md) for the review contract.
+groups Haddock quotations by package, module, class and method. Other
+documents group claims by citation and location. See [LAW.md](LAW.md) for the review contract.
 The [typed book](src/laws/Functorium/Law/Typed.hs) compiles the law
 witnesses before the record splice checks the printed equations. A change
 to the JSON alone reruns the audit and embeds the new bytes without
@@ -95,8 +95,10 @@ regenerating the unchanged witnesses. The catalogue
 exports it as `lawRecord`. Both Haskell and the inspector project flat
 readings from it. Check each package version and the complete declaration
 inventory against GHC, including methods with no claims. References must
-resolve in the tree and form an acyclic graph. Compare each written law
-to the quoted equation or its explicit, checked correction.
+resolve to whole classes, modules or documents and form an acyclic graph.
+A law reference belongs to a class, with distinct names for its own laws,
+presentations and transformations. Restatements add context around the
+quoted equation. Only an erratum carries a replacement equation.
 
 `lawSources` supplies class summaries, notes and credits. `Documented`
 indicates explicit laws, `Descriptive` an informal account and

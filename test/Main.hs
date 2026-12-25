@@ -567,7 +567,7 @@ checkCatalogue = do
       withoutMethod c = c { clsMethods = filter ((/= "fmap") . fst) (clsMethods c) }
       withoutSections p = p { pkgModules = [m { modDoc = [] } | m <- pkgModules p] }
       here = ClassDoc Functor
-      ref = LawRef "Functor" "Identity"
+      ref = LawRef Functor (ClassLaw "Identity")
       claim q = Claim { docPassage = q, docEquation = Just q, docCorrection = Nothing, docDisposition = Written ref }
       sample es = functorDocs (\c -> c { clsDoc = es }) empty
       one credit = [(ref,credit,"fmap id = id")]
@@ -582,23 +582,60 @@ checkCatalogue = do
        edit (\p -> p { pkgModules = [] }) empty, empty { recordPackages = recordPackages empty ++ recordPackages empty }] &&
     invalid "lawRecord" (toJSON (functorDocs withoutMethod audit)) &&
     invalid "lawRecord" (toJSON (edit withoutSections audit)) &&
-    invalid "lawRecord" (toJSON (audit { recordPapers = [] }))
-  check "cross-references terminate at a recorded address" $
+    invalid "lawRecord" (toJSON (audit { documents = [] }))
+  check "references address entire classes, modules and documents across locations" $
     let link l = (claim "see") { docEquation = Nothing, docDisposition = Refers l "also required" }
-        via = sample [link (MethodDoc Functor "fmap")]
-        back c = c { clsMethods = [(n,[link here | n == "fmap"]) | (n,_) <- clsMethods c] }
-    in validateReadings via [] == Right () &&
-       all rejectsTree [sample [link here], sample [link (MethodDoc Functor "missing")], functorDocs back via]
+        target = ClassTarget Functor
+        cited = Citation "Title" ["Author"] (Just 2025) "https://example.org/"
+        via = sample [link (DocumentTarget cited)]
+        terminal = (link target) { docDisposition = Outside Leastness "Order required" }
+        doc = Document cited Report [(Page 2,terminal),(Section "Proof",link (ClassTarget Applicative))]
+        tree = via { documents = [doc] }
+        revisit = doc { entries = (Equation "2a",link target) : entries doc }
+        referFromMethod c = c { clsMethods = [(n,[link target | n == "fmap"]) | (n,_) <- clsMethods c] }
+        aModule = "Data.Traversable"
+    in validateReadings tree [] == Right () &&
+       validateReadings (sample [link (ModuleTarget aModule)]) [] == Right () &&
+       all rejectsTree [sample [link target], sample [link (ModuleTarget "missing")], via,
+         functorDocs referFromMethod empty, tree { documents = [revisit] },
+         tree { documents = [doc,doc] }, tree { documents = [doc { entries = [(Page 0,terminal)] }] },
+         tree { documents = [doc { citation = cited { year = Nothing } }] }]
+  check "restatements scope the actual quote and must predict the entire rendering" $
+    let scoped how q = (claim q) { docCorrection = Just (Restated "Context" how) }
+        subject how = scoped how "fmap id ≡ id"
+        under = UnderHypothesis "p x = x"
+        locally = WithDefinitions (("p","id") :| [("q","p")])
+        hypothesis = "p x = x ⇒ fmap id = id"
+        scopedText = "let p = id in\nlet q = p in fmap id = id"
+        verify e t = validateReadings (sample [e]) [(ref,Cited (here :| []),t)]
+    in verify (subject under) hypothesis == Right () &&
+       verify (subject locally) scopedText == Right () &&
+       verify (scoped (DefaultOf "fmap id") "id") "fmap id = id" == Right () &&
+       all (isLeft . uncurry verify)
+         [(scoped under "fmap id == fmap id",hypothesis), (subject under,"q x = x ⇒ fmap id = id"),
+          (scoped locally "id == id",scopedText), (subject locally,"let p = id in fmap id = id"),
+          (subject (UnderHypothesis " "), "⇒ fmap id = id"),
+          (subject (WithDefinitions (("p","") :| [])), "let p = in fmap id = id")]
+  check "a spelling change preserves operands and a verbal claim needs its actual words" $
+    let notation q = (claim q) { docCorrection = Just (Notation "Remove grouping" (Ungroup ("fmap id" :| []))) }
+        verbal = (claim "The identity law") { docEquation = Nothing,
+          docCorrection = Just (Formalised "Expand the identity" "identity law") }
+    in readOne [notation "(fmap id) = id"] == Right () &&
+       all (isLeft . readOne . pure)
+         [notation "(fmap id) = fmap id", notation "(fmap x) = id",
+          verbal { docPassage = "Other text" }, verbal { docEquation = Just "identity law" },
+          (claim "fmap id = id") { docDisposition = Written (ref { lawClass = Applicative }) }]
   check "the quoted equation itself must match, or have an explicit checked correction" $
     let good = claim "fmap id == id"
         wrong = claim "fmap id == fmap id"
-        repair why t = wrong { docCorrection = Just (Erratum why t) }
-        sign q = (claim q) { docCorrection = Just EquivalenceSign }
+        repair why t = wrong { docCorrection = Just (Erratum why "fmap id == fmap id" t) }
+        spoof = (repair "Wrong right side" "fmap id = id")
+          { docPassage = "fmap f = id", docEquation = Just "fmap f = id" }
         gap = good { docDisposition = Outside M.Operational "" }
     in all ((== Right ()) . readOne . pure)
-         [good,sign "fmap id ≡ id",claim "fmap  id ≣\n id",repair "Wrong right side" "fmap id = id"] &&
+         [good,claim "fmap id ≡ id",claim "fmap  id ≡\n id",repair "Wrong right side" "fmap id = id"] &&
        all (isLeft . readOne)
-         [[],[wrong],[sign "fmap id ≡ fmap id"],[claim "(fmap id) = id"],[good { docPassage = "Unrelated" }],
+         [[],[wrong],[spoof],[claim "fmap id ≣ id"],[claim "fmap id ≡ fmap id"],[claim "(fmap id) = id"],[good { docPassage = "Unrelated" }],
           [good { docEquation = Nothing }],[repair "" "fmap id = id"],[repair "Wrong" "id = id"],
           [good,gap],[good,good]] &&
        all (\s -> isLeft (validateReadings (sample [good]) (one s)))

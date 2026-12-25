@@ -2,7 +2,7 @@
 {-# LANGUAGE OverloadedStrings, TemplateHaskell #-}
 
 -- | The law book with its checked publication record.
-module Functorium.Laws (classLaws, classSource, formLaws, formOwner, formVocabulary, transformationSets, bookRecord, supplementary) where
+module Functorium.Laws (classLaws, classSource, formLaws, formOwner, formVocabulary, transformationOwner, transformationSets, bookRecord, supplementary) where
 
 import Data.Aeson (eitherDecodeStrict')
 import qualified Data.ByteString as BS
@@ -25,6 +25,9 @@ bookRecord = either error id . eitherDecodeStrict' $
        record <- either fail pure (eitherDecodeStrict' bytes)
        either (fail . Text.unpack) pure (validateReadings record bookClaims)
        lift bytes)
+
+transformationOwner :: LawSetId -> ClassId
+transformationOwner = fst . transformationSpecs
 
 classSource :: ClassId -> LawSource
 classSource c = LawSource origin excerpt limits (lawlessMethods c) (credits specs)

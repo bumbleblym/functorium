@@ -38,8 +38,11 @@ jobs:
             '
           ) &
           shells=$!
-          time nix flake check --no-update-lock-file -L
+          # Build and link the site once. The full flake check also targets
+          # this derivation and can use the warm store alongside the rebuilds.
           time nix build --no-update-lock-file -L
+          time nix flake check --no-update-lock-file -L &
+          flake=$!
           # Both byte comparisons leave result pointing at the checked site.
           if [[ "$RUNNER_ARCH" == ARM64 ]]; then
             # Check both library and Haddock in the warm ARM store.
@@ -62,6 +65,7 @@ jobs:
             wait "$snapshot"
           '
           wait "$site"
+          wait "$flake"
           if [[ "$RUNNER_ARCH" == ARM64 ]]; then wait "$library"; fi
           git diff --exit-code -- flake.lock
       - name: Archive the Linux x64 site once for tests and deployment
