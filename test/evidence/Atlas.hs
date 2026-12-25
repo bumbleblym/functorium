@@ -24,14 +24,14 @@ import Functorium.Shapes (seeds)
 import Functorium.Term
 import qualified Language.Haskell.TH as TH
 
-type Edge = (C.ClassId,Text,Text,Text,Text)
+type Edge = (C.ClassId,Text,Text,Text,Text,Map.Map Text Text)
 type Coordinate = (Text,Text,Text,Text,Text)
 
 readAtlas :: Value -> Parser ([Text],[Edge],[Coordinate],[C.Superclass])
 readAtlas = withObject "atlas" $ \o -> do
   nodes <- o .: "operations" >>= mapM (withObject "node" (.: "id"))
   edges <- o .: "provisions" >>= mapM (withObject "provision" $ \e ->
-    (,,,,) <$> e .: "class" <*> e .: "witness" <*> e .: "basis" <*> e .: "operation" <*> e .: "signature")
+    (,,,,,) <$> e .: "class" <*> e .: "witness" <*> e .: "basis" <*> e .: "operation" <*> e .: "signature" <*> e .: "owner")
   tables <- o .: "slices" >>= mapM (withObject "slice" $ \s -> do
     label <- s .: "id"
     if label `elem` ["fixed","distributive"]
@@ -50,7 +50,13 @@ coordinates owners (Quant Universal bs cs body) =
   , (dir,u,v) <- [("lax",x,y),("oplax",y,x)]
   , slice <- classify u v]
   where
-    readings = body : case body of
+    -- A mapping argument can be specialised to identity. Require the
+    -- same element and both heads in the result before checking the graph.
+    exchanges = [fun (App t [App g [a]]) (App g [App t [a]])
+                | App (Former Fun) [App (Former Fun) [a,App g [b]],
+                      App (Former Fun) [App t [x],App h [App u [y]]]] <- [body],
+                  x == a, y == b, g == h, t == u]
+    readings = body : exchanges ++ case body of
       App (Former Fun) [k,App (Former Fun) [fa,a]] -> [fun fa (fun k a)]
       App (Former Fun) [App (Former (Tensor Product)) [k,fa],a] -> [fun fa (fun k a)]
       _ -> []
@@ -101,10 +107,15 @@ checkAtlas witnesses = do
            | op <- O.binaryOperations, (suffix,f) <- [("",O.operationTerm),("/unit",O.unitTerm)]]]
       route t = Set.findMin (anchors Map.! component t)
       display = renderTerm . snd . splitUniversal
-      declared = [(c,label n,"declared",route t,display t) | ((c,n),t,_) <- methods]
+      parameterNames c = [nameText x | Binder x _ <- D.parameters (D.declaration c)]
+      declared = [(c,label n,"declared",route t,display t,Map.fromList (zip (parameterNames c) (map renderTerm args)))
+                 | ((c,n),t,args) <- methods]
       supplied c t = any (\((d,_),u,_) -> c == d && N.connected graph t u) methods
-      derived = [(c,n,"derived",route t,display t) | Provision c t (WitnessName n) <- witnesses,
-                                                    not (supplied c t)]
+      identity (c,_,_,k,_,_) = (c,k)
+      derived =
+        [(c,n,"derived",route t,display t,Map.singleton param (nameText x))
+        | Provision c t (WitnessName n) <- witnesses, not (supplied c t),
+          [param] <- [parameterNames c], [x] <- [[a | Binder a (Arrow _ Type Type) <- fst (splitUniversal t)]]]
       readings = [((t,m),(s,dir,form)) | (m,t,owners) <- methods,
                   (s,dir,form) <- coordinates owners t, N.connected graph t form]
       candidates = [(s,route t,label n,dir,display form)
@@ -112,11 +123,16 @@ checkAtlas witnesses = do
       place (s,k,_,_,_) = (s,k)
   expect "all components have one anchor" (Set.toList (Set.fromList (Map.elems (N.componentIds graph)))) (Map.keys anchors)
   expect "public keys" (map Set.findMin (Map.elems anchors)) nodes
-  expect "method and witness edges" (declared ++ derived) edges
+  let provided = [e | e@(_,_,"derived",_,_,_) <- edges]
+  expect "declared edges" (declared ++ provided) edges
+  expect "one checked witness per independent provision"
+    (Set.toList (Set.fromList (map identity derived))) (map identity provided)
+  expect "unverified witness edges" [] (provided \\ derived)
   expect "method coordinates before merging rows" readings methodCoordinates
   expect "discovered coordinates" (Set.toList (Set.fromList (map place candidates))) (map place rows)
   expect "invalid coordinates" [] (rows \\ candidates)
-  let direct = [(D.classId d,c,renderTerm (Quant Universal locals [] (App (Var name) args)))
+  let direct = [(D.classId d,c,renderTerm (Quant Universal locals [] (App (Var name) args)),
+                 [nameText n | Binder n _ <- locals],map renderTerm args)
                | d <- D.declarations, D.Super locals c args <- D.parents d,
                  Just name <- [mkName (Text.takeWhileEnd (/= '.') (D.classLabel c))]]
-  expect "direct parents" direct [(C.subclass e,C.superclass e,C.constraint e) | e <- parents]
+  expect "direct parents" direct [(C.subclass e,C.superclass e,C.constraint e,C.binders e,C.arguments e) | e <- parents]

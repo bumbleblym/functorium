@@ -5,6 +5,7 @@ module Derivation (derivations, DerivationCheck (..), checkDerivation) where
 import Data.Functor.Const (Const (..))
 import qualified Data.Functor.Rep as Rep
 import Data.List (delete, intersect)
+import qualified Data.Map.Strict as Map
 import Data.These (These (..))
 import Data.Void (absurd)
 import qualified Functorium as C
@@ -53,30 +54,106 @@ noChosenValues cls witness = do
             ++ [(n,[],e) | ValD (VarP n) (NormalB e) [] <- ds]
   case [(ps,e) | (n,ps,e) <- bodies, nameBase n == nameBase witness] of
     [(ps,e)] | Just args <- traverse argument ps -> do
-      owners <- traverse className (cls : ancestors cls)
-      visit owners args e
+      owner <- className cls
+      parents <- traverse className (ancestors cls)
+      VarI _ ty _ <- reify witness
+      let (_,cs,body) = signature ty
+      case [n | AppT (ConT c) (VarT n) <- cs, c == owner] of
+        [own] -> do
+          (uses,equations) <- visit (owner:parents) [] (rigid body) (foldr (LamE . pure . VarP) e args)
+          pure $ case solve Map.empty equations of
+            Left why -> [why]
+            Right env -> [reason | Left reason <- uses] ++
+              ["method " ++ show m ++ " needs the witness parameter, got " ++ pprint t
+              | Right (m,arg) <- uses, let t = apply env arg, t /= ConT own]
+        _ -> pure ["expected one unary witness parameter"]
     _ -> pure ["expected one quoted definition with variable arguments and no local bindings"]
   where
     argument (VarP n) = Just n
     argument _ = Nothing
-    visit owners args = go
-      where
-        children = fmap concat . traverse go
-        go (AppE f x) = children [f,x]
-        go (LamE ps body) | Just ns <- traverse argument ps = visit owners (ns ++ args) body
-        go (InfixE (Just x) op (Just y)) = children [op,x,y]
-        go (ParensE x) = go x
-        go (TupE [Just x,Just y]) = children [x,y]
-        go (TupE [Nothing,Nothing]) = pure []
-        go (ConE n) | n `elem` ['(,), 'Const, 'Just, 'Nothing, 'This, 'That, 'Left, 'Right] = pure []
-        go (VarE n) | n `elem` args = pure []
-        go (VarE n) = do
-          info <- reify n
-          case info of
-            ClassOpI _ _ owner | owner `elem` owners -> pure []
-            VarI _ (ForallT (_:_) _ _) _ | n `elem` fixed -> pure []
-            _ -> pure ["unapproved reference " ++ show n]
-        go e = pure ["expected structural construction, got " ++ pprint e]
+    rigid t = replace ConT t
+
+-- GHC has already checked the definition. Recover each occurrence's
+-- instantiation in the admitted first-order fragment. Witness variables
+-- are rigid, while each use of a polymorphic name gets fresh variables.
+-- Never assume the desired dictionary when solving for its argument.
+type Use = Either String (Name,Type)
+type Equations = [(Type,Type)]
+
+signature :: Type -> ([Name],Cxt,Type)
+signature (ForallT bs cs t) = (map variable bs ++ ns,cs ++ ds,body)
+  where
+    (ns,ds,body) = signature t
+    variable (PlainTV n _) = n
+    variable (KindedTV n _ _) = n
+signature t = ([],[],t)
+
+replace :: (Name -> Type) -> Type -> Type
+replace f (VarT n) = f n
+replace f (AppT (AppT (AppT MulArrowT _) a) b) = replace f (arrow a b)
+replace f (AppT a b) = AppT (replace f a) (replace f b)
+replace f (SigT t _) = replace f t
+replace f (ParensT t) = replace f t
+replace _ t = t
+
+arrow :: Type -> Type -> Type
+arrow x = AppT (AppT ArrowT x)
+
+type Env = Map.Map Name Type
+
+apply :: Env -> Type -> Type
+apply env = replace (\n -> maybe (VarT n) (apply env) (Map.lookup n env))
+
+solve :: Env -> Equations -> Either String Env
+solve env [] = Right env
+solve env ((x,y):rest) = case (apply env x,apply env y) of
+  (a,b) | a == b -> solve env rest
+  (VarT n,t) | not (occurs n t) -> solve (Map.insert n t env) rest
+  (t,VarT n) | not (occurs n t) -> solve (Map.insert n t env) rest
+  (AppT f a, AppT g b) -> solve env ((f,g):(a,b):rest)
+  (a,b) -> Left ("cannot establish method parameter at " ++ pprint a ++ " and " ++ pprint b)
+  where
+    occurs n (AppT a b) = occurs n a || occurs n b
+    occurs n t = VarT n == t
+
+visit :: [Name] -> [(Name,Type)] -> Type -> Exp -> Q ([Use],Equations)
+visit owners args target = go
+  where
+    fresh = VarT <$> newName "slot"
+    reject why = pure ([Left why],[])
+    use method ty = do
+      let (ns,cs,body) = signature ty
+      xs <- traverse (const fresh) ns
+      let instantiate = replace (\n -> maybe (ConT n) id (lookup n (zip ns xs)))
+          result uses = pure (uses,[(target,instantiate body)])
+      case method of
+        Nothing -> result []
+        Just (m,c) -> case [a | AppT (ConT d) a <- cs, c == d] of
+          [a] -> result [Right (m,instantiate a)]
+          _ -> reject ("expected a unary class method " ++ show m)
+    go (AppE f x) = do
+      a <- fresh
+      (<>) <$> visit owners args (arrow a target) f <*> visit owners args a x
+    go (LamE (VarP n:ps) body) = do
+      a <- fresh
+      b <- fresh
+      (uses,eqs) <- visit owners ((n,a):args) b (if null ps then body else LamE ps body)
+      pure (uses,(target,arrow a b):eqs)
+    go (InfixE (Just x) op (Just y)) = go (AppE (AppE op x) y)
+    go (ParensE x) = go x
+    go (TupE [Just x,Just y]) = go (AppE (AppE (ConE '(,)) x) y)
+    go (TupE [Nothing,Nothing]) = go (ConE '(,))
+    go (ConE n) | n `elem` ['(,), 'Const, 'Just, 'Nothing, 'This, 'That, 'Left, 'Right] = do
+      DataConI _ ty _ <- reify n
+      use Nothing ty
+    go (VarE n) | Just ty <- lookup n args = pure ([],[(target,ty)])
+    go (VarE n) = do
+      info <- reify n
+      case info of
+        ClassOpI _ ty owner | owner `elem` owners -> use (Just (n,owner)) ty
+        VarI _ ty@(ForallT (_:_) _ _) _ | n `elem` fixed -> use Nothing ty
+        _ -> reject ("unapproved reference " ++ show n)
+    go e = reject ("expected structural construction, got " ++ pprint e)
 
 -- Trust these polymorphic combinators by resolved identity. Polymorphism
 -- alone would admit undefined, or a helper that hides an arbitrary choice.

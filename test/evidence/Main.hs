@@ -128,6 +128,13 @@ $(derivations [d|
   hiddenZero :: Control.Monad.Fail.MonadFail f => f Void
   hiddenZero = Control.Monad.Fail.fail (messageFor Nothing)
 
+  emptyMessage :: Control.Monad.Fail.MonadFail f => f Void
+  emptyMessage = Control.Monad.Fail.fail Control.Applicative.empty
+
+  -- Both names belong to the class or an ancestor. fmap uses Maybe.
+  wrongParameter :: Control.Monad.MonadPlus f => f Void
+  wrongParameter = const Control.Monad.mzero (fmap Just Nothing)
+
   unrelatedZero :: Control.Monad.Fail.MonadFail f => f Void
   unrelatedZero = Control.Monad.Fail.fail mempty
   |])

@@ -5,7 +5,7 @@ module Check (checkProvisions) where
 import Atlas (checkAtlas)
 import ConstructorWitnesses (checkConstructors)
 import Control.Monad (forM, forM_, unless, when)
-import Data.List (nub)
+import Data.List (isInfixOf, nub)
 import qualified Data.Map.Strict as Map
 import qualified Data.Set as Set
 import qualified Data.Text as Text
@@ -105,6 +105,12 @@ checkProvisions = do
 -- cannot mask a missing or mistranslated constraint.
 checkQualified :: [(T.Term,Method)] -> Q ()
 checkQualified entries = do
+  forM_ [(C.Traversable,"traverse"),(C.Traversable1,"traverse1"),(C.Crosswalk,"crosswalk"),
+         (C.Distributive,"collectM")] $ \(cls,method) ->
+    case [t | (t,(c,n)) <- entries, c == cls, nameBase n == method] of
+      [T.Quant _ bs [T.Class _ [T.App (T.Var local) []]] _]
+        | T.Binder local (T.Arrow V.Covariant T.Type T.Type) `elem` bs -> pure ()
+      _ -> fail ("missing local mapping action for " ++ method)
   owner <- className C.Foldable
   case [(t,n) | (t,(C.Foldable,n)) <- entries, nameBase n == "foldMap"] of
     [(projected,n)] -> do
@@ -294,9 +300,15 @@ checkControls index resolve expected actual = do
   expect [] provisions unzipF
   expect [] [alias,sumAltF] alias
   expect [Minimality] [alias,unzipF] alias
-  forM_ ["chosenZero","namedZero","hiddenZero","unrelatedZero"] $ \w -> do
+  forM_ ["chosenZero","namedZero","hiddenZero","unrelatedZero","emptyMessage"] $ \w -> do
     let p = candidate C.MonadFail zero w
     expect [NoChosenValues] [p] p
+  let wrong = candidate C.MonadPlus zero "wrongParameter"
+  Derived foreignUse <- resolve wrong
+  violations <- checkDerivation [wrong] wrong foreignUse
+  case violations of
+    [(NoChosenValues,reason)] | "needs the witness parameter" `isInfixOf` reason -> pure ()
+    _ -> fail ("expected a method at Maybe to be rejected: " ++ show violations)
   expect [NoChosenValues] [unquoted] unquoted
 
   -- Rep f ~ Bool is extra evidence. Check the quoted body independently

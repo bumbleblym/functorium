@@ -1,9 +1,10 @@
 {-# LANGUAGE OverloadedStrings #-}
 
-module Functorium.ClassEntry (classEntry, superclassEdges, Note (..), attachDescriptions) where
+module Functorium.ClassEntry (classEntry, classWithAliases, resolveLaws, resolveIdentifier, superclassEdges, Note (..), attachDescriptions) where
 
-import Data.Char (isAlpha)
+import Data.Char (isAlpha, isAlphaNum)
 import Data.List (nub,sortOn)
+import Data.Maybe (catMaybes)
 import qualified Data.Map.Strict as Map
 import Data.Text (Text)
 import qualified Data.Text as Text
@@ -24,7 +25,8 @@ renderSuper (Super bs cls args) = prefix <> Text.unwords (short cls : map argume
 
 superclassEdges :: [C.Superclass]
 superclassEdges =
-  [C.Superclass cls (classId d) (renderSuper s) | d <- declarations, s@(Super _ cls _) <- parents d]
+  [C.Superclass cls (classId d) (renderSuper s) [nameText n | Binder n _ <- bs] (map renderTerm args)
+  | d <- declarations, s@(Super bs cls args) <- parents d]
 
 -- Keys are the ordered, alpha-normalised arguments of an instance head.
 -- Notes on specialisations share their general instance and its context.
@@ -45,6 +47,7 @@ renderInstance :: InstanceDecl -> Text
 renderInstance i = renderContext (map requirement (instanceContext i)) <>
   renderConstraint (Class (className (instanceClass i)) (instanceArguments i))
   where
+    requirement (Assumes t) = renderTerm t
     requirement (Requires [] [] goal) = renderConstraint goal
     requirement (Requires bs cs goal) =
       let prefix = if null bs then "" else "forall " <> Text.unwords [nameText n | Binder n _ <- bs] <> ". "
@@ -68,11 +71,68 @@ attachDescriptions d notes = do
       _ -> Left ("ambiguous instance for " <> key)
       where key = Text.unwords (classLabel (classId d) : args)
 
+-- A law can also cite another interface (e.g. divide in Divise).
+-- Use a unique external declaration only after searching the hierarchy.
+-- Shared paths to the same declaration do not introduce ambiguity.
+resolveIdentifier :: C.ClassId -> [C.ClassId] -> Text -> Either Text (Maybe C.LawIdentifier)
+resolveIdentifier cls ancestors n
+  | n `elem` ["id",".","<$>"] = Right (Just (C.Builtin n))
+  | cls `elem` owners = method cls
+  | otherwise = case filter (`elem` ancestors) owners of
+      [] -> unique owners
+      inherited -> unique inherited
+  where
+    method c = Right (Just (C.MethodRef c n))
+    owners = Map.findWithDefault [] n methodNames
+    unique [] = Right Nothing
+    unique [c] = method c
+    unique cs = Left ("Ambiguous " <> n <> " in " <> classLabel cls <> " among " <>
+                      Text.intercalate ", " (map classLabel cs))
+
+methodNames :: Map.Map Text [C.ClassId]
+methodNames = Map.fromListWith (++)
+  [(methodLabel m,[classId d]) | d <- declarations, m <- methods d]
+
+-- Tokenise whole symbols so <.> never contributes a composition.
+resolveLaws :: C.ClassId -> [Text] -> [(Text,Text)] -> [C.Law] -> [C.Law]
+resolveLaws cls presented aliases = map resolve
+  where
+    ancestors c = [a | Super _ p _ <- parents (declaration c), a <- p : ancestors p]
+    scope = nub (ancestors cls)
+    resolve law = law { C.identifiers = either (error . Text.unpack) catMaybes $
+                         traverse (reference law) (tokens (C.equation law)) }
+    reference law n = case [c | C.MethodRef c m <- C.identifiers law, m == n] of
+      [] | Just m <- lookup n aliases -> do
+             ref <- resolveIdentifier cls scope m
+             case ref of
+               Just (C.MethodRef c _) | c `elem` (cls:scope) -> Right (Just (C.MethodAlias n c m))
+               _ -> Left ("Invalid local spelling " <> n)
+         | n `elem` presented, not (any (`elem` (cls:scope)) (Map.findWithDefault [] n methodNames)) ->
+             Right (Just (C.PresentationRef cls n))
+         | otherwise -> resolveIdentifier cls scope n
+      [c] | c `elem` Map.findWithDefault [] n methodNames -> Right (Just (C.MethodRef c n))
+      _ -> Left ("Invalid explicit law reference " <> n)
+    tokens t = case Text.uncons t of
+      Nothing -> []
+      Just (x,xs) | word x -> takeToken word
+                  | symbol x -> takeToken symbol
+                  | otherwise -> tokens xs
+      where takeToken p = let (name,rest) = Text.span p t in name : tokens rest
+    word c = isAlphaNum c || c == '_' || c == '\''
+    symbol c = c `elem` ("!#$%&*+./<=>?@\\^|~:-" :: String)
+
 -- Examples select introductory methods and can include default bodies.
 -- The class header and every edge come from the same ordered context.
 classEntry :: C.ClassId -> [Note] -> C.Documentation -> (C.ConceptId,C.Concept)
-classEntry key notes doc = (C.Class key,C.Typeclass (classPackage d) (classModule d)
-                       doc { C.definition = header <> body, C.instances = rows })
+classEntry = classWithAliases []
+
+-- Local notation such as both = divide diagonal refers to a method
+-- of this class or one of its ancestors. Keep the spelling in the law.
+classWithAliases :: [(Text,Text)] -> C.ClassId -> [Note] -> C.Documentation -> (C.ConceptId,C.Concept)
+classWithAliases aliases key notes doc =
+  (C.Class key,C.Typeclass (classPackage d) (classModule d)
+    doc { C.definition = header <> body, C.instances = rows
+        , C.laws = resolveLaws key [] aliases (C.laws doc) })
   where
     d = declaration key
     rows = either (error . Text.unpack) id (attachDescriptions d notes)

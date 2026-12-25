@@ -9,7 +9,7 @@ import qualified Data.Map.Strict as Map
 import qualified Data.Set as Set
 import qualified Functorium as C
 import Functorium.Constructors (known, origin, directionalWitnesses)
-import Functorium.ClassEntry (Note (..), attachDescriptions)
+import Functorium.ClassEntry (Note (..), attachDescriptions, resolveIdentifier)
 import qualified Functorium.Declarations as D
 import Functorium.Universe (universe)
 import Functorium.Evidence (indexSignatures)
@@ -120,6 +120,13 @@ checkConstraints = do
   check "a reduction under a guard retains its assumptions" $
     N.matches (qualified "a" [cls "a"] (allOf "b" (fun (fun a b) b)))
               (qualified "a" [cls "a"] a) == Right True
+  let under body = qualified "a" [cls "a"] body
+      mapped = fun (fun a b) b
+      vacant = Quant Universal [Binder (name 'f') (Arrow Covariant Type Type)] [cls "a"] a
+  check "only mentioned binders guard a qualified group" $
+    all (\xs -> N.matches (qualified xs [cls "a"] mapped) (under a) == Right True) ["ab","ba"] &&
+    N.factorise vacant == N.factorise (qualified "" [cls "a"] a) &&
+    distinct (qualified "ab" [Equal a b] mapped) (under a)
   let mentions x = Quant Existential (binders "b") [cls [x,'b']] b
       constrained = allOf "a" (fun (fun (v 'z') a) (mentions 'a'))
   check "Yoneda cannot replace a variable in a predicate" $
@@ -196,7 +203,7 @@ checkDeclarations = do
   check "quantified superclass retains its application" $
     D.parents (D.declaration C.Bifunctor) == [parent] &&
     C.superclasses C.catalogue C.Bifunctor == [C.Functor] &&
-    C.Superclass C.Functor C.Bifunctor "forall a. Functor (p a)" `elem` C.atlasSuperclasses (C.atlas C.catalogue)
+    C.Superclass C.Functor C.Bifunctor "forall a. Functor (p a)" ["a"] ["p a"] `elem` C.atlasSuperclasses (C.atlas C.catalogue)
   check "the graph projects every declared parent, including classes with none" $
     and [C.superclasses C.catalogue (D.classId d) == [parentId | D.Super _ parentId _ <- D.parents d] | d <- ds]
   check "class arguments check their full kinds, arity and scope" $
@@ -282,6 +289,11 @@ checkInstances = do
   check "instances from exposed modules outside the class selection" $
     mentions "ListF" C.Functor && mentions "ListF" C.Alt &&
     mentions "Data.Profunctor.Yoneda.Yoneda" C.Functor
+  check "dependency closure includes free and variable prerequisites in constraints" $
+    mentions "Control.Applicative.Free.Fast.Ap" C.Applicative &&
+    or [x == y | i <- rows C.Monoid, headIs "Dict" i,
+                 [D.Assumes (App (Var x) [])] <- [D.instanceContext i],
+                 [App _ [App (Var y) []]] <- [D.instanceArguments i]]
   check "a quantified prerequisite retains its local variable" $
     case filter (headIs "PostT") (rows C.Invariant) of
       [i] -> or [cls == D.className C.Contravariant && x == y
@@ -348,6 +360,13 @@ checkShapes = do
 
 checkSignatures :: IO ()
 checkSignatures = do
+  check "law identifiers respect scope, ambiguity and builtins" $
+    let index = resolveIdentifier C.Functor
+        resolves c ps n = resolveIdentifier c ps n == Right (Just (C.MethodRef c n))
+    in resolves C.Representable [C.Indexable] "index" &&
+       index [C.Indexable,C.Indexable] "index" == Right (Just (C.MethodRef C.Indexable "index")) &&
+       either (const True) (const False) (index [C.Indexable,C.Representable] "index") &&
+       all (\n -> resolveIdentifier C.Category [] n == Right (Just (C.Builtin n))) ["id",".","<$>"]
   timed "reified declarations" checkDeclarations
   timed "instances and annotations" checkInstances
   timed "constructor evidence" checkConstructors

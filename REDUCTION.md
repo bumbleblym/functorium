@@ -69,8 +69,11 @@ kind `Type` stays fixed as a constant identified by class and parameter.
 The [five sources on qualified signatures](REFERENCES.md#qualified-signatures)
 explain the distinction between a predicate, its evidence and its discharge.
 
-The innermost `AQuant` of a group carries its context at the same depth
-as the body. A context without written binders uses an anonymous slot.
+Exchange a group’s binders so the ones mentioned by its context come
+first. The last of those `AQuant` slots carries the whole context.
+Bind the remaining variables inside it. When no local binder occurs
+in the context, use an anonymous slot of kind `Type`, even if the
+discarded variable had a higher kind.
 At depth `n`, every class argument and equality operand is a `Normal n`.
 Its local variables use `Fin n`, just as in the body. In `Functor (p a)`
 under binders `p` and `a`, the applied head is `FS FZ` and the argument is
@@ -80,6 +83,13 @@ with each candidate binder alignment, retaining multiplicity and argument
 order. Preserve nominal syntax throughout each predicate. Exchanging
 product factors in the body cannot turn `C (a,b)` into `C (b,a)` or
 `(a,b) ~ c` into `(b,a) ~ c`.
+
+For example, in `forall t g a b. Applicative g => (a -> g b) -> t a -> g (t b)`
+only `g` occurs in the predicate. The body can contract `a`, leaving
+`t (g b) -> g (t b)` under the same assumption. This joins traverse
+and sequenceA. The Monad constraint on mapM and sequence keeps their
+component distinct. The same argument applies to traverse1 and sequence1,
+crosswalk and sequenceL, and both collect and distribute pairs.
 
 Treat residual predicates as assumptions. Search can reduce the body
 under them. It cannot split or eliminate the guarded binder, pass
@@ -631,6 +641,12 @@ supply [independent coverage tests](TESTING.md#test-a-reduction).
 Search has no general Wilkie–Gurevič exchange (Lemma 2.5), comparison
 of negations (Proposition 2.7) or emptiness decision (Corollary 2.8).
 Individual instances can follow from the structural laws.
+
+Exposure only recognises an input factor with empty domain whose head
+is a local unary constructor binder with the required directional action.
+Named constructors, partially applied heads and heads with several
+arguments fall outside this rule, even if mapping evidence exists.
+An exposed map cannot be recursive.
 
 Folding requires an explicit layer. Search cannot discover a route
 that first needs fresh unfolded syntax absent from all reachable forms.

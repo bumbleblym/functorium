@@ -71,8 +71,13 @@ for (const r of relationships) {
 // one presentation, while provisions point to the whole operation.
 export const slices = new Map(atlas.slices.map(s => [s.id, s]))
 export const operations = new Map(atlas.operations.map(o => [o.id, { ...o, edges: [], slices: [] }]))
+// A previously separate component may now share a different public key.
+// Keep every qualified method anchor routable after such a merge.
+const methodAnchors = new Map()
+export const operationId = key => operations.get(key)?.id ?? methodAnchors.get(key)
 const operationsByClass = new Map(Object.keys(entries).map(id => [id, new Set()]))
 for (const edge of atlas.provisions) {
+  if (edge.basis === 'declared') methodAnchors.set('method/' + edge.class + '.' + edge.witness, edge.operation)
   operations.get(edge.operation).edges.push(edge)
   operationsByClass.get(edge.class).add(edge.operation)
 }

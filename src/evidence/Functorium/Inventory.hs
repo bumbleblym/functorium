@@ -35,6 +35,7 @@ data MethodDecl = MethodDecl TH.Name Term deriving (Data,Eq,Show)
 -- A prerequisite may itself be universally quantified. Its binders
 -- scope over the local premises and the conclusion only.
 data Requirement = Requires [Binder] [Constraint Term] (Constraint Term)
+                 | Assumes Term  -- A variable of kind Constraint, e.g. a => Dict a.
   deriving (Data,Eq,Ord,Show)
 
 -- Variables in an instance head bind the same occurrences in its context.

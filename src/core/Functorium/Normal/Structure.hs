@@ -13,7 +13,7 @@ module Functorium.Normal.Structure
   ) where
 
 import Data.Functor.Identity (Identity (..))
-import Data.List (sort)
+import Data.List (partition, sort)
 import Functorium.Normal.Scope
 import Functorium.Term
 
@@ -74,11 +74,14 @@ bind q k t = case strengthenAt FZ t of
   Just smaller -> smaller
   Nothing -> canonical q (Push k Here) [] t
 
--- A context guards the body of its whole group. Exchange renames
--- predicates with the body. Never move a binder across a predicate.
+-- An anonymous slot represents a context which mentions no local
+-- binder. Its kind must not depend on a discarded constructor.
 qualifiedBody :: Quantifier -> Kind -> [Constraint (Normal ('S n))] -> Normal ('S n) -> Normal n
 qualifiedBody q k [] t = quantify q k t
-qualifiedBody q k cs t = atom (AQuant q k (sort cs) t)
+qualifiedBody q k cs t = atom (AQuant q slot (sort cs) t)
+  where
+    slot | all (all (independentOf (== FZ))) cs, independentOf (== FZ) t = Type
+         | otherwise = k
 
 canonical :: Quantifier -> Binders n m -> [Constraint (Normal m)] -> Normal m -> Normal n
 canonical q ks [] (Normal [Power (Normal []) (AQuant q' k cs body)])
@@ -286,6 +289,20 @@ normaliseIn = build False
 -- even for built-ins that have structural laws elsewhere in a signature.
 build :: Bool -> (Name -> Maybe (Fin n)) -> Term -> Normal n
 build raw env (Quant _ [] [] body) = build raw env body
+-- Restore the group after splitUniversal. Only the variables of the
+-- residual context guard the body. Exchange the other binders underneath
+-- it, where a contraction can still use them. Nominal syntax stays intact.
+build False env (Quant q bs [] (Quant r [] cs body))
+  | q == r = build False env (Quant q bs cs body)
+build False env (Quant q bs cs body)
+  | not (null cs), not (null inner) =
+      build False env (Quant q guarded cs (Quant q inner [] body))
+  where
+    (guarded,inner) = partition (\(Binder n _) -> any (any (mentions n)) cs) bs
+    mentions n (App h xs) = h == Var n || any (mentions n) xs
+    mentions n (Fix _ x t) = x /= n && mentions n t
+    mentions n (Quant _ xs ps t) =
+      all (\(Binder x _) -> x /= n) xs && (any (any (mentions n)) ps || mentions n t)
 build raw env (Quant q bs cs body) = case bs of
   [] -> close Type (fmap FS . env)
   [Binder n k] -> close k (introduce n env)

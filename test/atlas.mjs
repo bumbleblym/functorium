@@ -4,7 +4,7 @@ import { atlas, declarations, entries, operations, operationsOf, providersOf, sl
 import { byId, charts, initialPoint, vertices } from '../dist/space.js'
 import { readRoute, writeRoute } from '../dist/model.js'
 import { binaryProvider, renderStudy } from '../dist/study.js'
-import { tableView, provisionGraph } from '../dist/atlas.js'
+import { tableView, provisionGraph, comparisonStatus } from '../dist/atlas.js'
 import downloads from '../dist/operations.json' with { type: 'json' }
 import comparisons from '../dist/comparisons.json' with { type: 'json' }
 
@@ -19,7 +19,15 @@ for (const e of atlas.provisions) {
   assert.equal(entries[e.class].kind, 'class')
   assert(['declared','derived'].includes(e.basis) && e.signature && e.witness)
   assert(operations.has(e.operation))
+  if (e.basis === 'declared') {
+    const alias = 'method/' + e.class + '.' + e.witness
+    assert.equal(readRoute('#op='+encodeURIComponent(alias)).operation, e.operation, alias)
+  }
 }
+assert.match(atlas.derivedCoverage,/curated lower bound/i)
+const quantified = declarations.find(e => e.subclass === 'Bifunctor' && e.superclass === 'Functor')
+assert.deepEqual(quantified.binders, ['a'])
+assert.deepEqual(quantified.arguments, ['p a'])
 const byOperation = Map.groupBy(atlas.provisions, edge => edge.operation)
 const byClass = Map.groupBy(atlas.provisions, edge => edge.class)
 for (const [id, op] of operations) {
@@ -27,7 +35,14 @@ for (const [id, op] of operations) {
   const edges = byOperation.get(id) ?? []
   assert.deepEqual(op.edges, edges, id)
   const declared = new Set(edges.filter(e => e.basis === 'declared').map(e => e.class))
-  for (const e of edges) if (e.basis === 'derived') assert(!declared.has(e.class), e.witness)
+  const derived = new Set()
+  for (const e of edges) {
+    assert(Object.keys(e.owner).length > 0)
+    if (e.basis === 'derived') {
+      assert(!declared.has(e.class) && !derived.has(e.class), e.witness)
+      derived.add(e.class)
+    }
+  }
   const providers = providersOf(id)
   assert.equal(new Set(providers).size, providers.length, id)
   assert.deepEqual(new Set(providers), new Set(edges.map(e => e.class)), id)
@@ -38,8 +53,18 @@ for (const [id, entry] of Object.entries(entries)) {
   assert.deepEqual(operationsOf(id), new Set(expected), id)
 }
 
-const { pairs, interactions, roundTripCases } = atlas
-assert.deepEqual(comparisons, { pairs, interactions, roundTripCases })
+const { pairs, interactions, statuses, missingComparison, disagreements, roundTripCases } = atlas
+assert.deepEqual(comparisons, { pairs, interactions, statuses, missingComparison, disagreements, roundTripCases })
+assert.deepEqual(Object.keys(statuses).sort(), ['Counterexample','Extensional','Open','Required','Sampled'])
+for (const i of interactions) {
+  assert(i.instances.length)
+  for (const id of i.members) {
+    const { operation, unit } = byId.get(id)
+    assert.deepEqual(i.keys[id], { operation, unit })
+  }
+  for (const evidence of [...i.laws, ...[i.binary,i.unit].flatMap(t => t ? [t.section,t.retraction] : [])])
+    assert(statuses[evidence.status])
+}
 assert.equal(vertices.length, downloads.length)
 // Several cells share a component. Pin its public name independently
 // of the local spelling and the method which owns its route.
@@ -72,7 +97,10 @@ for (const [i, cell] of vertices.entries()) {
   assert.equal(binaryProvider(cell) === 'open question', !cell.providers.length, cell.id)
   const html = renderStudy(cell)
   studies.set(cell.id, html)
-  assert.equal(html.includes('class="unitStatus">open question'), !cell.unitProviders.length)
+  const free = cell.unitSignature.startsWith('Void -> ') || cell.unitSignature.endsWith(' -> ()')
+  assert.equal(cell.unitFree, free)
+  assert.equal(html.includes('class="unitStatus">free'), free)
+  assert.equal(html.includes('class="unitStatus">open question'), !free && !cell.unitProviders.length)
 }
 for (const link of structuralLinks) {
   if (link.basis === 'extension' && entries[link.from].kind === 'class') {
@@ -92,11 +120,42 @@ assert(!operationsOf('Apply').has(choice))
 assert.equal(method('Zip','zip'), pairing)
 assert.equal(method('MonadZip','mzip'), pairing)
 assert(operations.get(pairing).slices.includes('closed'))
-for (const [id, left, right, evidence] of atlas.disagreements) {
-  assert(providersOf(id).includes(left) && providersOf(id).includes(right))
-  assert(provisionGraph(left,id).includes(evidence.claim))
+for (const { operation, instance, left, right, evidence } of disagreements) {
+  for (const m of [left,right]) {
+    assert.equal(method(m.class,m.name), operation)
+    assert(entries[m.class].instances.some(([t]) => t === m.class+' '+instance))
+  }
+  assert(provisionGraph(left.class,operation).includes(evidence.claim))
 }
-assert(atlas.disagreements.some(([id,a,b]) => id === pairing && a === 'MonadZip' && b === 'Apply'))
+const mzip = { class:'MonadZip', name:'mzip' }, lift = { class:'Apply', name:'liftF2' }
+for (const [a,b] of [[mzip,lift],[lift,mzip]]) {
+  assert.equal(comparisonStatus(pairing,'[]',a,b), 'Counterexample')
+  assert.equal(comparisonStatus(pairing,'Maybe',a,b), 'Open')
+  assert.equal(comparisonStatus(choice,'[]',a,b), 'Open')
+  assert.equal(comparisonStatus(pairing,'[]',a,{ class:'Zip', name:'zip' }), 'Open')
+}
+const owner = (c,w) => byClass.get(c).find(e => e.witness === w).owner
+assert.deepEqual(owner('RepeatWithIndex','irepeat'), { i:'RepeatWithIndex.i', f:'b' })
+assert.deepEqual(owner('Adjunction','leftAdjunct'), { f:'a', u:'b' })
+assert.deepEqual(owner('Traversable','traverse'), { t:'a' })
+assert.deepEqual(owner('Representable',"zip'Representable"), { f:'f' })
+const refs = c => catalogue.concepts[c].laws.flatMap(law => law.identifiers)
+for (const [c,d,n] of [['Representable','Representable','index'],['Contra.Representable','Contra.Representable','index'],
+                       ['Lookup','Indexable','index'],['Monad','Applicative','pure'],['Key.Zip','Key.Zip','zip'],['Join','Bind','join']])
+  assert(refs(c).some(m => m.kind === 'method' && m.class === d && m.name === n), c+'.'+n)
+for (const [cls,alias,owner,name] of [
+  ['Divise','both','Divise','divise'], ['Divisible','both','Divisible','divide'],
+  ['Conclude','route','Decide','decide'], ['Decidable','route','Decidable','choose'],
+]) assert(refs(cls).some(r => r.alias === alias && r.class === owner && r.name === name))
+assert(refs('Monoidal').some(r => r.kind === 'presentation' && r.class === 'Applicative' && r.name === 'unit'))
+for (const id of Object.keys(entries)) for (const ref of refs(id)) {
+  if (['id','.','<$>'].includes(ref.name)) assert.equal(ref.kind,'builtin')
+  else if (ref.kind === 'presentation') {
+    assert.equal(entries[id].kind,'presentation')
+    assert(catalogue.concepts[id].operations.includes(ref.name))
+    assert(catalogue.relationships.some(e => e.presentationId === id && e.classId === ref.class))
+  } else method(ref.class,ref.name)
+}
 assert.match(tableView(slices.get('closed'),null,pairing), /disagree on lists/)
 const html = studies.get(initialPoint.id)
 for (const text of ['Zip.zip','MonadZip.mzip','Disagreement','[(1,3),(2,4)]','Reader r'])
@@ -132,11 +191,15 @@ for (const [cls, name] of [
   ['Crosswalk','sequenceL'], ['Traversable1','sequence1'], ['Traversable','sequenceA'], ['Traversable','sequence'],
 ]) includesMethod('distributive',cls,name,'lax')
 for (const name of ['distribute','distributeM']) includesMethod('distributive','Distributive',name,'oplax')
-// The exchange has no additional mapping argument.
-for (const [cls, name] of [
-  ['Traversable','traverse'], ['Traversable','mapM'], ['TraversableWithIndex','itraverse'],
-  ['Crosswalk','crosswalk'], ['Distributive','collect'],
-]) includesMethod('distributive',cls,name,undefined)
+// The mapping argument contracts. An extra index still changes the shape.
+for (const [cls, mapping, exchange] of [
+  ['Traversable','traverse','sequenceA'], ['Traversable','mapM','sequence'],
+  ['Traversable1','traverse1','sequence1'], ['Crosswalk','crosswalk','sequenceL'],
+  ['Distributive','collect','distribute'], ['Distributive','collectM','distributeM'],
+]) assert.equal(method(cls,mapping), method(cls,exchange), cls + '.' + mapping)
+assert.notEqual(method('Traversable','traverse'), method('Traversable','mapM'))
+for (const [cls, name] of [['TraversableWithIndex','itraverse'], ['TraversableWithKey','traverseWithKey']])
+  includesMethod('distributive',cls,name,undefined)
 
 const inverse = new Set(['index','tabulate'].map(name => method('Representable',name)))
 // The remaining tables have explicit closed coordinates.

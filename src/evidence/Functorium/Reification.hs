@@ -12,6 +12,7 @@ import qualified Functorium.Declarations as D
 import qualified Functorium.Identifiers as C
 import Functorium.Reify (binder, named, predicate, readType, split, term, variable)
 import qualified Functorium.Term as T
+import qualified Functorium.Variance as V
 import Language.Haskell.TH
 
 type Method = (C.ClassId, Name)
@@ -59,6 +60,16 @@ qualifiedSignature cls owner ty = do
     [args] -> do
       let params = [(n,p) | (VarT n,p) <- zip args (D.parameters decl)]
       unless (length params == length (D.parameters decl)) (fail ("invalid owner " ++ pprint ty))
+      -- Each bare constructor can be licensed by several dictionaries.
+      -- Never transfer a direction through an application such as C (g a).
+      let directional n (T.Arrow _ T.Type T.Type) = T.Arrow actions T.Type T.Type
+            where
+              actions = foldr (V./\) V.Invariant
+                [ v | constraint <- cs, (ConT c,xs) <- [unwind constraint]
+                , Just identity <- [lookup c classes], let d = D.declaration identity
+                , (VarT x,p) <- zip xs (D.parameters d), x == n
+                , T.Arrow v T.Type T.Type <- [D.parameterKind d p] ]
+          directional _ k = k
       bindings <- forM (zip bs ['a'..]) $ \(tv,letter) -> do
         let n = variable tv
             x = T.singletonName letter
@@ -68,7 +79,7 @@ qualifiedSignature cls owner ty = do
           Just (T.Binder param T.Type) ->
             let key = D.classLabel cls <> Text.pack "." <> T.nameText param
             in pure ((n,T.Con (T.Constructor key T.Type [])),[])
-          p -> pure ((n,T.Var x),[T.Binder x (maybe k (D.parameterKind decl) p)])
+          _ -> pure ((n,T.Var x),[T.Binder x (directional n k)])
       let names = map fst bindings
       ownerArgs <- either fail pure $ traverse (term byGHC False names) args
       let declared = T.Class (named (Text.unpack (D.classLabel cls))) ownerArgs

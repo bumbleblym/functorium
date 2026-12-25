@@ -161,7 +161,8 @@ export function renderStudy(op, system = 'operational') {
       'unitType',
       'copyUnit',
       op.unitName + ' :: ' + op.unitSignature,
-      (op.unitProviders.length ? '' : '<p class="unitStatus">open question</p>') +
+      (op.unitFree ? '<p class="unitStatus">free</p>' :
+        op.unitProviders.length ? '' : '<p class="unitStatus">open question</p>') +
         paragraph(s.unitNote) +
         classes(op.unitProviders) +
         restatements(op.unit) + disagreements(op.unit) +

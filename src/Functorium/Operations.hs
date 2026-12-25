@@ -160,6 +160,9 @@ operationFields op =
   , "signature" .= signature op
   , "unitName" .= unitName op
   , "unitSignature" .= renderSignature (unitTerm op)
+  , "unitFree" .= case snd (splitUniversal (unitTerm op)) of
+      App (Former Fun) [x,y] -> x == unit Sum || y == unit Product
+      _ -> False
   ]
 
 instance ToJSON Operation where

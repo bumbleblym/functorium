@@ -13,11 +13,21 @@ export function restatements(id) {
   const rows = methods.map(e =>
     `<li><code>${esc(e.class)}.${esc(e.witness)} <span>∷ ${esc(e.signature)}</span></code></li>`)
   return `<h4>${methods.length === 1 ? 'Declaration' : 'Restatements'}</h4>
-    <ul class="methodList">${rows.join('')}</ul>`
+    <ul class="methodList">${rows.join('')}</ul>${rows.length > 1
+      ? '<p>A common signature alone cannot establish agreement.</p>' : ''}`
+}
+
+// Evidence is specific to the instance and both method identities.
+// A missing entry leaves the comparison open in either order.
+export function comparisonStatus(operation, instance, left, right) {
+  const same = (a,b) => a.class === b.class && a.name === b.name
+  const row = atlas.disagreements.find(d => d.operation === operation && d.instance === instance &&
+    ((same(d.left,left) && same(d.right,right)) || (same(d.left,right) && same(d.right,left))))
+  return row?.evidence.status ?? atlas.missingComparison
 }
 
 export function disagreements(operation) {
-  return atlas.disagreements.filter(([id]) => id === operation).map(([, , , evidence]) =>
+  return atlas.disagreements.filter(d => d.operation === operation).map(({ evidence }) =>
     `<h4>Disagreement</h4><p>${esc(evidence.claim)}.</p><p>${esc(evidence.reason)}</p>`).join('')
 }
 
@@ -25,7 +35,8 @@ export function neighbourhood(op, system) {
   const chart = charts[system]
   const other = byId.get(op.converse)
   const proven = t => t && [t.section,t.retraction].every(e => e.status === 'Extensional')
-  const strong = atlas.interactions.filter(i => i.members.includes(op.id) && i.members.includes(other.id) &&
+  const includes = (i,c) => i.keys[c.id]?.operation === c.operation && i.keys[c.id].unit === c.unit
+  const strong = atlas.interactions.filter(i => includes(i,op) && includes(i,other) &&
     proven(i.binary) && proven(i.unit))
   const flips = chart.axes.map((axis,i) =>
     `<div>${esc(axis.label)}${cellLink(chart.flip(op,i).id)}</div>`)

@@ -19,7 +19,7 @@ import qualified Functorium.Interactions as I
 import qualified Functorium.Model as M
 import Functorium.Operations hiding (direction)
 import qualified Functorium.Shapes as S
-import Functorium.Term (Binder (..), Kind (..), Term (..), Head (..), Former (Fun), renderTerm, splitUniversal)
+import Functorium.Term (Binder (..), Kind (..), Term (..), Head (..), Former (Fun), nameText, renderTerm, splitUniversal)
 import Functorium.Universe (universe)
 import qualified Functorium.Variance as V
 
@@ -52,13 +52,19 @@ display = renderTerm . snd . splitUniversal
 -- A derived witness is scoped to the exact construction that was checked.
 provisionEdges :: [Value]
 provisionEdges =
-  [edge c "declared" m t | (c,m,t) <- methods] ++
-  [edge c "derived" m t | Provision c t (WitnessName m) <- derivedProvisions]
+  [edge c "declared" (D.methodLabel (D.MethodDecl m t)) t (map renderTerm args)
+  | ((t,(c,m)),args) <- methodOwners] ++
+  [edge c "derived" m t [nameText x | Binder x (Arrow _ Type Type) <- fst (splitUniversal t)]
+  | Provision c t (WitnessName m) <- derivedProvisions]
   where
-    edge :: M.ClassId -> Text -> Text -> Term -> Value
-    edge c basis name t = object
-      ["class" .= c, "operation" .= key t, "basis" .= basis,
-       "witness" .= name, "signature" .= display t]
+    edge :: M.ClassId -> Text -> Text -> Term -> [Text] -> Value
+    edge c basis name t args
+      | length parameters /= length args = error ("wrong owner arity for " ++ Text.unpack name)
+      | otherwise = object
+          ["class" .= c, "operation" .= key t, "basis" .= basis,
+           "witness" .= name, "signature" .= display t,
+           "owner" .= Map.fromList (zip parameters args)]
+      where parameters = [nameText n | Binder n _ <- D.parameters (D.declaration c)]
 
 -- The source determines the component. Display the slice coordinate
 -- even when its arguments are curried in the opposite order.
@@ -106,10 +112,11 @@ strong docs r = nub
   , component t == component (source r)
   , (u,d,n,other) <- hits, d == c, component u /= component t
   , N.factorise other == N.factorise (Quant q bs cs (App (Former Fun) [y,x]))
-  , let equations = map (Text.words . M.equation) (M.laws (docs c))
-        inverse f g = [f,".",g,"=","id"] `elem` equations
+  , let inverse f g = any (roundTrip c f g) (M.laws (docs c))
   , inverse m n, inverse n m ]
   where
+    roundTrip c f g law = Text.words (M.equation law) == [f,".",g,"=","id"] &&
+      M.identifiers law == [M.MethodRef c f,M.Builtin ".",M.MethodRef c g,M.Builtin "id"]
     hits = [(t,c,D.methodLabel (D.MethodDecl m t),form)
            | ((t,(c,m)),(s,_,form)) <- methodCoordinates, s == slice r]
 
@@ -159,7 +166,7 @@ slices docs = object
       , ("base","Base","Mapping actions")
       ]
     boundary :: Text -> Text
-    boundary "distributive" = "A class constraint must apply to g. The exchange keeps the same element and takes no mapping function."
+    boundary "distributive" = "A class constraint must apply to g. The exchange keeps the same element. A mapping argument may contract to identity. An extra index changes the shape."
     boundary "fixed" = "The index k and constant e are independent of a. The reader returns a and the list contains a directly. Keyed lists, NonEmpty and contravariant representations have different shapes."
     boundary _ = ""
     table (s,name,shape) = object $
@@ -177,10 +184,15 @@ atlas concepts = M.Atlas
   { M.atlasSuperclasses = superclassEdges
   , M.atlasOperations = nodes docs
   , M.atlasProvisions = provisionEdges
+  , M.atlasDerivedCoverage = "Curated lower bound. Other constructions may exist."
   , M.atlasSlices = slices docs
   , M.atlasPairs = toJSON E.comparisons
-  , M.atlasInteractions = toJSON I.interactions
+  , M.atlasInteractions = toJSON (map (I.interactionJSON key) I.interactions)
+  , M.atlasStatuses = I.statuses
+  , M.atlasMissingComparison = Text.pack (show I.Open)
   , M.atlasRoundTripCases = toJSON I.roundTripCases
-  , M.atlasDisagreements = toJSON [(key t,a,b,e) | (t,a,b,e) <- I.disagreements]
+  , M.atlasDisagreements = toJSON
+      [object ["operation" .= key t, "instance" .= inst, "left" .= a, "right" .= b, "evidence" .= e]
+      | (t,inst,a,b,e) <- I.disagreements]
   }
   where docs c = M.documentation (concepts Map.! M.Class c)

@@ -2,7 +2,7 @@
 -- machinery costs several seconds in each clean build.
 {-# OPTIONS_GHC -O0 #-}
 {-# LANGUAGE DeriveGeneric #-}
-{-# LANGUAGE OverloadedStrings #-}
+{-# LANGUAGE OverloadedStrings, PatternSynonyms #-}
 
 -- | Domain vocabulary and version 1 of the JSON interchange format.
 module Functorium.Model
@@ -10,7 +10,7 @@ module Functorium.Model
   , ClassId (..), PresentationId (..), ConceptId (..), conceptName
   , relatedClass, Atlas (..), Superclass (..)
   , Package (..), Concept (..), Source (..), Documentation (..)
-  , Law (..), Instance (..), Example (..), Relationship (..), Basis (..), Comparison (..)
+  , Law (..), pattern Law, LawIdentifier (..), Instance (..), Example (..), Relationship (..), Basis (..), Comparison (..)
   ) where
 
 import Control.Monad (unless)
@@ -52,14 +52,44 @@ data Documentation = Documentation
   } deriving (Eq, Show, Generic)
 
 -- | A named equation or coherence condition.
-data Law = Law { name :: Text, equation :: Text } deriving (Eq, Show, Generic)
+data Law = Equation { name :: Text, equation :: Text, identifiers :: [LawIdentifier] }
+  deriving (Eq, Show, Generic)
+
+-- Documentation supplies the text. ClassEntry resolves method identities.
+pattern Law :: Text -> Text -> Law
+pattern Law label formula <- Equation label formula _ where
+  Law label formula = Equation label formula []
+
+data LawIdentifier = MethodRef ClassId Text | MethodAlias Text ClassId Text
+                   | PresentationRef ClassId Text | Builtin Text
+  deriving (Eq, Show)
+
+instance ToJSON LawIdentifier where
+  toJSON (MethodRef cls n) = object ["kind" .= String "method","class" .= cls,"name" .= n]
+  toJSON (MethodAlias spelling cls n) =
+    object ["kind" .= String "method","class" .= cls,"name" .= n,"alias" .= spelling]
+  toJSON (PresentationRef cls n) = object ["kind" .= String "presentation","class" .= cls,"name" .= n]
+  toJSON (Builtin n) = object ["kind" .= String "builtin","name" .= n]
+
+instance FromJSON LawIdentifier where
+  parseJSON = withObject "law identifier" $ \o -> do
+    k <- o .: "kind" :: Parser Text
+    case k of
+      "method" -> do
+        alias <- o .:? "alias"
+        maybe MethodRef MethodAlias alias <$> o .: "class" <*> o .: "name"
+      "presentation" -> PresentationRef <$> o .: "class" <*> o .: "name"
+      "builtin" -> Builtin <$> o .: "name"
+      _ -> fail "Unknown law identifier kind"
 -- | A concrete type and an explanation of its behavior.
 data Instance = Instance { instanceType :: Text, instanceDescription :: Text } deriving (Eq, Show)
 -- | A GHCi example with the imports it needs.
 data Example = Example { code :: Text, imports :: Text } deriving (Eq, Show, Generic)
 
 -- | A direct GHC constraint lives only in the atlas.
-data Superclass = Superclass { superclass :: ClassId, subclass :: ClassId, constraint :: Text }
+data Superclass = Superclass
+  { superclass :: ClassId, subclass :: ClassId, constraint :: Text
+  , binders :: [Text], arguments :: [Text] }
   deriving (Eq, Show, Generic)
 
 -- | Authored links between concepts.
@@ -79,9 +109,12 @@ data Atlas = Atlas
   { atlasSuperclasses :: [Superclass]
   , atlasOperations :: [Value]
   , atlasProvisions :: [Value]
+  , atlasDerivedCoverage :: Text
   , atlasSlices :: [Value]
   , atlasPairs :: Value
   , atlasInteractions :: Value
+  , atlasStatuses :: Map Text Text
+  , atlasMissingComparison :: Text
   , atlasRoundTripCases :: Value
   , atlasDisagreements :: Value
   } deriving (Eq, Show, Generic)

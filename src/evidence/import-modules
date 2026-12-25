@@ -11,30 +11,59 @@ fi
     # GHC otherwise embeds its random .hspp filename into .hi and .hie.
     printf '{-# LINE 1 "%s" #-}\n' "$1"
     sed '/^-- Import exposed modules here\./,$d' "$2"
-    # Read the database once. A re-export is printed as "M from unit:N".
+    # Walk installed unit IDs, not package-name prefixes. Re-exports are
+    # printed as "M from unit:N". Some units (e.g. rts) have no modules.
     ghc-pkg dump | awk '
-        NR == FNR { wanted[$1] = 1; next }
-        /^[^[:space:]]/ { modules = 0 }
+        NR == FNR { root[$1] = 1; next }
+        /^[^[:space:]]/ { field = ""; skip = 0 }
         /^name:/ { pkg = $2 }
-        /^exposed-modules:/ && pkg in wanted { modules = 1; $1 = "" }
-        modules {
+        /^id:/ {
+            # ghc-pkg wraps long installed IDs onto the following line.
+            if (NF == 1) { getline; id = $1 } else id = $2
+            name[id] = pkg
+            if (pkg in root) {
+                if (pkg in start && start[pkg] != id) ambiguous[pkg] = 1
+                start[pkg] = id
+            }
+        }
+        /^(exposed-modules|depends):/ { field = $1; $1 = "" }
+        field {
             for (i = 1; i <= NF; i++) {
                 if (skip) { skip = 0; continue }
                 if ($i == "from") { skip = 1; continue }
                 sub(/,$/, "", $i)
-                if ($i != "") {
-                    print "import \"" pkg "\" " $i " ()"
-                    seen[pkg] = 1
-                }
+                if ($i == "") continue
+                if (field == "depends:") dep[id,++nd[id]] = $i
+                else mod[id,++nm[id]] = $i
             }
         }
-        END {
-            for (pkg in wanted) if (!(pkg in seen)) {
-                print "No exposed modules for " pkg > "/dev/stderr"
+        function visit(u, j) {
+            if (!(u in name)) {
+                print "Unknown dependency " u > "/dev/stderr"
                 exit 1
             }
+            if (u in seen) return
+            seen[u] = 1
+            for (j=1; j<=nd[u]; j++) visit(dep[u,j])
+            for (j=1; j<=nm[u]; j++)
+                print "import \"" name[u] "\" " mod[u,j] " ()"
         }
-    ' src/evidence/packages -
+        END {
+            for (pkg in root) {
+                if (pkg in ambiguous) {
+                    print "Ambiguous evidence package " pkg > "/dev/stderr"
+                    exit 1
+                }
+                if (!(start[pkg] in nm)) {
+                    print "No exposed modules for " pkg > "/dev/stderr"
+                    exit 1
+                }
+                visit(start[pkg])
+            }
+        }
+    ' src/evidence/packages - > "$3.imports"
+    sort -u "$3.imports"
+    rm "$3.imports"
     first=$(awk '/^-- Import exposed modules here\./ {print NR+1; exit}' "$2")
     printf '{-# LINE %s "%s" #-}\n' "$first" "$1"
     sed '1,/^-- Import exposed modules here\./d' "$2"

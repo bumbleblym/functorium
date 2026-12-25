@@ -132,15 +132,21 @@ term heads structural scope t = do
 -- A method's outer class variables are provided by the caller.
 readType :: ClassNames -> Constructors -> Names -> Type -> Either String T.Term
 readType classes heads scope (ForallT bs cs t) =
-  let inner = names (map variable bs) ++ scope
-  in T.Quant T.Universal <$> traverse binder bs
+  let (locals,inner) = introduce scope bs
+  in T.Quant T.Universal <$> locals
        <*> traverse (predicate classes heads inner) cs <*> readType classes heads inner t
 readType _ heads scope t = term heads False scope t
 
--- Some GHC-generated variables in one instance share a base spelling.
--- Assign one stable distinct name per identity, visiting the head first.
-names :: [Name] -> Names
-names ns = go [] (nub ns)
+-- GHC identities can share a base spelling. Freshen declarations and
+-- occurrences together, reserving all names already in the outer scope.
+introduce :: Applicative f => Names -> [TyVarBndr flag] -> (f [T.Binder],Names)
+introduce scope bs = (sequenceA [rename b n | (b,(_,T.Var n)) <- zip bs local],local ++ scope)
+  where
+    local = names scope (map variable bs)
+    rename b n = (\(T.Binder _ k) -> T.Binder n k) <$> binder b
+
+names :: Names -> [Name] -> Names
+names scope ns = go [Text.unpack (T.nameText x) | (_,T.Var x) <- scope] (nub ns)
   where
     go _ [] = []
     go seen (n:rest) = (n,T.Var (named x)) : go (x:seen) rest
@@ -166,9 +172,9 @@ readClass :: ClassNames -> Source -> Q ([Name],Reader)
 readClass classes (cls,pkg,source,n) = do
   ClassI (ClassD supers clsName bs fds ds) _ <- reify n
   unless (clsName == n) (fail ("unexpected class identity " ++ show clsName))
-  params <- traverse binder bs
-  let scope = names (map variable bs)
-      signatures = [(m,t) | SigD m t <- ds]
+  let (parametersQ,scope) = introduce [] bs
+  params <- parametersQ
+  let signatures = [(m,t) | SigD m t <- ds]
       dependency (FunDep [a] [b]) = pure (Text.pack (nameBase a),Text.pack (nameBase b))
       dependency d = fail ("unsupported dependency " ++ pprint d)
   deps <- traverse dependency fds
@@ -182,22 +188,25 @@ readClass classes (cls,pkg,source,n) = do
     ps <- forM (sortOn (map qualified . mentions . bodyOf) supers) $ \s -> do
       let (locals,cs,body) = split s
       unless (null cs) (fail ("unsupported superclass " ++ pprint s))
-      let inner = names (map variable locals) ++ scope
+      let (bindings,inner) = introduce scope locals
       case unwind body of
         (ConT p,xs) | Just parent <- lookup p classes ->
-          either fail pure $ Super <$> traverse binder locals <*> pure parent <*> traverse (term heads False inner) xs
+          either fail pure $ Super <$> bindings <*> pure parent <*> traverse (term heads False inner) xs
         _ -> fail ("uncatalogued superclass " ++ pprint s)
     ms <- forM signatures $ \(m,t) -> do
       let (locals,cs,body) = split t
       MethodDecl m <$> either fail pure (readType classes heads scope (ForallT locals cs body))
     is <- forM inst $ \d -> case d of
       InstanceD _ ctx h _ | (ConT c,xs) <- unwind h, c == n -> do
-        let bound = names (concatMap variables (h:ctx))
+        let bound = names [] (concatMap variables (h:ctx))
             requirement ty =
               let (locals,cs,body) = split ty
-                  readPred = predicate classes heads (names (map variable locals) ++ bound)
-              in Requires <$> traverse binder locals <*> traverse readPred cs <*> readPred body
-        row <- either fail pure $ InstanceDecl <$> traverse requirement ctx <*> pure cls
+                  (bindings,inner) = introduce bound locals
+                  readPred = predicate classes heads inner
+              in case (locals,cs,unwind body) of
+                ([],[],(VarT _,_)) -> Assumes <$> term heads False inner body
+                _ -> Requires <$> bindings <*> traverse readPred cs <*> readPred body
+        row <- either (fail . ((pprint h ++ ": ") ++)) pure $ InstanceDecl <$> traverse requirement ctx <*> pure cls
                      <*> traverse (term heads False bound) xs
         pure ((map qualified (concatMap mentions xs), instanceArguments row, instanceContext row),row)
       _ -> fail ("unsupported instance " ++ pprint d)
@@ -221,16 +230,9 @@ collect sources = do
 
 readCatalogue :: [Source] -> Q Exp
 readCatalogue sources = do
-  -- Inspecting the instance heads can demand additional defining
-  -- interfaces (including transitive re-exports). The package database
-  -- is finite and loaded instances only grow.
-  let size = sum . map (length . instanceDecls) . classRows
-      settle previous = do
-        next <- collect sources
-        if previous == next then pure next
-          else if size next > size previous then settle next
-          else fail "the GHC reading changed without new instances"
-  reading <- collect sources >>= settle
+  -- All exposed modules in the installed closure have already been
+  -- imported. An extra pass must never be needed to grow the reading.
+  reading <- collect sources
   backwards <- collect (reverse sources)
   unless (reading == backwards) $ fail $
     "reading depends on source order: " ++ show

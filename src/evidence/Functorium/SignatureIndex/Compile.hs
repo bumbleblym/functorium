@@ -46,6 +46,7 @@ compileIndex cells shapes classify = do
          components = Map.fromList (zip roots (unpack get $(lift labels)))
      in (SignatureIndex methods components (unpack getGraph $(lift bytes))
            hits $(literal (cellMerges i)) $(literal (restatements i)),
+         zip methods $(literal [owner | (_,_,owner) <- readings]),
          [(method,row) | (method,rows) <- zip methods $(literal coordinates), row <- rows]) |]
   where
     literal :: (Data a, Eq a) => a -> Q Exp

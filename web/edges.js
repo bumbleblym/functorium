@@ -1,3 +1,4 @@
+import { atlas } from './data.js'
 import { esc } from './markup.js'
 import { edgeDepth } from './surfaces.js'
 import { charts, otherChart, interactions, roundTripCases, vertices, pairFor, byId } from './space.js'
@@ -140,7 +141,7 @@ function roundTrips(pair) {
 }
 function interaction(i) {
   const evidence = (e) =>
-    '<p><code>' + esc(e.claim) + '</code> · <strong>' + e.status + '</strong><br>' + esc(e.reason) + '</p>'
+    '<p><code>' + esc(e.claim) + '</code> · <strong>' + esc(e.status) + '</strong><br>' + esc(atlas.statuses[e.status]) + ' ' + esc(e.reason) + '</p>'
   const trips = (label, t) =>
     t ? '<h4>' + label + '</h4>' + evidence(t.section) + evidence(t.retraction) : ''
   return section(

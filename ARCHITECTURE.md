@@ -53,16 +53,37 @@ that force coincidence without inferring agreement between implementations.
 
 [Atlas](src/Functorium/Atlas.hs) gives each weak component one operation ID.
 The public key uses a categorical cell, qualified method or shape name.
-A node has a display signature. Each provision edge also keeps the class,
-witness, declared or derived basis and its own signature. Keep all declared
+Each qualified method remains a route to the component even after
+a merge changes the public key. A node has a display signature. Each provision edge also keeps the class,
+witness, declared or derived basis and its own signature. Its `owner`
+maps each class parameter to the corresponding argument in that
+signature. For example `irepeat` fixes the index and maps the constructor
+parameter to the second variable. Keep all declared
 methods in a component. Omit a derived edge if that class already declares
 a method there. For example, Functor supplies product strength through
 fmap. Its separate construction still passes the evidence checks.
 Class nodes live in `concepts`. The graph reads direct GHC constraints
-from `atlas.superclasses`. Only authored links appear in `relationships`.
+from `atlas.superclasses`. Each edge carries the local binders and
+ordered arguments as well as the rendered constraint. Only authored
+links appear in `relationships`.
 Preserve the reason on each extension. An implementation disagreement in
-[Interactions](src/Functorium/Interactions.hs) names the operation and
-two providers, so the same example follows the operation across views.
+[Interactions](src/Functorium/Interactions.hs) names the operation,
+the instance and both methods by class and name. It follows the
+component across views. A missing comparison is open in either order.
+The atlas defines the evidence statuses. Each interaction records the
+named instance examples and keys both the operation and unit of every
+participating cell.
+
+Law identifiers use the class’s own declarations first and then its
+ancestors. Multiple paths to the same method are harmless. A unique
+external declaration can occur in a coherence law. Ambiguity fails the
+export unless the author identifies the external method explicitly,
+as in Lookup’s reference to Indexable.index. Presentations use the
+class of their equivalence link and retain their local operation names.
+The documented helpers `both`, `route` and `none` keep their spelling
+alongside the resolved method. The notation `id`, `.` and `<$>` has
+its own builtin namespace. Resolve complete operator tokens, preserving
+the distinction between `.` and `<.>`.
 
 Resolve display names separately from route keys. A cube method named
 for its class can name a cell with the same normal form. Guide conversions
@@ -82,7 +103,8 @@ encoded as bits and undirected flips between cell occurrences. Retain
 every occurrence, even when several refer to one component. The
 operational Y flip is the polarity mirror. The Z flip at fixed variance
 is the converse. A strong example needs both round trips for both the
-binary maps and units.
+binary maps and units. Units with source `Void` or target `()` are free.
+Their construction needs no class dictionary.
 
 The other six slices have one row per component with a signature in the
 stated shape. For example application and pairing share an ID, as do
@@ -92,8 +114,8 @@ via the [shared graph](REDUCTION.md).
 - Distributive laws exchange `t (g a)` with `g (t a)`. The class owns
   `t` and some residual class predicate must constrain `g`. Additional
   constraints and binder order do not affect membership. The element
-  stays unchanged. A mapping argument, as in traverse or collect, falls
-  outside this shape.
+  stays unchanged. A mapping argument can contract, as in traverse or
+  collect. An additional index in itraverse prevents this contraction.
 - Fixed functors admit a constant `e`, a reader `k → a`, or `[a]`.
   The index may depend on the class, including `Rep f`, `Key f` and
   `s → s` for peeks. Both peek and trace have the reader shape of index
@@ -137,11 +159,13 @@ Distinguish homonyms by GHC identity, including re-exports.
 
 Before any instance query, [generate imports](src/evidence/import-modules)
 from one `ghc-pkg dump` of the build database. Import every exposed
-module of each [evidence package](src/evidence/packages) with its package
-qualifier. Different packages can expose the same module name. Include
-`ghc-boot-th` and `vector` directly. Otherwise GHC can see their
-`PprM` and `Id` instances in one build but miss them when reusing
-previously compiled interfaces. Explicit imports
+module in the dependency closure of the [evidence roots](src/evidence/packages).
+Walk installed unit IDs in one `ghc-pkg dump` and sort the imports
+before the first instance query. Package qualifiers distinguish
+duplicate module names. Cabal hides transitive dependencies, so the
+evidence library declares import access to the closure as well. When
+updating the lock file, check for new packages in that closure.
+Explicit imports
 select the public constructor spellings and representations available
 for variance inference.
 
@@ -154,9 +178,11 @@ keeps the complete argument list and its context in one scope. For example,
 `Monad m => Arrow (Kleisli m)` shares `m` between the prerequisite and
 the head. A quantified prerequisite binds its own variables locally.
 
-Inspecting instance heads can load further defining interfaces. Repeat
-the reading until it stabilises. Each additional pass that changes the
-reading must discover more instances in the finite package database.
+Freshen each local binder against its outer scope before reading
+occurrences. Preserve variable prerequisites such as `a => Monoid (Dict a)`.
+For a projected method, combine the directions supplied by all catalogued
+predicates on the same bare constructor, including local parameters.
+The first reading must already contain every instance in scope.
 Sort declarations, superclasses and instance heads by qualified GHC
 names before comparing with a second reading in reverse source order.
 Orphan instances outside the imported environment remain out of scope.
@@ -182,6 +208,10 @@ and `Functor` in 1.4. Lay out the corresponding graph.
 
 ### Derived provisions
 
+The derived provisions form a curated lower bound. Keep at most one
+derived edge for each class and component, preferring the first curated
+construction. Check every underlying witness at its exact cell.
+
 Resolve the witness, its owner and its signature before applying the
 [derivation checks](test/evidence/Derivation.hs). A declared method is
 evidence in its own right. A local derivation, including a canonical map
@@ -195,8 +225,14 @@ and record a provision at the weakest known constraint.
 
 | Check | Admission criterion | Boundary |
 | --- | --- | --- |
-| `NoChosenValues` | Inspect the declaration GHC compiles. Allow its arguments, methods of the class or its superclasses, and explicitly trusted constructors and polymorphic combinators. | A literal, arbitrary constant or unapproved helper can introduce a choice outside the inputs. A type alone cannot exclude that choice. |
+| `NoChosenValues` | Inspect the declaration GHC compiles. Allow its arguments, methods of the class or its superclasses instantiated at the witness’s own constructor, and explicitly trusted constructors and polymorphic combinators. | A literal, arbitrary constant or unapproved helper can introduce a choice outside the inputs. A type alone cannot exclude that choice. |
 | `Minimality` | Remove the candidate once. Reject it if another provision of the class or any direct or transitive superclass supplies the exact same closed term. | Both declared and derived provisions count. Sharing a component alone cannot make another cell redundant. |
+
+Recover each method’s instantiation from the quoted definition using
+fresh variables for polymorphic uses and rigid variables for the
+witness. Solve the application equations before checking the owner.
+Reject unsupported syntax or an undetermined parameter. Even an
+inherited fmap used at Maybe can introduce an unrelated dictionary.
 
 For example, [`liftR2 (,)`](https://hackage.haskell.org/package/adjunctions/docs/Data-Functor-Rep.html#v:liftR2)
 reads both inputs at the same position. Reading the second at `not i`

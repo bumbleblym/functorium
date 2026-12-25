@@ -70,6 +70,21 @@ library functorium-evidence
     adjunctions, comonad, contravariant, distributive, functor-combinators,
     indexed-traversable, invariant, keys, profunctors, semialign, semigroupoids,
     these, vector, witherable
+  -- Allow package-qualified imports of the evidence roots' installed dependencies.
+  build-depends:
+    OneTuple, QuickCheck, StateVar, array, assoc, base-orphans, bifunctors,
+    boring, character-ps, constraints, data-default, data-default-class,
+    data-fix, deepseq, deriving-compat, dlist, exceptions, filepath, free,
+    ghc-bignum, ghc-prim, hashable, indexed-traversable-instances,
+    integer-conversion, integer-logarithms, kan-extensions, mmorph, mtl,
+    natural-transformation, network-uri, nonempty-containers, nonempty-vector,
+    os-string, parsec, pointed, pretty, primitive, random, scientific,
+    sop-core, splitmix, stm, strict, tagged, text-iso8601, text-short,
+    th-abstraction, th-compat, time, time-compat, transformers,
+    transformers-base, transformers-compat, trivial-constraint,
+    unordered-containers, uuid-types, vector-stream, vinyl
+  if impl(ghc >= 9.10)
+    build-depends: ghc-internal
   if impl(ghc < 9.6)
     build-depends: foldable1-classes-compat
 

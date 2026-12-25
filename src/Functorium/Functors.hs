@@ -293,7 +293,8 @@ entries =
         , definition = ""
         , alternative = ""
         , laws =
-          [ Law "Default for total indexing" "lookupDefault k xs = Just (index xs k)"
+          [ Equation "Default for total indexing" "lookupDefault k xs = Just (index xs k)"
+              [MethodRef Indexable "index"]
           ]
         , instances = []
         , example = Example "K.lookup 3 \"ab\"\n-- Nothing"

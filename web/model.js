@@ -1,7 +1,7 @@
 // Navigation is a projection of the catalogue. A slot is a stable place on
 // a page, independent of the displayed concept and its operation names.
 import { byId, initialPoint, pairs } from './space.js'
-import { operations, slices, declarations, entries, pairings, sourceRoots, structuralLinks } from './data.js'
+import { operationId, slices, declarations, entries, pairings, sourceRoots, structuralLinks } from './data.js'
 
 export const pages = [
   {
@@ -206,7 +206,7 @@ export function readRoute(hash, nearest) {
   const slice = slices.get(p.get('slice'))?.id ?? 'cube'
   const mode = p.has('compare') ? 'compare' : slice !== 'cube' ? 'table'
     : !hash || edge || p.has('operations') ? 'operations' : 'graph'
-  const operation = operations.get(p.get('op'))?.id ??
+  const operation = operationId(p.get('op')) ??
     (mode === 'operations' && !valid('selected') && !edge ? point.operation : null)
   const a = valid('a') ?? 'Applicative'
   const b = valid('b') ?? 'Monad'

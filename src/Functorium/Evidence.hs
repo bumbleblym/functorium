@@ -3,10 +3,10 @@
 -- | Class operations and units, witnessed in the evidence test suite.
 module Functorium.Evidence
   ( WitnessName (..), Provision (..), provisions, derivedProvisions, strengthProvisions, providers, baseClass, isCanonical
-  , SignatureIndex (..), indexSignatures, catalogueIndex, methodCoordinates
+  , SignatureIndex (..), indexSignatures, catalogueIndex, methodOwners, methodCoordinates
   ) where
 
-import Data.List (nub, partition)
+import Data.List (nub, nubBy, partition)
 import qualified Data.Map.Strict as Map
 import qualified Data.Set as Set
 import Data.Text (Text)
@@ -33,8 +33,9 @@ isCanonical v t = baseClass v `elem` providers t
 -- Declared witnesses come from the shared graph, including methods
 -- restating an operation under a different class or method name.
 catalogueIndex :: SignatureIndex Method
+methodOwners :: [((Term,Method),[Term])]
 methodCoordinates :: [((Term,Method),(Text,Text,Term))]
-(catalogueIndex,methodCoordinates) = $(compileIndex [f op | op <- binaryOperations, f <- [operationTerm,unitTerm]]
+(catalogueIndex,methodOwners,methodCoordinates) = $(compileIndex [f op | op <- binaryOperations, f <- [operationTerm,unitTerm]]
                     [t | (_,_,_,t) <- seeds] classify)
 
 -- Only constructions without a declared method need a supplied witness.
@@ -83,10 +84,14 @@ strengthProvisions =
   , Provision C.Distributive (strength Fun) (WitnessName "strength'Distributive")
   ]
 
+-- | Curated lower bound on constructions, one edge per class and
+-- component. Keep the cell-specific witnesses above for verification.
 derivedProvisions :: [Provision]
-derivedProvisions = filter independent (strengthProvisions ++
+derivedProvisions = nubBy same $ filter independent (strengthProvisions ++
   [Provision cls t (WitnessName name) | (t,ws) <- derived, (cls,name) <- ws])
   where
     component = (seedComponents catalogueIndex Map.!)
     declared = Set.fromList [(cls,component t) | (t,(cls,_)) <- indexedMethods catalogueIndex]
-    independent (Provision cls t _) = Set.notMember (cls,component t) declared
+    identity (Provision cls t _) = (cls,component t)
+    same a b = identity a == identity b
+    independent p = Set.notMember (identity p) declared

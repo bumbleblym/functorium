@@ -2,7 +2,7 @@
 {-# OPTIONS_GHC -F -pgmF src/evidence/import-modules #-}
 {-# OPTIONS_GHC -Wno-unused-imports -Wno-deprecations -O0 #-}
 
--- | The preprocessor loads all exposed evidence modules for their instances.
+-- | The preprocessor loads exposed modules in the evidence roots and their dependency closure.
 -- Explicit imports below select public spellings and visible representations.
 -- Build the reduction graph downstream, outside this import environment.
 module Functorium.Reading (reading) where

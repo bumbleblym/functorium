@@ -12,7 +12,7 @@ import Functorium.Model
 -- | Only direct constraints from class declarations, in qualified-name order.
 superclasses :: Catalogue -> ClassId -> [ClassId]
 superclasses guide child =
-  [parent | Superclass parent sub _ <- atlasSuperclasses (atlas guide), sub == child]
+  [parent | Superclass parent sub _ _ _ <- atlasSuperclasses (atlas guide), sub == child]
 
 -- | Presentations of the same operations under the stated laws.
 equivalentForms :: Catalogue -> ClassId -> [PresentationId]

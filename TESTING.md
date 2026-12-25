@@ -96,7 +96,7 @@ Check every seed position against the compiled graph and keep the exact
 cube merge fixtures. The [evidence check](test/evidence/Atlas.hs) reifies
 each class method, locates its normal form in the compiled graph and
 resolves its route from public anchors. Compare all declared and witnessed
-edges, including signatures, with the exported JSON. Match each direct
+edges, including signatures and owner arguments, with the exported JSON. Match each direct
 parent and its applied constraint, including quantified parameters.
 Read the arrow arguments of GHC declarations separately to test inferred
 coordinates both before and after merging equivalent methods.
@@ -108,7 +108,13 @@ constraints and the owner of the required predicate.
 
 Use [export tests](test/atlas.mjs) to require peek, trace, both covariant
 index methods and the exchanges by identity. Reject keyed lists, NonEmpty,
-contravariant index and tabulate, and operations taking a mapping function.
+contravariant index and tabulate, and indexed traversals. Require
+traverse, mapM, traverse1, crosswalk, collect and collectM to meet their
+respective exchange methods. Keep Applicative and Monad distinct.
+Resolve namesakes by class, check ambiguous inherited methods and
+exercise the builtin symbols separately. Check disagreement keys in
+both orders and require an open result on a different instance.
+Distinguish free units from unanswered cells.
 Keep the standalone downloads consistent with the atlas. Check every
 binary and unit label against its own provider set in Node and Chrome.
 Assert the component names for every binary and unit cell. The catalogue
@@ -141,7 +147,14 @@ The splice compares the entire reading against a fresh query in reverse
 source order. Keep the queries in the supplied order and sort their
 results. Check that the encoded bytes decode to the same reading.
 Exercise instances from exposed modules outside the class selection,
-including `ListF` and the quantified constraint on `PostT`.
+including `ListF` and the quantified constraint on `PostT`. Require
+the transitive Free applicative and the prerequisite of `Monoid (Dict a)`.
+
+Run `nix develop .#haskell -c sh test/reading.sh` to compare the normal
+Cabal export byte for byte with a fresh build in a temporary tree.
+The Linux launcher check independently compares the Nix package against
+the combined shell’s exports. The ARM job also rebuilds the library
+and documentation with Nix’s byte comparison.
 
 Compare the exported instance count of each class with its reading.
 Check a concrete index, a shared context variable, several descriptions
@@ -355,6 +368,9 @@ test even when the derivation should be rejected.
 - For `NoChosenValues`, hold competing providers fixed. Compare an
   approved construction with a literal such as the message in `fail ""`,
   a named constant, a helper hiding the choice and an unrelated method.
+  Reject `fail empty` even though the list instance supplies the string.
+  Also check a witness using only allowed names with an inherited fmap
+  specialised to Maybe. Require a parameter mismatch in that case.
   Require the same quoted body that GHC compiles.
   For representable zip, admit both `liftR2 (,)` and its pointwise expansion.
   Check the extra `Rep f ~ Bool` constraint and the choice of `not i` in

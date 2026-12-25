@@ -1090,8 +1090,11 @@
         check(classes.contains('provided') === study.operationClasses.includes('Applicative'), 'Binary highlight')
         check(classes.contains('unitProvided') === study.unitClasses.includes('Applicative'), 'Unit highlight')
       }
-      check(($('#study .unitStatus')?.textContent === 'open question') === !study.unitClasses.length,
-        'Exactly empty units are open')
+      const free = op.unitSignature.startsWith('Void -> ') || op.unitSignature.endsWith(' -> ()')
+      const status = $('#study .unitStatus')?.textContent
+      check(op.unitFree === free && (status === 'free') === free, 'Exactly the trivial units are free')
+      check((status === 'open question') === (!free && !study.unitClasses.length),
+        'Exactly the nontrivial units without a provider are open')
       for (const [index, summary] of summaries.entries()) {
         const detail = summary.parentElement
         const providers = [...detail.querySelectorAll('.providers button')].map((b) => b.dataset.go)

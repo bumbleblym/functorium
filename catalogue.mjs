@@ -61,7 +61,7 @@ export function generateData(generator, constructions = 'src/Functorium/Construc
   const catalogue = exportData()
   writeFileSync('dist/catalogue.json', catalogue)
   // Preserve the standalone downloads as projections of the same atlas.
-  const { slices, pairs, interactions, roundTripCases } = JSON.parse(catalogue).atlas
+  const { slices, pairs, interactions, statuses, missingComparison, disagreements, roundTripCases } = JSON.parse(catalogue).atlas
   const cells = slices.find(s => s.id === 'cube').cells
   const operations = cells.map(({ id, operation, unit, providers, unitProviders, mirror, converse, ...op }) => op)
   writeFileSync('dist/operations.json', JSON.stringify(operations))
@@ -73,7 +73,7 @@ export function generateData(generator, constructions = 'src/Functorium/Construc
     [...source.matchAll(/^-- snippet (\w+)\n([\s\S]*?)\n-- end$/gm)].map(([, id, body]) => [id, body]),
   )
   writeFileSync('dist/guide.json', JSON.stringify(guide))
-  writeFileSync('dist/comparisons.json', JSON.stringify({ pairs, interactions, roundTripCases }))
+  writeFileSync('dist/comparisons.json', JSON.stringify({ pairs, interactions, statuses, missingComparison, disagreements, roundTripCases }))
   if (sourceKey) {
     mkdirSync('dist-newstyle', { recursive: true })
     writeFileSync(stamp, fingerprint(sourceKey))

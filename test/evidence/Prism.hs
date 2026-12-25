@@ -84,6 +84,14 @@ checkReading = do
     let supers = [D.classNameGHC (D.declaration c) | D.Super _ c _ <- D.parents d]
     unless (supers == sortOn key supers) $
       fail ("superclasses out of order for " ++ show (D.classNameGHC d))
+  let x = TH.mkName "a"
+      y = TH.mkName "a1"
+      forallA n = TH.ForallT [TH.PlainTV n TH.SpecifiedSpec] []
+      pair p q = TH.AppT (TH.AppT (TH.TupleT 2) (TH.VarT p)) (TH.VarT q)
+      nested n = forallA x (forallA n (pair x n))
+  shadow <- TH.runQ (TH.newName "a")
+  unless (fromTH (nested shadow) == fromTH (nested y) && not (isLeft (fromTH (nested y))))
+    (fail "a local binder captured an outer variable")
   forM_ generated $ \t -> do
     unless (T.inferKindWith (Just D.classKinds) [] t == Right T.Type)
       (fail ("ill-kinded generated input " ++ show t))

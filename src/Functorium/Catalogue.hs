@@ -7,15 +7,24 @@ import qualified Data.Map.Strict as Map
 import Functorium.Declarations (packageVersions)
 import Functorium.Model
 import qualified Functorium.Atlas as A
-import Functorium.ClassEntry (Note (..), classEntry)
+import Functorium.ClassEntry (Note (..), classEntry, classWithAliases, resolveLaws)
 import qualified Functorium.Functors as Functors
+
+-- A presentation has no GHC methods of its own. Its correspondence
+-- supplies the class scope even if the source is a paper.
+resolvePresentation :: ConceptId -> Concept -> Concept
+resolvePresentation (Form f) (Presentation src doc) =
+  case [c | Equivalence c g _ <- relationships catalogue, f == g] of
+    [cls] -> Presentation src doc { laws = resolveLaws cls (operations doc) [] (laws doc) }
+    _ -> error ("expected one class for " ++ show f)
+resolvePresentation _ c = c
 
 -- | The versioned collection consumed by the web application.
 catalogue :: Catalogue
 catalogue = Catalogue
   { atlas = A.atlas (concepts catalogue)
   , packages = Map.fromList packageVersions
-  , concepts = Map.fromList $ Functors.entries ++
+  , concepts = Map.mapWithKey resolvePresentation . Map.fromList $ Functors.entries ++
     [ ( classEntry Functor
           [ Note ["Maybe"] "Maps over Just and preserves Nothing."
           , Note ["[]"] "Maps over each element."
@@ -766,7 +775,7 @@ catalogue = Catalogue
           , detail = ""
           }
       )
-    , ( classEntry Divise
+    , ( classWithAliases [("both","divise")] Divise
           [ Note ["Predicate"] "Consumes a value to produce a Boolean."
           , Note ["Comparison"] "Compares two inputs."
           , Note ["Equivalence"] "Checks whether two inputs are equivalent."
@@ -784,7 +793,7 @@ catalogue = Catalogue
           , detail = "In the law, `both = divise (\\x -> (x,x))` sends the same value to both consumers."
           }
       )
-    , ( classEntry Divisible
+    , ( classWithAliases [("both","divide")] Divisible
           [ Note ["Predicate"] "Consumes a value to produce a Boolean."
           , Note ["Comparison"] "Compares two inputs."
           , Note ["Equivalence"] "Checks whether two inputs are equivalent."
@@ -803,7 +812,7 @@ catalogue = Catalogue
           , detail = "In the laws, `both = divide (\\x -> (x,x))`. For predicates, both is conjunction and conquer always returns True."
           }
       )
-    , ( classEntry Decide
+    , ( classWithAliases [("route","decide")] Decide
           [ Note ["Predicate"] "Consumes a value to produce a Boolean."
           , Note ["Comparison"] "Compares two inputs."
           , Note ["Equivalence"] "Checks whether two inputs are equivalent."
@@ -821,7 +830,7 @@ catalogue = Catalogue
           , detail = "Here route combines consumers using the identity split on Either. assocSum moves the parentheses in Either (Either a b) c to the right."
           }
       )
-    , ( classEntry Conclude
+    , ( classWithAliases [("route","decide"),("none","conclude")] Conclude
           [ Note ["Predicate"] "Consumes a value to produce a Boolean."
           , Note ["Comparison"] "Compares two inputs."
           , Note ["Equivalence"] "Checks whether two inputs are equivalent."
@@ -839,7 +848,7 @@ catalogue = Catalogue
           , detail = "Use `route = decide id` and `none = conclude id`. A value of Void cannot be supplied, so the other consumer handles every possible input."
           }
       )
-    , ( classEntry Decidable
+    , ( classWithAliases [("route","choose"),("none","lose")] Decidable
           [ Note ["Predicate"] "Consumes a value to produce a Boolean."
           , Note ["Comparison"] "Compares two inputs."
           , Note ["Equivalence"] "Checks whether two inputs are equivalent."
