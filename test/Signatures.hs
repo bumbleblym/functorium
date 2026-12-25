@@ -11,7 +11,8 @@ import qualified Data.Map.Strict as Map
 import qualified Data.Set as Set
 import qualified Functorium as C
 import Functorium.Constructors (known, origin, directionalWitnesses)
-import Functorium.ClassEntry (Note (..), attachDescriptions, resolveIdentifier, resolveLaw, Statement (..), Part (..))
+import Functorium.ClassEntry (Note (..), attachDescriptions, resolveIdentifier, resolveLaw, Reference (..), method, fnId, (.:.))
+import Functorium.Law (LawF (Law), Expr (..), Claim (..))
 import qualified Functorium.Declarations as D
 import Functorium.Universe (universe)
 import Functorium.Evidence (derivedOwner, indexSignatures)
@@ -359,11 +360,11 @@ checkShapes = do
   check "every shape seed is closed and well kinded" $
     all (\(_,_,_,term) -> kindOf [] term == Right Type) Shapes.seeds
   graph <- either (fail . show) pure (N.reductionGraph (map fst cases))
-  forM_ cases $ \(method,expected) -> do
-    let rows = Shapes.classify graph [v 't'] method
-    checkCase ("shape of " ++ show (renderTerm method)) $
+  forM_ cases $ \(candidate,expected) -> do
+    let rows = Shapes.classify graph [v 't'] candidate
+    checkCase ("shape of " ++ show (renderTerm candidate)) $
       [(s,d) | (s,d,_) <- rows] == expected &&
-      all (\(_,_,form) -> contextOf form == contextOf method) rows
+      all (\(_,_,form) -> contextOf form == contextOf candidate) rows
   where
     contextOf (Quant _ bs cs _) = (bs,cs)
     contextOf _ = ([],[])
@@ -379,26 +380,30 @@ checkSignatures = do
        all (resolves C.Category []) ["id","."] &&
        all (\n -> resolveIdentifier C.Arrow [C.Category] n == Right (C.MethodRef C.Category n)) ["id","."] &&
        all (isLeft . index []) ["id",".","<$>","index","foldMap"] &&
-       resolveLaw C.Lookup [] (Law "external" [Qualified C.Indexable "index"]) ==
-         Right (C.Equation "external" "index" [C.MethodRef C.Indexable "index"])
+       resolveLaw C.Lookup [] (Law "external" (Ref (Qualified C.Indexable "index") :=: "x")) ==
+         Right (Law "external" (Ref (C.MethodRef C.Indexable "index") :=: "x"))
+  let reading = fmap (\l -> (C.equation l,C.identifiers l)) . resolveLaw C.Arrow []
   check "arr embeds function identity into the category" $
-    resolveLaw C.Arrow [] (Law "Identity" [Method "arr"," ",Function "id"," = ",Method "id"]) ==
-      Right (C.Equation "Identity" "arr id = id"
-        [C.MethodRef C.Arrow "arr",C.Builtin "id",C.MethodRef C.Category "id"])
-  check "literal prose, operators and names contribute no references" $
-    let body = "id . index <$> fmap <.> arr -- id"
-    in resolveLaw C.Arrow [] (Law "opaque" [Literal body]) == Right (C.Equation "opaque" body [])
+    reading (Law "Identity" (method "arr" :@ fnId :=: method "id")) ==
+      Right ("arr id = id",[C.MethodRef C.Arrow "arr",C.Builtin "id",C.MethodRef C.Category "id"])
+  check "names in labels and variables contribute no references" $
+    reading (Law "id . index <$> fmap <.> arr -- id" ("id" :=: "arr")) == Right ("id = arr",[])
+  check "a formula cannot be smuggled in as a name" $
+    all (isLeft . reading . Law "bad" . (:=: "x"))
+      ["id . index", Symbol "arr id", Variable "", Infix "a" (method "arr") "b"]
   check "reference order comes from occurrences, including builtins after methods" $
-    resolveLaw C.Arrow [] (Law "reverse" [Method "id"," = ",Method "arr"," ",Function "id"]) ==
-      Right (C.Equation "reverse" "id = arr id"
-        [C.MethodRef C.Category "id",C.MethodRef C.Arrow "arr",C.Builtin "id"])
+    reading (Law "reverse" (method "id" :=: method "arr" :@ fnId)) ==
+      Right ("id = arr id",[C.MethodRef C.Category "id",C.MethodRef C.Arrow "arr",C.Builtin "id"])
   forM_ ["id",".","<$>"] $ \n ->
     check "explicit function namespace" $
-      resolveLaw C.Functor [] (Law "builtin" [Function n]) == Right (C.Equation "builtin" n [C.Builtin n])
-  forM_ [Function "arr",Qualified C.Functor "id",Method "fmap",Alias "both" "unknown",Presented "unit"] $ \part ->
-    check "invalid law reference rejected at its use" (isLeft (resolveLaw C.Arrow [] (Law "bad" [part])))
+      resolveLaw C.Functor [] (Law "builtin" (Ref (Function n) :=: "x")) ==
+        Right (Law "builtin" (Ref (C.Builtin n) :=: "x"))
+  forM_ [Function "arr",Qualified C.Functor "id",Method "fmap",Alias "both" "unknown",Presented "unit"] $ \ref ->
+    check "invalid law reference rejected at its use" $
+      isLeft (reading (Law "bad" (method "arr" :@ Ref ref :=: "y")))
   check "an inverse requires two resolved references" $
-    isLeft (resolveLaw C.Representable [] (Inverse "invalid" "index" (Method "tabulate")))
+    fmap C.inversePair (resolveLaw C.Representable [] (Law "variable" ("index" .:. method "tabulate" :=: fnId))) ==
+      Right Nothing
   let term = quantifyTerm Universal (Binder (name 'u') (Arrow Covariant Type Type) : binders "ab")
                (App (Var (name 'u')) [tensor Product (v 'a') (v 'b')])
   check "derived owner uses the catalogue binder, independent of both source spellings" $

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { frontendOnly } from '../catalogue.mjs'
 import catalogue from '../dist/catalogue.json' with { type: 'json' }
 import { atlas, declarations, entries, operations, operationsOf, providersOf, slices, structuralLinks } from '../dist/data.js'
 import { byId, charts, initialPoint, vertices } from '../dist/space.js'
@@ -180,9 +181,59 @@ for (const id of Object.keys(entries)) for (const ref of refs(id)) {
     assert(catalogue.relationships.some(e => e.presentationId === id && e.classId === ref.class))
   } else method(ref.class,ref.name)
 }
-// Each declared composition carries the ordered references used by the
-// atlas. Older downloaded snapshots can still display the plain equations.
-for (const concept of Object.values(catalogue.concepts)) for (const law of concept.laws) {
+// Walk actual syntax, including references under binders and premises. Earlier
+// downloaded snapshots still support the original display and identifier checks.
+function lawRefs({kind, contents}) {
+  switch (kind) {
+    case 'ref': return [contents]
+    case 'variable': case 'symbol':
+      assert.equal(typeof contents, 'string')
+      assert(!/\s/.test(contents))
+      return []
+    case 'group': return lawRefs(contents)
+    case 'lambda':
+      assert(contents[0].length)
+      return lawRefs(contents[1])
+    case 'forApplicative': return lawRefs(contents[1])
+    case 'apply': case 'pair': case 'leftSection': case 'rightSection':
+    case 'equal': case 'given': case 'both': case 'implies':
+      assert.equal(contents.length, 2)
+      return contents.flatMap(lawRefs)
+    case 'infix': case 'chain':
+      assert.equal(contents.length, 3)
+      return contents.flatMap(lawRefs)
+    default: assert.fail('Unknown expression node ' + kind)
+  }
+}
+
+const allLaws = Object.values(catalogue.concepts).flatMap(c => c.laws)
+if (!frontendOnly || allLaws.some(law => law.expression !== undefined)) {
+  for (const law of allLaws) {
+    assert.deepEqual(lawRefs(law.expression), law.identifiers, law.name)
+    const [lhs, rhs] = law.expression.contents
+    const [f, dot, g] = lhs.kind === 'infix' ? lhs.contents : []
+    const inverse = law.expression.kind === 'equal' && f?.kind === 'ref' && g?.kind === 'ref' &&
+      dot?.kind === 'ref' && dot.contents.kind === 'builtin' && dot.contents.name === '.' &&
+      rhs.kind === 'ref' && rhs.contents.kind === 'builtin' && rhs.contents.name === 'id'
+    assert.equal(law.kind === 'leftInverse', inverse, law.name)
+  }
+  const lawOf = (cls, name) => catalogue.concepts[cls].laws.find(law => law.name === name).expression
+  const ref = contents => ({kind:'ref', contents})
+  assert.deepEqual(lawOf('Arrow','Identity'), {kind:'equal', contents:[
+    {kind:'apply', contents:[ref({kind:'method', class:'Arrow', name:'arr'}), ref(identity)]},
+    ref(categoryId),
+  ]})
+  assert.equal(lawOf('MonadZip','Information preservation').kind, 'given')
+  assert.equal(lawOf('Indexable','Present keys').kind, 'implies')
+  assert.equal(lawOf('MonadPlus','Monoid identity').kind, 'chain')
+  assert.equal(lawOf('Alternative','Repetition (least solutions)').kind, 'both')
+  const zip = lawOf('ZipWithKey','Keyed pairing').contents[0]
+  const lambda = zip.contents[0].contents[0].contents[1]
+  assert.equal(lambda.kind, 'lambda')
+  assert.deepEqual(lambda.contents[0], ['k','a','b'].map(contents => ({kind:'parameter', contents})))
+  assert.equal(lambda.contents[1].contents[1].kind, 'pair')
+}
+for (const law of allLaws) {
   if (law.kind === undefined) continue
   assert.equal(law.kind, 'leftInverse')
   const [outer, composition, inner, result] = law.identifiers

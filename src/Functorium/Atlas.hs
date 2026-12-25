@@ -115,9 +115,7 @@ strong docs r = nub
   , let inverse f g = any (roundTrip c f g) (M.laws (docs c))
   , inverse m n, inverse n m ]
   where
-    roundTrip c f g (M.LeftInverse _ outer inner) =
-      (outer,inner) == (M.MethodRef c f,M.MethodRef c g)
-    roundTrip _ _ _ _ = False
+    roundTrip c f g law = M.inversePair law == Just (M.MethodRef c f,M.MethodRef c g)
     hits = [(t,c,D.methodLabel (D.MethodDecl m t),form)
            | ((t,(c,m)),(s,_,form)) <- methodCoordinates, s == slice r]
 

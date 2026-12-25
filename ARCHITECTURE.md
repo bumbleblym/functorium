@@ -84,12 +84,22 @@ The atlas defines the evidence statuses. Each interaction records the
 named instance examples and keys both the operation and unit of every
 participating cell.
 
-Declare a law as an ordered list of literal text and references in
-[Catalogue](src/Functorium/Catalogue.hs) or
-[Functors](src/Functorium/Functors.hs). Literal text is opaque. Each
-reference supplies its displayed spelling and its identity in the same
-place. [ClassEntry](src/Functorium/ClassEntry.hs) checks each occurrence
-before producing the equation and ordered references for the catalogue.
+Declare laws in [Catalogue](src/Functorium/Catalogue.hs) and
+[Functors](src/Functorium/Functors.hs) using the value expressions in
+[Law](src/Functorium/Law.hs). The type reducer works on a different
+language. A `LawF ref` pairs a title with a `Claim ref`. An equality
+joins two expression trees. Chains, conjunctions, hypotheses and
+qualifications retain their scope. `Expr ref` represents variables,
+constant symbols, references, application, infix operations, sections,
+pairs, grouping and lambda abstraction. Patterns distinguish names,
+wildcards, lazy matches and pairs. A name must be a single atom.
+
+For instance, Arrow’s identity law is declared as
+`Law "Identity" $ method "arr" :@ fnId :=: method "id"`.
+[ClassEntry](src/Functorium/ClassEntry.hs) traverses the tree to resolve
+each `Reference` to a `LawIdentifier`. Variables and symbols such as
+`x` and `Just` contribute no references. The same unresolved tree can
+serve multiple presentations because resolution uses each one's scope.
 
 - `Method` names a GHC declaration of the class or its ancestors. Prefer
   the class itself. Multiple paths to one declaration are harmless.
@@ -103,11 +113,18 @@ before producing the equation and ordered references for the catalogue.
   `arr id = id` the argument is `Function "id"` and the result is
   `Method "id"`, inherited from Category.
 
-An `Inverse` declaration supplies the two references in composition
-order. It generates the equation, the four references and the
-`leftInverse` tag. Ordinary equations keep their original JSON shape.
-The atlas uses the typed declaration directly. Neither matching display
-text nor an identical list of identifiers establishes an inverse.
+The catalogue exports the resolved tree as `expression`. Each node
+has a `kind` and its children or value in `contents`. Derive the
+displayed `equation` by rendering it and `identifiers` by folding it
+in display order, including repeated references. The Aeson decoder
+checks both projections and the optional `leftInverse` tag against the
+tree. Older downloaded snapshots still work in the frontend.
+
+The atlas recognises a left inverse only in an unconditional equality
+whose left side composes two references with function composition and
+whose right side is function identity. The strong pair requires both
+directions with the right class and methods. No phase reads names or
+mathematical evidence back from the displayed equation.
 
 Resolve display names separately from route keys. A cube method named
 for its class can name a cell with the same normal form. Guide conversions
@@ -809,6 +826,17 @@ The installed libraries share a directory already on the search path.
 Check the exporter before Nix shrinks its RUNPATH, since shrinking a
 temporary path leaves padding that depends on the build root’s length.
 The site is still static and contains only the generated data and web assets.
+
+Cabal’s standalone `-staticlib` mode bundles dependencies into separate
+archives for foreign callers. The package installs only the ordinary
+Haskell archives and shared objects. On Linux skip the unused bundles
+and check that each installed shared object has its static counterpart.
+Cabal copies the build directory for both objects and interfaces for
+each Haddock target. Target all three libraries explicitly to avoid
+making copies for programs that produce no documentation. Check for
+each documentation interface. Use bytecode for temporary dependencies
+of documentation splices on Linux. The package, its tests and the
+development shells keep their normal native builds.
 
 The Nix build runs Haddock with one worker to stabilise the order of its
 module table. Hyperlinked source still uses GHC’s unique numbers for local

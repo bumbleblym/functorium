@@ -10,7 +10,8 @@ module Functorium.Model
   , ClassId (..), PresentationId (..), ConceptId (..), conceptName
   , relatedClass, Atlas (..), Superclass (..)
   , Package (..), Concept (..), Source (..), Documentation, DocumentationFor (..)
-  , Law (..), name, equation, identifiers, LawIdentifier (..), spelling, Instance (..), Example (..), Relationship (..), Basis (..), Comparison (..)
+  , module Functorium.Law
+  , Instance (..), Example (..), Relationship (..), Basis (..), Comparison (..)
   ) where
 
 import Control.Monad (unless)
@@ -23,6 +24,7 @@ import Data.Maybe (listToMaybe)
 import Data.Text (Text)
 import Functorium.Evidence (providers)
 import Functorium.Identifiers
+import Functorium.Law
 import Functorium.Operations (Operation, operationTerm)
 import GHC.Generics (Generic)
 
@@ -53,51 +55,6 @@ data DocumentationFor law = Documentation
   , detail :: Text
   } deriving (Eq, Show, Generic)
 
--- | Only a declared inverse supplies evidence to the atlas. An ordinary
--- equation can have exactly the same spelling and references.
-data Law = Equation Text Text [LawIdentifier]
-         | LeftInverse Text LawIdentifier LawIdentifier
-  deriving (Eq, Show)
-
-name :: Law -> Text
-name (Equation label _ _) = label
-name (LeftInverse label _ _) = label
-
-equation :: Law -> Text
-equation (Equation _ body _) = body
-equation (LeftInverse _ f g) = spelling f <> " . " <> spelling g <> " = id"
-
-identifiers :: Law -> [LawIdentifier]
-identifiers (Equation _ _ refs) = refs
-identifiers (LeftInverse _ f g) = [f, Builtin ".", g, Builtin "id"]
-
-spelling :: LawIdentifier -> Text
-spelling (MethodRef _ n) = n
-spelling (MethodAlias alias _ _) = alias
-spelling (PresentationRef _ n) = n
-spelling (Builtin n) = n
-
-data LawIdentifier = MethodRef ClassId Text | MethodAlias Text ClassId Text
-                   | PresentationRef ClassId Text | Builtin Text
-  deriving (Eq, Show)
-
-instance ToJSON LawIdentifier where
-  toJSON (MethodRef cls n) = object ["kind" .= String "method","class" .= cls,"name" .= n]
-  toJSON (MethodAlias alias cls n) =
-    object ["kind" .= String "method","class" .= cls,"name" .= n,"alias" .= alias]
-  toJSON (PresentationRef cls n) = object ["kind" .= String "presentation","class" .= cls,"name" .= n]
-  toJSON (Builtin n) = object ["kind" .= String "builtin","name" .= n]
-
-instance FromJSON LawIdentifier where
-  parseJSON = withObject "law identifier" $ \o -> do
-    k <- o .: "kind" :: Parser Text
-    case k of
-      "method" -> do
-        alias <- o .:? "alias"
-        maybe MethodRef MethodAlias alias <$> o .: "class" <*> o .: "name"
-      "presentation" -> PresentationRef <$> o .: "class" <*> o .: "name"
-      "builtin" -> Builtin <$> o .: "name"
-      _ -> fail "Unknown law identifier kind"
 -- | A concrete type and an explanation of its behavior.
 data Instance = Instance { instanceType :: Text, instanceDescription :: Text } deriving (Eq, Show)
 -- | A GHCi example with the imports it needs.
@@ -157,27 +114,6 @@ data Catalogue = Catalogue
 -- | The schema accepted and emitted by the Aeson instances.
 schemaVersion :: Int
 schemaVersion = 1
-
-instance ToJSON Law where
-  toJSON law = object $
-    ["name" .= name law, "equation" .= equation law, "identifiers" .= identifiers law] ++
-    case law of
-      Equation {} -> []
-      LeftInverse {} -> ["kind" .= String "leftInverse"]
-
-instance FromJSON Law where
-  parseJSON = withObject "law" $ \o -> do
-    label <- o .: "name"
-    body <- o .: "equation"
-    refs <- o .: "identifiers"
-    kind <- o .:? "kind" :: Parser (Maybe Text)
-    case (kind,refs) of
-      (Nothing,_) -> pure (Equation label body refs)
-      (Just "leftInverse",[f,Builtin ".",g,Builtin "id"]) -> do
-        let law = LeftInverse label f g
-        unless (equation law == body) (fail "Inconsistent left inverse")
-        pure law
-      _ -> fail "Invalid law declaration"
 
 instance ToJSON Example
 instance FromJSON Example

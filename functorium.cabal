@@ -97,6 +97,7 @@ library
   exposed-modules:
     Functorium
     Functorium.Model
+    Functorium.Law
     Functorium.ClassEntry
     Functorium.Operations
     Functorium.Evidence

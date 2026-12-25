@@ -116,15 +116,22 @@ contravariant index and tabulate, and indexed traversals. Require
 traverse, mapM, traverse1, crosswalk, collect and collectM to meet their
 respective exchange methods. Keep Applicative and Monad distinct.
 Resolve namesakes by class and reject ambiguous inherited methods.
-Require literal prose containing method and operator names to yield
-no references. Check both orders of the builtin and inherited `id` in
-Arrow. Reject unknown methods, builtins, local spellings and presentation
-operations. Replace either declared Representable inverse with an
-ordinary equation that has identical text and references. The atlas
-must lose its strong evidence in both trials. Require both the Aeson
-round trip and rejection of inconsistent inverse data.
-Check disagreement keys in
-both orders and require an open result on a different instance.
+Check both orders of the builtin and inherited `id` in Arrow. Labels
+and variables supply no references. Reject whole equations disguised
+as variable names, invalid operators, unknown methods, builtins, aliases
+and presentation operations. Traverse the exported trees in Node and
+check ordered references, including those inside sections, lambdas and
+implications. Check the shape of nested pairs and lambda patterns.
+
+For each direction of Representable’s inverse laws, substitute a
+variable for the identically spelled identity reference. Separately
+add a condition that leaves the ordered references unchanged. The atlas
+must lose its strong pair in each case. Require both Aeson round trips.
+Change the formula, identifiers, inverse tag and tree independently
+and require each inconsistent record to fail decoding.
+
+Check disagreement keys in both orders and require an open result on a
+different instance.
 Distinguish free units from unanswered cells.
 Keep the standalone downloads consistent with the atlas. Check every
 binary and unit label against its own provider set in Node and Chrome.
@@ -547,6 +554,17 @@ revision with the same core count. Measure Haddock, setup, checks and
 the extra ARM rebuild separately. In the combined shell the splice
 timings printed from the Haskell shell’s cached test executables repeat.
 Look for actual compilation lines before counting another graph search.
+
+Measure time inside the three Haddock processes separately from
+Cabal’s setup and cleanup. In a private build, compare the size of
+`dist/build` with the object and interface copies that `Setup haddock
+--keep-temp-files` retains. Allow enough space for two copies per
+component. Compare the installed file lists and the ordinary `.a`
+files from the same sources with and without standalone bundles.
+Check that the installed exporter still produces identical bytes.
+For the bytecode comparison, keep the target list and build directory
+fixed and alternate the order of the two modes. Count each splice in
+both modes.
 
 When tuning Haddock compare the full documentation trees, including
 hyperlinked sources and the binary interfaces. Reading existing GHC

@@ -10,6 +10,7 @@
       forSystem = f: eachSystem (system: f nixpkgs.legacyPackages.${system});
       evidencePackages = p: map (name: p.${name})
         (nixpkgs.lib.splitString "\n" (nixpkgs.lib.removeSuffix "\n" (builtins.readFile ./src/evidence/packages)));
+      libraries = [ "core" "functorium-evidence" "functorium" ];
       library = pkgs: pkgs.haskellPackages.mkDerivation {
         pname = "functorium";
         version = "0.1.0.0";
@@ -27,6 +28,19 @@
           setupCompileFlags="$setupCompileFlags -dynamic"
         '';
         enableSharedExecutables = pkgs.stdenv.hostPlatform.isLinux;
+        # Cabal's --enable-static additionally runs GHC -staticlib to bundle
+        # all dependencies for foreign linking. Nothing installs or uses
+        # these bundles. Keep --enable-library-vanilla and --enable-shared.
+        enableStaticLibraries = !pkgs.stdenv.hostPlatform.isLinux;
+        postInstall = pkgs.lib.optionalString pkgs.stdenv.hostPlatform.isLinux ''
+          # Each installed library must still support both link modes.
+          mapfile -t shared < <(find "$out/lib" -name 'libHS*.so' -size +0c)
+          test "''${#shared[@]}" -eq ${toString (builtins.length libraries)}
+          for lib in "''${shared[@]}"; do
+            archive=$(basename "$lib" | sed 's/-ghc[0-9.]*\.so$/.a/')
+            test -n "$(find "$out/lib" -name "$archive" -size +0c)"
+          done
+        '';
         # ghc-pkg in the preprocessor must see the DB used by Cabal.
         preConfigure = ''
           export FUNCTORIUM_PACKAGE_DB="$packageConfDir"
@@ -92,6 +106,15 @@
         # The site and both test executables use the ordinary libraries.
         # Building a second set of .p_o files reruns both GHC splices.
         enableLibraryProfiling = false;
+        # Setup copies the build tree twice per component, even for
+        # executables and tests that do not produce documentation.
+        haddockFlags = pkgs.lib.optionals pkgs.stdenv.hostPlatform.isLinux
+          ((map (lib: "lib:${lib}") libraries) ++ [
+            # Only the documentation pass needs temporary splice dependencies.
+            # Interpret them without producing a second set of native objects.
+            "--haddock-option=--optghc=-fprefer-byte-code"
+            "--haddock-option=--optghc=-fbyte-code"
+          ]);
         # Haddock 2.32 interns module names in completion order. Restrict
         # its -j flag to one worker, leaving GHC and the tests parallel.
         preHaddock = ''
@@ -100,6 +123,9 @@
         '';
         postHaddock = ''
           NIX_BUILD_CORES="$buildCores"
+          for lib in ${pkgs.lib.concatStringsSep " " libraries}; do
+            test -n "$(find dist/doc/html -name "$lib.haddock" -size +0c)"
+          done
           # GHC uniques in hyperlinked source can still vary with one job.
           ${pkgs.python3}/bin/python3 ${./nix/haddock.py} dist/doc/html
         '';

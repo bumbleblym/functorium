@@ -5,6 +5,8 @@ module Main (main) where
 
 import Control.Monad (forM_)
 import Data.Aeson (eitherDecode, encode, fromJSON, toJSON, Result (..))
+import qualified Data.Aeson as JSON
+import qualified Data.Aeson.KeyMap as KeyMap
 import Data.Either (isLeft)
 import Data.Function (on)
 import Data.List (nub, permutations)
@@ -523,19 +525,31 @@ checkCatalogue :: IO ()
 checkCatalogue = do
   check "Aeson byte round trip" (eitherDecode (encode catalogue) == Right catalogue)
   check "Aeson value round trip" (fromJSON (toJSON catalogue) == Success catalogue)
-  -- Keep the rendered text and identifiers unchanged. Either missing
-  -- declaration alone must cost Representable its strong pair.
   let docs = documentation (concepts catalogue Map.! Class Representable)
-      inverses = [l | l@LeftInverse {} <- laws docs]
+      inverses = [l | l <- laws docs, Just _ <- [inversePair l]]
   check "both Representable inverses declared" (length inverses == 2)
   forM_ inverses $ \target -> do
-    let erase l | l == target = Equation (M.name l) (equation l) (identifiers l)
-                | otherwise = l
-        change c = c { documentation = docs { laws = map erase (laws docs) } }
-        altered = Map.adjust change (Class Representable) (concepts catalogue)
-    check "ordinary equations do not prove strong coordinates" $
-      atlasSlices (Atlas.atlas altered) /= atlasSlices (atlas catalogue)
-  check "contradictory inverse metadata cannot be decoded" $
+    let replace alt = Map.adjust (\c -> c { documentation = docs
+          { laws = [if l == target then alt else l | l <- laws docs] } }) (Class Representable) (concepts catalogue)
+        losesPair alt = atlasSlices (Atlas.atlas (replace alt)) /= atlasSlices (atlas catalogue)
+        sameText = target { expression = case expression target of
+          lhs :=: _ -> lhs :=: Variable "id"
+          _ -> error "expected equality" }
+        conditional = target { expression = Implies ("x" :=: "y") (expression target) }
+    check "an identically spelled variable cannot prove a strong pair" $
+      equation sameText == equation target && inversePair sameText == Nothing && losesPair sameText
+    check "identical references in a conditional law do not prove a strong pair" $
+      identifiers conditional == identifiers target && inversePair conditional == Nothing && losesPair conditional
+    -- Independently corrupt each projection, leaving the other fields intact.
+    let corrupt key value = case toJSON target of
+          JSON.Object o -> case fromJSON (JSON.Object (KeyMap.insert key value o)) :: Result Law of
+            Error _ -> True
+            Success _ -> False
+          _ -> False
+    check "contradictory inverse metadata cannot be decoded" $
+      and [corrupt "kind" JSON.Null, corrupt "equation" "id", corrupt "identifiers" (toJSON ([] :: [LawIdentifier])),
+           corrupt "expression" (toJSON (expression conditional)), corrupt "expression" (toJSON (expression sameText))]
+  check "a rendered formula cannot replace the tree" $
     isLeft (eitherDecode "{\"name\":\"bad\",\"kind\":\"leftInverse\",\"equation\":\"id\",\"identifiers\":[]}"
       :: Either String Law)
   check "all class and presentation IDs have matching entries" $

@@ -2,11 +2,11 @@
 {-# LANGUAGE OverloadedStrings #-}
 
 module Functorium.ClassEntry (classEntry, resolveLaws, resolveLaw, resolveIdentifier
-  , Statement (..), Part (..), superclassEdges, Note (..), attachDescriptions) where
+  , Statement, Reference (..), method, fnId, lam, (.:.), superclassEdges, Note (..), attachDescriptions) where
 
 import Data.Char (isAlpha)
 import Data.List (nub,sortOn)
-import Data.String (IsString (..))
+import Data.List.NonEmpty (NonEmpty (..))
 import qualified Data.Map.Strict as Map
 import Data.Text (Text)
 import qualified Data.Text as Text
@@ -73,28 +73,38 @@ attachDescriptions d notes = do
       _ -> Left ("ambiguous instance for " <> key)
       where key = Text.unwords (classLabel (classId d) : args)
 
--- | Literals are opaque. Only marked occurrences contribute references.
--- References supply both the visible spelling and the catalogue identity.
-data Part = Literal Text | Method Text | Qualified C.ClassId Text
-          | Alias Text Text | Presented Text | Function Text
+-- | The same expression language is used on both sides of name resolution.
+data Reference = Method Text | Qualified C.ClassId Text | Alias Text Text
+               | Presented Text | Function Text
 
-instance IsString Part where
-  fromString = Literal . Text.pack
+type Statement = C.LawF Reference
+type Expression = C.Expr Reference
 
-data Statement = Law Text [Part] | Inverse Text Part Part
+method :: Text -> Expression
+method = C.Ref . Method
+
+fnId :: Expression
+fnId = C.Ref (Function "id")
+
+infixr 8 .:.
+(.:.) :: Expression -> Expression -> Expression
+f .:. g = C.Infix f (C.Ref (Function ".")) g
+
+lam :: C.Pattern -> Expression -> Expression
+lam x = C.Lambda (x :| [])
 
 -- | Unqualified methods must have an unambiguous declaration in scope.
 -- Coherence laws can name an external method with Qualified.
 resolveIdentifier :: C.ClassId -> [C.ClassId] -> Text -> Either Text C.LawIdentifier
 resolveIdentifier cls scope n
-  | cls `elem` owners = method cls
+  | cls `elem` owners = found cls
   | otherwise = case filter (`elem` scope) owners of
       [] -> Left ("Unknown method " <> n <> " in " <> classLabel cls)
-      [c] -> method c
+      [c] -> found c
       cs -> Left ("Ambiguous " <> n <> " in " <> classLabel cls <> " among " <>
                   Text.intercalate ", " (map classLabel cs))
   where
-    method c = Right (C.MethodRef c n)
+    found c = Right (C.MethodRef c n)
     owners = Map.findWithDefault [] n methodNames
 
 methodNames :: Map.Map Text [C.ClassId]
@@ -102,17 +112,9 @@ methodNames = Map.fromListWith (++)
   [(methodLabel m,[classId d]) | d <- declarations, m <- methods d]
 
 resolveLaw :: C.ClassId -> [Text] -> Statement -> Either Text C.Law
-resolveLaw cls presented statement = case statement of
-  Law label parts -> do
-    chunks <- traverse render parts
-    pure (C.Equation label (Text.concat (map fst chunks)) (concatMap snd chunks))
-  Inverse label f g -> C.LeftInverse label <$> reference f <*> reference g
+resolveLaw cls presented statement = traverse reference statement >>= C.validateLaw
   where
     scoped = resolveIdentifier cls (ancestors cls)
-    render (Literal s) = Right (s,[])
-    render part = do
-      ref <- reference part
-      pure (C.spelling ref,[ref])
     reference (Method n) = scoped n
     reference (Qualified c n) = resolveIdentifier c [] n
     reference (Alias alias n) = do
@@ -126,7 +128,6 @@ resolveLaw cls presented statement = case statement of
     reference (Function n)
       | n `elem` ["id",".","<$>"] = Right (C.Builtin n)
       | otherwise = Left ("Unknown builtin " <> n)
-    reference (Literal t) = Left ("Expected a law reference, got " <> t)
 
 resolveLaws :: C.ClassId -> [Text] -> C.DocumentationFor Statement -> C.Documentation
 resolveLaws cls presented doc =
