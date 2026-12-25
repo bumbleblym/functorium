@@ -623,7 +623,7 @@ function search(slot){
 function guide(){
  openModal('info','<div class="modalTop">'+icon('book')+'<h2>Reading the graph</h2><button data-close class="iconBtn" aria-label="Close guide">'+icon('close')+'</button></div>'+
  '<div class="modalBody"><p><b>Solid arrows</b> point from a declared Haskell superclass to the class that requires it. Select a node to trace every prerequisite. Choose Clear focus, click the background or press Esc to see the whole page.</p>'+
- '<p><b>Dashed arrows</b> show conceptual extensions. For example, compatible bind can be extended with pure, but Bind is not a superclass of Monad. Analogies appear in Relationships. Operations lists the classes that provide each operation and unit.</p>'+
+ '<p><b>Dashed arrows</b> show conceptual extensions. For example, compatible bind can be extended with pure, but Bind is not a superclass of Monad. Analogies appear in Relationships. The atlas lists the classes that provide each operation and unit.</p>'+
  '<h3>Operation slices</h3><p>Open the dropdown showing the current slice to switch slices. A solid underline on the cube marks a supplied operation. A dotted underline marks a unit alone. Select an operation to highlight its providers on the graph. Matching types can have different implementations.</p>'+
  '<h3>Pages and libraries</h3><p>Switch pages to explore different topics. On Functor, use Branches to zoom into a topic. Use Libraries to filter the Haskell hierarchy by package. Faint dashed outlines mark filtered classes. A selected path keeps its prerequisites visible across packages.</p>'+
  '<h3>Equivalent presentations</h3><p>Switch presentations in the details panel. A ≃ label marks a presentation sharing its class’s position. The arrows always refer to the named class. Search and Compare include both forms and classes.</p>'+
@@ -633,15 +633,29 @@ function guide(){
 }
 modal.onclick=e=>{if(e.target.closest('[data-close]'))modal.close();else if(e.target===modal){let r=modal.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)modal.close()}};
 const operationsView = setupOperations(update, openModal)
+// Keep a single native control and its keyboard focus across atlas layouts.
+function showSlice(id){
+ const picker = $('#slice')
+ const label = picker.parentNode
+ const host = $(id==='cube' ? '.spaceToolbar' : '#tableView h1')
+ if(label.parentNode!==host){
+   const focused = document.activeElement===picker
+   host.insertBefore(label,host.querySelector('.cameraTools'))
+   if(focused) picker.focus({preventScroll:true})
+ }
+ picker.value=id
+ $('#sliceName').textContent=picker.selectedOptions[0].textContent
+}
 function render(old){
  const g=state.mode==='graph', ops=state.mode==='operations', table=state.mode==='table'
- $('#tableView').hidden=!table
- const picker = $('#slice')
- picker.value=table?state.slice:ops?'cube':''
- $('#sliceName').textContent=picker.selectedOptions[0].textContent
+ // During a gesture only the cube changes. Keep the shell and dropdown still.
+ if(ops && old?.mode==='operations') return operationsView.show(state,true)
  if(!ops&&old?.mode==='operations')operationsView.leave()
  if(!g&&drawer){drawer=false;setDrawer()}
  $('#operations').hidden=!ops
+ $('#tableView').hidden=!table
+ if(ops || (table && (old?.mode!=='table'||old.slice!==state.slice)))
+   showSlice(ops?'cube':state.slice)
  $('#explore').hidden=!g
  $('#compare').hidden=state.mode!=='compare'
  $('#toOperations').setAttribute('aria-current',ops||table)
@@ -650,14 +664,14 @@ function render(old){
  $('#guide').setAttribute('aria-label',helpLabel)
  $('#toGraph').setAttribute('aria-current',g)
  $('#toCompare').setAttribute('aria-current',state.mode==='compare')
- document.title=(table?slices.get(state.slice).name:ops?'Operations':g?state.selected:state.a+' vs '+state.b)+' · Functorium'
- if(ops)operationsView.show(state,old?.mode==='operations')
+ document.title=(table?slices.get(state.slice).name:ops?'Atlas':g?state.selected:state.a+' vs '+state.b)+' · Functorium'
+ if(ops)operationsView.show(state,false)
  else if(table){
-   $('#tableView').innerHTML=tableView(slices.get(state.slice),state.focused?slotOf(state.selected):null,state.operation)
+   $('#sliceContent').innerHTML=tableView(slices.get(state.slice),state.focused?slotOf(state.selected):null,state.operation)
    if(old?.slice!==state.slice || old?.mode!=='table') {
      $('#tableView').scrollTop=0
      if (old && document.activeElement === document.body)
-       $('#tableView [aria-pressed=true]').focus({preventScroll:true})
+       $('#slice').focus({preventScroll:true})
    }
  } else if(g){
    drawGraph()
@@ -667,7 +681,7 @@ function render(old){
    setDrawer()
  }else renderCompare()
 }
-$('#slice').innerHTML='<option value="" disabled>Slices</option>'+[...slices.values()].map(s=>
+$('#slice').innerHTML=[...slices.values()].map(s=>
   `<option value="${s.id}">${esc(s.name)}</option>`).join('')
 $('#slice').onchange=e=>openSlice(e.target.value)
 $('#toOperations').onclick=()=>{if(state.mode!=='operations')openSlice('cube')}

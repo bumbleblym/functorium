@@ -290,7 +290,7 @@ export function setupCamera(drawing, frames, reduced, prefs, charts, compassChan
     function step(now) {
       elapsed += Math.max(0, now - last) * prefs.speed
       last = Math.max(now, last)
-      const t = reduced.matches ? 1 : clamp(elapsed / 380, 0, 1),
+      const t = reduced.matches ? 1 : clamp(elapsed / 240, 0, 1),
         u = t * t * (3 - 2 * t)
       camera.pose = t === 1 ? end : interpolate(from, end, u)
       camera.zoom = z + (zoom - z) * u
@@ -438,7 +438,7 @@ export function setupCamera(drawing, frames, reduced, prefs, charts, compassChan
   }
   // The unoccupied toolbar gap and both margins share the drawing's
   // orbit surface. Native controls keep their own gestures and scrolling.
-  const control = (e) => e.target.closest('#projectionPicker,#cameraReset,#viewToggle')
+  const control = (e) => e.target.closest('.slicePicker,#projectionPicker,#cameraReset,#viewToggle')
   space.onpointerdown = (e) => {
     if (!control(e)) down(e)
   }

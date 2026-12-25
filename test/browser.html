@@ -157,7 +157,8 @@
     }
     click('#toOperations')
     check(visible('#sliceName') && $('#sliceName').textContent === 'Cube' &&
-      $('#slice').value === 'cube' && visible('.sliceNav label svg'), 'Named slice picker')
+      $('#slice').value === 'cube' && visible('.spaceToolbar .slicePicker svg') && !$('.top #slice') &&
+      $('#toOperations').textContent.trim() === 'Atlas', 'Named slice picker')
     const layoutCheck = () => {
       for (const id of ['.top', '#space', '.spaceToolbar', '#selectors', '#chartPicker', '#operations']) {
         const el = $(id),

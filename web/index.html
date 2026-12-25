@@ -16,13 +16,7 @@
 <header class="top">
   <a href="#operations" class="brand" aria-label="Functorium home"><img src="mark.svg" width="38" height="28" alt="">Functorium</a>
   <nav aria-label="View">
-    <div class="sliceNav">
-      <button id="toOperations" data-icon="cube" title="Return to the cube">Operations</button>
-      <label title="Choose an operation slice" data-icon="down">
-        <span id="sliceName" aria-hidden="true"></span>
-        <select id="slice" aria-label="Operation slice"></select>
-      </label>
-    </div>
+    <button id="toOperations" data-icon="cube" title="Return to the cube">Atlas</button>
     <button id="toGraph" data-icon="graph">Graph</button>
     <button id="toCompare" data-icon="compare">Compare</button>
   </nav>
@@ -40,9 +34,13 @@
         <button data-projection="cube" data-icon="cube" aria-label="Single cube" title="Single cube"><span>Single</span></button>
         <button data-projection="nested" data-icon="nested" aria-label="Nested cubes" title="Nested cubes"><span>Nested</span></button>
       </div>
+      <label class="slicePicker" title="Choose an operation slice" data-icon="down">
+        <span id="sliceName" aria-hidden="true"></span>
+        <select id="slice" aria-label="Operation slice"></select>
+      </label>
       <div class="cameraTools">
-      <button id="cameraReset" data-icon="reset" title="Reset camera (0)" aria-label="Reset camera" class="outline"><span>Reset</span></button>
-      <button id="viewToggle" data-icon="filter" title="View settings" aria-label="View settings" aria-controls="viewPanel" aria-expanded="false"></button>
+        <button id="cameraReset" data-icon="reset" title="Reset camera (0)" aria-label="Reset camera" class="outline"><span>Reset</span></button>
+        <button id="viewToggle" data-icon="filter" title="View settings" aria-label="View settings" aria-controls="viewPanel" aria-expanded="false"></button>
       </div>
     </div>
     <div id="gizmo" role="group" aria-label="Drag or use arrow keys to rotate the camera. Select an endpoint to align."></div>
@@ -94,7 +92,12 @@
   </section>
   </div>
 </main>
-<main id="tableView" hidden></main>
+<main id="tableView" hidden>
+  <div class="atlasPage">
+    <h1></h1>
+    <div id="sliceContent"></div>
+  </div>
+</main>
 <main id="explore" hidden>
   <section id="workspace" aria-label="Interactive hierarchy">
     <div class="graphBar">

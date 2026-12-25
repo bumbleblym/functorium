@@ -24,7 +24,7 @@ const icons={
  swap:'<path d="m16 3 4 4-4 4" /><path d="M20 7H4" /><path d="m8 21-4-4 4-4" /><path d="M4 17h16" />', // arrow-right-left
 };
 icons.nested=icons.cube+'<g transform="translate(6 6) scale(.5)" stroke-width="3">'+icons.cube+'</g>';
-// Original paths for the Operations controls, in the same 24-unit grid.
+// Original paths for the Atlas controls, in the same 24-unit grid.
 Object.assign(icons,{
  reset:'<path d="M4 4v6h6M4.4 9.5a8 8 0 1 1 0 5"/>',
  Tensor:'<circle cx="12" cy="12" r="9"/><path d="M5.64 5.64 18.36 18.36M5.64 18.36 18.36 5.64"/>',

@@ -299,7 +299,7 @@ dialog::backdrop{background:#0005;backdrop-filter:blur(2px)}
  .brand{gap:6px;font-size:var(--font-md)}
  .brand img{width:24px}
  .top nav{gap:5px}
- .top nav button{font-size:0;gap:0;width:33px}
+ .top nav button{font-size:var(--font-xs);gap:1px;flex-direction:column;min-width:44px}
  .top nav button svg{width:20px;height:20px}
  #explore{display:block;position:relative}#workspace{height:100%}
  .graphBar{top:8px;left:10px;right:10px}.bottomBar{bottom:calc(var(--handle) + 16px);left:14px;right:14px}
@@ -353,7 +353,7 @@ dialog::backdrop{background:#0005;backdrop-filter:blur(2px)}
  .modalFoot{font-size:var(--font-xs);gap:11px}
  #toast{width:max-content;max-width:95vw}
 }
-@media(max-width:365px){.segment button{font-size:var(--font-xs)}.actions{gap:0}.top nav button{width:29px}}
+@media(max-width:365px){.segment button{font-size:var(--font-xs)}.actions{gap:0}.top nav button{font-size:11px;min-width:40px}}
 @media(max-width:780px) and (max-height:699px){
  .graphBar{top:6px}
  .bottomBar{bottom:calc(var(--handle) + 6px)}

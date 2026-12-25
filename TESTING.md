@@ -579,6 +579,12 @@ For the bytecode comparison, keep the target list and build directory
 fixed and alternate the order of the two modes. Count each splice in
 both modes.
 
+To profile the documentation heap, add `-s` inside Haddock’s RTS
+options in a private build. Compare the same three library targets with
+and without the heap settings in alternating order. Record bytes copied,
+major collections, maximum memory, GC time and wall time for each process.
+Include Cabal setup and cleanup when reporting total elapsed time.
+
 When tuning Haddock compare the full documentation trees, including
 hyperlinked sources and the binary interfaces. Reading existing GHC
 interfaces alone lost instance source line numbers in Haddock 2.32.
@@ -703,7 +709,11 @@ against each revision's site. Use these samples for diagnosis only.
 
 Omitting the engine runs all three Playwright engines. A viewport alone
 selects the coordinate matrix, including every operation, chart, projection
-and theme. Other groups own their resize and gesture sequences. Combine
+and theme. For each coordinate viewport, reuse the tab across the two
+projections. Apply the same rule within the provider and graph sheet
+matrices. Change the query string, require a fresh document response and
+check that the case leaves both storage areas empty. Keep independent
+contexts for storage tests. Other groups own their resize and gesture sequences. Combine
 them explicitly with `--group coordinates` to restrict only that matrix.
 Run `python -B test/render.py` and `python3 test/browser.py google-chrome`
 without filters for full coverage. Installed Chrome can be selected with
@@ -728,7 +738,9 @@ without filters for full coverage. Installed Chrome can be selected with
   the keyboard inside it. Engines can disagree on which descendants of
   a closed disclosure match a visibility filter.
 - Wait for the application state or a frame boundary with a deadline.
-  Exercise reversal, cancellation and reduced motion. Check the committed
+  Exercise reversal, cancellation and reduced motion. At the wheel’s
+  halfway point check which name is visible on the front for each drag
+  direction, as well as its size, position and correspondence to the fields. Check the committed
   URL, selection, focus and camera after temporary interactions.
 - Exercise every live preference at its limits. Use saved records from
   earlier versions to check compatibility independently of the current

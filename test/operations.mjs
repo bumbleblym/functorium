@@ -17,11 +17,11 @@ assert.deepEqual(scroll([100, 100, 100], 80), [1, 1, 1])
 assert.deepEqual(scroll([15, 15], 200), [1, 1])
 
 const turn = slideTo(0, 1)
-assert.ok(Math.abs(turn(1000 / 32).position - (1 - 2 / Math.E)) < 1e-12)
-assert.ok(spring(0, 0, 1, 0.185).moving)
-assert.ok(!spring(0, 0, 1, 0.2).moving)
-assert.ok(turn(245).moving)
-assert.deepEqual(turn(255), { position: 1, velocity: 0, moving: false })
+assert.ok(Math.abs(turn(1000 / 44).position - (1 - 2 / Math.E)) < 1e-12)
+assert.ok(spring(0, 0, 1, 0.145).moving)
+assert.ok(!spring(0, 0, 1, 0.155).moving)
+assert.ok(turn(180).moving)
+assert.deepEqual(turn(190), { position: 1, velocity: 0, moving: false })
 for (const t of [5, 50, 128, 183, 201]) {
   const { position, velocity } = turn(t)
   for (const target of [0, 2]) {

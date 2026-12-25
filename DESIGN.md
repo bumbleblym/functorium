@@ -66,7 +66,10 @@ Record changes to responsibilities and invariants in Architecture.
 
 ## View-specific rules
 
-**Operations** — Show the current slice by name in the top bar. Keep the entire dropdown tappable and wrap long names on phones. Let position convey dimensions. Depth determines occlusion, even for a selected operation. Keep the compass and diagram in the same frame of reference and let axis endpoints align the view, as in [Blender’s navigation gizmo](https://docs.blender.org/manual/en/latest/editors/3dview/navigate/introduction.html).
+**Atlas** — Name each view in the navigation bar, including on phones.
+Keep the current slice dropdown with the diagram or table it controls.
+Make the whole caption tappable and let long names wrap. The foreground
+name on the coordinate wheel follows the drag. Let position convey dimensions. Depth determines occlusion, even for a selected operation. Keep the compass and diagram in the same frame of reference and let axis endpoints align the view, as in [Blender’s navigation gizmo](https://docs.blender.org/manual/en/latest/editors/3dview/navigate/introduction.html).
 
 Keep a shared operation recognisable at every coordinate. Use a solid
 underline for binary provision and a dotted one for a unit alone. Label

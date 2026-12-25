@@ -547,6 +547,9 @@ nothing about reversing a reduction.
 
 ## Operations and identity
 
+Atlas keeps the existing URLs. The native slice picker moves between
+the cube toolbar and the table heading. A change within the cube leaves
+navigation, the slice picker and the page title alone.
 An empty hash or `#operations` opens the default operation.
 [space.js](web/space.js) keys each vertex by domain then codomain,
 orientation before tensor. For example, `#operations=dual-sum.id-product`
@@ -575,7 +578,10 @@ positions of oplax pairs along opposing quadratic arcs with fixed midpoint.
 
 [coordinates.js](web/coordinates.js) measures unwrapped chart steps u.
 The nearest integer selects the chart. The blend (1 − cos πu)/2 drives
-the marker exchange. Track travel and gesture distance are independent.
+the marker exchange. On the coordinate wheel each name has a vertical
+position proportional to cos πδ and depth −sin πδ for its signed offset
+δ from the current position. The incoming name travels down the front
+during a downward drag. Track travel and gesture distance are independent.
 Release velocity supplies the tangent of the [switch spring](web/toggles.js)
 without changing the destination. Wheel bursts and compatibility clicks
 are coalesced to avoid repeated commits. One shared heading pair changes
@@ -811,7 +817,7 @@ of the current layer and ends at the selected operation. Dismissal, navigation o
 restores the committed view. One effective motion policy drives controls,
 CSS transitions and animation clocks.
 
-Operations derives the selection accent for controls from the page theme
+The atlas derives the selection accent for controls from the page theme
 and for diagram marks from the current canvas brightness. Both use the
 same colour preference. The diagram mixes its canvas colours in sRGB from
 the displayed Sum fraction. The face tone and optional shading reverse
@@ -852,6 +858,11 @@ making copies for programs that produce no documentation. Check for
 each documentation interface. Use bytecode for temporary dependencies
 of documentation splices on Linux. The package, its tests and the
 development shells keep their normal native builds.
+
+On Linux each Haddock process uses an 8 MiB nursery, a 256 MiB minimum
+old generation and a heap growth factor of six. These settings reduce
+repeated copying of live interfaces and annotations while rendering
+the HTML. They apply only to documentation.
 
 The Nix build runs Haddock with one worker to stabilise the order of its
 module table. Hyperlinked source still uses GHC’s unique numbers for local

@@ -1,6 +1,6 @@
 // Exact critically damped response shared by switches and chart slides.
-// Time is in seconds. A unit step settles in approximately 195 ms.
-export function spring(from, speed, target, time, omega = 42) {
+// Time is in seconds. A unit step settles in approximately 150 ms.
+export function spring(from, speed, target, time, omega = 56) {
   if (Number.isFinite(time)) {
     const delta = from - target
     const tangent = speed + omega * delta

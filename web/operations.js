@@ -535,7 +535,7 @@ export function setupOperations(update, openModal) {
     const corners = []
     camera.measure()
     if (landscape) {
-      for (const el of [$('projectionPicker'), space.querySelector('.cameraTools')]) {
+      for (const el of space.querySelectorAll('.spaceToolbar > *')) {
         const r = el.getBoundingClientRect()
         corners.push({ left: r.left - left, right: r.right - left, bottom: r.bottom - top })
       }
@@ -948,12 +948,12 @@ export function setupOperations(update, openModal) {
     const spinning = turn.running
     const count = route?.waves.length ?? 0
     const mobile = sheet.compact
-    const turnDuration = mobile ? 420 : 1000
-    const propagation = mobile ? 185 * count : 300 + count * 215
+    const turnDuration = mobile ? 300 : 520
+    const propagation = mobile ? 130 * count : 100 + count * 145
     const duration = Math.max(
-      startNested === endNested ? 0 : 300,
+      startNested === endNested ? 0 : 200,
       spinning ? turnDuration : 0,
-      count ? propagation : mobile ? 185 : 300,
+      count ? propagation : mobile ? 140 : 180,
     )
     function tick(time, initial = false) {
       const oldAngle = turn.angle,
@@ -1049,7 +1049,8 @@ export function setupOperations(update, openModal) {
         <dt>View settings</dt><dd>Adjust legibility and motion. Increase fade to make an element fainter. Nested cubes adds controls for the inner cube and its connections.</dd>
         <dt>Nested cubes</dt><dd>Tap the codomain tensor to switch layers. Hold either option to see both. Select a connecting edge to compare them.</dd>
         <dt>Single cube</dt><dd>Switch the codomain tensor to turn the cube inside out.</dd>
-        <dt>Coordinates</dt><dd>Drag the first row vertically, tap a neighbouring face, scroll or use ↑ and ↓.</dd>
+        <dt>Atlas</dt><dd>Open the Cube dropdown to choose a slice. On a table, open its heading to change slices.</dd>
+        <dt>Coordinate system</dt><dd>The wheel switches between Operational and Categorical. Drag vertically, tap a name, scroll or use ↑ and ↓. The operation stays selected.</dd>
         <dt>Rotate</dt><dd>Drag the cube or compass. Select a compass tip to face it.</dd>
         <dt>Zoom</dt><dd>Scroll or pinch over either view.</dd>
         <dt>Details</dt><dd>On small screens, tap or drag the handle for details. Use the arrow keys to adjust the sheet or Escape to dismiss.</dd>

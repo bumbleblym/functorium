@@ -114,6 +114,14 @@
             # Interpret them without producing a second set of native objects.
             "--haddock-option=--optghc=-fprefer-byte-code"
             "--haddock-option=--optghc=-fbyte-code"
+            # Haddock retains the interfaces and source annotations through
+            # HTML generation. Give its old generation more room between
+            # full collections. These RTS flags apply only to Haddock.
+            "--haddock-option=+RTS"
+            "--haddock-option=-O256m"
+            "--haddock-option=-F6"
+            "--haddock-option=-A8m"
+            "--haddock-option=-RTS"
           ]);
         # Haddock 2.32 interns module names in completion order. Restrict
         # its -j flag to one worker, leaving GHC and the tests parallel.

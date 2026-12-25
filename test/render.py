@@ -20,6 +20,10 @@ from playwright.sync_api import sync_playwright
 
 
 class Quiet(SimpleHTTPRequestHandler):
+    # Reuse loopback connections across the module graph in this archive.
+    protocol_version = "HTTP/1.1"
+    disable_nagle_algorithm = True
+
     def log_message(self, *args):
         pass
 
@@ -27,15 +31,20 @@ class Quiet(SimpleHTTPRequestHandler):
 @contextmanager
 def site():
     with ThreadingHTTPServer(("127.0.0.1", 0), partial(Quiet, directory="dist")) as server:
-        Thread(target=server.serve_forever, daemon=True).start()
+        Thread(target=server.serve_forever, args=(0.05,), daemon=True).start()
         try:
             yield f"http://127.0.0.1:{server.server_port}/"
         finally:
             server.shutdown()
 
 
+def fresh_document(page, url):
+    response = page.goto(url)
+    assert response is not None and response.ok, url  # Reject fragment-only navigation.
+
+
 def load_cube(page, url):
-    page.goto(url)
+    fresh_document(page, url)
     page.locator("#vertices .chosen").wait_for()
     page.evaluate("document.fonts.ready")
 
@@ -360,7 +369,7 @@ def check_compass(page):
           if (Math.abs(canvas.left+canvas.right-bounds.left-bounds.right) > .1 ||
               Math.abs(canvas.top+canvas.bottom-bounds.top-bounds.bottom) > .1)
             return 'off-centre drawing'
-          const widgets = [...document.querySelectorAll('#projectionPicker,.cameraTools')].map(box)
+          const widgets = [...document.querySelectorAll('.slicePicker,#projectionPicker,.cameraTools')].map(box)
           const near = (a,b) => Math.abs(a-b) < .08
           const x = box(g).left + box(g).width/2, y = box(g).top + box(g).height/2
           const {width,height} = bounds
@@ -654,10 +663,16 @@ def check_inspection(browser, url):
     assert not page.locator('.cubeEdge.inspected').count()
     page.clock.run_for(64)
     assert drawing.get_attribute('data-pose') != start
-    page.clock.run_for(200)
+    # Hover again late in the 240 ms reset, while the wire still moves.
+    page.clock.run_for(96)
+    approaching = drawing.get_attribute('data-pose')
     page.mouse.move(*midpoint(first))
     assert not page.locator('.cubeEdge.inspected').count()
+    page.clock.run_for(104)
+    settled = drawing.get_attribute('data-pose')
+    assert settled != approaching
     page.clock.run_for(160)
+    assert drawing.get_attribute('data-pose') == settled
     assert not page.locator('.cubeEdge.inspected,.choice.inspected,.paired').count()
     page.mouse.move(*midpoint(second))
     check(second,1,False)
@@ -1703,7 +1718,14 @@ def check_settings_camera(browser,url):
                        '#gizmo button span:first-child']:
             drawing.press('Home')
             pose = camera()[0]
-            x,y = centre(target) if target else empty
+            if target == '.spaceToolbar':
+                left = page.locator('#projectionPicker').bounding_box()
+                right = page.locator('.slicePicker').bounding_box()
+                x = (left['x'] + left['width'] + right['x']) / 2
+                y = centre(target)[1]
+                assert left['x'] + left['width'] < x < right['x']
+            else:
+                x,y = centre(target) if target else empty
             page.mouse.move(x,y)
             page.mouse.down()
             assert state()==before, (w,target,'press')
@@ -2019,10 +2041,13 @@ def check_providers(browser,url):
         (844,390,'dual-product.dual-product','Functor','Functor'),
         (1440,960,'dual-product.dual-product','Functor','Unzip'),
     ]
-    for w,h,point,primary,destination in cases:
-        page=browser.new_page(viewport=dict(width=w,height=h), reduced_motion='reduce')
-        page.goto(url+'#operations='+point)
-        page.locator('#vertices .chosen').wait_for()
+    # Each URL loads a fresh document at its requested size. Reuse the
+    # process and immutable module cache within this read-only matrix.
+    page = browser.new_page(reduced_motion='reduce')
+    for i,(w,h,point,primary,destination) in enumerate(cases):
+        page.set_viewport_size(dict(width=w,height=h))
+        load_cube(page, url+f'?provider={i}#operations='+point)
+        assert page.locator('#vertices .chosen').get_attribute('data-point') == point
         if page.locator('#operations.compact').count():
             page.locator('#sheetHandle').press('ArrowUp')
             page.locator('#sheetHandle').press('ArrowUp')
@@ -2061,7 +2086,8 @@ def check_providers(browser,url):
         assert page.locator('#details h1').text_content()==destination
         assert not page.locator('#details').get_by_text('Compatibility', exact=True).count()
         assert page.locator('.node[aria-pressed=true]').get_attribute('data-node')==destination
-        page.close()
+        assert page.evaluate("!localStorage.length && !sessionStorage.length")
+    page.close()
     # A new set of providers must not shift the open unit to a different section.
     page=browser.new_page(viewport=dict(width=1440,height=960), reduced_motion='reduce')
     page.goto(url+'#operations=id-product.id-product')
@@ -2340,13 +2366,16 @@ def check_stage(page):
               Math.abs(r.top+r.bottom-top.top-top.bottom)>1.1)) return error('header overlap')
           if (nav.length!==3 || nav.some(b=>!b.textContent.trim() ||
               b.scrollWidth>b.clientWidth+1 || (innerWidth<=780 &&
-              (parseFloat(getComputedStyle(b).fontSize)!==0 || box(b.querySelector('svg')).width<18))))
+              (parseFloat(getComputedStyle(b).fontSize)<11 || box(b.querySelector('svg')).width<18))))
             return error('navigation')
           if (Math.abs(canvas.left+canvas.right-stage.left-stage.right)>.1 ||
               Math.abs(canvas.top+canvas.bottom-stage.top-stage.bottom)>.1 ||
               document.documentElement.scrollHeight>innerHeight+1) return error('stage')
+          const tools = [...document.querySelectorAll('.spaceToolbar > *')].map(box)
+          if (tools.some((b,i)=>b.left < (i ? tools[i-1].right : stage.left) || b.right>stage.right))
+            return error('toolbar overlap')
           return {header:header.concat(nav.map(box)).map(r=>[r.x,r.y,r.width,r.height]),
-              x:Math.round(stage.left+.57*stage.width),top:stage.top+3,bottom:stage.bottom-5}
+              x:Math.round((tools[0].right + tools[1].left)/2),top:stage.top+3,bottom:stage.bottom-5}
         }""")
         assert 'error' not in info,(w,h,info)
         if w==402:
@@ -2593,7 +2622,7 @@ def check_slide(page):
             const offset = +dial.closest('.chart').style.getPropertyValue('--offset')
             const style = getComputedStyle(dial)
             const angle = Math.PI*offset
-            const height = 22*(.95 + .05*Math.cos(angle) + .035*Math.sin(angle))
+            const height = 22*(.95 + .05*Math.cos(angle) - .035*Math.sin(angle))
             const y = centre(field)+11*(Math.cos(angle)-1)
             const icon = box(dial.querySelector('svg')), word = box(dial.querySelector('span'))
             if (Math.abs((icon.left+word.right)/2 - box(el).left - box(dial.parentNode).width/2)>1)
@@ -2605,6 +2634,13 @@ def check_slide(page):
           }
           if (distance===.5 && dials.filter(d=>+getComputedStyle(d).opacity>0).length!==1)
             return 'rear ink at crossing'
+          // At the crossing only the label following the drag is in front.
+          if (Math.abs(dy)===28) {
+            const front = dials.find(d=>+getComputedStyle(d).opacity>0)
+            const name = dy>0 ? 'Categorical' : 'Operational'
+            if (front.ariaLabel!==name || front.closest('.chart').style.zIndex!=='1')
+              return ['backwards wheel',dy,front.ariaLabel]
+          }
           if (text.some(e=>Math.abs(centre(e)-centre(field)-22*(dy/56+step))>.6)) return 'tracking'
           const heads = all('.headings').filter(h=>box(h).height && +getComputedStyle(h).opacity>0)
           if (all('.domains').length!==1 || heads.length !== (distance>=.45?0:step%2?1:2))
@@ -2737,13 +2773,14 @@ VIEWPORTS = [(320, 568), (568, 320), (402, 681), (390, 760), (844, 390),
 
 def check_coordinates(browser, url, width, height):
     """Visit all 16 states in both coordinate systems, projections and themes."""
+    page = browser.new_page(viewport=dict(width=width,height=height), reduced_motion="reduce")
+    errors = []
+    page.on("pageerror", lambda error: errors.append(str(error)))
     for projection in ["cube", "nested"]:
-        # Fresh documents keep the exhaustive, unpaced matrix below
-        # WebKit's history write limit. No mocking of shared routes.
-        page = browser.new_page(viewport=dict(width=width,height=height), reduced_motion="reduce")
-        errors = []
-        page.on("pageerror", lambda error: errors.append(str(error)))
-        load_cube(page, url)
+        # A distinct document for each projection keeps the exhaustive
+        # matrix below WebKit's history limit. Share only the browser cache.
+        load_cube(page, url + "?coordinates=" + projection)
+        assert page.locator('[data-projection=cube]').get_attribute("aria-pressed") == "true"
         page.locator(f'[data-projection={projection}]').click()
         for chart in ["operational","categorical"]:
             if page.locator("#chartPicker").get_attribute("data-system") != chart:
@@ -2846,7 +2883,8 @@ def check_coordinates(browser, url, width, height):
                 }""")
                 assert result == 16, (width, height, projection, chart, theme, result)
         assert not errors, errors
-        page.close()
+        assert page.evaluate("!localStorage.length && !sessionStorage.length")
+    page.close()
 
 
 def check_atlas(browser, url):
@@ -2854,12 +2892,16 @@ def check_atlas(browser, url):
         page = browser.new_page(viewport=dict(width=width, height=height), reduced_motion="reduce")
         page.goto(url + "#page=functor&selected=Apply")
         page.locator("#details .provision.lit").first.wait_for()
+        assert not page.locator("#slice").is_visible()
         assert page.locator('.wire.dep[data-a="Functor"][data-b="Apply"]').count() == 1
         page.locator("#toOperations").click()
         pairing = "id-product.id-product"
         choice = "id-sum.id-product"
 
         def check_picker(name):
+            assert page.locator(".top #slice").count() == 0
+            host = ".spaceToolbar" if name == "Cube" else "#tableView h1"
+            assert page.locator(host + " #slice").is_visible()
             assert page.locator("#sliceName").is_visible()
             assert page.locator("#sliceName").text_content() == name
             assert page.locator("#slice").evaluate("""select => {
@@ -2891,6 +2933,14 @@ def check_atlas(browser, url):
         check_apply(choice)
         page.locator('#selectors [data-axis="0"][data-value="Product"]').click()
         check_apply(pairing)
+        # The same native picker must work both ways without losing class focus.
+        page.locator('#slice').focus()
+        page.locator('#slice').select_option('composition')
+        check_picker("Composition")
+        assert page.locator('#slice').evaluate('el=>el===document.activeElement')
+        page.locator('#slice').select_option('cube')
+        check_apply(pairing)
+        assert page.locator('#slice').evaluate('el=>el===document.activeElement')
         for name in ("composition", "strengths", "distributive", "fixed", "base", "closed"):
             page.locator("#slice").select_option(name)
             check_picker({"fixed": "Fixed functors", "distributive": "Distributive laws"}.get(name, name.title()))
@@ -3011,9 +3061,10 @@ def check_inspector_actions(browser, url):
 
 def check_graph_sheet(browser, url):
     """The class sheet covers the graph without moving it or burying the source."""
+    page = browser.new_page(has_touch=True, reduced_motion='reduce')
     for w,h,subject in [(320,568,'Contra.Representable'), (402,874,'Apply'), (568,320,'Monoidal')]:
-        page = browser.new_page(viewport=dict(width=w,height=h), has_touch=True, reduced_motion='reduce')
-        page.goto(url+'#selected='+subject)
+        page.set_viewport_size(dict(width=w,height=h))
+        fresh_document(page, url+f'?sheet={w}#selected='+subject)
         page.locator('#details h1').wait_for()
         page.evaluate("document.fonts.ready")
         handle = page.locator('#mobilePeek')
@@ -3060,7 +3111,8 @@ def check_graph_sheet(browser, url):
         check(True)
         page.locator('#pairNow').click()
         assert page.locator('#compare a').count()==page.locator('#compare .crumb a').count()==2
-        page.close()
+        assert page.evaluate("!localStorage.length && !sessionStorage.length")
+    page.close()
 
 
 def check_branches(browser, url):

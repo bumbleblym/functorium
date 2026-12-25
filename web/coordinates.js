@@ -37,8 +37,8 @@ export function wheelGestures() {
 
 export function slideTo(from, target, velocity = 0) {
   return (elapsed) => {
-    // A unit step reaches the shared settling tolerance in about 250 ms.
-    const state = spring(from, velocity, target, elapsed / 1000, 32)
+    // A unit step reaches the shared settling tolerance in about 185 ms.
+    const state = spring(from, velocity, target, elapsed / 1000, 44)
     // A fast release can initially carry the slide away from its stop.
     // Ease just that excursion into the available half-step, preserving
     // the tangent at release without briefly committing the other chart.
@@ -71,7 +71,7 @@ function chartRow(system) {
   const name =
     icon(label) + `<span>${short}<span class="chartSuffix">${label.slice(short.length)}</span></span>`
   return `<div class="chart" data-chart="${system}">
-    <div class="names"><button class="rowLabel dial" aria-label="${label}" title="${label} · Drag or use ↑ and ↓ to change coordinates">
+    <div class="names"><button class="rowLabel dial" aria-label="${label}" title="${label} · Coordinate system · Drag or use ↑ and ↓">
       ${name}
     </button></div>
     <div class="fields">${field(system, 1)}${field(system, 2)}</div>
@@ -141,7 +141,8 @@ export function setupCoordinates(root, frames, reduced, prefs, change) {
       // Only the rear name fades at the crossing. No copies or wrap jumps.
       const phase = Math.PI * offset
       const level = Math.cos(phase)
-      const depth = Math.sin(phase)
+      // A pull down brings the upper name down the front of the wheel.
+      const depth = -Math.sin(phase)
       const dial = dials[i]
       const opacity = (0.825 + 0.175 * level) * (1 - smoothstep(0.35, 0.93, -depth))
       const scale = 0.95 + 0.05 * level + 0.035 * depth

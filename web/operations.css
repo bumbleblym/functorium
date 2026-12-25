@@ -70,17 +70,30 @@
 /* Reserve both icon ends and enough room for Contravariant with padding. */
 @container(width < calc(60px + 7.5em)) {.binary .suffix {display:none}}
 .spaceToolbar .binary {flex:none}
+.spaceToolbar .slicePicker {font-size:var(--font-sm);flex:none;margin-left:auto}
 #projectionPicker {width:134px;height:var(--tool-height)}
 #operations .spaceToolbar .binary button {height:36px}
 @container(max-width:575px) {
   #cameraReset span {display:none}
   #operations #cameraReset {font-size:var(--font-lg);padding:0;width:36px;height:36px}
 }
-@container(max-width:332px) {
+@container(max-width:356px) {
   .spaceToolbar {gap:3px}
   #projectionPicker {width:114px}
   #operations .spaceToolbar .binary {--target:27px;font-size:var(--font-xs)}
   #operations #cameraReset,#operations #viewToggle {width:34px}
+}
+/* Shallow stages share the drawing with the toolbar. Leave the
+   centre clear for the upper vertices of the inner cube. */
+.compact:not(.stacked) .spaceToolbar {gap:4px}
+.compact:not(.stacked) .slicePicker {
+  align-self:flex-start;min-height:36px;min-width:78px;padding-inline:8px
+}
+@container(max-width:289px) {
+  .spaceToolbar .slicePicker,.compact:not(.stacked) .slicePicker {min-width:72px;padding-inline:6px;gap:4px}
+}
+@container(max-width:271px) {
+  .cameraTools {flex-direction:column}
 }
 #space {touch-action:none;-webkit-user-select:none;user-select:none;cursor:grab}
 #space:active {cursor:grabbing}
@@ -577,16 +590,16 @@ dl.providers {display:grid;grid-template-columns:max-content minmax(0,1fr);align
   .choice button[aria-pressed=false]:last-child {margin-right:-2px}
 }
 /* The canvas and the inspector share the application theme. */
-#space :is(#drawing,#gizmo,.cameraTools,.spaceToolbar .segment) {
+#space :is(#drawing,#gizmo,.cameraTools,.spaceToolbar .segment,.slicePicker) {
   --text:#f0f0f0;--mid:#c5c5c5;--muted:#a1a1a1;--bg:#111112;
   --accent:var(--ink);--tint:color-mix(in srgb,var(--accent) 13%,transparent);
   --panel:#19191a;--surface:#222223;--border:#363637;--hover:#2c2c2d;
 }
-#space.bright :is(#drawing,#gizmo,.cameraTools,.spaceToolbar .segment) {
+#space.bright :is(#drawing,#gizmo,.cameraTools,.spaceToolbar .segment,.slicePicker) {
   --text:#1c1c1c;--mid:#434343;--muted:#686868;--bg:#fff;
   --panel:#fafafa;--surface:#f1f1f1;--border:#d9d9d9;--hover:#e8e8e8;
 }
-.cameraTools {display:flex;flex:none;margin-left:auto;align-items:center;gap:2px}
+.cameraTools {display:flex;flex:none;align-items:center;gap:2px}
 #viewToggle,#viewClose {width:34px;height:34px;color:var(--muted);border-radius:5px}
 #viewToggle[aria-expanded=true] {background:var(--tint);color:var(--accent)}
 #viewPanel {

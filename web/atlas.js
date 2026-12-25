@@ -79,8 +79,6 @@ export function provisionGraph(cls, selected) {
 }
 
 export function tableView(slice, cls, selected) {
-  const nav = [...slices.values()].map(s =>
-    `<button data-slice="${s.id}" aria-pressed="${slice === s}">${esc(s.name)}</button>`).join('')
   const body = slice.rows.map(row => {
     const id = row.operation
     const providers = providersOf(id)
@@ -95,9 +93,7 @@ export function tableView(slice, cls, selected) {
       <th scope="row">${operationLink(id,row.name)}<code>${highlight(row.signature)}</code></th>
       ${cells.join('')}</tr>`
   })
-  return `<div class="atlasPage">
-    <div class="sliceList" role="group" aria-label="Slices">${nav}</div>
-    <h1>${esc(slice.name)}</h1><code class="shape">${esc(slice.shape)}</code>
+  return `<code class="shape">${esc(slice.shape)}</code>
     ${slice.boundary ? `<p>${esc(slice.boundary)}</p>` : ''}
     ${cls ? `<p>Highlighting operations of ${link(cls)}</p>` : ''}
     <table><thead><tr><th>Operation</th><th>Lax</th><th>Oplax</th><th>Strong</th></tr></thead>
@@ -105,5 +101,5 @@ export function tableView(slice, cls, selected) {
     <p class="key">— No provision recorded here. ${slice.id === 'base'
       ? 'Strong marks actions using both directions. A + joins requirements on the same constructor.'
       : 'Strong requires inverse maps in both directions.'}</p>
-    ${slice.rows.some(r => r.operation === selected) ? operationDetails(selected) : ''}</div>`
+    ${slice.rows.some(r => r.operation === selected) ? operationDetails(selected) : ''}`
 }
