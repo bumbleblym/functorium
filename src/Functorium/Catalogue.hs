@@ -4,7 +4,7 @@
 -- | Canonical definitions, laws, instances, links and comparison notes.
 module Functorium.Catalogue (catalogue) where
 
-import Functorium.Laws (classSource, formVocabulary, formOwner, formLaws, transformationSets)
+import Functorium.Laws (classSource, formVocabulary, formOwner, formLaws, transformationSets, bookReadings, supplementary)
 import qualified Data.Map.Strict as Map
 import Functorium.Declarations (packageVersions)
 import Functorium.Model
@@ -25,6 +25,8 @@ catalogue = Catalogue
   { atlas = A.atlas (concepts catalogue)
   , lawSources = Map.fromList [(Class c, classSource c) | c <- [minBound .. maxBound]]
   , lawSets = transformationSets
+  , lawReadings = bookReadings
+  , lawCredits = supplementary
   , packages = Map.fromList packageVersions
   , concepts = Map.fromList $ Functors.entries ++
     [ ( classEntry Functor
@@ -282,7 +284,7 @@ catalogue = Catalogue
             , Instance "Const m" "Uses the underlying monoid for the unit and product."
             ]
           , example = Example "let unit = Just ()\nfmap (const 7) unit\n-- Just 7\n\nliftA2 (,) (Just 1) (Just 2)\n-- Just (1,2)" "import Control.Applicative"
-          , detail = "Recover `pure a = fmap (const a) unit`. Here `assoc ((a,b),c) = (a,(b,c))` and `(f *** g) (a,b) = (f a,g b)`. Recover application with `fmap (uncurry ($)) (pair fs xs)`."
+          , detail = "Recover `pure a = fmap (const a) unit`. Here `assoc (a,(b,c)) = ((a,b),c)` and `(f *** g) (a,b) = (f a,g b)`. Recover application with `fmap (uncurry ($)) (pair fs xs)`."
           })
       )
     , ( presentation SumPairing (BasedOn Alt) (\canonical -> Documentation

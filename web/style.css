@@ -217,6 +217,9 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;margin:0;font-size:var(--font-sm
 .lawSource cite,.law h4 small{font:var(--font-xs)/1.5 var(--mono);color:var(--muted)}
 .lawSource p{margin-top:8px}
 .law h4 small{display:inline-block;margin-left:8px;max-width:calc(100% - 8px)}
+.readings summary{cursor:pointer;padding-block:5px}
+.readings details{padding-left:10px;border-left:1px solid var(--border)}
+.readings blockquote{color:var(--text);white-space:pre-wrap}
 .lawSource details{margin-top:8px}
 .lawSource cite a{text-decoration:underline;text-underline-offset:3px}
 .law .presentation,.law .local{color:var(--fn)}

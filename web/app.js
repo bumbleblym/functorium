@@ -117,7 +117,29 @@ const sections = [
     mixed: 'Instances and concrete types', icon: 'cube', render: d => instanceList(d.instances) },
   { key: 'example', title: 'Example', icon: 'terminal', render: d => codeBlock(d.example, 'example', d.imp) },
 ]
-function lawList({ laws, lawSource: source, pkg, url }) {
+function readingList(readings) {
+  if (!readings?.length) return ''
+  const label = ({kind, contents}) => {
+    if (kind === 'citation') return contents[1]
+    const [pkg,version,{kind: type, contents: loc}] = contents
+    const title = type === 'classDoc' ? loc : loc.join(type === 'methodDoc' ? '.' : ' · ')
+    return title + ' · ' + pkg + ' ' + version
+  }
+  const item = ({passage, disposition, correction}) => {
+    const [who,why] = disposition.contents
+    const text = disposition.kind === 'written' ? who + ' · ' + why :
+      (disposition.kind === 'outside' ? 'Outside the logic' : 'Omitted') + ' · ' +
+        (who === 'InstanceSpecific' ? 'Instance specific' : who) + '. ' + why
+    return `<blockquote>${esc(passage)}</blockquote><p>${esc(text)}</p>` +
+      (correction ? `<p>Correction · ${esc(correction)}</p>` : '')
+  }
+  return '<details class="lawSource readings"><summary>Source readings (' + readings.length + ')</summary>' +
+    readings.map(({source,entries}) => '<details><summary>' + esc(label(source)) + '</summary>' +
+      (entries.length ? entries.map(item).join('') : '<p>No law stated here.</p>') +
+      '</details>').join('') + '</details>'
+}
+
+function lawList({ laws, lawSource: source, credits, readings, pkg, url }) {
   const coverage = {
     Documented: 'Explicit laws',
     Descriptive: 'Laws from the description',
@@ -138,10 +160,11 @@ function lawList({ laws, lawSource: source, pkg, url }) {
   function badge(info) {
     if (!info) return ''
     if (typeof info === 'string') return `<small>${esc(info)}</small>`
+    if (info.readings) return '<small>Documented</small>'
     return `<small>${esc(info.source)} · ${esc(info.kind)}</small>`
   }
-  return (source ? citation(source) : '') + laws.map(([law, sets]) =>
-    `<div class="law"><h4>${esc(law.name)}${badge(source?.status[law.name])}</h4><pre>${lawMarkup(law)}</pre>` +
+  return (source ? citation(source) : '') + readingList(readings) + laws.map(([law, sets]) =>
+    `<div class="law"><h4>${esc(law.name)}${badge(credits?.[law.name])}</h4><pre>${lawMarkup(law)}</pre>` +
     sets.map(([id,conditions]) => `<details><summary>${esc(id)}</summary>` +
       conditions.map(l => `<pre>${lawMarkup(l)}</pre>`).join('') + '</details>').join('') + '</div>').join('')
 }

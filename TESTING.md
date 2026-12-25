@@ -147,9 +147,18 @@ browser that the two spellings of `id` in Arrow identity have distinct
 owners.
 Exercise quoted subtraction and an unrelated minus of the same spelling.
 
+Follow [LAW.md](LAW.md) to review the installed sources. Run
+`python3 test/law-docs.py` after the combined shell builds the export.
+Delete an empty method reading, stale a version, change one expected
+equation, duplicate a citation, remove the book's citation alone and
+leave a gap reason blank. Require each fault to be rejected. Check that
+the module sections and the paper have their own readings and that
+cross-class references resolve to the right owner.
+
 Iterate on equations with `cabal build lib:functorium-laws`. As a negative
 control in a private tree, replace the right side of Functor identity
-with `fn QUnit`. Require a type error in `_law_Functor_Identity` even on a
+with `fn QUnit`. For type-error probes change the expected printout
+in the private audit too, so the text check can pass first. Require a type error in `_law_Functor_Identity` even on a
 warm build. Also substitute `method "id"` for `fnId` inside `arr`.
 Expect an error in `_law_Arrow_Identity` because the arrow parameter
 is rigid. A fictitious version in `reviewed Base` must fail the library

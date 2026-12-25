@@ -4,6 +4,25 @@ import catalogue from './catalogue.json' with { type: 'json' }
 if (catalogue.schemaVersion !== 1) throw new Error('Unsupported catalogue version')
 const { concepts, packages, relationships, comparisons } = catalogue
 const lawSets = new Map(catalogue.lawSets?.map(set => [set.id, set.conditions]))
+// Index the audit once, including readings with no equations and citations
+// from another class. The catalogue stores each passage only at its source.
+const readings = new Map()
+for (const reading of catalogue.lawReadings ?? []) {
+  const { source, entries } = reading
+  const [pkg,,location] = source.contents
+  const owners = new Set()
+  if (source.kind === 'citation') owners.add(pkg)
+  else if (location.kind === 'methodDoc') owners.add(location.contents[0])
+  else if (location.kind === 'classDoc') owners.add(location.contents)
+  else for (const [id,c] of Object.entries(concepts))
+    if (c.package === pkg && c.module === location.contents[0]) owners.add(id)
+  for (const { disposition } of entries)
+    if (disposition.kind === 'written') owners.add(disposition.contents[0])
+  for (const id of owners) {
+    if (!readings.has(id)) readings.set(id, [])
+    readings.get(id).push(reading)
+  }
+}
 export const sourceRoots = Object.fromEntries(
   Object.entries(packages).map(([pkg, version]) => [pkg, pkg + '-' + version]),
 )
@@ -43,6 +62,8 @@ for (const [id, c] of Object.entries(concepts)) {
     def: c.definition,
     alt: c.alternative,
     lawSource: catalogue.lawSources?.[id],
+    credits: catalogue.lawSources?.[id]?.status ?? catalogue.lawCredits?.[id],
+    readings: readings.get(id),
     laws: c.laws.map(law => [law,
       (law.premises ?? []).filter(p => p.kind === 'transformation' && lawSets.has(p.contents[0]))
         .map(({ contents: [id] }) => [id, lawSets.get(id)])]),

@@ -12,7 +12,7 @@ maintainer:    bumbleblym@users.noreply.github.com
 homepage:      https://bumbleblym.github.io/functorium/
 bug-reports:   https://github.com/bumbleblym/functorium/issues
 build-type:    Simple
-extra-source-files: src/evidence/packages, src/evidence/import-modules
+extra-source-files: src/laws/readings.json, src/evidence/packages, src/evidence/import-modules
 extra-doc-files: README.md, THIRD_PARTY_NOTICES.txt
 
 source-repository head
@@ -104,6 +104,7 @@ library functorium-laws
   other-modules:
     Functorium.Law.Book
     Functorium.Law.Check
+    Functorium.Law.Reading
   build-depends: core, functorium-evidence, containers, text, template-haskell
 
 library

@@ -5,7 +5,7 @@
 module Functorium.Law
   ( module Functorium.Law.Syntax, Law, LawIdentifier, Global (..)
   , Quotation (..), equation, identifiers, validateLaw, uniqueLaws, builtin, operator
-  , LawSource (..), Coverage (..), Status (..), Provenance (..), LawKind (..), methodCoverage, renderExpr, inversePair, LawSet (..), validateLawSets
+  , LawSource (..), Coverage (..), module Functorium.Law.Reading, methodCoverage, renderExpr, inversePair, LawSet (..), validateLawSets
   ) where
 
 import Control.Monad (unless)
@@ -23,6 +23,7 @@ import GHC.Generics (Generic)
 import qualified Data.Text as Text
 import Functorium.Declarations (classLabel, declaration, methods, methodLabel)
 import Functorium.Identifiers (ClassId)
+import Functorium.Law.Reading
 import Functorium.Law.Syntax hiding (inversePair, renderExpr, renderLaw)
 import qualified Functorium.Law.Syntax as Syntax
 import Functorium.LawNames (Quotation (..), quotation, methodOperator, globalInfo, uniqueNames)
@@ -63,7 +64,7 @@ uniqueLaws xs = case uniqueNames [(name l,()) | l <- xs] of
   Left _ -> Left "Duplicate law name within a declaration"
   Right _ -> Right xs
 
--- | All conditions quantify h, the transformation supplied by the premise.
+-- | All conditions quantify t, the transformation supplied by the premise.
 data LawSet = LawSet { lawSetId :: LawSetId, conditions :: NonEmpty Law }
   deriving (Eq,Show)
 
@@ -79,10 +80,10 @@ validateLawSets sets = do
       mapM_ check ls
     check l = do
       _ <- validateLaw l
-      unless (any bindsH (premises l) && not (any referencesSet (premises l)))
-        (Left "Expected unconditional transformation parameter h")
-    bindsH (ForAll ns) = "h" `elem` ns
-    bindsH _ = False
+      unless (any bindsT (premises l) && not (any referencesSet (premises l)))
+        (Left "Expected unconditional transformation parameter t")
+    bindsT (ForAll ns) = "t" `elem` ns
+    bindsT _ = False
     referencesSet Transformation{} = True
     referencesSet _ = False
 
@@ -204,19 +205,8 @@ instance FromJSON Law where
 
 -- | What the cited Haddock supplies and where each equation comes from.
 data Coverage = Documented | Descriptive | Unspecified deriving (Eq, Show, Generic)
-data Provenance = Stated | Derived | Corrected | Proposed deriving (Eq, Show, Generic)
-data LawKind = Structural | Coherence deriving (Eq, Show, Generic)
-data Status = Status Provenance LawKind deriving (Eq, Show)
-instance ToJSON Provenance
-instance FromJSON Provenance
-instance ToJSON LawKind
-instance FromJSON LawKind
 instance ToJSON Coverage
 instance FromJSON Coverage
-instance ToJSON Status where
-  toJSON (Status origin role) = object ["source" .= origin, "kind" .= role]
-instance FromJSON Status where
-  parseJSON = withObject "law status" $ \o -> Status <$> o .: "source" <*> o .: "kind"
 
 -- | A reviewed passage is tied to a version, even when a consumer builds
 -- against another release. Status keys are scoped by class.

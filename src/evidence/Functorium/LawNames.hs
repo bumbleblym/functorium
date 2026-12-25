@@ -7,7 +7,11 @@ module Functorium.LawNames
 
 import Control.Arrow ((>>>), (***), (+++), first, left)
 import Control.Monad (forM, unless)
-import Control.Monad (join)
+import Control.Monad (join, liftM, (<=<))
+import Control.Applicative (WrappedMonad (..))
+import Control.Comonad (liftW, (=>=))
+import Data.Functor.Bind ((->-))
+import Data.Coerce (coerce)
 import qualified Data.Bifunctor.Assoc as These
 import qualified Data.Bifunctor.Swap as These
 import Data.Functor.Const (Const (..))
@@ -22,7 +26,7 @@ import Data.Semigroup (Min (..), Max (..))
 import qualified Data.Set as Set
 import Data.Text (Text)
 import qualified Data.Text as Text
-import Data.These (These (..), undistrThesePair, distrPairThese, undistrPairThese)
+import Data.These (These (..), these, undistrThesePair, distrPairThese, undistrPairThese)
 import Data.Traversable (fmapDefault, foldMapDefault)
 import Data.Tuple (swap)
 import Data.Void (absurd)
@@ -34,7 +38,9 @@ import Language.Haskell.TH.Syntax (dataToExpQ)
 
 -- | Authored references select a quote, never a possibly ambiguous spelling.
 data Quotation
-  = QSum | QProduct | QGetSum | QGetProduct | QMin | QMax | QGetMin | QGetMax
+  = QWrapMonad | QUnwrapMonad | QCases | QFish | QMaybe
+  | QKleisli | QCokleisli | QLiftW | QLiftM | QCoerce | QSeq
+  | QSum | QProduct | QGetSum | QGetProduct | QMin | QMax | QGetMin | QGetMax
   | QFalse | QTrue | QPlus | QTimes | QEq | QOr | QMaxOf | QMinOf | QGreater
   | QId | QDot | QMap | QDollar | QThen | QBoth
   | QSplit | QFirst | QLeftArrow | QConst | QEither | QAbsurd
@@ -72,7 +78,10 @@ vocabulary = $(do
       arity _ = 0 :: Int
       fixity n = if symbolic n then [| Just $(opInfo n) |] else [| Nothing |]
       names =
-        [ ('QSum,'Sum), ('QProduct,'Product), ('QGetSum,'getSum), ('QGetProduct,'getProduct)
+        [ ('QWrapMonad,'WrapMonad), ('QUnwrapMonad,'unwrapMonad), ('QCases,'these), ('QFish,'(<=<)), ('QMaybe,'maybe)
+        , ('QKleisli,'(->-)), ('QCokleisli,'(=>=)), ('QLiftM,'liftM), ('QLiftW,'liftW)
+        , ('QCoerce,'coerce), ('QSeq,'seq)
+        , ('QSum,'Sum), ('QProduct,'Product), ('QGetSum,'getSum), ('QGetProduct,'getProduct)
         , ('QMin,'Min), ('QMax,'Max), ('QGetMin,'getMin), ('QGetMax,'getMax)
         , ('QFalse,'False), ('QTrue,'True), ('QPlus,'(+)), ('QTimes,'(*)), ('QEq,'(==))
         , ('QOr,'(||)), ('QMinOf,'min), ('QMaxOf,'max), ('QGreater,'(>))

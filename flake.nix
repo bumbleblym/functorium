@@ -56,7 +56,12 @@
           # with -fobject-determinism, GHC 9.12 can number Shapes constants
           # differently with parallel workers. TH then hashes different objects.
           "--with-ghc=${pkgs.writeShellScript "public-library-ghc" ''
+            # These components have a mostly serial chain of splices.
+            # Avoid four parallel GC workers per compiler while the
+            # development shell builds concurrently on the same runner.
             case " $* " in
+              *" -outputdir dist/build/functorium-laws "*|*" -outputdir dist/build/functorium-evidence "*)
+                set -- "$@" -j2 +RTS -A8m -O128m -F4 -RTS ;;
               *" -outputdir dist/build "*) set -- "$@" -j1 ;;
               # Cabal supplies the installed library directory as well as
               # temporary sublibrary paths. Shrinking RUNPATH after linking

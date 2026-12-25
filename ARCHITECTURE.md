@@ -85,21 +85,29 @@ named instance examples and keys both the operation and unit of every
 participating cell.
 
 The [law book](src/laws/Functorium/Law/Book.hs) owns the class,
-presentation and transformation equations. Each class has a reading of
-its public Haddock at a [reviewed version](src/laws/Functorium/Law/Book.hs).
-The catalogue indexes these readings by class in `lawSources`. Cite a
-law when one is given. The Foldable and Traversable articles also link to
-the module’s `#laws` section. A class header suffices in the absence of
-prose. Normalise whitespace and Haddock markup. Record reviewed versions
-independently of installed versions. Check them at compile time, on
-catalogue decode and in Node when exporting the current source.
+presentation and transformation equations. The independent
+[readings](src/laws/readings.json) are reviewed by hand at the built
+versions. [LAW.md](LAW.md) describes the process. The `lawReadings`
+array contains one source per class, method, module Laws section and
+paper. An explicit empty list marks a reviewed source with no claim.
+For each passage, retain the original code and either the expected
+printed equation and its owner or an explanation of the omission or
+limit of the logic. Check the locations against GHC declarations and the
+passages against installed Haddock. Embed the audit once as a dependent
+file of the compile-time checker.
 
-`Documented` indicates explicit laws, `Descriptive` an informal account
-and `Unspecified` a declaration without a law set. Within that scope,
-index each equation by name. Its `source` records a quoted law (`Stated`),
-a consequence (`Derived`), an additional expectation (`Proposed`) or
-a repaired formula (`Corrected`). Its independent `kind` is `Structural`
-or `Coherence` for agreement between operations. Every method in GHC’s
+`lawSources` supplies class summaries, notes and credits. `Documented`
+indicates explicit laws, `Descriptive` an informal account and
+`Unspecified` a declaration without a law set. `lawCredits` supplies
+credits for presentations and transformation sets. Each law name is
+local to its owner. A cited law records every source location that names
+it, including cross-class citations. Only our own laws carry provenance
+(`Derived`, `Proposed` or `Corrected`) and a kind (`Structural` or
+`Coherence`). Record a correction to a quotation on the passage.
+Compilation, catalogue decoding and Node check the two directions and
+the expected text independently of the semantic hash.
+
+Every method in GHC’s
 declaration must occur at the class parameter in its own article, or
 have a reason in `lawless`. Stale exceptions fail the build too.
 Explain repairs, extra instance assumptions and limitations in the notes.
@@ -144,7 +152,7 @@ out-of-scope local references. Use wildcards for unused pattern fields.
 
 A transformation premise gives a law set ID and the transformation
 expression. The catalogue declares each set once. Substitute the
-expression for the quantified `h` in each condition. Both sets require
+expression for the quantified `t` in each condition. Both sets require
 naturality. `ApplicativeTransformation` preserves `pure` and `<*>`.
 Traversable1 uses `ApplyTransformation`, which preserves `<.>`.
 

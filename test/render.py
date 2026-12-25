@@ -1461,10 +1461,11 @@ def check_view_dependencies(browser,url):
 
 
 def check_setting_samples(browser, url):
+    page = browser.new_page(has_touch=True, reduced_motion='reduce', color_scheme='dark')
     for w,h,projection in [(402,874,'cube'),(568,320,'nested'),(1440,900,'cube')]:
-        page=browser.new_page(viewport=dict(width=w,height=h),has_touch=True,
-                              reduced_motion='reduce',color_scheme='dark')
-        page.goto(url+'#operations=dual-sum.id-product&system=categorical&projection='+projection)
+        page.set_viewport_size(dict(width=w,height=h))
+        page.emulate_media(reduced_motion='reduce')
+        fresh_document(page, url+f'?sample={w}#operations=dual-sum.id-product&system=categorical&projection='+projection)
         page.locator('#vertices .chosen').wait_for()
         page.locator('#drawing').press('ArrowLeft')
         page.locator('#drawing').press('+')
@@ -1545,7 +1546,8 @@ def check_setting_samples(browser, url):
             page.locator('#viewClose').tap()
         assert set(active())=={'Product'} and state()==before and page.locator('.lights g').count()==0
         assert page.evaluate("localStorage.getItem('functorium.view.v1')") is None
-        page.close()
+        assert page.evaluate("!localStorage.length && !sessionStorage.length")
+    page.close()
     print('Sum preview, trace and eversion preserve route, history, selection and camera')
 
 
@@ -3085,18 +3087,30 @@ def check_atlas(browser, url):
             laws = page.locator('#details [data-section=laws]')
             if not laws.evaluate("el=>el.open"):
                 laws.locator(':scope > summary').click()
-            assert laws.locator('.lawSource blockquote').is_visible()
+            assert laws.locator('aside.lawSource > blockquote').is_visible()
             assert ('No explicit laws' if cls == 'Traversable1' else 'Explicit laws') in laws.locator('.lawSource b').inner_text()
             assert laws.locator('.lawSource cite').inner_text().startswith('Haddock · ')
             if cls == "Traversable":
                 assert laws.locator('.lawSource cite a[href$="#laws"]').is_visible()
             badges = laws.locator('.law h4 small').all_text_contents()
             assert sum(label.endswith(' · Coherence') for label in badges) >= 2
-            definition = laws.locator('.law details')
-            assert definition.locator('summary').text_content() == key
-            definition.locator('summary').click()
-            assert definition.locator('pre:visible').count() == count
-            assert definition.locator('pre [data-ref=method]').count() >= count
+            definitions = laws.locator('.law details')
+            assert definitions.count() == (2 if cls == 'Traversable' else 1)
+            for definition in definitions.all():
+                assert definition.locator('summary').text_content() == key
+                definition.locator('summary').click()
+                assert definition.locator('pre:visible').count() == count
+                assert definition.locator('pre [data-ref=method]').count() >= count
+            audit = laws.locator('.readings')
+            audit.locator(':scope > summary').click()
+            if cls == 'Traversable':
+                assert badges.count('Documented') >= 2
+                section = audit.locator('details').filter(has_text='Data.Traversable · laws')
+                section.locator('summary').click()
+                assert 't . sequenceA = sequenceA . fmap t' in section.inner_text()
+            else:
+                audit.locator('details').first.locator('summary').click()
+                assert 'No law stated here.' in audit.inner_text()
             assert laws.evaluate('el=>el.scrollWidth<=el.clientWidth+1')
         page.goto(url + '#page=functor&selected=Arrow')
         identity = page.locator('#details .law pre').filter(has_text="arr id = id")
@@ -3108,8 +3122,10 @@ def check_atlas(browser, url):
 
 def check_catalogue(browser, url):
     """Keep the shell and navigation stable across subjects, including long names."""
+    page = browser.new_page(reduced_motion="reduce")
     for w, h, theme in [(320, 568, "dark"), (844, 390, "light"), (1362, 900, "light")]:
-        page = browser.new_page(viewport=dict(width=w, height=h), color_scheme=theme, reduced_motion="reduce")
+        page.set_viewport_size(dict(width=w, height=h))
+        page.emulate_media(color_scheme=theme)
         load_cube(page, url)
         def chrome():
             return page.evaluate("""() => ['.top','.brand','nav','#searchBtn'].map(s => {
@@ -3136,7 +3152,8 @@ def check_catalogue(browser, url):
         page.goto(url+"licences.html")
         assert page.locator("pre").count() == 2
         assert page.evaluate("document.documentElement.classList.contains('light')") == (theme == "light")
-        page.close()
+        assert page.evaluate("!localStorage.length && !sessionStorage.length")
+    page.close()
 
 
 def check_inspector_actions(browser, url):
@@ -3175,14 +3192,14 @@ def check_inspector_actions(browser, url):
     assert instances.evaluate("e => e.scrollWidth <= e.clientWidth + 1")
     page.locator('[data-section=instances] > summary').press('Enter')
     laws = page.locator('[data-section=laws]')
-    laws.locator('summary').press('Space')
+    laws.locator(':scope > summary').press('Space')
     assert page.locator('#sec-laws').is_visible()
     page.locator('#sec-rel [data-go=Apply]').first.press('Enter')
     assert page.locator('#details h1').text_content() == 'Apply'
     assert page.locator('#sec-laws').is_visible()
     imports = page.locator('#sec-example .imports').text_content()
     copy(page.locator('#sec-example .snippet'), imports+'\n')
-    laws.locator('summary').press('Enter')
+    laws.locator(':scope > summary').press('Enter')
     assert page.locator('#sec-laws').is_hidden()
     page.locator('#pairNow').press('Enter')
     assert 'Apply' in copy(page.locator('#compare .snippet').first)
@@ -3251,13 +3268,16 @@ def check_graph_sheet(browser, url):
 
 def check_branches(browser, url):
     """Navigate one plane, retaining independent filter, camera and focus state."""
+    version = json.loads(Path("dist/catalogue.json").read_text())["packages"]["semialign"]
+    split_zip = tuple(map(int, version.split(".")[:2])) >= (1, 4)
+    errors = []
+    page = browser.new_page(reduced_motion="reduce")
+    page.on("pageerror", lambda error: errors.append(str(error)))
+    page.set_default_timeout(5000)
     for w, h in [(320, 568), (402, 874), (844, 390), (1440, 900)]:
-        errors = []
-        page = browser.new_page(viewport=dict(width=w, height=h), reduced_motion="reduce",
-                                color_scheme="dark" if w in (320, 1440) else "light")
-        page.on("pageerror", lambda error: errors.append(str(error)))
-        page.set_default_timeout(5000)
-        page.goto(url + "#page=functor")
+        page.set_viewport_size(dict(width=w, height=h))
+        page.emulate_media(color_scheme="dark" if w in (320, 1440) else "light")
+        fresh_document(page, url + f"?branches={w}#page=functor")
         page.locator("#branch").wait_for()
         page.evaluate("document.fonts.ready")
         nodes = page.locator("#nodes .node")
@@ -3312,8 +3332,6 @@ def check_branches(browser, url):
         page.locator("#q").fill("RepeatWithIndex")
         page.locator("#q").press("Enter")
         assert page.locator("#details h1").text_content() == "RepeatWithIndex"
-        version = json.loads(Path("dist/catalogue.json").read_text())["packages"]["semialign"]
-        split_zip = tuple(map(int, version.split(".")[:2])) >= (1, 4)
         assert page.locator(".wire.dep").count() == (11 if split_zip else 10)
         assert page.locator('[data-slot="Zip"]').is_enabled()
         assert camera() == overview, (w, "search moved fitted graph")
@@ -3325,7 +3343,8 @@ def check_branches(browser, url):
         assert nodes.evaluate_all("""nodes => nodes.every(el =>
           el.scrollWidth <= el.clientWidth + 1 && el.scrollHeight <= el.clientHeight + 1)"""), w
         assert not errors, errors
-        page.close()
+        assert page.evaluate("!localStorage.length && !sessionStorage.length")
+    page.close()
 
 
 def check_cube_wires(page):

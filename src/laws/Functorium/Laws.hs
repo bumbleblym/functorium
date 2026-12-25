@@ -4,8 +4,9 @@
 {-# LANGUAGE NoMonomorphismRestriction, RankNTypes, TemplateHaskell #-}
 
 -- | Typed class, presentation and transformation laws.
-module Functorium.Laws (classLaws, classSource, formLaws, formOwner, formVocabulary, transformationSets) where
+module Functorium.Laws (classLaws, classSource, formLaws, formOwner, formVocabulary, transformationSets, bookReadings, supplementary) where
 
+import Data.Foldable (toList)
 import qualified Data.Map.Strict as Map
 import Functorium.Declarations (classPackage, declaration)
 import qualified Data.Text as Text
@@ -30,5 +31,14 @@ transformationSets = either (error . Text.unpack) id $ validateLawSets
 classSource :: ClassId -> LawSource
 classSource c = LawSource origin (reviewed (classPackage (declaration c))) excerpt limits
   (lawSection c) (lawlessMethods c)
-  (Map.fromList [(name l,Status provenance role) | Spec provenance role _ l <- specs])
+  (credits specs)
   where Article origin excerpt limits specs = article c
+
+credits :: [Spec] -> Map.Map Text.Text Status
+credits specs = Map.fromList [(name l,credit) | Spec credit _ l <- specs]
+
+supplementary :: Map.Map Text.Text (Map.Map Text.Text Status)
+supplementary = Map.fromList $
+  [(conceptName (Form f), credits (formSpecs f)) | f <- [minBound..maxBound]] ++
+  [(Text.pack (show k), credits (toList specs))
+  | k <- [minBound..maxBound], let (_,specs) = transformationSpecs k]

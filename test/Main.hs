@@ -18,7 +18,7 @@ import qualified Kinds
 import qualified Reduction
 import qualified Printer
 import qualified Signatures
-import Functorium hiding (Contravariant, left, right)
+import Functorium hiding (Operational, Contravariant, left, right)
 import qualified Data.Set as Set
 import Functorium.Evidence (Provision (..), providers, provisions)
 import qualified Functorium.Atlas as Atlas
@@ -542,12 +542,38 @@ checkCatalogue = do
     methodCoverage Category (classRefs Category) Map.empty == Right () &&
     isLeft (methodCoverage Category (map erase (classRefs Category)) Map.empty)
   check "lawless exceptions must be exact, named and justified" $
-    let ls = classRefs Profunctor
-        missing = lawless (sources Map.! Class Profunctor)
-    in Map.keys missing == ["#.",".#"] &&
+    let ls = filter (`notElem` [MethodRef Profunctor "#.",MethodRef Profunctor ".#"]) (classRefs Profunctor)
+        missing = Map.fromList [("#.","first cast"),(".#","second cast")]
+    in Map.null (lawless (sources Map.! Class Profunctor)) &&
+       methodCoverage Profunctor ls missing == Right () &&
        all (isLeft . methodCoverage Profunctor ls)
         [Map.empty, Map.insert "#." " " missing, Map.insert "dimap" "extra" missing] &&
-       rejects (Map.adjust (\s -> s { lawless = Map.empty }) (Class Profunctor) sources)
+       rejects (Map.adjust (\s -> s { lawless = missing }) (Class Profunctor) sources)
+  let audit = lawReadings catalogue
+      empty = [LawReading s [] | LawReading s _ <- audit]
+      without l = filter (\(LawReading s _) -> location s /= l)
+      version = packages catalogue Map.! Base
+      here = ClassDoc Functor
+      ref = LawRef "Functor" "Identity"
+      claim = Entry "fmap id == id" (Just "fmap id == id") (Just "fmap id = id") Nothing (Written ref)
+      sample v es = LawReading (Haddock Base v here) es : without here empty
+      one credit = [(ref,credit,"fmap id = id")]
+      readOne es = validateReadings (sample version es) (one (Cited (here :| [])))
+  check "empty readings are mandatory, unique, versioned and attached to declarations" $
+    validateReadings empty [] == Right () &&
+    all (\loc -> isLeft (validateReadings (without loc empty) []))
+      [here,MethodDoc Functor "fmap",ModuleSection "Data.Foldable" "laws",Publication Monoidal] &&
+    isLeft (validateReadings (sample "0" []) []) &&
+    isLeft (validateReadings (empty ++ empty) []) &&
+    invalid "lawReadings" (toJSON (without (MethodDoc Functor "fmap") audit))
+  check "both directions of the audit and the literal equation are checked" $
+    let wrong = Entry "fmap id == id" Nothing (Just "fmap id = fmap id") Nothing (Written ref)
+        gap = Entry "strict" Nothing Nothing Nothing (Outside M.Operational "")
+    in readOne [claim] == Right () &&
+       all (isLeft . readOne) [[], [wrong], [claim,gap], [claim,claim]] &&
+       all (\s -> isLeft (validateReadings (sample version [claim]) (one s)))
+         [Own Derived Structural, Cited (ClassDoc Monad :| []), Cited (here :| [here])] &&
+       invalid "lawCredits" (toJSON (Map.delete "Monoidal" (lawCredits catalogue)))
   check "reject revision drift in either direction" $
     rejects (Map.adjust (\s -> s { reviewedVersion = "0" }) (Class Functor) sources) &&
     invalid "packages" (toJSON (Map.insert Base "0" (packages catalogue)))

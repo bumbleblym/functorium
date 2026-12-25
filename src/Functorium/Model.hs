@@ -17,6 +17,8 @@ module Functorium.Model
 import Control.Monad (unless)
 import Data.Aeson
 import Data.Aeson.Types (Parser)
+import Data.Foldable (toList)
+import qualified Data.Set as Set
 import Data.Char (toLower)
 import Data.Map.Strict (Map)
 import qualified Data.Map.Strict as Map
@@ -109,6 +111,8 @@ data Catalogue = Catalogue
   { packages :: Map Package Text
   , lawSources :: Map ConceptId LawSource
   , lawSets :: [LawSet]
+  , lawReadings :: [LawReading]
+  , lawCredits :: Map Text (Map Text Status)
   , concepts :: Map ConceptId Concept
   , relationships :: [Relationship]
   , comparisons :: [Comparison]
@@ -181,13 +185,15 @@ instance FromJSON Concept where
 instance ToJSON Catalogue where
   toJSON c = object
     [ "schemaVersion" .= schemaVersion, "packages" .= packages c
-    , "lawSources" .= lawSources c, "lawSets" .= lawSets c, "concepts" .= concepts c, "relationships" .= relationships c
+    , "lawSources" .= lawSources c, "lawReadings" .= lawReadings c, "lawCredits" .= lawCredits c
+    , "lawSets" .= lawSets c, "concepts" .= concepts c, "relationships" .= relationships c
     , "comparisons" .= comparisons c, "atlas" .= atlas c
     ]
   -- Encode maps in declaration order to keep sidebar links in the same order.
   toEncoding c = pairs
     (  "schemaVersion" .= schemaVersion <> "packages" .= packages c
-    <> "lawSources" .= lawSources c <> "lawSets" .= lawSets c <> "concepts" .= concepts c <> "relationships" .= relationships c
+    <> "lawSources" .= lawSources c <> "lawReadings" .= lawReadings c <> "lawCredits" .= lawCredits c
+    <> "lawSets" .= lawSets c <> "concepts" .= concepts c <> "relationships" .= relationships c
     <> "comparisons" .= comparisons c <> "atlas" .= atlas c
     )
 
@@ -195,30 +201,57 @@ instance FromJSON Catalogue where
   parseJSON = withObject "catalogue" $ \o -> do
     version <- o .: "schemaVersion"
     unless (version == schemaVersion) (fail "Unsupported catalogue schema version")
+    versions <- o .: "packages"
+    unless (versions == Map.fromList packageVersions) (fail "Package versions differ from the current reading")
+    sources <- o .: "lawSources"
+    readings <- o .: "lawReadings"
+    credits <- o .: "lawCredits"
+    unless (Map.keysSet credits == Set.fromList (map (conceptName . Form) [minBound..maxBound] ++
+            map (Text.pack . show) ([minBound..maxBound] :: [LawSetId]))) (fail "Missing law owner")
+    let repaired = Set.fromList [owner | LawReading _ es <- readings,
+          Entry _ _ _ (Just _) (Written (LawRef owner _)) <- es]
+        original (Own Corrected _) = False
+        original _ = True
+        validSource (Form _) _ = False
+        validSource k@(Class c) src =
+          Map.lookup (classPackage (declaration c)) versions == Just (reviewedVersion src) &&
+          not (Text.null (Text.strip (passage src))) &&
+          not (Text.null (reviewedVersion src)) &&
+          not (Map.null (status src)) && section src == lookup c lawSections &&
+          ((all original (status src) && Set.notMember (conceptName k) repaired) ||
+            any (not . Text.null . Text.strip) (notes src))
+    -- Reject stale or incomplete metadata before decoding all law trees,
+    -- reference spans and instance descriptions.
+    unless (Map.keys sources == map Class [minBound..maxBound] &&
+            and (Map.mapWithKey validSource sources)) (fail "Invalid class law source")
     entries <- o .: "concepts"
     let matches (Class _, Typeclass {}) = True
         matches (Form _, Presentation {}) = True
         matches _ = False
+    let papers = [Citation f t u | (Form f,Presentation (Paper t u) _) <- Map.toList entries]
+    unless (papers == [citation]) (fail "Unreviewed paper")
     unless (all matches (Map.toList entries)) (fail "Concept ID and kind disagree")
     let checked = either (fail . Text.unpack) pure
     sets <- o .: "lawSets" >>= checked . validateLawSets
     mapM_ (checked . uniqueLaws . laws . documentation) entries
-    versions <- o .: "packages"
-    sources <- o .: "lawSources"
     let classes = Map.filter isClass entries
         isClass Typeclass{} = True
         isClass Presentation{} = False
         covered (Form _) _ = False
-        covered k@(Class c) src = let entry = classes Map.! k in
-          package entry == classPackage (declaration c) &&
-          Map.lookup (package entry) versions == Just (reviewedVersion src) &&
-          methodCoverage c (concatMap identifiers (laws (documentation entry))) (lawless src) == Right () &&
-          not (Text.null (Text.strip (passage src))) &&
-          not (Text.null (reviewedVersion src)) &&
-          Map.keysSet (status src) == Map.keysSet (Map.fromList
-            [(name l,()) | l <- laws (documentation (classes Map.! k))]) &&
-          (all (\(Status origin _) -> origin /= Corrected) (status src) || any (not . Text.null . Text.strip) (notes src))
-    unless (versions == Map.fromList packageVersions) (fail "Package versions differ from the current reading")
+        covered k@(Class c) src = let entry = classes Map.! k
+                                      ls = laws (documentation entry)
+                                  in package entry == classPackage (declaration c) &&
+                                     methodCoverage c (concatMap identifiers ls) (lawless src) == Right () &&
+                                     Map.keysSet (status src) == Set.fromList (map name ls)
     unless (Map.keysSet classes == Map.keysSet sources &&
             and (Map.mapWithKey covered sources)) (fail "Incomplete class law sources")
-    Catalogue <$> pure versions <*> pure sources <*> pure sets <*> pure entries <*> o .: "relationships" <*> o .: "comparisons" <*> o .: "atlas"
+    let extra = Map.fromList $
+          [(conceptName k,laws (documentation e)) | (k@Form{},e) <- Map.toList entries] ++
+          [(Text.pack (show (lawSetId s)),toList (conditions s)) | s <- sets]
+        names = Set.fromList . map name
+        rows k labels ls = [(LawRef k (name l), labels Map.! name l, equation l) | l <- ls]
+    unless (fmap names extra == fmap Map.keysSet credits) (fail "Incomplete supplementary law credits")
+    checked $ validateReadings readings $ concat $
+      [rows (conceptName k) (status src) (laws (documentation (classes Map.! k))) | (k,src) <- Map.toList sources] ++
+      [rows k (credits Map.! k) ls | (k,ls) <- Map.toList extra]
+    Catalogue versions sources sets readings credits entries <$> o .: "relationships" <*> o .: "comparisons" <*> o .: "atlas"

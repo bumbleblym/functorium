@@ -7,7 +7,6 @@ function canonical(_key, value) {
   return Object.fromEntries(Object.keys(value).sort().map(key => [key, value[key]]))
 }
 
-const catalogue = JSON.parse(readFileSync(process.argv[2], 'utf8'))
 // Dependency versions determine method signatures and visible instances.
 // Pin the authored material, including which heads carry each note. A
 // compiler can rename instance variables without changing their identity.
@@ -18,22 +17,28 @@ function headKey(type) {
     return '$' + names.get(name)
   })
 }
-catalogue.packages = Object.keys(catalogue.packages).sort()
-for (const c of Object.values(catalogue.concepts)) {
-  if (c.kind !== 'class') continue
-  c.definition = c.definition.split('\n').filter(line => /^  (type |\w+ = )/.test(line))
-  c.instances = c.instances.filter(i => i.description).map(i => [headKey(i.type), i.description])
+
+export function semanticHash(path) {
+  const catalogue = JSON.parse(readFileSync(path, 'utf8'))
+  catalogue.packages = Object.keys(catalogue.packages).sort()
+  for (const c of Object.values(catalogue.concepts)) {
+    if (c.kind !== 'class') continue
+    c.definition = c.definition.split('\n').filter(line => /^  (type |\w+ = )/.test(line))
+    c.instances = c.instances.filter(i => i.description).map(i => [headKey(i.type), i.description])
+  }
+  // The version-specific prerequisite paths are checked by test/model.mjs.
+  const { atlas } = catalogue
+  atlas.superclasses = atlas.superclasses.flatMap(r => {
+    if (['Unzip', 'Semialign', 'WitherableWithIndex'].includes(r.subclass)) return []
+    return [[r.superclass, r.subclass]]
+  })
+  // Pin the public node names, keys and signatures in stable key order.
+  // Check declared provisions and inferred rows independently against GHC.
+  atlas.operations.sort((a,b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0)
+  atlas.provisions = atlas.provisions.filter(e => e.basis === 'derived')
+  for (const slice of atlas.slices)
+    if (['fixed','distributive'].includes(slice.id)) delete slice.rows
+  return createHash('sha256').update(JSON.stringify(catalogue, canonical)).digest('hex')
 }
-// The version-specific prerequisite paths are checked by test/model.mjs.
-const { atlas } = catalogue
-atlas.superclasses = atlas.superclasses.flatMap(r => {
-  if (['Unzip', 'Semialign', 'WitherableWithIndex'].includes(r.subclass)) return []
-  return [[r.superclass, r.subclass]]
-})
-// Pin the public node names, keys and signatures in stable key order.
-// Check declared provisions and inferred rows independently against GHC.
-atlas.operations.sort((a,b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0)
-atlas.provisions = atlas.provisions.filter(e => e.basis === 'derived')
-for (const slice of atlas.slices)
-  if (['fixed','distributive'].includes(slice.id)) delete slice.rows
-console.log(createHash('sha256').update(JSON.stringify(catalogue, canonical)).digest('hex'))
+
+if (import.meta.main) console.log(semanticHash(process.argv[2]))

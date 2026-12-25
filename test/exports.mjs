@@ -2,7 +2,8 @@
 // A downloaded snapshot may predate the checkout. Check its compatibility
 // with the frontend even when its content differs from the current pin.
 import assert from 'node:assert/strict'
-import { execFileSync, spawnSync } from 'node:child_process'
+import { semanticHash } from './semantic-hash.mjs'
+import { spawnSync } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
 import { frontendOnly, metadata } from '../catalogue.mjs'
 
@@ -24,9 +25,7 @@ if (frontendOnly) {
   }
 }
 
-const digest = execFileSync(process.execPath, ['test/semantic-hash.mjs', 'dist/catalogue.json'], {
-  encoding: 'utf8',
-}).trim()
+const digest = semanticHash('dist/catalogue.json')
 const pinned = readFileSync('test/catalogue.sha256', 'utf8').trim()
 if (frontendOnly && digest !== pinned)
   console.warn('Warning: stale catalogue exports differ from this checkout. Refresh the snapshot or regenerate in the full Nix shell.')

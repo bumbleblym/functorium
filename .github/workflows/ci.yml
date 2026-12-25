@@ -34,6 +34,7 @@ jobs:
             time nix develop --no-update-lock-file .#haskell -c cabal test --test-show-details=direct
             time nix develop --no-update-lock-file -c bash -euc '
               npm test
+              time python3 test/law-docs.py
               if [[ "$RUNNER_ARCH" == X64 ]]; then python3 test/dev.py; fi
             '
           ) &
@@ -52,11 +53,14 @@ jobs:
           # first. Share the frontend shell with the isolated snapshot tests.
           wait "$shells"
           time nix develop --no-update-lock-file .#frontend -c bash -ec '
+            # The snapshot writes only to its own temporary checkout.
+            python3 test/snapshot.py &
+            snapshot=$!
             python3 test/serve.py
-            python3 test/snapshot.py
             python3 -B test/haddock.py
             python3 -B test/workers.py
             python3 -B test/ubuntu_test.py
+            wait "$snapshot"
           '
           wait "$site"
           if [[ "$RUNNER_ARCH" == ARM64 ]]; then wait "$library"; fi
