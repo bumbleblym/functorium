@@ -5,7 +5,7 @@
 -- method and publication addresses are projections of its containment edges.
 module Functorium.Law.Reading
   ( LawRecord (..), PackageRecord (..), ModuleDocs (..), ClassDocs (..), ModuleName
-  , Document (..), DocumentKind (..), DocumentLocation (..), Citation (..), citationLabel
+  , Document (..), DocumentKind (..), DocumentLocation (..), Citation (..)
   , Target (..), LawName (..), Scope (..), Spelling (..)
   , Location (..), Origin (..), LawRef (..), Disposition (..), Gap (..), Omission (..)
   , Documented (..), Correction (..), LawReading (..), Status (..), Provenance (..), LawKind (..)
@@ -35,7 +35,9 @@ data LawRecord = LawRecord { recordPackages :: [PackageRecord], documents :: [Do
 data PackageRecord = PackageRecord { pkgName :: Package, pkgVersion :: Text, pkgModules :: [ModuleDocs] }
   deriving (Eq,Show,Generic)
 type ModuleName = Text
-data ModuleDocs = ModuleDocs { modName :: ModuleName, modDoc :: [Documented], modClasses :: [ClassDocs] }
+data ModuleDocs = ModuleDocs
+  { modName :: ModuleName, modDoc :: [Documented]
+  , modSeeAlso :: Maybe (NonEmpty Documented), modClasses :: [ClassDocs] }
   deriving (Eq,Show,Generic)
 data ClassDocs = ClassDocs
   { clsName :: ClassId, clsDoc :: [Documented], clsMethods :: [(Text,[Documented])] }
@@ -53,7 +55,7 @@ data Citation = Citation { title :: Text, authors :: [Text], year :: Maybe Int, 
 -- A credit identifies a precise location. A cross-reference addresses the
 -- whole class, module or document, even when it has no separate laws section.
 data Location = ClassDoc ClassId | MethodDoc ClassId Text | ModuleSection ModuleName Text
-              | Publication Text DocumentLocation
+              | Publication Citation DocumentLocation
   deriving (Eq,Ord,Show,Generic)
 data Target = ClassTarget ClassId | ModuleTarget ModuleName | DocumentTarget Citation
   deriving (Eq,Ord,Show,Generic)
@@ -71,9 +73,11 @@ data Disposition = Written LawRef | Refers Target Text | Omitted Omission Text |
   deriving (Eq,Show,Generic)
 
 -- Restatements add scope around the literal equation. Changes of typography
--- use closed rules, and purely verbal statements have no alternate equation.
--- Only an erratum may supply a replacement, paired with the exact faulty text.
-data Correction = Restated Text Scope | Notation Text Spelling | Formalised Text Text | Erratum Text Text Text
+-- use closed rules. A formalisation records the phrase and its independently
+-- reviewed equation. An erratum pairs the faulty equation with a repair.
+data Correction
+  = Restated Text Scope | Notation Text Spelling
+  | Formalised Text Text Text | Erratum Text Text Text
   deriving (Eq,Show,Generic)
 data Scope = UnderHypothesis Text | WithDefinitions (NonEmpty (Text,Text)) | DefaultOf Text
   deriving (Eq,Show,Generic)
@@ -93,7 +97,7 @@ data Status = Cited (NonEmpty Location) | Own Provenance LawKind deriving (Eq,Sh
 
 location :: Origin -> Location
 location (Haddock _ _ l) = l
-location (DocumentAt c at) = Publication (url c) at
+location (DocumentAt c at) = Publication c at
 
 moduleSection :: ModuleDocs -> Maybe Location
 moduleSection m
@@ -113,6 +117,7 @@ lawReadings record = concatMap packageRows (recordPackages record) ++ concatMap 
         row l = LawReading (Haddock (pkgName p) (pkgVersion p) l)
         moduleRows m =
           [row l (modDoc m) | Just l <- [moduleSection m]] ++
+          [row (ModuleSection (modName m) "See also") (toList es) | Just es <- [modSeeAlso m]] ++
           concatMap classRows (modClasses m)
         classRows c = row (ClassDoc (clsName c)) (clsDoc c) :
           [row (MethodDoc (clsName c) n) es | (n,es) <- clsMethods c]
@@ -143,13 +148,10 @@ inventory record = do
   unless (ids == nub ids) (Left "Duplicate document")
   forM_ ds $ \d -> do
     let c = citation d
-    unless (nonblank (title c) && nonblank (url c) && all nonblank (authors c) &&
+    unless (nonblank (title c) && nonblank (url c) && not ("#page=" `Text.isInfixOf` url c) &&
+            all nonblank (authors c) &&
             all (>0) (year c) && not (null (entries d)) && all (valid . fst) (entries d))
       (Left "Missing document citation or location")
-
-citationLabel :: Citation -> Text
-citationLabel c = title c <> byline <> maybe "" (\n -> " (" <> Text.pack (show n) <> ")") (year c)
-  where byline = if null (authors c) then "" else " · " <> Text.intercalate " & " (authors c)
 
 nonblank :: Text -> Bool
 nonblank = not . Text.null . Text.strip
@@ -209,8 +211,8 @@ matches e t = case (docEquation e, docCorrection e) of
     nonblank why && not (same q) && maybe False same (applySpelling spelling q)
   (Just q, Just (Erratum why faulty replacement)) ->
     nonblank why && normal faulty == normal q && not (same q) && same replacement
-  (Nothing, Just (Formalised why phrase)) ->
-    nonblank why && nonblank phrase && phrase `Text.isInfixOf` docPassage e && nonblank t
+  (Nothing, Just (Formalised why phrase rendering)) ->
+    nonblank why && nonblank phrase && phrase `Text.isInfixOf` docPassage e && same rendering
   _ -> False
   where same q = nonblank q && normal t == normal q
 
@@ -218,7 +220,7 @@ matches e t = case (docEquation e, docCorrection e) of
 -- locations in one document must not hide a reference cycle.
 targets :: LawRecord -> Map.Map Target [Target]
 targets record = Map.fromListWith (++) $
-  [(ModuleTarget (modName m),refs (modDoc m)) | m <- ms] ++
+  [(ModuleTarget (modName m),refs (modDoc m ++ maybe [] toList (modSeeAlso m))) | m <- ms] ++
   [(ClassTarget (clsName c),refs (clsDoc c ++ concatMap snd (clsMethods c)))
   | m <- ms, c <- modClasses m] ++
   [(DocumentTarget (citation d),refs (map snd (entries d))) | d <- documents record]

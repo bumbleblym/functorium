@@ -18,6 +18,7 @@ import Control.Monad (unless)
 import Data.Aeson
 import Data.Aeson.Types (Parser)
 import Data.Foldable (toList)
+import Data.List (nub)
 import qualified Data.Set as Set
 import Data.Char (toLower)
 import Data.Map.Strict (Map)
@@ -43,7 +44,7 @@ data Concept
   deriving (Eq, Show)
 
 -- | Provenance of a presentation, either a class or a published paper.
-data Source = BasedOn ClassId | PaperSource Text Text
+data Source = BasedOn ClassId | PaperSource Citation DocumentLocation
   deriving (Eq, Show)
 
 -- | Teaching material shared by classes and presentations.
@@ -151,13 +152,15 @@ instance FromJSON Relationship where parseJSON = genericParseJSON tagged
 
 instance ToJSON Source where
   toJSON (BasedOn c) = object ["kind" .= String "class", "id" .= c]
-  toJSON (PaperSource t u) = object ["kind" .= String "paper", "title" .= t, "url" .= u]
+  toJSON (PaperSource c at) = object ["kind" .= String "paper", "citation" .= c, "location" .= at]
 instance FromJSON Source where
   parseJSON = withObject "source" $ \o -> do
     tagName <- o .: "kind" :: Parser Text
     case tagName of
       "class" -> BasedOn <$> o .: "id"
-      "paper" -> PaperSource <$> o .: "title" <*> o .: "url"
+      "paper" -> do
+        unless (length o == 3) (fail "Expected a citation and location")
+        PaperSource <$> o .: "citation" <*> o .: "location"
       _ -> fail "Unknown source kind"
 
 -- The browser expects the documentation fields beside the discriminator.
@@ -227,12 +230,9 @@ instance FromJSON Catalogue where
     let matches (Class _, Typeclass {}) = True
         matches (Form _, Presentation {}) = True
         matches _ = False
-    let reviewed f = [PaperSource (citationLabel c) (url c)
-          | d <- documents record, kind d == Paper, let c = citation d,
-            any (cites f) (entries d)]
-        cites f (_,e) = case docDisposition e of
-          Written (LawRef _ (PresentationLaw g _)) -> f == g
-          _ -> False
+    let reviewed f = nub
+          [PaperSource (citation d) at | d <- documents record, kind d == Paper,
+            (at,e) <- entries d, Written (LawRef _ (PresentationLaw g _)) <- [docDisposition e], f == g]
     unless (and [case (src,reviewed f) of
                    (BasedOn _,[]) -> True
                    (_,sourcesForForm) -> [src] == sourcesForForm

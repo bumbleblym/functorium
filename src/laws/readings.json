@@ -78,7 +78,7 @@
                 [
                   "<|>",
                   [
-                    {"passage": "An associative binary operation", "disposition": {"kind": "written", "contents": {"lawClass": "Alternative", "lawName": {"kind": "classLaw", "contents": "Associativity"}}}, "correction": {"kind": "formalised", "contents": ["Expand associativity into the two groupings of three arguments.", "associative binary operation"]}}
+                    {"passage": "An associative binary operation", "disposition": {"kind": "written", "contents": {"lawClass": "Alternative", "lawName": {"kind": "classLaw", "contents": "Associativity"}}}, "correction": {"kind": "formalised", "contents": ["Expand associativity into the two groupings of three arguments.", "associative binary operation", "(x <|> y) <|> z = x <|> (y <|> z)"]}}
                   ]
                 ],
                 ["some", []],
@@ -119,7 +119,7 @@
                 [
                   "return",
                   [
-                    {"passage": "This function should not be different from its default implementation as pure. The justification for the existence of this function is merely historic.", "disposition": {"kind": "written", "contents": {"lawClass": "Monad", "lawName": {"kind": "classLaw", "contents": "Injection"}}}, "correction": {"kind": "formalised", "contents": ["Express the stated agreement as an equation between methods.", "default implementation as pure"]}}
+                    {"passage": "This function should not be different from its default implementation as pure. The justification for the existence of this function is merely historic.", "disposition": {"kind": "written", "contents": {"lawClass": "Monad", "lawName": {"kind": "classLaw", "contents": "Injection"}}}, "correction": {"kind": "formalised", "contents": ["Express the stated agreement as an equation between methods.", "default implementation as pure", "pure = return"]}}
                   ]
                 ]
               ]
@@ -131,7 +131,7 @@
                 [
                   "mzero",
                   [
-                    {"passage": "The identity of mplus.", "disposition": {"kind": "written", "contents": {"lawClass": "MonadPlus", "lawName": {"kind": "classLaw", "contents": "Monoid identity"}}}, "correction": {"kind": "formalised", "contents": ["Expand the identity property at the stated operation.", "identity of mplus"]}},
+                    {"passage": "The identity of mplus.", "disposition": {"kind": "written", "contents": {"lawClass": "MonadPlus", "lawName": {"kind": "classLaw", "contents": "Monoid identity"}}}, "correction": {"kind": "formalised", "contents": ["Expand the identity property at the stated operation.", "identity of mplus", "mplus mzero m = m = mplus m mzero"]}},
                     {"passage": "mzero >>= f = mzero", "equation": "mzero >>= f = mzero", "disposition": {"kind": "written", "contents": {"lawClass": "MonadPlus", "lawName": {"kind": "classLaw", "contents": "Left zero"}}}},
                     {"passage": "v >> mzero = mzero", "equation": "v >> mzero = mzero", "disposition": {"kind": "written", "contents": {"lawClass": "MonadPlus", "lawName": {"kind": "classLaw", "contents": "Right zero (documented expectation)"}}}},
                     {"passage": "mzero = empty", "equation": "mzero = empty", "disposition": {"kind": "written", "contents": {"lawClass": "MonadPlus", "lawName": {"kind": "classLaw", "contents": "Empty"}}}}
@@ -140,7 +140,7 @@
                 [
                   "mplus",
                   [
-                    {"passage": "An associative operation.", "disposition": {"kind": "written", "contents": {"lawClass": "MonadPlus", "lawName": {"kind": "classLaw", "contents": "Associativity"}}}, "correction": {"kind": "formalised", "contents": ["Expand associativity into the two groupings of three arguments.", "associative operation"]}},
+                    {"passage": "An associative operation.", "disposition": {"kind": "written", "contents": {"lawClass": "MonadPlus", "lawName": {"kind": "classLaw", "contents": "Associativity"}}}, "correction": {"kind": "formalised", "contents": ["Expand associativity into the two groupings of three arguments.", "associative operation", "mplus (mplus x y) z = mplus x (mplus y z)"]}},
                     {"passage": "An associative operation. The default definition is mplus = (<|>)", "equation": "mplus = (<|>)", "disposition": {"kind": "written", "contents": {"lawClass": "MonadPlus", "lawName": {"kind": "classLaw", "contents": "Choice"}}}}
                   ]
                 ]
@@ -216,7 +216,7 @@
                 [
                   "<>",
                   [
-                    {"passage": "An associative operation.", "disposition": {"kind": "written", "contents": {"lawClass": "Semigroup", "lawName": {"kind": "classLaw", "contents": "Associativity"}}}, "correction": {"kind": "formalised", "contents": ["Expand associativity into the two groupings of three arguments.", "associative operation"]}}
+                    {"passage": "An associative operation.", "disposition": {"kind": "written", "contents": {"lawClass": "Semigroup", "lawName": {"kind": "classLaw", "contents": "Associativity"}}}, "correction": {"kind": "formalised", "contents": ["Expand associativity into the two groupings of three arguments.", "associative operation", "x <> (y <> z) = (x <> y) <> z"]}}
                   ]
                 ],
                 ["sconcat", []],
@@ -250,13 +250,13 @@
                 [
                   "mempty",
                   [
-                    {"passage": "Identity of mappend", "disposition": {"kind": "written", "contents": {"lawClass": "Monoid", "lawName": {"kind": "classLaw", "contents": "Identity of mappend"}}}, "correction": {"kind": "formalised", "contents": ["Expand the identity property at the stated operation.", "Identity of mappend"]}}
+                    {"passage": "Identity of mappend", "disposition": {"kind": "written", "contents": {"lawClass": "Monoid", "lawName": {"kind": "classLaw", "contents": "Identity of mappend"}}}, "correction": {"kind": "formalised", "contents": ["Expand the identity property at the stated operation.", "Identity of mappend", "mappend mempty x = x = mappend x mempty"]}}
                   ]
                 ],
                 [
                   "mappend",
                   [
-                    {"passage": "An associative operation", "disposition": {"kind": "written", "contents": {"lawClass": "Monoid", "lawName": {"kind": "classLaw", "contents": "Associativity of mappend"}}}, "correction": {"kind": "formalised", "contents": ["Expand associativity into the two groupings of three arguments.", "associative operation"]}},
+                    {"passage": "An associative operation", "disposition": {"kind": "written", "contents": {"lawClass": "Monoid", "lawName": {"kind": "classLaw", "contents": "Associativity of mappend"}}}, "correction": {"kind": "formalised", "contents": ["Expand associativity into the two groupings of three arguments.", "associative operation", "mappend (mappend x y) z = mappend x (mappend y z)"]}},
                     {"passage": "NOTE: This method is redundant and has the default implementation mappend = (<>) since base-4.11.0.0. Should it be implemented manually, since mappend is a synonym for (<>), it is expected that the two functions are defined the same way. In a future GHC release mappend will be removed from Monoid.", "equation": "mappend = (<>)", "disposition": {"kind": "written", "contents": {"lawClass": "Monoid", "lawName": {"kind": "classLaw", "contents": "Append"}}}}
                   ]
                 ],
@@ -276,8 +276,8 @@
             {"passage": "The length method must agree with a foldMap mapping each element to Sum 1 (The Sum type abstracts numbers as a monoid under addition). length = getSum . foldMap (Sum . const 1)", "equation": "length = getSum . foldMap (Sum . const 1)", "disposition": {"kind": "written", "contents": {"lawClass": "Foldable", "lawName": {"kind": "classLaw", "contents": "Length"}}}},
             {"passage": "sum, product, maximum, and minimum should all be essentially equivalent to foldMap forms, such as sum = getSum . foldMap' Sum product = getProduct . foldMap' Product but are generally more efficient when defined more directly as: sum = foldl' (+) 0 product = foldl' (*) 1", "equation": "sum = getSum . foldMap' Sum", "disposition": {"kind": "written", "contents": {"lawClass": "Foldable", "lawName": {"kind": "classLaw", "contents": "Sum"}}}},
             {"passage": "sum, product, maximum, and minimum should all be essentially equivalent to foldMap forms, such as sum = getSum . foldMap' Sum product = getProduct . foldMap' Product but are generally more efficient when defined more directly as: sum = foldl' (+) 0 product = foldl' (*) 1", "equation": "product = getProduct . foldMap' Product", "disposition": {"kind": "written", "contents": {"lawClass": "Foldable", "lawName": {"kind": "classLaw", "contents": "Product"}}}},
-            {"passage": "sum, product, maximum, and minimum should all be essentially equivalent to foldMap forms, such as sum = getSum . foldMap' Sum product = getProduct . foldMap' Product but are generally more efficient when defined more directly as: sum = foldl' (+) 0 product = foldl' (*) 1", "disposition": {"kind": "written", "contents": {"lawClass": "Foldable", "lawName": {"kind": "classLaw", "contents": "Maximum on nonempty inputs"}}}, "correction": {"kind": "formalised", "contents": ["Spell out the required foldMap equivalent on nonempty structures using the optional extremum monoid.", "essentially equivalent to foldMap forms"]}},
-            {"passage": "sum, product, maximum, and minimum should all be essentially equivalent to foldMap forms, such as sum = getSum . foldMap' Sum product = getProduct . foldMap' Product but are generally more efficient when defined more directly as: sum = foldl' (+) 0 product = foldl' (*) 1", "disposition": {"kind": "written", "contents": {"lawClass": "Foldable", "lawName": {"kind": "classLaw", "contents": "Minimum on nonempty inputs"}}}, "correction": {"kind": "formalised", "contents": ["Spell out the required foldMap equivalent on nonempty structures using the optional extremum monoid.", "essentially equivalent to foldMap forms"]}},
+            {"passage": "sum, product, maximum, and minimum should all be essentially equivalent to foldMap forms, such as sum = getSum . foldMap' Sum product = getProduct . foldMap' Product but are generally more efficient when defined more directly as: sum = foldl' (+) 0 product = foldl' (*) 1", "disposition": {"kind": "written", "contents": {"lawClass": "Foldable", "lawName": {"kind": "classLaw", "contents": "Maximum on nonempty inputs"}}}, "correction": {"kind": "formalised", "contents": ["Spell out the required foldMap equivalent on nonempty structures using the optional extremum monoid.", "essentially equivalent to foldMap forms", "null t = False  ⇒  Just (maximum t) = fmap getMax (foldMap' (Just . Max) t)"]}},
+            {"passage": "sum, product, maximum, and minimum should all be essentially equivalent to foldMap forms, such as sum = getSum . foldMap' Sum product = getProduct . foldMap' Product but are generally more efficient when defined more directly as: sum = foldl' (+) 0 product = foldl' (*) 1", "disposition": {"kind": "written", "contents": {"lawClass": "Foldable", "lawName": {"kind": "classLaw", "contents": "Minimum on nonempty inputs"}}}, "correction": {"kind": "formalised", "contents": ["Spell out the required foldMap equivalent on nonempty structures using the optional extremum monoid.", "essentially equivalent to foldMap forms", "null t = False  ⇒  Just (minimum t) = fmap getMin (foldMap' (Just . Min) t)"]}},
             {"passage": "sum = foldl' (+) 0", "equation": "sum = foldl' (+) 0", "disposition": {"kind": "written", "contents": {"lawClass": "Foldable", "lawName": {"kind": "classLaw", "contents": "Sum by left fold"}}}},
             {"passage": "product = foldl' (*) 1", "equation": "product = foldl' (*) 1", "disposition": {"kind": "written", "contents": {"lawClass": "Foldable", "lawName": {"kind": "classLaw", "contents": "Product by left fold"}}}},
             {"passage": "If the Foldable structure has a Functor instance, then for every function f mapping the elements into a Monoid, it should satisfy: foldMap f = fold . fmap f", "equation": "foldMap f = fold . fmap f", "disposition": {"kind": "written", "contents": {"lawClass": "Foldable", "lawName": {"kind": "classLaw", "contents": "Folding after mapping"}}}},
@@ -490,6 +490,9 @@
             {"passage": "A result of the naturality law is a purity law for traverse traverse pure = pure", "equation": "traverse pure = pure", "disposition": {"kind": "written", "contents": {"lawClass": "Traversable", "lawName": {"kind": "classLaw", "contents": "Purity"}}}},
             {"passage": "In the Functor instance, fmap should be equivalent to traversal with the identity applicative functor (fmapDefault).", "equation": "fmapDefault", "disposition": {"kind": "written", "contents": {"lawClass": "Traversable", "lawName": {"kind": "classLaw", "contents": "Coherence · fmap"}}}, "correction": {"kind": "restated", "contents": ["Supply the method and arguments implicit in the quoted definition.", {"kind": "defaultOf", "contents": "fmap"}]}},
             {"passage": "In the Foldable instance, foldMap should be equivalent to traversal with a constant applicative functor (foldMapDefault).", "equation": "foldMapDefault", "disposition": {"kind": "written", "contents": {"lawClass": "Traversable", "lawName": {"kind": "classLaw", "contents": "Coherence · foldMap"}}}, "correction": {"kind": "restated", "contents": ["Supply the method and arguments implicit in the quoted definition.", {"kind": "defaultOf", "contents": "foldMap"}]}}
+          ],
+          "seeAlso": [
+            {"passage": "\"An Investigation of the Laws of Traversals\", by Mauro Jaskelioff and Ondrej Rypacek, in Mathematically-Structured Functional Programming, 2012, online at http://arxiv.org/pdf/1202.2919.", "disposition": {"kind": "refers", "contents": [{"kind": "documentTarget", "contents": {"title": "An Investigation of the Laws of Traversals", "authors": ["Mauro Jaskelioff", "Ondrej Rypacek"], "year": 2012, "url": "https://arxiv.org/pdf/1202.2919"}}, "Definition 3.3 gives the three traversal laws as commuting diagrams."]}}
           ],
           "classes": [
             {
@@ -728,8 +731,8 @@
                 [
                   "<+>",
                   [
-                    {"passage": "An associative operation with identity zeroArrow.", "disposition": {"kind": "written", "contents": {"lawClass": "ArrowPlus", "lawName": {"kind": "classLaw", "contents": "Associativity"}}}, "correction": {"kind": "formalised", "contents": ["Expand associativity into the two groupings of three arguments.", "associative operation"]}},
-                    {"passage": "An associative operation with identity zeroArrow.", "disposition": {"kind": "written", "contents": {"lawClass": "ArrowPlus", "lawName": {"kind": "classLaw", "contents": "Identity"}}}, "correction": {"kind": "formalised", "contents": ["Expand the identity property at the stated operation.", "identity zeroArrow"]}}
+                    {"passage": "An associative operation with identity zeroArrow.", "disposition": {"kind": "written", "contents": {"lawClass": "ArrowPlus", "lawName": {"kind": "classLaw", "contents": "Associativity"}}}, "correction": {"kind": "formalised", "contents": ["Expand associativity into the two groupings of three arguments.", "associative operation", "(f <+> g) <+> h = f <+> (g <+> h)"]}},
+                    {"passage": "An associative operation with identity zeroArrow.", "disposition": {"kind": "written", "contents": {"lawClass": "ArrowPlus", "lawName": {"kind": "classLaw", "contents": "Identity"}}}, "correction": {"kind": "formalised", "contents": ["Expand the identity property at the stated operation.", "identity zeroArrow", "zeroArrow <+> f = f = f <+> zeroArrow"]}}
                   ]
                 ]
               ]
@@ -806,7 +809,7 @@
               "doc": [
                 {"passage": "<!> is associative: (a <!> b) <!> c = a <!> (b <!> c)", "equation": "(a <!> b) <!> c = a <!> (b <!> c)", "disposition": {"kind": "written", "contents": {"lawClass": "Alt", "lawName": {"kind": "classLaw", "contents": "Associativity"}}}},
                 {"passage": "<$> left-distributes over <!>: f <$> (a <!> b) = (f <$> a) <!> (f <$> b)", "equation": "f <$> (a <!> b) = (f <$> a) <!> (f <$> b)", "disposition": {"kind": "written", "contents": {"lawClass": "Alt", "lawName": {"kind": "classLaw", "contents": "Mapping preserves choice"}}}, "correction": {"kind": "notation", "contents": ["Show grouping according to the operators’ fixities and the association being compared.", {"kind": "ungroup", "contents": ["f <$> a", "f <$> b"]}]}},
-                {"passage": "If extended to an Alternative then <!> should equal <|>.", "disposition": {"kind": "written", "contents": {"lawClass": "Alt", "lawName": {"kind": "classLaw", "contents": "Agreement with Alternative"}}}, "correction": {"kind": "formalised", "contents": ["Express the stated agreement as an equation between methods.", "<!> should equal <|>"]}},
+                {"passage": "If extended to an Alternative then <!> should equal <|>.", "disposition": {"kind": "written", "contents": {"lawClass": "Alt", "lawName": {"kind": "classLaw", "contents": "Agreement with Alternative"}}}, "correction": {"kind": "formalised", "contents": ["Express the stated agreement as an equation between methods.", "<!> should equal <|>", "(<!>) = (<|>)"]}},
                 {"passage": "Ideally, an instance of Alt also satisfies the \"left distribution\" law of MonadPlus with respect to <.>: <.> right-distributes over <!>: (a <!> b) <.> c = (a <.> c) <!> (b <.> c)", "equation": "(a <!> b) <.> c = (a <.> c) <!> (b <.> c)", "disposition": {"kind": "written", "contents": {"lawClass": "Alt", "lawName": {"kind": "classLaw", "contents": "Right distribution with Apply"}}}, "correction": {"kind": "notation", "contents": ["Show grouping according to the operators’ fixities and the association being compared.", {"kind": "ungroup", "contents": ["a <.> c", "b <.> c"]}]}},
                 {"passage": "IO, Either a, ExceptT e m and STM instead satisfy the \"left catch\" law: pure a <!> b = pure a", "equation": "pure a <!> b = pure a", "disposition": {"kind": "written", "contents": {"lawClass": "Alt", "lawName": {"kind": "classLaw", "contents": "Left catch"}}}},
                 {"passage": "(m <!> n) >>- f = (m >>- f) <!> (m >>- f)", "equation": "(m <!> n) >>- f = (m >>- f) <!> (m >>- f)", "disposition": {"kind": "written", "contents": {"lawClass": "Alt", "lawName": {"kind": "classLaw", "contents": "Right distribution with Bind"}}}, "correction": {"kind": "erratum", "contents": ["The second branch must bind n. The source repeats m.", "(m <!> n) >>- f = (m >>- f) <!> (m >>- f)", "m <!> n >>- f = (m >>- f) <!> (n >>- f)"]}},
@@ -825,7 +828,7 @@
               "doc": [
                 {"passage": "zero <!> m = m", "equation": "zero <!> m = m", "disposition": {"kind": "written", "contents": {"lawClass": "Plus", "lawName": {"kind": "classLaw", "contents": "Left identity"}}}},
                 {"passage": "m <!> zero = m", "equation": "m <!> zero = m", "disposition": {"kind": "written", "contents": {"lawClass": "Plus", "lawName": {"kind": "classLaw", "contents": "Right identity"}}}},
-                {"passage": "If extended to an Alternative then zero should equal empty.", "disposition": {"kind": "written", "contents": {"lawClass": "Plus", "lawName": {"kind": "classLaw", "contents": "Agreement with Alternative"}}}, "correction": {"kind": "formalised", "contents": ["Express the stated agreement as an equation between methods.", "zero should equal empty"]}}
+                {"passage": "If extended to an Alternative then zero should equal empty.", "disposition": {"kind": "written", "contents": {"lawClass": "Plus", "lawName": {"kind": "classLaw", "contents": "Agreement with Alternative"}}}, "correction": {"kind": "formalised", "contents": ["Express the stated agreement as an equation between methods.", "zero should equal empty", "zero = empty"]}}
               ],
               "methods": [["zero", []]]
             }
@@ -892,7 +895,7 @@
             {
               "name": "Semigroupoid",
               "doc": [
-                {"passage": "Category sans id", "disposition": {"kind": "written", "contents": {"lawClass": "Semigroupoid", "lawName": {"kind": "classLaw", "contents": "Associativity"}}}, "correction": {"kind": "formalised", "contents": ["Expand associativity into the two groupings of three arguments.", "Category sans id"]}}
+                {"passage": "Category sans id", "disposition": {"kind": "written", "contents": {"lawClass": "Semigroupoid", "lawName": {"kind": "classLaw", "contents": "Associativity"}}}, "correction": {"kind": "formalised", "contents": ["Expand associativity into the two groupings of three arguments.", "Category sans id", "o h (o g f) = o (o h g) f"]}}
               ],
               "methods": [["o", []]]
             }
@@ -906,7 +909,7 @@
               "name": "Divise",
               "doc": [
                 {"passage": "All instances of Divisible should be instances of Divise with divise = divide.", "equation": "divise = divide", "disposition": {"kind": "written", "contents": {"lawClass": "Divise", "lawName": {"kind": "classLaw", "contents": "With compatible Divisible"}}}},
-                {"passage": "Mathematically, a functor being an instance of Divise means that it is \"semigroupoidal\" with respect to the contravariant (tupling) Day convolution. That is, it is possible to define a function (f Day f) a -> f a in a way that is associative.", "disposition": {"kind": "written", "contents": {"lawClass": "Divise", "lawName": {"kind": "classLaw", "contents": "Associativity of splitting"}}}, "correction": {"kind": "formalised", "contents": ["Spell out the associativity required by the semigroupoidal structure.", "semigroupoidal"]}},
+                {"passage": "Mathematically, a functor being an instance of Divise means that it is \"semigroupoidal\" with respect to the contravariant (tupling) Day convolution. That is, it is possible to define a function (f Day f) a -> f a in a way that is associative.", "disposition": {"kind": "written", "contents": {"lawClass": "Divise", "lawName": {"kind": "classLaw", "contents": "Associativity of splitting"}}}, "correction": {"kind": "formalised", "contents": ["Spell out the associativity required by the semigroupoidal structure.", "semigroupoidal", "let both = divise (\\a -> (a, a)) in\nboth (both x y) z = both x (both y z)"]}},
                 {"passage": "If a function is polymorphic over Divise f (as opposed to Divisible f), we can provide a stronger guarantee: namely, that any input consumed will be passed to at least one sub-consumer. With Divisible f, said input could potentially disappear into the void, as this is possible with conquer.", "disposition": {"kind": "outside", "contents": ["Operational", "Equality does not constrain evaluation order or strictness."]}}
               ],
               "methods": [["divise", []]]
@@ -920,7 +923,7 @@
             {
               "name": "Decide",
               "doc": [
-                {"passage": "Mathematically, a functor being an instance of Decide means that it is \"semigroupoidal\" with respect to the contravariant \"either-based\" Day convolution (data EitherDay f g a = forall b c. EitherDay (f b) (g c) (a -> Either b c)). That is, it is possible to define a function (f EitherDay f) a -> f a in a way that is associative.", "disposition": {"kind": "written", "contents": {"lawClass": "Decide", "lawName": {"kind": "classLaw", "contents": "Reassociation"}}}, "correction": {"kind": "formalised", "contents": ["Spell out the associativity required by the semigroupoidal structure.", "semigroupoidal"]}},
+                {"passage": "Mathematically, a functor being an instance of Decide means that it is \"semigroupoidal\" with respect to the contravariant \"either-based\" Day convolution (data EitherDay f g a = forall b c. EitherDay (f b) (g c) (a -> Either b c)). That is, it is possible to define a function (f EitherDay f) a -> f a in a way that is associative.", "disposition": {"kind": "written", "contents": {"lawClass": "Decide", "lawName": {"kind": "classLaw", "contents": "Reassociation"}}}, "correction": {"kind": "formalised", "contents": ["Spell out the associativity required by the semigroupoidal structure.", "semigroupoidal", "let route = decide id in\nlet assocsum = either (either Left (Right . Left)) (Right . Right) in\nroute (route x y) z = contramap assocsum (route x (route y z))"]}},
                 {"passage": "If one thinks of f a as a consumer of as, then decide allows one to handle the consumption of a value by choosing to handle it via exactly one of two independent consumers. It redirects the input completely into one of two consumers.", "disposition": {"kind": "outside", "contents": ["Operational", "Equality does not constrain evaluation order or strictness."]}}
               ],
               "methods": [["decide", []]]
@@ -1051,8 +1054,8 @@
                 [
                   "conquer",
                   [
-                    {"passage": "Conquer acts as an identity for combining Divisible functors.", "disposition": {"kind": "written", "contents": {"lawClass": "Divisible", "lawName": {"kind": "classLaw", "contents": "Left unit"}}}, "correction": {"kind": "formalised", "contents": ["Expand the identity property at the stated operation.", "Conquer acts as an identity"]}},
-                    {"passage": "Conquer acts as an identity for combining Divisible functors.", "disposition": {"kind": "written", "contents": {"lawClass": "Divisible", "lawName": {"kind": "classLaw", "contents": "Right unit"}}}, "correction": {"kind": "formalised", "contents": ["Expand the identity property at the stated operation.", "Conquer acts as an identity"]}}
+                    {"passage": "Conquer acts as an identity for combining Divisible functors.", "disposition": {"kind": "written", "contents": {"lawClass": "Divisible", "lawName": {"kind": "classLaw", "contents": "Left unit"}}}, "correction": {"kind": "formalised", "contents": ["Expand the identity property at the stated operation.", "Conquer acts as an identity", "let both = divide (\\a -> (a, a)) in\nboth conquer x = x"]}},
+                    {"passage": "Conquer acts as an identity for combining Divisible functors.", "disposition": {"kind": "written", "contents": {"lawClass": "Divisible", "lawName": {"kind": "classLaw", "contents": "Right unit"}}}, "correction": {"kind": "formalised", "contents": ["Expand the identity property at the stated operation.", "Conquer acts as an identity", "let both = divide (\\a -> (a, a)) in\nboth x conquer = x"]}}
                   ]
                 ]
               ]
@@ -1064,8 +1067,8 @@
                 [
                   "lose",
                   [
-                    {"passage": "Acts as identity to choose.", "disposition": {"kind": "written", "contents": {"lawClass": "Decidable", "lawName": {"kind": "classLaw", "contents": "Left unit"}}}, "correction": {"kind": "formalised", "contents": ["Expand the identity property at the stated operation.", "identity to choose"]}},
-                    {"passage": "Acts as identity to choose.", "disposition": {"kind": "written", "contents": {"lawClass": "Decidable", "lawName": {"kind": "classLaw", "contents": "Right unit"}}}, "correction": {"kind": "formalised", "contents": ["Expand the identity property at the stated operation.", "identity to choose"]}}
+                    {"passage": "Acts as identity to choose.", "disposition": {"kind": "written", "contents": {"lawClass": "Decidable", "lawName": {"kind": "classLaw", "contents": "Left unit"}}}, "correction": {"kind": "formalised", "contents": ["Expand the identity property at the stated operation.", "identity to choose", "let route = choose id in\nlet none = lose id in\nroute none x = contramap (either absurd id) x"]}},
+                    {"passage": "Acts as identity to choose.", "disposition": {"kind": "written", "contents": {"lawClass": "Decidable", "lawName": {"kind": "classLaw", "contents": "Right unit"}}}, "correction": {"kind": "formalised", "contents": ["Expand the identity property at the stated operation.", "identity to choose", "let route = choose id in\nlet none = lose id in\nroute x none = contramap (either id absurd) x"]}}
                   ]
                 ],
                 ["choose", []]
@@ -1176,8 +1179,8 @@
                 [
                   "gathered",
                   [
-                    {"passage": "A simplified version of gather that combines into a tuple. You can then use invmap to reshape it into the proper shape.", "disposition": {"kind": "written", "contents": {"lawClass": "Inply", "lawName": {"kind": "classLaw", "contents": "Pairing"}}}, "correction": {"kind": "formalised", "contents": ["Make the stated reshaping with invmap explicit using the specialised operation.", "gather that combines into a tuple"]}},
-                    {"passage": "A simplified version of gather that combines into a tuple. You can then use invmap to reshape it into the proper shape.", "disposition": {"kind": "written", "contents": {"lawClass": "Inply", "lawName": {"kind": "classLaw", "contents": "Reshaping"}}}, "correction": {"kind": "formalised", "contents": ["Make the stated reshaping with invmap explicit using the specialised operation.", "use invmap to reshape it"]}}
+                    {"passage": "A simplified version of gather that combines into a tuple. You can then use invmap to reshape it into the proper shape.", "disposition": {"kind": "written", "contents": {"lawClass": "Inply", "lawName": {"kind": "classLaw", "contents": "Pairing"}}}, "correction": {"kind": "formalised", "contents": ["Make the stated reshaping with invmap explicit using the specialised operation.", "gather that combines into a tuple", "gathered = gather (,) id"]}},
+                    {"passage": "A simplified version of gather that combines into a tuple. You can then use invmap to reshape it into the proper shape.", "disposition": {"kind": "written", "contents": {"lawClass": "Inply", "lawName": {"kind": "classLaw", "contents": "Reshaping"}}}, "correction": {"kind": "formalised", "contents": ["Make the stated reshaping with invmap explicit using the specialised operation.", "use invmap to reshape it", "gather f g x y = invmap (uncurry f) g (gathered x y)"]}}
                   ]
                 ]
               ]
@@ -1185,8 +1188,8 @@
             {
               "name": "Inplicative",
               "doc": [
-                {"passage": "The main important action is described in Inply, but this adds knot, which is the counterpart to pure and conquer. It's the identity to gather; if combine two f as with gather, and one of them is knot, it will leave the structure unchanged.", "disposition": {"kind": "written", "contents": {"lawClass": "Inplicative", "lawName": {"kind": "classLaw", "contents": "Left unit"}}}, "correction": {"kind": "formalised", "contents": ["Expand the identity property at the stated operation.", "identity to gather"]}},
-                {"passage": "The main important action is described in Inply, but this adds knot, which is the counterpart to pure and conquer. It's the identity to gather; if combine two f as with gather, and one of them is knot, it will leave the structure unchanged.", "disposition": {"kind": "written", "contents": {"lawClass": "Inplicative", "lawName": {"kind": "classLaw", "contents": "Right unit"}}}, "correction": {"kind": "formalised", "contents": ["Expand the identity property at the stated operation.", "identity to gather"]}}
+                {"passage": "The main important action is described in Inply, but this adds knot, which is the counterpart to pure and conquer. It's the identity to gather; if combine two f as with gather, and one of them is knot, it will leave the structure unchanged.", "disposition": {"kind": "written", "contents": {"lawClass": "Inplicative", "lawName": {"kind": "classLaw", "contents": "Left unit"}}}, "correction": {"kind": "formalised", "contents": ["Expand the identity property at the stated operation.", "identity to gather", "invmap snd ((,) ()) (gathered (knot ()) x) = x"]}},
+                {"passage": "The main important action is described in Inply, but this adds knot, which is the counterpart to pure and conquer. It's the identity to gather; if combine two f as with gather, and one of them is knot, it will leave the structure unchanged.", "disposition": {"kind": "written", "contents": {"lawClass": "Inplicative", "lawName": {"kind": "classLaw", "contents": "Right unit"}}}, "correction": {"kind": "formalised", "contents": ["Expand the identity property at the stated operation.", "identity to gather", "invmap fst (\\a -> (a, ())) (gathered x (knot ())) = x"]}}
               ],
               "methods": [["knot", []]]
             }
@@ -1209,8 +1212,8 @@
                 [
                   "swerved",
                   [
-                    {"passage": "A simplified version of swerive that splits to and from an Either. You can then use invmap to reshape it into the proper shape.", "disposition": {"kind": "written", "contents": {"lawClass": "Inalt", "lawName": {"kind": "classLaw", "contents": "Tagged choice"}}}, "correction": {"kind": "formalised", "contents": ["Make the stated reshaping with invmap explicit using the specialised operation.", "swerive that splits to and from an Either"]}},
-                    {"passage": "A simplified version of swerive that splits to and from an Either. You can then use invmap to reshape it into the proper shape.", "disposition": {"kind": "written", "contents": {"lawClass": "Inalt", "lawName": {"kind": "classLaw", "contents": "Reshaping"}}}, "correction": {"kind": "formalised", "contents": ["Make the stated reshaping with invmap explicit using the specialised operation.", "use invmap to reshape it"]}}
+                    {"passage": "A simplified version of swerive that splits to and from an Either. You can then use invmap to reshape it into the proper shape.", "disposition": {"kind": "written", "contents": {"lawClass": "Inalt", "lawName": {"kind": "classLaw", "contents": "Tagged choice"}}}, "correction": {"kind": "formalised", "contents": ["Make the stated reshaping with invmap explicit using the specialised operation.", "swerive that splits to and from an Either", "swerved = swerve Left Right id"]}},
+                    {"passage": "A simplified version of swerive that splits to and from an Either. You can then use invmap to reshape it into the proper shape.", "disposition": {"kind": "written", "contents": {"lawClass": "Inalt", "lawName": {"kind": "classLaw", "contents": "Reshaping"}}}, "correction": {"kind": "formalised", "contents": ["Make the stated reshaping with invmap explicit using the specialised operation.", "use invmap to reshape it", "swerve l r split x y = invmap (either l r) split (swerved x y)"]}}
                   ]
                 ]
               ]
@@ -1218,8 +1221,8 @@
             {
               "name": "Inplus",
               "doc": [
-                {"passage": "The main important action is described in Inalt, but this adds reject, which is the counterpart to empty and conclude and conquer. It's the identity to swerve; if combine two f as with swerve, and one of them is reject, then that banch will never be taken.", "disposition": {"kind": "written", "contents": {"lawClass": "Inplus", "lawName": {"kind": "classLaw", "contents": "Left unit"}}}, "correction": {"kind": "formalised", "contents": ["Expand the identity property at the stated operation.", "identity to swerve"]}},
-                {"passage": "The main important action is described in Inalt, but this adds reject, which is the counterpart to empty and conclude and conquer. It's the identity to swerve; if combine two f as with swerve, and one of them is reject, then that banch will never be taken.", "disposition": {"kind": "written", "contents": {"lawClass": "Inplus", "lawName": {"kind": "classLaw", "contents": "Right unit"}}}, "correction": {"kind": "formalised", "contents": ["Expand the identity property at the stated operation.", "identity to swerve"]}},
+                {"passage": "The main important action is described in Inalt, but this adds reject, which is the counterpart to empty and conclude and conquer. It's the identity to swerve; if combine two f as with swerve, and one of them is reject, then that banch will never be taken.", "disposition": {"kind": "written", "contents": {"lawClass": "Inplus", "lawName": {"kind": "classLaw", "contents": "Left unit"}}}, "correction": {"kind": "formalised", "contents": ["Expand the identity property at the stated operation.", "identity to swerve", "invmap (either absurd id) Right (swerved (reject id) x) = x"]}},
+                {"passage": "The main important action is described in Inalt, but this adds reject, which is the counterpart to empty and conclude and conquer. It's the identity to swerve; if combine two f as with swerve, and one of them is reject, then that banch will never be taken.", "disposition": {"kind": "written", "contents": {"lawClass": "Inplus", "lawName": {"kind": "classLaw", "contents": "Right unit"}}}, "correction": {"kind": "formalised", "contents": ["Expand the identity property at the stated operation.", "identity to swerve", "invmap (either id absurd) Left (swerved x (reject id)) = x"]}},
                 {"passage": "Conceptually, if you think of swerve as \"choosing one path and re-injecting back\", then reject introduces a branch that is impossible to take.", "disposition": {"kind": "outside", "contents": ["Operational", "Equality does not constrain evaluation order or strictness."]}}
               ],
               "methods": [["reject", []]]
@@ -1302,8 +1305,8 @@
                 [
                   "nil",
                   [
-                    {"passage": "An empty structure. aligning with nil will produce a structure with the same shape and elements as the other input, modulo This or That.", "disposition": {"kind": "written", "contents": {"lawClass": "Align", "lawName": {"kind": "classLaw", "contents": "Left unit"}}}, "correction": {"kind": "formalised", "contents": ["Expand the identity property at the stated operation.", "modulo This or That"]}},
-                    {"passage": "An empty structure. aligning with nil will produce a structure with the same shape and elements as the other input, modulo This or That.", "disposition": {"kind": "written", "contents": {"lawClass": "Align", "lawName": {"kind": "classLaw", "contents": "Right unit"}}}, "correction": {"kind": "formalised", "contents": ["Expand the identity property at the stated operation.", "modulo This or That"]}}
+                    {"passage": "An empty structure. aligning with nil will produce a structure with the same shape and elements as the other input, modulo This or That.", "disposition": {"kind": "written", "contents": {"lawClass": "Align", "lawName": {"kind": "classLaw", "contents": "Left unit"}}}, "correction": {"kind": "formalised", "contents": ["Expand the identity property at the stated operation.", "modulo This or That", "align nil = fmap That"]}},
+                    {"passage": "An empty structure. aligning with nil will produce a structure with the same shape and elements as the other input, modulo This or That.", "disposition": {"kind": "written", "contents": {"lawClass": "Align", "lawName": {"kind": "classLaw", "contents": "Right unit"}}}, "correction": {"kind": "formalised", "contents": ["Expand the identity property at the stated operation.", "modulo This or That", "\\x -> align x nil = fmap This"]}}
                   ]
                 ]
               ]
@@ -1345,7 +1348,7 @@
                 [
                   "irepeat",
                   [
-                    {"passage": "This should be the same as tabulate for representable functors.", "disposition": {"kind": "written", "contents": {"lawClass": "RepeatWithIndex", "lawName": {"kind": "classLaw", "contents": "With Representable"}}}, "correction": {"kind": "formalised", "contents": ["Express the stated agreement as an equation between methods.", "same as tabulate for representable functors"]}}
+                    {"passage": "This should be the same as tabulate for representable functors.", "disposition": {"kind": "written", "contents": {"lawClass": "RepeatWithIndex", "lawName": {"kind": "classLaw", "contents": "With Representable"}}}, "correction": {"kind": "formalised", "contents": ["Express the stated agreement as an equation between methods.", "same as tabulate for representable functors", "irepeat = tabulate"]}}
                   ]
                 ]
               ]
@@ -1669,8 +1672,8 @@
                 {"passage": "counit = rightAdjunct id", "equation": "counit = rightAdjunct id", "disposition": {"kind": "written", "contents": {"lawClass": "Adjunction", "lawName": {"kind": "classLaw", "contents": "Counit"}}}},
                 {"passage": "leftAdjunct f = fmap f . unit", "equation": "leftAdjunct f = fmap f . unit", "disposition": {"kind": "written", "contents": {"lawClass": "Adjunction", "lawName": {"kind": "classLaw", "contents": "Left adjunct"}}}},
                 {"passage": "rightAdjunct f = counit . fmap f", "equation": "rightAdjunct f = counit . fmap f", "disposition": {"kind": "written", "contents": {"lawClass": "Adjunction", "lawName": {"kind": "classLaw", "contents": "Right adjunct"}}}},
-                {"passage": "Any implementation is required to ensure that leftAdjunct and rightAdjunct witness an isomorphism from Nat (f a, b) to Nat (a, g b)", "disposition": {"kind": "written", "contents": {"lawClass": "Adjunction", "lawName": {"kind": "classLaw", "contents": "Round trip"}}}, "correction": {"kind": "formalised", "contents": ["Express the inverse relationship as a round trip.", "leftAdjunct and rightAdjunct witness an isomorphism"]}},
-                {"passage": "Any implementation is required to ensure that leftAdjunct and rightAdjunct witness an isomorphism from Nat (f a, b) to Nat (a, g b)", "disposition": {"kind": "written", "contents": {"lawClass": "Adjunction", "lawName": {"kind": "classLaw", "contents": "Reverse round trip"}}}, "correction": {"kind": "formalised", "contents": ["Express the inverse relationship as a round trip.", "leftAdjunct and rightAdjunct witness an isomorphism"]}},
+                {"passage": "Any implementation is required to ensure that leftAdjunct and rightAdjunct witness an isomorphism from Nat (f a, b) to Nat (a, g b)", "disposition": {"kind": "written", "contents": {"lawClass": "Adjunction", "lawName": {"kind": "classLaw", "contents": "Round trip"}}}, "correction": {"kind": "formalised", "contents": ["Express the inverse relationship as a round trip.", "leftAdjunct and rightAdjunct witness an isomorphism", "rightAdjunct . leftAdjunct = id"]}},
+                {"passage": "Any implementation is required to ensure that leftAdjunct and rightAdjunct witness an isomorphism from Nat (f a, b) to Nat (a, g b)", "disposition": {"kind": "written", "contents": {"lawClass": "Adjunction", "lawName": {"kind": "classLaw", "contents": "Reverse round trip"}}}, "correction": {"kind": "formalised", "contents": ["Express the inverse relationship as a round trip.", "leftAdjunct and rightAdjunct witness an isomorphism", "leftAdjunct . rightAdjunct = id"]}},
                 {"passage": "rightAdjunct unit = id", "equation": "rightAdjunct unit = id", "disposition": {"kind": "written", "contents": {"lawClass": "Adjunction", "lawName": {"kind": "classLaw", "contents": "Right adjunct of unit"}}}},
                 {"passage": "leftAdjunct counit = id", "equation": "leftAdjunct counit = id", "disposition": {"kind": "written", "contents": {"lawClass": "Adjunction", "lawName": {"kind": "classLaw", "contents": "Left adjunct of counit"}}}}
               ],
@@ -1713,8 +1716,8 @@
             {
               "name": "Contra.Adjunction",
               "doc": [
-                {"passage": "Op (f a) b ~ Hask a (g b)", "disposition": {"kind": "written", "contents": {"lawClass": "Contra.Adjunction", "lawName": {"kind": "classLaw", "contents": "Round trip"}}}, "correction": {"kind": "formalised", "contents": ["Express the inverse relationship as a round trip.", "Op (f a) b ~ Hask a (g b)"]}},
-                {"passage": "Op (f a) b ~ Hask a (g b)", "disposition": {"kind": "written", "contents": {"lawClass": "Contra.Adjunction", "lawName": {"kind": "classLaw", "contents": "Reverse round trip"}}}, "correction": {"kind": "formalised", "contents": ["Express the inverse relationship as a round trip.", "Op (f a) b ~ Hask a (g b)"]}},
+                {"passage": "Op (f a) b ~ Hask a (g b)", "disposition": {"kind": "written", "contents": {"lawClass": "Contra.Adjunction", "lawName": {"kind": "classLaw", "contents": "Round trip"}}}, "correction": {"kind": "formalised", "contents": ["Express the inverse relationship as a round trip.", "Op (f a) b ~ Hask a (g b)", "rightAdjunct . leftAdjunct = id"]}},
+                {"passage": "Op (f a) b ~ Hask a (g b)", "disposition": {"kind": "written", "contents": {"lawClass": "Contra.Adjunction", "lawName": {"kind": "classLaw", "contents": "Reverse round trip"}}}, "correction": {"kind": "formalised", "contents": ["Express the inverse relationship as a round trip.", "Op (f a) b ~ Hask a (g b)", "leftAdjunct . rightAdjunct = id"]}},
                 {"passage": "rightAdjunct unit = id", "equation": "rightAdjunct unit = id", "disposition": {"kind": "written", "contents": {"lawClass": "Contra.Adjunction", "lawName": {"kind": "classLaw", "contents": "First triangle"}}}},
                 {"passage": "leftAdjunct counit = id", "equation": "leftAdjunct counit = id", "disposition": {"kind": "written", "contents": {"lawClass": "Contra.Adjunction", "lawName": {"kind": "classLaw", "contents": "Second triangle"}}}}
               ],
@@ -1731,7 +1734,7 @@
         "title": "Applicative programming with effects",
         "authors": ["Conor McBride", "Ross Paterson"],
         "year": 2008,
-        "url": "https://www.staff.city.ac.uk/~ross/papers/Applicative.pdf#page=10"
+        "url": "https://www.staff.city.ac.uk/~ross/papers/Applicative.pdf"
       },
       "kind": "Paper",
       "entries": [
@@ -1750,6 +1753,29 @@
         [
           {"kind": "section", "contents": "7"},
           {"passage": "associativity fmap assoc (u ⋆ (v ⋆ w)) = (u ⋆ v) ⋆ w", "equation": "fmap assoc (u ⋆ (v ⋆ w)) = (u ⋆ v) ⋆ w", "disposition": {"kind": "written", "contents": {"lawClass": "Applicative", "lawName": {"kind": "presentationLaw", "contents": ["Monoidal", "Associativity"]}}}, "correction": {"kind": "notation", "contents": ["Write the paper’s product and pairing symbols as (***) and pair, with local definitions scoped to the equation.", {"kind": "productSymbols"}]}}
+        ]
+      ]
+    },
+    {
+      "citation": {
+        "title": "An Investigation of the Laws of Traversals",
+        "authors": ["Mauro Jaskelioff", "Ondrej Rypacek"],
+        "year": 2012,
+        "url": "https://arxiv.org/pdf/1202.2919"
+      },
+      "kind": "Paper",
+      "entries": [
+        [
+          {"kind": "page", "contents": 45},
+          {"passage": "Explicitly, for all applicative F, G : Set → Set and applicative morphisms α : F → G, the following diagrams of natural transformations commute:\nnaturality", "disposition": {"kind": "written", "contents": {"lawClass": "Traversable", "lawName": {"kind": "classLaw", "contents": "Naturality"}}}, "correction": {"kind": "formalised", "contents": ["In Definition 3.3 the square commutes for every applicative morphism. Write α as t and precompose with fmap f, using traverse f = dist . fmap f from `2.4.", "naturality", "t is an ApplicativeTransformation ⇒ t . traverse f = traverse (t . f)"]}}
+        ],
+        [
+          {"kind": "page", "contents": 45},
+          {"passage": "unitarity", "disposition": {"kind": "written", "contents": {"lawClass": "Traversable", "lawName": {"kind": "classLaw", "contents": "Identity"}}}, "correction": {"kind": "formalised", "contents": ["The unit diagram in Definition 3.3 says that traversal for the identity functor is the identity. With the Identity wrapper this is the case f = id of traverse (Id · f) = Id · fmap f in `2.4.", "unitarity", "traverse Identity = Identity"]}}
+        ],
+        [
+          {"kind": "page", "contents": 45},
+          {"passage": "linearity", "disposition": {"kind": "written", "contents": {"lawClass": "Traversable", "lawName": {"kind": "classLaw", "contents": "Composition"}}}, "correction": {"kind": "formalised", "contents": ["The composition diagram in Definition 3.3 equates traversal for a composite with two successive traversals. Write Comp from `2.4 as Compose.", "linearity", "traverse (Compose . fmap g . f) = Compose . fmap (traverse g) . traverse f"]}}
         ]
       ]
     }

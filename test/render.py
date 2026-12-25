@@ -2003,8 +2003,8 @@ def check_disclosures(browser,url):
           return focus <= s.parentElement.querySelector('a').getBoundingClientRect().top
         }"""), (w,h)
         work = 'Applicative programming with effects'
-        credit = 'Conor McBride & Ross Paterson'
-        href = 'https://www.staff.city.ac.uk/~ross/papers/Applicative.pdf#page=10'
+        credit = 'Conor McBride & Ross Paterson (2008) · Section 7'
+        href = 'https://www.staff.city.ac.uk/~ross/papers/Applicative.pdf'
         paper = page.get_by_role('link',name=work)
         assert paper.get_attribute('href')==href and credit in paper.text_content(), work
         # A long source title can wrap. Keep its link marker with the last word.
@@ -3118,6 +3118,17 @@ def check_atlas(browser, root):
                 section = audit.locator('details').filter(has_text='Data.Traversable · laws')
                 section.locator('summary').click()
                 assert 't . sequenceA = sequenceA . fmap t' in section.inner_text()
+                related = audit.locator('details').filter(has_text='Data.Traversable · See also')
+                related.locator('summary').click()
+                title = 'An Investigation of the Laws of Traversals'
+                link = related.get_by_role('link', name=title)
+                assert link.get_attribute('href') == 'https://arxiv.org/pdf/1202.2919'
+                assert 'Mauro Jaskelioff & Ondrej Rypacek (2012)' in link.text_content()
+                paper = audit.locator('details').filter(has_text='(2012) · Page 45')
+                paper.locator('summary').click()
+                paper_text = paper.inner_text()
+                for law in ['Naturality', 'Identity', 'Composition']:
+                    assert 'Traversable · ' + law in paper_text
             else:
                 audit.locator('details').first.locator('summary').click()
                 assert 'No law stated here.' in audit.inner_text()

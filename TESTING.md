@@ -158,7 +158,14 @@ a different faulty original, a wrong repair and a blank reason. Check
 that `≡` normalises to `=` and `≣` does not. Require each fault to fail.
 Derive module sections and document locations from the tree and compare
 the flat projection with it. Exercise cycles through different locations
-in a single document and through a class’s methods.
+in a single document, through a module’s See also section and through a
+class’s methods. Keep the URL fixed and change the authors or the
+location of a published presentation. Both changes must fail.
+
+In a private tree change the right side of `Plus_AgreementWithAlternative`
+to `method "zero"`. Run `cabal build lib:functorium-laws` and require
+the record splice to reject the well-typed equation `zero = zero`.
+Restore the reviewed `zero = empty` before continuing.
 
 Iterate on equations with `cabal build lib:functorium-laws`. As a negative
 control in a private tree, replace the right side of Functor identity

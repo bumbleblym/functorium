@@ -16,10 +16,16 @@ for view settings and library filters, and nests two copies of box for the
 nested projection. No Lucide JavaScript is included.
 
 The catalogue adapts signatures and equations from the packages listed
-below for teaching. It links to their documentation and to Conor McBride
-and Ross Paterson, Applicative Programming with Effects, section 7.
-The paper and package implementations are not included.
-https://www.staff.city.ac.uk/~ross/papers/Applicative.pdf#page=10
+below for teaching. It links to their documentation and the following
+papers. The papers and package implementations are not included.
+
+Conor McBride and Ross Paterson, Applicative Programming with Effects
+(2008), section 7.
+https://www.staff.city.ac.uk/~ross/papers/Applicative.pdf
+
+Mauro Jaskelioff and Ondrej Rypacek, An Investigation of the Laws of
+Traversals (2012), definition 3.3, page 45.
+https://arxiv.org/pdf/1202.2919
 
 ----- https://github.com/lucide-icons/lucide/blob/main/LICENSE -----
 

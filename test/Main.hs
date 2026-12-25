@@ -554,7 +554,7 @@ checkCatalogue = do
         [m { modClasses = map f (modClasses m) } | m <- pkgModules p] }
       clear c = c { clsDoc = [], clsMethods = [(n,[]) | (n,_) <- clsMethods c] }
       empty = LawRecord
-        [mapClasses clear p { pkgModules = [m { modDoc = [] } | m <- pkgModules p] }
+        [mapClasses clear p { pkgModules = [m { modDoc = [], modSeeAlso = Nothing } | m <- pkgModules p] }
         | p <- recordPackages audit] []
       edit f tree = tree { recordPackages = map f (recordPackages tree) }
       functorDocs f = edit (mapClasses (\c -> if clsName c == Functor then f c else c))
@@ -594,12 +594,30 @@ checkCatalogue = do
         revisit = doc { entries = (Equation "2a",link target) : entries doc }
         referFromMethod c = c { clsMethods = [(n,[link target | n == "fmap"]) | (n,_) <- clsMethods c] }
         aModule = "Data.Traversable"
+        seeAlso p = p { pkgModules =
+          [if modName m == aModule then m { modSeeAlso = Just (link (DocumentTarget cited) :| []) }
+           else m | m <- pkgModules p] }
+        viaModule = edit seeAlso empty
+        back = doc { entries = [(Page 2,link (ModuleTarget aModule))] }
     in validateReadings tree [] == Right () &&
        validateReadings (sample [link (ModuleTarget aModule)]) [] == Right () &&
-       all rejectsTree [sample [link target], sample [link (ModuleTarget "missing")], via,
+       validateReadings (viaModule { documents = [doc] }) [] == Right () &&
+       null (lawSections viaModule) &&
+       all rejectsTree [viaModule, viaModule { documents = [back] },
+         sample [link target], sample [link (ModuleTarget "missing")], via,
          functorDocs referFromMethod empty, tree { documents = [revisit] },
          tree { documents = [doc,doc] }, tree { documents = [doc { entries = [(Page 0,terminal)] }] },
          tree { documents = [doc { citation = cited { year = Nothing } }] }]
+  check "the presentation cites the reviewed work and the exact location" $
+    case concepts catalogue Map.! Form Monoidal of
+      Presentation (PaperSource c (Section "7")) body ->
+        let reject src = invalid "concepts" (toJSON (Map.insert (Form Monoidal)
+                           (Presentation src body) (concepts catalogue)))
+        in url c == "https://www.staff.city.ac.uk/~ross/papers/Applicative.pdf" &&
+           reject (PaperSource c (Page 7)) &&
+           reject (PaperSource (c { authors = reverse (authors c) }) (Section "7")) &&
+           reject (BasedOn Applicative)
+      _ -> False
   check "restatements scope the actual quote and must predict the entire rendering" $
     let scoped how q = (claim q) { docCorrection = Just (Restated "Context" how) }
         subject how = scoped how "fmap id ≡ id"
@@ -619,12 +637,19 @@ checkCatalogue = do
   check "a spelling change preserves operands and a verbal claim needs its actual words" $
     let notation q = (claim q) { docCorrection = Just (Notation "Remove grouping" (Ungroup ("fmap id" :| []))) }
         verbal = (claim "The identity law") { docEquation = Nothing,
-          docCorrection = Just (Formalised "Expand the identity" "identity law") }
-    in readOne [notation "(fmap id) = id"] == Right () &&
+          docCorrection = Just (Formalised "Expand the identity" "identity law" "fmap id = id") }
+    in readOne [notation "(fmap id) = id"] == Right () && readOne [verbal] == Right () &&
        all (isLeft . readOne . pure)
          [notation "(fmap id) = fmap id", notation "(fmap x) = id",
           verbal { docPassage = "Other text" }, verbal { docEquation = Just "identity law" },
           (claim "fmap id = id") { docDisposition = Written (ref { lawClass = Applicative }) }]
+  check "a formalised claim must match its reviewed equation, even when the replacement typechecks" $
+    let plus = LawRef Plus (ClassLaw "Agreement with Alternative")
+        reading = Claim "If extended to an Alternative then zero should equal empty." Nothing
+          (Just (Formalised "Agreement" "zero should equal empty" "zero = empty")) (Written plus)
+        record = edit (mapClasses (\c -> if clsName c == Plus then c { clsDoc = [reading] } else c)) empty
+        verify t = validateReadings record [(plus,Cited (ClassDoc Plus :| []),t)]
+    in verify "zero ≡ empty" == Right () && isLeft (verify "zero = zero")
   check "the quoted equation itself must match, or have an explicit checked correction" $
     let good = claim "fmap id == id"
         wrong = claim "fmap id == fmap id"

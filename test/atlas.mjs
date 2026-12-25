@@ -214,8 +214,8 @@ assert.deepEqual(identities('ArrowApply','Evaluation'), [categoryId])
 assert(refs('Monoidal').some(r => r.kind === 'presentation' && r.class === 'Applicative' && r.name === 'unit'))
 const sources = catalogue.lawSources
 const hasSpans = !frontendOnly || lawOf('Functor','Identity')?.spans !== undefined
-// No equation exists to compare in these passages. Keep the independently
-// reviewed print expectations here, outside the record and the exporter.
+// Independent regression fixtures for the original prose interpretations.
+// Older downloaded snapshots have no rendering in the record itself.
 const verbal = new Map([
   ["Foldable · Maximum on nonempty inputs", "null t = False  ⇒  Just (maximum t) = fmap getMax (foldMap' (Just . Max) t)"],
   ["Foldable · Minimum on nonempty inputs", "null t = False  ⇒  Just (minimum t) = fmap getMin (foldMap' (Just . Min) t)"],
@@ -280,6 +280,7 @@ function sourceSpelling(text, {kind,contents}) {
 function auditBook(classes) {
   const { lawRecord, lawCredits, packages, concepts } = catalogue
   const documents = lawRecord?.documents
+  const legacyPaper = frontendOnly && !concepts.Monoidal.source.citation
   if (!frontendOnly) assert(documents)
   const owners = new Map(catalogue.relationships.filter(r => r.kind === 'equivalence')
     .map(r => [r.presentationId,r.classId]))
@@ -323,6 +324,12 @@ function auditBook(classes) {
           expected.set(at,pkg)
           recorded.set(at,m.doc)
         }
+        if (m.seeAlso) {
+          assert(m.seeAlso.length)
+          const at = address('moduleSection',[m.name,'See also'])
+          expected.set(at,pkg)
+          recorded.set(at,m.seeAlso)
+        }
         assert.deepEqual(m.classes.map(c => c.name).sort(),
           classes.filter(id => concepts[id].package === pkg && concepts[id].module === m.name).sort())
         for (const {name:id,doc,methods} of m.classes) {
@@ -347,23 +354,53 @@ function auditBook(classes) {
         for (const [at,entry] of claims) {
           if (at.kind === 'page') assert(Number.isInteger(at.contents) && at.contents > 0)
           else assert(['section','equation'].includes(at.kind) && at.contents.trim())
-          const k = address('publication',[url,at])
+          const k = address('publication',[legacyPaper ? url : citation,at])
           expected.set(k,null)
           if (!recorded.has(k)) recorded.set(k,[])
           recorded.get(k).push(entry)
         }
       }
       for (const [id,{source}] of papers) {
-        const doc = documents.find(d => d.citation.url === source.url)
+        const url = legacyPaper ? source.url : source.citation.url
+        const doc = documents.find(d => d.citation.url === url)
         assert.equal(doc.kind,'Paper')
-        assert(doc.entries.some(([,e]) => e.disposition.kind === 'written' && lawKey(e.disposition.contents)[0] === id))
+        const claims = doc.entries.filter(([,e]) =>
+          e.disposition.kind === 'written' && lawKey(e.disposition.contents)[0] === id)
+        assert(claims.length)
+        if (!legacyPaper) {
+          for (const [location] of claims)
+            assert.deepEqual(source,{kind:'paper',citation:doc.citation,location})
+          assert.equal(entries[id].url,url)
+        }
         if (id === 'Monoidal') {
           assert.deepEqual(doc.citation.authors,['Conor McBride','Ross Paterson'])
           assert.equal(doc.citation.year,2008)
-          assert.match(source.title,/McBride.*Paterson/)
-          assert.match(source.url,/Applicative\.pdf#page=/)
-          assert(doc.entries.some(([at]) => at.kind === 'section' && at.contents === '7'))
+          assert.match(entries[id].mod,/McBride.*Paterson/)
+          assert.match(url,legacyPaper ? /Applicative\.pdf#page=/ : /Applicative\.pdf$/)
+          assert(claims.some(([at]) => at.kind === 'section' && at.contents === '7'))
         }
+      }
+      if (!legacyPaper) {
+        assert(papers.some(([id]) => id === 'Monoidal'))
+        assert(documents.every(d => !d.citation.url.includes('#page=')))
+        const paper = documents.find(d => d.citation.title === 'An Investigation of the Laws of Traversals')
+        assert.equal(paper.kind,'Paper')
+        assert.deepEqual(paper.citation.authors,['Mauro Jaskelioff','Ondrej Rypacek'])
+        assert.equal(paper.citation.year,2012)
+        assert.equal(paper.citation.url,'https://arxiv.org/pdf/1202.2919')
+        const related = recorded.get(address('moduleSection',['Data.Traversable','See also']))
+        assert(related.some(({passage,disposition:d}) => passage.includes(paper.citation.title) &&
+          d.kind === 'refers' && key(d.contents[0]) === address('documentTarget',paper.citation)))
+        const names = paper.entries.map(([at,e]) => {
+          assert.deepEqual(at,{kind:'page',contents:45})
+          assert.equal(e.disposition.kind,'written')
+          const [id,name] = lawKey(e.disposition.contents)
+          assert.equal(id,'Traversable')
+          const credits = sources.Traversable.status[name].readings
+          assert(credits.some(l => key(l) === address('moduleSection',['Data.Traversable','laws'])))
+          return name
+        })
+        assert.deepEqual(names.sort(),['Composition','Identity','Naturality'])
       }
     } else {
       assert.deepEqual(lawRecord.papers.map(p => p.citation.owner).sort(),papers.map(([id]) => id).sort())
@@ -392,7 +429,7 @@ function auditBook(classes) {
     const [pkg,version,location,at] = source.contents
     const cited = source.kind === 'citation'
     const doc = source.kind === 'document'
-    const here = doc ? address('publication',[pkg.url,version])
+    const here = doc ? address('publication',[legacyPaper ? pkg.url : pkg,version])
       : cited ? address('publication',lawRecord ? [pkg,at] : pkg) : key(location)
     let target = here
     if (doc) {
@@ -433,9 +470,15 @@ function auditBook(classes) {
           const {kind,contents} = correction
           if (kind === 'formalised') {
             assert.equal(quoted,undefined)
-            const [why,phrase] = contents
+            const [why,phrase,rendering] = contents
             assert(why.trim() && phrase.trim() && passage.includes(phrase))
-            assert.equal(normal(printed),normal(verbal.get(owner + ' · ' + name)),passage)
+            const fixture = verbal.get(owner + ' · ' + name)
+            if (fixture || legacyPaper) assert.equal(normal(printed),normal(fixture),passage)
+            if (!legacyPaper) {
+              assert.equal(contents.length,3)
+              assert(rendering.trim())
+              assert.equal(normal(printed),normal(rendering),passage)
+            }
           } else {
             const [why,how,replacement] = contents
             assert(why.trim() && quoted.trim())

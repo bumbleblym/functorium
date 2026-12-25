@@ -11,6 +11,8 @@ a hypothesis has been missed or a source states another law.
 * Each package occurs once, with the version used by the build. Under it
   put each module once. Its `doc` holds the module’s Laws section. The
   projection derives the `#laws` locations from nonempty module docs.
+  Record references under a separate “See also” heading in `seeAlso`
+  when present. These belong to the same module in the reference graph.
 * Each catalogued class belongs under the module given by its declaration.
   Use the full catalogue ID, including qualifiers such as `Key.Zip`. Keep
   the class `doc` separate from the list of method pairs. Include **every**
@@ -20,7 +22,9 @@ a hypothesis has been missed or a source states another law.
   optional year and unique URL. Choose `Paper`, `Report`, `Wiki`, `Proposal`,
   `LawLibrary` or `PackageDocs`. Pair each claim with a named section,
   positive page number or equation label. Entries at one location form
-  one reading. A book credit uses the URL and that location.
+  one reading. Both a book credit and a published presentation use the
+  complete citation and location. Keep `#page=` fragments out of the URL.
+  For example, Monoidal cites section 7 of McBride and Paterson.
 * The catalogue ships this tree as `lawRecord`. The [Haskell](src/laws/Functorium/Law/Reading.hs)
   and [web](web/data.js) projections recover flat readings with source
   addresses. A `refers` target identifies a class, a module or a complete
@@ -38,7 +42,8 @@ module pages. Follow re-exports back to the method documentation as needed.
 
 Read each class, its method descriptions and the surrounding module’s law
 sections. Include nested headings, default-method agreements, implications
-and conditions in prose. Read the cited paper locations in context. For
+and conditions in prose. Follow references to papers and read the cited
+locations in context. For
 example, check the direction of `assoc` in McBride and Paterson, and how
 their product and pairing symbols correspond to `***` and `pair`.
 
@@ -76,10 +81,17 @@ Variable names, direction, parentheses and the number of equalities matter.
 * Use `notation` only for a checked change of spelling, such as grouping
   at a different fixity or translating the paper’s product notation.
   Haskell translates the quotation forward. Node checks it in reverse.
-* When a source states a law solely in words, leave `equation` absent.
-  Use `formalised` with the reason and the key phrase verbatim. Review
-  the translation by hand. Keep its independent printer expectation in
-  [the atlas tests](test/atlas.mjs).
+* When a source states a law in words or as a diagram, leave `equation`
+  absent. Use `formalised` with a reason, a verbatim phrase or diagram
+  label, and an independently written equation including its premises.
+  The splice requires the phrase in the passage and compares the complete
+  printed law with this equation. For Plus, “zero should equal empty”
+  requires `zero = empty`.
+* [Jaskelioff and Rypacek](https://arxiv.org/pdf/1202.2919) give three
+  diagrams in Definition 3.3 on printed page 45. The record translates
+  naturality, unitarity and linearity into Traversable’s naturality,
+  identity and composition laws using section 2.4. Retain the module’s own
+  credits for those laws alongside the paper credit.
 * Only `erratum` permits a replacement equation. Record the reason, the
   original faulty expression and the repair. Verify the original against
   the passage and the repair against the book. Explain the error in the

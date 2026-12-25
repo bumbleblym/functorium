@@ -87,7 +87,9 @@ participating cell.
 The [law book](src/laws/Functorium/Law/Book.hs) owns the class,
 presentation and transformation equations. The [record](src/laws/readings.json)
 groups Haddock quotations by package, module, class and method. Other
-documents group claims by citation and location. See [LAW.md](LAW.md) for the review contract.
+documents group claims by citation and location. Published presentations
+and book credits use the full citation and a separate section, page or
+equation label. See [LAW.md](LAW.md) for the review contract.
 The [typed book](src/laws/Functorium/Law/Typed.hs) compiles the law
 witnesses before the record splice checks the printed equations. A change
 to the JSON alone reruns the audit and embeds the new bytes without
@@ -98,7 +100,9 @@ inventory against GHC, including methods with no claims. References must
 resolve to whole classes, modules or documents and form an acyclic graph.
 A law reference belongs to a class, with distinct names for its own laws,
 presentations and transformations. Restatements add context around the
-quoted equation. Only an erratum carries a replacement equation.
+quoted equation. A formalisation has a quoted phrase or diagram label
+and an independent rendering checked by the splice. Only an erratum
+carries a replacement for a quoted equation.
 
 `lawSources` supplies class summaries, notes and credits. `Documented`
 indicates explicit laws, `Descriptive` an informal account and

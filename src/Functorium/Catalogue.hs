@@ -6,6 +6,7 @@ module Functorium.Catalogue (catalogue) where
 
 import Functorium.Laws (classSource, formVocabulary, formOwner, formLaws, transformationSets, bookRecord, supplementary)
 import Data.Foldable (toList)
+import Data.List (nub)
 import qualified Data.Map.Strict as Map
 import Functorium.Declarations (packageVersions)
 import Functorium.Model
@@ -22,13 +23,10 @@ presentation form src make =
   where doc = make (formLaws form)
 
 publication :: PresentationId -> Source
-publication f = case [c | d <- documents bookRecord, kind d == Paper,
-                          let c = citation d, url c `elem` cited] of
-  [c] -> PaperSource (citationLabel c) (url c)
-  _ -> error ("Expected one citation for " ++ show f)
-  where
-    cited = [u | Cited ls <- Map.elems (supplementary Map.! conceptName (Form f)),
-                 Publication u _ <- toList ls]
+publication f = case nub [PaperSource c at | Cited ls <- Map.elems credits, Publication c at <- toList ls] of
+  [src] -> src
+  _ -> error ("Expected one publication location for " ++ show f)
+  where credits = supplementary Map.! conceptName (Form f)
 
 catalogue :: Catalogue
 catalogue = Catalogue

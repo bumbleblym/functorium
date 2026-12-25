@@ -36,9 +36,9 @@
     check($('#details h1')?.textContent === 'Monoidal', 'Legacy form link')
     const paper = $('#details .crumb a')
     check(
-      paper.href.endsWith('Applicative.pdf#page=10') &&
+      paper.href === 'https://www.staff.city.ac.uk/~ross/papers/Applicative.pdf' &&
         paper.title.includes('Applicative programming with effects') &&
-        paper.title.includes('Conor McBride & Ross Paterson') &&
+        paper.title.includes('Conor McBride & Ross Paterson (2008) · Section 7') &&
         $('#sec-def').textContent.includes(paper.title) && all('#details a').length === 1,
       'One Monoidal source link with the full citation beside the definition',
     )

@@ -138,10 +138,7 @@ function readingBody(readings) {
     return contents.join(kind === 'methodDoc' ? '.' : ' · ')
   }
   function label({ kind, contents }) {
-    if (kind === 'document') {
-      const [c, at] = contents
-      return citationTitle(c) + ' · ' + at.kind[0].toUpperCase() + at.kind.slice(1) + ' ' + at.contents
-    }
+    if (kind === 'document') return citationTitle(...contents)
     if (kind === 'citation') return [contents[1], contents[3]].filter(Boolean).join(' · ')
     const [pkg, version, location] = contents
     return address(location) + ' · ' + pkg + ' ' + version
@@ -159,8 +156,13 @@ function readingBody(readings) {
     const why = Array.isArray(correction.contents) ? correction.contents[0] : correction.contents
     return `<p>${label[correction.kind] ?? 'Correction'} · ${esc(why ?? correction)}</p>`
   }
-  const item = ({ passage, disposition, correction }) =>
-    `<blockquote>${esc(passage)}</blockquote><p>${esc(detail(disposition))}</p>` + note(correction)
+  function item({ passage, disposition, correction }) {
+    const [target,why] = disposition.kind === 'refers' ? disposition.contents : []
+    const reference = target?.kind === 'documentTarget'
+      ? `<cite><a href="${esc(target.contents.url)}" target="_blank" rel="noopener noreferrer">${esc(address(target))}${icon('external')}</a></cite> · ${esc(why)}`
+      : esc(detail(disposition))
+    return `<blockquote>${esc(passage)}</blockquote><p>${reference}</p>` + note(correction)
+  }
   return readings.map(({source,entries}) => '<details><summary>' + esc(label(source)) + '</summary>' +
     (entries.length ? entries.map(item).join('') : '<p>No law stated here.</p>') +
     '</details>').join('')

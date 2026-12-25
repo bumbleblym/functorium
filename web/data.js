@@ -12,8 +12,9 @@ export function lawAddress(ref) {
   return lawName.kind === 'classLaw' ? [lawClass, lawName.contents] : lawName.contents
 }
 
-export function citationTitle({title,authors,year}) {
-  return title + (authors.length ? ' · ' + authors.join(' & ') : '') + (year ? ' (' + year + ')' : '')
+export function citationTitle({title,authors,year}, at) {
+  const work = title + (authors.length ? ' · ' + authors.join(' & ') : '') + (year ? ' (' + year + ')' : '')
+  return at ? work + ' · ' + at.kind[0].toUpperCase() + at.kind.slice(1) + ' ' + at.contents : work
 }
 
 function* projectReadings(record) {
@@ -23,6 +24,7 @@ function* projectReadings(record) {
     })
     for (const module of modules) {
       if (module.doc.length) yield row('moduleSection', [module.name, 'laws'], module.doc)
+      if (module.seeAlso) yield row('moduleSection', [module.name, 'See also'], module.seeAlso)
       for (const { name, doc, methods } of module.classes) {
         yield row('classDoc', name, doc)
         for (const [method, claims] of methods) yield row('methodDoc', [name, method], claims)
@@ -53,16 +55,18 @@ for (const reading of lawReadings) {
   const { source, entries } = reading
   const [pkg,,location] = source.contents
   const owners = new Set()
-  if (source.kind === 'document') {
-    for (const [id,c] of Object.entries(concepts)) if (c.source?.url === pkg.url) owners.add(id)
-  } else if (source.kind === 'citation') owners.add(pkg)
-  else if (location.kind === 'methodDoc') owners.add(location.contents[0])
-  else if (location.kind === 'classDoc') owners.add(location.contents)
-  else for (const [id,c] of Object.entries(concepts))
-    if (c.package === pkg && c.module === location.contents[0]) {
+  // A document can address multiple presentations at different locations.
+  // Its written claims identify which owners get this particular reading.
+  if (source.kind === 'citation') owners.add(pkg)
+  else if (location?.kind === 'methodDoc') owners.add(location.contents[0])
+  else if (location?.kind === 'classDoc') owners.add(location.contents)
+  else if (location?.kind === 'moduleSection') {
+    const [module,section] = location.contents
+    for (const [id,c] of Object.entries(concepts)) if (c.package === pkg && c.module === module) {
       owners.add(id)
-      sections.set(id, location.contents[1])
+      if (section === 'laws') sections.set(id,section)
     }
+  }
   for (const { disposition } of entries)
     if (disposition.kind === 'written') owners.add(lawAddress(disposition.contents)[0])
   for (const id of owners) {
@@ -73,9 +77,10 @@ for (const reading of lawReadings) {
 export const sourceRoots = Object.fromEntries(
   Object.entries(packages).map(([pkg, version]) => [pkg, pkg + '-' + version]),
 )
-export const papers = Object.values(concepts)
-  .filter((c) => c.source?.kind === 'paper')
-  .map((c) => c.source)
+export const papers = catalogue.lawRecord?.documents
+  ?.filter(d => d.kind === 'Paper')
+  .map(({citation}) => ({title: citationTitle(citation), url: citation.url}))
+  ?? Object.values(concepts).filter(c => c.source?.kind === 'paper').map(c => c.source)
 export const contrasts = comparisons.map(({ left, right, text }) => [left, right, text])
 export const entries = Object.create(null)
 export const pairings = Object.create(null)
@@ -102,8 +107,8 @@ for (const [id, c] of Object.entries(concepts)) {
     op: c.operations.join(' · '),
     kind: c.kind,
     pkg: c.package,
-    mod: c.module ?? source.title ?? source.id,
-    url: source?.url ?? moduleUrl(source?.id ?? id),
+    mod: source?.citation ? citationTitle(source.citation,source.location) : c.module ?? source.title ?? source.id,
+    url: source?.citation?.url ?? source?.url ?? moduleUrl(source?.id ?? id),
     parents: [],
     description: c.description,
     def: c.definition,

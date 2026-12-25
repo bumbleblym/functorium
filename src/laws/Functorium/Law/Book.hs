@@ -773,17 +773,25 @@ type Traversable_SequenceComposition t = forall a f g. (T.Applicative f, T.Appli
 type Traversable_SequenceNaturality t = forall a f g. (T.Applicative f, T.Applicative g) => (forall x. f x -> g x) -> t (f a) -> g (t a)
 type Traversable_Purity t = forall a f. T.Applicative f => t a -> f (t a)
 
+-- Definition 3.3 on printed page 45. Keep the book credits independent
+-- of the quotations so a misplaced or misattributed entry fails the audit.
+traversalLaws :: Status
+traversalLaws = Cited (ModuleSection "Data.Traversable" "laws" :| [Publication paper (Page 45)])
+  where
+    paper = Citation "An Investigation of the Laws of Traversals"
+      ["Mauro Jaskelioff", "Ondrej Rypacek"] (Just 2012) "https://arxiv.org/pdf/1202.2919"
+
 lawsTraversable :: Article
 lawsTraversable = Article Documented
   "Naturality t . traverse f = traverse (t . f) for every applicative transformation t"
   ["The order of effects must agree with the fold. The applicative laws also give the sequenceA formulation."]
-  [ Spec (Cited (ModuleSection "Data.Traversable" "laws" :| [])) ''Traversable_Identity $
+  [ Spec traversalLaws ''Traversable_Identity $
       Law "Identity" [] $ method "traverse" :@ fn QIdentity =:= fn QIdentity
-  , Spec (Cited (ModuleSection "Data.Traversable" "laws" :| [])) ''Traversable_Composition $
+  , Spec traversalLaws ''Traversable_Composition $
       Law "Composition" [ForAll ("g" :| ["f"])] $
         method "traverse" :@ (fn QCompose .:. at "f" Functor "fmap" :@ "g" .:. "f") =:=
           fn QCompose .:. at "f" Functor "fmap" :@ (method "traverse" :@ "g") .:. method "traverse" :@ "f"
-  , Spec (Cited (ModuleSection "Data.Traversable" "laws" :| [])) ''Traversable_Naturality $
+  , Spec traversalLaws ''Traversable_Naturality $
       Law "Naturality" [ForAll ("t" :| ["f"]), Transformation ApplicativeTransformation "t"] $
         "t" .:. method "traverse" :@ "f" =:= method "traverse" :@ ("t" .:. "f")
   , Spec (Cited (ModuleSection "Data.Traversable" "laws" :| [])) ''Traversable_CoherenceFmap $
@@ -2457,7 +2465,10 @@ lawsComonadTraced = Article Unspecified
   ]
 
 applicativePaper :: Location
-applicativePaper = Publication "https://www.staff.city.ac.uk/~ross/papers/Applicative.pdf#page=10" (Section "7")
+applicativePaper = Publication paper (Section "7")
+  where
+    paper = Citation "Applicative programming with effects"
+      ["Conor McBride", "Ross Paterson"] (Just 2008) "https://www.staff.city.ac.uk/~ross/papers/Applicative.pdf"
 
 formOwner :: PresentationId -> ClassId
 formOwner Semigroupal = Apply
