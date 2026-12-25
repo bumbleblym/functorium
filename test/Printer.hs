@@ -18,6 +18,7 @@ checkPrinter = do
       lam v = Lambda (v :| [])
       pretty = renderExpr operator
       -- Equal precedences with conflicting or absent associativity.
+      custom (Local "-") = Just (Operator 6 AssociatesLeft)
       custom (Local "##") = Just (Operator 4 AssociatesRight)
       custom (Local "==") = Just (Operator 4 NonAssociative)
       custom r = operator r
@@ -28,13 +29,13 @@ checkPrinter = do
     , (dot :@ "f", "(f .)")
     , (lam "x" (dot :@ "x" :@ "f"), "(. f)")
     , (lam "x" (dot :@ "x" :@ ("g" :@ "x")), "\\x -> x . g x")
-    , (dot :@ "f" :@ (dot :@ "g" :@ "h"), "f . (g . h)")
+    , (dot :@ "f" :@ (dot :@ "g" :@ "h"), "f . g . h")
     , (dot :@ (dot :@ "f" :@ "g") :@ "h", "(f . g) . h")
     , (dot :@ (dot :@ "f" :@ "g"), "((f . g) .)")
     , (dot :@ "f" :@ "g" :@ "x", "(f . g) x")
     , ("f" :@ ("g" :@ "x") :@ "y", "f (g x) y")
     , (apply :@ (mapping :@ "f" :@ "a") :@ "b", "f <$> a <*> b")
-    , (apply :@ (apply :@ "f" :@ "g") :@ "x", "(f <*> g) <*> x")
+    , (apply :@ (apply :@ "f" :@ "g") :@ "x", "f <*> g <*> x")
     , (apply :@ "f" :@ (apply :@ "g" :@ "x"), "f <*> (g <*> x)")
     , (mapping :@ (dot :@ "f" :@ "g") :@ "x", "f . g <$> x")
     , (dot :@ "f" :@ (mapping :@ "g" :@ "x"), "f . (g <$> x)")
@@ -43,6 +44,16 @@ checkPrinter = do
     , ("h" :@ lam "x" "x", "h (\\x -> x)")
     , (quoted QCons :@ "x" :@ quoted QNil, "x : []")
     ] $ \(term,expected) -> check ("print " ++ show expected) (pretty term == expected)
+  check "only quoted subtraction excludes a right section" $
+    pretty (lam "x" (quoted QMinus :@ "x" :@ "y")) == "\\x -> x - y" &&
+    renderExpr custom (lam "x" (Ref (Local "-") :@ "x" :@ "y")) == "(- y)"
+  let leftTree = dot :@ (dot :@ "f" :@ "g") :@ "h"
+      rightTree = dot :@ "f" :@ (dot :@ "g" :@ "h")
+  check "contrast both associations only inside the conclusion" $
+    equation (Law "both" [] (Conclusion leftTree "k" [rightTree])) ==
+      "(f . g) . h = k = f . (g . h)" &&
+    equation (Law "one" [Strict leftTree] (Conclusion rightTree "k" [])) ==
+      "strict (f . g) . h  ⇒  f . g . h = k"
   check "mixed associativity on both sides and non-associative operators" $
     map (renderExpr custom)
       [apply :@ (otherOp :@ "x" :@ "y") :@ "z",otherOp :@ "x" :@ (apply :@ "y" :@ "z"),

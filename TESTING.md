@@ -138,7 +138,20 @@ operator and unrelated quotes with identical spelling. Traverse each tree indepe
 Node, including premises, patterns and nested pairs. Check the ordered
 references and inverse tag. [Printer tests](test/Printer.hs) cover
 application, both sections, variable capture, mixed and non-associative
-fixities, overapplication, lambda patterns and equality chains.
+fixities, overapplication, lambda patterns and equality chains. In one
+conclusion contrast both groupings of the same operator. A different
+operator or a premise must leave ordinary minimal grouping intact.
+Exercise quoted subtraction and an unrelated minus of the same spelling.
+
+Iterate on equations with `cabal build lib:functorium-laws`. As a negative
+control in a private tree, replace the right side of Functor identity
+with `fn QUnit`. Require a type error in `_law_Functor_Identity` even on a
+warm build. Restore the equation and run both suites. Compare every
+class with the reviewed Haddock version, check that the status keys
+cover the laws exactly and require notes on corrections. Corrupt each
+of the source map, passage, statuses and correction notes independently.
+Keep citations and statuses in the semantic hash and check that older
+downloaded exports still render without them.
 
 For each direction of Representable’s inverse laws, substitute a
 variable for the identically spelled identity reference. Separately
@@ -573,7 +586,7 @@ the extra ARM rebuild separately. In the combined shell the splice
 timings printed from the Haskell shell’s cached test executables repeat.
 Look for actual compilation lines before counting another graph search.
 
-Measure time inside the three Haddock processes separately from
+Measure time inside the four Haddock processes separately from
 Cabal’s setup and cleanup. In a private build, compare the size of
 `dist/build` with the object and interface copies that `Setup haddock
 --keep-temp-files` retains. Allow enough space for two copies per
@@ -585,7 +598,7 @@ fixed and alternate the order of the two modes. Count each splice in
 both modes.
 
 To profile the documentation heap, add `-s` inside Haddock’s RTS
-options in a private build. Compare the same three library targets with
+options in a private build. Compare the same four library targets with
 and without the heap settings in alternating order. Record bytes copied,
 major collections, maximum memory, GC time and wall time for each process.
 Include Cabal setup and cleanup when reporting total elapsed time.
@@ -593,7 +606,9 @@ Include Cabal setup and cleanup when reporting total elapsed time.
 When tuning Haddock compare the full documentation trees, including
 hyperlinked sources and the binary interfaces. Reading existing GHC
 interfaces alone lost instance source line numbers in Haddock 2.32.
-Keep one module worker. [Check local anchors](test/haddock.py) with
+Keep one module worker within each renderer. Compare all four libraries'
+documentation byte for byte between concurrent and serial scheduling.
+[Check local anchors](test/haddock.py) with
 forward references and shadowing. Reordering GHC’s unique numbers must
 leave the same links. Reject missing, duplicate and cross-page local
 binders. Compare the entire installed output including every source
@@ -639,10 +654,14 @@ failure reporting and the order of items in uneven batches. The harness
 reports all failed batches, independent groups and viewport runs together.
 Ordered gestures within one failing group stop at the failing step.
 
-CI runs one job per engine. Chrome runs the six viewports in separate
-profiles, one per worker. Playwright distributes independent groups
+CI runs one job per engine. On Linux the installed Chrome uses a single
+process tree with one fresh browser context, window and loopback origin
+per worker. Use Chrome’s private debugging pipe to create those windows.
+Count all six viewport reports, including failures. Compare elapsed
+time to the first request separately from time to the last report.
+Playwright distributes independent groups
 round-robin across four workers and keeps ordered gestures together.
-Each worker owns its browser and server. Separate processes isolate the
+Each Playwright worker owns its browser and server. Separate processes isolate the
 Playwright driver and timeout watchdog. Run with one worker (the default)
 to profile without contention. Optional `--shard I/N`
 selects a subset of groups before work is divided. New groups are included

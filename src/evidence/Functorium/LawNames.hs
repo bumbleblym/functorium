@@ -3,10 +3,15 @@
 
 -- | Resolve the external vocabulary and operator declarations with GHC.
 module Functorium.LawNames
-  ( Quotation (..), quotation, methodOperator, globalInfo, uniqueNames ) where
+  ( Quotation (..), quotation, methodOperator, globalInfo, ghcName, uniqueNames ) where
 
 import Control.Arrow ((>>>), (***), (+++), first, left)
 import Control.Monad (forM, unless)
+import Control.Monad (join)
+import qualified Data.Bifunctor.Assoc as These
+import qualified Data.Bifunctor.Swap as These
+import Data.Functor.Const (Const (..))
+import Data.Bitraversable (bisequenceA)
 import Data.Function (fix)
 import Data.Functor.Compose (Compose (..))
 import Data.Functor.Identity (Identity (..))
@@ -16,7 +21,7 @@ import Data.Monoid (Dual (..), Endo (..))
 import qualified Data.Set as Set
 import Data.Text (Text)
 import qualified Data.Text as Text
-import Data.These (These (..))
+import Data.These (These (..), undistrThesePair, distrPairThese, undistrPairThese)
 import Data.Traversable (fmapDefault, foldMapDefault)
 import Data.Tuple (swap)
 import Data.Void (absurd)
@@ -24,6 +29,7 @@ import Functorium.Declarations
 import Functorium.Identifiers (ClassId)
 import Functorium.Law.Syntax
 import qualified Language.Haskell.TH as TH
+import Language.Haskell.TH.Syntax (dataToExpQ)
 
 -- | Authored references select a quote, never a possibly ambiguous spelling.
 data Quotation
@@ -33,10 +39,11 @@ data Quotation
   | QFlip | QFmapDefault | QFoldMapDefault | QSwap | QKeyed | QLookupDefault
   | QIdentity | QCompose | QLeft | QRight | QJust | QEndo
   | QDual | QThese | QThat | QThis | QUnit | QPair
-  | QCons | QNil
+  | QCons | QNil | QMinus | QJoin | QGetConst | QConstCon | QSwapThese | QAssocThese | QAnd | QGetCompose | QBisequence | QNothing | QRunIdentity
+  | QUndistrThesePair | QDistrPairThese | QUndistrPairThese
   deriving (Eq, Ord, Enum, Bounded, Show)
 
-type Entry = (Text,Text,Maybe Int,Maybe Operator)
+type Entry = (TH.Name,Text,Text,Maybe Int,Maybe Operator)
 
 uniqueNames :: Ord k => [(k,a)] -> Either String (Map.Map k a)
 uniqueNames xs
@@ -62,7 +69,13 @@ vocabulary = $(do
       arity _ = 0 :: Int
       fixity n = if symbolic n then [| Just $(opInfo n) |] else [| Nothing |]
       names =
-        [ ('QId,'id), ('QDot,'(.)), ('QMap,'(<$>))
+        [ ('QNothing,'Nothing), ('QRunIdentity,'runIdentity)
+        , ('QUndistrThesePair,'undistrThesePair), ('QDistrPairThese,'distrPairThese)
+        , ('QUndistrPairThese,'undistrPairThese)
+        , ('QBisequence,'bisequenceA), ('QGetCompose,'getCompose)
+        , ('QJoin,'join), ('QGetConst,'getConst), ('QConstCon,'Const), ('QAnd,'(&&))
+        , ('QSwapThese,'These.swap), ('QAssocThese,'These.assoc)
+        , ('QId,'id), ('QDot,'(.)), ('QMap,'(<$>))
         , ('QDollar,'($)), ('QThen,'(>>>)), ('QBoth,'(***))
         , ('QSplit,'(+++)), ('QFirst,'first), ('QLeftArrow,'left)
         , ('QConst,'const), ('QEither,'either), ('QAbsurd,'absurd)
@@ -74,7 +87,7 @@ vocabulary = $(do
         , ('QRight,'Right), ('QJust,'Just), ('QEndo,'Endo)
         , ('QDual,'Dual), ('QThese,'These), ('QThat,'That)
         , ('QThis,'This), ('QUnit,'()), ('QPair,'(,))
-        , ('QCons,'(:)), ('QNil,'[])
+        , ('QCons,'(:)), ('QNil,'[]), ('QMinus,'(-))
         ]
       methodsByOwner = [(classId d,n) | d <- declarations, MethodDecl n _ <- methods d]
       distinct xs = unless (Set.size (Set.fromList xs) == length xs) (fail "Duplicate law name identity")
@@ -90,7 +103,7 @@ vocabulary = $(do
       TH.VarI{} -> pure Nothing
       TH.ClassOpI{} -> pure Nothing
       _ -> fail ("Expected a function or constructor " ++ show n)
-    [| ($(TH.conE tag),(Text.pack label,Text.pack m,con,$(fixity n))) |]
+    [| ($(TH.conE tag),($(dataToExpQ (const Nothing) n),Text.pack label,Text.pack m,con,$(fixity n))) |]
   ops <- forM (filter (symbolic . snd) methodsByOwner) $ \(c,n) -> do
     let i = fromEnum c
         label = TH.nameBase n
@@ -101,11 +114,18 @@ quotes :: Map.Map Quotation Entry
 quotes = either error id (uniqueNames (fst vocabulary))
 
 quotation :: Quotation -> (Text,Text,Maybe Int)
-quotation key = let (n,m,k,_) = quotes Map.! key in (n,m,k)
+quotation key = let (_,n,m,k,_) = quotes Map.! key in (n,m,k)
+
+-- The checker uses exactly the quotes selected for the printer.
+ghcName :: Text -> Text -> Maybe TH.Name
+ghcName m n = Map.lookup (m,n) ghcNames
+
+ghcNames :: Map.Map (Text,Text) TH.Name
+ghcNames = Map.fromList [((m,n),q) | (q,n,m,_,_) <- Map.elems quotes]
 
 globals :: Map.Map (Text,Text) (Maybe Int,Maybe Operator)
 globals = either error id $ uniqueNames
-  [((m,n),(k,op)) | (n,m,k,op) <- Map.elems quotes]
+  [((m,n),(k,op)) | (_,n,m,k,op) <- Map.elems quotes]
 
 globalInfo :: Text -> Text -> Maybe (Maybe Int,Maybe Operator)
 globalInfo m n = Map.lookup (m,n) globals

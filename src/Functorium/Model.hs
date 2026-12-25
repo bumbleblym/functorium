@@ -106,6 +106,7 @@ instance FromJSON Atlas where parseJSON = genericParseJSON atlasOptions
 -- | A complete version 1 catalogue. The maps are indexed by stable IDs.
 data Catalogue = Catalogue
   { packages :: Map Package Text
+  , lawSources :: Map ConceptId LawSource
   , lawSets :: [LawSet]
   , concepts :: Map ConceptId Concept
   , relationships :: [Relationship]
@@ -179,13 +180,13 @@ instance FromJSON Concept where
 instance ToJSON Catalogue where
   toJSON c = object
     [ "schemaVersion" .= schemaVersion, "packages" .= packages c
-    , "lawSets" .= lawSets c, "concepts" .= concepts c, "relationships" .= relationships c
+    , "lawSources" .= lawSources c, "lawSets" .= lawSets c, "concepts" .= concepts c, "relationships" .= relationships c
     , "comparisons" .= comparisons c, "atlas" .= atlas c
     ]
   -- Encode maps in declaration order to keep sidebar links in the same order.
   toEncoding c = pairs
     (  "schemaVersion" .= schemaVersion <> "packages" .= packages c
-    <> "lawSets" .= lawSets c <> "concepts" .= concepts c <> "relationships" .= relationships c
+    <> "lawSources" .= lawSources c <> "lawSets" .= lawSets c <> "concepts" .= concepts c <> "relationships" .= relationships c
     <> "comparisons" .= comparisons c <> "atlas" .= atlas c
     )
 
@@ -201,4 +202,15 @@ instance FromJSON Catalogue where
     let checked = either (fail . Text.unpack) pure
     sets <- o .: "lawSets" >>= checked . validateLawSets
     mapM_ (checked . uniqueLaws . laws . documentation) entries
-    Catalogue <$> o .: "packages" <*> pure sets <*> pure entries <*> o .: "relationships" <*> o .: "comparisons" <*> o .: "atlas"
+    sources <- o .: "lawSources"
+    let classes = Map.filter isClass entries
+        isClass Typeclass{} = True
+        isClass Presentation{} = False
+        covered k src = not (Text.null (Text.strip (passage src))) &&
+          not (Text.null (reviewedVersion src)) &&
+          Map.keysSet (status src) == Map.keysSet (Map.fromList
+            [(name l,()) | l <- laws (documentation (classes Map.! k))]) &&
+          (Corrected `notElem` status src || any (not . Text.null . Text.strip) (notes src))
+    unless (Map.keysSet classes == Map.keysSet sources &&
+            and (Map.mapWithKey covered sources)) (fail "Incomplete class law sources")
+    Catalogue <$> o .: "packages" <*> pure sources <*> pure sets <*> pure entries <*> o .: "relationships" <*> o .: "comparisons" <*> o .: "atlas"

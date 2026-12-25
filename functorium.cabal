@@ -56,6 +56,7 @@ library functorium-evidence
   exposed-modules:
     Functorium.Witnesses
     Functorium.LawNames
+    Functorium.LawTypes
     Functorium.Constructions
     Functorium.Identifiers
     Functorium.Constructors
@@ -93,13 +94,24 @@ library functorium-evidence
   if impl(ghc < 9.6)
     build-depends: foldable1-classes-compat
 
+library functorium-laws
+  import: defaults
+  hs-source-dirs: src/laws
+  exposed-modules:
+    Functorium.Law
+    Functorium.Laws
+    Functorium.Law.Author
+  other-modules:
+    Functorium.Law.Book
+    Functorium.Law.Check
+  build-depends: core, functorium-evidence, containers, text, template-haskell
+
 library
   import: defaults
   hs-source-dirs: src
   exposed-modules:
     Functorium
     Functorium.Model
-    Functorium.Law
     Functorium.ClassEntry
     Functorium.Operations
     Functorium.Evidence
@@ -110,13 +122,14 @@ library
     Functorium.Interactions
     Functorium.Catalogue
   reexported-modules:
+    Functorium.Law, Functorium.Laws,
     Functorium.Dual, Functorium.Universe, Functorium.Variance,
     Functorium.Term, Functorium.Normal, Functorium.Law.Syntax,
     Functorium.Constructors, Functorium.Declarations, Functorium.Reification,
     Functorium.Constructions
   other-modules: Functorium.Functors
   build-depends:
-    core, functorium-evidence,
+    core, functorium-evidence, functorium-laws,
     containers >=0.6 && <0.9,
     text >=1.2 && <2.2
 

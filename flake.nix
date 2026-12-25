@@ -10,7 +10,7 @@
       forSystem = f: eachSystem (system: f nixpkgs.legacyPackages.${system});
       evidencePackages = p: map (name: p.${name})
         (nixpkgs.lib.splitString "\n" (nixpkgs.lib.removeSuffix "\n" (builtins.readFile ./src/evidence/packages)));
-      libraries = [ "core" "functorium-evidence" "functorium" ];
+      libraries = [ "core" "functorium-evidence" "functorium-laws" "functorium" ];
       library = pkgs: pkgs.haskellPackages.mkDerivation {
         pname = "functorium";
         version = "0.1.0.0";
@@ -110,6 +110,7 @@
         # executables and tests that do not produce documentation.
         haddockFlags = pkgs.lib.optionals pkgs.stdenv.hostPlatform.isLinux
           ((map (lib: "lib:${lib}") libraries) ++ [
+            "--with-haddock=${pkgs.writeShellScript "queue-haddock" (builtins.readFile ./nix/haddock.sh)}"
             # Only the documentation pass needs temporary splice dependencies.
             # Interpret them without producing a second set of native objects.
             "--haddock-option=--optghc=-fprefer-byte-code"
@@ -128,9 +129,20 @@
         preHaddock = ''
           buildCores="$NIX_BUILD_CORES"
           NIX_BUILD_CORES=1
+          mkdir dist/haddock-jobs
         '';
         postHaddock = ''
           NIX_BUILD_CORES="$buildCores"
+          ${pkgs.lib.optionalString pkgs.stdenv.hostPlatform.isLinux ''
+            # Each renderer stays at -j1. Preserve every argument and
+            # propagate a failure from any of the four invocations.
+            jobs=(dist/haddock-jobs/*/command)
+            test "''${#jobs[@]}" -eq ${toString (builtins.length libraries)}
+            printf '%s\0' "''${jobs[@]}" | xargs -0 -n1 -P "$buildCores" bash -ec '
+              mapfile -d "" -t args < "$1"
+              exec haddock "''${args[@]}"
+            ' _
+          ''}
           for lib in ${pkgs.lib.concatStringsSep " " libraries}; do
             test -n "$(find dist/doc/html -name "$lib.haddock" -size +0c)"
           done

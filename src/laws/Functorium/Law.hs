@@ -1,11 +1,11 @@
 {-# OPTIONS_GHC -O0 #-}
-{-# LANGUAGE FlexibleInstances, OverloadedStrings #-}
+{-# LANGUAGE DeriveGeneric, FlexibleInstances, OverloadedStrings #-}
 
 -- | Catalogue specialisation and JSON bridge for the dependency-free syntax.
 module Functorium.Law
   ( module Functorium.Law.Syntax, Law, LawIdentifier, Global (..)
   , Quotation (..), equation, identifiers, validateLaw, uniqueLaws, builtin, operator
-  , renderExpr, inversePair, LawSet (..), validateLawSets
+  , LawSource (..), Coverage (..), Status (..), renderExpr, inversePair, LawSet (..), validateLawSets
   ) where
 
 import Control.Monad (unless)
@@ -17,6 +17,7 @@ import Data.List.NonEmpty (NonEmpty)
 import Data.Maybe (isJust)
 import qualified Data.Map.Strict as Map
 import Data.Text (Text)
+import GHC.Generics (Generic)
 import qualified Data.Text as Text
 import Functorium.Declarations (classLabel, declaration, methods, methodLabel)
 import Functorium.Identifiers (ClassId)
@@ -34,10 +35,10 @@ identifiers :: Law -> [LawIdentifier]
 identifiers = toList
 
 equation :: Law -> Text
-equation = Syntax.renderLaw (builtin QPair) operator
+equation = Syntax.renderLaw (builtin QPair) (builtin QMinus) operator
 
 renderExpr :: (LawIdentifier -> Maybe Operator) -> Expr LawIdentifier -> Text
-renderExpr = Syntax.renderExpr (builtin QPair)
+renderExpr = Syntax.renderExpr (builtin QPair) (builtin QMinus)
 
 inversePair :: Law -> Maybe (LawIdentifier,LawIdentifier)
 inversePair = Syntax.inversePair (builtin QDot) (builtin QId)
@@ -181,3 +182,24 @@ instance FromJSON Law where
     unless (equation law == body && identifiers law == refs &&
             kind == ("leftInverse" <$ inversePair law)) (fail "Inconsistent law projections")
     pure law
+
+-- | What the cited Haddock supplies and where each equation comes from.
+data Coverage = Documented | Descriptive | Unspecified deriving (Eq, Show, Generic)
+data Status = Stated | Derived | Coherence | Corrected | Proposed deriving (Eq, Show, Generic)
+instance ToJSON Coverage
+instance FromJSON Coverage
+instance ToJSON Status
+instance FromJSON Status
+
+-- | A reviewed passage is tied to a version, even when a consumer builds
+-- against another release. Status keys are scoped by class.
+data LawSource = LawSource
+  { coverage :: Coverage
+  , reviewedVersion :: Text
+  , passage :: Text
+  , notes :: [Text]
+  , status :: Map.Map Text Status
+  } deriving (Eq, Show, Generic)
+
+instance ToJSON LawSource
+instance FromJSON LawSource

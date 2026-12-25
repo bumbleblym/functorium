@@ -527,6 +527,14 @@ checkCatalogue :: IO ()
 checkCatalogue = do
   check "Aeson byte round trip" (eitherDecode (encode catalogue) == Right catalogue)
   check "Aeson value round trip" (fromJSON (toJSON catalogue) == Success catalogue)
+  let sources = lawSources catalogue
+      rejects src = isLeft (eitherDecode (encode catalogue { lawSources = src }) :: Either String Catalogue)
+  check "each class has a reviewed passage and matching law statuses" $
+    Map.keys sources == map Class [minBound .. maxBound] &&
+    rejects (Map.delete (Class Functor) sources) &&
+    rejects (Map.adjust (\s -> s { status = Map.empty }) (Class Category) sources) &&
+    rejects (Map.adjust (\s -> s { passage = " " }) (Class Monad) sources) &&
+    rejects (Map.adjust (\s -> s { notes = [] }) (Class KeyZip) sources)
   let docs = documentation (concepts catalogue Map.! Class Representable)
       inverses = [l | l <- laws docs, Just _ <- [inversePair l]]
   check "both Representable inverses declared" (length inverses == 2)

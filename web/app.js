@@ -112,14 +112,30 @@ const sections = [
   { key: 'def', title: 'Minimal definition', presentation: 'Presentation',
     mixed: 'Definition and presentation', icon: 'code', render: defText },
   { key: 'rel', title: 'Relationships', icon: 'graph', render: relations },
-  { key: 'laws', title: 'Laws', icon: 'laws', render: d => d.laws.map(([name, equation, sets]) =>
-    `<div class="law"><h4>${esc(name)}</h4><pre>${highlight(equation)}</pre>` +
-    sets.map(([id,conditions]) => `<details><summary>${esc(id)}</summary>` +
-      conditions.map(l => `<pre>${highlight(l.equation)}</pre>`).join('') + '</details>').join('') + '</div>').join('') },
+  { key: 'laws', title: 'Laws', icon: 'laws', render: lawList },
   { key: 'instances', title: 'Instances', presentation: 'Concrete types',
     mixed: 'Instances and concrete types', icon: 'cube', render: d => instanceList(d.instances) },
   { key: 'example', title: 'Example', icon: 'terminal', render: d => codeBlock(d.example, 'example', d.imp) },
 ]
+function lawList({ laws, lawSource: source, pkg }) {
+  const coverage = {
+    Documented: 'Explicit laws',
+    Descriptive: 'Laws from the description',
+    Unspecified: 'No explicit laws in the class documentation',
+  }
+  // The inspector header already links to this class in Haddock.
+  const citation = source ?
+    `<aside class="lawSource"><b>${coverage[source.coverage]}</b>` +
+    `<blockquote>${esc(source.passage)}</blockquote>` +
+    `<cite>Haddock · ${esc(pkg)} ${esc(source.reviewedVersion)}</cite>` +
+    source.notes.map(n => `<p>${esc(n)}</p>`).join('') + '</aside>' : ''
+  return citation + laws.map(([name, equation, sets]) => {
+    const status = source ? `<small>${esc(source.status[name])}</small>` : ''
+    return `<div class="law"><h4>${esc(name)}${status}</h4><pre>${highlight(equation)}</pre>` +
+      sets.map(([id,conditions]) => `<details><summary>${esc(id)}</summary>` +
+        conditions.map(l => `<pre>${highlight(l.equation)}</pre>`).join('') + '</details>').join('') + '</div>'
+  }).join('')
+}
 function instanceList(rows) {
  const annotated = rows.filter(([, description]) => description)
  const remaining = rows.filter(([, description]) => !description)

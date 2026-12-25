@@ -144,18 +144,23 @@ checkBindings arity law = do
 data Associativity = AssociatesLeft | AssociatesRight | NonAssociative deriving (Eq, Show)
 data Operator = Operator Int Associativity deriving (Eq, Show)
 
--- | Parentheses follow the two adjacent fixities. Equal precedence is safe
--- only when both operators associate towards the nested operand. Always
--- show the grouping of a repeated operator, even on its associative side.
-renderExpr :: (Eq cls, Eq origin) => ReferenceTo cls origin -> (ReferenceTo cls origin -> Maybe Operator) -> Expr (ReferenceTo cls origin) -> Text
-renderExpr pair fixity = render Nothing
+-- | Ordinary expressions use the minimum grouping allowed by the two
+-- adjacent fixities. A conclusion may also contrast two associations.
+renderExpr :: (Eq cls, Eq origin) => ReferenceTo cls origin -> ReferenceTo cls origin
+           -> (ReferenceTo cls origin -> Maybe Operator) -> Expr (ReferenceTo cls origin) -> Text
+renderExpr pair minus fixity = pretty pair minus fixity (const False)
+
+pretty :: (Eq cls, Eq origin) => ReferenceTo cls origin -> ReferenceTo cls origin
+       -> (ReferenceTo cls origin -> Maybe Operator) -> (ReferenceTo cls origin -> Bool)
+       -> Expr (ReferenceTo cls origin) -> Text
+pretty pair minus fixity contrasted = render Nothing
   where
     parens t = "(" <> t <> ")"
     application = Operator 10 AssociatesLeft
     operand parent op side = render (Just (parent,op,side))
     wrap Nothing _ _ = id
     wrap (Just (parent,Operator p a,side)) child (Operator q b)
-      | Just r <- parent, child == Just r = parens
+      | Just r <- parent, child == Just r, contrasted r = parens
       | q > p || (p == q && a == side && b == side) = id
       | otherwise = parens
     render _ (Variable n) = n
@@ -170,7 +175,7 @@ renderExpr pair fixity = render Nothing
     render ctx (f :@ x) = wrap ctx Nothing application $
       operand Nothing application AssociatesLeft f <> " " <> operand Nothing application AssociatesRight x
     render _ (Lambda (Parameter v :| []) (Ref r :@ Variable u :@ x))
-      | v == u, Just op <- fixity r, spelling r /= "-", not (uses v x) =
+      | v == u, Just op <- fixity r, r /= minus, not (uses v x) =
           parens (spelling r <> " " <> operand (Just r) op AssociatesRight x)
     render ctx (Lambda ps x) = wrap ctx Nothing (Operator (-1) NonAssociative) $
       "\\" <> space <> Text.unwords args <> " -> " <> render Nothing x
@@ -188,11 +193,23 @@ renderExpr pair fixity = render Nothing
     binder (Match r []) = render Nothing (Ref r)
     binder (Match r ps) = parens (Text.unwords (render Nothing (Ref r) : map binder ps))
 
-renderLaw :: (Eq cls, Eq origin) => ReferenceTo cls origin -> (ReferenceTo cls origin -> Maybe Operator) -> LawF (ReferenceTo cls origin) -> Text
-renderLaw pair fixity law = foldMap context (premises law) <>
-  Text.intercalate " = " (map render (toList (expressions law)))
+-- Look only for direct operand edges, by identity, in this conclusion.
+-- Premises and other operators cannot trigger extra parentheses.
+renderLaw :: (Eq cls, Eq origin) => ReferenceTo cls origin -> ReferenceTo cls origin
+          -> (ReferenceTo cls origin -> Maybe Operator) -> LawF (ReferenceTo cls origin) -> Text
+renderLaw pair minus fixity law = foldMap context (premises law) <>
+  Text.intercalate " = " (map (pretty pair minus fixity contrasted) sides)
   where
-    render = renderExpr pair fixity
+    sides = toList (expressions law)
+    edges = concatMap nesting sides
+    contrasted op = (op,AssociatesLeft) `elem` edges && (op,AssociatesRight) `elem` edges
+    nesting (Ref op :@ x :@ y) =
+      [(op,side) | (side,Ref child :@ _ :@ _) <- [(AssociatesLeft,x),(AssociatesRight,y)],
+                   child == op, Just _ <- [fixity op]] ++ nesting x ++ nesting y
+    nesting (f :@ x) = nesting f ++ nesting x
+    nesting (Lambda _ x) = nesting x
+    nesting _ = []
+    render = renderExpr pair minus fixity
     context (ForAll _) = ""
     context (Define n x) = "let " <> n <> " = " <> render x <> " in\n"
     context (Assuming x y) = render x <> " = " <> render y <> "  ⇒  "

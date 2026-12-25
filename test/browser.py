@@ -2,9 +2,10 @@
 
 import argparse
 from concurrent.futures import ProcessPoolExecutor
-from contextlib import contextmanager
+from contextlib import ExitStack, contextmanager
 import errno
 import functools
+import json
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from queue import Empty, Queue
@@ -18,6 +19,10 @@ from urllib.parse import urlencode, urlsplit
 
 
 class Handler(SimpleHTTPRequestHandler):
+    # Reuse connections for the page and its module graph.
+    protocol_version = "HTTP/1.1"
+    disable_nagle_algorithm = True
+
     def translate_path(self, path):
         # Serve the harness alongside the read-only Pages archive.
         if urlsplit(path).path == "/__test.html":
@@ -92,28 +97,78 @@ def run_batches(items, workers, check):
         run_all(futures, lambda future: future.result(), lambda future: str(futures[future]))
 
 
-def run_chrome(chrome, sizes):
-    with browser_directory() as tmp:
-        handler = functools.partial(Handler, directory="dist")
-        with ThreadingHTTPServer(("127.0.0.1", 0), handler) as http:
+def open_windows(browser, urls):
+    """Use Chrome's private pipe to open fresh profiles, one window per worker."""
+    def command(method, **params):
+        # There is one outstanding command. Skip unsolicited events.
+        message = {"id": 1, "method": method, "params": params}
+        browser.stdin.write(json.dumps(message).encode() + b"\0")
+        browser.stdin.flush()
+        while True:
+            line = bytearray()
+            while (byte := browser.stdout.read(1)) != b"\0":
+                if not byte:
+                    raise RuntimeError("Chrome closed its debugging pipe")
+                line.extend(byte)
+            response = json.loads(line)
+            if "error" in response:
+                raise RuntimeError(response)
+            if "id" in response:
+                return response["result"]
+
+    for url in urls:
+        profile = command("Target.createBrowserContext")["browserContextId"]
+        command("Target.createTarget", url=url, newWindow=True, browserContextId=profile)
+
+
+def run_chrome(chrome, sizes, workers):
+    if workers < 1:
+        raise ValueError("--workers must be positive")
+    count = min(workers, len(sizes))
+    batches = [sizes[i::count] for i in range(count)]
+    with browser_directory() as tmp, ExitStack() as stack:
+        jobs = {}
+        for batch in batches:
+            handler = functools.partial(Handler, directory="dist")
+            http = stack.enter_context(ThreadingHTTPServer(("127.0.0.1", 0), handler))
             http.reports = Queue()
-            threading.Thread(target=http.serve_forever, daemon=True).start()
+            threading.Thread(target=http.serve_forever, args=(0.05,), daemon=True).start()
+            stack.callback(http.shutdown)
             url = f"http://127.0.0.1:{http.server_port}/__test.html"
-            url += "?" + urlencode({"viewport": sizes}, doseq=True)
-            with subprocess.Popen([*chrome, "--headless", "--no-first-run",
-                                   f"--user-data-dir={tmp}/profile", url]) as browser:
-                try:
-                    # A cold Chrome launch can take 18s on hosted runners.
-                    # Each viewport then plays real transitions.
-                    report = http.reports.get(timeout=max(120, 20 + 15 * len(sizes)))
+            jobs[url + "?" + urlencode({"viewport": batch}, doseq=True)] = (http.reports, batch)
+
+        # POSIX dup on exec gives Chrome its protocol descriptors 3 and 4.
+        # No listening port, shared storage or background tabs.
+        args = ["sh", "-c", 'exec "$@" 3<&0 4>&1 </dev/null >&2', "chrome", *chrome,
+                "--headless", "--no-first-run", f"--user-data-dir={tmp}/profile",
+                "--remote-debugging-pipe", "about:blank"]
+        with subprocess.Popen(args, stdin=subprocess.PIPE, stdout=subprocess.PIPE) as browser:
+            timeout = max(120, 20 + 15 * len(batches[0]))
+            deadline = time.monotonic() + timeout
+            watchdog = threading.Timer(timeout, browser.kill)
+            watchdog.start()
+            try:
+                open_windows(browser, jobs)
+
+                def check(job):
+                    reports, batch = job
+                    try:
+                        report = reports.get(timeout=max(0, deadline - time.monotonic()))
+                    except Empty:
+                        raise RuntimeError(f"No browser report, process status {browser.poll()}") from None
                     if report != "OK":
                         raise AssertionError(report)
-                    print("Browser checks passed for", ", ".join(sizes))
-                except Empty:
-                    raise RuntimeError(f"No browser report, process status {browser.poll()}") from None
-                finally:
-                    browser.terminate()
-                    http.shutdown()
+                    print("Browser checks passed for", ", ".join(batch))
+
+                run_all(jobs.values(), check, lambda job: str(job[1]))
+            finally:
+                watchdog.cancel()
+                browser.terminate()
+                try:
+                    browser.wait(timeout=10)
+                except subprocess.TimeoutExpired:
+                    browser.kill()
+                    raise
 
 
 def main():
@@ -126,7 +181,7 @@ def main():
     options = parser.parse_args()
     chrome = options.browser or ["google-chrome"]
     sizes = options.viewport or ["1440x900", "1024x768", "660x850", "390x844", "320x568", "568x320"]
-    run_batches(sizes, options.workers, functools.partial(run_chrome, chrome))
+    run_chrome(chrome, sizes, options.workers)
 
 
 if __name__ == "__main__":

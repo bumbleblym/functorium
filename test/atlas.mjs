@@ -207,7 +207,46 @@ for (const [cls, law] of [['Arrow','Independence'], ['ArrowChoice','Independence
   assert.deepEqual(identities(cls,law), [identity,identity])
 assert.deepEqual(identities('ArrowApply','Evaluation'), [categoryId])
 assert(refs('Monoidal').some(r => r.kind === 'presentation' && r.class === 'Applicative' && r.name === 'unit'))
+const sources = catalogue.lawSources
+if (!frontendOnly || sources) {
+  const classes = Object.keys(entries).filter(k => entries[k].kind === 'class')
+  assert.deepEqual(Object.keys(sources).sort(), classes.sort())
+  for (const id of classes) {
+    const source = sources[id]
+    const { laws, package: pkg } = catalogue.concepts[id]
+    assert(laws.length > 0)
+    assert.deepEqual(entries[id].lawSource, source)
+    assert(['Documented', 'Descriptive', 'Unspecified'].includes(source.coverage))
+    assert.match(source.reviewedVersion, /^\d+(\.\d+)+$/)
+    assert(source.passage.trim())
+    assert.deepEqual(Object.keys(source.status).sort(), laws.map(l => l.name).sort())
+    const statuses = Object.values(source.status)
+    assert(statuses.every(x => ['Stated','Derived','Proposed','Coherence','Corrected'].includes(x)))
+    if (source.coverage === 'Unspecified') assert(!statuses.includes('Stated'))
+    if (source.coverage === 'Unspecified' || statuses.includes('Corrected')) assert(source.notes.length)
+    assert(source.notes.every(n => n.trim()))
+    if (!frontendOnly) assert.equal(source.reviewedVersion, catalogue.packages[pkg], 'Review '+pkg+' law citations')
+  }
+  assert.equal(sources.Traversable1.coverage, 'Unspecified')
+  assert.equal(sources.Applicative.status.Mapping, 'Coherence')
+  assert.match(sources.Alternative.notes.join(' '), /least/i)
+  assert.match(sources['Key.Zip'].passage, /zip \(flip/)
+  assert.equal(sources['Key.Zip'].status.Symmetry, 'Corrected')
+  assert.equal(lawOf('Key.Zip','Symmetry').equation, 'zipWith (flip (,)) x y = zip y x')
+  assert.equal(lawOf('Category','Associativity').equation, 'h . (g . f) = (h . g) . f')
+  assert.equal(lawOf('Traversable','Composition').equation,
+    'traverse (Compose . fmap g . f) = Compose . fmap (traverse g) . traverse f')
+  for (const [cls,label,methods] of [
+    ['Monad','Sequencing',[['Monad','>>'],['Applicative','*>']]],
+    ['MonadPlus','Choice',[['MonadPlus','mplus'],['Alternative','<|>']]],
+    ['Plus','Agreement with Alternative',[['Plus','zero'],['Alternative','empty']]],
+    ['ComonadApply','Agreement with Applicative',[['Applicative','<*>'],['ComonadApply','<@>']]],
+    ['Traversable','Monadic traversal',[['Traversable','mapM'],['Traversable','traverse']]],
+  ]) assert.deepEqual(lawOf(cls,label).identifiers,methods.map(([owner,name])=>({kind:'method',class:owner,name})))
+  assert.deepEqual(identities('ArrowChoice','Fanin'), [identity,identity])
+}
 const lifted = new Set([
+  ...(sources ? identities('ArrowChoice','Fanin') : []),
   identities('Arrow','Identity')[0], ...identities('Arrow','Independence'),
   ...identities('ArrowChoice','Independence'), ...identities('ArrowLoop','Sliding'),
   // The local sum associator composes Left and Right at (->).
@@ -225,7 +264,7 @@ for (const id of Object.keys(entries)) for (const ref of refs(id)) {
       assert.match(ref.module, /^[A-Z]\w*(\.[A-Z]\w*)*$/)
       assert.equal(ref.constructor, /^[A-Z:(\[]/.test(ref.name))
       if (!oldSets) assert.equal(ref.arity, !ref.constructor ? null :
-        ['[]','()'].includes(ref.name) ? 0 : ['(,)',':','These'].includes(ref.name) ? 2 : 1)
+        ['[]','()','Nothing'].includes(ref.name) ? 0 : ['(,)',':','These'].includes(ref.name) ? 2 : 1)
       continue
     }
     if (ref.kind === 'local') continue
@@ -354,8 +393,13 @@ if (!legacy) {
     assert.deepEqual(law.identifiers.filter(r => r.name === n).map(r => r.kind),['method','builtin'])
   }
   for (const cls of ['Arrow','ArrowChoice','ArrowLoop','MonadZip','Monoidal','Semigroupal']) {
-    const ops = refs(cls).filter(r => ['***','+++'].includes(r.name))
-    assert(ops.length && ops.every(r => r.kind === 'builtin'))
+    const operators = law => law.identifiers.filter(r => ['***','+++'].includes(r.name))
+    const arrow = cls === 'Arrow' ? ['Parallel composition','Fanout'] : cls === 'ArrowChoice' ? ['Split','Fanin'] : []
+    const methods = sources ? arrow.map(n => lawOf(cls,n)) : []
+    for (const law of methods)
+      assert.deepEqual(operators(law), [{ kind:'method', class:cls, name:cls === 'Arrow' ? '***' : '+++' }])
+    const lifted = catalogue.concepts[cls].laws.filter(l => !methods.includes(l)).flatMap(operators)
+    assert(lifted.length && lifted.every(r => r.kind === 'builtin'))
   }
   for (const [cls,n] of [['MonadZip','Information preservation'],['Indexable','Present keys']])
     assert(lawOf(cls,n).premises.some(p => p.kind === 'assuming'))

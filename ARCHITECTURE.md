@@ -84,8 +84,36 @@ The atlas defines the evidence statuses. Each interaction records the
 named instance examples and keys both the operation and unit of every
 participating cell.
 
-Declare laws in [Catalogue](src/Functorium/Catalogue.hs) and
-[Functors](src/Functorium/Functors.hs). The
+The [law book](src/laws/Functorium/Law/Book.hs) owns the class,
+presentation and transformation equations. Each class has a reading of
+its public Haddock at a [reviewed version](src/laws/Functorium/Laws.hs).
+The catalogue indexes these readings by class in `lawSources`. A passage
+can be a class header when there is no accompanying prose. Whitespace
+and Haddock markup are normalised. Use the module and class anchor of
+the corresponding concept. Keep the reviewed version independent of
+the installed package version, so a dependency update calls for review.
+
+`Documented` indicates explicit laws, `Descriptive` an informal account
+and `Unspecified` a declaration without a law set. Within that scope,
+index each equation by name. `Stated` records a source equation,
+`Derived` a consequence, `Coherence` agreement between operations,
+`Proposed` an additional expectation and `Corrected` a repaired formula.
+Explain repairs, extra instance assumptions and limitations in the notes.
+For example, the Alternative equations describe fixed points while
+leastness requires an order. A missing law is no evidence of agreement.
+
+A named Haskell type gives the types of the quantified arguments in
+order and the common result. [GHC checks](src/laws/Functorium/Law/Check.hs)
+each resolved tree against that type in the library build. The checker
+applies a homogeneous function across the sides of an equality, including
+equality premises. This works for functions without an `Eq` instance.
+The evidence library supplies [types](src/evidence/Functorium/LawTypes.hs)
+and resolved method and builtin names. Keep signatures as ordinary
+Haskell type synonyms so the compiler need not build a quotation action
+for every type node. Type checking establishes well-typedness. Truth,
+strictness and leastness still require separate arguments.
+
+The
 [core syntax](src/core/Functorium/Law/Syntax.hs) is independent of
 GHC, Aeson and the type reducer. A `LawF ref` has a name, a list of
 premises and a `Conclusion` with two mandatory expressions and any
@@ -109,7 +137,7 @@ expression for the quantified `h` in each condition. Both sets require
 naturality. `ApplicativeTransformation` preserves `pure` and `<*>`.
 Traversable1 uses `ApplyTransformation`, which preserves `<.>`.
 
-[ClassEntry](src/Functorium/ClassEntry.hs) resolves each `Reference`
+[Law.Author](src/laws/Functorium/Law/Author.hs) resolves each `Reference`
 to a `LawIdentifier`. Shared laws resolve in each presentation’s scope.
 
 - `Method` names a GHC declaration of the class or its ancestors.
@@ -133,11 +161,13 @@ symbolic names. It renders saturated operator applications infix and
 partial applications as left sections. A lambda that supplies only the
 left operand can render as a right section if its variable is absent
 from the right operand. Equal precedences require compatible associativity
-on the appropriate side. Show both groupings of repeated operators
-explicitly. Match tuples, function composition and function identity
+on the appropriate side. Group both associations explicitly only if
+one conclusion nests the same operator on both sides. Premises cannot
+trigger extra grouping. Exclude quoted subtraction from right sections.
+Match subtraction, tuples, function composition and function identity
 by their quoted references, including when checking for inverse laws.
 
-The [codec](src/Functorium/Law.hs) exports `premises` and `expressions`.
+The [codec](src/laws/Functorium/Law.hs) exports `premises` and `expressions`.
 Each node has a `kind` and its children or value in `contents`. Derive
 `equation` by rendering and `identifiers` by folding in tree order,
 including repeated references, constructors and local uses. In an
@@ -209,12 +239,13 @@ preserves this selection and the highlighted provisions across reloads.
 
 ### Class declarations and instances
 
-The [Cabal package](functorium.cabal) builds three layers in order.
+The [Cabal package](functorium.cabal) builds four layers in order.
 
 | Component | Responsibility |
 | --- | --- |
 | `core` | Signature syntax, kinds, variance, finite scopes and reduction. Uses only `base`, `containers` and `text`. |
 | `functorium-evidence` | Imports the ecosystem, reads GHC declarations, projects signatures and quotes witness definitions using the compiled guide constructions. |
+| `functorium-laws` | Owns the law book, source readings, resolution, type checking and law codecs. |
 | Public library | Combines those declarations with teaching material, operations, witnesses and JSON codecs. Re-exports the signature API. |
 
 The [class selection](src/evidence/Functorium/Identifiers.hs) records
@@ -865,11 +896,18 @@ archives for foreign callers. The package installs only the ordinary
 Haskell archives and shared objects. On Linux skip the unused bundles
 and check that each installed shared object has its static counterpart.
 Cabal copies the build directory for both objects and interfaces for
-each Haddock target. Target all three libraries explicitly to avoid
+each Haddock target. Target all four libraries explicitly to avoid
 making copies for programs that produce no documentation. Check for
 each documentation interface. Use bytecode for temporary dependencies
 of documentation splices on Linux. The package, its tests and the
 development shells keep their normal native builds.
+
+On Linux, Cabal resolves the four components together. The
+[Haddock launcher](nix/haddock.sh) saves each response file, prologue
+and private scratch directories. After setup the renderers read the
+compiled package concurrently, bounded by the build core count. They
+write separate pages and interfaces. Require a job and a nonempty
+interface for each component and propagate any failed process.
 
 On Linux each Haddock process uses an 8 MiB nursery, a 256 MiB minimum
 old generation and a heap growth factor of six. These settings reduce

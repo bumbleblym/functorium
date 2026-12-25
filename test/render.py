@@ -3024,6 +3024,10 @@ def check_atlas(browser, url):
             laws = page.locator('#details [data-section=laws]')
             if not laws.evaluate("el=>el.open"):
                 laws.locator(':scope > summary').click()
+            assert laws.locator('.lawSource blockquote').is_visible()
+            assert ('No explicit laws' if cls == 'Traversable1' else 'Explicit laws') in laws.locator('.lawSource b').inner_text()
+            assert laws.locator('.lawSource cite').inner_text().startswith('Haddock · ')
+            assert laws.locator('.law h4 small').all_text_contents().count('Coherence') >= 2
             definition = laws.locator('.law details')
             assert definition.locator('summary').text_content() == key
             definition.locator('summary').click()

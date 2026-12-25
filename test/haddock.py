@@ -1,6 +1,9 @@
 """Exercise the same local-link renaming used by the Nix documentation build."""
 
+from pathlib import Path
 from runpy import run_path
+from subprocess import run
+from tempfile import TemporaryDirectory
 
 stable_source = run_path("nix/haddock.py")["stable_source"]
 
@@ -22,3 +25,36 @@ for invalid in [page(12, 12), b'<a href="#local-9">x</a>', b'<a href="M.html#loc
         continue
     raise AssertionError(invalid)
 print("Verified Haddock binder links and rejected malformed anchors")
+
+# Capture two components with Cabal reusing the same scratch paths.
+with TemporaryDirectory() as tmp:
+    root = Path(tmp)
+    queue = root / "dist/haddock-jobs"
+    queue.mkdir(parents=True)
+    launcher = Path("nix/haddock.sh").resolve()
+    for component in ["core", "functorium-laws"]:
+        prologue = root / "prologue"
+        prologue.write_text(component)
+        args = ["--prologue=prologue", "--hyperlinked-source", "--optghc=-j1"]
+        for kind in ["objs", "his"]:
+            scratch = "dist/haddock-" + kind + "-999"
+            (root / scratch).mkdir(exist_ok=True)
+            assert not list((root / scratch).iterdir())
+            (root / scratch / kind).write_text(component)
+            args.append("--optghc=" + scratch)
+        (root / "response").write_text("\n".join(args))
+        run(["bash", launcher, "@response", "-j1", "a b"], cwd=root, check=True)
+    jobs = list(queue.iterdir())
+    assert len(jobs) == 2
+    assert sorted((j / "prologue").read_text() for j in jobs) == ["core", "functorium-laws"]
+    for job in jobs:
+        assert (job / "command").read_bytes().split(b"\0") == [
+            b"@" + str(job.relative_to(root) / "args").encode(), b"-j1", b"a b", b""]
+        saved = (job / "args").read_text().splitlines()
+        assert saved[1:3] == args[1:3]
+        assert root / saved[0].split("=", 1)[1] == job / "prologue"
+        for kind, opt in zip(["objs", "his"], saved[3:], strict=True):
+            path = root / opt.split("=", 1)[1]
+            assert path.parent == job
+            assert (path / kind).read_text() == (job / "prologue").read_text()
+print("Verified isolated Haddock inputs and argument boundaries")

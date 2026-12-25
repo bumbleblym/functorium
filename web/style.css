@@ -212,6 +212,11 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;margin:0;font-size:var(--font-sm
 .rel>span:first-child{min-width:114px}
 .tags{gap:6px;flex-wrap:wrap}
 .tag:hover:not(:disabled){color:var(--accent);background:var(--hover)}
+.lawSource{font-size:var(--font-sm);line-height:1.5;color:var(--mid);margin-bottom:20px;overflow-wrap:anywhere}
+.lawSource blockquote{margin:7px 0 3px;padding-left:10px;border-left:2px solid var(--border)}
+.lawSource cite,.law h4 small{font:var(--font-xs)/1.5 var(--mono);color:var(--muted)}
+.lawSource p{margin-top:8px}
+.law h4 small{margin-left:8px}
 .law+.law{margin-top:16px}
 .law h4,.instance b{font-size:var(--font-md);color:var(--mid);font-weight:500;margin-bottom:5px}
 .law pre{color:var(--muted)}
