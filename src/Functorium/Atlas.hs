@@ -5,8 +5,7 @@
 module Functorium.Atlas (atlas) where
 
 import Data.Aeson (Value, object, toJSON, (.=))
-import Data.Char (isAlpha)
-import Data.List (nub, nubBy, sortOn)
+import Data.List (nub, nubBy)
 import qualified Data.Map.Strict as Map
 import Data.Text (Text)
 import qualified Data.Text as Text
@@ -70,35 +69,34 @@ rows = [Row s n d t t | (s,n,d,t) <- S.seeds] ++
        [Row s (D.methodLabel (D.MethodDecl m t)) d t form
        | ((t,(_,m)),(s,d,form)) <- methodCoordinates]
 
+-- Resolve aliases by kind of presentation, then by name and signature.
+-- Neither GHC's enumeration nor the order of the guide decides a tie.
+data Priority = Direct | Conversion | Structural | Mapping | Coordinate
+              | UnitLabel | Introductory | Other deriving (Eq,Ord)
+
 nodes :: Docs -> [Value]
 nodes docs = [object ["id" .= k,"name" .= name,"signature" .= display t]
-        | (i,k) <- Map.toList keys, let (name,t) = names Map.! i]
+             | (i,k) <- Map.toList keys, let (_,name,t) = names Map.! i]
   where
-    names = Map.fromListWith (flip const) $
-      [(component (operationTerm op),(n,operationTerm op)) | (op,n,_) <- sortOn rank binary] ++
-      [(component (source r),(title r,coordinate r)) | r <- sortOn ((/= "base") . slice) rows] ++
-      [(component (unitTerm op),(unitName op,unitTerm op)) | op <- binaryOperations] ++
-      [(component t,(n,t)) | (_,n,t) <- ranked]
-    -- Prefer a class's introductory operations to its derived vocabulary.
-    ranked = sortOn priority methods
-    priority (c,m,_) = (m `notElem` M.operations (docs c),m)
-    -- Among aliases, prefer the cell whose arrow directly presents a
-    -- named method (up to currying and renaming). A symbolic interface
-    -- can instead take its readable name from the guide's conversion.
-    binary = [(op,n,order) | op <- binaryOperations, let (n,order) = label op]
-    rank (_,_,order) = order
-    label :: Operation -> (Text,Int)
-    label op
-      | m:_ <- direct = (m,0)
-      | Just cls <- M.relatedClass op
-      , all (not . Text.any isAlpha) (M.operations (docs cls))
-      , G.Correspondence _ code _ _ _ : _ <- G.conversions (G.study op) = (code,1)
-      | otherwise = (operationName op,2)
-      where
-        t = operationTerm op
-        direct = [m | (c,m,u) <- ranked, component u == component t,
+    names = Map.fromListWith min $
+      concatMap binary binaryOperations ++
+      [(component (source r),(if slice r == "base" then Mapping else Coordinate,title r,coordinate r))
+       | r <- rows] ++
+      [(component (unitTerm op),(UnitLabel,unitName op,unitTerm op)) | op <- binaryOperations] ++
+      [(component t,(if m `elem` documented c then Introductory else Other,m,t)) | (c,m,t) <- methods]
+    documented = M.operations . docs
+    binary op =
+      let t = operationTerm op
+          i = component t
+          members = [(c,m,u) | (c,m,u) <- methods, component u == i]
+          -- A method named for its class directly presents this arrow.
+          direct = [(i,(Direct,m,t)) | (c,m,u) <- members,
                       Text.toCaseFold m == Text.toCaseFold (D.classLabel c),
                       N.factorise u == N.factorise t]
+          aliases = [(c,m) | (c,m,_) <- members]
+          conversion = G.symbolicConversion documented aliases (G.conversions (G.study op))
+      in (i,(Structural,operationName op,t)) : direct ++
+         [(i,(Conversion,name,t)) | Just name <- [conversion]]
 
 -- Both round trips must be stated by the same provider and the two
 -- method components must supply opposite coordinates in this slice.

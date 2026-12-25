@@ -6,7 +6,7 @@ import Control.Monad (forM_)
 import Data.Aeson (eitherDecode, encode, fromJSON, toJSON, Result (..))
 import Data.Either (isLeft)
 import Data.Function (on)
-import Data.List (nub)
+import Data.List (nub, permutations)
 import Data.List.NonEmpty (NonEmpty (..))
 import qualified Data.Map.Strict as Map
 import qualified Duality
@@ -596,6 +596,23 @@ checkOperations = do
       Guide.mappingClass study == base &&
       Guide.operationClasses study == declared operationTerm &&
       Guide.unitClasses study == declared unitTerm
+  let choice = at Id Sum Id Product
+      forms = Guide.conversions (Guide.study choice)
+      documented cls = M.operations (M.documentation (M.concepts catalogue Map.! M.Class cls))
+      choiceMethods = [(Alt,"<!>"),(Alternative,"<|>"),(MonadPlus,"mplus")]
+      resolve = Guide.symbolicConversion documented
+      subjects = [subject | Guide.Correspondence subject _ _ _ _ <- forms]
+  check "the binary guide conversion survives every provider and conversion order" $
+    Guide.Method Plus "zero" `elem` subjects &&
+    and [resolve methods conversions == Just "choice"
+        | methods <- permutations choiceMethods, conversions <- permutations forms]
+  check "a unit conversion, a different method and a provider without operations cannot name choice" $
+    let wrongMethod = Guide.Correspondence (Guide.Method Alt "zero") "zero" "" "" []
+        stray = Guide.Correspondence (Guide.Method Plus "<!>") "stray" "" "" []
+    in Guide.symbolicConversion (const ["<!>"]) choiceMethods [wrongMethod,stray] == Nothing &&
+       resolve [(Alternative,"<|>")] forms == Nothing &&
+       Guide.symbolicConversion (const []) choiceMethods forms == Nothing &&
+       Guide.symbolicConversion (const ["<!>","some"]) choiceMethods forms == Nothing
   check "mapping alone supplies the four canonical operations" $
     [className op | op <- binaryOperations,
                     Guide.canonical (Guide.study op)]

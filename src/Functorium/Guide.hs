@@ -3,12 +3,14 @@
 -- | Reusable mathematical evidence. The graph's versioned class catalogue
 -- supplies Haddock links, conventional methods, examples and presentation sources.
 module Functorium.Guide
-  ( Reference (..), referenceId, references, Condition (..), Correspondence (..)
+  ( Reference (..), referenceId, references, Condition (..), Subject (..), Correspondence (..), symbolicConversion
   , Study (..), study, conditions, guide
   ) where
 
 import Data.Aeson (ToJSON (..), Value, object, (.=))
+import Data.Char (isAlpha)
 import Data.List (nub)
+import qualified Data.Set as Set
 import qualified Data.Map.Strict as Map
 import Data.Text (Text)
 import qualified Data.Text as T
@@ -82,53 +84,72 @@ conditions Oplax =
     "F(a ⋆ I) →[δ] Fa ⊗ FI →[id ⊗ ε] Fa ⊗ J →[ρ] Fa"
     "F(a ⋆ I) →[Fρ] Fa" [OplaxArticle] ]
 
-data Correspondence = Correspondence Text Text Text Text [Reference] deriving (Eq,Show)
+-- Keep the qualified method separate from its presentation. A class can
+-- supply both the binary operation and its unit through different methods.
+data Subject = Method M.ClassId Text | Construction Text deriving (Eq,Show)
+data Correspondence = Correspondence Subject Text Text Text [Reference] deriving (Eq,Show)
+
+symbolic :: Text -> Bool
+symbolic = not . T.any isAlpha
+
 instance ToJSON Correspondence where
-  toJSON (Correspondence title code assumptions proof refs) = object
-    ["title" .= title, "code" .= code, "assumptions" .= assumptions,
+  toJSON (Correspondence subject code assumptions proof refs) = object
+    ["title" .= title subject, "code" .= code, "assumptions" .= assumptions,
      "proof" .= proof, "refs" .= map referenceId refs]
+    where
+      title (Construction text) = text
+      title (Method cls name) = M.conceptName (M.Class cls) <> " · " <>
+        (if symbolic name then "(" <> name <> ")" else name)
+
+-- | Only a conversion of a method in this component may name it. Break
+-- ties by code so presentation order and provider order are immaterial.
+symbolicConversion :: (M.ClassId -> [Text]) -> [(M.ClassId,Text)] -> [Correspondence] -> Maybe Text
+symbolicConversion documented methods forms = Set.lookupMin (Set.fromList
+  [code | Correspondence (Method cls method) code _ _ _ <- forms
+        , (cls,method) `elem` methods
+        , let names = documented cls, not (null names), all symbolic names])
 
 -- | The implementation keys index compiled regions in Constructions.hs.
 alternatives :: Operation -> [Correspondence]
-alternatives op = case M.relatedClass op of
-  Just M.Apply ->
-    [ Correspondence "Apply · (<.>)" "pairing"
+alternatives op = case toOperational op of
+  Operational Product Positive Lax Product ->
+    [ Correspondence (Method M.Apply "<.>") "pairing"
       "Lawful fmap, natural pairing and the Apply composition and mapping laws. Use (<*>) for compatible Applicative."
       "apFromPair undoes pairFromAp by evaluation. In the other order naturality moves (,) through the pair, then evaluation restores the tuple."
       [Haddock M.Apply,ApplicativeProgrammingWithEffects]
-    , Correspondence "Applicative · pure" "pure"
+    , Correspondence (Method M.Applicative "pure") "pure"
       "A natural pure and the same Functor. Both unit laws and associativity are extra conditions for the bundle."
       "Mapping const a across pure () gives pure a. At () the constant map is identity."
       [Haddock M.Applicative,ApplicativeProgrammingWithEffects] ]
-  Just M.Alt ->
-    [ Correspondence "Alt · (<!>)" "choice"
+  Operational Sum Positive Lax Product ->
+    [ Correspondence (Method M.Alt "<!>") "choice"
       "Choice must commute with fmap. Branching must be natural in both slots."
       "Fold after tagging erases both tags. Tag after folding inserts Left and Right in the two slots by naturality, then collapses the nested tags." [Haddock M.Alt,Natural]
-    , Correspondence "Plus · zero" "zero"
+    , Correspondence (Method M.Plus "zero") "zero"
       "A polymorphic natural zero. A two-sided identity is also required for Plus."
       "Specialize at Void and map absurd. Naturality gives the original family, and absurd at Void acts as identity." [Haddock M.Plus] ]
-  Just M.Divise ->
-    [ Correspondence "Divise · divise" "split"
+  Operational Product Negative Lax Product ->
+    [ Correspondence (Method M.Divise "divise") "split"
       "Contravariant laws and split h p q = contramap h (split id p q)."
       "Specializing h to id recovers pairing. The stated factorization recovers any split." [Haddock M.Divise]
-    , Correspondence "Divisible · conquer" "conquer"
+    , Correspondence (Method M.Divisible "conquer") "conquer"
       "Conquer must be natural under precomposition and neutral for the chosen split."
       "Every input maps uniquely to (). Precomposing with this map recovers conquer. At () it is identity." [Haddock M.Divisible] ]
-  Just M.Decide ->
-    [ Correspondence "Decide · decide" "branch"
+  Operational Sum Negative Lax Product ->
+    [ Correspondence (Method M.Decide "decide") "branch"
       "Contravariant laws and route h p q = contramap h (route id p q)."
       "Specializing to id recovers the branch. The factorization recovers any routing function." [Haddock M.Decide]
-    , Correspondence "Conclude · conclude" "conclude"
+    , Correspondence (Method M.Conclude "conclude") "conclude"
       "Uniform dependence on the refutation via contramap. Decidable additionally requires Divisible."
       "Specialization at id and precomposition cancel by contramap id and the stated uniformity." [Haddock M.Conclude,Haddock M.Decidable] ]
   _ -> case (direction op,codomain op) of
-    (Lax,_) -> [Correspondence "Coproduct elimination" "coproduct"
+    (Lax,_) -> [Correspondence (Construction "Coproduct elimination") "coproduct"
       "Take a = F x, b = F y and c = F (x ⋆ y)."
       "Case analysis on Left and Right proves one composite. Restricting either l r to the two injections proves the other." [Natural]]
-    (Oplax,Side _ Product) -> [Correspondence "Two projections" "projections"
+    (Oplax,Side _ Product) -> [Correspondence (Construction "Two projections") "projections"
       "Take a = F (x ⋆ y), b = F x and c = F y."
       "Pair eta and the projection equations give the two round trips pointwise." [Cartesian]]
-    _ -> [Correspondence "Sum eliminator" "eliminator"
+    _ -> [Correspondence (Construction "Sum eliminator") "eliminator"
       "Take t = F (x ⋆ y), a = F x and b = F y. The result type r must be universally quantified and parametric."
       "Case analysis recovers either constructor. In the other direction parametricity forces k x l r = either l r (k x Left Right)." [Natural]]
 

@@ -65,11 +65,15 @@ Preserve the reason on each extension. An implementation disagreement in
 two providers, so the same example follows the operation across views.
 
 Resolve display names separately from route keys. A cube method named
-for its class can name a cell with the same normal form. For symbolic
-methods use the guide’s conversion name when available. Other components
-prefer introductory methods from the class documentation, then sort by
-method name. A display name and signature always come from the same
-presentation.
+for its class can name a cell with the same normal form. Guide conversions
+identify the class and method separately from the rendered title. Only a
+method in the binary component can supply its conversion name. Its class
+must document at least one operation and every documented operation must
+be symbolic. This excludes unit conversions even if a class provides both
+maps. Coordinates select the guide examples. Provider order still controls
+the primary graph link. Rank the remaining presentations by structural
+name, mapping action, other slice coordinate, unit and method, preferring
+introductory methods. Break ties by name and term together.
 
 A slice owns its layout. Cube cells reference two nodes independently,
 one for the binary map and one for the unit. They keep the ordered
@@ -723,13 +727,18 @@ libraries. An additional set of profiling objects would repeat both
 splices. Keep Haddock and both test suites in the build.
 
 The Nix build runs Haddock with one worker to stabilise the order of its
-module table. GHC and tests retain their normal parallelism. Source line
-pragmas identify the original file across generated imports. GHC also
-records the absolute paths and hashes of in-tree libraries used by
-Template Haskell. Give those archives build-relative paths in Cabal’s
-private package database. Installed registrations retain their store
-paths. Use GHC’s external interpreter to load static archives. Shared objects can contain temporary Nix output
-prefixes in their runpaths, which change the dependency hashes.
+module table. Leave the runtime’s garbage collector at its defaults.
+GHC and tests retain their normal parallelism. Source line pragmas identify
+the original file across generated imports. GHC also hashes the paths
+and contents of the libraries loaded by Template Haskell. Nix changes its
+temporary output prefix on a rebuild, including in linker search paths.
+
+On Linux the in-process interpreter loads copies of the shared libraries
+from a build-relative directory. Before GHC reads them, patchelf removes
+unused runpaths from just these copies. On Darwin the external interpreter
+loads build-relative static archives. Both changes are local to Cabal’s
+private package database. Cabal installs the original libraries and
+registers their absolute store paths.
 
 The Cabal project keeps tests enabled for exports and uses two jobs, with up to
 two independent modules per component. Identifiers and Model use
@@ -751,9 +760,10 @@ parallel browsers before serialised deployment. One runner per engine
 shares the archive and installation across three isolated browser
 processes. ARM Linux runs alongside x64. On both architectures the Haskell
 shell runs before the combined shell, which reuses Cabal’s build. In
-parallel, Nix builds and rebuilds the package and the frontend shell tests
-a copy of its snapshot. ARM also rebuilds the library and documentation
-while the browsers test the x64 archive. Both sequences must pass before comparing the
+parallel, Nix builds the site. Once the result link exists, the frontend
+shell tests a copy of its snapshot alongside the site rebuild. ARM also
+rebuilds the library and documentation at this point. Neither rebuild
+updates the link. Wait for every job on the runner before comparing the
 installed site with the development build. Check main again immediately
 before publishing.
 The [Apple Silicon workflow](.github/workflows/macos.yml) runs weekly

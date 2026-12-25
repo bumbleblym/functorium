@@ -37,14 +37,22 @@ jobs:
           shells=$!
           time nix flake check --no-update-lock-file -L
           time nix build --no-update-lock-file -L
+          # The snapshot reads the completed output through result. Both
+          # byte comparisons use --no-link and leave that symlink intact.
+          (
+            time nix develop --no-update-lock-file .#frontend -c python3 test/snapshot.py
+            time nix develop --no-update-lock-file .#frontend -c python3 -B test/workers.py
+          ) &
+          frontend=$!
+          if [[ "$RUNNER_ARCH" == ARM64 ]]; then
+            # Check both library and Haddock in the warm ARM store.
+            (time nix build --no-update-lock-file --rebuild --no-link -L .#functorium) &
+            library=$!
+          fi
           time nix build --no-update-lock-file --rebuild --no-link -L
-          time nix develop --no-update-lock-file .#frontend -c python3 test/snapshot.py
-          time nix develop --no-update-lock-file .#frontend -c python3 -B test/workers.py
+          wait "$frontend"
+          if [[ "$RUNNER_ARCH" == ARM64 ]]; then wait "$library"; fi
           wait "$shells"
-      # Reuse the ARM store while the x64 archive goes to the browsers.
-      - name: Rebuild the Haskell library and Haddock byte for byte
-        if: runner.os == 'Linux' && runner.arch == 'ARM64'
-        run: time nix build --no-update-lock-file --rebuild --no-link -L .#functorium
       - name: Compare the packaged launcher with the development build
         run: |
           nix develop --no-update-lock-file -c python3 test/serve.py

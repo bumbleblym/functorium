@@ -113,6 +113,9 @@ Keep the standalone downloads consistent with the atlas. Check every
 binary and unit label against its own provider set in Node and Chrome.
 Assert the component names for every binary and unit cell. The catalogue
 pin includes each operation’s key, name and signature in key order.
+Permute the methods and conversions independently. Require choice even
+when the unit comes first. Reject a different owner, a different method,
+empty documentation and a mix of symbolic and alphabetic operations.
 
 Run `python3 -B test/render.py --group catalogue` for the selection journey.
 Trace Apply to pairing and exclude choice while changing cells and
@@ -478,6 +481,17 @@ including installed interfaces, Haddock indexes and HTML. Use
 nix build --no-link .#functorium
 time nix build --rebuild --no-link -L .#functorium
 ```
+
+To isolate interpreter costs, time the package build phase on the same
+revision with the same core count. Measure Haddock, setup, checks and
+the extra ARM rebuild separately. In the combined shell the splice
+timings printed from the Haskell shell’s cached test executables repeat.
+Look for actual compilation lines before counting another graph search.
+
+When tuning Haddock compare the full documentation trees, including
+hyperlinked sources and the binary interfaces. Reading existing GHC
+interfaces alone lost instance source line numbers in Haddock 2.32.
+Keep one module worker. Compare CPU time and peak memory as well as elapsed time.
 
 Profile `node --cpu-prof --cpu-prof-dir=/tmp check.mjs` in the frontend
 shell with an existing snapshot. Keep all 101 samples per cubic, both

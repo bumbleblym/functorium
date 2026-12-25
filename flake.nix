@@ -25,17 +25,31 @@
         preConfigure = ''
           export FUNCTORIUM_PACKAGE_DB="$packageConfDir"
         '';
-        # GHC hashes both the paths and contents of libraries loaded
-        # by TH. Load static archives (no temporary Nix runpaths) and
-        # register them relative to Cabal's build root. Only change the
-        # private build database. Installed paths stay absolute.
-        configureFlags = [
-          "--ghc-option=-fexternal-interpreter"
+        # GHC hashes the paths and contents of libraries loaded by TH.
+        # Use build-relative paths in Cabal's private package database.
+        # On Linux, give the in-process interpreter its own copies with
+        # the temporary Nix install prefixes removed from the runpaths.
+        # Cabal still installs the original shared libraries.
+        configureFlags = pkgs.lib.optional (!pkgs.stdenv.hostPlatform.isLinux)
+          "--ghc-option=-fexternal-interpreter" ++ [
           "--with-ghc-pkg=${pkgs.writeShellScript "in-tree-ghc-pkg" ''
             set -eu
             if [[ "$*" == "recache --package-db=dist/package.conf.inplace" ]]; then
-              sed -i -E "/^library-dirs(-static)?:/,/^$/s|$PWD/dist/build/|dist/build/|g" \
-                dist/package.conf.inplace/*.conf
+              ${if pkgs.stdenv.hostPlatform.isLinux then ''
+                mkdir -p dist/th
+                for lib in dist/build/*/libHS*.so; do
+                  target=dist/th/$(basename "$lib")
+                  if [[ "$lib" -nt "$target" ]]; then
+                    cp "$lib" "$target"
+                    ${pkgs.patchelf}/bin/patchelf --shrink-rpath "$target"
+                  fi
+                done
+                sed -i -E "/^dynamic-library-dirs:/,/^$/s|$PWD/dist/build/[^ ]+|dist/th|g" \
+                  dist/package.conf.inplace/*.conf
+              '' else ''
+                sed -i -E "/^library-dirs(-static)?:/,/^$/s|$PWD/dist/build/|dist/build/|g" \
+                  dist/package.conf.inplace/*.conf
+              ''}
             fi
             exec ghc-pkg "$@"
           ''}"
