@@ -6,19 +6,21 @@
 -- constraint (the sides are often functions).
 module Functorium.Law.Check (checkBook, resolved, formVocabulary) where
 
-import Control.Monad (join)
+import Control.Monad (join,unless)
+import Data.List (nub)
+import qualified Data.Map.Strict as Map
 import Data.Foldable (toList)
 import qualified Data.List.NonEmpty as NE
 import Data.Text (Text)
 import qualified Data.Text as Text
 import Data.Void (Void)
-import Functorium.Declarations (MethodDecl (..), declaration, methods, methodLabel)
+import Functorium.Declarations (ClassDecl (..), Super (..), MethodDecl (..), declaration, methodLabel, plainParent, packageVersions)
 import Functorium.Identifiers
 import Functorium.Law
-import Functorium.Law.Author (resolveLaw)
+import Functorium.Law.Author (Argument (..), resolveLaw, resolveUses)
 import Functorium.Law.Book
 import Functorium.LawNames (ghcName)
-import qualified Functorium.LawTypes
+import Functorium.Term (Binder (..), Term (..), Head (..))
 import qualified Language.Haskell.TH as TH
 
 same :: a -> a -> a
@@ -36,57 +38,106 @@ formVocabulary Join = ["join"]
 formVocabulary UnitAndJoin = ["pure","join"]
 
 resolved :: ClassId -> [Text] -> Spec -> Law
-resolved cls vocab (Spec _ _ statement) =
+resolved cls vocab (Spec _ _ _ statement) =
   either (error . Text.unpack) id (resolveLaw cls vocab statement)
 
 checkBook :: TH.Q [TH.Dec]
-checkBook = concat <$> sequence
-  ([group c [] specs | c <- [minBound..maxBound], let Article _ _ _ specs = article c] ++
-   [group (formOwner f) (formVocabulary f) (formSpecs f) | f <- [minBound..maxBound]] ++
-   [group c [] (toList specs) | k <- [minBound..maxBound], let (c,specs) = transformationSpecs k])
+checkBook = do
+  let drift = [show pkg | (pkg,v) <- packageVersions, reviewed pkg /= v]
+  unless (null drift) (fail ("Review law citations for " ++ unwords drift))
+  concat <$> sequence
+    ([check c False [] specs | c <- [minBound..maxBound], let Article _ _ _ specs = article c] ++
+     [check (formOwner f) False (formVocabulary f) (formSpecs f) | f <- [minBound..maxBound]] ++
+     [check c True [] (toList specs)
+     | k <- [minBound..maxBound], let (c,specs) = transformationSpecs k])
   where
-    group c vocab specs = do
-      let ls = map (resolved c vocab) specs
-      _ <- either (fail . Text.unpack) pure (uniqueLaws ls)
-      concat <$> sequence [witness sig l
-                          | (Spec _ sig _,l) <- zip specs ls]
+    checked x = either (fail . Text.unpack) pure x
+    check c isSet vocab specs = do
+      uses <- traverse (\(Spec _ _ _ statement) -> checked (resolveUses c vocab statement)) specs
+      _ <- checked (uniqueLaws (map (fmap snd) uses))
+      -- An explicitly selected second instance (e.g. foldr' on lists)
+      -- cannot discharge the obligation for the class under review.
+      let primary = [r | law <- uses, (Nothing,r) <- toList law]
+      unless (isSet || not (null vocab)) $
+        checked (methodCoverage c primary (lawlessMethods c))
+      concat <$> sequence [witness c isSet sig law | (Spec _ _ sig _,law) <- zip specs uses]
 
-witness :: TH.Name -> Law -> TH.Q [TH.Dec]
-witness sig (Law _ ps (Conclusion x y rest)) = do
-  ty <- Functorium.LawTypes.signature sig
-  -- Rep is not injective. In index . tabulate the intermediate functor
-  -- is invisible in the result, so instantiate it at the scoped owner.
-  let bindOwner (TH.VarE q) | q `elem` tabulations,
-        TH.ForallT _ [TH.AppT _ f] _ <- ty = TH.AppTypeE (TH.VarE q) f
-      bindOwner (TH.AppE a b) = TH.AppE (bindOwner a) (bindOwner b)
-      bindOwner e = e
-      tabulations = [q | cls <- [Representable, ContraRepresentable],
-                         m@(MethodDecl q _) <- methods (declaration cls), methodLabel m == "tabulate"]
-      n = TH.mkName ("_law_" ++ TH.nameBase sig)
-      args = [TH.varP (local v) | ForAll vs <- ps, v <- toList vs]
+type Use = (Maybe Argument,LawIdentifier)
+
+-- The signature supplies parameters in declaration order and any extra
+-- hypotheses. Only the reified declaration supplies the owner constraint.
+witness :: ClassId -> Bool -> TH.Name -> LawF Use -> TH.Q [TH.Dec]
+witness cls transformation sig (Law _ ps (Conclusion x y rest)) = do
+  (params,body) <- TH.reify sig >>= \info -> case info of
+    TH.TyConI (TH.TySynD _ bs ty) -> pure (map tvName bs,ty)
+    _ -> fail ("Expected a law signature, got " ++ TH.pprint info)
+  let d = declaration cls
+      arity = length (parameters d)
+      owner = map TH.VarT (take arity params)
+      (vs,extra,result) = case body of
+        TH.ForallT bs cx t -> (bs,cx,t)
+        t -> ([],[],t)
+      constraint = foldl TH.AppT (TH.ConT (classNameGHC d))
+      contexts = constraint owner : [constraint (map TH.VarT (drop arity params)) | transformation]
+      binders = map (`TH.PlainTV` TH.SpecifiedSpec) params ++ vs
+      ty = TH.ForallT binders (contexts ++ extra) result
+      target (Slot v) = case [n | b <- binders, let n = tvName b, TH.nameBase n == v] of
+        [n] -> pure (TH.VarT n)
+        _ -> fail ("Unknown law parameter " ++ v)
+      target (Fixed n) = pure (TH.ConT n)
+      target (f :$ a) = TH.AppT <$> target f <*> target a
+      scope = inherited d owner
+      apply c arg label = do
+        ts <- case arg of
+          Just (Fixed n) | n == ''(->) ->
+            fail "Quote the function combinator as a builtin"
+          Just a -> (:[]) <$> target a
+          Nothing -> case nub [xs | (k,xs) <- scope, c == k] of
+            [xs] -> pure xs
+            _ -> fail ("Select a unique instance of " ++ show c ++ " in " ++ TH.nameBase sig)
+        methodAt ts c label
+      expr (Natural v) = TH.litE (TH.integerL (toInteger v))
+      expr (Variable v) = TH.varE (local v)
+      expr (Ref (_,Local v)) = TH.varE (local v)
+      expr (Ref (arg,MethodRef c label)) = apply c arg label
+      expr (Ref (_,PresentationRef c label)) = case owner of
+        [t] -> presentation t c label
+        _ -> fail "Expected one presentation parameter"
+      expr (Ref (_,b@(Builtin _ (Global _ k)))) = do
+        q <- global b
+        if b `elem` map builtin [QBoth,QFirst,QLeftArrow,QSplit]
+          then pure (TH.AppTypeE (TH.VarE q) TH.ArrowT)
+          else maybe TH.varE (const TH.conE) k q
+      expr (f :@ a) = TH.appE (expr f) (expr a)
+      expr (Lambda pats e) = TH.lamE (map (pat . fmap snd) (NE.toList pats)) (expr e)
+      binding = TH.mkName ("_law_" ++ TH.nameBase sig)
+      args = [TH.varP (local v) | ForAll ns <- ps, v <- toList ns]
       sides = foldl equate (expr x) (map expr (y:rest))
       equate a b = [| same $a $b |]
-      premise (Define v e) body =
-        TH.letE [TH.valD (TH.varP (local v)) (TH.normalB (expr e)) []] body
-      premise (Assuming a b) body = [| given $(equate (expr a) (expr b)) $body |]
-      premise (Strict e) body = [| given $(expr e) $body |]
-      premise (Transformation _ e) body = [| given $(expr e) $body |]
-      premise ForAll{} body = body
-  sequence [TH.sigD n (pure ty), TH.funD n [TH.clause args (TH.normalB (bindOwner <$> foldr premise sides ps)) []]]
+      premise (Define v e) rhs =
+        TH.letE [TH.valD (TH.varP (local v)) (TH.normalB (expr e)) []] rhs
+      premise (Assuming a b) rhs = [| given $(equate (expr a) (expr b)) $rhs |]
+      premise (Strict e) rhs = [| given $(expr e) $rhs |]
+      premise (Transformation _ e) rhs = [| given $(expr e) $rhs |]
+      premise ForAll{} rhs = rhs
+  unless (length params == (if transformation then 2 else 1) * arity)
+    (fail ("Wrong number of owner parameters for " ++ TH.nameBase sig))
+  sequence [TH.sigD binding (pure ty), TH.funD binding [TH.clause args (TH.normalB (foldr premise sides ps)) []]]
+
+tvName :: TH.TyVarBndr flag -> TH.Name
+tvName (TH.PlainTV n _) = n
+tvName (TH.KindedTV n _ _) = n
+
+-- Carry the actual parameters through each bare superclass edge. This
+-- matters for e.g. ComonadStore s w => Comonad w and Adjunction f u.
+inherited :: ClassDecl -> [TH.Type] -> [(ClassId,[TH.Type])]
+inherited d ts = (classId d,ts) :
+  concat [inherited (declaration c) [env Map.! n | App (Var n) [] <- args]
+         | edge@(Super _ c args) <- parents d, plainParent edge]
+  where env = Map.fromList (zip [n | Binder n _ <- parameters d] ts)
 
 local :: Text -> TH.Name
 local = TH.mkName . ("v_" ++) . Text.unpack
-
-expr :: Expr LawIdentifier -> TH.ExpQ
-expr (Variable n) = TH.varE (local n)
-expr (Ref (Local n)) = TH.varE (local n)
-expr (Ref (MethodRef c n)) = case [q | m@(MethodDecl q _) <- methods (declaration c), methodLabel m == n] of
-  [q] -> TH.varE q
-  _ -> fail ("No unique method " ++ show (c,n))
-expr (Ref (PresentationRef c n)) = presentation c n
-expr (Ref b@(Builtin _ (Global _ k))) = global b >>= maybe TH.varE (const TH.conE) k
-expr (f :@ x) = TH.appE (expr f) (expr x)
-expr (Lambda ps body) = TH.lamE (map pat (NE.toList ps)) (expr body)
 
 global :: LawIdentifier -> TH.Q TH.Name
 global (Builtin n (Global m _)) = maybe (fail ("Missing quote " ++ show (m,n))) pure (ghcName m n)
@@ -98,11 +149,18 @@ pat Wildcard = TH.wildP
 pat (Lazy p) = TH.tildeP (pat p)
 pat (Match c ps) = global c >>= \n -> TH.conP n (map pat ps)
 
-presentation :: ClassId -> Text -> TH.ExpQ
-presentation Apply "pair" = [| \x y -> $(expr (Ref (MethodRef Apply "<.>"))) ((,) <$> x) y |]
-presentation Applicative "pair" = [| \x y -> (,) <$> x <*> y |]
-presentation Applicative "unit" = [| pure () |]
-presentation Plus "branch" = [| \x y -> $(expr (Ref (MethodRef Alt "<!>"))) (Left <$> x) (Right <$> y) |]
-presentation Plus "none" = [| $(expr (Ref (MethodRef Plus "zero"))) :: forall f. Functorium.LawTypes.Plus f => f Void |]
-presentation Monad "join" = [| join |]
-presentation c n = fail ("Unknown operation " ++ show (c,n))
+presentation :: TH.Type -> ClassId -> Text -> TH.ExpQ
+presentation f Apply "pair" = [| \x y -> $(methodAt [f] Apply "<.>") ((,) <$> x) y |]
+presentation f Applicative "pair" = [| \x y -> $(methodAt [f] Applicative "<*>") ((,) <$> x) y |]
+presentation f Applicative "unit" = [| $(methodAt [f] Applicative "pure") () |]
+presentation f Plus "branch" = [| \x y -> $(methodAt [f] Alt "<!>") (Left <$> x) (Right <$> y) |]
+presentation f Plus "none" = [| $(methodAt [f] Plus "zero") :: $(pure f) Void |]
+presentation f Monad "join" = TH.appTypeE [| join |] (pure f)
+presentation _ c n = fail ("Unknown operation " ++ show (c,n))
+
+methodAt :: [TH.Type] -> ClassId -> Text -> TH.ExpQ
+methodAt ts c label = do
+  unless (length ts == length (parameters (declaration c))) (fail "Method argument count")
+  case [q | m@(MethodDecl q _) <- methods (declaration c), methodLabel m == label] of
+    [q] -> pure (foldl TH.AppTypeE (TH.VarE q) ts)
+    _ -> fail ("No unique method " ++ show (c,label))

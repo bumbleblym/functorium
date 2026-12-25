@@ -18,6 +18,22 @@ def timed(label, *command, check=True, **options):
         print(f"{label} took {monotonic()-start:.3f} seconds", flush=True)
 
 
+def prefetch_lists(directory=Path("/var/lib/dpkg/info")):
+    """Queue cold file lists while fetching archives, before dpkg reads them serially."""
+    start = monotonic()
+    count = 0
+    for path in directory.glob("*.list"):
+        try:
+            with path.open("rb") as f:
+                os.posix_fadvise(f.fileno(), 0, 0, os.POSIX_FADV_WILLNEED)
+            count += 1
+        except OSError as exc:
+            # Readahead is advisory. Only dpkg decides if it can use the database.
+            print(f"Skipping further readahead: {exc}", flush=True)
+            break
+    print(f"Queued {count} dpkg lists in {monotonic()-start:.3f} seconds", flush=True)
+
+
 def dependencies(probe, config):
     # The pinned CLI simulates apt-get install --no-install-recommends.
     # Its Inst lines include upgrades, transitive dependencies and fonts.
@@ -87,6 +103,7 @@ APT::Get::List-Cleanup "false";
                     if browser is None:
                         node = envdir / "lib/python3.12/site-packages/playwright/driver/node"
                         browser = pool.submit(timed, "Browser download", node, "test/prepare-browser.cjs", engine)
+                        lists = pool.submit(prefetch_lists)
                     plan = [*apt, "install", "-y", "--no-install-recommends", *packages]
                     fetch("Archives", seconds, *plan, "--download-only")
                 break
@@ -97,6 +114,7 @@ APT::Get::List-Cleanup "false";
         # The second simulation reads the installed package database.
         # It can overlap the normal CLI's independent host validation.
         if packages:
+            lists.result()
             timed("Native", "sudo", *plan, "--no-download")
             verify = pool.submit(dependencies, probe, config)
         if browser is not None:

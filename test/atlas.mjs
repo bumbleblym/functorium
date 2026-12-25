@@ -4,6 +4,7 @@ import catalogue from '../dist/catalogue.json' with { type: 'json' }
 import { atlas, declarations, entries, operations, operationsOf, providersOf, slices, structuralLinks } from '../dist/data.js'
 import { byId, charts, initialPoint, vertices } from '../dist/space.js'
 import { readRoute, writeRoute } from '../dist/model.js'
+import { lawMarkup } from '../dist/markup.js'
 import { binaryProvider, renderStudy } from '../dist/study.js'
 import { tableView, provisionGraph, comparisonStatus } from '../dist/atlas.js'
 import downloads from '../dist/operations.json' with { type: 'json' }
@@ -208,6 +209,7 @@ for (const [cls, law] of [['Arrow','Independence'], ['ArrowChoice','Independence
 assert.deepEqual(identities('ArrowApply','Evaluation'), [categoryId])
 assert(refs('Monoidal').some(r => r.kind === 'presentation' && r.class === 'Applicative' && r.name === 'unit'))
 const sources = catalogue.lawSources
+const hasSpans = !frontendOnly || lawOf('Functor','Identity')?.spans !== undefined
 if (!frontendOnly || sources) {
   const classes = Object.keys(entries).filter(k => entries[k].kind === 'class')
   assert.deepEqual(Object.keys(sources).sort(), classes.sort())
@@ -220,18 +222,61 @@ if (!frontendOnly || sources) {
     assert.match(source.reviewedVersion, /^\d+(\.\d+)+$/)
     assert(source.passage.trim())
     assert.deepEqual(Object.keys(source.status).sort(), laws.map(l => l.name).sort())
-    const statuses = Object.values(source.status)
-    assert(statuses.every(x => ['Stated','Derived','Proposed','Coherence','Corrected'].includes(x)))
+    const labels = Object.values(source.status)
+    const statuses = hasSpans ? labels.map(x => x.source) : labels
+    if (hasSpans) {
+      assert(labels.every(x => ['Structural','Coherence'].includes(x.kind)))
+      assert(statuses.every(x => ['Stated','Derived','Proposed','Corrected'].includes(x)))
+      if (source.coverage === 'Documented') assert.match(source.passage, /[=≡]/)
+      const declared = (byClass.get(id) ?? []).filter(e => e.basis === 'declared').map(e => e.witness)
+      const named = new Set(refs(id).filter(r => r.kind === 'method' && r.class === id).map(r => r.name))
+      assert.deepEqual(Object.keys(source.lawless).sort(),declared.filter(n => !named.has(n)).sort(),id)
+      assert(Object.values(source.lawless).every(reason => reason.trim()))
+    } else assert(statuses.every(x => ['Stated','Derived','Proposed','Coherence','Corrected'].includes(x)))
     if (source.coverage === 'Unspecified') assert(!statuses.includes('Stated'))
     if (source.coverage === 'Unspecified' || statuses.includes('Corrected')) assert(source.notes.length)
     assert(source.notes.every(n => n.trim()))
     if (!frontendOnly) assert.equal(source.reviewedVersion, catalogue.packages[pkg], 'Review '+pkg+' law citations')
   }
   assert.equal(sources.Traversable1.coverage, 'Unspecified')
-  assert.equal(sources.Applicative.status.Mapping, 'Coherence')
+  if (hasSpans) {
+    assert.deepEqual(sources.Applicative.status.Mapping,{source:'Stated',kind:'Coherence'})
+    assert.deepEqual(sources.Monad.status.Mapping,{source:'Derived',kind:'Coherence'})
+    assert.deepEqual(Object.keys(sources.Profunctor.lawless).sort(),['#.','.#'])
+    for (const cls of ['Traversable','Foldable']) assert.equal(sources[cls].section, 'laws')
+    assert.equal(lawOf('Foldable','Length').equation,'length = getSum . foldMap (Sum . const 1)')
+    for (const [name,wrapper,op,unit] of [['Sum','Sum','+',0],['Product','Product','*',1]])
+      assert.equal(lawOf('Foldable',name).equation,
+        `${name.toLowerCase()} = get${wrapper} . foldMap' ${wrapper} = foldl' (${op}) ${unit}`)
+    for (const name of ['Maximum','Minimum']) {
+      const eq = lawOf('Foldable',name+' on nonempty inputs')
+      assert.match(eq.equation,/^null t = False +⇒ +Just /)
+      assert(eq.identifiers.some(r => r.name === "foldMap'" && r.class === 'Foldable'))
+    }
+    assert.equal(lawOf('Monad','Associativity').equation,'(m >>= f) >>= g = m >>= (\\x -> f x >>= g)')
+    const markup = lawMarkup(lawOf('Arrow','Identity'))
+    assert.match(markup,/data-ref="builtin" title="[^"]+\.id">id<\/span> = <span class="method" data-ref="method" title="Category.id">id<\/span>/)
+    assert(lawMarkup(lawOf('Applicative','Composition')).includes('&lt;*&gt;'))
+    for (const law of allLaws) {
+      const seen = []
+      const text = law.spans.map(run => {
+        if (typeof run === 'string') return run
+        const [i, token] = run
+        assert(Number.isInteger(i) && law.identifiers[i])
+        const ref = law.identifiers[i]
+        assert(token === ref.name || (ref.name === '(,)' && token === ','))
+        seen.push(ref)
+        return token
+      }).join('')
+      assert.equal(text,law.equation)
+      const multiset = refs => refs.map(r => JSON.stringify(r)).sort()
+      assert.deepEqual(multiset(seen),multiset(law.identifiers),law.name)
+    }
+  } else assert.equal(sources.Applicative.status.Mapping, 'Coherence')
   assert.match(sources.Alternative.notes.join(' '), /least/i)
   assert.match(sources['Key.Zip'].passage, /zip \(flip/)
-  assert.equal(sources['Key.Zip'].status.Symmetry, 'Corrected')
+  const symmetry = sources['Key.Zip'].status.Symmetry
+  assert.equal(hasSpans ? symmetry.source : symmetry, 'Corrected')
   assert.equal(lawOf('Key.Zip','Symmetry').equation, 'zipWith (flip (,)) x y = zip y x')
   assert.equal(lawOf('Category','Associativity').equation, 'h . (g . f) = (h . g) . f')
   assert.equal(lawOf('Traversable','Composition').equation,
@@ -264,7 +309,7 @@ for (const id of Object.keys(entries)) for (const ref of refs(id)) {
       assert.match(ref.module, /^[A-Z]\w*(\.[A-Z]\w*)*$/)
       assert.equal(ref.constructor, /^[A-Z:(\[]/.test(ref.name))
       if (!oldSets) assert.equal(ref.arity, !ref.constructor ? null :
-        ['[]','()','Nothing'].includes(ref.name) ? 0 : ['(,)',':','These'].includes(ref.name) ? 2 : 1)
+        ['[]','()','Nothing','False','True'].includes(ref.name) ? 0 : ['(,)',':','These'].includes(ref.name) ? 2 : 1)
       continue
     }
     if (ref.kind === 'local') continue
@@ -317,6 +362,9 @@ function references(law) {
         }
         if (!oldSets && contents.constructor === true) assert(args <= contents.arity,law.name)
         refs.push(contents)
+        return
+      case 'natural':
+        assert(Number.isSafeInteger(contents) && contents >= 0)
         return
       case 'variable':
         assert(scope.has(contents),law.name)

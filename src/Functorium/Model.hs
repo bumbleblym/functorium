@@ -24,6 +24,7 @@ import Data.Maybe (listToMaybe)
 import Data.Text (Text)
 import qualified Data.Text as Text
 import Functorium.Evidence (providers)
+import Functorium.Declarations (classPackage, declaration, packageVersions)
 import Functorium.Identifiers
 import Functorium.Law
 import Functorium.Operations (Operation, operationTerm)
@@ -202,15 +203,22 @@ instance FromJSON Catalogue where
     let checked = either (fail . Text.unpack) pure
     sets <- o .: "lawSets" >>= checked . validateLawSets
     mapM_ (checked . uniqueLaws . laws . documentation) entries
+    versions <- o .: "packages"
     sources <- o .: "lawSources"
     let classes = Map.filter isClass entries
         isClass Typeclass{} = True
         isClass Presentation{} = False
-        covered k src = not (Text.null (Text.strip (passage src))) &&
+        covered (Form _) _ = False
+        covered k@(Class c) src = let entry = classes Map.! k in
+          package entry == classPackage (declaration c) &&
+          Map.lookup (package entry) versions == Just (reviewedVersion src) &&
+          methodCoverage c (concatMap identifiers (laws (documentation entry))) (lawless src) == Right () &&
+          not (Text.null (Text.strip (passage src))) &&
           not (Text.null (reviewedVersion src)) &&
           Map.keysSet (status src) == Map.keysSet (Map.fromList
             [(name l,()) | l <- laws (documentation (classes Map.! k))]) &&
-          (Corrected `notElem` status src || any (not . Text.null . Text.strip) (notes src))
+          (all (\(Status origin _) -> origin /= Corrected) (status src) || any (not . Text.null . Text.strip) (notes src))
+    unless (versions == Map.fromList packageVersions) (fail "Package versions differ from the current reading")
     unless (Map.keysSet classes == Map.keysSet sources &&
             and (Map.mapWithKey covered sources)) (fail "Incomplete class law sources")
-    Catalogue <$> o .: "packages" <*> pure sources <*> pure sets <*> pure entries <*> o .: "relationships" <*> o .: "comparisons" <*> o .: "atlas"
+    Catalogue <$> pure versions <*> pure sources <*> pure sets <*> pure entries <*> o .: "relationships" <*> o .: "comparisons" <*> o .: "atlas"

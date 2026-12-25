@@ -139,17 +139,27 @@ Node, including premises, patterns and nested pairs. Check the ordered
 references and inverse tag. [Printer tests](test/Printer.hs) cover
 application, both sections, variable capture, mixed and non-associative
 fixities, overapplication, lambda patterns and equality chains. In one
-conclusion contrast both groupings of the same operator. A different
-operator or a premise must leave ordinary minimal grouping intact.
+conclusion contrast both groupings of the same operator, including
+a lambda body. Keep deeper chains, different operators and premises
+at ordinary minimal grouping. Reassemble every equation from its spans
+and compare the multiset of references to the tree. Check in the
+browser that the two spellings of `id` in Arrow identity have distinct
+owners.
 Exercise quoted subtraction and an unrelated minus of the same spelling.
 
 Iterate on equations with `cabal build lib:functorium-laws`. As a negative
 control in a private tree, replace the right side of Functor identity
 with `fn QUnit`. Require a type error in `_law_Functor_Identity` even on a
-warm build. Restore the equation and run both suites. Compare every
+warm build. Also substitute `method "id"` for `fnId` inside `arr`.
+Expect an error in `_law_Arrow_Identity` because the arrow parameter
+is rigid. A fictitious version in `reviewed Base` must fail the library
+build. Restore the book and run both suites. Compare every
 class with the reviewed Haddock version, check that the status keys
 cover the laws exactly and require notes on corrections. Corrupt each
-of the source map, passage, statuses and correction notes independently.
+of the source map, passage, versions, statuses, spans and correction notes
+independently. Check coverage against GHC declarations and against
+declared provisions in Node. Remove an exception, leave a blank reason,
+add a stale exception and replace Category identity by the builtin.
 Keep citations and statuses in the semantic hash and check that older
 downloaded exports still render without them.
 
@@ -686,6 +696,9 @@ the signed Ubuntu index refresh. It reads the pinned Playwright CLI’s
 `install-deps --dry-run` output and checks the count and package names.
 Review that format on Playwright upgrades. APT downloads the full plan,
 including upgrades and fonts, then installs it from the checked archives.
+Once a plan needs packages, overlap advisory readahead of dpkg’s `.list`
+files with the downloads. Issue it once across mirror retries. If the
+kernel declines the hint, dpkg still reads and checks its own database.
 Once the first plan needs packages, [the browser helper](test/prepare-browser.cjs)
 starts alongside the archive download. It uses the locked wheel’s own
 Node executable, registry and `--only-shell` selection. A mirror retry
@@ -733,8 +746,8 @@ against each revision's site. Use these samples for diagnosis only.
 
 Omitting the engine runs all three Playwright engines. A viewport alone
 selects the coordinate matrix, including every operation, chart, projection
-and theme. For each coordinate viewport, reuse the tab across the two
-projections. Apply the same rule within the provider and graph sheet
+and theme. Reuse a clean tab for the coordinate matrix, with a fresh
+document for each viewport and projection and a fresh context on failure. Apply the same rule within the provider and graph sheet
 matrices. Change the query string, require a fresh document response and
 check that the case leaves both storage areas empty. Keep independent
 contexts for storage tests. Other groups own their resize and gesture sequences. Combine
@@ -762,6 +775,10 @@ without filters for full coverage. Installed Chrome can be selected with
   the keyboard inside it. Engines can disagree on which descendants of
   a closed disclosure match a visibility filter.
 - Wait for the application state or a frame boundary with a deadline.
+  For formula and preview crossings, advance Playwright’s clock in
+  batches that run every 16 ms frame. A busy runner can skip the peak
+  in just six display frames. Check the actual DOM at every step,
+  then resume time and verify the uninterrupted exchange too.
   Exercise reversal, cancellation and reduced motion. At the wheel’s
   halfway point check which name is visible on the front for each drag
   direction, as well as its size, position and correspondence to the fields. Check the committed

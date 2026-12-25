@@ -16,10 +16,3 @@ type Key f = Key.Key f
 type Rep f = Cov.Rep f
 type ContraRep f = Contra.Rep f
 type These = These.These
-
--- | Expand a closed signature for the equation checker. Type quotations
--- compiled as ordinary code would allocate a TH action for every type node.
-signature :: TH.Name -> TH.TypeQ
-signature n = TH.reify n >>= \info -> case info of
-  TH.TyConI (TH.TySynD _ [] ty) -> pure ty
-  _ -> fail ("Expected a closed law signature, got " ++ TH.pprint info)

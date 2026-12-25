@@ -7,6 +7,8 @@ module Functorium.Law.Author where
 import Data.List.NonEmpty (NonEmpty (..))
 import qualified Data.Map.Strict as Map
 import Data.Text (Text)
+import Data.String (IsString (..))
+import Language.Haskell.TH (Name)
 import qualified Data.Text as Text
 import Functorium.Declarations
 import qualified Functorium.Identifiers as C
@@ -15,7 +17,17 @@ import qualified Functorium.Law as C
 
 -- | The same expression language is used on both sides of name resolution.
 data Reference = Method Text | Qualified C.ClassId Text | LocalName Text
+               | At Argument C.ClassId Text
                | Presented Text | Function Quotation
+
+-- A second instance in the same equation must be selected explicitly.
+-- Slots are scoped type variables. Fixed types are GHC quotations.
+data Argument = Slot String | Fixed Name | Argument :$ Argument
+infixl 9 :$
+instance IsString Argument where fromString = Slot
+
+at :: Argument -> C.ClassId -> Text -> Expression
+at arg c n = C.Ref (At arg c n)
 
 type Statement = C.LawF Reference
 type Expression = C.Expr Reference
@@ -59,11 +71,19 @@ methodNames = Map.fromListWith (++)
   [(methodLabel m,[classId d]) | d <- declarations, m <- methods d]
 
 resolveLaw :: C.ClassId -> [Text] -> Statement -> Either Text C.Law
-resolveLaw cls presented statement = traverse reference statement >>= C.validateLaw
+resolveLaw cls presented statement = fmap (fmap snd) (resolveUses cls presented statement)
+
+resolveUses :: C.ClassId -> [Text] -> Statement -> Either Text (C.LawF (Maybe Argument,C.LawIdentifier))
+resolveUses cls presented statement = do
+  law <- traverse use statement
+  _ <- C.validateLaw (fmap snd law)
+  pure law
   where
+    use r = (,) (case r of At arg _ _ -> Just arg; _ -> Nothing) <$> reference r
     scoped = resolveIdentifier cls (ancestors cls)
     reference (Method n) = scoped n
     reference (Qualified c n) = resolveIdentifier c [] n
+    reference (At _ c n) = resolveIdentifier c [] n
     reference (LocalName n) = Right (C.Local n)
     reference (Presented n)
       | n `elem` presented = Right (C.PresentationRef cls n)

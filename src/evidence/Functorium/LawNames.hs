@@ -17,7 +17,8 @@ import Data.Functor.Compose (Compose (..))
 import Data.Functor.Identity (Identity (..))
 import Data.Key (keyed, lookupDefault)
 import qualified Data.Map.Strict as Map
-import Data.Monoid (Dual (..), Endo (..))
+import Data.Monoid (Dual (..), Endo (..), Sum (..), Product (..))
+import Data.Semigroup (Min (..), Max (..))
 import qualified Data.Set as Set
 import Data.Text (Text)
 import qualified Data.Text as Text
@@ -33,7 +34,9 @@ import Language.Haskell.TH.Syntax (dataToExpQ)
 
 -- | Authored references select a quote, never a possibly ambiguous spelling.
 data Quotation
-  = QId | QDot | QMap | QDollar | QThen | QBoth
+  = QSum | QProduct | QGetSum | QGetProduct | QMin | QMax | QGetMin | QGetMax
+  | QFalse | QTrue | QPlus | QTimes | QEq | QOr | QMaxOf | QMinOf | QGreater
+  | QId | QDot | QMap | QDollar | QThen | QBoth
   | QSplit | QFirst | QLeftArrow | QConst | QEither | QAbsurd
   | QFst | QSnd | QFix | QAppEndo | QUncurry | QGetDual
   | QFlip | QFmapDefault | QFoldMapDefault | QSwap | QKeyed | QLookupDefault
@@ -69,7 +72,11 @@ vocabulary = $(do
       arity _ = 0 :: Int
       fixity n = if symbolic n then [| Just $(opInfo n) |] else [| Nothing |]
       names =
-        [ ('QNothing,'Nothing), ('QRunIdentity,'runIdentity)
+        [ ('QSum,'Sum), ('QProduct,'Product), ('QGetSum,'getSum), ('QGetProduct,'getProduct)
+        , ('QMin,'Min), ('QMax,'Max), ('QGetMin,'getMin), ('QGetMax,'getMax)
+        , ('QFalse,'False), ('QTrue,'True), ('QPlus,'(+)), ('QTimes,'(*)), ('QEq,'(==))
+        , ('QOr,'(||)), ('QMinOf,'min), ('QMaxOf,'max), ('QGreater,'(>))
+        , ('QNothing,'Nothing), ('QRunIdentity,'runIdentity)
         , ('QUndistrThesePair,'undistrThesePair), ('QDistrPairThese,'distrPairThese)
         , ('QUndistrPairThese,'undistrPairThese)
         , ('QBisequence,'bisequenceA), ('QGetCompose,'getCompose)

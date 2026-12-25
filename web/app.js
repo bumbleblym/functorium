@@ -1,5 +1,5 @@
 import { icon } from './icons.js'
-import { classLabel, codeBlock, esc, fmt, highlight } from './markup.js'
+import { classLabel, codeBlock, esc, fmt, lawMarkup } from './markup.js'
 import { bindSheetGestures } from './sheet.js'
 import { setupOperations } from './operations.js'
 import { provisionGraph, tableView } from './atlas.js'
@@ -117,24 +117,33 @@ const sections = [
     mixed: 'Instances and concrete types', icon: 'cube', render: d => instanceList(d.instances) },
   { key: 'example', title: 'Example', icon: 'terminal', render: d => codeBlock(d.example, 'example', d.imp) },
 ]
-function lawList({ laws, lawSource: source, pkg }) {
+function lawList({ laws, lawSource: source, pkg, url }) {
   const coverage = {
     Documented: 'Explicit laws',
     Descriptive: 'Laws from the description',
     Unspecified: 'No explicit laws in the class documentation',
   }
-  // The inspector header already links to this class in Haddock.
-  const citation = source ?
-    `<aside class="lawSource"><b>${coverage[source.coverage]}</b>` +
-    `<blockquote>${esc(source.passage)}</blockquote>` +
-    `<cite>Haddock · ${esc(pkg)} ${esc(source.reviewedVersion)}</cite>` +
-    source.notes.map(n => `<p>${esc(n)}</p>`).join('') + '</aside>' : ''
-  return citation + laws.map(([name, equation, sets]) => {
-    const status = source ? `<small>${esc(source.status[name])}</small>` : ''
-    return `<div class="law"><h4>${esc(name)}${status}</h4><pre>${highlight(equation)}</pre>` +
-      sets.map(([id,conditions]) => `<details><summary>${esc(id)}</summary>` +
-        conditions.map(l => `<pre>${highlight(l.equation)}</pre>`).join('') + '</details>').join('') + '</div>'
-  }).join('')
+  function citation(s) {
+    const target = s.section ? url.split('#')[0] + '#' + s.section : url
+    const label = (s.section ? 'Haddock · Laws' : 'Haddock') + ' · ' + esc(pkg) + ' ' + esc(s.reviewedVersion)
+    const exceptions = Object.entries(s.lawless ?? {})
+    return `<aside class="lawSource"><b>${coverage[s.coverage]}</b>` +
+      `<blockquote>${esc(s.passage)}</blockquote>` +
+      `<cite>${s.section ? `<a href="${esc(target)}" target="_blank" rel="noopener">${label}</a>` : label}</cite>` +
+      s.notes.map(n => `<p>${esc(n)}</p>`).join('') +
+      (exceptions.length ? '<details><summary>Methods without equations</summary>' +
+        exceptions.map(([name,reason]) => `<p><code>${esc(name)}</code> ${esc(reason)}</p>`).join('') +
+        '</details>' : '') + '</aside>'
+  }
+  function badge(info) {
+    if (!info) return ''
+    if (typeof info === 'string') return `<small>${esc(info)}</small>`
+    return `<small>${esc(info.source)} · ${esc(info.kind)}</small>`
+  }
+  return (source ? citation(source) : '') + laws.map(([law, sets]) =>
+    `<div class="law"><h4>${esc(law.name)}${badge(source?.status[law.name])}</h4><pre>${lawMarkup(law)}</pre>` +
+    sets.map(([id,conditions]) => `<details><summary>${esc(id)}</summary>` +
+      conditions.map(l => `<pre>${lawMarkup(l)}</pre>`).join('') + '</details>').join('') + '</div>').join('')
 }
 function instanceList(rows) {
  const annotated = rows.filter(([, description]) => description)

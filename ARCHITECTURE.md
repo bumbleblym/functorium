@@ -86,26 +86,37 @@ participating cell.
 
 The [law book](src/laws/Functorium/Law/Book.hs) owns the class,
 presentation and transformation equations. Each class has a reading of
-its public Haddock at a [reviewed version](src/laws/Functorium/Laws.hs).
-The catalogue indexes these readings by class in `lawSources`. A passage
-can be a class header when there is no accompanying prose. Whitespace
-and Haddock markup are normalised. Use the module and class anchor of
-the corresponding concept. Keep the reviewed version independent of
-the installed package version, so a dependency update calls for review.
+its public Haddock at a [reviewed version](src/laws/Functorium/Law/Book.hs).
+The catalogue indexes these readings by class in `lawSources`. Cite a
+law when one is given. The Foldable and Traversable articles also link to
+the module’s `#laws` section. A class header suffices in the absence of
+prose. Normalise whitespace and Haddock markup. Record reviewed versions
+independently of installed versions. Check them at compile time, on
+catalogue decode and in Node when exporting the current source.
 
 `Documented` indicates explicit laws, `Descriptive` an informal account
 and `Unspecified` a declaration without a law set. Within that scope,
-index each equation by name. `Stated` records a source equation,
-`Derived` a consequence, `Coherence` agreement between operations,
-`Proposed` an additional expectation and `Corrected` a repaired formula.
+index each equation by name. Its `source` records a quoted law (`Stated`),
+a consequence (`Derived`), an additional expectation (`Proposed`) or
+a repaired formula (`Corrected`). Its independent `kind` is `Structural`
+or `Coherence` for agreement between operations. Every method in GHC’s
+declaration must occur at the class parameter in its own article, or
+have a reason in `lawless`. Stale exceptions fail the build too.
 Explain repairs, extra instance assumptions and limitations in the notes.
 For example, the Alternative equations describe fixed points while
 leastness requires an order. A missing law is no evidence of agreement.
 
 A named Haskell type gives the types of the quantified arguments in
 order and the common result. [GHC checks](src/laws/Functorium/Law/Check.hs)
-each resolved tree against that type in the library build. The checker
-applies a homogeneous function across the sides of an equality, including
+each resolved tree against that type in the library build. The signature’s
+leading parameters correspond positionally to GHC’s class binders. Derive
+the class constraint from the declaration and retain extra hypotheses
+such as `Functor t` for some Foldable laws. Instantiate method references
+at those parameters using visible type applications. Follow bare
+superclass arguments, so `ComonadStore s w` supplies `Comonad w`.
+Name any additional instance with `at`, including those in transformation
+laws. The inner `id` in `arr id = id` must be the quoted function.
+The checker applies a homogeneous function across the sides of an equality, including
 equality premises. This works for functions without an `Eq` instance.
 The evidence library supplies [types](src/evidence/Functorium/LawTypes.hs)
 and resolved method and builtin names. Keep signatures as ordinary
@@ -122,7 +133,7 @@ Reject duplicate law names within each class, presentation or law set.
 
 For instance, Arrow’s identity law is
 `Law "Identity" [] (method "arr" :@ fnId =:= method "id")`.
-An expression is a variable, reference, application or lambda.
+An expression is a variable, natural number, reference, application or lambda.
 `ForAll` binds the law variables. `Define` binds a local name after
 checking its body, so `both`, `route` and `none` carry their actual
 definitions. `Assuming`, `Strict` and `Transformation` record
@@ -143,8 +154,9 @@ to a `LawIdentifier`. Shared laws resolve in each presentation’s scope.
 - `Method` names a GHC declaration of the class or its ancestors.
   Prefer the class itself. Multiple paths to one declaration are
   harmless. Reject unknown and ambiguous names.
-- `Qualified` names an external declaration explicitly, as in Lookup’s
-  reference to Indexable.index.
+- `Qualified` names a declaration explicitly. `At` also selects the
+  instance parameter when the default scope cannot supply it, as in
+  Lookup’s reference to Indexable.index.
 - `Presented` names an operation of this presentation. Its class comes
   from the equivalence link, including when its source is a paper.
 - `Function` selects a [GHC quotation](src/evidence/Functorium/LawNames.hs).
@@ -161,9 +173,10 @@ symbolic names. It renders saturated operator applications infix and
 partial applications as left sections. A lambda that supplies only the
 left operand can render as a right section if its variable is absent
 from the right operand. Equal precedences require compatible associativity
-on the appropriate side. Group both associations explicitly only if
-one conclusion nests the same operator on both sides. Premises cannot
-trigger extra grouping. Exclude quoted subtraction from right sections.
+on the appropriate side. At the root of a conclusion side, group a
+nested use of the same operator when another side nests it in the
+opposite operand. Look through a lambda in that slot, as in the bind
+law. Leave deeper chains and premises at ordinary fixity. Exclude quoted subtraction from right sections.
 Match subtraction, tuples, function composition and function identity
 by their quoted references, including when checking for inverse laws.
 
@@ -171,8 +184,12 @@ The [codec](src/laws/Functorium/Law.hs) exports `premises` and `expressions`.
 Each node has a `kind` and its children or value in `contents`. Derive
 `equation` by rendering and `identifiers` by folding in tree order,
 including repeated references, constructors and local uses. In an
-application the operator precedes its operands. The Aeson decoder
-checks binding, references, both projections and the optional
+application the operator precedes its operands. In display order, `spans`
+contains literal strings and `[identifier index, token]` pairs. This
+lets the web view label methods, constructors, functions and local
+definitions by identity even when two printed names coincide. A tuple
+can use a comma for its constructor. The Aeson decoder checks binding,
+references, all three projections and the optional
 `leftInverse` tag. Older downloaded snapshots still work in the frontend.
 
 The atlas recognises a left inverse only in an unconditional equality
@@ -974,7 +991,8 @@ installation overlaps the download. Workers on one runner share the
 installation while keeping separate browsers and profiles. The Ubuntu
 installer uses the pinned Playwright dependency plan and checks it again
 after package installation. Browser downloads overlap the installation
-of verified native packages. Validate the host after both finish.
+of verified native packages. While downloading archives, queue read-only
+kernel readahead for dpkg’s file lists on a cold runner. Validate the host after both finish.
 Only index and archive transfers can switch Ubuntu mirrors. See [browser setup](TESTING.md#iterate-locally).
 
 ARM Linux runs alongside x64. On both architectures the Haskell

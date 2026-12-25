@@ -526,9 +526,31 @@ main = do
 checkCatalogue :: IO ()
 checkCatalogue = do
   check "Aeson byte round trip" (eitherDecode (encode catalogue) == Right catalogue)
-  check "Aeson value round trip" (fromJSON (toJSON catalogue) == Success catalogue)
+  let encoded = toJSON catalogue
+  check "Aeson value round trip" (fromJSON encoded == Success catalogue)
   let sources = lawSources catalogue
-      rejects src = isLeft (eitherDecode (encode catalogue { lawSources = src }) :: Either String Catalogue)
+      invalid key value = case encoded of
+        JSON.Object o -> case fromJSON (JSON.Object (KeyMap.insert key value o)) :: Result Catalogue of
+          Error _ -> True
+          Success _ -> False
+        _ -> False
+      rejects src = invalid "lawSources" (toJSON src)
+      classRefs c = concatMap identifiers (laws (documentation (concepts catalogue Map.! Class c)))
+      erase (MethodRef Category "id") = builtin QId
+      erase ref = ref
+  check "a builtin cannot cover a method of the same name" $
+    methodCoverage Category (classRefs Category) Map.empty == Right () &&
+    isLeft (methodCoverage Category (map erase (classRefs Category)) Map.empty)
+  check "lawless exceptions must be exact, named and justified" $
+    let ls = classRefs Profunctor
+        missing = lawless (sources Map.! Class Profunctor)
+    in Map.keys missing == ["#.",".#"] &&
+       all (isLeft . methodCoverage Profunctor ls)
+        [Map.empty, Map.insert "#." " " missing, Map.insert "dimap" "extra" missing] &&
+       rejects (Map.adjust (\s -> s { lawless = Map.empty }) (Class Profunctor) sources)
+  check "reject revision drift in either direction" $
+    rejects (Map.adjust (\s -> s { reviewedVersion = "0" }) (Class Functor) sources) &&
+    invalid "packages" (toJSON (Map.insert Base "0" (packages catalogue)))
   check "each class has a reviewed passage and matching law statuses" $
     Map.keys sources == map Class [minBound .. maxBound] &&
     rejects (Map.delete (Class Functor) sources) &&
@@ -557,13 +579,13 @@ checkCatalogue = do
             Success _ -> False
           _ -> False
     check "contradictory inverse metadata cannot be decoded" $
-      and [corrupt "kind" JSON.Null, corrupt "equation" "id", corrupt "identifiers" (toJSON ([] :: [LawIdentifier])),
+      and [corrupt "spans" (toJSON ([] :: [Int])), corrupt "kind" JSON.Null, corrupt "equation" "id", corrupt "identifiers" (toJSON ([] :: [LawIdentifier])),
            corrupt "premises" (toJSON (premises conditional)), corrupt "expressions" (toJSON (foldr (:) [] (expressions sameText))),
            corrupt "expressions" (toJSON [Variable "x" :: Expr LawIdentifier]),
            corrupt "expressions" (toJSON ([] :: [Expr LawIdentifier]))]
   check "even a consistent singleton conclusion cannot be decoded" $
     isLeft (eitherDecode
-      "{\"name\":\"bad\",\"premises\":[{\"kind\":\"forAll\",\"contents\":[\"x\"]}],\"expressions\":[{\"kind\":\"variable\",\"contents\":\"x\"}],\"equation\":\"x\",\"identifiers\":[]}"
+      "{\"name\":\"bad\",\"premises\":[{\"kind\":\"forAll\",\"contents\":[\"x\"]}],\"expressions\":[{\"kind\":\"variable\",\"contents\":\"x\"}],\"equation\":\"x\",\"identifiers\":[],\"spans\":[\"x\"]}"
       :: Either String Law)
   check "a rendered formula cannot replace the tree" $
     isLeft (eitherDecode "{\"name\":\"bad\",\"kind\":\"leftInverse\",\"equation\":\"id\",\"identifiers\":[]}"

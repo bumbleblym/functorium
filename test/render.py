@@ -1841,7 +1841,25 @@ def check_title(browser,url):
     print('One native heading follows sheet travel, reversals and interrupted snaps')
 
 
+def sample_motion(page, probe):
+    """Measure every 16 ms frame of the real DOM exchange, even on a busy host."""
+    page.clock.pause_at(page.evaluate("Date.now()/1000 + 2"))
+    try:
+        page.evaluate("""() => {
+          window.motionDone = false
+          window.motionProbe = (""" + probe + """)().finally(() => { window.motionDone = true })
+        }""")
+        for _ in range(64):
+            page.clock.run_for(256)
+            if page.evaluate("window.motionDone"):
+                return page.evaluate("window.motionProbe")
+        raise AssertionError("Motion probe exceeded 16 seconds")
+    finally:
+        page.clock.resume()
+
+
 def check_preview(page):
+    page.clock.install()
     sizes = [(320,568),(375,667),(402,681),(402,699),(402,700),(402,874),
              (568,320),(756,352),(874,402),(768,1024)]
     for i,(w,h) in enumerate(sizes):
@@ -1897,7 +1915,7 @@ def check_preview(page):
         if (w,h) in [(320,568),(568,320),(402,681)]:
             # Follow a full exchange inside the clip of the open summary.
             page.locator('#vertices [data-point="id-product.id-product"]').evaluate("b=>b.click()")
-            result=page.evaluate("""async()=>{
+            result=sample_motion(page, """async()=>{
               const $=s=>document.querySelector(s)
               const bounds=s=>$(s).getBoundingClientRect()
               const deadline = performance.now() + 10000
@@ -2108,6 +2126,7 @@ def check_providers(browser,url):
 
 
 def check_formula(page):
+    page.clock.install()
     open_operations(page, "formula")
     page.locator('[data-projection=nested]').click()
     page.locator('[data-axis="0"][data-value="Sum"]').click()
@@ -2131,7 +2150,7 @@ def check_formula(page):
         page.context.clear_permissions()
     page.evaluate('getSelection().removeAllRanges()')
     set_motion(page,reduced=False)
-    result = page.evaluate("""async()=>{
+    result = sample_motion(page, """async()=>{
       const $=s=>document.querySelector(s)
       const choose=name=>[...document.querySelectorAll('#vertices button')].find(b=>b.textContent===name).click()
       const deadline = performance.now() + 15000
@@ -2181,6 +2200,10 @@ def check_formula(page):
         return 'settled'
     }""")
     assert not result,result
+    # Also let an uninterrupted exchange settle on the running clock.
+    page.get_by_text('SumUnapply',exact=True).and_(page.locator('#vertices button')).evaluate("e=>e.click()")
+    page.locator('#drawing:not(.moving)').wait_for(timeout=4500)
+    assert page.locator('#equation').text_content() == 'F (a × b) → F a + F b'
     set_motion(page,reduced=True)
     for w,h in [(900,900),(1024,1023),(1024,1024),(1440,900),(1440,1032),
                 (1920,1080),(1920,1477),(2560,1440)]:
@@ -2814,15 +2837,13 @@ VIEWPORTS = [(320, 568), (568, 320), (402, 681), (390, 760), (844, 390),
              (1361, 900), (1362, 900), (1440, 900)]
 
 
-def check_coordinates(browser, url, width, height):
+def check_coordinates(page, errors, url, width, height):
     """Visit all 16 states in both coordinate systems, projections and themes."""
-    page = browser.new_page(viewport=dict(width=width,height=height), reduced_motion="reduce")
-    errors = []
-    page.on("pageerror", lambda error: errors.append(str(error)))
+    page.set_viewport_size(dict(width=width, height=height))
     for projection in ["cube", "nested"]:
         # A distinct document for each projection keeps the exhaustive
         # matrix below WebKit's history limit. Share only the browser cache.
-        load_cube(page, url + "?coordinates=" + projection)
+        load_cube(page, url + f"?coordinates={projection}-{width}x{height}")
         assert page.locator('[data-projection=cube]').get_attribute("aria-pressed") == "true"
         page.locator(f'[data-projection={projection}]').click()
         for chart in ["operational","categorical"]:
@@ -2936,7 +2957,6 @@ def check_coordinates(browser, url, width, height):
                 assert result == 16, (width, height, projection, chart, theme, result)
         assert not errors, errors
         assert page.evaluate("!localStorage.length && !sessionStorage.length")
-    page.close()
 
 
 def check_atlas(browser, url):
@@ -3068,12 +3088,21 @@ def check_atlas(browser, url):
             assert laws.locator('.lawSource blockquote').is_visible()
             assert ('No explicit laws' if cls == 'Traversable1' else 'Explicit laws') in laws.locator('.lawSource b').inner_text()
             assert laws.locator('.lawSource cite').inner_text().startswith('Haddock · ')
-            assert laws.locator('.law h4 small').all_text_contents().count('Coherence') >= 2
+            if cls == "Traversable":
+                assert laws.locator('.lawSource cite a[href$="#laws"]').is_visible()
+            badges = laws.locator('.law h4 small').all_text_contents()
+            assert sum(label.endswith(' · Coherence') for label in badges) >= 2
             definition = laws.locator('.law details')
             assert definition.locator('summary').text_content() == key
             definition.locator('summary').click()
             assert definition.locator('pre:visible').count() == count
+            assert definition.locator('pre [data-ref=method]').count() >= count
             assert laws.evaluate('el=>el.scrollWidth<=el.clientWidth+1')
+        page.goto(url + '#page=functor&selected=Arrow')
+        identity = page.locator('#details .law pre').filter(has_text="arr id = id")
+        assert identity.locator('[data-ref=builtin]').all_text_contents() == ['id']
+        assert identity.locator('[data-ref=method]').all_text_contents() == ['arr', 'id']
+        assert identity.locator('[title="Category.id"]').count() == 1
         page.close()
 
 
@@ -3356,10 +3385,22 @@ def run_group(browser, url, engine, group, sizes):
             case = check.__name__.removeprefix("check_")
             label = f"{engine}/{group}" + (f"/{case}" if case != group else "")
             if check is check_coordinates:
+                # Only share a clean page. Check storage after each fresh
+                # document, and give the next case a new context on failure.
                 def coordinate(size):
+                    nonlocal page
                     w, h = size
                     with timed(f"{label}/{w}x{h}", f"{command} --viewport {w}x{h}"):
-                        check(browser, url, w, h)
+                        if page is None:
+                            errors.clear()
+                            page = browser.new_page(viewport=dict(width=w, height=h), reduced_motion="reduce")
+                            page.on("pageerror", lambda error: errors.append(str(error)))
+                        try:
+                            check(page, errors, url, w, h)
+                        except Exception:
+                            failed, page = page, None
+                            failed.close()
+                            raise
                 run_all(sizes, coordinate)
                 continue
             with timed(label, command):
@@ -3367,10 +3408,13 @@ def run_group(browser, url, engine, group, sizes):
                     check(browser, url)
                 else:
                     if page is None:
-                        page = browser.new_page(viewport=dict(width=1440, height=960),
+                        page = browser.new_page(base_url=url, viewport=dict(width=1440, height=960),
                                                 has_touch=True, reduced_motion="reduce")
                         page.on("pageerror", lambda error: errors.append(str(error)))
-                        load_cube(page, url)
+                        # These checks load their own document after selecting
+                        # the first viewport. Avoid loading the app twice.
+                        if check not in (check_breakpoints, check_formula, check_switches):
+                            load_cube(page, url)
                     check(page)
                     assert not errors, errors
     finally:

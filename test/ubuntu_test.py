@@ -4,6 +4,7 @@ from pathlib import Path
 from subprocess import CalledProcessError, CompletedProcess
 from tempfile import TemporaryDirectory
 from threading import Event
+import os
 import unittest
 from unittest.mock import patch
 
@@ -52,7 +53,22 @@ class Provisioning(unittest.TestCase):
 
         with TemporaryDirectory() as tmp, patch.object(Path, "is_file", return_value=True), \
                 patch("ubuntu.subprocess.run", side_effect=run), patch("builtins.print"):
-            ubuntu.install("webkit", Path("venv"), Path(tmp))
+            with patch("ubuntu.prefetch_lists") as prefetch:
+                ubuntu.install("webkit", Path("venv"), Path(tmp))
+                self.assertEqual(prefetch.call_count, 0 if ready else 1)
+
+    def test_readahead_only_hints_at_file_lists(self):
+        with TemporaryDirectory() as tmp, patch("ubuntu.os.posix_fadvise") as hint:
+            directory = Path(tmp)
+            for name in ("a.list", "b.list", "c.postinst"):
+                (directory / name).write_text(name)
+            ubuntu.prefetch_lists(directory)
+            self.assertEqual(hint.call_count, 2)
+            for call in hint.call_args_list:
+                self.assertEqual(call.args[1:], (0, 0, os.POSIX_FADV_WILLNEED))
+            hint.side_effect = OSError("unsupported")
+            ubuntu.prefetch_lists(directory)
+            self.assertEqual(hint.call_count, 3)
 
     def test_download_retry(self):
         for timeout in [None, "update", "--download-only"]:

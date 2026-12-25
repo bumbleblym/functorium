@@ -98,8 +98,8 @@ for (const [k, d] of Object.entries(entries)) {
     k,
   )
   assert.ok(
-    d.laws.every((t) => t.length === 3 && t[0] && t[1] && Array.isArray(t[2]) &&
-      t[2].every(([id,ls]) => id && ls.length && ls.every(l => l.name && l.equation))) &&
+    d.laws.every((t,i) => t.length === 2 && t[0] === concepts[k].laws[i] &&
+      t[0].name && t[0].equation && Array.isArray(t[1]) && t[1].every(([id,ls]) => id && ls.length && ls.every(l => l.name && l.equation))) &&
       d.instances.every(([head, description]) => head && typeof description === 'string') &&
       d.instances.some(([, description]) => description),
     k,

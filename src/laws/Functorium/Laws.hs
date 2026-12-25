@@ -29,21 +29,6 @@ transformationSets = either (error . Text.unpack) id $ validateLawSets
 
 classSource :: ClassId -> LawSource
 classSource c = LawSource origin (reviewed (classPackage (declaration c))) excerpt limits
-  (Map.fromList [(name l,kind) | Spec kind _ l <- specs])
+  (lawSection c) (lawlessMethods c)
+  (Map.fromList [(name l,Status provenance role) | Spec provenance role _ l <- specs])
   where Article origin excerpt limits specs = article c
-
--- Keep these independent of the compiler's installed versions.
-reviewed :: Package -> Text.Text
-reviewed Base = "4.21.3.0"
-reviewed Semigroupoids = "6.0.2"
-reviewed ComonadPackage = "5.0.10"
-reviewed ContravariantPackage = "1.5.6"
-reviewed Profunctors = "5.6.3"
-reviewed InvariantPackage = "0.6.5"
-reviewed FunctorCombinators = "0.4.1.4"
-reviewed SemialignPackage = "1.3.1.1"
-reviewed Keys = "3.12.5"
-reviewed Adjunctions = "4.4.4"
-reviewed WitherablePackage = "0.5"
-reviewed DistributivePackage = "0.6.3"
-reviewed IndexedTraversable = "0.1.5"

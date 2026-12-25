@@ -5,7 +5,7 @@
 module Functorium.Law
   ( module Functorium.Law.Syntax, Law, LawIdentifier, Global (..)
   , Quotation (..), equation, identifiers, validateLaw, uniqueLaws, builtin, operator
-  , LawSource (..), Coverage (..), Status (..), renderExpr, inversePair, LawSet (..), validateLawSets
+  , LawSource (..), Coverage (..), Status (..), Provenance (..), LawKind (..), methodCoverage, renderExpr, inversePair, LawSet (..), validateLawSets
   ) where
 
 import Control.Monad (unless)
@@ -13,6 +13,8 @@ import Data.Aeson
 import Data.Aeson.Types (Parser)
 import Data.Char (toLower)
 import Data.Foldable (toList)
+import Data.List (elemIndex)
+import qualified Data.Set as Set
 import Data.List.NonEmpty (NonEmpty)
 import Data.Maybe (isJust)
 import qualified Data.Map.Strict as Map
@@ -163,11 +165,27 @@ instance FromJSON LawSet where
   parseJSON = withObject "law set" $ \o ->
     LawSet <$> (o .: "id" >>= parseSetId) <*> o .: "conditions"
 
+-- Text runs alternate with [identifier index, printed token]. Use the
+-- actual reference even when an operator moves between its operands or a
+-- tuple constructor prints as a comma.
+projection :: Law -> (Text,[Value])
+projection law = (foldMap fst runs,spans runs)
+  where
+    runs = Syntax.lawParts (builtin QPair) (builtin QMinus) operator law
+    refs = identifiers law
+    spans [] = []
+    spans ((t,Just r):xs) = case elemIndex r refs of
+      Just i -> toJSON (i,t) : spans xs
+      Nothing -> error "Printed reference absent from law"
+    spans xs = let (prefix,rest) = span ((== Nothing) . snd) xs
+               in String (foldMap fst prefix) : spans rest
+
 instance ToJSON Law where
   toJSON law = object $
     ["name" .= name law, "premises" .= premises law, "expressions" .= toList (expressions law),
-     "equation" .= equation law, "identifiers" .= identifiers law] ++
+     "equation" .= body, "spans" .= spans, "identifiers" .= identifiers law] ++
     ["kind" .= String "leftInverse" | Just _ <- [inversePair law]]
+    where (body,spans) = projection law
 
 instance FromJSON Law where
   parseJSON = withObject "law" $ \o -> do
@@ -177,19 +195,28 @@ instance FromJSON Law where
     declared <- Law <$> o .: "name" <*> o .: "premises" <*> pure conclusion
     law <- either (fail . Text.unpack) pure (validateLaw declared)
     body <- o .: "equation"
+    spans <- o .: "spans"
     refs <- o .: "identifiers"
     kind <- o .:? "kind" :: Parser (Maybe Text)
-    unless (equation law == body && identifiers law == refs &&
+    unless (projection law == (body,spans) && identifiers law == refs &&
             kind == ("leftInverse" <$ inversePair law)) (fail "Inconsistent law projections")
     pure law
 
 -- | What the cited Haddock supplies and where each equation comes from.
 data Coverage = Documented | Descriptive | Unspecified deriving (Eq, Show, Generic)
-data Status = Stated | Derived | Coherence | Corrected | Proposed deriving (Eq, Show, Generic)
+data Provenance = Stated | Derived | Corrected | Proposed deriving (Eq, Show, Generic)
+data LawKind = Structural | Coherence deriving (Eq, Show, Generic)
+data Status = Status Provenance LawKind deriving (Eq, Show)
+instance ToJSON Provenance
+instance FromJSON Provenance
+instance ToJSON LawKind
+instance FromJSON LawKind
 instance ToJSON Coverage
 instance FromJSON Coverage
-instance ToJSON Status
-instance FromJSON Status
+instance ToJSON Status where
+  toJSON (Status origin role) = object ["source" .= origin, "kind" .= role]
+instance FromJSON Status where
+  parseJSON = withObject "law status" $ \o -> Status <$> o .: "source" <*> o .: "kind"
 
 -- | A reviewed passage is tied to a version, even when a consumer builds
 -- against another release. Status keys are scoped by class.
@@ -198,8 +225,21 @@ data LawSource = LawSource
   , reviewedVersion :: Text
   , passage :: Text
   , notes :: [Text]
+  , section :: Maybe Text
+  , lawless :: Map.Map Text Text
   , status :: Map.Map Text Status
   } deriving (Eq, Show, Generic)
 
 instance ToJSON LawSource
 instance FromJSON LawSource
+
+-- Each declaration needs a law of its own class or an explicit reason.
+-- A matching spelling in another class or the builtin namespace cannot count.
+methodCoverage :: ClassId -> [LawIdentifier] -> Map.Map Text Text -> Either Text ()
+methodCoverage c refs exceptions = do
+  let expected = Set.fromList (map methodLabel (methods (declaration c)))
+      used = Set.fromList [n | MethodRef k n <- refs, k == c]
+      missing = expected `Set.difference` used
+  unless (Map.keysSet exceptions == missing && all (not . Text.null . Text.strip) exceptions)
+    (Left (classLabel c <> " needs exactly these lawless declarations: " <>
+           Text.intercalate ", " (Set.toList missing)))

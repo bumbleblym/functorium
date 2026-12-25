@@ -41,3 +41,18 @@ export function codeBlock(source, description, imports = '') {
   const extra = imports ? `<pre class="imports">${esc(imports)}</pre>` : ''
   return `<div class="snippet">${button}<pre>${highlight(source)}</pre></div>${extra}`
 }
+
+// The printer already knows which declaration each token denotes, including
+// operator sections and names that have both a builtin and a method reading.
+export function lawMarkup({ spans, identifiers, equation }) {
+  if (!spans) return esc(equation) // Older downloaded snapshots
+  return spans.map(run => {
+    if (typeof run === 'string') return esc(run)
+    const [index, text] = run
+    const ref = identifiers[index]
+    const owner = ref.class ?? ref.module
+    const label = owner ? owner + '.' + ref.name : ref.name
+    const style = ref.kind === 'builtin' ? ref.constructor === true ? 'typ' : 'builtin' : ref.kind
+    return `<span class="${style}" data-ref="${esc(ref.kind)}" title="${esc(label)}">${esc(text)}</span>`
+  }).join('')
+}

@@ -43,8 +43,8 @@ for (const [id, c] of Object.entries(concepts)) {
     def: c.definition,
     alt: c.alternative,
     lawSource: catalogue.lawSources?.[id],
-    laws: c.laws.map(({ name, equation, premises }) => [name, equation,
-      (premises ?? []).filter(p => p.kind === 'transformation' && lawSets.has(p.contents[0]))
+    laws: c.laws.map(law => [law,
+      (law.premises ?? []).filter(p => p.kind === 'transformation' && lawSets.has(p.contents[0]))
         .map(({ contents: [id] }) => [id, lawSets.get(id)])]),
     instances: c.instances.map(({ type, description }) => [type, description]),
     example: c.example.code,
