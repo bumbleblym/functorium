@@ -1,5 +1,5 @@
 {-# LANGUAGE DataKinds #-}
-{-# OPTIONS_GHC -Werror=incomplete-patterns #-}
+{-# OPTIONS_GHC -O0 -Werror=incomplete-patterns #-}
 
 -- Test each judgment where it acts. Later reductions cannot rescue
 -- an incorrect factorisation, distribution or labelled step.

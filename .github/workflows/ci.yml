@@ -39,10 +39,11 @@ jobs:
           time nix build --no-update-lock-file -L
           # The snapshot reads the completed output through result. Both
           # byte comparisons use --no-link and leave that symlink intact.
-          (
-            time nix develop --no-update-lock-file .#frontend -c python3 test/snapshot.py
-            time nix develop --no-update-lock-file .#frontend -c python3 -B test/workers.py
-          ) &
+          time nix develop --no-update-lock-file .#frontend -c bash -ec '
+            python3 test/snapshot.py
+            python3 -B test/workers.py
+            python3 -B test/ubuntu_test.py
+          ' &
           frontend=$!
           if [[ "$RUNNER_ARCH" == ARM64 ]]; then
             # Check both library and Haddock in the warm ARM store.
@@ -113,8 +114,7 @@ jobs:
           if [[ "$ENGINE" != chrome ]]; then
             envdir="$RUNNER_TEMP/browsers"
             time_setup Environment python3.12 -m venv --without-pip "$envdir"
-            time_setup Wheels python3 -m pip --python "$envdir" install --only-binary=:all: --require-hashes -r test/requirements-linux.txt
-            time_setup Playwright "$envdir/bin/python" -m playwright install --with-deps --only-shell "$ENGINE"
+            python3 test/ubuntu.py "$ENGINE" "$envdir"
           fi
           wait "$archive"
           mkdir dist

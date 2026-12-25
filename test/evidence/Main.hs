@@ -2,6 +2,7 @@
 {-# LANGUAGE TemplateHaskell #-}
 {-# LANGUAGE TypeFamilies #-}
 {-# LANGUAGE TypeOperators #-}
+{-# OPTIONS_GHC -O0 #-}
 
 -- Declared witnesses name imported class methods. Only derived witnesses
 -- need local definitions for the splice to reify.

@@ -488,6 +488,14 @@ rose from 39 to 60 ms. Both readings contained 3,358 instances in
 `Reading:` lines separately for the package build, Haddock and the
 Haskell shell. The combined shell should reuse the Haskell build.
 
+To compare test compilation, keep the libraries warm and rebuild both
+test components. Time a second run with the test executables already
+built. On four local cores the two components compiled and ran in
+11.8 and 12.0 s with default optimisation and 8.6 and 8.5 s with
+`-O0` on both drivers, Reduction, Signatures, Check and the independent
+Atlas assertions. The finite models alone rose from about 0.23 to
+0.63 s when compiled with `-O0`, so Finite keeps normal optimisation.
+
 Check the library separately from the site. Nix compares all outputs,
 including installed interfaces, Haddock indexes and HTML. Use
 `--keep-failed` to compare retained outputs with `diff -qr` and use
@@ -570,11 +578,29 @@ python3.12 -m pip download --only-binary=:all: -d "$wheels" -r test/requirements
 python3.12 -m pip hash "$wheels"/*.whl
 ```
 
-Verify the installation with `--require-hashes`. Playwright still
-installs and validates its native dependencies and browser on each runner.
+Verify the installation with `--require-hashes`. The [Ubuntu
+installer](test/ubuntu.py) starts the wheel installation alongside
+the signed Ubuntu index refresh. It reads the pinned Playwright CLI’s
+`install-deps --dry-run` output and checks the count and package names.
+Review that format on Playwright upgrades. APT downloads the full plan,
+including upgrades and fonts, then installs it from the checked archives.
+Playwright must report no remaining dependencies before it installs and
+validates the browser. System package versions still depend on the Ubuntu
+image and repositories.
 
-The log gives separate archive, environment, wheel and Playwright times.
-The archive download overlaps installation. Measure setup from the start
+The first WebKit attempt at `2a5069a` spent 97 s fetching indexes and
+755 s fetching packages. The retry took 1 and 5 s. A connection that
+continues to transfer slowly can outlast a socket timeout. Limit each
+download phase to 45 s on the runner mirror. On timeout, refresh the
+signed indexes, recalculate the plan and try Ubuntu’s primary archive
+once with 90 s per transfer phase. Keep dpkg, browser checks and all
+other failures outside that retry. Run `python3 -B test/ubuntu_test.py`
+to exercise fallback, malformed plans and failure propagation without
+installing packages.
+
+The log separates the Pages archive, environment, wheel, index, package
+download, installation, dependency probe and Playwright times.
+The Pages archive download overlaps installation. Measure setup from the start
 of the job to the first Chrome harness request or Playwright case. Compare
 the same set of case names, including each coordinate viewport, and
 look for duplicate names. Compare the slowest job for elapsed time and

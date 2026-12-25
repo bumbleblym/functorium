@@ -1,4 +1,5 @@
 {-# LANGUAGE GADTs, OverloadedStrings #-}
+{-# OPTIONS_GHC -O0 #-}
 
 module Signatures (checkSignatures) where
 

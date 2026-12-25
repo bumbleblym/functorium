@@ -1,4 +1,5 @@
 {-# LANGUAGE OverloadedStrings #-}
+{-# OPTIONS_GHC -O0 #-}
 
 -- | An independent reading of the exported atlas. Start with GHC's
 -- method owners and types, and query the graph without using the

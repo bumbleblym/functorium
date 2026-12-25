@@ -779,8 +779,10 @@ registers their absolute store paths.
 The Cabal project keeps tests enabled for exports and uses two jobs, with up to
 two independent modules per component. Identifiers and Model use
 `-O0` to keep the cost of compiling the generated ID instances and
-generic Aeson codecs small. Reduction and variance inference retain
-the normal optimisation level. The combined shell passes the Haskell tool path to Cabal so npm and the frontend
+generic Aeson codecs small. Use the same option for the two test drivers
+and the large assertion modules. The reducer, variance inference and
+finite interpretation loops retain normal optimisation. The combined
+shell passes the Haskell tool path to Cabal so npm and the frontend
 tools do not invalidate its configuration cache.
 Include Haskell test sources by extension so new modules reach the
 packaged build without making it depend on browser fixtures.
@@ -795,7 +797,10 @@ and projection to keep URL writes within WebKit's history limit.
 parallel browsers before serialised deployment. Each browser job fetches
 the archive once and checks its revision before testing. Playwright
 installation overlaps the download. Workers on one runner share the
-installation while keeping separate browsers and profiles.
+installation while keeping separate browsers and profiles. The Ubuntu
+installer uses the pinned Playwright dependency plan and checks it again
+after package installation. Only index and archive transfers can switch
+mirrors. See [browser setup](TESTING.md#iterate-locally).
 
 ARM Linux runs alongside x64. On both architectures the Haskell
 shell runs before the combined shell, which reuses Cabal’s build. In
