@@ -2507,28 +2507,10 @@ def check_switches(page):
         page.mouse.move(x, y)
         page.mouse.up()
         assert button.get_attribute("aria-label") == name
-    # Sample a spring in flight and reverse it before it settles.
-    assert page.evaluate("""async () => {
-      const group = document.querySelector('#projectionPicker')
-      const geometry = () => JSON.stringify([group,...group.querySelectorAll('svg,span')].map(
-        node => node.getBoundingClientRect().toJSON()))
-      const initial = geometry()
-      const toggle = () => group.querySelector('[aria-pressed=false]').click()
-      const position = () => +group.style.getPropertyValue('--position')
-      const frame = () => new Promise(resolve=>requestAnimationFrame(resolve))
-      toggle()
-      for (let i=0; i<30 && position()<.2; i++) await frame()
-      const p = position()
-      if (p<=0 || p>=1 || geometry()!==initial) return false
-      toggle()
-      if (position()!==p) return false
-      for (let i=0;i<90 && position()!==0;i++) {
-        await frame()
-        if (geometry()!==initial) return false
-        if (![...group.querySelectorAll('svg')].every(s=>+getComputedStyle(s).opacity>0)) return false
-      }
-      return position()===0 && document.querySelector('#operations').dataset.sheet==='collapsed'
-    }""")
+    # Let the real pointer cancellation finish before changing media.
+    page.wait_for_function("""() => document.querySelector('#projectionPicker')
+        .style.getPropertyValue('--position') === '0'""", timeout=2000)
+    assert page.locator('#operations').get_attribute('data-sheet') == 'collapsed'
     set_motion(page, reduced=True)
     for width, height, short in [(320,568,True),(402,681,True),(402,874,True),(568,320,True),
                                  (1024,768,True),(1366,900,False),(1440,960,False),(1800,900,False)]:
@@ -2563,6 +2545,65 @@ def check_switches(page):
                 assert selected.get_attribute('aria-label') == name, (width,name,fraction)
         assert page.locator('#operations').get_attribute('data-sheet')=='collapsed' or width>1000
     print("Switch hit areas, responsive captions, cancellation and complementary wipes passed")
+
+
+def check_switch_spring(browser, url):
+    # A delayed first frame can cover the entire spring. Use an isolated
+    # page so the native pointer and slide checks keep the browser clock.
+    page = browser.new_page(viewport=dict(width=320, height=568), has_touch=True,
+                            reduced_motion="no-preference")
+    errors = []
+    page.on("pageerror", lambda error: errors.append(str(error)))
+    page.clock.install(time=1000000000)
+    page.clock.pause_at(1000000001)
+    try:
+        fresh_document(page, url + "?spring")
+        page.evaluate("document.fonts.ready")
+        page.clock.run_for(64)
+        group = page.locator("#projectionPicker")
+
+        def toggle():
+            group.evaluate("g => g.querySelector('[aria-pressed=false]').click()")
+
+        def sample():
+            return group.evaluate("""g => ({
+              position: Number.parseFloat(g.style.getPropertyValue('--position')),
+              geometry: [g,...g.querySelectorAll('svg,span')].map(n=>n.getBoundingClientRect().toJSON()),
+              opacity: [...g.querySelectorAll('svg')].map(s=>+getComputedStyle(s).opacity),
+              sheet: document.querySelector('#operations').dataset.sheet
+            })""")
+
+        initial = sample()
+        assert initial['position'] == 0 and len(initial['opacity']) == 2, initial
+
+        def position():
+            state = sample()
+            assert state['geometry'] == initial['geometry'], state
+            assert len(state['opacity']) == 2 and min(state['opacity']) > 0, state
+            return state['position']
+
+        toggle()
+        page.clock.run_for(16)
+        first = position()
+        page.clock.run_for(16)
+        mid = position()
+        assert 0 < first < mid < 1, (first, mid)
+        toggle()
+        assert position() == mid
+        for _ in range(90):
+            page.clock.run_for(16)
+            if position() == 0:
+                break
+        assert position() == 0 and sample()['sheet'] == 'collapsed'
+
+        # Also exercise the original slow-frame case in both directions.
+        for endpoint in (1, 0):
+            toggle()
+            page.clock.fast_forward(240)
+            assert position() == endpoint and sample()['sheet'] == 'collapsed'
+        assert not errors, errors
+    finally:
+        page.close()
 
 
 def check_slide(page):
@@ -3276,7 +3317,7 @@ GROUPS = {
     "settings": (check_adjustments, check_settings_camera, check_desktop_editor,
                  check_overrides, check_view_dependencies, check_setting_samples),
     "coordinates": (check_coordinates,),
-    "selectors": (check_switches, check_slide),
+    "selectors": (check_switches, check_switch_spring, check_slide),
     "sheets": (check_sheet, check_sheet_clearance, check_title, check_preview),
     "formula": (check_disclosures, check_providers, check_formula),
     "nested": (check_nested_wires, check_nested, check_nested_legibility, check_transparent_layers),
