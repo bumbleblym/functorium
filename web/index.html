@@ -17,8 +17,11 @@
   <a href="#operations" class="brand" aria-label="Functorium home"><img src="mark.svg" width="38" height="28" alt="">Functorium</a>
   <nav aria-label="View">
     <div class="sliceNav">
-      <button id="toOperations" data-icon="cube">Operations</button>
-      <label title="Choose an operation slice" data-icon="down"><select id="slice" aria-label="Operation slice"></select></label>
+      <button id="toOperations" data-icon="cube" title="Return to the cube">Operations</button>
+      <label title="Choose an operation slice" data-icon="down">
+        <span id="sliceName" aria-hidden="true"></span>
+        <select id="slice" aria-label="Operation slice"></select>
+      </label>
     </div>
     <button id="toGraph" data-icon="graph">Graph</button>
     <button id="toCompare" data-icon="compare">Compare</button>

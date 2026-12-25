@@ -93,7 +93,13 @@ Avoid copying the same list of expected names into every layer.
 ## Check the atlas
 
 Check every seed position against the compiled graph and keep the exact
-cube merge fixtures. Match the declared edges to GHC by class and method.
+cube merge fixtures. The [evidence check](test/evidence/Atlas.hs) reifies
+each class method, locates its normal form in the compiled graph and
+resolves its route from public anchors. Compare all declared and witnessed
+edges, including signatures, with the exported JSON. Match each direct
+parent and its applied constraint, including quantified parameters.
+Read the arrow arguments of GHC declarations separately to test inferred
+coordinates both before and after merging equivalent methods.
 Require a distinct node for every component and a provision or a slice
 for every node. Check superclass edges and exclude redundant derivations,
 including Functor’s product strength. Verify both the shape and component
@@ -105,12 +111,15 @@ index methods and the exchanges by identity. Reject keyed lists, NonEmpty,
 contravariant index and tabulate, and operations taking a mapping function.
 Keep the standalone downloads consistent with the atlas. Check every
 binary and unit label against its own provider set in Node and Chrome.
+Assert the component names for every binary and unit cell. The catalogue
+pin includes each operation’s key, name and signature in key order.
 
 Run `python3 -B test/render.py --group catalogue` for the selection journey.
 Trace Apply to pairing and exclude choice while changing cells and
 reloading. Follow the list disagreement from the cube through Closed to
 the graph, then search for an unsliced method and reload the route.
-Check both phone and desktop layouts.
+Check the visible name, hit area and arrow of the slice dropdown on
+phone and desktop layouts.
 
 ## Check declarations against GHC
 
@@ -460,6 +469,16 @@ rose from 39 to 60 ms. Both readings contained 3,358 instances in
 `Reading:` lines separately for the package build, Haddock and the
 Haskell shell. The combined shell should reuse the Haskell build.
 
+Check the library separately from the site. Nix compares all outputs,
+including installed interfaces, Haddock indexes and HTML. Use
+`--keep-failed` to compare retained outputs with `diff -qr` and use
+`ghc --show-iface` for paths and hashes of Template Haskell dependencies.
+
+```sh
+nix build --no-link .#functorium
+time nix build --rebuild --no-link -L .#functorium
+```
+
 Profile `node --cpu-prof --cpu-prof-dir=/tmp check.mjs` in the frontend
 shell with an existing snapshot. Keep all 101 samples per cubic, both
 layouts, every package mask and every label integration direction.
@@ -493,6 +512,11 @@ python -B test/render.py --group catalogue --group branches
 
 Repeat `--viewport` to add sizes to the Chrome harness. With no viewport
 arguments it runs every size. Pass browser flags after the executable.
+
+Use Python 3.11 or later. Run `python3 -B test/workers.py` to check
+failure propagation with one and three workers. The harness reports
+all failed batches, independent groups and viewport runs together.
+Ordered gestures within one failing group stop at the failing step.
 
 CI runs one job per engine with `--workers 3`. Chrome partitions the six
 viewports. Playwright distributes independent groups round-robin and keeps

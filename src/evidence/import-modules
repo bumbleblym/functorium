@@ -8,6 +8,8 @@ if [ -n "${FUNCTORIUM_PACKAGE_DB:-}" ]; then
     export GHC_PACKAGE_PATH="$FUNCTORIUM_PACKAGE_DB:"
 fi
 {
+    # GHC otherwise embeds its random .hspp filename into .hi and .hie.
+    printf '{-# LINE 1 "%s" #-}\n' "$1"
     sed '/^-- Import exposed modules here\./,$d' "$2"
     # Read the database once. A re-export is printed as "M from unit:N".
     ghc-pkg dump | awk '
@@ -33,5 +35,7 @@ fi
             }
         }
     ' src/evidence/packages -
+    first=$(awk '/^-- Import exposed modules here\./ {print NR+1; exit}' "$2")
+    printf '{-# LINE %s "%s" #-}\n' "$first" "$1"
     sed '1,/^-- Import exposed modules here\./d' "$2"
 } > "$3"

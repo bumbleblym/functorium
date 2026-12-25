@@ -2,6 +2,7 @@
 
 module Check (checkProvisions) where
 
+import Atlas (checkAtlas)
 import ConstructorWitnesses (checkConstructors)
 import Control.Monad (forM, forM_, unless, when)
 import Data.List (nub)
@@ -81,6 +82,8 @@ checkProvisions = do
           show rule ++ " failed for " ++ Text.unpack label ++ " (" ++ show cls ++ ") at "
           ++ Text.unpack (T.renderTerm t) ++ ": " ++ reason
         pure (cls,t,Nothing)
+  timedQ "atlas against GHC" $
+    checkAtlas [p | (p,(_,_,Nothing)) <- zip allProvisions checked]
   timedQ "unique provisions" (unique "provision" checked)
   let declared = [(t,(c,n)) | (c,t,Just n) <- checked]
       actual t = Set.fromList [m | (u,m) <- declared, u == t]
@@ -118,7 +121,7 @@ checkQualified entries = do
   Just name <- lookupValueName "zip'DifferentPositions"
   VarI _ ty _ <- reify name
   parent <- className C.Representable
-  t <- signature C.Representable parent ty
+  (t,_) <- signature C.Representable parent ty
   case t of
     T.Quant q bs [T.Equal (T.App (T.Con rep) [T.App (T.Var f) []]) (T.App (T.Con bool) [])] body
       | T.constructorName rep == Text.pack "Rep"
@@ -360,7 +363,7 @@ resolveIn graph (Provision cls expected (WitnessName label)) = do
                    | otherwise -> reject ("method belongs to " ++ show c)
     VarI _ t _ | nameModule name == Just here -> pure (t, Derived name)
     _ -> reject "expected a class method or a local definition"
-  actual <- signature cls owner ty
+  (actual,_) <- signature cls owner ty
   _ <- either (reject . show) pure (N.checkSeed actual)
   unless (T.kindOf [] actual == Right T.Type && T.kindOf [] expected == Right T.Type &&
           connected graph actual expected) $

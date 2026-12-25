@@ -23,9 +23,11 @@ const { concepts, relationships, comparisons } = data
 const classes = Object.keys(concepts).filter((id) => concepts[id].kind === 'class')
 const forms = Object.keys(concepts).filter((id) => concepts[id].kind === 'presentation')
 assert.deepEqual(Object.values(pairings).sort(), forms.sort())
-const declared = relationships.filter((r) => r.kind === 'superclass')
+const declared = data.atlas.superclasses
+assert(declared.every(r => r.kind === 'superclass'))
+assert(relationships.every(r => r.kind !== 'superclass'))
 const unique = new Set()
-for (const r of relationships) {
+for (const r of [...declared, ...relationships]) {
   let a, b
   switch (r.kind) {
     case 'superclass':

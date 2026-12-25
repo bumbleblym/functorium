@@ -13,7 +13,7 @@ import json
 from pathlib import Path
 import os
 
-from browser import run_batches, viewport, worker_option
+from browser import run_all, run_batches, viewport, worker_option
 
 from PIL import Image, ImageChops
 from playwright.sync_api import sync_playwright
@@ -2859,7 +2859,22 @@ def check_atlas(browser, url):
         pairing = "id-product.id-product"
         choice = "id-sum.id-product"
 
+        def check_picker(name):
+            assert page.locator("#sliceName").is_visible()
+            assert page.locator("#sliceName").text_content() == name
+            assert page.locator("#slice").evaluate("""select => {
+              const label = select.parentNode, text = label.querySelector('#sliceName')
+              const rect = el => el.getBoundingClientRect()
+              const box = rect(select), caption = rect(text), caret = rect(label.querySelector('svg'))
+              return text.textContent === select.selectedOptions[0].textContent &&
+                box.width >= 90 && box.height >= 36 && box.left <= caption.left &&
+                box.top <= caption.top && caption.bottom <= box.bottom &&
+                caption.right <= caret.left && caret.width > 0 && caret.right <= box.right &&
+                text.scrollWidth <= text.clientWidth + 1 && box.right <= innerWidth
+            }"""), (name, width)
+
         def check_apply(point):
+            check_picker("Cube")
             assert page.locator("#vertices .chosen").get_attribute("data-point") == point
             assert page.locator(f'#vertices .provided[data-point="{pairing}"]').count() == 1
             assert page.locator(f'#vertices .provided[data-point="{choice}"]').count() == 0
@@ -2878,6 +2893,8 @@ def check_atlas(browser, url):
         check_apply(pairing)
         for name in ("composition", "strengths", "distributive", "fixed", "base", "closed"):
             page.locator("#slice").select_option(name)
+            check_picker({"fixed": "Fixed functors", "distributive": "Distributive laws"}.get(name, name.title()))
+            assert "selected=Apply" in page.url and f"slice={name}" in page.url, page.url
             selected, fits, headings = page.locator("#tableView").evaluate("""el => [
               el.querySelectorAll('tbody tr[aria-selected=true]').length,
               el.scrollWidth <= el.clientWidth+1,
@@ -3182,10 +3199,11 @@ def run_group(browser, url, engine, group, sizes):
             case = check.__name__.removeprefix("check_")
             label = f"{engine}/{group}" + (f"/{case}" if case != group else "")
             if check is check_coordinates:
-                for w, h in sizes:
-                    size = f"{w}x{h}"
-                    with timed(f"{label}/{size}", f"{command} --viewport {size}"):
+                def coordinate(size):
+                    w, h = size
+                    with timed(f"{label}/{w}x{h}", f"{command} --viewport {w}x{h}"):
                         check(browser, url, w, h)
+                run_all(sizes, coordinate)
                 continue
             with timed(label, command):
                 if len(signature(check).parameters) == 2:
@@ -3208,8 +3226,7 @@ def run(engine, url, groups, sizes):
     browser = engine.launch(executable_path=os.getenv(engine.name.upper()))
     print(engine.name, browser.version, flush=True)
     try:
-        for group in groups:
-            run_group(browser, url, engine.name, group, sizes)
+        run_all(groups, lambda group: run_group(browser, url, engine.name, group, sizes))
     finally:
         browser.close()
     print(f"{engine.name} passed {len(groups)} groups in {monotonic()-start:.1f}s", flush=True)

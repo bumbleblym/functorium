@@ -76,8 +76,8 @@ export function tableView(slice, cls, selected) {
     const active = selected === id || operationsOf(cls)?.has(id)
     const cells = ['lax','oplax','strong'].map(column => {
       const ids = column === row.direction ? providers : column === 'strong' ? row.strong : []
-      const value = links(ids) || (column === row.direction && row.name === 'phantom'
-        ? '<code>Functor + Contravariant</code>' : '—')
+      const value = links(ids) || (column === row.direction && row.requires.length
+        ? row.requires.map(link).join(' + ') : '—')
       return `<td>${value}</td>`
     })
     return `<tr data-row="${esc(id)}" aria-selected="${!!active}">
@@ -92,7 +92,7 @@ export function tableView(slice, cls, selected) {
     <table><thead><tr><th>Operation</th><th>Lax</th><th>Oplax</th><th>Strong</th></tr></thead>
     <tbody>${body.join('')}</tbody></table>
     <p class="key">— No provision recorded here. ${slice.id === 'base'
-      ? 'Strong marks actions using both directions. Phantom requires both constraints on the same constructor.'
+      ? 'Strong marks actions using both directions. A + joins requirements on the same constructor.'
       : 'Strong requires inverse maps in both directions.'}</p>
     ${slice.rows.some(r => r.operation === selected) ? operationDetails(selected) : ''}</div>`
 }

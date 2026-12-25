@@ -66,7 +66,7 @@ Record changes to responsibilities and invariants in Architecture.
 
 ## View-specific rules
 
-**Operations** — Let position convey dimensions. Depth determines occlusion, even for a selected operation. Keep the compass and diagram in the same frame of reference and let axis endpoints align the view, as in [Blender’s navigation gizmo](https://docs.blender.org/manual/en/latest/editors/3dview/navigate/introduction.html).
+**Operations** — Show the current slice by name in the top bar. Keep the entire dropdown tappable and wrap long names on phones. Let position convey dimensions. Depth determines occlusion, even for a selected operation. Keep the compass and diagram in the same frame of reference and let axis endpoints align the view, as in [Blender’s navigation gizmo](https://docs.blender.org/manual/en/latest/editors/3dview/navigate/introduction.html).
 
 Keep a shared operation recognisable at every coordinate. Use a solid
 underline for binary provision and a dotted one for a unit alone. Label

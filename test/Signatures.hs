@@ -3,20 +3,16 @@
 module Signatures (checkSignatures) where
 
 import Control.Monad (forM_)
-import Data.Aeson (Value, withObject, (.:))
-import Data.Aeson.Types (Parser, parseEither)
-import Data.Text (Text)
 import qualified Data.Foldable as Foldable
 import qualified Data.List as List
 import qualified Data.Map.Strict as Map
 import qualified Data.Set as Set
 import qualified Functorium as C
-import qualified Functorium.Atlas as Atlas
 import Functorium.Constructors (known, origin, directionalWitnesses)
-import Functorium.ClassEntry (superclassEdges, Note (..), attachDescriptions)
+import Functorium.ClassEntry (Note (..), attachDescriptions)
 import qualified Functorium.Declarations as D
 import Functorium.Universe (universe)
-import Functorium.Evidence (indexSignatures, catalogueIndex, SignatureIndex (..), methodCoordinates)
+import Functorium.Evidence (indexSignatures)
 import qualified Functorium.Normal as N
 import qualified Functorium.Shapes as Shapes
 import Functorium.Term
@@ -200,9 +196,9 @@ checkDeclarations = do
   check "quantified superclass retains its application" $
     D.parents (D.declaration C.Bifunctor) == [parent] &&
     C.superclasses C.catalogue C.Bifunctor == [C.Functor] &&
-    C.Superclass C.Functor C.Bifunctor "forall a. Functor (p a)" `elem` C.relationships C.catalogue
-  check "the graph projects only declared superclasses" $
-    [edge | edge@C.Superclass{} <- C.relationships C.catalogue] == superclassEdges
+    C.Superclass C.Functor C.Bifunctor "forall a. Functor (p a)" `elem` C.atlasSuperclasses (C.atlas C.catalogue)
+  check "the graph projects every declared parent, including classes with none" $
+    and [C.superclasses C.catalogue (D.classId d) == [parentId | D.Super _ parentId _ <- D.parents d] | d <- ds]
   check "class arguments check their full kinds, arity and scope" $
     infer (test (cls (apply (v 'x')))) == Right Type &&
     infer (test (Class c [])) == Left (KClass,ClassArity c 1 0) &&
@@ -311,78 +307,6 @@ checkInstances = do
       [(Positive,i)] -> i `elem` rows C.Functor && headIs "IO" i && null (D.instanceContext i)
       _ -> False
 
--- Read the actual JSON projection. Its declared edges must account for
--- every GHC method, including restatements and overloaded method names.
-type Edge = (C.ClassId,Text,Text,Text,Text)
-type Coordinate = (Text,Text,Text,Text)
-
-readAtlas :: Value -> Parser ([Text],[Edge],[Coordinate])
-readAtlas = withObject "atlas" $ \o -> do
-  nodes <- o .: "operations" >>= mapM (withObject "node" (.: "id"))
-  edges <- o .: "provisions" >>= mapM (withObject "provision" $ \e ->
-    (,,,,) <$> e .: "class" <*> e .: "witness" <*> e .: "basis" <*> e .: "operation" <*> e .: "signature")
-  tables <- o .: "slices" >>= mapM (withObject "slice" $ \s -> do
-    label <- s .: "id"
-    if label `elem` ["fixed","distributive"]
-      then s .: "rows" >>= mapM (withObject "row" $ \r ->
-        (,,,) label <$> r .: "operation" <*> r .: "direction" <*> r .: "signature")
-      else pure [])
-  pure (nodes,edges,concat (tables :: [[Coordinate]]))
-
--- Inspect the displayed coordinate independently of candidate generation.
--- Orient it into t for fixed maps and out of t for exchanges.
-hasShape :: Text -> Text -> Term -> Bool
-hasShape slice direction (Quant Universal _ cs (App (Former Fun) [x,y])) =
-  case direction of
-    "lax" -> forward x y
-    "oplax" -> forward y x
-    _ -> False
-  where
-    forward (App (Var t) [App (Var g) [a]]) target | slice == "distributive" =
-      t /= g && element a && target == App (Var g) [App (Var t) [a]] &&
-      or [App (Var g) [] `elem` args | Class _ args <- cs]
-    forward source (App (Var t) [a]) | slice == "fixed" && element a =
-      case source of
-        Fix Least n body -> body == tensor Sum (unit Product) (tensor Product a (App (Var n) []))
-        App (Former Fun) [k,b] -> b == a && index k
-        _ -> constant source
-      where
-        constant (App (Con _) args) = null args || args == [App (Var t) []]
-        constant _ = False
-        index (App (Former Fun) [l,r]) = index l && index r
-        index k = constant k
-    forward _ _ = False
-    element (App (Var _) []) = True
-    element _ = False
-hasShape _ _ _ = False
-
-checkAtlas :: IO ()
-checkAtlas = do
-  (nodes,edges,rows) <- either fail pure (parseEither readAtlas (C.atlas C.catalogue))
-  let display = renderTerm . snd . splitUniversal
-      methods = [(c,D.methodLabel (D.MethodDecl m t),Atlas.key t,display t)
-                | (t,(c,m)) <- indexedMethods catalogueIndex]
-      sources = [(D.classId d,D.methodLabel m) | d <- D.declarations, m <- D.methods d]
-      labels = Map.fromListWith Set.union
-        [(i,Set.singleton (Atlas.key t)) | (t,i) <- Map.toList (seedComponents catalogueIndex)]
-  check "one distinct operation per seeded component" $
-    all ((== 1) . Set.size) labels && length nodes == Map.size labels &&
-    Set.fromList nodes == Set.unions (Map.elems labels) && length nodes == Set.size (Set.fromList nodes)
-  check "each method has its declared edge to the node of its component" $
-    List.sort sources == List.sort [(c,n) | (c,n,_,_) <- methods] &&
-    List.sort methods == List.sort [(c,n,k,sig) | (c,n,"declared",k,sig) <- edges] &&
-    all (\(_,_,k,_) -> k `elem` nodes) methods
-  check "a declared provision supersedes derivation by that class in that component" $
-    and [all (\(owner,_,target,_) -> owner /= c || target /= k) methods | (c,_,"derived",k,_) <- edges]
-  check "every inferred coordinate is a restatement in the shared graph" $
-    and [N.connected (signatureGraph catalogueIndex) t form && hasShape s d form
-        | ((t,_),(s,d,form)) <- methodCoordinates]
-  let inferred = [(s,Atlas.key t,d,display form) | ((t,_),(s,d,form)) <- methodCoordinates]
-      positions = Set.fromList . map (\(s,k,_,_) -> (s,k))
-  check "each inferred component has exactly one row with a valid coordinate" $
-    positions inferred == positions rows && length rows == Set.size (positions rows) &&
-    all (`elem` inferred) rows
-
 checkShapes :: IO ()
 checkShapes = do
   let unary c = Binder (name c) (Arrow Covariant Type Type)
@@ -427,7 +351,6 @@ checkSignatures = do
   timed "reified declarations" checkDeclarations
   timed "instances and annotations" checkInstances
   timed "constructor evidence" checkConstructors
-  timed "atlas components" checkAtlas
   timed "slice shapes" checkShapes
   timed "search grammar" checkGrammar
   timed "qualified signatures" checkConstraints

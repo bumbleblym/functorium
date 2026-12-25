@@ -39,7 +39,12 @@ jobs:
           time nix build --no-update-lock-file -L
           time nix build --no-update-lock-file --rebuild --no-link -L
           time nix develop --no-update-lock-file .#frontend -c python3 test/snapshot.py
+          time nix develop --no-update-lock-file .#frontend -c python3 -B test/workers.py
           wait "$shells"
+      # Reuse the ARM store while the x64 archive goes to the browsers.
+      - name: Rebuild the Haskell library and Haddock byte for byte
+        if: runner.os == 'Linux' && runner.arch == 'ARM64'
+        run: time nix build --no-update-lock-file --rebuild --no-link -L .#functorium
       - name: Compare the packaged launcher with the development build
         run: |
           nix develop --no-update-lock-file -c python3 test/serve.py

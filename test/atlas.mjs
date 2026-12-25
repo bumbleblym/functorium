@@ -9,7 +9,7 @@ import downloads from '../dist/operations.json' with { type: 'json' }
 import comparisons from '../dist/comparisons.json' with { type: 'json' }
 
 assert.equal(operations.size, atlas.operations.length)
-assert.deepEqual(atlas.superclasses, catalogue.relationships.filter(r => r.kind === 'superclass'))
+assert(!catalogue.relationships.some(r => r.kind === 'superclass'))
 assert.deepEqual(declarations, atlas.superclasses)
 for (const { subclass, superclass } of declarations) {
   assert.equal(entries[superclass].kind, 'class')
@@ -41,6 +41,29 @@ for (const [id, entry] of Object.entries(entries)) {
 const { pairs, interactions, roundTripCases } = atlas
 assert.deepEqual(comparisons, { pairs, interactions, roundTripCases })
 assert.equal(vertices.length, downloads.length)
+// Several cells share a component. Pin its public name independently
+// of the local spelling and the method which owns its route.
+const cubeNames = {
+  'id-product.id-product': ['zip','pure'],
+  'id-sum.id-product': ['choice','zero'],
+  'dual-product.id-product': ['divise','one'],
+  'dual-sum.id-product': ['decide','zero'],
+  'id-product.id-sum': ['sumApply','sumOne'],
+  'id-sum.id-sum': ['unzip','sumOne'],
+  'dual-product.id-sum': ['sumDivise','sumOne'],
+  'dual-sum.id-sum': ['sumDecide','sumOne'],
+  'id-product.dual-product': ['undivise','sumOne'],
+  'id-sum.dual-product': ['sumDivise','sumOne'],
+  'dual-product.dual-product': ['unzip','sumOne'],
+  'dual-sum.dual-product': ['unalt','sumOne'],
+  'id-product.dual-sum': ['sumUndivise','sumUnone'],
+  'id-sum.dual-sum': ['sumUndecide','sumUnzero'],
+  'dual-product.dual-sum': ['sumUnapply','sumUnone'],
+  'dual-sum.dual-sum': ['sumUnalt','sumUnzero'],
+}
+assert.deepEqual(Object.fromEntries(vertices.map(c => [
+  c.id, [operations.get(c.operation).name,operations.get(c.unit).name],
+])), cubeNames)
 const studies = new Map()
 for (const [i, cell] of vertices.entries()) {
   for (const [key, value] of Object.entries(downloads[i])) assert.deepEqual(cell[key], value)
@@ -139,6 +162,7 @@ for (const [id, slice] of slices) {
     assert.deepEqual(readRoute(writeRoute(route)),route)
     assert(operations.get(row.operation).slices.includes(id))
     assert(row.direction in prefix && row.signature)
+    assert.deepEqual(row.requires, row.name === 'phantom' ? ['Functor','Contravariant'] : [])
     assert.deepEqual(row.strong, inverse.has(row.operation) ? ['Representable'] : [])
   }
   assert.match(tableView(slice,'Apply',null), /<th>Lax<\/th><th>Oplax<\/th><th>Strong<\/th>/)

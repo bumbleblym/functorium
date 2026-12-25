@@ -25,9 +25,33 @@
         preConfigure = ''
           export FUNCTORIUM_PACKAGE_DB="$packageConfDir"
         '';
+        # GHC hashes both the paths and contents of libraries loaded
+        # by TH. Load static archives (no temporary Nix runpaths) and
+        # register them relative to Cabal's build root. Only change the
+        # private build database. Installed paths stay absolute.
+        configureFlags = [
+          "--ghc-option=-fexternal-interpreter"
+          "--with-ghc-pkg=${pkgs.writeShellScript "in-tree-ghc-pkg" ''
+            set -eu
+            if [[ "$*" == "recache --package-db=dist/package.conf.inplace" ]]; then
+              sed -i -E "/^library-dirs(-static)?:/,/^$/s|$PWD/dist/build/|dist/build/|g" \
+                dist/package.conf.inplace/*.conf
+            fi
+            exec ghc-pkg "$@"
+          ''}"
+        ];
         # The site and both test executables use the ordinary libraries.
         # Building a second set of .p_o files reruns both GHC splices.
         enableLibraryProfiling = false;
+        # Haddock 2.32 interns module names in completion order. Restrict
+        # its -j flag to one worker, leaving GHC and the tests parallel.
+        preHaddock = ''
+          buildCores="$NIX_BUILD_CORES"
+          NIX_BUILD_CORES=1
+        '';
+        postHaddock = ''
+          NIX_BUILD_CORES="$buildCores"
+        '';
         isLibrary = true;
         isExecutable = true;
         libraryHaskellDepends = with pkgs.haskellPackages;

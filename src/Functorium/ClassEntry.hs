@@ -22,7 +22,7 @@ renderSuper (Super bs cls args) = prefix <> Text.unwords (short cls : map argume
     argument t@(App _ []) = renderTerm t
     argument t = "(" <> renderTerm t <> ")"
 
-superclassEdges :: [C.Relationship]
+superclassEdges :: [C.Superclass]
 superclassEdges =
   [C.Superclass cls (classId d) (renderSuper s) | d <- declarations, s@(Super _ cls _) <- parents d]
 

@@ -156,6 +156,8 @@
       }
     }
     click('#toOperations')
+    check(visible('#sliceName') && $('#sliceName').textContent === 'Cube' &&
+      $('#slice').value === 'cube' && visible('.sliceNav label svg'), 'Named slice picker')
     const layoutCheck = () => {
       for (const id of ['.top', '#space', '.spaceToolbar', '#selectors', '#chartPicker', '#operations']) {
         const el = $(id),
@@ -1379,19 +1381,20 @@
     check(fresh.querySelector('#view-perspective').value === '0', 'Orthographic setting survives reload')
     check(!fresh.querySelector('#view-background'), 'Old snapshots ignore retired controls')
     fresh.querySelector('#viewRestore').click()
-    frame.remove()
   }
-  let report = 'OK'
-  try {
-    const requested = new URLSearchParams(location.search).getAll('viewport')
-    if (!requested.length) throw Error('No Chrome viewports requested')
-    for (const size of requested) {
+  const requested = new URLSearchParams(location.search).getAll('viewport')
+  const failures = requested.length ? [] : ['No Chrome viewports requested']
+  for (const size of requested) {
+    try {
       const [width, height] = size.split('x').map(Number)
       await exercise(width, height)
+    } catch (e) {
+      failures.push(size + ' ' + e.message + '\n' + e.stack)
+    } finally {
+      document.querySelector('iframe')?.remove()
     }
-  } catch (e) {
-    report = e.message + '\n' + e.stack
   }
+  const report = failures.join('\n') || 'OK'
   document.body.textContent = report
   await fetch('/__result', { method: 'POST', body: report })
 </script>

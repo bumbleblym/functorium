@@ -66,6 +66,19 @@ def worker_option(parser):
                         help="run independent batches in N browsers on this machine")
 
 
+def run_all(items, check, label=str):
+    """Visit every independent case, retaining tracebacks and reproduction labels."""
+    failures = []
+    for item in items:
+        try:
+            check(item)
+        except Exception as exc:
+            exc.add_note(label(item))
+            failures.append(exc)
+    if failures:
+        raise ExceptionGroup("Browser checks failed", failures)
+
+
 def run_batches(items, workers, check):
     """Partition once and propagate every worker failure to CI."""
     if workers < 1:
@@ -75,9 +88,8 @@ def run_batches(items, workers, check):
         return check(items)
     with ProcessPoolExecutor(max_workers=count) as pool:
         batches = [items[i::count] for i in range(count)]
-        futures = [pool.submit(check, batch) for batch in batches]
-        for future in futures:
-            future.result()
+        futures = {pool.submit(check, batch): batch for batch in batches}
+        run_all(futures, lambda future: future.result(), lambda future: str(futures[future]))
 
 
 def run_chrome(chrome, sizes):

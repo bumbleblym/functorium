@@ -7,13 +7,13 @@ import qualified Data.Map.Strict as Map
 import Functorium.Declarations (packageVersions)
 import Functorium.Model
 import qualified Functorium.Atlas as A
-import Functorium.ClassEntry (Note (..), classEntry, superclassEdges)
+import Functorium.ClassEntry (Note (..), classEntry)
 import qualified Functorium.Functors as Functors
 
 -- | The versioned collection consumed by the web application.
 catalogue :: Catalogue
 catalogue = Catalogue
-  { atlas = A.atlas
+  { atlas = A.atlas (concepts catalogue)
   , packages = Map.fromList packageVersions
   , concepts = Map.fromList $ Functors.entries ++
     [ ( classEntry Functor
@@ -878,7 +878,7 @@ catalogue = Catalogue
           }
       )
     ]
-  , relationships = superclassEdges ++
+  , relationships =
     [ Conceptual Extension (Class Apply) (Class Applicative)
         "Add pure to compatible application."
     , Conceptual Extension (Class Bind) (Class Monad)

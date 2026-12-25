@@ -115,7 +115,7 @@ test-suite catalogue-test
   other-modules: Timing, Checked, Duality, Finite, Kinds, Laws, Reduction, Signatures
   build-depends:
     functorium,
-    containers >=0.6 && <0.9, text
+    containers >=0.6 && <0.9
 
 test-suite evidence
   type: exitcode-stdio-1.0
@@ -123,9 +123,10 @@ test-suite evidence
   ghc-options: -Wall
   hs-source-dirs: test/evidence test/common
   main-is: Main.hs
-  other-modules: Timing, Check, ConstructorWitnesses, Derivation, Methods, Prism
+  other-modules: Timing, Check, Atlas, ConstructorWitnesses, Derivation, Methods, Prism
   build-depends:
     functorium,
+    aeson,
     base >=4.16 && <5,
     containers,
     text,

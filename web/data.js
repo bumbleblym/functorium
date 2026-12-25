@@ -50,9 +50,6 @@ for (const { subclass, superclass } of declarations) entries[subclass].parents.p
 
 for (const r of relationships) {
   switch (r.kind) {
-    case 'superclass':
-      // The atlas supplies the direct hierarchy for every view.
-      break
     case 'equivalence':
       pairings[r.classId] = r.presentationId
       structuralLinks.push({

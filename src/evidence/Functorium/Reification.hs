@@ -39,17 +39,16 @@ methodReadings = fmap concat $ forM D.declarations $ \d -> do
   forM (D.methods d) $ \(D.MethodDecl name _) -> do
     ClassOpI method full owner <- reify name
     unless (owner == D.classNameGHC d) (fail ("wrong owner for " ++ show name))
-    T.Quant q bs (T.Class _ args : cs) body <- qualifiedSignature cls owner full
-    let projected = T.Quant q bs cs body
+    (projected,args) <- signature cls owner full
     case T.inferKindWith (Just D.classKinds) [] projected of
       Right T.Type -> pure (projected,(cls,method),args)
       err -> fail (show name ++ " has an invalid projection " ++ show err)
 
 -- Compare under the declaring class and keep all residual requirements.
-signature :: C.ClassId -> Name -> Type -> Q T.Term
+signature :: C.ClassId -> Name -> Type -> Q (T.Term,[T.Term])
 signature cls owner ty = do
-  T.Quant q bs (T.Class _ _ : cs) t <- qualifiedSignature cls owner ty
-  pure (T.Quant q bs cs t)
+  T.Quant q bs (T.Class _ args : cs) t <- qualifiedSignature cls owner ty
+  pure (T.Quant q bs cs t,args)
 
 qualifiedSignature :: C.ClassId -> Name -> Type -> Q T.Term
 qualifiedSignature cls owner ty = do

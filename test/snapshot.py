@@ -1,5 +1,6 @@
 """Exercise the frontend shell with just the files a contributor downloads."""
 
+import json
 import os
 from pathlib import Path
 import shutil
@@ -28,6 +29,16 @@ def check(root):
 
     fresh = run("node", "test/exports.mjs")
     assert fresh.returncode == 0 and "stale" not in fresh.stderr, fresh.stderr
+    # A drift in either public node field must independently break the pin.
+    path = dist / "catalogue.json"
+    original = path.read_bytes()
+    for field in ("name", "signature"):
+        data = json.loads(original)
+        data["atlas"]["operations"][0][field] += " changed"
+        path.write_text(json.dumps(data))
+        changed = run("node", "test/exports.mjs", mode="0")
+        assert changed.returncode != 0 and "Catalogue content changed" in changed.stderr, field
+    path.write_bytes(original)
     # Model a newer checkout with a different authored-content pin.
     (root / "test/catalogue.sha256").write_text("0" * 64 + "\n")
     stale = run("npm", "test")

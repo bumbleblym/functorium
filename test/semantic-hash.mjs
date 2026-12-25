@@ -25,18 +25,14 @@ for (const c of Object.values(catalogue.concepts)) {
   c.instances = c.instances.filter(i => i.description).map(i => [headKey(i.type), i.description])
 }
 // The version-specific prerequisite paths are checked by test/model.mjs.
-catalogue.relationships = catalogue.relationships.flatMap(r => {
-  if (r.kind !== 'superclass') return [r]
+const { atlas } = catalogue
+atlas.superclasses = atlas.superclasses.flatMap(r => {
   if (['Unzip', 'Semialign', 'WitherableWithIndex'].includes(r.subclass)) return []
   return [[r.superclass, r.subclass]]
 })
-// The signature index and GHC determine the component universe, declared
-// edges, superclass projection and discovered rows. Check those by identity
-// and shape in Signatures.hs and atlas.mjs. Keep authored witnesses,
-// coordinates, charts, comparisons and disagreement evidence in the pin.
-const { atlas } = catalogue
-delete atlas.operations
-delete atlas.superclasses
+// Pin the public node names, keys and signatures in stable key order.
+// Check declared provisions and inferred rows independently against GHC.
+atlas.operations.sort((a,b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0)
 atlas.provisions = atlas.provisions.filter(e => e.basis === 'derived')
 for (const slice of atlas.slices)
   if (['fixed','distributive'].includes(slice.id)) delete slice.rows

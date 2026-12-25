@@ -8,7 +8,7 @@
 module Functorium.Model
   ( Catalogue (..), schemaVersion
   , ClassId (..), PresentationId (..), ConceptId (..), conceptName
-  , relatedClass, operationJSON
+  , relatedClass, Atlas (..), Superclass (..)
   , Package (..), Concept (..), Source (..), Documentation (..)
   , Law (..), Instance (..), Example (..), Relationship (..), Basis (..), Comparison (..)
   ) where
@@ -23,16 +23,12 @@ import Data.Maybe (listToMaybe)
 import Data.Text (Text)
 import Functorium.Evidence (providers)
 import Functorium.Identifiers
-import Functorium.Operations (Operation, operationFields, operationTerm)
+import Functorium.Operations (Operation, operationTerm)
 import GHC.Generics (Generic)
 
 -- | Primary graph destination for the binary operation.
 relatedClass :: Operation -> Maybe ClassId
 relatedClass = listToMaybe . providers . operationTerm
-
--- | Include the catalogue link, even when the operation has no class.
-operationJSON :: Operation -> Value
-operationJSON op = object (("relatedClass" .= relatedClass op) : operationFields op)
 
 data Concept
   = Typeclass { package :: Package, moduleName :: Text, documentation :: Documentation }
@@ -62,11 +58,13 @@ data Instance = Instance { instanceType :: Text, instanceDescription :: Text } d
 -- | A GHCi example with the imports it needs.
 data Example = Example { code :: Text, imports :: Text } deriving (Eq, Show, Generic)
 
--- | Only 'Superclass' imposes a GHC constraint. Equivalences always
--- connect a class to a presentation. Conceptual links accept either kind.
+-- | A direct GHC constraint lives only in the atlas.
+data Superclass = Superclass { superclass :: ClassId, subclass :: ClassId, constraint :: Text }
+  deriving (Eq, Show, Generic)
+
+-- | Authored links between concepts.
 data Relationship
-  = Superclass { superclass :: ClassId, subclass :: ClassId, constraint :: Text }
-  | Equivalence { classId :: ClassId, presentationId :: PresentationId, assumptions :: Text }
+  = Equivalence { classId :: ClassId, presentationId :: PresentationId, assumptions :: Text }
   | Conceptual { basis :: Basis, from :: ConceptId, to :: ConceptId, reason :: Text }
   deriving (Eq, Show, Generic)
 
@@ -76,13 +74,34 @@ data Basis = Extension | Analogy deriving (Eq, Show, Generic)
 data Comparison = Comparison { left :: ConceptId, right :: ConceptId, text :: Text }
   deriving (Eq, Show, Generic)
 
+-- | Keep the hierarchy typed for Haskell clients of the decoded catalogue.
+data Atlas = Atlas
+  { atlasSuperclasses :: [Superclass]
+  , atlasOperations :: [Value]
+  , atlasProvisions :: [Value]
+  , atlasSlices :: [Value]
+  , atlasPairs :: Value
+  , atlasInteractions :: Value
+  , atlasRoundTripCases :: Value
+  , atlasDisagreements :: Value
+  } deriving (Eq, Show, Generic)
+
+atlasOptions :: Options
+atlasOptions = defaultOptions { fieldLabelModifier = lowerFirst . drop (length ("atlas" :: String)) }
+  where
+    lowerFirst (x:xs) = toLower x : xs
+    lowerFirst [] = []
+
+instance ToJSON Atlas where toJSON = genericToJSON atlasOptions
+instance FromJSON Atlas where parseJSON = genericParseJSON atlasOptions
+
 -- | A complete version 1 catalogue. The maps are indexed by stable IDs.
 data Catalogue = Catalogue
   { packages :: Map Package Text
   , concepts :: Map ConceptId Concept
   , relationships :: [Relationship]
   , comparisons :: [Comparison]
-  , atlas :: Value
+  , atlas :: Atlas
   } deriving (Eq, Show)
 
 -- | The schema accepted and emitted by the Aeson instances.
@@ -111,6 +130,8 @@ tagged = defaultOptions
 
 instance ToJSON Basis where toJSON = genericToJSON tagged
 instance FromJSON Basis where parseJSON = genericParseJSON tagged
+instance ToJSON Superclass where toJSON = genericToJSON tagged { tagSingleConstructors = True }
+instance FromJSON Superclass where parseJSON = genericParseJSON tagged { tagSingleConstructors = True }
 instance ToJSON Relationship where toJSON = genericToJSON tagged
 instance FromJSON Relationship where parseJSON = genericParseJSON tagged
 
