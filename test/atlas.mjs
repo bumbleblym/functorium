@@ -150,7 +150,32 @@ for (const [c,d,n] of [['Representable','Representable','index'],['Contra.Repres
                        ['Lookup','Indexable','index'],['Monad','Applicative','pure'],['Key.Zip','Key.Zip','zip'],['Join','Bind','join']])
   assert(refs(c).some(m => m.kind === 'method' && m.class === d && m.name === n), c+'.'+n)
 // Older downloaded snapshots keep their original tree and display checks.
-const allLaws = Object.values(catalogue.concepts).flatMap(c => c.laws)
+const sets = new Map(catalogue.lawSets?.map(s => [s.id,s.conditions]))
+const oldSets = frontendOnly && catalogue.lawSets === undefined
+const groups = [...Object.values(catalogue.concepts).map(c => c.laws), ...sets.values()]
+const allLaws = groups.flat()
+if (!oldSets) {
+  assert.equal(sets.size,catalogue.lawSets.length)
+  assert.deepEqual([...sets.keys()].sort(),['ApplicativeTransformation','ApplyTransformation'])
+  for (const laws of groups) assert.equal(new Set(laws.map(l=>l.name)).size,laws.length)
+  for (const [key,owner,op] of [['ApplicativeTransformation','Applicative','<*>'],['ApplyTransformation','Apply','<.>']]) {
+    const ls = sets.get(key)
+    assert.deepEqual(ls.map(l => l.equation),[
+      'h (fmap f x) = fmap f (h x)', `h (u ${op} v) = h u ${op} h v`,
+      ...(owner === 'Apply' ? [] : ['h (pure x) = pure x']),
+    ])
+    for (const law of ls) for (const r of law.identifiers) {
+      assert.equal(r.kind,'method')
+      assert.equal(r.class,r.name === 'fmap' ? 'Functor' : owner)
+      method(r.class,r.name)
+    }
+  }
+  for (const cls of ['Traversable','Traversable1','Bitraversable']) {
+    const uses = catalogue.concepts[cls].laws.flatMap(l => l.premises.filter(p => p.kind === 'transformation'))
+    assert.deepEqual(uses.map(p=>p.contents),[[cls === 'Traversable1' ? 'ApplyTransformation' : 'ApplicativeTransformation',
+      {kind:'variable',contents:'h'}]])
+  }
+}
 const legacy = frontendOnly && allLaws.every(l => l.expressions === undefined)
 const lawOf = (cls, name) => catalogue.concepts[cls].laws.find(l => l.name === name)
 for (const [cls,local,owner,name] of [
@@ -199,6 +224,8 @@ for (const id of Object.keys(entries)) for (const ref of refs(id)) {
     if (ref.kind === 'builtin') {
       assert.match(ref.module, /^[A-Z]\w*(\.[A-Z]\w*)*$/)
       assert.equal(ref.constructor, /^[A-Z:(\[]/.test(ref.name))
+      if (!oldSets) assert.equal(ref.arity, !ref.constructor ? null :
+        ['[]','()'].includes(ref.name) ? 0 : ['(,)',':','These'].includes(ref.name) ? 2 : 1)
       continue
     }
     if (ref.kind === 'local') continue
@@ -218,7 +245,10 @@ for (const id of Object.keys(entries)) for (const ref of refs(id)) {
 // Check lexical scope independently and collect references in application
 // order (operator before arguments), including constructor patterns.
 function references(law) {
-  const refs = [], locals = new Set(), vars = new Set()
+  const refs = [], locals = new Set(), vars = new Set(), used = new Set()
+  const checkUsed = scope => {
+    for (const name of scope) assert(used.has(name),law.name+' unused '+name)
+  }
   const bind = (scope,n) => {
     assert.match(n,/^[a-z][\w']*$/)
     assert(!scope.has(n) && !locals.has(n), law.name)
@@ -232,27 +262,38 @@ function references(law) {
       case 'match':
         assert.equal(contents[0].kind,'builtin')
         assert(contents[0].constructor)
+        if (!oldSets) assert.equal(contents[1].length,contents[0].arity)
         refs.push(contents[0])
         return contents[1].forEach(p => pattern(p,scope))
       default: assert.fail('Unknown pattern ' + kind)
     }
   }
-  function term({kind,contents},scope = vars) {
+  function term({kind,contents},scope = vars,args = 0) {
     switch (kind) {
       case 'ref':
         assert(['method','builtin','presentation','local'].includes(contents.kind))
-        if (contents.kind === 'local') assert(locals.has(contents.name))
+        if (contents.kind === 'local') {
+          assert(locals.has(contents.name))
+          used.add(contents.name)
+        }
+        if (!oldSets && contents.constructor === true) assert(args <= contents.arity,law.name)
         refs.push(contents)
         return
-      case 'variable': return assert(scope.has(contents),law.name)
+      case 'variable':
+        assert(scope.has(contents),law.name)
+        used.add(contents)
+        return
       case 'apply':
         assert.equal(contents.length,2)
-        return contents.forEach(t => term(t,scope))
+        term(contents[0],scope,args+1)
+        return term(contents[1],scope)
       case 'lambda': {
         assert(contents[0].length)
         const inner = new Set(scope)
         contents[0].forEach(p => pattern(p,inner))
-        return term(contents[1],inner)
+        term(contents[1],inner)
+        for (const n of inner) if (!scope.has(n)) assert(used.delete(n),law.name+' unused '+n)
+        return
       }
       default: assert.fail('Unknown expression ' + kind)
     }
@@ -274,15 +315,19 @@ function references(law) {
         break
       case 'strict': term(contents); break
       case 'transformation':
-        assert.equal(contents[0].kind,'class')
-        refs.push(contents[0])
+        if (oldSets) {
+          assert.equal(contents[0].kind,'class')
+          refs.push(contents[0])
+        } else assert(sets.has(contents[0]))
         term(contents[1])
         break
       default: assert.fail('Unknown premise ' + kind)
     }
   }
-  assert(law.expressions.length)
+  assert(law.expressions.length >= 2)
   law.expressions.forEach(t => term(t))
+  checkUsed(vars)
+  checkUsed(locals)
   return refs
 }
 
@@ -294,7 +339,9 @@ if (!legacy) {
     const [dot,f] = partial?.kind === 'apply' ? partial.contents : []
     const inverse = law.premises.length === 0 && law.expressions.length === 2 &&
       f?.kind === 'ref' && g?.kind === 'ref' && dot.kind === 'ref' && dot.contents.kind === 'builtin' &&
-      dot.contents.name === '.' && rhs.kind === 'ref' && rhs.contents.kind === 'builtin' && rhs.contents.name === 'id'
+      dot.contents.name === '.' && dot.contents.module === identity.module &&
+      rhs.kind === 'ref' && rhs.contents.kind === 'builtin' && rhs.contents.name === 'id' &&
+      rhs.contents.module === identity.module
     assert.equal(law.kind === 'leftInverse',inverse,law.name)
   }
   const ref = contents => ({kind:'ref', contents})

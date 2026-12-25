@@ -535,7 +535,7 @@ checkCatalogue = do
           { laws = [if l == target then alt else l | l <- laws docs] } }) (Class Representable) (concepts catalogue)
         losesPair alt = atlasSlices (Atlas.atlas (replace alt)) /= atlasSlices (atlas catalogue)
         sameText = target { expressions = case expressions target of
-          lhs :| [_] -> lhs :| [Variable "id"]
+          Conclusion lhs _ [] -> Conclusion lhs (Variable "id") []
           _ -> error "expected equality" }
         conditional = target { premises = [ForAll ("x" :| ["y"]), Assuming "x" "y"] }
     check "an identically spelled variable cannot prove a strong pair" $
@@ -550,8 +550,13 @@ checkCatalogue = do
           _ -> False
     check "contradictory inverse metadata cannot be decoded" $
       and [corrupt "kind" JSON.Null, corrupt "equation" "id", corrupt "identifiers" (toJSON ([] :: [LawIdentifier])),
-           corrupt "premises" (toJSON (premises conditional)), corrupt "expressions" (toJSON (expressions sameText)),
+           corrupt "premises" (toJSON (premises conditional)), corrupt "expressions" (toJSON (foldr (:) [] (expressions sameText))),
+           corrupt "expressions" (toJSON [Variable "x" :: Expr LawIdentifier]),
            corrupt "expressions" (toJSON ([] :: [Expr LawIdentifier]))]
+  check "even a consistent singleton conclusion cannot be decoded" $
+    isLeft (eitherDecode
+      "{\"name\":\"bad\",\"premises\":[{\"kind\":\"forAll\",\"contents\":[\"x\"]}],\"expressions\":[{\"kind\":\"variable\",\"contents\":\"x\"}],\"equation\":\"x\",\"identifiers\":[]}"
+      :: Either String Law)
   check "a rendered formula cannot replace the tree" $
     isLeft (eitherDecode "{\"name\":\"bad\",\"kind\":\"leftInverse\",\"equation\":\"id\",\"identifiers\":[]}"
       :: Either String Law)

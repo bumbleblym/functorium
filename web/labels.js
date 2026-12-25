@@ -33,7 +33,7 @@ export function fitAnchor(value, point, extent, size) {
 // sorting rays or selecting a winning gap as the camera turns.
 const directions = Array.from({ length: 24 }, (_, i) => {
   const angle = (i * Math.PI) / 12
-  return [Math.cos(angle), Math.sin(angle)]
+  return { u: Math.cos(angle), v: Math.sin(angle) }
 })
 
 export function incidentOffset(p, neighbours, width, height, gap) {
@@ -44,7 +44,7 @@ export function incidentOffset(p, neighbours, width, height, gap) {
     const dy = q.py - p.py
     const length = Math.sqrt(dx * dx + dy * dy + 36)
     longest = Math.max(longest, length)
-    return { dx: dx / length, dy: dy / length, length }
+    return { dx: dx / length, dy: dy / length, length, influence: 0, support: 0 }
   })
   const rx = half + gap
   // Wide names need extra vertical clearance only on the side into
@@ -68,11 +68,17 @@ export function incidentOffset(p, neighbours, width, height, gap) {
   above = height / 2 + gap + half * above
   below = height / 2 + gap + half * below
   let x = 0, y = 0, total = 0
-  for (const [u, v] of directions) {
+  for (const { u, v } of directions) {
     const ry = v < 0 ? above : below
     let weight = 1
     for (const { dx, dy, influence, support } of rays) {
       const cosine = dx * u + dy * v
+      // Outside the smooth shoulders the contribution is constant.
+      if (cosine <= -0.65 || !influence) continue
+      if (cosine >= 0.98) {
+        weight *= 1 - influence
+        continue
+      }
       // Signed clearance along the edge normal, including the
       // support of the horizontal text rectangle on that normal.
       const room = Math.abs(dx * ry * v - dy * rx * u) - support

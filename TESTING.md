@@ -129,8 +129,12 @@ Check both orders of the builtin and inherited `id` in Arrow. Compare
 the method and function uses of `first` and `left`. Require GHC origins
 for quoted functions and constructors. Check local definitions against
 their actual methods. Reject malformed names, unbound variables, scope
-leaks, duplicate binders, recursive definitions, functions used as pattern
-constructors and unknown references. Traverse each tree independently in
+leaks, unused or duplicate binders, recursive or unused definitions,
+incorrect constructor arities, functions used as pattern constructors,
+unknown references, duplicate identities and singleton conclusions.
+Check that the transformation premises resolve to complete law sets,
+including Apply for Traversable1. Test both nestings of an associative
+operator and unrelated quotes with identical spelling. Traverse each tree independently in
 Node, including premises, patterns and nested pairs. Check the ordered
 references and inverse tag. [Printer tests](test/Printer.hs) cover
 application, both sections, variable capture, mixed and non-associative
@@ -158,8 +162,9 @@ Run `python3 -B test/render.py --group catalogue` for the selection journey.
 Trace Apply to pairing and exclude choice while changing cells and
 reloading. Follow the list disagreement from the cube through Closed to
 the graph, then search for an unsliced method and reload the route.
-Check the visible name, hit area and arrow of the slice dropdown on
-phone and desktop layouts.
+Check the native chart name, icon hit areas and table heading on
+phone and desktop layouts. Exercise focus, the projection buttons,
+the pill at intermediate widths and reduced motion in both directions.
 
 ## Check declarations against GHC
 

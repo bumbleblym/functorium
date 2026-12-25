@@ -22,6 +22,7 @@ import Data.Map.Strict (Map)
 import qualified Data.Map.Strict as Map
 import Data.Maybe (listToMaybe)
 import Data.Text (Text)
+import qualified Data.Text as Text
 import Functorium.Evidence (providers)
 import Functorium.Identifiers
 import Functorium.Law
@@ -105,6 +106,7 @@ instance FromJSON Atlas where parseJSON = genericParseJSON atlasOptions
 -- | A complete version 1 catalogue. The maps are indexed by stable IDs.
 data Catalogue = Catalogue
   { packages :: Map Package Text
+  , lawSets :: [LawSet]
   , concepts :: Map ConceptId Concept
   , relationships :: [Relationship]
   , comparisons :: [Comparison]
@@ -177,13 +179,13 @@ instance FromJSON Concept where
 instance ToJSON Catalogue where
   toJSON c = object
     [ "schemaVersion" .= schemaVersion, "packages" .= packages c
-    , "concepts" .= concepts c, "relationships" .= relationships c
+    , "lawSets" .= lawSets c, "concepts" .= concepts c, "relationships" .= relationships c
     , "comparisons" .= comparisons c, "atlas" .= atlas c
     ]
   -- Encode maps in declaration order to keep sidebar links in the same order.
   toEncoding c = pairs
     (  "schemaVersion" .= schemaVersion <> "packages" .= packages c
-    <> "concepts" .= concepts c <> "relationships" .= relationships c
+    <> "lawSets" .= lawSets c <> "concepts" .= concepts c <> "relationships" .= relationships c
     <> "comparisons" .= comparisons c <> "atlas" .= atlas c
     )
 
@@ -196,4 +198,7 @@ instance FromJSON Catalogue where
         matches (Form _, Presentation {}) = True
         matches _ = False
     unless (all matches (Map.toList entries)) (fail "Concept ID and kind disagree")
-    Catalogue <$> o .: "packages" <*> pure entries <*> o .: "relationships" <*> o .: "comparisons" <*> o .: "atlas"
+    let checked = either (fail . Text.unpack) pure
+    sets <- o .: "lawSets" >>= checked . validateLawSets
+    mapM_ (checked . uniqueLaws . laws . documentation) entries
+    Catalogue <$> o .: "packages" <*> pure sets <*> pure entries <*> o .: "relationships" <*> o .: "comparisons" <*> o .: "atlas"

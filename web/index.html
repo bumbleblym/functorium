@@ -30,14 +30,18 @@
 <main id="operations" hidden>
   <section id="space" aria-label="Binary operations">
     <div class="spaceToolbar">
-      <div id="projectionPicker" class="segment binary" role="group" aria-label="Projection">
-        <button data-projection="cube" data-icon="cube" aria-label="Single cube" title="Single cube"><span>Single</span></button>
-        <button data-projection="nested" data-icon="nested" aria-label="Nested cubes" title="Nested cubes"><span>Nested</span></button>
+      <div class="chartDock">
+        <div class="chartPill">
+          <label class="slicePicker" data-icon="layers">
+            <span data-icon="down"></span>
+            <select id="slice" aria-label="Atlas chart"></select>
+          </label>
+          <div id="projectionPicker" class="segment binary" role="group" aria-label="Projection">
+            <button data-projection="cube" data-icon="cube" aria-label="Single cube" title="Single cube"></button>
+            <button data-projection="nested" data-icon="nested" aria-label="Nested cubes" title="Nested cubes"></button>
+          </div>
+        </div>
       </div>
-      <label class="slicePicker" title="Choose an operation slice" data-icon="down">
-        <span id="sliceName" aria-hidden="true"></span>
-        <select id="slice" aria-label="Operation slice"></select>
-      </label>
       <div class="cameraTools">
         <button id="cameraReset" data-icon="reset" title="Reset camera (0)" aria-label="Reset camera" class="outline"><span>Reset</span></button>
         <button id="viewToggle" data-icon="filter" title="View settings" aria-label="View settings" aria-controls="viewPanel" aria-expanded="false"></button>
@@ -94,7 +98,7 @@
 </main>
 <main id="tableView" hidden>
   <div class="atlasPage">
-    <h1></h1>
+    <div class="chartHeading"><h1 id="sliceName"></h1></div>
     <div id="sliceContent"></div>
   </div>
 </main>

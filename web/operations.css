@@ -42,7 +42,7 @@
   content:"";position:absolute;inset:var(--pad);z-index:-1;
   background:color-mix(in srgb,var(--accent) calc(var(--thumb) * (1 - var(--thumb)) * 48%),var(--raised));
   clip-path:inset(0 calc(var(--target) * (1 - var(--thumb)) - var(--stretch))
-    0 calc(var(--target) * var(--thumb) - var(--stretch)) round 4px)
+    0 calc(var(--target) * var(--thumb) - var(--stretch)) round var(--thumb-radius,4px))
 }
 .binary::after {z-index:-2;translate:0 1px;background:#0002}
 #operations .binary.inspected {--caption:var(--accent)}
@@ -69,29 +69,36 @@
 }
 /* Reserve both icon ends and enough room for Contravariant with padding. */
 @container(width < calc(60px + 7.5em)) {.binary .suffix {display:none}}
-.spaceToolbar .binary {flex:none}
-.spaceToolbar .slicePicker {font-size:var(--font-sm);flex:none;margin-left:auto}
-#projectionPicker {width:134px;height:var(--tool-height)}
-#operations .spaceToolbar .binary button {height:36px}
+/* Equal icon targets share one track with the native chart picker. */
+#operations #projectionPicker {
+  --target:36px;--pad:3px;--thumb-radius:24px;flex:0 0 78px;
+  height:100%;padding-block:var(--vertical-pad,2px);
+  border:0;border-radius:0;background:none
+}
+#projectionPicker[hidden] {display:none}
+#operations #projectionPicker::before,#operations #projectionPicker::after {
+  inset-block:var(--vertical-pad,2px)
+}
+#operations #projectionPicker button {height:36px;border-radius:24px}
+#projectionPicker .ic {width:18px;height:18px}
+.slicePicker:has(+ :not([hidden]))::after {
+  content:"";position:absolute;right:0;width:1px;height:20px;background:var(--border)
+}
 @container(max-width:575px) {
   #cameraReset span {display:none}
   #operations #cameraReset {font-size:var(--font-lg);padding:0;width:36px;height:36px}
 }
 @container(max-width:356px) {
   .spaceToolbar {gap:3px}
-  #projectionPicker {width:114px}
-  #operations .spaceToolbar .binary {--target:27px;font-size:var(--font-xs)}
+  .spaceToolbar .chartDock {width:118px}
+  .compact:not(.stacked) .chartDock {height:40px;--vertical-pad:1px}
+  .spaceToolbar .slicePicker {flex-basis:44px}
+  #operations #projectionPicker {--target:34px;--pad:2px;flex-basis:72px}
   #operations #cameraReset,#operations #viewToggle {width:34px}
 }
 /* Shallow stages share the drawing with the toolbar. Leave the
    centre clear for the upper vertices of the inner cube. */
 .compact:not(.stacked) .spaceToolbar {gap:4px}
-.compact:not(.stacked) .slicePicker {
-  align-self:flex-start;min-height:36px;min-width:78px;padding-inline:8px
-}
-@container(max-width:289px) {
-  .spaceToolbar .slicePicker,.compact:not(.stacked) .slicePicker {min-width:72px;padding-inline:6px;gap:4px}
-}
 @container(max-width:271px) {
   .cameraTools {flex-direction:column}
 }
@@ -590,12 +597,12 @@ dl.providers {display:grid;grid-template-columns:max-content minmax(0,1fr);align
   .choice button[aria-pressed=false]:last-child {margin-right:-2px}
 }
 /* The canvas and the inspector share the application theme. */
-#space :is(#drawing,#gizmo,.cameraTools,.spaceToolbar .segment,.slicePicker) {
+#space :is(#drawing,#gizmo,.cameraTools,.chartPill) {
   --text:#f0f0f0;--mid:#c5c5c5;--muted:#a1a1a1;--bg:#111112;
   --accent:var(--ink);--tint:color-mix(in srgb,var(--accent) 13%,transparent);
   --panel:#19191a;--surface:#222223;--border:#363637;--hover:#2c2c2d;
 }
-#space.bright :is(#drawing,#gizmo,.cameraTools,.spaceToolbar .segment,.slicePicker) {
+#space.bright :is(#drawing,#gizmo,.cameraTools,.chartPill) {
   --text:#1c1c1c;--mid:#434343;--muted:#686868;--bg:#fff;
   --panel:#fafafa;--surface:#f1f1f1;--border:#d9d9d9;--hover:#e8e8e8;
 }

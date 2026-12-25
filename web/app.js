@@ -112,8 +112,10 @@ const sections = [
   { key: 'def', title: 'Minimal definition', presentation: 'Presentation',
     mixed: 'Definition and presentation', icon: 'code', render: defText },
   { key: 'rel', title: 'Relationships', icon: 'graph', render: relations },
-  { key: 'laws', title: 'Laws', icon: 'laws', render: d => d.laws.map(([name, equation]) =>
-    `<div class="law"><h4>${esc(name)}</h4><pre>${highlight(equation)}</pre></div>`).join('') },
+  { key: 'laws', title: 'Laws', icon: 'laws', render: d => d.laws.map(([name, equation, sets]) =>
+    `<div class="law"><h4>${esc(name)}</h4><pre>${highlight(equation)}</pre>` +
+    sets.map(([id,conditions]) => `<details><summary>${esc(id)}</summary>` +
+      conditions.map(l => `<pre>${highlight(l.equation)}</pre>`).join('') + '</details>').join('') + '</div>').join('') },
   { key: 'instances', title: 'Instances', presentation: 'Concrete types',
     mixed: 'Instances and concrete types', icon: 'cube', render: d => instanceList(d.instances) },
   { key: 'example', title: 'Example', icon: 'terminal', render: d => codeBlock(d.example, 'example', d.imp) },
@@ -634,17 +636,30 @@ function guide(){
 modal.onclick=e=>{if(e.target.closest('[data-close]'))modal.close();else if(e.target===modal){let r=modal.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)modal.close()}};
 const operationsView = setupOperations(update, openModal)
 // Keep a single native control and its keyboard focus across atlas layouts.
-function showSlice(id){
+const dock=$('.chartDock'), pill=$('.chartPill')
+function showSlice(id, before){
  const picker = $('#slice')
- const label = picker.parentNode
- const host = $(id==='cube' ? '.spaceToolbar' : '#tableView h1')
- if(label.parentNode!==host){
+ const projections = !!slices.get(id).charts
+ const host = $(projections ? '.spaceToolbar' : '.chartHeading')
+ if(dock.parentNode!==host){
    const focused = document.activeElement===picker
-   host.insertBefore(label,host.querySelector('.cameraTools'))
+   host.prepend(dock)
    if(focused) picker.focus({preventScroll:true})
  }
+ $('#projectionPicker').hidden=!projections
  picker.value=id
- $('#sliceName').textContent=picker.selectedOptions[0].textContent
+ const name=picker.selectedOptions[0].textContent
+ picker.parentNode.title='Atlas chart · '+name
+ $('#sliceName').textContent=name
+ for (const animation of pill.getAnimations()) animation.cancel()
+ const duration=operationsView.pickerDuration()
+ if(!before?.width || !duration) return
+ const after=dock.getBoundingClientRect()
+ const dx=before.x-after.x, dy=before.y-after.y
+ const timing={duration,easing:'cubic-bezier(.2,.7,.25,1)'}
+ pill.animate([{transform:`translate(${dx}px,${dy}px)`,width:before.width+'px'},
+               {transform:'none',width:after.width+'px'}],timing)
+ if(!projections) $('#sliceName').animate([{opacity:0},{opacity:1}],timing)
 }
 function render(old){
  const g=state.mode==='graph', ops=state.mode==='operations', table=state.mode==='table'
@@ -652,10 +667,13 @@ function render(old){
  if(ops && old?.mode==='operations') return operationsView.show(state,true)
  if(!ops&&old?.mode==='operations')operationsView.leave()
  if(!g&&drawer){drawer=false;setDrawer()}
+ const movePicker=(ops && old?.mode==='table') || (table && old?.mode==='operations')
+ const before=movePicker && pill.getBoundingClientRect()
+ if(table && old?.mode!=='table') $('#tableView').scrollTop=0
  $('#operations').hidden=!ops
  $('#tableView').hidden=!table
  if(ops || (table && (old?.mode!=='table'||old.slice!==state.slice)))
-   showSlice(ops?'cube':state.slice)
+   showSlice(ops?'cube':state.slice,before)
  $('#explore').hidden=!g
  $('#compare').hidden=state.mode!=='compare'
  $('#toOperations').setAttribute('aria-current',ops||table)

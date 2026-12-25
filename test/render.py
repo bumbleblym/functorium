@@ -689,7 +689,7 @@ def check_orbit_feedback(browser, url):
     def ink():
         return page.evaluate("""()=>{
           const css=s=>getComputedStyle(document.querySelector(s))
-          return [+css('#projectionPicker').opacity,+css('.cameraTools').opacity,
+          return [+css('.chartPill').opacity,+css('.cameraTools').opacity,
                   css('#gizmo button').color,css('circle.selected').fill]
         }""")
     resting=ink()
@@ -1719,8 +1719,8 @@ def check_settings_camera(browser,url):
             drawing.press('Home')
             pose = camera()[0]
             if target == '.spaceToolbar':
-                left = page.locator('#projectionPicker').bounding_box()
-                right = page.locator('.slicePicker').bounding_box()
+                left = page.locator('.chartDock').bounding_box()
+                right = page.locator('.cameraTools').bounding_box()
                 x = (left['x'] + left['width'] + right['x']) / 2
                 y = centre(target)[1]
                 assert left['x'] + left['width'] < x < right['x']
@@ -2469,24 +2469,26 @@ def check_switches(page):
     # Probe the actual clip paths at the join. At every sample each point
     # belongs to exactly one caption, even with two unequal word lengths.
     assert page.evaluate("""() => {
-      const g = document.querySelector('#projectionPicker')
-      const labels = [...g.querySelectorAll('button > span')]
-      const box = g.getBoundingClientRect(), x = box.x + box.width/2, y = box.y + box.height/2
-      const old = g.style.getPropertyValue('--position')
-      for (const l of labels) l.style.pointerEvents='auto'
-      try {
-        for (const p of [.4,.5,.6]) {
-          g.style.setProperty('--position',p)
-          for (const d of [-13,-2,2,13]) {
-            const hit = document.elementsFromPoint(x+d,y).filter(el=>labels.includes(el))
-            if (hit.length!==1 || (p===.5 && hit[0]!==labels[Number(d<0)])) return false
+      return [...document.querySelectorAll('#selectors .current .binary,#selectors .tensors .binary')].every(g=>{
+        const labels = [...g.querySelectorAll('button > span')]
+        const box = g.getBoundingClientRect(), x = box.x + box.width/2, y = box.y + box.height/2
+        const old = g.style.getPropertyValue('--position')
+        const edge = Math.min(...labels.map(l=>l.getBoundingClientRect().width/2))-1
+        for (const l of labels) l.style.pointerEvents='auto'
+        try {
+          for (const p of [.4,.5,.6]) {
+            g.style.setProperty('--position',p)
+            for (const d of [-edge,-2,2,edge]) {
+              const hit = document.elementsFromPoint(x+d,y).filter(el=>labels.includes(el))
+              if (hit.length!==1 || (p===.5 && hit[0]!==labels[Number(d<0)])) return false
+            }
           }
+          return true
+        } finally {
+          g.style.setProperty('--position',old)
+          for (const l of labels) l.style.removeProperty('pointer-events')
         }
-        return true
-      } finally {
-        g.style.setProperty('--position',old)
-        for (const l of labels) l.style.removeProperty('pointer-events')
-      }
+      })
     }""")
     for selector in ["#projectionPicker", ".tensors [data-dim='0']", ".current [data-dim='1']"]:
         group = page.locator(selector)
@@ -2523,7 +2525,7 @@ def check_switches(page):
       for (let i=0;i<90 && position()!==0;i++) {
         await frame()
         if (geometry()!==initial) return false
-        if (![...group.querySelectorAll('span')].some(s=>+getComputedStyle(s).opacity>0)) return false
+        if (![...group.querySelectorAll('svg')].every(s=>+getComputedStyle(s).opacity>0)) return false
       }
       return position()===0 && document.querySelector('#operations').dataset.sheet==='collapsed'
     }""")
@@ -2555,7 +2557,7 @@ def check_switches(page):
             group = page.locator(selector).first
             selected = group.locator("button[aria-pressed=true]")
             name = selected.get_attribute('aria-label')
-            label = selected.locator(':scope > span').bounding_box()
+            label = selected.locator('svg' if selector=='#projectionPicker' else ':scope > span').bounding_box()
             for fraction in [.03, .5, .97]:
                 page.mouse.click(label["x"]+label["width"]*fraction,label["y"]+label["height"]/2)
                 assert selected.get_attribute('aria-label') == name, (width,name,fraction)
@@ -2858,6 +2860,15 @@ def check_coordinates(browser, url, width, height):
                       const caption = b.querySelector('span')
                       const active = b.getAttribute('aria-pressed')==='true'
                       if (!b.title || b.title !== b.getAttribute('aria-label') || !b.querySelector('svg')) return 'icon '+b.outerHTML
+                      if (b.hasAttribute('data-projection')) {
+                        const target = box(b), icon = box(b.querySelector('svg'))
+                        if (caption || b.textContent.trim() || target.width<34 || target.height<36 ||
+                            Math.abs(icon.x+icon.width/2-target.x-target.width/2)>1 ||
+                            [target.left+1,target.right-1,icon.x+icon.width/2].some(
+                              x=>document.elementFromPoint(x,target.y+target.height/2)?.closest('button')!==b))
+                          return 'projection hit '+b.title
+                        continue
+                      }
                       if (+getComputedStyle(caption).opacity !== Number(active)) return 'caption '+b.title
                       const hit = (x,y) => document.elementFromPoint(x,y)?.closest('button')
                       const label = box(caption), target = box(b), cy = target.y+target.height/2
@@ -2900,19 +2911,30 @@ def check_atlas(browser, url):
 
         def check_picker(name):
             assert page.locator(".top #slice").count() == 0
-            host = ".spaceToolbar" if name == "Cube" else "#tableView h1"
-            assert page.locator(host + " #slice").is_visible()
-            assert page.locator("#sliceName").is_visible()
+            cube = name == "Cube"
+            host = ".spaceToolbar" if cube else ".chartHeading"
+            assert page.locator(host + " .chartPill #slice").is_visible()
+            assert page.locator("#sliceName").is_visible() != cube
             assert page.locator("#sliceName").text_content() == name
+            assert page.get_by_role('combobox',name='Atlas chart').count() == 1
+            assert page.get_by_role('group',name='Projection',exact=True).count() == int(cube)
             assert page.locator("#slice").evaluate("""select => {
-              const label = select.parentNode, text = label.querySelector('#sliceName')
+              const label = select.parentNode, pill = label.parentNode
               const rect = el => el.getBoundingClientRect()
-              const box = rect(select), caption = rect(text), caret = rect(label.querySelector('svg'))
-              return text.textContent === select.selectedOptions[0].textContent &&
-                box.width >= 90 && box.height >= 36 && box.left <= caption.left &&
-                box.top <= caption.top && caption.bottom <= box.bottom &&
-                caption.right <= caret.left && caret.width > 0 && caret.right <= box.right &&
-                text.scrollWidth <= text.clientWidth + 1 && box.right <= innerWidth
+              const box = rect(select), [icon,caret] = [...label.querySelectorAll('svg')].map(rect)
+              const group = document.querySelector('#projectionPicker')
+              const frame = rect(pill), tools = rect(pill.closest('.spaceToolbar,.chartHeading'))
+              return label.title === 'Atlas chart · '+select.selectedOptions[0].textContent &&
+                pill.getAnimations().length===0 && pill.textContent.trim()===select.textContent.trim() &&
+                box.width >= 44 && box.height >= 36 && box.left <= icon.left &&
+                box.top <= icon.top && icon.bottom <= box.bottom && icon.width>0 &&
+                icon.right <= caret.left && caret.width > 0 && caret.right <= box.right &&
+                Math.abs(frame.left-tools.left)<1 && Math.abs(frame.left-box.left)<=1 &&
+                (group.hidden ? !rect(group).width && frame.right-box.right<=1 :
+                  rect(group).left===box.right && rect(group).right<=frame.right &&
+                  group.querySelectorAll('button[aria-pressed=true]').length===1) &&
+                [box.left+3,box.right-3].every(x=>document.elementFromPoint(x,box.top+18)===select) &&
+                frame.right <= innerWidth
             }"""), (name, width)
 
         def check_apply(point):
@@ -2934,6 +2956,7 @@ def check_atlas(browser, url):
         page.locator('#selectors [data-axis="0"][data-value="Product"]').click()
         check_apply(pairing)
         # The same native picker must work both ways without losing class focus.
+        page.get_by_role("button", name="Nested cubes", exact=True).click()
         page.locator('#slice').focus()
         page.locator('#slice').select_option('composition')
         check_picker("Composition")
@@ -2941,6 +2964,32 @@ def check_atlas(browser, url):
         page.locator('#slice').select_option('cube')
         check_apply(pairing)
         assert page.locator('#slice').evaluate('el=>el===document.activeElement')
+        assert page.locator('[data-projection=nested]').get_attribute('aria-pressed') == 'true'
+        page.get_by_role("button", name="Single cube", exact=True).click()
+        page.locator('#slice').focus()
+        set_motion(page, reduced=False)
+        # Scrub the real animations, independent of frame rate on a busy runner.
+        assert page.evaluate("""async () => {
+          const select=document.querySelector('#slice'), pill=select.closest('.chartPill')
+          for (const value of ['composition','cube']) {
+            const before=pill.getBoundingClientRect()
+            select.value=value
+            select.dispatchEvent(new Event('change'))
+            const [animation]=pill.getAnimations()
+            if (!animation) return false
+            animation.pause()
+            animation.currentTime=animation.effect.getTiming().duration/2
+            const mid=pill.getBoundingClientRect()
+            animation.finish()
+            const end=pill.getBoundingClientRect()
+            if (!(Math.min(before.width,end.width)<mid.width && mid.width<Math.max(before.width,end.width)) ||
+                (end.width>before.width)!==(value==='cube') || document.activeElement!==select) return false
+            await new Promise(resolve=>requestAnimationFrame(resolve))
+          }
+          return true
+        }""")
+        set_motion(page, reduced=True)
+        check_apply(pairing)
         for name in ("composition", "strengths", "distributive", "fixed", "base", "closed"):
             page.locator("#slice").select_option(name)
             check_picker({"fixed": "Fixed functors", "distributive": "Distributive laws"}.get(name, name.title()))
@@ -2969,6 +3018,17 @@ def check_atlas(browser, url):
         page.reload()
         page.locator("#details .operationFocus").wait_for()
         assert page.locator('#nodes .provider[data-slot="MonadFix"]').count() == 1
+        for cls,key,count in [('Traversable1','ApplyTransformation',2),
+                              ('Traversable','ApplicativeTransformation',3)]:
+            page.goto(url + '#page=functor&selected=' + cls)
+            laws = page.locator('#details [data-section=laws]')
+            if not laws.evaluate("el=>el.open"):
+                laws.locator(':scope > summary').click()
+            definition = laws.locator('.law details')
+            assert definition.locator('summary').text_content() == key
+            definition.locator('summary').click()
+            assert definition.locator('pre:visible').count() == count
+            assert laws.evaluate('el=>el.scrollWidth<=el.clientWidth+1')
         page.close()
 
 

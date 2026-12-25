@@ -1,19 +1,20 @@
+{-# OPTIONS_GHC -O0 #-}
 {-# LANGUAGE OverloadedStrings #-}
 module Printer (checkPrinter) where
 
 import Control.Monad (forM_)
 import Data.Either (isLeft)
 import Data.List.NonEmpty (NonEmpty (..))
-import Functorium.Model
+import Functorium
 import Laws (check)
 
 checkPrinter :: IO ()
 checkPrinter = do
-  let quoted = either (error . show) Ref . builtin
-      dot = quoted "."
+  let quoted = Ref . builtin
+      dot = quoted QDot
       apply = Ref (MethodRef Applicative "<*>")
-      mapping = quoted "<$>"
-      unit = quoted "()"
+      mapping = quoted QMap
+      unit = quoted QUnit
       lam v = Lambda (v :| [])
       pretty = renderExpr operator
       -- Equal precedences with conflicting or absent associativity.
@@ -27,19 +28,20 @@ checkPrinter = do
     , (dot :@ "f", "(f .)")
     , (lam "x" (dot :@ "x" :@ "f"), "(. f)")
     , (lam "x" (dot :@ "x" :@ ("g" :@ "x")), "\\x -> x . g x")
-    , (dot :@ "f" :@ (dot :@ "g" :@ "h"), "f . g . h")
+    , (dot :@ "f" :@ (dot :@ "g" :@ "h"), "f . (g . h)")
     , (dot :@ (dot :@ "f" :@ "g") :@ "h", "(f . g) . h")
     , (dot :@ (dot :@ "f" :@ "g"), "((f . g) .)")
     , (dot :@ "f" :@ "g" :@ "x", "(f . g) x")
     , ("f" :@ ("g" :@ "x") :@ "y", "f (g x) y")
     , (apply :@ (mapping :@ "f" :@ "a") :@ "b", "f <$> a <*> b")
+    , (apply :@ (apply :@ "f" :@ "g") :@ "x", "(f <*> g) <*> x")
     , (apply :@ "f" :@ (apply :@ "g" :@ "x"), "f <*> (g <*> x)")
     , (mapping :@ (dot :@ "f" :@ "g") :@ "x", "f . g <$> x")
     , (dot :@ "f" :@ (mapping :@ "g" :@ "x"), "f . (g <$> x)")
-    , (lam (Lazy (Match (either (error . show) id (builtin "(,)")) [Wildcard,"d"]))
-         (quoted "(,)" :@ "d" :@ unit), "\\ ~(_, d) -> (d, ())")
+    , (lam (Lazy (Match (builtin QPair) [Wildcard,"d"]))
+         (quoted QPair :@ "d" :@ unit), "\\ ~(_, d) -> (d, ())")
     , ("h" :@ lam "x" "x", "h (\\x -> x)")
-    , (quoted ":" :@ "x" :@ quoted "[]", "x : []")
+    , (quoted QCons :@ "x" :@ quoted QNil, "x : []")
     ] $ \(term,expected) -> check ("print " ++ show expected) (pretty term == expected)
   check "mixed associativity on both sides and non-associative operators" $
     map (renderExpr custom)
@@ -47,7 +49,7 @@ checkPrinter = do
        eq :@ (eq :@ "x" :@ "y") :@ (eq :@ "y" :@ "z")] ==
       ["(x ## y) <*> z","x ## (y <*> z)","(x == y) == (y == z)"]
   let vars = ForAll ("x" :| ["y"])
-      law ps x = Law "Scope" ps (x :| ["y", "x"])
+      law ps x = Law "Scope" ps (Conclusion x "y" ["x"])
       local = Ref (Local "f")
       valid = law [vars,Define "f" (lam "a" "a"),Assuming "x" "y"] (local :@ "x")
   check "definition and premise scope across an equality chain" $
@@ -62,4 +64,28 @@ checkPrinter = do
     , law [vars,Define "bad name" "x"] "y", law [vars,Define "f" "x",Define "f" "y"] "x"
     , law [vars] (lam (Match (MethodRef Functor "fmap") ["a"]) "a")
     , law [vars,Define "f" (lam "a" "a")] "a"
+    , law [vars,ForAll ("z" :| [])] "x", law [vars,Define "f" "x"] "x"
+    , law [vars] (lam "a" "x"), law [vars] (lam (Match (builtin QPair) ["a","b"]) "a")
+    , law [vars] (lam (Match (builtin QJust) []) "x")
+    , law [vars] (lam (Match (builtin QPair) ["a"]) "a")
+    , law [vars] (lam (Match (builtin QJust) ["a",Wildcard]) "a")
+    , law [vars] (quoted QJust :@ "x" :@ "y"), law [vars] (unit :@ "x")
     ] $ \invalid -> check ("reject " ++ show invalid) (isLeft (validateLaw invalid))
+  forM_ [minBound .. maxBound] $ \q -> do
+    let use = law [vars] (quoted q)
+    check ("registered quotation " ++ show q) (validateLaw use == Right use)
+  check "duplicate law names are scoped to a declaration" $
+    isLeft (uniqueLaws [valid,valid]) && uniqueLaws [valid] == Right [valid]
+  let impostor n k = Builtin n (Global "Different.Module" k)
+      chain d i = Law "Inverse" []
+        (Conclusion (Ref d :@ Ref (MethodRef Representable "index") :@ Ref (MethodRef Representable "tabulate")) (Ref i) [])
+  check "same spelling from another module has no special meaning" $
+    operator (impostor "." Nothing) == Nothing &&
+    pretty (Ref (impostor "(,)" (Just 2)) :@ "a" :@ "b") == "(,) a b" &&
+    inversePair (chain (impostor "." Nothing) (builtin QId)) == Nothing &&
+    inversePair (chain (builtin QDot) (impostor "id" Nothing)) == Nothing &&
+    isLeft (validateLaw (chain (builtin QDot) (impostor "id" Nothing)))
+  let sets = lawSets catalogue
+  check "all transformation sets are present exactly once" $
+    validateLawSets sets == Right sets && isLeft (validateLawSets (sets ++ sets)) &&
+    isLeft (validateLawSets (drop 1 sets))

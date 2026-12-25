@@ -70,7 +70,9 @@
                   set -- "$@" "$arg"
                 done ;;
             esac
-            exec ghc "$@"
+            # As in cabal.project, tune the compiler heap independently
+            # of Haddock and the programs being built.
+            exec ghc "$@" +RTS -A8m -O128m -F4 -RTS
           ''}"
           "--with-ghc-pkg=${pkgs.writeShellScript "in-tree-ghc-pkg" ''
             set -eu

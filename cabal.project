@@ -5,4 +5,6 @@ jobs: 2
 package functorium
   tests: True
   -- Within each component, compile independent modules in parallel.
-  ghc-options: -j2
+  -- Keep the compiler's short-lived allocations out of full collections.
+  -- These settings do not change the runtime of the tests or exporter.
+  ghc-options: -j2 +RTS -A8m -O128m -F4 -RTS

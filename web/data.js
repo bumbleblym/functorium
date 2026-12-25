@@ -3,6 +3,7 @@ import catalogue from './catalogue.json' with { type: 'json' }
 
 if (catalogue.schemaVersion !== 1) throw new Error('Unsupported catalogue version')
 const { concepts, packages, relationships, comparisons } = catalogue
+const lawSets = new Map(catalogue.lawSets?.map(set => [set.id, set.conditions]))
 export const sourceRoots = Object.fromEntries(
   Object.entries(packages).map(([pkg, version]) => [pkg, pkg + '-' + version]),
 )
@@ -41,7 +42,9 @@ for (const [id, c] of Object.entries(concepts)) {
     description: c.description,
     def: c.definition,
     alt: c.alternative,
-    laws: c.laws.map(({ name, equation }) => [name, equation]),
+    laws: c.laws.map(({ name, equation, premises }) => [name, equation,
+      (premises ?? []).filter(p => p.kind === 'transformation' && lawSets.has(p.contents[0]))
+        .map(({ contents: [id] }) => [id, lawSets.get(id)])]),
     instances: c.instances.map(({ type, description }) => [type, description]),
     example: c.example.code,
     imp: c.example.imports,

@@ -156,7 +156,7 @@
       }
     }
     click('#toOperations')
-    check(visible('#sliceName') && $('#sliceName').textContent === 'Cube' &&
+    check($('#slice').selectedOptions[0].textContent === 'Cube' && $('#slice').ariaLabel === 'Atlas chart' &&
       $('#slice').value === 'cube' && visible('.spaceToolbar .slicePicker svg') && !$('.top #slice') &&
       $('#toOperations').textContent.trim() === 'Atlas', 'Named slice picker')
     const layoutCheck = () => {
@@ -865,8 +865,10 @@
         const active = button.getAttribute('aria-pressed') === 'true'
         check(button.title === button.getAttribute('aria-label') &&
           box(button.querySelector('svg')).width > 0 &&
-          (+style(button.querySelector('span')).opacity === Number(active)),
-          'Icon and active caption for ' + button.title)
+          (button.hasAttribute('data-projection')
+            ? !button.textContent.trim() && box(button).width >= 34
+            : +style(button.querySelector('span')).opacity === Number(active)),
+          'Named control and icon for ' + button.title)
       }
       const tip = $('.dial.peek')
       const r = box(tip.querySelector('span'))
@@ -889,7 +891,8 @@
           all('.spaceToolbar .segment button').every(
             (b) => b.getAttribute('aria-label') && box(b).height >= 34,
           ) &&
-          all('#projectionPicker svg').every((s) => box(s).width > 0),
+          $('.chartPill').firstElementChild === $('.slicePicker') &&
+          all('.chartPill #projectionPicker svg').length === 2 && all('#projectionPicker svg').every((s) => box(s).width > 0),
         'One flat chart picker and an accessible projection toggle',
       )
       check(

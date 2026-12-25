@@ -71,8 +71,18 @@ export function orbit(pose, x, y) {
   const yaw = reach < 1e-9 ? Math.atan2(front[0], right[0]) : Math.atan2(-right[2], front[2])
   return orbitPose(yaw + x, clamp(elevation + y, -Math.PI / 2, Math.PI / 2))
 }
-export function rotate(q, vec) {
-  return multiply(multiply(q, [0, ...vec]), [q[0], -q[1], -q[2], -q[3]]).slice(1)
+// q (0,v) q* without temporary quaternion arrays or an unused scalar.
+// Keep the zero products so axis-aligned inputs retain their signed zeros.
+export function rotate([w, x, y, z], [i, j, k]) {
+  const a = w * 0 - x * i - y * j - z * k
+  const b = w * i + x * 0 + y * k - z * j
+  const c = w * j - x * k + y * 0 + z * i
+  const d = w * k + x * j - y * i + z * 0
+  return [
+    -a * x + b * w - c * z + d * y,
+    -a * y + b * z + c * w - d * x,
+    -a * z - b * y + c * x + d * w,
+  ]
 }
 export function align(i, sign) {
   return i === 0
@@ -315,7 +325,7 @@ export function setupCamera(drawing, frames, reduced, prefs, charts, compassChan
 
   // Keep a single reversible envelope for a whole drag or wheel burst.
   // It never touches the drawing or the settings panel.
-  const tools = [$('projectionPicker'), space.querySelector('.cameraTools')]
+  const tools = [space.querySelector('.chartPill'), space.querySelector('.cameraTools')]
   let manipulating = false, progress = 0, lastFrame, wheelEnd, keyHeld
   function feedback(now) {
     const dt = Math.max(0, now - lastFrame) * prefs.speed
@@ -438,7 +448,7 @@ export function setupCamera(drawing, frames, reduced, prefs, charts, compassChan
   }
   // The unoccupied toolbar gap and both margins share the drawing's
   // orbit surface. Native controls keep their own gestures and scrolling.
-  const control = (e) => e.target.closest('.slicePicker,#projectionPicker,#cameraReset,#viewToggle')
+  const control = (e) => e.target.closest('.chartDock,#cameraReset,#viewToggle')
   space.onpointerdown = (e) => {
     if (!control(e)) down(e)
   }

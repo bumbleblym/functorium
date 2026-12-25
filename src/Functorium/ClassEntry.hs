@@ -1,7 +1,7 @@
 {-# OPTIONS_GHC -O0 #-}
 {-# LANGUAGE OverloadedStrings #-}
 
-module Functorium.ClassEntry (classEntry, resolveLaws, resolveLaw, resolveIdentifier
+module Functorium.ClassEntry (classEntry, resolveStatements, resolveLaws, resolveLaw, resolveIdentifier
   , Statement, Reference (..), method, fnId, fn, lam, (.:.), (=:=), superclassEdges, Note (..), attachDescriptions) where
 
 import Data.Char (isAlpha)
@@ -11,6 +11,7 @@ import qualified Data.Map.Strict as Map
 import Data.Text (Text)
 import qualified Data.Text as Text
 import Functorium.Declarations
+import Functorium.Law (Quotation (..))
 import qualified Functorium.Model as C
 import Functorium.Term
 
@@ -75,8 +76,7 @@ attachDescriptions d notes = do
 
 -- | The same expression language is used on both sides of name resolution.
 data Reference = Method Text | Qualified C.ClassId Text | LocalName Text
-               | ClassName C.ClassId
-               | Presented Text | Function Text
+               | Presented Text | Function Quotation
 
 type Statement = C.LawF Reference
 type Expression = C.Expr Reference
@@ -84,19 +84,19 @@ type Expression = C.Expr Reference
 method :: Text -> Expression
 method = C.Ref . Method
 
-fn :: Text -> Expression
+fn :: Quotation -> Expression
 fn = C.Ref . Function
 
 infix 1 =:=
-(=:=) :: Expression -> Expression -> NonEmpty Expression
-x =:= y = x :| [y]
+(=:=) :: Expression -> Expression -> C.Conclusion Expression
+x =:= y = C.Conclusion x y []
 
 fnId :: Expression
-fnId = fn "id"
+fnId = fn QId
 
 infixr 8 .:.
 (.:.) :: Expression -> Expression -> Expression
-f .:. g = fn "." C.:@ f C.:@ g
+f .:. g = fn QDot C.:@ f C.:@ g
 
 lam :: C.Pattern Reference -> Expression -> Expression
 lam x = C.Lambda (x :| [])
@@ -126,15 +126,18 @@ resolveLaw cls presented statement = traverse reference statement >>= C.validate
     reference (Method n) = scoped n
     reference (Qualified c n) = resolveIdentifier c [] n
     reference (LocalName n) = Right (C.Local n)
-    reference (ClassName c) = Right (C.ClassRef c (classLabel c))
     reference (Presented n)
       | n `elem` presented = Right (C.PresentationRef cls n)
       | otherwise = Left ("Unknown presentation operation " <> n)
-    reference (Function n) = C.builtin n
+    reference (Function n) = Right (C.builtin n)
+
+resolveStatements :: C.ClassId -> [Text] -> [Statement] -> Either Text [C.Law]
+resolveStatements cls presented xs =
+  traverse (resolveLaw cls presented) xs >>= C.uniqueLaws
 
 resolveLaws :: C.ClassId -> [Text] -> C.DocumentationFor Statement -> C.Documentation
 resolveLaws cls presented doc =
-  doc { C.laws = either (error . Text.unpack) id (traverse (resolveLaw cls presented) (C.laws doc)) }
+  doc { C.laws = either (error . Text.unpack) id (resolveStatements cls presented (C.laws doc)) }
 
 -- Examples select introductory methods and can include default bodies.
 -- The class header and every edge come from the same ordered context.

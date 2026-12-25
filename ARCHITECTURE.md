@@ -88,8 +88,9 @@ Declare laws in [Catalogue](src/Functorium/Catalogue.hs) and
 [Functors](src/Functorium/Functors.hs). The
 [core syntax](src/core/Functorium/Law/Syntax.hs) is independent of
 GHC, Aeson and the type reducer. A `LawF ref` has a name, a list of
-premises and a nonempty list of expressions. Adjacent expressions in
-the list are equal. Give independent equalities their own names.
+premises and a `Conclusion` with two mandatory expressions and any
+number of additional expressions. Adjacent expressions are equal.
+Reject duplicate law names within each class, presentation or law set.
 
 For instance, Arrow’s identity law is
 `Law "Identity" [] (method "arr" :@ fnId =:= method "id")`.
@@ -99,7 +100,14 @@ checking its body, so `both`, `route` and `none` carry their actual
 definitions. `Assuming`, `Strict` and `Transformation` record
 conditions. Premises scope from left to right. A lambda binds only
 its body, including through lazy constructor patterns. Reject unbound
-variables, duplicate binders and out-of-scope local references.
+variables, duplicate binders, unused variables and definitions, and
+out-of-scope local references. Use wildcards for unused pattern fields.
+
+A transformation premise gives a law set ID and the transformation
+expression. The catalogue declares each set once. Substitute the
+expression for the quantified `h` in each condition. Both sets require
+naturality. `ApplicativeTransformation` preserves `pure` and `<*>`.
+Traversable1 uses `ApplyTransformation`, which preserves `<.>`.
 
 [ClassEntry](src/Functorium/ClassEntry.hs) resolves each `Reference`
 to a `LawIdentifier`. Shared laws resolve in each presentation’s scope.
@@ -112,20 +120,22 @@ to a `LawIdentifier`. Shared laws resolve in each presentation’s scope.
 - `Presented` names an operation of this presentation. Its class comes
   from the equivalence link, including when its source is a paper.
 - `Function` selects a [GHC quotation](src/evidence/Functorium/LawNames.hs).
-  Each builtin records the defining module and whether the name is a
-  constructor. In `arr id = id` the argument denotes function identity
+  Key each quote by its defining module and occurrence, and each
+  method by its class and occurrence. Reject duplicate identities.
+  GHC supplies constructor arity. Matches require the exact field
+  count. Expressions allow partial application. In `arr id = id` the argument denotes function identity
   and the result denotes Category.id. In `first (arr f) = arr (first f)`
   only the first occurrence denotes a method at the abstract arrow.
-- `LocalName` refers to a preceding definition. `ClassName` identifies
-  the class preserved by a transformation.
+- `LocalName` refers to a preceding definition.
 
 The core printer uses GHC’s declared fixities and default fixity for
 symbolic names. It renders saturated operator applications infix and
 partial applications as left sections. A lambda that supplies only the
 left operand can render as a right section if its variable is absent
 from the right operand. Equal precedences require compatible associativity
-on the appropriate side. Constructor applications and patterns include
-the tuple constructor.
+on the appropriate side. Show both groupings of repeated operators
+explicitly. Match tuples, function composition and function identity
+by their quoted references, including when checking for inverse laws.
 
 The [codec](src/Functorium/Law.hs) exports `premises` and `expressions`.
 Each node has a `kind` and its children or value in `contents`. Derive
@@ -548,7 +558,9 @@ nothing about reversing a reduction.
 ## Operations and identity
 
 Atlas keeps the existing URLs. The native slice picker moves between
-the cube toolbar and the table heading. A change within the cube leaves
+the cube toolbar and the table heading. Its dock reserves the final
+geometry while the pill moves and changes width. Hide the projection
+segment when the slice has no coordinate charts. A change within the cube leaves
 navigation, the slice picker and the page title alone.
 An empty hash or `#operations` opens the default operation.
 [space.js](web/space.js) keys each vertex by domain then codomain,

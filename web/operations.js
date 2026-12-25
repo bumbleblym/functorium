@@ -1049,7 +1049,7 @@ export function setupOperations(update, openModal) {
         <dt>View settings</dt><dd>Adjust legibility and motion. Increase fade to make an element fainter. Nested cubes adds controls for the inner cube and its connections.</dd>
         <dt>Nested cubes</dt><dd>Tap the codomain tensor to switch layers. Hold either option to see both. Select a connecting edge to compare them.</dd>
         <dt>Single cube</dt><dd>Switch the codomain tensor to turn the cube inside out.</dd>
-        <dt>Atlas</dt><dd>Open the Cube dropdown to choose a slice. On a table, open its heading to change slices.</dd>
+        <dt>Atlas</dt><dd>Use the layers icon at the top left to choose a chart. On the Cube, the adjacent buttons switch between single and nested cubes.</dd>
         <dt>Coordinate system</dt><dd>The wheel switches between Operational and Categorical. Drag vertically, tap a name, scroll or use ↑ and ↓. The operation stays selected.</dd>
         <dt>Rotate</dt><dd>Drag the cube or compass. Select a compass tip to face it.</dd>
         <dt>Zoom</dt><dd>Scroll or pinch over either view.</dd>
@@ -1123,6 +1123,7 @@ export function setupOperations(update, openModal) {
   }
   return {
     show,
+    pickerDuration: () => reduced.matches ? 0 : 160 / prefs.speed,
     notation,
     leave: () => {
       cancelPreview()

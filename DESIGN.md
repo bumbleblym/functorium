@@ -67,8 +67,10 @@ Record changes to responsibilities and invariants in Architecture.
 ## View-specific rules
 
 **Atlas** — Name each view in the navigation bar, including on phones.
-Keep the current slice dropdown with the diagram or table it controls.
-Make the whole caption tappable and let long names wrap. The foreground
+Keep the native chart picker at the top left of its diagram or table.
+Use icons with accessible names. Extend the pill for projection choices
+only on charts that have them. Keep the picker focused when it moves.
+Show the chart name beside the picker on tables and let long names wrap. The foreground
 name on the coordinate wheel follows the drag. Let position convey dimensions. Depth determines occlusion, even for a selected operation. Keep the compass and diagram in the same frame of reference and let axis endpoints align the view, as in [Blender’s navigation gizmo](https://docs.blender.org/manual/en/latest/editors/3dview/navigate/introduction.html).
 
 Keep a shared operation recognisable at every coordinate. Use a solid

@@ -4,7 +4,8 @@
 -- | Catalogue specialisation and JSON bridge for the dependency-free syntax.
 module Functorium.Law
   ( module Functorium.Law.Syntax, Law, LawIdentifier, Global (..)
-  , equation, identifiers, validateLaw, builtin, operator
+  , Quotation (..), equation, identifiers, validateLaw, uniqueLaws, builtin, operator
+  , renderExpr, inversePair, LawSet (..), validateLawSets
   ) where
 
 import Control.Monad (unless)
@@ -12,15 +13,18 @@ import Data.Aeson
 import Data.Aeson.Types (Parser)
 import Data.Char (toLower)
 import Data.Foldable (toList)
+import Data.List.NonEmpty (NonEmpty)
+import Data.Maybe (isJust)
+import qualified Data.Map.Strict as Map
 import Data.Text (Text)
 import qualified Data.Text as Text
 import Functorium.Declarations (classLabel, declaration, methods, methodLabel)
 import Functorium.Identifiers (ClassId)
-import Functorium.Law.Syntax
-import Functorium.LawNames (global, operator)
+import Functorium.Law.Syntax hiding (inversePair, renderExpr, renderLaw)
+import qualified Functorium.Law.Syntax as Syntax
+import Functorium.LawNames (Quotation (..), quotation, methodOperator, globalInfo, uniqueNames)
 
--- | Provenance of a global occurrence reified in the evidence library.
-data Global = Global { definingModule :: Text, isConstructor :: Bool }
+data Global = Global { definingModule :: Text, constructorArity :: Maybe Int }
   deriving (Eq, Show)
 
 type LawIdentifier = ReferenceTo ClassId Global
@@ -30,30 +34,73 @@ identifiers :: Law -> [LawIdentifier]
 identifiers = toList
 
 equation :: Law -> Text
-equation = renderLaw operator
+equation = Syntax.renderLaw (builtin QPair) operator
 
-builtin :: Text -> Either Text LawIdentifier
-builtin n = maybe (Left ("Unknown builtin " <> n)) (Right . Builtin n . uncurry Global) (global n)
+renderExpr :: (LawIdentifier -> Maybe Operator) -> Expr LawIdentifier -> Text
+renderExpr = Syntax.renderExpr (builtin QPair)
+
+inversePair :: Law -> Maybe (LawIdentifier,LawIdentifier)
+inversePair = Syntax.inversePair (builtin QDot) (builtin QId)
+
+builtin :: Quotation -> LawIdentifier
+builtin q = let (n,m,k) = quotation q in Builtin n (Global m k)
+
+known :: Text -> Global -> Bool
+known n (Global m k) = fmap fst (globalInfo m n) == Just k
+
+operator :: LawIdentifier -> Maybe Operator
+operator (Builtin n (Global m k)) = do
+  (arity,op) <- globalInfo m n
+  if arity == k then op else Nothing
+operator (MethodRef c n) = methodOperator c n
+operator _ = Nothing
+
+uniqueLaws :: [Law] -> Either Text [Law]
+uniqueLaws xs = case uniqueNames [(name l,()) | l <- xs] of
+  Left _ -> Left "Duplicate law name within a declaration"
+  Right _ -> Right xs
+
+-- | All conditions quantify h, the transformation supplied by the premise.
+data LawSet = LawSet { lawSetId :: LawSetId, conditions :: NonEmpty Law }
+  deriving (Eq,Show)
+
+validateLawSets :: [LawSet] -> Either Text [LawSet]
+validateLawSets sets = do
+  table <- either (Left . Text.pack) Right (uniqueNames [(lawSetId s,conditions s) | s <- sets])
+  unless (Map.keys table == [minBound .. maxBound]) (Left "Missing transformation law set")
+  mapM_ validate table
+  pure sets
+  where
+    validate ls = do
+      _ <- uniqueLaws (toList ls)
+      mapM_ check ls
+    check l = do
+      _ <- validateLaw l
+      unless (any bindsH (premises l) && not (any referencesSet (premises l)))
+        (Left "Expected unconditional transformation parameter h")
+    bindsH (ForAll ns) = "h" `elem` ns
+    bindsH _ = False
+    referencesSet Transformation{} = True
+    referencesSet _ = False
 
 validateLaw :: Law -> Either Text Law
 validateLaw law = do
-  checkBindings isConstructor law
+  checkBindings constructorArity law
   mapM_ check (identifiers law)
   pure law
   where
     check (MethodRef c n) = unless (any ((== n) . methodLabel) (methods (declaration c)))
       (Left ("Unknown method " <> classLabel c <> "." <> n))
-    check (ClassRef c n) = unless (classLabel c == n) (Left ("Invalid class " <> n))
-    check r@(Builtin n _) = unless (builtin n == Right r) (Left ("Invalid global " <> n))
+    check (Builtin n g) = unless (known n g) (Left ("Invalid global " <> n))
     check _ = pure ()
 
 instance ToJSON LawIdentifier where
   toJSON (MethodRef cls n) = object ["kind" .= String "method","class" .= cls,"name" .= n]
   toJSON (PresentationRef cls n) = object ["kind" .= String "presentation","class" .= cls,"name" .= n]
-  toJSON (ClassRef cls n) = object ["kind" .= String "class","class" .= cls,"name" .= n]
   toJSON (Local n) = object ["kind" .= String "local","name" .= n]
   toJSON (Builtin n g) = object ["kind" .= String "builtin","name" .= n,
-                               "module" .= definingModule g, "constructor" .= isConstructor g]
+                               "module" .= definingModule g, "constructor" .= isJust (constructorArity g),
+                               "arity" .= constructorArity g]
 
 instance FromJSON LawIdentifier where
   parseJSON = withObject "law identifier" $ \o -> do
@@ -62,9 +109,12 @@ instance FromJSON LawIdentifier where
     case k of
       "method" -> MethodRef <$> o .: "class" <*> pure n
       "presentation" -> PresentationRef <$> o .: "class" <*> pure n
-      "class" -> ClassRef <$> o .: "class" <*> pure n
       "local" -> pure (Local n)
-      "builtin" -> Builtin n <$> (Global <$> o .: "module" <*> o .: "constructor")
+      "builtin" -> do
+        g <- Global <$> o .: "module" <*> o .: "arity"
+        con <- o .: "constructor"
+        unless (con == isJust (constructorArity g) && known n g) (fail "Invalid quoted name")
+        pure (Builtin n g)
       _ -> fail "Unknown law identifier kind"
 
 options :: Options
@@ -78,18 +128,52 @@ instance ToJSON (Pattern LawIdentifier) where toJSON = genericToJSON options
 instance FromJSON (Pattern LawIdentifier) where parseJSON = genericParseJSON options
 instance ToJSON (Expr LawIdentifier) where toJSON = genericToJSON options
 instance FromJSON (Expr LawIdentifier) where parseJSON = genericParseJSON options
-instance ToJSON (Premise LawIdentifier) where toJSON = genericToJSON options
-instance FromJSON (Premise LawIdentifier) where parseJSON = genericParseJSON options
+
+instance ToJSON (Premise LawIdentifier) where
+  toJSON p = object ["kind" .= String k,"contents" .= v]
+    where (k,v) = case p of
+            ForAll ns -> ("forAll",toJSON ns)
+            Define n x -> ("define",toJSON (n,x))
+            Assuming x y -> ("assuming",toJSON (x,y))
+            Strict x -> ("strict",toJSON x)
+            Transformation key x -> ("transformation",toJSON (show key,x))
+
+parseSetId :: Text -> Parser LawSetId
+parseSetId key = case [i | i <- [minBound..maxBound], Text.pack (show i) == key] of
+  [i] -> pure i
+  _ -> fail "Unknown law set"
+
+instance FromJSON (Premise LawIdentifier) where
+  parseJSON = withObject "premise" $ \o -> do
+    k <- o .: "kind" :: Parser Text
+    case k of
+      "forAll" -> ForAll <$> o .: "contents"
+      "define" -> uncurry Define <$> o .: "contents"
+      "assuming" -> uncurry Assuming <$> o .: "contents"
+      "strict" -> Strict <$> o .: "contents"
+      "transformation" -> do
+        (key,x) <- o .: "contents"
+        Transformation <$> parseSetId key <*> pure x
+      _ -> fail "Unknown premise"
+
+instance ToJSON LawSet where
+  toJSON (LawSet key ls) = object ["id" .= show key,"conditions" .= ls]
+instance FromJSON LawSet where
+  parseJSON = withObject "law set" $ \o ->
+    LawSet <$> (o .: "id" >>= parseSetId) <*> o .: "conditions"
 
 instance ToJSON Law where
   toJSON law = object $
-    ["name" .= name law, "premises" .= premises law, "expressions" .= expressions law,
+    ["name" .= name law, "premises" .= premises law, "expressions" .= toList (expressions law),
      "equation" .= equation law, "identifiers" .= identifiers law] ++
     ["kind" .= String "leftInverse" | Just _ <- [inversePair law]]
 
 instance FromJSON Law where
   parseJSON = withObject "law" $ \o -> do
-    declared <- Law <$> o .: "name" <*> o .: "premises" <*> o .: "expressions"
+    conclusion <- o .: "expressions" >>= \xs -> case xs of
+      x:y:rest -> pure (Conclusion x y rest)
+      _ -> fail "A law needs at least two expressions"
+    declared <- Law <$> o .: "name" <*> o .: "premises" <*> pure conclusion
     law <- either (fail . Text.unpack) pure (validateLaw declared)
     body <- o .: "equation"
     refs <- o .: "identifiers"
