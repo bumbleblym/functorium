@@ -3,17 +3,19 @@
 -- | Class operations and units, witnessed in the evidence test suite.
 module Functorium.Evidence
   ( WitnessName (..), Provision (..), provisions, derivedProvisions, strengthProvisions, providers, baseClass, isCanonical
-  , SignatureIndex (..), indexSignatures, catalogueIndex
+  , SignatureIndex (..), indexSignatures, catalogueIndex, methodCoordinates
   ) where
 
 import Data.List (nub, partition)
+import qualified Data.Map.Strict as Map
+import qualified Data.Set as Set
 import Data.Text (Text)
 import Functorium.Reification (Method)
 import Functorium.SignatureIndex
 import Functorium.SignatureIndex.Compile (compileIndex)
 import qualified Functorium.Identifiers as C
 import Functorium.Operations
-import Functorium.Shapes (seeds, strength)
+import Functorium.Shapes (seeds, strength, classify)
 import Functorium.Term (Former (..), Tensor (..), Term)
 
 newtype WitnessName = WitnessName Text deriving (Eq, Ord, Show)
@@ -31,8 +33,9 @@ isCanonical v t = baseClass v `elem` providers t
 -- Declared witnesses come from the shared graph, including methods
 -- restating an operation under a different class or method name.
 catalogueIndex :: SignatureIndex Method
-catalogueIndex = $(compileIndex [f op | op <- binaryOperations, f <- [operationTerm,unitTerm]]
-                    [t | (_,_,_,t) <- seeds])
+methodCoordinates :: [((Term,Method),(Text,Text,Term))]
+(catalogueIndex,methodCoordinates) = $(compileIndex [f op | op <- binaryOperations, f <- [operationTerm,unitTerm]]
+                    [t | (_,_,_,t) <- seeds] classify)
 
 -- Only constructions without a declared method need a supplied witness.
 -- Their types and minimality are checked separately in the evidence suite.
@@ -81,5 +84,9 @@ strengthProvisions =
   ]
 
 derivedProvisions :: [Provision]
-derivedProvisions = strengthProvisions ++
-  [Provision cls t (WitnessName name) | (t,ws) <- derived, (cls,name) <- ws]
+derivedProvisions = filter independent (strengthProvisions ++
+  [Provision cls t (WitnessName name) | (t,ws) <- derived, (cls,name) <- ws])
+  where
+    component = (seedComponents catalogueIndex Map.!)
+    declared = Set.fromList [(cls,component t) | (t,(cls,_)) <- indexedMethods catalogueIndex]
+    independent (Provision cls t _) = Set.notMember (cls,component t) declared

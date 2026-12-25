@@ -60,7 +60,7 @@ jobs:
 
   browser:
     needs: linux
-    name: Browser (${{ matrix.engine }}${{ matrix.shard && format(' {0}', matrix.shard) || '' }})
+    name: Browser (${{ matrix.engine }})
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
@@ -69,18 +69,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        engine: [chrome, chromium]
-        include:
-          - engine: firefox
-            shard: '1/2'
-          - engine: firefox
-            shard: '2/2'
-          - engine: webkit
-            shard: '1/2'
-          - engine: webkit
-            shard: '2/2'
+        engine: [chrome, chromium, firefox, webkit]
     concurrency:
-      group: ${{ github.workflow }}-${{ github.ref }}-${{ matrix.engine }}-${{ matrix.shard }}
+      group: ${{ github.workflow }}-${{ github.ref }}-${{ matrix.engine }}
       cancel-in-progress: true
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -95,18 +86,17 @@ jobs:
           tar -xf "$RUNNER_TEMP/pages/artifact.tar" -C dist
       - name: Test the desktop and mobile UI in Chrome
         if: matrix.engine == 'chrome'
-        run: python3 test/browser.py google-chrome
+        run: python3 test/browser.py --workers 3 google-chrome
       - name: Verify rendering and interactions
         if: matrix.engine != 'chrome'
         env:
           ENGINE: ${{ matrix.engine }}
-          SHARD: ${{ matrix.shard }}
         run: |
           python3 -m venv "$RUNNER_TEMP/browsers"
           source "$RUNNER_TEMP/browsers/bin/activate"
           python -m pip install -r test/requirements.txt
-          python -m playwright install --with-deps "$ENGINE"
-          python -B test/render.py "$ENGINE" --shard "${SHARD:-1/1}"
+          python -m playwright install --with-deps --only-shell "$ENGINE"
+          python -B test/render.py "$ENGINE" --workers 3
 
   deploy:
     name: Deploy GitHub Pages

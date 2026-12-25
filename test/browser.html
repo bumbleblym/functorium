@@ -143,7 +143,8 @@
     keys('Escape')
     if (width === 1440) {
       const { concepts } = await (await fetch('./catalogue.json')).json()
-      for (const id of Object.keys(concepts)) {
+      // Finish on a known provider regardless of export order.
+      for (const id of [...Object.keys(concepts), 'Applicative']) {
         keys('/')
         $('#q').value = id
         $('#q').dispatchEvent(new Event('input'))
@@ -1043,12 +1044,13 @@
       $('#cameraReset').classList.contains('home'), 'Reset camera')
     const operations = await (await fetch('./operations.json')).json()
     const { studies } = await (await fetch('./guide.json')).json()
+    const focus = width === 1440 ? '&selected=Applicative' : ''
     for (const op of operations) {
       const key = (side) => (side.orientation + '-' + side.tensor).toLowerCase()
       const id = key(op.domain) + '.' + key(op.codomain)
       click('#vertices [data-point="' + id + '"]')
       check(
-        selected() === id && win.location.hash === '#operations=' + id + '&projection=nested',
+        selected() === id && win.location.hash === '#operations=' + id + focus + '&projection=nested',
         'Select vertex',
       )
       check(
@@ -1081,6 +1083,11 @@
       )
       check(($('#classLink').textContent === 'open question') === !op.relatedClass, 'Exactly empty binary cells are open')
       const study = studies[op.className]
+      if (focus) {
+        const classes = $('#vertices [aria-pressed=true]').classList
+        check(classes.contains('provided') === study.operationClasses.includes('Applicative'), 'Binary highlight')
+        check(classes.contains('unitProvided') === study.unitClasses.includes('Applicative'), 'Unit highlight')
+      }
       check(($('#study .unitStatus')?.textContent === 'open question') === !study.unitClasses.length,
         'Exactly empty units are open')
       for (const [index, summary] of summaries.entries()) {
@@ -1377,15 +1384,11 @@
   let report = 'OK'
   try {
     const requested = new URLSearchParams(location.search).getAll('viewport')
-    const sizes = requested.length ? requested.map(size => size.split('x').map(Number)) : [
-      [1440, 900],
-      [1024, 768],
-      [660, 850],
-      [390, 844],
-      [320, 568],
-      [568, 320],
-    ]
-    for (const [w, h] of sizes) await exercise(w, h)
+    if (!requested.length) throw Error('No Chrome viewports requested')
+    for (const size of requested) {
+      const [width, height] = size.split('x').map(Number)
+      await exercise(width, height)
+    }
   } catch (e) {
     report = e.message + '\n' + e.stack
   }

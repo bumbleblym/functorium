@@ -3,16 +3,20 @@
 module Signatures (checkSignatures) where
 
 import Control.Monad (forM_)
+import Data.Aeson (Value, withObject, (.:))
+import Data.Aeson.Types (Parser, parseEither)
+import Data.Text (Text)
 import qualified Data.Foldable as Foldable
 import qualified Data.List as List
 import qualified Data.Map.Strict as Map
 import qualified Data.Set as Set
 import qualified Functorium as C
+import qualified Functorium.Atlas as Atlas
 import Functorium.Constructors (known, origin, directionalWitnesses)
 import Functorium.ClassEntry (superclassEdges, Note (..), attachDescriptions)
 import qualified Functorium.Declarations as D
 import Functorium.Universe (universe)
-import Functorium.Evidence (indexSignatures)
+import Functorium.Evidence (indexSignatures, catalogueIndex, SignatureIndex (..), methodCoordinates)
 import qualified Functorium.Normal as N
 import qualified Functorium.Shapes as Shapes
 import Functorium.Term
@@ -277,14 +281,14 @@ checkInstances = do
         | c <- universe]
   check "conditional instances retain the variable shared by the context and head" $
     case filter (headIs "Kleisli") (rows C.Arrow) of
-      [D.InstanceDecl [D.Requires [] [] (Class cls [m])] _ [App _ [t]]] -> nameText cls == "Monad" && m == t
+      [D.InstanceDecl [D.Requires [] [] (Class cls [m])] _ [App _ [t]]] -> cls == D.className C.Monad && m == t
       _ -> False
   check "instances from exposed modules outside the class selection" $
     mentions "ListF" C.Functor && mentions "ListF" C.Alt &&
     mentions "Data.Profunctor.Yoneda.Yoneda" C.Functor
   check "a quantified prerequisite retains its local variable" $
     case filter (headIs "PostT") (rows C.Invariant) of
-      [i] -> or [nameText cls == "Contravariant" && x == y
+      [i] -> or [cls == D.className C.Contravariant && x == y
                 | D.Requires [Binder x _] [] (Class cls [App _ [App _ [App (Var y) [],_]]]) <- D.instanceContext i]
       _ -> False
   check "a multi-parameter head includes its concrete index" $
@@ -307,6 +311,78 @@ checkInstances = do
       [(Positive,i)] -> i `elem` rows C.Functor && headIs "IO" i && null (D.instanceContext i)
       _ -> False
 
+-- Read the actual JSON projection. Its declared edges must account for
+-- every GHC method, including restatements and overloaded method names.
+type Edge = (C.ClassId,Text,Text,Text,Text)
+type Coordinate = (Text,Text,Text,Text)
+
+readAtlas :: Value -> Parser ([Text],[Edge],[Coordinate])
+readAtlas = withObject "atlas" $ \o -> do
+  nodes <- o .: "operations" >>= mapM (withObject "node" (.: "id"))
+  edges <- o .: "provisions" >>= mapM (withObject "provision" $ \e ->
+    (,,,,) <$> e .: "class" <*> e .: "witness" <*> e .: "basis" <*> e .: "operation" <*> e .: "signature")
+  tables <- o .: "slices" >>= mapM (withObject "slice" $ \s -> do
+    label <- s .: "id"
+    if label `elem` ["fixed","distributive"]
+      then s .: "rows" >>= mapM (withObject "row" $ \r ->
+        (,,,) label <$> r .: "operation" <*> r .: "direction" <*> r .: "signature")
+      else pure [])
+  pure (nodes,edges,concat (tables :: [[Coordinate]]))
+
+-- Inspect the displayed coordinate independently of candidate generation.
+-- Orient it into t for fixed maps and out of t for exchanges.
+hasShape :: Text -> Text -> Term -> Bool
+hasShape slice direction (Quant Universal _ cs (App (Former Fun) [x,y])) =
+  case direction of
+    "lax" -> forward x y
+    "oplax" -> forward y x
+    _ -> False
+  where
+    forward (App (Var t) [App (Var g) [a]]) target | slice == "distributive" =
+      t /= g && element a && target == App (Var g) [App (Var t) [a]] &&
+      or [App (Var g) [] `elem` args | Class _ args <- cs]
+    forward source (App (Var t) [a]) | slice == "fixed" && element a =
+      case source of
+        Fix Least n body -> body == tensor Sum (unit Product) (tensor Product a (App (Var n) []))
+        App (Former Fun) [k,b] -> b == a && index k
+        _ -> constant source
+      where
+        constant (App (Con _) args) = null args || args == [App (Var t) []]
+        constant _ = False
+        index (App (Former Fun) [l,r]) = index l && index r
+        index k = constant k
+    forward _ _ = False
+    element (App (Var _) []) = True
+    element _ = False
+hasShape _ _ _ = False
+
+checkAtlas :: IO ()
+checkAtlas = do
+  (nodes,edges,rows) <- either fail pure (parseEither readAtlas (C.atlas C.catalogue))
+  let display = renderTerm . snd . splitUniversal
+      methods = [(c,D.methodLabel (D.MethodDecl m t),Atlas.key t,display t)
+                | (t,(c,m)) <- indexedMethods catalogueIndex]
+      sources = [(D.classId d,D.methodLabel m) | d <- D.declarations, m <- D.methods d]
+      labels = Map.fromListWith Set.union
+        [(i,Set.singleton (Atlas.key t)) | (t,i) <- Map.toList (seedComponents catalogueIndex)]
+  check "one distinct operation per seeded component" $
+    all ((== 1) . Set.size) labels && length nodes == Map.size labels &&
+    Set.fromList nodes == Set.unions (Map.elems labels) && length nodes == Set.size (Set.fromList nodes)
+  check "each method has its declared edge to the node of its component" $
+    List.sort sources == List.sort [(c,n) | (c,n,_,_) <- methods] &&
+    List.sort methods == List.sort [(c,n,k,sig) | (c,n,"declared",k,sig) <- edges] &&
+    all (\(_,_,k,_) -> k `elem` nodes) methods
+  check "a declared provision supersedes derivation by that class in that component" $
+    and [all (\(owner,_,target,_) -> owner /= c || target /= k) methods | (c,_,"derived",k,_) <- edges]
+  check "every inferred coordinate is a restatement in the shared graph" $
+    and [N.connected (signatureGraph catalogueIndex) t form && hasShape s d form
+        | ((t,_),(s,d,form)) <- methodCoordinates]
+  let inferred = [(s,Atlas.key t,d,display form) | ((t,_),(s,d,form)) <- methodCoordinates]
+      positions = Set.fromList . map (\(s,k,_,_) -> (s,k))
+  check "each inferred component has exactly one row with a valid coordinate" $
+    positions inferred == positions rows && length rows == Set.size (positions rows) &&
+    all (`elem` inferred) rows
+
 checkShapes :: IO ()
 checkShapes = do
   let unary c = Binder (name c) (Arrow Covariant Type Type)
@@ -314,31 +390,44 @@ checkShapes = do
       t = at 't'
       g = at 'g'
       a = v 'a'
-      law cs = Quant Universal [unary 't', unary 'g', Binder (name 'a') Type] cs
-      premise c = [Class (D.className C.Applicative) [v c]]
+      element = Binder (name 'a') Type
+      law cs = Quant Universal [unary 't', unary 'g', element] cs
+      premise c = Class (D.className C.Applicative) [v c]
+      extra = Class (D.className C.Monoid) [a]
       exchange = fun (t (g a)) (g (t a))
-      fixed x = quantifyTerm Universal [unary 't',Binder (name 'a') Type] (fun (t a) x)
+      reverseLaw = fun (g (t a)) (t (g a))
+      fixed x = quantifyTerm Universal [unary 't',element] (fun (t a) x)
       e = App (Con (Constructor "e" Type [])) []
+      cases =
+        [ (law [premise 'g'] exchange, [("distributive","lax")])
+        , (law [premise 'g'] reverseLaw, [("distributive","oplax")])
+        , (Quant Universal [element,unary 'g',unary 't'] [extra,premise 'g'] exchange, [("distributive","lax")])
+        , (Quant Universal [unary 'g',element,unary 't'] [premise 'g',premise 't'] reverseLaw, [("distributive","oplax")])
+        , (law [] exchange, []), (law [premise 't'] exchange, [])
+        , (law [extra] exchange, []), (law [premise 'g'] (fun (t (g a)) (t (g a))), [])
+        , (fixed e, [("fixed","oplax")]), (fixed (fun e a), [("fixed","oplax")])
+        , (Quant Universal [element,unary 't'] [extra] (fun e (fun (t a) a)), [("fixed","oplax")])
+        , (Quant Universal [unary 't',element] [] (fun (tensor Product e (t a)) a), [("fixed","oplax")])
+        , (Quant Universal [element,unary 't'] [extra] (fun (fun e a) (t a)), [("fixed","lax")])
+        , (fixed a, []), (fixed (fun a a), []), (fixed (fun e e), []) ]
   check "every shape seed is closed and well kinded" $
     all (\(_,_,_,term) -> kindOf [] term == Right Type) Shapes.seeds
-  check "only a constrained exchange, with the other functor constrained" $
-    Shapes.distributive (law (premise 'g') exchange) == Just "lax" &&
-    Shapes.distributive (law (premise 'g') (fun (g (t a)) (t (g a)))) == Just "oplax" &&
-    Shapes.distributive (law [] exchange) == Nothing &&
-    Shapes.distributive (law (premise 't') exchange) == Nothing &&
-    Shapes.distributive (law (premise 'g') (fun (t (g a)) (t (g a)))) == Nothing
-  check "fixed indices cannot depend on the element" $
-    Shapes.fixed (fixed e) == Just "oplax" &&
-    Shapes.fixed (fixed (fun e a)) == Just "oplax" &&
-    Shapes.fixed (fixed a) == Nothing &&
-    Shapes.fixed (fixed (fun a a)) == Nothing &&
-    Shapes.fixed (fixed (fun e e)) == Nothing
+  graph <- either (fail . show) pure (N.reductionGraph (map fst cases))
+  forM_ cases $ \(method,expected) -> do
+    let rows = Shapes.classify graph [v 't'] method
+    checkCase ("shape of " ++ show (renderTerm method)) $
+      [(s,d) | (s,d,_) <- rows] == expected &&
+      all (\(_,_,form) -> contextOf form == contextOf method) rows
+  where
+    contextOf (Quant _ bs cs _) = (bs,cs)
+    contextOf _ = ([],[])
 
 checkSignatures :: IO ()
 checkSignatures = do
   timed "reified declarations" checkDeclarations
   timed "instances and annotations" checkInstances
   timed "constructor evidence" checkConstructors
+  timed "atlas components" checkAtlas
   timed "slice shapes" checkShapes
   timed "search grammar" checkGrammar
   timed "qualified signatures" checkConstraints

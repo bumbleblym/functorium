@@ -597,6 +597,16 @@ in the atlas. It contributes no cube witnesses. Shape roots participate
 in the same search and have component positions, but only actual cube
 cells enter `methodMatches` and `cellMerges`.
 
+For fixed functors and distributive laws, retain the owner arguments from
+GHC while projecting away the declaring predicate. [Shapes](src/Functorium/Shapes.hs)
+instantiates both orientations of each candidate with the method’s own
+binders and residual constraints. Look up the factorised candidate in
+the existing graph and require the method’s component. For example,
+`s → f a → a` and `f a → s → a` give the same fixed-reader coordinate.
+The splice stores successful coordinates alongside their original
+methods. Candidate lookup adds no roots or edges. It cannot merge two
+components. A table keeps one coordinate per component.
+
 A restatement concerns signatures. It makes no claim that implementations
 agree. Check declared and derived witnesses against the shared graph.
 Keep `normalise` for inspecting terminal forms and `matches` for isolated

@@ -13,7 +13,7 @@ import json
 from pathlib import Path
 import os
 
-from browser import viewport
+from browser import run_batches, viewport, worker_option
 
 from PIL import Image, ImageChops
 from playwright.sync_api import sync_playwright
@@ -2857,11 +2857,25 @@ def check_atlas(browser, url):
         assert page.locator('.wire.dep[data-a="Functor"][data-b="Apply"]').count() == 1
         page.locator("#toOperations").click()
         pairing = "id-product.id-product"
-        for point, active in [(pairing, True), ("id-sum.id-product", False)]:
-            assert bool(page.locator(f'#vertices .provided[data-point="{point}"]').count()) == active
+        choice = "id-sum.id-product"
+
+        def check_apply(point):
+            assert page.locator("#vertices .chosen").get_attribute("data-point") == point
+            assert page.locator(f'#vertices .provided[data-point="{pairing}"]').count() == 1
+            assert page.locator(f'#vertices .provided[data-point="{choice}"]').count() == 0
+            assert "selected=Apply" in page.url
+
+        check_apply(pairing)
         signature_text = page.locator('#study .signature').first.text_content()
         for text in ("Zip.zip", "MonadZip.mzip", "disagree on lists"):
             assert text in signature_text, text
+        page.locator('#selectors [data-axis="0"][data-value="Sum"]').click()
+        check_apply(choice)
+        page.reload()
+        page.locator('#vertices .chosen').wait_for()
+        check_apply(choice)
+        page.locator('#selectors [data-axis="0"][data-value="Product"]').click()
+        check_apply(pairing)
         for name in ("composition", "strengths", "distributive", "fixed", "base", "closed"):
             page.locator("#slice").select_option(name)
             selected, fits, headings = page.locator("#tableView").evaluate("""el => [
@@ -2872,7 +2886,9 @@ def check_atlas(browser, url):
             assert selected == int(name == "closed") and fits, (name, selected, fits)
             assert headings == ["Operation", "Lax", "Oplax", "Strong"], name
         page.locator("tbody [data-operation]").first.click()
+        assert "disagree on lists" in page.locator("#tableView .operationFocus").text_content()
         page.locator("#tableView [data-inspect]").click()
+        assert "disagree on lists" in page.locator("#details .operationFocus").text_content()
         for cls in ("Apply", "Zip", "Applicative"):
             assert page.locator(f'#nodes .provider[data-slot="{cls}"]').count() == 1
         assert not page.locator('#nodes .provider[data-slot="Alt"]').count()
@@ -3120,21 +3136,23 @@ def check_nested_wires(page):
 # Each group starts with an independent session. Ordered page checks within
 # a group can share a gesture sequence (e.g. entering Nested then inspecting it).
 # Browser checks already create contexts with their own media and input options.
+# Interleave the longest groups across CI's three workers. Keep the
+# gestures within each group ordered, including in single-group runs.
 GROUPS = {
-    "typography": (check_typography,),
-    "catalogue": (check_atlas, check_catalogue, check_graph_sheet, check_inspector_actions),
-    "branches": (check_branches,),
-    "appearance": (check_appearance, check_halos),
-    "feedback": (check_inspection, check_orbit_feedback, check_axis_feedback, check_feedback),
-    "camera": (check_clearance, check_cube_wires, check_compass, check_tip_targets, check_poles),
-    "nested": (check_nested_wires, check_nested, check_nested_legibility, check_transparent_layers),
-    "sheets": (check_sheet, check_sheet_clearance, check_title, check_preview),
     "settings": (check_adjustments, check_settings_camera, check_desktop_editor,
                  check_overrides, check_view_dependencies, check_setting_samples),
+    "coordinates": (check_coordinates,),
+    "camera": (check_clearance, check_cube_wires, check_compass, check_tip_targets, check_poles),
+    "nested": (check_nested_wires, check_nested, check_nested_legibility, check_transparent_layers),
+    "selectors": (check_switches, check_slide),
+    "sheets": (check_sheet, check_sheet_clearance, check_title, check_preview),
+    "catalogue": (check_atlas, check_catalogue, check_graph_sheet, check_inspector_actions),
     "formula": (check_disclosures, check_providers, check_formula),
     "layout": (check_breakpoints, check_partial_overlap, check_overlaps, check_stage, check_small_controls),
-    "selectors": (check_switches, check_slide),
-    "coordinates": (check_coordinates,),
+    "appearance": (check_appearance, check_halos),
+    "feedback": (check_inspection, check_orbit_feedback, check_axis_feedback, check_feedback),
+    "branches": (check_branches,),
+    "typography": (check_typography,),
 }
 
 
@@ -3201,6 +3219,7 @@ def main():
     parser = ArgumentParser(description=__doc__, allow_abbrev=False)
     engines = ("firefox", "chromium", "webkit")
     parser.add_argument("engine", nargs="?", choices=engines)
+    worker_option(parser)
     parser.add_argument("--shard", default="1/1", metavar="I/N",
                         help="run part I of N, distributing whole groups round-robin")
     parser.add_argument("--typography", action="store_true", help="alias for --group typography")
@@ -3225,9 +3244,15 @@ def main():
         parser.error("--shard requires 1 <= I <= N <= number of selected groups")
     groups = groups[part - 1::count]
     sizes = [tuple(map(int, s.split("x"))) for s in dict.fromkeys(args.viewport)]
+
+    for name in ([args.engine] if args.engine else engines):
+        run_batches(groups, args.workers, partial(batch, name, sizes or VIEWPORTS))
+
+
+def batch(name, sizes, groups):
+    # Each process keeps its own Playwright driver and per-case faulthandler timer.
     with site() as url, sync_playwright() as pw:
-        for name in ([args.engine] if args.engine else engines):
-            run(getattr(pw, name), url, groups, sizes or VIEWPORTS)
+        run(getattr(pw, name), url, groups, sizes)
 
 
 if __name__ == "__main__":

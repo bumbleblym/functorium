@@ -16,7 +16,9 @@ let state, drawer=false, toastTimer
 function update(change,replace=false) {
   const old=state
   if (change.point && !('operation' in change)) {
-    change = {...change, focused:false, operation:change.edge ? null : change.point.operation}
+    // Moving the cursor within a class keeps its provision highlights.
+    // Explicit operation selection (a table row or search) changes focus.
+    change = {...change, operation:state.focused || change.edge ? null : change.point.operation}
   }
   state={...state,...change}
   history[replace?'replaceState':'pushState'](null,'',writeRoute(state))

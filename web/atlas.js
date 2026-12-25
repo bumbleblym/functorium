@@ -16,8 +16,8 @@ export function restatements(id) {
     <ul class="methodList">${rows.join('')}</ul>`
 }
 
-export function disagreement(op) {
-  return atlas.disagreements.filter(([id]) => id === op.id).map(([, , , evidence]) =>
+export function disagreements(operation) {
+  return atlas.disagreements.filter(([id]) => id === operation).map(([, , , evidence]) =>
     `<h4>Disagreement</h4><p>${esc(evidence.claim)}.</p><p>${esc(evidence.reason)}</p>`).join('')
 }
 
@@ -50,7 +50,7 @@ function operationDetails(id, inGraph = false) {
     <div class="providerLinks">${links(op.providers) || 'No single class provider recorded'}</div>
     <div class="places">${places.join('') || 'Outside the named slices'}
     ${inGraph ? '' : operationLink(id,'View providers in graph','inspect')}</div>
-    ${restatements(id)}</section>`
+    ${restatements(id)}${disagreements(id)}</section>`
 }
 
 // One-hop provision graph beside the stable superclass plane. Group parallel
@@ -87,6 +87,7 @@ export function tableView(slice, cls, selected) {
   return `<div class="atlasPage">
     <div class="sliceList" role="group" aria-label="Slices">${nav}</div>
     <h1>${esc(slice.name)}</h1><code class="shape">${esc(slice.shape)}</code>
+    ${slice.boundary ? `<p>${esc(slice.boundary)}</p>` : ''}
     ${cls ? `<p>Highlighting operations of ${link(cls)}</p>` : ''}
     <table><thead><tr><th>Operation</th><th>Lax</th><th>Oplax</th><th>Strong</th></tr></thead>
     <tbody>${body.join('')}</tbody></table>

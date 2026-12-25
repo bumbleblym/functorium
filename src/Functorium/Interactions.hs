@@ -13,7 +13,7 @@ import Functorium.Edges (operationId)
 import Functorium.Guide (Reference (..), referenceId)
 import qualified Functorium.Model as M
 import Functorium.Operations
-import Functorium.Term (Tensor (..))
+import Functorium.Term (Term, Tensor (..))
 
 data Kind = Compatibility | Distributivity | Annihilation | Section | Retraction
           | Isomorphism | LaxOplax | Specification deriving (Eq,Show)
@@ -93,10 +93,10 @@ interactions =
       "Check these agreements when identifying separately defined dictionaries. Predicate can use conjunction on pairs and case analysis on alternatives."]
     [] Nothing Nothing [Haddock M.Decidable,Haddock M.Divisible,Haddock M.Decide,Haddock M.Conclude] ]
 
--- A disagreement concerns two implementations at one coordinate.
+-- A disagreement concerns two implementations of one operation.
 -- It is neither an edge of the cube nor a class implication.
-disagreements :: [(Text,M.ClassId,M.ClassId,Evidence)]
+disagreements :: [(Term,M.ClassId,M.ClassId,Evidence)]
 disagreements =
-  [ (operationId productLax,M.MonadZip,M.Apply,
+  [ (operationTerm productLax,M.MonadZip,M.Apply,
      Evidence "MonadZip.mzip and Apply pairing disagree on lists" Counterexample
        "mzip [1,2] [3,4] gives [(1,3),(2,4)]. Apply uses liftF2 (,) and gives [(1,3),(1,4),(2,3),(2,4)].") ]

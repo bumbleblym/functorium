@@ -6,6 +6,7 @@ module Functorium.SignatureIndex.Compile (compileIndex) where
 
 import Control.Monad (replicateM, unless)
 import Data.Data (Data)
+import Data.Text (Text)
 import Data.Binary (get, put)
 import Data.Binary.Get (Get, getWord8)
 import Data.Binary.Put (Put, putWord8)
@@ -14,7 +15,7 @@ import qualified Data.Map.Strict as Map
 import qualified Data.Set as Set
 import Functorium.Encoding (pack, unpack, readValue, writeValue)
 import Functorium.Normal
-import Functorium.Reification (methodSignatures)
+import Functorium.Reification (methodReadings)
 import Functorium.SignatureIndex
 import Functorium.Term (Term)
 import Language.Haskell.TH (Exp, Q)
@@ -22,12 +23,17 @@ import Language.Haskell.TH.Syntax (lift)
 
 -- | Run the full catalogue search in one splice. Separate literals let
 -- an exporter demand the matches without decoding the graph or its seeds.
-compileIndex :: [Term] -> [Term] -> Q Exp
-compileIndex cells shapes = do
-  entries <- methodSignatures
+compileIndex :: [Term] -> [Term]
+             -> (ReductionGraph -> [Term] -> Term -> [(Text,Text,Term)]) -> Q Exp
+compileIndex cells shapes classify = do
+  readings <- methodReadings
+  let entries = [(t,m) | (t,m,_) <- readings]
   i <- either (fail . show) pure (indexWithShapes shapes entries cells)
   let graph = signatureGraph i
       bytes = pack (putGraph graph)
+      -- Project only successful coordinates. Unmatched probes must never
+      -- add roots to the reduction graph or bridge unrelated methods.
+      coordinates = [classify graph owner t | (t,_,owner) <- readings]
       -- Reuse the existing method and cell literals. Store just a vector
       -- of component positions in seed order, including duplicates.
       positions = map (seedComponents i Map.!) (map fst entries ++ Map.keys (methodMatches i) ++ shapes)
@@ -38,8 +44,9 @@ compileIndex cells shapes = do
          hits = $(literal (methodMatches i))
          roots = map fst methods ++ Map.keys hits ++ $(literal shapes)
          components = Map.fromList (zip roots (unpack get $(lift labels)))
-     in SignatureIndex methods components (unpack getGraph $(lift bytes))
-          hits $(literal (cellMerges i)) $(literal (restatements i)) |]
+     in (SignatureIndex methods components (unpack getGraph $(lift bytes))
+           hits $(literal (cellMerges i)) $(literal (restatements i)),
+         [(method,row) | (method,rows) <- zip methods $(literal coordinates), row <- rows]) |]
   where
     literal :: (Data a, Eq a) => a -> Q Exp
     literal value = do

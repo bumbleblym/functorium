@@ -115,7 +115,7 @@ test-suite catalogue-test
   other-modules: Timing, Checked, Duality, Finite, Kinds, Laws, Reduction, Signatures
   build-depends:
     functorium,
-    containers >=0.6 && <0.9
+    containers >=0.6 && <0.9, text
 
 test-suite evidence
   type: exitcode-stdio-1.0

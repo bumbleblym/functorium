@@ -1,6 +1,7 @@
 """Run the responsive UI checks against dist/ with a local Chrome or Chromium."""
 
 import argparse
+from concurrent.futures import ProcessPoolExecutor
 from contextlib import contextmanager
 import errno
 import functools
@@ -60,36 +61,60 @@ def viewport(value):
     return value
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False,
-                                     usage="%(prog)s [--viewport WIDTHxHEIGHT]... [browser [args...]]")
-    parser.add_argument("--viewport", action="append", type=viewport, default=[],
-                        help="run only this size (repeat for multiple sizes)")
-    parser.add_argument("browser", nargs=argparse.REMAINDER, help="browser executable and flags")
-    options = parser.parse_args()
-    chrome = options.browser or ["google-chrome"]
+def worker_option(parser):
+    parser.add_argument("--workers", type=int, default=1, metavar="N",
+                        help="run independent batches in N browsers on this machine")
+
+
+def run_batches(items, workers, check):
+    """Partition once and propagate every worker failure to CI."""
+    if workers < 1:
+        raise ValueError("--workers must be positive")
+    count = min(len(items), workers)
+    if count == 1:
+        return check(items)
+    with ProcessPoolExecutor(max_workers=count) as pool:
+        batches = [items[i::count] for i in range(count)]
+        futures = [pool.submit(check, batch) for batch in batches]
+        for future in futures:
+            future.result()
+
+
+def run_chrome(chrome, sizes):
     with browser_directory() as tmp:
         handler = functools.partial(Handler, directory="dist")
         with ThreadingHTTPServer(("127.0.0.1", 0), handler) as http:
             http.reports = Queue()
             threading.Thread(target=http.serve_forever, daemon=True).start()
             url = f"http://127.0.0.1:{http.server_port}/__test.html"
-            if options.viewport:
-                url += "?" + urlencode({"viewport": options.viewport}, doseq=True)
+            url += "?" + urlencode({"viewport": sizes}, doseq=True)
             with subprocess.Popen([*chrome, "--headless", "--no-first-run",
                                    f"--user-data-dir={tmp}/profile", url]) as browser:
                 try:
                     # A cold Chrome launch can take 18s on hosted runners.
                     # Each viewport then plays real transitions.
-                    report = http.reports.get(timeout=max(120, 20 + 15 * len(options.viewport)))
+                    report = http.reports.get(timeout=max(120, 20 + 15 * len(sizes)))
                     if report != "OK":
                         raise AssertionError(report)
-                    print("Browser checks passed for", ", ".join(options.viewport) or "all viewports")
+                    print("Browser checks passed for", ", ".join(sizes))
                 except Empty:
                     raise RuntimeError(f"No browser report, process status {browser.poll()}") from None
                 finally:
                     browser.terminate()
                     http.shutdown()
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False,
+                                     usage="%(prog)s [--workers N] [--viewport WIDTHxHEIGHT]... [browser [args...]]")
+    worker_option(parser)
+    parser.add_argument("--viewport", action="append", type=viewport, default=[],
+                        help="run only this size (repeat for multiple sizes)")
+    parser.add_argument("browser", nargs=argparse.REMAINDER, help="browser executable and flags")
+    options = parser.parse_args()
+    chrome = options.browser or ["google-chrome"]
+    sizes = options.viewport or ["1440x900", "1024x768", "660x850", "390x844", "320x568", "568x320"]
+    run_batches(sizes, options.workers, functools.partial(run_chrome, chrome))
 
 
 if __name__ == "__main__":

@@ -30,4 +30,14 @@ catalogue.relationships = catalogue.relationships.flatMap(r => {
   if (['Unzip', 'Semialign', 'WitherableWithIndex'].includes(r.subclass)) return []
   return [[r.superclass, r.subclass]]
 })
+// The signature index and GHC determine the component universe, declared
+// edges, superclass projection and discovered rows. Check those by identity
+// and shape in Signatures.hs and atlas.mjs. Keep authored witnesses,
+// coordinates, charts, comparisons and disagreement evidence in the pin.
+const { atlas } = catalogue
+delete atlas.operations
+delete atlas.superclasses
+atlas.provisions = atlas.provisions.filter(e => e.basis === 'derived')
+for (const slice of atlas.slices)
+  if (['fixed','distributive'].includes(slice.id)) delete slice.rows
 console.log(createHash('sha256').update(JSON.stringify(catalogue, canonical)).digest('hex'))

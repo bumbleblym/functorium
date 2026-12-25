@@ -8,7 +8,7 @@ import { depthBands, surfaces, paintFaces, paintHalo, layerOpacity, extraDensity
 import { setupEdges } from './edges.js'
 import { neighbourhood } from './atlas.js'
 import { slotOf } from './model.js'
-import { renderStudy, studyFor } from './study.js'
+import { binaryProvider, renderStudy, studyFor } from './study.js'
 import { makeLights } from './light.js'
 import { setupCamera } from './camera.js'
 import { vertexOpacity, vertexRadius, edgeClarity, shadeNames, smoothstep, textSize } from './labels.js'
@@ -1107,11 +1107,7 @@ export function setupOperations(update, openModal) {
           d.open = !!expanded[i]
         })
       $('structureName').textContent = point.className
-      const cls = point.relatedClass
-      const label = cls === point.className ? 'Haskell class' : cls
-      $('classLink').innerHTML = cls
-        ? `<button class="outline" data-go="${cls}" aria-label="Open Haskell class ${cls} in the class graph">${icon('graph')}${label}</button>`
-        : 'open question'
+      $('classLink').innerHTML = binaryProvider(point)
     }
     if (next.operation === point.unit) $('unitType').closest('details').open = true
     if (switched && previous === point) $('neighbourhood').innerHTML = neighbourhood(point, system)

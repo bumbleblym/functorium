@@ -3,7 +3,7 @@
 -- | Project reified method types and independently typed witnesses into
 -- signatures for the same search. The declaration splice owns discovery.
 module Functorium.Reification
-  ( Method, methodSignatures, className, qualifiedSignature, signature, fromTH ) where
+  ( Method, methodSignatures, methodReadings, className, qualifiedSignature, signature, fromTH ) where
 
 import Control.Monad (forM, unless)
 import qualified Data.Text as Text
@@ -28,15 +28,21 @@ className :: C.ClassId -> Q Name
 className = pure . D.classNameGHC . D.declaration
 
 methodSignatures :: Q [(T.Term,Method)]
-methodSignatures = fmap concat $ forM D.declarations $ \d -> do
+methodSignatures = map (\(t,m,_) -> (t,m)) <$> methodReadings
+
+-- Keep the actual owner arguments until the slice coordinates are chosen.
+-- After removing the owner predicate, binder order cannot identify them.
+methodReadings :: Q [(T.Term,Method,[T.Term])]
+methodReadings = fmap concat $ forM D.declarations $ \d -> do
   let cls = D.classId d
   either (fail . ((show cls ++ ": ") ++) . show) pure (D.checkDeclaration d)
   forM (D.methods d) $ \(D.MethodDecl name _) -> do
     ClassOpI method full owner <- reify name
     unless (owner == D.classNameGHC d) (fail ("wrong owner for " ++ show name))
-    projected <- signature cls owner full
+    T.Quant q bs (T.Class _ args : cs) body <- qualifiedSignature cls owner full
+    let projected = T.Quant q bs cs body
     case T.inferKindWith (Just D.classKinds) [] projected of
-      Right T.Type -> pure (projected,(cls,method))
+      Right T.Type -> pure (projected,(cls,method),args)
       err -> fail (show name ++ " has an invalid projection " ++ show err)
 
 -- Compare under the declaring class and keep all residual requirements.

@@ -10,6 +10,7 @@ import qualified Data.Set as Set
 import qualified Data.Text as Text
 import Derivation (DerivationCheck (..), checkDerivation)
 import qualified Functorium as C
+import qualified Functorium.Declarations as D
 import Functorium.Universe (universe)
 import Functorium.Shapes (seeds)
 import Functorium.Evidence
@@ -67,6 +68,8 @@ checkProvisions = do
         fail ("nondecreasing " ++ show rule ++ " at " ++ show source)
   timedQ "qualified method signatures" (checkQualified entries)
   timedQ "Foldable.foldr to Foldable.toList" (checkFold entries)
+  -- Check the independent product construction even though fmap already
+  -- supplies that component and the atlas emits no second provision.
   let allProvisions = provisions ++ strengthProvisions
   checked <- forM allProvisions $ \p@(Provision cls t (WitnessName label)) -> timedQ (Text.unpack label) $ do
     witness <- resolve p
@@ -106,8 +109,8 @@ checkQualified entries = do
       full <- qualifiedSignature C.Foldable owner ty
       case full of
         T.Quant q bs [T.Class cls [f],p@(T.Class monoid [m])] body
-          | T.nameText cls == Text.pack "Foldable"
-          , T.nameText monoid == Text.pack "Monoid"
+          | cls == D.className C.Foldable
+          , monoid == D.className C.Monoid
           , f /= m, T.kindOf [] full == Right T.Type
           , projected == T.Quant q bs [p] body -> pure ()
         _ -> fail ("expected Foldable t and Monoid m in " ++ show full)

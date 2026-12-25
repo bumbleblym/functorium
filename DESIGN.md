@@ -34,6 +34,7 @@ Record changes to responsibilities and invariants in Architecture.
 
 ### Selection and feedback
 
+- Keep a selected class visible as the reader moves between cells. The current cell has its own marker. Choosing an operation in a table or search switches the highlights to its providers.
 - Give explicit inspection priority over a passing preview. A preview must be reversible without changing selection or navigation history.
 - Show the link between a control and its subject in both directions. Clear transient feedback when the gesture ends or changes purpose.
 

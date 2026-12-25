@@ -2,9 +2,11 @@
 
 -- | Additional closed roots, written independently of the class inventory.
 -- They participate in the same search as methods and cube coordinates.
-module Functorium.Shapes (seeds, strength, fixed, distributive) where
+module Functorium.Shapes (seeds, strength, classify) where
 
+import Data.List (nub, nubBy, sortOn)
 import Data.Text (Text)
+import Functorium.Normal (ReductionGraph, connected)
 import Functorium.Term
 
 var :: Char -> Term
@@ -48,29 +50,50 @@ seeds =
     f = apply 'f'
     co = close Covariant
 
--- The constrained constructor must be exactly the other functor.
--- A map into g or an indexed traversal has a different source.
-distributive :: Term -> Maybe Text
-distributive (Quant Universal [Binder t _,Binder g _,Binder a Type]
-              [Class _ [App (Var h) []]] (App (Former Fun) [x,y]))
-  | g == h, t /= g, x == nest t g, y == nest g t = Just "lax"
-  | g == h, t /= g, x == nest g t, y == nest t g = Just "oplax"
-  where nest u v = App (Var u) [App (Var v) [App (Var a) []]]
-distributive _ = Nothing
-
--- Constant targets include rigid class indices such as ComonadEnv.e.
--- Rep f and Key f are fixed at the chosen constructor, independently of a.
-fixed :: Term -> Maybe Text
-fixed (Quant Universal [Binder f (Arrow _ Type Type),Binder a Type] [] (App (Former Fun) [x,y]))
-  | x == fa, target y = Just "oplax"
-  | y == fa, target x = Just "lax"
+-- Use GHC's owner, kinds and residual predicates to instantiate the
+-- slice templates. The shared component decides membership, even when
+-- the method has its arguments in a different order (peek and trace).
+classify :: ReductionGraph -> [Term] -> Term -> [(Text,Text,Term)]
+classify graph owner source@(Quant Universal bs cs body) =
+  -- Symmetric constraints can make both orientations alpha-equivalent.
+  -- Prefer the written direction when the component admits both.
+  nubBy (\(s,_,_) (r,_,_) -> s == r) . sortOn (\(_,_,t) -> t /= source) $
+  [ (slice,direction,probe)
+  | App (Var f) [] <- owner, f `elem` unary
+  , Binder element Type <- bs
+  , let a = App (Var element) []
+        at x = App (Var f) [x]
+  , (slice,x,y) <- fixed f a (at a) ++ exchanges f a at
+  , (direction,arrow) <- [("lax",fun x y),("oplax",fun y x)]
+  , let probe = Quant Universal bs cs arrow
+  , connected graph source probe ]
   where
-    v = App (Var a) []
-    fa = App (Var f) [v]
-    target (App (Former Fun) [k,r]) = r == v && constant k
-    target (Fix Least n body) = body == tensor Sum (unit Product) (tensor Product v (App (Var n) []))
-    target t = constant t
-    constant (App (Con _) []) = True
-    constant (App (Con _) [u]) = u == App (Var f) []
-    constant _ = False
-fixed _ = Nothing
+    unary = [n | Binder n (Arrow _ Type Type) <- bs]
+    -- At least one class predicate must constrain the other constructor.
+    -- A predicate on the owner alone cannot reverse the law.
+    exchanges f a at =
+      [ ("distributive",at (g a),g (at a))
+      | h <- unary, h /= f, any (constrains h) cs, let g x = App (Var h) [x] ]
+    constrains h (Class _ xs) = App (Var h) [] `elem` xs
+    constrains _ _ = False
+
+    -- A rigid index may depend on the owner (Rep f, Key f) but never
+    -- the element. A reader returns the element, and a list carries
+    -- that element unchanged. NonEmpty and keyed lists have other shapes.
+    fixed f a fa =
+      [("fixed",target,fa) | target <- constants ++ map (`fun` a) indices ++ lists]
+      where
+        terms = nub (parts body)
+        constants = filter rigid terms
+        rigid (App (Con _) xs) = null xs || xs == [App (Var f) []]
+        rigid _ = False
+        indices = filter index terms
+        index (App (Former Fun) [x,y]) = index x && index y
+        index t = rigid t
+        lists = [Fix Least n (tensor Sum (unit Product) (tensor Product a (App (Var n) [])))
+                | Fix Least n _ <- terms]
+    parts t = t : case t of
+      App _ xs -> concatMap parts xs
+      Fix _ _ x -> parts x
+      Quant _ _ _ x -> parts x
+classify _ _ _ = []

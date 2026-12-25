@@ -1,7 +1,7 @@
 import guide from './guide.json' with { type: 'json' }
 import { icon } from './icons.js'
 import { classLabel, codeBlock, copyButton, esc, highlight } from './markup.js'
-import { restatements, disagreement, neighbourhood } from './atlas.js'
+import { restatements, disagreements, neighbourhood } from './atlas.js'
 import { entries } from './data.js'
 
 export const studyFor = (op) => guide.studies[op.className]
@@ -48,6 +48,13 @@ function diagram(law) {
     )
   })
   return '<h4>' + law.label + '</h4><div class="routes">' + columns.join('') + '</div>' + refs(law.refs)
+}
+
+export function binaryProvider(op) {
+  const [cls] = op.providers
+  if (!cls) return 'open question'
+  const label = cls === op.className ? 'Haskell class' : esc(cls)
+  return `<button class="outline" data-go="${esc(cls)}" aria-label="Open Haskell class ${esc(cls)} in the class graph">${icon('graph')}${label}</button>`
 }
 
 function classLink(id) {
@@ -141,7 +148,7 @@ export function renderStudy(op, system = 'operational') {
       op.operationName + ' :: ' + op.signature,
       paragraph(s.construction) +
         classes(op.providers, s.canonical, s.coincidingMethods) +
-        restatements(op.operation) + disagreement(op) +
+        restatements(op.operation) + disagreements(op.operation) +
         code +
         '<h4>Boundary case</h4>' +
         paragraph(s.boundary) +
@@ -157,7 +164,7 @@ export function renderStudy(op, system = 'operational') {
       (op.unitProviders.length ? '' : '<p class="unitStatus">open question</p>') +
         paragraph(s.unitNote) +
         classes(op.unitProviders) +
-        restatements(op.unit) +
+        restatements(op.unit) + disagreements(op.unit) +
         (s.unitCode ? snippet(s.unitCode) : '') +
         (op.unitProviders.length || s.unitCode ? '' : paragraph('No class in the catalogue provides this ' + unitLabel(op).toLowerCase() + '.')) +
         '<h4>Boundary case</h4>' +

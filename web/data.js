@@ -13,7 +13,8 @@ export const contrasts = comparisons.map(({ left, right, text }) => [left, right
 export const entries = Object.create(null)
 export const pairings = Object.create(null)
 export const structuralLinks = []
-export const declarations = relationships.filter(r => r.kind === 'superclass')
+export const { atlas } = catalogue
+export const declarations = atlas.superclasses
 
 function moduleUrl(id) {
   const c = concepts[id]
@@ -45,10 +46,12 @@ for (const [id, c] of Object.entries(concepts)) {
   }
 }
 
+for (const { subclass, superclass } of declarations) entries[subclass].parents.push(superclass)
+
 for (const r of relationships) {
   switch (r.kind) {
     case 'superclass':
-      entries[r.subclass].parents.push(r.superclass)
+      // The atlas supplies the direct hierarchy for every view.
       break
     case 'equivalence':
       pairings[r.classId] = r.presentationId
@@ -69,7 +72,6 @@ for (const r of relationships) {
 
 // All views use the same component identities. A coordinate describes
 // one presentation, while provisions point to the whole operation.
-export const { atlas } = catalogue
 export const slices = new Map(atlas.slices.map(s => [s.id, s]))
 export const operations = new Map(atlas.operations.map(o => [o.id, { ...o, edges: [], slices: [] }]))
 const operationsByClass = new Map(Object.keys(entries).map(id => [id, new Set()]))

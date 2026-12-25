@@ -93,16 +93,23 @@ Avoid copying the same list of expected names into every layer.
 ## Check the atlas
 
 Check every seed position against the compiled graph and keep the exact
-cube merge fixtures. Exercise the fixed and constrained shapes with a
-changed index, missing predicate and wrong constraint owner. Compare the
-[export](test/atlas.mjs) with independent row signatures and directions,
-including negative membership and shared coordinates. Keep the standalone
-downloads consistent with the atlas. Check every binary and unit label
-against its own provider set in the Chrome harness.
+cube merge fixtures. Match the declared edges to GHC by class and method.
+Require a distinct node for every component and a provision or a slice
+for every node. Check superclass edges and exclude redundant derivations,
+including Functor’s product strength. Verify both the shape and component
+of every inferred coordinate. Vary binder order, currying, extra
+constraints and the owner of the required predicate.
+
+Use [export tests](test/atlas.mjs) to require peek, trace, both covariant
+index methods and the exchanges by identity. Reject keyed lists, NonEmpty,
+contravariant index and tabulate, and operations taking a mapping function.
+Keep the standalone downloads consistent with the atlas. Check every
+binary and unit label against its own provider set in Node and Chrome.
 
 Run `python3 -B test/render.py --group catalogue` for the selection journey.
-Trace Apply to pairing and exclude choice, follow an operation back to
-its providers, then search for an unsliced method and reload the route.
+Trace Apply to pairing and exclude choice while changing cells and
+reloading. Follow the list disagreement from the cube through Closed to
+the graph, then search for an unsliced method and reload the route.
 Check both phone and desktop layouts.
 
 ## Check declarations against GHC
@@ -487,11 +494,24 @@ python -B test/render.py --group catalogue --group branches
 Repeat `--viewport` to add sizes to the Chrome harness. With no viewport
 arguments it runs every size. Pass browser flags after the executable.
 
-CI runs Firefox and WebKit each with `--shard 1/2` and `--shard 2/2`. The runner distributes
-whole groups in turn, keeping their ordered gestures together. New groups
-are included automatically. Omitting `--shard` runs every selected group.
-Compare the slowest job for elapsed time and the sum of group durations
-for test work. Report installation and browser startup separately.
+CI runs one job per engine with `--workers 3`. Chrome partitions the six
+viewports. Playwright distributes independent groups round-robin and keeps
+ordered gestures together. Each worker owns its browser and server. Separate
+processes isolate the Playwright driver and timeout watchdog. Run with one
+worker (the default) to profile without contention. Optional `--shard I/N`
+selects a subset of groups before work is divided. New groups are included
+automatically. Playwright’s `--only-shell` skips full Chromium, since its
+default headless launch uses the shell. The Chrome harness still runs the
+installed browser.
+
+Compare the slowest job for elapsed time and sum the job durations for
+runner time. Check the case names and timings separately. Workers overlap,
+so adding their durations measures neither of those costs. Separate setup
+and browser launch from time in the page. For example, from `0144046` to
+`6adaad1` Chrome’s first request moved from 0.9 to 8.0 seconds after
+starting the harness, while the six viewport checks took 49.8 and 50.0
+seconds. Firefox’s two jobs ran the same 49 cases once in total. Combined
+setup and teardown grew from 33.5 to 63.0 seconds.
 
 For example, Firefox took 153.4 s at `198910e` and 199.9 s at `0144046`
 on hosted runners. The added atlas journey took 2.9 s on CI. On the

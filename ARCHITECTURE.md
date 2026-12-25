@@ -54,10 +54,15 @@ that force coincidence without inferring agreement between implementations.
 [Atlas](src/Functorium/Atlas.hs) gives each weak component one operation ID.
 The public key uses a categorical cell, qualified method or shape name.
 A node has a display signature. Each provision edge also keeps the class,
-witness, declared or derived basis and its own signature. Class nodes and
-direct superclass links remain in `concepts` and `relationships`. Preserve
-the reason on each extension. An implementation disagreement belongs in
-[Interactions](src/Functorium/Interactions.hs), outside the class graph.
+witness, declared or derived basis and its own signature. Keep all declared
+methods in a component. Omit a derived edge if that class already declares
+a method there. For example, Functor supplies product strength through
+fmap. Its separate construction still passes the evidence checks.
+Class nodes live in `concepts`. The graph reads `atlas.superclasses`, the
+same direct GHC edges exported in `relationships`, including constraints.
+Preserve the reason on each extension. An implementation disagreement in
+[Interactions](src/Functorium/Interactions.hs) names the operation and
+two providers, so the same example follows the operation across views.
 
 A slice owns its layout. Cube cells reference two nodes independently,
 one for the binary map and one for the unit. They keep the ordered
@@ -70,12 +75,23 @@ binary maps and units.
 
 The other six slices have one row per component with a signature in the
 stated shape. For example application and pairing share an ID, as do
-product strength and fmap. For a constrained exchange, require the
-predicate on the other constructor and the element unchanged. A mapped
-traversal stays distinct where the guarded binder blocks reduction.
-Fixed targets use a constant, a reader at a fixed index, or the list
-carrier. Lax points into the functor, oplax points out. In Composition
-join and pure are lax. Representable supplies both inverse laws for
+product strength and fmap. Two tables discover coordinates from methods
+via the [shared graph](REDUCTION.md).
+
+- Distributive laws exchange `t (g a)` with `g (t a)`. The class owns
+  `t` and some residual class predicate must constrain `g`. Additional
+  constraints and binder order do not affect membership. The element
+  stays unchanged. A mapping argument, as in traverse or collect, falls
+  outside this shape.
+- Fixed functors admit a constant `e`, a reader `k → a`, or `[a]`.
+  The index may depend on the class, including `Rep f`, `Key f` and
+  `s → s` for peeks. Both peek and trace have the reader shape of index
+  after argument exchange. The contravariant index and tabulate take
+  `a` as reader input, so neither qualifies. The list must carry `a`
+  directly. `toKeyedList` carries pairs and `toNonEmpty` uses another
+  constructor. Lax points into the functor, oplax points out.
+
+In Composition, join and pure are lax. Representable supplies both inverse laws for
 index and tabulate. Base uses the columns for forward, backward and
 two-direction actions. Phantom requires both mapping dictionaries.
 
@@ -86,7 +102,8 @@ plane, including operations with no slice. Select an operation to see
 all its providers across pages and highlight the visible ones. The
 `slice` and `op` parameters retain a table and component. Cube points
 still use their original categorical routes. A `selected` class can
-accompany a slice, independently of its current camera.
+accompany a slice, independently of its current camera. Changing cells
+preserves this selection and the highlighted provisions across reloads.
 
 ### Class declarations and instances
 
@@ -710,8 +727,9 @@ in fresh contexts. The coordinate matrix uses a new document per size
 and projection to keep URL writes within WebKit's history limit.
 
 [CI](.github/workflows/ci.yml) tests the Linux x64 Pages archive in
-parallel browsers before serialised deployment. Firefox and WebKit each
-split independent groups between two jobs. Each Linux architecture also checks the named
+parallel browsers before serialised deployment. One runner per engine
+shares the archive and installation across three isolated browser
+processes. Each Linux architecture also checks the named
 Haskell and frontend shells and the combined development shell. It checks main again
 immediately before publishing. ARM Linux runs alongside x64.
 The [Apple Silicon workflow](.github/workflows/macos.yml) runs weekly
