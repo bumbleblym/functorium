@@ -84,21 +84,30 @@ The atlas defines the evidence statuses. Each interaction records the
 named instance examples and keys both the operation and unit of every
 participating cell.
 
-Law identifiers use the class’s own declarations first and then its
-ancestors. Multiple paths to the same method are harmless. A unique
-external declaration can occur in a coherence law. Ambiguity fails the
-export unless the author identifies the external method explicitly,
-as in Lookup’s reference to Indexable.index. Presentations use the
-class of their equivalence link and retain their local operation names.
-The documented helpers `both`, `route` and `none` keep their spelling
-alongside the resolved method. Consult the builtin namespace for
-`id`, `.` and `<$>` after checking the class and its ancestors, before
-external declarations. A law can identify a builtin or method explicitly
-for a single occurrence. Consume these annotations in equation order.
-In Arrow’s `arr id = id` the argument of `arr` is the builtin function
-and the result is Category’s method. Reject invalid or unused references.
-Resolve complete operator tokens, preserving the distinction between
-`.` and `<.>`.
+Declare a law as an ordered list of literal text and references in
+[Catalogue](src/Functorium/Catalogue.hs) or
+[Functors](src/Functorium/Functors.hs). Literal text is opaque. Each
+reference supplies its displayed spelling and its identity in the same
+place. [ClassEntry](src/Functorium/ClassEntry.hs) checks each occurrence
+before producing the equation and ordered references for the catalogue.
+
+- `Method` names a GHC declaration of the class or its ancestors. Prefer
+  the class itself. Multiple paths to one declaration are harmless.
+  Reject unknown and ambiguous names.
+- `Qualified` names an external declaration explicitly, as in Lookup’s
+  reference to Indexable.index. `Alias` gives a local spelling such as
+  `both`, `route` or `none` to a method in scope.
+- `Presented` names an operation of this presentation. Its class comes
+  from the equivalence link, including when its source is a paper.
+- `Function` selects one of the builtins `id`, `.` and `<$>`. In Arrow’s
+  `arr id = id` the argument is `Function "id"` and the result is
+  `Method "id"`, inherited from Category.
+
+An `Inverse` declaration supplies the two references in composition
+order. It generates the equation, the four references and the
+`leftInverse` tag. Ordinary equations keep their original JSON shape.
+The atlas uses the typed declaration directly. Neither matching display
+text nor an identical list of identifiers establishes an inverse.
 
 Resolve display names separately from route keys. A cube method named
 for its class can name a cell with the same normal form. Guide conversions
@@ -140,8 +149,8 @@ via the [shared graph](REDUCTION.md).
   constructor. Lax points into the functor, oplax points out.
 
 In Composition, join and pure are lax. A provider of opposite coordinates
-in two components qualifies as strong when its documented laws give both
-identity composites. Representable supplies those laws for index and
+in two components qualifies as strong when it declares both inverse
+directions for those methods. Representable supplies those laws for index and
 tabulate. Base uses the columns for forward, backward and two-direction
 actions. A constructor supporting both polarities requires both mapping
 dictionaries together, as in phantom.
@@ -789,6 +798,17 @@ pin, and both paths run the same frontend compatibility checks.
 separately from the frontend. The packaged executable uses ordinary
 libraries. An additional set of profiling objects would repeat both
 splices. Keep Haddock and both test suites in the build.
+
+Linux Nix builds already supply shared libraries. Dynamically link
+Cabal’s temporary Setup driver, the exporter and both test executables
+to avoid copying the same dependencies into each program. Both Linux
+development shells with GHC use the same Cabal setting for executables.
+The installed library keeps its static and shared forms. For the packaged
+exporter, omit Cabal’s temporary sublibrary search paths at link time.
+The installed libraries share a directory already on the search path.
+Check the exporter before Nix shrinks its RUNPATH, since shrinking a
+temporary path leaves padding that depends on the build root’s length.
+The site is still static and contains only the generated data and web assets.
 
 The Nix build runs Haddock with one worker to stabilise the order of its
 module table. Hyperlinked source still uses GHC’s unique numbers for local

@@ -8,24 +8,23 @@ import qualified Data.Map.Strict as Map
 import Functorium.Declarations (packageVersions)
 import Functorium.Model
 import qualified Functorium.Atlas as A
-import Functorium.ClassEntry (Note (..), classEntry, classWithAliases, resolveLaws)
+import Functorium.ClassEntry (Note (..), classEntry, Statement (..), Part (..), resolveLaws)
 import qualified Functorium.Functors as Functors
 
 -- A presentation has no GHC methods of its own. Its correspondence
 -- supplies the class scope even if the source is a paper.
-resolvePresentation :: ConceptId -> Concept -> Concept
-resolvePresentation (Form f) (Presentation src doc) =
-  case [c | Equivalence c g _ <- relationships catalogue, f == g] of
-    [cls] -> Presentation src doc { laws = resolveLaws cls (operations doc) [] (laws doc) }
-    _ -> error ("expected one class for " ++ show f)
-resolvePresentation _ c = c
+presentation :: PresentationId -> Source -> DocumentationFor Statement -> (ConceptId,Concept)
+presentation form src doc =
+  case [c | Equivalence c f _ <- relationships catalogue, f == form] of
+    [cls] -> (Form form, Presentation src (resolveLaws cls (operations doc) doc))
+    _ -> error ("expected one class for " ++ show form)
 
 -- | The versioned collection consumed by the web application.
 catalogue :: Catalogue
 catalogue = Catalogue
   { atlas = A.atlas (concepts catalogue)
   , packages = Map.fromList packageVersions
-  , concepts = Map.mapWithKey resolvePresentation . Map.fromList $ Functors.entries ++
+  , concepts = Map.fromList $ Functors.entries ++
     [ ( classEntry Functor
           [ Note ["Maybe"] "Maps over Just and preserves Nothing."
           , Note ["[]"] "Maps over each element."
@@ -38,8 +37,10 @@ catalogue = Catalogue
           , definition = ""
           , alternative = ""
           , laws =
-            [ Law "Identity" "fmap id x = x"
-            , Law "Composition" "fmap (g . f) x = fmap g (fmap f x)"
+            [ Law "Identity" [Method "fmap", " ", Function "id", " x = x"]
+            , Law "Composition"
+                [Method "fmap", " (g ", Function ".", " f) x = ", Method "fmap", " g (", Method "fmap"
+                , " f x)"]
             ]
           , instances = []
           , example = Example "fmap length (Just \"Haskell\")\n-- Just 7" ""
@@ -58,9 +59,15 @@ catalogue = Catalogue
           , definition = ""
           , alternative = "You can define `liftF2` instead of `(<.>)`."
           , laws =
-            [ Law "Composition" "(.) <$> u <.> v <.> w = u <.> (v <.> w)"
-            , Law "Map the argument" "x <.> (f <$> y) = (. f) <$> x <.> y"
-            , Law "Map the result" "f <$> (x <.> y) = (f .) <$> x <.> y"
+            [ Law "Composition"
+                ["(", Function ".", ") ", Function "<$>", " u ", Method "<.>", " v ", Method "<.>"
+                , " w = u ", Method "<.>", " (v ", Method "<.>", " w)"]
+            , Law "Map the argument"
+                ["x ", Method "<.>", " (f ", Function "<$>", " y) = (", Function ".", " f) "
+                , Function "<$>", " x ", Method "<.>", " y"]
+            , Law "Map the result"
+                ["f ", Function "<$>", " (x ", Method "<.>", " y) = (f ", Function ".", ") "
+                , Function "<$>", " x ", Method "<.>", " y"]
             ]
           , instances = []
           , example = Example "(+) <$> Just 2 <.> Just 3\n-- Just 5" "import Data.Functor.Apply"
@@ -80,10 +87,16 @@ catalogue = Catalogue
           , definition = ""
           , alternative = "You can define `liftA2` instead of `(<*>)`."
           , laws =
-            [ Law "Identity" "pure id <*> v = v"
-            , Law "Composition" "pure (.) <*> u <*> v <*> w = u <*> (v <*> w)"
-            , Law "Homomorphism" "pure f <*> pure x = pure (f x)"
-            , Law "Interchange" "u <*> pure y = pure ($ y) <*> u"
+            [ Law "Identity" [Method "pure", " ", Function "id", " ", Method "<*>", " v = v"]
+            , Law "Composition"
+                [Method "pure", " (", Function ".", ") ", Method "<*>", " u ", Method "<*>", " v "
+                , Method "<*>", " w = u ", Method "<*>", " (v ", Method "<*>", " w)"]
+            , Law "Homomorphism"
+                [Method "pure", " f ", Method "<*>", " ", Method "pure", " x = ", Method "pure"
+                , " (f x)"]
+            , Law "Interchange"
+                ["u ", Method "<*>", " ", Method "pure", " y = ", Method "pure", " ($ y) ", Method "<*>"
+                , " u"]
             ]
           , instances = []
           , example = Example "(+) <$> Just 2 <*> Just 3\n-- Just 5\n\npure 42 :: Maybe Int\n-- Just 42" ""
@@ -101,8 +114,12 @@ catalogue = Catalogue
           , definition = ""
           , alternative = ""
           , laws =
-            [ Law "Associativity" "(x <!> y) <!> z = x <!> (y <!> z)"
-            , Law "Mapping preserves choice" "f <$> (x <!> y) = (f <$> x) <!> (f <$> y)"
+            [ Law "Associativity"
+                ["(x ", Method "<!>", " y) ", Method "<!>", " z = x ", Method "<!>", " (y "
+                , Method "<!>", " z)"]
+            , Law "Mapping preserves choice"
+                ["f ", Function "<$>", " (x ", Method "<!>", " y) = (f ", Function "<$>", " x) "
+                , Method "<!>", " (f ", Function "<$>", " y)"]
             ]
           , instances = []
           , example = Example "Nothing <!> Just 7\n-- Just 7\n\n[1,2] <!> [3]\n-- [1,2,3]" "import Data.Functor.Alt"
@@ -120,8 +137,8 @@ catalogue = Catalogue
           , definition = ""
           , alternative = ""
           , laws =
-            [ Law "Left identity" "zero <!> x = x"
-            , Law "Right identity" "x <!> zero = x"
+            [ Law "Left identity" [Method "zero", " ", Method "<!>", " x = x"]
+            , Law "Right identity" ["x ", Method "<!>", " ", Method "zero", " = x"]
             ]
           , instances = []
           , example = Example "zero <!> Just 7\n-- Just 7\n\n[1,2] <!> zero\n-- [1,2]" "import Data.Functor.Plus"
@@ -140,10 +157,16 @@ catalogue = Catalogue
           , definition = ""
           , alternative = "You can define `join :: m (m a) -> m a` instead."
           , laws =
-            [ Law "Associativity" "(m >>- f) >>- g = m >>- (\\x -> f x >>- g)"
-            , Law "Flattening" "join . join = join . fmap join"
-            , Law "Agreement with Apply" "u <.> v = u >>- (\\f -> fmap f v)"
-            , Law "Agreement with join" "m >>- f = join (fmap f m)"
+            [ Law "Associativity"
+                ["(m ", Method ">>-", " f) ", Method ">>-", " g = m ", Method ">>-", " (\\x -> f x "
+                , Method ">>-", " g)"]
+            , Law "Flattening"
+                [Method "join", " ", Function ".", " ", Method "join", " = ", Method "join", " "
+                , Function ".", " ", Method "fmap", " ", Method "join"]
+            , Law "Agreement with Apply"
+                ["u ", Method "<.>", " v = u ", Method ">>-", " (\\f -> ", Method "fmap", " f v)"]
+            , Law "Agreement with join"
+                ["m ", Method ">>-", " f = ", Method "join", " (", Method "fmap", " f m)"]
             ]
           , instances = []
           , example = Example "[1,2] >>- (\\x -> [x, -x])\n-- [1,-1,2,-2]" "import Data.Functor.Bind"
@@ -162,10 +185,13 @@ catalogue = Catalogue
           , definition = ""
           , alternative = "The unit is `pure`, inherited from Applicative."
           , laws =
-            [ Law "Left identity" "pure a >>= k = k a"
-            , Law "Right identity" "m >>= pure = m"
-            , Law "Associativity" "(m >>= f) >>= g = m >>= (\\x -> f x >>= g)"
-            , Law "Applicative coherence" "u <*> v = u >>= (\\f -> fmap f v)"
+            [ Law "Left identity" [Method "pure", " a ", Method ">>=", " k = k a"]
+            , Law "Right identity" ["m ", Method ">>=", " ", Method "pure", " = m"]
+            , Law "Associativity"
+                ["(m ", Method ">>=", " f) ", Method ">>=", " g = m ", Method ">>=", " (\\x -> f x "
+                , Method ">>=", " g)"]
+            , Law "Applicative coherence"
+                ["u ", Method "<*>", " v = u ", Method ">>=", " (\\f -> ", Method "fmap", " f v)"]
             ]
           , instances = []
           , example = Example "Just 4 >>= \\x ->\n  if even x then Just (x `div` 2) else Nothing\n-- Just 2" ""
@@ -183,10 +209,15 @@ catalogue = Catalogue
           , definition = ""
           , alternative = ""
           , laws =
-            [ Law "Associativity" "(x <|> y) <|> z = x <|> (y <|> z)"
-            , Law "Left identity" "empty <|> x = x"
-            , Law "Right identity" "x <|> empty = x"
-            , Law "Repetition (least solutions)" "some v = (:) <$> v <*> many v\nmany v = some v <|> pure []"
+            [ Law "Associativity"
+                ["(x ", Method "<|>", " y) ", Method "<|>", " z = x ", Method "<|>", " (y "
+                , Method "<|>", " z)"]
+            , Law "Left identity" [Method "empty", " ", Method "<|>", " x = x"]
+            , Law "Right identity" ["x ", Method "<|>", " ", Method "empty", " = x"]
+            , Law "Repetition (least solutions)"
+                [Method "some", " v = (:) ", Function "<$>", " v ", Method "<*>", " ", Method "many"
+                , " v\n", Method "many", " v = ", Method "some", " v ", Method "<|>", " ", Method "pure"
+                , " []"]
             ]
           , instances = []
           , example = Example "empty <|> Just 8 <|> Just 9\n-- Just 8\n\n[1] <|> [2]\n-- [1,2]" "import Control.Applicative"
@@ -203,10 +234,14 @@ catalogue = Catalogue
           , definition = "  mzero = empty\n  mplus = (<|>)"
           , alternative = "No methods are required. Both have defaults."
           , laws =
-            [ Law "Left zero" "mzero >>= k = mzero"
-            , Law "Right zero (documented expectation)" "v >> mzero = mzero"
-            , Law "Monoid identity" "mplus mzero m = m = mplus m mzero"
-            , Law "Associativity" "mplus (mplus x y) z = mplus x (mplus y z)"
+            [ Law "Left zero" [Method "mzero", " ", Method ">>=", " k = ", Method "mzero"]
+            , Law "Right zero (documented expectation)"
+                ["v ", Method ">>", " ", Method "mzero", " = ", Method "mzero"]
+            , Law "Monoid identity"
+                [Method "mplus", " ", Method "mzero", " m = m = ", Method "mplus", " m ", Method "mzero"]
+            , Law "Associativity"
+                [Method "mplus", " (", Method "mplus", " x y) z = ", Method "mplus", " x ("
+                , Method "mplus", " y z)"]
             ]
           , instances = []
           , example = Example "[1..5] >>= \\n ->\n  if even n then pure n else mzero\n-- [2,4]" "import Control.Monad"
@@ -223,7 +258,7 @@ catalogue = Catalogue
           , definition = ""
           , alternative = ""
           , laws =
-            [ Law "Left zero" "fail msg >>= k = fail msg"
+            [ Law "Left zero" [Method "fail", " msg ", Method ">>=", " k = ", Method "fail", " msg"]
             ]
           , instances = []
           , example = Example "fail \"no match\" :: Maybe Int\n-- Nothing" ""
@@ -240,10 +275,18 @@ catalogue = Catalogue
           , definition = ""
           , alternative = ""
           , laws =
-            [ Law "Purity" "mfix (pure . h) = pure (fix h)"
-            , Law "Left shrinking" "mfix (\\x -> a >>= \\y -> f x y) = a >>= \\y -> mfix (\\x -> f x y)"
-            , Law "Sliding (strict h)" "mfix (fmap h . f) = fmap h (mfix (f . h))"
-            , Law "Nesting" "mfix (\\x -> mfix (\\y -> f x y)) = mfix (\\x -> f x x)"
+            [ Law "Purity"
+                [Method "mfix", " (", Method "pure", " ", Function ".", " h) = ", Method "pure"
+                , " (fix h)"]
+            , Law "Left shrinking"
+                [Method "mfix", " (\\x -> a ", Method ">>=", " \\y -> f x y) = a ", Method ">>="
+                , " \\y -> ", Method "mfix", " (\\x -> f x y)"]
+            , Law "Sliding (strict h)"
+                [Method "mfix", " (", Method "fmap", " h ", Function ".", " f) = ", Method "fmap"
+                , " h (", Method "mfix", " (f ", Function ".", " h))"]
+            , Law "Nesting"
+                [Method "mfix", " (\\x -> ", Method "mfix", " (\\y -> f x y)) = ", Method "mfix"
+                , " (\\x -> f x x)"]
             ]
           , instances = []
           , example = Example "fmap (take 4) (mfix (\\xs -> Just (1:xs)))\n-- Just [1,1,1,1]" "import Control.Monad.Fix"
@@ -260,8 +303,12 @@ catalogue = Catalogue
           , definition = ""
           , alternative = "You can define `mzipWith` instead."
           , laws =
-            [ Law "Naturality" "fmap (f *** g) (mzip x y) = mzip (fmap f x) (fmap g y)"
-            , Law "Information preservation" "If (() <$ x) = (() <$ y), then\nmunzip (mzip x y) = (x,y)"
+            [ Law "Naturality"
+                [Method "fmap", " (f ", Qualified Arrow "***", " g) (", Method "mzip", " x y) = "
+                , Method "mzip", " (", Method "fmap", " f x) (", Method "fmap", " g y)"]
+            , Law "Information preservation"
+                ["If (() ", Method "<$", " x) = (() ", Method "<$", " y), then\n", Method "munzip", " ("
+                , Method "mzip", " x y) = (x,y)"]
             ]
           , instances = []
           , example = Example "mzip [1,2,3] \"ab\"\n-- [(1,'a'),(2,'b')]" "import Control.Monad.Zip"
@@ -279,7 +326,9 @@ catalogue = Catalogue
           , definition = ""
           , alternative = "You can define `sconcat` instead."
           , laws =
-            [ Law "Associativity" "(x <> y) <> z = x <> (y <> z)"
+            [ Law "Associativity"
+                ["(x ", Method "<>", " y) ", Method "<>", " z = x ", Method "<>", " (y ", Method "<>"
+                , " z)"]
             ]
           , instances = []
           , example = Example "\"type\" <> \"class\"\n-- \"typeclass\"" ""
@@ -297,24 +346,29 @@ catalogue = Catalogue
           , definition = ""
           , alternative = "You can define `mconcat` instead. The default `mappend` is `(<>)`."
           , laws =
-            [ Law "Left identity" "mempty <> x = x"
-            , Law "Right identity" "x <> mempty = x"
-            , Law "Concatenation" "mconcat xs = foldr (<>) mempty xs"
+            [ Law "Left identity" [Method "mempty", " ", Method "<>", " x = x"]
+            , Law "Right identity" ["x ", Method "<>", " ", Method "mempty", " = x"]
+            , Law "Concatenation"
+                [Method "mconcat", " xs = ", Qualified Foldable "foldr", " (", Method "<>", ") "
+                , Method "mempty", " xs"]
             ]
           , instances = []
           , example = Example "mconcat [\"type\", mempty, \"class\"]\n-- \"typeclass\"" ""
           , detail = "The same underlying type can carry several monoids. Sum and Product select different operations and identities for numbers."
           }
       )
-    , ( Form Semigroupal
-      , Presentation (BasedOn Apply) Documentation
+    , ( presentation Semigroupal (BasedOn Apply) Documentation
           { operations = ["pair"]
           , description = "Pair the results of two existing computations. This presents Apply using products."
           , definition = "pair :: Apply f => f a -> f b -> f (a,b)\npair = liftF2 (,)"
           , alternative = "Equivalent interface: a Functor with `pair`."
           , laws =
-            [ Law "Naturality" "fmap (f *** g) (pair x y) = pair (fmap f x) (fmap g y)"
-            , Law "Associativity" "fmap assoc (pair (pair x y) z) = pair x (pair y z)"
+            [ Law "Naturality"
+                [Method "fmap", " (f ", Qualified Arrow "***", " g) (", Presented "pair", " x y) = "
+                , Presented "pair", " (", Method "fmap", " f x) (", Method "fmap", " g y)"]
+            , Law "Associativity"
+                [Method "fmap", " assoc (", Presented "pair", " (", Presented "pair", " x y) z) = "
+                , Presented "pair", " x (", Presented "pair", " y z)"]
             ]
           , instances =
             [ Instance "Maybe" "A missing value propagates as Nothing."
@@ -325,18 +379,23 @@ catalogue = Catalogue
           , detail = "Here `assoc ((a,b),c) = (a,(b,c))` and `(f *** g) (a,b) = (f a,g b)`. Recover application with `fmap (uncurry ($)) (pair fs xs)`."
           }
       )
-    , ( Form Monoidal
-      , Presentation (Paper "Applicative programming with effects · Conor McBride & Ross Paterson (2008) · Section 7"
+    , ( presentation Monoidal (Paper "Applicative programming with effects · Conor McBride & Ross Paterson (2008) · Section 7"
                             "https://www.staff.city.ac.uk/~ross/papers/Applicative.pdf#page=10") Documentation
           { operations = ["unit", "pair"]
           , description = "Add a unit to product pairing. This is the strong lax monoidal presentation of Applicative."
           , definition = "unit :: Applicative f => f ()\nunit = pure ()\n\npair :: Applicative f => f a -> f b -> f (a,b)\npair = liftA2 (,)"
           , alternative = "Equivalent interface: a Functor with `pair` and `unit`."
           , laws =
-            [ Law "Naturality" "fmap (f *** g) (pair x y) = pair (fmap f x) (fmap g y)"
-            , Law "Associativity" "fmap assoc (pair (pair x y) z) = pair x (pair y z)"
-            , Law "Left unit" "fmap snd (pair unit x) = x"
-            , Law "Right unit" "fmap fst (pair x unit) = x"
+            [ Law "Naturality"
+                [Method "fmap", " (f ", Qualified Arrow "***", " g) (", Presented "pair", " x y) = "
+                , Presented "pair", " (", Method "fmap", " f x) (", Method "fmap", " g y)"]
+            , Law "Associativity"
+                [Method "fmap", " assoc (", Presented "pair", " (", Presented "pair", " x y) z) = "
+                , Presented "pair", " x (", Presented "pair", " y z)"]
+            , Law "Left unit"
+                [Method "fmap", " snd (", Presented "pair", " ", Presented "unit", " x) = x"]
+            , Law "Right unit"
+                [Method "fmap", " fst (", Presented "pair", " x ", Presented "unit", ") = x"]
             ]
           , instances =
             [ Instance "Maybe" "A missing value propagates as Nothing."
@@ -348,15 +407,18 @@ catalogue = Catalogue
           , detail = "Recover `pure a = fmap (const a) unit`. Here `assoc ((a,b),c) = (a,(b,c))` and `(f *** g) (a,b) = (f a,g b)`. Recover application with `fmap (uncurry ($)) (pair fs xs)`."
           }
       )
-    , ( Form SumPairing
-      , Presentation (BasedOn Alt) Documentation
+    , ( presentation SumPairing (BasedOn Alt) Documentation
           { operations = ["branch"]
           , description = "Tag each alternative with Left or Right before combining them. This is the sum presentation of Alt."
           , definition = "branch :: Alt f => f a -> f b -> f (Either a b)\nbranch x y = (Left <$> x) <!> (Right <$> y)"
           , alternative = "Recover choice with `fmap (either id id) (branch x y)`."
           , laws =
-            [ Law "Associativity" "(u <!> v) <!> w = u <!> (v <!> w)"
-            , Law "Naturality" "f <$> (u <!> v) = (f <$> u) <!> (f <$> v)"
+            [ Law "Associativity"
+                ["(u ", Method "<!>", " v) ", Method "<!>", " w = u ", Method "<!>", " (v "
+                , Method "<!>", " w)"]
+            , Law "Naturality"
+                ["f ", Function "<$>", " (u ", Method "<!>", " v) = (f ", Function "<$>", " u) "
+                , Method "<!>", " (f ", Function "<$>", " v)"]
             ]
           , instances =
             [ Instance "Maybe" "Keeps the first Just. If both sides fail, the result is Nothing."
@@ -367,17 +429,24 @@ catalogue = Catalogue
           , detail = "The laws here use recovered choice. Equivalently, branch is natural in both arguments and associative up to reassociating nested Either values."
           }
       )
-    , ( Form SumUnit
-      , Presentation (BasedOn Plus) Documentation
+    , ( presentation SumUnit (BasedOn Plus) Documentation
           { operations = ["none", "branch"]
           , description = "Use Void as the unit of Either. This adds an impossible alternative to sum pairing."
           , definition = "none :: Plus f => f Void\nnone = zero\n\nbranch :: Alt f => f a -> f b -> f (Either a b)\nbranch x y = (Left <$> x) <!> (Right <$> y)"
           , alternative = "Recover `zero = fmap absurd none`."
           , laws =
-            [ Law "Associativity" "(u <!> v) <!> w = u <!> (v <!> w)"
-            , Law "Naturality" "f <$> (u <!> v) = (f <$> u) <!> (f <$> v)"
-            , Law "Left unit" "fmap (either absurd id) (branch none v) = v"
-            , Law "Right unit" "fmap (either id absurd) (branch v none) = v"
+            [ Law "Associativity"
+                ["(u ", Method "<!>", " v) ", Method "<!>", " w = u ", Method "<!>", " (v "
+                , Method "<!>", " w)"]
+            , Law "Naturality"
+                ["f ", Function "<$>", " (u ", Method "<!>", " v) = (f ", Function "<$>", " u) "
+                , Method "<!>", " (f ", Function "<$>", " v)"]
+            , Law "Left unit"
+                [Method "fmap", " (either absurd ", Function "id", ") (", Presented "branch", " "
+                , Presented "none", " v) = v"]
+            , Law "Right unit"
+                [Method "fmap", " (either ", Function "id", " absurd) (", Presented "branch", " v "
+                , Presented "none", ") = v"]
             ]
           , instances =
             [ Instance "Maybe" "Nothing is the identity for choice."
@@ -388,15 +457,18 @@ catalogue = Catalogue
           , detail = "Void has no defined inhabitants. The function `absurd :: Void -> a` changes the result type of the empty branch. This construction assumes natural choice and zero."
           }
       )
-    , ( Form Join
-      , Presentation (BasedOn Bind) Documentation
+    , ( presentation Join (BasedOn Bind) Documentation
           { operations = ["join"]
           , description = "Collapse two nested layers into one. This is semigroup multiplication under functor composition."
           , definition = "join :: Bind m => m (m a) -> m a\njoin x = x >>- id"
           , alternative = "Recover `m >>- k = join (fmap k m)`."
           , laws =
-            [ Law "Associativity" "join . join = join . fmap join"
-            , Law "Naturality" "fmap f . join = join . fmap (fmap f)"
+            [ Law "Associativity"
+                [Method "join", " ", Function ".", " ", Method "join", " = ", Method "join", " "
+                , Function ".", " ", Method "fmap", " ", Method "join"]
+            , Law "Naturality"
+                [Method "fmap", " f ", Function ".", " ", Method "join", " = ", Method "join", " "
+                , Function ".", " ", Method "fmap", " (", Method "fmap", " f)"]
             ]
           , instances =
             [ Instance "Maybe" "A missing value propagates as Nothing."
@@ -407,17 +479,22 @@ catalogue = Catalogue
           , detail = "Use the Apply operation induced by bind. This form and product pairing describe different operations. Join removes a layer while pair combines results."
           }
       )
-    , ( Form UnitAndJoin
-      , Presentation (BasedOn Monad) Documentation
+    , ( presentation UnitAndJoin (BasedOn Monad) Documentation
           { operations = ["pure", "join"]
           , description = "Monad is a monoid under endofunctor composition. The unit injects a value and join flattens nesting."
           , definition = "unitM :: Monad m => a -> m a\nunitM = pure\n\njoin :: Monad m => m (m a) -> m a\njoin x = x >>= id"
           , alternative = "Recover `m >>= k = join (fmap k m)`."
           , laws =
-            [ Law "Associativity" "join . join = join . fmap join"
-            , Law "Left unit" "join . pure = id"
-            , Law "Right unit" "join . fmap pure = id"
-            , Law "Naturality" "fmap f . join = join . fmap (fmap f)"
+            [ Law "Associativity"
+                [Presented "join", " ", Function ".", " ", Presented "join", " = ", Presented "join"
+                , " ", Function ".", " ", Method "fmap", " ", Presented "join"]
+            , Inverse "Left unit" (Presented "join") (Method "pure")
+            , Law "Right unit"
+                [Presented "join", " ", Function ".", " ", Method "fmap", " ", Method "pure", " = "
+                , Function "id"]
+            , Law "Naturality"
+                [Method "fmap", " f ", Function ".", " ", Presented "join", " = ", Presented "join", " "
+                , Function ".", " ", Method "fmap", " (", Method "fmap", " f)"]
             ]
           , instances =
             [ Instance "Maybe" "A missing value propagates as Nothing."
@@ -440,9 +517,13 @@ catalogue = Catalogue
           , definition = ""
           , alternative = "You can define `foldr` instead."
           , laws =
-            [ Law "Right fold" "foldr f z t = appEndo (foldMap (Endo . f) t) z"
-            , Law "Left fold" "foldl f z t = appEndo (getDual (foldMap (Dual . Endo . flip f) t)) z"
-            , Law "Consistency" "fold t = foldMap id t"
+            [ Law "Right fold"
+                [Method "foldr", " f z t = appEndo (", Method "foldMap", " (Endo ", Function "."
+                , " f) t) z"]
+            , Law "Left fold"
+                [Method "foldl", " f z t = appEndo (getDual (", Method "foldMap", " (Dual "
+                , Function ".", " Endo ", Function ".", " flip f) t)) z"]
+            , Law "Consistency" [Method "fold", " t = ", Method "foldMap", " ", Function "id", " t"]
             ]
           , instances = []
           , example = Example "foldMap show [1,2,3]\n-- \"123\"" ""
@@ -459,9 +540,11 @@ catalogue = Catalogue
           , definition = ""
           , alternative = "You can define `foldrMap1` instead."
           , laws =
-            [ Law "Consistency for monoids" "foldMap1 f t = foldMap f t"
-            , Law "Reduction" "fold1 t = foldMap1 id t"
-            , Law "Order" "foldMap1 f t = sconcat (fmap f (toNonEmpty t))"
+            [ Law "Consistency for monoids" [Method "foldMap1", " f t = ", Method "foldMap", " f t"]
+            , Law "Reduction" [Method "fold1", " t = ", Method "foldMap1", " ", Function "id", " t"]
+            , Law "Order"
+                [Method "foldMap1", " f t = ", Qualified Semigroup "sconcat", " ("
+                , Qualified Functor "fmap", " f (", Method "toNonEmpty", " t))"]
             ]
           , instances = []
           , example = Example "foldMap1 show (1 :| [2,3])\n-- \"123\"" "import Data.Foldable1\nimport Data.List.NonEmpty (NonEmpty(..))"
@@ -479,10 +562,15 @@ catalogue = Catalogue
           , definition = ""
           , alternative = "You can define `sequenceA` instead."
           , laws =
-            [ Law "Identity" "traverse Identity = Identity"
-            , Law "Composition" "traverse (Compose . fmap g . f) = Compose . fmap (traverse g) . traverse f"
-            , Law "Naturality" "h . traverse f = traverse (h . f)\n-- for applicative transformations h"
-            , Law "Coherence" "fmap = fmapDefault\nfoldMap = foldMapDefault"
+            [ Law "Identity" [Method "traverse", " Identity = Identity"]
+            , Law "Composition"
+                [Method "traverse", " (Compose ", Function ".", " ", Method "fmap", " g ", Function "."
+                , " f) = Compose ", Function ".", " ", Method "fmap", " (", Method "traverse", " g) "
+                , Function ".", " ", Method "traverse", " f"]
+            , Law "Naturality"
+                ["h ", Function ".", " ", Method "traverse", " f = ", Method "traverse", " (h "
+                , Function ".", " f)\n-- for applicative transformations h"]
+            , Law "Coherence" [Method "fmap", " = fmapDefault\n", Method "foldMap", " = foldMapDefault"]
             ]
           , instances = []
           , example = Example "traverse (\\x -> if x > 0 then Just x else Nothing) [1,2]\n-- Just [1,2]" ""
@@ -499,10 +587,16 @@ catalogue = Catalogue
           , definition = ""
           , alternative = "You can define `sequence1` instead."
           , laws =
-            [ Law "Identity" "traverse1 Identity = Identity"
-            , Law "Naturality for Apply transformations" "h . traverse1 f = traverse1 (h . f)"
-            , Law "Agreement for compatible effects" "traverse1 f t = traverse f t"
-            , Law "Composition" "traverse1 (Compose . fmap g . f) = Compose . fmap (traverse1 g) . traverse1 f"
+            [ Law "Identity" [Method "traverse1", " Identity = Identity"]
+            , Law "Naturality for Apply transformations"
+                ["h ", Function ".", " ", Method "traverse1", " f = ", Method "traverse1", " (h "
+                , Function ".", " f)"]
+            , Law "Agreement for compatible effects"
+                [Method "traverse1", " f t = ", Method "traverse", " f t"]
+            , Law "Composition"
+                [Method "traverse1", " (Compose ", Function ".", " ", Method "fmap", " g ", Function "."
+                , " f) = Compose ", Function ".", " ", Method "fmap", " (", Method "traverse1", " g) "
+                , Function ".", " ", Method "traverse1", " f"]
             ]
           , instances = []
           , example = Example "traverse1 Just (1 :| [2,3])\n-- Just (1 :| [2,3])" "import Data.Semigroup.Traversable\nimport Data.List.NonEmpty (NonEmpty(..))"
@@ -518,9 +612,12 @@ catalogue = Catalogue
           , definition = ""
           , alternative = "Alternatively, define both `first` and `second`."
           , laws =
-            [ Law "Identity" "bimap id id = id"
-            , Law "Composition" "bimap (f . g) (h . i) = bimap f h . bimap g i"
-            , Law "Superclass coherence" "second = fmap"
+            [ Law "Identity"
+                [Method "bimap", " ", Function "id", " ", Function "id", " = ", Function "id"]
+            , Law "Composition"
+                [Method "bimap", " (f ", Function ".", " g) (h ", Function ".", " i) = ", Method "bimap"
+                , " f h ", Function ".", " ", Method "bimap", " g i"]
+            , Law "Superclass coherence" [Method "second", " = ", Qualified Functor "fmap"]
             ]
           , instances = []
           , example = Example "bimap length (+1) (\"hi\", 3)\n-- (2,4)" "import Data.Bifunctor"
@@ -536,9 +633,15 @@ catalogue = Catalogue
           , definition = ""
           , alternative = "You can define `bifoldr` instead."
           , laws =
-            [ Law "Reduction" "bifold = bifoldMap id id"
-            , Law "Right fold" "bifoldMap f g = bifoldr ((<>) . f) ((<>) . g) mempty"
-            , Law "With Bifunctor" "bifoldMap f g = bifold . bimap f g"
+            [ Law "Reduction"
+                [Method "bifold", " = ", Method "bifoldMap", " ", Function "id", " ", Function "id"]
+            , Law "Right fold"
+                [Method "bifoldMap", " f g = ", Method "bifoldr", " ((", Qualified Semigroup "<>", ") "
+                , Function ".", " f) ((", Qualified Semigroup "<>", ") ", Function ".", " g) "
+                , Qualified Monoid "mempty"]
+            , Law "With Bifunctor"
+                [Method "bifoldMap", " f g = ", Method "bifold", " ", Function ".", " "
+                , Qualified Bifunctor "bimap", " f g"]
             ]
           , instances = []
           , example = Example "bifoldMap show id (3,\" apples\")\n-- \"3 apples\"" "import Data.Bifoldable"
@@ -554,9 +657,15 @@ catalogue = Catalogue
           , definition = ""
           , alternative = "`bisequenceA` is a derived helper."
           , laws =
-            [ Law "Identity" "bitraverse Identity Identity = Identity"
-            , Law "Naturality for applicative transformations" "h . bitraverse f g = bitraverse (h . f) (h . g)"
-            , Law "Composition" "bitraverse (Compose . fmap h . f) (Compose . fmap k . g) = Compose . fmap (bitraverse h k) . bitraverse f g"
+            [ Law "Identity" [Method "bitraverse", " Identity Identity = Identity"]
+            , Law "Naturality for applicative transformations"
+                ["h ", Function ".", " ", Method "bitraverse", " f g = ", Method "bitraverse", " (h "
+                , Function ".", " f) (h ", Function ".", " g)"]
+            , Law "Composition"
+                [Method "bitraverse", " (Compose ", Function ".", " ", Qualified Functor "fmap", " h "
+                , Function ".", " f) (Compose ", Function ".", " ", Qualified Functor "fmap", " k "
+                , Function ".", " g) = Compose ", Function ".", " ", Qualified Functor "fmap", " ("
+                , Method "bitraverse", " h k) ", Function ".", " ", Method "bitraverse", " f g"]
             ]
           , instances = []
           , example = Example "bitraverse Just Just (1,True)\n-- Just (1,True)" "import Data.Bitraversable"
@@ -574,9 +683,16 @@ catalogue = Catalogue
           , definition = ""
           , alternative = "You can define `duplicated` instead."
           , laws =
-            [ Law "Coassociativity" "duplicated . duplicated = fmap duplicated . duplicated"
-            , Law "Extension" "extended f . extended g = extended (f . extended g)"
-            , Law "Coherence" "extended f = fmap f . duplicated\nduplicated = extended id"
+            [ Law "Coassociativity"
+                [Method "duplicated", " ", Function ".", " ", Method "duplicated", " = ", Method "fmap"
+                , " ", Method "duplicated", " ", Function ".", " ", Method "duplicated"]
+            , Law "Extension"
+                [Method "extended", " f ", Function ".", " ", Method "extended", " g = "
+                , Method "extended", " (f ", Function ".", " ", Method "extended", " g)"]
+            , Law "Coherence"
+                [Method "extended", " f = ", Method "fmap", " f ", Function ".", " "
+                , Method "duplicated", "\n", Method "duplicated", " = ", Method "extended", " "
+                , Function "id"]
             ]
           , instances = []
           , example = Example "extended length [1,2,3]\n-- [3,2,1]" "import Data.Functor.Extend"
@@ -593,10 +709,15 @@ catalogue = Catalogue
           , definition = ""
           , alternative = "You can replace `extend` with `duplicate`."
           , laws =
-            [ Law "Left counit" "extract . duplicate = id"
-            , Law "Right counit" "fmap extract . duplicate = id"
-            , Law "Coassociativity" "duplicate . duplicate = fmap duplicate . duplicate"
-            , Law "Coherence" "extend f = fmap f . duplicate"
+            [ Inverse "Left counit" (Method "extract") (Method "duplicate")
+            , Law "Right counit"
+                [Method "fmap", " ", Method "extract", " ", Function ".", " ", Method "duplicate", " = "
+                , Function "id"]
+            , Law "Coassociativity"
+                [Method "duplicate", " ", Function ".", " ", Method "duplicate", " = ", Method "fmap"
+                , " ", Method "duplicate", " ", Function ".", " ", Method "duplicate"]
+            , Law "Coherence"
+                [Method "extend", " f = ", Method "fmap", " f ", Function ".", " ", Method "duplicate"]
             ]
           , instances = []
           , example = Example "extract (1 :| [2,3])\n-- 1" "import Control.Comonad\nimport Data.List.NonEmpty (NonEmpty(..))"
@@ -614,7 +735,8 @@ catalogue = Catalogue
           , definition = ""
           , alternative = ""
           , laws =
-            [ Law "Associativity" "o h (o g f) = o (o h g) f"
+            [ Law "Associativity"
+                [Method "o", " h (", Method "o", " g f) = ", Method "o", " (", Method "o", " h g) f"]
             ]
           , instances = []
           , example = Example "o (+1) (*2) 3\n-- 7" "import Data.Semigroupoid"
@@ -631,9 +753,10 @@ catalogue = Catalogue
           , definition = ""
           , alternative = ""
           , laws =
-            [ Law "Associativity" "h . (g . f) = (h . g) . f"
-            , Law "Left identity" "id . f = f"
-            , Law "Right identity" "f . id = f"
+            [ Law "Associativity"
+                ["h ", Method ".", " (g ", Method ".", " f) = (h ", Method ".", " g) ", Method ".", " f"]
+            , Law "Left identity" [Method "id", " ", Method ".", " f = f"]
+            , Law "Right identity" ["f ", Method ".", " ", Method "id", " = f"]
             ]
           , instances = []
           , example = Example "(C.id C.. (+1)) 4\n-- 5" "import qualified Control.Category as C"
@@ -650,14 +773,22 @@ catalogue = Catalogue
           , definition = ""
           , alternative = "You can replace `first` with `(***)`."
           , laws =
-            [ Equation "Identity" "arr id = id" [Builtin "id"]
-            , Law "Composition" "arr (f >>> g) = arr f >>> arr g"
-            , Law "Lifting" "first (arr f) = arr (first f)"
-            , Law "Sequencing" "first (f >>> g) = first f >>> first g"
-            , Law "Projection" "first f >>> arr fst = arr fst >>> f"
-            , Equation "Independence" "first f >>> arr (id *** g) = arr (id *** g) >>> first f"
-                [Builtin "id", Builtin "id"]
-            , Law "Reassociation" "first (first f) >>> arr assoc = arr assoc >>> first f"
+            [ Law "Identity" [Method "arr", " ", Function "id", " = ", Method "id"]
+            , Law "Composition"
+                [Method "arr", " (f >>> g) = ", Method "arr", " f >>> ", Method "arr", " g"]
+            , Law "Lifting"
+                [Method "first", " (", Method "arr", " f) = ", Method "arr", " (", Method "first", " f)"]
+            , Law "Sequencing"
+                [Method "first", " (f >>> g) = ", Method "first", " f >>> ", Method "first", " g"]
+            , Law "Projection"
+                [Method "first", " f >>> ", Method "arr", " fst = ", Method "arr", " fst >>> f"]
+            , Law "Independence"
+                [Method "first", " f >>> ", Method "arr", " (", Function "id", " ", Method "***"
+                , " g) = ", Method "arr", " (", Function "id", " ", Method "***", " g) >>> "
+                , Method "first", " f"]
+            , Law "Reassociation"
+                [Method "first", " (", Method "first", " f) >>> ", Method "arr", " assoc = "
+                , Method "arr", " assoc >>> ", Method "first", " f"]
             ]
           , instances = []
           , example = Example "first (+1) (3, \"ok\")\n-- (4,\"ok\")" "import Control.Arrow"
@@ -674,12 +805,19 @@ catalogue = Catalogue
           , definition = ""
           , alternative = "You can define `(+++)` instead."
           , laws =
-            [ Law "Lifting" "left (arr f) = arr (left f)"
-            , Law "Sequencing" "left (f >>> g) = left f >>> left g"
-            , Law "Injection" "f >>> arr Left = arr Left >>> left f"
-            , Equation "Independence" "left f >>> arr (id +++ g) = arr (id +++ g) >>> left f"
-                [Builtin "id", Builtin "id"]
-            , Law "Reassociation" "left (left f) >>> arr assocSum = arr assocSum >>> left f"
+            [ Law "Lifting"
+                [Method "left", " (", Method "arr", " f) = ", Method "arr", " (", Method "left", " f)"]
+            , Law "Sequencing"
+                [Method "left", " (f >>> g) = ", Method "left", " f >>> ", Method "left", " g"]
+            , Law "Injection"
+                ["f >>> ", Method "arr", " Left = ", Method "arr", " Left >>> ", Method "left", " f"]
+            , Law "Independence"
+                [Method "left", " f >>> ", Method "arr", " (", Function "id", " ", Method "+++"
+                , " g) = ", Method "arr", " (", Function "id", " ", Method "+++", " g) >>> "
+                , Method "left", " f"]
+            , Law "Reassociation"
+                [Method "left", " (", Method "left", " f) >>> ", Method "arr", " assocSum = "
+                , Method "arr", " assocSum >>> ", Method "left", " f"]
             ]
           , instances = []
           , example = Example "((+1) ||| length) (Right \"hi\")\n-- 2" "import Control.Arrow"
@@ -696,9 +834,15 @@ catalogue = Catalogue
           , definition = ""
           , alternative = ""
           , laws =
-            [ Law "Evaluation" "first (arr (\\x -> arr (\\y -> (x,y)))) >>> app = id"
-            , Law "Input composition" "first (arr (g >>>)) >>> app = second g >>> app"
-            , Law "Output composition" "first (arr (>>> h)) >>> app = app >>> h"
+            [ Law "Evaluation"
+                [Method "first", " (", Method "arr", " (\\x -> ", Method "arr", " (\\y -> (x,y)))) >>> "
+                , Method "app", " = ", Method "id"]
+            , Law "Input composition"
+                [Method "first", " (", Method "arr", " (g >>>)) >>> ", Method "app", " = "
+                , Method "second", " g >>> ", Method "app"]
+            , Law "Output composition"
+                [Method "first", " (", Method "arr", " (>>> h)) >>> ", Method "app", " = ", Method "app"
+                , " >>> h"]
             ]
           , instances = []
           , example = Example "app ((*2), 6)\n-- 12" "import Control.Arrow"
@@ -714,13 +858,23 @@ catalogue = Catalogue
           , definition = ""
           , alternative = ""
           , laws =
-            [ Law "Extension" "loop (arr f) = arr (\\b -> fst (fix (\\ ~(_,d) -> f (b,d))))"
-            , Law "Left tightening" "loop (first h >>> f) = h >>> loop f"
-            , Law "Right tightening" "loop (f >>> first h) = loop f >>> h"
-            , Equation "Sliding" "loop (f >>> arr (id *** k)) = loop (arr (id *** k) >>> f)"
-                [Builtin "id", Builtin "id"]
-            , Law "Vanishing" "loop (loop f) = loop (arr unassoc >>> f >>> arr assoc)"
-            , Law "Superposing" "second (loop f) = loop (arr assoc >>> second f >>> arr unassoc)"
+            [ Law "Extension"
+                [Method "loop", " (", Method "arr", " f) = ", Method "arr"
+                , " (\\b -> fst (fix (\\ ~(_,d) -> f (b,d))))"]
+            , Law "Left tightening"
+                [Method "loop", " (", Method "first", " h >>> f) = h >>> ", Method "loop", " f"]
+            , Law "Right tightening"
+                [Method "loop", " (f >>> ", Method "first", " h) = ", Method "loop", " f >>> h"]
+            , Law "Sliding"
+                [Method "loop", " (f >>> ", Method "arr", " (", Function "id", " ", Method "***"
+                , " k)) = ", Method "loop", " (", Method "arr", " (", Function "id", " ", Method "***"
+                , " k) >>> f)"]
+            , Law "Vanishing"
+                [Method "loop", " (", Method "loop", " f) = ", Method "loop", " (", Method "arr"
+                , " unassoc >>> f >>> ", Method "arr", " assoc)"]
+            , Law "Superposing"
+                [Method "second", " (", Method "loop", " f) = ", Method "loop", " (", Method "arr"
+                , " assoc >>> ", Method "second", " f >>> ", Method "arr", " unassoc)"]
             ]
           , instances = []
           , example = Example "loop (\\(x,y) -> (y + 1, x * 2)) 3\n-- 7" "import Control.Arrow"
@@ -736,7 +890,9 @@ catalogue = Catalogue
           , definition = ""
           , alternative = "No standalone equations are specified in Control.Arrow."
           , laws =
-            [ Law "When ArrowPlus is present" "zeroArrow <+> f = f\nf <+> zeroArrow = f"
+            [ Law "When ArrowPlus is present"
+                [Method "zeroArrow", " ", Qualified ArrowPlus "<+>", " f = f\nf "
+                , Qualified ArrowPlus "<+>", " ", Method "zeroArrow", " = f"]
             ]
           , instances = []
           , example = Example "runKleisli zeroArrow 3 :: Maybe Int\n-- Nothing" "import Control.Arrow"
@@ -752,8 +908,12 @@ catalogue = Catalogue
           , definition = ""
           , alternative = ""
           , laws =
-            [ Law "Associativity" "(f <+> g) <+> h = f <+> (g <+> h)"
-            , Law "Identity" "zeroArrow <+> f = f = f <+> zeroArrow"
+            [ Law "Associativity"
+                ["(f ", Method "<+>", " g) ", Method "<+>", " h = f ", Method "<+>", " (g "
+                , Method "<+>", " h)"]
+            , Law "Identity"
+                [Method "zeroArrow", " ", Method "<+>", " f = f = f ", Method "<+>", " "
+                , Method "zeroArrow"]
             ]
           , instances = []
           , example = Example "let f = Kleisli (\\x -> [x])\nrunKleisli (f <+> f) 4\n-- [4,4]" "import Control.Arrow"
@@ -771,15 +931,17 @@ catalogue = Catalogue
           , definition = ""
           , alternative = ""
           , laws =
-            [ Law "Identity" "contramap id = id"
-            , Law "Composition" "contramap (g . f) = contramap f . contramap g"
+            [ Law "Identity" [Method "contramap", " ", Function "id", " = ", Function "id"]
+            , Law "Composition"
+                [Method "contramap", " (g ", Function ".", " f) = ", Method "contramap", " f "
+                , Function ".", " ", Method "contramap", " g"]
             ]
           , instances = []
           , example = Example "let p = contramap length (Predicate even)\ngetPredicate p \"hi\"\n-- True" "import Data.Functor.Contravariant"
           , detail = ""
           }
       )
-    , ( classWithAliases [("both","divise")] Divise
+    , ( classEntry Divise
           [ Note ["Predicate"] "Consumes a value to produce a Boolean."
           , Note ["Comparison"] "Compares two inputs."
           , Note ["Equivalence"] "Checks whether two inputs are equivalent."
@@ -789,15 +951,17 @@ catalogue = Catalogue
           , definition = ""
           , alternative = ""
           , laws =
-            [ Law "Associativity of splitting" "both (both x y) z = both x (both y z)"
-            , Law "With compatible Divisible" "divise = divide"
+            [ Law "Associativity of splitting"
+                [Alias "both" "divise", " (", Alias "both" "divise", " x y) z = ", Alias "both" "divise"
+                , " x (", Alias "both" "divise", " y z)"]
+            , Law "With compatible Divisible" [Method "divise", " = ", Qualified Divisible "divide"]
             ]
           , instances = []
           , example = Example "let p = divise id (Predicate even) (Predicate odd)\ngetPredicate p (2,3)\n-- True" "import Data.Functor.Contravariant\nimport Data.Functor.Contravariant.Divise"
           , detail = "In the law, `both = divise (\\x -> (x,x))` sends the same value to both consumers."
           }
       )
-    , ( classWithAliases [("both","divide")] Divisible
+    , ( classEntry Divisible
           [ Note ["Predicate"] "Consumes a value to produce a Boolean."
           , Note ["Comparison"] "Compares two inputs."
           , Note ["Equivalence"] "Checks whether two inputs are equivalent."
@@ -807,16 +971,18 @@ catalogue = Catalogue
           , definition = ""
           , alternative = ""
           , laws =
-            [ Law "Associativity of splitting" "both (both x y) z = both x (both y z)"
-            , Law "Left unit" "both conquer x = x"
-            , Law "Right unit" "both x conquer = x"
+            [ Law "Associativity of splitting"
+                [Alias "both" "divide", " (", Alias "both" "divide", " x y) z = ", Alias "both" "divide"
+                , " x (", Alias "both" "divide", " y z)"]
+            , Law "Left unit" [Alias "both" "divide", " ", Method "conquer", " x = x"]
+            , Law "Right unit" [Alias "both" "divide", " x ", Method "conquer", " = x"]
             ]
           , instances = []
           , example = Example "let p = divide id (Predicate even) conquer\ngetPredicate p (4,False)\n-- True" "import Data.Functor.Contravariant\nimport Data.Functor.Contravariant.Divisible"
           , detail = "In the laws, `both = divide (\\x -> (x,x))`. For predicates, both is conjunction and conquer always returns True."
           }
       )
-    , ( classWithAliases [("route","decide")] Decide
+    , ( classEntry Decide
           [ Note ["Predicate"] "Consumes a value to produce a Boolean."
           , Note ["Comparison"] "Compares two inputs."
           , Note ["Equivalence"] "Checks whether two inputs are equivalent."
@@ -826,15 +992,17 @@ catalogue = Catalogue
           , definition = ""
           , alternative = ""
           , laws =
-            [ Law "Reassociation" "route (route x y) z = contramap assocSum (route x (route y z))"
-            , Law "With compatible Decidable" "decide = choose"
+            [ Law "Reassociation"
+                [Alias "route" "decide", " (", Alias "route" "decide", " x y) z = ", Method "contramap"
+                , " assocSum (", Alias "route" "decide", " x (", Alias "route" "decide", " y z))"]
+            , Law "With compatible Decidable" [Method "decide", " = ", Qualified Decidable "choose"]
             ]
           , instances = []
           , example = Example "let p = decide id (Predicate even) (Predicate (null :: String -> Bool))\ngetPredicate p (Right \"\")\n-- True" "import Data.Functor.Contravariant\nimport Data.Functor.Contravariant.Decide"
           , detail = "Here route combines consumers using the identity split on Either. assocSum moves the parentheses in Either (Either a b) c to the right."
           }
       )
-    , ( classWithAliases [("route","decide"),("none","conclude")] Conclude
+    , ( classEntry Conclude
           [ Note ["Predicate"] "Consumes a value to produce a Boolean."
           , Note ["Comparison"] "Compares two inputs."
           , Note ["Equivalence"] "Checks whether two inputs are equivalent."
@@ -844,15 +1012,19 @@ catalogue = Catalogue
           , definition = ""
           , alternative = ""
           , laws =
-            [ Law "Left unit" "route none x = contramap (either absurd id) x"
-            , Law "Right unit" "route x none = contramap (either id absurd) x"
+            [ Law "Left unit"
+                [Alias "route" "decide", " ", Alias "none" "conclude", " x = ", Method "contramap"
+                , " (either absurd ", Function "id", ") x"]
+            , Law "Right unit"
+                [Alias "route" "decide", " x ", Alias "none" "conclude", " = ", Method "contramap"
+                , " (either ", Function "id", " absurd) x"]
             ]
           , instances = []
           , example = Example "let p = decide Left (Predicate odd) (conclude id)\ngetPredicate p 5\n-- True" "import Data.Functor.Contravariant\nimport Data.Functor.Contravariant.Decide\nimport Data.Functor.Contravariant.Conclude"
           , detail = "Use `route = decide id` and `none = conclude id`. A value of Void cannot be supplied, so the other consumer handles every possible input."
           }
       )
-    , ( classWithAliases [("route","choose"),("none","lose")] Decidable
+    , ( classEntry Decidable
           [ Note ["Predicate"] "Consumes a value to produce a Boolean."
           , Note ["Comparison"] "Compares two inputs."
           , Note ["Equivalence"] "Checks whether two inputs are equivalent."
@@ -862,9 +1034,15 @@ catalogue = Catalogue
           , definition = ""
           , alternative = ""
           , laws =
-            [ Law "Reassociation" "route (route x y) z = contramap assocSum (route x (route y z))"
-            , Law "Left unit" "route none x = contramap (either absurd id) x"
-            , Law "Right unit" "route x none = contramap (either id absurd) x"
+            [ Law "Reassociation"
+                [Alias "route" "choose", " (", Alias "route" "choose", " x y) z = ", Method "contramap"
+                , " assocSum (", Alias "route" "choose", " x (", Alias "route" "choose", " y z))"]
+            , Law "Left unit"
+                [Alias "route" "choose", " ", Alias "none" "lose", " x = ", Method "contramap"
+                , " (either absurd ", Function "id", ") x"]
+            , Law "Right unit"
+                [Alias "route" "choose", " x ", Alias "none" "lose", " = ", Method "contramap"
+                , " (either ", Function "id", " absurd) x"]
             ]
           , instances = []
           , example = Example "let p = choose id (Predicate even) (Predicate (null :: String -> Bool))\ngetPredicate p (Left 4)\n-- True" "import Data.Functor.Contravariant\nimport Data.Functor.Contravariant.Divisible"
@@ -881,9 +1059,13 @@ catalogue = Catalogue
           , definition = ""
           , alternative = "Alternatively, define both `lmap` and `rmap`."
           , laws =
-            [ Law "Identity" "dimap id id = id"
-            , Law "Composition" "dimap (f . g) (h . i) = dimap g h . dimap f i"
-            , Law "Coherence" "dimap f g = lmap f . rmap g"
+            [ Law "Identity"
+                [Method "dimap", " ", Function "id", " ", Function "id", " = ", Function "id"]
+            , Law "Composition"
+                [Method "dimap", " (f ", Function ".", " g) (h ", Function ".", " i) = ", Method "dimap"
+                , " g h ", Function ".", " ", Method "dimap", " f i"]
+            , Law "Coherence"
+                [Method "dimap", " f g = ", Method "lmap", " f ", Function ".", " ", Method "rmap", " g"]
             ]
           , instances = []
           , example = Example "dimap length show (+1) \"cat\"\n-- \"4\"" "import Data.Profunctor"

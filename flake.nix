@@ -21,6 +21,12 @@
             ./LICENSE ./README.md ./THIRD_PARTY_NOTICES.txt
           ];
         };
+        # Linux supplies shared libraries already. Link the temporary Cabal
+        # driver, the two test executables and the exporter against them.
+        preCompileBuildDriver = pkgs.lib.optionalString pkgs.stdenv.hostPlatform.isLinux ''
+          setupCompileFlags="$setupCompileFlags -dynamic"
+        '';
+        enableSharedExecutables = pkgs.stdenv.hostPlatform.isLinux;
         # ghc-pkg in the preprocessor must see the DB used by Cabal.
         preConfigure = ''
           export FUNCTORIUM_PACKAGE_DB="$packageConfDir"
@@ -38,6 +44,17 @@
           "--with-ghc=${pkgs.writeShellScript "public-library-ghc" ''
             case " $* " in
               *" -outputdir dist/build "*) set -- "$@" -j1 ;;
+              # Cabal supplies the installed library directory as well as
+              # temporary sublibrary paths. Shrinking RUNPATH after linking
+              # leaves padding proportional to the length of the build root.
+              *" -o dist/build/functorium-catalogue/functorium-catalogue "*)
+                for arg do
+                  shift
+                  case "$arg" in
+                    -optl-Wl,-rpath,"$PWD"/dist/build/*) continue ;;
+                  esac
+                  set -- "$@" "$arg"
+                done ;;
             esac
             exec ghc "$@"
           ''}"
@@ -63,6 +80,15 @@
             exec ghc-pkg "$@"
           ''}"
         ];
+        postBuild = pkgs.lib.optionalString pkgs.stdenv.hostPlatform.isLinux ''
+          # Check before fixup, even when two build roots have equal length.
+          exe=dist/build/functorium-catalogue/functorium-catalogue
+          runpath=$(${pkgs.patchelf}/bin/patchelf --print-rpath "$exe")
+          if [[ "$runpath" == *"$PWD"* ]]; then
+            echo "Temporary build path in exporter RUNPATH" >&2
+            exit 1
+          fi
+        '';
         # The site and both test executables use the ordinary libraries.
         # Building a second set of .p_o files reruns both GHC splices.
         enableLibraryProfiling = false;
@@ -152,7 +178,10 @@
               (pkgs.haskellPackages.ghcWithPackages (p: [ p.aeson ] ++ evidencePackages p))
             ];
             # All library dependencies are in GHC's package database.
-            CABAL_CONFIG = pkgs.writeText "cabal-config" "active-repositories: :none\n";
+            CABAL_CONFIG = pkgs.writeText "cabal-config" (
+              "active-repositories: :none\n"
+              + pkgs.lib.optionalString pkgs.stdenv.hostPlatform.isLinux "executable-dynamic: True\n"
+            );
           };
         in {
           haskell = pkgs.mkShellNoCC haskell;

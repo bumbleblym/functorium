@@ -18,6 +18,7 @@ import qualified Signatures
 import Functorium hiding (Contravariant, left, right)
 import qualified Data.Set as Set
 import Functorium.Evidence (Provision (..), providers, provisions)
+import qualified Functorium.Atlas as Atlas
 import qualified Functorium.Model as M
 import Checked
 import qualified Functorium.Normal as Search
@@ -522,6 +523,21 @@ checkCatalogue :: IO ()
 checkCatalogue = do
   check "Aeson byte round trip" (eitherDecode (encode catalogue) == Right catalogue)
   check "Aeson value round trip" (fromJSON (toJSON catalogue) == Success catalogue)
+  -- Keep the rendered text and identifiers unchanged. Either missing
+  -- declaration alone must cost Representable its strong pair.
+  let docs = documentation (concepts catalogue Map.! Class Representable)
+      inverses = [l | l@LeftInverse {} <- laws docs]
+  check "both Representable inverses declared" (length inverses == 2)
+  forM_ inverses $ \target -> do
+    let erase l | l == target = Equation (M.name l) (equation l) (identifiers l)
+                | otherwise = l
+        change c = c { documentation = docs { laws = map erase (laws docs) } }
+        altered = Map.adjust change (Class Representable) (concepts catalogue)
+    check "ordinary equations do not prove strong coordinates" $
+      atlasSlices (Atlas.atlas altered) /= atlasSlices (atlas catalogue)
+  check "contradictory inverse metadata cannot be decoded" $
+    isLeft (eitherDecode "{\"name\":\"bad\",\"kind\":\"leftInverse\",\"equation\":\"id\",\"identifiers\":[]}"
+      :: Either String Law)
   check "all class and presentation IDs have matching entries" $
     Map.keys (concepts catalogue) == map Class universe ++ map Form universe
   check "complete package metadata" (Map.keys (packages catalogue) == universe)

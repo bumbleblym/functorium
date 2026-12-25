@@ -180,6 +180,17 @@ for (const id of Object.keys(entries)) for (const ref of refs(id)) {
     assert(catalogue.relationships.some(e => e.presentationId === id && e.classId === ref.class))
   } else method(ref.class,ref.name)
 }
+// Each declared composition carries the ordered references used by the
+// atlas. Older downloaded snapshots can still display the plain equations.
+for (const concept of Object.values(catalogue.concepts)) for (const law of concept.laws) {
+  if (law.kind === undefined) continue
+  assert.equal(law.kind, 'leftInverse')
+  const [outer, composition, inner, result] = law.identifiers
+  assert.equal(law.identifiers.length, 4)
+  assert.deepEqual(composition, {kind:'builtin', name:'.'})
+  assert.deepEqual(result, identity)
+  assert.equal(law.equation, (outer.alias ?? outer.name) + ' . ' + (inner.alias ?? inner.name) + ' = id')
+}
 assert.match(tableView(slices.get('closed'),null,pairing), /disagree on lists/)
 const html = studies.get(initialPoint.id)
 for (const text of ['Zip.zip','MonadZip.mzip','Disagreement','[(1,3),(2,4)]','Reader r'])

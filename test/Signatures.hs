@@ -3,15 +3,15 @@
 
 module Signatures (checkSignatures) where
 
-import Control.Exception (ErrorCall, evaluate, try)
 import Control.Monad (forM_)
+import Data.Either (isLeft)
 import qualified Data.Foldable as Foldable
 import qualified Data.List as List
 import qualified Data.Map.Strict as Map
 import qualified Data.Set as Set
 import qualified Functorium as C
 import Functorium.Constructors (known, origin, directionalWitnesses)
-import Functorium.ClassEntry (Note (..), attachDescriptions, resolveIdentifier, resolveLaws)
+import Functorium.ClassEntry (Note (..), attachDescriptions, resolveIdentifier, resolveLaw, Statement (..), Part (..))
 import qualified Functorium.Declarations as D
 import Functorium.Universe (universe)
 import Functorium.Evidence (derivedOwner, indexSignatures)
@@ -370,25 +370,35 @@ checkShapes = do
 
 checkSignatures :: IO ()
 checkSignatures = do
-  check "law identifiers respect scope, ambiguity and builtins" $
+  check "law methods respect scope, ambiguity and explicit external references" $
     let index = resolveIdentifier C.Functor
-        resolves c ps n = resolveIdentifier c ps n == Right (Just (C.MethodRef c n))
+        resolves c ps n = resolveIdentifier c ps n == Right (C.MethodRef c n)
     in resolves C.Representable [C.Indexable] "index" &&
-       index [C.Indexable,C.Indexable] "index" == Right (Just (C.MethodRef C.Indexable "index")) &&
-       either (const True) (const False) (index [C.Indexable,C.Representable] "index") &&
+       index [C.Indexable,C.Indexable] "index" == Right (C.MethodRef C.Indexable "index") &&
+       isLeft (index [C.Indexable,C.Representable] "index") &&
        all (resolves C.Category []) ["id","."] &&
-       all (\n -> resolveIdentifier C.Arrow [C.Category] n == Right (Just (C.MethodRef C.Category n))) ["id","."] &&
-       all (\n -> resolveIdentifier C.Functor [] n == Right (Just (C.Builtin n))) ["id",".","<$>"]
+       all (\n -> resolveIdentifier C.Arrow [C.Category] n == Right (C.MethodRef C.Category n)) ["id","."] &&
+       all (isLeft . index []) ["id",".","<$>","index","foldMap"] &&
+       resolveLaw C.Lookup [] (Law "external" [Qualified C.Indexable "index"]) ==
+         Right (C.Equation "external" "index" [C.MethodRef C.Indexable "index"])
   check "arr embeds function identity into the category" $
-    let law = C.Equation "Identity" "arr id = id" [C.Builtin "id", C.MethodRef C.Category "id"]
-    in map C.identifiers (resolveLaws C.Arrow [] [] [law]) ==
-       [[C.MethodRef C.Arrow "arr",C.Builtin "id",C.MethodRef C.Category "id"]]
-  forM_ [C.Builtin "arr",C.Builtin ".",C.MethodRef C.Functor "id"] $ \ref -> do
-    let law = C.Equation "Identity" "arr id = id" [ref]
-    result <- try (evaluate (length (concatMap C.identifiers (resolveLaws C.Arrow [] [] [law]))))
-    check ("invalid or unused law reference " ++ show ref) $ case (result :: Either ErrorCall Int) of
-      Left _ -> True
-      Right _ -> False
+    resolveLaw C.Arrow [] (Law "Identity" [Method "arr"," ",Function "id"," = ",Method "id"]) ==
+      Right (C.Equation "Identity" "arr id = id"
+        [C.MethodRef C.Arrow "arr",C.Builtin "id",C.MethodRef C.Category "id"])
+  check "literal prose, operators and names contribute no references" $
+    let body = "id . index <$> fmap <.> arr -- id"
+    in resolveLaw C.Arrow [] (Law "opaque" [Literal body]) == Right (C.Equation "opaque" body [])
+  check "reference order comes from occurrences, including builtins after methods" $
+    resolveLaw C.Arrow [] (Law "reverse" [Method "id"," = ",Method "arr"," ",Function "id"]) ==
+      Right (C.Equation "reverse" "id = arr id"
+        [C.MethodRef C.Category "id",C.MethodRef C.Arrow "arr",C.Builtin "id"])
+  forM_ ["id",".","<$>"] $ \n ->
+    check "explicit function namespace" $
+      resolveLaw C.Functor [] (Law "builtin" [Function n]) == Right (C.Equation "builtin" n [C.Builtin n])
+  forM_ [Function "arr",Qualified C.Functor "id",Method "fmap",Alias "both" "unknown",Presented "unit"] $ \part ->
+    check "invalid law reference rejected at its use" (isLeft (resolveLaw C.Arrow [] (Law "bad" [part])))
+  check "an inverse requires two resolved references" $
+    isLeft (resolveLaw C.Representable [] (Inverse "invalid" "index" (Method "tabulate")))
   let term = quantifyTerm Universal (Binder (name 'u') (Arrow Covariant Type Type) : binders "ab")
                (App (Var (name 'u')) [tensor Product (v 'a') (v 'b')])
   check "derived owner uses the catalogue binder, independent of both source spellings" $

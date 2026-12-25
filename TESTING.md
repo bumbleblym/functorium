@@ -115,10 +115,15 @@ index methods and the exchanges by identity. Reject keyed lists, NonEmpty,
 contravariant index and tabulate, and indexed traversals. Require
 traverse, mapM, traverse1, crosswalk, collect and collectM to meet their
 respective exchange methods. Keep Applicative and Monad distinct.
-Resolve namesakes by class, check ambiguous inherited methods and
-exercise the builtin symbols separately. Check the two meanings of `id`
-in `arr id = id` in order. Reject invalid methods, unknown builtins and
-unused annotations. Check disagreement keys in
+Resolve namesakes by class and reject ambiguous inherited methods.
+Require literal prose containing method and operator names to yield
+no references. Check both orders of the builtin and inherited `id` in
+Arrow. Reject unknown methods, builtins, local spellings and presentation
+operations. Replace either declared Representable inverse with an
+ordinary equation that has identical text and references. The atlas
+must lose its strong evidence in both trials. Require both the Aeson
+round trip and rejection of inconsistent inverse data.
+Check disagreement keys in
 both orders and require an open result on a different instance.
 Distinguish free units from unanswered cells.
 Keep the standalone downloads consistent with the atlas. Check every
@@ -527,6 +532,15 @@ including installed interfaces, Haddock indexes and HTML. Use
 nix build --no-link .#functorium
 time nix build --rebuild --no-link -L .#functorium
 ```
+
+To isolate link costs, keep sources, packages and core count fixed.
+Time the Cabal Setup link and the three executable links separately.
+Compare the installed exporters’ output bytes and the complete
+documentation trees. In fresh Cabal build directories compare
+`cabal build all --disable-executable-dynamic` with
+`cabal build all --enable-executable-dynamic`. Use each directory’s
+link setting for its test run and exporter. Check that the combined
+shell reuses the Haskell shell’s build on the release configuration.
 
 To isolate interpreter costs, time the package build phase on the same
 revision with the same core count. Measure Haddock, setup, checks and

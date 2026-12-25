@@ -5,7 +5,7 @@
 module Functorium.Functors (entries, links) where
 
 import Functorium.Model
-import Functorium.ClassEntry (Note (..), classEntry)
+import Functorium.ClassEntry (Note (..), classEntry, Statement (..), Part (..))
 
 entries :: [(ConceptId, Concept)]
 entries =
@@ -18,8 +18,11 @@ entries =
         , definition = ""
         , alternative = ""
         , laws =
-          [ Law "Identity" "invmap id id = id"
-          , Law "Composition" "invmap g g' . invmap f f' = invmap (g . f) (f' . g')"
+          [ Law "Identity"
+              [Method "invmap", " ", Function "id", " ", Function "id", " = ", Function "id"]
+          , Law "Composition"
+              [Method "invmap", " g g' ", Function ".", " ", Method "invmap", " f f' = "
+              , Method "invmap", " (g ", Function ".", " f) (f' ", Function ".", " g')"]
           ]
         , instances = []
         , example = Example "invmap (+1) (subtract 1) (Just 4)\n-- Just 5"
@@ -35,8 +38,10 @@ entries =
         , definition = ""
         , alternative = "Alternatively define `gather` with both a constructor and a splitter."
         , laws =
-          [ Law "Pairing" "gathered = gather (,) id"
-          , Law "Reshaping" "gather f g x y = invmap (uncurry f) g (gathered x y)"
+          [ Law "Pairing" [Method "gathered", " = ", Method "gather", " (,) ", Function "id"]
+          , Law "Reshaping"
+              [Method "gather", " f g x y = ", Method "invmap", " (uncurry f) g (", Method "gathered"
+              , " x y)"]
           ]
         , instances = []
         , example = Example "unwrapFunctor (gathered (WrapFunctor (Just 2)) (WrapFunctor (Just 'x')))\n-- Just (2,'x')"
@@ -52,8 +57,11 @@ entries =
         , definition = ""
         , alternative = ""
         , laws =
-          [ Law "Left unit" "invmap snd ((,) ()) (gathered (knot ()) x) = x"
-          , Law "Right unit" "invmap fst (\\a -> (a, ())) (gathered x (knot ())) = x"
+          [ Law "Left unit"
+              [Method "invmap", " snd ((,) ()) (", Method "gathered", " (", Method "knot", " ()) x) = x"]
+          , Law "Right unit"
+              [Method "invmap", " fst (\\a -> (a, ())) (", Method "gathered", " x (", Method "knot"
+              , " ())) = x"]
           ]
         , instances = []
         , example = Example "unwrapFunctor (knot 7 :: WrappedFunctor Maybe Int)\n-- Just 7"
@@ -69,8 +77,10 @@ entries =
         , definition = ""
         , alternative = "Alternatively define `swerve` with two injections and a case split."
         , laws =
-          [ Law "Tagged choice" "swerved = swerve Left Right id"
-          , Law "Reshaping" "swerve l r split x y = invmap (either l r) split (swerved x y)"
+          [ Law "Tagged choice" [Method "swerved", " = ", Method "swerve", " Left Right ", Function "id"]
+          , Law "Reshaping"
+              [Method "swerve", " l r split x y = ", Method "invmap", " (either l r) split ("
+              , Method "swerved", " x y)"]
           ]
         , instances = []
         , example = Example "unwrapFunctor (swerved (WrapFunctor (Just 1)) (WrapFunctor (Just 'x')))\n-- Just (Left 1)"
@@ -86,7 +96,9 @@ entries =
         , definition = ""
         , alternative = ""
         , laws =
-          [ Law "Left unit" "invmap (either absurd id) Right (swerved (reject id) x) = x"
+          [ Law "Left unit"
+              [Method "invmap", " (either absurd ", Function "id", ") Right (", Method "swerved", " ("
+              , Method "reject", " ", Function "id", ") x) = x"]
           ]
         , instances = []
         , example = Example "unwrapFunctor (reject id :: WrappedFunctor Maybe Void)\n-- Nothing"
@@ -102,8 +114,9 @@ entries =
         , definition = ""
         , alternative = "Use the methods inherited from Inplus and Inplicative."
         , laws =
-          [ Law "Inherited choice" "swerved = swerve Left Right id"
-          , Law "Inherited product" "gathered = gather (,) id"
+          [ Law "Inherited choice"
+              [Method "swerved", " = ", Method "swerve", " Left Right ", Function "id"]
+          , Law "Inherited product" [Method "gathered", " = ", Method "gather", " (,) ", Function "id"]
           ]
         , instances = []
         , example = Example "unwrapFunctor (swerved (knot 1) (knot 'x') :: WrappedFunctor Maybe (Either Int Char))\n-- Just (Left 1)"
@@ -120,7 +133,8 @@ entries =
         , definition = ""
         , alternative = "Alternatively define `unzipWith`. The helper `unzipDefault` uses two projections."
         , laws =
-          [ Law "Projections" "unzip p = (fmap fst p, fmap snd p)"
+          [ Law "Projections"
+              [Method "unzip", " p = (", Method "fmap", " fst p, ", Method "fmap", " snd p)"]
           ]
         , instances = []
         , example = Example "Z.unzip [(1,'a'),(2,'b')]\n-- ([1,2],\"ab\")"
@@ -137,8 +151,8 @@ entries =
         , definition = ""
         , alternative = "Alternatively define `zipWith`."
         , laws =
-          [ Law "Idempotence" "zip xs xs = fmap (\\x -> (x,x)) xs"
-          , Law "Symmetry" "zip xs ys = fmap swap (zip ys xs)"
+          [ Law "Idempotence" [Method "zip", " xs xs = ", Method "fmap", " (\\x -> (x,x)) xs"]
+          , Law "Symmetry" [Method "zip", " xs ys = ", Method "fmap", " swap (", Method "zip", " ys xs)"]
           ]
         , instances = []
         , example = Example "Z.zip [1,2,3] \"xy\"\n-- [(1,'x'),(2,'y')]"
@@ -155,8 +169,10 @@ entries =
         , definition = ""
         , alternative = ""
         , laws =
-          [ Law "Left unit" "zip (repeat a) ys = fmap ((,) a) ys"
-          , Law "Right unit" "zip xs (repeat b) = fmap (\\x -> (x,b)) xs"
+          [ Law "Left unit"
+              [Method "zip", " (", Method "repeat", " a) ys = ", Method "fmap", " ((,) a) ys"]
+          , Law "Right unit"
+              [Method "zip", " xs (", Method "repeat", " b) = ", Method "fmap", " (\\x -> (x,b)) xs"]
           ]
         , instances = []
         , example = Example "take 3 (Z.repeat True)\n-- [True,True,True]"
@@ -173,8 +189,9 @@ entries =
         , definition = ""
         , alternative = "Alternatively define `alignWith`."
         , laws =
-          [ Law "Idempotence" "align xs xs = fmap (\\a -> These a a) xs"
-          , Law "Mapping" "alignWith f xs ys = fmap f (align xs ys)"
+          [ Law "Idempotence" [Method "align", " xs xs = ", Method "fmap", " (\\a -> These a a) xs"]
+          , Law "Mapping"
+              [Method "alignWith", " f xs ys = ", Method "fmap", " f (", Method "align", " xs ys)"]
           ]
         , instances = []
         , example = Example "align [1,2] \"x\"\n-- [These 1 'x',This 2]"
@@ -191,8 +208,8 @@ entries =
         , definition = ""
         , alternative = ""
         , laws =
-          [ Law "Left unit" "align nil ys = fmap That ys"
-          , Law "Right unit" "align xs nil = fmap This xs"
+          [ Law "Left unit" [Method "align", " ", Method "nil", " ys = ", Method "fmap", " That ys"]
+          , Law "Right unit" [Method "align", " xs ", Method "nil", " = ", Method "fmap", " This xs"]
           ]
         , instances = []
         , example = Example "align (nil :: [Int]) \"ab\"\n-- [That 'a',That 'b']"
@@ -209,7 +226,7 @@ entries =
         , definition = ""
         , alternative = "Alternatively define `unalignWith`."
         , laws =
-          [ Law "Recovery" "unalign (align xs ys) = (xs,ys)"
+          [ Law "Recovery" [Method "unalign", " (", Method "align", " xs ys) = (xs,ys)"]
           ]
         , instances = []
         , example = Example "unalign (IntMap.singleton 7 (These 2 'a'))\n-- (fromList [(7,2)],fromList [(7,'a')])"
@@ -226,8 +243,10 @@ entries =
         , definition = ""
         , alternative = "Alternatively define `sequenceL`."
         , laws =
-          [ Law "Sequencing" "sequenceL = crosswalk id"
-          , Law "Mapping" "crosswalk f = sequenceL . fmap f"
+          [ Law "Sequencing" [Method "sequenceL", " = ", Method "crosswalk", " ", Function "id"]
+          , Law "Mapping"
+              [Method "crosswalk", " f = ", Method "sequenceL", " ", Function ".", " ", Method "fmap"
+              , " f"]
           ]
         , instances = []
         , example = Example "crosswalk id [[1,2],[3]]\n-- [[1,3],[2]]"
@@ -243,8 +262,8 @@ entries =
         , definition = ""
         , alternative = ""
         , laws =
-          [ Law "Forget the key" "mapWithKey (const f) = fmap f"
-          , Law "Identity" "mapWithKey (const id) = id"
+          [ Law "Forget the key" [Method "mapWithKey", " (const f) = ", Method "fmap", " f"]
+          , Law "Identity" [Method "mapWithKey", " (const ", Function "id", ") = ", Function "id"]
           ]
         , instances = []
         , example = Example "K.mapWithKey (,) \"ab\"\n-- [(0,'a'),(1,'b')]"
@@ -260,8 +279,9 @@ entries =
         , definition = ""
         , alternative = "Alternatively define `zipWith`."
         , laws =
-          [ Law "Pairing" "zip = zipWith (,)"
-          , Law "Mapping" "zipWith f xs ys = fmap (uncurry f) (zip xs ys)"
+          [ Law "Pairing" [Method "zip", " = ", Method "zipWith", " (,)"]
+          , Law "Mapping"
+              [Method "zipWith", " f xs ys = ", Method "fmap", " (uncurry f) (", Method "zip", " xs ys)"]
           ]
         , instances = []
         , example = Example "K.zip \"ab\" [10,20,30]\n-- [('a',10),('b',20)]"
@@ -277,8 +297,9 @@ entries =
         , definition = ""
         , alternative = ""
         , laws =
-          [ Law "Ignore keys" "zipWithKey (const f) = zipWith f"
-          , Law "Keyed pairing" "zipWithKey (\\k a b -> (k,(a,b))) xs ys = keyed (zip xs ys)"
+          [ Law "Ignore keys" [Method "zipWithKey", " (const f) = ", Method "zipWith", " f"]
+          , Law "Keyed pairing"
+              [Method "zipWithKey", " (\\k a b -> (k,(a,b))) xs ys = keyed (", Method "zip", " xs ys)"]
           ]
         , instances = []
         , example = Example "K.zipWithKey (\\i x y -> i + x + y) [1,2] [3,4]\n-- [4,7]"
@@ -294,8 +315,8 @@ entries =
         , definition = ""
         , alternative = ""
         , laws =
-          [ Equation "Default for total indexing" "lookupDefault k xs = Just (index xs k)"
-              [MethodRef Indexable "index"]
+          [ Law "Default for total indexing"
+              ["lookupDefault k xs = Just (", Qualified Indexable "index", " xs k)"]
           ]
         , instances = []
         , example = Example "K.lookup 3 \"ab\"\n-- Nothing"
@@ -311,7 +332,7 @@ entries =
         , definition = ""
         , alternative = ""
         , laws =
-          [ Law "Present keys" "lookup k xs = Just a  ⇒  index xs k = a"
+          [ Law "Present keys" [Method "lookup", " k xs = Just a  ⇒  ", Method "index", " xs k = a"]
           ]
         , instances = []
         , example = Example "K.index \"abc\" 1\n-- 'b'"
@@ -327,8 +348,8 @@ entries =
         , definition = ""
         , alternative = ""
         , laws =
-          [ Law "Identity" "adjust id k = id"
-          , Law "Replace" "replace k a = adjust (const a) k"
+          [ Law "Identity" [Method "adjust", " ", Function "id", " k = ", Function "id"]
+          , Law "Replace" [Method "replace", " k a = ", Method "adjust", " (const a) k"]
           ]
         , instances = []
         , example = Example "K.adjust (*10) 1 [2,3,4]\n-- [2,30,4]"
@@ -344,7 +365,7 @@ entries =
         , definition = ""
         , alternative = "Alternatively define `foldrWithKey`."
         , laws =
-          [ Law "Forget keys" "foldMapWithKey (const f) = foldMap f"
+          [ Law "Forget keys" [Method "foldMapWithKey", " (const f) = ", Method "foldMap", " f"]
           ]
         , instances = []
         , example = Example "K.foldMapWithKey (\\i x -> [(i,x)]) \"ab\"\n-- [(0,'a'),(1,'b')]"
@@ -360,7 +381,7 @@ entries =
         , definition = ""
         , alternative = ""
         , laws =
-          [ Law "Forget keys" "foldMapWithKey1 (const f) = foldMap1 f"
+          [ Law "Forget keys" [Method "foldMapWithKey1", " (const f) = ", Method "foldMap1", " f"]
           ]
         , instances = []
         , example = Example "K.foldMapWithKey1 (\\i x -> [(i,x)]) ('a' :| \"b\")\n-- [(0,'a'),(1,'b')]"
@@ -376,7 +397,7 @@ entries =
         , definition = ""
         , alternative = ""
         , laws =
-          [ Law "Forget keys" "traverseWithKey (const f) = traverse f"
+          [ Law "Forget keys" [Method "traverseWithKey", " (const f) = ", Method "traverse", " f"]
           ]
         , instances = []
         , example = Example "K.traverseWithKey (\\i n -> Just (i+n)) [5,5]\n-- Just [5,6]"
@@ -392,7 +413,7 @@ entries =
         , definition = ""
         , alternative = ""
         , laws =
-          [ Law "Forget keys" "traverseWithKey1 (const f) = traverse1 f"
+          [ Law "Forget keys" [Method "traverseWithKey1", " (const f) = ", Method "traverse1", " f"]
           ]
         , instances = []
         , example = Example "K.traverseWithKey1 (\\i n -> Just (n+i)) (5 :| [6])\n-- Just (5 :| [7])"
@@ -408,7 +429,7 @@ entries =
         , definition = ""
         , alternative = ""
         , laws =
-          [ Law "Forget indices" "imap (const f) = fmap f"
+          [ Law "Forget indices" [Method "imap", " (const f) = ", Method "fmap", " f"]
           ]
         , instances = []
         , example = Example "imap (,) \"ab\"\n-- [(0,'a'),(1,'b')]"
@@ -424,7 +445,7 @@ entries =
         , definition = ""
         , alternative = ""
         , laws =
-          [ Law "Forget indices" "ifoldMap (const f) = foldMap f"
+          [ Law "Forget indices" [Method "ifoldMap", " (const f) = ", Method "foldMap", " f"]
           ]
         , instances = []
         , example = Example "ifoldMap (\\i x -> [(i,x)]) \"ab\"\n-- [(0,'a'),(1,'b')]"
@@ -440,7 +461,7 @@ entries =
         , definition = ""
         , alternative = ""
         , laws =
-          [ Law "Forget indices" "itraverse (const f) = traverse f"
+          [ Law "Forget indices" [Method "itraverse", " (const f) = ", Method "traverse", " f"]
           ]
         , instances = []
         , example = Example "itraverse (\\i a -> Just (i+a)) [8,8]\n-- Just [8,9]"
@@ -456,7 +477,8 @@ entries =
         , definition = ""
         , alternative = ""
         , laws =
-          [ Law "Index after aligning" "ialignWith f xs ys = imap f (align xs ys)"
+          [ Law "Index after aligning"
+              [Method "ialignWith", " f xs ys = ", Method "imap", " f (", Method "align", " xs ys)"]
           ]
         , instances = []
         , example = Example "ialignWith (,) [1,2] \"x\"\n-- [(0,These 1 'x'),(1,This 2)]"
@@ -472,7 +494,7 @@ entries =
         , definition = ""
         , alternative = ""
         , laws =
-          [ Law "Forget indices" "izipWith (const f) = zipWith f"
+          [ Law "Forget indices" [Method "izipWith", " (const f) = ", Method "zipWith", " f"]
           ]
         , instances = []
         , example = Example "izipWith (\\i x y -> i+x+y) [1,2] [3,4]\n-- [4,7]"
@@ -488,7 +510,7 @@ entries =
         , definition = ""
         , alternative = ""
         , laws =
-          [ Law "Constant" "irepeat (const a) = repeat a"
+          [ Law "Constant" [Method "irepeat", " (const a) = ", Method "repeat", " a"]
           ]
         , instances = []
         , example = Example "take 4 (irepeat (\\i -> i*i))\n-- [0,1,4,9]"
@@ -505,8 +527,10 @@ entries =
         , definition = ""
         , alternative = "Alternatively define `catMaybes`."
         , laws =
-          [ Law "Identity" "mapMaybe Just = id"
-          , Law "Composition" "mapMaybe g . mapMaybe f = mapMaybe (\\x -> f x >>= g)"
+          [ Law "Identity" [Method "mapMaybe", " Just = ", Function "id"]
+          , Law "Composition"
+              [Method "mapMaybe", " g ", Function ".", " ", Method "mapMaybe", " f = "
+              , Method "mapMaybe", " (\\x -> f x ", Qualified Monad ">>=", " g)"]
           ]
         , instances = []
         , example = Example "mapMaybe (\\n -> if even n then Just n else Nothing) [1..4]\n-- [2,4]"
@@ -522,8 +546,12 @@ entries =
         , definition = ""
         , alternative = ""
         , laws =
-          [ Law "Traversal" "wither f = fmap catMaybes . traverse f"
-          , Law "Identity" "wither (pure . Just) = pure"
+          [ Law "Traversal"
+              [Method "wither", " f = ", Method "fmap", " ", Method "catMaybes", " ", Function ".", " "
+              , Method "traverse", " f"]
+          , Law "Identity"
+              [Method "wither", " (", Qualified Applicative "pure", " ", Function ".", " Just) = "
+              , Qualified Applicative "pure"]
           ]
         , instances = []
         , example = Example "wither (\\n -> Just (if odd n then Just n else Nothing)) [1..4]\n-- Just [1,3]"
@@ -539,7 +567,7 @@ entries =
         , definition = ""
         , alternative = ""
         , laws =
-          [ Law "Forget indices" "imapMaybe (const f) = mapMaybe f"
+          [ Law "Forget indices" [Method "imapMaybe", " (const f) = ", Method "mapMaybe", " f"]
           ]
         , instances = []
         , example = Example "imapMaybe (\\i x -> if even i then Just x else Nothing) \"abcd\"\n-- \"ac\""
@@ -555,7 +583,9 @@ entries =
         , definition = ""
         , alternative = ""
         , laws =
-          [ Law "Traversal" "iwither f = fmap catMaybes . itraverse f"
+          [ Law "Traversal"
+              [Method "iwither", " f = ", Method "fmap", " ", Method "catMaybes", " ", Function ".", " "
+              , Method "itraverse", " f"]
           ]
         , instances = []
         , example = Example "iwither (\\i c -> Just (if i == 1 then Nothing else Just c)) \"abc\"\n-- Just \"ac\""
@@ -572,8 +602,11 @@ entries =
         , definition = ""
         , alternative = "Alternatively define `collect`."
         , laws =
-          [ Law "Identity" "distribute . Identity = fmap Identity"
-          , Law "Collection" "collect f = distribute . fmap f"
+          [ Law "Identity"
+              [Method "distribute", " ", Function ".", " Identity = ", Method "fmap", " Identity"]
+          , Law "Collection"
+              [Method "collect", " f = ", Method "distribute", " ", Function ".", " ", Method "fmap"
+              , " f"]
           ]
         , instances = []
         , example = Example "distribute [(+1), (*2)] 3\n-- [4,6]"
@@ -590,8 +623,8 @@ entries =
         , definition = "  type Rep f"
         , alternative = ""
         , laws =
-          [ Law "Tabulation" "tabulate . index = id"
-          , Law "Indexing" "index . tabulate = id"
+          [ Inverse "Tabulation" (Method "tabulate") (Method "index")
+          , Inverse "Indexing" (Method "index") (Method "tabulate")
           ]
         , instances = []
         , example = Example "index (tabulate (+1) :: Int -> Int) 4\n-- 5"
@@ -607,8 +640,12 @@ entries =
         , definition = ""
         , alternative = "Alternatively define `leftAdjunct` and `rightAdjunct`."
         , laws =
-          [ Law "Left triangle" "counit . fmap unit = id"
-          , Law "Right triangle" "fmap counit . unit = id"
+          [ Law "Left triangle"
+              [Method "counit", " ", Function ".", " ", Method "fmap", " ", Method "unit", " = "
+              , Function "id"]
+          , Law "Right triangle"
+              [Method "fmap", " ", Method "counit", " ", Function ".", " ", Method "unit", " = "
+              , Function "id"]
           ]
         , instances = []
         , example = Example "leftAdjunct (\\(r,x) -> r+x) 2 3\n-- 5"
@@ -625,8 +662,8 @@ entries =
         , definition = "  type Rep f"
         , alternative = ""
         , laws =
-          [ Law "Tabulation" "tabulate . index = id"
-          , Law "Indexing" "index . tabulate = id"
+          [ Inverse "Tabulation" (Method "tabulate") (Method "index")
+          , Inverse "Indexing" (Method "index") (Method "tabulate")
           ]
         , instances = []
         , example = Example "index (tabulate even :: Predicate Int) 4\n-- True"
@@ -642,8 +679,8 @@ entries =
         , definition = ""
         , alternative = "Alternatively define `leftAdjunct` and `rightAdjunct`."
         , laws =
-          [ Law "Round trip" "rightAdjunct . leftAdjunct = id"
-          , Law "Reverse round trip" "leftAdjunct . rightAdjunct = id"
+          [ Inverse "Round trip" (Method "rightAdjunct") (Method "leftAdjunct")
+          , Inverse "Reverse round trip" (Method "leftAdjunct") (Method "rightAdjunct")
           ]
         , instances = []
         , example = Example "getPredicate (leftAdjunct (\\b -> Predicate (\\a -> a < b)) 2) 3\n-- True"
@@ -659,7 +696,9 @@ entries =
         , definition = ""
         , alternative = ""
         , laws =
-          [ Law "Extraction" "extract (fs <@> xs) = extract fs (extract xs)"
+          [ Law "Extraction"
+              [Method "extract", " (fs ", Method "<@>", " xs) = ", Method "extract", " fs ("
+              , Method "extract", " xs)"]
           ]
         , instances = []
         , example = Example "Identity (+1) <@> Identity 3\n-- Identity 4"
@@ -675,7 +714,7 @@ entries =
         , definition = ""
         , alternative = ""
         , laws =
-          [ Law "Stable environment" "ask (fmap f w) = ask w"
+          [ Law "Stable environment" [Method "ask", " (", Method "fmap", " f w) = ", Method "ask", " w"]
           ]
         , instances = []
         , example = Example "ask (\"en\", 7)\n-- \"en\""
@@ -691,8 +730,9 @@ entries =
         , definition = ""
         , alternative = ""
         , laws =
-          [ Law "Current position" "peek (pos w) w = extract w"
-          , Law "After moving" "pos (seek s w) = s"
+          [ Law "Current position"
+              [Method "peek", " (", Method "pos", " w) w = ", Method "extract", " w"]
+          , Law "After moving" [Method "pos", " (", Method "seek", " s w) = s"]
           ]
         , instances = []
         , example = Example "let w = store (\\n -> n*n) 2\n(pos w, peek 3 w)\n-- (2,9)"
@@ -708,7 +748,8 @@ entries =
         , definition = ""
         , alternative = ""
         , laws =
-          [ Law "Zero displacement for a monoid" "trace mempty w = extract w"
+          [ Law "Zero displacement for a monoid"
+              [Method "trace", " ", Qualified Monoid "mempty", " w = ", Method "extract", " w"]
           ]
         , instances = []
         , example = Example "trace \"abc\" length\n-- 3"
