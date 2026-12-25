@@ -756,9 +756,12 @@ in fresh contexts. The coordinate matrix uses a new document per size
 and projection to keep URL writes within WebKit's history limit.
 
 [CI](.github/workflows/ci.yml) tests the Linux x64 Pages archive in
-parallel browsers before serialised deployment. One runner per engine
-shares the archive and installation across three isolated browser
-processes. ARM Linux runs alongside x64. On both architectures the Haskell
+parallel browsers before serialised deployment. Each browser job fetches
+the archive once and checks its revision before testing. Playwright
+installation overlaps the download. Workers on one runner share the
+installation while keeping separate browsers and profiles.
+
+ARM Linux runs alongside x64. On both architectures the Haskell
 shell runs before the combined shell, which reuses Cabal’s build. In
 parallel, Nix builds the site. Once the result link exists, the frontend
 shell tests a copy of its snapshot alongside the site rebuild. ARM also

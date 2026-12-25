@@ -94,26 +94,41 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Extract this run's Pages archive
+      - name: Fetch this run's Pages archive and prepare the browser
         env:
           GH_TOKEN: ${{ github.token }}
+          ENGINE: ${{ matrix.engine }}
         run: |
-          gh run download "$GITHUB_RUN_ID" -n github-pages -D "$RUNNER_TEMP/pages"
+          set -euo pipefail
+          # Only gh needs the token. Install into an isolated environment
+          # using the runner's pip while the archive is in flight.
+          time_setup() {
+            local TIMEFORMAT="$1 took %3R seconds"
+            shift
+            time "$@"
+          }
+          time_setup Archive gh run download "$GITHUB_RUN_ID" -n github-pages -D "$RUNNER_TEMP/pages" &
+          archive=$!
+          unset GH_TOKEN
+          if [[ "$ENGINE" != chrome ]]; then
+            envdir="$RUNNER_TEMP/browsers"
+            time_setup Environment python3.12 -m venv --without-pip "$envdir"
+            time_setup Wheels python3 -m pip --python "$envdir" install --only-binary=:all: --require-hashes -r test/requirements-linux.txt
+            time_setup Playwright "$envdir/bin/python" -m playwright install --with-deps --only-shell "$ENGINE"
+          fi
+          wait "$archive"
           mkdir dist
           tar -xf "$RUNNER_TEMP/pages/artifact.tar" -C dist
+          test "$(cat dist/revision.txt)" = "$GITHUB_SHA"
       - name: Test the desktop and mobile UI in Chrome
         if: matrix.engine == 'chrome'
-        run: python3 test/browser.py --workers 3 google-chrome
+        run: python3 test/browser.py --workers 6 google-chrome
       - name: Verify rendering and interactions
         if: matrix.engine != 'chrome'
         env:
           ENGINE: ${{ matrix.engine }}
         run: |
-          python3 -m venv "$RUNNER_TEMP/browsers"
-          source "$RUNNER_TEMP/browsers/bin/activate"
-          python -m pip install -r test/requirements.txt
-          python -m playwright install --with-deps --only-shell "$ENGINE"
-          python -B test/render.py "$ENGINE" --workers 3
+          "$RUNNER_TEMP/browsers/bin/python" -B test/render.py "$ENGINE" --workers 4
 
   deploy:
     name: Deploy GitHub Pages

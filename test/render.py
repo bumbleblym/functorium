@@ -3153,22 +3153,22 @@ def check_nested_wires(page):
 # Each group starts with an independent session. Ordered page checks within
 # a group can share a gesture sequence (e.g. entering Nested then inspecting it).
 # Browser checks already create contexts with their own media and input options.
-# Interleave the longest groups across CI's three workers. Keep the
+# Interleave the longest groups across CI's four workers. Keep the
 # gestures within each group ordered, including in single-group runs.
 GROUPS = {
+    "camera": (check_clearance, check_cube_wires, check_compass, check_tip_targets, check_poles),
     "settings": (check_adjustments, check_settings_camera, check_desktop_editor,
                  check_overrides, check_view_dependencies, check_setting_samples),
     "coordinates": (check_coordinates,),
-    "camera": (check_clearance, check_cube_wires, check_compass, check_tip_targets, check_poles),
-    "formula": (check_disclosures, check_providers, check_formula),
     "selectors": (check_switches, check_slide),
-    "nested": (check_nested_wires, check_nested, check_nested_legibility, check_transparent_layers),
-    "layout": (check_breakpoints, check_partial_overlap, check_overlaps, check_stage, check_small_controls),
-    "catalogue": (check_atlas, check_catalogue, check_graph_sheet, check_inspector_actions),
     "sheets": (check_sheet, check_sheet_clearance, check_title, check_preview),
+    "formula": (check_disclosures, check_providers, check_formula),
+    "nested": (check_nested_wires, check_nested, check_nested_legibility, check_transparent_layers),
+    "catalogue": (check_atlas, check_catalogue, check_graph_sheet, check_inspector_actions),
+    "branches": (check_branches,),
     "feedback": (check_inspection, check_orbit_feedback, check_axis_feedback, check_feedback),
     "appearance": (check_appearance, check_halos),
-    "branches": (check_branches,),
+    "layout": (check_breakpoints, check_partial_overlap, check_overlaps, check_stage, check_small_controls),
     "typography": (check_typography,),
 }
 

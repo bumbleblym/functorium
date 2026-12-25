@@ -528,23 +528,42 @@ Repeat `--viewport` to add sizes to the Chrome harness. With no viewport
 arguments it runs every size. Pass browser flags after the executable.
 
 Use Python 3.11 or later. Run `python3 -B test/workers.py` to check
-failure propagation with one and three workers. The harness reports
-all failed batches, independent groups and viewport runs together.
+failure reporting and the order of items in uneven batches. The harness
+reports all failed batches, independent groups and viewport runs together.
 Ordered gestures within one failing group stop at the failing step.
 
-CI runs one job per engine with `--workers 3`. Chrome partitions the six
-viewports. Playwright distributes independent groups round-robin and keeps
-ordered gestures together. Each worker owns its browser and server. Separate
-processes isolate the Playwright driver and timeout watchdog. Run with one
-worker (the default) to profile without contention. Optional `--shard I/N`
+CI runs one job per engine. Chrome runs the six viewports in separate
+profiles, one per worker. Playwright distributes independent groups
+round-robin across four workers and keeps ordered gestures together.
+Each worker owns its browser and server. Separate processes isolate the
+Playwright driver and timeout watchdog. Run with one worker (the default)
+to profile without contention. Optional `--shard I/N`
 selects a subset of groups before work is divided. New groups are included
 automatically. Playwright’s `--only-shell` skips full Chromium, since its
 default headless launch uses the shell. The Chrome harness still runs the
 installed browser.
 
-Compare the slowest job for elapsed time and sum the job durations for
-runner time. Check the case names and timings separately. Workers overlap,
-so adding their durations measures neither of those costs. Separate setup
+On Ubuntu 24.04 x64, CI uses the runner’s pip to install into an empty
+Python 3.12 environment. [The Linux lock](test/requirements-linux.txt)
+pins the five wheels by digest and includes the portable requirements.
+For an upgrade, review the wheels on that platform and refresh the pins.
+
+```sh
+wheels=$(mktemp -d)
+python3.12 -m pip download --only-binary=:all: -d "$wheels" -r test/requirements.txt
+python3.12 -m pip hash "$wheels"/*.whl
+```
+
+Verify the installation with `--require-hashes`. Playwright still
+installs and validates its native dependencies and browser on each runner.
+
+The log gives separate archive, environment, wheel and Playwright times.
+The archive download overlaps installation. Measure setup from the start
+of the job to the first Chrome harness request or Playwright case. Compare
+the same set of case names, including each coordinate viewport, and
+look for duplicate names. Compare the slowest job for elapsed time and
+sum the job durations for runner time. Worker timings overlap, so
+adding them measures neither of those costs. Separate setup
 and browser launch from time in the page. For example, from `0144046` to
 `6adaad1` Chrome’s first request moved from 0.9 to 8.0 seconds after
 starting the harness, while the six viewport checks took 49.8 and 50.0
