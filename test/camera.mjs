@@ -397,57 +397,61 @@ for (const pose of poses)
       assert.equal(cursor, 1)
     }
   }
-// Compare the optimized nested bands with the exact projected depth
-// wherever a stroke can cover a dot, text or its halo. All edge intervals
-// must remain contiguous, even when several markers share one plane.
+// Compare compact bands with exact projected depth in both projections
+// and during transitions wherever a stroke can cover a dot, label or halo.
+// Intervals must be contiguous even when markers share one plane.
 // Maximum configured radius and edge weight, with inspection emphasis.
 const clearance = vertexRadius(8, 1, 1, true) + (4 + 0.75) / 2
-let totalCuts = 0,
-  retainedCuts = 0
-for (const chart of Object.values(charts))
-  for (const pose of poses) {
-    const frame = new Map(
-      projectSpace(0, 1, pose, undefined, 1, chart).map((p) => {
-        const px = p.x * 120,
-          py = p.y * 120,
-          width = p.op.className.length * 8
-        return [p.op, { ...p, px, py, width, height: 18 }]
-      }),
-    )
-    for (const share of [0, 0.32, 0.5, 1]) {
-      const markers = markerFrame(frame, chart === charts.operational ? 'operational' : 'categorical', share)
-      placeNames(frame, markers, chart === charts.operational ? 'operational' : 'categorical', share, 9, Infinity, Infinity)
-      const compact = depthBands(markers, true),
-        full = depthBands(markers)
-      for (const { a, b } of chart.edges) {
-        const u = frame.get(a),
-          v = frame.get(b)
-        full.split(u, v, () => totalCuts++)
-        let cursor = 0
-        compact.split(u, v, (band, start, end) => {
-          retainedCuts++
-          assert.equal(start, cursor)
-          assert(end > start && end <= 1)
-          cursor = end
-          for (let k = 0; k <= 16; k++) {
-            const s = start + ((end - start) * k) / 16
-            const x = u.px + (v.px - u.px) * s,
-              y = u.py + (v.py - u.py) * s
-            const z = edgeDepth(u, v, s)
-            for (const p of markers.values()) {
-              const near =
-                (x - p.px) ** 2 + (y - p.py) ** 2 <= clearance ** 2 ||
-                (Math.abs(x - p.label.x) <= p.width / 2 + 6 && Math.abs(y - p.label.y) <= p.height / 2 + 6)
-              if (near && Math.abs(z - p.depth) > 1e-8) assert.equal(band > full.rank(p.depth), z > p.depth)
+for (const [nested, angle, perspective] of [[1, 0], [0, 0, 30], [0, Math.PI, 0], [0.46, 0.7, 30]]) {
+  let totalCuts = 0,
+    retainedCuts = 0
+  for (const chart of Object.values(charts))
+    for (const pose of poses) {
+      const frame = new Map(
+        projectSpace(angle, nested, pose, undefined, 1, chart, undefined, perspective == null ? {} : { perspective }).map((p) => {
+          const px = p.x * 120,
+            py = p.y * 120,
+            width = p.op.className.length * 8
+          return [p.op, { ...p, px, py, width, height: 18 }]
+        }),
+      )
+      for (const share of [0, 0.32, 0.5, 1]) {
+        const markers = markerFrame(frame, chart === charts.operational ? 'operational' : 'categorical', share)
+        placeNames(frame, markers, chart === charts.operational ? 'operational' : 'categorical', share, 9, Infinity, Infinity)
+        const compact = depthBands(markers, true),
+          full = depthBands(markers)
+        for (const { a, b } of chart.edges) {
+          const u = frame.get(a),
+            v = frame.get(b)
+          if (!u.opacity || !v.opacity) continue
+          full.split(u, v, () => totalCuts++)
+          let cursor = 0
+          compact.split(u, v, (band, start, end) => {
+            retainedCuts++
+            assert.equal(start, cursor)
+            assert(end > start && end <= 1)
+            cursor = end
+            for (let k = 0; k <= 16; k++) {
+              const s = start + ((end - start) * k) / 16
+              const x = u.px + (v.px - u.px) * s,
+                y = u.py + (v.py - u.py) * s
+              const z = edgeDepth(u, v, s)
+              for (const p of markers.values()) {
+                if (!p.opacity) continue
+                const near =
+                  (x - p.px) ** 2 + (y - p.py) ** 2 <= clearance ** 2 ||
+                  (Math.abs(x - p.label.x) <= p.width / 2 + 6 && Math.abs(y - p.label.y) <= p.height / 2 + 6)
+                if (near && Math.abs(z - p.depth) > 1e-8) assert.equal(band > full.rank(p.depth), z > p.depth)
+              }
             }
-          }
-        })
-        assert.equal(cursor, 1)
+          })
+          assert.equal(cursor, 1)
+        }
       }
     }
-  }
-assert(retainedCuts < totalCuts)
-console.log('Perspective-correct wire depth and continuous intervals checked at 31 poses')
+  assert(retainedCuts < totalCuts)
+  console.log(`Perspective-correct wires at ${poses.length} poses, nested ${nested}, ${retainedCuts}/${totalCuts} segments`)
+}
 
 // Even the small depth-dependent perspective shift at an exact
 // axis alignment must leave only one readable name per pair.

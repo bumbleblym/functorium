@@ -549,33 +549,63 @@ checkCatalogue = do
        all (isLeft . methodCoverage Profunctor ls)
         [Map.empty, Map.insert "#." " " missing, Map.insert "dimap" "extra" missing] &&
        rejects (Map.adjust (\s -> s { lawless = missing }) (Class Profunctor) sources)
-  let audit = lawReadings catalogue
-      empty = [LawReading s [] | LawReading s _ <- audit]
-      without l = filter (\(LawReading s _) -> location s /= l)
-      version = packages catalogue Map.! Base
+  let audit = lawRecord catalogue
+      mapClasses f p = p { pkgModules =
+        [m { modClasses = map f (modClasses m) } | m <- pkgModules p] }
+      clear c = c { clsDoc = [], clsMethods = [(n,[]) | (n,_) <- clsMethods c] }
+      empty = LawRecord
+        [mapClasses clear p { pkgModules = [m { modDoc = [] } | m <- pkgModules p] }
+        | p <- recordPackages audit] []
+      edit f tree = tree { recordPackages = map f (recordPackages tree) }
+      functorDocs f = edit (mapClasses (\c -> if clsName c == Functor then f c else c))
+      wrongVersion p = p { pkgVersion = "0" }
+      -- Keep every declaration and every valid module name. Only the
+      -- association of classes with their modules is wrong.
+      wrongModule p = case pkgModules p of
+        m:n:ms -> p { pkgModules = m { modName = modName n } : n { modName = modName m } : ms }
+        _ -> p
+      withoutMethod c = c { clsMethods = filter ((/= "fmap") . fst) (clsMethods c) }
+      withoutSections p = p { pkgModules = [m { modDoc = [] } | m <- pkgModules p] }
       here = ClassDoc Functor
       ref = LawRef "Functor" "Identity"
-      claim = Entry "fmap id == id" (Just "fmap id == id") (Just "fmap id = id") Nothing (Written ref)
-      sample v es = LawReading (Haddock Base v here) es : without here empty
+      claim q = Claim { docPassage = q, docEquation = Just q, docCorrection = Nothing, docDisposition = Written ref }
+      sample es = functorDocs (\c -> c { clsDoc = es }) empty
       one credit = [(ref,credit,"fmap id = id")]
-      readOne es = validateReadings (sample version es) (one (Cited (here :| [])))
+      readOne es = validateReadings (sample es) (one (Cited (here :| [])))
+      rejectsTree tree = isLeft (validateReadings tree [])
   check "empty readings are mandatory, unique, versioned and attached to declarations" $
     validateReadings empty [] == Right () &&
-    all (\loc -> isLeft (validateReadings (without loc empty) []))
-      [here,MethodDoc Functor "fmap",ModuleSection "Data.Foldable" "laws",Publication Monoidal] &&
-    isLeft (validateReadings (sample "0" []) []) &&
-    isLeft (validateReadings (empty ++ empty) []) &&
-    invalid "lawReadings" (toJSON (without (MethodDoc Functor "fmap") audit))
-  check "both directions of the audit and the literal equation are checked" $
-    let wrong = Entry "fmap id == id" Nothing (Just "fmap id = fmap id") Nothing (Written ref)
-        gap = Entry "strict" Nothing Nothing Nothing (Outside M.Operational "")
-    in readOne [claim] == Right () &&
-       all (isLeft . readOne) [[], [wrong], [claim,gap], [claim,claim]] &&
-       all (\s -> isLeft (validateReadings (sample version [claim]) (one s)))
+    null (lawSections empty) && not (null (lawSections audit)) &&
+    all rejectsTree
+      [edit wrongVersion empty, edit wrongModule empty, functorDocs withoutMethod empty,
+       functorDocs (\c -> c { clsMethods = clsMethods c ++ clsMethods c }) empty,
+       edit (\p -> p { pkgModules = [] }) empty, empty { recordPackages = recordPackages empty ++ recordPackages empty }] &&
+    invalid "lawRecord" (toJSON (functorDocs withoutMethod audit)) &&
+    invalid "lawRecord" (toJSON (edit withoutSections audit)) &&
+    invalid "lawRecord" (toJSON (audit { recordPapers = [] }))
+  check "cross-references terminate at a recorded address" $
+    let link l = (claim "see") { docEquation = Nothing, docDisposition = Refers l "also required" }
+        via = sample [link (MethodDoc Functor "fmap")]
+        back c = c { clsMethods = [(n,[link here | n == "fmap"]) | (n,_) <- clsMethods c] }
+    in validateReadings via [] == Right () &&
+       all rejectsTree [sample [link here], sample [link (MethodDoc Functor "missing")], functorDocs back via]
+  check "the quoted equation itself must match, or have an explicit checked correction" $
+    let good = claim "fmap id == id"
+        wrong = claim "fmap id == fmap id"
+        repair why t = wrong { docCorrection = Just (Erratum why t) }
+        sign q = (claim q) { docCorrection = Just EquivalenceSign }
+        gap = good { docDisposition = Outside M.Operational "" }
+    in all ((== Right ()) . readOne . pure)
+         [good,sign "fmap id ≡ id",claim "fmap  id ≣\n id",repair "Wrong right side" "fmap id = id"] &&
+       all (isLeft . readOne)
+         [[],[wrong],[sign "fmap id ≡ fmap id"],[claim "(fmap id) = id"],[good { docPassage = "Unrelated" }],
+          [good { docEquation = Nothing }],[repair "" "fmap id = id"],[repair "Wrong" "id = id"],
+          [good,gap],[good,good]] &&
+       all (\s -> isLeft (validateReadings (sample [good]) (one s)))
          [Own Derived Structural, Cited (ClassDoc Monad :| []), Cited (here :| [here])] &&
        invalid "lawCredits" (toJSON (Map.delete "Monoidal" (lawCredits catalogue)))
   check "reject revision drift in either direction" $
-    rejects (Map.adjust (\s -> s { reviewedVersion = "0" }) (Class Functor) sources) &&
+    invalid "lawRecord" (toJSON (edit wrongVersion audit)) &&
     invalid "packages" (toJSON (Map.insert Base "0" (packages catalogue)))
   check "each class has a reviewed passage and matching law statuses" $
     Map.keys sources == map Class [minBound .. maxBound] &&

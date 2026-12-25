@@ -11,6 +11,7 @@ import Data.Functor.Compose (Compose)
 import Data.Functor.Identity (Identity)
 import Data.List.NonEmpty (NonEmpty (..))
 import Data.Text (Text)
+import Data.String (IsString (..))
 import qualified Data.Map.Strict as Map
 import Data.Void (Void)
 import Functorium.Identifiers
@@ -19,7 +20,10 @@ import Functorium.Law.Author
 import qualified Functorium.LawTypes as T
 import Language.Haskell.TH (Name)
 
-data Article = Article Coverage Text [Text] [Spec]
+data Excerpt = FullPassage | Excerpt Text
+instance IsString Excerpt where fromString = Excerpt . fromString
+
+data Article = Article Coverage Excerpt [Text] [Spec]
 data Spec = Spec Status Name Statement
 
 infixl 4 `mappedOver`, <.>
@@ -354,7 +358,7 @@ type Monad_DiscardingAResult m = forall a b. m a -> m b -> m b
 
 lawsMonad :: Article
 lawsMonad = Article Documented
-  "Associativity m >>= (\\x -> k x >>= h) = (m >>= k) >>= h"
+  FullPassage
   ["The Applicative and Monad passages state sequencing in opposite directions."]
   [ Spec (Cited (ClassDoc Monad :| [])) ''Monad_LeftIdentity $
       Law "Left identity" [ForAll ("a" :| ["k"])] $
@@ -538,10 +542,10 @@ lawsSemigroup = Article Documented
   , Spec (Cited (ClassDoc Semigroup :| [])) ''Semigroup_Multiplication $
       Law "Multiplication" [ForAll ("xss" :| [])] $
         method "sconcat" :@ (fn QJoin :@ "xss") =:= method "sconcat" :@ (at (Fixed ''NonEmpty) Functor "fmap" :@ method "sconcat" :@ "xss")
-  , Spec (Cited (MethodDoc Semigroup "stimes" :| [])) ''Semigroup_OneRepetition $
+  , Spec (Own Proposed Coherence) ''Semigroup_OneRepetition $
       Law "One repetition" [ForAll ("n" :| ["x"]), Assuming "n" (Natural 1)] $
         method "stimes" :@ "n" :@ "x" =:= "x"
-  , Spec (Cited (MethodDoc Semigroup "stimes" :| [])) ''Semigroup_Repetition $
+  , Spec (Own Proposed Coherence) ''Semigroup_Repetition $
       Law "Positive repetition" [ForAll ("n" :| ["x"]), Assuming (fn QGreater :@ "n" :@ Natural 0) (fn QTrue)] $
         method "stimes" :@ (fn QPlus :@ "n" :@ Natural 1) :@ "x" =:=
           method "<>" :@ "x" :@ (method "stimes" :@ "n" :@ "x")
@@ -567,7 +571,7 @@ lawsMonoid = Article Documented
   , Spec (Cited (ClassDoc Monoid :| [])) ''Monoid_RightIdentity $
       Law "Right identity" [ForAll ("x" :| [])] $
         method "<>" :@ "x" :@ method "mempty" =:= "x"
-  , Spec (Cited (ClassDoc Monoid :| [MethodDoc Monoid "mconcat"])) ''Monoid_Concatenation $
+  , Spec (Cited (ClassDoc Monoid :| [])) ''Monoid_Concatenation $
       Law "Concatenation" [] $
         method "mconcat" =:= at (Fixed ''[]) Foldable "foldr" :@ method "<>" :@ method "mempty"
   , Spec (Cited (ClassDoc Monoid :| [])) ''Monoid_Singleton $
@@ -629,7 +633,7 @@ lawsFoldable = Article Documented
   , Spec (Cited (ModuleSection "Data.Foldable" "laws" :| [])) ''Foldable_Consistency $
       Law "Consistency" [] $
         method "fold" =:= method "foldMap" :@ fnId
-  , Spec (Cited (MethodDoc Foldable "toList" :| [])) ''Foldable_ListOrder $
+  , Spec (Own Proposed Coherence) ''Foldable_ListOrder $
       Law "List order" [] $
         method "toList" =:= method "foldr" :@ fn QCons :@ fn QNil
   , Spec (Cited (ModuleSection "Data.Foldable" "laws" :| [])) ''Foldable_Mapping $
@@ -655,13 +659,13 @@ lawsFoldable = Article Documented
   , Spec (Cited (ModuleSection "Data.Foldable" "laws" :| [])) ''Foldable_FoldAfterMap $
       Law "Folding after mapping" [ForAll ("f" :| [])] $
         method "foldMap" :@ "f" =:= method "fold" .:. at "t" Functor "fmap" :@ "f"
-  , Spec (Cited (MethodDoc Foldable "null" :| [])) ''Foldable_Emptiness $
+  , Spec (Own Proposed Coherence) ''Foldable_Emptiness $
       Law "Emptiness" [] $
         method "null" =:= method "foldr" :@ (fn QConst :@ (fn QConst :@ fn QFalse)) :@ fn QTrue
-  , Spec (Cited (MethodDoc Foldable "elem" :| [])) ''Foldable_Membership $
+  , Spec (Own Proposed Coherence) ''Foldable_Membership $
       Law "Membership" [ForAll ("x" :| [])] $
         method "elem" :@ "x" =:= method "foldr" :@ (fn QOr .:. fn QEq :@ "x") :@ fn QFalse
-  , Spec (Own Derived Coherence) ''Foldable_StrictRight $
+  , Spec (Own Proposed Coherence) ''Foldable_StrictRight $
       Law "Strict right fold" [ForAll ("f" :| ["z"])] $
         method "foldr'" :@ "f" :@ "z" =:= at (Fixed ''[]) Foldable "foldr'" :@ "f" :@ "z" .:. method "toList"
   , Spec (Cited (ModuleSection "Data.Foldable" "laws" :| [])) ''Foldable_SumByLeftFold $
@@ -711,14 +715,14 @@ lawsFoldable1 = Article Descriptive
   [ Spec (Own Derived Coherence) ''Foldable1_ConsistencyForMonoids $
       Law "Consistency for monoids" [ForAll ("f" :| ["t"])] $
         method "foldMap1" :@ "f" :@ "t" =:= method "foldMap" :@ "f" :@ "t"
-  , Spec (Cited (MethodDoc Foldable1 "fold1" :| [])) ''Foldable1_Reduction $
+  , Spec (Own Proposed Coherence) ''Foldable1_Reduction $
       Law "Reduction" [ForAll ("t" :| [])] $
         method "fold1" :@ "t" =:= method "foldMap1" :@ fnId :@ "t"
-  , Spec (Cited (MethodDoc Foldable1 "foldMap1" :| [])) ''Foldable1_Order $
+  , Spec (Own Proposed Coherence) ''Foldable1_Order $
       Law "Order" [ForAll ("f" :| ["t"])] $
         method "foldMap1" :@ "f" :@ "t" =:=
           at "b" Semigroup "sconcat" :@ (at (Fixed ''NonEmpty) Functor "fmap" :@ "f" :@ (method "toNonEmpty" :@ "t"))
-  , Spec (Cited (MethodDoc Foldable1 "toNonEmpty" :| [])) ''Foldable1_NonEmptyOrder $
+  , Spec (Own Proposed Coherence) ''Foldable1_NonEmptyOrder $
       Law "Non-empty order" [] $
         at (Fixed ''NonEmpty) Foldable "toList" .:. method "toNonEmpty" =:= method "toList"
   , Spec (Cited (MethodDoc Foldable1 "maximum" :| [])) ''Foldable1_Max $
@@ -727,10 +731,10 @@ lawsFoldable1 = Article Descriptive
   , Spec (Cited (MethodDoc Foldable1 "minimum" :| [])) ''Foldable1_Min $
       Law "Minimum" [] $
         method "minimum" =:= method "foldr1" :@ fn QMinOf
-  , Spec (Cited (MethodDoc Foldable1 "head" :| [])) ''Foldable1_Head $
+  , Spec (Own Proposed Coherence) ''Foldable1_Head $
       Law "Head" [] $
         method "head" =:= method "foldr1" :@ fn QConst
-  , Spec (Cited (MethodDoc Foldable1 "last" :| [])) ''Foldable1_Last $
+  , Spec (Own Proposed Coherence) ''Foldable1_Last $
       Law "Last" [] $
         method "last" =:= method "foldl1" :@ (fn QFlip :@ fn QConst)
   , Spec (Cited (MethodDoc Foldable1 "foldlMap1" :| [])) ''Foldable1_Left $
@@ -745,11 +749,11 @@ lawsFoldable1 = Article Descriptive
       Law "Right reduction" [ForAll ("f" :| ["g"])] $
         method "foldrMap1" :@ "f" :@ "g" =:=
           at (Fixed ''NonEmpty) Foldable1 "foldrMap1" :@ "f" :@ "g" .:. method "toNonEmpty"
-  , Spec (Own Derived Coherence) ''Foldable1_StrictRight $
+  , Spec (Own Proposed Coherence) ''Foldable1_StrictRight $
       Law "Strict right reduction" [ForAll ("f" :| ["g"])] $
         method "foldrMap1'" :@ "f" :@ "g" =:=
           at (Fixed ''NonEmpty) Foldable1 "foldrMap1'" :@ "f" :@ "g" .:. method "toNonEmpty"
-  , Spec (Cited (MethodDoc Foldable1 "foldMap1'" :| [])) ''Foldable1_StrictMap $
+  , Spec (Own Proposed Coherence) ''Foldable1_StrictMap $
       Law "Strict mapping" [ForAll ("f" :| [])] $
         method "foldMap1'" :@ "f" =:= method "foldlMap1'" :@ "f" :@ lam "z" (at "b" Semigroup "<>" :@ "z" .:. "f")
   ]
@@ -1122,7 +1126,7 @@ type Arrow_Fanout p = forall a b c. p a b -> p a c -> p a (b,c)
 
 lawsArrow :: Article
 lawsArrow = Article Documented
-  "arr id = id arr (f >>> g) = arr f >>> arr g"
+  FullPassage
   ["Inside arr, id and the arrow combinators act on functions. The outer identity is Category.id."]
   [ Spec (Cited (ClassDoc Arrow :| [])) ''Arrow_Identity $
       Law "Identity" [] $ method "arr" :@ fnId =:= method "id"
@@ -2489,20 +2493,20 @@ type Monoidal_RightUnit f = forall a. f a -> f a
 
 lawsMonoidal :: [Spec]
 lawsMonoidal =
-  [ Spec (Cited (Publication Monoidal :| [])) ''Monoidal_Naturality $
+  [ Spec (Cited (Publication Monoidal "Section 7" :| [])) ''Monoidal_Naturality $
       Law "Naturality" [ForAll ("f" :| ["g", "u", "v"])] $
           method "fmap" :@ (fn QBoth :@ "f" :@ "g") :@ (Ref (Presented "pair") :@ "u" :@ "v") =:=
             Ref (Presented "pair") :@ (method "fmap" :@ "f" :@ "u") :@ (method "fmap" :@ "g" :@ "v")
-  , Spec (Cited (Publication Monoidal :| [])) ''Monoidal_Associativity $
+  , Spec (Cited (Publication Monoidal "Section 7" :| [])) ''Monoidal_Associativity $
       Law "Associativity" [ForAll ("u" :| ["v", "w"]),
         Define "assoc" (lam (pairPattern "a" (pairPattern "b" "c"))
           (fn QPair :@ (fn QPair :@ "a" :@ "b") :@ "c"))] $
           method "fmap" :@ Ref (LocalName "assoc") :@ (Ref (Presented "pair") :@ "u" :@ (Ref (Presented "pair") :@ "v" :@ "w")) =:=
             Ref (Presented "pair") :@ (Ref (Presented "pair") :@ "u" :@ "v") :@ "w"
-  , Spec (Cited (Publication Monoidal :| [])) ''Monoidal_LeftUnit $
+  , Spec (Cited (Publication Monoidal "Section 7" :| [])) ''Monoidal_LeftUnit $
       Law "Left unit" [ForAll ("v" :| [])] $
         method "fmap" :@ fn QSnd :@ (Ref (Presented "pair") :@ Ref (Presented "unit") :@ "v") =:= "v"
-  , Spec (Cited (Publication Monoidal :| [])) ''Monoidal_RightUnit $
+  , Spec (Cited (Publication Monoidal "Section 7" :| [])) ''Monoidal_RightUnit $
       Law "Right unit" [ForAll ("u" :| [])] $
         method "fmap" :@ fn QFst :@ (Ref (Presented "pair") :@ "u" :@ Ref (Presented "unit")) =:= "u"
   ]
@@ -2606,25 +2610,6 @@ application c op = Law "Preserves application" [ForAll ("t" :| ["f","x"])] $
   "t" :@ (method op :@ "f" :@ "x") =:= at "g" c op :@ ("t" :@ "f") :@ ("t" :@ "x")
 preservesPure = Law "Preserves pure" [ForAll ("t" :| ["x"])] $
   "t" :@ (method "pure" :@ "x") =:= at "g" Applicative "pure" :@ "x"
-
--- Keep these independent of the compiler's installed versions.
-reviewed :: Package -> Text
-reviewed Base = "4.21.3.0"
-reviewed Semigroupoids = "6.0.2"
-reviewed ComonadPackage = "5.0.10"
-reviewed ContravariantPackage = "1.5.6"
-reviewed Profunctors = "5.6.3"
-reviewed InvariantPackage = "0.6.5"
-reviewed FunctorCombinators = "0.4.1.4"
-reviewed SemialignPackage = "1.3.1.1"
-reviewed Keys = "3.12.5"
-reviewed Adjunctions = "4.4.4"
-reviewed WitherablePackage = "0.5"
-reviewed DistributivePackage = "0.6.3"
-reviewed IndexedTraversable = "0.1.5"
-
-lawSection :: ClassId -> Maybe Text
-lawSection c = lookup c lawSections
 
 lawlessMethods :: ClassId -> Map.Map Text Text
 lawlessMethods _ = Map.empty

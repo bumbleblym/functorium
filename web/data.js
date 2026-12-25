@@ -6,8 +6,35 @@ const { concepts, packages, relationships, comparisons } = catalogue
 const lawSets = new Map(catalogue.lawSets?.map(set => [set.id, set.conditions]))
 // Index the audit once, including readings with no equations and citations
 // from another class. The catalogue stores each passage only at its source.
-const readings = new Map()
-for (const reading of catalogue.lawReadings ?? []) {
+function* projectReadings(record) {
+  for (const { name: pkg, version, modules } of record.packages) {
+    const row = (kind, contents, entries) => ({
+      source: { kind: 'haddock', contents: [pkg, version, { kind, contents }] }, entries,
+    })
+    for (const module of modules) {
+      if (module.doc.length) yield row('moduleSection', [module.name, 'laws'], module.doc)
+      for (const { name, doc, methods } of module.classes) {
+        yield row('classDoc', name, doc)
+        for (const [method, claims] of methods) yield row('methodDoc', [name, method], claims)
+      }
+    }
+  }
+  for (const { citation: { owner, title, url }, entries } of record.papers) {
+    const locations = new Map()
+    for (const [at, entry] of entries) {
+      if (!locations.has(at)) locations.set(at, [])
+      locations.get(at).push(entry)
+    }
+    for (const [at, claims] of locations)
+      yield { source: { kind: 'citation', contents: [owner, title, url, at] }, entries: claims }
+  }
+}
+
+// Older downloaded snapshots already contain the flat projection.
+export const lawReadings = catalogue.lawRecord
+  ? [...projectReadings(catalogue.lawRecord)] : catalogue.lawReadings ?? []
+const readings = new Map(), sections = new Map()
+for (const reading of lawReadings) {
   const { source, entries } = reading
   const [pkg,,location] = source.contents
   const owners = new Set()
@@ -15,7 +42,10 @@ for (const reading of catalogue.lawReadings ?? []) {
   else if (location.kind === 'methodDoc') owners.add(location.contents[0])
   else if (location.kind === 'classDoc') owners.add(location.contents)
   else for (const [id,c] of Object.entries(concepts))
-    if (c.package === pkg && c.module === location.contents[0]) owners.add(id)
+    if (c.package === pkg && c.module === location.contents[0]) {
+      owners.add(id)
+      sections.set(id, location.contents[1])
+    }
   for (const { disposition } of entries)
     if (disposition.kind === 'written') owners.add(disposition.contents[0])
   for (const id of owners) {
@@ -62,6 +92,8 @@ for (const [id, c] of Object.entries(concepts)) {
     def: c.definition,
     alt: c.alternative,
     lawSource: catalogue.lawSources?.[id],
+    version: packages[c.package],
+    section: sections.get(id) ?? catalogue.lawSources?.[id]?.section,
     credits: catalogue.lawSources?.[id]?.status ?? catalogue.lawCredits?.[id],
     readings: readings.get(id),
     laws: c.laws.map(law => [law,

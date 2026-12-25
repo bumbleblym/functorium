@@ -1,141 +1,116 @@
 # Reviewing the law book
 
-A completeness pass answers two questions. What does each installed source
-ask of an instance? Where does the book account for each of those claims?
-It takes a reader to recognise a law in prose. The build checks the
-inventory, quotations, references, types and printed equations.
+The [record](src/laws/readings.json) is a human reading of published sources.
+The [book](src/laws/Functorium/Law/Book.hs) gives the equations in a typed
+language. The build checks the two against each other and against GHC’s
+declarations. Only a reader can tell whether a quotation is accurate,
+a hypothesis has been missed or a source states another law.
 
-## Run a pass
+## The contract
 
-Use the combined shell at the revision under review. Keep the dump outside
-the checkout. For a change of dependencies, first save the old dump and
-catalogue so the two releases can be compared.
+* Each package occurs once, with the version used by the build. Under it
+  put each module once. Its `doc` holds the module’s Laws section. The
+  projection derives the `#laws` locations from nonempty module docs.
+* Each catalogued class belongs under the module given by its declaration.
+  Use the full catalogue ID, including qualifiers such as `Key.Zip`. Keep
+  the class `doc` separate from the list of method pairs. Include **every**
+  declared method exactly once, with its declared spelling. An empty list
+  means the reader found no law there. Never infer missing reviews from GHC.
+* Give each paper one citation with its presentation ID, title and link.
+  Pair every passage with its location in that paper. Passages at the
+  same location form one reading.
+* The catalogue ships this tree as `lawRecord`. The [Haskell](src/laws/Functorium/Law/Reading.hs)
+  and [web](web/data.js) projections recover flat readings with source
+  addresses. A reference uses an address, so it never repeats the package
+  version, citation or the target passage.
 
-```sh
-nix develop --no-update-lock-file
-npm run build
-python3 test/law-docs.py --dump > /tmp/functorium-haddock.txt
-less /tmp/functorium-haddock.txt
-```
+## Run a completeness pass
 
-[The reader](test/law-docs.py) takes the package versions and module
-names from the build, locates installed HTML with `ghc-pkg dump`, and
-runs a single GHCi session with `:doc` for each class and each of its
-methods. It prints the responses, the rendered text at each declaration,
-separate module Laws sections and the paper link. The fast mode without
-`--dump` checks quotations in the installed HTML. Both Linux jobs run it.
-A missing page, changed version or unmatched quote fails the check. The
-paper requires a manual check against the cited pages.
+Start in `nix develop --no-update-lock-file`. Compare the record to the
+release versions from `ghc-pkg list` and the class and method inventory
+from the build. For an upgrade, keep the old record available for the diff.
+Use the published documentation for the exact package version and the
+original articles. The class links in the inspector lead to the versioned
+module pages. Follow re-exports back to the method documentation as needed.
 
-For a package upgrade the compiler can reject the old review before a
-new export is available. Use the saved `dist/catalogue.json` with
-`--dump` in the new shell. Expect a drift report. Inspect changed and new
-declarations directly in GHCi. For example,
+Read each class, its method descriptions and the surrounding module’s law
+sections. Include nested headings, default-method agreements, implications
+and conditions in prose. Read the cited paper locations in context. For
+example, check the direction of `assoc` in McBride and Paterson, and how
+their product and pairing symbols correspond to `***` and `pair`.
 
-```haskell
-:set -XPackageImports
-import qualified "semigroupoids" Data.Functor.Contravariant.Divise
-:info Data.Functor.Contravariant.Divise.Divise
-:doc Data.Functor.Contravariant.Divise.Divise
-:doc Data.Functor.Contravariant.Divise.divise
-:doc Data.Profunctor.Unsafe.#.
-```
+Record each claim in its own `passage`, preserving the words, symbols,
+punctuation and any mistakes. Put the source’s code span, when present, in
+`equation`. It must occur in the passage. Keep the original hypotheses in
+the quotation. A description of what a method computes can motivate a book
+proposal without stating a law. In that case leave the reading empty unless
+there is a separate claim to record.
 
-Use the declared package when modules overlap. The two Profunctor casts
-are documented in `Data.Profunctor.Unsafe`. Check the module headings
-even when `:doc` has no text. Register new module sections in
-[Reading.hs](src/laws/Functorium/Law/Reading.hs) and in the independent
-[Node inventory](test/atlas.mjs). Rerun with a fresh export after the
-review. This catches additions missed in the old inventory.
-
-## Work through the sources
-
-1. Read the class, including nested headings, then *each* declared method.
-   Read module law sections in full. At this revision there are 80 classes,
-   204 methods, `Data.Foldable#laws` and `Data.Traversable#laws`. For
-   Monoidal read [McBride and Paterson, section 7](https://www.staff.city.ac.uk/~ross/papers/Applicative.pdf#page=10).
-   Check the direction of `assoc`. The paper's product of functions and
-   star are spelt `***` and `pair` in the book.
-2. Edit [readings.json](src/laws/readings.json) by hand. Keep one record
-   per source, including `entries: []` when there is no claim. Use the
-   catalogue identity, e.g. `Key.Zip` or `Contra.Representable`, and the
-   declared method spelling. Keep the package and reviewed version
-   explicit. Record them independently of the package database.
-3. Include required equations, implications, default-method agreements,
-   documented variants and constraints expressed in prose. Read the text
-   around each display for hypotheses, including strictness and
-   non-emptiness. Examples of using an API and type signatures alone
-   impose no law. A definition specific to one example instance does
-   not constrain other instances.
-4. Copy the sentence or displayed law into `passage`. Use the visible
-   Haddock text, preserving punctuation, names and mistakes. Collapse
-   whitespace to single spaces. Put the original code span, when present,
-   in `code`. A passage can state several laws or combine an equation with
-   a condition outside the logic. Give each claim its own entry.
-5. Choose a disposition using the table below. Add new signatures and
-   [book entries](src/laws/Functorium/Law/Book.hs) for all expressible
-   claims. Review the class summary, notes, `reviewed` version and method
-   coverage exceptions as well.
-
-| Disposition | What to record |
+| Disposition | Obligation |
 |---|---|
-| `written` | An owner and law name. Use the same pair for every source stating that law. The owner may be another class, a presentation or a transformation set. |
-| `omitted` | A specific explanation of `Deprecated` or `InstanceSpecific`. A general expressible law belongs in the book. |
-| `outside` | A reason and one of `Leastness`, `Operational`, `Totality` or `Complexity`. Still write the expressible part. For example, record the two fixed-point equations for `some` and `many` separately from leastness. |
+| `written` | Name the owner and local law name. Include every expressible law, even when another class owns it. |
+| `refers` | Name another source and say what it supplies. Every target must exist. Following references must terminate. |
+| `omitted` | Explain which claim is `Deprecated` or `InstanceSpecific`. |
+| `outside` | Explain the gap in terms of `Leastness`, `Operational`, `Totality` or `Complexity`. Still write any expressible part. |
 
-## Write and link an equation
+For example, Monad points to Applicative for the inherited laws. The two
+fixed-point equations for `some` and `many` belong in the book, while
+leastness requires an order.
 
-`equation` is the independently reviewed **expected printout** for a
-written claim. Preserve the documented direction, grouping, variables
-and chain of equalities. The printer uses `=` for equality, Haskell
-fixities and its own spacing. Make implied left sides, local definitions
-and premises explicit. In the original passage retain, for example,
-`fmap id == id`. The expected equation is `fmap id = id`. When the source
-is ill-typed or has an apparent transcription error, keep its code and
-explain the repair in `correction` and the article's notes. For example
-`Key.Zip` prints `zipWith (flip (,)) x y = zip y x`. Never update the
-expectations mechanically from the printer.
+## Check the text and the types
 
-In the book, `Cited (ClassDoc Functor :| [])` is the reverse citation
-for the identity law. List every distinct location once. The same law
-can have several passages at one location. Only `Own` equations have a
-kind (`Structural` or `Coherence`) and provenance (`Derived`, `Proposed`
-or `Corrected`). An empty reading and an explicit `lawless` method
-exception are independent decisions.
+The printer must match the quoted equation, ignoring whitespace and treating
+`==` and `≣` as `=`. Thus `fmap id == id` needs no correction. Variable
+names, direction, parentheses and the number of equalities matter. Where
+the rendering must differ, keep the original and give an explicit correction.
 
-Write a unique signature synonym, quantify arguments in binder order,
+* `equivalenceSign` translates the separate symbol `≡` to `=` and changes
+  nothing else.
+* `restated` gives a reason and the required rendering when expanding
+  prose, a definition, an implicit premise or a different notation.
+* `erratum` explains a source error and supplies the corrected equation.
+  Explain it in the article notes too. For example, the three-argument
+  operation in the symmetry law of `Key.Zip` is `zipWith`.
+
+Check the corrected text by hand. A reason alone cannot satisfy the
+printer check. Never regenerate expected text from the printer.
+
+In the book use `Cited (ClassDoc Functor :| [])` for Functor identity.
+List each distinct source of a law once. The reverse credits in
+`lawSources[id].status` and `lawCredits` must agree exactly with the
+written claims. Only `Own` laws have provenance (`Derived`, `Proposed` or
+`Corrected`) and a kind (`Structural` or `Coherence`). For example, the
+fold defining `null` is our proposal. A method with no documented laws
+can still occur in a book law. Explain unused methods in `lawless`.
+
+Give each law a signature synonym, quantify arguments in binder order
 and use the term constructors in [Author.hs](src/laws/Functorium/Law/Author.hs).
 GHC supplies the owner constraint. Specify other instances with `at` and
 quote globals through [LawNames.hs](src/evidence/Functorium/LawNames.hs).
-The checks compile every equation at its claimed generality. They do
-not prove the equality, strictness or termination.
+Type checking establishes that the statements are well typed. Equality,
+strictness and termination still require mathematical justification.
 
-## Verify
+## Verify the changes
 
 ```sh
 cabal build lib:functorium-laws
+cabal test --test-show-details=direct
 npm run build
-python3 test/law-docs.py --dump > /tmp/functorium-haddock.txt
-git diff -- src/laws src/evidence/Functorium/LawNames.hs
 node test/atlas.mjs
+git diff -- src/laws src/evidence/Functorium/LawNames.hs
 ```
 
-Check both directions in the export. `lawReadings` contains the audit.
-`lawSources[id].status` and `lawCredits` hold the reverse citations
-for classes and for the other owners. Exact printouts are checked during
-compilation, catalogue decoding and Node tests. To exercise the guard,
-temporarily change only the expected equation for Functor identity.
-A warm library build must fail. Restore the file and rebuild.
-
-After reviewing the changes, refresh the authored-content pin and run
+The tests exercise a quotation with the wrong right-hand side, a false
+correction, missing declarations, version drift, dangling references and
+cycles. Inspect the changed claims, credits, article excerpts and notes.
+After review, refresh the content pin and run the full tests.
 
 ```sh
 node test/semantic-hash.mjs dist/catalogue.json > test/catalogue.sha256
 npm test
-python3 test/law-docs.py
 ```
 
-Follow [TESTING.md](TESTING.md) for all shells and the reproducibility
-checks. In Graph, open **Laws → Source readings** on a phone and a desktop.
-Inspect an empty reading, a cross-reference, a correction, a limitation
-and both transformation disclosures for Traversable.
+Follow [TESTING.md](TESTING.md) for the separate shells and reproducibility
+checks. Open **Laws → Source readings** on a phone and a desktop. Check an
+empty reading, a reference, a correction, a limitation and the transformation
+disclosures.

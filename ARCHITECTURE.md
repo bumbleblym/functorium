@@ -85,16 +85,18 @@ named instance examples and keys both the operation and unit of every
 participating cell.
 
 The [law book](src/laws/Functorium/Law/Book.hs) owns the class,
-presentation and transformation equations. The independent
-[readings](src/laws/readings.json) are reviewed by hand at the built
-versions. [LAW.md](LAW.md) describes the process. The `lawReadings`
-array contains one source per class, method, module Laws section and
-paper. An explicit empty list marks a reviewed source with no claim.
-For each passage, retain the original code and either the expected
-printed equation and its owner or an explanation of the omission or
-limit of the logic. Check the locations against GHC declarations and the
-passages against installed Haddock. Embed the audit once as a dependent
-file of the compile-time checker.
+presentation and transformation equations. The [record](src/laws/readings.json)
+groups quotations by package, module, class and method, and paper claims
+by citation and location. See [LAW.md](LAW.md) for the review contract.
+The [typed book](src/laws/Functorium/Law/Typed.hs) compiles the law
+witnesses before the record splice checks the printed equations. A change
+to the JSON alone reruns the audit and embeds the new bytes without
+regenerating the unchanged witnesses. The catalogue
+exports it as `lawRecord`. Both Haskell and the inspector project flat
+readings from it. Check each package version and the complete declaration
+inventory against GHC, including methods with no claims. References must
+resolve in the tree and form an acyclic graph. Compare each written law
+to the quoted equation or its explicit, checked correction.
 
 `lawSources` supplies class summaries, notes and credits. `Documented`
 indicates explicit laws, `Descriptive` an informal account and
@@ -760,7 +762,7 @@ label buttons without changing tab order. At equal depth they paint in
 that order. A crossing at spatial fraction t projects to screen fraction
 t d₁ / ((1 − t) d₀ + t d₁), where d₀ and d₁ are the endpoint divisors.
 [edges.js](web/edges.js) inverts this mapping to break pointer ties by
-depth. Nested wires skip a plane only if conservative bounds exclude
+depth. Both projections skip a plane only if conservative bounds exclude
 every marker and label on that plane. Reusable SVG paths preserve dash
 phase and carry their styles directly for Firefox compatibility.
 For incident wires, each painted interval excludes the selected radius

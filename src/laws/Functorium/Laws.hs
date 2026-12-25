@@ -1,44 +1,41 @@
 {-# OPTIONS_GHC -O0 #-}
-{-# LANGUAGE AllowAmbiguousTypes, KindSignatures, ScopedTypeVariables, TypeApplications #-}
-{-# LANGUAGE TypeFamilies, FlexibleContexts, OverloadedStrings, NoMonoLocalBinds #-}
-{-# LANGUAGE NoMonomorphismRestriction, RankNTypes, TemplateHaskell #-}
+{-# LANGUAGE OverloadedStrings, TemplateHaskell #-}
 
--- | Typed class, presentation and transformation laws.
-module Functorium.Laws (classLaws, classSource, formLaws, formOwner, formVocabulary, transformationSets, bookReadings, supplementary) where
+-- | The law book with its checked publication record.
+module Functorium.Laws (classLaws, classSource, formLaws, formOwner, formVocabulary, transformationSets, bookRecord, supplementary) where
 
-import Data.Foldable (toList)
+import Data.Aeson (eitherDecodeStrict')
+import qualified Data.ByteString as BS
 import qualified Data.Map.Strict as Map
-import Functorium.Declarations (classPackage, declaration)
 import qualified Data.Text as Text
 import Functorium.Identifiers
 import Functorium.Law
 import Functorium.Law.Book
-import Functorium.Law.Check
+import Functorium.Law.Check (formVocabulary)
+import Functorium.Law.Typed
+import Language.Haskell.TH.Syntax (addDependentFile, lift, runIO)
 
-$(checkBook)
-
-classLaws :: ClassId -> [Law]
-classLaws c = let Article _ _ _ specs = article c in map (resolved c []) specs
-
-formLaws :: PresentationId -> [Law]
-formLaws f = map (resolved (formOwner f) (formVocabulary f)) (formSpecs f)
-
-transformationSets :: [LawSet]
-transformationSets = either (error . Text.unpack) id $ validateLawSets
-  [LawSet key (fmap (resolved c []) specs)
-  | key <- [minBound..maxBound], let (c,specs) = transformationSpecs key]
+-- A new quotation must pass the full audit, but cannot affect the GHC
+-- witnesses. Keep their splice upstream of this file dependency.
+bookRecord :: LawRecord
+bookRecord = either error id . eitherDecodeStrict' $
+  $(do let path = "src/laws/readings.json"
+       addDependentFile path
+       bytes <- runIO (BS.readFile path)
+       record <- either fail pure (eitherDecodeStrict' bytes)
+       either (fail . Text.unpack) pure (validateReadings record bookClaims)
+       lift bytes)
 
 classSource :: ClassId -> LawSource
-classSource c = LawSource origin (reviewed (classPackage (declaration c))) excerpt limits
-  (lawSection c) (lawlessMethods c)
-  (credits specs)
-  where Article origin excerpt limits specs = article c
+classSource c = LawSource origin excerpt limits (lawlessMethods c) (credits specs)
+  where
+    Article origin selection limits specs = article c
+    excerpt = case selection of
+      Excerpt text -> text
+      FullPassage -> passages Map.! c
 
-credits :: [Spec] -> Map.Map Text.Text Status
-credits specs = Map.fromList [(name l,credit) | Spec credit _ l <- specs]
-
-supplementary :: Map.Map Text.Text (Map.Map Text.Text Status)
-supplementary = Map.fromList $
-  [(conceptName (Form f), credits (formSpecs f)) | f <- [minBound..maxBound]] ++
-  [(Text.pack (show k), credits (toList specs))
-  | k <- [minBound..maxBound], let (_,specs) = transformationSpecs k]
+-- Keep the article and its quotations together as the record changes.
+passages :: Map.Map ClassId Text.Text
+passages = Map.fromList
+  [(clsName d, Text.intercalate "\n" (map docPassage (clsDoc d ++ concatMap snd (clsMethods d))))
+  | p <- recordPackages bookRecord, m <- pkgModules p, d <- modClasses m]

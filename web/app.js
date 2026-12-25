@@ -117,41 +117,61 @@ const sections = [
     mixed: 'Instances and concrete types', icon: 'cube', render: d => instanceList(d.instances) },
   { key: 'example', title: 'Example', icon: 'terminal', render: d => codeBlock(d.example, 'example', d.imp) },
 ]
-function readingList(readings) {
+function readingList(id, readings) {
   if (!readings?.length) return ''
-  const label = ({kind, contents}) => {
-    if (kind === 'citation') return contents[1]
-    const [pkg,version,{kind: type, contents: loc}] = contents
-    const title = type === 'classDoc' ? loc : loc.join(type === 'methodDoc' ? '.' : ' · ')
-    return title + ' · ' + pkg + ' ' + version
-  }
-  const item = ({passage, disposition, correction}) => {
-    const [who,why] = disposition.contents
-    const text = disposition.kind === 'written' ? who + ' · ' + why :
-      (disposition.kind === 'outside' ? 'Outside the logic' : 'Omitted') + ' · ' +
-        (who === 'InstanceSpecific' ? 'Instance specific' : who) + '. ' + why
-    return `<blockquote>${esc(passage)}</blockquote><p>${esc(text)}</p>` +
-      (correction ? `<p>Correction · ${esc(correction)}</p>` : '')
-  }
-  return '<details class="lawSource readings"><summary>Source readings (' + readings.length + ')</summary>' +
-    readings.map(({source,entries}) => '<details><summary>' + esc(label(source)) + '</summary>' +
-      (entries.length ? entries.map(item).join('') : '<p>No law stated here.</p>') +
-      '</details>').join('') + '</details>'
+  return `<details class="lawSource readings" data-readings="${esc(id)}"><summary>Source readings (${readings.length})</summary></details>`
 }
 
-function lawList({ laws, lawSource: source, credits, readings, pkg, url }) {
+// Graph changes and comparisons rebuild many collapsed panels. Materialise
+// the quotations once per panel, including on keyboard and scripted opens.
+document.addEventListener('toggle', ({ target }) => {
+  const id = target.dataset.readings
+  if (!id || !target.open) return
+  target.insertAdjacentHTML('beforeend', readingBody(entries[id].readings))
+  delete target.dataset.readings
+}, true)
+
+function readingBody(readings) {
+  function address({ kind, contents }) {
+    if (kind === 'classDoc') return contents
+    return contents.join(kind === 'methodDoc' ? '.' : ' · ')
+  }
+  function label({ kind, contents }) {
+    if (kind === 'citation') return [contents[1], contents[3]].filter(Boolean).join(' · ')
+    const [pkg, version, location] = contents
+    return address(location) + ' · ' + pkg + ' ' + version
+  }
+  function detail({ kind, contents: [who, why] }) {
+    if (kind === 'written') return who + ' · ' + why
+    if (kind === 'refers') return 'See ' + address(who) + '. ' + why
+    return (kind === 'outside' ? 'Outside the logic' : 'Omitted') + ' · ' +
+      (who === 'InstanceSpecific' ? 'Instance specific' : who) + '. ' + why
+  }
+  function note(correction) {
+    if (!correction || correction.kind === 'equivalenceSign') return ''
+    const label = correction.kind === 'restated' ? 'Rendering' : 'Correction'
+    return `<p>${label} · ${esc(correction.contents?.[0] ?? correction)}</p>`
+  }
+  const item = ({ passage, disposition, correction }) =>
+    `<blockquote>${esc(passage)}</blockquote><p>${esc(detail(disposition))}</p>` + note(correction)
+  return readings.map(({source,entries}) => '<details><summary>' + esc(label(source)) + '</summary>' +
+    (entries.length ? entries.map(item).join('') : '<p>No law stated here.</p>') +
+    '</details>').join('')
+}
+
+function lawList({ id, laws, lawSource: source, credits, readings, pkg, version, section, url }) {
   const coverage = {
     Documented: 'Explicit laws',
     Descriptive: 'Laws from the description',
     Unspecified: 'No explicit laws in the class documentation',
   }
   function citation(s) {
-    const target = s.section ? url.split('#')[0] + '#' + s.section : url
-    const label = (s.section ? 'Haddock · Laws' : 'Haddock') + ' · ' + esc(pkg) + ' ' + esc(s.reviewedVersion)
+    const target = section ? url.split('#')[0] + '#' + section : url
+    const label = (section ? 'Haddock · Laws' : 'Haddock') + ' · ' + esc(pkg) + ' ' + esc(version)
     const exceptions = Object.entries(s.lawless ?? {})
     return `<aside class="lawSource"><b>${coverage[s.coverage]}</b>` +
       `<blockquote>${esc(s.passage)}</blockquote>` +
-      `<cite>${s.section ? `<a href="${esc(target)}" target="_blank" rel="noopener">${label}</a>` : label}</cite>` +
+      `<cite>${section ? `<a href="${esc(target)}" target="_blank" rel="noopener">${label}</a>` : label}</cite>` +
       s.notes.map(n => `<p>${esc(n)}</p>`).join('') +
       (exceptions.length ? '<details><summary>Methods without equations</summary>' +
         exceptions.map(([name,reason]) => `<p><code>${esc(name)}</code> ${esc(reason)}</p>`).join('') +
@@ -163,7 +183,7 @@ function lawList({ laws, lawSource: source, credits, readings, pkg, url }) {
     if (info.readings) return '<small>Documented</small>'
     return `<small>${esc(info.source)} · ${esc(info.kind)}</small>`
   }
-  return (source ? citation(source) : '') + readingList(readings) + laws.map(([law, sets]) =>
+  return (source ? citation(source) : '') + readingList(id, readings) + laws.map(([law, sets]) =>
     `<div class="law"><h4>${esc(law.name)}${badge(credits?.[law.name])}</h4><pre>${lawMarkup(law)}</pre>` +
     sets.map(([id,conditions]) => `<details><summary>${esc(id)}</summary>` +
       conditions.map(l => `<pre>${lawMarkup(l)}</pre>`).join('') + '</details>').join('') + '</div>').join('')

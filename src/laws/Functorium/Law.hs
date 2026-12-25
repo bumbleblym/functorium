@@ -208,14 +208,11 @@ data Coverage = Documented | Descriptive | Unspecified deriving (Eq, Show, Gener
 instance ToJSON Coverage
 instance FromJSON Coverage
 
--- | A reviewed passage is tied to a version, even when a consumer builds
--- against another release. Status keys are scoped by class.
+-- | Editorial summary. Status keys are scoped by class.
 data LawSource = LawSource
   { coverage :: Coverage
-  , reviewedVersion :: Text
   , passage :: Text
   , notes :: [Text]
-  , section :: Maybe Text
   , lawless :: Map.Map Text Text
   , status :: Map.Map Text Status
   } deriving (Eq, Show, Generic)

@@ -4,12 +4,8 @@
 -- | Elaborate the resolved syntax as Haskell. Each private binding must
 -- type-check at its declared generality. Equality is a claim, not an Eq
 -- constraint (the sides are often functions).
-module Functorium.Law.Check (bookReadings, checkBook, resolved, formVocabulary) where
+module Functorium.Law.Check (checkBook, resolved, formVocabulary) where
 
-import Data.Aeson (eitherDecodeStrict')
-import qualified Data.Text.Encoding as Encoding
-import qualified Data.Text.IO as TextIO
-import Language.Haskell.TH.Syntax (addDependentFile)
 import Control.Monad (join,unless)
 import Data.List (nub)
 import qualified Data.Map.Strict as Map
@@ -18,7 +14,7 @@ import qualified Data.List.NonEmpty as NE
 import Data.Text (Text)
 import qualified Data.Text as Text
 import Data.Void (Void)
-import Functorium.Declarations (ClassDecl (..), Super (..), MethodDecl (..), declaration, methodLabel, plainParent, packageVersions)
+import Functorium.Declarations (ClassDecl (..), Super (..), MethodDecl (..), declaration, methodLabel, plainParent)
 import Functorium.Identifiers
 import Functorium.Law
 import Functorium.Law.Author (Argument (..), resolveLaw, resolveUses)
@@ -45,28 +41,14 @@ resolved :: ClassId -> [Text] -> Spec -> Law
 resolved cls vocab (Spec _ _ statement) =
   either (error . Text.unpack) id (resolveLaw cls vocab statement)
 
--- Keep a single UTF-8 literal. Neither the exporter nor its consumers need
--- the source tree at run time.
-bookReadings :: [LawReading]
-bookReadings = either error id . eitherDecodeStrict' . Encoding.encodeUtf8 . Text.pack $
-  $(do let path = "src/laws/readings.json"
-       addDependentFile path
-       TH.runIO (TextIO.readFile path) >>= TH.stringE . Text.unpack)
-
 checkBook :: TH.Q [TH.Dec]
-checkBook = do
-  let drift = [show pkg | (pkg,v) <- packageVersions, reviewed pkg /= v]
-  unless (null drift) (fail ("Review law citations for " ++ unwords drift))
-  groups <- sequence
-    ([check (conceptName (Class c)) c False [] specs | c <- [minBound..maxBound], let Article _ _ _ specs = article c] ++
-     [check (conceptName (Form f)) (formOwner f) False (formVocabulary f) (formSpecs f) | f <- [minBound..maxBound]] ++
-     [check (Text.pack (show k)) c True [] (toList specs)
-     | k <- [minBound..maxBound], let (c,specs) = transformationSpecs k])
-  checked (validateReadings bookReadings (concatMap snd groups))
-  pure (concatMap fst groups)
+checkBook = concat <$> sequence
+  ([check c False [] specs | c <- [minBound..maxBound], let Article _ _ _ specs = article c] ++
+   [check (formOwner f) False (formVocabulary f) (formSpecs f) | f <- [minBound..maxBound]] ++
+   [check c True [] (toList specs) | k <- [minBound..maxBound], let (c,specs) = transformationSpecs k])
   where
     checked x = either (fail . Text.unpack) pure x
-    check owner c isSet vocab specs = do
+    check c isSet vocab specs = do
       uses <- traverse (\(Spec _ _ statement) -> checked (resolveUses c vocab statement)) specs
       _ <- checked (uniqueLaws (map (fmap snd) uses))
       -- An explicitly selected second instance (e.g. foldr' on lists)
@@ -74,9 +56,7 @@ checkBook = do
       let primary = [r | law <- uses, (Nothing,r) <- toList law]
       unless (isSet || not (null vocab)) $
         checked (methodCoverage c primary (lawlessMethods c))
-      ds <- concat <$> sequence [witness c isSet sig law | (Spec _ sig _,law) <- zip specs uses]
-      pure (ds, [(LawRef owner (name l), credit, equation l)
-                | (Spec credit _ _,u) <- zip specs uses, let l = fmap snd u])
+      concat <$> sequence [witness c isSet sig law | (Spec _ sig _,law) <- zip specs uses]
 
 type Use = (Maybe Argument,LawIdentifier)
 

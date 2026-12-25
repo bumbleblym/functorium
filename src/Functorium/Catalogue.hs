@@ -4,7 +4,7 @@
 -- | Canonical definitions, laws, instances, links and comparison notes.
 module Functorium.Catalogue (catalogue) where
 
-import Functorium.Laws (classSource, formVocabulary, formOwner, formLaws, transformationSets, bookReadings, supplementary)
+import Functorium.Laws (classSource, formVocabulary, formOwner, formLaws, transformationSets, bookRecord, supplementary)
 import qualified Data.Map.Strict as Map
 import Functorium.Declarations (packageVersions)
 import Functorium.Model
@@ -20,12 +20,17 @@ presentation form src make =
     _ -> error ("unexpected class or operations for " ++ show form)
   where doc = make (formLaws form)
 
+publication :: PresentationId -> Source
+publication f = case [c | p <- recordPapers bookRecord, let c = paperCitation p, citeOwner c == f] of
+  [c] -> Paper (citeTitle c) (citeUrl c)
+  _ -> error ("Expected one citation for " ++ show f)
+
 catalogue :: Catalogue
 catalogue = Catalogue
   { atlas = A.atlas (concepts catalogue)
   , lawSources = Map.fromList [(Class c, classSource c) | c <- [minBound .. maxBound]]
   , lawSets = transformationSets
-  , lawReadings = bookReadings
+  , lawRecord = bookRecord
   , lawCredits = supplementary
   , packages = Map.fromList packageVersions
   , concepts = Map.fromList $ Functors.entries ++
@@ -270,8 +275,7 @@ catalogue = Catalogue
           , detail = "Here `assoc ((a,b),c) = (a,(b,c))` and `(f *** g) (a,b) = (f a,g b)`. Recover application with `fmap (uncurry ($)) (pair fs xs)`."
           })
       )
-    , ( presentation Monoidal (Paper "Applicative programming with effects · Conor McBride & Ross Paterson (2008) · Section 7"
-                            "https://www.staff.city.ac.uk/~ross/papers/Applicative.pdf#page=10") (\canonical -> Documentation
+    , ( presentation Monoidal (publication Monoidal) (\canonical -> Documentation
           { operations = ["unit", "pair"]
           , description = "Add a unit to product pairing. This is the strong lax monoidal presentation of Applicative."
           , definition = "unit :: Applicative f => f ()\nunit = pure ()\n\npair :: Applicative f => f a -> f b -> f (a,b)\npair = liftA2 (,)"

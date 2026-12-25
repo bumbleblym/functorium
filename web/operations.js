@@ -677,7 +677,7 @@ export function setupOperations(update, openModal) {
       cache.blend = categoricalShare
       cache.markers = markerFrame(cache.projected, system, categoricalShare)
       placeNames(cache.projected, cache.markers, system, categoricalShare, labelGap, h, w, viewport.corners)
-      cache.order = depthBands(cache.markers, nested === 1)
+      cache.order = depthBands(cache.markers, true)
     }
     const { radius, projected, markers, solid, order } = cache
     const chosen = markers.get(point).opacity ? markers.get(point) : markers.get(chart.flip(point, 3))

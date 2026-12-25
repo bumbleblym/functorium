@@ -2961,10 +2961,14 @@ def check_coordinates(page, errors, url, width, height):
         assert page.evaluate("!localStorage.length && !sessionStorage.length")
 
 
-def check_atlas(browser, url):
+def check_atlas(browser, root):
+    page = browser.new_page(reduced_motion="reduce")
     for width, height in [(320, 568), (1280, 860)]:
-        page = browser.new_page(viewport=dict(width=width, height=height), reduced_motion="reduce")
-        page.goto(url + "#page=functor&selected=Apply")
+        # Share only the static assets. Start both sizes in fresh documents
+        # and exercise both real reloads and the subsequent hash navigation.
+        url = root + f"?atlas={width}"
+        page.set_viewport_size(dict(width=width, height=height))
+        fresh_document(page, url + "#page=functor&selected=Apply")
         page.locator("#details .provision.lit").first.wait_for()
         assert not page.locator("#slice").is_visible()
         assert page.locator('.wire.dep[data-a="Functor"][data-b="Apply"]').count() == 1
@@ -2973,15 +2977,18 @@ def check_atlas(browser, url):
         choice = "id-sum.id-product"
 
         def check_picker(name):
-            assert page.locator(".top #slice").count() == 0
             cube = name == "Cube"
             host = ".spaceToolbar" if cube else ".chartHeading"
             assert page.locator(host + " .chartPill #slice").is_visible()
             assert page.locator("#sliceName").is_visible() != cube
-            assert page.locator("#sliceName").text_content() == name
             assert page.get_by_role('combobox',name='Atlas chart').count() == 1
             assert page.get_by_role('group',name='Projection',exact=True).count() == int(cube)
-            assert page.locator("#slice").evaluate("""select => {
+            assert page.evaluate("""name => {
+              if (document.querySelectorAll('#slice').length !== 1 || document.querySelectorAll('#sliceName').length !== 1)
+                return false
+              const select = document.querySelector('#slice')
+              if (document.querySelector('.top #slice') || document.querySelector('#sliceName').textContent !== name)
+                return false
               const label = select.parentNode, pill = label.parentNode
               const rect = el => el.getBoundingClientRect()
               const box = rect(select), [icon,caret] = [...label.querySelectorAll('svg')].map(rect)
@@ -2998,13 +3005,16 @@ def check_atlas(browser, url):
                   group.querySelectorAll('button[aria-pressed=true]').length===1) &&
                 [box.left+3,box.right-3].every(x=>document.elementFromPoint(x,box.top+18)===select) &&
                 frame.right <= innerWidth
-            }"""), (name, width)
+            }""", name), (name, width)
 
         def check_apply(point):
             check_picker("Cube")
-            assert page.locator("#vertices .chosen").get_attribute("data-point") == point
-            assert page.locator(f'#vertices .provided[data-point="{pairing}"]').count() == 1
-            assert page.locator(f'#vertices .provided[data-point="{choice}"]').count() == 0
+            assert page.evaluate("""([point, pairing, choice]) => {
+              const provided = value => document.querySelectorAll(`#vertices .provided[data-point="${value}"]`).length
+              const chosen = document.querySelectorAll('#vertices .chosen')
+              return chosen.length === 1 && chosen[0].dataset.point === point &&
+                provided(pairing) === 1 && provided(choice) === 0
+            }""", [point, pairing, choice])
             assert "selected=Apply" in page.url
 
         check_apply(pairing)
@@ -3117,7 +3127,18 @@ def check_atlas(browser, url):
         assert identity.locator('[data-ref=builtin]').all_text_contents() == ['id']
         assert identity.locator('[data-ref=method]').all_text_contents() == ['arr', 'id']
         assert identity.locator('[title="Category.id"]').count() == 1
-        page.close()
+        assert 'assoc ((a,b),c) = (a,(b,c))' in laws.locator('aside.lawSource blockquote').text_content()
+        page.goto(url + '#page=functor&selected=Monad')
+        assert 'pure and (<*>) satisfy' in laws.locator('aside.lawSource blockquote').text_content()
+        audit = laws.locator('.readings')
+        assert not audit.locator('blockquote').count()
+        audit.locator(':scope > summary').press('Enter')
+        reference = audit.locator('details').filter(has_text='See Applicative.')
+        reference.locator('summary').click()
+        assert 'satisfy the applicative functor laws' in reference.inner_text()
+        assert laws.evaluate('el=>el.scrollWidth<=el.clientWidth+1')
+        assert page.evaluate("!localStorage.length && !sessionStorage.length")
+    page.close()
 
 
 def check_catalogue(browser, url):
@@ -3483,18 +3504,9 @@ def main():
     sizes = [tuple(map(int, s.split("x"))) for s in dict.fromkeys(args.viewport)]
 
     for name in ([args.engine] if args.engine else engines):
-        schedule = groups.copy()
-        if args.workers == 4 and groups == list(GROUPS):
-            # Balance the tail of the four round-robin batches. Coordinates
-            # cost more relative to camera gestures on Firefox and WebKit.
-            a, b = {
-                "chromium": ("sheets", "nested"),
-                "firefox": ("branches", "feedback"),
-                "webkit": ("nested", "catalogue"),
-            }[name]
-            i, j = schedule.index(a), schedule.index(b)
-            schedule[i], schedule[j] = schedule[j], schedule[i]
-        run_batches(schedule, args.workers, partial(batch, name, sizes or VIEWPORTS))
+        # GROUPS puts the long journeys first. With shared atlas assets
+        # all three engines can use the same round-robin partition.
+        run_batches(groups, args.workers, partial(batch, name, sizes or VIEWPORTS))
 
 
 def batch(name, sizes, groups):

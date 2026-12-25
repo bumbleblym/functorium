@@ -105,7 +105,8 @@ library functorium-laws
     Functorium.Law.Book
     Functorium.Law.Check
     Functorium.Law.Reading
-  build-depends: core, functorium-evidence, containers, text, template-haskell
+    Functorium.Law.Typed
+  build-depends: core, functorium-evidence, bytestring >=0.11.2, containers, text, template-haskell
 
 library
   import: defaults

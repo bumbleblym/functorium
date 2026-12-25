@@ -34,7 +34,6 @@ jobs:
             time nix develop --no-update-lock-file .#haskell -c cabal test --test-show-details=direct
             time nix develop --no-update-lock-file -c bash -euc '
               npm test
-              time python3 test/law-docs.py
               if [[ "$RUNNER_ARCH" == X64 ]]; then python3 test/dev.py; fi
             '
           ) &
