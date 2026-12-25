@@ -3127,6 +3127,7 @@ def check_atlas(browser, root):
                 paper = audit.locator('details').filter(has_text='(2012) · Page 45')
                 paper.locator('summary').click()
                 paper_text = paper.inner_text()
+                assert paper_text.count('section 2.4') == 3
                 for law in ['Naturality', 'Identity', 'Composition']:
                     assert 'Traversable · ' + law in paper_text
             else:

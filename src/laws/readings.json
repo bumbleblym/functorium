@@ -1767,15 +1767,15 @@
       "entries": [
         [
           {"kind": "page", "contents": 45},
-          {"passage": "Explicitly, for all applicative F, G : Set → Set and applicative morphisms α : F → G, the following diagrams of natural transformations commute:\nnaturality", "disposition": {"kind": "written", "contents": {"lawClass": "Traversable", "lawName": {"kind": "classLaw", "contents": "Naturality"}}}, "correction": {"kind": "formalised", "contents": ["In Definition 3.3 the square commutes for every applicative morphism. Write α as t and precompose with fmap f, using traverse f = dist . fmap f from `2.4.", "naturality", "t is an ApplicativeTransformation ⇒ t . traverse f = traverse (t . f)"]}}
+          {"passage": "Explicitly, for all applicative F, G : Set → Set and applicative morphisms α : F → G, the following diagrams of natural transformations commute:\nnaturality", "disposition": {"kind": "written", "contents": {"lawClass": "Traversable", "lawName": {"kind": "classLaw", "contents": "Naturality"}}}, "correction": {"kind": "formalised", "contents": ["In Definition 3.3 the square commutes for every applicative morphism. Write α as t and precompose with fmap f, using traverse f = dist . fmap f from section 2.4.", "naturality", "t is an ApplicativeTransformation ⇒ t . traverse f = traverse (t . f)"]}}
         ],
         [
           {"kind": "page", "contents": 45},
-          {"passage": "unitarity", "disposition": {"kind": "written", "contents": {"lawClass": "Traversable", "lawName": {"kind": "classLaw", "contents": "Identity"}}}, "correction": {"kind": "formalised", "contents": ["The unit diagram in Definition 3.3 says that traversal for the identity functor is the identity. With the Identity wrapper this is the case f = id of traverse (Id · f) = Id · fmap f in `2.4.", "unitarity", "traverse Identity = Identity"]}}
+          {"passage": "unitarity", "disposition": {"kind": "written", "contents": {"lawClass": "Traversable", "lawName": {"kind": "classLaw", "contents": "Identity"}}}, "correction": {"kind": "formalised", "contents": ["The unit diagram in Definition 3.3 says that traversal for the identity functor is the identity. With the Identity wrapper this is the case f = id of traverse (Id · f) = Id · fmap f in section 2.4.", "unitarity", "traverse Identity = Identity"]}}
         ],
         [
           {"kind": "page", "contents": 45},
-          {"passage": "linearity", "disposition": {"kind": "written", "contents": {"lawClass": "Traversable", "lawName": {"kind": "classLaw", "contents": "Composition"}}}, "correction": {"kind": "formalised", "contents": ["The composition diagram in Definition 3.3 equates traversal for a composite with two successive traversals. Write Comp from `2.4 as Compose.", "linearity", "traverse (Compose . fmap g . f) = Compose . fmap (traverse g) . traverse f"]}}
+          {"passage": "linearity", "disposition": {"kind": "written", "contents": {"lawClass": "Traversable", "lawName": {"kind": "classLaw", "contents": "Composition"}}}, "correction": {"kind": "formalised", "contents": ["The composition diagram in Definition 3.3 equates traversal for a composite with two successive traversals. Write Comp from section 2.4 as Compose.", "linearity", "traverse (Compose . fmap g . f) = Compose . fmap (traverse g) . traverse f"]}}
         ]
       ]
     }
