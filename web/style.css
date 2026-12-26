@@ -92,7 +92,7 @@ path.wire.filtered{opacity:.14}
  background:var(--bg);border:1px solid var(--line);border-radius:2px;
  transition:border-color .15s;
 }
-.node.offstage,.wire.offstage{opacity:0!important;pointer-events:none}
+.node.offstage{opacity:0!important;pointer-events:none}
 .node.dim:not(:hover):not(:focus-visible){opacity:.54}
 .node.filtered span{border-style:dashed}
 .node.filtered:disabled{opacity:.26}
@@ -130,7 +130,7 @@ path.wire.filtered{opacity:.14}
 @container(max-width:830px){
  #pages{display:none}
  #pagePicker{display:block}
- #clear:not([hidden])+#key{display:none}
+ #resumeOperation:not([hidden])~#key,#clear:not([hidden])+#key{display:none}
 }
 @container(max-width:430px){
  .picker>button{height:40px;padding:0 9px;gap:5px;font-size:var(--font-sm)}
@@ -401,3 +401,12 @@ dialog::backdrop{background:#0005;backdrop-filter:blur(2px)}
 .licencesPage h1{font:400 1.375rem system-ui,sans-serif;margin-block:36px 20px}
 .licencesPage h2{font:500 var(--font-md) system-ui,sans-serif;padding:16px 0;border-top:1px solid var(--border)}
 .licencesPage pre{color:var(--mid);padding-bottom:24px}
+
+#resumeOperation:not([hidden]) {display:block;min-width:0;max-width:45%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bottomBar {gap:6px}
+.zoom {flex:none}
+.verdict {margin-top:6px;font-size:var(--font-sm);color:var(--muted);line-height:1.5;overflow-wrap:anywhere}
+.verdict ul {padding:0;list-style:none}
+.verdict li {margin:8px 0}
+.verdict b,.verdict[data-verdict=Refuted] {color:var(--text)}
+.verdict summary {padding-block:8px}

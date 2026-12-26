@@ -56,6 +56,7 @@ operator :: LawIdentifier -> Maybe Operator
 operator (Builtin n (Global m k)) = do
   (arity,op) <- globalInfo m n
   if arity == k then op else Nothing
+operator (Specialised c n _) = methodOperator c n
 operator (MethodRef c n) = methodOperator c n
 operator _ = Nothing
 
@@ -93,12 +94,15 @@ validateLaw law = do
   mapM_ check (identifiers law)
   pure law
   where
+    check (Specialised c n _) = check (MethodRef c n)
     check (MethodRef c n) = unless (any ((== n) . methodLabel) (methods (declaration c)))
       (Left ("Unknown method " <> classLabel c <> "." <> n))
     check (Builtin n g) = unless (known n g) (Left ("Invalid global " <> n))
     check _ = pure ()
 
 instance ToJSON LawIdentifier where
+  toJSON (Specialised cls n ty) = object ["kind" .= String "method","class" .= cls,"name" .= n,
+    "instance" .= String (case ty of ListMethod -> "[]"; NonEmptyMethod -> "NonEmpty")]
   toJSON (MethodRef cls n) = object ["kind" .= String "method","class" .= cls,"name" .= n]
   toJSON (PresentationRef cls n) = object ["kind" .= String "presentation","class" .= cls,"name" .= n]
   toJSON (Local n) = object ["kind" .= String "local","name" .= n]
@@ -111,7 +115,14 @@ instance FromJSON LawIdentifier where
     k <- o .: "kind" :: Parser Text
     n <- o .: "name"
     case k of
-      "method" -> MethodRef <$> o .: "class" <*> pure n
+      "method" -> do
+        c <- o .: "class"
+        ty <- o .:? "instance" :: Parser (Maybe Text)
+        case ty of
+          Nothing -> pure (MethodRef c n)
+          Just "[]" -> pure (Specialised c n ListMethod)
+          Just "NonEmpty" -> pure (Specialised c n NonEmptyMethod)
+          _ -> fail "Unknown instance qualifier"
       "presentation" -> PresentationRef <$> o .: "class" <*> pure n
       "local" -> pure (Local n)
       "builtin" -> do

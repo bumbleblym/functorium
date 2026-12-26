@@ -51,7 +51,7 @@ export function lawMarkup({ spans, identifiers, equation }) {
     const [index, text] = run
     const ref = identifiers[index]
     const owner = ref.class ?? ref.module
-    const label = owner ? owner + '.' + ref.name : ref.name
+    const label = owner ? owner + '.' + ref.name + (ref.instance ? ' at ' + ref.instance : '') : ref.name
     const style = ref.kind === 'builtin' ? ref.constructor === true ? 'typ' : 'builtin' : ref.kind
     return `<span class="${style}" data-ref="${esc(ref.kind)}" title="${esc(label)}">${esc(text)}</span>`
   }).join('')

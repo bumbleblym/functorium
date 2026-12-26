@@ -14,7 +14,7 @@
 </head>
 <body>
 <header class="top">
-  <a href="#operations" class="brand" aria-label="Functorium home"><img src="mark.svg" width="38" height="28" alt="">Functorium</a>
+  <a href="#atlas" class="brand" aria-label="Functorium home"><img src="mark.svg" width="38" height="28" alt="">Functorium</a>
   <nav aria-label="View">
     <button id="toOperations" data-icon="cube" title="Return to the cube">Atlas</button>
     <button id="toGraph" data-icon="graph">Graph</button>
@@ -130,11 +130,12 @@
         <i></i>
         <button data-icon="fit" aria-label="Fit graph" title="Fit graph (0)" id="fit"></button>
       </div>
+      <button class="outline" id="resumeOperation" hidden></button>
       <button class="outline" id="clear" data-icon="close" hidden>Clear focus</button>
       <button class="legend" id="key" title="How to read this graph"></button>
     </div>
   </section>
-  <aside id="classSheet" aria-label="Typeclass details">
+  <aside id="classSheet" aria-label="Graph details">
     <button id="mobilePeek" class="sheetHandle" aria-controls="details"></button>
     <button class="closePane" aria-label="Close details">×</button>
     <div id="details" tabindex="-1"></div>

@@ -83,6 +83,8 @@ operation and three directions together on narrow displays.
 
 - Follow [Figure 1 of the Typeclassopedia](https://caiorss.github.io/Functional-Programming/papers/Typeclassopedia.pdf#page=3). Fit a fine outline to one class name. Fan subclasses out below their parents and bend arrows only to clear intervening labels.
 - Keep positions stable across filters and presentations. Trace all declared prerequisite paths. Distinguish conceptual links by line pattern.
+- Open Graph on the hierarchy with the sheet collapsed unless the reader requested a selection. Keep connections visible up to the edge of the viewport.
+- Let Inspect reopen the last operation. Give an operation its own heading and list its providers. Show one restatement per class and let the reader expand the rest.
 - Open dense graphs on a readable branch and keep the overview one action away. Keep methods and package provenance available in details and search.
 
 **Comparison** — Keep the subjects visible while reading. Align corresponding sections and give both sides the same visual weight. Keep long identifiers, equations and copy actions within their own column.

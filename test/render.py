@@ -2968,7 +2968,36 @@ def check_atlas(browser, root):
         # and exercise both real reloads and the subsequent hash navigation.
         url = root + f"?atlas={width}"
         page.set_viewport_size(dict(width=width, height=height))
-        fresh_document(page, url + "#page=functor&selected=Apply")
+        fresh_document(page, url)
+        page.locator("#vertices .chosen").wait_for()
+        page.locator("#toGraph").click()
+        assert page.url.endswith("#page=functor"), page.url
+        assert not page.locator("#explore.drawer,.node[aria-pressed=true],.node.provider").count()
+        assert page.locator("#details h1").text_content() == "Class hierarchy"
+        page.locator("#resumeOperation").click()
+        assert "op=" in page.url and "selected=" not in page.url
+        assert page.locator("#details h1").text_content() == "zip"
+        assert not page.locator("#details .provisions,#nodes [aria-pressed=true]").count()
+        assert "type isomorphism" in page.locator("#details .shapeNote").text_content()
+        assert page.locator("#details .methodList").evaluate("""list => {
+          const names = [...list.querySelectorAll(':scope > li > code')].map(el => el.firstChild.textContent.split('.')[0])
+          return names.length > 1 && names.length === new Set(names).size && !list.querySelector('details[open]')
+        }""")
+        more = page.locator("#details .moreMethods").first
+        assert not more.locator("code").first.is_visible()
+        more.locator("summary").click()
+        assert more.locator("code").first.is_visible()
+        more.locator("summary").click()
+        assert not more.locator("code").first.is_visible()
+        if width <= 780:
+            page.keyboard.press("Escape")
+        page.locator("#clear").click()
+        assert "op=" not in page.url and not page.locator(".node.provider").count()
+        page.locator("#resumeOperation").click()
+        assert page.locator("#details h1").text_content() == "zip"
+        page.locator('#details .providerLinks [data-go="Apply"]').click()
+        assert "selected=Apply" in page.url and "op=" not in page.url
+        page.reload()
         page.locator("#details .provision.lit").first.wait_for()
         assert not page.locator("#slice").is_visible()
         assert page.locator('.wire.dep[data-a="Functor"][data-b="Apply"]').count() == 1
@@ -3085,12 +3114,25 @@ def check_atlas(browser, root):
         page.locator("#searchBtn").click()
         page.locator("#q").fill("mfix")
         page.locator("#matches .result").filter(has_text="Operation · Class graph").first.click()
-        assert page.locator("#details h1").text_content() == "MonadFix"
-        assert page.locator("#details .provision.lit [data-operation]").text_content() == "mfix"
+        assert page.locator("#details h1").text_content() == "mfix"
+        assert page.locator('#details .providerLinks [data-go="MonadFix"]').is_visible()
         assert not page.locator("#details .places [data-slice]").count()
         page.reload()
         page.locator("#details .operationFocus").wait_for()
         assert page.locator('#nodes .provider[data-slot="MonadFix"]').count() == 1
+        page.locator('#details .providerLinks [data-go="MonadFix"]').click()
+        assert page.locator("#details h1").text_content() == "MonadFix"
+        assert page.locator("#details .provision.lit [data-operation]").text_content() == "mfix"
+        for cls,needle in [('Zip','[(That 0,These 0 0)]'),('Alt','Law violation'),
+                           ('Foldable','List.foldr f z . toList'),('Divisible','divide delta m conquer = m')]:
+            page.goto(url + '#page=functor&selected=' + cls)
+            body = page.locator('#details [data-section=laws]')
+            if not body.evaluate("el=>el.open"):
+                body.locator(':scope > summary').click()
+            assert needle in body.inner_text(), (cls,body.inner_text()[:100])
+            assert body.evaluate('el=>el.scrollWidth<=el.clientWidth+1')
+            if cls == 'Alt':
+                assert 'Law violation' in page.locator('#details .instance').filter(has_text='Alt IO').text_content()
         for cls,key,count in [('Traversable1','ApplyTransformation',2),
                               ('Traversable','ApplicativeTransformation',3)]:
             page.goto(url + '#page=functor&selected=' + cls)
@@ -3315,7 +3357,14 @@ def check_branches(browser, url):
         page.evaluate("document.fonts.ready")
         nodes = page.locator("#nodes .node")
         assert nodes.count() == 60
-        assert page.locator(".node[aria-pressed=true]:not(.offstage)").count() == 1
+        assert not page.locator(".node[aria-pressed=true]").count()
+        assert page.locator('.node[data-slot="Applicative"]:not(.offstage)').count() == 1
+        if w == 320:
+            assert page.evaluate("""() => {
+              const hidden = new Set([...document.querySelectorAll('.node.offstage')].map(n=>n.dataset.slot))
+              const crossing = [...document.querySelectorAll('.wire')].filter(p=>hidden.has(p.dataset.a)!==hidden.has(p.dataset.b))
+              return crossing.length > 0 && crossing.every(p => +getComputedStyle(p).opacity > 0)
+            }""")
         def camera():
             return page.locator("#plane").evaluate("el => el.style.transform")
 
@@ -3352,8 +3401,9 @@ def check_branches(browser, url):
         page.locator('[data-branch="Keys"]').click()
         assert camera() != original and page.locator("#branchMenu").is_hidden()
         assert page.locator("#branch").evaluate("el => el === document.activeElement")
-        assert page.locator("#details h1").text_content() == "Applicative"
+        assert page.locator("#details h1").text_content() == "Class hierarchy"
         page.locator('[data-slot="Key.Zip"]').click()
+        assert page.locator(".node[aria-pressed=true]:not(.offstage)").count() == 1
         link = page.locator("#details .crumb a").get_attribute("href")
         assert "/keys-" in link and link.endswith("Data-Key.html#t:Zip"), link
         if w <= 780:
@@ -3518,7 +3568,8 @@ def main():
     for name in ([args.engine] if args.engine else engines):
         # GROUPS puts the long journeys first. With shared atlas assets
         # all three engines can use the same round-robin partition.
-        run_batches(groups, args.workers, partial(batch, name, sizes or VIEWPORTS))
+        run_batches(groups, args.workers, partial(batch, name, sizes or VIEWPORTS), name)
+        print(f"Harness finished {name}", flush=True)
 
 
 def batch(name, sizes, groups):

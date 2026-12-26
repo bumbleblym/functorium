@@ -3,6 +3,7 @@ import catalogue from './catalogue.json' with { type: 'json' }
 
 if (catalogue.schemaVersion !== 1) throw new Error('Unsupported catalogue version')
 const { concepts, packages, relationships, comparisons } = catalogue
+export const lawCredits = catalogue.lawCredits
 const lawSets = new Map(catalogue.lawSets?.map(set => [set.id, set.conditions]))
 // Index the audit once, including readings with no equations and citations
 // from another class. The catalogue stores each passage only at its source.
@@ -17,17 +18,28 @@ export function citationTitle({title,authors,year}, at) {
   return at ? work + ' · ' + at.kind[0].toUpperCase() + at.kind.slice(1) + ' ' + at.contents : work
 }
 
+// One quotation may assert several claims. Older snapshots already repeat
+// the quotation beside each claim.
+function claims(rows) {
+  return rows.flatMap(row => row.assertions
+    ? row.assertions.map(assertion => ({passage:row.quotationText, ...assertion})) : [row])
+}
+
 function* projectReadings(record) {
   for (const { name: pkg, version, modules } of record.packages) {
     const row = (kind, contents, entries) => ({
       source: { kind: 'haddock', contents: [pkg, version, { kind, contents }] }, entries,
     })
     for (const module of modules) {
-      if (module.doc.length) yield row('moduleSection', [module.name, 'laws'], module.doc)
+      if (module.header) {
+        yield row('moduleHeader', module.name, claims(module.header))
+        for (const [key, entries] of module.sections)
+          yield row('moduleSection', [module.name,key], claims(entries))
+      } else if (module.doc.length) yield row('moduleSection', [module.name, 'laws'], module.doc)
       if (module.seeAlso) yield row('moduleSection', [module.name, 'See also'], module.seeAlso)
       for (const { name, doc, methods } of module.classes) {
-        yield row('classDoc', name, doc)
-        for (const [method, claims] of methods) yield row('methodDoc', [name, method], claims)
+        yield row('classDoc', name, claims(doc))
+        for (const [method, ps] of methods) yield row('methodDoc', [name, method], claims(ps))
       }
     }
   }
@@ -36,7 +48,7 @@ function* projectReadings(record) {
     for (const [at, entry] of entries) {
       const key = JSON.stringify(at)
       if (!locations.has(key)) locations.set(key, [at, []])
-      locations.get(key)[1].push(entry)
+      locations.get(key)[1].push(...(Array.isArray(entry) ? claims(entry) : [entry]))
     }
     for (const [at, claims] of locations.values()) {
       const {owner,title,url} = citation
@@ -50,6 +62,9 @@ function* projectReadings(record) {
 // Older downloaded snapshots already contain the flat projection.
 export const lawReadings = catalogue.lawRecord
   ? [...projectReadings(catalogue.lawRecord)] : catalogue.lawReadings ?? []
+// Inverse of the Written relation. Deduplicate source locations, retaining
+// every independent quotation in the source itself.
+export const lawLocations = new Map()
 const readings = new Map(), sections = new Map()
 for (const reading of lawReadings) {
   const { source, entries } = reading
@@ -60,15 +75,24 @@ for (const reading of lawReadings) {
   if (source.kind === 'citation') owners.add(pkg)
   else if (location?.kind === 'methodDoc') owners.add(location.contents[0])
   else if (location?.kind === 'classDoc') owners.add(location.contents)
-  else if (location?.kind === 'moduleSection') {
-    const [module,section] = location.contents
+  else if (['moduleSection','moduleHeader'].includes(location?.kind)) {
+    const [module,section] = location.kind === 'moduleHeader' ? [location.contents] : location.contents
     for (const [id,c] of Object.entries(concepts)) if (c.package === pkg && c.module === module) {
       owners.add(id)
       if (section === 'laws') sections.set(id,section)
     }
   }
   for (const { disposition } of entries)
-    if (disposition.kind === 'written') owners.add(lawAddress(disposition.contents)[0])
+    if (disposition.kind === 'written') {
+      const [owner,name] = lawAddress(disposition.contents)
+      owners.add(owner)
+      const at = source.kind === 'document' ? {kind:'publication',contents:source.contents} : location
+      if (!lawLocations.has(owner)) lawLocations.set(owner,new Map())
+      const byName = lawLocations.get(owner)
+      if (!byName.has(name)) byName.set(name,[])
+      const refs = byName.get(name)
+      if (at && !refs.includes(at)) refs.push(at)
+    }
   for (const id of owners) {
     if (!readings.has(id)) readings.set(id, [])
     readings.get(id).push(reading)
@@ -116,8 +140,9 @@ for (const [id, c] of Object.entries(concepts)) {
     lawSource: catalogue.lawSources?.[id],
     version: packages[c.package],
     section: sections.get(id) ?? catalogue.lawSources?.[id]?.section,
-    credits: catalogue.lawSources?.[id]?.status ?? catalogue.lawCredits?.[id],
+    credits: catalogue.lawSources?.[id]?.status ?? lawCredits?.[id],
     readings: readings.get(id),
+    cases: catalogue.lawCases?.filter(row => lawAddress(row.law)[0] === id) ?? [],
     laws: c.laws.map(law => [law,
       (law.premises ?? []).filter(p => p.kind === 'transformation' && lawSets.has(p.contents[0]))
         .map(({ contents: [id] }) => [id, lawSets.get(id)])]),

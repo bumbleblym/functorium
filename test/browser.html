@@ -76,7 +76,8 @@
       // Dense pages open on a readable branch. Fit is always the full plane.
       if (page === 'functor') {
         check($('.wire:not(.offstage)[data-b=Applicative]'), 'Initial branch shows a prerequisite')
-        const selected = box($('.node[aria-pressed=true]'))
+        check(!$('.node[aria-pressed=true]'), 'Reading a branch does not select a node')
+        const selected = box($('.node[data-slot=Applicative]'))
         check(selected.width >= 72 && selected.left >= 0 && selected.right <= box($('#canvas')).right,
           'Readable initial branch')
       }
@@ -1056,7 +1057,7 @@
       const id = key(op.domain) + '.' + key(op.codomain)
       click('#vertices [data-point="' + id + '"]')
       check(
-        selected() === id && win.location.hash === '#operations=' + id + focus + '&projection=nested',
+        selected() === id && win.location.hash === '#atlas=' + id + focus + '&projection=nested',
         'Select vertex',
       )
       check(

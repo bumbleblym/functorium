@@ -4,9 +4,9 @@
 -- | Independent evidence for the law book. Only the tree is stored. Class,
 -- method and publication addresses are projections of its containment edges.
 module Functorium.Law.Reading
-  ( LawRecord (..), PackageRecord (..), ModuleDocs (..), ClassDocs (..), ModuleName
+  ( Outcome (..), LawCase (..), LawRecord (..), PackageRecord (..), ModuleDocs (..), ClassDocs (..), ModuleName
   , Document (..), DocumentKind (..), DocumentLocation (..), Citation (..)
-  , Target (..), LawName (..), Scope (..), Spelling (..)
+  , Passage (..), Assertion (..), passagesOf, flatten, lawLocations, Target (..), LawName (..), Scope (..), Spelling (..)
   , Location (..), Origin (..), LawRef (..), Disposition (..), Gap (..), Omission (..)
   , Documented (..), Correction (..), LawReading (..), Status (..), Provenance (..), LawKind (..)
   , parseSetId, validateReadings, lawSections, lawReadings, location
@@ -20,7 +20,7 @@ import Data.Char (toLower, isSpace)
 import Data.Foldable (toList)
 import Data.Graph (SCC (..), stronglyConnComp)
 import Data.List (nub, sort)
-import Data.List.NonEmpty (NonEmpty)
+import Data.List.NonEmpty (NonEmpty (..))
 import qualified Data.Map.Strict as Map
 import qualified Data.Set as Set
 import Data.Text (Text)
@@ -36,14 +36,14 @@ data PackageRecord = PackageRecord { pkgName :: Package, pkgVersion :: Text, pkg
   deriving (Eq,Show,Generic)
 type ModuleName = Text
 data ModuleDocs = ModuleDocs
-  { modName :: ModuleName, modDoc :: [Documented]
-  , modSeeAlso :: Maybe (NonEmpty Documented), modClasses :: [ClassDocs] }
+  { modName :: ModuleName, modHeader :: [Passage]
+  , modSections :: [(Text,[Passage])], modClasses :: [ClassDocs] }
   deriving (Eq,Show,Generic)
 data ClassDocs = ClassDocs
-  { clsName :: ClassId, clsDoc :: [Documented], clsMethods :: [(Text,[Documented])] }
+  { clsName :: ClassId, clsDoc :: [Passage], clsMethods :: [(Text,[Passage])] }
   deriving (Eq,Show,Generic)
 data Document = Document
-  { citation :: Citation, kind :: DocumentKind, entries :: [(DocumentLocation,Documented)] }
+  { citation :: Citation, kind :: DocumentKind, entries :: [(DocumentLocation,NonEmpty Passage)] }
   deriving (Eq,Show,Generic)
 data DocumentKind = Paper | Report | Wiki | Proposal | LawLibrary | PackageDocs
   deriving (Eq,Show,Generic)
@@ -54,7 +54,7 @@ data Citation = Citation { title :: Text, authors :: [Text], year :: Maybe Int, 
 
 -- A credit identifies a precise location. A cross-reference addresses the
 -- whole class, module or document, even when it has no separate laws section.
-data Location = ClassDoc ClassId | MethodDoc ClassId Text | ModuleSection ModuleName Text
+data Location = ClassDoc ClassId | MethodDoc ClassId Text | ModuleHeader ModuleName | ModuleSection ModuleName Text
               | Publication Citation DocumentLocation
   deriving (Eq,Ord,Show,Generic)
 data Target = ClassTarget ClassId | ModuleTarget ModuleName | DocumentTarget Citation
@@ -82,8 +82,19 @@ data Correction
 data Scope = UnderHypothesis Text | WithDefinitions (NonEmpty (Text,Text)) | DefaultOf Text
   deriving (Eq,Show,Generic)
 data Spelling = Group (NonEmpty Text) | Ungroup (NonEmpty Text)
-              | IgnoredArgument | PrefixSeq | AlignSection | ProductSymbols
+              | IgnoredArgument | PrefixSeq | AlignSection | ProductSymbols | QualifyList | QualifyNonEmpty | NegatedEquality | NullHypothesis | ListOperations | ConstantTraversal
   deriving (Eq,Show,Generic)
+-- The source owns the quotation. An assertion links it to one law or
+-- disposition. In particular a single paragraph can state several laws.
+data Passage = Passage { quotationText :: Text, assertions :: NonEmpty Assertion }
+  deriving (Eq,Show,Generic)
+data Assertion = Assertion
+  { assertionEquation :: Maybe Text
+  , assertionCorrection :: Maybe Correction
+  , assertionDisposition :: Disposition
+  } deriving (Eq,Show,Generic)
+
+-- Flat projection for the checker and consumers. Never stored in the record.
 data Documented = Claim
   { docPassage :: Text
   , docEquation :: Maybe Text
@@ -91,55 +102,80 @@ data Documented = Claim
   , docDisposition :: Disposition
   } deriving (Eq,Show,Generic)
 
+flatten :: [Passage] -> [Documented]
+flatten ps = [Claim t q fix d | Passage t as <- ps, Assertion q fix d <- toList as]
+
+passagesOf :: [Documented] -> [Passage]
+passagesOf es =
+  [Passage t as | t <- nub (map docPassage es),
+   a:rest <- [[Assertion q fix d | Claim u q fix d <- es, t == u]], let as = a :| rest]
+
 data Provenance = Derived | Corrected | Proposed deriving (Eq,Show,Generic)
 data LawKind = Structural | Coherence deriving (Eq,Show,Generic)
-data Status = Cited (NonEmpty Location) | Own Provenance LawKind deriving (Eq,Show)
+-- Scope is independent of attribution. A refuted equation is retained
+-- as an explicit non-law, never as an obligation of the class.
+data Outcome = Agrees | Differs deriving (Eq,Show,Generic)
+instance ToJSON Outcome
+instance FromJSON Outcome
+
+data LawCase = LawCase
+  { caseLaw :: LawRef, caseInstance :: Text, caseInput :: Text
+  , caseOutcome :: Outcome, caseLeft :: Text, caseRight :: Text
+  } deriving (Eq,Show,Generic)
+instance ToJSON LawCase where toJSON = genericToJSON (fields "case")
+instance FromJSON LawCase where parseJSON = genericParseJSON (fields "case")
+
+data Status = Stated | Convention | Refuted | Own Provenance LawKind deriving (Eq,Show)
 
 location :: Origin -> Location
 location (Haddock _ _ l) = l
 location (DocumentAt c at) = Publication c at
 
-moduleSection :: ModuleDocs -> Maybe Location
-moduleSection m
-  | null (modDoc m) = Nothing
-  | otherwise = Just (ModuleSection (modName m) "laws")
-
 lawSections :: LawRecord -> [(ClassId,Text)]
 lawSections record =
   [(clsName c,anchor) | p <- recordPackages record, m <- pkgModules p,
-    Just (ModuleSection _ anchor) <- [moduleSection m], c <- modClasses m]
+    (anchor,_) <- modSections m, anchor == "laws", c <- modClasses m]
+
+lawLocations :: LawRecord -> Map.Map LawRef (Set.Set Location)
+lawLocations record = Map.fromListWith Set.union
+  [(r,Set.singleton (location s)) | LawReading s es <- lawReadings record, e <- es,
+    Written r <- [docDisposition e]]
 
 lawReadings :: LawRecord -> [LawReading]
 lawReadings record = concatMap packageRows (recordPackages record) ++ concatMap documentRows (documents record)
   where
     packageRows p = concatMap moduleRows (pkgModules p)
       where
-        row l = LawReading (Haddock (pkgName p) (pkgVersion p) l)
+        row l ps = LawReading (Haddock (pkgName p) (pkgVersion p) l) (flatten ps)
         moduleRows m =
-          [row l (modDoc m) | Just l <- [moduleSection m]] ++
-          [row (ModuleSection (modName m) "See also") (toList es) | Just es <- [modSeeAlso m]] ++
+          row (ModuleHeader (modName m)) (modHeader m) :
+          [row (ModuleSection (modName m) k) es | (k,es) <- modSections m] ++
           concatMap classRows (modClasses m)
         classRows c = row (ClassDoc (clsName c)) (clsDoc c) :
           [row (MethodDoc (clsName c) n) es | (n,es) <- clsMethods c]
     documentRows p =
-      [LawReading (DocumentAt (citation p) at) es
-      | (at,es) <- Map.toList (Map.fromListWith (flip (++)) [(k,[e]) | (k,e) <- entries p])]
+      [LawReading (DocumentAt (citation p) at) (flatten (toList es)) | (at,es) <- entries p]
 
 -- | Compare inventories as sorted lists. Missing empty rows, duplicates,
 -- spurious parents and moves between modules must all remain observable.
 inventory :: LawRecord -> Either Text ()
 inventory record = do
-  let ps = recordPackages record
-      ms = [(pkgName p,m) | p <- ps, m <- pkgModules p]
+  let packages = recordPackages record
+      ms = [(pkgName p,m) | p <- packages, m <- pkgModules p]
       owners = [(classPackage d,classModule d) | d <- declarations]
       check what actual expected = unless (sort actual == sort expected) $
         Left ("Wrong law record " <> what <> " (missing or changed " <>
           Text.pack (show (Set.difference (Set.fromList expected) (Set.fromList actual))) <> ")")
-  check "package versions" [(pkgName p,pkgVersion p) | p <- ps] packageVersions
+  check "package versions" [(pkgName p,pkgVersion p) | p <- packages] packageVersions
   check "modules" [(pkg,modName m) | (pkg,m) <- ms] (nub owners)
+  forM_ ms $ \(_,m) -> unless (all (nonblank . fst) (modSections m)) (Left "Empty module section")
   check "declarations"
     [(pkg,modName m,clsName c,sort (map fst (clsMethods c))) | (pkg,m) <- ms, c <- modClasses m]
     [(classPackage d,classModule d,classId d,sort (map methodLabel (methods d))) | d <- declarations]
+  let lists = [modHeader m | (_,m) <- ms] ++ [ps | (_,m) <- ms, (_,ps) <- modSections m] ++
+              [ps | (_,m) <- ms, c <- modClasses m, ps <- clsDoc c : map snd (clsMethods c)] ++
+              [toList ps | d <- documents record, (_,ps) <- entries d]
+  forM_ lists $ \ps -> unless (passagesOf (flatten ps) == ps) (Left "Split passage")
   let ds = documents record
       ids = map (url . citation) ds
       valid (Page n) = n > 0
@@ -181,6 +217,12 @@ applySpelling spell q = case spell of
   AlignSection -> case Text.stripPrefix "(`align` nil)" q of
     Just rhs -> Just ("\\x -> align x nil" <> rhs)
     Nothing -> replace "(nil `align`)" "align nil" q
+  QualifyList -> qualify "List." "toList"
+  QualifyNonEmpty -> qualify "NonEmpty." "toNonEmpty"
+  NullHypothesis -> replace "null ts ==> " "null ts = True ⇒ " q
+  ListOperations -> pure (Text.replace "List." "" q)
+  ConstantTraversal -> replace "null ts ==> " "null ts = True ⇒ let traverseC = \\h -> traverse h in " q
+  NegatedEquality -> replace " ≢ " " = " q
   ProductSymbols -> do
     let spellings = [("f × g","f *** g"),("u ⋆ v","pair u v"),("v ⋆ w","pair v w"),
                       ("u ⋆ unit","pair u unit"),("unit ⋆ v","pair unit v"),
@@ -191,6 +233,10 @@ applySpelling spell q = case spell of
     pure (if "fmap assoc" `Text.isPrefixOf` q
           then "let assoc = \\(a, (b, c)) -> ((a, b), c) in " <> converted else converted)
   where
+    qualify prefix conversion = do
+      (lhs,rhs) <- split " = " q
+      guard (rhs == lhs <> " . " <> conversion)
+      pure (lhs <> " = " <> prefix <> rhs)
     split needle text = case Text.splitOn needle text of
       [l,r] -> Just (l,r)
       _ -> Nothing
@@ -220,13 +266,13 @@ matches e t = case (docEquation e, docCorrection e) of
 -- locations in one document must not hide a reference cycle.
 targets :: LawRecord -> Map.Map Target [Target]
 targets record = Map.fromListWith (++) $
-  [(ModuleTarget (modName m),refs (modDoc m ++ maybe [] toList (modSeeAlso m))) | m <- ms] ++
+  [(ModuleTarget (modName m),refs (modHeader m ++ concatMap snd (modSections m))) | m <- ms] ++
   [(ClassTarget (clsName c),refs (clsDoc c ++ concatMap snd (clsMethods c)))
   | m <- ms, c <- modClasses m] ++
-  [(DocumentTarget (citation d),refs (map snd (entries d))) | d <- documents record]
+  [(DocumentTarget (citation d),refs (concatMap (toList . snd) (entries d))) | d <- documents record]
   where
     ms = concatMap pkgModules (recordPackages record)
-    refs es = [k | e <- es, Refers k _ <- [docDisposition e]]
+    refs ps = [k | e <- flatten ps, Refers k _ <- [docDisposition e]]
 
 validateReadings :: LawRecord -> [(LawRef, Status, Text)] -> Either Text ()
 validateReadings record book = do
@@ -236,12 +282,15 @@ validateReadings record book = do
       refs = targets record
       nodes = [(k,k,ks) | (k,ks) <- Map.toList refs]
       printed = Map.fromList [(r,t) | (r,_,t) <- book]
-      cites = [(r,l) | (r,Cited ls,_) <- book, l <- toList ls]
-      claims = [(r,l) | (l,es) <- rows, e <- es, Written r <- [docDisposition e]]
+      cites = [r | (r,s,_) <- book, case s of Own{} -> False; _ -> True]
+      claims = [r | (_,es) <- rows, e <- es, Written r <- [docDisposition e]]
       diff a b = Text.pack . show . Set.toList $ Set.difference a b
   unless (length rows == Set.size (Set.fromList (map fst rows))) (Left "Duplicate law source")
   unless (length book == Map.size printed) (Left "Duplicate law reference")
-  unless (length cites == Set.size (Set.fromList cites)) (Left "Duplicate law citation")
+  let refuted = Set.fromList [r | (r,Refuted,_) <- book]
+      negatives = Set.fromList [r | (_,es) <- rows, e <- es, Written r <- [docDisposition e],
+                                    Just (Notation _ NegatedEquality) <- [docCorrection e]]
+  unless (negatives == refuted) (Left "A negative quotation needs a refuted equation")
   let forwards = Set.fromList claims
       backwards = Set.fromList cites
   unless (forwards == backwards) $
@@ -327,8 +376,10 @@ instance ToJSON LawRef where toJSON = genericToJSON opts
 instance FromJSON LawRef where parseJSON = genericParseJSON opts
 instance ToJSON DocumentKind
 instance FromJSON DocumentKind
-instance ToJSON Documented where toJSON = genericToJSON (fields "doc")
-instance FromJSON Documented where parseJSON = genericParseJSON (fields "doc")
+instance ToJSON Passage where toJSON = genericToJSON opts
+instance FromJSON Passage where parseJSON = genericParseJSON opts
+instance ToJSON Assertion where toJSON = genericToJSON (fields "assertion")
+instance FromJSON Assertion where parseJSON = genericParseJSON (fields "assertion")
 instance ToJSON Location where toJSON = genericToJSON opts
 instance FromJSON Location where parseJSON = genericParseJSON opts
 instance ToJSON Correction where toJSON = genericToJSON opts
@@ -343,15 +394,22 @@ instance ToJSON Provenance
 instance FromJSON Provenance
 instance ToJSON LawKind
 instance FromJSON LawKind
+-- The inverse list of citations is computed from Written. No author
+-- maintains a second copy of a quotation address or publication.
 instance ToJSON Status where
-  toJSON (Cited refs) = object ["readings" .= refs]
-  toJSON (Own origin role) = object ["source" .= origin, "kind" .= role]
+  toJSON Stated = object ["verdict" .= String "Required"]
+  toJSON Convention = object ["verdict" .= String "Convention"]
+  toJSON Refuted = object ["verdict" .= String "Refuted"]
+  toJSON (Own origin role) = object ["source" .= origin, "kind" .= role,
+    "verdict" .= String (if origin == Proposed then "Conjecture" else "Required")]
 instance FromJSON Status where
-  parseJSON = withObject "law status" $ \o ->
-    if KeyMap.member "readings" o
-    then do
-      unless (KeyMap.size o == 1) (fail "Only authored laws have a kind")
-      Cited <$> o .: "readings"
-    else do
-      unless (KeyMap.size o == 2) (fail "Expected a law source and kind")
-      Own <$> o .: "source" <*> o .: "kind"
+  parseJSON v = withObject "law status" (\o -> do
+    label <- o .: "verdict" :: Parser Text
+    s <- if KeyMap.member "source" o then Own <$> o .: "source" <*> o .: "kind"
+      else case label of
+        "Required" -> pure Stated
+        "Convention" -> pure Convention
+        "Refuted" -> pure Refuted
+        _ -> fail "Unknown law verdict"
+    unless (toJSON s == v) (fail "Inconsistent law verdict")
+    pure s) v

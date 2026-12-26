@@ -2,9 +2,10 @@
 {-# LANGUAGE OverloadedStrings, TemplateHaskell #-}
 
 -- | The law book with its checked publication record.
-module Functorium.Laws (classLaws, classSource, formLaws, formOwner, formVocabulary, transformationOwner, transformationSets, bookRecord, supplementary) where
+module Functorium.Laws (classLaws, classSource, formLaws, formOwner, formVocabulary, transformationOwner, transformationSets, bookRecord, lawCases, supplementary) where
 
-import Data.Aeson (eitherDecodeStrict')
+import Data.Aeson (encode, eitherDecodeStrict')
+import qualified Data.ByteString.Lazy as BL
 import qualified Data.ByteString as BS
 import qualified Data.Map.Strict as Map
 import qualified Data.Text as Text
@@ -40,5 +41,11 @@ classSource c = LawSource origin excerpt limits (lawlessMethods c) (credits spec
 -- Keep the article and its quotations together as the record changes.
 passages :: Map.Map ClassId Text.Text
 passages = Map.fromList
-  [(clsName d, Text.intercalate "\n" (map docPassage (clsDoc d ++ concatMap snd (clsMethods d))))
+  [(clsName d, Text.intercalate "\n" (map quotationText (clsDoc d ++ concatMap snd (clsMethods d))))
   | p <- recordPackages bookRecord, m <- pkgModules p, d <- modClasses m]
+
+-- Execute observations once during compilation. Retain only portable
+-- results so clients never repeat IO or have to load the evidence packages.
+lawCases :: [LawCase]
+lawCases = either error id . eitherDecodeStrict' $
+  $(runIO observeBook >>= lift . BL.toStrict . encode)

@@ -1082,9 +1082,10 @@ export function setupOperations(update, openModal) {
     sum.hidden = !!selectedLayer()
     const current = chart.binding(turn.angle, turn.face?.axis ?? 0)
     const nextClass = next.focused ? slotOf(next.selected) : null
-    const changed = previous !== point || selectedClass !== nextClass || selectedOperation !== next.operation
+    const highlight = next.operation ?? (nextClass || next.edge ? null : point.operation)
+    const changed = previous !== point || selectedClass !== nextClass || selectedOperation !== highlight
     selectedClass = nextClass
-    selectedOperation = next.operation
+    selectedOperation = highlight
     if (binding !== current) bindSlots(current)
     else if (changed) for (const [op, button] of nodes) markSelection(button, op)
     if (projection !== next.projection) {

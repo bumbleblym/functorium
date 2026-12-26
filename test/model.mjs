@@ -21,6 +21,14 @@ assert.deepEqual(
   ['Algebra', 'Functor', 'Functor composition', 'Profunctor'],
 )
 assert.equal(read('').page.id, 'functor')
+assert.equal(read('').operation,null)
+assert.equal(writeRoute({...read(''),mode:'graph'}),'#page=functor')
+for (const suffix of ['', '=id-sum.dual-sum&projection=nested', '=id-product.id-product&selected=Apply']) {
+  const old = read('#operations'+suffix)
+  assert.deepEqual(read('#atlas'+suffix),old)
+  assert.match(writeRoute(old),/^#atlas=/)
+  assert.deepEqual(read(writeRoute(old)),old)
+}
 assert.equal(read('#graph').focused, false)
 assert.equal(read('#selected=constructor&view=-1').selected, 'Applicative')
 assert.equal(read('#selected=Monad&compare=1&a=Monad&b=Monad').b, 'Bind')

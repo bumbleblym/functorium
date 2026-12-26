@@ -8,12 +8,27 @@ const links = ids => ids.map(link).join(' ')
 const cellLink = id => `<button data-cell="${id}">${esc(byId.get(id).className)}</button>`
 
 export function restatements(id) {
-  const methods = operations.get(id).edges.filter(e => e.basis === 'declared')
+  const op = operations.get(id)
+  const methods = op.edges.filter(e => e.basis === 'declared')
   if (!methods.length) return ''
-  const rows = methods.map(e =>
-    `<li><code>${esc(e.class)}.${esc(e.witness)} <span>∷ ${esc(e.signature)}</span></code></li>`)
+  const groups = new Map()
+  for (const method of methods) {
+    if (!groups.has(method.class)) groups.set(method.class, [])
+    groups.get(method.class).push(method)
+  }
+  const signature = e => `<code>${esc(e.class)}.${esc(e.witness)} <span>∷ ${esc(e.signature)}</span></code>`
+  const rows = [...groups].map(([cls,group]) => {
+    // Put the operation’s namesake first, then the shortest signature.
+    const [first,...more] = group.sort((a,b) =>
+      Number(b.witness === op.name) - Number(a.witness === op.name) ||
+      a.signature.length - b.signature.length || (a.witness < b.witness ? -1 : a.witness > b.witness ? 1 : 0))
+    const count = more.length
+    const extra = count ? `<details class="moreMethods"><summary aria-label="${count} more for ${esc(cls)}">+${count} more</summary>
+      ${more.map(e => `<div>${signature(e)}</div>`).join('')}</details>` : ''
+    return `<li>${signature(first)}${extra}</li>`
+  })
   return `<h4>${methods.length === 1 ? 'Declaration' : 'Restatements'}</h4>
-    <ul class="methodList">${rows.join('')}</ul>${rows.length > 1
+    <ul class="methodList">${rows.join('')}</ul>${methods.length > 1
       ? '<p>A common signature alone cannot establish agreement.</p>' : ''}`
 }
 
@@ -54,11 +69,13 @@ function operationLink(id, name, attribute = 'operation') {
   return `<button data-${attribute}="${esc(id)}">${esc(name)}</button>`
 }
 
-function operationDetails(id, inGraph = false) {
+export function operationDetails(id, inGraph = false) {
   const op = operations.get(id)
   const places = op.slices.map(s => `<button data-slice="${s}">${slices.get(s).name}</button>`)
-  return `<section tabindex="-1" class="operationFocus"><h2>${esc(op.name)}</h2><code>${highlight(op.signature)}</code>
-    <div class="providerLinks">${links(op.providers) || 'No single class provider recorded'}</div>
+  return `<section tabindex="-1" class="operationFocus">${inGraph ? '' : `<h2>${esc(op.name)}</h2>`}
+    <p class="shapeNote">One operation up to type isomorphism. Its signatures can be converted into one another, even when their implementations disagree.</p>
+    <code>${highlight(op.signature)}</code>
+    <h4>Providers</h4><div class="providerLinks">${links(op.providers) || 'No single class provider recorded'}</div>
     <div class="places">${places.join('') || 'Outside the named slices'}
     ${inGraph ? '' : operationLink(id,'View providers in graph','inspect')}</div>
     ${restatements(id)}${disagreements(id)}</section>`
@@ -66,15 +83,15 @@ function operationDetails(id, inGraph = false) {
 
 // One-hop provision graph beside the stable superclass plane. Group parallel
 // edges by target, retaining the individual method and derivation labels.
-export function provisionGraph(cls, selected) {
+export function provisionGraph(cls) {
   const edges = [...operationsOf(cls)].map(id => {
     const op = operations.get(id)
     const witnesses = op.edges.filter(e => e.class === cls).map(e =>
       esc(e.witness) + (e.basis === 'derived' ? ' (derived)' : ''))
-    return `<li class="provision${!selected || selected === id ? ' lit' : ''}">
+    return `<li class="provision lit">
       ${operationLink(id,op.name)}<code>${witnesses.join(' · ')}</code></li>`
   })
-  return (selected ? operationDetails(selected,true) : '') + (edges.length ?
+  return (edges.length ?
     `<div class="provisions"><h3>${esc(cls)} provides</h3><ul>${edges.join('')}</ul></div>` : '')
 }
 

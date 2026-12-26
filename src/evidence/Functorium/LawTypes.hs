@@ -6,6 +6,7 @@ module Functorium.LawTypes where
 import qualified Data.Functor.Contravariant.Rep as Contra
 import qualified Data.Functor.Rep as Cov
 import qualified Data.Key as Key
+import qualified Control.Monad.Trans.Except as Except
 import qualified Data.These as These
 import Functorium.Identifiers (classSources)
 import qualified Language.Haskell.TH as TH
@@ -16,3 +17,10 @@ type Key f = Key.Key f
 type Rep f = Cov.Rep f
 type ContraRep f = Contra.Rep f
 type These = These.These
+
+-- A concrete input for the exception-transformer convention.
+type Exceptions = Except.ExceptT String Maybe
+runExceptions :: Exceptions a -> Maybe (Either String a)
+runExceptions = Except.runExceptT
+raise :: String -> Exceptions a
+raise = Except.throwE

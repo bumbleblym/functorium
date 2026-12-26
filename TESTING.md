@@ -149,7 +149,7 @@ Exercise quoted subtraction and an unrelated minus of the same spelling.
 
 Follow [LAW.md](LAW.md) to review the sources at the built versions.
 Delete an empty method reading, move a class to a different module,
-change a version, duplicate a citation and remove a reverse citation.
+change a version, duplicate a citation and remove a written link.
 Create a dangling reference, a self-reference and a cycle through another
 source. Change the passage and its quoted equation together while leaving
 the book alone. Repeat under a hypothesis and under nested definitions.
@@ -161,6 +161,11 @@ the flat projection with it. Exercise cycles through different locations
 in a single document, through a module’s See also section and through a
 class’s methods. Keep the URL fixed and change the authors or the
 location of a published presentation. Both changes must fail.
+
+Check the module headers and named blocks, including `$divisible`.
+Reject a circular Foldable restatement. Require agreements and failures
+for Alt conventions, the IO violation of Alternative agreement and the
+two quoted Zip results. Delete a case and require decoding to fail.
 
 In a private tree change the right side of `Plus_AgreementWithAlternative`
 to `method "zero"`. Run `cabal build lib:functorium-laws` and require
@@ -684,6 +689,19 @@ Use Python 3.11 or later. Run `python3 -B test/workers.py` to check
 failure reporting and the order of items in uneven batches. The harness
 reports all failed batches, independent groups and viewport runs together.
 Ordered gestures within one failing group stop at the failing step.
+
+Run the full local matrix from a shell with Chrome and Playwright available.
+
+```sh
+python3 -B test/browsers.py ../browser-logs --chrome google-chrome
+```
+
+Use `--playwright-python` to select a separate Playwright environment.
+Each engine keeps a full log, elapsed time and exit code. Match worker
+starts and finishes by engine, ordinal and PID. Case reports can precede
+a teardown error. Check for a missing worker finish, a failed harness
+or an exit after harness completion. The wrapper runs every engine and
+reports all failures together.
 
 CI runs one job per engine. On Linux the installed Chrome uses a single
 process tree with one fresh browser context, window and loopback origin

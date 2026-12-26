@@ -7,7 +7,7 @@
 
 -- | Value-level laws. The reference parameter lets resolution preserve syntax.
 module Functorium.Law.Syntax
-  ( LawF (..), Conclusion (..), LawSetId (..), Premise (..), Expr (..), Pattern (..), ReferenceTo (..)
+  ( LawF (..), Conclusion (..), LawSetId (..), Premise (..), Expr (..), Pattern (..), ReferenceTo (..), Specialisation (..)
   , Associativity (..), Operator (..), spelling, inversePair
   , checkBindings, renderExpr, renderLaw, lawParts
   ) where
@@ -65,10 +65,13 @@ data Pattern ref
 instance IsString (Expr ref) where fromString = Variable . Text.pack
 instance IsString (Pattern ref) where fromString = Parameter . Text.pack
 
+data Specialisation = ListMethod | NonEmptyMethod deriving (Eq, Show)
+
 -- | Distinct namespaces for declarations, the guide and local definitions.
 -- The evidence library supplies the origin of each quoted name.
 data ReferenceTo cls origin
   = MethodRef cls Text
+  | Specialised cls Text Specialisation
   | PresentationRef cls Text
   | Builtin Text origin
   | Local Text
@@ -76,6 +79,8 @@ data ReferenceTo cls origin
 
 spelling :: ReferenceTo cls origin -> Text
 spelling (MethodRef _ n) = n
+spelling (Specialised _ n ListMethod) = "List." <> n
+spelling (Specialised _ n NonEmptyMethod) = "NonEmpty." <> n
 spelling (PresentationRef _ n) = n
 spelling (Builtin n _) = n
 spelling (Local n) = n

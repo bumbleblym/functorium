@@ -5,7 +5,8 @@
 module Functorium.Catalogue (catalogue) where
 
 import Functorium.Laws (classSource, formVocabulary, formOwner, formLaws, transformationSets, bookRecord, supplementary)
-import Data.Foldable (toList)
+import qualified Functorium.Laws as Book
+import qualified Data.Set as Set
 import Data.List (nub)
 import qualified Data.Map.Strict as Map
 import Functorium.Declarations (packageVersions)
@@ -23,10 +24,11 @@ presentation form src make =
   where doc = make (formLaws form)
 
 publication :: PresentationId -> Source
-publication f = case nub [PaperSource c at | Cited ls <- Map.elems credits, Publication c at <- toList ls] of
+publication f = case nub [PaperSource c at | (LawRef _ (PresentationLaw g _),ls) <- Map.toList credits, g == f,
+    Publication c at <- Set.toList ls] of
   [src] -> src
   _ -> error ("Expected one publication location for " ++ show f)
-  where credits = supplementary Map.! conceptName (Form f)
+  where credits = lawLocations bookRecord
 
 catalogue :: Catalogue
 catalogue = Catalogue
@@ -34,6 +36,7 @@ catalogue = Catalogue
   , lawSources = Map.fromList [(Class c, classSource c) | c <- [minBound .. maxBound]]
   , lawSets = transformationSets
   , lawRecord = bookRecord
+  , lawCases = Book.lawCases
   , lawCredits = supplementary
   , packages = Map.fromList packageVersions
   , concepts = Map.fromList $ Functors.entries ++

@@ -9,6 +9,7 @@ module Functorium.Law.Book where
 
 import Data.Coerce (Coercible)
 import Data.Functor.Compose (Compose)
+import Data.Functor.Const (Const)
 import Data.Functor.Identity (Identity)
 import Data.List.NonEmpty (NonEmpty (..))
 import Data.Text (Text)
@@ -142,13 +143,13 @@ lawsFunctor :: Article
 lawsFunctor = Article Documented
   "Identity fmap id == id Composition fmap (f . g) == fmap f . fmap g"
   ["Identity implies composition by parametricity. The equations do not encode that argument."]
-  [ Spec (Cited (ClassDoc Functor :| [])) ''Functor_Identity $
+  [ Spec Stated ''Functor_Identity $
       Law "Identity" [] $
         method "fmap" :@ fnId =:= fnId
-  , Spec (Cited (ClassDoc Functor :| [])) ''Functor_Composition $
+  , Spec Stated ''Functor_Composition $
       Law "Composition" [ForAll ("f" :| ["g"])] $
         method "fmap" :@ ("f" .:. "g") =:= method "fmap" :@ "f" .:. method "fmap" :@ "g"
-  , Spec (Cited (MethodDoc Functor "<$" :| [])) ''Functor_ConstantMapping $
+  , Spec Stated ''Functor_ConstantMapping $
       Law "Constant mapping" [] $
         method "<$" =:= method "fmap" .:. fn QConst
   ]
@@ -166,29 +167,29 @@ lawsApply :: Article
 lawsApply = Article Documented
   "(.) <$> u <.> v <.> w = u <.> (v <.> w)"
   []
-  [ Spec (Cited (ClassDoc Apply :| [])) ''Apply_Composition $
+  [ Spec Stated ''Apply_Composition $
       Law "Composition" [ForAll ("u" :| ["v", "w"])] $
         fn QDot `mappedOver` "u" <.> "v" <.> "w" =:= "u" <.> ("v" <.> "w")
-  , Spec (Cited (ClassDoc Apply :| [])) ''Apply_MapTheArgument $
+  , Spec Stated ''Apply_MapTheArgument $
       Law "Map the argument" [ForAll ("x" :| ["f", "y"])] $
         "x" <.> ("f" `mappedOver` "y") =:= lam "arg" (fn QDot :@ "arg" :@ "f") `mappedOver` "x" <.> "y"
-  , Spec (Cited (ClassDoc Apply :| [])) ''Apply_MapTheResult $
+  , Spec Stated ''Apply_MapTheResult $
       Law "Map the result" [ForAll ("f" :| ["x", "y"])] $
         "f" `mappedOver` ("x" <.> "y") =:= fn QDot :@ "f" `mappedOver` "x" <.> "y"
-  , Spec (Cited (MethodDoc Apply "<." :| [])) ''Apply_KeepLeft $
+  , Spec Stated ''Apply_KeepLeft $
       Law "Keep left" [ForAll ("a" :| ["b"])] $
         method "<." :@ "a" :@ "b" =:= method "<.>" :@ (fn QConst `mappedOver` "a") :@ "b"
-  , Spec (Cited (MethodDoc Apply ".>" :| [])) ''Apply_KeepRight $
+  , Spec Stated ''Apply_KeepRight $
       Law "Keep right" [ForAll ("a" :| ["b"])] $
         method ".>" :@ "a" :@ "b" =:= method "<.>" :@ (fn QConst :@ fnId `mappedOver` "a") :@ "b"
   , Spec (Own Derived Coherence) ''Apply_BinaryLift $
       Law "Binary lift" [ForAll ("f" :| ["x", "y"])] $
         method "liftF2" :@ "f" :@ "x" :@ "y" =:= ("f" `mappedOver` "x") <.> "y"
-  , Spec (Cited (ClassDoc Apply :| [])) ''Apply_MappingAndKeepingRight $
+  , Spec Stated ''Apply_MappingAndKeepingRight $
       Law "Mapping and keeping right" [ForAll ("mf" :| ["m", "nf", "n"])] $
         method ".>" :@ ("mf" `mappedOver` "m") :@ ("nf" `mappedOver` "n") =:=
           "nf" `mappedOver` (method ".>" :@ "m" :@ "n")
-  , Spec (Cited (ClassDoc Apply :| [])) ''Apply_MappingAndKeepingLeft $
+  , Spec Stated ''Apply_MappingAndKeepingLeft $
       Law "Mapping and keeping left" [ForAll ("mf" :| ["m", "nf", "n"])] $
         method "<." :@ ("mf" `mappedOver` "m") :@ ("nf" `mappedOver` "n") =:=
           "mf" `mappedOver` (method "<." :@ "m" :@ "n")
@@ -202,6 +203,7 @@ type Applicative_Mapping f = forall a b. (a -> b) -> f a -> f b
 type Applicative_Application f = forall a b. f (a -> b) -> f a -> f b
 type Applicative_BinaryLift f = forall a b c. (a -> b -> c) -> f a -> f b -> f c
 type Applicative_KeepRight f = forall a b. f a -> f b -> f b
+type Applicative_LiftPure f = forall a b c. (a -> b -> c) -> a -> f b -> f c
 type Applicative_KeepLeft f = forall a b. f a -> f b -> f a
 type Applicative_GeneralisedInterchange t = forall a b c d e r. (c -> d -> r) -> (a -> b -> c) -> (a -> e -> r) -> (b -> d -> e) -> t a -> t b -> t d -> t r
 
@@ -209,36 +211,39 @@ lawsApplicative :: Article
 lawsApplicative = Article Documented
   "Identity pure id <*> v = v Composition pure (.) <*> u <*> v <*> w = u <*> (v <*> w)"
   ["Generalised interchange states the pointwise hypothesis as equality of functions."]
-  [ Spec (Cited (ClassDoc Applicative :| [])) ''Applicative_Identity $
+  [ Spec Stated ''Applicative_Identity $
       Law "Identity" [ForAll ("v" :| [])] $
         method "<*>" :@ (method "pure" :@ fnId) :@ "v" =:= "v"
-  , Spec (Cited (ClassDoc Applicative :| [])) ''Applicative_Composition $
+  , Spec Stated ''Applicative_Composition $
       Law "Composition" [ForAll ("u" :| ["v", "w"])] $
         method "<*>" :@ (method "<*>" :@ (method "<*>" :@ (method "pure" :@ fn QDot) :@ "u") :@ "v") :@ "w" =:=
           method "<*>" :@ "u" :@ (method "<*>" :@ "v" :@ "w")
-  , Spec (Cited (ClassDoc Applicative :| [])) ''Applicative_Homomorphism $
+  , Spec Stated ''Applicative_Homomorphism $
       Law "Homomorphism" [ForAll ("f" :| ["x"])] $
         method "<*>" :@ (method "pure" :@ "f") :@ (method "pure" :@ "x") =:= method "pure" :@ ("f" :@ "x")
-  , Spec (Cited (ClassDoc Applicative :| [])) ''Applicative_Interchange $
+  , Spec Stated ''Applicative_Interchange $
       Law "Interchange" [ForAll ("u" :| ["y"])] $
         method "<*>" :@ "u" :@ (method "pure" :@ "y") =:=
           method "<*>" :@ (method "pure" :@ lam "arg" (fn QDollar :@ "arg" :@ "y")) :@ "u"
-  , Spec (Cited (ClassDoc Applicative :| [])) ''Applicative_Mapping $
+  , Spec Stated ''Applicative_Mapping $
       Law "Mapping" [ForAll ("f" :| ["x"])] $
         method "fmap" :@ "f" :@ "x" =:= method "<*>" :@ (method "pure" :@ "f") :@ "x"
-  , Spec (Cited (ClassDoc Applicative :| [])) ''Applicative_Application $
+  , Spec Stated ''Applicative_Application $
       Law "Application" [] $
         method "<*>" =:= method "liftA2" :@ fnId
-  , Spec (Cited (ClassDoc Applicative :| [])) ''Applicative_BinaryLift $
+  , Spec Stated ''Applicative_BinaryLift $
       Law "Binary lift" [ForAll ("f" :| ["x", "y"])] $
         method "liftA2" :@ "f" :@ "x" :@ "y" =:= method "<*>" :@ ("f" `mappedOver` "x") :@ "y"
-  , Spec (Cited (ClassDoc Applicative :| [])) ''Applicative_KeepRight $
+  , Spec Stated ''Applicative_KeepRight $
       Law "Keep right" [ForAll ("u" :| ["v"])] $
         method "*>" :@ "u" :@ "v" =:= method "<*>" :@ (method "<$" :@ fnId :@ "u") :@ "v"
-  , Spec (Cited (ClassDoc Applicative :| [])) ''Applicative_KeepLeft $
+  , Spec Stated ''Applicative_LiftPure $
+      Law "Lift a pure first argument" [ForAll ("f" :| ["x","ys"])] $
+        method "liftA2" :@ "f" :@ (method "pure" :@ "x") :@ "ys" =:= method "fmap" :@ ("f" :@ "x") :@ "ys"
+  , Spec Stated ''Applicative_KeepLeft $
       Law "Keep left" [ForAll ("u" :| ["v"])] $
         method "<*" :@ "u" :@ "v" =:= method "liftA2" :@ fn QConst :@ "u" :@ "v"
-  , Spec (Cited (ClassDoc Applicative :| [])) ''Applicative_GeneralisedInterchange $
+  , Spec Stated ''Applicative_GeneralisedInterchange $
       Law "Generalised interchange" [ForAll ("p" :| ["q","f","g","u","v"]),
         Assuming (Lambda ("x" :| ["y"]) ("p" :@ ("q" :@ "x" :@ "y")))
                  (Lambda ("x" :| ["y"]) (("f" :@ "x") .:. ("g" :@ "y")))] $
@@ -259,16 +264,16 @@ type Alt_RightDistributionWithMonad t = forall a b. T.Monad t => t a -> t a -> (
 lawsAlt :: Article
 lawsAlt = Article Documented
   "(a <!> b) <!> c = a <!> (b <!> c)"
-  ["Distribution and left catch are separate conventions. In the optional bind distribution examples the last branch must use n, where the Haddock repeats m."]
-  [ Spec (Cited (ClassDoc Alt :| [])) ''Alt_Associativity $
+  ["Distribution and left catch are separate conventions. The Haddock also names STM for left catch, but the packages in this build provide no Alt STM instance. In the optional bind distribution examples the last branch must use n, where the Haddock repeats m."]
+  [ Spec Stated ''Alt_Associativity $
       Law "Associativity" [ForAll ("a" :| ["b", "c"])] $
         method "<!>" :@ (method "<!>" :@ "a" :@ "b") :@ "c" =:=
           method "<!>" :@ "a" :@ (method "<!>" :@ "b" :@ "c")
-  , Spec (Cited (ClassDoc Alt :| [])) ''Alt_MappingPreservesChoice $
+  , Spec Stated ''Alt_MappingPreservesChoice $
       Law "Mapping preserves choice" [ForAll ("f" :| ["a", "b"])] $
         "f" `mappedOver` method "<!>" :@ "a" :@ "b" =:=
           method "<!>" :@ ("f" `mappedOver` "a") :@ ("f" `mappedOver` "b")
-  , Spec (Cited (ClassDoc Alt :| [])) ''Alt_AgreementWithAlternative $
+  , Spec Stated ''Alt_AgreementWithAlternative $
       Law "Agreement with Alternative" [] $
         method "<!>" =:= at "f" Alternative "<|>"
   , Spec (Own Proposed Coherence) ''Alt_Some $
@@ -277,18 +282,18 @@ lawsAlt = Article Documented
   , Spec (Own Proposed Coherence) ''Alt_Many $
       Law "Many repetitions" [ForAll ("v" :| [])] $
         method "many" :@ "v" =:= method "<!>" :@ (method "some" :@ "v") :@ (at "f" Applicative "pure" :@ fn QNil)
-  , Spec (Cited (ClassDoc Alt :| [])) ''Alt_RightDistributionWithApply $
-      Law "Right distribution with Apply" [ForAll ("a" :| ["b", "c"])] $
+  , Spec Convention ''Alt_RightDistributionWithApply $
+      Law "Left distribution (Apply)" [ForAll ("a" :| ["b", "c"])] $
         at "t" Apply "<.>" :@ (method "<!>" :@ "a" :@ "b") :@ "c" =:=
           method "<!>" :@ (at "t" Apply "<.>" :@ "a" :@ "c") :@ (at "t" Apply "<.>" :@ "b" :@ "c")
-  , Spec (Cited (ClassDoc Alt :| [])) ''Alt_LeftCatch $
+  , Spec Convention ''Alt_LeftCatch $
       Law "Left catch" [ForAll ("a" :| ["b"])] $
         method "<!>" :@ (at "t" Applicative "pure" :@ "a") :@ "b" =:= at "t" Applicative "pure" :@ "a"
-  , Spec (Cited (ClassDoc Alt :| [])) ''Alt_RightDistributionWithBind $
+  , Spec Convention ''Alt_RightDistributionWithBind $
       Law "Right distribution with Bind" [ForAll ("m" :| ["n", "f"])] $
         at "t" Bind ">>-" :@ (method "<!>" :@ "m" :@ "n") :@ "f" =:=
           method "<!>" :@ (at "t" Bind ">>-" :@ "m" :@ "f") :@ (at "t" Bind ">>-" :@ "n" :@ "f")
-  , Spec (Cited (ClassDoc Alt :| [])) ''Alt_RightDistributionWithMonad $
+  , Spec Convention ''Alt_RightDistributionWithMonad $
       Law "Right distribution with Monad" [ForAll ("m" :| ["n", "f"])] $
         at "t" Monad ">>=" :@ (method "<!>" :@ "m" :@ "n") :@ "f" =:=
           method "<!>" :@ (at "t" Monad ">>=" :@ "m" :@ "f") :@ (at "t" Monad ">>=" :@ "n" :@ "f")
@@ -302,13 +307,13 @@ lawsPlus :: Article
 lawsPlus = Article Documented
   "zero <!> m = m m <!> zero = m"
   []
-  [ Spec (Cited (ClassDoc Plus :| [])) ''Plus_LeftIdentity $
+  [ Spec Stated ''Plus_LeftIdentity $
       Law "Left identity" [ForAll ("m" :| [])] $
         method "<!>" :@ method "zero" :@ "m" =:= "m"
-  , Spec (Cited (ClassDoc Plus :| [])) ''Plus_RightIdentity $
+  , Spec Stated ''Plus_RightIdentity $
       Law "Right identity" [ForAll ("m" :| [])] $
         method "<!>" :@ "m" :@ method "zero" =:= "m"
-  , Spec (Cited (ClassDoc Plus :| [])) ''Plus_AgreementWithAlternative $
+  , Spec Stated ''Plus_AgreementWithAlternative $
       Law "Agreement with Alternative" [] $
         method "zero" =:= at "f" Alternative "empty"
   ]
@@ -324,23 +329,23 @@ lawsBind :: Article
 lawsBind = Article Documented
   "join = (>>- id) m >>- f = join (fmap f m)"
   []
-  [ Spec (Cited (ClassDoc Bind :| [])) ''Bind_Associativity $
+  [ Spec Stated ''Bind_Associativity $
       Law "Associativity" [ForAll ("m" :| ["f", "g"])] $
         method ">>-" :@ (method ">>-" :@ "m" :@ "f") :@ "g" =:=
           method ">>-" :@ "m" :@ lam "x" (method ">>-" :@ ("f" :@ "x") :@ "g")
-  , Spec (Cited (ClassDoc Bind :| [])) ''Bind_Flattening $
+  , Spec Stated ''Bind_Flattening $
       Law "Flattening" [] $
         method "join" .:. method "join" =:= method "join" .:. method "fmap" :@ method "join"
-  , Spec (Cited (ClassDoc Bind :| [])) ''Bind_AgreementWithApply $
+  , Spec Stated ''Bind_AgreementWithApply $
       Law "Agreement with Apply" [ForAll ("f" :| ["x"])] $
         "f" <.> "x" =:= method ">>-" :@ "f" :@ lam "g" (fn QMap :@ "g" :@ "x")
-  , Spec (Cited (ClassDoc Bind :| [])) ''Bind_AgreementWithJoin $
+  , Spec Stated ''Bind_AgreementWithJoin $
       Law "Agreement with join" [ForAll ("m" :| ["f"])] $
         method ">>-" :@ "m" :@ "f" =:= method "join" :@ (method "fmap" :@ "f" :@ "m")
-  , Spec (Cited (ClassDoc Bind :| [])) ''Bind_JoinFromBind $
+  , Spec Stated ''Bind_JoinFromBind $
       Law "Join from bind" [] $
         method "join" =:= lam "x" (method ">>-" :@ "x" :@ fnId)
-  , Spec (Cited (ClassDoc Bind :| [])) ''Bind_KleisliAssociativity $
+  , Spec Stated ''Bind_KleisliAssociativity $
       Law "Kleisli associativity" [ForAll ("f" :| ["g", "h"])] $
         fn QKleisli :@ (fn QKleisli :@ "f" :@ "g") :@ "h" =:=
           fn QKleisli :@ "f" :@ (fn QKleisli :@ "g" :@ "h")
@@ -361,36 +366,36 @@ lawsMonad :: Article
 lawsMonad = Article Documented
   FullPassage
   ["The Applicative and Monad passages state sequencing in opposite directions."]
-  [ Spec (Cited (ClassDoc Monad :| [])) ''Monad_LeftIdentity $
+  [ Spec Stated ''Monad_LeftIdentity $
       Law "Left identity" [ForAll ("a" :| ["k"])] $
         method ">>=" :@ (method "return" :@ "a") :@ "k" =:= "k" :@ "a"
-  , Spec (Cited (ClassDoc Monad :| [])) ''Monad_RightIdentity $
+  , Spec Stated ''Monad_RightIdentity $
       Law "Right identity" [ForAll ("m" :| [])] $
         method ">>=" :@ "m" :@ method "return" =:= "m"
-  , Spec (Cited (ClassDoc Monad :| [])) ''Monad_Associativity $
+  , Spec Stated ''Monad_Associativity $
       Law "Associativity" [ForAll ("m" :| ["k", "h"])] $
         method ">>=" :@ "m" :@ lam "x" (method ">>=" :@ ("k" :@ "x") :@ "h") =:=
           method ">>=" :@ (method ">>=" :@ "m" :@ "k") :@ "h"
-  , Spec (Cited (ClassDoc Applicative :| [ClassDoc Monad])) ''Monad_ApplicativeCoherence $
+  , Spec Stated ''Monad_ApplicativeCoherence $
       Law "Applicative coherence" [ForAll ("m1" :| ["m2"])] $
         method "<*>" :@ "m1" :@ "m2" =:= method ">>=" :@ "m1" :@ lam "x1"
           (method ">>=" :@ "m2" :@ lam "x2" (method "return" :@ ("x1" :@ "x2")))
-  , Spec (Cited (ClassDoc Applicative :| [ClassDoc Monad, MethodDoc Monad "return"])) ''Monad_Injection $
+  , Spec Stated ''Monad_Injection $
       Law "Injection" [] $
         method "pure" =:= method "return"
-  , Spec (Cited (ClassDoc Monad :| [])) ''Monad_Sequencing $
+  , Spec Stated ''Monad_Sequencing $
       Law "Sequencing" [] $
         method ">>" =:= method "*>"
-  , Spec (Cited (ClassDoc Monad :| [])) ''Monad_Mapping $
+  , Spec Stated ''Monad_Mapping $
       Law "Mapping" [ForAll ("f" :| ["xs"])] $
         method "fmap" :@ "f" :@ "xs" =:= method ">>=" :@ "xs" :@ (method "return" .:. "f")
-  , Spec (Cited (ClassDoc Applicative :| [])) ''Monad_SequencingFromApplicative $
+  , Spec Stated ''Monad_SequencingFromApplicative $
       Law "Sequencing from Applicative" [] $
         method "*>" =:= method ">>"
-  , Spec (Cited (MethodDoc Monad ">>=" :| [])) ''Monad_FlattenAfterMapping $
+  , Spec Stated ''Monad_FlattenAfterMapping $
       Law "Flatten after mapping" [] $
         method ">>=" =:= Lambda ("x" :| ["f"]) (fn QJoin :@ (method "fmap" :@ "f" :@ "x"))
-  , Spec (Cited (MethodDoc Monad ">>" :| [])) ''Monad_DiscardingAResult $
+  , Spec Stated ''Monad_DiscardingAResult $
       Law "Discarding a result" [ForAll ("as" :| ["bs"])] $
         method ">>" :@ "as" :@ "bs" =:= method ">>=" :@ "as" :@ (fn QConst :@ "bs")
   ]
@@ -405,20 +410,20 @@ lawsAlternative :: Article
 lawsAlternative = Article Documented
   "some v = (:) <$> v <*> many v many v = some v <|> pure []"
   ["The two recursion equations specify fixed points. Leastness also requires an order on computations."]
-  [ Spec (Cited (MethodDoc Alternative "<|>" :| [])) ''Alternative_Associativity $
+  [ Spec Stated ''Alternative_Associativity $
       Law "Associativity" [ForAll ("x" :| ["y", "z"])] $
         method "<|>" :@ (method "<|>" :@ "x" :@ "y") :@ "z" =:=
           method "<|>" :@ "x" :@ (method "<|>" :@ "y" :@ "z")
-  , Spec (Cited (MethodDoc Alternative "empty" :| [])) ''Alternative_LeftIdentity $
+  , Spec Stated ''Alternative_LeftIdentity $
       Law "Left identity" [ForAll ("a" :| [])] $
         method "<|>" :@ method "empty" :@ "a" =:= "a"
-  , Spec (Cited (MethodDoc Alternative "empty" :| [])) ''Alternative_RightIdentity $
+  , Spec Stated ''Alternative_RightIdentity $
       Law "Right identity" [ForAll ("a" :| [])] $
         method "<|>" :@ "a" :@ method "empty" =:= "a"
-  , Spec (Cited (ClassDoc Alternative :| [])) ''Alternative_RepetitionLeastSolutionsSome $
+  , Spec Stated ''Alternative_RepetitionLeastSolutionsSome $
       Law "Repetition (least solutions) · some" [ForAll ("v" :| [])] $
         method "some" :@ "v" =:= method "<*>" :@ (fn QCons `mappedOver` "v") :@ (method "many" :@ "v")
-  , Spec (Cited (ClassDoc Alternative :| [])) ''Alternative_RepetitionLeastSolutionsMany $
+  , Spec Stated ''Alternative_RepetitionLeastSolutionsMany $
       Law "Repetition (least solutions) · many" [ForAll ("v" :| [])] $
         method "many" :@ "v" =:= method "<|>" :@ (method "some" :@ "v") :@ (method "pure" :@ fn QNil)
   ]
@@ -434,23 +439,23 @@ lawsMonadPlus :: Article
 lawsMonadPlus = Article Documented
   "mzero >>= f = mzero v >> mzero = mzero"
   ["Right zero is a documented expectation. An effect before failure can remain observable, for example in IO."]
-  [ Spec (Cited (MethodDoc MonadPlus "mzero" :| [])) ''MonadPlus_LeftZero $
+  [ Spec Stated ''MonadPlus_LeftZero $
       Law "Left zero" [ForAll ("f" :| [])] $
         method ">>=" :@ method "mzero" :@ "f" =:= method "mzero"
-  , Spec (Cited (MethodDoc MonadPlus "mzero" :| [])) ''MonadPlus_RightZeroDocumentedExpectation $
+  , Spec Stated ''MonadPlus_RightZeroDocumentedExpectation $
       Law "Right zero (documented expectation)" [ForAll ("v" :| [])] $
         method ">>" :@ "v" :@ method "mzero" =:= method "mzero"
-  , Spec (Cited (MethodDoc MonadPlus "mzero" :| [])) ''MonadPlus_MonoidIdentity $
+  , Spec Stated ''MonadPlus_MonoidIdentity $
       Law "Monoid identity" [ForAll ("m" :| [])] $
         Conclusion (method "mplus" :@ method "mzero" :@ "m") "m" [method "mplus" :@ "m" :@ method "mzero"]
-  , Spec (Cited (MethodDoc MonadPlus "mplus" :| [])) ''MonadPlus_Associativity $
+  , Spec Stated ''MonadPlus_Associativity $
       Law "Associativity" [ForAll ("x" :| ["y", "z"])] $
         method "mplus" :@ (method "mplus" :@ "x" :@ "y") :@ "z" =:=
           method "mplus" :@ "x" :@ (method "mplus" :@ "y" :@ "z")
-  , Spec (Cited (MethodDoc MonadPlus "mzero" :| [])) ''MonadPlus_Empty $
+  , Spec Stated ''MonadPlus_Empty $
       Law "Empty" [] $
         method "mzero" =:= method "empty"
-  , Spec (Cited (MethodDoc MonadPlus "mplus" :| [])) ''MonadPlus_Choice $
+  , Spec Stated ''MonadPlus_Choice $
       Law "Choice" [] $
         method "mplus" =:= method "<|>"
   ]
@@ -462,10 +467,10 @@ lawsMonadFail :: Article
 lawsMonadFail = Article Documented
   "fail s >>= f = fail s"
   ["An equation cannot enforce the guidance on raising exceptions or using error."]
-  [ Spec (Cited (ClassDoc MonadFail :| [])) ''MonadFail_LeftZero $
+  [ Spec Stated ''MonadFail_LeftZero $
       Law "Left zero" [ForAll ("s" :| ["f"])] $
         method ">>=" :@ (method "fail" :@ "s") :@ "f" =:= method "fail" :@ "s"
-  , Spec (Cited (ClassDoc MonadFail :| [])) ''MonadFail_FailureAsZero $
+  , Spec Stated ''MonadFail_FailureAsZero $
       Law "Failure as zero" [] $
         method "fail" =:= lam Wildcard (at "m" MonadPlus "mzero")
   ]
@@ -479,18 +484,18 @@ lawsMonadFix :: Article
 lawsMonadFix = Article Documented
   "Purity mfix (return . h) = return (fix h)"
   ["Sliding assumes a strict function. The checker verifies the types, leaving strictness as a premise."]
-  [ Spec (Cited (ClassDoc MonadFix :| [])) ''MonadFix_Purity $
+  [ Spec Stated ''MonadFix_Purity $
       Law "Purity" [ForAll ("h" :| [])] $
         method "mfix" :@ (method "return" .:. "h") =:= method "return" :@ (fn QFix :@ "h")
-  , Spec (Cited (ClassDoc MonadFix :| [])) ''MonadFix_LeftShrinking $
+  , Spec Stated ''MonadFix_LeftShrinking $
       Law "Left shrinking" [ForAll ("a" :| ["f"])] $
         method "mfix" :@ lam "x" (method ">>=" :@ "a" :@ lam "y" ("f" :@ "x" :@ "y")) =:=
           method ">>=" :@ "a" :@ lam "y" (method "mfix" :@ lam "x" ("f" :@ "x" :@ "y"))
-  , Spec (Cited (ClassDoc MonadFix :| [])) ''MonadFix_SlidingStrictH $
+  , Spec Stated ''MonadFix_SlidingStrictH $
       Law "Sliding (strict h)" [ForAll ("h" :| ["f"]), Strict "h"] $
         method "mfix" :@ (fn QLiftM :@ "h" .:. "f") =:=
           fn QLiftM :@ "h" :@ (method "mfix" :@ ("f" .:. "h"))
-  , Spec (Cited (ClassDoc MonadFix :| [])) ''MonadFix_Nesting $
+  , Spec Stated ''MonadFix_Nesting $
       Law "Nesting" [ForAll ("f" :| [])] $
         method "mfix" :@ lam "x" (method "mfix" :@ lam "y" ("f" :@ "x" :@ "y")) =:=
           method "mfix" :@ lam "x" ("f" :@ "x" :@ "x")
@@ -506,11 +511,11 @@ lawsMonadZip :: Article
 lawsMonadZip = Article Documented
   "Naturality liftM (f *** g) (mzip ma mb) = mzip (liftM f ma) (liftM g mb)"
   ["Recovery requires identical shapes, tested by replacing the elements with ()."]
-  [ Spec (Cited (ClassDoc MonadZip :| [])) ''MonadZip_Naturality $
+  [ Spec Stated ''MonadZip_Naturality $
       Law "Naturality" [ForAll ("f" :| ["g", "ma", "mb"])] $
         fn QLiftM :@ (fn QBoth :@ "f" :@ "g") :@ (method "mzip" :@ "ma" :@ "mb") =:=
           method "mzip" :@ (fn QLiftM :@ "f" :@ "ma") :@ (fn QLiftM :@ "g" :@ "mb")
-  , Spec (Cited (ClassDoc MonadZip :| [])) ''MonadZip_InformationPreservation $
+  , Spec Stated ''MonadZip_InformationPreservation $
       Law "Information preservation" [ForAll ("ma" :| ["mb"]), Assuming (fn QLiftM :@ (fn QConst :@ fn QUnit) :@ "ma") (fn QLiftM :@ (fn QConst :@ fn QUnit) :@ "mb")] $
         method "munzip" :@ (method "mzip" :@ "ma" :@ "mb") =:= fn QPair :@ "ma" :@ "mb"
   , Spec (Own Derived Coherence) ''MonadZip_Pairing $
@@ -524,6 +529,7 @@ lawsMonadZip = Article Documented
         method "munzip" :@ "p" =:= fn QPair :@ (fn QFst `mappedOver` "p") :@ (fn QSnd `mappedOver` "p")
   ]
 
+type Semigroup_Header a = a -> a -> a -> a
 type Semigroup_Associativity a = a -> a -> a -> a
 type Semigroup_Singleton a = a -> a
 type Semigroup_Multiplication a = NonEmpty (NonEmpty a) -> a
@@ -534,13 +540,17 @@ lawsSemigroup :: Article
 lawsSemigroup = Article Documented
   "Associativity x <> (y <> z) = (x <> y) <> z"
   ["The recurrence uses positive Integer multipliers to avoid bounded arithmetic overflow."]
-  [ Spec (Cited (ClassDoc Semigroup :| [MethodDoc Semigroup "<>", ClassDoc Monoid])) ''Semigroup_Associativity $
+  [ Spec Stated ''Semigroup_Header $
+      Law "Associativity in the module header" [ForAll ("a" :| ["b","c"])] $
+        method "<>" :@ (method "<>" :@ "a" :@ "b") :@ "c" =:=
+          method "<>" :@ "a" :@ (method "<>" :@ "b" :@ "c")
+  , Spec Stated ''Semigroup_Associativity $
       Law "Associativity" [ForAll ("x" :| ["y", "z"])] $
         method "<>" :@ "x" :@ (method "<>" :@ "y" :@ "z") =:= method "<>" :@ (method "<>" :@ "x" :@ "y") :@ "z"
-  , Spec (Cited (ClassDoc Semigroup :| [])) ''Semigroup_Singleton $
+  , Spec Stated ''Semigroup_Singleton $
       Law "Singleton" [ForAll ("x" :| [])] $
         method "sconcat" :@ (at (Fixed ''NonEmpty) Applicative "pure" :@ "x") =:= "x"
-  , Spec (Cited (ClassDoc Semigroup :| [])) ''Semigroup_Multiplication $
+  , Spec Stated ''Semigroup_Multiplication $
       Law "Multiplication" [ForAll ("xss" :| [])] $
         method "sconcat" :@ (fn QJoin :@ "xss") =:= method "sconcat" :@ (at (Fixed ''NonEmpty) Functor "fmap" :@ method "sconcat" :@ "xss")
   , Spec (Own Proposed Coherence) ''Semigroup_OneRepetition $
@@ -552,6 +562,7 @@ lawsSemigroup = Article Documented
           method "<>" :@ "x" :@ (method "stimes" :@ "n" :@ "x")
   ]
 
+type Monoid_Header a = a -> a
 type Monoid_LeftIdentity a = a -> a
 type Monoid_RightIdentity a = a -> a
 type Monoid_Concatenation a = [a] -> a
@@ -566,31 +577,34 @@ lawsMonoid :: Article
 lawsMonoid = Article Documented
   "Right identity x <> mempty = x Left identity mempty <> x = x"
   ["Associativity is inherited from Semigroup."]
-  [ Spec (Cited (ClassDoc Monoid :| [])) ''Monoid_LeftIdentity $
+  [ Spec Stated ''Monoid_Header $
+      Law "Neutral element" [ForAll ("a" :| [])] $
+        Conclusion (method "<>" :@ "a" :@ method "mempty") (method "<>" :@ method "mempty" :@ "a") ["a"]
+  , Spec Stated ''Monoid_LeftIdentity $
       Law "Left identity" [ForAll ("x" :| [])] $
         method "<>" :@ method "mempty" :@ "x" =:= "x"
-  , Spec (Cited (ClassDoc Monoid :| [])) ''Monoid_RightIdentity $
+  , Spec Stated ''Monoid_RightIdentity $
       Law "Right identity" [ForAll ("x" :| [])] $
         method "<>" :@ "x" :@ method "mempty" =:= "x"
-  , Spec (Cited (ClassDoc Monoid :| [])) ''Monoid_Concatenation $
+  , Spec Stated ''Monoid_Concatenation $
       Law "Concatenation" [] $
         method "mconcat" =:= at (Fixed ''[]) Foldable "foldr" :@ method "<>" :@ method "mempty"
-  , Spec (Cited (ClassDoc Monoid :| [])) ''Monoid_Singleton $
+  , Spec Stated ''Monoid_Singleton $
       Law "Singleton" [ForAll ("x" :| [])] $
         method "mconcat" :@ (at (Fixed ''[]) Applicative "pure" :@ "x") =:= "x"
-  , Spec (Cited (ClassDoc Monoid :| [])) ''Monoid_Multiplication $
+  , Spec Stated ''Monoid_Multiplication $
       Law "Multiplication" [ForAll ("xss" :| [])] $
         method "mconcat" :@ (fn QJoin :@ "xss") =:= method "mconcat" :@ (at (Fixed ''[]) Functor "fmap" :@ method "mconcat" :@ "xss")
-  , Spec (Cited (MethodDoc Monoid "mappend" :| [])) ''Monoid_Append $
+  , Spec Stated ''Monoid_Append $
       Law "Append" [] $
         method "mappend" =:= method "<>"
-  , Spec (Cited (ClassDoc Monoid :| [])) ''Monoid_NonEmptyConcatenation $
+  , Spec Stated ''Monoid_NonEmptyConcatenation $
       Law "Non-empty concatenation" [ForAll ("xs" :| [])] $
         method "mconcat" :@ (at (Fixed ''NonEmpty) Foldable "toList" :@ "xs") =:= method "sconcat" :@ "xs"
-  , Spec (Cited (MethodDoc Monoid "mempty" :| [])) ''Monoid_IdentityOfMappend $
+  , Spec Stated ''Monoid_IdentityOfMappend $
       Law "Identity of mappend" [ForAll ("x" :| [])] $
         Conclusion (method "mappend" :@ method "mempty" :@ "x") "x" [method "mappend" :@ "x" :@ method "mempty"]
-  , Spec (Cited (MethodDoc Monoid "mappend" :| [])) ''Monoid_AssociativityOfMappend $
+  , Spec Stated ''Monoid_AssociativityOfMappend $
       Law "Associativity of mappend" [ForAll ("x" :| ["y", "z"])] $
         method "mappend" :@ (method "mappend" :@ "x" :@ "y") :@ "z" =:=
           method "mappend" :@ "x" :@ (method "mappend" :@ "y" :@ "z")
@@ -623,41 +637,41 @@ lawsFoldable :: Article
 lawsFoldable = Article Documented
   "length = getSum . foldMap (Sum . const 1)"
   ["Agreement includes evaluation order and strictness. Equality alone does not check productivity on infinite structures. The numeric and extrema forms assume lawful operations on finite inputs. The extrema require a nonempty structure. Haddock calls for foldMap equivalents and gives explicit formulas for sum and product."]
-  [ Spec (Cited (ModuleSection "Data.Foldable" "laws" :| [])) ''Foldable_RightFold $
+  [ Spec Stated ''Foldable_RightFold $
       Law "Right fold" [ForAll ("f" :| ["z", "t"])] $
         method "foldr" :@ "f" :@ "z" :@ "t" =:=
           fn QAppEndo :@ (method "foldMap" :@ (fn QEndo .:. "f") :@ "t") :@ "z"
-  , Spec (Cited (ModuleSection "Data.Foldable" "laws" :| [])) ''Foldable_LeftFold $
+  , Spec Stated ''Foldable_LeftFold $
       Law "Left fold" [ForAll ("f" :| ["z", "t"])] $
         method "foldl" :@ "f" :@ "z" :@ "t" =:=
           fn QAppEndo :@ (fn QGetDual :@ (method "foldMap" :@ (fn QDual .:. fn QEndo .:. fn QFlip :@ "f") :@ "t")) :@ "z"
-  , Spec (Cited (ModuleSection "Data.Foldable" "laws" :| [])) ''Foldable_Consistency $
+  , Spec Stated ''Foldable_Consistency $
       Law "Consistency" [] $
         method "fold" =:= method "foldMap" :@ fnId
   , Spec (Own Proposed Coherence) ''Foldable_ListOrder $
       Law "List order" [] $
         method "toList" =:= method "foldr" :@ fn QCons :@ fn QNil
-  , Spec (Cited (ModuleSection "Data.Foldable" "laws" :| [])) ''Foldable_Mapping $
+  , Spec Stated ''Foldable_Mapping $
       Law "Mapping" [ForAll ("f" :| ["g"])] $
         method "foldMap" :@ "f" .:. at "t" Functor "fmap" :@ "g" =:= method "foldMap" :@ ("f" .:. "g")
-  , Spec (Cited (ModuleSection "Data.Foldable" "laws" :| [])) ''Foldable_Length $
+  , Spec Stated ''Foldable_Length $
       Law "Length" [] $
         method "length" =:= fn QGetSum .:. method "foldMap" :@ (fn QSum .:. fn QConst :@ Natural 1)
-  , Spec (Cited (ModuleSection "Data.Foldable" "laws" :| [])) ''Foldable_Sum $
+  , Spec Stated ''Foldable_Sum $
       Law "Sum" [] $
         method "sum" =:= fn QGetSum .:. method "foldMap'" :@ fn QSum
-  , Spec (Cited (ModuleSection "Data.Foldable" "laws" :| [])) ''Foldable_Product $
+  , Spec Stated ''Foldable_Product $
       Law "Product" [] $
         method "product" =:= fn QGetProduct .:. method "foldMap'" :@ fn QProduct
-  , Spec (Cited (ModuleSection "Data.Foldable" "laws" :| [])) ''Foldable_Maximum $
+  , Spec Stated ''Foldable_Maximum $
       Law "Maximum on nonempty inputs" [ForAll ("t" :| []), Assuming (method "null" :@ "t") (fn QFalse)] $
         Conclusion (fn QJust :@ (method "maximum" :@ "t"))
           (at (Fixed ''Maybe) Functor "fmap" :@ fn QGetMax :@ (method "foldMap'" :@ (fn QJust .:. fn QMax) :@ "t")) []
-  , Spec (Cited (ModuleSection "Data.Foldable" "laws" :| [])) ''Foldable_Minimum $
+  , Spec Stated ''Foldable_Minimum $
       Law "Minimum on nonempty inputs" [ForAll ("t" :| []), Assuming (method "null" :@ "t") (fn QFalse)] $
         Conclusion (fn QJust :@ (method "minimum" :@ "t"))
           (at (Fixed ''Maybe) Functor "fmap" :@ fn QGetMin :@ (method "foldMap'" :@ (fn QJust .:. fn QMin) :@ "t")) []
-  , Spec (Cited (ModuleSection "Data.Foldable" "laws" :| [])) ''Foldable_FoldAfterMap $
+  , Spec Stated ''Foldable_FoldAfterMap $
       Law "Folding after mapping" [ForAll ("f" :| [])] $
         method "foldMap" :@ "f" =:= method "fold" .:. at "t" Functor "fmap" :@ "f"
   , Spec (Own Proposed Coherence) ''Foldable_Emptiness $
@@ -669,28 +683,28 @@ lawsFoldable = Article Documented
   , Spec (Own Proposed Coherence) ''Foldable_StrictRight $
       Law "Strict right fold" [ForAll ("f" :| ["z"])] $
         method "foldr'" :@ "f" :@ "z" =:= at (Fixed ''[]) Foldable "foldr'" :@ "f" :@ "z" .:. method "toList"
-  , Spec (Cited (ModuleSection "Data.Foldable" "laws" :| [])) ''Foldable_SumByLeftFold $
+  , Spec Stated ''Foldable_SumByLeftFold $
       Law "Sum by left fold" [] $
         method "sum" =:= method "foldl'" :@ fn QPlus :@ Natural 0
-  , Spec (Cited (ModuleSection "Data.Foldable" "laws" :| [])) ''Foldable_ProductByLeftFold $
+  , Spec Stated ''Foldable_ProductByLeftFold $
       Law "Product by left fold" [] $
         method "product" =:= method "foldl'" :@ fn QTimes :@ Natural 1
-  , Spec (Cited (MethodDoc Foldable "foldr" :| [])) ''Foldable_RightFoldViaList $
+  , Spec Stated ''Foldable_RightFoldViaList $
       Law "Right fold via list" [ForAll ("f" :| ["z"])] $
         method "foldr" :@ "f" :@ "z" =:= at (Fixed ''[]) Foldable "foldr" :@ "f" :@ "z" .:. method "toList"
-  , Spec (Cited (MethodDoc Foldable "foldl" :| [])) ''Foldable_LeftFoldViaList $
+  , Spec Stated ''Foldable_LeftFoldViaList $
       Law "Left fold via list" [ForAll ("f" :| ["z"])] $
         method "foldl" :@ "f" :@ "z" =:= at (Fixed ''[]) Foldable "foldl" :@ "f" :@ "z" .:. method "toList"
-  , Spec (Cited (MethodDoc Foldable "foldl'" :| [])) ''Foldable_StrictLeftFoldViaList $
+  , Spec Stated ''Foldable_StrictLeftFoldViaList $
       Law "Strict left fold via list" [ForAll ("f" :| ["z"])] $
         method "foldl'" :@ "f" :@ "z" =:= at (Fixed ''[]) Foldable "foldl'" :@ "f" :@ "z" .:. method "toList"
-  , Spec (Cited (MethodDoc Foldable "foldl1" :| [])) ''Foldable_NonemptyLeftFoldViaList $
+  , Spec Stated ''Foldable_NonemptyLeftFoldViaList $
       Law "Nonempty left fold via list" [ForAll ("f" :| [])] $
         method "foldl1" :@ "f" =:= at (Fixed ''[]) Foldable "foldl1" :@ "f" .:. method "toList"
-  , Spec (Cited (MethodDoc Foldable "maximum" :| [])) ''Foldable_MaximumByRightFold $
+  , Spec Stated ''Foldable_MaximumByRightFold $
       Law "Maximum by right fold" [] $
         method "maximum" =:= method "foldr1" :@ fn QMaxOf
-  , Spec (Cited (MethodDoc Foldable "minimum" :| [])) ''Foldable_MinimumByRightFold $
+  , Spec Stated ''Foldable_MinimumByRightFold $
       Law "Minimum by right fold" [] $
         method "minimum" =:= method "foldr1" :@ fn QMinOf
   ]
@@ -726,10 +740,10 @@ lawsFoldable1 = Article Descriptive
   , Spec (Own Proposed Coherence) ''Foldable1_NonEmptyOrder $
       Law "Non-empty order" [] $
         at (Fixed ''NonEmpty) Foldable "toList" .:. method "toNonEmpty" =:= method "toList"
-  , Spec (Cited (MethodDoc Foldable1 "maximum" :| [])) ''Foldable1_Max $
+  , Spec Stated ''Foldable1_Max $
       Law "Maximum" [] $
         method "maximum" =:= method "foldr1" :@ fn QMaxOf
-  , Spec (Cited (MethodDoc Foldable1 "minimum" :| [])) ''Foldable1_Min $
+  , Spec Stated ''Foldable1_Min $
       Law "Minimum" [] $
         method "minimum" =:= method "foldr1" :@ fn QMinOf
   , Spec (Own Proposed Coherence) ''Foldable1_Head $
@@ -738,15 +752,15 @@ lawsFoldable1 = Article Descriptive
   , Spec (Own Proposed Coherence) ''Foldable1_Last $
       Law "Last" [] $
         method "last" =:= method "foldl1" :@ (fn QFlip :@ fn QConst)
-  , Spec (Cited (MethodDoc Foldable1 "foldlMap1" :| [])) ''Foldable1_Left $
+  , Spec Stated ''Foldable1_Left $
       Law "Left reduction" [ForAll ("f" :| ["g"])] $
         method "foldlMap1" :@ "f" :@ "g" =:=
           at (Fixed ''NonEmpty) Foldable1 "foldlMap1" :@ "f" :@ "g" .:. method "toNonEmpty"
-  , Spec (Cited (MethodDoc Foldable1 "foldlMap1'" :| [])) ''Foldable1_StrictLeft $
+  , Spec Stated ''Foldable1_StrictLeft $
       Law "Strict left reduction" [ForAll ("f" :| ["z"])] $
         method "foldlMap1'" :@ "f" :@ "z" =:=
           at (Fixed ''NonEmpty) Foldable1 "foldlMap1'" :@ "f" :@ "z" .:. method "toNonEmpty"
-  , Spec (Cited (MethodDoc Foldable1 "foldrMap1" :| [])) ''Foldable1_Right $
+  , Spec Stated ''Foldable1_Right $
       Law "Right reduction" [ForAll ("f" :| ["g"])] $
         method "foldrMap1" :@ "f" :@ "g" =:=
           at (Fixed ''NonEmpty) Foldable1 "foldrMap1" :@ "f" :@ "g" .:. method "toNonEmpty"
@@ -771,32 +785,27 @@ type Traversable_MonadicSequencing t = forall a m. T.Monad m => t (m a) -> m (t 
 type Traversable_SequenceIdentity t = forall a. t a -> Identity (t a)
 type Traversable_SequenceComposition t = forall a f g. (T.Applicative f, T.Applicative g) => t (f (g a)) -> Compose f g (t a)
 type Traversable_SequenceNaturality t = forall a f g. (T.Applicative f, T.Applicative g) => (forall x. f x -> g x) -> t (f a) -> g (t a)
+type Traversable_Empty t = forall a f. T.Applicative f => t a -> (a -> f a) -> f (t a)
+type Traversable_ListCount t = forall a b. (a -> [b]) -> t a -> Int
+type Traversable_ConstEmpty t = forall a m. T.Monoid m => t a -> (a -> Const m ()) -> Const m (t ())
 type Traversable_Purity t = forall a f. T.Applicative f => t a -> f (t a)
-
--- Definition 3.3 on printed page 45. Keep the book credits independent
--- of the quotations so a misplaced or misattributed entry fails the audit.
-traversalLaws :: Status
-traversalLaws = Cited (ModuleSection "Data.Traversable" "laws" :| [Publication paper (Page 45)])
-  where
-    paper = Citation "An Investigation of the Laws of Traversals"
-      ["Mauro Jaskelioff", "Ondrej Rypacek"] (Just 2012) "https://arxiv.org/pdf/1202.2919"
 
 lawsTraversable :: Article
 lawsTraversable = Article Documented
   "Naturality t . traverse f = traverse (t . f) for every applicative transformation t"
   ["The order of effects must agree with the fold. The applicative laws also give the sequenceA formulation."]
-  [ Spec traversalLaws ''Traversable_Identity $
+  [ Spec Stated ''Traversable_Identity $
       Law "Identity" [] $ method "traverse" :@ fn QIdentity =:= fn QIdentity
-  , Spec traversalLaws ''Traversable_Composition $
+  , Spec Stated ''Traversable_Composition $
       Law "Composition" [ForAll ("g" :| ["f"])] $
         method "traverse" :@ (fn QCompose .:. at "f" Functor "fmap" :@ "g" .:. "f") =:=
           fn QCompose .:. at "f" Functor "fmap" :@ (method "traverse" :@ "g") .:. method "traverse" :@ "f"
-  , Spec traversalLaws ''Traversable_Naturality $
+  , Spec Stated ''Traversable_Naturality $
       Law "Naturality" [ForAll ("t" :| ["f"]), Transformation ApplicativeTransformation "t"] $
         "t" .:. method "traverse" :@ "f" =:= method "traverse" :@ ("t" .:. "f")
-  , Spec (Cited (ModuleSection "Data.Traversable" "laws" :| [])) ''Traversable_CoherenceFmap $
+  , Spec Stated ''Traversable_CoherenceFmap $
       Law "Coherence · fmap" [] $ method "fmap" =:= fn QFmapDefault
-  , Spec (Cited (ModuleSection "Data.Traversable" "laws" :| [])) ''Traversable_CoherenceFoldMap $
+  , Spec Stated ''Traversable_CoherenceFoldMap $
       Law "Coherence · foldMap" [] $ method "foldMap" =:= fn QFoldMapDefault
   , Spec (Own Derived Coherence) ''Traversable_Sequencing $
       Law "Sequencing" [] $
@@ -810,17 +819,28 @@ lawsTraversable = Article Documented
   , Spec (Own Derived Coherence) ''Traversable_MonadicSequencing $
       Law "Monadic sequencing" [] $
         method "sequence" =:= method "sequenceA"
-  , Spec (Cited (ModuleSection "Data.Traversable" "laws" :| [])) ''Traversable_SequenceIdentity $
+  , Spec Stated ''Traversable_SequenceIdentity $
       Law "Sequence identity" [] $
         method "sequenceA" .:. method "fmap" :@ fn QIdentity =:= fn QIdentity
-  , Spec (Cited (ModuleSection "Data.Traversable" "laws" :| [])) ''Traversable_SequenceComposition $
+  , Spec Stated ''Traversable_SequenceComposition $
       Law "Sequence composition" [] $
         method "sequenceA" .:. method "fmap" :@ fn QCompose =:=
           fn QCompose .:. at "f" Functor "fmap" :@ method "sequenceA" .:. method "sequenceA"
-  , Spec (Cited (ModuleSection "Data.Traversable" "laws" :| [])) ''Traversable_SequenceNaturality $
+  , Spec Stated ''Traversable_SequenceNaturality $
       Law "Sequence naturality" [ForAll ("t" :| []), Transformation ApplicativeTransformation "t"] $
         "t" .:. method "sequenceA" =:= method "sequenceA" .:. method "fmap" :@ "t"
-  , Spec (Cited (ModuleSection "Data.Traversable" "laws" :| [])) ''Traversable_Purity $
+  , Spec Stated ''Traversable_Empty $
+      Law "Empty input" [ForAll ("ts" :| ["g"]), Assuming (method "null" :@ "ts") (fn QTrue)] $
+        method "traverse" :@ "g" :@ "ts" =:= at "f" Applicative "pure" :@ "ts"
+  , Spec Stated ''Traversable_ListCount $
+      Law "List multiplicity" [ForAll ("g" :| ["ts"])] $
+        at (Fixed ''[]) Foldable "length" :@ (method "mapM" :@ "g" :@ "ts") =:=
+          method "product" :@ (method "fmap" :@ (at (Fixed ''[]) Foldable "length" .:. "g") :@ "ts")
+  , Spec Stated ''Traversable_ConstEmpty $
+      Law "Empty constant traversal" [ForAll ("ts" :| ["g"]), Assuming (method "null" :@ "ts") (fn QTrue),
+        Define "traverseC" (lam "h" (method "traverse" :@ "h"))] $
+        Ref (LocalName "traverseC") :@ "g" :@ "ts" =:= fn QConstCon :@ at "m" Monoid "mempty"
+  , Spec Stated ''Traversable_Purity $
       Law "Purity" [] $
         method "traverse" :@ at "f" Applicative "pure" =:= at "f" Applicative "pure"
   ]
@@ -871,33 +891,33 @@ lawsBifunctor :: Article
 lawsBifunctor = Article Documented
   "The second method must agree with fmap: second ≡ fmap"
   []
-  [ Spec (Cited (ClassDoc Bifunctor :| [])) ''Bifunctor_Identity $
+  [ Spec Stated ''Bifunctor_Identity $
       Law "Identity" [] $ method "bimap" :@ fnId :@ fnId =:= fnId
-  , Spec (Cited (ClassDoc Bifunctor :| [])) ''Bifunctor_Composition $
+  , Spec Stated ''Bifunctor_Composition $
       Law "Composition" [ForAll ("f" :| ["g", "h", "i"])] $
         method "bimap" :@ ("f" .:. "g") :@ ("h" .:. "i") =:=
           method "bimap" :@ "f" :@ "h" .:. method "bimap" :@ "g" :@ "i"
-  , Spec (Cited (ClassDoc Bifunctor :| [])) ''Bifunctor_SuperclassCoherence $
+  , Spec Stated ''Bifunctor_SuperclassCoherence $
       Law "Superclass coherence" [] $ method "second" =:= at ("p" :$ "c") Functor "fmap"
-  , Spec (Cited (ClassDoc Bifunctor :| [MethodDoc Bifunctor "bimap"])) ''Bifunctor_BothArguments $
+  , Spec Stated ''Bifunctor_BothArguments $
       Law "Both arguments" [ForAll ("f" :| ["g"])] $
         method "bimap" :@ "f" :@ "g" =:= method "first" :@ "f" .:. method "second" :@ "g"
-  , Spec (Cited (MethodDoc Bifunctor "first" :| [])) ''Bifunctor_FirstViaBimap $
+  , Spec Stated ''Bifunctor_FirstViaBimap $
       Law "first via bimap" [ForAll ("f" :| [])] $
         method "first" :@ "f" =:= method "bimap" :@ "f" :@ fnId
-  , Spec (Cited (ClassDoc Bifunctor :| [])) ''Bifunctor_FirstIdentity $
+  , Spec Stated ''Bifunctor_FirstIdentity $
       Law "first identity" [] $
         method "first" :@ fnId =:= fnId
-  , Spec (Cited (MethodDoc Bifunctor "second" :| [])) ''Bifunctor_SecondViaBimap $
+  , Spec Stated ''Bifunctor_SecondViaBimap $
       Law "second via bimap" [] $
         method "second" =:= method "bimap" :@ fnId
-  , Spec (Cited (ClassDoc Bifunctor :| [])) ''Bifunctor_SecondIdentity $
+  , Spec Stated ''Bifunctor_SecondIdentity $
       Law "second identity" [] $
         method "second" :@ fnId =:= fnId
-  , Spec (Cited (ClassDoc Bifunctor :| [])) ''Bifunctor_FirstComposition $
+  , Spec Stated ''Bifunctor_FirstComposition $
       Law "First composition" [ForAll ("f" :| ["g"])] $
         method "first" :@ ("f" .:. "g") =:= method "first" :@ "f" .:. method "first" :@ "g"
-  , Spec (Cited (ClassDoc Bifunctor :| [])) ''Bifunctor_SecondComposition $
+  , Spec Stated ''Bifunctor_SecondComposition $
       Law "Second composition" [ForAll ("f" :| ["g"])] $
         method "second" :@ ("f" .:. "g") =:= method "second" :@ "f" .:. method "second" :@ "g"
   ]
@@ -917,39 +937,39 @@ lawsBifoldable :: Article
 lawsBifoldable = Article Documented
   "bifold ≡ bifoldMap id id"
   ["The fold with bimap assumes both instances. Agreements with Foldable are up to laziness."]
-  [ Spec (Cited (ClassDoc Bifoldable :| [MethodDoc Bifoldable "bifold"])) ''Bifoldable_Reduction $
+  [ Spec Stated ''Bifoldable_Reduction $
       Law "Reduction" [] $ method "bifold" =:= method "bifoldMap" :@ fnId :@ fnId
-  , Spec (Cited (ClassDoc Bifoldable :| [MethodDoc Bifoldable "bifoldMap"])) ''Bifoldable_RightFold $
+  , Spec Stated ''Bifoldable_RightFold $
       Law "Right fold" [ForAll ("f" :| ["g"])] $
         method "bifoldMap" :@ "f" :@ "g" =:=
           method "bifoldr" :@ (at "m" Monoid "mappend" .:. "f") :@ (at "m" Monoid "mappend" .:. "g") :@ at "m" Monoid "mempty"
-  , Spec (Cited (ClassDoc Bifoldable :| [])) ''Bifoldable_WithBifunctor $
+  , Spec Stated ''Bifoldable_WithBifunctor $
       Law "With Bifunctor" [ForAll ("f" :| ["g"])] $
         method "bifoldMap" :@ "f" :@ "g" =:=
           method "bifold" .:. at "p" Bifunctor "bimap" :@ "f" :@ "g"
-  , Spec (Cited (ClassDoc Bifoldable :| [])) ''Bifoldable_RightFoldViaEndo $
+  , Spec Stated ''Bifoldable_RightFoldViaEndo $
       Law "Right fold via Endo" [ForAll ("f" :| ["g", "z", "t"])] $
         method "bifoldr" :@ "f" :@ "g" :@ "z" :@ "t" =:=
           fn QAppEndo :@ (method "bifoldMap" :@ (fn QEndo .:. "f") :@ (fn QEndo .:. "g") :@ "t") :@ "z"
-  , Spec (Cited (ClassDoc Bifoldable :| [])) ''Bifoldable_LeftFoldWithFoldable $
+  , Spec Stated ''Bifoldable_LeftFoldWithFoldable $
       Law "Left fold with Foldable" [] $
         method "bifoldl" :@ fn QConst =:= at ("p" :$ "a") Foldable "foldl"
-  , Spec (Cited (ClassDoc Bifoldable :| [])) ''Bifoldable_RightFoldWithFoldable $
+  , Spec Stated ''Bifoldable_RightFoldWithFoldable $
       Law "Right fold with Foldable" [] $
         method "bifoldr" :@ (fn QFlip :@ fn QConst) =:= at ("p" :$ "a") Foldable "foldr"
-  , Spec (Cited (ClassDoc Bifoldable :| [])) ''Bifoldable_ReductionWithFoldable $
+  , Spec Stated ''Bifoldable_ReductionWithFoldable $
       Law "Reduction with Foldable" [] $
         method "bifoldMap" :@ (fn QConst :@ at "m" Monoid "mempty") =:= at ("p" :$ "a") Foldable "foldMap"
-  , Spec (Cited (ClassDoc Bifoldable :| [])) ''Bifoldable_MappingBeforeFolding $
+  , Spec Stated ''Bifoldable_MappingBeforeFolding $
       Law "Mapping before folding" [ForAll ("f" :| ["g", "h", "i"])] $
         method "bifoldMap" :@ "f" :@ "g" .:. at "p" Bifunctor "bimap" :@ "h" :@ "i" =:=
           method "bifoldMap" :@ ("f" .:. "h") :@ ("g" .:. "i")
-  , Spec (Cited (MethodDoc Bifoldable "bifoldr" :| [])) ''Bifoldable_RightFoldViaEither $
+  , Spec Stated ''Bifoldable_RightFoldViaEither $
       Law "Right fold via Either" [ForAll ("f" :| ["g","z"]),
         Define "toEitherList" (method "bifoldMap" :@ (at (Fixed ''[]) Applicative "pure" .:. fn QLeft) :@ (at (Fixed ''[]) Applicative "pure" .:. fn QRight))] $
         method "bifoldr" :@ "f" :@ "g" :@ "z" =:=
           at (Fixed ''[]) Foldable "foldr" :@ (fn QEither :@ "f" :@ "g") :@ "z" .:. Ref (LocalName "toEitherList")
-  , Spec (Cited (MethodDoc Bifoldable "bifoldl" :| [])) ''Bifoldable_LeftFoldViaEither $
+  , Spec Stated ''Bifoldable_LeftFoldViaEither $
       Law "Left fold via Either" [ForAll ("f" :| ["g","z"]),
         Define "toEitherList" (method "bifoldMap" :@ (at (Fixed ''[]) Applicative "pure" .:. fn QLeft) :@ (at (Fixed ''[]) Applicative "pure" .:. fn QRight))] $
         method "bifoldl" :@ "f" :@ "g" :@ "z" =:=
@@ -969,29 +989,29 @@ lawsBitraversable :: Article
 lawsBitraversable = Article Documented
   "traverse ≡ bitraverse pure"
   ["Agreement with Traversable assumes an instance for the partially applied type and holds up to laziness."]
-  [ Spec (Cited (ClassDoc Bitraversable :| [])) ''Bitraversable_Identity $
+  [ Spec Stated ''Bitraversable_Identity $
       Law "Identity" [] $
         method "bitraverse" :@ fn QIdentity :@ fn QIdentity =:= fn QIdentity
-  , Spec (Cited (ClassDoc Bitraversable :| [])) ''Bitraversable_NaturalityForApplicativeTransformations $
+  , Spec Stated ''Bitraversable_NaturalityForApplicativeTransformations $
       Law "Naturality for applicative transformations" [ForAll ("t" :| ["f","g"]), Transformation ApplicativeTransformation "t"] $
         method "bitraverse" :@ ("t" .:. "f") :@ ("t" .:. "g") =:= "t" .:. method "bitraverse" :@ "f" :@ "g"
-  , Spec (Cited (ClassDoc Bitraversable :| [])) ''Bitraversable_Composition $
+  , Spec Stated ''Bitraversable_Composition $
       Law "Composition" [ForAll ("g1" :| ["f1", "g2", "f2"])] $
         fn QCompose .:. at "f" Functor "fmap" :@ (method "bitraverse" :@ "g1" :@ "g2") .:. method "bitraverse" :@ "f1" :@ "f2" =:=
           method "bitraverse" :@ (fn QCompose .:. at "f" Functor "fmap" :@ "g1" .:. "f1") :@ (fn QCompose .:. at "f" Functor "fmap" :@ "g2" .:. "f2")
   , Spec (Own Derived Coherence) ''Bitraversable_Sequencing $
       Law "Sequencing" [] $
         fn QBisequence =:= method "bitraverse" :@ fnId :@ fnId
-  , Spec (Cited (MethodDoc Bitraversable "bitraverse" :| [])) ''Bitraversable_TraversalFromSequencing $
+  , Spec Stated ''Bitraversable_TraversalFromSequencing $
       Law "Traversal from sequencing" [ForAll ("f" :| ["g"])] $
         method "bitraverse" :@ "f" :@ "g" =:= fn QBisequence .:. method "bimap" :@ "f" :@ "g"
-  , Spec (Cited (ClassDoc Bitraversable :| [])) ''Bitraversable_Mapping $
+  , Spec Stated ''Bitraversable_Mapping $
       Law "Mapping" [ForAll ("f" :| ["g"])] $
         method "bimap" :@ "f" :@ "g" =:= fn QRunIdentity .:. method "bitraverse" :@ (fn QIdentity .:. "f") :@ (fn QIdentity .:. "g")
-  , Spec (Cited (ClassDoc Bitraversable :| [])) ''Bitraversable_Folding $
+  , Spec Stated ''Bitraversable_Folding $
       Law "Folding" [ForAll ("f" :| ["g"])] $
         method "bifoldMap" :@ "f" :@ "g" =:= fn QGetConst .:. method "bitraverse" :@ (fn QConstCon .:. "f") :@ (fn QConstCon .:. "g")
-  , Spec (Cited (ClassDoc Bitraversable :| [])) ''Bitraversable_WithTraversable $
+  , Spec Stated ''Bitraversable_WithTraversable $
       Law "With Traversable" [] $
         at ("t" :$ "a") Traversable "traverse" =:= method "bitraverse" :@ at "f" Applicative "pure"
   ]
@@ -1006,20 +1026,20 @@ lawsExtend :: Article
 lawsExtend = Article Documented
   "duplicated = extended id"
   []
-  [ Spec (Own Derived Structural) ''Extend_Coassociativity $
+  [ Spec Stated ''Extend_Coassociativity $
       Law "Coassociativity" [] $
         method "duplicated" .:. method "duplicated" =:=
           method "fmap" :@ method "duplicated" .:. method "duplicated"
-  , Spec (Own Derived Structural) ''Extend_Extension $
+  , Spec Stated ''Extend_Extension $
       Law "Extension" [ForAll ("f" :| ["g"])] $
         method "extended" :@ "f" .:. method "extended" :@ "g" =:=
           method "extended" :@ ("f" .:. method "extended" :@ "g")
-  , Spec (Cited (MethodDoc Extend "extended" :| [])) ''Extend_CoherenceExtended $
+  , Spec Stated ''Extend_CoherenceExtended $
       Law "Coherence · extended" [ForAll ("f" :| [])] $
         method "extended" :@ "f" =:= method "fmap" :@ "f" .:. method "duplicated"
-  , Spec (Cited (MethodDoc Extend "duplicated" :| [])) ''Extend_CoherenceDuplicated $
+  , Spec Stated ''Extend_CoherenceDuplicated $
       Law "Coherence · duplicated" [] $ method "duplicated" =:= method "extended" :@ fnId
-  , Spec (Cited (MethodDoc Extend "duplicated" :| [])) ''Extend_NaturalityOfDuplication $
+  , Spec Stated ''Extend_NaturalityOfDuplication $
       Law "Naturality of duplication" [ForAll ("f" :| [])] $
         method "fmap" :@ (method "fmap" :@ "f") .:. method "duplicated" =:= method "duplicated" .:. method "fmap" :@ "f"
   ]
@@ -1044,49 +1064,49 @@ lawsComonad :: Article
 lawsComonad = Article Documented
   "extend f = fmap f . duplicate duplicate = extend id fmap f = extend (f . extract)"
   []
-  [ Spec (Cited (ClassDoc Comonad :| [])) ''Comonad_LeftCounit $
+  [ Spec Stated ''Comonad_LeftCounit $
       Law "Left counit" [] $ method "extract" .:. method "duplicate" =:= fnId
-  , Spec (Cited (ClassDoc Comonad :| [])) ''Comonad_RightCounit $
+  , Spec Stated ''Comonad_RightCounit $
       Law "Right counit" [] $
         method "fmap" :@ method "extract" .:. method "duplicate" =:= fnId
-  , Spec (Cited (ClassDoc Comonad :| [])) ''Comonad_Coassociativity $
+  , Spec Stated ''Comonad_Coassociativity $
       Law "Coassociativity" [] $
         method "duplicate" .:. method "duplicate" =:=
           method "fmap" :@ method "duplicate" .:. method "duplicate"
-  , Spec (Cited (ClassDoc Comonad :| [MethodDoc Comonad "extend"])) ''Comonad_Coherence $
+  , Spec Stated ''Comonad_Coherence $
       Law "Coherence" [ForAll ("f" :| [])] $
         method "extend" :@ "f" =:= method "fmap" :@ "f" .:. method "duplicate"
-  , Spec (Cited (MethodDoc Comonad "duplicate" :| [])) ''Comonad_NaturalityOfDuplication $
+  , Spec Stated ''Comonad_NaturalityOfDuplication $
       Law "Naturality of duplication" [ForAll ("f" :| [])] $
         method "fmap" :@ (method "fmap" :@ "f") .:. method "duplicate" =:= method "duplicate" .:. method "fmap" :@ "f"
-  , Spec (Cited (ClassDoc Comonad :| [MethodDoc Comonad "duplicate"])) ''Comonad_Duplication $
+  , Spec Stated ''Comonad_Duplication $
       Law "Duplication" [] $
         method "duplicate" =:= method "extend" :@ fnId
-  , Spec (Cited (ClassDoc Comonad :| [])) ''Comonad_Mapping $
+  , Spec Stated ''Comonad_Mapping $
       Law "Mapping" [ForAll ("f" :| [])] $
         method "fmap" :@ "f" =:= method "extend" :@ ("f" .:. method "extract")
-  , Spec (Cited (ClassDoc Comonad :| [])) ''Comonad_LeftIdentity $
+  , Spec Stated ''Comonad_LeftIdentity $
       Law "Left identity" [] $
         method "extend" :@ method "extract" =:= fnId
-  , Spec (Cited (ClassDoc Comonad :| [])) ''Comonad_RightIdentity $
+  , Spec Stated ''Comonad_RightIdentity $
       Law "Right identity" [ForAll ("f" :| [])] $
         method "extract" .:. method "extend" :@ "f" =:= "f"
-  , Spec (Cited (ClassDoc Comonad :| [])) ''Comonad_Associativity $
+  , Spec Stated ''Comonad_Associativity $
       Law "Associativity" [ForAll ("f" :| ["g"])] $
         method "extend" :@ "f" .:. method "extend" :@ "g" =:= method "extend" :@ ("f" .:. method "extend" :@ "g")
-  , Spec (Cited (MethodDoc Comonad "extract" :| [])) ''Comonad_NaturalityOfExtraction $
+  , Spec Stated ''Comonad_NaturalityOfExtraction $
       Law "Naturality of extraction" [ForAll ("f" :| [])] $
         method "extract" .:. method "fmap" :@ "f" =:= "f" .:. method "extract"
-  , Spec (Cited (ClassDoc Comonad :| [])) ''Comonad_Lifting $
+  , Spec Stated ''Comonad_Lifting $
       Law "Lifting" [] $
         method "fmap" =:= fn QLiftW
-  , Spec (Cited (ClassDoc Comonad :| [])) ''Comonad_CokleisliLeftUnit $
+  , Spec Stated ''Comonad_CokleisliLeftUnit $
       Law "Cokleisli left unit" [ForAll ("f" :| [])] $
         fn QCokleisli :@ method "extract" :@ "f" =:= "f"
-  , Spec (Cited (ClassDoc Comonad :| [])) ''Comonad_CokleisliRightUnit $
+  , Spec Stated ''Comonad_CokleisliRightUnit $
       Law "Cokleisli right unit" [ForAll ("f" :| [])] $
         fn QCokleisli :@ "f" :@ method "extract" =:= "f"
-  , Spec (Cited (ClassDoc Comonad :| [])) ''Comonad_CokleisliAssociativity $
+  , Spec Stated ''Comonad_CokleisliAssociativity $
       Law "Cokleisli associativity" [ForAll ("f" :| ["g", "h"])] $
         fn QCokleisli :@ (fn QCokleisli :@ "f" :@ "g") :@ "h" =:=
           fn QCokleisli :@ "f" :@ (fn QCokleisli :@ "g" :@ "h")
@@ -1098,7 +1118,7 @@ lawsSemigroupoid :: Article
 lawsSemigroupoid = Article Descriptive
   "Category sans id"
   []
-  [ Spec (Cited (ClassDoc Semigroupoid :| [])) ''Semigroupoid_Associativity $
+  [ Spec Stated ''Semigroupoid_Associativity $
       Law "Associativity" [ForAll ("h" :| ["g", "f"])] $
         method "o" :@ "h" :@ (method "o" :@ "g" :@ "f") =:=
           method "o" :@ (method "o" :@ "h" :@ "g") :@ "f"
@@ -1112,13 +1132,13 @@ lawsCategory :: Article
 lawsCategory = Article Documented
   "Associativity f . (g . h) = (f . g) . h"
   []
-  [ Spec (Cited (MethodDoc Category "." :| [])) ''Category_Associativity $
+  [ Spec Stated ''Category_Associativity $
       Law "Associativity" [ForAll ("f" :| ["g", "h"])] $
         method "." :@ "f" :@ (method "." :@ "g" :@ "h") =:=
           method "." :@ (method "." :@ "f" :@ "g") :@ "h"
-  , Spec (Cited (MethodDoc Category "id" :| [])) ''Category_LeftIdentity $
+  , Spec Stated ''Category_LeftIdentity $
       Law "Left identity" [ForAll ("f" :| [])] $ method "." :@ method "id" :@ "f" =:= "f"
-  , Spec (Cited (MethodDoc Category "id" :| [])) ''Category_RightIdentity $
+  , Spec Stated ''Category_RightIdentity $
       Law "Right identity" [ForAll ("f" :| [])] $ method "." :@ "f" :@ method "id" =:= "f"
   ]
 
@@ -1137,25 +1157,25 @@ lawsArrow :: Article
 lawsArrow = Article Documented
   FullPassage
   ["Inside arr, id and the arrow combinators act on functions. The outer identity is Category.id."]
-  [ Spec (Cited (ClassDoc Arrow :| [])) ''Arrow_Identity $
+  [ Spec Stated ''Arrow_Identity $
       Law "Identity" [] $ method "arr" :@ fnId =:= method "id"
-  , Spec (Cited (ClassDoc Arrow :| [])) ''Arrow_Composition $
+  , Spec Stated ''Arrow_Composition $
       Law "Composition" [ForAll ("f" :| ["g"])] $
         method "arr" :@ ("f" >.> "g") =:= method "arr" :@ "f" >.> method "arr" :@ "g"
-  , Spec (Cited (ClassDoc Arrow :| [])) ''Arrow_Lifting $
+  , Spec Stated ''Arrow_Lifting $
       Law "Lifting" [ForAll ("f" :| [])] $
         method "first" :@ (method "arr" :@ "f") =:= method "arr" :@ (fn QFirst :@ "f")
-  , Spec (Cited (ClassDoc Arrow :| [])) ''Arrow_Sequencing $
+  , Spec Stated ''Arrow_Sequencing $
       Law "Sequencing" [ForAll ("f" :| ["g"])] $
         method "first" :@ ("f" >.> "g") =:= method "first" :@ "f" >.> method "first" :@ "g"
-  , Spec (Cited (ClassDoc Arrow :| [])) ''Arrow_Projection $
+  , Spec Stated ''Arrow_Projection $
       Law "Projection" [ForAll ("f" :| [])] $
         method "first" :@ "f" >.> method "arr" :@ fn QFst =:= method "arr" :@ fn QFst >.> "f"
-  , Spec (Cited (ClassDoc Arrow :| [])) ''Arrow_Independence $
+  , Spec Stated ''Arrow_Independence $
       Law "Independence" [ForAll ("f" :| ["g"])] $
         method "first" :@ "f" >.> method "arr" :@ (fn QBoth :@ fnId :@ "g") =:=
           method "arr" :@ (fn QBoth :@ fnId :@ "g") >.> method "first" :@ "f"
-  , Spec (Cited (ClassDoc Arrow :| [])) ''Arrow_Reassociation $
+  , Spec Stated ''Arrow_Reassociation $
       Law "Reassociation" [ForAll ("f" :| []), assoc] $
         method "first" :@ (method "first" :@ "f") >.> method "arr" :@ Ref (LocalName "assoc") =:=
           method "arr" :@ Ref (LocalName "assoc") >.> method "first" :@ "f"
@@ -1183,20 +1203,20 @@ lawsArrowChoice :: Article
 lawsArrowChoice = Article Documented
   "left (arr f) = arr (left f)"
   []
-  [ Spec (Cited (ClassDoc ArrowChoice :| [])) ''ArrowChoice_Lifting $
+  [ Spec Stated ''ArrowChoice_Lifting $
       Law "Lifting" [ForAll ("f" :| [])] $
         method "left" :@ (method "arr" :@ "f") =:= method "arr" :@ (fn QLeftArrow :@ "f")
-  , Spec (Cited (ClassDoc ArrowChoice :| [])) ''ArrowChoice_Sequencing $
+  , Spec Stated ''ArrowChoice_Sequencing $
       Law "Sequencing" [ForAll ("f" :| ["g"])] $
         method "left" :@ ("f" >.> "g") =:= method "left" :@ "f" >.> method "left" :@ "g"
-  , Spec (Cited (ClassDoc ArrowChoice :| [])) ''ArrowChoice_Injection $
+  , Spec Stated ''ArrowChoice_Injection $
       Law "Injection" [ForAll ("f" :| [])] $
         "f" >.> method "arr" :@ fn QLeft =:= method "arr" :@ fn QLeft >.> method "left" :@ "f"
-  , Spec (Cited (ClassDoc ArrowChoice :| [])) ''ArrowChoice_Independence $
+  , Spec Stated ''ArrowChoice_Independence $
       Law "Independence" [ForAll ("f" :| ["g"])] $
         method "left" :@ "f" >.> method "arr" :@ (fn QSplit :@ fnId :@ "g") =:=
           method "arr" :@ (fn QSplit :@ fnId :@ "g") >.> method "left" :@ "f"
-  , Spec (Cited (ClassDoc ArrowChoice :| [])) ''ArrowChoice_Reassociation $
+  , Spec Stated ''ArrowChoice_Reassociation $
       Law "Reassociation" [ForAll ("f" :| []), assocSum] $
         method "left" :@ (method "left" :@ "f") >.> method "arr" :@ Ref (LocalName "assocsum") =:=
           method "arr" :@ Ref (LocalName "assocsum") >.> method "left" :@ "f"
@@ -1219,15 +1239,15 @@ lawsArrowApply :: Article
 lawsArrowApply = Article Documented
   "first (arr (g >>>)) >>> app = second g >>> app"
   []
-  [ Spec (Cited (ClassDoc ArrowApply :| [])) ''ArrowApply_Evaluation $
+  [ Spec Stated ''ArrowApply_Evaluation $
       Law "Evaluation" [] $
         method "first" :@ (method "arr" :@ lam "x" (method "arr" :@ lam "y" (fn QPair :@ "x" :@ "y"))) >.> method "app" =:=
           method "id"
-  , Spec (Cited (ClassDoc ArrowApply :| [])) ''ArrowApply_InputComposition $
+  , Spec Stated ''ArrowApply_InputComposition $
       Law "Input composition" [ForAll ("g" :| [])] $
         method "first" :@ (method "arr" :@ (fn QThen :@ "g")) >.> method "app" =:=
           method "second" :@ "g" >.> method "app"
-  , Spec (Cited (ClassDoc ArrowApply :| [])) ''ArrowApply_OutputComposition $
+  , Spec Stated ''ArrowApply_OutputComposition $
       Law "Output composition" [ForAll ("h" :| [])] $
         method "first" :@ (method "arr" :@ lam "arg" (fn QThen :@ "arg" :@ "h")) >.> method "app" =:=
           method "app" >.> "h"
@@ -1244,25 +1264,25 @@ lawsArrowLoop :: Article
 lawsArrowLoop = Article Documented
   "extension loop (arr f) = arr (\\b -> fst (fix (\\(c,d) -> f (b,d))))"
   ["The feedback tuple uses a lazy pattern. The printed strict match forces the very pair being tied, even for constant output."]
-  [ Spec (Cited (ClassDoc ArrowLoop :| [])) ''ArrowLoop_Extension $
+  [ Spec Stated ''ArrowLoop_Extension $
       Law "Extension" [ForAll ("f" :| [])] $
         method "loop" :@ (method "arr" :@ "f") =:=
           method "arr" :@ lam "b" (fn QFst :@ (fn QFix :@ lam (Lazy (pairPattern Wildcard "d")) ("f" :@ (fn QPair :@ "b" :@ "d"))))
-  , Spec (Cited (ClassDoc ArrowLoop :| [])) ''ArrowLoop_LeftTightening $
+  , Spec Stated ''ArrowLoop_LeftTightening $
       Law "Left tightening" [ForAll ("h" :| ["f"])] $
         method "loop" :@ (method "first" :@ "h" >.> "f") =:= "h" >.> method "loop" :@ "f"
-  , Spec (Cited (ClassDoc ArrowLoop :| [])) ''ArrowLoop_RightTightening $
+  , Spec Stated ''ArrowLoop_RightTightening $
       Law "Right tightening" [ForAll ("f" :| ["h"])] $
         method "loop" :@ ("f" >.> method "first" :@ "h") =:= method "loop" :@ "f" >.> "h"
-  , Spec (Cited (ClassDoc ArrowLoop :| [])) ''ArrowLoop_Sliding $
+  , Spec Stated ''ArrowLoop_Sliding $
       Law "Sliding" [ForAll ("f" :| ["k"])] $
         method "loop" :@ ("f" >.> method "arr" :@ (fn QBoth :@ fnId :@ "k")) =:=
           method "loop" :@ (method "arr" :@ (fn QBoth :@ fnId :@ "k") >.> "f")
-  , Spec (Cited (ClassDoc ArrowLoop :| [])) ''ArrowLoop_Vanishing $
+  , Spec Stated ''ArrowLoop_Vanishing $
       Law "Vanishing" [ForAll ("f" :| []), unassoc, assoc] $
         method "loop" :@ (method "loop" :@ "f") =:=
           method "loop" :@ (method "arr" :@ Ref (LocalName "unassoc") >.> "f" >.> method "arr" :@ Ref (LocalName "assoc"))
-  , Spec (Cited (ClassDoc ArrowLoop :| [])) ''ArrowLoop_Superposing $
+  , Spec Stated ''ArrowLoop_Superposing $
       Law "Superposing" [ForAll ("f" :| []), assoc, unassoc] $
         method "second" :@ (method "loop" :@ "f") =:=
           method "loop" :@ (method "arr" :@ Ref (LocalName "assoc") >.> method "second" :@ "f" >.> method "arr" :@ Ref (LocalName "unassoc"))
@@ -1290,11 +1310,11 @@ lawsArrowPlus :: Article
 lawsArrowPlus = Article Descriptive
   "An associative operation with identity zeroArrow."
   []
-  [ Spec (Cited (MethodDoc ArrowPlus "<+>" :| [])) ''ArrowPlus_Associativity $
+  [ Spec Stated ''ArrowPlus_Associativity $
       Law "Associativity" [ForAll ("f" :| ["g", "h"])] $
         method "<+>" :@ (method "<+>" :@ "f" :@ "g") :@ "h" =:=
           method "<+>" :@ "f" :@ (method "<+>" :@ "g" :@ "h")
-  , Spec (Cited (MethodDoc ArrowPlus "<+>" :| [])) ''ArrowPlus_Identity $
+  , Spec Stated ''ArrowPlus_Identity $
       Law "Identity" [ForAll ("f" :| [])] $
         Conclusion (method "<+>" :@ method "zeroArrow" :@ "f") "f" [method "<+>" :@ "f" :@ method "zeroArrow"]
   ]
@@ -1307,12 +1327,12 @@ lawsContravariant :: Article
 lawsContravariant = Article Documented
   "Identity contramap id = id Composition contramap (g . f) = contramap f . contramap g"
   []
-  [ Spec (Cited (ClassDoc Contravariant :| [])) ''Contravariant_Identity $
+  [ Spec Stated ''Contravariant_Identity $
       Law "Identity" [] $ method "contramap" :@ fnId =:= fnId
-  , Spec (Cited (ClassDoc Contravariant :| [])) ''Contravariant_Composition $
+  , Spec Stated ''Contravariant_Composition $
       Law "Composition" [ForAll ("g" :| ["f"])] $
         method "contramap" :@ ("g" .:. "f") =:= method "contramap" :@ "f" .:. method "contramap" :@ "g"
-  , Spec (Cited (MethodDoc Contravariant ">$" :| [])) ''Contravariant_ConstantInput $
+  , Spec Stated ''Contravariant_ConstantInput $
       Law "Constant input" [] $
         method ">$" =:= method "contramap" .:. fn QConst
   ]
@@ -1324,32 +1344,60 @@ lawsDivise :: Article
 lawsDivise = Article Documented
   "All instances of Divisible should be instances of Divise with divise = divide."
   ["Splitting duplicates the same input. This specialises the more general Day convolution associativity."]
-  [ Spec (Cited (ClassDoc Divise :| [])) ''Divise_AssociativityOfSplitting $
+  [ Spec Stated ''Divise_AssociativityOfSplitting $
       Law "Associativity of splitting" [ForAll ("x" :| ["y", "z"]), bothWith "divise"] $
         Ref (LocalName "both") :@ (Ref (LocalName "both") :@ "x" :@ "y") :@ "z" =:=
           Ref (LocalName "both") :@ "x" :@ (Ref (LocalName "both") :@ "y" :@ "z")
-  , Spec (Cited (ClassDoc Divise :| [])) ''Divise_WithCompatibleDivisible $
+  , Spec Stated ''Divise_WithCompatibleDivisible $
       Law "With compatible Divisible" [] $
         method "divise" =:= at "f" Divisible "divide"
   ]
 
+delta :: Premise Reference
+delta = Define "delta" (lam "a" (fn QPair :@ "a" :@ "a"))
+
+splitWith :: Expression -> Expression -> Expression
+splitWith x y = method "divide" :@ Ref (LocalName "delta") :@ x :@ y
+
 type Divisible_AssociativityOfSplitting f = forall a. f a -> f a -> f a -> f a
+type Divisible_DiagonalLeft f = forall a. f a -> f a
+type Divisible_DiagonalRight f = forall a. f a -> f a
+type Divisible_First f = forall a b c. (a -> (b,c)) -> f b -> f a
+type Divisible_Second f = forall a b c. (a -> (b,c)) -> f c -> f a
+type Divisible_Reassociate f = forall a b c d e. (a -> (b,c)) -> (b -> (d,e)) -> f d -> f e -> f c -> f a
 type Divisible_LeftUnit f = forall a. f a -> f a
 type Divisible_RightUnit f = forall a. f a -> f a
 type Divisible_Mapping f = forall a b. (a -> b) -> f b -> f a
 
 lawsDivisible :: Article
-lawsDivisible = Article Descriptive
-  "Conquer acts as an identity for combining Divisible functors."
-  ["Associativity here is for the monoid induced on consumers of a common input."]
-  [ Spec (Own Proposed Structural) ''Divisible_AssociativityOfSplitting $
-      Law "Associativity of splitting" [ForAll ("x" :| ["y", "z"]), bothWith "divide"] $
-        Ref (LocalName "both") :@ (Ref (LocalName "both") :@ "x" :@ "y") :@ "z" =:=
-          Ref (LocalName "both") :@ "x" :@ (Ref (LocalName "both") :@ "y" :@ "z")
-  , Spec (Cited (MethodDoc Divisible "conquer" :| [])) ''Divisible_LeftUnit $
+lawsDivisible = Article Documented
+  "divide delta m conquer = m"
+  ["The diagonal gives a monoid on consumers of the same input. The general laws also cover different inputs."]
+  [ Spec Stated ''Divisible_DiagonalRight $
+      Law "Right identity on the diagonal" [ForAll ("m" :| []), delta] $
+        splitWith "m" (method "conquer") =:= "m"
+  , Spec Stated ''Divisible_DiagonalLeft $
+      Law "Left identity on the diagonal" [ForAll ("m" :| []), delta] $
+        splitWith (method "conquer") "m" =:= "m"
+  , Spec Stated ''Divisible_AssociativityOfSplitting $
+      Law "Associativity of splitting" [ForAll ("m" :| ["n","o"]), delta] $
+        splitWith (splitWith "m" "n") "o" =:= splitWith "m" (splitWith "n" "o")
+  , Spec Stated ''Divisible_First $
+      Law "First projection" [ForAll ("f" :| ["m"])] $
+        method "divide" :@ "f" :@ "m" :@ method "conquer" =:= method "contramap" :@ (fn QFst .:. "f") :@ "m"
+  , Spec Stated ''Divisible_Second $
+      Law "Second projection" [ForAll ("f" :| ["m"])] $
+        method "divide" :@ "f" :@ method "conquer" :@ "m" =:= method "contramap" :@ (fn QSnd .:. "f") :@ "m"
+  , Spec Stated ''Divisible_Reassociate $
+      Law "Reassociation" [ForAll ("f" :| ["g","m","n","o"]),
+        Define "f'" (lam "a" (fn QPair :@ (fn QFst :@ ("g" :@ (fn QFst :@ ("f" :@ "a")))) :@
+          (fn QPair :@ (fn QSnd :@ ("g" :@ (fn QFst :@ ("f" :@ "a")))) :@ (fn QSnd :@ ("f" :@ "a")))))] $
+        method "divide" :@ "f" :@ (method "divide" :@ "g" :@ "m" :@ "n") :@ "o" =:=
+          method "divide" :@ Ref (LocalName "f'") :@ "m" :@ (method "divide" :@ fnId :@ "n" :@ "o")
+  , Spec Stated ''Divisible_LeftUnit $
       Law "Left unit" [ForAll ("x" :| []), bothWith "divide"] $
         Ref (LocalName "both") :@ method "conquer" :@ "x" =:= "x"
-  , Spec (Cited (MethodDoc Divisible "conquer" :| [])) ''Divisible_RightUnit $
+  , Spec Stated ''Divisible_RightUnit $
       Law "Right unit" [ForAll ("x" :| []), bothWith "divide"] $
         Ref (LocalName "both") :@ "x" :@ method "conquer" =:= "x"
   , Spec (Own Derived Coherence) ''Divisible_Mapping $
@@ -1364,7 +1412,7 @@ lawsDecide :: Article
 lawsDecide = Article Descriptive
   "The contravariant analogue of Alt."
   ["The comparison with choose requires a compatible Decidable instance."]
-  [ Spec (Cited (ClassDoc Decide :| [])) ''Decide_Reassociation $
+  [ Spec Stated ''Decide_Reassociation $
       Law "Reassociation" [ForAll ("x" :| ["y", "z"]), routeWith "decide", assocSum] $
         Ref (LocalName "route") :@ (Ref (LocalName "route") :@ "x" :@ "y") :@ "z" =:=
           method "contramap" :@ Ref (LocalName "assocsum") :@ (Ref (LocalName "route") :@ "x" :@ (Ref (LocalName "route") :@ "y" :@ "z"))
@@ -1394,31 +1442,46 @@ lawsConclude = Article Descriptive
   , Spec (Own Derived Coherence) ''Conclude_AgreementWithDecidable $
       Law "Agreement with Decidable" [] $
         method "conclude" =:= at "f" Decidable "lose"
-  , Spec (Cited (ClassDoc Conclude :| [])) ''Conclude_RightIdentityOnTheLiveBranch $
+  , Spec Stated ''Conclude_RightIdentityOnTheLiveBranch $
       Law "Right identity on the live branch" [ForAll ("f" :| ["x","q"]), Assuming "f" (fn QLeft)] $
         method "decide" :@ "f" :@ "x" :@ (method "conclude" :@ "q") =:= "x"
-  , Spec (Cited (ClassDoc Conclude :| [])) ''Conclude_LeftIdentityOnTheLiveBranch $
+  , Spec Stated ''Conclude_LeftIdentityOnTheLiveBranch $
       Law "Left identity on the live branch" [ForAll ("g" :| ["y","r"]), Assuming "g" (fn QRight)] $
         method "decide" :@ "g" :@ (method "conclude" :@ "r") :@ "y" =:= "y"
   ]
 
+type Decidable_ChooseLeft f = forall a b. f a -> (b -> Void) -> f a
+type Decidable_ChooseRight f = forall a b. (b -> Void) -> f a -> f a
+type Decidable_Split f = forall a b c d e. (a -> Either b c) -> (b -> Either d e) -> f d -> f e -> f c -> f a
 type Decidable_Reassociation f = forall a b c. f a -> f b -> f c -> f (Either (Either a b) c)
 type Decidable_LeftUnit f = forall a. f a -> f (Either Void a)
 type Decidable_RightUnit f = forall a. f a -> f (Either a Void)
 
 lawsDecidable :: Article
-lawsDecidable = Article Descriptive
-  "Acts as identity to choose."
-  ["Reassociation transports the nested Either input along its canonical isomorphism."]
-  [ Spec (Own Proposed Structural) ''Decidable_Reassociation $
+lawsDecidable = Article Documented
+  "choose Left m (lose f) = m"
+  ["The published definition of f' has the wrong injections. Route the first two cases through Left and Right . Left."]
+  [ Spec Stated ''Decidable_ChooseLeft $
+      Law "Choose left" [ForAll ("m" :| ["f"])] $
+        method "choose" :@ fn QLeft :@ "m" :@ (method "lose" :@ "f") =:= "m"
+  , Spec Stated ''Decidable_ChooseRight $
+      Law "Choose right" [ForAll ("f" :| ["m"])] $
+        method "choose" :@ fn QRight :@ (method "lose" :@ "f") :@ "m" =:= "m"
+  , Spec Stated ''Decidable_Split $
+      Law "Reassociate choices" [ForAll ("f" :| ["g","m","n","o"]),
+        Define "f'" (fn QEither :@ (fn QEither :@ fn QLeft :@ (fn QRight .:. fn QLeft) .:. "g") :@
+          (fn QRight .:. fn QRight) .:. "f")] $
+        method "choose" :@ "f" :@ (method "choose" :@ "g" :@ "m" :@ "n") :@ "o" =:=
+          method "choose" :@ Ref (LocalName "f'") :@ "m" :@ (method "choose" :@ fnId :@ "n" :@ "o")
+  , Spec (Own Proposed Structural) ''Decidable_Reassociation $
       Law "Reassociation" [ForAll ("x" :| ["y", "z"]), routeWith "choose", assocSum] $
         Ref (LocalName "route") :@ (Ref (LocalName "route") :@ "x" :@ "y") :@ "z" =:=
           method "contramap" :@ Ref (LocalName "assocsum") :@ (Ref (LocalName "route") :@ "x" :@ (Ref (LocalName "route") :@ "y" :@ "z"))
-  , Spec (Cited (MethodDoc Decidable "lose" :| [])) ''Decidable_LeftUnit $
+  , Spec Stated ''Decidable_LeftUnit $
       Law "Left unit" [ForAll ("x" :| []), routeWith "choose", noneWith "lose"] $
         Ref (LocalName "route") :@ Ref (LocalName "none") :@ "x" =:=
           method "contramap" :@ (fn QEither :@ fn QAbsurd :@ fnId) :@ "x"
-  , Spec (Cited (MethodDoc Decidable "lose" :| [])) ''Decidable_RightUnit $
+  , Spec Stated ''Decidable_RightUnit $
       Law "Right unit" [ForAll ("x" :| []), routeWith "choose", noneWith "lose"] $
         Ref (LocalName "route") :@ "x" :@ Ref (LocalName "none") =:=
           method "contramap" :@ (fn QEither :@ fnId :@ fn QAbsurd) :@ "x"
@@ -1440,37 +1503,37 @@ lawsProfunctor :: Article
 lawsProfunctor = Article Documented
   "dimap f g ≡ lmap f . rmap g"
   ["The cast laws follow Data.Profunctor.Unsafe. A supplied cast must be operationally the identity. The Coercible constraint alone cannot enforce this."]
-  [ Spec (Cited (ClassDoc Profunctor :| [])) ''Profunctor_Identity $
+  [ Spec Stated ''Profunctor_Identity $
       Law "Identity" [] $ method "dimap" :@ fnId :@ fnId =:= fnId
-  , Spec (Cited (ClassDoc Profunctor :| [])) ''Profunctor_Composition $
+  , Spec Stated ''Profunctor_Composition $
       Law "Composition" [ForAll ("f" :| ["g", "h", "i"])] $
         method "dimap" :@ ("f" .:. "g") :@ ("h" .:. "i") =:=
           method "dimap" :@ "g" :@ "h" .:. method "dimap" :@ "f" :@ "i"
-  , Spec (Cited (ClassDoc Profunctor :| [MethodDoc Profunctor "dimap"])) ''Profunctor_Coherence $
+  , Spec Stated ''Profunctor_Coherence $
       Law "Coherence" [ForAll ("f" :| ["g"])] $
         method "dimap" :@ "f" :@ "g" =:= method "lmap" :@ "f" .:. method "rmap" :@ "g"
-  , Spec (Cited (MethodDoc Profunctor "lmap" :| [])) ''Profunctor_LmapViaDimap $
+  , Spec Stated ''Profunctor_LmapViaDimap $
       Law "lmap via dimap" [ForAll ("f" :| [])] $
         method "lmap" :@ "f" =:= method "dimap" :@ "f" :@ fnId
-  , Spec (Cited (ClassDoc Profunctor :| [])) ''Profunctor_LmapIdentity $
+  , Spec Stated ''Profunctor_LmapIdentity $
       Law "lmap identity" [] $
         method "lmap" :@ fnId =:= fnId
-  , Spec (Cited (MethodDoc Profunctor "rmap" :| [])) ''Profunctor_RmapViaDimap $
+  , Spec Stated ''Profunctor_RmapViaDimap $
       Law "rmap via dimap" [] $
         method "rmap" =:= method "dimap" :@ fnId
-  , Spec (Cited (ClassDoc Profunctor :| [])) ''Profunctor_RmapIdentity $
+  , Spec Stated ''Profunctor_RmapIdentity $
       Law "rmap identity" [] $
         method "rmap" :@ fnId =:= fnId
-  , Spec (Cited (MethodDoc Profunctor "#." :| [])) ''Profunctor_CovariantCast $
+  , Spec Stated ''Profunctor_CovariantCast $
       Law "Covariant cast" [] $
         method "#." =:= lam Wildcard (lam "p" (fn QSeq :@ "p" :@ (method "rmap" :@ fn QCoerce :@ "p")))
-  , Spec (Cited (MethodDoc Profunctor ".#" :| [])) ''Profunctor_ContravariantCast $
+  , Spec Stated ''Profunctor_ContravariantCast $
       Law "Contravariant cast" [] $
         method ".#" =:= lam "p" (fn QSeq :@ "p" :@ lam Wildcard (method "lmap" :@ fn QCoerce :@ "p"))
-  , Spec (Cited (ClassDoc Profunctor :| [])) ''Profunctor_LmapComposition $
+  , Spec Stated ''Profunctor_LmapComposition $
       Law "lmap composition" [ForAll ("f" :| ["g"])] $
         method "lmap" :@ ("f" .:. "g") =:= method "lmap" :@ "g" .:. method "lmap" :@ "f"
-  , Spec (Cited (ClassDoc Profunctor :| [])) ''Profunctor_RmapComposition $
+  , Spec Stated ''Profunctor_RmapComposition $
       Law "rmap composition" [ForAll ("f" :| ["g"])] $
         method "rmap" :@ ("f" .:. "g") =:= method "rmap" :@ "f" .:. method "rmap" :@ "g"
   ]
@@ -1484,9 +1547,9 @@ lawsInvariant :: Article
 lawsInvariant = Article Documented
   "invmap id id = id"
   ["Agreement with fmap or contramap applies to the corresponding induced instance."]
-  [ Spec (Cited (ClassDoc Invariant :| [])) ''Invariant_Identity $
+  [ Spec Stated ''Invariant_Identity $
       Law "Identity" [] $ method "invmap" :@ fnId :@ fnId =:= fnId
-  , Spec (Cited (ClassDoc Invariant :| [])) ''Invariant_Composition $
+  , Spec Stated ''Invariant_Composition $
       Law "Composition" [ForAll ("f2" :| ["f2'", "f1", "f1'"])] $
         method "invmap" :@ "f2" :@ "f2'" .:. method "invmap" :@ "f1" :@ "f1'" =:=
           method "invmap" :@ ("f2" .:. "f1") :@ ("f1'" .:. "f2'")
@@ -1505,9 +1568,9 @@ lawsInply :: Article
 lawsInply = Article Descriptive
   "A simplified version of gather that combines into a tuple."
   ["The class description says both components are used and also says “exactly one”. Pairing uses both components. The equations do not specify how often either is evaluated."]
-  [ Spec (Cited (MethodDoc Inply "gathered" :| [])) ''Inply_Pairing $
+  [ Spec Stated ''Inply_Pairing $
       Law "Pairing" [] $ method "gathered" =:= method "gather" :@ fn QPair :@ fnId
-  , Spec (Cited (MethodDoc Inply "gathered" :| [])) ''Inply_Reshaping $
+  , Spec Stated ''Inply_Reshaping $
       Law "Reshaping" [ForAll ("f" :| ["g", "x", "y"])] $
         method "gather" :@ "f" :@ "g" :@ "x" :@ "y" =:=
           method "invmap" :@ (fn QUncurry :@ "f") :@ "g" :@ (method "gathered" :@ "x" :@ "y")
@@ -1520,11 +1583,11 @@ lawsInplicative :: Article
 lawsInplicative = Article Descriptive
   "The invariant counterpart of Applicative and Divisible."
   []
-  [ Spec (Cited (ClassDoc Inplicative :| [])) ''Inplicative_LeftUnit $
+  [ Spec Stated ''Inplicative_LeftUnit $
       Law "Left unit" [ForAll ("x" :| [])] $
         method "invmap" :@ fn QSnd :@ (fn QPair :@ fn QUnit) :@ (method "gathered" :@ (method "knot" :@ fn QUnit) :@ "x") =:=
           "x"
-  , Spec (Cited (ClassDoc Inplicative :| [])) ''Inplicative_RightUnit $
+  , Spec Stated ''Inplicative_RightUnit $
       Law "Right unit" [ForAll ("x" :| [])] $
         method "invmap" :@ fn QFst :@ lam "a" (fn QPair :@ "a" :@ fn QUnit) :@ (method "gathered" :@ "x" :@ (method "knot" :@ fn QUnit)) =:=
           "x"
@@ -1537,10 +1600,10 @@ lawsInalt :: Article
 lawsInalt = Article Descriptive
   "it will only ever use exactly one of the options given in order to fulfil its job."
   ["The equations relate the two operations. They do not count evaluations of the branches."]
-  [ Spec (Cited (MethodDoc Inalt "swerved" :| [])) ''Inalt_TaggedChoice $
+  [ Spec Stated ''Inalt_TaggedChoice $
       Law "Tagged choice" [] $
         method "swerved" =:= method "swerve" :@ fn QLeft :@ fn QRight :@ fnId
-  , Spec (Cited (MethodDoc Inalt "swerved" :| [])) ''Inalt_Reshaping $
+  , Spec Stated ''Inalt_Reshaping $
       Law "Reshaping" [ForAll ("l" :| ["r", "split", "x", "y"])] $
         method "swerve" :@ "l" :@ "r" :@ "split" :@ "x" :@ "y" =:=
           method "invmap" :@ (fn QEither :@ "l" :@ "r") :@ "split" :@ (method "swerved" :@ "x" :@ "y")
@@ -1553,11 +1616,11 @@ lawsInplus :: Article
 lawsInplus = Article Descriptive
   "The invariant counterpart of Alt and Conclude."
   ["The passage calls this an Alt analogue. The added empty choice corresponds to Plus."]
-  [ Spec (Cited (ClassDoc Inplus :| [])) ''Inplus_LeftUnit $
+  [ Spec Stated ''Inplus_LeftUnit $
       Law "Left unit" [ForAll ("x" :| [])] $
         method "invmap" :@ (fn QEither :@ fn QAbsurd :@ fnId) :@ fn QRight :@ (method "swerved" :@ (method "reject" :@ fnId) :@ "x") =:=
           "x"
-  , Spec (Cited (ClassDoc Inplus :| [])) ''Inplus_RightUnit $
+  , Spec Stated ''Inplus_RightUnit $
       Law "Right unit" [ForAll ("x" :| [])] $
         method "invmap" :@ (fn QEither :@ fnId :@ fn QAbsurd) :@ fn QLeft :@ (method "swerved" :@ "x" :@ (method "reject" :@ fnId)) =:= "x"
   ]
@@ -1589,10 +1652,10 @@ lawsUnzip = Article Documented
       Law "Projections" [ForAll ("p" :| [])] $
         method "unzip" :@ "p" =:=
           fn QPair :@ (method "fmap" :@ fn QFst :@ "p") :@ (method "fmap" :@ fn QSnd :@ "p")
-  , Spec (Cited (ClassDoc Unzip :| [])) ''Unzip_Reconstruction $
+  , Spec Stated ''Unzip_Reconstruction $
       Law "Reconstruction" [ForAll ("xs" :| [])] $
         fn QUncurry :@ method "zip" :@ (method "unzip" :@ "xs") =:= "xs"
-  , Spec (Cited (ClassDoc Unzip :| [])) ''Unzip_Diagonal $
+  , Spec Stated ''Unzip_Diagonal $
       Law "Diagonal" [ForAll ("xs" :| [])] $
         method "unzip" :@ (method "zip" :@ "xs" :@ "xs") =:= fn QPair :@ "xs" :@ "xs"
   , Spec (Own Derived Coherence) ''Unzip_Mapping $
@@ -1600,6 +1663,7 @@ lawsUnzip = Article Documented
         method "unzipWith" :@ "f" =:= method "unzip" .:. method "fmap" :@ "f"
   ]
 
+type Zip_Converse f = forall a b c. f a -> f b -> f c -> f (T.These a c,T.These b c)
 type Zip_Idempotence f = forall a. f a -> f (a,a)
 type Zip_Symmetry f = forall a b. f a -> f b -> f (a,b)
 type Zip_LeftProjection f = forall a. f a -> f a
@@ -1618,46 +1682,50 @@ lawsZip :: Article
 lawsZip = Article Documented
   "Associativity zip x (zip y z) ≡ assoc <$> zip (zip x y) z"
   ["The zipWith line needs uncurry f to map a binary function over pairs. The converse distribution with distrThesePair fails on lists."]
-  [ Spec (Cited (ClassDoc Zip :| [])) ''Zip_Idempotence $
+  [ Spec Refuted ''Zip_Converse $
+      Law "Converse distribution" [ForAll ("xs" :| ["ys","zs"])] $
+        fn QDistrThesePair `mappedOver` (method "align" :@ (method "zip" :@ "xs" :@ "ys") :@ "zs") =:=
+          method "zip" :@ (method "align" :@ "xs" :@ "zs") :@ (method "align" :@ "ys" :@ "zs")
+  , Spec Stated ''Zip_Idempotence $
       Law "Idempotence" [] $
         fn QJoin :@ method "zip" =:= method "fmap" :@ (fn QJoin :@ fn QPair)
-  , Spec (Cited (ClassDoc Zip :| [])) ''Zip_Symmetry $
+  , Spec Stated ''Zip_Symmetry $
       Law "Symmetry" [ForAll ("x" :| ["y"])] $
         method "zip" :@ "x" :@ "y" =:= fn QSwap `mappedOver` (method "zip" :@ "y" :@ "x")
-  , Spec (Cited (ClassDoc Zip :| [])) ''Zip_LeftProjection $
+  , Spec Stated ''Zip_LeftProjection $
       Law "Left projection" [ForAll ("x" :| [])] $
         method "fmap" :@ fn QFst :@ (method "zip" :@ "x" :@ "x") =:= "x"
-  , Spec (Cited (ClassDoc Zip :| [])) ''Zip_RightProjection $
+  , Spec Stated ''Zip_RightProjection $
       Law "Right projection" [ForAll ("x" :| [])] $
         method "fmap" :@ fn QSnd :@ (method "zip" :@ "x" :@ "x") =:= "x"
-  , Spec (Cited (ClassDoc Zip :| [])) ''Zip_Reconstruction $
+  , Spec Stated ''Zip_Reconstruction $
       Law "Reconstruction" [ForAll ("x" :| [])] $
         method "zip" :@ (method "fmap" :@ fn QFst :@ "x") :@ (method "fmap" :@ fn QSnd :@ "x") =:= "x"
-  , Spec (Cited (ClassDoc Zip :| [])) ''Zip_Associativity $
+  , Spec Stated ''Zip_Associativity $
       Law "Associativity" [ForAll ("x" :| ["y", "z"])] $
         method "zip" :@ "x" :@ (method "zip" :@ "y" :@ "z") =:= fn QAssocThese `mappedOver` (method "zip" :@ (method "zip" :@ "x" :@ "y") :@ "z")
-  , Spec (Cited (ClassDoc Zip :| [])) ''Zip_Combining $
+  , Spec Stated ''Zip_Combining $
       Law "Combining" [ForAll ("f" :| ["a", "b"])] $
         method "zipWith" :@ "f" :@ "a" :@ "b" =:= fn QUncurry :@ "f" `mappedOver` (method "zip" :@ "a" :@ "b")
-  , Spec (Cited (ClassDoc Zip :| [])) ''Zip_Absorption $
+  , Spec Stated ''Zip_Absorption $
       Law "Absorption" [ForAll ("xs" :| ["ys"])] $
         fn QFst `mappedOver` (method "zip" :@ "xs" :@ (method "align" :@ "xs" :@ "ys")) =:= "xs"
-  , Spec (Cited (ClassDoc Zip :| [])) ''Zip_Functoriality $
+  , Spec Stated ''Zip_Functoriality $
       Law "Functoriality" [ForAll ("f" :| ["g", "x", "y"])] $
         method "zip" :@ ("f" `mappedOver` "x") :@ ("g" `mappedOver` "y") =:= at (Fixed ''(,)) Bifunctor "bimap" :@ "f" :@ "g" `mappedOver` (method "zip" :@ "x" :@ "y")
-  , Spec (Cited (ClassDoc Zip :| [])) ''Zip_UnionOfAnIntersection $
+  , Spec Stated ''Zip_UnionOfAnIntersection $
       Law "Union of an intersection" [ForAll ("xs" :| ["ys", "zs"])] $
         method "align" :@ (method "zip" :@ "xs" :@ "ys") :@ "zs" =:=
           fn QUndistrThesePair `mappedOver` (method "zip" :@ (method "align" :@ "xs" :@ "zs") :@ (method "align" :@ "ys" :@ "zs"))
-  , Spec (Cited (ClassDoc Zip :| [])) ''Zip_IntersectionOfAUnion $
+  , Spec Stated ''Zip_IntersectionOfAUnion $
       Law "Intersection of a union" [ForAll ("xs" :| ["ys", "zs"])] $
         fn QDistrPairThese `mappedOver` (method "zip" :@ (method "align" :@ "xs" :@ "ys") :@ "zs") =:=
           method "align" :@ (method "zip" :@ "xs" :@ "zs") :@ (method "zip" :@ "ys" :@ "zs")
-  , Spec (Cited (ClassDoc Zip :| [])) ''Zip_RebuildIntersection $
+  , Spec Stated ''Zip_RebuildIntersection $
       Law "Rebuild intersection" [ForAll ("xs" :| ["ys", "zs"])] $
         method "zip" :@ (method "align" :@ "xs" :@ "ys") :@ "zs" =:=
           fn QUndistrPairThese `mappedOver` (method "align" :@ (method "zip" :@ "xs" :@ "zs") :@ (method "zip" :@ "ys" :@ "zs"))
-  , Spec (Cited (ClassDoc Zip :| [])) ''Zip_AbsorptionByUnion $
+  , Spec Stated ''Zip_AbsorptionByUnion $
       Law "Absorption by union" [ForAll ("xs" :| ["ys"]),
         Define "toThis" (fn QCases :@ fn QThis :@ fn QThat :@ lam "a" (lam Wildcard (fn QThis :@ "a")))] $
         Ref (LocalName "toThis") `mappedOver` (method "align" :@ "xs" :@ (method "zip" :@ "xs" :@ "ys")) =:=
@@ -1680,10 +1748,10 @@ lawsRepeat = Article Documented
       Law "Right unit" [ForAll ("xs" :| ["b"])] $
         method "zip" :@ "xs" :@ (method "repeat" :@ "b") =:=
           method "fmap" :@ lam "x" (fn QPair :@ "x" :@ "b") :@ "xs"
-  , Spec (Cited (ClassDoc Repeat :| [])) ''Repeat_LeftProjection $
+  , Spec Stated ''Repeat_LeftProjection $
       Law "Left projection" [ForAll ("xs" :| ["y"])] $
         fn QFst `mappedOver` (method "zip" :@ "xs" :@ (method "repeat" :@ "y")) =:= "xs"
-  , Spec (Cited (ClassDoc Repeat :| [])) ''Repeat_RightProjection $
+  , Spec Stated ''Repeat_RightProjection $
       Law "Right projection" [ForAll ("x" :| ["ys"])] $
         fn QSnd `mappedOver` (method "zip" :@ (method "repeat" :@ "x") :@ "ys") =:= "ys"
   ]
@@ -1699,22 +1767,22 @@ lawsSemialign :: Article
 lawsSemialign = Article Documented
   "Commutativity align x y ≡ swap <$> align y x"
   ["For Foldable containers the Haddock also requires that collecting the left values in fold order recovers the original list. Neither loss nor duplication is allowed."]
-  [ Spec (Cited (ClassDoc Semialign :| [])) ''Semialign_Idempotence $
+  [ Spec Stated ''Semialign_Idempotence $
       Law "Idempotence" [] $
         fn QJoin :@ method "align" =:= method "fmap" :@ (fn QJoin :@ fn QThese)
-  , Spec (Cited (ClassDoc Semialign :| [])) ''Semialign_Mapping $
+  , Spec Stated ''Semialign_Mapping $
       Law "Mapping" [ForAll ("f" :| ["a", "b"])] $
         method "alignWith" :@ "f" :@ "a" :@ "b" =:= "f" `mappedOver` (method "align" :@ "a" :@ "b")
-  , Spec (Cited (ClassDoc Semialign :| [])) ''Semialign_Functoriality $
+  , Spec Stated ''Semialign_Functoriality $
       Law "Functoriality" [ForAll ("f" :| ["g", "x", "y"])] $
         method "align" :@ ("f" `mappedOver` "x") :@ ("g" `mappedOver` "y") =:= at (Fixed ''T.These) Bifunctor "bimap" :@ "f" :@ "g" `mappedOver` (method "align" :@ "x" :@ "y")
-  , Spec (Cited (ClassDoc Semialign :| [])) ''Semialign_Symmetry $
+  , Spec Stated ''Semialign_Symmetry $
       Law "Symmetry" [ForAll ("x" :| ["y"])] $
         method "align" :@ "x" :@ "y" =:= fn QSwapThese `mappedOver` (method "align" :@ "y" :@ "x")
-  , Spec (Cited (ClassDoc Semialign :| [])) ''Semialign_Associativity $
+  , Spec Stated ''Semialign_Associativity $
       Law "Associativity" [ForAll ("x" :| ["y", "z"])] $
         method "align" :@ "x" :@ (method "align" :@ "y" :@ "z") =:= fn QAssocThese `mappedOver` (method "align" :@ (method "align" :@ "x" :@ "y") :@ "z")
-  , Spec (Cited (ClassDoc Semialign :| [])) ''Semialign_Alignedness $
+  , Spec Stated ''Semialign_Alignedness $
       Law "Alignedness" [ForAll ("x" :| ["y"]),
         Define "justHere" (fn QCases :@ fn QJust :@ (fn QConst :@ fn QNothing) :@ lam "a" (lam Wildcard (fn QJust :@ "a"))),
         Define "folded" (at "f" Foldable "foldMap"),
@@ -1732,10 +1800,10 @@ lawsAlign :: Article
 lawsAlign = Article Documented
   "(`align` nil) ≡ fmap This (nil `align`) ≡ fmap That"
   []
-  [ Spec (Cited (ClassDoc Align :| [MethodDoc Align "nil"])) ''Align_LeftUnit $
+  [ Spec Stated ''Align_LeftUnit $
       Law "Left unit" [] $
         method "align" :@ method "nil" =:= method "fmap" :@ fn QThat
-  , Spec (Cited (ClassDoc Align :| [MethodDoc Align "nil"])) ''Align_RightUnit $
+  , Spec Stated ''Align_RightUnit $
       Law "Right unit" [] $
         lam "x" (method "align" :@ "x" :@ method "nil") =:= method "fmap" :@ fn QThis
   ]
@@ -1748,10 +1816,10 @@ lawsUnalign :: Article
 lawsUnalign = Article Documented
   "uncurry align (unalign xs) ≡ xs"
   []
-  [ Spec (Cited (ClassDoc Unalign :| [])) ''Unalign_Recovery $
+  [ Spec Stated ''Unalign_Recovery $
       Law "Recovery" [ForAll ("xs" :| ["ys"])] $
         method "unalign" :@ (method "align" :@ "xs" :@ "ys") =:= fn QPair :@ "xs" :@ "ys"
-  , Spec (Cited (ClassDoc Unalign :| [])) ''Unalign_Reconstruction $
+  , Spec Stated ''Unalign_Reconstruction $
       Law "Reconstruction" [ForAll ("xs" :| [])] $
         fn QUncurry :@ method "align" :@ (method "unalign" :@ "xs") =:= "xs"
   , Spec (Own Derived Coherence) ''Unalign_Mapping $
@@ -1769,10 +1837,10 @@ lawsCrosswalk = Article Documented
   []
   [ Spec (Own Derived Coherence) ''Crosswalk_Sequencing $
       Law "Sequencing" [] $ method "sequenceL" =:= method "crosswalk" :@ fnId
-  , Spec (Cited (ClassDoc Crosswalk :| [])) ''Crosswalk_Mapping $
+  , Spec Stated ''Crosswalk_Mapping $
       Law "Mapping" [ForAll ("f" :| [])] $
         method "crosswalk" :@ "f" =:= method "sequenceL" .:. method "fmap" :@ "f"
-  , Spec (Cited (ClassDoc Crosswalk :| [])) ''Crosswalk_Empty $
+  , Spec Stated ''Crosswalk_Empty $
       Law "Empty" [] $
         method "crosswalk" :@ (fn QConst :@ at "f" Align "nil") =:= fn QConst :@ at "f" Align "nil"
   ]
@@ -1813,16 +1881,16 @@ lawsKeyZip = Article Documented
       Law "Mapping" [ForAll ("f" :| ["xs", "ys"])] $
         method "zipWith" :@ "f" :@ "xs" :@ "ys" =:=
           method "fmap" :@ (fn QUncurry :@ "f") :@ (method "zip" :@ "xs" :@ "ys")
-  , Spec (Cited (ClassDoc KeyZip :| [])) ''KeyZip_LeftProjection $
+  , Spec Stated ''KeyZip_LeftProjection $
       Law "Left projection" [ForAll ("u" :| [])] $
         method "fmap" :@ fn QFst :@ (method "zip" :@ "u" :@ "u") =:= "u"
-  , Spec (Cited (ClassDoc KeyZip :| [])) ''KeyZip_RightProjection $
+  , Spec Stated ''KeyZip_RightProjection $
       Law "Right projection" [ForAll ("u" :| [])] $
         method "fmap" :@ fn QSnd :@ (method "zip" :@ "u" :@ "u") =:= "u"
-  , Spec (Cited (ClassDoc KeyZip :| [])) ''KeyZip_Reconstruction $
+  , Spec Stated ''KeyZip_Reconstruction $
       Law "Reconstruction" [ForAll ("u" :| [])] $
         method "zip" :@ (method "fmap" :@ fn QFst :@ "u") :@ (method "fmap" :@ fn QSnd :@ "u") =:= "u"
-  , Spec (Cited (ClassDoc KeyZip :| [])) ''KeyZip_Symmetry $
+  , Spec Stated ''KeyZip_Symmetry $
       Law "Symmetry" [ForAll ("x" :| ["y"])] $
         method "zipWith" :@ (fn QFlip :@ fn QPair) :@ "x" :@ "y" =:= method "zip" :@ "y" :@ "x"
   , Spec (Own Proposed Coherence) ''KeyZip_Application $
@@ -1970,10 +2038,10 @@ lawsFunctorWithIndex = Article Documented
   [ Spec (Own Derived Coherence) ''FunctorWithIndex_ForgetIndices $
       Law "Forget indices" [ForAll ("f" :| [])] $
         method "imap" :@ (fn QConst :@ "f") =:= method "fmap" :@ "f"
-  , Spec (Cited (ClassDoc FunctorWithIndex :| [])) ''FunctorWithIndex_Identity $
+  , Spec Stated ''FunctorWithIndex_Identity $
       Law "Identity" [] $
         method "imap" :@ Lambda (Wildcard :| ["a"]) "a" =:= fnId
-  , Spec (Cited (ClassDoc FunctorWithIndex :| [])) ''FunctorWithIndex_Composition $
+  , Spec Stated ''FunctorWithIndex_Composition $
       Law "Composition" [ForAll ("f" :| ["g"])] $
         method "imap" :@ "f" .:. method "imap" :@ "g" =:= method "imap" :@ lam "i" ("f" :@ "i" .:. "g" :@ "i")
   ]
@@ -1989,22 +2057,22 @@ lawsFoldableWithIndex :: Article
 lawsFoldableWithIndex = Article Documented
   "foldl' l ≡ ifoldl' l . const"
   ["The strict left fold in this version places l on the wrong side of const. The corrected equation supplies the index-ignoring step to ifoldl'."]
-  [ Spec (Cited (MethodDoc FoldableWithIndex "ifoldMap" :| [])) ''FoldableWithIndex_ForgetIndices $
+  [ Spec Stated ''FoldableWithIndex_ForgetIndices $
       Law "Forget indices" [] $
         method "foldMap" =:= method "ifoldMap" .:. fn QConst
-  , Spec (Cited (MethodDoc FoldableWithIndex "ifoldl" :| [])) ''FoldableWithIndex_Foldl $
+  , Spec Stated ''FoldableWithIndex_Foldl $
       Law "Forget indices in foldl" [] $
         method "foldl" =:= method "ifoldl" .:. fn QConst
-  , Spec (Cited (MethodDoc FoldableWithIndex "ifoldl'" :| [])) ''FoldableWithIndex_FoldlStrict $
+  , Spec Stated ''FoldableWithIndex_FoldlStrict $
       Law "Forget indices in foldl'" [] $
         method "foldl'" =:= method "ifoldl'" .:. fn QConst
-  , Spec (Cited (MethodDoc FoldableWithIndex "ifoldr" :| [])) ''FoldableWithIndex_Foldr $
+  , Spec Stated ''FoldableWithIndex_Foldr $
       Law "Forget indices in foldr" [] $
         method "foldr" =:= method "ifoldr" .:. fn QConst
-  , Spec (Cited (MethodDoc FoldableWithIndex "ifoldr'" :| [])) ''FoldableWithIndex_FoldrStrict $
+  , Spec Stated ''FoldableWithIndex_FoldrStrict $
       Law "Forget indices in foldr'" [] $
         method "foldr'" =:= method "ifoldr'" .:. fn QConst
-  , Spec (Cited (MethodDoc FoldableWithIndex "ifoldMap'" :| [])) ''FoldableWithIndex_FoldmapStrict $
+  , Spec Stated ''FoldableWithIndex_FoldmapStrict $
       Law "Forget indices in foldMap'" [] $
         method "foldMap'" =:= method "ifoldMap'" .:. fn QConst
   ]
@@ -2023,10 +2091,10 @@ lawsTraversableWithIndex = Article Documented
   [ Spec (Own Derived Coherence) ''TraversableWithIndex_ForgetIndices $
       Law "Forget indices" [ForAll ("f" :| [])] $
         method "itraverse" :@ (fn QConst :@ "f") =:= method "traverse" :@ "f"
-  , Spec (Cited (ClassDoc TraversableWithIndex :| [])) ''TraversableWithIndex_Identity $
+  , Spec Stated ''TraversableWithIndex_Identity $
       Law "Identity" [] $
         method "itraverse" :@ (fn QConst :@ fn QIdentity) =:= fn QIdentity
-  , Spec (Cited (ClassDoc TraversableWithIndex :| [])) ''TraversableWithIndex_Composition $
+  , Spec Stated ''TraversableWithIndex_Composition $
       Law "Composition" [ForAll ("f" :| ["g"])] $
         at "f" Functor "fmap" :@ (method "itraverse" :@ "f") .:. method "itraverse" :@ "g" =:=
           fn QGetCompose .:. method "itraverse" :@ lam "i" (fn QCompose .:. at "f" Functor "fmap" :@ ("f" :@ "i") .:. "g" :@ "i")
@@ -2036,7 +2104,7 @@ lawsTraversableWithIndex = Article Documented
   , Spec (Own Derived Coherence) ''TraversableWithIndex_Folding $
       Law "Folding" [ForAll ("f" :| [])] $
         fn QGetConst .:. method "itraverse" :@ lam "i" (fn QConstCon .:. "f" :@ "i") =:= method "ifoldMap" :@ "f"
-  , Spec (Cited (MethodDoc TraversableWithIndex "itraverse" :| [])) ''TraversableWithIndex_IndexedTraversalOptic $
+  , Spec Stated ''TraversableWithIndex_IndexedTraversalOptic $
       Law "Indexed traversal optic" [Define "itraversed" (lam "k" (method "traverse" :@ "k" .:. method "imap" :@ fn QPair)),
         Define "itraverseOf" (lam "optic" (lam "k" ("optic" :@ (fn QUncurry :@ "k"))))] $
         method "itraverse" =:= Ref (LocalName "itraverseOf") :@ Ref (LocalName "itraversed")
@@ -2079,7 +2147,7 @@ lawsRepeatWithIndex = Article Descriptive
   [ Spec (Own Derived Coherence) ''RepeatWithIndex_Constant $
       Law "Constant" [ForAll ("a" :| [])] $
         method "irepeat" :@ (fn QConst :@ "a") =:= method "repeat" :@ "a"
-  , Spec (Cited (MethodDoc RepeatWithIndex "irepeat" :| [])) ''RepeatWithIndex_WithRepresentable $
+  , Spec Stated ''RepeatWithIndex_WithRepresentable $
       Law "With Representable" [] $
         method "irepeat" =:= at "f" Representable "tabulate"
   ]
@@ -2097,19 +2165,19 @@ lawsFilterable = Article Documented
   []
   [ Spec (Own Derived Structural) ''Filterable_Identity $
       Law "Identity" [] $ method "mapMaybe" :@ fn QJust =:= fnId
-  , Spec (Cited (ClassDoc Filterable :| [])) ''Filterable_Composition $
+  , Spec Stated ''Filterable_Composition $
       Law "Composition" [ForAll ("f" :| ["g"])] $
         method "mapMaybe" :@ "f" .:. method "mapMaybe" :@ "g" =:= method "mapMaybe" :@ (fn QFish :@ "f" :@ "g")
-  , Spec (Cited (ClassDoc Filterable :| [])) ''Filterable_Conservation $
+  , Spec Stated ''Filterable_Conservation $
       Law "Conservation" [ForAll ("f" :| [])] $
         method "mapMaybe" :@ (fn QJust .:. "f") =:= method "fmap" :@ "f"
-  , Spec (Cited (MethodDoc Filterable "catMaybes" :| [])) ''Filterable_RemoveAbsentValues $
+  , Spec Stated ''Filterable_RemoveAbsentValues $
       Law "Remove absent values" [] $
         method "catMaybes" =:= method "mapMaybe" :@ fnId
-  , Spec (Cited (MethodDoc Filterable "filter" :| [])) ''Filterable_Filtering $
+  , Spec Stated ''Filterable_Filtering $
       Law "Filtering" [ForAll ("f" :| ["g"])] $
         method "filter" :@ "f" .:. method "filter" :@ "g" =:= method "filter" :@ (at (Fixed ''(->) :$ "a") Applicative "liftA2" :@ fn QAnd :@ "g" :@ "f")
-  , Spec (Cited (MethodDoc Filterable "drain" :| [])) ''Filterable_Drain $
+  , Spec Stated ''Filterable_Drain $
       Law "Drain" [] $
         method "drain" =:= method "mapMaybe" :@ (fn QConst :@ fn QNothing)
   ]
@@ -2130,27 +2198,27 @@ lawsWitherable :: Article
 lawsWitherable = Article Documented
   "composition Compose . fmap (wither f) . wither g ≡ wither (Compose . fmap (wither f) . g)"
   ["The Identity law is a specialisation of the pure equation. Composition uses the Witherable instance of Maybe inside the first effect."]
-  [ Spec (Cited (ClassDoc Witherable :| [])) ''Witherable_Traversal $
+  [ Spec Stated ''Witherable_Traversal $
       Law "Traversal" [ForAll ("f" :| [])] $
         method "wither" :@ "f" =:= at "f" Functor "fmap" :@ method "catMaybes" .:. method "traverse" :@ "f"
   , Spec (Own Derived Structural) ''Witherable_Identity $
       Law "Identity" [] $
         method "wither" :@ (at "f" Applicative "pure" .:. fn QJust) =:=
           at "f" Applicative "pure"
-  , Spec (Cited (ClassDoc Witherable :| [])) ''Witherable_Conservation $
+  , Spec Stated ''Witherable_Conservation $
       Law "Conservation" [ForAll ("f" :| [])] $
         method "wither" :@ (at "f" Functor "fmap" :@ fn QJust .:. "f") =:= method "traverse" :@ "f"
-  , Spec (Cited (MethodDoc Witherable "wither" :| [])) ''Witherable_PureFiltering $
+  , Spec Stated ''Witherable_PureFiltering $
       Law "Pure filtering" [ForAll ("f" :| [])] $
         method "wither" :@ (at "f" Applicative "pure" .:. "f") =:= at "f" Applicative "pure" .:. method "mapMaybe" :@ "f"
-  , Spec (Cited (ClassDoc Witherable :| [])) ''Witherable_Naturality $
+  , Spec Stated ''Witherable_Naturality $
       Law "Naturality" [ForAll ("t" :| ["f"]), Transformation ApplicativeTransformation "t"] $
         "t" .:. method "wither" :@ "f" =:= method "wither" :@ ("t" .:. "f")
-  , Spec (Cited (ClassDoc Witherable :| [])) ''Witherable_Composition $
+  , Spec Stated ''Witherable_Composition $
       Law "Composition" [ForAll ("f" :| ["g"])] $
         fn QCompose .:. at "f" Functor "fmap" :@ (method "wither" :@ "f") .:. method "wither" :@ "g" =:=
           method "wither" :@ (fn QCompose .:. at "f" Functor "fmap" :@ (at (Fixed ''Maybe) Witherable "wither" :@ "f") .:. "g")
-  , Spec (Cited (ClassDoc Witherable :| [])) ''Witherable_IdentityViaIdentity $
+  , Spec Stated ''Witherable_IdentityViaIdentity $
       Law "Identity via Identity" [] $
         method "wither" :@ (fn QIdentity .:. fn QJust) =:= fn QIdentity
   , Spec (Own Derived Coherence) ''Witherable_Monadic $
@@ -2162,7 +2230,7 @@ lawsWitherable = Article Documented
   , Spec (Own Derived Coherence) ''Witherable_Result $
       Law "Map the filtered result" [ForAll ("h" :| ["f"])] $
         method "witherMap" :@ "h" :@ "f" =:= at "f" Functor "fmap" :@ "h" .:. method "wither" :@ "f"
-  , Spec (Cited (ClassDoc Witherable :| [])) ''Witherable_PureFilterViaIdentity $
+  , Spec Stated ''Witherable_PureFilterViaIdentity $
       Law "Pure filter via Identity" [ForAll ("f" :| [])] $
         method "wither" :@ (fn QIdentity .:. "f") =:= fn QIdentity .:. method "mapMaybe" :@ "f"
   ]
@@ -2177,7 +2245,7 @@ lawsFilterableWithIndex = Article Documented
   [ Spec (Own Derived Coherence) ''FilterableWithIndex_ForgetIndices $
       Law "Forget indices" [ForAll ("f" :| [])] $
         method "imapMaybe" :@ (fn QConst :@ "f") =:= method "mapMaybe" :@ "f"
-  , Spec (Cited (MethodDoc FilterableWithIndex "ifilter" :| [])) ''FilterableWithIndex_Filtering $
+  , Spec Stated ''FilterableWithIndex_Filtering $
       Law "Filtering" [ForAll ("f" :| ["g"])] $
         method "filter" :@ "f" .:. method "ifilter" :@ "g" =:=
           method "ifilter" :@ Lambda ("i" :| ["x"]) (fn QAnd :@ ("f" :@ "x") :@ ("g" :@ "i" :@ "x"))
@@ -2196,7 +2264,7 @@ lawsWitherableWithIndex = Article Documented
   [ Spec (Own Derived Coherence) ''WitherableWithIndex_Traversal $
       Law "Traversal" [ForAll ("f" :| [])] $
         method "iwither" :@ "f" =:= at "f" Functor "fmap" :@ method "catMaybes" .:. method "itraverse" :@ "f"
-  , Spec (Cited (MethodDoc WitherableWithIndex "iwither" :| [])) ''WitherableWithIndex_PureFiltering $
+  , Spec Stated ''WitherableWithIndex_PureFiltering $
       Law "Pure filtering" [ForAll ("f" :| [])] $
         method "iwither" :@ lam "i" (at "f" Applicative "pure" .:. "f" :@ "i") =:=
           at "f" Applicative "pure" .:. method "imapMaybe" :@ "f"
@@ -2227,25 +2295,25 @@ lawsDistributive = Article Documented
   [ Spec (Own Derived Structural) ''Distributive_Identity $
       Law "Identity" [] $
         method "distribute" .:. fn QIdentity =:= method "fmap" :@ fn QIdentity
-  , Spec (Cited (MethodDoc Distributive "collect" :| [])) ''Distributive_Collection $
+  , Spec Stated ''Distributive_Collection $
       Law "Collection" [ForAll ("f" :| [])] $
         method "collect" :@ "f" =:= method "distribute" .:. at "f" Functor "fmap" :@ "f"
-  , Spec (Cited (MethodDoc Distributive "distribute" :| [])) ''Distributive_Distribution $
+  , Spec Stated ''Distributive_Distribution $
       Law "Distribution" [] $
         method "distribute" =:= method "collect" :@ fnId
-  , Spec (Cited (MethodDoc Distributive "distribute" :| [])) ''Distributive_Involution $
+  , Spec Stated ''Distributive_Involution $
       Law "Involution" [] $
         at "f" Distributive "distribute" .:. method "distribute" =:= fnId
-  , Spec (Cited (MethodDoc Distributive "collect" :| [])) ''Distributive_Composition $
+  , Spec Stated ''Distributive_Composition $
       Law "Composition" [ForAll ("f" :| [])] $
         method "fmap" :@ at "h" Distributive "distribute" .:. method "collect" :@ "f" =:= fn QGetCompose .:. at (Fixed ''Compose :$ "g" :$ "h") Distributive "collect" :@ (fn QCompose .:. "f")
-  , Spec (Cited (MethodDoc Distributive "collect" :| [])) ''Distributive_CollectionThroughIdentity $
+  , Spec Stated ''Distributive_CollectionThroughIdentity $
       Law "Collection through Identity" [ForAll ("f" :| [])] $
         method "fmap" :@ "f" =:= fn QRunIdentity .:. at (Fixed ''Identity) Distributive "collect" :@ (fn QIdentity .:. "f")
-  , Spec (Cited (MethodDoc Distributive "distributeM" :| [])) ''Distributive_MonadicDistribution $
+  , Spec Stated ''Distributive_MonadicDistribution $
       Law "Monadic distribution" [] $
         method "distributeM" =:= method "fmap" :@ fn QUnwrapMonad .:. method "distribute" .:. fn QWrapMonad
-  , Spec (Cited (MethodDoc Distributive "collectM" :| [])) ''Distributive_MonadicCollection $
+  , Spec Stated ''Distributive_MonadicCollection $
       Law "Monadic collection" [ForAll ("f" :| [])] $
         method "collectM" :@ "f" =:= method "distributeM" .:. fn QLiftM :@ "f"
   ]
@@ -2259,14 +2327,14 @@ lawsRepresentable :: Article
 lawsRepresentable = Article Documented
   "tabulate . index ≡ id index . tabulate ≡ id"
   ["The return equation requires a compatible Monad, which Representable alone does not supply."]
-  [ Spec (Cited (ClassDoc Representable :| [])) ''Representable_Tabulation $
+  [ Spec Stated ''Representable_Tabulation $
       Law "Tabulation" [] $ method "tabulate" .:. method "index" =:= fnId
-  , Spec (Cited (ClassDoc Representable :| [])) ''Representable_Indexing $
+  , Spec Stated ''Representable_Indexing $
       Law "Indexing" [] $ method "index" .:. method "tabulate" =:= fnId
-  , Spec (Cited (MethodDoc Representable "tabulate" :| [])) ''Representable_Mapping $
+  , Spec Stated ''Representable_Mapping $
       Law "Mapping" [ForAll ("f" :| [])] $
         method "fmap" :@ "f" .:. method "tabulate" =:= method "tabulate" .:. at (Fixed ''(->) :$ (Fixed ''T.Rep :$ "f")) Functor "fmap" :@ "f"
-  , Spec (Cited (ClassDoc Representable :| [])) ''Representable_Injection $
+  , Spec Stated ''Representable_Injection $
       Law "Injection" [] $
         method "tabulate" .:. at (Fixed ''(->) :$ (Fixed ''T.Rep :$ "f")) Monad "return" =:= at "f" Monad "return"
   ]
@@ -2290,28 +2358,28 @@ lawsAdjunction = Article Documented
       Law "Left triangle" [] $ method "counit" .:. at "f" Functor "fmap" :@ method "unit" =:= fnId
   , Spec (Own Derived Structural) ''Adjunction_RightTriangle $
       Law "Right triangle" [] $ at "u" Functor "fmap" :@ method "counit" .:. method "unit" =:= fnId
-  , Spec (Cited (ClassDoc Adjunction :| [])) ''Adjunction_Unit $
+  , Spec Stated ''Adjunction_Unit $
       Law "Unit" [] $
         method "unit" =:= method "leftAdjunct" :@ fnId
-  , Spec (Cited (ClassDoc Adjunction :| [])) ''Adjunction_Counit $
+  , Spec Stated ''Adjunction_Counit $
       Law "Counit" [] $
         method "counit" =:= method "rightAdjunct" :@ fnId
-  , Spec (Cited (ClassDoc Adjunction :| [])) ''Adjunction_LeftAdjunct $
+  , Spec Stated ''Adjunction_LeftAdjunct $
       Law "Left adjunct" [ForAll ("f" :| [])] $
         method "leftAdjunct" :@ "f" =:= at "u" Functor "fmap" :@ "f" .:. method "unit"
-  , Spec (Cited (ClassDoc Adjunction :| [])) ''Adjunction_RightAdjunct $
+  , Spec Stated ''Adjunction_RightAdjunct $
       Law "Right adjunct" [ForAll ("f" :| [])] $
         method "rightAdjunct" :@ "f" =:= method "counit" .:. at "f" Functor "fmap" :@ "f"
-  , Spec (Cited (ClassDoc Adjunction :| [])) ''Adjunction_RoundTrip $
+  , Spec Stated ''Adjunction_RoundTrip $
       Law "Round trip" [] $
         method "rightAdjunct" .:. method "leftAdjunct" =:= fnId
-  , Spec (Cited (ClassDoc Adjunction :| [])) ''Adjunction_ReverseRoundTrip $
+  , Spec Stated ''Adjunction_ReverseRoundTrip $
       Law "Reverse round trip" [] $
         method "leftAdjunct" .:. method "rightAdjunct" =:= fnId
-  , Spec (Cited (ClassDoc Adjunction :| [])) ''Adjunction_RightAdjunctOfUnit $
+  , Spec Stated ''Adjunction_RightAdjunctOfUnit $
       Law "Right adjunct of unit" [] $
         method "rightAdjunct" :@ method "unit" =:= fnId
-  , Spec (Cited (ClassDoc Adjunction :| [])) ''Adjunction_LeftAdjunctOfCounit $
+  , Spec Stated ''Adjunction_LeftAdjunctOfCounit $
       Law "Left adjunct of counit" [] $
         method "leftAdjunct" :@ method "counit" =:= fnId
   ]
@@ -2325,14 +2393,14 @@ lawsContraRepresentable :: Article
 lawsContraRepresentable = Article Documented
   "contramapWithRep f p ≡ tabulate $ either (index p) id . f"
   []
-  [ Spec (Cited (ClassDoc ContraRepresentable :| [])) ''ContraRepresentable_Tabulation $
+  [ Spec Stated ''ContraRepresentable_Tabulation $
       Law "Tabulation" [] $ method "tabulate" .:. method "index" =:= fnId
-  , Spec (Cited (ClassDoc ContraRepresentable :| [])) ''ContraRepresentable_Indexing $
+  , Spec Stated ''ContraRepresentable_Indexing $
       Law "Indexing" [] $ method "index" .:. method "tabulate" =:= fnId
-  , Spec (Cited (MethodDoc ContraRepresentable "tabulate" :| [])) ''ContraRepresentable_Mapping $
+  , Spec Stated ''ContraRepresentable_Mapping $
       Law "Mapping" [ForAll ("f" :| ["g"])] $
         method "contramap" :@ "f" :@ (method "tabulate" :@ "g") =:= method "tabulate" :@ ("g" .:. "f")
-  , Spec (Cited (MethodDoc ContraRepresentable "contramapWithRep" :| [])) ''ContraRepresentable_MappingWithRep $
+  , Spec Stated ''ContraRepresentable_MappingWithRep $
       Law "Mapping with a representation" [ForAll ("f" :| ["p"])] $
         method "contramapWithRep" :@ "f" :@ "p" =:= fn QDollar :@ method "tabulate" :@ (fn QEither :@ (method "index" :@ "p") :@ fnId .:. "f")
   ]
@@ -2348,9 +2416,9 @@ lawsContraAdjunction :: Article
 lawsContraAdjunction = Article Documented
   "rightAdjunct unit = id leftAdjunct counit = id"
   ["The hom-set correspondence reverses the first argument."]
-  [ Spec (Cited (ClassDoc ContraAdjunction :| [])) ''ContraAdjunction_RoundTrip $
+  [ Spec Stated ''ContraAdjunction_RoundTrip $
       Law "Round trip" [] $ method "rightAdjunct" .:. method "leftAdjunct" =:= fnId
-  , Spec (Cited (ClassDoc ContraAdjunction :| [])) ''ContraAdjunction_ReverseRoundTrip $
+  , Spec Stated ''ContraAdjunction_ReverseRoundTrip $
       Law "Reverse round trip" [] $ method "leftAdjunct" .:. method "rightAdjunct" =:= fnId
   , Spec (Own Derived Coherence) ''ContraAdjunction_Unit $
       Law "Unit" [] $
@@ -2358,10 +2426,10 @@ lawsContraAdjunction = Article Documented
   , Spec (Own Derived Coherence) ''ContraAdjunction_Counit $
       Law "Counit" [] $
         method "counit" =:= method "rightAdjunct" :@ fnId
-  , Spec (Cited (ClassDoc ContraAdjunction :| [])) ''ContraAdjunction_FirstTriangle $
+  , Spec Stated ''ContraAdjunction_FirstTriangle $
       Law "First triangle" [] $
         method "rightAdjunct" :@ method "unit" =:= fnId
-  , Spec (Cited (ClassDoc ContraAdjunction :| [])) ''ContraAdjunction_SecondTriangle $
+  , Spec Stated ''ContraAdjunction_SecondTriangle $
       Law "Second triangle" [] $
         method "leftAdjunct" :@ method "counit" =:= fnId
   ]
@@ -2377,24 +2445,24 @@ lawsComonadApply :: Article
 lawsComonadApply = Article Documented
   "duplicate (p <@> q) = (<@>) <$> duplicate p <@> duplicate q"
   ["Agreement with (<*>) requires an Applicative instance."]
-  [ Spec (Cited (ClassDoc ComonadApply :| [])) ''ComonadApply_Extraction $
+  [ Spec Stated ''ComonadApply_Extraction $
       Law "Extraction" [ForAll ("p" :| ["q"])] $
         method "extract" :@ (method "<@>" :@ "p" :@ "q") =:=
           method "extract" :@ "p" :@ (method "extract" :@ "q")
-  , Spec (Cited (ClassDoc ComonadApply :| [])) ''ComonadApply_KeepLeft $
+  , Spec Stated ''ComonadApply_KeepLeft $
       Law "Keep left" [ForAll ("a" :| ["b"])] $
         method "<@" :@ "a" :@ "b" =:= method "<@>" :@ (fn QConst `mappedOver` "a") :@ "b"
-  , Spec (Cited (ClassDoc ComonadApply :| [])) ''ComonadApply_KeepRight $
+  , Spec Stated ''ComonadApply_KeepRight $
       Law "Keep right" [ForAll ("a" :| ["b"])] $
         method "@>" :@ "a" :@ "b" =:= method "<@>" :@ (fn QConst :@ fnId `mappedOver` "a") :@ "b"
-  , Spec (Cited (ClassDoc ComonadApply :| [])) ''ComonadApply_Composition $
+  , Spec Stated ''ComonadApply_Composition $
       Law "Composition" [ForAll ("u" :| ["v", "w"])] $
         method "<@>" :@ (method "<@>" :@ (fn QDot `mappedOver` "u") :@ "v") :@ "w" =:= method "<@>" :@ "u" :@ (method "<@>" :@ "v" :@ "w")
-  , Spec (Cited (ClassDoc ComonadApply :| [])) ''ComonadApply_Duplication $
+  , Spec Stated ''ComonadApply_Duplication $
       Law "Duplication" [ForAll ("p" :| ["q"])] $
         method "duplicate" :@ (method "<@>" :@ "p" :@ "q") =:=
           method "<@>" :@ (method "<@>" `mappedOver` (method "duplicate" :@ "p")) :@ (method "duplicate" :@ "q")
-  , Spec (Cited (ClassDoc ComonadApply :| [])) ''ComonadApply_AgreementWithApplicative $
+  , Spec Stated ''ComonadApply_AgreementWithApplicative $
       Law "Agreement with Applicative" [] $
         at "w" Applicative "<*>" =:= method "<@>"
   ]
@@ -2464,12 +2532,6 @@ lawsComonadTraced = Article Unspecified
         method "trace" :@ at "m" Monoid "mempty" :@ "w" =:= method "extract" :@ "w"
   ]
 
-applicativePaper :: Location
-applicativePaper = Publication paper (Section "7")
-  where
-    paper = Citation "Applicative programming with effects"
-      ["Conor McBride", "Ross Paterson"] (Just 2008) "https://www.staff.city.ac.uk/~ross/papers/Applicative.pdf"
-
 formOwner :: PresentationId -> ClassId
 formOwner Semigroupal = Apply
 formOwner Monoidal = Applicative
@@ -2508,20 +2570,20 @@ type Monoidal_RightUnit f = forall a. f a -> f a
 
 lawsMonoidal :: [Spec]
 lawsMonoidal =
-  [ Spec (Cited (applicativePaper :| [])) ''Monoidal_Naturality $
+  [ Spec Stated ''Monoidal_Naturality $
       Law "Naturality" [ForAll ("f" :| ["g", "u", "v"])] $
           method "fmap" :@ (fn QBoth :@ "f" :@ "g") :@ (Ref (Presented "pair") :@ "u" :@ "v") =:=
             Ref (Presented "pair") :@ (method "fmap" :@ "f" :@ "u") :@ (method "fmap" :@ "g" :@ "v")
-  , Spec (Cited (applicativePaper :| [])) ''Monoidal_Associativity $
+  , Spec Stated ''Monoidal_Associativity $
       Law "Associativity" [ForAll ("u" :| ["v", "w"]),
         Define "assoc" (lam (pairPattern "a" (pairPattern "b" "c"))
           (fn QPair :@ (fn QPair :@ "a" :@ "b") :@ "c"))] $
           method "fmap" :@ Ref (LocalName "assoc") :@ (Ref (Presented "pair") :@ "u" :@ (Ref (Presented "pair") :@ "v" :@ "w")) =:=
             Ref (Presented "pair") :@ (Ref (Presented "pair") :@ "u" :@ "v") :@ "w"
-  , Spec (Cited (applicativePaper :| [])) ''Monoidal_LeftUnit $
+  , Spec Stated ''Monoidal_LeftUnit $
       Law "Left unit" [ForAll ("v" :| [])] $
         method "fmap" :@ fn QSnd :@ (Ref (Presented "pair") :@ Ref (Presented "unit") :@ "v") =:= "v"
-  , Spec (Cited (applicativePaper :| [])) ''Monoidal_RightUnit $
+  , Spec Stated ''Monoidal_RightUnit $
       Law "Right unit" [ForAll ("u" :| [])] $
         method "fmap" :@ fn QFst :@ (Ref (Presented "pair") :@ "u" :@ Ref (Presented "unit")) =:= "u"
   ]
@@ -2611,8 +2673,8 @@ type ApplicativeTransformation_PreservesPure f g = forall a. (forall x. f x -> g
 transformationSpecs :: LawSetId -> (ClassId, NonEmpty Spec)
 transformationSpecs ApplicativeTransformation =
   (Applicative, Spec (Own Derived Structural) ''ApplicativeTransformation_Naturality (naturality)
-    :| [Spec (Cited (ModuleSection "Data.Traversable" "laws" :| [ClassDoc Bitraversable])) ''ApplicativeTransformation_Application (application Applicative "<*>"),
-        Spec (Cited (ModuleSection "Data.Traversable" "laws" :| [ClassDoc Bitraversable])) ''ApplicativeTransformation_PreservesPure (preservesPure)])
+    :| [Spec Stated ''ApplicativeTransformation_Application (application Applicative "<*>"),
+        Spec Stated ''ApplicativeTransformation_PreservesPure (preservesPure)])
 transformationSpecs ApplyTransformation =
   (Apply, Spec (Own Derived Structural) ''ApplyTransformation_Naturality (naturality)
     :| [Spec (Own Derived Structural) ''ApplyTransformation_Application (application Apply "<.>")])

@@ -6,6 +6,8 @@ from contextlib import ExitStack, contextmanager
 import errno
 import functools
 import json
+import os
+import sys
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from queue import Empty, Queue
@@ -84,17 +86,33 @@ def run_all(items, check, label=str):
         raise ExceptionGroup("Browser checks failed", failures)
 
 
-def run_batches(items, workers, check):
+def worker(label, items, check, description=None):
+    """Report the entire lifetime of one batch, including driver teardown."""
+    key = f"{label} pid={os.getpid()}"
+    print(f"Worker started {key} {description or items}", flush=True)
+    try:
+        check(items)
+    except BaseException as exc:
+        exc.add_note(key)
+        print(f"Worker failed {key} {type(exc).__name__}", file=sys.stderr, flush=True)
+        raise
+    print(f"Worker finished {key}", flush=True)
+
+
+def run_batches(items, workers, check, engine="browser"):
     """Partition once and propagate every worker failure to CI."""
     if workers < 1:
         raise ValueError("--workers must be positive")
     count = min(len(items), workers)
     if count == 1:
-        return check(items)
+        return worker(f"{engine}/1", items, check)
     with ProcessPoolExecutor(max_workers=count) as pool:
-        batches = [items[i::count] for i in range(count)]
-        futures = {pool.submit(check, batch): batch for batch in batches}
-        run_all(futures, lambda future: future.result(), lambda future: str(futures[future]))
+        futures = {}
+        for i in range(count):
+            batch = items[i::count]
+            label = f"{engine}/{i+1}"
+            futures[pool.submit(worker, label, batch, check)] = f"{label} {batch}"
+        run_all(futures, lambda future: future.result(), futures.get)
 
 
 def open_windows(browser, urls):
@@ -160,7 +178,9 @@ def run_chrome(chrome, sizes, workers):
                         raise AssertionError(report)
                     print("Browser checks passed for", ", ".join(batch))
 
-                run_all(jobs.values(), check, lambda job: str(job[1]))
+                batches = dict(enumerate(jobs.values(), 1))
+                run_all(batches, lambda i: worker(f"chrome/{i}", batches[i], check, batches[i][1]),
+                        lambda i: f"chrome/{i} {batches[i][1]}")
             finally:
                 watchdog.cancel()
                 browser.terminate()
@@ -182,6 +202,7 @@ def main():
     chrome = options.browser or ["google-chrome"]
     sizes = options.viewport or ["1440x900", "1024x768", "660x850", "390x844", "320x568", "568x320"]
     run_chrome(chrome, sizes, options.workers)
+    print("Harness finished chrome", flush=True)
 
 
 if __name__ == "__main__":

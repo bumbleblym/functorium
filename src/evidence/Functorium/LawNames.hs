@@ -26,7 +26,7 @@ import Data.Semigroup (Min (..), Max (..))
 import qualified Data.Set as Set
 import Data.Text (Text)
 import qualified Data.Text as Text
-import Data.These (These (..), these, undistrThesePair, distrPairThese, undistrPairThese)
+import Data.These (These (..), these, undistrThesePair, distrThesePair, distrPairThese, undistrPairThese)
 import Data.Traversable (fmapDefault, foldMapDefault)
 import Data.Tuple (swap)
 import Data.Void (absurd)
@@ -49,7 +49,7 @@ data Quotation
   | QIdentity | QCompose | QLeft | QRight | QJust | QEndo
   | QDual | QThese | QThat | QThis | QUnit | QPair
   | QCons | QNil | QMinus | QJoin | QGetConst | QConstCon | QSwapThese | QAssocThese | QAnd | QGetCompose | QBisequence | QNothing | QRunIdentity
-  | QUndistrThesePair | QDistrPairThese | QUndistrPairThese
+  | QDistrThesePair | QUndistrThesePair | QDistrPairThese | QUndistrPairThese
   deriving (Eq, Ord, Enum, Bounded, Show)
 
 type Entry = (TH.Name,Text,Text,Maybe Int,Maybe Operator)
@@ -86,7 +86,7 @@ vocabulary = $(do
         , ('QFalse,'False), ('QTrue,'True), ('QPlus,'(+)), ('QTimes,'(*)), ('QEq,'(==))
         , ('QOr,'(||)), ('QMinOf,'min), ('QMaxOf,'max), ('QGreater,'(>))
         , ('QNothing,'Nothing), ('QRunIdentity,'runIdentity)
-        , ('QUndistrThesePair,'undistrThesePair), ('QDistrPairThese,'distrPairThese)
+        , ('QDistrThesePair,'distrThesePair), ('QUndistrThesePair,'undistrThesePair), ('QDistrPairThese,'distrPairThese)
         , ('QUndistrPairThese,'undistrPairThese)
         , ('QBisequence,'bisequenceA), ('QGetCompose,'getCompose)
         , ('QJoin,'join), ('QGetConst,'getConst), ('QConstCon,'Const), ('QAnd,'(&&))

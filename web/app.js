@@ -2,9 +2,9 @@ import { icon } from './icons.js'
 import { classLabel, codeBlock, esc, fmt, lawMarkup } from './markup.js'
 import { bindSheetGestures } from './sheet.js'
 import { setupOperations } from './operations.js'
-import { provisionGraph, tableView } from './atlas.js'
+import { operationDetails, provisionGraph, tableView } from './atlas.js'
 import { byId, pairFor, vertices } from './space.js'
-import { operations, providersOf, slices, entries, pairings, structuralLinks, contrasts, sourceRoots, papers, lawAddress, citationTitle } from './data.js'
+import { operations, providersOf, slices, entries, pairings, structuralLinks, contrasts, sourceRoots, papers, lawCredits, lawAddress, citationTitle } from './data.js'
 import { branches, branchFrame, nearbyFrame } from './branches.js'
 import { compactLayout, layoutFor, pathFor, nodeW, nodeH } from './graph.js'
 import { pages, pageById, libraries, slotOf, locate, project, readRoute, writeRoute } from './model.js'
@@ -12,13 +12,13 @@ const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 for (const el of $$('[data-icon]')) el.insertAdjacentHTML('afterbegin', icon(el.dataset.icon))
 const ids=Object.keys(entries), small=matchMedia('(max-width: 780px)');
 const panel=$('#details'),modal=$('#modal'),canvas=$('#canvas'),plane=$('#plane');
-let state, drawer=false, toastTimer
+let state, lastOperation, drawer=false, toastTimer
 function update(change,replace=false) {
   const old=state
   if (change.point && !('operation' in change)) {
     // Moving the cursor within a class keeps its provision highlights.
     // Explicit operation selection (a table row or search) changes focus.
-    change = {...change, operation:state.focused || change.edge ? null : change.point.operation}
+    change = {...change, operation:null}
   }
   state={...state,...change}
   history[replace?'replaceState':'pushState'](null,'',writeRoute(state))
@@ -37,7 +37,9 @@ function clearFocus() {
 }
 function inspectOperation(operation) {
   const providers = providersOf(operation)
-  const selected = providers.includes(state.selected) ? state.selected : providers[0] ?? state.selected
+  // A camera anchor is not a class selection. Stay on the current page
+  // whenever a provider is already here.
+  const selected = providers.find(id => state.page.slots.includes(id)) ?? providers[0] ?? state.page.start
   drawer = small.matches
   update({mode:'graph',operation,selected,page:locate(selected,state.page),focused:false})
   if (drawer) peek.focus({preventScroll:true})
@@ -114,7 +116,7 @@ const sections = [
   { key: 'rel', title: 'Relationships', icon: 'graph', render: relations },
   { key: 'laws', title: 'Laws', icon: 'laws', render: lawList },
   { key: 'instances', title: 'Instances', presentation: 'Concrete types',
-    mixed: 'Instances and concrete types', icon: 'cube', render: d => instanceList(d.instances) },
+    mixed: 'Instances and concrete types', icon: 'cube', render: d => instanceList(d) },
   { key: 'example', title: 'Example', icon: 'terminal', render: d => codeBlock(d.example, 'example', d.imp) },
 ]
 function readingList(id, readings) {
@@ -133,6 +135,8 @@ document.addEventListener('toggle', ({ target }) => {
 
 function readingBody(readings) {
   function address({ kind, contents }) {
+    if (kind === 'moduleHeader') return contents + ' · Module header'
+    if (kind === 'moduleSection' && contents[1] === 'also') return contents[0] + ' · See also'
     if (kind === 'documentTarget') return citationTitle(contents)
     if (['classTarget','moduleTarget','classDoc'].includes(kind)) return contents
     return contents.join(kind === 'methodDoc' ? '.' : ' · ')
@@ -156,19 +160,21 @@ function readingBody(readings) {
     const why = Array.isArray(correction.contents) ? correction.contents[0] : correction.contents
     return `<p>${label[correction.kind] ?? 'Correction'} · ${esc(why ?? correction)}</p>`
   }
-  function item({ passage, disposition, correction }) {
+  function item({ disposition, correction }) {
     const [target,why] = disposition.kind === 'refers' ? disposition.contents : []
     const reference = target?.kind === 'documentTarget'
       ? `<cite><a href="${esc(target.contents.url)}" target="_blank" rel="noopener noreferrer">${esc(address(target))}${icon('external')}</a></cite> · ${esc(why)}`
       : esc(detail(disposition))
-    return `<blockquote>${esc(passage)}</blockquote><p>${reference}</p>` + note(correction)
+    return `<p>${reference}</p>` + note(correction)
   }
   return readings.map(({source,entries}) => '<details><summary>' + esc(label(source)) + '</summary>' +
-    (entries.length ? entries.map(item).join('') : '<p>No law stated here.</p>') +
+    (entries.length ? entries.map((entry,i) =>
+      (entry.passage === entries[i-1]?.passage ? '' : '<blockquote>' + esc(entry.passage) + '</blockquote>') +
+      item(entry)).join('') : '<p>No law stated here.</p>') +
     '</details>').join('')
 }
 
-function lawList({ id, laws, lawSource: source, credits, readings, pkg, version, section, url }) {
+function lawList({ id, laws, cases, lawSource: source, credits, readings, pkg, version, section, url }) {
   const coverage = {
     Documented: 'Explicit laws',
     Descriptive: 'Laws from the description',
@@ -189,15 +195,40 @@ function lawList({ id, laws, lawSource: source, credits, readings, pkg, version,
   function badge(info) {
     if (!info) return ''
     if (typeof info === 'string') return `<small>${esc(info)}</small>`
-    if (info.readings) return '<small>Documented</small>'
+    if (info.readings || (info.verdict && !info.source)) return '<small>Documented</small>'
     return `<small>${esc(info.source)} · ${esc(info.kind)}</small>`
   }
+  function verdict({name}, set) {
+    const scope = (set ? lawCredits?.[set] : credits)?.[name]?.verdict
+    if (!scope) return ''
+    const rows = set ? [] : cases.filter(row => lawAddress(row.law)[1] === name)
+    const labels = { Required:'Required under the stated assumptions', Convention:'Instance-dependent convention',
+      Refuted:'Refuted equality', Conjecture:'Proposed law' }
+    const example = ({instance,input,left,right,outcome}) => {
+      const result = outcome === 'Agrees' ? 'Example agrees' : scope === 'Required' ? 'Law violation' : 'Counterexample'
+      return `<li><b>${result}</b> · <code>${esc(instance)}</code><br><code>${esc(input)}</code>` +
+        `<br><code>${esc(left)} ${outcome === 'Agrees' ? '=' : '≠'} ${esc(right)}</code></li>`
+    }
+    const failures = rows.filter(r => r.outcome === 'Differs')
+    const matches = rows.filter(r => r.outcome === 'Agrees')
+    return `<div class="verdict" data-verdict="${scope}">${labels[scope]}` +
+      (failures.length ? '<ul>' + failures.map(example).join('') + '</ul>' : '') +
+      (matches.length ? '<details><summary>Matching examples · ' + matches.length +
+        '</summary><ul>' + matches.map(example).join('') + '</ul></details>' : '') + '</div>'
+  }
   return (source ? citation(source) : '') + readingList(id, readings) + laws.map(([law, sets]) =>
-    `<div class="law"><h4>${esc(law.name)}${badge(credits?.[law.name])}</h4><pre>${lawMarkup(law)}</pre>` +
+    `<div class="law"><h4>${esc(law.name)}${badge(credits?.[law.name])}</h4><pre>${lawMarkup(law)}</pre>` + verdict(law) +
     sets.map(([id,conditions]) => `<details><summary>${esc(id)}</summary>` +
-      conditions.map(l => `<pre>${lawMarkup(l)}</pre>`).join('') + '</details>').join('') + '</div>').join('')
+      conditions.map(l => `<pre>${lawMarkup(l)}</pre>` + verdict(l,id)).join('') + '</details>').join('') + '</div>').join('')
 }
-function instanceList(rows) {
+function instanceList({instances,cases,credits}) {
+ const rows = instances.map(([name,description]) => {
+   const broken = cases.filter(row => row.outcome === 'Differs' && row.instance === name.split(' => ').at(-1))
+   return [name, [description,...broken.map(row => {
+     const law = lawAddress(row.law)[1]
+     return (credits[law].verdict === 'Required' ? 'Law violation · ' : 'Counterexample · ') + law
+   })].filter(Boolean).join(' ')]
+ })
  const annotated = rows.filter(([, description]) => description)
  const remaining = rows.filter(([, description]) => !description)
  const examples = annotated.map(([name, description]) =>
@@ -211,7 +242,21 @@ function sectionTitle(section, first, second = first) {
   if (first.kind !== second.kind) return section.mixed
   return first.kind === 'presentation' ? section.presentation : section.title
 }
+function graphTitle() {
+  return state.operation ? operations.get(state.operation).name : state.focused ? state.selected : 'Class hierarchy'
+}
 function showDetails() {
+  if (!state.focused) {
+    const heading = esc(graphTitle())
+    const details = state.operation ? operationDetails(state.operation,true) :
+      `<div class="hero"><p class="lead">Select a class to trace its prerequisites and explore its operations.</p>
+       <p>Arrows lead from a superclass to a class that requires it.</p></div>
+       <h2>Atlas operation</h2>
+       <button class="tag" data-inspect="${esc(lastOperation)}">View providers of ${esc(operations.get(lastOperation).name)}</button>`
+    panel.innerHTML = `<header class="classHead"><div class="nameRow"><h1>${heading}</h1></div></header>
+      <div class="detailBody" tabindex="0" role="region" aria-label="${heading}">${details}</div>`
+    return
+  }
   const d = entries[state.selected]
   // Preserve the reader's open sections across classes and presentations.
   const previous = new Map([...panel.querySelectorAll('details[data-section]')]
@@ -234,7 +279,7 @@ function showDetails() {
   </header>
   <div class="detailBody" tabindex="0" role="region" aria-label="Details for ${esc(d.id)}">
     <div class="hero"><p class="lead">${esc(d.description)}</p>${presentationSwitch(d.id)}</div>
-    ${d.kind === 'class' ? provisionGraph(d.id,state.operation) : ''}
+    ${d.kind === 'class' ? provisionGraph(d.id) : ''}
     ${rows.join('')}
   </div>`
   $('#pairNow').onclick = () => compare(d.id, nearest(d.id))
@@ -247,7 +292,7 @@ function setDrawer(){
  panel.inert=small.matches&&!open
  $('#workspace').inert=open
  peek.setAttribute('aria-expanded',open)
- peek.setAttribute('aria-label',state.selected+(open?', collapse details':', expand details'))
+ peek.setAttribute('aria-label',graphTitle()+(open?', collapse details':', expand details'))
  $('.closePane').hidden=!open
  $('#explore').classList.toggle('drawer',open)
 }
@@ -344,19 +389,14 @@ function transform(){
  plane.style.transform='translate('+tx+'px,'+ty+'px) scale('+scale+')'
  // A label belongs to one slot. Suppress fragments as they cross the frame.
  const {top,bottom}=insets
- const outside=new Set()
  for(const el of $('#nodes').children) {
    const id=el.dataset.slot,[x,y]=coords[id]
    const px=x*scale+tx,py=y*scale+ty
    const margin=Math.min(Math.min(px,width-px)-nodeW(id)*scale/2,
      Math.min(py-top,height-bottom-py)-nodeH*scale/2)
-   if(margin < -2)outside.add(id)
-   el.classList.toggle('offstage',outside.has(id))
+   el.classList.toggle('offstage',margin < -2)
  }
- for(const wire of $$('#wires .wire')){
-   const {a,b}=wire.dataset
-   wire.classList.toggle('offstage',outside.has(a)||outside.has(b))
- }
+ // The viewport clips paths continuously, including through-wires.
  canvas.style.backgroundPosition=tx+'px '+ty+'px';$('#percent').textContent=Math.round(scale*100)+'%'
  $('#out').disabled=zoom<=.4;$('#in').disabled=zoom>=maxZoom()
 }
@@ -446,7 +486,7 @@ function drawGraph() {
   }
   // Presentation changes the badge on one slot, never its incident constraints.
   const {nodes,edges} = project(page, {
-    hidden, focus: focused ? slot : null, presentation: new Map([[slot,selected]]),
+    hidden, focus: focused ? slot : null, presentation: focused ? new Map([[slot,selected]]) : new Map(),
   })
   graph.edges=edges
   if (reset) graph.paths = drawWires(edges)
@@ -470,12 +510,17 @@ function drawGraph() {
       el.dataset.node = id
       el.innerHTML='<span>'+esc(key)+'</span>'+(id===key?'':'<small class="equivalent" aria-hidden="true">≃</small>')
     }
-    el.setAttribute('aria-pressed',key===slot)
+    el.setAttribute('aria-pressed',focused && key===slot)
     const name=id===key ? key : key+' ≃ '+id
     el.setAttribute('aria-label',provider ? name + ', provides ' + operations.get(state.operation).name : name)
     el.title=[name,entry.op,entry.pkg].join(' · ')+(filtered?' (filtered)':'')
   })
   $('#clear').hidden=!focused&&!state.operation
+  const resume = $('#resumeOperation')
+  resume.hidden = !$('#clear').hidden
+  resume.dataset.inspect = lastOperation
+  resume.textContent = 'Inspect ' + operations.get(lastOperation).name
+  resume.title = resume.textContent + ' and highlight its providers'
   $('#branchPicker').hidden=page.id!=='functor'
   $('#page').innerHTML=icon('layers')+page.title+icon('down')
   for (const el of $$('[data-page]')) {
@@ -701,7 +746,7 @@ function search(slot){
 }
 function guide(){
  openModal('info','<div class="modalTop">'+icon('book')+'<h2>Reading the graph</h2><button data-close class="iconBtn" aria-label="Close guide">'+icon('close')+'</button></div>'+
- '<div class="modalBody"><p><b>Solid arrows</b> point from a declared Haskell superclass to the class that requires it. Select a node to trace every prerequisite. Choose Clear focus, click the background or press Esc to see the whole page.</p>'+
+ '<div class="modalBody"><p><b>Solid arrows</b> point from a declared Haskell superclass to the class that requires it. Select a node to trace every prerequisite. Choose Clear focus, click the background or press Esc to see the whole page. Inspect reopens the last operation and highlights its providers.</p>'+
  '<p><b>Dashed arrows</b> show conceptual extensions. For example, compatible bind can be extended with pure, but Bind is not a superclass of Monad. Analogies appear in Relationships. The atlas lists the classes that provide each operation and unit.</p>'+
  '<h3>Operation slices</h3><p>Open the dropdown showing the current slice to switch slices. A solid underline on the cube marks a supplied operation. A dotted underline marks a unit alone. Select an operation to highlight its providers on the graph. Matching types can have different implementations.</p>'+
  '<h3>Pages and libraries</h3><p>Switch pages to explore different topics. On Functor, use Branches to zoom into a topic. Use Libraries to filter the Haskell hierarchy by package. Faint dashed outlines mark filtered classes. A selected path keeps its prerequisites visible across packages.</p>'+
@@ -759,7 +804,9 @@ function render(old){
  $('#guide').setAttribute('aria-label',helpLabel)
  $('#toGraph').setAttribute('aria-current',g)
  $('#toCompare').setAttribute('aria-current',state.mode==='compare')
- document.title=(table?slices.get(state.slice).name:ops?'Atlas':g?state.selected:state.a+' vs '+state.b)+' · Functorium'
+ if (state.operation) lastOperation=state.operation
+ else if (!lastOperation || ops || old?.mode==='operations') lastOperation=state.point.operation
+ document.title=(table?slices.get(state.slice).name:ops?'Atlas':g?graphTitle():state.a+' vs '+state.b)+' · Functorium'
  if(ops)operationsView.show(state,false)
  else if(table){
    $('#sliceContent').innerHTML=tableView(slices.get(state.slice),state.focused?slotOf(state.selected):null,state.operation)
@@ -772,7 +819,7 @@ function render(old){
    drawGraph()
    if(old?.selected!==state.selected && (state.focused||state.operation) && $('.node.offstage[aria-pressed=true]'))
      revealNode(slotOf(state.selected))
-   if(old?.selected!==state.selected||old?.mode!=='graph'||old.operation!==state.operation)showDetails()
+   if(old?.selected!==state.selected||old?.mode!=='graph'||old.operation!==state.operation||old.focused!==state.focused)showDetails()
    setDrawer()
  }else renderCompare()
 }
@@ -780,7 +827,11 @@ $('#slice').innerHTML=[...slices.values()].map(s=>
   `<option value="${s.id}">${esc(s.name)}</option>`).join('')
 $('#slice').onchange=e=>openSlice(e.target.value)
 $('#toOperations').onclick=()=>{if(state.mode!=='operations')openSlice('cube')}
-$('#toGraph').onclick=()=>{if(state.mode!=='graph')state.operation?inspectOperation(state.operation):update({mode:'graph'})};
+$('#toGraph').onclick=()=>{
+ if(state.mode==='graph')return
+ drawer=false
+ update({mode:'graph'})
+}
 $('#toCompare').onclick=()=>{if(state.mode!=='compare'){if(state.a===state.selected||state.b===state.selected)compare(state.a,state.b);else compare(state.selected,nearest(state.selected))}};
 function help(){
  if(state.mode==='operations')operationsView.notation()

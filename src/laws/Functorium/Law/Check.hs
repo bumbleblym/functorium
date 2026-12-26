@@ -56,14 +56,14 @@ checkBook = concat <$> sequence
       let primary = [r | law <- uses, (Nothing,r) <- toList law]
       unless (isSet || not (null vocab)) $
         checked (methodCoverage c primary (lawlessMethods c))
-      concat <$> sequence [witness c isSet sig law | (Spec _ sig _,law) <- zip specs uses]
+      concat <$> sequence [witness c isSet (statusOfLaw `elem` [Convention,Refuted] || sig == ''Alt_AgreementWithAlternative) sig law | (Spec statusOfLaw sig _,law) <- zip specs uses]
 
 type Use = (Maybe Argument,LawIdentifier)
 
 -- The signature supplies parameters in declaration order and any extra
 -- hypotheses. Only the reified declaration supplies the owner constraint.
-witness :: ClassId -> Bool -> TH.Name -> LawF Use -> TH.Q [TH.Dec]
-witness cls transformation sig (Law _ ps (Conclusion x y rest)) = do
+witness :: ClassId -> Bool -> Bool -> TH.Name -> LawF Use -> TH.Q [TH.Dec]
+witness cls transformation observe sig (Law _ ps (Conclusion x y rest)) = do
   (params,body) <- TH.reify sig >>= \info -> case info of
     TH.TyConI (TH.TySynD _ bs ty) -> pure (map tvName bs,ty)
     _ -> fail ("Expected a law signature, got " ++ TH.pprint info)
@@ -95,6 +95,7 @@ witness cls transformation sig (Law _ ps (Conclusion x y rest)) = do
       expr (Natural v) = TH.litE (TH.integerL (toInteger v))
       expr (Variable v) = TH.varE (local v)
       expr (Ref (_,Local v)) = TH.varE (local v)
+      expr (Ref (arg,Specialised c label _)) = apply c arg label
       expr (Ref (arg,MethodRef c label)) = apply c arg label
       expr (Ref (_,PresentationRef c label)) = case owner of
         [t] -> presentation t c label
@@ -118,7 +119,21 @@ witness cls transformation sig (Law _ ps (Conclusion x y rest)) = do
       premise ForAll{} rhs = rhs
   unless (length params == (if transformation then 2 else 1) * arity)
     (fail ("Wrong number of owner parameters for " ++ TH.nameBase sig))
-  sequence [TH.sigD binding (pure ty), TH.funD binding [TH.clause args (TH.normalB (foldr premise sides ps)) []]]
+  let define n t rhs = [TH.sigD n (pure t), TH.funD n [TH.clause args (TH.normalB (foldr premise rhs ps)) []]]
+      -- Keep the checked tree as the sole implementation of both sides.
+      -- The observation function returns them at the same instantiation.
+      pair 0 t = TH.AppT (TH.AppT (TH.TupleT 2) t) t
+      pair k (TH.AppT (TH.AppT TH.ArrowT a) b) = TH.AppT (TH.AppT TH.ArrowT a) (pair (k-1) b)
+      pair _ _ = error "Expected an argument for each law binder"
+      resultPair = TH.ForallT binders (contexts ++ extra) (pair (length args) result)
+  whenObserve <- if not observe then pure [] else do
+    unless (null rest && all unconditional ps) (fail "Use an unconditional binary observation")
+    pure (define (TH.mkName ("observe_" ++ TH.nameBase sig)) resultPair (TH.tupE [expr x,expr y]))
+  sequence (define binding ty sides ++ whenObserve)
+  where
+    unconditional ForAll{} = True
+    unconditional Define{} = True
+    unconditional _ = False
 
 tvName :: TH.TyVarBndr flag -> TH.Name
 tvName (TH.PlainTV n _) = n

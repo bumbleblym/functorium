@@ -201,18 +201,17 @@ export function readRoute(hash, nearest) {
   const valid = (key) => entries[p.get(key)]?.id
   const selected = valid('selected') ?? (p.has('page') ? preferred?.start : old?.[1]) ?? 'Applicative'
   const page = locate(selected, preferred)
-  const point = byId.get(p.get('operations')) ?? edge?.a ?? initialPoint
+  const point = byId.get(p.get('atlas') ?? p.get('operations')) ?? edge?.a ?? initialPoint
   const slice = slices.get(p.get('slice'))?.id ?? 'cube'
   const mode = p.has('compare') ? 'compare' : slice !== 'cube' ? 'table'
-    : !hash || edge || p.has('operations') ? 'operations' : 'graph'
-  const operation = operationId(p.get('op')) ??
-    (mode === 'operations' && !valid('selected') && !edge ? point.operation : null)
+    : !hash || edge || p.has('atlas') || p.has('operations') ? 'operations' : 'graph'
+  const operation = operationId(p.get('op')) ?? null
   const a = valid('a') ?? 'Applicative'
   const b = valid('b') ?? 'Monad'
   return {
     page,
     selected,
-    focused: !!valid('selected') && p.get('focus') !== '0',
+    focused: !operation && !!valid('selected') && p.get('focus') !== '0',
     hidden: new Set(libraries.filter((pkg) => p.getAll('hide').includes(pkg))),
     edge,
     point, slice, operation,
@@ -226,18 +225,19 @@ export function readRoute(hash, nearest) {
 
 export function writeRoute({ page, selected, focused, hidden, mode, a, b, point, projection, system, edge, slice, operation }) {
   if (mode === 'operations' || mode === 'table') {
-    const p = new URLSearchParams({ operations: point.id })
+    const p = new URLSearchParams({ atlas: point.id })
     if (mode === 'table') p.set('slice', slice)
-    if (operation && (mode === 'table' || operation !== point.operation)) p.set('op', operation)
+    if (operation) p.set('op', operation)
     if (focused && !operation) p.set('selected', selected)
     if (edge) p.set('edge', edge.id)
     if (system === 'categorical') p.set('system', system)
     if (projection) p.set('projection', projection)
     return '#' + p
   }
-  const p = new URLSearchParams({ page: page.id, selected })
+  const p = new URLSearchParams({ page: page.id })
+  if (focused || mode === 'compare') p.set('selected', selected)
   if (operation) p.set('op', operation)
-  if (!focused) p.set('focus', '0')
+  if (!focused && mode === 'compare') p.set('focus', '0')
   for (const pkg of libraries) if (hidden.has(pkg)) p.append('hide', pkg)
   if (mode === 'compare') {
     p.set('compare', '1')

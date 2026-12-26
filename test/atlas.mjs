@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict'
 import { frontendOnly } from '../catalogue.mjs'
 import catalogue from '../dist/catalogue.json' with { type: 'json' }
-import { atlas, declarations, entries, lawReadings, operations, operationsOf, providersOf, slices, structuralLinks } from '../dist/data.js'
+import { atlas, declarations, entries, lawReadings, lawLocations, operations, operationsOf, providersOf, slices, structuralLinks } from '../dist/data.js'
 import { byId, charts, initialPoint, vertices } from '../dist/space.js'
 import { readRoute, writeRoute } from '../dist/model.js'
 import { lawMarkup } from '../dist/markup.js'
 import { binaryProvider, renderStudy } from '../dist/study.js'
-import { tableView, provisionGraph, comparisonStatus } from '../dist/atlas.js'
+import { tableView, provisionGraph, operationDetails, comparisonStatus } from '../dist/atlas.js'
 import downloads from '../dist/operations.json' with { type: 'json' }
 import comparisons from '../dist/comparisons.json' with { type: 'json' }
 
@@ -132,7 +132,7 @@ for (const { operation, instance, left, right, evidence } of disagreements) {
     assert.equal(method(m.class,m.name), operation)
     assert(entries[m.class].instances.some(([t]) => t === m.class+' '+instance))
   }
-  assert(provisionGraph(left.class,operation).includes(evidence.claim))
+  assert(operationDetails(operation,true).includes(evidence.claim))
 }
 const mzip = { class:'MonadZip', name:'mzip' }, lift = { class:'Apply', name:'liftF2' }
 for (const [a,b] of [[mzip,lift],[lift,mzip]]) {
@@ -213,6 +213,18 @@ for (const [cls, law] of [['Arrow','Independence'], ['ArrowChoice','Independence
 assert.deepEqual(identities('ArrowApply','Evaluation'), [categoryId])
 assert(refs('Monoidal').some(r => r.kind === 'presentation' && r.class === 'Applicative' && r.name === 'unit'))
 const sources = catalogue.lawSources
+const normalised = !frontendOnly || !!catalogue.lawCases
+function attribution(id,name) {
+  const credit = (sources[id]?.status ?? catalogue.lawCredits[id])[name]
+  if (!normalised) return credit
+  assert(['Required','Convention','Refuted','Conjecture'].includes(credit.verdict),id+' '+name)
+  assert(!('readings' in credit))
+  if (credit.source) {
+    assert.equal(credit.verdict,credit.source === 'Proposed' ? 'Conjecture' : 'Required')
+    return {source:credit.source,kind:credit.kind}
+  }
+  return {readings:lawLocations.get(id)?.get(name)}
+}
 const hasSpans = !frontendOnly || lawOf('Functor','Identity')?.spans !== undefined
 // Independent regression fixtures for the original prose interpretations.
 // Older downloaded snapshots have no rendering in the record itself.
@@ -262,6 +274,12 @@ function sourceSpelling(text, {kind,contents}) {
         const wrapped = '(' + x + ')'
         return kind === 'group' ? s.replace(wrapped,x) : s.replace(x,wrapped)
       },text)
+    case 'qualifyList': return text.replace(' = List.', ' = ')
+    case 'qualifyNonEmpty': return text.replace(' = NonEmpty.', ' = ')
+    case 'negatedEquality': return text.replace(' = ',' ≢ ')
+    case 'listOperations': return text.replaceAll('length','List.length').replace('product','List.product')
+    case 'nullHypothesis': return text.replace('null ts = True  ⇒  ','null ts ==> ')
+    case 'constantTraversal': return text.replace('null ts = True  ⇒  let traverseC = \\h -> traverse h in\n','null ts ==> ')
     case 'ignoredArgument': return text.replace(' = \\_ -> ',' _ = ')
     case 'prefixSeq': return text.replace(/seq p \((.*)\)$/, 'p `seq` $1').replace('`seq` \\_','`seq` \\f')
     case 'alignSection': return text.replace('\\x -> align x nil','(`align` nil)').replace('align nil','(nil `align`)')
@@ -279,7 +297,25 @@ function sourceSpelling(text, {kind,contents}) {
 // inventories come from the catalogue and GHC's declared provisions.
 function auditBook(classes) {
   const { lawRecord, lawCredits, packages, concepts } = catalogue
-  const documents = lawRecord?.documents
+  function unpack(ps) {
+    if (!normalised) return ps
+    const rows = [], seen = new Set()
+    for (const {quotationText,assertions} of ps) {
+      assert(quotationText.trim() && assertions.length && !seen.has(quotationText))
+      seen.add(quotationText)
+      for (const a of assertions) rows.push({passage:quotationText,...a})
+    }
+    return rows
+  }
+  const documents = lawRecord?.documents?.map(d => {
+    if (!normalised) return d
+    const locations = new Set()
+    return {...d,entries:d.entries.flatMap(([at,ps]) => {
+      assert(ps.length && !locations.has(JSON.stringify(at)))
+      locations.add(JSON.stringify(at))
+      return unpack(ps).map(row => [at,row])
+    })}
+  })
   const legacyPaper = frontendOnly && !concepts.Monoidal.source.citation
   if (!frontendOnly) assert(documents)
   const owners = new Map(catalogue.relationships.filter(r => r.kind === 'equivalence')
@@ -319,7 +355,17 @@ function auditBook(classes) {
       const names = classes.filter(id => concepts[id].package === pkg).map(id => concepts[id].module)
       assert.deepEqual(modules.map(m => m.name).sort(),[...new Set(names)].sort())
       for (const m of modules) {
-        if (m.doc.length) {
+        if (normalised) {
+          const header = address('moduleHeader',m.name)
+          expected.set(header,pkg)
+          recorded.set(header,unpack(m.header))
+          for (const [k,ps] of m.sections) {
+            const at = address('moduleSection',[m.name,k])
+            assert(k.trim() && !expected.has(at))
+            expected.set(at,pkg)
+            recorded.set(at,unpack(ps))
+          }
+        } else if (m.doc.length) {
           const at = address('moduleSection',[m.name,'laws'])
           expected.set(at,pkg)
           recorded.set(at,m.doc)
@@ -333,11 +379,11 @@ function auditBook(classes) {
         assert.deepEqual(m.classes.map(c => c.name).sort(),
           classes.filter(id => concepts[id].package === pkg && concepts[id].module === m.name).sort())
         for (const {name:id,doc,methods} of m.classes) {
-          assert.equal(entries[id].section,m.doc.length ? 'laws' : undefined)
-          recorded.set(address('classDoc',id),doc)
+          assert.equal(entries[id].section,(normalised ? m.sections.some(([k]) => k === 'laws') : m.doc.length) ? 'laws' : undefined)
+          recorded.set(address('classDoc',id),unpack(doc))
           const declared = (byClass.get(id) ?? []).filter(e => e.basis === 'declared').map(e => e.witness)
           assert.deepEqual(methods.map(([name]) => name).sort(),declared.sort(),id)
-          for (const [name,claims] of methods) recorded.set(address('methodDoc',[id,name]),claims)
+          for (const [name,claims] of methods) recorded.set(address('methodDoc',[id,name]),unpack(claims))
         }
       }
     }
@@ -388,7 +434,7 @@ function auditBook(classes) {
         assert.deepEqual(paper.citation.authors,['Mauro Jaskelioff','Ondrej Rypacek'])
         assert.equal(paper.citation.year,2012)
         assert.equal(paper.citation.url,'https://arxiv.org/pdf/1202.2919')
-        const related = recorded.get(address('moduleSection',['Data.Traversable','See also']))
+        const related = recorded.get(address('moduleSection',['Data.Traversable',normalised ? 'also' : 'See also']))
         assert(related.some(({passage,disposition:d}) => passage.includes(paper.citation.title) &&
           d.kind === 'refers' && key(d.contents[0]) === address('documentTarget',paper.citation)))
         const names = paper.entries.map(([at,e]) => {
@@ -396,7 +442,7 @@ function auditBook(classes) {
           assert.equal(e.disposition.kind,'written')
           const [id,name] = lawKey(e.disposition.contents)
           assert.equal(id,'Traversable')
-          const credits = sources.Traversable.status[name].readings
+          const credits = attribution('Traversable',name).readings
           assert(credits.some(l => key(l) === address('moduleSection',['Data.Traversable','laws'])))
           return name
         })
@@ -444,7 +490,8 @@ function auditBook(classes) {
       assert.equal(source.kind,'haddock')
       if (documents) {
         const {kind,contents} = location
-        target = kind === 'moduleSection' ? address('moduleTarget',contents[0])
+        target = kind === 'moduleHeader' ? address('moduleTarget',contents)
+          : kind === 'moduleSection' ? address('moduleTarget',contents[0])
           : address('classTarget',kind === 'classDoc' ? contents : contents[0])
       }
       assert.equal(expected.get(here),pkg)
@@ -547,7 +594,8 @@ function auditBook(classes) {
   for (const [id,laws] of book) {
     const labels = sources[id]?.status ?? lawCredits[id]
     assert.deepEqual(Object.keys(labels).sort(),laws.map(l => l.name).sort())
-    for (const [name,credit] of Object.entries(labels)) {
+    for (const name of Object.keys(labels)) {
+      const credit = attribution(id,name)
       if (credit.readings) {
         assert.deepEqual(Object.keys(credit),['readings'])
         assert(credit.readings.length)
@@ -562,9 +610,44 @@ function auditBook(classes) {
   assert.deepEqual([...claims],[])
   const from = (cls,method) => lawReadings.find(({source:{contents:[,,l]}}) =>
     l.kind === (method ? 'methodDoc' : 'classDoc') && key(l) === key({kind:l.kind,contents:method?[cls,method]:cls})).entries
+  if (normalised) {
+    const at = (module,section) => recorded.get(section ? address('moduleSection',[module,section]) :
+      address('moduleHeader',module))
+    assert(at('Data.Monoid').some(e => e.equation.includes('a <> mempty')))
+    assert(at('Data.Semigroup').some(e => e.equation.includes('a <> b')))
+    const div = at('Data.Functor.Contravariant.Divisible','divisible')
+    assert(div.some(e => e.equation === 'divide delta m conquer = m'))
+    assert(at('Data.Functor.Contravariant.Divisible','decidable').some(e => e.equation.includes("choose f'")))
+    assert(at('Data.Functor.Extend','definition').some(e => e.equation.startsWith('extended f .')))
+    const fold = lawOf('Foldable','Right fold via list')
+    assert.equal(fold.equation,'foldr f z = List.foldr f z . toList')
+    assert.deepEqual(fold.identifiers.filter(r => r.name === 'foldr').map(r => r.instance),[undefined,'[]'])
+    for (const c of catalogue.lawCases) {
+      const [owner,law] = lawKey(c.law)
+      assert(lawOf(owner,law))
+      assert.equal(concepts[owner].instances.filter(i => i.type.split(' => ').at(-1) === c.instance).length,1)
+      assert(c.input && c.left && c.right)
+      assert.equal(c.outcome,c.left === c.right ? 'Agrees' : 'Differs')
+    }
+    const cases = (id,n) => catalogue.lawCases.filter(c => lawKey(c.law).join('/') === id+'/'+n)
+    for (const name of ['Left distribution (Apply)','Left catch']) {
+      assert.equal(sources.Alt.status[name].verdict,'Convention')
+      for (const head of ['Alt Maybe','Alt Identity'])
+        assert(cases('Alt',name).some(c => c.instance === head && c.left === c.right))
+      assert(cases('Alt',name).some(c => c.left !== c.right))
+    }
+    for (const head of ['Alt IO','Alt (Either a)','Alt (ExceptT e f)']) {
+      assert(cases('Alt','Left distribution (Apply)').some(c => c.instance === head && c.outcome === 'Differs'))
+      assert(cases('Alt','Left catch').some(c => c.instance === head && c.outcome === 'Agrees'))
+    }
+    assert(cases('Alt','Agreement with Alternative').some(c => c.instance === 'Alt IO' && c.left !== c.right))
+    const [counter] = cases('Zip','Converse distribution')
+    assert.equal(sources.Zip.status['Converse distribution'].verdict,'Refuted')
+    assert.deepEqual([counter.instance,counter.left,counter.right],['Zip []','[(That 0,That 0)]','[(That 0,These 0 0)]'])
+  }
   if (lawRecord) {
     for (const name of ['List order','Emptiness','Membership','Strict right fold'])
-      assert.deepEqual(sources.Foldable.status[name],{source:'Proposed',kind:'Coherence'})
+      assert.deepEqual(attribution('Foldable',name),{source:'Proposed',kind:'Coherence'})
     assert(from('Monad').some(e => e.disposition.kind === 'refers' &&
       key(e.disposition.contents[0]) === address(documents ? 'classTarget' : 'classDoc','Applicative') &&
       e.passage.includes('pure and (<*>) satisfy the applicative functor laws')))
@@ -620,8 +703,8 @@ if (!frontendOnly || sources) {
   }
   assert.equal(sources.Traversable1.coverage, 'Unspecified')
   if (hasSpans) {
-    assert.deepEqual(sources.Applicative.status.Mapping,audited ? {readings:[{kind:'classDoc',contents:'Applicative'}]} : {source:'Stated',kind:'Coherence'})
-    assert.deepEqual(sources.Monad.status.Mapping,audited ? {readings:[{kind:'classDoc',contents:'Monad'}]} : {source:'Derived',kind:'Coherence'})
+    assert.deepEqual(attribution('Applicative','Mapping'),audited ? {readings:[{kind:'classDoc',contents:'Applicative'}]} : {source:'Stated',kind:'Coherence'})
+    assert.deepEqual(attribution('Monad','Mapping'),audited ? {readings:[{kind:'classDoc',contents:'Monad'}]} : {source:'Derived',kind:'Coherence'})
     assert.deepEqual(Object.keys(sources.Profunctor.lawless).sort(),audited ? [] : ['#.','.#'])
     assert.equal(lawOf('Foldable','Length').equation,'length = getSum . foldMap (Sum . const 1)')
     for (const [name,wrapper,op,unit] of [['Sum','Sum','+',0],['Product','Product','*',1]]) {
@@ -647,7 +730,8 @@ if (!frontendOnly || sources) {
         const [i, token] = run
         assert(Number.isInteger(i) && law.identifiers[i])
         const ref = law.identifiers[i]
-        assert(token === ref.name || (ref.name === '(,)' && token === ','))
+        const prefix = ref.instance === '[]' ? 'List.' : ref.instance === 'NonEmpty' ? 'NonEmpty.' : ''
+        assert(token === prefix + ref.name || (ref.name === '(,)' && token === ','))
         seen.push(ref)
         return token
       }).join('')
@@ -658,7 +742,7 @@ if (!frontendOnly || sources) {
   } else assert.equal(sources.Applicative.status.Mapping, 'Coherence')
   assert.match(sources.Alternative.notes.join(' '), /least/i)
   assert.match(sources['Key.Zip'].passage, /zip \(flip/)
-  const symmetry = sources['Key.Zip'].status.Symmetry
+  const symmetry = attribution('Key.Zip','Symmetry')
   if (audited) assert.deepEqual(symmetry.readings,[{kind:'classDoc',contents:'Key.Zip'}])
   else assert.equal(hasSpans ? symmetry.source : symmetry, 'Corrected')
   assert.equal(lawOf('Key.Zip','Symmetry').equation, 'zipWith (flip (,)) x y = zip y x')
@@ -914,7 +998,7 @@ assert(!studies.get('id-sum.id-product').includes('MonadZip.mzip'))
 const fix = method('MonadFix','mfix')
 assert.equal(operations.get(fix).name, 'mfix')
 assert.deepEqual(operations.get(fix).slices, [])
-assert(provisionGraph('MonadFix',fix).includes('mfix'))
+assert(provisionGraph('MonadFix').includes('mfix'))
 
 // Lower bounds on discovered components. Methods with the same local
 // name can have unrelated types. Changing binder names or order is fine.

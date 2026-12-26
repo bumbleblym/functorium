@@ -10,6 +10,7 @@ import qualified Data.Aeson.KeyMap as KeyMap
 import Data.Either (isLeft)
 import Data.Function (on)
 import Data.List (nub, permutations)
+import qualified Data.List.NonEmpty as NE
 import Data.List.NonEmpty (NonEmpty (..))
 import qualified Data.Map.Strict as Map
 import qualified Duality
@@ -554,7 +555,7 @@ checkCatalogue = do
         [m { modClasses = map f (modClasses m) } | m <- pkgModules p] }
       clear c = c { clsDoc = [], clsMethods = [(n,[]) | (n,_) <- clsMethods c] }
       empty = LawRecord
-        [mapClasses clear p { pkgModules = [m { modDoc = [], modSeeAlso = Nothing } | m <- pkgModules p] }
+        [mapClasses clear p { pkgModules = [m { modHeader = [], modSections = [] } | m <- pkgModules p] }
         | p <- recordPackages audit] []
       edit f tree = tree { recordPackages = map f (recordPackages tree) }
       functorDocs f = edit (mapClasses (\c -> if clsName c == Functor then f c else c))
@@ -565,13 +566,12 @@ checkCatalogue = do
         m:n:ms -> p { pkgModules = m { modName = modName n } : n { modName = modName m } : ms }
         _ -> p
       withoutMethod c = c { clsMethods = filter ((/= "fmap") . fst) (clsMethods c) }
-      withoutSections p = p { pkgModules = [m { modDoc = [] } | m <- pkgModules p] }
-      here = ClassDoc Functor
+      withoutSections p = p { pkgModules = [m { modSections = [] } | m <- pkgModules p] }
       ref = LawRef Functor (ClassLaw "Identity")
       claim q = Claim { docPassage = q, docEquation = Just q, docCorrection = Nothing, docDisposition = Written ref }
-      sample es = functorDocs (\c -> c { clsDoc = es }) empty
+      sample es = functorDocs (\c -> c { clsDoc = passagesOf es }) empty
       one credit = [(ref,credit,"fmap id = id")]
-      readOne es = validateReadings (sample es) (one (Cited (here :| [])))
+      readOne es = validateReadings (sample es) (one Stated)
       rejectsTree tree = isLeft (validateReadings tree [])
   check "empty readings are mandatory, unique, versioned and attached to declarations" $
     validateReadings empty [] == Right () &&
@@ -589,16 +589,17 @@ checkCatalogue = do
         cited = Citation "Title" ["Author"] (Just 2025) "https://example.org/"
         via = sample [link (DocumentTarget cited)]
         terminal = (link target) { docDisposition = Outside Leastness "Order required" }
-        doc = Document cited Report [(Page 2,terminal),(Section "Proof",link (ClassTarget Applicative))]
+        at l e = (l,NE.fromList (passagesOf [e]))
+        doc = Document cited Report [at (Page 2) terminal,at (Section "Proof") (link (ClassTarget Applicative))]
         tree = via { documents = [doc] }
-        revisit = doc { entries = (Equation "2a",link target) : entries doc }
-        referFromMethod c = c { clsMethods = [(n,[link target | n == "fmap"]) | (n,_) <- clsMethods c] }
+        revisit = doc { entries = at (Equation "2a") (link target) : entries doc }
+        referFromMethod c = c { clsMethods = [(n,passagesOf [link target | n == "fmap"]) | (n,_) <- clsMethods c] }
         aModule = "Data.Traversable"
         seeAlso p = p { pkgModules =
-          [if modName m == aModule then m { modSeeAlso = Just (link (DocumentTarget cited) :| []) }
+          [if modName m == aModule then m { modSections = [("also",passagesOf [link (DocumentTarget cited)])] }
            else m | m <- pkgModules p] }
         viaModule = edit seeAlso empty
-        back = doc { entries = [(Page 2,link (ModuleTarget aModule))] }
+        back = doc { entries = [at (Page 2) (link (ModuleTarget aModule))] }
     in validateReadings tree [] == Right () &&
        validateReadings (sample [link (ModuleTarget aModule)]) [] == Right () &&
        validateReadings (viaModule { documents = [doc] }) [] == Right () &&
@@ -606,7 +607,7 @@ checkCatalogue = do
        all rejectsTree [viaModule, viaModule { documents = [back] },
          sample [link target], sample [link (ModuleTarget "missing")], via,
          functorDocs referFromMethod empty, tree { documents = [revisit] },
-         tree { documents = [doc,doc] }, tree { documents = [doc { entries = [(Page 0,terminal)] }] },
+         tree { documents = [doc,doc] }, tree { documents = [doc { entries = [at (Page 0) terminal] }] },
          tree { documents = [doc { citation = cited { year = Nothing } }] }]
   check "the presentation cites the reviewed work and the exact location" $
     case concepts catalogue Map.! Form Monoidal of
@@ -625,7 +626,7 @@ checkCatalogue = do
         locally = WithDefinitions (("p","id") :| [("q","p")])
         hypothesis = "p x = x ⇒ fmap id = id"
         scopedText = "let p = id in\nlet q = p in fmap id = id"
-        verify e t = validateReadings (sample [e]) [(ref,Cited (here :| []),t)]
+        verify e t = validateReadings (sample [e]) [(ref,Stated,t)]
     in verify (subject under) hypothesis == Right () &&
        verify (subject locally) scopedText == Right () &&
        verify (scoped (DefaultOf "fmap id") "id") "fmap id = id" == Right () &&
@@ -643,12 +644,20 @@ checkCatalogue = do
          [notation "(fmap id) = fmap id", notation "(fmap x) = id",
           verbal { docPassage = "Other text" }, verbal { docEquation = Just "identity law" },
           (claim "fmap id = id") { docDisposition = Written (ref { lawClass = Applicative }) }]
+  check "a list identity must name the concrete fold on the right" $
+    let circular = "foldr f z = foldr f z . toList"
+        qualifiedFold = "foldr f z = List.foldr f z . toList"
+        folding = LawRef Foldable (ClassLaw "Right fold via list")
+        reading = Claim circular (Just circular) (Just (Notation "Concrete list fold" QualifyList)) (Written folding)
+        record = edit (mapClasses (\c -> if clsName c == Foldable then c { clsDoc = passagesOf [reading] } else c)) empty
+        verify t = validateReadings record [(folding,Stated,t)]
+    in verify qualifiedFold == Right () && isLeft (verify circular)
   check "a formalised claim must match its reviewed equation, even when the replacement typechecks" $
     let plus = LawRef Plus (ClassLaw "Agreement with Alternative")
         reading = Claim "If extended to an Alternative then zero should equal empty." Nothing
           (Just (Formalised "Agreement" "zero should equal empty" "zero = empty")) (Written plus)
-        record = edit (mapClasses (\c -> if clsName c == Plus then c { clsDoc = [reading] } else c)) empty
-        verify t = validateReadings record [(plus,Cited (ClassDoc Plus :| []),t)]
+        record = edit (mapClasses (\c -> if clsName c == Plus then c { clsDoc = passagesOf [reading] } else c)) empty
+        verify t = validateReadings record [(plus,Stated,t)]
     in verify "zero ≡ empty" == Right () && isLeft (verify "zero = zero")
   check "the quoted equation itself must match, or have an explicit checked correction" $
     let good = claim "fmap id == id"
@@ -664,7 +673,10 @@ checkCatalogue = do
           [good { docEquation = Nothing }],[repair "" "fmap id = id"],[repair "Wrong" "id = id"],
           [good,gap],[good,good]] &&
        all (\s -> isLeft (validateReadings (sample [good]) (one s)))
-         [Own Derived Structural, Cited (ClassDoc Monad :| []), Cited (here :| [here])] &&
+         [Own Derived Structural,Refuted] &&
+       lawLocations (sample [good]) == Map.singleton ref (Set.singleton (ClassDoc Functor)) &&
+       lawLocations (sample [good]) /= Map.singleton ref (Set.singleton (ClassDoc Monad)) &&
+       invalid "lawCases" (toJSON (drop 1 (lawCases catalogue))) &&
        invalid "lawCredits" (toJSON (Map.delete "Monoidal" (lawCredits catalogue)))
   check "reject revision drift in either direction" $
     invalid "lawRecord" (toJSON (edit wrongVersion audit)) &&

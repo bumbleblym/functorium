@@ -9,10 +9,10 @@ a hypothesis has been missed or a source states another law.
 ## The contract
 
 * Each package occurs once, with the version used by the build. Under it
-  put each module once. Its `doc` holds the module’s Laws section. The
-  projection derives the `#laws` locations from nonempty module docs.
-  Record references under a separate “See also” heading in `seeAlso`
-  when present. These belong to the same module in the reference graph.
+  put each declaring module once. Record its `header` and each public
+  named Haddock block in `sections`, even when empty. Use the source
+  name without the dollar sign. Include headings such as See also.
+  The header and sections share a module in the reference graph.
 * Each catalogued class belongs under the module given by its declaration.
   Use the full catalogue ID, including qualifiers such as `Key.Zip`. Keep
   the class `doc` separate from the list of method pairs. Include **every**
@@ -20,9 +20,9 @@ a hypothesis has been missed or a source states another law.
   means the reader found no law there. Never infer missing reviews from GHC.
 * In `documents` give each work a citation with its title, ordered authors,
   optional year and unique URL. Choose `Paper`, `Report`, `Wiki`, `Proposal`,
-  `LawLibrary` or `PackageDocs`. Pair each claim with a named section,
-  positive page number or equation label. Entries at one location form
-  one reading. Both a book credit and a published presentation use the
+  `LawLibrary` or `PackageDocs`. Group passages by named section, positive
+  page number or equation label. Give each location once. Both a book
+  reference and a published presentation resolve to the
   complete citation and location. Keep `#page=` fragments out of the URL.
   For example, Monoidal cites section 7 of McBride and Paterson.
 * The catalogue ships this tree as `lawRecord`. The [Haskell](src/laws/Functorium/Law/Reading.hs)
@@ -40,16 +40,20 @@ Use the published documentation for the exact package version and the
 original articles. The class links in the inspector lead to the versioned
 module pages. Follow re-exports back to the method documentation as needed.
 
-Read each class, its method descriptions and the surrounding module’s law
-sections. Include nested headings, default-method agreements, implications
+Start at the module header. Check the published release source for named
+blocks in the export list, including those with names other than `$laws`.
+For instance, `$divisible` gives `divide delta m conquer = m`. Follow each
+public block to its definition. Read each class and every method description.
+Include nested headings, default-method agreements, implications
 and conditions in prose. Follow references to papers and read the cited
 locations in context. For
 example, check the direction of `assoc` in McBride and Paterson, and how
 their product and pairing symbols correspond to `***` and `pair`.
 
-Record each claim in its own `passage`, preserving the words, symbols,
-punctuation and any mistakes. Put the source’s code span, when present, in
-`equation`. It must occur in the passage. Keep the original hypotheses in
+Record each passage once in `quotationText`, preserving words, symbols,
+punctuation and any mistakes. Give it one or more `assertions`. Each one
+links the passage to a disposition and carries its own optional correction
+and quoted `equation`. It must occur in the passage. Keep the original hypotheses in
 the quotation. A description of what a method computes can motivate a book
 proposal without stating a law. In that case leave the reading empty unless
 there is a separate claim to record.
@@ -100,10 +104,9 @@ Variable names, direction, parentheses and the number of equalities matter.
 
 Never regenerate expected text from the printer.
 
-In the book use `Cited (ClassDoc Functor :| [])` for Functor identity.
-List each distinct source of a law once. The reverse credits in
-`lawSources[id].status` and `lawCredits` must agree exactly with the
-written claims. Only `Own` laws have provenance (`Derived`, `Proposed` or
+In the book use `Stated` for Functor identity. Each `written` assertion
+links a passage to a law. Compute the inverse index from these links.
+Every documented law must have a link and every link must resolve. Only `Own` laws have provenance (`Derived`, `Proposed` or
 `Corrected`) and a kind (`Structural` or `Coherence`). For example, the
 fold defining `null` is our proposal. A method with no documented laws
 can still occur in a book law. Explain unused methods in `lawless`.
@@ -114,6 +117,23 @@ GHC supplies the owner constraint. Specify other instances with `at` and
 quote globals through [LawNames.hs](src/evidence/Functorium/LawNames.hs).
 Type checking establishes that the statements are well typed. Equality,
 strictness and termination still require mathematical justification.
+
+## Record the verdict
+
+Keep requirements, instance-dependent conventions and refuted equations
+distinct. `Stated` requires the law under its premises. Use `Convention`
+for an optional property and `Refuted` for a quoted non-law. A proposal
+remains a conjecture. If a method refers to a particular instance of the
+same method, name it in the rendering. For example, `QualifyList` admits
+`foldr f z = List.foldr f z . toList` and rejects a circular rendering.
+
+Add concrete inputs and expected agreement to `observeBook` in
+[Typed.hs](src/laws/Functorium/Law/Typed.hs). Evaluate the generated
+sides, with independent effects when necessary. Match the instance head
+to GHC’s inventory. Check the quoted results of a counterexample. Keep
+failures of requirements visible against the instance as violations.
+A matching input is an example, never a proof for the whole instance.
+A missing observation leaves the instance untested.
 
 ## Iterate on quotations
 

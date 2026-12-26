@@ -86,7 +86,9 @@ participating cell.
 
 The [law book](src/laws/Functorium/Law/Book.hs) owns the class,
 presentation and transformation equations. The [record](src/laws/readings.json)
-groups Haddock quotations by package, module, class and method. Other
+groups Haddock quotations by package, module header, named section,
+class and method. A passage owns its quotation and assertions. Each
+written assertion relates one passage to one law. Other
 documents group claims by citation and location. Published presentations
 and book credits use the full citation and a separate section, page or
 equation label. See [LAW.md](LAW.md) for the review contract.
@@ -108,12 +110,18 @@ carries a replacement for a quoted equation.
 indicates explicit laws, `Descriptive` an informal account and
 `Unspecified` a declaration without a law set. `lawCredits` supplies
 credits for presentations and transformation sets. Each law name is
-local to its owner. A cited law records every source location that names
-it, including cross-class citations. Only our own laws carry provenance
+local to its owner. Project each law’s locations from its
+written assertions, including cross-class citations. Only our own laws carry provenance
 (`Derived`, `Proposed` or `Corrected`) and a kind (`Structural` or
 `Coherence`). Record a correction to a quotation on the passage.
 Compilation, catalogue decoding and Node check the two directions and
 the expected text independently of the semantic hash.
+
+Each law has a verdict. The `lawCases` relation links a law to a
+declared instance and input. A splice evaluates the generated sides and
+checks the expected outcome with typed equality before rendering the
+two values. A failure of a requirement marks the instance as unlawful
+for that law. A successful sample gives evidence for that input alone.
 
 Every method in GHC’s
 declaration must occur at the class parameter in its own article, or
@@ -580,8 +588,8 @@ The [renderer](web/graph.js) places siblings by rank and uses separate
 portrait layouts where needed. Each label has a fixed height and a width
 derived from its monospace identifier. Trim straight lines and the tangent
 of each curved endpoint to the label outline. The surrounding hit area
-does not affect arrow placement. Draw a connection when both labels fit
-inside the viewport. Filters retain slots in the DOM so a focused path
+does not affect arrow placement. Clip edges at the viewport,
+independently of whether both endpoint labels fit. Filters retain slots in the DOM so a focused path
 can show excluded prerequisites without relayout. Comparison suspends
 the graph and restores the viewport if its dimensions still match.
 
@@ -589,7 +597,10 @@ the graph and restores the viewport if its dimensions still match.
 
 `#page=composition&selected=Unit+%26+join&hide=comonad` selects the
 presentation `Unit & join`. Repeat `hide` for additional packages. A URL
-with a selection focuses its path unless `focus=0`. Compare adds
+with a selection focuses its path unless `focus=0`. A bare `#page=functor`
+opens the hierarchy. Its camera anchor does not select a class. Inspect
+opens a separate operation sheet, addressed by `op`. Clearing it keeps
+the last operation available for inspection. Compare adds
 `compare=1`, `a` and `b`. Pan, zoom and the theme are local.
 
 The legacy `view` numbers 0 through 5 provide page and default selection
@@ -626,9 +637,10 @@ the cube toolbar and the table heading. Its dock reserves the final
 geometry while the pill moves and changes width. Hide the projection
 segment when the slice has no coordinate charts. A change within the cube leaves
 navigation, the slice picker and the page title alone.
-An empty hash or `#operations` opens the default operation.
+An empty hash or `#atlas` opens the default operation. Keep reading
+`#operations` links and write `#atlas` for new cube links.
 [space.js](web/space.js) keys each vertex by domain then codomain,
-orientation before tensor. For example, `#operations=dual-sum.id-product`
+orientation before tensor. For example, `#atlas=dual-sum.id-product`
 selects Decide. The optional `system` and `projection` change the view.
 An `edge` joins two sorted keys with `~` and survives chart changes even
 when the pair ceases to be adjacent.

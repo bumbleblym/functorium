@@ -31,6 +31,7 @@ import Functorium.Declarations (classPackage, classModule, declaration, packageV
 import Functorium.Identifiers
 import Functorium.Law
 import Functorium.Laws (formOwner, transformationOwner)
+import qualified Functorium.Laws as Book
 import Functorium.Operations (Operation, operationTerm)
 import GHC.Generics (Generic)
 
@@ -114,6 +115,7 @@ data Catalogue = Catalogue
   , lawSources :: Map ConceptId LawSource
   , lawSets :: [LawSet]
   , lawRecord :: LawRecord
+  , lawCases :: [LawCase]
   , lawCredits :: Map Text (Map Text Status)
   , concepts :: Map ConceptId Concept
   , relationships :: [Relationship]
@@ -189,14 +191,14 @@ instance FromJSON Concept where
 instance ToJSON Catalogue where
   toJSON c = object
     [ "schemaVersion" .= schemaVersion, "packages" .= packages c
-    , "lawSources" .= lawSources c, "lawRecord" .= lawRecord c, "lawCredits" .= lawCredits c
+    , "lawSources" .= lawSources c, "lawRecord" .= lawRecord c, "lawCases" .= lawCases c, "lawCredits" .= lawCredits c
     , "lawSets" .= lawSets c, "concepts" .= concepts c, "relationships" .= relationships c
     , "comparisons" .= comparisons c, "atlas" .= atlas c
     ]
   -- Encode maps in declaration order to keep sidebar links in the same order.
   toEncoding c = pairs
     (  "schemaVersion" .= schemaVersion <> "packages" .= packages c
-    <> "lawSources" .= lawSources c <> "lawRecord" .= lawRecord c <> "lawCredits" .= lawCredits c
+    <> "lawSources" .= lawSources c <> "lawRecord" .= lawRecord c <> "lawCases" .= lawCases c <> "lawCredits" .= lawCredits c
     <> "lawSets" .= lawSets c <> "concepts" .= concepts c <> "relationships" .= relationships c
     <> "comparisons" .= comparisons c <> "atlas" .= atlas c
     )
@@ -209,6 +211,8 @@ instance FromJSON Catalogue where
     unless (versions == Map.fromList packageVersions) (fail "Package versions differ from the current reading")
     sources <- o .: "lawSources"
     record <- o .: "lawRecord"
+    observations <- o .: "lawCases"
+    unless (observations == Book.lawCases) (fail "Changed instance evidence")
     credits <- o .: "lawCredits"
     unless (Map.keysSet credits == Set.fromList (map (conceptName . Form) [minBound..maxBound] ++
             map (Text.pack . show) ([minBound..maxBound] :: [LawSetId]))) (fail "Missing law owner")
@@ -219,7 +223,7 @@ instance FromJSON Catalogue where
         validSource (Form _) _ = False
         validSource (Class c) src =
           not (Text.null (Text.strip (passage src))) &&
-          not (Map.null (status src)) &&
+          not (Map.null (status src)) && status src == status (Book.classSource c) &&
           ((all original (status src) && Set.notMember c repaired) ||
             any (not . Text.null . Text.strip) (notes src))
     -- Reject stale or incomplete metadata before decoding all law trees,
@@ -232,7 +236,7 @@ instance FromJSON Catalogue where
         matches _ = False
     let reviewed f = nub
           [PaperSource (citation d) at | d <- documents record, kind d == Paper,
-            (at,e) <- entries d, Written (LawRef _ (PresentationLaw g _)) <- [docDisposition e], f == g]
+            (at,ps) <- entries d, e <- flatten (toList ps), Written (LawRef _ (PresentationLaw g _)) <- [docDisposition e], f == g]
     unless (and [case (src,reviewed f) of
                    (BasedOn _,[]) -> True
                    (_,sourcesForForm) -> [src] == sourcesForForm
@@ -260,9 +264,24 @@ instance FromJSON Catalogue where
           | s <- sets, let k = lawSetId s]
         rows c qualify labels ls =
           [(LawRef c (qualify (name l)), labels Map.! name l, equation l) | l <- ls]
-    unless (Map.fromList [(k,Set.fromList (map name ls)) | (k,_,_,ls) <- extra] == fmap Map.keysSet credits)
+    unless (credits == Book.supplementary && Map.fromList [(k,Set.fromList (map name ls)) | (k,_,_,ls) <- extra] == fmap Map.keysSet credits)
       (fail "Incomplete supplementary law credits")
     checked $ validateReadings record $ concat $
       [rows c ClassLaw (status src) (laws (documentation (classes Map.! k))) | (k@(Class c),src) <- Map.toList sources] ++
       [rows c qualify (credits Map.! k) ls | (k,c,qualify,ls) <- extra]
-    Catalogue versions sources sets record credits items <$> o .: "relationships" <*> o .: "comparisons" <*> o .: "atlas"
+    let known test = case caseLaw test of
+          LawRef c (ClassLaw label) ->
+            let k = Class c
+                matchesHead i = last (Text.splitOn " => " (instanceType i)) == caseInstance test
+            in Map.member label (status (sources Map.! k)) &&
+               length (filter matchesHead (instances (documentation (classes Map.! k)))) == 1
+          _ -> False
+        casesFor r = filter ((==r) . caseLaw) observations
+        supported r s = let outcomes = [caseOutcome t | t <- casesFor r] in case s of
+          Refuted -> Differs `elem` outcomes
+          Convention -> Differs `elem` outcomes && Agrees `elem` outcomes
+          _ -> True
+    unless (all known observations && and
+      [supported (LawRef c (ClassLaw n)) s | (Class c,src) <- Map.toList sources, (n,s) <- Map.toList (status src)])
+      (fail "Unattributed law observation or missing counterexample")
+    Catalogue versions sources sets record observations credits items <$> o .: "relationships" <*> o .: "comparisons" <*> o .: "atlas"

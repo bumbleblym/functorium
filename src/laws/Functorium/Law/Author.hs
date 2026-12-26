@@ -1,5 +1,5 @@
 {-# OPTIONS_GHC -O0 #-}
-{-# LANGUAGE OverloadedStrings #-}
+{-# LANGUAGE OverloadedStrings, TemplateHaskell #-}
 
 -- | Scoped vocabulary for writing the catalogue's equations.
 module Functorium.Law.Author where
@@ -7,6 +7,7 @@ module Functorium.Law.Author where
 import Data.List.NonEmpty (NonEmpty (..))
 import qualified Data.Map.Strict as Map
 import Data.Text (Text)
+import Data.Foldable (toList)
 import Data.String (IsString (..))
 import Language.Haskell.TH (Name)
 import qualified Data.Text as Text
@@ -83,6 +84,11 @@ resolveUses cls presented statement = do
     scoped = resolveIdentifier cls (ancestors cls)
     reference (Method n) = scoped n
     reference (Qualified c n) = resolveIdentifier c [] n
+    reference (At (Fixed t) c n)
+      | n `elem` [label | Method label <- toList statement] = do
+          r <- resolveIdentifier c [] n
+          pure $ if t == ''[] then C.Specialised c n C.ListMethod
+                 else if t == ''NonEmpty then C.Specialised c n C.NonEmptyMethod else r
     reference (At _ c n) = resolveIdentifier c [] n
     reference (LocalName n) = Right (C.Local n)
     reference (Presented n)

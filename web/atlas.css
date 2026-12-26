@@ -72,3 +72,9 @@
 .atlasPage td .tag:last-child {margin-bottom:0}
 .atlasPage td .tag:hover {background:var(--hover)}
 .operationFocus .providerLinks .tag {max-width:100%}
+
+.shapeNote {margin-bottom:12px;color:var(--mid);line-height:1.5}
+.methodList .moreMethods {border:none;margin:0}
+.methodList .moreMethods summary {width:fit-content;padding:6px 0;cursor:pointer;font-size:var(--font-sm);line-height:1.6;color:var(--accent)}
+.methodList .moreMethods div {border-left:1px solid var(--border);padding:4px 0 4px 12px}
+.methodList code {overflow-wrap:anywhere;white-space:normal}
