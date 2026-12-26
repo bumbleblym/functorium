@@ -50,7 +50,7 @@ a hypothesis has been missed or a source states another law.
   Add a reading and switch to a document ID when the work is reviewed.
 
 The [interchange](src/Functorium/LawExchange.hs) is generated.
-`catalogue.json` schema 3 carries the `lawBook` index. The
+`catalogue.json` schema 5 carries the `lawBook` index. The
 [Haskell projection](src/laws/Functorium/Law/Reading.hs) and
 [web projection](web/laws.js) recover source addresses, equations and
 credits. The decoder checks the vocabulary, declarations, internal
@@ -102,7 +102,7 @@ leastness requires an order.
 
 The printer must match the quoted equation, ignoring whitespace and treating
 `==` and `≡` (U+2261) as `=`. Thus `fmap id == id` needs no correction.
-Module paths in the original can abbreviate to exported names in the
+Hierarchical module paths in the original can abbreviate to exported names in the
 rendering. Concrete instance qualifiers still matter. Variable names,
 direction, parentheses and the number of equalities matter.
 
@@ -114,8 +114,12 @@ direction, parentheses and the number of equalities matter.
   intact after normalisation. For example, the naturality equation for
   `traverse` gets the premise `t is an ApplicativeTransformation`.
 * Use `notation` only for a checked change of spelling, such as grouping
-  at a different fixity or translating the paper’s product notation.
-  Haskell translates the quotation forward. Node checks it in reverse.
+  at a different fixity. Haskell checks it forward and Node in reverse.
+* When a source uses different expression syntax, give a `transcription`
+  with the reason, exact quoted equation and independently reviewed
+  rendering. For example, the paper uses an infix product where the book
+  applies `pair`. Check both texts directly. Do not rewrite operands,
+  introduce a concrete instance or erase a qualifier with a spelling rule.
 * When a source states a law in words or as a diagram, leave `equation`
   absent. Use `formalised` with a reason, a verbatim phrase or diagram
   label, and an independently written equation including its premises.
@@ -160,7 +164,7 @@ all instances under the premises, `ideal` for a desirable property,
 An ideal can have additional commitments on named heads. A requirement
 cannot also be optional, limited or denied. For example, “a popular
 definition” does not impose a requirement. Record named heads as a
-constructor and ordered binders. The decision uses the same positional
+constructor identity and ordered binders. The decision uses the same positional
 keys as GHC’s inventory. The Haskell projection reports each violation
 once, even if multiple inputs fail.
 
@@ -194,6 +198,11 @@ Run each side separately. Review the first difference at every tested
 head and record the reason with the reported statement ID. A new
 unexplained difference stops publication. Never change a requirement
 just because an instance violates it.
+
+The hierarchy uses the same `supports` assertions and observation table.
+Each `subject` is a law reference or a proposal key. The evidence scale
+in [the hierarchy](ARCHITECTURE.md#proposed-prerequisites) is independent
+of who wrote the claim. Even a successful experiment has a limited scope.
 
 `trials` gives the number of inputs actually run per law and head.
 A matching sample concerns only that observation. A prefix cannot

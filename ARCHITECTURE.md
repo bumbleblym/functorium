@@ -17,7 +17,7 @@ in [References](REFERENCES.md), outside the exported catalogue.
 
 | Document | Source and interpretation |
 | --- | --- |
-| `catalogue.json` | Version 3 class declarations, packages, presentations, law index and operation atlas. [data.js](web/data.js) indexes the entire catalogue for search and comparison before filtering the graph. |
+| `catalogue.json` | Version 5 class declarations, packages, presentations, law index and operation atlas. [data.js](web/data.js) indexes the entire catalogue for search and comparison before filtering the graph. |
 | `operations.json` | Standalone projection of the cube cells in the atlas. [Operations](src/Functorium/Operations.hs) derives signatures from coordinates. [Term](src/core/Functorium/Term.hs) defines and renders the syntax. A bare operation encodes structural fields. [Model](src/Functorium/Model.hs) selects the first binary provider as the primary graph link. |
 | `guide.json` | [Guide](src/Functorium/Guide.hs) links each operation and unit to all its providers, sources, diagram paths and examples. The build embeds marked definitions from [Constructions](src/Functorium/Constructions.hs) so the displayed code is what Cabal compiles. |
 | `comparisons.json` | Standalone projection of the atlas pairs and interactions. [Edges](src/Functorium/Edges.hs) enumerates differences. [Interactions](src/Functorium/Interactions.hs) attaches evidence to groups of operations independently of adjacency. |
@@ -99,7 +99,10 @@ book before the reading splice checks the equations. Editing the record
 alone reruns the audit without regenerating unchanged type witnesses.
 A restatement adds context to the quoted equation. A formalisation
 has a quoted phrase or diagram label and an independent rendering.
-An erratum carries the original and its repair. Our own claims have
+A transcription pins the exact source and the reviewed printed form
+when notation changes expression structure. An erratum carries the
+original and its repair. A retrieved page needs a URL and date. An
+archive URL and a SHA-256 digest can be supplied independently. Our own claims have
 provenance (`Derived`, `Proposed` or `Corrected`) and a kind
 (`Structural` or `Coherence`). Every law needs at least one assertion.
 
@@ -111,16 +114,27 @@ class comes from its equivalence. Modules use the catalogue package
 versions. Modules and works address shared quotation and assertion tables.
 The semantic hash pins the index, trial coverage, assessment and
 release versions. The decoder checks symbols and method uses against
-the declarations and fixities in the exchange. The producer additionally
-checks the local versions, vocabulary, GHC witnesses and results.
+the declarations and fixities in the exchange. Class, presentation,
+package and law-set identifiers are open on input. Unknown names must
+resolve inside the incoming release. Local identifiers stay available
+for typed declarations. Only the publisher requires the local versions,
+vocabulary, GHC witnesses and results. Printer role tags and uniqueness
+checks come from the same typed role inventory.
 
 [Model](src/Functorium/Model.hs) projects the book onto the hierarchy.
 The browser renders excerpts, credits, equations and reference spans.
 A separate Haskell projection derives obligations and violated heads
 from the wording and observations. A head key uses the ordered arguments
-of a GHC declaration with bound variables renamed by position. Display
-text plays no part in matching. Each observation names a statement
-fixing its law and outcome. For a quoted denial, three exact ranges
+of a GHC declaration with bound variables renamed by position. Resolve
+compiler types through public base exports by GHC identity. Keep package
+names without unit hashes, and distinguish same-named constructors in
+different namespaces. The declaration label remains available for display
+and for locating authored notes. Experiment lookup uses the actual
+`Typeable` identity and the same type translation as the declaration.
+The search takes its effect carrier from the type of the observation kit.
+
+Each observation names a supporting statement fixing its subject and
+outcome. The subject can be a law reference or a proposal key. For a quoted denial, three exact ranges
 bind the witness and results. For our own explanation, a passage in the
 editorial reading supplies the reason.
 
@@ -220,7 +234,7 @@ contains literal strings and `[identifier index, token]` pairs. This
 lets the web view label methods, constructors, functions and local
 definitions by identity even when two printed names coincide. A tuple
 can use a comma for its constructor. The Aeson decoder checks binding,
-references and the dictionary against the typed book. The web projection
+references and the dictionary against the exchanged owner blocks. The web projection
 also derives `leftInverse` from the tree. Older schema 1 downloads
 already carry display fields and still work in the frontend.
 
@@ -585,21 +599,69 @@ analogies. It does not add a superclass to the declaration.
 routes. For example, `Zip` in `semialign` and `Key.Zip` in `keys` have
 different parents. Only the Haddock anchor drops the qualifier.
 
-The [Functor layout](web/branches.js) defines one plane for each aspect
-ratio class. Branches are named groups of slots used to frame the camera.
-A branch jump preserves selection, filters and history. Fit and branch
-framing share the same toolbar clearances. If the initial branch would
-be too small to read, frame the selection with a nearby relative when
-one fits.
+[The layout](web/graph.js) ranks the proposed covering relation by longest
+parent path. Invariant is at rank zero, along with independent roots.
+Temporary points carry long edges across intermediate ranks during
+horizontal ordering. Neighbour sweeps keep the entry neighbourhood close.
+Packing uses actual label widths and merges overlapping intervals.
+Retiring labels keep a place based on their current parents. They cannot
+change a surviving class’s rank.
 
-The [renderer](web/graph.js) places siblings by rank and uses separate
-portrait layouts where needed. Each label has a fixed height and a width
-derived from its monospace identifier. Trim straight lines and the tangent
-of each curved endpoint to the label outline. The surrounding hit area
-does not affect arrow placement. Clip edges at the viewport,
-independently of whether both endpoint labels fit. Filters retain slots in the DOM so a focused path
-can show excluded prerequisites without relayout. Comparison suspends
-the graph and restores the viewport if its dimensions still match.
+Cache one geometry per page and density. Route the union of both edge sets
+around the same label boxes, reserving distinct arrowheads. Current shows
+its own edges and omits proposed-only labels. A toggle preserves positions,
+paths and the camera. Clip wires at the viewport even when one endpoint is
+outside it. Filters retain slots in the DOM so a focused path can reveal
+excluded prerequisites. Comparison suspends the graph and restores the
+viewport if its dimensions still match.
+
+[Branches](web/branches.js) frame packages present on the Functor page.
+Proposed classes and optics form groups by connected component. A branch
+jump preserves selection, filters and history. A small viewport initially
+frames the neighbourhood of the camera anchor.
+
+### Names in the proposed hierarchy
+
+Use a capability name without a `Functor` suffix. Start zip refinements
+with `Zip`. `ZipRetract` preserves information on equal shapes,
+`ZipAssociative` adds associativity and `ZipIsomorphism` adds the reverse
+law. End position bounds with `Shape`. `AffineShape` has at most one
+position per value, `SingletonShape` exactly one and `EmptyShape` none.
+`TotalLookup` returns a value for every key. The existing `Indexable` in
+`keys` retains its partial operation and its current parents. `Union`
+requires `Semialign` so `Align` still inherits it through `Union`.
+
+### Proposed prerequisites
+
+Schema 5 stores proposals as `Proposes` assertions in the reading index.
+`ParentsOf` is a complete replacement. `RequireParent` records a published
+requirement that may already be implied. A missing prerequisite needs
+`Withdraw` and a retired class needs `Retire` with its replacements.
+`Restate` and `WorksAs` are separate from class constraints. The latter
+identifies the missing prerequisite for an optics conversion.
+
+`Functorium.Hierarchy` composes substitutions before removing transitive
+arrows. It exports only differences from the atlas. The graph projection
+never participates in dictionary discovery or operation selection.
+Claims use keys such as `edge/Apply/Applicative` across releases.
+The common support scale is `Stated`, `ByType`, `ByLaws` and `Supported`.
+Origin and obligation remain independent. A typed conjecture has type
+support. A law with an applicable violation loses higher support.
+The hierarchy checks shared operation components for type evidence and
+compares mapped equation trees under variable renaming for law evidence.
+A mapping depends on the weaker of its two laws. Every model result has a
+`Supports` statement in the same reading index as the law experiments. A successful experiment
+supports only the indicated model. Failed models remain alongside it.
+Neither a shared signature nor a finite test proves universal agreement.
+
+When advancing the baseline, fetch the immutable release's catalogue, check
+its `test/semantic-hash.mjs` digest against its `test/catalogue.sha256`, and
+pin the commit, digest and the first field of each hierarchy assessment in
+[src/previous.json](src/previous.json). Carry an existing identity across
+a rename only where its meaning is unchanged. An absent assessment marks
+a new claim. The decoder checks the projection
+against the embedded evidence. Publication also checks the pin and reruns
+the typed witnesses against the build's libraries.
 
 ### Route compatibility
 
@@ -1045,29 +1107,3 @@ Push and pull request checks have no dependency on a macOS runner.
 The Nix package records the clean source revision in `revision.txt` and
 uses `local` for unversioned sources. Check the publish step and the
 served revision separately from the overall workflow result.
-
-### Proposed prerequisites
-
-Schema 4 stores proposals as `Proposes` assertions in the reading index.
-`ParentsOf` is a complete replacement. `RequireParent` records a published
-requirement that may already be implied. A missing prerequisite needs
-`Withdraw` and a retired class needs `Retire` with its replacements.
-`Restate` and `WorksAs` are separate from class constraints. The latter
-identifies the missing prerequisite for an optics conversion.
-
-`Functorium.Hierarchy` composes substitutions before removing transitive
-arrows. It exports only differences from the atlas. The graph projection
-never participates in dictionary discovery or operation selection.
-Claims use keys such as `edge/Apply/Applicative` across releases.
-Type evidence is a shared component. Law evidence additionally compares the
-mapped equation trees under variable renaming. A successful experiment
-supports only the indicated model. Failed models remain alongside it.
-Neither a shared signature nor a finite test proves universal agreement.
-
-When advancing the baseline, fetch the immutable release's catalogue, check
-its `test/semantic-hash.mjs` digest against its `test/catalogue.sha256`, and
-pin the commit, digest and the first field of each hierarchy assessment in
-`currentEvidence`. The pre-layer release has no assessment map. Absence means
-new, never an inferred earlier level. The decoder checks the projection
-against the embedded evidence. Publication also checks the pin and reruns
-the typed witnesses against the build's libraries.

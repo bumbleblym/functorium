@@ -167,7 +167,14 @@ Delete a whole module derived from the declarations, including one with
 empty readings. The combined shell compares exported names with GHCi
 using [module-inventory.py](test/module-inventory.py). Keep pending
 reviews distinct from reviewed sources with no claims.
-Round-trip a changed release and require the producer check to reject it.
+Round-trip a changed release with unfamiliar class, presentation, law-set
+and package names. Require the publisher to reject it and the decoder to
+reject a dangling identity. Mutate each printer role in turn, including
+duplicate, unknown and missing tags. Check that a reference at another
+instance cannot cover the owner's declaration in either Haskell or Node.
+Verify a section with a new anchor and resolve the cited section when
+several in one module contain equations. Exercise all four combinations
+of optional archive and digest on retrieved pages. Reject malformed pins.
 Try incompatible forces, an unread package file with a parent traversal,
 a floating repository revision and a reference cycle via a section.
 Remove an editorial assertion, blank the support of each observation,
@@ -177,6 +184,9 @@ each mutation to fail. Distinguish function and method references even
 when the source uses the same spelling. Require generated counterexamples
 for both suggestions and requirements, and reject missing trial coverage.
 Check the reported violations independently against the typed head keys.
+Use distinct constructors with the same occurrence. Fail if keys contain
+a GHC-internal module path. Compare incremental, clean and reading-only
+exports with `bash test/reading.sh` after changes to instance discovery.
 Reject a circular Foldable restatement. Require agreements and failures
 for Alt conventions, the IO violation of Alternative agreement and the
 two quoted Zip results. Delete a case and require decoding to fail.
@@ -868,8 +878,14 @@ Exercise `#page=functor&layer=proposed` and the current layer with
 `python3 -B test/render.py chromium --group branches`. The journey checks
 history, focus, search by alias and proposed removal on wide and narrow
 screens. Node checks complete parent sets, shared paths, every proposal's
-source, the union geometry and distinct arrowheads. The Haskell controls
-reject cycles, accidental withdrawals and unwarranted evidence promotions.
+source, old bookmarks, menu coverage and distinct arrowheads. Reverse
+the order of a synthetic chain, introduce a cycle, then check the actual
+longest parent rank on every page in both densities. Check every label's
+position on a live layer switch. Keep the `Semialign → Union → Align`
+path and distinguish `TotalLookup` from `Indexable`. Haskell rejects
+stale withdrawals, missing paths and unwarranted evidence promotions.
+Swap a proposal's model, subject or outcome while keeping the support
+statement. Each change must fail, just as an unbacked law observation does.
 
 ### Local Linux workflow
 
