@@ -6,7 +6,7 @@ export const frontendOnly = process.env.FUNCTORIUM_FRONTEND_ONLY === '1'
 export const metadata = [
   'functorium.cabal', 'cabal.project', 'cabal.project.local', 'cabal.project.freeze',
   'flake.nix', 'flake.lock', 'src/evidence/packages', 'src/evidence/import-modules',
-  'src/laws/readings.json',
+  'src/laws/readings.json', 'src/previous.json',
 ]
 
 const outputs = ['catalogue', 'operations', 'guide', 'comparisons'].map((name) => 'dist/' + name + '.json')

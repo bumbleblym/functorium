@@ -4,7 +4,7 @@
 {-# LANGUAGE DeriveGeneric #-}
 {-# LANGUAGE OverloadedStrings #-}
 
--- | Domain vocabulary and version 4 of the JSON interchange format.
+-- | Domain vocabulary and version 5 of the JSON interchange format.
 module Functorium.Model
   ( Catalogue (..), schemaVersion, checkBuild, lawAssessment, hierarchy
   , ClassId (..), PresentationId (..), ConceptId (..), conceptName
@@ -20,7 +20,7 @@ import Data.Aeson
 import Data.Aeson.Types (parseEither)
 import qualified Functorium.Hierarchy as H
 import Data.Foldable (toList)
-import Data.List (nub)
+import Data.List (nub, sortOn)
 import qualified Data.Set as Set
 import Data.Char (toLower)
 import Data.Map.Strict (Map)
@@ -34,12 +34,14 @@ import Functorium.Identifiers
 import Functorium.Law
 import Functorium.LawExchange (Language, localLanguage, encodeBook, readBook)
 import qualified Functorium.Laws as Book
-import Functorium.Operations (Operation, operationTerm)
+import Functorium.Operations (Operation, operationTerm, className)
 import GHC.Generics (Generic)
 
 -- | Primary graph destination for the binary operation.
 relatedClass :: Operation -> Maybe ClassId
-relatedClass = listToMaybe . providers . operationTerm
+relatedClass op = listToMaybe (sortOn priority (providers (operationTerm op)))
+  where
+    priority c = (conceptName (Class c) /= className op,conceptName (Class c))
 
 data Concept
   = Typeclass { package :: Package, moduleName :: Text, documentation :: Documentation }
@@ -113,7 +115,7 @@ atlasOptions = defaultOptions { fieldLabelModifier = lowerFirst . drop (length (
 instance ToJSON Atlas where toJSON = genericToJSON atlasOptions
 instance FromJSON Atlas where parseJSON = genericParseJSON atlasOptions
 
--- | A complete version 4 catalogue. The maps are indexed by stable IDs.
+-- | A complete version 5 catalogue. The maps are indexed by stable IDs.
 data Catalogue = Catalogue
   { packages :: Map Package Text
   , language :: Language
