@@ -677,7 +677,7 @@ annotation after renumbering. Compare CPU time and peak memory as well
 as elapsed time.
 
 Profile `node --cpu-prof --cpu-prof-dir=/tmp check.mjs` in the frontend
-shell with an existing snapshot. Keep all 101 samples per cubic, both
+shell with an existing snapshot. Keep all 101 samples per segment, both
 layouts, every package mask and every label integration direction.
 Check each unordered pair of nodes once per layout.
 
@@ -881,8 +881,14 @@ Exercise `#page=functor&layer=proposed` and the current layer with
 `python3 -B test/render.py chromium --group branches`. The journey checks
 history, focus, search by alias and proposed removal on wide and narrow
 screens. Node checks complete parent sets, shared paths, every proposal's
-source, old bookmarks, menu coverage and distinct arrowheads. Reverse
-the order of a synthetic chain and introduce a cycle. Reverse a nested
+source, old bookmarks, menu coverage and distinct arrowheads. In WebKit,
+Firefox and Chromium, compare screenshots with and without SVG markers.
+The painted centre of each sampled head must follow the final segment,
+including both long paths into `Phantom` and the vertical continuation.
+An automatic marker can point right in WebKit when its path ends with
+a zero tangent even though the path itself looks correct.
+
+Reverse the order of a synthetic chain and introduce a cycle. Reverse a nested
 diamond with arbitrary labels and break one of the two alternative paths.
 Recompute the longest parent paths from covers on every page in both
 densities. Only `Phantom` and `EmptyShape` use the closing ranks. Check

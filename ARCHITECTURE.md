@@ -625,8 +625,9 @@ gets priority over adjacent whitespace. Packing uses actual label widths
 and merges overlapping intervals.
 
 Cache one geometry per page and density. Route the union of both edge sets
-around the same label boxes, reserving distinct arrowheads. Current shows
-its own edges and omits proposed-only labels. A toggle preserves positions,
+around the same label boxes, reserving distinct arrowheads. Draw the
+waypoints as straight SVG segments so each marker has a nonzero final
+direction, including after a bend. Current shows its own edges and omits proposed-only labels. A toggle preserves positions,
 paths and the camera. Clip wires at the viewport even when one endpoint is
 outside it. Filters retain slots in the DOM so a focused path can reveal
 excluded prerequisites. Comparison suspends the graph and restores the

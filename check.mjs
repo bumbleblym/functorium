@@ -107,7 +107,7 @@ for (const [k, d] of Object.entries(entries)) {
   checkParents(k)
 }
 
-// Check each rendered cubic, including both halves of long routes.
+// Check every segment of both direct and routed arrows.
 function checkWire(graph, edge) {
   const { from, to } = edge
   const path = route(graph, edge)
@@ -115,14 +115,14 @@ function checkWire(graph, edge) {
     const gap = name === from || name === to ? -0.1 : 5
     return { name, cx, cy, dx: nodeW(name) / 2 + gap, dy: nodeH / 2 + gap }
   })
-  for (let i = 0; i < path.length - 1; i += 3) {
-    const [a, b, c, d] = path.slice(i, i + 4)
+  assert(path.length >= 2)
+  for (let i = 1; i < path.length; i++) {
+    const [ax, ay] = path[i-1], [bx, by] = path[i]
+    assert(ax !== bx || ay !== by, from + ' → ' + to + ' has a directionless segment')
     for (let j = 0; j <= 100; j++) {
-      const t = j / 100,
-        s = 1 - t
-      const [x, y] = [0, 1].map(
-        (k) => s ** 3 * a[k] + 3 * t * s * s * b[k] + 3 * t * t * s * c[k] + t ** 3 * d[k],
-      )
+      // Keep the same 101 sample locations, concentrated near the ends.
+      const t = j / 100, u = t * t * (3 - 2 * t)
+      const x = ax + u * (bx - ax), y = ay + u * (by - ay)
       assert(x >= 0 && x <= graph.w && y >= 0 && y <= graph.h, from + ' → ' + to + ' outside canvas')
       for (const { name, cx, cy, dx, dy } of obstacles) {
         if (!(Math.abs(x - cx) >= dx || Math.abs(y - cy) >= dy))

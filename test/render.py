@@ -3390,6 +3390,45 @@ def check_graph_sheet(browser, url):
     page.close()
 
 
+def check_arrowheads(page):
+    """Compare the painted triangle's centre with the last part of the shaft."""
+    # Sample both diagonals, the two long bent paths and the vertical join.
+    # SVG orient="auto" can be present even when every head points right.
+    heads = page.evaluate("""() => {
+      const arms = ['Contravariant','Functor']
+      return [...arms.map(id=>['Invariant',id]), ...arms.map(id=>[id,'Phantom']),
+        ['Phantom','EmptyShape']].map(([a,b])=>{
+        const wire=document.querySelector(`.wire[data-a="${a}"][data-b="${b}"]`)
+        const length=wire.getTotalLength(), matrix=wire.getScreenCTM()
+        const at=d=>wire.getPointAtLength(length-d).matrixTransform(matrix)
+        const tip=at(0), centre=at(5)
+        return [a,b,tip.x,tip.y,centre.x,centre.y,Math.hypot(matrix.a,matrix.b)]
+      })
+    }""")
+    def capture():
+        return Image.open(BytesIO(page.screenshot(scale="css"))).convert("RGB")
+
+    arrows = capture()
+    hide = page.add_style_tag(content="#wires .wire { marker-end: none !important }")
+    delta = ImageChops.difference(arrows, capture()).convert("L")
+    hide.evaluate("el=>el.remove()")
+    for a, b, x, y, cx, cy, scale in heads:
+        # The triangle's centroid lies five graph units behind its endpoint.
+        # Stay inside the gap to neighbouring markers.
+        radius = round(9 * scale)
+        weight = dx = dy = 0
+        for i in range(int(x)-radius, int(x)+radius+1):
+            for j in range(int(y)-radius, int(y)+radius+1):
+                if (i+.5-x)**2 + (j+.5-y)**2 > radius**2:
+                    continue
+                ink = delta.getpixel((i, j))
+                weight += ink
+                dx += ink * (i+.5-cx)
+                dy += ink * (j+.5-cy)
+        assert weight and dx**2+dy**2 < (1.5 * scale * weight)**2, (a, b, x, y, dx, dy, weight)
+
+
+
 def check_hierarchy(browser, url):
     """Switch layers without moving, remounting or losing the selected class."""
     errors = []
@@ -3431,6 +3470,7 @@ def check_hierarchy(browser, url):
             Math.abs(x("Functor")+x("Contravariant")-2*axis)<2 &&
             Math.abs(x("Phantom")-axis)<1 && Math.abs(x("EmptyShape")-axis)<1
         }"""), (w, "outer diamond")
+        check_arrowheads(page)
         assert page.locator(".node[data-slot=TotalLookup]").count() == 1
         assert page.locator(".node[data-slot=Indexable]").count() == 1
         for a,b in [("Semialign","Union"), ("Union","Align")]:

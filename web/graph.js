@@ -319,12 +319,14 @@ export function route(graph, { from, to }) {
   if (graph.pathsByPair) return graph.pathsByPair.get(from+'/'+to)
   const a = graph.coords[from], b = graph.coords[to]
   const start = boundary(a,b,nodeW(from),1), end = boundary(b,a,nodeW(to),3)
-  return [start,start,end,end]
+  return [start,end]
 }
 
 export function pathFor(graph, edge) {
   const [start, ...points] = route(graph, edge)
-  return 'M' + start + ' C' + points.join(' ')
+  // Give orient="auto" a real final direction. WebKit points a marker
+  // right if a cubic's last control point coincides with its endpoint.
+  return 'M' + start + ' L' + points.join(' ')
 }
 
 // Route a changed arrow around the union of label rectangles. A direct
@@ -353,7 +355,7 @@ function preparePaths(graph, edges) {
       const p=[x,Math.min(...between)-nodeH/2-10], q=[x,Math.max(...between)+nodeH/2+10]
       const start=boundary(a,p,nodeW(id),1), last=boundary(b,q,nodeW(tip),3)
       if (free(last)) {
-        paths.set(id+'/'+tip, [start,start,p,p,p,q,q,q,last,last])
+        paths.set(id+'/'+tip, [start,p,q,last])
         tips.push(last)
       }
     }
@@ -395,7 +397,7 @@ function preparePaths(graph, edges) {
           const path=[tip]
           for(let q=p;q!==a;q=prev.get(q)) path.unshift(q)
           path.unshift(boundary(a,path[0],nodeW(from),1))
-          return path.flatMap((q,i)=>i ? [path[i-1],q,q] : [q])
+          return path
         }
         for(const q of points) {
           const cost = costs.get(p)+distance(p,q)+12
