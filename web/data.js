@@ -64,7 +64,11 @@ function* projectReadings(record) {
         yield row('moduleHeader', module.name, claims(module.header))
         for (const [key, entries] of module.sections)
           yield row('moduleSection', [module.name,key], claims(entries))
-      } else if (module.doc.length) yield row('moduleSection', [module.name, 'laws'], module.doc)
+      } else if (module.doc.length) {
+        const anchor = module.classes.map(c => catalogue.lawSources?.[c.name]?.section).find(Boolean)
+        yield anchor ? row('moduleSection', [module.name,anchor], module.doc)
+          : row('moduleHeader', module.name, module.doc)
+      }
       if (module.seeAlso) yield row('moduleSection', [module.name, 'See also'], module.seeAlso)
       for (const [cls,doc,methods] of module.additional ?? []) {
         if (doc) yield row('otherClassDoc',[module.name,cls],claims(doc))

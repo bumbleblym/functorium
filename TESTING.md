@@ -689,7 +689,10 @@ Run `npm test` in `nix develop` for Cabal, export and Node checks. Use
 [existing JSON snapshot](README.md#development). It reports
 `dist/revision.txt` when supplied. Stale exports trigger a warning.
 Missing JSON files, malformed data and incompatible frontend behaviour
-still fail. The combined shell and packaged build require the current
+still fail. For schema 3 and 4 snapshots, Node checks the digest of the
+retired transcriptions, including each quotation, operands and rendered
+equation. Current exports reject unknown spelling rules.
+The combined shell and packaged build require the current
 catalogue hash. After `nix build`, run
 `nix develop .#frontend -c python3 test/snapshot.py` to exercise the
 downloaded layout without Haskell sources or a Cabal cache. Both browser

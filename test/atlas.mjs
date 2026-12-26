@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import assert from 'node:assert/strict'
 import { frontendOnly } from '../catalogue.mjs'
 import raw from '../dist/catalogue.json' with { type: 'json' }
@@ -298,10 +299,6 @@ function sourceSpelling(text, {kind,contents}) {
       return contents.reduceRight((s,[before,after]) => s.replaceAll(after,before),text)
     case 'negatedEquality': return text.replace(' = ',' ≢ ')
     case 'ignoredArgument': return text.replace(' = \\_ -> ',' _ = ')
-    // Downloaded snapshots through v4 used operand rewrites. Never accept
-    // these as respellings in new exports.
-    case 'qualifyFold': assert(raw.schemaVersion < 5); return text.replace(' = '+contents[0],' = ')
-    case 'dropQualifier': assert(raw.schemaVersion < 5); return text.replace(contents.split('.').at(-1),contents)
     case 'sectionOf': {
       const [op,arg] = contents
       return text.replace('\\x -> '+op+' x '+arg,'(`'+op+'` '+arg+')')
@@ -309,24 +306,6 @@ function sourceSpelling(text, {kind,contents}) {
     }
     case 'booleanPremise':
       return withoutDefinitions(text,contents).replace(' = True  ⇒  ',' ==> ')
-    case 'prefixSeq': {
-      assert(raw.schemaVersion < 5)
-      const [arg,binder] = contents ?? ['p',text.includes('seq p (\\_') ? 'f' : null]
-      const [lhs,rhs] = text.split('seq '+arg+' (')
-      assert(rhs.endsWith(')'))
-      const body = rhs.slice(0,-1)
-      return lhs + arg + ' `seq` ' + (binder ? body.replace('\\_','\\'+binder) : body)
-    }
-    case 'infixApplications': {
-      assert(raw.schemaVersion < 5)
-      const [op,fn,args,operators,defs] = contents
-      const term = t => /\s/.test(t) && !/^\(.*\)$/.test(t) ? '('+t+')' : t
-      let s = withoutDefinitions(text,defs)
-      for (const [a,b] of args.toReversed())
-        s = s.replace([fn,term(a),term(b)].join(' '),[a,op,b].join(' '))
-      for (const [a,b] of operators.toReversed()) s = s.replace(b,a)
-      return s
-    }
     // Before schema 2 these aliases carried no operands.
     case 'qualifyList': return text.replace(' = List.', ' = ')
     case 'qualifyNonEmpty': return text.replace(' = NonEmpty.', ' = ')
@@ -339,7 +318,7 @@ function sourceSpelling(text, {kind,contents}) {
         .replace('***','×').replace('pair (fmap f u) (fmap g v)','fmap f u ⋆ fmap g v')
         .replace('pair (pair u v) w','(u ⋆ v) ⋆ w').replace('pair u (pair v w)','u ⋆ (v ⋆ w)')
         .replace(/pair (\w+) (\w+)/g,'$1 ⋆ $2')
-    default: assert.fail('Unknown spelling ' + kind)
+    default: return undefined
   }
 }
 
@@ -447,7 +426,9 @@ function auditBook(classes) {
             recorded.set(at,unpack(ps))
           }
         } else if (m.doc.length) {
-          const at = address('moduleSection',[m.name,'laws'])
+          const anchors = new Set(m.classes.map(c => sources?.[c.name]?.section).filter(Boolean))
+          assert(anchors.size <= 1)
+          const at = anchors.size ? address('moduleSection',[m.name,...anchors]) : address('moduleHeader',m.name)
           expected.set(at,pkg)
           recorded.set(at,m.doc)
         }
@@ -529,7 +510,7 @@ function auditBook(classes) {
           const [id,name] = lawKey(e.disposition.contents)
           assert.equal(id,'Traversable')
           const credits = attribution('Traversable',name).readings
-          assert(credits.some(l => key(l) === address('moduleSection',['Data.Traversable','laws'])))
+          assert(credits.some(l => key(l) === address('moduleSection',[concepts[id].module,entries[id].section])))
           return name
         })
         assert.deepEqual(names.sort(),['Composition','Identity','Naturality'])
@@ -558,6 +539,7 @@ function auditBook(classes) {
   const current = [3,4,5].includes(raw.schemaVersion)
   const normal = text => text.replaceAll('==','=').replaceAll('≡','=').replace(/\s/g,'')
   const claims = new Set()
+  const retired = []
   for (const {source, entries:rows} of lawReadings) {
     const [pkg,version,location,at] = source.contents
     const cited = source.kind === 'citation'
@@ -655,7 +637,11 @@ function auditBook(classes) {
               assert.equal(normal(printed),normal(prefix + quoted),passage)
             } else {
               assert.equal(kind,'notation')
-              assert.equal(normal(sourceSpelling(printed,how)),normal(quoted),passage)
+              const source = sourceSpelling(printed,how)
+              if (source === undefined) {
+                assert(frontendOnly && raw.schemaVersion < 5)
+                retired.push(JSON.stringify([owner,name,how,quoted,printed]))
+              } else assert.equal(normal(source),normal(quoted),passage)
             }
           }
         } else if (!documents && correction?.kind === 'equivalenceSign') {
@@ -695,6 +681,13 @@ function auditBook(classes) {
       }
     }
   }
+  // Frozen releases encoded some transcriptions as operand rewrites.
+  // Check those historical quotes, operands and complete printed equations
+  // as a unit, without executing any of the retired transformations.
+  if (retired.length || [3,4].includes(raw.schemaVersion))
+    assert.equal(createHash('sha256').update(JSON.stringify(retired.sort())).digest('hex'),
+      '5c116506f8b989dac8ef45f6bb3d105ed9cff12386afb8eb1fb3e9ae50312234',
+      'Archived transcriptions differ from releases 5b43edb and 2ffc60b')
   assert.deepEqual([...expected.keys()],[])
   const active = new Set(), visited = new Set()
   function visit(at) {
