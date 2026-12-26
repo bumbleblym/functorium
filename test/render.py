@@ -3423,7 +3423,7 @@ def check_hierarchy(browser, url):
         page.keyboard.press("/")
         page.locator("#q").fill("R ∧ A")
         page.keyboard.press("Enter")
-        page.locator(".node[data-slot=AssociativeRetractingZip][aria-pressed=true]").wait_for()
+        page.locator(".node[data-slot=ZipAssociative][aria-pressed=true]").wait_for()
         assert "R ∧ A" in page.locator(".proposalList").text_content()
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
         fresh_document(page, url + f"?withdraw={w}#page=composition&layer=proposed&selected=MonadZip")

@@ -238,7 +238,9 @@ export function readRoute(hash, nearest) {
   const preferred = pageById(p.get('page')) ?? pageById(old?.[0])
   const valid = (key) => entries[p.get(key)]?.id
   const layer = hasLayers && p.get('layer')==='proposed' ? 'proposed' : 'current'
-  const extra = candidates.has(p.get('selected')) ? p.get('selected') : null
+  const requested = p.get('selected')
+  const migrated = candidates.has(requested) ? requested : new Map(Object.entries({"AssociativeRetractingZip": "ZipAssociative", "RetractingZip": "ZipRetract", "ShapeIsoZip": "ZipIsomorphism", "AffineFunctor": "AffineShape", "SingletonFunctor": "SingletonShape"})).get(requested)
+  const extra = candidates.has(migrated) ? migrated : null
   const selected = extra ?? valid('selected') ?? (p.has('page') ? preferred?.start : old?.[1]) ?? 'Applicative'
   const page = p.has('page') && !p.has('compare') && preferred && unionOf(preferred).slots.includes(slotOf(selected)) ? preferred : locate(selected, preferred)
   const point = byId.get(p.get('atlas') ?? p.get('operations')) ?? edge?.a ?? initialPoint

@@ -169,15 +169,15 @@ if (hasLayers) {
     Inplicative:'Inply', Inplus:'Inalt', Internative:'Inplicative Inplus',
     Apply:'Functor Inply', Alt:'Functor Inalt', Applicative:'Apply Inplicative', Plus:'Alt Inplus',
     Alternative:'Applicative Plus Internative', Branch:'Apply Alt', Fallback:'Applicative Alt',
-    Lookup:'Functor', Union:'Branch Lookup', Align:'Union Plus', Indexable:'Lookup',
-    Representable:'Union Fallback Indexable Distributive', Divise:'Contravariant Inply',
+    Lookup:'Functor', Union:'Branch Lookup Semialign', TotalLookup:'Lookup', Align:'Union Plus', Indexable:'Lookup',
+    Representable:'Union Fallback TotalLookup Distributive', Divise:'Contravariant Inply',
     Decide:'Contravariant Inalt', Divisible:'Divise Inplicative', Conclude:'Decide Inplus',
-    Decidable:'Divisible Conclude Internative', Filterable:'Functor', AffineFunctor:'Functor',
-    SingletonFunctor:'AffineFunctor', Phantom:'Functor Contravariant',
-    EmptyShape:'Phantom Alternative Decidable Filterable AffineFunctor Representable',
-    ComonadApply:'Comonad Apply', RetractingZip:'Functor',
-    AssociativeRetractingZip:'RetractingZip Apply', ShapeIsoZip:'AssociativeRetractingZip',
-    Zip:'ShapeIsoZip Semialign', Repeat:'Zip', Monad:'Applicative Bind', Category:'Semigroupoid',
+    Decidable:'Divisible Conclude Internative', Filterable:'Functor', AffineShape:'Functor',
+    SingletonShape:'AffineShape', Phantom:'Functor Contravariant',
+    EmptyShape:'Phantom Alternative Decidable Filterable AffineShape Representable',
+    ComonadApply:'Comonad Apply', ZipRetract:'Functor',
+    ZipAssociative:'ZipRetract Apply', ZipIsomorphism:'ZipAssociative',
+    Zip:'ZipIsomorphism Semialign', Repeat:'Zip', Monad:'Applicative Bind', Category:'Semigroupoid',
     Arrow:'Category Strong ProductProfunctor', ArrowChoice:'Arrow Choice SumProfunctor',
     ArrowLoop:'Arrow Costrong', Traversing:'Choice Strong', Mapping:'Closed Traversing',
   })) {
@@ -193,9 +193,11 @@ if (hasLayers) {
     [['Fold1','Fold'],['Traversal1','Traversal']])
   assert(!proposed.some(e=>[e.from,e.to].includes('MonadZip')))
   assert(prerequisites('MonadZip').slots.has('Monad'))
+  assert(prerequisites('Align',proposed).slots.has('Semialign'))
+  assert(!prerequisites('Representable',proposed).slots.has('Indexable'))
   assert(prerequisites('Decidable',proposed).slots.has('Decide'))
-  assert(!prerequisites('Apply',proposed).slots.has('RetractingZip'))
-  assert(!prerequisites('RetractingZip',proposed).slots.has('Apply'))
+  assert(!prerequisites('Apply',proposed).slots.has('ZipRetract'))
+  assert(!prerequisites('ZipRetract',proposed).slots.has('Apply'))
   assert.match(proposalDetails('Category'),/semigroupoids-.*classes.dot/)
   assert.match(proposalDetails('Decide'),/Decide → Decidable · inherited/)
   assert.match(proposalDetails('Arrow'),/Arrow restates Strong/)

@@ -28,20 +28,20 @@ experiments =
   , arrow "SumProfunctor" "ArrowChoice" $
       all (\v -> unwrapArrow (WrapArrow not +++! WrapArrow id) v == (not +++ id) v) sums
   ] ++
-  [ yes "class/AffineFunctor" "Maybe, Proxy, Const and Identity over Bool" $
+  [ yes "class/AffineShape" "Maybe, Proxy, Const and Identity over Bool" $
       all ((<=1) . length) [Nothing,Just False,Just True] && length (Proxy :: Proxy Bool) == 0 &&
       length (Const True :: Const Bool Bool) == 0 && all ((==1) . length . Identity) bits
-  , yes "class/SingletonFunctor" "Identity over Bool" $ all ((==1) . length . Identity) bits
-  , no "class/SingletonFunctor" "Nothing has no position" $ length (Nothing :: Maybe Bool) == 1
-  , yes "class/RetractingZip" "Lists with mzip, equal shapes up to length three" $
+  , yes "class/SingletonShape" "Identity over Bool" $ all ((==1) . length . Identity) bits
+  , no "class/SingletonShape" "Nothing has no position" $ length (Nothing :: Maybe Bool) == 1
+  , yes "class/ZipRetract" "Lists with mzip, equal shapes up to length three" $
       and [unzip (mzip a b) == (a,b) | a <- lists, b <- lists, length a == length b]
-  , no "class/RetractingZip" "Cartesian list application repeats elements" $
+  , no "class/ZipRetract" "Cartesian list application repeats elements" $
       unzip ((,) <$> bits <*> bits) == (bits,bits)
-  , yes "class/AssociativeRetractingZip" "ZipList and list mzip on Bool lists through length three" $
+  , yes "class/ZipAssociative" "ZipList and list mzip on Bool lists through length three" $
       and [zipper a b == mzip a b && (length a /= length b || unzip (zipper a b) == (a,b)) &&
            zipper a (zipper b c) == map (\((x,y),z) -> (x,(y,z))) (zipper (zipper a b) c)
           | a <- lists,b <- lists,c <- lists]
-  , yes "class/ShapeIsoZip" "ZipList, zipped Bool pairs through length three" $
+  , yes "class/ZipIsomorphism" "ZipList, zipped Bool pairs through length three" $
       and [uncurry zipper (unzip ps) == ps | ps <- samples pairs]
   , yes "edge/Apply/ComonadApply" "NonEmpty with pointwise application, extraction and duplication" $
       law (NE.zipWith ($)) (NE.zipWith ($))

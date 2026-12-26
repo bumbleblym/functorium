@@ -121,9 +121,9 @@ export function unionLayout(page, compact, slots) {
   if (slots.length === page.slots.length) return graph
   if (page.id==='functor') {
     Object.assign(coords,{
-      Branch:[995,255], Fallback:[1158,408], Union:[813,464],
-      RetractingZip:[522,94], AssociativeRetractingZip:[455,212], ShapeIsoZip:[508,452],
-      AffineFunctor:[1567,422], SingletonFunctor:[1808,530], Phantom:[2030,425],
+      TotalLookup:[660,398], Branch:[995,255], Fallback:[1158,408], Union:[813,464],
+      ZipRetract:[522,94], ZipAssociative:[455,212], ZipIsomorphism:[508,452],
+      AffineShape:[1567,422], SingletonShape:[1808,530], Phantom:[2030,425],
       EmptyShape:[1714,710], Traversal1:[1294,408], Traversal:[1294,465],
       Fold1:[1420,408], Fold:[1420,465],
     })

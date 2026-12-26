@@ -272,7 +272,8 @@ function showDetails() {
     const heading = esc(graphTitle())
     const details = state.operation ? operationDetails(state.operation,true) :
       `<div class="hero"><p class="lead">${state.layer==='proposed' ? 'Select a class to inspect its proposals, sources and evidence.' : 'Select a class to trace its prerequisites and explore its operations.'}</p>
-       <p>Arrows lead from a superclass to a class that requires it.</p></div>
+       <p>Arrows lead from a superclass to a class that requires it.</p>
+       ${state.layer==='proposed' ? '<details><summary>How proposed classes are named</summary><p>Names describe a capability without a Functor suffix. Zip starts each name in the pairing family. Shape ends each position bound. TotalLookup promises a value at every key. Indexable keeps its meaning from keys, where a missing key can fail.</p></details>' : ''}</div>
        <h2>Atlas operation</h2>
        <button class="tag" data-inspect="${esc(lastOperation)}">View providers of ${esc(operations.get(lastOperation).name)}</button>`
     panel.innerHTML = `<header class="classHead"><div class="nameRow"><h1>${heading}</h1></div></header>
@@ -591,8 +592,8 @@ $('#pages').innerHTML=pages.map(p=>'<button data-page="'+p.id+'">'+p.title+'</bu
 $('#pageMenu').innerHTML=pages.map(p=>'<button data-page="'+p.id+'"><span>'+p.title+'<small>'+p.hint+'</small></span>'+icon('check')+'</button>').join('')
 const extraBranches = {
   'Branch and fallback':['Apply','Alt','Branch','Fallback','Union','Applicative','Plus','Alternative'],
-  'Retracting zip':['RetractingZip','AssociativeRetractingZip','ShapeIsoZip','Zip','Apply'],
-  'Position bounds':['AffineFunctor','SingletonFunctor','EmptyShape','Phantom'],
+  'Retracting zip':['ZipRetract','ZipAssociative','ZipIsomorphism','Zip','Apply'],
+  'Position bounds':['AffineShape','SingletonShape','EmptyShape','Phantom'],
   'Optics':['Traversal','Traversal1','Fold','Fold1'],
 }
 $('#layerPicker').hidden=!hasLayers

@@ -6437,10 +6437,10 @@
       ]
     },
     {
-      "quotationText": "Union names the key set of a choice. Combine matching positions pointwise, with pairing on the intersection.",
+      "quotationText": "Union names the key set of a choice. Semialign preserves positions from either input. Combine matching positions pointwise, with pairing on the intersection.",
       "assertions": [
         {"disposition": {"kind": "proposes", "contents": {"kind": "introduce", "contents": ["Union", "Union"]}}},
-        {"disposition": {"kind": "proposes", "contents": {"kind": "parentsOf", "contents": ["Union", ["Branch", "Lookup"]]}}}
+        {"disposition": {"kind": "proposes", "contents": {"kind": "parentsOf", "contents": ["Union", ["Branch", "Lookup", "Semialign"]]}}}
       ]
     },
     {
@@ -6450,21 +6450,16 @@
       ]
     },
     {
-      "quotationText": "Union supplies alignment by key. Keeping Semialign as a separate prerequisite would require that operation twice.",
+      "quotationText": "TotalLookup gives every key a value. The existing Indexable from keys can fail on missing keys.",
       "assertions": [
-        {"disposition": {"kind": "proposes", "contents": {"kind": "withdraw", "contents": ["Semialign", "Align"]}}}
-      ]
-    },
-    {
-      "quotationText": "A total index means every key has a value.",
-      "assertions": [
-        {"disposition": {"kind": "proposes", "contents": {"kind": "parentsOf", "contents": ["Indexable", ["Lookup"]]}}}
+        {"disposition": {"kind": "proposes", "contents": {"kind": "introduce", "contents": ["TotalLookup", "total index"]}}},
+        {"disposition": {"kind": "proposes", "contents": {"kind": "parentsOf", "contents": ["TotalLookup", ["Lookup"]]}}}
       ]
     },
     {
       "quotationText": "A total map from Rep f supports lookup, pointwise pairing and left catch. Retain Distributive and recover the distribution by tabulating each output position.",
       "assertions": [
-        {"disposition": {"kind": "proposes", "contents": {"kind": "parentsOf", "contents": ["Representable", ["Union", "Fallback", "Indexable", "Distributive"]]}}}
+        {"disposition": {"kind": "proposes", "contents": {"kind": "parentsOf", "contents": ["Representable", ["Union", "Fallback", "TotalLookup", "Distributive"]]}}}
       ]
     },
     {
@@ -6506,15 +6501,15 @@
     {
       "quotationText": "Affine means at most one occupied position per value. Nothing, Proxy and Const have zero. Just and Identity have one. No lookup or key cardinality is required.",
       "assertions": [
-        {"disposition": {"kind": "proposes", "contents": {"kind": "introduce", "contents": ["AffineFunctor", "at most one"]}}},
-        {"disposition": {"kind": "proposes", "contents": {"kind": "parentsOf", "contents": ["AffineFunctor", ["Functor"]]}}}
+        {"disposition": {"kind": "proposes", "contents": {"kind": "introduce", "contents": ["AffineShape", "at most one"]}}},
+        {"disposition": {"kind": "proposes", "contents": {"kind": "parentsOf", "contents": ["AffineShape", ["Functor"]]}}}
       ]
     },
     {
       "quotationText": "Singleton requires exactly one position in every value. Identity qualifies and Maybe admits an empty value.",
       "assertions": [
-        {"disposition": {"kind": "proposes", "contents": {"kind": "introduce", "contents": ["SingletonFunctor", "exactly one"]}}},
-        {"disposition": {"kind": "proposes", "contents": {"kind": "parentsOf", "contents": ["SingletonFunctor", ["AffineFunctor"]]}}}
+        {"disposition": {"kind": "proposes", "contents": {"kind": "introduce", "contents": ["SingletonShape", "exactly one"]}}},
+        {"disposition": {"kind": "proposes", "contents": {"kind": "parentsOf", "contents": ["SingletonShape", ["AffineShape"]]}}}
       ]
     },
     {
@@ -6528,7 +6523,7 @@
       "quotationText": "EmptyShape names the unique shape with no data, avoiding the concrete type name Proxy. Empty keys permit total indexing without any occupied position.",
       "assertions": [
         {"disposition": {"kind": "proposes", "contents": {"kind": "introduce", "contents": ["EmptyShape", "Proxy"]}}},
-        {"disposition": {"kind": "proposes", "contents": {"kind": "parentsOf", "contents": ["EmptyShape", ["Phantom", "Alternative", "Decidable", "Filterable", "AffineFunctor", "Representable"]]}}}
+        {"disposition": {"kind": "proposes", "contents": {"kind": "parentsOf", "contents": ["EmptyShape", ["Phantom", "Alternative", "Decidable", "Filterable", "AffineShape", "Representable"]]}}}
       ]
     },
     {
@@ -6538,30 +6533,30 @@
       ]
     },
     {
-      "quotationText": "RetractingZip names information preservation. On equal shapes, unzipping after zip recovers both inputs. No associativity is assumed.",
+      "quotationText": "ZipRetract names information preservation. On equal shapes, unzipping after zip recovers both inputs. No associativity is assumed.",
       "assertions": [
-        {"disposition": {"kind": "proposes", "contents": {"kind": "introduce", "contents": ["RetractingZip", "R"]}}},
-        {"disposition": {"kind": "proposes", "contents": {"kind": "parentsOf", "contents": ["RetractingZip", ["Functor"]]}}}
+        {"disposition": {"kind": "proposes", "contents": {"kind": "introduce", "contents": ["ZipRetract", "R"]}}},
+        {"disposition": {"kind": "proposes", "contents": {"kind": "parentsOf", "contents": ["ZipRetract", ["Functor"]]}}}
       ]
     },
     {
-      "quotationText": "AssociativeRetractingZip adds associativity to retraction. The same zip gives application, as for ZipList and list mzip.",
+      "quotationText": "ZipAssociative adds associativity to retraction. The same zip gives application, as for ZipList and list mzip.",
       "assertions": [
-        {"disposition": {"kind": "proposes", "contents": {"kind": "introduce", "contents": ["AssociativeRetractingZip", "R ∧ A"]}}},
-        {"disposition": {"kind": "proposes", "contents": {"kind": "parentsOf", "contents": ["AssociativeRetractingZip", ["RetractingZip", "Apply"]]}}}
+        {"disposition": {"kind": "proposes", "contents": {"kind": "introduce", "contents": ["ZipAssociative", "R ∧ A"]}}},
+        {"disposition": {"kind": "proposes", "contents": {"kind": "parentsOf", "contents": ["ZipAssociative", ["ZipRetract", "Apply"]]}}}
       ]
     },
     {
-      "quotationText": "ShapeIsoZip adds zip after unzip as the inverse law on equal shapes. The implication back to retraction assumes polynomial functors.",
+      "quotationText": "ZipIsomorphism adds zip after unzip as the inverse law on equal shapes. The implication back to retraction assumes polynomial functors.",
       "assertions": [
-        {"disposition": {"kind": "proposes", "contents": {"kind": "introduce", "contents": ["ShapeIsoZip", "S ∧ A"]}}},
-        {"disposition": {"kind": "proposes", "contents": {"kind": "parentsOf", "contents": ["ShapeIsoZip", ["AssociativeRetractingZip"]]}}}
+        {"disposition": {"kind": "proposes", "contents": {"kind": "introduce", "contents": ["ZipIsomorphism", "S ∧ A"]}}},
+        {"disposition": {"kind": "proposes", "contents": {"kind": "parentsOf", "contents": ["ZipIsomorphism", ["ZipAssociative"]]}}}
       ]
     },
     {
       "quotationText": "Add alignment and its absorption laws to shape-preserving zip. Lists use zippy application here. Their Cartesian Apply is a different model.",
       "assertions": [
-        {"disposition": {"kind": "proposes", "contents": {"kind": "parentsOf", "contents": ["Zip", ["ShapeIsoZip", "Semialign"]]}}}
+        {"disposition": {"kind": "proposes", "contents": {"kind": "parentsOf", "contents": ["Zip", ["ZipIsomorphism", "Semialign"]]}}}
       ]
     },
     {
@@ -6573,7 +6568,7 @@
     {
       "quotationText": "Parallel comprehensions explain the Monad constraint. With liftM agreeing with fmap, information preservation and naturality require only a retracting zip beside Monad.",
       "assertions": [
-        {"disposition": {"kind": "proposes", "contents": {"kind": "retire", "contents": ["MonadZip", ["Monad", "RetractingZip"]]}}}
+        {"disposition": {"kind": "proposes", "contents": {"kind": "retire", "contents": ["MonadZip", ["Monad", "ZipRetract"]]}}}
       ]
     },
     {

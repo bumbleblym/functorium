@@ -553,7 +553,9 @@ checkHierarchy = do
     reject (extra "Duplicate" (Introduce "Branch" "Branch")) &&
     reject (extra "Conflict" (Withdraw "Apply" "Bind")) &&
     reject (extra "Cycle" (RequireParent "Monad" "Bind")) &&
-    reject (without (Withdraw "Semialign" "Align")) &&
+    reject (extra "Stale withdrawal" (Withdraw "Semialign" "Align")) &&
+    reject (Passage "Lost path" (Assertion Nothing Nothing (Proposes (ParentsOf "Union" ["Branch","Lookup"])) :| []) :
+      without (ParentsOf "Union" ["Branch","Lookup","Semialign"])) &&
     reject (without (Introduce "Branch" "Branch"))
   check "type coincidence does not establish agreement or a law mapping" $
     reject (extra "Invalid correspondence" (MapsLaw key
