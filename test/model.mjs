@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
-import { branches, branchFrame, functorLayout, nodeH, nodeW } from '../dist/branches.js'
-import { entries, pairings, sourceRoots } from '../dist/data.js'
+import { branches, branchFrame, extraBranches, nodeH, nodeW } from '../dist/branches.js'
+import { catalogue, entries, pairings, sourceRoots } from '../dist/data.js'
 import {
   pages,
   pageById,
@@ -134,6 +134,12 @@ for (const page of pages) {
   }
 }
 
+import { unionLayout, rankedLayout } from '../dist/graph.js'
+const chain = [{from:'A',to:'B'},{from:'B',to:'C'}]
+const simple = rankedLayout(['B','C','A'], chain, false)
+assert.deepEqual(simple,rankedLayout(['A','C','B'],chain.toReversed(),false))
+assert(simple.coords.A[1]<simple.coords.B[1] && simple.coords.B[1]<simple.coords.C[1])
+assert.throws(()=>rankedLayout(['A','B','C'],[...chain,{from:'C',to:'A'}],true),/cycle/)
 const functor = pageById('functor')
 assert.deepEqual(new Set(Object.values(branches).flat()), new Set(functor.slots))
 assert.deepEqual(new Set(functor.slots.map(id => entries[id].pkg)), new Set([
@@ -147,8 +153,8 @@ for (const id of ['Key.Zip', 'Contra.Representable', 'Contra.Adjunction']) {
   assert.equal(read('#page=functor&selected=' + id).selected, id)
 }
 for (const compact of [false, true]) {
-  const graph = functorLayout(compact)
-  for (const group of Object.values(branches)) {
+  const graph = unionLayout(functor,compact)
+  for (const group of [...Object.values(branches),...Object.values(extraBranches)]) {
     for (const [w, h] of [[300, 366], [382, 624], [462, 226], [918, 684]]) {
       const { x, y, scale } = branchFrame(graph, group, w, h)
       for (const id of group) {
@@ -164,13 +170,28 @@ import { hasLayers, candidates, proposed, proposalsFor, proposalDetails, levelCh
 import { graphLayer, unionOf } from '../dist/model.js'
 
 if (hasLayers) {
+  assert.deepEqual(new Set(Object.values(extraBranches).flat()),new Set(candidates.keys()))
+  for (const compact of [false,true]) {
+    const {coords} = unionLayout(functor,compact)
+    assert.equal(coords.Invariant[1],Math.min(...Object.values(coords).map(p=>p[1])))
+  }
+  const old = catalogue.schemaVersion === 4
+  const previous = {ZipRetract:'RetractingZip', ZipAssociative:'AssociativeRetractingZip',
+    ZipIsomorphism:'ShapeIsoZip', AffineShape:'AffineFunctor', SingletonShape:'SingletonFunctor'}
+  const name = s => old && previous[s] || s
+  if (!old) for (const [next,prior] of Object.entries(previous)) {
+    assert(!candidates.has(prior))
+    assert.equal(read('#page=functor&layer=proposed&selected='+prior).selected,next)
+  }
   for (const [child,parents] of Object.entries({
     Invariant:'', Functor:'Invariant', Contravariant:'Invariant', Inply:'Invariant', Inalt:'Invariant',
     Inplicative:'Inply', Inplus:'Inalt', Internative:'Inplicative Inplus',
     Apply:'Functor Inply', Alt:'Functor Inalt', Applicative:'Apply Inplicative', Plus:'Alt Inplus',
     Alternative:'Applicative Plus Internative', Branch:'Apply Alt', Fallback:'Applicative Alt',
-    Lookup:'Functor', Union:'Branch Lookup Semialign', TotalLookup:'Lookup', Align:'Union Plus', Indexable:'Lookup',
-    Representable:'Union Fallback TotalLookup Distributive', Divise:'Contravariant Inply',
+    Lookup:'Functor', Align:'Union Plus', Indexable:'Lookup',
+    ...(old ? {Union:'Branch Lookup',Representable:'Union Fallback Indexable Distributive'} :
+      {Union:'Branch Lookup Semialign', TotalLookup:'Lookup',Representable:'Union Fallback TotalLookup Distributive'}),
+    Divise:'Contravariant Inply',
     Decide:'Contravariant Inalt', Divisible:'Divise Inplicative', Conclude:'Decide Inplus',
     Decidable:'Divisible Conclude Internative', Filterable:'Functor', AffineShape:'Functor',
     SingletonShape:'AffineShape', Phantom:'Functor Contravariant',
@@ -181,8 +202,8 @@ if (hasLayers) {
     Arrow:'Category Strong ProductProfunctor', ArrowChoice:'Arrow Choice SumProfunctor',
     ArrowLoop:'Arrow Costrong', Traversing:'Choice Strong', Mapping:'Closed Traversing',
   })) {
-    const direct = proposed.filter(e=>e.to===child && e.kind!=='optics').map(e=>e.from)
-    assert.deepEqual(direct.sort(),parents.split(' ').filter(Boolean).sort(),child)
+    const direct = proposed.filter(e=>e.to===name(child) && e.kind!=='optics').map(e=>e.from)
+    assert.deepEqual(direct.sort(),parents.split(' ').filter(Boolean).map(name).sort(),child)
   }
   for (const {from,to,kind,key} of proposed) {
     if (key) for (const id of [from,to])
@@ -193,11 +214,11 @@ if (hasLayers) {
     [['Fold1','Fold'],['Traversal1','Traversal']])
   assert(!proposed.some(e=>[e.from,e.to].includes('MonadZip')))
   assert(prerequisites('MonadZip').slots.has('Monad'))
-  assert(prerequisites('Align',proposed).slots.has('Semialign'))
-  assert(!prerequisites('Representable',proposed).slots.has('Indexable'))
+  assert.equal(prerequisites('Align',proposed).slots.has('Semialign'),!old)
+  assert.equal(prerequisites('Representable',proposed).slots.has('Indexable'),old)
   assert(prerequisites('Decidable',proposed).slots.has('Decide'))
-  assert(!prerequisites('Apply',proposed).slots.has('ZipRetract'))
-  assert(!prerequisites('ZipRetract',proposed).slots.has('Apply'))
+  assert(!prerequisites('Apply',proposed).slots.has(name('ZipRetract')))
+  assert(!prerequisites(name('ZipRetract'),proposed).slots.has('Apply'))
   assert.match(proposalDetails('Category'),/semigroupoids-.*classes.dot/)
   assert.match(proposalDetails('Decide'),/Decide → Decidable · inherited/)
   assert.match(proposalDetails('Arrow'),/Arrow restates Strong/)

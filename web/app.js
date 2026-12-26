@@ -5,9 +5,9 @@ import { setupOperations } from './operations.js'
 import { operationDetails, provisionGraph, tableView } from './atlas.js'
 import { byId, pairFor, vertices } from './space.js'
 import { operations, providersOf, slices, entries, pairings, structuralLinks, contrasts, sourceRoots, papers, lawCredits, lawAddress, citationTitle, edition, targetLink } from './data.js'
-import { branches, branchFrame, nearbyFrame } from './branches.js'
+import { branches, extraBranches, branchFrame, nearbyFrame } from './branches.js'
 import { candidates, hasLayers, retired, supportLabels, proposalDetails } from './hierarchy.js'
-import { compactLayout, preparePaths, unionLayout, pathFor, nodeW, nodeH } from './graph.js'
+import { compactLayout, unionLayout, pathFor, nodeW, nodeH } from './graph.js'
 import { pages, pageById, libraries, slotOf, locate, unionOf, graphLayer, readRoute, writeRoute } from './model.js'
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 for (const el of $$('[data-icon]')) el.insertAdjacentHTML('afterbegin', icon(el.dataset.icon))
@@ -162,7 +162,7 @@ function readingBody(readings) {
   }
   function note(correction) {
     if (!correction || correction.kind === 'equivalenceSign') return ''
-    const label = { restated: 'Context', notation: 'Notation', formalised: 'Formalisation' }
+    const label = { restated: 'Context', notation: 'Notation', transcription: 'Transcription', formalised: 'Formalisation' }
     const why = Array.isArray(correction.contents) ? correction.contents[0] : correction.contents
     return `<p>${label[correction.kind] ?? 'Correction'} · ${esc(why ?? correction)}</p>`
   }
@@ -449,7 +449,7 @@ function frameGraph(slots, initial=false) {
  let view=slots && fitScale<.78 ? branchFrame(graph,slots,span,usable) : fit
  // Short landscape screens can fit less than one complete branch.
  if(initial && slots && view.scale<.67)
-   view=nearbyFrame(graph,slots,slotOf(state.selected),span,usable)
+   view=nearbyFrame(graph,slotOf(state.selected),span,usable)
  scale=view.scale
  zoom=scale/fitScale
  tx=width/2-view.x*scale
@@ -464,7 +464,9 @@ function graphInsets() {
 }
 function fitGraph(){frameGraph(null)}
 function frameSelection() {
- const slots=graph.page.id==='functor' && [...Object.values(branches),...Object.values(extraBranches)].find(group=>group.includes(slotOf(state.selected)))
+ const selected=slotOf(state.selected)
+ const slots=graph.page.id==='functor' && [selected,...new Set(unionOf(graph.page).edges.flatMap(e =>
+    e.to===selected?[e.from]:e.from===selected?[e.to]:[]))]
  frameGraph(slots,true)
 }
 function zoomAt(target,x=canvas.clientWidth/2,y=canvas.clientHeight/2){
@@ -511,8 +513,7 @@ function drawGraph() {
   const compact = compactLayout(page, canvas.clientWidth, canvas.clientHeight)
   const reset = graph?.page !== page || graph.compact !== compact
   if (reset) {
-    graph = { page, ...unionLayout(page, compact, union.slots) }
-    preparePaths(graph,[...new Map(union.edges.map(e=>[e.from+'/'+e.to,e])).values()])
+    graph = { page, ...unionLayout(page, compact) }
     coords = graph.coords
     plane.style.width = graph.w + 'px'
     plane.style.height = graph.h + 'px'
@@ -591,12 +592,6 @@ canvas.addEventListener('click',e=>{if(!dragged&&!e.composedPath().includes($('#
 
 $('#pages').innerHTML=pages.map(p=>'<button data-page="'+p.id+'">'+p.title+'</button>').join('')
 $('#pageMenu').innerHTML=pages.map(p=>'<button data-page="'+p.id+'"><span>'+p.title+'<small>'+p.hint+'</small></span>'+icon('check')+'</button>').join('')
-const extraBranches = {
-  'Branch and fallback':['Apply','Alt','Branch','Fallback','Union','Applicative','Plus','Alternative'],
-  'Retracting zip':['ZipRetract','ZipAssociative','ZipIsomorphism','Zip','Apply'],
-  'Position bounds':['AffineShape','SingletonShape','EmptyShape','Phantom'],
-  'Optics':['Traversal','Traversal1','Fold','Fold1'],
-}
 $('#layerPicker').hidden=!hasLayers
 // Cube vertices use data-layer for their tensor. Handling them here
 // would push a second route and interrupt the live formula animation.
@@ -611,7 +606,7 @@ $('#branch').innerHTML='Branches'+icon('down')
 $('#branchMenu').innerHTML='<button data-branch="">Fit all</button>'+Object.keys(branches).map(name=>
   '<button data-branch="'+esc(name)+'">'+esc(name)+'</button>').join('')
 $('#branchMenu').insertAdjacentHTML('beforeend',Object.keys(extraBranches).map(n=>
-  '<button hidden data-extra data-branch="'+n+'">'+n+'</button>').join(''))
+  '<button hidden data-extra data-branch="'+esc(n)+'">'+esc(n)+'</button>').join(''))
 $('#branchMenu').onclick=e=>{
   const option=e.target.closest('[data-branch]')
   if(!option)return

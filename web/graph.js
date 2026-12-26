@@ -1,93 +1,142 @@
-import { entries } from './data.js'
-import { functorLayout, nodeW, nodeH } from './branches.js'
+import { nodeW, nodeH } from './branches.js'
+import { unionOf } from './model.js'
+import { retired } from './hierarchy.js'
 export { nodeW, nodeH }
-
-// Class locations are independent of filters, focus and presentation.
-// The vertical ranks show progression. Siblings spread around their parent.
-const layouts = {
-  algebra: {
-    Semigroup: [0, 0], Monoid: [0, 1],
-  },
-  composition: {
-    Functor: [350, 0],
-    Applicative: [150, 1], Apply: [350, 1], Extend: [510, 1],
-    Alternative: [0, 2], Monad: [200, 2], Bind: [385, 2], Comonad: [565, 2],
-    MonadPlus: [70, 3], MonadFail: [228, 3], MonadFix: [374, 3], MonadZip: [520, 3],
-  },
-  profunctor: {
-    Profunctor: [920, 0], Functor: [1570, 0],
-    Strong: [680,1], Choice: [820,1], Costrong: [530,1], Cochoice: [1082,1], Closed: [963,1],
-    Traversing: [750,2], Mapping: [850,3], ProductProfunctor: [1245,1], SumProfunctor: [1442,1],
-    Bifoldable: [1740, 1], Bifunctor: [1598, 1], Bitraversable: [1640, 2],
-    Semigroupoid: [241, 0], Category: [241, 1], Arrow: [241, 2],
-    ArrowZero: [0, 3], ArrowChoice: [159, 3], ArrowApply: [325, 3], ArrowLoop: [480, 3],
-    ArrowPlus: [0, 4],
-  },
-}
-
-const portrait = {
-  composition: {
-    Functor: [165, 0],
-    Applicative: [35, 1], Apply: [190, 1], Extend: [325, 1],
-    Alternative: [0, 2], Bind: [190, 2], Comonad: [325, 2],
-    Monad: [145, 3], MonadPlus: [0, 4], MonadFail: [75, 5],
-    MonadFix: [290, 4], MonadZip: [215, 5],
-  },
-  profunctor: {
-    Profunctor: [48, 0], Functor: [269, 0],
-    Strong: [-290,1], Choice: [-150,1], Closed: [-20,1], Cochoice: [-420,1],
-    Costrong: [-545,1], ProductProfunctor: [-719,1], SumProfunctor: [-922,1],
-    Traversing: [-220,2], Mapping: [-120,3],
-    Bifoldable: [110, 1], Bifunctor: [269, 1], Bitraversable: [178, 2],
-    Semigroupoid: [178, 3], Category: [178, 4], Arrow: [178, 5],
-    ArrowZero: [0, 6], ArrowChoice: [122, 7], ArrowApply: [314, 6],
-    ArrowPlus: [-16, 7], ArrowLoop: [262, 7],
-  },
-}
 
 export function compactLayout(page, width, height) {
   return width < 700 && height > width * .9
 }
 
-export function layoutFor(page, compact) {
-  if (page.id === 'functor') return functorLayout(compact)
-  const positions = Object.entries((compact && portrait[page.id]) || layouts[page.id]).filter(([id]) => entries[id])
-  const step = compact ? 94 : 118
-  const left = Math.min(...positions.map(([slot, [x]]) => x - nodeW(slot) / 2)) - 26
-  const right = Math.max(...positions.map(([slot, [x]]) => x + nodeW(slot) / 2)) + 26
-  const coords = {}
-  for (const [slot, [x, row]] of positions) coords[slot] = [x - left, row * step + 42]
-  const h = Math.max(...Object.values(coords).map(([, y]) => y)) + 42
-  return { id: page.id, coords, w: right - left, h, compact }
+// Arrange an ordered row near its neighbours. Subtracting the cumulative
+// label widths turns non-overlap into monotonicity. Pool adjacent blocks
+// whose centres would cross, then restore the widths.
+function pack(row, desired, gap) {
+  const blocks = []
+  let offset = 0
+  for (const v of row) {
+    v.offset = offset + v.w/2
+    offset += v.w + gap
+    const b = {count:1, mass:1+16*v.affinity, mean:desired(v)-v.offset}
+    while (blocks.length && blocks.at(-1).mean > b.mean) {
+      const a = blocks.pop()
+      b.mean = (a.mean*a.mass+b.mean*b.mass)/(a.mass+b.mass)
+      b.mass += a.mass
+      b.count += a.count
+    }
+    blocks.push(b)
+  }
+  let i = 0
+  for (const b of blocks) for (let j=0; j<b.count; j++) {
+    const v = row[i++]
+    v.x = v.offset + b.mean
+  }
 }
 
-// Only a connection bypassing a rank needs a bend. Waypoints sit in
-// the white space between families, independent of camera and filtering.
-const curves = {
-  profunctor: Object.fromEntries(['Cochoice','Costrong','ProductProfunctor','SumProfunctor']
-    .map((id,i) => ['Profunctor/'+id, ([x,y],compact) => compact
-      ? [[x-180,y+40-i*13],[x-[468,593,767,970][i],y+42-i*9]] : null])),
+// Longest prerequisite chain gives the least possible rank of every
+// node. Intermediate vertices let non-adjacent ranks vote in the same
+// ordering sweeps as immediate neighbours. They never become labels.
+export function rankedLayout(slots, edges, compact, focus) {
+  const compare = (a,b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0
+  const make = (id,w) => ({id,w,parents:[],children:[],x:0})
+  const nodes = new Map([...slots].sort().map(id => [id,make(id,nodeW(id))]))
+  const arcs = new Map()
+  for (const {from,to} of edges) arcs.set(from+'/'+to,[nodes.get(from),nodes.get(to)])
+  for (const [a,b] of arcs.values()) b.parents.push(a)
+  function rank(v) {
+    if (v.busy) throw Error('Hierarchy cycle through '+v.id)
+    if (v.rank !== undefined) return v.rank
+    v.busy = true
+    v.rank = 1 + Math.max(-1,...v.parents.map(rank))
+    v.busy = false
+    return v.rank
+  }
+  const rows = Array.from({length:1+Math.max(...[...nodes.values()].map(rank))},()=>[])
+  for (const v of nodes.values()) {
+    rows[v.rank].push(v)
+    v.parents = []
+  }
+  function join(a,b) { a.children.push(b); b.parents.push(a) }
+  for (const key of [...arcs.keys()].sort()) {
+    const [a,b] = arcs.get(key)
+    let prev = a
+    for (let i=a.rank+1; i<b.rank; i++) {
+      const stub = make(key,2)
+      rows[i].push(stub)
+      join(prev,stub)
+      prev = stub
+    }
+    join(prev,b)
+  }
 
-  functor: {
-    'Functor/Applicative': [[1150, 120], [1180, 267]],
-    'Functor/Semialign': [[825, 191], [836, 210], [851, 310], [866, 410], [772, 488]],
-    'Functor/Unzip': [[825, 191], [836, 210], [851, 310], [866, 410], [772, 488]],
-    'Functor/Crosswalk': [[1110, 124], [1515, 137]],
-    'Functor/Keyed': [[1350, 180], [1820, 70]],
-    'Functor/Key.Zip': [[1350, -30], [1900, 45]],
-    'Functor/Adjustable': [[1310, -45], [2170, -9]],
-    'Functor/FunctorWithIndex': [[838, 196], [865, 182], [874, 309], [883, 436], [889, 485]],
-    'Foldable/FoldableWithIndex': [[1570, 119], [1595, 221], [1595, 310], [1595, 399], [1600, 425]],
-    'Traversable/TraversableWithIndex': [[1470, 169], [1325, 528]],
-    'Functor/Filterable': [[1230, 120], [1115, 390]],
-    'Traversable/Witherable': [[1190, 356], [1410, 514]],
-    'Functor/Adjunction': [[390, 90], [235, 172], [230, 275], [225, 350], [224, 369]],
-    'Contravariant/Divisible': ([x, y]) => [[x + 100, y + 45], [x + 78, y + 160]],
-    'Contravariant/Contra.Adjunction': ([x, y]) => [[x + 80, y + 55], [x + 34, y + 195]],
-  },
-  composition: {
-    'Functor/Comonad': (_, compact) => compact ? [[437, 16], [527, 108]] : [[645, 42], [752, 190]],
-  },
+  const gap = compact ? 20 : 32
+
+  // A high-degree parent has little information about sibling order.
+  // Weight each neighbour by the share of its edges reaching this row.
+  const neighbours = v => [...v.parents,...v.children]
+  for (const row of rows) for (const v of row) {
+    v.links = neighbours(v)
+    v.weight = 1 / Math.max(1,v.links.length)
+  }
+  // Keep the page entry and its close relatives in the middle. A hop
+  // through a large fan contributes less than a hop through a diamond.
+  const start = nodes.get(focus)
+  const all = rows.flat()
+  for (const v of all) v.affinity = Number(v === start)
+  for (let i=0; i<3; i++) {
+    for (const v of all) v.next = Math.max(v.affinity,...v.links.map(n=>n.affinity*n.weight))
+    for (const v of all) v.affinity = v.next
+  }
+  const near = v => start && v.affinity >= start.weight/Math.sqrt(nodes.size)
+  for (const row of rows) pack(row,()=>0,gap)
+  for (let i=0; i<24; i++) {
+    for (const row of i%2 ? rows.toReversed() : rows) {
+      for (const v of row) {
+        let centre = 0, weight = 0
+        for (const n of v.links) {
+          centre += n.weight*n.x
+          weight += n.weight
+        }
+        v.target = weight ? centre/(weight + 16*v.affinity) : v.x
+      }
+      if (i<12) {
+        row.sort((a,b) => a.target-b.target || a.x-b.x || compare(a,b))
+        const middle = row.filter(near)
+        if (middle.length) {
+          const sides = row.filter(v=>!near(v))
+          sides.splice(sides.filter(v=>v.target<0).length,0,...middle)
+          row.splice(0,row.length,...sides)
+        }
+      }
+      pack(row,v=>v.target,gap)
+    }
+  }
+  const vertices = [...nodes.values()]
+  const left = Math.floor(Math.min(...vertices.map(v=>v.x-v.w/2)))-36
+  const right = Math.ceil(Math.max(...vertices.map(v=>v.x+v.w/2)))+36
+  const step = compact ? 94 : 118
+  const coords = Object.fromEntries(vertices.map(v=>[v.id,[Math.round(v.x)-left,v.rank*step+48]]))
+  return {coords,w:right-left,h:(rows.length-1)*step+96,compact}
+}
+
+// Compute geometry once per page and density. A retired label reserves
+// its old parentage without changing the rank of any surviving child.
+const cache = new WeakMap()
+export function unionLayout(page, compact) {
+  if (!cache.has(page)) cache.set(page,new Map())
+  const layouts = cache.get(page)
+  if (!layouts.has(compact)) {
+    const u = unionOf(page)
+    const order = [...u.next,...[...u.old].filter(e=>retired.has(e.to))]
+    const graph = {id:page.id,...rankedLayout(u.slots,order,compact,page.start)}
+    preparePaths(graph,[...new Map(u.edges.map(e=>[e.from+'/'+e.to,e])).values()])
+    layouts.set(compact,graph)
+  }
+  return layouts.get(compact)
+}
+
+export function layoutFor(page,compact) {
+  const graph = unionLayout(page,compact)
+  return {...graph,coords:Object.fromEntries(page.slots.map(id=>[id,graph.coords[id]]))}
 }
 
 // Trim a ray to the actual label outline, including room for the tip.
@@ -98,16 +147,10 @@ function boundary([x, y], [u, v], width, gap) {
 }
 
 export function route(graph, { from, to }) {
-  if(graph.pathsByPair) return graph.pathsByPair.get(from+"/"+to)
-  const { coords, compact } = graph
-  const source = coords[from], target = coords[to]
-  const controls = curves[graph.id]?.[from + '/' + to]
-  const raw = typeof controls === 'function' ? controls(source, compact) : controls
-  const via = graph.offset ? raw?.map(([x,y])=>[x,y+graph.offset]) : raw
-  const start = boundary(source, via?.[0] ?? target, nodeW(from), 1)
-  const end = boundary(target, via?.at(-1) ?? source, nodeW(to), 3)
-  if (!via) return [start, start, end, end]
-  return [start, ...via, end]
+  if (graph.pathsByPair) return graph.pathsByPair.get(from+'/'+to)
+  const a = graph.coords[from], b = graph.coords[to]
+  const start = boundary(a,b,nodeW(from),1), end = boundary(b,a,nodeW(to),3)
+  return [start,start,end,end]
 }
 
 export function pathFor(graph, edge) {
@@ -115,43 +158,10 @@ export function pathFor(graph, edge) {
   return 'M' + start + ' C' + points.join(' ')
 }
 
-export function unionLayout(page, compact, slots) {
-  const graph = layoutFor(page, compact)
-  const {coords} = graph
-  if (slots.length === page.slots.length) return graph
-  if (page.id==='functor') {
-    Object.assign(coords,{
-      TotalLookup:[660,398], Branch:[995,255], Fallback:[1158,408], Union:[813,464],
-      ZipRetract:[522,94], ZipAssociative:[455,212], ZipIsomorphism:[508,452],
-      AffineShape:[1567,422], SingletonShape:[1808,530], Phantom:[2030,425],
-      EmptyShape:[1714,710], Traversal1:[1294,408], Traversal:[1294,465],
-      Fold1:[1420,408], Fold:[1420,465],
-    })
-  } else {
-    const step = compact ? 94 : 118
-    const dy = page.id==='composition' ? 3*step : step
-    for (const xy of Object.values(coords)) xy[1] += dy
-    graph.h += dy
-    graph.offset = dy
-    const x = coords.Functor[0]
-    coords.Invariant = [x,42]
-    if (page.id==='composition') {
-      const left = compact ? 86 : 100
-      Object.assign(coords,{
-        Inalt:[left,42+step],Inply:[left+194,42+step],
-        Inplus:[left,42+2*step],Inplicative:[left+194,42+2*step],
-        Internative:[left+374,42+2*step],Alt:[left,42+3*step],Plus:[compact ? 540 : left+32,42+3.5*step],
-      })
-      graph.w=Math.max(graph.w,left+525)
-    }
-  }
-  return graph
-}
-
 // Route a changed arrow around the union of label rectangles. A direct
 // segment wins when clear. Otherwise use visible corners and Euclidean
 // distance to the target. Each page reserves distinct arrowhead positions.
-export function preparePaths(graph, edges) {
+function preparePaths(graph, edges) {
   const boxes = Object.entries(graph.coords).map(([id,[x,y]]) => ({
     id,x,y,w:nodeW(id)/2+6,h:nodeH/2+6,
   }))

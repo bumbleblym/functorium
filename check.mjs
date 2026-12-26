@@ -11,7 +11,7 @@ import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { catalogue as data, entries, pairings, structuralLinks } from './dist/data.js'
-import { unionLayout, preparePaths, layoutFor, route, nodeW, nodeH } from './dist/graph.js'
+import { unionLayout, layoutFor, route, nodeW, nodeH } from './dist/graph.js'
 import { pages, unionOf, project, libraries } from './dist/model.js'
 
 execFileSync(process.execPath, ['--check', 'dist/app.js'])
@@ -172,13 +172,20 @@ for (const page of pages) {
   const union = unionOf(page)
   const uniqueEdges = [...new Map(union.edges.map(e=>[e.from+'/'+e.to,e])).values()]
   for (const compact of [false,true]) {
-    const graph = unionLayout(page,compact,union.slots)
+    const graph = unionLayout(page,compact)
     assert.deepEqual(Object.keys(graph.coords).sort(),[...union.slots].sort())
     for (const [a,[x,y]] of Object.entries(graph.coords)) {
       for (const [b,[u,v]] of Object.entries(graph.coords)) if(a < b)
         assert(Math.abs(y-v)>=nodeH+16 || Math.abs(x-u)>=(nodeW(a)+nodeW(b))/2+10,a+' overlaps '+b)
     }
-    preparePaths(graph,uniqueEdges)
+    const current = layoutFor(page,compact)
+    for (const slot of page.slots) assert.deepEqual(current.coords[slot],graph.coords[slot])
+    const levels = [...new Set(Object.values(graph.coords).map(p=>p[1]))].sort((a,b)=>a-b)
+    for (const {from,to} of union.next) assert(graph.coords[from][1]<graph.coords[to][1],from+' → '+to)
+    for (const id of new Set([...union.next].flatMap(e=>[e.from,e.to]))) {
+      const parents = [...union.next].filter(e=>e.to===id).map(e=>levels.indexOf(graph.coords[e.from][1]))
+      assert.equal(levels.indexOf(graph.coords[id][1]),1+Math.max(-1,...parents),id+' has wrong rank')
+    }
     const tips = uniqueEdges.map(e=>checkWire(graph,e).at(-1))
     for(const [i,[x,y]] of tips.entries())
       for(const [a,b] of tips.slice(i+1)) assert(Math.hypot(a-x,b-y)>=14,'Overlapping union arrows')

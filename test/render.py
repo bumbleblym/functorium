@@ -3168,10 +3168,11 @@ def check_atlas(browser, root):
             if cls == "Traversable":
                 assert laws.locator('.lawSource cite a').is_visible()
                 if data.get("lawBook"):
-                    anchors = [key for _,mod in book["modules"] for key,ps in mod["sections"]
+                    anchors = [anchor for _,mod in book["modules"] for anchor,ps in mod["sections"]
                                for _,ids in ps for i in ids
                                for d in [book["claims"][i]["disposition"]] if d["kind"] == "written"
-                               and d["contents"][0]["lawOwner"].get("class") == cls]
+                               and d["contents"][0]["lawOwner"].get("class") == cls
+                               and d["contents"][0]["lawName"] == book["articles"][cls][1]["contents"]]
                     assert anchors and laws.locator('.lawSource cite a').get_attribute("href").endswith("#"+anchors[0])
             badges = laws.locator('.law h4 small').all_text_contents()
             assert sum(label.endswith(' · Coherence') for label in badges) >= 2
@@ -3398,6 +3399,7 @@ def check_hierarchy(browser, url):
         page.evaluate("""() => {
           window.path = document.querySelector('.wire[data-a=Functor][data-b=Apply]')
           window.camera = document.querySelector('#plane').style.transform
+          window.positions = [...document.querySelectorAll('#nodes [data-slot]')].map(n=>[n,n.style.left,n.style.top])
           window.slot = document.querySelector('[data-slot=Apply]')
         }""")
         proposed.focus()
@@ -3406,7 +3408,12 @@ def check_hierarchy(browser, url):
         assert page.evaluate("""() =>
           window.path && window.path === document.querySelector('.wire[data-a=Functor][data-b=Apply]') &&
           window.camera === document.querySelector('#plane').style.transform &&
+          window.positions.every(([el,x,y]) => el.isConnected && el.style.left===x && el.style.top===y) &&
           window.slot === document.querySelector('.node[data-slot=Apply]')""")
+        assert page.locator(".node[data-slot=TotalLookup]").count() == 1
+        assert page.locator(".node[data-slot=Indexable]").count() == 1
+        for a,b in [("Semialign","Union"), ("Union","Align")]:
+            assert page.locator(f".wire[data-a={a}][data-b={b}]").count() == 1
         assert page.locator(".wire[data-a=Apply][data-b=Applicative]").get_attribute("data-level") == "ByType"
         assert not page.locator(".wire[data-a=Functor][data-b=Applicative]").count()
         # A tensor layer belongs to the cube. A vertex click must not
