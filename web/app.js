@@ -596,8 +596,10 @@ const extraBranches = {
   'Optics':['Traversal','Traversal1','Fold','Fold1'],
 }
 $('#layerPicker').hidden=!hasLayers
-document.addEventListener('click',e=>{
-  const control=e.target.closest('[data-layer]')
+// Cube vertices use data-layer for their tensor. Handling them here
+// would push a second route and interrupt the live formula animation.
+$('#explore').addEventListener('click',e=>{
+  const control=e.target.closest('button[data-layer]')
   if (!control || control.dataset.layer===state.layer) return
   drawer=false
   update({layer:control.dataset.layer})

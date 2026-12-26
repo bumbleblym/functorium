@@ -3402,6 +3402,14 @@ def check_hierarchy(browser, url):
           window.slot === document.querySelector('.node[data-slot=Apply]')""")
         assert page.locator(".wire[data-a=Apply][data-b=Applicative]").get_attribute("data-level") == "ByType"
         assert not page.locator(".wire[data-a=Functor][data-b=Applicative]").count()
+        # A tensor layer belongs to the cube. A vertex click must not
+        # dispatch another navigation or change the hierarchy preference.
+        page.locator("#toOperations").click()
+        before = page.evaluate("history.length")
+        page.locator("#vertices button:not(.chosen)[data-layer]").first.evaluate("el => el.click()")
+        assert page.evaluate("history.length") == before + 1
+        page.locator("#toGraph").click()
+        assert proposed.get_attribute("aria-pressed") == "true"
         page.locator(".node[data-slot=Branch]").click()
         assert "left distribution" in page.locator(".proposalList").text_content()
         if w < 500:
