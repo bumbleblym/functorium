@@ -587,9 +587,16 @@ function auditBook(classes) {
       if (lawRecord) assert.equal(code,undefined)
       if (disposition.kind === 'proposes') {
         assert(doc && raw.schemaVersion === 4 && !correction && !equation)
-        assert.equal(disposition.contents.kind,'requireParent')
-        const [from,to] = disposition.contents.contents
-        assert(raw.hierarchy.projection.assessments['edge/'+from+'/'+to])
+        const {kind,contents:[from,to]} = disposition.contents
+        const levels = raw.hierarchy.projection.assessments
+        if (kind==='restate') {
+          assert(passage.includes('instance '+from+' ') && passage.includes('=> '+to+' (WrappedArrow '))
+          assert(levels['restate/'+from+'/'+to])
+        } else {
+          assert.equal(kind,'requireParent')
+          assert.equal(passage,from.toLowerCase()+' -> '+to.toLowerCase()+' [style=dashed];')
+          assert(levels['edge/'+from+'/'+to])
+        }
         continue
       }
       const [owner,name] = documents && disposition.kind === 'written'
