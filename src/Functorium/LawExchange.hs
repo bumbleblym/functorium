@@ -42,7 +42,15 @@ quotationFor Identity = QId
 tagFor :: Role -> String
 tagFor = map toLower . show
 
-type Vocabulary = [(LawIdentifier,Maybe (Int,String),Maybe String)]
+instance ToJSON Role where toJSON = toJSON . tagFor
+instance FromJSON Role where
+  parseJSON value = do
+    tag <- parseJSON value
+    case [r | r <- [minBound..maxBound], tagFor r == tag] of
+      [r] -> pure r
+      _ -> fail ("Unknown printer role " ++ tag)
+
+type Vocabulary = [(LawIdentifier,Maybe (Int,String),Maybe Role)]
 type Contexts = [(String,ClassId)]
 data Language = Language Vocabulary Contexts deriving (Eq,Show)
 data Selection = Selection Coverage Excerpt (Map Text Text) deriving (Generic,Eq)
@@ -74,7 +82,7 @@ localLanguage :: [(Owner,ClassId,[Law])] -> Language
 localLanguage book = Language [(r,fixity r,role r) | r <- refs]
     [(show k,c) | (SetOwner k,c,_) <- book]
   where
-    roles = [(builtin (quotationFor k),tagFor k) | k <- [minBound..maxBound]]
+    roles = [(builtin (quotationFor k),k) | k <- [minBound..maxBound]]
     role r = lookup r roles
     fixity r = case operator r of Just (Operator n a) -> Just (n, show a); _ -> Nothing
     refs = Map.keys (Map.fromList [(r,()) | r <- map fst roles ++ [i | (_,_,ls) <- book, l <- ls, i <- identifiers l]])
@@ -119,6 +127,11 @@ readBook versions value = do
       quote = lookupId (IntMap.fromList (zip [0..] (quotations index)))
       fact = lookupId (IntMap.fromList (zip [0..] (claims index)))
       passage (t,as) = Passage <$> quote t <*> traverse fact as
+  let vocabulary = symbols index
+      special tag = case [r | (r,_,Just key) <- vocabulary, tag == key] of
+        [r@Builtin{}] -> pure r
+        _ -> fail ("Missing or ambiguous builtin " ++ tagFor tag)
+  roles <- traverse special (Map.fromList [(r,r) | r <- [minBound..maxBound]])
   ms <- traverse (traverse (traverse passage)) (modules index)
   ds <- traverse (traverse passage) (works index)
   own <- traverse passage (editorial index)
@@ -133,13 +146,9 @@ readBook versions value = do
   sources <- Map.traverseWithKey articlesFor (articles index)
   groups <- Map.fromList <$> traverse group (blocks index)
   let canonical = encodeBook lang sources record cases checked groups
-      vocabulary = symbols index
       refs = [r | (r,_,_) <- vocabulary]
       used = Map.fromList [(r,()) | r <- [i | ls <- Map.elems groups, l <- ls, i <- identifiers l] ++
-                                      [i | (i,_,Just tag) <- vocabulary, tag `elem` map tagFor [minBound..maxBound]]]
-      special tag = case [r | (r,_,Just key) <- vocabulary, tag == key] of
-        [r@Builtin{}] -> pure r
-        _ -> fail ("Missing or ambiguous builtin " ++ tag)
+                                      [i | (i,_,Just _) <- vocabulary]]
       op Nothing = pure Nothing
       op (Just (n,a)) | 0 <= n && n <= 9, [dir] <- filter ((==a) . show)
                         [AssociatesLeft,AssociatesRight,NonAssociative] = pure (Just (Operator n dir))
@@ -163,7 +172,6 @@ readBook versions value = do
     article <- maybe (fail "Missing class article") pure (Map.lookup (Class c) sources)
     let ls = Map.findWithDefault [] (ClassOwner c) groups
     audited (checkMethodUses c labels (concatMap identifiers ls) (lawless article))
-  roles <- traverse (special . tagFor) (Map.fromList [(r,r) | r <- [minBound..maxBound]])
   fixities <- Map.fromList <$> traverse (\(r,v,_) -> (,) r <$> op v) vocabulary
   let render = Syntax.renderLaw (roles Map.! Pair) (roles Map.! Minus) (\r -> Map.findWithDefault Nothing r fixities)
   audited $ validatePortable record [(LawRef who (name l),render l) | (who,ls) <- Map.toList groups, l <- ls]

@@ -598,6 +598,28 @@ checkCatalogue = do
   check "a builtin cannot cover a method of the same name" $
     methodCoverage Category (classRefs Category) Map.empty == Right () &&
     isLeft (methodCoverage Category (map erase (classRefs Category)) Map.empty)
+  check "other instances neither cover the owner nor require a local qualifier enumeration" $
+    let other :: LawIdentifier
+        other = Specialised Functor "fmap" (Specialisation "NewCarrier")
+    in isLeft (checkMethodUses Functor ["fmap"] [other] Map.empty) &&
+       fromJSON (toJSON other) == Success other && spelling other == "NewCarrier.fmap"
+  check "every printer role occurs exactly once and rejects unknown tags" $
+    let get k (JSON.Object o) = KeyMap.lookup k o
+        get _ _ = Nothing
+        reject book symbols = invalid "lawBook" (JSON.Object (KeyMap.insert "symbols" (toJSON symbols) book))
+    in case get "lawBook" encoded of
+      Just obj@(JSON.Object book) -> case fmap fromJSON (get "symbols" obj) of
+        Just (Success rows) ->
+          let eraseRole (sym,op,_) = (sym,op,Nothing :: Maybe Text.Text)
+              testRole row other =
+                let replace r = reject book (map (\x -> if x == row then r else x) rows)
+                    (sym,op,_) = row
+                in replace (eraseRole row) && replace (sym,op,Just "unknown") &&
+                   reject book (map (\x -> if x == other then let (s,o,_) = x; (_,_,tag) = row in (s,o,tag) else x) rows)
+              tagged = [t | t@(_,_,Just _) <- rows :: [(JSON.Value,JSON.Value,Maybe Text.Text)]]
+          in case tagged of a:b:rest -> testRole a b && all (`testRole` a) (b:rest); _ -> False
+        _ -> False
+      _ -> False
   check "lawless exceptions must be exact, named and justified" $
     let ls = filter (`notElem` [MethodRef Profunctor "#.",MethodRef Profunctor ".#"]) (classRefs Profunctor)
         missing = Map.fromList [("#.","first cast"),(".#","second cast")]
@@ -722,9 +744,9 @@ checkCatalogue = do
           verbal { docPassage = "Other text" }, verbal { docEquation = Just "identity law" },
           (claim "fmap id = id") { docDisposition = Written (ref { lawOwner = ClassOwner Applicative }) Required }]
   check "a transcription pins both the exact source and the checked rendering" $
-    let quote = "fmap id ≡ id"
+    let quote = "Prelude.fmap id ≡ id"
         readAs a b = readOne [(claim quote) { docCorrection = Just (Transcription "Original notation" a b) }]
-    in isLeft (readAs "other" "fmap id = id") && isLeft (readAs quote "fmap id = fmap id")
+    in readAs quote "fmap id = id" == Right () && isLeft (readAs "other" "fmap id = id") && isLeft (readAs quote "fmap id = fmap id")
   check "a list identity must name the concrete fold on the right" $
     let circular = "foldr f z = foldr f z . toList"
         qualifiedFold = "foldr f z = List.foldr f z . toList"
