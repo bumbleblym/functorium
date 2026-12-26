@@ -19,6 +19,7 @@ import Data.Text (Text)
 -- interpretation cannot promote the claim or refute the named witness.
 experiments :: [(Text,Text,Bool,Bool)]
 experiments =
+  concat
   [ arrow "Strong" "Arrow" $ all (\v -> unwrapArrow (first' (WrapArrow not)) v == first not v) pairs
   , arrow "Choice" "ArrowChoice" $ all (\v -> unwrapArrow (left' (WrapArrow not)) v == left not v) sums
   , arrow "Costrong" "ArrowLoop" $ all (\v -> unwrapArrow (unfirst (WrapArrow feedback)) v == loop feedback v) bits
@@ -26,7 +27,8 @@ experiments =
       all (\v -> unwrapArrow (WrapArrow not ***! WrapArrow id) v == (not *** id) v) pairs
   , arrow "SumProfunctor" "ArrowChoice" $
       all (\v -> unwrapArrow (WrapArrow not +++! WrapArrow id) v == (not +++ id) v) sums
-  , yes "class/AffineFunctor" "Maybe, Proxy, Const and Identity over Bool" $
+  ] ++
+  [ yes "class/AffineFunctor" "Maybe, Proxy, Const and Identity over Bool" $
       all ((<=1) . length) [Nothing,Just False,Just True] && length (Proxy :: Proxy Bool) == 0 &&
       length (Const True :: Const Bool Bool) == 0 && all ((==1) . length . Identity) bits
   , yes "class/SingletonFunctor" "Identity over Bool" $ all ((==1) . length . Identity) bits
@@ -53,7 +55,11 @@ experiments =
   where
     yes k s b = (k,s,True,b)
     no k s b = (k,s,False,b)
-    arrow a b = yes ("edge/" <> a <> "/" <> b) "WrappedArrow (→) on both Boolean inputs"
+    -- Each comparison checks both the proposed prerequisite and the
+    -- published restatement, sharing the same evaluated result.
+    arrow a b result =
+      [yes key "WrappedArrow (→) on Boolean inputs" result
+      | key <- ["edge/" <> a <> "/" <> b, "restate/" <> b <> "/" <> a]]
     feedback (x,y) = (not y,x)
     bits = [False,True]
     pairs = (,) <$> bits <*> bits

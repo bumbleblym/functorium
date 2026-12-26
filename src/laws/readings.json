@@ -4913,6 +4913,171 @@
   "documents": [
     {
       "citation": {
+        "title": "profunctors · WrappedArrow instances",
+        "authors": [
+          "Edward A. Kmett"
+        ],
+        "url": "https://hackage-content.haskell.org/package/profunctors-5.6.3/src/"
+      },
+      "kind": "PackageDocs",
+      "documentId": "profunctors-arrows",
+      "pin": {
+        "kind": "release",
+        "contents": [
+          "profunctors",
+          "5.6.3"
+        ]
+      },
+      "entries": [
+        [
+          {
+            "kind": "section",
+            "contents": "src/Data/Profunctor/Strong.hs L126–128"
+          },
+          [
+            {
+              "quotationText": "-- | 'Arrow' is 'Strong' 'Category'\ninstance Arrow p => Strong (WrappedArrow p) where\n  first' (WrapArrow k) = WrapArrow (first k)",
+              "assertions": [
+                {
+                  "disposition": {
+                    "kind": "proposes",
+                    "contents": {
+                      "kind": "restate",
+                      "contents": [
+                        "Arrow",
+                        "Strong"
+                      ]
+                    }
+                  }
+                }
+              ]
+            }
+          ]
+        ],
+        [
+          {
+            "kind": "section",
+            "contents": "src/Data/Profunctor/Choice.hs L133–134"
+          },
+          [
+            {
+              "quotationText": "instance ArrowChoice p => Choice (WrappedArrow p) where\n  left' (WrapArrow k) = WrapArrow (left k)",
+              "assertions": [
+                {
+                  "disposition": {
+                    "kind": "proposes",
+                    "contents": {
+                      "kind": "restate",
+                      "contents": [
+                        "ArrowChoice",
+                        "Choice"
+                      ]
+                    }
+                  }
+                }
+              ]
+            }
+          ]
+        ],
+        [
+          {
+            "kind": "section",
+            "contents": "src/Data/Profunctor/Strong.hs L375–376"
+          },
+          [
+            {
+              "quotationText": "instance ArrowLoop p => Costrong (WrappedArrow p) where\n  unfirst (WrapArrow k) = WrapArrow (loop k)",
+              "assertions": [
+                {
+                  "disposition": {
+                    "kind": "proposes",
+                    "contents": {
+                      "kind": "restate",
+                      "contents": [
+                        "ArrowLoop",
+                        "Costrong"
+                      ]
+                    }
+                  }
+                }
+              ]
+            }
+          ]
+        ]
+      ]
+    },
+    {
+      "citation": {
+        "title": "product-profunctors · WrappedArrow instances",
+        "authors": [
+          "Purely Agile"
+        ],
+        "url": "https://hackage-content.haskell.org/package/product-profunctors-0.11.1.1/src/"
+      },
+      "kind": "PackageDocs",
+      "documentId": "product-profunctors-arrows",
+      "pin": {
+        "kind": "release",
+        "contents": [
+          "product-profunctors",
+          "0.11.1.1"
+        ]
+      },
+      "entries": [
+        [
+          {
+            "kind": "section",
+            "contents": "Data/Profunctor/Product.hs L108–110"
+          },
+          [
+            {
+              "quotationText": "instance Arrow arr => ProductProfunctor (WrappedArrow arr) where\n  empty  = id\n  (***!) = (***)",
+              "assertions": [
+                {
+                  "disposition": {
+                    "kind": "proposes",
+                    "contents": {
+                      "kind": "restate",
+                      "contents": [
+                        "Arrow",
+                        "ProductProfunctor"
+                      ]
+                    }
+                  }
+                }
+              ]
+            }
+          ]
+        ],
+        [
+          {
+            "kind": "section",
+            "contents": "Data/Profunctor/Product.hs L159–160"
+          },
+          [
+            {
+              "quotationText": "instance ArrowChoice arr => SumProfunctor (WrappedArrow arr) where\n  (+++!) = (+++)",
+              "assertions": [
+                {
+                  "disposition": {
+                    "kind": "proposes",
+                    "contents": {
+                      "kind": "restate",
+                      "contents": [
+                        "ArrowChoice",
+                        "SumProfunctor"
+                      ]
+                    }
+                  }
+                }
+              ]
+            }
+          ]
+        ]
+      ]
+    },
+    {
+      "citation": {
         "title": "semigroupoids class relationships",
         "authors": [
           "Edward Kmett"
@@ -6433,36 +6598,6 @@
       "quotationText": "Tabulate the function that maps each key to the corresponding values. The converse is not assumed.",
       "assertions": [
         {"disposition": {"kind": "proposes", "contents": {"kind": "restate", "contents": ["Distributive", "Representable"]}}}
-      ]
-    },
-    {
-      "quotationText": "first restates first′ for the WrappedArrow interpretation.",
-      "assertions": [
-        {"disposition": {"kind": "proposes", "contents": {"kind": "restate", "contents": ["Arrow", "Strong"]}}}
-      ]
-    },
-    {
-      "quotationText": "left restates left′ on the corresponding sum branch.",
-      "assertions": [
-        {"disposition": {"kind": "proposes", "contents": {"kind": "restate", "contents": ["ArrowChoice", "Choice"]}}}
-      ]
-    },
-    {
-      "quotationText": "loop restates unfirst under product feedback.",
-      "assertions": [
-        {"disposition": {"kind": "proposes", "contents": {"kind": "restate", "contents": ["ArrowLoop", "Costrong"]}}}
-      ]
-    },
-    {
-      "quotationText": "Parallel composition (***) restates (***!) on wrapped arrows.",
-      "assertions": [
-        {"disposition": {"kind": "proposes", "contents": {"kind": "restate", "contents": ["Arrow", "ProductProfunctor"]}}}
-      ]
-    },
-    {
-      "quotationText": "Choice composition (+++) restates (+++!) on wrapped arrows.",
-      "assertions": [
-        {"disposition": {"kind": "proposes", "contents": {"kind": "restate", "contents": ["ArrowChoice", "SumProfunctor"]}}}
       ]
     },
     {
