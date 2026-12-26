@@ -649,7 +649,11 @@ checkCatalogue = do
            else m | m <- pkgModules p] }
         viaModule = edit seeAlso empty
         back = doc { entries = [at (Page 2) (link (ModuleTarget aModule))] }
+        retrieved = Retrieved "https://example.org" "2025-01-01"
+        archived = Just "https://archive.example.org/page"
     in validateReadings tree [] == Right () &&
+       and [validateReadings (sample [link (Pinned (retrieved a h))]) [] == Right ()
+           | a <- [Nothing,archived], h <- [Nothing,Just (Text.replicate 64 "a")]] &&
        validateReadings (sample [link (ModuleTarget aModule)]) [] == Right () &&
        validateReadings (sample [link (Within (PackageFile Base "doc/Laws.md") (Section "Naturality")),
          link (Within (Pinned (ArXiv "1202.2919v1")) (Equation "3"))]) [] == Right () &&
@@ -665,7 +669,8 @@ checkCatalogue = do
          tree { documents = [doc { documentId = "different" }] },
          tree { documents = [doc { pin = ArXiv "1202.2919" }] },
          tree { documents = [doc { pin = GitRevision "https://example.org/repo" "main" "README.md" }] },
-         tree { documents = [doc { pin = Archived "2025-01-01" "" }] },
+         tree { documents = [doc { pin = retrieved (Just "") Nothing }] },
+         tree { documents = [doc { pin = retrieved Nothing (Just "deadbeef") }] },
          tree { documents = [doc { pin = Release "pkg" "" }] }]
   check "the presentation cites the reviewed work and the exact location" $
     case concepts catalogue Map.! Form Monoidal of

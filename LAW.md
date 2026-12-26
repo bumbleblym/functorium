@@ -29,7 +29,10 @@ a hypothesis has been missed or a source states another law.
   Choose `Paper`, `Report`, `Wiki`, `Proposal`, `LawLibrary`, `PackageDocs`
   or `Readme`. A DOI or versioned arXiv identifier can pin a paper.
   Use a package and release, an HTTPS repository with full commit and
-  relative path, or a retrieval date and HTTPS archive link elsewhere.
+  relative path, or the retrieved page’s URL and date.
+  A `retrieved` pin carries the HTTPS URL, ISO date, optional HTTPS archive
+  URL and optional 64-digit hexadecimal SHA-256 digest. Use `null` separately
+  for each missing optional value.
   Group passages by section, page or equation label. Keep `#page=` out
   of citation URLs. For example, Monoidal cites section 7 of McBride
   and Paterson.

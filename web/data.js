@@ -32,6 +32,10 @@ function pinLink(pin,url) {
   switch (kind) {
     case 'arXiv': return ['arXiv ' + key, 'https://arxiv.org/abs/' + key]
     case 'doi': return ['DOI ' + key, 'https://doi.org/' + key]
+    case 'retrieved': {
+      const [page,date,archive,digest] = key
+      return ['Retrieved '+date+(digest ? ' · SHA-256 '+digest : ''),archive ?? page]
+    }
     case 'archived': return ['Archived ' + key[0], key[1]]
     case 'gitRevision': return [key[2]+' · '+key[1].slice(0,12), key[0]+'/blob/'+key[1]+'/'+key[2]]
     case 'release': return [key.join(' '), url ?? 'https://hackage.haskell.org/package/'+key.join('-')]

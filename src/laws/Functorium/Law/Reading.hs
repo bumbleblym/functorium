@@ -60,7 +60,7 @@ data DocumentF p = Document
   deriving (Eq,Show,Generic,Functor,Foldable,Traversable)
 -- A URL is a convenience for navigation. This key identifies the exact release.
 data Pin = Doi Text | ArXiv Text | GitRevision Text Text Text
-         | Archived Text Text | Release Text Text
+         | Retrieved Text Text (Maybe Text) (Maybe Text) | Release Text Text
   deriving (Eq,Ord,Show,Generic)
 data DocumentKind = Paper | Report | Wiki | Proposal | LawLibrary | PackageDocs | Readme
   deriving (Eq,Show,Generic)
@@ -263,10 +263,12 @@ validPin (ArXiv n) = case Text.splitOn "v" n of
 validPin (GitRevision repo commit path) =
   Text.isPrefixOf "https://" repo && Text.length commit `elem` [40,64] && Text.all isHexDigit commit &&
   validPath path
-validPin (Archived date link) = case Text.splitOn "-" date of
+validPin (Retrieved page date archive digest) = case Text.splitOn "-" date of
   [y,m,d] -> map Text.length [y,m,d] == [4,2,2] && all digits [y,m,d] &&
-             m >= "01" && m <= "12" && d >= "01" && d <= "31" && "https://" `Text.isPrefixOf` link
+             m >= "01" && m <= "12" && d >= "01" && d <= "31" &&
+             https page && all https archive && all (\h -> Text.length h == 64 && Text.all isHexDigit h) digest
   _ -> False
+  where https = maybe False nonblank . Text.stripPrefix "https://"
 validPin (Release pkg version) = nonblank pkg && all digits (Text.splitOn "." version)
 
 validPath :: Text -> Bool

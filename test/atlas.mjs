@@ -672,7 +672,7 @@ function auditBook(classes) {
               assert.match(contents[0],/^https:/)
               assert.match(contents[1],/^[0-9a-f]{40}$/)
               assert(contents[2] && !contents[2].includes('..'))
-            } else assert(['doi','arXiv','release','archived'].includes(kind))
+            } else assert(['doi','arXiv','release','archived','retrieved'].includes(kind))
           } else if (owner.kind === 'packageFile') assert(packages[owner.contents[0]] && owner.contents[1])
           else links.get(target).push(key(owner))
         }
