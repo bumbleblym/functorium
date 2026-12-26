@@ -1,3 +1,4 @@
+-- The audit traverses the source tree once per splice. Keep the many generic codecs cheap to build.
 {-# OPTIONS_GHC -O0 #-}
 {-# LANGUAGE DeriveTraversable, DeriveGeneric, OverloadedStrings #-}
 

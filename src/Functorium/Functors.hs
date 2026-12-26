@@ -1,3 +1,4 @@
+-- These articles are static data. Inlining the constructors enlarges the generated modules.
 {-# OPTIONS_GHC -O0 #-}
 {-# LANGUAGE OverloadedStrings #-}
 

@@ -1,4 +1,5 @@
 {-# LANGUAGE GADTs, OverloadedStrings #-}
+-- Signature fixtures use the shared compiled index. Avoid inlining each expected term.
 {-# OPTIONS_GHC -O0 #-}
 
 module Signatures (checkSignatures) where

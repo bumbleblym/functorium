@@ -1,3 +1,4 @@
+-- The law JSON bridge runs once per export. Keep the generated codecs small.
 {-# OPTIONS_GHC -O0 #-}
 {-# LANGUAGE DeriveGeneric, FlexibleContexts, FlexibleInstances, OverloadedStrings, GeneralizedNewtypeDeriving #-}
 

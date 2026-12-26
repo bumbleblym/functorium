@@ -1,3 +1,4 @@
+-- The generated witnesses need type checking only. Avoid optimising unused witness bodies.
 {-# OPTIONS_GHC -O0 #-}
 {-# LANGUAGE OverloadedStrings, TemplateHaskell, RankNTypes, KindSignatures, DeriveFunctor, DeriveFoldable, DeriveTraversable #-}
 

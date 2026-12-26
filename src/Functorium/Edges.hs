@@ -1,3 +1,4 @@
+-- The two tiny coordinate graphs are exported once. Skip optimiser work on the builders.
 {-# OPTIONS_GHC -O0 #-}
 {-# LANGUAGE OverloadedStrings #-}
 

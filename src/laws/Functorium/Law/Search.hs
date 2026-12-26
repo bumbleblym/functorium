@@ -1,3 +1,4 @@
+-- The generated dispatchers share this bounded search. Avoid inlining it into each signature.
 {-# OPTIONS_GHC -O0 #-}
 {-# LANGUAGE TemplateHaskell, RankNTypes, OverloadedStrings, ScopedTypeVariables #-}
 -- | Bounded falsification. Generate applications from the signature, and

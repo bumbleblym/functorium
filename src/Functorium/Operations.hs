@@ -1,3 +1,4 @@
+-- Only sixteen binary coordinates feed the export. Skip specialising the field builders.
 {-# OPTIONS_GHC -O0 #-}
 {-# LANGUAGE OverloadedStrings #-}
 

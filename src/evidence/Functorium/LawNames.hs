@@ -1,4 +1,5 @@
 {-# LANGUAGE TemplateHaskell #-}
+-- The splice produces a static symbol table. Avoid optimising every quoted name again.
 {-# OPTIONS_GHC -O0 #-}
 
 -- | Resolve the external vocabulary and operator declarations with GHC.

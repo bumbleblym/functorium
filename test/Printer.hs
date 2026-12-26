@@ -1,3 +1,4 @@
+-- Printer fixtures run once. Skip optimising the literal expression trees.
 {-# OPTIONS_GHC -O0 #-}
 {-# LANGUAGE OverloadedStrings #-}
 module Printer (checkPrinter) where

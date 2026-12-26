@@ -1,3 +1,4 @@
+-- The audit has already executed in TH. Keep its serialised result as a compact literal.
 {-# OPTIONS_GHC -O0 #-}
 {-# LANGUAGE OverloadedStrings, TemplateHaskell #-}
 

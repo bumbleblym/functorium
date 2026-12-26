@@ -1,4 +1,5 @@
 {-# LANGUAGE PackageImports, TemplateHaskell #-}
+-- The large literal is already encoded by the splice. Skip simplification on its decoding wrapper.
 {-# OPTIONS_GHC -F -pgmF src/evidence/import-modules #-}
 {-# OPTIONS_GHC -Wno-unused-imports -Wno-deprecations -O0 #-}
 

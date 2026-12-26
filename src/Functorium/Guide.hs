@@ -1,3 +1,4 @@
+-- The guide is a table of literals read once by the exporter. Keep code generation small.
 {-# OPTIONS_GHC -O0 #-}
 {-# LANGUAGE OverloadedStrings #-}
 

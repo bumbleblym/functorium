@@ -1,4 +1,5 @@
 {-# LANGUAGE DeriveGeneric, OverloadedStrings, TemplateHaskell #-}
+-- Project two small graphs once per export. Avoid specialising the graph and JSON traversals.
 {-# OPTIONS_GHC -O0 #-}
 -- | A second reading of prerequisites. No proposed constraint participates
 -- in instance discovery, law resolution or the operation index.

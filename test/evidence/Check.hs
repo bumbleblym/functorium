@@ -1,4 +1,5 @@
 {-# LANGUAGE TemplateHaskell #-}
+-- These checks run in the splice. Avoid specialising every fixture in the TH driver.
 {-# OPTIONS_GHC -O0 #-}
 
 module Check (checkProvisions) where

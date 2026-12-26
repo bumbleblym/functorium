@@ -1,3 +1,4 @@
+-- The exporter assembles these static articles once. Avoid inlining their literal text.
 {-# OPTIONS_GHC -O0 #-}
 {-# LANGUAGE OverloadedStrings #-}
 

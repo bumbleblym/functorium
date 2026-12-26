@@ -1,3 +1,4 @@
+-- These combinators construct syntax at build time. Avoid expanding them into every law.
 {-# OPTIONS_GHC -O0 #-}
 {-# LANGUAGE OverloadedStrings, TemplateHaskell #-}
 

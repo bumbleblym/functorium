@@ -1,4 +1,5 @@
 {-# LANGUAGE OverloadedStrings #-}
+-- The independent atlas audit runs once. Avoid specialising each JSON projection.
 {-# OPTIONS_GHC -O0 #-}
 
 -- | An independent reading of the exported atlas. Start with GHC's

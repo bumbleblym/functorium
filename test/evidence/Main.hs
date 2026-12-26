@@ -2,6 +2,7 @@
 {-# LANGUAGE TemplateHaskell #-}
 {-# LANGUAGE TypeFamilies #-}
 {-# LANGUAGE TypeOperators #-}
+-- Each splice checks the evidence during compilation. Only test reporting remains at runtime.
 {-# OPTIONS_GHC -O0 #-}
 
 -- Declared witnesses name imported class methods. Only derived witnesses

@@ -1,3 +1,4 @@
+-- The witness bindings establish types at compile time and need no runtime optimisation.
 {-# OPTIONS_GHC -O0 #-}
 {-# LANGUAGE AllowAmbiguousTypes, KindSignatures, ScopedTypeVariables, TypeApplications #-}
 {-# LANGUAGE TypeFamilies, FlexibleContexts, OverloadedStrings, NoMonoLocalBinds #-}

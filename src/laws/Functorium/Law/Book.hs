@@ -1,4 +1,4 @@
--- Share repeated literal subexpressions before generating both object formats.
+-- These declarations construct data once. Limit optimisation to sharing repeated literals.
 {-# OPTIONS_GHC -O0 -ffull-laziness -fcse #-}
 {-# LANGUAGE TypeFamilies, TypeOperators, FlexibleContexts, OverloadedStrings, RankNTypes, TemplateHaskell #-}
 

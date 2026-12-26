@@ -1,3 +1,4 @@
+-- Class pages are assembled once per export. Avoid specialising their text builders.
 {-# OPTIONS_GHC -O0 #-}
 {-# LANGUAGE OverloadedStrings #-}
 

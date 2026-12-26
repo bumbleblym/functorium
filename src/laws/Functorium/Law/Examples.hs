@@ -1,3 +1,4 @@
+-- Small fixed examples run once in the audit splice. Skip specialisation of witness calls.
 {-# OPTIONS_GHC -O0 #-}
 {-# LANGUAGE TemplateHaskell, KindSignatures, TypeApplications, ScopedTypeVariables, OverloadedStrings #-}
 {-# LANGUAGE NoMonomorphismRestriction, NoMonoLocalBinds, FlexibleContexts #-}

@@ -1,3 +1,4 @@
+-- These comparisons are static examples. Avoid expanding each record at its use sites.
 {-# OPTIONS_GHC -O0 #-}
 {-# LANGUAGE OverloadedStrings #-}
 
