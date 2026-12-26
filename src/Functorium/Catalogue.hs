@@ -9,6 +9,7 @@ import qualified Functorium.Laws as Book
 import qualified Data.Map.Strict as Map
 import Functorium.Declarations (packageVersions)
 import Functorium.Model
+import Functorium.Hierarchy (currentEvidence)
 import Functorium.LawExchange (localLanguage)
 import qualified Functorium.Atlas as A
 import Functorium.ClassEntry (Note (..), classEntry)
@@ -26,6 +27,7 @@ catalogue :: Catalogue
 catalogue = Catalogue
   { atlas = A.atlas (concepts catalogue)
   , lawSources = Map.fromList [(Class c, classSource c) | c <- [minBound .. maxBound]]
+  , proposalEvidence = currentEvidence
   , language = localLanguage Book.book
   , lawSets = transformationSets
   , lawRecord = bookRecord

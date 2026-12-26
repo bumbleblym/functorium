@@ -4913,6 +4913,181 @@
   "documents": [
     {
       "citation": {
+        "title": "semigroupoids class relationships",
+        "authors": [
+          "Edward Kmett"
+        ],
+        "url": "https://hackage-content.haskell.org/package/semigroupoids-6.0.2/src/img/classes.dot"
+      },
+      "kind": "PackageDocs",
+      "documentId": "semigroupoids-classes",
+      "pin": {
+        "kind": "release",
+        "contents": [
+          "semigroupoids",
+          "6.0.2"
+        ]
+      },
+      "entries": [
+        [
+          {
+            "kind": "section",
+            "contents": "semigroupoids.cabal · description"
+          },
+          [
+            {
+              "quotationText": "Solid edges indicate a subclass relationship that actually exists; dashed edges indicate a subclass relationship that /should/ exist, but currently doesn't.",
+              "assertions": [
+                {
+                  "disposition": {
+                    "kind": "refers",
+                    "contents": [
+                      {
+                        "kind": "packageFile",
+                        "contents": [
+                          "semigroupoids",
+                          "img/classes.dot"
+                        ]
+                      },
+                      "The published diagram marks proposed superclass relations."
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        ],
+        [
+          {
+            "kind": "section",
+            "contents": "img/classes.dot"
+          },
+          [
+            {
+              "quotationText": "apply -> applicative [style=dashed];",
+              "assertions": [
+                {
+                  "disposition": {
+                    "kind": "proposes",
+                    "contents": {
+                      "kind": "requireParent",
+                      "contents": [
+                        "Apply",
+                        "Applicative"
+                      ]
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "quotationText": "plus -> alternative [style=dashed];",
+              "assertions": [
+                {
+                  "disposition": {
+                    "kind": "proposes",
+                    "contents": {
+                      "kind": "requireParent",
+                      "contents": [
+                        "Plus",
+                        "Alternative"
+                      ]
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "quotationText": "bind -> monad [style=dashed];",
+              "assertions": [
+                {
+                  "disposition": {
+                    "kind": "proposes",
+                    "contents": {
+                      "kind": "requireParent",
+                      "contents": [
+                        "Bind",
+                        "Monad"
+                      ]
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "quotationText": "divise -> divisible [style=dashed];",
+              "assertions": [
+                {
+                  "disposition": {
+                    "kind": "proposes",
+                    "contents": {
+                      "kind": "requireParent",
+                      "contents": [
+                        "Divise",
+                        "Divisible"
+                      ]
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "quotationText": "decide -> decidable [style=dashed];",
+              "assertions": [
+                {
+                  "disposition": {
+                    "kind": "proposes",
+                    "contents": {
+                      "kind": "requireParent",
+                      "contents": [
+                        "Decide",
+                        "Decidable"
+                      ]
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "quotationText": "conclude -> decidable [style=dashed];",
+              "assertions": [
+                {
+                  "disposition": {
+                    "kind": "proposes",
+                    "contents": {
+                      "kind": "requireParent",
+                      "contents": [
+                        "Conclude",
+                        "Decidable"
+                      ]
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "quotationText": "semigroupoid -> category [style=dashed];",
+              "assertions": [
+                {
+                  "disposition": {
+                    "kind": "proposes",
+                    "contents": {
+                      "kind": "requireParent",
+                      "contents": [
+                        "Semigroupoid",
+                        "Category"
+                      ]
+                    }
+                  }
+                }
+              ]
+            }
+          ]
+        ]
+      ]
+    },
+    {
+      "citation": {
         "title": "Applicative programming with effects",
         "authors": ["Conor McBride", "Ross Paterson"],
         "year": 2008,
@@ -5996,6 +6171,352 @@
       "assertions": [
         {"disposition": {"kind": "supports", "contents": ["search/Key.Zip/Left projection/Maybe", {"lawName": "Left projection", "lawOwner": {"class": "Key.Zip"}}, "Differs"]}},
         {"disposition": {"kind": "supports", "contents": ["search/Key.Zip/Right projection/Maybe", {"lawName": "Right projection", "lawOwner": {"class": "Key.Zip"}}, "Differs"]}}
+      ]
+    },
+    {
+      "quotationText": "Changing the parameter requires a function in each direction. This common structure has no mapping prerequisite.",
+      "assertions": [
+        {"disposition": {"kind": "proposes", "contents": {"kind": "parentsOf", "contents": ["Invariant", []]}}}
+      ]
+    },
+    {
+      "quotationText": "Pairing with an isomorphism works for producers and consumers alike.",
+      "assertions": [
+        {"disposition": {"kind": "proposes", "contents": {"kind": "parentsOf", "contents": ["Inply", ["Invariant"]]}}}
+      ]
+    },
+    {
+      "quotationText": "Choice with an isomorphism is the common structure of Alt and Decide.",
+      "assertions": [
+        {"disposition": {"kind": "proposes", "contents": {"kind": "parentsOf", "contents": ["Inalt", ["Invariant"]]}}}
+      ]
+    },
+    {
+      "quotationText": "Supply a product unit of type f ().",
+      "assertions": [
+        {"disposition": {"kind": "proposes", "contents": {"kind": "parentsOf", "contents": ["Inplicative", ["Inply"]]}}}
+      ]
+    },
+    {
+      "quotationText": "Supply a sum unit of type f Void.",
+      "assertions": [
+        {"disposition": {"kind": "proposes", "contents": {"kind": "parentsOf", "contents": ["Inplus", ["Inalt"]]}}}
+      ]
+    },
+    {
+      "quotationText": "Bundle both units and both operations without adding methods.",
+      "assertions": [
+        {"disposition": {"kind": "proposes", "contents": {"kind": "parentsOf", "contents": ["Internative", ["Inplicative", "Inplus"]]}}}
+      ]
+    },
+    {
+      "quotationText": "Use the forward function of invmap and ignore the inverse.",
+      "assertions": [
+        {"disposition": {"kind": "proposes", "contents": {"kind": "parentsOf", "contents": ["Functor", ["Invariant"]]}}}
+      ]
+    },
+    {
+      "quotationText": "Use the backward function of invmap and ignore the forward one.",
+      "assertions": [
+        {"disposition": {"kind": "proposes", "contents": {"kind": "parentsOf", "contents": ["Contravariant", ["Invariant"]]}}}
+      ]
+    },
+    {
+      "quotationText": "Pair by applying a mapped tuple constructor, then map the forward direction.",
+      "assertions": [
+        {"disposition": {"kind": "proposes", "contents": {"kind": "parentsOf", "contents": ["Apply", ["Functor", "Inply"]]}}}
+      ]
+    },
+    {
+      "quotationText": "Combine alternatives after mapping their injections.",
+      "assertions": [
+        {"disposition": {"kind": "proposes", "contents": {"kind": "parentsOf", "contents": ["Alt", ["Functor", "Inalt"]]}}}
+      ]
+    },
+    {
+      "quotationText": "Application without pure supplies pairing. Pure supplies the product unit.",
+      "assertions": [
+        {"disposition": {"kind": "proposes", "contents": {"kind": "parentsOf", "contents": ["Applicative", ["Apply", "Inplicative"]]}}}
+      ]
+    },
+    {
+      "quotationText": "The identity for choice supplies the sum unit.",
+      "assertions": [
+        {"disposition": {"kind": "proposes", "contents": {"kind": "parentsOf", "contents": ["Plus", ["Alt", "Inplus"]]}}}
+      ]
+    },
+    {
+      "quotationText": "Bundle applicative pairing and monoidal choice. Lists branch and IO falls back. Maybe and ZipList can satisfy both behaviours. No general interaction follows from the monoid laws.",
+      "assertions": [
+        {"disposition": {"kind": "proposes", "contents": {"kind": "parentsOf", "contents": ["Alternative", ["Applicative", "Plus", "Internative"]]}}}
+      ]
+    },
+    {
+      "quotationText": "Branch names left distribution. Applying a choice of functions branches into the choice of their applications, as in the MonadPlus reform.",
+      "assertions": [
+        {"disposition": {"kind": "proposes", "contents": {"kind": "introduce", "contents": ["Branch", "Branch"]}}},
+        {"disposition": {"kind": "proposes", "contents": {"kind": "parentsOf", "contents": ["Branch", ["Apply", "Alt"]]}}}
+      ]
+    },
+    {
+      "quotationText": "Fallback names left catch. A pure success absorbs the next choice, as in MonadOr.",
+      "assertions": [
+        {"disposition": {"kind": "proposes", "contents": {"kind": "introduce", "contents": ["Fallback", "Fallback"]}}},
+        {"disposition": {"kind": "proposes", "contents": {"kind": "parentsOf", "contents": ["Fallback", ["Applicative", "Alt"]]}}}
+      ]
+    },
+    {
+      "quotationText": "Mapping changes values without changing which keys are present.",
+      "assertions": [
+        {"disposition": {"kind": "proposes", "contents": {"kind": "parentsOf", "contents": ["Lookup", ["Functor"]]}}}
+      ]
+    },
+    {
+      "quotationText": "Union names the key set of a choice. Combine matching positions pointwise, with pairing on the intersection.",
+      "assertions": [
+        {"disposition": {"kind": "proposes", "contents": {"kind": "introduce", "contents": ["Union", "Union"]}}},
+        {"disposition": {"kind": "proposes", "contents": {"kind": "parentsOf", "contents": ["Union", ["Branch", "Lookup"]]}}}
+      ]
+    },
+    {
+      "quotationText": "Align becomes keywise union with nil as the empty choice.",
+      "assertions": [
+        {"disposition": {"kind": "proposes", "contents": {"kind": "parentsOf", "contents": ["Align", ["Union", "Plus"]]}}}
+      ]
+    },
+    {
+      "quotationText": "Union supplies alignment by key. Keeping Semialign as a separate prerequisite would require that operation twice.",
+      "assertions": [
+        {"disposition": {"kind": "proposes", "contents": {"kind": "withdraw", "contents": ["Semialign", "Align"]}}}
+      ]
+    },
+    {
+      "quotationText": "A total index means every key has a value.",
+      "assertions": [
+        {"disposition": {"kind": "proposes", "contents": {"kind": "parentsOf", "contents": ["Indexable", ["Lookup"]]}}}
+      ]
+    },
+    {
+      "quotationText": "A total map from Rep f supports lookup, pointwise pairing and left catch. Retain Distributive and recover the distribution by tabulating each output position.",
+      "assertions": [
+        {"disposition": {"kind": "proposes", "contents": {"kind": "parentsOf", "contents": ["Representable", ["Union", "Fallback", "Indexable", "Distributive"]]}}}
+      ]
+    },
+    {
+      "quotationText": "Split the input using the backward half of a product isomorphism.",
+      "assertions": [
+        {"disposition": {"kind": "proposes", "contents": {"kind": "parentsOf", "contents": ["Divise", ["Contravariant", "Inply"]]}}}
+      ]
+    },
+    {
+      "quotationText": "Route the input using the backward half of a sum isomorphism.",
+      "assertions": [
+        {"disposition": {"kind": "proposes", "contents": {"kind": "parentsOf", "contents": ["Decide", ["Contravariant", "Inalt"]]}}}
+      ]
+    },
+    {
+      "quotationText": "Pair consumers and add conquer as the product unit.",
+      "assertions": [
+        {"disposition": {"kind": "proposes", "contents": {"kind": "parentsOf", "contents": ["Divisible", ["Divise", "Inplicative"]]}}}
+      ]
+    },
+    {
+      "quotationText": "A consumer of Void supplies the sum unit.",
+      "assertions": [
+        {"disposition": {"kind": "proposes", "contents": {"kind": "parentsOf", "contents": ["Conclude", ["Decide", "Inplus"]]}}}
+      ]
+    },
+    {
+      "quotationText": "The two consumer operations and their units must cohere under reassociation and distribution.",
+      "assertions": [
+        {"disposition": {"kind": "proposes", "contents": {"kind": "parentsOf", "contents": ["Decidable", ["Divisible", "Conclude", "Internative"]]}}}
+      ]
+    },
+    {
+      "quotationText": "mapMaybe generalises mapping by allowing the result to be dropped.",
+      "assertions": [
+        {"disposition": {"kind": "proposes", "contents": {"kind": "parentsOf", "contents": ["Filterable", ["Functor"]]}}}
+      ]
+    },
+    {
+      "quotationText": "Affine means at most one occupied position per value. Nothing, Proxy and Const have zero. Just and Identity have one. No lookup or key cardinality is required.",
+      "assertions": [
+        {"disposition": {"kind": "proposes", "contents": {"kind": "introduce", "contents": ["AffineFunctor", "at most one"]}}},
+        {"disposition": {"kind": "proposes", "contents": {"kind": "parentsOf", "contents": ["AffineFunctor", ["Functor"]]}}}
+      ]
+    },
+    {
+      "quotationText": "Singleton requires exactly one position in every value. Identity qualifies and Maybe admits an empty value.",
+      "assertions": [
+        {"disposition": {"kind": "proposes", "contents": {"kind": "introduce", "contents": ["SingletonFunctor", "exactly one"]}}},
+        {"disposition": {"kind": "proposes", "contents": {"kind": "parentsOf", "contents": ["SingletonFunctor", ["AffineFunctor"]]}}}
+      ]
+    },
+    {
+      "quotationText": "Phantom names the ignored parameter. Neither direction of mapping needs to inspect a value of that type.",
+      "assertions": [
+        {"disposition": {"kind": "proposes", "contents": {"kind": "introduce", "contents": ["Phantom", "Phantom"]}}},
+        {"disposition": {"kind": "proposes", "contents": {"kind": "parentsOf", "contents": ["Phantom", ["Functor", "Contravariant"]]}}}
+      ]
+    },
+    {
+      "quotationText": "EmptyShape names the unique shape with no data, avoiding the concrete type name Proxy. Empty keys permit total indexing without any occupied position.",
+      "assertions": [
+        {"disposition": {"kind": "proposes", "contents": {"kind": "introduce", "contents": ["EmptyShape", "Proxy"]}}},
+        {"disposition": {"kind": "proposes", "contents": {"kind": "parentsOf", "contents": ["EmptyShape", ["Phantom", "Alternative", "Decidable", "Filterable", "AffineFunctor", "Representable"]]}}}
+      ]
+    },
+    {
+      "quotationText": "Both extract and duplicate should preserve application. Use pointwise application for the NonEmpty model. Cartesian application gives a separate, conflicting interpretation.",
+      "assertions": [
+        {"disposition": {"kind": "proposes", "contents": {"kind": "parentsOf", "contents": ["ComonadApply", ["Comonad", "Apply"]]}}}
+      ]
+    },
+    {
+      "quotationText": "RetractingZip names information preservation. On equal shapes, unzipping after zip recovers both inputs. No associativity is assumed.",
+      "assertions": [
+        {"disposition": {"kind": "proposes", "contents": {"kind": "introduce", "contents": ["RetractingZip", "R"]}}},
+        {"disposition": {"kind": "proposes", "contents": {"kind": "parentsOf", "contents": ["RetractingZip", ["Functor"]]}}}
+      ]
+    },
+    {
+      "quotationText": "AssociativeRetractingZip adds associativity to retraction. The same zip gives application, as for ZipList and list mzip.",
+      "assertions": [
+        {"disposition": {"kind": "proposes", "contents": {"kind": "introduce", "contents": ["AssociativeRetractingZip", "R ∧ A"]}}},
+        {"disposition": {"kind": "proposes", "contents": {"kind": "parentsOf", "contents": ["AssociativeRetractingZip", ["RetractingZip", "Apply"]]}}}
+      ]
+    },
+    {
+      "quotationText": "ShapeIsoZip adds zip after unzip as the inverse law on equal shapes. The implication back to retraction assumes polynomial functors.",
+      "assertions": [
+        {"disposition": {"kind": "proposes", "contents": {"kind": "introduce", "contents": ["ShapeIsoZip", "S ∧ A"]}}},
+        {"disposition": {"kind": "proposes", "contents": {"kind": "parentsOf", "contents": ["ShapeIsoZip", ["AssociativeRetractingZip"]]}}}
+      ]
+    },
+    {
+      "quotationText": "Add alignment and its absorption laws to shape-preserving zip. Lists use zippy application here. Their Cartesian Apply is a different model.",
+      "assertions": [
+        {"disposition": {"kind": "proposes", "contents": {"kind": "parentsOf", "contents": ["Zip", ["ShapeIsoZip", "Semialign"]]}}}
+      ]
+    },
+    {
+      "quotationText": "Repeat supplies the unit for this zip, just as pure supplies the unit for application.",
+      "assertions": [
+        {"disposition": {"kind": "proposes", "contents": {"kind": "parentsOf", "contents": ["Repeat", ["Zip"]]}}}
+      ]
+    },
+    {
+      "quotationText": "Parallel comprehensions explain the Monad constraint. With liftM agreeing with fmap, information preservation and naturality require only a retracting zip beside Monad.",
+      "assertions": [
+        {"disposition": {"kind": "proposes", "contents": {"kind": "retire", "contents": ["MonadZip", ["Monad", "RetractingZip"]]}}}
+      ]
+    },
+    {
+      "quotationText": "Mapping fst and snd gives canonical unzip. Its interaction laws constrain Zip.",
+      "assertions": [
+        {"disposition": {"kind": "proposes", "contents": {"kind": "restate", "contents": ["Unzip", "Functor"]}}}
+      ]
+    },
+    {
+      "quotationText": "Union expresses the keywise combination previously introduced by align.",
+      "assertions": [
+        {"disposition": {"kind": "proposes", "contents": {"kind": "restate", "contents": ["Semialign", "Union"]}}}
+      ]
+    },
+    {
+      "quotationText": "Zip from keys is the pairing part of keywise union.",
+      "assertions": [
+        {"disposition": {"kind": "proposes", "contents": {"kind": "restate", "contents": ["Key.Zip", "Union"]}}}
+      ]
+    },
+    {
+      "quotationText": "Tabulate the function that maps each key to the corresponding values. The converse is not assumed.",
+      "assertions": [
+        {"disposition": {"kind": "proposes", "contents": {"kind": "restate", "contents": ["Distributive", "Representable"]}}}
+      ]
+    },
+    {
+      "quotationText": "first restates first′ for the WrappedArrow interpretation.",
+      "assertions": [
+        {"disposition": {"kind": "proposes", "contents": {"kind": "restate", "contents": ["Arrow", "Strong"]}}}
+      ]
+    },
+    {
+      "quotationText": "left restates left′ on the corresponding sum branch.",
+      "assertions": [
+        {"disposition": {"kind": "proposes", "contents": {"kind": "restate", "contents": ["ArrowChoice", "Choice"]}}}
+      ]
+    },
+    {
+      "quotationText": "loop restates unfirst under product feedback.",
+      "assertions": [
+        {"disposition": {"kind": "proposes", "contents": {"kind": "restate", "contents": ["ArrowLoop", "Costrong"]}}}
+      ]
+    },
+    {
+      "quotationText": "Parallel composition (***) restates (***!) on wrapped arrows.",
+      "assertions": [
+        {"disposition": {"kind": "proposes", "contents": {"kind": "restate", "contents": ["Arrow", "ProductProfunctor"]}}}
+      ]
+    },
+    {
+      "quotationText": "Choice composition (+++) restates (+++!) on wrapped arrows.",
+      "assertions": [
+        {"disposition": {"kind": "proposes", "contents": {"kind": "restate", "contents": ["ArrowChoice", "SumProfunctor"]}}}
+      ]
+    },
+    {
+      "quotationText": "A Traversal1 works as a Traversal once Applicative supplies Apply. The current constraint does not entail that dictionary in GHC.",
+      "assertions": [
+        {"disposition": {"kind": "proposes", "contents": {"kind": "worksAs", "contents": ["Traversal1", "Traversal", "Apply", "Applicative"]}}}
+      ]
+    },
+    {
+      "quotationText": "A Fold1 works as a Fold once Applicative supplies Apply. The current constraint does not entail that dictionary in GHC.",
+      "assertions": [
+        {"disposition": {"kind": "proposes", "contents": {"kind": "worksAs", "contents": ["Fold1", "Fold", "Apply", "Applicative"]}}}
+      ]
+    },
+    {
+      "quotationText": "A strong category can thread an extra input. The WrappedArrow instances give first and parallel composition on pairs.",
+      "assertions": [
+        {"disposition": {"kind": "proposes", "contents": {"kind": "parentsOf", "contents": ["Arrow", ["Category", "Strong", "ProductProfunctor"]]}}}
+      ]
+    },
+    {
+      "quotationText": "A choice arrow can route one branch or combine two independent branch processes.",
+      "assertions": [
+        {"disposition": {"kind": "proposes", "contents": {"kind": "parentsOf", "contents": ["ArrowChoice", ["Arrow", "Choice", "SumProfunctor"]]}}}
+      ]
+    },
+    {
+      "quotationText": "Feedback removes a shared product component from both ends of an arrow.",
+      "assertions": [
+        {"disposition": {"kind": "proposes", "contents": {"kind": "parentsOf", "contents": ["ArrowLoop", ["Arrow", "Costrong"]]}}}
+      ]
+    },
+    {
+      "quotationText": "Replacing o by composition gives the same associative law up to variable names.",
+      "assertions": [
+        {"disposition": {"kind": "proposes", "contents": {"kind": "mapsLaw", "contents": ["edge/Semigroupoid/Category", {"lawOwner": {"class": "Semigroupoid"}, "lawName": "Associativity"}, {"lawOwner": {"class": "Category"}, "lawName": "Associativity"}]}}}
+      ]
+    },
+    {
+      "quotationText": "The composition law is unchanged when application uses the same pointwise pairing.",
+      "assertions": [
+        {"disposition": {"kind": "proposes", "contents": {"kind": "mapsLaw", "contents": ["edge/Apply/ComonadApply", {"lawOwner": {"class": "Apply"}, "lawName": "Composition"}, {"lawOwner": {"class": "ComonadApply"}, "lawName": "Composition"}]}}}
+      ]
+    },
+    {
+      "quotationText": "Under the agreement of zero with empty and of the two choices, the left identities coincide.",
+      "assertions": [
+        {"disposition": {"kind": "proposes", "contents": {"kind": "mapsLaw", "contents": ["edge/Plus/Alternative", {"lawOwner": {"class": "Plus"}, "lawName": "Left identity"}, {"lawOwner": {"class": "Alternative"}, "lawName": "Left identity"}]}}}
+      ]
+    },
+    {
+      "quotationText": "The corresponding right identities coincide under the same interpretation.",
+      "assertions": [
+        {"disposition": {"kind": "proposes", "contents": {"kind": "mapsLaw", "contents": ["edge/Plus/Alternative", {"lawOwner": {"class": "Plus"}, "lawName": "Right identity"}, {"lawOwner": {"class": "Alternative"}, "lawName": "Right identity"}]}}}
       ]
     }
   ]

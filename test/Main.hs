@@ -25,6 +25,7 @@ import qualified Data.Set as Set
 import Functorium.Evidence (Provision (..), providers, provisions)
 import qualified Functorium.Atlas as Atlas
 import qualified Functorium.Model as M
+import qualified Functorium.Hierarchy as H
 import Checked
 import qualified Functorium.Normal as Search
 import Timing (timed)
@@ -525,8 +526,48 @@ main = do
   timed "catalogue and codecs" checkCatalogue
   timed "operation coordinates" checkOperations
 
+checkHierarchy :: IO ()
+checkHierarchy = do
+  let ev = proposalEvidence catalogue
+      record = lawRecord catalogue
+      own = ourStatements record
+      extra q a = Passage q (Assertion Nothing Nothing (Proposes a) :| []) : own
+      reject xs = isLeft (hierarchy catalogue { lawRecord = record { ourStatements = xs } })
+      without a = [p | p <- own, Proposes a `notElem` fmap assertionDisposition (assertions p)]
+      key = "edge/Strong/Arrow"
+      old = H.previous ev
+      prior = old { H.levels = Map.singleton key H.Proposed }
+      bad change = isLeft (hierarchy catalogue { proposalEvidence = change })
+  graph <- either (fail . Text.unpack) pure (hierarchy catalogue)
+  check "only changes to covering arrows cross the wire" $
+    ("Strong","Arrow",["a"]) `elem` H.added graph &&
+    ("Decide","Decidable",["f"]) `notElem` H.added graph &&
+    ("Functor","Applicative",["f"]) `elem` H.suppressed graph
+  check "a previous level is distinct from a new claim" $
+    H.transition prior key H.Supported == (H.Supported,Just H.Proposed) &&
+    H.transition old key H.Supported == (H.Supported,Nothing) &&
+    bad ev { H.previous = old { H.catalogueHash = "unversioned" } }
+  check "unbacked, duplicate, conflicting and cyclic proposals fail" $
+    reject (extra "" (Restate "Arrow" "Choice")) &&
+    reject (extra "Duplicate" (Introduce "Branch" "Branch")) &&
+    reject (extra "Conflict" (Withdraw "Apply" "Bind")) &&
+    reject (extra "Cycle" (RequireParent "Monad" "Bind")) &&
+    reject (without (Withdraw "Semialign" "Align")) &&
+    reject (without (Introduce "Branch" "Branch"))
+  check "type coincidence does not establish agreement or a law mapping" $
+    reject (extra "Invalid correspondence" (MapsLaw key
+      (LawRef (ClassOwner Strong) "first' · unit") (LawRef (ClassOwner M.Arrow) "Identity"))) &&
+    bad ev { H.observations = [("edge/Strong/Arrow","broken",True,False)] } &&
+    bad ev { H.observations = [("edge/Invariant/Functor","unrelated",True,True)] }
+  let params = Map.fromList [("Adj",["f","u"]),("Rep",["r"]),("F",["t"])]
+      arcs = [("Rep","Adj",["u"]), ("F","Rep",["r"]), ("F","Adj",["u"]), ("F","Adj",["f"])]
+  check "covering respects the argument supplied along a path" $ case H.covering params arcs of
+    Right (covers,_) -> ("F","Adj",["f"]) `elem` covers && ("F","Adj",["u"]) `notElem` covers
+    _ -> False
+
 checkCatalogue :: IO ()
 checkCatalogue = do
+  checkHierarchy
   decoded <- either fail pure (eitherDecode (encode catalogue))
   check "Aeson byte round trip" (decoded == catalogue)
   let encoded = toJSON catalogue

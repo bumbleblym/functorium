@@ -1,0 +1,196 @@
+{-# LANGUAGE DeriveGeneric, OverloadedStrings #-}
+{-# OPTIONS_GHC -O0 #-}
+-- | A second reading of prerequisites. No proposed constraint participates
+-- in instance discovery, law resolution or the operation index.
+module Functorium.Hierarchy
+  ( Level(..), Release(..), Evidence(..), Projection(..), currentEvidence
+  , project, covering, transition, requirement, MethodIndex ) where
+
+import Control.Monad (forM_, unless, when)
+import Data.Aeson
+import Data.Char (isHexDigit)
+import Data.Foldable (toList)
+import Data.Graph (SCC(..), stronglyConnComp)
+import Data.List (nub, sort, (\\))
+import Data.Map.Strict (Map)
+import qualified Data.Map.Strict as M
+import qualified Data.Map.Lazy as Lazy
+import qualified Data.Set as S
+import Data.Text (Text)
+import qualified Data.Text as T
+import qualified Functorium.Declarations as D
+import Functorium.Identifiers (ClassId)
+import Functorium.Law hiding (Proposed, Release)
+import Functorium.ProposalEvidence (experiments)
+import Functorium.Term (Binder(..), nameText)
+import GHC.Generics (Generic)
+
+data Level = Proposed | ByType | ByLaws | Supported
+  deriving (Eq,Ord,Show,Generic)
+instance ToJSON Level
+instance FromJSON Level
+
+data Release = Release { revision :: Text, catalogueHash :: Text, levels :: Map Text Level }
+  deriving (Eq,Show,Generic)
+instance ToJSON Release
+instance FromJSON Release
+
+-- Decode a release with its own parameter order and evaluated observations.
+-- Only the publisher checks them against this build's GHC and experiments.
+data Evidence = Evidence
+  { parameters :: Map Text [Text], previous :: Release
+  , observations :: [(Text,Text,Bool,Bool)] }
+  deriving (Eq,Show,Generic)
+instance ToJSON Evidence
+instance FromJSON Evidence
+
+currentEvidence :: Evidence
+currentEvidence = Evidence
+  (M.fromList [(D.classLabel (D.classId d),[nameText x | Binder x _ <- D.parameters d]) | d <- D.declarations])
+  (Release "5b43edb18abeef7313595f6c357cee1b47fadc49"
+           "fb8edaa07660120bdbb9786527a7b17c55a8700240d40e2bef25a4f262347f9b" M.empty)
+  experiments
+
+type MethodIndex = Map (ClassId,Text) Text
+type Arc = (Text,Text,[Text]) -- parent, child and actual arguments
+data Projection = Projection
+  { redundantCurrent :: [Arc], suppressed :: [Arc], added :: [Arc]
+  , assessments :: Map Text (Level,Maybe Level,[Text])
+  } deriving (Eq,Show,Generic)
+instance ToJSON Projection
+instance FromJSON Projection
+
+transition :: Release -> Text -> Level -> (Level,Maybe Level)
+transition old k l = (l,M.lookup k (levels old))
+
+requirement :: Text -> Text -> Text
+requirement a b = "edge/" <> a <> "/" <> b
+
+-- Compose substitutions on the way up. Functor f and Functor u in
+-- Adjunction are distinct even when the two paths end at the same class.
+covering :: Map Text [Text] -> [Arc] -> Either Text ([Arc],S.Set Arc)
+covering params arcs = do
+  let parents = M.fromListWith (++) [(b,[(a,args)]) | (a,b,args) <- arcs]
+      direct b = M.findWithDefault [] b parents
+      nodes = [(c,c,map fst (direct c)) | c <- M.keys params]
+  forM_ arcs $ \(a,b,args) ->
+    unless (maybe False ((==length args) . length) (M.lookup a params) &&
+            maybe False (\vs -> all (`elem` vs) args) (M.lookup b params))
+      (Left ("Unknown class or invalid arguments " <> a <> " / " <> b))
+  unless (null [cycle' | CyclicSCC cycle' <- stronglyConnComp nodes]) (Left "Cyclic prerequisites")
+  let indirect (p,b,args) =
+        let env = M.fromList (zip (params M.! p) args)
+        in [(a,b,map (env M.!) xs) | (a,_,xs) <- S.toList (paths M.! p)]
+      paths = Lazy.mapWithKey (\b _ -> S.unions
+        [S.insert edge (S.fromList (indirect edge)) | (a,args) <- direct b, let edge = (a,b,args)]) params
+      -- Work bottom-up through a lazy map of an acyclic graph.
+      redundant = S.fromList (concatMap indirect arcs)
+  pure (sort [e | e <- nub arcs, S.notMember e redundant],S.unions (M.elems paths))
+
+facts :: LawRecord -> [Proposal]
+facts r = [p | e <- flatten (ourStatements r) ++ concatMap readingEntries (lawReadings r),
+               Proposes p <- [docDisposition e]]
+
+-- Compare the actual equation trees, modulo renaming universal variables
+-- in first-use order and interpreting methods in the same atlas component.
+-- More involved hypotheses require a separate proof.
+mapped :: MethodIndex -> Law -> Law -> Bool
+mapped index x y = case (normal x,normal y) of
+  (Just a, Just b) -> a == b
+  _ -> False
+  where
+    normal (Law _ ps eq) = do
+      let bound = concat [toList vs | ForAll vs <- ps]
+          vars (Variable v) = [v]
+          vars (a :@ b) = vars a ++ vars b
+          vars _ = []
+          order = nub (concatMap vars (toList eq))
+          rename = M.fromList (zip order (map (T.pack . show) [1::Int ..]))
+          go (Variable v) = Variable <$> M.lookup v rename
+          go (Ref (MethodRef c n)) = Ref . Left <$> M.lookup (c,n) index
+          go (Ref r@Builtin{}) = Just (Ref (Right r))
+          go (a :@ b) = (:@) <$> go a <*> go b
+          go _ = Nothing
+      if length ps == length [() | ForAll{} <- ps] && sort bound == sort order
+        then traverse go eq else Nothing
+
+project :: Evidence -> LawRecord -> Map LawRef Law -> MethodIndex -> [Arc] -> Either Text Projection
+project evidence record book index actual = do
+  let entries' = flatten (ourStatements record) ++ concatMap readingEntries (lawReadings record)
+  unless (all (not . T.null . T.strip . docPassage) [e | e <- entries', Proposes{} <- [docDisposition e]])
+    (Left "Missing proposal reason")
+  let ps = facts record
+      old = previous evidence
+      validHex n t = T.length t == n && T.all isHexDigit t
+      nonempty = not . T.null . T.strip
+      unique xs = length xs == S.size (S.fromList xs)
+      introduced = [(k,a) | Introduce k a <- ps]
+      lists = [(b,as) | ParentsOf b as <- ps]
+      removed = [b | Retire b _ <- ps]
+      params = parameters evidence
+      allParams = M.union params (M.fromList [(k,["f"]) | (k,_) <- introduced])
+      live = foldr M.delete allParams removed
+      listed = map fst lists
+      pair (a,b,_) = (a,b)
+      explicit = [(a,b) | (b,as) <- lists, a <- as]
+      published = [(a,b) | RequireParent a b <- ps]
+      additions = nub (explicit ++ [(a,b) | (a,b) <- published, b `notElem` listed])
+      withdrawn = [(a,b) | Withdraw a b <- ps]
+      restated = [(a,b) | Restate a b <- ps]
+      inherited = [e | e@(_,b,_) <- actual, b `notElem` listed, b `notElem` removed]
+      issue msg x = Left (msg <> " " <> T.pack (show x))
+  unless (validHex 40 (revision old) && validHex 64 (catalogueHash old) &&
+          all nonempty (M.keys (levels old))) (Left "Invalid pinned comparison")
+  unless (unique ps && unique listed && unique (map fst introduced) && unique removed &&
+          unique explicit && unique (map snd introduced)) (Left "Duplicate hierarchy identity")
+  forM_ introduced $ \(n,alias) ->
+    unless (nonempty n && nonempty alias && not (T.any (=='/') n) &&
+            M.notMember n params && n `elem` listed && M.notMember alias params)
+      (issue "Invalid proposed class" n)
+  forM_ listed $ \b -> unless (M.member b live) (issue "Absent class" b)
+  forM_ [(b,as) | Retire b as <- ps] $ \(b,as) ->
+    unless (M.member b params && not (null as) && unique as && all (`M.member` live) as)
+      (issue "Invalid replacement for" b)
+  forM_ restated $ \(a,b) -> unless (a /= b && M.member a live && M.member b live)
+    (issue "Invalid restatement" (a,b))
+  (now,_) <- covering params actual
+  let expand (a,b) = case [e | e <- actual, pair e == (a,b)] of
+        [] -> [(a,b,M.findWithDefault [] b live)]
+        es -> es
+  (next,reachable) <- covering live (inherited ++ concatMap expand additions)
+  let lost = [pair e | e@(_,b,_) <- actual, M.member b live, S.notMember e reachable]
+      reached = S.map pair reachable
+  unless (sort lost == sort withdrawn) (issue "Inconsistent withdrawals" (lost,withdrawn))
+  forM_ published $ \ab -> unless (S.member ab reached) (issue "Lost publication" ab)
+  let conversions = [(a,b,x,y) | WorksAs a b x y <- ps]
+  forM_ conversions $ \(a,b,x,y) ->
+    unless (nonempty a && nonempty b && a /= b && S.member (x,y) reached)
+      (issue "Missing conversion prerequisite" (a,b))
+  let byClass = M.fromListWith S.union [(D.classLabel c,S.singleton op) | ((c,_),op) <- M.toList index]
+      ops c = M.findWithDefault S.empty c byClass
+      shared a b = S.toAscList (S.intersection (ops a) (ops b))
+      changed = nub (published ++ [ab | ab <- additions, ab `notElem` map pair actual])
+      typed = M.fromList ([(requirement a b,shared a b) | (a,b) <- changed] ++
+                         [("restate/" <> a <> "/" <> b,shared a b) | (a,b) <- restated])
+      claims = M.union typed $ M.fromList [(k,[]) | k <-
+          ["class/" <> k | (k,_) <- introduced] ++ ["retire/" <> k | k <- removed] ++
+          ["withdraw/" <> a <> "/" <> b | (a,b) <- withdrawn] ++
+          ["optics/" <> a <> "/" <> b | (a,b,_,_) <- conversions]]
+      laws = [(k,a,b) | MapsLaw k a b <- ps]
+  forM_ laws $ \(k,a,b) -> case (lawOwner a,lawOwner b,M.lookup a book,M.lookup b book) of
+    (ClassOwner u,ClassOwner v,Just x,Just y)
+      | k == requirement (D.classLabel u) (D.classLabel v), M.member k typed,
+        not (null (typed M.! k)), mapped index x y -> pure ()
+    _ -> issue "Unjustified law mapping" (k,a,b)
+  forM_ (observations evidence) $ \(k,scope,expected,result) ->
+    unless (M.member k claims && nonempty scope && expected == result &&
+            (M.notMember k typed || not (null (typed M.! k))))
+      (issue "Unsupported interpretation" (k,scope))
+  let level k matches
+        | any (\(j,_,_,ok) -> k == j && ok) (observations evidence) = Supported
+        | any (\(j,_,_) -> j == k) laws = ByLaws
+        | not (null matches) = ByType
+        | otherwise = Proposed
+      assess k matches = let (l,prev) = transition old k (level k matches) in (l,prev,matches)
+  when (M.null claims) (Left "Missing hierarchy statements")
+  pure (Projection (actual \\ now) (now \\ next) (next \\ now) (M.mapWithKey assess claims))

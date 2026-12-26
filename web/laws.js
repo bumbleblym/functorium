@@ -2,7 +2,7 @@
 // already contains its display fields. Never mutate the imported JSON.
 export function projectCatalogue(data) {
   if (data.schemaVersion === 1) return data
-  const current = data.schemaVersion === 3
+  const current = [3,4].includes(data.schemaVersion)
   if (!current && data.schemaVersion !== 2) throw new Error('Unsupported catalogue version')
   const {symbols,blocks,contexts,quotations,claims:facts,modules,works,editorial,observations,articles} = data.lawBook
   const classes = new Map(data.relationships.filter(e => e.kind === 'equivalence')

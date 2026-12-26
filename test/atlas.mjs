@@ -546,7 +546,7 @@ function auditBook(classes) {
     }
     for (const [id] of papers) expected.set(address('publication',id),null)
   }
-  const current = raw.schemaVersion === 3
+  const current = [3,4].includes(raw.schemaVersion)
   const normal = text => text.replaceAll('==','=').replaceAll('≡','=').replace(/\s/g,'')
   const claims = new Set()
   for (const {source, entries:rows} of lawReadings) {
@@ -585,6 +585,13 @@ function auditBook(classes) {
       if (literal !== undefined) assert(literal.trim() && passage.includes(literal))
       const quoted = current ? literal?.replace(/\b(?!List\.|NonEmpty\.)[A-Z]\w*\.(?=\S)/g,'') : literal
       if (lawRecord) assert.equal(code,undefined)
+      if (disposition.kind === 'proposes') {
+        assert(doc && raw.schemaVersion === 4 && !correction && !equation)
+        assert.equal(disposition.contents.kind,'requireParent')
+        const [from,to] = disposition.contents.contents
+        assert(raw.hierarchy.projection.assessments['edge/'+from+'/'+to])
+        continue
+      }
       const [owner,name] = documents && disposition.kind === 'written'
         ? lawKey(disposition.contents) : disposition.contents
       if (disposition.kind === 'written') {

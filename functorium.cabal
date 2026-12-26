@@ -55,6 +55,7 @@ library functorium-evidence
   hs-source-dirs: src/evidence src
   exposed-modules:
     Functorium.Witnesses
+    Functorium.ProposalEvidence
     Functorium.LawNames
     Functorium.LawTypes
     Functorium.Constructions
@@ -126,6 +127,7 @@ library
     Functorium.Edges
     Functorium.Interactions
     Functorium.Catalogue
+    Functorium.Hierarchy
   reexported-modules:
     Functorium.Law, Functorium.Laws,
     Functorium.Dual, Functorium.Universe, Functorium.Variance,

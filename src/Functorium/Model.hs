@@ -4,9 +4,9 @@
 {-# LANGUAGE DeriveGeneric #-}
 {-# LANGUAGE OverloadedStrings #-}
 
--- | Domain vocabulary and version 3 of the JSON interchange format.
+-- | Domain vocabulary and version 4 of the JSON interchange format.
 module Functorium.Model
-  ( Catalogue (..), schemaVersion, checkBuild, lawAssessment
+  ( Catalogue (..), schemaVersion, checkBuild, lawAssessment, hierarchy
   , ClassId (..), PresentationId (..), ConceptId (..), conceptName
   , publication, relatedClass, Atlas (..), Superclass (..)
   , Package (..), Concept (..), Source (..), Documentation, DocumentationFor (..)
@@ -16,6 +16,8 @@ module Functorium.Model
 
 import Control.Monad (unless)
 import Data.Aeson
+import Data.Aeson.Types (parseEither)
+import qualified Functorium.Hierarchy as H
 import Data.Foldable (toList)
 import Data.List (nub)
 import qualified Data.Set as Set
@@ -110,7 +112,7 @@ atlasOptions = defaultOptions { fieldLabelModifier = lowerFirst . drop (length (
 instance ToJSON Atlas where toJSON = genericToJSON atlasOptions
 instance FromJSON Atlas where parseJSON = genericParseJSON atlasOptions
 
--- | A complete version 3 catalogue. The maps are indexed by stable IDs.
+-- | A complete version 4 catalogue. The maps are indexed by stable IDs.
 data Catalogue = Catalogue
   { packages :: Map Package Text
   , language :: Language
@@ -122,12 +124,13 @@ data Catalogue = Catalogue
   , concepts :: Map ConceptId Concept
   , relationships :: [Relationship]
   , comparisons :: [Comparison]
+  , proposalEvidence :: H.Evidence
   , atlas :: Atlas
   } deriving (Eq, Show)
 
 -- | The schema accepted and emitted by the Aeson instances.
 schemaVersion :: Int
-schemaVersion = 3
+schemaVersion = 4
 
 instance ToJSON Example
 instance FromJSON Example
@@ -184,6 +187,8 @@ teaching c = object
 -- A reader may have different package versions, declarations and laws.
 checkBuild :: Catalogue -> Either Text ()
 checkBuild c = do
+  unless (proposalEvidence c == H.currentEvidence) (Left "Changed hierarchy evidence")
+  _ <- hierarchy c
   unless (packages c == Map.fromList packageVersions) (Left "Unexpected package versions")
   unless (language c == localLanguage Book.book) (Left "Unexpected vocabulary")
   unless (trialCoverage c == Map.fromListWith (flip (++)) [(r,[(h,n)]) | (r,h,n) <- Book.probeCoverage])
@@ -207,9 +212,24 @@ projection record cases = case decisions record cases of
   Left _ -> Null
   Right ds -> toJSON [(r,obligation d,violations d) | (r,d) <- Map.toAscList ds]
 
+hierarchy :: Catalogue -> Either Text H.Projection
+hierarchy c = do
+  let index = atlas c
+      parents = [(conceptName (Class (superclass e)),conceptName (Class (subclass e)),arguments e)
+                | e <- atlasSuperclasses index, classParent e]
+      statements = Map.fromList [(LawRef (ClassOwner k) (name l),l) |
+        (Class k,t) <- Map.toList (concepts c), l <- laws (documentation t)]
+      entry = withObject "provision" $ \o -> (,) <$> ((,) <$> o .: "class" <*> o .: "witness") <*> o .: "operation"
+      evidence = proposalEvidence c
+  unless (Map.keysSet (H.parameters evidence) ==
+          Set.fromList [conceptName k | k@Class{} <- Map.keys (concepts c)]) (Left "Incomplete hierarchy")
+  methods <- either (Left . Text.pack) Right (traverse (parseEither entry) (atlasProvisions index))
+  H.project evidence (lawRecord c) statements (Map.fromList methods) parents
+
 instance ToJSON Catalogue where
   toJSON c = object
     [ "schemaVersion" .= schemaVersion, "packages" .= packages c
+    , "hierarchy" .= object ["evidence" .= proposalEvidence c, "projection" .= either (const Null) toJSON (hierarchy c)]
     , "lawAssessment" .= projection (lawRecord c) (lawCases c)
     , "lawBook" .= encodeBook (language c) (lawSources c) (lawRecord c) (lawCases c) (trialCoverage c) groups
     , "concepts" .= fmap teaching (concepts c), "relationships" .= relationships c
@@ -224,7 +244,7 @@ instance ToJSON Catalogue where
 instance FromJSON Catalogue where
   parseJSON = withObject "catalogue" $ \o -> do
     version <- o .: "schemaVersion"
-    unless (version == schemaVersion && length o == 8) (fail "Unsupported catalogue schema")
+    unless (version == schemaVersion && length o == 9) (fail "Unsupported catalogue schema")
     versions <- o .: "packages"
     (lang,sources,record,cases,checked,groups,sets) <- o .: "lawBook" >>= readBook versions
     edges <- o .: "relationships"
@@ -265,4 +285,10 @@ instance FromJSON Catalogue where
     unless (all probed (Map.toList checked)) (fail "Invalid observation coverage")
     status <- o .: "lawAssessment"
     unless (status == projection record cases) (fail "Inconsistent law projection")
-    Catalogue versions lang sources sets record cases checked items edges <$> o .: "comparisons" <*> o .: "atlas"
+    h <- o .: "hierarchy"
+    evidence <- h .: "evidence"
+    c <- Catalogue versions lang sources sets record cases checked items edges <$> o .: "comparisons" <*> pure evidence <*> o .: "atlas"
+    expected <- either (fail . Text.unpack) pure (hierarchy c)
+    actual <- h .: "projection"
+    unless (actual == toJSON expected) (fail "Inconsistent hierarchy")
+    pure c

@@ -9,7 +9,7 @@ module Functorium.Law.Reading
   , ModuleDocs, ModuleF (..), ClassDocs, ClassF (..), OtherClass (..), ModuleName
   , Document, DocumentF (..), DocumentKind (..), DocumentLocation (..), Citation (..)
   , Passage (..), Assertion (..), passagesOf, flatten, lawLocations, Target (..), Scope (..), Spelling (..)
-  , Location (..), Origin (..), LawRef (..), Disposition (..), Gap (..), Omission (..)
+  , Location (..), Origin (..), LawRef (..), Disposition (..), Proposal (..), Gap (..), Omission (..)
   , Documented (..), Correction (..), LawReading (..), Provenance (..), LawKind (..)
   , parseSetId, validatePortable, validateReadings, lawSections, lawReadings, location
   ) where
@@ -96,7 +96,14 @@ data Force = Required | Ideal | Only (NonEmpty NamedHead)
            | Denial Text Range Range Range deriving (Eq,Ord,Show,Generic)
 data Omission = Deprecated | InstanceSpecific deriving (Eq,Ord,Show,Generic)
 data Gap = Leastness | Operational | Totality | Complexity deriving (Eq,Ord,Show,Generic)
-data Disposition = Written LawRef Force | Refers Target Text | Omitted Omission Text | Outside Gap Text
+-- A replacement list is complete. A published prerequisite may be
+-- inherited in the proposed graph, even when its source draws an arrow.
+data Proposal = Introduce Text Text | ParentsOf Text [Text] | RequireParent Text Text
+              | Withdraw Text Text | Retire Text [Text] | Restate Text Text
+              | WorksAs Text Text Text Text
+              | MapsLaw Text LawRef LawRef
+  deriving (Eq,Ord,Show,Generic)
+data Disposition = Proposes Proposal | Written LawRef Force | Refers Target Text | Omitted Omission Text | Outside Gap Text
                  | Original LawRef Provenance LawKind | Explains ClassId
                  | Supports Text LawRef Outcome | Summary ClassId
   deriving (Eq,Ord,Show,Generic)
@@ -418,6 +425,7 @@ validateContent record book = do
       diff a b = Text.pack . show . Set.toList $ Set.difference a b
   forM_ (flatten (ourStatements record)) $ \e -> do
     let valid = case docDisposition e of
+          Proposes{} -> True
           Original{} -> True
           Explains{} -> True
           Summary{} -> True
@@ -447,6 +455,7 @@ validateContent record book = do
       unless (nonblank quote && all (\t -> nonblank t && t `Text.isInfixOf` quote) (docEquation e))
         (problem "Invalid passage or equation")
       case docDisposition e of
+        Proposes{} -> unless (docEquation e == Nothing && docCorrection e == Nothing) (problem "Invalid proposal")
         Omitted _ why -> reason why
         Outside _ why -> reason why
         Refers k why -> do
@@ -625,6 +634,8 @@ instance ToJSON Location where toJSON = genericToJSON opts
 instance FromJSON Location where parseJSON = genericParseJSON opts
 instance ToJSON Correction where toJSON = genericToJSON opts
 instance FromJSON Correction where parseJSON = genericParseJSON opts
+instance ToJSON Proposal where toJSON = genericToJSON opts
+instance FromJSON Proposal where parseJSON = genericParseJSON opts
 instance ToJSON Disposition where toJSON = genericToJSON opts
 instance FromJSON Disposition where parseJSON = genericParseJSON opts
 instance ToJSON Omission

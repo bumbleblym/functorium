@@ -1045,3 +1045,29 @@ Push and pull request checks have no dependency on a macOS runner.
 The Nix package records the clean source revision in `revision.txt` and
 uses `local` for unversioned sources. Check the publish step and the
 served revision separately from the overall workflow result.
+
+### Proposed prerequisites
+
+Schema 4 stores proposals as `Proposes` assertions in the reading index.
+`ParentsOf` is a complete replacement. `RequireParent` records a published
+requirement that may already be implied. A missing prerequisite needs
+`Withdraw` and a retired class needs `Retire` with its replacements.
+`Restate` and `WorksAs` are separate from class constraints. The latter
+identifies the missing prerequisite for an optics conversion.
+
+`Functorium.Hierarchy` composes substitutions before removing transitive
+arrows. It exports only differences from the atlas. The graph projection
+never participates in dictionary discovery or operation selection.
+Claims use keys such as `edge/Apply/Applicative` across releases.
+Type evidence is a shared component. Law evidence additionally compares the
+mapped equation trees under variable renaming. A successful experiment
+supports only the indicated model. Failed models remain alongside it.
+Neither a shared signature nor a finite test proves universal agreement.
+
+When advancing the baseline, fetch the immutable release's catalogue, check
+its `test/semantic-hash.mjs` digest against its `test/catalogue.sha256`, and
+pin the commit, digest and the first field of each hierarchy assessment in
+`currentEvidence`. The pre-layer release has no assessment map. Absence means
+new, never an inferred earlier level. The decoder checks the projection
+against the embedded evidence. Publication also checks the pin and reruns
+the typed witnesses against the build's libraries.
