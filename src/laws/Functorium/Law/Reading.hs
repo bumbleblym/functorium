@@ -478,7 +478,7 @@ validateContent record book = do
           case force of
             Only names -> do
               let named (NamedHead n vs) = nonblank n && all nonblank vs && nub vs == vs &&
-                                           Text.unwords (n:vs) `Text.isInfixOf` quote
+                                           Text.unwords (Text.takeWhileEnd (`notElem` (".:" :: String)) n:vs) `Text.isInfixOf` quote
                   ks = map namedKey (toList names)
               unless (all named names && nub ks == ks) (problem "Missing or duplicate instance name")
             _ -> pure ()

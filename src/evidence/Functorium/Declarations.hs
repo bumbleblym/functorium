@@ -2,7 +2,7 @@
 
 module Functorium.Declarations
   ( module Functorium.Inventory
-  , headKey, packageVersions, declarations, declaration, classKinds, checkDeclaration, classLabel, className, plainParent, ancestors, parameterKind ) where
+  , headKey, headLabel, packageVersions, declarations, declaration, classKinds, checkDeclaration, classLabel, className, plainParent, ancestors, parameterKind ) where
 
 import Data.List (nub)
 import qualified Data.Map.Strict as Map
@@ -90,12 +90,22 @@ packageVersions =
   ]
 
 headKey :: InstanceDecl -> [Text]
-headKey i = map (renderTerm . rename) args
+headKey = headNames qualify
+  where
+    identities = Map.fromList (zip [constructorName c | (_,c,_) <- constructorRows reading] (constructorKeys reading))
+    qualify (Con c) = Con c { constructorName = Map.findWithDefault (constructorName c) (constructorName c) identities }
+    qualify h = h
+
+headLabel :: InstanceDecl -> [Text]
+headLabel = headNames id
+
+headNames :: (Head -> Head) -> InstanceDecl -> [Text]
+headNames identity i = map (renderTerm . rename) args
   where
     args = instanceArguments i
     vars (App h xs) = [x | Var x <- [h]] ++ concatMap vars xs
     vars _ = []
     env = Map.fromList (zip (nub (concatMap vars args)) (map singletonName ['a'..]))
     rename (App (Var x) xs) = App (Var (env Map.! x)) (map rename xs)
-    rename (App h xs) = App h (map rename xs)
+    rename (App h xs) = App (identity h) (map rename xs)
     rename t = t

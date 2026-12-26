@@ -10,7 +10,7 @@ import Data.Data (Data, cast, gmapQ)
 import qualified Data.ByteString as BS
 import qualified Data.Functor.Contravariant.Rep as Contra
 import qualified Data.Functor.Rep as Cov
-import Data.List (nub, sortOn)
+import Data.List (nub, sortOn, isPrefixOf)
 import qualified Data.Map.Strict as Map
 import Data.Maybe (fromMaybe)
 import qualified Data.Set as Set
@@ -224,8 +224,27 @@ readClass units classes (cls,pkg,source,n) = do
   where bodyOf t = let (_,_,body) = split t in body
 
 -- Query in caller order. Canonicalise the results, never the input order.
-collect :: Set.Set String -> [Source] -> Q Reading
-collect units sources = do
+-- Unit hashes and compiler-private paths are not identities. Public aliases
+-- must actually resolve to this Name. Keep the defining namespace for other
+-- packages, including distinct same-named types within a package.
+identity :: [String] -> Name -> Q Text.Text
+identity modules n = do
+  let occ = nameBase n
+      pkg ('-':x:_) | isDigit x = []
+      pkg (x:xs) = x : pkg xs
+      pkg [] = []
+      unit = pkg (fromMaybe "" (namePackage n))
+      scope = fromMaybe "" (nameModule n)
+      search [] = pure (unit ++ ":" ++ occ)
+      search ((i,m):ms) = do
+        found <- lookupTypeName ("Public" ++ show i ++ "." ++ occ)
+        if found == Just n then pure ("base:" ++ m ++ "." ++ occ) else search ms
+  Text.pack <$> if "GHC." `isPrefixOf` scope
+    then search (sortOn (\(_,m) -> (length m,m)) (zip [1::Int ..] modules))
+    else pure (unit ++ ":" ++ scope ++ "." ++ occ)
+
+collect :: [String] -> Set.Set String -> [Source] -> Q Reading
+collect modules units sources = do
   let classes = [(n,c) | (c,_,_,n) <- sources]
   (roots,readers) <- unzip <$> traverse (readClass units classes) sources
   let ns = sortOn qualified (Set.toList (Set.fromList (concat roots)))
@@ -236,15 +255,17 @@ collect units sources = do
   heads <- labels ns
   rows <- inferConstructors heads (elaborate directional)
   ds <- elaborate readers [c | (_,c,_) <- rows]
-  pure (Reading rows (sortOn (qualified . classNameGHC) ds))
+  keys <- mapM (\(n,_,_) -> identity modules n) rows
+  unless (length keys == Set.size (Set.fromList keys)) (fail "Ambiguous public type identity")
+  pure (Reading rows keys (sortOn (qualified . classNameGHC) ds))
 
-readCatalogue :: [String] -> [Source] -> Q Exp
-readCatalogue ids sources = do
+readCatalogue :: [String] -> [String] -> [Source] -> Q Exp
+readCatalogue modules ids sources = do
   let units = Set.fromList ids
   -- All exposed modules in the installed closure have already been
   -- imported. An extra pass must never be needed to grow the reading.
-  reading <- collect units sources
-  backwards <- collect units (reverse sources)
+  reading <- collect modules units sources
+  backwards <- collect modules units (reverse sources)
   unless (reading == backwards) $ fail $
     "reading depends on source order: " ++ show
     [(classId x,length (instanceDecls x),length (instanceDecls y))

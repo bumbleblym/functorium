@@ -128,9 +128,9 @@ constraint _ _ = pure Nothing
 heads :: Map.Map ClassId (Set.Set [Text])
 heads = Map.fromList [(classId d, Set.fromList [headKey i | i <- instanceDecls d, null (instanceContext i)]) | d <- declarations]
 
-carriers :: [ClassId] -> [(H.Type,[Text],H.ExpQ)]
-carriers [] = []
-carriers (cls:cs) = sortOn (\(_,k,_) -> k) (mapMaybe carrier (instanceDecls (declaration cls)))
+carriers :: H.Type -> [ClassId] -> [(H.Type,[Text],H.ExpQ)]
+carriers _ [] = []
+carriers effect (cls:cs) = sortOn (\(_,k,_) -> k) (mapMaybe carrier (instanceDecls (declaration cls)))
   where
     same i c = Set.member (headKey i) (heads Map.! c)
     lookupClass n = classId <$> find ((==n) . classNameGHC) declarations
@@ -145,7 +145,7 @@ carriers (cls:cs) = sortOn (\(_,k,_) -> k) (mapMaybe carrier (instanceDecls (dec
         T.Former (T.Tensor T.Sum) -> instantiate (H.ConT ''Either) binary args
         T.Former (T.Tensor T.Product) -> instantiate (H.TupleT 2) binary args
         _ -> Nothing
-      kit <- if ty == H.ConT ''IO then Just [| effectKit |]
+      kit <- if ty == effect then Just [| effectKit |]
         else if has i ''Applicative && has i ''Foldable
           then Just (if has i ''Alternative
                      then [| foldKit [("empty",empty)] |] else [| foldKit [] |])
@@ -162,9 +162,10 @@ carriers (cls:cs) = sortOn (\(_,k,_) -> k) (mapMaybe carrier (instanceDecls (dec
 -- to apply to it is generated, including heads without a curated example.
 compileSearch :: H.DecsQ
 compileSearch = do
+  H.VarI _ (H.AppT _ effect) _ <- H.reify 'effectKit
   candidates <- catMaybes <$> mapM build [(c,spec) | c <- localIds, let Article _ _ specs = article c, spec <- specs]
   let runner = H.mkName "runSearch"
-      groups = Map.fromSet carriers (Set.fromList [cs | (cs,_,_) <- candidates])
+      groups = Map.fromSet (carriers effect) (Set.fromList [cs | (cs,_,_) <- candidates])
       active = Map.filter (not . null) groups
       batches = [batch | batch@(cs,_,_) <- candidates, Map.member cs active]
   H.runIO (putStrLn ("Probes: " ++ show (length batches) ++ " signatures, " ++

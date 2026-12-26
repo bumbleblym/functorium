@@ -56,7 +56,7 @@ attachDescriptions d notes = do
         _ -> (length notes,C.DeclaredInstance (headKey i) (renderInstance i) "")
   pure (map snd (sortOn fst (map annotate (instanceDecls d))))
   where
-    index = Map.fromListWith (++) [(headKey i,[i]) | i <- instanceDecls d]
+    index = Map.fromListWith (++) [(headLabel i,[i]) | i <- instanceDecls d]
     target (rank,Note args desc) = case Map.findWithDefault [] args index of
       [i] -> Right (i,(rank,desc))
       [] -> Left ("no instance for " <> key)

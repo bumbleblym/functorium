@@ -2,7 +2,7 @@
 // already contains its display fields. Never mutate the imported JSON.
 export function projectCatalogue(data) {
   if (data.schemaVersion === 1) return data
-  const current = [3,4].includes(data.schemaVersion)
+  const current = [3,4,5].includes(data.schemaVersion)
   if (!current && data.schemaVersion !== 2) throw new Error('Unsupported catalogue version')
   const {symbols,blocks,contexts,quotations,claims:facts,modules,works,editorial,observations,articles} = data.lawBook
   const classes = new Map(data.relationships.filter(e => e.kind === 'equivalence')
@@ -115,7 +115,7 @@ export function projectCatalogue(data) {
       const verdict = current ? descriptions[assessment.get(k).scope] : original ? (original.source === 'Proposed' ? 'Conjecture' : 'Required')
         : forces.has('required') ? 'Required' : forces.has('ideal') ? 'Ideal'
         : forces.has('only') ? 'Named' : 'Refuted'
-      const labels = current ? named.map(([n,args]) => [n,...args].join(' ')) : named
+      const labels = current ? named.map(([n,args]) => [n.split(/[.:]/).at(-1),...args].join(' ')) : named
       status[name] = {...original,verdict,...(labels.length ? {named:[...new Set(labels)]} : {})}
       if (current && owner.class) status[name].tested = trials.get(k) ?? 0
       if (owner.presentation) publication ??= statements.find(s => s.publication)?.publication

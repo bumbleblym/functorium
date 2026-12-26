@@ -2272,7 +2272,7 @@
                 {
                   "quotationText": "IO, Either a, ExceptT e m and STM instead satisfy the \"left catch\" law: pure a <!> b = pure a",
                   "assertions": [
-                    {"equation": "pure a <!> b = pure a", "disposition": {"kind": "written", "contents": [{"lawOwner": {"class": "Alt"}, "lawName": "Left catch"}, {"kind": "only", "contents": [["IO", []], ["Either", ["a"]], ["ExceptT", ["e", "m"]], ["STM", []]]}]}}
+                    {"equation": "pure a <!> b = pure a", "disposition": {"kind": "written", "contents": [{"lawOwner": {"class": "Alt"}, "lawName": "Left catch"}, {"kind": "only", "contents": [["base:Prelude.IO", []], ["Either", ["a"]], ["transformers:Control.Monad.Trans.Except.ExceptT", ["e", "m"]], ["ghc-internal:STM", []]]}]}}
                   ]
                 },
                 {
@@ -2290,8 +2290,8 @@
                 {
                   "quotationText": "Maybe and Identity satisfy both \"left distribution\" and \"left catch\".",
                   "assertions": [
-                    {"disposition": {"kind": "written", "contents": [{"lawOwner": {"class": "Alt"}, "lawName": "Left distribution (Apply)"}, {"kind": "only", "contents": [["Maybe", []], ["Identity", []]]}]}, "correction": {"kind": "formalised", "contents": ["Both conventions are explicitly attributed to these two instances.", "satisfy both", "(a <!> b) <.> c = a <.> c <!> b <.> c"]}},
-                    {"disposition": {"kind": "written", "contents": [{"lawOwner": {"class": "Alt"}, "lawName": "Left catch"}, {"kind": "only", "contents": [["Maybe", []], ["Identity", []]]}]}, "correction": {"kind": "formalised", "contents": ["Both conventions are explicitly attributed to these two instances.", "satisfy both", "pure a <!> b = pure a"]}}
+                    {"disposition": {"kind": "written", "contents": [{"lawOwner": {"class": "Alt"}, "lawName": "Left distribution (Apply)"}, {"kind": "only", "contents": [["base:Prelude.Maybe", []], ["base:Data.Functor.Identity.Identity", []]]}]}, "correction": {"kind": "formalised", "contents": ["Both conventions are explicitly attributed to these two instances.", "satisfy both", "(a <!> b) <.> c = a <.> c <!> b <.> c"]}},
+                    {"disposition": {"kind": "written", "contents": [{"lawOwner": {"class": "Alt"}, "lawName": "Left catch"}, {"kind": "only", "contents": [["base:Prelude.Maybe", []], ["base:Data.Functor.Identity.Identity", []]]}]}, "correction": {"kind": "formalised", "contents": ["Both conventions are explicitly attributed to these two instances.", "satisfy both", "pure a <!> b = pure a"]}}
                   ]
                 }
               ],
@@ -6252,7 +6252,7 @@
       "quotationText": "Alt IO catches SomeException. Alternative IO catches only IO exceptions, so ErrorCall escapes.",
       "assertions": [
         {"disposition": {"kind": "supports", "contents": ["catch-range", {"lawName": "Agreement with Alternative", "lawOwner": {"class": "Alt"}}, "Differs"]}},
-        {"disposition": {"kind": "supports", "contents": ["search/Alt/Agreement with Alternative/IO", {"lawName": "Agreement with Alternative", "lawOwner": {"class": "Alt"}}, "Differs"]}}
+        {"disposition": {"kind": "supports", "contents": ["search/Alt/Agreement with Alternative/base:Prelude.IO", {"lawName": "Agreement with Alternative", "lawOwner": {"class": "Alt"}}, "Differs"]}}
       ]
     },
     {
@@ -6272,70 +6272,70 @@
     {
       "quotationText": "Applying after a successful choice propagates the argument’s ErrorCall. Choosing after application catches that exception and tries the other function, which raises an IO error.",
       "assertions": [
-        {"disposition": {"kind": "supports", "contents": ["search/Alt/Left distribution (Apply)/IO", {"lawName": "Left distribution (Apply)", "lawOwner": {"class": "Alt"}}, "Differs"]}}
+        {"disposition": {"kind": "supports", "contents": ["search/Alt/Left distribution (Apply)/base:Prelude.IO", {"lawName": "Left distribution (Apply)", "lawOwner": {"class": "Alt"}}, "Differs"]}}
       ]
     },
     {
       "quotationText": "Choice takes the last successful value, so a later True replaces False.",
       "assertions": [
-        {"disposition": {"kind": "supports", "contents": ["search/Alt/Left catch/Data.Semigroup.Last", {"lawName": "Left catch", "lawOwner": {"class": "Alt"}}, "Differs"]}},
-        {"disposition": {"kind": "supports", "contents": ["search/Alt/Left catch/GHC.Internal.Data.Monoid.Last", {"lawName": "Left catch", "lawOwner": {"class": "Alt"}}, "Differs"]}}
+        {"disposition": {"kind": "supports", "contents": ["search/Alt/Left catch/base:Data.Semigroup.Last", {"lawName": "Left catch", "lawOwner": {"class": "Alt"}}, "Differs"]}},
+        {"disposition": {"kind": "supports", "contents": ["search/Alt/Left catch/base:Data.Monoid.Last", {"lawName": "Left catch", "lawOwner": {"class": "Alt"}}, "Differs"]}}
       ]
     },
     {
       "quotationText": "Choice appends both singleton sequences, retaining a second element which pure alone does not produce.",
       "assertions": [
-        {"disposition": {"kind": "supports", "contents": ["search/Alt/Left catch/Seq", {"lawName": "Left catch", "lawOwner": {"class": "Alt"}}, "Differs"]}},
-        {"disposition": {"kind": "supports", "contents": ["search/Alt/Left catch/NESeq", {"lawName": "Left catch", "lawOwner": {"class": "Alt"}}, "Differs"]}},
-        {"disposition": {"kind": "supports", "contents": ["search/Alt/Left catch/NonEmpty", {"lawName": "Left catch", "lawOwner": {"class": "Alt"}}, "Differs"]}},
-        {"disposition": {"kind": "supports", "contents": ["search/Alt/Left catch/[]", {"lawName": "Left catch", "lawOwner": {"class": "Alt"}}, "Differs"]}}
+        {"disposition": {"kind": "supports", "contents": ["search/Alt/Left catch/containers:Data.Sequence.Internal.Seq", {"lawName": "Left catch", "lawOwner": {"class": "Alt"}}, "Differs"]}},
+        {"disposition": {"kind": "supports", "contents": ["search/Alt/Left catch/nonempty-containers:Data.Sequence.NonEmpty.Internal.NESeq", {"lawName": "Left catch", "lawOwner": {"class": "Alt"}}, "Differs"]}},
+        {"disposition": {"kind": "supports", "contents": ["search/Alt/Left catch/base:Data.List.NonEmpty.NonEmpty", {"lawName": "Left catch", "lawOwner": {"class": "Alt"}}, "Differs"]}},
+        {"disposition": {"kind": "supports", "contents": ["search/Alt/Left catch/base:Data.List.List", {"lawName": "Left catch", "lawOwner": {"class": "Alt"}}, "Differs"]}}
       ]
     },
     {
       "quotationText": "Choosing first commits to False before the continuation fails. Choosing after the bind lets the second input, True, succeed.",
       "assertions": [
-        {"disposition": {"kind": "supports", "contents": ["search/Alt/Right distribution with Bind/IO", {"lawName": "Right distribution with Bind", "lawOwner": {"class": "Alt"}}, "Differs"]}},
-        {"disposition": {"kind": "supports", "contents": ["search/Alt/Right distribution with Monad/IO", {"lawName": "Right distribution with Monad", "lawOwner": {"class": "Alt"}}, "Differs"]}},
-        {"disposition": {"kind": "supports", "contents": ["search/Alt/Right distribution with Bind/Maybe", {"lawName": "Right distribution with Bind", "lawOwner": {"class": "Alt"}}, "Differs"]}},
-        {"disposition": {"kind": "supports", "contents": ["search/Alt/Right distribution with Monad/Maybe", {"lawName": "Right distribution with Monad", "lawOwner": {"class": "Alt"}}, "Differs"]}}
+        {"disposition": {"kind": "supports", "contents": ["search/Alt/Right distribution with Bind/base:Prelude.IO", {"lawName": "Right distribution with Bind", "lawOwner": {"class": "Alt"}}, "Differs"]}},
+        {"disposition": {"kind": "supports", "contents": ["search/Alt/Right distribution with Monad/base:Prelude.IO", {"lawName": "Right distribution with Monad", "lawOwner": {"class": "Alt"}}, "Differs"]}},
+        {"disposition": {"kind": "supports", "contents": ["search/Alt/Right distribution with Bind/base:Prelude.Maybe", {"lawName": "Right distribution with Bind", "lawOwner": {"class": "Alt"}}, "Differs"]}},
+        {"disposition": {"kind": "supports", "contents": ["search/Alt/Right distribution with Monad/base:Prelude.Maybe", {"lawName": "Right distribution with Monad", "lawOwner": {"class": "Alt"}}, "Differs"]}}
       ]
     },
     {
       "quotationText": "On a failing action the fallback replaces its IO exception with the exception thrown by the unit.",
       "assertions": [
-        {"disposition": {"kind": "supports", "contents": ["search/Plus/Right identity/IO", {"lawName": "Right identity", "lawOwner": {"class": "Plus"}}, "Differs"]}},
-        {"disposition": {"kind": "supports", "contents": ["search/Inplus/Right unit/IO", {"lawName": "Right unit", "lawOwner": {"class": "Inplus"}}, "Differs"]}}
+        {"disposition": {"kind": "supports", "contents": ["search/Plus/Right identity/base:Prelude.IO", {"lawName": "Right identity", "lawOwner": {"class": "Plus"}}, "Differs"]}},
+        {"disposition": {"kind": "supports", "contents": ["search/Inplus/Right unit/base:Prelude.IO", {"lawName": "Right unit", "lawOwner": {"class": "Inplus"}}, "Differs"]}}
       ]
     },
     {
       "quotationText": "The two empty actions throw different exceptions. One throws ErrorCall and the other an IO error.",
       "assertions": [
-        {"disposition": {"kind": "supports", "contents": ["search/Plus/Agreement with Alternative/IO", {"lawName": "Agreement with Alternative", "lawOwner": {"class": "Plus"}}, "Differs"]}}
+        {"disposition": {"kind": "supports", "contents": ["search/Plus/Agreement with Alternative/base:Prelude.IO", {"lawName": "Agreement with Alternative", "lawOwner": {"class": "Plus"}}, "Differs"]}}
       ]
     },
     {
       "quotationText": "The fallback replaces the original error message with mzero.",
       "assertions": [
-        {"disposition": {"kind": "supports", "contents": ["search/Alternative/Right identity/IO", {"lawName": "Right identity", "lawOwner": {"class": "Alternative"}}, "Differs"]}}
+        {"disposition": {"kind": "supports", "contents": ["search/Alternative/Right identity/base:Prelude.IO", {"lawName": "Right identity", "lawOwner": {"class": "Alternative"}}, "Differs"]}}
       ]
     },
     {
       "quotationText": "An exception in the first action prevents the second from running, preserving the first message.",
       "assertions": [
-        {"disposition": {"kind": "supports", "contents": ["search/MonadPlus/Right zero (documented expectation)/IO", {"lawName": "Right zero (documented expectation)", "lawOwner": {"class": "MonadPlus"}}, "Differs"]}}
+        {"disposition": {"kind": "supports", "contents": ["search/MonadPlus/Right zero (documented expectation)/base:Prelude.IO", {"lawName": "Right zero (documented expectation)", "lawOwner": {"class": "MonadPlus"}}, "Differs"]}}
       ]
     },
     {
       "quotationText": "IO preserves the failure string in its exception. The zero action uses the fixed message mzero instead.",
       "assertions": [
-        {"disposition": {"kind": "supports", "contents": ["search/MonadFail/Failure as zero/IO", {"lawName": "Failure as zero", "lawOwner": {"class": "MonadFail"}}, "Differs"]}}
+        {"disposition": {"kind": "supports", "contents": ["search/MonadFail/Failure as zero/base:Prelude.IO", {"lawName": "Failure as zero", "lawOwner": {"class": "MonadFail"}}, "Differs"]}}
       ]
     },
     {
       "quotationText": "Zipping two absent values raises an error when the projection is demanded, whereas the original Nothing has no elements.",
       "assertions": [
-        {"disposition": {"kind": "supports", "contents": ["search/Key.Zip/Left projection/Maybe", {"lawName": "Left projection", "lawOwner": {"class": "Key.Zip"}}, "Differs"]}},
-        {"disposition": {"kind": "supports", "contents": ["search/Key.Zip/Right projection/Maybe", {"lawName": "Right projection", "lawOwner": {"class": "Key.Zip"}}, "Differs"]}}
+        {"disposition": {"kind": "supports", "contents": ["search/Key.Zip/Left projection/base:Prelude.Maybe", {"lawName": "Left projection", "lawOwner": {"class": "Key.Zip"}}, "Differs"]}},
+        {"disposition": {"kind": "supports", "contents": ["search/Key.Zip/Right projection/base:Prelude.Maybe", {"lawName": "Right projection", "lawOwner": {"class": "Key.Zip"}}, "Differs"]}}
       ]
     },
     {

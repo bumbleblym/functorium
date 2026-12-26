@@ -546,7 +546,7 @@ function auditBook(classes) {
     }
     for (const [id] of papers) expected.set(address('publication',id),null)
   }
-  const current = [3,4].includes(raw.schemaVersion)
+  const current = [3,4,5].includes(raw.schemaVersion)
   const normal = text => text.replaceAll('==','=').replaceAll('≡','=').replace(/\s/g,'')
   const claims = new Set()
   for (const {source, entries:rows} of lawReadings) {
@@ -586,7 +586,7 @@ function auditBook(classes) {
       const quoted = current ? literal?.replace(/\b(?!List\.|NonEmpty\.)[A-Z]\w*\.(?=\S)/g,'') : literal
       if (lawRecord) assert.equal(code,undefined)
       if (disposition.kind === 'proposes') {
-        assert(doc && raw.schemaVersion === 4 && !correction && !equation)
+        assert(doc && raw.schemaVersion >= 4 && !correction && !equation)
         const {kind,contents:[from,to]} = disposition.contents
         const levels = raw.hierarchy.projection.assessments
         if (kind==='restate') {
@@ -771,6 +771,14 @@ function auditBook(classes) {
       const assessments = new Map(raw.lawAssessment?.map(([r,scope,bad]) => [label(r),{scope,bad}]))
       if (current) {
         assert.equal(assessments.size,blocks.flatMap(b => b.definitions).length)
+        if (raw.schemaVersion >= 5) {
+          const keys = Object.values(concepts).flatMap(c => c.instances?.map(i => i.key) ?? [])
+          assert(!JSON.stringify(keys).includes('GHC.Internal.'))
+          const last = concepts.Alt.instances.filter(i => /\bLast$/.test(i.type))
+          assert(last.length >= 2)
+          assert.equal(new Set(last.map(i => JSON.stringify(i.key))).size,last.length)
+          assert(last.every(i => i.key[0].includes(':')))
+        }
         assert(raw.lawBook.trials.length)
         for (const [r,heads] of raw.lawBook.trials) {
           assert(assessments.has(label(r)) && heads.length)
@@ -793,7 +801,7 @@ function auditBook(classes) {
           : kinds.has('only') ? 'Named' : 'Refuted'
         assert.equal(credit.verdict,expected,k)
         const names = rows.filter(r => r.kind === 'only').flatMap(r => r.contents)
-        const labels = current ? names.map(([n,args]) => [n,...args].join(' ')) : names
+        const labels = current ? names.map(([n,args]) => [n.split(/[.:]/).at(-1),...args].join(' ')) : names
         assert.deepEqual(new Set(credit.named ?? []),new Set(labels))
         const cases = observations.filter(t => label(t.law) === k)
         if (current) {

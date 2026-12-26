@@ -24,7 +24,7 @@ export function semanticHash(path) {
   for (const c of Object.values(catalogue.concepts)) {
     if (c.kind !== 'class') continue
     c.definition = c.definition.split('\n').filter(line => /^  (type |\w+ = )/.test(line))
-    c.instances = c.instances.filter(i => i.description).map(i => [headKey(i.type), i.description])
+    c.instances = c.instances.filter(i => i.description).map(i => [catalogue.schemaVersion >= 5 ? i.key : headKey(i.type), i.description])
   }
   // The version-specific prerequisite paths are checked by test/model.mjs.
   const { atlas } = catalogue

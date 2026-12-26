@@ -67,11 +67,15 @@ fi
         }
     ' src/evidence/packages - > "$3.imports"
     sort -u -o "$3.imports" "$3.imports"
-    sed -n '/^import /p' "$3.imports"
+    # Resolve compiler types through base's public re-exports by GHC identity.
+    awk '/^import / { if ($2 == "\"base\"" && $3 !~ /^(GHC\.|.*\.Internal)/)
+        print "import qualified " $2 " " $3 " as Public" ++i
+        else print }' "$3.imports"
+    public=$(awk '/^import / && $2 == "\"base\"" && $3 !~ /^(GHC\.|.*\.Internal)/ {printf "%s ", $3}' "$3.imports")
     units=$(awk '/^unit / {printf "%s ", $2}' "$3.imports")
     rm "$3.imports"
     first=$(awk '/^-- Import exposed modules here\./ {print NR+1; exit}' "$2")
     printf '{-# LINE %s "%s" #-}\n' "$first" "$1"
     sed -e '1,/^-- Import exposed modules here\./d' \
-        -e "s|CLOSURE_UNITS|\"$units\"|" "$2"
+        -e "s|PUBLIC_MODULES|\"$public\"|" -e "s|CLOSURE_UNITS|\"$units\"|" "$2"
 } > "$3"

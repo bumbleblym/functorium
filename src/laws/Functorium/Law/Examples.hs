@@ -13,8 +13,12 @@ import Data.IORef
 import Data.Proxy (Proxy (..))
 import Data.Text (Text)
 import qualified Data.Text as Text
-import Data.Typeable (Typeable, typeRep, typeRepTyCon, tyConName)
+import Data.Typeable (Typeable, typeRep, typeRepTyCon, tyConName, tyConModule, tyConPackage)
+import qualified Data.Map.Strict as Map
+import qualified Functorium.Constructors as C
+import qualified Language.Haskell.TH as H
 import Functorium.Declarations
+import Functorium.Reification (fromTH)
 import Functorium.Law
 import Functorium.Law.Book
 import Functorium.Law.Check
@@ -36,12 +40,14 @@ observe :: forall f a. (Typeable f, Eq a, Show a)
         => Text -> Text -> Outcome -> Sides f a -> IO LawCase
 observe support input expected (Sides ref _ x y) = do
   let constructor = typeRepTyCon (typeRep (Proxy @f))
-      nameOf | constructor == typeRepTyCon (typeRep (Proxy @[])) = "[]"
-             | otherwise = Text.pack (tyConName constructor)
+      identity = (Just (tyConPackage constructor), Just (tyConModule constructor), tyConName constructor)
+      matches = [h | n <- Map.keys C.byGHC,
+                  (H.namePackage n,H.nameModule n,H.nameBase n) == identity,
+                  Right (Term.App h []) <- [fromTH (H.ConT n)]]
       result = if x == y then Agrees else Differs
-  inst <- case [i | (h,i) <- heads ref, Term.renderTerm (Term.App h []) == nameOf] of
+  inst <- case [i | (h,i) <- heads ref, h `elem` matches] of
     [i] -> pure i
-    _ -> fail ("No unique instance for " ++ show (ref,nameOf))
+    _ -> fail ("No unique instance for " ++ show (ref,identity))
   unless (result == expected) (fail ("Unexpected result for " ++ show (ref,inst,x,y)))
   let witness = LawCase ref inst input support (Text.pack (show x)) (Text.pack (show y))
   unless (caseOutcome witness == result) (fail "The printed results do not preserve typed equality")
