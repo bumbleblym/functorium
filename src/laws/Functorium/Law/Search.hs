@@ -65,12 +65,12 @@ tables xs = functions xs ++ [("False ↦ " <> x <> ", True ↦ " <> y, \v -> if 
 applyAt :: Sides f (a -> b) -> a -> Sides f b
 applyAt pair x = fmap ($ x) pair
 
-data Trial = Trial LawRef [Text] Int (Maybe LawCase)
+data Trial = Trial LawRef [Text] Int (Maybe Observation)
 
 coverageOf :: Trial -> (LawRef,[Text],Int)
 coverageOf (Trial r h n _) = (r,h,n)
 
-discrepancies :: [Trial] -> [LawCase]
+discrepancies :: [Trial] -> [Observation]
 discrepancies trials = [t | Trial _ _ _ (Just t) <- trials]
 
 compareSamples :: Kit f -> [Text] -> [([Text],Sides f (f Bool))] -> IO (Maybe Trial)
@@ -82,10 +82,10 @@ compareSamples (Kit _ _ run) key xs = do
     let owner = case lawOwner ref of ClassOwner k -> classLabel k; _ -> ""
         statement = Text.intercalate "/" ("search" : owner : lawName ref : key)
         input = if null args then "no arguments" else Text.intercalate "; " args
-    pure (LawCase ref key input statement left right)
+    pure (ref,Observation (LawSubject ref) key input statement left right)
   case rows of
     [] -> pure Nothing
-    t:_ -> pure (Just (Trial (caseLaw t) key (length rows) (find ((==Differs) . caseOutcome) rows)))
+    (ref,_):_ -> pure (Just (Trial ref key (length rows) (find ((==Differs) . caseOutcome) (map snd rows))))
 
 -- Ground variables with Bool. Build functions, strings and applications
 -- structurally. The same domains serve equations of the same type.

@@ -23,7 +23,7 @@ export function projectCatalogue(data) {
   const packages = new Map(Object.entries(data.packages).map(([name,version]) => [name,{name,version,modules:[]}]))
   const claims = new Map()
   const key = ref => JSON.stringify([ownerId(ref.lawOwner),ref.lawName])
-  const assessment = new Map(data.lawAssessment?.map(([r,scope,bad]) => [key(r),{scope,bad}]))
+  const assessment = new Map(data.lawAssessment?.map(([r,scope,bad,level]) => [key(r),{scope,bad,level}]))
   const trials = new Map(data.lawBook.trials?.map(([r,heads]) => [key(r),heads.length]))
   const descriptions = {AllInstances:'Required',Desirable:'Ideal',Restricted:'Named',Refuted:'Refuted',Conjecture:'Conjecture'}
   const support = new Map(), ours = new Map(), notes = new Map(), summary = new Map()
@@ -116,7 +116,7 @@ export function projectCatalogue(data) {
         : forces.has('required') ? 'Required' : forces.has('ideal') ? 'Ideal'
         : forces.has('only') ? 'Named' : 'Refuted'
       const labels = current ? named.map(([n,args]) => [n.split(/[.:]/).at(-1),...args].join(' ')) : named
-      status[name] = {...original,verdict,...(labels.length ? {named:[...new Set(labels)]} : {})}
+      status[name] = {...original,verdict,level:assessment.get(k)?.level,...(labels.length ? {named:[...new Set(labels)]} : {})}
       if (current && owner.class) status[name].tested = trials.get(k) ?? 0
       if (owner.presentation) publication ??= statements.find(s => s.publication)?.publication
       const selection = selections.get(id)
@@ -131,18 +131,26 @@ export function projectCatalogue(data) {
       if (owner.presentation) concepts[id].source = publication ?? {kind:'class',id:context}
     }
   }
-  const lawCases = observations.map(row => {
+  const proposalCases = [], lawCases = []
+  for (const raw of observations) {
+    const row = {...raw,law:raw.subject ?? raw.law}
+    if (row.law.proposal) {
+      const statement = support.get(row.support)
+      if (!statement) throw Error('Missing evidence '+row.support)
+      proposalCases.push({key:row.law.proposal,scope:statement.contents,ok:row.left === row.right})
+      continue
+    }
     const id = ownerId(row.law.lawOwner)
     const outcome = row.left === row.right ? 'Agrees' : 'Differs'
-    if (!current) return {...row,outcome}
+    if (!current) { lawCases.push({...row,outcome}); continue }
     const matches = head => JSON.stringify(head) === JSON.stringify(row.instance)
     const declared = concepts[id].instances.find(i => matches(i.key))
     const backing = support.get(row.support)
     if (!declared || !backing) throw new Error('Unresolved observation ' + row.support)
     const binds = assessment.get(key(row.law)).bad.some(matches)
-    return {...row,instance:declared.type,support:backing,supportId:row.support,binds,outcome}
-  })
-  return {...data,concepts,lawSources,lawCredits,lawSets,lawCases,
+    lawCases.push({...row,instance:declared.type,support:backing,supportId:row.support,binds,outcome})
+  }
+  return {...data,concepts,lawSources,lawCredits,lawSets,lawCases,proposalCases,
     lawRecord:{packages:[...packages.values()],documents}}
 }
 

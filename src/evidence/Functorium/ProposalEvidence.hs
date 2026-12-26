@@ -17,8 +17,8 @@ import Data.Text (Text)
 
 -- The scope accompanies the outcome. A negative example in a different
 -- interpretation cannot promote the claim or refute the named witness.
-experiments :: [(Text,Text,Bool,Bool)]
-experiments =
+experiments :: (Text -> Text -> Bool -> a) -> [a]
+experiments observe =
   concat
   [ arrow "Strong" "Arrow" $ all (\v -> unwrapArrow (first' (WrapArrow not)) v == first not v) pairs
   , arrow "Choice" "ArrowChoice" $ all (\v -> unwrapArrow (left' (WrapArrow not)) v == left not v) sums
@@ -28,37 +28,35 @@ experiments =
   , arrow "SumProfunctor" "ArrowChoice" $
       all (\v -> unwrapArrow (WrapArrow not +++! WrapArrow id) v == (not +++ id) v) sums
   ] ++
-  [ yes "class/AffineShape" "Maybe, Proxy, Const and Identity over Bool" $
+  [ observe "class/AffineShape" "bounded-shapes" $
       all ((<=1) . length) [Nothing,Just False,Just True] && length (Proxy :: Proxy Bool) == 0 &&
       length (Const True :: Const Bool Bool) == 0 && all ((==1) . length . Identity) bits
-  , yes "class/SingletonShape" "Identity over Bool" $ all ((==1) . length . Identity) bits
-  , no "class/SingletonShape" "Nothing has no position" $ length (Nothing :: Maybe Bool) == 1
-  , yes "class/ZipRetract" "Lists with mzip, equal shapes up to length three" $
+  , observe "class/SingletonShape" "identity" $ all ((==1) . length . Identity) bits
+  , observe "class/SingletonShape" "nothing" $ length (Nothing :: Maybe Bool) == 1
+  , observe "class/ZipRetract" "mzip" $
       and [unzip (mzip a b) == (a,b) | a <- lists, b <- lists, length a == length b]
-  , no "class/ZipRetract" "Cartesian list application repeats elements" $
+  , observe "class/ZipRetract" "cartesian" $
       unzip ((,) <$> bits <*> bits) == (bits,bits)
-  , yes "class/ZipAssociative" "ZipList and list mzip on Bool lists through length three" $
+  , observe "class/ZipAssociative" "pointwise" $
       and [zipper a b == mzip a b && (length a /= length b || unzip (zipper a b) == (a,b)) &&
            zipper a (zipper b c) == map (\((x,y),z) -> (x,(y,z))) (zipper (zipper a b) c)
           | a <- lists,b <- lists,c <- lists]
-  , yes "class/ZipIsomorphism" "ZipList, zipped Bool pairs through length three" $
+  , observe "class/ZipIsomorphism" "zip-list" $
       and [uncurry zipper (unzip ps) == ps | ps <- samples pairs]
-  , yes "edge/Apply/ComonadApply" "NonEmpty with pointwise application, extraction and duplication" $
+  , observe "edge/Apply/ComonadApply" "pointwise" $
       law (NE.zipWith ($)) (NE.zipWith ($))
-  , no "edge/Apply/ComonadApply" "Installed Cartesian NonEmpty fails duplication" $ law (<@>) (<@>)
-  , yes "class/Branch" "List concatenation with Cartesian application" $
+  , observe "edge/Apply/ComonadApply" "cartesian" $ law (<@>) (<@>)
+  , observe "class/Branch" "list" $
       and [((fs <|> gs) <*> xs) == ((fs <*> xs) <|> (gs <*> xs)) | fs <- functions, gs <- functions, xs <- lists]
-  , yes "class/Fallback" "Maybe with left-biased choice" $
+  , observe "class/Fallback" "maybe" $
       and [(pure x <|> y) == Just x | x <- bits,y <- [Nothing, Just (not x)]]
-  , no "class/Fallback" "Lists retain the second result" $ (pure False <|> [True]) == [False]
+  , observe "class/Fallback" "list" $ (pure False <|> [True]) == [False]
   ]
   where
-    yes k s b = (k,s,True,b)
-    no k s b = (k,s,False,b)
     -- Each comparison checks both the proposed prerequisite and the
     -- published restatement, sharing the same evaluated result.
     arrow a b result =
-      [yes key "WrappedArrow (→) on Boolean inputs" result
+      [observe key "wrapped-arrow" result
       | key <- ["edge/" <> a <> "/" <> b, "restate/" <> b <> "/" <> a]]
     feedback (x,y) = (not y,x)
     bits = [False,True]

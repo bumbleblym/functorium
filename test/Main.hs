@@ -537,7 +537,7 @@ checkHierarchy = do
       without a = [p | p <- own, Proposes a `notElem` fmap assertionDisposition (assertions p)]
       key = "edge/Strong/Arrow"
       old = H.previous ev
-      prior = old { H.levels = Map.singleton key H.Proposed }
+      prior = old { H.levels = Map.singleton key H.Stated }
       bad change = isLeft (hierarchy catalogue { proposalEvidence = change })
   graph <- either (fail . Text.unpack) pure (hierarchy catalogue)
   check "only changes to covering arrows cross the wire" $
@@ -545,8 +545,8 @@ checkHierarchy = do
     ("Decide","Decidable",["f"]) `notElem` H.added graph &&
     ("Functor","Applicative",["f"]) `elem` H.suppressed graph
   check "a previous level is distinct from a new claim" $
-    H.transition prior key H.Supported == (H.Supported,Just H.Proposed) &&
-    H.transition old key H.Supported == (H.Supported,Nothing) &&
+    H.transition prior key H.Supported == (H.Supported,Just H.Stated) &&
+    H.transition old key H.Supported == (H.Supported,Just H.Supported) &&
     bad ev { H.previous = old { H.catalogueHash = "unversioned" } }
   check "unbacked, duplicate, conflicting and cyclic proposals fail" $
     reject (extra "" (Restate "Arrow" "Choice")) &&
@@ -560,8 +560,13 @@ checkHierarchy = do
   check "type coincidence does not establish agreement or a law mapping" $
     reject (extra "Invalid correspondence" (MapsLaw key
       (LawRef (ClassOwner Strong) "first' · unit") (LawRef (ClassOwner M.Arrow) "Identity"))) &&
-    bad ev { H.observations = [("edge/Strong/Arrow","broken",True,False)] } &&
-    bad ev { H.observations = [("edge/Invariant/Functor","unrelated",True,True)] }
+    let results = lawCases catalogue
+        invalid t = isLeft (hierarchy catalogue { lawCases = t : results })
+        change t = isLeft (hierarchy catalogue { lawCases = t : filter ((/=caseSupport t) . caseSupport) results })
+        models = [t | t <- results, ProposalSubject _ <- [caseSubject t]]
+    in not (null models) && all (\t -> invalid t && change t { caseRight = "tampered" <> caseLeft t, caseLeft = caseRight t } &&
+         change t { caseInstance = ["another model"] } && change t { caseSubject = ProposalSubject "edge/Invariant/Functor" })
+         (filter ((==Agrees) . caseOutcome) models)
   let params = Map.fromList [("Adj",["f","u"]),("Rep",["r"]),("F",["t"])]
       arcs = [("Rep","Adj",["u"]), ("F","Rep",["r"]), ("F","Adj",["u"]), ("F","Adj",["f"])]
   check "covering respects the argument supplied along a path" $ case H.covering params arcs of
@@ -778,8 +783,8 @@ checkCatalogue = do
   check "scope is independent of outcomes, rejects conflicts and checks statement identity" $
     let good = claim "fmap id = id"
         sampleFor fs = (sample [good { docDisposition = Written ref f } | f <- fs])
-          { ourStatements = [statement (Supports "proof" ref Differs)] }
-        observation = LawCase ref ["Example"] "x = 0" "proof" "0" "error"
+          { ourStatements = [statement (Supports "proof" (LawSubject ref) Differs)] }
+        observation = Observation (LawSubject ref) ["Example"] "x = 0" "proof" "0" "error"
         verify record t = validateEvidence (\r h -> r == ref && h == ["Example"]) record [t]
         reading = sampleFor [Required]
         named = Only (NamedHead "Example" [] :| [])
@@ -792,10 +797,12 @@ checkCatalogue = do
          observation { caseRight = "0" }, observation { caseInstance = ["Other"] }] &&
        isLeft (verify reading { ourStatements = [] } observation)
   check "generated tests find failures independently of the curated examples" $
-    let probed t = (caseLaw t,caseInstance t) `elem`
-          [(r,h) | (r,heads) <- Map.toList (trialCoverage catalogue), (h,n) <- heads, n > 0]
+    let probed t = (caseSubject t,caseInstance t) `elem`
+          [(LawSubject r,h) | (r,heads) <- Map.toList (trialCoverage catalogue), (h,n) <- heads, n > 0]
         found t = probed t && caseOutcome t == Differs && "search/" `Text.isPrefixOf` caseSupport t
-        verdict t = (Map.! caseLaw t) <$> lawAssessment catalogue
+        verdict t = case caseSubject t of
+          LawSubject r -> (Map.! r) <$> lawAssessment catalogue
+          ProposalSubject _ -> Left "not a law"
     in any (\t -> found t && (obligation <$> verdict t) == Right Desirable) (lawCases catalogue) &&
        any (\t -> found t && (elem (caseInstance t) . violations <$> verdict t) == Right True) (lawCases catalogue) &&
        isLeft (checkBuild catalogue { trialCoverage = Map.empty })

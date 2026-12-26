@@ -756,7 +756,7 @@ function auditBook(classes) {
         assert.equal(new Set(table.map(r => JSON.stringify(r))).size,table.length)
       assert(Object.values(raw.concepts).every(c => !('laws' in c || 'source' in c || 'module' in c)))
       const written = new Map()
-      const label = r => JSON.stringify(lawKey(r))
+      const label = r => r.proposal ?? JSON.stringify(lawKey(r))
       for (const {entries} of lawReadings) for (const {passage,disposition,wording} of entries) {
         if (disposition.kind !== 'written') continue
         const k = label(disposition.contents)
@@ -786,6 +786,22 @@ function auditBook(classes) {
           for (const [h,n] of heads) assert(n>0 && keys.includes(JSON.stringify(h)))
         }
         for (const id of reasons.keys()) assert(observations.some(t => t.support === id))
+        if (raw.schemaVersion >= 5) {
+          assert(!('observations' in raw.hierarchy.evidence))
+          const models = observations.filter(t => t.subject.proposal)
+          assert(models.length && models.some(t => t.left !== t.right))
+          for (const t of models) {
+            const reason = reasons.get(t.support)
+            assert(reason.text.trim() && reason.law === t.subject.proposal)
+            assert.equal(reason.result,t.left === t.right ? 'Agrees' : 'Differs')
+            assert(raw.hierarchy.projection.assessments[reason.law])
+          }
+          for (const [r,scope,bad,level] of raw.lawAssessment) {
+            assert(['ByType','ByLaws','Supported'].includes(level))
+            if (scope === 'Refuted' || bad.length) assert.equal(level,'ByType')
+            if (level === 'Supported') assert(observations.some(t => label(t.subject)===label(r) && t.left===t.right))
+          }
+        }
       }
       const failures = new Set()
       for (const {owner,definitions} of blocks) for (const def of definitions) {
@@ -803,7 +819,7 @@ function auditBook(classes) {
         const names = rows.filter(r => r.kind === 'only').flatMap(r => r.contents)
         const labels = current ? names.map(([n,args]) => [n.split(/[.:]/).at(-1),...args].join(' ')) : names
         assert.deepEqual(new Set(credit.named ?? []),new Set(labels))
-        const cases = observations.filter(t => label(t.law) === k)
+        const cases = observations.filter(t => label(t.subject ?? t.law) === k)
         if (current) {
           const only = names.map(([n,args]) => [n,...args.map((_,i) => String.fromCharCode(97+i))].join(' '))
           const eligible = head => expected === 'Required' || (head.length === 1 && only.includes(head[0]))

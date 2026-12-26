@@ -37,7 +37,7 @@ knownHead :: LawRef -> [Text] -> Bool
 knownHead ref key = length (filter ((==key) . snd) (heads ref)) == 1
 
 observe :: forall f a. (Typeable f, Eq a, Show a)
-        => Text -> Text -> Outcome -> Sides f a -> IO LawCase
+        => Text -> Text -> Outcome -> Sides f a -> IO Observation
 observe support input expected (Sides ref _ x y) = do
   let constructor = typeRepTyCon (typeRep (Proxy @f))
       identity = (Just (tyConPackage constructor), Just (tyConModule constructor), tyConName constructor)
@@ -49,14 +49,14 @@ observe support input expected (Sides ref _ x y) = do
     [i] -> pure i
     _ -> fail ("No unique instance for " ++ show (ref,identity))
   unless (result == expected) (fail ("Unexpected result for " ++ show (ref,inst,x,y)))
-  let witness = LawCase ref inst input support (Text.pack (show x)) (Text.pack (show y))
+  let witness = Observation (LawSubject ref) inst input support (Text.pack (show x)) (Text.pack (show y))
   unless (caseOutcome witness == result) (fail "The printed results do not preserve typed equality")
   pure witness
 
 -- Render bindings from the very values passed to the generated equation.
 -- Adjacent equal assignments share their right side as in "y = z = 0".
 quoted3 :: (Show a,Show b,Show c,Eq r,Show r,Typeable f)
-        => (a -> b -> c -> Sides f r) -> a -> b -> c -> IO LawCase
+        => (a -> b -> c -> Sides f r) -> a -> b -> c -> IO Observation
 quoted3 law x y z = do
   let sides@(Sides _ vars _ _) = law x y z
       bindings = zip vars [show x,show y,show z]
@@ -66,7 +66,7 @@ quoted3 law x y z = do
   unless (length vars == 3) (fail "Wrong number of quoted inputs")
   observe "zip-lists" (Text.intercalate " and " (group bindings)) Differs sides
 
-observeBook :: IO [LawCase]
+observeBook :: IO [Observation]
 observeBook = do
   let reason = observe
       inc = (+1) :: Int -> Int

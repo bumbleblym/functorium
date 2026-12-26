@@ -44,7 +44,7 @@ data Exchange = Exchange
   , modules :: [(Package, ModuleF Link)]
   , works :: [DocumentF Link]
   , editorial :: [Link]
-  , observations :: [LawCase]
+  , observations :: [Observation]
   , trials :: [(LawRef,[([Text],Int)])]
   , articles :: Map ConceptId Selection
   } deriving (Generic, Eq)
@@ -66,7 +66,7 @@ localLanguage book = Language [(r,fixity r,role r) | r <- refs]
     fixity r = case operator r of Just (Operator n a) -> Just (n, show a); _ -> Nothing
     refs = Map.keys (Map.fromList [(r,()) | r <- map fst roles ++ [i | (_,_,ls) <- book, l <- ls, i <- identifiers l]])
 
-encodeBook :: Language -> Map ConceptId LawSource -> LawRecord -> [LawCase] -> Map LawRef [([Text],Int)] -> Groups -> Exchange
+encodeBook :: Language -> Map ConceptId LawSource -> LawRecord -> [Observation] -> Map LawRef [([Text],Int)] -> Groups -> Exchange
 encodeBook (Language vocabulary scope) sources record cases checked groups =
   Exchange vocabulary
     [Block who (map (fmap (\r -> Map.findWithDefault (Symbol (-1)) r table)) ls) | (who,ls) <- Map.toAscList groups]
@@ -89,7 +89,7 @@ encodeBook (Language vocabulary scope) sources record cases checked groups =
 -- All decoding inputs, including the names of special operators,
 -- come from the wire. GHC conformance is a separate producer check.
 readBook :: Map Package Text -> Value
-         -> Parser (Language, Map ConceptId LawSource, LawRecord, [LawCase], Map LawRef [([Text],Int)], Groups, [LawSet])
+         -> Parser (Language, Map ConceptId LawSource, LawRecord, [Observation], Map LawRef [([Text],Int)], Groups, [LawSet])
 readBook versions value = do
   index <- parseJSON value
   let entriesById = IntMap.fromList (zip [0..] [r | (r,_,_) <- symbols index])

@@ -6,7 +6,7 @@ import { operationDetails, provisionGraph, tableView } from './atlas.js'
 import { byId, pairFor, vertices } from './space.js'
 import { operations, providersOf, slices, entries, pairings, structuralLinks, contrasts, sourceRoots, papers, lawCredits, lawAddress, citationTitle, edition, targetLink } from './data.js'
 import { branches, branchFrame, nearbyFrame } from './branches.js'
-import { candidates, hasLayers, retired, proposalDetails } from './hierarchy.js'
+import { candidates, hasLayers, retired, supportLabels, proposalDetails } from './hierarchy.js'
 import { compactLayout, preparePaths, unionLayout, pathFor, nodeW, nodeH } from './graph.js'
 import { pages, pageById, libraries, slotOf, locate, unionOf, graphLayer, readRoute, writeRoute } from './model.js'
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
@@ -220,7 +220,7 @@ function lawList({ id, laws, cases, lawSource: source, credits, readings, pkg, v
     const rows = set ? [] : cases.filter(row => lawAddress(row.law)[1] === name)
     const labels = { Required:'Required under the stated assumptions', Convention:'Instance-dependent convention',
       Ideal:'Ideal law', Named:'Stated for named instances', Refuted:'Refuted equality', Conjecture:'Proposed law' }
-    const {named,statement,tested} = (set ? lawCredits[set] : credits)[name]
+    const {named,statement,tested,level} = (set ? lawCredits[set] : credits)[name]
     const example = ({instance,input,left,right,outcome,support,binds}) => {
       const result = outcome === 'Agrees' ? 'Example agrees' : (binds ?? scope === 'Required') ? 'Law violation' : 'Counterexample'
       return `<li><b>${result}</b> · <code>${esc(instance)}</code><br><code>${esc(input)}</code>` +
@@ -230,6 +230,7 @@ function lawList({ id, laws, cases, lawSource: source, credits, readings, pkg, v
     const failures = rows.filter(r => r.outcome === 'Differs')
     const matches = rows.filter(r => r.outcome === 'Agrees')
     return `<div class="verdict" data-verdict="${scope}">${labels[scope]}` +
+      (level ? ' · ' + supportLabels[level] : '') +
       (statement ? '<p>' + esc(statement) + '</p>' : '') +
       (tested == null ? '' : '<p class="tested">Bounded search · ' + tested + ' of ' + entries[id].instances.length +
         ' instance declarations tested. Other cases remain unknown.</p>') +

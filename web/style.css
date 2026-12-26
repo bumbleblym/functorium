@@ -420,7 +420,7 @@ dialog::backdrop{background:#0005;backdrop-filter:blur(2px)}
 .candidate span{border-style:dashed;border-color:var(--accent)}
 .node.retiring:not(:hover,:focus-visible){opacity:.44}
 .node.retiring span{text-decoration:line-through}
-.wire[data-level=Proposed]{stroke-dasharray:2 4}
+.wire[data-level=Stated],.wire[data-level=Proposed]{stroke-dasharray:2 4}
 .wire[data-level=ByType]{stroke-dasharray:7 4}
 .wire[data-level=ByLaws]{stroke-dasharray:9 3 2 3}
 .wire[data-level=Supported]{stroke-width:2.7}

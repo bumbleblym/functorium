@@ -6648,6 +6648,93 @@
       "assertions": [
         {"disposition": {"kind": "proposes", "contents": {"kind": "mapsLaw", "contents": ["edge/Plus/Alternative", {"lawOwner": {"class": "Plus"}, "lawName": "Right identity"}, {"lawOwner": {"class": "Alternative"}, "lawName": "Right identity"}]}}}
       ]
+    },
+    {
+      "quotationText": "Maybe, Proxy, Const and Identity over Bool",
+      "assertions": [
+        {"disposition": {"kind": "supports", "contents": ["model/class/AffineShape/bounded-shapes", {"proposal": "class/AffineShape"}, "Agrees"]}}
+      ]
+    },
+    {
+      "quotationText": "Identity over Bool",
+      "assertions": [
+        {"disposition": {"kind": "supports", "contents": ["model/class/SingletonShape/identity", {"proposal": "class/SingletonShape"}, "Agrees"]}}
+      ]
+    },
+    {
+      "quotationText": "Nothing has no position",
+      "assertions": [
+        {"disposition": {"kind": "supports", "contents": ["model/class/SingletonShape/nothing", {"proposal": "class/SingletonShape"}, "Differs"]}}
+      ]
+    },
+    {
+      "quotationText": "Lists with mzip, equal shapes up to length three",
+      "assertions": [
+        {"disposition": {"kind": "supports", "contents": ["model/class/ZipRetract/mzip", {"proposal": "class/ZipRetract"}, "Agrees"]}}
+      ]
+    },
+    {
+      "quotationText": "Cartesian list application repeats elements",
+      "assertions": [
+        {"disposition": {"kind": "supports", "contents": ["model/class/ZipRetract/cartesian", {"proposal": "class/ZipRetract"}, "Differs"]}}
+      ]
+    },
+    {
+      "quotationText": "ZipList and list mzip on Bool lists through length three",
+      "assertions": [
+        {"disposition": {"kind": "supports", "contents": ["model/class/ZipAssociative/pointwise", {"proposal": "class/ZipAssociative"}, "Agrees"]}}
+      ]
+    },
+    {
+      "quotationText": "ZipList, zipped Bool pairs through length three",
+      "assertions": [
+        {"disposition": {"kind": "supports", "contents": ["model/class/ZipIsomorphism/zip-list", {"proposal": "class/ZipIsomorphism"}, "Agrees"]}}
+      ]
+    },
+    {
+      "quotationText": "NonEmpty with pointwise application, extraction and duplication",
+      "assertions": [
+        {"disposition": {"kind": "supports", "contents": ["model/edge/Apply/ComonadApply/pointwise", {"proposal": "edge/Apply/ComonadApply"}, "Agrees"]}}
+      ]
+    },
+    {
+      "quotationText": "Installed Cartesian NonEmpty fails duplication",
+      "assertions": [
+        {"disposition": {"kind": "supports", "contents": ["model/edge/Apply/ComonadApply/cartesian", {"proposal": "edge/Apply/ComonadApply"}, "Differs"]}}
+      ]
+    },
+    {
+      "quotationText": "List concatenation with Cartesian application",
+      "assertions": [
+        {"disposition": {"kind": "supports", "contents": ["model/class/Branch/list", {"proposal": "class/Branch"}, "Agrees"]}}
+      ]
+    },
+    {
+      "quotationText": "Maybe with left-biased choice",
+      "assertions": [
+        {"disposition": {"kind": "supports", "contents": ["model/class/Fallback/maybe", {"proposal": "class/Fallback"}, "Agrees"]}}
+      ]
+    },
+    {
+      "quotationText": "Lists retain the second result",
+      "assertions": [
+        {"disposition": {"kind": "supports", "contents": ["model/class/Fallback/list", {"proposal": "class/Fallback"}, "Differs"]}}
+      ]
+    },
+    {
+      "quotationText": "WrappedArrow (→) on Boolean inputs agrees with the corresponding arrow combinator.",
+      "assertions": [
+        {"disposition": {"kind": "supports", "contents": ["model/edge/Strong/Arrow/wrapped-arrow", {"proposal": "edge/Strong/Arrow"}, "Agrees"]}},
+        {"disposition": {"kind": "supports", "contents": ["model/restate/Arrow/Strong/wrapped-arrow", {"proposal": "restate/Arrow/Strong"}, "Agrees"]}},
+        {"disposition": {"kind": "supports", "contents": ["model/edge/Choice/ArrowChoice/wrapped-arrow", {"proposal": "edge/Choice/ArrowChoice"}, "Agrees"]}},
+        {"disposition": {"kind": "supports", "contents": ["model/restate/ArrowChoice/Choice/wrapped-arrow", {"proposal": "restate/ArrowChoice/Choice"}, "Agrees"]}},
+        {"disposition": {"kind": "supports", "contents": ["model/edge/Costrong/ArrowLoop/wrapped-arrow", {"proposal": "edge/Costrong/ArrowLoop"}, "Agrees"]}},
+        {"disposition": {"kind": "supports", "contents": ["model/restate/ArrowLoop/Costrong/wrapped-arrow", {"proposal": "restate/ArrowLoop/Costrong"}, "Agrees"]}},
+        {"disposition": {"kind": "supports", "contents": ["model/edge/ProductProfunctor/Arrow/wrapped-arrow", {"proposal": "edge/ProductProfunctor/Arrow"}, "Agrees"]}},
+        {"disposition": {"kind": "supports", "contents": ["model/restate/Arrow/ProductProfunctor/wrapped-arrow", {"proposal": "restate/Arrow/ProductProfunctor"}, "Agrees"]}},
+        {"disposition": {"kind": "supports", "contents": ["model/edge/SumProfunctor/ArrowChoice/wrapped-arrow", {"proposal": "edge/SumProfunctor/ArrowChoice"}, "Agrees"]}},
+        {"disposition": {"kind": "supports", "contents": ["model/restate/ArrowChoice/SumProfunctor/wrapped-arrow", {"proposal": "restate/ArrowChoice/SumProfunctor"}, "Agrees"]}}
+      ]
     }
   ]
 }

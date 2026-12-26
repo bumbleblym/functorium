@@ -5,7 +5,7 @@
 -- method and publication addresses are projections of its containment edges.
 module Functorium.Law.Reading
   ( Owner (..), Force (..), NamedHead (..), ScopeRule (..), Decision (..), decisions, binds, editorialClaims, Pin (..), validateEvidence
-  , Outcome (..), caseOutcome, LawCase (..), LawRecord (..), PackageRecord (..)
+  , Subject (..), Level (..), supportLevel, Outcome (..), caseOutcome, Observation (..), LawRecord (..), PackageRecord (..)
   , ModuleDocs, ModuleF (..), ClassDocs, ClassF (..), OtherClass (..), ModuleName
   , Document, DocumentF (..), DocumentKind (..), DocumentLocation (..), Citation (..)
   , Passage (..), Assertion (..), passagesOf, flatten, lawLocations, Target (..), Scope (..), Spelling (..)
@@ -105,7 +105,7 @@ data Proposal = Introduce Text Text | ParentsOf Text [Text] | RequireParent Text
   deriving (Eq,Ord,Show,Generic)
 data Disposition = Proposes Proposal | Written LawRef Force | Refers Target Text | Omitted Omission Text | Outside Gap Text
                  | Original LawRef Provenance LawKind | Explains ClassId
-                 | Supports Text LawRef Outcome | Summary ClassId
+                 | Supports Text Subject Outcome | Summary ClassId
   deriving (Eq,Ord,Show,Generic)
 
 -- Restatements add scope around the literal equation. Changes of typography
@@ -155,15 +155,39 @@ data Outcome = Agrees | Differs deriving (Eq,Ord,Show,Generic)
 
 instance ToJSON Outcome
 instance FromJSON Outcome
-data LawCase = LawCase
-  { caseLaw :: LawRef, caseInstance :: [Text], caseInput :: Text
+-- Law equations and hierarchy claims share statements, witnesses and
+-- the same ordered scale. Provenance says who wrote a claim, never how
+-- much support it has.
+data Subject = LawSubject LawRef | ProposalSubject Text deriving (Eq,Ord,Show)
+instance ToJSON Subject where
+  toJSON (LawSubject r) = toJSON r
+  toJSON (ProposalSubject k) = object ["proposal" .= k]
+instance FromJSON Subject where
+  parseJSON v@(Object o)
+    | KeyMap.member "proposal" o = ProposalSubject <$> o .: "proposal"
+    | otherwise = LawSubject <$> parseJSON v
+  parseJSON _ = fail "Invalid observation subject"
+
+data Level = Stated | ByType | ByLaws | Supported deriving (Eq,Ord,Show,Generic)
+instance ToJSON Level
+instance FromJSON Level
+
+supportLevel :: Bool -> Bool -> [Observation] -> Level
+supportLevel typed justified cases
+  | any ((==Agrees) . caseOutcome) cases = Supported
+  | justified = ByLaws
+  | typed = ByType
+  | otherwise = Stated
+
+data Observation = Observation
+  { caseSubject :: Subject, caseInstance :: [Text], caseInput :: Text
   , caseSupport :: Text, caseLeft :: Text, caseRight :: Text
   } deriving (Eq,Show,Generic)
-caseOutcome :: LawCase -> Outcome
+caseOutcome :: Observation -> Outcome
 caseOutcome t = if caseLeft t == caseRight t then Agrees else Differs
 
-instance ToJSON LawCase where toJSON = genericToJSON (fields "case")
-instance FromJSON LawCase where parseJSON = genericParseJSON (fields "case")
+instance ToJSON Observation where toJSON = genericToJSON (fields "case")
+instance FromJSON Observation where parseJSON = genericParseJSON (fields "case")
 
 
 
@@ -431,7 +455,8 @@ validateContent record book = do
           Original{} -> True
           Explains{} -> True
           Summary{} -> True
-          Supports k r _ -> nonblank k && Map.member r printed
+          Supports k (LawSubject r) _ -> nonblank k && Map.member r printed
+          Supports k (ProposalSubject j) _ -> nonblank k && nonblank j
           _ -> False
     unless (valid && nonblank (docPassage e) && docEquation e == Nothing && docCorrection e == Nothing)
       (Left "Invalid editorial statement")
@@ -499,7 +524,7 @@ instance ToJSON ScopeRule
 instance FromJSON ScopeRule
 
 data Decision = Decision
-  { obligation :: ScopeRule, namedInstances :: [NamedHead], violations :: [[Text]] }
+  { obligation :: ScopeRule, namedInstances :: [NamedHead], violations :: [[Text]], supportLevelOf :: Level }
   deriving (Eq,Show,Generic)
 instance ToJSON Decision
 instance FromJSON Decision
@@ -513,7 +538,7 @@ statements record = [(r,f,docPassage e) | LawReading _ es <- lawReadings record,
 
 -- Wording determines scope before an experiment is considered. An
 -- ideal can additionally be asserted for particular named instances.
-decisions :: LawRecord -> [LawCase] -> Either Text (Map.Map LawRef Decision)
+decisions :: LawRecord -> [Observation] -> Either Text (Map.Map LawRef Decision)
 decisions record results = Map.traverseWithKey decide inputs
   where
     inputs = Map.fromListWith (flip (++)) $
@@ -531,30 +556,37 @@ decisions record results = Map.traverseWithKey decide inputs
            | Ideal `elem` fs -> pure Desirable
            | not (null names) -> pure Restricted
         _ -> conflict
-      let d = Decision rule names []
-          bad = nub [caseInstance t | t <- results, caseLaw t == r, caseOutcome t == Differs, binds d (caseInstance t)]
-      pure d { violations = bad }
+      let d = Decision rule names [] Stated
+          relevant = [t | t <- results, caseSubject t == LawSubject r,
+                       rule /= Restricted || binds d (caseInstance t)]
+          bad = nub [caseInstance t | t <- relevant, caseOutcome t == Differs, binds d (caseInstance t)]
+          intact = null bad && rule /= Refuted
+          level = supportLevel True (intact && rule /= Conjecture) [t | t <- relevant, intact]
+      pure d { violations = bad, supportLevelOf = level }
     isDenial Denial{} = True
     isDenial _ = False
 
 -- A statement link is mandatory. A documented observation addresses
 -- exact, ordered source spans. No search for substrings or nearby claims.
-validateEvidence :: (LawRef -> [Text] -> Bool) -> LawRecord -> [LawCase] -> Either Text ()
+validateEvidence :: (LawRef -> [Text] -> Bool) -> LawRecord -> [Observation] -> Either Text ()
 validateEvidence known record results = do
   rules <- decisions record results
-  let docs = [(k,(r,Differs,Just (q,x,y,z))) | (r,Denial k x y z,q) <- statements record]
+  let docs = [(k,(LawSubject r,Differs,Just (q,x,y,z))) | (r,Denial k x y z,q) <- statements record]
       ours = [(k,(r,o,Nothing)) | Supports k r o <- editorialClaims record]
       evidence = Map.fromList (docs ++ ours)
-      keys = [(caseLaw t,caseInstance t,caseInput t) | t <- results]
+      keys = [(caseSubject t,caseInstance t,caseInput t) | t <- results]
       linked = Set.fromList (map caseSupport results)
   unless (length (docs ++ ours) == Map.size evidence && all nonblank (Map.keys evidence))
     (Left "Missing or duplicate statement identifier")
   unless (nub keys == keys) (Left "Duplicate observation")
   forM_ results $ \t -> do
-    unless (Map.member (caseLaw t) rules && known (caseLaw t) (caseInstance t) &&
+    let valid = case caseSubject t of
+          LawSubject r -> Map.member r rules && known r (caseInstance t)
+          ProposalSubject k -> nonblank k && not (null (caseInstance t)) && all nonblank (caseInstance t)
+    unless (valid &&
             all nonblank [caseInput t,caseLeft t,caseRight t]) (Left "Unknown observation")
     case Map.lookup (caseSupport t) evidence of
-      Just (r,o,witness) | r == caseLaw t && o == caseOutcome t ->
+      Just (r,o,witness) | r == caseSubject t && o == caseOutcome t ->
         forM_ witness $ \(q,x,y,z) -> do
           let range (i,n) = Text.take n (Text.drop i q)
               end (i,n) = i + n

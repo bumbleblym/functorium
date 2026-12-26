@@ -14,6 +14,7 @@ import Functorium.Law
 import Functorium.Law.Book
 import Functorium.Law.Check (formVocabulary)
 import Functorium.Law.Typed
+import qualified Functorium.ProposalEvidence as Proposals
 import Functorium.Law.Probes (runSearch)
 import Functorium.Law.Search (coverageOf, discrepancies)
 import Functorium.Law.Examples (observeBook, knownHead)
@@ -36,7 +37,10 @@ audited =
        trials <- runIO runSearch
        let checked = map coverageOf trials
            failures = discrepancies trials
-           cases = curated ++ failures
+           observe key model result =
+             Observation (ProposalSubject key) [model] "finite Boolean inputs"
+               ("model/" <> key <> "/" <> model) (if result then "True" else "False") "True"
+           cases = curated ++ failures ++ Proposals.experiments observe
        either (\why -> fail (Text.unpack why ++ "\n" ++ unlines (map show failures))) pure
          (validateEvidence knownHead record cases)
        lift (bytes,BL.toStrict (encode (cases,checked))))
@@ -49,11 +53,11 @@ transformationOwner = fst . transformationSpecs
 
 -- Execute observations once during compilation. Retain only portable
 -- results so clients never repeat IO or have to load the evidence packages.
-lawCases :: [LawCase]
+lawCases :: [Observation]
 lawCases = fst observations
 
 probeCoverage :: [(LawRef,[Text.Text],Int)]
 probeCoverage = snd observations
 
-observations :: ([LawCase],[(LawRef,[Text.Text],Int)])
+observations :: ([Observation],[(LawRef,[Text.Text],Int)])
 observations = either error id (eitherDecodeStrict' (snd audited))

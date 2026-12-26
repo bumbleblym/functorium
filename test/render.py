@@ -3129,14 +3129,15 @@ def check_atlas(browser, root):
         obligations = [claim["disposition"]["contents"][0] for claim in book["claims"]
                        if claim["disposition"]["kind"] == "written"
                        and claim["disposition"]["contents"][1]["kind"] == "required"]
-        violations = [t for t in book["observations"] if t["left"] != t["right"] and t["law"] in obligations]
+        observations = [dict(t,law=t.get("subject", t.get("law"))) for t in book["observations"]]
+        violations = [t for t in observations if t["left"] != t["right"] and t["law"] in obligations]
         denials = [d["contents"][1]["contents"][0] for d in (a["disposition"] for a in book["claims"])
                    if d["kind"] == "written" and d["contents"][1]["kind"] == "denial"]
         backing = {d["contents"][0]: book["quotations"][q] for q, ids in book["editorial"]
                    for d in (book["claims"][i]["disposition"] for i in ids) if d["kind"] == "supports"}
-        quotes = [t for t in book["observations"] if t["support"] in denials]
+        quotes = [t for t in observations if t["support"] in denials]
         assert all(any(r == t["law"] and t["instance"] in broken
-                       for r, _, broken in data["lawAssessment"]) for t in violations)
+                       for r, _, broken, *_ in data["lawAssessment"]) for t in violations)
         assert violations and quotes
         visits = [(t["law"]["lawOwner"]["class"], t["right"]) for t in quotes]
         visits += [(t["law"]["lawOwner"]["class"], "Law violation") for t in violations]

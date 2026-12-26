@@ -120,7 +120,7 @@ data Catalogue = Catalogue
   , lawSources :: Map ConceptId LawSource
   , lawSets :: [LawSet]
   , lawRecord :: LawRecord
-  , lawCases :: [LawCase]
+  , lawCases :: [Observation]
   , trialCoverage :: Map LawRef [([Text],Int)]
   , concepts :: Map ConceptId Concept
   , relationships :: [Relationship]
@@ -208,10 +208,10 @@ lawAssessment c = decisions (lawRecord c) (lawCases c)
 
 -- A compact UI projection outside the normalised law index. No
 -- consumer needs to reconstruct an instance head from display text.
-projection :: LawRecord -> [LawCase] -> Value
+projection :: LawRecord -> [Observation] -> Value
 projection record cases = case decisions record cases of
   Left _ -> Null
-  Right ds -> toJSON [(r,obligation d,violations d) | (r,d) <- Map.toAscList ds]
+  Right ds -> toJSON [(r,obligation d,violations d,supportLevelOf d) | (r,d) <- Map.toAscList ds]
 
 hierarchy :: Catalogue -> Either Text H.Projection
 hierarchy c = do
@@ -225,7 +225,7 @@ hierarchy c = do
   unless (Map.keysSet (H.parameters evidence) ==
           Set.fromList [conceptName k | k@Class{} <- Map.keys (concepts c)]) (Left "Incomplete hierarchy")
   methods <- either (Left . Text.pack) Right (traverse (parseEither entry) (atlasProvisions index))
-  H.project evidence (lawRecord c) statements (Map.fromList methods) parents
+  H.project evidence (lawCases c) (lawRecord c) statements (Map.fromList methods) parents
 
 instance ToJSON Catalogue where
   toJSON c = object

@@ -7,9 +7,9 @@ export const candidates = new Map()
 export const retired = new Set()
 const claims = new Map(), rationales = new Map(), optics = []
 const edgeKey = (a,b) => 'edge/' + a + '/' + b
-const labels = {Proposed:'Proposed', ByType:'By type', ByLaws:'By laws', Supported:'Supported'}
+export const supportLabels = {Stated:'Stated', Proposed:'Proposed', ByType:'By type', ByLaws:'By laws', Supported:'Supported'}
 export const levelChange = ([now,old]) =>
-  old === null ? 'New · '+labels[now] : old === now ? labels[now] : labels[old]+' → '+labels[now]
+  old === null ? 'New · '+supportLabels[now] : old === now ? supportLabels[now] : supportLabels[old]+' → '+supportLabels[now]
 
 function read(passages, publication) {
   for (const [q,indices] of passages) for (const index of indices) {
@@ -93,7 +93,8 @@ const button = id => `<button class="tag" data-go="${esc(id)}">${esc(id)}</butto
 const link = (url,title) => `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(title)}</a>`
 
 export function proposalDetails(id) {
-  const {previous,observations} = hierarchy.evidence
+  const {previous} = hierarchy.evidence
+  const observations = hierarchy.evidence.observations?.map(([key,scope,,ok])=>({key,scope,ok})) ?? catalogue.proposalCases
   const rows = proposalsFor(id)
   const parents = proposed.filter(e=>e.to===id && e.kind!=='optics').map(e=>button(e.from))
   const source = ({text,publication,replacements,requires,mapping}) => {
@@ -109,14 +110,14 @@ export function proposalDetails(id) {
   }
   const detail = ({title,assessment,key,ids,sources}) => {
     const indirect = key.startsWith('edge/') && !changes.some(e=>e.key===key)
-    const tests = observations.filter(([k])=>k===key)
+    const tests = observations.filter(t=>t.key===key)
     const ops = assessment[2].map(k=>esc(operations.get(k).name))
     const other = ids.find(k=>k!==id)
     return `<details class="proposal"${ids.length===1 || key.startsWith('optics/') || key.startsWith('withdraw/') ? ' open' : ''}>
       <summary><span>${esc(title)}${indirect?' · inherited':''}</span><small>${levelChange(assessment)}</small></summary>
       <div class="secBody">${sources.map(source).join('')}
         ${ops.length ? '<p>Shared operations · '+ops.join(', ')+'</p>' : ''}
-        ${tests.map(([,scope,,ok])=>'<p><strong>'+(ok?'Checked':'Counterexample')+'</strong> · '+esc(scope)+'</p>').join('')}
+        ${tests.map(({scope,ok})=>'<p><strong>'+(ok?'Checked':'Counterexample')+'</strong> · '+esc(scope)+'</p>').join('')}
         ${other ? button(other) : ''}
       </div></details>`
   }

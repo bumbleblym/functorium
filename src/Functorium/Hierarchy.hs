@@ -1,4 +1,4 @@
-{-# LANGUAGE DeriveGeneric, OverloadedStrings #-}
+{-# LANGUAGE DeriveGeneric, OverloadedStrings, TemplateHaskell #-}
 {-# OPTIONS_GHC -O0 #-}
 -- | A second reading of prerequisites. No proposed constraint participates
 -- in instance discovery, law resolution or the operation index.
@@ -21,25 +21,19 @@ import qualified Data.Text as T
 import qualified Functorium.Declarations as D
 import Functorium.Identifiers (ClassId)
 import Functorium.Law hiding (Proposed, Release)
-import Functorium.ProposalEvidence (experiments)
+import Language.Haskell.TH.Syntax (lift, runIO, addDependentFile)
+import qualified Data.ByteString as BS
 import Functorium.Term (Binder(..), nameText)
 import GHC.Generics (Generic)
-
-data Level = Proposed | ByType | ByLaws | Supported
-  deriving (Eq,Ord,Show,Generic)
-instance ToJSON Level
-instance FromJSON Level
 
 data Release = Release { revision :: Text, catalogueHash :: Text, levels :: Map Text Level }
   deriving (Eq,Show,Generic)
 instance ToJSON Release
 instance FromJSON Release
 
--- Decode a release with its own parameter order and evaluated observations.
--- Only the publisher checks them against this build's GHC and experiments.
+-- The decoder uses the publishing catalogue's binder order and pinned release.
 data Evidence = Evidence
-  { parameters :: Map Text [Text], previous :: Release
-  , observations :: [(Text,Text,Bool,Bool)] }
+  { parameters :: Map Text [Text], previous :: Release }
   deriving (Eq,Show,Generic)
 instance ToJSON Evidence
 instance FromJSON Evidence
@@ -47,9 +41,10 @@ instance FromJSON Evidence
 currentEvidence :: Evidence
 currentEvidence = Evidence
   (M.fromList [(D.classLabel (D.classId d),[nameText x | Binder x _ <- D.parameters d]) | d <- D.declarations])
-  (Release "5b43edb18abeef7313595f6c357cee1b47fadc49"
-           "fb8edaa07660120bdbb9786527a7b17c55a8700240d40e2bef25a4f262347f9b" M.empty)
-  experiments
+  (either error id (eitherDecodeStrict' $(do
+    let file = "src/previous.json"
+    addDependentFile file
+    lift =<< runIO (BS.readFile file))))
 
 type MethodIndex = Map (ClassId,Text) Text
 type Arc = (Text,Text,[Text]) -- parent, child and actual arguments
@@ -114,8 +109,10 @@ mapped index x y = case (normal x,normal y) of
       if length ps == length [() | ForAll{} <- ps] && sort bound == sort order
         then traverse go eq else Nothing
 
-project :: Evidence -> LawRecord -> Map LawRef Law -> MethodIndex -> [Arc] -> Either Text Projection
-project evidence record book index actual = do
+project :: Evidence -> [Observation] -> LawRecord -> Map LawRef Law -> MethodIndex -> [Arc] -> Either Text Projection
+project evidence cases record book index actual = do
+  verdicts <- decisions record cases
+  validateEvidence (\_ _ -> True) record cases
   let entries' = flatten (ourStatements record) ++ concatMap readingEntries (lawReadings record)
   unless (all (not . T.null . T.strip . docPassage) [e | e <- entries', Proposes{} <- [docDisposition e]])
     (Left "Missing proposal reason")
@@ -182,15 +179,17 @@ project evidence record book index actual = do
       | k == requirement (D.classLabel u) (D.classLabel v), M.member k typed,
         not (null (typed M.! k)), mapped index x y -> pure ()
     _ -> issue "Unjustified law mapping" (k,a,b)
-  forM_ (observations evidence) $ \(k,scope,expected,result) ->
-    unless (M.member k claims && nonempty scope && expected == result &&
-            (M.notMember k typed || not (null (typed M.! k))))
-      (issue "Unsupported interpretation" (k,scope))
-  let level k matches
-        | any (\(j,_,_,ok) -> k == j && ok) (observations evidence) = Supported
-        | any (\(j,_,_) -> j == k) laws = ByLaws
-        | not (null matches) = ByType
-        | otherwise = Proposed
+  let models = [(k,t) | t <- cases, ProposalSubject k <- [caseSubject t]]
+  forM_ models $ \(k,t) ->
+    unless (M.member k claims && (M.notMember k typed || not (null (typed M.! k))) &&
+            caseInstance t /= [] && caseSupport t == T.intercalate "/" ("model":k:caseInstance t))
+      (issue "Unsupported interpretation" (k,caseInstance t))
+  let level k matches =
+        let mappedLevels = [min (supportLevelOf (verdicts M.! a)) (supportLevelOf (verdicts M.! b))
+                           | (j,a,b) <- laws, k == j]
+            backed = all (>= ByLaws) mappedLevels
+        in supportLevel (not (null matches)) (backed && not (null mappedLevels))
+             [t | (j,t) <- models, k == j, backed]
       assess k matches = let (l,prev) = transition old k (level k matches) in (l,prev,matches)
   when (M.null claims) (Left "Missing hierarchy statements")
   pure (Projection (actual \\ now) (now \\ next) (next \\ now) (M.mapWithKey assess claims))
