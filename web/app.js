@@ -198,7 +198,7 @@ function lawList({ id, laws, cases, lawSource: source, credits, readings, pkg, v
   }
   function citation(s) {
     const target = section ? url.split('#')[0] + '#' + section : url
-    const label = (section ? 'Haddock · Laws' : 'Haddock') + ' · ' + esc(pkg) + ' ' + esc(version)
+    const label = (section ? 'Haddock · '+esc(section) : 'Haddock') + ' · ' + esc(pkg) + ' ' + esc(version)
     const exceptions = Object.entries(s.lawless ?? {})
     return `<aside class="lawSource"><b>${coverage[s.coverage]}</b>` +
       `<blockquote>${esc(s.passage)}</blockquote>` +

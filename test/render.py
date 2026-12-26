@@ -3166,7 +3166,13 @@ def check_atlas(browser, root):
             assert ('No explicit laws' if cls == 'Traversable1' else 'Explicit laws') in laws.locator('.lawSource b').inner_text()
             assert laws.locator('.lawSource cite').inner_text().startswith('Haddock · ')
             if cls == "Traversable":
-                assert laws.locator('.lawSource cite a[href$="#laws"]').is_visible()
+                assert laws.locator('.lawSource cite a').is_visible()
+                if data.get("lawBook"):
+                    anchors = [key for _,mod in book["modules"] for key,ps in mod["sections"]
+                               for _,ids in ps for i in ids
+                               for d in [book["claims"][i]["disposition"]] if d["kind"] == "written"
+                               and d["contents"][0]["lawOwner"].get("class") == cls]
+                    assert anchors and laws.locator('.lawSource cite a').get_attribute("href").endswith("#"+anchors[0])
             badges = laws.locator('.law h4 small').all_text_contents()
             assert sum(label.endswith(' · Coherence') for label in badges) >= 2
             definitions = laws.locator('.law details')
@@ -3180,7 +3186,7 @@ def check_atlas(browser, root):
             audit.locator(':scope > summary').click()
             if cls == 'Traversable':
                 assert badges.count('Documented') >= 2
-                section = audit.locator('details').filter(has_text='Data.Traversable · laws')
+                section = audit.locator('details').filter(has_text='Data.Traversable · '+anchors[0])
                 section.locator('summary').click()
                 assert 't . sequenceA = sequenceA . fmap t' in section.inner_text()
                 related = audit.locator('details').filter(has_text='Data.Traversable · See also')

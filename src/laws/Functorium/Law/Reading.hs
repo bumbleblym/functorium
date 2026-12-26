@@ -113,14 +113,13 @@ data Disposition = Proposes Proposal | Written LawRef Force | Refers Target Text
 -- reviewed equation. An erratum pairs the faulty equation with a repair.
 data Correction
   = Restated Text Scope | Notation Text Spelling
-  | Formalised Text Text Text | Erratum Text Text Text
+  | Formalised Text Text Text | Transcription Text Text Text | Erratum Text Text Text
   deriving (Eq,Ord,Show,Generic)
 data Scope = UnderHypothesis Text | WithDefinitions (NonEmpty (Text,Text)) | DefaultOf Text
   deriving (Eq,Ord,Show,Generic)
 data Spelling = TupleSections | Group (NonEmpty Text) | Ungroup (NonEmpty Text)
-              | IgnoredArgument | PrefixSeq Text (Maybe Text) | SectionOf Text Text
-              | InfixApplications Text Text (NonEmpty (Text,Text)) [(Text,Text)] [(Text,Text)]
-              | QualifyFold Text Text | NegatedEquality | BooleanPremise [(Text,Text)] | DropQualifier Text
+              | IgnoredArgument | SectionOf Text Text
+              | NegatedEquality | BooleanPremise [(Text,Text)]
   deriving (Eq,Ord,Show,Generic)
 -- The source owns the quotation. An assertion links it to one law or
 -- disposition. In particular a single paragraph can state several laws.
@@ -197,8 +196,9 @@ location (DocumentAt c at) = Publication c at
 
 lawSections :: LawRecord -> [(ClassId,Text)]
 lawSections record =
-  [(clsName c,anchor) | p <- recordPackages record, m <- pkgModules p,
-    (anchor,_) <- modSections m, anchor == "laws", c <- modClasses m]
+  nub [(c,anchor) | p <- recordPackages record, m <- pkgModules p,
+    (anchor,ps) <- modSections m, e <- flatten ps, Written (LawRef (ClassOwner c) _) _ <- [docDisposition e],
+    c `elem` map clsName (modClasses m)]
 
 lawLocations :: LawRecord -> Map.Map LawRef (Set.Set Location)
 lawLocations record = Map.fromListWith Set.union
@@ -326,28 +326,12 @@ applySpelling spell q = case spell of
   Group parts -> foldM (wrap True) q parts
   Ungroup parts -> foldM (wrap False) q parts
   IgnoredArgument -> replace " _ = " " = \\_ -> " q
-  PrefixSeq arg ignored -> do
-    guard (nonblank arg)
-    (before,after) <- split (arg <> " `seq` ") q
-    rhs <- case ignored of
-      Nothing -> pure after
-      Just binder -> do
-        guard (nonblank binder)
-        body <- Text.stripPrefix ("\\" <> binder <> " -> ") after
-        guard (binder `notElem` Text.words body)
-        pure ("\\_ -> " <> body)
-    pure (before <> "seq " <> arg <> " (" <> rhs <> ")")
   SectionOf op arg -> do
     guard (all nonblank [op,arg])
     let infixName = "`" <> op <> "`"
     case Text.stripPrefix ("(" <> infixName <> " " <> arg <> ")") q of
       Just rhs -> pure ("\\x -> " <> op <> " x " <> arg <> rhs)
       Nothing -> replace ("(" <> arg <> " " <> infixName <> ")") (op <> " " <> arg) q
-  QualifyFold prefix conversion -> qualify prefix conversion
-  DropQualifier n -> do
-    let (prefix,base) = Text.breakOnEnd "." n
-    guard (nonblank prefix && nonblank base)
-    replace n base q
   BooleanPremise defs -> do
     (predicate,rhs) <- split " ==> " q
     guard (nonblank predicate)
@@ -356,27 +340,7 @@ applySpelling spell q = case spell of
       d:ds -> scope (WithDefinitions (d :| ds)) rhs
     scope (UnderHypothesis (predicate <> " = True")) body
   NegatedEquality -> replace " ≢ " " = " q
-  InfixApplications op fn operands operators defs -> do
-    guard (all nonblank [op,fn])
-    let rename text (lhs,rhs) = do
-          guard (nonblank lhs && nonblank rhs)
-          replace (" " <> lhs <> " ") (" " <> rhs <> " ") text
-        prefix text (a,b) = do
-          guard (all nonblank [a,b])
-          let term x = if " " `Text.isInfixOf` x && not ("(" `Text.isPrefixOf` x && ")" `Text.isSuffixOf` x)
-                       then "(" <> x <> ")" else x
-          replace (a <> " " <> op <> " " <> b) (fn <> " " <> term a <> " " <> term b) text
-    renamed <- foldM rename q operators
-    converted <- foldM prefix renamed operands
-    guard (not (op `Text.isInfixOf` converted))
-    case defs of
-      [] -> pure converted
-      d:ds -> scope (WithDefinitions (d :| ds)) converted
   where
-    qualify prefix conversion = do
-      (lhs,rhs) <- split " = " q
-      guard (nonblank conversion && prefix == "NonEmpty." && rhs == lhs <> " . " <> conversion)
-      pure (lhs <> " = " <> prefix <> rhs)
     split needle text = case Text.splitOn needle text of
       [l,r] -> Just (l,r)
       _ -> Nothing
@@ -388,17 +352,19 @@ applySpelling spell q = case spell of
       let wrapped = "(" <> part <> ")"
       if add then replace part wrapped text else replace wrapped part text
 
--- Retain every qualifier in the source text. When comparing code, a
--- module path can abbreviate to its exported identifier. A concrete
--- instance qualifier is semantic and must survive on both sides.
+-- Only a hierarchical module path can abbreviate to an occurrence.
+-- Single qualifiers carry instance meaning, including future instances.
 sourceCode :: Text -> Text
 sourceCode = Text.pack . go . Text.unpack
   where
+    path xs@(x:_) | isUpper x, (_,'.':rest@(c:_)) <- span (\z -> isAlphaNum z || z == '_') xs,
+                    not (isSpace c) = Just rest
+    path _ = Nothing
+    skip xs = maybe (go xs) skip (path xs)
     go [] = []
-    go xs@(x:rest)
-      | isUpper x, (prefix,'.':more@(c:_)) <- span (\z -> isAlphaNum z || z == '_') xs,
-        not (isSpace c), prefix `notElem` ["List","NonEmpty"] = go more
-      | otherwise = x : go rest
+    go xs@(x:rest) = case path xs >>= path of
+      Just suffix -> skip suffix
+      Nothing -> x : go rest
 
 matches :: Documented -> Text -> Bool
 matches e t = case (fmap sourceCode (docEquation e), docCorrection e) of
@@ -407,6 +373,8 @@ matches e t = case (fmap sourceCode (docEquation e), docCorrection e) of
     nonblank why && normal q `Text.isInfixOf` normal t && maybe False same (scope how q)
   (Just q, Just (Notation why spelling)) ->
     nonblank why && not (same q) && maybe False same (applySpelling spelling q)
+  (Just q, Just (Transcription why original rendering)) ->
+    nonblank why && Just original == docEquation e && not (same q) && same rendering
   (Just q, Just (Erratum why faulty replacement)) ->
     nonblank why && normal faulty == normal q && not (same q) && same replacement
   (Nothing, Just (Formalised why phrase rendering)) ->

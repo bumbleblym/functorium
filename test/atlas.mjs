@@ -298,8 +298,10 @@ function sourceSpelling(text, {kind,contents}) {
       return contents.reduceRight((s,[before,after]) => s.replaceAll(after,before),text)
     case 'negatedEquality': return text.replace(' = ',' ≢ ')
     case 'ignoredArgument': return text.replace(' = \\_ -> ',' _ = ')
-    case 'qualifyFold': return text.replace(' = '+contents[0],' = ')
-    case 'dropQualifier': return text.replace(contents.split('.').at(-1),contents)
+    // Downloaded snapshots through v4 used operand rewrites. Never accept
+    // these as respellings in new exports.
+    case 'qualifyFold': assert(raw.schemaVersion < 5); return text.replace(' = '+contents[0],' = ')
+    case 'dropQualifier': assert(raw.schemaVersion < 5); return text.replace(contents.split('.').at(-1),contents)
     case 'sectionOf': {
       const [op,arg] = contents
       return text.replace('\\x -> '+op+' x '+arg,'(`'+op+'` '+arg+')')
@@ -308,6 +310,7 @@ function sourceSpelling(text, {kind,contents}) {
     case 'booleanPremise':
       return withoutDefinitions(text,contents).replace(' = True  ⇒  ',' ==> ')
     case 'prefixSeq': {
+      assert(raw.schemaVersion < 5)
       const [arg,binder] = contents ?? ['p',text.includes('seq p (\\_') ? 'f' : null]
       const [lhs,rhs] = text.split('seq '+arg+' (')
       assert(rhs.endsWith(')'))
@@ -315,6 +318,7 @@ function sourceSpelling(text, {kind,contents}) {
       return lhs + arg + ' `seq` ' + (binder ? body.replace('\\_','\\'+binder) : body)
     }
     case 'infixApplications': {
+      assert(raw.schemaVersion < 5)
       const [op,fn,args,operators,defs] = contents
       const term = t => /\s/.test(t) && !/^\(.*\)$/.test(t) ? '('+t+')' : t
       let s = withoutDefinitions(text,defs)
@@ -456,7 +460,11 @@ function auditBook(classes) {
         assert.deepEqual(m.classes.map(c => c.name).sort(),
           classes.filter(id => concepts[id].package === pkg && concepts[id].module === m.name).sort())
         for (const {name:id,doc,methods} of m.classes) {
-          assert.equal(entries[id].section,(normalised ? m.sections.some(([k]) => k === 'laws') : m.doc.length) ? 'laws' : undefined)
+          if (normalised) {
+            const source = m.sections.find(([,ps]) => unpack(ps).some(({disposition:d}) =>
+              d.kind==='written' && lawKey(d.contents)[0] === id))
+            assert.equal(entries[id].section,source?.[0])
+          } else assert.equal(!!entries[id].section,!!m.doc.length)
           recorded.set(address('classDoc',id),unpack(doc))
           const declared = (byClass.get(id) ?? []).filter(e => e.basis === 'declared').map(e => e.witness)
           assert.deepEqual(methods.map(([name]) => name).sort(),declared.sort(),id)
@@ -583,7 +591,7 @@ function auditBook(classes) {
       assert(passage.trim())
       const literal = lawRecord ? equation : code
       if (literal !== undefined) assert(literal.trim() && passage.includes(literal))
-      const quoted = current ? literal?.replace(/\b(?!List\.|NonEmpty\.)[A-Z]\w*\.(?=\S)/g,'') : literal
+      const quoted = raw.schemaVersion >= 5 ? literal?.replace(/\b(?:[A-Z]\w*\.){2,}(?=\S)/g,'') : current ? literal?.replace(/\b(?!List\.|NonEmpty\.)[A-Z]\w*\.(?=\S)/g,'') : literal
       if (lawRecord) assert.equal(code,undefined)
       if (disposition.kind === 'proposes') {
         assert(doc && raw.schemaVersion >= 4 && !correction && !equation)
@@ -622,7 +630,10 @@ function auditBook(classes) {
             const [why,how,replacement] = contents
             assert(why.trim() && quoted.trim())
             assert.notEqual(normal(quoted),normal(printed))
-            if (kind === 'erratum') {
+            if (kind === 'transcription') {
+              assert.equal(how,literal)
+              assert.equal(normal(replacement),normal(printed))
+            } else if (kind === 'erratum') {
               assert(sources[owner].notes.length)
               assert.equal(normal(how),normal(quoted))
               assert.equal(normal(replacement),normal(printed))
@@ -740,7 +751,7 @@ function auditBook(classes) {
       }
       for (const [,ls] of book) for (const law of ls) assert(!law.equation.includes('Function.'))
     }
-    assert.deepEqual(fold.identifiers.filter(r => r.name === 'foldr').map(r => r.instance),[undefined,'[]'])
+    assert.deepEqual(fold.identifiers.filter(r => r.name === 'foldr').map(r => r.instance),[undefined,raw.schemaVersion >= 5 ? 'List' : '[]'])
     for (const c of catalogue.lawCases) {
       const [owner,law] = lawKey(c.law)
       assert(lawOf(owner,law))
@@ -924,7 +935,9 @@ if (!frontendOnly || sources) {
       }
       if (source.coverage === 'Documented') assert.match(source.passage, /[=≡]/)
       const declared = (byClass.get(id) ?? []).filter(e => e.basis === 'declared').map(e => e.witness)
-      const named = new Set(refs(id).filter(r => r.kind === 'method' && r.class === id).map(r => r.name))
+      const ownMethods = rs => new Set(rs.filter(r => r.kind === 'method' && r.class === id && !r.instance).map(r => r.name))
+      const named = ownMethods(refs(id))
+      assert.equal(ownMethods([{kind:'method',class:id,instance:'Other',name:'probe'}]).size,0)
       assert.deepEqual(Object.keys(source.lawless).sort(),declared.filter(n => !named.has(n)).sort(),id)
       assert(Object.values(source.lawless).every(reason => reason.trim()))
     } else assert(statuses.every(x => ['Stated','Derived','Proposed','Coherence','Corrected'].includes(x)))
@@ -964,7 +977,7 @@ if (!frontendOnly || sources) {
         const [i, token] = run
         assert(Number.isInteger(i) && law.identifiers[i])
         const ref = law.identifiers[i]
-        const prefix = ref.kind === 'builtin' && token.startsWith('Function.') ? 'Function.' : ref.instance === '[]' ? 'List.' : ref.instance === 'NonEmpty' ? 'NonEmpty.' : ''
+        const prefix = ref.kind === 'builtin' && token.startsWith('Function.') ? 'Function.' : ref.instance ? (ref.instance === '[]' ? 'List' : ref.instance) + '.' : ''
         assert(token === prefix + ref.name || (ref.name === '(,)' && token === ','))
         seen.push(ref)
         return token

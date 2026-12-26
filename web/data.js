@@ -112,15 +112,16 @@ for (const reading of lawReadings) {
   else if (location?.kind === 'methodDoc') owners.add(location.contents[0])
   else if (location?.kind === 'classDoc') owners.add(location.contents)
   else if (['moduleSection','moduleHeader','functionDoc','otherClassDoc','otherMethodDoc'].includes(location?.kind)) {
-    const [module,section] = location.kind === 'moduleHeader' ? [location.contents] : location.contents
+    const [module] = location.kind === 'moduleHeader' ? [location.contents] : location.contents
     for (const [id,c] of Object.entries(concepts)) if (c.package === pkg && c.module === module) {
       owners.add(id)
-      if (location.kind === 'moduleSection' && section === 'laws') sections.set(id,section)
     }
   }
   for (const { disposition } of entries)
     if (disposition.kind === 'written') {
       const [owner,name] = lawAddress(disposition.contents)
+      if (location?.kind === 'moduleSection' && owners.has(owner) && !sections.has(owner))
+        sections.set(owner,location.contents[1])
       owners.add(owner)
       const at = source.kind === 'document' ? {kind:'publication',contents:source.contents} : location
       if (!lawLocations.has(owner)) lawLocations.set(owner,new Map())

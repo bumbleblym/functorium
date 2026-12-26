@@ -107,8 +107,8 @@ validateLaw law = do
     check _ = pure ()
 
 instance ToJSON LawIdentifier where
-  toJSON (Specialised cls n ty) = object ["kind" .= String "method","class" .= cls,"name" .= n,
-    "instance" .= String (case ty of ListMethod -> "[]"; NonEmptyMethod -> "NonEmpty")]
+  toJSON (Specialised cls n (Specialisation ty)) = object ["kind" .= String "method","class" .= cls,"name" .= n,
+    "instance" .= String ty]
   toJSON (MethodRef cls n) = object ["kind" .= String "method","class" .= cls,"name" .= n]
   toJSON (PresentationRef cls n) = object ["kind" .= String "presentation","class" .= cls,"name" .= n]
   toJSON (Local n) = object ["kind" .= String "local","name" .= n]
@@ -126,8 +126,7 @@ instance FromJSON LawIdentifier where
         ty <- o .:? "instance" :: Parser (Maybe Text)
         case ty of
           Nothing -> pure (MethodRef c n)
-          Just "[]" -> pure (Specialised c n ListMethod)
-          Just "NonEmpty" -> pure (Specialised c n NonEmptyMethod)
+          Just t | not (Text.null (Text.strip t)) -> pure (Specialised c n (Specialisation t))
           _ -> fail "Unknown instance qualifier"
       "presentation" -> PresentationRef <$> o .: "class" <*> pure n
       "local" -> pure (Local n)

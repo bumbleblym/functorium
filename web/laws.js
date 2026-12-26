@@ -182,7 +182,7 @@ function projectLaw(tree,env,scope) {
     else spans.push([identifiers.indexOf(part.ref),part.text])
   }
   const token = r => {
-    const prefix = r.instance === '[]' ? 'List.' : r.instance === 'NonEmpty' ? 'NonEmpty.'
+    const prefix = r.instance ? (r.instance === '[]' ? 'List' : r.instance) + '.'
       : env.legacy && r.kind === 'builtin' && scope.has(r.name) ? 'Function.' : ''
     return {ref:r,text:prefix+r.name}
   }

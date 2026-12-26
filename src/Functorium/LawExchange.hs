@@ -8,6 +8,7 @@ module Functorium.LawExchange (Exchange, Language, localLanguage, encodeBook, re
 import Control.Monad (unless,forM_)
 import Data.Aeson
 import Data.Aeson.Types (Parser)
+import Data.Char (toLower)
 import Data.Foldable (toList)
 import qualified Data.IntMap as IntMap
 import qualified Data.List.NonEmpty as NE
@@ -27,6 +28,18 @@ data Block = Block { owner :: Owner, definitions :: [LawF Symbol] } deriving (Ge
 -- The same sentence can be published at multiple locations, and
 -- different readings of it can concern different owners.
 type Link = (Int, NE.NonEmpty Int)
+
+-- One closed inventory of printer roles. Wire keys and uniqueness checks
+-- follow it even for builtins absent from the published equations.
+data Role = Pair | Minus | Dot | Identity deriving (Bounded,Enum,Eq,Ord,Show)
+quotationFor :: Role -> Quotation
+quotationFor Pair = QPair
+quotationFor Minus = QMinus
+quotationFor Dot = QDot
+quotationFor Identity = QId
+
+tagFor :: Role -> String
+tagFor = map toLower . show
 
 type Vocabulary = [(LawIdentifier,Maybe (Int,String),Maybe String)]
 type Contexts = [(String,ClassId)]
@@ -60,8 +73,7 @@ localLanguage :: [(Owner,ClassId,[Law])] -> Language
 localLanguage book = Language [(r,fixity r,role r) | r <- refs]
     [(show k,c) | (SetOwner k,c,_) <- book]
   where
-    roles = [(builtin QPair,"pair"),(builtin QMinus,"minus"),
-             (builtin QDot,"dot"),(builtin QId,"identity")]
+    roles = [(builtin (quotationFor k),tagFor k) | k <- [minBound..maxBound]]
     role r = lookup r roles
     fixity r = case operator r of Just (Operator n a) -> Just (n, show a); _ -> Nothing
     refs = Map.keys (Map.fromList [(r,()) | r <- map fst roles ++ [i | (_,_,ls) <- book, l <- ls, i <- identifiers l]])
@@ -123,7 +135,7 @@ readBook versions value = do
       vocabulary = symbols index
       refs = [r | (r,_,_) <- vocabulary]
       used = Map.fromList [(r,()) | r <- [i | ls <- Map.elems groups, l <- ls, i <- identifiers l] ++
-                                      [i | (i,_,Just tag) <- vocabulary, tag `elem` ["pair","minus","identity","dot"]]]
+                                      [i | (i,_,Just tag) <- vocabulary, tag `elem` map tagFor [minBound..maxBound]]]
       special tag = case [r | (r,_,Just key) <- vocabulary, tag == key] of
         [r@Builtin{}] -> pure r
         _ -> fail ("Missing or ambiguous builtin " ++ tag)
@@ -150,11 +162,8 @@ readBook versions value = do
     article <- maybe (fail "Missing class article") pure (Map.lookup (Class c) sources)
     let ls = Map.findWithDefault [] (ClassOwner c) groups
     audited (checkMethodUses c labels (concatMap identifiers ls) (lawless article))
-  pair <- special "pair"
-  minusOp <- special "minus"
-  _ <- special "identity"
-  _ <- special "dot"
+  roles <- traverse (special . tagFor) (Map.fromList [(r,r) | r <- [minBound..maxBound]])
   fixities <- Map.fromList <$> traverse (\(r,v,_) -> (,) r <$> op v) vocabulary
-  let render = Syntax.renderLaw pair minusOp (\r -> Map.findWithDefault Nothing r fixities)
+  let render = Syntax.renderLaw (roles Map.! Pair) (roles Map.! Minus) (\r -> Map.findWithDefault Nothing r fixities)
   audited $ validatePortable record [(LawRef who (name l),render l) | (who,ls) <- Map.toList groups, l <- ls]
   pure (lang,sources,record,cases,checked,groups,sets)

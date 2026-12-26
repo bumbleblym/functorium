@@ -670,6 +670,9 @@ checkCatalogue = do
           Within (PackageFile Base "Laws.md") (Page 0), Within target (Section "Loop")] &&
        validateReadings (viaModule { documents = [doc] }) [] == Right () &&
        null (lawSections viaModule) &&
+       lawSections (edit (\p -> p { pkgModules = [if Functor `elem` map clsName (modClasses m)
+         then m { modSections = [("equations",passagesOf [claim "fmap id = id"])] } else m | m <- pkgModules p] }) empty)
+           == [(Functor,"equations")] &&
        all rejectsTree [viaModule, viaModule { documents = [back] },
          sample [link target], sample [link (ModuleTarget "missing")], via,
          functorDocs referFromMethod empty, tree { documents = [revisit] },
@@ -717,6 +720,10 @@ checkCatalogue = do
          [notation "(fmap id) = fmap id", notation "(fmap x) = id",
           verbal { docPassage = "Other text" }, verbal { docEquation = Just "identity law" },
           (claim "fmap id = id") { docDisposition = Written (ref { lawOwner = ClassOwner Applicative }) Required }]
+  check "a transcription pins both the exact source and the checked rendering" $
+    let quote = "fmap id ≡ id"
+        readAs a b = readOne [(claim quote) { docCorrection = Just (Transcription "Original notation" a b) }]
+    in isLeft (readAs "other" "fmap id = id") && isLeft (readAs quote "fmap id = fmap id")
   check "a list identity must name the concrete fold on the right" $
     let circular = "foldr f z = foldr f z . toList"
         qualifiedFold = "foldr f z = List.foldr f z . toList"
@@ -886,13 +893,13 @@ checkCatalogue = do
   check "pairing" (equivalentForms catalogue Alt == [SumPairing])
   check "punctuation" (conceptName (Form UnitAndJoin) == "Unit & join")
   check "wire identities may be newer than the local declarations" $
-    let rename key = Map.findWithDefault key key (Map.fromList
+    let renameWire key = Map.findWithDefault key key (Map.fromList
           [("ZipWithKey","ZippedLater"),("Unit & join","Updated presentation"),
            ("ApplyTransformation","UpdatedSet"),("witherable","young-package")])
         future (JSON.Object o) = JSON.Object (KeyMap.fromList
-          [(Key.fromText (rename (Key.toText k)),future v) | (k,v) <- KeyMap.toList o])
+          [(Key.fromText (renameWire (Key.toText k)),future v) | (k,v) <- KeyMap.toList o])
         future (JSON.Array xs) = JSON.Array (fmap future xs)
-        future (JSON.String s) = JSON.String (rename s)
+        future (JSON.String s) = JSON.String (renameWire s)
         future v = v
         wire = future (toJSON catalogue)
     in case fromJSON wire of

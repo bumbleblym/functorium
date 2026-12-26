@@ -9,7 +9,7 @@ import qualified Data.Map.Strict as Map
 import Data.Text (Text)
 import Data.Foldable (toList)
 import Data.String (IsString (..))
-import Language.Haskell.TH (Name)
+import Language.Haskell.TH (Name, nameBase)
 import qualified Data.Text as Text
 import Functorium.Declarations
 import qualified Functorium.Identifiers as C
@@ -87,9 +87,8 @@ resolveUses cls presented statement = do
     reference (At (Fixed t) c n)
       | any (`elem` (cls : ancestors cls)) (Map.findWithDefault [] n methodNames) ||
         n `elem` [label | Method label <- toList statement] = do
-          r <- resolveIdentifier c [] n
-          pure $ if t == ''[] then C.Specialised c n C.ListMethod
-                 else if t == ''NonEmpty then C.Specialised c n C.NonEmptyMethod else r
+          _ <- resolveIdentifier c [] n
+          pure (C.Specialised c n (C.Specialisation (Text.pack (nameBase t))))
     reference (At _ c n) = resolveIdentifier c [] n
     reference (LocalName n) = Right (C.Local n)
     reference (Presented n)

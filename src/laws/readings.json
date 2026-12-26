@@ -61,7 +61,7 @@
                 {
                   "quotationText": "liftA2 f x y = f Prelude.<$> x <*> y",
                   "assertions": [
-                    {"equation": "liftA2 f x y = f Prelude.<$> x <*> y", "disposition": {"kind": "written", "contents": [{"lawOwner": {"class": "Applicative"}, "lawName": "Binary lift"}, {"kind": "required"}]}}
+                    {"equation": "liftA2 f x y = f Prelude.<$> x <*> y", "disposition": {"kind": "written", "contents": [{"lawOwner": {"class": "Applicative"}, "lawName": "Binary lift"}, {"kind": "required"}]}, "correction": {"kind": "transcription", "contents": ["Use the unqualified method from the stated module.", "liftA2 f x y = f Prelude.<$> x <*> y", "liftA2 f x y = f <$> x <*> y"]}}
                   ]
                 },
                 {
@@ -153,7 +153,7 @@
                 {
                   "quotationText": "some v = (:) Prelude.<$> v <*> many v",
                   "assertions": [
-                    {"equation": "some v = (:) Prelude.<$> v <*> many v", "disposition": {"kind": "written", "contents": [{"lawOwner": {"class": "Alternative"}, "lawName": "Repetition (least solutions) · some"}, {"kind": "required"}]}}
+                    {"equation": "some v = (:) Prelude.<$> v <*> many v", "disposition": {"kind": "written", "contents": [{"lawOwner": {"class": "Alternative"}, "lawName": "Repetition (least solutions) · some"}, {"kind": "required"}]}, "correction": {"kind": "transcription", "contents": ["Use the unqualified method from the stated module.", "some v = (:) Prelude.<$> v <*> many v", "some v = (:) <$> v <*> many v"]}}
                   ]
                 },
                 {
@@ -1173,7 +1173,7 @@
                     {
                       "quotationText": "For a general Foldable1 structure this should be semantically identical to: foldrMap1 f g = foldrMap1 f g . toNonEmpty",
                       "assertions": [
-                        {"equation": "foldrMap1 f g = foldrMap1 f g . toNonEmpty", "disposition": {"kind": "written", "contents": [{"lawOwner": {"class": "Foldable1"}, "lawName": "Right reduction"}, {"kind": "required"}]}, "correction": {"kind": "notation", "contents": ["Qualify the concrete instance on the right.", {"kind": "qualifyFold", "contents": ["NonEmpty.", "toNonEmpty"]}]}}
+                        {"equation": "foldrMap1 f g = foldrMap1 f g . toNonEmpty", "disposition": {"kind": "written", "contents": [{"lawOwner": {"class": "Foldable1"}, "lawName": "Right reduction"}, {"kind": "required"}]}, "correction": {"kind": "transcription", "contents": ["Qualify the concrete instance on the right.", "foldrMap1 f g = foldrMap1 f g . toNonEmpty", "foldrMap1 f g = NonEmpty.foldrMap1 f g . toNonEmpty"]}}
                       ]
                     }
                   ]
@@ -1190,7 +1190,7 @@
                     {
                       "quotationText": "For a general Foldable1 structure this should be semantically identical to: foldlMap1' f z = foldlMap1' f z . toNonEmpty",
                       "assertions": [
-                        {"equation": "foldlMap1' f z = foldlMap1' f z . toNonEmpty", "disposition": {"kind": "written", "contents": [{"lawOwner": {"class": "Foldable1"}, "lawName": "Strict left reduction"}, {"kind": "required"}]}, "correction": {"kind": "notation", "contents": ["Qualify the concrete instance on the right.", {"kind": "qualifyFold", "contents": ["NonEmpty.", "toNonEmpty"]}]}}
+                        {"equation": "foldlMap1' f z = foldlMap1' f z . toNonEmpty", "disposition": {"kind": "written", "contents": [{"lawOwner": {"class": "Foldable1"}, "lawName": "Strict left reduction"}, {"kind": "required"}]}, "correction": {"kind": "transcription", "contents": ["Qualify the concrete instance on the right.", "foldlMap1' f z = foldlMap1' f z . toNonEmpty", "foldlMap1' f z = NonEmpty.foldlMap1' f z . toNonEmpty"]}}
                       ]
                     }
                   ]
@@ -1223,7 +1223,7 @@
                     {
                       "quotationText": "For a general Foldable1 structure this should be semantically identical to: foldlMap1 f g = foldlMap1 f g . toNonEmpty",
                       "assertions": [
-                        {"equation": "foldlMap1 f g = foldlMap1 f g . toNonEmpty", "disposition": {"kind": "written", "contents": [{"lawOwner": {"class": "Foldable1"}, "lawName": "Left reduction"}, {"kind": "required"}]}, "correction": {"kind": "notation", "contents": ["Qualify the concrete instance on the right.", {"kind": "qualifyFold", "contents": ["NonEmpty.", "toNonEmpty"]}]}}
+                        {"equation": "foldlMap1 f g = foldlMap1 f g . toNonEmpty", "disposition": {"kind": "written", "contents": [{"lawOwner": {"class": "Foldable1"}, "lawName": "Left reduction"}, {"kind": "required"}]}, "correction": {"kind": "transcription", "contents": ["Qualify the concrete instance on the right.", "foldlMap1 f g = foldlMap1 f g . toNonEmpty", "foldlMap1 f g = NonEmpty.foldlMap1 f g . toNonEmpty"]}}
                       ]
                     }
                   ]
@@ -1280,7 +1280,7 @@
                 {
                   "quotationText": "List.length (mapM g ts) == List.product (fmap (List.length . g) ts)",
                   "assertions": [
-                    {"equation": "List.length (mapM g ts) == List.product (fmap (List.length . g) ts)", "disposition": {"kind": "written", "contents": [{"lawOwner": {"class": "Traversable"}, "lawName": "List multiplicity"}, {"kind": "required"}]}, "correction": {"kind": "notation", "contents": ["The lengths are on lists. The product folds the traversable structure.", {"kind": "dropQualifier", "contents": "List.product"}]}}
+                    {"equation": "List.length (mapM g ts) == List.product (fmap (List.length . g) ts)", "disposition": {"kind": "written", "contents": [{"lawOwner": {"class": "Traversable"}, "lawName": "List multiplicity"}, {"kind": "required"}]}, "correction": {"kind": "erratum", "contents": ["The lengths are on lists. The product folds the traversable structure.", "List.length (mapM g ts) == List.product (fmap (List.length . g) ts)", "List.length (mapM g ts) = product (fmap (List.length . g) ts)"]}}
                   ]
                 }
               ]
@@ -3052,7 +3052,7 @@
                     {
                       "quotationText": "The semantics of this function with respect to bottoms should match the default definition: (#.) ≡ \\_ -> \\p -> p `seq` rmap coerce p",
                       "assertions": [
-                        {"equation": "(#.) ≡ \\_ -> \\p -> p `seq` rmap coerce p", "disposition": {"kind": "written", "contents": [{"lawOwner": {"class": "Profunctor"}, "lawName": "Covariant cast"}, {"kind": "required"}]}, "correction": {"kind": "notation", "contents": ["Write seq in prefix form and mark ignored arguments explicitly.", {"kind": "prefixSeq", "contents": ["p", null]}]}}
+                        {"equation": "(#.) ≡ \\_ -> \\p -> p `seq` rmap coerce p", "disposition": {"kind": "written", "contents": [{"lawOwner": {"class": "Profunctor"}, "lawName": "Covariant cast"}, {"kind": "required"}]}, "correction": {"kind": "transcription", "contents": ["Write seq in prefix form and mark ignored arguments explicitly.", "(#.) ≡ \\_ -> \\p -> p `seq` rmap coerce p", "(#.) = \\_ -> \\p -> seq p (rmap coerce p)"]}}
                       ]
                     },
                     {
@@ -3075,7 +3075,7 @@
                     {
                       "quotationText": "(.#) ≡ \\p -> p `seq` \\f -> lmap coerce p",
                       "assertions": [
-                        {"equation": "(.#) ≡ \\p -> p `seq` \\f -> lmap coerce p", "disposition": {"kind": "written", "contents": [{"lawOwner": {"class": "Profunctor"}, "lawName": "Contravariant cast"}, {"kind": "required"}]}, "correction": {"kind": "notation", "contents": ["Write seq in prefix form and mark ignored arguments explicitly.", {"kind": "prefixSeq", "contents": ["p", "f"]}]}}
+                        {"equation": "(.#) ≡ \\p -> p `seq` \\f -> lmap coerce p", "disposition": {"kind": "written", "contents": [{"lawOwner": {"class": "Profunctor"}, "lawName": "Contravariant cast"}, {"kind": "required"}]}, "correction": {"kind": "transcription", "contents": ["Write seq in prefix form and mark ignored arguments explicitly.", "(.#) ≡ \\p -> p `seq` \\f -> lmap coerce p", "(.#) = \\p -> seq p (\\_ -> lmap coerce p)"]}}
                       ]
                     },
                     {
@@ -4465,7 +4465,7 @@
                 {
                   "quotationText": "Compose . fmap (wither f) . wither g ≡ wither (Compose . fmap (wither f) . g)",
                   "assertions": [
-                    {"equation": "Compose . fmap (wither f) . wither g ≡ wither (Compose . fmap (wither f) . g)", "disposition": {"kind": "written", "contents": [{"lawOwner": {"class": "Witherable"}, "lawName": "Composition"}, {"kind": "required"}]}}
+                    {"equation": "Compose . fmap (wither f) . wither g ≡ wither (Compose . fmap (wither f) . g)", "disposition": {"kind": "written", "contents": [{"lawOwner": {"class": "Witherable"}, "lawName": "Composition"}, {"kind": "required"}]}, "correction": {"kind": "transcription", "contents": ["Distinguish the inner traversal at Maybe from the outer instance.", "Compose . fmap (wither f) . wither g ≡ wither (Compose . fmap (wither f) . g)", "Compose . fmap (wither f) . wither g = wither (Compose . fmap (Maybe.wither f) . g)"]}}
                   ]
                 },
                 {
@@ -4478,7 +4478,7 @@
                 {
                   "quotationText": "wither (fmap Just . f) = T.traverse f",
                   "assertions": [
-                    {"equation": "wither (fmap Just . f) = T.traverse f", "disposition": {"kind": "written", "contents": [{"lawOwner": {"class": "Witherable"}, "lawName": "Conservation"}, {"kind": "required"}]}}
+                    {"equation": "wither (fmap Just . f) = T.traverse f", "disposition": {"kind": "written", "contents": [{"lawOwner": {"class": "Witherable"}, "lawName": "Conservation"}, {"kind": "required"}]}, "correction": {"kind": "transcription", "contents": ["Use the unqualified method from the stated module.", "wither (fmap Just . f) = T.traverse f", "wither (fmap Just . f) = traverse f"]}}
                   ]
                 },
                 {
@@ -4490,7 +4490,7 @@
                 {
                   "quotationText": "wither f = fmap catMaybes . T.traverse f",
                   "assertions": [
-                    {"equation": "wither f = fmap catMaybes . T.traverse f", "disposition": {"kind": "written", "contents": [{"lawOwner": {"class": "Witherable"}, "lawName": "Traversal"}, {"kind": "required"}]}}
+                    {"equation": "wither f = fmap catMaybes . T.traverse f", "disposition": {"kind": "written", "contents": [{"lawOwner": {"class": "Witherable"}, "lawName": "Traversal"}, {"kind": "required"}]}, "correction": {"kind": "transcription", "contents": ["Use the unqualified method from the stated module.", "wither f = fmap catMaybes . T.traverse f", "wither f = fmap catMaybes . traverse f"]}}
                   ]
                 },
                 {
@@ -4612,7 +4612,7 @@
                     {
                       "quotationText": "fmap f = runIdentity . collect (Identity . f)",
                       "assertions": [
-                        {"equation": "fmap f = runIdentity . collect (Identity . f)", "disposition": {"kind": "written", "contents": [{"lawOwner": {"class": "Distributive"}, "lawName": "Collection through Identity"}, {"kind": "required"}]}}
+                        {"equation": "fmap f = runIdentity . collect (Identity . f)", "disposition": {"kind": "written", "contents": [{"lawOwner": {"class": "Distributive"}, "lawName": "Collection through Identity"}, {"kind": "required"}]}, "correction": {"kind": "transcription", "contents": ["The collection inside runIdentity uses Identity.", "fmap f = runIdentity . collect (Identity . f)", "fmap f = runIdentity . Identity.collect (Identity . f)"]}}
                       ]
                     },
                     {
@@ -5266,25 +5266,25 @@
             {
               "quotationText": "naturality of ⋆ fmap (f × g) (u ⋆ v) = fmap f u ⋆ fmap g v",
               "assertions": [
-                {"equation": "fmap (f × g) (u ⋆ v) = fmap f u ⋆ fmap g v", "disposition": {"kind": "written", "contents": [{"lawOwner": {"presentation": "Monoidal"}, "lawName": "Naturality"}, {"kind": "required"}]}, "correction": {"kind": "notation", "contents": ["Write the paper’s product and pairing symbols as (***) and pair, with local definitions scoped to the equation.", {"kind": "infixApplications", "contents": ["⋆", "pair", [["u", "v"], ["fmap f u", "fmap g v"]], [["×", "***"]], []]}]}}
+                {"equation": "fmap (f × g) (u ⋆ v) = fmap f u ⋆ fmap g v", "disposition": {"kind": "written", "contents": [{"lawOwner": {"presentation": "Monoidal"}, "lawName": "Naturality"}, {"kind": "required"}]}, "correction": {"kind": "transcription", "contents": ["Write the paper’s product and pairing symbols as (***) and pair, with local definitions scoped to the equation.", "fmap (f × g) (u ⋆ v) = fmap f u ⋆ fmap g v", "fmap (f *** g) (pair u v) = pair (fmap f u) (fmap g v)"]}}
               ]
             },
             {
               "quotationText": "left identity fmap snd (unit ⋆ v) = v",
               "assertions": [
-                {"equation": "fmap snd (unit ⋆ v) = v", "disposition": {"kind": "written", "contents": [{"lawOwner": {"presentation": "Monoidal"}, "lawName": "Left unit"}, {"kind": "required"}]}, "correction": {"kind": "notation", "contents": ["Write the paper’s product and pairing symbols as (***) and pair, with local definitions scoped to the equation.", {"kind": "infixApplications", "contents": ["⋆", "pair", [["unit", "v"]], [], []]}]}}
+                {"equation": "fmap snd (unit ⋆ v) = v", "disposition": {"kind": "written", "contents": [{"lawOwner": {"presentation": "Monoidal"}, "lawName": "Left unit"}, {"kind": "required"}]}, "correction": {"kind": "transcription", "contents": ["Write the paper’s product and pairing symbols as (***) and pair, with local definitions scoped to the equation.", "fmap snd (unit ⋆ v) = v", "fmap snd (pair unit v) = v"]}}
               ]
             },
             {
               "quotationText": "right identity fmap fst (u ⋆ unit) = u",
               "assertions": [
-                {"equation": "fmap fst (u ⋆ unit) = u", "disposition": {"kind": "written", "contents": [{"lawOwner": {"presentation": "Monoidal"}, "lawName": "Right unit"}, {"kind": "required"}]}, "correction": {"kind": "notation", "contents": ["Write the paper’s product and pairing symbols as (***) and pair, with local definitions scoped to the equation.", {"kind": "infixApplications", "contents": ["⋆", "pair", [["u", "unit"]], [], []]}]}}
+                {"equation": "fmap fst (u ⋆ unit) = u", "disposition": {"kind": "written", "contents": [{"lawOwner": {"presentation": "Monoidal"}, "lawName": "Right unit"}, {"kind": "required"}]}, "correction": {"kind": "transcription", "contents": ["Write the paper’s product and pairing symbols as (***) and pair, with local definitions scoped to the equation.", "fmap fst (u ⋆ unit) = u", "fmap fst (pair u unit) = u"]}}
               ]
             },
             {
               "quotationText": "associativity fmap assoc (u ⋆ (v ⋆ w)) = (u ⋆ v) ⋆ w",
               "assertions": [
-                {"equation": "fmap assoc (u ⋆ (v ⋆ w)) = (u ⋆ v) ⋆ w", "disposition": {"kind": "written", "contents": [{"lawOwner": {"presentation": "Monoidal"}, "lawName": "Associativity"}, {"kind": "required"}]}, "correction": {"kind": "notation", "contents": ["Write the paper’s product and pairing symbols as (***) and pair, with local definitions scoped to the equation.", {"kind": "infixApplications", "contents": ["⋆", "pair", [["v", "w"], ["u", "v"], ["u", "(pair v w)"], ["(pair u v)", "w"]], [], [["assoc", "\\(a, (b, c)) -> ((a, b), c)"]]]}]}}
+                {"equation": "fmap assoc (u ⋆ (v ⋆ w)) = (u ⋆ v) ⋆ w", "disposition": {"kind": "written", "contents": [{"lawOwner": {"presentation": "Monoidal"}, "lawName": "Associativity"}, {"kind": "required"}]}, "correction": {"kind": "transcription", "contents": ["Write the paper’s product and pairing symbols as (***) and pair, with local definitions scoped to the equation.", "fmap assoc (u ⋆ (v ⋆ w)) = (u ⋆ v) ⋆ w", "let assoc = \\(a, (b, c)) -> ((a, b), c) in\nfmap assoc (pair u (pair v w)) = pair (pair u v) w"]}}
               ]
             }
           ]
