@@ -75,7 +75,8 @@ name on the coordinate wheel follows the drag. Let position convey dimensions. D
 
 Keep a shared operation recognisable at every coordinate. Use a solid
 underline for binary provision and a dotted one for a unit alone. Label
-an empty cell “open question”. Keep signature restatements beside the
+an empty cell “open question”. Give each neighbouring cell one link and
+group the names of all relations that lead to it. Keep signature restatements beside the
 implementation evidence, including disagreements. A table row keeps its
 operation and three directions together on narrow displays.
 

@@ -6,7 +6,7 @@ import { byId, charts, initialPoint, vertices } from '../dist/space.js'
 import { readRoute, writeRoute } from '../dist/model.js'
 import { lawMarkup } from '../dist/markup.js'
 import { binaryProvider, renderStudy } from '../dist/study.js'
-import { tableView, provisionGraph, operationDetails, comparisonStatus } from '../dist/atlas.js'
+import { neighbourhood, tableView, provisionGraph, operationDetails, comparisonStatus } from '../dist/atlas.js'
 import downloads from '../dist/operations.json' with { type: 'json' }
 import comparisons from '../dist/comparisons.json' with { type: 'json' }
 
@@ -101,6 +101,15 @@ for (const [i, cell] of vertices.entries()) {
   for (const [key, value] of Object.entries(downloads[i])) assert.deepEqual(cell[key], value)
   assert.equal(byId.get(cell.mirror), charts.operational.flip(cell,1))
   assert.equal(byId.get(cell.converse), charts.operational.flip(cell,2))
+  for (const [system,chart] of Object.entries(charts)) {
+    const html = neighbourhood(cell,system)
+    const rows = [...html.matchAll(/<div>([^<]+)<button data-cell="([^"]+)"/g)]
+    const targets = chart.axes.map((_,i) => chart.flip(cell,i).id).concat(cell.mirror,cell.converse)
+    assert.deepEqual(rows.map(([, ,id]) => id),[...new Set(targets)])
+    for (const [i,{label}] of [...chart.axes,{label:'Polarity mirror'},{label:'Converse'}].entries())
+      assert(rows.some(([,text,id]) => id === targets[i] && text.includes(label)),system+' '+cell.id+' '+label)
+    assert(html.includes('data-trips="' + cell.converse + '"'))
+  }
   assert.equal(binaryProvider(cell) === 'open question', !cell.providers.length, cell.id)
   const html = renderStudy(cell)
   studies.set(cell.id, html)

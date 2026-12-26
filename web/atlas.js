@@ -53,11 +53,17 @@ export function neighbourhood(op, system) {
   const includes = (i,c) => i.keys[c.id]?.operation === c.operation && i.keys[c.id].unit === c.unit
   const strong = atlas.interactions.filter(i => includes(i,op) && includes(i,other) &&
     proven(i.binary) && proven(i.unit))
-  const flips = chart.axes.map((axis,i) =>
-    `<div>${esc(axis.label)}${cellLink(chart.flip(op,i).id)}</div>`)
-  return `<div class="neighbours">${flips.join('')}
-    <div>Polarity mirror${cellLink(op.mirror)}</div>
-    <div>Converse${cellLink(other.id)}</div></div>
+  const labels = new Map()
+  function add(id,label) {
+    if (!labels.has(id)) labels.set(id,[])
+    labels.get(id).push(label)
+  }
+  chart.axes.forEach((axis,i) => add(chart.flip(op,i).id,axis.label))
+  add(op.mirror,'Polarity mirror')
+  add(other.id,'Converse')
+  const rows = [...labels].map(([id,names]) =>
+    '<div>' + esc(names.join(' · ')) + cellLink(id) + '</div>')
+  return `<div class="neighbours">${rows.join('')}</div>
     <h4>Strong pairs</h4>
     <p>${strong.length ? strong.map(i => esc(i.title)).join(', ') + ' has both round trips at both arities.'
       : 'No example with both round trips at both arities is recorded.'}</p>
