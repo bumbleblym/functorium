@@ -140,6 +140,22 @@ const simple = rankedLayout(['B','C','A'], chain, false)
 assert.deepEqual(simple,rankedLayout(['A','C','B'],chain.toReversed(),false))
 assert(simple.coords.A[1]<simple.coords.B[1] && simple.coords.B[1]<simple.coords.C[1])
 assert.throws(()=>rankedLayout(['A','B','C'],[...chain,{from:'C',to:'A'}],true),/cycle/)
+// A side branch can make the two arms unequal in degree and label width.
+const diamond = [['Peak','Left'],['Peak','RightArm'],['Left','Join'],['RightArm','Join'],
+  ['Left','Side']].map(([from,to])=>({from,to}))
+const outer = [...diamond, {from:'RightArm',to:'OtherSide'}, {from:'Side',to:'End'},
+  {from:'OtherSide',to:'End'}, {from:'Join',to:'End'}]
+const diagram = edges => rankedLayout([...new Set(edges.flatMap(e=>[e.from,e.to]))],edges,true)
+const flat = diagram(diamond)
+assert.equal(flat.coords.Join[1],flat.coords.Side[1])
+assert.equal(flat.coords.Peak[0],flat.coords.Join[0])
+assert(Math.abs(flat.coords.Left[0]+flat.coords.RightArm[0]-2*flat.coords.Join[0])<=1)
+const nested = diagram(outer)
+assert.deepEqual(nested, diagram(outer.toReversed()))
+assert(nested.coords.Join[1]>nested.coords.Side[1])
+assert(nested.coords.Join[1]<nested.coords.End[1])
+assert.equal(nested.coords.Peak[0],nested.coords.End[0])
+assert.equal(diagram(outer.filter(e=>e.from!=='OtherSide')).outline,undefined)
 const functor = pageById('functor')
 assert.deepEqual(new Set(Object.values(branches).flat()), new Set(functor.slots))
 assert.deepEqual(new Set(functor.slots.map(id => entries[id].pkg)), new Set([
@@ -174,6 +190,21 @@ if (hasLayers) {
   for (const compact of [false,true]) {
     const {coords} = unionLayout(functor,compact)
     assert.equal(coords.Invariant[1],Math.min(...Object.values(coords).map(p=>p[1])))
+    const x = k=>coords[k][0], y = k=>coords[k][1]
+    for (const k of ['Internative','Phantom','EmptyShape']) assert.equal(x(k),x('Invariant'))
+    for (const [a,b] of [['Contravariant','Functor'],['Inalt','Inply'],['Decide','Apply'],
+      ['Divise','Alt'],['Inplus','Inplicative'],['Conclude','Applicative'],
+      ['Divisible','Plus'],['Decidable','Alternative']]) {
+      assert.equal(y(a),y(b),a+' / '+b)
+      assert(x(a)<x(b) && Math.abs(x(a)+x(b)-2*x('Invariant'))<=1,a+' / '+b)
+    }
+    assert.deepEqual(Object.keys(coords).filter(k=>y(k)>y('Phantom')),['EmptyShape'])
+    assert.equal(x('Zip'),x('RepeatWithIndex'))
+    assert(Math.abs(x('Repeat')+x('ZipWithIndex')-2*x('Zip'))<=1)
+    const {pathsByPair} = unionLayout(functor,compact)
+    const arms = ['Contravariant','Functor'].map(k=>pathsByPair.get(k+'/Phantom'))
+    for (const [i,points] of arms.entries())
+      for (const [u] of points) assert(i ? u>x('Invariant') : u<x('Invariant'))
   }
   const old = catalogue.schemaVersion === 4
   const previous = {ZipRetract:'RetractingZip', ZipAssociative:'AssociativeRetractingZip',

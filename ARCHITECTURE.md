@@ -599,13 +599,30 @@ analogies. It does not add a superclass to the declaration.
 routes. For example, `Zip` in `semialign` and `Key.Zip` in `keys` have
 different parents. Only the Haddock anchor drops the qualifier.
 
-[The layout](web/graph.js) ranks the proposed covering relation by longest
-parent path. Invariant is at rank zero, along with independent roots.
-Temporary points carry long edges across intermediate ranks during
-horizontal ordering. Neighbour sweeps keep the entry neighbourhood close.
-Packing uses actual label widths and merges overlapping intervals.
-Retiring labels keep a place based on their current parents. They cannot
-change a surviving class’s rank.
+[The layout](web/graph.js) starts with the longest parent paths in the
+proposed covering relation. A diamond has a common parent, two arms at
+the same rank and a common child. Look for a diamond starting at a root
+whose child leads to a single terminal class. Both arms must also reach
+that terminal class by other paths. Prefer the pair with the most shared
+sibling forks. Stretch this outer diamond to the deepest rank and put
+the terminal class one rank lower. On the Functor page this puts
+`Invariant` at the top, `Phantom` on the penultimate row and `EmptyShape`
+alone below it. Retiring labels use their current parents.
+
+Reflect the two arms around the vertical axis. Reverse the inner siblings
+and continue the reflection through uniquely matching parent sets.
+Pack each pair using the wider label. On narrow screens stagger a pair in
+a crowded rank, keeping both labels between the adjacent ranks. Reserve
+the outside lanes for the two long arrows into the join. The initial
+camera frames the outer diamond and keeps the entry row in view on short
+screens. Explicit selections still frame the selected neighbourhood.
+
+Order the remaining branches by neighbour sweeps, with temporary points
+for long edges. Diamond endpoints prefer the midpoint of their arms.
+Shared endpoints balance the competing midpoints. An unambiguous diamond
+such as `Zip` through `Repeat` and `ZipWithIndex` to `RepeatWithIndex`
+gets priority over adjacent whitespace. Packing uses actual label widths
+and merges overlapping intervals.
 
 Cache one geometry per page and density. Route the union of both edge sets
 around the same label boxes, reserving distinct arrowheads. Current shows

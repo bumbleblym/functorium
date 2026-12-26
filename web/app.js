@@ -446,10 +446,18 @@ function frameGraph(slots, initial=false) {
  const usable=Math.max(90,height-top-bottom), span=width-(small.matches?20:42)
  fitScale=Math.min(span/graph.w,usable/graph.h,1.33)
  const fit={x:graph.w/2,y:graph.h/2,scale:fitScale}
- let view=slots && fitScale<.78 ? branchFrame(graph,slots,span,usable) : fit
- // Short landscape screens can fit less than one complete branch.
- if(initial && slots && view.scale<.67)
-   view=nearbyFrame(graph,slotOf(state.selected),span,usable)
+ let view=fit
+ if (initial && graph.outline && !state.focused) {
+   const {axis,radius}=graph.outline
+   const preferred=Math.min(1.1,span/(2*radius+24))
+   // In a shallow window show the entry row at a readable scale.
+   view={x:axis,y:graph.h/2,scale:Math.min(preferred,Math.max(.66,usable/graph.h))}
+   const room=usable/view.scale
+   if (room<graph.h) view.y=Math.max(room/2,graph.coords[graph.page.start][1]+30-room/2)
+ } else if (slots && fitScale<.78) {
+   view=branchFrame(graph,slots,span,usable)
+   if(initial && view.scale<.67) view=nearbyFrame(graph,slotOf(state.selected),span,usable)
+ }
  scale=view.scale
  zoom=scale/fitScale
  tx=width/2-view.x*scale

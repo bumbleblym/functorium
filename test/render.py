@@ -3419,6 +3419,18 @@ def check_hierarchy(browser, url):
           window.camera === document.querySelector('#plane').style.transform &&
           window.positions.every(([el,x,y]) => el.isConnected && el.style.left===x && el.style.top===y) &&
           window.slot === document.querySelector('.node[data-slot=Apply]')""")
+        assert page.evaluate("""() => {
+          const x = name => {
+            const el = document.querySelector(`.node[data-slot="${name}"]:not(.offstage)`)
+            const rect = el.getBoundingClientRect()
+            return rect.left + rect.width/2
+          }
+          const axis = x("Invariant")
+          const frame = document.querySelector("#canvas").getBoundingClientRect()
+          return Math.abs(axis-frame.left-frame.width/2)<1 &&
+            Math.abs(x("Functor")+x("Contravariant")-2*axis)<2 &&
+            Math.abs(x("Phantom")-axis)<1 && Math.abs(x("EmptyShape")-axis)<1
+        }"""), (w, "outer diamond")
         assert page.locator(".node[data-slot=TotalLookup]").count() == 1
         assert page.locator(".node[data-slot=Indexable]").count() == 1
         for a,b in [("Semialign","Union"), ("Union","Align")]:
@@ -3433,7 +3445,9 @@ def check_hierarchy(browser, url):
         assert page.evaluate("history.length") == before + 1
         page.locator("#toGraph").click()
         assert proposed.get_attribute("aria-pressed") == "true"
-        page.locator(".node[data-slot=Branch]").click()
+        page.locator("#branch").click()
+        page.locator('#branchMenu [data-branch="Branch"]').click()
+        page.locator(".node[data-slot=Branch]:not(.offstage)").click()
         assert "left distribution" in page.locator(".proposalList").text_content()
         if w < 500:
             page.keyboard.press("Escape")

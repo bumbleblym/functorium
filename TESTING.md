@@ -882,9 +882,14 @@ Exercise `#page=functor&layer=proposed` and the current layer with
 history, focus, search by alias and proposed removal on wide and narrow
 screens. Node checks complete parent sets, shared paths, every proposal's
 source, old bookmarks, menu coverage and distinct arrowheads. Reverse
-the order of a synthetic chain, introduce a cycle, then check the actual
-longest parent rank on every page in both densities. Check every label's
-position on a live layer switch. Keep the `Semialign → Union → Align`
+the order of a synthetic chain and introduce a cycle. Reverse a nested
+diamond with arbitrary labels and break one of the two alternative paths.
+Recompute the longest parent paths from covers on every page in both
+densities. Only `Phantom` and `EmptyShape` use the closing ranks. Check
+the separation between rank bands even when their labels are staggered.
+Check the reflected pairs, both long arrows, the smaller `Zip` diamond
+and the sole label below `Phantom`. On a live layer switch check the
+centred axis and every label's position. Keep the `Semialign → Union → Align`
 path and distinguish `TotalLookup` from `Indexable`. Haskell rejects
 stale withdrawals, missing paths and unwarranted evidence promotions.
 Swap a proposal's model, subject or outcome while keeping the support

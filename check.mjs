@@ -180,12 +180,24 @@ for (const page of pages) {
     }
     const current = layoutFor(page,compact)
     for (const slot of page.slots) assert.deepEqual(current.coords[slot],graph.coords[slot])
-    const levels = [...new Set(Object.values(graph.coords).map(p=>p[1]))].sort((a,b)=>a-b)
-    for (const {from,to} of union.next) assert(graph.coords[from][1]<graph.coords[to][1],from+' → '+to)
-    for (const id of new Set([...union.next].flatMap(e=>[e.from,e.to]))) {
-      const parents = [...union.next].filter(e=>e.to===id).map(e=>levels.indexOf(graph.coords[e.from][1]))
-      assert.equal(levels.indexOf(graph.coords[id][1]),1+Math.max(-1,...parents),id+' has wrong rank')
+    // Compute the earliest legal rank independently from the exported covers.
+    // A compact band may have staggered labels, never interleaved ranks.
+    const incoming = new Map(union.slots.map(id=>[id,[]]))
+    for (const {from,to} of union.next) {
+      assert(graph.coords[from][1]<graph.coords[to][1],from+' → '+to)
+      incoming.get(to).push(from)
     }
+    const depth = id => 1+Math.max(-1,...incoming.get(id).map(depth))
+    const expected = new Map([...incoming.keys()].map(id=>[id,depth(id)]))
+    if (expected.has('Phantom')) {
+      expected.set('Phantom',Math.max(...expected.values()))
+      expected.set('EmptyShape',expected.get('Phantom')+1)
+    }
+    for (const id of new Set([...union.next].flatMap(e=>[e.from,e.to])))
+      assert.equal(graph.ranks[id],expected.get(id),id+' has wrong rank')
+    for (const a of union.slots) for (const b of union.slots)
+      if (graph.ranks[a]<graph.ranks[b])
+        assert(graph.coords[a][1]+nodeH<graph.coords[b][1],a+' intrudes on '+b+' rank')
     const tips = uniqueEdges.map(e=>checkWire(graph,e).at(-1))
     for(const [i,[x,y]] of tips.entries())
       for(const [a,b] of tips.slice(i+1)) assert(Math.hypot(a-x,b-y)>=14,'Overlapping union arrows')
