@@ -3373,6 +3373,62 @@ def check_graph_sheet(browser, url):
     page.close()
 
 
+def check_hierarchy(browser, url):
+    """Switch layers without moving, remounting or losing the selected class."""
+    errors = []
+    page = browser.new_page(reduced_motion="reduce")
+    page.on("pageerror", lambda error: errors.append(str(error)))
+    page.set_default_timeout(5000)
+    for w, h in [(390, 844), (1440, 900)]:
+        page.set_viewport_size(dict(width=w, height=h))
+        fresh_document(page, url + f"?layers={w}#page=functor")
+        current = page.locator("#layerPicker [data-layer=current]")
+        proposed = page.locator("#layerPicker [data-layer=proposed]")
+        current.wait_for()
+        page.evaluate("document.fonts.ready")
+        assert current.get_attribute("aria-pressed") == "true"
+        assert not page.locator(".node[data-slot=Branch]").count()
+        page.evaluate("""() => {
+          window.path = document.querySelector('.wire[data-a=Functor][data-b=Apply]')
+          window.camera = document.querySelector('#plane').style.transform
+          window.slot = document.querySelector('[data-slot=Apply]')
+        }""")
+        proposed.focus()
+        page.keyboard.press("Enter")
+        assert "layer=proposed" in page.url
+        assert page.evaluate("""() =>
+          window.path && window.path === document.querySelector('.wire[data-a=Functor][data-b=Apply]') &&
+          window.camera === document.querySelector('#plane').style.transform &&
+          window.slot === document.querySelector('.node[data-slot=Apply]')""")
+        assert page.locator(".wire[data-a=Apply][data-b=Applicative]").get_attribute("data-level") == "ByType"
+        assert not page.locator(".wire[data-a=Functor][data-b=Applicative]").count()
+        page.locator(".node[data-slot=Branch]").click()
+        assert "left distribution" in page.locator(".proposalList").text_content()
+        if w < 500:
+            page.keyboard.press("Escape")
+        current.click()
+        assert "selected=Branch" in page.url and "layer=" not in page.url
+        assert not page.locator(".node[data-slot=Branch]").count()
+        page.go_back()
+        page.locator(".node[data-slot=Branch][aria-pressed=true]").wait_for()
+        assert "layer=proposed" in page.url
+        page.keyboard.press("/")
+        page.locator("#q").fill("R ∧ A")
+        page.keyboard.press("Enter")
+        page.locator(".node[data-slot=AssociativeRetractingZip][aria-pressed=true]").wait_for()
+        assert "R ∧ A" in page.locator(".proposalList").text_content()
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        fresh_document(page, url + f"?withdraw={w}#page=composition&layer=proposed&selected=MonadZip")
+        page.locator(".node.retiring[data-slot=MonadZip]").wait_for()
+        assert "Parallel comprehensions" in page.locator(".proposalList").text_content()
+        if w < 500:
+            page.keyboard.press("Escape")
+        current.click()
+        assert page.locator(".node[data-slot=MonadZip][aria-pressed=true]:not(.retiring)").count()
+    page.close()
+    assert not errors, errors
+
+
 def check_branches(browser, url):
     """Navigate one plane, retaining independent filter, camera and focus state."""
     version = json.loads(Path("dist/catalogue.json").read_text())["packages"]["semialign"]
@@ -3485,7 +3541,7 @@ GROUPS = {
     "formula": (check_disclosures, check_providers, check_formula),
     "nested": (check_nested_wires, check_nested, check_nested_legibility, check_transparent_layers),
     "catalogue": (check_atlas, check_catalogue, check_graph_sheet, check_inspector_actions),
-    "branches": (check_branches,),
+    "branches": (check_branches, check_hierarchy),
     "feedback": (check_inspection, check_orbit_feedback, check_axis_feedback, check_feedback),
     "appearance": (check_appearance, check_halos),
     "layout": (check_breakpoints, check_partial_overlap, check_overlaps, check_stage, check_small_controls),

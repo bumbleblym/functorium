@@ -159,3 +159,59 @@ for (const compact of [false, true]) {
     }
   }
 }
+
+import { hasLayers, candidates, proposed, proposalsFor, proposalDetails, levelChange } from '../dist/hierarchy.js'
+import { graphLayer, unionOf } from '../dist/model.js'
+
+if (hasLayers) {
+  for (const [child,parents] of Object.entries({
+    Invariant:'', Functor:'Invariant', Contravariant:'Invariant', Inply:'Invariant', Inalt:'Invariant',
+    Inplicative:'Inply', Inplus:'Inalt', Internative:'Inplicative Inplus',
+    Apply:'Functor Inply', Alt:'Functor Inalt', Applicative:'Apply Inplicative', Plus:'Alt Inplus',
+    Alternative:'Applicative Plus Internative', Branch:'Apply Alt', Fallback:'Applicative Alt',
+    Lookup:'Functor', Union:'Branch Lookup', Align:'Union Plus', Indexable:'Lookup',
+    Representable:'Union Fallback Indexable Distributive', Divise:'Contravariant Inply',
+    Decide:'Contravariant Inalt', Divisible:'Divise Inplicative', Conclude:'Decide Inplus',
+    Decidable:'Divisible Conclude Internative', Filterable:'Functor', AffineFunctor:'Functor',
+    SingletonFunctor:'AffineFunctor', Phantom:'Functor Contravariant',
+    EmptyShape:'Phantom Alternative Decidable Filterable AffineFunctor Representable',
+    ComonadApply:'Comonad Apply', RetractingZip:'Functor',
+    AssociativeRetractingZip:'RetractingZip Apply', ShapeIsoZip:'AssociativeRetractingZip',
+    Zip:'ShapeIsoZip Semialign', Repeat:'Zip', Monad:'Applicative Bind', Category:'Semigroupoid',
+    Arrow:'Category Strong ProductProfunctor', ArrowChoice:'Arrow Choice SumProfunctor',
+    ArrowLoop:'Arrow Costrong', Traversing:'Choice Strong', Mapping:'Closed Traversing',
+  })) {
+    const direct = proposed.filter(e=>e.to===child && e.kind!=='optics').map(e=>e.from)
+    assert.deepEqual(direct.sort(),parents.split(' ').filter(Boolean).sort(),child)
+  }
+  for (const {from,to,kind,key} of proposed) {
+    if (key) for (const id of [from,to])
+      assert(proposalsFor(id).some(c=>c.key===key && c.sources.some(s=>s.text)),key)
+    assert(pages.some(p=>[...unionOf(p).next].some(e=>e.from===from && e.to===to && e.kind===kind)),from+' → '+to)
+  }
+  assert.deepEqual(proposed.filter(e=>e.kind==='optics').map(e=>[e.from,e.to]).sort(),
+    [['Fold1','Fold'],['Traversal1','Traversal']])
+  assert(!proposed.some(e=>[e.from,e.to].includes('MonadZip')))
+  assert(prerequisites('MonadZip').slots.has('Monad'))
+  assert(prerequisites('Decidable',proposed).slots.has('Decide'))
+  assert(!prerequisites('Apply',proposed).slots.has('RetractingZip'))
+  assert(!prerequisites('RetractingZip',proposed).slots.has('Apply'))
+  assert.match(proposalDetails('Category'),/semigroupoids-.*classes.dot/)
+  assert.match(proposalDetails('Decide'),/Decide → Decidable · inherited/)
+  assert.match(proposalDetails('Arrow'),/Arrow restates Strong/)
+  assert.match(proposalDetails('Arrow'),/src\/Data\/Profunctor\/Strong.hs/)
+  assert.equal(proposalsFor('Arrow').find(c=>c.key==='restate/Arrow/Strong').assessment[0],'Supported')
+  assert.match(proposalDetails('ArrowChoice'),/ArrowChoice restates Choice/)
+  assert.match(proposalDetails('ComonadApply'),/Counterexample/)
+  assert.equal(levelChange(['Supported','Proposed']),'Proposed → Supported')
+  for (const id of candidates.keys()) {
+    const state = read('#page=functor&layer=proposed&selected='+id)
+    assert.equal(state.selected,id)
+    for (const layer of ['current','proposed']) {
+      const route = {...state,layer}
+      assert.deepEqual(read(writeRoute(route)), route)
+      const graph = graphLayer(state.page,route)
+      assert.equal(graph.nodes.find(n=>n.id===id).active,layer==='proposed')
+    }
+  }
+}

@@ -1,7 +1,8 @@
 // Navigation is a projection of the catalogue. A slot is a stable place on
 // a page, independent of the displayed concept and its operation names.
 import { byId, initialPoint, pairs } from './space.js'
-import { operationId, slices, classParents, entries, pairings, sourceRoots, structuralLinks } from './data.js'
+import { candidates, current, proposed, hasLayers } from './hierarchy.js'
+import { operationId, slices, entries, pairings, sourceRoots, structuralLinks } from './data.js'
 
 export const pages = [
   {
@@ -130,6 +131,7 @@ export const pageById = (id) => pages.find((page) => page.id === id)
 
 export function locate(id, preferred) {
   const slot = slotOf(id)
+  if (candidates.has(slot)) return pageById('functor')
   if (preferred?.slots.includes(slot)) return preferred
   // Preserve the original canonical destination of shared composition slots.
   if (slot === 'Comonad' || slot === 'Extend') return pageById('composition')
@@ -137,7 +139,7 @@ export function locate(id, preferred) {
 }
 
 // An applied predicate such as Functor (p a) does not make p a Functor.
-export const ecosystem = classParents.map(({ superclass: from, subclass: to, constraint, kind }) => ({
+export const ecosystem = current.map(({ superclass: from, subclass: to, constraint, kind }) => ({
   from,
   to,
   kind,
@@ -186,6 +188,40 @@ export function project(page, { hidden, focus, presentation }, hierarchy = ecosy
   return { nodes, edges }
 }
 
+// Cache the union once. Layer changes affect visibility, never coordinates.
+const unions = new Map()
+export function unionOf(page) {
+  if (unions.has(page)) return unions.get(page)
+  const slots = new Set(page.slots)
+  if (page.id === 'functor') for (const id of candidates.keys()) slots.add(id)
+  for (const slot of slots) for (const e of proposed) if (e.to===slot) slots.add(e.from)
+  const old = wires.get(page)
+  const changes = proposed.filter(e=>slots.has(e.to) && slots.has(e.from))
+  const same = e => n => n.kind===e.kind && n.from===e.from && n.to===e.to
+  const next = changes.map(e => old.find(same(e)) ?? e)
+  const union = {slots:[...slots], edges:[...new Set([...old,...next])], old:new Set(old), next:new Set(next)}
+  unions.set(page,union)
+  return union
+}
+
+export function graphLayer(page,{layer,selected,focused,hidden}) {
+  const alternate = layer==='proposed'
+  const union = unionOf(page)
+  const active = alternate ? union.next : union.old
+  const root = slotOf(selected)
+  const path = focused && (alternate || page.slots.includes(root)) ?
+    prerequisites(root,[...active].filter(e=>e.kind!=='conceptual')) : null
+  const filtered = id => hidden.has(entries[id]?.pkg)
+  const nodes = union.slots.map(slot=>({
+    slot,id:focused && slot===root ? selected : slot,
+    active:alternate || page.slots.includes(slot),
+    filtered:filtered(slot),dim:!!path && !path.slots.has(slot),
+  }))
+  const edges = union.edges.map(e=>({...e,active:active.has(e),lit:!!path?.edges.has(e),
+    filtered:filtered(e.from)||filtered(e.to)}))
+  return {nodes,edges}
+}
+
 const legacy = [
   ['functor', 'Applicative'],
   ['functor', 'Monoidal'],
@@ -201,8 +237,10 @@ export function readRoute(hash, nearest) {
   const edge = pairs.get((p.get('edge') ?? '').split('~').sort().join('~')) ?? null
   const preferred = pageById(p.get('page')) ?? pageById(old?.[0])
   const valid = (key) => entries[p.get(key)]?.id
-  const selected = valid('selected') ?? (p.has('page') ? preferred?.start : old?.[1]) ?? 'Applicative'
-  const page = locate(selected, preferred)
+  const layer = hasLayers && p.get('layer')==='proposed' ? 'proposed' : 'current'
+  const extra = candidates.has(p.get('selected')) ? p.get('selected') : null
+  const selected = extra ?? valid('selected') ?? (p.has('page') ? preferred?.start : old?.[1]) ?? 'Applicative'
+  const page = p.has('page') && !p.has('compare') && preferred && unionOf(preferred).slots.includes(slotOf(selected)) ? preferred : locate(selected, preferred)
   const point = byId.get(p.get('atlas') ?? p.get('operations')) ?? edge?.a ?? initialPoint
   const slice = slices.get(p.get('slice'))?.id ?? 'cube'
   const mode = p.has('compare') ? 'compare' : slice !== 'cube' ? 'table'
@@ -213,7 +251,8 @@ export function readRoute(hash, nearest) {
   return {
     page,
     selected,
-    focused: !operation && !!valid('selected') && p.get('focus') !== '0',
+    layer,
+    focused: !operation && !!(extra || valid('selected')) && p.get('focus') !== '0',
     hidden: new Set(libraries.filter((pkg) => p.getAll('hide').includes(pkg))),
     edge,
     point, slice, operation,
@@ -225,7 +264,7 @@ export function readRoute(hash, nearest) {
   }
 }
 
-export function writeRoute({ page, selected, focused, hidden, mode, a, b, point, projection, system, edge, slice, operation }) {
+export function writeRoute({ page, layer, selected, focused, hidden, mode, a, b, point, projection, system, edge, slice, operation }) {
   if (mode === 'operations' || mode === 'table') {
     const p = new URLSearchParams({ atlas: point.id })
     if (mode === 'table') p.set('slice', slice)
@@ -237,6 +276,7 @@ export function writeRoute({ page, selected, focused, hidden, mode, a, b, point,
     return '#' + p
   }
   const p = new URLSearchParams({ page: page.id })
+  if (layer==='proposed') p.set('layer','proposed')
   if (focused || mode === 'compare') p.set('selected', selected)
   if (operation) p.set('op', operation)
   if (!focused && mode === 'compare') p.set('focus', '0')

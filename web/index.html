@@ -119,6 +119,10 @@
         <div id="libraryMenu" class="menu" role="group" aria-label="Filter libraries" hidden></div>
       </div>
     </div>
+    <div id="layerPicker" class="segment" role="group" aria-label="Hierarchy" hidden>
+      <button data-layer="current" aria-pressed="true">Current</button>
+      <button data-layer="proposed" aria-pressed="false">Proposed</button>
+    </div>
     <div id="canvas" tabindex="0" aria-label="Dependency graph. Drag to pan. Plus and minus zoom. Press 0 to fit.">
       <div id="plane"><svg id="wires" role="img" aria-label="Solid arrows show declared superclasses. Dashed arrows show conceptual extensions."></svg><div id="nodes"></div></div>
     </div>

@@ -6,8 +6,9 @@ import { operationDetails, provisionGraph, tableView } from './atlas.js'
 import { byId, pairFor, vertices } from './space.js'
 import { operations, providersOf, slices, entries, pairings, structuralLinks, contrasts, sourceRoots, papers, lawCredits, lawAddress, citationTitle, edition, targetLink } from './data.js'
 import { branches, branchFrame, nearbyFrame } from './branches.js'
-import { compactLayout, layoutFor, pathFor, nodeW, nodeH } from './graph.js'
-import { pages, pageById, libraries, slotOf, locate, project, readRoute, writeRoute } from './model.js'
+import { candidates, hasLayers, retired, proposalDetails } from './hierarchy.js'
+import { compactLayout, preparePaths, unionLayout, pathFor, nodeW, nodeH } from './graph.js'
+import { pages, pageById, libraries, slotOf, locate, unionOf, graphLayer, readRoute, writeRoute } from './model.js'
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 for (const el of $$('[data-icon]')) el.insertAdjacentHTML('afterbegin', icon(el.dataset.icon))
 const ids=Object.keys(entries), small=matchMedia('(max-width: 780px)');
@@ -25,9 +26,11 @@ function update(change,replace=false) {
   render(old)
 }
 function choose(id) {
-  if (!entries[id]) return
+  if (!entries[id] && !candidates.has(id)) return
   drawer=small.matches
-  update({selected:id, operation:null, page:locate(id,state.page), focused:true, mode:'graph'})
+  const layer = candidates.has(id) ? 'proposed' : state.layer
+  const page = layer==='proposed' && unionOf(state.page).slots.includes(slotOf(id)) ? state.page : locate(id,state.page)
+  update({selected:id, layer, operation:null, page, focused:true, mode:'graph'})
   if(drawer)peek.focus({preventScroll:true})
 }
 function clearFocus() {
@@ -73,8 +76,8 @@ function relations(d) {
   const rows=[]
   const add=(name,ids)=>rows.push([name,ids])
   if(d.kind === 'class') {
-    add('Superclasses',d.parents)
-    add('Subclasses',childrenOf(d.id))
+    add(state.mode==='graph'&&state.layer==='proposed'?'Current superclasses':'Superclasses',d.parents)
+    add(state.mode==='graph'&&state.layer==='proposed'?'Current subclasses':'Subclasses',childrenOf(d.id))
   }
   for(const [kind,label] of [
     ['equivalence', d.kind === 'presentation'?'Equivalent class':'Equivalent presentation'],
@@ -268,7 +271,7 @@ function showDetails() {
   if (!state.focused) {
     const heading = esc(graphTitle())
     const details = state.operation ? operationDetails(state.operation,true) :
-      `<div class="hero"><p class="lead">Select a class to trace its prerequisites and explore its operations.</p>
+      `<div class="hero"><p class="lead">${state.layer==='proposed' ? 'Select a class to inspect its proposals, sources and evidence.' : 'Select a class to trace its prerequisites and explore its operations.'}</p>
        <p>Arrows lead from a superclass to a class that requires it.</p></div>
        <h2>Atlas operation</h2>
        <button class="tag" data-inspect="${esc(lastOperation)}">View providers of ${esc(operations.get(lastOperation).name)}</button>`
@@ -277,6 +280,13 @@ function showDetails() {
     return
   }
   const d = entries[state.selected]
+  if (!d) {
+    panel.innerHTML = `<header class="classHead"><div class="nameRow"><h1>${esc(state.selected)}</h1></div></header>
+      <div class="detailBody" tabindex="0" role="region" aria-label="Proposal for ${esc(state.selected)}">
+      ${state.layer==='current' ? '<p>Only in the proposed hierarchy.</p><button class="tag" data-layer="proposed">Show proposal</button>' : ''}
+      ${proposalDetails(state.selected)}</div>`
+    return
+  }
   // Preserve the reader's open sections across classes and presentations.
   const previous = new Map([...panel.querySelectorAll('details[data-section]')]
     .map(el => [el.dataset.section, el.open]))
@@ -298,6 +308,7 @@ function showDetails() {
   </header>
   <div class="detailBody" tabindex="0" role="region" aria-label="Details for ${esc(d.id)}">
     <div class="hero"><p class="lead">${esc(d.description)}</p>${presentationSwitch(d.id)}</div>
+    ${state.layer==='proposed' ? proposalDetails(slotOf(d.id)) : ''}
     ${d.kind === 'class' ? provisionGraph(d.id) : ''}
     ${rows.join('')}
   </div>`
@@ -445,12 +456,13 @@ function frameGraph(slots, initial=false) {
 }
 function graphInsets() {
  const short=height<600
- if (small.matches) return {top:short?52:64,bottom:Math.ceil(canvas.getBoundingClientRect().bottom-$('.bottomBar').getBoundingClientRect().top)+6}
- return short ? {top:56,bottom:60} : {top:72,bottom:72}
+ const top=Math.ceil($('#layerPicker').getBoundingClientRect().bottom-canvas.getBoundingClientRect().top)+5
+ if (small.matches) return {top:Math.max(top,short?52:64),bottom:Math.ceil(canvas.getBoundingClientRect().bottom-$('.bottomBar').getBoundingClientRect().top)+6}
+ return {top:Math.max(top,short?56:72),bottom:short?60:72}
 }
 function fitGraph(){frameGraph(null)}
 function frameSelection() {
- const slots=graph.page.id==='functor' && Object.values(branches).find(group=>group.includes(slotOf(state.selected)))
+ const slots=graph.page.id==='functor' && [...Object.values(branches),...Object.values(extraBranches)].find(group=>group.includes(slotOf(state.selected)))
  frameGraph(slots,true)
 }
 function zoomAt(target,x=canvas.clientWidth/2,y=canvas.clientHeight/2){
@@ -479,9 +491,9 @@ function drawWires(edges) {
   const paths = edges.map(edge => {
     const {from, to, kind, reason} = edge
     const evidence = edge.evidence?.map(id => operations.get(id).name).join(', ')
-    const type = kind === 'superclass' ? 'Superclass' : 'Extension'
+    const type = edge.change ?? (kind === 'superclass' ? 'Superclass' : 'Extension')
     const title = from+' → '+to+' · '+type+' · '+reason+(evidence?' Shared operations · '+evidence:'')
-    return `<path data-kind="${kind}" data-a="${esc(from)}" data-b="${esc(to)}" class="wire"
+    return `<path data-level="${edge.level ?? ''}" data-kind="${kind}" data-a="${esc(from)}" data-b="${esc(to)}" class="wire"
       d="${pathFor(graph,edge)}"><title>${esc(title)}</title></path>`
   })
   $('#wires').innerHTML = '<defs>'+markers.join('')+'</defs>'+paths.join('')
@@ -491,26 +503,31 @@ function drawWires(edges) {
 function drawGraph() {
   const { page, selected, focused, hidden } = state
   const slot = slotOf(selected)
+  const alternate = state.layer==='proposed'
+  const union = unionOf(page)
+  for (const btn of $$('#layerPicker button')) btn.setAttribute('aria-pressed',btn.dataset.layer===state.layer)
   const compact = compactLayout(page, canvas.clientWidth, canvas.clientHeight)
   const reset = graph?.page !== page || graph.compact !== compact
   if (reset) {
-    graph = { page, ...layoutFor(page, compact) }
+    graph = { page, ...unionLayout(page, compact, union.slots) }
+    preparePaths(graph,[...new Map(union.edges.map(e=>[e.from+'/'+e.to,e])).values()])
     coords = graph.coords
     plane.style.width = graph.w + 'px'
     plane.style.height = graph.h + 'px'
-    $('#nodes').innerHTML = page.slots.map(key => {
+    $('#nodes').innerHTML = union.slots.map(key => {
       const [x,y] = coords[key]
       return '<button data-slot="'+esc(key)+'" style="left:'+x+'px;top:'+y+'px;width:'+nodeW(key)+'px;height:'+nodeH+'px"></button>'
     }).join('')
   }
   // Presentation changes the badge on one slot, never its incident constraints.
-  const {nodes,edges} = project(page, {
-    hidden, focus: focused ? slot : null, presentation: focused ? new Map([[slot,selected]]) : new Map(),
-  })
-  graph.edges=edges
+  const {nodes,edges} = graphLayer(page,state)
+  graph.edges=edges.filter(e=>e.active)
   if (reset) graph.paths = drawWires(edges)
-  edges.forEach(({lit, filtered}, i) => {
+  edges.forEach(({lit, filtered, active}, i) => {
     const path = graph.paths[i]
+    path.classList.toggle('wire',active)
+    path.classList.toggle('dormant',!active)
+    path.setAttribute('aria-hidden',!active)
     path.classList.toggle('dep', lit)
     path.classList.toggle('dim', focused && !lit)
     path.classList.toggle('filtered', filtered && !lit)
@@ -518,19 +535,21 @@ function drawGraph() {
   })
   const providers = providersOf(state.operation)
   const nodeLayer=$('#nodes')
-  nodes.forEach(({slot:key,id,filtered,dim},i)=>{
+  nodes.forEach(({slot:key,id,filtered,dim,active},i)=>{
     const el=nodeLayer.children[i]
-    const entry=entries[key]
+    const entry=entries[key] ?? {op:candidates.get(key).kind,pkg:'Functorium'}
     const provider=providers.includes(key)
     const context=provider || (focused&&!dim)
-    el.className=['node',provider?'provider':'',dim?'dim':'',filtered?'filtered':'',context?'path':''].join(' ')
-    el.disabled=filtered&&!context
+    const retiring=alternate && retired.has(key)
+    el.className=[active?'node':'dormant',retiring?'retiring':'',candidates.has(key)?'candidate':'',provider?'provider':'',dim?'dim':'',filtered?'filtered':'',context?'path':''].join(' ')
+    el.disabled=!active || (filtered&&!context)
+    el.setAttribute('aria-hidden',!active)
     if (el.dataset.node !== id) {
       el.dataset.node = id
       el.innerHTML='<span>'+esc(key)+'</span>'+(id===key?'':'<small class="equivalent" aria-hidden="true">≃</small>')
     }
     el.setAttribute('aria-pressed',focused && key===slot)
-    const name=id===key ? key : key+' ≃ '+id
+    const name=(id===key ? key : key+' ≃ '+id)+(retiring?' · proposed removal':candidates.has(key)?' · '+candidates.get(key).kind:'')
     el.setAttribute('aria-label',provider ? name + ', provides ' + operations.get(state.operation).name : name)
     el.title=[name,entry.op,entry.pkg].join(' · ')+(filtered?' (filtered)':'')
   })
@@ -550,7 +569,9 @@ function drawGraph() {
   for (const el of $$('[data-package]')) el.checked=!hidden.has(el.dataset.package)
   $('#allLibraries').disabled=!hidden.size
   const line=(dash,txt)=>'<span><svg width="28" height="10" viewBox="0 0 30 10" aria-hidden="true"><path d="M1 5h25" stroke="currentColor" stroke-width="1.5" '+(dash?'stroke-dasharray="4 4"':'')+'/><path d="M24 1l6 4-6 4" fill="currentColor"/></svg>'+txt+'</span>'
-  $('#key').innerHTML=line(false,'Superclass')+(edges.some(e=>e.basis==='extension')?line(true,'Extension'):'')
+  for(const el of $$('#branchMenu [data-extra]'))el.hidden=!alternate
+  $('#wires').setAttribute('aria-label',alternate?'Proposed hierarchy. Select a class for the source and evidence of each arrow.':'Declared superclasses and conceptual extensions')
+  $('#key').innerHTML=line(false,'Superclass')+(alternate ? line(true,'Proposal') : edges.some(e=>e.basis==='extension')?line(true,'Extension'):'')
   if(reset || changedSize())frameSelection()
   else transform()
 }
@@ -568,14 +589,30 @@ canvas.addEventListener('click',e=>{if(!dragged&&!e.composedPath().includes($('#
 
 $('#pages').innerHTML=pages.map(p=>'<button data-page="'+p.id+'">'+p.title+'</button>').join('')
 $('#pageMenu').innerHTML=pages.map(p=>'<button data-page="'+p.id+'"><span>'+p.title+'<small>'+p.hint+'</small></span>'+icon('check')+'</button>').join('')
+const extraBranches = {
+  'Branch and fallback':['Apply','Alt','Branch','Fallback','Union','Applicative','Plus','Alternative'],
+  'Retracting zip':['RetractingZip','AssociativeRetractingZip','ShapeIsoZip','Zip','Apply'],
+  'Position bounds':['AffineFunctor','SingletonFunctor','EmptyShape','Phantom'],
+  'Optics':['Traversal','Traversal1','Fold','Fold1'],
+}
+$('#layerPicker').hidden=!hasLayers
+document.addEventListener('click',e=>{
+  const control=e.target.closest('[data-layer]')
+  if (!control || control.dataset.layer===state.layer) return
+  drawer=false
+  update({layer:control.dataset.layer})
+  if (!control.isConnected) $('#layerPicker [aria-pressed=true]').focus()
+})
 $('#branch').innerHTML='Branches'+icon('down')
 $('#branchMenu').innerHTML='<button data-branch="">Fit all</button>'+Object.keys(branches).map(name=>
   '<button data-branch="'+esc(name)+'">'+esc(name)+'</button>').join('')
+$('#branchMenu').insertAdjacentHTML('beforeend',Object.keys(extraBranches).map(n=>
+  '<button hidden data-extra data-branch="'+n+'">'+n+'</button>').join(''))
 $('#branchMenu').onclick=e=>{
   const option=e.target.closest('[data-branch]')
   if(!option)return
   closeMenus()
-  frameGraph(branches[option.dataset.branch])
+  frameGraph(branches[option.dataset.branch] ?? extraBranches[option.dataset.branch])
   $('#branch').focus()
 }
 $('#libraryMenu').innerHTML='<div class="menuTitle">Libraries<button id="allLibraries">Show all</button></div>'+
@@ -715,6 +752,10 @@ function search(slot){
  function draw(){
    let q=input.value.trim().toLowerCase();
    function score(id){
+     if (candidates.has(id)) {
+       const names=[id,candidates.get(id).alias].map(n=>n.toLowerCase())
+       return names.includes(q) ? -1 : names.some(n=>n.startsWith(q)) ? 1 : names.some(n=>n.includes(q)) ? 2 : 6
+     }
      const component = operations.get(id)
      if (component) {
        if (!q) return 1
@@ -739,8 +780,8 @@ function search(slot){
      if(d.example.toLowerCase().includes(q))return 5;
      return 6;
    }
-   const candidates=slot ? ids.filter(id=>id!==state[slot==='a'?'b':'a']) : [...ids,...operations.keys()]
-   results=candidates.map(id=>({id,rank:score(id)})).filter(r=>r.rank<6)
+   const choices=slot ? ids.filter(id=>id!==state[slot==='a'?'b':'a']) : [...ids,...operations.keys(),...candidates.keys()]
+   results=choices.map(id=>({id,rank:score(id)})).filter(r=>r.rank<6)
      .sort((a,b)=>a.rank-b.rank||a.id.localeCompare(b.id)).map(r=>r.id)
    cursor=0; list.scrollTop=0;
    if(results.length)input.setAttribute('aria-activedescendant','opt0')
@@ -748,6 +789,7 @@ function search(slot){
    list.innerHTML=results.length?results.map((id,i)=>{
      const op=operations.get(id)
      if(op)return `<button role="option" aria-selected="${i===cursor}" id="opt${i}" class="result" data-i="${i}"><span>${esc(op.name)}<small>Operation · ${esc(op.slices.map(s=>slices.get(s).name).join(', ') || 'Class graph')}</small></span><code>${esc(op.signature)}</code></button>`
+     if(candidates.has(id))return `<button role="option" aria-selected="${i===cursor}" id="opt${i}" class="result" data-i="${i}"><span>${esc(id)}<small>${candidates.get(id).kind} · Proposed hierarchy</small></span><code>${esc(candidates.get(id).alias)}</code></button>`
      let d=entries[id];return '<button role="option" aria-selected="'+(i===cursor)+'" id="opt'+i+'" class="result" data-i="'+i+'"><span>'+esc(id)+'<small>'+esc(d.kind === 'presentation'?'Presentation of '+slotOf(id):d.mod)+'</small></span><code>'+esc(d.op)+'</code></button>';
    }).join(''):'<p class="empty">No matches. Try a name like Apply or an operator like &lt;*&gt;.</p>';
  }
@@ -767,6 +809,8 @@ function guide(){
  openModal('info','<div class="modalTop">'+icon('book')+'<h2>Reading the graph</h2><button data-close class="iconBtn" aria-label="Close guide">'+icon('close')+'</button></div>'+
  '<div class="modalBody"><p><b>Solid arrows</b> point from a declared Haskell superclass to the class that requires it. Select a node to trace every prerequisite. Choose Clear focus, click the background or press Esc to see the whole page. Inspect reopens the last operation and highlights its providers.</p>'+
  '<p><b>Dashed arrows</b> show conceptual extensions. For example, compatible bind can be extended with pure, but Bind is not a superclass of Monad. Analogies appear in Relationships. The atlas lists the classes that provide each operation and unit.</p>'+
+ '<h3>Proposed hierarchy</h3><p>Switch layers without moving the graph. Choose a class to inspect each arrow and its previous level. Dimmed, struck-through names are proposed removals. Optics arrows mean “works as”.</p>'+
+ '<p>Short dashes mark proposals. Longer dashes mark shared operation types, alternating dashes mark mapped laws, and heavy lines mark support for a named interpretation. An example can disprove agreement in another model.</p>'+
  '<h3>Operation slices</h3><p>Open the dropdown showing the current slice to switch slices. A solid underline on the cube marks a supplied operation. A dotted underline marks a unit alone. Select an operation to highlight its providers on the graph. Matching types can have different implementations.</p>'+
  '<h3>Pages and libraries</h3><p>Switch pages to explore different topics. On Functor, use Branches to zoom into a topic. Use Libraries to filter the Haskell hierarchy by package. Faint dashed outlines mark filtered classes. A selected path keeps its prerequisites visible across packages.</p>'+
  '<h3>Equivalent presentations</h3><p>Switch presentations in the details panel. A ≃ label marks a presentation sharing its class’s position. The arrows always refer to the named class. Search and Compare include both forms and classes.</p>'+
@@ -838,7 +882,7 @@ function render(old){
    drawGraph()
    if(old?.selected!==state.selected && (state.focused||state.operation) && $('.node.offstage[aria-pressed=true]'))
      revealNode(slotOf(state.selected))
-   if(old?.selected!==state.selected||old?.mode!=='graph'||old.operation!==state.operation||old.focused!==state.focused)showDetails()
+   if(old?.selected!==state.selected||old?.mode!=='graph'||old.operation!==state.operation||old.focused!==state.focused||old.layer!==state.layer)showDetails()
    setDrawer()
  }else renderCompare()
 }
@@ -851,7 +895,7 @@ $('#toGraph').onclick=()=>{
  drawer=false
  update({mode:'graph'})
 }
-$('#toCompare').onclick=()=>{if(state.mode!=='compare'){if(state.a===state.selected||state.b===state.selected)compare(state.a,state.b);else compare(state.selected,nearest(state.selected))}};
+$('#toCompare').onclick=()=>{if(state.mode!=='compare'){if(candidates.has(state.selected)||state.a===state.selected||state.b===state.selected)compare(state.a,state.b);else compare(state.selected,nearest(state.selected))}};
 function help(){
  if(state.mode==='operations')operationsView.notation()
  else guide()

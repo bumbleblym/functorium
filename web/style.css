@@ -82,12 +82,12 @@ path.wire.dep{stroke:var(--accent);stroke-width:1.8}
 path.wire[data-kind="conceptual"]{stroke-dasharray:4 4}
 path.wire.dim{opacity:.36}
 path.wire.filtered{opacity:.14}
-.node{
+:where(#nodes)>button{
  position:absolute;transform:translate(-50%,-50%);box-sizing:content-box;padding:5px;
  color:var(--text);font:400 var(--font-lg)/1 var(--mono);
  transition:color .15s,opacity .15s;
 }
-.node span{
+:where(#nodes)>button span{
  display:grid;place-items:center;width:100%;height:100%;
  background:var(--bg);border:1px solid var(--line);border-radius:2px;
  transition:border-color .15s;
@@ -410,3 +410,30 @@ dialog::backdrop{background:#0005;backdrop-filter:blur(2px)}
 .verdict li {margin:8px 0}
 .verdict b,.verdict[data-verdict=Refuted] {color:var(--text)}
 .verdict summary {padding-block:8px}
+
+/* Keep the layer control independent of the pan/zoom transform. */
+#layerPicker{position:absolute;left:50%;transform:translateX(-50%);top:57px;z-index:1;border-radius:22px}
+#layerPicker button{font-size:var(--font-sm);height:32px;border-radius:19px;padding:0 15px}
+#layerPicker button[aria-pressed=true]{color:var(--accent)}
+#nodes .dormant,#wires .dormant{opacity:0;pointer-events:none;transition:opacity .15s}
+#wires .dormant{fill:none;stroke:var(--line)}
+.candidate span{border-style:dashed;border-color:var(--accent)}
+.node.retiring:not(:hover,:focus-visible){opacity:.44}
+.node.retiring span{text-decoration:line-through}
+.wire[data-level=Proposed]{stroke-dasharray:2 4}
+.wire[data-level=ByType]{stroke-dasharray:7 4}
+.wire[data-level=ByLaws]{stroke-dasharray:9 3 2 3}
+.wire[data-level=Supported]{stroke-width:2.7}
+.wire[data-kind=optics]{stroke-dasharray:1 4;stroke-linecap:round}
+path.wire[data-level]:not([data-level=""]):not(.dep){stroke:var(--muted)}
+.proposalList{margin:0 0 22px;overflow-wrap:anywhere;font-size:var(--font-md)}
+.proposalList p{line-height:1.5;margin:8px 0}
+.proposalList small{display:block;color:var(--muted);font-size:var(--font-sm);margin:6px 0}
+.proposalList summary{display:flex;align-items:center;gap:7px;font-family:var(--mono)}
+.proposalList summary small{margin:0 0 0 auto;text-align:right;font:400 var(--font-xs)/1.35 var(--sans,system-ui);color:var(--accent)}
+.proposalParents{display:flex;flex-wrap:wrap;gap:4px;margin:8px 0 16px}
+.classHead h1{overflow-wrap:anywhere}
+@media(prefers-reduced-motion:reduce){
+ #nodes button,#nodes button span,#wires path{transition:none!important}
+}
+@media(max-height:500px){#layerPicker{top:48px}#layerPicker button{height:25px}}

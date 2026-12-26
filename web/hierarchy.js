@@ -1,0 +1,134 @@
+import { catalogue, classParents, operations } from './data.js'
+import { esc } from './markup.js'
+
+const { hierarchy, lawBook } = catalogue
+export const hasLayers = !!hierarchy
+export const candidates = new Map()
+export const retired = new Set()
+const claims = new Map(), rationales = new Map(), optics = []
+const edgeKey = (a,b) => 'edge/' + a + '/' + b
+const labels = {Proposed:'Proposed', ByType:'By type', ByLaws:'By laws', Supported:'Supported'}
+export const levelChange = ([now,old]) =>
+  old === null ? 'New · '+labels[now] : old === now ? labels[now] : labels[old]+' → '+labels[now]
+
+function read(passages, publication) {
+  for (const [q,indices] of passages) for (const index of indices) {
+    const {disposition} = lawBook.claims[index]
+    if (disposition.kind !== 'proposes') continue
+    const {kind,contents:[a,b,c,d]} = disposition.contents
+    const text = lawBook.quotations[q]
+    function link(key,ids,title,extra={}) {
+      const assessment = hierarchy.projection.assessments[key]
+      if (!assessment) return // unchanged GHC prerequisite
+      if (!claims.has(key)) claims.set(key,{ids,title,assessment,sources:[],key})
+      claims.get(key).sources.push({text,publication,...extra})
+    }
+    const parent = (from,to) => link(edgeKey(from,to),[from,to],from+' → '+to)
+    switch (kind) {
+      case 'introduce':
+        candidates.set(a,{alias:b,kind:'Proposed class'})
+        link('class/'+a,[a],a)
+        break
+      case 'parentsOf':
+        rationales.set(a,text)
+        for (const p of b) parent(p,a)
+        break
+      case 'requireParent': parent(a,b); break
+      case 'withdraw': link('withdraw/'+a+'/'+b,[a,b],'Withdraw '+a+' → '+b); break
+      case 'retire':
+        retired.add(a)
+        link('retire/'+a,[a],'Remove '+a,{replacements:b})
+        break
+      case 'restate': link('restate/'+a+'/'+b,[a,b],a+' restates '+b); break
+      case 'mapsLaw': {
+        const ids = [b,c].map(ref=>ref.lawOwner.class)
+        link(a,ids,ids.join(' → '),{mapping:[b,c]})
+        break
+      }
+      case 'worksAs': {
+        const key = 'optics/'+a+'/'+b
+        for (const id of [a,b]) candidates.set(id,{alias:id,kind:'Optic'})
+        link(key,[a,b],a+' works as '+b,{requires:[c,d]})
+        optics.push({from:a,to:b,key,kind:'optics'})
+        break
+      }
+    }
+  }
+}
+if (hasLayers) {
+  read(lawBook.editorial)
+  for (const work of lawBook.works)
+    for (const [at,ps] of work.entries) read(ps,{...work.citation,at:at.contents})
+  for (const [pkg,mod] of lawBook.modules) {
+    const citation = {title:pkg+' · '+mod.name,url:'https://hackage-content.haskell.org/package/'+pkg+'-'+catalogue.packages[pkg]+'/docs/'+mod.name.replaceAll('.','-')+'.html'}
+    read(mod.header,citation)
+    for (const [,ps] of [...mod.sections,...mod.functions]) if(ps) read(ps,citation)
+    for (const cls of mod.classes) {
+      read(cls.doc,citation)
+      for (const [,ps] of cls.methods) read(ps,citation)
+    }
+  }
+  for (const key of Object.keys(hierarchy.projection.assessments))
+    if (!claims.has(key)) throw Error('Missing proposal source '+key)
+}
+
+const projection = hierarchy?.projection
+const omitted = (arcs,e) => arcs?.some(([from,to,args]) => from === e.superclass && to === e.subclass &&
+    args.length === e.arguments.length && args.every((v,i)=>v===e.arguments[i]))
+export const current = classParents.filter(e => !omitted(projection?.redundantCurrent,e))
+const changes = [
+  ...(projection?.added ?? []).map(([from,to]) => ({from,to,key:edgeKey(from,to),kind:'proposal'})),
+  ...optics,
+].map(e => {
+  const {assessment,sources} = claims.get(e.key)
+  return {...e,level:assessment[0],change:levelChange(assessment),reason:sources[0].text}
+})
+export const proposed = [
+  ...current.filter(e => !omitted(projection?.suppressed,e)).map(e =>
+    ({from:e.superclass,to:e.subclass,kind:'superclass',reason:e.constraint})),
+  ...changes,
+]
+export const proposalsFor = id => [...claims.values()].filter(c => c.ids.includes(id))
+const button = id => `<button class="tag" data-go="${esc(id)}">${esc(id)}</button>`
+const link = (url,title) => `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(title)}</a>`
+
+export function proposalDetails(id) {
+  const {previous,observations} = hierarchy.evidence
+  const rows = proposalsFor(id)
+  const parents = proposed.filter(e=>e.to===id && e.kind!=='optics').map(e=>button(e.from))
+  const source = ({text,publication,replacements,requires,mapping}) => {
+    const path = publication?.at?.split(' ')[0]
+    const url = path && publication.url.endsWith('/src/') ? publication.url+path : publication?.url
+    const credit = publication ? link(url,publication.title+(publication.at?' · '+publication.at:'')) : 'Functorium'
+    const pair = mapping?.map(ref=>esc(ref.lawOwner.class+' · '+ref.lawName)).join(' ↔ ')
+    return `<p>${esc(text)}</p>
+      ${pair ? '<p>'+pair+'</p>' : ''}
+      ${replacements ? '<p>Replace with '+replacements.map(button).join(' + ')+'</p>' : ''}
+      ${requires ? '<p>Depends on '+requires.map(button).join(' → ')+'</p>' : ''}
+      <small>${credit}</small>`
+  }
+  const detail = ({title,assessment,key,ids,sources}) => {
+    const indirect = key.startsWith('edge/') && !changes.some(e=>e.key===key)
+    const tests = observations.filter(([k])=>k===key)
+    const ops = assessment[2].map(k=>esc(operations.get(k).name))
+    const other = ids.find(k=>k!==id)
+    return `<details class="proposal"${ids.length===1 || key.startsWith('optics/') || key.startsWith('withdraw/') ? ' open' : ''}>
+      <summary><span>${esc(title)}${indirect?' · inherited':''}</span><small>${levelChange(assessment)}</small></summary>
+      <div class="secBody">${sources.map(source).join('')}
+        ${ops.length ? '<p>Shared operations · '+ops.join(', ')+'</p>' : ''}
+        ${tests.map(([,scope,,ok])=>'<p><strong>'+(ok?'Checked':'Counterexample')+'</strong> · '+esc(scope)+'</p>').join('')}
+        ${other ? button(other) : ''}
+      </div></details>`
+  }
+  const rationale = rationales.get(id)
+  const alias = candidates.get(id)?.alias
+  return `<section class="proposalList">
+    <h2>${esc(candidates.get(id)?.kind ?? 'Proposed hierarchy')}</h2>
+    ${alias && alias!==id ? '<p>Working name · '+esc(alias)+'</p>' : ''}
+    ${parents.length ? '<p>Direct parents</p><div class="proposalParents">'+parents.join('')+'</div>' : ''}
+    ${rows.map(detail).join('')}
+    ${rationale && !alias ? '<p>'+esc(rationale)+'</p>' : ''}
+    ${!rows.length && !rationale ? '<p>No change proposed for this class.</p>' : ''}
+    <small>Compared with ${link('https://github.com/bumbleblym/functorium/tree/'+previous.revision,previous.revision.slice(0,7))}. Checks apply to the named model.</small>
+  </section>`
+}

@@ -17,6 +17,7 @@ export function buildFrontend() {
     'data.js',
     'laws.js',
     'model.js',
+    'hierarchy.js',
     'space.js',
     'surfaces.js',
     'settings.js',

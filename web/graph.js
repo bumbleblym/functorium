@@ -98,10 +98,12 @@ function boundary([x, y], [u, v], width, gap) {
 }
 
 export function route(graph, { from, to }) {
+  if(graph.pathsByPair) return graph.pathsByPair.get(from+"/"+to)
   const { coords, compact } = graph
   const source = coords[from], target = coords[to]
   const controls = curves[graph.id]?.[from + '/' + to]
-  const via = typeof controls === 'function' ? controls(source, compact) : controls
+  const raw = typeof controls === 'function' ? controls(source, compact) : controls
+  const via = graph.offset ? raw?.map(([x,y])=>[x,y+graph.offset]) : raw
   const start = boundary(source, via?.[0] ?? target, nodeW(from), 1)
   const end = boundary(target, via?.at(-1) ?? source, nodeW(to), 3)
   if (!via) return [start, start, end, end]
@@ -111,4 +113,104 @@ export function route(graph, { from, to }) {
 export function pathFor(graph, edge) {
   const [start, ...points] = route(graph, edge)
   return 'M' + start + ' C' + points.join(' ')
+}
+
+export function unionLayout(page, compact, slots) {
+  const graph = layoutFor(page, compact)
+  const {coords} = graph
+  if (slots.length === page.slots.length) return graph
+  if (page.id==='functor') {
+    Object.assign(coords,{
+      Branch:[995,255], Fallback:[1158,408], Union:[813,464],
+      RetractingZip:[522,94], AssociativeRetractingZip:[455,212], ShapeIsoZip:[508,452],
+      AffineFunctor:[1567,422], SingletonFunctor:[1808,530], Phantom:[2030,425],
+      EmptyShape:[1714,710], Traversal1:[1294,408], Traversal:[1294,465],
+      Fold1:[1420,408], Fold:[1420,465],
+    })
+  } else {
+    const step = compact ? 94 : 118
+    const dy = page.id==='composition' ? 3*step : step
+    for (const xy of Object.values(coords)) xy[1] += dy
+    graph.h += dy
+    graph.offset = dy
+    const x = coords.Functor[0]
+    coords.Invariant = [x,42]
+    if (page.id==='composition') {
+      const left = compact ? 86 : 100
+      Object.assign(coords,{
+        Inalt:[left,42+step],Inply:[left+194,42+step],
+        Inplus:[left,42+2*step],Inplicative:[left+194,42+2*step],
+        Internative:[left+374,42+2*step],Alt:[left,42+3*step],Plus:[compact ? 540 : left+32,42+3.5*step],
+      })
+      graph.w=Math.max(graph.w,left+525)
+    }
+  }
+  return graph
+}
+
+// Route a changed arrow around the union of label rectangles. A direct
+// segment wins when clear. Otherwise use visible corners and Euclidean
+// distance to the target. Each page reserves distinct arrowhead positions.
+export function preparePaths(graph, edges) {
+  const boxes = Object.entries(graph.coords).map(([id,[x,y]]) => ({
+    id,x,y,w:nodeW(id)/2+6,h:nodeH/2+6,
+  }))
+  const corners = boxes.flatMap(({x,y,w,h}) =>
+    [-1,1].flatMap(i=>[-1,1].map(j=>[x+i*(w+2),y+j*(h+2)])))
+  const tips = []
+  const distance = (a,b) => Math.hypot(b[0]-a[0],b[1]-a[1])
+  const free = end => tips.every(t=>distance(t,end)>=14)
+  const paths = new Map()
+  for (const edge of edges) {
+    const {from,to} = edge, a = graph.coords[from], b = graph.coords[to]
+    const obstacles = boxes.filter(o=>o.id!==from && o.id!==to)
+    const inside = ([x,y]) => obstacles.some(o=>Math.abs(x-o.x)<o.w && Math.abs(y-o.y)<o.h)
+    const intersects = ([x,y],[u,v]) => {
+      const dx=u-x,dy=v-y,mx=(x+u)/2,my=(y+v)/2
+      for(const o of obstacles) {
+        if(Math.abs(mx-o.x)>o.w+Math.abs(dx)/2 || Math.abs(my-o.y)>o.h+Math.abs(dy)/2) continue
+        if(Math.abs((x-o.x)*dy-(y-o.y)*dx) <= o.w*Math.abs(dy)+o.h*Math.abs(dx))return true
+      }
+      return false
+    }
+    function viaCorners() {
+      const points = [a,...corners.filter(p=>!inside(p))]
+      const costs = new Map([[a,0]]), prev = new Map(), open = new Set([a])
+      const ports = []
+      for(const sign of [-1,1]) {
+        for(let i=0;i<nodeW(to)/2-5;i+=16)
+          for(const j of i?[i,-i]:[0]) ports.push([b[0]+j,b[1]+sign*20])
+        ports.push([b[0]+sign*(nodeW(to)/2+3),b[1]])
+      }
+      while(open.size) {
+        let p, best = Infinity
+        for(const q of open) {
+          const cost = costs.get(q)+distance(q,b)
+          if(cost<best) { p=q; best=cost }
+        }
+        open.delete(p)
+        const end = boundary(b,p,nodeW(to),3)
+        const tip = [end,...ports.filter(q => (q[0]===b[0] || Math.abs(q[1]-b[1])===20)
+          ? (q[1]-b[1])*(p[1]-q[1])>0 : (q[0]-b[0])*(p[0]-q[0])>0)
+          .sort((u,v)=>distance(u,end)-distance(v,end))].find(q=>free(q)&&!intersects(p,q))
+        if (tip) {
+          const path=[tip]
+          for(let q=p;q!==a;q=prev.get(q)) path.unshift(q)
+          path.unshift(boundary(a,path[0],nodeW(from),1))
+          return path.flatMap((q,i)=>i ? [path[i-1],q,q] : [q])
+        }
+        for(const q of points) {
+          const cost = costs.get(p)+distance(p,q)+12
+          if(cost >= (costs.get(q) ?? Infinity) || intersects(p,q)) continue
+          prev.set(q,p); costs.set(q,cost); open.add(q)
+        }
+      }
+      throw Error('Cannot route '+from+' to '+to)
+    }
+    const basic = route(graph,edge)
+    const path = !free(basic.at(-1)) || intersects(a,b) ? viaCorners() : basic
+    tips.push(path.at(-1))
+    paths.set(from+'/'+to,path)
+  }
+  graph.pathsByPair = paths
 }

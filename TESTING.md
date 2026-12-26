@@ -862,6 +862,15 @@ identify what users can see. A newer push can cancel platform jobs after a
 successful deployment, or leave an older build live. Check the affected
 view against the served revision before diagnosing a repeated report.
 
+### Hierarchy layers
+
+Exercise `#page=functor&layer=proposed` and the current layer with
+`python3 -B test/render.py chromium --group branches`. The journey checks
+history, focus, search by alias and proposed removal on wide and narrow
+screens. Node checks complete parent sets, shared paths, every proposal's
+source, the union geometry and distinct arrowheads. The Haskell controls
+reject cycles, accidental withdrawals and unwarranted evidence promotions.
+
 ### Local Linux workflow
 
 From a clean checkout run `exec python3 -B test/linux.py --logs /tmp/check-REV`
@@ -873,4 +882,3 @@ Use `exec` or a non-login shell to keep a failing logout hook (such as
 Each level writes `result.json` and task logs. A missing result indicates a
 wrapper interruption. The branch logs include elapsed seconds and child exit
 statuses, including concurrent failures.
-

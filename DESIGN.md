@@ -84,6 +84,7 @@ operation and three directions together on narrow displays.
 
 - Follow [Figure 1 of the Typeclassopedia](https://caiorss.github.io/Functional-Programming/papers/Typeclassopedia.pdf#page=3). Fit a fine outline to one class name. Fan subclasses out below their parents and bend arrows only to clear intervening labels.
 - Keep positions stable across filters and presentations. Trace all declared prerequisite paths. Distinguish conceptual links by line pattern.
+- Share positions and the camera across Current and Proposed. Draw covering arrows. Keep inherited claims in the inspector with their source, comparison release and evidence. Fade proposed classes in and dim proposed removals in place. Use the current hierarchy throughout the atlas.
 - Open Graph on the hierarchy with the sheet collapsed unless the reader requested a selection. Keep connections visible up to the edge of the viewport.
 - Let Inspect reopen the last operation. Give an operation its own heading and list its providers. Show one restatement per class and let the reader expand the rest.
 - Open dense graphs on a readable branch and keep the overview one action away. Keep methods and package provenance available in details and search.
