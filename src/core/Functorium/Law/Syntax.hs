@@ -1,3 +1,4 @@
+{-# LANGUAGE DeriveDataTypeable #-}
 -- Keep the generic traversals cheap to build. Other core modules
 -- share GHC's interface cache, so retain their imported unfoldings
 -- even when this module loads Data.Text first.
@@ -13,6 +14,8 @@ module Functorium.Law.Syntax
   ) where
 
 import Control.Monad (foldM, unless, when)
+import Data.Data (Data, showConstr, toConstr)
+import Data.Ord (comparing)
 import Data.Char (isAlphaNum, isLower)
 import Data.Foldable (fold, toList)
 import Data.List (inits, intersperse, tails)
@@ -35,8 +38,14 @@ data LawF ref = Law
 data Conclusion a = Conclusion a a [a]
   deriving (Eq, Show, Functor, Foldable, Traversable)
 
-data LawSetId = ApplicativeTransformation | ApplyTransformation
-  deriving (Eq, Ord, Show, Enum, Bounded, Generic)
+data LawSetId = ApplicativeTransformation | ApplyTransformation | ExternalSet Text
+  deriving (Eq, Data, Generic)
+
+instance Show LawSetId where
+  show (ExternalSet t) = Text.unpack t
+  show k = showConstr (toConstr k)
+
+instance Ord LawSetId where compare = comparing show
 
 -- | Premises are scoped left to right. Definitions are non-recursive.
 data Premise ref

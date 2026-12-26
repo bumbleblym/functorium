@@ -29,8 +29,8 @@ import Data.Text (Text)
 import qualified Data.Text as Text
 import GHC.Generics (Generic)
 import Functorium.Declarations (ClassDecl (..), declarations, methodLabel, packageVersions)
-import Functorium.Law.Syntax (LawSetId)
-import Functorium.Identifiers (ClassId, PresentationId, Package)
+import Functorium.Law.Syntax (LawSetId (..))
+import Functorium.Identifiers (ClassId, PresentationId, Package, parseName)
 
 data LawRecord = LawRecord { recordPackages :: [PackageRecord], documents :: [Document], ourStatements :: [Passage] }
   deriving (Eq,Show,Generic)
@@ -602,9 +602,7 @@ instance FromJSON Scope where parseJSON = genericParseJSON opts
 instance ToJSON Spelling where toJSON = genericToJSON opts
 instance FromJSON Spelling where parseJSON = genericParseJSON opts
 parseSetId :: Text -> Parser LawSetId
-parseSetId key = case [i | i <- [minBound..maxBound], Text.pack (show i) == key] of
-  [i] -> pure i
-  _ -> fail "Unknown law set"
+parseSetId = parseName (Text.pack . show) ExternalSet
 
 instance ToJSON Pin where toJSON = genericToJSON opts
 instance FromJSON Pin where parseJSON = genericParseJSON opts

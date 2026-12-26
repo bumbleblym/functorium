@@ -5,6 +5,7 @@
 -- Unsupported shapes do not give rise to agreements.
 module Functorium.Law.Search (compileSearch, Trial, discrepancies, coverageOf) where
 
+import Functorium.Universe (localIds)
 import Control.Applicative (empty,Alternative)
 import Control.Exception (ErrorCall (..), IOException, catch, throwIO, evaluate)
 import Control.Monad (forM)
@@ -161,7 +162,7 @@ carriers (cls:cs) = sortOn (\(_,k,_) -> k) (mapMaybe carrier (instanceDecls (dec
 -- to apply to it is generated, including heads without a curated example.
 compileSearch :: H.DecsQ
 compileSearch = do
-  candidates <- catMaybes <$> mapM build [(c,spec) | c <- [minBound..maxBound], let Article _ _ specs = article c, spec <- specs]
+  candidates <- catMaybes <$> mapM build [(c,spec) | c <- localIds, let Article _ _ specs = article c, spec <- specs]
   let runner = H.mkName "runSearch"
       groups = Map.fromSet carriers (Set.fromList [cs | (cs,_,_) <- candidates])
       active = Map.filter (not . null) groups

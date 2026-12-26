@@ -15,7 +15,7 @@ import Functorium.ClassEntry (Note (..), attachDescriptions, resolveIdentifier, 
 import Functorium.Law (LawF (Law), Conclusion (..), Expr (..), Premise (..))
 import Data.List.NonEmpty (NonEmpty (..))
 import qualified Functorium.Declarations as D
-import Functorium.Universe (universe)
+import Functorium.Universe (localIds)
 import Functorium.Evidence (derivedOwner, indexSignatures)
 import qualified Functorium.Normal as N
 import qualified Functorium.Shapes as Shapes
@@ -200,7 +200,7 @@ checkDeclarations = do
       infer = inferKindWith (Just (Map.singleton c [Type])) []
       parent = D.Super [Binder (name 'a') Type] C.Functor [App (Var (name 'p')) [v 'a']]
   check "one row per class and distinct methods within each row" $
-    List.sort keys == universe && all (\d -> let ns = [m | D.MethodDecl m _ <- D.methods d]
+    List.sort keys == localIds && all (\d -> let ns = [m | D.MethodDecl m _ <- D.methods d]
                                    in length ns == Set.size (Set.fromList ns)) ds
   check "every declared method and superclass is well kinded" $
     all ((== Right ()) . D.checkDeclaration) ds
@@ -293,7 +293,7 @@ checkInstances = do
       notes = [Note ["Kleisli a"] "Maybe",Note ["Kleisli a"] "List"]
   check "all and only read instances are exported under their declaring class" $
     and [length (exported c) == length (rows c) && all ((== c) . D.instanceClass) (rows c)
-        | c <- universe]
+        | c <- localIds]
   check "conditional instances retain the variable shared by the context and head" $
     case filter (headIs "Kleisli") (rows C.Arrow) of
       [D.InstanceDecl [D.Requires [] [] (Class cls [m])] _ [App _ [t]]] -> cls == D.className C.Monad && m == t

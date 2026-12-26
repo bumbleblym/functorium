@@ -10,14 +10,14 @@ module Functorium.Identifiers
   ( Package (..), packageName, classSources, ClassId (..), PresentationId (..), ConceptId (..), conceptName, parseName
   ) where
 
-import Control.Applicative ((<|>))
+import Data.Ord (comparing)
 import Data.Aeson
 import Data.Data (Data)
 import Data.Aeson.Types (Parser, toJSONKeyText)
 import qualified Data.Map.Strict as Map
 import Data.Text (Text)
 import qualified Data.Text as T
-import Functorium.Universe (universe)
+import Functorium.Universe (localIds)
 
 import Functorium.ClassNames (declareClasses)
 import qualified Control.Applicative
@@ -80,8 +80,8 @@ import qualified Witherable
 -- | The source packages whose versions are pinned in the catalogue.
 data Package = Base | Semigroupoids | ComonadPackage | ContravariantPackage | Profunctors | ProductProfunctors
   | InvariantPackage | FunctorCombinators | SemialignPackage | Keys | Adjunctions
-  | WitherablePackage | DistributivePackage | IndexedTraversable
-  deriving (Data, Eq, Ord, Show, Enum, Bounded)
+  | WitherablePackage | DistributivePackage | IndexedTraversable | ExternalPackage Text
+  deriving (Data, Eq, Show)
 
 -- | Each resolved class contributes one constructor and one source row.
 $(declareClasses ''Package
@@ -177,8 +177,8 @@ $(declareClasses ''Package
   ])
 
 -- | Names of the six equivalent mathematical presentations.
-data PresentationId = Semigroupal | Monoidal | SumPairing | SumUnit | Join | UnitAndJoin
-  deriving (Data, Eq, Ord, Show, Enum, Bounded)
+data PresentationId = Semigroupal | Monoidal | SumPairing | SumUnit | Join | UnitAndJoin | ExternalForm Text
+  deriving (Data, Eq, Show)
 
 -- | A reference to either kind of catalogue entry.
 data ConceptId = Class ClassId | Form PresentationId
@@ -191,28 +191,40 @@ conceptName :: ConceptId -> Text
 conceptName (Class KeyZip) = "Key.Zip"
 conceptName (Class ContraRepresentable) = "Contra.Representable"
 conceptName (Class ContraAdjunction) = "Contra.Adjunction"
+conceptName (Class (ExternalClass t)) = t
 conceptName (Class c) = T.pack (show c)
 conceptName (Form SumPairing) = "Sum pairing"
 conceptName (Form SumUnit) = "Sum unit"
 conceptName (Form UnitAndJoin) = "Unit & join"
+conceptName (Form (ExternalForm t)) = t
 conceptName (Form f) = T.pack (show f)
 
-parseName :: (Bounded a, Enum a) => (a -> Text) -> Text -> Parser a
-parseName label = parse
+-- Wire order is independent of the declaration order in either build.
+instance Ord ClassId where compare = comparing (conceptName . Class)
+instance Ord PresentationId where compare = comparing (conceptName . Form)
+instance Ord Package where compare = comparing packageName
+
+parseName :: (Ord a, Data a) => (a -> Text) -> (Text -> a) -> Text -> Parser a
+parseName label external = parse
   where
-    names = Map.fromList [(label value,value) | value <- universe]
-    parse key = case Map.lookup key names of
-      Just value -> pure value
-      Nothing -> fail ("Unknown ID: " ++ T.unpack key)
+    names = Map.fromList [(label value,value) | value <- localIds]
+    parse key
+      | T.null (T.strip key) = fail "Empty identifier"
+      | otherwise = pure (Map.findWithDefault (external key) key names)
 
 parseClass :: Text -> Parser ClassId
-parseClass = parseName (conceptName . Class)
+parseClass = parseName (conceptName . Class) ExternalClass
 
 parsePresentation :: Text -> Parser PresentationId
-parsePresentation = parseName (conceptName . Form)
+parsePresentation = parseName (conceptName . Form) ExternalForm
 
+-- Bare links are resolved against the document's owner table by Model.
 parseConceptId :: Text -> Parser ConceptId
-parseConceptId key = (Class <$> parseClass key) <|> (Form <$> parsePresentation key)
+parseConceptId key = do
+  f <- parsePresentation key
+  case f of
+    ExternalForm{} -> Class <$> parseClass key
+    _ -> pure (Form f)
 
 instance ToJSON ClassId where toJSON = String . conceptName . Class
 instance FromJSON ClassId where
@@ -226,6 +238,7 @@ instance ToJSONKey ConceptId where toJSONKey = toJSONKeyText conceptName
 instance FromJSONKey ConceptId where fromJSONKey = FromJSONKeyTextParser parseConceptId
 
 packageName :: Package -> Text
+packageName (ExternalPackage t) = t
 packageName Base = "base"
 packageName Semigroupoids = "semigroupoids"
 packageName ComonadPackage = "comonad"
@@ -242,6 +255,6 @@ packageName DistributivePackage = "distributive"
 packageName IndexedTraversable = "indexed-traversable"
 
 instance ToJSON Package where toJSON = String . packageName
-instance FromJSON Package where parseJSON = withText "package" (parseName packageName)
+instance FromJSON Package where parseJSON = withText "package" (parseName packageName ExternalPackage)
 instance ToJSONKey Package where toJSONKey = toJSONKeyText packageName
-instance FromJSONKey Package where fromJSONKey = FromJSONKeyTextParser (parseName packageName)
+instance FromJSONKey Package where fromJSONKey = FromJSONKeyTextParser (parseName packageName ExternalPackage)

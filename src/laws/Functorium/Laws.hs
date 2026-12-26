@@ -4,6 +4,7 @@
 -- | The law book with its checked publication record.
 module Functorium.Laws (classLaws, classSource, formLaws, formOwner, formVocabulary, transformationOwner, transformationSets, bookRecord, lawCases, probeCoverage, book) where
 
+import Functorium.Universe (localIds)
 import Data.Aeson (encode, eitherDecodeStrict')
 import qualified Data.ByteString.Lazy as BL
 import qualified Data.ByteString as BS
@@ -30,7 +31,7 @@ audited =
        bytes <- runIO (BS.readFile path)
        record <- either fail pure (eitherDecodeStrict' bytes)
        either (fail . Text.unpack) pure (validateReadings record bookClaims)
-       either (fail . Text.unpack) pure (validateArticles record [(c,articleSource record c) | c <- [minBound..maxBound]])
+       either (fail . Text.unpack) pure (validateArticles record [(c,articleSource record c) | c <- localIds])
        curated <- runIO observeBook
        trials <- runIO runSearch
        let checked = map coverageOf trials

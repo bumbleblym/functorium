@@ -133,6 +133,7 @@ readBook versions value = do
       op _ = fail "Invalid operator"
       classes = [c | (_,m) <- ms, c <- modClasses m]
       known = Map.fromList [(clsName c,map fst (clsMethods c)) | c <- classes]
+      valid (PresentationRef c _) = Map.member c known
       valid (MethodRef c n) = n `elem` Map.findWithDefault [] c known
       valid (Specialised c n _) = valid (MethodRef c n)
       valid (Builtin n g) = not (Text.null n || Text.null (definingModule g)) && all (>=0) (constructorArity g)
@@ -142,7 +143,9 @@ readBook versions value = do
   unless (refs == Map.keys used && all valid refs) (fail "Invalid or unused symbol")
   unless (length classes == Map.size known && Map.keys known == [c | ClassOwner c <- Map.keys groups] &&
           map fst (contexts index) == map (show . lawSetId) sets &&
-          all ((`Map.member` known) . snd) (contexts index)) (fail "Invalid context inventory")
+          all ((`Map.member` known) . snd) (contexts index) &&
+          and [Map.member (SetOwner k) groups | ls <- Map.elems groups, l <- ls,
+               Transformation k _ <- premises l]) (fail "Invalid context inventory")
   forM_ (Map.toList known) $ \(c,labels) -> do
     article <- maybe (fail "Missing class article") pure (Map.lookup (Class c) sources)
     let ls = Map.findWithDefault [] (ClassOwner c) groups

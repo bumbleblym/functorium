@@ -6,6 +6,7 @@
 -- constraint (the sides are often functions).
 module Functorium.Law.Check (checkBook, tvName, experiments, experiment, Sides (..), resolved, formVocabulary) where
 
+import Functorium.Universe (localIds)
 import Control.Monad (join,unless)
 import Data.List (nub)
 import Data.Kind (Type)
@@ -23,6 +24,7 @@ import Functorium.Law.Book
 import Functorium.LawNames (ghcName)
 import Functorium.Term (Binder (..), Term (..), Head (..))
 import qualified Language.Haskell.TH as TH
+import Language.Haskell.TH.Syntax (dataToExpQ)
 
 same :: a -> a -> a
 same x _ = x
@@ -31,6 +33,7 @@ given :: a -> b -> b
 given _ x = x
 
 formVocabulary :: PresentationId -> [Text]
+formVocabulary ExternalForm{} = error "External identifiers have no local declaration"
 formVocabulary Semigroupal = ["pair"]
 formVocabulary Monoidal = ["unit","pair"]
 formVocabulary SumPairing = ["branch"]
@@ -44,9 +47,9 @@ resolved cls vocab (Spec _ statement) =
 
 checkBook :: TH.Q [TH.Dec]
 checkBook = concat <$> sequence
-  ([check c False [] specs | c <- [minBound..maxBound], let Article _ _ specs = article c] ++
-   [check (formOwner f) False (formVocabulary f) (formSpecs f) | f <- [minBound..maxBound]] ++
-   [check c True [] (toList specs) | k <- [minBound..maxBound], let (c,specs) = transformationSpecs k])
+  ([check c False [] specs | c <- localIds, let Article _ _ specs = article c] ++
+   [check (formOwner f) False (formVocabulary f) (formSpecs f) | f <- localIds] ++
+   [check c True [] (toList specs) | k <- localIds, let (c,specs) = transformationSpecs k])
   where
     checked x = either (fail . Text.unpack) pure x
     check c isSet vocab specs = do
@@ -76,7 +79,7 @@ experiment key info = case Map.lookup key signatureIndex of
 
 signatureIndex :: Map.Map TH.Name [(ClassId,Statement)]
 signatureIndex = Map.fromListWith (++)
-  [(sig,[(c,l)]) | c <- [minBound..maxBound], let Article _ _ specs = article c, Spec sig l <- specs]
+  [(sig,[(c,l)]) | c <- localIds, let Article _ _ specs = article c, Spec sig l <- specs]
 
 type Use = (Maybe Argument,LawIdentifier)
 
@@ -154,9 +157,8 @@ elaborate info cls transformation observe sig (Law labelName ps (Conclusion x y 
   whenObserve <- if not observe then pure [] else do
     unless (null rest && all unconditional ps) (fail "Use an unconditional binary observation")
     let names = [Text.unpack v | ForAll vs' <- ps, v <- toList vs']
-        c = fromEnum cls
         n = Text.unpack labelName
-        rhs = [| Sides (LawRef (ClassOwner (toEnum c)) (Text.pack n)) names $(expr x) $(expr y) |]
+        rhs = [| Sides (LawRef (ClassOwner $(dataToExpQ (const Nothing) cls)) (Text.pack n)) names $(expr x) $(expr y) |]
     pure (define (TH.mkName ("observe_" ++ TH.nameBase sig)) resultPair rhs)
   sequence (if observe then whenObserve else define binding ty sides)
   where

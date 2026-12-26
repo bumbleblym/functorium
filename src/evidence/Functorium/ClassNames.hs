@@ -1,10 +1,11 @@
 {-# LANGUAGE TemplateHaskell #-}
 
--- | Generate the closed identifier type and its reading from the same
+-- | Generate local class identifiers and its reading from the same
 -- resolved names. The public module can differ from the defining one.
 module Functorium.ClassNames (declareClasses) where
 
 import Control.Monad (unless)
+import Data.Text (Text)
 import Data.Data (Data)
 import qualified Data.Functor.Contravariant.Adjunction as Contra
 import qualified Data.Functor.Contravariant.Rep as Contra
@@ -25,8 +26,9 @@ declareClasses package sources = do
       table = mkName "classSources"
   unless (nub names == names) (fail "duplicate GHC class in reading")
   unless (nub ids == ids) (fail "ambiguous public class identifier")
-  decl <- dataD (pure []) ty [] Nothing [normalC c [] | c <- ids]
-    [derivClause Nothing (map conT [''Data,''Eq,''Ord,''Show,''Enum,''Bounded,''Generic])]
+  decl <- dataD (pure []) ty [] Nothing (map (`normalC` []) ids ++
+    [normalC (mkName "ExternalClass") [bangType (bang noSourceUnpackedness noSourceStrictness) [t|Text|]]])
+    [derivClause Nothing (map conT [''Data,''Eq,''Show,''Generic])]
   sig <- sigD table [t| [($(conT ty), $(conT package), String, Name)] |]
   values <- valD (varP table) (normalB (listE
     [ [| ($(conE c), $(conE pkg), $(stringE modul), $(dataToExpQ (const Nothing) cls)) |]

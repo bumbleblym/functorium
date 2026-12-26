@@ -6,6 +6,7 @@
 -- | Typed class, presentation and transformation laws.
 module Functorium.Law.Typed (articleSource, classLaws, formLaws, transformationSets, book, bookClaims) where
 
+import Functorium.Universe (localIds)
 import Data.Foldable (toList)
 import qualified Data.Text as Text
 import Functorium.Identifiers
@@ -28,7 +29,7 @@ formLaws f = map (resolved (formOwner f) (formVocabulary f)) (formSpecs f)
 transformationSets :: [LawSet]
 transformationSets = either (error . Text.unpack) id $ validateLawSets
   [LawSet key (fmap (resolved c []) specs)
-  | key <- [minBound..maxBound], let (c,specs) = transformationSpecs key]
+  | key <- localIds, let (c,specs) = transformationSpecs key]
 
 -- A separate projection for comparing the scoped printer with the readings.
 bookClaims :: [(LawRef, Text.Text)]
@@ -36,7 +37,7 @@ bookClaims = [(LawRef who (name l),equationIn c l) | (who,c,ls) <- book, l <- ls
 
 book :: [(Owner,ClassId,[Law])]
 book =
-  [(ClassOwner c,c,classLaws c) | c <- [minBound..maxBound]] ++
-  [(PresentationOwner f,formOwner f,formLaws f) | f <- [minBound..maxBound]] ++
+  [(ClassOwner c,c,classLaws c) | c <- localIds] ++
+  [(PresentationOwner f,formOwner f,formLaws f) | f <- localIds] ++
   [(SetOwner k,fst (transformationSpecs k),toList (conditions s))
   | s <- transformationSets, let k = lawSetId s]

@@ -6,6 +6,7 @@ module Main (main) where
 import Control.Monad (forM_)
 import Data.Aeson (eitherDecode, encode, fromJSON, toJSON, Result (..))
 import qualified Data.Aeson as JSON
+import qualified Data.Aeson.Key as Key
 import qualified Data.Aeson.KeyMap as KeyMap
 import Data.Either (isLeft)
 import Data.Function (on)
@@ -32,7 +33,7 @@ import Timing (timed)
 import Functorium.Operations
 import Functorium.Term hiding (Invariant, Contravariant, Class)
 import qualified Functorium.Term as T
-import Functorium.Universe (universe)
+import Functorium.Universe (universe,localIds)
 import qualified Functorium.Edges as E
 import qualified Functorium.Guide as Guide
 import qualified Functorium.Interactions as I
@@ -755,7 +756,7 @@ checkCatalogue = do
        isLeft (checkBuild future) && eitherDecode (encode future) == Right future &&
        invalid "lawAssessment" (toJSON ([] :: [Int]))
   check "every class has an article and a valid selection" $
-    Map.keys sources == map Class [minBound .. maxBound] &&
+    Map.keys sources == map Class localIds &&
     rejects (Map.delete (Class Functor) sources) &&
     rejects (Map.adjust (\s -> s { selection = ForLaw "unknown" }) (Class Category) sources) &&
     rejects (Map.adjust (\s -> s { selection = Excerpt " " }) (Class Monad) sources) &&
@@ -853,8 +854,8 @@ checkCatalogue = do
     isLeft (eitherDecode "{\"name\":\"bad\",\"kind\":\"leftInverse\",\"equation\":\"id\",\"identifiers\":[]}"
       :: Either String Law)
   check "all class and presentation IDs have matching entries" $
-    Map.keys (concepts catalogue) == map Class universe ++ map Form universe
-  check "complete package metadata" (Map.keys (packages catalogue) == universe)
+    Map.keys (concepts catalogue) == map Class localIds ++ map Form localIds
+  check "complete package metadata" (Map.keys (packages catalogue) == localIds)
   check "declared parents only" (superclasses catalogue Monad == [Applicative])
   check "multiple parents" (superclasses catalogue Traversable == [Functor, Foldable])
   check "separate Zip declarations" $
@@ -875,7 +876,25 @@ checkCatalogue = do
     in Set.size (Set.fromList keys) == length keys
   check "pairing" (equivalentForms catalogue Alt == [SumPairing])
   check "punctuation" (conceptName (Form UnitAndJoin) == "Unit & join")
-  check "unknown class" (isLeft (eitherDecode "\"Unknown\"" :: Either String ClassId))
+  check "wire identities may be newer than the local declarations" $
+    let rename key = Map.findWithDefault key key (Map.fromList
+          [("ZipWithKey","ZippedLater"),("Unit & join","Updated presentation"),
+           ("ApplyTransformation","UpdatedSet"),("witherable","young-package")])
+        future (JSON.Object o) = JSON.Object (KeyMap.fromList
+          [(Key.fromText (rename (Key.toText k)),future v) | (k,v) <- KeyMap.toList o])
+        future (JSON.Array xs) = JSON.Array (fmap future xs)
+        future (JSON.String s) = JSON.String (rename s)
+        future v = v
+        wire = future (toJSON catalogue)
+    in case fromJSON wire of
+      Success c -> toJSON c == wire && isLeft (checkBuild c) &&
+        Map.member (Class (ExternalClass "ZippedLater")) (concepts c) &&
+        Map.member (Form (ExternalForm "Updated presentation")) (concepts c) &&
+        Map.member (ExternalPackage "young-package") (packages c) &&
+        ExternalSet "UpdatedSet" `elem` map lawSetId (lawSets c) &&
+        broken c { concepts = Map.delete (Class (ExternalClass "ZippedLater")) (concepts c) }
+      Error e -> error e
+  check "empty identities cannot decode" (isLeft (eitherDecode "\"\"" :: Either String ClassId))
   check "a form cannot be a superclass" $
     isLeft (eitherDecode "{\"kind\":\"superclass\",\"superclass\":\"Monoidal\",\"subclass\":\"Monad\",\"constraint\":\"Monoidal m\"}" :: Either String Relationship)
   check "incompatible schema" $

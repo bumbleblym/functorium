@@ -122,9 +122,8 @@ vocabulary = $(do
       _ -> fail ("Expected a function or constructor " ++ show n)
     [| ($(TH.conE tag),($(dataToExpQ (const Nothing) n),Text.pack label,Text.pack m,con,$(fixity n))) |]
   ops <- forM (filter (symbolic . snd) methodsByOwner) $ \(c,n) -> do
-    let i = fromEnum c
-        label = TH.nameBase n
-    [| ((toEnum i,Text.pack label),$(opInfo n)) |]
+    let label = TH.nameBase n
+    [| (($(dataToExpQ (const Nothing) c),Text.pack label),$(opInfo n)) |]
   [| ($(TH.listE (map pure entries)), $(TH.listE (map pure ops))) |])
 
 quotes :: Map.Map Quotation Entry

@@ -4,6 +4,7 @@
 -- | Canonical definitions, laws, instances, links and comparison notes.
 module Functorium.Catalogue (catalogue) where
 
+import Functorium.Universe (localIds)
 import Functorium.Laws (classSource, formVocabulary, formOwner, formLaws, transformationSets, bookRecord)
 import qualified Functorium.Laws as Book
 import qualified Data.Map.Strict as Map
@@ -26,7 +27,7 @@ presentation form make =
 catalogue :: Catalogue
 catalogue = Catalogue
   { atlas = A.atlas (concepts catalogue)
-  , lawSources = Map.fromList [(Class c, classSource c) | c <- [minBound .. maxBound]]
+  , lawSources = Map.fromList [(Class c, classSource c) | c <- localIds]
   , proposalEvidence = currentEvidence
   , language = localLanguage Book.book
   , lawSets = transformationSets

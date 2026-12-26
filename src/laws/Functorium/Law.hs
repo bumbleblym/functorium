@@ -8,6 +8,7 @@ module Functorium.Law
   , projectArticle, validateArticles, Excerpt (..), LawSource (..), Coverage (..), module Functorium.Law.Reading, methodCoverage, checkMethodUses, renderExpr, inversePair, LawSet (..), validateLawSets
   ) where
 
+import Functorium.Universe (localIds)
 import Control.Monad (unless)
 import Data.Aeson
 import Data.Aeson.Types (Parser)
@@ -77,7 +78,7 @@ data LawSet = LawSet { lawSetId :: LawSetId, conditions :: NonEmpty Law }
 validateLawSets :: [LawSet] -> Either Text [LawSet]
 validateLawSets sets = do
   table <- either (Left . Text.pack) Right (uniqueNames [(lawSetId s,conditions s) | s <- sets])
-  unless (Map.keys table == [minBound .. maxBound]) (Left "Missing transformation law set")
+  unless (Map.keys table == localIds) (Left "Missing transformation law set")
   mapM_ validate table
   pure sets
   where

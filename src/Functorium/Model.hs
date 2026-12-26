@@ -14,6 +14,7 @@ module Functorium.Model
   , Instance (..), Example (..), Relationship (..), Basis (..), Comparison (..)
   ) where
 
+import Functorium.Universe (localIds)
 import Control.Monad (unless)
 import Data.Aeson
 import Data.Aeson.Types (parseEither)
@@ -194,7 +195,7 @@ checkBuild c = do
   unless (trialCoverage c == Map.fromListWith (flip (++)) [(r,[(h,n)]) | (r,h,n) <- Book.probeCoverage])
     (Left "Changed generated coverage")
   unless (lawCases c == Book.lawCases && lawRecord c == Book.bookRecord) (Left "Changed evidence")
-  unless (lawSources c == Map.fromList [(Class k,Book.classSource k) | k <- [minBound..maxBound]])
+  unless (lawSources c == Map.fromList [(Class k,Book.classSource k) | k <- localIds])
     (Left "Changed article")
   let declared (ClassOwner k) = laws . documentation <$> Map.lookup (Class k) (concepts c)
       declared (PresentationOwner k) = laws . documentation <$> Map.lookup (Form k) (concepts c)
@@ -247,7 +248,17 @@ instance FromJSON Catalogue where
     unless (version == schemaVersion && length o == 9) (fail "Unsupported catalogue schema")
     versions <- o .: "packages"
     (lang,sources,record,cases,checked,groups,sets) <- o .: "lawBook" >>= readBook versions
-    edges <- o .: "relationships"
+    let ids = [Class k | ClassOwner k <- Map.keys groups] ++ [Form f | PresentationOwner f <- Map.keys groups]
+        names = Map.fromList [(conceptName k,k) | k <- ids]
+        resolve n = maybe (fail "Unknown concept link") pure (Map.lookup n names)
+        target = resolve . conceptName
+        edge e@(Equivalence c f _)
+          | Class c `elem` ids && Form f `elem` ids = pure e
+          | otherwise = fail "Dangling equivalence"
+        edge (Conceptual basis' x y why) = Conceptual basis' <$> target x <*> target y <*> pure why
+        comparison (Comparison x y t) = Comparison <$> target x <*> target y <*> pure t
+    unless (Map.size names == length ids) (fail "Ambiguous concept identity")
+    edges <- o .: "relationships" >>= traverse edge
     let declared = Map.fromList [(clsName c,(pkgName p,modName m)) | p <- recordPackages record,
                                   m <- pkgModules p, c <- modClasses m]
         get who = maybe (fail "Missing law owner") pure (Map.lookup who groups)
@@ -265,8 +276,11 @@ instance FromJSON Catalogue where
               [k] -> Presentation (creditFor record k f) <$> (get (PresentationOwner f) >>= fill)
               _ -> fail "Ambiguous presentation owner"
             _ -> fail "Concept ID and kind disagree"
-    items <- o .: "concepts" >>= Map.traverseWithKey project
-    let ids = [Class k | ClassOwner k <- Map.keys groups] ++ [Form f | PresentationOwner f <- Map.keys groups]
+    raw <- o .: "concepts"
+    items <- Map.fromList <$> traverse (\(key,v) -> do
+      k <- resolve key
+      entry <- project k v
+      pure (k,entry)) (Map.toList raw)
     unless (Map.keys items == ids && Map.keys versions == Map.keys (Map.fromList [(pkgName p,()) | p <- recordPackages record]))
       (fail "Incomplete hierarchy")
     let rows k = maybe [] (instances . documentation) (Map.lookup (Class k) items)
@@ -287,7 +301,9 @@ instance FromJSON Catalogue where
     unless (status == projection record cases) (fail "Inconsistent law projection")
     h <- o .: "hierarchy"
     evidence <- h .: "evidence"
-    c <- Catalogue versions lang sources sets record cases checked items edges <$> o .: "comparisons" <*> pure evidence <*> o .: "atlas"
+    c <- Catalogue versions lang sources sets record cases checked items edges <$> (o .: "comparisons" >>= traverse comparison) <*> pure evidence <*> o .: "atlas"
+    unless (all (\e -> all (`Map.member` declared) [superclass e,subclass e]) (atlasSuperclasses (atlas c)))
+      (fail "Missing superclass endpoint")
     expected <- either (fail . Text.unpack) pure (hierarchy c)
     actual <- h .: "projection"
     unless (actual == toJSON expected) (fail "Inconsistent hierarchy")

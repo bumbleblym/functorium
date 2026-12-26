@@ -17,7 +17,7 @@ import Functorium.Constructors (byGHC, reifiedConstructor)
 import qualified Functorium.Declarations as D
 import Functorium.Reification (fromTH, inClosure)
 import qualified Functorium.Term as T
-import Functorium.Universe (universe)
+import Functorium.Universe (localIds)
 import qualified Functorium.Variance as V
 import qualified Language.Haskell.TH as TH
 import Language.Haskell.TH.Syntax (mkNameG_tc)
@@ -93,7 +93,7 @@ checkReading = do
   let ids = map D.classId D.declarations
       names = map D.classNameGHC D.declarations
       key n = (TH.nameModule n,TH.nameBase n,TH.namePackage n)
-  unless (sort ids == universe && nub names == names && names == sortOn key names &&
+  unless (sort ids == localIds && nub names == names && names == sortOn key names &&
           all (\c -> D.classId (D.declaration c) == c) ids)
     (fail "class identities and GHC declarations disagree")
   forM_ D.declarations $ \d -> do

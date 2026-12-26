@@ -51,6 +51,7 @@ assocSum = Define "assocsum" (fn QEither :@
 
 
 article :: ClassId -> Article
+article ExternalClass{} = error "External identifiers have no local declaration"
 article Functor = lawsFunctor
 article Apply = lawsApply
 article Applicative = lawsApplicative
@@ -2459,6 +2460,7 @@ lawsComonadTraced = Article Unspecified
   ]
 
 formOwner :: PresentationId -> ClassId
+formOwner ExternalForm{} = error "External identifiers have no local declaration"
 formOwner Semigroupal = Apply
 formOwner Monoidal = Applicative
 formOwner SumPairing = Alt
@@ -2467,6 +2469,7 @@ formOwner Join = Bind
 formOwner UnitAndJoin = Monad
 
 formSpecs :: PresentationId -> [Spec]
+formSpecs ExternalForm{} = error "External identifiers have no local declaration"
 formSpecs Semigroupal = lawsSemigroupal
 formSpecs Monoidal = lawsMonoidal
 formSpecs SumPairing = lawsSumPairing
@@ -2597,6 +2600,7 @@ type ApplicativeTransformation_Application f g = forall a b. (forall x. f x -> g
 type ApplicativeTransformation_PreservesPure f g = forall a. (forall x. f x -> g x) -> a -> g a
 
 transformationSpecs :: LawSetId -> (ClassId, NonEmpty Spec)
+transformationSpecs ExternalSet{} = error "External identifiers have no local declaration"
 transformationSpecs ApplicativeTransformation =
   (Applicative, Spec ''ApplicativeTransformation_Naturality (naturality)
     :| [Spec ''ApplicativeTransformation_Application (application Applicative "<*>"),
