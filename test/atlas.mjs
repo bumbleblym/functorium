@@ -461,9 +461,10 @@ function auditBook(classes) {
           classes.filter(id => concepts[id].package === pkg && concepts[id].module === m.name).sort())
         for (const {name:id,doc,methods} of m.classes) {
           if (normalised) {
-            const source = m.sections.find(([,ps]) => unpack(ps).some(({disposition:d}) =>
-              d.kind==='written' && lawKey(d.contents)[0] === id))
-            assert.equal(entries[id].section,source?.[0])
+            const source = m.sections.filter(([,ps]) => unpack(ps).some(({disposition:d,passage}) =>
+              d.kind==='written' && lawKey(d.contents)[0] === id &&
+              (raw.lawBook?.articles[id]?.[1]?.kind !== 'forLaw' || passage === catalogue.lawSources[id].passage)))
+            assert.equal(entries[id].section,source.length === 1 ? source[0][0] : undefined)
           } else assert.equal(!!entries[id].section,!!m.doc.length)
           recorded.set(address('classDoc',id),unpack(doc))
           const declared = (byClass.get(id) ?? []).filter(e => e.basis === 'declared').map(e => e.witness)

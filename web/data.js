@@ -120,8 +120,13 @@ for (const reading of lawReadings) {
   for (const { disposition } of entries)
     if (disposition.kind === 'written') {
       const [owner,name] = lawAddress(disposition.contents)
-      if (location?.kind === 'moduleSection' && owners.has(owner) && !sections.has(owner))
-        sections.set(owner,location.contents[1])
+      if (location?.kind === 'moduleSection' && concepts[owner]?.module === location.contents[0]) {
+        const excerpt = catalogue.lawBook?.articles[owner]?.[1]
+        if (excerpt?.kind !== 'forLaw' || excerpt.contents === name) {
+          if (!sections.has(owner)) sections.set(owner,new Set())
+          sections.get(owner).add(location.contents[1])
+        }
+      }
       owners.add(owner)
       const at = source.kind === 'document' ? {kind:'publication',contents:source.contents} : location
       if (!lawLocations.has(owner)) lawLocations.set(owner,new Map())
@@ -176,7 +181,7 @@ for (const [id, c] of Object.entries(concepts)) {
     alt: c.alternative,
     lawSource: catalogue.lawSources?.[id],
     version: packages[c.package],
-    section: sections.get(id) ?? catalogue.lawSources?.[id]?.section,
+    section: sections.get(id)?.size === 1 ? [...sections.get(id)][0] : catalogue.lawSources?.[id]?.section,
     credits: catalogue.lawSources?.[id]?.status ?? lawCredits?.[id],
     readings: readings.get(id),
     cases: catalogue.lawCases?.filter(row => lawAddress(row.law)[0] === id) ?? [],
