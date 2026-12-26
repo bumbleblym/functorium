@@ -656,3 +656,14 @@ Search does not compute coherence, standard reduction or characteristic
 (CSL §6). The [termination argument](#termination-of-the-copying-rules)
 covers the catalogue grammar. It implies neither confluence nor
 completeness of signature matching.
+
+### Rank-two arguments in the catalogue
+
+The signature index keeps the complete reified method, including nested
+constraints. For graph construction only, `searchRoot` replaces a universally
+quantified arrow argument by a rigid constructor keyed by its entire scoped
+syntax and applied nominally to the surrounding binders. For example `wander`
+retains its `Applicative` quantifier in the declaration and the atlas, while
+the search cannot enter that argument or equate it with `roam`. This is a
+conservative boundary. Renaming an inner binder can miss a correspondence.
+Raw higher-rank inputs to the general search still fail the grammar check.

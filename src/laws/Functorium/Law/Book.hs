@@ -88,6 +88,15 @@ article Divisible = lawsDivisible
 article Decide = lawsDecide
 article Conclude = lawsConclude
 article Decidable = lawsDecidable
+article Costrong = lawsCostrong
+article Strong = lawsStrong
+article Choice = lawsChoice
+article Cochoice = lawsCochoice
+article Closed = lawsClosed
+article Traversing = lawsTraversing
+article Mapping = lawsMapping
+article ProductProfunctor = lawsProductProfunctor
+article SumProfunctor = lawsSumProfunctor
 article Profunctor = lawsProfunctor
 article Invariant = lawsInvariant
 article Inply = lawsInply
@@ -2607,3 +2616,240 @@ preservesPure = Law "Preserves pure" [ForAll ("t" :| ["x"])] $
 
 lawlessMethods :: ClassId -> Map.Map Text Text
 lawlessMethods _ = Map.empty
+
+-- Profunctor strengths
+swapE, assocE, unassocE :: Premise Reference
+swapE = Define "swapE" (fn QEither :@ fn QRight :@ fn QLeft)
+assocE = Define "assocE" (fn QEither :@
+  (fn QEither :@ fn QLeft :@ (fn QRight .:. fn QLeft)) :@ (fn QRight .:. fn QRight))
+unassocE = Define "unassocE" (fn QEither :@ (fn QLeft .:. fn QLeft) :@
+  (fn QEither :@ (fn QLeft .:. fn QRight) :@ fn QRight))
+
+type Costrong_UnfirstSymmetry p = forall a b c. p (a,c) (b,c) -> p a b
+type Costrong_UnfirstUnit p = forall a b. p (a,()) b -> p a b
+type Costrong_UnfirstSliding p = forall a b c d. (c -> d) -> p (a,d) (b,c) -> p a b
+type Costrong_UnfirstReassociation p = forall a b c d. p ((a,c),d) ((b,c),d) -> p a b
+type Costrong_UnsecondSymmetry p = forall a b c. p (c,a) (c,b) -> p a b
+type Costrong_UnsecondUnit p = forall a b. p ((),a) b -> p a b
+type Costrong_UnsecondSliding p = forall a b c d. (c -> d) -> p (d,a) (c,b) -> p a b
+type Costrong_UnsecondReassociation p = forall a b c d. p (d,(c,a)) (d,(c,b)) -> p a b
+
+lawsCostrong :: Article
+lawsCostrong = Article Documented FullPassage
+  [ Spec ''Costrong_UnfirstSymmetry $
+      Law "unfirst · symmetry" [] $
+        method "unfirst" =:= method "unsecond" .:. method "dimap" :@ fn QSwap :@ fn QSwap
+  , Spec ''Costrong_UnfirstUnit $
+      Law "unfirst · unit" [] $
+        method "lmap" :@ (lam "a" (fn QPair :@ "a" :@ fn QUnit)) =:= method "unfirst" .:. method "rmap" :@ (lam "a" (fn QPair :@ "a" :@ fn QUnit))
+  , Spec ''Costrong_UnfirstSliding $
+      Law "unfirst · sliding" [ForAll ("f" :| [])] $
+        method "unfirst" .:. method "lmap" :@ (fn QSecond :@ "f") =:= method "unfirst" .:. method "rmap" :@ (fn QSecond :@ "f")
+  , Spec ''Costrong_UnfirstReassociation $
+      Law "unfirst · reassociation" [assoc, unassoc] $
+        method "unfirst" .:. method "unfirst" =:= method "unfirst" .:. method "dimap" :@ Ref (LocalName "unassoc") :@ Ref (LocalName "assoc")
+  , Spec ''Costrong_UnsecondSymmetry $
+      Law "unsecond · symmetry" [] $
+        method "unsecond" =:= method "unfirst" .:. method "dimap" :@ fn QSwap :@ fn QSwap
+  , Spec ''Costrong_UnsecondUnit $
+      Law "unsecond · unit" [] $
+        method "lmap" :@ (lam "a" (fn QPair :@ fn QUnit :@ "a")) =:= method "unsecond" .:. method "rmap" :@ (lam "a" (fn QPair :@ fn QUnit :@ "a"))
+  , Spec ''Costrong_UnsecondSliding $
+      Law "unsecond · sliding" [ForAll ("f" :| [])] $
+        method "unsecond" .:. method "lmap" :@ (fn QFirst :@ "f") =:= method "unsecond" .:. method "rmap" :@ (fn QFirst :@ "f")
+  , Spec ''Costrong_UnsecondReassociation $
+      Law "unsecond · reassociation" [assoc, unassoc] $
+        method "unsecond" .:. method "unsecond" =:= method "unsecond" .:. method "dimap" :@ Ref (LocalName "assoc") :@ Ref (LocalName "unassoc")
+  ]
+
+type Strong_FirstSymmetry p = forall a b c. p a b -> p (a,c) (b,c)
+type Strong_FirstUnit p = forall a b c. p a b -> p (a,c) b
+type Strong_FirstSliding p = forall a b c d. (c -> d) -> p a b -> p (a,c) (b,d)
+type Strong_FirstReassociation p = forall a b c d. p a b -> p ((a,c),d) ((b,c),d)
+type Strong_SecondSymmetry p = forall a b c. p a b -> p (c,a) (c,b)
+type Strong_SecondUnit p = forall a b c. p a b -> p (c,a) b
+type Strong_SecondSliding p = forall a b c d. (c -> d) -> p a b -> p (c,a) (d,b)
+type Strong_SecondReassociation p = forall a b c d. p a b -> p (d,(c,a)) (d,(c,b))
+
+lawsStrong :: Article
+lawsStrong = Article Documented FullPassage
+  [ Spec ''Strong_FirstSymmetry $
+      Law "first' · symmetry" [] $
+        method "first'" =:= method "dimap" :@ fn QSwap :@ fn QSwap .:. method "second'"
+  , Spec ''Strong_FirstUnit $
+      Law "first' · unit" [] $
+        method "lmap" :@ fn QFst =:= method "rmap" :@ fn QFst .:. method "first'"
+  , Spec ''Strong_FirstSliding $
+      Law "first' · sliding" [ForAll ("f" :| [])] $
+        method "lmap" :@ (fn QSecondP :@ "f") .:. method "first'" =:= method "rmap" :@ (fn QSecondP :@ "f") .:. method "first'"
+  , Spec ''Strong_FirstReassociation $
+      Law "first' · reassociation" [assoc, unassoc] $
+        method "first'" .:. method "first'" =:= method "dimap" :@ Ref (LocalName "assoc") :@ Ref (LocalName "unassoc") .:. method "first'"
+  , Spec ''Strong_SecondSymmetry $
+      Law "second' · symmetry" [] $
+        method "second'" =:= method "dimap" :@ fn QSwap :@ fn QSwap .:. method "first'"
+  , Spec ''Strong_SecondUnit $
+      Law "second' · unit" [] $
+        method "lmap" :@ fn QSnd =:= method "rmap" :@ fn QSnd .:. method "second'"
+  , Spec ''Strong_SecondSliding $
+      Law "second' · sliding" [ForAll ("f" :| [])] $
+        method "lmap" :@ (fn QFirstP :@ "f") .:. method "second'" =:= method "rmap" :@ (fn QFirstP :@ "f") .:. method "second'"
+  , Spec ''Strong_SecondReassociation $
+      Law "second' · reassociation" [assoc, unassoc] $
+        method "second'" .:. method "second'" =:= method "dimap" :@ Ref (LocalName "unassoc") :@ Ref (LocalName "assoc") .:. method "second'"
+  ]
+
+type Choice_LeftSymmetry p = forall a b c. p a b -> p (Either a c) (Either b c)
+type Choice_LeftUnit p = forall a b c. p a b -> p a (Either b c)
+type Choice_LeftSliding p = forall a b c d. (c -> d) -> p a b -> p (Either a c) (Either b d)
+type Choice_LeftReassociation p = forall a b c d. p a b -> p (Either (Either a c) d) (Either (Either b c) d)
+type Choice_RightSymmetry p = forall a b c. p a b -> p (Either c a) (Either c b)
+type Choice_RightUnit p = forall a b c. p a b -> p a (Either c b)
+type Choice_RightSliding p = forall a b c d. (c -> d) -> p a b -> p (Either c a) (Either d b)
+type Choice_RightReassociation p = forall a b c d. p a b -> p (Either d (Either c a)) (Either d (Either c b))
+
+lawsChoice :: Article
+lawsChoice = Article Documented FullPassage
+  [ Spec ''Choice_LeftSymmetry $
+      Law "left' · symmetry" [swapE] $
+        method "left'" =:= method "dimap" :@ Ref (LocalName "swapE") :@ Ref (LocalName "swapE") .:. method "right'"
+  , Spec ''Choice_LeftUnit $
+      Law "left' · unit" [] $
+        method "rmap" :@ fn QLeft =:= method "lmap" :@ fn QLeft .:. method "left'"
+  , Spec ''Choice_LeftSliding $
+      Law "left' · sliding" [ForAll ("f" :| [])] $
+        method "lmap" :@ (fn QRightArrow :@ "f") .:. method "left'" =:= method "rmap" :@ (fn QRightArrow :@ "f") .:. method "left'"
+  , Spec ''Choice_LeftReassociation $
+      Law "left' · reassociation" [assocE, unassocE] $
+        method "left'" .:. method "left'" =:= method "dimap" :@ Ref (LocalName "assocE") :@ Ref (LocalName "unassocE") .:. method "left'"
+  , Spec ''Choice_RightSymmetry $
+      Law "right' · symmetry" [swapE] $
+        method "right'" =:= method "dimap" :@ Ref (LocalName "swapE") :@ Ref (LocalName "swapE") .:. method "left'"
+  , Spec ''Choice_RightUnit $
+      Law "right' · unit" [] $
+        method "rmap" :@ fn QRight =:= method "lmap" :@ fn QRight .:. method "right'"
+  , Spec ''Choice_RightSliding $
+      Law "right' · sliding" [ForAll ("f" :| [])] $
+        method "lmap" :@ (fn QLeftArrow :@ "f") .:. method "right'" =:= method "rmap" :@ (fn QLeftArrow :@ "f") .:. method "right'"
+  , Spec ''Choice_RightReassociation $
+      Law "right' · reassociation" [assocE, unassocE] $
+        method "right'" .:. method "right'" =:= method "dimap" :@ Ref (LocalName "unassocE") :@ Ref (LocalName "assocE") .:. method "right'"
+  ]
+
+type Cochoice_UnleftSymmetry p = forall a b c. p (Either a c) (Either b c) -> p a b
+type Cochoice_UnleftUnit p = forall a b. p a (Either b Void) -> p a b
+type Cochoice_UnleftSliding p = forall a b c d. (c -> d) -> p (Either a d) (Either b c) -> p a b
+type Cochoice_UnleftReassociation p = forall a b c d. p (Either (Either a c) d) (Either (Either b c) d) -> p a b
+type Cochoice_UnrightSymmetry p = forall a b c. p (Either c a) (Either c b) -> p a b
+type Cochoice_UnrightUnit p = forall a b. p a (Either Void b) -> p a b
+type Cochoice_UnrightSliding p = forall a b c d. (c -> d) -> p (Either d a) (Either c b) -> p a b
+type Cochoice_UnrightReassociation p = forall a b c d. p (Either d (Either c a)) (Either d (Either c b)) -> p a b
+
+lawsCochoice :: Article
+lawsCochoice = Article Documented FullPassage
+  [ Spec ''Cochoice_UnleftSymmetry $
+      Law "unleft · symmetry" [swapE] $
+        method "unleft" =:= method "unright" .:. method "dimap" :@ Ref (LocalName "swapE") :@ Ref (LocalName "swapE")
+  , Spec ''Cochoice_UnleftUnit $
+      Law "unleft · unit" [] $
+        method "rmap" :@ (fn QEither :@ fnId :@ fn QAbsurd) =:= method "unleft" .:. method "lmap" :@ (fn QEither :@ fnId :@ fn QAbsurd)
+  , Spec ''Cochoice_UnleftSliding $
+      Law "unleft · sliding" [ForAll ("f" :| [])] $
+        method "unleft" .:. method "rmap" :@ (fn QRightArrow :@ "f") =:= method "unleft" .:. method "lmap" :@ (fn QRightArrow :@ "f")
+  , Spec ''Cochoice_UnleftReassociation $
+      Law "unleft · reassociation" [assocE, unassocE] $
+        method "unleft" .:. method "unleft" =:= method "unleft" .:. method "dimap" :@ Ref (LocalName "unassocE") :@ Ref (LocalName "assocE")
+  , Spec ''Cochoice_UnrightSymmetry $
+      Law "unright · symmetry" [swapE] $
+        method "unright" =:= method "unleft" .:. method "dimap" :@ Ref (LocalName "swapE") :@ Ref (LocalName "swapE")
+  , Spec ''Cochoice_UnrightUnit $
+      Law "unright · unit" [] $
+        method "rmap" :@ (fn QEither :@ fn QAbsurd :@ fnId) =:= method "unright" .:. method "lmap" :@ (fn QEither :@ fn QAbsurd :@ fnId)
+  , Spec ''Cochoice_UnrightSliding $
+      Law "unright · sliding" [ForAll ("f" :| [])] $
+        method "unright" .:. method "rmap" :@ (fn QLeftArrow :@ "f") =:= method "unright" .:. method "lmap" :@ (fn QLeftArrow :@ "f")
+  , Spec ''Cochoice_UnrightReassociation $
+      Law "unright · reassociation" [assocE, unassocE] $
+        method "unright" .:. method "unright" =:= method "unright" .:. method "dimap" :@ Ref (LocalName "assocE") :@ Ref (LocalName "unassocE")
+  ]
+
+type Closed_Sliding p = forall a b c d. (c -> d) -> p a b -> p (d -> a) (c -> b)
+type Closed_Currying p = forall a b c d. p a b -> p (c -> d -> a) (c -> d -> b)
+type Closed_Unit p = forall a b. p a b -> p a b
+
+lawsClosed :: Article
+lawsClosed = Article Documented FullPassage
+  [ Spec ''Closed_Sliding $
+      Law "Sliding" [ForAll ("f" :| [])] $
+        method "lmap" :@ lam "x" ("x" .:. "f") .:. method "closed" =:= method "rmap" :@ lam "x" ("x" .:. "f") .:. method "closed"
+  , Spec ''Closed_Currying $
+      Law "Currying" [] $
+        method "closed" .:. method "closed" =:= method "dimap" :@ fn QUncurry :@ fn QCurry .:. method "closed"
+  , Spec ''Closed_Unit $
+      Law "Unit" [] $
+        method "dimap" :@ fn QConst :@ lam "x" (fn QDollar :@ "x" :@ fn QUnit) .:. method "closed" =:= fnId
+  ]
+
+type Traversing_Lifting p = forall a b t. T.Traversable t => p a b -> p (t a) (t b)
+type Traversing_Naturality p = forall a b c t. T.Traversable t => (b -> c) -> p a b -> p (t a) (t c)
+type Traversing_Composition p = forall a b t u. (T.Traversable t, T.Traversable u) => p a b -> p (t (u a)) (t (u b))
+type Traversing_Identity p = forall a b. p a b -> p a b
+
+lawsTraversing :: Article
+lawsTraversing = Article Documented FullPassage
+  [ Spec ''Traversing_Lifting $
+      Law "Lifting" [] $
+        method "traverse'" =:= method "wander" :@ at "t" Traversable "traverse"
+  , Spec ''Traversing_Naturality $
+      Law "Naturality" [ForAll ("f" :| [])] $
+        method "traverse'" .:. method "rmap" :@ "f" =:= method "rmap" :@ (at "t" Functor "fmap" :@ "f") .:. method "traverse'"
+  , Spec ''Traversing_Composition $
+      Law "Composition" [] $
+        method "traverse'" .:. method "traverse'" =:= method "dimap" :@ fn QCompose :@ fn QGetCompose .:. method "traverse'"
+  , Spec ''Traversing_Identity $
+      Law "Identity" [] $
+        method "dimap" :@ fn QIdentity :@ fn QRunIdentity .:. method "traverse'" =:= fnId
+  ]
+
+type Mapping_Lifting p = forall a b t. T.Functor t => p a b -> p (t a) (t b)
+type Mapping_Naturality p = forall a b c t. T.Functor t => (b -> c) -> p a b -> p (t a) (t c)
+type Mapping_Composition p = forall a b t u. (T.Functor t, T.Functor u) => p a b -> p (t (u a)) (t (u b))
+type Mapping_Identity p = forall a b. p a b -> p a b
+
+lawsMapping :: Article
+lawsMapping = Article Documented FullPassage
+  [ Spec ''Mapping_Lifting $
+      Law "Lifting" [] $
+        method "map'" =:= method "roam" :@ at "t" Functor "fmap"
+  , Spec ''Mapping_Naturality $
+      Law "Naturality" [ForAll ("f" :| [])] $
+        method "map'" .:. method "rmap" :@ "f" =:= method "rmap" :@ (at "t" Functor "fmap" :@ "f") .:. method "map'"
+  , Spec ''Mapping_Composition $
+      Law "Composition" [] $
+        method "map'" .:. method "map'" =:= method "dimap" :@ fn QCompose :@ fn QGetCompose .:. method "map'"
+  , Spec ''Mapping_Identity $
+      Law "Identity" [] $
+        method "dimap" :@ fn QIdentity :@ fn QRunIdentity .:. method "map'" =:= fnId
+  ]
+
+type ProductProfunctor_Unit p = p () ()
+type ProductProfunctor_Application p = forall a b c. p a (b -> c) -> p a b -> p a c
+
+lawsProductProfunctor :: Article
+lawsProductProfunctor = Article Unspecified Editorial
+  [ Spec ''ProductProfunctor_Unit $
+      Law "Unit" [] $
+        method "empty" =:= method "purePP" :@ fn QUnit
+  , Spec ''ProductProfunctor_Application $
+      Law "Application" [ForAll ("f" :| ["x"])] $
+        method "****" :@ "f" :@ "x" =:= method "dimap" :@ lam "a" (fn QPair :@ "a" :@ "a") :@ (fn QUncurry :@ fn QDollar) :@ (method "***!" :@ "f" :@ "x")
+  ]
+
+type SumProfunctor_Symmetry p = forall a b c d. p a b -> p c d -> p (Either a c) (Either b d)
+
+lawsSumProfunctor :: Article
+lawsSumProfunctor = Article Unspecified Editorial
+  [ Spec ''SumProfunctor_Symmetry $
+      Law "Symmetry" [ForAll ("f" :| ["g"]), swapE] $
+        method "+++!" :@ "f" :@ "g" =:= method "dimap" :@ Ref (LocalName "swapE") :@ Ref (LocalName "swapE") :@ (method "+++!" :@ "g" :@ "f")
+  ]

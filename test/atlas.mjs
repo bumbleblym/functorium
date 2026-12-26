@@ -287,6 +287,8 @@ function withoutDefinitions(text,defs) {
 
 function sourceSpelling(text, {kind,contents}) {
   switch (kind) {
+    case 'tupleSections':
+      return text.replaceAll(/\\a\s*->\s*\(a,\s*\(\)\)/g, ',()').replaceAll(/\\a\s*->\s*\(\(\),\s*a\)/g, '(),')
     case 'group': case 'ungroup':
       return contents.reduceRight((s,x) => {
         const wrapped = '(' + x + ')'
@@ -1264,3 +1266,19 @@ assert.equal(strength, method('Functor','fmap'))
 assert(operations.get(strength).slices.includes('base'))
 assert.deepEqual(byOperation.get(strength).filter(e => e.class === 'Functor').map(e => e.witness), ['fmap'])
 console.log(operations.size,'atlas operations, provision edges, coordinate aliases and slice boundaries checked')
+
+if (!frontendOnly || entries.Traversing) {
+  const provision = (cls, method) => {
+    const rows = atlas.provisions.filter(e => e.class === cls && e.witness === method && e.basis === 'declared')
+    assert.equal(rows.length, 1, cls + '.' + method)
+    return rows[0]
+  }
+  for (const [a,b,x,y] of [
+    ['Arrow','first','Strong',"first'"], ['ArrowChoice','left','Choice',"left'"],
+    ['ArrowLoop','loop','Costrong','unfirst'], ['Arrow','***','ProductProfunctor','***!'],
+    ['ArrowChoice','+++','SumProfunctor','+++!'],
+  ]) assert.equal(provision(a,b).operation,provision(x,y).operation)
+  assert.match(provision('Traversing','wander').signature,/^\(forall f\. Applicative f =>/)
+  assert.notEqual(provision('Traversing','wander').operation,provision('Mapping','roam').operation)
+  assert.notEqual(provision('Arrow','first').operation,provision('Choice',"left'").operation)
+}

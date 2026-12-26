@@ -74,7 +74,7 @@ library functorium-evidence
   build-depends:
     core, binary, bytestring >=0.11.2, containers, ghc-boot-th, text, template-haskell,
     adjunctions, comonad, contravariant, distributive, functor-combinators,
-    indexed-traversable, invariant, keys, profunctors, semialign, semigroupoids,
+    indexed-traversable, invariant, keys, product-profunctors, profunctors, semialign, semigroupoids,
     these, vector, witherable
   -- Allow package-qualified imports of the evidence roots' installed dependencies.
   build-depends:

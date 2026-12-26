@@ -5,7 +5,8 @@
 module Functorium.LawNames
   ( Quotation (..), quotation, methodOperator, globalInfo, ghcName, uniqueNames ) where
 
-import Control.Arrow ((>>>), (***), (+++), first, left)
+import Data.Profunctor.Strong (first', second')
+import Control.Arrow ((>>>), (***), (+++), first, second, left, right)
 import Control.Monad (forM, unless)
 import Control.Monad (join, liftM, (<=<))
 import Control.Applicative (WrappedMonad (..))
@@ -43,7 +44,7 @@ data Quotation
   | QSum | QProduct | QGetSum | QGetProduct | QMin | QMax | QGetMin | QGetMax
   | QFalse | QTrue | QPlus | QTimes | QEq | QOr | QMaxOf | QMinOf | QGreater
   | QId | QDot | QMap | QDollar | QThen | QBoth
-  | QSplit | QFirst | QLeftArrow | QConst | QEither | QAbsurd
+  | QSplit | QFirst | QFirstP | QSecondP | QSecond | QRightArrow | QCurry | QLeftArrow | QConst | QEither | QAbsurd
   | QFst | QSnd | QFix | QAppEndo | QUncurry | QGetDual
   | QFlip | QFmapDefault | QFoldMapDefault | QSwap | QKeyed | QLookupDefault
   | QIdentity | QCompose | QLeft | QRight | QJust | QEndo
@@ -93,7 +94,7 @@ vocabulary = $(do
         , ('QSwapThese,'These.swap), ('QAssocThese,'These.assoc)
         , ('QId,'id), ('QDot,'(.)), ('QMap,'(<$>))
         , ('QDollar,'($)), ('QThen,'(>>>)), ('QBoth,'(***))
-        , ('QSplit,'(+++)), ('QFirst,'first), ('QLeftArrow,'left)
+        , ('QSplit,'(+++)), ('QFirst,'first), ('QFirstP,'first'), ('QSecondP,'second'), ('QSecond,'second), ('QRightArrow,'right), ('QCurry,'curry), ('QLeftArrow,'left)
         , ('QConst,'const), ('QEither,'either), ('QAbsurd,'absurd)
         , ('QFst,'fst), ('QSnd,'snd), ('QFix,'fix)
         , ('QAppEndo,'appEndo), ('QUncurry,'uncurry), ('QGetDual,'getDual)

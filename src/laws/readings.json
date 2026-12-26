@@ -3095,14 +3095,7 @@
               ]
             }
           ],
-          "additional": [
-            ["Choice", null, [["left'", null], ["right'", null]]],
-            ["Closed", null, [["closed", null]]],
-            ["Cochoice", null, [["unleft", null], ["unright", null]]],
-            ["Costrong", null, [["unfirst", null], ["unsecond", null]]],
-            ["Mapping", null, [["map'", null], ["roam", null]]],
-            ["Strong", null, [["first'", null], ["second'", null]]]
-          ],
+          "additional": [],
           "functions": [
             ["curry'", null],
             ["runCostar", null],
@@ -3110,6 +3103,542 @@
             ["runStar", null],
             ["uncurry'", null],
             ["unwrapArrow", null]
+          ]
+        },
+        {
+          "name": "Data.Profunctor.Strong",
+          "header": [],
+          "sections": [],
+          "classes": [
+            {
+              "name": "Costrong",
+              "doc": [],
+              "methods": [
+                [
+                  "unfirst",
+                  [
+                    {
+                      "quotationText": "unfirst ≡ unsecond . dimap swap swap",
+                      "assertions": [
+                        {"disposition": {"kind": "written", "contents": [{"lawOwner": {"class": "Costrong"}, "lawName": "unfirst · symmetry"}, {"kind": "required"}]}, "equation": "unfirst ≡ unsecond . dimap swap swap"}
+                      ]
+                    },
+                    {
+                      "quotationText": "lmap (,()) ≡ unfirst . rmap (,())",
+                      "assertions": [
+                        {"disposition": {"kind": "written", "contents": [{"lawOwner": {"class": "Costrong"}, "lawName": "unfirst · unit"}, {"kind": "required"}]}, "equation": "lmap (,()) ≡ unfirst . rmap (,())", "correction": {"kind": "notation", "contents": ["Expand tuple sections.", {"kind": "tupleSections"}]}}
+                      ]
+                    },
+                    {
+                      "quotationText": "unfirst . lmap (second f) ≡ unfirst . rmap (second f)",
+                      "assertions": [
+                        {"disposition": {"kind": "written", "contents": [{"lawOwner": {"class": "Costrong"}, "lawName": "unfirst · sliding"}, {"kind": "required"}]}, "equation": "unfirst . lmap (second f) ≡ unfirst . rmap (second f)"}
+                      ]
+                    },
+                    {
+                      "quotationText": "unfirst . unfirst = unfirst . dimap assoc unassoc",
+                      "assertions": [
+                        {"disposition": {"kind": "written", "contents": [{"lawOwner": {"class": "Costrong"}, "lawName": "unfirst · reassociation"}, {"kind": "required"}]}, "equation": "unfirst . unfirst = unfirst . dimap assoc unassoc", "correction": {"kind": "erratum", "contents": ["Feedback consumes a nested input. Contravariance requires the inverse reassociation on the input side.", "unfirst . unfirst = unfirst . dimap assoc unassoc", "let assoc = \\((a,b),c) -> (a,(b,c)) in let unassoc = \\(a,(b,c)) -> ((a,b),c) in unfirst . unfirst = unfirst . dimap unassoc assoc"]}}
+                      ]
+                    }
+                  ]
+                ],
+                [
+                  "unsecond",
+                  [
+                    {
+                      "quotationText": "unsecond ≡ unfirst . dimap swap swap",
+                      "assertions": [
+                        {"disposition": {"kind": "written", "contents": [{"lawOwner": {"class": "Costrong"}, "lawName": "unsecond · symmetry"}, {"kind": "required"}]}, "equation": "unsecond ≡ unfirst . dimap swap swap"}
+                      ]
+                    },
+                    {
+                      "quotationText": "lmap ((),) ≡ unsecond . rmap ((),)",
+                      "assertions": [
+                        {"disposition": {"kind": "written", "contents": [{"lawOwner": {"class": "Costrong"}, "lawName": "unsecond · unit"}, {"kind": "required"}]}, "equation": "lmap ((),) ≡ unsecond . rmap ((),)", "correction": {"kind": "notation", "contents": ["Expand tuple sections.", {"kind": "tupleSections"}]}}
+                      ]
+                    },
+                    {
+                      "quotationText": "unsecond . lmap (first f) ≡ unsecond . rmap (first f)",
+                      "assertions": [
+                        {"disposition": {"kind": "written", "contents": [{"lawOwner": {"class": "Costrong"}, "lawName": "unsecond · sliding"}, {"kind": "required"}]}, "equation": "unsecond . lmap (first f) ≡ unsecond . rmap (first f)"}
+                      ]
+                    },
+                    {
+                      "quotationText": "unsecond . unsecond ≡ unsecond . dimap unassoc assoc",
+                      "assertions": [
+                        {"disposition": {"kind": "written", "contents": [{"lawOwner": {"class": "Costrong"}, "lawName": "unsecond · reassociation"}, {"kind": "required"}]}, "equation": "unsecond . unsecond ≡ unsecond . dimap unassoc assoc", "correction": {"kind": "erratum", "contents": ["Feedback consumes a nested input. Contravariance requires the inverse reassociation on the input side.", "unsecond . unsecond ≡ unsecond . dimap unassoc assoc", "let assoc = \\((a,b),c) -> (a,(b,c)) in let unassoc = \\(a,(b,c)) -> ((a,b),c) in unsecond . unsecond ≡ unsecond . dimap assoc unassoc"]}}
+                      ]
+                    }
+                  ]
+                ]
+              ]
+            },
+            {
+              "name": "Strong",
+              "doc": [],
+              "methods": [
+                [
+                  "first'",
+                  [
+                    {
+                      "quotationText": "first' ≡ dimap swap swap . second'",
+                      "assertions": [
+                        {"disposition": {"kind": "written", "contents": [{"lawOwner": {"class": "Strong"}, "lawName": "first' · symmetry"}, {"kind": "required"}]}, "equation": "first' ≡ dimap swap swap . second'"}
+                      ]
+                    },
+                    {
+                      "quotationText": "lmap fst ≡ rmap fst . first'",
+                      "assertions": [
+                        {"disposition": {"kind": "written", "contents": [{"lawOwner": {"class": "Strong"}, "lawName": "first' · unit"}, {"kind": "required"}]}, "equation": "lmap fst ≡ rmap fst . first'"}
+                      ]
+                    },
+                    {
+                      "quotationText": "lmap (second' f) . first' ≡ rmap (second' f) . first'",
+                      "assertions": [
+                        {"disposition": {"kind": "written", "contents": [{"lawOwner": {"class": "Strong"}, "lawName": "first' · sliding"}, {"kind": "required"}]}, "equation": "lmap (second' f) . first' ≡ rmap (second' f) . first'"}
+                      ]
+                    },
+                    {
+                      "quotationText": "first' . first' ≡ dimap assoc unassoc . first'",
+                      "assertions": [
+                        {"disposition": {"kind": "written", "contents": [{"lawOwner": {"class": "Strong"}, "lawName": "first' · reassociation"}, {"kind": "required"}]}, "equation": "first' . first' ≡ dimap assoc unassoc . first'", "correction": {"kind": "restated", "contents": ["Bind the supplied definitions locally.", {"kind": "withDefinitions", "contents": [["assoc", "\\((a,b),c) -> (a,(b,c))"], ["unassoc", "\\(a,(b,c)) -> ((a,b),c)"]]}]}}
+                      ]
+                    }
+                  ]
+                ],
+                [
+                  "second'",
+                  [
+                    {
+                      "quotationText": "second' ≡ dimap swap swap . first'",
+                      "assertions": [
+                        {"disposition": {"kind": "written", "contents": [{"lawOwner": {"class": "Strong"}, "lawName": "second' · symmetry"}, {"kind": "required"}]}, "equation": "second' ≡ dimap swap swap . first'"}
+                      ]
+                    },
+                    {
+                      "quotationText": "lmap snd ≡ rmap snd . second'",
+                      "assertions": [
+                        {"disposition": {"kind": "written", "contents": [{"lawOwner": {"class": "Strong"}, "lawName": "second' · unit"}, {"kind": "required"}]}, "equation": "lmap snd ≡ rmap snd . second'"}
+                      ]
+                    },
+                    {
+                      "quotationText": "lmap (first' f) . second' ≡ rmap (first' f) . second'",
+                      "assertions": [
+                        {"disposition": {"kind": "written", "contents": [{"lawOwner": {"class": "Strong"}, "lawName": "second' · sliding"}, {"kind": "required"}]}, "equation": "lmap (first' f) . second' ≡ rmap (first' f) . second'"}
+                      ]
+                    },
+                    {
+                      "quotationText": "second' . second' ≡ dimap unassoc assoc . second'",
+                      "assertions": [
+                        {"disposition": {"kind": "written", "contents": [{"lawOwner": {"class": "Strong"}, "lawName": "second' · reassociation"}, {"kind": "required"}]}, "equation": "second' . second' ≡ dimap unassoc assoc . second'", "correction": {"kind": "restated", "contents": ["Bind the supplied definitions locally.", {"kind": "withDefinitions", "contents": [["assoc", "\\((a,b),c) -> (a,(b,c))"], ["unassoc", "\\(a,(b,c)) -> ((a,b),c)"]]}]}}
+                      ]
+                    }
+                  ]
+                ]
+              ]
+            }
+          ],
+          "additional": [],
+          "functions": [
+            ["cotambara", []],
+            ["pastro", []],
+            ["runCopastro", []],
+            ["runTambara", []],
+            ["strong", []],
+            ["tambara", []],
+            ["uncotambara", []],
+            ["uncurry'", []],
+            ["unpastro", []],
+            ["untambara", []]
+          ]
+        },
+        {
+          "name": "Data.Profunctor.Choice",
+          "header": [],
+          "sections": [],
+          "classes": [
+            {
+              "name": "Choice",
+              "doc": [],
+              "methods": [
+                [
+                  "left'",
+                  [
+                    {
+                      "quotationText": "left' ≡ dimap swapE swapE . right'",
+                      "assertions": [
+                        {"disposition": {"kind": "written", "contents": [{"lawOwner": {"class": "Choice"}, "lawName": "left' · symmetry"}, {"kind": "required"}]}, "equation": "left' ≡ dimap swapE swapE . right'", "correction": {"kind": "restated", "contents": ["Bind the supplied definitions locally.", {"kind": "withDefinitions", "contents": [["swapE", "either Right Left"]]}]}}
+                      ]
+                    },
+                    {
+                      "quotationText": "rmap Left ≡ lmap Left . left'",
+                      "assertions": [
+                        {"disposition": {"kind": "written", "contents": [{"lawOwner": {"class": "Choice"}, "lawName": "left' · unit"}, {"kind": "required"}]}, "equation": "rmap Left ≡ lmap Left . left'"}
+                      ]
+                    },
+                    {
+                      "quotationText": "lmap (right f) . left' ≡ rmap (right f) . left'",
+                      "assertions": [
+                        {"disposition": {"kind": "written", "contents": [{"lawOwner": {"class": "Choice"}, "lawName": "left' · sliding"}, {"kind": "required"}]}, "equation": "lmap (right f) . left' ≡ rmap (right f) . left'"}
+                      ]
+                    },
+                    {
+                      "quotationText": "left' . left' ≡ dimap assocE unassocE . left'",
+                      "assertions": [
+                        {"disposition": {"kind": "written", "contents": [{"lawOwner": {"class": "Choice"}, "lawName": "left' · reassociation"}, {"kind": "required"}]}, "equation": "left' . left' ≡ dimap assocE unassocE . left'", "correction": {"kind": "restated", "contents": ["Bind the supplied definitions locally.", {"kind": "withDefinitions", "contents": [["assocE", "either (either Left (Right . Left)) (Right . Right)"], ["unassocE", "either (Left . Left) (either (Left . Right) Right)"]]}]}}
+                      ]
+                    }
+                  ]
+                ],
+                [
+                  "right'",
+                  [
+                    {
+                      "quotationText": "right' ≡ dimap swapE swapE . left'",
+                      "assertions": [
+                        {"disposition": {"kind": "written", "contents": [{"lawOwner": {"class": "Choice"}, "lawName": "right' · symmetry"}, {"kind": "required"}]}, "equation": "right' ≡ dimap swapE swapE . left'", "correction": {"kind": "restated", "contents": ["Bind the supplied definitions locally.", {"kind": "withDefinitions", "contents": [["swapE", "either Right Left"]]}]}}
+                      ]
+                    },
+                    {
+                      "quotationText": "rmap Right ≡ lmap Right . right'",
+                      "assertions": [
+                        {"disposition": {"kind": "written", "contents": [{"lawOwner": {"class": "Choice"}, "lawName": "right' · unit"}, {"kind": "required"}]}, "equation": "rmap Right ≡ lmap Right . right'"}
+                      ]
+                    },
+                    {
+                      "quotationText": "lmap (left f) . right' ≡ rmap (left f) . right'",
+                      "assertions": [
+                        {"disposition": {"kind": "written", "contents": [{"lawOwner": {"class": "Choice"}, "lawName": "right' · sliding"}, {"kind": "required"}]}, "equation": "lmap (left f) . right' ≡ rmap (left f) . right'"}
+                      ]
+                    },
+                    {
+                      "quotationText": "right' . right' ≡ dimap unassocE assocE . right'",
+                      "assertions": [
+                        {"disposition": {"kind": "written", "contents": [{"lawOwner": {"class": "Choice"}, "lawName": "right' · reassociation"}, {"kind": "required"}]}, "equation": "right' . right' ≡ dimap unassocE assocE . right'", "correction": {"kind": "restated", "contents": ["Bind the supplied definitions locally.", {"kind": "withDefinitions", "contents": [["assocE", "either (either Left (Right . Left)) (Right . Right)"], ["unassocE", "either (Left . Left) (either (Left . Right) Right)"]]}]}}
+                      ]
+                    }
+                  ]
+                ]
+              ]
+            },
+            {
+              "name": "Cochoice",
+              "doc": [],
+              "methods": [
+                [
+                  "unleft",
+                  [
+                    {
+                      "quotationText": "unleft ≡ unright . dimap swapE swapE",
+                      "assertions": [
+                        {"disposition": {"kind": "written", "contents": [{"lawOwner": {"class": "Cochoice"}, "lawName": "unleft · symmetry"}, {"kind": "required"}]}, "equation": "unleft ≡ unright . dimap swapE swapE", "correction": {"kind": "restated", "contents": ["Bind the supplied definitions locally.", {"kind": "withDefinitions", "contents": [["swapE", "either Right Left"]]}]}}
+                      ]
+                    },
+                    {
+                      "quotationText": "rmap (either id absurd) ≡ unleft . lmap (either id absurd)",
+                      "assertions": [
+                        {"disposition": {"kind": "written", "contents": [{"lawOwner": {"class": "Cochoice"}, "lawName": "unleft · unit"}, {"kind": "required"}]}, "equation": "rmap (either id absurd) ≡ unleft . lmap (either id absurd)"}
+                      ]
+                    },
+                    {
+                      "quotationText": "unfirst . rmap (second f) ≡ unfirst . lmap (second f)",
+                      "assertions": [
+                        {"disposition": {"kind": "written", "contents": [{"lawOwner": {"class": "Cochoice"}, "lawName": "unleft · sliding"}, {"kind": "required"}]}, "equation": "unfirst . rmap (second f) ≡ unfirst . lmap (second f)", "correction": {"kind": "erratum", "contents": ["The printed product law belongs to Costrong. Use the sum map and sum feedback here.", "unfirst . rmap (second f) ≡ unfirst . lmap (second f)", "unleft . rmap (right f) ≡ unleft . lmap (right f)"]}}
+                      ]
+                    },
+                    {
+                      "quotationText": "unleft . unleft ≡ unleft . dimap assocE unassocE",
+                      "assertions": [
+                        {"disposition": {"kind": "written", "contents": [{"lawOwner": {"class": "Cochoice"}, "lawName": "unleft · reassociation"}, {"kind": "required"}]}, "equation": "unleft . unleft ≡ unleft . dimap assocE unassocE", "correction": {"kind": "erratum", "contents": ["Feedback consumes a nested input. Contravariance requires the inverse reassociation on the input side.", "unleft . unleft ≡ unleft . dimap assocE unassocE", "let assocE = either (either Left (Right . Left)) (Right . Right) in let unassocE = either (Left . Left) (either (Left . Right) Right) in unleft . unleft ≡ unleft . dimap unassocE assocE"]}}
+                      ]
+                    }
+                  ]
+                ],
+                [
+                  "unright",
+                  [
+                    {
+                      "quotationText": "unright ≡ unleft . dimap swapE swapE",
+                      "assertions": [
+                        {"disposition": {"kind": "written", "contents": [{"lawOwner": {"class": "Cochoice"}, "lawName": "unright · symmetry"}, {"kind": "required"}]}, "equation": "unright ≡ unleft . dimap swapE swapE", "correction": {"kind": "restated", "contents": ["Bind the supplied definitions locally.", {"kind": "withDefinitions", "contents": [["swapE", "either Right Left"]]}]}}
+                      ]
+                    },
+                    {
+                      "quotationText": "rmap (either absurd id) ≡ unright . lmap (either absurd id)",
+                      "assertions": [
+                        {"disposition": {"kind": "written", "contents": [{"lawOwner": {"class": "Cochoice"}, "lawName": "unright · unit"}, {"kind": "required"}]}, "equation": "rmap (either absurd id) ≡ unright . lmap (either absurd id)"}
+                      ]
+                    },
+                    {
+                      "quotationText": "unsecond . rmap (first f) ≡ unsecond . lmap (first f)",
+                      "assertions": [
+                        {"disposition": {"kind": "written", "contents": [{"lawOwner": {"class": "Cochoice"}, "lawName": "unright · sliding"}, {"kind": "required"}]}, "equation": "unsecond . rmap (first f) ≡ unsecond . lmap (first f)", "correction": {"kind": "erratum", "contents": ["The printed product law belongs to Costrong. Use the sum map and sum feedback here.", "unsecond . rmap (first f) ≡ unsecond . lmap (first f)", "unright . rmap (left f) ≡ unright . lmap (left f)"]}}
+                      ]
+                    },
+                    {
+                      "quotationText": "unright . unright ≡ unright . dimap unassocE assocE",
+                      "assertions": [
+                        {"disposition": {"kind": "written", "contents": [{"lawOwner": {"class": "Cochoice"}, "lawName": "unright · reassociation"}, {"kind": "required"}]}, "equation": "unright . unright ≡ unright . dimap unassocE assocE", "correction": {"kind": "erratum", "contents": ["Feedback consumes a nested input. Contravariance requires the inverse reassociation on the input side.", "unright . unright ≡ unright . dimap unassocE assocE", "let assocE = either (either Left (Right . Left)) (Right . Right) in let unassocE = either (Left . Left) (either (Left . Right) Right) in unright . unright ≡ unright . dimap assocE unassocE"]}}
+                      ]
+                    }
+                  ]
+                ]
+              ]
+            }
+          ],
+          "additional": [],
+          "functions": [
+            ["cotambaraSum", []],
+            ["runCopastroSum", []],
+            ["runTambaraSum", []],
+            ["tambaraSum", []],
+            ["uncotambaraSum", []],
+            ["untambaraSum", []]
+          ]
+        },
+        {"name": "Data.Profunctor.Closed", "header": [], "sections": [], "classes": [{"name": "Closed", "doc": [], "methods": [["closed", [{"quotationText": "lmap (. f) . closed ≡ rmap (. f) . closed", "assertions": [{"disposition": {"kind": "written", "contents": [{"lawOwner": {"class": "Closed"}, "lawName": "Sliding"}, {"kind": "required"}]}, "equation": "lmap (. f) . closed ≡ rmap (. f) . closed"}]}, {"quotationText": "closed . closed ≡ dimap uncurry curry . closed", "assertions": [{"disposition": {"kind": "written", "contents": [{"lawOwner": {"class": "Closed"}, "lawName": "Currying"}, {"kind": "required"}]}, "equation": "closed . closed ≡ dimap uncurry curry . closed"}]}, {"quotationText": "dimap const ($()) . closed ≡ id", "assertions": [{"disposition": {"kind": "written", "contents": [{"lawOwner": {"class": "Closed"}, "lawName": "Unit"}, {"kind": "required"}]}, "equation": "dimap const ($()) . closed ≡ id"}]}]]]}], "additional": [], "functions": [["close", []], ["curry'", []], ["runClosure", []], ["unclose", []]]},
+        {
+          "name": "Data.Profunctor.Traversing",
+          "header": [],
+          "sections": [],
+          "classes": [
+            {
+              "name": "Traversing",
+              "doc": [],
+              "methods": [
+                [
+                  "traverse'",
+                  [
+                    {
+                      "quotationText": "traverse' ≡ wander traverse",
+                      "assertions": [
+                        {"disposition": {"kind": "written", "contents": [{"lawOwner": {"class": "Traversing"}, "lawName": "Lifting"}, {"kind": "required"}]}, "equation": "traverse' ≡ wander traverse"}
+                      ]
+                    },
+                    {
+                      "quotationText": "traverse' . rmap f ≡ rmap (fmap f) . traverse'",
+                      "assertions": [
+                        {"disposition": {"kind": "written", "contents": [{"lawOwner": {"class": "Traversing"}, "lawName": "Naturality"}, {"kind": "required"}]}, "equation": "traverse' . rmap f ≡ rmap (fmap f) . traverse'"}
+                      ]
+                    },
+                    {
+                      "quotationText": "traverse' . traverse' ≡ dimap Compose getCompose . traverse'",
+                      "assertions": [
+                        {"disposition": {"kind": "written", "contents": [{"lawOwner": {"class": "Traversing"}, "lawName": "Composition"}, {"kind": "required"}]}, "equation": "traverse' . traverse' ≡ dimap Compose getCompose . traverse'"}
+                      ]
+                    },
+                    {
+                      "quotationText": "dimap Identity runIdentity . traverse' ≡ id",
+                      "assertions": [
+                        {"disposition": {"kind": "written", "contents": [{"lawOwner": {"class": "Traversing"}, "lawName": "Identity"}, {"kind": "required"}]}, "equation": "dimap Identity runIdentity . traverse' ≡ id"}
+                      ]
+                    }
+                  ]
+                ],
+                ["wander", []]
+              ]
+            }
+          ],
+          "additional": [],
+          "functions": [
+            ["dimapWandering", []],
+            ["firstTraversing", []],
+            ["leftTraversing", []],
+            ["lmapWandering", []],
+            ["rightTraversing", []],
+            ["rmapWandering", []],
+            ["runCofreeTraversing", []],
+            ["secondTraversing", []]
+          ]
+        },
+        {
+          "name": "Data.Profunctor.Mapping",
+          "header": [],
+          "sections": [],
+          "classes": [
+            {
+              "name": "Mapping",
+              "doc": [],
+              "methods": [
+                [
+                  "map'",
+                  [
+                    {
+                      "quotationText": "map' . rmap f ≡ rmap (fmap f) . map'",
+                      "assertions": [
+                        {"disposition": {"kind": "written", "contents": [{"lawOwner": {"class": "Mapping"}, "lawName": "Naturality"}, {"kind": "required"}]}, "equation": "map' . rmap f ≡ rmap (fmap f) . map'"}
+                      ]
+                    },
+                    {
+                      "quotationText": "map' . map' ≡ dimap Data.Functor.Compose.Compose Data.Functor.Compose.getCompose . map'",
+                      "assertions": [
+                        {"disposition": {"kind": "written", "contents": [{"lawOwner": {"class": "Mapping"}, "lawName": "Composition"}, {"kind": "required"}]}, "equation": "map' . map' ≡ dimap Data.Functor.Compose.Compose Data.Functor.Compose.getCompose . map'"}
+                      ]
+                    },
+                    {
+                      "quotationText": "dimap Data.Functor.Identity.Identity Data.Functor.Identity.runIdentity . map' ≡ id",
+                      "assertions": [
+                        {"disposition": {"kind": "written", "contents": [{"lawOwner": {"class": "Mapping"}, "lawName": "Identity"}, {"kind": "required"}]}, "equation": "dimap Data.Functor.Identity.Identity Data.Functor.Identity.runIdentity . map' ≡ id"}
+                      ]
+                    }
+                  ]
+                ],
+                ["roam", []]
+              ]
+            }
+          ],
+          "additional": [],
+          "functions": [["closedMapping", []], ["runCofreeMapping", []], ["traverseMapping", []], ["wanderMapping", []]]
+        }
+      ]
+    },
+    {
+      "name": "product-profunctors",
+      "version": "0.11.1.1",
+      "modules": [
+        {
+          "name": "Data.Profunctor.Product",
+          "header": [],
+          "sections": [],
+          "classes": [
+            {"name": "ProductProfunctor", "doc": [], "methods": [["***!", []], ["****", []], ["empty", []], ["purePP", []]]},
+            {"name": "SumProfunctor", "doc": [], "methods": [["+++!", []]]}
+          ],
+          "additional": [["Newtype", [], [["constructor", []], ["field", []]]]],
+          "functions": [
+            ["***$", []],
+            ["defaultEmpty", []],
+            ["defaultPoint", []],
+            ["defaultProfunctorProduct", []],
+            ["list", []],
+            ["p0", []],
+            ["p1", []],
+            ["p10", []],
+            ["p11", []],
+            ["p12", []],
+            ["p13", []],
+            ["p14", []],
+            ["p15", []],
+            ["p16", []],
+            ["p17", []],
+            ["p18", []],
+            ["p19", []],
+            ["p2", []],
+            ["p20", []],
+            ["p21", []],
+            ["p22", []],
+            ["p23", []],
+            ["p24", []],
+            ["p25", []],
+            ["p26", []],
+            ["p27", []],
+            ["p28", []],
+            ["p29", []],
+            ["p3", []],
+            ["p30", []],
+            ["p31", []],
+            ["p32", []],
+            ["p33", []],
+            ["p34", []],
+            ["p35", []],
+            ["p36", []],
+            ["p37", []],
+            ["p38", []],
+            ["p39", []],
+            ["p4", []],
+            ["p40", []],
+            ["p41", []],
+            ["p42", []],
+            ["p43", []],
+            ["p44", []],
+            ["p45", []],
+            ["p46", []],
+            ["p47", []],
+            ["p48", []],
+            ["p49", []],
+            ["p5", []],
+            ["p50", []],
+            ["p51", []],
+            ["p52", []],
+            ["p53", []],
+            ["p54", []],
+            ["p55", []],
+            ["p56", []],
+            ["p57", []],
+            ["p58", []],
+            ["p59", []],
+            ["p6", []],
+            ["p60", []],
+            ["p61", []],
+            ["p62", []],
+            ["p7", []],
+            ["p8", []],
+            ["p9", []],
+            ["pNewtype", []],
+            ["pT0", []],
+            ["pT1", []],
+            ["pT10", []],
+            ["pT11", []],
+            ["pT12", []],
+            ["pT13", []],
+            ["pT14", []],
+            ["pT15", []],
+            ["pT16", []],
+            ["pT17", []],
+            ["pT18", []],
+            ["pT19", []],
+            ["pT2", []],
+            ["pT20", []],
+            ["pT21", []],
+            ["pT22", []],
+            ["pT23", []],
+            ["pT24", []],
+            ["pT25", []],
+            ["pT26", []],
+            ["pT27", []],
+            ["pT28", []],
+            ["pT29", []],
+            ["pT3", []],
+            ["pT30", []],
+            ["pT31", []],
+            ["pT32", []],
+            ["pT33", []],
+            ["pT34", []],
+            ["pT35", []],
+            ["pT36", []],
+            ["pT37", []],
+            ["pT38", []],
+            ["pT39", []],
+            ["pT4", []],
+            ["pT40", []],
+            ["pT41", []],
+            ["pT42", []],
+            ["pT43", []],
+            ["pT44", []],
+            ["pT45", []],
+            ["pT46", []],
+            ["pT47", []],
+            ["pT48", []],
+            ["pT49", []],
+            ["pT5", []],
+            ["pT50", []],
+            ["pT51", []],
+            ["pT52", []],
+            ["pT53", []],
+            ["pT54", []],
+            ["pT55", []],
+            ["pT56", []],
+            ["pT57", []],
+            ["pT58", []],
+            ["pT59", []],
+            ["pT6", []],
+            ["pT60", []],
+            ["pT61", []],
+            ["pT62", []],
+            ["pT7", []],
+            ["pT8", []],
+            ["pT9", []]
           ]
         }
       ]
@@ -4462,6 +4991,15 @@
     }
   ],
   "ours": [
+    {"quotationText":"The two reassociation laws reverse the input and output maps required by dimap. The book gives the type-correct directions.","assertions":[{"disposition":{"kind":"explains","contents":"Costrong"}}]},
+    {"quotationText": "Both sliding equations in the release repeat product operations. Their sum counterparts use left and right at functions.", "assertions": [{"disposition": {"kind": "explains", "contents": "Cochoice"}}]},
+    {"quotationText": "The default definition of map' uses roam with fmap.", "assertions": [{"disposition": {"kind": "original", "contents": [{"lawOwner": {"class": "Mapping"}, "lawName": "Lifting"}, "Proposed", "Coherence"]}}]},
+    {"quotationText": "The package gives operations and instances without a class law list. These coherence equations are proposals.", "assertions": [{"disposition": {"kind": "explains", "contents": "ProductProfunctor"}}, {"disposition": {"kind": "explains", "contents": "SumProfunctor"}}]},
+    {"quotationText": "Independent inputs can be paired.", "assertions": [{"disposition": {"kind": "summary", "contents": "ProductProfunctor"}}]},
+    {"quotationText": "The two ways to supply the product unit should agree.", "assertions": [{"disposition": {"kind": "original", "contents": [{"lawOwner": {"class": "ProductProfunctor"}, "lawName": "Unit"}, "Proposed", "Coherence"]}}]},
+    {"quotationText": "Application duplicates the input before pairing and evaluates the resulting function at the argument.", "assertions": [{"disposition": {"kind": "original", "contents": [{"lawOwner": {"class": "ProductProfunctor"}, "lawName": "Application"}, "Proposed", "Coherence"]}}]},
+    {"quotationText": "Only the selected branch runs.", "assertions": [{"disposition": {"kind": "summary", "contents": "SumProfunctor"}}]},
+    {"quotationText": "Swapping both alternatives and their tags should preserve the branch computation.", "assertions": [{"disposition": {"kind": "original", "contents": [{"lawOwner": {"class": "SumProfunctor"}, "lawName": "Symmetry"}, "Proposed", "Coherence"]}}]},
     {
       "quotationText": "unit = leftAdjunct id counit = rightAdjunct id",
       "assertions": [{"disposition": {"kind": "summary", "contents": "Adjunction"}}]

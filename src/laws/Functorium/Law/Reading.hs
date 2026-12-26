@@ -110,7 +110,7 @@ data Correction
   deriving (Eq,Ord,Show,Generic)
 data Scope = UnderHypothesis Text | WithDefinitions (NonEmpty (Text,Text)) | DefaultOf Text
   deriving (Eq,Ord,Show,Generic)
-data Spelling = Group (NonEmpty Text) | Ungroup (NonEmpty Text)
+data Spelling = TupleSections | Group (NonEmpty Text) | Ungroup (NonEmpty Text)
               | IgnoredArgument | PrefixSeq Text (Maybe Text) | SectionOf Text Text
               | InfixApplications Text Text (NonEmpty (Text,Text)) [(Text,Text)] [(Text,Text)]
               | QualifyFold Text Text | NegatedEquality | BooleanPremise [(Text,Text)] | DropQualifier Text
@@ -289,6 +289,7 @@ scope _ _ = Nothing
 -- each rule to the source, preserving all untouched operands and operators.
 applySpelling :: Spelling -> Text -> Maybe Text
 applySpelling spell q = case spell of
+  TupleSections -> pure (Text.replace "(,())" "(\\a -> (a,()))" (Text.replace "((),)" "(\\a -> ((),a))" q))
   Group parts -> foldM (wrap True) q parts
   Ungroup parts -> foldM (wrap False) q parts
   IgnoredArgument -> replace " _ = " " = \\_ -> " q
@@ -471,7 +472,7 @@ validateContent record book = do
               unless (all named names && nub ks == ks) (problem "Missing or duplicate instance name")
             _ -> pure ()
           unless (maybe False (matches e) (Map.lookup r printed))
-            (problem ("Printed equation differs for " <> Text.pack (show r)))
+            (problem ("Printed equation differs for " <> Text.pack (show r) <> " " <> Text.pack (show (Map.lookup r printed))))
         _ -> problem "Editorial claim outside Functorium"
   forM_ [ls | CyclicSCC ls <- stronglyConnComp nodes] $ \ls ->
     Left ("Cyclic law sources " <> Text.pack (show ls))

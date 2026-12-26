@@ -2,7 +2,7 @@
 
 -- | The index splice stores each graph vertex once. Targets and component
 -- representatives refer to its position in the ascending vertex table.
-module Functorium.SignatureIndex.Compile (compileIndex) where
+module Functorium.SignatureIndex.Compile (compileIndex, searchRoot) where
 
 import Control.Monad (replicateM, unless)
 import Data.Data (Data)
@@ -18,8 +18,26 @@ import Functorium.Normal
 import Functorium.Reification (methodReadings)
 import Functorium.SignatureIndex
 import Functorium.Term (Term)
+import qualified Functorium.Term as T
+import qualified Data.Text as Text
 import Language.Haskell.TH (Exp, Q)
 import Language.Haskell.TH.Syntax (lift)
+
+-- The search proof excludes negative universals. A rank-two argument
+-- is a rigid family over its outer context, never a redex. Use the
+-- complete scoped syntax (including predicates and kinds) as its key.
+-- Retain the original term everywhere outside graph construction.
+searchRoot :: Term -> Term
+searchRoot (T.Quant q bs cs body) = T.Quant q bs cs (go body)
+  where
+    go (T.App (T.Former T.Fun) [input,result]) = T.fun (argument input) (go result)
+    go t = t
+    argument t@(T.Quant T.Universal _ _ _) =
+      let ks = foldr (\(T.Binder _ k) -> T.Arrow T.Invariant k) T.Type bs
+          key = T.Constructor (Text.pack ("$rank2:" ++ show (bs,t))) ks (map (const T.Nominal) bs)
+      in T.App (T.Con key) [T.App (T.Var n) [] | T.Binder n _ <- bs]
+    argument t = t
+searchRoot t = t
 
 -- | Run the full catalogue search in one splice. Separate literals let
 -- an exporter demand the matches without decoding the graph or its seeds.
@@ -28,15 +46,15 @@ compileIndex :: [Term] -> [Term]
 compileIndex cells shapes classify = do
   readings <- methodReadings
   let entries = [(t,m) | (t,m,_) <- readings]
-  i <- either (fail . show) pure (indexWithShapes shapes entries cells)
+  i <- either (fail . show) pure (indexWithShapes shapes [(searchRoot t,m) | (t,m) <- entries] cells)
   let graph = signatureGraph i
       bytes = pack (putGraph graph)
       -- Project only successful coordinates. Unmatched probes must never
       -- add roots to the reduction graph or bridge unrelated methods.
-      coordinates = [classify graph owner t | (t,_,owner) <- readings]
+      coordinates = [classify graph owner (searchRoot t) | (t,_,owner) <- readings]
       -- Reuse the existing method and cell literals. Store just a vector
       -- of component positions in seed order, including duplicates.
-      positions = map (seedComponents i Map.!) (map fst entries ++ Map.keys (methodMatches i) ++ shapes)
+      positions = map (seedComponents i Map.!) (map (searchRoot . fst) entries ++ Map.keys (methodMatches i) ++ shapes)
       labels = pack (put positions)
   unless (unpack get labels == positions) (fail "component positions failed their binary round trip")
   unless (unpack getGraph bytes == graph) (fail "graph failed its binary round trip")

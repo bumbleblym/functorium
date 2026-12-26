@@ -56,7 +56,7 @@ checkProvisions = do
             Map.keysSet (methodMatches index) == Set.fromList (map fst cells)) $
       fail "incomplete compiled signature index"
     forM_ roots $ \t -> do
-      let form = N.factorise t
+      let form = N.factorise (searchRoot t)
       unless (Map.member form (graphEdges graph)) $ fail ("missing atlas seed " ++ show t)
       unless (seedComponents index Map.! t == Map.findIndex
               (componentIds graph Map.! form) (graphEdges graph)) $

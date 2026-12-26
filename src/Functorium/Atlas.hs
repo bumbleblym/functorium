@@ -77,7 +77,7 @@ rows = [Row s n d t t | (s,n,d,t) <- S.seeds] ++
 
 -- Resolve aliases by kind of presentation, then by name and signature.
 -- Neither GHC's enumeration nor the order of the guide decides a tie.
-data Priority = Direct | Conversion | Structural | Mapping | Coordinate
+data Priority = Direct | Conversion | Structural | BaseMapping | Coordinate
               | UnitLabel | Introductory | Other deriving (Eq,Ord)
 
 nodes :: Docs -> [Value]
@@ -86,7 +86,7 @@ nodes docs = [object ["id" .= k,"name" .= name,"signature" .= display t]
   where
     names = Map.fromListWith min $
       concatMap binary binaryOperations ++
-      [(component (source r),(if slice r == "base" then Mapping else Coordinate,title r,coordinate r))
+      [(component (source r),(if slice r == "base" then BaseMapping else Coordinate,title r,coordinate r))
        | r <- rows] ++
       [(component (unitTerm op),(UnitLabel,unitName op,unitTerm op)) | op <- binaryOperations] ++
       [(component t,(if m `elem` documented c then Introductory else Other,m,t)) | (c,m,t) <- methods]

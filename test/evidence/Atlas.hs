@@ -17,7 +17,7 @@ import qualified Data.Text as Text
 import qualified Functorium as C
 import qualified Functorium.Declarations as D
 import qualified Functorium.Edges as E
-import Functorium.Evidence (Provision (..), WitnessName (..), catalogueIndex, methodCoordinates, SignatureIndex (..))
+import Functorium.Evidence (Provision (..), WitnessName (..), catalogueIndex, searchRoot, methodCoordinates, SignatureIndex (..))
 import qualified Functorium.Normal as N
 import qualified Functorium.Operations as O
 import Functorium.Reification (qualifiedSignature)
@@ -110,7 +110,7 @@ checkAtlas witnesses = do
         pure (c,n,t,Map.singleton (nameText param) (nameText arg))
       _ -> fail ("missing or ambiguous witness constraint for " ++ Text.unpack n)
   let graph = signatureGraph catalogueIndex
-      component t = N.componentIds graph Map.! N.factorise t
+      component t = N.componentIds graph Map.! N.factorise (searchRoot t)
       label = Text.pack . TH.nameBase
       -- A route names the first public anchor of the component. Resolve
       -- candidate anchors from identities, independently of Atlas.key.

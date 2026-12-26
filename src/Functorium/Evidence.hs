@@ -3,7 +3,7 @@
 -- | Class operations and units, witnessed in the evidence test suite.
 module Functorium.Evidence
   ( WitnessName (..), Provision (..), provisions, derivedProvisions, strengthProvisions, providers, baseClass, isCanonical
-  , SignatureIndex (..), indexSignatures, catalogueIndex, methodOwners, methodCoordinates, derivedOwner
+  , SignatureIndex (..), indexSignatures, searchRoot, catalogueIndex, methodOwners, methodCoordinates, derivedOwner
   ) where
 
 import Data.List (nub, nubBy, partition)
@@ -14,7 +14,7 @@ import qualified Data.Text as Text
 import Functorium.Witnesses (witnessOwners)
 import Functorium.Reification (Method)
 import Functorium.SignatureIndex
-import Functorium.SignatureIndex.Compile (compileIndex)
+import Functorium.SignatureIndex.Compile (compileIndex, searchRoot)
 import qualified Functorium.Identifiers as C
 import Functorium.Operations
 import Functorium.Shapes (seeds, strength, classify)

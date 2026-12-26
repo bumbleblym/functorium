@@ -710,6 +710,69 @@ catalogue = Catalogue
           , detail = "For functions, `dimap f g h = g . h . f`. A Bifunctor maps both arguments in the same direction."
           })
       )
+    , classEntry Strong [Note ["(->)"] "Ordinary functions."] (\canonical -> Documentation
+        { operations = ["first'"]
+        , description = "Carry an extra value through a product."
+        , definition = "", alternative = "", laws = canonical, instances = []
+        , example = Example "first' (+1) (3,True)\n-- (4,True)" "import Data.Profunctor.Strong"
+        , detail = "The untouched component can sit on either side of the input."
+        })
+    , classEntry Costrong [Note ["(->)"] "Ordinary functions."] (\canonical -> Documentation
+        { operations = ["unfirst"]
+        , description = "Feed the second output back as the second input."
+        , definition = "", alternative = "", laws = canonical, instances = []
+        , example = Example "unfirst (\\(x,y) -> (y+1,x*2)) 3\n-- 7" "import Data.Profunctor.Strong"
+        , detail = "Feedback can diverge if the output demands its own input."
+        })
+    , classEntry Choice [Note ["(->)"] "Ordinary functions."] (\canonical -> Documentation
+        { operations = ["left'"]
+        , description = "Act on one branch of a sum."
+        , definition = "", alternative = "", laws = canonical, instances = []
+        , example = Example "left' (+1) (Right True) :: Either Int Bool\n-- Right True" "import Data.Profunctor.Choice"
+        , detail = "The unselected alternative passes through unchanged."
+        })
+    , classEntry Cochoice [Note ["(->)"] "Ordinary functions."] (\canonical -> Documentation
+        { operations = ["unleft"]
+        , description = "Feed an alternative back until a result arrives."
+        , definition = "", alternative = "", laws = canonical, instances = []
+        , example = Example "unleft (either (Left . (+1)) Left) 2\n-- 3" "import Data.Profunctor.Choice"
+        , detail = "A function returning Right forever makes no progress."
+        })
+    , classEntry Closed [Note ["(->)"] "Ordinary functions."] (\canonical -> Documentation
+        { operations = ["closed"]
+        , description = "Lift through a shared function input."
+        , definition = "", alternative = "", laws = canonical, instances = []
+        , example = Example "closed (+1) (*2) 3\n-- 7" "import Data.Profunctor.Closed"
+        , detail = "Both sides receive the same environment."
+        })
+    , classEntry Traversing [Note ["(->)"] "Ordinary functions."] (\canonical -> Documentation
+        { operations = ["traverse'"]
+        , description = "Lift a process over the positions of a traversal."
+        , definition = "", alternative = "", laws = canonical, instances = []
+        , example = Example "traverse' (+1) [1,2]\n-- [2,3]" "import Data.Profunctor.Traversing"
+        , detail = "wander accepts a traversal that can change the outer type."
+        })
+    , classEntry Mapping [Note ["(->)"] "Ordinary functions."] (\canonical -> Documentation
+        { operations = ["map'"]
+        , description = "Lift a process through any functor."
+        , definition = "", alternative = "", laws = canonical, instances = []
+        , example = Example "map' (+1) (Just 3)\n-- Just 4" "import Data.Profunctor.Mapping"
+        , detail = "roam takes a mapping function. Unlike wander it need not sequence effects."
+        })
+    , classEntry ProductProfunctor [Note ["(->)"] "Ordinary functions."] (\canonical -> Documentation
+        { operations = ["***!"]
+        , description = "Run two processes side by side on paired inputs."
+        , definition = "", alternative = "", laws = canonical, instances = []
+        , example = Example "((+1) ***! even) (3,2)\n-- (4,True)" "import Data.Profunctor.Product"
+        , detail = "With a shared input, purePP and **** give the familiar applicative operations."
+        })
+    , classEntry SumProfunctor [Note ["(->)"] "Ordinary functions."] (\canonical -> Documentation
+        { operations = ["+++!"]
+        , description = "Route each alternative to its own process."
+        , definition = "", alternative = "", laws = canonical, instances = []
+        , example = Example "((+1) +++! even) (Right 2) :: Either Int Bool\n-- Right True" "import Data.Profunctor.Product"
+        , detail = "The tag on the result identifies the process that ran."
+        })
     ]
   , relationships =
     [ Conceptual Extension (Class Apply) (Class Applicative)

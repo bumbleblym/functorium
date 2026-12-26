@@ -1,4 +1,4 @@
--- The 80-way derived instances are also compiled by Haddock. Keep
+-- The derived instances are also compiled by Haddock. Keep
 -- their code generation small and share the public-name lookups.
 {-# OPTIONS_GHC -O0 #-}
 {-# LANGUAGE DeriveDataTypeable #-}
@@ -62,6 +62,12 @@ import qualified Data.Functor.WithIndex
 import qualified Data.Key
 import qualified Data.Monoid
 import qualified Data.Profunctor
+import qualified Data.Profunctor.Product
+import qualified Data.Profunctor.Mapping
+import qualified Data.Profunctor.Traversing
+import qualified Data.Profunctor.Closed
+import qualified Data.Profunctor.Choice
+import qualified Data.Profunctor.Strong
 import qualified Data.Semialign.Indexed
 import qualified Data.Semigroup
 import qualified Data.Semigroup.Traversable
@@ -72,7 +78,7 @@ import qualified Data.Zip
 import qualified Witherable
 
 -- | The source packages whose versions are pinned in the catalogue.
-data Package = Base | Semigroupoids | ComonadPackage | ContravariantPackage | Profunctors
+data Package = Base | Semigroupoids | ComonadPackage | ContravariantPackage | Profunctors | ProductProfunctors
   | InvariantPackage | FunctorCombinators | SemialignPackage | Keys | Adjunctions
   | WitherablePackage | DistributivePackage | IndexedTraversable
   deriving (Data, Eq, Ord, Show, Enum, Bounded)
@@ -117,6 +123,15 @@ $(declareClasses ''Package
   , ('Semigroupoids, "Data.Functor.Contravariant.Conclude", ''Data.Functor.Contravariant.Conclude.Conclude)
   , ('ContravariantPackage, "Data.Functor.Contravariant.Divisible", ''Data.Functor.Contravariant.Divisible.Decidable)
   , ('Profunctors, "Data.Profunctor", ''Data.Profunctor.Profunctor)
+  , ('ProductProfunctors, "Data.Profunctor.Product", ''Data.Profunctor.Product.SumProfunctor)
+  , ('ProductProfunctors, "Data.Profunctor.Product", ''Data.Profunctor.Product.ProductProfunctor)
+  , ('Profunctors, "Data.Profunctor.Mapping", ''Data.Profunctor.Mapping.Mapping)
+  , ('Profunctors, "Data.Profunctor.Traversing", ''Data.Profunctor.Traversing.Traversing)
+  , ('Profunctors, "Data.Profunctor.Closed", ''Data.Profunctor.Closed.Closed)
+  , ('Profunctors, "Data.Profunctor.Choice", ''Data.Profunctor.Choice.Cochoice)
+  , ('Profunctors, "Data.Profunctor.Choice", ''Data.Profunctor.Choice.Choice)
+  , ('Profunctors, "Data.Profunctor.Strong", ''Data.Profunctor.Strong.Costrong)
+  , ('Profunctors, "Data.Profunctor.Strong", ''Data.Profunctor.Strong.Strong)
   , ('InvariantPackage, "Data.Functor.Invariant", ''Data.Functor.Invariant.Invariant)
   , ('FunctorCombinators, "Data.Functor.Invariant.Inplicative", ''Data.Functor.Invariant.Inplicative.Inply)
   , ('FunctorCombinators, "Data.Functor.Invariant.Inplicative", ''Data.Functor.Invariant.Inplicative.Inplicative)
@@ -215,6 +230,7 @@ packageName Base = "base"
 packageName Semigroupoids = "semigroupoids"
 packageName ComonadPackage = "comonad"
 packageName ContravariantPackage = "contravariant"
+packageName ProductProfunctors = "product-profunctors"
 packageName Profunctors = "profunctors"
 packageName InvariantPackage = "invariant"
 packageName FunctorCombinators = "functor-combinators"

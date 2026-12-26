@@ -106,6 +106,8 @@ export const pages = [
     hint: 'Two parameters, categories and arrows',
     slots: [
       'Profunctor',
+      ...['Strong','Choice','Costrong','Cochoice','Closed','Traversing','Mapping',
+          'ProductProfunctor','SumProfunctor'].filter(id => entries[id]),
       'Functor',
       'Bifunctor',
       'Bifoldable',

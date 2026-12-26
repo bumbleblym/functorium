@@ -7,6 +7,7 @@ ghc-boot-th
 indexed-traversable
 invariant
 keys
+product-profunctors
 profunctors
 semialign
 semigroupoids

@@ -127,7 +127,7 @@ elaborate info cls transformation observe sig (Law labelName ps (Conclusion x y 
         _ -> fail "Expected one presentation parameter"
       expr (Ref (_,b@(Builtin _ (Global _ k)))) = do
         q <- global b
-        if b `elem` map builtin [QBoth,QFirst,QLeftArrow,QSplit]
+        if b `elem` map builtin [QBoth,QFirst,QSecond,QFirstP,QSecondP,QRightArrow,QLeftArrow,QSplit]
           then pure (TH.AppTypeE (TH.VarE q) TH.ArrowT)
           else maybe TH.varE (const TH.conE) k q
       expr (f :@ a) = TH.appE (expr f) (expr a)

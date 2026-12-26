@@ -77,6 +77,7 @@ packageVersions =
   , (C.Semigroupoids, VERSION_semigroupoids)
   , (C.ComonadPackage, VERSION_comonad)
   , (C.ContravariantPackage, VERSION_contravariant)
+  , (C.ProductProfunctors, VERSION_product_profunctors)
   , (C.Profunctors, VERSION_profunctors)
   , (C.InvariantPackage, VERSION_invariant)
   , (C.FunctorCombinators, VERSION_functor_combinators)

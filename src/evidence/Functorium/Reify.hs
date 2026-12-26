@@ -99,6 +99,7 @@ predicate classes heads scope t = case unwind t of
                          then nameBase c else show c)
 
 term :: Constructors -> Bool -> Names -> Type -> Either String T.Term
+term heads _ scope t@ForallT{} = readType [(n,c) | (c,_,_,n) <- C.classSources] heads scope t
 term heads structural scope t = do
   let (h,args) = unwind t
       con c = maybe (Left ("unread constructor " ++ show c)) (pure . T.Con) (Map.lookup c heads)
