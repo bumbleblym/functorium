@@ -1873,8 +1873,17 @@ def check_preview(page):
         else:
             page.set_viewport_size(dict(width=w,height=h))
         page.evaluate("new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))")
+        # Playwright's animation clock can advance two synthetic frames
+        # before WebKit delivers the native ResizeObserver callback. Check
+        # the measured stop, independent of the sheet state under test.
+        page.wait_for_function("""([width,height]) => {
+          const el=id=>document.getElementById(id)
+          const stop=Number(el('sheet').style.getPropertyValue('--full-stop'))
+          const expected=el('operations').getBoundingClientRect().height-el('sheetBar').offsetHeight-1
+          return innerWidth===width && innerHeight===height && Math.abs(stop-expected)<.1
+        }""", arg=[w,h],timeout=5000)
         if (w,h) in [(756,352),(874,402)]:
-            assert page.locator('#operations').get_attribute('data-sheet')=='preview'
+            assert page.locator('#operations').get_attribute('data-sheet')=='preview',(w,h)
             assert page.locator('#sheet').bounding_box()['y'] >= page.locator('#selectors').evaluate('e=>e.getBoundingClientRect().bottom')
         else:
             page.locator('#sheetHandle').tap()
