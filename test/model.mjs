@@ -134,7 +134,7 @@ for (const page of pages) {
   }
 }
 
-import { unionLayout, rankedLayout } from '../dist/graph.js'
+import { unionLayout, rankedLayout, pathFor } from '../dist/graph.js'
 const chain = [{from:'A',to:'B'},{from:'B',to:'C'}]
 const simple = rankedLayout(['B','C','A'], chain, false)
 assert.deepEqual(simple,rankedLayout(['A','C','B'],chain.toReversed(),false))
@@ -146,6 +146,14 @@ const diamond = [['Peak','Left'],['Peak','RightArm'],['Left','Join'],['RightArm'
 const outer = [...diamond, {from:'RightArm',to:'OtherSide'}, {from:'Side',to:'End'},
   {from:'OtherSide',to:'End'}, {from:'Join',to:'End'}]
 const diagram = edges => rankedLayout([...new Set(edges.flatMap(e=>[e.from,e.to]))],edges,true)
+// Neighbour averages alone interleave two forks, crossing A → F and
+// B → E. A lies between B and C with E, D, F in the matching order.
+const forks = ['AD','AF','BD','BE','CF','FG','FI'].map(([from,to])=>({from,to}))
+const ordered = diagram(forks)
+assert.deepEqual(ordered, diagram(forks.toReversed()))
+const across = id=>ordered.coords[id][0] * Math.sign(ordered.coords.C[0]-ordered.coords.B[0])
+assert(across('B')<across('A') && across('A')<across('C'))
+assert(across('E')<across('D') && across('D')<across('F'))
 const flat = diagram(diamond)
 assert.equal(flat.coords.Join[1],flat.coords.Side[1])
 assert.equal(flat.coords.Peak[0],flat.coords.Join[0])
@@ -155,6 +163,10 @@ assert.deepEqual(nested, diagram(outer.toReversed()))
 assert(nested.coords.Join[1]>nested.coords.Side[1])
 assert(nested.coords.Join[1]<nested.coords.End[1])
 assert.equal(nested.coords.Peak[0],nested.coords.End[0])
+// A disconnected pair must stay clear of both wings of the main diagram.
+const columns = diagram([...outer,{from:'Source',to:'Target'}])
+const right = Math.max(...Object.keys(nested.coords).map(id=>columns.coords[id][0]+nodeW(id)/2))
+for (const id of ['Source','Target']) assert(columns.coords[id][0]-nodeW(id)/2>right)
 assert.equal(diagram(outer.filter(e=>e.from!=='OtherSide')).outline,undefined)
 const functor = pageById('functor')
 assert.deepEqual(new Set(Object.values(branches).flat()), new Set(functor.slots))
@@ -201,7 +213,17 @@ if (hasLayers) {
     assert.deepEqual(Object.keys(coords).filter(k=>y(k)>y('Phantom')),['EmptyShape'])
     assert.equal(x('Zip'),x('RepeatWithIndex'))
     assert(Math.abs(x('Repeat')+x('ZipWithIndex')-2*x('Zip'))<=1)
-    const {pathsByPair} = unionLayout(functor,compact)
+    const graph = unionLayout(functor,compact)
+    const {pathsByPair} = graph
+    for (const arm of graph.outline.arms) {
+      assert.match(pathFor(graph,{from:'Invariant',to:arm}),/^M[^ ]+ L[^ ]+$/)
+      assert.match(pathFor(graph,{from:arm,to:'Phantom'}),/ Q.* Q.* L/)
+    }
+    const departures = [...pathsByPair].filter(([key])=>key.startsWith('Functor/'))
+      .map(([,path])=>path[0]).filter(([u])=>u>x('Functor')+nodeW('Functor')/2)
+    assert(departures.length>2)
+    const heights=departures.map(([,v])=>v).sort((a,b)=>a-b)
+    for (let i=1; i<heights.length; i++) assert(heights[i]-heights[i-1]>=1.25,'overlapping fan')
     const arms = ['Contravariant','Functor'].map(k=>pathsByPair.get(k+'/Phantom'))
     for (const [i,points] of arms.entries())
       for (const [u] of points) assert(i ? u>x('Invariant') : u<x('Invariant'))

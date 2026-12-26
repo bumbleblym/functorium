@@ -617,19 +617,32 @@ the outside lanes for the two long arrows into the join. The initial
 camera frames the outer diamond and keeps the entry row in view on short
 screens. Explicit selections still frame the selected neighbourhood.
 
-Order the remaining branches by neighbour sweeps, with temporary points
-for long edges. Diamond endpoints prefer the midpoint of their arms.
+Order the remaining branches in alternating sweeps, using parents on
+the way down and children on the way up. Temporary points give long
+edges a vote in each intermediate rank. Move a label past its neighbours
+only when the move removes more crossings than it adds across the two
+adjacent ranks. Leave the mirrored family fixed during these moves.
+Place disconnected components in their own columns beyond the outer
+diamond and its branches. This keeps the ends of large fans inside
+the overview when the reader zooms in slightly.
+Diamond endpoints prefer the midpoint of their arms.
 Shared endpoints balance the competing midpoints. An unambiguous diamond
 such as `Zip` through `Repeat` and `ZipWithIndex` to `RepeatWithIndex`
 gets priority over adjacent whitespace. Packing uses actual label widths
 and merges overlapping intervals.
 
 Cache one geometry per page and density. Route the union of both edge sets
-around the same label boxes, reserving distinct arrowheads. Draw the
-waypoints as straight SVG segments so each marker has a nonzero final
-direction, including after a bend. Current shows its own edges and omits proposed-only labels. A toggle preserves positions,
-paths and the camera. Clip wires at the viewport even when one endpoint is
-outside it. Filters retain slots in the DOM so a focused path can reveal
+around the same label boxes. Pack incoming arrowheads in order of
+approach angle. Give the longest arrows in a wide fan the highest lanes,
+so shorter arrows can turn down first. Route detours through visible
+corners, preferring unused corners. Round bends with quadratic Béziers,
+subdividing each curve to check clearance and shortening the bend when
+necessary. Leave a straight final segment under the marker so WebKit
+can determine its direction.
+
+Current shows its own edges and omits proposed-only labels. A toggle
+preserves positions, paths and the camera. Clip wires at the viewport even
+when one endpoint is outside it. Filters retain slots in the DOM so a focused path can reveal
 excluded prerequisites. Comparison suspends the graph and restores the
 viewport if its dimensions still match.
 

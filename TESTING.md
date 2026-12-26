@@ -893,10 +893,14 @@ diamond with arbitrary labels and break one of the two alternative paths.
 Recompute the longest parent paths from covers on every page in both
 densities. Only `Phantom` and `EmptyShape` use the closing ranks. Check
 the separation between rank bands even when their labels are staggered.
-Check the reflected pairs, both long arrows, the smaller `Zip` diamond
-and the sole label below `Phantom`. On a live layer switch check the
-centred axis and every label's position. Keep the `Semialign → Union → Align`
-path and distinguish `TotalLookup` from `Indexable`. Haskell rejects
+Check the reflected pairs, both curved arrows into `Phantom`, the smaller
+`Zip` diamond and the sole label below `Phantom`. Separate interleaved
+forks in a synthetic graph. Check the spacing of departures from `Functor`
+and sample every SVG line and quadratic as well as the routing waypoints.
+A pair of visible paths must never cross twice in either layer. On a
+live layer switch check the centred axis, every label's position and
+the path data of every wire, including hidden wires. Keep the
+`Semialign → Union → Align` path and distinguish `TotalLookup` from `Indexable`. Haskell rejects
 stale withdrawals, missing paths and unwarranted evidence promotions.
 Swap a proposal's model, subject or outcome while keeping the support
 statement. Each change must fail, just as an unbacked law observation does.

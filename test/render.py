@@ -3446,6 +3446,7 @@ def check_hierarchy(browser, url):
         assert not page.locator(".node[data-slot=Branch]").count()
         page.evaluate("""() => {
           window.path = document.querySelector('.wire[data-a=Functor][data-b=Apply]')
+          window.routes = [...document.querySelectorAll('#wires [data-a]')].map(el=>[el,el.getAttribute('d')])
           window.camera = document.querySelector('#plane').style.transform
           window.positions = [...document.querySelectorAll('#nodes [data-slot]')].map(n=>[n,n.style.left,n.style.top])
           window.slot = document.querySelector('[data-slot=Apply]')
@@ -3455,6 +3456,7 @@ def check_hierarchy(browser, url):
         assert "layer=proposed" in page.url
         assert page.evaluate("""() =>
           window.path && window.path === document.querySelector('.wire[data-a=Functor][data-b=Apply]') &&
+          window.routes.length && window.routes.every(([el,d])=>el.isConnected && d===el.getAttribute('d')) &&
           window.camera === document.querySelector('#plane').style.transform &&
           window.positions.every(([el,x,y]) => el.isConnected && el.style.left===x && el.style.top===y) &&
           window.slot === document.querySelector('.node[data-slot=Apply]')""")

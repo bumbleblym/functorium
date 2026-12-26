@@ -11,7 +11,7 @@ import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { catalogue as data, entries, pairings, structuralLinks } from './dist/data.js'
-import { unionLayout, layoutFor, route, nodeW, nodeH } from './dist/graph.js'
+import { unionLayout, layoutFor, route, pathFor, nodeW, nodeH } from './dist/graph.js'
 import { pages, unionOf, project, libraries } from './dist/model.js'
 
 execFileSync(process.execPath, ['--check', 'dist/app.js'])
@@ -107,22 +107,28 @@ for (const [k, d] of Object.entries(entries)) {
   checkParents(k)
 }
 
-// Check every segment of both direct and routed arrows.
-function checkWire(graph, edge) {
+// Read what the browser receives. Check both the waypoint polyline and
+// the rendered curves, including the straight run under the arrowhead.
+function checkWire(graph, edge, lines) {
   const { from, to } = edge
   const path = route(graph, edge)
   const obstacles = Object.entries(graph.coords).map(([name, [cx, cy]]) => {
     const gap = name === from || name === to ? -0.1 : 5
     return { name, cx, cy, dx: nodeW(name) / 2 + gap, dy: nodeH / 2 + gap }
   })
-  assert(path.length >= 2)
-  for (let i = 1; i < path.length; i++) {
-    const [ax, ay] = path[i-1], [bx, by] = path[i]
+  function checkSegment([ax,ay],[bx,by],control,trace) {
+    let px=ax, py=ay
     assert(ax !== bx || ay !== by, from + ' → ' + to + ' has a directionless segment')
     for (let j = 0; j <= 100; j++) {
-      // Keep the same 101 sample locations, concentrated near the ends.
       const t = j / 100, u = t * t * (3 - 2 * t)
-      const x = ax + u * (bx - ax), y = ay + u * (by - ay)
+      const point = (a,b,c) => control ? (1-u)**2*a+2*u*(1-u)*c+u*u*b : a+u*(b-a)
+      const x = point(ax,bx,control?.[0]), y = point(ay,by,control?.[1])
+      // Reuse the samples to flatten each bend into twenty chords.
+      if (trace && j && j%(control ? 5 : 100)===0) {
+        trace.push([px,py,x-px,y-py])
+        px=x
+        py=y
+      }
       assert(x >= 0 && x <= graph.w && y >= 0 && y <= graph.h, from + ' → ' + to + ' outside canvas')
       for (const { name, cx, cy, dx, dy } of obstacles) {
         if (!(Math.abs(x - cx) >= dx || Math.abs(y - cy) >= dy))
@@ -130,7 +136,45 @@ function checkWire(graph, edge) {
       }
     }
   }
+  assert(path.length >= 2)
+  if (path.length>2) for (let i = 1; i < path.length; i++) checkSegment(path[i-1],path[i])
+
+  const [move,...segments] = pathFor(graph,edge).split(/ (?=[A-Z])/)
+  assert.equal(move,'M'+path[0])
+  assert.equal(segments.at(-1),'L'+path.at(-1))
+  let start = path[0]
+  for (const [index,segment] of segments.entries()) {
+    const command=segment[0]
+    const points=segment.slice(1).split(' ').map(p=>p.split(',').map(Number))
+    assert(command==='Q' && points.length===2 || command==='L' && points.length===1)
+    const end=points.at(-1), control=command==='Q' && points[0]
+    checkSegment(start,end,control,lines)
+    if (index===segments.length-1)
+      assert(Math.hypot(end[0]-start[0],end[1]-start[1])>=9-1e-6,from+' → '+to+' short final tangent')
+    start=end
+  }
   return path
+}
+
+// Count proper crossings, ignoring coincident endpoints. Test each
+// visible layer separately since its exclusive paths never meet.
+function crosses([x,y,u,v],[a,b,c,d]) {
+  const det=u*d-v*c
+  if (!det) return false
+  const t=((a-x)*d-(b-y)*c)/det, s=((a-x)*v-(b-y)*u)/det
+  return t>0 && t<1 && s>0 && s<1
+}
+assert(crosses([0,0,2,2],[0,2,2,-2]))
+assert(!crosses([0,0,2,2],[0,0,1,2]))
+
+function checkCrossings(layer,paths) {
+  const keys=[...new Set([...layer].map(e=>e.from+'/'+e.to))]
+  for (const [i,key] of keys.entries()) for (const other of keys.slice(i+1)) {
+    let count=0
+    for (const a of paths.get(key)) for (const b of paths.get(other))
+      if (crosses(a,b)) count++
+    assert(count<=1,key+' crosses '+other+' more than once')
+  }
 }
 const presentation = new Map(Object.entries(pairings))
 for (const page of pages) {
@@ -198,7 +242,14 @@ for (const page of pages) {
     for (const a of union.slots) for (const b of union.slots)
       if (graph.ranks[a]<graph.ranks[b])
         assert(graph.coords[a][1]+nodeH<graph.coords[b][1],a+' intrudes on '+b+' rank')
-    const tips = uniqueEdges.map(e=>checkWire(graph,e).at(-1))
+    const paths=new Map()
+    const tips = uniqueEdges.map(e=>{
+      const lines=[]
+      paths.set(e.from+'/'+e.to,lines)
+      return checkWire(graph,e,lines).at(-1)
+    })
+    checkCrossings(union.old,paths)
+    checkCrossings(union.next,paths)
     for(const [i,[x,y]] of tips.entries())
       for(const [a,b] of tips.slice(i+1)) assert(Math.hypot(a-x,b-y)>=14,'Overlapping union arrows')
   }

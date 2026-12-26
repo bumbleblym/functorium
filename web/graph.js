@@ -124,21 +124,24 @@ function mirrorRows({top,a,b,tip,end,peers}, rows, compact) {
 // neighbours in the centre, breaking ties by the number already placed.
 function assignSides(rows) {
   const pending = new Set(rows.flat().filter(v=>!v.fixed))
+  const detached=[]
   let balance=0
   for (const seed of pending) {
     const group=new Set([seed])
-    let sum=0
+    const anchors=[]
     for (const v of group) {
       pending.delete(v)
       for (const n of [...v.parents,...v.children]) {
-        if (n.fixed) sum+=n.x
+        if (n.fixed) anchors.push(n.x)
         else group.add(n)
       }
     }
-    const sign=Math.sign(sum) || (balance<0 ? 1 : -1)
+    if (!anchors.length) detached.push([...group])
+    const sign=Math.sign(anchors.reduce((a,b)=>a+b,0)) || (balance<0 ? 1 : -1)
     for (const v of group) v.side=sign
-    balance+=sign*group.size
+    if (anchors.length) balance+=sign*group.size
   }
+  return detached
 }
 
 // Pack satellites against the two outer boundaries of the mirrored family.
@@ -155,6 +158,32 @@ function place(row,gap,edge) {
       v.x*=sign
     }
   }
+}
+
+// Inserting a sibling past another changes only crossings between
+// their incident links. Count inversions above and below the row.
+function untangle(row) {
+  let changed=false
+  for (let i=0; i<row.length; i++) {
+    const v=row[i]
+    if (v.fixed) continue
+    let target=i, best=0
+    for (const sign of [-1,1]) {
+      let score=0
+      for (let j=i+sign; row[j] && row[j].side===v.side; j+=sign) {
+        for (const side of ['parents','children']) {
+          for (const a of v[side]) for (const b of row[j][side])
+            score+=sign*Math.sign(a.x-b.x)
+        }
+        if (score>best) { best=score; target=j }
+      }
+    }
+    if (target!==i) {
+      row.splice(target,0,...row.splice(i,1))
+      changed=true
+    }
+  }
+  return changed
 }
 
 // Longest prerequisite chain gives the least possible rank of every
@@ -189,7 +218,7 @@ export function rankedLayout(slots, edges, compact, focus) {
   for (const v of vertices) rows[v.rank].push(v)
   const centre = frame && mirrorRows(frame,rows,compact)
   const radius = frame && Math.ceil(Math.max(...centre.map(v=>Math.abs(v.x)+v.w/2)))
-  if (frame) assignSides(rows)
+  const detached = frame ? assignSides(rows) : []
   for (const {top,a,b,tip} of forks) {
     for (const v of [top,tip]) (v.axes ??= []).push([a,b])
   }
@@ -232,11 +261,17 @@ export function rankedLayout(slots, edges, compact, focus) {
     for (const v of row) v.target=0
     place(row,gap,radius)
   }
+  // One direction at a time lets whole families move together. Then
+  // refine the order until stable, leaving the last sweeps for packing.
+  let refining=true
+  const upward=rows.toReversed()
   for (let i=0; i<24; i++) {
-    for (const row of i%2 ? rows.toReversed() : rows) {
+    const direction=i>=12 ? 'links' : i%2 ? 'children' : 'parents'
+    let changed=false
+    for (const row of i%2 ? upward : rows) {
       for (const v of row) {
         let centre = 0, weight = 0
-        for (const n of v.links) {
+        for (const n of v[direction]) {
           centre += n.weight*n.x
           weight += n.weight
         }
@@ -255,9 +290,13 @@ export function rankedLayout(slots, edges, compact, focus) {
           sides.splice(sides.filter(v=>v.target<0).length,0,...middle)
           row.splice(0,row.length,...sides)
         }
+      } else if (refining && i<20) {
+        if (i===12) row.sort((a,b)=>a.x-b.x)
+        if (untangle(row)) changed=true
       }
       place(row,gap,radius)
     }
+    if (i>=12 && !changed) refining=false
   }
   // A fork and join that belong to no other diamond can share an
   // axis. Give that midpoint priority over the surrounding whitespace.
@@ -272,9 +311,20 @@ export function rankedLayout(slots, edges, compact, focus) {
       v.pinned=false
     }
   }
-  const left = Math.floor(Math.min(...vertices.map(v=>v.x-v.w/2)))-36
-  const right = Math.ceil(Math.max(...vertices.map(v=>v.x+v.w/2)))+36
   const step = frame ? compact ? 82 : 90 : compact ? 94 : 118
+  // Independent diagrams have no place on either arm. Give them their
+  // own columns after the main component, one rank spacing apart.
+  const minimum = group => Math.min(...group.map(v=>v.x-v.w/2))
+  const maximum = group => Math.max(...group.map(v=>v.x+v.w/2))
+  const separate = new Set(detached.flat())
+  let edge=maximum(vertices.filter(v=>!separate.has(v)))
+  for (const group of detached) {
+    const dx=edge+step-minimum(group)
+    for (const v of group) v.x+=dx
+    edge=maximum(group)
+  }
+  const left = Math.floor(minimum(vertices))-36
+  const right = Math.ceil(edge)+36
   let y=48
   for (const row of rows) {
     for (const v of row) v.y=y+(v.lower ? 56 : 0)
@@ -322,28 +372,120 @@ export function route(graph, { from, to }) {
   return [start,end]
 }
 
-export function pathFor(graph, edge) {
-  const [start, ...points] = route(graph, edge)
-  // Give orient="auto" a real final direction. WebKit points a marker
-  // right if a cubic's last control point coincides with its endpoint.
-  return 'M' + start + ' L' + points.join(' ')
+const distance = (a,b) => Math.hypot(b[0]-a[0],b[1]-a[1])
+const toward = ([x,y],[u,v],t) => [x+(u-x)*t,y+(v-y)*t]
+
+// A quadratic stays inside the triangle of its three controls. Split at
+// the midpoint to bound a bend more tightly near a label corner.
+function clears(boxes,a,b,c,depth=0) {
+  const left=Math.min(a[0],b[0],c[0]), right=Math.max(a[0],b[0],c[0])
+  const top=Math.min(a[1],b[1],c[1]), bottom=Math.max(a[1],b[1],c[1])
+  const near=boxes.filter(o=>left<o.x+o.w && right>o.x-o.w && top<o.y+o.h && bottom>o.y-o.h)
+  if (!near.length) return true
+  if (depth===4) return false
+  const p=toward(a,b,.5), q=toward(b,c,.5), mid=toward(p,q,.5)
+  return clears(near,a,p,mid,depth+1) && clears(near,mid,q,c,depth+1)
 }
 
-// Route a changed arrow around the union of label rectangles. A direct
-// segment wins when clear. Otherwise use visible corners and Euclidean
-// distance to the target. Each page reserves distinct arrowhead positions.
-function preparePaths(graph, edges) {
-  const boxes = Object.entries(graph.coords).map(([id,[x,y]]) => ({
+export function pathFor(graph, edge) {
+  const path = route(graph, edge)
+  let d='M'+path[0]
+  for (let i=1; i<path.length-1; i++) {
+    const a=path[i-1], b=path[i], c=path[i+1]
+    const before=distance(a,b), after=distance(b,c)
+    // Leave a straight run for orient="auto" in WebKit. Cut each corner
+    // independently so a short approach can lead into a broad turn.
+    const lead=Math.min(76,before*.47)
+    const exit=Math.min(76,after*.47,i===path.length-2 ? after-9 : Infinity)
+    let bend=' L'+b
+    for (let t=1; exit>0 && t>=1/32; t/=2) {
+      const p=toward(b,a,t*lead/before), q=toward(b,c,t*exit/after)
+      if (clears(graph.boxes,p,b,q)) {
+        bend=' L'+p+' Q'+b+' '+q
+        break
+      }
+    }
+    d+=bend
+  }
+  return d+' L'+path.at(-1)
+}
+
+function intersects(boxes,[x,y],[u,v]) {
+  const dx=u-x,dy=v-y,mx=(x+u)/2,my=(y+v)/2
+  for(const o of boxes) {
+    if(Math.abs(mx-o.x)>o.w+Math.abs(dx)/2 || Math.abs(my-o.y)>o.h+Math.abs(dy)/2) continue
+    if(Math.abs((x-o.x)*dy-(y-o.y)*dx) <= o.w*Math.abs(dy)+o.h*Math.abs(dx))return true
+  }
+  return false
+}
+
+const topPort = nodeH/2+3
+
+// Order crowded arrivals by approach angle. Pack along the top edge
+// of the destination, preserving a straight vertical join where possible.
+function arrivals(coords,edges) {
+  const ports=new Map()
+  for (const [to,group] of Map.groupBy(edges,e=>e.to)) {
+    const [x,y]=coords[to], half=nodeW(to)/2
+    const above=group.filter(e=>coords[e.from][1]<y)
+    if (above.length<2) continue
+    const row=above.map(e=>{
+      const [u,v]=coords[e.from], slope=(u-x)/(y-v)
+      return {e,slope,pinned:slope===0,w:0,affinity:0}
+    }).sort((a,b)=>a.slope-b.slope)
+    const gap=14
+    pack(row,v=>v.slope*topPort,gap)
+    const limit=half-2
+    if (2*limit<(row.length-1)*gap) continue
+    for (const [i,v] of row.entries()) {
+      const dx=Math.min(limit-(row.length-1-i)*gap,Math.max(i*gap-limit,v.x))
+      ports.set(v.e,[x+dx,y-topPort])
+    }
+  }
+  return ports
+}
+
+// Give a wide fan a set of parallel lanes in the empty band between
+// ranks. The longest paths leave highest and turn down last.
+function fanPaths(graph,edges,ports,paths) {
+  const ramp=125, inset=nodeH/2+7
+  const fans=[]
+  for (const e of edges) {
+    const key=e.from+'/'+e.to, path=paths.get(key)
+    const [x,y]=graph.coords[e.from], [u,v]=graph.coords[e.to]
+    const end=path?.[1] ?? ports.get(e) ?? [u,v-topPort]
+    const dx=end[0]-x, dy=end[1]-y
+    if (dy>=2*inset && Math.abs(dx)>Math.max(4*dy,nodeW(e.from)/2+ramp+inset))
+      fans.push({e,key,path,end,dx})
+  }
+  for (const group of Map.groupBy(fans,f=>f.e.from+'/'+Math.sign(f.dx)).values()) {
+    if (group.length<3) continue
+    const {from}=group[0].e, [x,y]=graph.coords[from]
+    const bottom=Math.min(...group.map(f=>f.end[1]))-14
+    group.sort((a,b)=>Math.abs(b.dx)-Math.abs(a.dx))
+    for (const [i,{e,key,end,dx,path}] of group.entries()) {
+      const sign=Math.sign(dx), t=i/(group.length-1)
+      const start=[x+sign*(nodeW(from)/2+1),y-nodeH/2+2+inset*t]
+      const lane=y+inset+(bottom-y-inset)*t
+      const lead=[start,[start[0]+sign*ramp,lane],[end[0],lane],end]
+      const obstacles=graph.boxes.filter(o=>o.id!==from && o.id!==e.to)
+      if (lead.slice(1).every((q,j)=>!intersects(obstacles,lead[j],q)))
+        paths.set(key,path ? lead.concat(path.slice(2)) : lead)
+    }
+  }
+}
+
+// Route both layers together. A clear line wins. Otherwise search the
+// visible corners for a short route with few turns.
+function preparePaths(graph,edges) {
+  const boxes = graph.boxes = Object.entries(graph.coords).map(([id,[x,y]]) => ({
     id,x,y,w:nodeW(id)/2+6,h:nodeH/2+6,
   }))
   const corners = boxes.flatMap(({x,y,w,h}) =>
     [-1,1].flatMap(i=>[-1,1].map(j=>[x+i*(w+2),y+j*(h+2)])))
-  const tips = []
-  const distance = (a,b) => Math.hypot(b[0]-a[0],b[1]-a[1])
-  const free = end => tips.every(t=>distance(t,end)>=14)
-  const paths = new Map()
+  const ports=arrivals(graph.coords,edges)
+  const paths=new Map(), used=new Set()
   // Keep both long sides of the enclosing diamond out of its interior.
-  // Reserve matching arrowheads before other paths claim their space.
   if (graph.outline) {
     const {arms,tip,radius,axis,centre} = graph.outline
     const b=graph.coords[tip]
@@ -354,63 +496,48 @@ function preparePaths(graph, edges) {
       const x=axis+sign*(radius+10)
       const p=[x,Math.min(...between)-nodeH/2-10], q=[x,Math.max(...between)+nodeH/2+10]
       const start=boundary(a,p,nodeW(id),1), last=boundary(b,q,nodeW(tip),3)
-      if (free(last)) {
-        paths.set(id+'/'+tip, [start,p,q,last])
-        tips.push(last)
-      }
+      paths.set(id+'/'+tip,[start,p,q,last])
     }
   }
-  for (const edge of edges) {
-    if (paths.has(edge.from+'/'+edge.to)) continue
+  function addPath(edge) {
     const {from,to} = edge, a = graph.coords[from], b = graph.coords[to]
+    if (paths.has(from+'/'+to)) return
     const obstacles = boxes.filter(o=>o.id!==from && o.id!==to)
     const inside = ([x,y]) => obstacles.some(o=>Math.abs(x-o.x)<o.w && Math.abs(y-o.y)<o.h)
-    const intersects = ([x,y],[u,v]) => {
-      const dx=u-x,dy=v-y,mx=(x+u)/2,my=(y+v)/2
-      for(const o of obstacles) {
-        if(Math.abs(mx-o.x)>o.w+Math.abs(dx)/2 || Math.abs(my-o.y)>o.h+Math.abs(dy)/2) continue
-        if(Math.abs((x-o.x)*dy-(y-o.y)*dx) <= o.w*Math.abs(dy)+o.h*Math.abs(dx))return true
-      }
-      return false
-    }
+    const goal=ports.get(edge)
     function viaCorners() {
       const points = [a,...corners.filter(p=>!inside(p))]
       const costs = new Map([[a,0]]), prev = new Map(), open = new Set([a])
-      const ports = []
-      for(const sign of [-1,1]) {
-        for(let i=0;i<nodeW(to)/2-5;i+=16)
-          for(const j of i?[i,-i]:[0]) ports.push([b[0]+j,b[1]+sign*20])
-        ports.push([b[0]+sign*(nodeW(to)/2+3),b[1]])
-      }
       while(open.size) {
         let p, best = Infinity
         for(const q of open) {
-          const cost = costs.get(q)+distance(q,b)
+          const cost = costs.get(q)+distance(q,goal??b)
           if(cost<best) { p=q; best=cost }
         }
         open.delete(p)
-        const end = boundary(b,p,nodeW(to),3)
-        const tip = [end,...ports.filter(q => (q[0]===b[0] || Math.abs(q[1]-b[1])===20)
-          ? (q[1]-b[1])*(p[1]-q[1])>0 : (q[0]-b[0])*(p[0]-q[0])>0)
-          .sort((u,v)=>distance(u,end)-distance(v,end))].find(q=>free(q)&&!intersects(p,q))
-        if (tip) {
+        const tip = goal ?? boundary(b,p,nodeW(to),3)
+        if ((!goal || p[1]<goal[1]) && !intersects(obstacles,p,tip)) {
           const path=[tip]
-          for(let q=p;q!==a;q=prev.get(q)) path.unshift(q)
+          for(let q=p;q!==a;q=prev.get(q)) { path.unshift(q); used.add(q) }
           path.unshift(boundary(a,path[0],nodeW(from),1))
           return path
         }
+        // Prefer separate detours to sharing a stretch of shaft.
         for(const q of points) {
-          const cost = costs.get(p)+distance(p,q)+12
-          if(cost >= (costs.get(q) ?? Infinity) || intersects(p,q)) continue
+          const cost = costs.get(p)+distance(p,q)+12+(used.has(q) ? 48 : 0)
+          if(cost >= (costs.get(q) ?? Infinity) || intersects(obstacles,p,q)) continue
           prev.set(q,p); costs.set(q,cost); open.add(q)
         }
       }
       throw Error('Cannot route '+from+' to '+to)
     }
-    const basic = route(graph,edge)
-    const path = !free(basic.at(-1)) || intersects(a,b) ? viaCorners() : basic
-    tips.push(path.at(-1))
-    paths.set(from+'/'+to,path)
+    const basic = goal ? [boundary(a,goal,nodeW(from),1),goal] : route(graph,edge)
+    paths.set(from+'/'+to,intersects(obstacles,a,basic[1]) ? viaCorners() : basic)
   }
+  // Find where longer routes enter the first band. Place the fan before
+  // looking for detours for adjacent ranks, which can now skip that search.
+  for (const e of edges) if (graph.ranks[e.to]!==graph.ranks[e.from]+1) addPath(e)
+  fanPaths(graph,edges,ports,paths)
+  for (const e of edges) addPath(e)
   graph.pathsByPair = paths
 }
