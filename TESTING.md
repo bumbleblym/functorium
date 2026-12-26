@@ -861,3 +861,16 @@ CI exercises the packaged archive in every browser. The publish step and
 identify what users can see. A newer push can cancel platform jobs after a
 successful deployment, or leave an older build live. Check the affected
 view against the served revision before diagnosing a repeated report.
+
+### Local Linux workflow
+
+From a clean checkout run `exec python3 -B test/linux.py --logs /tmp/check-REV`
+in a disposable shell, prefixing Python with the private Nix launcher if needed.
+Choose a fresh log directory outside the checkout. Both workflow branches run
+serially on the local CPU. CI chooses its native branch with `RUNNER_ARCH`.
+Use `exec` or a non-login shell to keep a failing logout hook (such as
+`clear_console` without a terminal under `set -e`) from replacing the result.
+Each level writes `result.json` and task logs. A missing result indicates a
+wrapper interruption. The branch logs include elapsed seconds and child exit
+statuses, including concurrent failures.
+

@@ -26,48 +26,7 @@ jobs:
           install_url: https://releases.nixos.org/nix/nix-2.35.2/install
           install_sha256: 9adda97297d9e8ab360df95c729eabff4f4f93d6db091953c3a68f29e3fb130c
       - name: Verify package and frontend snapshot alongside Haskell and combined shell tests
-        run: |
-          set -euo pipefail
-          # The shells share Cabal's build tree. The package builds in the Nix
-          # store. The reload check uses a private copy of the npm build.
-          (
-            time nix develop --no-update-lock-file .#haskell -c cabal test --test-show-details=direct
-            time nix develop --no-update-lock-file -c bash -euc '
-              npm test
-              if [[ "$RUNNER_ARCH" == X64 ]]; then python3 test/dev.py; fi
-            '
-          ) &
-          shells=$!
-          # Build and link the site once. The full flake check also targets
-          # this derivation and can use the warm store alongside the rebuilds.
-          time nix build --no-update-lock-file -L
-          time nix flake check --no-update-lock-file -L &
-          flake=$!
-          # Both byte comparisons leave result pointing at the checked site.
-          if [[ "$RUNNER_ARCH" == ARM64 ]]; then
-            # Check both library and Haddock in the warm ARM store.
-            (time nix build --no-update-lock-file --rebuild --no-link -L .#functorium) &
-            library=$!
-          fi
-          time nix build --no-update-lock-file --rebuild --no-link -L &
-          site=$!
-          # The launcher compares result with dist. Both builds must finish
-          # first. Share the frontend shell with the isolated snapshot tests.
-          wait "$shells"
-          time nix develop --no-update-lock-file .#frontend -c bash -ec '
-            # The snapshot writes only to its own temporary checkout.
-            python3 test/snapshot.py &
-            snapshot=$!
-            python3 test/serve.py
-            python3 -B test/haddock.py
-            python3 -B test/workers.py
-            python3 -B test/ubuntu_test.py
-            wait "$snapshot"
-          '
-          wait "$site"
-          wait "$flake"
-          if [[ "$RUNNER_ARCH" == ARM64 ]]; then wait "$library"; fi
-          git diff --exit-code -- flake.lock
+        run: exec python3 -B test/linux.py
       - name: Archive the Linux x64 site once for tests and deployment
         if: runner.os == 'Linux' && runner.arch == 'X64'
         uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
