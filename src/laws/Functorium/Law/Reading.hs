@@ -4,21 +4,21 @@
 -- | Independent evidence for the law book. Only the tree is stored. Class,
 -- method and publication addresses are projections of its containment edges.
 module Functorium.Law.Reading
-  ( Owner (..), Force (..), OurStatement (..), Support (..), Pin (..), validateEvidence
+  ( Owner (..), Force (..), NamedHead (..), ScopeRule (..), Decision (..), decisions, binds, editorialClaims, Pin (..), validateEvidence
   , Outcome (..), caseOutcome, LawCase (..), LawRecord (..), PackageRecord (..)
   , ModuleDocs, ModuleF (..), ClassDocs, ClassF (..), OtherClass (..), ModuleName
   , Document, DocumentF (..), DocumentKind (..), DocumentLocation (..), Citation (..)
   , Passage (..), Assertion (..), passagesOf, flatten, lawLocations, Target (..), Scope (..), Spelling (..)
   , Location (..), Origin (..), LawRef (..), Disposition (..), Gap (..), Omission (..)
   , Documented (..), Correction (..), LawReading (..), Provenance (..), LawKind (..)
-  , parseSetId, validateReadings, lawSections, lawReadings, location
+  , parseSetId, validatePortable, validateReadings, lawSections, lawReadings, location
   ) where
 
 import Control.Monad (unless, forM_, foldM, guard)
 import Data.Aeson
 import Data.Aeson.Types (Parser)
 import qualified Data.Aeson.KeyMap as KeyMap
-import Data.Char (toLower, isSpace, isDigit, isHexDigit)
+import Data.Char (isUpper, isAlphaNum, toLower, isSpace, isDigit, isHexDigit)
 import Data.Foldable (toList)
 import Data.Graph (SCC (..), stronglyConnComp)
 import Data.List (nub, sort)
@@ -32,7 +32,7 @@ import Functorium.Declarations (ClassDecl (..), declarations, methodLabel, packa
 import Functorium.Law.Syntax (LawSetId)
 import Functorium.Identifiers (ClassId, PresentationId, Package)
 
-data LawRecord = LawRecord { recordPackages :: [PackageRecord], documents :: [Document], ourStatements :: [OurStatement] }
+data LawRecord = LawRecord { recordPackages :: [PackageRecord], documents :: [Document], ourStatements :: [Passage] }
   deriving (Eq,Show,Generic)
 data PackageRecord = PackageRecord { pkgName :: Package, pkgVersion :: Text, pkgModules :: [ModuleDocs] }
   deriving (Eq,Show,Generic)
@@ -76,6 +76,7 @@ data Location = ClassDoc ClassId | MethodDoc ClassId Text | ModuleHeader ModuleN
               | FunctionDoc ModuleName Text | Publication Citation DocumentLocation
   deriving (Eq,Ord,Show,Generic)
 data Target = ClassTarget ClassId | ModuleTarget ModuleName | DocumentTarget Text
+            | Within Target DocumentLocation | PackageFile Package Text | Pinned Pin
   deriving (Eq,Ord,Show,Generic)
 data Origin = Haddock Package Text Location | DocumentAt Citation DocumentLocation deriving (Eq,Show)
 data LawReading = LawReading { readingSource :: Origin, readingEntries :: [Documented] } deriving (Eq,Show)
@@ -87,11 +88,17 @@ data LawRef = LawRef { lawOwner :: Owner, lawName :: Text } deriving (Eq,Ord,Sho
 
 -- This is a reading of the wording of a particular claim, independent
 -- of any subsequent observation. Denial asserts a counterexample.
-data Force = Required | Ideal | Only (NonEmpty Text) | Denial deriving (Eq,Ord,Show,Generic)
-data OurStatement = OurStatement LawRef Provenance LawKind deriving (Eq,Ord,Show,Generic)
+-- A named unary head records its bound variables, independent of GHC’s
+-- spelling. A denial points at three exact ranges of its own quotation.
+data NamedHead = NamedHead Text [Text] deriving (Eq,Ord,Show,Generic)
+type Range = (Int,Int)
+data Force = Required | Ideal | Only (NonEmpty NamedHead)
+           | Denial Text Range Range Range deriving (Eq,Ord,Show,Generic)
 data Omission = Deprecated | InstanceSpecific deriving (Eq,Ord,Show,Generic)
 data Gap = Leastness | Operational | Totality | Complexity deriving (Eq,Ord,Show,Generic)
 data Disposition = Written LawRef Force | Refers Target Text | Omitted Omission Text | Outside Gap Text
+                 | Original LawRef Provenance LawKind | Explains ClassId
+                 | Supports Text LawRef Outcome | Summary ClassId
   deriving (Eq,Ord,Show,Generic)
 
 -- Restatements add scope around the literal equation. Changes of typography
@@ -103,7 +110,7 @@ data Correction
   deriving (Eq,Ord,Show,Generic)
 data Scope = UnderHypothesis Text | WithDefinitions (NonEmpty (Text,Text)) | DefaultOf Text
   deriving (Eq,Ord,Show,Generic)
-data Spelling = QualifyFunction (NonEmpty (Text,Text)) | Group (NonEmpty Text) | Ungroup (NonEmpty Text)
+data Spelling = Group (NonEmpty Text) | Ungroup (NonEmpty Text)
               | IgnoredArgument | PrefixSeq Text (Maybe Text) | SectionOf Text Text
               | InfixApplications Text Text (NonEmpty (Text,Text)) [(Text,Text)] [(Text,Text)]
               | QualifyFold Text Text | NegatedEquality | BooleanPremise [(Text,Text)] | DropQualifier Text
@@ -137,12 +144,13 @@ passagesOf es =
 data Provenance = Derived | Corrected | Proposed deriving (Eq,Ord,Show,Generic)
 data LawKind = Structural | Coherence deriving (Eq,Ord,Show,Generic)
 -- One measured comparison, independent of the wording of a requirement.
-data Outcome = Agrees | Differs deriving (Eq,Show,Generic)
+data Outcome = Agrees | Differs deriving (Eq,Ord,Show,Generic)
 
-data Support = ByQuotation | ByReason Text deriving (Eq,Show,Generic)
+instance ToJSON Outcome
+instance FromJSON Outcome
 data LawCase = LawCase
-  { caseLaw :: LawRef, caseInstance :: Text, caseInput :: Text
-  , caseSupport :: Support, caseLeft :: Text, caseRight :: Text
+  { caseLaw :: LawRef, caseInstance :: [Text], caseInput :: Text
+  , caseSupport :: Text, caseLeft :: Text, caseRight :: Text
   } deriving (Eq,Show,Generic)
 caseOutcome :: LawCase -> Outcome
 caseOutcome t = if caseLeft t == caseRight t then Agrees else Differs
@@ -193,6 +201,7 @@ lawReadings record = concatMap packageRows (recordPackages record) ++ concatMap 
 -- spurious parents and moves between modules must all remain observable.
 inventory :: LawRecord -> Either Text ()
 inventory record = do
+  portableInventory record
   let packages = recordPackages record
       ms = [(pkgName p,m) | p <- packages, m <- pkgModules p]
       owners = [(classPackage d,classModule d) | d <- declarations]
@@ -201,17 +210,24 @@ inventory record = do
           Text.pack (show (Set.difference (Set.fromList expected) (Set.fromList actual))) <> ")")
   check "package versions" [(pkgName p,pkgVersion p) | p <- packages] packageVersions
   check "modules" [(pkg,modName m) | (pkg,m) <- ms] (nub owners)
-  forM_ ms $ \(_,m) -> unless (all (nonblank . fst) (modSections m)) (Left "Empty module section")
-  check "unambiguous public module names" (map (modName . snd) ms) (nub (map snd owners))
-  forM_ ms $ \(_,m) -> do
-    let unique ns = all nonblank ns && nub ns == ns
-        extra = modAdditional m
-    unless (unique (map fst (modFunctions m)) && unique [k | OtherClass k _ _ <- extra] &&
-            and [unique (map fst xs) | OtherClass _ _ xs <- extra]) (Left "Invalid public export inventory")
   check "declarations"
     [(pkg,modName m,clsName c,sort (map fst (clsMethods c))) | (pkg,m) <- ms, c <- modClasses m]
     [(classPackage d,classModule d,classId d,sort (map methodLabel (methods d))) | d <- declarations]
-  let lists = [ps | (_,m) <- ms, (_,ps) <- exportsOf m] ++ [modHeader m | (_,m) <- ms] ++ [ps | (_,m) <- ms, (_,ps) <- modSections m] ++
+  check "unambiguous public module names" (map (modName . snd) ms) (nub (map snd owners))
+
+portableInventory :: LawRecord -> Either Text ()
+portableInventory record = do
+  let ms = [(pkgName p,m) | p <- recordPackages record, m <- pkgModules p]
+      unique ns = all nonblank ns && nub ns == ns
+  unless (unique (map (modName . snd) ms) && all (all digits . Text.splitOn "." . pkgVersion) (recordPackages record))
+    (Left "Missing release or duplicate module")
+  forM_ ms $ \(_,m) -> unless (unique (map fst (modSections m)) && all (unique . map fst . clsMethods) (modClasses m))
+    (Left "Duplicate or empty section or method")
+  forM_ ms $ \(_,m) -> do
+    let extra = modAdditional m
+    unless (unique (map fst (modFunctions m)) && unique [k | OtherClass k _ _ <- extra] &&
+            and [unique (map fst xs) | OtherClass _ _ xs <- extra]) (Left "Invalid public export inventory")
+  let lists = [ourStatements record] ++ [ps | (_,m) <- ms, (_,ps) <- exportsOf m] ++ [modHeader m | (_,m) <- ms] ++ [ps | (_,m) <- ms, (_,ps) <- modSections m] ++
               [ps | (_,m) <- ms, c <- modClasses m, ps <- clsDoc c : map snd (clsMethods c)] ++
               [toList ps | d <- documents record, (_,ps) <- entries d]
   forM_ lists $ \ps -> unless (passagesOf (flatten ps) == ps) (Left "Split passage")
@@ -239,12 +255,17 @@ validPin (ArXiv n) = case Text.splitOn "v" n of
   _ -> False
 validPin (GitRevision repo commit path) =
   Text.isPrefixOf "https://" repo && Text.length commit `elem` [40,64] && Text.all isHexDigit commit &&
-  all (\k -> nonblank k && k `notElem` [".",".."]) (Text.splitOn "/" path)
+  validPath path
 validPin (Archived date link) = case Text.splitOn "-" date of
   [y,m,d] -> map Text.length [y,m,d] == [4,2,2] && all digits [y,m,d] &&
              m >= "01" && m <= "12" && d >= "01" && d <= "31" && "https://" `Text.isPrefixOf` link
   _ -> False
 validPin (Release pkg version) = nonblank pkg && all digits (Text.splitOn "." version)
+
+validPath :: Text -> Bool
+validPath path = all (\k -> nonblank k && k `notElem` [".",".."] &&
+                    Text.all (\c -> not (isSpace c) && c `notElem` ("?#\\%" :: String)) k)
+                  (Text.splitOn "/" path)
 
 digits :: Text -> Bool
 digits s = not (Text.null s) && Text.all isDigit s
@@ -268,7 +289,6 @@ scope _ _ = Nothing
 -- each rule to the source, preserving all untouched operands and operators.
 applySpelling :: Spelling -> Text -> Maybe Text
 applySpelling spell q = case spell of
-  QualifyFunction edits -> foldM qualifyFunction q edits
   Group parts -> foldM (wrap True) q parts
   Ungroup parts -> foldM (wrap False) q parts
   IgnoredArgument -> replace " _ = " " = \\_ -> " q
@@ -319,13 +339,9 @@ applySpelling spell q = case spell of
       [] -> pure converted
       d:ds -> scope (WithDefinitions (d :| ds)) converted
   where
-    qualifyFunction text (before,after) = do
-      guard (nonblank before && before /= after && Text.replace "Function." "" after == before &&
-             before `Text.isInfixOf` text)
-      pure (Text.replace before after text)
     qualify prefix conversion = do
       (lhs,rhs) <- split " = " q
-      guard (nonblank conversion && prefix `elem` ["List.","NonEmpty."] && rhs == lhs <> " . " <> conversion)
+      guard (nonblank conversion && prefix == "NonEmpty." && rhs == lhs <> " . " <> conversion)
       pure (lhs <> " = " <> prefix <> rhs)
     split needle text = case Text.splitOn needle text of
       [l,r] -> Just (l,r)
@@ -338,8 +354,20 @@ applySpelling spell q = case spell of
       let wrapped = "(" <> part <> ")"
       if add then replace part wrapped text else replace wrapped part text
 
+-- Retain every qualifier in the source text. When comparing code, a
+-- module path can abbreviate to its exported identifier. A concrete
+-- instance qualifier is semantic and must survive on both sides.
+sourceCode :: Text -> Text
+sourceCode = Text.pack . go . Text.unpack
+  where
+    go [] = []
+    go xs@(x:rest)
+      | isUpper x, (prefix,'.':more@(c:_)) <- span (\z -> isAlphaNum z || z == '_') xs,
+        not (isSpace c), prefix `notElem` ["List","NonEmpty"] = go more
+      | otherwise = x : go rest
+
 matches :: Documented -> Text -> Bool
-matches e t = case (docEquation e, docCorrection e) of
+matches e t = case (fmap sourceCode (docEquation e), docCorrection e) of
   (Just q, Nothing) -> same q
   (Just q, Just (Restated why how)) ->
     nonblank why && normal q `Text.isInfixOf` normal t && maybe False same (scope how q)
@@ -362,19 +390,41 @@ targets record = Map.fromListWith (++) $
   [(DocumentTarget (documentId d),refs (concatMap (toList . snd) (entries d))) | d <- documents record]
   where
     ms = concatMap pkgModules (recordPackages record)
-    refs ps = [k | e <- flatten ps, Refers k _ <- [docDisposition e]]
+    refs ps = [rootTarget k | e <- flatten ps, Refers k _ <- [docDisposition e]]
+
+rootTarget :: Target -> Target
+rootTarget (Within k _) = rootTarget k
+rootTarget k = k
+
+editorialClaims :: LawRecord -> [Disposition]
+editorialClaims record = map docDisposition (flatten (ourStatements record))
 
 validateReadings :: LawRecord -> [(LawRef, Text)] -> Either Text ()
-validateReadings record book = do
-  inventory record
+validateReadings record book = inventory record >> validateContent record book
+
+validatePortable :: LawRecord -> [(LawRef, Text)] -> Either Text ()
+validatePortable record book = portableInventory record >> validateContent record book
+
+validateContent :: LawRecord -> [(LawRef, Text)] -> Either Text ()
+validateContent record book = do
   let readings = lawReadings record
       rows = [(location s,es) | LawReading s es <- readings]
       refs = targets record
       nodes = [(k,k,ks) | (k,ks) <- Map.toList refs]
       printed = Map.fromList book
-      ours = [r | OurStatement r _ _ <- ourStatements record]
+      ours = [r | Original r _ _ <- editorialClaims record]
       claims = [r | (_,es) <- rows, e <- es, Written r _ <- [docDisposition e]]
       diff a b = Text.pack . show . Set.toList $ Set.difference a b
+  forM_ (flatten (ourStatements record)) $ \e -> do
+    let valid = case docDisposition e of
+          Original{} -> True
+          Explains{} -> True
+          Summary{} -> True
+          Supports k r _ -> nonblank k && Map.member r printed
+          _ -> False
+    unless (valid && nonblank (docPassage e) && docEquation e == Nothing && docCorrection e == Nothing)
+      (Left "Invalid editorial statement")
+  _ <- decisions record []
   unless (length rows == Set.size (Set.fromList (map fst rows))) (Left "Duplicate law source")
   unless (length book == Map.size printed) (Left "Duplicate law reference")
   unless (nub ours == ours && null [r | r <- ours, r `elem` claims])
@@ -400,42 +450,107 @@ validateReadings record book = do
         Outside _ why -> reason why
         Refers k why -> do
           reason why
-          unless (Map.member k refs) (problem "Unknown reference")
+          let valid (Within Within{} _) = False
+              valid (Within dest loc) = valid dest && case loc of
+                Page n -> n > 0
+                Section t -> nonblank t
+                Equation t -> nonblank t
+              valid (Pinned key) = validPin key
+              valid (PackageFile pkg path) = any ((==pkg) . pkgName) (recordPackages record) && validPath path
+              valid dest = Map.member dest refs
+          unless (valid k) (problem "Unknown or imprecise reference")
         Written r force -> do
           let negative = case docCorrection e of Just (Notation _ NegatedEquality) -> True; _ -> False
-          unless (negative == (force == Denial)) (problem "Counterexample and quotation disagree")
+          let denied = case force of Denial{} -> True; _ -> False
+          unless (negative == denied) (problem "Counterexample and quotation disagree")
           case force of
-            Only names -> unless (all nonblank names && all (`Text.isInfixOf` quote) names &&
-                                  nub (toList names) == toList names) (problem "Missing instance name")
+            Only names -> do
+              let named (NamedHead n vs) = nonblank n && all nonblank vs && nub vs == vs &&
+                                           Text.unwords (n:vs) `Text.isInfixOf` quote
+                  ks = map namedKey (toList names)
+              unless (all named names && nub ks == ks) (problem "Missing or duplicate instance name")
             _ -> pure ()
           unless (maybe False (matches e) (Map.lookup r printed))
             (problem ("Printed equation differs for " <> Text.pack (show r)))
+        _ -> problem "Editorial claim outside Functorium"
   forM_ [ls | CyclicSCC ls <- stronglyConnComp nodes] $ \ls ->
     Left ("Cyclic law sources " <> Text.pack (show ls))
 
--- Relate observations to the assertions independently of how GHC ran them.
--- The caller supplies instance heads from its declaration inventory.
-validateEvidence :: (LawRef -> Text -> Bool) -> LawRecord -> [LawCase] -> Either Text ()
+-- The canonical argument key uses the same binder positions as GHC
+-- instance heads. The display name of a variable is never an identity.
+namedKey :: NamedHead -> [Text]
+namedKey (NamedHead n vs) = [Text.unwords (n : take (length vs) (map Text.singleton ['a'..'z']))]
+
+data ScopeRule = AllInstances | Desirable | Restricted | Refuted | Conjecture
+  deriving (Eq,Show,Generic)
+instance ToJSON ScopeRule
+instance FromJSON ScopeRule
+
+data Decision = Decision
+  { obligation :: ScopeRule, namedInstances :: [NamedHead], violations :: [[Text]] }
+  deriving (Eq,Show,Generic)
+instance ToJSON Decision
+instance FromJSON Decision
+
+binds :: Decision -> [Text] -> Bool
+binds d headId = obligation d == AllInstances || headId `elem` map namedKey (namedInstances d)
+
+statements :: LawRecord -> [(LawRef,Force,Text)]
+statements record = [(r,f,docPassage e) | LawReading _ es <- lawReadings record, e <- es,
+                                          Written r f <- [docDisposition e]]
+
+-- Wording determines scope before an experiment is considered. An
+-- ideal can additionally be asserted for particular named instances.
+decisions :: LawRecord -> [LawCase] -> Either Text (Map.Map LawRef Decision)
+decisions record results = Map.traverseWithKey decide inputs
+  where
+    inputs = Map.fromListWith (flip (++)) $
+      [(r,[Right f]) | (r,f,_) <- statements record] ++
+      [(r,[Left source]) | Original r source _ <- editorialClaims record]
+    decide r rows = do
+      let fs = nub [f | Right f <- rows]
+          names = nub [n | Only ns <- fs, n <- toList ns]
+          denied = any (\f -> case f of Denial{} -> True; _ -> False) fs
+          conflict = Left ("Contradictory law statements for " <> Text.pack (show r))
+      rule <- case [p | Left p <- rows] of
+        [p] | null fs -> pure (if p == Proposed then Conjecture else AllInstances)
+        [] | denied -> if all isDenial fs then pure Refuted else conflict
+           | Required `elem` fs -> if fs == [Required] then pure AllInstances else conflict
+           | Ideal `elem` fs -> pure Desirable
+           | not (null names) -> pure Restricted
+        _ -> conflict
+      let d = Decision rule names []
+          bad = nub [caseInstance t | t <- results, caseLaw t == r, caseOutcome t == Differs, binds d (caseInstance t)]
+      pure d { violations = bad }
+    isDenial Denial{} = True
+    isDenial _ = False
+
+-- A statement link is mandatory. A documented observation addresses
+-- exact, ordered source spans. No search for substrings or nearby claims.
+validateEvidence :: (LawRef -> [Text] -> Bool) -> LawRecord -> [LawCase] -> Either Text ()
 validateEvidence known record results = do
-  let writes = [(r,f,docPassage e) | LawReading _ es <- lawReadings record, e <- es,
-                                    Written r f <- [docDisposition e]]
-      stated = Set.fromList ([r | (r,_,_) <- writes] ++ [r | OurStatement r _ _ <- ourStatements record])
-      denials = [(r,normal q) | (r,Denial,q) <- writes]
-      matchesWitness t (r,q) = caseLaw t == r && caseOutcome t == Differs && caseSupport t == ByQuotation &&
-        case dropThrough (normal (caseInput t)) q >>= dropThrough (normal (caseLeft t)) of
-          Just rest -> normal (caseRight t) `Text.isInfixOf` rest
-          Nothing -> False
-      dropThrough needle q = let (_,after) = Text.breakOn needle q
-                             in if Text.null after then Nothing else Just (Text.drop (Text.length needle) after)
+  rules <- decisions record results
+  let docs = [(k,(r,Differs,Just (q,x,y,z))) | (r,Denial k x y z,q) <- statements record]
+      ours = [(k,(r,o,Nothing)) | Supports k r o <- editorialClaims record]
+      evidence = Map.fromList (docs ++ ours)
       keys = [(caseLaw t,caseInstance t,caseInput t) | t <- results]
+      linked = Set.fromList (map caseSupport results)
+  unless (length (docs ++ ours) == Map.size evidence && all nonblank (Map.keys evidence))
+    (Left "Missing or duplicate statement identifier")
   unless (nub keys == keys) (Left "Duplicate observation")
   forM_ results $ \t -> do
-    unless (caseLaw t `Set.member` stated && known (caseLaw t) (caseInstance t) &&
+    unless (Map.member (caseLaw t) rules && known (caseLaw t) (caseInstance t) &&
             all nonblank [caseInput t,caseLeft t,caseRight t]) (Left "Unknown observation")
-    case caseSupport t of
-      ByReason why -> unless (nonblank why) (Left "Unbacked observation")
-      ByQuotation -> unless (any (matchesWitness t) denials) (Left "Observation has no matching quotation")
-  forM_ denials $ \d -> unless (any (`matchesWitness` d) results) (Left "Unevaluated documented counterexample")
+    case Map.lookup (caseSupport t) evidence of
+      Just (r,o,witness) | r == caseLaw t && o == caseOutcome t ->
+        forM_ witness $ \(q,x,y,z) -> do
+          let range (i,n) = Text.take n (Text.drop i q)
+              end (i,n) = i + n
+          unless (fst x >= 0 && end x <= fst y && end y <= fst z && end z <= Text.length q &&
+                  map (normal . range) [x,y,z] == map normal [caseInput t,caseLeft t,caseRight t])
+            (Left "Observation differs from its cited witness")
+      _ -> Left ("No matching statement for " <> caseSupport t)
+  unless (Map.keysSet evidence == linked) (Left "Unevaluated witness or unused evidence")
 
 lower :: String -> String
 lower (h:t) = toLower h : t
@@ -483,10 +598,8 @@ instance ToJSON Pin where toJSON = genericToJSON opts
 instance FromJSON Pin where parseJSON = genericParseJSON opts
 instance ToJSON Force where toJSON = genericToJSON opts
 instance FromJSON Force where parseJSON = genericParseJSON opts
-instance ToJSON Support where toJSON = genericToJSON opts
-instance FromJSON Support where parseJSON = genericParseJSON opts
-instance ToJSON OurStatement where toJSON = genericToJSON opts
-instance FromJSON OurStatement where parseJSON = genericParseJSON opts
+instance ToJSON NamedHead
+instance FromJSON NamedHead
 instance ToJSON Owner where
   toJSON who = case who of
     ClassOwner c -> object ["class" .= c]

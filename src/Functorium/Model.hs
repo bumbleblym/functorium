@@ -4,9 +4,9 @@
 {-# LANGUAGE DeriveGeneric #-}
 {-# LANGUAGE OverloadedStrings #-}
 
--- | Domain vocabulary and version 2 of the JSON interchange format.
+-- | Domain vocabulary and version 3 of the JSON interchange format.
 module Functorium.Model
-  ( Catalogue (..), schemaVersion
+  ( Catalogue (..), schemaVersion, checkBuild, lawAssessment
   , ClassId (..), PresentationId (..), ConceptId (..), conceptName
   , publication, relatedClass, Atlas (..), Superclass (..)
   , Package (..), Concept (..), Source (..), Documentation, DocumentationFor (..)
@@ -26,10 +26,10 @@ import Data.Maybe (listToMaybe)
 import Data.Text (Text)
 import qualified Data.Text as Text
 import Functorium.Evidence (providers)
-import Functorium.Declarations (classPackage, classModule, declaration, packageVersions)
+import Functorium.Declarations (packageVersions)
 import Functorium.Identifiers
 import Functorium.Law
-import Functorium.LawExchange (encodeBook, readBook)
+import Functorium.LawExchange (Language, localLanguage, encodeBook, readBook)
 import qualified Functorium.Laws as Book
 import Functorium.Operations (Operation, operationTerm)
 import GHC.Generics (Generic)
@@ -62,7 +62,9 @@ data DocumentationFor law = Documentation
   } deriving (Eq, Show, Generic)
 
 -- | A concrete type and an explanation of its behavior.
-data Instance = Instance { instanceType :: Text, instanceDescription :: Text } deriving (Eq, Show)
+data Instance = Instance { instanceType :: Text, instanceDescription :: Text }
+              | DeclaredInstance { instanceKey :: [Text], instanceType :: Text, instanceDescription :: Text }
+  deriving (Eq, Show)
 -- | A GHCi example with the imports it needs.
 data Example = Example { code :: Text, imports :: Text } deriving (Eq, Show, Generic)
 
@@ -108,13 +110,15 @@ atlasOptions = defaultOptions { fieldLabelModifier = lowerFirst . drop (length (
 instance ToJSON Atlas where toJSON = genericToJSON atlasOptions
 instance FromJSON Atlas where parseJSON = genericParseJSON atlasOptions
 
--- | A complete version 2 catalogue. The maps are indexed by stable IDs.
+-- | A complete version 3 catalogue. The maps are indexed by stable IDs.
 data Catalogue = Catalogue
   { packages :: Map Package Text
+  , language :: Language
   , lawSources :: Map ConceptId LawSource
   , lawSets :: [LawSet]
   , lawRecord :: LawRecord
   , lawCases :: [LawCase]
+  , trialCoverage :: Map LawRef [([Text],Int)]
   , concepts :: Map ConceptId Concept
   , relationships :: [Relationship]
   , comparisons :: [Comparison]
@@ -123,7 +127,7 @@ data Catalogue = Catalogue
 
 -- | The schema accepted and emitted by the Aeson instances.
 schemaVersion :: Int
-schemaVersion = 2
+schemaVersion = 3
 
 instance ToJSON Example
 instance FromJSON Example
@@ -133,9 +137,12 @@ instance ToJSON Comparison
 instance FromJSON Comparison
 
 instance ToJSON Instance where
+  toJSON (DeclaredInstance k typ desc) = object ["key" .= k,"type" .= typ,"description" .= desc]
   toJSON (Instance typ desc) = object ["type" .= typ, "description" .= desc]
 instance FromJSON Instance where
-  parseJSON = withObject "instance" $ \o -> Instance <$> o .: "type" <*> o .: "description"
+  parseJSON = withObject "instance" $ \o -> do
+    key <- o .:? "key"
+    maybe Instance DeclaredInstance key <$> o .: "type" <*> o .: "description"
 
 tagged :: Options
 tagged = defaultOptions
@@ -153,10 +160,13 @@ instance FromJSON Relationship where parseJSON = genericParseJSON tagged
 -- Projection for the hierarchy. The work, location and class are already
 -- determined by the law statements and the equivalence relation.
 publication :: LawRecord -> PresentationId -> Source
-publication record f = case nub
+publication record f = creditFor record (Book.formOwner f) f
+
+creditFor :: LawRecord -> ClassId -> PresentationId -> Source
+creditFor record owner f = case nub
   [PaperSource c at | (LawRef (PresentationOwner g) _,ls) <- Map.toList (lawLocations record), g == f,
                       Publication c at <- Set.toList ls] of
-    [] -> BasedOn (Book.formOwner f)
+    [] -> BasedOn owner
     [src] -> src
     _ -> error ("Ambiguous presentation source for " ++ show f)
 
@@ -170,10 +180,38 @@ teaching c = object
   , "instances" .= instances d, "example" .= example d, "detail" .= detail d ]
   where d = documentation c
 
+-- Check against the running compiler only when producing this release.
+-- A reader may have different package versions, declarations and laws.
+checkBuild :: Catalogue -> Either Text ()
+checkBuild c = do
+  unless (packages c == Map.fromList packageVersions) (Left "Unexpected package versions")
+  unless (language c == localLanguage Book.book) (Left "Unexpected vocabulary")
+  unless (trialCoverage c == Map.fromListWith (flip (++)) [(r,[(h,n)]) | (r,h,n) <- Book.probeCoverage])
+    (Left "Changed generated coverage")
+  unless (lawCases c == Book.lawCases && lawRecord c == Book.bookRecord) (Left "Changed evidence")
+  unless (lawSources c == Map.fromList [(Class k,Book.classSource k) | k <- [minBound..maxBound]])
+    (Left "Changed article")
+  let declared (ClassOwner k) = laws . documentation <$> Map.lookup (Class k) (concepts c)
+      declared (PresentationOwner k) = laws . documentation <$> Map.lookup (Form k) (concepts c)
+      declared (SetOwner k) = lookup k [(lawSetId s,toList (conditions s)) | s <- lawSets c]
+  unless (all (\(owner,_,ls) -> declared owner == Just ls) Book.book) (Left "Changed typed laws")
+  validateReadings (lawRecord c) [(LawRef owner (name l),equationIn k l) | (owner,k,ls) <- Book.book, l <- ls]
+
+lawAssessment :: Catalogue -> Either Text (Map LawRef Decision)
+lawAssessment c = decisions (lawRecord c) (lawCases c)
+
+-- A compact UI projection outside the normalised law index. No
+-- consumer needs to reconstruct an instance head from display text.
+projection :: LawRecord -> [LawCase] -> Value
+projection record cases = case decisions record cases of
+  Left _ -> Null
+  Right ds -> toJSON [(r,obligation d,violations d) | (r,d) <- Map.toAscList ds]
+
 instance ToJSON Catalogue where
   toJSON c = object
     [ "schemaVersion" .= schemaVersion, "packages" .= packages c
-    , "lawBook" .= encodeBook (lawSources c) (lawRecord c) (lawCases c) groups
+    , "lawAssessment" .= projection (lawRecord c) (lawCases c)
+    , "lawBook" .= encodeBook (language c) (lawSources c) (lawRecord c) (lawCases c) (trialCoverage c) groups
     , "concepts" .= fmap teaching (concepts c), "relationships" .= relationships c
     , "comparisons" .= comparisons c, "atlas" .= atlas c ]
     where
@@ -186,37 +224,45 @@ instance ToJSON Catalogue where
 instance FromJSON Catalogue where
   parseJSON = withObject "catalogue" $ \o -> do
     version <- o .: "schemaVersion"
-    unless (version == schemaVersion && length o == 7) (fail "Unsupported catalogue schema")
+    unless (version == schemaVersion && length o == 8) (fail "Unsupported catalogue schema")
     versions <- o .: "packages"
-    unless (versions == Map.fromList packageVersions) (fail "Package versions differ from the current reading")
-    (sources,record,cases,groups,sets) <- o .: "lawBook" >>= readBook versions
+    (lang,sources,record,cases,checked,groups,sets) <- o .: "lawBook" >>= readBook versions
     edges <- o .: "relationships"
-    let project key = withObject "teaching material" $ \item -> do
+    let declared = Map.fromList [(clsName c,(pkgName p,modName m)) | p <- recordPackages record,
+                                  m <- pkgModules p, c <- modClasses m]
+        get who = maybe (fail "Missing law owner") pure (Map.lookup who groups)
+        project key = withObject "teaching material" $ \item -> do
           let fill ls = Documentation <$> item .: "operations" <*> item .: "description"
                          <*> item .: "definition" <*> item .: "alternative" <*> pure ls
                          <*> item .: "instances" <*> item .: "example" <*> item .: "detail"
           tag <- item .: "kind"
           unless (length item == 8) (fail "Unexpected concept metadata")
           case (key,tag :: Text) of
-            (Class k,"class") -> let d = declaration k in
-              Typeclass (classPackage d) (classModule d) <$> fill (groups Map.! ClassOwner k)
-            (Form f,"presentation") -> do
-              unless ([k | Equivalence k g _ <- edges, g == f] == [Book.formOwner f])
-                (fail "Ambiguous presentation owner")
-              Presentation (publication record f) <$> fill (groups Map.! PresentationOwner f)
+            (Class k,"class") -> case Map.lookup k declared of
+              Just (pkg,m) -> Typeclass pkg m <$> (get (ClassOwner k) >>= fill)
+              Nothing -> fail "Missing declaration"
+            (Form f,"presentation") -> case [k | Equivalence k g _ <- edges, g == f] of
+              [k] -> Presentation (creditFor record k f) <$> (get (PresentationOwner f) >>= fill)
+              _ -> fail "Ambiguous presentation owner"
             _ -> fail "Concept ID and kind disagree"
     items <- o .: "concepts" >>= Map.traverseWithKey project
-    unless (Map.keys items == map Class [minBound..maxBound] ++ map Form [minBound..maxBound])
+    let ids = [Class k | ClassOwner k <- Map.keys groups] ++ [Form f | PresentationOwner f <- Map.keys groups]
+    unless (Map.keys items == ids && Map.keys versions == Map.keys (Map.fromList [(pkgName p,()) | p <- recordPackages record]))
       (fail "Incomplete hierarchy")
-    let valid c src = src == Book.classSource c &&
-          all (not . Text.null . Text.strip) (notes src) &&
-          methodCoverage c (concatMap identifiers (groups Map.! ClassOwner c)) (lawless src) == Right ()
-        known (LawRef (ClassOwner k) _) h =
-          length [() | i <- instances (documentation (items Map.! Class k)),
-                       last (Text.splitOn " => " (instanceType i)) == h] == 1
+    let rows k = maybe [] (instances . documentation) (Map.lookup (Class k) items)
+        known (LawRef (ClassOwner k) _) h = length [() | DeclaredInstance key _ _ <- rows k, key == h] == 1
         known _ _ = False
-    unless (Map.keys sources == map Class [minBound..maxBound] &&
-            and [valid c src | (Class c,src) <- Map.toList sources]) (fail "Invalid law source")
+    let wellFormed k = let ks = [key | DeclaredInstance key _ _ <- rows k]
+                       in length ks == length (rows k) && length ks == Set.size (Set.fromList ks) &&
+                          all (not . null) ks
+    unless (all wellFormed (Map.keys declared)) (fail "Missing or ambiguous instance head")
+    unless (Map.keys sources == map Class (Map.keys declared)) (fail "Invalid law source")
     either (fail . Text.unpack) pure (validateArticles record [(c,s) | (Class c,s) <- Map.toList sources])
     either (fail . Text.unpack) pure (validateEvidence known record cases)
-    Catalogue versions sources sets record cases items edges <$> o .: "comparisons" <*> o .: "atlas"
+    let probed (r,heads) = not (null heads) && length heads == Set.size (Set.fromList (map fst heads)) &&
+                           all (\(h,n) -> n > 0 && known r h) heads &&
+                           maybe False (any ((==lawName r) . name)) (Map.lookup (lawOwner r) groups)
+    unless (all probed (Map.toList checked)) (fail "Invalid observation coverage")
+    status <- o .: "lawAssessment"
+    unless (status == projection record cases) (fail "Inconsistent law projection")
+    Catalogue versions lang sources sets record cases checked items edges <$> o .: "comparisons" <*> o .: "atlas"

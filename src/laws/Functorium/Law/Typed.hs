@@ -4,7 +4,7 @@
 {-# LANGUAGE NoMonomorphismRestriction, RankNTypes, TemplateHaskell #-}
 
 -- | Typed class, presentation and transformation laws.
-module Functorium.Law.Typed (classSource, classLaws, formLaws, transformationSets, book, bookClaims) where
+module Functorium.Law.Typed (articleSource, classLaws, formLaws, transformationSets, book, bookClaims) where
 
 import Data.Foldable (toList)
 import qualified Data.Text as Text
@@ -15,12 +15,12 @@ import Functorium.Law.Check
 
 $(checkBook)
 
-classSource :: ClassId -> LawSource
-classSource c = LawSource origin excerpt limits (lawlessMethods c)
-  where Article origin excerpt limits _ = article c
+articleSource :: LawRecord -> ClassId -> LawSource
+articleSource record c = projectArticle record c origin excerpt (lawlessMethods c)
+  where Article origin excerpt _ = article c
 
 classLaws :: ClassId -> [Law]
-classLaws c = let Article _ _ _ specs = article c in map (resolved c []) specs
+classLaws c = let Article _ _ specs = article c in map (resolved c []) specs
 
 formLaws :: PresentationId -> [Law]
 formLaws f = map (resolved (formOwner f) (formVocabulary f)) (formSpecs f)

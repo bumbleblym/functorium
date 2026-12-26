@@ -167,10 +167,16 @@ Delete a whole module derived from the declarations, including one with
 empty readings. The combined shell compares exported names with GHCi
 using [module-inventory.py](test/module-inventory.py). Keep pending
 reviews distinct from reviewed sources with no claims.
+Round-trip a changed release and require the producer check to reject it.
+Try incompatible forces, an unread package file with a parent traversal,
+a floating repository revision and a reference cycle via a section.
 Remove an editorial assertion, blank the support of each observation,
 and independently change a documented input, output or its link to the
-witness. Require each mutation to fail. Check that a builtin printed as
-an in-scope method cannot satisfy the quote.
+witness. Include a shorter substring of the correct input. Require
+each mutation to fail. Distinguish function and method references even
+when the source uses the same spelling. Require generated counterexamples
+for both suggestions and requirements, and reject missing trial coverage.
+Check the reported violations independently against the typed head keys.
 Reject a circular Foldable restatement. Require agreements and failures
 for Alt conventions, the IO violation of Alternative agreement and the
 two quoted Zip results. Delete a case and require decoding to fail.

@@ -38,20 +38,32 @@ a hypothesis has been missed or a source states another law.
   version or document pin. Either reading kind may refer to the other.
   Check for cycles across all methods of each class and all locations
   of each document, including indirect returns to the same work.
+  Use `within` to add a section, page or equation to any target.
+  An unread target is still a reference. Use `packageFile` with a
+  package key and relative path for a distributed file. For material
+  outside the distribution use `pinned` with its own precise locator.
+  Witherable’s release omits the two Markdown files it cites. Both
+  references use the revision containing the matching module source.
+  Add a reading and switch to a document ID when the work is reviewed.
 
 The [interchange](src/Functorium/LawExchange.hs) is generated.
-`catalogue.json` schema 2 carries the `lawBook` index. The
+`catalogue.json` schema 3 carries the `lawBook` index. The
 [Haskell projection](src/laws/Functorium/Law/Reading.hs) and
 [web projection](web/laws.js) recover source addresses, equations and
-credits independently. Never edit an export to update a reading.
+credits. The decoder checks the vocabulary, declarations, internal
+links and decisions that travel with this release. Only `checkBuild`
+requires agreement with this checkout’s compiler and typed witnesses.
+Never edit an export to update a reading.
 
 ## Run a completeness pass
 
 Start in `nix develop --no-update-lock-file`. Compare the record to the
 release versions from `ghc-pkg list` and the class and method inventory
 from the build. For an upgrade, keep the old record available for the diff.
-Use the published documentation for the exact package version and the
-original articles. The class links in the inspector lead to the versioned
+Use the source archive for the exact release and the original articles.
+Read documentation comments in the source. Rendered pages can erase
+qualifiers and lambda backslashes. Remove the comment and Haddock markup
+while retaining the source spelling, including the names in links. The class links in the inspector lead to the versioned
 module pages. Follow re-exports back to the method documentation as needed.
 
 Start at the module header. Check the published release source for named
@@ -75,7 +87,7 @@ there is a separate claim to record.
 | Disposition | Obligation |
 |---|---|
 | `written` | Give `lawOwner` exactly one of `class`, `presentation` or `set`. Supply `lawName` and the force of this statement. Include every expressible law, even when another class owns it. |
-| `refers` | Name another source and say what it supplies. Every target must exist. Following references must terminate. |
+| `refers` | Name another source and say what it supplies. Resolve each local target or supply an independent pin. Following references must terminate. |
 | `omitted` | Explain which claim is `Deprecated` or `InstanceSpecific`. |
 | `outside` | Explain the gap in terms of `Leastness`, `Operational`, `Totality` or `Complexity`. Still write any expressible part. |
 
@@ -87,7 +99,9 @@ leastness requires an order.
 
 The printer must match the quoted equation, ignoring whitespace and treating
 `==` and `≡` (U+2261) as `=`. Thus `fmap id == id` needs no correction.
-Variable names, direction, parentheses and the number of equalities matter.
+Module paths in the original can abbreviate to exported names in the
+rendering. Concrete instance qualifiers still matter. Variable names,
+direction, parentheses and the number of equalities matter.
 
 * For `restated` supply a reason and the missing context. An
   `underHypothesis` adds a premise, `withDefinitions` scopes a nonempty
@@ -120,7 +134,7 @@ Never regenerate expected text from the printer.
 
 Each book entry is a signature and a statement. Link each documented
 law to its quotations with `written`. Record our own claims separately
-in `ours` with their provenance (`Derived`, `Proposed` or `Corrected`)
+as passages in `ours` with `original` assertions, their provenance (`Derived`, `Proposed` or `Corrected`)
 and kind (`Structural` or `Coherence`). For example, the fold defining
 `null` is our proposal. The union must cover the book exactly. Each link
 must resolve and a law cannot have both kinds of authorship. Use `ForLaw`
@@ -140,22 +154,50 @@ Read the force from the wording of each assertion. Use `required` for
 all instances under the premises, `ideal` for a desirable property,
 `only` with the instance names in the passage for a limited claim, and
 `denial` for a documented counterexample. A proposal remains a conjecture.
-Qualify methods at concrete instances when a name is in scope. For example,
-`foldr f z = List.foldr f z . toList` rules out a circular rendering.
-Function operations such as the inner `id` of `arr Function.id = id`
-also need qualification.
+An ideal can have additional commitments on named heads. A requirement
+cannot also be optional, limited or denied. For example, “a popular
+definition” does not impose a requirement. Record named heads as a
+constructor and ordered binders. The decision uses the same positional
+keys as GHC’s inventory. The Haskell projection reports each violation
+once, even if multiple inputs fail.
+
+Use `List.foldr` where the source does. This distinguishes the concrete
+list operation from the class method. In `arr id = id` the first `id`
+is a quoted function and the second a method. Their reference spans
+carry that distinction without inventing a module name.
+
+Author all editorial material as passages. Use `summary` for an article
+excerpt, `explains` for a note and `supports` for a named statement about
+an observation. Each support link fixes the law and expected outcome.
+One explanation can support several observations.
 
 In [Examples.hs](src/laws/Functorium/Law/Examples.hs) select a signature
-for `experiments`. The splice generates both sides from that very law
-and supplies its reference, argument names and instance parameter.
-Add a typed input with an expected outcome to `observeBook`. Evaluate
-effects independently. Every observation needs a nonempty reason or
-a quotation. The instance head must match GHC’s inventory uniquely.
-For a quoted counterexample use the actual witness values to generate
-the displayed bindings. The audit requires the input and both results
-in order in the same denial, and a typed mismatch. A failure of a
-requirement is a violation. A matching sample only supports that input.
-Missing observations leave the instance untested.
+for `experiments`. The splice generates both sides of the law and
+supplies its reference, argument names and instance parameter.
+Give the typed input an expected outcome and a statement ID. A
+`denial` names its witness and three ordered source spans, one for the
+input and one per result. Count Unicode code points from zero and give
+each length. Construct the displayed bindings from the evaluated values.
+A different witness, a dangling support ID or an unevaluated denial
+fails the build.
+
+[Search.hs](src/laws/Functorium/Law/Search.hs) independently generates
+bounded experiments from signatures and GHC instance heads. It tries
+unconditional binary equalities with a unary carrier and an observable
+result, including pointwise applications. The domain includes Booleans,
+strings, functions, injected values and empty choices. It compares
+finite prefixes of folds and observes results and exceptions for IO.
+Run each side separately. Review the first difference at every tested
+head and record the reason with the reported statement ID. A new
+unexplained difference stops publication. Never change a requirement
+just because an instance violates it.
+
+`trials` gives the number of inputs actually run per law and head.
+A matching sample concerns only that observation. A prefix cannot
+prove equality, and generated values do not exhaust arbitrary functions,
+effects or partial inputs. Conditional laws, constrained heads and
+carriers lacking a suitable observation can remain untested. The
+inspector reports the tested fraction. Missing results remain unknown.
 
 ## Iterate on quotations
 
@@ -170,7 +212,7 @@ let audit = do
       bytes <- BS.readFile "src/laws/readings.json"
       record <- either fail pure (eitherDecodeStrict' bytes)
       either (fail . Text.unpack) pure (validateReadings record bookClaims)
-      either (fail . Text.unpack) pure (validateArticles record [(c,classSource c) | c <- [minBound..maxBound]])
+      either (fail . Text.unpack) pure (validateArticles record [(c,articleSource record c) | c <- [minBound..maxBound]])
       either (fail . Text.unpack) pure (validateEvidence knownHead record lawCases)
 :}
 audit

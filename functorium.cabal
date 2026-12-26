@@ -107,6 +107,8 @@ library functorium-laws
     Functorium.Law.Reading
     Functorium.Law.Typed
     Functorium.Law.Examples
+    Functorium.Law.Search
+    Functorium.Law.Probes
   build-depends: core, functorium-evidence, bytestring >=0.11.2, containers, text, template-haskell
 
 library
@@ -151,7 +153,7 @@ test-suite catalogue-test
   main-is: Main.hs
   other-modules: Timing, Checked, Duality, Finite, Kinds, Laws, Printer, Reduction, Signatures
   build-depends:
-    functorium,
+    functorium, text,
     containers >=0.6 && <0.9
 
 test-suite evidence

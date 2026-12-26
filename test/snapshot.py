@@ -47,6 +47,8 @@ def check(root):
     check_pin("reference", lambda d: d["lawBook"]["works"][0]["pin"].update(contents="changed"))
     check_pin("authors", lambda d: d["lawBook"]["works"][0]["citation"]["authors"].append("changed"))
     check_pin("location", lambda d: d["lawBook"]["works"][0]["entries"][0][0].update(contents="changed"))
+    check_pin("generated trials", lambda d: d["lawBook"]["trials"].pop())
+    check_pin("obligation", lambda d: d["lawAssessment"].pop())
     check_pin("observation", lambda d: d["lawBook"]["observations"][0].pop("support"))
     path.write_bytes(original)
     # Model a newer checkout with a different authored-content pin.

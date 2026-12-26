@@ -9,6 +9,7 @@ import qualified Data.Aeson as JSON
 import qualified Data.Aeson.KeyMap as KeyMap
 import Data.Either (isLeft)
 import Data.Function (on)
+import qualified Data.Text as Text
 import Data.List (nub, permutations)
 import qualified Data.List.NonEmpty as NE
 import Data.List.NonEmpty (NonEmpty (..))
@@ -526,7 +527,8 @@ main = do
 
 checkCatalogue :: IO ()
 checkCatalogue = do
-  check "Aeson byte round trip" (eitherDecode (encode catalogue) == Right catalogue)
+  decoded <- either fail pure (eitherDecode (encode catalogue))
+  check "Aeson byte round trip" (decoded == catalogue)
   let encoded = toJSON catalogue
   check "Aeson value round trip" (fromJSON encoded == Success catalogue)
   let sources = lawSources catalogue
@@ -538,7 +540,7 @@ checkCatalogue = do
       broken other = case fromJSON (toJSON other) :: Result Catalogue of
         Error _ -> True
         Success _ -> False
-      rejects src = broken catalogue { lawSources = src }
+      rejects src = isLeft (checkBuild catalogue { lawSources = src })
       rejectReading record = broken catalogue { lawRecord = record }
       classRefs c = concatMap identifiers (laws (documentation (concepts catalogue Map.! Class c)))
       erase (MethodRef Category "id") = builtin QId
@@ -553,7 +555,7 @@ checkCatalogue = do
        methodCoverage Profunctor ls missing == Right () &&
        all (isLeft . methodCoverage Profunctor ls)
         [Map.empty, Map.insert "#." " " missing, Map.insert "dimap" "extra" missing] &&
-       rejects (Map.adjust (\s -> s { lawless = missing }) (Class Profunctor) sources)
+       broken catalogue { lawSources = Map.adjust (\s -> s { lawless = missing }) (Class Profunctor) sources }
   let audit = lawRecord catalogue
       mapClasses f p = p { pkgModules =
         [m { modClasses = map f (modClasses m) } | m <- pkgModules p] }
@@ -573,6 +575,7 @@ checkCatalogue = do
       withoutMethod c = c { clsMethods = filter ((/= "fmap") . fst) (clsMethods c) }
       withoutSections p = p { pkgModules = [m { modSections = [] } | m <- pkgModules p] }
       ref = LawRef (ClassOwner Functor) "Identity"
+      statement d = Passage "An independent argument." (Assertion Nothing Nothing d :| [])
       claim q = Claim { docPassage = q, docEquation = Just q, docCorrection = Nothing, docDisposition = Written ref Required }
       sample es = functorDocs (\c -> c { clsDoc = passagesOf es }) empty
       one = [(ref,"fmap id = id")]
@@ -588,7 +591,7 @@ checkCatalogue = do
     rejectReading (functorDocs withoutMethod audit) &&
     rejectReading (edit withoutSections audit) &&
     rejectReading (audit { documents = [] })
-  check "references address entire classes, modules and documents across locations" $
+  check "precise references can address a part of a read source or an unread pinned file" $
     let link l = (claim "see") { docEquation = Nothing, docDisposition = Refers l "also required" }
         target = ClassTarget Functor
         cited = Citation "Title" ["Author"] (Just 2025) "https://example.org/"
@@ -607,6 +610,11 @@ checkCatalogue = do
         back = doc { entries = [at (Page 2) (link (ModuleTarget aModule))] }
     in validateReadings tree [] == Right () &&
        validateReadings (sample [link (ModuleTarget aModule)]) [] == Right () &&
+       validateReadings (sample [link (Within (PackageFile Base "doc/Laws.md") (Section "Naturality")),
+         link (Within (Pinned (ArXiv "1202.2919v1")) (Equation "3"))]) [] == Right () &&
+       all (rejectsTree . sample . pure . link)
+         [PackageFile Base "../notes", Pinned (GitRevision "https://example.org/r" "main" "Laws.md"),
+          Within (PackageFile Base "Laws.md") (Page 0), Within target (Section "Loop")] &&
        validateReadings (viaModule { documents = [doc] }) [] == Right () &&
        null (lawSections viaModule) &&
        all rejectsTree [viaModule, viaModule { documents = [back] },
@@ -659,7 +667,7 @@ checkCatalogue = do
     let circular = "foldr f z = foldr f z . toList"
         qualifiedFold = "foldr f z = List.foldr f z . toList"
         folding = LawRef (ClassOwner Foldable) "Right fold via list"
-        reading = Claim circular (Just circular) (Just (Notation "Concrete list fold" (QualifyFold "List." "toList"))) (Written folding Required)
+        reading = Claim qualifiedFold (Just qualifiedFold) Nothing (Written folding Required)
         record = edit (mapClasses (\c -> if clsName c == Foldable then c { clsDoc = passagesOf [reading] } else c)) empty
         verify t = validateReadings record [(folding,t)]
     in verify qualifiedFold == Right () && isLeft (verify circular)
@@ -683,16 +691,23 @@ checkCatalogue = do
          [[],[wrong],[spoof],[claim "fmap id ≣ id"],[claim "fmap id ≡ fmap id"],[claim "(fmap id) = id"],[good { docPassage = "Unrelated" }],
           [good { docEquation = Nothing }],[repair "" "fmap id = id"],[repair "Wrong" "id = id"],
           [good,gap],[good,good]] &&
-       isLeft (validateReadings ((sample [good]) { ourStatements = [OurStatement ref Derived Structural] }) one) &&
-       isLeft (readOne [good { docDisposition = Written ref Denial }]) &&
+       isLeft (validateReadings ((sample [good]) { ourStatements = [statement (Original ref Derived Structural)] }) one) &&
+       isLeft (readOne [good,good { docDisposition = Written ref Ideal }]) &&
+       isLeft (readOne [good { docDisposition = Written ref (Denial "example" (0,1) (2,1) (4,1)) }]) &&
        lawLocations (sample [good]) == Map.singleton ref (Set.singleton (ClassDoc Functor)) &&
        lawLocations (sample [good]) /= Map.singleton ref (Set.singleton (ClassDoc Monad)) &&
        broken catalogue { lawCases = drop 1 (lawCases catalogue) } &&
        rejectReading audit { ourStatements = drop 1 (ourStatements audit) }
   check "incompatible schema on an otherwise valid catalogue" (invalid "schemaVersion" (toJSON (99 :: Int)))
-  check "reject revision drift in either direction" $
-    rejectsTree (edit wrongVersion empty) &&
-    invalid "packages" (toJSON (Map.insert Base "0" (packages catalogue)))
+  check "a different release round-trips, but cannot be published as this build" $
+    let note = "An observation from a later edition."
+        release = (edit wrongVersion audit) { ourStatements = ourStatements audit ++
+          [Passage note (Assertion Nothing Nothing (Explains Functor) :| [])] }
+        future = catalogue { packages = Map.map (const "0") (packages catalogue), lawRecord = release,
+          lawSources = Map.adjust (\s -> s { notes = notes s ++ [note] }) (Class Functor) sources }
+    in checkBuild catalogue == Right () && rejectsTree (edit wrongVersion empty) &&
+       isLeft (checkBuild future) && eitherDecode (encode future) == Right future &&
+       invalid "lawAssessment" (toJSON ([] :: [Int]))
   check "every class has an article and a valid selection" $
     Map.keys sources == map Class [minBound .. maxBound] &&
     rejects (Map.delete (Class Functor) sources) &&
@@ -700,7 +715,7 @@ checkCatalogue = do
     rejects (Map.adjust (\s -> s { selection = Excerpt " " }) (Class Monad) sources) &&
     rejects (Map.adjust (\s -> s { notes = [] }) (Class KeyZip) sources)
   check "every law needs a statement, including a law of our own" $
-    let own = OurStatement ref Derived Structural
+    let own = statement (Original ref Derived Structural)
         ours = empty { ourStatements = [own] }
     in validateReadings ours one == Right () &&
        isLeft (validateReadings empty one) && isLeft (validateReadings ours []) &&
@@ -711,41 +726,52 @@ checkCatalogue = do
           p:ps -> empty { recordPackages = missing p:ps }
           [] -> empty
     in validateReadings empty [] == Right () && rejectsTree missingOne
-  check "a required failure must be backed by an actual statement" $
-    let reading = sample [claim "fmap id = id"]
-        -- Deliberately synthetic. The evidence checker should need no
-        -- knowledge of the choice operator or any particular instance.
-        observation = LawCase ref "Example" "x = 0" (ByReason "The right side throws.") "0" "error"
-        verify t = validateEvidence (\r h -> r == ref && h == "Example") reading [t]
-    in verify observation == Right () &&
-       all (isLeft . verify) [observation { caseSupport = ByReason " " },
-         observation { caseSupport = ByQuotation }, observation { caseInstance = "Other" }]
+  check "scope is independent of outcomes, rejects conflicts and checks statement identity" $
+    let good = claim "fmap id = id"
+        sampleFor fs = (sample [good { docDisposition = Written ref f } | f <- fs])
+          { ourStatements = [statement (Supports "proof" ref Differs)] }
+        observation = LawCase ref ["Example"] "x = 0" "proof" "0" "error"
+        verify record t = validateEvidence (\r h -> r == ref && h == ["Example"]) record [t]
+        reading = sampleFor [Required]
+        named = Only (NamedHead "Example" [] :| [])
+        decision fs = (Map.! ref) <$> decisions (sampleFor fs) [observation]
+        fails fs = (violations <$> decision fs) == Right [["Example"]]
+    in verify reading observation == Right () && fails [Required] && fails [Ideal,named] &&
+       (violations <$> decision [Ideal]) == Right [] &&
+       all (isLeft . decision) [[Required,Ideal],[named,Required],[Ideal,Denial "bad" (0,1) (1,1) (2,1)]] &&
+       all (isLeft . verify reading) [observation { caseSupport = "unknown" },
+         observation { caseRight = "0" }, observation { caseInstance = ["Other"] }] &&
+       isLeft (verify reading { ourStatements = [] } observation)
+  check "generated tests find failures independently of the curated examples" $
+    let probed t = (caseLaw t,caseInstance t) `elem`
+          [(r,h) | (r,heads) <- Map.toList (trialCoverage catalogue), (h,n) <- heads, n > 0]
+        found t = probed t && caseOutcome t == Differs && "search/" `Text.isPrefixOf` caseSupport t
+        verdict t = (Map.! caseLaw t) <$> lawAssessment catalogue
+    in any (\t -> found t && (obligation <$> verdict t) == Right Desirable) (lawCases catalogue) &&
+       any (\t -> found t && (elem (caseInstance t) . violations <$> verdict t) == Right True) (lawCases catalogue) &&
+       isLeft (checkBuild catalogue { trialCoverage = Map.empty })
   check "removing the backing of any actual observation is rejected" $
     let results = lawCases catalogue
         verify = validateEvidence (\_ _ -> True) audit
     in not (null results) && verify results == Right () &&
-       all (\t -> isLeft (verify (t { caseSupport = ByReason "" } : filter (/=t) results))) results
+       all (\t -> isLeft (verify (t { caseSupport = "" } : filter (/=t) results))) results
   check "a documented counterexample needs this input, both outputs, and a mismatch" $
     let results = lawCases catalogue
         verify = validateEvidence (\_ _ -> True) audit
-        witnesses = [t | t <- results, caseSupport t == ByQuotation]
+        witnesses = [t | t <- results, LawReading _ es <- lawReadings audit, e <- es,
+                         Written _ (Denial k _ _ _) <- [docDisposition e], caseSupport t == k]
         rejectsChange t changed = isLeft (verify (changed : filter (/=t) results))
         guarded t = isLeft (verify (filter (/=t) results)) && all (rejectsChange t)
           [t { caseInput = "wrong witness" }, t { caseLeft = "other result" },
            t { caseRight = caseLeft t }, t { caseRight = "wrong right side" },
-           t { caseSupport = ByReason "Only an explanation" }]
+           t { caseSupport = "Only an explanation" }, t { caseInput = Text.take 1 (caseInput t) }]
     in verify results == Right () && not (null witnesses) && all guarded witnesses
   check "a builtin cannot silently stand for a method in the owner's scope" $
     let render = equationIn M.Arrow
         builtinIdentity = Law "Identity" []
           (Conclusion (Ref (MethodRef M.Arrow "arr") :@ Ref (builtin QId)) (Ref (MethodRef Category "id")) [])
-        amb = equation builtinIdentity
-        safe = render builtinIdentity
-        arrowRef = LawRef (ClassOwner M.Arrow) "Identity"
-        statement = (claim amb) { docDisposition = Written arrowRef Required, docCorrection = Just
-          (Notation "Qualify the builtin" (QualifyFunction (("arr id","arr Function.id") :| []))) }
-        verify rendered = validateReadings (sample [statement]) [(arrowRef,rendered)]
-    in safe == "arr Function.id = id" && verify safe == Right () && isLeft (verify amb)
+    in render builtinIdentity == "arr id = id" &&
+       identifiers builtinIdentity == [MethodRef M.Arrow "arr", builtin QId, MethodRef Category "id"]
   let docs = documentation (concepts catalogue Map.! Class Representable)
       inverses = [l | l <- laws docs, Just _ <- [inversePair l]]
   check "both Representable inverses declared" (length inverses == 2)

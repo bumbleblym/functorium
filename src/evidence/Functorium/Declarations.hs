@@ -2,7 +2,7 @@
 
 module Functorium.Declarations
   ( module Functorium.Inventory
-  , packageVersions, declarations, declaration, classKinds, checkDeclaration, classLabel, className, plainParent, ancestors, parameterKind ) where
+  , headKey, packageVersions, declarations, declaration, classKinds, checkDeclaration, classLabel, className, plainParent, ancestors, parameterKind ) where
 
 import Data.List (nub)
 import qualified Data.Map.Strict as Map
@@ -87,3 +87,14 @@ packageVersions =
   , (C.DistributivePackage, VERSION_distributive)
   , (C.IndexedTraversable, VERSION_indexed_traversable)
   ]
+
+headKey :: InstanceDecl -> [Text]
+headKey i = map (renderTerm . rename) args
+  where
+    args = instanceArguments i
+    vars (App h xs) = [x | Var x <- [h]] ++ concatMap vars xs
+    vars _ = []
+    env = Map.fromList (zip (nub (concatMap vars args)) (map singletonName ['a'..]))
+    rename (App (Var x) xs) = App (Var (env Map.! x)) (map rename xs)
+    rename (App h xs) = App h (map rename xs)
+    rename t = t

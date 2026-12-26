@@ -22,7 +22,7 @@ import qualified Functorium.LawTypes as T
 import Language.Haskell.TH (Name)
 
 
-data Article = Article Coverage Excerpt [Text] [Spec]
+data Article = Article Coverage Excerpt [Spec]
 data Spec = Spec Name Statement
 
 infixl 4 `mappedOver`, <.>
@@ -138,8 +138,7 @@ type Functor_ConstantMapping f = forall a b. b -> f a -> f b
 
 lawsFunctor :: Article
 lawsFunctor = Article Documented
-  "Identity fmap id == id Composition fmap (f . g) == fmap f . fmap g"
-  ["Identity implies composition by parametricity. The equations do not encode that argument."]
+  Editorial
   [ Spec ''Functor_Identity $
       Law "Identity" [] $
         method "fmap" :@ fnId =:= fnId
@@ -163,7 +162,6 @@ type Apply_MappingAndKeepingLeft f = forall a b c d. (a -> c) -> f a -> (b -> d)
 lawsApply :: Article
 lawsApply = Article Documented
   (ForLaw "Composition")
-  []
   [ Spec ''Apply_Composition $
       Law "Composition" [ForAll ("u" :| ["v", "w"])] $
         fn QDot `mappedOver` "u" <.> "v" <.> "w" =:= "u" <.> ("v" <.> "w")
@@ -206,8 +204,7 @@ type Applicative_GeneralisedInterchange t = forall a b c d e r. (c -> d -> r) ->
 
 lawsApplicative :: Article
 lawsApplicative = Article Documented
-  "Identity pure id <*> v = v Composition pure (.) <*> u <*> v <*> w = u <*> (v <*> w)"
-  ["Generalised interchange states the pointwise hypothesis as equality of functions."]
+  Editorial
   [ Spec ''Applicative_Identity $
       Law "Identity" [ForAll ("v" :| [])] $
         method "<*>" :@ (method "pure" :@ fnId) :@ "v" =:= "v"
@@ -260,8 +257,7 @@ type Alt_RightDistributionWithMonad t = forall a b. T.Monad t => t a -> t a -> (
 
 lawsAlt :: Article
 lawsAlt = Article Documented
-  "(a <!> b) <!> c = a <!> (b <!> c)"
-  ["Distribution and left catch are separate conventions. The Haddock also names STM for left catch, but the packages in this build provide no Alt STM instance. In the optional bind distribution examples the last branch must use n, where the Haddock repeats m."]
+  Editorial
   [ Spec ''Alt_Associativity $
       Law "Associativity" [ForAll ("a" :| ["b", "c"])] $
         method "<!>" :@ (method "<!>" :@ "a" :@ "b") :@ "c" =:=
@@ -302,8 +298,7 @@ type Plus_AgreementWithAlternative f = forall a. T.Alternative f => f a
 
 lawsPlus :: Article
 lawsPlus = Article Documented
-  "zero <!> m = m m <!> zero = m"
-  []
+  Editorial
   [ Spec ''Plus_LeftIdentity $
       Law "Left identity" [ForAll ("m" :| [])] $
         method "<!>" :@ method "zero" :@ "m" =:= "m"
@@ -324,8 +319,7 @@ type Bind_KleisliAssociativity m = forall a b c d. (a -> m b) -> (b -> m c) -> (
 
 lawsBind :: Article
 lawsBind = Article Documented
-  "join = (>>- id) m >>- f = join (fmap f m)"
-  []
+  Editorial
   [ Spec ''Bind_Associativity $
       Law "Associativity" [ForAll ("m" :| ["f", "g"])] $
         method ">>-" :@ (method ">>-" :@ "m" :@ "f") :@ "g" =:=
@@ -362,7 +356,6 @@ type Monad_DiscardingAResult m = forall a b. m a -> m b -> m b
 lawsMonad :: Article
 lawsMonad = Article Documented
   FullPassage
-  ["The Applicative and Monad passages state sequencing in opposite directions."]
   [ Spec ''Monad_LeftIdentity $
       Law "Left identity" [ForAll ("a" :| ["k"])] $
         method ">>=" :@ (method "return" :@ "a") :@ "k" =:= "k" :@ "a"
@@ -405,8 +398,7 @@ type Alternative_RepetitionLeastSolutionsMany f = forall a. f a -> f [a]
 
 lawsAlternative :: Article
 lawsAlternative = Article Documented
-  "some v = (:) <$> v <*> many v many v = some v <|> pure []"
-  ["The two recursion equations specify fixed points. Leastness also requires an order on computations."]
+  Editorial
   [ Spec ''Alternative_Associativity $
       Law "Associativity" [ForAll ("x" :| ["y", "z"])] $
         method "<|>" :@ (method "<|>" :@ "x" :@ "y") :@ "z" =:=
@@ -434,8 +426,7 @@ type MonadPlus_Choice m = forall a. m a -> m a -> m a
 
 lawsMonadPlus :: Article
 lawsMonadPlus = Article Documented
-  "mzero >>= f = mzero v >> mzero = mzero"
-  ["Right zero is a documented expectation. An effect before failure can remain observable, for example in IO."]
+  Editorial
   [ Spec ''MonadPlus_LeftZero $
       Law "Left zero" [ForAll ("f" :| [])] $
         method ">>=" :@ method "mzero" :@ "f" =:= method "mzero"
@@ -462,8 +453,7 @@ type MonadFail_FailureAsZero m = forall a. T.MonadPlus m => String -> m a
 
 lawsMonadFail :: Article
 lawsMonadFail = Article Documented
-  "fail s >>= f = fail s"
-  ["An equation cannot enforce the guidance on raising exceptions or using error."]
+  Editorial
   [ Spec ''MonadFail_LeftZero $
       Law "Left zero" [ForAll ("s" :| ["f"])] $
         method ">>=" :@ (method "fail" :@ "s") :@ "f" =:= method "fail" :@ "s"
@@ -479,8 +469,7 @@ type MonadFix_Nesting m = forall a. (a -> a -> m a) -> m a
 
 lawsMonadFix :: Article
 lawsMonadFix = Article Documented
-  "Purity mfix (return . h) = return (fix h)"
-  ["Sliding assumes a strict function. The checker verifies the types, leaving strictness as a premise."]
+  Editorial
   [ Spec ''MonadFix_Purity $
       Law "Purity" [ForAll ("h" :| [])] $
         method "mfix" :@ (method "return" .:. "h") =:= method "return" :@ (fn QFix :@ "h")
@@ -507,7 +496,6 @@ type MonadZip_Projections m = forall a b. m (a,b) -> (m a,m b)
 lawsMonadZip :: Article
 lawsMonadZip = Article Documented
   (ForLaw "Naturality")
-  ["Recovery requires identical shapes, tested by replacing the elements with ()."]
   [ Spec ''MonadZip_Naturality $
       Law "Naturality" [ForAll ("f" :| ["g", "ma", "mb"])] $
         fn QLiftM :@ (fn QBoth :@ "f" :@ "g") :@ (method "mzip" :@ "ma" :@ "mb") =:=
@@ -535,8 +523,7 @@ type Semigroup_Repetition a = Integer -> a -> a
 
 lawsSemigroup :: Article
 lawsSemigroup = Article Documented
-  "Associativity x <> (y <> z) = (x <> y) <> z"
-  ["The recurrence uses positive Integer multipliers to avoid bounded arithmetic overflow."]
+  Editorial
   [ Spec ''Semigroup_Header $
       Law "Associativity in the module header" [ForAll ("a" :| ["b","c"])] $
         method "<>" :@ (method "<>" :@ "a" :@ "b") :@ "c" =:=
@@ -572,8 +559,7 @@ type Monoid_AssociativityOfMappend a = a -> a -> a -> a
 
 lawsMonoid :: Article
 lawsMonoid = Article Documented
-  "Right identity x <> mempty = x Left identity mempty <> x = x"
-  ["Associativity is inherited from Semigroup."]
+  Editorial
   [ Spec ''Monoid_Header $
       Law "Neutral element" [ForAll ("a" :| [])] $
         Conclusion (method "<>" :@ "a" :@ method "mempty") (method "<>" :@ method "mempty" :@ "a") ["a"]
@@ -632,8 +618,7 @@ type Foldable_MinimumByRightFold t = forall a. Ord a => t a -> a
 
 lawsFoldable :: Article
 lawsFoldable = Article Documented
-  "length = getSum . foldMap (Sum . const 1)"
-  ["Agreement includes evaluation order and strictness. Equality alone does not check productivity on infinite structures. The numeric and extrema forms assume lawful operations on finite inputs. The extrema require a nonempty structure. Haddock calls for foldMap equivalents and gives explicit formulas for sum and product."]
+  Editorial
   [ Spec ''Foldable_RightFold $
       Law "Right fold" [ForAll ("f" :| ["z", "t"])] $
         method "foldr" :@ "f" :@ "z" :@ "t" =:=
@@ -722,8 +707,7 @@ type Foldable1_StrictMap t = forall a b. T.Semigroup b => (a -> b) -> t a -> b
 
 lawsFoldable1 :: Article
 lawsFoldable1 = Article Descriptive
-  "The largest element of a non-empty structure. This function is equivalent to foldr1 max"
-  ["The consistency with foldMap needs a Monoid. The non-empty reductions need only a Semigroup."]
+  Editorial
   [ Spec ''Foldable1_ConsistencyForMonoids $
       Law "Consistency for monoids" [ForAll ("f" :| ["t"])] $
         method "foldMap1" :@ "f" :@ "t" =:= method "foldMap" :@ "f" :@ "t"
@@ -790,7 +774,6 @@ type Traversable_Purity t = forall a f. T.Applicative f => t a -> f (t a)
 lawsTraversable :: Article
 lawsTraversable = Article Documented
   (ForLaw "Naturality")
-  ["The order of effects must agree with the fold. The applicative laws also give the sequenceA formulation."]
   [ Spec ''Traversable_Identity $
       Law "Identity" [] $ method "traverse" :@ fn QIdentity =:= fn QIdentity
   , Spec ''Traversable_Composition $
@@ -851,8 +834,7 @@ type Traversable1_TraversalFromSequencing t = forall a b f. T.Apply f => (a -> f
 
 lawsTraversable1 :: Article
 lawsTraversable1 = Article Unspecified
-  "class (Foldable1 t, Traversable t) => Traversable1 (t :: Type -> Type) where"
-  ["These are the Traversable laws restricted to non-empty structures and Apply. Agreement assumes compatible application operations."]
+  Editorial
   [ Spec ''Traversable1_Identity $
       Law "Identity" [] $ method "traverse1" :@ fn QIdentity =:= fn QIdentity
   , Spec ''Traversable1_NaturalityForApplyTransformations $
@@ -886,8 +868,7 @@ type Bifunctor_SecondComposition p = forall a b c d. (b -> c) -> (a -> b) -> p d
 
 lawsBifunctor :: Article
 lawsBifunctor = Article Documented
-  "The second method must agree with fmap: second ≡ fmap"
-  []
+  Editorial
   [ Spec ''Bifunctor_Identity $
       Law "Identity" [] $ method "bimap" :@ fnId :@ fnId =:= fnId
   , Spec ''Bifunctor_Composition $
@@ -933,7 +914,6 @@ type Bifoldable_LeftFoldViaEither p = forall a b c. (c -> a -> c) -> (c -> b -> 
 lawsBifoldable :: Article
 lawsBifoldable = Article Documented
   (ForLaw "Reduction")
-  ["The fold with bimap assumes both instances. Agreements with Foldable are up to laziness."]
   [ Spec ''Bifoldable_Reduction $
       Law "Reduction" [] $ method "bifold" =:= method "bifoldMap" :@ fnId :@ fnId
   , Spec ''Bifoldable_RightFold $
@@ -985,7 +965,6 @@ type Bitraversable_WithTraversable t = forall a b c f. (T.Traversable (t a), T.A
 lawsBitraversable :: Article
 lawsBitraversable = Article Documented
   (ForLaw "With Traversable")
-  ["Agreement with Traversable assumes an instance for the partially applied type and holds up to laziness."]
   [ Spec ''Bitraversable_Identity $
       Law "Identity" [] $
         method "bitraverse" :@ fn QIdentity :@ fn QIdentity =:= fn QIdentity
@@ -1022,7 +1001,6 @@ type Extend_NaturalityOfDuplication w = forall a b. (a -> b) -> w a -> w (w b)
 lawsExtend :: Article
 lawsExtend = Article Documented
   (ForLaw "Coherence · duplicated")
-  []
   [ Spec ''Extend_Coassociativity $
       Law "Coassociativity" [] $
         method "duplicated" .:. method "duplicated" =:=
@@ -1059,8 +1037,7 @@ type Comonad_CokleisliAssociativity w = forall a b c d. (w a -> b) -> (w b -> c)
 
 lawsComonad :: Article
 lawsComonad = Article Documented
-  "extend f = fmap f . duplicate duplicate = extend id fmap f = extend (f . extract)"
-  []
+  Editorial
   [ Spec ''Comonad_LeftCounit $
       Law "Left counit" [] $ method "extract" .:. method "duplicate" =:= fnId
   , Spec ''Comonad_RightCounit $
@@ -1114,7 +1091,6 @@ type Semigroupoid_Associativity p = forall a b c d. p c d -> p b c -> p a b -> p
 lawsSemigroupoid :: Article
 lawsSemigroupoid = Article Descriptive
   (ForLaw "Associativity")
-  []
   [ Spec ''Semigroupoid_Associativity $
       Law "Associativity" [ForAll ("h" :| ["g", "f"])] $
         method "o" :@ "h" :@ (method "o" :@ "g" :@ "f") =:=
@@ -1127,8 +1103,7 @@ type Category_RightIdentity p = forall a b. p a b -> p a b
 
 lawsCategory :: Article
 lawsCategory = Article Documented
-  "Associativity f . (g . h) = (f . g) . h"
-  []
+  Editorial
   [ Spec ''Category_Associativity $
       Law "Associativity" [ForAll ("f" :| ["g", "h"])] $
         method "." :@ "f" :@ (method "." :@ "g" :@ "h") =:=
@@ -1153,7 +1128,6 @@ type Arrow_Fanout p = forall a b c. p a b -> p a c -> p a (b,c)
 lawsArrow :: Article
 lawsArrow = Article Documented
   FullPassage
-  ["Inside arr, id and the arrow combinators act on functions. The outer identity is Category.id."]
   [ Spec ''Arrow_Identity $
       Law "Identity" [] $ method "arr" :@ fnId =:= method "id"
   , Spec ''Arrow_Composition $
@@ -1199,7 +1173,6 @@ type ArrowChoice_Fanin p = forall a b c. p a c -> p b c -> p (Either a b) c
 lawsArrowChoice :: Article
 lawsArrowChoice = Article Documented
   (ForLaw "Lifting")
-  []
   [ Spec ''ArrowChoice_Lifting $
       Law "Lifting" [ForAll ("f" :| [])] $
         method "left" :@ (method "arr" :@ "f") =:= method "arr" :@ (fn QLeftArrow :@ "f")
@@ -1235,7 +1208,6 @@ type ArrowApply_OutputComposition p = forall a b c. p b c -> p (p a b,a) c
 lawsArrowApply :: Article
 lawsArrowApply = Article Documented
   (ForLaw "Input composition")
-  []
   [ Spec ''ArrowApply_Evaluation $
       Law "Evaluation" [] $
         method "first" :@ (method "arr" :@ lam "x" (method "arr" :@ lam "y" (fn QPair :@ "x" :@ "y"))) >.> method "app" =:=
@@ -1259,8 +1231,7 @@ type ArrowLoop_Superposing p = forall a b c d. p (a,d) (b,d) -> p (c,a) (c,b)
 
 lawsArrowLoop :: Article
 lawsArrowLoop = Article Documented
-  "extension loop (arr f) = arr (\\b -> fst (fix (\\(c,d) -> f (b,d))))"
-  ["The feedback tuple uses a lazy pattern. The printed strict match forces the very pair being tied, even for constant output."]
+  Editorial
   [ Spec ''ArrowLoop_Extension $
       Law "Extension" [ForAll ("f" :| [])] $
         method "loop" :@ (method "arr" :@ "f") =:=
@@ -1290,8 +1261,7 @@ type ArrowZero_WhenArrowPlusIsPresentRight p = forall a b. T.ArrowPlus p => p a 
 
 lawsArrowZero :: Article
 lawsArrowZero = Article Unspecified
-  "class Arrow a => ArrowZero (a :: Type -> Type -> Type) where"
-  ["ArrowZero alone states no equation. These two identities require ArrowPlus."]
+  Editorial
   [ Spec ''ArrowZero_WhenArrowPlusIsPresentLeft $
       Law "When ArrowPlus is present · left" [ForAll ("f" :| [])] $
         at "p" ArrowPlus "<+>" :@ method "zeroArrow" :@ "f" =:= "f"
@@ -1306,7 +1276,6 @@ type ArrowPlus_Identity p = forall a b. p a b -> p a b
 lawsArrowPlus :: Article
 lawsArrowPlus = Article Descriptive
   (ForLaw "Associativity")
-  []
   [ Spec ''ArrowPlus_Associativity $
       Law "Associativity" [ForAll ("f" :| ["g", "h"])] $
         method "<+>" :@ (method "<+>" :@ "f" :@ "g") :@ "h" =:=
@@ -1322,8 +1291,7 @@ type Contravariant_ConstantInput f = forall a b. b -> f b -> f a
 
 lawsContravariant :: Article
 lawsContravariant = Article Documented
-  "Identity contramap id = id Composition contramap (g . f) = contramap f . contramap g"
-  []
+  Editorial
   [ Spec ''Contravariant_Identity $
       Law "Identity" [] $ method "contramap" :@ fnId =:= fnId
   , Spec ''Contravariant_Composition $
@@ -1340,7 +1308,6 @@ type Divise_WithCompatibleDivisible f = forall a b c. T.Divisible f => (a -> (b,
 lawsDivise :: Article
 lawsDivise = Article Documented
   (ForLaw "With compatible Divisible")
-  ["Splitting duplicates the same input. This specialises the more general Day convolution associativity."]
   [ Spec ''Divise_AssociativityOfSplitting $
       Law "Associativity of splitting" [ForAll ("x" :| ["y", "z"]), bothWith "divise"] $
         Ref (LocalName "both") :@ (Ref (LocalName "both") :@ "x" :@ "y") :@ "z" =:=
@@ -1368,8 +1335,7 @@ type Divisible_Mapping f = forall a b. (a -> b) -> f b -> f a
 
 lawsDivisible :: Article
 lawsDivisible = Article Documented
-  "divide delta m conquer = m"
-  ["The diagonal gives a monoid on consumers of the same input. The general laws also cover different inputs."]
+  Editorial
   [ Spec ''Divisible_DiagonalRight $
       Law "Right identity on the diagonal" [ForAll ("m" :| []), delta] $
         splitWith "m" (method "conquer") =:= "m"
@@ -1407,8 +1373,7 @@ type Decide_WithCompatibleDecidable f = forall a b c. T.Decidable f => (a -> Eit
 
 lawsDecide :: Article
 lawsDecide = Article Descriptive
-  "The contravariant analogue of Alt."
-  ["The comparison with choose requires a compatible Decidable instance."]
+  Editorial
   [ Spec ''Decide_Reassociation $
       Law "Reassociation" [ForAll ("x" :| ["y", "z"]), routeWith "decide", assocSum] $
         Ref (LocalName "route") :@ (Ref (LocalName "route") :@ "x" :@ "y") :@ "z" =:=
@@ -1426,8 +1391,7 @@ type Conclude_LeftIdentityOnTheLiveBranch t = forall a b. (a -> Either b a) -> t
 
 lawsConclude :: Article
 lawsConclude = Article Descriptive
-  "Conclude acts as an identity with decide"
-  ["The informal identities omit the change of input type. The Void branch is eliminated by contramap. For the same-input equations the decision must preserve the live value."]
+  Editorial
   [ Spec ''Conclude_LeftUnit $
       Law "Left unit" [ForAll ("x" :| []), routeWith "decide", noneWith "conclude"] $
         Ref (LocalName "route") :@ Ref (LocalName "none") :@ "x" =:=
@@ -1456,8 +1420,7 @@ type Decidable_RightUnit f = forall a. f a -> f (Either a Void)
 
 lawsDecidable :: Article
 lawsDecidable = Article Documented
-  "choose Left m (lose f) = m"
-  ["The published definition of f' has the wrong injections. Route the first two cases through Left and Right . Left."]
+  Editorial
   [ Spec ''Decidable_ChooseLeft $
       Law "Choose left" [ForAll ("m" :| ["f"])] $
         method "choose" :@ fn QLeft :@ "m" :@ (method "lose" :@ "f") =:= "m"
@@ -1499,7 +1462,6 @@ type Profunctor_RmapComposition p = forall a b c d. (b -> c) -> (a -> b) -> p d 
 lawsProfunctor :: Article
 lawsProfunctor = Article Documented
   (ForLaw "Coherence")
-  ["The cast laws follow Data.Profunctor.Unsafe. A supplied cast must be operationally the identity. The Coercible constraint alone cannot enforce this."]
   [ Spec ''Profunctor_Identity $
       Law "Identity" [] $ method "dimap" :@ fnId :@ fnId =:= fnId
   , Spec ''Profunctor_Composition $
@@ -1543,7 +1505,6 @@ type Invariant_WithContravariant f = forall a b. T.Contravariant f => (a -> b) -
 lawsInvariant :: Article
 lawsInvariant = Article Documented
   (ForLaw "Identity")
-  ["Agreement with fmap or contramap applies to the corresponding induced instance."]
   [ Spec ''Invariant_Identity $
       Law "Identity" [] $ method "invmap" :@ fnId :@ fnId =:= fnId
   , Spec ''Invariant_Composition $
@@ -1563,8 +1524,7 @@ type Inply_Reshaping f = forall a b c. (a -> b -> c) -> (c -> (a,b)) -> f a -> f
 
 lawsInply :: Article
 lawsInply = Article Descriptive
-  "A simplified version of gather that combines into a tuple."
-  ["The class description says both components are used and also says “exactly one”. Pairing uses both components. The equations do not specify how often either is evaluated."]
+  Editorial
   [ Spec ''Inply_Pairing $
       Law "Pairing" [] $ method "gathered" =:= method "gather" :@ fn QPair :@ fnId
   , Spec ''Inply_Reshaping $
@@ -1578,8 +1538,7 @@ type Inplicative_RightUnit f = forall a. f a -> f a
 
 lawsInplicative :: Article
 lawsInplicative = Article Descriptive
-  "The invariant counterpart of Applicative and Divisible."
-  []
+  Editorial
   [ Spec ''Inplicative_LeftUnit $
       Law "Left unit" [ForAll ("x" :| [])] $
         method "invmap" :@ fn QSnd :@ (fn QPair :@ fn QUnit) :@ (method "gathered" :@ (method "knot" :@ fn QUnit) :@ "x") =:=
@@ -1595,8 +1554,7 @@ type Inalt_Reshaping f = forall a b c. (a -> c) -> (b -> c) -> (c -> Either a b)
 
 lawsInalt :: Article
 lawsInalt = Article Descriptive
-  "it will only ever use exactly one of the options given in order to fulfil its job."
-  ["The equations relate the two operations. They do not count evaluations of the branches."]
+  Editorial
   [ Spec ''Inalt_TaggedChoice $
       Law "Tagged choice" [] $
         method "swerved" =:= method "swerve" :@ fn QLeft :@ fn QRight :@ fnId
@@ -1611,8 +1569,7 @@ type Inplus_RightUnit f = forall a. f a -> f a
 
 lawsInplus :: Article
 lawsInplus = Article Descriptive
-  "The invariant counterpart of Alt and Conclude."
-  ["The passage calls this an Alt analogue. The added empty choice corresponds to Plus."]
+  Editorial
   [ Spec ''Inplus_LeftUnit $
       Law "Left unit" [ForAll ("x" :| [])] $
         method "invmap" :@ (fn QEither :@ fn QAbsurd :@ fnId) :@ fn QRight :@ (method "swerved" :@ (method "reject" :@ fnId) :@ "x") =:=
@@ -1627,8 +1584,7 @@ type Internative_InheritedProduct f = forall a b. f a -> f b -> f (a,b)
 
 lawsInternative :: Article
 lawsInternative = Article Descriptive
-  "The invariant counterpart to Alternative and Decidable: represents a combination of both Applicative and Alt, or Divisible and Conclude."
-  ["These are inherited agreements. The class adds no methods."]
+  Editorial
   [ Spec ''Internative_InheritedChoice $
       Law "Inherited choice" [] $
         method "swerved" =:= method "swerve" :@ fn QLeft :@ fn QRight :@ fnId
@@ -1644,7 +1600,6 @@ type Unzip_Mapping f = forall a b c. (a -> (b,c)) -> f a -> (f b,f c)
 lawsUnzip :: Article
 lawsUnzip = Article Documented
   (ForLaw "Reconstruction")
-  ["Recovery after zipping arbitrary shapes can fail when their intersection loses positions."]
   [ Spec ''Unzip_Projections $
       Law "Projections" [ForAll ("p" :| [])] $
         method "unzip" :@ "p" =:=
@@ -1677,8 +1632,7 @@ type Zip_AbsorptionByUnion f = forall a b. f a -> f b -> f (T.These a (a,b))
 
 lawsZip :: Article
 lawsZip = Article Documented
-  "Associativity zip x (zip y z) ≡ assoc <$> zip (zip x y) z"
-  ["The zipWith line needs uncurry f to map a binary function over pairs. The converse distribution with distrThesePair fails on lists."]
+  Editorial
   [ Spec ''Zip_Converse $
       Law "Converse distribution" [ForAll ("xs" :| ["ys","zs"])] $
         fn QDistrThesePair `mappedOver` (method "align" :@ (method "zip" :@ "xs" :@ "ys") :@ "zs") =:=
@@ -1737,7 +1691,6 @@ type Repeat_RightProjection f = forall a b. a -> f b -> f b
 lawsRepeat :: Article
 lawsRepeat = Article Documented
   (ForLaw "Left projection")
-  ["Pair-valued versions retain the repeated element before projecting."]
   [ Spec ''Repeat_LeftUnit $
       Law "Left unit" [ForAll ("a" :| ["ys"])] $
         method "zip" :@ (method "repeat" :@ "a") :@ "ys" =:= method "fmap" :@ (fn QPair :@ "a") :@ "ys"
@@ -1762,8 +1715,7 @@ type Semialign_Alignedness f = forall a b. T.Foldable f => f a -> f b -> [a]
 
 lawsSemialign :: Article
 lawsSemialign = Article Documented
-  "Commutativity align x y ≡ swap <$> align y x"
-  ["For Foldable containers the Haddock also requires that collecting the left values in fold order recovers the original list. Neither loss nor duplication is allowed."]
+  Editorial
   [ Spec ''Semialign_Idempotence $
       Law "Idempotence" [] $
         fn QJoin :@ method "align" =:= method "fmap" :@ (fn QJoin :@ fn QThese)
@@ -1795,8 +1747,7 @@ type Align_RightUnit f = forall a b. f a -> f (T.These a b)
 
 lawsAlign :: Article
 lawsAlign = Article Documented
-  "(`align` nil) ≡ fmap This (nil `align`) ≡ fmap That"
-  []
+  Editorial
   [ Spec ''Align_LeftUnit $
       Law "Left unit" [] $
         method "align" :@ method "nil" =:= method "fmap" :@ fn QThat
@@ -1812,7 +1763,6 @@ type Unalign_Mapping f = forall a b c. (a -> T.These b c) -> f a -> (f b,f c)
 lawsUnalign :: Article
 lawsUnalign = Article Documented
   (ForLaw "Reconstruction")
-  []
   [ Spec ''Unalign_Recovery $
       Law "Recovery" [ForAll ("xs" :| ["ys"])] $
         method "unalign" :@ (method "align" :@ "xs" :@ "ys") =:= fn QPair :@ "xs" :@ "ys"
@@ -1830,8 +1780,7 @@ type Crosswalk_Empty t = forall a b f. T.Align f => t a -> f (t b)
 
 lawsCrosswalk :: Article
 lawsCrosswalk = Article Documented
-  "crosswalk (const nil) = const nil crosswalk f = sequenceL . fmap f"
-  []
+  Editorial
   [ Spec ''Crosswalk_Sequencing $
       Law "Sequencing" [] $ method "sequenceL" =:= method "crosswalk" :@ fnId
   , Spec ''Crosswalk_Mapping $
@@ -1848,8 +1797,7 @@ type Keyed_Composition f = forall a b c. (T.Key f -> b -> c) -> (T.Key f -> a ->
 
 lawsKeyed :: Article
 lawsKeyed = Article Unspecified
-  "class Functor f => Keyed (f :: Type -> Type) where"
-  ["Forgetting the key should recover the Functor action. Composition assumes that mapping preserves keys."]
+  Editorial
   [ Spec ''Keyed_ForgetTheKey $
       Law "Forget the key" [ForAll ("f" :| [])] $
         method "mapWithKey" :@ (fn QConst :@ "f") =:= method "fmap" :@ "f"
@@ -1871,7 +1819,6 @@ type KeyZip_Application f = forall a b. f (a -> b) -> f a -> f b
 lawsKeyZip :: Article
 lawsKeyZip = Article Documented
   (ForLaw "Symmetry")
-  ["The symmetry line supplies three arguments to zip. We use zipWith for its combining function."]
   [ Spec ''KeyZip_Pairing $
       Law "Pairing" [] $ method "zip" =:= method "zipWith" :@ fn QPair
   , Spec ''KeyZip_Mapping $
@@ -1901,8 +1848,7 @@ type ZipWithKey_Application f = forall a b. f (T.Key f -> a -> b) -> f a -> f b
 
 lawsZipWithKey :: Article
 lawsZipWithKey = Article Unspecified
-  "class (Keyed f, Zip f) => ZipWithKey (f :: Type -> Type) where"
-  ["Pairing should attach the key of the result at each position. No order on keys is assumed."]
+  Editorial
   [ Spec ''ZipWithKey_IgnoreKeys $
       Law "Ignore keys" [ForAll ("f" :| [])] $
         method "zipWithKey" :@ (fn QConst :@ "f") =:= method "zipWith" :@ "f"
@@ -1920,8 +1866,7 @@ type Lookup_Agreement f = forall a. T.Indexable f => T.Key f -> f a -> a -> Mayb
 
 lawsLookup :: Article
 lawsLookup = Article Unspecified
-  "class Lookup (f :: Type -> Type) where"
-  ["The proposed agreement with lookupDefault only covers successful lookups on an Indexable structure. A partial Lookup alone gives no such guarantee."]
+  Editorial
   [ Spec ''Lookup_DefaultForTotalIndexing $
       Law "Default for total indexing" [ForAll ("k" :| ["xs"])] $
         fn QLookupDefault :@ "k" :@ "xs" =:=
@@ -1935,8 +1880,7 @@ type Indexable_PresentKeys f = forall a. T.Key f -> f a -> a -> a
 
 lawsIndexable :: Article
 lawsIndexable = Article Unspecified
-  "class Lookup f => Indexable (f :: Type -> Type) where"
-  ["Only keys returning Just are covered. Failure behaviour of partial indexing is unspecified."]
+  Editorial
   [ Spec ''Indexable_PresentKeys $
       Law "Present keys" [ForAll ("k" :| ["xs", "a"]), Assuming (method "lookup" :@ "k" :@ "xs") (fn QJust :@ "a")] $
         method "index" :@ "xs" :@ "k" =:= "a"
@@ -1947,8 +1891,7 @@ type Adjustable_Replace f = forall a. T.Key f -> a -> f a -> f a
 
 lawsAdjustable :: Article
 lawsAdjustable = Article Unspecified
-  "class Functor f => Adjustable (f :: Type -> Type) where"
-  ["Replacement is adjustment by a constant function. Behaviour at missing keys is left open."]
+  Editorial
   [ Spec ''Adjustable_Identity $
       Law "Identity" [ForAll ("k" :| [])] $ method "adjust" :@ fnId :@ "k" =:= fnId
   , Spec ''Adjustable_Replace $
@@ -1963,8 +1906,7 @@ type FoldableWithKey_Foldr t = forall a b. (a -> b -> b) -> b -> t a -> b
 
 lawsFoldableWithKey :: Article
 lawsFoldableWithKey = Article Unspecified
-  "class Foldable t => FoldableWithKey (t :: Type -> Type) where"
-  ["Ignoring keys should preserve the order of the underlying fold."]
+  Editorial
   [ Spec ''FoldableWithKey_ForgetKeys $
       Law "Forget keys" [ForAll ("f" :| [])] $
         method "foldMapWithKey" :@ (fn QConst :@ "f") =:= method "foldMap" :@ "f"
@@ -1983,8 +1925,7 @@ type FoldableWithKey1_ForgetKeys t = forall a b. T.Semigroup b => (a -> b) -> t 
 
 lawsFoldableWithKey1 :: Article
 lawsFoldableWithKey1 = Article Unspecified
-  "class (Foldable1 t, FoldableWithKey t) => FoldableWithKey1 (t :: Type -> Type) where"
-  ["The underlying non-empty fold needs only a Semigroup."]
+  Editorial
   [ Spec ''FoldableWithKey1_ForgetKeys $
       Law "Forget keys" [ForAll ("f" :| [])] $
         method "foldMapWithKey1" :@ (fn QConst :@ "f") =:= method "foldMap1" :@ "f"
@@ -1997,8 +1938,7 @@ type TraversableWithKey_Monadic t = forall a b m. T.Monad m => (T.Key t -> a -> 
 
 lawsTraversableWithKey :: Article
 lawsTraversableWithKey = Article Unspecified
-  "class (Keyed t, FoldableWithKey t, Traversable t) => TraversableWithKey (t :: Type -> Type) where"
-  ["Identity and Const compare traversal with the mapping and folding instances at the same keys."]
+  Editorial
   [ Spec ''TraversableWithKey_ForgetKeys $
       Law "Forget keys" [ForAll ("f" :| [])] $
         method "traverseWithKey" :@ (fn QConst :@ "f") =:= method "traverse" :@ "f"
@@ -2017,8 +1957,7 @@ type TraversableWithKey1_ForgetKeys t = forall a b f. T.Apply f => (a -> f b) ->
 
 lawsTraversableWithKey1 :: Article
 lawsTraversableWithKey1 = Article Unspecified
-  "class (Traversable1 t, FoldableWithKey1 t, TraversableWithKey t) => TraversableWithKey1 (t :: Type -> Type) where"
-  ["The effect needs only Apply. Forgetting the keys should recover traverse1."]
+  Editorial
   [ Spec ''TraversableWithKey1_ForgetKeys $
       Law "Forget keys" [ForAll ("f" :| [])] $
         method "traverseWithKey1" :@ (fn QConst :@ "f") =:= method "traverse1" :@ "f"
@@ -2031,7 +1970,6 @@ type FunctorWithIndex_Composition i f = forall a b c. (i -> b -> c) -> (i -> a -
 lawsFunctorWithIndex :: Article
 lawsFunctorWithIndex = Article Documented
   (ForLaw "Composition")
-  []
   [ Spec ''FunctorWithIndex_ForgetIndices $
       Law "Forget indices" [ForAll ("f" :| [])] $
         method "imap" :@ (fn QConst :@ "f") =:= method "fmap" :@ "f"
@@ -2053,7 +1991,6 @@ type FoldableWithIndex_FoldmapStrict i t = forall a b. T.Monoid b => (a -> b) ->
 lawsFoldableWithIndex :: Article
 lawsFoldableWithIndex = Article Documented
   (ForLaw "Forget indices in foldl'")
-  ["The strict left fold in this version places l on the wrong side of const. The corrected equation supplies the index-ignoring step to ifoldl'."]
   [ Spec ''FoldableWithIndex_ForgetIndices $
       Law "Forget indices" [] $
         method "foldMap" =:= method "ifoldMap" .:. fn QConst
@@ -2084,7 +2021,6 @@ type TraversableWithIndex_IndexedTraversalOptic i t = forall a b f. T.Applicativ
 lawsTraversableWithIndex :: Article
 lawsTraversableWithIndex = Article Documented
   (ForLaw "Identity")
-  []
   [ Spec ''TraversableWithIndex_ForgetIndices $
       Law "Forget indices" [ForAll ("f" :| [])] $
         method "itraverse" :@ (fn QConst :@ "f") =:= method "traverse" :@ "f"
@@ -2111,8 +2047,7 @@ type SemialignWithIndex_IndexAfterAligning i f = forall a b c. (i -> T.These a b
 
 lawsSemialignWithIndex :: Article
 lawsSemialignWithIndex = Article Descriptive
-  "Indexed version of Semialign."
-  []
+  Editorial
   [ Spec ''SemialignWithIndex_IndexAfterAligning $
       Law "Index after aligning" [ForAll ("f" :| ["xs", "ys"])] $
         method "ialignWith" :@ "f" :@ "xs" :@ "ys" =:=
@@ -2124,8 +2059,7 @@ type ZipWithIndex_IndexAfterZipping i f = forall a b c. (i -> a -> b -> c) -> f 
 
 lawsZipWithIndex :: Article
 lawsZipWithIndex = Article Descriptive
-  "Indexed version of Zip."
-  []
+  Editorial
   [ Spec ''ZipWithIndex_ForgetIndices $
       Law "Forget indices" [ForAll ("f" :| [])] $
         method "izipWith" :@ (fn QConst :@ "f") =:= method "zipWith" :@ "f"
@@ -2140,7 +2074,6 @@ type RepeatWithIndex_WithRepresentable i f = forall a. (T.Representable f, i ~ T
 lawsRepeatWithIndex :: Article
 lawsRepeatWithIndex = Article Descriptive
   (ForLaw "With Representable")
-  ["The representation type must equal the index type, with matching indexing conventions."]
   [ Spec ''RepeatWithIndex_Constant $
       Law "Constant" [ForAll ("a" :| [])] $
         method "irepeat" :@ (fn QConst :@ "a") =:= method "repeat" :@ "a"
@@ -2158,8 +2091,7 @@ type Filterable_Drain f = forall a b. f a -> f b
 
 lawsFilterable :: Article
 lawsFilterable = Article Documented
-  "conservation mapMaybe (Just . f) ≡ fmap f"
-  []
+  Editorial
   [ Spec ''Filterable_Identity $
       Law "Identity" [] $ method "mapMaybe" :@ fn QJust =:= fnId
   , Spec ''Filterable_Composition $
@@ -2193,8 +2125,7 @@ type Witherable_PureFilterViaIdentity t = forall a b. (a -> Maybe b) -> t a -> I
 
 lawsWitherable :: Article
 lawsWitherable = Article Documented
-  "composition Compose . fmap (wither f) . wither g ≡ wither (Compose . fmap (wither f) . g)"
-  ["The Identity law is a specialisation of the pure equation. Composition uses the Witherable instance of Maybe inside the first effect."]
+  Editorial
   [ Spec ''Witherable_Traversal $
       Law "Traversal" [ForAll ("f" :| [])] $
         method "wither" :@ "f" =:= at "f" Functor "fmap" :@ method "catMaybes" .:. method "traverse" :@ "f"
@@ -2238,7 +2169,6 @@ type FilterableWithIndex_Filtering i t = forall a. (a -> Bool) -> (i -> a -> Boo
 lawsFilterableWithIndex :: Article
 lawsFilterableWithIndex = Article Documented
   (ForLaw "Filtering")
-  ["The displayed predicate omits the lambda binding i and x."]
   [ Spec ''FilterableWithIndex_ForgetIndices $
       Law "Forget indices" [ForAll ("f" :| [])] $
         method "imapMaybe" :@ (fn QConst :@ "f") =:= method "mapMaybe" :@ "f"
@@ -2256,8 +2186,7 @@ type WitherableWithIndex_Filtering i t = forall a f. T.Applicative f => (i -> a 
 
 lawsWitherableWithIndex :: Article
 lawsWitherableWithIndex = Article Documented
-  "iwither (i -> pure . f i) ≡ pure . imapMaybe f"
-  ["The indexed pure-filter equation omits the lambda binding i."]
+  Editorial
   [ Spec ''WitherableWithIndex_Traversal $
       Law "Traversal" [ForAll ("f" :| [])] $
         method "iwither" :@ "f" =:= at "f" Functor "fmap" :@ method "catMaybes" .:. method "itraverse" :@ "f"
@@ -2287,8 +2216,7 @@ type Distributive_MonadicCollection g = forall a b m. T.Monad m => (a -> g b) ->
 
 lawsDistributive :: Article
 lawsDistributive = Article Documented
-  "distribute = collect id distribute . distribute = id"
-  ["Double distribution and collection through Compose require two Distributive functors. In collectM the source omits the argument f on the left."]
+  Editorial
   [ Spec ''Distributive_Identity $
       Law "Identity" [] $
         method "distribute" .:. fn QIdentity =:= method "fmap" :@ fn QIdentity
@@ -2322,8 +2250,7 @@ type Representable_Injection f = forall a. T.Monad f => a -> f a
 
 lawsRepresentable :: Article
 lawsRepresentable = Article Documented
-  "tabulate . index ≡ id index . tabulate ≡ id"
-  ["The return equation requires a compatible Monad, which Representable alone does not supply."]
+  Editorial
   [ Spec ''Representable_Tabulation $
       Law "Tabulation" [] $ method "tabulate" .:. method "index" =:= fnId
   , Spec ''Representable_Indexing $
@@ -2349,8 +2276,7 @@ type Adjunction_LeftAdjunctOfCounit f u = forall a. u a -> u a
 
 lawsAdjunction :: Article
 lawsAdjunction = Article Documented
-  "unit = leftAdjunct id counit = rightAdjunct id"
-  []
+  Editorial
   [ Spec ''Adjunction_LeftTriangle $
       Law "Left triangle" [] $ method "counit" .:. at "f" Functor "fmap" :@ method "unit" =:= fnId
   , Spec ''Adjunction_RightTriangle $
@@ -2389,7 +2315,6 @@ type ContraRepresentable_MappingWithRep f = forall a b. (a -> Either b (T.Contra
 lawsContraRepresentable :: Article
 lawsContraRepresentable = Article Documented
   (ForLaw "Mapping with a representation")
-  []
   [ Spec ''ContraRepresentable_Tabulation $
       Law "Tabulation" [] $ method "tabulate" .:. method "index" =:= fnId
   , Spec ''ContraRepresentable_Indexing $
@@ -2411,8 +2336,7 @@ type ContraAdjunction_SecondTriangle f g = forall a. g a -> g a
 
 lawsContraAdjunction :: Article
 lawsContraAdjunction = Article Documented
-  "rightAdjunct unit = id leftAdjunct counit = id"
-  ["The hom-set correspondence reverses the first argument."]
+  Editorial
   [ Spec ''ContraAdjunction_RoundTrip $
       Law "Round trip" [] $ method "rightAdjunct" .:. method "leftAdjunct" =:= fnId
   , Spec ''ContraAdjunction_ReverseRoundTrip $
@@ -2441,7 +2365,6 @@ type ComonadApply_AgreementWithApplicative w = forall a b. T.Applicative w => w 
 lawsComonadApply :: Article
 lawsComonadApply = Article Documented
   (ForLaw "Duplication")
-  ["Agreement with (<*>) requires an Applicative instance."]
   [ Spec ''ComonadApply_Extraction $
       Law "Extraction" [ForAll ("p" :| ["q"])] $
         method "extract" :@ (method "<@>" :@ "p" :@ "q") =:=
@@ -2469,8 +2392,7 @@ type ComonadEnv_Extension e w = forall a b. (w a -> b) -> w a -> e
 
 lawsComonadEnv :: Article
 lawsComonadEnv = Article Unspecified
-  "class Comonad w => ComonadEnv e (w :: Type -> Type) | w -> e where"
-  ["The proposed environment laws require observation to survive mapping and extension."]
+  Editorial
   [ Spec ''ComonadEnv_StableEnvironment $
       Law "Stable environment" [ForAll ("f" :| ["w"])] $
         method "ask" :@ (method "fmap" :@ "f" :@ "w") =:= method "ask" :@ "w"
@@ -2490,8 +2412,7 @@ type ComonadStore_Experiment s w = forall a f. T.Functor f => (s -> f s) -> w a 
 
 lawsComonadStore :: Article
 lawsComonadStore = Article Unspecified
-  "class Comonad w => ComonadStore s (w :: Type -> Type) | w -> s where"
-  ["Read the proposed store laws as observations at a position, with seek moving the focus without rewriting the store."]
+  Editorial
   [ Spec ''ComonadStore_CurrentPosition $
       Law "Current position" [ForAll ("w" :| [])] $
         method "peek" :@ (method "pos" :@ "w") :@ "w" =:= method "extract" :@ "w"
@@ -2522,8 +2443,7 @@ type ComonadTraced_ZeroDisplacementForAMonoid m w = forall a. T.Monoid m => w a 
 
 lawsComonadTraced :: Article
 lawsComonadTraced = Article Unspecified
-  "class Comonad w => ComonadTraced m (w :: Type -> Type) | w -> m where"
-  ["This proposed identity requires a Monoid on the displacement type."]
+  Editorial
   [ Spec ''ComonadTraced_ZeroDisplacementForAMonoid $
       Law "Zero displacement for a monoid" [ForAll ("w" :| [])] $
         method "trace" :@ at "m" Monoid "mempty" :@ "w" =:= method "extract" :@ "w"

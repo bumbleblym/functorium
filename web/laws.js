@@ -1,8 +1,9 @@
-// Project a v2 law index for the inspector. A downloaded v1 snapshot
+// Project the law index for the inspector. A downloaded v1 snapshot
 // already contains its display fields. Never mutate the imported JSON.
 export function projectCatalogue(data) {
   if (data.schemaVersion === 1) return data
-  if (data.schemaVersion !== 2) throw new Error('Unsupported catalogue version')
+  const current = data.schemaVersion === 3
+  if (!current && data.schemaVersion !== 2) throw new Error('Unsupported catalogue version')
   const {symbols,blocks,contexts,quotations,claims:facts,modules,works,editorial,observations,articles} = data.lawBook
   const classes = new Map(data.relationships.filter(e => e.kind === 'equivalence')
     .map(e => [e.presentationId,e.classId]).concat(contexts))
@@ -22,6 +23,11 @@ export function projectCatalogue(data) {
   const packages = new Map(Object.entries(data.packages).map(([name,version]) => [name,{name,version,modules:[]}]))
   const claims = new Map()
   const key = ref => JSON.stringify([ownerId(ref.lawOwner),ref.lawName])
+  const assessment = new Map(data.lawAssessment?.map(([r,scope,bad]) => [key(r),{scope,bad}]))
+  const trials = new Map(data.lawBook.trials?.map(([r,heads]) => [key(r),heads.length]))
+  const descriptions = {AllInstances:'Required',Desirable:'Ideal',Restricted:'Named',Refuted:'Refuted',Conjecture:'Conjecture'}
+  const support = new Map(), ours = new Map(), notes = new Map(), summary = new Map()
+  const selections = new Map()
   function passages(ps,publication) {
     return ps.map(([q,links]) => {
       const quotationText = quotations[q]
@@ -31,22 +37,40 @@ export function projectCatalogue(data) {
         const {kind,contents} = disposition
         if (kind === 'written') {
           const [ref,wording] = contents
+          if (current && wording.kind === 'denial') support.set(wording.contents[0],{kind:'byQuotation'})
           const k = key(ref)
           if (!claims.has(k)) claims.set(k,[])
           claims.get(k).push({quotationText,wording,publication})
           return {...entry,wording,disposition:{kind,contents:ref}}
         }
-        if (kind === 'refers' && contents[0].kind === 'documentTarget') {
-          const [target,why] = contents
-          const doc = docs.get(target.contents)
-          if (!doc) throw new Error('Unknown document ' + target.contents)
-          return {...entry,disposition:{kind,contents:[{...target,contents:doc.citation},why]}}
+        if (kind === 'refers') {
+          const [dest,why] = contents
+          const [base,at] = dest.kind === 'within' ? dest.contents : [dest]
+          const target = {...base,at}
+          if (target.kind === 'documentTarget') {
+            const doc = docs.get(target.contents)
+            if (!doc) throw new Error('Unknown document ' + target.contents)
+            target.contents = doc.citation
+          }
+          return {...entry,disposition:{kind,contents:[target,why]}}
         }
         return {...entry,disposition}
       })
       return {quotationText,assertions}
     })
   }
+  if (current) {
+    for (const {quotationText,assertions} of passages(editorial)) for (const {disposition} of assertions) {
+      const {kind,contents:c} = disposition
+      if (kind === 'original') ours.set(key(c[0]),{source:c[1],kind:c[2],statement:quotationText})
+      if (kind === 'supports') support.set(c[0],{kind:'byReason',contents:quotationText})
+      if (kind === 'summary') summary.set(c,quotationText)
+      if (kind === 'explains') {
+        if (!notes.has(c)) notes.set(c,[])
+        notes.get(c).push(quotationText)
+      }
+    }
+  } else for (const [ref,source,kind] of editorial) ours.set(key(ref),{source,kind})
   const pairs = rows => rows.map(([n,ps]) => [n,ps && passages(ps)])
   for (const [pkg,m] of modules) {
     const group = packages.get(pkg)
@@ -59,19 +83,21 @@ export function projectCatalogue(data) {
       mod.classes.push(cls)
       Object.assign(concepts[c.name],{package:pkg,module:m.name})
       declarations.set(c.name,c.methods.map(([n]) => n))
-      const {selection,...article} = articles[c.name]
+      const row = articles[c.name]
+      const {selection,...article} = current
+        ? {coverage:row[0],selection:row[1],lawless:row[2],notes:notes.get(c.name) ?? []} : row
+      selections.set(c.name,selection)
       const whole = cls.doc.concat(cls.methods.flatMap(([,rows]) => rows))
       const lines = whole.map(p => p.quotationText)
       lawSources[c.name] = {...article,passage:selection.kind === 'fullPassage' ? lines.join('\n')
-        : selection.kind === 'excerpt' ? selection.contents : undefined}
+        : selection.kind === 'excerpt' ? selection.contents : summary.get(c.name)}
     }
   }
   const documents = works.map(d => ({...d,entries:d.entries.map(([at,ps]) =>
     [at,passages(ps,{kind:'paper',citation:d.citation,location:at})])}))
-  const ours = new Map(editorial.map(([ref,source,kind]) => [key(ref),{source,kind}]))
   const refs = symbols.map(([r]) => r.kind === 'builtin' ? {...r,constructor:r.arity != null} : r)
   const fixities = new Map(symbols.map(([,op],i) => [refs[i],op]))
-  const env = {refs,fixities}
+  const env = {refs,fixities,legacy:!current}
   symbols.forEach(([, ,role],i) => { if (role) env[role] = refs[i] })
   for (const {owner,definitions} of blocks) {
     const id = ownerId(owner)
@@ -86,12 +112,14 @@ export function projectCatalogue(data) {
       if (!original && !statements.length) throw new Error('Unwritten law '+k)
       const forces = new Set(statements.map(s => s.wording.kind))
       const named = statements.flatMap(({wording:w}) => w.kind === 'only' ? w.contents : [])
-      const verdict = original ? (original.source === 'Proposed' ? 'Conjecture' : 'Required')
+      const verdict = current ? descriptions[assessment.get(k).scope] : original ? (original.source === 'Proposed' ? 'Conjecture' : 'Required')
         : forces.has('required') ? 'Required' : forces.has('ideal') ? 'Ideal'
         : forces.has('only') ? 'Named' : 'Refuted'
-      status[name] = {...original,verdict,...(named.length ? {named:[...new Set(named)]} : {})}
+      const labels = current ? named.map(([n,args]) => [n,...args].join(' ')) : named
+      status[name] = {...original,verdict,...(labels.length ? {named:[...new Set(labels)]} : {})}
+      if (current && owner.class) status[name].tested = trials.get(k) ?? 0
       if (owner.presentation) publication ??= statements.find(s => s.publication)?.publication
-      const selection = articles[id]?.selection
+      const selection = selections.get(id)
       if (selection?.kind === 'forLaw' && selection.contents === name)
         lawSources[id].passage = statements.find(s => !s.publication)?.quotationText
     }
@@ -105,10 +133,14 @@ export function projectCatalogue(data) {
   }
   const lawCases = observations.map(row => {
     const id = ownerId(row.law.lawOwner)
-    const credit = (lawSources[id]?.status ?? lawCredits[id])[row.law.lawName]
-    const type = row.instance.split(' ')[1].replace('(','')
-    const binds = credit.verdict === 'Required' || !!credit.named?.some(n => n.split(' ')[0] === type)
-    return {...row,binds,outcome:row.left === row.right ? 'Agrees' : 'Differs'}
+    const outcome = row.left === row.right ? 'Agrees' : 'Differs'
+    if (!current) return {...row,outcome}
+    const matches = head => JSON.stringify(head) === JSON.stringify(row.instance)
+    const declared = concepts[id].instances.find(i => matches(i.key))
+    const backing = support.get(row.support)
+    if (!declared || !backing) throw new Error('Unresolved observation ' + row.support)
+    const binds = assessment.get(key(row.law)).bad.some(matches)
+    return {...row,instance:declared.type,support:backing,supportId:row.support,binds,outcome}
   })
   return {...data,concepts,lawSources,lawCredits,lawSets,lawCases,
     lawRecord:{packages:[...packages.values()],documents}}
@@ -143,7 +175,7 @@ function projectLaw(tree,env,scope) {
   }
   const token = r => {
     const prefix = r.instance === '[]' ? 'List.' : r.instance === 'NonEmpty' ? 'NonEmpty.'
-      : r.kind === 'builtin' && scope.has(r.name) ? 'Function.' : ''
+      : env.legacy && r.kind === 'builtin' && scope.has(r.name) ? 'Function.' : ''
     return {ref:r,text:prefix+r.name}
   }
   const comma = {ref:env.pair,text:','}

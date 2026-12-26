@@ -1,0 +1,209 @@
+{-# OPTIONS_GHC -O0 #-}
+{-# LANGUAGE TemplateHaskell, RankNTypes, OverloadedStrings, ScopedTypeVariables #-}
+-- | Bounded falsification. Generate applications from the signature, and
+-- discover concrete dictionaries from the same inventory as the atlas.
+-- Unsupported shapes do not give rise to agreements.
+module Functorium.Law.Search (compileSearch, Trial, discrepancies, coverageOf) where
+
+import Control.Applicative (empty,Alternative)
+import Control.Exception (ErrorCall (..), IOException, catch, throwIO, evaluate)
+import Control.Monad (forM)
+import Data.Foldable (toList)
+import Data.List (find,sortOn)
+import qualified Data.Map.Strict as Map
+import qualified Data.Set as Set
+import Data.Maybe (mapMaybe,catMaybes)
+import Data.Text (Text)
+import qualified Data.Text as Text
+import qualified Functorium.Constructors as C
+import Functorium.Declarations
+import Functorium.Identifiers (ClassId, classSources)
+import Functorium.Law
+import Functorium.Law.Book
+import Functorium.Law.Check
+import qualified Functorium.Term as T
+import qualified Language.Haskell.TH as H
+import Language.Haskell.TH.Syntax (lift)
+
+type Samples a = [(Text,a)]
+data Kit f = Kit (forall a. a -> Maybe (f a)) (forall a. Samples (f a)) (f Bool -> IO Text)
+
+-- Observing the first few elements avoids forcing an infinite pure.
+-- A prefix difference refutes equality. Agreement proves nothing beyond it.
+foldKit :: forall f. (Applicative f,Foldable f) => (forall a. Samples (f a)) -> Kit f
+foldKit absent = Kit inject absent (pure . Text.pack . show . take 5 . toList)
+  where
+    -- A bounded output cannot rescue a filter which consumes an
+    -- infinite input without producing an element. Check injection first.
+    finite = length (take 6 (toList (pure () :: f ()))) <= 5
+    inject x = if finite then Just (pure x) else Nothing
+
+effectKit :: Kit IO
+effectKit = Kit (Just . pure) [("userError",throwIO (userError "probe")),("ErrorCall",throwIO (ErrorCall "probe"))] run
+  where
+    run action = ((Text.pack . show <$> action)
+      `catch` (\(e :: IOException) -> pure (Text.pack (show e))))
+      `catch` (\(ErrorCall msg) -> pure ("ErrorCall " <> Text.pack msg))
+
+values :: Kit f -> Samples a -> Samples (f a)
+values (Kit inject absent _) xs = [(Text.append "pure " n,y) | (n,x) <- xs, Just y <- [inject x]] ++ absent
+
+bits :: Samples Bool
+bits = [("False",False),("True",True)]
+strings :: Samples String
+strings = [("\"probe\"","probe"),("\"\"","")]
+functions :: Samples b -> Samples (a -> b)
+functions xs = [(Text.append "const " n,const x) | (n,x) <- xs]
+
+-- Exercise all functions on a two-point domain. In particular, a
+-- constant-only test misses argument swaps and lost dependencies.
+tables :: Samples b -> Samples (Bool -> b)
+tables xs = functions xs ++ [("False ↦ " <> x <> ", True ↦ " <> y, \v -> if v then b else a)
+            | (x,a) <- xs, (y,b) <- xs, x /= y]
+
+applyAt :: Sides f (a -> b) -> a -> Sides f b
+applyAt pair x = fmap ($ x) pair
+
+data Trial = Trial LawRef [Text] Int (Maybe LawCase)
+
+coverageOf :: Trial -> (LawRef,[Text],Int)
+coverageOf (Trial r h n _) = (r,h,n)
+
+discrepancies :: [Trial] -> [LawCase]
+discrepancies trials = [t | Trial _ _ _ (Just t) <- trials]
+
+compareSamples :: Kit f -> [Text] -> [([Text],Sides f (f Bool))] -> IO (Maybe Trial)
+compareSamples (Kit _ _ run) key xs = do
+  rows <- forM xs $ \(args,Sides ref _ x y) -> do
+    let inspect v = (run v >>= evaluate) `catch` (\(ErrorCall msg) -> pure ("error " <> Text.pack msg))
+    left <- inspect x
+    right <- inspect y
+    let owner = case lawOwner ref of ClassOwner k -> classLabel k; _ -> ""
+        statement = Text.intercalate "/" ("search" : owner : lawName ref : key)
+        input = if null args then "no arguments" else Text.intercalate "; " args
+    pure (LawCase ref key input statement left right)
+  case rows of
+    [] -> pure Nothing
+    t:_ -> pure (Just (Trial (caseLaw t) key (length rows) (find ((==Differs) . caseOutcome) rows)))
+
+-- Ground variables with Bool. Build functions, strings and applications
+-- structurally. The same domains serve equations of the same type.
+domain :: H.Name -> [H.Name] -> H.Name -> H.Type -> Maybe H.ExpQ
+domain f vars kit = go
+  where
+    go (H.VarT n) | n `elem` vars = Just [| bits |]
+    go (H.ConT n) | n == ''String = Just [| strings |]
+    go (H.AppT (H.VarT g) a) | g == f = (\xs -> [| values $(H.varE kit) $xs |]) <$> go a
+    -- When the input recurs in the result it can be fed back as a
+    -- fixed point. Strict tables would force the very value under
+    -- construction. Keep the non-strict constants in that domain.
+    go (H.AppT (H.AppT H.ArrowT (H.VarT v)) b) | v `elem` vars, not (occurs v b) =
+      (\ys -> [| tables $ys |]) <$> go b
+    go (H.AppT (H.AppT H.ArrowT a) b) = do
+      _ <- go a
+      (\ys -> [| functions $ys |]) <$> go b
+    go _ = Nothing
+    occurs v (H.VarT w) = v == w
+    occurs v (H.AppT g x) = occurs v g || occurs v x
+    occurs _ _ = False
+
+arrows :: H.Type -> ([H.Type],H.Type)
+arrows (H.AppT (H.AppT H.ArrowT a) b) = let (xs,y) = arrows b in (a:xs,y)
+arrows t = ([],t)
+
+-- Reified law contexts use the evidence library's class synonyms.
+constraint :: H.Name -> H.Type -> H.Q (Maybe ClassId)
+constraint f (H.AppT (H.ConT c) (H.VarT g)) | g == f = do
+  info <- H.reify c
+  let n = case info of
+        H.TyConI (H.TySynD _ [] (H.ConT x)) -> x
+        _ -> c
+  pure (lookup n [(q,k) | (k,_,_,q) <- classSources])
+constraint _ _ = pure Nothing
+
+-- Intersect classes by the exact GHC head, not by the type's printed
+-- name. Type variables in a head are instantiated at String only in
+-- unconstrained Type positions. Other heads remain visibly untested.
+heads :: Map.Map ClassId (Set.Set [Text])
+heads = Map.fromList [(classId d, Set.fromList [headKey i | i <- instanceDecls d, null (instanceContext i)]) | d <- declarations]
+
+carriers :: [ClassId] -> [(H.Type,[Text],H.ExpQ)]
+carriers [] = []
+carriers (cls:cs) = sortOn (\(_,k,_) -> k) (mapMaybe carrier (instanceDecls (declaration cls)))
+  where
+    same i c = Set.member (headKey i) (heads Map.! c)
+    lookupClass n = classId <$> find ((==n) . classNameGHC) declarations
+    has i q = maybe False (same i) (lookupClass q)
+    names = Map.fromList [(c,n) | (n,c) <- Map.toList C.byGHC]
+    carrier i | null (instanceContext i), all (same i) cs,
+                [T.App h args] <- instanceArguments i = do
+      ty <- case h of
+        T.Con c -> do
+          n <- Map.lookup c names
+          instantiate (H.ConT n) (T.constructorKind c) args
+        T.Former (T.Tensor T.Sum) -> instantiate (H.ConT ''Either) binary args
+        T.Former (T.Tensor T.Product) -> instantiate (H.TupleT 2) binary args
+        _ -> Nothing
+      kit <- if ty == H.ConT ''IO then Just [| effectKit |]
+        else if has i ''Applicative && has i ''Foldable
+          then Just (if has i ''Alternative
+                     then [| foldKit [("empty",empty)] |] else [| foldKit [] |])
+          else Nothing
+      pure (ty,headKey i,kit)
+    carrier _ = Nothing
+    binary = T.Arrow T.Covariant T.Type (T.Arrow T.Covariant T.Type T.Type)
+    instantiate ty (T.Arrow _ T.Type T.Type) [] = Just ty
+    instantiate ty (T.Arrow _ T.Type k) (T.App (T.Var _) []:args) =
+      instantiate (H.AppT ty (H.ConT ''String)) k args
+    instantiate _ _ _ = Nothing
+
+-- One polymorphic runner per eligible signature. The list of dictionaries
+-- to apply to it is generated, including heads without a curated example.
+compileSearch :: H.DecsQ
+compileSearch = do
+  batches <- mapM build [(c,spec) | c <- [minBound..maxBound], let Article _ _ specs = article c, spec <- specs]
+  let runner = H.mkName "runSearch"
+      calls = concatMap snd batches
+  entry <- H.valD (H.varP runner) (H.normalB [| catMaybes <$> sequence $(H.listE calls) |]) []
+  sig <- H.sigD runner [t| IO [Trial] |]
+  pure (concatMap fst batches ++ [sig,entry])
+  where
+    build (cls,Spec sig (Law _ ps (Conclusion _ _ []))) | all simple ps = do
+      info <- H.reify sig
+      kit <- H.newName "kit"
+      case info of
+        H.TyConI (H.TySynD _ [param] (H.ForallT vs predicates ty)) -> do
+          let f = tvName param
+              vars = map tvName vs
+              (inputs,out) = arrows ty
+          extra <- traverse (constraint f) predicates
+          case (out,sequence extra,traverse (domain f vars kit) inputs) of
+            (H.AppT (H.VarT g) (H.VarT v), Just cs, Just samples) | g == f && v `elem` vars ->
+              make cls sig f kit vars ps samples predicates (carriers (cls:cs))
+            _ -> pure ([],[])
+        _ -> pure ([],[])
+    build _ = pure ([],[])
+    simple ForAll{} = True
+    simple Define{} = True
+    simple _ = False
+    make _ _ _ _ _ _ _ _ [] = pure ([],[])
+    make cls sig f kit vars ps samples predicates instances = do
+      sides <- experiments [sig]
+      let runner = H.mkName ("search_" ++ H.nameBase sig)
+          binderCount = sum [length ns | ForAll ns <- ps]
+          constraints = H.AppT (H.ConT (classNameGHC (declaration cls))) (H.VarT f) : predicates
+      args <- mapM (const (H.newName "x")) samples
+      labels <- mapM (const (H.newName "label")) samples
+      key <- H.newName "key"
+      let comps = [H.bindS (H.tupP [H.varP l,H.varP x]) xs | (l,x,xs) <- zip3 labels args samples]
+          observer = H.varE (H.mkName ("observe_" ++ H.nameBase sig))
+          concrete = foldl H.appTypeE observer (H.varT f : map (const [t| Bool |]) vars)
+          (bound,trailing) = splitAt binderCount (map H.varE args)
+          applied = foldl (\fn x -> [| applyAt $fn $x |]) (foldl H.appE concrete bound) trailing
+          body = H.compE (comps ++ [H.noBindS (H.tupE [H.listE (map H.varE labels),applied])])
+      signature <- H.sigD runner (H.forallT [H.PlainTV f H.SpecifiedSpec] (pure constraints)
+                                    [t| Kit $(H.varT f) -> [Text] -> IO (Maybe Trial) |])
+      binding <- H.funD runner [H.clause [H.varP kit,H.varP key]
+                 (H.normalB [| compareSamples $(H.varE kit) $(H.varE key) $body |]) []]
+      let call (ty,k,model) = [| $(H.appTypeE (H.varE runner) (pure ty)) $model (map Text.pack $(lift (map Text.unpack k))) |]
+      pure (sides ++ [signature,binding],map call instances)

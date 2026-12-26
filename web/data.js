@@ -17,13 +17,24 @@ export function lawAddress(ref) {
 
 const pins = new Map(catalogue.lawRecord?.documents?.map(d => [d.citation,d.pin]))
 export function edition(citation) {
-  const {kind,contents:key} = pins.get(citation) ?? {}
+  return pinLink(pins.get(citation),citation.url)
+}
+export function targetLink({kind,contents}) {
+  if (kind === 'pinned') return pinLink(contents)
+  if (kind === 'packageFile') {
+    const [pkg,path] = contents
+    const version = pkg+'-'+packages[pkg]
+    return [version+' · '+path,'https://hackage-content.haskell.org/package/'+version+'/src/'+path]
+  }
+}
+function pinLink(pin,url) {
+  const {kind,contents:key} = pin ?? {}
   switch (kind) {
     case 'arXiv': return ['arXiv ' + key, 'https://arxiv.org/abs/' + key]
     case 'doi': return ['DOI ' + key, 'https://doi.org/' + key]
     case 'archived': return ['Archived ' + key[0], key[1]]
-    case 'gitRevision': return [key.join(' · '), key[0]]
-    case 'release': return [key.join(' '), citation.url]
+    case 'gitRevision': return [key[2]+' · '+key[1].slice(0,12), key[0]+'/blob/'+key[1]+'/'+key[2]]
+    case 'release': return [key.join(' '), url ?? 'https://hackage.haskell.org/package/'+key.join('-')]
   }
 }
 

@@ -3,9 +3,9 @@
 
 -- | The wire vocabulary. No TH names, quotation lookups, rendered equations,
 -- reverse links, class verdicts or hierarchy entries cross this boundary.
-module Functorium.LawExchange (Exchange, encodeBook, readBook) where
+module Functorium.LawExchange (Exchange, Language, localLanguage, encodeBook, readBook) where
 
-import Control.Monad (unless)
+import Control.Monad (unless,forM_)
 import Data.Aeson
 import Data.Aeson.Types (Parser)
 import Data.Foldable (toList)
@@ -18,7 +18,7 @@ import Data.Text (Text)
 import qualified Data.Text as Text
 import Functorium.Identifiers
 import Functorium.Law
-import qualified Functorium.Laws as Book
+import qualified Functorium.Law.Syntax as Syntax
 import GHC.Generics (Generic)
 
 -- Only law sets need their own class context. A presentation's class
@@ -28,17 +28,25 @@ data Block = Block { owner :: Owner, definitions :: [LawF Symbol] } deriving (Ge
 -- different readings of it can concern different owners.
 type Link = (Int, NE.NonEmpty Int)
 
+type Vocabulary = [(LawIdentifier,Maybe (Int,String),Maybe String)]
+type Contexts = [(String,ClassId)]
+data Language = Language Vocabulary Contexts deriving (Eq,Show)
+data Selection = Selection Coverage Excerpt (Map Text Text) deriving (Generic,Eq)
+instance ToJSON Selection
+instance FromJSON Selection
+
 data Exchange = Exchange
-  { symbols :: [(LawIdentifier,Maybe (Int,String),Maybe String)]
+  { symbols :: Vocabulary
   , blocks :: [Block]
-  , contexts :: [(String, ClassId)]
+  , contexts :: Contexts
   , quotations :: [Text]
   , claims :: [Assertion]
   , modules :: [(Package, ModuleF Link)]
   , works :: [DocumentF Link]
-  , editorial :: [OurStatement]
+  , editorial :: [Link]
   , observations :: [LawCase]
-  , articles :: Map ConceptId LawSource
+  , trials :: [(LawRef,[([Text],Int)])]
+  , articles :: Map ConceptId Selection
   } deriving (Generic, Eq)
 
 instance ToJSON Block
@@ -48,38 +56,49 @@ instance FromJSON Exchange
 
 type Groups = Map Owner [Law]
 
-encodeBook :: Map ConceptId LawSource -> LawRecord -> [LawCase] -> Groups -> Exchange
-encodeBook sources record cases groups =
-  Exchange [(r,fixity r,role r) | r <- refs]
-    [Block who (map (fmap (table Map.!)) ls) | (who,ls) <- Map.toAscList groups]
-    [(show k,Book.transformationOwner k) | SetOwner k <- Map.keys groups]
+localLanguage :: [(Owner,ClassId,[Law])] -> Language
+localLanguage book = Language [(r,fixity r,role r) | r <- refs]
+    [(show k,c) | (SetOwner k,c,_) <- book]
+  where
+    roles = [(builtin QPair,"pair"),(builtin QMinus,"minus"),
+             (builtin QDot,"dot"),(builtin QId,"identity")]
+    role r = lookup r roles
+    fixity r = case operator r of Just (Operator n a) -> Just (n, show a); _ -> Nothing
+    refs = Map.keys (Map.fromList [(r,()) | r <- map fst roles ++ [i | (_,_,ls) <- book, l <- ls, i <- identifiers l]])
+
+encodeBook :: Language -> Map ConceptId LawSource -> LawRecord -> [LawCase] -> Map LawRef [([Text],Int)] -> Groups -> Exchange
+encodeBook (Language vocabulary scope) sources record cases checked groups =
+  Exchange vocabulary
+    [Block who (map (fmap (\r -> Map.findWithDefault (Symbol (-1)) r table)) ls) | (who,ls) <- Map.toAscList groups]
+    scope
     (Map.keys quotes) (Map.keys facts)
     [(p,fmap link m) | (p,m) <- ms]
-    (map (fmap link) ds) (ourStatements record) cases sources
+    (map (fmap link) ds) (map link (ourStatements record)) cases (Map.toAscList checked) (Map.map project sources)
   where
     ms = [(pkgName p,m) | p <- recordPackages record, m <- pkgModules p]
     ds = documents record
-    ps = concatMap (toList . snd) ms ++ concatMap toList ds
+    project src = Selection (coverage src) sel (lawless src)
+      where sel = case selection src of Excerpt{} -> Editorial; other -> other
+    ps = concatMap (toList . snd) ms ++ concatMap toList ds ++ ourStatements record
     intern xs = Map.fromList (zip (Map.keys (Map.fromList [(x,()) | x <- xs])) [0..])
     quotes = intern (map quotationText ps)
     facts = intern (concatMap (toList . assertions) ps)
     link (Passage t as) = (quotes Map.! t,fmap (facts Map.!) as)
-    role r = lookup r [(builtin QPair,"pair"),(builtin QMinus,"minus"),
-                       (builtin QDot,"dot"),(builtin QId,"identity")]
-    fixity r = case operator r of Just (Operator n a) -> Just (n, show a); _ -> Nothing
-    table = Map.fromList (zip refs (map Symbol [0..]))
-    refs = Map.keys (Map.fromList [(r,()) | ls <- Map.elems groups, l <- ls, r <- identifiers l])
+    table = Map.fromList (zip [r | (r,_,_) <- vocabulary] (map Symbol [0..]))
 
--- Expand only for Haskell consumers. Reject unknown or repeated keys,
--- changed fixities and any extra or noncanonical entries in the dictionary.
+-- All decoding inputs, including the names of special operators,
+-- come from the wire. GHC conformance is a separate producer check.
 readBook :: Map Package Text -> Value
-         -> Parser (Map ConceptId LawSource, LawRecord, [LawCase], Groups, [LawSet])
+         -> Parser (Language, Map ConceptId LawSource, LawRecord, [LawCase], Map LawRef [([Text],Int)], Groups, [LawSet])
 readBook versions value = do
   index <- parseJSON value
   let entriesById = IntMap.fromList (zip [0..] [r | (r,_,_) <- symbols index])
       ref (Symbol i) = maybe (fail "Missing symbol") pure (IntMap.lookup i entriesById)
       audited = either (fail . Text.unpack) pure
-      expand l = traverse ref l >>= audited . validateLaw
+      expand l = do
+        result <- traverse ref l
+        audited (checkBindings constructorArity result)
+        pure result
       group (Block who ls) = do
         xs <- traverse expand ls >>= audited . uniqueLaws
         pure (who,xs)
@@ -89,19 +108,50 @@ readBook versions value = do
       passage (t,as) = Passage <$> quote t <*> traverse fact as
   ms <- traverse (traverse (traverse passage)) (modules index)
   ds <- traverse (traverse passage) (works index)
+  own <- traverse passage (editorial index)
   let record = LawRecord
         [PackageRecord p v [m | (pkg,m) <- ms, pkg == p] | p <- nub (map fst ms), Just v <- [Map.lookup p versions]]
-        ds (editorial index)
-      sources = articles index
+        ds own
+      articlesFor (Class c) (Selection origin sel exceptions) = pure (projectArticle record c origin sel exceptions)
+      articlesFor _ _ = fail "Article without class"
+      lang = Language (symbols index) (contexts index)
       cases = observations index
+      checked = Map.fromList (trials index)
+  sources <- Map.traverseWithKey articlesFor (articles index)
   groups <- Map.fromList <$> traverse group (blocks index)
-  let canonical = encodeBook sources record cases groups
+  let canonical = encodeBook lang sources record cases checked groups
+      vocabulary = symbols index
+      refs = [r | (r,_,_) <- vocabulary]
+      used = Map.fromList [(r,()) | r <- [i | ls <- Map.elems groups, l <- ls, i <- identifiers l] ++
+                                      [i | (i,_,Just tag) <- vocabulary, tag `elem` ["pair","minus","identity","dot"]]]
+      special tag = case [r | (r,_,Just key) <- vocabulary, tag == key] of
+        [r@Builtin{}] -> pure r
+        _ -> fail ("Missing or ambiguous builtin " ++ tag)
+      op Nothing = pure Nothing
+      op (Just (n,a)) | 0 <= n && n <= 9, [dir] <- filter ((==a) . show)
+                        [AssociatesLeft,AssociatesRight,NonAssociative] = pure (Just (Operator n dir))
+      op _ = fail "Invalid operator"
+      classes = [c | (_,m) <- ms, c <- modClasses m]
+      known = Map.fromList [(clsName c,map fst (clsMethods c)) | c <- classes]
+      valid (MethodRef c n) = n `elem` Map.findWithDefault [] c known
+      valid (Specialised c n _) = valid (MethodRef c n)
+      valid (Builtin n g) = not (Text.null n || Text.null (definingModule g)) && all (>=0) (constructorArity g)
+      valid _ = True
+      sets = [LawSet k ls | (SetOwner k,rows) <- Map.toList groups, Just ls <- [NE.nonEmpty rows]]
   unless (index == canonical && value == toJSON canonical) (fail "Noncanonical law index")
-  unless (Map.keysSet groups == Map.keysSet (Map.fromList [(k,()) | (k,_,_) <- Book.book]))
-    (fail "Incomplete law owner inventory")
-  sets <- audited (validateLawSets [LawSet k ls | (SetOwner k,rows) <- Map.toList groups, Just ls <- [NE.nonEmpty rows]])
-  audited $ validateReadings record
-    [(LawRef who (name l),equationIn c l) | (who,c,_) <- Book.book, l <- groups Map.! who]
-  unless (cases == Book.lawCases) (fail "Changed executable observations")
-  unless (all (\(who,_,ls) -> groups Map.! who == ls) Book.book) (fail "Law differs from the typed book")
-  pure (sources,record,cases,groups,sets)
+  unless (refs == Map.keys used && all valid refs) (fail "Invalid or unused symbol")
+  unless (length classes == Map.size known && Map.keys known == [c | ClassOwner c <- Map.keys groups] &&
+          map fst (contexts index) == map (show . lawSetId) sets &&
+          all ((`Map.member` known) . snd) (contexts index)) (fail "Invalid context inventory")
+  forM_ (Map.toList known) $ \(c,labels) -> do
+    article <- maybe (fail "Missing class article") pure (Map.lookup (Class c) sources)
+    let ls = Map.findWithDefault [] (ClassOwner c) groups
+    audited (checkMethodUses c labels (concatMap identifiers ls) (lawless article))
+  pair <- special "pair"
+  minusOp <- special "minus"
+  _ <- special "identity"
+  _ <- special "dot"
+  fixities <- Map.fromList <$> traverse (\(r,v,_) -> (,) r <$> op v) vocabulary
+  let render = Syntax.renderLaw pair minusOp (\r -> Map.findWithDefault Nothing r fixities)
+  audited $ validatePortable record [(LawRef who (name l),render l) | (who,ls) <- Map.toList groups, l <- ls]
+  pure (lang,sources,record,cases,checked,groups,sets)

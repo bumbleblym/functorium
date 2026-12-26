@@ -5,7 +5,7 @@
 module Functorium.Law
   ( module Functorium.Law.Syntax, Law, LawIdentifier, Symbol (..), Global (..)
   , Quotation (..), equation, equationIn, identifiers, validateLaw, uniqueLaws, builtin, operator
-  , validateArticles, Excerpt (..), LawSource (..), Coverage (..), module Functorium.Law.Reading, methodCoverage, renderExpr, inversePair, LawSet (..), validateLawSets
+  , projectArticle, validateArticles, Excerpt (..), LawSource (..), Coverage (..), module Functorium.Law.Reading, methodCoverage, checkMethodUses, renderExpr, inversePair, LawSet (..), validateLawSets
   ) where
 
 import Control.Monad (unless)
@@ -20,7 +20,7 @@ import Data.Text (Text)
 import Data.String (IsString (..))
 import GHC.Generics (Generic)
 import qualified Data.Text as Text
-import Functorium.Declarations (ancestors, classLabel, declaration, methods, methodLabel)
+import Functorium.Declarations (classLabel, declaration, methods, methodLabel)
 import Functorium.Identifiers (ClassId)
 import Functorium.Law.Reading
 import Functorium.Law.Syntax hiding (inversePair, renderExpr, renderLaw)
@@ -39,14 +39,11 @@ identifiers = toList
 equation :: Law -> Text
 equation = Syntax.renderLaw (builtin QPair) (builtin QMinus) operator
 
--- A builtin must remain distinguishable from every method in the
--- owner's scope, even when that method does not occur in the equation.
+-- The expression retains its reference identity. A function arrow
+-- under arr uses ordinary Haskell notation. Concrete class instances
+-- use the explicit List/NonEmpty names emitted by the syntax printer.
 equationIn :: ClassId -> Law -> Text
-equationIn cls = foldMap token . Syntax.lawParts (builtin QPair) (builtin QMinus) operator
-  where
-    scope = Set.fromList [methodLabel m | c <- cls : ancestors cls, m <- methods (declaration c)]
-    token (t,Just (Builtin n _)) | Set.member n scope = "Function." <> t
-    token (t,_) = t
+equationIn _ = equation
 
 renderExpr :: (LawIdentifier -> Maybe Operator) -> Expr LawIdentifier -> Text
 renderExpr = Syntax.renderExpr (builtin QPair) (builtin QMinus)
@@ -135,7 +132,7 @@ instance FromJSON LawIdentifier where
       "local" -> pure (Local n)
       "builtin" -> do
         g <- Global <$> o .: "module" <*> o .: "arity"
-        unless (known n g) (fail "Invalid quoted name")
+        unless (not (Text.null n || Text.null (definingModule g))) (fail "Invalid quoted name")
         pure (Builtin n g)
       _ -> fail "Unknown law identifier kind"
 
@@ -217,7 +214,7 @@ instance ToJSON Coverage
 instance FromJSON Coverage
 
 -- | A selection is a reference when it quotes a recorded assertion.
-data Excerpt = FullPassage | ForLaw Text | Excerpt Text deriving (Eq, Show, Generic)
+data Excerpt = FullPassage | ForLaw Text | Editorial | Excerpt Text deriving (Eq, Show, Generic)
 instance IsString Excerpt where fromString = Excerpt . fromString
 instance ToJSON Excerpt where toJSON = genericToJSON options
 instance FromJSON Excerpt where parseJSON = genericParseJSON options
@@ -233,6 +230,17 @@ data LawSource = LawSource
 instance ToJSON LawSource
 instance FromJSON LawSource
 
+projectArticle :: LawRecord -> ClassId -> Coverage -> Excerpt -> Map.Map Text Text -> LawSource
+projectArticle record c origin sel = LawSource origin chosen comments
+  where
+    essays = [(docDisposition d,docPassage d) | d <- flatten (ourStatements record)]
+    comments = [t | (Explains k,t) <- essays, c == k]
+    chosen = case sel of
+      Editorial -> case [t | (Summary k,t) <- essays, c == k] of
+        [t] -> Excerpt t
+        _ -> Editorial
+      _ -> sel
+
 -- Select recorded sentences by identity. Reprints at different locations
 -- must agree, or the reader would see an order-dependent excerpt.
 validateArticles :: LawRecord -> [(ClassId,LawSource)] -> Either Text ()
@@ -242,7 +250,7 @@ validateArticles record = mapM_ check
     quotes = Map.fromListWith Set.union
       [(r,Set.singleton (docPassage e)) | (_,e) <- haddocks, Written r _ <- [docDisposition e]]
     repaired = Set.fromList $
-      [c | OurStatement (LawRef (ClassOwner c) _) Corrected _ <- ourStatements record] ++
+      [c | Original (LawRef (ClassOwner c) _) Corrected _ <- editorialClaims record] ++
       [c | (_,e) <- haddocks, Just Erratum{} <- [docCorrection e],
            Written (LawRef (ClassOwner c) _) _ <- [docDisposition e]]
     here c (ClassDoc k) = c == k
@@ -252,6 +260,7 @@ validateArticles record = mapM_ check
     check (c,s) = do
       let requiresNote = coverage s == Unspecified || Set.member c repaired
           valid = case selection s of
+            Editorial -> False
             Excerpt t -> present t
             FullPassage -> any (here c . fst) haddocks
             ForLaw n -> maybe False ((==1) . Set.size) (Map.lookup (LawRef (ClassOwner c) n) quotes)
@@ -261,8 +270,11 @@ validateArticles record = mapM_ check
 -- Each declaration needs a law of its own class or an explicit reason.
 -- A matching spelling in another class or the builtin namespace cannot count.
 methodCoverage :: ClassId -> [LawIdentifier] -> Map.Map Text Text -> Either Text ()
-methodCoverage c refs exceptions = do
-  let expected = Set.fromList (map methodLabel (methods (declaration c)))
+methodCoverage c = checkMethodUses c (map methodLabel (methods (declaration c)))
+
+checkMethodUses :: ClassId -> [Text] -> [LawIdentifier] -> Map.Map Text Text -> Either Text ()
+checkMethodUses c labels refs exceptions = do
+  let expected = Set.fromList labels
       used = Set.fromList [n | MethodRef k n <- refs, k == c]
       missing = expected `Set.difference` used
   unless (Map.keysSet exceptions == missing && all (not . Text.null . Text.strip) exceptions)

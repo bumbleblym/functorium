@@ -2,7 +2,7 @@
 {-# LANGUAGE OverloadedStrings, TemplateHaskell #-}
 
 -- | The law book with its checked publication record.
-module Functorium.Laws (classLaws, classSource, formLaws, formOwner, formVocabulary, transformationOwner, transformationSets, bookRecord, lawCases, book) where
+module Functorium.Laws (classLaws, classSource, formLaws, formOwner, formVocabulary, transformationOwner, transformationSets, bookRecord, lawCases, probeCoverage, book) where
 
 import Data.Aeson (encode, eitherDecodeStrict')
 import qualified Data.ByteString.Lazy as BL
@@ -13,6 +13,8 @@ import Functorium.Law
 import Functorium.Law.Book
 import Functorium.Law.Check (formVocabulary)
 import Functorium.Law.Typed
+import Functorium.Law.Probes (runSearch)
+import Functorium.Law.Search (coverageOf, discrepancies)
 import Functorium.Law.Examples (observeBook, knownHead)
 import Language.Haskell.TH.Syntax (addDependentFile, lift, runIO)
 
@@ -28,10 +30,18 @@ audited =
        bytes <- runIO (BS.readFile path)
        record <- either fail pure (eitherDecodeStrict' bytes)
        either (fail . Text.unpack) pure (validateReadings record bookClaims)
-       either (fail . Text.unpack) pure (validateArticles record [(c,classSource c) | c <- [minBound..maxBound]])
-       cases <- runIO observeBook
-       either (fail . Text.unpack) pure (validateEvidence knownHead record cases)
-       lift (bytes,BL.toStrict (encode cases)))
+       either (fail . Text.unpack) pure (validateArticles record [(c,articleSource record c) | c <- [minBound..maxBound]])
+       curated <- runIO observeBook
+       trials <- runIO runSearch
+       let checked = map coverageOf trials
+           failures = discrepancies trials
+           cases = curated ++ failures
+       either (\why -> fail (Text.unpack why ++ "\n" ++ unlines (map show failures))) pure
+         (validateEvidence knownHead record cases)
+       lift (bytes,BL.toStrict (encode (cases,checked))))
+
+classSource :: ClassId -> LawSource
+classSource = articleSource bookRecord
 
 transformationOwner :: LawSetId -> ClassId
 transformationOwner = fst . transformationSpecs
@@ -39,4 +49,10 @@ transformationOwner = fst . transformationSpecs
 -- Execute observations once during compilation. Retain only portable
 -- results so clients never repeat IO or have to load the evidence packages.
 lawCases :: [LawCase]
-lawCases = either error id (eitherDecodeStrict' (snd audited))
+lawCases = fst observations
+
+probeCoverage :: [(LawRef,[Text.Text],Int)]
+probeCoverage = snd observations
+
+observations :: ([LawCase],[(LawRef,[Text.Text],Int)])
+observations = either error id (eitherDecodeStrict' (snd audited))

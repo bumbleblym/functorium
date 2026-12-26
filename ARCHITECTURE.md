@@ -17,7 +17,7 @@ in [References](REFERENCES.md), outside the exported catalogue.
 
 | Document | Source and interpretation |
 | --- | --- |
-| `catalogue.json` | Version 2 class declarations, packages, presentations, law index and operation atlas. [data.js](web/data.js) indexes the entire catalogue for search and comparison before filtering the graph. |
+| `catalogue.json` | Version 3 class declarations, packages, presentations, law index and operation atlas. [data.js](web/data.js) indexes the entire catalogue for search and comparison before filtering the graph. |
 | `operations.json` | Standalone projection of the cube cells in the atlas. [Operations](src/Functorium/Operations.hs) derives signatures from coordinates. [Term](src/core/Functorium/Term.hs) defines and renders the syntax. A bare operation encodes structural fields. [Model](src/Functorium/Model.hs) selects the first binary provider as the primary graph link. |
 | `guide.json` | [Guide](src/Functorium/Guide.hs) links each operation and unit to all its providers, sources, diagram paths and examples. The build embeds marked definitions from [Constructions](src/Functorium/Constructions.hs) so the displayed code is what Cabal compiles. |
 | `comparisons.json` | Standalone projection of the atlas pairs and interactions. [Edges](src/Functorium/Edges.hs) enumerates differences. [Interactions](src/Functorium/Interactions.hs) attaches evidence to groups of operations independently of adjacency. |
@@ -109,18 +109,26 @@ A symbol carries its fixity and any special role determined by quoted
 identity. Only law sets need an explicit context mapping. A presentation’s
 class comes from its equivalence. Modules use the catalogue package
 versions. Modules and works address shared quotation and assertion tables.
-The semantic hash pins this index and the release versions.
+The semantic hash pins the index, trial coverage, assessment and
+release versions. The decoder checks symbols and method uses against
+the declarations and fixities in the exchange. The producer additionally
+checks the local versions, vocabulary, GHC witnesses and results.
 
-[Model](src/Functorium/Model.hs) checks canonical decoding and projects
-the book onto the hierarchy. The [browser](web/laws.js) projects the
-same data to excerpts, credits, scopes, equations and display spans.
-Source locations follow from containment. The wording distinguishes
-requirements, ideals and named cases. Evidence is a separate relation
-between a law, an instance head and an input. The splice evaluates
-the generated sides and checks that their displayed values preserve
-typed equality. Every observation needs support. A quoted denial must
-have a matching executable witness. A successful example concerns only
-its own input.
+[Model](src/Functorium/Model.hs) projects the book onto the hierarchy.
+The browser renders excerpts, credits, equations and reference spans.
+A separate Haskell projection derives obligations and violated heads
+from the wording and observations. A head key uses the ordered arguments
+of a GHC declaration with bound variables renamed by position. Display
+text plays no part in matching. Each observation names a statement
+fixing its law and outcome. For a quoted denial, three exact ranges
+bind the witness and results. For our own explanation, a passage in the
+editorial reading supplies the reason.
+
+[Search](src/laws/Functorium/Law/Search.hs) generates typed probes from
+the signature and intersection of eligible class dictionaries. The
+splice evaluates them and the authored witnesses separately. Unknown
+cases remain outside the measured coverage. See [LAW.md](LAW.md) for
+the observation limits and how to review new failures.
 
 Every method in GHC’s
 declaration must occur at the class parameter in its own article, or

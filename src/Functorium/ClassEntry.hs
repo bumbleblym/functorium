@@ -5,7 +5,7 @@ module Functorium.ClassEntry (classEntry, module Functorium.Law.Author,
    superclassEdges, Note (..), attachDescriptions) where
 
 import Data.Char (isAlpha)
-import Data.List (nub,sortOn)
+import Data.List (sortOn)
 import qualified Data.Map.Strict as Map
 import Data.Text (Text)
 import qualified Data.Text as Text
@@ -35,17 +35,6 @@ superclassEdges =
 -- Notes on specialisations share their general instance and its context.
 data Note = Note [Text] Text deriving (Eq,Show)
 
-headKey :: InstanceDecl -> [Text]
-headKey i = map (renderTerm . rename) args
-  where
-    args = instanceArguments i
-    vars (App h xs) = [x | Var x <- [h]] ++ concatMap vars xs
-    vars _ = []
-    env = Map.fromList (zip (nub (concatMap vars args)) (map singletonName ['a'..]))
-    rename (App (Var x) xs) = App (Var (env Map.! x)) (map rename xs)
-    rename (App h xs) = App h (map rename xs)
-    rename t = t
-
 renderInstance :: InstanceDecl -> Text
 renderInstance i = renderContext (map requirement (instanceContext i)) <>
   renderConstraint (Class (className (instanceClass i)) (instanceArguments i))
@@ -63,8 +52,8 @@ attachDescriptions d notes = do
   links <- traverse target (zip [0::Int ..] notes)
   let descriptions = Map.fromListWith (flip (++)) [(i,[pair]) | (i,pair) <- links]
       annotate i = case Map.lookup i descriptions of
-        Just ns@((rank,_):_) -> (rank,C.Instance (renderInstance i) (Text.intercalate " " (map snd ns)))
-        _ -> (length notes,C.Instance (renderInstance i) "")
+        Just ns@((rank,_):_) -> (rank,C.DeclaredInstance (headKey i) (renderInstance i) (Text.intercalate " " (map snd ns)))
+        _ -> (length notes,C.DeclaredInstance (headKey i) (renderInstance i) "")
   pure (map snd (sortOn fst (map annotate (instanceDecls d))))
   where
     index = Map.fromListWith (++) [(headKey i,[i]) | i <- instanceDecls d]

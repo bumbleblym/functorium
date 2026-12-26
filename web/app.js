@@ -4,7 +4,7 @@ import { bindSheetGestures } from './sheet.js'
 import { setupOperations } from './operations.js'
 import { operationDetails, provisionGraph, tableView } from './atlas.js'
 import { byId, pairFor, vertices } from './space.js'
-import { operations, providersOf, slices, entries, pairings, structuralLinks, contrasts, sourceRoots, papers, lawCredits, lawAddress, citationTitle, edition } from './data.js'
+import { operations, providersOf, slices, entries, pairings, structuralLinks, contrasts, sourceRoots, papers, lawCredits, lawAddress, citationTitle, edition, targetLink } from './data.js'
 import { branches, branchFrame, nearbyFrame } from './branches.js'
 import { compactLayout, layoutFor, pathFor, nodeW, nodeH } from './graph.js'
 import { pages, pageById, libraries, slotOf, locate, project, readRoute, writeRoute } from './model.js'
@@ -165,9 +165,11 @@ function readingBody(readings) {
   }
   function item({ disposition, correction }) {
     const [target,why] = disposition.kind === 'refers' ? disposition.contents : []
-    const reference = target?.kind === 'documentTarget'
-      ? `<cite><a href="${esc(target.contents.url)}" target="_blank" rel="noopener noreferrer">${esc(address(target))}${icon('external')}</a></cite> · ${esc(why)}`
-      : esc(detail(disposition))
+    const link = target?.kind === 'documentTarget' ? [address(target),target.contents.url] : target && targetLink(target)
+    const at = target?.at ? ' · ' + target.at.kind + ' ' + target.at.contents : ''
+    const reference = link
+      ? `<cite><a href="${esc(link[1])}" target="_blank" rel="noopener noreferrer">${esc(link[0]+at)}${icon('external')}</a></cite> · ${esc(why)}`
+      : esc(detail(disposition)+at)
     return `<p>${reference}</p>` + note(correction)
   }
   function locator(source) {
@@ -215,7 +217,7 @@ function lawList({ id, laws, cases, lawSource: source, credits, readings, pkg, v
     const rows = set ? [] : cases.filter(row => lawAddress(row.law)[1] === name)
     const labels = { Required:'Required under the stated assumptions', Convention:'Instance-dependent convention',
       Ideal:'Ideal law', Named:'Stated for named instances', Refuted:'Refuted equality', Conjecture:'Proposed law' }
-    const named = (set ? lawCredits[set] : credits)[name].named
+    const {named,statement,tested} = (set ? lawCredits[set] : credits)[name]
     const example = ({instance,input,left,right,outcome,support,binds}) => {
       const result = outcome === 'Agrees' ? 'Example agrees' : (binds ?? scope === 'Required') ? 'Law violation' : 'Counterexample'
       return `<li><b>${result}</b> · <code>${esc(instance)}</code><br><code>${esc(input)}</code>` +
@@ -225,6 +227,9 @@ function lawList({ id, laws, cases, lawSource: source, credits, readings, pkg, v
     const failures = rows.filter(r => r.outcome === 'Differs')
     const matches = rows.filter(r => r.outcome === 'Agrees')
     return `<div class="verdict" data-verdict="${scope}">${labels[scope]}` +
+      (statement ? '<p>' + esc(statement) + '</p>' : '') +
+      (tested == null ? '' : '<p class="tested">Bounded search · ' + tested + ' of ' + entries[id].instances.length +
+        ' instance declarations tested. Other cases remain unknown.</p>') +
       (named ? '<p>Documented for ' + named.map(n => '<code>'+esc(n)+'</code>').join(', ') + '.</p>' : '') +
       (failures.length ? '<ul>' + failures.map(example).join('') + '</ul>' : '') +
       (matches.length ? '<details><summary>Matching examples · ' + matches.length +
@@ -237,11 +242,11 @@ function lawList({ id, laws, cases, lawSource: source, credits, readings, pkg, v
 }
 function instanceList({instances,cases,credits}) {
  const rows = instances.map(([name,description]) => {
-   const broken = cases.filter(row => row.outcome === 'Differs' && row.instance === name.split(' => ').at(-1))
-   return [name, [description,...broken.map(row => {
+   const broken = cases.filter(row => row.outcome === 'Differs' && (row.instance === name || (!row.supportId && name.endsWith(' => '+row.instance))))
+   return [name, [description,...new Set(broken.map(row => {
      const law = lawAddress(row.law)[1]
      return ((row.binds ?? credits[law].verdict === 'Required') ? 'Law violation · ' : 'Counterexample · ') + law
-   })].filter(Boolean).join(' ')]
+   }))].filter(Boolean).join(' ')]
  })
  const annotated = rows.filter(([, description]) => description)
  const remaining = rows.filter(([, description]) => !description)

@@ -12,6 +12,7 @@ import faulthandler
 import json
 from pathlib import Path
 import os
+import re
 
 from browser import run_all, run_batches, viewport, worker_option
 
@@ -3123,17 +3124,24 @@ def check_atlas(browser, root):
         page.locator('#details .providerLinks [data-go="MonadFix"]').click()
         assert page.locator("#details h1").text_content() == "MonadFix"
         assert page.locator("#details .provision.lit [data-operation]").text_content() == "mfix"
-        book = json.loads(Path("dist/catalogue.json").read_text())["lawBook"]
+        data = json.loads(Path("dist/catalogue.json").read_text())
+        book = data["lawBook"]
         obligations = [claim["disposition"]["contents"][0] for claim in book["claims"]
                        if claim["disposition"]["kind"] == "written"
                        and claim["disposition"]["contents"][1]["kind"] == "required"]
         violations = [t for t in book["observations"] if t["left"] != t["right"] and t["law"] in obligations]
-        quotes = [t for t in book["observations"] if t["support"]["kind"] == "byQuotation"]
+        denials = [d["contents"][1]["contents"][0] for d in (a["disposition"] for a in book["claims"])
+                   if d["kind"] == "written" and d["contents"][1]["kind"] == "denial"]
+        backing = {d["contents"][0]: book["quotations"][q] for q, ids in book["editorial"]
+                   for d in (book["claims"][i]["disposition"] for i in ids) if d["kind"] == "supports"}
+        quotes = [t for t in book["observations"] if t["support"] in denials]
+        assert all(any(r == t["law"] and t["instance"] in broken
+                       for r, _, broken in data["lawAssessment"]) for t in violations)
         assert violations and quotes
         visits = [(t["law"]["lawOwner"]["class"], t["right"]) for t in quotes]
         visits += [(t["law"]["lawOwner"]["class"], "Law violation") for t in violations]
         visits += [('Foldable','List.foldr f z . toList'),('Divisible','divide delta m conquer = m')]
-        for cls,needle in visits:
+        for cls,needle in dict.fromkeys(visits):
             page.goto(url + '#page=functor&selected=' + cls)
             body = page.locator('#details [data-section=laws]')
             if not body.evaluate("el=>el.open"):
@@ -3142,9 +3150,11 @@ def check_atlas(browser, root):
             assert body.evaluate('el=>el.scrollWidth<=el.clientWidth+1')
             for t in violations:
                 if t["law"]["lawOwner"]["class"] == cls:
-                    failed = page.locator('#details .instance').filter(has_text=t["instance"])
+                    name, = [i["type"] for i in data["concepts"][cls]["instances"] if i["key"] == t["instance"]]
+                    failed = page.locator('#details .instance').filter(has_text=name)
                     assert "Law violation · " + t["law"]["lawName"] in failed.text_content()
-                    assert t["support"]["contents"] in body.inner_text()
+                    assert backing[t["support"]] in body.inner_text()
+                    assert "Bounded search" in body.inner_text()
         for cls,key,count in [('Traversable1','ApplyTransformation',2),
                               ('Traversable','ApplicativeTransformation',3)]:
             page.goto(url + '#page=functor&selected=' + cls)
@@ -3177,6 +3187,7 @@ def check_atlas(browser, root):
                 title = 'An Investigation of the Laws of Traversals'
                 link = related.get_by_role('link', name=title)
                 assert link.get_attribute('href') == 'https://arxiv.org/pdf/1202.2919'
+                assert 'Definition 3.3' in link.inner_text()
                 assert 'Mauro Jaskelioff & Ondrej Rypacek (2012)' in link.text_content()
                 paper = audit.locator('details').filter(has_text='(2012) · Page 45')
                 paper.locator('summary').click()
@@ -3190,9 +3201,16 @@ def check_atlas(browser, root):
                 audit.locator('details').first.locator('summary').click()
                 assert 'No law stated here.' in audit.inner_text()
             assert laws.evaluate('el=>el.scrollWidth<=el.clientWidth+1')
+        page.goto(url + '#page=functor&selected=Witherable')
+        audit = laws.locator('.readings')
+        audit.locator(':scope > summary').click()
+        links = audit.locator('a[href$="/Laws.md"], a[href$="/Properties.md"]')
+        links.first.wait_for(state="attached")
+        assert links.count() == 2
+        assert all(re.search(r'/blob/[0-9a-f]{40}/', a.get_attribute('href')) for a in links.all())
         page.goto(url + '#page=functor&selected=Arrow')
-        identity = page.locator('#details .law pre').filter(has_text="arr Function.id = id")
-        assert identity.locator('[data-ref=builtin]').all_text_contents() == ['Function.id']
+        identity = page.locator('#details .law pre').filter(has_text="arr id = id")
+        assert identity.locator('[data-ref=builtin]').all_text_contents() == ['id']
         assert identity.locator('[data-ref=method]').all_text_contents() == ['arr', 'id']
         assert identity.locator('[title="Category.id"]').count() == 1
         assert 'assoc ((a,b),c) = (a,(b,c))' in laws.locator('aside.lawSource blockquote').text_content()

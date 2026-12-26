@@ -4,7 +4,7 @@
 -- | Elaborate the resolved syntax as Haskell. Each private binding must
 -- type-check at its declared generality. Equality is a claim, not an Eq
 -- constraint (the sides are often functions).
-module Functorium.Law.Check (checkBook, experiments, Sides (..), resolved, formVocabulary) where
+module Functorium.Law.Check (checkBook, tvName, experiments, Sides (..), resolved, formVocabulary) where
 
 import Control.Monad (join,unless)
 import Data.List (nub)
@@ -44,7 +44,7 @@ resolved cls vocab (Spec _ statement) =
 
 checkBook :: TH.Q [TH.Dec]
 checkBook = concat <$> sequence
-  ([check c False [] specs | c <- [minBound..maxBound], let Article _ _ _ specs = article c] ++
+  ([check c False [] specs | c <- [minBound..maxBound], let Article _ _ specs = article c] ++
    [check (formOwner f) False (formVocabulary f) (formSpecs f) | f <- [minBound..maxBound]] ++
    [check c True [] (toList specs) | k <- [minBound..maxBound], let (c,specs) = transformationSpecs k])
   where
@@ -67,7 +67,7 @@ data Sides (f :: Type -> Type) a = Sides LawRef [String] a a
 experiments :: [TH.Name] -> TH.Q [TH.Dec]
 experiments signatures = concat <$> traverse generate signatures
   where
-    generate key = case [(c,l) | c <- [minBound..maxBound], let Article _ _ _ specs = article c,
+    generate key = case [(c,l) | c <- [minBound..maxBound], let Article _ _ specs = article c,
                                  Spec sig l <- specs, sig == key] of
       [(c,l)] -> either (fail . Text.unpack) (witness c False True key) (resolveUses c [] l)
       _ -> fail ("Expected a unique experiment signature " ++ show key)

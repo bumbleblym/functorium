@@ -59,9 +59,9 @@
                   ]
                 },
                 {
-                  "quotationText": "liftA2 f x y = f <$> x <*> y",
+                  "quotationText": "liftA2 f x y = f Prelude.<$> x <*> y",
                   "assertions": [
-                    {"equation": "liftA2 f x y = f <$> x <*> y", "disposition": {"kind": "written", "contents": [{"lawOwner": {"class": "Applicative"}, "lawName": "Binary lift"}, {"kind": "required"}]}}
+                    {"equation": "liftA2 f x y = f Prelude.<$> x <*> y", "disposition": {"kind": "written", "contents": [{"lawOwner": {"class": "Applicative"}, "lawName": "Binary lift"}, {"kind": "required"}]}}
                   ]
                 },
                 {
@@ -151,9 +151,9 @@
               "name": "Alternative",
               "doc": [
                 {
-                  "quotationText": "some v = (:) <$> v <*> many v",
+                  "quotationText": "some v = (:) Prelude.<$> v <*> many v",
                   "assertions": [
-                    {"equation": "some v = (:) <$> v <*> many v", "disposition": {"kind": "written", "contents": [{"lawOwner": {"class": "Alternative"}, "lawName": "Repetition (least solutions) · some"}, {"kind": "required"}]}}
+                    {"equation": "some v = (:) Prelude.<$> v <*> many v", "disposition": {"kind": "written", "contents": [{"lawOwner": {"class": "Alternative"}, "lawName": "Repetition (least solutions) · some"}, {"kind": "required"}]}}
                   ]
                 },
                 {
@@ -412,9 +412,9 @@
                   ]
                 },
                 {
-                  "quotationText": "If your Monad is also MonadPlus, a popular definition is fail _ = mzero",
+                  "quotationText": "If your Monad is also Control.Monad.MonadPlus, a popular definition is fail _ = mzero",
                   "assertions": [
-                    {"equation": "fail _ = mzero", "disposition": {"kind": "written", "contents": [{"lawOwner": {"class": "MonadFail"}, "lawName": "Failure as zero"}, {"kind": "required"}]}, "correction": {"kind": "notation", "contents": ["Express the ignored argument as a lambda.", {"kind": "ignoredArgument"}]}}
+                    {"equation": "fail _ = mzero", "disposition": {"kind": "written", "contents": [{"lawOwner": {"class": "MonadFail"}, "lawName": "Failure as zero"}, {"kind": "ideal"}]}, "correction": {"kind": "notation", "contents": ["Express the ignored argument as a lambda.", {"kind": "ignoredArgument"}]}}
                   ]
                 },
                 {
@@ -439,9 +439,9 @@
               "name": "MonadFix",
               "doc": [
                 {
-                  "quotationText": "mfix (return . h) = return (fix h)",
+                  "quotationText": "mfix (Control.Monad.return . h) = Control.Monad.return (fix h)",
                   "assertions": [
-                    {"equation": "mfix (return . h) = return (fix h)", "disposition": {"kind": "written", "contents": [{"lawOwner": {"class": "MonadFix"}, "lawName": "Purity"}, {"kind": "required"}]}}
+                    {"equation": "mfix (Control.Monad.return . h) = Control.Monad.return (fix h)", "disposition": {"kind": "written", "contents": [{"lawOwner": {"class": "MonadFix"}, "lawName": "Purity"}, {"kind": "required"}]}}
                   ]
                 },
                 {
@@ -451,9 +451,9 @@
                   ]
                 },
                 {
-                  "quotationText": "mfix (liftM h . f) = liftM h (mfix (f . h)), for strict h.",
+                  "quotationText": "mfix (Control.Monad.liftM h . f) = Control.Monad.liftM h (mfix (f . h)), for strict h.",
                   "assertions": [
-                    {"equation": "mfix (liftM h . f) = liftM h (mfix (f . h))", "disposition": {"kind": "written", "contents": [{"lawOwner": {"class": "MonadFix"}, "lawName": "Sliding (strict h)"}, {"kind": "required"}]}, "correction": {"kind": "restated", "contents": ["Include the hypothesis governing this equation in the printed statement.", {"kind": "underHypothesis", "contents": "strict h"}]}}
+                    {"equation": "mfix (Control.Monad.liftM h . f) = Control.Monad.liftM h (mfix (f . h))", "disposition": {"kind": "written", "contents": [{"lawOwner": {"class": "MonadFix"}, "lawName": "Sliding (strict h)"}, {"kind": "required"}]}, "correction": {"kind": "restated", "contents": ["Include the hypothesis governing this equation in the printed statement.", {"kind": "underHypothesis", "contents": "strict h"}]}}
                   ]
                 },
                 {
@@ -491,9 +491,9 @@
               "name": "MonadZip",
               "doc": [
                 {
-                  "quotationText": "Naturality liftM (f *** g) (mzip ma mb) = mzip (liftM f ma) (liftM g mb)",
+                  "quotationText": "Naturality liftM (f Control.Arrow.*** g) (mzip ma mb) = mzip (liftM f ma) (liftM g mb)",
                   "assertions": [
-                    {"equation": "liftM (f *** g) (mzip ma mb) = mzip (liftM f ma) (liftM g mb)", "disposition": {"kind": "written", "contents": [{"lawOwner": {"class": "MonadZip"}, "lawName": "Naturality"}, {"kind": "required"}]}}
+                    {"equation": "liftM (f Control.Arrow.*** g) (mzip ma mb) = mzip (liftM f ma) (liftM g mb)", "disposition": {"kind": "written", "contents": [{"lawOwner": {"class": "MonadZip"}, "lawName": "Naturality"}, {"kind": "required"}]}}
                   ]
                 },
                 {
@@ -880,9 +880,9 @@
                       ]
                     },
                     {
-                      "quotationText": "For a general Foldable structure this should be semantically identical to, foldr f z = foldr f z . toList",
+                      "quotationText": "For a general Foldable structure this should be semantically identical to, foldr f z = List.foldr f z . toList",
                       "assertions": [
-                        {"equation": "foldr f z = foldr f z . toList", "disposition": {"kind": "written", "contents": [{"lawOwner": {"class": "Foldable"}, "lawName": "Right fold via list"}, {"kind": "required"}]}, "correction": {"kind": "notation", "contents": ["Qualify the concrete instance on the right.", {"kind": "qualifyFold", "contents": ["List.", "toList"]}]}}
+                        {"equation": "foldr f z = List.foldr f z . toList", "disposition": {"kind": "written", "contents": [{"lawOwner": {"class": "Foldable"}, "lawName": "Right fold via list"}, {"kind": "required"}]}}
                       ]
                     }
                   ]
@@ -929,9 +929,9 @@
                       "assertions": [{"disposition": {"kind": "outside", "contents": ["Complexity", "The logic has no time or space bounds."]}}]
                     },
                     {
-                      "quotationText": "For a general Foldable structure this should be semantically identical to: foldl f z = foldl f z . toList",
+                      "quotationText": "For a general Foldable structure this should be semantically identical to: foldl f z = List.foldl f z . toList",
                       "assertions": [
-                        {"equation": "foldl f z = foldl f z . toList", "disposition": {"kind": "written", "contents": [{"lawOwner": {"class": "Foldable"}, "lawName": "Left fold via list"}, {"kind": "required"}]}, "correction": {"kind": "notation", "contents": ["Qualify the concrete instance on the right.", {"kind": "qualifyFold", "contents": ["List.", "toList"]}]}}
+                        {"equation": "foldl f z = List.foldl f z . toList", "disposition": {"kind": "written", "contents": [{"lawOwner": {"class": "Foldable"}, "lawName": "Left fold via list"}, {"kind": "required"}]}}
                       ]
                     }
                   ]
@@ -946,9 +946,9 @@
                       ]
                     },
                     {
-                      "quotationText": "For a general Foldable structure this should be semantically identical to, foldl' f z = foldl' f z . toList",
+                      "quotationText": "For a general Foldable structure this should be semantically identical to, foldl' f z = List.foldl' f z . toList",
                       "assertions": [
-                        {"equation": "foldl' f z = foldl' f z . toList", "disposition": {"kind": "written", "contents": [{"lawOwner": {"class": "Foldable"}, "lawName": "Strict left fold via list"}, {"kind": "required"}]}, "correction": {"kind": "notation", "contents": ["Qualify the concrete instance on the right.", {"kind": "qualifyFold", "contents": ["List.", "toList"]}]}}
+                        {"equation": "foldl' f z = List.foldl' f z . toList", "disposition": {"kind": "written", "contents": [{"lawOwner": {"class": "Foldable"}, "lawName": "Strict left fold via list"}, {"kind": "required"}]}}
                       ]
                     }
                   ]
@@ -974,9 +974,9 @@
                       ]
                     },
                     {
-                      "quotationText": "foldl1 f = foldl1 f . toList",
+                      "quotationText": "foldl1 f = List.foldl1 f . toList",
                       "assertions": [
-                        {"equation": "foldl1 f = foldl1 f . toList", "disposition": {"kind": "written", "contents": [{"lawOwner": {"class": "Foldable"}, "lawName": "Nonempty left fold via list"}, {"kind": "required"}]}, "correction": {"kind": "notation", "contents": ["Qualify the concrete instance on the right.", {"kind": "qualifyFold", "contents": ["List.", "toList"]}]}}
+                        {"equation": "foldl1 f = List.foldl1 f . toList", "disposition": {"kind": "written", "contents": [{"lawOwner": {"class": "Foldable"}, "lawName": "Nonempty left fold via list"}, {"kind": "required"}]}}
                       ]
                     }
                   ]
@@ -1339,9 +1339,9 @@
                   ]
                 },
                 {
-                  "quotationText": "traverse (Compose . fmap g . f) = Compose . fmap (traverse g) . traverse f",
+                  "quotationText": "traverse (Data.Functor.Compose.Compose . fmap g . f) = Data.Functor.Compose.Compose . fmap (traverse g) . traverse f",
                   "assertions": [
-                    {"equation": "traverse (Compose . fmap g . f) = Compose . fmap (traverse g) . traverse f", "disposition": {"kind": "written", "contents": [{"lawOwner": {"class": "Traversable"}, "lawName": "Composition"}, {"kind": "required"}]}}
+                    {"equation": "traverse (Data.Functor.Compose.Compose . fmap g . f) = Data.Functor.Compose.Compose . fmap (traverse g) . traverse f", "disposition": {"kind": "written", "contents": [{"lawOwner": {"class": "Traversable"}, "lawName": "Composition"}, {"kind": "required"}]}}
                   ]
                 },
                 {
@@ -1357,9 +1357,9 @@
                   ]
                 },
                 {
-                  "quotationText": "sequenceA . fmap Compose = Compose . fmap sequenceA . sequenceA",
+                  "quotationText": "sequenceA . fmap Data.Functor.Compose.Compose = Data.Functor.Compose.Compose . fmap sequenceA . sequenceA",
                   "assertions": [
-                    {"equation": "sequenceA . fmap Compose = Compose . fmap sequenceA . sequenceA", "disposition": {"kind": "written", "contents": [{"lawOwner": {"class": "Traversable"}, "lawName": "Sequence composition"}, {"kind": "required"}]}}
+                    {"equation": "sequenceA . fmap Data.Functor.Compose.Compose = Data.Functor.Compose.Compose . fmap sequenceA . sequenceA", "disposition": {"kind": "written", "contents": [{"lawOwner": {"class": "Traversable"}, "lawName": "Sequence composition"}, {"kind": "required"}]}}
                   ]
                 },
                 {
@@ -1400,7 +1400,7 @@
                 {
                   "quotationText": "\"An Investigation of the Laws of Traversals\", by Mauro Jaskelioff and Ondrej Rypacek, in Mathematically-Structured Functional Programming, 2012, online at http://arxiv.org/pdf/1202.2919.",
                   "assertions": [
-                    {"disposition": {"kind": "refers", "contents": [{"kind": "documentTarget", "contents": "traversals"}, "Definition 3.3 gives the three traversal laws as commuting diagrams."]}}
+                    {"disposition": {"kind": "refers", "contents": [{"kind": "within", "contents": [{"kind": "documentTarget", "contents": "traversals"}, {"kind": "section", "contents": "Definition 3.3"}]}, "Definition 3.3 gives the three traversal laws as commuting diagrams."]}}
                   ]
                 }
               ]
@@ -1612,15 +1612,15 @@
                   ]
                 },
                 {
-                  "quotationText": "bifoldMap f g ≡ bifold . bimap f g",
+                  "quotationText": "bifoldMap f g ≡ bifold . Data.Bifunctor.bimap f g",
                   "assertions": [
-                    {"equation": "bifoldMap f g ≡ bifold . bimap f g", "disposition": {"kind": "written", "contents": [{"lawOwner": {"class": "Bifoldable"}, "lawName": "With Bifunctor"}, {"kind": "required"}]}}
+                    {"equation": "bifoldMap f g ≡ bifold . Data.Bifunctor.bimap f g", "disposition": {"kind": "written", "contents": [{"lawOwner": {"class": "Bifoldable"}, "lawName": "With Bifunctor"}, {"kind": "required"}]}}
                   ]
                 },
                 {
-                  "quotationText": "bifoldMap f g . bimap h i ≡ bifoldMap (f . h) (g . i)",
+                  "quotationText": "bifoldMap f g . Data.Bifunctor.bimap h i ≡ bifoldMap (f . h) (g . i)",
                   "assertions": [
-                    {"equation": "bifoldMap f g . bimap h i ≡ bifoldMap (f . h) (g . i)", "disposition": {"kind": "written", "contents": [{"lawOwner": {"class": "Bifoldable"}, "lawName": "Mapping before folding"}, {"kind": "required"}]}}
+                    {"equation": "bifoldMap f g . Data.Bifunctor.bimap h i ≡ bifoldMap (f . h) (g . i)", "disposition": {"kind": "written", "contents": [{"lawOwner": {"class": "Bifoldable"}, "lawName": "Mapping before folding"}, {"kind": "required"}]}}
                   ]
                 },
                 {
@@ -1692,9 +1692,9 @@
                   "bifoldl",
                   [
                     {
-                      "quotationText": "Combines the elements of a structure in a left associative manner. Given a hypothetical function toEitherList :: p a b -> [Either a b] yielding a list of all elements of a structure in order, the following would hold: bifoldl f g z ≡ foldl (acc -> either (f acc) (g acc)) z . toEitherList",
+                      "quotationText": "Combines the elements of a structure in a left associative manner. Given a hypothetical function toEitherList :: p a b -> [Either a b] yielding a list of all elements of a structure in order, the following would hold: bifoldl f g z ≡ foldl (\\acc -> either (f acc) (g acc)) z . toEitherList",
                       "assertions": [
-                        {"equation": "bifoldl f g z ≡ foldl (acc -> either (f acc) (g acc)) z . toEitherList", "disposition": {"kind": "written", "contents": [{"lawOwner": {"class": "Bifoldable"}, "lawName": "Left fold via Either"}, {"kind": "required"}]}, "correction": {"kind": "erratum", "contents": ["Bind acc in the left fold step. The rendered snippet drops its lambda.", "bifoldl f g z ≡ foldl (acc -> either (f acc) (g acc)) z . toEitherList", "let toEitherList = bifoldMap (pure . Left) (pure . Right) in\nbifoldl f g z = foldl (\\acc -> either (f acc) (g acc)) z . toEitherList"]}}
+                        {"equation": "bifoldl f g z ≡ foldl (\\acc -> either (f acc) (g acc)) z . toEitherList", "disposition": {"kind": "written", "contents": [{"lawOwner": {"class": "Bifoldable"}, "lawName": "Left fold via Either"}, {"kind": "required"}]}, "correction": {"kind": "restated", "contents": ["Define the hypothetical conversion by folding.", {"kind": "withDefinitions", "contents": [["toEitherList", "bifoldMap (pure . Left) (pure . Right)"]]}]}}
                       ]
                     },
                     {
@@ -1765,9 +1765,9 @@
                   ]
                 },
                 {
-                  "quotationText": "Composition Compose . fmap (bitraverse g1 g2) . bitraverse f1 f2 ≡ bitraverse (Compose . fmap g1 . f1) (Compose . fmap g2 . f2)",
+                  "quotationText": "Composition Data.Functor.Compose.Compose . fmap (bitraverse g1 g2) . bitraverse f1 f2 ≡ bitraverse (Data.Functor.Compose.Compose . fmap g1 . f1) (Data.Functor.Compose.Compose . fmap g2 . f2)",
                   "assertions": [
-                    {"equation": "Compose . fmap (bitraverse g1 g2) . bitraverse f1 f2 ≡ bitraverse (Compose . fmap g1 . f1) (Compose . fmap g2 . f2)", "disposition": {"kind": "written", "contents": [{"lawOwner": {"class": "Bitraversable"}, "lawName": "Composition"}, {"kind": "required"}]}}
+                    {"equation": "Data.Functor.Compose.Compose . fmap (bitraverse g1 g2) . bitraverse f1 f2 ≡ bitraverse (Data.Functor.Compose.Compose . fmap g1 . f1) (Data.Functor.Compose.Compose . fmap g2 . f2)", "disposition": {"kind": "written", "contents": [{"lawOwner": {"class": "Bitraversable"}, "lawName": "Composition"}, {"kind": "required"}]}}
                   ]
                 },
                 {
@@ -1909,7 +1909,7 @@
                 {
                   "quotationText": "arr id = id",
                   "assertions": [
-                    {"equation": "arr id = id", "disposition": {"kind": "written", "contents": [{"lawOwner": {"class": "Arrow"}, "lawName": "Identity"}, {"kind": "required"}]}, "correction": {"kind": "notation", "contents": ["Distinguish the function arrow from the methods in scope.", {"kind": "qualifyFunction", "contents": [["arr id", "arr Function.id"]]}]}}
+                    {"equation": "arr id = id", "disposition": {"kind": "written", "contents": [{"lawOwner": {"class": "Arrow"}, "lawName": "Identity"}, {"kind": "required"}]}}
                   ]
                 },
                 {
@@ -1921,7 +1921,7 @@
                 {
                   "quotationText": "first (arr f) = arr (first f)",
                   "assertions": [
-                    {"equation": "first (arr f) = arr (first f)", "disposition": {"kind": "written", "contents": [{"lawOwner": {"class": "Arrow"}, "lawName": "Lifting"}, {"kind": "required"}]}, "correction": {"kind": "notation", "contents": ["Distinguish the function arrow from the methods in scope.", {"kind": "qualifyFunction", "contents": [["(first f)", "(Function.first f)"]]}]}}
+                    {"equation": "first (arr f) = arr (first f)", "disposition": {"kind": "written", "contents": [{"lawOwner": {"class": "Arrow"}, "lawName": "Lifting"}, {"kind": "required"}]}}
                   ]
                 },
                 {
@@ -1939,7 +1939,7 @@
                 {
                   "quotationText": "first f >>> arr (id *** g) = arr (id *** g) >>> first f",
                   "assertions": [
-                    {"equation": "first f >>> arr (id *** g) = arr (id *** g) >>> first f", "disposition": {"kind": "written", "contents": [{"lawOwner": {"class": "Arrow"}, "lawName": "Independence"}, {"kind": "required"}]}, "correction": {"kind": "notation", "contents": ["Distinguish the function arrow from the methods in scope.", {"kind": "qualifyFunction", "contents": [["id ***", "Function.id Function.***"]]}]}}
+                    {"equation": "first f >>> arr (id *** g) = arr (id *** g) >>> first f", "disposition": {"kind": "written", "contents": [{"lawOwner": {"class": "Arrow"}, "lawName": "Independence"}, {"kind": "required"}]}}
                   ]
                 },
                 {
@@ -1957,7 +1957,7 @@
                 {
                   "quotationText": "left (arr f) = arr (left f)",
                   "assertions": [
-                    {"equation": "left (arr f) = arr (left f)", "disposition": {"kind": "written", "contents": [{"lawOwner": {"class": "ArrowChoice"}, "lawName": "Lifting"}, {"kind": "required"}]}, "correction": {"kind": "notation", "contents": ["Distinguish the function arrow from the methods in scope.", {"kind": "qualifyFunction", "contents": [["(left f)", "(Function.left f)"]]}]}}
+                    {"equation": "left (arr f) = arr (left f)", "disposition": {"kind": "written", "contents": [{"lawOwner": {"class": "ArrowChoice"}, "lawName": "Lifting"}, {"kind": "required"}]}}
                   ]
                 },
                 {
@@ -1975,13 +1975,13 @@
                 {
                   "quotationText": "left f >>> arr (id +++ g) = arr (id +++ g) >>> left f",
                   "assertions": [
-                    {"equation": "left f >>> arr (id +++ g) = arr (id +++ g) >>> left f", "disposition": {"kind": "written", "contents": [{"lawOwner": {"class": "ArrowChoice"}, "lawName": "Independence"}, {"kind": "required"}]}, "correction": {"kind": "notation", "contents": ["Distinguish the function arrow from the methods in scope.", {"kind": "qualifyFunction", "contents": [["id +++", "Function.id Function.+++"]]}]}}
+                    {"equation": "left f >>> arr (id +++ g) = arr (id +++ g) >>> left f", "disposition": {"kind": "written", "contents": [{"lawOwner": {"class": "ArrowChoice"}, "lawName": "Independence"}, {"kind": "required"}]}}
                   ]
                 },
                 {
                   "quotationText": "left (left f) >>> arr assocsum = arr assocsum >>> left f",
                   "assertions": [
-                    {"equation": "left (left f) >>> arr assocsum = arr assocsum >>> left f", "disposition": {"kind": "written", "contents": [{"lawOwner": {"class": "ArrowChoice"}, "lawName": "Reassociation"}, {"kind": "required"}]}, "correction": {"kind": "restated", "contents": ["Bind the auxiliary functions locally before the equation.", {"kind": "withDefinitions", "contents": [["assocsum", "either (either Left (Right Function.. Left)) (Right Function.. Right)"]]}]}}
+                    {"equation": "left (left f) >>> arr assocsum = arr assocsum >>> left f", "disposition": {"kind": "written", "contents": [{"lawOwner": {"class": "ArrowChoice"}, "lawName": "Reassociation"}, {"kind": "required"}]}, "correction": {"kind": "restated", "contents": ["Bind the auxiliary functions locally before the equation.", {"kind": "withDefinitions", "contents": [["assocsum", "either (either Left (Right . Left)) (Right . Right)"]]}]}}
                   ]
                 }
               ],
@@ -2035,7 +2035,7 @@
                 {
                   "quotationText": "loop (f >>> arr (id *** k)) = loop (arr (id *** k) >>> f)",
                   "assertions": [
-                    {"equation": "loop (f >>> arr (id *** k)) = loop (arr (id *** k) >>> f)", "disposition": {"kind": "written", "contents": [{"lawOwner": {"class": "ArrowLoop"}, "lawName": "Sliding"}, {"kind": "required"}]}, "correction": {"kind": "notation", "contents": ["Distinguish the function arrow from the methods in scope.", {"kind": "qualifyFunction", "contents": [["id ***", "Function.id Function.***"]]}]}}
+                    {"equation": "loop (f >>> arr (id *** k)) = loop (arr (id *** k) >>> f)", "disposition": {"kind": "written", "contents": [{"lawOwner": {"class": "ArrowLoop"}, "lawName": "Sliding"}, {"kind": "required"}]}}
                   ]
                 },
                 {
@@ -2272,7 +2272,7 @@
                 {
                   "quotationText": "IO, Either a, ExceptT e m and STM instead satisfy the \"left catch\" law: pure a <!> b = pure a",
                   "assertions": [
-                    {"equation": "pure a <!> b = pure a", "disposition": {"kind": "written", "contents": [{"lawOwner": {"class": "Alt"}, "lawName": "Left catch"}, {"kind": "only", "contents": ["IO", "Either a", "ExceptT e m", "STM"]}]}}
+                    {"equation": "pure a <!> b = pure a", "disposition": {"kind": "written", "contents": [{"lawOwner": {"class": "Alt"}, "lawName": "Left catch"}, {"kind": "only", "contents": [["IO", []], ["Either", ["a"]], ["ExceptT", ["e", "m"]], ["STM", []]]}]}}
                   ]
                 },
                 {
@@ -2290,8 +2290,8 @@
                 {
                   "quotationText": "Maybe and Identity satisfy both \"left distribution\" and \"left catch\".",
                   "assertions": [
-                    {"disposition": {"kind": "written", "contents": [{"lawOwner": {"class": "Alt"}, "lawName": "Left distribution (Apply)"}, {"kind": "only", "contents": ["Maybe", "Identity"]}]}, "correction": {"kind": "formalised", "contents": ["Both conventions are explicitly attributed to these two instances.", "satisfy both", "(a <!> b) <.> c = a <.> c <!> b <.> c"]}},
-                    {"disposition": {"kind": "written", "contents": [{"lawOwner": {"class": "Alt"}, "lawName": "Left catch"}, {"kind": "only", "contents": ["Maybe", "Identity"]}]}, "correction": {"kind": "formalised", "contents": ["Both conventions are explicitly attributed to these two instances.", "satisfy both", "pure a <!> b = pure a"]}}
+                    {"disposition": {"kind": "written", "contents": [{"lawOwner": {"class": "Alt"}, "lawName": "Left distribution (Apply)"}, {"kind": "only", "contents": [["Maybe", []], ["Identity", []]]}]}, "correction": {"kind": "formalised", "contents": ["Both conventions are explicitly attributed to these two instances.", "satisfy both", "(a <!> b) <.> c = a <.> c <!> b <.> c"]}},
+                    {"disposition": {"kind": "written", "contents": [{"lawOwner": {"class": "Alt"}, "lawName": "Left catch"}, {"kind": "only", "contents": [["Maybe", []], ["Identity", []]]}]}, "correction": {"kind": "formalised", "contents": ["Both conventions are explicitly attributed to these two instances.", "satisfy both", "pure a <!> b = pure a"]}}
                   ]
                 }
               ],
@@ -3095,7 +3095,14 @@
               ]
             }
           ],
-          "additional": [["Choice", null, [["left'", null], ["right'", null]]], ["Closed", null, [["closed", null]]], ["Cochoice", null, [["unleft", null], ["unright", null]]], ["Costrong", null, [["unfirst", null], ["unsecond", null]]], ["Mapping", null, [["map'", null], ["roam", null]]], ["Strong", null, [["first'", null], ["second'", null]]]],
+          "additional": [
+            ["Choice", null, [["left'", null], ["right'", null]]],
+            ["Closed", null, [["closed", null]]],
+            ["Cochoice", null, [["unleft", null], ["unright", null]]],
+            ["Costrong", null, [["unfirst", null], ["unsecond", null]]],
+            ["Mapping", null, [["map'", null], ["roam", null]]],
+            ["Strong", null, [["first'", null], ["second'", null]]]
+          ],
           "functions": [
             ["curry'", null],
             ["runCostar", null],
@@ -3401,7 +3408,7 @@
                 {
                   "quotationText": "Note, the following doesn't hold: distrThesePair <$> align (zip xs ys) zs ≢ zip (align xs zs) (align ys zs) when xs = [] and ys = zs = [0], then the left hand side is \"only\" [(That 0, That 0)], but the right hand side is [(That 0, These 0 0)].",
                   "assertions": [
-                    {"equation": "distrThesePair <$> align (zip xs ys) zs ≢ zip (align xs zs) (align ys zs)", "disposition": {"kind": "written", "contents": [{"lawOwner": {"class": "Zip"}, "lawName": "Converse distribution"}, {"kind": "denial"}]}, "correction": {"kind": "notation", "contents": ["This is the equality refuted by the documented lists.", {"kind": "negatedEquality"}]}}
+                    {"equation": "distrThesePair <$> align (zip xs ys) zs ≢ zip (align xs zs) (align ys zs)", "disposition": {"kind": "written", "contents": [{"lawOwner": {"class": "Zip"}, "lawName": "Converse distribution"}, {"kind": "denial", "contents": ["zip-lists", [113, 25], [174, 18], [221, 21]]}]}, "correction": {"kind": "notation", "contents": ["This is the equality refuted by the documented lists.", {"kind": "negatedEquality"}]}}
                   ]
                 }
               ],
@@ -3821,9 +3828,9 @@
                   ]
                 },
                 {
-                  "quotationText": "fmap (itraverse f) . itraverse g ≡ getCompose . itraverse (\\i -> Compose . fmap (f i) . g i)",
+                  "quotationText": "fmap (itraverse f) . itraverse g ≡ Data.Functor.Compose.getCompose . itraverse (\\i -> Data.Functor.Compose.Compose . fmap (f i) . g i)",
                   "assertions": [
-                    {"equation": "fmap (itraverse f) . itraverse g ≡ getCompose . itraverse (\\i -> Compose . fmap (f i) . g i)", "disposition": {"kind": "written", "contents": [{"lawOwner": {"class": "TraversableWithIndex"}, "lawName": "Composition"}, {"kind": "required"}]}}
+                    {"equation": "fmap (itraverse f) . itraverse g ≡ Data.Functor.Compose.getCompose . itraverse (\\i -> Data.Functor.Compose.Compose . fmap (f i) . g i)", "disposition": {"kind": "written", "contents": [{"lawOwner": {"class": "TraversableWithIndex"}, "lawName": "Composition"}, {"kind": "required"}]}}
                   ]
                 }
               ],
@@ -3921,9 +3928,9 @@
               "name": "Witherable",
               "doc": [
                 {
-                  "quotationText": "wither (Identity . Just) ≡ Identity",
+                  "quotationText": "wither (Data.Functor.Identity . Just) ≡ Data.Functor.Identity",
                   "assertions": [
-                    {"equation": "wither (Identity . Just) ≡ Identity", "disposition": {"kind": "written", "contents": [{"lawOwner": {"class": "Witherable"}, "lawName": "Identity via Identity"}, {"kind": "required"}]}}
+                    {"equation": "wither (Data.Functor.Identity . Just) ≡ Data.Functor.Identity", "disposition": {"kind": "written", "contents": [{"lawOwner": {"class": "Witherable"}, "lawName": "Identity via Identity"}, {"kind": "required"}]}}
                   ]
                 },
                 {
@@ -3935,25 +3942,33 @@
                 {
                   "quotationText": "t . wither f ≡ wither (t . f) Where t is an /applicative transformation/ in the sense described in the Traversable documentation.",
                   "assertions": [
-                    {"equation": "t . wither f ≡ wither (t . f)", "disposition": {"kind": "written", "contents": [{"lawOwner": {"class": "Witherable"}, "lawName": "Naturality"}, {"kind": "required"}]}, "correction": {"kind": "restated", "contents": ["Include the hypothesis governing this equation in the printed statement.", {"kind": "underHypothesis", "contents": "t is an ApplicativeTransformation"}]}}
+                    {"equation": "t . wither f ≡ wither (t . f)", "disposition": {"kind": "written", "contents": [{"lawOwner": {"class": "Witherable"}, "lawName": "Naturality"}, {"kind": "required"}]}, "correction": {"kind": "restated", "contents": ["Include the hypothesis governing this equation in the printed statement.", {"kind": "underHypothesis", "contents": "t is an ApplicativeTransformation"}]}},
+                    {"disposition": {"kind": "refers", "contents": [{"kind": "classTarget", "contents": "Traversable"}, "The transformation premise follows this definition."]}}
                   ]
                 },
                 {
-                  "quotationText": "wither (fmap Just . f) = traverse f",
+                  "quotationText": "wither (fmap Just . f) = T.traverse f",
                   "assertions": [
-                    {"equation": "wither (fmap Just . f) = traverse f", "disposition": {"kind": "written", "contents": [{"lawOwner": {"class": "Witherable"}, "lawName": "Conservation"}, {"kind": "required"}]}}
+                    {"equation": "wither (fmap Just . f) = T.traverse f", "disposition": {"kind": "written", "contents": [{"lawOwner": {"class": "Witherable"}, "lawName": "Conservation"}, {"kind": "required"}]}}
                   ]
                 },
                 {
-                  "quotationText": "wither (Identity . f) = Identity . mapMaybe f",
+                  "quotationText": "wither (Data.Functor.Identity . f) = Data.Functor.Identity . mapMaybe f",
                   "assertions": [
-                    {"equation": "wither (Identity . f) = Identity . mapMaybe f", "disposition": {"kind": "written", "contents": [{"lawOwner": {"class": "Witherable"}, "lawName": "Pure filter via Identity"}, {"kind": "required"}]}}
+                    {"equation": "wither (Data.Functor.Identity . f) = Data.Functor.Identity . mapMaybe f", "disposition": {"kind": "written", "contents": [{"lawOwner": {"class": "Witherable"}, "lawName": "Pure filter via Identity"}, {"kind": "required"}]}}
                   ]
                 },
                 {
-                  "quotationText": "wither f = fmap catMaybes . traverse f",
+                  "quotationText": "wither f = fmap catMaybes . T.traverse f",
                   "assertions": [
-                    {"equation": "wither f = fmap catMaybes . traverse f", "disposition": {"kind": "written", "contents": [{"lawOwner": {"class": "Witherable"}, "lawName": "Traversal"}, {"kind": "required"}]}}
+                    {"equation": "wither f = fmap catMaybes . T.traverse f", "disposition": {"kind": "written", "contents": [{"lawOwner": {"class": "Witherable"}, "lawName": "Traversal"}, {"kind": "required"}]}}
+                  ]
+                },
+                {
+                  "quotationText": "See the Properties.md and Laws.md files in the git distribution for more in-depth explanation about properties of Witherable containers.",
+                  "assertions": [
+                    {"disposition": {"kind": "refers", "contents": [{"kind": "pinned", "contents": {"kind": "gitRevision", "contents": ["https://github.com/fumieval/witherable", "c773974e1eb13f968d28438d4c80d8cdb5630d18", "Properties.md"]}}, "Further explanation of container properties."]}},
+                    {"disposition": {"kind": "refers", "contents": [{"kind": "pinned", "contents": {"kind": "gitRevision", "contents": ["https://github.com/fumieval/witherable", "c773974e1eb13f968d28438d4c80d8cdb5630d18", "Laws.md"]}}, "Further explanation of container properties."]}}
                   ]
                 }
               ],
@@ -3983,9 +3998,9 @@
                   "ifilter",
                   [
                     {
-                      "quotationText": "filter f . ifilter g ≡ ifilter (i x -> f x && g i x)",
+                      "quotationText": "filter f . ifilter g ≡ ifilter (\\i x -> f x && g i x)",
                       "assertions": [
-                        {"equation": "filter f . ifilter g ≡ ifilter (i x -> f x && g i x)", "disposition": {"kind": "written", "contents": [{"lawOwner": {"class": "FilterableWithIndex"}, "lawName": "Filtering"}, {"kind": "required"}]}, "correction": {"kind": "erratum", "contents": ["Restore the lambda introducing i and x.", "filter f . ifilter g ≡ ifilter (i x -> f x && g i x)", "filter f . ifilter g = ifilter (\\i x -> f x && g i x)"]}}
+                        {"equation": "filter f . ifilter g ≡ ifilter (\\i x -> f x && g i x)", "disposition": {"kind": "written", "contents": [{"lawOwner": {"class": "FilterableWithIndex"}, "lawName": "Filtering"}, {"kind": "required"}]}}
                       ]
                     }
                   ]
@@ -4000,9 +4015,9 @@
                   "iwither",
                   [
                     {
-                      "quotationText": "iwither ( i -> pure . f i) ≡ pure . imapMaybe f",
+                      "quotationText": "iwither (\\ i -> pure . f i) ≡ pure . imapMaybe f",
                       "assertions": [
-                        {"equation": "iwither ( i -> pure . f i) ≡ pure . imapMaybe f", "disposition": {"kind": "written", "contents": [{"lawOwner": {"class": "WitherableWithIndex"}, "lawName": "Pure filtering"}, {"kind": "required"}]}, "correction": {"kind": "erratum", "contents": ["Restore the lambda introducing i.", "iwither ( i -> pure . f i) ≡ pure . imapMaybe f", "iwither (\\i -> pure . f i) = pure . imapMaybe f"]}}
+                        {"equation": "iwither (\\ i -> pure . f i) ≡ pure . imapMaybe f", "disposition": {"kind": "written", "contents": [{"lawOwner": {"class": "WitherableWithIndex"}, "lawName": "Pure filtering"}, {"kind": "required"}]}}
                       ]
                     }
                   ]
@@ -4447,135 +4462,1003 @@
     }
   ],
   "ours": [
-    [{"lawOwner": {"class": "Apply"}, "lawName": "Binary lift"}, "Derived", "Coherence"],
-    [{"lawOwner": {"class": "Alt"}, "lawName": "Many repetitions"}, "Proposed", "Coherence"],
-    [{"lawOwner": {"class": "Alt"}, "lawName": "Some repetitions"}, "Proposed", "Coherence"],
-    [{"lawOwner": {"class": "MonadZip"}, "lawName": "Combination"}, "Derived", "Coherence"],
-    [{"lawOwner": {"class": "MonadZip"}, "lawName": "Pairing"}, "Derived", "Coherence"],
-    [{"lawOwner": {"class": "MonadZip"}, "lawName": "Projections"}, "Derived", "Coherence"],
-    [{"lawOwner": {"class": "Semigroup"}, "lawName": "One repetition"}, "Proposed", "Coherence"],
-    [{"lawOwner": {"class": "Semigroup"}, "lawName": "Positive repetition"}, "Proposed", "Coherence"],
-    [{"lawOwner": {"class": "Foldable"}, "lawName": "Emptiness"}, "Proposed", "Coherence"],
-    [{"lawOwner": {"class": "Foldable"}, "lawName": "List order"}, "Proposed", "Coherence"],
-    [{"lawOwner": {"class": "Foldable"}, "lawName": "Membership"}, "Proposed", "Coherence"],
-    [{"lawOwner": {"class": "Foldable"}, "lawName": "Strict right fold"}, "Proposed", "Coherence"],
-    [{"lawOwner": {"class": "Foldable1"}, "lawName": "Consistency for monoids"}, "Derived", "Coherence"],
-    [{"lawOwner": {"class": "Foldable1"}, "lawName": "Head"}, "Proposed", "Coherence"],
-    [{"lawOwner": {"class": "Foldable1"}, "lawName": "Last"}, "Proposed", "Coherence"],
-    [{"lawOwner": {"class": "Foldable1"}, "lawName": "Non-empty order"}, "Proposed", "Coherence"],
-    [{"lawOwner": {"class": "Foldable1"}, "lawName": "Order"}, "Proposed", "Coherence"],
-    [{"lawOwner": {"class": "Foldable1"}, "lawName": "Reduction"}, "Proposed", "Coherence"],
-    [{"lawOwner": {"class": "Foldable1"}, "lawName": "Strict mapping"}, "Proposed", "Coherence"],
-    [{"lawOwner": {"class": "Foldable1"}, "lawName": "Strict right reduction"}, "Proposed", "Coherence"],
-    [{"lawOwner": {"class": "Traversable"}, "lawName": "Monadic sequencing"}, "Derived", "Coherence"],
-    [{"lawOwner": {"class": "Traversable"}, "lawName": "Monadic traversal"}, "Derived", "Coherence"],
-    [{"lawOwner": {"class": "Traversable"}, "lawName": "Sequencing"}, "Derived", "Coherence"],
-    [{"lawOwner": {"class": "Traversable"}, "lawName": "Traversal from sequencing"}, "Derived", "Coherence"],
-    [{"lawOwner": {"class": "Traversable1"}, "lawName": "Agreement for compatible effects"}, "Proposed", "Coherence"],
-    [{"lawOwner": {"class": "Traversable1"}, "lawName": "Composition"}, "Proposed", "Structural"],
-    [{"lawOwner": {"class": "Traversable1"}, "lawName": "Identity"}, "Proposed", "Structural"],
-    [{"lawOwner": {"class": "Traversable1"}, "lawName": "Naturality for Apply transformations"}, "Proposed", "Structural"],
-    [{"lawOwner": {"class": "Traversable1"}, "lawName": "Sequencing"}, "Proposed", "Coherence"],
-    [{"lawOwner": {"class": "Traversable1"}, "lawName": "Traversal from sequencing"}, "Proposed", "Coherence"],
-    [{"lawOwner": {"class": "Bitraversable"}, "lawName": "Sequencing"}, "Derived", "Coherence"],
-    [{"lawOwner": {"class": "Arrow"}, "lawName": "Fanout"}, "Derived", "Coherence"],
-    [{"lawOwner": {"class": "Arrow"}, "lawName": "Parallel composition"}, "Derived", "Coherence"],
-    [{"lawOwner": {"class": "Arrow"}, "lawName": "Second"}, "Derived", "Coherence"],
-    [{"lawOwner": {"class": "ArrowChoice"}, "lawName": "Fanin"}, "Derived", "Coherence"],
-    [{"lawOwner": {"class": "ArrowChoice"}, "lawName": "Right"}, "Derived", "Coherence"],
-    [{"lawOwner": {"class": "ArrowChoice"}, "lawName": "Split"}, "Derived", "Coherence"],
-    [{"lawOwner": {"class": "ArrowZero"}, "lawName": "When ArrowPlus is present · left"}, "Derived", "Structural"],
-    [{"lawOwner": {"class": "ArrowZero"}, "lawName": "When ArrowPlus is present · right"}, "Derived", "Structural"],
-    [{"lawOwner": {"class": "Divisible"}, "lawName": "Mapping"}, "Derived", "Coherence"],
-    [{"lawOwner": {"class": "Decide"}, "lawName": "With compatible Decidable"}, "Derived", "Coherence"],
-    [{"lawOwner": {"class": "Conclude"}, "lawName": "Agreement with Decidable"}, "Derived", "Coherence"],
-    [{"lawOwner": {"class": "Conclude"}, "lawName": "Left unit"}, "Corrected", "Structural"],
-    [{"lawOwner": {"class": "Conclude"}, "lawName": "Right unit"}, "Corrected", "Structural"],
-    [{"lawOwner": {"class": "Decidable"}, "lawName": "Reassociation"}, "Proposed", "Structural"],
-    [{"lawOwner": {"class": "Invariant"}, "lawName": "With Contravariant"}, "Derived", "Coherence"],
-    [{"lawOwner": {"class": "Invariant"}, "lawName": "With Functor"}, "Derived", "Coherence"],
-    [{"lawOwner": {"class": "Internative"}, "lawName": "Inherited choice"}, "Proposed", "Coherence"],
-    [{"lawOwner": {"class": "Internative"}, "lawName": "Inherited product"}, "Proposed", "Coherence"],
-    [{"lawOwner": {"class": "Unzip"}, "lawName": "Mapped splitting"}, "Derived", "Coherence"],
-    [{"lawOwner": {"class": "Unzip"}, "lawName": "Projections"}, "Derived", "Coherence"],
-    [{"lawOwner": {"class": "Repeat"}, "lawName": "Left unit"}, "Derived", "Structural"],
-    [{"lawOwner": {"class": "Repeat"}, "lawName": "Right unit"}, "Derived", "Structural"],
-    [{"lawOwner": {"class": "Unalign"}, "lawName": "Mapped splitting"}, "Derived", "Coherence"],
-    [{"lawOwner": {"class": "Crosswalk"}, "lawName": "Sequencing"}, "Derived", "Coherence"],
-    [{"lawOwner": {"class": "Keyed"}, "lawName": "Composition"}, "Proposed", "Structural"],
-    [{"lawOwner": {"class": "Keyed"}, "lawName": "Forget the key"}, "Proposed", "Coherence"],
-    [{"lawOwner": {"class": "Keyed"}, "lawName": "Identity"}, "Proposed", "Structural"],
-    [{"lawOwner": {"class": "Key.Zip"}, "lawName": "Mapping"}, "Proposed", "Coherence"],
-    [{"lawOwner": {"class": "Key.Zip"}, "lawName": "Pairing"}, "Proposed", "Coherence"],
-    [{"lawOwner": {"class": "Key.Zip"}, "lawName": "Zipped application"}, "Proposed", "Coherence"],
-    [{"lawOwner": {"class": "ZipWithKey"}, "lawName": "Ignore keys"}, "Proposed", "Coherence"],
-    [{"lawOwner": {"class": "ZipWithKey"}, "lawName": "Keyed application"}, "Proposed", "Coherence"],
-    [{"lawOwner": {"class": "ZipWithKey"}, "lawName": "Keyed pairing"}, "Proposed", "Coherence"],
-    [{"lawOwner": {"class": "Lookup"}, "lawName": "Agreement on present keys"}, "Proposed", "Coherence"],
-    [{"lawOwner": {"class": "Lookup"}, "lawName": "Default for total indexing"}, "Proposed", "Coherence"],
-    [{"lawOwner": {"class": "Indexable"}, "lawName": "Present keys"}, "Proposed", "Structural"],
-    [{"lawOwner": {"class": "Adjustable"}, "lawName": "Identity"}, "Proposed", "Structural"],
-    [{"lawOwner": {"class": "Adjustable"}, "lawName": "Replace"}, "Proposed", "Coherence"],
-    [{"lawOwner": {"class": "FoldableWithKey"}, "lawName": "Forget keys"}, "Proposed", "Coherence"],
-    [{"lawOwner": {"class": "FoldableWithKey"}, "lawName": "Forget keys in foldl"}, "Proposed", "Coherence"],
-    [{"lawOwner": {"class": "FoldableWithKey"}, "lawName": "Forget keys in foldr"}, "Proposed", "Coherence"],
-    [{"lawOwner": {"class": "FoldableWithKey"}, "lawName": "Keyed list order"}, "Proposed", "Coherence"],
-    [{"lawOwner": {"class": "FoldableWithKey1"}, "lawName": "Forget keys"}, "Proposed", "Coherence"],
-    [{"lawOwner": {"class": "TraversableWithKey"}, "lawName": "Folding"}, "Proposed", "Coherence"],
-    [{"lawOwner": {"class": "TraversableWithKey"}, "lawName": "Forget keys"}, "Proposed", "Coherence"],
-    [{"lawOwner": {"class": "TraversableWithKey"}, "lawName": "Mapping"}, "Proposed", "Coherence"],
-    [{"lawOwner": {"class": "TraversableWithKey"}, "lawName": "Monadic traversal"}, "Proposed", "Coherence"],
-    [{"lawOwner": {"class": "TraversableWithKey1"}, "lawName": "Forget keys"}, "Proposed", "Coherence"],
-    [{"lawOwner": {"class": "FunctorWithIndex"}, "lawName": "Forget indices"}, "Derived", "Coherence"],
-    [{"lawOwner": {"class": "TraversableWithIndex"}, "lawName": "Folding"}, "Derived", "Coherence"],
-    [{"lawOwner": {"class": "TraversableWithIndex"}, "lawName": "Forget indices"}, "Derived", "Coherence"],
-    [{"lawOwner": {"class": "TraversableWithIndex"}, "lawName": "Mapping"}, "Derived", "Coherence"],
-    [{"lawOwner": {"class": "SemialignWithIndex"}, "lawName": "Index after aligning"}, "Derived", "Coherence"],
-    [{"lawOwner": {"class": "ZipWithIndex"}, "lawName": "Forget indices"}, "Derived", "Coherence"],
-    [{"lawOwner": {"class": "ZipWithIndex"}, "lawName": "Index after zipping"}, "Derived", "Coherence"],
-    [{"lawOwner": {"class": "RepeatWithIndex"}, "lawName": "Constant"}, "Derived", "Coherence"],
-    [{"lawOwner": {"class": "Filterable"}, "lawName": "Identity"}, "Derived", "Structural"],
-    [{"lawOwner": {"class": "Witherable"}, "lawName": "Identity"}, "Derived", "Structural"],
-    [{"lawOwner": {"class": "Witherable"}, "lawName": "Map the filtered result"}, "Derived", "Coherence"],
-    [{"lawOwner": {"class": "Witherable"}, "lawName": "Monadic filtering"}, "Derived", "Coherence"],
-    [{"lawOwner": {"class": "Witherable"}, "lawName": "Pure predicate"}, "Derived", "Coherence"],
-    [{"lawOwner": {"class": "FilterableWithIndex"}, "lawName": "Forget indices"}, "Derived", "Coherence"],
-    [{"lawOwner": {"class": "WitherableWithIndex"}, "lawName": "Forget indices"}, "Derived", "Coherence"],
-    [{"lawOwner": {"class": "WitherableWithIndex"}, "lawName": "Monadic filtering"}, "Derived", "Coherence"],
-    [{"lawOwner": {"class": "WitherableWithIndex"}, "lawName": "Pure predicate"}, "Derived", "Coherence"],
-    [{"lawOwner": {"class": "WitherableWithIndex"}, "lawName": "Traversal"}, "Derived", "Coherence"],
-    [{"lawOwner": {"class": "Distributive"}, "lawName": "Identity"}, "Derived", "Structural"],
-    [{"lawOwner": {"class": "Adjunction"}, "lawName": "Left triangle"}, "Derived", "Structural"],
-    [{"lawOwner": {"class": "Adjunction"}, "lawName": "Right triangle"}, "Derived", "Structural"],
-    [{"lawOwner": {"class": "Contra.Adjunction"}, "lawName": "Counit"}, "Derived", "Coherence"],
-    [{"lawOwner": {"class": "Contra.Adjunction"}, "lawName": "Unit"}, "Derived", "Coherence"],
-    [{"lawOwner": {"class": "ComonadEnv"}, "lawName": "Extension"}, "Proposed", "Structural"],
-    [{"lawOwner": {"class": "ComonadEnv"}, "lawName": "Stable environment"}, "Proposed", "Structural"],
-    [{"lawOwner": {"class": "ComonadStore"}, "lawName": "After moving"}, "Proposed", "Structural"],
-    [{"lawOwner": {"class": "ComonadStore"}, "lawName": "Current position"}, "Proposed", "Structural"],
-    [{"lawOwner": {"class": "ComonadStore"}, "lawName": "Last move wins"}, "Proposed", "Structural"],
-    [{"lawOwner": {"class": "ComonadStore"}, "lawName": "Observation after moving"}, "Proposed", "Structural"],
-    [{"lawOwner": {"class": "ComonadStore"}, "lawName": "Observe nearby positions"}, "Proposed", "Coherence"],
-    [{"lawOwner": {"class": "ComonadStore"}, "lawName": "Relative peek"}, "Proposed", "Coherence"],
-    [{"lawOwner": {"class": "ComonadStore"}, "lawName": "Relative seek"}, "Proposed", "Coherence"],
-    [{"lawOwner": {"class": "ComonadStore"}, "lawName": "Stay put"}, "Proposed", "Structural"],
-    [{"lawOwner": {"class": "ComonadTraced"}, "lawName": "Zero displacement for a monoid"}, "Proposed", "Structural"],
-    [{"lawOwner": {"set": "ApplicativeTransformation"}, "lawName": "Naturality"}, "Derived", "Structural"],
-    [{"lawOwner": {"set": "ApplyTransformation"}, "lawName": "Naturality"}, "Derived", "Structural"],
-    [{"lawOwner": {"set": "ApplyTransformation"}, "lawName": "Preserves application"}, "Derived", "Structural"],
-    [{"lawOwner": {"presentation": "Join"}, "lawName": "Associativity"}, "Derived", "Structural"],
-    [{"lawOwner": {"presentation": "Join"}, "lawName": "Naturality"}, "Derived", "Structural"],
-    [{"lawOwner": {"presentation": "Semigroupal"}, "lawName": "Associativity"}, "Derived", "Structural"],
-    [{"lawOwner": {"presentation": "Semigroupal"}, "lawName": "Naturality"}, "Derived", "Structural"],
-    [{"lawOwner": {"presentation": "Sum pairing"}, "lawName": "Associativity"}, "Derived", "Structural"],
-    [{"lawOwner": {"presentation": "Sum pairing"}, "lawName": "Naturality"}, "Derived", "Structural"],
-    [{"lawOwner": {"presentation": "Sum unit"}, "lawName": "Associativity"}, "Derived", "Structural"],
-    [{"lawOwner": {"presentation": "Sum unit"}, "lawName": "Left unit"}, "Derived", "Structural"],
-    [{"lawOwner": {"presentation": "Sum unit"}, "lawName": "Naturality"}, "Derived", "Structural"],
-    [{"lawOwner": {"presentation": "Sum unit"}, "lawName": "Right unit"}, "Derived", "Structural"],
-    [{"lawOwner": {"presentation": "Unit & join"}, "lawName": "Associativity"}, "Derived", "Structural"],
-    [{"lawOwner": {"presentation": "Unit & join"}, "lawName": "Left unit"}, "Derived", "Structural"],
-    [{"lawOwner": {"presentation": "Unit & join"}, "lawName": "Naturality"}, "Derived", "Structural"],
-    [{"lawOwner": {"presentation": "Unit & join"}, "lawName": "Right unit"}, "Derived", "Structural"]
+    {
+      "quotationText": "unit = leftAdjunct id counit = rightAdjunct id",
+      "assertions": [{"disposition": {"kind": "summary", "contents": "Adjunction"}}]
+    },
+    {
+      "quotationText": "class Functor f => Adjustable (f :: Type -> Type) where",
+      "assertions": [{"disposition": {"kind": "summary", "contents": "Adjustable"}}]
+    },
+    {
+      "quotationText": "Replacement is adjustment by a constant function. Behaviour at missing keys is left open.",
+      "assertions": [{"disposition": {"kind": "explains", "contents": "Adjustable"}}]
+    },
+    {
+      "quotationText": "(`align` nil) ≡ fmap This (nil `align`) ≡ fmap That",
+      "assertions": [{"disposition": {"kind": "summary", "contents": "Align"}}]
+    },
+    {
+      "quotationText": "(a <!> b) <!> c = a <!> (b <!> c)",
+      "assertions": [{"disposition": {"kind": "summary", "contents": "Alt"}}]
+    },
+    {
+      "quotationText": "Distribution and left catch are separate conventions. The Haddock also names STM for left catch, but the packages in this build provide no Alt STM instance. In the optional bind distribution examples the last branch must use n, where the Haddock repeats m.",
+      "assertions": [{"disposition": {"kind": "explains", "contents": "Alt"}}]
+    },
+    {
+      "quotationText": "some v = (:) <$> v <*> many v many v = some v <|> pure []",
+      "assertions": [{"disposition": {"kind": "summary", "contents": "Alternative"}}]
+    },
+    {
+      "quotationText": "The two recursion equations specify fixed points. Leastness also requires an order on computations.",
+      "assertions": [{"disposition": {"kind": "explains", "contents": "Alternative"}}]
+    },
+    {
+      "quotationText": "Identity pure id <*> v = v Composition pure (.) <*> u <*> v <*> w = u <*> (v <*> w)",
+      "assertions": [{"disposition": {"kind": "summary", "contents": "Applicative"}}]
+    },
+    {
+      "quotationText": "Generalised interchange states the pointwise hypothesis as equality of functions.",
+      "assertions": [{"disposition": {"kind": "explains", "contents": "Applicative"}}]
+    },
+    {
+      "quotationText": "Inside arr, id and the arrow combinators act on functions. The outer identity is Category.id.",
+      "assertions": [{"disposition": {"kind": "explains", "contents": "Arrow"}}]
+    },
+    {
+      "quotationText": "extension loop (arr f) = arr (\\b -> fst (fix (\\(c,d) -> f (b,d))))",
+      "assertions": [{"disposition": {"kind": "summary", "contents": "ArrowLoop"}}]
+    },
+    {
+      "quotationText": "The feedback tuple uses a lazy pattern. The printed strict match forces the very pair being tied, even for constant output.",
+      "assertions": [{"disposition": {"kind": "explains", "contents": "ArrowLoop"}}]
+    },
+    {
+      "quotationText": "class Arrow a => ArrowZero (a :: Type -> Type -> Type) where",
+      "assertions": [{"disposition": {"kind": "summary", "contents": "ArrowZero"}}]
+    },
+    {
+      "quotationText": "ArrowZero alone states no equation. These two identities require ArrowPlus.",
+      "assertions": [{"disposition": {"kind": "explains", "contents": "ArrowZero"}}]
+    },
+    {
+      "quotationText": "The fold with bimap assumes both instances. Agreements with Foldable are up to laziness.",
+      "assertions": [{"disposition": {"kind": "explains", "contents": "Bifoldable"}}]
+    },
+    {
+      "quotationText": "The second method must agree with fmap: second ≡ fmap",
+      "assertions": [{"disposition": {"kind": "summary", "contents": "Bifunctor"}}]
+    },
+    {
+      "quotationText": "join = (>>- id) m >>- f = join (fmap f m)",
+      "assertions": [{"disposition": {"kind": "summary", "contents": "Bind"}}]
+    },
+    {
+      "quotationText": "Agreement with Traversable assumes an instance for the partially applied type and holds up to laziness.",
+      "assertions": [{"disposition": {"kind": "explains", "contents": "Bitraversable"}}]
+    },
+    {
+      "quotationText": "Associativity f . (g . h) = (f . g) . h",
+      "assertions": [{"disposition": {"kind": "summary", "contents": "Category"}}]
+    },
+    {
+      "quotationText": "extend f = fmap f . duplicate duplicate = extend id fmap f = extend (f . extract)",
+      "assertions": [{"disposition": {"kind": "summary", "contents": "Comonad"}}]
+    },
+    {
+      "quotationText": "Agreement with (<*>) requires an Applicative instance.",
+      "assertions": [{"disposition": {"kind": "explains", "contents": "ComonadApply"}}]
+    },
+    {
+      "quotationText": "class Comonad w => ComonadEnv e (w :: Type -> Type) | w -> e where",
+      "assertions": [{"disposition": {"kind": "summary", "contents": "ComonadEnv"}}]
+    },
+    {
+      "quotationText": "The proposed environment laws require observation to survive mapping and extension.",
+      "assertions": [{"disposition": {"kind": "explains", "contents": "ComonadEnv"}}]
+    },
+    {
+      "quotationText": "class Comonad w => ComonadStore s (w :: Type -> Type) | w -> s where",
+      "assertions": [{"disposition": {"kind": "summary", "contents": "ComonadStore"}}]
+    },
+    {
+      "quotationText": "Read the proposed store laws as observations at a position, with seek moving the focus without rewriting the store.",
+      "assertions": [{"disposition": {"kind": "explains", "contents": "ComonadStore"}}]
+    },
+    {
+      "quotationText": "class Comonad w => ComonadTraced m (w :: Type -> Type) | w -> m where",
+      "assertions": [{"disposition": {"kind": "summary", "contents": "ComonadTraced"}}]
+    },
+    {
+      "quotationText": "This proposed identity requires a Monoid on the displacement type.",
+      "assertions": [{"disposition": {"kind": "explains", "contents": "ComonadTraced"}}]
+    },
+    {
+      "quotationText": "Conclude acts as an identity with decide",
+      "assertions": [{"disposition": {"kind": "summary", "contents": "Conclude"}}]
+    },
+    {
+      "quotationText": "The informal identities omit the change of input type. The Void branch is eliminated by contramap. For the same-input equations the decision must preserve the live value.",
+      "assertions": [{"disposition": {"kind": "explains", "contents": "Conclude"}}]
+    },
+    {
+      "quotationText": "rightAdjunct unit = id leftAdjunct counit = id",
+      "assertions": [{"disposition": {"kind": "summary", "contents": "Contra.Adjunction"}}]
+    },
+    {
+      "quotationText": "The hom-set correspondence reverses the first argument.",
+      "assertions": [{"disposition": {"kind": "explains", "contents": "Contra.Adjunction"}}]
+    },
+    {
+      "quotationText": "Identity contramap id = id Composition contramap (g . f) = contramap f . contramap g",
+      "assertions": [{"disposition": {"kind": "summary", "contents": "Contravariant"}}]
+    },
+    {
+      "quotationText": "crosswalk (const nil) = const nil crosswalk f = sequenceL . fmap f",
+      "assertions": [{"disposition": {"kind": "summary", "contents": "Crosswalk"}}]
+    },
+    {
+      "quotationText": "choose Left m (lose f) = m",
+      "assertions": [{"disposition": {"kind": "summary", "contents": "Decidable"}}]
+    },
+    {
+      "quotationText": "The published definition of f' has the wrong injections. Route the first two cases through Left and Right . Left.",
+      "assertions": [{"disposition": {"kind": "explains", "contents": "Decidable"}}]
+    },
+    {
+      "quotationText": "The contravariant analogue of Alt.",
+      "assertions": [{"disposition": {"kind": "summary", "contents": "Decide"}}]
+    },
+    {
+      "quotationText": "The comparison with choose requires a compatible Decidable instance.",
+      "assertions": [{"disposition": {"kind": "explains", "contents": "Decide"}}]
+    },
+    {
+      "quotationText": "distribute = collect id distribute . distribute = id",
+      "assertions": [{"disposition": {"kind": "summary", "contents": "Distributive"}}]
+    },
+    {
+      "quotationText": "Double distribution and collection through Compose require two Distributive functors. In collectM the source omits the argument f on the left.",
+      "assertions": [{"disposition": {"kind": "explains", "contents": "Distributive"}}]
+    },
+    {
+      "quotationText": "Splitting duplicates the same input. This specialises the more general Day convolution associativity.",
+      "assertions": [{"disposition": {"kind": "explains", "contents": "Divise"}}]
+    },
+    {
+      "quotationText": "divide delta m conquer = m",
+      "assertions": [{"disposition": {"kind": "summary", "contents": "Divisible"}}]
+    },
+    {
+      "quotationText": "The diagonal gives a monoid on consumers of the same input. The general laws also cover different inputs.",
+      "assertions": [{"disposition": {"kind": "explains", "contents": "Divisible"}}]
+    },
+    {
+      "quotationText": "conservation mapMaybe (Just . f) ≡ fmap f",
+      "assertions": [{"disposition": {"kind": "summary", "contents": "Filterable"}}]
+    },
+    {
+      "quotationText": "length = getSum . foldMap (Sum . const 1)",
+      "assertions": [{"disposition": {"kind": "summary", "contents": "Foldable"}}]
+    },
+    {
+      "quotationText": "Agreement includes evaluation order and strictness. Equality alone does not check productivity on infinite structures. The numeric and extrema forms assume lawful operations on finite inputs. The extrema require a nonempty structure. Haddock calls for foldMap equivalents and gives explicit formulas for sum and product.",
+      "assertions": [{"disposition": {"kind": "explains", "contents": "Foldable"}}]
+    },
+    {
+      "quotationText": "The largest element of a non-empty structure. This function is equivalent to foldr1 max",
+      "assertions": [{"disposition": {"kind": "summary", "contents": "Foldable1"}}]
+    },
+    {
+      "quotationText": "The consistency with foldMap needs a Monoid. The non-empty reductions need only a Semigroup.",
+      "assertions": [{"disposition": {"kind": "explains", "contents": "Foldable1"}}]
+    },
+    {
+      "quotationText": "The strict left fold in this version places l on the wrong side of const. The corrected equation supplies the index-ignoring step to ifoldl'.",
+      "assertions": [{"disposition": {"kind": "explains", "contents": "FoldableWithIndex"}}]
+    },
+    {
+      "quotationText": "class Foldable t => FoldableWithKey (t :: Type -> Type) where",
+      "assertions": [{"disposition": {"kind": "summary", "contents": "FoldableWithKey"}}]
+    },
+    {
+      "quotationText": "Ignoring keys should preserve the order of the underlying fold.",
+      "assertions": [{"disposition": {"kind": "explains", "contents": "FoldableWithKey"}}]
+    },
+    {
+      "quotationText": "class (Foldable1 t, FoldableWithKey t) => FoldableWithKey1 (t :: Type -> Type) where",
+      "assertions": [{"disposition": {"kind": "summary", "contents": "FoldableWithKey1"}}]
+    },
+    {
+      "quotationText": "The underlying non-empty fold needs only a Semigroup.",
+      "assertions": [{"disposition": {"kind": "explains", "contents": "FoldableWithKey1"}}]
+    },
+    {
+      "quotationText": "Identity fmap id == id Composition fmap (f . g) == fmap f . fmap g",
+      "assertions": [{"disposition": {"kind": "summary", "contents": "Functor"}}]
+    },
+    {
+      "quotationText": "Identity implies composition by parametricity. The equations do not encode that argument.",
+      "assertions": [{"disposition": {"kind": "explains", "contents": "Functor"}}]
+    },
+    {
+      "quotationText": "it will only ever use exactly one of the options given in order to fulfil its job.",
+      "assertions": [{"disposition": {"kind": "summary", "contents": "Inalt"}}]
+    },
+    {
+      "quotationText": "The equations relate the two operations. They do not count evaluations of the branches.",
+      "assertions": [{"disposition": {"kind": "explains", "contents": "Inalt"}}]
+    },
+    {
+      "quotationText": "class Lookup f => Indexable (f :: Type -> Type) where",
+      "assertions": [{"disposition": {"kind": "summary", "contents": "Indexable"}}]
+    },
+    {
+      "quotationText": "Only keys returning Just are covered. Failure behaviour of partial indexing is unspecified.",
+      "assertions": [{"disposition": {"kind": "explains", "contents": "Indexable"}}]
+    },
+    {
+      "quotationText": "The invariant counterpart of Applicative and Divisible.",
+      "assertions": [{"disposition": {"kind": "summary", "contents": "Inplicative"}}]
+    },
+    {
+      "quotationText": "The invariant counterpart of Alt and Conclude.",
+      "assertions": [{"disposition": {"kind": "summary", "contents": "Inplus"}}]
+    },
+    {
+      "quotationText": "The passage calls this an Alt analogue. The added empty choice corresponds to Plus.",
+      "assertions": [{"disposition": {"kind": "explains", "contents": "Inplus"}}]
+    },
+    {
+      "quotationText": "A simplified version of gather that combines into a tuple.",
+      "assertions": [{"disposition": {"kind": "summary", "contents": "Inply"}}]
+    },
+    {
+      "quotationText": "The class description says both components are used and also says “exactly one”. Pairing uses both components. The equations do not specify how often either is evaluated.",
+      "assertions": [{"disposition": {"kind": "explains", "contents": "Inply"}}]
+    },
+    {
+      "quotationText": "The invariant counterpart to Alternative and Decidable: represents a combination of both Applicative and Alt, or Divisible and Conclude.",
+      "assertions": [{"disposition": {"kind": "summary", "contents": "Internative"}}]
+    },
+    {
+      "quotationText": "These are inherited agreements. The class adds no methods.",
+      "assertions": [{"disposition": {"kind": "explains", "contents": "Internative"}}]
+    },
+    {
+      "quotationText": "Agreement with fmap or contramap applies to the corresponding induced instance.",
+      "assertions": [{"disposition": {"kind": "explains", "contents": "Invariant"}}]
+    },
+    {
+      "quotationText": "The symmetry line supplies three arguments to zip. We use zipWith for its combining function.",
+      "assertions": [{"disposition": {"kind": "explains", "contents": "Key.Zip"}}]
+    },
+    {
+      "quotationText": "class Functor f => Keyed (f :: Type -> Type) where",
+      "assertions": [{"disposition": {"kind": "summary", "contents": "Keyed"}}]
+    },
+    {
+      "quotationText": "Forgetting the key should recover the Functor action. Composition assumes that mapping preserves keys.",
+      "assertions": [{"disposition": {"kind": "explains", "contents": "Keyed"}}]
+    },
+    {
+      "quotationText": "class Lookup (f :: Type -> Type) where",
+      "assertions": [{"disposition": {"kind": "summary", "contents": "Lookup"}}]
+    },
+    {
+      "quotationText": "The proposed agreement with lookupDefault only covers successful lookups on an Indexable structure. A partial Lookup alone gives no such guarantee.",
+      "assertions": [{"disposition": {"kind": "explains", "contents": "Lookup"}}]
+    },
+    {
+      "quotationText": "The Applicative and Monad passages state sequencing in opposite directions.",
+      "assertions": [{"disposition": {"kind": "explains", "contents": "Monad"}}]
+    },
+    {
+      "quotationText": "fail s >>= f = fail s",
+      "assertions": [{"disposition": {"kind": "summary", "contents": "MonadFail"}}]
+    },
+    {
+      "quotationText": "An equation cannot enforce the guidance on raising exceptions or using error.",
+      "assertions": [{"disposition": {"kind": "explains", "contents": "MonadFail"}}]
+    },
+    {
+      "quotationText": "Purity mfix (return . h) = return (fix h)",
+      "assertions": [{"disposition": {"kind": "summary", "contents": "MonadFix"}}]
+    },
+    {
+      "quotationText": "Sliding assumes a strict function. The checker verifies the types, leaving strictness as a premise.",
+      "assertions": [{"disposition": {"kind": "explains", "contents": "MonadFix"}}]
+    },
+    {
+      "quotationText": "mzero >>= f = mzero v >> mzero = mzero",
+      "assertions": [{"disposition": {"kind": "summary", "contents": "MonadPlus"}}]
+    },
+    {
+      "quotationText": "Right zero is a documented expectation. An effect before failure can remain observable, for example in IO.",
+      "assertions": [{"disposition": {"kind": "explains", "contents": "MonadPlus"}}]
+    },
+    {
+      "quotationText": "Recovery requires identical shapes, tested by replacing the elements with ().",
+      "assertions": [{"disposition": {"kind": "explains", "contents": "MonadZip"}}]
+    },
+    {
+      "quotationText": "Right identity x <> mempty = x Left identity mempty <> x = x",
+      "assertions": [{"disposition": {"kind": "summary", "contents": "Monoid"}}]
+    },
+    {
+      "quotationText": "Associativity is inherited from Semigroup.",
+      "assertions": [{"disposition": {"kind": "explains", "contents": "Monoid"}}]
+    },
+    {
+      "quotationText": "zero <!> m = m m <!> zero = m",
+      "assertions": [{"disposition": {"kind": "summary", "contents": "Plus"}}]
+    },
+    {
+      "quotationText": "The cast laws follow Data.Profunctor.Unsafe. A supplied cast must be operationally the identity. The Coercible constraint alone cannot enforce this.",
+      "assertions": [{"disposition": {"kind": "explains", "contents": "Profunctor"}}]
+    },
+    {
+      "quotationText": "Pair-valued versions retain the repeated element before projecting.",
+      "assertions": [{"disposition": {"kind": "explains", "contents": "Repeat"}}]
+    },
+    {
+      "quotationText": "The representation type must equal the index type, with matching indexing conventions.",
+      "assertions": [{"disposition": {"kind": "explains", "contents": "RepeatWithIndex"}}]
+    },
+    {
+      "quotationText": "tabulate . index ≡ id index . tabulate ≡ id",
+      "assertions": [{"disposition": {"kind": "summary", "contents": "Representable"}}]
+    },
+    {
+      "quotationText": "The return equation requires a compatible Monad, which Representable alone does not supply.",
+      "assertions": [{"disposition": {"kind": "explains", "contents": "Representable"}}]
+    },
+    {
+      "quotationText": "Commutativity align x y ≡ swap <$> align y x",
+      "assertions": [{"disposition": {"kind": "summary", "contents": "Semialign"}}]
+    },
+    {
+      "quotationText": "For Foldable containers the Haddock also requires that collecting the left values in fold order recovers the original list. Neither loss nor duplication is allowed.",
+      "assertions": [{"disposition": {"kind": "explains", "contents": "Semialign"}}]
+    },
+    {
+      "quotationText": "Indexed version of Semialign.",
+      "assertions": [{"disposition": {"kind": "summary", "contents": "SemialignWithIndex"}}]
+    },
+    {
+      "quotationText": "Associativity x <> (y <> z) = (x <> y) <> z",
+      "assertions": [{"disposition": {"kind": "summary", "contents": "Semigroup"}}]
+    },
+    {
+      "quotationText": "The recurrence uses positive Integer multipliers to avoid bounded arithmetic overflow.",
+      "assertions": [{"disposition": {"kind": "explains", "contents": "Semigroup"}}]
+    },
+    {
+      "quotationText": "The order of effects must agree with the fold. The applicative laws also give the sequenceA formulation.",
+      "assertions": [{"disposition": {"kind": "explains", "contents": "Traversable"}}]
+    },
+    {
+      "quotationText": "class (Foldable1 t, Traversable t) => Traversable1 (t :: Type -> Type) where",
+      "assertions": [{"disposition": {"kind": "summary", "contents": "Traversable1"}}]
+    },
+    {
+      "quotationText": "These are the Traversable laws restricted to non-empty structures and Apply. Agreement assumes compatible application operations.",
+      "assertions": [{"disposition": {"kind": "explains", "contents": "Traversable1"}}]
+    },
+    {
+      "quotationText": "class (Keyed t, FoldableWithKey t, Traversable t) => TraversableWithKey (t :: Type -> Type) where",
+      "assertions": [{"disposition": {"kind": "summary", "contents": "TraversableWithKey"}}]
+    },
+    {
+      "quotationText": "Identity and Const compare traversal with the mapping and folding instances at the same keys.",
+      "assertions": [{"disposition": {"kind": "explains", "contents": "TraversableWithKey"}}]
+    },
+    {
+      "quotationText": "class (Traversable1 t, FoldableWithKey1 t, TraversableWithKey t) => TraversableWithKey1 (t :: Type -> Type) where",
+      "assertions": [{"disposition": {"kind": "summary", "contents": "TraversableWithKey1"}}]
+    },
+    {
+      "quotationText": "The effect needs only Apply. Forgetting the keys should recover traverse1.",
+      "assertions": [{"disposition": {"kind": "explains", "contents": "TraversableWithKey1"}}]
+    },
+    {
+      "quotationText": "Recovery after zipping arbitrary shapes can fail when their intersection loses positions.",
+      "assertions": [{"disposition": {"kind": "explains", "contents": "Unzip"}}]
+    },
+    {
+      "quotationText": "composition Compose . fmap (wither f) . wither g ≡ wither (Compose . fmap (wither f) . g)",
+      "assertions": [{"disposition": {"kind": "summary", "contents": "Witherable"}}]
+    },
+    {
+      "quotationText": "The Identity law is a specialisation of the pure equation. Composition uses the Witherable instance of Maybe inside the first effect.",
+      "assertions": [{"disposition": {"kind": "explains", "contents": "Witherable"}}]
+    },
+    {
+      "quotationText": "iwither (i -> pure . f i) ≡ pure . imapMaybe f",
+      "assertions": [{"disposition": {"kind": "summary", "contents": "WitherableWithIndex"}}]
+    },
+    {
+      "quotationText": "Associativity zip x (zip y z) ≡ assoc <$> zip (zip x y) z",
+      "assertions": [{"disposition": {"kind": "summary", "contents": "Zip"}}]
+    },
+    {
+      "quotationText": "The zipWith line needs uncurry f to map a binary function over pairs. The converse distribution with distrThesePair fails on lists.",
+      "assertions": [{"disposition": {"kind": "explains", "contents": "Zip"}}]
+    },
+    {
+      "quotationText": "Indexed version of Zip.",
+      "assertions": [{"disposition": {"kind": "summary", "contents": "ZipWithIndex"}}]
+    },
+    {
+      "quotationText": "class (Keyed f, Zip f) => ZipWithKey (f :: Type -> Type) where",
+      "assertions": [{"disposition": {"kind": "summary", "contents": "ZipWithKey"}}]
+    },
+    {
+      "quotationText": "Pairing should attach the key of the result at each position. No order on keys is assumed.",
+      "assertions": [{"disposition": {"kind": "explains", "contents": "ZipWithKey"}}]
+    },
+    {
+      "quotationText": "Binary lifting is application after mapping the first argument.",
+      "assertions": [
+        {"disposition": {"kind": "original", "contents": [{"lawOwner": {"class": "Apply"}, "lawName": "Binary lift"}, "Derived", "Coherence"]}}
+      ]
+    },
+    {
+      "quotationText": "The repetition operations unfold by taking one step and choosing whether to stop.",
+      "assertions": [
+        {"disposition": {"kind": "original", "contents": [{"lawOwner": {"class": "Alt"}, "lawName": "Many repetitions"}, "Proposed", "Coherence"]}},
+        {"disposition": {"kind": "original", "contents": [{"lawOwner": {"class": "Alt"}, "lawName": "Some repetitions"}, "Proposed", "Coherence"]}}
+      ]
+    },
+    {
+      "quotationText": "Pairing and combining must commute with mapping and recover the same projections.",
+      "assertions": [
+        {"disposition": {"kind": "original", "contents": [{"lawOwner": {"class": "MonadZip"}, "lawName": "Combination"}, "Derived", "Coherence"]}},
+        {"disposition": {"kind": "original", "contents": [{"lawOwner": {"class": "MonadZip"}, "lawName": "Pairing"}, "Derived", "Coherence"]}},
+        {"disposition": {"kind": "original", "contents": [{"lawOwner": {"class": "MonadZip"}, "lawName": "Projections"}, "Derived", "Coherence"]}}
+      ]
+    },
+    {
+      "quotationText": "Positive repetition follows by iterating the associative operation.",
+      "assertions": [
+        {"disposition": {"kind": "original", "contents": [{"lawOwner": {"class": "Semigroup"}, "lawName": "One repetition"}, "Proposed", "Coherence"]}},
+        {"disposition": {"kind": "original", "contents": [{"lawOwner": {"class": "Semigroup"}, "lawName": "Positive repetition"}, "Proposed", "Coherence"]}}
+      ]
+    },
+    {
+      "quotationText": "We propose list and strict fold agreements that preserve traversal order.",
+      "assertions": [
+        {"disposition": {"kind": "original", "contents": [{"lawOwner": {"class": "Foldable"}, "lawName": "Emptiness"}, "Proposed", "Coherence"]}},
+        {"disposition": {"kind": "original", "contents": [{"lawOwner": {"class": "Foldable"}, "lawName": "List order"}, "Proposed", "Coherence"]}},
+        {"disposition": {"kind": "original", "contents": [{"lawOwner": {"class": "Foldable"}, "lawName": "Membership"}, "Proposed", "Coherence"]}},
+        {"disposition": {"kind": "original", "contents": [{"lawOwner": {"class": "Foldable"}, "lawName": "Strict right fold"}, "Proposed", "Coherence"]}}
+      ]
+    },
+    {
+      "quotationText": "Reducing a nonempty structure should follow its traversal order and agree with the ordinary fold where both apply.",
+      "assertions": [
+        {"disposition": {"kind": "original", "contents": [{"lawOwner": {"class": "Foldable1"}, "lawName": "Consistency for monoids"}, "Derived", "Coherence"]}},
+        {"disposition": {"kind": "original", "contents": [{"lawOwner": {"class": "Foldable1"}, "lawName": "Head"}, "Proposed", "Coherence"]}},
+        {"disposition": {"kind": "original", "contents": [{"lawOwner": {"class": "Foldable1"}, "lawName": "Last"}, "Proposed", "Coherence"]}},
+        {"disposition": {"kind": "original", "contents": [{"lawOwner": {"class": "Foldable1"}, "lawName": "Non-empty order"}, "Proposed", "Coherence"]}},
+        {"disposition": {"kind": "original", "contents": [{"lawOwner": {"class": "Foldable1"}, "lawName": "Order"}, "Proposed", "Coherence"]}},
+        {"disposition": {"kind": "original", "contents": [{"lawOwner": {"class": "Foldable1"}, "lawName": "Reduction"}, "Proposed", "Coherence"]}},
+        {"disposition": {"kind": "original", "contents": [{"lawOwner": {"class": "Foldable1"}, "lawName": "Strict mapping"}, "Proposed", "Coherence"]}},
+        {"disposition": {"kind": "original", "contents": [{"lawOwner": {"class": "Foldable1"}, "lawName": "Strict right reduction"}, "Proposed", "Coherence"]}}
+      ]
+    },
+    {
+      "quotationText": "Mapping, sequencing and traversal should agree for the corresponding effects.",
+      "assertions": [
+        {"disposition": {"kind": "original", "contents": [{"lawOwner": {"class": "Traversable"}, "lawName": "Monadic sequencing"}, "Derived", "Coherence"]}},
+        {"disposition": {"kind": "original", "contents": [{"lawOwner": {"class": "Traversable"}, "lawName": "Monadic traversal"}, "Derived", "Coherence"]}},
+        {"disposition": {"kind": "original", "contents": [{"lawOwner": {"class": "Traversable"}, "lawName": "Sequencing"}, "Derived", "Coherence"]}},
+        {"disposition": {"kind": "original", "contents": [{"lawOwner": {"class": "Traversable"}, "lawName": "Traversal from sequencing"}, "Derived", "Coherence"]}}
+      ]
+    },
+    {
+      "quotationText": "Nonempty traversal should preserve identity, composition and changes of Apply effect.",
+      "assertions": [
+        {"disposition": {"kind": "original", "contents": [{"lawOwner": {"class": "Traversable1"}, "lawName": "Agreement for compatible effects"}, "Proposed", "Coherence"]}},
+        {"disposition": {"kind": "original", "contents": [{"lawOwner": {"class": "Traversable1"}, "lawName": "Composition"}, "Proposed", "Structural"]}},
+        {"disposition": {"kind": "original", "contents": [{"lawOwner": {"class": "Traversable1"}, "lawName": "Identity"}, "Proposed", "Structural"]}},
+        {"disposition": {"kind": "original", "contents": [{"lawOwner": {"class": "Traversable1"}, "lawName": "Naturality for Apply transformations"}, "Proposed", "Structural"]}},
+        {"disposition": {"kind": "original", "contents": [{"lawOwner": {"class": "Traversable1"}, "lawName": "Sequencing"}, "Proposed", "Coherence"]}},
+        {"disposition": {"kind": "original", "contents": [{"lawOwner": {"class": "Traversable1"}, "lawName": "Traversal from sequencing"}, "Proposed", "Coherence"]}}
+      ]
+    },
+    {
+      "quotationText": "Sequencing both positions is traversal with two identity functions.",
+      "assertions": [
+        {"disposition": {"kind": "original", "contents": [{"lawOwner": {"class": "Bitraversable"}, "lawName": "Sequencing"}, "Derived", "Coherence"]}}
+      ]
+    },
+    {
+      "quotationText": "The structural combinators should agree with the primitive action on the first component.",
+      "assertions": [
+        {"disposition": {"kind": "original", "contents": [{"lawOwner": {"class": "Arrow"}, "lawName": "Fanout"}, "Derived", "Coherence"]}},
+        {"disposition": {"kind": "original", "contents": [{"lawOwner": {"class": "Arrow"}, "lawName": "Parallel composition"}, "Derived", "Coherence"]}},
+        {"disposition": {"kind": "original", "contents": [{"lawOwner": {"class": "Arrow"}, "lawName": "Second"}, "Derived", "Coherence"]}}
+      ]
+    },
+    {
+      "quotationText": "Routing on the right and on both branches should agree with routing on the left.",
+      "assertions": [
+        {"disposition": {"kind": "original", "contents": [{"lawOwner": {"class": "ArrowChoice"}, "lawName": "Fanin"}, "Derived", "Coherence"]}},
+        {"disposition": {"kind": "original", "contents": [{"lawOwner": {"class": "ArrowChoice"}, "lawName": "Right"}, "Derived", "Coherence"]}},
+        {"disposition": {"kind": "original", "contents": [{"lawOwner": {"class": "ArrowChoice"}, "lawName": "Split"}, "Derived", "Coherence"]}}
+      ]
+    },
+    {
+      "quotationText": "When a compatible sum exists, zero should be a two-sided identity.",
+      "assertions": [
+        {"disposition": {"kind": "original", "contents": [{"lawOwner": {"class": "ArrowZero"}, "lawName": "When ArrowPlus is present · left"}, "Derived", "Structural"]}},
+        {"disposition": {"kind": "original", "contents": [{"lawOwner": {"class": "ArrowZero"}, "lawName": "When ArrowPlus is present · right"}, "Derived", "Structural"]}}
+      ]
+    },
+    {
+      "quotationText": "Splitting with an unused branch should agree with contravariant mapping.",
+      "assertions": [
+        {"disposition": {"kind": "original", "contents": [{"lawOwner": {"class": "Divisible"}, "lawName": "Mapping"}, "Derived", "Coherence"]}}
+      ]
+    },
+    {
+      "quotationText": "Branching should agree with a compatible Decidable structure.",
+      "assertions": [
+        {"disposition": {"kind": "original", "contents": [{"lawOwner": {"class": "Decide"}, "lawName": "With compatible Decidable"}, "Derived", "Coherence"]}}
+      ]
+    },
+    {
+      "quotationText": "A choice with an impossible branch should recover the inhabited branch.",
+      "assertions": [
+        {"disposition": {"kind": "original", "contents": [{"lawOwner": {"class": "Conclude"}, "lawName": "Agreement with Decidable"}, "Derived", "Coherence"]}},
+        {"disposition": {"kind": "original", "contents": [{"lawOwner": {"class": "Conclude"}, "lawName": "Left unit"}, "Corrected", "Structural"]}},
+        {"disposition": {"kind": "original", "contents": [{"lawOwner": {"class": "Conclude"}, "lawName": "Right unit"}, "Corrected", "Structural"]}}
+      ]
+    },
+    {
+      "quotationText": "Nested choices should commute with reassociation of the alternatives.",
+      "assertions": [
+        {"disposition": {"kind": "original", "contents": [{"lawOwner": {"class": "Decidable"}, "lawName": "Reassociation"}, "Proposed", "Structural"]}}
+      ]
+    },
+    {
+      "quotationText": "The variance-specific action determines which half of an invariant map matters.",
+      "assertions": [
+        {"disposition": {"kind": "original", "contents": [{"lawOwner": {"class": "Invariant"}, "lawName": "With Contravariant"}, "Derived", "Coherence"]}},
+        {"disposition": {"kind": "original", "contents": [{"lawOwner": {"class": "Invariant"}, "lawName": "With Functor"}, "Derived", "Coherence"]}}
+      ]
+    },
+    {
+      "quotationText": "The combined structure should retain both inherited operations.",
+      "assertions": [
+        {"disposition": {"kind": "original", "contents": [{"lawOwner": {"class": "Internative"}, "lawName": "Inherited choice"}, "Proposed", "Coherence"]}},
+        {"disposition": {"kind": "original", "contents": [{"lawOwner": {"class": "Internative"}, "lawName": "Inherited product"}, "Proposed", "Coherence"]}}
+      ]
+    },
+    {
+      "quotationText": "Splitting after mapping should recover both projected maps.",
+      "assertions": [
+        {"disposition": {"kind": "original", "contents": [{"lawOwner": {"class": "Unzip"}, "lawName": "Mapped splitting"}, "Derived", "Coherence"]}},
+        {"disposition": {"kind": "original", "contents": [{"lawOwner": {"class": "Unzip"}, "lawName": "Projections"}, "Derived", "Coherence"]}}
+      ]
+    },
+    {
+      "quotationText": "A repeated value should be neutral for zipping after projection.",
+      "assertions": [
+        {"disposition": {"kind": "original", "contents": [{"lawOwner": {"class": "Repeat"}, "lawName": "Left unit"}, "Derived", "Structural"]}},
+        {"disposition": {"kind": "original", "contents": [{"lawOwner": {"class": "Repeat"}, "lawName": "Right unit"}, "Derived", "Structural"]}}
+      ]
+    },
+    {
+      "quotationText": "Splitting after mapping should agree with mapping into the disjoint sum first.",
+      "assertions": [
+        {"disposition": {"kind": "original", "contents": [{"lawOwner": {"class": "Unalign"}, "lawName": "Mapped splitting"}, "Derived", "Coherence"]}}
+      ]
+    },
+    {
+      "quotationText": "Sequencing a structure should agree with crossing it with the identity function.",
+      "assertions": [
+        {"disposition": {"kind": "original", "contents": [{"lawOwner": {"class": "Crosswalk"}, "lawName": "Sequencing"}, "Derived", "Coherence"]}}
+      ]
+    },
+    {
+      "quotationText": "Mapping with a key should compose and recover ordinary mapping when keys are ignored.",
+      "assertions": [
+        {"disposition": {"kind": "original", "contents": [{"lawOwner": {"class": "Keyed"}, "lawName": "Composition"}, "Proposed", "Structural"]}},
+        {"disposition": {"kind": "original", "contents": [{"lawOwner": {"class": "Keyed"}, "lawName": "Forget the key"}, "Proposed", "Coherence"]}},
+        {"disposition": {"kind": "original", "contents": [{"lawOwner": {"class": "Keyed"}, "lawName": "Identity"}, "Proposed", "Structural"]}}
+      ]
+    },
+    {
+      "quotationText": "Combining elements should agree with pairing followed by mapping.",
+      "assertions": [
+        {"disposition": {"kind": "original", "contents": [{"lawOwner": {"class": "Key.Zip"}, "lawName": "Mapping"}, "Proposed", "Coherence"]}},
+        {"disposition": {"kind": "original", "contents": [{"lawOwner": {"class": "Key.Zip"}, "lawName": "Pairing"}, "Proposed", "Coherence"]}},
+        {"disposition": {"kind": "original", "contents": [{"lawOwner": {"class": "Key.Zip"}, "lawName": "Zipped application"}, "Proposed", "Coherence"]}}
+      ]
+    },
+    {
+      "quotationText": "Keyed pairing and application should agree with ordinary zipping when keys are ignored.",
+      "assertions": [
+        {"disposition": {"kind": "original", "contents": [{"lawOwner": {"class": "ZipWithKey"}, "lawName": "Ignore keys"}, "Proposed", "Coherence"]}},
+        {"disposition": {"kind": "original", "contents": [{"lawOwner": {"class": "ZipWithKey"}, "lawName": "Keyed application"}, "Proposed", "Coherence"]}},
+        {"disposition": {"kind": "original", "contents": [{"lawOwner": {"class": "ZipWithKey"}, "lawName": "Keyed pairing"}, "Proposed", "Coherence"]}}
+      ]
+    },
+    {
+      "quotationText": "A successful lookup should agree with indexing at that key.",
+      "assertions": [
+        {"disposition": {"kind": "original", "contents": [{"lawOwner": {"class": "Lookup"}, "lawName": "Agreement on present keys"}, "Proposed", "Coherence"]}},
+        {"disposition": {"kind": "original", "contents": [{"lawOwner": {"class": "Lookup"}, "lawName": "Default for total indexing"}, "Proposed", "Coherence"]}}
+      ]
+    },
+    {
+      "quotationText": "Every index in the domain should have a corresponding lookup result.",
+      "assertions": [
+        {"disposition": {"kind": "original", "contents": [{"lawOwner": {"class": "Indexable"}, "lawName": "Present keys"}, "Proposed", "Structural"]}}
+      ]
+    },
+    {
+      "quotationText": "Updating by identity does nothing and updating by a constant replaces the value.",
+      "assertions": [
+        {"disposition": {"kind": "original", "contents": [{"lawOwner": {"class": "Adjustable"}, "lawName": "Identity"}, "Proposed", "Structural"]}},
+        {"disposition": {"kind": "original", "contents": [{"lawOwner": {"class": "Adjustable"}, "lawName": "Replace"}, "Proposed", "Coherence"]}}
+      ]
+    },
+    {
+      "quotationText": "Discarding keys should recover the ordinary fold in the same order.",
+      "assertions": [
+        {"disposition": {"kind": "original", "contents": [{"lawOwner": {"class": "FoldableWithKey"}, "lawName": "Forget keys"}, "Proposed", "Coherence"]}},
+        {"disposition": {"kind": "original", "contents": [{"lawOwner": {"class": "FoldableWithKey"}, "lawName": "Forget keys in foldl"}, "Proposed", "Coherence"]}},
+        {"disposition": {"kind": "original", "contents": [{"lawOwner": {"class": "FoldableWithKey"}, "lawName": "Forget keys in foldr"}, "Proposed", "Coherence"]}},
+        {"disposition": {"kind": "original", "contents": [{"lawOwner": {"class": "FoldableWithKey"}, "lawName": "Keyed list order"}, "Proposed", "Coherence"]}}
+      ]
+    },
+    {
+      "quotationText": "Discarding keys should recover the ordinary nonempty fold.",
+      "assertions": [
+        {"disposition": {"kind": "original", "contents": [{"lawOwner": {"class": "FoldableWithKey1"}, "lawName": "Forget keys"}, "Proposed", "Coherence"]}}
+      ]
+    },
+    {
+      "quotationText": "Specialising keyed traversal should recover keyed mapping and folding.",
+      "assertions": [
+        {"disposition": {"kind": "original", "contents": [{"lawOwner": {"class": "TraversableWithKey"}, "lawName": "Folding"}, "Proposed", "Coherence"]}},
+        {"disposition": {"kind": "original", "contents": [{"lawOwner": {"class": "TraversableWithKey"}, "lawName": "Forget keys"}, "Proposed", "Coherence"]}},
+        {"disposition": {"kind": "original", "contents": [{"lawOwner": {"class": "TraversableWithKey"}, "lawName": "Mapping"}, "Proposed", "Coherence"]}},
+        {"disposition": {"kind": "original", "contents": [{"lawOwner": {"class": "TraversableWithKey"}, "lawName": "Monadic traversal"}, "Proposed", "Coherence"]}}
+      ]
+    },
+    {
+      "quotationText": "Discarding keys should recover the ordinary nonempty traversal.",
+      "assertions": [
+        {"disposition": {"kind": "original", "contents": [{"lawOwner": {"class": "TraversableWithKey1"}, "lawName": "Forget keys"}, "Proposed", "Coherence"]}}
+      ]
+    },
+    {
+      "quotationText": "Ignoring the index should recover ordinary mapping.",
+      "assertions": [
+        {"disposition": {"kind": "original", "contents": [{"lawOwner": {"class": "FunctorWithIndex"}, "lawName": "Forget indices"}, "Derived", "Coherence"]}}
+      ]
+    },
+    {
+      "quotationText": "Ignoring indices and specialising effects should recover traversal, folding and mapping.",
+      "assertions": [
+        {"disposition": {"kind": "original", "contents": [{"lawOwner": {"class": "TraversableWithIndex"}, "lawName": "Folding"}, "Derived", "Coherence"]}},
+        {"disposition": {"kind": "original", "contents": [{"lawOwner": {"class": "TraversableWithIndex"}, "lawName": "Forget indices"}, "Derived", "Coherence"]}},
+        {"disposition": {"kind": "original", "contents": [{"lawOwner": {"class": "TraversableWithIndex"}, "lawName": "Mapping"}, "Derived", "Coherence"]}}
+      ]
+    },
+    {
+      "quotationText": "The index should be the one assigned after alignment.",
+      "assertions": [
+        {"disposition": {"kind": "original", "contents": [{"lawOwner": {"class": "SemialignWithIndex"}, "lawName": "Index after aligning"}, "Derived", "Coherence"]}}
+      ]
+    },
+    {
+      "quotationText": "The index should be the one assigned after zipping.",
+      "assertions": [
+        {"disposition": {"kind": "original", "contents": [{"lawOwner": {"class": "ZipWithIndex"}, "lawName": "Forget indices"}, "Derived", "Coherence"]}},
+        {"disposition": {"kind": "original", "contents": [{"lawOwner": {"class": "ZipWithIndex"}, "lawName": "Index after zipping"}, "Derived", "Coherence"]}}
+      ]
+    },
+    {
+      "quotationText": "Ignoring the index should repeat a constant.",
+      "assertions": [
+        {"disposition": {"kind": "original", "contents": [{"lawOwner": {"class": "RepeatWithIndex"}, "lawName": "Constant"}, "Derived", "Coherence"]}}
+      ]
+    },
+    {
+      "quotationText": "Retaining every element unchanged should be identity.",
+      "assertions": [
+        {"disposition": {"kind": "original", "contents": [{"lawOwner": {"class": "Filterable"}, "lawName": "Identity"}, "Derived", "Structural"]}}
+      ]
+    },
+    {
+      "quotationText": "Retaining, mapping and sequencing surviving elements should agree with the corresponding simpler operations.",
+      "assertions": [
+        {"disposition": {"kind": "original", "contents": [{"lawOwner": {"class": "Witherable"}, "lawName": "Identity"}, "Derived", "Structural"]}},
+        {"disposition": {"kind": "original", "contents": [{"lawOwner": {"class": "Witherable"}, "lawName": "Map the filtered result"}, "Derived", "Coherence"]}},
+        {"disposition": {"kind": "original", "contents": [{"lawOwner": {"class": "Witherable"}, "lawName": "Monadic filtering"}, "Derived", "Coherence"]}},
+        {"disposition": {"kind": "original", "contents": [{"lawOwner": {"class": "Witherable"}, "lawName": "Pure predicate"}, "Derived", "Coherence"]}}
+      ]
+    },
+    {
+      "quotationText": "Ignoring indices should recover filtering.",
+      "assertions": [
+        {"disposition": {"kind": "original", "contents": [{"lawOwner": {"class": "FilterableWithIndex"}, "lawName": "Forget indices"}, "Derived", "Coherence"]}}
+      ]
+    },
+    {
+      "quotationText": "Indexed effectful filtering should specialise to indexed traversal and to ordinary effectful filtering.",
+      "assertions": [
+        {"disposition": {"kind": "original", "contents": [{"lawOwner": {"class": "WitherableWithIndex"}, "lawName": "Forget indices"}, "Derived", "Coherence"]}},
+        {"disposition": {"kind": "original", "contents": [{"lawOwner": {"class": "WitherableWithIndex"}, "lawName": "Monadic filtering"}, "Derived", "Coherence"]}},
+        {"disposition": {"kind": "original", "contents": [{"lawOwner": {"class": "WitherableWithIndex"}, "lawName": "Pure predicate"}, "Derived", "Coherence"]}},
+        {"disposition": {"kind": "original", "contents": [{"lawOwner": {"class": "WitherableWithIndex"}, "lawName": "Traversal"}, "Derived", "Coherence"]}}
+      ]
+    },
+    {
+      "quotationText": "Distributing an identity layer should preserve its contents.",
+      "assertions": [
+        {"disposition": {"kind": "original", "contents": [{"lawOwner": {"class": "Distributive"}, "lawName": "Identity"}, "Derived", "Structural"]}}
+      ]
+    },
+    {
+      "quotationText": "The unit and counit should cancel in each triangle.",
+      "assertions": [
+        {"disposition": {"kind": "original", "contents": [{"lawOwner": {"class": "Adjunction"}, "lawName": "Left triangle"}, "Derived", "Structural"]}},
+        {"disposition": {"kind": "original", "contents": [{"lawOwner": {"class": "Adjunction"}, "lawName": "Right triangle"}, "Derived", "Structural"]}}
+      ]
+    },
+    {
+      "quotationText": "The two transposes of identity should recover the corresponding units.",
+      "assertions": [
+        {"disposition": {"kind": "original", "contents": [{"lawOwner": {"class": "Contra.Adjunction"}, "lawName": "Counit"}, "Derived", "Coherence"]}},
+        {"disposition": {"kind": "original", "contents": [{"lawOwner": {"class": "Contra.Adjunction"}, "lawName": "Unit"}, "Derived", "Coherence"]}}
+      ]
+    },
+    {
+      "quotationText": "Extension should keep the environment fixed.",
+      "assertions": [
+        {"disposition": {"kind": "original", "contents": [{"lawOwner": {"class": "ComonadEnv"}, "lawName": "Extension"}, "Proposed", "Structural"]}},
+        {"disposition": {"kind": "original", "contents": [{"lawOwner": {"class": "ComonadEnv"}, "lawName": "Stable environment"}, "Proposed", "Structural"]}}
+      ]
+    },
+    {
+      "quotationText": "Moving and observing should agree with direct observation at the final position.",
+      "assertions": [
+        {"disposition": {"kind": "original", "contents": [{"lawOwner": {"class": "ComonadStore"}, "lawName": "After moving"}, "Proposed", "Structural"]}},
+        {"disposition": {"kind": "original", "contents": [{"lawOwner": {"class": "ComonadStore"}, "lawName": "Current position"}, "Proposed", "Structural"]}},
+        {"disposition": {"kind": "original", "contents": [{"lawOwner": {"class": "ComonadStore"}, "lawName": "Last move wins"}, "Proposed", "Structural"]}},
+        {"disposition": {"kind": "original", "contents": [{"lawOwner": {"class": "ComonadStore"}, "lawName": "Observation after moving"}, "Proposed", "Structural"]}},
+        {"disposition": {"kind": "original", "contents": [{"lawOwner": {"class": "ComonadStore"}, "lawName": "Observe nearby positions"}, "Proposed", "Coherence"]}},
+        {"disposition": {"kind": "original", "contents": [{"lawOwner": {"class": "ComonadStore"}, "lawName": "Relative peek"}, "Proposed", "Coherence"]}},
+        {"disposition": {"kind": "original", "contents": [{"lawOwner": {"class": "ComonadStore"}, "lawName": "Relative seek"}, "Proposed", "Coherence"]}},
+        {"disposition": {"kind": "original", "contents": [{"lawOwner": {"class": "ComonadStore"}, "lawName": "Stay put"}, "Proposed", "Structural"]}}
+      ]
+    },
+    {
+      "quotationText": "Tracing by the monoid identity should leave the focus unchanged.",
+      "assertions": [
+        {"disposition": {"kind": "original", "contents": [{"lawOwner": {"class": "ComonadTraced"}, "lawName": "Zero displacement for a monoid"}, "Proposed", "Structural"]}}
+      ]
+    },
+    {
+      "quotationText": "Changing the effect should commute with mapping.",
+      "assertions": [
+        {"disposition": {"kind": "original", "contents": [{"lawOwner": {"set": "ApplicativeTransformation"}, "lawName": "Naturality"}, "Derived", "Structural"]}}
+      ]
+    },
+    {
+      "quotationText": "Changing the effect should commute with mapping and application.",
+      "assertions": [
+        {"disposition": {"kind": "original", "contents": [{"lawOwner": {"set": "ApplyTransformation"}, "lawName": "Naturality"}, "Derived", "Structural"]}},
+        {"disposition": {"kind": "original", "contents": [{"lawOwner": {"set": "ApplyTransformation"}, "lawName": "Preserves application"}, "Derived", "Structural"]}}
+      ]
+    },
+    {
+      "quotationText": "Flattening should be natural and associative.",
+      "assertions": [
+        {"disposition": {"kind": "original", "contents": [{"lawOwner": {"presentation": "Join"}, "lawName": "Associativity"}, "Derived", "Structural"]}},
+        {"disposition": {"kind": "original", "contents": [{"lawOwner": {"presentation": "Join"}, "lawName": "Naturality"}, "Derived", "Structural"]}}
+      ]
+    },
+    {
+      "quotationText": "Pairing should be natural and associative up to reassociation.",
+      "assertions": [
+        {"disposition": {"kind": "original", "contents": [{"lawOwner": {"presentation": "Semigroupal"}, "lawName": "Associativity"}, "Derived", "Structural"]}},
+        {"disposition": {"kind": "original", "contents": [{"lawOwner": {"presentation": "Semigroupal"}, "lawName": "Naturality"}, "Derived", "Structural"]}}
+      ]
+    },
+    {
+      "quotationText": "Combining alternatives should be natural and associative up to reassociation.",
+      "assertions": [
+        {"disposition": {"kind": "original", "contents": [{"lawOwner": {"presentation": "Sum pairing"}, "lawName": "Associativity"}, "Derived", "Structural"]}},
+        {"disposition": {"kind": "original", "contents": [{"lawOwner": {"presentation": "Sum pairing"}, "lawName": "Naturality"}, "Derived", "Structural"]}}
+      ]
+    },
+    {
+      "quotationText": "An impossible alternative should be neutral for associative choice.",
+      "assertions": [
+        {"disposition": {"kind": "original", "contents": [{"lawOwner": {"presentation": "Sum unit"}, "lawName": "Associativity"}, "Derived", "Structural"]}},
+        {"disposition": {"kind": "original", "contents": [{"lawOwner": {"presentation": "Sum unit"}, "lawName": "Left unit"}, "Derived", "Structural"]}},
+        {"disposition": {"kind": "original", "contents": [{"lawOwner": {"presentation": "Sum unit"}, "lawName": "Naturality"}, "Derived", "Structural"]}},
+        {"disposition": {"kind": "original", "contents": [{"lawOwner": {"presentation": "Sum unit"}, "lawName": "Right unit"}, "Derived", "Structural"]}}
+      ]
+    },
+    {
+      "quotationText": "Injection and flattening should satisfy naturality, associativity and both unit equations.",
+      "assertions": [
+        {"disposition": {"kind": "original", "contents": [{"lawOwner": {"presentation": "Unit & join"}, "lawName": "Associativity"}, "Derived", "Structural"]}},
+        {"disposition": {"kind": "original", "contents": [{"lawOwner": {"presentation": "Unit & join"}, "lawName": "Left unit"}, "Derived", "Structural"]}},
+        {"disposition": {"kind": "original", "contents": [{"lawOwner": {"presentation": "Unit & join"}, "lawName": "Naturality"}, "Derived", "Structural"]}},
+        {"disposition": {"kind": "original", "contents": [{"lawOwner": {"presentation": "Unit & join"}, "lawName": "Right unit"}, "Derived", "Structural"]}}
+      ]
+    },
+    {
+      "quotationText": "List application visits each function in order.",
+      "assertions": [
+        {"disposition": {"kind": "supports", "contents": ["list-order", {"lawName": "Left distribution (Apply)", "lawOwner": {"class": "Alt"}}, "Agrees"]}}
+      ]
+    },
+    {
+      "quotationText": "Only the second function is present.",
+      "assertions": [
+        {"disposition": {"kind": "supports", "contents": ["one-function", {"lawName": "Left distribution (Apply)", "lawOwner": {"class": "Alt"}}, "Agrees"]}}
+      ]
+    },
+    {
+      "quotationText": "Choice always keeps the first value.",
+      "assertions": [
+        {"disposition": {"kind": "supports", "contents": ["constant-choice", {"lawName": "Left distribution (Apply)", "lawOwner": {"class": "Alt"}}, "Agrees"]}}
+      ]
+    },
+    {
+      "quotationText": "The failed application keeps the argument error. Distributed choice keeps the second error.",
+      "assertions": [
+        {"disposition": {"kind": "supports", "contents": ["argument-error", {"lawName": "Left distribution (Apply)", "lawOwner": {"class": "Alt"}}, "Differs"]}}
+      ]
+    },
+    {
+      "quotationText": "Distributed choice concatenates both errors.",
+      "assertions": [
+        {"disposition": {"kind": "supports", "contents": ["combined-errors", {"lawName": "Left distribution (Apply)", "lawOwner": {"class": "Alt"}}, "Differs"]}}
+      ]
+    },
+    {
+      "quotationText": "The distributed expression retries the action after its first exception.",
+      "assertions": [
+        {"disposition": {"kind": "supports", "contents": ["retry", {"lawName": "Left distribution (Apply)", "lawOwner": {"class": "Alt"}}, "Differs"]}}
+      ]
+    },
+    {
+      "quotationText": "List choice appends the second list.",
+      "assertions": [
+        {"disposition": {"kind": "supports", "contents": ["append", {"lawName": "Left catch", "lawOwner": {"class": "Alt"}}, "Differs"]}}
+      ]
+    },
+    {
+      "quotationText": "Just 0 succeeds immediately.",
+      "assertions": [
+        {"disposition": {"kind": "supports", "contents": ["first-just", {"lawName": "Left catch", "lawOwner": {"class": "Alt"}}, "Agrees"]}}
+      ]
+    },
+    {
+      "quotationText": "Identity selects its first argument.",
+      "assertions": [
+        {"disposition": {"kind": "supports", "contents": ["keep-identity", {"lawName": "Left catch", "lawOwner": {"class": "Alt"}}, "Agrees"]}}
+      ]
+    },
+    {
+      "quotationText": "A Right value succeeds immediately.",
+      "assertions": [
+        {"disposition": {"kind": "supports", "contents": ["first-right", {"lawName": "Left catch", "lawOwner": {"class": "Alt"}}, "Agrees"]}}
+      ]
+    },
+    {
+      "quotationText": "The first action returns Right 0.",
+      "assertions": [
+        {"disposition": {"kind": "supports", "contents": ["first-success", {"lawName": "Left catch", "lawOwner": {"class": "Alt"}}, "Agrees"]}}
+      ]
+    },
+    {
+      "quotationText": "The fallback is never executed.",
+      "assertions": [
+        {"disposition": {"kind": "supports", "contents": ["skip-fallback", {"lawName": "Left catch", "lawOwner": {"class": "Alt"}}, "Agrees"]}}
+      ]
+    },
+    {
+      "quotationText": "Alt IO catches SomeException. Alternative IO catches only IO exceptions, so ErrorCall escapes.",
+      "assertions": [
+        {"disposition": {"kind": "supports", "contents": ["catch-range", {"lawName": "Agreement with Alternative", "lawOwner": {"class": "Alt"}}, "Differs"]}},
+        {"disposition": {"kind": "supports", "contents": ["search/Alt/Agreement with Alternative/IO", {"lawName": "Agreement with Alternative", "lawOwner": {"class": "Alt"}}, "Differs"]}}
+      ]
+    },
+    {
+      "quotationText": "The first choice commits to 0 before binding. Choosing after binding recovers with 1.",
+      "assertions": [
+        {"disposition": {"kind": "supports", "contents": ["reject-bind", {"lawName": "Right distribution with Bind", "lawOwner": {"class": "Alt"}}, "Differs"]}},
+        {"disposition": {"kind": "supports", "contents": ["reject-monad", {"lawName": "Right distribution with Monad", "lawOwner": {"class": "Alt"}}, "Differs"]}}
+      ]
+    },
+    {
+      "quotationText": "With a single function result per element, both expressions preserve list order.",
+      "assertions": [
+        {"disposition": {"kind": "supports", "contents": ["pure-bind", {"lawName": "Right distribution with Bind", "lawOwner": {"class": "Alt"}}, "Agrees"]}},
+        {"disposition": {"kind": "supports", "contents": ["pure-monad", {"lawName": "Right distribution with Monad", "lawOwner": {"class": "Alt"}}, "Agrees"]}}
+      ]
+    },
+    {
+      "quotationText": "Applying after a successful choice propagates the argument’s ErrorCall. Choosing after application catches that exception and tries the other function, which raises an IO error.",
+      "assertions": [
+        {"disposition": {"kind": "supports", "contents": ["search/Alt/Left distribution (Apply)/IO", {"lawName": "Left distribution (Apply)", "lawOwner": {"class": "Alt"}}, "Differs"]}}
+      ]
+    },
+    {
+      "quotationText": "Choice takes the last successful value, so a later True replaces False.",
+      "assertions": [
+        {"disposition": {"kind": "supports", "contents": ["search/Alt/Left catch/Data.Semigroup.Last", {"lawName": "Left catch", "lawOwner": {"class": "Alt"}}, "Differs"]}},
+        {"disposition": {"kind": "supports", "contents": ["search/Alt/Left catch/GHC.Internal.Data.Monoid.Last", {"lawName": "Left catch", "lawOwner": {"class": "Alt"}}, "Differs"]}}
+      ]
+    },
+    {
+      "quotationText": "Choice appends both singleton sequences, retaining a second element which pure alone does not produce.",
+      "assertions": [
+        {"disposition": {"kind": "supports", "contents": ["search/Alt/Left catch/Seq", {"lawName": "Left catch", "lawOwner": {"class": "Alt"}}, "Differs"]}},
+        {"disposition": {"kind": "supports", "contents": ["search/Alt/Left catch/NESeq", {"lawName": "Left catch", "lawOwner": {"class": "Alt"}}, "Differs"]}},
+        {"disposition": {"kind": "supports", "contents": ["search/Alt/Left catch/NonEmpty", {"lawName": "Left catch", "lawOwner": {"class": "Alt"}}, "Differs"]}},
+        {"disposition": {"kind": "supports", "contents": ["search/Alt/Left catch/[]", {"lawName": "Left catch", "lawOwner": {"class": "Alt"}}, "Differs"]}}
+      ]
+    },
+    {
+      "quotationText": "Choosing first commits to False before the continuation fails. Choosing after the bind lets the second input, True, succeed.",
+      "assertions": [
+        {"disposition": {"kind": "supports", "contents": ["search/Alt/Right distribution with Bind/IO", {"lawName": "Right distribution with Bind", "lawOwner": {"class": "Alt"}}, "Differs"]}},
+        {"disposition": {"kind": "supports", "contents": ["search/Alt/Right distribution with Monad/IO", {"lawName": "Right distribution with Monad", "lawOwner": {"class": "Alt"}}, "Differs"]}},
+        {"disposition": {"kind": "supports", "contents": ["search/Alt/Right distribution with Bind/Maybe", {"lawName": "Right distribution with Bind", "lawOwner": {"class": "Alt"}}, "Differs"]}},
+        {"disposition": {"kind": "supports", "contents": ["search/Alt/Right distribution with Monad/Maybe", {"lawName": "Right distribution with Monad", "lawOwner": {"class": "Alt"}}, "Differs"]}}
+      ]
+    },
+    {
+      "quotationText": "On a failing action the fallback replaces its IO exception with the exception thrown by the unit.",
+      "assertions": [
+        {"disposition": {"kind": "supports", "contents": ["search/Plus/Right identity/IO", {"lawName": "Right identity", "lawOwner": {"class": "Plus"}}, "Differs"]}},
+        {"disposition": {"kind": "supports", "contents": ["search/Inplus/Right unit/IO", {"lawName": "Right unit", "lawOwner": {"class": "Inplus"}}, "Differs"]}}
+      ]
+    },
+    {
+      "quotationText": "The two empty actions throw different exceptions. One throws ErrorCall and the other an IO error.",
+      "assertions": [
+        {"disposition": {"kind": "supports", "contents": ["search/Plus/Agreement with Alternative/IO", {"lawName": "Agreement with Alternative", "lawOwner": {"class": "Plus"}}, "Differs"]}}
+      ]
+    },
+    {
+      "quotationText": "The fallback replaces the original error message with mzero.",
+      "assertions": [
+        {"disposition": {"kind": "supports", "contents": ["search/Alternative/Right identity/IO", {"lawName": "Right identity", "lawOwner": {"class": "Alternative"}}, "Differs"]}}
+      ]
+    },
+    {
+      "quotationText": "An exception in the first action prevents the second from running, preserving the first message.",
+      "assertions": [
+        {"disposition": {"kind": "supports", "contents": ["search/MonadPlus/Right zero (documented expectation)/IO", {"lawName": "Right zero (documented expectation)", "lawOwner": {"class": "MonadPlus"}}, "Differs"]}}
+      ]
+    },
+    {
+      "quotationText": "IO preserves the failure string in its exception. The zero action uses the fixed message mzero instead.",
+      "assertions": [
+        {"disposition": {"kind": "supports", "contents": ["search/MonadFail/Failure as zero/IO", {"lawName": "Failure as zero", "lawOwner": {"class": "MonadFail"}}, "Differs"]}}
+      ]
+    },
+    {
+      "quotationText": "Zipping two absent values raises an error when the projection is demanded, whereas the original Nothing has no elements.",
+      "assertions": [
+        {"disposition": {"kind": "supports", "contents": ["search/Key.Zip/Left projection/Maybe", {"lawName": "Left projection", "lawOwner": {"class": "Key.Zip"}}, "Differs"]}},
+        {"disposition": {"kind": "supports", "contents": ["search/Key.Zip/Right projection/Maybe", {"lawName": "Right projection", "lawOwner": {"class": "Key.Zip"}}, "Differs"]}}
+      ]
+    }
   ]
 }
