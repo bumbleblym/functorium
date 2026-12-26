@@ -65,7 +65,7 @@ data Pattern ref
 instance IsString (Expr ref) where fromString = Variable . Text.pack
 instance IsString (Pattern ref) where fromString = Parameter . Text.pack
 
-data Specialisation = ListMethod | NonEmptyMethod deriving (Eq, Show)
+data Specialisation = ListMethod | NonEmptyMethod deriving (Eq, Ord, Show)
 
 -- | Distinct namespaces for declarations, the guide and local definitions.
 -- The evidence library supplies the origin of each quoted name.
@@ -75,7 +75,7 @@ data ReferenceTo cls origin
   | PresentationRef cls Text
   | Builtin Text origin
   | Local Text
-  deriving (Eq, Show)
+  deriving (Eq, Ord, Show)
 
 spelling :: ReferenceTo cls origin -> Text
 spelling (MethodRef _ n) = n

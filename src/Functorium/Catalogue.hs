@@ -4,10 +4,8 @@
 -- | Canonical definitions, laws, instances, links and comparison notes.
 module Functorium.Catalogue (catalogue) where
 
-import Functorium.Laws (classSource, formVocabulary, formOwner, formLaws, transformationSets, bookRecord, supplementary)
+import Functorium.Laws (classSource, formVocabulary, formOwner, formLaws, transformationSets, bookRecord)
 import qualified Functorium.Laws as Book
-import qualified Data.Set as Set
-import Data.List (nub)
 import qualified Data.Map.Strict as Map
 import Functorium.Declarations (packageVersions)
 import Functorium.Model
@@ -16,19 +14,12 @@ import Functorium.ClassEntry (Note (..), classEntry)
 import qualified Functorium.Functors as Functors
 
 -- The class scope and form vocabulary are checked by the law book.
-presentation :: PresentationId -> Source -> ([Law] -> Documentation) -> (ConceptId,Concept)
-presentation form src make =
+presentation :: PresentationId -> ([Law] -> Documentation) -> (ConceptId,Concept)
+presentation form make =
   case [c | Equivalence c f _ <- relationships catalogue, f == form] of
-    [cls] | cls == formOwner form, operations doc == formVocabulary form -> (Form form, Presentation src doc)
+    [cls] | cls == formOwner form, operations doc == formVocabulary form -> (Form form, Presentation (publication bookRecord form) doc)
     _ -> error ("unexpected class or operations for " ++ show form)
   where doc = make (formLaws form)
-
-publication :: PresentationId -> Source
-publication f = case nub [PaperSource c at | (LawRef _ (PresentationLaw g _),ls) <- Map.toList credits, g == f,
-    Publication c at <- Set.toList ls] of
-  [src] -> src
-  _ -> error ("Expected one publication location for " ++ show f)
-  where credits = lawLocations bookRecord
 
 catalogue :: Catalogue
 catalogue = Catalogue
@@ -37,7 +28,6 @@ catalogue = Catalogue
   , lawSets = transformationSets
   , lawRecord = bookRecord
   , lawCases = Book.lawCases
-  , lawCredits = supplementary
   , packages = Map.fromList packageVersions
   , concepts = Map.fromList $ Functors.entries ++
     [ ( classEntry Functor
@@ -266,7 +256,7 @@ catalogue = Catalogue
           , detail = "The same underlying type can carry several monoids. Sum and Product select different operations and identities for numbers."
           })
       )
-    , ( presentation Semigroupal (BasedOn Apply) (\canonical -> Documentation
+    , ( presentation Semigroupal (\canonical -> Documentation
           { operations = ["pair"]
           , description = "Pair the results of two existing computations. This presents Apply using products."
           , definition = "pair :: Apply f => f a -> f b -> f (a,b)\npair = liftF2 (,)"
@@ -281,7 +271,7 @@ catalogue = Catalogue
           , detail = "Here `assoc ((a,b),c) = (a,(b,c))` and `(f *** g) (a,b) = (f a,g b)`. Recover application with `fmap (uncurry ($)) (pair fs xs)`."
           })
       )
-    , ( presentation Monoidal (publication Monoidal) (\canonical -> Documentation
+    , ( presentation Monoidal (\canonical -> Documentation
           { operations = ["unit", "pair"]
           , description = "Add a unit to product pairing. This is the strong lax monoidal presentation of Applicative."
           , definition = "unit :: Applicative f => f ()\nunit = pure ()\n\npair :: Applicative f => f a -> f b -> f (a,b)\npair = liftA2 (,)"
@@ -297,7 +287,7 @@ catalogue = Catalogue
           , detail = "Recover `pure a = fmap (const a) unit`. Here `assoc (a,(b,c)) = ((a,b),c)` and `(f *** g) (a,b) = (f a,g b)`. Recover application with `fmap (uncurry ($)) (pair fs xs)`."
           })
       )
-    , ( presentation SumPairing (BasedOn Alt) (\canonical -> Documentation
+    , ( presentation SumPairing (\canonical -> Documentation
           { operations = ["branch"]
           , description = "Tag each alternative with Left or Right before combining them. This is the sum presentation of Alt."
           , definition = "branch :: Alt f => f a -> f b -> f (Either a b)\nbranch x y = (Left <$> x) <!> (Right <$> y)"
@@ -312,7 +302,7 @@ catalogue = Catalogue
           , detail = "The laws here use recovered choice. Equivalently, branch is natural in both arguments and associative up to reassociating nested Either values."
           })
       )
-    , ( presentation SumUnit (BasedOn Plus) (\canonical -> Documentation
+    , ( presentation SumUnit (\canonical -> Documentation
           { operations = ["none", "branch"]
           , description = "Use Void as the unit of Either. This adds an impossible alternative to sum pairing."
           , definition = "none :: Plus f => f Void\nnone = zero\n\nbranch :: Alt f => f a -> f b -> f (Either a b)\nbranch x y = (Left <$> x) <!> (Right <$> y)"
@@ -327,7 +317,7 @@ catalogue = Catalogue
           , detail = "Void has no defined inhabitants. The function `absurd :: Void -> a` changes the result type of the empty branch. This construction assumes natural choice and zero."
           })
       )
-    , ( presentation Join (BasedOn Bind) (\canonical -> Documentation
+    , ( presentation Join (\canonical -> Documentation
           { operations = ["join"]
           , description = "Collapse two nested layers into one. This is semigroup multiplication under functor composition."
           , definition = "join :: Bind m => m (m a) -> m a\njoin x = x >>- id"
@@ -342,7 +332,7 @@ catalogue = Catalogue
           , detail = "Use the Apply operation induced by bind. This form and product pairing describe different operations. Join removes a layer while pair combines results."
           })
       )
-    , ( presentation UnitAndJoin (BasedOn Monad) (\canonical -> Documentation
+    , ( presentation UnitAndJoin (\canonical -> Documentation
           { operations = ["pure", "join"]
           , description = "Monad is a monoid under endofunctor composition. The unit injects a value and join flattens nesting."
           , definition = "unitM :: Monad m => a -> m a\nunitM = pure\n\njoin :: Monad m => m (m a) -> m a\njoin x = x >>= id"

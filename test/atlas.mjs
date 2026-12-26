@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { frontendOnly } from '../catalogue.mjs'
-import catalogue from '../dist/catalogue.json' with { type: 'json' }
-import { atlas, declarations, entries, lawReadings, lawLocations, operations, operationsOf, providersOf, slices, structuralLinks } from '../dist/data.js'
+import raw from '../dist/catalogue.json' with { type: 'json' }
+import { catalogue, atlas, declarations, entries, lawReadings, lawLocations, operations, operationsOf, providersOf, slices, structuralLinks } from '../dist/data.js'
 import { byId, charts, initialPoint, vertices } from '../dist/space.js'
 import { readRoute, writeRoute } from '../dist/model.js'
 import { lawMarkup } from '../dist/markup.js'
@@ -217,7 +217,7 @@ const normalised = !frontendOnly || !!catalogue.lawCases
 function attribution(id,name) {
   const credit = (sources[id]?.status ?? catalogue.lawCredits[id])[name]
   if (!normalised) return credit
-  assert(['Required','Convention','Refuted','Conjecture'].includes(credit.verdict),id+' '+name)
+  assert(['Required','Convention','Named','Ideal','Refuted','Conjecture'].includes(credit.verdict),id+' '+name)
   assert(!('readings' in credit))
   if (credit.source) {
     assert.equal(credit.verdict,credit.source === 'Proposed' ? 'Conjecture' : 'Required')
@@ -267,6 +267,15 @@ const verbal = new Map([
 ])
 
 // Undo the printer's spelling independently, starting at the book end.
+function withoutDefinitions(text,defs) {
+  for (const [name,body] of defs) {
+    const def = 'let ' + name + ' = ' + body + ' in\n'
+    assert(text.includes(def))
+    text = text.replace(def,'')
+  }
+  return text
+}
+
 function sourceSpelling(text, {kind,contents}) {
   switch (kind) {
     case 'group': case 'ungroup':
@@ -274,14 +283,41 @@ function sourceSpelling(text, {kind,contents}) {
         const wrapped = '(' + x + ')'
         return kind === 'group' ? s.replace(wrapped,x) : s.replace(x,wrapped)
       },text)
+    case 'qualifyFunction':
+      return contents.reduceRight((s,[before,after]) => s.replaceAll(after,before),text)
+    case 'negatedEquality': return text.replace(' = ',' ≢ ')
+    case 'ignoredArgument': return text.replace(' = \\_ -> ',' _ = ')
+    case 'qualifyFold': return text.replace(' = '+contents[0],' = ')
+    case 'dropQualifier': return text.replace(contents.split('.').at(-1),contents)
+    case 'sectionOf': {
+      const [op,arg] = contents
+      return text.replace('\\x -> '+op+' x '+arg,'(`'+op+'` '+arg+')')
+        .replace(op+' '+arg,'('+arg+' `'+op+'`)')
+    }
+    case 'booleanPremise':
+      return withoutDefinitions(text,contents).replace(' = True  ⇒  ',' ==> ')
+    case 'prefixSeq': {
+      const [arg,binder] = contents ?? ['p',text.includes('seq p (\\_') ? 'f' : null]
+      const [lhs,rhs] = text.split('seq '+arg+' (')
+      assert(rhs.endsWith(')'))
+      const body = rhs.slice(0,-1)
+      return lhs + arg + ' `seq` ' + (binder ? body.replace('\\_','\\'+binder) : body)
+    }
+    case 'infixApplications': {
+      const [op,fn,args,operators,defs] = contents
+      const term = t => /\s/.test(t) && !/^\(.*\)$/.test(t) ? '('+t+')' : t
+      let s = withoutDefinitions(text,defs)
+      for (const [a,b] of args.toReversed())
+        s = s.replace([fn,term(a),term(b)].join(' '),[a,op,b].join(' '))
+      for (const [a,b] of operators.toReversed()) s = s.replace(b,a)
+      return s
+    }
+    // Before schema 2 these aliases carried no operands.
     case 'qualifyList': return text.replace(' = List.', ' = ')
     case 'qualifyNonEmpty': return text.replace(' = NonEmpty.', ' = ')
-    case 'negatedEquality': return text.replace(' = ',' ≢ ')
     case 'listOperations': return text.replaceAll('length','List.length').replace('product','List.product')
     case 'nullHypothesis': return text.replace('null ts = True  ⇒  ','null ts ==> ')
     case 'constantTraversal': return text.replace('null ts = True  ⇒  let traverseC = \\h -> traverse h in\n','null ts ==> ')
-    case 'ignoredArgument': return text.replace(' = \\_ -> ',' _ = ')
-    case 'prefixSeq': return text.replace(/seq p \((.*)\)$/, 'p `seq` $1').replace('`seq` \\_','`seq` \\f')
     case 'alignSection': return text.replace('\\x -> align x nil','(`align` nil)').replace('align nil','(nil `align`)')
     case 'productSymbols':
       return text.replace('let assoc = \\(a, (b, c)) -> ((a, b), c) in\n','')
@@ -321,7 +357,16 @@ function auditBook(classes) {
   const owners = new Map(catalogue.relationships.filter(r => r.kind === 'equivalence')
     .map(r => [r.presentationId,r.classId]))
   const transformations = { ApplicativeTransformation: 'Applicative', ApplyTransformation: 'Apply' }
-  function lawKey({lawClass,lawName:{kind,contents}}) {
+  function lawKey({lawClass,lawOwner,lawName}) {
+    if (lawOwner) {
+      assert.equal(Object.keys(lawOwner).length,1)
+      const [kind] = Object.keys(lawOwner)
+      const id = lawOwner[kind]
+      assert(kind === 'class' ? classes.includes(id) : kind === 'presentation' ? owners.has(id) :
+        kind === 'set' && sets.has(id))
+      return [id,lawName]
+    }
+    const {kind,contents} = lawName
     assert(classes.includes(lawClass))
     if (kind === 'classLaw') return [lawClass,contents]
     const [id] = contents
@@ -331,6 +376,13 @@ function auditBook(classes) {
   }
   const book = new Map([...Object.entries(concepts).map(([k,c]) => [k,c.laws]), ...sets])
   assert.deepEqual(Object.keys(lawCredits).sort(), [...book.keys()].filter(k => !classes.includes(k)).sort())
+  // Keep the original regression corpus as independent printer fixtures.
+  // None of these equations participates in resolving an assertion.
+  if (raw.lawBook) {
+    const printed = new Map([...book].flatMap(([id,ls]) =>
+      ls.map(l => [id + ' · ' + l.name,l.equation])))
+    for (const [label,text] of verbal) assert.equal(printed.get(label),text,label)
+  }
   const key = ({kind, contents}) => JSON.stringify([kind, contents])
   const links = new Map()
   const expected = new Map()
@@ -362,6 +414,20 @@ function auditBook(classes) {
           for (const [k,ps] of m.sections) {
             const at = address('moduleSection',[m.name,k])
             assert(k.trim() && !expected.has(at))
+            expected.set(at,pkg)
+            recorded.set(at,unpack(ps))
+          }
+          for (const [cls,doc,methods] of m.additional ?? []) {
+            for (const [at,ps] of [[address('otherClassDoc',[m.name,cls]),doc],
+                ...methods.map(([n,rows]) => [address('otherMethodDoc',[m.name,cls,n]),rows])]) {
+              if (ps) {
+                expected.set(at,pkg)
+                recorded.set(at,unpack(ps))
+              }
+            }
+          }
+          for (const [n,ps] of m.functions ?? []) if (ps) {
+            const at = address('functionDoc',[m.name,n])
             expected.set(at,pkg)
             recorded.set(at,unpack(ps))
           }
@@ -491,7 +557,7 @@ function auditBook(classes) {
       if (documents) {
         const {kind,contents} = location
         target = kind === 'moduleHeader' ? address('moduleTarget',contents)
-          : kind === 'moduleSection' ? address('moduleTarget',contents[0])
+          : ['moduleSection','functionDoc','otherClassDoc','otherMethodDoc'].includes(kind) ? address('moduleTarget',contents[0])
           : address('classTarget',kind === 'classDoc' ? contents : contents[0])
       }
       assert.equal(expected.get(here),pkg)
@@ -519,8 +585,7 @@ function auditBook(classes) {
             assert.equal(quoted,undefined)
             const [why,phrase,rendering] = contents
             assert(why.trim() && phrase.trim() && passage.includes(phrase))
-            const fixture = verbal.get(owner + ' · ' + name)
-            if (fixture || legacyPaper) assert.equal(normal(printed),normal(fixture),passage)
+            if (legacyPaper) assert.equal(normal(printed),normal(verbal.get(owner + ' · ' + name)),passage)
             if (!legacyPaper) {
               assert.equal(contents.length,3)
               assert(rendering.trim())
@@ -629,21 +694,66 @@ function auditBook(classes) {
       assert(c.input && c.left && c.right)
       assert.equal(c.outcome,c.left === c.right ? 'Agrees' : 'Differs')
     }
-    const cases = (id,n) => catalogue.lawCases.filter(c => lawKey(c.law).join('/') === id+'/'+n)
-    for (const name of ['Left distribution (Apply)','Left catch']) {
-      assert.equal(sources.Alt.status[name].verdict,'Convention')
-      for (const head of ['Alt Maybe','Alt Identity'])
-        assert(cases('Alt',name).some(c => c.instance === head && c.left === c.right))
-      assert(cases('Alt',name).some(c => c.left !== c.right))
+    if (raw.lawBook) {
+      const {blocks,quotations,symbols,claims:links,observations,editorial} = raw.lawBook
+      assert.equal(raw.schemaVersion,2)
+      assert.equal(new Set(quotations).size,quotations.length)
+      for (const table of [symbols.map(([r]) => r),links])
+        assert.equal(new Set(table.map(r => JSON.stringify(r))).size,table.length)
+      assert(Object.values(raw.concepts).every(c => !('laws' in c || 'source' in c || 'module' in c)))
+      const written = new Map()
+      const label = r => JSON.stringify(lawKey(r))
+      for (const {entries} of lawReadings) for (const {passage,disposition,wording} of entries) {
+        if (disposition.kind !== 'written') continue
+        const k = label(disposition.contents)
+        if (!written.has(k)) written.set(k,[])
+        written.get(k).push({passage,...wording})
+      }
+      const originals = new Map(editorial.map(([r,source]) => [label(r),source]))
+      const failures = new Set()
+      for (const {owner,definitions} of blocks) for (const def of definitions) {
+        assert.deepEqual(Object.keys(def).sort(),['expressions','name','premises'])
+        const id = Object.values(owner)[0]
+        const k = JSON.stringify([id,def.name])
+        const rows = written.get(k) ?? []
+        assert.notEqual(!!rows.length,originals.has(k),k)
+        const credit = (sources[id]?.status ?? lawCredits[id])[def.name]
+        const kinds = new Set(rows.map(r => r.kind))
+        const expected = originals.has(k) ? (originals.get(k)==='Proposed' ? 'Conjecture' : 'Required')
+          : kinds.has('required') ? 'Required' : kinds.has('ideal') ? 'Ideal'
+          : kinds.has('only') ? 'Named' : 'Refuted'
+        assert.equal(credit.verdict,expected,k)
+        const names = rows.filter(r => r.kind === 'only').flatMap(r => r.contents)
+        assert.deepEqual(new Set(credit.named ?? []),new Set(names))
+        const cases = observations.filter(t => label(t.law) === k)
+        for (const {passage} of rows.filter(r => r.kind === 'denial')) {
+          assert(cases.some(t => {
+            if (t.support.kind !== 'byQuotation' || t.left === t.right) return false
+            let quote = normal(passage)
+            for (const text of [t.input,t.left,t.right].map(normal)) {
+              if (!quote.includes(text)) return false
+              quote = quote.slice(quote.indexOf(text)+text.length)
+            }
+            return true
+          }),k)
+        }
+        for (const t of cases) {
+          assert(!('outcome' in t))
+          assert(t.support.kind === 'byReason' ? t.support.contents.trim()
+            : t.support.kind === 'byQuotation' && kinds.has('denial'))
+          if (t.left !== t.right) failures.add(expected)
+        }
+        if (names.length) {
+          for (const n of names) {
+            const known = concepts[id].instances.map(i => i.type.split(' => ').at(-1))
+              .filter(h => h.split(' ')[1].replace('(','') === n.split(' ')[0])
+            for (const head of known) assert(cases.some(t => t.instance === head && t.left === t.right),head)
+          }
+          assert(cases.some(t => t.left !== t.right),k)
+        }
+      }
+      for (const verdict of ['Required','Named','Ideal','Refuted']) assert(failures.has(verdict))
     }
-    for (const head of ['Alt IO','Alt (Either a)','Alt (ExceptT e f)']) {
-      assert(cases('Alt','Left distribution (Apply)').some(c => c.instance === head && c.outcome === 'Differs'))
-      assert(cases('Alt','Left catch').some(c => c.instance === head && c.outcome === 'Agrees'))
-    }
-    assert(cases('Alt','Agreement with Alternative').some(c => c.instance === 'Alt IO' && c.left !== c.right))
-    const [counter] = cases('Zip','Converse distribution')
-    assert.equal(sources.Zip.status['Converse distribution'].verdict,'Refuted')
-    assert.deepEqual([counter.instance,counter.left,counter.right],['Zip []','[(That 0,That 0)]','[(That 0,These 0 0)]'])
   }
   if (lawRecord) {
     for (const name of ['List order','Emptiness','Membership','Strict right fold'])
@@ -662,7 +772,7 @@ function auditBook(classes) {
   assert.deepEqual(from('Functor','fmap'),[])
   assert(from('Key.Zip').some(e => (e.code ?? e.equation) === 'zip (flip (,)) x y = zip y x' && e.correction))
   assert(from('Alternative').some(e => e.disposition.contents[0] === 'Leastness'))
-  assert(from('Applicative').some(e => (e.disposition.contents.lawClass ?? e.disposition.contents[0]) === 'Monad'))
+  assert(from('Applicative').some(e => (e.disposition.contents.lawOwner?.class ?? e.disposition.contents.lawClass ?? e.disposition.contents[0]) === 'Monad'))
   assert(from('Category','.').some(e => e.equation === 'f . (g . h) = (f . g) . h'))
   for (const op of ['.#','#.']) assert(from('Profunctor',op).some(e => e.equation.includes(op)))
 }
@@ -721,7 +831,7 @@ if (!frontendOnly || sources) {
     }
     assert.equal(lawOf('Monad','Associativity').equation,audited ? 'm >>= (\\x -> k x >>= h) = (m >>= k) >>= h' : '(m >>= f) >>= g = m >>= (\\x -> f x >>= g)')
     const markup = lawMarkup(lawOf('Arrow','Identity'))
-    assert.match(markup,/data-ref="builtin" title="[^"]+\.id">id<\/span> = <span class="method" data-ref="method" title="Category.id">id<\/span>/)
+    assert.match(markup,/data-ref="builtin" title="[^"]+\.id">(?:Function\.)?id<\/span> = <span class="method" data-ref="method" title="Category.id">id<\/span>/)
     assert(lawMarkup(lawOf('Applicative','Composition')).includes('&lt;*&gt;'))
     for (const law of allLaws) {
       const seen = []
@@ -730,7 +840,7 @@ if (!frontendOnly || sources) {
         const [i, token] = run
         assert(Number.isInteger(i) && law.identifiers[i])
         const ref = law.identifiers[i]
-        const prefix = ref.instance === '[]' ? 'List.' : ref.instance === 'NonEmpty' ? 'NonEmpty.' : ''
+        const prefix = ref.kind === 'builtin' && token.startsWith('Function.') ? 'Function.' : ref.instance === '[]' ? 'List.' : ref.instance === 'NonEmpty' ? 'NonEmpty.' : ''
         assert(token === prefix + ref.name || (ref.name === '(,)' && token === ','))
         seen.push(ref)
         return token

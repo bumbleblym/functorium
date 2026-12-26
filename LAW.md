@@ -18,18 +18,32 @@ a hypothesis has been missed or a source states another law.
   the class `doc` separate from the list of method pairs. Include **every**
   declared method exactly once, with its declared spelling. An empty list
   means the reader found no law there. Never infer missing reviews from GHC.
-* In `documents` give each work a citation with its title, ordered authors,
-  optional year and unique URL. Choose `Paper`, `Report`, `Wiki`, `Proposal`,
-  `LawLibrary` or `PackageDocs`. Group passages by named section, positive
-  page number or equation label. Give each location once. Both a book
-  reference and a published presentation resolve to the
-  complete citation and location. Keep `#page=` fragments out of the URL.
-  For example, Monoidal cites section 7 of McBride and Paterson.
-* The catalogue ships this tree as `lawRecord`. The [Haskell](src/laws/Functorium/Law/Reading.hs)
-  and [web](web/data.js) projections recover flat readings with source
-  addresses. A `refers` target identifies a class, a module or a complete
-  citation. Check for cycles across all methods of each class and all
-  locations of each document, including indirect returns to the same work.
+* Include exported functions and record selectors in `functions` and
+  classes outside the hierarchy in `additional` with their methods.
+  A re-export of a catalogue class shares its declaring module’s reading.
+  Use `null` for a pending slot. Replace it with an array when reviewed,
+  even if the array is empty. GHCi `:browse` supplies only the names.
+  No step reads or compares installed Haddock.
+* Register each work in `documents` with a unique `documentId`, a
+  citation (title, authors in order, optional year and URL) and a `pin`.
+  Choose `Paper`, `Report`, `Wiki`, `Proposal`, `LawLibrary`, `PackageDocs`
+  or `Readme`. A DOI or versioned arXiv identifier can pin a paper.
+  Use a package and release, an HTTPS repository with full commit and
+  relative path, or a retrieval date and HTTPS archive link elsewhere.
+  Group passages by section, page or equation label. Keep `#page=` out
+  of citation URLs. For example, Monoidal cites section 7 of McBride
+  and Paterson.
+* Record every reference using `refers`. It targets a class ID, a module
+  or a document ID. Follow the containment edges to find the package
+  version or document pin. Either reading kind may refer to the other.
+  Check for cycles across all methods of each class and all locations
+  of each document, including indirect returns to the same work.
+
+The [interchange](src/Functorium/LawExchange.hs) is generated.
+`catalogue.json` schema 2 carries the `lawBook` index. The
+[Haskell projection](src/laws/Functorium/Law/Reading.hs) and
+[web projection](web/laws.js) recover source addresses, equations and
+credits independently. Never edit an export to update a reading.
 
 ## Run a completeness pass
 
@@ -43,7 +57,7 @@ module pages. Follow re-exports back to the method documentation as needed.
 Start at the module header. Check the published release source for named
 blocks in the export list, including those with names other than `$laws`.
 For instance, `$divisible` gives `divide delta m conquer = m`. Follow each
-public block to its definition. Read each class and every method description.
+public block to its definition. Read each class, method and function description.
 Include nested headings, default-method agreements, implications
 and conditions in prose. Follow references to papers and read the cited
 locations in context. For
@@ -60,7 +74,7 @@ there is a separate claim to record.
 
 | Disposition | Obligation |
 |---|---|
-| `written` | Use `lawClass` and `lawName`. Qualify presentation and transformation names within their owning class. Include every expressible law, even when another class owns it. |
+| `written` | Give `lawOwner` exactly one of `class`, `presentation` or `set`. Supply `lawName` and the force of this statement. Include every expressible law, even when another class owns it. |
 | `refers` | Name another source and say what it supplies. Every target must exist. Following references must terminate. |
 | `omitted` | Explain which claim is `Deprecated` or `InstanceSpecific`. |
 | `outside` | Explain the gap in terms of `Leastness`, `Operational`, `Totality` or `Complexity`. Still write any expressible part. |
@@ -104,12 +118,14 @@ Variable names, direction, parentheses and the number of equalities matter.
 
 Never regenerate expected text from the printer.
 
-In the book use `Stated` for Functor identity. Each `written` assertion
-links a passage to a law. Compute the inverse index from these links.
-Every documented law must have a link and every link must resolve. Only `Own` laws have provenance (`Derived`, `Proposed` or
-`Corrected`) and a kind (`Structural` or `Coherence`). For example, the
-fold defining `null` is our proposal. A method with no documented laws
-can still occur in a book law. Explain unused methods in `lawless`.
+Each book entry is a signature and a statement. Link each documented
+law to its quotations with `written`. Record our own claims separately
+in `ours` with their provenance (`Derived`, `Proposed` or `Corrected`)
+and kind (`Structural` or `Coherence`). For example, the fold defining
+`null` is our proposal. The union must cover the book exactly. Each link
+must resolve and a law cannot have both kinds of authorship. Use `ForLaw`
+to select a recorded sentence for an article. Explain unused methods in
+`lawless` and provide notes for repairs.
 
 Give each law a signature synonym, quantify arguments in binder order
 and use the term constructors in [Author.hs](src/laws/Functorium/Law/Author.hs).
@@ -120,20 +136,26 @@ strictness and termination still require mathematical justification.
 
 ## Record the verdict
 
-Keep requirements, instance-dependent conventions and refuted equations
-distinct. `Stated` requires the law under its premises. Use `Convention`
-for an optional property and `Refuted` for a quoted non-law. A proposal
-remains a conjecture. If a method refers to a particular instance of the
-same method, name it in the rendering. For example, `QualifyList` admits
-`foldr f z = List.foldr f z . toList` and rejects a circular rendering.
+Read the force from the wording of each assertion. Use `required` for
+all instances under the premises, `ideal` for a desirable property,
+`only` with the instance names in the passage for a limited claim, and
+`denial` for a documented counterexample. A proposal remains a conjecture.
+Qualify methods at concrete instances when a name is in scope. For example,
+`foldr f z = List.foldr f z . toList` rules out a circular rendering.
+Function operations such as the inner `id` of `arr Function.id = id`
+also need qualification.
 
-Add concrete inputs and expected agreement to `observeBook` in
-[Typed.hs](src/laws/Functorium/Law/Typed.hs). Evaluate the generated
-sides, with independent effects when necessary. Match the instance head
-to GHC’s inventory. Check the quoted results of a counterexample. Keep
-failures of requirements visible against the instance as violations.
-A matching input is an example, never a proof for the whole instance.
-A missing observation leaves the instance untested.
+In [Examples.hs](src/laws/Functorium/Law/Examples.hs) select a signature
+for `experiments`. The splice generates both sides from that very law
+and supplies its reference, argument names and instance parameter.
+Add a typed input with an expected outcome to `observeBook`. Evaluate
+effects independently. Every observation needs a nonempty reason or
+a quotation. The instance head must match GHC’s inventory uniquely.
+For a quoted counterexample use the actual witness values to generate
+the displayed bindings. The audit requires the input and both results
+in order in the same denial, and a typed mismatch. A failure of a
+requirement is a violation. A matching sample only supports that input.
+Missing observations leave the instance untested.
 
 ## Iterate on quotations
 
@@ -148,6 +170,8 @@ let audit = do
       bytes <- BS.readFile "src/laws/readings.json"
       record <- either fail pure (eitherDecodeStrict' bytes)
       either (fail . Text.unpack) pure (validateReadings record bookClaims)
+      either (fail . Text.unpack) pure (validateArticles record [(c,classSource c) | c <- [minBound..maxBound]])
+      either (fail . Text.unpack) pure (validateEvidence knownHead record lawCases)
 :}
 audit
 ```
@@ -162,6 +186,7 @@ below to embed the reviewed bytes and exercise the exported projections.
 ```sh
 cabal build lib:functorium-laws
 cabal test --test-show-details=direct
+python3 -B test/module-inventory.py
 npm run build
 node test/atlas.mjs
 git diff -- src/laws src/evidence/Functorium/LawNames.hs

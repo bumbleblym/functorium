@@ -1,0 +1,221 @@
+// Project a v2 law index for the inspector. A downloaded v1 snapshot
+// already contains its display fields. Never mutate the imported JSON.
+export function projectCatalogue(data) {
+  if (data.schemaVersion === 1) return data
+  if (data.schemaVersion !== 2) throw new Error('Unsupported catalogue version')
+  const {symbols,blocks,contexts,quotations,claims:facts,modules,works,editorial,observations,articles} = data.lawBook
+  const classes = new Map(data.relationships.filter(e => e.kind === 'equivalence')
+    .map(e => [e.presentationId,e.classId]).concat(contexts))
+  const concepts = Object.fromEntries(Object.entries(data.concepts).map(([id,c]) => [id,{...c}]))
+  const lawSources = {}, lawCredits = {}, lawSets = []
+  const docs = new Map(works.map(d => [d.documentId,d]))
+  const scoped = new Map()
+  const parents = data.atlas.superclasses.filter(e => e.classParent)
+  const methods = id => {
+    if (!scoped.has(id)) scoped.set(id, new Set([
+      ...declarations.get(id),
+      ...parents.filter(e => e.subclass === id).flatMap(e => [...methods(e.superclass)]),
+    ]))
+    return scoped.get(id)
+  }
+  const declarations = new Map()
+  const packages = new Map(Object.entries(data.packages).map(([name,version]) => [name,{name,version,modules:[]}]))
+  const claims = new Map()
+  const key = ref => JSON.stringify([ownerId(ref.lawOwner),ref.lawName])
+  function passages(ps,publication) {
+    return ps.map(([q,links]) => {
+      const quotationText = quotations[q]
+      if (!quotationText) throw new Error('Unknown quotation ' + q)
+      const assertions = links.map(i => {
+        const {disposition,...entry} = facts[i]
+        const {kind,contents} = disposition
+        if (kind === 'written') {
+          const [ref,wording] = contents
+          const k = key(ref)
+          if (!claims.has(k)) claims.set(k,[])
+          claims.get(k).push({quotationText,wording,publication})
+          return {...entry,wording,disposition:{kind,contents:ref}}
+        }
+        if (kind === 'refers' && contents[0].kind === 'documentTarget') {
+          const [target,why] = contents
+          const doc = docs.get(target.contents)
+          if (!doc) throw new Error('Unknown document ' + target.contents)
+          return {...entry,disposition:{kind,contents:[{...target,contents:doc.citation},why]}}
+        }
+        return {...entry,disposition}
+      })
+      return {quotationText,assertions}
+    })
+  }
+  const pairs = rows => rows.map(([n,ps]) => [n,ps && passages(ps)])
+  for (const [pkg,m] of modules) {
+    const group = packages.get(pkg)
+    const mod = {name:m.name,header:passages(m.header),sections:pairs(m.sections),
+      additional:m.additional.map(([n,doc,ms]) => [n,doc && passages(doc),pairs(ms)]),
+      functions:pairs(m.functions),classes:[]}
+    group.modules.push(mod)
+    for (const c of m.classes) {
+      const cls = {name:c.name,doc:passages(c.doc),methods:pairs(c.methods)}
+      mod.classes.push(cls)
+      Object.assign(concepts[c.name],{package:pkg,module:m.name})
+      declarations.set(c.name,c.methods.map(([n]) => n))
+      const {selection,...article} = articles[c.name]
+      const whole = cls.doc.concat(cls.methods.flatMap(([,rows]) => rows))
+      const lines = whole.map(p => p.quotationText)
+      lawSources[c.name] = {...article,passage:selection.kind === 'fullPassage' ? lines.join('\n')
+        : selection.kind === 'excerpt' ? selection.contents : undefined}
+    }
+  }
+  const documents = works.map(d => ({...d,entries:d.entries.map(([at,ps]) =>
+    [at,passages(ps,{kind:'paper',citation:d.citation,location:at})])}))
+  const ours = new Map(editorial.map(([ref,source,kind]) => [key(ref),{source,kind}]))
+  const refs = symbols.map(([r]) => r.kind === 'builtin' ? {...r,constructor:r.arity != null} : r)
+  const fixities = new Map(symbols.map(([,op],i) => [refs[i],op]))
+  const env = {refs,fixities}
+  symbols.forEach(([, ,role],i) => { if (role) env[role] = refs[i] })
+  for (const {owner,definitions} of blocks) {
+    const id = ownerId(owner)
+    const context = owner.class ?? classes.get(id)
+    const laws = definitions.map(tree => projectLaw(tree,env,methods(context)))
+    const status = {}
+    let publication
+    for (const {name} of laws) {
+      const k = JSON.stringify([id,name])
+      const statements = claims.get(k) ?? []
+      const original = ours.get(k)
+      if (!original && !statements.length) throw new Error('Unwritten law '+k)
+      const forces = new Set(statements.map(s => s.wording.kind))
+      const named = statements.flatMap(({wording:w}) => w.kind === 'only' ? w.contents : [])
+      const verdict = original ? (original.source === 'Proposed' ? 'Conjecture' : 'Required')
+        : forces.has('required') ? 'Required' : forces.has('ideal') ? 'Ideal'
+        : forces.has('only') ? 'Named' : 'Refuted'
+      status[name] = {...original,verdict,...(named.length ? {named:[...new Set(named)]} : {})}
+      if (owner.presentation) publication ??= statements.find(s => s.publication)?.publication
+      const selection = articles[id]?.selection
+      if (selection?.kind === 'forLaw' && selection.contents === name)
+        lawSources[id].passage = statements.find(s => !s.publication)?.quotationText
+    }
+    if (owner.class) lawSources[id].status = status
+    else lawCredits[id] = status
+    if (owner.set) lawSets.push({id,conditions:laws})
+    else {
+      concepts[id].laws = laws
+      if (owner.presentation) concepts[id].source = publication ?? {kind:'class',id:context}
+    }
+  }
+  const lawCases = observations.map(row => {
+    const id = ownerId(row.law.lawOwner)
+    const credit = (lawSources[id]?.status ?? lawCredits[id])[row.law.lawName]
+    const type = row.instance.split(' ')[1].replace('(','')
+    const binds = credit.verdict === 'Required' || !!credit.named?.some(n => n.split(' ')[0] === type)
+    return {...row,binds,outcome:row.left === row.right ? 'Agrees' : 'Differs'}
+  })
+  return {...data,concepts,lawSources,lawCredits,lawSets,lawCases,
+    lawRecord:{packages:[...packages.values()],documents}}
+}
+
+export const ownerId = owner => owner.class ?? owner.presentation ?? owner.set
+
+// Expand symbol references in traversal order. Tokens use those same
+// identities after the printer rearranges an application into infix form.
+function projectLaw(tree,env,scope) {
+  const identifiers = []
+  function ref(i) {
+    const r = env.refs[i]
+    if (!r) throw new Error('Unknown law symbol '+i)
+    identifiers.push(r)
+    return r
+  }
+  function expand(node) {
+    if (Array.isArray(node)) return node.map(expand)
+    if (!node || typeof node !== 'object' || !('contents' in node)) return node
+    const {kind,contents:c} = node
+    return {kind,contents:kind === 'ref' ? ref(c) : kind === 'match' ? [ref(c[0]),expand(c[1])] : expand(c)}
+  }
+  const premises = expand(tree.premises), expressions = expand(tree.expressions)
+  const spans = []
+  function write(part) {
+    if (typeof part === 'string') {
+      if (typeof spans.at(-1) === 'string') spans[spans.length-1] += part
+      else if (part) spans.push(part)
+    } else if (Array.isArray(part)) part.forEach(write)
+    else spans.push([identifiers.indexOf(part.ref),part.text])
+  }
+  const token = r => {
+    const prefix = r.instance === '[]' ? 'List.' : r.instance === 'NonEmpty' ? 'NonEmpty.'
+      : r.kind === 'builtin' && scope.has(r.name) ? 'Function.' : ''
+    return {ref:r,text:prefix+r.name}
+  }
+  const comma = {ref:env.pair,text:','}
+  const op = r => env.fixities.get(r)
+  const left = 'AssociatesLeft', right = 'AssociatesRight', app = [10,left]
+  const parens = doc => ['(',doc,')']
+  const join = (xs,sep) => xs.flatMap((x,i) => i ? [sep,x] : [x])
+  const head = e => e?.kind === 'ref' ? e.contents : undefined
+  function binary(e) {
+    if (e?.kind !== 'apply' || e.contents[0].kind !== 'apply') return []
+    const [[f,x],y] = [e.contents[0].contents,e.contents[1]]
+    return [head(f),x,y]
+  }
+  function nested(e,r) {
+    return e?.kind === 'lambda' ? nested(e.contents[1],r) : binary(e)[0] === r
+  }
+  function binds(n,p) {
+    return p.kind === 'parameter' ? p.contents === n : p.kind === 'lazy' ? binds(n,p.contents)
+      : p.kind === 'match' && p.contents[1].some(x => binds(n,x))
+  }
+  function uses(n,{kind,contents:c}) {
+    return kind === 'variable' ? c === n : kind === 'apply' ? c.some(x => uses(n,x))
+      : kind === 'lambda' && !c[0].some(p => binds(n,p)) && uses(n,c[1])
+  }
+  function binder({kind,contents:c}) {
+    if (kind === 'parameter') return c
+    if (kind === 'wildcard') return '_'
+    if (kind === 'lazy') return ['~',binder(c)]
+    const [r,args] = c
+    if (r === env.pair) return parens([binder(args[0]),comma,' ',binder(args[1])])
+    const name = render({kind:'ref',contents:r})
+    return args.length ? parens([name,' ',join(args.map(binder),' ')]) : name
+  }
+  function render(e,outer,side,peers=[]) {
+    const {kind,contents:c} = e
+    const wrap = ([p,a],doc) => !outer || p > outer[0] ||
+      (p === outer[0] && a === side && outer[1] === side) ? doc : parens(doc)
+    if (kind === 'natural' || kind === 'variable') return String(c)
+    if (kind === 'ref') return op(c) ? parens(token(c)) : token(c)
+    const [f,arg] = c
+    if (kind === 'lambda') {
+      const [r,x,y] = binary(arg)
+      if (f.length === 1 && f[0].kind === 'parameter' && x?.kind === 'variable' &&
+          x.contents === f[0].contents && op(r) && r !== env.minus && !uses(x.contents,y))
+        return parens([token(r),' ',render(y,op(r),right)])
+      return wrap([-1,'NonAssociative'],['\\',f[0].kind === 'lazy' ? ' ' : '',join(f.map(binder),' '),' -> ',render(arg)])
+    }
+    const [r,x,y] = binary(e)
+    if (r && r === env.pair) return parens([render(x),comma,' ',render(y)])
+    if (op(r)) {
+      function child(t,s) {
+        const opposite = peers.some(other => {
+          const [h,a,b] = binary(other)
+          return h === r && nested(s === left ? b : a,r)
+        })
+        return opposite && nested(t,r) ? parens(render(t)) : render(t,op(r),s)
+      }
+      return wrap(op(r),[child(x,left),' ',token(r),' ',child(y,right)])
+    }
+    if (op(head(f))) return parens([render(arg,op(head(f)),left),' ',token(head(f))])
+    return wrap(app,[render(f,app,left),' ',render(arg,app,right)])
+  }
+  for (const {kind,contents:c} of premises) {
+    if (kind === 'define') write(['let ',c[0],' = ',render(c[1]),' in\n'])
+    if (kind === 'assuming') write([render(c[0]),' = ',render(c[1]),'  ⇒  '])
+    if (kind === 'strict') write(['strict ',render(c),'  ⇒  '])
+    if (kind === 'transformation') write([render(c[1]),' is an ',c[0],'  ⇒  '])
+  }
+  write(join(expressions.map((e,i) => render(e,null,null,expressions.filter((_,j) => i !== j))),' = '))
+  const equation = spans.map(s => typeof s === 'string' ? s : s[1]).join('')
+  const [dot,f,g] = binary(expressions[0])
+  const inverse = !premises.length && expressions.length === 2 && dot && dot === env.dot &&
+    head(f) && head(g) && head(expressions[1]) === env.identity
+  return {name:tree.name,premises,expressions,identifiers,spans,equation,...(inverse ? {kind:'leftInverse'} : {})}
+}

@@ -85,7 +85,8 @@ resolveUses cls presented statement = do
     reference (Method n) = scoped n
     reference (Qualified c n) = resolveIdentifier c [] n
     reference (At (Fixed t) c n)
-      | n `elem` [label | Method label <- toList statement] = do
+      | any (`elem` (cls : ancestors cls)) (Map.findWithDefault [] n methodNames) ||
+        n `elem` [label | Method label <- toList statement] = do
           r <- resolveIdentifier c [] n
           pure $ if t == ''[] then C.Specialised c n C.ListMethod
                  else if t == ''NonEmpty then C.Specialised c n C.NonEmptyMethod else r

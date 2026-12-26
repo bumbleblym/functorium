@@ -535,7 +535,11 @@ checkCatalogue = do
           Error _ -> True
           Success _ -> False
         _ -> False
-      rejects src = invalid "lawSources" (toJSON src)
+      broken other = case fromJSON (toJSON other) :: Result Catalogue of
+        Error _ -> True
+        Success _ -> False
+      rejects src = broken catalogue { lawSources = src }
+      rejectReading record = broken catalogue { lawRecord = record }
       classRefs c = concatMap identifiers (laws (documentation (concepts catalogue Map.! Class c)))
       erase (MethodRef Category "id") = builtin QId
       erase ref = ref
@@ -554,9 +558,10 @@ checkCatalogue = do
       mapClasses f p = p { pkgModules =
         [m { modClasses = map f (modClasses m) } | m <- pkgModules p] }
       clear c = c { clsDoc = [], clsMethods = [(n,[]) | (n,_) <- clsMethods c] }
+      clearModule m = m { modHeader = [], modSections = [], modFunctions = [], modAdditional = [] }
       empty = LawRecord
-        [mapClasses clear p { pkgModules = [m { modHeader = [], modSections = [] } | m <- pkgModules p] }
-        | p <- recordPackages audit] []
+        [mapClasses clear p { pkgModules = map clearModule (pkgModules p) }
+        | p <- recordPackages audit] [] []
       edit f tree = tree { recordPackages = map f (recordPackages tree) }
       functorDocs f = edit (mapClasses (\c -> if clsName c == Functor then f c else c))
       wrongVersion p = p { pkgVersion = "0" }
@@ -567,11 +572,11 @@ checkCatalogue = do
         _ -> p
       withoutMethod c = c { clsMethods = filter ((/= "fmap") . fst) (clsMethods c) }
       withoutSections p = p { pkgModules = [m { modSections = [] } | m <- pkgModules p] }
-      ref = LawRef Functor (ClassLaw "Identity")
-      claim q = Claim { docPassage = q, docEquation = Just q, docCorrection = Nothing, docDisposition = Written ref }
+      ref = LawRef (ClassOwner Functor) "Identity"
+      claim q = Claim { docPassage = q, docEquation = Just q, docCorrection = Nothing, docDisposition = Written ref Required }
       sample es = functorDocs (\c -> c { clsDoc = passagesOf es }) empty
-      one credit = [(ref,credit,"fmap id = id")]
-      readOne es = validateReadings (sample es) (one Stated)
+      one = [(ref,"fmap id = id")]
+      readOne es = validateReadings (sample es) one
       rejectsTree tree = isLeft (validateReadings tree [])
   check "empty readings are mandatory, unique, versioned and attached to declarations" $
     validateReadings empty [] == Right () &&
@@ -580,23 +585,23 @@ checkCatalogue = do
       [edit wrongVersion empty, edit wrongModule empty, functorDocs withoutMethod empty,
        functorDocs (\c -> c { clsMethods = clsMethods c ++ clsMethods c }) empty,
        edit (\p -> p { pkgModules = [] }) empty, empty { recordPackages = recordPackages empty ++ recordPackages empty }] &&
-    invalid "lawRecord" (toJSON (functorDocs withoutMethod audit)) &&
-    invalid "lawRecord" (toJSON (edit withoutSections audit)) &&
-    invalid "lawRecord" (toJSON (audit { documents = [] }))
+    rejectReading (functorDocs withoutMethod audit) &&
+    rejectReading (edit withoutSections audit) &&
+    rejectReading (audit { documents = [] })
   check "references address entire classes, modules and documents across locations" $
     let link l = (claim "see") { docEquation = Nothing, docDisposition = Refers l "also required" }
         target = ClassTarget Functor
         cited = Citation "Title" ["Author"] (Just 2025) "https://example.org/"
-        via = sample [link (DocumentTarget cited)]
+        via = sample [link (DocumentTarget "report")]
         terminal = (link target) { docDisposition = Outside Leastness "Order required" }
         at l e = (l,NE.fromList (passagesOf [e]))
-        doc = Document cited Report [at (Page 2) terminal,at (Section "Proof") (link (ClassTarget Applicative))]
+        doc = Document "report" cited (Doi "10.1234/article") Report [at (Page 2) terminal,at (Section "Proof") (link (ClassTarget Applicative))]
         tree = via { documents = [doc] }
         revisit = doc { entries = at (Equation "2a") (link target) : entries doc }
         referFromMethod c = c { clsMethods = [(n,passagesOf [link target | n == "fmap"]) | (n,_) <- clsMethods c] }
         aModule = "Data.Traversable"
         seeAlso p = p { pkgModules =
-          [if modName m == aModule then m { modSections = [("also",passagesOf [link (DocumentTarget cited)])] }
+          [if modName m == aModule then m { modSections = [("also",passagesOf [link (DocumentTarget "report")])] }
            else m | m <- pkgModules p] }
         viaModule = edit seeAlso empty
         back = doc { entries = [at (Page 2) (link (ModuleTarget aModule))] }
@@ -608,16 +613,22 @@ checkCatalogue = do
          sample [link target], sample [link (ModuleTarget "missing")], via,
          functorDocs referFromMethod empty, tree { documents = [revisit] },
          tree { documents = [doc,doc] }, tree { documents = [doc { entries = [at (Page 0) terminal] }] },
-         tree { documents = [doc { citation = cited { year = Nothing } }] }]
+         tree { documents = [doc { documentId = "different" }] },
+         tree { documents = [doc { pin = ArXiv "1202.2919" }] },
+         tree { documents = [doc { pin = GitRevision "https://example.org/repo" "main" "README.md" }] },
+         tree { documents = [doc { pin = Archived "2025-01-01" "" }] },
+         tree { documents = [doc { pin = Release "pkg" "" }] }]
   check "the presentation cites the reviewed work and the exact location" $
     case concepts catalogue Map.! Form Monoidal of
       Presentation (PaperSource c (Section "7")) body ->
-        let reject src = invalid "concepts" (toJSON (Map.insert (Form Monoidal)
-                           (Presentation src body) (concepts catalogue)))
+        let changeCitation d = if citation d == c then d { citation = c { authors = reverse (authors c) } } else d
+            changeSection d = if citation d == c then d { entries = [(Page 7,ps) | (_,ps) <- entries d] } else d
+            changed f = audit { documents = map f (documents audit) }
         in url c == "https://www.staff.city.ac.uk/~ross/papers/Applicative.pdf" &&
-           reject (PaperSource c (Page 7)) &&
-           reject (PaperSource (c { authors = reverse (authors c) }) (Section "7")) &&
-           reject (BasedOn Applicative)
+           publication audit Monoidal == PaperSource c (Section "7") &&
+           publication (changed changeCitation) Monoidal /= PaperSource c (Section "7") &&
+           publication (changed changeSection) Monoidal /= PaperSource c (Section "7") &&
+           not (null (laws body))
       _ -> False
   check "restatements scope the actual quote and must predict the entire rendering" $
     let scoped how q = (claim q) { docCorrection = Just (Restated "Context" how) }
@@ -626,7 +637,7 @@ checkCatalogue = do
         locally = WithDefinitions (("p","id") :| [("q","p")])
         hypothesis = "p x = x ⇒ fmap id = id"
         scopedText = "let p = id in\nlet q = p in fmap id = id"
-        verify e t = validateReadings (sample [e]) [(ref,Stated,t)]
+        verify e t = validateReadings (sample [e]) [(ref,t)]
     in verify (subject under) hypothesis == Right () &&
        verify (subject locally) scopedText == Right () &&
        verify (scoped (DefaultOf "fmap id") "id") "fmap id = id" == Right () &&
@@ -643,21 +654,21 @@ checkCatalogue = do
        all (isLeft . readOne . pure)
          [notation "(fmap id) = fmap id", notation "(fmap x) = id",
           verbal { docPassage = "Other text" }, verbal { docEquation = Just "identity law" },
-          (claim "fmap id = id") { docDisposition = Written (ref { lawClass = Applicative }) }]
+          (claim "fmap id = id") { docDisposition = Written (ref { lawOwner = ClassOwner Applicative }) Required }]
   check "a list identity must name the concrete fold on the right" $
     let circular = "foldr f z = foldr f z . toList"
         qualifiedFold = "foldr f z = List.foldr f z . toList"
-        folding = LawRef Foldable (ClassLaw "Right fold via list")
-        reading = Claim circular (Just circular) (Just (Notation "Concrete list fold" QualifyList)) (Written folding)
+        folding = LawRef (ClassOwner Foldable) "Right fold via list"
+        reading = Claim circular (Just circular) (Just (Notation "Concrete list fold" (QualifyFold "List." "toList"))) (Written folding Required)
         record = edit (mapClasses (\c -> if clsName c == Foldable then c { clsDoc = passagesOf [reading] } else c)) empty
-        verify t = validateReadings record [(folding,Stated,t)]
+        verify t = validateReadings record [(folding,t)]
     in verify qualifiedFold == Right () && isLeft (verify circular)
   check "a formalised claim must match its reviewed equation, even when the replacement typechecks" $
-    let plus = LawRef Plus (ClassLaw "Agreement with Alternative")
+    let plus = LawRef (ClassOwner Plus) "Agreement with Alternative"
         reading = Claim "If extended to an Alternative then zero should equal empty." Nothing
-          (Just (Formalised "Agreement" "zero should equal empty" "zero = empty")) (Written plus)
+          (Just (Formalised "Agreement" "zero should equal empty" "zero = empty")) (Written plus Required)
         record = edit (mapClasses (\c -> if clsName c == Plus then c { clsDoc = passagesOf [reading] } else c)) empty
-        verify t = validateReadings record [(plus,Stated,t)]
+        verify t = validateReadings record [(plus,t)]
     in verify "zero ≡ empty" == Right () && isLeft (verify "zero = zero")
   check "the quoted equation itself must match, or have an explicit checked correction" $
     let good = claim "fmap id == id"
@@ -672,21 +683,69 @@ checkCatalogue = do
          [[],[wrong],[spoof],[claim "fmap id ≣ id"],[claim "fmap id ≡ fmap id"],[claim "(fmap id) = id"],[good { docPassage = "Unrelated" }],
           [good { docEquation = Nothing }],[repair "" "fmap id = id"],[repair "Wrong" "id = id"],
           [good,gap],[good,good]] &&
-       all (\s -> isLeft (validateReadings (sample [good]) (one s)))
-         [Own Derived Structural,Refuted] &&
+       isLeft (validateReadings ((sample [good]) { ourStatements = [OurStatement ref Derived Structural] }) one) &&
+       isLeft (readOne [good { docDisposition = Written ref Denial }]) &&
        lawLocations (sample [good]) == Map.singleton ref (Set.singleton (ClassDoc Functor)) &&
        lawLocations (sample [good]) /= Map.singleton ref (Set.singleton (ClassDoc Monad)) &&
-       invalid "lawCases" (toJSON (drop 1 (lawCases catalogue))) &&
-       invalid "lawCredits" (toJSON (Map.delete "Monoidal" (lawCredits catalogue)))
+       broken catalogue { lawCases = drop 1 (lawCases catalogue) } &&
+       rejectReading audit { ourStatements = drop 1 (ourStatements audit) }
+  check "incompatible schema on an otherwise valid catalogue" (invalid "schemaVersion" (toJSON (99 :: Int)))
   check "reject revision drift in either direction" $
-    invalid "lawRecord" (toJSON (edit wrongVersion audit)) &&
+    rejectsTree (edit wrongVersion empty) &&
     invalid "packages" (toJSON (Map.insert Base "0" (packages catalogue)))
-  check "each class has a reviewed passage and matching law statuses" $
+  check "every class has an article and a valid selection" $
     Map.keys sources == map Class [minBound .. maxBound] &&
     rejects (Map.delete (Class Functor) sources) &&
-    rejects (Map.adjust (\s -> s { status = Map.empty }) (Class Category) sources) &&
-    rejects (Map.adjust (\s -> s { passage = " " }) (Class Monad) sources) &&
+    rejects (Map.adjust (\s -> s { selection = ForLaw "unknown" }) (Class Category) sources) &&
+    rejects (Map.adjust (\s -> s { selection = Excerpt " " }) (Class Monad) sources) &&
     rejects (Map.adjust (\s -> s { notes = [] }) (Class KeyZip) sources)
+  check "every law needs a statement, including a law of our own" $
+    let own = OurStatement ref Derived Structural
+        ours = empty { ourStatements = [own] }
+    in validateReadings ours one == Right () &&
+       isLeft (validateReadings empty one) && isLeft (validateReadings ours []) &&
+       isLeft (validateReadings (ours { ourStatements = [own,own] }) one)
+  check "the module universe is independent of the readings" $
+    let missing p = p { pkgModules = drop 1 (pkgModules p) }
+        missingOne = case recordPackages empty of
+          p:ps -> empty { recordPackages = missing p:ps }
+          [] -> empty
+    in validateReadings empty [] == Right () && rejectsTree missingOne
+  check "a required failure must be backed by an actual statement" $
+    let reading = sample [claim "fmap id = id"]
+        -- Deliberately synthetic. The evidence checker should need no
+        -- knowledge of the choice operator or any particular instance.
+        observation = LawCase ref "Example" "x = 0" (ByReason "The right side throws.") "0" "error"
+        verify t = validateEvidence (\r h -> r == ref && h == "Example") reading [t]
+    in verify observation == Right () &&
+       all (isLeft . verify) [observation { caseSupport = ByReason " " },
+         observation { caseSupport = ByQuotation }, observation { caseInstance = "Other" }]
+  check "removing the backing of any actual observation is rejected" $
+    let results = lawCases catalogue
+        verify = validateEvidence (\_ _ -> True) audit
+    in not (null results) && verify results == Right () &&
+       all (\t -> isLeft (verify (t { caseSupport = ByReason "" } : filter (/=t) results))) results
+  check "a documented counterexample needs this input, both outputs, and a mismatch" $
+    let results = lawCases catalogue
+        verify = validateEvidence (\_ _ -> True) audit
+        witnesses = [t | t <- results, caseSupport t == ByQuotation]
+        rejectsChange t changed = isLeft (verify (changed : filter (/=t) results))
+        guarded t = isLeft (verify (filter (/=t) results)) && all (rejectsChange t)
+          [t { caseInput = "wrong witness" }, t { caseLeft = "other result" },
+           t { caseRight = caseLeft t }, t { caseRight = "wrong right side" },
+           t { caseSupport = ByReason "Only an explanation" }]
+    in verify results == Right () && not (null witnesses) && all guarded witnesses
+  check "a builtin cannot silently stand for a method in the owner's scope" $
+    let render = equationIn M.Arrow
+        builtinIdentity = Law "Identity" []
+          (Conclusion (Ref (MethodRef M.Arrow "arr") :@ Ref (builtin QId)) (Ref (MethodRef Category "id")) [])
+        amb = equation builtinIdentity
+        safe = render builtinIdentity
+        arrowRef = LawRef (ClassOwner M.Arrow) "Identity"
+        statement = (claim amb) { docDisposition = Written arrowRef Required, docCorrection = Just
+          (Notation "Qualify the builtin" (QualifyFunction (("arr id","arr Function.id") :| []))) }
+        verify rendered = validateReadings (sample [statement]) [(arrowRef,rendered)]
+    in safe == "arr Function.id = id" && verify safe == Right () && isLeft (verify amb)
   let docs = documentation (concepts catalogue Map.! Class Representable)
       inverses = [l | l <- laws docs, Just _ <- [inversePair l]]
   check "both Representable inverses declared" (length inverses == 2)
@@ -710,7 +769,8 @@ checkCatalogue = do
           _ -> False
     check "contradictory inverse metadata cannot be decoded" $
       and [corrupt "spans" (toJSON ([] :: [Int])), corrupt "kind" JSON.Null, corrupt "equation" "id", corrupt "identifiers" (toJSON ([] :: [LawIdentifier])),
-           corrupt "premises" (toJSON (premises conditional)), corrupt "expressions" (toJSON (foldr (:) [] (expressions sameText))),
+           broken catalogue { concepts = replace conditional }, broken catalogue { concepts = replace sameText },
+           corrupt "expressions" (toJSON (foldr (:) [] (expressions sameText))),
            corrupt "expressions" (toJSON [Variable "x" :: Expr LawIdentifier]),
            corrupt "expressions" (toJSON ([] :: [Expr LawIdentifier]))]
   check "even a consistent singleton conclusion cannot be decoded" $
@@ -747,7 +807,7 @@ checkCatalogue = do
   check "a form cannot be a superclass" $
     isLeft (eitherDecode "{\"kind\":\"superclass\",\"superclass\":\"Monoidal\",\"subclass\":\"Monad\",\"constraint\":\"Monoidal m\"}" :: Either String Relationship)
   check "incompatible schema" $
-    isLeft (eitherDecode "{\"schemaVersion\":2,\"packages\":{},\"concepts\":{},\"relationships\":[],\"comparisons\":[]}" :: Either String Catalogue)
+    isLeft (eitherDecode "{\"schemaVersion\":99,\"packages\":{},\"concepts\":{},\"relationships\":[],\"comparisons\":[]}" :: Either String Catalogue)
 
 checkOperations :: IO ()
 checkOperations = do

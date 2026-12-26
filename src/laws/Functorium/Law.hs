@@ -1,11 +1,11 @@
 {-# OPTIONS_GHC -O0 #-}
-{-# LANGUAGE DeriveGeneric, FlexibleInstances, OverloadedStrings #-}
+{-# LANGUAGE DeriveGeneric, FlexibleContexts, FlexibleInstances, OverloadedStrings, GeneralizedNewtypeDeriving #-}
 
 -- | Catalogue specialisation and JSON bridge for the dependency-free syntax.
 module Functorium.Law
-  ( module Functorium.Law.Syntax, Law, LawIdentifier, Global (..)
-  , Quotation (..), equation, identifiers, validateLaw, uniqueLaws, builtin, operator
-  , LawSource (..), Coverage (..), module Functorium.Law.Reading, methodCoverage, renderExpr, inversePair, LawSet (..), validateLawSets
+  ( module Functorium.Law.Syntax, Law, LawIdentifier, Symbol (..), Global (..)
+  , Quotation (..), equation, equationIn, identifiers, validateLaw, uniqueLaws, builtin, operator
+  , validateArticles, Excerpt (..), LawSource (..), Coverage (..), module Functorium.Law.Reading, methodCoverage, renderExpr, inversePair, LawSet (..), validateLawSets
   ) where
 
 import Control.Monad (unless)
@@ -13,15 +13,14 @@ import Data.Aeson
 import Data.Aeson.Types (Parser)
 import Data.Char (toLower)
 import Data.Foldable (toList)
-import Data.List (elemIndex)
 import qualified Data.Set as Set
 import Data.List.NonEmpty (NonEmpty)
-import Data.Maybe (isJust)
 import qualified Data.Map.Strict as Map
 import Data.Text (Text)
+import Data.String (IsString (..))
 import GHC.Generics (Generic)
 import qualified Data.Text as Text
-import Functorium.Declarations (classLabel, declaration, methods, methodLabel)
+import Functorium.Declarations (ancestors, classLabel, declaration, methods, methodLabel)
 import Functorium.Identifiers (ClassId)
 import Functorium.Law.Reading
 import Functorium.Law.Syntax hiding (inversePair, renderExpr, renderLaw)
@@ -29,7 +28,7 @@ import qualified Functorium.Law.Syntax as Syntax
 import Functorium.LawNames (Quotation (..), quotation, methodOperator, globalInfo, uniqueNames)
 
 data Global = Global { definingModule :: Text, constructorArity :: Maybe Int }
-  deriving (Eq, Show)
+  deriving (Eq, Ord, Show)
 
 type LawIdentifier = ReferenceTo ClassId Global
 type Law = LawF LawIdentifier
@@ -39,6 +38,15 @@ identifiers = toList
 
 equation :: Law -> Text
 equation = Syntax.renderLaw (builtin QPair) (builtin QMinus) operator
+
+-- A builtin must remain distinguishable from every method in the
+-- owner's scope, even when that method does not occur in the equation.
+equationIn :: ClassId -> Law -> Text
+equationIn cls = foldMap token . Syntax.lawParts (builtin QPair) (builtin QMinus) operator
+  where
+    scope = Set.fromList [methodLabel m | c <- cls : ancestors cls, m <- methods (declaration c)]
+    token (t,Just (Builtin n _)) | Set.member n scope = "Function." <> t
+    token (t,_) = t
 
 renderExpr :: (LawIdentifier -> Maybe Operator) -> Expr LawIdentifier -> Text
 renderExpr = Syntax.renderExpr (builtin QPair) (builtin QMinus)
@@ -107,7 +115,7 @@ instance ToJSON LawIdentifier where
   toJSON (PresentationRef cls n) = object ["kind" .= String "presentation","class" .= cls,"name" .= n]
   toJSON (Local n) = object ["kind" .= String "local","name" .= n]
   toJSON (Builtin n g) = object ["kind" .= String "builtin","name" .= n,
-                               "module" .= definingModule g, "constructor" .= isJust (constructorArity g),
+                               "module" .= definingModule g,
                                "arity" .= constructorArity g]
 
 instance FromJSON LawIdentifier where
@@ -127,8 +135,7 @@ instance FromJSON LawIdentifier where
       "local" -> pure (Local n)
       "builtin" -> do
         g <- Global <$> o .: "module" <*> o .: "arity"
-        con <- o .: "constructor"
-        unless (con == isJust (constructorArity g) && known n g) (fail "Invalid quoted name")
+        unless (known n g) (fail "Invalid quoted name")
         pure (Builtin n g)
       _ -> fail "Unknown law identifier kind"
 
@@ -139,13 +146,25 @@ options = defaultOptions { constructorTagModifier = tag, sumEncoding = TaggedObj
     tag (h:t) = toLower h : t
     tag [] = []
 
+-- Compact references are local to one exchange dictionary.
+newtype Symbol = Symbol Int deriving (Eq, Ord, ToJSON, FromJSON)
+
 instance ToJSON (Pattern LawIdentifier) where toJSON = genericToJSON options
 instance FromJSON (Pattern LawIdentifier) where parseJSON = genericParseJSON options
+instance ToJSON (Pattern Symbol) where toJSON = genericToJSON options
+instance FromJSON (Pattern Symbol) where parseJSON = genericParseJSON options
 instance ToJSON (Expr LawIdentifier) where toJSON = genericToJSON options
 instance FromJSON (Expr LawIdentifier) where parseJSON = genericParseJSON options
+instance ToJSON (Expr Symbol) where toJSON = genericToJSON options
+instance FromJSON (Expr Symbol) where parseJSON = genericParseJSON options
 
-instance ToJSON (Premise LawIdentifier) where
-  toJSON p = object ["kind" .= String k,"contents" .= v]
+instance ToJSON (Premise LawIdentifier) where toJSON = encodePremise
+instance ToJSON (Premise Symbol) where toJSON = encodePremise
+instance FromJSON (Premise LawIdentifier) where parseJSON = parsePremise
+instance FromJSON (Premise Symbol) where parseJSON = parsePremise
+
+encodePremise :: ToJSON (Expr ref) => Premise ref -> Value
+encodePremise p = object ["kind" .= String k,"contents" .= v]
     where (k,v) = case p of
             ForAll ns -> ("forAll",toJSON ns)
             Define n x -> ("define",toJSON (n,x))
@@ -153,8 +172,8 @@ instance ToJSON (Premise LawIdentifier) where
             Strict x -> ("strict",toJSON x)
             Transformation key x -> ("transformation",toJSON (show key,x))
 
-instance FromJSON (Premise LawIdentifier) where
-  parseJSON = withObject "premise" $ \o -> do
+parsePremise :: FromJSON (Expr ref) => Value -> Parser (Premise ref)
+parsePremise = withObject "premise" $ \o -> do
     k <- o .: "kind" :: Parser Text
     case k of
       "forAll" -> ForAll <$> o .: "contents"
@@ -172,59 +191,72 @@ instance FromJSON LawSet where
   parseJSON = withObject "law set" $ \o ->
     LawSet <$> (o .: "id" >>= parseSetId) <*> o .: "conditions"
 
--- Text runs alternate with [identifier index, printed token]. Use the
--- actual reference even when an operator moves between its operands or a
--- tuple constructor prints as a comma.
-projection :: Law -> (Text,[Value])
-projection law = (foldMap fst runs,spans runs)
-  where
-    runs = Syntax.lawParts (builtin QPair) (builtin QMinus) operator law
-    refs = identifiers law
-    spans [] = []
-    spans ((t,Just r):xs) = case elemIndex r refs of
-      Just i -> toJSON (i,t) : spans xs
-      Nothing -> error "Printed reference absent from law"
-    spans xs = let (prefix,rest) = span ((== Nothing) . snd) xs
-               in String (foldMap fst prefix) : spans rest
+-- The exchange transports syntax only. Renderings and inverse pairs
+-- are consumers of this syntax. Reject attempts to inject either.
+instance ToJSON Law where toJSON = encodeFormula
+instance ToJSON (LawF Symbol) where toJSON = encodeFormula
+encodeFormula :: (ToJSON (Expr r), ToJSON (Premise r)) => LawF r -> Value
+encodeFormula law = object
+    ["name" .= name law, "premises" .= premises law, "expressions" .= toList (expressions law)]
 
-instance ToJSON Law where
-  toJSON law = object $
-    ["name" .= name law, "premises" .= premises law, "expressions" .= toList (expressions law),
-     "equation" .= body, "spans" .= spans, "identifiers" .= identifiers law] ++
-    ["kind" .= String "leftInverse" | Just _ <- [inversePair law]]
-    where (body,spans) = projection law
-
-instance FromJSON Law where
-  parseJSON = withObject "law" $ \o -> do
+parseFormula :: (FromJSON (Expr ref), FromJSON (Premise ref)) => Value -> Parser (LawF ref)
+parseFormula = withObject "law" $ \o -> do
+    unless (length o == 3) (fail "Unexpected derived law metadata")
     conclusion <- o .: "expressions" >>= \xs -> case xs of
       x:y:rest -> pure (Conclusion x y rest)
       _ -> fail "A law needs at least two expressions"
-    declared <- Law <$> o .: "name" <*> o .: "premises" <*> pure conclusion
-    law <- either (fail . Text.unpack) pure (validateLaw declared)
-    body <- o .: "equation"
-    spans <- o .: "spans"
-    refs <- o .: "identifiers"
-    tagName <- o .:? "kind" :: Parser (Maybe Text)
-    unless (projection law == (body,spans) && identifiers law == refs &&
-            tagName == ("leftInverse" <$ inversePair law)) (fail "Inconsistent law projections")
-    pure law
+    Law <$> o .: "name" <*> o .: "premises" <*> pure conclusion
+
+instance FromJSON (LawF Symbol) where parseJSON = parseFormula
+instance FromJSON Law where
+  parseJSON v = parseFormula v >>= either (fail . Text.unpack) pure . validateLaw
 
 -- | What the cited Haddock supplies and where each equation comes from.
 data Coverage = Documented | Descriptive | Unspecified deriving (Eq, Show, Generic)
 instance ToJSON Coverage
 instance FromJSON Coverage
 
--- | Editorial summary. Status keys are scoped by class.
+-- | A selection is a reference when it quotes a recorded assertion.
+data Excerpt = FullPassage | ForLaw Text | Excerpt Text deriving (Eq, Show, Generic)
+instance IsString Excerpt where fromString = Excerpt . fromString
+instance ToJSON Excerpt where toJSON = genericToJSON options
+instance FromJSON Excerpt where parseJSON = genericParseJSON options
+
+-- | Editorial metadata. No source text, obligation or owner is copied from the book.
 data LawSource = LawSource
   { coverage :: Coverage
-  , passage :: Text
+  , selection :: Excerpt
   , notes :: [Text]
   , lawless :: Map.Map Text Text
-  , status :: Map.Map Text Status
   } deriving (Eq, Show, Generic)
 
 instance ToJSON LawSource
 instance FromJSON LawSource
+
+-- Select recorded sentences by identity. Reprints at different locations
+-- must agree, or the reader would see an order-dependent excerpt.
+validateArticles :: LawRecord -> [(ClassId,LawSource)] -> Either Text ()
+validateArticles record = mapM_ check
+  where
+    haddocks = [(l,e) | LawReading (Haddock _ _ l) es <- lawReadings record, e <- es]
+    quotes = Map.fromListWith Set.union
+      [(r,Set.singleton (docPassage e)) | (_,e) <- haddocks, Written r _ <- [docDisposition e]]
+    repaired = Set.fromList $
+      [c | OurStatement (LawRef (ClassOwner c) _) Corrected _ <- ourStatements record] ++
+      [c | (_,e) <- haddocks, Just Erratum{} <- [docCorrection e],
+           Written (LawRef (ClassOwner c) _) _ <- [docDisposition e]]
+    here c (ClassDoc k) = c == k
+    here c (MethodDoc k _) = c == k
+    here _ _ = False
+    present = not . Text.null . Text.strip
+    check (c,s) = do
+      let requiresNote = coverage s == Unspecified || Set.member c repaired
+          valid = case selection s of
+            Excerpt t -> present t
+            FullPassage -> any (here c . fst) haddocks
+            ForLaw n -> maybe False ((==1) . Set.size) (Map.lookup (LawRef (ClassOwner c) n) quotes)
+      unless (valid && all present (notes s) && (not requiresNote || not (null (notes s))))
+        (Left ("Missing or ambiguous article material for " <> classLabel c))
 
 -- Each declaration needs a law of its own class or an explicit reason.
 -- A matching spelling in another class or the builtin namespace cannot count.

@@ -10,8 +10,7 @@ import './test/model.mjs'
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
-import data from './dist/catalogue.json' with { type: 'json' }
-import { entries, pairings, structuralLinks } from './dist/data.js'
+import { catalogue as data, entries, pairings, structuralLinks } from './dist/data.js'
 import { layoutFor, route, nodeW, nodeH } from './dist/graph.js'
 import { pages, project, libraries } from './dist/model.js'
 

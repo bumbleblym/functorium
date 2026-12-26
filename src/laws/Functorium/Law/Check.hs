@@ -1,13 +1,14 @@
 {-# OPTIONS_GHC -O0 #-}
-{-# LANGUAGE OverloadedStrings, TemplateHaskell, RankNTypes #-}
+{-# LANGUAGE OverloadedStrings, TemplateHaskell, RankNTypes, KindSignatures, DeriveFunctor, DeriveFoldable, DeriveTraversable #-}
 
 -- | Elaborate the resolved syntax as Haskell. Each private binding must
 -- type-check at its declared generality. Equality is a claim, not an Eq
 -- constraint (the sides are often functions).
-module Functorium.Law.Check (checkBook, resolved, formVocabulary) where
+module Functorium.Law.Check (checkBook, experiments, Sides (..), resolved, formVocabulary) where
 
 import Control.Monad (join,unless)
 import Data.List (nub)
+import Data.Kind (Type)
 import qualified Data.Map.Strict as Map
 import Data.Foldable (toList)
 import qualified Data.List.NonEmpty as NE
@@ -38,7 +39,7 @@ formVocabulary Join = ["join"]
 formVocabulary UnitAndJoin = ["pure","join"]
 
 resolved :: ClassId -> [Text] -> Spec -> Law
-resolved cls vocab (Spec _ _ statement) =
+resolved cls vocab (Spec _ statement) =
   either (error . Text.unpack) id (resolveLaw cls vocab statement)
 
 checkBook :: TH.Q [TH.Dec]
@@ -49,21 +50,34 @@ checkBook = concat <$> sequence
   where
     checked x = either (fail . Text.unpack) pure x
     check c isSet vocab specs = do
-      uses <- traverse (\(Spec _ _ statement) -> checked (resolveUses c vocab statement)) specs
+      uses <- traverse (\(Spec _ statement) -> checked (resolveUses c vocab statement)) specs
       _ <- checked (uniqueLaws (map (fmap snd) uses))
       -- An explicitly selected second instance (e.g. foldr' on lists)
       -- cannot discharge the obligation for the class under review.
       let primary = [r | law <- uses, (Nothing,r) <- toList law]
       unless (isSet || not (null vocab)) $
         checked (methodCoverage c primary (lawlessMethods c))
-      concat <$> sequence [witness c isSet (statusOfLaw `elem` [Convention,Refuted] || sig == ''Alt_AgreementWithAlternative) sig law | (Spec statusOfLaw sig _,law) <- zip specs uses]
+      concat <$> sequence [witness c isSet False sig law | (Spec sig _,law) <- zip specs uses]
+
+-- No verdict or source participates in elaboration. The experiment author
+-- selects a signature. Its owner, law name and binders come from the book.
+data Sides (f :: Type -> Type) a = Sides LawRef [String] a a
+  deriving (Functor,Foldable,Traversable)
+
+experiments :: [TH.Name] -> TH.Q [TH.Dec]
+experiments signatures = concat <$> traverse generate signatures
+  where
+    generate key = case [(c,l) | c <- [minBound..maxBound], let Article _ _ _ specs = article c,
+                                 Spec sig l <- specs, sig == key] of
+      [(c,l)] -> either (fail . Text.unpack) (witness c False True key) (resolveUses c [] l)
+      _ -> fail ("Expected a unique experiment signature " ++ show key)
 
 type Use = (Maybe Argument,LawIdentifier)
 
 -- The signature supplies parameters in declaration order and any extra
 -- hypotheses. Only the reified declaration supplies the owner constraint.
 witness :: ClassId -> Bool -> Bool -> TH.Name -> LawF Use -> TH.Q [TH.Dec]
-witness cls transformation observe sig (Law _ ps (Conclusion x y rest)) = do
+witness cls transformation observe sig (Law labelName ps (Conclusion x y rest)) = do
   (params,body) <- TH.reify sig >>= \info -> case info of
     TH.TyConI (TH.TySynD _ bs ty) -> pure (map tvName bs,ty)
     _ -> fail ("Expected a law signature, got " ++ TH.pprint info)
@@ -122,14 +136,18 @@ witness cls transformation observe sig (Law _ ps (Conclusion x y rest)) = do
   let define n t rhs = [TH.sigD n (pure t), TH.funD n [TH.clause args (TH.normalB (foldr premise rhs ps)) []]]
       -- Keep the checked tree as the sole implementation of both sides.
       -- The observation function returns them at the same instantiation.
-      pair 0 t = TH.AppT (TH.AppT (TH.TupleT 2) t) t
+      pair 0 t | [f] <- owner = TH.AppT (TH.AppT (TH.ConT ''Sides) f) t
       pair k (TH.AppT (TH.AppT TH.ArrowT a) b) = TH.AppT (TH.AppT TH.ArrowT a) (pair (k-1) b)
       pair _ _ = error "Expected an argument for each law binder"
       resultPair = TH.ForallT binders (contexts ++ extra) (pair (length args) result)
   whenObserve <- if not observe then pure [] else do
     unless (null rest && all unconditional ps) (fail "Use an unconditional binary observation")
-    pure (define (TH.mkName ("observe_" ++ TH.nameBase sig)) resultPair (TH.tupE [expr x,expr y]))
-  sequence (define binding ty sides ++ whenObserve)
+    let names = [Text.unpack v | ForAll vs' <- ps, v <- toList vs']
+        c = fromEnum cls
+        n = Text.unpack labelName
+        rhs = [| Sides (LawRef (ClassOwner (toEnum c)) (Text.pack n)) names $(expr x) $(expr y) |]
+    pure (define (TH.mkName ("observe_" ++ TH.nameBase sig)) resultPair rhs)
+  sequence (if observe then whenObserve else define binding ty sides)
   where
     unconditional ForAll{} = True
     unconditional Define{} = True

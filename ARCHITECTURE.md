@@ -17,7 +17,7 @@ in [References](REFERENCES.md), outside the exported catalogue.
 
 | Document | Source and interpretation |
 | --- | --- |
-| `catalogue.json` | Version 1 class declarations, packages, presentations and the operation atlas. [data.js](web/data.js) indexes the entire catalogue for search and comparison before filtering the graph. |
+| `catalogue.json` | Version 2 class declarations, packages, presentations, law index and operation atlas. [data.js](web/data.js) indexes the entire catalogue for search and comparison before filtering the graph. |
 | `operations.json` | Standalone projection of the cube cells in the atlas. [Operations](src/Functorium/Operations.hs) derives signatures from coordinates. [Term](src/core/Functorium/Term.hs) defines and renders the syntax. A bare operation encodes structural fields. [Model](src/Functorium/Model.hs) selects the first binary provider as the primary graph link. |
 | `guide.json` | [Guide](src/Functorium/Guide.hs) links each operation and unit to all its providers, sources, diagram paths and examples. The build embeds marked definitions from [Constructions](src/Functorium/Constructions.hs) so the displayed code is what Cabal compiles. |
 | `comparisons.json` | Standalone projection of the atlas pairs and interactions. [Edges](src/Functorium/Edges.hs) enumerates differences. [Interactions](src/Functorium/Interactions.hs) attaches evidence to groups of operations independently of adjacency. |
@@ -84,44 +84,43 @@ The atlas defines the evidence statuses. Each interaction records the
 named instance examples and keys both the operation and unit of every
 participating cell.
 
-The [law book](src/laws/Functorium/Law/Book.hs) owns the class,
-presentation and transformation equations. The [record](src/laws/readings.json)
-groups Haddock quotations by package, module header, named section,
-class and method. A passage owns its quotation and assertions. Each
-written assertion relates one passage to one law. Other
-documents group claims by citation and location. Published presentations
-and book credits use the full citation and a separate section, page or
-equation label. See [LAW.md](LAW.md) for the review contract.
-The [typed book](src/laws/Functorium/Law/Typed.hs) compiles the law
-witnesses before the record splice checks the printed equations. A change
-to the JSON alone reruns the audit and embeds the new bytes without
-regenerating the unchanged witnesses. The catalogue
-exports it as `lawRecord`. Both Haskell and the inspector project flat
-readings from it. Check each package version and the complete declaration
-inventory against GHC, including methods with no claims. References must
-resolve to whole classes, modules or documents and form an acyclic graph.
-A law reference belongs to a class, with distinct names for its own laws,
-presentations and transformations. Restatements add context around the
-quoted equation. A formalisation has a quoted phrase or diagram label
-and an independent rendering checked by the splice. Only an erratum
-carries a replacement for a quoted equation.
+The [book](src/laws/Functorium/Law/Book.hs) groups pure statements
+and type signatures by class, presentation or transformation set.
+A name is local to exactly one owner. The
+[record](src/laws/readings.json) groups Haddock readings by package
+release and public module, and other readings by pinned document.
+Passages contain one quotation with its assertions. A written assertion
+identifies the law and records the force of the wording. A reference
+resolves through its target to a specific edition. The graph must be
+acyclic. See [LAW.md](LAW.md) for the review contract.
 
-`lawSources` supplies class summaries, notes and credits. `Documented`
-indicates explicit laws, `Descriptive` an informal account and
-`Unspecified` a declaration without a law set. `lawCredits` supplies
-credits for presentations and transformation sets. Each law name is
-local to its owner. Project each law’s locations from its
-written assertions, including cross-class citations. Only our own laws carry provenance
-(`Derived`, `Proposed` or `Corrected`) and a kind (`Structural` or
-`Coherence`). Record a correction to a quotation on the passage.
-Compilation, catalogue decoding and Node check the two directions and
-the expected text independently of the semantic hash.
+The [GHC projection](src/laws/Functorium/Law/Check.hs) elaborates the
+book before the reading splice checks the equations. Editing the record
+alone reruns the audit without regenerating unchanged type witnesses.
+A restatement adds context to the quoted equation. A formalisation
+has a quoted phrase or diagram label and an independent rendering.
+An erratum carries the original and its repair. Our own claims have
+provenance (`Derived`, `Proposed` or `Corrected`) and a kind
+(`Structural` or `Coherence`). Every law needs at least one assertion.
 
-Each law has a verdict. The `lawCases` relation links a law to a
-declared instance and input. A splice evaluates the generated sides and
-checks the expected outcome with typed equality before rendering the
-two values. A failure of a requirement marks the instance as unlawful
-for that law. A successful sample gives evidence for that input alone.
+[LawExchange](src/Functorium/LawExchange.hs) produces the portable
+`lawBook`. Owner blocks hold expressions indexed into the symbol table.
+A symbol carries its fixity and any special role determined by quoted
+identity. Only law sets need an explicit context mapping. A presentation’s
+class comes from its equivalence. Modules use the catalogue package
+versions. Modules and works address shared quotation and assertion tables.
+The semantic hash pins this index and the release versions.
+
+[Model](src/Functorium/Model.hs) checks canonical decoding and projects
+the book onto the hierarchy. The [browser](web/laws.js) projects the
+same data to excerpts, credits, scopes, equations and display spans.
+Source locations follow from containment. The wording distinguishes
+requirements, ideals and named cases. Evidence is a separate relation
+between a law, an instance head and an input. The splice evaluates
+the generated sides and checks that their displayed values preserve
+typed equality. Every observation needs support. A quoted denial must
+have a matching executable witness. A successful example concerns only
+its own input.
 
 Every method in GHC’s
 declaration must occur at the class parameter in its own article, or
@@ -213,8 +212,9 @@ contains literal strings and `[identifier index, token]` pairs. This
 lets the web view label methods, constructors, functions and local
 definitions by identity even when two printed names coincide. A tuple
 can use a comma for its constructor. The Aeson decoder checks binding,
-references, all three projections and the optional
-`leftInverse` tag. Older downloaded snapshots still work in the frontend.
+references and the dictionary against the typed book. The web projection
+also derives `leftInverse` from the tree. Older schema 1 downloads
+already carry display fields and still work in the frontend.
 
 The atlas recognises a left inverse only in an unconditional equality
 whose left side composes two references with function composition and

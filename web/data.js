@@ -1,7 +1,8 @@
 // Adapt the portable catalogue to the existing graph and inspector.
-import catalogue from './catalogue.json' with { type: 'json' }
+import { projectCatalogue, ownerId } from './laws.js'
+import raw from './catalogue.json' with { type: 'json' }
 
-if (catalogue.schemaVersion !== 1) throw new Error('Unsupported catalogue version')
+export const catalogue = projectCatalogue(raw)
 const { concepts, packages, relationships, comparisons } = catalogue
 export const lawCredits = catalogue.lawCredits
 const lawSets = new Map(catalogue.lawSets?.map(set => [set.id, set.conditions]))
@@ -9,8 +10,21 @@ const lawSets = new Map(catalogue.lawSets?.map(set => [set.id, set.conditions]))
 // from another class. The catalogue stores each passage only at its source.
 export function lawAddress(ref) {
   if (Array.isArray(ref)) return ref // Legacy snapshot
+  if (ref.lawOwner) return [ownerId(ref.lawOwner),ref.lawName]
   const { lawClass, lawName } = ref
   return lawName.kind === 'classLaw' ? [lawClass, lawName.contents] : lawName.contents
+}
+
+const pins = new Map(catalogue.lawRecord?.documents?.map(d => [d.citation,d.pin]))
+export function edition(citation) {
+  const {kind,contents:key} = pins.get(citation) ?? {}
+  switch (kind) {
+    case 'arXiv': return ['arXiv ' + key, 'https://arxiv.org/abs/' + key]
+    case 'doi': return ['DOI ' + key, 'https://doi.org/' + key]
+    case 'archived': return ['Archived ' + key[0], key[1]]
+    case 'gitRevision': return [key.join(' · '), key[0]]
+    case 'release': return [key.join(' '), citation.url]
+  }
 }
 
 export function citationTitle({title,authors,year}, at) {
@@ -37,6 +51,13 @@ function* projectReadings(record) {
           yield row('moduleSection', [module.name,key], claims(entries))
       } else if (module.doc.length) yield row('moduleSection', [module.name, 'laws'], module.doc)
       if (module.seeAlso) yield row('moduleSection', [module.name, 'See also'], module.seeAlso)
+      for (const [cls,doc,methods] of module.additional ?? []) {
+        if (doc) yield row('otherClassDoc',[module.name,cls],claims(doc))
+        for (const [n,ps] of methods)
+          if (ps) yield row('otherMethodDoc',[module.name,cls,n],claims(ps))
+      }
+      for (const [name,ps] of module.functions ?? [])
+        if (ps) yield row('functionDoc',[module.name,name],claims(ps))
       for (const { name, doc, methods } of module.classes) {
         yield row('classDoc', name, claims(doc))
         for (const [method, ps] of methods) yield row('methodDoc', [name, method], claims(ps))
@@ -75,11 +96,11 @@ for (const reading of lawReadings) {
   if (source.kind === 'citation') owners.add(pkg)
   else if (location?.kind === 'methodDoc') owners.add(location.contents[0])
   else if (location?.kind === 'classDoc') owners.add(location.contents)
-  else if (['moduleSection','moduleHeader'].includes(location?.kind)) {
+  else if (['moduleSection','moduleHeader','functionDoc','otherClassDoc','otherMethodDoc'].includes(location?.kind)) {
     const [module,section] = location.kind === 'moduleHeader' ? [location.contents] : location.contents
     for (const [id,c] of Object.entries(concepts)) if (c.package === pkg && c.module === module) {
       owners.add(id)
-      if (section === 'laws') sections.set(id,section)
+      if (location.kind === 'moduleSection' && section === 'laws') sections.set(id,section)
     }
   }
   for (const { disposition } of entries)

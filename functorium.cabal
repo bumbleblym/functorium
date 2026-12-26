@@ -106,6 +106,7 @@ library functorium-laws
     Functorium.Law.Check
     Functorium.Law.Reading
     Functorium.Law.Typed
+    Functorium.Law.Examples
   build-depends: core, functorium-evidence, bytestring >=0.11.2, containers, text, template-haskell
 
 library
@@ -129,7 +130,7 @@ library
     Functorium.Term, Functorium.Normal, Functorium.Law.Syntax,
     Functorium.Constructors, Functorium.Declarations, Functorium.Reification,
     Functorium.Constructions
-  other-modules: Functorium.Functors
+  other-modules: Functorium.Functors, Functorium.LawExchange
   build-depends:
     core, functorium-evidence, functorium-laws,
     containers >=0.6 && <0.9,

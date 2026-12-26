@@ -15,6 +15,7 @@ export function buildFrontend() {
     'graph.js',
     'branches.js',
     'data.js',
+    'laws.js',
     'model.js',
     'space.js',
     'surfaces.js',

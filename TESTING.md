@@ -163,6 +163,14 @@ class’s methods. Keep the URL fixed and change the authors or the
 location of a published presentation. Both changes must fail.
 
 Check the module headers and named blocks, including `$divisible`.
+Delete a whole module derived from the declarations, including one with
+empty readings. The combined shell compares exported names with GHCi
+using [module-inventory.py](test/module-inventory.py). Keep pending
+reviews distinct from reviewed sources with no claims.
+Remove an editorial assertion, blank the support of each observation,
+and independently change a documented input, output or its link to the
+witness. Require each mutation to fail. Check that a builtin printed as
+an in-scope method cannot satisfy the quote.
 Reject a circular Foldable restatement. Require agreements and failures
 for Alt conventions, the IO violation of Alternative agreement and the
 two quoted Zip results. Delete a case and require decoding to fail.
@@ -180,21 +188,22 @@ warm build. Also substitute `method "id"` for `fnId` inside `arr`.
 Expect an error in `_law_Arrow_Identity` because the arrow parameter
 is rigid. A fictitious version on the `base` package in the record must fail the library
 build. Restore the book and run both suites. Compare every
-class with the reviewed Haddock version, check that the status keys
-cover the laws exactly and require notes on corrections. Corrupt each
-of the source map, passage, versions, statuses, spans and correction notes
-independently. Check coverage against GHC declarations and against
+class with its package version, check that the assertion keys
+cover the laws exactly and require notes on corrections. Mutate the
+source links, passages, versions, document pins, observations and
+correction notes independently. Check coverage against GHC declarations and against
 declared provisions in Node. Remove an exception, leave a blank reason,
 add a stale exception and replace Category identity by the builtin.
-Keep citations and statuses in the semantic hash and check that older
+Keep citations and assertion scopes in the semantic hash and check that older
 downloaded exports still render without them.
 
 For each direction of Representable’s inverse laws, substitute a
 variable for the identically spelled identity reference. Separately
 add a condition that leaves the ordered references unchanged. The atlas
 must lose its strong pair in each case. Require both Aeson round trips.
-Change the formula, identifiers, inverse tag and tree independently
-and require each inconsistent record to fail decoding.
+Change symbol references and the tree independently. Decoding must
+reject a changed formula, an unused symbol or an injected display field.
+Check the derived inverse tag, identifiers and spans in Node.
 
 Check disagreement keys in both orders and require an open result on a
 different instance.

@@ -4,7 +4,7 @@ import { bindSheetGestures } from './sheet.js'
 import { setupOperations } from './operations.js'
 import { operationDetails, provisionGraph, tableView } from './atlas.js'
 import { byId, pairFor, vertices } from './space.js'
-import { operations, providersOf, slices, entries, pairings, structuralLinks, contrasts, sourceRoots, papers, lawCredits, lawAddress, citationTitle } from './data.js'
+import { operations, providersOf, slices, entries, pairings, structuralLinks, contrasts, sourceRoots, papers, lawCredits, lawAddress, citationTitle, edition } from './data.js'
 import { branches, branchFrame, nearbyFrame } from './branches.js'
 import { compactLayout, layoutFor, pathFor, nodeW, nodeH } from './graph.js'
 import { pages, pageById, libraries, slotOf, locate, project, readRoute, writeRoute } from './model.js'
@@ -135,6 +135,9 @@ document.addEventListener('toggle', ({ target }) => {
 
 function readingBody(readings) {
   function address({ kind, contents }) {
+    if (kind === 'otherClassDoc') return contents.join('.') + ' · Class'
+    if (kind === 'otherMethodDoc') return contents.join('.') + ' · Method'
+    if (kind === 'functionDoc') return contents.join('.') + ' · Function'
     if (kind === 'moduleHeader') return contents + ' · Module header'
     if (kind === 'moduleSection' && contents[1] === 'also') return contents[0] + ' · See also'
     if (kind === 'documentTarget') return citationTitle(contents)
@@ -167,7 +170,15 @@ function readingBody(readings) {
       : esc(detail(disposition))
     return `<p>${reference}</p>` + note(correction)
   }
+  function locator(source) {
+    const key = source.kind === 'document' && edition(source.contents[0])
+    if (!key) return ''
+    const [name,url] = key
+    return '<p><a href="' + esc(url) + '" target="_blank" rel="noopener noreferrer">' +
+      esc(name) + icon('external') + '</a></p>'
+  }
   return readings.map(({source,entries}) => '<details><summary>' + esc(label(source)) + '</summary>' +
+    locator(source) +
     (entries.length ? entries.map((entry,i) =>
       (entry.passage === entries[i-1]?.passage ? '' : '<blockquote>' + esc(entry.passage) + '</blockquote>') +
       item(entry)).join('') : '<p>No law stated here.</p>') +
@@ -203,15 +214,18 @@ function lawList({ id, laws, cases, lawSource: source, credits, readings, pkg, v
     if (!scope) return ''
     const rows = set ? [] : cases.filter(row => lawAddress(row.law)[1] === name)
     const labels = { Required:'Required under the stated assumptions', Convention:'Instance-dependent convention',
-      Refuted:'Refuted equality', Conjecture:'Proposed law' }
-    const example = ({instance,input,left,right,outcome}) => {
-      const result = outcome === 'Agrees' ? 'Example agrees' : scope === 'Required' ? 'Law violation' : 'Counterexample'
+      Ideal:'Ideal law', Named:'Stated for named instances', Refuted:'Refuted equality', Conjecture:'Proposed law' }
+    const named = (set ? lawCredits[set] : credits)[name].named
+    const example = ({instance,input,left,right,outcome,support,binds}) => {
+      const result = outcome === 'Agrees' ? 'Example agrees' : (binds ?? scope === 'Required') ? 'Law violation' : 'Counterexample'
       return `<li><b>${result}</b> · <code>${esc(instance)}</code><br><code>${esc(input)}</code>` +
-        `<br><code>${esc(left)} ${outcome === 'Agrees' ? '=' : '≠'} ${esc(right)}</code></li>`
+        `<br><code>${esc(left)} ${outcome === 'Agrees' ? '=' : '≠'} ${esc(right)}</code>` +
+        (support ? '<br>' + (support.kind === 'byQuotation' ? 'Witness and results from the source.' : esc(support.contents)) : '') + '</li>'
     }
     const failures = rows.filter(r => r.outcome === 'Differs')
     const matches = rows.filter(r => r.outcome === 'Agrees')
     return `<div class="verdict" data-verdict="${scope}">${labels[scope]}` +
+      (named ? '<p>Documented for ' + named.map(n => '<code>'+esc(n)+'</code>').join(', ') + '.</p>' : '') +
       (failures.length ? '<ul>' + failures.map(example).join('') + '</ul>' : '') +
       (matches.length ? '<details><summary>Matching examples · ' + matches.length +
         '</summary><ul>' + matches.map(example).join('') + '</ul></details>' : '') + '</div>'
@@ -226,7 +240,7 @@ function instanceList({instances,cases,credits}) {
    const broken = cases.filter(row => row.outcome === 'Differs' && row.instance === name.split(' => ').at(-1))
    return [name, [description,...broken.map(row => {
      const law = lawAddress(row.law)[1]
-     return (credits[law].verdict === 'Required' ? 'Law violation · ' : 'Counterexample · ') + law
+     return ((row.binds ?? credits[law].verdict === 'Required') ? 'Law violation · ' : 'Counterexample · ') + law
    })].filter(Boolean).join(' ')]
  })
  const annotated = rows.filter(([, description]) => description)

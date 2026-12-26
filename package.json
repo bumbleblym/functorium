@@ -7,7 +7,7 @@
   "scripts": {
     "dev": "node dev.mjs",
     "build": "node build.mjs",
-    "test": "([ \"$FUNCTORIUM_FRONTEND_ONLY\" = 1 ] || PATH=\"${FUNCTORIUM_CABAL_PATH:-$PATH}\" cabal test --test-show-details=direct) && npm run build && node check.mjs",
+    "test": "([ \"$FUNCTORIUM_FRONTEND_ONLY\" = 1 ] || (python3 -B test/module-inventory.py && PATH=\"${FUNCTORIUM_CABAL_PATH:-$PATH}\" cabal test --test-show-details=direct)) && npm run build && node check.mjs",
     "start": "python3 -m http.server 8000 --bind 127.0.0.1 --directory dist"
   }
 }

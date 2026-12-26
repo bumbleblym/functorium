@@ -32,12 +32,22 @@ def check(root):
     # A drift in either public node field must independently break the pin.
     path = dist / "catalogue.json"
     original = path.read_bytes()
-    for field in ("name", "signature"):
+    def check_pin(field, edit):
         data = json.loads(original)
-        data["atlas"]["operations"][0][field] += " changed"
+        edit(data)
         path.write_text(json.dumps(data))
         changed = run("node", "test/exports.mjs", mode="0")
         assert changed.returncode != 0 and "Catalogue content changed" in changed.stderr, field
+
+    for field in ("name", "signature"):
+        check_pin(field, lambda d: d["atlas"]["operations"][0].update({field: "changed"}))
+    check_pin("version", lambda d: d["packages"].update(base="changed"))
+    check_pin("expression", lambda d: d["lawBook"]["blocks"][0]["definitions"][0].update(expressions=[]))
+    check_pin("quotation", lambda d: d["lawBook"]["quotations"].pop())
+    check_pin("reference", lambda d: d["lawBook"]["works"][0]["pin"].update(contents="changed"))
+    check_pin("authors", lambda d: d["lawBook"]["works"][0]["citation"]["authors"].append("changed"))
+    check_pin("location", lambda d: d["lawBook"]["works"][0]["entries"][0][0].update(contents="changed"))
+    check_pin("observation", lambda d: d["lawBook"]["observations"][0].pop("support"))
     path.write_bytes(original)
     # Model a newer checkout with a different authored-content pin.
     (root / "test/catalogue.sha256").write_text("0" * 64 + "\n")
