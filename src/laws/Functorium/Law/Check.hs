@@ -4,7 +4,7 @@
 -- | Elaborate the resolved syntax as Haskell. Each private binding must
 -- type-check at its declared generality. Equality is a claim, not an Eq
 -- constraint (the sides are often functions).
-module Functorium.Law.Check (checkBook, tvName, experiments, Sides (..), resolved, formVocabulary) where
+module Functorium.Law.Check (checkBook, tvName, experiments, experiment, Sides (..), resolved, formVocabulary) where
 
 import Control.Monad (join,unless)
 import Data.List (nub)
@@ -18,7 +18,7 @@ import Data.Void (Void)
 import Functorium.Declarations (ClassDecl (..), Super (..), MethodDecl (..), declaration, methodLabel, plainParent)
 import Functorium.Identifiers
 import Functorium.Law
-import Functorium.Law.Author (Argument (..), resolveLaw, resolveUses)
+import Functorium.Law.Author (Argument (..), Statement, resolveLaw, resolveUses)
 import Functorium.Law.Book
 import Functorium.LawNames (ghcName)
 import Functorium.Term (Binder (..), Term (..), Head (..))
@@ -67,18 +67,29 @@ data Sides (f :: Type -> Type) a = Sides LawRef [String] a a
 experiments :: [TH.Name] -> TH.Q [TH.Dec]
 experiments signatures = concat <$> traverse generate signatures
   where
-    generate key = case [(c,l) | c <- [minBound..maxBound], let Article _ _ specs = article c,
-                                 Spec sig l <- specs, sig == key] of
-      [(c,l)] -> either (fail . Text.unpack) (witness c False True key) (resolveUses c [] l)
-      _ -> fail ("Expected a unique experiment signature " ++ show key)
+    generate key = TH.reify key >>= experiment key
+
+experiment :: TH.Name -> TH.Info -> TH.Q [TH.Dec]
+experiment key info = case Map.lookup key signatureIndex of
+  Just [(c,l)] -> either (fail . Text.unpack) (elaborate info c False True key) (resolveUses c [] l)
+  _ -> fail ("Expected a unique experiment signature " ++ show key)
+
+signatureIndex :: Map.Map TH.Name [(ClassId,Statement)]
+signatureIndex = Map.fromListWith (++)
+  [(sig,[(c,l)]) | c <- [minBound..maxBound], let Article _ _ specs = article c, Spec sig l <- specs]
 
 type Use = (Maybe Argument,LawIdentifier)
 
 -- The signature supplies parameters in declaration order and any extra
 -- hypotheses. Only the reified declaration supplies the owner constraint.
 witness :: ClassId -> Bool -> Bool -> TH.Name -> LawF Use -> TH.Q [TH.Dec]
-witness cls transformation observe sig (Law labelName ps (Conclusion x y rest)) = do
-  (params,body) <- TH.reify sig >>= \info -> case info of
+witness cls transformation observe sig law = do
+  info <- TH.reify sig
+  elaborate info cls transformation observe sig law
+
+elaborate :: TH.Info -> ClassId -> Bool -> Bool -> TH.Name -> LawF Use -> TH.Q [TH.Dec]
+elaborate info cls transformation observe sig (Law labelName ps (Conclusion x y rest)) = do
+  (params,body) <- case info of
     TH.TyConI (TH.TySynD _ bs ty) -> pure (map tvName bs,ty)
     _ -> fail ("Expected a law signature, got " ++ TH.pprint info)
   let d = declaration cls

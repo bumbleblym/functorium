@@ -18,7 +18,7 @@ import qualified Data.Text as Text
 import qualified Functorium.Constructors as C
 import Functorium.Declarations
 import Functorium.Identifiers (ClassId, classSources)
-import Functorium.Law
+import Functorium.Law hiding (name)
 import Functorium.Law.Book
 import Functorium.Law.Check
 import qualified Functorium.Term as T
@@ -161,13 +161,34 @@ carriers (cls:cs) = sortOn (\(_,k,_) -> k) (mapMaybe carrier (instanceDecls (dec
 -- to apply to it is generated, including heads without a curated example.
 compileSearch :: H.DecsQ
 compileSearch = do
-  batches <- mapM build [(c,spec) | c <- [minBound..maxBound], let Article _ _ specs = article c, spec <- specs]
+  candidates <- catMaybes <$> mapM build [(c,spec) | c <- [minBound..maxBound], let Article _ _ specs = article c, spec <- specs]
   let runner = H.mkName "runSearch"
-      calls = concatMap snd batches
-  entry <- H.valD (H.varP runner) (H.normalB [| catMaybes <$> sequence $(H.listE calls) |]) []
+      groups = Map.fromSet carriers (Set.fromList [cs | (cs,_,_) <- candidates])
+      active = Map.filter (not . null) groups
+      batches = [batch | batch@(cs,_,_) <- candidates, Map.member cs active]
+  H.runIO (putStrLn ("Probes: " ++ show (length batches) ++ " signatures, " ++
+    show (sum [length (active Map.! cs) | (cs,_,_) <- batches]) ++ " applications via " ++
+    show (sum (map length (Map.elems active))) ++ " shared carrier calls"))
+  dispatch <- Map.fromList <$> mapM dispatcher (Map.toAscList active)
+  let calls = [H.appE (H.varE (fst (dispatch Map.! cs))) (H.varE name) | (cs,name,_) <- batches]
+  entry <- H.valD (H.varP runner) (H.normalB [| catMaybes <$> sequence (concat $(H.listE calls)) |]) []
   sig <- H.sigD runner [t| IO [Trial] |]
-  pure (concatMap fst batches ++ [sig,entry])
+  pure (concatMap snd (Map.elems dispatch) ++ concat [ds | (_,_,ds) <- batches] ++ [sig,entry])
   where
+    -- Share dictionaries and observations, never the effects of a trial.
+    -- Keep the outer list in book order and each group in instance order.
+    dispatcher (cs,instances) = do
+      let name = H.mkName ("dispatch" ++ concatMap (("_" ++) . show) cs)
+      f <- H.newName "f"
+      run <- H.newName "run"
+      let constraints = [H.AppT (H.ConT (classNameGHC (declaration c))) (H.VarT f) | c <- cs]
+          action = [t| IO (Maybe Trial) |]
+          callback = H.forallT [H.PlainTV f H.SpecifiedSpec] (pure constraints)
+                       [t| Kit $(H.varT f) -> [Text] -> $action |]
+          call (ty,k,model) = [| $(H.appTypeE (H.varE run) (pure ty)) $model (map Text.pack $(lift (map Text.unpack k))) |]
+      signature <- H.sigD name [t| $callback -> [$action] |]
+      binding <- H.funD name [H.clause [H.varP run] (H.normalB (H.listE (map call instances))) []]
+      pure (cs,(name,[signature,binding]))
     build (cls,Spec sig (Law _ ps (Conclusion _ _ []))) | all simple ps = do
       info <- H.reify sig
       kit <- H.newName "kit"
@@ -179,16 +200,15 @@ compileSearch = do
           extra <- traverse (constraint f) predicates
           case (out,sequence extra,traverse (domain f vars kit) inputs) of
             (H.AppT (H.VarT g) (H.VarT v), Just cs, Just samples) | g == f && v `elem` vars ->
-              make cls sig f kit vars ps samples predicates (carriers (cls:cs))
-            _ -> pure ([],[])
-        _ -> pure ([],[])
-    build _ = pure ([],[])
+              make info cls sig f kit vars ps samples predicates (cls : Set.toAscList (Set.fromList cs))
+            _ -> pure Nothing
+        _ -> pure Nothing
+    build _ = pure Nothing
     simple ForAll{} = True
     simple Define{} = True
     simple _ = False
-    make _ _ _ _ _ _ _ _ [] = pure ([],[])
-    make cls sig f kit vars ps samples predicates instances = do
-      sides <- experiments [sig]
+    make info cls sig f kit vars ps samples predicates group = do
+      sides <- experiment sig info
       let runner = H.mkName ("search_" ++ H.nameBase sig)
           binderCount = sum [length ns | ForAll ns <- ps]
           constraints = H.AppT (H.ConT (classNameGHC (declaration cls))) (H.VarT f) : predicates
@@ -205,5 +225,4 @@ compileSearch = do
                                     [t| Kit $(H.varT f) -> [Text] -> IO (Maybe Trial) |])
       binding <- H.funD runner [H.clause [H.varP kit,H.varP key]
                  (H.normalB [| compareSamples $(H.varE kit) $(H.varE key) $body |]) []]
-      let call (ty,k,model) = [| $(H.appTypeE (H.varE runner) (pure ty)) $model (map Text.pack $(lift (map Text.unpack k))) |]
-      pure (sides ++ [signature,binding],map call instances)
+      pure (Just (group, runner, sides ++ [signature,binding]))
