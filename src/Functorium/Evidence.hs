@@ -6,7 +6,7 @@ module Functorium.Evidence
   , SignatureIndex (..), indexSignatures, searchRoot, catalogueIndex, methodOwners, methodCoordinates, derivedOwner
   ) where
 
-import Data.List (nub, nubBy, partition)
+import Data.List (nub, nubBy, partition, sortOn)
 import qualified Data.Map.Strict as Map
 import qualified Data.Set as Set
 import Data.Text (Text)
@@ -77,7 +77,8 @@ provisions =
   | op <- binaryOperations, t <- [operationTerm op,unitTerm op]
   , let methods = at declared t
         (base,others) = partition ((== baseClass (polarity op)) . fst) (methods ++ at derived t)
-  , (cls,name) <- base ++ others ]
+        matches (cls,_) = C.conceptName (C.Class cls) == className op
+  , (cls,name) <- base ++ sortOn (not . matches) others ]
   where
     declared = declaredProvisions catalogueIndex
     at table t = maybe [] id (lookup t table)
