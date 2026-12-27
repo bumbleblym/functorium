@@ -214,7 +214,7 @@
         default = web;
         web = let
           pin = builtins.fromJSON (builtins.readFile ./published/export.json);
-          archive = previousArchive;
+          archive = download pin;
         in pkgs.stdenvNoCC.mkDerivation {
           FUNCTORIUM_EXPORT = archive;
           passthru = { inherit archive; };
