@@ -22,6 +22,7 @@ import Data.Functor.Contravariant (Contravariant(..))
 import Data.Functor.Const (Const(..))
 import Data.Functor.Identity (Identity(..))
 import qualified Data.List as List
+import qualified Data.List.NonEmpty as NE
 import Data.List.NonEmpty (NonEmpty(..))
 import Data.Profunctor (WrappedArrow(..), first', left', unfirst)
 import Data.Profunctor.Product ((***!), (+++!))
@@ -34,7 +35,11 @@ import Functorium.Constructions (phantom)
 newtype Rows a = Rows (NonEmpty a) deriving (Eq,Show)
 instance Functor Rows where fmap f (Rows xs) = Rows (fmap f xs)
 instance Foldable Rows where foldMap f (Rows xs) = foldMap f xs
-instance Crosswalk Rows where crosswalk k (Rows xs) = Rows <$> crosswalk1 k xs
+-- Use the library list instance, including its nil case. Each resulting
+-- column has a contributor, so converting a column back is total for the
+-- list effects under test. Never delegate the reference side to the slot.
+instance Crosswalk Rows where
+  crosswalk k (Rows xs) = Rows . NE.fromList <$> crosswalk k (NE.toList xs)
 
 -- A trial dictionary lets the actual Alt laws run against a candidate
 -- operation, including non-associative ones, without orphan instances.

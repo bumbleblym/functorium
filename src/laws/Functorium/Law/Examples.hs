@@ -123,7 +123,11 @@ proposalTrials record =
               Sides _ _ l r = observe_Crosswalk1_Sequencing walk seqL
               Sides _ _ a b = observe_Crosswalk1_Mapping walk seqL (fmap not)
               agreement = observe_Crosswalk1_Agreement walk NE.toList (Rows rows)
-          in l (Rows rows) == r (Rows rows) && a (Rows rows) == b (Rows rows) && equalSides agreement
+              -- Both implementations could agree on the same wrong order.
+              -- Check the proposed operation against independent columns too.
+              columns = fmap Rows (NE.toList (NE.transpose rows))
+          in l (Rows rows) == r (Rows rows) && a (Rows rows) == b (Rows rows) &&
+             equalSides agreement && walk NE.toList (Rows rows) == columns
   in [walks "NonEmpty" id,walks "Reversed sequence" NE.reverse] ++
      [record "class/Bind × Zip" "Discard both" "All pairs of nested optional Booleans" $
        let vs = axis (Nothing : map Just options)
