@@ -9,9 +9,10 @@ export const renames = new Map(hasLayers && catalogue.schemaVersion < 6
   : hierarchy?.evidence.renames)
 export const candidates = new Map()
 export const retired = new Set()
+const reused = new Map()
 const claims = new Map(), rationales = new Map(), optics = []
 const edgeKey = (a,b) => 'edge/' + a + '/' + b
-export const supportLabels = {Stated:'Stated', Proposed:'Proposed', ByType:'By type', ByLaws:'By laws', Supported:'Supported'}
+export const supportLabels = {Stated:'Stated', Proposed:'Proposed', ByType:'By type', ByLaws:'By laws', Supported:'Supported', Checked:'Checked', Proved:'Proved'}
 export const levelChange = ([now,old]) =>
   old === null ? 'New · '+supportLabels[now] : old === now ? supportLabels[now] : supportLabels[old]+' → '+supportLabels[now]
 
@@ -32,6 +33,13 @@ function read(passages, publication) {
       }
       const parent = (from,to) => link(edgeKey(from,to),[from,to],from+' → '+to)
       switch (kind) {
+        case 'usesWitness': {
+          const t = catalogue.lawCases.find(t=>t.supportId===b)
+          if (!t) throw Error('Missing law witness '+b)
+          if (!reused.has(a)) reused.set(a,[])
+          reused.get(a).push({scope:t.instance+' · '+t.law.lawName,domain:t.input,result:t.result})
+          break
+        }
         case 'introduce':
           candidates.set(a,{alias:b,kind:'Proposed class'})
           link('class/'+a,[a],a)
@@ -119,19 +127,25 @@ export function proposalDetails(id) {
   }
   const detail = ({title,assessment,key,ids,sources}) => {
     const indirect = key.startsWith('edge/') && !changes.some(e=>e.key===key)
-    const tests = observations.filter(t=>t.key===key)
-    const ops = assessment[2].map(k=>esc(operations.get(k).name))
+    const tests = observations.filter(t=>t.key===key).concat(reused.get(key) ?? [])
+    const derived = key.startsWith('class/')
+    const ops = assessment[2].map(k=>{
+      const op = operations.get(k)
+      return derived ? '<button class="tag" data-operation="'+esc(k)+'">'+esc(op.name+' :: '+op.signature)+'</button>' : esc(op.name)
+    })
     const other = ids.find(k=>k!==id)
     return `<details class="proposal"${ids.length===1 || key.startsWith('optics/') || key.startsWith('withdraw/') ? ' open' : ''}>
-      <summary><span>${esc(title)}${indirect?' · inherited':''}</span><small>${levelChange(assessment)}</small></summary>
+      <summary><span>${esc(title)}${indirect?' · inherited':''}</span><small>${projection.changes?.[key]?.tag==='Renamed' ? 'Renamed · ' : ''}${levelChange(assessment)}</small></summary>
       <div class="secBody">${sources.map(source).join('')}
-        ${ops.length ? '<p>Shared operations · '+ops.join(', ')+'</p>' : ''}
-        ${tests.map(({scope,ok})=>'<p><strong>'+(ok?'Checked':'Counterexample')+'</strong> · '+esc(scope)+'</p>').join('')}
+        ${ops.length ? '<p>'+(derived ? 'Derived operation · ' : 'Shared operations · ')+ops.join(', ')+'</p>' : ''}
+        ${tests.map(({scope,ok,result,domain})=>'<p><strong>'+(result ?? (ok?'Checked':'Counterexample'))+'</strong> · '+esc(scope)+(domain ? ' '+esc(domain) : '')+'</p>').join('')}
         ${other ? button(other) : ''}
       </div></details>`
   }
   const rationale = rationales.get(id)
   const alias = candidates.get(id)?.alias
+  const dropped = Object.entries(projection.changes ?? {}).filter(([,v])=>v.tag==='Dropped')
+  const removed = dropped.map(([k])=>esc(k.split('/').slice(1).join(' → ')+' · '+previous.levels[k]))
   return `<section class="proposalList">
     <h2>${esc(candidates.get(id)?.kind ?? 'Proposed hierarchy')}</h2>
     ${alias && alias!==id ? '<p>Working name · '+esc(alias)+'</p>' : ''}
@@ -139,6 +153,7 @@ export function proposalDetails(id) {
     ${rows.map(detail).join('')}
     ${rationale && !alias ? '<p>'+esc(rationale)+'</p>' : ''}
     ${!rows.length && !rationale ? '<p>No change proposed for this class.</p>' : ''}
+    ${removed.length ? '<details><summary>Dropped since the pinned release</summary><p>'+removed.join('<br>')+'</p></details>' : ''}
     <small>Compared with ${link('https://github.com/bumbleblym/functorium/tree/'+previous.revision,previous.revision.slice(0,7))}. Checks apply to the named model.</small>
   </section>`
 }

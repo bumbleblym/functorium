@@ -4,7 +4,7 @@
 -- | A second reading of prerequisites. No proposed constraint participates
 -- in instance discovery, law resolution or the operation index.
 module Functorium.Hierarchy
-  ( Level(..), Release(..), Evidence(..), Projection(..), currentEvidence
+  ( Level(..), Delta(..), Release(..), Evidence(..), Projection(..), currentEvidence
   , project, covering, transition, requirement, MethodIndex ) where
 
 import Control.Monad (forM_, unless, when)
@@ -27,7 +27,7 @@ import qualified Data.ByteString as BS
 import Functorium.Term (Binder(..), nameText)
 import GHC.Generics (Generic)
 
-data Release = Release { revision :: Text, catalogueHash :: Text, levels :: Map Text Level }
+data Release = Release { revision :: Text, catalogueHash :: Text, levels :: Map Text Text }
   deriving (Eq,Show,Generic)
 instance ToJSON Release
 instance FromJSON Release
@@ -53,22 +53,33 @@ currentEvidence = Evidence
 
 type MethodIndex = Map (ClassId,Text) Text
 type Arc = (Text,Text,[Text]) -- parent, child and actual arguments
+-- The pin can use an older scale. Preserve its original labels, including
+-- "Supported", without upgrading a historical sample to a checked law.
+data Delta = Kept | Renamed Text | New | Dropped deriving (Eq,Show,Generic)
+instance ToJSON Delta
+instance FromJSON Delta
+
 data Projection = Projection
   { redundantCurrent :: [Arc], suppressed :: [Arc], added :: [Arc]
-  , assessments :: Map Text (Level,Maybe Level,[Text])
+  , changes :: Map Text Delta
+  , assessments :: Map Text (Level,Maybe Text,[Text])
   } deriving (Eq,Show,Generic)
 instance ToJSON Projection
 instance FromJSON Projection
 
 -- The release keeps its actual keys. Translate whole class components
 -- in the pinned facts once, including both endpoints of an edge.
-transition :: Evidence -> Text -> Level -> (Level,Maybe Level)
+translated :: Evidence -> Map Text Text
+translated evidence = M.fromList [(rename key,key) | key <- M.keys (levels (previous evidence))]
+  where
+    names = M.fromList (renames evidence)
+    rename key = case T.splitOn "/" key of
+      tag:ids -> T.intercalate "/" (tag : [M.findWithDefault i i names | i <- ids])
+      [] -> key
+
+transition :: Evidence -> Text -> Level -> (Level,Maybe Text)
 transition evidence =
-  let names = M.fromList (renames evidence)
-      rename key = case T.splitOn "/" key of
-        tag:ids -> T.intercalate "/" (tag : [M.findWithDefault i i names | i <- ids])
-        [] -> key
-      prior = M.mapKeys rename (levels (previous evidence))
+  let prior = M.map ((levels (previous evidence)) M.!) (translated evidence)
   in \k l -> (l,M.lookup k prior)
 
 requirement :: Text -> Text -> Text
@@ -122,8 +133,8 @@ mapped index x y = case (normal x,normal y) of
       if length ps == length [() | ForAll{} <- ps] && sort bound == sort order
         then traverse go eq else Nothing
 
-project :: Evidence -> [Observation] -> LawRecord -> Map LawRef Law -> MethodIndex -> [Arc] -> Either Text Projection
-project evidence cases record book index actual = do
+project :: Evidence -> [Observation] -> LawRecord -> Map LawRef Law -> MethodIndex -> [Text] -> [Arc] -> Either Text Projection
+project evidence cases record book index operations actual = do
   verdicts <- decisions record cases
   validateEvidence (\_ _ -> True) record cases
   let entries' = editorial record ++ concatMap readingEntries (lawReadings record)
@@ -156,24 +167,22 @@ project evidence cases record book index actual = do
   let migrations = renames evidence
       previousClasses = S.fromList [n | k <- M.keys (levels old), Just n <- [T.stripPrefix "class/" k]]
       was n = S.member n previousClasses
-      renaming = M.fromList migrations
+      provided = [(n,op) | DerivesOperation n op <- ps]
   unless (unique (map fst migrations) && unique (map snd migrations)) (Left "Ambiguous proposal rename")
   forM_ migrations $ \(before,after) ->
     unless (nonempty before && not (T.any (=='/') before) && was before && not (was after) &&
             M.notMember before allParams && after `elem` map fst introduced && M.member after live)
       (issue "Invalid proposal rename" (before,after))
-  forM_ previousClasses $ \n -> do
-    let target = M.findWithDefault n n renaming
-    unless (nonempty n && not (T.any (=='/') n) &&
-            (M.member target live /= (n `elem` removed)))
-      (issue "Previous class needs one live destination or an explicit retirement" n)
+  forM_ provided $ \(n,op) -> unless (n `elem` map fst introduced && op `elem` operations)
+    (issue "Missing class or operation" (n,op))
+  unless (M.size (translated evidence) == M.size (levels old)) (Left "Ambiguous previous claim")
   forM_ introduced $ \(n,alias) ->
     unless (nonempty n && nonempty alias && not (T.any (=='/') n) &&
             M.notMember n params && n `elem` listed && M.notMember alias params)
       (issue "Invalid proposed class" n)
   forM_ listed $ \b -> unless (M.member b live) (issue "Absent class" b)
   forM_ [(b,as) | Retire b as <- ps] $ \(b,as) ->
-    unless ((M.member b params || was b) && not (null as) && unique as && all (`M.member` live) as)
+    unless ((M.member b params || was b) && b `notElem` map fst migrations && not (null as) && unique as && all (`M.member` live) as)
       (issue "Invalid replacement for" b)
   forM_ restated $ \(a,b) -> unless (a /= b && M.member a live && M.member b live)
     (issue "Invalid restatement" (a,b))
@@ -196,7 +205,7 @@ project evidence cases record book index actual = do
       changed = nub (published ++ [ab | ab <- additions, ab `notElem` map pair actual])
       typed = M.fromList ([(requirement a b,shared a b) | (a,b) <- changed] ++
                          [("restate/" <> a <> "/" <> b,shared a b) | (a,b) <- restated])
-      claims = M.union typed $ M.fromList [(k,[]) | k <-
+      claims = M.union typed $ M.fromList [(k,[op | (n,op) <- provided, k == "class/" <> n]) | k <-
           ["class/" <> k | (k,_) <- introduced] ++ ["retire/" <> k | k <- removed] ++
           ["withdraw/" <> a <> "/" <> b | (a,b) <- withdrawn] ++
           ["optics/" <> a <> "/" <> b | (a,b,_,_) <- conversions]]
@@ -211,13 +220,25 @@ project evidence cases record book index actual = do
     unless (M.member k claims && (M.notMember k typed || not (null (typed M.! k))) &&
             caseInstance t /= [] && caseSupport t == T.intercalate "/" ("model":k:caseInstance t))
       (issue "Unsupported interpretation" (k,caseInstance t))
-  let level k matches =
+  let reused = [(k,w) | UsesWitness k w <- ps]
+      witnesses = M.fromList [(caseSupport t,t) | t <- cases, LawSubject{} <- [caseSubject t]]
+  forM_ reused $ \(k,w) -> unless (M.member k claims && M.member w witnesses)
+    (issue "Unknown law witness or proposal" (k,w))
+  let allModels = models ++ [(k,witnesses M.! w) | (k,w) <- reused]
+      level k matches =
         let mappedLevels = [min (supportLevelOf (verdicts M.! a)) (supportLevelOf (verdicts M.! b))
                            | (j,a,b) <- laws, k == j]
             backed = all (>= ByLaws) mappedLevels
         in supportLevel (not (null matches)) (backed && not (null mappedLevels))
-             [t | (j,t) <- models, k == j, backed]
+             [t | (j,t) <- allModels, k == j, backed]
+      priorKeys = translated evidence
+      delta k = case M.lookup k priorKeys of
+        Nothing -> New
+        Just prior | prior == k -> Kept
+                   | otherwise -> Renamed prior
+      comparison = M.union (M.mapWithKey (\k _ -> delta k) claims)
+        (M.fromList [(k,Dropped) | (target,k) <- M.toList priorKeys, M.notMember target claims])
       compareLevel = transition evidence
       assess k matches = let (l,prev) = compareLevel k (level k matches) in (l,prev,matches)
   when (M.null claims) (Left "Missing hierarchy statements")
-  pure (Projection (actual \\ now) (now \\ next) (next \\ now) (M.mapWithKey assess claims))
+  pure (Projection (actual \\ now) (now \\ next) (next \\ now) comparison (M.mapWithKey assess claims))

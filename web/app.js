@@ -321,8 +321,8 @@ function lawList({ id, laws, cases, lawSource: source, credits, readings, pkg, v
     const labels = { Required:'Required under the stated assumptions', Convention:'Instance-dependent convention',
       Qualified:'Instance-specific claim', Ideal:'Ideal law', Named:'Stated for named instances', Refuted:'Refuted equality', Conjecture:'Proposed law' }
     const {named,statement,tested,level} = (set ? lawCredits[set] : credits)[name]
-    const example = ({instance,input,left,right,outcome,support,binds}) => {
-      const result = outcome === 'Agrees' ? 'Example agrees' : (binds ?? scope === 'Required') ? 'Law violation' : 'Counterexample'
+    const example = ({instance,input,left,right,outcome,support,binds,result:scopeResult}) => {
+      const result = outcome === 'Agrees' ? 'Example agrees' + (scopeResult ? ' · '+scopeResult : '') : (binds ?? scope === 'Required') ? 'Law violation' : 'Counterexample'
       return `<li><b>${result}</b> · <code>${esc(instance)}</code><br><code>${esc(input)}</code>` +
         `<br><code>${esc(left)} ${outcome === 'Agrees' ? '=' : '≠'} ${esc(right)}</code>` +
         (support ? '<br>' + (support.kind === 'byQuotation' ? 'Witness and results from the source.' : esc(support.contents)) : '') + '</li>'

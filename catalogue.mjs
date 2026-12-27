@@ -8,7 +8,7 @@ function generateData(generator, constructions) {
   const catalogue = exportData()
   writeFileSync('dist/catalogue.json', catalogue)
   // Preserve the standalone downloads as projections of the same atlas.
-  const { slices, pairs, interactions, statuses, missingComparison, disagreements, roundTripCases } = JSON.parse(catalogue).atlas
+  const { slices, pairs, interactions, disagreements, roundTripCases } = JSON.parse(catalogue).atlas
   const cells = slices.find(s => s.id === 'cube').cells
   const operations = cells.map(({ id, operation, unit, providers, unitProviders, mirror, converse, ...op }) => op)
   writeFileSync('dist/operations.json', JSON.stringify(operations))
@@ -20,7 +20,7 @@ function generateData(generator, constructions) {
     [...source.matchAll(/^-- snippet (\w+)\n([\s\S]*?)\n-- end$/gm)].map(([, id, body]) => [id, body]),
   )
   writeFileSync('dist/guide.json', JSON.stringify(guide))
-  writeFileSync('dist/comparisons.json', JSON.stringify({ pairs, interactions, statuses, missingComparison, disagreements, roundTripCases }))
+  writeFileSync('dist/comparisons.json', JSON.stringify({ pairs, interactions, disagreements, roundTripCases }))
 }
 
 if (import.meta.main) generateData(process.argv[2], process.argv[3])

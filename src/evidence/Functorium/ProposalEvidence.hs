@@ -2,7 +2,7 @@
 -- | Concrete interpretations, deliberately separate from the GHC hierarchy.
 module Functorium.ProposalEvidence (experiments) where
 
-import Control.Applicative (ZipList(..), (<|>))
+import Control.Applicative (ZipList(..))
 import Control.Arrow (first, left, loop, (***), (+++))
 import Control.Comonad (duplicate, extract, (<@>))
 import Control.Monad.Zip (mzip)
@@ -17,8 +17,8 @@ import Data.Text (Text)
 
 -- The scope accompanies the outcome. A negative example in a different
 -- interpretation cannot promote the claim or refute the named witness.
-experiments :: (Text -> Text -> Bool -> a) -> [a]
-experiments observe =
+experiments :: (Text -> Text -> Text -> [String] -> Bool -> a) -> [a]
+experiments record =
   concat
   [ arrow "Strong" "Arrow" $ all (\v -> unwrapArrow (first' (WrapArrow not)) v == first not v) pairs
   , arrow "Choice" "ArrowChoice" $ all (\v -> unwrapArrow (left' (WrapArrow not)) v == left not v) sums
@@ -28,35 +28,31 @@ experiments observe =
   , arrow "SumProfunctor" "ArrowChoice" $
       all (\v -> unwrapArrow (WrapArrow not +++! WrapArrow id) v == (not +++ id) v) sums
   ] ++
-  [ observe "class/AffineShape" "bounded-shapes" $
+  [ observe "class/AffineShape" "bounded-shapes" "Maybe Bool, Proxy Bool, Const Bool Bool and Identity Bool" (map Identity bits) $
       all ((<=1) . length) [Nothing,Just False,Just True] && length (Proxy :: Proxy Bool) == 0 &&
       length (Const True :: Const Bool Bool) == 0 && all ((==1) . length . Identity) bits
-  , observe "class/SingletonShape" "identity" $ all ((==1) . length . Identity) bits
-  , observe "class/SingletonShape" "nothing" $ length (Nothing :: Maybe Bool) == 1
-  , observe "class/ZipRetract" "mzip" $
+  , observe "class/SingletonShape" "identity" "Identity Bool" (map Identity bits) $ all ((==1) . length . Identity) bits
+  , observe "class/SingletonShape" "nothing" "Nothing at Maybe Bool" [Nothing :: Maybe Bool] $ length (Nothing :: Maybe Bool) == 1
+  , observe "class/ZipRetract" "mzip" "Equal-length Boolean lists through length 3" lists $
       and [unzip (mzip a b) == (a,b) | a <- lists, b <- lists, length a == length b]
-  , observe "class/ZipRetract" "cartesian" $
+  , observe "class/ZipRetract" "cartesian" "One two-element Boolean list" [bits] $
       unzip ((,) <$> bits <*> bits) == (bits,bits)
-  , observe "class/ZipAssociative" "pointwise" $
+  , observe "class/ZipAssociative" "pointwise" "Triples of Boolean lists through length 3" lists $
       and [zipper a b == mzip a b && (length a /= length b || unzip (zipper a b) == (a,b)) &&
            zipper a (zipper b c) == map (\((x,y),z) -> (x,(y,z))) (zipper (zipper a b) c)
           | a <- lists,b <- lists,c <- lists]
-  , observe "class/ZipIsomorphism" "zip-list" $
+  , observe "class/ZipIsomorphism" "zip-list" "Lists of Boolean pairs through length 3" (samples pairs) $
       and [uncurry zipper (unzip ps) == ps | ps <- samples pairs]
-  , observe "edge/Apply/ComonadApply" "pointwise" $
+  , observe "edge/Apply/ComonadApply" "pointwise" "Nonempty Boolean function and value lists through length 3" (drop 1 lists) $
       law (NE.zipWith ($)) (NE.zipWith ($))
-  , observe "edge/Apply/ComonadApply" "cartesian" $ law (<@>) (<@>)
-  , observe "class/Branch" "list" $
-      and [((fs <|> gs) <*> xs) == ((fs <*> xs) <|> (gs <*> xs)) | fs <- functions, gs <- functions, xs <- lists]
-  , observe "class/Fallback" "maybe" $
-      and [(pure x <|> y) == Just x | x <- bits,y <- [Nothing, Just (not x)]]
-  , observe "class/Fallback" "list" $ (pure False <|> [True]) == [False]
+  , observe "edge/Apply/ComonadApply" "cartesian" "Nonempty Boolean function and value lists through length 3" (drop 1 lists) $ law (<@>) (<@>)
   ]
   where
     -- Each comparison checks both the proposed prerequisite and the
     -- published restatement, sharing the same evaluated result.
+    observe key model domain xs = record key model domain (map show xs)
     arrow a b result =
-      [observe key "wrapped-arrow" result
+      [observe key "wrapped-arrow" "All Boolean inputs of the stated arrow at not, id or feedback" bits result
       | key <- ["edge/" <> a <> "/" <> b, "restate/" <> b <> "/" <> a]]
     feedback (x,y) = (not y,x)
     bits = [False,True]

@@ -212,6 +212,11 @@ type Applicative_LiftPure f = forall a b c. (a -> b -> c) -> a -> f b -> f c
 type Applicative_KeepLeft f = forall a b. f a -> f b -> f a
 type Applicative_GeneralisedInterchange t = forall a b c d e r. (c -> d -> r) -> (a -> b -> c) -> (a -> e -> r) -> (b -> d -> e) -> t a -> t b -> t d -> t r
 
+type Applicative_ProjectPair f = forall a b. f a -> f b -> (f a,f b)
+type Applicative_PairProjections f = forall a b. f (a,b) -> f (a,b)
+type Applicative_DiscardUnit f = () -> ()
+type Applicative_RebuildUnit f = f () -> f ()
+
 lawsApplicative :: Article
 lawsApplicative = Article Documented
   Editorial
@@ -253,6 +258,20 @@ lawsApplicative = Article Documented
                  (Lambda ("x" :| ["y"]) (("f" :@ "x") .:. ("g" :@ "y")))] $
         method "liftA2" :@ "p" :@ (method "liftA2" :@ "q" :@ "u" :@ "v") =:=
           (method "liftA2" :@ "f" :@ "u") .:. (method "liftA2" :@ "g" :@ "v")
+  , Spec ''Applicative_ProjectPair $
+      Law "Project after pairing" [ForAll ("x" :| ["y"]),
+        Define "p" (method "liftA2" :@ fn QPair :@ "x" :@ "y")] $
+          fn QPair :@ (fn QFst `mappedOver` Ref (LocalName "p")) :@ (fn QSnd `mappedOver` Ref (LocalName "p"))
+            =:= fn QPair :@ "x" :@ "y"
+  , Spec ''Applicative_PairProjections $
+      Law "Pair after projection" [ForAll ("p" :| [])] $
+        method "liftA2" :@ fn QPair :@ (fn QFst `mappedOver` "p") :@ (fn QSnd `mappedOver` "p") =:= "p"
+  , Spec ''Applicative_DiscardUnit $
+      Law "Discard after injection" [ForAll ("u" :| [])] $
+        fn QConst :@ fn QUnit :@ (method "pure" :@ "u") =:= "u"
+  , Spec ''Applicative_RebuildUnit $
+      Law "Inject after discard" [ForAll ("u" :| [])] $
+        method "pure" :@ (fn QConst :@ fn QUnit :@ "u") =:= "u"
   ]
 
 type Alt_Associativity f = forall a. f a -> f a -> f a -> f a
@@ -264,6 +283,8 @@ type Alt_RightDistributionWithApply t = forall a b. T.Apply t => t (a -> b) -> t
 type Alt_LeftCatch t = forall a. T.Applicative t => a -> t a -> t a
 type Alt_RightDistributionWithBind t = forall a b. T.Bind t => t a -> t a -> (a -> t b) -> t b
 type Alt_RightDistributionWithMonad t = forall a b. T.Monad t => t a -> t a -> (a -> t b) -> t b
+
+type Alt_ArgumentChoice t = forall a b. T.Apply t => t (a -> b) -> t a -> t a -> t b
 
 lawsAlt :: Article
 lawsAlt = Article Documented
@@ -300,6 +321,10 @@ lawsAlt = Article Documented
       Law "Right distribution with Monad" [ForAll ("m" :| ["n", "f"])] $
         at "t" Monad ">>=" :@ (method "<!>" :@ "m" :@ "n") :@ "f" =:=
           method "<!>" :@ (at "t" Monad ">>=" :@ "m" :@ "f") :@ (at "t" Monad ">>=" :@ "n" :@ "f")
+  , Spec ''Alt_ArgumentChoice $
+      Law "Distribution over argument choice" [ForAll ("f" :| ["x","y"])] $
+        at "t" Apply "<.>" :@ "f" :@ (method "<!>" :@ "x" :@ "y") =:=
+          method "<!>" :@ (at "t" Apply "<.>" :@ "f" :@ "x") :@ (at "t" Apply "<.>" :@ "f" :@ "y")
   ]
 
 type Plus_LeftIdentity f = forall a. f a -> f a
@@ -503,6 +528,8 @@ type MonadZip_Pairing m = forall a b. m a -> m b -> m (a,b)
 type MonadZip_Combination m = forall a b c. (a -> b -> c) -> m a -> m b -> m c
 type MonadZip_Projections m = forall a b. m (a,b) -> (m a,m b)
 
+type MonadZip_ApplyPair m = forall a b. T.Apply m => m a -> m b -> m (a,b)
+
 lawsMonadZip :: Article
 lawsMonadZip = Article Documented
   (ForLaw "Naturality")
@@ -522,6 +549,9 @@ lawsMonadZip = Article Documented
   , Spec ''MonadZip_Projections $
       Law "Projections" [ForAll ("p" :| [])] $
         method "munzip" :@ "p" =:= fn QPair :@ (fn QFst `mappedOver` "p") :@ (fn QSnd `mappedOver` "p")
+  , Spec ''MonadZip_ApplyPair $
+      Law "Agreement with Apply pairing" [ForAll ("x" :| ["y"])] $
+        method "mzip" :@ "x" :@ "y" =:= at "m" Apply "liftF2" :@ fn QPair :@ "x" :@ "y"
   ]
 
 type Semigroup_Header a = a -> a -> a -> a

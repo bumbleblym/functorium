@@ -27,7 +27,10 @@ import qualified Functorium.LawTypes as T
 import qualified Functorium.Term as Term
 
 $(experiments [''Alt_RightDistributionWithApply, ''Alt_LeftCatch, ''Alt_AgreementWithAlternative,
-               ''Alt_RightDistributionWithBind, ''Alt_RightDistributionWithMonad, ''Zip_Converse])
+               ''Alt_RightDistributionWithBind, ''Alt_RightDistributionWithMonad, ''Zip_Converse,
+               ''Alt_ArgumentChoice, ''MonadZip_ApplyPair,
+               ''Applicative_ProjectPair, ''Applicative_PairProjections,
+               ''Applicative_DiscardUnit, ''Applicative_RebuildUnit])
 
 heads :: LawRef -> [(Term.Head,[Text])]
 heads (LawRef (ClassOwner cls) _) =
@@ -42,7 +45,8 @@ observe :: forall f a. (Typeable f, Eq a, Show a)
 observe support input expected (Sides ref _ x y) = do
   let constructor = typeRepTyCon (typeRep (Proxy @f))
       identity = (Just (tyConPackage constructor), Just (tyConModule constructor), tyConName constructor)
-      matches = [h | n <- Map.keys C.byGHC,
+      matches = [Term.Former Term.Fun | constructor == typeRepTyCon (typeRep (Proxy @((->) Bool)))] ++
+                [h | n <- Map.keys C.byGHC,
                   (H.namePackage n,H.nameModule n,H.nameBase n) == identity,
                   Right (Term.App h []) <- [fromTH (H.ConT n)]]
       result = if x == y then Agrees else Differs
@@ -50,7 +54,7 @@ observe support input expected (Sides ref _ x y) = do
     [i] -> pure i
     _ -> fail ("No unique instance for " ++ show (ref,identity))
   unless (result == expected) (fail ("Unexpected result for " ++ show (ref,inst,x,y)))
-  let witness = Observation (LawSubject ref) inst input support (Text.pack (show x)) (Text.pack (show y))
+  let witness = Observation (LawSubject ref) inst input support (Text.pack (show x)) (Text.pack (show y)) Sampled
   unless (caseOutcome witness == result) (fail "The printed results do not preserve typed equality")
   pure witness
 
@@ -92,7 +96,24 @@ observeBook = do
       failure = Sides r vs (outcome a) (outcome b) :: Sides IO String
   agreement <- traverse attempt (observe_Alt_AgreementWithAlternative @IO @Int)
   output <- sequenceA (catchLaw n (throwIO (ErrorCall "unused") :: IO Int))
-  sequence
+  -- All lists of Boolean maps and arguments up to length three.
+  -- Stream this large table and publish its size, not its full products.
+  let bounded values = concat [sequence (replicate k values) | k <- [0..3]]
+      bits = [False,True]
+      fs = bounded [id,not,const False,const True]
+      xs = bounded bits
+      domain = "Boolean function and value lists of length 0 to 3"
+      tests = [dist f g x | f <- fs, g <- fs, x <- xs]
+      count = length fs * length fs * length xs
+      agrees (Sides _ _ l r') = l == r'
+      total = length (filter agrees tests)
+      summary (Sides ref vars _ _) = Sides ref vars total count :: Sides [] Int
+  branch <- observe "list-distribution" domain Agrees (summary (dist [id] [not] bits))
+  fallback <- table "maybe-catch" "Every Bool and Maybe Bool"
+    [catchLaw x y | x <- bits,y <- Nothing : map Just bits]
+  failed <- observe "list-catch" "a = False, b = [True]" Differs (catchLaw False [True])
+  more <- interactionCases
+  ((branch { caseScope = exhaustive domain xs } : fallback : failed : more) ++) <$> sequence
     [ quoted3 observe_Zip_Converse ([] :: [Int]) [n] [n]
     , reason "list-order"
         "a = [id], b = [succ], c = [0]" Agrees (dist [id] [inc] [n])
@@ -122,4 +143,47 @@ observeBook = do
         (observe_Alt_RightDistributionWithMonad (Just n) (Just 1) keep)
     , reason "pure-bind" "m = [0], n = [1], f = pure" Agrees (observe_Alt_RightDistributionWithBind [n] [1] pure)
     , reason "pure-monad" "m = [0], n = [1], f = pure" Agrees (observe_Alt_RightDistributionWithMonad [n] [1] pure)
+    ]
+
+-- Observe the very same checked terms as the book. A complete finite
+-- table is evidence only for the domain named alongside it.
+table :: (Eq a, Show a, Typeable f) => Text -> Text -> [Sides f a] -> IO Observation
+table key domain rows@(one@(Sides r vs _ _):_) = do
+  let left = [a | Sides _ _ a _ <- rows]
+      right = [b | Sides _ _ _ b <- rows]
+  t <- observe key domain Agrees (combine one r vs left right)
+  pure t { caseScope = exhaustive domain left }
+  where
+    combine :: Sides g a -> LawRef -> [String] -> [a] -> [a] -> Sides g [a]
+    combine _ = Sides
+table _ _ [] = fail "No cases in witness table"
+
+interactionCases :: IO [Observation]
+interactionCases = do
+  let bits = [False,True]
+      allMaps xs = [\b -> if b then x else y | x <- xs,y <- xs]
+      evaluateAtBoth f = map f bits
+      ps = (,) <$> bits <*> bits
+      unit k sides = table k "The sole unit input" [sides]
+  sequence
+    [ observe "zip-apply" "x = [1,2], y = [3,4]" Differs
+        (observe_MonadZip_ApplyPair [1,2 :: Int] [3,4 :: Int])
+    , observe "choice-order" "f = [(+1),(*2)], x = [2], y = [4]" Differs
+        (observe_Alt_ArgumentChoice [(+1),(*2)] [2 :: Int] [4])
+    , table "reader0" "Every pair of Bool → Bool functions, at both arguments"
+        [fmap (\(a,b) -> (evaluateAtBoth a,evaluateAtBoth b)) (observe_Applicative_ProjectPair x y)
+        | x <- allMaps bits,y <- allMaps bits]
+    , table "reader1" "Every Bool → (Bool,Bool) function, at both arguments"
+        [fmap evaluateAtBoth (observe_Applicative_PairProjections p) | p <- allMaps ps]
+    , unit "reader2" (observe_Applicative_DiscardUnit @((->) Bool) ())
+    , table "reader3" "The unique total Bool → () function" [fmap evaluateAtBoth (observe_Applicative_RebuildUnit (const ()))]
+    , observe "maybe0" "x = Nothing, y = Just True" Differs
+        (observe_Applicative_ProjectPair (Nothing :: Maybe Bool) (Just True))
+    , table "maybe1" "Every Maybe (Bool,Bool)" [observe_Applicative_PairProjections p | p <- Nothing:map Just ps]
+    , unit "maybe2" (observe_Applicative_DiscardUnit @Maybe ())
+    , observe "maybe3" "u = Nothing" Differs (observe_Applicative_RebuildUnit Nothing)
+    , observe "list0" "x = [1], y = []" Differs (observe_Applicative_ProjectPair [1 :: Int] ([] :: [Int]))
+    , observe "list1" "p = [(1,3),(2,4)]" Differs (observe_Applicative_PairProjections [(1,3),(2 :: Int,4 :: Int)])
+    , unit "list2" (observe_Applicative_DiscardUnit @[] ())
+    , observe "list3" "u = []" Differs (observe_Applicative_RebuildUnit [])
     ]

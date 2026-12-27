@@ -38,7 +38,7 @@ export function comparisonStatus(operation, instance, left, right) {
   const same = (a,b) => a.class === b.class && a.name === b.name
   const row = atlas.disagreements.find(d => d.operation === operation && d.instance === instance &&
     ((same(d.left,left) && same(d.right,right)) || (same(d.left,right) && same(d.right,left))))
-  return row?.evidence.status ?? atlas.missingComparison
+  return row?.evidence.status ?? atlas.missingComparison ?? 'Open'
 }
 
 export function disagreements(operation) {
@@ -49,10 +49,13 @@ export function disagreements(operation) {
 export function neighbourhood(op, system) {
   const chart = charts[system]
   const other = byId.get(op.converse)
-  const proven = t => t && [t.section,t.retraction].every(e => e.status === 'Extensional')
+  const proven = t => t && [t.section,t.retraction].every(e => ['Extensional','Proved'].includes(e.status))
   const includes = (i,c) => i.keys[c.id]?.operation === c.operation && i.keys[c.id].unit === c.unit
   const strong = atlas.interactions.filter(i => includes(i,op) && includes(i,other) &&
     proven(i.binary) && proven(i.unit))
+  const partial = atlas.interactions.filter(i => includes(i,op) && includes(i,other) &&
+    i.binary && i.unit && [i.binary.section,i.binary.retraction].every(e => e.status === 'Checked') &&
+    [i.unit.section,i.unit.retraction].every(e => ['Checked','Vacuous'].includes(e.status)))
   const labels = new Map()
   function add(id,label) {
     if (!labels.has(id)) labels.set(id,[])
@@ -66,6 +69,7 @@ export function neighbourhood(op, system) {
   return `<div class="neighbours">${rows.join('')}</div>
     <h4>Strong pairs</h4>
     <p>${strong.length ? strong.map(i => esc(i.title)).join(', ') + ' has both round trips at both arities.'
+      : partial.length ? partial.map(i => esc(i.title)).join(', ') + ' passed the finite pairing checks. Unit checks on a single value give no support for an isomorphism.'
       : 'No example with both round trips at both arities is recorded.'}</p>
     <p><code>${op.unitName} ↔ ${other.unitName}</code></p>
     <button data-trips="${other.id}">Compare ${op.className} and ${other.className} ${icon('compare')}</button>`

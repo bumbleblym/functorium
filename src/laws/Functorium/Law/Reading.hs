@@ -6,7 +6,7 @@
 -- method and publication addresses are projections of its containment edges.
 module Functorium.Law.Reading
   ( Owner (..), Force (..), NamedHead (..), ScopeRule (..), Decision (..), decisions, binds, editorialClaims, Pin (..), validateEvidence
-  , Subject (..), Level (..), supportLevel, Outcome (..), caseOutcome, Observation (..), LawRecord (..), Reading (..), assemble, documents, recordPackages, PackageRecord (..)
+  , Subject (..), Level (..), WitnessScope (..), exhaustive, witnessLevel, supportLevel, Outcome (..), caseOutcome, Observation (..), LawRecord (..), Reading (..), assemble, documents, recordPackages, PackageRecord (..)
   , ModuleDocs, ModuleF (..), ClassDocs, ClassF (..), OtherClass (..), ModuleName
   , Document, DocumentF (..), DocumentKind (..), DocumentLocation (..), Citation (..)
   , Passage (..), EditorialStatement (..), Site (..), Review (..), renderHaddock, Reason (..), flatten, editorial, lawLocations, Target (..)
@@ -129,7 +129,7 @@ data Gap = Leastness | Operational | Totality | Complexity deriving (Eq,Ord,Show
 data Proposal = Introduce Text Text | ParentsOf Text [Text] | RequireParent Text Text
               | Withdraw Text Text | Retire Text [Text] | Restate Text Text
               | WorksAs Text Text Text Text
-              | MapsLaw Text LawRef LawRef
+              | DerivesOperation Text Text | UsesWitness Text Text | MapsLaw Text LawRef LawRef
   deriving (Eq,Ord,Show,Generic)
 -- Only a Written assertion has a book rendering. All accounts of the
 -- difference are editorial judgments. No reason is an executable rewrite.
@@ -181,20 +181,39 @@ instance FromJSON Subject where
     | otherwise = LawSubject <$> parseJSON v
   parseJSON _ = fail "Invalid observation subject"
 
-data Level = Stated | ByType | ByLaws | Supported deriving (Eq,Ord,Show,Generic)
+data Level = Stated | ByType | ByLaws | Checked | Proved deriving (Eq,Ord,Show,Generic)
 instance ToJSON Level
 instance FromJSON Level
 
+-- A positive witness must distinguish at least two carrier values.
+-- Nothing includes the empty domain and singleton carriers. A failing
+-- comparison is informative even when a positive one would be vacuous.
+data WitnessScope = Sampled | Exhaustive Text (Maybe (Text,Text)) | Proof Text (Maybe (Text,Text))
+  deriving (Eq,Show,Generic)
+instance ToJSON WitnessScope where toJSON = genericToJSON opts
+instance FromJSON WitnessScope where parseJSON = genericParseJSON opts
+
+exhaustive :: (Eq a,Show a) => Text -> [a] -> WitnessScope
+exhaustive domain xs = Exhaustive domain $ case nub xs of
+  x:y:_ -> Just (Text.pack (show x),Text.pack (show y))
+  _ -> Nothing
+
+witnessLevel :: Observation -> Maybe Level
+witnessLevel t | caseOutcome t == Differs = Nothing
+witnessLevel t = case caseScope t of
+  Exhaustive _ (Just (a,b)) | a /= b -> Just Checked
+  Proof _ (Just (a,b)) | a /= b -> Just Proved
+  _ -> Nothing
+
 supportLevel :: Bool -> Bool -> [Observation] -> Level
-supportLevel typed justified cases
-  | any ((==Agrees) . caseOutcome) cases = Supported
-  | justified = ByLaws
-  | typed = ByType
-  | otherwise = Stated
+supportLevel typed justified cases = maximum (initial : [l | t <- cases, Just l <- [witnessLevel t]])
+  where initial | justified = ByLaws
+                | typed = ByType
+                | otherwise = Stated
 
 data Observation = Observation
   { caseSubject :: Subject, caseInstance :: [Text], caseInput :: Text
-  , caseSupport :: Text, caseLeft :: Text, caseRight :: Text
+  , caseSupport :: Text, caseLeft :: Text, caseRight :: Text, caseScope :: WitnessScope
   } deriving (Eq,Show,Generic)
 caseOutcome :: Observation -> Outcome
 caseOutcome t = if caseLeft t == caseRight t then Agrees else Differs
@@ -590,6 +609,13 @@ validateEvidence known record results = do
     let valid = case caseSubject t of
           LawSubject r -> Map.member r rules && known r (caseInstance t)
           ProposalSubject k -> nonblank k && not (null (caseInstance t)) && all publicAddress (caseInstance t)
+    let scoped domain contrast = nonblank domain &&
+          all (\(a,b) -> nonblank a && nonblank b && a /= b) contrast
+    unless (case caseScope t of
+      Sampled -> True
+      Exhaustive domain contrast -> scoped domain contrast
+      Proof proof contrast -> scoped proof contrast && caseOutcome t == Agrees)
+      (Left "Invalid witness scope")
     unless (valid &&
             all nonblank [caseInput t,caseLeft t,caseRight t]) (Left "Unknown observation")
     case Map.lookup (caseSupport t) evidence of

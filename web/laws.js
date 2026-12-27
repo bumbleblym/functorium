@@ -2,7 +2,7 @@
 // already contains its display fields. Never mutate the imported JSON.
 export function projectCatalogue(data) {
   if (data.schemaVersion === 1) return data
-  const current = [3,4,5,6,7,8,9].includes(data.schemaVersion)
+  const current = [3,4,5,6,7,8,9,10].includes(data.schemaVersion)
   if (!current && data.schemaVersion !== 2) throw new Error('Unsupported catalogue version')
   const {symbols,blocks,contexts,quotations,claims:facts,modules,works,editorial,observations,articles} = data.lawBook
   const reviewed = data.schemaVersion >= 8
@@ -162,7 +162,7 @@ export function projectCatalogue(data) {
     if (row.law.proposal) {
       const statement = support.get(row.support)
       if (!statement) throw Error('Missing evidence '+row.support)
-      proposalCases.push({key:row.law.proposal,scope:statement.contents,ok:row.left === row.right})
+      proposalCases.push({key:row.law.proposal,scope:statement.contents,ok:row.left === row.right,domain:row.input,result:witnessResult(row)})
       continue
     }
     const id = ownerId(row.law.lawOwner)
@@ -173,10 +173,51 @@ export function projectCatalogue(data) {
     const backing = support.get(row.support)
     if (!declared || !backing) throw new Error('Unresolved observation ' + row.support)
     const binds = assessment.get(key(row.law)).bad.some(matches)
-    lawCases.push({...row,instance:declared.type,support:backing,supportId:row.support,binds,outcome})
+    lawCases.push({...row,result:witnessResult(row),head:row.instance,instance:declared.type,support:backing,supportId:row.support,binds,outcome})
   }
-  return {...data,concepts,lawSources,lawCredits,lawSets,lawCases,proposalCases,
+  const atlas = data.schemaVersion < 10 ? data.atlas : projectInteractions(data.atlas,concepts,lawCases)
+  return {...data,atlas,concepts,lawSources,lawCredits,lawSets,lawCases,proposalCases,
     lawRecord:{packages:[...packages.values()],documents,unread:data.lawBook.pending}}
+}
+
+// A counterexample survives any scope. Agreement requires both a
+// declared domain and distinct values before it can raise support.
+export function witnessResult({left,right,scope}) {
+  if (left !== right) return 'Counterexample'
+  if (!scope) return 'Checked' // before scope was published
+  if (scope.kind === 'sampled') return 'Sampled'
+  const [domain,contrast] = scope.contents
+  if (!domain || !['exhaustive','proof'].includes(scope.kind)) throw Error('Unknown witness scope')
+  if (!contrast || contrast[0] === contrast[1]) return 'Vacuous'
+  return scope.kind === 'proof' ? 'Proved' : 'Checked'
+}
+
+function projectInteractions(source,concepts,observations) {
+  const at = (head,ref) => {
+    const id = ownerId(ref.lawOwner)
+    const law = concepts[id]?.laws.find(l => l.name === ref.lawName)
+    const same = xs => JSON.stringify(xs) === JSON.stringify(head)
+    const instance = concepts[id]?.instances.find(i => same(i.key))
+    if (!law || !instance) throw Error('Missing interaction target '+JSON.stringify([ref,head]))
+    const rows = observations.filter(t => ownerId(t.law.lawOwner) === id &&
+      t.law.lawName === ref.lawName && same(t.head))
+    const best = ['Counterexample','Proved','Checked','Sampled','Vacuous']
+      .map(s => rows.find(t => t.result === s)).find(Boolean)
+    const reason = best ? [best.input,best.support.contents,
+      best.result === 'Counterexample' && best.left+' ≠ '+best.right].filter(Boolean).join(' · ') : ''
+    return {law:ref,claim:law.equation,reason,status:best?.result ?? 'Open',instance:instance.type}
+  }
+  const interactions = source.interactions.map(i => {
+    const read = ref => at(i.instance,ref)
+    const trips = p => p && {section:read(p.section),retraction:read(p.retraction)}
+    return {...i,laws:i.laws.map(read),binary:trips(i.binary),unit:trips(i.unit)}
+  })
+  const disagreements = source.disagreements.map(d => {
+    const evidence = at(d.instance,d.law)
+    if (evidence.status !== 'Counterexample') throw Error('Unbacked disagreement')
+    return {...d,instance:evidence.instance.slice(d.left.class.length+1),evidence}
+  })
+  return {...source,interactions,disagreements}
 }
 
 export const ownerId = owner => owner.class ?? owner.presentation ?? owner.set

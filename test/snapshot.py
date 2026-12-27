@@ -64,6 +64,9 @@ def check(root):
     check_pin("proposal rename", lambda d: d["hierarchy"]["evidence"]["renames"].pop())
     check_pin("baseline", lambda d: d["hierarchy"]["evidence"]["previous"].update(revision="changed"))
     check_pin("observation", lambda d: d["lawBook"]["observations"][0].pop("support"))
+    check_pin("scope", lambda d: d["lawBook"]["observations"][0].pop("scope"))
+    check_pin("interaction link", lambda d: d["atlas"]["interactions"][0]["unit"].pop("section"))
+    check_pin("comparison", lambda d: d["hierarchy"]["projection"]["changes"].pop("class/Phantom"))
     path.write_bytes(original)
     # Model a newer checkout with a different authored-content pin.
     (root / "test/catalogue.sha256").write_text("0" * 64 + "\n")

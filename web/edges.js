@@ -140,7 +140,9 @@ function roundTrips(pair) {
   )
 }
 function interaction(i) {
-  const evidence = (e) =>
+  const evidence = (e) => e.law ?
+    '<p><b>'+esc(e.instance+' · '+e.law.lawName)+'</b><br><code>'+esc(e.claim)+'</code><br>'+
+    '<strong>'+esc(e.status)+'</strong> '+esc(e.reason)+'</p>' :
     '<p><code>' + esc(e.claim) + '</code> · <strong>' + esc(e.status) + '</strong><br>' + esc(atlas.statuses[e.status]) + ' ' + esc(e.reason) + '</p>'
   const trips = (label, t) =>
     t ? '<h4>' + label + '</h4>' + evidence(t.section) + evidence(t.retraction) : ''

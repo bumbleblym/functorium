@@ -12002,19 +12002,22 @@
     {
       "rationale": "List concatenation with Cartesian application",
       "conclusions": [
-        {"kind": "supports", "contents": ["model/class/Branch/list", {"proposal": "class/Branch"}, "Agrees"]}
+        {"kind": "supports", "contents": ["list-distribution", {"lawOwner": {"class": "Alt"}, "lawName": "Left distribution (Apply)"}, "Agrees"]},
+        {"kind": "proposes", "contents": {"kind": "usesWitness", "contents": ["class/Branch", "list-distribution"]}}
       ]
     },
     {
       "rationale": "Maybe with left-biased choice",
       "conclusions": [
-        {"kind": "supports", "contents": ["model/class/Fallback/maybe", {"proposal": "class/Fallback"}, "Agrees"]}
+        {"kind": "supports", "contents": ["maybe-catch", {"lawOwner": {"class": "Alt"}, "lawName": "Left catch"}, "Agrees"]},
+        {"kind": "proposes", "contents": {"kind": "usesWitness", "contents": ["class/Fallback", "maybe-catch"]}}
       ]
     },
     {
       "rationale": "Lists retain the second result",
       "conclusions": [
-        {"kind": "supports", "contents": ["model/class/Fallback/list", {"proposal": "class/Fallback"}, "Differs"]}
+        {"kind": "supports", "contents": ["list-catch", {"lawOwner": {"class": "Alt"}, "lawName": "Left catch"}, "Differs"]},
+        {"kind": "proposes", "contents": {"kind": "usesWitness", "contents": ["class/Fallback", "list-catch"]}}
       ]
     },
     {
@@ -12030,6 +12033,111 @@
         {"kind": "supports", "contents": ["model/restate/Arrow/ProductProfunctor/wrapped-arrow", {"proposal": "restate/Arrow/ProductProfunctor"}, "Agrees"]},
         {"kind": "supports", "contents": ["model/edge/SumProfunctor/ArrowChoice/wrapped-arrow", {"proposal": "edge/SumProfunctor/ArrowChoice"}, "Agrees"]},
         {"kind": "supports", "contents": ["model/restate/ArrowChoice/SumProfunctor/wrapped-arrow", {"proposal": "restate/ArrowChoice/SumProfunctor"}, "Agrees"]}
+      ]
+    },
+    {
+      "rationale": "A strong product structure would recover both the separate inputs and the paired result. Test the two directions independently, including the unit.",
+      "conclusions": [
+        {"kind": "original", "contents": [{"lawOwner": {"class": "Applicative"}, "lawName": "Project after pairing"}, "Proposed", "Coherence"]},
+        {"kind": "original", "contents": [{"lawOwner": {"class": "Applicative"}, "lawName": "Pair after projection"}, "Proposed", "Coherence"]},
+        {"kind": "original", "contents": [{"lawOwner": {"class": "Applicative"}, "lawName": "Discard after injection"}, "Proposed", "Coherence"]},
+        {"kind": "original", "contents": [{"lawOwner": {"class": "Applicative"}, "lawName": "Inject after discard"}, "Proposed", "Coherence"]}
+      ]
+    },
+    {
+      "rationale": "When two dictionaries supply pairing, ask whether they agree on the same inputs.",
+      "conclusions": [
+        {"kind": "original", "contents": [{"lawOwner": {"class": "MonadZip"}, "lawName": "Agreement with Apply pairing"}, "Proposed", "Coherence"]}
+      ]
+    },
+    {
+      "rationale": "Distributing over the argument is a different claim from the documented distribution over a choice of functions.",
+      "conclusions": [
+        {"kind": "original", "contents": [{"lawOwner": {"class": "Alt"}, "lawName": "Distribution over argument choice"}, "Proposed", "Coherence"]}
+      ]
+    },
+    {
+      "rationale": "The two pairings disagree on lists. Positional pairing skips the off-diagonal pairs produced by Cartesian application.",
+      "conclusions": [
+        {"kind": "supports", "contents": ["zip-apply", {"lawOwner": {"class": "MonadZip"}, "lawName": "Agreement with Apply pairing"}, "Differs"]}
+      ]
+    },
+    {
+      "rationale": "Function-major and choice-major enumeration give a different middle pair.",
+      "conclusions": [
+        {"kind": "supports", "contents": ["choice-order", {"lawOwner": {"class": "Alt"}, "lawName": "Distribution over argument choice"}, "Differs"]}
+      ]
+    },
+    {
+      "rationale": "Projections recover each function at the same environment.",
+      "conclusions": [
+        {"kind": "supports", "contents": ["reader0", {"lawOwner": {"class": "Applicative"}, "lawName": "Project after pairing"}, "Agrees"]}
+      ]
+    },
+    {
+      "rationale": "Pairing reconstructs the tuple at each environment.",
+      "conclusions": [
+        {"kind": "supports", "contents": ["reader1", {"lawOwner": {"class": "Applicative"}, "lawName": "Pair after projection"}, "Agrees"]}
+      ]
+    },
+    {
+      "rationale": "Discard returns the unique unit.",
+      "conclusions": [
+        {"kind": "supports", "contents": ["reader2", {"lawOwner": {"class": "Applicative"}, "lawName": "Discard after injection"}, "Agrees"]}
+      ]
+    },
+    {
+      "rationale": "Every total function to unit has the same value.",
+      "conclusions": [
+        {"kind": "supports", "contents": ["reader3", {"lawOwner": {"class": "Applicative"}, "lawName": "Inject after discard"}, "Agrees"]}
+      ]
+    },
+    {
+      "rationale": "A missing input loses its successful partner.",
+      "conclusions": [
+        {"kind": "supports", "contents": ["maybe0", {"lawOwner": {"class": "Applicative"}, "lawName": "Project after pairing"}, "Differs"]}
+      ]
+    },
+    {
+      "rationale": "Both projections fail or both succeed.",
+      "conclusions": [
+        {"kind": "supports", "contents": ["maybe1", {"lawOwner": {"class": "Applicative"}, "lawName": "Pair after projection"}, "Agrees"]}
+      ]
+    },
+    {
+      "rationale": "Discard returns the unique unit.",
+      "conclusions": [
+        {"kind": "supports", "contents": ["maybe2", {"lawOwner": {"class": "Applicative"}, "lawName": "Discard after injection"}, "Agrees"]}
+      ]
+    },
+    {
+      "rationale": "Discard loses the distinction between failure and success.",
+      "conclusions": [
+        {"kind": "supports", "contents": ["maybe3", {"lawOwner": {"class": "Applicative"}, "lawName": "Inject after discard"}, "Differs"]}
+      ]
+    },
+    {
+      "rationale": "An empty partner erases a nonempty input.",
+      "conclusions": [
+        {"kind": "supports", "contents": ["list0", {"lawOwner": {"class": "Applicative"}, "lawName": "Project after pairing"}, "Differs"]}
+      ]
+    },
+    {
+      "rationale": "Cartesian pairing adds off-diagonal pairs.",
+      "conclusions": [
+        {"kind": "supports", "contents": ["list1", {"lawOwner": {"class": "Applicative"}, "lawName": "Pair after projection"}, "Differs"]}
+      ]
+    },
+    {
+      "rationale": "Discard returns the unique unit.",
+      "conclusions": [
+        {"kind": "supports", "contents": ["list2", {"lawOwner": {"class": "Applicative"}, "lawName": "Discard after injection"}, "Agrees"]}
+      ]
+    },
+    {
+      "rationale": "Reinjection always gives a singleton.",
+      "conclusions": [
+        {"kind": "supports", "contents": ["list3", {"lawOwner": {"class": "Applicative"}, "lawName": "Inject after discard"}, "Differs"]}
       ]
     }
   ],

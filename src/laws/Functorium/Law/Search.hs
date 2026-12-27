@@ -83,7 +83,7 @@ compareSamples (Kit _ _ run) key xs = do
     let owner = case lawOwner ref of ClassOwner k -> classLabel k; _ -> ""
         statement = Text.intercalate "/" ("search" : owner : lawName ref : key)
         input = if null args then "no arguments" else Text.intercalate "; " args
-    pure (ref,Observation (LawSubject ref) key input statement left right)
+    pure (ref,Observation (LawSubject ref) key input statement left right Sampled)
   case rows of
     [] -> pure Nothing
     (ref,_):_ -> pure (Just (Trial ref key (length rows) (find ((==Differs) . caseOutcome) (map snd rows))))

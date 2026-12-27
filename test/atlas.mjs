@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { ownerId } from '../dist/laws.js'
+import { ownerId, projectCatalogue, witnessResult } from '../dist/laws.js'
 import { frontendOnly } from '../snapshot.mjs'
 import raw from '../dist/catalogue.json' with { type: 'json' }
 import { quotesFor, pinLink, catalogue, atlas, declarations, entries, lawReadings, lawLocations, operations, operationsOf, providersOf, slices, structuralLinks } from '../dist/data.js'
@@ -62,16 +62,45 @@ for (const [id, entry] of Object.entries(entries)) {
 }
 
 const { pairs, interactions, statuses, missingComparison, disagreements, roundTripCases } = atlas
-assert.deepEqual(comparisons, { pairs, interactions, statuses, missingComparison, disagreements, roundTripCases })
-assert.deepEqual(Object.keys(statuses).sort(), ['Counterexample','Extensional','Open','Required','Sampled'])
+const scoped = raw.schemaVersion >= 10
+if (scoped) {
+  const {pairs,interactions,disagreements,roundTripCases} = raw.atlas
+  assert.deepEqual(comparisons,{pairs,interactions,disagreements,roundTripCases})
+  assert(!('statuses' in raw.atlas || 'missingComparison' in raw.atlas))
+  for (const i of interactions) for (const r of [...i.laws, ...[i.binary,i.unit].flatMap(p=>p ? Object.values(p) : [])])
+    assert.deepEqual(Object.keys(r).sort(),['lawName','lawOwner'])
+  const bad = structuredClone(raw)
+  bad.atlas.interactions.at(-1).laws[0].lawName = 'not in the book'
+  assert.throws(()=>projectCatalogue(bad),/Missing interaction target/)
+  const missing = structuredClone(raw)
+  missing.lawBook.observations = missing.lawBook.observations.filter(t=>t.support!=='zip-apply')
+  assert.throws(()=>projectCatalogue(missing),/Unbacked disagreement/)
+  const witness = (kind,pair,right='0')=>witnessResult({left:'0',right,scope:{kind,contents:['Bool',pair]}})
+  for (const [kind,level] of [['exhaustive','Checked'],['proof','Proved']]) {
+    assert.equal(witness(kind,['0','1']),level)
+    for (const pair of [null,['0','0']]) {
+      assert.equal(witness(kind,pair),'Vacuous')
+      assert.equal(witness(kind,pair,'1'),'Counterexample')
+    }
+  }
+  assert.equal(witness('sampled',['0','1']),'Sampled')
+} else {
+  assert.deepEqual(comparisons, { pairs, interactions, statuses, missingComparison, disagreements, roundTripCases })
+  assert.deepEqual(Object.keys(statuses).sort(), ['Counterexample','Extensional','Open','Required','Sampled'])
+}
 for (const i of interactions) {
-  assert(i.instances.length)
+  assert(scoped ? i.instance.length : i.instances.length)
   for (const id of i.members) {
     const { operation, unit } = byId.get(id)
     assert.deepEqual(i.keys[id], { operation, unit })
   }
   for (const evidence of [...i.laws, ...[i.binary,i.unit].flatMap(t => t ? [t.section,t.retraction] : [])])
-    assert(statuses[evidence.status])
+    if (scoped) {
+      const {lawOwner,lawName} = evidence.law
+      const entry = catalogue.concepts[lawOwner.class]
+      assert.equal(entry.laws.find(l=>l.name===lawName).equation,evidence.claim)
+      assert(entry.instances.some(row=>row.type===evidence.instance))
+    } else assert(statuses[evidence.status])
 }
 assert.equal(vertices.length, downloads.length)
 // Several cells share a component. Pin its public name independently
@@ -159,7 +188,7 @@ assert.deepEqual(owner('Representable',"zip'Representable"), { f:'f' })
 const refs = c => catalogue.concepts[c].laws.flatMap(law => law.identifiers)
 for (const [c,d,n] of [['Representable','Representable','index'],['Contra.Representable','Contra.Representable','index'],
                        ['Lookup','Indexable','index'],['Monad','Applicative','pure'],['Key.Zip','Key.Zip','zip'],['Join','Bind','join']])
-  assert(refs(c).some(m => m.kind === 'method' && m.class === d && m.name === n), c+'.'+n)
+  assert(refs(c).some(m => m.kind === (scoped && c==='Join' ? 'presentation' : 'method') && m.class === d && m.name === n), c+'.'+n)
 // Older downloaded snapshots keep their original tree and display checks.
 const reviewed = raw.schemaVersion >= 8
 // These fixtures describe the printer, independent of the source readings.
@@ -226,6 +255,16 @@ for (const [cls, law] of [['Arrow','Independence'], ['ArrowChoice','Independence
   assert.deepEqual(identities(cls,law), [identity,identity])
 assert.deepEqual(identities('ArrowApply','Evaluation'), [categoryId])
 assert(refs('Monoidal').some(r => r.kind === 'presentation' && r.class === 'Applicative' && r.name === 'unit'))
+if (scoped) {
+  for (const c of Object.values(catalogue.concepts).filter(c=>c.kind==='presentation')) {
+    for (const law of c.laws) assert(law.identifiers.some(r=>r.kind==='presentation'),law.name)
+  }
+  const alt = interactions.find(i=>i.title==='Alternative')
+  const verdict = name=>alt.laws.find(l=>l.law.lawName===name).status
+  assert.equal(verdict('Left distribution (Apply)'),'Checked')
+  assert.equal(verdict('Distribution over argument choice'),'Counterexample')
+  assert.equal(verdict('Associativity'),'Open')
+}
 const sources = catalogue.lawSources
 const normalised = !frontendOnly || !!catalogue.lawCases
 function attribution(id,name) {
@@ -561,7 +600,7 @@ function auditBook(classes) {
     }
     for (const [id] of papers) expected.set(address('publication',id),null)
   }
-  const current = [3,4,5,6,7,8,9].includes(raw.schemaVersion)
+  const current = [3,4,5,6,7,8,9,10].includes(raw.schemaVersion)
   const claims = new Set()
   const pending = new Set()
   for (const {source, entries:rows} of lawReadings) {
@@ -796,7 +835,9 @@ function auditBook(classes) {
             assert(raw.hierarchy.projection.assessments[reason.law])
           }
           for (const [r,scope,bad,level] of raw.lawAssessment) {
-            assert(['ByType','ByLaws','Supported'].includes(level))
+            assert((scoped ? ['ByType','ByLaws','Checked','Proved'] : ['ByType','ByLaws','Supported']).includes(level))
+            if (['Checked','Proved'].includes(level))
+              assert(observations.some(t=>!t.subject.proposal && label(t.subject)===label(r) && witnessResult(t)===level))
             if (scope === 'Refuted' || bad.length) assert.equal(level,'ByType')
             if (level === 'Supported') assert(observations.some(t => label(t.subject)===label(r) && t.left===t.right))
           }

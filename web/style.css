@@ -438,7 +438,7 @@ dialog::backdrop{background:#0005;backdrop-filter:blur(2px)}
 .wire[data-level=Stated],.wire[data-level=Proposed]{stroke-dasharray:2 4}
 .wire[data-level=ByType]{stroke-dasharray:7 4}
 .wire[data-level=ByLaws]{stroke-dasharray:9 3 2 3}
-.wire[data-level=Supported]{stroke-width:2.7}
+.wire[data-level=Proved],.wire[data-level=Checked],.wire[data-level=Supported]{stroke-width:2.7}
 .wire[data-kind=optics]{stroke-dasharray:1 4;stroke-linecap:round}
 path.wire[data-level]:not([data-level=""]):not(.dep){stroke:var(--muted)}
 .proposalList{margin:0 0 22px;overflow-wrap:anywhere;font-size:var(--font-md)}

@@ -538,7 +538,7 @@ checkHierarchy = do
       without a = [p | p <- own, Proposes a `notElem` conclusions p]
       key = "edge/Strong/Arrow"
       old = H.previous ev
-      prior = old { H.levels = Map.singleton key H.Stated }
+      prior = old { H.levels = Map.singleton key "Stated" }
       bad change = isLeft (hierarchy catalogue { proposalEvidence = change })
   graph <- either (fail . Text.unpack) pure (hierarchy catalogue)
   check "only changes to covering arrows cross the wire" $
@@ -546,28 +546,37 @@ checkHierarchy = do
     ("Decide","Decidable",["f"]) `notElem` H.added graph &&
     ("Functor","Applicative",["f"]) `elem` H.suppressed graph
   check "a previous level is distinct from a new claim" $
-    H.transition ev { H.previous = prior } key H.Supported == (H.Supported,Just H.Stated) &&
-    H.transition ev key H.Supported == (H.Supported,Just H.Supported) &&
+    H.transition ev { H.previous = prior } key H.Checked == (H.Checked,Just "Stated") &&
+    H.transition ev key H.Checked == (H.Checked,Just "Supported") &&
     bad ev { H.previous = old { H.catalogueHash = "unversioned" } }
   check "renames translate class and edge endpoints without substring replacement" $
-    let release = old { H.levels = Map.fromList [("class/A",H.Stated),("edge/A/AA",H.ByLaws)] }
+    let release = old { H.levels = Map.fromList [("class/A","Stated"),("edge/A/AA","ByLaws")] }
         change = H.transition ev { H.previous = release, H.renames = [("A","B")] }
-    in change "class/B" H.Supported == (H.Supported,Just H.Stated) &&
-       change "edge/B/AA" H.Stated == (H.Stated,Just H.ByLaws) &&
+    in change "class/B" H.Checked == (H.Checked,Just "Stated") &&
+       change "edge/B/AA" H.Stated == (H.Stated,Just "ByLaws") &&
        change "edge/A/AA" H.Stated == (H.Stated,Nothing)
   check "ambiguous, shadowing and dangling migrations are rejected" $
     case H.renames ev of
       (a,b):rest -> all (\rs -> bad ev { H.renames = rs })
         [[(a,b),(a,b)], [(a,b),(a,"Other")], [("absent",b)], [(a,"absent")], [(a,a)], (a,"Functor"):rest]
       [] -> False
-  check "each earlier class needs continuity or a stated retirement" $
+  check "release comparison accounts for dropped names, renames and new facts independently" $
     let verify migration@(before,_) =
           let missing = ev { H.renames = filter (/=migration) (H.renames ev) }
               retirement = record { ourStatements = extra "Replaced by an existing class" (Retire before ["Functor"]) }
               retire e = hierarchy catalogue { proposalEvidence = e, lawRecord = retirement }
-          in bad missing && either (const False) (const True) (retire missing) && isLeft (retire ev)
+              dropped = H.changes <$> hierarchy catalogue { proposalEvidence = missing }
+              current = "class/" <> snd migration
+              original = "class/" <> before
+          in Map.lookup current (H.changes graph) == Just (H.Renamed original) &&
+             fmap (Map.lookup original) dropped == Right (Just H.Dropped) &&
+             fmap (Map.lookup current) dropped == Right (Just H.New) &&
+             either (const False) (const True) (retire missing) && isLeft (retire ev)
     in not (null (H.renames ev)) && all verify (H.renames ev)
   check "unbacked, duplicate, conflicting and cyclic proposals fail" $
+    reject (extra "Unknown" (Retire "NeverExisted" ["Functor"])) &&
+    reject (extra "Unknown" (UsesWitness "class/Branch" "not-an-observation")) &&
+    reject (extra "Unknown" (DerivesOperation "Phantom" "nonexistent")) &&
     reject (extra "" (Restate "Arrow" "Choice")) &&
     reject (extra "Duplicate" (Introduce "Branch" "Branch")) &&
     reject (extra "Conflict" (Withdraw "Apply" "Bind")) &&
@@ -615,6 +624,11 @@ checkCatalogue = do
       classRefs c = concatMap identifiers (laws (documentation (concepts catalogue Map.! Class c)))
       erase (MethodRef Category "id") = builtin QId
       erase ref = ref
+  check "an interaction references a book law on the named carrier" $
+    let orphan = JSON.object ["instance" JSON..= (["base:Data.List.List"] :: [Text.Text]),
+          "laws" JSON..= [LawRef (ClassOwner Alt) "not in the book"]]
+        altered = (atlas catalogue) { atlasInteractions = toJSON [orphan] }
+    in broken catalogue { atlas = altered }
   check "private paths cannot enter keys or supporting statement addresses" $
     all (not . publicAddress) ["ghc-internal:Max", "search/Alt/x/ghc-internal:Par1",
       "containers:Data.Sequence.Internal.Seq", "search/Alt/x/p:Internal.T"] &&
@@ -867,7 +881,7 @@ checkCatalogue = do
   check "scope is independent of outcomes, rejects conflicts and checks statement identity" $
     let sampleFor fs = (sample [good { docDisposition = Written ref f (review "fmap id = id") } | f <- fs])
           { ourStatements = [statement (Supports "proof" (LawSubject ref) Differs)] }
-        observation = Observation (LawSubject ref) ["Example"] "x = 0" "proof" "0" "error"
+        observation = Observation (LawSubject ref) ["Example"] "x = 0" "proof" "0" "error" Sampled
         verify record t = validateEvidence (\r h -> r == ref && h == ["Example"]) record [t]
         reading = sampleFor [Required]
         named = Only (NamedHead "Example" [] :| [])
@@ -880,7 +894,15 @@ checkCatalogue = do
            level xs = fmap (supportLevelOf . (Map.! ref)) (decisions scoped xs)
            match headId = observation { caseInstance = [headId], caseRight = "0" }
        in level [match "Example"] == Right ByLaws &&
-          level [observation, match "Other"] == Right Supported &&
+          level [observation, match "Other"] == Right ByLaws &&
+          let witness scope = (match "Other") { caseScope = scope }
+              booleans = exhaustive "Bool" [False,True]
+          in level [witness booleans] == Right Checked &&
+             level [witness (Proof "Both sides reduce to x" (Just ("0","1")))] == Right Proved &&
+             all (\xs -> level [witness (exhaustive "Carrier" xs)] == Right ByLaws)
+               [[],[True],[False,False]] &&
+             isLeft (verify reading observation { caseScope = Exhaustive "" Nothing }) &&
+             isLeft (verify reading observation { caseScope = Exhaustive "Bool" (Just ("0","0")) }) &&
           level [match "Example", observation { caseInstance = ["Other"] }] == Right ByType &&
           fails [Ideal,FailsAt heads] && isLeft (decision [named,FailsAt heads]) &&
           isLeft (decision [UpToLaziness heads,FailsAt heads]) &&

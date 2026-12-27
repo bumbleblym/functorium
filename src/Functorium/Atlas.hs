@@ -187,11 +187,9 @@ atlas concepts = M.Atlas
   , M.atlasSlices = slices docs
   , M.atlasPairs = toJSON E.comparisons
   , M.atlasInteractions = toJSON (map (I.interactionJSON key) I.interactions)
-  , M.atlasStatuses = I.statuses
-  , M.atlasMissingComparison = Text.pack (show I.Open)
   , M.atlasRoundTripCases = toJSON I.roundTripCases
   , M.atlasDisagreements = toJSON
-      [object ["operation" .= key t, "instance" .= inst, "left" .= a, "right" .= b, "evidence" .= e]
+      [object ["operation" .= key t, "instance" .= inst, "left" .= a, "right" .= b, "law" .= e]
       | (t,inst,a,b,e) <- I.disagreements]
   }
   where docs c = M.documentation (concepts Map.! M.Class c)

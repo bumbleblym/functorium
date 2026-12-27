@@ -4,7 +4,7 @@
 {-# LANGUAGE DeriveGeneric #-}
 {-# LANGUAGE OverloadedStrings #-}
 
--- | Domain vocabulary and version 7 of the JSON interchange format.
+-- | Domain vocabulary and version 10 of the JSON interchange format.
 module Functorium.Model
   ( Catalogue (..), schemaVersion, checkBuild, checkedExport, lawAssessment, hierarchy
   , ClassId (..), PresentationId (..), ConceptId (..), conceptName
@@ -15,7 +15,7 @@ module Functorium.Model
   ) where
 
 import Functorium.Universe (localIds)
-import Control.Monad (unless)
+import Control.Monad (unless, forM_)
 import Data.Aeson
 import Data.Aeson.Types (parseEither)
 import qualified Data.ByteString.Lazy as BL
@@ -100,8 +100,6 @@ data Atlas = Atlas
   , atlasSlices :: [Value]
   , atlasPairs :: Value
   , atlasInteractions :: Value
-  , atlasStatuses :: Map Text Text
-  , atlasMissingComparison :: Text
   , atlasRoundTripCases :: Value
   , atlasDisagreements :: Value
   } deriving (Eq, Show, Generic)
@@ -133,7 +131,7 @@ data Catalogue = Catalogue
 
 -- | The schema accepted and emitted by the Aeson instances.
 schemaVersion :: Int
-schemaVersion = 9
+schemaVersion = 10
 
 instance ToJSON Example
 instance FromJSON Example
@@ -241,7 +239,9 @@ hierarchy c = do
   unless (Map.keysSet (H.parameters evidence) ==
           Set.fromList [conceptName k | k@Class{} <- Map.keys (concepts c)]) (Left "Incomplete hierarchy")
   methods <- either (Left . Text.pack) Right (traverse (parseEither entry) (atlasProvisions index))
-  H.project evidence (lawCases c) (lawRecord c) statements (Map.fromList methods) parents
+  nodeIds <- either (Left . Text.pack) Right $
+    traverse (parseEither (withObject "operation" (.: "id"))) (atlasOperations index)
+  H.project evidence (lawCases c) (lawRecord c) statements (Map.fromList methods) nodeIds parents
 
 instance ToJSON Catalogue where
   toJSON c = object
@@ -321,6 +321,23 @@ instance FromJSON Catalogue where
     c <- Catalogue versions lang sources sets record cases checked items edges <$> (o .: "comparisons" >>= traverse comparison) <*> pure evidence <*> o .: "atlas"
     unless (all (\e -> all (`Map.member` declared) [superclass e,subclass e]) (atlasSuperclasses (atlas c)))
       (fail "Missing superclass endpoint")
+    let checkLink inst ref = unless (known ref inst && maybe False (any ((==lawName ref) . name))
+                                     (Map.lookup (lawOwner ref) groups)) (fail "Unknown law or carrier in interaction")
+    interactions <- parseJSON (atlasInteractions (atlas c))
+    forM_ (interactions :: [Object]) $ \i -> do
+      inst <- i .: "instance"
+      obligations <- i .: "laws"
+      mapM_ (checkLink inst) (obligations :: [LawRef])
+      forM_ ["binary","unit"] $ \field -> do
+        pair <- i .:? field
+        forM_ pair $ \trip -> mapM_ (\side -> trip .: side >>= checkLink inst) ["section","retraction"]
+    mismatches <- parseJSON (atlasDisagreements (atlas c))
+    forM_ (mismatches :: [Object]) $ \row -> do
+      inst <- row .: "instance"
+      ref <- row .: "law"
+      checkLink inst ref
+      unless (any (\t -> caseSubject t == LawSubject ref && caseInstance t == inst && caseOutcome t == Differs) cases)
+        (fail "Disagreement without counterexample")
     expected <- either (fail . Text.unpack) pure (hierarchy c)
     actual <- h .: "projection"
     unless (actual == toJSON expected) (fail "Inconsistent hierarchy")

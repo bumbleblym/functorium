@@ -58,12 +58,13 @@ for (const i of interactions) {
 const evidence = interactions
   .filter((i) => i.binary)
   .map((i) => [i.title, ...[i.binary, i.unit].flatMap((p) => [p.section.status, p.retraction.status])])
-const yes = 'Extensional',
+const scoped = !!interactions[0].instance
+const yes = scoped ? 'Checked' : 'Extensional', unit = scoped ? 'Vacuous' : yes,
   no = 'Counterexample'
 assert.deepEqual(evidence, [
-  ['Reader r', yes, yes, yes, yes],
-  ['Maybe', no, yes, yes, no],
-  ['Finite lists', no, no, yes, no],
+  ['Reader r', yes, yes, unit, unit],
+  ['Maybe', no, yes, unit, no],
+  ['Finite lists', no, no, unit, no],
 ])
 console.log('120 pairs, 40 edges, references and independent binary/unit identities checked')
 
