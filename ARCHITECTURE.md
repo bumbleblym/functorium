@@ -118,8 +118,8 @@ bodies and the start lines of quoted instance implementations. The
 splice checks the raw equation against that passage, the stored
 rendering against haddock-library for module docs or the literal
 quotation for documents, and the
-stored printing against the typed term. Each `Written` assertion
-records its force and needs reasons exactly when rendered and printed
+stored printing against the typed term. Each quoted law attribution
+records its attitude and needs reasons exactly when rendered and printed
 differ after collapsing whitespace and reading `≡` as `=`. Boolean
 `==` stays distinct. [LAW.md](LAW.md) describes the review process.
 
@@ -130,11 +130,19 @@ keyboard or touch reveals its quotations and the links derived from
 their pins.
 
 [LawExchange](src/Functorium/LawExchange.hs) produces the portable
-schema 13 `lawBook`. Owner blocks hold expressions indexed into the symbol table.
+schema 14 `lawBook`. Owner blocks hold expressions indexed into the symbol table.
 A symbol carries its fixity and any special role determined by quoted
 identity. Only law sets need an explicit context mapping. A presentation’s
 class comes from its equivalence. Modules use the catalogue package
-versions. Modules and works address shared quotation and assertion tables.
+versions. The only authored records are readings. A dated Functorium reading
+shares the package versions of its observations. A source owns its words,
+links and coverage notes. In `lawBook.facts`, one canonical row per
+ground proposition carries its signed attributions by passage number and
+the producer’s witness results. The same traversal numbers module, document
+and local passages in both readers. Polarity is a coordinate on the row.
+Opposite polarities at the same proposition and edition conflict. Different
+attitudes need not conflict. A requirement for every instance and a report
+about a named instance answer different questions.
 The semantic hash pins the index, trial coverage, assessment and
 release versions. The decoder checks symbols and method uses against
 the declarations and fixities in the exchange. Class, presentation,
@@ -176,14 +184,11 @@ and for locating authored notes. Experiment lookup uses the actual
 `Typeable` identity and the same type translation as the declaration.
 The search takes its effect carrier from the type of the observation kit.
 
-Each observation names a supporting statement fixing its subject and
-outcome. The subject can be a law reference or a proposal key. A denial
-specifies its witness ID, input and both results. The splice checks
-these against a typed experiment. Named failures and qualifications
-about laziness are explicit in the reading. They can accompany a
-general requirement. A documented failure contributes a violation even
-when no experiment reaches that instance. A laziness qualification
-limits the equality being tested.
+An observation evaluates the exact proposition named by its witness link.
+A report of failure can be reproduced, still unconfirmed, or scoped to
+another version. A failure without a matching external report is displayed
+as unreported. Evidence at another head or on a different law cannot
+reproduce a report. Only evaluations count towards checked support.
 
 [Search](src/laws/Functorium/Law/Search.hs) generates typed probes from
 the signature and intersection of eligible class dictionaries. The
@@ -718,7 +723,7 @@ requires `Semialign` so `Align` still inherits it through `Union`.
 
 ### Proposed prerequisites
 
-Since schema 8 the catalogue stores proposals as `Proposes` assertions in the reading index.
+Hierarchy propositions share the same reading and evidence index as laws.
 `ParentsOf` is a complete replacement. `RequireParent` records a published
 requirement that may already be implied. A missing prerequisite needs
 `Withdraw` and a retired class needs `Retire` with its replacements.

@@ -1,8 +1,13 @@
 // Project the law index for the inspector. A downloaded v1 snapshot
 // already contains its display fields. Never mutate the imported JSON.
+import { sourceViews } from './facts.js'
 export function projectCatalogue(data) {
+  return projectViews(sourceViews(data))
+}
+
+export function projectViews(data) {
   if (data.schemaVersion === 1) return data
-  const current = [3,4,5,6,7,8,9,10,11,12,13].includes(data.schemaVersion)
+  const current = [3,4,5,6,7,8,9,10,11,12,13,14].includes(data.schemaVersion)
   if (!current && data.schemaVersion !== 2) throw new Error('Unsupported catalogue version')
   const {symbols,blocks,contexts,quotations,claims:facts,modules,works,editorial,observations,articles} = data.lawBook
   const reviewed = data.schemaVersion >= 8
@@ -160,6 +165,8 @@ export function projectCatalogue(data) {
         : forces.has('only') ? 'Named' : 'Refuted'
       const labels = current ? named.map(([n,args]) => [n.split(/[.:]/).at(-1),...args].join(' ')) : named
       const info = status[name] = {...original,verdict,...(labels.length ? {named:[...new Set(labels)]} : {})}
+      if (data.reports) info.reports = data.reports.filter(t=>key(t.ref)===k)
+        .map(({head,status})=>({instance:instanceName(id,head,true),status}))
       if (current && owner.class) info.tested = trials.get(k)?.length ?? 0
       if (data.schemaVersion >= 11) {
         const {base,heads} = assessment.get(k)

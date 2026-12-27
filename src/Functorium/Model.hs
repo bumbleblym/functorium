@@ -131,7 +131,7 @@ data Catalogue = Catalogue
 
 -- | The schema accepted and emitted by the Aeson instances.
 schemaVersion :: Int
-schemaVersion = 13
+schemaVersion = 14
 
 instance ToJSON Example
 instance FromJSON Example

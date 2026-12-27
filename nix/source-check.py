@@ -99,6 +99,8 @@ def check(record, packages):
         except (KeyError, ValueError) as e:
             failures.append(f"Unread target {pin}: {e}")
     for reading in record["readings"]:
+        if "functorium" in reading:
+            continue
         if "module" in reading:
             default = dict(kind="moduleSource", contents=[reading["package"], reading["module"]["name"]])
         else:

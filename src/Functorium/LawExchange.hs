@@ -10,10 +10,9 @@ import Control.Monad (unless,forM_)
 import Data.Aeson
 import Data.Aeson.Types (Parser)
 import Data.Char (toLower)
-import Data.Foldable (toList)
+import qualified Functorium.Law.Facts as F
 import qualified Data.IntMap as IntMap
 import qualified Data.List.NonEmpty as NE
-import Data.List (nub)
 import Data.Map.Strict (Map)
 import qualified Data.Map.Strict as Map
 import Data.Text (Text)
@@ -26,10 +25,6 @@ import GHC.Generics (Generic)
 -- Only law sets need their own class context. A presentation's class
 -- comes from the equivalence relation, a class law's from its owner.
 data Block = Block { owner :: Owner, definitions :: [LawF Symbol] } deriving (Generic, Eq)
--- The same sentence can be published at multiple locations, and
--- different readings of it can concern different owners.
-type Link = (Int, NE.NonEmpty Int, Site)
-
 -- One closed inventory of printer roles. Wire keys and uniqueness checks
 -- follow it even for builtins absent from the published equations.
 data Role = Pair | Minus | Dot | Identity deriving (Bounded,Enum,Eq,Ord,Show)
@@ -65,13 +60,7 @@ data Exchange = Exchange
   , symbols :: Vocabulary
   , blocks :: [Block]
   , contexts :: Contexts
-  , quotations :: [Text]
-  , claims :: [Disposition]
-  , modules :: [(Package, ModuleF Link)]
-  , works :: [DocumentF Link]
-  , statements :: [EditorialStatement]
-  , pending :: [(Text,Pin)]
-  , observations :: [Observation]
+  , facts :: F.Normal
   , trials :: [(LawRef,[([Text],Int,Maybe Text)])]
   , articles :: Map ConceptId Selection
   } deriving (Generic, Eq)
@@ -97,19 +86,10 @@ encodeBook (Language vocabulary scope) sources record cases checked groups =
   Exchange pinKinds vocabulary
     [Block who (map (fmap (\r -> Map.findWithDefault (Symbol (-1)) r table)) ls) | (who,ls) <- Map.toAscList groups]
     scope
-    (Map.keys quotes) (Map.keys facts)
-    [(p,fmap link m) | (p,m) <- ms]
-    (map (fmap link) ds) (ourStatements record) (unread record) cases (Map.toAscList checked) (Map.map project sources)
+    (F.indexRecord record cases) (Map.toAscList checked) (Map.map project sources)
   where
-    ms = [(pkgName p,m) | p <- recordPackages record, m <- pkgModules p]
-    ds = documents record
     project src = Selection (coverage src) sel (lawless src)
       where sel = case selection src of Excerpt{} -> Editorial; other -> other
-    ps = concatMap (toList . snd) ms ++ concatMap toList ds
-    intern xs = Map.fromList (zip (Map.keys (Map.fromList [(x,()) | x <- xs])) [0..])
-    quotes = intern (map quotationText ps)
-    facts = intern (concatMap (toList . assertions) ps)
-    link (Passage t at as) = (quotes Map.! t,fmap (facts Map.!) as,at)
     table = Map.fromList (zip [r | (r,_,_) <- vocabulary] (map Symbol [0..]))
 
 -- All decoding inputs, including the names of special operators,
@@ -129,24 +109,19 @@ readBook versions value = do
       group (Block who ls) = do
         xs <- traverse expand ls >>= audited . uniqueLaws
         pure (who,xs)
-      lookupId table i = maybe (fail "Missing reading reference") pure (IntMap.lookup i table)
-      quote = lookupId (IntMap.fromList (zip [0..] (quotations index)))
-      fact = lookupId (IntMap.fromList (zip [0..] (claims index)))
-      passage (t,as,at) = Passage <$> quote t <*> pure at <*> traverse fact as
   let vocabulary = symbols index
       special tag = case [r | (r,_,Just key) <- vocabulary, tag == key] of
         [r@Builtin{}] -> pure r
         _ -> fail ("Missing or ambiguous builtin " ++ tagFor tag)
   roles <- traverse special (Map.fromList [(r,r) | r <- [minBound..maxBound]])
-  ms <- traverse (traverse (traverse passage)) (modules index)
-  ds <- traverse (traverse passage) (works index)
-  let record = assemble
-        [PackageRecord p v [m | (pkg,m) <- ms, pkg == p] | p <- nub (map fst ms), Just v <- [Map.lookup p versions]]
-        ds (statements index) (pending index)
+  (record,cases) <- F.project (facts index)
+  let ms = [(pkgName p,m) | p <- recordPackages record, m <- pkgModules p]
+  unless (all (\p -> Map.lookup (pkgName p) versions == Just (pkgVersion p)) (recordPackages record))
+    (fail "Inconsistent reading versions")
+  let
       articlesFor (Class c) (Selection origin sel exceptions) = pure (projectArticle record c origin sel exceptions)
       articlesFor _ _ = fail "Article without class"
       lang = Language (symbols index) (contexts index)
-      cases = observations index
       checked = Map.fromList (trials index)
   sources <- Map.traverseWithKey articlesFor (articles index)
   groups <- Map.fromList <$> traverse group (blocks index)

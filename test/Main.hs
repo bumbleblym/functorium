@@ -12,7 +12,7 @@ import qualified Data.Aeson.KeyMap as KeyMap
 import Data.Either (isLeft)
 import Data.Function (on)
 import qualified Data.Text as Text
-import Data.List (nub, permutations)
+import Data.List (nub, permutations, sortOn)
 import qualified Data.List.NonEmpty as NE
 import Data.List.NonEmpty (NonEmpty (..))
 import qualified Data.Map.Strict as Map
@@ -603,14 +603,14 @@ checkHierarchy = do
           _ -> False
     in all violation [("Duplication","nonempty-45"),("Duplication","tree-45"),("Extraction","store-45")]
   check "a rule change requires the prior evidence to survive" $
-    let rules = H.ruleChanges graph
+    let changesOfRule = H.ruleChanges graph
         missing = hierarchy catalogue { proposalEvidence = ev { H.previous = old { H.mappedFailures = [] } } }
         replaced = hierarchy catalogue { proposalEvidence = ev { H.previous = old
           { H.passedModels = [(key,"another model")] } } }
         alt = "edge/Plus/Alternative"
-    in Map.lookup key rules == Just "ModelScope" && Map.lookup alt rules == Just "BindingViolation" &&
+    in Map.lookup key changesOfRule == Just "ModelScope" && Map.lookup alt changesOfRule == Just "BindingViolation" &&
        (Map.notMember key . H.ruleChanges <$> replaced) == Right True &&
-       Map.notMember "class/Phantom" rules && (Map.notMember alt . H.ruleChanges <$> missing) == Right True
+       Map.notMember "class/Phantom" changesOfRule && (Map.notMember alt . H.ruleChanges <$> missing) == Right True
   check "a previous level is distinct from a new claim" $
     H.transition ev { H.previous = prior } key H.Checked == (H.Checked,Just "Stated") &&
     H.transition ev key H.Checked == (H.Checked,Just "Supported") &&
@@ -765,7 +765,9 @@ checkCatalogue = do
       empty = assemble
         [mapClasses clear p { pkgModules = map clearModule (pkgModules p) }
         | p <- recordPackages audit] [] [] []
-      regroup tree ps = assemble ps (documents tree) (ourStatements tree) (unread tree)
+      regroup tree ps =
+        let r = assemble ps (documents tree) (ourStatements tree) (unread tree)
+        in r { recordReadings = recordReadings r ++ [e | e@LocalReading{} <- recordReadings tree] }
       edit f tree = regroup tree (map f (recordPackages tree))
       withDocs tree ds = assemble (recordPackages tree) ds (ourStatements tree) (unread tree)
       digest = Text.replicate 64 "a"
@@ -807,7 +809,7 @@ checkCatalogue = do
         viaReport = sample [link (DocumentTarget "report")]
         terminal = (link target) { docDisposition = Outside Leastness "Order required" }
         at l e = (l,NE.fromList (passagesOf [e]))
-        doc = Document "report" cited (Doi "10.1234/article" digest) Report [at (Page 2) terminal,at (Section "Proof") (link (ClassTarget Applicative))]
+        doc = Document "report" cited (Doi "10.1234/article" digest) [at (Page 2) terminal,at (Section "Proof") (link (ClassTarget Applicative))]
         tree = (withDocs viaReport [doc])
         revisit = doc { entries = at (Equation "2a") (link target) : entries doc }
         referFromMethod c = c { clsMethods = [(n,passagesOf [link target | n == "fmap"]) | (n,_) <- clsMethods c] }
@@ -914,7 +916,7 @@ checkCatalogue = do
     let obj = toJSON (Outside Leastness "Order required")
         extra (JSON.Object o) = JSON.Object (KeyMap.insert "printed" (toJSON expected) o)
         extra v = v
-        decode v = eitherDecode (encode v) :: Either String Disposition
+        decode v = eitherDecode (encode v) :: Either String ReadingItem
     in not (isLeft (decode obj)) && isLeft (decode (extra obj))
   check "one assertion per source and law, independent of the owner" $
     let other = functorDocs (\c -> c { clsMethods = [(n,passagesOf [good | n == "fmap"]) | (n,_) <- clsMethods c] }) (sample [good])
@@ -958,7 +960,7 @@ checkCatalogue = do
     in validateReadings empty [] == Right () && rejectsTree missingOne
   check "scope is independent of outcomes, rejects conflicts and checks statement identity" $
     let sampleFor fs = (sample [good { docDisposition = Written ref f (review "fmap id = id") } | f <- fs])
-          { ourStatements = [statement (Supports "proof" (LawSubject ref) Differs)] }
+          { ourStatements = [statement (ExpectationFor "proof" (LawSubject ref) Differs)] }
         observation = Observation (LawSubject ref) ["Example"] "x = 0" "proof" "0" "error" Sampled
         verify record t = () <$ validateEvidence terms (\r h -> r == ref && h == ["Example"]) record [t]
         reading = sampleFor [Required]
@@ -983,11 +985,11 @@ checkCatalogue = do
              isLeft (result [booleans { caseInput = "" }]) &&
              isLeft (result [booleans { caseLeft = "1", caseRight = "1" }]) &&
           level [match "Example", observation { caseInstance = ["Other"] }] == Right ByType &&
-          fails [Ideal,FailsAt heads] && isLeft (decision [named,FailsAt heads]) &&
-          isLeft (decision [UpToLaziness heads,FailsAt heads]) &&
+          fails [Ideal,FailsAt heads] && fails [named,FailsAt heads] &&
+          fails [UpToLaziness heads,FailsAt heads] &&
           (fmap (\d -> not (binds d ["Example"]) && null (violations d) && lazyInstances d == NE.toList heads)
              (decision [Required,UpToLaziness heads]) == Right True) &&
-       all (isLeft . decision) [[Required,Ideal],[named,Required],[Ideal,Denial "bad" "i" "a" "b"]] &&
+       all fails [[Required,Ideal],[named,Required]] &&
        all (isLeft . verify reading) [observation { caseSupport = "unknown" },
          observation { caseRight = "0" }, observation { caseInstance = ["Other"] }] &&
        isLeft (verify reading { ourStatements = [] } observation)
@@ -1010,7 +1012,7 @@ checkCatalogue = do
         step = Congruence Reflexivity (Hypothesis 0)
         derivation = step :| [Symmetry step]
         record = empty { ourStatements = [statement (Original ref Proposed Structural),
-                          statement (Supports "example" (LawSubject ref) Agrees)] }
+                          statement (ExpectationFor "example" (LawSubject ref) Agrees)] }
         proof steps xs = provedTrial steps (LawSubject ref) ["Test"] "x = y" "example" (checkInputs xs (const True))
         prove row table = fmap ((`atCarrier` ["Test"]) . (Map.! ref)) $
           validateEvidence table (\_ _ -> True) record [row]
@@ -1046,11 +1048,11 @@ checkCatalogue = do
         assume l = l
         revise entry = let doc = documentation entry in entry { documentation = doc { laws = map assume (laws doc) } }
         record = lawRecord catalogue
-        s = statement (Supports "presentation" (LawSubject target) Agrees)
+        s = statement (ExpectationFor "presentation" (LawSubject target) Agrees)
         fixture headId step = catalogue
           { concepts = Map.adjust revise form (concepts catalogue)
           , lawRecord = record { ourStatements = s : ourStatements record }
-          , lawCases = provedTrial (step :| []) (LawSubject target) headId "Bool" "presentation"
+          , lawCases = sortOn (\t -> (caseSubject t, caseInstance t)) $ provedTrial (step :| []) (LawSubject target) headId "Bool" "presentation"
                          (checkInputs [False,True] (const True)) : lawCases catalogue }
         decode = eitherDecode . encode :: Catalogue -> Either String Catalogue
     in case instances (documentation (concepts catalogue Map.! Class Bind)) of
@@ -1085,7 +1087,7 @@ checkCatalogue = do
                               caseSubject t == LawSubject r, caseInstance t == h]]
         dropLink w s = do
           ds <- NE.nonEmpty [d | d <- NE.toList (conclusions s), case d of
-                              Supports k _ _ -> w /= k
+                              ExpectationFor k _ _ -> w /= k
                               _ -> True]
           pure s { conclusions = ds }
     in case failed of
@@ -1117,8 +1119,8 @@ checkCatalogue = do
     let results = lawCases catalogue
         verify ts = () <$ validateEvidence terms (\_ _ -> True) audit ts
         witnesses = [t | t <- results, LawReading _ es <- lawReadings audit, e <- es,
-                         Written _ (Denial k _ _ _) _ <- [docDisposition e], caseSupport t == k]
-        rejectsChange t changed = isLeft (verify (changed : filter (/=t) results))
+                         Written _ (Counterexample k) _ <- [docDisposition e], caseSupport t == k]
+        rejectsChange t changed = isLeft (checkBuild catalogue { lawCases = changed : filter (/=t) results })
         guarded t = isLeft (verify (filter (/=t) results)) && all (rejectsChange t)
           [t { caseInput = "wrong witness" }, t { caseLeft = "other result" },
            t { caseRight = caseLeft t }, t { caseRight = "wrong right side" },

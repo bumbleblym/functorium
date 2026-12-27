@@ -4,6 +4,9 @@ import Control.Monad (unless)
 import Data.Either (isLeft)
 import Functorium.Law
 import Functorium.Laws
+import qualified Functorium.Law.Facts as F
+import qualified Data.Map.Strict as M
+import Data.Aeson.Types (parseEither)
 
 main :: IO ()
 main = do
@@ -26,3 +29,26 @@ main = do
         _ -> p
       changed = bookRecord { recordReadings = map (fmap stale) (recordReadings bookRecord) }
   unless (isLeft (validateReadings changed claims)) (fail "Stale re-export source version passed")
+
+  let ix = F.indexRecord bookRecord lawCases
+      rows = F.propositions ix
+      parse = parseEither F.project
+      bad rs = isLeft (parse ix {F.propositions = rs})
+      versions = M.unions [vs | LocalReading _ vs _ <- F.readings ix]
+      later c = c { F.about = Just (M.singleton "comonad" "0") }
+      other r = r { F.attributions = [(i,later c) | (i,c) <- F.attributions r] }
+      results = map (F.agreement versions) rows
+      statuses = [r | r <- rows,F.agreement versions r == Just F.Reproduced]
+  unless (parse ix == Right (bookRecord,lawCases) && bad (rows ++ rows) &&
+          bad [r { F.evidence = [] } | r <- rows] &&
+          bad [r { F.attributions = [] } | r <- rows]) (fail "Invalid proposition index passed")
+  unless (not (null statuses) && Just F.Unreported `elem` results &&
+          all (\r -> F.agreement versions (other r) == Just F.Unreported &&
+                     F.agreement versions r {F.evidence=[]} == Just F.NotReproduced) statuses)
+    (fail "Reports and trials were conflated")
+  (row, (i,c)) <- case [(r,a) | r <- rows, a@(_,v) <- F.attributions r, F.polarity v == Holds] of
+    x:_ -> pure x
+    [] -> fail "No positive attribution"
+  let add a = F.conflict versions row {F.attributions=[(i,c),(i,a)]}
+  unless (add c {F.polarity=Fails} && not (add c {F.attitude=Recommends}) &&
+          not (add (later c) {F.polarity=Fails})) (fail "Polarity or version ignored")

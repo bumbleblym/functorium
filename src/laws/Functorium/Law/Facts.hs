@@ -1,0 +1,221 @@
+{-# LANGUAGE DeriveGeneric, OverloadedStrings #-}
+-- These generic interchange codecs run once per build. Avoid specialising Aeson.
+{-# OPTIONS_GHC -O0 #-}
+module Functorium.Law.Facts
+  ( Authored, Normal(..), Proposition(..), Row(..), Credit(..), Attitude(..), Polarity(..)
+  , compile, project, indexRecord, conflict, agreement, Agreement(..) ) where
+
+import Control.Monad (unless,forM_)
+import Data.Aeson hiding (Result)
+import Data.Aeson.Types (Parser)
+import Data.Foldable (toList)
+import Data.List (sort,nub)
+import qualified Data.List.NonEmpty as NE
+import qualified Data.Map.Strict as M
+import Data.Text (Text)
+import qualified Data.Text as T
+import Data.Traversable (mapAccumL)
+import Functorium.Law.Reading
+import GHC.Generics (Generic)
+
+-- A signed proposition is (polarity, proposition). Intern the unsigned
+-- part, so contradictory testimony and failed trials meet in one row.
+data Proposition = LawAt LawRef Extent Precision | Hierarchy Proposal | ModelAt Text Text
+  deriving (Eq,Ord,Show,Generic)
+data Credit = Credit
+  { attitude :: Attitude, polarity :: Polarity, review :: Maybe Review
+  , witness :: Maybe Text, original :: Maybe (Provenance,LawKind)
+  , about :: Maybe (M.Map Text Text) } deriving (Eq,Show,Generic)
+
+-- The source owns the words, locations, references and coverage notes.
+data WordsAt = WordsAt { quotationTextAt :: Text, position :: Maybe Site
+                       , references :: [(Target,Text)], coverageNotes :: [ReadingItem] }
+  deriving (Eq,Show,Generic)
+data Inline = Inline WordsAt [(Proposition,Credit)]
+data Authored = Authored [Reading Inline] [(Text,Pin)]
+data Result = Result Text Text Text Text WitnessScope deriving (Eq,Show,Generic)
+data Row = Row { proposition :: Proposition, attributions :: [(Int,Credit)], evidence :: [Result] }
+  deriving (Eq,Show,Generic)
+data Normal = Normal { readings :: [Reading WordsAt], propositions :: [Row], pending :: [(Text,Pin)] }
+  deriving (Eq,Show,Generic)
+
+instance FromJSON Authored where
+  parseJSON = withObject "reading" $ \o -> do
+    unless (length o == 2) (fail "Only readings and pending pins may be authored")
+    Authored <$> o .: "readings" <*> o .: "unread"
+instance FromJSON Inline where
+  parseJSON = withObject "passage" $ \o -> do
+    loc <- o .:? "site"
+    unless (length o == maybe 4 (const 5) loc) (fail "Unknown passage field")
+    Inline <$> (WordsAt <$> o .: "quotationText" <*> pure loc <*> o .: "references" <*> o .: "notes")
+           <*> o .: "attributions"
+
+instance ToJSON Proposition where toJSON = genericToJSON opts
+instance FromJSON Proposition where parseJSON = genericParseJSON opts
+instance ToJSON Credit where toJSON = genericToJSON opts
+instance FromJSON Credit where parseJSON = genericParseJSON opts
+instance ToJSON WordsAt where toJSON = genericToJSON opts
+instance FromJSON WordsAt where parseJSON = genericParseJSON opts
+instance ToJSON Result where toJSON = genericToJSON opts
+instance FromJSON Result where parseJSON = genericParseJSON opts
+instance ToJSON Row where toJSON = genericToJSON opts
+instance FromJSON Row where parseJSON = genericParseJSON opts
+instance ToJSON Normal where toJSON = genericToJSON opts
+instance FromJSON Normal where parseJSON = genericParseJSON opts
+
+-- Number passages by a traversal of the tree, independently of the words
+-- (identical passages at two pins are two different sources).
+number :: [Reading a] -> [Reading (Int,a)]
+number = snd . mapAccumL (mapAccumL (\i a -> (i+1,(i,a)))) 0
+
+compile :: Authored -> [Observation] -> Normal
+compile (Authored rs waiting) cases = Normal (map (fmap wordsAt) rs) rows waiting
+  where
+    wordsAt (Inline w _) = w
+    credits = M.fromListWith (flip (++)) [(p,[(i,c)]) | r <- number rs,
+              (i,Inline _ cs) <- toList r,(p,c) <- cs]
+    results = M.fromListWith (flip (++))
+      [(subject t,[Result (caseSupport t) (caseInput t) (caseLeft t) (caseRight t) (caseScope t)]) | t <- cases]
+    subject t = case caseSubject t of
+      LawSubject r -> LawAt r (Heads [caseInstance t]) Strictly
+      ProposalSubject k -> ModelAt k (T.unwords (caseInstance t))
+    rows = [Row p (M.findWithDefault [] p credits) (M.findWithDefault [] p results)
+           | p <- M.keys (M.union (fmap (const ()) credits) (fmap (const ()) results))]
+
+project :: Normal -> Parser (LawRecord,[Observation])
+project index = do
+  let rows = propositions index
+      sources = number (readings index)
+      bySource = M.fromListWith (flip (++))
+        [(i,[(p,c)]) | Row p cs _ <- rows, (i,c) <- cs]
+      items (i,WordsAt t loc refs notes) = do
+        unless (all note notes) (fail "Only coverage notes belong here")
+        cs <- mapM interpret (M.findWithDefault [] i bySource)
+        xs <- maybe (fail "Empty passage") pure (NE.nonEmpty (cs ++ map (uncurry Refers) refs ++ notes))
+        pure (t,loc,xs)
+      note Outside{} = True
+      note Omitted{} = True
+      note Summary{} = True
+      note Explains{} = True
+      note _ = False
+      external x = do
+        (t,at,xs) <- items x
+        maybe (fail "Missing quotation site") (\l -> pure (Passage t l xs)) at
+      local x = do
+        (t,at,xs) <- items x
+        unless (at == Nothing) (fail "Local claim marked as a quotation")
+        pure (EditorialStatement t xs)
+  let keys = map proposition rows
+  unless (keys == M.keys (M.fromList [(k,()) | k <- keys])) (fail "Duplicate or unordered proposition")
+  forM_ rows $ \(Row p cs ts) -> do
+    unless (not (null cs) && nub cs == cs) (fail ("Missing or duplicate attribution for " ++ show p))
+    case p of
+      LawAt _ (Heads hs) _ -> unless (sort (nub hs) == hs && not (null hs) && all (\h -> not (null h) && all publicAddress h) hs)
+        (fail "Invalid proposition heads")
+      _ -> pure ()
+    forM_ [vs | (_,c) <- cs, Just vs <- [about c]] $ \vs ->
+      unless (not (M.null vs) && all (validPin . uncurry Release) (M.toList vs)) (fail "Invalid report edition")
+    forM_ ts $ \(Result k _ _ _ _) ->
+      unless (any ((== Just k) . witness . snd) cs) (fail ("Unlinked observation " ++ show k))
+  let rs = [r | r <- sources, case r of LocalReading{} -> False; _ -> True]
+  (date,versions,os) <- case [(d,v,xs) | LocalReading d v xs <- sources] of
+    [(d,v,xs)] | validDate d,
+                 not (M.null v), all (validPin . uncurry Release) (M.toList v) -> pure (d,v,xs)
+    _ -> fail "Missing dated Functorium reading"
+  tree <- traverse (traverse external) rs
+  own <- traverse local os
+  cases <- concat <$> mapM outcomes rows
+  let record = LawRecord (tree ++ [LocalReading date versions []]) own (pending index)
+  unless (indexRecord record cases == index) (fail "Noncanonical proposition, attribution or evidence")
+  pure (record,cases)
+  where
+    outcomes (Row p _ ts) = mapM (outcome p) ts
+    outcome p (Result k x a b s) = case p of
+      LawAt r (Heads [h]) Strictly -> pure (Observation (LawSubject r) h x k a b s)
+      ModelAt key m -> pure (Observation (ProposalSubject key) [m] x k a b s)
+      _ -> fail "An experiment must name its carrier"
+
+-- These are views for the article, hierarchy and audit queries. None is
+-- accepted as an authored assertion or published as an independent fact.
+interpret :: (Proposition,Credit) -> Parser ReadingItem
+interpret (p,Credit mode sign reviewed link own versions) = case p of
+  Hierarchy claim -> pure (Proposes claim)
+  ModelAt k m -> pure (Models k m (if sign == Holds then Witness else Contrast))
+  LawAt r extent precision -> case (own,reviewed,link) of
+    (Just (o,k),Nothing,Nothing) -> pure (Original r o k)
+    (_,Nothing,Just w) -> pure (ExpectationFor w (LawSubject r) (if sign == Holds then Agrees else Differs))
+    (_,Just rev,_) -> do
+      let names hs = do
+            xs <- mapM named hs
+            maybe (fail "No named heads") pure (NE.nonEmpty xs)
+          named [h] | n:args <- T.words h = pure (NamedHead n args)
+          named _ = fail "Expected a unary class head"
+      wording <- case (mode,extent,precision,sign,link) of
+        (Requires,Every,Strictly,Holds,Nothing) -> pure Required
+        (Recommends,Every,Strictly,Holds,Nothing) -> pure Ideal
+        (Requires,Heads hs,Strictly,Holds,Nothing) -> Only <$> names hs
+        (Requires,Heads hs,Strictly,Fails,Nothing) -> FailsAt <$> names hs
+        (Requires,Heads hs,ModuloLaziness,Holds,Nothing) -> UpToLaziness <$> names hs
+        (States,Heads [_],Strictly,Fails,Just w) -> pure (Counterexample w)
+        (_,_,_,_,Nothing) -> pure (Testimony mode sign extent precision versions)
+        _ -> fail "Invalid assertion"
+      pure (Written r wording rev)
+    _ -> fail "Missing attribution"
+
+indexRecord :: LawRecord -> [Observation] -> Normal
+indexRecord record cases = compile (Authored (map source (recordReadings record)) (unread record)) cases
+  where
+    source (LocalReading d vs _) = LocalReading d vs
+      [inline t Nothing (toList ds) | EditorialStatement t ds <- ourStatements record]
+    source r = fmap (\(Passage t l ds) -> inline t (Just l) (toList ds)) r
+    inline t loc ds = Inline (WordsAt t loc [(k,v) | Refers k v <- ds] (filter note ds))
+                             [a | d <- ds, Just a <- [attribute d]]
+    note Refers{} = False
+    note d = case attribute d of Nothing -> True; _ -> False
+    heads = Heads . sort . map namedKey . toList
+    carriers = M.fromList [(caseSupport t,caseInstance t) | t <- cases]
+    carrier w = Heads [M.findWithDefault [] w carriers]
+    plain = Credit States Holds Nothing Nothing Nothing Nothing
+    attribute d = case d of
+      Proposes x -> Just (Hierarchy x,plain)
+      Models k m role -> Just (ModelAt k m,plain { polarity = if role == Witness then Holds else Fails,
+                                                    witness = Just (modelId k m) })
+      Original r o k -> Just (LawAt r Every Strictly,plain { original = Just (o,k) })
+      ExpectationFor w (LawSubject r) result -> Just (LawAt r (carrier w) Strictly,
+        plain { witness = Just w, polarity = if result == Agrees then Holds else Fails })
+      Written r f rev ->
+        let credit = plain { review = Just rev, attitude = Requires }
+            write e c = Just (LawAt r e Strictly,c)
+        in case f of
+          Required -> write Every credit
+          Ideal -> write Every credit { attitude = Recommends }
+          Only ns -> write (heads ns) credit
+          FailsAt ns -> write (heads ns) credit { polarity = Fails }
+          UpToLaziness ns -> Just (LawAt r (heads ns) ModuloLaziness,credit)
+          Counterexample w -> write (carrier w) credit { attitude = States, polarity = Fails, witness = Just w }
+          Testimony mode sign extent precision versions -> Just (LawAt r extent precision,
+            credit { attitude = mode, polarity = sign, about = versions })
+      _ -> Nothing
+
+data Agreement = Reproduced | NotReproduced | Unreported | OtherVersion deriving (Eq,Show)
+
+applies :: M.Map Text Text -> Credit -> Bool
+applies versions c = maybe True (`M.isSubmapOf` versions) (about c)
+
+-- Evidence and reporting are separate. Failure to reproduce says nothing
+-- about the validity of the source's example at an older version.
+agreement :: M.Map Text Text -> Row -> Maybe Agreement
+agreement versions (Row (LawAt _ Heads{} _) cs ts)
+  | any (applies versions) reports = Just (if failed then Reproduced else NotReproduced)
+  | failed = Just Unreported
+  | not (null reports) = Just OtherVersion
+  where
+    reports = [c | (_,c) <- cs, review c /= Nothing, polarity c == Fails]
+    failed = any (\(Result _ _ l r _) -> l /= r) ts
+agreement _ _ = Nothing
+
+conflict :: M.Map Text Text -> Row -> Bool
+conflict versions (Row _ cs ts) = length (nub signs) > 1
+  where
+    signs = [polarity c | (_,c) <- cs, applies versions c] ++
+            [if l == r then Holds else Fails | Result _ _ l r _ <- ts]

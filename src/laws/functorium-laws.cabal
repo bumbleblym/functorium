@@ -29,6 +29,7 @@ library
   exposed-modules:
     Functorium.Law
     Functorium.Laws
+    Functorium.Law.Facts
     Functorium.Law.Author
   other-modules:
     Functorium.Law.Book
@@ -47,4 +48,4 @@ test-suite laws-test
   ghc-options: -Wall
   hs-source-dirs: test
   main-is: Main.hs
-  build-depends: base, functorium-laws, containers, text, functorium-evidence
+  build-depends: base, aeson, functorium-laws, containers, text, functorium-evidence

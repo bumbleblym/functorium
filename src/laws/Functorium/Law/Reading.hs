@@ -5,13 +5,13 @@
 -- | Independent evidence for the law book. Only the tree is stored. Class,
 -- method and publication addresses are projections of its containment edges.
 module Functorium.Law.Reading
-  ( Owner (..), Force (..), NamedHead (..), ScopeRule (..), Decision (..), Finding (..), decisions, atCarrier, mappingLevel, binds, editorialClaims, Pin (..), validateEvidence
+  ( Owner (..), Attitude(..), Polarity(..), Extent(..), Precision(..), Wording (..), NamedHead (..), ScopeRule (..), Decision (..), Finding (..), decisions, atCarrier, mappingLevel, binds, editorialClaims, Pin (..), validateEvidence
   , Subject (..), Level (..), WitnessScope (Sampled), provedTrial, checkInputs, Derivation (..), derives, exhaustive, assessHead, Outcome (..), Expectation (..), modelId, caseOutcome, Observation (..), LawRecord (..), Reading (..), assemble, documents, recordPackages, PackageRecord (..)
   , ModuleDocs, ModuleF (..), ClassDocs, ClassF (..), OtherClass (..), ModuleName
-  , Document, DocumentF (..), DocumentKind (..), DocumentLocation (..), Citation (..)
+  , Document, DocumentF (..), DocumentLocation (..), Citation (..)
   , Passage (..), EditorialStatement (..), Site (..), Review (..), renderHaddock, Reason (..), flatten, editorial, lawLocations, Target (..)
-  , validateReview, pinKinds
-  , Location (..), Origin (..), LawRef (..), Disposition (..), Proposal (..), SlotShape (..), Binding (..), Effect (..), Gap (..), Omission (..)
+  , opts, validPin, validDate, namedKey, validateReview, pinKinds
+  , Location (..), Origin (..), LawRef (..), ReadingItem (..), Proposal (..), SlotShape (..), Binding (..), Effect (..), Gap (..), Omission (..)
   , Documented (..), LawReading (..), Provenance (..), LawKind (..)
   , publicAddress, parseSetId, validatePortable, validateReadings, lawSections, lawReadings, location
   ) where
@@ -41,6 +41,7 @@ import Functorium.Identifiers (ClassId, PresentationId, Package, packageName, pa
 -- The authoring unit is one reading. Package groups and the flat index are
 -- projections. Only the publisher supplies versions for release-relative pins.
 data Reading p = ModuleReading Package Text (ModuleF p) | DocumentReading (DocumentF p)
+               | LocalReading Text (Map.Map Text Text) [p]
   deriving (Eq,Show,Generic,Functor,Foldable,Traversable)
 data LawRecord = LawRecord { recordReadings :: [Reading Passage], ourStatements :: [EditorialStatement]
                            , unread :: [(Text,Pin)] }
@@ -80,7 +81,7 @@ data ClassF p = ClassDocs
   deriving (Eq,Show,Generic,Functor,Foldable,Traversable)
 data DocumentF p = Document
   { documentId :: Text, citation :: Citation, pin :: Pin
-  , kind :: DocumentKind, entries :: [(DocumentLocation,NonEmpty p)] }
+  , entries :: [(DocumentLocation,NonEmpty p)] }
   deriving (Eq,Show,Generic,Functor,Foldable,Traversable)
 -- A URL is a convenience for navigation. This key identifies the exact release.
 data Pin = ModuleSource Text Text ModuleName | ReleaseFile Text Text Text | Doi Text Text | ArXiv Text Text | GitRevision Text Text Text
@@ -92,8 +93,6 @@ pinKinds :: [Text]
 pinKinds = [Text.pack (constructorTagModifier opts (showConstr c)) |
             c <- dataTypeConstrs (dataTypeOf (undefined :: Pin))]
 
-data DocumentKind = Paper | Report | Wiki | Proposal | LawLibrary | PackageDocs | Readme
-  deriving (Eq,Show,Generic)
 data DocumentLocation = Section Text | Page Int | Equation Text
   deriving (Eq,Ord,Show,Generic)
 data Citation = Citation { title :: Text, authors :: [Text], year :: Maybe Int, url :: Text }
@@ -116,14 +115,15 @@ data Owner = ClassOwner ClassId | PresentationOwner PresentationId | SetOwner La
   deriving (Eq,Ord,Show,Generic)
 data LawRef = LawRef { lawOwner :: Owner, lawName :: Text } deriving (Eq,Ord,Show,Generic)
 
--- This is a reading of the wording of a particular claim, independent
--- of any subsequent observation. Denial asserts a counterexample.
--- An instance qualification says nothing about other heads. A documented
--- counterexample names an executable witness with independently stated results.
+-- Query views over the proposition index. Reports never prescribe a law.
 data NamedHead = NamedHead Text [Text] deriving (Eq,Ord,Show,Generic)
-data Force = Required | Ideal | Only (NonEmpty NamedHead)
+data Extent = Every | Some | Heads [[Text]] deriving (Eq,Ord,Show,Generic)
+data Precision = Strictly | ModuloLaziness deriving (Eq,Ord,Show,Generic)
+data Polarity = Holds | Fails deriving (Eq,Ord,Show,Generic)
+data Attitude = Requires | Recommends | States deriving (Eq,Ord,Show,Generic)
+data Wording = Required | Ideal | Only (NonEmpty NamedHead)
            | FailsAt (NonEmpty NamedHead) | UpToLaziness (NonEmpty NamedHead)
-           | Denial Text Text Text Text deriving (Eq,Ord,Show,Generic)
+           | Counterexample Text | Testimony Attitude Polarity Extent Precision (Maybe (Map.Map Text Text)) deriving (Eq,Ord,Show,Generic)
 data Omission = Deprecated | InstanceSpecific deriving (Eq,Ord,Show,Generic)
 data Gap = Leastness | Operational | Totality | Complexity deriving (Eq,Ord,Show,Generic)
 -- The family addresses existing book terms by owner and method. Only
@@ -152,10 +152,10 @@ data Proposal = Introduce Text Text | ParentsOf Text [Text] | RequireParent Text
   deriving (Eq,Ord,Show,Generic)
 -- Only a Written assertion has a book rendering. All accounts of the
 -- difference are editorial judgments. No reason is an executable rewrite.
-data Disposition = Proposes Proposal | Written LawRef Force Review | Refers Target Text
+data ReadingItem = Proposes Proposal | Written LawRef Wording Review | Refers Target Text
                  | Omitted Omission Text (Maybe Text) | Outside Gap Text
                  | Original LawRef Provenance LawKind | Explains ClassId
-                 | Models Text Text Expectation | Supports Text Subject Outcome | Summary ClassId
+                 | Models Text Text Expectation | ExpectationFor Text Subject Outcome | Summary ClassId
   deriving (Eq,Ord,Show,Generic)
 data Reason = Notation Text | Restated Text | Formalised Text | Erratum Text | Interpretation Text
   deriving (Eq,Ord,Show,Generic)
@@ -165,13 +165,13 @@ data Review = Review { reasons :: [Reason], raw :: Text, rendered :: Text, print
 -- The surrounding reading determines the pin. A re-export can point
 -- through to the release and module containing the actual comment.
 data Site = Site { firstLine :: Int, via :: Maybe Pin } deriving (Eq,Ord,Show,Generic)
-data Passage = Passage { quotationText :: Text, site :: Site, assertions :: NonEmpty Disposition }
+data Passage = Passage { quotationText :: Text, site :: Site, assertions :: NonEmpty ReadingItem }
   deriving (Eq,Ord,Show,Generic)
-data EditorialStatement = EditorialStatement { rationale :: Text, conclusions :: NonEmpty Disposition }
+data EditorialStatement = EditorialStatement { rationale :: Text, conclusions :: NonEmpty ReadingItem }
   deriving (Eq,Ord,Show,Generic)
 
 -- A common projection for evidence, never a source quotation for our own laws.
-data Documented = Claim { docPassage :: Text, docDisposition :: Disposition }
+data Documented = Claim { docPassage :: Text, docDisposition :: ReadingItem }
   deriving (Eq,Show,Generic)
 
 flatten :: [Passage] -> [Documented]
@@ -331,6 +331,10 @@ inventory record = do
       absent = moduleClosure record roots `Set.difference` Set.fromList (map (modName . snd) ms)
   unless (Set.null absent) (Left ("Derived module not read: " <> Text.intercalate ", " (Set.toAscList absent)))
   portableInventory record
+  forM_ [vs | LocalReading _ vs _ <- recordReadings record] $ \vs ->
+    unless (all (\(k,v) -> lookup k sourceVersions == Just v) (Map.toList vs) &&
+            all (\(p,v) -> Map.lookup (packageName p) vs == Just v) packageVersions)
+      (Left "Stale Functorium observation versions")
   check "package versions" [(pkgName p,pkgVersion p) | p <- packages] packageVersions
   let checkPin name version = unless (lookup name sourceVersions == Just version)
         (Left ("Wrong reading source version for " <> name <> "-" <> version))
@@ -416,13 +420,16 @@ validPin (ArXiv n digest) = validDigest digest && case Text.splitOn "v" n of
 validPin (GitRevision repo commit path) =
   Text.isPrefixOf "https://" repo && Text.length commit `elem` [40,64] && Text.all isHexDigit commit &&
   validPath path
-validPin (Retrieved page date archive digest) = case Text.splitOn "-" date of
-  [y,m,d] -> map Text.length [y,m,d] == [4,2,2] && all digits [y,m,d] &&
-             m >= "01" && m <= "12" && d >= "01" && d <= "31" &&
-             https page && all https archive && validDigest digest
-  _ -> False
+validPin (Retrieved page date archive digest) =
+  validDate date && https page && all https archive && validDigest digest
   where https = maybe False nonblank . Text.stripPrefix "https://"
 validPin (Release pkg version) = nonblank pkg && all digits (Text.splitOn "." version)
+
+validDate :: Text -> Bool
+validDate date = case Text.splitOn "-" date of
+  [y,m,d] -> map Text.length [y,m,d] == [4,2,2] && all digits [y,m,d] &&
+             m >= "01" && m <= "12" && d >= "01" && d <= "31"
+  _ -> False
 
 validDigest :: Text -> Bool
 validDigest h = Text.length h == 64 && Text.all isHexDigit h
@@ -485,7 +492,7 @@ rootTarget :: Target -> Target
 rootTarget (Within k _) = rootTarget k
 rootTarget k = k
 
-editorialClaims :: LawRecord -> [Disposition]
+editorialClaims :: LawRecord -> [ReadingItem]
 editorialClaims record = map docDisposition (editorial record)
 
 validateReadings :: LawRecord -> [(LawRef, Text)] -> Either Text ()
@@ -514,11 +521,12 @@ validateContent record book = do
     (Left "Missing, duplicate or unused unread target")
   forM_ (editorial record) $ \e -> do
     let valid = case docDisposition e of
+          Refers k why -> nonblank why && (Map.member (rootTarget k) refs || Set.member (rootTarget k) unresolved)
           Proposes{} -> True
           Original{} -> True
           Explains{} -> True
           Summary{} -> True
-          Supports k (LawSubject r) _ -> nonblank k && Map.member r bookIndex
+          ExpectationFor k (LawSubject r) _ -> nonblank k && Map.member r bookIndex
           Models k j _ -> nonblank k && nonblank j
           _ -> False
     unless (valid && nonblank (docPassage e))
@@ -566,7 +574,7 @@ validateContent record book = do
             Only ns -> check ns
             FailsAt ns -> check ns
             UpToLaziness ns -> check ns
-            Denial k x y z -> unless (all nonblank [k,x,y,z] && y /= z) (problem "Invalid counterexample")
+            Counterexample k -> unless (nonblank k) (problem "Invalid counterexample")
             _ -> pure ()
           case Map.lookup r bookIndex of
             Nothing -> problem ("Missing law " <> Text.pack (show r))
@@ -614,7 +622,7 @@ binds :: Decision -> [Text] -> Bool
 binds d headId = (obligation d == AllInstances || headId `elem` map namedKey (namedInstances d)) &&
                  headId `notElem` map namedKey (lazyInstances d)
 
-statements :: LawRecord -> [(LawRef,Force,Text)]
+statements :: LawRecord -> [(LawRef,Wording,Text)]
 statements record = [(r,f,docPassage e) | LawReading _ es <- lawReadings record, e <- es,
                                           Written r f _ <- [docDisposition e]]
 
@@ -657,34 +665,31 @@ decisions book record results = do
           names = nub [n | Only ns <- fs, n <- toList ns]
           failures = nub [n | FailsAt ns <- fs, n <- toList ns]
           lazyHeads = nub [n | UpToLaziness ns <- fs, n <- toList ns]
-          qualifiedHeads = failures ++ lazyHeads
-          scope = [f | f <- fs, case f of FailsAt{} -> False; UpToLaziness{} -> False; _ -> True]
-          denied = any (\f -> case f of Denial{} -> True; _ -> False) fs
+          prescribing = [f | f <- fs, case f of Testimony{} -> False; _ -> True]
+          denied = any (\f -> case f of Counterexample{} -> True; _ -> False) fs
           conflict = Left ("Contradictory law statements for " <> Text.pack (show r))
-      let overlap xs ys = any (\n -> namedKey n `elem` map namedKey ys) xs
-      unless (not (overlap names qualifiedHeads || overlap failures lazyHeads)) conflict
+      -- Degree of obligation and polarity are independent. A report
+      -- cannot cancel a requirement or manufacture an observation.
       rule <- case [p | Left p <- rows] of
-        [p] | null fs -> pure (if p == Proposed then Conjecture else AllInstances)
-        [] | denied -> if all isDenial fs then pure Refuted else conflict
-           | Required `elem` fs -> if scope == [Required] then pure AllInstances else conflict
+        [p] | null prescribing -> pure (if p == Proposed then Conjecture else AllInstances)
+        [] | Required `elem` fs -> pure AllInstances
            | Ideal `elem` fs -> pure Desirable
            | not (null names) -> pure Restricted
-           | not (null qualifiedHeads) -> pure Qualified
+           | denied -> pure Refuted
+           | otherwise -> pure Qualified
         _ -> conflict
       let base | rule `elem` [AllInstances,Desirable] = ByLaws
                | otherwise = ByType
           d = Decision rule names [] base failures lazyHeads Map.empty
           relevant = [t | t <- results, caseSubject t == LawSubject r]
           bad = nub $ map namedKey failures ++ [caseInstance t | t <- relevant, caseOutcome t == Differs, binds d (caseInstance t)]
-          keys = map namedKey (names ++ qualifiedHeads) ++ map caseInstance relevant
+          keys = map namedKey (names ++ failures ++ lazyHeads) ++ map caseInstance relevant
           judge h
             | h `elem` map namedKey failures || any ((==Differs) . caseOutcome) ts = (ByType,Falsified)
             | h `elem` map namedKey lazyHeads = (ByType,LazyOnly)
             | otherwise = assessHead (if binds d h then ByLaws else base) ts
             where ts = filter ((==h) . caseInstance) relevant
       pure d { violations = bad, carrierLevels = Map.fromList [(h,judge h) | h <- nub keys] }
-    isDenial Denial{} = True
-    isDenial _ = False
 
 -- Check portable identifiers on input too, including a head embedded
 -- in a generated support identifier. Display text is not an address.
@@ -692,15 +697,14 @@ publicAddress :: Text -> Bool
 publicAddress t = nonblank t && not (any (`Text.isInfixOf` t)
   ["-internal:", "-internal-", ":Internal.", ".Internal."])
 
--- A statement link is mandatory. A documented observation addresses
--- the declared witness values. No values are inferred from the prose.
+-- A link selects an executable witness. Only the producer can rerun it.
 validateEvidence :: Eq ref => Map.Map LawRef (LawF ref) -> (LawRef -> [Text] -> Bool)
                  -> LawRecord -> [Observation] -> Either Text (Map.Map LawRef Decision)
 validateEvidence book known record results = do
   rules <- decisions book record results
-  let docs = [(k,(LawSubject r,Just Differs,Just (x,y,z))) | (r,Denial k x y z,_) <- statements record]
-      ours = [(k,(r,Just o,Nothing)) | Supports k r@LawSubject{} o <- editorialClaims record] ++
-             [(modelId k name,(ProposalSubject k,Nothing,Nothing)) | Models k name _ <- editorialClaims record]
+  let docs = [(k,(LawSubject r,Just Differs)) | (r,Counterexample k,_) <- statements record]
+      ours = [(k,(r,Just o)) | ExpectationFor k r@LawSubject{} o <- editorialClaims record] ++
+             [(modelId k name,(ProposalSubject k,Nothing)) | Models k name _ <- editorialClaims record]
       evidence = Map.fromList (docs ++ ours)
       keys = [(caseSubject t,caseInstance t,caseInput t) | t <- results]
       linked = Set.fromList (map caseSupport results)
@@ -714,10 +718,7 @@ validateEvidence book known record results = do
     unless (valid &&
             all nonblank [caseInput t,caseLeft t,caseRight t]) (Left "Unknown observation")
     case Map.lookup (caseSupport t) evidence of
-      Just (r,o,witness) | r == caseSubject t && all (== caseOutcome t) o ->
-        forM_ witness $ \values ->
-          unless (values == (caseInput t,caseLeft t,caseRight t))
-            (Left "Observation differs from its cited witness")
+      Just (r,o) | r == caseSubject t && all (== caseOutcome t) o -> pure ()
       _ -> Left ("No matching statement for " <> caseSupport t)
   unless (Map.keysSet evidence == linked) (Left "Unevaluated witness or unused evidence")
   pure rules
@@ -735,10 +736,13 @@ fields prefix = opts { fieldLabelModifier = lower . drop (length prefix) }
 
 instance ToJSON p => ToJSON (Reading p) where
   toJSON (ModuleReading p v m) = object ["package" .= p, "version" .= v, "module" .= m]
+  toJSON (LocalReading d vs ps) = object ["date" .= d,"versions" .= vs,"functorium" .= ps]
   toJSON (DocumentReading d) = object ["document" .= d]
 
 instance FromJSON p => FromJSON (Reading p) where
   parseJSON = withObject "reading" $ \o -> case KeyMap.lookup "document" o of
+    Nothing | KeyMap.member "functorium" o, KeyMap.size o == 3 ->
+      LocalReading <$> o .: "date" <*> o .: "versions" <*> o .: "functorium"
     Just d | KeyMap.size o == 1 -> DocumentReading <$> parseJSON d
     _ -> do
       unless (all (`elem` ["module","package","version"]) (KeyMap.keys o)) (fail "Unknown reading field")
@@ -749,12 +753,6 @@ instance FromJSON p => FromJSON (Reading p) where
 built :: Text -> Parser Text
 built p = maybe (fail ("Package outside build " ++ Text.unpack p)) pure (lookup p sourceVersions)
 
-instance ToJSON LawRecord where
-  toJSON r = object ["readings" .= recordReadings r, "ours" .= ourStatements r, "unread" .= unread r]
-instance FromJSON LawRecord where
-  parseJSON = withObject "law record" $ \o -> do
-    unless (KeyMap.size o == 3) (fail "Expected readings, editorial statements and unread targets")
-    LawRecord <$> o .: "readings" <*> o .: "ours" <*> o .: "unread"
 instance ToJSON PackageRecord where toJSON = genericToJSON (fields "pkg")
 instance FromJSON PackageRecord where parseJSON = genericParseJSON (fields "pkg")
 instance ToJSON p => ToJSON (ModuleF p) where toJSON = genericToJSON (fields "mod")
@@ -798,8 +796,16 @@ instance FromJSON Pin where
       ("release",[String p]) -> Release p <$> built p
       ("releaseFile",[String p,String path]) -> ReleaseFile p <$> built p <*> pure path
       _ -> genericParseJSON opts v) v
-instance ToJSON Force where toJSON = genericToJSON opts
-instance FromJSON Force where parseJSON = genericParseJSON opts
+instance ToJSON Extent where toJSON = genericToJSON opts
+instance FromJSON Extent where parseJSON = genericParseJSON opts
+instance ToJSON Precision
+instance FromJSON Precision
+instance ToJSON Polarity
+instance FromJSON Polarity
+instance ToJSON Attitude
+instance FromJSON Attitude
+instance ToJSON Wording where toJSON = genericToJSON opts
+instance FromJSON Wording where parseJSON = genericParseJSON opts
 instance ToJSON NamedHead
 instance FromJSON NamedHead
 instance ToJSON Owner where
@@ -816,8 +822,6 @@ instance FromJSON Owner where
 
 instance ToJSON LawRef where toJSON = genericToJSON opts
 instance FromJSON LawRef where parseJSON = genericParseJSON opts
-instance ToJSON DocumentKind
-instance FromJSON DocumentKind
 instance ToJSON Passage where toJSON = genericToJSON opts
 instance FromJSON Passage where parseJSON = genericParseJSON opts
 instance ToJSON EditorialStatement where toJSON = genericToJSON opts
@@ -832,8 +836,8 @@ instance ToJSON Location where toJSON = genericToJSON opts
 instance FromJSON Location where parseJSON = genericParseJSON opts
 instance ToJSON Proposal where toJSON = genericToJSON opts
 instance FromJSON Proposal where parseJSON = genericParseJSON opts
-instance ToJSON Disposition where toJSON = genericToJSON opts
-instance FromJSON Disposition where
+instance ToJSON ReadingItem where toJSON = genericToJSON opts
+instance FromJSON ReadingItem where
   parseJSON v = withObject "assertion" (\o -> do
     unless (all (`elem` ["kind","contents"]) (KeyMap.keys o)) (fail "Unexpected assertion field")
     genericParseJSON opts v) v

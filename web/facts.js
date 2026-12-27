@@ -1,0 +1,118 @@
+// One row per unsigned proposition. Polarity belongs to the assertion or
+// trial. A contradiction requires the same subject, extent and precision.
+const tagged = (kind,contents) => contents === undefined ? {kind} : {kind,contents}
+const key = JSON.stringify
+const sameEdition = (versions,about) =>
+  Object.entries(about ?? {}).every(([pkg,v])=>versions[pkg] === v)
+
+export function agreement({attributions,evidence},versions) {
+  const reports = attributions.filter(([,a])=>a.review && a.polarity==='Fails')
+  const relevant = reports.filter(([,a])=>sameEdition(versions,a.about))
+  const failed = evidence.some(([,,left,right])=>left!==right)
+  if (relevant.length) return failed ? 'Reported and reproduced' : 'Reported but not reproduced'
+  if (failed) return 'Found but unreported'
+  if (reports.length) return 'Reported for another version'
+}
+
+// Rebuild the article and experiment indices used by the inspector.
+// Older downloaded catalogues already have source-oriented tables.
+export function sourceViews(data) {
+  if (data.schemaVersion < 14) return data
+  const {facts,...book} = data.lawBook
+  if (!facts || ['claims','statements','observations','works','modules'].some(k=>k in book))
+    throw Error('Expected a proposition index')
+  const {readings,propositions,pending} = facts
+  const modules = [], works = [], statements = [], observations = [], quotations = [], claims = []
+  const sources = [], identities = new Set(), witnesses = new Set(), conflicts = [], reports = []
+  const passage = (p,local=false)=>{
+    if (!p.quotationTextAt.trim() || local===!!p.position) throw Error('Invalid source passage')
+    const items = []
+    sources.push({p,items,local})
+    if (local) return {rationale:p.quotationTextAt,conclusions:items}
+    let i = quotations.indexOf(p.quotationTextAt)
+    if (i<0) i=quotations.push(p.quotationTextAt)-1
+    return [i,items,p.position]
+  }
+  const ps = xs=>xs?.map(p=>passage(p)) ?? null
+  const pairs = xs=>xs.map(([k,x])=>[k,ps(x)])
+  let edition
+  for (const {package:pkg,version,module:m,document:d,functorium,date,versions} of readings) {
+    // This order is the Traversable instance of ModuleF and ClassF.
+    if (m) {
+      if (version!==data.packages[pkg]) throw Error('Reading version drift')
+      modules.push([pkg,{...m,header:ps(m.header),sections:pairs(m.sections),
+        classes:m.classes.map(c=>({...c,doc:ps(c.doc),methods:pairs(c.methods)})),
+        instances:pairs(m.instances),additional:m.additional.map(([k,x,ms])=>[k,ps(x),pairs(ms)]),
+        functions:pairs(m.functions)}])
+    } else if (d) works.push({...d,entries:pairs(d.entries)})
+    else {
+      if (edition || !/^\d{4}-\d\d-\d\d$/.test(date) || !Object.keys(versions).length)
+        throw Error('Missing or duplicate dated reading')
+      edition = {date,versions}
+      for (const p of functorium) statements.push(passage(p,true))
+    }
+  }
+  if (!edition) throw Error('Missing Functorium reading')
+  for (const row of propositions) {
+    const {proposition:p,attributions:as,evidence:ts} = row
+    if (!as.length || identities.has(key(p))) throw Error('Empty or duplicate proposition')
+    identities.add(key(p))
+    const [owner,extent,precision] = p.kind==='hierarchy'?[]:p.contents, model = p.kind==='modelAt'
+    const hs = model ? [[extent]] : extent?.kind==='heads' ? extent.contents : []
+    const head = hs[0]
+    const polarity = new Set(), linked = new Map()
+    for (const [i,c] of as) {
+      const {items,local} = sources[i] ?? {}
+      const {attitude,review,witness,original} = c
+      const positive = c.polarity==='Holds'
+      if (!items || !['Requires','Recommends','States'].includes(attitude) ||
+          !['Holds','Fails'].includes(c.polarity)) throw Error('Invalid attribution')
+      if (sameEdition(data.packages,c.about)) polarity.add(c.polarity)
+      if (witness) {
+        if (witnesses.has(witness)) throw Error('Duplicate witness link')
+        witnesses.add(witness)
+        linked.set(witness,c)
+      }
+      if (p.kind==='hierarchy') items.push(tagged('proposes',p.contents))
+      else if (model) {
+        if (!local || witness!==['model',owner,extent].join('/')) throw Error('Invalid model attribution')
+        items.push(tagged('models',[owner,extent,positive?'Witness':'Contrast']))
+      } else if (p.kind!=='lawAt') throw Error('Unknown proposition')
+      else if (local && original) items.push(tagged('original',[owner,...original]))
+      else if (local && witness) items.push(tagged('supports',[witness,owner,positive?'Agrees':'Differs']))
+      else if (!local && review) {
+        const names = hs.map(([h])=>{const [n,...args]=h.split(' ');return [n,args]})
+        const wording = witness ? tagged('denial',[witness])
+          : attitude==='States' ? tagged(positive?'stated':'reported',names)
+          : precision==='ModuloLaziness' ? tagged('upToLaziness',names)
+          : hs.length ? tagged(positive?'only':'failsAt',names)
+          : tagged(attitude==='Requires'?'required':'ideal')
+        items.push(tagged('written',[owner,wording,review]))
+      } else throw Error('Attribution at wrong source')
+    }
+    for (const [support,input,left,right,scope] of ts) {
+      const a = linked.get(support)
+      if (!a || hs.length!==1 || (!model && (precision!=='Strictly' || (left===right)!==(a.polarity==='Holds'))))
+        throw Error('Unlinked evidence '+support)
+      linked.delete(support)
+      polarity.add(left===right?'Holds':'Fails')
+      observations.push({subject:model?{proposal:owner}:owner,instance:head,support,input,left,right,scope})
+    }
+    if (linked.size) throw Error('Missing linked evidence')
+    if (polarity.size>1) conflicts.push(p)
+    if (p.kind==='lawAt' && head) {
+      const status = agreement(row,data.packages)
+      if (status) reports.push({ref:owner,head,status})
+    }
+  }
+  const ids = new Map()
+  for (const {items,local,p} of sources) {
+    items.push(...p.references.map(pair=>tagged('refers',pair)),...p.coverageNotes)
+    if (!items.length) throw Error('Empty passage')
+    if (!local) for (const [i,d] of items.entries()) {
+      if (!ids.has(key(d))) ids.set(key(d),claims.push(d)-1)
+      items[i]=ids.get(key(d))
+    }
+  }
+  return {...data,conflicts,reports,edition,lawBook:{...book,modules,works,statements,claims,quotations,observations,pending}}
+}

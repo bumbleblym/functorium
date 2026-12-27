@@ -12,6 +12,8 @@ import qualified Data.ByteString as BS
 import qualified Data.Text as Text
 import Functorium.Identifiers
 import Functorium.Law
+import Functorium.Law.Facts
+import Data.Aeson.Types (parseEither)
 import Functorium.Law.Book
 import Functorium.Law.Check (formVocabulary)
 import Functorium.Law.Typed
@@ -24,26 +26,30 @@ import Language.Haskell.TH.Syntax (addDependentFile, lift, runIO)
 -- A new quotation must pass the full audit, but cannot affect the GHC
 -- witnesses. Keep their splice upstream of this file dependency.
 bookRecord :: LawRecord
-bookRecord = either error id (eitherDecodeStrict' (fst audited))
+bookRecord = fst projection
+
+projection :: (LawRecord,[Observation])
+projection = either error id (eitherDecodeStrict' (fst audited) >>= parseEither project)
 
 audited :: (BS.ByteString,BS.ByteString)
 audited =
   $(do let path = "readings.json"
        addDependentFile path
        bytes <- runIO (BS.readFile path)
-       record <- either fail pure (eitherDecodeStrict' bytes)
-       either (fail . Text.unpack) pure (validateReadings record bookClaims)
-       either (fail . Text.unpack) pure (validateArticles record [(c,articleSource record c) | c <- localIds])
+       authored <- either fail pure (eitherDecodeStrict' bytes)
        curated <- runIO observeBook
        trials <- runIO runSearch
        let checked = map coverageOf trials
            failures = discrepancies trials
            observe key model domain = exhaustive (ProposalSubject key) [model] domain
              (modelId key model)
-           cases = curated ++ failures ++ Proposals.experiments observe
+           facts = compile authored (curated ++ failures ++ Proposals.experiments observe)
+       (record,cases) <- either fail pure (parseEither project facts)
+       either (fail . Text.unpack) pure (validateReadings record bookClaims)
+       either (fail . Text.unpack) pure (validateArticles record [(c,articleSource record c) | c <- localIds])
        _ <- either (\why -> fail (Text.unpack why ++ "\n" ++ unlines (map show failures))) pure
          (validateEvidence bookTerms knownHead record cases)
-       lift (bytes,BL.toStrict (encode (cases,checked))))
+       lift (BL.toStrict (encode facts),BL.toStrict (encode checked)))
 
 classSource :: ClassId -> LawSource
 classSource = articleSource bookRecord
@@ -54,10 +60,7 @@ transformationOwner = fst . transformationSpecs
 -- Execute observations once during compilation. Retain only portable
 -- results so clients never repeat IO or have to load the evidence packages.
 lawCases :: [Observation]
-lawCases = fst observations
+lawCases = snd projection
 
 probeCoverage :: [(LawRef,[Text.Text],Int,Maybe Text.Text)]
-probeCoverage = snd observations
-
-observations :: ([Observation],[(LawRef,[Text.Text],Int,Maybe Text.Text)])
-observations = either error id (eitherDecodeStrict' (snd audited))
+probeCoverage = either error id (eitherDecodeStrict' (snd audited))

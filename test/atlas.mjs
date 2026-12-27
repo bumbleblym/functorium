@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict'
-import { ownerId, projectCatalogue, witnessResult } from '../dist/laws.js'
+import { sourceViews, agreement } from '../dist/facts.js'
+import { ownerId, projectCatalogue as readWire, projectViews as projectCatalogue, witnessResult } from '../dist/laws.js'
 import { frontendOnly } from '../snapshot.mjs'
-import raw from '../dist/catalogue.json' with { type: 'json' }
+import wire from '../dist/catalogue.json' with { type: 'json' }
 import { quotesFor, pinLink, catalogue, atlas, declarations, entries, lawReadings, lawLocations, operations, operationsOf, providersOf, slices, structuralLinks } from '../dist/data.js'
 import { byId, charts, initialPoint, vertices } from '../dist/space.js'
 import { readRoute, writeRoute } from '../dist/model.js'
@@ -11,6 +12,28 @@ import { neighbourhood, tableView, provisionGraph, operationDetails, comparisonS
 import downloads from '../dist/operations.json' with { type: 'json' }
 import comparisons from '../dist/comparisons.json' with { type: 'json' }
 
+const raw = sourceViews(wire)
+if (wire.schemaVersion >= 14) {
+  const facts = wire.lawBook.facts
+  assert(!('claims' in wire.lawBook || 'observations' in wire.lawBook))
+  const corrupt = fn => {
+    const data = structuredClone(wire)
+    fn(data.lawBook.facts)
+    assert.throws(()=>readWire(data))
+  }
+  corrupt(f=>f.propositions.push(f.propositions[0]))
+  corrupt(f=>f.propositions.find(r=>r.evidence.length).evidence.pop())
+  corrupt(f=>f.propositions[0].attributions[0][0]=-1)
+  corrupt(f=>delete f.readings.find(r=>r.functorium).date)
+  const report = facts.propositions.find(r=>r.evidence.some(([k])=>k==='nonempty-45'))
+  assert.equal(agreement(report,wire.packages),'Reported and reproduced')
+  assert.equal(agreement({...report,evidence:[]},wire.packages),'Reported but not reproduced')
+  const earlier = structuredClone(report)
+  for (const [,c] of earlier.attributions) if (c.review) c.about = {comonad:'0'}
+  assert.equal(agreement(earlier,wire.packages),'Found but unreported')
+  assert.equal(agreement({...earlier,evidence:[]},wire.packages),'Reported for another version')
+  assert(catalogue.reports.some(r=>r.ref.lawOwner.class==='Key.Zip' && r.head[0].endsWith('.Maybe') && r.status==='Found but unreported'))
+}
 assert.equal(operations.size, atlas.operations.length)
 assert(!catalogue.relationships.some(r => r.kind === 'superclass'))
 assert.deepEqual(declarations, atlas.superclasses)
@@ -629,7 +652,8 @@ function auditBook(classes) {
         if (raw.schemaVersion >= 9 && ['arXiv','doi','retrieved'].includes(pin.kind))
           assert.match(pin.contents.at(-1),/^[0-9a-f]{64}$/i)
         const {title,authors,year,url} = citation
-        assert(['Paper','Report','Wiki','Proposal','LawLibrary','PackageDocs','Readme'].includes(kind))
+        if (raw.schemaVersion >= 14) assert.equal(kind,undefined)
+        else assert(['Paper','Report','Wiki','Proposal','LawLibrary','PackageDocs','Readme'].includes(kind))
         assert(title.trim() && url.trim() && authors.every(a => a.trim()))
         if (year !== undefined) assert(Number.isInteger(year) && year > 0)
         links.set(address('documentTarget',citation),[])
@@ -646,7 +670,8 @@ function auditBook(classes) {
       for (const [id,{source}] of papers) {
         const url = legacyPaper ? source.url : source.citation.url
         const doc = documents.find(d => d.citation.url === url)
-        assert.equal(doc.kind,'Paper')
+        if (raw.schemaVersion>=14) assert(['arXiv','doi'].includes(doc.pin.kind))
+        else assert.equal(doc.kind,'Paper')
         const claims = doc.entries.filter(([,e]) =>
           e.disposition.kind === 'written' && lawKey(e.disposition.contents)[0] === id)
         assert(claims.length)
@@ -667,7 +692,8 @@ function auditBook(classes) {
         assert(papers.some(([id]) => id === 'Monoidal'))
         assert(documents.every(d => !d.citation.url.includes('#page=')))
         const paper = documents.find(d => d.citation.title === 'An Investigation of the Laws of Traversals')
-        assert.equal(paper.kind,'Paper')
+        if (raw.schemaVersion>=14) assert(['arXiv','doi'].includes(paper.pin.kind))
+        else assert.equal(paper.kind,'Paper')
         assert.deepEqual(paper.citation.authors,['Mauro Jaskelioff','Ondrej Rypacek'])
         assert.equal(paper.citation.year,2012)
         assert.equal(paper.citation.url,'https://arxiv.org/pdf/1202.2919')
@@ -718,7 +744,7 @@ function auditBook(classes) {
     }
     for (const [id] of papers) expected.set(address('publication',id),null)
   }
-  const current = [3,4,5,6,7,8,9,10,11,12,13].includes(raw.schemaVersion)
+  const current = [3,4,5,6,7,8,9,10,11,12,13,14].includes(raw.schemaVersion)
   const claims = new Set()
   const pending = new Set()
   for (const {source, entries:rows} of lawReadings) {
@@ -1033,7 +1059,8 @@ function auditBook(classes) {
           for (const {passage,contents:[id,...ranges]} of rows.filter(r => r.kind === 'denial')) {
             const witness = cases.find(t => t.support === id)
             assert(witness && witness.left !== witness.right)
-            if (reviewed) assert.deepEqual(ranges,[witness.input,witness.left,witness.right])
+            if (raw.schemaVersion>=14) assert.deepEqual(ranges,[])
+            else if (reviewed) assert.deepEqual(ranges,[witness.input,witness.left,witness.right])
           }
           for (const t of cases) {
             assert(!('outcome' in t))

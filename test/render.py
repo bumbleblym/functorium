@@ -3135,6 +3135,10 @@ def check_atlas(browser, root):
         assert page.locator("#details .provision.lit [data-operation]").text_content() == "mfix"
         data = json.loads(Path("dist/catalogue.json").read_text())
         book = data["lawBook"]
+        if data["schemaVersion"] >= 14:
+            book = page.evaluate("async ()=>(await import('./data.js')).catalogue.lawBook")
+            assert any(r["document"]["documentId"] == "comonad-45"
+                       for r in data["lawBook"]["facts"]["readings"] if "document" in r)
         reviewed = data["schemaVersion"] >= 8
         claims = book["claims"] if reviewed else [a["disposition"] for a in book["claims"]]
         equality = " ≡ " if reviewed else " = "
@@ -3161,6 +3165,9 @@ def check_atlas(browser, root):
             if not body.evaluate("el=>el.open"):
                 body.locator(':scope > summary').click()
             assert needle in body.inner_text(), (cls,body.inner_text()[:100])
+            if data["schemaVersion"] >= 14 and cls in ("ComonadApply","Key.Zip"):
+                label = "Reported and reproduced" if cls == "ComonadApply" else "Found but unreported"
+                assert label in body.inner_text(), cls
             assert body.evaluate('el=>el.scrollWidth<=el.clientWidth+1')
             for t in violations:
                 if t["law"]["lawOwner"]["class"] == cls:
@@ -3436,7 +3443,11 @@ def check_graph_sheet(browser, url):
             href = link.get_attribute('href')
             assert '/docs/src/' in href and '#line-' in href
             assert unquote(href.split(':~:text=')[1]) == link.text_content()
-            assert link.text_content() in data['lawBook']['quotations']
+            if data['schemaVersion']>=14:
+                quotes = page.evaluate("async ()=>(await import('./data.js')).catalogue.lawBook.quotations")
+            else:
+                quotes = data['lawBook']['quotations']
+            assert link.text_content() in quotes
             credit = link.locator('xpath=following-sibling::*[1]')
             assert credit.is_visible() and credit.inner_text() == link.get_attribute('title')
             assert credit.inner_text().split(' · ')[1].replace(' ', '-') in href

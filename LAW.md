@@ -26,8 +26,7 @@ leaving the interpretation to that reviewer.
   No step reads or compares installed Haddock.
 * Register each work as a `document` reading with a unique `documentId`, a
   citation (title, authors in order, optional year and URL) and a `pin`.
-  Choose `Paper`, `Report`, `Wiki`, `Proposal`, `LawLibrary`, `PackageDocs`
-  or `Readme`. Pin a paper by DOI or versioned arXiv ID and SHA-256 of the reviewed bytes.
+  The pin identifies the kind of source. Pin a paper by DOI or versioned arXiv ID and SHA-256 of the reviewed bytes.
   Use a package and release, an HTTPS repository with full commit and
   relative path, or the retrieved page’s URL and date.
   A `retrieved` pin carries the HTTPS URL, ISO date, optional HTTPS archive
@@ -54,7 +53,7 @@ leaving the interpretation to that reviewer.
   the build. Put instance documentation in `instances`, keyed by head.
 
 The [interchange](src/Functorium/LawExchange.hs) is generated.
-`catalogue.json` schema 13 carries the `lawBook` index. The
+`catalogue.json` schema 14 carries the `lawBook` index. The
 [Haskell projection](src/laws/Functorium/Law/Reading.hs) and
 [web projection](web/laws.js) recover source addresses, equations and
 credits. The decoder checks the vocabulary, declarations, internal
@@ -92,7 +91,7 @@ their product and pairing symbols correspond to `***` and `pair`.
 Record each passage once in `quotationText`, preserving words, symbols,
 punctuation and any mistakes. `site.firstLine` counts from one in the
 pinned source. For a re-export set `site.via` to the actual `moduleSource`
-pin. Group all assertions about this passage in `assertions`. A description
+pin. Keep `attributions`, `references` and coverage `notes` separate. A description
 of a computation can motivate a proposal without stating a law.
 
 ## Verify a source
@@ -111,18 +110,17 @@ files use their immutable revision. No build downloads these publications.
 
 ## Review each assertion
 
-| Disposition | Obligation |
-|---|---|
-| `written` | Give `lawOwner` exactly one of `class`, `presentation` or `set`. Supply `lawName` and the force of this statement. Include every expressible law, even when another class owns it. |
-| `refers` | Name another source and say what it supplies. Resolve each local target or supply an independent pin. Following references must terminate. |
-| `omitted` | Explain which claim is `Deprecated` or `InstanceSpecific`. |
-| `outside` | Explain the gap in terms of `Leastness`, `Operational`, `Totality` or `Complexity`. Still write any expressible part. |
+Each attribution pairs a proposition with the source’s attitude and
+polarity. Put each source link in `references`. Explain an omission in
+`notes` with `omitted` (deprecated or instance-specific) or `outside`
+(leastness, operational behaviour, totality or complexity). Still write
+every expressible part.
 
 For example, Monad points to Applicative for the inherited laws. The two
 fixed-point equations for `some` and `many` belong in the book, while
 leastness requires an order.
 
-A `written` link contains a reference, a force and a review. For example,
+A quoted law has a review on its attribution. For example,
 this review belongs to the passage `[Identity]    @'fmap' 'id' == 'id'@`.
 
 ```json
@@ -158,7 +156,7 @@ and [paper](https://arxiv.org/abs/1202.2919v1) readings. Definition
 3.3 gives naturality, unitarity and linearity as commuting diagrams.
 An assertion that links no law has no printed form.
 
-For our own laws use a rationale in `ours` with an `original` conclusion,
+For our own laws add a passage to the dated `functorium` reading. Give its attribution `original` metadata with
 provenance (`Derived`, `Proposed` or `Corrected`) and kind (`Structural`
 or `Coherence`). The documented and editorial laws partition the book.
 For example, the fold defining `null` is our proposal. Use `ForLaw` to
@@ -176,33 +174,24 @@ strictness and termination still require mathematical justification.
 
 ## Record the verdict
 
-Read the force from the wording of each assertion. Use `required` for
-all instances under the premises, `ideal` for a desirable property,
-`only` with the instance names in the passage for a limited claim, and
-`denial` for a documented counterexample. A proposal remains a conjecture.
-An ideal can have additional commitments on named heads. A requirement
-cannot also be optional, limited or denied. For example, “a popular
-definition” does not impose a requirement. Record named heads as a
-constructor identity and ordered binders. The decision uses the same positional
-keys as GHC’s inventory. Use `failsAt` for a documented failure at named heads and
-`upToLaziness` for a qualified equality at named heads. Both require
-a nonempty list. The existing `only` makes a positive commitment,
-and `denial` requires a concrete counterexample. Neither expresses
-a laziness caveat. Only the qualified heads are excluded from strict
-support. Evidence about other heads still counts. A general requirement can coexist with reported
-failures. Conflicting named commitments and exceptions are rejected.
-The Haskell projection reports each violation
-once, even if multiple inputs fail.
+Read each attitude from the wording. Use `Requires` for an obligation,
+`Recommends` for an ideal, and `States` for a report. A `lawAt`
+proposition gives the book address, extent (`every`, `some` or `heads`
+with canonical public instance keys), and `Strictly` or `ModuloLaziness`.
+An attribution affirms (`Holds`) or negates (`Fails`) this proposition.
+Use `about` for a report restricted to specific package versions. A
+historical report cannot refute another release. For issue 45 the reviewed
+bytes are the UTF-8 issue body, LF, then comment 414116551’s body with
+their original line endings.
 
 Use `List.foldr` where the source does. This distinguishes the concrete
 list operation from the class method. In `arr id ≡ id` the first `id`
 is a quoted function and the second a method. Their reference spans
 carry that distinction without inventing a module name.
 
-Give editorial conclusions a rationale. Use `summary` for an article
-excerpt, `explains` for a note and `supports` for a named statement about
-an observation. Each support link fixes the law and expected outcome.
-One explanation can support several observations.
+Give local entries the date and package versions of their reading.
+Use `summary` and `explains` in coverage notes. Link an experiment by
+`witness`. Only the build supplies its inputs and results.
 
 Identify the implementation of each presentation primitive. Recheck its
 equations at a new dictionary, even when the terms have the same spelling.
@@ -224,18 +213,16 @@ failure beside the count.
 
 Reuse an observation with `usesWitness` when it also tests a proposal.
 Choose `Witness` for expected agreement and `Contrast` for an expected
-difference. Declare a direct model with `models` and that same choice.
+difference. For a direct `modelAt` claim choose `Holds` or `Fails` respectively.
 Keep hypotheses independent of results. An unexpected result must be
 visible. A counterexample to an installed instance belongs on the law.
 
 In [Examples.hs](src/laws/Functorium/Law/Examples.hs) select a signature
 for `experiments`. The splice generates both sides of the law and
 supplies its reference, argument names and instance parameter.
-Give the typed input an expected outcome and a statement ID. A
-`denial` names its witness and declares three literal values, the input
-and both results. Construct the displayed bindings from the evaluated values.
-A different witness, a dangling support ID or an unevaluated denial
-fails the build.
+A quoted counterexample identifies a witness. The build runs it and
+derives the input and both results. A missing witness or a result at the
+wrong carrier fails the build.
 
 [Search.hs](src/laws/Functorium/Law/Search.hs) independently generates
 bounded experiments from signatures and GHC instance heads. It tries
@@ -248,8 +235,7 @@ head and record the reason with the reported statement ID. A new
 unexplained difference stops publication. Never change a requirement
 just because an instance violates it.
 
-The hierarchy uses the same `supports` assertions and observation table.
-Each `subject` is a law reference or a proposal key. The evidence scale
+The hierarchy uses the same proposition index. The evidence scale
 in [the hierarchy](ARCHITECTURE.md#proposed-prerequisites) is independent
 of who wrote the claim. Even a successful experiment has a limited scope.
 

@@ -174,7 +174,7 @@ function showQuote(el) {
 }
 
 function qualification(wording) {
-  const label = {failsAt:'Fails at',upToLaziness:'Holds up to laziness at'}[wording?.kind]
+  const label = {reported:'Reported failure at',failsAt:'Fails at',upToLaziness:'Holds up to laziness at'}[wording?.kind]
   if (!label) return ''
   return '<p>'+label+' '+wording.contents.map(([n,args]) => '<code>'+esc([n,...args].join(' '))+'</code>').join(', ')+'</p>'
 }
@@ -320,13 +320,13 @@ function lawList({ id, laws, cases, lawSource: source, credits, readings, pkg, v
     const rows = set ? [] : cases.filter(row => lawAddress(row.law)[1] === name)
     const labels = { Required:'Required under the stated assumptions', Convention:'Instance-dependent convention',
       Qualified:'Instance-specific claim', Ideal:'Ideal law', Named:'Stated for named instances', Refuted:'Refuted equality', Conjecture:'Proposed law' }
-    const {named,statement,tested,carriers=[],samples=[]} = (set ? lawCredits[set] : credits)[name]
+    const {named,statement,tested,carriers=[],samples=[],reports=[]} = (set ? lawCredits[set] : credits)[name]
     const example = ({instance,input,left,right,outcome,support,binds,scope:trial,result:scopeResult}) => {
       const result = outcome === 'Agrees' ? 'Example agrees' + (scopeResult ? ' · '+scopeResult : '') : (binds ?? scope === 'Required') ? 'Law violation' : 'Counterexample'
       return `<li><b>${result}</b> · <code>${esc(instance)}</code><br><code>${esc(input)}</code>` +
         (trial?.evaluatedInputs ? '<br>'+esc(left)+' of '+esc(right)+' comparisons agree'+domainDetails(trial.axes) :
           `<br><code>${esc(left)} ${outcome === 'Agrees' ? '=' : '≠'} ${esc(right)}</code>`) +
-        (support ? '<br>' + (support.kind === 'byQuotation' ? 'Witness and results from the source.' : referenceText(support.contents)) : '') + '</li>'
+        (support ? '<br>' + (support.kind === 'byQuotation' ? 'Evaluated the witness cited by the source.' : referenceText(support.contents)) : '') + '</li>'
     }
     const results = carriers.map(({instance,level,finding}) => {
       const label = {Falsified:'Fails',LazyOnly:'Up to laziness',SampleOnly:'Sample agrees',
@@ -338,6 +338,8 @@ function lawList({ id, laws, cases, lawSource: source, credits, readings, pkg, v
     const failures = rows.filter(r => r.outcome === 'Differs')
     const matches = rows.filter(r => r.outcome === 'Agrees')
     return `<div class="verdict" data-verdict="${scope}" data-assessment="${esc(name)}">${labels[scope]}` +
+      (reports.length ? '<ul class="reports">'+reports.map(({instance,status}) =>
+        '<li><b>'+esc(status)+'</b> · <code>'+esc(instance)+'</code> · '+esc(pkg)+' '+esc(version)+'</li>').join('')+'</ul>' : '') +
       (results.length ? '<ul class="carrierResults">'+results.join('')+'</ul>' : '') +
       (statement ? '<p>' + esc(statement) + '</p>' : '') +
       (tested == null ? '' : '<p class="tested">Bounded search · ' + tested + ' of ' + entries[id].instances.length +
