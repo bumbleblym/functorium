@@ -49,6 +49,8 @@ Build one target with `nix build .#NAME`. Each has a matching check
 | `sources` | Quote locations in the pinned source distributions |
 
 For instance, run `nix develop .#core -c cabal test --project-file=cabal.core.project all`.
+
+Run `python3 versions.py` at the checkout with Nix on PATH to compare each reading package with the current head of the locked nixpkgs branch and Hackage. The command also follows re-exports and leaves the lockfile untouched.
 The evidence and laws shells have corresponding project files. Use
 `nix develop .#haskell -c cabal test all` for the whole Haskell project.
 The default shell includes both Haskell and web tools.
