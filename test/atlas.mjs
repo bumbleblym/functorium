@@ -105,6 +105,17 @@ if (scoped) {
       ['Falsified','Passed'].every(f=>heads.some(h=>h[2]===f)))
     assert(mixed)
     const success = mixed[4].find(([,level])=>level==='Checked')
+    const heads = mixed[4], failure = heads.find(h=>h[2]==='Falsified')
+    for (const row of [failure,success]) {
+      mixed[4] = heads.filter(h=>h!==row)
+      assert.throws(()=>projectCatalogue(changed),/Missing observed carrier/)
+    }
+    mixed[4] = [...heads,failure]
+    assert.throws(()=>projectCatalogue(changed),/Duplicate carrier assessment/)
+    mixed[4] = heads
+    failure[2] = 'Untested'
+    assert.throws(()=>projectCatalogue(changed),/Missing carrier failure/)
+    failure[2] = 'Falsified'
     success[1] = 'Proved'
     assert.throws(()=>projectCatalogue(changed),/Unsupported carrier assessment/)
     success[1] = 'Checked'

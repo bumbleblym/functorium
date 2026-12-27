@@ -158,6 +158,7 @@ export function projectCatalogue(data) {
       if (data.schemaVersion >= 11) {
         const {base,heads} = assessment.get(k)
         if (!['ByLaws','ByType'].includes(base)) throw Error('Carrier level used as a general claim')
+        if (!Array.isArray(heads)) throw Error('Missing carrier assessments '+k)
         info.defaultLevel = base
         info.carriers = heads.map(([head,level,finding]) =>
           ({head,instance:instanceName(id,head,true),level,finding}))
@@ -203,18 +204,45 @@ export function projectCatalogue(data) {
     const result = witnessResult(row,definitionsByLaw.get(key(row.law)))
     lawCases.push({...row,result,head:row.instance,instance,support:backing,supportId:row.support,binds,outcome})
   }
-  // A downloaded projection cannot turn a sample into a certificate.
-  for (const [k,{heads}] of assessment) {
-    for (const [head,level,finding] of heads ?? []) {
-      if (!['Checked','Proved'].includes(level) && finding!=='Passed') continue
-      const rows = lawCases.filter(t=>key(t.law)===k && JSON.stringify(t.head)===JSON.stringify(head))
-      if (finding!=='Passed' || !rows.some(t=>t.result===level) || rows.some(t=>t.outcome==='Differs'))
-        throw Error('Unsupported carrier assessment '+k)
-    }
+  if (data.schemaVersion >= 11) {
+    const observed = groupRows(lawCases,t=>key(t.law))
+    for (const [k,{heads}] of assessment) checkFindings(k,heads,observed.get(k) ?? [])
   }
   const atlas = data.schemaVersion < 10 ? data.atlas : projectInteractions(data.atlas,concepts,lawCases,lawSources)
   return {...data,atlas,concepts,lawSources,lawCredits,lawSets,lawCases,proposalCases,
     lawRecord:{packages:[...packages.values()],documents,unread:data.lawBook.pending}}
+}
+
+// Read the projection in both directions. A named head can come from
+// documentation alone, but no experiment can disappear from the verdict.
+function groupRows(rows,key) {
+  const index = new Map()
+  for (const row of rows) {
+    const k = key(row)
+    if (!index.has(k)) index.set(k,[])
+    index.get(k).push(row)
+  }
+  return index
+}
+
+function checkFindings(k,heads,observations) {
+  const observed = groupRows(observations,t=>JSON.stringify(t.head))
+  const seen = new Set()
+  for (const [head,level,finding] of heads) {
+    const h = JSON.stringify(head)
+    if (seen.has(h)) throw Error('Duplicate carrier assessment '+k)
+    seen.add(h)
+    const rows = observed.get(h) ?? []
+    const failed = rows.some(t=>t.result==='Counterexample')
+    if (failed && (finding!=='Falsified' || level!=='ByType'))
+      throw Error('Missing carrier failure '+k+' '+h)
+    if (['Checked','Proved'].includes(level) || finding==='Passed') {
+      if (finding!=='Passed' || !rows.some(t=>t.result===level) || failed)
+        throw Error('Unsupported carrier assessment '+k)
+    }
+  }
+  for (const h of observed.keys())
+    if (!seen.has(h)) throw Error('Missing observed carrier '+k+' '+h)
 }
 
 // Downloads may come from a different build. A proof must close every
