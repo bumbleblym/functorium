@@ -207,10 +207,15 @@ if (hasLayers) {
     const x = k=>coords[k][0], y = k=>coords[k][1]
     for (const k of ['Internative','Phantom']) assert.equal(x(k),x('Invariant'))
     for (const [a,b] of [['Contravariant','Functor'],['Inalt','Inply'],['Decide','Apply'],
-      ['Divise','Alt'],['Inplus','Inplicative'],['Conclude','Applicative'],
-      ['Divisible','Plus'],['Decidable','Alternative']]) {
+      ['Divise','Sum'],['Inplus','Inplicative'],['Conclude','Applicative'],
+      ['Divisible','UnitalSum']]) {
       assert.equal(y(a),y(b),a+' / '+b)
       assert(x(a)<x(b) && Math.abs(x(a)+x(b)-2*x('Invariant'))<=1,a+' / '+b)
+    }
+    // The covariant side has one more law between the two forks.
+    for (const [outer,inner] of [['Plus','Divisible'],['Alt','Divise'],['Alternative','Decidable']]) {
+      assert(x(inner)<x('Invariant') && x('Invariant')<x(outer))
+      assert.equal(y(outer)-y(inner),y('Alt')-y('Sum'))
     }
     assert.deepEqual(Object.keys(coords).filter(k=>y(k)>y('Phantom')),[])
     assert.equal(x('Zip'),x('RepeatWithIndex'))
@@ -275,9 +280,9 @@ if (hasLayers) {
   for (const [child,parents] of Object.entries({
     Invariant:'', Functor:'Invariant', Contravariant:'Invariant', Inply:'Invariant', Inalt:'Invariant',
     Inplicative:'Inply', Inplus:'Inalt', Internative:'Inplicative Inplus',
-    Apply:'Functor Inply', Alt:'Functor Inalt', Applicative:'Apply Inplicative Pointed', Plus:'Alt Inplus',
+    Apply:'Functor Inply', Sum:'Functor Inalt', Alt:'Sum', Applicative:'Apply Inplicative Pointed', Plus:'Alt UnitalSum',
     Alternative:'Applicative Plus Internative', Branch:'Apply Alt', Fallback:'Applicative Alt',
-    Lookup:'Functor', Align:'Union Plus', Indexable:'Lookup',
+    Lookup:'Functor', Align:'Union UnitalBand', Indexable:'Lookup',
     ...({Union:'Branch Lookup Semialign RegularBand', TotalLookup:'Lookup',Representable:'TotalLookup Distributive'}),
     Divise:'Contravariant Inply',
     Decide:'Contravariant Inalt', Divisible:'Divise Inplicative', Conclude:'Decide Inplus',
@@ -286,7 +291,8 @@ if (hasLayers) {
     SingletonShape:'AffineShape Traversable1 Crosswalk1', ...({Phantom:'Contravariant Witherable AffineShape'}),
     ...({ComonadZip:'Comonad ZipPair'}),
     'Bind × Apply':'Bind', 'Bind × Zip':'Bind ZipPair',
-    Band:'Alt', Regular:'Alt', RegularBand:'Band Regular', LeftSidedBand:'RegularBand',
+    IdempotentSum:'Sum', UnitalSum:'Sum Inplus', UnitalIdempotentSum:'UnitalSum IdempotentSum',
+    UnitalBand:'Band Plus UnitalIdempotentSum', Band:'Alt IdempotentSum', Regular:'Alt', RegularBand:'Band Regular', LeftSidedBand:'RegularBand',
     ComonadApply:'Comonad Apply', ZipPair:'Functor', ZipRetract:'ZipPair',
     ZipAssociative:'ZipRetract Apply', ZipIsomorphism:'ZipAssociative',
     Zip:'ZipIsomorphism Semialign', Repeat:'Zip', Monad:'Applicative Bind', Category:'Semigroupoid',
@@ -310,6 +316,12 @@ if (hasLayers) {
   assert(prerequisites('Decidable',proposed).slots.has('Decide'))
   assert(!prerequisites('Apply',proposed).slots.has(name('ZipRetract')))
   assert(!prerequisites(name('ZipRetract'),proposed).slots.has('Apply'))
+  const cube = ['Sum','Alt','IdempotentSum','Band','UnitalSum','Plus','UnitalIdempotentSum','UnitalBand']
+  for (const [i,a] of cube.entries()) for (const [j,b] of cube.entries()) if (i!==j) {
+    const before = (i & j)===i
+    assert.equal(prerequisites(b,proposed).slots.has(a),before,a+' < '+b)
+    assert.equal(proposed.some(e=>e.from===a && e.to===b),before && [1,2,4].includes(j-i),a+' → '+b)
+  }
   assert.match(proposalDetails('Category'),/semigroupoids-.*classes.dot/)
   assert.match(proposalDetails('Decide'),/Decide → Decidable · inherited/)
   assert.match(proposalDetails('Arrow'),/Arrow restates Strong/)

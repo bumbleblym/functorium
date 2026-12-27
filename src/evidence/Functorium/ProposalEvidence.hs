@@ -1,19 +1,21 @@
-{-# LANGUAGE RankNTypes, OverloadedStrings, EmptyDataDeriving, EmptyCase, FlexibleContexts, ScopedTypeVariables #-}
+{-# LANGUAGE ExistentialQuantification, DeriveFunctor, RankNTypes, OverloadedStrings, EmptyDataDeriving, EmptyCase, FlexibleContexts, ScopedTypeVariables #-}
 -- | Concrete interpretations, deliberately separate from the GHC hierarchy.
-module Functorium.ProposalEvidence (crosswalk1, Rows(..), LastChoice(..), experiments, Application(..), Operation(..), applicationModels, Trial, Inputs, axis, cross, checkDomain, firstInput, domainValues, checkInputs, contrasts, counts, passed) where
+module Functorium.ProposalEvidence (crosswalk1, Rows(..), ChoiceModel(..), choiceModels, Policy(..), policies, Candidate(..), experiments, Application(..), Operation(..), applicationModels, Trial, Inputs, axis, cross, checkDomain, firstInput, domainValues, checkInputs, contrasts, counts, passed) where
 
 import Data.Crosswalk (Crosswalk(..))
-import Control.Applicative (ZipList(..))
+import Control.Applicative (ZipList(..), (<|>))
 import Control.Arrow (first, left, loop, (***), (+++))
 import Control.Comonad (Comonad)
 import Control.Comonad.Env (env, runEnv)
 import Control.Comonad.Store (store, peek, pos)
 import Control.Comonad.Traced (traced, runTraced)
+import qualified Data.Map.Strict as Map
+import qualified Data.IntMap.Strict as IntMap
 import Data.Monoid (Any(..))
 import Functorium.Constructions (crosswalk1)
 import Data.Tree (Tree(..))
 import Data.Functor.Alt (Alt(..))
-import Data.Functor.Apply ((<.>))
+import Data.Functor.Apply (Apply((<.>)))
 import qualified Data.Zip as Z
 import Control.Monad.Zip (mzip)
 import Data.Functor.Contravariant (Contravariant(..))
@@ -34,10 +36,88 @@ instance Functor Rows where fmap f (Rows xs) = Rows (fmap f xs)
 instance Foldable Rows where foldMap f (Rows xs) = foldMap f xs
 instance Crosswalk Rows where crosswalk k (Rows xs) = Rows <$> crosswalk1 k xs
 
--- One key of a partial map with right-biased collisions.
-newtype LastChoice a = LastChoice (Maybe a) deriving (Eq,Show)
-instance Functor LastChoice where fmap f (LastChoice x) = LastChoice (fmap f x)
-instance Alt LastChoice where LastChoice x <!> LastChoice y = LastChoice (y <!> x)
+-- A trial dictionary lets the actual Alt laws run against a candidate
+-- operation, including non-associative ones, without orphan instances.
+data Candidate f a = Candidate (forall b. f b -> f b -> f b) (f a)
+instance Functor f => Functor (Candidate f) where
+  fmap h (Candidate op x) = Candidate op (fmap h x)
+instance Functor f => Alt (Candidate f) where
+  Candidate op x <!> Candidate _ y = Candidate op (op x y)
+instance Apply f => Apply (Candidate f) where
+  Candidate op f <.> Candidate _ x = Candidate op (f <.> x)
+instance Eq (f a) => Eq (Candidate f a) where
+  Candidate _ x == Candidate _ y = x == y
+
+data ChoiceModel = forall f. (Functor f, Eq (f Bool), Show (f Bool)) =>
+  ChoiceModel Text Text [f Bool] (forall a. f a -> f a -> f a) (Maybe (f Bool))
+
+-- Tags form the free band on three generators. The Green–Rees
+-- invariant recurses on the prefix before the last new letter and
+-- the suffix after the last new letter scanning from the right.
+data Tag = A | B | C deriving (Show,Eq,Enum,Bounded)
+data WordKey = EmptyWord | Split WordKey Tag Tag WordKey deriving Eq
+wordKey :: [Tag] -> WordKey
+wordKey [] = EmptyWord
+wordKey xs = Split (wordKey pre) l r (wordKey (reverse post))
+  where
+    split ys = let k = maximum [i | t <- List.nub ys, Just i <- [List.elemIndex t ys]]
+               in (take k ys,ys !! k)
+    (pre,l) = split xs
+    (post,r) = split (reverse xs)
+
+data Tagged a = Tagged [Tag] a deriving (Show,Functor)
+instance Eq a => Eq (Tagged a) where
+  Tagged u x == Tagged v y = wordKey u == wordKey v && x == y
+
+newtype Capped a = Capped (NonEmpty a) deriving (Show,Eq,Functor)
+data Span a = Span a a deriving (Show,Eq,Functor)
+data Move a = Move Tag a deriving (Show,Eq,Functor)
+
+newtype Optional a = Optional (Maybe (Move a)) deriving (Show,Eq,Functor)
+
+-- A single key suffices to distinguish collision policies. Reuse
+-- exactly the same operations for the union and choice trials.
+data Policy = Policy Text (forall a. Maybe a -> Maybe a -> Maybe a)
+policies :: [Policy]
+policies = [ Policy "First success" (<!>), Policy "Last success" (flip (<!>))
+           , Policy "Annihilating Maybe" (<*) ]
+
+choiceModels :: [ChoiceModel]
+choiceModels =
+  [ChoiceModel name "All partial Boolean values at one key, testing Nothing as a unit"
+    options op (Just Nothing) | Policy name op <- policies] ++
+  [ ChoiceModel "Lists" "All Boolean lists of at most one element" ([]:map (:[]) bits) (<!>) (Just [])
+  , ChoiceModel "Tagged" "Three free-band generators with Boolean payloads"
+      [Tagged [t] b | t <- tags, b <- bits] (\(Tagged xs x) (Tagged ys _) -> Tagged (xs ++ ys) x) Nothing
+  , ChoiceModel "Capped" "All nonempty Boolean lists of length at most two"
+      [Capped (x :| xs) | x <- bits, xs <- []:map (:[]) bits]
+      (\(Capped (x :| xs)) (Capped (y :| _)) -> Capped (x :| take 1 (xs ++ [y]))) Nothing
+  , ChoiceModel "Either e" "All Boolean errors and successes" (map Left bits ++ map Right bits) (<!>) Nothing
+  , ChoiceModel "Span" "All Boolean endpoints" [Span x y | x <- bits, y <- bits]
+      (\(Span x _) (Span _ y) -> Span x y) Nothing
+  , ChoiceModel "Map k" "All partial Boolean maps on two keys" (map Map.fromList maps) (<!>) (Just Map.empty)
+  , ChoiceModel "IntMap" "All partial Boolean maps on two integer keys" (map IntMap.fromList maps) (<!>) (Just IntMap.empty)
+  , ChoiceModel "ZipList" "All Boolean lists up to length two"
+      [ZipList xs | n <- [0..2], xs <- sequence (replicate n bits)] (<|>) (Just (ZipList []))
+  , ChoiceModel "Cyclic" "All three moves with Boolean payloads" moves wins Nothing
+  , ChoiceModel "Optional cyclic" "Three moves with Boolean payloads and a unit" (map Optional (Nothing:map Just moves))
+      (\(Optional x) (Optional y) -> Optional (adjoin wins x y)) (Just (Optional Nothing))
+  , ChoiceModel "Exclusive" "All optional Booleans with cancelling successes" options
+      (\x y -> case (x,y) of (Just _,Just _) -> Nothing; _ -> x <!> y) (Just Nothing)
+  , ChoiceModel "NOR" "All Boolean tags and payloads" [(x,y) | x <- bits,y <- bits]
+      (\(x,a) (y,_) -> (not (x || y),a)) Nothing
+  ]
+  where
+    bits = [False,True]
+    tags = [minBound..maxBound]
+    options = Nothing:map Just bits
+    maps = [[(k,x) | (k,Just x) <- zip [0::Int,1] [a,b]] | a <- options, b <- options]
+    moves = [Move t b | t <- tags, b <- bits]
+    wins x@(Move a _) y@(Move b _) | (fromEnum a+1) `mod` length tags == fromEnum b = y
+                                     | otherwise = x
+    adjoin _ Nothing y = y
+    adjoin _ x Nothing = x
+    adjoin op (Just x) (Just y) = Just (op x y)
 
 data VoidF a deriving (Eq,Show)
 instance Functor VoidF where fmap _ v = case v of {}

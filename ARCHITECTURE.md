@@ -765,7 +765,17 @@ Semialign. At an Align effect both operations must agree. Reversing
 both nonempty operations tests this independently of their mutual laws.
 The affine shape can use empty alignment and the singleton
 shape needs only mapping, so their covers meet both families.
-The choice refinements separate idempotence, regularity and absorption.
+Natural choice starts at Sum. The independent refinements are
+associativity (Alt), idempotence (IdempotentSum) and a two-sided identity
+(UnitalSum). Covering edges add one requirement. Band combines the first
+two and UnitalBand combines all three. The tests check every face of
+this cube and distinguish all eight combinations on finite domains.
+
+Regular adds the equation xyxzx = xyzx to associativity. Capped
+nonempty concatenation satisfies it without idempotence. Free-band tags
+satisfy idempotence without regularity. RegularBand requires both.
+LeftSidedBand adds xyx = xy. Check the inherited laws
+too, since satisfying absorption alone does not establish a band.
 Union requires a regular band. First and last success at a single key
 satisfy those two laws, but last success refutes left absorption.
 Bind already entails Apply. Preservation of a separately supplied zip

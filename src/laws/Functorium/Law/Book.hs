@@ -2622,7 +2622,10 @@ type Crosswalk1_Mapping t = forall a b f. T.Semialign f =>
 type Bind_Application m = forall a b c. (a -> b -> c) -> m (m a) -> m (m b) -> m c
 type Bind_Pairing m = forall a b. (forall x y. m x -> m y -> m (x,y)) -> m (m a) -> m (m b) -> m (a,b)
 
-type Band_Idempotence f = forall a. f a -> f a
+type Sum_Naturality f = forall a b. (forall x. f x -> f x -> f x) -> (a -> b) -> f a -> f a -> f b
+type Sum_Idempotence f = forall a. (f a -> f a -> f a) -> f a -> f a
+type Sum_LeftUnit f = forall a. (f a -> f a -> f a) -> f a -> f a -> f a
+type Sum_RightUnit f = forall a. (f a -> f a -> f a) -> f a -> f a -> f a
 type Regular_Choice f = forall a. f a -> f a -> f a -> f a
 type LeftSided_Choice f = forall a. f a -> f a -> f a
 
@@ -2635,9 +2638,19 @@ proposalSpecs =
      Spec ''SingletonShape_Duplication
        (Law "Singleton shape" [ForAll ("x" :| [])] $
           method "duplicate" :@ "x" =:= method "<$" :@ "x" :@ "x") :| [])
-  , (ExternalSet "Band", Alt, Spec ''Band_Idempotence
-      (Law "Idempotence" [ForAll ("x" :| [])] $
-        choices ("x" :| ["x"]) =:= "x") :| [])
+  , (ExternalSet "Sum", Functor, Spec ''Sum_Naturality
+      (Law "Naturality" [ForAll ("choose" :| ["f","x","y"])] $
+        method "fmap" :@ "f" :@ ("choose" :@ "x" :@ "y") =:=
+          "choose" :@ (method "fmap" :@ "f" :@ "x") :@ (method "fmap" :@ "f" :@ "y")) :| [])
+  , (ExternalSet "IdempotentSum", Functor, Spec ''Sum_Idempotence
+      (Law "Idempotence" [ForAll ("choose" :| ["x"])] $
+        "choose" :@ "x" :@ "x" =:= "x") :| [])
+  , (ExternalSet "UnitalSum", Functor, Spec ''Sum_LeftUnit
+      (Law "Left unit" [ForAll ("choose" :| ["zero","x"])] $
+        "choose" :@ "zero" :@ "x" =:= "x") :|
+      [Spec ''Sum_RightUnit
+       (Law "Right unit" [ForAll ("choose" :| ["zero","x"])] $
+        "choose" :@ "x" :@ "zero" =:= "x")])
   , (ExternalSet "Regular", Alt, Spec ''Regular_Choice
       (Law "Regularity" [ForAll ("x" :| ["y","z"])] $
         choices ("x" :| ["y","x","z","x"]) =:= choices ("x" :| ["y","z","x"])) :| [])

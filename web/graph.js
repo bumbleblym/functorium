@@ -241,7 +241,7 @@ export function rankedLayout(slots, edges, compact, focus) {
   const forks = diamonds(vertices)
   const frame = enclosure(forks,depth,vertices)
   const rows = Array.from({length:1+(frame ? frame.end.rank : depth)},()=>[])
-  const gap = compact ? 20 : 32
+  const gap = compact ? 24 : 32
   for (const v of vertices) rows[v.rank].push(v)
   const centre = frame && mirrorRows(frame,rows,compact)
   const radius = frame && Math.ceil(Math.max(...centre.map(v=>Math.abs(v.x)+v.w/2)))
@@ -460,13 +460,17 @@ function arrivals(coords,edges) {
       const [u,v]=coords[e.from], slope=(u-x)/(y-v)
       return {e,slope,pinned:slope===0,w:0,affinity:0}
     }).sort((a,b)=>a.slope-b.slope)
-    const limit=half-2
+    // A long, nearly horizontal approach needs room to turn above
+    // the label. Keep the ports away from the top corners.
+    const inset=row.some(v=>Math.abs(v.slope)>6) ? Math.min(topPort,half/2) : 2
     // Near-horizontal arrivals from the same side put the previous
     // triangle behind the next tip. Leave room for both the marker
     // length and its clearance even when the graph is scaled down.
     const shallow=row.some((v,i)=>i && Math.abs(v.slope)>2 &&
       Math.sign(v.slope)*row[i-1].slope>2)
-    const gap=shallow ? Math.min(21,2*limit/(row.length-1)) : 14
+    const pitch=shallow ? 21 : 14
+    const limit=Math.min(half-2,Math.max(half-inset,pitch*(row.length-1)/2))
+    const gap=shallow ? Math.min(pitch,2*limit/(row.length-1)) : pitch
     pack(row,v=>v.slope*topPort,gap)
     if (2*limit<(row.length-1)*gap) continue
     for (const [i,v] of row.entries()) {
@@ -487,7 +491,7 @@ function fanPaths(graph,edges,ports,paths) {
     const [x,y]=graph.coords[e.from], [u,v]=graph.coords[e.to]
     const end=path?.[1] ?? ports.get(e) ?? [u,v-topPort]
     const dx=end[0]-x, dy=end[1]-y
-    if (dy>=2*inset && Math.abs(dx)>Math.max(4*dy,nodeW(e.from)/2+ramp+inset))
+    if (dy>=2*inset && Math.abs(dx)>Math.max(3.5*dy,nodeW(e.from)/2+ramp+inset))
       fans.push({e,key,path,end,dx})
   }
   for (const group of Map.groupBy(fans,f=>f.e.from+'/'+Math.sign(f.dx)).values()) {
@@ -538,6 +542,9 @@ function preparePaths(graph,edges) {
     const obstacles = boxes.filter(o=>o.id!==from && o.id!==to)
     const inside = ([x,y]) => obstacles.some(o=>Math.abs(x-o.x)<o.w && Math.abs(y-o.y)<o.h)
     const goal=ports.get(edge)
+    // Reserve the marker run above the port on shallow approaches.
+    // A lower waypoint can send one wire across its neighbour twice.
+    const rise=Math.abs(a[0]-b[0])>4*Math.abs(a[1]-b[1]) ? 9 : 1
     function viaCorners() {
       const points = [a,...corners.filter(p=>!inside(p))]
       const costs = new Map([[a,0]]), prev = new Map(), open = new Set([a])
@@ -549,7 +556,7 @@ function preparePaths(graph,edges) {
         }
         open.delete(p)
         const tip = goal ?? boundary(b,p,nodeW(to),3)
-        if ((!goal || p[1]<goal[1]) && !intersects(obstacles,p,tip)) {
+        if ((!goal || p[1]<=goal[1]-rise) && !intersects(obstacles,p,tip)) {
           const path=[tip]
           for(let q=p;q!==a;q=prev.get(q)) { path.unshift(q); used.add(q) }
           path.unshift(boundary(a,path[0],nodeW(from),1))
@@ -558,7 +565,7 @@ function preparePaths(graph,edges) {
         // Penalise backtracking across a rank. Sharing a corner costs
         // one bend, so a crowded fan can still leave on the same side.
         for(const q of points) {
-          const bend = 12
+          const bend = 18
           const retreat = Math.max(0,Math.sign(b[1]-a[1])*(p[1]-q[1]))
           const cost = costs.get(p)+distance(p,q)+retreat+bend*(used.has(q) ? 2 : 1)
           if(cost >= (costs.get(q) ?? Infinity) || intersects(obstacles,p,q)) continue

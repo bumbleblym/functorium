@@ -306,7 +306,9 @@ project evidence cases record book index types operations actual = do
   forM_ conversions $ \(a,b,x,y) ->
     unless (nonempty a && nonempty b && a /= b && S.member (x,y) reached)
       (issue "Missing conversion prerequisite" (a,b))
-  let byClass = M.fromListWith S.union [(D.classLabel c,S.singleton op) | ((c,_),op) <- M.toList index]
+  let byClass = M.fromListWith S.union $
+        [(D.classLabel c,S.singleton op) | ((c,_),op) <- M.toList index] ++
+        [(n,S.singleton op) | (n,op) <- provided]
       ops c = M.findWithDefault S.empty c byClass
       shared a b = S.toAscList (S.intersection (ops a) (ops b))
       changed = nub (published ++ [ab | ab <- additions, ab `notElem` map pair actual])

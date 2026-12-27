@@ -26,7 +26,7 @@ import Functorium.Declarations
 import Functorium.Reification (fromTH)
 import Functorium.Law
 import Functorium.Identifiers (ClassId(ComonadApply))
-import Functorium.ProposalEvidence (crosswalk1, Rows(..), LastChoice(..), applicationModels, Operation, Trial, Inputs, axis, cross, checkDomain, firstInput)
+import Functorium.ProposalEvidence (crosswalk1, Rows(..), ChoiceModel(..), choiceModels, Policy(..), policies, Candidate(..), applicationModels, Operation, Trial, Inputs, axis, cross, checkDomain, firstInput)
 import Functorium.Law.Typed (book)
 import Functorium.Law.Book
 import Functorium.Law.Check
@@ -36,7 +36,8 @@ import qualified Functorium.Term as Term
 $(experiments [''Crosswalk1_Agreement,
                ''Crosswalk1_Sequencing, ''Crosswalk1_Mapping,
                ''Bind_Application, ''Bind_Pairing,
-               ''Band_Idempotence, ''Regular_Choice, ''LeftSided_Choice,
+               ''Sum_Naturality, ''Sum_Idempotence, ''Sum_LeftUnit, ''Sum_RightUnit,
+               ''Alt_Associativity, ''Regular_Choice, ''LeftSided_Choice,
                ''SingletonShape_Duplication, ''ComonadApply_Extraction, ''ComonadApply_Duplication,
                ''Alt_RightDistributionWithApply, ''Alt_LeftCatch, ''Alt_AgreementWithAlternative,
                ''Alt_RightDistributionWithBind, ''Alt_RightDistributionWithMonad, ''Zip_Converse,
@@ -58,17 +59,51 @@ proposalTrials :: forall a. (Text -> Text -> Text -> Trial -> a) -> [a]
 proposalTrials record =
   let bits = [False,True]
       options = Nothing : map Just bits
-      bands model domain xs =
+      union (Policy model choose) =
+        let functions = Nothing : [Just (x,y) | x <- bits, y <- bits]
+            asFunction = Candidate choose . fmap (\(x,y) b -> if b then y else x)
+            -- Union takes the only present payload, or one of two
+            -- present payloads. Application works on the intersection.
+            keywise Nothing y = choose Nothing y == y
+            keywise x Nothing = choose x Nothing == x
+            keywise x y = choose x y `elem` [x,y]
+        in record "class/Union" model "All pairs of partial Boolean endomorphisms and partial Booleans at one key" $
+           checkDomain (axis functions `cross` axis functions `cross` axis options) $ \((x,y),z) ->
+             keywise x y && equalSides (observe_Alt_RightDistributionWithApply
+               (asFunction x) (asFunction y) (Candidate choose z))
+      bands (ChoiceModel model domain xs choose unit) =
         let values = axis xs
-            run n = record ("class/" <> n) model domain
-            band x = equalSides (observe_Band_Idempotence x)
-            regular ((x,y),z) = equalSides (observe_Regular_Choice x y z)
-            left (x,y) = equalSides (observe_LeftSided_Choice x y)
-            triples = values `cross` values `cross` values
-        in [ run "Band" (checkDomain values band)
-           , run "Regular" (checkDomain triples regular)
-           , run "RegularBand" (checkDomain triples (\t@((x,_),_) -> band x && regular t))
-           , run "LeftSidedBand" (checkDomain (values `cross` values) left) ]
+            pairs = values `cross` values
+            triples = pairs `cross` values
+            run k = record k model domain
+            candidate = Candidate choose
+            natural (x,y) = all (\f -> equalSides (observe_Sum_Naturality choose f x y))
+                                [id,not,const False,const True]
+            idem x = equalSides (observe_Sum_Idempotence choose x)
+            associative ((x,y),z) = equalSides (observe_Alt_Associativity (candidate x) (candidate y) (candidate z))
+            regular ((x,y),z) = equalSides (observe_Regular_Choice (candidate x) (candidate y) (candidate z))
+            left (x,y) = equalSides (observe_LeftSided_Choice (candidate x) (candidate y))
+            band t@((x,_),_) = associative t && idem x
+            reg t = associative t && regular t
+            regBand t = band t && regular t
+            -- Where there is no distinguished zero, try *every*
+            -- possible unit in the displayed domain. Absence of a
+            -- supplied zero is never itself a failing observation.
+            neutral e x = equalSides (observe_Sum_LeftUnit choose e x) && equalSides (observe_Sum_RightUnit choose e x)
+            unital x = case unit of
+              Just e -> neutral e x
+              Nothing -> any (\e -> all (neutral e) xs) xs
+        in [ run "class/Sum" (checkDomain pairs natural)
+           , run "edge/Sum/Alt" (checkDomain triples associative)
+           , run "class/IdempotentSum" (checkDomain values idem)
+           , run "class/Band" (checkDomain triples band)
+           , run "class/Regular" (checkDomain triples reg)
+           , run "class/RegularBand" (checkDomain triples regBand)
+           , run "class/LeftSidedBand" (checkDomain triples (\t@(xy,_) -> regBand t && left xy))
+           , run "class/UnitalSum" (checkDomain values unital)
+           , run "edge/UnitalSum/Plus" (checkDomain triples (\t@((x,_),_) -> associative t && unital x))
+           , run "class/UnitalIdempotentSum" (checkDomain values (\x -> idem x && unital x))
+           , run "class/UnitalBand" (checkDomain triples (\t@((x,_),_) -> band t && unital x)) ]
       joins :: forall m. (T.Bind m, Eq (m (Bool,Bool)), Show (m (m Bool)), Eq (m (m Bool)))
             => Text -> Text -> [m (m Bool)] -> (forall x y. m x -> m y -> m (x,y)) -> [a]
       joins model domain xs pair =
@@ -98,9 +133,7 @@ proposalTrials record =
      joins "Maybe" "All pairs of nested optional Booleans" (Nothing : map Just options)
        (\x y -> (,) <$> x <*> y) ++
      joins "Lists" "All pairs of nested Boolean lists, each layer of length 0 to 2" (short (short bits)) zip ++
-     bands "First success" "All partial Boolean values at one key" options ++
-     bands "Last success" "All right-biased partial Boolean values at one key" (map LastChoice options) ++
-     bands "Lists" "All Boolean lists of at most one element" ([]:map (:[]) bits)
+     map union policies ++ concatMap bands choiceModels
 
 -- Each owner is checked at the class dictionary used to type its terms.
 declaredHeads :: LawRef -> [([Term.Term],[Text])]

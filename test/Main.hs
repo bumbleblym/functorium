@@ -587,10 +587,26 @@ checkHierarchy = do
     let (_,_,_,ts) = H.assessments graph Map.! "class/Bind × Zip"
     in (["Discard both"],Checked,Passed,Witness) `elem` ts &&
        ParentsOf "Bind × Zip" ["Bind","ZipPair"] `elem` [p | Proposes p <- editorialClaims record]
+  let observedRole k m = [role | ([label],Checked,Passed,role) <- ts, label == m]
+        where (_,_,_,ts) = H.assessments graph Map.! k
+  check "choice witnesses separate the bands in both directions" $
+    let profile m = concatMap (\n -> observedRole ("class/" <> n) m)
+          ["Band","Regular","RegularBand","LeftSidedBand"]
+    in profile "Tagged" == [Witness,Contrast,Contrast,Contrast] &&
+       profile "Capped" == [Contrast,Witness,Contrast,Contrast] &&
+       all ((== [Witness,Witness,Witness,Contrast]) . profile) ["Span","Either e"] &&
+       all ((== replicate 4 Witness) . profile) ["Annihilating Maybe","Map k","IntMap","ZipList"]
+  check "every combination of associativity, idempotence and a unit has a checked example" $
+    let keys = ["edge/Sum/Alt","class/IdempotentSum","class/UnitalSum"]
+        (_,_,_,ts) = H.assessments graph Map.! "class/Sum"
+        profiles = [map (== Witness) roles | ([m],Checked,Passed,Witness) <- ts,
+                    Just roles <- [traverse (\k -> case observedRole k m of [r] -> Just r; _ -> Nothing) keys]]
+    in all (\p -> p `elem` profiles) (sequence (replicate 3 [False,True]))
   check "right-biased union satisfies both band laws but separates left absorption" $
     let at k = case H.assessments graph Map.! k of (_,_,_,xs) -> xs
         roles n = [role | (["Last success"],Checked,Passed,role) <- at ("class/" <> n)]
-    in all ((== [Witness]) . roles) ["Band","Regular","RegularBand"] &&
+    in all ((== [Witness]) . roles) ["Band","Regular","RegularBand","Union"] &&
+       observedRole "class/Union" "Annihilating Maybe" == [Contrast] &&
        roles "LeftSidedBand" == [Contrast] &&
        any (\(a,b,_) -> a == "RegularBand" && b == "Union") (H.added graph) &&
        not (any (\(a,b,_) -> a == "LeftSidedBand" && b == "Union") (H.added graph))

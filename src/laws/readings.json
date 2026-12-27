@@ -18602,7 +18602,7 @@
           }
         },
         {
-          "date": "2026-12-26",
+          "date": "2026-12-27",
           "versions": {
             "adjunctions": "4.4.4",
             "base": "4.21.3.0",
@@ -18621,11 +18621,71 @@
             "witherable": "0.5"
           },
           "entry": {
-            "quotationText": "Combine alternatives after mapping their injections.",
+            "quotationText": "Associativity turns a natural choice into Alt.",
             "attributions": [
               [
-                {"kind": "hierarchy", "contents": {"kind": "parentsOf", "contents": ["Alt", ["Functor", "Inalt"]]}},
+                {"kind": "hierarchy", "contents": {"kind": "parentsOf", "contents": ["Alt", ["Sum"]]}},
                 {"attitude": "States", "polarity": "Holds"}
+              ],
+              [
+                {"kind": "modelAt", "contents": ["edge/Sum/Alt", "First success"]},
+                {"attitude": "States", "polarity": "Holds", "witness": "model/edge/Sum/Alt/First success"}
+              ],
+              [
+                {"kind": "modelAt", "contents": ["edge/Sum/Alt", "Last success"]},
+                {"attitude": "States", "polarity": "Holds", "witness": "model/edge/Sum/Alt/Last success"}
+              ],
+              [
+                {"kind": "modelAt", "contents": ["edge/Sum/Alt", "Lists"]},
+                {"attitude": "States", "polarity": "Holds", "witness": "model/edge/Sum/Alt/Lists"}
+              ],
+              [
+                {"kind": "modelAt", "contents": ["edge/Sum/Alt", "Tagged"]},
+                {"attitude": "States", "polarity": "Holds", "witness": "model/edge/Sum/Alt/Tagged"}
+              ],
+              [
+                {"kind": "modelAt", "contents": ["edge/Sum/Alt", "Capped"]},
+                {"attitude": "States", "polarity": "Holds", "witness": "model/edge/Sum/Alt/Capped"}
+              ],
+              [
+                {"kind": "modelAt", "contents": ["edge/Sum/Alt", "Annihilating Maybe"]},
+                {"attitude": "States", "polarity": "Holds", "witness": "model/edge/Sum/Alt/Annihilating Maybe"}
+              ],
+              [
+                {"kind": "modelAt", "contents": ["edge/Sum/Alt", "Either e"]},
+                {"attitude": "States", "polarity": "Holds", "witness": "model/edge/Sum/Alt/Either e"}
+              ],
+              [
+                {"kind": "modelAt", "contents": ["edge/Sum/Alt", "Span"]},
+                {"attitude": "States", "polarity": "Holds", "witness": "model/edge/Sum/Alt/Span"}
+              ],
+              [
+                {"kind": "modelAt", "contents": ["edge/Sum/Alt", "Map k"]},
+                {"attitude": "States", "polarity": "Holds", "witness": "model/edge/Sum/Alt/Map k"}
+              ],
+              [
+                {"kind": "modelAt", "contents": ["edge/Sum/Alt", "IntMap"]},
+                {"attitude": "States", "polarity": "Holds", "witness": "model/edge/Sum/Alt/IntMap"}
+              ],
+              [
+                {"kind": "modelAt", "contents": ["edge/Sum/Alt", "ZipList"]},
+                {"attitude": "States", "polarity": "Holds", "witness": "model/edge/Sum/Alt/ZipList"}
+              ],
+              [
+                {"kind": "modelAt", "contents": ["edge/Sum/Alt", "Cyclic"]},
+                {"attitude": "States", "polarity": "Fails", "witness": "model/edge/Sum/Alt/Cyclic"}
+              ],
+              [
+                {"kind": "modelAt", "contents": ["edge/Sum/Alt", "Optional cyclic"]},
+                {"attitude": "States", "polarity": "Fails", "witness": "model/edge/Sum/Alt/Optional cyclic"}
+              ],
+              [
+                {"kind": "modelAt", "contents": ["edge/Sum/Alt", "Exclusive"]},
+                {"attitude": "States", "polarity": "Fails", "witness": "model/edge/Sum/Alt/Exclusive"}
+              ],
+              [
+                {"kind": "modelAt", "contents": ["edge/Sum/Alt", "NOR"]},
+                {"attitude": "States", "polarity": "Fails", "witness": "model/edge/Sum/Alt/NOR"}
               ]
             ],
             "references": [],
@@ -18664,7 +18724,7 @@
           }
         },
         {
-          "date": "2026-12-26",
+          "date": "2026-12-27",
           "versions": {
             "adjunctions": "4.4.4",
             "base": "4.21.3.0",
@@ -18683,11 +18743,71 @@
             "witherable": "0.5"
           },
           "entry": {
-            "quotationText": "The identity for choice supplies the sum unit.",
+            "quotationText": "Plus is associative choice with a two-sided unit.",
             "attributions": [
               [
-                {"kind": "hierarchy", "contents": {"kind": "parentsOf", "contents": ["Plus", ["Alt", "Inplus"]]}},
+                {"kind": "hierarchy", "contents": {"kind": "parentsOf", "contents": ["Plus", ["Alt", "UnitalSum"]]}},
                 {"attitude": "States", "polarity": "Holds"}
+              ],
+              [
+                {"kind": "modelAt", "contents": ["edge/UnitalSum/Plus", "First success"]},
+                {"attitude": "States", "polarity": "Holds", "witness": "model/edge/UnitalSum/Plus/First success"}
+              ],
+              [
+                {"kind": "modelAt", "contents": ["edge/UnitalSum/Plus", "Last success"]},
+                {"attitude": "States", "polarity": "Holds", "witness": "model/edge/UnitalSum/Plus/Last success"}
+              ],
+              [
+                {"kind": "modelAt", "contents": ["edge/UnitalSum/Plus", "Lists"]},
+                {"attitude": "States", "polarity": "Holds", "witness": "model/edge/UnitalSum/Plus/Lists"}
+              ],
+              [
+                {"kind": "modelAt", "contents": ["edge/UnitalSum/Plus", "Annihilating Maybe"]},
+                {"attitude": "States", "polarity": "Fails", "witness": "model/edge/UnitalSum/Plus/Annihilating Maybe"}
+              ],
+              [
+                {"kind": "modelAt", "contents": ["edge/UnitalSum/Plus", "Map k"]},
+                {"attitude": "States", "polarity": "Holds", "witness": "model/edge/UnitalSum/Plus/Map k"}
+              ],
+              [
+                {"kind": "modelAt", "contents": ["edge/UnitalSum/Plus", "IntMap"]},
+                {"attitude": "States", "polarity": "Holds", "witness": "model/edge/UnitalSum/Plus/IntMap"}
+              ],
+              [
+                {"kind": "modelAt", "contents": ["edge/UnitalSum/Plus", "ZipList"]},
+                {"attitude": "States", "polarity": "Holds", "witness": "model/edge/UnitalSum/Plus/ZipList"}
+              ],
+              [
+                {"kind": "modelAt", "contents": ["edge/UnitalSum/Plus", "Optional cyclic"]},
+                {"attitude": "States", "polarity": "Fails", "witness": "model/edge/UnitalSum/Plus/Optional cyclic"}
+              ],
+              [
+                {"kind": "modelAt", "contents": ["edge/UnitalSum/Plus", "Exclusive"]},
+                {"attitude": "States", "polarity": "Fails", "witness": "model/edge/UnitalSum/Plus/Exclusive"}
+              ],
+              [
+                {"kind": "modelAt", "contents": ["edge/UnitalSum/Plus", "Capped"]},
+                {"attitude": "States", "polarity": "Fails", "witness": "model/edge/UnitalSum/Plus/Capped"}
+              ],
+              [
+                {"kind": "modelAt", "contents": ["edge/UnitalSum/Plus", "Tagged"]},
+                {"attitude": "States", "polarity": "Fails", "witness": "model/edge/UnitalSum/Plus/Tagged"}
+              ],
+              [
+                {"kind": "modelAt", "contents": ["edge/UnitalSum/Plus", "Span"]},
+                {"attitude": "States", "polarity": "Fails", "witness": "model/edge/UnitalSum/Plus/Span"}
+              ],
+              [
+                {"kind": "modelAt", "contents": ["edge/UnitalSum/Plus", "Either e"]},
+                {"attitude": "States", "polarity": "Fails", "witness": "model/edge/UnitalSum/Plus/Either e"}
+              ],
+              [
+                {"kind": "modelAt", "contents": ["edge/UnitalSum/Plus", "Cyclic"]},
+                {"attitude": "States", "polarity": "Fails", "witness": "model/edge/UnitalSum/Plus/Cyclic"}
+              ],
+              [
+                {"kind": "modelAt", "contents": ["edge/UnitalSum/Plus", "NOR"]},
+                {"attitude": "States", "polarity": "Fails", "witness": "model/edge/UnitalSum/Plus/NOR"}
               ]
             ],
             "references": [],
@@ -18846,6 +18966,18 @@
                   "contents": {"kind": "parentsOf", "contents": ["Union", ["Branch", "Lookup", "Semialign", "RegularBand"]]}
                 },
                 {"attitude": "States", "polarity": "Holds"}
+              ],
+              [
+                {"kind": "modelAt", "contents": ["class/Union", "First success"]},
+                {"attitude": "States", "polarity": "Holds", "witness": "model/class/Union/First success"}
+              ],
+              [
+                {"kind": "modelAt", "contents": ["class/Union", "Last success"]},
+                {"attitude": "States", "polarity": "Holds", "witness": "model/class/Union/Last success"}
+              ],
+              [
+                {"kind": "modelAt", "contents": ["class/Union", "Annihilating Maybe"]},
+                {"attitude": "States", "polarity": "Fails", "witness": "model/class/Union/Annihilating Maybe"}
               ]
             ],
             "references": [],
@@ -18853,7 +18985,7 @@
           }
         },
         {
-          "date": "2026-12-26",
+          "date": "2026-12-27",
           "versions": {
             "adjunctions": "4.4.4",
             "base": "4.21.3.0",
@@ -18872,10 +19004,10 @@
             "witherable": "0.5"
           },
           "entry": {
-            "quotationText": "Align becomes keywise union with nil as the empty choice.",
+            "quotationText": "Align becomes keywise union with nil as the empty choice. The choice is idempotent, associative and unital.",
             "attributions": [
               [
-                {"kind": "hierarchy", "contents": {"kind": "parentsOf", "contents": ["Align", ["Union", "Plus"]]}},
+                {"kind": "hierarchy", "contents": {"kind": "parentsOf", "contents": ["Align", ["Union", "UnitalBand"]]}},
                 {"attitude": "States", "polarity": "Holds"}
               ]
             ],
@@ -21616,15 +21748,11 @@
             "witherable": "0.5"
           },
           "entry": {
-            "quotationText": "Repeating the same choice changes nothing. Concatenating a nonempty list with itself changes its length.",
+            "quotationText": "Band combines associativity and idempotence. Tagged concatenates free-band tags and takes the first payload. Capped concatenates nonempty lists, keeping the first two elements. Only Tagged is idempotent.",
             "attributions": [
               [
-                {"kind": "hierarchy", "contents": {"kind": "parentsOf", "contents": ["Band", ["Alt"]]}},
+                {"kind": "hierarchy", "contents": {"kind": "parentsOf", "contents": ["Band", ["Alt", "IdempotentSum"]]}},
                 {"attitude": "States", "polarity": "Holds"}
-              ],
-              [
-                {"kind": "lawAt", "contents": [{"lawOwner": {"set": "Band"}, "lawName": "Idempotence"}, {"kind": "every"}, "Strictly"]},
-                {"attitude": "States", "polarity": "Holds", "original": ["Proposed", "Structural"]}
               ],
               [
                 {"kind": "modelAt", "contents": ["class/Band", "First success"]},
@@ -21637,6 +21765,54 @@
               [
                 {"kind": "modelAt", "contents": ["class/Band", "Lists"]},
                 {"attitude": "States", "polarity": "Fails", "witness": "model/class/Band/Lists"}
+              ],
+              [
+                {"kind": "modelAt", "contents": ["class/Band", "Tagged"]},
+                {"attitude": "States", "polarity": "Holds", "witness": "model/class/Band/Tagged"}
+              ],
+              [
+                {"kind": "modelAt", "contents": ["class/Band", "Capped"]},
+                {"attitude": "States", "polarity": "Fails", "witness": "model/class/Band/Capped"}
+              ],
+              [
+                {"kind": "modelAt", "contents": ["class/Band", "Annihilating Maybe"]},
+                {"attitude": "States", "polarity": "Holds", "witness": "model/class/Band/Annihilating Maybe"}
+              ],
+              [
+                {"kind": "modelAt", "contents": ["class/Band", "Either e"]},
+                {"attitude": "States", "polarity": "Holds", "witness": "model/class/Band/Either e"}
+              ],
+              [
+                {"kind": "modelAt", "contents": ["class/Band", "Span"]},
+                {"attitude": "States", "polarity": "Holds", "witness": "model/class/Band/Span"}
+              ],
+              [
+                {"kind": "modelAt", "contents": ["class/Band", "Map k"]},
+                {"attitude": "States", "polarity": "Holds", "witness": "model/class/Band/Map k"}
+              ],
+              [
+                {"kind": "modelAt", "contents": ["class/Band", "IntMap"]},
+                {"attitude": "States", "polarity": "Holds", "witness": "model/class/Band/IntMap"}
+              ],
+              [
+                {"kind": "modelAt", "contents": ["class/Band", "ZipList"]},
+                {"attitude": "States", "polarity": "Holds", "witness": "model/class/Band/ZipList"}
+              ],
+              [
+                {"kind": "modelAt", "contents": ["class/Band", "Cyclic"]},
+                {"attitude": "States", "polarity": "Fails", "witness": "model/class/Band/Cyclic"}
+              ],
+              [
+                {"kind": "modelAt", "contents": ["class/Band", "Optional cyclic"]},
+                {"attitude": "States", "polarity": "Fails", "witness": "model/class/Band/Optional cyclic"}
+              ],
+              [
+                {"kind": "modelAt", "contents": ["class/Band", "Exclusive"]},
+                {"attitude": "States", "polarity": "Fails", "witness": "model/class/Band/Exclusive"}
+              ],
+              [
+                {"kind": "modelAt", "contents": ["class/Band", "NOR"]},
+                {"attitude": "States", "polarity": "Fails", "witness": "model/class/Band/NOR"}
               ]
             ],
             "references": [],
@@ -21663,7 +21839,7 @@
             "witherable": "0.5"
           },
           "entry": {
-            "quotationText": "Between two occurrences of the same choice, a further occurrence of it can be erased. This equation alone imposes no idempotence.",
+            "quotationText": "Between two occurrences of the same choice, a further occurrence of it can be erased. This equation alone imposes no idempotence. Capped satisfies it since the first two nonempty inputs fill the cap. With distinct free-band generators x, y and z the prefixes xyx and xy before the first z distinguish the two Tagged results.",
             "attributions": [
               [
                 {"kind": "hierarchy", "contents": {"kind": "parentsOf", "contents": ["Regular", ["Alt"]]}},
@@ -21684,6 +21860,54 @@
               [
                 {"kind": "modelAt", "contents": ["class/Regular", "Lists"]},
                 {"attitude": "States", "polarity": "Fails", "witness": "model/class/Regular/Lists"}
+              ],
+              [
+                {"kind": "modelAt", "contents": ["class/Regular", "Tagged"]},
+                {"attitude": "States", "polarity": "Fails", "witness": "model/class/Regular/Tagged"}
+              ],
+              [
+                {"kind": "modelAt", "contents": ["class/Regular", "Capped"]},
+                {"attitude": "States", "polarity": "Holds", "witness": "model/class/Regular/Capped"}
+              ],
+              [
+                {"kind": "modelAt", "contents": ["class/Regular", "Annihilating Maybe"]},
+                {"attitude": "States", "polarity": "Holds", "witness": "model/class/Regular/Annihilating Maybe"}
+              ],
+              [
+                {"kind": "modelAt", "contents": ["class/Regular", "Either e"]},
+                {"attitude": "States", "polarity": "Holds", "witness": "model/class/Regular/Either e"}
+              ],
+              [
+                {"kind": "modelAt", "contents": ["class/Regular", "Span"]},
+                {"attitude": "States", "polarity": "Holds", "witness": "model/class/Regular/Span"}
+              ],
+              [
+                {"kind": "modelAt", "contents": ["class/Regular", "Map k"]},
+                {"attitude": "States", "polarity": "Holds", "witness": "model/class/Regular/Map k"}
+              ],
+              [
+                {"kind": "modelAt", "contents": ["class/Regular", "IntMap"]},
+                {"attitude": "States", "polarity": "Holds", "witness": "model/class/Regular/IntMap"}
+              ],
+              [
+                {"kind": "modelAt", "contents": ["class/Regular", "ZipList"]},
+                {"attitude": "States", "polarity": "Holds", "witness": "model/class/Regular/ZipList"}
+              ],
+              [
+                {"kind": "modelAt", "contents": ["class/Regular", "Cyclic"]},
+                {"attitude": "States", "polarity": "Fails", "witness": "model/class/Regular/Cyclic"}
+              ],
+              [
+                {"kind": "modelAt", "contents": ["class/Regular", "Optional cyclic"]},
+                {"attitude": "States", "polarity": "Fails", "witness": "model/class/Regular/Optional cyclic"}
+              ],
+              [
+                {"kind": "modelAt", "contents": ["class/Regular", "Exclusive"]},
+                {"attitude": "States", "polarity": "Fails", "witness": "model/class/Regular/Exclusive"}
+              ],
+              [
+                {"kind": "modelAt", "contents": ["class/Regular", "NOR"]},
+                {"attitude": "States", "polarity": "Fails", "witness": "model/class/Regular/NOR"}
               ]
             ],
             "references": [],
@@ -21710,7 +21934,7 @@
             "witherable": "0.5"
           },
           "entry": {
-            "quotationText": "Require both idempotence and regularity. Both collision policies for partial maps satisfy the conjunction at every key.",
+            "quotationText": "Require both idempotence and regularity. Both collision policies for partial maps satisfy the conjunction at every key. Span keeps the first left endpoint and last right endpoint. Either e takes the first success or the last error.",
             "attributions": [
               [
                 {"kind": "hierarchy", "contents": {"kind": "parentsOf", "contents": ["RegularBand", ["Band", "Regular"]]}},
@@ -21727,6 +21951,54 @@
               [
                 {"kind": "modelAt", "contents": ["class/RegularBand", "Lists"]},
                 {"attitude": "States", "polarity": "Fails", "witness": "model/class/RegularBand/Lists"}
+              ],
+              [
+                {"kind": "modelAt", "contents": ["class/RegularBand", "Tagged"]},
+                {"attitude": "States", "polarity": "Fails", "witness": "model/class/RegularBand/Tagged"}
+              ],
+              [
+                {"kind": "modelAt", "contents": ["class/RegularBand", "Capped"]},
+                {"attitude": "States", "polarity": "Fails", "witness": "model/class/RegularBand/Capped"}
+              ],
+              [
+                {"kind": "modelAt", "contents": ["class/RegularBand", "Annihilating Maybe"]},
+                {"attitude": "States", "polarity": "Holds", "witness": "model/class/RegularBand/Annihilating Maybe"}
+              ],
+              [
+                {"kind": "modelAt", "contents": ["class/RegularBand", "Either e"]},
+                {"attitude": "States", "polarity": "Holds", "witness": "model/class/RegularBand/Either e"}
+              ],
+              [
+                {"kind": "modelAt", "contents": ["class/RegularBand", "Span"]},
+                {"attitude": "States", "polarity": "Holds", "witness": "model/class/RegularBand/Span"}
+              ],
+              [
+                {"kind": "modelAt", "contents": ["class/RegularBand", "Map k"]},
+                {"attitude": "States", "polarity": "Holds", "witness": "model/class/RegularBand/Map k"}
+              ],
+              [
+                {"kind": "modelAt", "contents": ["class/RegularBand", "IntMap"]},
+                {"attitude": "States", "polarity": "Holds", "witness": "model/class/RegularBand/IntMap"}
+              ],
+              [
+                {"kind": "modelAt", "contents": ["class/RegularBand", "ZipList"]},
+                {"attitude": "States", "polarity": "Holds", "witness": "model/class/RegularBand/ZipList"}
+              ],
+              [
+                {"kind": "modelAt", "contents": ["class/RegularBand", "Cyclic"]},
+                {"attitude": "States", "polarity": "Fails", "witness": "model/class/RegularBand/Cyclic"}
+              ],
+              [
+                {"kind": "modelAt", "contents": ["class/RegularBand", "Optional cyclic"]},
+                {"attitude": "States", "polarity": "Fails", "witness": "model/class/RegularBand/Optional cyclic"}
+              ],
+              [
+                {"kind": "modelAt", "contents": ["class/RegularBand", "Exclusive"]},
+                {"attitude": "States", "polarity": "Fails", "witness": "model/class/RegularBand/Exclusive"}
+              ],
+              [
+                {"kind": "modelAt", "contents": ["class/RegularBand", "NOR"]},
+                {"attitude": "States", "polarity": "Fails", "witness": "model/class/RegularBand/NOR"}
               ]
             ],
             "references": [],
@@ -21753,7 +22025,7 @@
             "witherable": "0.5"
           },
           "entry": {
-            "quotationText": "A repeated earlier choice on the right is redundant. First success has this property. Last success replaces an intervening, distinct success.",
+            "quotationText": "A repeated earlier choice on the right is redundant. First success has this property. Last success replaces an intervening, distinct success. Span retains the final endpoint, and Either can replace the final error. Map k and IntMap use left-biased union. ZipList uses its pointwise Alternative. Annihilating Maybe takes the first payload only when both are present.",
             "attributions": [
               [
                 {"kind": "hierarchy", "contents": {"kind": "parentsOf", "contents": ["LeftSidedBand", ["RegularBand"]]}},
@@ -21777,6 +22049,54 @@
               [
                 {"kind": "modelAt", "contents": ["class/LeftSidedBand", "Lists"]},
                 {"attitude": "States", "polarity": "Fails", "witness": "model/class/LeftSidedBand/Lists"}
+              ],
+              [
+                {"kind": "modelAt", "contents": ["class/LeftSidedBand", "Tagged"]},
+                {"attitude": "States", "polarity": "Fails", "witness": "model/class/LeftSidedBand/Tagged"}
+              ],
+              [
+                {"kind": "modelAt", "contents": ["class/LeftSidedBand", "Capped"]},
+                {"attitude": "States", "polarity": "Fails", "witness": "model/class/LeftSidedBand/Capped"}
+              ],
+              [
+                {"kind": "modelAt", "contents": ["class/LeftSidedBand", "Annihilating Maybe"]},
+                {"attitude": "States", "polarity": "Holds", "witness": "model/class/LeftSidedBand/Annihilating Maybe"}
+              ],
+              [
+                {"kind": "modelAt", "contents": ["class/LeftSidedBand", "Either e"]},
+                {"attitude": "States", "polarity": "Fails", "witness": "model/class/LeftSidedBand/Either e"}
+              ],
+              [
+                {"kind": "modelAt", "contents": ["class/LeftSidedBand", "Span"]},
+                {"attitude": "States", "polarity": "Fails", "witness": "model/class/LeftSidedBand/Span"}
+              ],
+              [
+                {"kind": "modelAt", "contents": ["class/LeftSidedBand", "Map k"]},
+                {"attitude": "States", "polarity": "Holds", "witness": "model/class/LeftSidedBand/Map k"}
+              ],
+              [
+                {"kind": "modelAt", "contents": ["class/LeftSidedBand", "IntMap"]},
+                {"attitude": "States", "polarity": "Holds", "witness": "model/class/LeftSidedBand/IntMap"}
+              ],
+              [
+                {"kind": "modelAt", "contents": ["class/LeftSidedBand", "ZipList"]},
+                {"attitude": "States", "polarity": "Holds", "witness": "model/class/LeftSidedBand/ZipList"}
+              ],
+              [
+                {"kind": "modelAt", "contents": ["class/LeftSidedBand", "Cyclic"]},
+                {"attitude": "States", "polarity": "Fails", "witness": "model/class/LeftSidedBand/Cyclic"}
+              ],
+              [
+                {"kind": "modelAt", "contents": ["class/LeftSidedBand", "Optional cyclic"]},
+                {"attitude": "States", "polarity": "Fails", "witness": "model/class/LeftSidedBand/Optional cyclic"}
+              ],
+              [
+                {"kind": "modelAt", "contents": ["class/LeftSidedBand", "Exclusive"]},
+                {"attitude": "States", "polarity": "Fails", "witness": "model/class/LeftSidedBand/Exclusive"}
+              ],
+              [
+                {"kind": "modelAt", "contents": ["class/LeftSidedBand", "NOR"]},
+                {"attitude": "States", "polarity": "Fails", "witness": "model/class/LeftSidedBand/NOR"}
               ]
             ],
             "references": [],
@@ -22073,7 +22393,7 @@
             "quotationText": "Repeating the same choice changes nothing.",
             "attributions": [
               [
-                {"kind": "hierarchy", "contents": {"kind": "introduce", "contents": ["Band", "idempotent choice"]}},
+                {"kind": "hierarchy", "contents": {"kind": "introduce", "contents": ["Band", "associative idempotent choice"]}},
                 {"attitude": "States", "polarity": "Holds"}
               ]
             ],
@@ -22163,6 +22483,505 @@
               [
                 {"kind": "hierarchy", "contents": {"kind": "parentsOf", "contents": ["ZipRetract", ["ZipPair"]]}},
                 {"attitude": "States", "polarity": "Holds"}
+              ]
+            ],
+            "references": [],
+            "notes": []
+          }
+        },
+        {
+          "date": "2026-12-27",
+          "versions": {
+            "adjunctions": "4.4.4",
+            "base": "4.21.3.0",
+            "comonad": "5.0.10",
+            "contravariant": "1.5.6",
+            "distributive": "0.6.3",
+            "functor-combinators": "0.4.1.4",
+            "ghc-internal": "9.1204.0",
+            "indexed-traversable": "0.1.5",
+            "invariant": "0.6.5",
+            "keys": "3.12.5",
+            "product-profunctors": "0.11.1.1",
+            "profunctors": "5.6.3",
+            "semialign": "1.3.1.1",
+            "semigroupoids": "6.0.2",
+            "witherable": "0.5"
+          },
+          "entry": {
+            "quotationText": "A natural choice choose :: f a -> f a -> f a combines alternatives after mapping their injections. Associativity, idempotence and a two-sided unit are independent refinements. NOR combines Boolean tags by negated disjunction and keeps the first payload.",
+            "attributions": [
+              [
+                {"kind": "hierarchy", "contents": {"kind": "introduce", "contents": ["Sum", "natural choice"]}},
+                {"attitude": "States", "polarity": "Holds"}
+              ],
+              [
+                {"kind": "hierarchy", "contents": {"kind": "parentsOf", "contents": ["Sum", ["Functor", "Inalt"]]}},
+                {"attitude": "States", "polarity": "Holds"}
+              ],
+              [
+                {"kind": "lawAt", "contents": [{"lawOwner": {"set": "Sum"}, "lawName": "Naturality"}, {"kind": "every"}, "Strictly"]},
+                {"attitude": "States", "polarity": "Holds", "original": ["Proposed", "Structural"]}
+              ],
+              [
+                {"kind": "hierarchy", "contents": {"kind": "providesSlot", "contents": ["Sum", "Alt", "<!>"]}},
+                {"attitude": "States", "polarity": "Holds"}
+              ],
+              [
+                {"kind": "modelAt", "contents": ["class/Sum", "First success"]},
+                {"attitude": "States", "polarity": "Holds", "witness": "model/class/Sum/First success"}
+              ],
+              [
+                {"kind": "modelAt", "contents": ["class/Sum", "Last success"]},
+                {"attitude": "States", "polarity": "Holds", "witness": "model/class/Sum/Last success"}
+              ],
+              [
+                {"kind": "modelAt", "contents": ["class/Sum", "Lists"]},
+                {"attitude": "States", "polarity": "Holds", "witness": "model/class/Sum/Lists"}
+              ],
+              [
+                {"kind": "modelAt", "contents": ["class/Sum", "Tagged"]},
+                {"attitude": "States", "polarity": "Holds", "witness": "model/class/Sum/Tagged"}
+              ],
+              [
+                {"kind": "modelAt", "contents": ["class/Sum", "Capped"]},
+                {"attitude": "States", "polarity": "Holds", "witness": "model/class/Sum/Capped"}
+              ],
+              [
+                {"kind": "modelAt", "contents": ["class/Sum", "Annihilating Maybe"]},
+                {"attitude": "States", "polarity": "Holds", "witness": "model/class/Sum/Annihilating Maybe"}
+              ],
+              [
+                {"kind": "modelAt", "contents": ["class/Sum", "Either e"]},
+                {"attitude": "States", "polarity": "Holds", "witness": "model/class/Sum/Either e"}
+              ],
+              [
+                {"kind": "modelAt", "contents": ["class/Sum", "Span"]},
+                {"attitude": "States", "polarity": "Holds", "witness": "model/class/Sum/Span"}
+              ],
+              [
+                {"kind": "modelAt", "contents": ["class/Sum", "Map k"]},
+                {"attitude": "States", "polarity": "Holds", "witness": "model/class/Sum/Map k"}
+              ],
+              [
+                {"kind": "modelAt", "contents": ["class/Sum", "IntMap"]},
+                {"attitude": "States", "polarity": "Holds", "witness": "model/class/Sum/IntMap"}
+              ],
+              [
+                {"kind": "modelAt", "contents": ["class/Sum", "ZipList"]},
+                {"attitude": "States", "polarity": "Holds", "witness": "model/class/Sum/ZipList"}
+              ],
+              [
+                {"kind": "modelAt", "contents": ["class/Sum", "Cyclic"]},
+                {"attitude": "States", "polarity": "Holds", "witness": "model/class/Sum/Cyclic"}
+              ],
+              [
+                {"kind": "modelAt", "contents": ["class/Sum", "Optional cyclic"]},
+                {"attitude": "States", "polarity": "Holds", "witness": "model/class/Sum/Optional cyclic"}
+              ],
+              [
+                {"kind": "modelAt", "contents": ["class/Sum", "Exclusive"]},
+                {"attitude": "States", "polarity": "Holds", "witness": "model/class/Sum/Exclusive"}
+              ],
+              [
+                {"kind": "modelAt", "contents": ["class/Sum", "NOR"]},
+                {"attitude": "States", "polarity": "Holds", "witness": "model/class/Sum/NOR"}
+              ]
+            ],
+            "references": [],
+            "notes": []
+          }
+        },
+        {
+          "date": "2026-12-27",
+          "versions": {
+            "adjunctions": "4.4.4",
+            "base": "4.21.3.0",
+            "comonad": "5.0.10",
+            "contravariant": "1.5.6",
+            "distributive": "0.6.3",
+            "functor-combinators": "0.4.1.4",
+            "ghc-internal": "9.1204.0",
+            "indexed-traversable": "0.1.5",
+            "invariant": "0.6.5",
+            "keys": "3.12.5",
+            "product-profunctors": "0.11.1.1",
+            "profunctors": "5.6.3",
+            "semialign": "1.3.1.1",
+            "semigroupoids": "6.0.2",
+            "witherable": "0.5"
+          },
+          "entry": {
+            "quotationText": "Choosing a value twice returns that value. Cyclic choice picks the winning move in rock-paper-scissors and breaks ties to the left. It is idempotent but grouping changes the winner.",
+            "attributions": [
+              [
+                {"kind": "hierarchy", "contents": {"kind": "introduce", "contents": ["IdempotentSum", "idempotent choice"]}},
+                {"attitude": "States", "polarity": "Holds"}
+              ],
+              [
+                {"kind": "hierarchy", "contents": {"kind": "parentsOf", "contents": ["IdempotentSum", ["Sum"]]}},
+                {"attitude": "States", "polarity": "Holds"}
+              ],
+              [
+                {"kind": "lawAt", "contents": [{"lawOwner": {"set": "IdempotentSum"}, "lawName": "Idempotence"}, {"kind": "every"}, "Strictly"]},
+                {"attitude": "States", "polarity": "Holds", "original": ["Proposed", "Structural"]}
+              ],
+              [
+                {"kind": "modelAt", "contents": ["class/IdempotentSum", "First success"]},
+                {"attitude": "States", "polarity": "Holds", "witness": "model/class/IdempotentSum/First success"}
+              ],
+              [
+                {"kind": "modelAt", "contents": ["class/IdempotentSum", "Last success"]},
+                {"attitude": "States", "polarity": "Holds", "witness": "model/class/IdempotentSum/Last success"}
+              ],
+              [
+                {"kind": "modelAt", "contents": ["class/IdempotentSum", "Lists"]},
+                {"attitude": "States", "polarity": "Fails", "witness": "model/class/IdempotentSum/Lists"}
+              ],
+              [
+                {"kind": "modelAt", "contents": ["class/IdempotentSum", "Tagged"]},
+                {"attitude": "States", "polarity": "Holds", "witness": "model/class/IdempotentSum/Tagged"}
+              ],
+              [
+                {"kind": "modelAt", "contents": ["class/IdempotentSum", "Capped"]},
+                {"attitude": "States", "polarity": "Fails", "witness": "model/class/IdempotentSum/Capped"}
+              ],
+              [
+                {"kind": "modelAt", "contents": ["class/IdempotentSum", "Annihilating Maybe"]},
+                {"attitude": "States", "polarity": "Holds", "witness": "model/class/IdempotentSum/Annihilating Maybe"}
+              ],
+              [
+                {"kind": "modelAt", "contents": ["class/IdempotentSum", "Either e"]},
+                {"attitude": "States", "polarity": "Holds", "witness": "model/class/IdempotentSum/Either e"}
+              ],
+              [
+                {"kind": "modelAt", "contents": ["class/IdempotentSum", "Span"]},
+                {"attitude": "States", "polarity": "Holds", "witness": "model/class/IdempotentSum/Span"}
+              ],
+              [
+                {"kind": "modelAt", "contents": ["class/IdempotentSum", "Map k"]},
+                {"attitude": "States", "polarity": "Holds", "witness": "model/class/IdempotentSum/Map k"}
+              ],
+              [
+                {"kind": "modelAt", "contents": ["class/IdempotentSum", "IntMap"]},
+                {"attitude": "States", "polarity": "Holds", "witness": "model/class/IdempotentSum/IntMap"}
+              ],
+              [
+                {"kind": "modelAt", "contents": ["class/IdempotentSum", "ZipList"]},
+                {"attitude": "States", "polarity": "Holds", "witness": "model/class/IdempotentSum/ZipList"}
+              ],
+              [
+                {"kind": "modelAt", "contents": ["class/IdempotentSum", "Cyclic"]},
+                {"attitude": "States", "polarity": "Holds", "witness": "model/class/IdempotentSum/Cyclic"}
+              ],
+              [
+                {"kind": "modelAt", "contents": ["class/IdempotentSum", "Optional cyclic"]},
+                {"attitude": "States", "polarity": "Holds", "witness": "model/class/IdempotentSum/Optional cyclic"}
+              ],
+              [
+                {"kind": "modelAt", "contents": ["class/IdempotentSum", "Exclusive"]},
+                {"attitude": "States", "polarity": "Fails", "witness": "model/class/IdempotentSum/Exclusive"}
+              ],
+              [
+                {"kind": "modelAt", "contents": ["class/IdempotentSum", "NOR"]},
+                {"attitude": "States", "polarity": "Fails", "witness": "model/class/IdempotentSum/NOR"}
+              ]
+            ],
+            "references": [],
+            "notes": []
+          }
+        },
+        {
+          "date": "2026-12-27",
+          "versions": {
+            "adjunctions": "4.4.4",
+            "base": "4.21.3.0",
+            "comonad": "5.0.10",
+            "contravariant": "1.5.6",
+            "distributive": "0.6.3",
+            "functor-combinators": "0.4.1.4",
+            "ghc-internal": "9.1204.0",
+            "indexed-traversable": "0.1.5",
+            "invariant": "0.6.5",
+            "keys": "3.12.5",
+            "product-profunctors": "0.11.1.1",
+            "profunctors": "5.6.3",
+            "semialign": "1.3.1.1",
+            "semigroupoids": "6.0.2",
+            "witherable": "0.5"
+          },
+          "entry": {
+            "quotationText": "The two-sided unit plays the role of Repeat for a zip. Exclusive choice cancels two successes to Nothing, with Nothing neutral. Annihilating Maybe instead makes Nothing absorbing. When a model supplies no zero, every element of its finite test domain is tried as a candidate.",
+            "attributions": [
+              [
+                {"kind": "hierarchy", "contents": {"kind": "introduce", "contents": ["UnitalSum", "choice with a unit"]}},
+                {"attitude": "States", "polarity": "Holds"}
+              ],
+              [
+                {"kind": "hierarchy", "contents": {"kind": "parentsOf", "contents": ["UnitalSum", ["Sum", "Inplus"]]}},
+                {"attitude": "States", "polarity": "Holds"}
+              ],
+              [
+                {"kind": "lawAt", "contents": [{"lawOwner": {"set": "UnitalSum"}, "lawName": "Left unit"}, {"kind": "every"}, "Strictly"]},
+                {"attitude": "States", "polarity": "Holds", "original": ["Proposed", "Structural"]}
+              ],
+              [
+                {"kind": "lawAt", "contents": [{"lawOwner": {"set": "UnitalSum"}, "lawName": "Right unit"}, {"kind": "every"}, "Strictly"]},
+                {"attitude": "States", "polarity": "Holds", "original": ["Proposed", "Structural"]}
+              ],
+              [
+                {"kind": "hierarchy", "contents": {"kind": "providesSlot", "contents": ["UnitalSum", "Plus", "zero"]}},
+                {"attitude": "States", "polarity": "Holds"}
+              ],
+              [
+                {"kind": "modelAt", "contents": ["class/UnitalSum", "First success"]},
+                {"attitude": "States", "polarity": "Holds", "witness": "model/class/UnitalSum/First success"}
+              ],
+              [
+                {"kind": "modelAt", "contents": ["class/UnitalSum", "Last success"]},
+                {"attitude": "States", "polarity": "Holds", "witness": "model/class/UnitalSum/Last success"}
+              ],
+              [
+                {"kind": "modelAt", "contents": ["class/UnitalSum", "Lists"]},
+                {"attitude": "States", "polarity": "Holds", "witness": "model/class/UnitalSum/Lists"}
+              ],
+              [
+                {"kind": "modelAt", "contents": ["class/UnitalSum", "Annihilating Maybe"]},
+                {"attitude": "States", "polarity": "Fails", "witness": "model/class/UnitalSum/Annihilating Maybe"}
+              ],
+              [
+                {"kind": "modelAt", "contents": ["class/UnitalSum", "Map k"]},
+                {"attitude": "States", "polarity": "Holds", "witness": "model/class/UnitalSum/Map k"}
+              ],
+              [
+                {"kind": "modelAt", "contents": ["class/UnitalSum", "IntMap"]},
+                {"attitude": "States", "polarity": "Holds", "witness": "model/class/UnitalSum/IntMap"}
+              ],
+              [
+                {"kind": "modelAt", "contents": ["class/UnitalSum", "ZipList"]},
+                {"attitude": "States", "polarity": "Holds", "witness": "model/class/UnitalSum/ZipList"}
+              ],
+              [
+                {"kind": "modelAt", "contents": ["class/UnitalSum", "Optional cyclic"]},
+                {"attitude": "States", "polarity": "Holds", "witness": "model/class/UnitalSum/Optional cyclic"}
+              ],
+              [
+                {"kind": "modelAt", "contents": ["class/UnitalSum", "Exclusive"]},
+                {"attitude": "States", "polarity": "Holds", "witness": "model/class/UnitalSum/Exclusive"}
+              ],
+              [
+                {"kind": "modelAt", "contents": ["class/UnitalSum", "Capped"]},
+                {"attitude": "States", "polarity": "Fails", "witness": "model/class/UnitalSum/Capped"}
+              ],
+              [
+                {"kind": "modelAt", "contents": ["class/UnitalSum", "Tagged"]},
+                {"attitude": "States", "polarity": "Fails", "witness": "model/class/UnitalSum/Tagged"}
+              ],
+              [
+                {"kind": "modelAt", "contents": ["class/UnitalSum", "Span"]},
+                {"attitude": "States", "polarity": "Fails", "witness": "model/class/UnitalSum/Span"}
+              ],
+              [
+                {"kind": "modelAt", "contents": ["class/UnitalSum", "Either e"]},
+                {"attitude": "States", "polarity": "Fails", "witness": "model/class/UnitalSum/Either e"}
+              ],
+              [
+                {"kind": "modelAt", "contents": ["class/UnitalSum", "Cyclic"]},
+                {"attitude": "States", "polarity": "Fails", "witness": "model/class/UnitalSum/Cyclic"}
+              ],
+              [
+                {"kind": "modelAt", "contents": ["class/UnitalSum", "NOR"]},
+                {"attitude": "States", "polarity": "Fails", "witness": "model/class/UnitalSum/NOR"}
+              ]
+            ],
+            "references": [],
+            "notes": []
+          }
+        },
+        {
+          "date": "2026-12-27",
+          "versions": {
+            "adjunctions": "4.4.4",
+            "base": "4.21.3.0",
+            "comonad": "5.0.10",
+            "contravariant": "1.5.6",
+            "distributive": "0.6.3",
+            "functor-combinators": "0.4.1.4",
+            "ghc-internal": "9.1204.0",
+            "indexed-traversable": "0.1.5",
+            "invariant": "0.6.5",
+            "keys": "3.12.5",
+            "product-profunctors": "0.11.1.1",
+            "profunctors": "5.6.3",
+            "semialign": "1.3.1.1",
+            "semigroupoids": "6.0.2",
+            "witherable": "0.5"
+          },
+          "entry": {
+            "quotationText": "Adjoining Nothing to cyclic choice supplies a unit without imposing associativity.",
+            "attributions": [
+              [
+                {"kind": "hierarchy", "contents": {"kind": "introduce", "contents": ["UnitalIdempotentSum", "unital idempotent choice"]}},
+                {"attitude": "States", "polarity": "Holds"}
+              ],
+              [
+                {"kind": "hierarchy", "contents": {"kind": "parentsOf", "contents": ["UnitalIdempotentSum", ["UnitalSum", "IdempotentSum"]]}},
+                {"attitude": "States", "polarity": "Holds"}
+              ],
+              [
+                {"kind": "modelAt", "contents": ["class/UnitalIdempotentSum", "First success"]},
+                {"attitude": "States", "polarity": "Holds", "witness": "model/class/UnitalIdempotentSum/First success"}
+              ],
+              [
+                {"kind": "modelAt", "contents": ["class/UnitalIdempotentSum", "Last success"]},
+                {"attitude": "States", "polarity": "Holds", "witness": "model/class/UnitalIdempotentSum/Last success"}
+              ],
+              [
+                {"kind": "modelAt", "contents": ["class/UnitalIdempotentSum", "Lists"]},
+                {"attitude": "States", "polarity": "Fails", "witness": "model/class/UnitalIdempotentSum/Lists"}
+              ],
+              [
+                {"kind": "modelAt", "contents": ["class/UnitalIdempotentSum", "Annihilating Maybe"]},
+                {"attitude": "States", "polarity": "Fails", "witness": "model/class/UnitalIdempotentSum/Annihilating Maybe"}
+              ],
+              [
+                {"kind": "modelAt", "contents": ["class/UnitalIdempotentSum", "Map k"]},
+                {"attitude": "States", "polarity": "Holds", "witness": "model/class/UnitalIdempotentSum/Map k"}
+              ],
+              [
+                {"kind": "modelAt", "contents": ["class/UnitalIdempotentSum", "IntMap"]},
+                {"attitude": "States", "polarity": "Holds", "witness": "model/class/UnitalIdempotentSum/IntMap"}
+              ],
+              [
+                {"kind": "modelAt", "contents": ["class/UnitalIdempotentSum", "ZipList"]},
+                {"attitude": "States", "polarity": "Holds", "witness": "model/class/UnitalIdempotentSum/ZipList"}
+              ],
+              [
+                {"kind": "modelAt", "contents": ["class/UnitalIdempotentSum", "Optional cyclic"]},
+                {"attitude": "States", "polarity": "Holds", "witness": "model/class/UnitalIdempotentSum/Optional cyclic"}
+              ],
+              [
+                {"kind": "modelAt", "contents": ["class/UnitalIdempotentSum", "Exclusive"]},
+                {"attitude": "States", "polarity": "Fails", "witness": "model/class/UnitalIdempotentSum/Exclusive"}
+              ],
+              [
+                {"kind": "modelAt", "contents": ["class/UnitalIdempotentSum", "Capped"]},
+                {"attitude": "States", "polarity": "Fails", "witness": "model/class/UnitalIdempotentSum/Capped"}
+              ],
+              [
+                {"kind": "modelAt", "contents": ["class/UnitalIdempotentSum", "Tagged"]},
+                {"attitude": "States", "polarity": "Fails", "witness": "model/class/UnitalIdempotentSum/Tagged"}
+              ],
+              [
+                {"kind": "modelAt", "contents": ["class/UnitalIdempotentSum", "Span"]},
+                {"attitude": "States", "polarity": "Fails", "witness": "model/class/UnitalIdempotentSum/Span"}
+              ],
+              [
+                {"kind": "modelAt", "contents": ["class/UnitalIdempotentSum", "Either e"]},
+                {"attitude": "States", "polarity": "Fails", "witness": "model/class/UnitalIdempotentSum/Either e"}
+              ],
+              [
+                {"kind": "modelAt", "contents": ["class/UnitalIdempotentSum", "Cyclic"]},
+                {"attitude": "States", "polarity": "Fails", "witness": "model/class/UnitalIdempotentSum/Cyclic"}
+              ],
+              [
+                {"kind": "modelAt", "contents": ["class/UnitalIdempotentSum", "NOR"]},
+                {"attitude": "States", "polarity": "Fails", "witness": "model/class/UnitalIdempotentSum/NOR"}
+              ]
+            ],
+            "references": [],
+            "notes": []
+          }
+        },
+        {
+          "date": "2026-12-27",
+          "versions": {
+            "adjunctions": "4.4.4",
+            "base": "4.21.3.0",
+            "comonad": "5.0.10",
+            "contravariant": "1.5.6",
+            "distributive": "0.6.3",
+            "functor-combinators": "0.4.1.4",
+            "ghc-internal": "9.1204.0",
+            "indexed-traversable": "0.1.5",
+            "invariant": "0.6.5",
+            "keys": "3.12.5",
+            "product-profunctors": "0.11.1.1",
+            "profunctors": "5.6.3",
+            "semialign": "1.3.1.1",
+            "semigroupoids": "6.0.2",
+            "witherable": "0.5"
+          },
+          "entry": {
+            "quotationText": "A choice with all three refinements is an idempotent monoid.",
+            "attributions": [
+              [
+                {"kind": "hierarchy", "contents": {"kind": "introduce", "contents": ["UnitalBand", "idempotent monoid"]}},
+                {"attitude": "States", "polarity": "Holds"}
+              ],
+              [
+                {"kind": "hierarchy", "contents": {"kind": "parentsOf", "contents": ["UnitalBand", ["Band", "Plus", "UnitalIdempotentSum"]]}},
+                {"attitude": "States", "polarity": "Holds"}
+              ],
+              [
+                {"kind": "modelAt", "contents": ["class/UnitalBand", "First success"]},
+                {"attitude": "States", "polarity": "Holds", "witness": "model/class/UnitalBand/First success"}
+              ],
+              [
+                {"kind": "modelAt", "contents": ["class/UnitalBand", "Last success"]},
+                {"attitude": "States", "polarity": "Holds", "witness": "model/class/UnitalBand/Last success"}
+              ],
+              [
+                {"kind": "modelAt", "contents": ["class/UnitalBand", "Lists"]},
+                {"attitude": "States", "polarity": "Fails", "witness": "model/class/UnitalBand/Lists"}
+              ],
+              [
+                {"kind": "modelAt", "contents": ["class/UnitalBand", "Annihilating Maybe"]},
+                {"attitude": "States", "polarity": "Fails", "witness": "model/class/UnitalBand/Annihilating Maybe"}
+              ],
+              [
+                {"kind": "modelAt", "contents": ["class/UnitalBand", "Map k"]},
+                {"attitude": "States", "polarity": "Holds", "witness": "model/class/UnitalBand/Map k"}
+              ],
+              [
+                {"kind": "modelAt", "contents": ["class/UnitalBand", "IntMap"]},
+                {"attitude": "States", "polarity": "Holds", "witness": "model/class/UnitalBand/IntMap"}
+              ],
+              [
+                {"kind": "modelAt", "contents": ["class/UnitalBand", "ZipList"]},
+                {"attitude": "States", "polarity": "Holds", "witness": "model/class/UnitalBand/ZipList"}
+              ],
+              [
+                {"kind": "modelAt", "contents": ["class/UnitalBand", "Optional cyclic"]},
+                {"attitude": "States", "polarity": "Fails", "witness": "model/class/UnitalBand/Optional cyclic"}
+              ],
+              [
+                {"kind": "modelAt", "contents": ["class/UnitalBand", "Exclusive"]},
+                {"attitude": "States", "polarity": "Fails", "witness": "model/class/UnitalBand/Exclusive"}
+              ],
+              [
+                {"kind": "modelAt", "contents": ["class/UnitalBand", "Capped"]},
+                {"attitude": "States", "polarity": "Fails", "witness": "model/class/UnitalBand/Capped"}
+              ],
+              [
+                {"kind": "modelAt", "contents": ["class/UnitalBand", "Tagged"]},
+                {"attitude": "States", "polarity": "Fails", "witness": "model/class/UnitalBand/Tagged"}
+              ],
+              [
+                {"kind": "modelAt", "contents": ["class/UnitalBand", "Span"]},
+                {"attitude": "States", "polarity": "Fails", "witness": "model/class/UnitalBand/Span"}
+              ],
+              [
+                {"kind": "modelAt", "contents": ["class/UnitalBand", "Either e"]},
+                {"attitude": "States", "polarity": "Fails", "witness": "model/class/UnitalBand/Either e"}
+              ],
+              [
+                {"kind": "modelAt", "contents": ["class/UnitalBand", "Cyclic"]},
+                {"attitude": "States", "polarity": "Fails", "witness": "model/class/UnitalBand/Cyclic"}
+              ],
+              [
+                {"kind": "modelAt", "contents": ["class/UnitalBand", "NOR"]},
+                {"attitude": "States", "polarity": "Fails", "witness": "model/class/UnitalBand/NOR"}
               ]
             ],
             "references": [],
