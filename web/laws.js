@@ -305,7 +305,7 @@ function deriveSlots(data,proposals,definitions,env,methods) {
   const weaker = (s,t)=>s.size<t.size && subset(s,t)
   for (const [target,owner,b] of bindings) {
     const arg = b.contents
-    let slot,shape,ps
+    let slot,shape,ps,inherited=false
     if (b.kind==='viaEffect') {
       slot=one(traversal(owner))
       const effects=bindings.filter(([,c,f])=>c===owner && f.kind==='viaEffect')
@@ -325,7 +325,7 @@ function deriveSlots(data,proposals,definitions,env,methods) {
       const supplier=zip?arg:arg[0]
       const source=zip ? one([...ancestors(arg)].filter(c=>offers(c).some(e=>e.signature===pair))) : supplier
       const candidate=zip ? one(offers(source).filter(e=>e.signature===pair)) : method(...arg)
-      if (zip && source!==supplier) shape.inherited=true
+      if (zip && source!==supplier) inherited=true
       if (candidate.operation!==slot.operation || candidate.signature!==(zip?pair:apply) ||
           (!zip && (b.kind!=='viaMethod' || slot.signature!==apply ||
             [...ancestors(supplier)].some(c=>c!==supplier && own(c).some(e=>e.signature===apply)))))
@@ -345,8 +345,7 @@ function deriveSlots(data,proposals,definitions,env,methods) {
       if (mixed) laws.push(name)
     }
     if (shape.kind==='traversal' && !laws.length) throw Error('Missing traversal laws')
-    if (shape.inherited && laws.length) throw Error('Overconstrained slot method')
-    delete shape.inherited
+    if (inherited && laws.length) throw Error('Overconstrained slot method')
     families.set(owner,{op,shape,laws,signature:slot.signature})
     expected.set(target,ps)
   }

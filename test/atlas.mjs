@@ -166,10 +166,12 @@ const { pairs, interactions, statuses, missingComparison, disagreements, roundTr
       invalid('ComonadZip',(b,p)=>{ b.contents='ZipRetract'; p.ComonadZip[1]='ZipRetract' })
       invalid('ComonadZip',(b,p)=>{ b.contents='Functor'; p.ComonadZip[1]='Functor' })
       invalid('Traversable1',b=>b.contents='Pointed')
-      const incomplete = structuredClone(wire)
-      incomplete.lawBook.facts.propositions = incomplete.lawBook.facts.propositions.filter(({proposition:p})=>
-        !(p.kind==='hierarchy' && p.contents.kind==='fillSlot' && p.contents.contents[0]==='AffineShape'))
-      assert.throws(()=>readWire(incomplete),/effect|slot/i)
+      // Exercise the lattice check independently of passage coverage.
+      const incomplete = structuredClone(raw)
+      for (const s of incomplete.lawBook.statements)
+        s.conclusions = s.conclusions.filter(d=>!(d.kind==='proposes' &&
+          d.contents.kind==='fillSlot' && d.contents.contents[0]==='AffineShape'))
+      assert.throws(()=>projectCatalogue(incomplete),/effect|slot/i)
       invalid('SingletonShape',(_,p)=>p.SingletonShape.pop())
       invalid('AffineShape',b=>b.contents='Foldable')
     }
