@@ -71,8 +71,7 @@ nav button[aria-current=true]:after{content:'';position:absolute;height:2px;left
 #workspace{container-type:inline-size;background:var(--bg);position:relative;isolation:isolate;overflow:hidden}
 #canvas{position:absolute;inset:0;cursor:grab;touch-action:none;overflow:clip;outline-offset:-3px;user-select:none;background:var(--bg)}
 #canvas{
- mask-image:linear-gradient(to bottom,transparent calc(var(--frame-top) - 8px),black var(--frame-top),
-  black calc(100% - var(--frame-bottom)),transparent calc(100% - var(--frame-bottom) + 8px))
+ clip-path:inset(var(--frame-top,0px) 0 var(--frame-bottom,0px))
 }
 #canvas.dragging{cursor:grabbing}
 #plane{position:absolute;top:0;left:0;transform-origin:0 0}

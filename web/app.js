@@ -531,14 +531,15 @@ let scale=1,fitScale=1,tx=0,ty=0,graph=null,coords={},zoom=1;
 const maxZoom = () => Math.max(2.5, 1.5 / fitScale)
 function transform(){
  plane.style.transform='translate('+tx+'px,'+ty+'px) scale('+scale+')'
- // A label belongs to one slot. Suppress fragments as they cross the frame.
+ // CSS clips labels, hit targets and wires at the same frame. Only cull
+ // a label after its trailing edge leaves the frame.
  const {top,bottom}=insets
  for(const el of $('#nodes').children) {
    const id=el.dataset.slot,[x,y]=coords[id]
    const px=x*scale+tx,py=y*scale+ty
-   const margin=Math.min(Math.min(px,width-px)-nodeW(id)*scale/2,
-     Math.min(py-top,height-bottom-py)-nodeH*scale/2)
-   el.classList.toggle('offstage',margin < -2)
+   const outside = Math.min(px,width-px) <= -nodeW(id)*scale/2 ||
+     Math.min(py-top,height-bottom-py) <= -nodeH*scale/2
+   el.classList.toggle('offstage',outside)
  }
  // The viewport clips paths continuously, including through-wires.
  canvas.style.backgroundPosition=tx+'px '+ty+'px';$('#percent').textContent=Math.round(scale*100)+'%'
@@ -794,6 +795,9 @@ canvas.addEventListener('wheel',e=>{
 },{passive:false});
 let dragged=false,pointers=new Map(),pinch=0;
 function spread(){const [p,q]=pointers.values();return Math.hypot(p.x-q.x,p.y-q.y)}
+// WebKit can start a native SVG drag after successive pans. It swallows
+// pointerup, leaving the next click attached to the old pan.
+canvas.ondragstart=e=>e.preventDefault()
 canvas.onpointerdown=e=>{
  if(e.button!==0)return;
  pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});

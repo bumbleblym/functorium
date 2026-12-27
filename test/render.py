@@ -3683,6 +3683,48 @@ def check_hierarchy(browser, url):
     assert not errors, errors
 
 
+def check_orion_frame(browser, url):
+    """Expose only the trailing strip of a node on each side. Click that strip."""
+    page = browser.new_page(viewport=dict(width=390, height=790), reduced_motion="reduce")
+    page.set_default_timeout(5000)
+    page.goto(url + "#orion=functor")
+    target = page.locator('.node[data-slot="Applicative"]')
+    canvas = page.locator("#canvas")
+    target.wait_for()
+    canvas_box = canvas.bounding_box()
+    left, y = canvas_box["x"], canvas_box["y"]
+    right = left + canvas_box["width"]
+    top, bottom = canvas.evaluate("""e => {
+      const r=e.getBoundingClientRect(), inset=s=>parseFloat(e.style.getPropertyValue('--frame-'+s))
+      return [r.top+inset('top'), r.bottom-inset('bottom')]
+    }""")
+    for axis, edge, sign in [('x',left,1),('x',right,-1),('y',top,1),('y',bottom,-1)]:
+        fresh_document(page, url + f"?frame={axis}{sign}#orion=functor")
+        target.wait_for()
+        for strip in [-5, 8]:
+            rect = target.locator("span").first.bounding_box()
+            size = rect["width" if axis=='x' else "height"]
+            delta = edge + sign*(strip-size/2) - (rect[axis]+size/2)
+            # Pan with a real pointer, starting well inside the frame.
+            x0, y0 = (right+left)/2, (top+bottom)/2
+            while abs(delta)>1:
+                step = max(-120,min(120,delta))
+                page.mouse.move(x0,y0)
+                page.mouse.down()
+                page.mouse.move(x0+(step if axis=='x' else 0),y0+(step if axis=='y' else 0))
+                page.mouse.up()
+                delta -= step
+            box = target.locator("span").first.bounding_box()
+            x, y = box["x"]+box["width"]/2, box["y"]+box["height"]/2
+            px, py = (edge+sign*4,y) if axis=='x' else (x,edge+sign*4)
+            state = target.evaluate("""(n,[x,y])=>[n.classList.contains('offstage'),
+                +getComputedStyle(n).opacity, n.contains(document.elementFromPoint(x,y))]""",[px,py])
+            assert state == ([True,0,False] if strip<0 else [False,1,True]), (axis,edge,strip,state,box)
+        page.mouse.click(px,py)
+        page.wait_for_url(re.compile("selected=Applicative"))
+    page.close()
+
+
 def check_branches(browser, url):
     """Navigate one plane, retaining independent filter, camera and focus state."""
     version = json.loads(Path("dist/catalogue.json").read_text())["packages"]["semialign"]
@@ -3795,7 +3837,7 @@ GROUPS = {
     "formula": (check_disclosures, check_providers, check_formula),
     "nested": (check_nested_wires, check_nested, check_nested_legibility, check_transparent_layers),
     "catalogue": (check_atlas, check_catalogue, check_orion_sheet, check_inspector_actions),
-    "branches": (check_branches, check_hierarchy),
+    "branches": (check_branches, check_hierarchy, check_orion_frame),
     "feedback": (check_inspection, check_orbit_feedback, check_axis_feedback, check_feedback),
     "appearance": (check_appearance, check_halos),
     "layout": (check_breakpoints, check_partial_overlap, check_overlaps, check_stage, check_small_controls),
