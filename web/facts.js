@@ -53,7 +53,7 @@ export function sourceViews(data) {
       const replaced=new Set()
       for (const [i,{date,supersedes:j}] of functorium.entries()) if (j!==undefined) {
         if (!Number.isInteger(j) || j<1 || j>i || replaced.has(j) ||
-            functorium[j-1].basis || functorium[j-1].date>=date) throw Error('Invalid correction')
+            functorium[j-1].date>=date) throw Error('Invalid correction')
         replaced.add(j)
       }
       for (const [i,{date,basis,entry}] of functorium.entries()) {
@@ -62,14 +62,15 @@ export function sourceViews(data) {
           throw Error('Invalid local observation date')
         const row = passage(entry,true)
         if (replaced.has(i+1)) sources.at(-1).superseded=true
-        else statements.push({...row,date,basis})
+        if (!replaced.has(i+1) || basis) statements.push({...row,date,basis})
       }
     }
   }
   if (!localRead) throw Error('Missing Functorium reading')
   for (const row of propositions) {
     const {proposition:p,attributions,evidence:ts} = row
-    const as = attributions.filter(([i])=>!sources[i]?.superseded)
+    const introduction=p.kind==='hierarchy' && p.contents.kind==='introduce'
+    const as = introduction ? attributions : attributions.filter(([i])=>!sources[i]?.superseded)
     if (!as.length && attributions.length && !ts.length) continue
     if (!as.length || identities.has(key(p))) throw Error('Empty or duplicate proposition')
     identities.add(key(p))

@@ -179,13 +179,22 @@ flatten ps = [Claim t d | Passage t _ ds <- ps, d <- toList ds]
 
 -- Entry numbers are one-based positions in the append-only local reading.
 -- Keep the full reading in the interchange, but conclude only live claims.
-activeEntries :: (a -> Dated p) -> [a] -> [a]
-activeEntries stamp xs =
+-- The fact of an introduction survives correction of the other
+-- conclusions originally printed alongside it.
+withStatus :: (a -> Dated p) -> [a] -> [(Bool,a)]
+withStatus stamp xs =
   let old = Set.fromList [i | x <- xs, Just i <- [obsSupersedes (stamp x)]]
-  in [x | (i,x) <- zip [1..] xs, Set.notMember i old]
+  in [(Set.notMember i old,x) | (i,x) <- zip [1..] xs]
+
+activeEntries :: (a -> Dated p) -> [a] -> [a]
+activeEntries stamp xs = [x | (True,x) <- withStatus stamp xs]
 
 editorial :: LawRecord -> [Documented]
-editorial r = [Claim t d | EditorialStatement t ds _ <- activeEntries observed (ourStatements r), d <- toList ds]
+editorial r = [Claim t d | (active,EditorialStatement t ds _) <- withStatus observed (ourStatements r),
+                           d <- toList ds, active || introduction d]
+  where
+    introduction (Proposes Introduce{}) = True
+    introduction _ = False
 
 data Provenance = Derived | Corrected | Proposed deriving (Eq,Ord,Show,Generic)
 data LawKind = Structural | Coherence deriving (Eq,Ord,Show,Generic)
@@ -383,9 +392,8 @@ checkHistory entries' = do
   unless (nub corrected == corrected) (Left "Correction forks a superseded entry")
   forM_ revisions $ \(i,j,day) -> do
     unless (j >= 1 && j < i) (Left "Correction must name an earlier entry")
-    let EditorialStatement _ prior original = entries' !! (j-1)
-    unless (obsDate original < day && null [() | Proposes Introduce{} <- toList prior])
-      (Left "Correction must postdate an observation and preserve introductions")
+    unless (obsDate (observed (entries' !! (j-1))) < day)
+      (Left "Correction must postdate the observation")
   let starts = Map.fromList [(n,d) | EditorialStatement _ cs (Dated d _ _ _) <- entries',
                                       Proposes (Introduce n _) <- toList cs]
       names (Proposes q) = case q of

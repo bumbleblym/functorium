@@ -69,8 +69,14 @@ main = do
       change = correction 1 "2002-01-02"
       old = reference "2002-01-01"
       live = [old,change]
+      mixed = first {conclusions = Proposes (Introduce "A" "first") :| [Proposes (ParentsOf "A" ["C"])]}
+      replacement = change {conclusions = Proposes (ParentsOf "A" ["D"]) :| []}
+      corrected = [mixed,replacement]
   unless (checkHistory live == Right () && activeEntries observed live == [change] &&
-          all (isLeft . checkHistory) [[first,change],[change],live ++ [change],[old,correction 1 "2002-01-01"]])
+          checkHistory corrected == Right () &&
+          editorialClaims bookRecord {ourStatements=corrected} ==
+            [Proposes (Introduce "A" "first"),Proposes (ParentsOf "A" ["D"])] &&
+          all (isLeft . checkHistory) [[change],live ++ [change],[old,correction 1 "2002-01-01"]])
     (fail "Invalid correction history")
   (row, (i,c)) <- case [(r,a) | r <- rows, a@(_,v) <- F.attributions r, F.polarity v == Holds] of
     x:_ -> pure x

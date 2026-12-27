@@ -39,6 +39,22 @@ const raw = sourceViews(wire)
     corrupt(f=>delete entry(f).basis)
     corrupt(f=>entry(f).basis.contents='invalid')
   }
+  // A correction to an entry that introduced a class replaces the
+  // parental claim, preserving the original date and source of the name.
+  const next=structuredClone(wire)
+  const log=own(next.lawBook.facts)
+  const i=log.findIndex(x=>x.basis)
+  const revised=structuredClone(log[i])
+  revised.date='2099-01-01'
+  revised.supersedes=i+1
+  delete revised.basis
+  revised.entry.quotationTextAt='Later correction'
+  revised.entry.coverageNotes=[{kind:'explains',contents:'Functor'}]
+  log.push(revised)
+  const updated=sourceViews(next).lawBook.statements
+  assert.equal(updated[i].date,log[i].date)
+  assert.deepEqual(updated[i].conclusions.map(d=>d.contents.kind),['introduce'])
+  assert.equal(updated.at(-1).rationale,'Later correction')
   const starts = raw.lawBook.statements.flatMap(s=>s.conclusions
     .filter(d=>d.kind==='proposes' && d.contents.kind==='introduce')
     .map(d=>[d.contents.contents[0],s.date]))

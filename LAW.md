@@ -325,5 +325,6 @@ dates, wording, claims, links and credits. Append the complete corrected
 statement on a later day with `supersedes` set to the one-based number
 of the entry being corrected. Further corrections name the latest entry.
 The log keeps every revision. Only active entries contribute conclusions.
-Keep introductions separate, with a `firstCommit` revision or a link to
+In a mixed entry the introduction survives a correction to its other
+claims. Record each introduction with a `firstCommit` revision or a link to
 dated `designNotes`. Their dates survive changes of name.
