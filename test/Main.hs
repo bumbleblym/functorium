@@ -585,8 +585,7 @@ checkHierarchy = do
       ["class/Bind × Apply","class/Bind × Zip"]
   check "join preservation allows a pairing that discards both values" $
     let (_,_,_,ts) = H.assessments graph Map.! "class/Bind × Zip"
-    in (["Discard both"],Checked,Passed,Witness) `elem` ts &&
-       ParentsOf "Bind × Zip" ["Bind","ZipPair"] `elem` [p | Proposes p <- editorialClaims record]
+    in (["Discard both"],Checked,Passed,Witness) `elem` ts
   let observedRole k m = [role | ([label],Checked,Passed,role) <- ts, label == m]
         where (_,_,_,ts) = H.assessments graph Map.! k
   check "choice witnesses separate the bands in both directions" $
@@ -620,6 +619,9 @@ checkHierarchy = do
         change a b = [p { conclusions = fmap (\d -> if d == Proposes a then Proposes b else d) (conclusions p) } | p <- own]
         binding = FillSlot "ComonadApply" ComonadApply (ViaMethod Apply "<.>")
     in slots Map.! "ComonadZip" == ["Comonad","ZipPair"] &&
+       reject (change (ParentsOf "Bind × Zip" ["Bind","ZipPair"]) (ParentsOf "Bind × Zip" ["Bind","ZipRetract"])) &&
+       reject (change (ParentsOf "Bind × Zip" ["Bind","ZipPair"]) (ParentsOf "Bind × Zip" ["Bind","Functor"])) &&
+       Map.member "Bind × Zip" slots &&
        slots Map.! "MonadZip" == ["Monad","ZipRetract"] &&
        slots Map.! "AffineShape" == ["Traversable"] &&
        slots Map.! "SingletonShape" == ["AffineShape","Traversable1"] &&

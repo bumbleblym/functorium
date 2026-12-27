@@ -166,6 +166,14 @@ const { pairs, interactions, statuses, missingComparison, disagreements, roundTr
         edit(claim.contents.contents[2],changed.hierarchy.projection.slotParents)
         assert.throws(()=>readWire(changed),/slot|effect/i)
       }
+      for (const stronger of ['ZipRetract','Functor']) {
+        const changed=structuredClone(wire)
+        const [[id]]=changed.lawBook.pairingParameters
+        const p=changed.lawBook.facts.propositions.map(r=>r.proposition)
+          .find(r=>r.kind==='hierarchy' && r.contents.kind==='parentsOf' && r.contents.contents[0]===id)
+        p.contents.contents[1][1]=changed.hierarchy.projection.slotParents[id][1]=stronger
+        assert.throws(()=>readWire(changed),/quantified slot/)
+      }
       invalid('ComonadApply',b=>b.contents[1]='liftF2')
       invalid('ComonadZip',(b,p)=>{ b.contents='ZipRetract'; p.ComonadZip[1]='ZipRetract' })
       invalid('ComonadZip',(b,p)=>{ b.contents='Functor'; p.ComonadZip[1]='Functor' })

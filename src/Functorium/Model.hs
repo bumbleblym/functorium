@@ -34,7 +34,7 @@ import Functorium.Declarations (packageVersions)
 import qualified Functorium.InstanceAudit as Audit
 import Functorium.Identifiers
 import Functorium.Law
-import Functorium.LawExchange (Language, setContext, localLanguage, encodeBook, readBook)
+import Functorium.LawExchange (Language, pairParametersOf, setContext, localLanguage, encodeBook, readBook)
 import qualified Functorium.Laws as Book
 import Functorium.Operations (Operation, operationTerm)
 import GHC.Generics (Generic)
@@ -248,7 +248,7 @@ hierarchy c = do
   methods <- either (Left . Text.pack) Right (traverse (parseEither entry) (atlasProvisions index))
   nodeIds <- either (Left . Text.pack) Right $
     traverse (parseEither (withObject "operation" (.: "id"))) (atlasOperations index)
-  H.project evidence (lawCases c) (lawRecord c) (catalogueTerms c) (Map.fromList [(k,v) | (k,v,_,_) <- methods])
+  H.project (pairParametersOf (language c)) evidence (lawCases c) (lawRecord c) (catalogueTerms c) (Map.fromList [(k,v) | (k,v,_,_) <- methods])
     (Map.fromList [(k,t) | (k,_,t,b) <- methods, b == ("declared" :: Text)]) nodeIds parents
 
 instance ToJSON Catalogue where

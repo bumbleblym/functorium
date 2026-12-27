@@ -142,9 +142,9 @@ mapped index x y = case (normal x,normal y) of
 -- Atlas signatures have already been alpha-normalised, including the
 -- owner. The component alone loses the distinction between zip, liftF2
 -- and application. Compare the operation type as well.
-instantiate :: Map LawRef Law -> MethodIndex -> MethodIndex -> [Arc] -> [Proposal]
+instantiate :: [(Text,Text,Text)] -> Map LawRef Law -> MethodIndex -> MethodIndex -> [Arc] -> [Proposal]
             -> Either Text (Map Text [Text],[Proposal])
-instantiate book index types actual ps = do
+instantiate paired book index types actual ps = do
   let signature c m = maybe (Left ("Missing slot method " <> D.classLabel c <> "." <> m))
                             Right (M.lookup (c,m) types)
   application <- signature C.Apply "<.>"
@@ -158,6 +158,12 @@ instantiate book index types actual ps = do
       label = D.classLabel
       declared c = [(m,s) | ((d,m),s) <- M.toList types, c == d]
       provided n = [k | ProvidesSlot p c m <- ps,p == n,let k = (c,m)]
+      providers t = [p | ProvidesSlot p c m <- ps, M.lookup (c,m) types == Just t,
+                         M.lookup (c,m) index == M.lookup (C.Zip,"zip") index]
+      -- The weakest provider declares the slot directly. A subclass
+      -- may add retraction or other laws that the mixed term never uses.
+      weakestPair = [p | p <- providers pairing,
+                     not (any (\q -> p /= q && S.member q (ancestorsOf p)) (providers pairing))]
       explicit n = [xs | ParentsOf p xs <- ps,p==n]
       parents n = case explicit n of
         [xs] -> xs
@@ -218,21 +224,33 @@ instantiate book index types actual ps = do
                            not (any (\p -> p /= label d && has p ty) (ancestorsOf (label d))) -> pure (label d)
           -- A mixed compatibility law only consumes the operation.
           -- An unmixed family can require extra laws of its own on it.
-          ViaZip z | [source] <- [p | p <- S.toList (ancestorsOf z),
-                                      any (`same` pairing) (provided p)],
+          ViaZip z | [source] <- weakestPair, S.member source (ancestorsOf z),
                      not mixed || source == z -> pure z
           _ -> bad
         let xs = [base,supplied]
         finish xs [if mixed then ParentsOf target xs else Retire target xs]) slots
-  pure (M.fromList [(k,xs) | (k,xs,_) <- resolved],concat [xs | (_,_,xs) <- resolved])
+  -- A quantified operation in a law set is also a slot. The published
+  -- parent statement must agree with the dictionaries its terms require.
+  mixedSets <- mapM (\(target,lname,v) -> do
+    let ref = LawRef (SetOwner (ExternalSet target)) lname
+        bad = invalid ref
+    l <- maybe (invalid ref) pure (M.lookup ref book)
+    let owners = nub [label c | MethodRef c _ <- toList l]
+        bases = [c | c <- owners,all (\d -> S.member d (ancestorsOf c)) owners]
+    case (bases,weakestPair) of
+      ([base],[supplier]) | v `elem` [x | ForAll vs <- premises l,x <- toList vs],
+                            explicit target == [[base,supplier]] -> pure (target,[base,supplier],[])
+      _ -> bad) paired
+  unless (unique [n | (n,_,_) <- resolved ++ mixedSets]) (Left "Ambiguous slot owner")
+  pure (M.fromList [(k,xs) | (k,xs,_) <- resolved ++ mixedSets],concat [xs | (_,_,xs) <- resolved])
 
-project :: Evidence -> [Observation] -> LawRecord -> Map LawRef Law -> MethodIndex -> MethodIndex -> [Text] -> [Arc] -> Either Text Projection
-project evidence cases record book index types operations actual = do
+project :: [(Text,Text,Text)] -> Evidence -> [Observation] -> LawRecord -> Map LawRef Law -> MethodIndex -> MethodIndex -> [Text] -> [Arc] -> Either Text Projection
+project paired evidence cases record book index types operations actual = do
   verdicts <- validateEvidence book (\_ _ -> True) record cases
   let entries' = editorial record ++ concatMap readingEntries (lawReadings record)
   unless (all (not . T.null . T.strip . docPassage) [e | e <- entries', Proposes{} <- [docDisposition e]])
     (Left "Missing proposal reason")
-  (bindings,derived) <- instantiate book index types actual (facts record)
+  (bindings,derived) <- instantiate paired book index types actual (facts record)
   let applications = [c | FillSlot _ c ViaMethod{} <- facts record]
   unless (M.keysSet (slotRuns record) == S.fromList [n | FillSlot n c _ <- facts record, c `elem` applications])
     (Left "Incomplete slot matrix")

@@ -349,6 +349,25 @@ function deriveSlots(data,proposals,definitions,env,methods) {
     families.set(owner,{op,shape,laws,signature:slot.signature})
     expected.set(target,ps)
   }
+  // GHC identifies rank-two pairing arguments in the checked signatures.
+  // Infer the dictionary from the methods actually used in that term.
+  const providers=supplied.filter(([,c,m])=>{
+    const candidate=method(c,m)
+    return candidate.signature===pair && candidate.operation===method('Zip','zip').operation
+  }).map(([id])=>id)
+  for (const [target,name,binder] of data.lawBook.pairingParameters) {
+    const term=definitions.get(JSON.stringify([target,name]))
+    if (expected.has(target) || !term?.premises.some(p=>p.kind==='forAll' && p.contents.includes(binder)))
+      throw Error('Unknown quantified slot')
+    const context=one(data.lawBook.contexts.filter(([k])=>k===target))[1]
+    const uses=projectLaw(term,env,methods(context)).identifiers
+    const classes=[...new Set(uses.filter(r=>r.kind==='method' && !r.instance).map(r=>r.class))]
+    const base=one(classes.filter(c=>classes.every(d=>ancestors(c).has(d))))
+    const supplier=one(providers.filter(c=>!providers.some(d=>d!==c && ancestors(c).has(d))))
+    const ps=[base,supplier]
+    if (JSON.stringify(parents.get(target))!==JSON.stringify(ps)) throw Error('Overconstrained quantified slot')
+    expected.set(target,ps)
+  }
   const published=data.hierarchy.projection.slotParents
   if (Object.keys(published).length!==expected.size ||
       [...expected].some(([n,ps])=>JSON.stringify(published[n])!==JSON.stringify(ps)))

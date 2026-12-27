@@ -3,7 +3,7 @@
 {-# LANGUAGE OverloadedStrings, TemplateHaskell #-}
 
 -- | The law book with its checked publication record.
-module Functorium.Laws (classLaws, classSource, formLaws, formOwner, formVocabulary, transformationOwner, transformationSets, ownedSets, bookRecord, lawCases, probeCoverage, book) where
+module Functorium.Laws (pairParameters, classLaws, classSource, formLaws, formOwner, formVocabulary, transformationOwner, transformationSets, ownedSets, bookRecord, lawCases, probeCoverage, book) where
 
 import Functorium.Universe (localIds)
 import Data.Aeson (encode, eitherDecodeStrict')
@@ -15,7 +15,7 @@ import Functorium.Law
 import Functorium.Law.Facts
 import Data.Aeson.Types (parseEither)
 import Functorium.Law.Book
-import Functorium.Law.Check (formVocabulary)
+import Functorium.Law.Check (pairingBinders, formVocabulary)
 import Functorium.Law.Typed
 import qualified Functorium.ProposalEvidence as Proposals
 import Functorium.Law.Probes (runSearch)
@@ -25,6 +25,9 @@ import Language.Haskell.TH.Syntax (addDependentFile, lift, runIO)
 
 -- A new quotation must pass the full audit, but cannot affect the GHC
 -- witnesses. Keep their splice upstream of this file dependency.
+pairParameters :: [(Text.Text,Text.Text,Text.Text)]
+pairParameters = $(pairingBinders >>= lift)
+
 bookRecord :: LawRecord
 bookRecord = fst projection
 

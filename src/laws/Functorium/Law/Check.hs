@@ -5,7 +5,7 @@
 -- | Elaborate the resolved syntax as Haskell. Each private binding must
 -- type-check at its declared generality. Equality is a claim, not an Eq
 -- constraint (the sides are often functions).
-module Functorium.Law.Check (checkBook, tvName, experiments, experiment, applicationTerms, applicationPredicate, Sides (..), resolved, formSpecs, formVocabulary) where
+module Functorium.Law.Check (pairingBinders, checkBook, tvName, experiments, experiment, applicationTerms, applicationPredicate, Sides (..), resolved, formSpecs, formVocabulary) where
 
 import Functorium.Universe (localIds)
 import Control.Monad (join,unless)
@@ -72,6 +72,28 @@ primitive c n = case [p | f <- localIds, let p = formOwner f, p /= c,
 resolved :: ClassId -> [Text] -> Spec -> Law
 resolved cls vocab (Spec _ statement) =
   either (error . Text.unpack) id (resolveLaw cls vocab statement)
+
+-- Identify operation arguments by type, independently of the law, class
+-- and variable names. The same binder order is used by elaborate below.
+pairingBinders :: TH.Q [(Text,Text,Text)]
+pairingBinders = concat <$> mapM inspect
+  [(k,sig,l) | (ExternalSet k,_,specs) <- proposalSpecs, Spec sig l <- toList specs]
+  where
+    arguments (TH.AppT (TH.AppT TH.ArrowT t) rest) = t : arguments rest
+    arguments _ = []
+    body (TH.ForallT _ _ t) = t
+    body t = t
+    pairing f (TH.ForallT [x,y] [] t) =
+      let a = TH.VarT (tvName x)
+          b = TH.VarT (tvName y)
+          wrap = TH.AppT (TH.VarT f)
+          arrow = TH.AppT . TH.AppT TH.ArrowT
+      in t == arrow (wrap a) (arrow (wrap b) (wrap (TH.AppT (TH.AppT (TH.TupleT 2) a) b)))
+    pairing _ _ = False
+    inspect (k,sig,l) = do
+      TH.TyConI (TH.TySynD _ [f] ty) <- TH.reify sig
+      pure [(k,name l,v) | (v,t) <- zip [a | ForAll vs <- premises l,a <- toList vs] (arguments (body ty)),
+                          pairing (tvName f) t]
 
 checkBook :: TH.Q [TH.Dec]
 checkBook = concat <$> sequence

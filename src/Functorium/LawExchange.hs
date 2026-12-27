@@ -4,7 +4,7 @@
 
 -- | The wire vocabulary. No TH names, quotation lookups, alternative law terms,
 -- reverse links, class verdicts or hierarchy entries cross this boundary.
-module Functorium.LawExchange (Exchange, Language, setContext, localLanguage, encodeBook, readBook) where
+module Functorium.LawExchange (Exchange, Language, pairParametersOf, setContext, localLanguage, encodeBook, readBook) where
 
 import Control.Monad (unless,forM_)
 import Data.Aeson
@@ -17,6 +17,7 @@ import Data.Map.Strict (Map)
 import qualified Data.Map.Strict as Map
 import Data.Text (Text)
 import qualified Data.Text as Text
+import qualified Functorium.Laws as Book
 import Functorium.Identifiers
 import Functorium.Law
 import Functorium.Law.Syntax (renderLaw)
@@ -47,10 +48,14 @@ instance FromJSON Role where
 
 type Vocabulary = [(LawIdentifier,Maybe (Int,String),Maybe Role)]
 type Contexts = [(String,ClassId)]
-data Language = Language Vocabulary Contexts deriving (Eq,Show)
+type PairParameters = [(Text,Text,Text)]
+data Language = Language Vocabulary Contexts PairParameters deriving (Eq,Show)
+
+pairParametersOf :: Language -> PairParameters
+pairParametersOf (Language _ _ ps) = ps
 
 setContext :: Language -> LawSetId -> Maybe ClassId
-setContext (Language _ scope) k = lookup (show k) scope
+setContext (Language _ scope _) k = lookup (show k) scope
 data Selection = Selection Coverage Excerpt (Map Text Text) deriving (Generic,Eq)
 instance ToJSON Selection
 instance FromJSON Selection
@@ -60,6 +65,7 @@ data Exchange = Exchange
   , symbols :: Vocabulary
   , blocks :: [Block]
   , contexts :: Contexts
+  , pairingParameters :: PairParameters
   , facts :: F.Normal
   , trials :: [(LawRef,[([Text],Int,Maybe Text)])]
   , articles :: Map ConceptId Selection
@@ -74,7 +80,7 @@ type Groups = Map Owner [Law]
 
 localLanguage :: [(Owner,ClassId,[Law])] -> Language
 localLanguage book = Language [(r,fixity r,role r) | r <- refs]
-    [(show k,c) | (SetOwner k,c,_) <- book]
+    [(show k,c) | (SetOwner k,c,_) <- book] Book.pairParameters
   where
     roles = [(builtin (quotationFor k),k) | k <- [minBound..maxBound]]
     role r = lookup r roles
@@ -82,10 +88,10 @@ localLanguage book = Language [(r,fixity r,role r) | r <- refs]
     refs = Map.keys (Map.fromList [(r,()) | r <- map fst roles ++ [i | (_,_,ls) <- book, l <- ls, i <- identifiers l]])
 
 encodeBook :: Language -> Map ConceptId LawSource -> LawRecord -> [Observation] -> Map LawRef [([Text],Int,Maybe Text)] -> Groups -> Exchange
-encodeBook (Language vocabulary scope) sources record cases checked groups =
+encodeBook (Language vocabulary scope params) sources record cases checked groups =
   Exchange pinKinds vocabulary
     [Block who (map (fmap (\r -> Map.findWithDefault (Symbol (-1)) r table)) ls) | (who,ls) <- Map.toAscList groups]
-    scope
+    scope params
     (F.indexRecord record cases) (Map.toAscList checked) (Map.map project sources)
   where
     project src = Selection (coverage src) sel (lawless src)
@@ -121,7 +127,7 @@ readBook versions value = do
   let
       articlesFor (Class c) (Selection origin sel exceptions) = pure (projectArticle record c origin sel exceptions)
       articlesFor _ _ = fail "Article without class"
-      lang = Language (symbols index) (contexts index)
+      lang = Language (symbols index) (contexts index) (pairingParameters index)
       checked = Map.fromList (trials index)
   sources <- Map.traverseWithKey articlesFor (articles index)
   groups <- Map.fromList <$> traverse group (blocks index)
