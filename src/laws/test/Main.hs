@@ -57,7 +57,7 @@ main = do
               change r = r
   unless (invalidStamp (\x -> x {obsDate="invalid"}))
     (fail "Each local entry needs its own observation pin")
-  let proposal day q = EditorialStatement "An example" (Proposes q :| []) (Dated day Nothing ())
+  let proposal day q = EditorialStatement "An example" (Proposes q :| []) (Dated day Nothing Nothing ())
       intro = proposal "2002-01-01" (Introduce "A" "first")
       first = intro { observed = (observed intro) { obsBasis = Just (DesignNotes "Record.md#notes") } }
       reference day = proposal day (ParentsOf "B" ["A"])
@@ -65,6 +65,13 @@ main = do
   unless (isLeft (checkHistory [intro]) && dated "2002-01-01" == Right () && isLeft (dated "2001-12-31") &&
           isLeft (checkHistory [first,proposal "2001-12-31" (FillSlot "B" Functor (ViaEffect "A"))]))
     (fail "An assertion predates a named class")
+  let correction j day = let s = reference day in s { observed = (observed s) {obsSupersedes=Just j} }
+      change = correction 1 "2002-01-02"
+      old = reference "2002-01-01"
+      live = [old,change]
+  unless (checkHistory live == Right () && activeEntries observed live == [change] &&
+          all (isLeft . checkHistory) [[first,change],[change],live ++ [change],[old,correction 1 "2002-01-01"]])
+    (fail "Invalid correction history")
   (row, (i,c)) <- case [(r,a) | r <- rows, a@(_,v) <- F.attributions r, F.polarity v == Holds] of
     x:_ -> pure x
     [] -> fail "No positive attribution"

@@ -50,17 +50,27 @@ export function sourceViews(data) {
     else {
       if (localRead || !functorium.length) throw Error('Empty or duplicate local reading')
       localRead=true
-      for (const {date,basis,entry} of functorium) {
+      const replaced=new Set()
+      for (const [i,{date,supersedes:j}] of functorium.entries()) if (j!==undefined) {
+        if (!Number.isInteger(j) || j<1 || j>i || replaced.has(j) ||
+            functorium[j-1].basis || functorium[j-1].date>=date) throw Error('Invalid correction')
+        replaced.add(j)
+      }
+      for (const [i,{date,basis,entry}] of functorium.entries()) {
         const day=new Date(date)
         if (!date || !Number.isFinite(+day) || day.toISOString().slice(0,10)!==date)
           throw Error('Invalid local observation date')
-        statements.push({...passage(entry,true),date,basis})
+        const row = passage(entry,true)
+        if (replaced.has(i+1)) sources.at(-1).superseded=true
+        else statements.push({...row,date,basis})
       }
     }
   }
   if (!localRead) throw Error('Missing Functorium reading')
   for (const row of propositions) {
-    const {proposition:p,attributions:as,evidence:ts} = row
+    const {proposition:p,attributions,evidence:ts} = row
+    const as = attributions.filter(([i])=>!sources[i]?.superseded)
+    if (!as.length && attributions.length && !ts.length) continue
     if (!as.length || identities.has(key(p))) throw Error('Empty or duplicate proposition')
     identities.add(key(p))
     if (row.candidates) {
@@ -121,7 +131,7 @@ export function sourceViews(data) {
     if (linked.size) throw Error('Missing linked evidence')
     if (polarity.size>1) conflicts.push(p)
     if (p.kind==='lawAt' && head) {
-      const status = agreement(row,data.packages)
+      const status = agreement({...row,attributions:as},data.packages)
       if (status) reports.push({ref:owner,head,status})
     }
   }
@@ -129,7 +139,8 @@ export function sourceViews(data) {
   for (const [witness,carrier] of reuses)
     if (evaluated.get(witness)!==carrier) throw Error('Model and trial disagree on carrier')
   const ids = new Map()
-  for (const {items,local,p} of sources) {
+  for (const {items,local,p,superseded} of sources) {
+    if (superseded) continue
     if (p.coverageNotes.some(n=>!['omitted','outside','summary','explains'].includes(n.kind)))
       throw Error('Invalid coverage note')
     items.push(...p.references.map(pair=>tagged('refers',pair)),...p.coverageNotes)

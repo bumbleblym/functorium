@@ -1,0 +1,47 @@
+// Compare the actual publications. Passage indices move as external
+// readings grow. Recover each local entry's claims before comparison.
+import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
+
+function log({lawBook:{facts:{readings,propositions}}}) {
+  const count = x=> x && typeof x==='object' ? Object.hasOwn(x,'quotationTextAt') ? 1 :
+    Object.values(x).reduce((n,y)=>n+count(y),0) : 0
+  const at = readings.findIndex(r=>r.functorium)
+  assert(at>=0)
+  const offset=count(readings.slice(0,at))
+  const entries=readings[at].functorium.map(({versions,...e})=>({...e,claims:[]}))
+  for (const {proposition,attributions} of propositions) {
+    for (const [i,credit] of attributions) entries[i-offset]?.claims.push([proposition,credit])
+  }
+  return entries
+}
+function verify(previous,next) {
+  assert(next.length>=previous.length,'Truncated observation log')
+  for (const [i,before] of previous.entries()) {
+    const after={...next[i]}
+    // Introductions predating the basis field acquire it exactly once.
+    if (!before.basis && before.claims.some(([p])=>p.kind==='hierarchy' && p.contents.kind==='introduce')) {
+      assert(after.basis)
+      delete after.basis
+    }
+    assert.deepEqual(after,before,'Published entry '+(i+1)+' changed. Append a dated correction.')
+  }
+}
+
+const [archive,current]=process.argv.slice(2)
+const previous=log(JSON.parse(JSON.parse(readFileSync(archive))['catalogue.json']))
+const next=log(JSON.parse(readFileSync(current)))
+verify(previous,next)
+function reject(change) {
+  const copy=structuredClone(next)
+  change(copy)
+  assert.throws(()=>verify(previous,copy),/Published entry|Truncated/)
+}
+reject(xs=>xs.shift())
+reject(xs=>xs[0].entry.quotationTextAt+=' changed')
+reject(xs=>xs[0].date='1900-01-01')
+const parent=xs=>xs.slice(0,previous.length).flatMap(e=>e.claims)
+  .find(([p])=>p.kind==='hierarchy' && p.contents.kind==='parentsOf' && p.contents.contents[1].length)
+reject(xs=>parent(xs)[0].contents.contents[1].pop())
+reject(xs=>parent(xs)[1].attitude='changed')
+console.log('Verified '+previous.length+' immutable observations')

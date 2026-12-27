@@ -32,6 +32,8 @@ const raw = sourceViews(wire)
   corrupt(f=>delete f.propositions.find(r=>r.candidates).candidates)
   corrupt(f=>Object.values(f.propositions.find(r=>r.candidates).candidates)[0].contents='no witness')
   const own = f=>f.readings.find(r=>r.functorium).functorium
+  corrupt(f=>own(f)[0].supersedes=1)
+  corrupt(f=>own(f)[1].supersedes=1)
   for (const kind of ['firstCommit','designNotes']) {
     const entry = f=>own(f).find(x=>x.basis?.kind===kind)
     corrupt(f=>delete entry(f).basis)

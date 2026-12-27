@@ -146,9 +146,10 @@
         fs = pkgs.lib.fileset;
         source = root: fileset: fs.toSource { inherit root fileset; };
       in rec {
+        previousArchive = download (builtins.fromJSON (builtins.readFile ./published/previous.json));
         previous = let
           pin = builtins.fromJSON (builtins.readFile ./published/previous.json);
-          archive = download pin;
+          archive = previousArchive;
           # Use the Git transport. Shared runners can exhaust the REST
           # API's anonymous quota before any catalogue work has begun.
           ref = pkgs.runCommand "functorium-release-ref" {
@@ -200,6 +201,7 @@
           nativeBuildInputs = [ pkgs.nodejs_24 ];
         } ''
           node ${./catalogue.mjs} ${functorium}/bin/functorium-catalogue ${./src/evidence/Functorium/Constructions.hs}
+          node ${./test/history.mjs} ${previousArchive} dist/catalogue.json
           mv dist "$out"
         '';
         sources = import ./nix/sources.nix { inherit pkgs; readings = ./src/laws/readings.json; };
@@ -212,7 +214,7 @@
         default = web;
         web = let
           pin = builtins.fromJSON (builtins.readFile ./published/export.json);
-          archive = download pin;
+          archive = previousArchive;
         in pkgs.stdenvNoCC.mkDerivation {
           FUNCTORIUM_EXPORT = archive;
           passthru = { inherit archive; };

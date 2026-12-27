@@ -317,3 +317,13 @@ Follow [TESTING.md](TESTING.md) for the separate shells and reproducibility
 checks. Open **Laws → Source readings** on a phone and a desktop. Check an
 empty reading, a reference, a correction, a limitation and the transformation
 disclosures.
+
+### Correcting an observation
+
+The local reading is an append-only log. Keep the published order,
+dates, wording, claims, links and credits. Append the complete corrected
+statement on a later day with `supersedes` set to the one-based number
+of the entry being corrected. Further corrections name the latest entry.
+The log keeps every revision. Only active entries contribute conclusions.
+Keep introductions separate, with a `firstCommit` revision or a link to
+dated `designNotes`. Their dates survive changes of name.

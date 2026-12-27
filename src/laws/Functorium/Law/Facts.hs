@@ -76,7 +76,9 @@ number = snd . mapAccumL (mapAccumL (\i a -> (i+1,(i,a)))) 0
 compile :: Authored -> [Observation] -> [(P.Operation,Text,Text,P.Trial)] -> Normal
 compile authored@(Authored rs _) direct trials = indexFrom authored (direct ++ models) runs
   where
-    props = [p | r <- rs,Inline _ cs <- toList r,(p,_) <- cs]
+    active (LocalReading xs) = LocalReading (activeEntries id xs)
+    active r = r
+    props = [p | r <- map active rs,Inline _ cs <- toList r,(p,_) <- cs]
     links = [(target,op,k) | Hierarchy (FillSlot target c b) <- props,
              any (\p -> case p of Hierarchy (FillSlot _ d ViaMethod{}) -> d == c; _ -> False) props,
              (op,k) <- case b of
