@@ -194,7 +194,7 @@ for (const compact of [false, true]) {
   }
 }
 
-import { hasLayers, candidates, renames, proposed, proposalsFor, proposalDetails, levelChange, changedRule } from '../dist/hierarchy.js'
+import { hasLayers, candidates, renames, proposed, proposalsFor, proposalDetails, levelChange } from '../dist/hierarchy.js'
 import { graphLayer, unionOf } from '../dist/model.js'
 
 if (hasLayers) {
@@ -320,9 +320,9 @@ if (hasLayers) {
     assert.equal(arrow[0],'ByType')
     if (catalogue.schemaVersion>=13) {
       assert.deepEqual(arrow[3],[[['wrapped-arrow'],'Checked','Passed','Witness']])
-      assert(changedRule(arrow))
-      assert(!changedRule(['ByType','Supported',[],[]]))
-      assert(!changedRule(['ByType','ByLaws',[],arrow[3]]))
+      assert.match(proposalDetails('Alternative'),/By laws → By type · Rule change/)
+      assert.match(proposalDetails('Plus'),/already recorded this law violation/)
+      assert(!catalogue.hierarchy.projection.ruleChanges['class/Phantom'])
       assert.match(proposalDetails('Arrow'),/Supported → By type · Rule change/)
     } else assert.deepEqual(arrow[3],[[['wrapped-arrow'],'Checked','Passed']])
     const edge = proposed.find(e=>e.key==='edge/Apply/ComonadApply')

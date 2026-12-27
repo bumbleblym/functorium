@@ -18,12 +18,13 @@ export const levelChange = ([now,old]) =>
   old === null ? 'New · '+supportLabels[now] : old === now ? supportLabels[now] : supportLabels[old]+' → '+supportLabels[now]
 
 const hasFailure = assessment => assessment[3]?.some(([,,finding])=>finding==='Falsified')
-// Supported belonged to the old rule which promoted a model result to
-// the whole claim. A surviving check now belongs only to that model.
-export const changedRule = ([base,prior,,heads]) => prior==='Supported' &&
-  ['ByType','ByLaws','Stated'].includes(base) && heads?.some(([,,f])=>f==='Passed')
-const proposalLabel = assessment => levelChange(assessment) +
-  (changedRule(assessment) ? ' · Rule change' : '') +
+const rules = {
+  ModelScope:'Previously a passing model raised the whole proposal. Checks now apply only to their named models.',
+  BindingViolation:'The previous release already recorded this law violation. A mapping now loses support when a required law fails.'
+}
+const changedRule = key => rules[hierarchy.projection.ruleChanges?.[key]]
+const proposalLabel = (key,assessment) => levelChange(assessment) +
+  (changedRule(key) ? ' · Rule change' : '') +
   (hasFailure(assessment) ? (catalogue.schemaVersion>=13?' · Refuted':' · Counterexample') : '')
 
 function read(passages, publication) {
@@ -116,7 +117,7 @@ const changes = [
   ...optics,
 ].map(e => {
   const {assessment,sources} = claims.get(e.key)
-  return {...e,level:assessment[0],change:proposalLabel(assessment),reason:sources[0].text}
+  return {...e,level:assessment[0],change:proposalLabel(e.key,assessment),reason:sources[0].text}
 })
 export const proposed = [
   ...current.filter(e => !omitted(projection?.suppressed,e)).map(e =>
@@ -203,8 +204,8 @@ export function proposalDetails(id) {
     })
     const other = ids.find(k=>k!==id)
     return `<details class="proposal"${ids.length===1 || tests.length || hasFailure(assessment) || key.startsWith('optics/') || key.startsWith('withdraw/') ? ' open' : ''}>
-      <summary><span>${esc(title)}${indirect?' · inherited':''}</span><small>${projection.changes?.[key]?.tag==='Renamed' ? 'Renamed · ' : ''}${proposalLabel(assessment)}</small></summary>
-      <div class="secBody">${changedRule(assessment)?'<p>Rule change · Previously a passing model raised the whole proposal. Checks now apply only to their named models.</p>':''}
+      <summary><span>${esc(title)}${indirect?' · inherited':''}</span><small>${projection.changes?.[key]?.tag==='Renamed' ? 'Renamed · ' : ''}${proposalLabel(key,assessment)}</small></summary>
+      <div class="secBody">${changedRule(key)?'<p>Rule change · '+changedRule(key)+'</p>':''}
         ${sources.map(source).join('')}
         ${ops.length ? '<p>'+(derived ? 'Derived operation · ' : 'Shared operations · ')+ops.join(', ')+'</p>' : ''}
         ${modelDetails(assessment[3],tests)}

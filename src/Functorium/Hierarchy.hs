@@ -27,7 +27,8 @@ import qualified Data.ByteString as BS
 import Functorium.Term (Binder(..), nameText)
 import GHC.Generics (Generic)
 
-data Release = Release { revision :: Text, catalogueHash :: Text, levels :: Map Text Text }
+data Release = Release { revision :: Text, catalogueHash :: Text, levels :: Map Text Text
+                       , mappedFailures :: [(Text,LawRef,[Text])] }
   deriving (Eq,Show,Generic)
 instance ToJSON Release
 instance FromJSON Release
@@ -62,6 +63,7 @@ instance FromJSON Delta
 data Projection = Projection
   { redundantCurrent :: [Arc], suppressed :: [Arc], added :: [Arc]
   , slotParents :: Map Text [Text]
+  , ruleChanges :: Map Text Text
   , changes :: Map Text Delta
   , assessments :: Map Text (Level,Maybe Text,[Text],[([Text],Level,Finding,Expectation)])
   } deriving (Eq,Show,Generic)
@@ -303,5 +305,17 @@ project evidence cases record book index operations actual = do
             findings = [(h,l,f,e) | (h,ts@((e,_):_)) <- M.toAscList (M.findWithDefault M.empty k byModel),
                                    let (l,f) = judge base e (map snd ts)]
         in (base,prev,matches,findings)
+      assessed = M.mapWithKey assess claims
+      -- The previous policy promoted any passing model, and counted
+      -- a term mapping even with a known violation. Require surviving
+      -- evidence before attributing a lower level to either rule.
+      changedRule _ (l,Just "Supported",_,ts)
+        | l < Checked && any (\(_,_,f,_) -> f == Passed) ts = Just "ModelScope"
+      changedRule k (ByType,Just "ByLaws",_,_)
+        | or [h `elem` violations (verdicts M.! r)
+             | (j,r,h) <- mappedFailures old, M.lookup k priorKeys == Just j,
+               (edge,a,b) <- laws, edge == k, r == a || r == b] = Just "BindingViolation"
+      changedRule _ _ = Nothing
+      rules = M.mapMaybeWithKey changedRule assessed
   when (M.null claims) (Left "Missing hierarchy statements")
-  pure (Projection (actual \\ now) (now \\ next) (next \\ now) bindings comparison (M.mapWithKey assess claims))
+  pure (Projection (actual \\ now) (now \\ next) (next \\ now) bindings rules comparison assessed)
