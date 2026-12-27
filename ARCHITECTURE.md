@@ -130,7 +130,7 @@ keyboard or touch reveals its quotations and the links derived from
 their pins.
 
 [LawExchange](src/Functorium/LawExchange.hs) produces the portable
-schema 12 `lawBook`. Owner blocks hold expressions indexed into the symbol table.
+schema 13 `lawBook`. Owner blocks hold expressions indexed into the symbol table.
 A symbol carries its fixity and any special role determined by quoted
 identity. Only law sets need an explicit context mapping. A presentation’s
 class comes from its equivalence. Modules use the catalogue package

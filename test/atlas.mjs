@@ -99,6 +99,17 @@ if (scoped) {
   const agreement = relabel.lawBook.observations.find(t=>t.scope.kind==='sampled' && t.left===t.right)
   agreement.scope = {kind:'proof',contents:[[{kind:'reflexivity'}],['0','1']]}
   assert.throws(()=>projectCatalogue(relabel),/Invalid law derivation/)
+  if (raw.schemaVersion >= 13) {
+    const lost = structuredClone(raw)
+    const [law,heads] = lost.lawBook.trials.find(([,hs])=>hs.some(([,,w])=>w))
+    const [head,,witness] = heads.find(([,,w])=>w)
+    const same = (x,y)=>JSON.stringify(x)===JSON.stringify(y)
+    const assessment = lost.lawAssessment.find(([r])=>same(r,law))
+    lost.lawBook.observations = lost.lawBook.observations.filter(t=>t.support!==witness)
+    assessment[4] = assessment[4].filter(([h])=>!same(head,h))
+    assessment[2] = assessment[2].filter(h=>!same(head,h))
+    assert.throws(()=>projectCatalogue(lost),/Missing failed evaluation/)
+  }
   if (raw.schemaVersion >= 12) {
     const forged = structuredClone(raw)
     const {assessments} = forged.hierarchy.projection
@@ -682,7 +693,7 @@ function auditBook(classes) {
     }
     for (const [id] of papers) expected.set(address('publication',id),null)
   }
-  const current = [3,4,5,6,7,8,9,10,11,12].includes(raw.schemaVersion)
+  const current = [3,4,5,6,7,8,9,10,11,12,13].includes(raw.schemaVersion)
   const claims = new Set()
   const pending = new Set()
   for (const {source, entries:rows} of lawReadings) {

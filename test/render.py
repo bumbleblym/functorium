@@ -3219,7 +3219,7 @@ def check_atlas(browser, root):
                 for law_name, heads in trials.items():
                     observed = [t['instance'] for t in observations if t['law'].get('lawOwner',{}).get('class')==cls
                                 and t['law']['lawName']==law_name]
-                    samples = [h for h,_ in heads if h not in observed]
+                    samples = [h for h,*_ in heads if h not in observed]
                     section = laws.locator('.verdict[data-assessment="' + law_name + '"]')
                     sample_list = section.locator('details').filter(has_text='No difference found in samples')
                     assert sample_list.locator('li').count() == len(samples)

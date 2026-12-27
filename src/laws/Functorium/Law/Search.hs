@@ -68,8 +68,10 @@ applyAt pair x = fmap ($ x) pair
 
 data Trial = Trial LawRef [Text] Int (Maybe Observation)
 
-coverageOf :: Trial -> (LawRef,[Text],Int)
-coverageOf (Trial r h n _) = (r,h,n)
+-- Keep the failing evaluation's identity even when a consumer drops
+-- the observation and the carrier projection together.
+coverageOf :: Trial -> (LawRef,[Text],Int,Maybe Text)
+coverageOf (Trial r h n failure) = (r,h,n,caseSupport <$> failure)
 
 discrepancies :: [Trial] -> [Observation]
 discrepancies trials = [t | Trial _ _ _ (Just t) <- trials]

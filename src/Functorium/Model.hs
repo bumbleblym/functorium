@@ -4,7 +4,7 @@
 {-# LANGUAGE DeriveGeneric #-}
 {-# LANGUAGE OverloadedStrings #-}
 
--- | Domain vocabulary and version 12 of the JSON interchange format.
+-- | Domain vocabulary and version 13 of the JSON interchange format.
 module Functorium.Model
   ( Catalogue (..), schemaVersion, checkBuild, checkedExport, lawAssessment, hierarchy
   , ClassId (..), PresentationId (..), ConceptId (..), conceptName
@@ -121,7 +121,7 @@ data Catalogue = Catalogue
   , lawSets :: [LawSet]
   , lawRecord :: LawRecord
   , lawCases :: [Observation]
-  , trialCoverage :: Map LawRef [([Text],Int)]
+  , trialCoverage :: Map LawRef [([Text],Int,Maybe Text)]
   , concepts :: Map ConceptId Concept
   , relationships :: [Relationship]
   , comparisons :: [Comparison]
@@ -131,7 +131,7 @@ data Catalogue = Catalogue
 
 -- | The schema accepted and emitted by the Aeson instances.
 schemaVersion :: Int
-schemaVersion = 12
+schemaVersion = 13
 
 instance ToJSON Example
 instance FromJSON Example
@@ -201,7 +201,7 @@ checkedExport c = do
     entry <- Map.lookup (Class cls) (concepts c)
     traverse instanceId (instances (documentation entry))
   unless (language c == localLanguage Book.book) (Left "Unexpected vocabulary")
-  unless (trialCoverage c == Map.fromListWith (flip (++)) [(r,[(h,n)]) | (r,h,n) <- Book.probeCoverage])
+  unless (trialCoverage c == Map.fromListWith (flip (++)) [(r,[(h,n,failure)]) | (r,h,n,failure) <- Book.probeCoverage])
     (Left "Changed generated coverage")
   unless (lawCases c == Book.lawCases && lawRecord c == Book.bookRecord) (Left "Changed evidence")
   unless (lawSources c == Map.fromList [(Class k,Book.classSource k) | k <- localIds])
@@ -318,8 +318,11 @@ instance FromJSON Catalogue where
     either (fail . Text.unpack) pure (validateArticles record [(c,s) | (Class c,s) <- Map.toList sources])
     let terms = termIndex (Map.toList groups)
     assessed <- either (fail . Text.unpack) pure (validateEvidence terms known record cases)
-    let probed (r,heads) = not (null heads) && length heads == Set.size (Set.fromList (map fst heads)) &&
-                           all (\(h,n) -> n > 0 && known r h) heads &&
+    let differences = Set.fromList [(r,caseInstance t,caseSupport t) | t <- cases,
+                        LawSubject r <- [caseSubject t],caseOutcome t == Differs]
+        probed (r,heads) = not (null heads) && length heads == Set.size (Set.fromList [h | (h,_,_) <- heads]) &&
+                           all (\(h,n,failure) -> n > 0 && known r h &&
+                              all (\w -> Set.member (r,h,w) differences) failure) heads &&
                            maybe False (any ((==lawName r) . name)) (Map.lookup (lawOwner r) groups)
     unless (all probed (Map.toList checked)) (fail "Invalid observation coverage")
     status <- o .: "lawAssessment"

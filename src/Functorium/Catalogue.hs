@@ -34,7 +34,7 @@ catalogue = Catalogue
   , lawSets = transformationSets
   , lawRecord = bookRecord
   , lawCases = Book.lawCases
-  , trialCoverage = Map.fromListWith (flip (++)) [(r,[(h,n)]) | (r,h,n) <- Book.probeCoverage]
+  , trialCoverage = Map.fromListWith (flip (++)) [(r,[(h,n,failure)]) | (r,h,n,failure) <- Book.probeCoverage]
   , packages = Map.fromList packageVersions
   , concepts = Map.fromList $ Functors.entries ++
     [ ( classEntry Functor

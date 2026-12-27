@@ -1013,9 +1013,26 @@ checkCatalogue = do
         valid d = atCarrier d ["A"] == (ByType,Falsified) && atCarrier d ["B"] == (Checked,Passed) &&
                   atCarrier d ["C"] == (ByType,Untested) && mappingLevel d == ByType && null (violations d)
     in all (\ts -> (valid <$> right ts) == Right True) (permutations rows)
+  check "a failed search cannot lose both its observation and its projection" $
+    let failed = [(r,h,w) | (r,heads) <- Map.toList (trialCoverage catalogue), (h,_,Just w) <- heads]
+        dropLink w s = do
+          ds <- NE.nonEmpty [d | d <- NE.toList (conclusions s), case d of
+                              Supports k _ _ -> w /= k
+                              _ -> True]
+          pure s { conclusions = ds }
+    in case failed of
+      (_,_,w):_ ->
+        let record = lawRecord catalogue
+            changed = catalogue { lawCases = filter ((/= w) . caseSupport) (lawCases catalogue)
+                                , lawRecord = record { ourStatements =
+                                    [x | s <- ourStatements record, Just x <- [dropLink w s]] } }
+        in case eitherDecode (encode changed) :: Either String Catalogue of
+             Left why -> "Invalid observation coverage" `Text.isInfixOf` Text.pack why
+             Right _ -> False
+      [] -> False
   check "generated tests find failures independently of the curated examples" $
     let probed t = (caseSubject t,caseInstance t) `elem`
-          [(LawSubject r,h) | (r,heads) <- Map.toList (trialCoverage catalogue), (h,n) <- heads, n > 0]
+          [(LawSubject r,h) | (r,heads) <- Map.toList (trialCoverage catalogue), (h,n,_) <- heads, n > 0]
         found t = probed t && caseOutcome t == Differs && "search/" `Text.isPrefixOf` caseSupport t
         verdict t = case caseSubject t of
           LawSubject r -> (Map.! r) <$> lawAssessment catalogue

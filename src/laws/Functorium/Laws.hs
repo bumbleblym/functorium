@@ -56,8 +56,8 @@ transformationOwner = fst . transformationSpecs
 lawCases :: [Observation]
 lawCases = fst observations
 
-probeCoverage :: [(LawRef,[Text.Text],Int)]
+probeCoverage :: [(LawRef,[Text.Text],Int,Maybe Text.Text)]
 probeCoverage = snd observations
 
-observations :: ([Observation],[(LawRef,[Text.Text],Int)])
+observations :: ([Observation],[(LawRef,[Text.Text],Int,Maybe Text.Text)])
 observations = either error id (eitherDecodeStrict' (snd audited))

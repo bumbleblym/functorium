@@ -2,7 +2,7 @@
 // already contains its display fields. Never mutate the imported JSON.
 export function projectCatalogue(data) {
   if (data.schemaVersion === 1) return data
-  const current = [3,4,5,6,7,8,9,10,11,12].includes(data.schemaVersion)
+  const current = [3,4,5,6,7,8,9,10,11,12,13].includes(data.schemaVersion)
   if (!current && data.schemaVersion !== 2) throw new Error('Unsupported catalogue version')
   const {symbols,blocks,contexts,quotations,claims:facts,modules,works,editorial,observations,articles} = data.lawBook
   const reviewed = data.schemaVersion >= 8
@@ -215,6 +215,15 @@ export function projectCatalogue(data) {
     }
     const result = witnessResult(row,definitionsByLaw.get(key(row.law)))
     lawCases.push({...row,result,head:row.instance,instance,support:backing,supportId:row.support,binds,outcome})
+  }
+  if (data.schemaVersion >= 13) {
+    const differences = new Set(lawCases.filter(t=>t.outcome==='Differs')
+      .map(t=>JSON.stringify([key(t.law),t.head,t.supportId])))
+    for (const [k,heads] of trials) for (const [head,count,failure] of heads) {
+      if (!Number.isSafeInteger(count) || count<=0 ||
+          (failure!==null && !differences.has(JSON.stringify([k,head,failure]))))
+        throw Error('Missing failed evaluation '+k+' '+head)
+    }
   }
   if (data.schemaVersion >= 10) {
     const witnesses = groupRows(lawCases,t=>t.supportId)
