@@ -565,7 +565,17 @@ function frameGraph(slots, initial=false) {
    // In a shallow window show the entry row at a readable scale.
    view={x:axis,y:graph.h/2,scale:Math.min(preferred,Math.max(.66,usable/graph.h))}
    const room=usable/view.scale
-   if (room<graph.h) view.y=Math.max(room/2,graph.coords[graph.page.start][1]+30-room/2)
+   if (room<graph.h) {
+     // Reclaim the canvas padding before cropping an outer rank. Allow
+     // a small scale adjustment when both end labels nearly fit.
+     const ys=Object.values(graph.coords).map(([,y])=>y)
+     const lo=Math.min(...ys), hi=Math.max(...ys)
+     const tight=usable/(hi-lo+nodeH+16)
+     if (tight>=view.scale*.95) {
+       view.scale=Math.min(view.scale,tight)
+       view.y=(lo+hi)/2
+     } else view.y=Math.max(room/2,graph.coords[graph.page.start][1]+30-room/2)
+   }
  } else if (slots && fitScale<.78) {
    view=branchFrame(graph,slots,span,usable)
    if(initial && view.scale<.67) view=nearbyFrame(graph,slotOf(state.selected),span,usable)
