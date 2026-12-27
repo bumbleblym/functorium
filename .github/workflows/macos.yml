@@ -37,7 +37,7 @@ jobs:
         run: nix develop --no-update-lock-file .#frontend -c python3 test/snapshot.py
       - name: Exercise the combined shell and packaged launcher
         run: |
-          nix develop --no-update-lock-file -c bash -euc 'python3 -B test/module-inventory.py && cabal test all --test-show-details=direct && npm test'
+          nix develop --no-update-lock-file -c bash -euc 'python3 -B test/module-inventory.py && PATH="$FUNCTORIUM_CABAL_PATH" cabal test all --test-show-details=direct && npm test'
           nix develop --no-update-lock-file -c python3 test/serve.py
           git diff --exit-code -- flake.lock
       - name: Check actual Chrome typography on Apple Silicon

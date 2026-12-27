@@ -243,6 +243,13 @@
           };
           default = pkgs.mkShellNoCC (haskell // {
             packages = haskell.packages ++ frontend;
+            # Cabal caches configurations by PATH. Keep the Haskell shell's
+            # tool search path when running the same tests in this shell.
+            shellHook = ''
+              webBins="${pkgs.lib.makeBinPath frontend}:"
+              export FUNCTORIUM_CABAL_PATH="''${PATH/$webBins/}"
+              unset webBins
+            '';
           });
         });
 
