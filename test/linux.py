@@ -70,22 +70,44 @@ def frontend(run):
         snapshot.result()
 
 
-# Dependency order. The catalogue check also validates the JSON hash, while
-# its reproducibility target is the installed library and exporter.
-LIBRARIES = {"core": "core", "evidence": "evidence", "laws": "laws", "catalogue": "functorium"}
-COMPONENTS = ("web", "sources", *LIBRARIES)
+def inventory(system):
+    project = """checks: builtins.mapAttrs (name: c: {
+      lane = c.lane or "native";
+      rebuild = c.rebuild or name;
+      requires = c.requires or [];
+    }) checks"""
+    return json.loads(subprocess.check_output(
+        ["nix", "eval", "--no-update-lock-file", "--json", f".#checks.{system}", "--apply", project]))
 
 
-def verify(run, arch, component):
+def schedule(checks):
+    lanes = {lane: {} for lane in ("site", "independent", "native")}
+    todo = dict(checks)
+    while todo:
+        ready = [k for k, v in todo.items() if set(v["requires"]) <= lanes["native"].keys()]
+        if not ready:
+            raise ValueError(f"Unsatisfied component dependencies: {todo}")
+        for name in ready:
+            row = todo.pop(name)
+            lanes[row["lane"]][name] = row["rebuild"]
+    return lanes
+
+
+def verify(run, arch, component, checks=None):
     def nix(name, action, *args):
         return run.task(name, "nix", action, "--no-update-lock-file", *args)
 
     # Running both branches locally uses the host's native package set.
     system = os.uname().machine + "-linux"
 
+    checks = inventory(system) if checks is None else checks
+    lanes = schedule(checks)
+    native_targets = lanes["native"]
+    site, = lanes["site"]
+
     def build(name):
         target = f".#checks.{system}.{name}"
-        link = [] if name == "web" else ["--no-link"]
+        link = [] if name == site else ["--no-link"]
         return nix(name, "build", "-L", *link, target)
 
     def libraries(names):
@@ -98,14 +120,14 @@ def verify(run, arch, component):
                 passed = build(name)
                 if passed and arch == "ARM64":
                     comparisons.append(pool.submit(nix, name + "-rebuild", "build",
-                                                   "--rebuild", "--no-link", "-L", ".#" + LIBRARIES[name]))
+                                                   "--rebuild", "--no-link", "-L", ".#" + native_targets[name]))
             for job in comparisons:
                 job.result()
 
     def web():
-        if build("web"):
-            nix("site-rebuild", "build", "--rebuild", "--no-link", "-L", ".#web")
-            nix("web-shell", "develop", ".#web", "-c", "bash", "-euc",
+        if build(site):
+            nix("site-rebuild", "build", "--rebuild", "--no-link", "-L", ".#" + site)
+            nix("web-shell", "develop", ".#" + site, "-c", "bash", "-euc",
                 "npm test" + ("\npython3 test/dev.py" if arch == "X64" else ""))
             nix("frontend", "develop", ".#frontend", "-c", "python3", "-B", __file__,
                 "--frontend", "--logs", str(run.directory / "frontend"))
@@ -129,22 +151,30 @@ def verify(run, arch, component):
         nix("combined", "develop", "-c", "bash", "-euc",
             'python3 -B test/module-inventory.py\nPATH="$FUNCTORIUM_CABAL_PATH" cabal test all --test-show-details=direct\nnpm test')
 
-    if component in LIBRARIES:
+    def independent():
+        for name in lanes["independent"]:
+            build(name)
+
+    if component in native_targets:
         libraries([component])
     elif component == "integration":
         integration()
-    elif component == "web":
+    elif component in ("site", site):
         web()
-    elif component == "sources":
-        build("sources")
+    elif component == "independent":
+        independent()
+    elif component in checks:
+        build(component)
+    elif component not in (None, "native"):
+        raise ValueError(f"Unknown component {component}")
     else:
         # Cabal has a separate build tree but shares Nix's toolchain. When
         # running the whole workflow locally, serialize both writers to dist.
         with ThreadPoolExecutor(1) as pool:
-            native = pool.submit(libraries, LIBRARIES)
+            native = pool.submit(libraries, native_targets)
             if component is None:
                 web()
-                build("sources")
+                independent()
             integration()
             native.result()
     run.task("wrapper-lock", "git", "diff", "--exit-code", "--", "flake.lock")
@@ -155,7 +185,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--logs", type=Path)
     parser.add_argument("--frontend", action="store_true")
-    parser.add_argument("--component", choices=(*COMPONENTS, "integration", "native"))
+    parser.add_argument("--component")
     parser.add_argument("--arch", choices=["X64", "ARM64", "both"], default=os.getenv("RUNNER_ARCH", "both"))
     args = parser.parse_args()
     root = args.logs

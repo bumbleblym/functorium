@@ -344,7 +344,7 @@ Distinguish homonyms by GHC identity, including re-exports.
 
 Before any instance query, [generate imports](src/evidence/import-modules)
 from one `ghc-pkg dump` of the build database. Import every exposed
-module in the dependency closure of the [evidence roots](src/evidence/packages).
+module in the dependency closure of the [evidence roots](src/evidence/functorium-evidence.cabal).
 Sort the imports and retain the exact installed unit IDs from the same
 walk, including GHC’s unversioned names for wired-in units. Check every
 global name in each instance head and context against this set before

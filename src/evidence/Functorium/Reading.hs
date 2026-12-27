@@ -25,5 +25,5 @@ import Data.These (These (..))
 reading :: Reading
 reading = $(do
   addDependentFile "./import-modules"
-  addDependentFile "packages"
+  addDependentFile "functorium-evidence.cabal"
   readCatalogue (words PUBLIC_MODULES) (words CLOSURE_UNITS) classSources)

@@ -2,6 +2,7 @@
 import json
 import platform
 import subprocess
+from linux import inventory
 
 edges = {
     "core": set(),
@@ -46,7 +47,7 @@ def main():
     # their checks catches a new copy of a library even if its name is unchanged.
     system = platform.machine() + "-linux"
     packages = [".#" + name for name in edges if name != "catalogue-check"]
-    checks = [f".#checks.{system}.{name}" for name in ("core", "evidence", "laws", "catalogue", "web", "sources")]
+    checks = [f".#checks.{system}.{name}" for name in inventory(system)]
     raw = subprocess.check_output(["nix", "derivation", "show", "--no-update-lock-file", *packages, *checks])
     drvs = json.loads(raw)["derivations"]
     graph = check_derivations(drvs)

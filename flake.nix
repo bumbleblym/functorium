@@ -8,10 +8,20 @@
         "aarch64-darwin" "aarch64-linux" "x86_64-linux"
       ];
       forSystem = f: eachSystem (system: f nixpkgs.legacyPackages.${system});
-      evidencePackages = p: map (name: p.${name})
-        (nixpkgs.lib.splitString "\n" (nixpkgs.lib.removeSuffix "\n" (builtins.readFile ./src/evidence/packages)));
-      # Every package owns its source tree, test suite and documentation.
-      library = pkgs: { pname, src, deps, tests ? [], exporter ? false }:
+      dependencies = pkgs: file: import ./nix/dependencies.nix {
+        inherit (pkgs) lib;
+        ghc = pkgs.haskellPackages.ghc.version;
+        text = builtins.readFile file;
+      };
+      library = pkgs: { pname, src, file, exporter ? false }:
+        let
+          deps = dependencies pkgs file;
+          locals = self.packages.${pkgs.stdenv.hostPlatform.system};
+          lookup = name: if pkgs.lib.hasPrefix "functorium-" name
+            then locals.${pkgs.lib.removePrefix "functorium-" name}
+            else pkgs.haskellPackages.${name};
+          resolve = group: map lookup (pkgs.lib.remove pname (deps.${group} or []));
+        in
         pkgs.haskellPackages.mkDerivation {
         inherit pname src;
         version = "0.1.0.0";
@@ -110,38 +120,34 @@
         '';
         isLibrary = true;
         isExecutable = exporter;
-        libraryHaskellDepends = deps;
-        executableHaskellDepends = pkgs.lib.optionals exporter
-          (with pkgs.haskellPackages; [ aeson base bytestring ]);
-        testHaskellDepends = tests;
+        passthru.requires = map (pkgs.lib.removePrefix "functorium-")
+          (builtins.filter (pkgs.lib.hasPrefix "functorium-") deps.library);
+        libraryHaskellDepends = resolve "library";
+        executableHaskellDepends = resolve "executable";
+        testHaskellDepends = resolve "test-suite";
         doCheck = true;
         license = pkgs.lib.licenses.mit;
       };
     in {
       packages = forSystem (pkgs:
       let
-        p = pkgs.haskellPackages;
         fs = pkgs.lib.fileset;
         source = root: fileset: fs.toSource { inherit root fileset; };
-        common = with p; [ base containers text ];
-        protocol = with p; common ++ [ aeson bytestring template-haskell ];
-        ecosystem = evidencePackages p;
       in rec {
         core = library pkgs {
           pname = "functorium-core";
           src = source ./src/core ./src/core;
-          deps = common;
+          file = ./src/core/functorium-core.cabal;
         };
         evidence = library pkgs {
           pname = "functorium-evidence";
           src = source ./src/evidence (fs.difference ./src/evidence ./src/evidence/exclusions.jsonl);
-          deps = protocol ++ [ core p.binary ] ++ ecosystem;
+          file = ./src/evidence/functorium-evidence.cabal;
         };
         laws = library pkgs {
           pname = "functorium-laws";
           src = source ./src/laws ./src/laws;
-          # haddock-library is bundled with the pinned GHC.
-          deps = protocol ++ [ core evidence ];
+          file = ./src/laws/functorium-laws.cabal;
         };
         functorium = library pkgs {
           pname = "functorium";
@@ -152,8 +158,7 @@
             (fs.fileFilter (file: file.hasExt "hs") ./test)
             ./LICENSE ./README.md ./THIRD_PARTY_NOTICES.txt
           ]);
-          deps = protocol ++ [ core evidence laws ];
-          tests = ecosystem;
+          file = ./functorium.cabal;
         };
         catalogue = pkgs.runCommand "functorium-catalogue-json" {
           nativeBuildInputs = [ pkgs.nodejs_24 ];
@@ -214,10 +219,16 @@
       devShells = forSystem (pkgs:
         let
           frontend = [ pkgs.nodejs_24 pkgs.python3 ];
+          haskellFiles = [ ./src/core/functorium-core.cabal ./src/evidence/functorium-evidence.cabal
+            ./src/laws/functorium-laws.cabal ./functorium.cabal ];
+          shellDeps = files: p: map (name: p.${name}) (builtins.filter
+            (n: !(pkgs.lib.hasPrefix "functorium" n))
+            (pkgs.lib.unique (pkgs.lib.concatMap (file:
+              builtins.concatLists (builtins.attrValues (dependencies pkgs file))) files)));
           haskell = {
             packages = [
               pkgs.cabal-install
-              (pkgs.haskellPackages.ghcWithPackages (p: [ p.aeson ] ++ evidencePackages p))
+              (pkgs.haskellPackages.ghcWithPackages (shellDeps haskellFiles))
             ];
             # All library dependencies are in GHC's package database.
             CABAL_CONFIG = pkgs.writeText "cabal-config" (
@@ -256,13 +267,16 @@
       checks = forSystem (pkgs:
         let packages = self.packages.${pkgs.stdenv.hostPlatform.system};
         in {
-          inherit (packages) core evidence laws sources web;
-          catalogue = pkgs.runCommand "functorium-catalogue-check" {
+          inherit (packages) core evidence laws;
+          sources = packages.sources // { lane = "independent"; };
+          web = packages.web // { lane = "site"; };
+          catalogue = (pkgs.runCommand "functorium-catalogue-check" {
             nativeBuildInputs = [ pkgs.nodejs_24 ];
           } ''
             node ${./test/semantic-hash.mjs} ${packages.catalogue}/catalogue.json > "$out"
             diff -u ${./test/catalogue.sha256} "$out"
-          '';
+            node -p 'require("${./published/export.json}").semantic' | diff -u "$out" -
+          '') // { rebuild = "functorium"; inherit (packages.functorium) requires; };
         });
     };
 }

@@ -7,7 +7,11 @@ from pathlib import Path
 import platform
 import tempfile
 
-from linux import Run, verify
+from linux import Run, verify, inventory, schedule
+
+checks = inventory(platform.machine() + "-linux")
+extra = dict(lane="native", requires=["laws"], rebuild="extra")
+assert "extra" in schedule({**checks, "extra": extra})["native"]
 
 
 def check(path):
@@ -44,7 +48,7 @@ def native(path, arch, failures, component="native"):
         return code == 0
 
     run.task = task
-    verify(run, arch, component)
+    verify(run, arch, component, checks)
     report = path / "summary.md"
     report.write_text("")
     assert run.finish(report) == int(bool(failures))

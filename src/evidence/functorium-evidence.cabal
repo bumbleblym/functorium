@@ -10,7 +10,7 @@ maintainer:    bumbleblym@users.noreply.github.com
 homepage:      https://bumbleblym.github.io/functorium/
 bug-reports:   https://github.com/bumbleblym/functorium/issues
 build-type:    Simple
-extra-source-files: packages, import-modules
+extra-source-files: import-modules
 
 source-repository head
   type: git
@@ -23,8 +23,14 @@ common defaults
     base >=4.16 && <5,
     aeson >=2.0 && <2.3
 
+common ecosystem
+  build-depends: ghc-boot-th,
+    adjunctions, comonad, contravariant, distributive, functor-combinators,
+    indexed-traversable, invariant, keys, product-profunctors, profunctors, semialign, semigroupoids,
+    these, vector, witherable
+
 library
-  import: defaults
+  import: defaults, ecosystem
   -- The witness declarations share the compiled guide constructions.
   hs-source-dirs: .
   exposed-modules:
@@ -48,10 +54,7 @@ library
     Functorium.Reify
     Functorium.Constructor.Infer
   build-depends:
-    functorium-core, binary, bytestring >=0.11.2, containers, ghc-boot-th, text, template-haskell,
-    adjunctions, comonad, contravariant, distributive, functor-combinators,
-    indexed-traversable, invariant, keys, product-profunctors, profunctors, semialign, semigroupoids,
-    these, vector, witherable
+    functorium-core, binary, bytestring >=0.11.2, containers, text, template-haskell
   -- Allow package-qualified imports of the evidence roots' installed dependencies.
   build-depends:
     OneTuple, QuickCheck, StateVar, array, assoc, base-orphans, bifunctors,

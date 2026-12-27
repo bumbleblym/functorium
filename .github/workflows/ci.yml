@@ -19,13 +19,13 @@ jobs:
       matrix:
         runner: [ubuntu-24.04, ubuntu-24.04-arm]
         # Each native runner owns one store for the entire dependency chain.
-        # Keep the source and web jobs independent of the compiler.
+        # Resolve the checks in each lane from the flake at run time.
         component: [native]
         include:
           - runner: ubuntu-24.04
-            component: sources
+            component: independent
           - runner: ubuntu-24.04-arm
-            component: web
+            component: site
     concurrency:
       group: ${{ github.workflow }}-${{ github.ref }}-${{ matrix.runner }}-${{ matrix.component }}
       cancel-in-progress: true
@@ -55,7 +55,7 @@ jobs:
       - *checkout
       - *nix
       - name: Check the packaged site and downloaded snapshot
-        run: exec python3 -B test/linux.py --component web
+        run: exec python3 -B test/linux.py --component site
       - name: Archive the Linux x64 site once for tests and deployment
         uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:
