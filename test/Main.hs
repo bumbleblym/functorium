@@ -734,13 +734,14 @@ checkCatalogue = do
        and [validateReadings (pending file (retrieved a digest)) [] == Right ()
            | a <- [Nothing,archived]] &&
        validateReadings (sample [link (ModuleTarget aModule)]) [] == Right () &&
-       validateReadings (pending (Within file (Section "Naturality")) (ReleaseFile "base" "1" "doc/Laws.md")) [] == Right () &&
+       validateReadings (pending (Within file (Section "Naturality")) (ReleaseFile "base" (packages catalogue Map.! Base) "doc/Laws.md")) [] == Right () &&
        validateReadings (pending (Within file (Equation "3")) (ArXiv "1202.2919v1" digest)) [] == Right () &&
-       all rejectsTree [pending file (ArXiv "1202.2919v1" ""),
+       all rejectsTree [pending file (ReleaseFile "base" "1" "doc/Laws.md"),
+         pending file (ArXiv "1202.2919v1" ""),
          pending file (Doi "10.1234/article" "bad"),
-         pending file (ReleaseFile "base" "1" "../notes"),
+         pending file (ReleaseFile "base" (packages catalogue Map.! Base) "../notes"),
          pending file (GitRevision "https://example.org/r" "main" "Laws.md"),
-         pending (Within file (Page 0)) (ReleaseFile "base" "1" "Laws.md"),sample [link (Within target (Section "Loop"))]] &&
+         pending (Within file (Page 0)) (ReleaseFile "base" (packages catalogue Map.! Base) "Laws.md"),sample [link (Within target (Section "Loop"))]] &&
        validateReadings ((withDocs viaModule [doc])) [] == Right () &&
        null (lawSections viaModule) &&
        lawSections (edit (\p -> p { pkgModules = [if Functor `elem` map clsName (modClasses m)

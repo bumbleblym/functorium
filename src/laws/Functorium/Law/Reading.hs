@@ -251,6 +251,15 @@ inventory record = do
   unless (Set.null absent) (Left ("Derived module not read: " <> Text.intercalate ", " (Set.toAscList absent)))
   portableInventory record
   check "package versions" [(pkgName p,pkgVersion p) | p <- packages] packageVersions
+  let checkPin name version = unless (lookup name sourceVersions == Just version)
+        (Left ("Wrong reading source version for " <> name <> "-" <> version))
+      sources = map pin (documents record) ++ map snd (unread record) ++
+                [key | (_,m) <- ms, p <- toList m, Just key <- [via (site p)]]
+  forM_ sources $ \key -> case key of
+    ModuleSource p v _ -> checkPin p v
+    ReleaseFile p v _ -> checkPin p v
+    Release p v -> checkPin p v
+    _ -> pure ()
   check "modules" (map (modName . snd) ms) (Set.toList (moduleClosure record roots))
   check "declarations"
     [(pkg,modName m,clsName c,sort (map fst (clsMethods c))) | (pkg,m) <- ms, c <- modClasses m]
@@ -360,8 +369,8 @@ nonblank = not . Text.null . Text.strip
 comparison :: Text -> Text
 comparison = Text.unwords . Text.words . Text.replace "≡" "="
 
-validateReview :: (Text -> Text) -> Text -> Text -> Review -> Either Text ()
-validateReview render passage expected review = do
+validateReview :: Text -> Text -> Review -> Either Text ()
+validateReview passage expected review = do
   let quote = raw review
       explanation r = case r of
         Notation t -> t
@@ -370,7 +379,7 @@ validateReview render passage expected review = do
         Erratum t -> t
         Interpretation t -> t
   unless (nonblank quote && quote `Text.isInfixOf` passage) (Left "Equation missing from passage")
-  unless (rendered review == render quote) (Left "Stored rendering differs from source renderer")
+  unless (rendered review == renderHaddock quote) (Left "Stored rendering differs from source renderer")
   unless (printed review == expected) (Left "Stored law differs from printer")
   unless (all (nonblank . explanation) (reasons review) &&
           null (reasons review) == (comparison (rendered review) == comparison expected))
@@ -403,9 +412,7 @@ validatePortable record book = portableInventory record >> validateContent recor
 
 validateContent :: LawRecord -> [(LawRef, Text)] -> Either Text ()
 validateContent record book = do
-  let renderer Publication{} = id
-      renderer _ = renderHaddock
-      readings = lawReadings record
+  let readings = lawReadings record
       rows = [(location s,es) | LawReading s es <- readings]
       refs = targets record
       nodes = [(k,k,ks) | (k,ks) <- Map.toList refs]
@@ -479,7 +486,7 @@ validateContent record book = do
             _ -> pure ()
           case Map.lookup r bookIndex of
             Nothing -> problem ("Missing law " <> Text.pack (show r))
-            Just expected -> case validateReview (renderer l) quote expected review of
+            Just expected -> case validateReview quote expected review of
               Left why -> problem (why <> " for " <> Text.pack (show r) <> " " <> expected)
               Right () -> pure ()
         _ -> problem "Editorial claim outside Functorium"
