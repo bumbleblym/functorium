@@ -739,21 +739,21 @@ A mapping depends on the weaker of its two laws. Every model result has a
 supports only the indicated model. Failed models remain alongside it.
 Neither a shared signature nor a finite test proves universal agreement.
 
-When advancing the baseline, fetch the immutable release's catalogue, check
-its `test/semantic-hash.mjs` digest against its `test/catalogue.sha256`, and
-pin the commit, digest and the first field of each hierarchy assessment in
-[src/previous.json](src/previous.json), retaining the original claim keys.
-Record a change of spelling once in [web/renames.json](web/renames.json)
-as an old and new class name. The catalogue embeds this relation. The
-projection translates complete class names in old claims, including both
-endpoints of an edge. Bookmark migration uses the same relation. Only
-carry an identity forward where its meaning is unchanged. Take the union of the translated
-previous keys and the current claim keys. An intersection gives a kept
-or renamed claim. The two differences give new and dropped claims.
-Historical levels keep their original labels. A retirement is a separate
-proposal and must name an existing class and live replacements. The
-decoder recomputes the comparison. Publication also checks the pin and reruns
-the typed witnesses against the build's libraries.
+### Release comparison
+
+The comparison accounts for every claim in the pinned release and
+every current claim exactly once. A kept claim has the same identity.
+A renamed claim preserves its meaning through an explicit one-to-one
+rename, including at either endpoint of an arrow. A new claim has no
+predecessor. A dropped claim has no successor and implies no retirement.
+Each side retains its own level and vocabulary. An absent side has no
+level. Ambiguous identities are invalid.
+
+The baseline in [previous.json](src/previous.json) identifies an immutable
+commit and the semantic digest of its catalogue. Bookmarks and claims
+share [the rename relation](web/renames.json). Each declared rename
+must connect a former class to a live one. A retirement is a separate
+proposal about a real class and must name live replacements.
 
 ### Route compatibility
 
