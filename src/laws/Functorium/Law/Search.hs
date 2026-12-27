@@ -127,17 +127,17 @@ constraint _ _ = pure Nothing
 -- name. Type variables in a head are instantiated at String only in
 -- unconstrained Type positions. Other heads remain visibly untested.
 heads :: Map.Map ClassId (Set.Set [Text])
-heads = Map.fromList [(classId d, Set.fromList [headKey i | i <- instanceDecls d, null (instanceContext i)]) | d <- declarations]
+heads = Map.fromList [(classId d, Set.fromList [key | i <- instanceDecls d, null (instanceContext i), Just key <- [headKey i]]) | d <- declarations]
 
 carriers :: H.Type -> [ClassId] -> [(H.Type,[Text],H.ExpQ)]
 carriers _ [] = []
 carriers effect (cls:cs) = sortOn (\(_,k,_) -> k) (mapMaybe carrier (instanceDecls (declaration cls)))
   where
-    same i c = Set.member (headKey i) (heads Map.! c)
+    same key c = Set.member key (heads Map.! c)
     lookupClass n = classId <$> find ((==n) . classNameGHC) declarations
-    has i q = maybe False (same i) (lookupClass q)
+    has key q = maybe False (same key) (lookupClass q)
     names = Map.fromList [(c,n) | (n,c) <- Map.toList C.byGHC]
-    carrier i | null (instanceContext i), all (same i) cs,
+    carrier i | null (instanceContext i), Just key <- headKey i, all (same key) cs,
                 [T.App h args] <- instanceArguments i = do
       ty <- case h of
         T.Con c -> do
@@ -147,11 +147,11 @@ carriers effect (cls:cs) = sortOn (\(_,k,_) -> k) (mapMaybe carrier (instanceDec
         T.Former (T.Tensor T.Product) -> instantiate (H.TupleT 2) binary args
         _ -> Nothing
       kit <- if ty == effect then Just [| effectKit |]
-        else if has i ''Applicative && has i ''Foldable
-          then Just (if has i ''Alternative
+        else if has key ''Applicative && has key ''Foldable
+          then Just (if has key ''Alternative
                      then [| foldKit [("empty",empty)] |] else [| foldKit [] |])
           else Nothing
-      pure (ty,headKey i,kit)
+      pure (ty,key,kit)
     carrier _ = Nothing
     binary = T.Arrow T.Covariant T.Type (T.Arrow T.Covariant T.Type T.Type)
     instantiate ty (T.Arrow _ T.Type T.Type) [] = Just ty

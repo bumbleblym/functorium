@@ -31,7 +31,7 @@ $(experiments [''Alt_RightDistributionWithApply, ''Alt_LeftCatch, ''Alt_Agreemen
 
 heads :: LawRef -> [(Term.Head,[Text])]
 heads (LawRef (ClassOwner cls) _) =
-  [(h,headKey decl) | decl <- instanceDecls (declaration cls), [Term.App h _] <- [instanceArguments decl]]
+  [(h,key) | decl <- instanceDecls (declaration cls), Just key <- [headKey decl], [Term.App h _] <- [instanceArguments decl]]
 heads _ = []
 
 knownHead :: LawRef -> [Text] -> Bool

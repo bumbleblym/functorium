@@ -536,7 +536,7 @@ function auditBook(classes) {
     }
     for (const [id] of papers) expected.set(address('publication',id),null)
   }
-  const current = [3,4,5].includes(raw.schemaVersion)
+  const current = [3,4,5,6].includes(raw.schemaVersion)
   const normal = text => text.replaceAll('==','=').replaceAll('≡','=').replace(/\s/g,'')
   const claims = new Set()
   const retired = []
@@ -779,6 +779,22 @@ function auditBook(classes) {
         if (raw.schemaVersion >= 5) {
           const keys = Object.values(concepts).flatMap(c => c.instances?.map(i => i.key) ?? [])
           assert(!JSON.stringify(keys).includes('GHC.Internal.'))
+          if (raw.schemaVersion >= 6) {
+            const addresses = [keys, ...reasons.keys(), ...observations.map(t => [t.support,t.instance]),
+              ...raw.lawBook.trials.map(([,heads]) => heads), ...raw.lawAssessment.map(([,scope,bad]) => [scope,bad])]
+            assert.doesNotMatch(JSON.stringify(addresses), /-internal[:-]|[:.]Internal\./)
+            const heads = concepts.Functor.instances.flatMap(i => i.key ?? [])
+            for (const key of ['base:GHC.Generics.Par1','base:GHC.Generics.:*: a b','base:GHC.Conc.STM',
+              'base:Data.Tuple.Solo','containers:Data.Sequence.Seq','nonempty-containers:Data.Sequence.NonEmpty.NESeq'])
+              assert(heads.includes(key), key)
+            const max = concepts.Monoid.instances.filter(i => /\bMax a\)$/.test(i.type))
+            assert.deepEqual(max.map(i => i.key),[['base:Data.Semigroup.Max a']])
+            for (const c of Object.values(concepts).filter(c => c.kind === 'class'))
+              for (const i of c.instances) {
+                assert(i.key.length > 0 && i.key.every(k => k.trim()))
+                assert.doesNotMatch(i.type.split(' => ').at(-1), /[.]Internal[.]/)
+              }
+          }
           const last = concepts.Alt.instances.filter(i => /\bLast$/.test(i.type))
           assert(last.length >= 2)
           assert.equal(new Set(last.map(i => JSON.stringify(i.key))).size,last.length)

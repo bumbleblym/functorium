@@ -292,9 +292,16 @@ checkInstances = do
       mentions label = any (headIs label) . rows
       ctor n = maybe (error "missing constructor") id (known n)
       notes = [Note ["Kleisli a"] "Maybe",Note ["Kleisli a"] "List"]
-  check "all and only read instances are exported under their declaring class" $
-    and [length (exported c) == length (rows c) && all ((== c) . D.instanceClass) (rows c)
+  check "all declarations remain in evidence and exactly the public keys are exported" $
+    and [all ((== c) . D.instanceClass) (rows c) &&
+         List.sort [key | C.DeclaredInstance key _ _ <- exported c] ==
+           List.sort [key | i <- rows c, Just key <- [D.headKey i]] &&
+         length (exported c) == length [() | i <- rows c, Just _ <- [D.headKey i]]
         | c <- localIds]
+  check "private heads remain in GHC evidence but cannot receive a catalogue note" $
+    let hidden = [i | i <- rows C.Monoid, D.headKey i == Nothing]
+    in not (null hidden) && all (\i -> isLeft (attachDescriptions (D.declaration C.Monoid)
+           [Note (D.headLabel i) "private"])) hidden
   check "conditional instances retain the variable shared by the context and head" $
     case filter (headIs "Kleisli") (rows C.Arrow) of
       [D.InstanceDecl [D.Requires [] [] (Class cls [m])] _ [App _ [t]]] -> cls == D.className C.Monad && m == t
@@ -319,7 +326,7 @@ checkInstances = do
       Left "no instance for Functor UnknownHead"
   check "several examples annotate a single general instance" $
     case attachDescriptions (D.declaration C.Arrow) notes of
-      Right result -> length result == length (rows C.Arrow) &&
+      Right result -> length result == length (exported C.Arrow) &&
         filter (/= "") (map C.instanceDescription result) == ["Maybe List"]
       _ -> False
   check "semialign without Unalign [] rejects the obsolete list description" $

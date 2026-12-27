@@ -2,9 +2,11 @@
 
 module Functorium.Declarations
   ( module Functorium.Inventory
-  , headKey, headLabel, packageVersions, declarations, declaration, classKinds, checkDeclaration, classLabel, className, plainParent, ancestors, parameterKind ) where
+  , headKey, headLabel, publicArgument, packageVersions, declarations, declaration, classKinds, checkDeclaration, classLabel, className, plainParent, ancestors, parameterKind ) where
 
 import Data.List (nub)
+import Data.Functor.Identity (Identity(..))
+import qualified Data.Text as Text
 import qualified Data.Map.Strict as Map
 import Data.Text (Text)
 import Functorium.Inventory
@@ -89,23 +91,45 @@ packageVersions =
   , (C.IndexedTraversable, VERSION_indexed_traversable)
   ]
 
-headKey :: InstanceDecl -> [Text]
+-- No portable key exists when even one argument uses a private type.
+-- GHC's tuple and promoted list syntax are rigid literals, without
+-- a named constructor to look up. Solo is a named type, unlike ().
+publicNames :: Map.Map Constructor Text
+publicNames = Map.fromList [(c,k) | ((_,c,_),Just k) <- zip (constructorRows reading) (constructorKeys reading)]
+
+headKey :: InstanceDecl -> Maybe [Text]
 headKey = headNames qualify
   where
-    identities = Map.fromList (zip [constructorName c | (_,c,_) <- constructorRows reading] (constructorKeys reading))
-    qualify (Con c) = Con c { constructorName = Map.findWithDefault (constructorName c) (constructorName c) identities }
-    qualify h = h
+    qualify h@(Con c)
+      | let name = constructorName c
+            syntax = Text.dropWhile (=='\'') name
+      , name == "'[]" || name == "'(:)" ||
+        maybe False (Text.all (==',')) (Text.stripPrefix "(" syntax >>= Text.stripSuffix ")") = Just h
+      | otherwise = do
+          key <- Map.lookup c publicNames
+          pure (Con c { constructorName = key })
+    qualify h = Just h
+
+-- Keep short labels. Where a collision requires qualification, show the
+-- exported module rather than the implementation path from the reading.
+publicArgument :: Term -> Term
+publicArgument (App h xs) = App display (map publicArgument xs)
+  where
+    display | Con c <- h, "." `Text.isInfixOf` constructorName c, Just k <- Map.lookup c publicNames =
+                Con c { constructorName = Text.drop 1 (snd (Text.breakOn ":" k)) }
+            | otherwise = h
+publicArgument t = t
 
 headLabel :: InstanceDecl -> [Text]
-headLabel = headNames id
+headLabel = runIdentity . headNames Identity
 
-headNames :: (Head -> Head) -> InstanceDecl -> [Text]
-headNames identity i = map (renderTerm . rename) args
+headNames :: Applicative f => (Head -> f Head) -> InstanceDecl -> f [Text]
+headNames identity i = traverse (fmap renderTerm . rename) args
   where
     args = instanceArguments i
     vars (App h xs) = [x | Var x <- [h]] ++ concatMap vars xs
     vars _ = []
     env = Map.fromList (zip (nub (concatMap vars args)) (map singletonName ['a'..]))
-    rename (App (Var x) xs) = App (Var (env Map.! x)) (map rename xs)
-    rename (App h xs) = App (identity h) (map rename xs)
-    rename t = t
+    rename (App (Var x) xs) = App (Var (env Map.! x)) <$> traverse rename xs
+    rename (App h xs) = App <$> identity h <*> traverse rename xs
+    rename _ = error "Unexpected binder in GHC instance head"

@@ -38,7 +38,7 @@ data Note = Note [Text] Text deriving (Eq,Show)
 
 renderInstance :: InstanceDecl -> Text
 renderInstance i = renderContext (map requirement (instanceContext i)) <>
-  renderConstraint (Class (className (instanceClass i)) (instanceArguments i))
+  renderConstraint (Class (className (instanceClass i)) (map publicArgument (instanceArguments i)))
   where
     requirement (Assumes t) = renderTerm t
     requirement (Requires [] [] goal) = renderConstraint goal
@@ -52,12 +52,15 @@ attachDescriptions :: ClassDecl -> [Note] -> Either Text [C.Instance]
 attachDescriptions d notes = do
   links <- traverse target (zip [0::Int ..] notes)
   let descriptions = Map.fromListWith (flip (++)) [(i,[pair]) | (i,pair) <- links]
-      annotate i = case Map.lookup i descriptions of
-        Just ns@((rank,_):_) -> (rank,C.DeclaredInstance (headKey i) (renderInstance i) (Text.intercalate " " (map snd ns)))
-        _ -> (length notes,C.DeclaredInstance (headKey i) (renderInstance i) "")
-  pure (map snd (sortOn fst (map annotate (instanceDecls d))))
+      annotate (i,key) =
+        let row = C.DeclaredInstance key (renderInstance i)
+        in case Map.lookup i descriptions of
+          Just ns@((rank,_):_) -> (rank,row (Text.intercalate " " (map snd ns)))
+          _ -> (length notes,row "")
+  pure (map snd (sortOn fst (map annotate public)))
   where
-    index = Map.fromListWith (++) [(headLabel i,[i]) | i <- instanceDecls d]
+    public = [(i,key) | i <- instanceDecls d, Just key <- [headKey i]]
+    index = Map.fromListWith (++) [(headLabel i,[i]) | (i,_) <- public]
     target (rank,Note args desc) = case Map.findWithDefault [] args index of
       [i] -> Right (i,(rank,desc))
       [] -> Left ("no instance for " <> key)

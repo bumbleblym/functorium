@@ -12,7 +12,7 @@ import qualified Data.Functor.Contravariant.Rep as Contra
 import qualified Data.Functor.Rep as Cov
 import Data.List (nub, sortOn, isPrefixOf)
 import qualified Data.Map.Strict as Map
-import Data.Maybe (fromMaybe)
+import Data.Maybe (fromMaybe, catMaybes)
 import qualified Data.Set as Set
 import qualified Data.Text as Text
 import Data.Void (Void)
@@ -57,7 +57,7 @@ unwind = go []
 mentions :: Type -> [Name]
 mentions (ForallT _ cs t) = concatMap predicateNames cs ++ mentions t
 mentions t = case unwind t of
-  (h,xs) -> [n | ConT n <- [h]] ++ [''[] | h == ListT] ++ concatMap mentions xs
+  (h,xs) -> [n | ConT n <- [h]] ++ [''[] | h == ListT] ++ [tupleTypeName 1 | h == TupleT 1] ++ concatMap mentions xs
 
 predicateNames :: Type -> [Name]
 predicateNames t = concatMap predicateNames cs ++ concatMap mentions (snd (unwind body))
@@ -107,6 +107,7 @@ term heads structural scope t = do
   head' <- case h of
     VarT n -> maybe (Left ("unbound variable " ++ show n)) pure (lookup n scope)
     ArrowT -> pure (T.Former T.Fun)
+    TupleT 1 -> con (tupleTypeName 1)
     TupleT 2 -> pure (T.Former (T.Tensor T.Product))
     TupleT 0 -> pure (T.Former (T.Unit T.Product))
     TupleT n -> rigid ("(" ++ replicate (n-1) ',' ++ ")")
@@ -223,28 +224,31 @@ readClass units classes (cls,pkg,source,n) = do
     pure (Decl cls n pkg (Text.pack source) params ps deps ms (map snd (sortOn fst is))))
   where bodyOf t = let (_,_,body) = split t in body
 
--- Query in caller order. Canonicalise the results, never the input order.
--- Unit hashes and compiler-private paths are not identities. Public aliases
--- must actually resolve to this Name. Keep the defining namespace for other
--- packages, including distinct same-named types within a package.
-identity :: [String] -> Name -> Q Text.Text
-identity modules n = do
-  let occ = nameBase n
-      pkg ('-':x:_) | isDigit x = []
-      pkg (x:xs) = x : pkg xs
-      pkg [] = []
-      unit = pkg (fromMaybe "" (namePackage n))
-      scope = fromMaybe "" (nameModule n)
-      search [] = pure (unit ++ ":" ++ occ)
-      search ((i,m):ms) = do
-        found <- lookupTypeName ("Public" ++ show i ++ "." ++ occ)
-        if found == Just n then pure ("base:" ++ m ++ "." ++ occ) else search ms
-  Text.pack <$> if "GHC." `isPrefixOf` scope
-    then search (sortOn (\(_,m) -> (length m,m)) (zip [1::Int ..] modules))
-    else pure (unit ++ ":" ++ scope ++ "." ++ occ)
+-- Look up a public export by exact GHC identity. Prefer an exposed defining
+-- module, then a short re-export in the same package. Search public GHC.*
+-- modules too, after the ordinary library modules.
+type Export = (String,String,String)
 
-collect :: [String] -> Set.Set String -> [Source] -> Q Reading
-collect modules units sources = do
+identity :: [Export] -> Name -> Q (Maybe Text.Text)
+identity modules n = search (sortOn priority modules)
+  where
+    occ = nameBase n
+    pkg ('-':x:_) | isDigit x = []
+    pkg (x:xs) = x : pkg xs
+    pkg [] = []
+    unit = pkg (fromMaybe "" (namePackage n))
+    scope = fromMaybe "" (nameModule n)
+    preferred = if "GHC." `isPrefixOf` scope then "base" else unit
+    priority (p,m,_) = (p /= preferred, p /= unit || m /= scope, "GHC." `isPrefixOf` m, length m, m)
+    -- Some instance heads contain unexported implementation types. Keep
+    -- their declarations for inference, but never manufacture an address.
+    search [] = pure Nothing
+    search ((p,m,alias):ms) = do
+      found <- lookupTypeName (alias ++ "." ++ occ)
+      if found == Just n then pure (Just (Text.pack (p ++ ":" ++ m ++ "." ++ occ))) else search ms
+
+collect :: Set.Set String -> [Source] -> Q ([(Name,T.Constructor,Origin)],[ClassDecl])
+collect units sources = do
   let classes = [(n,c) | (c,_,_,n) <- sources]
   (roots,readers) <- unzip <$> traverse (readClass units classes) sources
   let ns = sortOn qualified (Set.toList (Set.fromList (concat roots)))
@@ -255,21 +259,26 @@ collect modules units sources = do
   heads <- labels ns
   rows <- inferConstructors heads (elaborate directional)
   ds <- elaborate readers [c | (_,c,_) <- rows]
-  keys <- mapM (\(n,_,_) -> identity modules n) rows
-  unless (length keys == Set.size (Set.fromList keys)) (fail "Ambiguous public type identity")
-  pure (Reading rows keys (sortOn (qualified . classNameGHC) ds))
+  pure (rows,sortOn (qualified . classNameGHC) ds)
 
 readCatalogue :: [String] -> [String] -> [Source] -> Q Exp
-readCatalogue modules ids sources = do
+readCatalogue homes ids sources = do
+  modules <- forM (zip [1::Int ..] homes) $ \(i,home) -> case break (==':') home of
+    (pkg,':':m) -> pure (pkg,m,"Public" ++ show i)
+    _ -> fail ("Invalid public module " ++ home)
   let units = Set.fromList ids
-  -- All exposed modules in the installed closure have already been
-  -- imported. An extra pass must never be needed to grow the reading.
-  reading <- collect modules units sources
-  backwards <- collect modules units (reverse sources)
-  unless (reading == backwards) $ fail $
+  -- Both passes read every declaration independently. Resolve exports
+  -- once for the identical ordered inventory of GHC Names.
+  forward@(rows,classes) <- collect units sources
+  backwards <- collect units (reverse sources)
+  unless (forward == backwards) $ fail $
     "reading depends on source order: " ++ show
     [(classId x,length (instanceDecls x),length (instanceDecls y))
-    | (x,y) <- zip (classRows reading) (classRows backwards), x /= y]
+    | (x,y) <- zip classes (snd backwards), x /= y]
+  keys <- mapM (\(n,_,_) -> identity modules n) rows
+  let public = catMaybes keys
+  unless (length public == Set.size (Set.fromList public)) (fail "Ambiguous public type identity")
+  let reading = Reading rows keys classes
   let bytes = encodeReading reading
   unless (decodeReading bytes == reading) (fail "reading failed its binary round trip")
   runIO $ putStrLn ("Reading: " ++ show (length sources) ++ " classes, " ++

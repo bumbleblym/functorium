@@ -184,8 +184,10 @@ each mutation to fail. Distinguish function and method references even
 when the source uses the same spelling. Require generated counterexamples
 for both suggestions and requirements, and reject missing trial coverage.
 Check the reported violations independently against the typed head keys.
-Use distinct constructors with the same occurrence. Fail if keys contain
-a GHC-internal module path. Compare incremental, clean and reading-only
+Check public re-exports, including `Solo`, and distinguish the public
+and private `Max`. Keep both in evidence and export only the public one.
+Reject internal units or modules anywhere in instance
+keys and supporting statement identifiers. Compare incremental, clean and reading-only
 exports with `bash test/reading.sh` after changes to instance discovery.
 Reject a circular Foldable restatement. Require agreements and failures
 for Alt conventions, the IO violation of Alternative agreement and the

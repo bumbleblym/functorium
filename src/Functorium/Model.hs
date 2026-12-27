@@ -4,7 +4,7 @@
 {-# LANGUAGE DeriveGeneric #-}
 {-# LANGUAGE OverloadedStrings #-}
 
--- | Domain vocabulary and version 5 of the JSON interchange format.
+-- | Domain vocabulary and version 6 of the JSON interchange format.
 module Functorium.Model
   ( Catalogue (..), schemaVersion, checkBuild, lawAssessment, hierarchy
   , ClassId (..), PresentationId (..), ConceptId (..), conceptName
@@ -30,6 +30,7 @@ import Data.Text (Text)
 import qualified Data.Text as Text
 import Functorium.Evidence (providers)
 import Functorium.Declarations (packageVersions)
+import qualified Functorium.Declarations as D
 import Functorium.Identifiers
 import Functorium.Law
 import Functorium.LawExchange (Language, localLanguage, encodeBook, readBook)
@@ -131,7 +132,7 @@ data Catalogue = Catalogue
 
 -- | The schema accepted and emitted by the Aeson instances.
 schemaVersion :: Int
-schemaVersion = 5
+schemaVersion = 6
 
 instance ToJSON Example
 instance FromJSON Example
@@ -191,6 +192,14 @@ checkBuild c = do
   unless (proposalEvidence c == H.currentEvidence) (Left "Changed hierarchy evidence")
   _ <- hierarchy c
   unless (packages c == Map.fromList packageVersions) (Left "Unexpected package versions")
+  let public d = Set.fromList [k | i <- D.instanceDecls d, Just k <- [D.headKey i]]
+      agrees d = case Map.lookup (Class (D.classId d)) (concepts c) of
+        Nothing -> False
+        Just entry -> let rows = instances (documentation entry)
+                          keys = [key | DeclaredInstance key _ _ <- rows]
+                          expected = public d
+                      in length rows == Set.size expected && Set.fromList keys == expected
+  unless (all agrees D.declarations) (Left "Changed public instance inventory")
   unless (language c == localLanguage Book.book) (Left "Unexpected vocabulary")
   unless (trialCoverage c == Map.fromListWith (flip (++)) [(r,[(h,n)]) | (r,h,n) <- Book.probeCoverage])
     (Left "Changed generated coverage")
@@ -288,7 +297,7 @@ instance FromJSON Catalogue where
         known _ _ = False
     let wellFormed k = let ks = [key | DeclaredInstance key _ _ <- rows k]
                        in length ks == length (rows k) && length ks == Set.size (Set.fromList ks) &&
-                          all (not . null) ks
+                          all (\key -> not (null key) && all publicAddress key) ks
     unless (all wellFormed (Map.keys declared)) (fail "Missing or ambiguous instance head")
     unless (Map.keys sources == map Class (Map.keys declared)) (fail "Invalid law source")
     either (fail . Text.unpack) pure (validateArticles record [(c,s) | (Class c,s) <- Map.toList sources])

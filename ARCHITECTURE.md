@@ -126,9 +126,12 @@ The browser renders excerpts, credits, equations and reference spans.
 A separate Haskell projection derives obligations and violated heads
 from the wording and observations. A head key uses the ordered arguments
 of a GHC declaration with bound variables renamed by position. Resolve
-compiler types through public base exports by GHC identity. Keep package
-names without unit hashes, and distinguish same-named constructors in
-different namespaces. The declaration label remains available for display
+each constructor by GHC identity through the closure's public exports,
+including public `GHC.*` modules. Prefer the defining package or a base
+re-export for compiler types. A private constructor has no public address.
+Keep all declarations for inference. Only instances with publicly
+nameable heads can appear in the catalogue or support an observation. Distinguish same-named public constructors
+by package and module, without unit hashes. The declaration label remains available for display
 and for locating authored notes. Experiment lookup uses the actual
 `Typeable` identity and the same type translation as the declaration.
 The search takes its effect carrier from the type of the observation kit.
@@ -358,7 +361,7 @@ to the build. Only the catalogue JSON is a public interchange format.
 
 [Catalogue projection](src/Functorium/ClassEntry.hs) emits one edge per
 direct superclass and renders the class header, selected methods and all
-instances. The documentation supplies examples and notes. Match a note
+publicly nameable instances. The documentation supplies examples and notes. Match a note
 by class and ordered head arguments after renaming variables in order of
 first occurrence. Report a missing or ambiguous match. Two examples of
 `Kleisli m` can annotate one general instance. Preserve its constraint.

@@ -2272,7 +2272,7 @@
                 {
                   "quotationText": "IO, Either a, ExceptT e m and STM instead satisfy the \"left catch\" law: pure a <!> b = pure a",
                   "assertions": [
-                    {"equation": "pure a <!> b = pure a", "disposition": {"kind": "written", "contents": [{"lawOwner": {"class": "Alt"}, "lawName": "Left catch"}, {"kind": "only", "contents": [["base:Prelude.IO", []], ["Either", ["a"]], ["transformers:Control.Monad.Trans.Except.ExceptT", ["e", "m"]], ["ghc-internal:STM", []]]}]}}
+                    {"equation": "pure a <!> b = pure a", "disposition": {"kind": "written", "contents": [{"lawOwner": {"class": "Alt"}, "lawName": "Left catch"}, {"kind": "only", "contents": [["base:Prelude.IO", []], ["Either", ["a"]], ["transformers:Control.Monad.Trans.Except.ExceptT", ["e", "m"]], ["base:GHC.Conc.STM", []]]}]}}
                   ]
                 },
                 {
@@ -6285,8 +6285,8 @@
     {
       "quotationText": "Choice appends both singleton sequences, retaining a second element which pure alone does not produce.",
       "assertions": [
-        {"disposition": {"kind": "supports", "contents": ["search/Alt/Left catch/containers:Data.Sequence.Internal.Seq", {"lawName": "Left catch", "lawOwner": {"class": "Alt"}}, "Differs"]}},
-        {"disposition": {"kind": "supports", "contents": ["search/Alt/Left catch/nonempty-containers:Data.Sequence.NonEmpty.Internal.NESeq", {"lawName": "Left catch", "lawOwner": {"class": "Alt"}}, "Differs"]}},
+        {"disposition": {"kind": "supports", "contents": ["search/Alt/Left catch/containers:Data.Sequence.Seq", {"lawName": "Left catch", "lawOwner": {"class": "Alt"}}, "Differs"]}},
+        {"disposition": {"kind": "supports", "contents": ["search/Alt/Left catch/nonempty-containers:Data.Sequence.NonEmpty.NESeq", {"lawName": "Left catch", "lawOwner": {"class": "Alt"}}, "Differs"]}},
         {"disposition": {"kind": "supports", "contents": ["search/Alt/Left catch/base:Data.List.NonEmpty.NonEmpty", {"lawName": "Left catch", "lawOwner": {"class": "Alt"}}, "Differs"]}},
         {"disposition": {"kind": "supports", "contents": ["search/Alt/Left catch/base:Data.List.List", {"lawName": "Left catch", "lawOwner": {"class": "Alt"}}, "Differs"]}}
       ]

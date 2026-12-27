@@ -12,7 +12,7 @@ module Functorium.Law.Reading
   , Passage (..), Assertion (..), passagesOf, flatten, lawLocations, Target (..), Scope (..), Spelling (..)
   , Location (..), Origin (..), LawRef (..), Disposition (..), Proposal (..), Gap (..), Omission (..)
   , Documented (..), Correction (..), LawReading (..), Provenance (..), LawKind (..)
-  , parseSetId, validatePortable, validateReadings, lawSections, lawReadings, location
+  , publicAddress, parseSetId, validatePortable, validateReadings, lawSections, lawReadings, location
   ) where
 
 import Control.Monad (unless, forM_, foldM, guard)
@@ -471,7 +471,7 @@ validateContent record book = do
           unless (negative == denied) (problem "Counterexample and quotation disagree")
           case force of
             Only names -> do
-              let named (NamedHead n vs) = nonblank n && all nonblank vs && nub vs == vs &&
+              let named (NamedHead n vs) = publicAddress n && all nonblank vs && nub vs == vs &&
                                            Text.unwords (Text.takeWhileEnd (`notElem` (".:" :: String)) n:vs) `Text.isInfixOf` quote
                   ks = map namedKey (toList names)
               unless (all named names && nub ks == ks) (problem "Missing or duplicate instance name")
@@ -535,6 +535,12 @@ decisions record results = Map.traverseWithKey decide inputs
     isDenial Denial{} = True
     isDenial _ = False
 
+-- Check portable identifiers on input too, including a head embedded
+-- in a generated support identifier. Display text is not an address.
+publicAddress :: Text -> Bool
+publicAddress t = nonblank t && not (any (`Text.isInfixOf` t)
+  ["-internal:", "-internal-", ":Internal.", ".Internal."])
+
 -- A statement link is mandatory. A documented observation addresses
 -- exact, ordered source spans. No search for substrings or nearby claims.
 validateEvidence :: (LawRef -> [Text] -> Bool) -> LawRecord -> [Observation] -> Either Text ()
@@ -545,13 +551,13 @@ validateEvidence known record results = do
       evidence = Map.fromList (docs ++ ours)
       keys = [(caseSubject t,caseInstance t,caseInput t) | t <- results]
       linked = Set.fromList (map caseSupport results)
-  unless (length (docs ++ ours) == Map.size evidence && all nonblank (Map.keys evidence))
+  unless (length (docs ++ ours) == Map.size evidence && all publicAddress (Map.keys evidence))
     (Left "Missing or duplicate statement identifier")
   unless (nub keys == keys) (Left "Duplicate observation")
   forM_ results $ \t -> do
     let valid = case caseSubject t of
           LawSubject r -> Map.member r rules && known r (caseInstance t)
-          ProposalSubject k -> nonblank k && not (null (caseInstance t)) && all nonblank (caseInstance t)
+          ProposalSubject k -> nonblank k && not (null (caseInstance t)) && all publicAddress (caseInstance t)
     unless (valid &&
             all nonblank [caseInput t,caseLeft t,caseRight t]) (Left "Unknown observation")
     case Map.lookup (caseSupport t) evidence of

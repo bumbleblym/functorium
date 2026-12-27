@@ -67,11 +67,17 @@ fi
         }
     ' src/evidence/packages - > "$3.imports"
     sort -u -o "$3.imports" "$3.imports"
-    # Resolve compiler types through base's public re-exports by GHC identity.
-    awk '/^import / { if ($2 == "\"base\"" && $3 !~ /^(GHC\.|.*\.Internal)/)
+    # Every exposed module still participates in instance discovery.
+    # Only public modules can be homes. Retain package qualification even
+    # when two packages export a module with the same name.
+    awk '/^import / {
+        if ($2 ~ /-internal"$/ || $3 ~ /(^|[.])Internal([.]|$)/) { print; next }
         print "import qualified " $2 " " $3 " as Public" ++i
-        else print }' "$3.imports"
-    public=$(awk '/^import / && $2 == "\"base\"" && $3 !~ /^(GHC\.|.*\.Internal)/ {printf "%s ", $3}' "$3.imports")
+        gsub(/"/, "", $2)
+        print $2 ":" $3 > manifest
+    }' manifest="$3.public" "$3.imports"
+    public=$(tr '\n' ' ' < "$3.public")
+    rm "$3.public"
     units=$(awk '/^unit / {printf "%s ", $2}' "$3.imports")
     rm "$3.imports"
     first=$(awk '/^-- Import exposed modules here\./ {print NR+1; exit}' "$2")

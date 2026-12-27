@@ -595,6 +595,10 @@ checkCatalogue = do
       classRefs c = concatMap identifiers (laws (documentation (concepts catalogue Map.! Class c)))
       erase (MethodRef Category "id") = builtin QId
       erase ref = ref
+  check "private paths cannot enter keys or supporting statement addresses" $
+    all (not . publicAddress) ["ghc-internal:Max", "search/Alt/x/ghc-internal:Par1",
+      "containers:Data.Sequence.Internal.Seq", "search/Alt/x/p:Internal.T"] &&
+    publicAddress "base:GHC.Generics.Par1"
   check "a builtin cannot cover a method of the same name" $
     methodCoverage Category (classRefs Category) Map.empty == Right () &&
     isLeft (methodCoverage Category (map erase (classRefs Category)) Map.empty)
