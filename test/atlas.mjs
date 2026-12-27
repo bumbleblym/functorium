@@ -175,6 +175,19 @@ const { pairs, interactions, statuses, missingComparison, disagreements, roundTr
     assert.throws(()=>projectCatalogue(lost),/Missing failed evaluation/)
   }
   {
+    // Even a matching falsification in the projection cannot legitimise
+    // relabelling a counterexample as a positive model.
+    const changed = structuredClone(wire)
+    const contrast = changed.lawBook.facts.propositions.find(r=>r.proposition.kind==='modelAt' &&
+      r.evidence.some(([,,l,r])=>l!==r) && r.attributions.some(([,a])=>a.polarity==='Fails'))
+    const [target,model] = contrast.proposition.contents
+    for (const [,a] of contrast.attributions) a.polarity='Holds'
+    const [base,,,heads]=changed.hierarchy.projection.assessments[target]
+    const result=heads.find(([[name]])=>name===model)
+    result.splice(1,3,base==='Stated'?'Stated':'ByType','Falsified','Witness')
+    assert.throws(()=>readWire(changed),/Failed proposal witness/)
+  }
+  {
     const forged = structuredClone(raw)
     const {assessments} = forged.hierarchy.projection
     const proposal = assessments['edge/Apply/ComonadApply']

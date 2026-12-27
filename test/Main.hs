@@ -555,23 +555,22 @@ checkHierarchy = do
         at k = case rows Map.! k of (_,_,_,xs) -> xs
         reverseRows = hierarchy catalogue { lawCases = reverse (lawCases catalogue) }
         general (base,_,_,_) = base <= ByLaws
-        swap Witness = Contrast
-        swap Contrast = Witness
-        invert (Models k m e) = Models k m (swap e)
-        invert (Proposes (UsesWitness k w e)) = Proposes (UsesWitness k w (swap e))
-        invert d = d
-        changed = [p { conclusions = fmap invert (conclusions p) } | p <- own]
-        inverted = hierarchy catalogue { lawRecord = record { ourStatements = changed } }
+        -- Invert a failing contrast in isolation. Both direct trials
+        -- and references to a law observation must reject it.
+        invert False (Models k m Contrast) = Models k m Witness
+        invert True (Proposes (UsesWitness k w Contrast)) = Proposes (UsesWitness k w Witness)
+        invert _ d = d
+        inverted reused = case hierarchy catalogue { lawRecord = record { ourStatements =
+          [p { conclusions = fmap (invert reused) (conclusions p) } | p <- own] } } of
+          Left reason -> "Failed proposal witness" `Text.isPrefixOf` reason
+          Right _ -> False
     in all general rows &&
        (H.assessments <$> reverseRows) == Right rows &&
        all (\(k,t,e) -> any (\(h,_,f,role) -> h == caseInstance t && role == e &&
           (f == Falsified) == ((caseOutcome t == Differs) == (e == Witness))) (at k))
            [(k,t,e) | Proposes (UsesWitness k w e) <- editorialClaims record, t <- lawCases catalogue, caseSupport t == w] &&
        reject (extra "Conflicting" (UsesWitness "class/Fallback" "maybe-catch" Contrast)) &&
-       case inverted of
-         Left _ -> False
-         Right g -> let (_,_,_,ts) = H.assessments g Map.! "class/SingletonShape"
-                    in length ts >= 2 && all (\(_,_,f,_) -> f == Falsified) ts
+       inverted True && inverted False
   check "nonempty alignment needs no nil and distinguishes a reversed sequence" $
     let (_,_,_,ts) = H.assessments graph Map.! "class/Crosswalk1"
     in (["NonEmpty"],Checked,Passed,Witness) `elem` ts &&

@@ -331,6 +331,10 @@ project evidence cases record book index types operations actual = do
         [(k,M.singleton (caseInstance t) [(e,t)]) | (k,t,e) <- allModels]
   forM_ (M.elems byModel >>= M.elems) $ \ts ->
     unless (length (nub (map fst ts)) == 1) (Left "Contradictory model expectations")
+  -- Check the evaluated observations, including witnesses borrowed
+  -- from the law book, before taking any per-carrier summary.
+  forM_ [(k,t) | (k,t,Witness) <- allModels, caseOutcome t == Differs] $ \(k,t) ->
+    issue "Failed proposal witness" (k,caseInstance t,caseSupport t)
   let judge base Witness ts = assessHead base ts
       -- A contrast asserts existence of a difference. An actual
       -- separating input suffices even when the search was sampled.

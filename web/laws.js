@@ -447,6 +447,8 @@ function checkFindings(k,heads,observations,modelBase,expectations) {
     const difference = rows.some(t=>t.result==='Counterexample')
     if (expectations && (!['Witness','Contrast'].includes(role) || rows.some(t=>t.role!==role)))
       throw Error('Inconsistent model expectation '+k+' '+h)
+    if (expectations && role==='Witness' && difference)
+      throw Error('Failed proposal witness '+k+' '+h)
     if (expectations && role==='Contrast') {
       if (!rows.length || finding!==(difference?'Passed':'Falsified') ||
           level!==(difference?'Checked':modelBase==='Stated'?'Stated':'ByType'))
