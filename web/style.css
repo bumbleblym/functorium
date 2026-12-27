@@ -102,9 +102,9 @@ path.wire.filtered{opacity:.14}
 .node:is(.path,[aria-pressed=true],:hover,:focus-visible):not(:disabled) span{border-color:currentColor}
 .node[aria-pressed=true]:not(:disabled) span{box-shadow:inset 0 0 0 1px currentColor}
 .node .equivalent{position:absolute;right:0;top:0;background:var(--bg);padding:0 1px;color:var(--accent);font:inherit;line-height:.75}
-.graphBar,.bottomBar{position:absolute;z-index:2;left:16px;right:16px;display:flex;align-items:center;justify-content:space-between;pointer-events:none}
-.graphBar{top:8px}.bottomBar{bottom:12px}
-.graphBar>*,.bottomBar>*{pointer-events:auto}
+.orionBar,.bottomBar{position:absolute;z-index:2;left:16px;right:16px;display:flex;align-items:center;justify-content:space-between;pointer-events:none}
+.orionBar{top:8px}.bottomBar{bottom:12px}
+.orionBar>*,.bottomBar>*{pointer-events:auto}
 .segment,.controls,.picker>button,.menu{background:var(--panel);border:1px solid var(--border);border-radius:6px;display:flex;align-items:center}
 .segment{padding:2px;gap:2px;background:var(--surface)}
 .segment button,.picker>button,.outline,.controls button,.legend{color:var(--mid);font-size:var(--font-md)}
@@ -299,7 +299,7 @@ dialog::backdrop{background:#0005;backdrop-filter:blur(2px)}
  :root{--side:374px;--h:64px}
  .top{gap:18px}.brand{gap:8px}nav{gap:12px}
  .actions{gap:4px}#searchBtn{width:174px}#searchBtn kbd{display:none}
- .graphBar,.bottomBar{left:15px;right:15px}
+ .orionBar,.bottomBar{left:15px;right:15px}
  .segment button,.picker>button{padding:0 10px}
  .legend{gap:11px}.legend span{gap:5px}
  #classSheet{--gutter:16px}
@@ -309,7 +309,7 @@ dialog::backdrop{background:#0005;backdrop-filter:blur(2px)}
  .top{gap:10px}nav button{gap:5px;padding:0 2px}
  .actions i,#searchBtn span,#searchBtn kbd{display:none}
  #searchBtn{width:34px;background:transparent;padding:0;border:none}
- .graphBar,.bottomBar{left:10px;right:10px}
+ .orionBar,.bottomBar{left:10px;right:10px}
  .segment button,.picker>button{font-size:var(--font-sm);padding:0 8px}
  .segment{padding:3px}
  .legend{flex-direction:column;align-items:flex-start;gap:3px}
@@ -329,7 +329,7 @@ dialog::backdrop{background:#0005;backdrop-filter:blur(2px)}
  .top nav button{font-size:var(--font-xs);gap:1px;flex-direction:column;min-width:44px}
  .top nav button svg{width:20px;height:20px}
  #explore{display:block;position:relative}#workspace{height:100%}
- .graphBar{top:8px;left:10px;right:10px}.bottomBar{bottom:calc(var(--handle) + 16px);left:14px;right:14px}
+ .orionBar{top:8px;left:10px;right:10px}.bottomBar{bottom:calc(var(--handle) + 16px);left:14px;right:14px}
  .legend{flex-direction:row;gap:13px}
  #explore{overflow:clip}
  #classSheet{
@@ -364,7 +364,7 @@ dialog::backdrop{background:#0005;backdrop-filter:blur(2px)}
  .compareInner{padding:21px 16px}
 }
 @media(max-width:610px){
- .graphBar{left:8px;right:8px;top:8px}
+ .orionBar{left:8px;right:8px;top:8px}
  .segment button,.picker>button{font-size:var(--font-sm);padding:0 7px}
  .bottomBar{bottom:calc(var(--handle) + 13px);left:11px;right:11px}
  .legend{font-size:var(--font-xs);flex-direction:column;gap:3px}
@@ -382,7 +382,7 @@ dialog::backdrop{background:#0005;backdrop-filter:blur(2px)}
 }
 @media(max-width:365px){.segment button{font-size:var(--font-xs)}.actions{gap:0}.top nav button{font-size:11px;min-width:40px}}
 @media(max-width:780px) and (max-height:699px){
- .graphBar{top:6px}
+ .orionBar{top:6px}
  .bottomBar{bottom:calc(var(--handle) + 6px)}
 }
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
@@ -408,7 +408,7 @@ dialog::backdrop{background:#0005;backdrop-filter:blur(2px)}
 
 @container(max-width:480px){
  #branchPicker:not([hidden])~#libraryPicker #libraries .ic:first-child{display:none}
- #branchPicker:not([hidden])~#libraryPicker #libraries,#branch,.graphBar:has(#branchPicker:not([hidden])) #page{padding:0 4px;gap:3px}
+ #branchPicker:not([hidden])~#libraryPicker #libraries,#branch,.orionBar:has(#branchPicker:not([hidden])) #page{padding:0 4px;gap:3px}
 }
 .licencesPage{overflow:auto}
 .licencesPage main{max-width:52rem;margin:auto;padding:24px var(--gutter) 48px}

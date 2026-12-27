@@ -2137,7 +2137,7 @@ def check_providers(browser,url):
     counit.press('Enter')
     assert page.locator('#details h1').text_content()=='Comonad'
     page.close()
-    print('Operation and unit providers open the corresponding class graph')
+    print('Operation and unit providers open the corresponding class in Orion')
 
 
 def check_formula(page):
@@ -2983,8 +2983,8 @@ def check_atlas(browser, root):
         page.set_viewport_size(dict(width=width, height=height))
         fresh_document(page, url)
         page.locator("#vertices .chosen").wait_for()
-        page.locator("#toGraph").click()
-        assert page.url.endswith("#page=functor"), page.url
+        page.locator("#toOrion").click()
+        assert page.url.endswith("#orion=functor"), page.url
         assert not page.locator("#explore.drawer,.node[aria-pressed=true],.node.provider").count()
         assert page.locator("#details h1").text_content() == "Class hierarchy"
         page.locator("#resumeOperation").click()
@@ -3126,7 +3126,7 @@ def check_atlas(browser, root):
         assert page.locator('#details .providerLinks [data-go="MonadZip"]').is_visible()
         page.locator("#searchBtn").click()
         page.locator("#q").fill("mfix")
-        page.locator("#matches .result").filter(has_text="Operation · Class graph").first.click()
+        page.locator("#matches .result").filter(has_text="Operation · Orion").first.click()
         assert page.locator("#details h1").text_content() == "mfix"
         assert page.locator('#details .providerLinks [data-go="MonadFix"]').is_visible()
         assert not page.locator("#details .places [data-slice]").count()
@@ -3159,7 +3159,7 @@ def check_atlas(browser, root):
         visits += [(t["law"]["lawOwner"]["class"], "Law violation") for t in violations]
         visits += [('Foldable','List.foldr f z . toList'),('Divisible','divide delta m conquer'+equality+'m')]
         for cls,needle in dict.fromkeys(visits):
-            page.goto(url + '#page=functor&selected=' + cls)
+            page.goto(url + '#orion=functor&selected=' + cls)
             body = page.locator('#details [data-section=laws]')
             if not body.evaluate("el=>el.open"):
                 body.locator(':scope > summary').click()
@@ -3180,7 +3180,7 @@ def check_atlas(browser, root):
                      if rule == "Conjecture" and {"Passed","Falsified"} <= {h[2] for h in heads})
         ref, heads = mixed
         owner = ref["lawOwner"]["class"]
-        page.goto(url + '#page=functor&selected=' + owner)
+        page.goto(url + '#orion=functor&selected=' + owner)
         body = page.locator('#details [data-section=laws]')
         if not body.evaluate("el=>el.open"):
             body.locator(':scope > summary').click()
@@ -3197,7 +3197,7 @@ def check_atlas(browser, root):
         assert body.evaluate('el=>el.scrollWidth<=el.clientWidth+1')
         for cls,key,count in [('Traversable1','ApplyTransformation',2),
                               ('Traversable','ApplicativeTransformation',3)]:
-            page.goto(url + '#page=functor&selected=' + cls)
+            page.goto(url + '#orion=functor&selected=' + cls)
             laws = page.locator('#details [data-section=laws]')
             if not laws.evaluate("el=>el.open"):
                 laws.locator(':scope > summary').click()
@@ -3261,20 +3261,20 @@ def check_atlas(browser, root):
                 audit.locator('details').first.locator('summary').click()
                 assert 'No law stated here.' in audit.inner_text()
             assert laws.evaluate('el=>el.scrollWidth<=el.clientWidth+1')
-        page.goto(url + '#page=profunctor&selected=Strong')
+        page.goto(url + '#orion=profunctor&selected=Strong')
         laws.locator('.readings > summary').click()
         instance = laws.locator('.readings details').filter(has_text="· Strong (WrappedArrow p) · Instance")
         instance.locator('summary').click()
         assert 'Hierarchy proposal' in instance.inner_text()
         assert '/docs/src/Data.Profunctor.Strong.html#line-' in instance.locator('a').get_attribute('href')
-        page.goto(url + '#page=functor&selected=Witherable')
+        page.goto(url + '#orion=functor&selected=Witherable')
         audit = laws.locator('.readings')
         audit.locator(':scope > summary').click()
         links = audit.locator('a[href$="/Laws.md"], a[href$="/Properties.md"]')
         links.first.wait_for(state="attached")
         assert links.count() == 2
         assert all(re.search(r'/blob/[0-9a-f]{40}/', a.get_attribute('href')) for a in links.all())
-        page.goto(url + '#page=functor&selected=Arrow')
+        page.goto(url + '#orion=functor&selected=Arrow')
         identity = page.locator('#details .law pre').filter(has_text="arr id"+equality+"id")
         assert identity.locator('[data-ref=builtin]').all_text_contents() == ['id']
         assert identity.locator('[data-ref=method]').all_text_contents() == ['arr', 'id']
@@ -3312,7 +3312,7 @@ def check_atlas(browser, root):
         page.keyboard.press('Escape')
         assert not popup.count()
         assert 'selected=Arrow' in page.url
-        page.goto(url + '#page=functor&selected=Traversable')
+        page.goto(url + '#orion=functor&selected=Traversable')
         multiple = laws.locator('.lawText[data-law="Naturality"]')
         multiple.locator('.seeQuote').press('Enter')
         sources = multiple.locator('.lawQuote')
@@ -3320,7 +3320,7 @@ def check_atlas(browser, root):
         assert sources.locator('blockquote').count() >= 2
         assert sources.locator('a[href^="https://arxiv.org/abs/"]').count() == 1
         page.keyboard.press('Escape')
-        page.goto(url + '#page=functor&selected=Monad')
+        page.goto(url + '#orion=functor&selected=Monad')
         assert ("'pure' and ('<*>') satisfy") in laws.locator('aside.lawSource blockquote').text_content()
         audit = laws.locator('.readings')
         assert not audit.locator('blockquote').count()
@@ -3348,7 +3348,7 @@ def check_catalogue(browser, url):
               return [r.left,r.top,r.width,r.height,c.fontSize,c.backgroundColor]
             })""")
         shell = chrome()
-        for target in ("Graph", "Compare", "Operations"):
+        for target in ("Orion", "Compare", "Operations"):
             page.locator("#to" + target).click()
             assert shell == chrome(), (w, h, target)
             assert page.locator("main:not([hidden])").evaluate("el => el.scrollWidth <= el.clientWidth+1"), (w, target)
@@ -3372,7 +3372,7 @@ def check_catalogue(browser, url):
 
 
 def check_inspector_actions(browser, url):
-    """Use the same controls on a construction, its graph entry and a comparison."""
+    """Use the same controls on a construction, its Orion entry and a comparison."""
     page = browser.new_page(viewport=dict(width=402,height=874), reduced_motion='reduce')
     page.add_init_script("""Object.defineProperty(navigator, 'clipboard', {
       value: {writeText(text) { window.copied = text }}
@@ -3425,8 +3425,8 @@ def check_inspector_actions(browser, url):
     page.close()
 
 
-def check_graph_sheet(browser, url):
-    """The class sheet covers the graph without moving it or burying the source."""
+def check_orion_sheet(browser, url):
+    """The class sheet covers Orion without moving it or burying the source."""
     page = browser.new_page(has_touch=True, reduced_motion='reduce')
     data = json.loads(Path('dist/catalogue.json').read_text())
 
@@ -3456,7 +3456,7 @@ def check_graph_sheet(browser, url):
 
     for w,h,subject in [(320,568,'Contra.Representable'), (402,874,'Apply'), (568,320,'Monoidal')]:
         page.set_viewport_size(dict(width=w,height=h))
-        fresh_document(page, url+f'?sheet={w}#selected='+subject)
+        fresh_document(page, url+f'?sheet={w}#orion&selected='+subject)
         page.locator('#details h1').wait_for()
         page.evaluate("document.fonts.ready")
         handle = page.locator('#mobilePeek')
@@ -3555,7 +3555,7 @@ def check_hierarchy(browser, url):
     page.set_default_timeout(5000)
     for w, h in [(390, 844), (1440, 900)]:
         page.set_viewport_size(dict(width=w, height=h))
-        fresh_document(page, url + f"?layers={w}#page=functor")
+        fresh_document(page, url + f"?layers={w}#orion=functor")
         current = page.locator("#layerPicker [data-layer=current]")
         proposed = page.locator("#layerPicker [data-layer=proposed]")
         current.wait_for()
@@ -3603,7 +3603,7 @@ def check_hierarchy(browser, url):
         before = page.evaluate("history.length")
         page.locator("#vertices button:not(.chosen)[data-layer]").first.evaluate("el => el.click()")
         assert page.evaluate("history.length") == before + 1
-        page.locator("#toGraph").click()
+        page.locator("#toOrion").click()
         assert proposed.get_attribute("aria-pressed") == "true"
         page.locator("#branch").click()
         page.locator('#branchMenu [data-extra][data-branch~="Branch"]').click()
@@ -3623,7 +3623,7 @@ def check_hierarchy(browser, url):
         page.locator(".node[data-slot=ZipAssociative][aria-pressed=true]").wait_for()
         assert "R ∧ A" in page.locator(".proposalList").text_content()
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
-        fresh_document(page, url + f"?mixed={w}#page=functor&layer=proposed&selected=ComonadApply")
+        fresh_document(page, url + f"?mixed={w}#orion=functor&layer=proposed&selected=ComonadApply")
         proposal = page.locator(".proposal").filter(has_text="Apply → ComonadApply")
         proposal.locator(".modelResult").first.wait_for()
         assert "Checked" not in proposal.locator(":scope > summary").inner_text()
@@ -3647,7 +3647,7 @@ def check_hierarchy(browser, url):
         domain = page.locator(".modelResult .domain").first
         domain.locator("summary").click()
         assert "False" in domain.inner_text() and "True" in domain.inner_text()
-        fresh_document(page, url + f"?shape={w}#page=functor&layer=proposed&selected=SingletonShape")
+        fresh_document(page, url + f"?shape={w}#orion=functor&layer=proposed&selected=SingletonShape")
         pairing = page.locator(".adjunction")
         pairing.wait_for()
         assert "Functor g" in slot.inner_text() and "Applicative" not in slot.inner_text()
@@ -3656,7 +3656,7 @@ def check_hierarchy(browser, url):
         page.locator(".detailBody[aria-label='Details for Representable'] .adjunction").wait_for()
         assert "a → (S → b)" in pairing.inner_text()
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
-        fresh_document(page, url + f"?constant={w}#page=functor&layer=proposed&selected=Phantom")
+        fresh_document(page, url + f"?constant={w}#orion=functor&layer=proposed&selected=Phantom")
         details = page.locator(".proposalList")
         details.wait_for()
         assert details.locator(".proposalParents [data-go]").count() == 3
@@ -3672,7 +3672,7 @@ def check_hierarchy(browser, url):
         details.locator('[data-operation="shape/phantom"]').click()
         page.locator('#tableView .operationFocus').wait_for()
         assert "phantom" in page.locator('#tableView .operationFocus').text_content()
-        fresh_document(page, url + f"?withdraw={w}#page=composition&layer=proposed&selected=MonadZip")
+        fresh_document(page, url + f"?withdraw={w}#orion=composition&layer=proposed&selected=MonadZip")
         page.locator(".node.retiring[data-slot=MonadZip]").wait_for()
         assert "Parallel comprehensions" in page.locator(".proposalList").text_content()
         if w < 500:
@@ -3694,7 +3694,7 @@ def check_branches(browser, url):
     for w, h in [(320, 568), (402, 874), (844, 390), (1440, 900)]:
         page.set_viewport_size(dict(width=w, height=h))
         page.emulate_media(color_scheme="dark" if w in (320, 1440) else "light")
-        fresh_document(page, url + f"?branches={w}#page=functor")
+        fresh_document(page, url + f"?branches={w}#orion=functor")
         page.locator("#branch").wait_for()
         page.evaluate("document.fonts.ready")
         nodes = page.locator("#nodes .node")
@@ -3712,7 +3712,7 @@ def check_branches(browser, url):
 
         def toolbar():
             return page.evaluate("""() => {
-              const bounds = [...document.querySelector('.graphBar').children]
+              const bounds = [...document.querySelector('.orionBar').children]
                 .filter(el => el.getClientRects().length).map(el => el.getBoundingClientRect())
               return bounds.every((r,i) => (!i || r.left >= bounds[i-1].right) &&
                 r.right <= document.querySelector('#canvas').getBoundingClientRect().right + 1)
@@ -3759,7 +3759,7 @@ def check_branches(browser, url):
         assert page.locator("#details h1").text_content() == "RepeatWithIndex"
         assert page.locator(".wire.dep").count() == (11 if split_zip else 10)
         assert page.locator('[data-slot="Zip"]').is_enabled()
-        assert camera() == overview, (w, "search moved fitted graph")
+        assert camera() == overview, (w, "search moved Orion")
         if w <= 780:
             page.keyboard.press("Escape")
         page.locator("#percent").click()
@@ -3794,7 +3794,7 @@ GROUPS = {
     "sheets": (check_sheet, check_sheet_clearance, check_title, check_preview),
     "formula": (check_disclosures, check_providers, check_formula),
     "nested": (check_nested_wires, check_nested, check_nested_legibility, check_transparent_layers),
-    "catalogue": (check_atlas, check_catalogue, check_graph_sheet, check_inspector_actions),
+    "catalogue": (check_atlas, check_catalogue, check_orion_sheet, check_inspector_actions),
     "branches": (check_branches, check_hierarchy),
     "feedback": (check_inspection, check_orbit_feedback, check_axis_feedback, check_feedback),
     "appearance": (check_appearance, check_halos),

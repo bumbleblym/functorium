@@ -22,7 +22,7 @@ assert.deepEqual(
 )
 assert.equal(read('').page.id, 'functor')
 assert.equal(read('').operation,null)
-assert.equal(writeRoute({...read(''),mode:'graph'}),'#page=functor')
+assert.equal(writeRoute({...read(''),mode:'orion'}),'#orion=functor')
 for (const suffix of ['', '=id-sum.dual-sum&projection=nested', '=id-product.id-product&selected=Apply']) {
 
   const alias = read('#operations'+suffix)
@@ -33,15 +33,13 @@ for (const suffix of ['', '=id-sum.dual-sum&projection=nested', '=id-product.id-
 assert.equal(read('#graph').focused, false)
 assert.equal(read('#selected=constructor&view=-1').selected, 'Applicative')
 assert.equal(read('#selected=Monad&compare=1&a=Monad&b=Monad').b, 'Bind')
-for (const [i, start] of [
-  'Applicative',
-  'Monoidal',
-  'Traversable',
-  'Monad',
-  'Arrow',
-  'Contravariant',
-].entries()) {
-  assert.equal(read('#view=' + i).selected, start)
+for (const old of ['#graph','#graph=functor','#page=functor','#view=1','#view=graph'])
+  assert.equal(read(old).mode,'operations')
+for (const p of pages) {
+  const state=read('#orion='+p.id)
+  assert.equal(state.mode,'orion')
+  assert.equal(state.page,p)
+  assert.equal(writeRoute(state),'#orion='+p.id)
 }
 for (const [page, ids] of Object.entries({
   algebra: ['Semigroup', 'Monoid'],
@@ -179,7 +177,7 @@ for (const id of ['Key.Zip', 'Contra.Representable', 'Contra.Adjunction']) {
   const name = id.split('.')[1]
   assert.notEqual(entries[id].url, entries[name].url)
   assert.equal(new URL(entries[id].url).hash, '#t:' + name)
-  assert.equal(read('#page=functor&selected=' + id).selected, id)
+  assert.equal(read('#orion=functor&selected=' + id).selected, id)
 }
 for (const compact of [false, true]) {
   const graph = unionLayout(functor,compact)
@@ -247,7 +245,7 @@ if (hasLayers) {
   for (const [prior,next] of renames) {
     assert.equal(candidates.has(prior),false)
     assert.equal(candidates.has(next),true)
-    const state = read('#page=functor&layer=proposed&selected='+prior)
+    const state = read('#orion=functor&layer=proposed&selected='+prior)
     assert.equal(state.selected,name(next))
     assert.equal(new URLSearchParams(writeRoute(state).slice(1)).get('selected'),name(next))
   }
@@ -394,7 +392,7 @@ if (hasLayers) {
 
   assert.equal(levelChange(['Supported','Proposed']),'Proposed → Supported')
   for (const id of candidates.keys()) {
-    const state = read('#page=functor&layer=proposed&selected='+id)
+    const state = read('#orion=functor&layer=proposed&selected='+id)
     assert.equal(state.selected,id)
     for (const layer of ['current','proposed']) {
       const route = {...state,layer}

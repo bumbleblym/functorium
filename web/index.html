@@ -17,7 +17,7 @@
   <a href="#atlas" class="brand" aria-label="Functorium home"><img src="mark.svg" width="38" height="28" alt="">Functorium</a>
   <nav aria-label="View">
     <button id="toOperations" data-icon="cube" title="Return to the cube">Atlas</button>
-    <button id="toGraph" data-icon="graph">Graph</button>
+    <button id="toOrion" data-icon="orion">Orion</button>
     <button id="toCompare" data-icon="compare">Compare</button>
   </nav>
   <div class="actions">
@@ -104,7 +104,7 @@
 </main>
 <main id="explore" hidden>
   <section id="workspace" aria-label="Interactive hierarchy">
-    <div class="graphBar">
+    <div class="orionBar">
       <div id="pages" class="segment" role="group" aria-label="Pages"></div>
       <div class="picker" id="pagePicker">
         <button id="page" aria-controls="pageMenu" aria-expanded="false"></button>
@@ -123,7 +123,7 @@
       <button data-layer="current" aria-pressed="true">Current</button>
       <button data-layer="proposed" aria-pressed="false">Proposed</button>
     </div>
-    <div id="canvas" tabindex="0" aria-label="Dependency graph. Drag to pan. Plus and minus zoom. Press 0 to fit.">
+    <div id="canvas" tabindex="0" aria-label="Orion class hierarchy. Drag to pan. Plus and minus zoom. Press 0 to fit.">
       <div id="plane"><svg id="wires" role="img" aria-label="Solid arrows show declared superclasses. Dashed arrows show conceptual extensions."></svg><div id="nodes"></div></div>
     </div>
     <div class="bottomBar">
@@ -132,14 +132,14 @@
         <button id="percent" aria-label="Frame selection" title="Frame selection">100%</button>
         <button data-icon="plus" aria-label="Zoom in" title="Zoom in (+)" id="in"></button>
         <i></i>
-        <button data-icon="fit" aria-label="Fit graph" title="Fit graph (0)" id="fit"></button>
+        <button data-icon="fit" aria-label="Fit Orion" title="Fit Orion (0)" id="fit"></button>
       </div>
       <button class="outline" id="resumeOperation" hidden></button>
       <button class="outline" id="clear" data-icon="close" hidden>Clear focus</button>
-      <button class="legend" id="key" title="How to read this graph"></button>
+      <button class="legend" id="key" title="How to read Orion"></button>
     </div>
   </section>
-  <aside id="classSheet" aria-label="Graph details">
+  <aside id="classSheet" aria-label="Orion details">
     <button id="mobilePeek" class="sheetHandle" aria-controls="details"></button>
     <button class="closePane" aria-label="Close details">×</button>
     <div id="details" tabindex="-1"></div>

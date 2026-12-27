@@ -861,17 +861,15 @@ proposal about a real class and must name live replacements.
 
 ### Route compatibility
 
-`#page=composition&selected=Unit+%26+join&hide=comonad` selects the
+`#orion=composition&selected=Unit+%26+join&hide=comonad` selects the
 presentation `Unit & join`. Repeat `hide` for additional packages. A URL
-with a selection focuses its path unless `focus=0`. A bare `#page=functor`
+with a selection focuses its path unless `focus=0`. A bare `#orion=functor`
 opens the hierarchy. Its camera anchor does not select a class. Inspect
 opens a separate operation sheet, addressed by `op`. Clearing it keeps
 the last operation available for inspection. Compare adds
 `compare=1`, `a` and `b`. Pan, zoom and the theme are local.
 
-The legacy `view` numbers 0 through 5 provide page and default selection
-hints. An explicit valid concept wins over a stale hint. Old `mode=standard`
-and `mode=fine` links use the unified ecosystem with all packages enabled.
+Orion owns the `orion` route key. Unknown routes return to Atlas.
 A link to a former Monoidal forms entry opens its class slot directly.
 
 ## Duality

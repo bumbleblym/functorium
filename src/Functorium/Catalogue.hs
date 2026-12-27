@@ -443,7 +443,7 @@ catalogue = Catalogue
           , laws = canonical
           , instances = []
           , example = Example "bimap length (+1) (\"hi\", 3)\n-- (2,4)" "import Data.Bifunctor"
-          , detail = "Since base 4.18, fixing any first argument must give a Functor. The graph shows this quantified requirement with one edge."
+          , detail = "Since base 4.18, fixing any first argument must give a Functor. Orion shows this quantified requirement with one edge."
           })
       )
     , ( classEntry Bifoldable

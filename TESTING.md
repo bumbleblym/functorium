@@ -911,7 +911,7 @@ view against the served revision before diagnosing a repeated report.
 
 ### Hierarchy layers
 
-Exercise `#page=functor&layer=proposed` and the current layer with
+Exercise `#orion=functor&layer=proposed` and the current layer with
 `python3 -B test/render.py chromium --group branches`. The journey checks
 history, focus, search by alias and proposed removal on wide and narrow
 screens. Node checks complete parent sets, shared paths, every proposal's

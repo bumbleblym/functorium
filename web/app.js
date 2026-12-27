@@ -30,7 +30,7 @@ function choose(id) {
   drawer=small.matches
   const layer = candidates.has(id) ? 'proposed' : state.layer
   const page = layer==='proposed' && unionOf(state.page).slots.includes(slotOf(id)) ? state.page : locate(id,state.page)
-  update({selected:id, layer, operation:null, page, focused:true, mode:'graph'})
+  update({selected:id, layer, operation:null, page, focused:true, mode:'orion'})
   if(drawer)peek.focus({preventScroll:true})
 }
 function clearFocus() {
@@ -44,7 +44,7 @@ function inspectOperation(operation) {
   // whenever a provider is already here.
   const selected = providers.find(id => state.page.slots.includes(id)) ?? providers[0] ?? state.page.start
   drawer = small.matches
-  update({mode:'graph',operation,selected,page:locate(selected,state.page),focused:false})
+  update({mode:'orion',operation,selected,page:locate(selected,state.page),focused:false})
   if (drawer) peek.focus({preventScroll:true})
 }
 function openSlice(slice, operation = state.operation) {
@@ -76,8 +76,8 @@ function relations(d) {
   const rows=[]
   const add=(name,ids)=>rows.push([name,ids])
   if(d.kind === 'class') {
-    add(state.mode==='graph'&&state.layer==='proposed'?'Current superclasses':'Superclasses',d.parents)
-    add(state.mode==='graph'&&state.layer==='proposed'?'Current subclasses':'Subclasses',childrenOf(d.id))
+    add(state.mode==='orion'&&state.layer==='proposed'?'Current superclasses':'Superclasses',d.parents)
+    add(state.mode==='orion'&&state.layer==='proposed'?'Current subclasses':'Subclasses',childrenOf(d.id))
   }
   for(const [kind,label] of [
     ['equivalence', d.kind === 'presentation'?'Equivalent class':'Equivalent presentation'],
@@ -116,7 +116,7 @@ function defText(d){
 const sections = [
   { key: 'def', title: 'Minimal definition', presentation: 'Presentation',
     mixed: 'Definition and presentation', icon: 'code', render: defText },
-  { key: 'rel', title: 'Relationships', icon: 'graph', render: relations },
+  { key: 'rel', title: 'Relationships', icon: 'orion', render: relations },
   { key: 'laws', title: 'Laws', icon: 'laws', render: lawList },
   { key: 'instances', title: 'Instances', presentation: 'Concrete types',
     mixed: 'Instances and concrete types', icon: 'cube', render: d => instanceList(d) },
@@ -377,12 +377,12 @@ function sectionTitle(section, first, second = first) {
   if (first.kind !== second.kind) return section.mixed
   return first.kind === 'presentation' ? section.presentation : section.title
 }
-function graphTitle() {
+function orionTitle() {
   return state.operation ? operations.get(state.operation).name : state.focused ? state.selected : 'Class hierarchy'
 }
 function showDetails() {
   if (!state.focused) {
-    const heading = esc(graphTitle())
+    const heading = esc(orionTitle())
     const details = state.operation ? operationDetails(state.operation,true) :
       `<div class="hero"><p class="lead">${state.layer==='proposed' ? 'Select a class to inspect its proposals, sources and evidence.' : 'Select a class to trace its prerequisites and explore its operations.'}</p>
        <p>Arrows lead from a superclass to a class that requires it.</p>
@@ -431,12 +431,12 @@ function showDetails() {
 const classSheet=$('#classSheet'),peek=$('#mobilePeek')
 function setDrawer(){
  const open=small.matches&&drawer
- graphGesture.reset()
+ orionGesture.reset()
  classSheet.style.removeProperty('--reveal-class')
  panel.inert=small.matches&&!open
  $('#workspace').inert=open
  peek.setAttribute('aria-expanded',open)
- peek.setAttribute('aria-label',graphTitle()+(open?', collapse details':', expand details'))
+ peek.setAttribute('aria-label',orionTitle()+(open?', collapse details':', expand details'))
  $('.closePane').hidden=!open
  $('#explore').classList.toggle('drawer',open)
 }
@@ -446,7 +446,7 @@ function toggleDrawer(open){
  peek.focus({preventScroll:true})
 }
 function hideDrawer(){toggleDrawer(false)}
-const graphGesture=bindSheetGestures({
+const orionGesture=bindSheetGestures({
  root:$('#explore'),sheet:classSheet,handle:peek,
  scroller:()=>drawer&&$('.detailBody'),
  level:()=>Number(drawer),
@@ -814,7 +814,7 @@ canvas.onpointermove=e=>{
 function release(e){pointers.delete(e.pointerId);if(!pointers.size)canvas.classList.remove('dragging')}
 window.addEventListener('pointerup',release);window.addEventListener('pointercancel',release);
 new ResizeObserver(()=>{
- if(state?.mode==='graph'&&changedSize())drawGraph()
+ if(state?.mode==='orion'&&changedSize())drawGraph()
 }).observe(canvas)
 function nearest(id){
  if(slotOf(id)!==id)return slotOf(id);
@@ -835,11 +835,11 @@ function overview(a,b){
  return esc(a)+' and '+esc(b)+' have no direct superclass relationship. Compare their operations and constraints below.';
 }
 function pick(id,slot){
- return '<div class="pickWrap"><button class="pick" data-pick="'+slot+'" aria-label="Change '+(slot==='a'?'left':'right')+' '+entries[id].kind+', '+esc(id)+'"><span>'+classLabel(id)+'</span>'+icon('down')+'</button><button class="iconBtn" title="Locate '+esc(id)+' on graph" aria-label="Locate '+esc(id)+' on graph" data-go="'+esc(id)+'">'+icon('graph')+'</button></div>';
+ return '<div class="pickWrap"><button class="pick" data-pick="'+slot+'" aria-label="Change '+(slot==='a'?'left':'right')+' '+entries[id].kind+', '+esc(id)+'"><span>'+classLabel(id)+'</span>'+icon('down')+'</button><button class="iconBtn" title="Locate '+esc(id)+' in Orion" aria-label="Locate '+esc(id)+' in Orion" data-go="'+esc(id)+'">'+icon('orion')+'</button></div>';
 }
 function renderCompare(){
  const {a,b}=state, data=[entries[a],entries[b]];
- $('#compare').innerHTML='<div class="compareInner"><div class="compareTitle"><h1>Compare typeclasses</h1><button class="outline" id="goBack">'+icon('graph')+'Graph</button></div>'+
+ $('#compare').innerHTML='<div class="compareInner"><div class="compareTitle"><h1>Compare typeclasses</h1><button class="outline" id="goBack">'+icon('orion')+'Orion</button></div>'+
  '<div class="suggestions">'+contrasts.slice(1,6).map(([l,r])=>'<button data-pair="'+l+','+r+'" class="'+(a===l&&b===r?'on':'')+'">'+l+' <span>/</span> '+r+'</button>').join('')+'</div>'+
  '<div class="pickRow">'+pick(a,'a')+'<button class="iconBtn" id="swap" title="Swap sides" aria-label="Swap sides">'+icon('swap')+'</button>'+pick(b,'b')+'</div>'+
  '<div class="contrast">'+overview(a,b)+'</div><div class="cRow intro">'+data.map(d=>'<div class="col">'+crumb(d)+'<p class="lead">'+esc(d.description)+'</p></div>').join('')+'</div>'+
@@ -849,7 +849,7 @@ function renderCompare(){
  </section>`).join('')+
  '</div>';
  $('#compare').scrollTop=0;
- $('#swap').onclick=()=>compare(b,a);$('#goBack').onclick=()=>update({mode:'graph'});
+ $('#swap').onclick=()=>compare(b,a);$('#goBack').onclick=()=>update({mode:'orion'});
  for(let el of $$('[data-pair]'))el.onclick=()=>compare(...el.dataset.pair.split(','));
  for(let el of $$('[data-pick]'))el.onclick=()=>search(el.dataset.pick);
 }
@@ -917,7 +917,7 @@ function search(slot){
    else input.removeAttribute('aria-activedescendant')
    list.innerHTML=results.length?results.map((id,i)=>{
      const op=operations.get(id)
-     if(op)return `<button role="option" aria-selected="${i===cursor}" id="opt${i}" class="result" data-i="${i}"><span>${esc(op.name)}<small>Operation · ${esc(op.slices.map(s=>slices.get(s).name).join(', ') || 'Class graph')}</small></span><code>${esc(op.signature)}</code></button>`
+     if(op)return `<button role="option" aria-selected="${i===cursor}" id="opt${i}" class="result" data-i="${i}"><span>${esc(op.name)}<small>Operation · ${esc(op.slices.map(s=>slices.get(s).name).join(', ') || 'Orion')}</small></span><code>${esc(op.signature)}</code></button>`
      if(candidates.has(id))return `<button role="option" aria-selected="${i===cursor}" id="opt${i}" class="result" data-i="${i}"><span>${esc(id)}<small>${candidates.get(id).kind} · Proposed hierarchy</small></span><code>${esc(candidates.get(id).alias)}</code></button>`
      let d=entries[id];return '<button role="option" aria-selected="'+(i===cursor)+'" id="opt'+i+'" class="result" data-i="'+i+'"><span>'+esc(id)+'<small>'+esc(d.kind === 'presentation'?'Presentation of '+slotOf(id):d.mod)+'</small></span><code>'+esc(d.op)+'</code></button>';
    }).join(''):'<p class="empty">No matches. Try a name like Apply or an operator like &lt;*&gt;.</p>';
@@ -935,12 +935,12 @@ function search(slot){
  list.onclick=e=>{let row=e.target.closest('[data-i]');if(row)select(+row.dataset.i)};draw();
 }
 function guide(){
- openModal('info','<div class="modalTop">'+icon('book')+'<h2>Reading the graph</h2><button data-close class="iconBtn" aria-label="Close guide">'+icon('close')+'</button></div>'+
+ openModal('info','<div class="modalTop">'+icon('book')+'<h2>Reading Orion</h2><button data-close class="iconBtn" aria-label="Close guide">'+icon('close')+'</button></div>'+
  '<div class="modalBody"><p><b>Solid arrows</b> point from a declared Haskell superclass to the class that requires it. Select a node to trace every prerequisite. Choose Clear focus, click the background or press Esc to see the whole page. Inspect reopens the last operation and highlights its providers.</p>'+
  '<p><b>Dashed arrows</b> show conceptual extensions. For example, compatible bind can be extended with pure, but Bind is not a superclass of Monad. Analogies appear in Relationships. The atlas lists the classes that provide each operation and unit.</p>'+
- '<h3>Proposed hierarchy</h3><p>Switch layers without moving the graph. Choose a class to inspect each arrow and its previous level. Dimmed, struck-through names are proposed removals. Optics arrows mean “works as”.</p>'+
+ '<h3>Proposed hierarchy</h3><p>Switch layers without moving the classes. Choose a class to inspect each arrow and its previous level. Dimmed, struck-through names are proposed removals. Optics arrows mean “works as”.</p>'+
  '<p>Short dashes mark proposals. Longer dashes mark shared operation types, alternating dashes mark mapped laws, and heavy lines mark support for a named interpretation. An example can disprove agreement in another model.</p>'+
- '<h3>Operation slices</h3><p>Open the dropdown showing the current slice to switch slices. A solid underline on the cube marks a supplied operation. A dotted underline marks a unit alone. Select an operation to highlight its providers on the graph. Matching types can have different implementations.</p>'+
+ '<h3>Operation slices</h3><p>Open the dropdown showing the current slice to switch slices. A solid underline on the cube marks a supplied operation. A dotted underline marks a unit alone. Select an operation to highlight its providers in Orion. Matching types can have different implementations.</p>'+
  '<h3>Pages and libraries</h3><p>Switch pages to explore different topics. On Functor, use Branches to zoom into a topic. Use Libraries to filter the Haskell hierarchy by package. Faint dashed outlines mark filtered classes. A selected path keeps its prerequisites visible across packages.</p>'+
  '<h3>Equivalent presentations</h3><p>Switch presentations in the details panel. A ≃ label marks a presentation sharing its class’s position. The arrows always refer to the named class. Search and Compare include both forms and classes.</p>'+
  '<h3>Controls</h3><p>Drag to pan, scroll or pinch to zoom. Select the zoom percentage to return to the selected class. Press <kbd>0</kbd> to fit, <kbd>/</kbd> to search or <kbd>Esc</kbd> to close a panel. Share the URL to include your selection and filters.</p>'+
@@ -976,7 +976,7 @@ function showSlice(id, before){
  if(!projections) $('#sliceName').animate([{opacity:0},{opacity:1}],timing)
 }
 function render(old){
- const g=state.mode==='graph', ops=state.mode==='operations', table=state.mode==='table'
+ const g=state.mode==='orion', ops=state.mode==='operations', table=state.mode==='table'
  // During a gesture only the cube changes. Keep the shell and dropdown still.
  if(ops && old?.mode==='operations') return operationsView.show(state,true)
  if(!ops&&old?.mode==='operations')operationsView.leave()
@@ -991,14 +991,14 @@ function render(old){
  $('#explore').hidden=!g
  $('#compare').hidden=state.mode!=='compare'
  $('#toOperations').setAttribute('aria-current',ops||table)
- const helpLabel = ops ? 'Reading the cubes' : 'Guide and sources'
+ const helpLabel = ops ? 'Reading the cubes' : 'Orion guide and sources'
  $('#guide').title=helpLabel
  $('#guide').setAttribute('aria-label',helpLabel)
- $('#toGraph').setAttribute('aria-current',g)
+ $('#toOrion').setAttribute('aria-current',g)
  $('#toCompare').setAttribute('aria-current',state.mode==='compare')
  if (state.operation) lastOperation=state.operation
  else if (!lastOperation || ops || old?.mode==='operations') lastOperation=state.point.operation
- document.title=(table?slices.get(state.slice).name:ops?'Atlas':g?graphTitle():state.a+' vs '+state.b)+' · Functorium'
+ document.title=(table?slices.get(state.slice).name:ops?'Atlas':g?'Orion · '+orionTitle():state.a+' vs '+state.b)+' · Functorium'
  if(ops)operationsView.show(state,false)
  else if(table){
    $('#sliceContent').innerHTML=tableView(slices.get(state.slice),state.focused?slotOf(state.selected):null,state.operation)
@@ -1011,7 +1011,7 @@ function render(old){
    drawGraph()
    if(old?.selected!==state.selected && (state.focused||state.operation) && $('.node.offstage[aria-pressed=true]'))
      revealNode(slotOf(state.selected))
-   if(old?.selected!==state.selected||old?.mode!=='graph'||old.operation!==state.operation||old.focused!==state.focused||old.layer!==state.layer)showDetails()
+   if(old?.selected!==state.selected||old?.mode!=='orion'||old.operation!==state.operation||old.focused!==state.focused||old.layer!==state.layer)showDetails()
    setDrawer()
  }else renderCompare()
 }
@@ -1019,10 +1019,10 @@ $('#slice').innerHTML=[...slices.values()].map(s=>
   `<option value="${s.id}">${esc(s.name)}</option>`).join('')
 $('#slice').onchange=e=>openSlice(e.target.value)
 $('#toOperations').onclick=()=>{if(state.mode!=='operations')openSlice('cube')}
-$('#toGraph').onclick=()=>{
- if(state.mode==='graph')return
+$('#toOrion').onclick=()=>{
+ if(state.mode==='orion')return
  drawer=false
- update({mode:'graph'})
+ update({mode:'orion'})
 }
 $('#toCompare').onclick=()=>{if(state.mode!=='compare'){if(candidates.has(state.selected)||state.a===state.selected||state.b===state.selected)compare(state.a,state.b);else compare(state.selected,nearest(state.selected))}};
 function help(){
@@ -1041,11 +1041,11 @@ document.addEventListener('keydown',e=>{
   const open=pickers.find(p=>!p.lastElementChild.hidden)
   if(open){closeMenus();open.firstElementChild.focus()}
   else if(drawer)hideDrawer()
-  else if(state.mode==='graph')clearFocus()
+  else if(state.mode==='orion')clearFocus()
   return
  }
  if(e.key==='?'){help();return}
- if(e.metaKey||e.ctrlKey||e.altKey||state.mode!=='graph')return;
+ if(e.metaKey||e.ctrlKey||e.altKey||state.mode!=='orion')return;
  if(drawer)return
  if(e.key==='0')fitGraph();
  if(e.key==='+'||e.key==='=')zoomAt(zoom*1.25);
@@ -1056,7 +1056,7 @@ function navigate(){
   state=readRoute(location.hash,nearest)
   closeMenus()
   if(modal.open)modal.close()
-  drawer=small.matches && state.mode==='graph' && (state.focused||!!state.operation)
+  drawer=small.matches && state.mode==='orion' && (state.focused||!!state.operation)
   render(old)
 }
 window.addEventListener('hashchange',navigate)

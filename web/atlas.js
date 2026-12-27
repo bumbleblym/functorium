@@ -79,15 +79,15 @@ function operationLink(id, name, attribute = 'operation') {
   return `<button data-${attribute}="${esc(id)}">${esc(name)}</button>`
 }
 
-export function operationDetails(id, inGraph = false) {
+export function operationDetails(id, inOrion = false) {
   const op = operations.get(id)
   const places = op.slices.map(s => `<button data-slice="${s}">${slices.get(s).name}</button>`)
-  return `<section tabindex="-1" class="operationFocus">${inGraph ? '' : `<h2>${esc(op.name)}</h2>`}
+  return `<section tabindex="-1" class="operationFocus">${inOrion ? '' : `<h2>${esc(op.name)}</h2>`}
     <p class="shapeNote">One operation up to type isomorphism. Its signatures can be converted into one another, even when their implementations disagree.</p>
     <code>${highlight(op.signature)}</code>
     <h4>Providers</h4><div class="providerLinks">${links(op.providers) || 'No single class provider recorded'}</div>
     <div class="places">${places.join('') || 'Outside the named slices'}
-    ${inGraph ? '' : operationLink(id,'View providers in graph','inspect')}</div>
+    ${inOrion ? '' : operationLink(id,'View providers in Orion','inspect')}</div>
     ${restatements(id)}${disagreements(id)}</section>`
 }
 

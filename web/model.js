@@ -222,31 +222,21 @@ export function graphLayer(page,{layer,selected,focused,hidden}) {
   return {nodes,edges}
 }
 
-const legacy = [
-  ['functor', 'Applicative'],
-  ['functor', 'Monoidal'],
-  ['functor', 'Traversable'],
-  ['composition', 'Monad'],
-  ['profunctor', 'Arrow'],
-  ['functor', 'Contravariant'],
-]
-
 export function readRoute(hash, nearest) {
   const p = new URLSearchParams(hash.slice(1))
-  const old = /^[0-5]$/.test(p.get('view')) && legacy[Number(p.get('view'))]
   const edge = pairs.get((p.get('edge') ?? '').split('~').sort().join('~')) ?? null
-  const preferred = pageById(p.get('page')) ?? pageById(old?.[0])
+  const preferred = pageById(p.get(p.has('compare')?'page':'orion'))
   const valid = (key) => entries[p.get(key)]?.id
   const layer = hasLayers && p.get('layer')==='proposed' ? 'proposed' : 'current'
   const requested = p.get('selected')
   const migrated = candidates.has(requested) ? requested : renames.get(requested)
   const extra = candidates.has(migrated) ? migrated : null
-  const selected = extra ?? valid('selected') ?? (p.has('page') ? preferred?.start : old?.[1]) ?? 'Applicative'
-  const page = p.has('page') && !p.has('compare') && preferred && unionOf(preferred).slots.includes(slotOf(selected)) ? preferred : locate(selected, preferred)
+  const selected = extra ?? valid('selected') ?? preferred?.start ?? 'Applicative'
+  const page = p.has('orion') && !p.has('compare') && preferred && unionOf(preferred).slots.includes(slotOf(selected)) ? preferred : locate(selected, preferred)
   const point = byId.get(p.get('atlas') ?? p.get('operations')) ?? edge?.a ?? initialPoint
   const slice = slices.get(p.get('slice'))?.id ?? 'cube'
   const mode = p.has('compare') ? 'compare' : slice !== 'cube' ? 'table'
-    : !hash || edge || p.has('atlas') || p.has('operations') ? 'operations' : 'graph'
+    : p.has('orion') ? 'orion' : 'operations'
   const operation = operationId(p.get('op')) ?? null
   const a = valid('a') ?? 'Applicative'
   const b = valid('b') ?? 'Monad'
@@ -277,7 +267,7 @@ export function writeRoute({ page, layer, selected, focused, hidden, mode, a, b,
     if (projection) p.set('projection', projection)
     return '#' + p
   }
-  const p = new URLSearchParams({ page: page.id })
+  const p = new URLSearchParams(mode==='compare' ? {page:page.id} : {orion:page.id})
   if (layer==='proposed') p.set('layer','proposed')
   if (focused || mode === 'compare') p.set('selected', selected)
   if (operation) p.set('op', operation)

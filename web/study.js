@@ -54,11 +54,11 @@ export function binaryProvider(op) {
   const [cls] = op.providers
   if (!cls) return 'open question'
   const label = cls === op.className ? 'Haskell class' : esc(cls)
-  return `<button class="outline" data-go="${esc(cls)}" aria-label="Open Haskell class ${esc(cls)} in the class graph">${icon('graph')}${label}</button>`
+  return `<button class="outline" data-go="${esc(cls)}" aria-label="Open Haskell class ${esc(cls)} in Orion">${icon('orion')}${label}</button>`
 }
 
 function classLink(id) {
-  return `<button data-go="${esc(id)}" aria-label="Open ${esc(id)} in the class graph"><span>${classLabel(id)}</span>${icon('graph')}</button>`
+  return `<button data-go="${esc(id)}" aria-label="Open ${esc(id)} in Orion"><span>${classLabel(id)}</span>${icon('orion')}</button>`
 }
 
 function canonicalProviders([base, ...others], methods) {
