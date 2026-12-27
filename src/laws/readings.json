@@ -11487,18 +11487,14 @@
     {
       "rationale": "An impossible alternative should be neutral for associative choice.",
       "conclusions": [
-        {"kind": "original", "contents": [{"lawOwner": {"presentation": "Sum unit"}, "lawName": "Associativity"}, "Derived", "Structural"]},
         {"kind": "original", "contents": [{"lawOwner": {"presentation": "Sum unit"}, "lawName": "Left unit"}, "Derived", "Structural"]},
-        {"kind": "original", "contents": [{"lawOwner": {"presentation": "Sum unit"}, "lawName": "Naturality"}, "Derived", "Structural"]},
         {"kind": "original", "contents": [{"lawOwner": {"presentation": "Sum unit"}, "lawName": "Right unit"}, "Derived", "Structural"]}
       ]
     },
     {
       "rationale": "Injection and flattening should satisfy naturality, associativity and both unit equations.",
       "conclusions": [
-        {"kind": "original", "contents": [{"lawOwner": {"presentation": "Unit & join"}, "lawName": "Associativity"}, "Derived", "Structural"]},
         {"kind": "original", "contents": [{"lawOwner": {"presentation": "Unit & join"}, "lawName": "Left unit"}, "Derived", "Structural"]},
-        {"kind": "original", "contents": [{"lawOwner": {"presentation": "Unit & join"}, "lawName": "Naturality"}, "Derived", "Structural"]},
         {"kind": "original", "contents": [{"lawOwner": {"presentation": "Unit & join"}, "lawName": "Right unit"}, "Derived", "Structural"]}
       ]
     },

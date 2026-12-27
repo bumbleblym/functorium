@@ -2516,37 +2516,28 @@ lawsMonoidal =
         method "fmap" :@ fn QFst :@ (Ref (Presented "pair") :@ "u" :@ Ref (Presented "unit")) =:= "u"
   ]
 
-type SumPairing_Associativity f = forall a. f a -> f a -> f a -> f a
-type SumPairing_Naturality f = forall a b. (a -> b) -> f a -> f a -> f b
+type SumPairing_Associativity f = forall a b c. f a -> f b -> f c -> f (Either a (Either b c))
+type SumPairing_Naturality f = forall a b c d. (a -> c) -> (b -> d) -> f a -> f b -> f (Either c d)
 
 lawsSumPairing :: [Spec]
 lawsSumPairing =
   [ Spec ''SumPairing_Associativity $
-      Law "Associativity" [ForAll ("u" :| ["v", "w"])] $
-          method "<!>" :@ (method "<!>" :@ "u" :@ "v") :@ "w" =:=
-            method "<!>" :@ "u" :@ (method "<!>" :@ "v" :@ "w")
+      Law "Associativity" [ForAll ("u" :| ["v","w"]),assocSum] $
+        method "fmap" :@ Ref (LocalName "assocsum") :@ (branch :@ (branch :@ "u" :@ "v") :@ "w") =:=
+          branch :@ "u" :@ (branch :@ "v" :@ "w")
   , Spec ''SumPairing_Naturality $
-      Law "Naturality" [ForAll ("f" :| ["u", "v"])] $
-          "f" `mappedOver` method "<!>" :@ "u" :@ "v" =:=
-            method "<!>" :@ ("f" `mappedOver` "u") :@ ("f" `mappedOver` "v")
+      Law "Naturality" [ForAll ("f" :| ["g","u","v"])] $
+        method "fmap" :@ (fn QSplit :@ "f" :@ "g") :@ (branch :@ "u" :@ "v") =:=
+          branch :@ ("f" `mappedOver` "u") :@ ("g" `mappedOver` "v")
   ]
+  where branch = Ref (Presented "branch")
 
-type SumUnit_Associativity f = forall a. f a -> f a -> f a -> f a
-type SumUnit_Naturality f = forall a b. (a -> b) -> f a -> f a -> f b
 type SumUnit_LeftUnit f = forall a. f a -> f a
 type SumUnit_RightUnit f = forall a. f a -> f a
 
 lawsSumUnit :: [Spec]
 lawsSumUnit =
-  [ Spec ''SumUnit_Associativity $
-      Law "Associativity" [ForAll ("u" :| ["v", "w"])] $
-          method "<!>" :@ (method "<!>" :@ "u" :@ "v") :@ "w" =:=
-            method "<!>" :@ "u" :@ (method "<!>" :@ "v" :@ "w")
-  , Spec ''SumUnit_Naturality $
-      Law "Naturality" [ForAll ("f" :| ["u", "v"])] $
-          "f" `mappedOver` method "<!>" :@ "u" :@ "v" =:=
-            method "<!>" :@ ("f" `mappedOver` "u") :@ ("f" `mappedOver` "v")
-  , Spec ''SumUnit_LeftUnit $
+  [ Spec ''SumUnit_LeftUnit $
       Law "Left unit" [ForAll ("v" :| [])] $
         method "fmap" :@ (fn QEither :@ fn QAbsurd :@ fnId) :@ (Ref (Presented "branch") :@ Ref (Presented "none") :@ "v") =:=
           "v"
@@ -2563,33 +2554,23 @@ lawsJoin :: [Spec]
 lawsJoin =
   [ Spec ''Join_Associativity $
       Law "Associativity" [] $
-        method "join" .:. method "join" =:= method "join" .:. method "fmap" :@ method "join"
+        Ref (Presented "join") .:. Ref (Presented "join") =:= Ref (Presented "join") .:. method "fmap" :@ Ref (Presented "join")
   , Spec ''Join_Naturality $
       Law "Naturality" [ForAll ("f" :| [])] $
-        method "fmap" :@ "f" .:. method "join" =:=
-          method "join" .:. method "fmap" :@ (method "fmap" :@ "f")
+        method "fmap" :@ "f" .:. Ref (Presented "join") =:=
+          Ref (Presented "join") .:. method "fmap" :@ (method "fmap" :@ "f")
   ]
 
-type UnitAndJoin_Associativity m = forall a. m (m (m a)) -> m a
 type UnitAndJoin_LeftUnit m = forall a. m a -> m a
 type UnitAndJoin_RightUnit m = forall a. m a -> m a
-type UnitAndJoin_Naturality m = forall a b. (a -> b) -> m (m a) -> m b
 
 lawsUnitAndJoin :: [Spec]
 lawsUnitAndJoin =
-  [ Spec ''UnitAndJoin_Associativity $
-      Law "Associativity" [] $
-        Ref (Presented "join") .:. Ref (Presented "join") =:=
-          Ref (Presented "join") .:. method "fmap" :@ Ref (Presented "join")
-  , Spec ''UnitAndJoin_LeftUnit $
+  [ Spec ''UnitAndJoin_LeftUnit $
       Law "Left unit" [] $ Ref (Presented "join") .:. method "pure" =:= fnId
   , Spec ''UnitAndJoin_RightUnit $
       Law "Right unit" [] $
         Ref (Presented "join") .:. method "fmap" :@ method "pure" =:= fnId
-  , Spec ''UnitAndJoin_Naturality $
-      Law "Naturality" [ForAll ("f" :| [])] $
-        method "fmap" :@ "f" .:. Ref (Presented "join") =:=
-          Ref (Presented "join") .:. method "fmap" :@ (method "fmap" :@ "f")
   ]
 
 type ApplyTransformation_Naturality f g = forall a b. (forall x. f x -> g x) -> (a -> b) -> f a -> g b

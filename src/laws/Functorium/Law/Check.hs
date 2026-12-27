@@ -52,9 +52,13 @@ checkBook = concat <$> sequence
    [check (formOwner f) False (formVocabulary f) (formSpecs f) | f <- localIds] ++
    [check c True [] (toList specs) | k <- localIds, let (c,specs) = transformationSpecs k])
   where
+    isPresentation PresentationRef{} = True
+    isPresentation _ = False
     checked x = either (fail . Text.unpack) pure x
     check c isSet vocab specs = do
       uses <- traverse (\(Spec _ statement) -> checked (resolveUses c vocab statement)) specs
+      unless (null vocab || all (any (isPresentation . snd) . toList) uses)
+        (fail "A presentation equation must mention a presented operation")
       _ <- checked (uniqueLaws (map (fmap snd) uses))
       -- An explicitly selected second instance (e.g. foldr' on lists)
       -- cannot discharge the obligation for the class under review.
@@ -196,8 +200,10 @@ presentation :: TH.Type -> ClassId -> Text -> TH.ExpQ
 presentation f Apply "pair" = [| \x y -> $(methodAt [f] Apply "<.>") ((,) <$> x) y |]
 presentation f Applicative "pair" = [| \x y -> $(methodAt [f] Applicative "<*>") ((,) <$> x) y |]
 presentation f Applicative "unit" = [| $(methodAt [f] Applicative "pure") () |]
+presentation f Alt "branch" = presentation f Plus "branch"
 presentation f Plus "branch" = [| \x y -> $(methodAt [f] Alt "<!>") (Left <$> x) (Right <$> y) |]
 presentation f Plus "none" = [| $(methodAt [f] Plus "zero") :: $(pure f) Void |]
+presentation f Bind "join" = [| \x -> $(methodAt [f] Bind "join") x |]
 presentation f Monad "join" = TH.appTypeE [| join |] (pure f)
 presentation _ c n = fail ("Unknown operation " ++ show (c,n))
 
