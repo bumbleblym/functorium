@@ -339,27 +339,6 @@ function sourceSpelling(text, {kind,contents}) {
     }
     case 'booleanPremise':
       return withoutDefinitions(text,contents ?? []).replace(' = True  ⇒  ',' ==> ')
-    default: return archivedSpelling(text,kind,contents)
-  }
-}
-
-function archivedSpelling(text,kind,contents) {
-  assert(frontendOnly && raw.schemaVersion < 5,kind)
-  switch (kind) {
-    case 'qualifyFunction':
-      return contents.reduceRight((s,[before,after]) => s.replaceAll(after,before),text)
-    // Before schema 2 these aliases carried no operands.
-    case 'qualifyList': return text.replace(' = List.', ' = ')
-    case 'qualifyNonEmpty': return text.replace(' = NonEmpty.', ' = ')
-    case 'listOperations': return text.replaceAll('length','List.length').replace('product','List.product')
-    case 'nullHypothesis': return text.replace('null ts = True  ⇒  ','null ts ==> ')
-    case 'constantTraversal': return text.replace('null ts = True  ⇒  let traverseC = \\h -> traverse h in\n','null ts ==> ')
-    case 'alignSection': return text.replace('\\x -> align x nil','(`align` nil)').replace('align nil','(nil `align`)')
-    case 'productSymbols':
-      return text.replace('let assoc = \\(a, (b, c)) -> ((a, b), c) in\n','')
-        .replace('***','×').replace('pair (fmap f u) (fmap g v)','fmap f u ⋆ fmap g v')
-        .replace('pair (pair u v) w','(u ⋆ v) ⋆ w').replace('pair u (pair v w)','u ⋆ (v ⋆ w)')
-        .replace(/pair (\w+) (\w+)/g,'$1 ⋆ $2')
     default: return undefined
   }
 }
@@ -552,7 +531,19 @@ function auditBook(classes) {
           const [id,name] = lawKey(e.disposition.contents)
           assert.equal(id,'Traversable')
           const credits = attribution('Traversable',name).readings
-          assert(credits.some(l => key(l) === address('moduleSection',[concepts[id].module,entries[id].section])))
+          // A class may have readings in several sections. Follow this
+          // particular law to its module and check the declaration there.
+          const cites = (location,law) => location.kind === 'moduleSection' &&
+            location.contents[0] === concepts[id].module && recorded.get(key(location))?.some(({disposition:d}) => {
+              if (d.kind !== 'written') return false
+              const [owner,title] = lawKey(d.contents)
+              return owner === id && title === law
+            })
+          const sections = credits.filter(location => cites(location,name))
+          assert.equal(sections.length,1,name)
+          const [section] = sections
+          assert(!cites(section,'missing law'))
+          if (entries[id].section) assert.equal(section.contents[1],entries[id].section)
           return name
         })
         assert.deepEqual(names.sort(),['Composition','Identity','Naturality'])
@@ -771,10 +762,18 @@ function auditBook(classes) {
   // Frozen releases encoded some transcriptions as operand rewrites.
   // Check those historical quotes, operands and complete printed equations
   // as a unit, without executing any of the retired transformations.
-  if (retired.length || [3,4].includes(raw.schemaVersion))
-    assert.equal(createHash('sha256').update(JSON.stringify(retired.sort())).digest('hex'),
-      '5c116506f8b989dac8ef45f6bb3d105ed9cff12386afb8eb1fb3e9ae50312234',
-      'Archived transcriptions differ from releases 5b43edb and 2ffc60b')
+  if ((normalised && raw.schemaVersion < 5) || retired.length) {
+    assert(frontendOnly)
+    const digest = createHash('sha256').update(JSON.stringify(retired.sort())).digest('hex')
+    const shared = '5c116506f8b989dac8ef45f6bb3d105ed9cff12386afb8eb1fb3e9ae50312234'
+    const releases = new Map([
+      [1,'a8fecaa27221e091068cdd4e71d8105ea006da83645d3675a7518b2b96adc079'], // 589fc84
+      [2,'6b78eb1ce7059d65c280b95d93bdb760e856e67cf24b380aba48fbc5500a9e12'], // 72b95ec
+      [3,shared], [4,shared], // 5b43edb, 2ffc60b
+    ])
+    assert.equal(digest,releases.get(raw.schemaVersion),
+      'Archived transcriptions differ from the published snapshot')
+  }
   assert.deepEqual([...expected.keys()],[])
   const active = new Set(), visited = new Set()
   function visit(at) {

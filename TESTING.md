@@ -704,9 +704,11 @@ Run `npm test` in `nix develop` for Cabal, export and Node checks. Use
 [existing JSON snapshot](README.md#development). It reports
 `dist/revision.txt` when supplied. Stale exports trigger a warning.
 Missing JSON files, malformed data and incompatible frontend behaviour
-still fail. For schema 3 and 4 snapshots, Node checks the digest of the
-retired transcriptions, including each quotation, operands and rendered
-equation. Schema 5 freezes the earlier transcription payloads. Schema 6
+still fail. For the normalised readings in archived schemas 1 through 4,
+Node checks the digest of the retired transcriptions, including each
+quotation, operands and rendered equation. Cross-check a paper's laws
+against their own module readings even when the class has several
+sections. Schema 5 freezes the earlier transcription payloads. Schema 6
 freezes the quotes, equations, reasons and article notes where it combined
 source spellings with repairs. Current exports reject retired and unknown
 spelling rules.
