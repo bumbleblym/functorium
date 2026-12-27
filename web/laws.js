@@ -158,7 +158,7 @@ export const ownerId = owner => owner.class ?? owner.presentation ?? owner.set
 
 // Expand symbol references in traversal order. Tokens use those same
 // identities after the printer rearranges an application into infix form.
-export function projectLaw(tree,env,scope) {
+export function projectLaw(tree,env,scope,grouping='display') {
   const identifiers = []
   function ref(i) {
     const r = env.refs[i]
@@ -217,10 +217,17 @@ export function projectLaw(tree,env,scope) {
     const name = render({kind:'ref',contents:r})
     return args.length ? parens([name,' ',join(args.map(binder),' ')]) : name
   }
-  function render(e,outer,side,peers=[]) {
+  // The reading check asks the same printer for necessary delimiters
+  // and for every complete subexpression that could carry a group.
+  function render(e,outer,side,peers=[],final=true) {
+    const doc = node(e,outer,side,peers,final)
+    return grouping === 'all' ? parens(doc) : doc
+  }
+  function node(e,outer,side,peers,final) {
     const {kind,contents:c} = e
-    const wrap = ([p,a],doc) => !outer || p > outer[0] ||
-      (p === outer[0] && a === side && outer[1] === side) ? doc : parens(doc)
+    const needs = ([p,a]) => outer && (p < outer[0] ||
+      (p === outer[0] && (a !== side || outer[1] !== side)))
+    const wrap = (inner,doc) => needs(inner) ? parens(doc) : doc
     if (kind === 'natural' || kind === 'variable') return String(c)
     if (kind === 'ref') return op(c) ? parens(token(c)) : token(c)
     const [f,arg] = c
@@ -229,22 +236,25 @@ export function projectLaw(tree,env,scope) {
       if (f.length === 1 && f[0].kind === 'parameter' && x?.kind === 'variable' &&
           x.contents === f[0].contents && op(r) && r !== env.minus && !uses(x.contents,y))
         return parens([token(r),' ',render(y,op(r),right)])
-      return wrap([-1,'NonAssociative'],['\\',f[0].kind === 'lazy' ? ' ' : '',join(f.map(binder),' '),' -> ',render(arg)])
+      const lambda = ['\\',f[0].kind === 'lazy' ? ' ' : '',join(f.map(binder),' '),' -> ',render(arg)]
+      if (grouping === 'required' && final && side === right && outer !== app) return lambda
+      return wrap([-1,'NonAssociative'],lambda)
     }
     const [r,x,y] = binary(e)
     if (r && r === env.pair) return parens([render(x),comma,' ',render(y)])
     if (op(r)) {
       function child(t,s) {
-        const opposite = peers.some(other => {
+        const opposite = grouping === 'display' && peers.some(other => {
           const [h,a,b] = binary(other)
           return h === r && nested(s === left ? b : a,r)
         })
-        return opposite && nested(t,r) ? parens(render(t)) : render(t,op(r),s)
+        const atEnd = s === right && (final || needs(op(r)))
+        return opposite && nested(t,r) ? parens(render(t)) : render(t,op(r),s,[],atEnd)
       }
       return wrap(op(r),[child(x,left),' ',token(r),' ',child(y,right)])
     }
-    if (op(head(f))) return parens([render(arg,op(head(f)),left),' ',token(head(f))])
-    return wrap(app,[render(f,app,left),' ',render(arg,app,right)])
+    if (op(head(f))) return parens([render(arg,op(head(f)),left,[],false),' ',token(head(f))])
+    return wrap(app,[render(f,app,left,[],false),' ',render(arg,app,right,[],false)])
   }
   for (const {kind,contents:c} of premises) {
     if (kind === 'define') write(['let ',c[0],' = ',render(c[1]),' in\n'])

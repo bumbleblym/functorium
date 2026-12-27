@@ -120,8 +120,12 @@ direction, parentheses and the number of equalities matter.
   quotation. It checks the full rendering and requires the quote to survive
   intact after normalisation. For example, the naturality equation for
   `traverse` gets the premise `t is an ApplicativeTransformation`.
-* Use `notation` only for a checked change of spelling, such as grouping
-  at a different fixity. For `infixNotation` assign source glyphs to
+* Use `notation` only for a checked change of spelling. Parentheses
+  may highlight an existing subexpression. They must preserve the
+  application tree, operator precedence, associativity and lambda scope.
+  For example, `(f g) x` and `f g x` have the same structure. Correcting
+  `f g x` to `f (g x)` requires an `erratum`.
+  For `infixNotation` assign source glyphs to
   unambiguous builtin or presentation references, such as `⋆` for
   `pair`. Both checkers print the original expressions with those
   operators. Haskell applies any further steps to the quotation and Node

@@ -59,7 +59,7 @@ rendering = renderingWith (builtin QPair) (builtin QMinus) operator
 renderingWith :: LawIdentifier -> LawIdentifier -> (LawIdentifier -> Maybe Operator) -> Law -> Rendering
 renderingWith pair minus fixity law = Rendering printed typeset alternatives
   where
-    printed = Syntax.renderLaw pair minus fixity law
+    printed mode = foldMap fst (Syntax.lawPartsWith mode pair minus fixity law)
     byName = Map.fromListWith Set.union [(spelling r,Set.singleton r) | r <- identifiers law]
     eligible = Map.mapMaybe unique byName
     unique rs = case Set.toList rs of
@@ -79,7 +79,7 @@ renderingWith pair minus fixity law = Rendering printed typeset alternatives
       where
         glyphs = [backtick n | n <- Map.keys eligible, backtick n `Text.isInfixOf` q] ++
           [g | c <- Set.toList (Set.fromList (Text.unpack (Text.filter symbolic q))),
-               let g = Text.singleton c, Text.count g q > Text.count g printed]
+               let g = Text.singleton c, Text.count g q > Text.count g (printed DisplayGroups)]
         assign _ [] = [[]]
         assign ns (g:gs) = [(n,g):rest | n <- ns, valid n g, rest <- assign (filter (/=n) ns) gs]
 
@@ -94,7 +94,7 @@ renderingWith pair minus fixity law = Rendering printed typeset alternatives
                      | otherwise = fixity r
           emit (t,Just r) = Map.findWithDefault t r symbols
           emit (t,_) = t
-      pure (foldMap emit (Syntax.lawParts pair minus sourceOp law))
+      pure (\mode -> foldMap emit (Syntax.lawPartsWith mode pair minus sourceOp law))
 
 equation :: Law -> Text
 equation = Syntax.renderLaw (builtin QPair) (builtin QMinus) operator

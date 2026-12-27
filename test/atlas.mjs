@@ -289,7 +289,7 @@ function withoutDefinitions(text,defs) {
 
 // Reprint the indexed expressions, changing only the indicated glyphs
 // and their fixities. The source record cannot supply new operands.
-function infixSpelling(owner,name,[names,steps]) {
+function lawPrinter(owner,name,names=[]) {
   const {symbols,blocks} = raw.lawBook
   const tree = blocks.find(b => ownerId(b.owner) === owner).definitions.find(l => l.name === name)
   const env = {refs:symbols.map(([r]) => r),fixities:new Map()}
@@ -299,7 +299,7 @@ function infixSpelling(owner,name,[names,steps]) {
   })
   const {identifiers,equation} = projectLaw(tree,env)
   assert.equal(equation,lawOf(owner,name).equation)
-  assert(names.length && new Set(names.map(([n]) => n)).size === names.length)
+  assert.equal(new Set(names.map(([n]) => n)).size,names.length)
   assert.equal(new Set(names.map(([,glyph]) => glyph)).size,names.length)
   for (const [n,glyph] of names) {
     assert(/^\p{S}$/u.test(glyph) && glyph.codePointAt(0)>127 || /^[\p{L}\p{N}]+$/u.test(n) && glyph==='`'+n+'`')
@@ -308,10 +308,23 @@ function infixSpelling(owner,name,[names,steps]) {
     const [r] = refs
     assert(['builtin','presentation'].includes(r.kind))
     const printed = {...r,name:glyph}
-    env.refs[env.refs.indexOf(r)] = printed
+    const index = env.refs.indexOf(r)
+    env.refs[index] = printed
+    const role = symbols[index][2]
+    if (role) env[role] = printed
     env.fixities.set(printed,[0,'NonAssociative'])
   }
-  return steps.reduceRight((text,step) => sourceSpelling(text,step),projectLaw(tree,env).equation)
+  return mode => mode === 'display' && !names.length ? equation : projectLaw(tree,env,undefined,mode).equation
+}
+
+function infixSpelling(owner,name,[names,steps]) {
+  assert(names.length)
+  const emit = lawPrinter(owner,name,names)
+  const source = steps.reduceRight((text,step) => sourceSpelling(text,step),emit('display'))
+  const rest = steps.filter(step => !['group','ungroup'].includes(step.kind))
+  if (rest.length !== steps.length)
+    assert(sameGrouping(mode => rest.reduceRight((text,step) => sourceSpelling(text,step),emit(mode)),source))
+  return source
 }
 
 function sourceSpelling(text, {kind,contents}) {
@@ -361,16 +374,49 @@ function parentheses(text) {
   if (!stack.length) return {bare,spans}
 }
 
-function sameGrouping(x,y) {
-  const a = parentheses(normal(x)), b = parentheses(normal(y))
-  if (!a || !b || a.bare !== b.bare || x.split('()').length !== y.split('()').length) return false
-  const [less,more] = a.spans.length <= b.spans.length ? [a.spans,b.spans] : [b.spans,a.spans]
-  for (const {range} of less) {
-    const i = more.findIndex(s => s.range === range)
-    if (i < 0) return false
-    more.splice(i,1)
+function sameGrouping(emit,quote) {
+  const text = normal(emit('display')), q = normal(quote)
+  if (text === q) return true
+  const a = parentheses(text), b = parentheses(q)
+  if (!a || !b || a.bare !== b.bare || text.split('()').length !== q.split('()').length) return false
+  const contains = (outer,inner) => {
+    const ranges = outer.spans.map(s => s.range)
+    return inner.spans.every(({range}) => {
+      const i = ranges.indexOf(range)
+      if (i < 0) return false
+      ranges.splice(i,1)
+      return true
+    })
   }
-  return true
+  if (contains(a,b)) return contains(b,parentheses(normal(emit('required'))))
+  const allowed = new Set(parentheses(normal(emit('all'))).spans.map(s => s.range))
+  return contains(b,a) && b.spans.every(s => allowed.has(s.range))
+}
+
+// Exercise the reader with independent trees and fixities. A spelling
+// cannot decide its own associativity by choosing a different glyph.
+{
+  const variable = contents => ({kind:'variable',contents})
+  const app = (f,x) => ({kind:'apply',contents:[f,x]})
+  const op = (index,x,y) => app(app({kind:'ref',contents:index},x),y)
+  const [f,g,x] = ['f','g','x'].map(variable)
+  const refs = ['#','@'].map(name => ({kind:'builtin',name}))
+  const emit = (expr,assoc='AssociatesLeft') => {
+    const fixities = new Map([[refs[0],[4,assoc]],[refs[1],[5,'AssociatesLeft']]])
+    const tree = {name:'Fixture',premises:[],expressions:[expr,variable('z')]}
+    return mode => projectLaw(tree,{refs,fixities},undefined,mode).equation
+  }
+  assert(!sameGrouping(emit(app(f,app(g,x))),'f g x = z'))
+  assert(!sameGrouping(emit(app(app(f,g),x)),'f (g x) = z'))
+  assert(sameGrouping(emit(app(app(f,g),x)),'(f g) x = z'))
+  assert(!sameGrouping(emit(op(1,op(0,f,g),x)),'f # g @ x = z'))
+  assert(sameGrouping(emit(op(0,f,op(1,g,x))),'f # (g @ x) = z'))
+  const chain = op(0,f,op(0,g,x))
+  for (const a of ['AssociatesLeft','AssociatesRight','NonAssociative'])
+    assert.equal(sameGrouping(emit(chain,a),'f # g # x = z'),a === 'AssociatesRight')
+  const lambda = {kind:'lambda',contents:[[{kind:'parameter',contents:'x'}],app(f,x)]}
+  assert(sameGrouping(emit(op(0,g,lambda)),'g # \\x -> f x = z'))
+  assert(!sameGrouping(emit(op(0,op(0,g,lambda),f)),'g # \\x -> f x # f = z'))
 }
 
 // Recover possible operator spellings without consulting a correction.
@@ -407,15 +453,15 @@ function notationExplains(owner,name,quote) {
   for (const [binder,n] of quote.matchAll(/\\(\p{Ll}[\p{L}\p{N}_']*) ->/gu))
     if (quote.split(/[^\p{L}\p{N}_']+/u).filter(x => x === n).length === 1)
       variants.push(quote.replace(binder,'\\_ ->'))
-  function explains(text) {
-    if (variants.some(q => sameGrouping(text,q)) ||
-        steps.some(step => sameGrouping(sourceSpelling(text,step),quote))) return true
-    const prefix = text.match(/^let .+ in\n/)
-    return !!prefix && explains(text.slice(prefix[0].length))
+  function explains(emit) {
+    if (variants.some(q => sameGrouping(emit,q)) ||
+        steps.some(step => sameGrouping(mode => sourceSpelling(emit(mode),step),quote))) return true
+    const prefix = /^let .+ in\n/
+    return prefix.test(emit('display')) && explains(mode => emit(mode).replace(prefix,''))
   }
-  if (explains(law.equation)) return true
+  if (explains(lawPrinter(owner,name))) return true
   for (const names of infixCandidates(law,quote))
-    if (explains(infixSpelling(owner,name,[names,[]]))) return true
+    if (explains(lawPrinter(owner,name,names))) return true
   return false
 }
 
@@ -777,6 +823,8 @@ function auditBook(classes) {
               assert.equal(normal(printed),normal(prefix + quoted),passage)
             } else {
               assert.equal(kind,'notation')
+              if (raw.schemaVersion >= 7 && ['group','ungroup'].includes(how.kind))
+                assert(sameGrouping(lawPrinter(owner,name),quoted),passage)
               const source = how.kind === 'infixNotation'
                 ? infixSpelling(owner,name,how.contents) : sourceSpelling(printed,how)
               if (source === undefined) {

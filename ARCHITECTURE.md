@@ -108,7 +108,13 @@ require an erratum with the original and its repair. To exclude spelling
 changes from errata, the reading audit tries the notation rules using
 the quotation and the checked law. It infers possible infix spellings
 from symbols in the quotation and unambiguous references in the law.
-The replacement supplies no input to this search.
+The replacement supplies no input to this search. For both ordinary and
+infix spellings, the typed printer determines which parentheses are
+required and which spans correspond to complete subexpressions. The
+source must retain required groups and can group only those spans.
+A lambda on the right of an infix operator can omit parentheses at the
+end of an expression. An operator following the lambda would extend
+its body unless a delimiter intervenes.
 A retrieved page needs a URL and date. An
 archive URL and a SHA-256 digest can be supplied independently. Our own claims have
 provenance (`Derived`, `Proposed` or `Corrected`) and a kind

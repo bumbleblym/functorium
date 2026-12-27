@@ -158,7 +158,11 @@ a different faulty original, a wrong repair and a blank reason. Relabel
 each notation as an erratum with the exact printed equation as its repair.
 Require rejection even for grouped expressions or a new infix glyph.
 Check that reversing the operands, moving a group across an operand or
-dropping a unit can still justify a correction. Check
+dropping a unit can still justify a correction. Test grouping in both
+directions on nested applications, left and right association, mixed
+precedence, and a lambda followed by another operator. Apply the same
+checks to infix reprints. Require a notation suggestion for redundant
+grouping and no such suggestion for a wrong repair or original. Check
 that `≡` normalises to `=` and `≣` does not. Require each fault to fail.
 Derive module sections and document locations from the tree and compare
 the flat projection with it. Exercise cycles through different locations

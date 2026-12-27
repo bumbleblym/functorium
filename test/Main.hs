@@ -597,7 +597,7 @@ checkHierarchy = do
 -- Only a real law can supply an alternative infix rendering.
 validateText :: LawRecord -> [(LawRef,Text.Text)] -> Either Text.Text ()
 validateText record fixtures = validateReadings record
-  [(r,Rendering t (const Nothing) (const [])) | (r,t) <- fixtures]
+  [(r,Rendering (const t) (const Nothing) (const [])) | (r,t) <- fixtures]
 
 checkCatalogue :: IO ()
 checkCatalogue = do
@@ -697,7 +697,8 @@ checkCatalogue = do
       claim q = Claim { docPassage = q, docEquation = Just q, docCorrection = Nothing, docDisposition = Written ref Required }
       sample es = functorDocs (\c -> c { clsDoc = passagesOf es }) empty
       one = [(ref,"fmap id = id")]
-      readOne es = validateText (sample es) one
+      readOne es = validateReadings (sample es)
+        [(ref,rendering (Law "Identity" [] (Conclusion (Ref (MethodRef Functor "fmap") :@ Ref (builtin QId)) (Ref (builtin QId)) [])))]
       rejectsTree tree = isLeft (validateText tree [])
   check "empty readings are mandatory, unique, versioned and attached to declarations" $
     validateText empty [] == Right () &&
@@ -801,6 +802,45 @@ checkCatalogue = do
     let verify q t = validateText (sample [(claim q) { docCorrection = Just (Erratum "Structure" q t) }]) [(ref,t)]
     in verify "x = (a . b) . c" "x = a . (b . c)" == Right () &&
        verify "x = f ()" "x = f" == Right ()
+  let compareGrouping lhs q rule =
+        let law = Law "Identity" [] (Conclusion lhs "z" [])
+            verify fix = validateReadings (sample [(claim q) { docCorrection = Just fix }]) [(ref,rendering law)]
+        in (verify (Notation "Source grouping" rule),verify (Erratum "Structure" q (equation law)))
+      structural lhs q rule = case compareGrouping lhs q rule of
+        (Left _,Right ()) -> True
+        _ -> False
+      redundant lhs q rule = case compareGrouping lhs q rule of
+        (Right (),Left why) -> "notation" `Text.isInfixOf` why
+        _ -> False
+      group part = Group (part :| [])
+      ungroup part = Ungroup (part :| [])
+      addition = Ref (builtin QPlus)
+      times = Ref (builtin QTimes)
+      dot = Ref (builtin QDot)
+      apply = Ref (MethodRef Applicative "<*>")
+      bind = Ref (MethodRef Monad ">>=")
+      lam = Lambda ("x" :| []) ("f" :@ "x")
+  check "grouping must preserve the typed application tree in both directions" $
+    structural ("f" :@ ("g" :@ "x")) "f g x = z" (group "g x") &&
+    structural ("f" :@ "g" :@ "x") "f (g x) = z" (ungroup "g x") &&
+    redundant ("f" :@ "g" :@ "x") "(f g) x = z" (ungroup "f g")
+  check "grouping observes typed precedence, associativity and the extent of a lambda" $
+    structural (times :@ (addition :@ "a" :@ "b") :@ "c") "a + b * c = z" (group "a + b") &&
+    structural (apply :@ "a" :@ (apply :@ "b" :@ "c")) "a <*> b <*> c = z" (group "b <*> c") &&
+    structural (dot :@ (dot :@ "a" :@ "b") :@ "c") "a . b . c = z" (group "a . b") &&
+    redundant (addition :@ (times :@ "a" :@ "b") :@ "c") "(a * b) + c = z" (ungroup "a * b") &&
+    redundant (bind :@ "m" :@ lam) "m >>= \\x -> f x = z" (group "\\x -> f x") &&
+    structural (bind :@ (bind :@ "m" :@ lam) :@ "g") "m >>= \\x -> f x >>= g = z" (group "\\x -> f x") &&
+    structural ("m" :@ lam) "m \\x -> f x = z" (group "\\x -> f x")
+  check "infix reprinting cannot make nested application optional" $
+    let sourceOp = InfixNotation (("seq","`seq`") :| []) [group "g x"]
+        term = Ref (builtin QSeq) :@ "a" :@ ("f" :@ ("g" :@ "x"))
+    in structural term "a `seq` f g x = z" sourceOp
+  check "a bad repair or misquoted original does not recommend notation" $
+    let verify q t = readOne [(claim "fmap x = id") { docCorrection = Just (Erratum "Source fault" q t) }]
+        noHint (Left why) = not ("notation" `Text.isInfixOf` why)
+        noHint _ = False
+    in noHint (verify "fmap x = id" "fmap wrong = id") && noHint (verify "other" "fmap id = id")
   check "no documented notation can masquerade as a correction of the typed equation" $
     let typed = Map.fromList [(LawRef owner (name l),l) | (owner,_,ls) <- Book.book, l <- ls]
         fixtures = [(q,typed Map.! r) | LawReading _ es <- lawReadings audit, e <- es,
