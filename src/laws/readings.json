@@ -11763,9 +11763,9 @@
       ]
     },
     {
-      "rationale": "A total map from Rep f supports lookup, pointwise pairing and left catch. Retain Distributive and recover the distribution by tabulating each output position.",
+      "rationale": "Tabulation recovers distribution and lookup is total. Left projection supplies a possible choice here and for constant functors. A chosen construction alone does not impose a superclass.",
       "conclusions": [
-        {"kind": "proposes", "contents": {"kind": "parentsOf", "contents": ["Representable", ["Union", "Fallback", "TotalLookup", "Distributive"]]}}
+        {"kind": "proposes", "contents": {"kind": "parentsOf", "contents": ["Representable", ["TotalLookup", "Distributive"]]}}
       ]
     },
     {
@@ -11817,17 +11817,11 @@
       ]
     },
     {
-      "rationale": "Phantom names the ignored parameter. Neither direction of mapping needs to inspect a value of that type.",
+      "rationale": "A phantom functor is constant at c = f (). Map to unit and contramap back to change the parameter. Const c has no occupied positions and withering preserves c. Proxy is Const (), the terminal functor. The empty functor data VoidF a is Const Void, the initial functor. Neither has every structure. In particular VoidF cannot supply pure and Proxy cannot supply extract.",
       "conclusions": [
         {"kind": "proposes", "contents": {"kind": "introduce", "contents": ["Phantom", "Phantom"]}},
-        {"kind": "proposes", "contents": {"kind": "parentsOf", "contents": ["Phantom", ["Functor", "Contravariant"]]}}
-      ]
-    },
-    {
-      "rationale": "EmptyShape names the unique shape with no data, avoiding the concrete type name Proxy. Empty keys permit total indexing without any occupied position.",
-      "conclusions": [
-        {"kind": "proposes", "contents": {"kind": "introduce", "contents": ["EmptyShape", "Proxy"]}},
-        {"kind": "proposes", "contents": {"kind": "parentsOf", "contents": ["EmptyShape", ["Phantom", "Alternative", "Decidable", "Filterable", "AffineShape", "Representable"]]}}
+        {"kind": "proposes", "contents": {"kind": "parentsOf", "contents": ["Phantom", ["Contravariant", "Witherable", "AffineShape"]]}},
+        {"kind": "proposes", "contents": {"kind": "derivesOperation", "contents": ["Phantom", "shape/phantom"]}}
       ]
     },
     {
@@ -12138,6 +12132,24 @@
       "rationale": "Reinjection always gives a singleton.",
       "conclusions": [
         {"kind": "supports", "contents": ["list3", {"lawOwner": {"class": "Applicative"}, "lawName": "Inject after discard"}, "Differs"]}
+      ]
+    },
+    {
+      "rationale": "Proxy has only one total value.",
+      "conclusions": [
+        {"kind": "supports", "contents": ["model/class/Phantom/proxy", {"proposal": "class/Phantom"}, "Agrees"]}
+      ]
+    },
+    {
+      "rationale": "VoidF has no total values.",
+      "conclusions": [
+        {"kind": "supports", "contents": ["model/class/Phantom/void", {"proposal": "class/Phantom"}, "Agrees"]}
+      ]
+    },
+    {
+      "rationale": "Changing the ignored argument preserves each Boolean constant.",
+      "conclusions": [
+        {"kind": "supports", "contents": ["model/class/Phantom/const", {"proposal": "class/Phantom"}, "Agrees"]}
       ]
     }
   ],

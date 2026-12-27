@@ -198,33 +198,39 @@ import { hasLayers, candidates, renames, proposed, proposalsFor, proposalDetails
 import { graphLayer, unionOf } from '../dist/model.js'
 
 if (hasLayers) {
+  const scoped = catalogue.schemaVersion >= 10
   assert.deepEqual(new Set(Object.values(extraBranches).flat()),new Set(candidates.keys()))
   for (const compact of [false,true]) {
     const {coords} = unionLayout(functor,compact)
     assert.equal(coords.Invariant[1],Math.min(...Object.values(coords).map(p=>p[1])))
     const x = k=>coords[k][0], y = k=>coords[k][1]
-    for (const k of ['Internative','Phantom','EmptyShape']) assert.equal(x(k),x('Invariant'))
+    for (const k of scoped ? ['Internative','Phantom'] : ['Internative','Phantom','EmptyShape']) assert.equal(x(k),x('Invariant'))
     for (const [a,b] of [['Contravariant','Functor'],['Inalt','Inply'],['Decide','Apply'],
       ['Divise','Alt'],['Inplus','Inplicative'],['Conclude','Applicative'],
       ['Divisible','Plus'],['Decidable','Alternative']]) {
       assert.equal(y(a),y(b),a+' / '+b)
       assert(x(a)<x(b) && Math.abs(x(a)+x(b)-2*x('Invariant'))<=1,a+' / '+b)
     }
-    assert.deepEqual(Object.keys(coords).filter(k=>y(k)>y('Phantom')),['EmptyShape'])
+    assert.deepEqual(Object.keys(coords).filter(k=>y(k)>y('Phantom')),scoped ? [] : ['EmptyShape'])
     assert.equal(x('Zip'),x('RepeatWithIndex'))
     assert(Math.abs(x('Repeat')+x('ZipWithIndex')-2*x('Zip'))<=1)
     const graph = unionLayout(functor,compact)
     const {pathsByPair} = graph
     for (const arm of graph.outline.arms) {
       assert.match(pathFor(graph,{from:'Invariant',to:arm}),/^M[^ ]+ L[^ ]+$/)
-      assert.match(pathFor(graph,{from:arm,to:'Phantom'}),/ Q.* Q.* L/)
+      if (!scoped || arm==='Contravariant') assert.match(pathFor(graph,{from:arm,to:'Phantom'}),/ Q.* Q.* L/)
+      else assert(!pathsByPair.has(arm+'/Phantom'))
     }
     const departures = [...pathsByPair].filter(([key])=>key.startsWith('Functor/'))
       .map(([,path])=>path[0]).filter(([u])=>u>x('Functor')+nodeW('Functor')/2)
     assert(departures.length>2)
     const heights=departures.map(([,v])=>v).sort((a,b)=>a-b)
     for (let i=1; i<heights.length; i++) assert(heights[i]-heights[i-1]>=1.25,'overlapping fan')
-    const arms = ['Contravariant','Functor'].map(k=>pathsByPair.get(k+'/Phantom'))
+    const arms = (scoped ? ['Contravariant'] : ['Contravariant','Functor']).map(k=>pathsByPair.get(k+'/Phantom'))
+    if (scoped) {
+      for (const from of ['AffineShape','Witherable']) assert(pathsByPair.has(from+'/Phantom'))
+      assert.match(proposalDetails('Phantom'),/phantom :: f a -&gt; f b/)
+    }
     for (const [i,points] of arms.entries())
       for (const [u] of points) assert(i ? u>x('Invariant') : u<x('Invariant'))
   }
@@ -242,18 +248,19 @@ if (hasLayers) {
   if (catalogue.schemaVersion >= 6) {
     const {evidence,projection} = catalogue.hierarchy
     assert.deepEqual([...renames],evidence.renames)
-    const live = new Set([...Object.keys(evidence.parameters),...candidates.keys()])
-    const covered = names => Object.keys(evidence.previous.levels).filter(k => k.startsWith('class/'))
-      .every(k => {
-        const oldId = k.slice('class/'.length)
-        const id = names.get(oldId) ?? oldId
-        return (live.has(id) && !projection.assessments['retire/'+id]) !== !!projection.assessments['retire/'+oldId]
-      })
-    assert(covered(renames))
-    for (const id of renames.keys()) {
-      const missing = new Map(renames)
-      missing.delete(id)
-      assert(!covered(missing),id)
+    if (scoped) {
+      const {changes,assessments} = projection
+      const oldKeys = new Set(), newKeys = new Set()
+      for (const [key,{tag,contents}] of Object.entries(changes)) {
+        if (tag!=='New') oldKeys.add(contents ?? key)
+        if (tag!=='Dropped') newKeys.add(key)
+      }
+      assert.deepEqual(oldKeys,new Set(Object.keys(evidence.previous.levels)))
+      assert.deepEqual(newKeys,new Set(Object.keys(assessments)))
+      assert.equal(changes['class/EmptyShape'].tag,'Dropped')
+      assert.equal(changes['class/Phantom'].tag,'Kept')
+      assert.equal(changes['class/SingletonShape'].tag,'Renamed')
+      assert.equal(changes['edge/Witherable/Phantom'].tag,'New')
     }
     // Check every assessment in the reverse direction, including both
     // endpoints, against the unmodified keys of the earlier release.
@@ -272,12 +279,12 @@ if (hasLayers) {
     Alternative:'Applicative Plus Internative', Branch:'Apply Alt', Fallback:'Applicative Alt',
     Lookup:'Functor', Align:'Union Plus', Indexable:'Lookup',
     ...(old ? {Union:'Branch Lookup',Representable:'Union Fallback Indexable Distributive'} :
-      {Union:'Branch Lookup Semialign', TotalLookup:'Lookup',Representable:'Union Fallback TotalLookup Distributive'}),
+      {Union:'Branch Lookup Semialign', TotalLookup:'Lookup',Representable:scoped?'TotalLookup Distributive':'Union Fallback TotalLookup Distributive'}),
     Divise:'Contravariant Inply',
     Decide:'Contravariant Inalt', Divisible:'Divise Inplicative', Conclude:'Decide Inplus',
     Decidable:'Divisible Conclude Internative', Filterable:'Functor', AffineShape:'Functor',
-    SingletonShape:'AffineShape', Phantom:'Functor Contravariant',
-    EmptyShape:'Phantom Alternative Decidable Filterable AffineShape Representable',
+    SingletonShape:'AffineShape', ...(scoped ? {Phantom:'Contravariant Witherable AffineShape'} :
+      {Phantom:'Functor Contravariant',EmptyShape:'Phantom Alternative Decidable Filterable AffineShape Representable'}),
     ComonadApply:'Comonad Apply', ZipRetract:'Functor',
     ZipAssociative:'ZipRetract Apply', ZipIsomorphism:'ZipAssociative',
     Zip:'ZipIsomorphism Semialign', Repeat:'Zip', Monad:'Applicative Bind', Category:'Semigroupoid',
@@ -307,7 +314,7 @@ if (hasLayers) {
   assert.match(proposalDetails('Arrow'),catalogue.schemaVersion >= 8
     ? /docs\/src\/Data\.Profunctor\.Strong\.html#line-[1-9][0-9]*/
     : /src\/Data\/Profunctor\/Strong.hs/)
-  assert.equal(proposalsFor('Arrow').find(c=>c.key==='restate/Arrow/Strong').assessment[0],'Supported')
+  assert.equal(proposalsFor('Arrow').find(c=>c.key==='restate/Arrow/Strong').assessment[0],scoped?'Checked':'Supported')
   assert.match(proposalDetails('ArrowChoice'),/ArrowChoice restates Choice/)
   assert.match(proposalDetails('ComonadApply'),/Counterexample/)
   assert.equal(levelChange(['Supported','Proposed']),'Proposed → Supported')

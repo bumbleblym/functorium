@@ -1,4 +1,4 @@
-{-# LANGUAGE OverloadedStrings #-}
+{-# LANGUAGE OverloadedStrings, EmptyDataDeriving, EmptyCase, FlexibleContexts, ScopedTypeVariables #-}
 -- | Concrete interpretations, deliberately separate from the GHC hierarchy.
 module Functorium.ProposalEvidence (experiments) where
 
@@ -6,6 +6,7 @@ import Control.Applicative (ZipList(..))
 import Control.Arrow (first, left, loop, (***), (+++))
 import Control.Comonad (duplicate, extract, (<@>))
 import Control.Monad.Zip (mzip)
+import Data.Functor.Contravariant (Contravariant(..))
 import Data.Functor.Const (Const(..))
 import Data.Functor.Identity (Identity(..))
 import Data.List.NonEmpty (NonEmpty(..))
@@ -14,6 +15,18 @@ import Data.Profunctor (WrappedArrow(..), first', left', unfirst)
 import Data.Profunctor.Product ((***!), (+++!))
 import Data.Proxy (Proxy(..))
 import Data.Text (Text)
+
+-- Const (f ()) is the representation. Neither map needs a value of a or b.
+phantom :: (Functor f, Contravariant f) => f a -> f b
+phantom = contramap (const ()) . fmap (const ())
+
+data VoidF a deriving (Eq,Show)
+instance Functor VoidF where fmap _ v = case v of {}
+instance Contravariant VoidF where contramap _ v = case v of {}
+
+roundTrip :: forall f. (Eq (f Bool), Functor f, Contravariant f) => f Bool -> Bool
+roundTrip x = phantom (phantom x :: f ()) == x
+
 
 -- The scope accompanies the outcome. A negative example in a different
 -- interpretation cannot promote the claim or refute the named witness.
@@ -28,7 +41,10 @@ experiments record =
   , arrow "SumProfunctor" "ArrowChoice" $
       all (\v -> unwrapArrow (WrapArrow not +++! WrapArrow id) v == (not +++ id) v) sums
   ] ++
-  [ observe "class/AffineShape" "bounded-shapes" "Maybe Bool, Proxy Bool, Const Bool Bool and Identity Bool" (map Identity bits) $
+  [ constant "proxy" "All Proxy Bool" [Proxy]
+  , constant "void" "All VoidF Bool" ([] :: [VoidF Bool])
+  , constant "const" "All Const Bool Bool" (map Const bits)
+  , observe "class/AffineShape" "bounded-shapes" "Maybe Bool, Proxy Bool, Const Bool Bool and Identity Bool" (map Identity bits) $
       all ((<=1) . length) [Nothing,Just False,Just True] && length (Proxy :: Proxy Bool) == 0 &&
       length (Const True :: Const Bool Bool) == 0 && all ((==1) . length . Identity) bits
   , observe "class/SingletonShape" "identity" "Identity Bool" (map Identity bits) $ all ((==1) . length . Identity) bits
@@ -50,6 +66,7 @@ experiments record =
   where
     -- Each comparison checks both the proposed prerequisite and the
     -- published restatement, sharing the same evaluated result.
+    constant model domain xs = observe "class/Phantom" model domain xs (all roundTrip xs)
     observe key model domain xs = record key model domain (map show xs)
     arrow a b result =
       [observe key "wrapped-arrow" "All Boolean inputs of the stated arrow at not, id or feedback" bits result

@@ -49,7 +49,26 @@ function diamonds(vertices) {
 // Find an outer diamond. Its arms meet again at a terminal vertex
 // through other branches as well as through the short two-edge path.
 // Stretch that short path around the intervening ranks.
-function enclosure(forks,depth) {
+function enclosure(forks,depth,vertices) {
+  // The enclosing fork can close through longer chains. One side may
+  // reach a terminal directly while the other passes through several
+  // incomparable parents. Only route actual covering edges.
+  const spans = []
+  for (const tip of vertices) {
+    if (tip.children.length || tip.parents.length < 2) continue
+    const above = new Set(tip.parents)
+    for (const v of above) for (const parent of v.parents) above.add(parent)
+    for (const top of above) {
+      if (top.parents.length) continue
+      const sides = top.children.filter(v=>above.has(v))
+      for (const a of sides) for (const b of sides) {
+        if (a.id >= b.id || ![a,b].some(v=>tip.parents.includes(v))) continue
+        const peers = top.children.filter(v=>v!==a && v!==b &&
+          [a,b].every(side=>side.children.some(n=>v.children.includes(n))))
+        if (peers.length >= 2) spans.push({top,a,b,tip,end:tip,peers})
+      }
+    }
+  }
   let widest
   for (const d of forks) {
     const {top,a,b,tip} = d
@@ -62,6 +81,11 @@ function enclosure(forks,depth) {
     const joined = (p,q) => p.children.some(n=>q.children.includes(n))
     const peers = top.children.filter(v=>v!==a && v!==b && v.rank===a.rank && joined(v,a) && joined(v,b))
     if (!widest || peers.length>widest.peers.length) widest={...d,end,peers}
+  }
+  if (spans.some(s=>s.peers.length>(widest?.peers.length ?? 0))) {
+    const frame = spans.sort((a,b)=>b.peers.length-a.peers.length)[0]
+    frame.tip.rank=depth+1
+    return frame
   }
   if (widest) {
     widest.tip.rank=depth
@@ -212,7 +236,7 @@ export function rankedLayout(slots, edges, compact, focus) {
   }
   const depth = Math.max(...vertices.map(rank))
   const forks = diamonds(vertices)
-  const frame = enclosure(forks,depth)
+  const frame = enclosure(forks,depth,vertices)
   const rows = Array.from({length:1+(frame ? frame.end.rank : depth)},()=>[])
   const gap = compact ? 20 : 32
   for (const v of vertices) rows[v.rank].push(v)
@@ -490,6 +514,7 @@ function preparePaths(graph,edges) {
     const {arms,tip,radius,axis,centre} = graph.outline
     const b=graph.coords[tip]
     for (const id of arms) {
+      if (!edges.some(e=>e.from===id && e.to===tip)) continue
       const a=graph.coords[id], sign=Math.sign(a[0]-axis)
       const between=centre.map(k=>graph.coords[k][1]).filter(y=>y>a[1] && y<b[1])
       if (!between.length) continue

@@ -234,8 +234,9 @@ for (const page of pages) {
     const depth = id => 1+Math.max(-1,...incoming.get(id).map(depth))
     const expected = new Map([...incoming.keys()].map(id=>[id,depth(id)]))
     if (expected.has('Phantom')) {
-      expected.set('Phantom',Math.max(...expected.values()))
-      expected.set('EmptyShape',expected.get('Phantom')+1)
+      const depth = Math.max(...expected.values())
+      if (expected.has("EmptyShape")) expected.set("Phantom",depth)
+      expected.set(expected.has("EmptyShape") ? "EmptyShape" : "Phantom",depth+1)
     }
     for (const id of new Set([...union.next].flatMap(e=>[e.from,e.to])))
       assert.equal(graph.ranks[id],expected.get(id),id+' has wrong rank')

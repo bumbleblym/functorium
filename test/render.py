@@ -3465,8 +3465,8 @@ def check_arrowheads(page):
     # SVG orient="auto" can be present even when every head points right.
     heads = page.evaluate("""() => {
       const arms = ['Contravariant','Functor']
-      return [...arms.map(id=>['Invariant',id]), ...arms.map(id=>[id,'Phantom']),
-        ['Phantom','EmptyShape']].map(([a,b])=>{
+      return [...arms.map(id=>['Invariant',id]),
+        ...['Contravariant','Witherable','AffineShape'].map(id=>[id,'Phantom'])].map(([a,b])=>{
         const wire=document.querySelector(`.wire[data-a="${a}"][data-b="${b}"]`)
         const length=wire.getTotalLength(), matrix=wire.getScreenCTM()
         const at=d=>wire.getPointAtLength(length-d).matrixTransform(matrix)
@@ -3539,7 +3539,7 @@ def check_hierarchy(browser, url):
           const frame = document.querySelector("#canvas").getBoundingClientRect()
           return Math.abs(axis-frame.left-frame.width/2)<1 &&
             Math.abs(x("Functor")+x("Contravariant")-2*axis)<2 &&
-            Math.abs(x("Phantom")-axis)<1 && Math.abs(x("EmptyShape")-axis)<1
+            Math.abs(x("Phantom")-axis)<1 && !document.querySelector('.node[data-slot="EmptyShape"]')
         }"""), (w, "outer diamond")
         check_arrowheads(page)
         assert page.locator(".node[data-slot=TotalLookup]").count() == 1
@@ -3574,6 +3574,15 @@ def check_hierarchy(browser, url):
         page.locator(".node[data-slot=ZipAssociative][aria-pressed=true]").wait_for()
         assert "R ∧ A" in page.locator(".proposalList").text_content()
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        fresh_document(page, url + f"?constant={w}#page=functor&layer=proposed&selected=Phantom")
+        details = page.locator(".proposalList")
+        details.wait_for()
+        assert details.locator(".proposalParents [data-go]").count() == 3
+        assert details.get_by_text("Vacuous", exact=True).count() == 2
+        assert details.get_by_text("Checked", exact=True).count() >= 1
+        details.locator('[data-operation="shape/phantom"]').click()
+        page.locator('#tableView .operationFocus').wait_for()
+        assert "phantom" in page.locator('#tableView .operationFocus').text_content()
         fresh_document(page, url + f"?withdraw={w}#page=composition&layer=proposed&selected=MonadZip")
         page.locator(".node.retiring[data-slot=MonadZip]").wait_for()
         assert "Parallel comprehensions" in page.locator(".proposalList").text_content()
