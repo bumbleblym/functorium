@@ -3293,7 +3293,9 @@ def check_catalogue(browser, url):
     for w, h, theme in [(320, 568, "dark"), (844, 390, "light"), (1362, 900, "light")]:
         page.set_viewport_size(dict(width=w, height=h))
         page.emulate_media(color_scheme=theme)
-        load_cube(page, url)
+        # A recent index can revalidate as HTTP 304 in WebKit. Keep the
+        # first root navigation and require a fresh 2xx document at every size.
+        load_cube(page, url if page.url == "about:blank" else urljoin(url, f"?catalogue={w}x{h}"))
         def chrome():
             return page.evaluate("""() => ['.top','.brand','nav','#searchBtn'].map(s => {
               const e=document.querySelector(s), r=e.getBoundingClientRect(), c=getComputedStyle(e)
