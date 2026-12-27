@@ -11,6 +11,8 @@ import Control.Exception (ErrorCall (..), try, throwIO)
 import Control.Monad (unless)
 import Data.Functor.Identity (Identity (..))
 import Data.IORef
+import Data.List.NonEmpty (NonEmpty(..))
+import Data.Tree (Tree(..))
 import Data.Proxy (Proxy (..))
 import Data.Text (Text)
 import qualified Data.Text as Text
@@ -28,7 +30,8 @@ import Functorium.Law.Check
 import qualified Functorium.LawTypes as T
 import qualified Functorium.Term as Term
 
-$(experiments [''Alt_RightDistributionWithApply, ''Alt_LeftCatch, ''Alt_AgreementWithAlternative,
+$(experiments [''ComonadApply_Extraction, ''ComonadApply_Duplication,
+               ''Alt_RightDistributionWithApply, ''Alt_LeftCatch, ''Alt_AgreementWithAlternative,
                ''Alt_RightDistributionWithBind, ''Alt_RightDistributionWithMonad, ''Zip_Converse,
                ''Alt_ArgumentChoice, ''MonadZip_ApplyPair,
                ''Applicative_ProjectPair, ''Applicative_PairProjections,
@@ -115,8 +118,23 @@ observeBook = do
     [(x,y) | x <- bits,y <- Nothing : map Just bits] (uncurry catchLaw)
   failed <- observe "list-catch" "a = False, b = [True]" Differs (catchLaw False [True])
   more <- interactionCases
-  ((branch : fallback : failed : more) ++) <$> sequence
-    [ quoted3 observe_Zip_Converse ([] :: [Int]) [n] [n]
+  -- Keep the complete bounded Cartesian experiment with the declared
+  -- instance. The concrete witness below also shows the two result trees.
+  let nonempty vs = [x :| ys | x:ys <- bounded vs]
+      ne = axis (nonempty (maps bits)) `cross` axis (nonempty bits)
+      bounds = "NonEmpty Boolean function and argument lists of lengths 1 to 3"
+  ext <- domainTable "nonempty-extraction" bounds ne $
+    \(p,q) -> observe_ComonadApply_Extraction (fmap applyMap p) q
+  dup <- measuredTable Differs "nonempty-duplication" bounds ne $
+    \(p,q) -> observe_ComonadApply_Duplication (fmap applyMap p) q
+  ((branch : fallback : failed : ext : dup : more) ++) <$> sequence
+    [ reason "nonempty-45" "p = (+1) :| [(*10)], q = 1 :| [2]" Differs
+        (observe_ComonadApply_Duplication (inc :| [(*10)]) (1 :| [2]))
+    , reason "tree-45" "p = Node (+1) [Node (*10) []], q = Node 1 [Node 2 []]" Differs
+        (observe_ComonadApply_Duplication (Node inc [Node (*10) []]) (Node 1 [Node 2 []]))
+    , reason "store-45" "p = store (++) [1], q = store id [2]" Differs
+        (observe_ComonadApply_Extraction T.storeFunction T.storeArgument)
+    , quoted3 observe_Zip_Converse ([] :: [Int]) [n] [n]
     , reason "list-order"
         "a = [id], b = [succ], c = [0]" Agrees (dist [id] [inc] [n])
     , reason "one-function"
@@ -155,14 +173,18 @@ table key domain xs = domainTable key domain (axis xs)
 
 domainTable :: (Eq x, Eq a, Typeable f)
             => Text -> Text -> Inputs x -> (x -> Sides f a) -> IO Observation
-domainTable key domain xs run = do
+domainTable = measuredTable Agrees
+
+measuredTable :: (Eq x, Eq a, Typeable f)
+              => Outcome -> Text -> Text -> Inputs x -> (x -> Sides f a) -> IO Observation
+measuredTable expected key domain xs run = do
   x <- maybe (fail "No cases in witness table") pure (firstInput xs)
   let one@(Sides ref _ _ _) = run x
       agrees v = case run v of
         Sides r _ a b -> r == ref && a == b
   inst <- instanceFor one
   let row = exhaustive (LawSubject ref) inst domain key (checkDomain xs agrees)
-  unless (caseOutcome row == Agrees) (fail ("Unexpected disagreement for " ++ show (ref,inst)))
+  unless (caseOutcome row == expected) (fail ("Unexpected disagreement for " ++ show (ref,inst)))
   pure row
 
 -- A total Boolean function is exactly its pair of outputs.

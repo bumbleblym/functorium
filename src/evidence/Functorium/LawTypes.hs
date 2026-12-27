@@ -3,6 +3,7 @@
 -- Only the evidence library imports the ecosystem packages.
 module Functorium.LawTypes where
 
+import qualified Control.Comonad.Store as S
 import qualified Data.Functor.Contravariant.Rep as Contra
 import qualified Data.Functor.Rep as Cov
 import qualified Data.Key as Key
@@ -24,3 +25,10 @@ runExceptions :: Exceptions a -> Maybe (Either String a)
 runExceptions = Except.runExceptT
 raise :: String -> Exceptions a
 raise = Except.throwE
+
+-- Different foci make the declared Store application observable.
+storeFunction :: S.Store [Int] ([Int] -> [Int])
+storeFunction = S.store (++) [1]
+
+storeArgument :: S.Store [Int] [Int]
+storeArgument = S.store id [2]

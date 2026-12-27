@@ -11987,6 +11987,16 @@
       ]
     },
     {
+      "rationale": "In comonad-5.0.10 the declared Cartesian application preserves extraction on the bounded NonEmpty domain. Duplication exposes different suffixes on NonEmpty and different subtrees on Data.Tree. StoreT combines the two positions before looking up the operands and fails extraction. See ekmett/comonad issue 45, opened in 2018 (https://github.com/ekmett/comonad/issues/45).",
+      "conclusions": [
+        {"kind": "supports", "contents": ["nonempty-extraction", {"lawOwner": {"class": "ComonadApply"}, "lawName": "Extraction"}, "Agrees"]},
+        {"kind": "supports", "contents": ["nonempty-duplication", {"lawOwner": {"class": "ComonadApply"}, "lawName": "Duplication"}, "Differs"]},
+        {"kind": "supports", "contents": ["nonempty-45", {"lawOwner": {"class": "ComonadApply"}, "lawName": "Duplication"}, "Differs"]},
+        {"kind": "supports", "contents": ["tree-45", {"lawOwner": {"class": "ComonadApply"}, "lawName": "Duplication"}, "Differs"]},
+        {"kind": "supports", "contents": ["store-45", {"lawOwner": {"class": "ComonadApply"}, "lawName": "Extraction"}, "Differs"]}
+      ]
+    },
+    {
       "rationale": "NonEmpty with pointwise application, extraction and duplication",
       "conclusions": [
         {"kind": "models", "contents": ["edge/Apply/ComonadApply", "pointwise", "Witness"]}

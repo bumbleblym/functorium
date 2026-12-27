@@ -566,6 +566,14 @@ checkHierarchy = do
          Left _ -> False
          Right g -> let (_,_,_,ts) = H.assessments g Map.! "class/SingletonShape"
                     in length ts >= 2 && all (\(_,_,f,_) -> f == Falsified) ts
+  check "declared application failures are law violations on the installed heads" $
+    let results = lawAssessment catalogue
+        violation (name',support) = case [t | t <- lawCases catalogue,caseSupport t == support] of
+          [t] | LawSubject r <- caseSubject t, lawName r == name', lawOwner r == ClassOwner ComonadApply,
+                Right ds <- results, Just d <- Map.lookup r ds ->
+            caseInstance t `elem` violations d && atCarrier d (caseInstance t) == (ByType,Falsified)
+          _ -> False
+    in all violation [("Duplication","nonempty-45"),("Duplication","tree-45"),("Extraction","store-45")]
   check "a previous level is distinct from a new claim" $
     H.transition ev { H.previous = prior } key H.Checked == (H.Checked,Just "Stated") &&
     H.transition ev key H.Checked == (H.Checked,Just "Supported") &&
