@@ -124,7 +124,7 @@ function modelDetails(heads,tests) {
     const label = {Passed:supportLabels[level],Falsified:'Counterexample',SampleOnly:'Sampled',Vacuous:'Vacuous'}[finding]
     return '<div class="modelResult" data-finding="'+esc(finding)+'"><p><code>'+esc(rows[0].model)+
       '</code> · <strong>'+esc(label)+'</strong></p>' +
-      rows.map(t=>'<p>'+(rows.length>1?esc(t.result)+' · ':'')+esc(t.scope)+' '+esc(t.domain)+'</p>').join('')+'</div>'
+      rows.map(t=>'<p>'+(rows.length>1?esc(t.result)+' · ':'')+esc(t.scope)+'</p><small>Domain · '+esc(t.domain)+'</small>').join('')+'</div>'
   }).join('')
 }
 

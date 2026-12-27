@@ -3615,6 +3615,7 @@ def check_hierarchy(browser, url):
         for name, result in [("cartesian","Counterexample"), ("pointwise","Checked")]:
             model = proposal.locator(".modelResult").filter(has=page.get_by_text(name,exact=True))
             assert model.is_visible() and model.locator("strong").inner_text() == result
+            assert model.locator("small").inner_text().startswith("Domain · ")
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
         fresh_document(page, url + f"?constant={w}#page=functor&layer=proposed&selected=Phantom")
         details = page.locator(".proposalList")
