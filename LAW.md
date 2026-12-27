@@ -54,7 +54,7 @@ leaving the interpretation to that reviewer.
   the build. Put instance documentation in `instances`, keyed by head.
 
 The [interchange](src/Functorium/LawExchange.hs) is generated.
-`catalogue.json` schema 9 carries the `lawBook` index. The
+`catalogue.json` schema 10 carries the `lawBook` index. The
 [Haskell projection](src/laws/Functorium/Law/Reading.hs) and
 [web projection](web/laws.js) recover source addresses, equations and
 credits. The decoder checks the vocabulary, declarations, internal
@@ -70,7 +70,9 @@ Start in `nix develop --no-update-lock-file`. Compare the record to the
 release versions from `ghc-pkg list` and the class and method inventory
 from the build. For an upgrade, keep the old record available for the diff.
 Use the source archive for the exact release and the original articles.
-Read the source comments, preserving markup and whitespace.
+Read the source comments, preserving markup and whitespace. Copy
+the body as GHC lexes it. Omit the comment delimiter and the continuation
+prefixes. Preserve spaces within each chunk and its line breaks.
 For a re-export, follow the documentation to the release containing
 the comment. A module link includes the release, the line number
 and the verbatim quotation as a URL text fragment. This also locates
@@ -97,8 +99,7 @@ of a computation can motivate a proposal without stating a law.
 
 Run `nix build .#sources -L` independently of the library. The
 [check](nix/source-check.py) reads [package-set sources](nix/sources.nix)
-directly. Base comes from the compiler tree and ghc-internal from its
-matching Hackage release. For a package pin give the package name and
+directly. Base and ghc-internal come from the same GHC tree. For a package pin give the package name and
 module or path as applicable. Both the splice and the checker obtain
 versions from the build. Review every moved or missing quotation reported
 with package, path, line and excerpt. A package upgrade can build the
@@ -137,7 +138,8 @@ this review belongs to the passage `[Identity]    @'fmap' 'id' == 'id'@`.
 
 Copy a nonempty substring into `raw`, or the entire passage for prose.
 The [plain-text fold](src/laws/Functorium/Law/Haddock.hs) over
-haddock-library must produce `rendered` exactly. The law printer must
+haddock-library must produce `rendered` exactly for module comments.
+For a paper or other document use `raw` unchanged as `rendered`. The law printer must
 produce `printed` exactly, including premises. Keep both expectations
 under review when either renderer changes.
 
@@ -201,6 +203,14 @@ Give editorial conclusions a rationale. Use `summary` for an article
 excerpt, `explains` for a note and `supports` for a named statement about
 an observation. Each support link fixes the law and expected outcome.
 One explanation can support several observations.
+
+A presentation owns equations that use its presented operations. Refer
+back to the weaker presentation for laws unchanged by adding a unit.
+An interaction links to a law and its carrier. Give a witness a scope.
+A sample can refute a claim. An exhaustive check names the finite domain
+and records two distinct values where possible. A proof records its
+argument. No agreement on an empty or singleton carrier raises support.
+Reuse an observation with `usesWitness` when it also tests a proposal.
 
 In [Examples.hs](src/laws/Functorium/Law/Examples.hs) select a signature
 for `experiments`. The splice generates both sides of the law and

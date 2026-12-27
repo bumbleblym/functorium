@@ -912,21 +912,20 @@ screens. Node checks complete parent sets, shared paths, every proposal's
 source, old bookmarks, menu coverage and distinct arrowheads. For every
 rename, open the previous bookmark and check the canonical URL. Recover
 each previous level using the inverse relation and the original claim keys.
-Remove each rename in turn. Reject the missing mapping unless a retirement
-accounts for it. Reject double dispositions, collisions and unknown endpoints. In WebKit,
+Remove each rename in turn. Check for a dropped and a new identity. Reject double dispositions, collisions and unknown endpoints. In WebKit,
 Firefox and Chromium, compare screenshots with and without SVG markers.
 The painted centre of each sampled head must follow the final segment,
-including both long paths into `Phantom` and the vertical continuation.
+including the three incoming paths to `Phantom`.
 An automatic marker can point right in WebKit when its path ends with
 a zero tangent even though the path itself looks correct.
 
 Reverse the order of a synthetic chain and introduce a cycle. Reverse a nested
 diamond with arbitrary labels and break one of the two alternative paths.
 Recompute the longest parent paths from covers on every page in both
-densities. Only `Phantom` and `EmptyShape` use the closing ranks. Check
+densities. Only `Phantom` uses the closing rank. Check
 the separation between rank bands even when their labels are staggered.
-Check the reflected pairs, both curved arrows into `Phantom`, the smaller
-`Zip` diamond and the sole label below `Phantom`. Separate interleaved
+Check the reflected pairs, the three arrows into `Phantom`, the smaller
+`Zip` diamond and the empty space below `Phantom`. Separate interleaved
 forks in a synthetic graph. Check the spacing of departures from `Functor`
 and sample every SVG line and quadratic as well as the routing waypoints.
 A pair of visible paths must never cross twice in either layer. On a
@@ -946,7 +945,8 @@ serially on the local CPU. CI chooses its native branch with `RUNNER_ARCH`.
 Use `--component native` for the shared native job or select an individual
 `core`, `evidence`, `laws`, `catalogue`, `integration`, `web` or `sources` check.
 The native job runs the integration checks alongside the four native targets.
-Web and source jobs stay independent. Locally the web and combined shell
+The supervisor reads the check inventory from the flake. The source check
+shares the x64 toolchain and the web has its own runners. Locally the web and combined shell
 checks take turns writing `dist/`.
 
 Use [the dependency check](test/components.py) to verify that Nix resolves

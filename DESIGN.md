@@ -89,4 +89,14 @@ operation and three directions together on narrow displays.
 - Let Inspect reopen the last operation. Give an operation its own heading and list its providers. Show one restatement per class and let the reader expand the rest.
 - Open dense graphs on a readable branch and keep the overview one action away. Keep methods and package provenance available in details and search.
 
-**Comparison** — Keep the subjects visible while reading. Align corresponding sections and give both sides the same visual weight. Keep long identifiers, equations and copy actions within their own column.
+**Claims and witnesses**
+
+- Show one equation wherever a claim appears. A comparison opens the same law and the same observations as its owner. Keep the two directions of a round trip separate at each arity.
+- Say what was tried. Show the instance, inputs and conflicting outputs for a counterexample. A passing sample is an example. A finite check names the entire domain it covers. Reserve “Proved” for a proof. Agreement on an empty or singleton carrier gives no support.
+- Keep the author's words distinct from the book's equation. Link the passage to the release that supplied it. Show the reason for any difference beside the claim.
+
+**Derived edge deltas**
+
+- Compare the covering arrows on the same diagram. Show which appear and which disappear. If a direct prerequisite now follows through another class, let the reader trace that path. Distinguish a lost prerequisite from an inherited one.
+- Compare each claim with its pinned predecessor. Show the old and current levels, preserve identity across a rename and identify new and dropped claims. A dropped proposal makes no claim about removing a library class.
+- Distinguish a possible implementation from an obligation. Left projection alone cannot justify a prerequisite. Put the capability and its operation together in the inspector.

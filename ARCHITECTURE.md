@@ -17,7 +17,7 @@ in [References](REFERENCES.md), outside the exported catalogue.
 
 | Document | Source and interpretation |
 | --- | --- |
-| `catalogue.json` | Schema 9 class declarations, packages, presentations, law index and operation atlas. [data.js](web/data.js) indexes the entire catalogue for search and comparison before filtering the graph. |
+| `catalogue.json` | Schema 10 class declarations, packages, presentations, law index and operation atlas. [data.js](web/data.js) indexes the entire catalogue for search and comparison before filtering the graph. |
 | `operations.json` | Standalone projection of the cube cells in the atlas. [Operations](src/Functorium/Operations.hs) derives signatures from coordinates. [Term](src/core/Functorium/Term.hs) defines and renders the syntax. A bare operation encodes structural fields. [Model](src/Functorium/Model.hs) selects the first binary provider as the primary graph link. |
 | `guide.json` | [Guide](src/Functorium/Guide.hs) links each operation and unit to all its providers, sources, diagram paths and examples. The build embeds marked definitions from [Constructions](src/evidence/Functorium/Constructions.hs) so the displayed code is what Cabal compiles. |
 | `comparisons.json` | Standalone projection of the atlas pairs and interactions. [Edges](src/Functorium/Edges.hs) enumerates differences. [Interactions](src/Functorium/Interactions.hs) attaches evidence to groups of operations independently of adjacency. |
@@ -80,13 +80,21 @@ Preserve the reason on each extension. An implementation disagreement in
 [Interactions](src/Functorium/Interactions.hs) names the operation,
 the instance and both methods by class and name. It follows the
 component across views. A missing comparison is open in either order.
-The atlas defines the evidence statuses. Each interaction records the
-named instance examples and keys both the operation and unit of every
-participating cell.
+An interaction stores law references, a carrier key and the component
+keys for each operation and unit. Its equation comes from the book.
+The decoder checks that the law exists at that carrier and that a
+disagreement has a failing observation. A counterexample takes
+precedence over every passing observation at the same head. A missing
+observation leaves the comparison open even for a required law.
 
 The [book](src/laws/Functorium/Law/Book.hs) groups pure statements
 and type signatures by class, presentation or transformation set.
-A name is local to exactly one owner. The
+A name is local to exactly one owner. Class equations use methods.
+A presentation must use a primitive of that presentation. Semigroupal
+and Monoidal use their own pairing dictionaries. Monoidal also owns
+the two unit equations. Sum pairing owns the laws of tagged branches,
+Join those of flattening. Sum unit and Unit & join add only their two
+unit equations. A stronger context alone does not create a second law. The
 [record](src/laws/readings.json) has one reading per public module or pinned document.
 Package descriptions and READMEs are roots alongside the modules.
 The declaring modules from GHC seed the inventory. References from
@@ -101,8 +109,12 @@ The printer uses `≡` for equality. Changing a reading reruns the audit
 without regenerating the type witnesses.
 
 An independent source check finds the verbatim passage at its line in
-the package set’s sources. The splice checks the raw equation against
-that passage, the stored rendering against haddock-library and the
+the package set’s sources. Cabal supplies the source directories. Both
+base and ghc-internal come from the compiler tree. GHC supplies comment
+bodies and the start lines of quoted instance implementations. The
+splice checks the raw equation against that passage, the stored
+rendering against haddock-library for module docs or the literal
+quotation for documents, and the
 stored printing against the typed term. Each `Written` assertion
 records its force and needs reasons exactly when rendered and printed
 differ after collapsing whitespace and reading `≡` as `=`. Boolean
@@ -115,7 +127,7 @@ keyboard or touch reveals its quotations and the links derived from
 their pins.
 
 [LawExchange](src/Functorium/LawExchange.hs) produces the portable
-schema 9 `lawBook`. Owner blocks hold expressions indexed into the symbol table.
+schema 10 `lawBook`. Owner blocks hold expressions indexed into the symbol table.
 A symbol carries its fixity and any special role determined by quoted
 identity. Only law sets need an explicit context mapping. A presentation’s
 class comes from its equivalence. Modules use the catalogue package
@@ -626,19 +638,18 @@ different parents. Only the Haddock anchor drops the qualifier.
 
 [The layout](web/graph.js) starts with the longest parent paths in the
 proposed covering relation. A diamond has a common parent, two arms at
-the same rank and a common child. Look for a diamond starting at a root
-whose child leads to a single terminal class. Both arms must also reach
-that terminal class by other paths. Prefer the pair with the most shared
-sibling forks. Stretch this outer diamond to the deepest rank and put
-the terminal class one rank lower. On the Functor page this puts
-`Invariant` at the top, `Phantom` on the penultimate row and `EmptyShape`
-alone below it. Retiring labels use their current parents.
+the same rank and a common child. A root fork may close through
+several longer paths to a common terminal. Prefer the pair with the
+most shared sibling forks. Keep this frame centred and put its terminal
+below the other ranks. The Functor page starts at `Invariant` and ends
+at `Phantom`. Only actual covering arrows get routes. Retiring labels
+use their current parents.
 
 Reflect the two arms around the vertical axis. Reverse the inner siblings
 and continue the reflection through uniquely matching parent sets.
 Pack each pair using the wider label. On narrow screens stagger a pair in
 a crowded rank, keeping both labels between the adjacent ranks. Reserve
-the outside lanes for the two long arrows into the join. The initial
+outside lanes for long arrows into the join. The initial
 camera frames the outer diamond and keeps the entry row in view on short
 screens. Explicit selections still frame the selected neighbourhood.
 
@@ -682,7 +693,15 @@ Use a capability name without a `Functor` suffix. Start zip refinements
 with `Zip`. `ZipRetract` preserves information on equal shapes,
 `ZipAssociative` adds associativity and `ZipIsomorphism` adds the reverse
 law. End position bounds with `Shape`. `AffineShape` has at most one
-position per value, `SingletonShape` exactly one and `EmptyShape` none.
+position per value and `SingletonShape` exactly one. A `Phantom` functor
+is constant at `f ()`. Its parents are Contravariant, Witherable and
+AffineShape. Mapping to unit and contramapping back derives
+`phantom :: f a -> f b`. The projection links this construction to the
+existing atlas operation without adding a GHC dictionary. Proxy and
+VoidF are the terminal and initial constant functors. The former cannot
+extract a value and the latter cannot supply pure. Left projection is a
+choice of construction, so it creates no prerequisite for either
+constant or representable functors.
 `TotalLookup` returns a value for every key. The existing `Indexable` in
 `keys` retains its partial operation and its current parents. `Union`
 requires `Semialign` so `Align` still inherits it through `Union`.
@@ -700,7 +719,15 @@ identifies the missing prerequisite for an optics conversion.
 arrows. It exports only differences from the atlas. The graph projection
 never participates in dictionary discovery or operation selection.
 Claims use keys such as `edge/Apply/Applicative` across releases.
-The common support scale is `Stated`, `ByType`, `ByLaws` and `Supported`.
+The common support scale is `Stated`, `ByType`, `ByLaws`, `Checked`
+and `Proved`. A sampled pass leaves the level unchanged. An exhaustive
+witness names its domain and can establish a finite check. A proof
+identifies its argument. Both need two distinguishable carrier values
+for positive support. The empty and singleton models still run.
+`UsesWitness` lets a proposal reuse a law observation by its support ID.
+For example, Branch reuses Alt's distribution over function choice.
+Distribution over argument choice has a different term and a list
+counterexample.
 Origin and obligation remain independent. A typed conjecture has type
 support. A law with an applicable violation loses higher support.
 The hierarchy checks shared operation components for type evidence and
@@ -718,11 +745,12 @@ Record a change of spelling once in [web/renames.json](web/renames.json)
 as an old and new class name. The catalogue embeds this relation. The
 projection translates complete class names in old claims, including both
 endpoints of an edge. Bookmark migration uses the same relation. Only
-carry an identity forward where its meaning is unchanged. Each earlier class
-must survive under its own name, have a unique live destination, or have
-an explicit retirement with live replacements. An absent assessment marks
-a new claim. The decoder checks the projection
-against the embedded evidence. Publication also checks the pin and reruns
+carry an identity forward where its meaning is unchanged. Take the union of the translated
+previous keys and the current claim keys. An intersection gives a kept
+or renamed claim. The two differences give new and dropped claims.
+Historical levels keep their original labels. A retirement is a separate
+proposal and must name an existing class and live replacements. The
+decoder recomputes the comparison. Publication also checks the pin and reruns
 the typed witnesses against the build's libraries.
 
 ### Route compatibility
@@ -1048,10 +1076,14 @@ material range independently of alpha to retain contrast.
 
 The [flake](flake.nix) builds four Cabal packages in dependency order.
 Each has a source filter, test suite, Haddock output and independent
-check. The catalogue check pins the content of the four-file export
-by its catalogue semantics. The source check needs only the readings,
-package distribution files and Python. [Dependency controls](test/components.py)
-inspect the actual derivations.
+check. [The dependency projection](nix/dependencies.nix) reads each
+Cabal file's library, executable, test, common and compiler-conditional
+fields during flake evaluation. The evidence preprocessor seeds its
+closure from the same Cabal common stanza. The catalogue check compares
+the semantic hash with both the reviewed digest and the web publication.
+The source check uses the compiler's boot libraries through a separate
+[reader](nix/Source.hs). It needs no application library.
+[Dependency controls](test/components.py) inspect the actual derivations.
 
 [Development reload](dev.mjs) serves loopback only. The default web
 build verifies the compressed [publication](published/export.json.gz)
@@ -1151,8 +1183,9 @@ of verified native packages. While downloading archives, queue read-only
 kernel readahead for dpkg’s file lists on a cold runner. Validate the host after both finish.
 Only index and archive transfers can switch Ubuntu mirrors. See [browser setup](TESTING.md#iterate-locally).
 
-Linux x64 and ARM each run the core, evidence, laws and catalogue
-checks in dependency order on one native runner. Each check still targets
+Linux x64 and ARM each enumerate the flake checks. CI selects a work
+group and the supervisor orders the native checks by Cabal dependencies.
+The independent source check shares the x64 compiler store. Each check still targets
 its own flake output. The next check sees the same installed store paths.
 The development shells share this runner's toolchain and use Cabal's own
 build tree. The Haskell shell precedes the combined shell so the latter
