@@ -22,9 +22,10 @@ jobs:
           install_sha256: 9adda97297d9e8ab360df95c729eabff4f4f93d6db091953c3a68f29e3fb130c
       - name: Rebuild and verify the reviewed pin
         run: |
+          set -eo pipefail
           nix build --no-update-lock-file -L .#publication
           diff -u published/export.json result/export.json
-          test "$GITHUB_REF_NAME" = "catalogue-$(sha256sum result/export.json.gz | cut -d' ' -f1)"
+          test "$GITHUB_REF_NAME" = "catalogue-$(gzip -dc result/export.json.gz | sha256sum | cut -d' ' -f1)"
       - name: Publish the immutable download
         env:
           GH_TOKEN: ${{ github.token }}

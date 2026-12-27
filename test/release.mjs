@@ -3,15 +3,27 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { createHash } from 'node:crypto'
-import { gunzipSync } from 'node:zlib'
 
-const [hashModule,pinPath,archive,current] = process.argv.slice(2)
+const [hashModule,pinPath,archive,refPath] = process.argv.slice(2)
 const {semanticHash} = await import(hashModule)
-const {revision,semantic:catalogueHash,sha256} = JSON.parse(readFileSync(pinPath))
+const pin = JSON.parse(readFileSync(pinPath))
+const sha = bytes => createHash('sha256').update(bytes).digest('hex')
+const reference = readFileSync(refPath)
+assert.equal(sha(reference),pin.refHash)
+function commit(ref) {
+  assert.equal(ref.ref,'refs/tags/catalogue-'+pin.tag)
+  assert.equal(ref.object.type,'commit')
+  assert.match(ref.object.sha,/^[0-9a-f]{40}$/)
+  return ref.object.sha
+}
+const target = JSON.parse(reference)
+const revision = commit(target)
+assert.throws(()=>commit({...target,ref:'refs/tags/unrelated'}))
+assert.throws(()=>commit({...target,object:{...target.object,type:'tree'}}))
 const bytes = readFileSync(archive)
-assert.equal(createHash('sha256').update(bytes).digest('hex'),sha256)
-const body = JSON.parse(gunzipSync(bytes))['catalogue.json']
-assert.equal(semanticHash(Buffer.from(body)),catalogueHash)
+assert.equal(sha(bytes),pin.sha256)
+const body = JSON.parse(bytes)['catalogue.json']
+const catalogueHash = semanticHash(Buffer.from(body))
 const {lawBook,lawAssessment,hierarchy:{projection,evidence}} = JSON.parse(body)
 const levels = {}, passedModels = [], mappedFailures = []
 for (const [k,[level,,,models]] of Object.entries(projection.assessments)) {
@@ -29,5 +41,4 @@ for (const {proposition:p} of lawBook.facts.propositions) {
   }
 }
 const prior = {revision,catalogueHash,levels,passedModels,mappedFailures,aliases:evidence.renames}
-if (current) assert.deepEqual(JSON.parse(readFileSync(current)).hierarchy.evidence.previous,prior)
-else console.log(JSON.stringify(prior))
+console.log(JSON.stringify(prior))

@@ -33,8 +33,8 @@ jobs:
         run: nix build --no-update-lock-file --rebuild --no-link -L
       - name: Run Haskell tests in the Haskell shell
         run: nix develop --no-update-lock-file .#haskell -c cabal test all --test-show-details=direct
-      - name: Test the packaged snapshot in the frontend shell
-        run: nix develop --no-update-lock-file .#frontend -c python3 test/snapshot.py
+      - name: Check the pinned publication in the web shell
+        run: nix develop --no-update-lock-file .#web -c bash -euc 'npm test && python3 -B test/publication.py && python3 -B test/dev.py'
       - name: Exercise the combined shell and packaged launcher
         run: |
           nix develop --no-update-lock-file -c bash -euc 'python3 -B test/module-inventory.py && PATH="$FUNCTORIUM_CABAL_PATH" cabal test all --test-show-details=direct && npm test'

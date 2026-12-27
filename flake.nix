@@ -133,17 +133,30 @@
     in {
       packages = forSystem (pkgs:
       let
+        repo = "bumbleblym/functorium";
+        # Pin the JSON payload. gzip is transport only, since zlib can
+        # choose different streams for identical input on different CPUs.
+        download = pin: pkgs.fetchurl {
+          name = "functorium-export.json";
+          inherit (pin) sha256;
+          url = "https://github.com/${repo}/releases/download/catalogue-${pin.tag or pin.sha256}/export.json.gz";
+          downloadToTemp = true;
+          postFetch = ''${pkgs.gzip}/bin/gzip -dc "$downloadedFile" > "$out"'';
+        };
         fs = pkgs.lib.fileset;
         source = root: fileset: fs.toSource { inherit root fileset; };
       in rec {
         previous = let
           pin = builtins.fromJSON (builtins.readFile ./published/previous.json);
-          archive = pkgs.fetchurl { inherit (pin) url sha256; };
+          archive = download pin;
+          ref = pkgs.fetchurl {
+            url = "https://api.github.com/repos/${repo}/git/ref/tags/catalogue-${pin.tag}";
+            sha256 = pin.refHash;
+          };
         in pkgs.runCommand "functorium-comparison.json" {
           nativeBuildInputs = [ pkgs.nodejs_24 ];
-          passthru.archive = archive;
         } ''
-          node ${./test/release.mjs} ${./test/semantic-hash.mjs} ${./published/previous.json} ${archive} > "$out"
+          node ${./test/release.mjs} ${./test/semantic-hash.mjs} ${./published/previous.json} ${archive} ${ref} > "$out"
         '';
         core = library pkgs {
           pname = "functorium-core";
@@ -190,10 +203,7 @@
         default = web;
         web = let
           pin = builtins.fromJSON (builtins.readFile ./published/export.json);
-          archive = pkgs.fetchurl {
-            inherit (pin) sha256;
-            url = "https://github.com/bumbleblym/functorium/releases/download/catalogue-${pin.sha256}/export.json.gz";
-          };
+          archive = download pin;
         in pkgs.stdenvNoCC.mkDerivation {
           FUNCTORIUM_EXPORT = archive;
           passthru = { inherit archive; };
@@ -306,7 +316,9 @@
           catalogue = (pkgs.runCommand "functorium-catalogue-check" {
             nativeBuildInputs = [ pkgs.nodejs_24 ];
           } ''
-            node ${./test/release.mjs} ${./test/semantic-hash.mjs} ${./published/previous.json} ${packages.previous.archive} ${packages.catalogue}/catalogue.json
+            node -e 'const fs=require("node:fs"); require("node:assert/strict").deepEqual(
+              require("${packages.catalogue}/catalogue.json").hierarchy.evidence.previous,
+              JSON.parse(fs.readFileSync("${packages.previous}")))'
             node ${./test/semantic-hash.mjs} ${packages.catalogue}/catalogue.json > "$out"
             node -p 'require("${./published/export.json}").semantic' | diff -u "$out" -
           '') // { rebuild = "functorium"; inherit (packages.functorium) requires; };

@@ -1,5 +1,7 @@
 """Verify the publication with only the web inputs and the fixed-output archive."""
 
+import gzip
+import os
 import json
 from pathlib import Path
 import shutil
@@ -20,6 +22,11 @@ def check(root):
 
     install = ["node", "--input-type=module", "-e",
                "import {installPublication} from './publication.mjs'; installPublication()"]
+    payload = Path(os.environ['FUNCTORIUM_EXPORT']).read_bytes()
+    streams = [gzip.compress(payload, compresslevel=l, mtime=0) for l in (1,9)]
+    assert streams[0] != streams[1]
+    for stream in streams:
+        assert gzip.decompress(stream) == payload
     fresh = run(*install)
     assert fresh.returncode == 0, fresh.stderr
     assert (site / "revision.txt").read_text().strip() == subprocess.check_output(
@@ -27,6 +34,7 @@ def check(root):
     for name in dist.iterdir():
         assert name.read_bytes() == (site / name.name).read_bytes()
     assert not (root / "dist-newstyle").exists()
+    assert json.loads((dist / 'schema.json').read_bytes()) == json.loads((dist / 'catalogue.json').read_bytes())['schemaVersion']
     # A drift in either public node field must independently break the pin.
     path = dist / "catalogue.json"
     original = path.read_bytes()
