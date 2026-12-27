@@ -174,7 +174,10 @@ project index = do
 -- accepted as an authored assertion or published as an independent fact.
 interpret :: (Proposition,Credit) -> Parser ReadingItem
 interpret (p,Credit mode sign reviewed link own versions) = case p of
+  Hierarchy UsesWitness{} -> fail "A witness belongs to an attribution"
   Hierarchy claim -> pure (Proposes claim)
+  ModelAt k m | Just w <- link, w /= modelId k m ->
+    pure (Proposes (UsesWitness k w (if sign == Holds then Witness else Contrast)))
   ModelAt k m -> pure (Models k m (if sign == Holds then Witness else Contrast))
   LawAt r extent precision -> case (own,reviewed,link) of
     (Just (o,k),Nothing,Nothing) -> pure (Original r o k)
@@ -212,6 +215,8 @@ indexRecord record cases = indexFrom (Authored (map source (recordReadings recor
     carrier w = Heads [M.findWithDefault [] w carriers]
     plain = Credit States Holds Nothing Nothing Nothing Nothing
     attribute d = case d of
+      Proposes (UsesWitness k w role) -> Just (ModelAt k (T.unwords (M.findWithDefault [] w carriers)),
+        plain { polarity = if role == Witness then Holds else Fails, witness = Just w })
       Proposes x -> Just (Hierarchy x,plain)
       Models k m role -> Just (ModelAt k m,plain { polarity = if role == Witness then Holds else Fails,
                                                     witness = Just (modelId k m) })

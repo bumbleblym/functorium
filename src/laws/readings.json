@@ -15326,8 +15326,8 @@
               {"attitude": "States", "polarity": "Holds", "witness": "list-distribution"}
             ],
             [
-              {"kind": "hierarchy", "contents": {"kind": "usesWitness", "contents": ["class/Branch", "list-distribution", "Witness"]}},
-              {"attitude": "States", "polarity": "Holds"}
+              {"kind": "modelAt", "contents": ["class/Branch", "base:Data.List.List"]},
+              {"attitude": "States", "polarity": "Holds", "witness": "list-distribution"}
             ]
           ],
           "references": [],
@@ -15344,8 +15344,8 @@
               {"attitude": "States", "polarity": "Holds", "witness": "maybe-catch"}
             ],
             [
-              {"kind": "hierarchy", "contents": {"kind": "usesWitness", "contents": ["class/Fallback", "maybe-catch", "Witness"]}},
-              {"attitude": "States", "polarity": "Holds"}
+              {"kind": "modelAt", "contents": ["class/Fallback", "base:Prelude.Maybe"]},
+              {"attitude": "States", "polarity": "Holds", "witness": "maybe-catch"}
             ]
           ],
           "references": [],
@@ -15362,8 +15362,8 @@
               {"attitude": "States", "polarity": "Fails", "witness": "list-catch"}
             ],
             [
-              {"kind": "hierarchy", "contents": {"kind": "usesWitness", "contents": ["class/Fallback", "list-catch", "Contrast"]}},
-              {"attitude": "States", "polarity": "Holds"}
+              {"kind": "modelAt", "contents": ["class/Fallback", "base:Data.List.List"]},
+              {"attitude": "States", "polarity": "Fails", "witness": "list-catch"}
             ]
           ],
           "references": [],
@@ -15779,8 +15779,8 @@
               {"attitude": "States", "polarity": "Holds", "witness": "singleton-pair"}
             ],
             [
-              {"kind": "hierarchy", "contents": {"kind": "usesWitness", "contents": ["class/SingletonShape", "singleton-pair", "Witness"]}},
-              {"attitude": "States", "polarity": "Holds"}
+              {"kind": "modelAt", "contents": ["class/SingletonShape", "(,) a"]},
+              {"attitude": "States", "polarity": "Holds", "witness": "singleton-pair"}
             ],
             [
               {
@@ -15794,8 +15794,8 @@
               {"attitude": "States", "polarity": "Holds", "witness": "singleton-arg"}
             ],
             [
-              {"kind": "hierarchy", "contents": {"kind": "usesWitness", "contents": ["class/SingletonShape", "singleton-arg", "Witness"]}},
-              {"attitude": "States", "polarity": "Holds"}
+              {"kind": "modelAt", "contents": ["class/SingletonShape", "base:Data.Semigroup.Arg a"]},
+              {"attitude": "States", "polarity": "Holds", "witness": "singleton-arg"}
             ],
             [
               {
@@ -15809,8 +15809,8 @@
               {"attitude": "States", "polarity": "Holds", "witness": "singleton-tagged"}
             ],
             [
-              {"kind": "hierarchy", "contents": {"kind": "usesWitness", "contents": ["class/SingletonShape", "singleton-tagged", "Witness"]}},
-              {"attitude": "States", "polarity": "Holds"}
+              {"kind": "modelAt", "contents": ["class/SingletonShape", "tagged:Data.Tagged.Tagged a"]},
+              {"attitude": "States", "polarity": "Holds", "witness": "singleton-tagged"}
             ],
             [
               {
@@ -15824,8 +15824,8 @@
               {"attitude": "States", "polarity": "Fails", "witness": "singleton-many"}
             ],
             [
-              {"kind": "hierarchy", "contents": {"kind": "usesWitness", "contents": ["class/SingletonShape", "singleton-many", "Contrast"]}},
-              {"attitude": "States", "polarity": "Holds"}
+              {"kind": "modelAt", "contents": ["class/SingletonShape", "base:Data.List.NonEmpty.NonEmpty"]},
+              {"attitude": "States", "polarity": "Fails", "witness": "singleton-many"}
             ]
           ],
           "references": [],

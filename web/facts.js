@@ -23,7 +23,7 @@ export function sourceViews(data) {
     throw Error('Expected a proposition index')
   const {readings,propositions,pending} = facts
   const modules = [], works = [], statements = [], observations = [], quotations = [], claims = []
-  const candidates = new Map()
+  const candidates = new Map(), reuses = []
   const sources = [], identities = new Set(), witnesses = new Set(), conflicts = [], reports = []
   const passage = (p,local=false)=>{
     if (!p.quotationTextAt.trim() || local===!!p.position) throw Error('Invalid source passage')
@@ -73,12 +73,20 @@ export function sourceViews(data) {
       if (!items || !['Requires','Recommends','States'].includes(attitude) ||
           !['Holds','Fails'].includes(c.polarity)) throw Error('Invalid attribution')
       if (sameEdition(data.packages,c.about)) polarity.add(c.polarity)
+      if (model && local && witness && witness!==['model',owner,extent].join('/')) {
+        reuses.push([witness,extent])
+        items.push(tagged('proposes',tagged('usesWitness',[owner,witness,positive?'Witness':'Contrast'])))
+        continue
+      }
       if (witness) {
         if (witnesses.has(witness)) throw Error('Duplicate witness link')
         witnesses.add(witness)
         linked.set(witness,c)
       }
-      if (p.kind==='hierarchy') items.push(tagged('proposes',p.contents))
+      if (p.kind==='hierarchy') {
+        if (p.contents.kind==='usesWitness') throw Error('Witness in proposition')
+        items.push(tagged('proposes',p.contents))
+      }
       else if (model) {
         if (!local || witness!==['model',owner,extent].join('/')) throw Error('Invalid model attribution')
         items.push(tagged('models',[owner,extent,positive?'Witness':'Contrast']))
@@ -110,8 +118,13 @@ export function sourceViews(data) {
       if (status) reports.push({ref:owner,head,status})
     }
   }
+  const evaluated = new Map(observations.filter(o=>!o.subject.proposal).map(o=>[o.support,o.instance.join(' ')]))
+  for (const [witness,carrier] of reuses)
+    if (evaluated.get(witness)!==carrier) throw Error('Model and trial disagree on carrier')
   const ids = new Map()
   for (const {items,local,p} of sources) {
+    if (p.coverageNotes.some(n=>!['omitted','outside','summary','explains'].includes(n.kind)))
+      throw Error('Invalid coverage note')
     items.push(...p.references.map(pair=>tagged('refers',pair)),...p.coverageNotes)
     if (!items.length) throw Error('Empty passage')
     if (!local) for (const [i,d] of items.entries()) {
