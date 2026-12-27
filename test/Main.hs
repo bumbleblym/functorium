@@ -1012,18 +1012,18 @@ checkCatalogue = do
         prove row table = fmap ((`atCarrier` ["Test"]) . (Map.! ref)) $
           validateEvidence table (\_ _ -> True) record [row]
         -- Mutate the wire, keeping the derivation and both counts intact.
-        rejects row field value = case toJSON (caseScope row) of
+        rejectsScope row field value = case toJSON (caseScope row) of
           JSON.Object obj -> case fromJSON (JSON.Object (KeyMap.insert field value obj)) of
             Success scope -> isLeft (prove row { caseScope = scope } positive)
             _ -> False
           _ -> False
-        invalid row = rejects row "evaluatedInputs" (toJSON [["False" :: Text.Text],["outside"]]) &&
-                      rejects row "axes" (toJSON [["False" :: Text.Text,"True","extra"]])
+        tamperedDomain row = rejectsScope row "evaluatedInputs" (toJSON [["False" :: Text.Text],["outside"]]) &&
+                      rejectsScope row "axes" (toJSON [["False" :: Text.Text,"True","extra"]])
         finite = exhaustive (LawSubject ref) ["Test"] "x = y" "example" (checkInputs pair (const True))
         positive = Map.singleton ref chain
         bogus = proof (Reflexivity :| []) pair
         prose = "{\"kind\":\"proof\",\"contents\":[\"Both sides reduce to x\",[\"0\",\"1\"]]}"
-    in invalid finite && invalid (proof derivation pair) &&
+    in tamperedDomain finite && tamperedDomain (proof derivation pair) &&
        prove (proof derivation pair) positive == Right (Proved,Passed) &&
        prove (proof derivation [False]) positive == Right (ByType,Vacuous) &&
        prove (bogus { caseScope = Sampled }) terms == Right (ByType,SampleOnly) &&
