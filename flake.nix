@@ -327,6 +327,9 @@
           catalogue = (pkgs.runCommand "functorium-catalogue-check" {
             nativeBuildInputs = [ pkgs.nodejs_24 ];
           } ''
+            node -e 'const {tag,sha256}=require("${./published/previous.json}");
+              if ([tag,sha256].includes(require("${./published/export.json}").sha256))
+                throw Error("The current publication cannot be its own predecessor")'
             node -e 'require("node:assert/strict").equal(require("${packages.catalogue}/catalogue.json").nixpkgs,
               "${nixpkgs.rev}")'
             node -e 'const fs=require("node:fs"); require("node:assert/strict").deepEqual(

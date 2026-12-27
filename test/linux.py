@@ -146,6 +146,7 @@ def verify(run, arch, component, checks=None):
         run.task("haddock-controls", "python3", "-B", "test/haddock.py")
         run.task("dependency-controls", "python3", "-B", "test/components.py")
         run.task("versions-controls", "python3", "-B", "test/versions.py")
+        run.task("predecessor", "python3", "-B", "test/predecessor.py")
         # The component checks already build every check target.
         run.task("flake", "nix", "flake", "check", "--no-build", "--no-update-lock-file", "-L")
         nix("haskell", "develop", ".#haskell", "-c", "cabal", "test", "all", "--test-show-details=direct")
