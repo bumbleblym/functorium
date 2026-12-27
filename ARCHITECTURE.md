@@ -17,7 +17,7 @@ in [References](REFERENCES.md), outside the exported catalogue.
 
 | Document | Source and interpretation |
 | --- | --- |
-| `catalogue.json` | Version 5 class declarations, packages, presentations, law index and operation atlas. [data.js](web/data.js) indexes the entire catalogue for search and comparison before filtering the graph. |
+| `catalogue.json` | Schema 9 class declarations, packages, presentations, law index and operation atlas. [data.js](web/data.js) indexes the entire catalogue for search and comparison before filtering the graph. |
 | `operations.json` | Standalone projection of the cube cells in the atlas. [Operations](src/Functorium/Operations.hs) derives signatures from coordinates. [Term](src/core/Functorium/Term.hs) defines and renders the syntax. A bare operation encodes structural fields. [Model](src/Functorium/Model.hs) selects the first binary provider as the primary graph link. |
 | `guide.json` | [Guide](src/Functorium/Guide.hs) links each operation and unit to all its providers, sources, diagram paths and examples. The build embeds marked definitions from [Constructions](src/evidence/Functorium/Constructions.hs) so the displayed code is what Cabal compiles. |
 | `comparisons.json` | Standalone projection of the atlas pairs and interactions. [Edges](src/Functorium/Edges.hs) enumerates differences. [Interactions](src/Functorium/Interactions.hs) attaches evidence to groups of operations independently of adjacency. |
@@ -327,14 +327,14 @@ preserves this selection and the highlighted provisions across reloads.
 
 ### Class declarations and instances
 
-The [Cabal package](functorium.cabal) builds four layers in order.
+The [Cabal project](cabal.project) builds four packages in dependency order.
 
 | Component | Responsibility |
 | --- | --- |
-| `core` | Signature syntax, kinds, variance, finite scopes and reduction. Uses only `base`, `containers` and `text`. |
+| `functorium-core` | Signature syntax, kinds, variance, finite scopes and reduction. Uses only `base`, `containers` and `text`. |
 | `functorium-evidence` | Imports the ecosystem, reads GHC declarations, projects signatures and quotes witness definitions using the compiled guide constructions. |
 | `functorium-laws` | Owns the law book, source readings, resolution, type checking and law codecs. |
-| Public library | Combines those declarations with teaching material, operations, witnesses and JSON codecs. Re-exports the signature API. |
+| [`functorium`](functorium.cabal) | Combines those declarations with teaching material, operations, witnesses and JSON codecs. Re-exports the signature API. |
 
 The [class selection](src/evidence/Functorium/Identifiers.hs) records
 each quoted GHC name with its public module and package. From those
@@ -689,7 +689,7 @@ requires `Semialign` so `Align` still inherits it through `Union`.
 
 ### Proposed prerequisites
 
-Schema 8 stores proposals as `Proposes` assertions in the reading index.
+Since schema 8 the catalogue stores proposals as `Proposes` assertions in the reading index.
 `ParentsOf` is a complete replacement. `RequireParent` records a published
 requirement that may already be implied. A missing prerequisite needs
 `Withdraw` and a retired class needs `Retire` with its replacements.
@@ -1067,8 +1067,8 @@ Cabal’s temporary Setup driver, the exporter and both test executables
 to avoid copying the same dependencies into each program. Both Linux
 development shells with GHC use the same Cabal setting for executables.
 The installed library keeps its static and shared forms. For the packaged
-exporter, omit Cabal’s temporary sublibrary search paths at link time.
-The installed libraries share a directory already on the search path.
+exporter, omit Cabal’s temporary build paths at link time.
+The installed libraries already have stable paths in the Nix store.
 Check the exporter before Nix shrinks its RUNPATH, since shrinking a
 temporary path leaves padding that depends on the build root’s length.
 The site is still static and contains only the generated data and web assets.
@@ -1078,7 +1078,7 @@ archives for foreign callers. The package installs only the ordinary
 Haskell archives and shared objects. On Linux skip the unused bundles
 and check that each installed shared object has its static counterpart.
 Cabal copies the build directory for both objects and interfaces for
-each Haddock target. Target all four libraries explicitly to avoid
+each Haddock target. Target the library in each package to avoid
 making copies for programs that produce no documentation. Check for
 each documentation interface. Use bytecode for temporary dependencies
 of documentation splices on Linux. The package, its tests and the
@@ -1151,14 +1151,15 @@ of verified native packages. While downloading archives, queue read-only
 kernel readahead for dpkg’s file lists on a cold runner. Validate the host after both finish.
 Only index and archive transfers can switch Ubuntu mirrors. See [browser setup](TESTING.md#iterate-locally).
 
-ARM Linux runs alongside x64. On both architectures the Haskell
-shell runs before the combined shell, which reuses Cabal’s build. In
-parallel, Nix builds the site. Once the result link exists, the frontend
-shell tests a copy of its snapshot alongside the site rebuild. ARM also
-rebuilds the library and documentation at this point. Neither rebuild
-updates the link. Wait for every job on the runner before comparing the
-installed site with the development build. Check main again immediately
-before publishing.
+Each component has its own CI check. Linux x64 and ARM run the same
+library, catalogue and web checks. The source check runs once on x64.
+ARM also rebuilds each library with its documentation. Both architectures
+compare the site rebuild and exercise the launcher and downloaded snapshot.
+The integration jobs check dependency boundaries, run the Haskell shell
+and reuse its Cabal configuration in the combined shell. Browsers can
+start as soon as x64 publishes its web artifact. Deployment waits for
+all these jobs and rechecks main immediately before publishing.
+
 The [Apple Silicon workflow](.github/workflows/macos.yml) runs weekly
 and on manual dispatch, including the installed Chrome typography check.
 Push and pull request checks have no dependency on a macOS runner.
