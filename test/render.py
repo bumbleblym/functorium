@@ -3440,7 +3440,7 @@ def check_graph_sheet(browser, url):
         if data['schemaVersion'] >= 9 and subject in data['lawBook']['articles']:
             assert links.count() > 0, subject
         laws = panel.locator('[data-section=laws]')
-        collapsed = links.count() and not laws.evaluate('el=>el.open')
+        collapsed = links.count() and panel.locator('[data-section=laws]:not([open])').count()
         if collapsed:
             laws.locator(':scope > summary').click()
         quotes = (page.evaluate("async ()=>(await import('./data.js')).catalogue.lawBook.quotations")
