@@ -749,8 +749,13 @@ support. A law with an applicable violation loses higher support.
 The hierarchy checks shared operation components for type evidence and
 compares mapped equation trees under variable renaming for law evidence.
 A mapping depends on the weaker of its two laws. Every model result has a
-`Supports` statement in the same reading index as the law experiments. A successful experiment
-supports only the indicated model. Failed models remain alongside it.
+`Supports` statement in the same reading index as the law experiments.
+A proposal's general level depends only on its shared operations and
+law mappings. The assessment contains one result for each observed
+model, including the original instance heads of reused witnesses.
+A counterexample overrides every agreement on the same model.
+A check or proof on one model cannot change another model's result
+or the general level shown on the arrow.
 Neither a shared signature nor a finite test proves universal agreement.
 
 ### Release comparison

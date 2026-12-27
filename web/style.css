@@ -446,6 +446,9 @@ path.wire[data-level]:not([data-level=""]):not(.dep){stroke:var(--muted)}
 .proposalList{margin:0 0 22px;overflow-wrap:anywhere;font-size:var(--font-md)}
 .proposalList p{line-height:1.5;margin:8px 0}
 .proposalList small{display:block;color:var(--muted);font-size:var(--font-sm);margin:6px 0}
+.modelResult{border-left:2px solid var(--muted);padding-left:10px;margin:14px 0}
+.modelResult[data-finding=Passed]{border-color:var(--accent)}
+.modelResult p{margin:3px 0}
 .proposalList summary{display:flex;align-items:center;gap:7px;font-family:var(--mono)}
 .proposalList summary small{margin:0 0 0 auto;text-align:right;font:400 var(--font-xs)/1.35 var(--sans,system-ui);color:var(--accent)}
 .proposalParents{display:flex;flex-wrap:wrap;gap:4px;margin:8px 0 16px}

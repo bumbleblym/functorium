@@ -100,6 +100,22 @@ if (scoped) {
   agreement.scope = {kind:'proof',contents:[[{kind:'reflexivity'}],['0','1']]}
   assert.throws(()=>projectCatalogue(relabel),/Invalid law derivation/)
   if (raw.schemaVersion >= 12) {
+    const forged = structuredClone(raw)
+    const {assessments} = forged.hierarchy.projection
+    const proposal = assessments['edge/Apply/ComonadApply']
+    const [base,,,models] = proposal
+    assert.deepEqual(models,[[['cartesian'],'ByType','Falsified'],[['pointwise'],'Checked','Passed']])
+    proposal[0] = 'Checked'
+    assert.throws(()=>projectCatalogue(forged),/Model level used as a general claim/)
+    proposal[0] = base
+    proposal[3] = models.slice(1)
+    assert.throws(()=>projectCatalogue(forged),/Missing observed carrier/)
+    proposal[3] = models
+    models[0][2] = 'SampleOnly'
+    assert.throws(()=>projectCatalogue(forged),/Inconsistent model finding/)
+    models[0][2] = 'Falsified'
+    assessments['class/Fallback'][3] = []
+    assert.throws(()=>projectCatalogue(forged),/Missing observed carrier/)
     const trial = structuredClone(raw)
     const row = trial.lawBook.observations.find(t=>t.support==='maybe-catch')
     assert.deepEqual(row.scope.evaluatedInputs,['(False,Nothing)','(False,Just False)'])

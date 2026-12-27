@@ -6,7 +6,7 @@
 -- method and publication addresses are projections of its containment edges.
 module Functorium.Law.Reading
   ( Owner (..), Force (..), NamedHead (..), ScopeRule (..), Decision (..), Finding (..), decisions, atCarrier, mappingLevel, binds, editorialClaims, Pin (..), validateEvidence
-  , Subject (..), Level (..), WitnessScope (Sampled, Proof), checkInputs, Derivation (..), derives, exhaustive, supportLevel, Outcome (..), caseOutcome, Observation (..), LawRecord (..), Reading (..), assemble, documents, recordPackages, PackageRecord (..)
+  , Subject (..), Level (..), WitnessScope (Sampled, Proof), checkInputs, Derivation (..), derives, exhaustive, assessHead, Outcome (..), caseOutcome, Observation (..), LawRecord (..), Reading (..), assemble, documents, recordPackages, PackageRecord (..)
   , ModuleDocs, ModuleF (..), ClassDocs, ClassF (..), OtherClass (..), ModuleName
   , Document, DocumentF (..), DocumentKind (..), DocumentLocation (..), Citation (..)
   , Passage (..), EditorialStatement (..), Site (..), Review (..), renderHaddock, Reason (..), flatten, editorial, lawLocations, Target (..)
@@ -230,19 +230,6 @@ validTrial t xs = case (number (caseLeft t),number (caseRight t)) of
                      nub xs == xs && all nonblank xs && nonblank (caseInput t)
   _ -> False
   where number = readMaybe . Text.unpack :: Text -> Maybe Int
-
--- Proofs are promoted only by decisions, after replay. This helper
--- handles finite evidence and cannot promote a raw certificate.
-supportLevel :: Bool -> Bool -> [Observation] -> Level
-supportLevel typed justified cases
-  | any checked cases = Checked
-  | justified = ByLaws
-  | typed = ByType
-  | otherwise = Stated
-  where
-    checked t = case caseScope t of
-      Exhaustive [_,_] -> caseOutcome t == Agrees
-      _ -> False
 
 data Observation = Observation
   { caseSubject :: Subject, caseInstance :: [Text], caseInput :: Text
@@ -596,6 +583,23 @@ statements :: LawRecord -> [(LawRef,Force,Text)]
 statements record = [(r,f,docPassage e) | LawReading _ es <- lawReadings record, e <- es,
                                           Written r f _ <- [docDisposition e]]
 
+-- Apply only to observations validated by decisions and grouped under
+-- one head. A counterexample defeats all positive evidence at that head.
+assessHead :: Level -> [Observation] -> (Level,Finding)
+assessHead base rows
+  | any ((==Differs) . caseOutcome) rows = (min ByType base,Falsified)
+  | any proved scopes = (Proved,Passed)
+  | any checked scopes = (Checked,Passed)
+  | null rows = (base,Untested)
+  | Sampled `elem` scopes = (base,SampleOnly)
+  | otherwise = (base,Vacuous)
+  where
+    scopes = map caseScope rows
+    proved (Proof _ (Just _)) = True
+    proved _ = False
+    checked (Exhaustive [_,_]) = True
+    checked _ = False
+
 -- Wording determines scope before an experiment is considered. An
 -- ideal can additionally be asserted for particular named instances.
 decisions :: Eq ref => Map.Map LawRef (LawF ref) -> LawRecord -> [Observation] -> Either Text (Map.Map LawRef Decision)
@@ -642,17 +646,8 @@ decisions book record results = do
           judge h
             | h `elem` map namedKey failures || any ((==Differs) . caseOutcome) ts = (ByType,Falsified)
             | h `elem` map namedKey lazyHeads = (ByType,LazyOnly)
-            | any proved ts = (Proved,Passed)
-            | level == Checked = (Checked,Passed)
-            | null ts = (level,Untested)
-            | any ((==Sampled) . caseScope) ts = (level,SampleOnly)
-            | otherwise = (level,Vacuous)
-            where
-              ts = filter ((==h) . caseInstance) relevant
-              level = supportLevel True (base == ByLaws || binds d h) ts
-              proved t = case caseScope t of
-                Proof _ (Just _) -> True
-                _ -> False
+            | otherwise = assessHead (if binds d h then ByLaws else base) ts
+            where ts = filter ((==h) . caseInstance) relevant
       pure d { violations = bad, carrierLevels = Map.fromList [(h,judge h) | h <- nub keys] }
     isDenial Denial{} = True
     isDenial _ = False

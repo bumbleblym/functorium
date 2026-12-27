@@ -193,7 +193,8 @@ export function projectCatalogue(data) {
     if (row.law.proposal) {
       const statement = support.get(row.support)
       if (!statement) throw Error('Missing evidence '+row.support)
-      proposalCases.push({key:row.law.proposal,scope:statement.contents,ok:row.left === row.right,domain:row.input,result:witnessResult(row)})
+      proposalCases.push({key:row.law.proposal,head:row.instance,model:row.instance.join(' '),
+        scope:statement.contents,domain:row.input,result:witnessResult(row)})
       continue
     }
     const id = ownerId(row.law.lawOwner)
@@ -207,6 +208,28 @@ export function projectCatalogue(data) {
     const result = witnessResult(row,definitionsByLaw.get(key(row.law)))
     lawCases.push({...row,result,head:row.instance,instance,support:backing,supportId:row.support,binds,outcome})
   }
+  if (data.schemaVersion >= 10) {
+    const witnesses = groupRows(lawCases,t=>t.supportId)
+    const links = data.lawBook.statements.flatMap(s=>s.conclusions).concat(facts)
+    for (const d of links) {
+      if (d.kind!=='proposes' || d.contents.kind!=='usesWitness') continue
+      const [key,id] = d.contents.contents
+      if (!witnesses.has(id)) throw Error('Missing law witness '+id)
+      for (const t of witnesses.get(id))
+        proposalCases.push({key,head:t.head,model:t.instance,scope:t.law.lawName,
+          domain:t.input,result:t.result})
+    }
+  }
+  if (data.schemaVersion >= 12) {
+    const projection = data.hierarchy.projection.assessments
+    const observed = groupRows(proposalCases,t=>t.key)
+    for (const [k,[base,,,heads]] of Object.entries(projection)) {
+      if (!['Stated','ByType','ByLaws'].includes(base)) throw Error('Model level used as a general claim')
+      if (!Array.isArray(heads)) throw Error('Missing model assessments '+k)
+      checkFindings(k,heads,observed.get(k) ?? [],base)
+    }
+    for (const k of observed.keys()) if (!Object.hasOwn(projection,k)) throw Error('Missing proposal '+k)
+  }
   if (data.schemaVersion >= 11) {
     const observed = groupRows(lawCases,t=>key(t.law))
     for (const [k,{heads}] of assessment) checkFindings(k,heads,observed.get(k) ?? [])
@@ -216,8 +239,6 @@ export function projectCatalogue(data) {
     lawRecord:{packages:[...packages.values()],documents,unread:data.lawBook.pending}}
 }
 
-// Read the projection in both directions. A named head can come from
-// documentation alone, but no experiment can disappear from the verdict.
 function groupRows(rows,key) {
   const index = new Map()
   for (const row of rows) {
@@ -228,7 +249,9 @@ function groupRows(rows,key) {
   return index
 }
 
-function checkFindings(k,heads,observations) {
+// Read the projection in both directions. A named head can come from
+// documentation alone, but no experiment can disappear from the verdict.
+function checkFindings(k,heads,observations,modelBase) {
   const observed = groupRows(observations,t=>JSON.stringify(t.head))
   const seen = new Set()
   for (const [head,level,finding] of heads) {
@@ -237,8 +260,16 @@ function checkFindings(k,heads,observations) {
     seen.add(h)
     const rows = observed.get(h) ?? []
     const failed = rows.some(t=>t.result==='Counterexample')
-    if (failed && (finding!=='Falsified' || level!=='ByType'))
+    if (modelBase && (!rows.length || failed!==(finding==='Falsified')))
+      throw Error('Inconsistent model finding '+k+' '+h)
+    if (failed && (finding!=='Falsified' || level!==(modelBase==='Stated'?'Stated':'ByType')))
       throw Error('Missing carrier failure '+k+' '+h)
+    if (modelBase && !failed) {
+      const best = ['Proved','Checked','Sampled','Vacuous'].find(s=>rows.some(t=>t.result===s))
+      const expected = {Sampled:'SampleOnly',Vacuous:'Vacuous'}[best] ?? 'Passed'
+      if (finding!==expected || level!==(expected==='Passed'?best:modelBase))
+        throw Error('Unsupported model assessment '+k+' '+h)
+    }
     if (['Checked','Proved'].includes(level) || finding==='Passed') {
       if (finding!=='Passed' || !rows.some(t=>t.result===level) || failed)
         throw Error('Unsupported carrier assessment '+k)

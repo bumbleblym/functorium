@@ -545,6 +545,18 @@ checkHierarchy = do
     ("Strong","Arrow",["a"]) `elem` H.added graph &&
     ("Decide","Decidable",["f"]) `notElem` H.added graph &&
     ("Functor","Applicative",["f"]) `elem` H.suppressed graph
+  check "checks and failures belong to a model, including reused law witnesses" $
+    let rows = H.assessments graph
+        mixed = "edge/Apply/ComonadApply"
+        at k = case rows Map.! k of (_,_,_,xs) -> xs
+        reverseRows = hierarchy catalogue { lawCases = reverse (lawCases catalogue) }
+        general (base,_,_,_) = base <= ByLaws
+    in all general rows &&
+       at mixed == [(["cartesian"],ByType,Falsified),(["pointwise"],Checked,Passed)] &&
+       (H.assessments <$> reverseRows) == Right rows &&
+       all (\(k,t) -> any (\(h,_,f) -> h == caseInstance t && (f == Falsified) == (caseOutcome t == Differs))
+                            (at k))
+           [(k,t) | Proposes (UsesWitness k w) <- editorialClaims record, t <- lawCases catalogue, caseSupport t == w]
   check "a previous level is distinct from a new claim" $
     H.transition ev { H.previous = prior } key H.Checked == (H.Checked,Just "Stated") &&
     H.transition ev key H.Checked == (H.Checked,Just "Supported") &&

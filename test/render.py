@@ -3603,6 +3603,15 @@ def check_hierarchy(browser, url):
         page.locator(".node[data-slot=ZipAssociative][aria-pressed=true]").wait_for()
         assert "R ∧ A" in page.locator(".proposalList").text_content()
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        fresh_document(page, url + f"?mixed={w}#page=functor&layer=proposed&selected=ComonadApply")
+        proposal = page.locator(".proposal").filter(has_text="Apply → ComonadApply")
+        proposal.locator(".modelResult").first.wait_for()
+        assert "Checked" not in proposal.locator("summary").inner_text()
+        assert "Counterexample" in proposal.locator("summary").inner_text()
+        for name, result in [("cartesian","Counterexample"), ("pointwise","Checked")]:
+            model = proposal.locator(".modelResult").filter(has=page.get_by_text(name,exact=True))
+            assert model.is_visible() and model.locator("strong").inner_text() == result
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
         fresh_document(page, url + f"?constant={w}#page=functor&layer=proposed&selected=Phantom")
         details = page.locator(".proposalList")
         details.wait_for()

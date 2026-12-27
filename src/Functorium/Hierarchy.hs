@@ -62,7 +62,7 @@ instance FromJSON Delta
 data Projection = Projection
   { redundantCurrent :: [Arc], suppressed :: [Arc], added :: [Arc]
   , changes :: Map Text Delta
-  , assessments :: Map Text (Level,Maybe Text,[Text])
+  , assessments :: Map Text (Level,Maybe Text,[Text],[([Text],Level,Finding)])
   } deriving (Eq,Show,Generic)
 instance ToJSON Projection
 instance FromJSON Projection
@@ -220,16 +220,21 @@ project evidence cases record book index operations actual = do
             caseInstance t /= [] && caseSupport t == T.intercalate "/" ("model":k:caseInstance t))
       (issue "Unsupported interpretation" (k,caseInstance t))
   let reused = [(k,w) | UsesWitness k w <- ps]
-      witnesses = M.fromList [(caseSupport t,t) | t <- cases, LawSubject{} <- [caseSubject t]]
+      witnesses = M.fromListWith (++) [(caseSupport t,[t]) | t <- cases, LawSubject{} <- [caseSubject t]]
   forM_ reused $ \(k,w) -> unless (M.member k claims && M.member w witnesses)
     (issue "Unknown law witness or proposal" (k,w))
-  let allModels = models ++ [(k,witnesses M.! w) | (k,w) <- reused]
-      level k matches =
-        let mappedLevels = [min (mappingLevel (verdicts M.! a)) (mappingLevel (verdicts M.! b))
-                           | (j,a,b) <- laws, k == j]
-            backed = all (>= ByLaws) mappedLevels
-        in supportLevel (not (null matches)) (backed && not (null mappedLevels))
-             [t | (j,t) <- allModels, k == j, backed]
+  -- A witness can be reused at several heads. Its results travel with
+  -- their original identities. No experiment promotes the general claim.
+  let allModels = models ++ [(k,t) | (k,w) <- reused, t <- witnesses M.! w]
+      byModel = M.fromListWith (M.unionWith (++))
+        [(k,M.singleton (caseInstance t) [t]) | (k,t) <- allModels]
+      level k matches
+        | null matches = Stated
+        | not (null mappedLevels) && all (>= ByLaws) mappedLevels = ByLaws
+        | otherwise = ByType
+        where
+          mappedLevels = [min (mappingLevel (verdicts M.! a)) (mappingLevel (verdicts M.! b))
+                         | (j,a,b) <- laws, k == j]
       priorKeys = translated evidence
       delta k = case M.lookup k priorKeys of
         Nothing -> New
@@ -238,6 +243,10 @@ project evidence cases record book index operations actual = do
       comparison = M.union (M.mapWithKey (\k _ -> delta k) claims)
         (M.fromList [(k,Dropped) | (target,k) <- M.toList priorKeys, M.notMember target claims])
       compareLevel = transition evidence
-      assess k matches = let (l,prev) = compareLevel k (level k matches) in (l,prev,matches)
+      assess k matches =
+        let (base,prev) = compareLevel k (level k matches)
+            findings = [(h,l,f) | (h,ts) <- M.toAscList (M.findWithDefault M.empty k byModel),
+                                   let (l,f) = assessHead base ts]
+        in (base,prev,matches,findings)
   when (M.null claims) (Left "Missing hierarchy statements")
   pure (Projection (actual \\ now) (now \\ next) (next \\ now) comparison (M.mapWithKey assess claims))

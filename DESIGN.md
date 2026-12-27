@@ -93,6 +93,7 @@ operation and three directions together on narrow displays.
 
 - Show one equation wherever a claim appears. A comparison opens the same law and the same observations as its owner. Keep the two directions of a round trip separate at each arity.
 - Show where the equation passes and where it fails beside the law. Label the carrier and the domain of a finite check. Never give the law as a whole its best instance’s result.
+- On a proposed arrow, distinguish the general argument from the results for named models. Keep counterexamples visible beside passing checks, including when an experiment comes from the law book.
 - Say what was tried. Show the instance, inputs and conflicting outputs for a counterexample. A passing sample is an example. A finite check names the entire domain it covers. Reserve “Proved” for a proof. Agreement on an empty or singleton carrier gives no support.
 - Keep the author's words distinct from the book's equation. Link the passage to the release that supplied it. Show the reason for any difference beside the claim.
 

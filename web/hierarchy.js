@@ -10,12 +10,14 @@ export const renames = new Map(hasLayers && catalogue.schemaVersion < 6
   : hierarchy?.evidence.renames)
 export const candidates = new Map()
 export const retired = new Set()
-const reused = new Map()
 const claims = new Map(), rationales = new Map(), optics = []
 const edgeKey = (a,b) => 'edge/' + a + '/' + b
 export const supportLabels = {Stated:'Stated', Proposed:'Proposed', ByType:'By type', ByLaws:'By laws', Supported:'Supported', Checked:'Checked', Proved:'Proved'}
 export const levelChange = ([now,old]) =>
   old === null ? 'New · '+supportLabels[now] : old === now ? supportLabels[now] : supportLabels[old]+' → '+supportLabels[now]
+
+const hasFailure = assessment => assessment[3]?.some(([,,finding])=>finding==='Falsified')
+const proposalLabel = assessment => levelChange(assessment) + (hasFailure(assessment) ? ' · Counterexample' : '')
 
 function read(passages, publication) {
   for (const row of passages) {
@@ -34,13 +36,6 @@ function read(passages, publication) {
       }
       const parent = (from,to) => link(edgeKey(from,to),[from,to],from+' → '+to)
       switch (kind) {
-        case 'usesWitness': {
-          const t = catalogue.lawCases.find(t=>t.supportId===b)
-          if (!t) throw Error('Missing law witness '+b)
-          if (!reused.has(a)) reused.set(a,[])
-          reused.get(a).push({scope:t.instance+' · '+t.law.lawName,domain:t.input,result:t.result})
-          break
-        }
         case 'introduce':
           candidates.set(a,{alias:b,kind:'Proposed class'})
           link('class/'+a,[a],a)
@@ -99,7 +94,7 @@ const changes = [
   ...optics,
 ].map(e => {
   const {assessment,sources} = claims.get(e.key)
-  return {...e,level:assessment[0],change:levelChange(assessment),reason:sources[0].text}
+  return {...e,level:assessment[0],change:proposalLabel(assessment),reason:sources[0].text}
 })
 export const proposed = [
   ...current.filter(e => !omitted(projection?.suppressed,e)).map(e =>
@@ -121,6 +116,18 @@ function opticsExample(id) {
     codeBlock(guide.snippets[id],'Getter and Fold',imports)
 }
 
+function modelDetails(heads,tests) {
+  if (!heads) return tests.map(({scope,ok,result,domain,model})=>'<p><strong>'+
+    (result ?? (ok?'Sampled':'Counterexample'))+'</strong> · '+esc([model,scope,domain].filter(Boolean).join(' · '))+'</p>').join('')
+  return heads.map(([head,level,finding])=>{
+    const rows = tests.filter(t=>JSON.stringify(t.head)===JSON.stringify(head))
+    const label = {Passed:supportLabels[level],Falsified:'Counterexample',SampleOnly:'Sampled',Vacuous:'Vacuous'}[finding]
+    return '<div class="modelResult" data-finding="'+esc(finding)+'"><p><code>'+esc(rows[0].model)+
+      '</code> · <strong>'+esc(label)+'</strong></p>' +
+      rows.map(t=>'<p>'+(rows.length>1?esc(t.result)+' · ':'')+esc(t.scope)+' '+esc(t.domain)+'</p>').join('')+'</div>'
+  }).join('')
+}
+
 export function proposalDetails(id) {
   const {previous} = hierarchy.evidence
   const observations = hierarchy.evidence.observations?.map(([key,scope,,ok])=>({key,scope,ok})) ?? catalogue.proposalCases
@@ -139,18 +146,18 @@ export function proposalDetails(id) {
   }
   const detail = ({title,assessment,key,ids,sources}) => {
     const indirect = key.startsWith('edge/') && !changes.some(e=>e.key===key)
-    const tests = observations.filter(t=>t.key===key).concat(reused.get(key) ?? [])
+    const tests = observations.filter(t=>t.key===key)
     const derived = key.startsWith('class/')
     const ops = assessment[2].map(k=>{
       const op = operations.get(k)
       return derived ? '<button class="tag" data-operation="'+esc(k)+'">'+esc(op.name+' :: '+op.signature)+'</button>' : esc(op.name)
     })
     const other = ids.find(k=>k!==id)
-    return `<details class="proposal"${ids.length===1 || key.startsWith('optics/') || key.startsWith('withdraw/') ? ' open' : ''}>
-      <summary><span>${esc(title)}${indirect?' · inherited':''}</span><small>${projection.changes?.[key]?.tag==='Renamed' ? 'Renamed · ' : ''}${levelChange(assessment)}</small></summary>
+    return `<details class="proposal"${ids.length===1 || hasFailure(assessment) || key.startsWith('optics/') || key.startsWith('withdraw/') ? ' open' : ''}>
+      <summary><span>${esc(title)}${indirect?' · inherited':''}</span><small>${projection.changes?.[key]?.tag==='Renamed' ? 'Renamed · ' : ''}${proposalLabel(assessment)}</small></summary>
       <div class="secBody">${sources.map(source).join('')}
         ${ops.length ? '<p>'+(derived ? 'Derived operation · ' : 'Shared operations · ')+ops.join(', ')+'</p>' : ''}
-        ${tests.map(({scope,ok,result,domain})=>'<p><strong>'+(result ?? (ok?'Sampled':'Counterexample'))+'</strong> · '+esc(scope)+(domain ? ' '+esc(domain) : '')+'</p>').join('')}
+        ${modelDetails(assessment[3],tests)}
         ${other ? button(other) : ''}
       </div></details>`
   }
