@@ -216,7 +216,11 @@ instantiate book index types actual ps = do
         supplied <- case b of
           ViaMethod d m | ty == application, same (d,m) ty,
                            not (any (\p -> p /= label d && has p ty) (ancestorsOf (label d))) -> pure (label d)
-          ViaZip z | [k] <- provided z,same k pairing -> pure z
+          -- A mixed compatibility law only consumes the operation.
+          -- An unmixed family can require extra laws of its own on it.
+          ViaZip z | [source] <- [p | p <- S.toList (ancestorsOf z),
+                                      any (`same` pairing) (provided p)],
+                     not mixed || source == z -> pure z
           _ -> bad
         let xs = [base,supplied]
         finish xs [if mixed then ParentsOf target xs else Retire target xs]) slots

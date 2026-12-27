@@ -284,10 +284,10 @@ if (hasLayers) {
     Decidable:'Divisible Conclude Internative', Filterable:'Functor', Crosswalk1:'Crosswalk Foldable1', AffineShape:'Traversable Crosswalk',
     ...({Pointed:'Functor'}),
     SingletonShape:'AffineShape Traversable1 Crosswalk1', ...({Phantom:'Contravariant Witherable AffineShape'}),
-    ...({ComonadZip:'Comonad ZipRetract'}),
-    'Bind × Apply':'Bind', 'Bind × Zip':'Bind ZipRetract',
+    ...({ComonadZip:'Comonad ZipPair'}),
+    'Bind × Apply':'Bind', 'Bind × Zip':'Bind ZipPair',
     Band:'Alt', Regular:'Alt', RegularBand:'Band Regular', LeftSidedBand:'RegularBand',
-    ComonadApply:'Comonad Apply', ZipRetract:'Functor',
+    ComonadApply:'Comonad Apply', ZipPair:'Functor', ZipRetract:'ZipPair',
     ZipAssociative:'ZipRetract Apply', ZipIsomorphism:'ZipAssociative',
     Zip:'ZipIsomorphism Semialign', Repeat:'Zip', Monad:'Applicative Bind', Category:'Semigroupoid',
     Arrow:'Category Strong ProductProfunctor', ArrowChoice:'Arrow Choice SumProfunctor',
@@ -335,7 +335,7 @@ if (hasLayers) {
       assert.doesNotMatch(equations('ComonadApply')+equations('ComonadZip'),/<@>/)
       assert.equal(equations('MonadZip'),'')
       assert.match(proposalDetails('MonadZip'),/No compatibility equations/)
-      assert.match(proposalDetails('ComonadZip'),/retracting zip/)
+      assert.match(proposalDetails('ComonadZip'),/natural pairing/)
       assert.match(html,/Store · left focus/)
       {
         const split = id=>[...slots.get(id).results].filter(([,t])=>t.result==='Checked').map(([name])=>name).sort()

@@ -163,6 +163,7 @@ const { pairs, interactions, statuses, missingComparison, disagreements, roundTr
         assert.throws(()=>readWire(changed),/slot|effect/i)
       }
       invalid('ComonadApply',b=>b.contents[1]='liftF2')
+      invalid('ComonadZip',(b,p)=>{ b.contents='ZipRetract'; p.ComonadZip[1]='ZipRetract' })
       invalid('ComonadZip',(b,p)=>{ b.contents='Functor'; p.ComonadZip[1]='Functor' })
       invalid('Traversable1',b=>b.contents='Pointed')
       const incomplete = structuredClone(wire)

@@ -90,6 +90,9 @@ proposalTrials record =
               agreement = observe_Crosswalk1_Agreement walk NE.toList (Rows rows)
           in l (Rows rows) == r (Rows rows) && a (Rows rows) == b (Rows rows) && equalSides agreement
   in [walks "NonEmpty" id,walks "Reversed sequence" NE.reverse] ++
+     [record "class/Bind × Zip" "Discard both" "All pairs of nested optional Booleans" $
+       let vs = axis (Nothing : map Just options)
+       in checkDomain (vs `cross` vs) (equalSides . uncurry (observe_Bind_Pairing (\_ _ -> Nothing)))] ++
      joins "Identity" "All pairs of twice-wrapped Booleans" (map (Identity . Identity) bits)
        (\(Identity x) (Identity y) -> Identity (x,y)) ++
      joins "Maybe" "All pairs of nested optional Booleans" (Nothing : map Just options)

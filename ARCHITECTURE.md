@@ -705,7 +705,7 @@ frames the neighbourhood of the camera anchor.
 ### Names in the proposed hierarchy
 
 Use a capability name without a `Functor` suffix. Start zip refinements
-with `Zip`. `ZipRetract` preserves information on equal shapes,
+with `Zip`. `ZipPair` supplies natural pairing. `ZipRetract` preserves information on equal shapes,
 `ZipAssociative` adds associativity and `ZipIsomorphism` adds the reverse
 law. End position bounds with `Shape`. `AffineShape` has at most one
 position per value and `SingletonShape` exactly one. A `Phantom` functor
@@ -769,7 +769,9 @@ The choice refinements separate idempotence, regularity and absorption.
 Union requires a regular band. First and last success at a single key
 satisfy those two laws, but last success refutes left absorption.
 Bind already entails Apply. Preservation of a separately supplied zip
-needs only a retracting pairing in addition to Bind.
+needs only natural pairing in addition to Bind. A constantly absent
+pairing on Maybe commutes with join but cannot retract. ComonadZip also
+consumes only pairing. MonadZip separately asks for information preservation.
 
 `Functorium.Hierarchy` composes substitutions before removing transitive
 arrows. It exports only differences from the atlas. The graph projection

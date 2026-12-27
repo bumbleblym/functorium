@@ -562,7 +562,7 @@ checkHierarchy = do
         invert _ d = d
         inverted reused = case hierarchy catalogue { lawRecord = record { ourStatements =
           [p { conclusions = fmap (invert reused) (conclusions p) } | p <- own] } } of
-          Left reason -> "Failed proposal witness" `Text.isPrefixOf` reason
+          Left message -> "Failed proposal witness" `Text.isPrefixOf` message
           Right _ -> False
     in all general rows &&
        (H.assessments <$> reverseRows) == Right rows &&
@@ -583,6 +583,10 @@ checkHierarchy = do
       (_,_,_,ts) -> (["Lists"],Checked,Passed,Contrast) `elem` ts &&
                     (["Maybe"],Checked,Passed,Witness) `elem` ts)
       ["class/Bind × Apply","class/Bind × Zip"]
+  check "join preservation allows a pairing that discards both values" $
+    let (_,_,_,ts) = H.assessments graph Map.! "class/Bind × Zip"
+    in (["Discard both"],Checked,Passed,Witness) `elem` ts &&
+       ParentsOf "Bind × Zip" ["Bind","ZipPair"] `elem` [p | Proposes p <- editorialClaims record]
   check "right-biased union satisfies both band laws but separates left absorption" $
     let at k = case H.assessments graph Map.! k of (_,_,_,xs) -> xs
         roles n = [role | (["Last success"],Checked,Passed,role) <- at ("class/" <> n)]
@@ -599,7 +603,7 @@ checkHierarchy = do
     let slots = H.slotParents graph
         change a b = [p { conclusions = fmap (\d -> if d == Proposes a then Proposes b else d) (conclusions p) } | p <- own]
         binding = FillSlot "ComonadApply" ComonadApply (ViaMethod Apply "<.>")
-    in slots Map.! "ComonadZip" == ["Comonad","ZipRetract"] &&
+    in slots Map.! "ComonadZip" == ["Comonad","ZipPair"] &&
        slots Map.! "MonadZip" == ["Monad","ZipRetract"] &&
        slots Map.! "AffineShape" == ["Traversable"] &&
        slots Map.! "SingletonShape" == ["AffineShape","Traversable1"] &&
@@ -608,12 +612,14 @@ checkHierarchy = do
        reject (extra "Missing" (FillSlot "Other" Apply (ViaZip "ZipRetract"))) &&
        reject (change binding (FillSlot "ComonadApply" ComonadApply (ViaMethod Functor "fmap"))) &&
        reject (change binding (FillSlot "ComonadApply" ComonadApply (ViaEffect "Functor"))) &&
-       reject (change (FillSlot "ComonadZip" ComonadApply (ViaZip "ZipRetract"))
+       reject (change (FillSlot "ComonadZip" ComonadApply (ViaZip "ZipPair"))
+                      (FillSlot "ComonadZip" ComonadApply (ViaZip "ZipRetract"))) &&
+       reject (change (FillSlot "ComonadZip" ComonadApply (ViaZip "ZipPair"))
                       (FillSlot "ComonadZip" ComonadApply (ViaZip "Functor"))) &&
        reject (change binding (FillSlot "ComonadApply" ComonadApply (ViaMethod Apply "liftF2"))) &&
        reject (change (FillSlot "SingletonShape" Traversable (ViaEffect "Functor"))
                       (FillSlot "SingletonShape" Traversable (ViaEffect "Foldable"))) &&
-       reject (change (ProvidesSlot "ZipRetract" Zip "zip") (ProvidesSlot "ZipRetract" Zip "zipWith")) &&
+       reject (change (ProvidesSlot "ZipPair" Zip "zip") (ProvidesSlot "ZipPair" Zip "zipWith")) &&
        reject (extra "No endpoint" (Adjoints "SingletonShape" "missing"))
   check "compatibility is per slot, Store separates both, no failed instance is a proposal model" $
     let modelRows k expected =
