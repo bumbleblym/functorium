@@ -1,7 +1,6 @@
-"""Exercise the frontend shell with just the files a contributor downloads."""
+"""Verify the publication with only the web inputs and the fixed-output archive."""
 
 import json
-import os
 from pathlib import Path
 import shutil
 import subprocess
@@ -9,29 +8,25 @@ import tempfile
 
 
 def check(root):
-    assert os.environ.get("FUNCTORIUM_FRONTEND_ONLY") == "1"
-    for folder in ("web", "test"):
+    for folder in ("test", "published"):
         shutil.copytree(folder, root / folder)
-    for path in [*Path().glob("*.mjs"), Path("package.json"), Path("LICENSE"), Path("THIRD_PARTY_NOTICES.txt")]:
-        shutil.copyfile(path, root / path)
+    project = Path("publication.mjs")
+    shutil.copyfile(project, root / project)
     site = Path("result/share/functorium")
     dist = root / "dist"
-    dist.mkdir()
-    files = ["catalogue.json", "operations.json", "guide.json", "comparisons.json", "revision.txt"]
-    for name in files:
-        shutil.copyfile(site / name, dist / name)
-    # Even when the publisher moves on, this snapshot pins its own semantics.
-    manifest = json.loads(Path("published/export.json").read_text())
-    (root / "test/catalogue.sha256").write_text(manifest["semantic"] + "\n")
-    revision = (dist / "revision.txt").read_text().strip()
-    assert revision == subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
 
-    def run(*cmd, mode="1"):
-        return subprocess.run(cmd, cwd=root, text=True, capture_output=True,
-                              env={**os.environ, "FUNCTORIUM_FRONTEND_ONLY": mode})
+    def run(*cmd):
+        return subprocess.run(cmd, cwd=root, text=True, capture_output=True)
 
-    fresh = run("node", "test/exports.mjs")
-    assert fresh.returncode == 0 and "stale" not in fresh.stderr, fresh.stderr
+    install = ["node", "--input-type=module", "-e",
+               "import {installPublication} from './publication.mjs'; installPublication()"]
+    fresh = run(*install)
+    assert fresh.returncode == 0, fresh.stderr
+    assert (site / "revision.txt").read_text().strip() == subprocess.check_output(
+        ["git", "rev-parse", "HEAD"], text=True).strip()
+    for name in dist.iterdir():
+        assert name.read_bytes() == (site / name.name).read_bytes()
+    assert not (root / "dist-newstyle").exists()
     # A drift in either public node field must independently break the pin.
     path = dist / "catalogue.json"
     original = path.read_bytes()
@@ -39,7 +34,7 @@ def check(root):
         data = json.loads(original)
         edit(data)
         path.write_text(json.dumps(data))
-        changed = run("node", "test/exports.mjs", mode="0")
+        changed = run("node", "test/exports.mjs")
         assert changed.returncode != 0 and "Catalogue content changed" in changed.stderr, field
 
     for field in ("name", "signature"):
@@ -69,31 +64,28 @@ def check(root):
     check_pin("obligation", lambda d: d["lawAssessment"].pop())
     check_pin("hierarchy", lambda d: d["hierarchy"]["projection"]["assessments"].pop("edge/Apply/Applicative"))
     check_pin("proposal rename", lambda d: d["hierarchy"]["evidence"]["renames"].pop())
+    def local(d):
+        return next(r["functorium"][0] for r in facts(d)["readings"] if "functorium" in r)
+    check_pin("date", lambda d: local(d).update(date="2000-01-01"))
+    check_pin("edition", lambda d: local(d)["versions"].update(base="0"))
     check_pin("baseline", lambda d: d["hierarchy"]["evidence"]["previous"].update(revision="changed"))
     check_pin("observation", lambda d: witness(d).pop(0))
     check_pin("scope", lambda d: witness(d).pop())
     check_pin("interaction link", lambda d: d["atlas"]["interactions"][0]["unit"].pop("section"))
     check_pin("comparison", lambda d: d["hierarchy"]["projection"]["changes"].pop("class/Phantom"))
     path.write_bytes(original)
-    # Model a newer checkout with a different authored-content pin.
-    (root / "test/catalogue.sha256").write_text("0" * 64 + "\n")
-    stale = run("npm", "test")
-    print(stale.stdout, stale.stderr, sep="\n")
-    assert stale.returncode == 0 and revision in stale.stdout and "stale" in stale.stderr
-    for name in files:
-        assert (dist / name).read_bytes() == (site / name).read_bytes(), name
-    assert not (root / "dist-newstyle").exists()
-
-    strict = run("node", "test/exports.mjs", mode="0")
-    assert strict.returncode != 0 and "Catalogue content changed" in strict.stderr
-    (dist / "revision.txt").unlink()
-    assert "missing snapshot revision" in run("node", "test/exports.mjs").stderr
     (dist / "guide.json").unlink()
-    missing = run("node", "build.mjs")
-    assert missing.returncode != 0 and "Missing dist/guide.json" in missing.stderr
+    assert run(*install).returncode == 0
+    assert (dist / "guide.json").read_bytes() == (site / "guide.json").read_bytes()
+    pin = root / "published/export.json"
+    manifest = json.loads(pin.read_bytes())
+    for field, error in (("semantic", "Catalogue content changed"), ("sha256", "SHA-256 mismatch")):
+        pin.write_text(json.dumps({**manifest, field: "0"*64}))
+        result = run(*install)
+        assert result.returncode and error in result.stderr, field
 
 
 if __name__ == "__main__":
     with tempfile.TemporaryDirectory() as folder:
         check(Path(folder))
-    print("Verified downloaded snapshot, stale warning and strict generated exports")
+    print("Verified publication integrity, semantic pin and all downloads")

@@ -52,7 +52,7 @@ jobs:
     steps:
       - *checkout
       - *nix
-      - name: Check the packaged site and downloaded snapshot
+      - name: Check the packaged site and pinned publication
         run: exec python3 -B test/linux.py --component site
       - name: Archive the Linux x64 site once for tests and deployment
         uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1

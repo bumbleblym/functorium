@@ -62,12 +62,12 @@ class Run:
         return int(bool(failures))
 
 
-def frontend(run):
+def site_controls(run):
     with ThreadPoolExecutor(1) as pool:
-        snapshot = pool.submit(run.task, "snapshot", "python3", "test/snapshot.py")
+        publication = pool.submit(run.task, "publication", "python3", "test/publication.py")
         for check in ("serve", "workers", "ubuntu_test"):
             run.task(check, "python3", "-B", "test/" + check + ".py")
-        snapshot.result()
+        publication.result()
 
 
 def inventory(system):
@@ -129,14 +129,14 @@ def verify(run, arch, component, checks=None):
             nix("site-rebuild", "build", "--rebuild", "--no-link", "-L", ".#" + site)
             nix("web-shell", "develop", ".#" + site, "-c", "bash", "-euc",
                 "npm test" + ("\npython3 test/dev.py" if arch == "X64" else ""))
-            nix("frontend", "develop", ".#frontend", "-c", "python3", "-B", __file__,
-                "--frontend", "--logs", str(run.directory / "frontend"))
-            nested = run.directory / "frontend/result.json"
+            nix("site_controls", "develop", ".#web", "-c", "python3", "-B", __file__,
+                "--site-controls", "--logs", str(run.directory / "site_controls"))
+            nested = run.directory / "site_controls/result.json"
             if not nested.exists():
-                run.records["frontend/result"] = {}
+                run.records["site_controls/result"] = {}
             else:
                 for key, record in json.loads(nested.read_text())["tasks"].items():
-                    run.records["frontend/" + key] = record
+                    run.records["site_controls/" + key] = record
             run.task("wrapper-revision", "bash", "-ec",
                      'test "$(cat result/share/functorium/revision.txt)" = "$(git rev-parse HEAD)"')
             run.task("wrapper-compare", "diff", "-qr", "--exclude=revision.txt", "dist", "result/share/functorium")
@@ -188,7 +188,7 @@ def verify(run, arch, component, checks=None):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--logs", type=Path)
-    parser.add_argument("--frontend", action="store_true")
+    parser.add_argument("--site-controls", action="store_true")
     parser.add_argument("--component")
     parser.add_argument("--arch", choices=["X64", "ARM64", "both"], default=os.getenv("RUNNER_ARCH", "both"))
     args = parser.parse_args()
@@ -198,9 +198,9 @@ def main():
     else:
         root = Path(tempfile.mkdtemp(prefix="linux-"))
     print("Linux logs", root, flush=True)
-    if args.frontend:
+    if args.site_controls:
         run = Run(root)
-        frontend(run)
+        site_controls(run)
         return run.finish()
     outer = Run(root)
     if args.arch == "both":

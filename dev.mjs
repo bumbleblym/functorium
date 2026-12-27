@@ -2,21 +2,21 @@ import { existsSync, readFileSync, watch } from 'node:fs'
 import { createServer } from 'node:http'
 import { extname } from 'node:path'
 import { buildFrontend } from './build.mjs'
-import { frontendOnly, installSnapshot } from './snapshot.mjs'
+import { installPublication } from './publication.mjs'
 
 const clients = new Set()
 const notices = ['LICENSE', 'THIRD_PARTY_NOTICES.txt']
 
 function rebuild(refresh = false) {
-  if (refresh) installSnapshot()
+  if (refresh) installPublication()
   buildFrontend()
   for (const client of clients) client.write('data: reload\n\n')
 }
 
 let timer
 let refresh = false
-function schedule(snapshot = false) {
-  refresh ||= snapshot
+function schedule(publication = false) {
+  refresh ||= publication
   clearTimeout(timer)
   timer = setTimeout(() => {
     try {
@@ -28,7 +28,7 @@ function schedule(snapshot = false) {
   }, 75)
 }
 watch('web', { recursive: true }, () => schedule())
-if (!frontendOnly) watch('published', () => schedule(true))
+watch('published', () => schedule(true))
 watch('.', (_, file) => {
   if (!file || notices.includes(file)) schedule()
 })

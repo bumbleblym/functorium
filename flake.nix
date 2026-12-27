@@ -141,7 +141,7 @@
           archive = pkgs.fetchurl { inherit (pin) url sha256; };
         in pkgs.runCommand "functorium-comparison.json" {
           nativeBuildInputs = [ pkgs.nodejs_24 ];
-          passthru.inheritArchive = archive;
+          passthru.archive = archive;
         } ''
           node ${./test/release.mjs} ${./test/semantic-hash.mjs} ${./published/previous.json} ${archive} > "$out"
         '';
@@ -181,12 +181,26 @@
           mv dist "$out"
         '';
         sources = import ./nix/sources.nix { inherit pkgs; readings = ./src/laws/readings.json; };
+        publication = pkgs.runCommand "functorium-publication" {
+          src = source ./. (fs.unions [ ./publish.mjs ./publication.mjs ./test/semantic-hash.mjs ]);
+          nativeBuildInputs = [ pkgs.nodejs_24 ];
+        } ''
+          node "$src/publish.mjs" ${catalogue} "$out"
+        '';
         default = web;
-        web = pkgs.stdenvNoCC.mkDerivation {
+        web = let
+          pin = builtins.fromJSON (builtins.readFile ./published/export.json);
+          archive = pkgs.fetchurl {
+            inherit (pin) sha256;
+            url = "https://github.com/bumbleblym/functorium/releases/download/catalogue-${pin.sha256}/export.json.gz";
+          };
+        in pkgs.stdenvNoCC.mkDerivation {
+          FUNCTORIUM_EXPORT = archive;
+          passthru = { inherit archive; };
           pname = "functorium-web";
           version = "0.1.0";
           src = source ./. (fs.unions [
-            ./web ./published ./snapshot.mjs ./build.mjs ./check.mjs ./package.json
+            ./web ./published/export.json ./publication.mjs ./build.mjs ./check.mjs ./package.json
             ./LICENSE ./THIRD_PARTY_NOTICES.txt
             (fs.fileFilter (file: file.hasExt "mjs") ./test)
           ]);
@@ -269,13 +283,10 @@
             packages = [ pkgs.python3 local.sources.reader ];
             inherit (local.sources) projectVersion;
           };
-          web = pkgs.mkShellNoCC { packages = frontend; };
-          frontend = pkgs.mkShellNoCC {
-            packages = frontend;
-            FUNCTORIUM_FRONTEND_ONLY = "1";
-          };
+          web = pkgs.mkShellNoCC { packages = frontend; FUNCTORIUM_EXPORT = local.web.archive; };
           default = pkgs.mkShellNoCC (haskell // {
             packages = haskell.packages ++ frontend;
+            FUNCTORIUM_EXPORT = local.web.archive;
             # Cabal caches configurations by PATH. Keep the Haskell shell's
             # tool search path when running the same tests in this shell.
             shellHook = ''
@@ -295,9 +306,8 @@
           catalogue = (pkgs.runCommand "functorium-catalogue-check" {
             nativeBuildInputs = [ pkgs.nodejs_24 ];
           } ''
-            node ${./test/release.mjs} ${./test/semantic-hash.mjs} ${./published/previous.json} ${packages.previous.inheritArchive} ${packages.catalogue}/catalogue.json
+            node ${./test/release.mjs} ${./test/semantic-hash.mjs} ${./published/previous.json} ${packages.previous.archive} ${packages.catalogue}/catalogue.json
             node ${./test/semantic-hash.mjs} ${packages.catalogue}/catalogue.json > "$out"
-            diff -u ${./test/catalogue.sha256} "$out"
             node -p 'require("${./published/export.json}").semantic' | diff -u "$out" -
           '') // { rebuild = "functorium"; inherit (packages.functorium) requires; };
         });

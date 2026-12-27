@@ -65,8 +65,6 @@ export function buildFrontend() {
 
 if (import.meta.main) {
   buildFrontend()
-  if (process.argv[2] !== '--frontend') {
-    const { installSnapshot } = await import('./snapshot.mjs')
-    installSnapshot()
-  }
+  const { installPublication } = await import('./publication.mjs')
+  installPublication()
 }

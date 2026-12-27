@@ -8,16 +8,17 @@ import tempfile
 from urllib.request import urlopen
 
 
-def check(project, frontend_only):
+def check(project):
     for name in ("web", "dist"):
         shutil.copytree(name, project / name)
-    for name in ("build.mjs", "snapshot.mjs", "dev.mjs", "LICENSE", "THIRD_PARTY_NOTICES.txt"):
+    for name in ("build.mjs", "publication.mjs", "dev.mjs", "LICENSE", "THIRD_PARTY_NOTICES.txt"):
         shutil.copyfile(name, project / name)
-    if not frontend_only:
-        shutil.copytree("published", project / "published")
+    shutil.copytree("published", project / "published")
+    (project / "test").mkdir()
+    shutil.copyfile("test/semantic-hash.mjs", project / "test/semantic-hash.mjs")
     catalogue = project / "dist/catalogue.json"
     before = catalogue.stat().st_mtime_ns
-    env = {**os.environ, "PORT": "0", "FUNCTORIUM_FRONTEND_ONLY": "1" if frontend_only else "0"}
+    env = {**os.environ, "PORT": "0"}
     with subprocess.Popen(["node", "dev.mjs"], cwd=project, env=env,
                           stdout=subprocess.PIPE, text=True) as server:
         try:
@@ -36,23 +37,20 @@ def check(project, frontend_only):
             assert before == catalogue.stat().st_mtime_ns
         finally:
             server.terminate()
-    if not frontend_only:
-        archive = project / "published/export.json.gz"
-        original = archive.read_bytes()
-        archive.write_bytes(original + b"tamper")
-        rejected = subprocess.run(["node", "build.mjs"], cwd=project, env=env, capture_output=True)
-        assert rejected.returncode and b"SHA-256 mismatch" in rejected.stderr
-        archive.write_bytes(original)
-        catalogue.write_bytes(b"stale")
-        subprocess.run(["node", "build.mjs"], cwd=project, env=env, check=True)
-        assert catalogue.read_bytes() == Path("dist/catalogue.json").read_bytes()
-        assert not (project / "dist-newstyle").exists()
+    archive = project / "archive.gz"
+    original = Path(env["FUNCTORIUM_EXPORT"]).read_bytes()
+    env["FUNCTORIUM_EXPORT"] = str(archive)
+    archive.write_bytes(original + b"tamper")
+    rejected = subprocess.run(["node", "build.mjs"], cwd=project, env=env, capture_output=True)
+    assert rejected.returncode and b"SHA-256 mismatch" in rejected.stderr
+    archive.write_bytes(original)
+    catalogue.write_bytes(b"stale")
+    subprocess.run(["node", "build.mjs"], cwd=project, env=env, check=True)
+    assert catalogue.read_bytes() == Path("dist/catalogue.json").read_bytes()
+    assert not (project / "dist-newstyle").exists()
 
 
 if __name__ == "__main__":
-    if os.environ.get("FUNCTORIUM_FRONTEND_ONLY") != "1":
-        with tempfile.TemporaryDirectory() as root:
-            check(Path(root), frontend_only=False)
     with tempfile.TemporaryDirectory() as root:
-        check(Path(root), frontend_only=True)
+        check(Path(root))
     print("Verified automatic reload and catalogue reuse")

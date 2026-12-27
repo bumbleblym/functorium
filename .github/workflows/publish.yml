@@ -1,0 +1,33 @@
+name: Publish catalogue
+on:
+  push:
+    tags: ['catalogue-*']
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      -
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      -
+        uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c # v32.1.1
+        with:
+          install_url: https://releases.nixos.org/nix/nix-2.35.2/install
+          install_sha256: 9adda97297d9e8ab360df95c729eabff4f4f93d6db091953c3a68f29e3fb130c
+      - name: Rebuild and verify the reviewed pin
+        run: |
+          nix build --no-update-lock-file -L .#publication
+          diff -u published/export.json result/export.json
+          test "$GITHUB_REF_NAME" = "catalogue-$(sha256sum result/export.json.gz | cut -d' ' -f1)"
+      - name: Publish the immutable download
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" result/export.json.gz --verify-tag --latest=false \
+            --title "Catalogue ${GITHUB_SHA:0:7}" --notes "Functorium export built from $GITHUB_SHA"
