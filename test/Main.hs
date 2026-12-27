@@ -1077,14 +1077,16 @@ checkCatalogue = do
                   atCarrier d ["C"] == (ByType,Untested) && mappingLevel d == ByType && null (violations d)
     in all (\ts -> (valid <$> right ts) == Right True) (permutations rows)
   check "a failed search cannot lose both its observation and its projection" $
-    let failed = [(r,h,w) | (r,heads) <- Map.toList (trialCoverage catalogue), (h,_,Just w) <- heads]
+    let failed = [w | (r,heads) <- Map.toList (trialCoverage catalogue), (h,_,Just w) <- heads,
+                      [w] == [caseSupport t | t <- lawCases catalogue,
+                              caseSubject t == LawSubject r, caseInstance t == h]]
         dropLink w s = do
           ds <- NE.nonEmpty [d | d <- NE.toList (conclusions s), case d of
                               Supports k _ _ -> w /= k
                               _ -> True]
           pure s { conclusions = ds }
     in case failed of
-      (_,_,w):_ ->
+      w:_ ->
         let record = lawRecord catalogue
             changed = catalogue { lawCases = filter ((/= w) . caseSupport) (lawCases catalogue)
                                 , lawRecord = record { ourStatements =

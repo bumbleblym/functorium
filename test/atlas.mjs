@@ -107,10 +107,10 @@ if (scoped) {
     assert.throws(()=>projectCatalogue(altered),/Missing slot law/)
     const lost = structuredClone(raw)
     const [law,heads] = lost.lawBook.trials.find(([,hs])=>hs.some(([,,w])=>w))
-    const [head,,witness] = heads.find(([,,w])=>w)
+    const [head] = heads.find(([,,w])=>w)
     const same = (x,y)=>JSON.stringify(x)===JSON.stringify(y)
     const assessment = lost.lawAssessment.find(([r])=>same(r,law))
-    lost.lawBook.observations = lost.lawBook.observations.filter(t=>t.support!==witness)
+    lost.lawBook.observations = lost.lawBook.observations.filter(t=>!same(t.subject,law) || !same(t.instance,head))
     assessment[4] = assessment[4].filter(([h])=>!same(head,h))
     assessment[2] = assessment[2].filter(h=>!same(head,h))
     assert.throws(()=>projectCatalogue(lost),/Missing failed evaluation/)
@@ -133,7 +133,7 @@ if (scoped) {
     proposal[3] = models.slice(1)
     assert.throws(()=>projectCatalogue(forged),/Missing observed carrier/)
     proposal[3] = models
-    models[0][2] = 'SampleOnly'
+    models[0][2] = raw.schemaVersion>=13?'Falsified':'SampleOnly'
     assert.throws(()=>projectCatalogue(forged),/Inconsistent model finding/)
     models[0][2] = raw.schemaVersion>=13?'Passed':'Falsified'
     assessments['class/Fallback'][3] = []
