@@ -6,7 +6,7 @@
 -- method and publication addresses are projections of its containment edges.
 module Functorium.Law.Reading
   ( Owner (..), Attitude(..), Polarity(..), Extent(..), Precision(..), Wording (..), NamedHead (..), ScopeRule (..), Decision (..), Finding (..), decisions, atCarrier, mappingLevel, binds, editorialClaims, Pin (..), validateEvidence
-  , Subject (..), Level (..), WitnessScope (Sampled), provedTrial, checkInputs, Derivation (..), derives, exhaustive, assessHead, Outcome (..), Expectation (..), modelId, SlotTrial(..), validMeasurement, caseOutcome, Observation (..), LawRecord (..), Reading (..), Dated (..), Basis (..), activeEntries, assemble, documents, recordPackages, PackageRecord (..)
+  , Subject (..), Level (..), WitnessScope (Sampled), provedTrial, checkInputs, Derivation (..), derives, exhaustive, assessHead, Outcome (..), Expectation (..), modelId, SlotTrial(..), validMeasurement, caseOutcome, Observation (..), LawRecord (..), Reading (..), Dated (..), IntroductionBasis (..), activeEntries, assemble, documents, recordPackages, PackageRecord (..)
   , ModuleDocs, ModuleF (..), ClassDocs, ClassF (..), OtherClass (..), ModuleName
   , Document, DocumentF (..), DocumentLocation (..), Citation (..)
   , Passage (..), EditorialStatement (..), Site (..), Review (..), renderHaddock, Reason (..), flatten, editorial, lawLocations, Target (..)
@@ -42,10 +42,10 @@ import Functorium.Identifiers (ClassId, PresentationId, Package, packageName, pa
 -- projections. Only the publisher supplies versions for release-relative pins.
 -- A design date is a terminus ante quem. A repository date is the
 -- author date of the linked first statement, even after a rename.
-data Basis = FirstCommit Text | DesignNotes Text deriving (Eq,Ord,Show,Generic)
-instance ToJSON Basis where toJSON = genericToJSON opts
-instance FromJSON Basis where parseJSON = genericParseJSON opts
-data Dated p = Dated { obsDate :: Text, obsBasis :: Maybe Basis, obsSupersedes :: Maybe Int, obsEntry :: p }
+data IntroductionBasis = FirstCommit Text | DesignNotes Text deriving (Eq,Ord,Show,Generic)
+instance ToJSON IntroductionBasis where toJSON = genericToJSON opts
+instance FromJSON IntroductionBasis where parseJSON = genericParseJSON opts
+data Dated p = Dated { obsDate :: Text, obsBasis :: Maybe IntroductionBasis, obsSupersedes :: Maybe Int, obsEntry :: p }
   deriving (Eq,Ord,Show,Generic,Functor,Foldable,Traversable)
 instance ToJSON p => ToJSON (Dated p) where toJSON = genericToJSON (fields "obs")
 instance FromJSON p => FromJSON (Dated p) where parseJSON = genericParseJSON (fields "obs")
@@ -413,10 +413,10 @@ checkHistory entries' = do
       owner (LawRef (SetOwner (ExternalSet n)) _) = [n]
       owner _ = []
   forM_ entries' $ \(EditorialStatement _ cs (Dated day basis _ _)) -> do
-    let valid = case (toList cs,basis) of
-          ([Proposes Introduce{}],Just (FirstCommit sha)) -> Text.length sha == 40 && Text.all isHexDigit sha
-          ([Proposes Introduce{}],Just (DesignNotes note)) -> nonblank note && ".md#" `Text.isInfixOf` note
-          (_,Nothing) -> null [() | Proposes Introduce{} <- toList cs]
+    let valid = case ([p | Proposes p@Introduce{} <- toList cs],basis) of
+          ([_],Just (FirstCommit sha)) -> Text.length sha == 40 && Text.all isHexDigit sha
+          ([_],Just (DesignNotes note)) -> nonblank note && ".md#" `Text.isInfixOf` note
+          ([],Nothing) -> True
           _ -> False
     unless valid (Left "An introduction needs its own date and basis")
     unless (validDate day) (Left "Invalid observation date")

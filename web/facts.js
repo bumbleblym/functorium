@@ -155,7 +155,7 @@ export function sourceViews(data) {
     if (d.kind==='proposes' && d.contents.kind==='introduce') introduced.set(d.contents.contents[0],date)
   for (const {date,basis,conclusions} of statements) {
     const intro=conclusions.some(d=>d.kind==='proposes' && d.contents.kind==='introduce')
-    if (intro ? conclusions.length!==1 || !(basis?.kind==='firstCommit' && /^[0-9a-f]{40}$/.test(basis.contents) ||
+    if (intro ? !(basis?.kind==='firstCommit' && /^[0-9a-f]{40}$/.test(basis.contents) ||
         basis?.kind==='designNotes' && /^[\w/-]+\.md#[\w-]+$/.test(basis.contents)) : basis!==undefined)
       throw Error('Invalid introduction basis')
     function checkNames(value) {
