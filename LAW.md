@@ -102,8 +102,10 @@ leastness requires an order.
 
 The printer must match the quoted equation, ignoring whitespace and treating
 `==` and `≡` (U+2261) as `=`. Thus `fmap id == id` needs no correction.
-Hierarchical module paths in the original can abbreviate to exported names in the
-rendering. Concrete instance qualifiers still matter. Variable names,
+Declare each qualified source name that may abbreviate in `imports`.
+Only a complete occurrence like `Control.Monad.return` or `T.traverse`
+can lose its prefix. The checker rejects unused or duplicate imports and
+clashes with concrete instance qualifiers. Variable names,
 direction, parentheses and the number of equalities matter.
 
 * For `restated` supply a reason and the missing context. An
@@ -115,11 +117,11 @@ direction, parentheses and the number of equalities matter.
   `traverse` gets the premise `t is an ApplicativeTransformation`.
 * Use `notation` only for a checked change of spelling, such as grouping
   at a different fixity. Haskell checks it forward and Node in reverse.
-* When a source uses different expression syntax, give a `transcription`
-  with the reason, exact quoted equation and independently reviewed
-  rendering. For example, the paper uses an infix product where the book
-  applies `pair`. Check both texts directly. Do not rewrite operands,
-  introduce a concrete instance or erase a qualifier with a spelling rule.
+* A transcription has no separate replacement text. Record a change of
+  instance or expression structure as an explicit `erratum`. For example,
+  the book spells out the inner `Maybe.wither` and uses `pair` for the
+  paper’s infix product. Use the method directly where the type determines
+  the instance, as in traversal at `Const`.
 * When a source states a law in words or as a diagram, leave `equation`
   absent. Use `formalised` with a reason, a verbatim phrase or diagram
   label, and an independently written equation including its premises.

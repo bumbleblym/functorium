@@ -32,6 +32,7 @@ audited =
        addDependentFile path
        bytes <- runIO (BS.readFile path)
        record <- either fail pure (eitherDecodeStrict' bytes)
+       either (fail . Text.unpack) pure (validateImports record [i | (_,_,ls) <- book, l <- ls, i <- identifiers l])
        either (fail . Text.unpack) pure (validateReadings record bookClaims)
        either (fail . Text.unpack) pure (validateArticles record [(c,articleSource record c) | c <- localIds])
        curated <- runIO observeBook

@@ -639,7 +639,7 @@ checkCatalogue = do
       clearModule m = m { modHeader = [], modSections = [], modFunctions = [], modAdditional = [] }
       empty = LawRecord
         [mapClasses clear p { pkgModules = map clearModule (pkgModules p) }
-        | p <- recordPackages audit] [] []
+        | p <- recordPackages audit] [] [] []
       edit f tree = tree { recordPackages = map f (recordPackages tree) }
       functorDocs f = edit (mapClasses (\c -> if clsName c == Functor then f c else c))
       wrongVersion p = p { pkgVersion = "0" }
@@ -747,10 +747,16 @@ checkCatalogue = do
          [notation "(fmap id) = fmap id", notation "(fmap x) = id",
           verbal { docPassage = "Other text" }, verbal { docEquation = Just "identity law" },
           (claim "fmap id = id") { docDisposition = Written (ref { lawOwner = ClassOwner Applicative }) Required }]
-  check "a transcription pins both the exact source and the checked rendering" $
-    let quote = "Prelude.fmap id ≡ id"
-        readAs a b = readOne [(claim quote) { docCorrection = Just (Transcription "Original notation" a b) }]
-    in readAs quote "fmap id = id" == Right () && isLeft (readAs "other" "fmap id = id") && isLeft (readAs quote "fmap id = fmap id")
+  check "transcription can only remove declared source qualifiers" $
+    let verify names quote printed = validateReadings
+          ((sample [claim quote]) { sourceImports = names }) [(ref,printed)]
+        transcribe = verify ["Prelude.fmap"] "Prelude.fmap id ≡ id"
+    in transcribe "fmap id = id" == Right () &&
+       isLeft (transcribe "fmap id = fmap id") &&
+       isLeft (transcribe "fmap id = List.id") &&
+       isLeft (verify [] "Other.Module.fmap id = id" "fmap id = id") &&
+       isLeft (verify ["Prelude.fmap"] "MyPrelude.fmap id = id" "Myfmap id = id") &&
+       isLeft (verify ["Prelude.fmap id"] "Prelude.fmap id = id" "fmap id = id")
   check "a list identity must name the concrete fold on the right" $
     let circular = "foldr f z = foldr f z . toList"
         qualifiedFold = "foldr f z = List.foldr f z . toList"
@@ -758,7 +764,8 @@ checkCatalogue = do
         reading = Claim qualifiedFold (Just qualifiedFold) Nothing (Written folding Required)
         record = edit (mapClasses (\c -> if clsName c == Foldable then c { clsDoc = passagesOf [reading] } else c)) empty
         verify t = validateReadings record [(folding,t)]
-    in verify qualifiedFold == Right () && isLeft (verify circular)
+    in verify qualifiedFold == Right () && isLeft (verify circular) &&
+       isLeft (validateImports record { sourceImports = ["List.foldr"] } (classRefs Foldable))
   check "a formalised claim must match its reviewed equation, even when the replacement typechecks" $
     let plus = LawRef (ClassOwner Plus) "Agreement with Alternative"
         reading = Claim "If extended to an Alternative then zero should equal empty." Nothing

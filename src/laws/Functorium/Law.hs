@@ -6,7 +6,7 @@
 module Functorium.Law
   ( module Functorium.Law.Syntax, Law, LawIdentifier, Symbol (..), Global (..)
   , Quotation (..), equation, equationIn, identifiers, validateLaw, uniqueLaws, builtin, operator
-  , projectArticle, validateArticles, Excerpt (..), LawSource (..), Coverage (..), module Functorium.Law.Reading, methodCoverage, checkMethodUses, renderExpr, inversePair, LawSet (..), validateLawSets
+  , projectArticle, validateImports, validateArticles, Excerpt (..), LawSource (..), Coverage (..), module Functorium.Law.Reading, methodCoverage, checkMethodUses, renderExpr, inversePair, LawSet (..), validateLawSets
   ) where
 
 import Functorium.Universe (localIds)
@@ -37,6 +37,13 @@ type Law = LawF LawIdentifier
 
 identifiers :: Law -> [LawIdentifier]
 identifiers = toList
+
+-- A concrete receiver in the book is never a module abbreviation.
+validateImports :: LawRecord -> [LawIdentifier] -> Either Text ()
+validateImports record refs =
+  let receivers = Set.fromList [t | Specialised _ _ (Specialisation t) <- refs]
+  in unless (all (\n -> Text.takeWhile (/='.') n `Set.notMember` receivers) (sourceImports record))
+       (Left "Source import shadows an instance qualifier")
 
 equation :: Law -> Text
 equation = Syntax.renderLaw (builtin QPair) (builtin QMinus) operator

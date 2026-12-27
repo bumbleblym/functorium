@@ -189,7 +189,9 @@ and private `Max`. Keep both in evidence and export only the public one.
 Reject internal units or modules anywhere in instance
 keys and supporting statement identifiers. Compare incremental, clean and reading-only
 exports with `bash test/reading.sh` after changes to instance discovery.
-Reject a circular Foldable restatement. Require agreements and failures
+Reject a circular Foldable restatement, an import shadowing a concrete
+receiver, a changed operand under a qualified source name and a redundant
+local traversal alias. Require agreements and failures
 for Alt conventions, the IO violation of Alternative agreement and the
 two quoted Zip results. Delete a case and require decoding to fail.
 

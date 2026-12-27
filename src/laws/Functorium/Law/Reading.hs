@@ -33,7 +33,8 @@ import Functorium.Declarations (ClassDecl (..), declarations, methodLabel, packa
 import Functorium.Law.Syntax (LawSetId (..))
 import Functorium.Identifiers (ClassId, PresentationId, Package, parseName)
 
-data LawRecord = LawRecord { recordPackages :: [PackageRecord], documents :: [Document], ourStatements :: [Passage] }
+data LawRecord = LawRecord { recordPackages :: [PackageRecord], documents :: [Document], ourStatements :: [Passage]
+                           , sourceImports :: [Text] }
   deriving (Eq,Show,Generic)
 data PackageRecord = PackageRecord { pkgName :: Package, pkgVersion :: Text, pkgModules :: [ModuleDocs] }
   deriving (Eq,Show,Generic)
@@ -114,13 +115,13 @@ data Disposition = Proposes Proposal | Written LawRef Force | Refers Target Text
 -- reviewed equation. An erratum pairs the faulty equation with a repair.
 data Correction
   = Restated Text Scope | Notation Text Spelling
-  | Formalised Text Text Text | Transcription Text Text Text | Erratum Text Text Text
+  | Formalised Text Text Text | Erratum Text Text Text
   deriving (Eq,Ord,Show,Generic)
 data Scope = UnderHypothesis Text | WithDefinitions (NonEmpty (Text,Text)) | DefaultOf Text
   deriving (Eq,Ord,Show,Generic)
 data Spelling = TupleSections | Group (NonEmpty Text) | Ungroup (NonEmpty Text)
               | IgnoredArgument | SectionOf Text Text
-              | NegatedEquality | BooleanPremise [(Text,Text)]
+              | NegatedEquality | BooleanPremise
   deriving (Eq,Ord,Show,Generic)
 -- The source owns the quotation. An assertion links it to one law or
 -- disposition. In particular a single paragraph can state several laws.
@@ -333,13 +334,10 @@ applySpelling spell q = case spell of
     case Text.stripPrefix ("(" <> infixName <> " " <> arg <> ")") q of
       Just rhs -> pure ("\\x -> " <> op <> " x " <> arg <> rhs)
       Nothing -> replace ("(" <> arg <> " " <> infixName <> ")") (op <> " " <> arg) q
-  BooleanPremise defs -> do
+  BooleanPremise -> do
     (predicate,rhs) <- split " ==> " q
     guard (nonblank predicate)
-    body <- case defs of
-      [] -> pure rhs
-      d:ds -> scope (WithDefinitions (d :| ds)) rhs
-    scope (UnderHypothesis (predicate <> " = True")) body
+    scope (UnderHypothesis (predicate <> " = True")) rhs
   NegatedEquality -> replace " ≢ " " = " q
   where
     split needle text = case Text.splitOn needle text of
@@ -353,35 +351,39 @@ applySpelling spell q = case spell of
       let wrapped = "(" <> part <> ")"
       if add then replace part wrapped text else replace wrapped part text
 
--- Only a hierarchical module path can abbreviate to an occurrence.
--- Single qualifiers carry instance meaning, including future instances.
-sourceCode :: Text -> Text
-sourceCode = Text.pack . go . Text.unpack
-  where
-    path xs@(x:_) | isUpper x, (_,'.':rest@(c:_)) <- span (\z -> isAlphaNum z || z == '_') xs,
-                    not (isSpace c) = Just rest
-    path _ = Nothing
-    skip xs = maybe (go xs) skip (path xs)
-    go [] = []
-    go xs@(x:rest) = case path xs >>= path of
-      Just suffix -> skip suffix
-      Nothing -> x : go rest
+-- The record declares exactly which qualified occurrences may abbreviate
+-- in the source. Never erase an instance qualifier in the printed law.
+sourceTokens :: Text -> [Text]
+sourceTokens = Text.groupBy (\a b -> token a == token b)
+  where token c = isAlphaNum c || c `elem` ("_'.!#$%&*+/<=>?@\\^|-~:" :: String)
 
-matches :: Documented -> Text -> Bool
-matches e t = case (fmap sourceCode (docEquation e), docCorrection e) of
+validImport :: Text -> Bool
+validImport name = case reverse (Text.splitOn "." name) of
+  occ:m:ms -> nonblank occ && all component (m:ms) &&
+    (Text.all (\x -> isAlphaNum x || x == '_' || x == '\'') occ ||
+     Text.all (`elem` ("!#$%&*+/<=>?@\\^|-~:" :: String)) occ)
+  _ -> False
+  where component part = case Text.uncons part of
+          Just (c,cs) -> isUpper c && Text.all (\x -> isAlphaNum x || x == '_') cs
+          _ -> False
+
+matches :: Set.Set Text -> Documented -> Text -> Bool
+matches imports e t = case (fmap sourceCode (docEquation e), docCorrection e) of
   (Just q, Nothing) -> same q
   (Just q, Just (Restated why how)) ->
     nonblank why && normal q `Text.isInfixOf` normal t && maybe False same (scope how q)
   (Just q, Just (Notation why spelling)) ->
     nonblank why && not (same q) && maybe False same (applySpelling spelling q)
-  (Just q, Just (Transcription why original rendering)) ->
-    nonblank why && Just original == docEquation e && not (same q) && same rendering
   (Just q, Just (Erratum why faulty replacement)) ->
     nonblank why && normal faulty == normal q && not (same q) && same replacement
   (Nothing, Just (Formalised why phrase rendering)) ->
     nonblank why && nonblank phrase && phrase `Text.isInfixOf` docPassage e && same rendering
   _ -> False
-  where same q = nonblank q && normal t == normal q
+  where
+    same q = nonblank q && normal t == normal q
+    sourceCode = Text.concat . map abbreviate . sourceTokens
+    abbreviate token | Set.member token imports = snd (Text.breakOnEnd "." token)
+                     | otherwise = token
 
 -- All method readings belong to the same class vertex. Likewise distinct
 -- locations in one document must not hide a reference cycle.
@@ -418,6 +420,10 @@ validateContent record book = do
       ours = [r | Original r _ _ <- editorialClaims record]
       claims = [r | (_,es) <- rows, e <- es, Written r _ <- [docDisposition e]]
       diff a b = Text.pack . show . Set.toList $ Set.difference a b
+      imports = Set.fromList (sourceImports record)
+      occurrences = Set.fromList [token | (_,es) <- rows, e <- es, Just q <- [docEquation e], token <- sourceTokens q]
+  unless (all validImport imports && Set.size imports == length (sourceImports record) && imports `Set.isSubsetOf` occurrences)
+    (Left "Invalid, duplicate or unused qualified source name")
   forM_ (flatten (ourStatements record)) $ \e -> do
     let valid = case docDisposition e of
           Proposes{} -> True
@@ -476,7 +482,7 @@ validateContent record book = do
                   ks = map namedKey (toList names)
               unless (all named names && nub ks == ks) (problem "Missing or duplicate instance name")
             _ -> pure ()
-          unless (maybe False (matches e) (Map.lookup r printed))
+          unless (maybe False (matches imports e) (Map.lookup r printed))
             (problem ("Printed equation differs for " <> Text.pack (show r) <> " " <> Text.pack (show (Map.lookup r printed))))
         _ -> problem "Editorial claim outside Functorium"
   forM_ [ls | CyclicSCC ls <- stronglyConnComp nodes] $ \ls ->
@@ -583,11 +589,11 @@ fields :: String -> Options
 fields prefix = opts { fieldLabelModifier = lower . drop (length prefix) }
 
 instance ToJSON LawRecord where
-  toJSON r = object ["packages" .= recordPackages r, "documents" .= documents r, "ours" .= ourStatements r]
+  toJSON r = object ["packages" .= recordPackages r, "documents" .= documents r, "ours" .= ourStatements r, "imports" .= sourceImports r]
 instance FromJSON LawRecord where
   parseJSON = withObject "law record" $ \o -> do
-    unless (KeyMap.size o == 3) (fail "Expected packages, documents and editorial statements")
-    LawRecord <$> o .: "packages" <*> o .: "documents" <*> o .: "ours"
+    unless (KeyMap.size o == 4) (fail "Expected packages, documents, editorial statements and source imports")
+    LawRecord <$> o .: "packages" <*> o .: "documents" <*> o .: "ours" <*> o .: "imports"
 instance ToJSON PackageRecord where toJSON = genericToJSON (fields "pkg")
 instance FromJSON PackageRecord where parseJSON = genericParseJSON (fields "pkg")
 instance ToJSON p => ToJSON (ModuleF p) where toJSON = genericToJSON (fields "mod")

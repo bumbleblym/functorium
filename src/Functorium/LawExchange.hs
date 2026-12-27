@@ -66,6 +66,7 @@ data Exchange = Exchange
   , modules :: [(Package, ModuleF Link)]
   , works :: [DocumentF Link]
   , editorial :: [Link]
+  , imports :: [Text]
   , observations :: [Observation]
   , trials :: [(LawRef,[([Text],Int)])]
   , articles :: Map ConceptId Selection
@@ -94,7 +95,7 @@ encodeBook (Language vocabulary scope) sources record cases checked groups =
     scope
     (Map.keys quotes) (Map.keys facts)
     [(p,fmap link m) | (p,m) <- ms]
-    (map (fmap link) ds) (map link (ourStatements record)) cases (Map.toAscList checked) (Map.map project sources)
+    (map (fmap link) ds) (map link (ourStatements record)) (sourceImports record) cases (Map.toAscList checked) (Map.map project sources)
   where
     ms = [(pkgName p,m) | p <- recordPackages record, m <- pkgModules p]
     ds = documents record
@@ -137,7 +138,7 @@ readBook versions value = do
   own <- traverse passage (editorial index)
   let record = LawRecord
         [PackageRecord p v [m | (pkg,m) <- ms, pkg == p] | p <- nub (map fst ms), Just v <- [Map.lookup p versions]]
-        ds own
+        ds own (imports index)
       articlesFor (Class c) (Selection origin sel exceptions) = pure (projectArticle record c origin sel exceptions)
       articlesFor _ _ = fail "Article without class"
       lang = Language (symbols index) (contexts index)
@@ -174,5 +175,6 @@ readBook versions value = do
     audited (checkMethodUses c labels (concatMap identifiers ls) (lawless article))
   fixities <- Map.fromList <$> traverse (\(r,v,_) -> (,) r <$> op v) vocabulary
   let render = Syntax.renderLaw (roles Map.! Pair) (roles Map.! Minus) (\r -> Map.findWithDefault Nothing r fixities)
+  audited $ validateImports record refs
   audited $ validatePortable record [(LawRef who (name l),render l) | (who,ls) <- Map.toList groups, l <- ls]
   pure (lang,sources,record,cases,checked,groups,sets)

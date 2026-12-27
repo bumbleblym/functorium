@@ -305,7 +305,7 @@ function sourceSpelling(text, {kind,contents}) {
         .replace(op+' '+arg,'('+arg+' `'+op+'`)')
     }
     case 'booleanPremise':
-      return withoutDefinitions(text,contents).replace(' = True  ⇒  ',' ==> ')
+      return withoutDefinitions(text,contents ?? []).replace(' = True  ⇒  ',' ==> ')
     // Before schema 2 these aliases carried no operands.
     case 'qualifyList': return text.replace(' = List.', ' = ')
     case 'qualifyNonEmpty': return text.replace(' = NonEmpty.', ' = ')
@@ -540,6 +540,23 @@ function auditBook(classes) {
   const normal = text => text.replaceAll('==','=').replaceAll('≡','=').replace(/\s/g,'')
   const claims = new Set()
   const retired = []
+  const imports = new Set(raw.lawBook?.imports)
+  if (raw.schemaVersion >= 6) {
+    assert.equal(imports.size, raw.lawBook.imports.length)
+    for (const name of imports) {
+      assert.match(name,/^(?:[A-Z]\w*\.)+(?:[\w']+|[!#$%&*+/<=>?@\\^|~:-]+)$/)
+      assert(!allLaws.some(l => l.identifiers.some(r => r.instance === name.split('.')[0])))
+    }
+  }
+  const sourceCode = literal => literal?.replace(/[\w'.!#$%&*+/<=>?@\\^|~:-]+/g,
+    word => imports.has(word) ? word.split('.').at(-1) : word)
+  if (raw.schemaVersion === 5) {
+    assert(frontendOnly)
+    const previous = raw.lawBook.claims.filter(a => a.correction?.kind === 'transcription')
+      .map(a => JSON.stringify(a.correction.contents)).sort()
+    assert.equal(createHash('sha256').update(JSON.stringify(previous)).digest('hex'),
+      '02b9add6253e2033c332d30d3e6fb1081172ec442005886e3593f013ef940262')
+  }
   for (const {source, entries:rows} of lawReadings) {
     const [pkg,version,location,at] = source.contents
     const cited = source.kind === 'citation'
@@ -574,7 +591,7 @@ function auditBook(classes) {
       assert(passage.trim())
       const literal = lawRecord ? equation : code
       if (literal !== undefined) assert(literal.trim() && passage.includes(literal))
-      const quoted = raw.schemaVersion >= 5 ? literal?.replace(/\b(?:[A-Z]\w*\.){2,}(?=\S)/g,'') : current ? literal?.replace(/\b(?!List\.|NonEmpty\.)[A-Z]\w*\.(?=\S)/g,'') : literal
+      const quoted = raw.schemaVersion >= 6 ? sourceCode(literal) : raw.schemaVersion === 5 ? literal?.replace(/\b(?:[A-Z]\w*\.){2,}(?=\S)/g,'') : current ? literal?.replace(/\b(?!List\.|NonEmpty\.)[A-Z]\w*\.(?=\S)/g,'') : literal
       if (lawRecord) assert.equal(code,undefined)
       if (disposition.kind === 'proposes') {
         assert(doc && raw.schemaVersion >= 4 && !correction && !equation)
@@ -614,10 +631,12 @@ function auditBook(classes) {
             assert(why.trim() && quoted.trim())
             assert.notEqual(normal(quoted),normal(printed))
             if (kind === 'transcription') {
+              assert(frontendOnly && raw.schemaVersion === 5)
               assert.equal(how,literal)
               assert.equal(normal(replacement),normal(printed))
             } else if (kind === 'erratum') {
-              assert(sources[owner].notes.length)
+              if (doc && concepts[owner]?.kind === 'presentation') assert(papers.some(([id]) => id === owner))
+              else assert(sources[owner].notes.length)
               assert.equal(normal(how),normal(quoted))
               assert.equal(normal(replacement),normal(printed))
             } else if (kind === 'restated') {
@@ -731,6 +750,13 @@ function auditBook(classes) {
     assert.equal(fold.equation,'foldr f z = List.foldr f z . toList')
     if (current) {
       assert(from('Foldable','foldr').some(e => e.equation === fold.equation && !e.correction))
+      if (raw.schemaVersion >= 6) {
+        for (const law of allLaws)
+          assert.doesNotMatch(law.equation, /let \w+ = \\(\w+) -> \w+ \1 in\b/)
+        const traversal = lawOf('Traversable','Empty constant traversal')
+        assert.equal(normal(traversal.equation), normal('null ts = True ⇒ traverse g ts = Const mempty'))
+        assert(traversal.identifiers.some(r => r.name === 'traverse'))
+      }
       const files = from('Witherable').filter(e => e.disposition.kind === 'refers')
         .map(e => e.disposition.contents[0]).filter(t => t.kind === 'pinned')
       for (const path of ['Laws.md','Properties.md'])

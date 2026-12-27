@@ -827,9 +827,8 @@ lawsTraversable = Article Documented
         at (Fixed ''[]) Foldable "length" :@ (method "mapM" :@ "g" :@ "ts") =:=
           method "product" :@ (method "fmap" :@ (at (Fixed ''[]) Foldable "length" .:. "g") :@ "ts")
   , Spec ''Traversable_ConstEmpty $
-      Law "Empty constant traversal" [ForAll ("ts" :| ["g"]), Assuming (method "null" :@ "ts") (fn QTrue),
-        Define "traverseC" (lam "h" (method "traverse" :@ "h"))] $
-        Ref (LocalName "traverseC") :@ "g" :@ "ts" =:= fn QConstCon :@ at "m" Monoid "mempty"
+      Law "Empty constant traversal" [ForAll ("ts" :| ["g"]), Assuming (method "null" :@ "ts") (fn QTrue)] $
+        method "traverse" :@ "g" :@ "ts" =:= fn QConstCon :@ at "m" Monoid "mempty"
   , Spec ''Traversable_Purity $
       Law "Purity" [] $
         method "traverse" :@ at "f" Applicative "pure" =:= at "f" Applicative "pure"

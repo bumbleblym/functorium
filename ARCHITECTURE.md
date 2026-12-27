@@ -99,9 +99,10 @@ book before the reading splice checks the equations. Editing the record
 alone reruns the audit without regenerating unchanged type witnesses.
 A restatement adds context to the quoted equation. A formalisation
 has a quoted phrase or diagram label and an independent rendering.
-A transcription pins the exact source and the reviewed printed form
-when notation changes expression structure. An erratum carries the
-original and its repair. A retrieved page needs a URL and date. An
+Transcriptions compare the printed law to the quote after abbreviating
+only declared qualified source names. Concrete instance prefixes stay
+significant. Changes to structure or instance require an erratum with
+the original and its repair. A retrieved page needs a URL and date. An
 archive URL and a SHA-256 digest can be supplied independently. Our own claims have
 provenance (`Derived`, `Proposed` or `Corrected`) and a kind
 (`Structural` or `Coherence`). Every law needs at least one assertion.
