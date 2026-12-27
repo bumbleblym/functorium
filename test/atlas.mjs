@@ -127,6 +127,10 @@ if (scoped) {
     assert.throws(()=>projectCatalogue(trial),/Missing evaluated inputs/)
   }
   if (raw.schemaVersion >= 11) {
+    const unmarked = structuredClone(raw)
+    const required = unmarked.lawAssessment.find(([,rule,bad])=>rule==='AllInstances' && bad.length)
+    required[2] = []
+    assert.throws(()=>projectCatalogue(unmarked),/Missing law violation/)
     const changed = structuredClone(raw)
     const mixed = changed.lawAssessment.find(([,rule,,,heads])=>rule==='Conjecture' &&
       ['Falsified','Passed'].every(f=>heads.some(h=>h[2]===f)))

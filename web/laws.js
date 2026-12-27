@@ -204,7 +204,15 @@ export function projectCatalogue(data) {
     const instance = instanceName(id,row.instance)
     const backing = support.get(row.support)
     if (!backing) throw new Error('Unresolved observation ' + row.support)
-    const binds = assessment.get(key(row.law)).bad.some(matches)
+    const {scope,bad} = assessment.get(key(row.law))
+    const binds = bad.some(matches)
+    if (data.schemaVersion >= 11 && outcome==='Differs' && !binds) {
+      const named = kind => claims.get(key(row.law))?.some(({wording:w}) =>
+        w.kind===kind && w.contents.some(([name,args]) =>
+          matches([[name,...args.map((_,i)=>String.fromCharCode(97+i))].join(' ')])))
+      if ((scope==='AllInstances' || named('only')) && !named('upToLaziness'))
+        throw Error('Missing law violation '+key(row.law))
+    }
     const result = witnessResult(row,definitionsByLaw.get(key(row.law)))
     lawCases.push({...row,result,head:row.instance,instance,support:backing,supportId:row.support,binds,outcome})
   }
