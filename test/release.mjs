@@ -11,15 +11,17 @@ const sha = bytes => createHash('sha256').update(bytes).digest('hex')
 const reference = readFileSync(refPath)
 assert.equal(sha(reference),pin.refHash)
 function commit(ref) {
-  assert.equal(ref.ref,'refs/tags/catalogue-'+pin.tag)
-  assert.equal(ref.object.type,'commit')
-  assert.match(ref.object.sha,/^[0-9a-f]{40}$/)
-  return ref.object.sha
+  // A lightweight release tag has exactly one result. An annotated
+  // tag also yields a peeled ^{} line, which is not a publication pin.
+  const match = /^([0-9a-f]{40})\trefs\/tags\/catalogue-([0-9a-f]{64})\n$/.exec(ref)
+  assert(match && match[2]===pin.tag,'Invalid release tag or revision')
+  return match[1]
 }
-const target = JSON.parse(reference)
+const target = reference.toString()
 const revision = commit(target)
-assert.throws(()=>commit({...target,ref:'refs/tags/unrelated'}))
-assert.throws(()=>commit({...target,object:{...target.object,type:'tree'}}))
+assert.throws(()=>commit(target.replace(pin.tag,'0'.repeat(64))))
+assert.throws(()=>commit(target.replace(revision,'invalid')))
+assert.throws(()=>commit(target+target.trim()+'^{}\n'))
 const bytes = readFileSync(archive)
 assert.equal(sha(bytes),pin.sha256)
 const body = JSON.parse(bytes)['catalogue.json']

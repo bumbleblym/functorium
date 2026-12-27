@@ -149,10 +149,19 @@
         previous = let
           pin = builtins.fromJSON (builtins.readFile ./published/previous.json);
           archive = download pin;
-          ref = pkgs.fetchurl {
-            url = "https://api.github.com/repos/${repo}/git/ref/tags/catalogue-${pin.tag}";
-            sha256 = pin.refHash;
-          };
+          # Use the Git transport. Shared runners can exhaust the REST
+          # API's anonymous quota before any catalogue work has begun.
+          ref = pkgs.runCommand "functorium-release-ref" {
+            nativeBuildInputs = [ pkgs.gitMinimal ];
+            impureEnvVars = pkgs.lib.fetchers.proxyImpureEnvVars ++ [ "GIT_SSL_CAINFO" ];
+            outputHashMode = "flat";
+            outputHashAlgo = "sha256";
+            outputHash = pin.refHash;
+          } ''
+            export GIT_SSL_CAINFO="''${GIT_SSL_CAINFO:-${pkgs.cacert}/etc/ssl/certs/ca-bundle.crt}"
+            tag=${pkgs.lib.escapeShellArg "refs/tags/catalogue-${pin.tag}"}
+            git ls-remote --exit-code "https://github.com/${repo}.git" "$tag" "$tag^{}" > "$out"
+          '';
         in pkgs.runCommand "functorium-comparison.json" {
           nativeBuildInputs = [ pkgs.nodejs_24 ];
         } ''
