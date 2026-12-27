@@ -567,6 +567,11 @@ checkHierarchy = do
          Left _ -> False
          Right g -> let (_,_,_,ts) = H.assessments g Map.! "class/SingletonShape"
                     in length ts >= 2 && all (\(_,_,f,_) -> f == Falsified) ts
+  check "join commutes for optional values, list order and truncation separate the two laws" $
+    all (\k -> case H.assessments graph Map.! k of
+      (_,_,_,ts) -> (["Lists"],Checked,Passed,Contrast) `elem` ts &&
+                    (["Maybe"],Checked,Passed,Witness) `elem` ts)
+      ["class/Bind × Apply","class/Bind × Zip"]
   check "right-biased union satisfies both band laws but separates left absorption" $
     let at k = case H.assessments graph Map.! k of (_,_,_,xs) -> xs
         roles n = [role | (["Last success"],Checked,Passed,role) <- at ("class/" <> n)]

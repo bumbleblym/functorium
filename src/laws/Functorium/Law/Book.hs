@@ -2612,6 +2612,9 @@ type ApplicativeTransformation_PreservesPure f g = forall a. (forall x. f x -> g
 
 -- A proposal owns its equations. The context is the existing
 -- dictionary required to elaborate its methods, never the law's owner.
+type Bind_Application m = forall a b c. (a -> b -> c) -> m (m a) -> m (m b) -> m c
+type Bind_Pairing m = forall a b. (forall x y. m x -> m y -> m (x,y)) -> m (m a) -> m (m b) -> m (a,b)
+
 type Band_Idempotence f = forall a. f a -> f a
 type Regular_Choice f = forall a. f a -> f a -> f a -> f a
 type LeftSided_Choice f = forall a. f a -> f a -> f a
@@ -2634,6 +2637,14 @@ proposalSpecs =
   , (ExternalSet "LeftSidedBand", Alt, Spec ''LeftSided_Choice
       (Law "Left absorption" [ForAll ("x" :| ["y"])] $
         choices ("x" :| ["y","x"]) =:= choices ("x" :| ["y"])) :| [])
+  , (ExternalSet "Bind × Apply", Bind, Spec ''Bind_Application
+      (Law "Join preserves application" [ForAll ("g" :| ["mma","mmb"])] $
+        method "join" :@ (method "liftF2" :@ (method "liftF2" :@ "g") :@ "mma" :@ "mmb") =:=
+        method "liftF2" :@ "g" :@ (method "join" :@ "mma") :@ (method "join" :@ "mmb")) :| [])
+  , (ExternalSet "Bind × Zip", Bind, Spec ''Bind_Pairing
+      (Law "Join preserves zip" [ForAll ("zip" :| ["mma","mmb"])] $
+        method "join" :@ (method "fmap" :@ (fn QUncurry :@ "zip") :@ ("zip" :@ "mma" :@ "mmb")) =:=
+        "zip" :@ (method "join" :@ "mma") :@ (method "join" :@ "mmb")) :| [])
   ]
 
 transformationSpecs :: LawSetId -> (ClassId, NonEmpty Spec)

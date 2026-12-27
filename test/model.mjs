@@ -287,6 +287,7 @@ if (hasLayers) {
     SingletonShape:catalogue.schemaVersion>=14?'AffineShape Traversable1':'AffineShape', ...(scoped ? {Phantom:'Contravariant Witherable AffineShape'} :
       {Phantom:'Functor Contravariant',EmptyShape:'Phantom Alternative Decidable Filterable AffineShape Representable'}),
     ...(catalogue.schemaVersion>=13?{ComonadZip:catalogue.schemaVersion>=14?'Comonad ZipRetract':'Comonad ZipAssociative'}:{}),
+    'Bind × Apply':'Bind', 'Bind × Zip':'Bind ZipRetract',
     Band:'Alt', Regular:'Alt', RegularBand:'Band Regular', LeftSidedBand:'RegularBand',
     ComonadApply:'Comonad Apply', ZipRetract:'Functor',
     ZipAssociative:'ZipRetract Apply', ZipIsomorphism:'ZipAssociative',

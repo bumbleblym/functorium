@@ -21834,6 +21834,114 @@
             "references": [],
             "notes": []
           }
+        },
+        {
+          "date": "2026-12-27",
+          "versions": {
+            "adjunctions": "4.4.4",
+            "base": "4.21.3.0",
+            "comonad": "5.0.10",
+            "contravariant": "1.5.6",
+            "distributive": "0.6.3",
+            "functor-combinators": "0.4.1.4",
+            "ghc-internal": "9.1204.0",
+            "indexed-traversable": "0.1.5",
+            "invariant": "0.6.5",
+            "keys": "3.12.5",
+            "product-profunctors": "0.11.1.1",
+            "profunctors": "5.6.3",
+            "semialign": "1.3.1.1",
+            "semigroupoids": "6.0.2",
+            "witherable": "0.5"
+          },
+          "entry": {
+            "quotationText": "Join preserves the application supplied by Bind. With a monad’s own application this is commutativity. Bind already entails Apply, so a second direct arrow would be redundant.",
+            "attributions": [
+              [
+                {"kind": "hierarchy", "contents": {"kind": "introduce", "contents": ["Bind × Apply", "commuting application"]}},
+                {"attitude": "States", "polarity": "Holds"}
+              ],
+              [
+                {"kind": "hierarchy", "contents": {"kind": "parentsOf", "contents": ["Bind × Apply", ["Bind"]]}},
+                {"attitude": "States", "polarity": "Holds"}
+              ],
+              [
+                {
+                  "kind": "lawAt",
+                  "contents": [{"lawOwner": {"set": "Bind × Apply"}, "lawName": "Join preserves application"}, {"kind": "every"}, "Strictly"]
+                },
+                {"attitude": "States", "polarity": "Holds", "original": ["Proposed", "Structural"]}
+              ],
+              [
+                {"kind": "modelAt", "contents": ["class/Bind × Apply", "Identity"]},
+                {"attitude": "States", "polarity": "Holds", "witness": "model/class/Bind × Apply/Identity"}
+              ],
+              [
+                {"kind": "modelAt", "contents": ["class/Bind × Apply", "Maybe"]},
+                {"attitude": "States", "polarity": "Holds", "witness": "model/class/Bind × Apply/Maybe"}
+              ],
+              [
+                {"kind": "modelAt", "contents": ["class/Bind × Apply", "Lists"]},
+                {"attitude": "States", "polarity": "Fails", "witness": "model/class/Bind × Apply/Lists"}
+              ]
+            ],
+            "references": [],
+            "notes": []
+          }
+        },
+        {
+          "date": "2026-12-27",
+          "versions": {
+            "adjunctions": "4.4.4",
+            "base": "4.21.3.0",
+            "comonad": "5.0.10",
+            "contravariant": "1.5.6",
+            "distributive": "0.6.3",
+            "functor-combinators": "0.4.1.4",
+            "ghc-internal": "9.1204.0",
+            "indexed-traversable": "0.1.5",
+            "invariant": "0.6.5",
+            "keys": "3.12.5",
+            "product-profunctors": "0.11.1.1",
+            "profunctors": "5.6.3",
+            "semialign": "1.3.1.1",
+            "semigroupoids": "6.0.2",
+            "witherable": "0.5"
+          },
+          "entry": {
+            "quotationText": "Join preserves a separately supplied pairing. Pair the two outer layers, zip the inner ones and flatten. No unit, alignment or associativity of the zip is needed.",
+            "attributions": [
+              [
+                {"kind": "hierarchy", "contents": {"kind": "introduce", "contents": ["Bind × Zip", "commuting zip"]}},
+                {"attitude": "States", "polarity": "Holds"}
+              ],
+              [
+                {"kind": "hierarchy", "contents": {"kind": "parentsOf", "contents": ["Bind × Zip", ["Bind", "ZipRetract"]]}},
+                {"attitude": "States", "polarity": "Holds"}
+              ],
+              [
+                {
+                  "kind": "lawAt",
+                  "contents": [{"lawOwner": {"set": "Bind × Zip"}, "lawName": "Join preserves zip"}, {"kind": "every"}, "Strictly"]
+                },
+                {"attitude": "States", "polarity": "Holds", "original": ["Proposed", "Structural"]}
+              ],
+              [
+                {"kind": "modelAt", "contents": ["class/Bind × Zip", "Identity"]},
+                {"attitude": "States", "polarity": "Holds", "witness": "model/class/Bind × Zip/Identity"}
+              ],
+              [
+                {"kind": "modelAt", "contents": ["class/Bind × Zip", "Maybe"]},
+                {"attitude": "States", "polarity": "Holds", "witness": "model/class/Bind × Zip/Maybe"}
+              ],
+              [
+                {"kind": "modelAt", "contents": ["class/Bind × Zip", "Lists"]},
+                {"attitude": "States", "polarity": "Fails", "witness": "model/class/Bind × Zip/Lists"}
+              ]
+            ],
+            "references": [],
+            "notes": []
+          }
         }
       ]
     }

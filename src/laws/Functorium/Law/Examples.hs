@@ -1,6 +1,6 @@
 -- Small fixed examples run once in the audit splice. Skip specialisation of witness calls.
 {-# OPTIONS_GHC -O0 #-}
-{-# LANGUAGE TemplateHaskell, KindSignatures, TypeApplications, ScopedTypeVariables, OverloadedStrings #-}
+{-# LANGUAGE RankNTypes, TemplateHaskell, KindSignatures, TypeApplications, ScopedTypeVariables, OverloadedStrings #-}
 {-# LANGUAGE NoMonomorphismRestriction, NoMonoLocalBinds, FlexibleContexts #-}
 
 -- | Authored experiments. Their generated functions carry the law key and
@@ -32,7 +32,8 @@ import Functorium.Law.Check
 import qualified Functorium.LawTypes as T
 import qualified Functorium.Term as Term
 
-$(experiments [''Band_Idempotence, ''Regular_Choice, ''LeftSided_Choice,
+$(experiments [''Bind_Application, ''Bind_Pairing,
+               ''Band_Idempotence, ''Regular_Choice, ''LeftSided_Choice,
                ''SingletonShape_Duplication, ''ComonadApply_Extraction, ''ComonadApply_Duplication,
                ''Alt_RightDistributionWithApply, ''Alt_LeftCatch, ''Alt_AgreementWithAlternative,
                ''Alt_RightDistributionWithBind, ''Alt_RightDistributionWithMonad, ''Zip_Converse,
@@ -50,7 +51,7 @@ applications = applicationModels $(applicationPredicate ComonadApply)
 equalSides :: Eq a => Sides f a -> Bool
 equalSides (Sides _ _ a b) = a == b
 
-proposalTrials :: (Text -> Text -> Text -> Trial -> a) -> [a]
+proposalTrials :: forall a. (Text -> Text -> Text -> Trial -> a) -> [a]
 proposalTrials record =
   let bits = [False,True]
       options = Nothing : map Just bits
@@ -65,7 +66,19 @@ proposalTrials record =
            , run "Regular" (checkDomain triples regular)
            , run "RegularBand" (checkDomain triples (\t@((x,_),_) -> band x && regular t))
            , run "LeftSidedBand" (checkDomain (values `cross` values) left) ]
-  in bands "First success" "All partial Boolean values at one key" options ++
+      joins :: forall m. (T.Bind m, Eq (m (Bool,Bool)), Show (m (m Bool)), Eq (m (m Bool)))
+            => Text -> Text -> [m (m Bool)] -> (forall x y. m x -> m y -> m (x,y)) -> [a]
+      joins model domain xs pair =
+        let pairs = axis xs `cross` axis xs
+            run n op = record ("class/" <> n) model domain (checkDomain pairs (equalSides . uncurry op))
+        in [run "Bind × Apply" (observe_Bind_Application (,)),run "Bind × Zip" (observe_Bind_Pairing pair)]
+      short xs = [] : map (:[]) xs ++ [[x,y] | x <- xs, y <- xs]
+  in joins "Identity" "All pairs of twice-wrapped Booleans" (map (Identity . Identity) bits)
+       (\(Identity x) (Identity y) -> Identity (x,y)) ++
+     joins "Maybe" "All pairs of nested optional Booleans" (Nothing : map Just options)
+       (\x y -> (,) <$> x <*> y) ++
+     joins "Lists" "All pairs of nested Boolean lists, each layer of length 0 to 2" (short (short bits)) zip ++
+     bands "First success" "All partial Boolean values at one key" options ++
      bands "Last success" "All right-biased partial Boolean values at one key" (map LastChoice options) ++
      bands "Lists" "All Boolean lists of at most one element" ([]:map (:[]) bits)
 
