@@ -360,9 +360,9 @@
     )
     paste(JSON.stringify({ version: 1, settings: { invertBackground: true, faceOpacity: 15 } }))
     check(
-      $('#view-faceOpacity').value === '15' && !$('#view-background') &&
-        !('invertBackground' in JSON.parse(win.localStorage.getItem('functorium.view.v1')).settings),
-      'Legacy v1 import',
+      visible('#viewImport') && $('#view-faceOpacity').value !== '15' && !$('#view-background') &&
+        win.localStorage.getItem('functorium.view.v1') === null,
+      'Retired fields invalidate the whole import',
     )
     paste(saved)
     check(!visible('#viewImport') && $('#view-faceOpacity').value === '24', 'Valid import')
@@ -1381,15 +1381,12 @@
     click('#classLink button')
     check(visible('#explore') && $('#details h1').textContent === 'Apply', 'Open class from operation')
     setView('perspective', 0)
-    const stored = JSON.parse(win.localStorage.getItem('functorium.view.v1'))
-    stored.settings.invertBackground = false
-    win.localStorage.setItem('functorium.view.v1', JSON.stringify(stored))
     const reloaded = new Promise((resolve) => (frame.onload = resolve))
     frame.contentWindow.location.reload()
     await reloaded
     const fresh = frame.contentDocument
     check(fresh.querySelector('#view-perspective').value === '0', 'Orthographic setting survives reload')
-    check(!fresh.querySelector('#view-background'), 'Old snapshots ignore retired controls')
+    check(!fresh.querySelector('#view-background'), 'Retired controls are absent')
     fresh.querySelector('#viewRestore').click()
   }
   const requested = new URLSearchParams(location.search).getAll('viewport')
