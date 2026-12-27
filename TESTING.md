@@ -189,6 +189,14 @@ and private `Max`. Keep both in evidence and export only the public one.
 Reject internal units or modules anywhere in instance keys, displayed
 prerequisites, builtin references and supporting statement identifiers. Compare incremental, clean and reading-only
 exports with `bash test/reading.sh` after changes to instance discovery.
+Drop an exclusion, change its constructor or promote a private head. All
+must fail. For a deliberate dependency update, regenerate the private
+register from the new GHC reading with `cabal repl lib:functorium`.
+At the prompt run `import Functorium.InstanceAudit` and `writeExclusions`.
+Review the diff of `src/evidence/exclusions.jsonl` before accepting it.
+Each entry records the class, ordered arguments and names lacking a
+public export. Publishing never updates this file.
+
 Reject a circular Foldable restatement, an import shadowing a concrete
 receiver, a changed operand under a qualified source name and a redundant
 local traversal alias. Require agreements and failures

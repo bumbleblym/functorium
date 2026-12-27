@@ -136,7 +136,11 @@ by package and module, without unit hashes. The same import environment
 resolves instance prerequisites and quoted values by GHC identity. Built-in
 syntax constructors without a lookup entry require reification and a
 public export of their parent in the defining module. The law checker
-keeps the original GHC names for compilation. The declaration label remains available for display
+keeps the original GHC names for compilation. [The exclusion register](src/evidence/exclusions.jsonl) records each
+private head and every unresolved constructor by its diagnostic GHC name.
+Those names stay outside the public interchange. The build checks the
+register against discovery and accounts for the public and excluded
+declarations of each class separately. The declaration label remains available for display
 and for locating authored notes. Experiment lookup uses the actual
 `Typeable` identity and the same type translation as the declaration.
 The search takes its effect carrier from the type of the observation kit.

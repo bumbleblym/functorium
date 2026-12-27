@@ -30,7 +30,7 @@ import Data.Text (Text)
 import qualified Data.Text as Text
 import Functorium.Evidence (providers)
 import Functorium.Declarations (packageVersions)
-import qualified Functorium.Declarations as D
+import qualified Functorium.InstanceAudit as Audit
 import Functorium.Identifiers
 import Functorium.Law
 import Functorium.LawExchange (Language, localLanguage, encodeBook, readBook)
@@ -192,14 +192,11 @@ checkBuild c = do
   unless (proposalEvidence c == H.currentEvidence) (Left "Changed hierarchy evidence")
   _ <- hierarchy c
   unless (packages c == Map.fromList packageVersions) (Left "Unexpected package versions")
-  let public d = Set.fromList [k | i <- D.instanceDecls d, Just k <- [D.headKey i]]
-      agrees d = case Map.lookup (Class (D.classId d)) (concepts c) of
-        Nothing -> False
-        Just entry -> let rows = instances (documentation entry)
-                          keys = [key | DeclaredInstance key _ _ <- rows]
-                          expected = public d
-                      in length rows == Set.size expected && Set.fromList keys == expected
-  unless (all agrees D.declarations) (Left "Changed public instance inventory")
+  let instanceId (DeclaredInstance key _ _) = Just key
+      instanceId _ = Nothing
+  Audit.checkInventory Audit.exclusions $ \cls -> do
+    entry <- Map.lookup (Class cls) (concepts c)
+    traverse instanceId (instances (documentation entry))
   unless (language c == localLanguage Book.book) (Left "Unexpected vocabulary")
   unless (trialCoverage c == Map.fromListWith (flip (++)) [(r,[(h,n)]) | (r,h,n) <- Book.probeCoverage])
     (Left "Changed generated coverage")

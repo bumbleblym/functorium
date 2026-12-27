@@ -16,6 +16,7 @@ import Functorium.ClassEntry (Note (..), attachDescriptions, resolveIdentifier, 
 import Functorium.Law (LawF (Law), Conclusion (..), Expr (..), Premise (..))
 import Data.List.NonEmpty (NonEmpty (..))
 import qualified Functorium.Declarations as D
+import qualified Functorium.InstanceAudit as Audit
 import Functorium.Universe (localIds)
 import Functorium.Evidence (derivedOwner, indexSignatures)
 import qualified Functorium.Normal as N
@@ -298,6 +299,19 @@ checkInstances = do
            List.sort [key | i <- rows c, Just key <- [D.headKey i]] &&
          length (exported c) == length [() | i <- rows c, Just _ <- [D.headKey i]]
         | c <- localIds]
+  check "a missing exclusion, changed reason or promoted private head invalidates the build" $
+    let audit = Audit.exclusions
+        public c = Just [key | C.DeclaredInstance key _ _ <- exported c]
+        checkRows = Audit.checkInventory
+    in checkRows audit public == Right () &&
+       case Map.toList audit of
+         (owner,((args,_):rest)):_ ->
+           let remove = Map.insert owner rest audit
+               wrong = Map.insert owner ((args,["other constructor"]):rest) audit
+               promote c = if c == owner then (args:) <$> public c else public c
+           in isLeft (checkRows remove public) && isLeft (checkRows wrong public) &&
+              isLeft (checkRows remove promote) && isLeft (checkRows audit promote)
+         _ -> False
   check "private heads remain in GHC evidence but cannot receive a catalogue note" $
     let hidden = [i | i <- rows C.Monoid, D.headKey i == Nothing]
     in not (null hidden) && all (\i -> isLeft (attachDescriptions (D.declaration C.Monoid)

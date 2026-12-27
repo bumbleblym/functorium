@@ -2,9 +2,10 @@
 
 module Functorium.Declarations
   ( module Functorium.Inventory
-  , headKey, headLabel, publicArgument, publicPredicate, packageVersions, declarations, declaration, classKinds, checkDeclaration, classLabel, className, plainParent, ancestors, parameterKind ) where
+  , headKey, headLabel, unexported, publicArgument, publicPredicate, packageVersions, declarations, declaration, classKinds, checkDeclaration, classLabel, className, plainParent, ancestors, parameterKind ) where
 
 import Data.List (nub)
+import Data.Functor.Const (Const(..))
 import Data.Functor.Identity (Identity(..))
 import qualified Data.Text as Text
 import qualified Data.Map.Strict as Map
@@ -109,6 +110,16 @@ headKey = headNames qualify
           key <- Map.lookup c publicNames
           pure (Con c { constructorName = key })
     qualify h = Just h
+
+-- Retain diagnostic names in the private audit only. Collect every
+-- unresolved constructor, even nested arguments of a public head.
+unexported :: InstanceDecl -> [Text]
+unexported = nub . getConst . headNames (Const . missing)
+  where
+    hidden = Map.fromList [(c,Text.pack (show n)) | ((n,c,_),Nothing) <-
+                           zip (constructorRows reading) (constructorKeys reading)]
+    missing (Con c) = maybe [] pure (Map.lookup c hidden)
+    missing _ = []
 
 -- Keep short labels. Where a collision requires qualification, show the
 -- exported module rather than the implementation path from the reading.

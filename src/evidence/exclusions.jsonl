@@ -1,0 +1,105 @@
+{"arguments":["Alt_ a b"],"class":"Semigroup","noPublicExport":["Data.Semigroup.Foldable.Alt_"]}
+{"arguments":["Bar a b"],"class":"Functor","noPublicExport":["Data.Profunctor.Mapping.Bar"]}
+{"arguments":["Baz a b"],"class":"Foldable","noPublicExport":["Data.Profunctor.Traversing.Baz"]}
+{"arguments":["Baz a b"],"class":"Functor","noPublicExport":["Data.Profunctor.Traversing.Baz"]}
+{"arguments":["Baz a b"],"class":"Traversable","noPublicExport":["Data.Profunctor.Traversing.Baz"]}
+{"arguments":["Baz a"],"class":"Profunctor","noPublicExport":["Data.Profunctor.Traversing.Baz"]}
+{"arguments":["Bazaar a b"],"class":"Applicative","noPublicExport":["Data.Profunctor.Traversing.Bazaar"]}
+{"arguments":["Bazaar a b"],"class":"Functor","noPublicExport":["Data.Profunctor.Traversing.Bazaar"]}
+{"arguments":["Bazaar a"],"class":"Profunctor","noPublicExport":["Data.Profunctor.Traversing.Bazaar"]}
+{"arguments":["BoolPair"],"class":"Functor","noPublicExport":["Witherable.BoolPair"]}
+{"arguments":["Data.Foldable1.FromMaybe a"],"class":"Semigroup","noPublicExport":["Data.Foldable1.FromMaybe"]}
+{"arguments":["Data.Foldable1.JoinWith a"],"class":"Semigroup","noPublicExport":["Data.Foldable1.JoinWith"]}
+{"arguments":["Data.Key.Act a b"],"class":"Semigroup","noPublicExport":["Data.Key.Act"]}
+{"arguments":["Data.Key.Act a"],"class":"Functor","noPublicExport":["Data.Key.Act"]}
+{"arguments":["Data.Key.StateL a"],"class":"Applicative","noPublicExport":["Data.Key.StateL"]}
+{"arguments":["Data.Key.StateL a"],"class":"Functor","noPublicExport":["Data.Key.StateL"]}
+{"arguments":["Data.Key.StateR a"],"class":"Applicative","noPublicExport":["Data.Key.StateR"]}
+{"arguments":["Data.Key.StateR a"],"class":"Functor","noPublicExport":["Data.Key.StateR"]}
+{"arguments":["Data.Semigroup.Bifoldable.Act a b"],"class":"Semigroup","noPublicExport":["Data.Semigroup.Bifoldable.Act"]}
+{"arguments":["Data.Semigroup.Bifoldable.Act a"],"class":"Functor","noPublicExport":["Data.Semigroup.Bifoldable.Act"]}
+{"arguments":["Data.Semigroup.Foldable.Act a b"],"class":"Semigroup","noPublicExport":["Data.Semigroup.Foldable.Act"]}
+{"arguments":["Data.Semigroup.Foldable.Act a"],"class":"Functor","noPublicExport":["Data.Semigroup.Foldable.Act"]}
+{"arguments":["Data.Semigroup.Foldable.JoinWith a"],"class":"Semigroup","noPublicExport":["Data.Semigroup.Foldable.JoinWith"]}
+{"arguments":["Decoder"],"class":"Functor","noPublicExport":["Data.Binary.Get.Internal.Decoder"]}
+{"arguments":["Digit"],"class":"Foldable","noPublicExport":["Data.Sequence.Internal.Digit"]}
+{"arguments":["Digit"],"class":"Functor","noPublicExport":["Data.Sequence.Internal.Digit"]}
+{"arguments":["Digit"],"class":"Traversable","noPublicExport":["Data.Sequence.Internal.Digit"]}
+{"arguments":["Elem"],"class":"Foldable","noPublicExport":["Data.Sequence.Internal.Elem"]}
+{"arguments":["Elem"],"class":"Functor","noPublicExport":["Data.Sequence.Internal.Elem"]}
+{"arguments":["Elem"],"class":"Traversable","noPublicExport":["Data.Sequence.Internal.Elem"]}
+{"arguments":["FingerTree"],"class":"Foldable","noPublicExport":["Data.Sequence.Internal.FingerTree"]}
+{"arguments":["FingerTree"],"class":"Functor","noPublicExport":["Data.Sequence.Internal.FingerTree"]}
+{"arguments":["FingerTree"],"class":"Traversable","noPublicExport":["Data.Sequence.Internal.FingerTree"]}
+{"arguments":["GHC.Internal.Data.Functor.Utils.Max a"],"class":"Monoid","noPublicExport":["GHC.Internal.Data.Functor.Utils.Max"]}
+{"arguments":["GHC.Internal.Data.Functor.Utils.Max a"],"class":"Semigroup","noPublicExport":["GHC.Internal.Data.Functor.Utils.Max"]}
+{"arguments":["GHC.Internal.Data.Functor.Utils.Min a"],"class":"Monoid","noPublicExport":["GHC.Internal.Data.Functor.Utils.Min"]}
+{"arguments":["GHC.Internal.Data.Functor.Utils.Min a"],"class":"Semigroup","noPublicExport":["GHC.Internal.Data.Functor.Utils.Min"]}
+{"arguments":["GHC.Internal.Data.Functor.Utils.StateL a"],"class":"Applicative","noPublicExport":["GHC.Internal.Data.Functor.Utils.StateL"]}
+{"arguments":["GHC.Internal.Data.Functor.Utils.StateL a"],"class":"Functor","noPublicExport":["GHC.Internal.Data.Functor.Utils.StateL"]}
+{"arguments":["GHC.Internal.Data.Functor.Utils.StateR a"],"class":"Applicative","noPublicExport":["GHC.Internal.Data.Functor.Utils.StateR"]}
+{"arguments":["GHC.Internal.Data.Functor.Utils.StateR a"],"class":"Functor","noPublicExport":["GHC.Internal.Data.Functor.Utils.StateR"]}
+{"arguments":["GHC.Internal.Data.Functor.Utils.StateT a b"],"class":"Applicative","noPublicExport":["GHC.Internal.Data.Functor.Utils.StateT"]}
+{"arguments":["GHC.Internal.Data.Functor.Utils.StateT a b"],"class":"Functor","noPublicExport":["GHC.Internal.Data.Functor.Utils.StateT"]}
+{"arguments":["GHC.Internal.Data.Functor.Utils.StateT a b"],"class":"Monad","noPublicExport":["GHC.Internal.Data.Functor.Utils.StateT"]}
+{"arguments":["IParser a"],"class":"Applicative","noPublicExport":["Data.Text.Internal.Read.IParser"]}
+{"arguments":["IParser a"],"class":"Functor","noPublicExport":["Data.Text.Internal.Read.IParser"]}
+{"arguments":["IParser a"],"class":"Monad","noPublicExport":["Data.Text.Internal.Read.IParser"]}
+{"arguments":["Indexing a"],"class":"Applicative","noPublicExport":["WithIndex.Indexing"]}
+{"arguments":["Indexing a"],"class":"Functor","noPublicExport":["WithIndex.Indexing"]}
+{"arguments":["Intersection a"],"class":"Semigroup","noPublicExport":["Data.Set.Internal.Intersection"]}
+{"arguments":["Mag a b"],"class":"Applicative","noPublicExport":["Data.Biapplicative.Mag"]}
+{"arguments":["Mag a b"],"class":"Functor","noPublicExport":["Data.Biapplicative.Mag"]}
+{"arguments":["MergeNESet a"],"class":"Semigroup","noPublicExport":["Data.Set.NonEmpty.Internal.MergeNESet"]}
+{"arguments":["MergeSet a"],"class":"Monoid","noPublicExport":["Data.Set.Internal.MergeSet"]}
+{"arguments":["MergeSet a"],"class":"Semigroup","noPublicExport":["Data.Set.Internal.MergeSet"]}
+{"arguments":["NDL a"],"class":"Semigroup","noPublicExport":["Data.HFunctor.Internal.NDL"]}
+{"arguments":["Node"],"class":"Foldable","noPublicExport":["Data.Sequence.Internal.Node"]}
+{"arguments":["Node"],"class":"Functor","noPublicExport":["Data.Sequence.Internal.Node"]}
+{"arguments":["Node"],"class":"Traversable","noPublicExport":["Data.Sequence.Internal.Node"]}
+{"arguments":["NonEmptyDList a"],"class":"Semigroup","noPublicExport":["Data.Foldable1.NonEmptyDList"]}
+{"arguments":["P"],"class":"Alternative","noPublicExport":["GHC.Internal.Text.ParserCombinators.ReadP.P"]}
+{"arguments":["P"],"class":"Applicative","noPublicExport":["GHC.Internal.Text.ParserCombinators.ReadP.P"]}
+{"arguments":["P"],"class":"Functor","noPublicExport":["GHC.Internal.Text.ParserCombinators.ReadP.P"]}
+{"arguments":["P"],"class":"Monad","noPublicExport":["GHC.Internal.Text.ParserCombinators.ReadP.P"]}
+{"arguments":["P"],"class":"MonadFail","noPublicExport":["GHC.Internal.Text.ParserCombinators.ReadP.P"]}
+{"arguments":["P"],"class":"MonadPlus","noPublicExport":["GHC.Internal.Text.ParserCombinators.ReadP.P"]}
+{"arguments":["ProPost a b c"],"class":"Functor","noPublicExport":["Data.HFunctor.Route.ProPost"]}
+{"arguments":["ProPost a b c"],"class":"Invariant","noPublicExport":["Data.HFunctor.Route.ProPost"]}
+{"arguments":["ProPost a b"],"class":"Profunctor","noPublicExport":["Data.HFunctor.Route.ProPost"]}
+{"arguments":["ProPre a b c d"],"class":"Monoid","noPublicExport":["Data.HFunctor.Route.ProPre"]}
+{"arguments":["ProPre a b c d"],"class":"Semigroup","noPublicExport":["Data.HFunctor.Route.ProPre"]}
+{"arguments":["ProPre a b c"],"class":"Alt","noPublicExport":["Data.HFunctor.Route.ProPre"]}
+{"arguments":["ProPre a b c"],"class":"Applicative","noPublicExport":["Data.HFunctor.Route.ProPre"]}
+{"arguments":["ProPre a b c"],"class":"Apply","noPublicExport":["Data.HFunctor.Route.ProPre"]}
+{"arguments":["ProPre a b c"],"class":"Bind","noPublicExport":["Data.HFunctor.Route.ProPre"]}
+{"arguments":["ProPre a b c"],"class":"Contravariant","noPublicExport":["Data.HFunctor.Route.ProPre"]}
+{"arguments":["ProPre a b c"],"class":"Decidable","noPublicExport":["Data.HFunctor.Route.ProPre"]}
+{"arguments":["ProPre a b c"],"class":"Divisible","noPublicExport":["Data.HFunctor.Route.ProPre"]}
+{"arguments":["ProPre a b c"],"class":"Functor","noPublicExport":["Data.HFunctor.Route.ProPre"]}
+{"arguments":["ProPre a b c"],"class":"Inalt","noPublicExport":["Data.HFunctor.Route.ProPre"]}
+{"arguments":["ProPre a b c"],"class":"Inplicative","noPublicExport":["Data.HFunctor.Route.ProPre"]}
+{"arguments":["ProPre a b c"],"class":"Inplus","noPublicExport":["Data.HFunctor.Route.ProPre"]}
+{"arguments":["ProPre a b c"],"class":"Inply","noPublicExport":["Data.HFunctor.Route.ProPre"]}
+{"arguments":["ProPre a b c"],"class":"Internative","noPublicExport":["Data.HFunctor.Route.ProPre"]}
+{"arguments":["ProPre a b c"],"class":"Invariant","noPublicExport":["Data.HFunctor.Route.ProPre"]}
+{"arguments":["ProPre a b c"],"class":"Monad","noPublicExport":["Data.HFunctor.Route.ProPre"]}
+{"arguments":["ProPre a b c"],"class":"Plus","noPublicExport":["Data.HFunctor.Route.ProPre"]}
+{"arguments":["ProPre a b"],"class":"Profunctor","noPublicExport":["Data.HFunctor.Route.ProPre"]}
+{"arguments":["Put"],"class":"Applicative","noPublicExport":["Data.ByteString.Builder.Internal.Put"]}
+{"arguments":["Put"],"class":"Functor","noPublicExport":["Data.ByteString.Builder.Internal.Put"]}
+{"arguments":["Put"],"class":"Monad","noPublicExport":["Data.ByteString.Builder.Internal.Put"]}
+{"arguments":["QuoteToQuasi a"],"class":"Applicative","noPublicExport":["Language.Haskell.TH.Syntax.Compat.QuoteToQuasi"]}
+{"arguments":["QuoteToQuasi a"],"class":"Functor","noPublicExport":["Language.Haskell.TH.Syntax.Compat.QuoteToQuasi"]}
+{"arguments":["QuoteToQuasi a"],"class":"Monad","noPublicExport":["Language.Haskell.TH.Syntax.Compat.QuoteToQuasi"]}
+{"arguments":["QuoteToQuasi a"],"class":"MonadFail","noPublicExport":["Language.Haskell.TH.Syntax.Compat.QuoteToQuasi"]}
+{"arguments":["Sequenced a b"],"class":"Monoid","noPublicExport":["WithIndex.Sequenced"]}
+{"arguments":["Sequenced a b"],"class":"Semigroup","noPublicExport":["WithIndex.Sequenced"]}
+{"arguments":["SetM a"],"class":"Applicative","noPublicExport":["Data.Graph.SetM"]}
+{"arguments":["SetM a"],"class":"Functor","noPublicExport":["Data.Graph.SetM"]}
+{"arguments":["SetM a"],"class":"Monad","noPublicExport":["Data.Graph.SetM"]}
+{"arguments":["Traversed a b"],"class":"Monoid","noPublicExport":["WithIndex.Traversed"]}
+{"arguments":["Traversed a b"],"class":"Semigroup","noPublicExport":["WithIndex.Traversed"]}
+{"arguments":["Validity a"],"class":"Monoid","noPublicExport":["Data.HashMap.Internal.Debug.Validity"]}
+{"arguments":["Validity a"],"class":"Semigroup","noPublicExport":["Data.HashMap.Internal.Debug.Validity"]}
+{"arguments":["WithIndex.FromMaybe a"],"class":"Semigroup","noPublicExport":["WithIndex.FromMaybe"]}
