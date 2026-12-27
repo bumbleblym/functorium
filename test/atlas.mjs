@@ -193,7 +193,7 @@ if (!oldSets) {
   }
 }
 const legacy = frontendOnly && allLaws.every(l => l.expressions === undefined)
-const lawOf = (cls, name) => catalogue.concepts[cls].laws.find(l => l.name === name)
+const lawOf = (owner, name) => (catalogue.concepts[owner]?.laws ?? sets.get(owner)).find(l => l.name === name)
 for (const [cls,local,owner,name] of [
   ['Divise','both','Divise','divise'], ['Divisible','both','Divisible','divide'],
   ['Conclude','route','Decide','decide'], ['Decidable','route','Decidable','choose'],
@@ -302,7 +302,7 @@ function infixSpelling(owner,name,[names,steps]) {
   assert(names.length && new Set(names.map(([n]) => n)).size === names.length)
   assert.equal(new Set(names.map(([,glyph]) => glyph)).size,names.length)
   for (const [n,glyph] of names) {
-    assert(/^\p{S}$/u.test(glyph) && glyph.codePointAt(0)>127 || /^\w+$/.test(n) && glyph==='`'+n+'`')
+    assert(/^\p{S}$/u.test(glyph) && glyph.codePointAt(0)>127 || /^[\p{L}\p{N}]+$/u.test(n) && glyph==='`'+n+'`')
     const refs = new Set(identifiers.filter(r => r.name === n))
     assert.equal(refs.size,1)
     const [r] = refs
@@ -341,6 +341,82 @@ function sourceSpelling(text, {kind,contents}) {
       return withoutDefinitions(text,contents ?? []).replace(' = True  ⇒  ',' ==> ')
     default: return undefined
   }
+}
+
+const normal = text => text.replaceAll('==','=').replaceAll('≡','=').replace(/\s/g,'')
+
+// Compare bracket intervals in the same underlying text. Moving brackets
+// across an operand is different from just adding (or removing) grouping.
+function parentheses(text) {
+  const stack = [], spans = []
+  let bare = ''
+  for (let i = 0; i < text.length; i++) {
+    if (text[i] === '(') stack.push([i+1,bare.length])
+    else if (text[i] === ')') {
+      if (!stack.length) return
+      const [start,offset] = stack.pop()
+      spans.push({range:offset+':'+bare.length,body:text.slice(start,i)})
+    } else bare += text[i]
+  }
+  if (!stack.length) return {bare,spans}
+}
+
+function sameGrouping(x,y) {
+  const a = parentheses(normal(x)), b = parentheses(normal(y))
+  if (!a || !b || a.bare !== b.bare || x.split('()').length !== y.split('()').length) return false
+  const [less,more] = a.spans.length <= b.spans.length ? [a.spans,b.spans] : [b.spans,a.spans]
+  for (const {range} of less) {
+    const i = more.findIndex(s => s.range === range)
+    if (i < 0) return false
+    more.splice(i,1)
+  }
+  return true
+}
+
+// Recover possible operator spellings without consulting a correction.
+// Backticked names identify themselves. Other glyphs must denote distinct,
+// unambiguous references in this expression.
+function* infixCandidates(law,q) {
+  const refs = [...new Set(law.identifiers)]
+  const names = refs.filter(r => ['builtin','presentation'].includes(r.kind) &&
+    !refs.some(s => s !== r && s.name === r.name)).map(r => r.name)
+  const fixed = names.filter(n => /^[\p{L}\p{N}]+$/u.test(n) && q.includes('`'+n+'`'))
+  const symbols = [...new Set([...normal(q)].filter(g => g.codePointAt(0) > 127 && /\p{S}/u.test(g) &&
+    q.split(g).length > law.equation.split(g).length))]
+  if (symbols.length + fixed.length > names.length) return
+  function* assign(i,chosen) {
+    if (i === symbols.length) {
+      if (chosen.length) yield chosen
+      return
+    }
+    for (const n of names) if (!chosen.some(([used]) => used === n))
+      yield* assign(i+1,[...chosen,[n,symbols[i]]])
+  }
+  yield* assign(0,fixed.map(n => [n,'`'+n+'`']))
+}
+
+function notationExplains(owner,name,quote) {
+  const law = lawOf(owner,name)
+  const steps = ['tupleSections','ignoredArgument','negatedEquality','booleanPremise'].map(kind => ({kind}))
+  for (const {body} of parentheses(quote)?.spans ?? []) {
+    const [a,op,b,...rest] = body.split('`')
+    if (op && b !== undefined && !rest.length && (!a || !b))
+      steps.push({kind:'sectionOf',contents:[op,(a+b).trim()]})
+  }
+  const variants = [quote]
+  for (const [binder,n] of quote.matchAll(/\\(\p{Ll}[\p{L}\p{N}_']*) ->/gu))
+    if (quote.split(/[^\p{L}\p{N}_']+/u).filter(x => x === n).length === 1)
+      variants.push(quote.replace(binder,'\\_ ->'))
+  function explains(text) {
+    if (variants.some(q => sameGrouping(text,q)) ||
+        steps.some(step => sameGrouping(sourceSpelling(text,step),quote))) return true
+    const prefix = text.match(/^let .+ in\n/)
+    return !!prefix && explains(text.slice(prefix[0].length))
+  }
+  if (explains(law.equation)) return true
+  for (const names of infixCandidates(law,quote))
+    if (explains(infixSpelling(owner,name,[names,[]]))) return true
+  return false
 }
 
 // Check the tree independently of the flat index consumed by the inspector.
@@ -570,7 +646,6 @@ function auditBook(classes) {
     for (const [id] of papers) expected.set(address('publication',id),null)
   }
   const current = [3,4,5,6,7].includes(raw.schemaVersion)
-  const normal = text => text.replaceAll('==','=').replaceAll('≡','=').replace(/\s/g,'')
   const claims = new Set()
   const retired = []
   const imports = new Set(raw.lawBook?.imports)
@@ -589,15 +664,6 @@ function auditBook(classes) {
   }
   const sourceCode = literal => literal?.replace(/[\w'.!#$%&*+/<=>?@\\^|~:-]+/g,
     word => imports.has(word) ? word.split('.').at(-1) : word)
-  if (raw.schemaVersion >= 7) {
-    const spellings = new Set(lawReadings.flatMap(({entries}) => entries)
-      .filter(e => e.correction?.kind === 'notation' && e.correction.contents[1].kind === 'infixNotation')
-      .map(e => lawKey(e.disposition.contents).join(' · ')))
-    for (const [owner,names] of [
-      ['Monoidal',['Naturality','Left unit','Right unit','Associativity']],
-      ['Profunctor',['Covariant cast','Contravariant cast']]
-    ]) for (const name of names) assert(spellings.has(owner+' · '+name),name)
-  }
   const archivedRepairs = []
   if (raw.schemaVersion === 5) {
     assert(frontendOnly)
@@ -679,6 +745,8 @@ function auditBook(classes) {
             const [why,how,replacement] = contents
             assert(why.trim() && quoted.trim())
             assert.notEqual(normal(quoted),normal(printed))
+            if (raw.schemaVersion >= 7 && ['erratum','notation'].includes(kind))
+              assert.equal(notationExplains(owner,name,quoted),kind === 'notation',owner+' · '+name)
             if (kind === 'transcription') {
               assert(frontendOnly && raw.schemaVersion === 5)
               assert.equal(how,literal)

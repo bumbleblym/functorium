@@ -104,7 +104,12 @@ only declared qualified source names. The import check protects concrete
 receivers at every depth in a module path. Source infix notation reprints
 the checked syntax with the declared glyphs, keeping operands, local
 definitions and bound uses intact. Changes to structure or instance
-require an erratum with the original and its repair. A retrieved page needs a URL and date. An
+require an erratum with the original and its repair. To exclude spelling
+changes from errata, the reading audit tries the notation rules using
+the quotation and the checked law. It infers possible infix spellings
+from symbols in the quotation and unambiguous references in the law.
+The replacement supplies no input to this search.
+A retrieved page needs a URL and date. An
 archive URL and a SHA-256 digest can be supplied independently. Our own claims have
 provenance (`Derived`, `Proposed` or `Corrected`) and a kind
 (`Structural` or `Coherence`). Every law needs at least one assertion.

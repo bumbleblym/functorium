@@ -146,8 +146,10 @@ direction, parentheses and the number of equalities matter.
   credits for those laws alongside the paper credit.
 * Only `erratum` permits a replacement equation. Record the reason, the
   original faulty expression and the repair. Verify the original against
-  the passage and the repair against the book. Explain the error in the
-  article notes too. For example, the three-argument operation in the
+  the passage and the repair against the book. If a spelling rule or a
+  reprint with the source’s operators explains the difference, the build
+  rejects the erratum even when its replacement matches the book. Use
+  `notation` in that case. Explain actual errors in the article notes too. For example, the three-argument operation in the
   symmetry law of `Key.Zip` is `zipWith`.
 
 Never regenerate expected text from the printer.

@@ -22,7 +22,7 @@ import qualified Data.Aeson.KeyMap as KeyMap
 import Data.Char (isLower, isUpper, isAlphaNum, toLower, isSpace, isDigit, isHexDigit)
 import Data.Foldable (toList)
 import Data.Graph (SCC (..), stronglyConnComp)
-import Data.List (nub, sort)
+import Data.List (nub, sort, (\\))
 import Data.List.NonEmpty (NonEmpty (..))
 import qualified Data.Map.Strict as Map
 import qualified Data.Set as Set
@@ -127,7 +127,11 @@ data Spelling = TupleSections | Group (NonEmpty Text) | Ungroup (NonEmpty Text)
   deriving (Eq,Ord,Show,Generic)
 -- The second printer is supplied by the checked book or decoded syntax.
 -- The record cannot provide a second copy of the equation.
-data Rendering = Rendering Text ([(Text,Text)] -> Maybe Text)
+data Rendering = Rendering
+  { printedEquation :: Text
+  , reprint :: [(Text,Text)] -> Maybe Text
+  , infixReadings :: Text -> [Text]
+  }
 
 -- The source owns the quotation. An assertion links it to one law or
 -- disposition. In particular a single paragraph can state several laws.
@@ -365,6 +369,47 @@ applySpelling spell q = case spell of
       let wrapped = "(" <> part <> ")"
       if add then replace part wrapped text else replace wrapped part text
 
+-- Track each pair by its boundaries in the unparenthesised text.
+-- Group and Ungroup may add or remove several pairs, but may not move
+-- a pair from one operand to another. Empty parentheses denote a value.
+groups :: Text -> Maybe [(Int,Int,Text)]
+groups t = scan 0 0 [] (Text.unpack t)
+  where
+    scan _ _ [] [] = Just []
+    scan i k stack ('(':xs) = scan (i+1) k ((i+1,k):stack) xs
+    scan i k ((start,j):stack) (')':xs) =
+      ((j,k,Text.take (i-start) (Text.drop start t)) :) <$> scan (i+1) k stack xs
+    scan _ _ _ (')':_) = Nothing
+    scan i k stack (_:xs) = scan (i+1) (k+1) stack xs
+    scan _ _ _ [] = Nothing
+
+sameGrouping :: Text -> Text -> Bool
+sameGrouping a b
+  | a == b = True
+  | bare a /= bare b || Text.count "()" a /= Text.count "()" b = False
+  | otherwise = case (bounds a,bounds b) of
+      (Just xs,Just ys) -> null (xs \\ ys) || null (ys \\ xs)
+      _ -> False
+  where
+    bare = Text.filter (`notElem` ("()" :: String))
+    bounds = fmap (map (\(i,j,_) -> (i,j))) . groups
+
+-- An erratum supplies no spelling witness. Recover the possible steps
+-- from the quotation and the checked printer, never from the replacement.
+notationExplains :: Rendering -> Text -> Bool
+notationExplains rendered q = any explains (printedEquation rendered : infixReadings rendered (normal q))
+  where
+    sections = [SectionOf op arg | Just spans <- [groups q], (_,_,inside) <- spans,
+                 [l,op,r] <- [Text.splitOn "`" inside], let arg = Text.strip (l <> r)]
+    binders = [UnusedBinder n | body <- drop 1 (Text.splitOn "\\" q),
+               let n = Text.takeWhile (not . isSpace) body]
+    steps = [TupleSections,IgnoredArgument,BooleanPremise,NegatedEquality] ++ sections ++ binders
+    variants = normal q : [normal v | step <- steps, Just v <- [applySpelling step q]]
+    -- A leading Define premise always occupies one line of the printer.
+    explains t = any (sameGrouping (normal t)) variants || case Text.lines t of
+      d:rest | "let " `Text.isPrefixOf` d && " in" `Text.isSuffixOf` d -> explains (Text.unlines rest)
+      _ -> False
+
 -- The record declares exactly which qualified occurrences may abbreviate
 -- in the source. Never erase an instance qualifier in the printed law.
 sourceTokens :: Text -> [Text]
@@ -382,23 +427,25 @@ validImport name = case reverse (Text.splitOn "." name) of
           _ -> False
 
 matches :: Set.Set Text -> Documented -> Rendering -> Bool
-matches imports e (Rendering t typeset) = case (fmap sourceCode (docEquation e), docCorrection e) of
+matches imports e rendered = case (fmap sourceCode (docEquation e), docCorrection e) of
   (Just q, Nothing) -> same q
   (Just q, Just (Restated why how)) ->
     nonblank why && normal q `Text.isInfixOf` normal t && maybe False same (scope how q)
   (Just q, Just (Notation why (InfixNotation names steps))) ->
     nonblank why && not (same q) && Just True == do
-      printed <- typeset (toList names)
+      printed <- reprint rendered (toList names)
       adjusted <- foldM (flip applySpelling) q steps
       pure (normal printed == normal adjusted)
   (Just q, Just (Notation why spelling)) ->
     nonblank why && not (same q) && maybe False same (applySpelling spelling q)
   (Just q, Just (Erratum why faulty replacement)) ->
-    nonblank why && normal faulty == normal q && not (same q) && same replacement
+    nonblank why && normal faulty == normal q && not (same q) && same replacement &&
+    not (notationExplains rendered q)
   (Nothing, Just (Formalised why phrase rendering)) ->
     nonblank why && nonblank phrase && phrase `Text.isInfixOf` docPassage e && same rendering
   _ -> False
   where
+    t = printedEquation rendered
     same q = nonblank q && normal t == normal q
     sourceCode = Text.concat . map abbreviate . sourceTokens
     abbreviate token | Set.member token imports = snd (Text.breakOnEnd "." token)
@@ -501,8 +548,12 @@ validateContent record book = do
                   ks = map namedKey (toList names)
               unless (all named names && nub ks == ks) (problem "Missing or duplicate instance name")
             _ -> pure ()
-          unless (maybe False (matches imports e) (Map.lookup r printed))
-            (problem ("Printed equation differs for " <> Text.pack (show r) <> " " <> maybe "" (\(Rendering t _) -> t) (Map.lookup r printed)))
+          let result = Map.lookup r printed
+              mismatch = case docCorrection e of
+                Just Erratum{} -> "Invalid erratum (use notation for spelling changes) for "
+                _ -> "Printed equation differs for "
+          unless (maybe False (matches imports e) result)
+            (problem (mismatch <> Text.pack (show r) <> " " <> maybe "" printedEquation result))
         _ -> problem "Editorial claim outside Functorium"
   forM_ [ls | CyclicSCC ls <- stronglyConnComp nodes] $ \ls ->
     Left ("Cyclic law sources " <> Text.pack (show ls))

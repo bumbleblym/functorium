@@ -154,7 +154,11 @@ Create a dangling reference, a self-reference and a cycle through another
 source. Change the passage and its quoted equation together while leaving
 the book alone. Repeat under a hypothesis and under nested definitions.
 Change the hypothesis and one definition separately. Test an erratum with
-a different faulty original, a wrong repair and a blank reason. Check
+a different faulty original, a wrong repair and a blank reason. Relabel
+each notation as an erratum with the exact printed equation as its repair.
+Require rejection even for grouped expressions or a new infix glyph.
+Check that reversing the operands, moving a group across an operand or
+dropping a unit can still justify a correction. Check
 that `≡` normalises to `=` and `≣` does not. Require each fault to fail.
 Derive module sections and document locations from the tree and compare
 the flat projection with it. Exercise cycles through different locations

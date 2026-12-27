@@ -27,6 +27,7 @@ import qualified Data.Set as Set
 import Functorium.Evidence (Provision (..), providers, provisions)
 import qualified Functorium.Atlas as Atlas
 import qualified Functorium.Model as M
+import qualified Functorium.Laws as Book
 import qualified Functorium.Hierarchy as H
 import Checked
 import qualified Functorium.Normal as Search
@@ -596,7 +597,7 @@ checkHierarchy = do
 -- Only a real law can supply an alternative infix rendering.
 validateText :: LawRecord -> [(LawRef,Text.Text)] -> Either Text.Text ()
 validateText record fixtures = validateReadings record
-  [(r,Rendering t (const Nothing)) | (r,t) <- fixtures]
+  [(r,Rendering t (const Nothing) (const [])) | (r,t) <- fixtures]
 
 checkCatalogue :: IO ()
 checkCatalogue = do
@@ -788,6 +789,26 @@ checkCatalogue = do
          [notation "(fmap id) = fmap id", notation "(fmap x) = id",
           verbal { docPassage = "Other text" }, verbal { docEquation = Just "identity law" },
           (claim "fmap id = id") { docDisposition = Written (ref { lawOwner = ClassOwner Applicative }) Required }]
+  check "an exact replacement cannot turn grouping into an erratum" $
+    let repair q = (claim q) { docCorrection = Just (Erratum "Source fault" q "fmap id = id") }
+    in isLeft (readOne [repair "(fmap id) = id"]) && readOne [repair "fmap x = id"] == Right ()
+  check "an inferred glyph preserves operand order without relying on another reading" $
+    let l = Law "Identity" [] (Conclusion (Ref (builtin QPlus) :@ "x" :@ "y") "z" [])
+        verify q = let err = (claim q) { docCorrection = Just (Erratum "Operand order" q (equation l)) }
+                   in validateReadings (sample [err]) [(ref,rendering l)]
+    in isLeft (verify "x ⊕ y = z") && verify "y ⊕ x = z" == Right ()
+  check "moving a group or dropping a unit can change the expression" $
+    let verify q t = validateText (sample [(claim q) { docCorrection = Just (Erratum "Structure" q t) }]) [(ref,t)]
+    in verify "x = (a . b) . c" "x = a . (b . c)" == Right () &&
+       verify "x = f ()" "x = f" == Right ()
+  check "no documented notation can masquerade as a correction of the typed equation" $
+    let typed = Map.fromList [(LawRef owner (name l),l) | (owner,_,ls) <- Book.book, l <- ls]
+        fixtures = [(q,typed Map.! r) | LawReading _ es <- lawReadings audit, e <- es,
+          Just Notation{} <- [docCorrection e], Written r _ <- [docDisposition e], Just q <- [docEquation e]]
+        rejectsSpelling (q,l) =
+          let err = (claim q) { docCorrection = Just (Erratum "Source fault" q (equation l)) }
+          in isLeft (validateReadings (sample [err]) [(ref,rendering l)])
+    in not (null fixtures) && all rejectsSpelling fixtures
   check "infix notation preserves operands, definitions and all used binders" $
     let spell result extra = InfixNotation (("seq","`seq`") :| [])
           ([Group (("\\f -> " <> result) :| []),UnusedBinder "f"] ++ extra)
