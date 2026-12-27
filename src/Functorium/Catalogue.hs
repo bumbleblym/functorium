@@ -42,14 +42,14 @@ catalogue = Catalogue
   , nixpkgs = fromString $(do
       let file = "flake.lock"
       addDependentFile file
-      raw <- runIO (eitherDecodeFileStrict file)
+      lockBytes <- runIO (eitherDecodeFileStrict file)
       let revision = withObject "lock" $ \o -> do
             nodes <- o .: "nodes"
             root <- o .: "root"
             inputs <- nodes .: root >>= (.: "inputs")
             packageSet <- inputs .: "nixpkgs"
             nodes .: packageSet >>= (.: "locked") >>= (.: "rev")
-      either fail lift (raw >>= parseEither revision :: Either String String))
+      either fail lift (lockBytes >>= parseEither revision :: Either String String))
   , packages = Map.fromList packageVersions
   , concepts = Map.fromList $ Functors.entries ++
     [ ( classEntry Functor
