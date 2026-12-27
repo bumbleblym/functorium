@@ -50,11 +50,11 @@ export function sourceViews(data) {
     else {
       if (localRead || !functorium.length) throw Error('Empty or duplicate local reading')
       localRead=true
-      for (const {date,entry} of functorium) {
+      for (const {date,basis,entry} of functorium) {
         const day=new Date(date)
         if (!date || !Number.isFinite(+day) || day.toISOString().slice(0,10)!==date)
           throw Error('Invalid local observation date')
-        statements.push({...passage(entry,true),date})
+        statements.push({...passage(entry,true),date,basis})
       }
     }
   }
@@ -142,7 +142,11 @@ export function sourceViews(data) {
   const introduced = new Map()
   for (const {date,conclusions} of statements) for (const d of conclusions)
     if (d.kind==='proposes' && d.contents.kind==='introduce') introduced.set(d.contents.contents[0],date)
-  for (const {date,conclusions} of statements) {
+  for (const {date,basis,conclusions} of statements) {
+    const intro=conclusions.some(d=>d.kind==='proposes' && d.contents.kind==='introduce')
+    if (intro ? conclusions.length!==1 || !(basis?.kind==='firstCommit' && /^[0-9a-f]{40}$/.test(basis.contents) ||
+        basis?.kind==='designNotes' && /^[\w/-]+\.md#[\w-]+$/.test(basis.contents)) : basis!==undefined)
+      throw Error('Invalid introduction basis')
     function checkNames(value) {
       if (typeof value==='string') {
         for (const n of value.split('/')) if (introduced.get(n)>date)

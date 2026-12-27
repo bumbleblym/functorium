@@ -104,3 +104,25 @@ operation and three directions together on narrow displays.
 - Date a proposal from its first introduction, including an earlier name. Identify the release’s locked package set once for all its observations.
 - Compare each claim with its pinned predecessor. Show the old and current levels, preserve identity across a rename and identify new and dropped claims. A dropped proposal makes no claim about removing a library class.
 - Distinguish a possible implementation from an obligation. Left projection alone cannot justify a prerequisite. Put the capability and its operation together in the inspector.
+
+## Proposal chronology
+
+“Proposed by” dates are upper bounds supplied by the designer in the
+project’s retrospective design notes. They date ideas through later
+changes of name. These notes do not establish the exact first day.
+
+| By | Design discussed |
+| --- | --- |
+| 2026-12-14 | Phantom and the at-most-one and exactly-one position shapes |
+| 2026-12-18 | Branch, Fallback, Union and total lookup |
+| 2026-12-23 | Bands on Alt, regularity and left absorption |
+| 2026-12-25 | Retraction, associativity and isomorphism refinements of zip |
+| 2026-12-27 | ComonadZip, Pointed, Crosswalk1, Bind × Apply and Bind × Zip |
+
+The December 14 bound for AffineShape comes from that chronology.
+There is no contemporaneous commit. The repository began December 19.
+The [AffineFunctor proposal](https://github.com/bumbleblym/functorium/commit/e41329803a72f6911b702f48d57e00ebf7027600)
+and the [AffineShape spelling](https://github.com/bumbleblym/functorium/commit/db8451ff918a50aaa227a339465e9f1159f226fe)
+both first appear on December 26.
+
+“First recorded” links directly to the first commit stating a proposal.

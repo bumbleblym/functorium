@@ -32,6 +32,11 @@ const raw = sourceViews(wire)
   corrupt(f=>delete f.propositions.find(r=>r.candidates).candidates)
   corrupt(f=>Object.values(f.propositions.find(r=>r.candidates).candidates)[0].contents='no witness')
   const own = f=>f.readings.find(r=>r.functorium).functorium
+  for (const kind of ['firstCommit','designNotes']) {
+    const entry = f=>own(f).find(x=>x.basis?.kind===kind)
+    corrupt(f=>delete entry(f).basis)
+    corrupt(f=>entry(f).basis.contents='invalid')
+  }
   const starts = raw.lawBook.statements.flatMap(s=>s.conclusions
     .filter(d=>d.kind==='proposes' && d.contents.kind==='introduce')
     .map(d=>[d.contents.contents[0],s.date]))

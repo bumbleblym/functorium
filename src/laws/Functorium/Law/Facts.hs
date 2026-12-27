@@ -130,10 +130,10 @@ project index = do
       external x = do
         (t,at,xs) <- items x
         maybe (fail "Missing quotation site") (\l -> pure (Passage t l xs)) at
-      local (Dated d x) = do
-        (t,at,xs) <- items x
+      local stamp = do
+        (t,at,xs) <- items (obsEntry stamp)
         unless (at == Nothing) (fail "Local claim marked as a quotation")
-        pure (EditorialStatement t xs (Dated d ()))
+        pure (EditorialStatement t xs (() <$ stamp))
   let keys = map proposition rows
   unless (keys == M.keys (M.fromList [(k,()) | k <- keys])) (fail "Duplicate or unordered proposition")
   forM_ rows $ \(Row p cs ts _) -> do

@@ -43,7 +43,7 @@ function read(passages, publication) {
       const parent = (from,to) => link(edgeKey(from,to),[from,to],from+' → '+to)
       switch (kind) {
         case 'introduce':
-          proposedOn.set(a,row.date)
+          proposedOn.set(a,row)
           candidates.set(a,{alias:b,kind:'Proposed class'})
           link('class/'+a,[a],a)
           break
@@ -223,7 +223,14 @@ export function proposalDetails(id) {
   const alias = candidates.get(id)?.alias
   const dropped = Object.entries(projection.changes ?? {}).filter(([,v])=>v.tag==='Dropped')
   const removed = dropped.map(([k])=>esc(k.split('/').slice(1).join(' → ')+' · '+previous.levels[k]))
-  return `<section class="proposalList">${proposedOn.has(id)?`<small>First proposed ${esc(proposedOn.get(id))}</small>`:''}
+  const introduction = proposedOn.get(id)
+  const repo = 'https://github.com/bumbleblym/functorium/'
+  function provenance({basis:{kind,contents},date}) {
+    return kind==='firstCommit'
+      ? 'First recorded '+esc(date)+' · '+link(repo+'commit/'+contents,contents.slice(0,7))
+      : 'Proposed by '+esc(date)+' · '+link(repo+'blob/main/'+contents,'Design notes')
+  }
+  return `<section class="proposalList">${introduction?`<small>${provenance(introduction)}</small>`:''}
     <h2>${esc(candidates.get(id)?.kind ?? 'Proposed hierarchy')}</h2>
     ${alias && alias!==id ? '<p>Working name · '+esc(alias)+'</p>' : ''}
     ${parents.length ? '<p>Direct parents</p><div class="proposalParents">'+parents.join('')+'</div>' : ''}
@@ -236,6 +243,6 @@ export function proposalDetails(id) {
     ${rationale && !alias && !rows.some(r=>r.sources.some(s=>s.text===rationale)) ? '<p>'+referenceText(rationale)+'</p>' : ''}
     ${!rows.length && !rationale && !adjunctions.has(id) ? '<p>No change proposed for this class.</p>' : ''}
     ${removed.length ? '<details><summary>Dropped since the pinned release</summary><p>'+removed.join('<br>')+'</p></details>' : ''}
-    <small>Compared with ${link('https://github.com/bumbleblym/functorium/tree/'+previous.revision,previous.revision.slice(0,7))}. Checks apply to the named model.</small>
+    <small>Package set ${link("https://github.com/NixOS/nixpkgs/tree/"+catalogue.nixpkgs,"nixpkgs "+catalogue.nixpkgs.slice(0,7))}. Compared with ${link('https://github.com/bumbleblym/functorium/tree/'+previous.revision,previous.revision.slice(0,7))}. Checks apply to the named model.</small>
   </section>`
 }

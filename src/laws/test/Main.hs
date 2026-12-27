@@ -57,11 +57,12 @@ main = do
               change r = r
   unless (invalidStamp (\x -> x {obsDate="invalid"}))
     (fail "Each local entry needs its own observation pin")
-  let proposal day q = EditorialStatement "An example" (Proposes q :| []) (Dated day ())
-      first = proposal "2002-01-01" (Introduce "A" "first")
+  let proposal day q = EditorialStatement "An example" (Proposes q :| []) (Dated day Nothing ())
+      intro = proposal "2002-01-01" (Introduce "A" "first")
+      first = intro { observed = (observed intro) { obsBasis = Just (DesignNotes "Record.md#notes") } }
       reference day = proposal day (ParentsOf "B" ["A"])
       dated day = checkHistory [reference day,first]
-  unless (dated "2002-01-01" == Right () && isLeft (dated "2001-12-31") &&
+  unless (isLeft (checkHistory [intro]) && dated "2002-01-01" == Right () && isLeft (dated "2001-12-31") &&
           isLeft (checkHistory [first,proposal "2001-12-31" (FillSlot "B" Functor (ViaEffect "A"))]))
     (fail "An assertion predates a named class")
   (row, (i,c)) <- case [(r,a) | r <- rows, a@(_,v) <- F.attributions r, F.polarity v == Holds] of

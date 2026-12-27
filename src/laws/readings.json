@@ -15577,6 +15577,7 @@
         },
         {
           "date": "2026-12-27",
+          "basis": {"kind": "designNotes", "contents": "DESIGN.md#proposal-chronology"},
           "entry": {
             "quotationText": "ComonadZip needs only a natural pairing. The compatibility equations require no Apply dictionary. Apply the same two compatibility laws to zipWith ($). This is the pointwise structure of Uustalu and Vene, The Essence of Dataflow Programming (https://doi.org/10.1007/11575467_2).",
             "attributions": [
@@ -15598,6 +15599,7 @@
         },
         {
           "date": "2026-12-25",
+          "basis": {"kind": "designNotes", "contents": "DESIGN.md#proposal-chronology"},
           "entry": {
             "quotationText": "ZipRetract names information preservation. On equal shapes, unzipping after zip recovers both inputs. No associativity is assumed.",
             "attributions": [
@@ -15612,6 +15614,7 @@
         },
         {
           "date": "2026-12-25",
+          "basis": {"kind": "designNotes", "contents": "DESIGN.md#proposal-chronology"},
           "entry": {
             "quotationText": "ZipAssociative adds associativity to retraction. The same zip gives application, as for ZipList and list mzip.",
             "attributions": [
@@ -15630,6 +15633,7 @@
         },
         {
           "date": "2026-12-25",
+          "basis": {"kind": "designNotes", "contents": "DESIGN.md#proposal-chronology"},
           "entry": {
             "quotationText": "ZipIsomorphism adds zip after unzip as the inverse law on equal shapes. The implication back to retraction assumes polynomial functors.",
             "attributions": [
@@ -16778,6 +16782,7 @@
         },
         {
           "date": "2026-12-27",
+          "basis": {"kind": "designNotes", "contents": "DESIGN.md#proposal-chronology"},
           "entry": {
             "quotationText": "A pointed functor adds a natural point to mapping. It traverses an empty shape without having to combine effects. Adding application gives Applicative.",
             "attributions": [
@@ -17124,6 +17129,7 @@
         },
         {
           "date": "2026-12-27",
+          "basis": {"kind": "designNotes", "contents": "DESIGN.md#proposal-chronology"},
           "entry": {
             "quotationText": "Join preserves the application supplied by Bind. With a monad’s own application this is commutativity. Bind already entails Apply, so a second direct arrow would be redundant.",
             "attributions": [
@@ -17161,6 +17167,7 @@
         },
         {
           "date": "2026-12-27",
+          "basis": {"kind": "designNotes", "contents": "DESIGN.md#proposal-chronology"},
           "entry": {
             "quotationText": "Join preserves a separately supplied pairing. Pair the two outer layers, zip the inner ones and flatten. No unit, retraction, alignment or associativity of the zip is needed. Pairing every two optional values to Nothing preserves join and loses even two present values.",
             "attributions": [
@@ -17202,6 +17209,7 @@
         },
         {
           "date": "2026-12-27",
+          "basis": {"kind": "designNotes", "contents": "DESIGN.md#proposal-chronology"},
           "entry": {
             "quotationText": "Align the effects of a nonempty shape without nil. The first position supplies an effect. Each further position merges with it using Semialign. This is the nonempty counterpart of Crosswalk, as Traversable1 is of Traversable. An empty shape could not produce an effect for Const Void. Whenever nil is available the result must agree with crosswalk. Reversing both operations preserves their mutual equations but breaks this agreement.",
             "attributions": [
@@ -17251,6 +17259,7 @@
         },
         {
           "date": "2026-12-18",
+          "basis": {"kind": "designNotes", "contents": "DESIGN.md#proposal-chronology"},
           "entry": {
             "quotationText": "Branch distributes application over a choice of functions.",
             "attributions": [
@@ -17265,6 +17274,7 @@
         },
         {
           "date": "2026-12-18",
+          "basis": {"kind": "designNotes", "contents": "DESIGN.md#proposal-chronology"},
           "entry": {
             "quotationText": "Fallback keeps a pure success in preference to the next choice.",
             "attributions": [
@@ -17279,6 +17289,7 @@
         },
         {
           "date": "2026-12-18",
+          "basis": {"kind": "designNotes", "contents": "DESIGN.md#proposal-chronology"},
           "entry": {
             "quotationText": "Union combines choices key by key, keeping positions found on either side.",
             "attributions": [
@@ -17293,6 +17304,7 @@
         },
         {
           "date": "2026-12-14",
+          "basis": {"kind": "designNotes", "contents": "DESIGN.md#proposal-chronology"},
           "entry": {
             "quotationText": "A value of an affine shape has at most one position.",
             "attributions": [
@@ -17307,6 +17319,7 @@
         },
         {
           "date": "2026-12-14",
+          "basis": {"kind": "designNotes", "contents": "DESIGN.md#proposal-chronology"},
           "entry": {
             "quotationText": "A value of a singleton shape has exactly one position.",
             "attributions": [
@@ -17321,6 +17334,7 @@
         },
         {
           "date": "2026-12-14",
+          "basis": {"kind": "designNotes", "contents": "DESIGN.md#proposal-chronology"},
           "entry": {
             "quotationText": "A phantom functor ignores its parameter.",
             "attributions": [
@@ -17335,6 +17349,7 @@
         },
         {
           "date": "2026-12-18",
+          "basis": {"kind": "designNotes", "contents": "DESIGN.md#proposal-chronology"},
           "entry": {
             "quotationText": "Total lookup supplies a value for every possible key.",
             "attributions": [
@@ -17349,6 +17364,7 @@
         },
         {
           "date": "2026-12-23",
+          "basis": {"kind": "designNotes", "contents": "DESIGN.md#proposal-chronology"},
           "entry": {
             "quotationText": "Repeating the same choice changes nothing.",
             "attributions": [
@@ -17363,6 +17379,7 @@
         },
         {
           "date": "2026-12-23",
+          "basis": {"kind": "designNotes", "contents": "DESIGN.md#proposal-chronology"},
           "entry": {
             "quotationText": "Between two occurrences of the same choice, a further occurrence of it can be erased.",
             "attributions": [
@@ -17377,6 +17394,7 @@
         },
         {
           "date": "2026-12-23",
+          "basis": {"kind": "designNotes", "contents": "DESIGN.md#proposal-chronology"},
           "entry": {
             "quotationText": "Require both idempotence and regularity.",
             "attributions": [
@@ -17391,6 +17409,7 @@
         },
         {
           "date": "2026-12-23",
+          "basis": {"kind": "designNotes", "contents": "DESIGN.md#proposal-chronology"},
           "entry": {
             "quotationText": "A repeated earlier choice on the right is redundant.",
             "attributions": [
@@ -17405,6 +17424,7 @@
         },
         {
           "date": "2026-12-27",
+          "basis": {"kind": "firstCommit", "contents": "74da84adfc14d8cc326f925fbba5bf0c4e1cf19e"},
           "entry": {
             "quotationText": "A natural pairing zip :: f a -> f b -> f (a, b) needs neither information preservation nor associativity. Retraction is a separate refinement.",
             "attributions": [
@@ -17431,6 +17451,7 @@
         },
         {
           "date": "2026-12-27",
+          "basis": {"kind": "firstCommit", "contents": "f79cb14996a244cd2673f1992aaf9dc55c42bb5e"},
           "entry": {
             "quotationText": "A natural choice choose :: f a -> f a -> f a combines alternatives after mapping their injections. Associativity, idempotence and a two-sided unit are independent refinements. NOR combines Boolean tags by negated disjunction and keeps the first payload.",
             "attributions": [
@@ -17517,6 +17538,7 @@
         },
         {
           "date": "2026-12-27",
+          "basis": {"kind": "firstCommit", "contents": "f79cb14996a244cd2673f1992aaf9dc55c42bb5e"},
           "entry": {
             "quotationText": "Choosing a value twice returns that value. Cyclic choice picks the winning move in rock-paper-scissors and breaks ties to the left. It is idempotent but grouping changes the winner.",
             "attributions": [
@@ -17599,6 +17621,7 @@
         },
         {
           "date": "2026-12-27",
+          "basis": {"kind": "firstCommit", "contents": "f79cb14996a244cd2673f1992aaf9dc55c42bb5e"},
           "entry": {
             "quotationText": "The two-sided unit plays the role of Repeat for a zip. Exclusive choice cancels two successes to Nothing, with Nothing neutral. Annihilating Maybe instead makes Nothing absorbing. When a model supplies no zero, every element of its finite test domain is tried as a candidate.",
             "attributions": [
@@ -17689,6 +17712,7 @@
         },
         {
           "date": "2026-12-27",
+          "basis": {"kind": "firstCommit", "contents": "f79cb14996a244cd2673f1992aaf9dc55c42bb5e"},
           "entry": {
             "quotationText": "Adjoining Nothing to cyclic choice supplies a unit without imposing associativity.",
             "attributions": [
@@ -17767,6 +17791,7 @@
         },
         {
           "date": "2026-12-27",
+          "basis": {"kind": "firstCommit", "contents": "f79cb14996a244cd2673f1992aaf9dc55c42bb5e"},
           "entry": {
             "quotationText": "A choice with all three refinements is an idempotent monoid.",
             "attributions": [
