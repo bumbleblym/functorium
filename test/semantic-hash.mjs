@@ -10,21 +10,12 @@ function canonical(_key, value) {
 // Dependency versions determine method signatures and visible instances.
 // Pin the authored material, including which heads carry each note. A
 // compiler can rename instance variables without changing their identity.
-function headKey(type) {
-  const names = new Map()
-  return type.split(' => ').at(-1).replace(/\b[a-z]\w*\b/g, (name) => {
-    if (!names.has(name)) names.set(name, names.size)
-    return '$' + names.get(name)
-  })
-}
-
 export function semanticHash(path) {
   const catalogue = JSON.parse(Buffer.isBuffer(path) ? path : readFileSync(path, 'utf8'))
-  if (!catalogue.lawBook) catalogue.packages = Object.keys(catalogue.packages).sort()
   for (const c of Object.values(catalogue.concepts)) {
     if (c.kind !== 'class') continue
     c.definition = c.definition.split('\n').filter(line => /^  (type |\w+ = )/.test(line))
-    c.instances = c.instances.filter(i => i.description).map(i => [catalogue.schemaVersion >= 5 ? i.key : headKey(i.type), i.description])
+    c.instances = c.instances.filter(i => i.description).map(i => [i.key, i.description])
   }
   // The version-specific prerequisite paths are checked by test/model.mjs.
   const { atlas } = catalogue

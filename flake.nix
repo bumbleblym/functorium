@@ -46,6 +46,7 @@
         '';
         # ghc-pkg in the preprocessor must see the DB used by Cabal.
         preConfigure = ''
+          ${pkgs.lib.optionalString exporter "export FUNCTORIUM_PREVIOUS=${locals.previous}"}
           export FUNCTORIUM_PACKAGE_DB="$packageConfDir"
         '';
         configureFlags = pkgs.lib.optional (!pkgs.stdenv.hostPlatform.isLinux)
@@ -135,6 +136,15 @@
         fs = pkgs.lib.fileset;
         source = root: fileset: fs.toSource { inherit root fileset; };
       in rec {
+        previous = let
+          pin = builtins.fromJSON (builtins.readFile ./published/previous.json);
+          archive = pkgs.fetchurl { inherit (pin) url sha256; };
+        in pkgs.runCommand "functorium-comparison.json" {
+          nativeBuildInputs = [ pkgs.nodejs_24 ];
+          passthru.inheritArchive = archive;
+        } ''
+          node ${./test/release.mjs} ${./test/semantic-hash.mjs} ${./published/previous.json} ${archive} > "$out"
+        '';
         core = library pkgs {
           pname = "functorium-core";
           src = source ./src/core ./src/core;
@@ -158,7 +168,7 @@
           exporter = true;
           src = source ./. (fs.unions [
             ./functorium.cabal ./app ./src/Functorium.hs ./src/Functorium
-            ./src/previous.json ./src/evidence/exclusions.jsonl ./web/renames.json
+            ./published/previous.json ./src/evidence/exclusions.jsonl ./web/renames.json
             (fs.fileFilter (file: file.hasExt "hs") ./test)
             ./LICENSE ./README.md ./THIRD_PARTY_NOTICES.txt
           ]);
@@ -231,6 +241,7 @@
             (pkgs.lib.unique (pkgs.lib.concatMap (file:
               builtins.concatLists (builtins.attrValues (dependencies pkgs file))) files)));
           haskell = {
+            FUNCTORIUM_PREVIOUS = local.previous;
             packages = [
               pkgs.cabal-install
               (pkgs.haskellPackages.ghcWithPackages (shellDeps haskellFiles))
@@ -284,7 +295,7 @@
           catalogue = (pkgs.runCommand "functorium-catalogue-check" {
             nativeBuildInputs = [ pkgs.nodejs_24 ];
           } ''
-            node ${./test/release.mjs} ${./test/semantic-hash.mjs} ${./test/releases} ${packages.catalogue}/catalogue.json
+            node ${./test/release.mjs} ${./test/semantic-hash.mjs} ${./published/previous.json} ${packages.previous.inheritArchive} ${packages.catalogue}/catalogue.json
             node ${./test/semantic-hash.mjs} ${packages.catalogue}/catalogue.json > "$out"
             diff -u ${./test/catalogue.sha256} "$out"
             node -p 'require("${./published/export.json}").semantic' | diff -u "$out" -

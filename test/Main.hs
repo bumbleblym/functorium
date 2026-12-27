@@ -528,12 +528,17 @@ main = do
   timed "catalogue and codecs" checkCatalogue
   timed "operation coordinates" checkOperations
 
+exampleEdition :: Dated ()
+exampleEdition = case ourStatements (lawRecord catalogue) of
+  s:_ -> observed s
+  [] -> error "Missing dated editorial reading"
+
 checkHierarchy :: IO ()
 checkHierarchy = do
   let ev = proposalEvidence catalogue
       record = lawRecord catalogue
       own = ourStatements record
-      extra q a = EditorialStatement q (Proposes a :| []) (observed (head (ourStatements (lawRecord catalogue)))) : own
+      extra q a = EditorialStatement q (Proposes a :| []) exampleEdition : own
       reject xs = isLeft (hierarchy catalogue { lawRecord = record { ourStatements = xs } })
       without a = [p | p <- own, Proposes a `notElem` conclusions p]
       key = "edge/Strong/Arrow"
@@ -628,17 +633,19 @@ checkHierarchy = do
           _ -> False
     in all violation [("Duplication","nonempty-45"),("Duplication","tree-45"),("Extraction","store-45")]
   check "a rule change requires the prior evidence to survive" $
-    let changesOfRule = H.ruleChanges graph
-        missing = hierarchy catalogue { proposalEvidence = ev { H.previous = old { H.mappedFailures = [] } } }
-        replaced = hierarchy catalogue { proposalEvidence = ev { H.previous = old
-          { H.passedModels = [(key,"another model")] } } }
-        alt = "edge/Plus/Alternative"
-    in Map.lookup key changesOfRule == Just "ModelScope" && Map.lookup alt changesOfRule == Just "BindingViolation" &&
-       (Map.notMember key . H.ruleChanges <$> replaced) == Right True &&
-       Map.notMember "class/Phantom" changesOfRule && (Map.notMember alt . H.ruleChanges <$> missing) == Right True
+    let alt = "edge/Plus/Alternative"
+        policy = old { H.levels = Map.insert key "Supported" (Map.insert alt "ByLaws" (H.levels old)) }
+        priorRules o = H.ruleChanges <$> hierarchy catalogue { proposalEvidence = ev { H.previous = o } }
+        missing = policy { H.mappedFailures = [] }
+        replaced = policy { H.passedModels = [(key,["another model"])] }
+        changed k o = Map.lookup k <$> priorRules o
+    in changed key policy == Right (Just "ModelScope") &&
+       changed alt policy == Right (Just "BindingViolation") &&
+       changed key replaced == Right Nothing && changed alt missing == Right Nothing &&
+       changed "class/Phantom" policy == Right Nothing
   check "a previous level is distinct from a new claim" $
     H.transition ev { H.previous = prior } key H.Checked == (H.Checked,Just "Stated") &&
-    H.transition ev key H.Checked == (H.Checked,Just "Supported") &&
+    H.transition ev key H.Checked == (H.Checked,Map.lookup key (H.levels old)) &&
     bad ev { H.previous = old { H.catalogueHash = "unversioned" } }
   check "renames translate class and edge endpoints without substring replacement" $
     let release = old { H.levels = Map.fromList [("class/A","Stated"),("edge/A/AA","ByLaws")] }
@@ -653,16 +660,18 @@ checkHierarchy = do
       [] -> False
   check "release comparison accounts for dropped names, renames and new facts independently" $
     let verify migration@(before,_) =
-          let missing = ev { H.renames = filter (/=migration) (H.renames ev) }
+          let past = old { H.levels = Map.insert original "Stated" (Map.delete current (H.levels old)) }
+              history = ev { H.previous = past }
+              missing = history { H.renames = filter (/=migration) (H.renames ev) }
               retirement = record { ourStatements = extra "Replaced by an existing class" (Retire before ["Functor"]) }
               retire e = hierarchy catalogue { proposalEvidence = e, lawRecord = retirement }
               dropped = H.changes <$> hierarchy catalogue { proposalEvidence = missing }
               current = "class/" <> snd migration
               original = "class/" <> before
-          in Map.lookup current (H.changes graph) == Just (H.Renamed original) &&
+          in (Map.lookup current . H.changes <$> hierarchy catalogue { proposalEvidence = history }) == Right (Just (H.Renamed original)) &&
              fmap (Map.lookup original) dropped == Right (Just H.Dropped) &&
              fmap (Map.lookup current) dropped == Right (Just H.New) &&
-             either (const False) (const True) (retire missing) && isLeft (retire ev)
+             either (const False) (const True) (retire missing) && isLeft (retire history)
     in not (null (H.renames ev)) && all verify (H.renames ev)
   check "unbacked, duplicate, conflicting and cyclic proposals fail" $
     reject (extra "Unknown" (Retire "NeverExisted" ["Functor"])) &&
@@ -673,8 +682,8 @@ checkHierarchy = do
     reject (extra "Conflict" (Withdraw "Apply" "Bind")) &&
     reject (extra "Cycle" (RequireParent "Monad" "Bind")) &&
     reject (extra "Stale withdrawal" (Withdraw "Semialign" "Align")) &&
-    reject (EditorialStatement "Lost path" (Proposes (ParentsOf "Union" ["Branch","Lookup"]) :| []) (observed (head (ourStatements (lawRecord catalogue)))) :
-      without (ParentsOf "Union" ["Branch","Lookup","Semialign"])) &&
+    reject (EditorialStatement "Lost path" (Proposes (ParentsOf "Union" ["Branch","Lookup","RegularBand"]) :| []) exampleEdition :
+      without (ParentsOf "Union" ["Branch","Lookup","Semialign","RegularBand"])) &&
     reject (without (Introduce "Branch" "Branch"))
   check "type coincidence does not establish agreement or a law mapping" $
     reject (extra "Invalid correspondence" (MapsLaw key
@@ -808,7 +817,7 @@ checkCatalogue = do
       terms = Map.fromList [(LawRef (ClassOwner c) (M.name l),l)
                            | (Class c,t) <- Map.toList (concepts catalogue), l <- laws (documentation t)]
       ref = LawRef (ClassOwner Functor) "Identity"
-      statement d = EditorialStatement "An independent argument." (d :| []) (observed (head (ourStatements (lawRecord catalogue))))
+      statement d = EditorialStatement "An independent argument." (d :| []) exampleEdition
       expected = equation (Law "Identity" [] (Conclusion (Ref (MethodRef Functor "fmap") :@ Ref (builtin QId)) (Ref (builtin QId)) []))
       review q = Review [] q q expected
       claim q = Claim q (Written ref Required (review q))
@@ -959,7 +968,7 @@ checkCatalogue = do
   check "a different release round-trips, but cannot be published as this build" $
     let note = "An observation from a later edition."
         release = (edit wrongVersion audit) { ourStatements = ourStatements audit ++
-          [EditorialStatement note (Explains Functor :| []) (observed (head (ourStatements (lawRecord catalogue))))] }
+          [EditorialStatement note (Explains Functor :| []) exampleEdition] }
         future = catalogue { packages = Map.map (const "0") (packages catalogue), lawRecord = release,
           lawSources = Map.adjust (\s -> s { notes = notes s ++ [note] }) (Class Functor) sources }
     in checkBuild catalogue == Right () && rejectsTree (edit wrongVersion empty) &&

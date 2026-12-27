@@ -257,16 +257,15 @@ if (hasLayers) {
       }
       assert.deepEqual(oldKeys,new Set(Object.keys(evidence.previous.levels)))
       assert.deepEqual(newKeys,new Set(Object.keys(assessments)))
-      assert.equal(changes['class/EmptyShape'].tag,'Dropped')
-      assert.equal(changes['class/Phantom'].tag,'Kept')
-      assert.equal(changes['class/SingletonShape'].tag,'Renamed')
-      assert.equal(changes['edge/Witherable/Phantom'].tag,'New')
+      for (const [k,delta] of Object.entries(changes))
+        assert.equal(delta.tag,k in assessments ?
+          (k in evidence.previous.levels?'Kept':delta.contents?'Renamed':'New'):'Dropped')
     }
     // Check every assessment in the reverse direction, including both
     // endpoints, against the unmodified keys of the earlier release.
     for (const [key,[,prior]] of Object.entries(projection.assessments)) {
       const [tag,...ids] = key.split('/')
-      const before = [tag,...ids.map(id => priorNames.get(id) ?? id)].join('/')
+      const before = key in evidence.previous.levels ? key : [tag,...ids.map(id => priorNames.get(id) ?? id)].join('/')
       assert.equal(prior,evidence.previous.levels[before] ?? null,key)
     }
     for (const id of priorNames.keys())
@@ -323,10 +322,9 @@ if (hasLayers) {
     assert.equal(arrow[0],'ByType')
     if (catalogue.schemaVersion>=13) {
       assert.deepEqual(arrow[3],[[['wrapped-arrow'],'Checked','Passed','Witness']])
-      assert.match(proposalDetails('Alternative'),/By laws → By type · Rule change/)
-      assert.match(proposalDetails('Plus'),/already recorded this law violation/)
-      assert(!catalogue.hierarchy.projection.ruleChanges['class/Phantom'])
-      assert.match(proposalDetails('Arrow'),/Supported → By type · Rule change/)
+      assert.doesNotMatch(proposalDetails('Alternative'),/Rule change/)
+      assert.doesNotMatch(proposalDetails('Arrow'),/Rule change/)
+      assert.deepEqual(catalogue.hierarchy.projection.ruleChanges,{})
     } else assert.deepEqual(arrow[3],[[['wrapped-arrow'],'Checked','Passed']])
     const edge = proposed.find(e=>e.key==='edge/Apply/ComonadApply')
     assert.equal(edge.level,'ByLaws')

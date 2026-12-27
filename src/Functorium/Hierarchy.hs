@@ -26,10 +26,11 @@ import Functorium.Law hiding (Proposed, Release)
 import Language.Haskell.TH.Syntax (lift, runIO, addDependentFile)
 import qualified Data.ByteString as BS
 import Functorium.Term (Binder(..), nameText)
+import System.Environment (getEnv)
 import GHC.Generics (Generic)
 
 data Release = Release { revision :: Text, catalogueHash :: Text, levels :: Map Text Text
-                       , passedModels :: [(Text,Text)], mappedFailures :: [(Text,LawRef,[Text])] }
+                       , aliases :: [(Text,Text)], passedModels :: [(Text,[Text])], mappedFailures :: [(Text,LawRef,[Text])] }
   deriving (Eq,Show,Generic)
 instance ToJSON Release
 instance FromJSON Release
@@ -45,7 +46,8 @@ currentEvidence :: Evidence
 currentEvidence = Evidence
   (M.fromList [(D.classLabel (D.classId d),[nameText x | Binder x _ <- D.parameters d]) | d <- D.declarations])
   (either error id (eitherDecodeStrict' $(do
-    let file = "src/previous.json"
+    addDependentFile "published/previous.json"
+    file <- runIO (getEnv "FUNCTORIUM_PREVIOUS")
     addDependentFile file
     lift =<< runIO (BS.readFile file))))
   (either error id (eitherDecodeStrict' $(do
@@ -263,7 +265,8 @@ project evidence cases record book index types operations actual = do
     unless (M.member (c,m) index) (issue "Unknown slot provider" (n,c,m))
   unless (unique (map fst migrations) && unique (map snd migrations)) (Left "Ambiguous proposal rename")
   forM_ migrations $ \(before,after) ->
-    unless (nonempty before && not (T.any (=='/') before) && was before && not (was after) &&
+    unless (nonempty before && not (T.any (=='/') before) && ((was before && not (was after)) ||
+            ((before,after) `elem` aliases old && was after)) &&
             M.notMember before allParams && after `elem` map fst introduced && M.member after live)
       (issue "Invalid proposal rename" (before,after))
   forM_ provided $ \(n,op) -> unless (n `elem` map fst introduced && op `elem` operations)
@@ -359,7 +362,7 @@ project evidence cases record book index types operations actual = do
       -- a term mapping even with a known violation. Require surviving
       -- evidence before attributing a lower level to either rule.
       changedRule k (l,Just "Supported",_,ts)
-        | l < Checked, or [ (j,caseInput t) `elem` passedModels old
+        | l < Checked, or [ (j,h) `elem` passedModels old
                           | (h,_,Passed,Witness) <- ts, Just j <- [M.lookup k priorKeys]
                           , (key,t,Witness) <- allModels, key == k, caseInstance t == h
                           , assessHead l [t] == (Checked,Passed) ] = Just "ModelScope"

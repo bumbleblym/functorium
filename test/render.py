@@ -3637,11 +3637,10 @@ def check_hierarchy(browser, url):
         proposal = page.locator(".proposal").filter(has_text="Apply → ComonadApply")
         proposal.locator(".modelResult").first.wait_for()
         assert "Checked" not in proposal.locator(":scope > summary").inner_text()
-        # The old passing model here used pointwise NonEmpty. It no
-        # longer backs this edge, even though a Store contrast passes.
+        # A stable model under the same rules is not a change of policy.
         assert "Rule change" not in proposal.locator(":scope > summary").inner_text()
-        assert "Supported → By laws" in proposal.locator(":scope > summary").inner_text()
-        assert page.evaluate("async ()=>(await import('./data.js')).catalogue.hierarchy.projection.ruleChanges['edge/Strong/Arrow']") == 'ModelScope'
+        assert "By laws" in proposal.locator(":scope > summary").inner_text()
+        assert page.evaluate("async ()=>(await import('./data.js')).catalogue.hierarchy.projection.ruleChanges") == {}
         assert "Counterexample" not in proposal.locator(":scope > summary").inner_text()
         for name, role in [("Store · Applicative","Contrast"), ("Env","Witness")]:
             model = proposal.locator(".modelResult").filter(has=page.get_by_text(name,exact=True))
