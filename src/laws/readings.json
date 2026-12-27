@@ -11805,17 +11805,30 @@
       "conclusions": [{"kind": "proposes", "contents": {"kind": "parentsOf", "contents": ["Filterable", ["Functor"]]}}]
     },
     {
-      "rationale": "Affine means at most one occupied position per value. Nothing, Proxy and Const have zero. Just and Identity have one. No lookup or key cardinality is required.",
+      "rationale": "Vary the effects admitted by traversal while keeping identity, composition and naturality. Naturality ranges over transformations preserving exactly the effect structure in use. See Jaskelioff and O’Connor, A Representation Theorem for Second-Order Functionals (https://doi.org/10.1017/S0956796815000088).",
       "conclusions": [
-        {"kind": "proposes", "contents": {"kind": "introduce", "contents": ["AffineShape", "at most one"]}},
-        {"kind": "proposes", "contents": {"kind": "parentsOf", "contents": ["AffineShape", ["Functor"]]}}
+        {"kind": "proposes", "contents": {"kind": "slotFamily", "contents": ["Traversable", "traverse", {"kind": "traversal"}, ["Identity", "Composition", "Naturality"]]}},
+        {"kind": "proposes", "contents": {"kind": "fillSlot", "contents": ["Traversable", "Traversable", {"kind": "viaEffect", "contents": "ApplicativeEffect"}]}}
       ]
     },
     {
-      "rationale": "Singleton requires exactly one position in every value. Identity qualifies and Maybe admits an empty value.",
+      "rationale": "Affine means at most one occupied position per value. Nothing, Proxy and Const have zero. Just and Identity have one. A pointed functor supplies the point for the empty case and fmap for the occupied case. Thus f a ≅ f₀ + f₁ × a. No lookup or key cardinality is required.",
+      "conclusions": [
+        {"kind": "proposes", "contents": {"kind": "introduce", "contents": ["AffineShape", "at most one"]}},
+        {"kind": "proposes", "contents": {"kind": "fillSlot", "contents": ["AffineShape", "Traversable", {"kind": "viaEffect", "contents": "PointedEffect"}]}}
+      ]
+    },
+    {
+      "rationale": "Singleton requires exactly one position in every value. Identity qualifies and Maybe admits an empty value. Traversal needs only Functor, the constraint of a lens. Equivalently this is a Comonad with duplicate x = x <$ x.",
       "conclusions": [
         {"kind": "proposes", "contents": {"kind": "introduce", "contents": ["SingletonShape", "exactly one"]}},
-        {"kind": "proposes", "contents": {"kind": "parentsOf", "contents": ["SingletonShape", ["AffineShape"]]}}
+        {"kind": "proposes", "contents": {"kind": "fillSlot", "contents": ["SingletonShape", "Traversable", {"kind": "viaEffect", "contents": "FunctorEffect"}]}}
+      ]
+    },
+    {
+      "rationale": "On Hask, SingletonShape is exactly a left adjoint and Representable a right adjoint. Fix S = f (). Then f a ≅ (S, a) and its right adjoint sends b to S → b. Currying identifies the maps (S, a) → b with a → (S → b).",
+      "conclusions": [
+        {"kind": "proposes", "contents": {"kind": "adjoints", "contents": ["SingletonShape", "Representable"]}}
       ]
     },
     {
@@ -11829,21 +11842,23 @@
     {
       "rationale": "The declared Apply operation must commute with extraction and duplication. Env combines its environments. NonEmpty and Tree fail with Cartesian application. Their compatible operation is a zip.",
       "conclusions": [
-        {"kind": "proposes", "contents": {"kind": "parentsOf", "contents": ["ComonadApply", ["Comonad", "Apply"]]}}
+        {"kind": "proposes", "contents": {"kind": "slotFamily", "contents": ["ComonadApply", "<@>", {"kind": "applicationOf", "contents": "Comonad"}, ["Extraction", "Duplication"]]}},
+        {"kind": "proposes", "contents": {"kind": "fillSlot", "contents": ["ComonadApply", "ComonadApply", {"kind": "viaMethod", "contents": ["Apply", "<.>"]}]}}
       ]
     },
     {
-      "rationale": "ComonadZip takes an associative retracting zip. It requires neither alignment nor a unit. Apply the same two compatibility laws to zipWith ($). This is the pointwise structure of Uustalu and Vene, The Essence of Dataflow Programming.",
+      "rationale": "ComonadZip takes an associative retracting zip. It requires neither alignment nor a unit. Apply the same two compatibility laws to zipWith ($). This is the pointwise structure of Uustalu and Vene, The Essence of Dataflow Programming (https://doi.org/10.1007/11575467_2).",
       "conclusions": [
         {"kind": "proposes", "contents": {"kind": "introduce", "contents": ["ComonadZip", "Comonad with compatible zip"]}},
-        {"kind": "proposes", "contents": {"kind": "parentsOf", "contents": ["ComonadZip", ["Comonad", "ZipAssociative"]]}}
+        {"kind": "proposes", "contents": {"kind": "fillSlot", "contents": ["ComonadZip", "ComonadApply", {"kind": "viaZip", "contents": "ZipAssociative"}]}}
       ]
     },
     {
       "rationale": "ZipRetract names information preservation. On equal shapes, unzipping after zip recovers both inputs. No associativity is assumed.",
       "conclusions": [
         {"kind": "proposes", "contents": {"kind": "introduce", "contents": ["ZipRetract", "R"]}},
-        {"kind": "proposes", "contents": {"kind": "parentsOf", "contents": ["ZipRetract", ["Functor"]]}}
+        {"kind": "proposes", "contents": {"kind": "parentsOf", "contents": ["ZipRetract", ["Functor"]]}},
+        {"kind": "proposes", "contents": {"kind": "providesSlot", "contents": ["ZipRetract", "Zip", "zip"]}}
       ]
     },
     {
@@ -11871,9 +11886,10 @@
       "conclusions": [{"kind": "proposes", "contents": {"kind": "parentsOf", "contents": ["Repeat", ["Zip"]]}}]
     },
     {
-      "rationale": "Parallel comprehensions explain the Monad constraint. With liftM agreeing with fmap, information preservation and naturality require only a retracting zip beside Monad.",
+      "rationale": "No law connects the two operations. Parallel comprehensions explain the Monad constraint. With liftM agreeing with fmap, information preservation and naturality require only a retracting zip beside Monad.",
       "conclusions": [
-        {"kind": "proposes", "contents": {"kind": "retire", "contents": ["MonadZip", ["Monad", "ZipRetract"]]}}
+        {"kind": "proposes", "contents": {"kind": "slotFamily", "contents": ["MonadZip", "mzip", {"kind": "pairingOf", "contents": "Monad"}, []]}},
+        {"kind": "proposes", "contents": {"kind": "fillSlot", "contents": ["MonadZip", "MonadZip", {"kind": "viaZip", "contents": "ZipRetract"}]}}
       ]
     },
     {

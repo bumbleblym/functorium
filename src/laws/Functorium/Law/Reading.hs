@@ -11,7 +11,7 @@ module Functorium.Law.Reading
   , Document, DocumentF (..), DocumentKind (..), DocumentLocation (..), Citation (..)
   , Passage (..), EditorialStatement (..), Site (..), Review (..), renderHaddock, Reason (..), flatten, editorial, lawLocations, Target (..)
   , validateReview, pinKinds
-  , Location (..), Origin (..), LawRef (..), Disposition (..), Proposal (..), Gap (..), Omission (..)
+  , Location (..), Origin (..), LawRef (..), Disposition (..), Proposal (..), SlotShape (..), Binding (..), Effect (..), Gap (..), Omission (..)
   , Documented (..), LawReading (..), Provenance (..), LawKind (..)
   , publicAddress, parseSetId, validatePortable, validateReadings, lawSections, lawReadings, location
   ) where
@@ -126,10 +126,27 @@ data Force = Required | Ideal | Only (NonEmpty NamedHead)
            | Denial Text Text Text Text deriving (Eq,Ord,Show,Generic)
 data Omission = Deprecated | InstanceSpecific deriving (Eq,Ord,Show,Generic)
 data Gap = Leastness | Operational | Totality | Complexity deriving (Eq,Ord,Show,Generic)
+-- The family addresses existing book terms by owner and method. Only
+-- mixed laws belong here. The slot independently supplies its own laws.
+data SlotShape = ApplicationOf Text | PairingOf Text | Traversal
+  deriving (Eq,Ord,Show,Generic)
+data Effect = ApplicativeEffect | PointedEffect | FunctorEffect
+  deriving (Eq,Ord,Show,Enum,Bounded,Generic)
+data Binding = ViaMethod ClassId Text | ViaZip Text | ViaEffect Effect
+  deriving (Eq,Ord,Show,Generic)
+instance ToJSON SlotShape where toJSON = genericToJSON opts
+instance FromJSON SlotShape where parseJSON = genericParseJSON opts
+instance ToJSON Effect
+instance FromJSON Effect
+instance ToJSON Binding where toJSON = genericToJSON opts
+instance FromJSON Binding where parseJSON = genericParseJSON opts
+
 -- A replacement list is complete. A published prerequisite may be
 -- inherited in the proposed graph, even when its source draws an arrow.
 data Proposal = Introduce Text Text | ParentsOf Text [Text] | RequireParent Text Text
               | Withdraw Text Text | Retire Text [Text] | Restate Text Text
+              | SlotFamily ClassId Text SlotShape [Text] | FillSlot Text ClassId Binding
+              | ProvidesSlot Text ClassId Text | Adjoints Text Text
               | WorksAs Text Text Text Text
               | DerivesOperation Text Text | UsesWitness Text Text Expectation | MapsLaw Text LawRef LawRef
   deriving (Eq,Ord,Show,Generic)
@@ -681,9 +698,9 @@ validateEvidence :: Eq ref => Map.Map LawRef (LawF ref) -> (LawRef -> [Text] -> 
                  -> LawRecord -> [Observation] -> Either Text (Map.Map LawRef Decision)
 validateEvidence book known record results = do
   rules <- decisions book record results
-  let docs = [(k,(LawSubject r,Differs,Just (x,y,z))) | (r,Denial k x y z,_) <- statements record]
-      ours = [(k,(r,o,Nothing)) | Supports k r@LawSubject{} o <- editorialClaims record] ++
-             [(modelId k name,(ProposalSubject k,Agrees,Nothing)) | Models k name _ <- editorialClaims record]
+  let docs = [(k,(LawSubject r,Just Differs,Just (x,y,z))) | (r,Denial k x y z,_) <- statements record]
+      ours = [(k,(r,Just o,Nothing)) | Supports k r@LawSubject{} o <- editorialClaims record] ++
+             [(modelId k name,(ProposalSubject k,Nothing,Nothing)) | Models k name _ <- editorialClaims record]
       evidence = Map.fromList (docs ++ ours)
       keys = [(caseSubject t,caseInstance t,caseInput t) | t <- results]
       linked = Set.fromList (map caseSupport results)
@@ -697,7 +714,7 @@ validateEvidence book known record results = do
     unless (valid &&
             all nonblank [caseInput t,caseLeft t,caseRight t]) (Left "Unknown observation")
     case Map.lookup (caseSupport t) evidence of
-      Just (r,o,witness) | r == caseSubject t && (case r of ProposalSubject{} -> True; LawSubject{} -> o == caseOutcome t) ->
+      Just (r,o,witness) | r == caseSubject t && all (== caseOutcome t) o ->
         forM_ witness $ \values ->
           unless (values == (caseInput t,caseLeft t,caseRight t))
             (Left "Observation differs from its cited witness")

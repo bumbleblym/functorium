@@ -1,5 +1,7 @@
 module Main where
 import Control.Monad (unless, forM_)
+import Data.Functor.Identity (Identity(..))
+import Data.Functor.Compose (Compose(..))
 import Data.Functor.Const (Const (..))
 import qualified Functorium.Constructions as C
 import Data.List (nub)
@@ -28,6 +30,28 @@ main = do
           getConst (C.folded collect bits) == bits &&
           null (getConst (C.folded collect ([] :: [Bool]))))
     (fail "Getter must visit its focus and Fold must collect zero or more in order")
+  let pairs = [(s,a) | s <- [False,True],a <- [False,True]]
+      shapes = map Left [False,True] ++ map Right pairs
+      point = Just
+      f a = if a then Just False else Nothing
+      g a = [a,not a]
+      natural = maybe [] (:[])
+      affine = C.affineTraverse point
+  forM_ pairs $ \x@(s,a) -> do
+    unless (C.duplicateSingleton x == (s,x) &&
+            C.singletonTraverse Identity x == Identity x &&
+            C.singletonTraverse (Compose . fmap g . f) x ==
+              Compose (fmap (C.singletonTraverse g) (C.singletonTraverse f x)) &&
+            natural (C.singletonTraverse f x) == C.singletonTraverse (natural . f) x &&
+            C.fromReader (C.toReader id) x == x && C.toReader (C.fromReader (,)) a s == (a,s))
+      (fail "Singleton traversal, duplication or adjunction")
+  forM_ shapes $ \x ->
+    unless (C.affineTraverse Identity Identity x == Identity x &&
+            C.affineTraverse (Compose . Just . (:[])) (Compose . fmap g . f) x ==
+              Compose (fmap (C.affineTraverse (:[]) g) (affine f x)) &&
+            natural (affine f x) == C.affineTraverse (:[]) (natural . f) x &&
+            affine f x == traverse (C.singletonTraverse f) x)
+      (fail "Affine traversal must preserve the empty shape and visit every occupied position")
   let ids = map classId declarations
   unless (not (null ids) && ids == nub ids) (fail "Empty or ambiguous declarations")
   forM_ declarations $ \d -> do

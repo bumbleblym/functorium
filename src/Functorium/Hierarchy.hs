@@ -61,6 +61,7 @@ instance FromJSON Delta
 
 data Projection = Projection
   { redundantCurrent :: [Arc], suppressed :: [Arc], added :: [Arc]
+  , slotParents :: Map Text [Text]
   , changes :: Map Text Delta
   , assessments :: Map Text (Level,Maybe Text,[Text],[([Text],Level,Finding,Expectation)])
   } deriving (Eq,Show,Generic)
@@ -133,13 +134,47 @@ mapped index x y = case (normal x,normal y) of
       if length ps == length [() | ForAll{} <- ps] && sort bound == sort order
         then traverse go eq else Nothing
 
+-- A filled slot supplies the weakest dictionary for the chosen operation.
+-- Empty compatibility requirements reduce to a conjunction. Traversals
+-- order contravariantly in the effects they can run.
+instantiate :: Map LawRef Law -> MethodIndex -> [Proposal] -> Either Text (Map Text [Text],[Proposal])
+instantiate book index ps = do
+  let families = [(c,(op,shape,ns)) | SlotFamily c op shape ns <- ps]
+      slots = [(target,c,b) | FillSlot target c b <- ps]
+      unique xs = length xs == length (nub xs)
+      invalid x = Left ("Invalid operation slot " <> T.pack (show x))
+  unless (unique (map fst families) && unique [target | (target,_,_) <- slots] &&
+          unique [(c,b) | (_,c,b) <- slots]) (Left "Duplicate slot family or binding")
+  forM_ families $ \(c,(op,shape,ns)) -> do
+    unless (M.member (c,op) index && unique ns && any (\(_,d,_) -> c == d) slots) (invalid (c,op))
+    when (shape == Traversal && null ns) (invalid c)
+    forM_ ns $ \n -> case M.lookup (LawRef (ClassOwner c) n) book of
+      Just term | MethodRef c op `elem` toList term -> pure ()
+      _ -> invalid (c,op,n)
+  resolvedSlots <- mapM (\(target,c,b) -> do
+    (op,shape,ns) <- maybe (invalid c) Right (lookup c families)
+    let bad = invalid (target,c,b)
+        parents xs = pure (target,xs,[if null ns then Retire target xs else ParentsOf target xs])
+    case (shape,b) of
+      (ApplicationOf base,ViaMethod provider method)
+        | M.lookup (c,op) index == M.lookup (provider,method) index ->
+            parents [base,D.classLabel provider]
+      (ApplicationOf base,ViaZip zipClass) -> parents [base,zipClass]
+      (PairingOf base,ViaZip zipClass) -> parents [base,zipClass]
+      (Traversal,ViaEffect e)
+        | e == minBound && target == D.classLabel c -> pure (target,[],[])
+        | e > minBound, [prev] <- [p | (p,d,ViaEffect f) <- slots,d==c,f==pred e] -> parents [prev]
+      _ -> bad) slots
+  pure (M.fromList [(k,xs) | (k,xs,_) <- resolvedSlots],concat [xs | (_,_,xs) <- resolvedSlots])
+
 project :: Evidence -> [Observation] -> LawRecord -> Map LawRef Law -> MethodIndex -> [Text] -> [Arc] -> Either Text Projection
 project evidence cases record book index operations actual = do
   verdicts <- validateEvidence book (\_ _ -> True) record cases
   let entries' = editorial record ++ concatMap readingEntries (lawReadings record)
   unless (all (not . T.null . T.strip . docPassage) [e | e <- entries', Proposes{} <- [docDisposition e]])
     (Left "Missing proposal reason")
-  let ps = facts record
+  (bindings,derived) <- instantiate book index (facts record)
+  let ps = facts record ++ derived
       old = previous evidence
       validHex n t = T.length t == n && T.all isHexDigit t
       nonempty = not . T.null . T.strip
@@ -166,7 +201,10 @@ project evidence cases record book index operations actual = do
   let migrations = renames evidence
       previousClasses = S.fromList [n | k <- M.keys (levels old), Just n <- [T.stripPrefix "class/" k]]
       was n = S.member n previousClasses
-      provided = [(n,op) | DerivesOperation n op <- ps]
+      provided = [(n,op) | DerivesOperation n op <- ps] ++
+        [(n,op) | ProvidesSlot n c m <- ps,Just op <- [M.lookup (c,m) index]]
+  forM_ [(n,c,m) | ProvidesSlot n c m <- ps] $ \(n,c,m) ->
+    unless (M.member (c,m) index) (issue "Unknown slot provider" (n,c,m))
   unless (unique (map fst migrations) && unique (map snd migrations)) (Left "Ambiguous proposal rename")
   forM_ migrations $ \(before,after) ->
     unless (nonempty before && not (T.any (=='/') before) && was before && not (was after) &&
@@ -183,6 +221,8 @@ project evidence cases record book index operations actual = do
   forM_ [(b,as) | Retire b as <- ps] $ \(b,as) ->
     unless ((M.member b params || was b) && b `notElem` map fst migrations && not (null as) && unique as && all (`M.member` live) as)
       (issue "Invalid replacement for" b)
+  forM_ [(l,r) | Adjoints l r <- ps] $ \(l,r) ->
+    unless (l /= r && M.member l live && M.member r live) (issue "Missing adjoint" (l,r))
   forM_ restated $ \(a,b) -> unless (a /= b && M.member a live && M.member b live)
     (issue "Invalid restatement" (a,b))
   (now,_) <- covering params actual
@@ -192,6 +232,11 @@ project evidence cases record book index operations actual = do
   (next,reachable) <- covering live (inherited ++ concatMap expand additions)
   let lost = [pair e | e@(_,b,_) <- actual, M.member b live, S.notMember e reachable]
       reached = S.map pair reachable
+  -- A zip can fill an application slot via zipWith ($) only if the
+  -- proposed prerequisite actually supplies that operation component.
+  forM_ [(c,m,z) | FillSlot _ c (ViaZip z) <- ps, SlotFamily d m _ _ <- ps, d == c] $ \(c,m,z) ->
+    unless (any (\(p,op) -> (p == z || S.member (p,z) reached) && M.lookup (c,m) index == Just op) provided)
+      (issue "Incompatible zip slot" (c,m,z))
   unless (sort lost == sort withdrawn) (issue "Inconsistent withdrawals" (lost,withdrawn))
   forM_ published $ \ab -> unless (S.member ab reached) (issue "Lost publication" ab)
   let conversions = [(a,b,x,y) | WorksAs a b x y <- ps]
@@ -259,4 +304,4 @@ project evidence cases record book index operations actual = do
                                    let (l,f) = judge base e (map snd ts)]
         in (base,prev,matches,findings)
   when (M.null claims) (Left "Missing hierarchy statements")
-  pure (Projection (actual \\ now) (now \\ next) (next \\ now) comparison (M.mapWithKey assess claims))
+  pure (Projection (actual \\ now) (now \\ next) (next \\ now) bindings comparison (M.mapWithKey assess claims))

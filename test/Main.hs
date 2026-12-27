@@ -566,6 +566,26 @@ checkHierarchy = do
          Left _ -> False
          Right g -> let (_,_,_,ts) = H.assessments g Map.! "class/SingletonShape"
                     in length ts >= 2 && all (\(_,_,f,_) -> f == Falsified) ts
+  check "slots resolve methods and shared laws and derive parents or conjunctions" $
+    let slots = H.slotParents graph
+        wrong = SlotFamily ComonadApply "<@>" (ApplicationOf "Comonad") ["Keep right"]
+        change a b = [p { conclusions = fmap (\d -> if d == Proposes a then Proposes b else d) (conclusions p) } | p <- own]
+        family = SlotFamily ComonadApply "<@>" (ApplicationOf "Comonad") ["Extraction","Duplication"]
+        binding = FillSlot "ComonadApply" ComonadApply (ViaMethod Apply "<.>")
+    in slots Map.! "ComonadZip" == ["Comonad","ZipAssociative"] &&
+       slots Map.! "MonadZip" == ["Monad","ZipRetract"] &&
+       slots Map.! "AffineShape" == ["Traversable"] &&
+       slots Map.! "SingletonShape" == ["AffineShape"] &&
+       reject (extra "Duplicate" binding) &&
+       reject (extra "Missing" (FillSlot "Other" Apply (ViaZip "ZipRetract"))) &&
+       reject (change binding (FillSlot "ComonadApply" ComonadApply (ViaMethod Functor "fmap"))) &&
+       reject (change binding (FillSlot "ComonadApply" ComonadApply (ViaEffect FunctorEffect))) &&
+       reject (change (FillSlot "ComonadZip" ComonadApply (ViaZip "ZipAssociative"))
+                      (FillSlot "ComonadZip" ComonadApply (ViaZip "Functor"))) &&
+       reject (change family (SlotFamily ComonadApply "<@>" (ApplicationOf "Comonad") ["Missing"])) &&
+       reject (change family (SlotFamily ComonadApply "@>" (ApplicationOf "Comonad") ["Extraction"])) &&
+       reject (extra "Second family" wrong) &&
+       reject (extra "No endpoint" (Adjoints "SingletonShape" "missing"))
   check "compatibility is per slot, Store separates both, no failed instance is a proposal model" $
     let modelRows k expected =
           let (_,_,_,ts) = H.assessments graph Map.! k

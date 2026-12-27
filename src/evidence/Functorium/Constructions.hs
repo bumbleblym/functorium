@@ -7,6 +7,33 @@ import Data.Foldable (traverse_)
 import Data.Functor.Contravariant (Contravariant (contramap))
 import Data.Void (Void, absurd)
 
+-- snippet SingletonShape
+singletonTraverse :: Functor g
+                  => (a -> g b) -> (s,a) -> g (s,b)
+singletonTraverse k (s,a) = fmap ((,) s) (k a)
+
+duplicateSingleton :: (s,a) -> (s,(s,a))
+duplicateSingleton x = x <$ x
+-- end
+
+-- snippet AffineShape
+affineTraverse :: Functor g
+               => (forall x. x -> g x)
+               -> (a -> g b)
+               -> Either s0 (s1,a) -> g (Either s0 (s1,b))
+affineTraverse point k value = case value of
+  Left s     -> point (Left s)
+  Right pair -> Right <$> singletonTraverse k pair
+-- end
+
+-- snippet Adjoints
+toReader :: ((s,a) -> b) -> a -> s -> b
+toReader f a s = f (s,a)
+
+fromReader :: (a -> s -> b) -> (s,a) -> b
+fromReader g (s,a) = g a s
+-- end
+
 -- snippet Phantom
 phantom :: (Functor f, Contravariant f)
         => f a -> f b
