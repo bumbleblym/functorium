@@ -1614,7 +1614,7 @@ def check_overrides(browser, url):
     page.locator('#vertices .chosen').wait_for()
     assert output('inner')==f'{val}%' and output('faceOpacity')=='Auto · 18%'
     page.close()
-    print('Legacy snapshots, per-field restore, adaptive values and portable exports passed')
+    print('Current preferences, per-field restore, adaptive values and portable exports passed')
 
 
 def check_desktop_editor(browser, url):
@@ -3606,7 +3606,7 @@ def check_hierarchy(browser, url):
         page.locator("#toGraph").click()
         assert proposed.get_attribute("aria-pressed") == "true"
         page.locator("#branch").click()
-        page.locator('#branchMenu [data-branch="Branch"]').click()
+        page.locator('#branchMenu [data-extra][data-branch~="Branch"]').click()
         page.locator(".node[data-slot=Branch]:not(.offstage)").click()
         assert "left distribution" in page.locator(".proposalList").text_content()
         if w < 500:
