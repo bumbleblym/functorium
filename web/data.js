@@ -9,15 +9,12 @@ const lawSets = new Map(catalogue.lawSets?.map(set => [set.id, set.conditions]))
 // Index the audit once, including readings with no equations and citations
 // from another class. The catalogue stores each passage only at its source.
 export function lawAddress(ref) {
-  if (Array.isArray(ref)) return ref // Legacy snapshot
-  if (ref.lawOwner) return [ownerId(ref.lawOwner),ref.lawName]
-  const { lawClass, lawName } = ref
-  return lawName.kind === 'classLaw' ? [lawClass, lawName.contents] : lawName.contents
+  return [ownerId(ref.lawOwner),ref.lawName]
 }
 
 const pins = new Map(catalogue.lawRecord?.documents?.map(d => [d.citation,d.pin]))
 export function edition(citation) {
-  return pinLink(pins.get(citation),catalogue.schemaVersion < 8 ? citation.url : undefined)
+  return pinLink(pins.get(citation))
 }
 export function targetLink({kind,contents}) {
   if (kind === 'pinned') return pinLink(contents)
@@ -60,11 +57,9 @@ export function citationTitle({title,authors,year}, at) {
   return at ? work + ' · ' + at.kind[0].toUpperCase() + at.kind.slice(1) + ' ' + at.contents : work
 }
 
-// One quotation may assert several claims. Older snapshots already repeat
-// the quotation beside each claim.
+// One quotation may assert several claims.
 function claims(rows) {
-  return rows.flatMap(row => row.assertions
-    ? row.assertions.map(assertion => ({passage:row.quotationText, ...assertion})) : [row])
+  return rows.flatMap(row => row.assertions.map(assertion => ({passage:row.quotationText, ...assertion})))
 }
 
 function* projectReadings(record) {
@@ -73,16 +68,9 @@ function* projectReadings(record) {
       source: { kind: 'haddock', contents: [pkg, version, { kind, contents }] }, entries,
     })
     for (const module of modules) {
-      if (module.header) {
-        yield row('moduleHeader', module.name, claims(module.header))
-        for (const [key, entries] of module.sections)
-          yield row('moduleSection', [module.name,key], claims(entries))
-      } else if (module.doc.length) {
-        const anchor = module.classes.map(c => catalogue.lawSources?.[c.name]?.section).find(Boolean)
-        yield anchor ? row('moduleSection', [module.name,anchor], module.doc)
-          : row('moduleHeader', module.name, module.doc)
-      }
-      if (module.seeAlso) yield row('moduleSection', [module.name, 'See also'], module.seeAlso)
+      yield row('moduleHeader', module.name, claims(module.header))
+      for (const [key, entries] of module.sections)
+        yield row('moduleSection', [module.name,key], claims(entries))
       for (const [cls,doc,methods] of module.additional ?? []) {
         if (doc) yield row('otherClassDoc',[module.name,cls],claims(doc))
         for (const [n,ps] of methods)
@@ -98,25 +86,20 @@ function* projectReadings(record) {
       }
     }
   }
-  for (const { citation, entries } of record.documents ?? record.papers) {
+  for (const { citation, entries } of record.documents) {
     const locations = new Map()
     for (const [at, entry] of entries) {
       const key = JSON.stringify(at)
       if (!locations.has(key)) locations.set(key, [at, []])
-      locations.get(key)[1].push(...(Array.isArray(entry) ? claims(entry) : [entry]))
+      locations.get(key)[1].push(...claims(entry))
     }
     for (const [at, claims] of locations.values()) {
-      const {owner,title,url} = citation
-      const source = owner ? { kind: 'citation', contents: [owner, title, url, at] }
-        : { kind: 'document', contents: [citation, at] }
-      yield { source, entries: claims }
+      yield {source:{kind:'document',contents:[citation,at]}, entries:claims}
     }
   }
 }
 
-// Older downloaded snapshots already contain the flat projection.
-export const lawReadings = catalogue.lawRecord
-  ? [...projectReadings(catalogue.lawRecord)] : catalogue.lawReadings ?? []
+export const lawReadings = [...projectReadings(catalogue.lawRecord)]
 // Inverse of the Written relation. Deduplicate source locations, retaining
 // every independent quotation in the source itself.
 export const lawLocations = new Map()
@@ -129,8 +112,7 @@ for (const reading of lawReadings) {
   const owners = new Set()
   // A document can address multiple presentations at different locations.
   // Its written claims identify which owners get this particular reading.
-  if (source.kind === 'citation') owners.add(pkg)
-  else if (location?.kind === 'methodDoc') owners.add(location.contents[0])
+  if (location?.kind === 'methodDoc') owners.add(location.contents[0])
   else if (location?.kind === 'classDoc') owners.add(location.contents)
   else if (['moduleSection','moduleHeader','instanceDoc','functionDoc','otherClassDoc','otherMethodDoc'].includes(location?.kind)) {
     const [module] = location.kind === 'moduleHeader' ? [location.contents] : location.contents
@@ -174,7 +156,7 @@ export const sourceRoots = Object.fromEntries(
 )
 export const papers = catalogue.lawRecord?.documents
   ?.filter(d => d.kind === 'Paper')
-  .map(({citation}) => ({title: citationTitle(citation), url: catalogue.schemaVersion >= 8 ? edition(citation)[1] : citation.url}))
+  .map(({citation}) => ({title: citationTitle(citation), url: edition(citation)[1]}))
   ?? Object.values(concepts).filter(c => c.source?.kind === 'paper').map(c => c.source)
 export const contrasts = comparisons.map(({ left, right, text }) => [left, right, text])
 export const entries = Object.create(null)
@@ -203,7 +185,7 @@ for (const [id, c] of Object.entries(concepts)) {
     kind: c.kind,
     pkg: c.package,
     mod: source?.citation ? citationTitle(source.citation,source.location) : c.module ?? source.title ?? source.id,
-    url: source?.citation && catalogue.schemaVersion >= 8 ? edition(source.citation)[1] : source?.citation?.url ?? source?.url ?? moduleUrl(source?.id ?? id),
+    url: source?.citation ? edition(source.citation)[1] : source?.citation?.url ?? source?.url ?? moduleUrl(source?.id ?? id),
     parents: [],
     description: c.description,
     def: c.definition,

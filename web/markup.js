@@ -57,7 +57,6 @@ export function codeBlock(source, description, imports = '') {
 // The printer already knows which declaration each token denotes, including
 // operator sections and names that have both a builtin and a method reading.
 export function lawMarkup({ spans, identifiers, equation }) {
-  if (!spans) return esc(equation) // Older downloaded snapshots
   return spans.map(run => {
     if (typeof run === 'string') return esc(run)
     const [index, text] = run

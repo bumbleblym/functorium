@@ -24,10 +24,11 @@ assert.equal(read('').page.id, 'functor')
 assert.equal(read('').operation,null)
 assert.equal(writeRoute({...read(''),mode:'graph'}),'#page=functor')
 for (const suffix of ['', '=id-sum.dual-sum&projection=nested', '=id-product.id-product&selected=Apply']) {
-  const old = read('#operations'+suffix)
-  assert.deepEqual(read('#atlas'+suffix),old)
-  assert.match(writeRoute(old),/^#atlas=/)
-  assert.deepEqual(read(writeRoute(old)),old)
+
+  const alias = read('#operations'+suffix)
+  assert.deepEqual(read('#atlas'+suffix),alias)
+  assert.match(writeRoute(alias),/^#atlas=/)
+  assert.deepEqual(read(writeRoute(alias)),alias)
 }
 assert.equal(read('#graph').focused, false)
 assert.equal(read('#selected=constructor&view=-1').selected, 'Applicative')
@@ -198,27 +199,27 @@ import { hasLayers, candidates, renames, proposed, proposalsFor, proposalDetails
 import { graphLayer, unionOf } from '../dist/model.js'
 
 if (hasLayers) {
-  const scoped = catalogue.schemaVersion >= 10
+
   assert.deepEqual(new Set(Object.values(extraBranches).flat()),new Set(candidates.keys()))
   for (const compact of [false,true]) {
     const {coords} = unionLayout(functor,compact)
     assert.equal(coords.Invariant[1],Math.min(...Object.values(coords).map(p=>p[1])))
     const x = k=>coords[k][0], y = k=>coords[k][1]
-    for (const k of scoped ? ['Internative','Phantom'] : ['Internative','Phantom','EmptyShape']) assert.equal(x(k),x('Invariant'))
+    for (const k of ['Internative','Phantom']) assert.equal(x(k),x('Invariant'))
     for (const [a,b] of [['Contravariant','Functor'],['Inalt','Inply'],['Decide','Apply'],
       ['Divise','Alt'],['Inplus','Inplicative'],['Conclude','Applicative'],
       ['Divisible','Plus'],['Decidable','Alternative']]) {
       assert.equal(y(a),y(b),a+' / '+b)
       assert(x(a)<x(b) && Math.abs(x(a)+x(b)-2*x('Invariant'))<=1,a+' / '+b)
     }
-    assert.deepEqual(Object.keys(coords).filter(k=>y(k)>y('Phantom')),scoped ? [] : ['EmptyShape'])
+    assert.deepEqual(Object.keys(coords).filter(k=>y(k)>y('Phantom')),[])
     assert.equal(x('Zip'),x('RepeatWithIndex'))
     assert(Math.abs(x('Repeat')+x('ZipWithIndex')-2*x('Zip'))<=1)
     const graph = unionLayout(functor,compact)
     const {pathsByPair} = graph
     for (const arm of graph.outline.arms) {
       assert.match(pathFor(graph,{from:'Invariant',to:arm}),/^M[^ ]+ L[^ ]+$/)
-      if (!scoped || arm==='Contravariant') assert.match(pathFor(graph,{from:arm,to:'Phantom'}),/ Q.* Q.* L/)
+      if (arm==='Contravariant') assert.match(pathFor(graph,{from:arm,to:'Phantom'}),/ Q.* Q.* L/)
       else assert(!pathsByPair.has(arm+'/Phantom'))
     }
     const departures = [...pathsByPair].filter(([key])=>key.startsWith('Functor/'))
@@ -226,29 +227,29 @@ if (hasLayers) {
     assert(departures.length>2)
     const heights=departures.map(([,v])=>v).sort((a,b)=>a-b)
     for (let i=1; i<heights.length; i++) assert(heights[i]-heights[i-1]>=1.25,'overlapping fan')
-    const arms = (scoped ? ['Contravariant'] : ['Contravariant','Functor']).map(k=>pathsByPair.get(k+'/Phantom'))
-    if (scoped) {
+    const arms = (['Contravariant']).map(k=>pathsByPair.get(k+'/Phantom'))
+    {
       for (const from of ['AffineShape','Witherable']) assert(pathsByPair.has(from+'/Phantom'))
       assert.match(proposalDetails('Phantom'),/phantom :: f a -&gt; f b/)
     }
     for (const [i,points] of arms.entries())
       for (const [u] of points) assert(i ? u>x('Invariant') : u<x('Invariant'))
   }
-  const old = catalogue.schemaVersion === 4
+
   const priorNames = new Map([...renames].map(([prior,next]) => [next,prior]))
-  const name = s => old && priorNames.get(s) || s
+  const name = s => s
   assert(renames.size && renames.size === priorNames.size)
   for (const [prior,next] of renames) {
-    assert.equal(candidates.has(prior),old)
-    assert.equal(candidates.has(next),!old)
+    assert.equal(candidates.has(prior),false)
+    assert.equal(candidates.has(next),true)
     const state = read('#page=functor&layer=proposed&selected='+prior)
     assert.equal(state.selected,name(next))
     assert.equal(new URLSearchParams(writeRoute(state).slice(1)).get('selected'),name(next))
   }
-  if (catalogue.schemaVersion >= 6) {
+  {
     const {evidence,projection} = catalogue.hierarchy
     assert.deepEqual([...renames],evidence.renames)
-    if (scoped) {
+    {
       const {changes,assessments} = projection
       const oldKeys = new Set(), newKeys = new Set()
       for (const [key,{tag,contents}] of Object.entries(changes)) {
@@ -274,18 +275,16 @@ if (hasLayers) {
   for (const [child,parents] of Object.entries({
     Invariant:'', Functor:'Invariant', Contravariant:'Invariant', Inply:'Invariant', Inalt:'Invariant',
     Inplicative:'Inply', Inplus:'Inalt', Internative:'Inplicative Inplus',
-    Apply:'Functor Inply', Alt:'Functor Inalt', Applicative:catalogue.schemaVersion>=14?'Apply Inplicative Pointed':'Apply Inplicative', Plus:'Alt Inplus',
+    Apply:'Functor Inply', Alt:'Functor Inalt', Applicative:'Apply Inplicative Pointed', Plus:'Alt Inplus',
     Alternative:'Applicative Plus Internative', Branch:'Apply Alt', Fallback:'Applicative Alt',
     Lookup:'Functor', Align:'Union Plus', Indexable:'Lookup',
-    ...(old ? {Union:'Branch Lookup',Representable:'Union Fallback Indexable Distributive'} :
-      {Union:'Branch Lookup Semialign RegularBand', TotalLookup:'Lookup',Representable:scoped?'TotalLookup Distributive':'Union Fallback TotalLookup Distributive'}),
+    ...({Union:'Branch Lookup Semialign RegularBand', TotalLookup:'Lookup',Representable:'TotalLookup Distributive'}),
     Divise:'Contravariant Inply',
     Decide:'Contravariant Inalt', Divisible:'Divise Inplicative', Conclude:'Decide Inplus',
     Decidable:'Divisible Conclude Internative', Filterable:'Functor', Crosswalk1:'Crosswalk Foldable1', AffineShape:'Traversable Crosswalk',
-    ...(catalogue.schemaVersion>=14?{Pointed:'Functor'}:{}),
-    SingletonShape:catalogue.schemaVersion>=14?'AffineShape Traversable1 Crosswalk1':'AffineShape', ...(scoped ? {Phantom:'Contravariant Witherable AffineShape'} :
-      {Phantom:'Functor Contravariant',EmptyShape:'Phantom Alternative Decidable Filterable AffineShape Representable'}),
-    ...(catalogue.schemaVersion>=13?{ComonadZip:catalogue.schemaVersion>=14?'Comonad ZipRetract':'Comonad ZipAssociative'}:{}),
+    ...({Pointed:'Functor'}),
+    SingletonShape:'AffineShape Traversable1 Crosswalk1', ...({Phantom:'Contravariant Witherable AffineShape'}),
+    ...({ComonadZip:'Comonad ZipRetract'}),
     'Bind × Apply':'Bind', 'Bind × Zip':'Bind ZipRetract',
     Band:'Alt', Regular:'Alt', RegularBand:'Band Regular', LeftSidedBand:'RegularBand',
     ComonadApply:'Comonad Apply', ZipRetract:'Functor',
@@ -306,30 +305,28 @@ if (hasLayers) {
     [['Fold1','Fold'],['Traversal1','Traversal']])
   assert(!proposed.some(e=>[e.from,e.to].includes('MonadZip')))
   assert(prerequisites('MonadZip').slots.has('Monad'))
-  assert.equal(prerequisites('Align',proposed).slots.has('Semialign'),!old)
-  assert.equal(prerequisites('Representable',proposed).slots.has('Indexable'),old)
+  assert.equal(prerequisites('Align',proposed).slots.has('Semialign'),true)
+  assert.equal(prerequisites('Representable',proposed).slots.has('Indexable'),false)
   assert(prerequisites('Decidable',proposed).slots.has('Decide'))
   assert(!prerequisites('Apply',proposed).slots.has(name('ZipRetract')))
   assert(!prerequisites(name('ZipRetract'),proposed).slots.has('Apply'))
   assert.match(proposalDetails('Category'),/semigroupoids-.*classes.dot/)
   assert.match(proposalDetails('Decide'),/Decide → Decidable · inherited/)
   assert.match(proposalDetails('Arrow'),/Arrow restates Strong/)
-  assert.match(proposalDetails('Arrow'),catalogue.schemaVersion >= 8
-    ? /docs\/src\/Data\.Profunctor\.Strong\.html#line-[1-9][0-9]*/
-    : /src\/Data\/Profunctor\/Strong.hs/)
+  assert.match(proposalDetails('Arrow'),/docs\/src\/Data\.Profunctor\.Strong\.html#line-[1-9][0-9]*/)
   const arrow = proposalsFor('Arrow').find(c=>c.key==='restate/Arrow/Strong').assessment
-  if (catalogue.schemaVersion >= 12) {
+  {
     assert.equal(arrow[0],'ByType')
-    if (catalogue.schemaVersion>=13) {
+    {
       assert.deepEqual(arrow[3],[[['wrapped-arrow'],'Checked','Passed','Witness']])
       assert.doesNotMatch(proposalDetails('Alternative'),/Rule change/)
       assert.doesNotMatch(proposalDetails('Arrow'),/Rule change/)
       assert.deepEqual(catalogue.hierarchy.projection.ruleChanges,{})
-    } else assert.deepEqual(arrow[3],[[['wrapped-arrow'],'Checked','Passed']])
+    }
     const edge = proposed.find(e=>e.key==='edge/Apply/ComonadApply')
     assert.equal(edge.level,'ByLaws')
     const html = proposalDetails('ComonadApply')
-    if (catalogue.schemaVersion>=13) {
+    {
       assert.doesNotMatch(edge.change,/Counterexample|Refuted/)
       const {slots} = catalogue
       const equations = id=>slots.get(id).equations.map(l=>l.equation).join('\n')
@@ -340,7 +337,7 @@ if (hasLayers) {
       assert.match(proposalDetails('MonadZip'),/No compatibility equations/)
       assert.match(proposalDetails('ComonadZip'),/retracting zip/)
       assert.match(html,/Store · left focus/)
-      if (catalogue.schemaVersion>=14) {
+      {
         const split = id=>[...slots.get(id).results].filter(([,t])=>t.result==='Checked').map(([name])=>name).sort()
         assert.deepEqual(split('ComonadApply'),['Env','Identity','Traced'])
         assert.deepEqual(split('ComonadZip'),['Identity','NonEmpty','Traced','Tree'])
@@ -359,12 +356,12 @@ if (hasLayers) {
       }
       assert.match(equations('AffineShape'),/point-preserving/)
       assert.match(equations('SingletonShape'),/is a natural transformation/)
-      if (catalogue.schemaVersion>=14) {
+      {
         const models = catalogue.proposalCases.filter(t=>t.key==='class/SingletonShape' && t.law)
         assert.match(proposalDetails('SingletonShape'),/duplicate x ≡ x &lt;\$ x/)
         for (const name of ['Tagged','Arg','(,)']) assert(models.some(m=>m.model.includes(name) && m.result==='Checked'))
         assert(models.some(m=>m.model.includes('NonEmpty') && m.result==='Counterexample'))
-      } else assert.match(proposalDetails('SingletonShape'),/duplicate x = x &lt;\$ x/)
+      }
       assert.match(proposalDetails('AffineShape'),/f₀ \+ f₁ × a/)
       for (const id of ['SingletonShape','Representable']) {
         const page = proposalDetails(id)
@@ -374,19 +371,15 @@ if (hasLayers) {
       }
       assert.match(html,/Contrast · <strong>Checked/)
       assert.match(html,/Witness · <strong>Checked/)
-    } else {
-      assert.match(edge.change,/Counterexample/)
-      assert.match(html,/cartesian<\/code> · <strong>Counterexample/)
-      assert.match(html,/pointwise<\/code> · <strong>Checked/)
     }
     for (const id of ['Branch','Fallback']) {
       const models = catalogue.hierarchy.projection.assessments['class/'+id][3]
       assert(models.some(([,level])=>level==='Checked'))
-      assert.equal(models.some(([,,f])=>f==='Falsified'),catalogue.schemaVersion<13 && id==='Fallback')
+      assert.equal(models.some(([,,f])=>f==='Falsified'),false)
     }
-  } else assert.equal(arrow[0],scoped?'Checked':'Supported')
+  }
   assert.match(proposalDetails('ArrowChoice'),/ArrowChoice restates Choice/)
-  if (catalogue.schemaVersion<13) assert.match(proposalDetails('ComonadApply'),/Counterexample/)
+
   assert.equal(levelChange(['Supported','Proposed']),'Proposed → Supported')
   for (const id of candidates.keys()) {
     const state = read('#page=functor&layer=proposed&selected='+id)

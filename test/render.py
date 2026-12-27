@@ -3135,13 +3135,11 @@ def check_atlas(browser, root):
         assert page.locator("#details .provision.lit [data-operation]").text_content() == "mfix"
         data = json.loads(Path("dist/catalogue.json").read_text())
         book = data["lawBook"]
-        if data["schemaVersion"] >= 14:
-            book = page.evaluate("async ()=>(await import('./data.js')).catalogue.lawBook")
-            assert any(r["document"]["documentId"] == "comonad-45"
-                       for r in data["lawBook"]["facts"]["readings"] if "document" in r)
-        reviewed = data["schemaVersion"] >= 8
-        claims = book["claims"] if reviewed else [a["disposition"] for a in book["claims"]]
-        equality = " ≡ " if reviewed else " = "
+        book = page.evaluate("async ()=>(await import('./data.js')).catalogue.lawBook")
+        assert any(r["document"]["documentId"] == "comonad-45"
+                   for r in data["lawBook"]["facts"]["readings"] if "document" in r)
+        claims = book["claims"]
+        equality = " ≡ "
         obligations = [d["contents"][0] for d in claims
                        if d["kind"] == "written" and d["contents"][1]["kind"] == "required"]
         observations = [dict(t,law=t.get("subject", t.get("law"))) for t in book["observations"]]
@@ -3149,9 +3147,7 @@ def check_atlas(browser, root):
         denials = [d["contents"][1]["contents"][0] for d in claims
                    if d["kind"] == "written" and d["contents"][1]["kind"] == "denial"]
         backing = {d["contents"][0]: s["rationale"] for s in book.get("statements", [])
-                   for d in s["conclusions"] if d["kind"] == "supports"} if reviewed else {
-                   d["contents"][0]: book["quotations"][q] for q, ids in book["editorial"]
-                   for d in (book["claims"][i]["disposition"] for i in ids) if d["kind"] == "supports"}
+                   for d in s["conclusions"] if d["kind"] == "supports"}
         quotes = [t for t in observations if t["support"] in denials]
         assert all(any(r == t["law"] and t["instance"] in broken
                        for r, _, broken, *_ in data["lawAssessment"]) for t in violations)
@@ -3165,7 +3161,7 @@ def check_atlas(browser, root):
             if not body.evaluate("el=>el.open"):
                 body.locator(':scope > summary').click()
             assert needle in body.inner_text(), (cls,body.inner_text()[:100])
-            if data["schemaVersion"] >= 14 and cls in ("ComonadApply","Key.Zip"):
+            if cls in ("ComonadApply","Key.Zip"):
                 label = "Reported and reproduced" if cls == "ComonadApply" else "Found but unreported"
                 assert label in body.inner_text(), cls
             assert body.evaluate('el=>el.scrollWidth<=el.clientWidth+1')
@@ -3176,28 +3172,26 @@ def check_atlas(browser, root):
                     assert "Law violation · " + t["law"]["lawName"] in failed.text_content()
                     assert backing[t["support"]] in body.inner_text()
                     assert "Bounded search" in body.inner_text()
-        if data["schemaVersion"] >= 11:
-            # Exercise a refuted conjecture with an independent finite success.
-            mixed = next((r, heads) for r, rule, _, _, heads in data["lawAssessment"]
-                         if rule == "Conjecture" and {"Passed","Falsified"} <= {h[2] for h in heads})
-            ref, heads = mixed
-            owner = ref["lawOwner"]["class"]
-            page.goto(url + '#page=functor&selected=' + owner)
-            body = page.locator('#details [data-section=laws]')
-            if not body.evaluate("el=>el.open"):
-                body.locator(':scope > summary').click()
-            verdict = body.locator('.verdict[data-assessment="' + ref["lawName"] + '"]')
-            assert verdict.get_attribute("data-verdict") == "Conjecture"
-            assert "Checked" not in verdict.evaluate("el=>el.firstChild.textContent")
-            for head, level, finding in heads:
-                label, = [i["type"] for i in data["concepts"][owner]["instances"] if i["key"] == head]
-                row = verdict.locator('.carrierResults [data-finding="' + finding + '"]').filter(has_text=label)
-                assert row.count() == 1 and (level if finding=="Passed" else "Fails") in row.inner_text()
-            if data["schemaVersion"] >= 12:
-                for t in observations:
-                    if t["law"] == ref and "evaluatedInputs" in t["scope"]:
-                        assert f'{t["left"]} of {t["right"]} comparisons agree' in verdict.text_content()
-            assert body.evaluate('el=>el.scrollWidth<=el.clientWidth+1')
+        # Exercise a refuted conjecture with an independent finite success.
+        mixed = next((r, heads) for r, rule, _, _, heads in data["lawAssessment"]
+                     if rule == "Conjecture" and {"Passed","Falsified"} <= {h[2] for h in heads})
+        ref, heads = mixed
+        owner = ref["lawOwner"]["class"]
+        page.goto(url + '#page=functor&selected=' + owner)
+        body = page.locator('#details [data-section=laws]')
+        if not body.evaluate("el=>el.open"):
+            body.locator(':scope > summary').click()
+        verdict = body.locator('.verdict[data-assessment="' + ref["lawName"] + '"]')
+        assert verdict.get_attribute("data-verdict") == "Conjecture"
+        assert "Checked" not in verdict.evaluate("el=>el.firstChild.textContent")
+        for head, level, finding in heads:
+            label, = [i["type"] for i in data["concepts"][owner]["instances"] if i["key"] == head]
+            row = verdict.locator('.carrierResults [data-finding="' + finding + '"]').filter(has_text=label)
+            assert row.count() == 1 and (level if finding=="Passed" else "Fails") in row.inner_text()
+        for t in observations:
+            if t["law"] == ref and "evaluatedInputs" in t["scope"]:
+                assert f'{t["left"]} of {t["right"]} comparisons agree' in verdict.text_content()
+        assert body.evaluate('el=>el.scrollWidth<=el.clientWidth+1')
         for cls,key,count in [('Traversable1','ApplyTransformation',2),
                               ('Traversable','ApplicativeTransformation',3)]:
             page.goto(url + '#page=functor&selected=' + cls)
@@ -3221,15 +3215,14 @@ def check_atlas(browser, root):
             # Transformation definitions belong to the term. The verdict
             # also has disclosures for per-instance trials and examples.
             definitions = laws.locator('.law > details')
-            if data["schemaVersion"] >= 11:
-                trials = {r['lawName']:heads for r,heads in book['trials'] if r['lawOwner'].get('class')==cls}
-                for law_name, heads in trials.items():
-                    observed = [t['instance'] for t in observations if t['law'].get('lawOwner',{}).get('class')==cls
-                                and t['law']['lawName']==law_name]
-                    samples = [h for h,*_ in heads if h not in observed]
-                    section = laws.locator('.verdict[data-assessment="' + law_name + '"]')
-                    sample_list = section.locator('details').filter(has_text='No difference found in samples')
-                    assert sample_list.locator('li').count() == len(samples)
+            trials = {r['lawName']:heads for r,heads in book['trials'] if r['lawOwner'].get('class')==cls}
+            for law_name, heads in trials.items():
+                observed = [t['instance'] for t in observations if t['law'].get('lawOwner',{}).get('class')==cls
+                            and t['law']['lawName']==law_name]
+                samples = [h for h,*_ in heads if h not in observed]
+                section = laws.locator('.verdict[data-assessment="' + law_name + '"]')
+                sample_list = section.locator('details').filter(has_text='No difference found in samples')
+                assert sample_list.locator('li').count() == len(samples)
             assert definitions.count() == (2 if cls == 'Traversable' else 1)
             for definition in definitions.all():
                 assert definition.locator('summary').text_content() == key
@@ -3248,17 +3241,15 @@ def check_atlas(browser, root):
                 title = 'An Investigation of the Laws of Traversals'
                 link = related.get_by_role('link', name=title)
                 pin = next(d["pin"] for d in book["works"] if d["citation"]["title"] == title)
-                edition = pin["contents"][0] if data["schemaVersion"] >= 9 else pin["contents"]
-                assert link.get_attribute('href') == ('https://arxiv.org/abs/'+edition if reviewed
-                                                      else 'https://arxiv.org/pdf/1202.2919')
+                edition = pin["contents"][0]
+                assert link.get_attribute('href') == ('https://arxiv.org/abs/'+edition)
                 assert 'Definition 3.3' in link.inner_text()
                 assert 'Mauro Jaskelioff & Ondrej Rypacek (2012)' in link.text_content()
                 paper = audit.locator('details').filter(has_text='(2012) · Page 45')
                 paper.locator('summary').click()
                 assert paper.get_by_role("link").get_attribute("href") == "https://arxiv.org/abs/" + edition
-                if reviewed:
-                    for quote in paper.locator("blockquote").all():
-                        assert quote.locator("xpath=preceding-sibling::*[1]/a").get_attribute("href") == "https://arxiv.org/abs/" + edition
+                for quote in paper.locator("blockquote").all():
+                    assert quote.locator("xpath=preceding-sibling::*[1]/a").get_attribute("href") == "https://arxiv.org/abs/" + edition
                 paper_text = paper.inner_text()
                 assert paper_text.count('section 2.4') == 3
                 for law in ['Naturality', 'Identity', 'Composition']:
@@ -3267,13 +3258,12 @@ def check_atlas(browser, root):
                 audit.locator('details').first.locator('summary').click()
                 assert 'No law stated here.' in audit.inner_text()
             assert laws.evaluate('el=>el.scrollWidth<=el.clientWidth+1')
-        if reviewed:
-            page.goto(url + '#page=profunctor&selected=Strong')
-            laws.locator('.readings > summary').click()
-            instance = laws.locator('.readings details').filter(has_text="· Strong (WrappedArrow p) · Instance")
-            instance.locator('summary').click()
-            assert 'Hierarchy proposal' in instance.inner_text()
-            assert '/docs/src/Data.Profunctor.Strong.html#line-' in instance.locator('a').get_attribute('href')
+        page.goto(url + '#page=profunctor&selected=Strong')
+        laws.locator('.readings > summary').click()
+        instance = laws.locator('.readings details').filter(has_text="· Strong (WrappedArrow p) · Instance")
+        instance.locator('summary').click()
+        assert 'Hierarchy proposal' in instance.inner_text()
+        assert '/docs/src/Data.Profunctor.Strong.html#line-' in instance.locator('a').get_attribute('href')
         page.goto(url + '#page=functor&selected=Witherable')
         audit = laws.locator('.readings')
         audit.locator(':scope > summary').click()
@@ -3287,50 +3277,48 @@ def check_atlas(browser, root):
         assert identity.locator('[data-ref=method]').all_text_contents() == ['arr', 'id']
         assert identity.locator('[title="Category.id"]').count() == 1
         assert 'assoc ((a,b),c) = (a,(b,c))' in laws.locator('aside.lawSource blockquote').text_content()
-        if data['schemaVersion'] >= 9:
-            excerpts = laws.locator('aside.lawSource blockquote a')
-            assert excerpts.count() and all('/docs/src/' in a.get_attribute('href') for a in excerpts.all())
-        if reviewed:
-            text = identity.locator('..')
-            button = text.locator('button.seeQuote')
-            # Scrolling can move a term under the pointer before the
-            # intended hover. Start outside it and verify a closed popup
-            # after the focus or scroll has reached the compositor.
-            page.mouse.move(0, 0)
-            identity.scroll_into_view_if_needed()
-            if width <= 400:
-                button.focus()
-            page.evaluate("new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))")
-            popup = text.locator('.lawQuote')
-            assert not popup.count() and button.get_attribute("aria-expanded") == "false"
-            if width > 400:
-                identity.hover()
-            else:
-                button.press('Enter')
-            popup.wait_for()
-            assert button.get_attribute("aria-expanded") == "true", (width, text.inner_html()[:200])
-            rect = popup.bounding_box()
-            assert 0 <= rect['x'] <= width-rect['width'] and 0 <= rect['y'] <= height-rect['height']
-            ref = popup.locator('a').first
-            ref.hover()
-            assert popup.is_visible()
-            assert re.search(r'/package/[^/]+/docs/src/[^/]+[.]html#line-[1-9]', ref.get_attribute('href'))
-            quote = popup.locator('blockquote').first.text_content()
-            assert quote in book['quotations']
-            assert unquote(ref.get_attribute('href').split(':~:text=')[1]) == quote
-            page.keyboard.press('Escape')
-            assert not popup.count()
-            assert 'selected=Arrow' in page.url
-            page.goto(url + '#page=functor&selected=Traversable')
-            multiple = laws.locator('.lawText[data-law="Naturality"]')
-            multiple.locator('.seeQuote').press('Enter')
-            sources = multiple.locator('.lawQuote')
-            sources.wait_for()
-            assert sources.locator('blockquote').count() >= 2
-            assert sources.locator('a[href^="https://arxiv.org/abs/"]').count() == 1
-            page.keyboard.press('Escape')
+        excerpts = laws.locator('aside.lawSource blockquote a')
+        assert excerpts.count() and all('/docs/src/' in a.get_attribute('href') for a in excerpts.all())
+        text = identity.locator('..')
+        button = text.locator('button.seeQuote')
+        # Scrolling can move a term under the pointer before the
+        # intended hover. Start outside it and verify a closed popup
+        # after the focus or scroll has reached the compositor.
+        page.mouse.move(0, 0)
+        identity.scroll_into_view_if_needed()
+        if width <= 400:
+            button.focus()
+        page.evaluate("new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))")
+        popup = text.locator('.lawQuote')
+        assert not popup.count() and button.get_attribute("aria-expanded") == "false"
+        if width > 400:
+            identity.hover()
+        else:
+            button.press('Enter')
+        popup.wait_for()
+        assert button.get_attribute("aria-expanded") == "true", (width, text.inner_html()[:200])
+        rect = popup.bounding_box()
+        assert 0 <= rect['x'] <= width-rect['width'] and 0 <= rect['y'] <= height-rect['height']
+        ref = popup.locator('a').first
+        ref.hover()
+        assert popup.is_visible()
+        assert re.search(r'/package/[^/]+/docs/src/[^/]+[.]html#line-[1-9]', ref.get_attribute('href'))
+        quote = popup.locator('blockquote').first.text_content()
+        assert quote in book['quotations']
+        assert unquote(ref.get_attribute('href').split(':~:text=')[1]) == quote
+        page.keyboard.press('Escape')
+        assert not popup.count()
+        assert 'selected=Arrow' in page.url
+        page.goto(url + '#page=functor&selected=Traversable')
+        multiple = laws.locator('.lawText[data-law="Naturality"]')
+        multiple.locator('.seeQuote').press('Enter')
+        sources = multiple.locator('.lawQuote')
+        sources.wait_for()
+        assert sources.locator('blockquote').count() >= 2
+        assert sources.locator('a[href^="https://arxiv.org/abs/"]').count() == 1
+        page.keyboard.press('Escape')
         page.goto(url + '#page=functor&selected=Monad')
-        assert ("'pure' and ('<*>') satisfy" if reviewed else "pure and (<*>) satisfy") in laws.locator('aside.lawSource blockquote').text_content()
+        assert ("'pure' and ('<*>') satisfy") in laws.locator('aside.lawSource blockquote').text_content()
         audit = laws.locator('.readings')
         assert not audit.locator('blockquote').count()
         audit.locator(':scope > summary').press('Enter')
@@ -3445,14 +3433,13 @@ def check_graph_sheet(browser, url):
         assert panel.locator('.crumb a').count() == count
         links = panel.locator('.lawSource blockquote > a.excerpt')
         assert panel.locator('a').count() == count + links.count(), subject
-        if data['schemaVersion'] >= 9 and subject in data['lawBook']['articles']:
+        if subject in data['lawBook']['articles']:
             assert links.count() > 0, subject
         laws = panel.locator('[data-section=laws]')
         collapsed = links.count() and panel.locator('[data-section=laws]:not([open])').count()
         if collapsed:
             laws.locator(':scope > summary').click()
-        quotes = (page.evaluate("async ()=>(await import('./data.js')).catalogue.lawBook.quotations")
-                  if data['schemaVersion']>=14 else data['lawBook']['quotations'])
+        quotes = (page.evaluate("async ()=>(await import('./data.js')).catalogue.lawBook.quotations"))
         for link in links.all():
             href = link.get_attribute('href')
             assert '/docs/src/' in href and '#line-' in href

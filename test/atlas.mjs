@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict'
 import { sourceViews, agreement } from '../dist/facts.js'
 import { ownerId, projectCatalogue as readWire, projectViews as projectCatalogue, witnessResult } from '../dist/laws.js'
-import { frontendOnly } from '../snapshot.mjs'
 import wire from '../dist/catalogue.json' with { type: 'json' }
 import { quotesFor, pinLink, catalogue, atlas, declarations, entries, lawReadings, lawLocations, operations, operationsOf, providersOf, slices, structuralLinks } from '../dist/data.js'
 import { byId, charts, initialPoint, vertices } from '../dist/space.js'
@@ -12,8 +11,10 @@ import { neighbourhood, tableView, provisionGraph, operationDetails, comparisonS
 import downloads from '../dist/operations.json' with { type: 'json' }
 import comparisons from '../dist/comparisons.json' with { type: 'json' }
 
+for (const schemaVersion of [undefined,wire.schemaVersion-1,wire.schemaVersion+1])
+  assert.throws(()=>readWire({...wire,schemaVersion}),/Unsupported catalogue version/)
 const raw = sourceViews(wire)
-if (wire.schemaVersion >= 14) {
+{
   const facts = wire.lawBook.facts
   assert(!('claims' in wire.lawBook || 'observations' in wire.lawBook))
   const corrupt = fn => {
@@ -97,7 +98,7 @@ for (const [id, entry] of Object.entries(entries)) {
 }
 
 const { pairs, interactions, statuses, missingComparison, disagreements, roundTripCases } = atlas
-if (raw.schemaVersion >= 14) {
+{
   const forms = raw.relationships.filter(e=>e.kind==='equivalence')
   for (const {classId:c,presentationId:f} of forms) for (const {classId:d,presentationId:g} of forms) {
     const ops = id=>catalogue.concepts[id].operations
@@ -107,8 +108,8 @@ if (raw.schemaVersion >= 14) {
       assert.equal(catalogue.concepts[f].laws.some(l=>l.name===law.name),!inherited,f+' '+law.name)
   }
 }
-const scoped = raw.schemaVersion >= 10
-if (scoped) {
+
+{
   const {pairs,interactions,disagreements,roundTripCases} = raw.atlas
   assert.deepEqual(comparisons,{pairs,interactions,disagreements,roundTripCases})
   assert(!('statuses' in raw.atlas || 'missingComparison' in raw.atlas))
@@ -144,8 +145,8 @@ if (scoped) {
   const agreement = relabel.lawBook.observations.find(t=>t.scope.kind==='sampled' && t.left===t.right)
   agreement.scope = {kind:'proof',contents:[[{kind:'reflexivity'}],['0','1']]}
   assert.throws(()=>projectCatalogue(relabel),/Invalid law derivation/)
-  if (raw.schemaVersion >= 13) {
-    if (raw.schemaVersion>=14) {
+  {
+    {
       const invalid = (id,edit) => {
         const changed = structuredClone(wire)
         const claim = changed.lawBook.facts.propositions.map(r=>r.proposition).find(p=>
@@ -162,12 +163,6 @@ if (scoped) {
       assert.throws(()=>readWire(incomplete),/effect|slot/i)
       invalid('SingletonShape',(_,p)=>p.SingletonShape.pop())
       invalid('AffineShape',b=>b.contents='Foldable')
-    } else {
-      const altered = structuredClone(raw)
-      const proposals = altered.lawBook.statements.flatMap(s=>s.conclusions).filter(x=>x.kind==='proposes').map(x=>x.contents)
-      const family = proposals.find(p=>p.kind==='slotFamily' && p.contents[0]==='ComonadApply')
-      family.contents[3][0] = 'Missing'
-      assert.throws(()=>projectCatalogue(altered),/Missing slot law/)
     }
     const lost = structuredClone(raw)
     const [law,heads] = lost.lawBook.trials.find(([,hs])=>hs.some(([,,w])=>w))
@@ -179,33 +174,33 @@ if (scoped) {
     assessment[2] = assessment[2].filter(h=>!same(head,h))
     assert.throws(()=>projectCatalogue(lost),/Missing failed evaluation/)
   }
-  if (raw.schemaVersion >= 12) {
+  {
     const forged = structuredClone(raw)
     const {assessments} = forged.hierarchy.projection
     const proposal = assessments['edge/Apply/ComonadApply']
     const [base,,,models] = proposal
-    if (raw.schemaVersion>=13) {
+    {
       assert(models.length && models.every(([,,f,r])=>f==='Passed' && ['Witness','Contrast'].includes(r)))
       const role = models[0][3]
       models[0][3] = role==='Witness'?'Contrast':'Witness'
       assert.throws(()=>projectCatalogue(forged),/Inconsistent model expectation/)
       models[0][3] = role
-    } else assert.deepEqual(models,[[['cartesian'],'ByType','Falsified'],[['pointwise'],'Checked','Passed']])
+    }
     proposal[0] = 'Checked'
     assert.throws(()=>projectCatalogue(forged),/Model level used as a general claim/)
     proposal[0] = base
     proposal[3] = models.slice(1)
     assert.throws(()=>projectCatalogue(forged),/Missing observed carrier/)
     proposal[3] = models
-    models[0][2] = raw.schemaVersion>=13?'Falsified':'SampleOnly'
+    models[0][2] = 'Falsified'
     assert.throws(()=>projectCatalogue(forged),/Inconsistent model finding/)
-    models[0][2] = raw.schemaVersion>=13?'Passed':'Falsified'
+    models[0][2] = 'Passed'
     assessments['class/Fallback'][3] = []
     assert.throws(()=>projectCatalogue(forged),/Missing observed carrier/)
     const trial = structuredClone(raw)
     const row = trial.lawBook.observations.find(t=>t.support==='maybe-catch')
     const inputs = ['(False,Nothing)','(False,Just False)']
-    if (raw.schemaVersion>=13) {
+    {
       assert.deepEqual(row.scope.evaluatedInputs,inputs.map(x=>[x]))
       row.scope.evaluatedInputs[1] = ['outside']
       assert.throws(()=>projectCatalogue(trial),/Invalid finite trial/)
@@ -218,7 +213,7 @@ if (scoped) {
       assert.equal(certify(),'Vacuous')
       proof.evaluatedInputs.push(['1'])
       assert.throws(certify,/Invalid finite trial/)
-    } else assert.deepEqual(row.scope.evaluatedInputs,inputs)
+    }
     assert.equal(row.right,'6')
     assert.equal(trial.lawBook.observations.find(t=>t.support==='list-distribution').right,'108375')
     row.scope.evaluatedInputs[1] = row.scope.evaluatedInputs[0]
@@ -226,7 +221,7 @@ if (scoped) {
     row.scope = {kind:'exhaustive',contents:['Bool',['False','True']]}
     assert.throws(()=>projectCatalogue(trial),/Missing evaluated inputs/)
   }
-  if (raw.schemaVersion >= 11) {
+  {
     const unmarked = structuredClone(raw)
     const required = unmarked.lawAssessment.find(([,rule,bad])=>rule==='AllInstances' && bad.length)
     required[2] = []
@@ -253,23 +248,20 @@ if (scoped) {
     mixed[3] = 'Checked'
     assert.throws(()=>projectCatalogue(changed),/Carrier level used as a general claim/)
   }
-} else {
-  assert.deepEqual(comparisons, { pairs, interactions, statuses, missingComparison, disagreements, roundTripCases })
-  assert.deepEqual(Object.keys(statuses).sort(), ['Counterexample','Extensional','Open','Required','Sampled'])
 }
 for (const i of interactions) {
-  assert(scoped ? i.instance.length : i.instances.length)
+  assert(i.instance.length)
   for (const id of i.members) {
     const { operation, unit } = byId.get(id)
     assert.deepEqual(i.keys[id], { operation, unit })
   }
   for (const evidence of [...i.laws, ...[i.binary,i.unit].flatMap(t => t ? [t.section,t.retraction] : [])])
-    if (scoped) {
+    {
       const {lawOwner,lawName} = evidence.law
       const entry = catalogue.concepts[lawOwner.class]
       assert.equal(entry.laws.find(l=>l.name===lawName).equation,evidence.claim)
       assert(entry.instances.some(row=>row.type===evidence.instance))
-    } else assert(statuses[evidence.status])
+    }
 }
 assert.equal(vertices.length, downloads.length)
 // Several cells share a component. Pin its public name independently
@@ -357,18 +349,16 @@ assert.deepEqual(owner('Representable',"zip'Representable"), { f:'f' })
 const refs = c => catalogue.concepts[c].laws.flatMap(law => law.identifiers)
 for (const [c,d,n] of [['Representable','Representable','index'],['Contra.Representable','Contra.Representable','index'],
                        ['Lookup','Indexable','index'],['Monad','Applicative','pure'],['Key.Zip','Key.Zip','zip'],['Join','Bind','join']])
-  assert(refs(c).some(m => m.kind === (scoped && c==='Join' ? 'presentation' : 'method') && m.class === d && m.name === n), c+'.'+n)
-// Older downloaded snapshots keep their original tree and display checks.
-const reviewed = raw.schemaVersion >= 8
+  assert(refs(c).some(m => m.kind === (c==='Join' ? 'presentation' : 'method') && m.class === d && m.name === n), c+'.'+n)
+
 // These fixtures describe the printer, independent of the source readings.
-const fixture = text => reviewed ? text.split('\n').map(line =>
-  line.startsWith('let ') ? line : line.replaceAll(' = ',' ≡ ')).join('\n') : text
+const fixture = text => text.split('\n').map(line =>
+  line.startsWith('let ') ? line : line.replaceAll(' = ',' ≡ ')).join('\n')
 const sets = new Map(catalogue.lawSets?.map(s => [s.id,s.conditions]))
-const audited = !frontendOnly || !!catalogue.lawRecord || catalogue.lawReadings !== undefined
-const oldSets = frontendOnly && catalogue.lawSets === undefined
+
 const groups = [...Object.values(catalogue.concepts).map(c => c.laws), ...sets.values()]
 const allLaws = groups.flat()
-if (!oldSets) {
+{
   assert.equal(sets.size,catalogue.lawSets.length)
   const proposed = new Set(raw.lawBook.statements.flatMap(s=>s.conclusions)
     .filter(d=>d.kind==='proposes' && d.contents.kind==='introduce').map(d=>d.contents.contents[0]))
@@ -378,13 +368,10 @@ if (!oldSets) {
   for (const laws of groups) assert.equal(new Set(laws.map(l=>l.name)).size,laws.length)
   for (const [key,owner,op] of [['ApplicativeTransformation','Applicative','<*>'],['ApplyTransformation','Apply','<.>']]) {
     const ls = sets.get(key)
-    assert.deepEqual(ls.map(l => l.equation),audited ? [
+    assert.deepEqual(ls.map(l => l.equation),[
       't (fmap f x) = fmap f (t x)', `t (f ${op} x) = t f ${op} t x`,
       ...(owner === 'Apply' ? [] : ['t (pure x) = pure x']),
-    ].map(fixture) : [
-      'h (fmap f x) = fmap f (h x)', `h (u ${op} v) = h u ${op} h v`,
-      ...(owner === 'Apply' ? [] : ['h (pure x) = pure x']),
-    ])
+    ].map(fixture))
     for (const law of ls) for (const r of law.identifiers) {
       assert.equal(r.kind,'method')
       assert.equal(r.class,r.name === 'fmap' ? 'Functor' : owner)
@@ -393,19 +380,18 @@ if (!oldSets) {
   }
   for (const cls of ['Traversable','Traversable1','Bitraversable']) {
     const uses = catalogue.concepts[cls].laws.flatMap(l => l.premises.filter(p => p.kind === 'transformation'))
-    assert.deepEqual(uses.map(p=>p.contents),Array(audited && cls === 'Traversable' ? 2 : 1).fill([cls === 'Traversable1' ? 'ApplyTransformation' : 'ApplicativeTransformation',
-      {kind:'variable',contents:audited ? 't' : 'h'}]))
+    assert.deepEqual(uses.map(p=>p.contents),Array(cls === 'Traversable' ? 2 : 1).fill([cls === 'Traversable1' ? 'ApplyTransformation' : 'ApplicativeTransformation',
+      {kind:'variable',contents:'t'}]))
   }
 }
-const legacy = frontendOnly && allLaws.every(l => l.expressions === undefined)
+
 const lawOf = (owner, name) => (catalogue.concepts[owner]?.laws ?? sets.get(owner)).find(l => l.name === name)
 for (const [cls,local,owner,name] of [
   ['Divise','both','Divise','divise'], ['Divisible','both','Divisible','divide'],
   ['Conclude','route','Decide','decide'], ['Decidable','route','Decidable','choose'],
   ['Conclude','none','Conclude','conclude'], ['Decidable','none','Decidable','lose'],
 ]) {
-  if (legacy) assert(refs(cls).some(r => r.alias === local && r.class === owner && r.name === name))
-  else {
+  {
     const uses = catalogue.concepts[cls].laws.filter(l => l.identifiers.some(r => r.kind === 'local' && r.name === local))
     assert(uses.length)
     for (const law of uses) {
@@ -428,11 +414,11 @@ for (const [cls, law] of [['Arrow','Independence'], ['ArrowChoice','Independence
   assert.deepEqual(identities(cls,law), [identity,identity])
 assert.deepEqual(identities('ArrowApply','Evaluation'), [categoryId])
 assert(refs('Monoidal').some(r => r.kind === 'presentation' && r.class === 'Applicative' && r.name === 'unit'))
-if (scoped) {
+{
   for (const c of Object.values(catalogue.concepts).filter(c=>c.kind==='presentation')) {
     for (const law of c.laws) assert(law.identifiers.some(r=>r.kind==='presentation'),law.name)
   }
-  if (raw.schemaVersion >= 11) {
+  {
     for (const [form,owner,op] of [['Monoidal','Applicative','pair'],['Unit & join','Monad','join']]) {
       for (const name of ['Associativity','Naturality','Left unit','Right unit'])
         assert(lawOf(form,name).identifiers.some(r=>r.kind==='presentation' && r.class===owner && r.name===op),form+' '+name)
@@ -440,7 +426,7 @@ if (scoped) {
     assert.deepEqual(catalogue.concepts['Sum unit'].laws.map(l=>l.name),['Left unit','Right unit'])
   }
   const alt = interactions.find(i=>i.title==='Alternative')
-  if (raw.schemaVersion >= 11) {
+  {
     const requirements = catalogue.concepts.Alternative.laws.filter(l =>
       l.identifiers.some(r => r.class==='Alternative' && ['some','many'].includes(r.name)))
     assert(requirements.length >= 2)
@@ -452,10 +438,10 @@ if (scoped) {
   assert.equal(verdict('Associativity'),'Open')
 }
 const sources = catalogue.lawSources
-const normalised = !frontendOnly || !!catalogue.lawCases
+
 function attribution(id,name) {
   const credit = (sources[id]?.status ?? catalogue.lawCredits[id])[name]
-  if (!normalised) return credit
+
   assert(['Required','Convention','Named','Ideal','Refuted','Conjecture'].includes(credit.verdict),id+' '+name)
   assert(!('readings' in credit))
   if (credit.source) {
@@ -464,9 +450,8 @@ function attribution(id,name) {
   }
   return {readings:lawLocations.get(id)?.get(name)}
 }
-const hasSpans = !frontendOnly || lawOf('Functor','Identity')?.spans !== undefined
+
 // Independent regression fixtures for the original prose interpretations.
-// Older downloaded snapshots have no rendering in the record itself.
 const verbal = new Map([
   ["Foldable · Maximum on nonempty inputs", "null t = False  ⇒  Just (maximum t) = fmap getMax (foldMap' (Just . Max) t)"],
   ["Foldable · Minimum on nonempty inputs", "null t = False  ⇒  Just (minimum t) = fmap getMin (foldMap' (Just . Min) t)"],
@@ -538,7 +523,7 @@ function verifyLink({passage,equation,rendered,printed,reasons},term) {
     [{kind:'retrieved',contents:['https://site','2025-01-01',null,null]},'https://site'],
     [{kind:'retrieved',contents:['https://site','2025-01-01','https://archive',null]},'https://archive'],
   ]
-  if (raw.schemaVersion >= 10) {
+  {
     const covered = pairs => assert.deepEqual(new Set(pairs.map(([p]) => p.kind)),new Set(raw.lawBook.pinVocabulary))
     covered(examples)
     assert.throws(() => covered(examples.slice(1)))
@@ -554,7 +539,7 @@ function verifyLink({passage,equation,rendered,printed,reasons},term) {
 function auditBook(classes) {
   const { lawRecord, lawCredits, packages, concepts } = catalogue
   function unpack(ps) {
-    if (!normalised) return ps
+
     const rows = [], seen = new Set()
     for (const {quotationText,assertions} of ps) {
       const site = JSON.stringify([quotationText,assertions[0]?.pin,assertions[0]?.firstLine])
@@ -565,7 +550,7 @@ function auditBook(classes) {
     return rows
   }
   const documents = lawRecord?.documents?.map(d => {
-    if (!normalised) return d
+
     const locations = new Set()
     return {...d,entries:d.entries.flatMap(([at,ps]) => {
       assert(ps.length && !locations.has(JSON.stringify(at)))
@@ -573,8 +558,8 @@ function auditBook(classes) {
       return unpack(ps).map(row => [at,row])
     })}
   })
-  const legacyPaper = frontendOnly && !concepts.Monoidal.source.citation
-  if (!frontendOnly) assert(documents)
+
+  assert(documents)
   const owners = new Map(catalogue.relationships.filter(r => r.kind === 'equivalence')
     .map(r => [r.presentationId,r.classId]))
   const transformations = { ApplicativeTransformation: 'Applicative', ApplyTransformation: 'Apply' }
@@ -623,7 +608,7 @@ function auditBook(classes) {
   if (lawRecord) {
     assert.equal(catalogue.lawReadings,undefined)
     assert.deepEqual(lawRecord.packages.map(p => p.name).sort(),Object.keys(packages).sort())
-    if (reviewed) assert(lawRecord.documents.every(d => d.pin.kind !== 'moduleSource'))
+    assert(lawRecord.documents.every(d => d.pin.kind !== 'moduleSource'))
     for (const {name:pkg, version, modules} of lawRecord.packages) {
       assert.equal(version,packages[pkg])
       const names = classes.filter(id => concepts[id].package === pkg).map(id => concepts[id].module)
@@ -631,7 +616,7 @@ function auditBook(classes) {
         .map(t => t.kind === 'within' ? t.contents[0] : t).filter(t => t.kind === 'moduleTarget').map(t => t.contents) ?? []
       assert.deepEqual(modules.map(m => m.name).sort(),[...new Set([...names,...referenced.filter(n => modules.some(m => m.name===n))])].sort())
       for (const m of modules) {
-        if (normalised) {
+        {
           if (!links.has(address('moduleTarget',m.name))) links.set(address('moduleTarget',m.name),[])
           for (const [name,ps] of m.instances ?? []) {
             const at = address('instanceDoc',[m.name,name])
@@ -661,12 +646,6 @@ function auditBook(classes) {
             expected.set(at,pkg)
             recorded.set(at,unpack(ps))
           }
-        } else if (m.doc.length) {
-          const anchors = new Set(m.classes.map(c => sources?.[c.name]?.section).filter(Boolean))
-          assert(anchors.size <= 1)
-          const at = anchors.size ? address('moduleSection',[m.name,...anchors]) : address('moduleHeader',m.name)
-          expected.set(at,pkg)
-          recorded.set(at,m.doc)
         }
         if (m.seeAlso) {
           assert(m.seeAlso.length)
@@ -677,12 +656,12 @@ function auditBook(classes) {
         assert.deepEqual(m.classes.map(c => c.name).sort(),
           classes.filter(id => concepts[id].package === pkg && concepts[id].module === m.name).sort())
         for (const {name:id,doc,methods} of m.classes) {
-          if (normalised) {
+          {
             const source = m.sections.filter(([,ps]) => unpack(ps).some(({disposition:d}) =>
               d.kind==='written' && lawKey(d.contents)[0] === id &&
               (raw.lawBook?.articles[id]?.[1]?.kind !== 'forLaw' || lawKey(d.contents)[1] === raw.lawBook.articles[id][1].contents)))
             assert.equal(entries[id].section,source.length === 1 ? source[0][0] : undefined)
-          } else assert.equal(!!entries[id].section,!!m.doc.length)
+          }
           recorded.set(address('classDoc',id),unpack(doc))
           const declared = (byClass.get(id) ?? []).filter(e => e.basis === 'declared').map(e => e.witness)
           assert.deepEqual(methods.map(([name]) => name).sort(),declared.sort(),id)
@@ -694,11 +673,10 @@ function auditBook(classes) {
       assert.equal(lawRecord.papers,undefined)
       assert.equal(new Set(documents.map(d => d.citation.url)).size,documents.length)
       for (const {kind,citation,entries:claims,pin} of documents) {
-        if (raw.schemaVersion >= 9 && ['arXiv','doi','retrieved'].includes(pin.kind))
+        if (['arXiv','doi','retrieved'].includes(pin.kind))
           assert.match(pin.contents.at(-1),/^[0-9a-f]{64}$/i)
         const {title,authors,year,url} = citation
-        if (raw.schemaVersion >= 14) assert.equal(kind,undefined)
-        else assert(['Paper','Report','Wiki','Proposal','LawLibrary','PackageDocs','Readme'].includes(kind))
+        assert.equal(kind,undefined)
         assert(title.trim() && url.trim() && authors.every(a => a.trim()))
         if (year !== undefined) assert(Number.isInteger(year) && year > 0)
         links.set(address('documentTarget',citation),[])
@@ -706,43 +684,41 @@ function auditBook(classes) {
         for (const [at,entry] of claims) {
           if (at.kind === 'page') assert(Number.isInteger(at.contents) && at.contents > 0)
           else assert(['section','equation'].includes(at.kind) && at.contents.trim())
-          const k = address('publication',[legacyPaper ? url : citation,at])
+          const k = address('publication',[citation,at])
           expected.set(k,null)
           if (!recorded.has(k)) recorded.set(k,[])
           recorded.get(k).push(entry)
         }
       }
       for (const [id,{source}] of papers) {
-        const url = legacyPaper ? source.url : source.citation.url
+        const url = source.citation.url
         const doc = documents.find(d => d.citation.url === url)
-        if (raw.schemaVersion>=14) assert(['arXiv','doi'].includes(doc.pin.kind))
-        else assert.equal(doc.kind,'Paper')
+        assert(['arXiv','doi'].includes(doc.pin.kind))
         const claims = doc.entries.filter(([,e]) =>
           e.disposition.kind === 'written' && lawKey(e.disposition.contents)[0] === id)
         assert(claims.length)
-        if (!legacyPaper) {
+        {
           for (const [location] of claims)
             assert.deepEqual(source,{kind:'paper',citation:doc.citation,location})
-          assert.equal(entries[id].url,reviewed ? pinLink(doc.pin)[1] : url)
+          assert.equal(entries[id].url,pinLink(doc.pin)[1])
         }
         if (id === 'Monoidal') {
           assert.deepEqual(doc.citation.authors,['Conor McBride','Ross Paterson'])
           assert.equal(doc.citation.year,2008)
           assert.match(entries[id].mod,/McBride.*Paterson/)
-          assert.match(url,legacyPaper ? /Applicative\.pdf#page=/ : /Applicative\.pdf$/)
+          assert.match(url,/Applicative\.pdf$/)
           assert(claims.some(([at]) => at.kind === 'section' && at.contents === '7'))
         }
       }
-      if (!legacyPaper) {
+      {
         assert(papers.some(([id]) => id === 'Monoidal'))
         assert(documents.every(d => !d.citation.url.includes('#page=')))
         const paper = documents.find(d => d.citation.title === 'An Investigation of the Laws of Traversals')
-        if (raw.schemaVersion>=14) assert(['arXiv','doi'].includes(paper.pin.kind))
-        else assert.equal(paper.kind,'Paper')
+        assert(['arXiv','doi'].includes(paper.pin.kind))
         assert.deepEqual(paper.citation.authors,['Mauro Jaskelioff','Ondrej Rypacek'])
         assert.equal(paper.citation.year,2012)
         assert.equal(paper.citation.url,'https://arxiv.org/pdf/1202.2919')
-        const related = recorded.get(address('moduleSection',['Data.Traversable',normalised ? 'also' : 'See also']))
+        const related = recorded.get(address('moduleSection',['Data.Traversable','also']))
         assert(related.some(({passage,disposition:d}) =>
           d.kind === 'refers' && key(d.contents[0]) === address('documentTarget',paper.citation)))
         const names = paper.entries.map(([at,e]) => {
@@ -789,14 +765,14 @@ function auditBook(classes) {
     }
     for (const [id] of papers) expected.set(address('publication',id),null)
   }
-  const current = [3,4,5,6,7,8,9,10,11,12,13,14].includes(raw.schemaVersion)
+
   const claims = new Set()
   const pending = new Set()
   for (const {source, entries:rows} of lawReadings) {
     const [pkg,version,location,at] = source.contents
     const cited = source.kind === 'citation'
     const doc = source.kind === 'document'
-    const here = doc ? address('publication',[legacyPaper ? pkg.url : pkg,version])
+    const here = doc ? address('publication',[pkg,version])
       : cited ? address('publication',lawRecord ? [pkg,at] : pkg) : key(location)
     let target = here
     if (doc) {
@@ -824,7 +800,7 @@ function auditBook(classes) {
     else links.set(here,[])
     for (const row of rows) {
       const {passage,code,equation,disposition} = row
-      if (reviewed) {
+      {
         assert(Number.isInteger(row.firstLine) && row.firstLine > 0)
         assert(pinLink(row.pin)[1].startsWith('https://'))
         assert.equal('printed' in row,disposition.kind === 'written')
@@ -834,7 +810,7 @@ function auditBook(classes) {
       if (literal !== undefined) assert(literal.trim() && passage.includes(literal))
       if (lawRecord) assert.equal(code,undefined)
       if (disposition.kind === 'proposes') {
-        assert(raw.schemaVersion >= 4 && !equation)
+        assert(!equation)
         const {kind,contents:[from,to]} = disposition.contents
         const levels = raw.hierarchy.projection.assessments
         if (kind==='restate') {
@@ -849,10 +825,10 @@ function auditBook(classes) {
         ? lawKey(disposition.contents) : disposition.contents
       if (disposition.kind === 'written') {
         const printed = book.get(owner).find(l => l.name === name).equation
-        if (reviewed) {
+        {
           verifyLink(row,printed)
           assert(quotesFor(owner,name).includes(row))
-        } else assert(frontendOnly && printed)
+        }
         claims.add(JSON.stringify([owner,name,here]))
       } else {
         assert(name.trim())
@@ -876,7 +852,7 @@ function auditBook(classes) {
       }
     }
   }
-  if (reviewed) {
+  {
     for (const [id,{kind,contents}] of raw.lawBook.pending) {
       if (kind === 'release' || (kind === 'releaseFile' && /^readme(?:[.]|$)/i.test(contents[2]))) {
         assert.equal(contents[1],packages[contents[0]])
@@ -916,7 +892,7 @@ function auditBook(classes) {
   assert.deepEqual([...claims],[])
   const from = (cls,method) => lawReadings.find(({source:{contents:[,,l]}}) =>
     l.kind === (method ? 'methodDoc' : 'classDoc') && key(l) === key({kind:l.kind,contents:method?[cls,method]:cls})).entries
-  if (normalised) {
+  {
     const at = (module,section) => recorded.get(section ? address('moduleSection',[module,section]) :
       address('moduleHeader',module))
     for (const [mod,section] of [['Data.Monoid'],['Data.Semigroup'],['Data.Functor.Contravariant.Divisible','divisible'],
@@ -924,9 +900,9 @@ function auditBook(classes) {
       assert(at(mod,section).some(e => e.disposition.kind==='written'))
     const fold = lawOf('Foldable','Right fold via list')
     assert.equal(fold.equation,fixture('foldr f z = List.foldr f z . toList'))
-    if (current) {
+    {
       assert(from('Foldable','foldr').some(e => e.disposition.contents.lawName === fold.name))
-      if (raw.schemaVersion >= 6) {
+      {
         for (const law of allLaws)
           assert.doesNotMatch(law.equation, /let \w+ = \\(\w+) -> \w+ \1 in\b/)
         const traversal = lawOf('Traversable','Empty constant traversal')
@@ -946,17 +922,18 @@ function auditBook(classes) {
       }
       for (const [,ls] of book) for (const law of ls) assert(!law.equation.includes('Function.'))
     }
-    assert.deepEqual(fold.identifiers.filter(r => r.name === 'foldr').map(r => r.instance),[undefined,raw.schemaVersion >= 5 ? 'List' : '[]'])
+    assert.deepEqual(fold.identifiers.filter(r => r.name === 'foldr').map(r => r.instance),[undefined,'List'])
+    const classOf = new Map([...raw.lawBook.contexts,...raw.relationships.filter(e=>e.kind==='equivalence').map(e=>[e.presentationId,e.classId])])
     for (const c of catalogue.lawCases) {
       const [owner,law] = lawKey(c.law)
       assert(lawOf(owner,law))
-      assert.equal(concepts[owner].instances.filter(i => current ? i.type === c.instance : i.type.split(' => ').at(-1) === c.instance).length,1)
+      assert.equal(concepts[classOf.get(owner) ?? owner].instances.filter(i => i.type === c.instance).length,1)
       assert(c.input && c.left && c.right)
       assert.equal(c.outcome,c.left === c.right ? 'Agrees' : 'Differs')
     }
     if (raw.lawBook) {
       const {blocks,quotations,symbols,claims:links,observations,editorial} = raw.lawBook
-      assert(current || (frontendOnly && raw.schemaVersion === 2))
+
       assert.equal(new Set(quotations).size,quotations.length)
       for (const table of [symbols.map(([r]) => r),links])
         assert.equal(new Set(table.map(r => JSON.stringify(r))).size,table.length)
@@ -969,20 +946,20 @@ function auditBook(classes) {
         if (!written.has(k)) written.set(k,[])
         written.get(k).push({passage,...wording})
       }
-      const local = reviewed ? raw.lawBook.statements.flatMap(s => s.conclusions.map(d => ({...d,text:s.rationale}))) : current ? editorial.flatMap(([q,ids]) => ids.map(i => ({...links[i].disposition,text:quotations[q]}))) : []
-      const ourLaws = current ? local.filter(a => a.kind === 'original').map(a => a.contents) : editorial
+      const local = raw.lawBook.statements.flatMap(s => s.conclusions.map(d => ({...d,text:s.rationale})))
+      const ourLaws = local.filter(a => a.kind === 'original').map(a => a.contents)
       const originals = new Map(ourLaws.map(([r,source]) => [label(r),source]))
       const reasons = new Map(local.filter(a => a.kind === 'supports').map(({contents:[id,r,result],text}) =>
         [id,{law:label(r),result,text}]))
       for (const {contents:[law,name,role],text} of local.filter(a=>a.kind==='models'))
         reasons.set(['model',law,name].join('/'),{law,text,result:role==='Witness'?'Agrees':'Differs'})
       const assessments = new Map(raw.lawAssessment?.map(([r,scope,bad]) => [label(r),{scope,bad}]))
-      if (current) {
+      {
         assert.equal(assessments.size,blocks.flatMap(b => b.definitions).length)
-        if (raw.schemaVersion >= 5) {
+        {
           const keys = Object.values(concepts).flatMap(c => c.instances?.map(i => i.key) ?? [])
           assert(!JSON.stringify(keys).includes('GHC.Internal.'))
-          if (raw.schemaVersion >= 6) {
+          {
             const addresses = [keys, ...reasons.keys(), ...observations.map(t => [t.support,t.instance]),
               ...raw.lawBook.trials.map(([,heads]) => heads), ...raw.lawAssessment.map(([,scope,bad]) => [scope,bad])]
             assert.doesNotMatch(JSON.stringify(addresses), /-internal[:-]|[:.]Internal\./)
@@ -995,11 +972,11 @@ function auditBook(classes) {
             for (const c of Object.values(concepts).filter(c => c.kind === 'class'))
               for (const i of c.instances) {
                 assert(i.key.length > 0 && i.key.every(k => k.trim()))
-                const visible = raw.schemaVersion >= 7 ? i.type : i.type.split(' => ').at(-1)
+                const visible = i.type
                 assert.doesNotMatch(visible, /(?:^|\.)Internal\.|-internal[:-]/)
               }
           }
-          if (raw.schemaVersion >= 7) {
+          {
             for (const [r] of symbols) if (r.kind === 'builtin')
               assert.doesNotMatch(r.module+'.'+r.name, /(?:^|\.)Internal\.|-internal[:-]/)
           }
@@ -1018,7 +995,7 @@ function auditBook(classes) {
           for (const [h,n] of heads) assert(n>0 && keys.includes(JSON.stringify(h)))
         }
         for (const id of reasons.keys()) assert(observations.some(t => t.support === id))
-        if (raw.schemaVersion >= 5) {
+        {
           assert(!('observations' in raw.hierarchy.evidence))
           const models = observations.filter(t => t.subject.proposal)
           assert(models.length && models.some(t => t.left !== t.right))
@@ -1026,14 +1003,14 @@ function auditBook(classes) {
             const reason = reasons.get(t.support)
             assert(reason.text.trim() && reason.law === t.subject.proposal)
             const outcome = t.left === t.right ? 'Agrees' : 'Differs'
-            if (raw.schemaVersion>=13) {
+            {
               const row = raw.hierarchy.projection.assessments[reason.law][3].find(([h])=>h[0]===t.instance[0])
               assert.equal(row[2]==='Falsified',reason.result!==outcome)
-            } else assert.equal(reason.result,outcome)
+            }
             assert(raw.hierarchy.projection.assessments[reason.law])
           }
           for (const [r,scope,bad,level,heads] of raw.lawAssessment) {
-            if (raw.schemaVersion >= 11) {
+            {
               assert.equal(level,['Desirable','AllInstances'].includes(scope)?'ByLaws':'ByType')
               const cases = observations.filter(t=>!t.subject.proposal && label(t.subject)===label(r))
               const same = (x,y)=>JSON.stringify(x)===JSON.stringify(y)
@@ -1065,7 +1042,7 @@ function auditBook(classes) {
               }
               continue
             }
-            assert((scoped ? ['ByType','ByLaws','Checked','Proved'] : ['ByType','ByLaws','Supported']).includes(level))
+            assert((['ByType','ByLaws','Checked','Proved']).includes(level))
             if (['Checked','Proved'].includes(level))
               assert(observations.some(t=>!t.subject.proposal && label(t.subject)===label(r) && witnessResult(t)===level))
             if (scope === 'Refuted' || bad.length) assert.equal(level,'ByType')
@@ -1087,10 +1064,10 @@ function auditBook(classes) {
           : kinds.has('only') ? 'Named' : kinds.has('denial') ? 'Refuted' : 'Qualified'
         assert.equal(credit.verdict,expected,k)
         const names = rows.filter(r => r.kind === 'only').flatMap(r => r.contents)
-        const labels = current ? names.map(([n,args]) => [n.split(/[.:]/).at(-1),...args].join(' ')) : names
+        const labels = names.map(([n,args]) => [n.split(/[.:]/).at(-1),...args].join(' '))
         assert.deepEqual(new Set(credit.named ?? []),new Set(labels))
         const cases = observations.filter(t => label(t.subject ?? t.law) === k)
-        if (current) {
+        {
           const only = names.map(([n,args]) => [n,...args.map((_,i) => String.fromCharCode(97+i))].join(' '))
           const heads = kind => rows.filter(r => r.kind === kind).flatMap(r => r.contents)
             .map(([n,args]) => [n,...args.map((_,i) => String.fromCharCode(97+i))].join(' '))
@@ -1104,8 +1081,7 @@ function auditBook(classes) {
           for (const {passage,contents:[id,...ranges]} of rows.filter(r => r.kind === 'denial')) {
             const witness = cases.find(t => t.support === id)
             assert(witness && witness.left !== witness.right)
-            if (raw.schemaVersion>=14) assert.deepEqual(ranges,[])
-            else if (reviewed) assert.deepEqual(ranges,[witness.input,witness.left,witness.right])
+            assert.deepEqual(ranges,[])
           }
           for (const t of cases) {
             assert(!('outcome' in t))
@@ -1155,18 +1131,17 @@ function auditBook(classes) {
     }
   }
   assert.deepEqual(from('Functor','fmap'),[])
-  assert(from('Key.Zip').some(e => reviewed ? e.reasons?.some(r => r.kind === 'erratum') : e.correction))
+  assert(from('Key.Zip').some(e => e.reasons?.some(r => r.kind === 'erratum')))
   assert(from('Alternative').some(e => e.disposition.contents[0] === 'Leastness'))
-  assert(from('Applicative').some(e => (e.disposition.contents.lawOwner?.class ?? e.disposition.contents.lawClass ?? e.disposition.contents[0]) === 'Monad'))
+  assert(from('Applicative').some(e => e.disposition.contents.lawOwner.class === 'Monad'))
   for (const [c,m] of [['Category','.'],['Profunctor','.#'],['Profunctor','#.']])
     assert(from(c,m).some(e => e.disposition.kind === 'written'))
 }
 
-
-if (!frontendOnly || sources) {
+{
   const classes = Object.keys(entries).filter(k => entries[k].kind === 'class')
   assert.deepEqual(Object.keys(sources).sort(), classes.sort())
-  if (audited) auditBook(classes)
+  auditBook(classes)
   for (const id of classes) {
     const source = sources[id]
     const { laws, package: pkg } = catalogue.concepts[id]
@@ -1177,20 +1152,17 @@ if (!frontendOnly || sources) {
     assert(source.passage.trim())
     assert.deepEqual(Object.keys(source.status).sort(), laws.map(l => l.name).sort())
     const labels = Object.values(source.status)
-    const statuses = hasSpans ? labels.map(x => x.source) : labels
-    if (hasSpans) {
-      if (!audited) {
-        assert(labels.every(x => ['Structural','Coherence'].includes(x.kind)))
-        assert(statuses.every(x => ['Stated','Derived','Proposed','Corrected'].includes(x)))
-      }
-      if (reviewed && source.coverage === 'Documented') assert(laws.some(l => quotesFor(id,l.name).length))
+    const statuses = labels.map(x => x.source)
+    {
+
+      if (source.coverage === 'Documented') assert(laws.some(l => quotesFor(id,l.name).length))
       const declared = (byClass.get(id) ?? []).filter(e => e.basis === 'declared').map(e => e.witness)
       const ownMethods = rs => new Set(rs.filter(r => r.kind === 'method' && r.class === id && !r.instance).map(r => r.name))
       const named = ownMethods(refs(id))
       assert.equal(ownMethods([{kind:'method',class:id,instance:'Other',name:'probe'}]).size,0)
       assert.deepEqual(Object.keys(source.lawless).sort(),declared.filter(n => !named.has(n)).sort(),id)
       assert(Object.values(source.lawless).every(reason => reason.trim()))
-    } else assert(statuses.every(x => ['Stated','Derived','Proposed','Coherence','Corrected'].includes(x)))
+    }
     if (source.coverage === 'Unspecified') assert(!statuses.includes('Stated'))
     if (source.coverage === 'Unspecified' || statuses.includes('Corrected')) assert(source.notes.length)
     assert(source.notes.every(n => n.trim()))
@@ -1199,24 +1171,23 @@ if (!frontendOnly || sources) {
     else assert.match(source.reviewedVersion, /^\d+(\.\d+)+$/)
   }
   assert.equal(sources.Traversable1.coverage, 'Unspecified')
-  if (hasSpans) {
-    assert.deepEqual(attribution('Applicative','Mapping'),audited ? {readings:[{kind:'classDoc',contents:'Applicative'}]} : {source:'Stated',kind:'Coherence'})
-    assert.deepEqual(attribution('Monad','Mapping'),audited ? {readings:[{kind:'classDoc',contents:'Monad'}]} : {source:'Derived',kind:'Coherence'})
-    assert.deepEqual(Object.keys(sources.Profunctor.lawless).sort(),audited ? [] : ['#.','.#'])
+  {
+    assert.deepEqual(attribution('Applicative','Mapping'),{readings:[{kind:'classDoc',contents:'Applicative'}]})
+    assert.deepEqual(attribution('Monad','Mapping'),{readings:[{kind:'classDoc',contents:'Monad'}]})
+    assert.deepEqual(Object.keys(sources.Profunctor.lawless).sort(),[])
     assert.equal(lawOf('Foldable','Length').equation,fixture('length = getSum . foldMap (Sum . const 1)'))
     for (const [name,wrapper,op,unit] of [['Sum','Sum','+',0],['Product','Product','*',1]]) {
-      if (audited) {
+      {
         assert.equal(lawOf('Foldable',name).equation,fixture(`${name.toLowerCase()} = get${wrapper} . foldMap' ${wrapper}`))
         assert.equal(lawOf('Foldable',name+' by left fold').equation,fixture(`${name.toLowerCase()} = foldl' (${op}) ${unit}`))
-      } else assert.equal(lawOf('Foldable',name).equation,
-        `${name.toLowerCase()} = get${wrapper} . foldMap' ${wrapper} = foldl' (${op}) ${unit}`)
+      }
     }
     for (const name of ['Maximum','Minimum']) {
       const eq = lawOf('Foldable',name+' on nonempty inputs')
       assert.match(eq.equation,/^null t [=≡] False +⇒ +Just /)
       assert(eq.identifiers.some(r => r.name === "foldMap'" && r.class === 'Foldable'))
     }
-    assert.equal(lawOf('Monad','Associativity').equation,audited ? fixture('m >>= (\\x -> k x >>= h) = (m >>= k) >>= h') : '(m >>= f) >>= g = m >>= (\\x -> f x >>= g)')
+    assert.equal(lawOf('Monad','Associativity').equation,fixture('m >>= (\\x -> k x >>= h) = (m >>= k) >>= h'))
     const markup = lawMarkup(lawOf('Arrow','Identity'))
     assert.match(markup,/data-ref="builtin" title="[^"]+\.id">(?:Function\.)?id<\/span> [=≡] <span class="method" data-ref="method" title="Category.id">id<\/span>/)
     assert(lawMarkup(lawOf('Applicative','Composition')).includes('&lt;*&gt;'))
@@ -1236,13 +1207,12 @@ if (!frontendOnly || sources) {
       const multiset = refs => refs.map(r => JSON.stringify(r)).sort()
       assert.deepEqual(multiset(seen),multiset(law.identifiers),law.name)
     }
-  } else assert.equal(sources.Applicative.status.Mapping, 'Coherence')
+  }
   assert.match(sources.Alternative.notes.join(' '), /least/i)
   const symmetry = attribution('Key.Zip','Symmetry')
-  if (audited) assert.deepEqual(symmetry.readings,[{kind:'classDoc',contents:'Key.Zip'}])
-  else assert.equal(hasSpans ? symmetry.source : symmetry, 'Corrected')
+  assert.deepEqual(symmetry.readings,[{kind:'classDoc',contents:'Key.Zip'}])
   assert.equal(lawOf('Key.Zip','Symmetry').equation, fixture('zipWith (flip (,)) x y = zip y x'))
-  assert.equal(lawOf('Category','Associativity').equation, audited ? fixture('f . (g . h) = (f . g) . h') : 'h . (g . f) = (h . g) . f')
+  assert.equal(lawOf('Category','Associativity').equation, fixture('f . (g . h) = (f . g) . h'))
   assert.equal(lawOf('Traversable','Composition').equation,
     fixture('traverse (Compose . fmap g . f) = Compose . fmap (traverse g) . traverse f'))
   for (const [cls,label,methods] of [
@@ -1267,12 +1237,12 @@ for (const id of Object.keys(entries)) for (const ref of refs(id)) {
     assert.deepEqual(ref, {kind:'method',class:'Category',name:ref.name})
     method(ref.class,ref.name)
   } else if (['id','.','<$>'].includes(ref.name)) assert.equal(ref.kind,'builtin')
-  if (!legacy) {
+  {
     assert(!('alias' in ref))
     if (ref.kind === 'builtin') {
       assert.match(ref.module, /^[A-Z]\w*(\.[A-Z]\w*)*$/)
       assert.equal(ref.constructor, /^[A-Z:(\[]/.test(ref.name))
-      if (!oldSets) assert.equal(ref.arity, !ref.constructor ? null :
+      assert.equal(ref.arity, !ref.constructor ? null :
         ['[]','()','Nothing','False','True'].includes(ref.name) ? 0 : ['(,)',':','These'].includes(ref.name) ? 2 : 1)
       continue
     }
@@ -1310,7 +1280,7 @@ function references(law) {
       case 'match':
         assert.equal(contents[0].kind,'builtin')
         assert(contents[0].constructor)
-        if (!oldSets) assert.equal(contents[1].length,contents[0].arity)
+        assert.equal(contents[1].length,contents[0].arity)
         refs.push(contents[0])
         return contents[1].forEach(p => pattern(p,scope))
       default: assert.fail('Unknown pattern ' + kind)
@@ -1324,7 +1294,7 @@ function references(law) {
           assert(locals.has(contents.name))
           used.add(contents.name)
         }
-        if (!oldSets && contents.constructor === true) assert(args <= contents.arity,law.name)
+        if (contents.constructor === true) assert(args <= contents.arity,law.name)
         refs.push(contents)
         return
       case 'natural':
@@ -1366,10 +1336,7 @@ function references(law) {
         break
       case 'strict': term(contents); break
       case 'transformation':
-        if (oldSets) {
-          assert.equal(contents[0].kind,'class')
-          refs.push(contents[0])
-        } else assert(sets.has(contents[0]))
+        assert(sets.has(contents[0]))
         term(contents[1])
         break
       default: assert.fail('Unknown premise ' + kind)
@@ -1382,7 +1349,7 @@ function references(law) {
   return refs
 }
 
-if (!legacy) {
+{
   for (const law of allLaws) {
     assert.deepEqual(references(law),law.identifiers,law.name)
     const [lhs,rhs] = law.expressions
@@ -1425,61 +1392,10 @@ if (!legacy) {
     assert.equal(pair.contents[0].contents[0].contents.name,'(,)')
 }
 
-// Prior export format, only for frontend-only snapshots.
-function lawRefs({kind, contents}) {
-  switch (kind) {
-    case 'ref': return [contents]
-    case 'variable': case 'symbol':
-      assert.equal(typeof contents, 'string')
-      assert(!/\s/.test(contents))
-      return []
-    case 'group': return lawRefs(contents)
-    case 'lambda':
-      assert(contents[0].length)
-      return lawRefs(contents[1])
-    case 'forApplicative': return lawRefs(contents[1])
-    case 'apply': case 'pair': case 'leftSection': case 'rightSection':
-    case 'equal': case 'given': case 'both': case 'implies':
-      assert.equal(contents.length, 2)
-      return contents.flatMap(lawRefs)
-    case 'infix': case 'chain':
-      assert.equal(contents.length, 3)
-      return contents.flatMap(lawRefs)
-    default: assert.fail('Unknown expression node ' + kind)
-  }
-}
-
-if (legacy && allLaws.some(law => law.expression !== undefined)) {
-  for (const law of allLaws) {
-    assert.deepEqual(lawRefs(law.expression), law.identifiers, law.name)
-    const [lhs, rhs] = law.expression.contents
-    const [f, dot, g] = lhs.kind === 'infix' ? lhs.contents : []
-    const inverse = law.expression.kind === 'equal' && f?.kind === 'ref' && g?.kind === 'ref' &&
-      dot?.kind === 'ref' && dot.contents.kind === 'builtin' && dot.contents.name === '.' &&
-      rhs.kind === 'ref' && rhs.contents.kind === 'builtin' && rhs.contents.name === 'id'
-    assert.equal(law.kind === 'leftInverse', inverse, law.name)
-  }
-  const lawOf = (cls, name) => catalogue.concepts[cls].laws.find(law => law.name === name).expression
-  const ref = contents => ({kind:'ref', contents})
-  assert.deepEqual(lawOf('Arrow','Identity'), {kind:'equal', contents:[
-    {kind:'apply', contents:[ref({kind:'method', class:'Arrow', name:'arr'}), ref(identity)]},
-    ref(categoryId),
-  ]})
-  assert.equal(lawOf('MonadZip','Information preservation').kind, 'given')
-  assert.equal(lawOf('Indexable','Present keys').kind, 'implies')
-  assert.equal(lawOf('MonadPlus','Monoid identity').kind, 'chain')
-  assert.equal(lawOf('Alternative','Repetition (least solutions)').kind, 'both')
-  const zip = lawOf('ZipWithKey','Keyed pairing').contents[0]
-  const lambda = zip.contents[0].contents[0].contents[1]
-  assert.equal(lambda.kind, 'lambda')
-  assert.deepEqual(lambda.contents[0], ['k','a','b'].map(contents => ({kind:'parameter', contents})))
-  assert.equal(lambda.contents[1].contents[1].kind, 'pair')
-}
 for (const law of allLaws) {
   if (law.kind === undefined) continue
   assert.equal(law.kind, 'leftInverse')
-  const [composition,outer,inner,result] = legacy
-    ? [law.identifiers[1],law.identifiers[0],...law.identifiers.slice(2)] : law.identifiers
+  const [composition,outer,inner,result] = law.identifiers
   assert.equal(law.identifiers.length, 4)
   assert.equal(composition.kind,'builtin')
   assert.equal(composition.name,'.')
@@ -1567,7 +1483,7 @@ assert(operations.get(strength).slices.includes('base'))
 assert.deepEqual(byOperation.get(strength).filter(e => e.class === 'Functor').map(e => e.witness), ['fmap'])
 console.log(operations.size,'atlas operations, provision edges, coordinate aliases and slice boundaries checked')
 
-if (!frontendOnly || entries.Traversing) {
+{
   const provision = (cls, method) => {
     const rows = atlas.provisions.filter(e => e.class === cls && e.witness === method && e.basis === 'declared')
     assert.equal(rows.length, 1, cls + '.' + method)

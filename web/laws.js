@@ -1,16 +1,13 @@
-// Project the law index for the inspector. A downloaded v1 snapshot
-// already contains its display fields. Never mutate the imported JSON.
+// Project the law index without mutating the wire data.
 import { sourceViews } from './facts.js'
 export function projectCatalogue(data) {
   return projectViews(sourceViews(data))
 }
 
 export function projectViews(data) {
-  if (data.schemaVersion === 1) return data
-  const current = [3,4,5,6,7,8,9,10,11,12,13,14].includes(data.schemaVersion)
-  if (!current && data.schemaVersion !== 2) throw new Error('Unsupported catalogue version')
-  const {symbols,blocks,contexts,quotations,claims:facts,modules,works,editorial,observations,articles} = data.lawBook
-  const reviewed = data.schemaVersion >= 8
+
+  const {symbols,blocks,contexts,quotations,claims:facts,modules,works,observations,articles} = data.lawBook
+
   const classes = new Map(data.relationships.filter(e => e.kind === 'equivalence')
     .map(e => [e.presentationId,e.classId]).concat(contexts))
   const concepts = Object.fromEntries(Object.entries(data.concepts).map(([id,c]) => [id,{...c}]))
@@ -54,27 +51,22 @@ export function projectViews(data) {
       const quotationText = quotations[q]
       if (!quotationText) throw new Error('Unknown quotation ' + q)
       const assertions = links.map(i => {
-        const {disposition,...entry} = reviewed ? {disposition:facts[i]} : facts[i]
-        if (reviewed) {
-          entry.pin = site.via ?? origin
-          entry.firstLine = site.firstLine
-        }
+        const disposition = facts[i]
         const {kind,contents} = disposition
+        const entry = {pin:site.via ?? origin, firstLine:site.firstLine}
         if (kind === 'written') {
           const [ref,wording,review] = contents
-          if (reviewed) {
-            entry.equation = review.raw ?? (review.quoted.kind === 'prose' ? quotationText : review.quoted.contents)
-            entry.rendered = review.rendered ?? entry.equation
-            entry.printed = review.printed
-            entry.reasons = review.reasons
-          }
-          if (current && wording.kind === 'denial') support.set(wording.contents[0],{kind:'byQuotation'})
+          entry.equation = review.raw
+          entry.rendered = review.rendered
+          entry.printed = review.printed
+          entry.reasons = review.reasons
+          if (wording.kind === 'denial') support.set(wording.contents[0],{kind:'byQuotation'})
           const k = key(ref)
           if (!claims.has(k)) claims.set(k,[])
           claims.get(k).push({quotationText,wording,publication,pin:entry.pin,firstLine:entry.firstLine})
           return {...entry,wording,disposition:{kind,contents:ref}}
         }
-        if (reviewed && kind === 'omitted' && contents[2] != null) entry.equation = contents[2]
+        if (kind === 'omitted' && contents[2] != null) entry.equation = contents[2]
         if (kind === 'refers') {
           const [dest,why] = contents
           const [base,at] = dest.kind === 'within' ? dest.contents : [dest]
@@ -93,9 +85,8 @@ export function projectViews(data) {
       return {quotationText,assertions}
     })
   }
-  if (current) {
-    const local = reviewed ? data.lawBook.statements : passages(editorial).map(({quotationText,assertions}) =>
-      ({rationale:quotationText,conclusions:assertions.map(a => a.disposition)}))
+  {
+    const local = data.lawBook.statements
     for (const {rationale:quotationText,conclusions} of local) for (const disposition of conclusions) {
       const {kind,contents:c} = disposition
       if (kind === 'original') ours.set(key(c[0]),{source:c[1],kind:c[2],statement:quotationText})
@@ -111,7 +102,7 @@ export function projectViews(data) {
         notes.get(c).push(quotationText)
       }
     }
-  } else for (const [ref,source,kind] of editorial) ours.set(key(ref),{source,kind})
+  }
   for (const [pkg,m] of modules) {
     const group = packages.get(pkg)
     const origin = {kind:'moduleSource',contents:[pkg,group.version,m.name]}
@@ -127,13 +118,12 @@ export function projectViews(data) {
       Object.assign(concepts[c.name],{package:pkg,module:m.name})
       declarations.set(c.name,c.methods.map(([n]) => n))
       const row = articles[c.name]
-      const {selection,...article} = current
-        ? {coverage:row[0],selection:row[1],lawless:row[2],notes:notes.get(c.name) ?? []} : row
+      const {selection,...article} = {coverage:row[0],selection:row[1],lawless:row[2],notes:notes.get(c.name) ?? []}
       selections.set(c.name,selection)
       const whole = cls.doc.concat(cls.methods.flatMap(([,rows]) => rows))
       const lines = whole.map(p => p.quotationText)
       lawSources[c.name] = {...article,
-        excerpts:reviewed && selection.kind === 'fullPassage' ? whole.map(({quotationText,assertions}) =>
+        excerpts:selection.kind === 'fullPassage' ? whole.map(({quotationText,assertions}) =>
           ({quotationText,pin:assertions[0].pin,firstLine:assertions[0].firstLine})) : undefined,
         passage:selection.kind === 'fullPassage' ? lines.join('\n')
         : selection.kind === 'excerpt' ? selection.contents : summary.get(c.name)}
@@ -143,7 +133,7 @@ export function projectViews(data) {
     [at,passages(ps,{kind:'paper',citation:d.citation,location:at},d.pin)])}))
   const refs = symbols.map(([r]) => r.kind === 'builtin' ? {...r,constructor:r.arity != null} : r)
   const fixities = new Map(symbols.map(([,op],i) => [refs[i],op]))
-  const env = {refs,fixities,legacy:!current,equality:data.schemaVersion < 8 ? ' = ' : ' ≡ '}
+  const env = {refs,fixities,equality:' ≡ '}
   symbols.forEach(([, ,role],i) => { if (role) env[role] = refs[i] })
   for (const {owner,definitions} of blocks) {
     const id = ownerId(owner)
@@ -160,15 +150,13 @@ export function projectViews(data) {
       if (!original && !statements.length) throw new Error('Unwritten law '+k)
       const forces = new Set(statements.map(s => s.wording.kind))
       const named = statements.flatMap(({wording:w}) => w.kind === 'only' ? w.contents : [])
-      const verdict = current ? descriptions[assessment.get(k).scope] : original ? (original.source === 'Proposed' ? 'Conjecture' : 'Required')
-        : forces.has('required') ? 'Required' : forces.has('ideal') ? 'Ideal'
-        : forces.has('only') ? 'Named' : 'Refuted'
-      const labels = current ? named.map(([n,args]) => [n.split(/[.:]/).at(-1),...args].join(' ')) : named
+      const verdict = descriptions[assessment.get(k).scope]
+      const labels = named.map(([n,args]) => [n.split(/[.:]/).at(-1),...args].join(' '))
       const info = status[name] = {...original,verdict,...(labels.length ? {named:[...new Set(labels)]} : {})}
       if (data.reports) info.reports = data.reports.filter(t=>key(t.ref)===k)
         .map(({head,status})=>({instance:instanceName(id,head,true),status}))
-      if (current && owner.class) info.tested = trials.get(k)?.length ?? 0
-      if (data.schemaVersion >= 11) {
+      if (owner.class) info.tested = trials.get(k)?.length ?? 0
+      {
         const {base,heads} = assessment.get(k)
         if (!['ByLaws','ByType'].includes(base)) throw Error('Carrier level used as a general claim')
         if (!Array.isArray(heads)) throw Error('Missing carrier assessments '+k)
@@ -185,7 +173,7 @@ export function projectViews(data) {
       const selection = selections.get(id)
       if (selection?.kind === 'forLaw' && selection.contents === name) {
         const excerpts = statements.filter(s => !s.publication)
-        if (reviewed) lawSources[id].excerpts = excerpts
+        lawSources[id].excerpts = excerpts
         lawSources[id].passage = [...new Set(excerpts.map(s => s.quotationText))].join('\n')
       }
     }
@@ -200,14 +188,14 @@ export function projectViews(data) {
   const proposalCases = [], lawCases = []
   for (const raw of observations) {
     const row = {...raw,law:raw.subject ?? raw.law}
-    if (data.schemaVersion >= 12 && row.scope?.kind === 'exhaustive' && !row.scope.evaluatedInputs)
+    if (row.scope?.kind === 'exhaustive' && !row.scope.evaluatedInputs)
       throw Error('Missing evaluated inputs')
-    if (data.schemaVersion >= 13 && ['exhaustive','proof'].includes(row.scope?.kind) && !row.scope.axes)
+    if (['exhaustive','proof'].includes(row.scope?.kind) && !row.scope.axes)
       throw Error(row.scope.kind==='proof'?'Invalid law derivation':'Missing input domain')
     if (row.law.proposal) {
       const statement = support.get(row.support)
       if (!statement) throw Error('Missing evidence '+row.support)
-      if (data.schemaVersion>=13 && (row.law.proposal!==statement.key ||
+      if ((row.law.proposal!==statement.key ||
           row.instance.length!==1 || statement.name!==row.instance[0])) throw Error('Wrong proposal model')
       proposalCases.push({role:statement.role,key:row.law.proposal,head:row.instance,model:row.instance.join(' '),
         scope:statement.contents,axes:row.scope?.axes,domain:row.input,result:witnessResult(row)})
@@ -215,14 +203,14 @@ export function projectViews(data) {
     }
     const id = ownerId(row.law.lawOwner)
     const outcome = row.left === row.right ? 'Agrees' : 'Differs'
-    if (!current) { lawCases.push({...row,outcome,result:witnessResult(row)}); continue }
+
     const matches = head => JSON.stringify(head) === JSON.stringify(row.instance)
     const instance = instanceName(id,row.instance)
     const backing = support.get(row.support)
     if (!backing) throw new Error('Unresolved observation ' + row.support)
     const {scope,bad} = assessment.get(key(row.law))
     const binds = bad.some(matches)
-    if (data.schemaVersion >= 11 && outcome==='Differs' && !binds) {
+    if (outcome==='Differs' && !binds) {
       const named = kind => claims.get(key(row.law))?.some(({wording:w}) =>
         w.kind===kind && w.contents.some(([name,args]) =>
           matches([[name,...args.map((_,i)=>String.fromCharCode(97+i))].join(' ')])))
@@ -232,7 +220,7 @@ export function projectViews(data) {
     const result = witnessResult(row,definitionsByLaw.get(key(row.law)))
     lawCases.push({...row,result,head:row.instance,instance,support:backing,supportId:row.support,binds,outcome})
   }
-  if (data.schemaVersion >= 13) {
+  {
     const differences = new Set(lawCases.filter(t=>t.outcome==='Differs')
       .map(t=>JSON.stringify([key(t.law),t.head,t.supportId])))
     for (const [k,heads] of trials) for (const [head,count,failure] of heads) {
@@ -241,7 +229,7 @@ export function projectViews(data) {
         throw Error('Missing failed evaluation '+k+' '+head)
     }
   }
-  if (data.schemaVersion >= 10) {
+  {
     const witnesses = groupRows(lawCases,t=>t.supportId)
     const links = data.lawBook.statements.flatMap(s=>s.conclusions).concat(facts)
     for (const d of links) {
@@ -253,22 +241,22 @@ export function projectViews(data) {
           axes:t.scope?.axes,domain:t.input,result:t.result})
     }
   }
-  if (data.schemaVersion >= 12) {
+  {
     const projection = data.hierarchy.projection.assessments
     const observed = groupRows(proposalCases,t=>t.key)
     for (const [k,[base,,,heads]] of Object.entries(projection)) {
       if (!['Stated','ByType','ByLaws'].includes(base)) throw Error('Model level used as a general claim')
       if (!Array.isArray(heads)) throw Error('Missing model assessments '+k)
-      checkFindings(k,heads,observed.get(k) ?? [],base,data.schemaVersion>=13)
+      checkFindings(k,heads,observed.get(k) ?? [],base,true)
     }
     for (const k of observed.keys()) if (!Object.hasOwn(projection,k)) throw Error('Missing proposal '+k)
   }
-  if (data.schemaVersion >= 11) {
+  {
     const observed = groupRows(lawCases,t=>key(t.law))
     for (const [k,{heads}] of assessment) checkFindings(k,heads,observed.get(k) ?? [])
   }
-  const atlas = data.schemaVersion < 10 ? data.atlas : projectInteractions(data.atlas,concepts,lawCases,lawSources)
-  const slots = data.schemaVersion>=13 ? instantiate(data,definitionsByLaw,env,methods) : new Map()
+  const atlas = projectInteractions(data.atlas,concepts,lawCases,lawSources)
+  const slots = instantiate(data,definitionsByLaw,env,methods)
   return {...data,atlas,concepts,lawSources,lawCredits,lawSets,lawCases,proposalCases,slots,
     lawRecord:{packages:[...packages.values()],documents,unread:data.lawBook.pending}}
 }
@@ -373,35 +361,23 @@ function displayType(signature,letters) {
 function instantiate(data,definitions,env,methods) {
   const proposals = data.lawBook.statements.flatMap(s=>s.conclusions)
     .filter(d=>d.kind==='proposes').map(d=>d.contents)
-  const derived = data.schemaVersion>=14 && deriveSlots(data,proposals,definitions,env,methods)
-  const families = derived ? derived.families : new Map(), slots = new Map()
-  for (const {kind,contents:[owner,op,shape,laws]} of proposals) if (kind==='slotFamily') {
-    if (families.has(owner) || new Set(laws).size!==laws.length || !methods(owner).has(op))
-      throw Error('Invalid slot family '+owner)
-    families.set(owner,{op,shape,laws})
-  }
+  const derived = deriveSlots(data,proposals,definitions,env,methods)
+  const families = derived.families, slots = new Map()
   const method = (c,m)=>r=>r.kind==='method' && r.class===c && r.name===m && !r.instance
   for (const {kind,contents:[target,owner,binding]} of proposals) if (kind==='fillSlot') {
     const family = families.get(owner)
-    const parents = derived ? derived.expected.get(target) : data.hierarchy.projection.slotParents[target]
+    const parents = derived.expected.get(target)
     if (!family || slots.has(target) || !parents) throw Error('Unknown or duplicate slot '+target)
     const {op,shape,laws} = family, arg = binding.contents
     const use = method(owner,op)
     let replacement, transformation, signature, operation
     if (binding.kind==='viaEffect' && shape.kind==='traversal') {
-      const caps = derived && derived.caps(arg)
-      const effect = derived ? [arg+' g',
-        caps.size===derived.capabilities.size ? undefined : caps.has(derived.point) ? 'a point-preserving natural transformation' :
+      const caps = derived.caps(arg)
+      transformation = caps.size===derived.capabilities.size ? undefined : caps.has(derived.point) ? 'a point-preserving natural transformation' :
         caps.has(derived.apply) ? 'an '+data.lawBook.contexts.find(([,c])=>c===arg)?.[0] :
-        'a natural transformation'] : {
-        ApplicativeEffect:['Applicative g',undefined],
-        PointedEffect:['(Functor g, Pointed g)','a point-preserving natural transformation'],
-        FunctorEffect:['Functor g','a natural transformation']
-      }[arg]
-      if (!effect) throw Error('Invalid traversal effect')
-      transformation = effect[1]
+        'a natural transformation'
       signature = op+' :: '+displayType(family.signature.replace(/^\S+/,arg),'tgab')
-      operation = (derived ? !caps.has(derived.apply) && caps.has(derived.point) : arg==='PointedEffect') ? 'point :: '+displayType(derived.point,'ga') : ''
+      operation = (!caps.has(derived.apply) && caps.has(derived.point)) ? 'point :: '+displayType(derived.point,'ga') : ''
     } else if (shape.kind==='applicationOf') {
       if (binding.kind==='viaMethod') {
         replacement = env.refs.find(method(...arg))
@@ -423,7 +399,7 @@ function instantiate(data,definitions,env,methods) {
       return projectLaw(tree,local,methods(owner))
     })
     const results = new Map()
-    if (derived && shape.kind==='applicationOf') {
+    if (shape.kind==='applicationOf') {
       const tests = data.candidates.get(target)
       if (!tests || !Object.keys(tests).length) throw Error('Missing slot trials')
       const witnessed = new Map(data.lawBook.observations.filter(t=>t.subject.proposal?.split('/').at(-1)===target)
@@ -554,7 +530,7 @@ export function witnessResult({left,right,scope,input},term) {
   if (scope?.kind === 'proof' && (left !== right || !term || !proves(term,scope.contents[0])))
     throw Error('Invalid law derivation')
   if (left !== right) return 'Counterexample'
-  if (!scope) return 'Sampled' // earlier snapshots carry no proof of coverage
+  if (!scope) return 'Sampled'
   if (scope.kind === 'sampled') return 'Sampled'
   const [domain,contrast] = scope.contents
   if (!domain || !['exhaustive','proof'].includes(scope.kind)) throw Error('Unknown witness scope')
@@ -630,7 +606,7 @@ export function projectLaw(tree,env,scope) {
   }
   const token = r => {
     const prefix = r.instance ? (r.instance === '[]' ? 'List' : r.instance) + '.'
-      : env.legacy && r.kind === 'builtin' && scope.has(r.name) ? 'Function.' : ''
+      : ''
     return {ref:r,text:prefix+r.name}
   }
   const comma = {ref:env.pair,text:','}

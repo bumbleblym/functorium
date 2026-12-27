@@ -4,10 +4,7 @@ import guide from './guide.json' with { type: 'json' }
 
 const { hierarchy, lawBook } = catalogue
 export const hasLayers = !!hierarchy
-// Releases before schema 6 predate the embedded migration relation.
-export const renames = new Map(hasLayers && catalogue.schemaVersion < 6
-  ? (await import('./renames.json', {with:{type:'json'}})).default
-  : hierarchy?.evidence.renames)
+export const renames = new Map(hierarchy.evidence.renames)
 export const candidates = new Map()
 export const retired = new Set()
 const adjunctions = new Map(), familySources = new Map()
@@ -25,13 +22,13 @@ const rules = {
 const changedRule = key => rules[hierarchy.projection.ruleChanges?.[key]]
 const proposalLabel = (key,assessment) => levelChange(assessment) +
   (changedRule(key) ? ' · Rule change' : '') +
-  (hasFailure(assessment) ? (catalogue.schemaVersion>=13?' · Refuted':' · Counterexample') : '')
+  (hasFailure(assessment) ? (' · Refuted') : '')
 
 const proposedOn = new Map()
 function read(passages, publication) {
   for (const row of passages) {
     const [q,ids,site] = Array.isArray(row) ? row : []
-    const statements = row.conclusions ?? ids.map(i => lawBook.claims[i].disposition ?? lawBook.claims[i])
+    const statements = row.conclusions ?? ids.map(i => lawBook.claims[i])
     for (const disposition of statements) {
       if (disposition.kind !== 'proposes') continue
       const {kind,contents:[a,b,c,d]} = disposition.contents
@@ -94,7 +91,7 @@ function read(passages, publication) {
   }
 }
 if (hasLayers) {
-  read(lawBook.statements ?? lawBook.editorial)
+  read(lawBook.statements)
   for (const work of lawBook.works)
     for (const [at,ps] of work.entries) read(ps,{...work.citation,pin:work.pin,at:at.contents})
   for (const [pkg,mod] of lawBook.modules) {
@@ -187,13 +184,12 @@ function slotDetails(id) {
 
 export function proposalDetails(id) {
   const {previous} = hierarchy.evidence
-  const observations = hierarchy.evidence.observations?.map(([key,scope,,ok])=>({key,scope,ok})) ?? catalogue.proposalCases
+  const observations = catalogue.proposalCases
   const rows = proposalsFor(id)
   const ownLaws = catalogue.lawSets.find(s=>s.id===id)?.conditions ?? []
   const parents = proposed.filter(e=>e.to===id && e.kind!=='optics').map(e=>button(e.from))
   const source = ({text,dated,versions,publication,replacements,requires,mapping}) => {
-    const path = catalogue.schemaVersion < 8 && publication?.at?.split(' ')[0]
-    const url = path && publication.url.endsWith('/src/') ? publication.url+path : publication?.url
+    const url = publication?.url
     const credit = publication ? link(url,publication.title+(publication.at?' · '+publication.at:'')) : 'Functorium'
     const pair = mapping?.map(ref=>esc(ref.lawOwner.class+' · '+ref.lawName)).join(' ↔ ')
     return `<p>${referenceText(text)}</p>

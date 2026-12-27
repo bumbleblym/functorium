@@ -15,9 +15,9 @@ export function agreement({attributions,evidence},versions) {
 }
 
 // Rebuild the article and experiment indices used by the inspector.
-// Older downloaded catalogues already have source-oriented tables.
 export function sourceViews(data) {
-  if (data.schemaVersion < 14) return data
+  if (data.schemaVersion !== 15) throw Error('Unsupported catalogue version')
+
   const {facts,...book} = data.lawBook
   if (!facts || ['claims','statements','observations','works','modules'].some(k=>k in book))
     throw Error('Expected a proposition index')
