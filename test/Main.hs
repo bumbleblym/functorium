@@ -560,6 +560,13 @@ checkHierarchy = do
       (a,b):rest -> all (\rs -> bad ev { H.renames = rs })
         [[(a,b),(a,b)], [(a,b),(a,"Other")], [("absent",b)], [(a,"absent")], [(a,a)], (a,"Functor"):rest]
       [] -> False
+  check "each earlier class needs continuity or a stated retirement" $
+    let verify migration@(before,_) =
+          let missing = ev { H.renames = filter (/=migration) (H.renames ev) }
+              retirement = record { ourStatements = extra "Replaced by an existing class" (Retire before ["Functor"]) }
+              retire e = hierarchy catalogue { proposalEvidence = e, lawRecord = retirement }
+          in bad missing && either (const False) (const True) (retire missing) && isLeft (retire ev)
+    in not (null (H.renames ev)) && all verify (H.renames ev)
   check "unbacked, duplicate, conflicting and cyclic proposals fail" $
     reject (extra "" (Restate "Arrow" "Choice")) &&
     reject (extra "Duplicate" (Introduce "Branch" "Branch")) &&

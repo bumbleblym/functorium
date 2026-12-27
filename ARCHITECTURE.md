@@ -697,7 +697,9 @@ Record a change of spelling once in [web/renames.json](web/renames.json)
 as an old and new class name. The catalogue embeds this relation. The
 projection translates complete class names in old claims, including both
 endpoints of an edge. Bookmark migration uses the same relation. Only
-carry an identity forward where its meaning is unchanged. An absent assessment marks
+carry an identity forward where its meaning is unchanged. Each earlier class
+must survive under its own name, have a unique live destination, or have
+an explicit retirement with live replacements. An absent assessment marks
 a new claim. The decoder checks the projection
 against the embedded evidence. Publication also checks the pin and reruns
 the typed witnesses against the build's libraries.

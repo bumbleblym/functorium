@@ -242,6 +242,19 @@ if (hasLayers) {
   if (catalogue.schemaVersion >= 6) {
     const {evidence,projection} = catalogue.hierarchy
     assert.deepEqual([...renames],evidence.renames)
+    const live = new Set([...Object.keys(evidence.parameters),...candidates.keys()])
+    const covered = names => Object.keys(evidence.previous.levels).filter(k => k.startsWith('class/'))
+      .every(k => {
+        const oldId = k.slice('class/'.length)
+        const id = names.get(oldId) ?? oldId
+        return (live.has(id) && !projection.assessments['retire/'+id]) !== !!projection.assessments['retire/'+oldId]
+      })
+    assert(covered(renames))
+    for (const id of renames.keys()) {
+      const missing = new Map(renames)
+      missing.delete(id)
+      assert(!covered(missing),id)
+    }
     // Check every assessment in the reverse direction, including both
     // endpoints, against the unmodified keys of the earlier release.
     for (const [key,[,prior]] of Object.entries(projection.assessments)) {

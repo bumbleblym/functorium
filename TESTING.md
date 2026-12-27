@@ -888,7 +888,8 @@ screens. Node checks complete parent sets, shared paths, every proposal's
 source, old bookmarks, menu coverage and distinct arrowheads. For every
 rename, open the previous bookmark and check the canonical URL. Recover
 each previous level using the inverse relation and the original claim keys.
-Reject ambiguous names, collisions and unknown endpoints. In WebKit,
+Remove each rename in turn. Reject the missing mapping unless a retirement
+accounts for it. Reject double dispositions, collisions and unknown endpoints. In WebKit,
 Firefox and Chromium, compare screenshots with and without SVG markers.
 The painted centre of each sampled head must follow the final segment,
 including both long paths into `Phantom` and the vertical continuation.

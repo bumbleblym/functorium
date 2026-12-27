@@ -154,19 +154,26 @@ project evidence cases record book index actual = do
   unless (unique ps && unique listed && unique (map fst introduced) && unique removed &&
           unique explicit && unique (map snd introduced)) (Left "Duplicate hierarchy identity")
   let migrations = renames evidence
-      was n = M.member ("class/" <> n) (levels old)
+      previousClasses = S.fromList [n | k <- M.keys (levels old), Just n <- [T.stripPrefix "class/" k]]
+      was n = S.member n previousClasses
+      renaming = M.fromList migrations
   unless (unique (map fst migrations) && unique (map snd migrations)) (Left "Ambiguous proposal rename")
   forM_ migrations $ \(before,after) ->
     unless (nonempty before && not (T.any (=='/') before) && was before && not (was after) &&
-            M.notMember before allParams && after `elem` map fst introduced)
+            M.notMember before allParams && after `elem` map fst introduced && M.member after live)
       (issue "Invalid proposal rename" (before,after))
+  forM_ previousClasses $ \n -> do
+    let target = M.findWithDefault n n renaming
+    unless (nonempty n && not (T.any (=='/') n) &&
+            (M.member target live /= (n `elem` removed)))
+      (issue "Previous class needs one live destination or an explicit retirement" n)
   forM_ introduced $ \(n,alias) ->
     unless (nonempty n && nonempty alias && not (T.any (=='/') n) &&
             M.notMember n params && n `elem` listed && M.notMember alias params)
       (issue "Invalid proposed class" n)
   forM_ listed $ \b -> unless (M.member b live) (issue "Absent class" b)
   forM_ [(b,as) | Retire b as <- ps] $ \(b,as) ->
-    unless (M.member b params && not (null as) && unique as && all (`M.member` live) as)
+    unless ((M.member b params || was b) && not (null as) && unique as && all (`M.member` live) as)
       (issue "Invalid replacement for" b)
   forM_ restated $ \(a,b) -> unless (a /= b && M.member a live && M.member b live)
     (issue "Invalid restatement" (a,b))
