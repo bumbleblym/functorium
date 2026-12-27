@@ -211,18 +211,21 @@ values, comparison counts and distinct inputs together. Record a law
 failure at its declared head. A failed search also retains the ID of the
 failure beside the count.
 
-Reuse an observation with `usesWitness` when it also tests a proposal.
-Choose `Witness` for expected agreement and `Contrast` for an expected
-difference. For a direct `modelAt` claim choose `Holds` or `Fails` respectively.
+Use `modelAt` for a proposal at a particular carrier. Choose `Holds`
+for a witness and `Fails` for a contrast. When a law observation tests
+the proposal, link the same witness from both attributions. The reader
+checks that the named carrier agrees with the observation.
 Keep hypotheses independent of results. An unexpected result must be
 visible. A counterexample to an installed instance belongs on the law.
 
 In [Examples.hs](src/laws/Functorium/Law/Examples.hs) select a signature
 for `experiments`. The splice generates both sides of the law and
 supplies its reference, argument names and instance parameter.
-A quoted counterexample identifies a witness. The build runs it and
-derives the input and both results. A missing witness or a result at the
-wrong carrier fails the build.
+A report can stand without a local experiment. If the attribution
+names a witness, the build requires a matching trial at the stated
+carrier. The input and both results come from evaluation. For a report
+without that link, look for independent evidence at the same proposition
+and edition. Display a failure as reproduced only when the trial differs.
 
 [Search.hs](src/laws/Functorium/Law/Search.hs) independently generates
 bounded experiments from signatures and GHC instance heads. It tries

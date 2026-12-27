@@ -737,6 +737,14 @@ A slot without mixed laws reduces to a conjunction. A zip is supplied
 directly at the weakest provider of the pairing signature. Its use does
 not require the dictionary for associative application.
 
+The producer substitutes each available candidate in every mixed
+application equation and evaluates the conjunction over its domain.
+The resulting matrix belongs to the binding. When a model already
+observes a cell, the matrix links the trial by identity. The portable
+reader checks these links and recomputes the split from the results.
+A failing candidate remains visible even when nobody proposed it as a
+model. An absent dictionary contributes no result.
+
 Traversal effects form a lattice under inclusion of the operations they
 supply. Mapping is common. Point and application are independent, and
 their join has both. The order must agree with reachability through the
@@ -765,7 +773,9 @@ records the evidence identifier of any difference. Removing that evidence
 cannot turn a failed search into a passing sample. Law and proposal authors
 supply inputs and an evaluator. Only the runner can construct the trial.
 Empty and singleton models still run.
-`UsesWitness` lets a proposal reuse a law observation by its support ID.
+A `modelAt` attribution can reuse a law observation by witness ID.
+The proposition names the proposal and carrier. Its polarity says
+whether the model should pass. The observation stays on the law.
 For example, Branch reuses Alt's distribution over function choice.
 Distribution over argument choice has a different term and a list
 counterexample.
