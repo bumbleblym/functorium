@@ -908,15 +908,14 @@ checkCatalogue = do
            match headId = observation { caseInstance = [headId], caseRight = "0" }
        in level [match "Example"] == Right ByLaws &&
           level [observation, match "Other"] == Right ByLaws &&
-          let witness scope = (match "Other") { caseScope = scope }
-              booleans = exhaustive "Bool" [False,True]
-          in level [witness booleans] == Right Checked &&
-             fmap ((`atCarrier` ["Example"])) (result [witness booleans]) == Right (ByType,LazyOnly) &&
-             fmap mappingLevel (result [witness booleans]) == Right ByLaws &&
-             all (\xs -> level [witness (exhaustive "Carrier" xs)] == Right ByLaws)
-               [[],[True],[False,False]] &&
-             isLeft (verify reading observation { caseScope = Exhaustive "" Nothing }) &&
-             isLeft (verify reading observation { caseScope = Exhaustive "Bool" (Just ("0","0")) }) &&
+          let witness xs = exhaustive (LawSubject ref) ["Other"] "Bool" "test" (checkInputs xs (const True))
+              booleans = witness [False,True]
+          in level [booleans] == Right Checked &&
+             fmap ((\d -> atCarrier d ["Example"])) (result [booleans]) == Right (ByType,LazyOnly) &&
+             fmap mappingLevel (result [booleans]) == Right ByLaws &&
+             all (\xs -> level [witness xs] == Right ByLaws) [[],[True],[False,False]] &&
+             isLeft (result [booleans { caseInput = "" }]) &&
+             isLeft (result [booleans { caseLeft = "1", caseRight = "1" }]) &&
           level [match "Example", observation { caseInstance = ["Other"] }] == Right ByType &&
           fails [Ideal,FailsAt heads] && isLeft (decision [named,FailsAt heads]) &&
           isLeft (decision [UpToLaziness heads,FailsAt heads]) &&
@@ -926,6 +925,16 @@ checkCatalogue = do
        all (isLeft . verify reading) [observation { caseSupport = "unknown" },
          observation { caseRight = "0" }, observation { caseInstance = ["Other"] }] &&
        isLeft (verify reading { ourStatements = [] } observation)
+  check "finite observations count the actual inputs even when all outputs are equal" $
+    let trial xs = exhaustive (LawSubject ref) ["Test"] "Bool" "test" (checkInputs xs (const True))
+        scope xs = toJSON (caseScope (trial xs))
+        expectedInputs xs = JSON.object ["kind" JSON..= ("exhaustive" :: Text.Text),
+                                         "evaluatedInputs" JSON..= (xs :: [Text.Text])]
+        forged = "{\"kind\":\"exhaustive\",\"contents\":[\"Bool\",[\"x\",\"y\"]]}"
+    in scope [False,False] == expectedInputs ["False"] &&
+       scope [False,False,True] == expectedInputs ["False","True"] &&
+       caseLeft (trial [False,False,True]) == "3" &&
+       isLeft (eitherDecode forged :: Either String WitnessScope)
   check "a certificate must derive each equality of the referenced term" $
     let pair = Just ("False","True")
         chain :: Law
@@ -984,7 +993,8 @@ checkCatalogue = do
          _ -> False
   check "a counterexample outranks checks on its own carrier alone, including conjectures" $
     let record = empty { ourStatements = [statement (Original ref Proposed Structural)] }
-        trial h = Observation (LawSubject ref) [h] "Bool" "test" "0" "0" (exhaustive "Bool" [False,True])
+        trial h = exhaustive (LawSubject ref) [h] "Bool" "test" (checkInputs [False,True] idempotent)
+        idempotent b = not (not b) == b
         failed = (trial "A") { caseInput = "False",caseRight = "1",caseScope = Sampled }
         rows = [trial "A", trial "B", failed]
         right ts = (Map.! ref) <$> decisions terms record ts

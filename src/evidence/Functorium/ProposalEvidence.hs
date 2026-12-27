@@ -1,6 +1,6 @@
 {-# LANGUAGE OverloadedStrings, EmptyDataDeriving, EmptyCase, FlexibleContexts, ScopedTypeVariables #-}
 -- | Concrete interpretations, deliberately separate from the GHC hierarchy.
-module Functorium.ProposalEvidence (experiments, Trial, checkInputs, contrasts, passed) where
+module Functorium.ProposalEvidence (experiments, Trial, checkInputs, contrasts, counts, passed) where
 
 import Control.Applicative (ZipList(..))
 import Control.Arrow (first, left, loop, (***), (+++))
@@ -9,7 +9,7 @@ import Control.Monad.Zip (mzip)
 import Data.Functor.Contravariant (Contravariant(..))
 import Data.Functor.Const (Const(..))
 import Data.Functor.Identity (Identity(..))
-import Data.List (nub)
+import qualified Data.List as List
 import Data.List.NonEmpty (NonEmpty(..))
 import qualified Data.List.NonEmpty as NE
 import Data.Profunctor (WrappedArrow(..), first', left', unfirst)
@@ -30,16 +30,24 @@ roundTrip x = phantom (phantom x :: f ()) == x
 
 -- Only this runner constructs a trial. The predicate and the contrast
 -- consume the very same typed inputs, before rendering the two examples.
-data Trial = Trial [String] Bool
+data Trial = Trial [String] !Int !Int
 
 contrasts :: Trial -> [String]
-contrasts (Trial xs _) = xs
+contrasts (Trial xs _ _) = xs
+
+counts :: Trial -> (Int,Int)
+counts (Trial _ matches total) = (matches,total)
 
 passed :: Trial -> Bool
-passed (Trial _ ok) = ok
+passed (Trial _ matches total) = matches == total
 
+-- Count every comparison, even after a difference. Only retain two
+-- distinct inputs, irrespective of the size of the Cartesian product.
 checkInputs :: (Eq a,Show a) => [a] -> (a -> Bool) -> Trial
-checkInputs xs predicate = Trial (map show (take 2 (nub xs))) (all predicate xs)
+checkInputs xs predicate = List.foldl' step (Trial (map show (take 2 (List.nub xs))) 0 0) xs
+  where
+    step (Trial examples matches total) x =
+      Trial examples (if predicate x then matches + 1 else matches) (total + 1)
 
 experiments :: (Text -> Text -> Text -> Trial -> a) -> [a]
 experiments record =

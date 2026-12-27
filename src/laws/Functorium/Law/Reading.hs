@@ -6,7 +6,7 @@
 -- method and publication addresses are projections of its containment edges.
 module Functorium.Law.Reading
   ( Owner (..), Force (..), NamedHead (..), ScopeRule (..), Decision (..), Finding (..), decisions, atCarrier, mappingLevel, binds, editorialClaims, Pin (..), validateEvidence
-  , Subject (..), Level (..), WitnessScope (..), Derivation (..), derives, exhaustive, supportLevel, Outcome (..), caseOutcome, Observation (..), LawRecord (..), Reading (..), assemble, documents, recordPackages, PackageRecord (..)
+  , Subject (..), Level (..), WitnessScope (Sampled, Proof), checkInputs, Derivation (..), derives, exhaustive, supportLevel, Outcome (..), caseOutcome, Observation (..), LawRecord (..), Reading (..), assemble, documents, recordPackages, PackageRecord (..)
   , ModuleDocs, ModuleF (..), ClassDocs, ClassF (..), OtherClass (..), ModuleName
   , Document, DocumentF (..), DocumentKind (..), DocumentLocation (..), Citation (..)
   , Passage (..), EditorialStatement (..), Site (..), Review (..), renderHaddock, Reason (..), flatten, editorial, lawLocations, Target (..)
@@ -16,6 +16,8 @@ module Functorium.Law.Reading
   , publicAddress, parseSetId, validatePortable, validateReadings, lawSections, lawReadings, location
   ) where
 
+import Functorium.ProposalEvidence (Trial, checkInputs, counts, contrasts)
+import Text.Read (readMaybe)
 import Functorium.Law.Haddock (renderHaddock)
 import Control.Monad (unless, forM_)
 import Data.Aeson
@@ -206,18 +208,28 @@ derives law steps = length steps == length goals && and (zipWith proves (toList 
     proves (Congruence f x) (a :@ b,c :@ d) = proves f (a,c) && proves x (b,d)
     proves Congruence{} _ = False
 
--- A positive witness must distinguish at least two carrier values.
--- Nothing includes the empty domain and singleton carriers. A failing
--- comparison is informative even when a positive one would be vacuous.
-data WitnessScope = Sampled | Exhaustive Text (Maybe (Text,Text)) | Proof (NonEmpty Derivation) (Maybe (Text,Text))
+-- The exhaustive constructor is private. A trial supplies both counts
+-- and the first distinct evaluated inputs. The domain is caseInput.
+data WitnessScope = Sampled | Exhaustive { evaluatedInputs :: [Text] }
+                  | Proof (NonEmpty Derivation) (Maybe (Text,Text))
   deriving (Eq,Show,Generic)
 instance ToJSON WitnessScope where toJSON = genericToJSON opts
 instance FromJSON WitnessScope where parseJSON = genericParseJSON opts
 
-exhaustive :: (Eq a,Show a) => Text -> [a] -> WitnessScope
-exhaustive domain xs = Exhaustive domain $ case nub xs of
-  x:y:_ -> Just (Text.pack (show x),Text.pack (show y))
-  _ -> Nothing
+exhaustive :: Subject -> [Text] -> Text -> Text -> Trial -> Observation
+exhaustive subject headId domain support trial =
+  Observation subject headId domain support (number matches) (number total)
+    (Exhaustive (map Text.pack (contrasts trial)))
+  where
+    number = Text.pack . show
+    (matches,total) = counts trial
+
+validTrial :: Observation -> [Text] -> Bool
+validTrial t xs = case (number (caseLeft t),number (caseRight t)) of
+  (Just m,Just n) -> m >= 0 && m <= n && length xs <= min 2 n && null xs == (n == 0) &&
+                     nub xs == xs && all nonblank xs && nonblank (caseInput t)
+  _ -> False
+  where number = readMaybe . Text.unpack :: Text -> Maybe Int
 
 -- Proofs are promoted only by decisions, after replay. This helper
 -- handles finite evidence and cannot promote a raw certificate.
@@ -229,7 +241,7 @@ supportLevel typed justified cases
   | otherwise = Stated
   where
     checked t = case caseScope t of
-      Exhaustive _ (Just (a,b)) -> a /= b && caseOutcome t == Agrees
+      Exhaustive [_,_] -> caseOutcome t == Agrees
       _ -> False
 
 data Observation = Observation
@@ -592,7 +604,7 @@ decisions book record results = do
     let contrast = all (\(a,b) -> nonblank a && nonblank b && a /= b)
     case caseScope t of
       Sampled -> pure ()
-      Exhaustive domain pair -> unless (nonblank domain && contrast pair) (Left "Invalid witness scope")
+      Exhaustive xs -> unless (validTrial t xs) (Left "Invalid witness scope")
       Proof steps pair -> case caseSubject t of
         LawSubject ref | Just law <- Map.lookup ref book, Map.member ref inputs,
           caseOutcome t == Agrees, contrast pair, derives law steps -> pure ()

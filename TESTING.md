@@ -223,7 +223,14 @@ hypothesis. Check both directions of a chain under congruence. Verify
 that a counterexample dominates a check only on its own head. Include
 a conjecture with both outcomes. Repeat an interaction link across its
 ordinary and round-trip obligations. An old unscoped agreement must
-remain a sample.
+remain a sample. Round-trip a proved presentation with the dictionary
+of its corresponding class and reject a different proof or an unknown
+head. Remove a passing or failing carrier from a download and relabel a
+failure as untested. Each mutation must fail in the reader.
+
+Check a constant predicate on repeated and distinct inputs. Only the
+second domain provides a contrast. Reject an authored pair substituted
+for the trial, and count comparisons beyond the first difference.
 
 In a private tree change the right side of `Plus_AgreementWithAlternative`
 to `method "zero"`. Run `cabal build lib:functorium-laws` and require

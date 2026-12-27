@@ -4,7 +4,7 @@
 {-# LANGUAGE DeriveGeneric #-}
 {-# LANGUAGE OverloadedStrings #-}
 
--- | Domain vocabulary and version 11 of the JSON interchange format.
+-- | Domain vocabulary and version 12 of the JSON interchange format.
 module Functorium.Model
   ( Catalogue (..), schemaVersion, checkBuild, checkedExport, lawAssessment, hierarchy
   , ClassId (..), PresentationId (..), ConceptId (..), conceptName
@@ -131,7 +131,7 @@ data Catalogue = Catalogue
 
 -- | The schema accepted and emitted by the Aeson instances.
 schemaVersion :: Int
-schemaVersion = 11
+schemaVersion = 12
 
 instance ToJSON Example
 instance FromJSON Example

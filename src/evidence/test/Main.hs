@@ -10,6 +10,7 @@ main = do
       rejected = checkInputs [False,False,True] not
       arrows = experiments (\_ _ _ t -> contrasts t)
   unless (passed singleton && contrasts singleton == ["False"] &&
+          counts singleton == (2,2) && counts (checkInputs [True,False,True] not) == (1,3) &&
           not (passed rejected) && contrasts rejected == ["False","True"])
     (fail "Contrast and predicate used different inputs")
   unless (["(False,False)","(False,True)"] `elem` arrows &&

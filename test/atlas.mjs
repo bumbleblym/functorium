@@ -99,6 +99,17 @@ if (scoped) {
   const agreement = relabel.lawBook.observations.find(t=>t.scope.kind==='sampled' && t.left===t.right)
   agreement.scope = {kind:'proof',contents:[[{kind:'reflexivity'}],['0','1']]}
   assert.throws(()=>projectCatalogue(relabel),/Invalid law derivation/)
+  if (raw.schemaVersion >= 12) {
+    const trial = structuredClone(raw)
+    const row = trial.lawBook.observations.find(t=>t.support==='maybe-catch')
+    assert.deepEqual(row.scope.evaluatedInputs,['(False,Nothing)','(False,Just False)'])
+    assert.equal(row.right,'6')
+    assert.equal(trial.lawBook.observations.find(t=>t.support==='list-distribution').right,'108375')
+    row.scope.evaluatedInputs[1] = row.scope.evaluatedInputs[0]
+    assert.throws(()=>projectCatalogue(trial),/Invalid finite trial/)
+    row.scope = {kind:'exhaustive',contents:['Bool',['False','True']]}
+    assert.throws(()=>projectCatalogue(trial),/Missing evaluated inputs/)
+  }
   if (raw.schemaVersion >= 11) {
     const changed = structuredClone(raw)
     const mixed = changed.lawAssessment.find(([,rule,,,heads])=>rule==='Conjecture' &&
@@ -651,7 +662,7 @@ function auditBook(classes) {
     }
     for (const [id] of papers) expected.set(address('publication',id),null)
   }
-  const current = [3,4,5,6,7,8,9,10,11].includes(raw.schemaVersion)
+  const current = [3,4,5,6,7,8,9,10,11,12].includes(raw.schemaVersion)
   const claims = new Set()
   const pending = new Set()
   for (const {source, entries:rows} of lawReadings) {

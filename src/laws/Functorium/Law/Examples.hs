@@ -42,19 +42,22 @@ declaredHeads ref =
 knownHead :: LawRef -> [Text] -> Bool
 knownHead ref key = length (filter ((==key) . snd) (declaredHeads ref)) == 1
 
-observe :: forall f a. (Typeable f, Eq a, Show a)
-        => Text -> Text -> Outcome -> Sides f a -> IO Observation
-observe support input expected (Sides ref _ x y) = do
+instanceFor :: forall f a. Typeable f => Sides f a -> IO [Text]
+instanceFor (Sides ref _ _ _) = do
   let constructor = typeRepTyCon (typeRep (Proxy @f))
       identity = (Just (tyConPackage constructor), Just (tyConModule constructor), tyConName constructor)
       matches = [Term.Former Term.Fun | constructor == typeRepTyCon (typeRep (Proxy @((->) Bool)))] ++
                 [h | n <- Map.keys C.byGHC,
                   (H.namePackage n,H.nameModule n,H.nameBase n) == identity,
                   Right (Term.App h []) <- [fromTH (H.ConT n)]]
-      result = if x == y then Agrees else Differs
-  inst <- case [i | ([Term.App h _],i) <- declaredHeads ref, h `elem` matches] of
+  case [i | ([Term.App h _],i) <- declaredHeads ref, h `elem` matches] of
     [i] -> pure i
     _ -> fail ("No unique instance for " ++ show (ref,identity))
+observe :: forall f a. (Typeable f, Eq a, Show a)
+        => Text -> Text -> Outcome -> Sides f a -> IO Observation
+observe support input expected sides@(Sides ref _ x y) = do
+  inst <- instanceFor sides
+  let result = if x == y then Agrees else Differs
   unless (result == expected) (fail ("Unexpected result for " ++ show (ref,inst,x,y)))
   let witness = Observation (LawSubject ref) inst input support (Text.pack (show x)) (Text.pack (show y)) Sampled
   unless (caseOutcome witness == result) (fail "The printed results do not preserve typed equality")
@@ -102,20 +105,16 @@ observeBook = do
   -- Stream this large table and publish its size, not its full products.
   let bounded values = concat [sequence (replicate k values) | k <- [0..3]]
       bits = [False,True]
-      fs = bounded [id,not,const False,const True]
+      fs = bounded (maps bits)
       xs = bounded bits
       domain = "Boolean function and value lists of length 0 to 3"
-      tests = [dist f g x | f <- fs, g <- fs, x <- xs]
-      count = length fs * length fs * length xs
-      agrees (Sides _ _ l r') = l == r'
-      total = length (filter agrees tests)
-      summary (Sides ref vars _ _) = Sides ref vars total count :: Sides [] Int
-  branch <- observe "list-distribution" domain Agrees (summary (dist [id] [not] bits))
+  branch <- table "list-distribution" domain [(f,g,x) | f <- fs,g <- fs,x <- xs] $
+    \(f,g,x) -> dist (map applyMap f) (map applyMap g) x
   fallback <- table "maybe-catch" "Every Bool and Maybe Bool"
-    [catchLaw x y | x <- bits,y <- Nothing : map Just bits]
+    [(x,y) | x <- bits,y <- Nothing : map Just bits] (uncurry catchLaw)
   failed <- observe "list-catch" "a = False, b = [True]" Differs (catchLaw False [True])
   more <- interactionCases
-  ((branch { caseScope = exhaustive domain xs } : fallback : failed : more) ++) <$> sequence
+  ((branch : fallback : failed : more) ++) <$> sequence
     [ quoted3 observe_Zip_Converse ([] :: [Int]) [n] [n]
     , reason "list-order"
         "a = [id], b = [succ], c = [0]" Agrees (dist [id] [inc] [n])
@@ -149,43 +148,51 @@ observeBook = do
 
 -- Observe the very same checked terms as the book. A complete finite
 -- table is evidence only for the domain named alongside it.
-table :: (Eq a, Show a, Typeable f) => Text -> Text -> [Sides f a] -> IO Observation
-table key domain rows@(one@(Sides r vs _ _):_) = do
-  let left = [a | Sides _ _ a _ <- rows]
-      right = [b | Sides _ _ _ b <- rows]
-  t <- observe key domain Agrees (combine one r vs left right)
-  pure t { caseScope = exhaustive domain left }
-  where
-    combine :: Sides g a -> LawRef -> [String] -> [a] -> [a] -> Sides g [a]
-    combine _ = Sides
-table _ _ [] = fail "No cases in witness table"
+table :: (Eq x, Show x, Eq a, Typeable f)
+      => Text -> Text -> [x] -> (x -> Sides f a) -> IO Observation
+table key domain xs@(x:_) run = do
+  let one@(Sides ref _ _ _) = run x
+      agrees v = case run v of
+        Sides r _ a b -> r == ref && a == b
+  inst <- instanceFor one
+  let row = exhaustive (LawSubject ref) inst domain key (checkInputs xs agrees)
+  unless (caseOutcome row == Agrees) (fail ("Unexpected disagreement for " ++ show (ref,inst)))
+  pure row
+table _ _ [] _ = fail "No cases in witness table"
+
+-- A total Boolean function is exactly its pair of outputs.
+maps :: [a] -> [(a,a)]
+maps xs = (,) <$> xs <*> xs
+
+applyMap :: (a,a) -> Bool -> a
+applyMap (x,y) b = if b then x else y
 
 interactionCases :: IO [Observation]
 interactionCases = do
   let bits = [False,True]
-      allMaps xs = [\b -> if b then x else y | x <- xs,y <- xs]
       evaluateAtBoth f = map f bits
       ps = (,) <$> bits <*> bits
-      unit k sides = table k "The sole unit input" [sides]
+      unit k = table k "The sole unit input" [()]
   sequence
     [ observe "zip-apply" "x = [1,2], y = [3,4]" Differs
         (observe_MonadZip_ApplyPair [1,2 :: Int] [3,4 :: Int])
     , observe "choice-order" "f = [(+1),(*2)], x = [2], y = [4]" Differs
         (observe_Alt_ArgumentChoice [(+1),(*2)] [2 :: Int] [4])
     , table "reader0" "Every pair of Bool → Bool functions, at both arguments"
-        [fmap (\(a,b) -> (evaluateAtBoth a,evaluateAtBoth b)) (observe_Applicative_ProjectPair x y)
-        | x <- allMaps bits,y <- allMaps bits]
+        (maps ps) $ \(x,y) -> fmap (\(a,b) -> (evaluateAtBoth a,evaluateAtBoth b))
+          (observe_Applicative_ProjectPair (applyMap x) (applyMap y))
     , table "reader1" "Every Bool → (Bool,Bool) function, at both arguments"
-        [fmap evaluateAtBoth (observe_Applicative_PairProjections p) | p <- allMaps ps]
-    , unit "reader2" (observe_Applicative_DiscardUnit @((->) Bool) ())
-    , table "reader3" "The unique total Bool → () function" [fmap evaluateAtBoth (observe_Applicative_RebuildUnit (const ()))]
+        (maps ps) (fmap evaluateAtBoth . observe_Applicative_PairProjections . applyMap)
+    , unit "reader2" (observe_Applicative_DiscardUnit @((->) Bool))
+    , table "reader3" "The unique total Bool → () function" (maps [()])
+        (fmap evaluateAtBoth . observe_Applicative_RebuildUnit . applyMap)
     , observe "maybe0" "x = Nothing, y = Just True" Differs
         (observe_Applicative_ProjectPair (Nothing :: Maybe Bool) (Just True))
-    , table "maybe1" "Every Maybe (Bool,Bool)" [observe_Applicative_PairProjections p | p <- Nothing:map Just ps]
-    , unit "maybe2" (observe_Applicative_DiscardUnit @Maybe ())
+    , table "maybe1" "Every Maybe (Bool,Bool)" (Nothing:map Just ps) observe_Applicative_PairProjections
+    , unit "maybe2" (observe_Applicative_DiscardUnit @Maybe)
     , observe "maybe3" "u = Nothing" Differs (observe_Applicative_RebuildUnit Nothing)
     , observe "list0" "x = [1], y = []" Differs (observe_Applicative_ProjectPair [1 :: Int] ([] :: [Int]))
     , observe "list1" "p = [(1,3),(2,4)]" Differs (observe_Applicative_PairProjections [(1,3),(2 :: Int,4 :: Int)])
-    , unit "list2" (observe_Applicative_DiscardUnit @[] ())
+    , unit "list2" (observe_Applicative_DiscardUnit @[])
     , observe "list3" "u = []" Differs (observe_Applicative_RebuildUnit [])
     ]

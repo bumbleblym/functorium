@@ -2,7 +2,7 @@
 // already contains its display fields. Never mutate the imported JSON.
 export function projectCatalogue(data) {
   if (data.schemaVersion === 1) return data
-  const current = [3,4,5,6,7,8,9,10,11].includes(data.schemaVersion)
+  const current = [3,4,5,6,7,8,9,10,11,12].includes(data.schemaVersion)
   if (!current && data.schemaVersion !== 2) throw new Error('Unsupported catalogue version')
   const {symbols,blocks,contexts,quotations,claims:facts,modules,works,editorial,observations,articles} = data.lawBook
   const reviewed = data.schemaVersion >= 8
@@ -188,6 +188,8 @@ export function projectCatalogue(data) {
   const proposalCases = [], lawCases = []
   for (const raw of observations) {
     const row = {...raw,law:raw.subject ?? raw.law}
+    if (data.schemaVersion >= 12 && row.scope?.kind === 'exhaustive' && !row.scope.evaluatedInputs)
+      throw Error('Missing evaluated inputs')
     if (row.law.proposal) {
       const statement = support.get(row.support)
       if (!statement) throw Error('Missing evidence '+row.support)
@@ -268,7 +270,17 @@ function proves({premises,expressions},steps) {
 
 // A counterexample survives any scope. Agreement requires both a
 // declared domain and distinct values before it can raise support.
-export function witnessResult({left,right,scope},term) {
+export function witnessResult({left,right,scope,input},term) {
+  if (scope?.kind === 'exhaustive' && scope.evaluatedInputs) {
+    const xs = scope.evaluatedInputs
+    const m = Number(left), n = Number(right)
+    if (!input?.trim() || !Array.isArray(xs) || xs.some(x=>!x.trim()) || new Set(xs).size!==xs.length ||
+        !Number.isSafeInteger(m) || !Number.isSafeInteger(n) || String(m)!==left || String(n)!==right ||
+        m<0 || m>n || xs.length>Math.min(2,n) || (xs.length===0)!==(n===0) || 'contents' in scope)
+      throw Error('Invalid finite trial')
+    if (m!==n) return 'Counterexample'
+    return xs.length===2 ? 'Checked' : 'Vacuous'
+  }
   if (scope?.kind === 'proof' && (left !== right || !term || !proves(term,scope.contents[0])))
     throw Error('Invalid law derivation')
   if (left !== right) return 'Counterexample'
