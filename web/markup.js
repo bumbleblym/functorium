@@ -10,7 +10,7 @@ export const esc = value => String(value)
 // Editorial citations are plain text. Escape everything except a complete
 // HTTPS address explicitly placed between parentheses.
 export const referenceText = text => esc(text).replace(/\((https:\/\/[^\s()&]+)\)/g,
-  (_,url)=>'(<a href="'+url+'" target="_blank" rel="noopener noreferrer">source</a>)')
+  (_,url)=>'(<a href="'+url+'" target="_blank" rel="noopener noreferrer">'+url+'</a>)')
 
 export function domainDetails(axes) {
   if (!axes) return ''

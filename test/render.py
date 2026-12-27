@@ -3610,9 +3610,9 @@ def check_hierarchy(browser, url):
         fresh_document(page, url + f"?mixed={w}#page=functor&layer=proposed&selected=ComonadApply")
         proposal = page.locator(".proposal").filter(has_text="Apply → ComonadApply")
         proposal.locator(".modelResult").first.wait_for()
-        assert "Checked" not in proposal.locator("summary").inner_text()
-        assert "Rule change" in proposal.locator("summary").inner_text()
-        assert "Counterexample" not in proposal.locator("summary").inner_text()
+        assert "Checked" not in proposal.locator(":scope > summary").inner_text()
+        assert "Rule change" in proposal.locator(":scope > summary").inner_text()
+        assert "Counterexample" not in proposal.locator(":scope > summary").inner_text()
         for name, role in [("Store · Applicative","Contrast"), ("Env","Witness")]:
             model = proposal.locator(".modelResult").filter(has=page.get_by_text(name,exact=True))
             assert model.is_visible() and model.locator("strong").inner_text() == "Checked"
