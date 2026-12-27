@@ -7,6 +7,18 @@ export const esc = value => String(value)
   .replaceAll('>', '&gt;')
   .replaceAll('"', '&quot;')
 
+// Editorial citations are plain text. Escape everything except a complete
+// HTTPS address explicitly placed between parentheses.
+export const referenceText = text => esc(text).replace(/\((https:\/\/[^\s()&]+)\)/g,
+  (_,url)=>'(<a href="'+url+'" target="_blank" rel="noopener noreferrer">source</a>)')
+
+export function domainDetails(axes) {
+  if (!axes) return ''
+  const sizes = axes.map(d=>d.length)
+  return '<details class="domain"><summary>Inputs · '+sizes.join(' × ')+'</summary>'+
+    axes.map(d=>'<pre>'+esc(d.length?d.join(' · '):'∅')+'</pre>').join('')+'</details>'
+}
+
 export const classLabel = id => esc(id).replace(/(?=With[A-Z])|(?<=\.)/g, '<wbr>')
 export const fmt = text => esc(text).replace(/`([^`]+)`/g, '<code>$1</code>')
 

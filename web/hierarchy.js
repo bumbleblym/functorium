@@ -1,5 +1,5 @@
 import { catalogue, classParents, operations, pinLink } from './data.js'
-import { codeBlock, esc } from './markup.js'
+import { codeBlock, esc, domainDetails, referenceText } from './markup.js'
 import guide from './guide.json' with { type: 'json' }
 
 const { hierarchy, lawBook } = catalogue
@@ -10,6 +10,7 @@ export const renames = new Map(hasLayers && catalogue.schemaVersion < 6
   : hierarchy?.evidence.renames)
 export const candidates = new Map()
 export const retired = new Set()
+const adjunctions = new Map(), familySources = new Map()
 const claims = new Map(), rationales = new Map(), optics = []
 const edgeKey = (a,b) => 'edge/' + a + '/' + b
 export const supportLabels = {Stated:'Stated', Proposed:'Proposed', ByType:'By type', ByLaws:'By laws', Supported:'Supported', Checked:'Checked', Proved:'Proved'}
@@ -46,6 +47,21 @@ function read(passages, publication) {
           candidates.set(a,{alias:b,kind:'Proposed class'})
           link('class/'+a,[a],a)
           break
+        case 'slotFamily': familySources.set(a,text); break
+        case 'adjoints':
+          for (const id of [a,b]) adjunctions.set(id,{left:a,right:b,text})
+          break
+        case 'fillSlot': {
+          const {equations,parents} = catalogue.slots.get(a)
+          if (equations.length) {
+            rationales.set(a,text)
+            for (const p of parents) parent(p,a)
+          } else {
+            retired.add(a)
+            link('retire/'+a,[a],'Remove '+a,{replacements:parents})
+          }
+          break
+        }
         case 'parentsOf':
           rationales.set(a,text)
           for (const p of b) parent(p,a)
@@ -132,8 +148,33 @@ function modelDetails(heads,tests) {
       '</code> · '+(role ? role+' · ' : '')+'<strong>'+esc(label)+'</strong></p>' +
       (role ? '<p>'+esc(role==='Contrast' ? 'Expected a difference' : 'Expected agreement')+
         (finding==='Vacuous'?' · no distinct inputs':finding==='Passed'?' · supports the proposal':finding==='Falsified'?' · refutes the proposal':' · sample only')+'</p>' : '') +
-      rows.map(t=>'<p>'+(rows.length>1?esc(t.result)+' · ':'')+esc(t.scope)+'</p><small>Domain · '+esc(t.domain)+'</small>').join('')+'</div>'
+      rows.map(t=>'<p>'+(rows.length>1?esc(t.result)+' · ':'')+referenceText(t.scope)+'</p><small>Domain · '+esc(t.domain)+'</small>'+domainDetails(t.axes)).join('')+'</div>'
   }).join('')
+}
+
+export function adjunctionDetails(id) {
+  if (!adjunctions.has(id)) return ''
+  const {left,right,text} = adjunctions.get(id)
+  return '<section class="adjunction"><h3>Product and reader</h3><div>'+button(left)+
+    ' ⊣ '+button(right)+'</div><p>'+esc(text)+'</p>'+
+    '<details><summary>Currying both ways</summary>'+codeBlock(guide.snippets.Adjoints,'Product and reader','')+'</details></section>'
+}
+
+function slotDetails(id) {
+  const slot = catalogue.slots?.get(id)
+  if (!slot) return ''
+  const {owner,signature,operation,equations,parents} = slot
+  const siblings = [...catalogue.slots].filter(([k,s])=>k!==id && s.owner===owner)
+  const equationsText = equations.length ? equations.map(law=>
+    '<div class="law"><h4>'+esc(law.name)+'</h4><pre>'+esc(law.equation)+'</pre></div>').join('') :
+    '<p>No compatibility equations. The two constraints stand independently.</p>'+parents.map(button).join(' + ')
+  const example = guide.snippets[id]
+  const code = example && candidates.has(id) ? '<details><summary>Traversal in Haskell</summary>'+
+    codeBlock(example,id,'{-# LANGUAGE RankNTypes #-}'+(id==='AffineShape'?'\n'+guide.snippets.SingletonShape:''))+'</details>' : ''
+  return '<section class="slotLaws"><h3>Operation slot</h3><pre>'+esc(signature)+'</pre>'+
+    (operation?'<pre>'+esc(operation)+'</pre>':'')+equationsText+code+
+    (siblings.length?'<p>Same laws · '+siblings.map(([k])=>button(k)).join(' ')+'</p>':'')+
+    (id!==owner ? '<small>'+referenceText(familySources.get(owner))+'</small>':'')+'</section>'
 }
 
 export function proposalDetails(id) {
@@ -146,7 +187,7 @@ export function proposalDetails(id) {
     const url = path && publication.url.endsWith('/src/') ? publication.url+path : publication?.url
     const credit = publication ? link(url,publication.title+(publication.at?' · '+publication.at:'')) : 'Functorium'
     const pair = mapping?.map(ref=>esc(ref.lawOwner.class+' · '+ref.lawName)).join(' ↔ ')
-    return `<p>${esc(text)}</p>
+    return `<p>${referenceText(text)}</p>
       ${pair ? '<p>'+pair+'</p>' : ''}
       ${replacements ? '<p>Replace with '+replacements.map(button).join(' + ')+'</p>' : ''}
       ${requires ? '<p>Depends on '+requires.map(button).join(' → ')+'</p>' : ''}
@@ -178,10 +219,12 @@ export function proposalDetails(id) {
     <h2>${esc(candidates.get(id)?.kind ?? 'Proposed hierarchy')}</h2>
     ${alias && alias!==id ? '<p>Working name · '+esc(alias)+'</p>' : ''}
     ${parents.length ? '<p>Direct parents</p><div class="proposalParents">'+parents.join('')+'</div>' : ''}
+    ${slotDetails(id)}
+    ${adjunctionDetails(id)}
     ${rows.map(detail).join('')}
     ${opticsExample(id)}
-    ${rationale && !alias ? '<p>'+esc(rationale)+'</p>' : ''}
-    ${!rows.length && !rationale ? '<p>No change proposed for this class.</p>' : ''}
+    ${rationale && !alias && !rows.some(r=>r.sources.some(s=>s.text===rationale)) ? '<p>'+referenceText(rationale)+'</p>' : ''}
+    ${!rows.length && !rationale && !adjunctions.has(id) ? '<p>No change proposed for this class.</p>' : ''}
     ${removed.length ? '<details><summary>Dropped since the pinned release</summary><p>'+removed.join('<br>')+'</p></details>' : ''}
     <small>Compared with ${link('https://github.com/bumbleblym/functorium/tree/'+previous.revision,previous.revision.slice(0,7))}. Checks apply to the named model.</small>
   </section>`

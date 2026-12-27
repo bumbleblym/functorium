@@ -100,6 +100,11 @@ if (scoped) {
   agreement.scope = {kind:'proof',contents:[[{kind:'reflexivity'}],['0','1']]}
   assert.throws(()=>projectCatalogue(relabel),/Invalid law derivation/)
   if (raw.schemaVersion >= 13) {
+    const altered = structuredClone(raw)
+    const proposals = altered.lawBook.statements.flatMap(s=>s.conclusions).filter(x=>x.kind==='proposes').map(x=>x.contents)
+    const family = proposals.find(p=>p.kind==='slotFamily' && p.contents[0]==='ComonadApply')
+    family.contents[3][0] = 'Missing'
+    assert.throws(()=>projectCatalogue(altered),/Missing slot law/)
     const lost = structuredClone(raw)
     const [law,heads] = lost.lawBook.trials.find(([,hs])=>hs.some(([,,w])=>w))
     const [head,,witness] = heads.find(([,,w])=>w)

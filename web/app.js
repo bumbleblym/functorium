@@ -1,12 +1,12 @@
 import { icon } from './icons.js'
-import { classLabel, codeBlock, esc, fmt, lawMarkup } from './markup.js'
+import { classLabel, codeBlock, esc, fmt, lawMarkup, domainDetails, referenceText } from './markup.js'
 import { bindSheetGestures } from './sheet.js'
 import { setupOperations } from './operations.js'
 import { operationDetails, provisionGraph, tableView } from './atlas.js'
 import { byId, pairFor, vertices } from './space.js'
 import { operations, providersOf, slices, entries, pairings, structuralLinks, contrasts, sourceRoots, papers, lawCredits, lawAddress, citationTitle, edition, targetLink, pinLink, quotesFor } from './data.js'
 import { branches, extraBranches, branchFrame, nearbyFrame } from './branches.js'
-import { candidates, hasLayers, retired, supportLabels, proposalDetails } from './hierarchy.js'
+import { candidates, hasLayers, retired, supportLabels, proposalDetails, adjunctionDetails } from './hierarchy.js'
 import { compactLayout, unionLayout, pathFor, nodeW, nodeH } from './graph.js'
 import { pages, pageById, libraries, slotOf, locate, unionOf, graphLayer, readRoute, writeRoute } from './model.js'
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
@@ -324,9 +324,9 @@ function lawList({ id, laws, cases, lawSource: source, credits, readings, pkg, v
     const example = ({instance,input,left,right,outcome,support,binds,scope:trial,result:scopeResult}) => {
       const result = outcome === 'Agrees' ? 'Example agrees' + (scopeResult ? ' · '+scopeResult : '') : (binds ?? scope === 'Required') ? 'Law violation' : 'Counterexample'
       return `<li><b>${result}</b> · <code>${esc(instance)}</code><br><code>${esc(input)}</code>` +
-        (trial?.evaluatedInputs ? '<br>'+esc(left)+' of '+esc(right)+' comparisons agree' :
+        (trial?.evaluatedInputs ? '<br>'+esc(left)+' of '+esc(right)+' comparisons agree'+domainDetails(trial.axes) :
           `<br><code>${esc(left)} ${outcome === 'Agrees' ? '=' : '≠'} ${esc(right)}</code>`) +
-        (support ? '<br>' + (support.kind === 'byQuotation' ? 'Witness and results from the source.' : esc(support.contents)) : '') + '</li>'
+        (support ? '<br>' + (support.kind === 'byQuotation' ? 'Witness and results from the source.' : referenceText(support.contents)) : '') + '</li>'
     }
     const results = carriers.map(({instance,level,finding}) => {
       const label = {Falsified:'Fails',LazyOnly:'Up to laziness',SampleOnly:'Sample agrees',
@@ -420,7 +420,7 @@ function showDetails() {
   </header>
   <div class="detailBody" tabindex="0" role="region" aria-label="Details for ${esc(d.id)}">
     <div class="hero"><p class="lead">${esc(d.description)}</p>${presentationSwitch(d.id)}</div>
-    ${state.layer==='proposed' ? proposalDetails(slotOf(d.id)) : ''}
+    ${state.layer==='proposed' ? proposalDetails(slotOf(d.id)) : adjunctionDetails(d.id)}
     ${d.kind === 'class' ? provisionGraph(d.id) : ''}
     ${rows.join('')}
   </div>`

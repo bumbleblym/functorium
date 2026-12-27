@@ -203,7 +203,7 @@ export function projectCatalogue(data) {
       if (data.schemaVersion>=13 && (row.law.proposal!==statement.key ||
           row.instance.length!==1 || statement.name!==row.instance[0])) throw Error('Wrong proposal model')
       proposalCases.push({role:statement.role,key:row.law.proposal,head:row.instance,model:row.instance.join(' '),
-        scope:statement.contents,domain:row.input,result:witnessResult(row)})
+        scope:statement.contents,axes:row.scope?.axes,domain:row.input,result:witnessResult(row)})
       continue
     }
     const id = ownerId(row.law.lawOwner)
@@ -243,7 +243,7 @@ export function projectCatalogue(data) {
       if (!witnesses.has(id)) throw Error('Missing law witness '+id)
       for (const t of witnesses.get(id))
         proposalCases.push({key,role,head:t.head,model:t.instance,scope:t.law.lawName,
-          domain:t.input,result:t.result})
+          axes:t.scope?.axes,domain:t.input,result:t.result})
     }
   }
   if (data.schemaVersion >= 12) {
@@ -261,8 +261,63 @@ export function projectCatalogue(data) {
     for (const [k,{heads}] of assessment) checkFindings(k,heads,observed.get(k) ?? [])
   }
   const atlas = data.schemaVersion < 10 ? data.atlas : projectInteractions(data.atlas,concepts,lawCases,lawSources)
-  return {...data,atlas,concepts,lawSources,lawCredits,lawSets,lawCases,proposalCases,
+  const slots = data.schemaVersion>=13 ? instantiate(data,definitionsByLaw,env,methods) : new Map()
+  return {...data,atlas,concepts,lawSources,lawCredits,lawSets,lawCases,proposalCases,slots,
     lawRecord:{packages:[...packages.values()],documents,unread:data.lawBook.pending}}
+}
+
+// Instantiate references in the printer environment. In particular a
+// prefix zip application does not inherit the infix fixity of (<@>).
+function instantiate(data,definitions,env,methods) {
+  const proposals = data.lawBook.statements.flatMap(s=>s.conclusions)
+    .filter(d=>d.kind==='proposes').map(d=>d.contents)
+  const families = new Map(), slots = new Map()
+  for (const {kind,contents:[owner,op,shape,laws]} of proposals) if (kind==='slotFamily') {
+    if (families.has(owner) || new Set(laws).size!==laws.length || !methods(owner).has(op))
+      throw Error('Invalid slot family '+owner)
+    families.set(owner,{op,shape,laws})
+  }
+  const method = (c,m)=>r=>r.kind==='method' && r.class===c && r.name===m && !r.instance
+  for (const {kind,contents:[target,owner,binding]} of proposals) if (kind==='fillSlot') {
+    const family = families.get(owner)
+    const parents = data.hierarchy.projection.slotParents[target]
+    if (!family || slots.has(target) || !parents) throw Error('Unknown or duplicate slot '+target)
+    const {op,shape,laws} = family, arg = binding.contents
+    const use = method(owner,op)
+    let replacement, transformation, signature, operation
+    if (binding.kind==='viaEffect' && shape.kind==='traversal') {
+      const effect = {
+        ApplicativeEffect:['Applicative g',undefined],
+        PointedEffect:['(Functor g, Pointed g)','a point-preserving natural transformation'],
+        FunctorEffect:['Functor g','a natural transformation']
+      }[arg]
+      if (!effect) throw Error('Invalid traversal effect')
+      transformation = effect[1]
+      signature = 'traverse :: '+effect[0]+' => (a -> g b) -> t a -> g (t b)'
+      operation = arg==='PointedEffect' ? 'point :: a -> g a' : ''
+    } else if (shape.kind==='applicationOf') {
+      if (binding.kind==='viaMethod') {
+        replacement = env.refs.find(method(...arg))
+        if (!replacement) throw Error('Unknown slot method')
+        operation = 'Use '+arg[0]+'’s declared operation.'
+      } else if (binding.kind==='viaZip') {
+        replacement = {kind:'local',name:'zipApply'}
+        operation = 'zipApply = zipWith ($)'
+      } else throw Error('Invalid application slot')
+      signature = (env.fixities.get(replacement)?'('+replacement.name+')':replacement.name)+' :: w (a -> b) -> w a -> w b'
+    } else if (shape.kind==='pairingOf' && binding.kind==='viaZip') {
+      signature = op+' :: m a -> m b -> m (a, b)'
+    } else throw Error('Invalid slot shape')
+    const local = {...env,transformation,refs:env.refs.map(r=>use(r) && replacement ? replacement : r)}
+    const equations = laws.map(name=>{
+      const tree = definitions.get(JSON.stringify([owner,name]))
+      if (!tree || !projectLaw(tree,env,methods(owner)).identifiers.some(use))
+        throw Error('Missing slot law '+owner+' '+name)
+      return projectLaw(tree,local,methods(owner))
+    })
+    slots.set(target,{owner,signature,operation,equations,parents})
+  }
+  return slots
 }
 
 function groupRows(rows,key) {
@@ -514,7 +569,7 @@ export function projectLaw(tree,env,scope) {
     if (kind === 'define') write(['let ',c[0],' = ',render(c[1]),' in\n'])
     if (kind === 'assuming') write([render(c[0]),equality,render(c[1]),'  ⇒  '])
     if (kind === 'strict') write(['strict ',render(c),'  ⇒  '])
-    if (kind === 'transformation') write([render(c[1]),' is an ',c[0],'  ⇒  '])
+    if (kind === 'transformation') write([render(c[1]),' is ',env.transformation ?? 'an '+c[0],'  ⇒  '])
   }
   write(join(expressions.map((e,i) => render(e,null,null,expressions.filter((_,j) => i !== j))),equality))
   const equation = spans.map(s => typeof s === 'string' ? s : s[1]).join('')

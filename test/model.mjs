@@ -282,7 +282,7 @@ if (hasLayers) {
       {Union:'Branch Lookup Semialign', TotalLookup:'Lookup',Representable:scoped?'TotalLookup Distributive':'Union Fallback TotalLookup Distributive'}),
     Divise:'Contravariant Inply',
     Decide:'Contravariant Inalt', Divisible:'Divise Inplicative', Conclude:'Decide Inplus',
-    Decidable:'Divisible Conclude Internative', Filterable:'Functor', AffineShape:'Functor',
+    Decidable:'Divisible Conclude Internative', Filterable:'Functor', AffineShape:catalogue.schemaVersion>=13?'Traversable':'Functor',
     SingletonShape:'AffineShape', ...(scoped ? {Phantom:'Contravariant Witherable AffineShape'} :
       {Phantom:'Functor Contravariant',EmptyShape:'Phantom Alternative Decidable Filterable AffineShape Representable'}),
     ...(catalogue.schemaVersion>=13?{ComonadZip:'Comonad ZipAssociative'}:{}),
@@ -330,6 +330,32 @@ if (hasLayers) {
     const html = proposalDetails('ComonadApply')
     if (catalogue.schemaVersion>=13) {
       assert.doesNotMatch(edge.change,/Counterexample|Refuted/)
+      const {slots} = catalogue
+      const equations = id=>slots.get(id).equations.map(l=>l.equation).join('\n')
+      assert.match(equations('ComonadApply'),/extract \(p <\.> q\)/)
+      assert.match(equations('ComonadZip'),/duplicate \(zipApply p q\)/)
+      assert.doesNotMatch(equations('ComonadApply')+equations('ComonadZip'),/<@>/)
+      assert.equal(equations('MonadZip'),'')
+      assert.match(proposalDetails('MonadZip'),/No compatibility equations/)
+      assert.match(proposalDetails('ComonadZip'),/retracting zip/)
+      assert.match(html,/Store · left focus/)
+      const base = slots.get('Traversable').equations
+      for (const id of ['SingletonShape','AffineShape']) {
+        const laws = slots.get(id).equations
+        assert.deepEqual(laws.map(l=>[l.name,l.expressions]),base.map(l=>[l.name,l.expressions]))
+        assert.match(proposalDetails(id),/Traversal in Haskell/)
+        assert.doesNotMatch(equations(id),/ApplicativeTransformation/)
+      }
+      assert.match(equations('AffineShape'),/point-preserving/)
+      assert.match(equations('SingletonShape'),/is a natural transformation/)
+      assert.match(proposalDetails('SingletonShape'),/duplicate x = x &lt;\$ x/)
+      assert.match(proposalDetails('AffineShape'),/f₀ \+ f₁ × a/)
+      for (const id of ['SingletonShape','Representable']) {
+        const page = proposalDetails(id)
+        assert.match(page,/Product and reader/)
+        assert.match(page,/f a ≅ \(S, a\)/)
+        assert.match(page,/a → \(S → b\)/)
+      }
       assert.match(html,/Contrast · <strong>Checked/)
       assert.match(html,/Witness · <strong>Checked/)
     } else {

@@ -446,6 +446,11 @@ path.wire[data-level]:not([data-level=""]):not(.dep){stroke:var(--muted)}
 .proposalList{margin:0 0 22px;overflow-wrap:anywhere;font-size:var(--font-md)}
 .proposalList p{line-height:1.5;margin:8px 0}
 .proposalList small{display:block;color:var(--muted);font-size:var(--font-sm);margin:6px 0}
+.slotLaws,.adjunction{margin:16px 0;padding:12px;border-radius:12px;background:var(--panel);border:1px solid var(--line)}
+.slotLaws h3,.adjunction h3{margin:0 0 10px}
+.slotLaws .law{margin:8px 0}
+.domain pre{max-height:9em;overflow:auto;padding:6px 0}
+.domain summary{cursor:pointer;color:var(--muted);font-size:var(--font-sm)}
 .modelResult{border-left:2px solid var(--muted);padding-left:10px;margin:14px 0}
 .modelResult[data-finding=Passed]{border-color:var(--accent)}
 .modelResult p{margin:3px 0}
