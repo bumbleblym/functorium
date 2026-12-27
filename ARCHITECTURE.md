@@ -18,7 +18,7 @@ in [References](REFERENCES.md), outside the exported catalogue.
 | Document | Source and interpretation |
 | --- | --- |
 | `catalogue.json` | Class declarations, packages, presentations, law index and operation atlas. [data.js](web/data.js) indexes the entire catalogue for search and comparison before filtering the graph. |
-| `operations.json` | Standalone projection of the cube cells in the atlas. [Operations](src/Functorium/Operations.hs) derives signatures from coordinates. [Term](src/core/Functorium/Term.hs) defines and renders the syntax. A bare operation encodes structural fields. [Model](src/Functorium/Model.hs) selects the first binary provider as the primary graph link. |
+| `operations.json` | Standalone projection of the cube cells in the atlas. [Operations](src/Functorium/Operations.hs) derives signatures from coordinates. [Term](src/core/Functorium/Term.hs) defines and renders the syntax. A bare operation encodes structural fields. [Model](src/Functorium/Model.hs) selects the first binary provider as the primary link to Orion. |
 | `guide.json` | [Guide](src/Functorium/Guide.hs) links each operation and unit to all its providers, sources, diagram paths and examples. The build embeds marked definitions from [Constructions](src/evidence/Functorium/Constructions.hs) so the displayed code is what Cabal compiles. |
 | `comparisons.json` | Standalone projection of the atlas pairs and interactions. [Edges](src/Functorium/Edges.hs) enumerates differences. [Interactions](src/Functorium/Interactions.hs) attaches evidence to groups of operations independently of adjacency. |
 
@@ -68,7 +68,7 @@ compiled declaration and pairs up its binders with the signature.
 Keep all declared methods in a component. Omit a derived edge if that class already declares
 a method there. For example, Functor supplies product strength through
 fmap. Its separate construction still passes the evidence checks.
-Class nodes live in `concepts`. The graph reads direct GHC constraints
+Class nodes live in `concepts`. Orion reads direct GHC constraints
 from `atlas.superclasses`. Each edge carries the local binders and
 ordered arguments as well as the rendered constraint. A `classParent`
 has no local binders and only bare variables as arguments. Follow only
@@ -309,7 +309,7 @@ method in the binary component can supply its conversion name. Its class
 must document at least one operation and every documented operation must
 be symbolic. This excludes unit conversions even if a class provides both
 maps. Coordinates select the guide examples. Provider order still controls
-the primary graph link. Rank the remaining presentations by structural
+the primary link to Orion. Rank the remaining presentations by structural
 name, mapping action, other slice coordinate, unit and method, preferring
 introductory methods. Break ties by name and term together.
 
@@ -477,7 +477,7 @@ proves neither minimality nor coherence with a unit.
 ### Guide and signatures
 
 The guide keeps `operationClasses` and `unitClasses` separate. Only an
-operation provider can be the primary graph link. The mapping class
+operation provider can be the primary link to Orion. The mapping class
 supplies variance even where neither list contains it. Keep a graph
 extension distinct from a class that supplies a unit. Scope compiled
 examples to one signature using the canonical operation name or the
@@ -600,7 +600,7 @@ assumptions, including totality and naturality.
 
 [style.css](web/style.css) defines the neutral palette, accent, four type
 sizes, safe-area insets, application header and inspector rhythm. The
-same tokens are available to the graph, comparisons, catalogue search,
+same tokens are available to Orion, comparisons, catalogue search,
 guide and generated licences page. [operations.css](web/operations.css)
 owns projection-specific contrast, geometry and responsive sheet rules.
 The stage can tint its background within the current theme.
@@ -617,12 +617,12 @@ affects its inspector. Opening details preserves the diagram camera.
 [appearance.js](web/appearance.js) runs synchronously before styles in
 both documents. It resolves system appearance and persists explicit overrides only. [app.js](web/app.js) binds
 the theme button and owns selection, history, dialogs and page transitions.
-The graph inspector and comparison columns use the same section definitions.
+The Orion inspector and comparison columns use the same section definitions.
 Use the catalogue kind to choose headings, including when a class and a
 presentation appear side by side. A focused search field exposes
 its active result with `aria-activedescendant`.
 
-## Hierarchy graph
+## Orion
 
 | Concern | Owner | Invariant |
 | --- | --- | --- |
@@ -699,7 +699,7 @@ can determine its direction.
 Current shows its own edges and omits proposed-only labels. A toggle
 preserves positions, paths and the camera. Clip wires at the viewport even
 when one endpoint is outside it. Filters retain slots in the DOM so a focused path can reveal
-excluded prerequisites. Comparison suspends the graph and restores the
+excluded prerequisites. Comparison suspends Orion and restores the
 viewport if its dimensions still match.
 
 [Branches](web/branches.js) frame packages present on the Functor page.
@@ -870,7 +870,7 @@ the last operation available for inspection. Compare adds
 `compare=1`, `a` and `b`. Pan, zoom and the theme are local.
 
 Orion owns the `orion` route key. Unknown routes return to Atlas.
-A link to a former Monoidal forms entry opens its class slot directly.
+Selecting a presentation in Orion opens its class slot directly.
 
 ## Duality
 

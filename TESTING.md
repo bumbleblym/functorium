@@ -276,7 +276,7 @@ empty documentation and a mix of symbolic and alphabetic operations.
 Run `python3 -B test/render.py --group catalogue` for the selection journey.
 Trace Apply to pairing and exclude choice while changing cells and
 reloading. Follow the list disagreement from the cube through Closed to
-the graph, then search for an unsliced method and reload the route.
+Orion, then search for an unsliced method and reload the route.
 Check the native chart name, icon hit areas and table heading on
 phone and desktop layouts. Exercise focus, the projection buttons,
 the pill at intermediate widths and reduced motion in both directions.
@@ -501,7 +501,7 @@ Test an omitted method
 even when another method of that class remains. For a method shared by
 several cells, remove each canonical provider in turn and require the
 index check to fail. Keep instance indices fixed and additional constraints
-visible in the graph. Reify `Foldable.foldMap` with both its owner and
+visible in Orion. Reify `Foldable.foldMap` with both its owner and
 its method constraint, then check that projection retains `Monoid m`.
 Inspect the equality operands of the reindexed zip independently of
 witness rejection. The [fold and unfold examples](REDUCTION.md#folding-and-unfolding-lists)
@@ -849,7 +849,7 @@ against each revision's site. Use these samples for diagnosis only.
 Omitting the engine runs all three Playwright engines. A viewport alone
 selects the coordinate matrix, including every operation, chart, projection
 and theme. Reuse a clean tab for the coordinate matrix, with a fresh
-document for each viewport and projection and a fresh context on failure. Apply the same rule within the provider and graph sheet
+document for each viewport and projection and a fresh context on failure. Apply the same rule within the provider and Orion sheet
 matrices. Change the query string, require a fresh document response and
 check that the case leaves both storage areas empty. Keep independent
 contexts for storage tests. Other groups own their resize and gesture sequences. Combine
