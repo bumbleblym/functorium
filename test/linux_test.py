@@ -67,7 +67,7 @@ def native(path, arch, failures, component="native"):
                 expected.append(name)
                 assert f".#checks.{platform.machine()}-linux.{name}" in calls[name]
         expected += ["haskell", "combined", "flake", "wrapper-controls",
-                     "haddock-controls", "dependency-controls"]
+                     "haddock-controls", "dependency-controls", "versions-controls"]
         assert list(calls).index("haskell") < list(calls).index("combined")
     prefix = ("nix", "build", "--no-update-lock-file")
     assert [k for k in calls if k in names] == names
