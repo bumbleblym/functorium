@@ -3,7 +3,7 @@
 {-# LANGUAGE OverloadedStrings, TemplateHaskell #-}
 
 -- | The law book with its checked publication record.
-module Functorium.Laws (classLaws, classSource, formLaws, formOwner, formVocabulary, transformationOwner, transformationSets, bookRecord, lawCases, probeCoverage, book) where
+module Functorium.Laws (classLaws, classSource, formLaws, formOwner, formVocabulary, transformationOwner, transformationSets, ownedSets, bookRecord, lawCases, probeCoverage, book) where
 
 import Functorium.Universe (localIds)
 import Data.Aeson (encode, eitherDecodeStrict')

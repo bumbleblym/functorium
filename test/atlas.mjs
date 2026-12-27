@@ -366,7 +366,11 @@ const groups = [...Object.values(catalogue.concepts).map(c => c.laws), ...sets.v
 const allLaws = groups.flat()
 if (!oldSets) {
   assert.equal(sets.size,catalogue.lawSets.length)
-  assert.deepEqual([...sets.keys()].sort(),['ApplicativeTransformation','ApplyTransformation'])
+  const proposed = new Set(raw.lawBook.statements.flatMap(s=>s.conclusions)
+    .filter(d=>d.kind==='proposes' && d.contents.kind==='introduce').map(d=>d.contents.contents[0]))
+  assert.deepEqual([...sets.keys()].filter(k=>!proposed.has(k)).sort(),['ApplicativeTransformation','ApplyTransformation'])
+  assert.equal(sets.get('SingletonShape')[0].equation,'duplicate x ≡ x <$ x')
+  assert(!catalogue.concepts.Comonad.laws.some(l=>l.name==='Singleton shape'))
   for (const laws of groups) assert.equal(new Set(laws.map(l=>l.name)).size,laws.length)
   for (const [key,owner,op] of [['ApplicativeTransformation','Applicative','<*>'],['ApplyTransformation','Apply','<.>']]) {
     const ls = sets.get(key)

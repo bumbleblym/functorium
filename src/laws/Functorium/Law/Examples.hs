@@ -32,7 +32,7 @@ import Functorium.Law.Check
 import qualified Functorium.LawTypes as T
 import qualified Functorium.Term as Term
 
-$(experiments [''Comonad_Singleton, ''ComonadApply_Extraction, ''ComonadApply_Duplication,
+$(experiments [''SingletonShape_Duplication, ''ComonadApply_Extraction, ''ComonadApply_Duplication,
                ''Alt_RightDistributionWithApply, ''Alt_LeftCatch, ''Alt_AgreementWithAlternative,
                ''Alt_RightDistributionWithBind, ''Alt_RightDistributionWithMonad, ''Zip_Converse,
                ''Alt_ArgumentChoice, ''MonadZip_ApplyPair,
@@ -128,7 +128,7 @@ observeBook = do
   -- Arg's Eq compares only its first field. Observe both layers and
   -- the payload, including in the negative multi-position control.
   let unArg (Arg e (Arg d x)) = (e,d,x)
-      singleton x = observe_Comonad_Singleton x
+      singleton x = observe_SingletonShape_Duplication x
   shapes <- sequence
     [ domainTable "singleton-pair" "All Boolean environments and payloads" (axis bits `cross` axis bits) singleton
     , domainTable "singleton-tagged" "All tagged Booleans" (axis bits) (singleton . T.tagged)

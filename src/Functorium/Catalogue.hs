@@ -6,7 +6,7 @@
 module Functorium.Catalogue (catalogue) where
 
 import Functorium.Universe (localIds)
-import Functorium.Laws (classSource, formVocabulary, formOwner, formLaws, transformationSets, bookRecord)
+import Functorium.Laws (classSource, formVocabulary, formOwner, formLaws, ownedSets, bookRecord)
 import qualified Functorium.Laws as Book
 import qualified Data.Map.Strict as Map
 import Functorium.Declarations (packageVersions)
@@ -31,7 +31,7 @@ catalogue = Catalogue
   , lawSources = Map.fromList [(Class c, classSource c) | c <- localIds]
   , proposalEvidence = currentEvidence
   , language = localLanguage Book.book
-  , lawSets = transformationSets
+  , lawSets = map fst ownedSets
   , lawRecord = bookRecord
   , lawCases = Book.lawCases
   , trialCoverage = Map.fromListWith (flip (++)) [(r,[(h,n,failure)]) | (r,h,n,failure) <- Book.probeCoverage]

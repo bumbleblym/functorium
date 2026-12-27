@@ -77,8 +77,12 @@ checkBook :: TH.Q [TH.Dec]
 checkBook = concat <$> sequence
   ([check c False [] specs | c <- localIds, let Article _ _ specs = article c] ++
    [check (formOwner f) False (formVocabulary f) (formSpecs f) | f <- localIds] ++
-   [check c True [] (toList specs) | k <- localIds, let (c,specs) = transformationSpecs k])
+   [check c True [] (toList specs) | k <- localIds, let (c,specs) = transformationSpecs k] ++
+   [concat <$> mapM (checkProposal c) (toList specs) | (_,c,specs) <- proposalSpecs])
   where
+    checkProposal c (Spec sig l) = do
+      uses <- checked (resolveUses c [] l)
+      witness c False False sig uses
     isPresentation PresentationRef{} = True
     isPresentation _ = False
     checked x = either (fail . Text.unpack) pure x
@@ -110,8 +114,9 @@ experiment key info = case Map.lookup key signatureIndex of
   _ -> fail ("Expected a unique experiment signature " ++ show key)
 
 signatureIndex :: Map.Map TH.Name [(ClassId,Statement)]
-signatureIndex = Map.fromListWith (++)
-  [(sig,[(c,l)]) | c <- localIds, let Article _ _ specs = article c, Spec sig l <- specs]
+signatureIndex = Map.fromListWith (++) $
+  [(sig,[(c,l)]) | c <- localIds, let Article _ _ specs = article c, Spec sig l <- specs] ++
+  [(sig,[(c,l)]) | (_,c,ls) <- proposalSpecs, Spec sig l <- toList ls]
 
 type Use = (Maybe Argument,LawIdentifier)
 
@@ -257,7 +262,11 @@ elaborate slot info cls transformation observe sig (Law labelName ps (Conclusion
     unless (null rest && all unconditional ps) (fail "Use an unconditional binary observation")
     let names = [Text.unpack v | ForAll vs' <- ps, v <- toList vs']
         n = Text.unpack labelName
-        rhs = [| Sides (LawRef (ClassOwner $(dataToExpQ (const Nothing) cls)) (Text.pack n)) names $(expr x) $(expr y) |]
+        subject = case [k | (k,_,ls) <- proposalSpecs, Spec s _ <- toList ls, s == sig] of
+          [] -> [| ClassOwner $(dataToExpQ (const Nothing) cls) |]
+          [k] -> [| SetOwner $(dataToExpQ (const Nothing) k) |]
+          _ -> fail "Ambiguous proposal owner"
+        rhs = [| Sides (LawRef $subject (Text.pack n)) names $(expr x) $(expr y) |]
     pure $ case (slot,owner) of
       (Just _,[f]) ->
         let n' = TH.mkName ("slot_" ++ TH.nameBase sig)

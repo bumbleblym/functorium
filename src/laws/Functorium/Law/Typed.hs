@@ -5,10 +5,11 @@
 {-# LANGUAGE NoMonomorphismRestriction, RankNTypes, TemplateHaskell #-}
 
 -- | Typed class, presentation and transformation laws.
-module Functorium.Law.Typed (articleSource, classLaws, formLaws, transformationSets, book, bookClaims, bookTerms) where
+module Functorium.Law.Typed (articleSource, classLaws, formLaws, transformationSets, ownedSets, book, bookClaims, bookTerms) where
 
 import Functorium.Universe (localIds)
 import qualified Data.Map.Strict as Map
+import Data.List (sortOn)
 import Data.Foldable (toList)
 import qualified Data.Text as Text
 import Functorium.Identifiers
@@ -33,6 +34,11 @@ transformationSets = either (error . Text.unpack) id $ validateLawSets
   [LawSet key (fmap (resolved c []) specs)
   | key <- localIds, let (c,specs) = transformationSpecs key]
 
+ownedSets :: [(LawSet,ClassId)]
+ownedSets = sortOn (lawSetId . fst)
+  ([(s,fst (transformationSpecs (lawSetId s))) | s <- transformationSets] ++
+   [(LawSet k (fmap (resolved c []) specs),c) | (k,c,specs) <- proposalSpecs])
+
 bookTerms :: Map.Map LawRef Law
 bookTerms = termIndex [(who,ls) | (who,_,ls) <- book]
 
@@ -44,5 +50,4 @@ book :: [(Owner,ClassId,[Law])]
 book =
   [(ClassOwner c,c,classLaws c) | c <- localIds] ++
   [(PresentationOwner f,formOwner f,formLaws f) | f <- localIds] ++
-  [(SetOwner k,fst (transformationSpecs k),toList (conditions s))
-  | s <- transformationSets, let k = lawSetId s]
+  [(SetOwner (lawSetId s),c,toList (conditions s)) | (s,c) <- ownedSets]

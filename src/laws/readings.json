@@ -21489,13 +21489,16 @@
             "quotationText": "This equation characterises the singleton comonads. Every position sees the same context. A list with two positions sees a shorter suffix at the second.",
             "attributions": [
               [
-                {"kind": "lawAt", "contents": [{"lawOwner": {"class": "Comonad"}, "lawName": "Singleton shape"}, {"kind": "every"}, "Strictly"]},
+                {
+                  "kind": "lawAt",
+                  "contents": [{"lawOwner": {"set": "SingletonShape"}, "lawName": "Singleton shape"}, {"kind": "every"}, "Strictly"]
+                },
                 {"attitude": "States", "polarity": "Holds", "original": ["Proposed", "Structural"]}
               ],
               [
                 {
                   "kind": "lawAt",
-                  "contents": [{"lawOwner": {"class": "Comonad"}, "lawName": "Singleton shape"}, {"kind": "heads", "contents": [["(,) a"]]}, "Strictly"]
+                  "contents": [{"lawOwner": {"set": "SingletonShape"}, "lawName": "Singleton shape"}, {"kind": "heads", "contents": [["(,) a"]]}, "Strictly"]
                 },
                 {"attitude": "States", "polarity": "Holds", "witness": "singleton-pair"}
               ],
@@ -21507,7 +21510,7 @@
                 {
                   "kind": "lawAt",
                   "contents": [
-                    {"lawOwner": {"class": "Comonad"}, "lawName": "Singleton shape"},
+                    {"lawOwner": {"set": "SingletonShape"}, "lawName": "Singleton shape"},
                     {"kind": "heads", "contents": [["base:Data.Semigroup.Arg a"]]},
                     "Strictly"
                   ]
@@ -21522,7 +21525,7 @@
                 {
                   "kind": "lawAt",
                   "contents": [
-                    {"lawOwner": {"class": "Comonad"}, "lawName": "Singleton shape"},
+                    {"lawOwner": {"set": "SingletonShape"}, "lawName": "Singleton shape"},
                     {"kind": "heads", "contents": [["tagged:Data.Tagged.Tagged a"]]},
                     "Strictly"
                   ]
@@ -21537,7 +21540,7 @@
                 {
                   "kind": "lawAt",
                   "contents": [
-                    {"lawOwner": {"class": "Comonad"}, "lawName": "Singleton shape"},
+                    {"lawOwner": {"set": "SingletonShape"}, "lawName": "Singleton shape"},
                     {"kind": "heads", "contents": [["base:Data.List.NonEmpty.NonEmpty"]]},
                     "Strictly"
                   ]

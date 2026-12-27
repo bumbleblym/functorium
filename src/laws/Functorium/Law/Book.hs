@@ -1058,7 +1058,7 @@ lawsExtend = Article Documented
         method "fmap" :@ (method "fmap" :@ "f") .:. method "duplicated" =:= method "duplicated" .:. method "fmap" :@ "f"
   ]
 
-type Comonad_Singleton w = forall a. w a -> w (w a)
+type SingletonShape_Duplication w = forall a. w a -> w (w a)
 type Comonad_LeftCounit w = forall a. w a -> w a
 type Comonad_RightCounit w = forall a. w a -> w a
 type Comonad_Coassociativity w = forall a. w a -> w (w (w a))
@@ -1078,10 +1078,7 @@ type Comonad_CokleisliAssociativity w = forall a b c d. (w a -> b) -> (w b -> c)
 lawsComonad :: Article
 lawsComonad = Article Documented
   Editorial
-  [ Spec ''Comonad_Singleton $
-      Law "Singleton shape" [ForAll ("x" :| [])] $
-        method "duplicate" :@ "x" =:= method "<$" :@ "x" :@ "x"
-  , Spec ''Comonad_LeftCounit $
+  [ Spec ''Comonad_LeftCounit $
       Law "Left counit" [] $ method "extract" .:. method "duplicate" =:= fnId
   , Spec ''Comonad_RightCounit $
       Law "Right counit" [] $
@@ -2612,6 +2609,16 @@ type ApplyTransformation_Application f g = forall a b. (forall x. f x -> g x) ->
 type ApplicativeTransformation_Naturality f g = forall a b. (forall x. f x -> g x) -> (a -> b) -> f a -> g b
 type ApplicativeTransformation_Application f g = forall a b. (forall x. f x -> g x) -> f (a -> b) -> f a -> g b
 type ApplicativeTransformation_PreservesPure f g = forall a. (forall x. f x -> g x) -> a -> g a
+
+-- A proposal owns its equations. The context is the existing
+-- dictionary required to elaborate its methods, never the law's owner.
+proposalSpecs :: [(LawSetId,ClassId,NonEmpty Spec)]
+proposalSpecs =
+  [ (ExternalSet "SingletonShape", Comonad,
+     Spec ''SingletonShape_Duplication
+       (Law "Singleton shape" [ForAll ("x" :| [])] $
+          method "duplicate" :@ "x" =:= method "<$" :@ "x" :@ "x") :| [])
+  ]
 
 transformationSpecs :: LawSetId -> (ClassId, NonEmpty Spec)
 transformationSpecs ExternalSet{} = error "External identifiers have no local declaration"

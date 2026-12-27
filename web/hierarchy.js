@@ -189,6 +189,7 @@ export function proposalDetails(id) {
   const {previous} = hierarchy.evidence
   const observations = hierarchy.evidence.observations?.map(([key,scope,,ok])=>({key,scope,ok})) ?? catalogue.proposalCases
   const rows = proposalsFor(id)
+  const ownLaws = catalogue.lawSets.find(s=>s.id===id)?.conditions ?? []
   const parents = proposed.filter(e=>e.to===id && e.kind!=='optics').map(e=>button(e.from))
   const source = ({text,dated,versions,publication,replacements,requires,mapping}) => {
     const path = catalogue.schemaVersion < 8 && publication?.at?.split(' ')[0]
@@ -231,6 +232,7 @@ export function proposalDetails(id) {
     <h2>${esc(candidates.get(id)?.kind ?? 'Proposed hierarchy')}</h2>
     ${alias && alias!==id ? '<p>Working name · '+esc(alias)+'</p>' : ''}
     ${parents.length ? '<p>Direct parents</p><div class="proposalParents">'+parents.join('')+'</div>' : ''}
+    ${ownLaws.map(l=>'<div class="law"><h4>'+esc(l.name)+'</h4><pre>'+esc(l.equation)+'</pre></div>').join('')}
     ${slotDetails(id)}
     ${adjunctionDetails(id)}
     ${rows.map(detail).join('')}

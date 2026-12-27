@@ -568,7 +568,7 @@ checkHierarchy = do
          Right g -> let (_,_,_,ts) = H.assessments g Map.! "class/SingletonShape"
                     in length ts >= 2 && all (\(_,_,f,_) -> f == Falsified) ts
   check "singleton duplication checks both fields and rejects a second position" $
-    let ts = [t | t <- lawCases catalogue, LawSubject (LawRef (ClassOwner Comonad) "Singleton shape") <- [caseSubject t]]
+    let ts = [t | t <- lawCases catalogue, LawSubject (LawRef (SetOwner (ExternalSet "SingletonShape")) "Singleton shape") <- [caseSubject t]]
     in all (\w -> any (\t -> caseSupport t == w && assessHead ByType [t] == (Checked,Passed)) ts)
          ["singleton-pair","singleton-tagged","singleton-arg"] &&
        any (\t -> caseSupport t == "singleton-many" && caseOutcome t == Differs) ts
@@ -1198,7 +1198,7 @@ checkCatalogue = do
   check "wire identities may be newer than the local declarations" $
     let renameWire key = Map.findWithDefault key key (Map.fromList
           [("ZipWithKey","ZippedLater"),("Unit & join","Updated presentation"),
-           ("ApplyTransformation","UpdatedSet"),("witherable","young-package")])
+           ("ApplyTransformation","ApplyTransformationV2"),("witherable","young-package")])
         future (JSON.Object o) = JSON.Object (KeyMap.fromList
           [(Key.fromText (renameWire (Key.toText k)),future v) | (k,v) <- KeyMap.toList o])
         future (JSON.Array xs) = JSON.Array (fmap future xs)
@@ -1210,7 +1210,7 @@ checkCatalogue = do
         Map.member (Class (ExternalClass "ZippedLater")) (concepts c) &&
         Map.member (Form (ExternalForm "Updated presentation")) (concepts c) &&
         Map.member (ExternalPackage "young-package") (packages c) &&
-        ExternalSet "UpdatedSet" `elem` map lawSetId (lawSets c) &&
+        ExternalSet "ApplyTransformationV2" `elem` map lawSetId (lawSets c) &&
         broken c { concepts = Map.delete (Class (ExternalClass "ZippedLater")) (concepts c) }
       Error e -> error e
   check "empty identities cannot decode" (isLeft (eitherDecode "\"\"" :: Either String ClassId))
