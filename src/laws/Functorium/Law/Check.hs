@@ -10,6 +10,7 @@ module Functorium.Law.Check (checkBook, tvName, experiments, experiment, applica
 import Functorium.Universe (localIds)
 import Control.Monad (join,unless)
 import Data.List (nub)
+import Data.Data (Data,cast,gmapT)
 import Data.Kind (Type)
 import qualified Data.Map.Strict as Map
 import Data.Foldable (toList)
@@ -103,11 +104,29 @@ applicationTerms base op = fmap concat . traverse generate
   where
     generate sig = case Map.lookup sig signatureIndex of
       Just [(c,l)] -> do
-        info <- TH.reify sig
+        info <- TH.reify sig >>= freshSignature
         uses <- either (fail . Text.unpack) pure (resolveUses c [] l)
         unless (MethodRef c op `elem` [r | (Nothing,r) <- toList uses]) (fail "Unused operation slot")
         elaborate (Just (base,op)) info c False True sig uses
       _ -> fail "Unknown application law"
+
+-- A second use of a reified synonym carries the very same GHC uniques.
+-- Give each slot its own quantified variables, including occurrences in
+-- kinds and constraints. Otherwise Haddock emits duplicate local anchors
+-- at the two splices, even though the declarations type-check.
+freshSignature :: TH.Info -> TH.Q TH.Info
+freshSignature info@(TH.TyConI (TH.TySynD _ bs body)) = do
+  let locals = map tvName bs ++ case body of
+        TH.ForallT vs _ _ -> map tvName vs
+        _ -> []
+  fresh <- mapM (TH.newName . TH.nameBase) locals
+  let table = Map.fromList (zip locals fresh)
+      rename :: Data a => a -> a
+      rename x = case cast x >>= (`Map.lookup` table) >>= cast of
+        Just y -> y
+        Nothing -> gmapT rename x
+  pure (rename info)
+freshSignature _ = fail "Expected a slot signature"
 
 elaborate :: Maybe (ClassId,Text) -> TH.Info -> ClassId -> Bool -> Bool -> TH.Name -> LawF Use -> TH.Q [TH.Dec]
 elaborate slot info cls transformation observe sig (Law labelName ps (Conclusion x y rest)) = do
