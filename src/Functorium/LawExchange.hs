@@ -20,7 +20,6 @@ import Data.Text (Text)
 import qualified Data.Text as Text
 import Functorium.Identifiers
 import Functorium.Law
-import qualified Functorium.Law.Syntax as Syntax
 import GHC.Generics (Generic)
 
 -- Only law sets need their own class context. A presentation's class
@@ -174,7 +173,7 @@ readBook versions value = do
     let ls = Map.findWithDefault [] (ClassOwner c) groups
     audited (checkMethodUses c labels (concatMap identifiers ls) (lawless article))
   fixities <- Map.fromList <$> traverse (\(r,v,_) -> (,) r <$> op v) vocabulary
-  let render = Syntax.renderLaw (roles Map.! Pair) (roles Map.! Minus) (\r -> Map.findWithDefault Nothing r fixities)
+  let render = renderingWith (roles Map.! Pair) (roles Map.! Minus) (\r -> Map.findWithDefault Nothing r fixities)
   audited $ validateImports record refs
   audited $ validatePortable record [(LawRef who (name l),render l) | (who,ls) <- Map.toList groups, l <- ls]
   pure (lang,sources,record,cases,checked,groups,sets)

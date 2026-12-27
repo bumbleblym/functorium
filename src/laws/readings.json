@@ -3059,7 +3059,7 @@
                     {
                       "quotationText": "The semantics of this function with respect to bottoms should match the default definition: (#.) ≡ \\_ -> \\p -> p `seq` rmap coerce p",
                       "assertions": [
-                        {"equation": "(#.) ≡ \\_ -> \\p -> p `seq` rmap coerce p", "disposition": {"kind": "written", "contents": [{"lawOwner": {"class": "Profunctor"}, "lawName": "Covariant cast"}, {"kind": "required"}]}, "correction": {"kind": "erratum", "contents": ["Write seq in prefix form and mark ignored arguments explicitly.", "(#.) ≡ \\_ -> \\p -> p `seq` rmap coerce p", "(#.) = \\_ -> \\p -> seq p (rmap coerce p)"]}}
+                        {"equation": "(#.) ≡ \\_ -> \\p -> p `seq` rmap coerce p", "disposition": {"kind": "written", "contents": [{"lawOwner": {"class": "Profunctor"}, "lawName": "Covariant cast"}, {"kind": "required"}]}, "correction": {"kind": "notation", "contents": ["Write seq in prefix form and mark ignored arguments explicitly.", {"kind": "infixNotation", "contents": [[["seq", "`seq`"]], []]}]}}
                       ]
                     },
                     {
@@ -3082,7 +3082,7 @@
                     {
                       "quotationText": "(.#) ≡ \\p -> p `seq` \\f -> lmap coerce p",
                       "assertions": [
-                        {"equation": "(.#) ≡ \\p -> p `seq` \\f -> lmap coerce p", "disposition": {"kind": "written", "contents": [{"lawOwner": {"class": "Profunctor"}, "lawName": "Contravariant cast"}, {"kind": "required"}]}, "correction": {"kind": "erratum", "contents": ["Write seq in prefix form and mark ignored arguments explicitly.", "(.#) ≡ \\p -> p `seq` \\f -> lmap coerce p", "(.#) = \\p -> seq p (\\_ -> lmap coerce p)"]}}
+                        {"equation": "(.#) ≡ \\p -> p `seq` \\f -> lmap coerce p", "disposition": {"kind": "written", "contents": [{"lawOwner": {"class": "Profunctor"}, "lawName": "Contravariant cast"}, {"kind": "required"}]}, "correction": {"kind": "notation", "contents": ["Write seq in prefix form and mark ignored arguments explicitly.", {"kind": "infixNotation", "contents": [[["seq", "`seq`"]], [{"kind": "group", "contents": ["\\f -> lmap coerce p"]}, {"kind": "unusedBinder", "contents": "f"}]]}]}}
                       ]
                     },
                     {
@@ -5273,25 +5273,25 @@
             {
               "quotationText": "naturality of ⋆ fmap (f × g) (u ⋆ v) = fmap f u ⋆ fmap g v",
               "assertions": [
-                {"equation": "fmap (f × g) (u ⋆ v) = fmap f u ⋆ fmap g v", "disposition": {"kind": "written", "contents": [{"lawOwner": {"presentation": "Monoidal"}, "lawName": "Naturality"}, {"kind": "required"}]}, "correction": {"kind": "erratum", "contents": ["Write the paper’s product and pairing symbols as (***) and pair, with local definitions scoped to the equation.", "fmap (f × g) (u ⋆ v) = fmap f u ⋆ fmap g v", "fmap (f *** g) (pair u v) = pair (fmap f u) (fmap g v)"]}}
+                {"equation": "fmap (f × g) (u ⋆ v) = fmap f u ⋆ fmap g v", "disposition": {"kind": "written", "contents": [{"lawOwner": {"presentation": "Monoidal"}, "lawName": "Naturality"}, {"kind": "required"}]}, "correction": {"kind": "notation", "contents": ["Write the paper’s product and pairing symbols as (***) and pair, with local definitions scoped to the equation.", {"kind": "infixNotation", "contents": [[["pair", "⋆"], ["***", "×"]], []]}]}}
               ]
             },
             {
               "quotationText": "left identity fmap snd (unit ⋆ v) = v",
               "assertions": [
-                {"equation": "fmap snd (unit ⋆ v) = v", "disposition": {"kind": "written", "contents": [{"lawOwner": {"presentation": "Monoidal"}, "lawName": "Left unit"}, {"kind": "required"}]}, "correction": {"kind": "erratum", "contents": ["Write the paper’s product and pairing symbols as (***) and pair, with local definitions scoped to the equation.", "fmap snd (unit ⋆ v) = v", "fmap snd (pair unit v) = v"]}}
+                {"equation": "fmap snd (unit ⋆ v) = v", "disposition": {"kind": "written", "contents": [{"lawOwner": {"presentation": "Monoidal"}, "lawName": "Left unit"}, {"kind": "required"}]}, "correction": {"kind": "notation", "contents": ["Write the paper’s product and pairing symbols as (***) and pair, with local definitions scoped to the equation.", {"kind": "infixNotation", "contents": [[["pair", "⋆"]], []]}]}}
               ]
             },
             {
               "quotationText": "right identity fmap fst (u ⋆ unit) = u",
               "assertions": [
-                {"equation": "fmap fst (u ⋆ unit) = u", "disposition": {"kind": "written", "contents": [{"lawOwner": {"presentation": "Monoidal"}, "lawName": "Right unit"}, {"kind": "required"}]}, "correction": {"kind": "erratum", "contents": ["Write the paper’s product and pairing symbols as (***) and pair, with local definitions scoped to the equation.", "fmap fst (u ⋆ unit) = u", "fmap fst (pair u unit) = u"]}}
+                {"equation": "fmap fst (u ⋆ unit) = u", "disposition": {"kind": "written", "contents": [{"lawOwner": {"presentation": "Monoidal"}, "lawName": "Right unit"}, {"kind": "required"}]}, "correction": {"kind": "notation", "contents": ["Write the paper’s product and pairing symbols as (***) and pair, with local definitions scoped to the equation.", {"kind": "infixNotation", "contents": [[["pair", "⋆"]], []]}]}}
               ]
             },
             {
               "quotationText": "associativity fmap assoc (u ⋆ (v ⋆ w)) = (u ⋆ v) ⋆ w",
               "assertions": [
-                {"equation": "fmap assoc (u ⋆ (v ⋆ w)) = (u ⋆ v) ⋆ w", "disposition": {"kind": "written", "contents": [{"lawOwner": {"presentation": "Monoidal"}, "lawName": "Associativity"}, {"kind": "required"}]}, "correction": {"kind": "erratum", "contents": ["Write the paper’s product and pairing symbols as (***) and pair, with local definitions scoped to the equation.", "fmap assoc (u ⋆ (v ⋆ w)) = (u ⋆ v) ⋆ w", "let assoc = \\(a, (b, c)) -> ((a, b), c) in\nfmap assoc (pair u (pair v w)) = pair (pair u v) w"]}}
+                {"equation": "fmap assoc (u ⋆ (v ⋆ w)) = (u ⋆ v) ⋆ w", "disposition": {"kind": "written", "contents": [{"lawOwner": {"presentation": "Monoidal"}, "lawName": "Associativity"}, {"kind": "required"}]}, "correction": {"kind": "notation", "contents": ["Write the paper’s product and pairing symbols as (***) and pair, with local definitions scoped to the equation.", {"kind": "infixNotation", "contents": [[["pair", "⋆"]], [{"kind": "localDefinitions", "contents": [["assoc", "\\(a, (b, c)) -> ((a, b), c)"]]}]]}]}}
               ]
             }
           ]

@@ -105,7 +105,10 @@ The printer must match the quoted equation, ignoring whitespace and treating
 Declare each qualified source name that may abbreviate in `imports`.
 Only a complete occurrence like `Control.Monad.return` or `T.traverse`
 can lose its prefix. The checker rejects unused or duplicate imports and
-clashes with concrete instance qualifiers. Variable names,
+clashes with concrete instance qualifiers anywhere in the module path.
+For example, `Data.List.foldr` would hide the receiver in `List.foldr`.
+An exact public builtin such as `Data.Functor.Identity.runIdentity` may
+share a path component if it cannot hide a concrete method. Variable names,
 direction, parentheses and the number of equalities matter.
 
 * For `restated` supply a reason and the missing context. An
@@ -116,11 +119,17 @@ direction, parentheses and the number of equalities matter.
   intact after normalisation. For example, the naturality equation for
   `traverse` gets the premise `t is an ApplicativeTransformation`.
 * Use `notation` only for a checked change of spelling, such as grouping
-  at a different fixity. Haskell checks it forward and Node in reverse.
+  at a different fixity. For `infixNotation` assign source glyphs to
+  unambiguous builtin or presentation references, such as `⋆` for
+  `pair`. Both checkers print the original expressions with those
+  operators. Haskell applies any further steps to the quotation and Node
+  reverses them on the rendering. A `localDefinitions` step checks each
+  definition against the book. An `unusedBinder` step may turn `\f ->`
+  into `\_ ->` only if `f` occurs just once in the equation.
 * A transcription has no separate replacement text. Record a change of
   instance or expression structure as an explicit `erratum`. For example,
-  the book spells out the inner `Maybe.wither` and uses `pair` for the
-  paper’s infix product. Use the method directly where the type determines
+  the book spells out the inner `Maybe.wither`.
+  Use the method directly where the type determines
   the instance, as in traversal at `Const`.
 * When a source states a law in words or as a diagram, leave `equation`
   absent. Use `formalised` with a reason, a verbatim phrase or diagram

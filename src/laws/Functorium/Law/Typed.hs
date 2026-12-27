@@ -33,8 +33,8 @@ transformationSets = either (error . Text.unpack) id $ validateLawSets
   | key <- localIds, let (c,specs) = transformationSpecs key]
 
 -- A separate projection for comparing the scoped printer with the readings.
-bookClaims :: [(LawRef, Text.Text)]
-bookClaims = [(LawRef who (name l),equationIn c l) | (who,c,ls) <- book, l <- ls]
+bookClaims :: [(LawRef, Rendering)]
+bookClaims = [(LawRef who (name l),rendering l) | (who,_,ls) <- book, l <- ls]
 
 book :: [(Owner,ClassId,[Law])]
 book =

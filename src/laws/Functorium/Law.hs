@@ -5,15 +5,15 @@
 -- | Catalogue specialisation and JSON bridge for the dependency-free syntax.
 module Functorium.Law
   ( module Functorium.Law.Syntax, Law, LawIdentifier, Symbol (..), Global (..)
-  , Quotation (..), equation, equationIn, identifiers, validateLaw, uniqueLaws, builtin, operator
+  , Quotation (..), rendering, renderingWith, equation, equationIn, identifiers, validateLaw, uniqueLaws, builtin, operator
   , projectArticle, validateImports, validateArticles, Excerpt (..), LawSource (..), Coverage (..), module Functorium.Law.Reading, methodCoverage, checkMethodUses, renderExpr, inversePair, LawSet (..), validateLawSets
   ) where
 
 import Functorium.Universe (localIds)
-import Control.Monad (unless)
+import Control.Monad (guard, unless)
 import Data.Aeson
 import Data.Aeson.Types (Parser)
-import Data.Char (toLower)
+import Data.Char (isAlphaNum, isAscii, isSymbol, toLower)
 import Data.Foldable (toList)
 import qualified Data.Set as Set
 import Data.List.NonEmpty (NonEmpty)
@@ -42,8 +42,38 @@ identifiers = toList
 validateImports :: LawRecord -> [LawIdentifier] -> Either Text ()
 validateImports record refs =
   let receivers = Set.fromList [t | Specialised _ _ (Specialisation t) <- refs]
-  in unless (all (\n -> Text.takeWhile (/='.') n `Set.notMember` receivers) (sourceImports record))
-       (Left "Source import shadows an instance qualifier")
+      concrete = Set.fromList [(t,n) | Specialised _ n (Specialisation t) <- refs]
+      globals = Set.fromList [publicModule g <> "." <> n | Builtin n g <- refs]
+      valid path = case reverse (Text.splitOn "." path) of
+        n:parts -> all (\p -> Set.notMember (p,n) concrete &&
+                   (Set.notMember p receivers || Set.member path globals)) parts
+        _ -> False
+  in unless (all valid (sourceImports record)) (Left "Source import shadows an instance qualifier")
+
+-- A glyph changes the presentation of an existing reference. Application,
+-- argument order and grouping still come from the checked expression tree.
+rendering :: Law -> Rendering
+rendering = renderingWith (builtin QPair) (builtin QMinus) operator
+
+renderingWith :: LawIdentifier -> LawIdentifier -> (LawIdentifier -> Maybe Operator) -> Law -> Rendering
+renderingWith pair minus fixity law = Rendering (Syntax.renderLaw pair minus fixity law) typeset
+  where
+    typeset names = do
+      let refs = identifiers law
+          resolve (n,glyph) = do
+            guard ((Text.length glyph == 1 && Text.all (\c -> not (isAscii c) && isSymbol c) glyph) ||
+                   (Text.all isAlphaNum n && glyph == "`" <> n <> "`"))
+            case Set.toList (Set.fromList [r | r <- refs, spelling r == n]) of
+              [r@Builtin{}] -> pure (r,glyph)
+              [r@PresentationRef{}] -> pure (r,glyph)
+              _ -> Nothing
+      symbols <- Map.fromList <$> traverse resolve names
+      guard (Map.size symbols == length names && Set.size (Set.fromList (map snd names)) == length names)
+      let sourceOp r | Map.member r symbols = Just (Operator 0 NonAssociative)
+                     | otherwise = fixity r
+          emit (t,Just r) = Map.findWithDefault t r symbols
+          emit (t,_) = t
+      pure (foldMap emit (Syntax.lawParts pair minus sourceOp law))
 
 equation :: Law -> Text
 equation = Syntax.renderLaw (builtin QPair) (builtin QMinus) operator

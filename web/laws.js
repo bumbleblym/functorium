@@ -158,7 +158,7 @@ export const ownerId = owner => owner.class ?? owner.presentation ?? owner.set
 
 // Expand symbol references in traversal order. Tokens use those same
 // identities after the printer rearranges an application into infix form.
-function projectLaw(tree,env,scope) {
+export function projectLaw(tree,env,scope) {
   const identifiers = []
   function ref(i) {
     const r = env.refs[i]

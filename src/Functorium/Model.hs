@@ -207,7 +207,7 @@ checkBuild c = do
       declared (PresentationOwner k) = laws . documentation <$> Map.lookup (Form k) (concepts c)
       declared (SetOwner k) = lookup k [(lawSetId s,toList (conditions s)) | s <- lawSets c]
   unless (all (\(owner,_,ls) -> declared owner == Just ls) Book.book) (Left "Changed typed laws")
-  validateReadings (lawRecord c) [(LawRef owner (name l),equationIn k l) | (owner,k,ls) <- Book.book, l <- ls]
+  validateReadings (lawRecord c) [(LawRef owner (name l),rendering l) | (owner,_,ls) <- Book.book, l <- ls]
 
 lawAssessment :: Catalogue -> Either Text (Map LawRef Decision)
 lawAssessment c = decisions (lawRecord c) (lawCases c)

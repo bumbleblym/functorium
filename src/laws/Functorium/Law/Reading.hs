@@ -9,7 +9,7 @@ module Functorium.Law.Reading
   , Subject (..), Level (..), supportLevel, Outcome (..), caseOutcome, Observation (..), LawRecord (..), PackageRecord (..)
   , ModuleDocs, ModuleF (..), ClassDocs, ClassF (..), OtherClass (..), ModuleName
   , Document, DocumentF (..), DocumentKind (..), DocumentLocation (..), Citation (..)
-  , Passage (..), Assertion (..), passagesOf, flatten, lawLocations, Target (..), Scope (..), Spelling (..)
+  , Passage (..), Assertion (..), passagesOf, flatten, lawLocations, Target (..), Scope (..), Spelling (..), Rendering (..)
   , Location (..), Origin (..), LawRef (..), Disposition (..), Proposal (..), Gap (..), Omission (..)
   , Documented (..), Correction (..), LawReading (..), Provenance (..), LawKind (..)
   , publicAddress, parseSetId, validatePortable, validateReadings, lawSections, lawReadings, location
@@ -19,7 +19,7 @@ import Control.Monad (unless, forM_, foldM, guard)
 import Data.Aeson
 import Data.Aeson.Types (Parser)
 import qualified Data.Aeson.KeyMap as KeyMap
-import Data.Char (isUpper, isAlphaNum, toLower, isSpace, isDigit, isHexDigit)
+import Data.Char (isLower, isUpper, isAlphaNum, toLower, isSpace, isDigit, isHexDigit)
 import Data.Foldable (toList)
 import Data.Graph (SCC (..), stronglyConnComp)
 import Data.List (nub, sort)
@@ -122,7 +122,13 @@ data Scope = UnderHypothesis Text | WithDefinitions (NonEmpty (Text,Text)) | Def
 data Spelling = TupleSections | Group (NonEmpty Text) | Ungroup (NonEmpty Text)
               | IgnoredArgument | SectionOf Text Text
               | NegatedEquality | BooleanPremise
+              | InfixNotation (NonEmpty (Text,Text)) [Spelling]
+              | UnusedBinder Text | LocalDefinitions (NonEmpty (Text,Text))
   deriving (Eq,Ord,Show,Generic)
+-- The second printer is supplied by the checked book or decoded syntax.
+-- The record cannot provide a second copy of the equation.
+data Rendering = Rendering Text ([(Text,Text)] -> Maybe Text)
+
 -- The source owns the quotation. An assertion links it to one law or
 -- disposition. In particular a single paragraph can state several laws.
 data Passage = Passage { quotationText :: Text, assertions :: NonEmpty Assertion }
@@ -338,6 +344,14 @@ applySpelling spell q = case spell of
     (predicate,rhs) <- split " ==> " q
     guard (nonblank predicate)
     scope (UnderHypothesis (predicate <> " = True")) rhs
+  InfixNotation{} -> Nothing -- requires the actual expression tree
+  LocalDefinitions ds -> scope (WithDefinitions ds) q
+  UnusedBinder n -> do
+    (first,_) <- Text.uncons n
+    let identifier c = isAlphaNum c || c == '_' || c == '\''
+    guard (isLower first && Text.all identifier n &&
+           length (filter (==n) (Text.split (not . identifier) q)) == 1)
+    replace ("\\" <> n <> " ->") "\\_ ->" q
   NegatedEquality -> replace " ≢ " " = " q
   where
     split needle text = case Text.splitOn needle text of
@@ -367,11 +381,16 @@ validImport name = case reverse (Text.splitOn "." name) of
           Just (c,cs) -> isUpper c && Text.all (\x -> isAlphaNum x || x == '_') cs
           _ -> False
 
-matches :: Set.Set Text -> Documented -> Text -> Bool
-matches imports e t = case (fmap sourceCode (docEquation e), docCorrection e) of
+matches :: Set.Set Text -> Documented -> Rendering -> Bool
+matches imports e (Rendering t typeset) = case (fmap sourceCode (docEquation e), docCorrection e) of
   (Just q, Nothing) -> same q
   (Just q, Just (Restated why how)) ->
     nonblank why && normal q `Text.isInfixOf` normal t && maybe False same (scope how q)
+  (Just q, Just (Notation why (InfixNotation names steps))) ->
+    nonblank why && not (same q) && Just True == do
+      printed <- typeset (toList names)
+      adjusted <- foldM (flip applySpelling) q steps
+      pure (normal printed == normal adjusted)
   (Just q, Just (Notation why spelling)) ->
     nonblank why && not (same q) && maybe False same (applySpelling spelling q)
   (Just q, Just (Erratum why faulty replacement)) ->
@@ -404,13 +423,13 @@ rootTarget k = k
 editorialClaims :: LawRecord -> [Disposition]
 editorialClaims record = map docDisposition (flatten (ourStatements record))
 
-validateReadings :: LawRecord -> [(LawRef, Text)] -> Either Text ()
+validateReadings :: LawRecord -> [(LawRef, Rendering)] -> Either Text ()
 validateReadings record book = inventory record >> validateContent record book
 
-validatePortable :: LawRecord -> [(LawRef, Text)] -> Either Text ()
+validatePortable :: LawRecord -> [(LawRef, Rendering)] -> Either Text ()
 validatePortable record book = portableInventory record >> validateContent record book
 
-validateContent :: LawRecord -> [(LawRef, Text)] -> Either Text ()
+validateContent :: LawRecord -> [(LawRef, Rendering)] -> Either Text ()
 validateContent record book = do
   let readings = lawReadings record
       rows = [(location s,es) | LawReading s es <- readings]
@@ -483,7 +502,7 @@ validateContent record book = do
               unless (all named names && nub ks == ks) (problem "Missing or duplicate instance name")
             _ -> pure ()
           unless (maybe False (matches imports e) (Map.lookup r printed))
-            (problem ("Printed equation differs for " <> Text.pack (show r) <> " " <> Text.pack (show (Map.lookup r printed))))
+            (problem ("Printed equation differs for " <> Text.pack (show r) <> " " <> maybe "" (\(Rendering t _) -> t) (Map.lookup r printed)))
         _ -> problem "Editorial claim outside Functorium"
   forM_ [ls | CyclicSCC ls <- stronglyConnComp nodes] $ \ls ->
     Left ("Cyclic law sources " <> Text.pack (show ls))

@@ -198,8 +198,11 @@ Each entry records the class, ordered arguments and names lacking a
 public export. Publishing never updates this file.
 
 Reject a circular Foldable restatement, an import shadowing a concrete
-receiver, a changed operand under a qualified source name and a redundant
-local traversal alias. Require agreements and failures
+receiver anywhere in its path, a changed operand under a qualified source
+name and a redundant local traversal alias. Reprint Monoidal's products
+and Profunctor's casts with their source notation. Reject swapped operands,
+an added definition and erasure of a used lambda parameter.
+Require agreements and failures
 for Alt conventions, the IO violation of Alternative agreement and the
 two quoted Zip results. Delete a case and require decoding to fail.
 
@@ -703,7 +706,10 @@ Run `npm test` in `nix develop` for Cabal, export and Node checks. Use
 Missing JSON files, malformed data and incompatible frontend behaviour
 still fail. For schema 3 and 4 snapshots, Node checks the digest of the
 retired transcriptions, including each quotation, operands and rendered
-equation. Current exports reject unknown spelling rules.
+equation. Schema 5 freezes the earlier transcription payloads. Schema 6
+freezes the quotes, equations, reasons and article notes where it combined
+source spellings with repairs. Current exports reject retired and unknown
+spelling rules.
 The combined shell and packaged build require the current
 catalogue hash. After `nix build`, run
 `nix develop .#frontend -c python3 test/snapshot.py` to exercise the

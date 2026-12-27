@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto'
 import assert from 'node:assert/strict'
+import { projectLaw, ownerId } from '../dist/laws.js'
 import { frontendOnly } from '../catalogue.mjs'
 import raw from '../dist/catalogue.json' with { type: 'json' }
 import { catalogue, atlas, declarations, entries, lawReadings, lawLocations, operations, operationsOf, providersOf, slices, structuralLinks } from '../dist/data.js'
@@ -286,6 +287,33 @@ function withoutDefinitions(text,defs) {
   return text
 }
 
+// Reprint the indexed expressions, changing only the indicated glyphs
+// and their fixities. The source record cannot supply new operands.
+function infixSpelling(owner,name,[names,steps]) {
+  const {symbols,blocks} = raw.lawBook
+  const tree = blocks.find(b => ownerId(b.owner) === owner).definitions.find(l => l.name === name)
+  const env = {refs:symbols.map(([r]) => r),fixities:new Map()}
+  symbols.forEach(([r,op,role]) => {
+    if (role) env[role] = r
+    env.fixities.set(r,op)
+  })
+  const {identifiers,equation} = projectLaw(tree,env)
+  assert.equal(equation,lawOf(owner,name).equation)
+  assert(names.length && new Set(names.map(([n]) => n)).size === names.length)
+  assert.equal(new Set(names.map(([,glyph]) => glyph)).size,names.length)
+  for (const [n,glyph] of names) {
+    assert(/^\p{S}$/u.test(glyph) && glyph.codePointAt(0)>127 || /^\w+$/.test(n) && glyph==='`'+n+'`')
+    const refs = new Set(identifiers.filter(r => r.name === n))
+    assert.equal(refs.size,1)
+    const [r] = refs
+    assert(['builtin','presentation'].includes(r.kind))
+    const printed = {...r,name:glyph}
+    env.refs[env.refs.indexOf(r)] = printed
+    env.fixities.set(printed,[0,'NonAssociative'])
+  }
+  return steps.reduceRight((text,step) => sourceSpelling(text,step),projectLaw(tree,env).equation)
+}
+
 function sourceSpelling(text, {kind,contents}) {
   switch (kind) {
     case 'tupleSections':
@@ -295,8 +323,6 @@ function sourceSpelling(text, {kind,contents}) {
         const wrapped = '(' + x + ')'
         return kind === 'group' ? s.replace(wrapped,x) : s.replace(x,wrapped)
       },text)
-    case 'qualifyFunction':
-      return contents.reduceRight((s,[before,after]) => s.replaceAll(after,before),text)
     case 'negatedEquality': return text.replace(' = ',' ≢ ')
     case 'ignoredArgument': return text.replace(' = \\_ -> ',' _ = ')
     case 'sectionOf': {
@@ -304,8 +330,24 @@ function sourceSpelling(text, {kind,contents}) {
       return text.replace('\\x -> '+op+' x '+arg,'(`'+op+'` '+arg+')')
         .replace(op+' '+arg,'('+arg+' `'+op+'`)')
     }
+    case 'localDefinitions': return withoutDefinitions(text,contents)
+    case 'unusedBinder': {
+      assert(/^[a-z]\w*$/.test(contents))
+      assert(!text.split(/[^a-zA-Z_0-9']+/).includes(contents))
+      assert.equal(text.split('\\_ ->').length,2)
+      return text.replace('\\_ ->','\\'+contents+' ->')
+    }
     case 'booleanPremise':
       return withoutDefinitions(text,contents ?? []).replace(' = True  ⇒  ',' ==> ')
+    default: return archivedSpelling(text,kind,contents)
+  }
+}
+
+function archivedSpelling(text,kind,contents) {
+  assert(frontendOnly && raw.schemaVersion < 5,kind)
+  switch (kind) {
+    case 'qualifyFunction':
+      return contents.reduceRight((s,[before,after]) => s.replaceAll(after,before),text)
     // Before schema 2 these aliases carried no operands.
     case 'qualifyList': return text.replace(' = List.', ' = ')
     case 'qualifyNonEmpty': return text.replace(' = NonEmpty.', ' = ')
@@ -543,13 +585,29 @@ function auditBook(classes) {
   const imports = new Set(raw.lawBook?.imports)
   if (raw.schemaVersion >= 6) {
     assert.equal(imports.size, raw.lawBook.imports.length)
+    const refs = raw.lawBook.symbols.map(([r]) => r)
     for (const name of imports) {
       assert.match(name,/^(?:[A-Z]\w*\.)+(?:[\w']+|[!#$%&*+/<=>?@\\^|~:-]+)$/)
-      assert(!allLaws.some(l => l.identifiers.some(r => r.instance === name.split('.')[0])))
+      const parts = name.split('.'), occurrence = parts.pop()
+      // Schema 6 stored GHC's defining module, before public homes.
+      const exact = refs.some(r => r.kind === 'builtin' && occurrence === r.name &&
+        (raw.schemaVersion === 6 || r.module === parts.join('.')))
+      for (const ref of refs) if (parts.includes(ref.instance))
+        assert(exact && occurrence !== ref.name,name)
     }
   }
   const sourceCode = literal => literal?.replace(/[\w'.!#$%&*+/<=>?@\\^|~:-]+/g,
     word => imports.has(word) ? word.split('.').at(-1) : word)
+  if (raw.schemaVersion >= 7) {
+    const spellings = new Set(lawReadings.flatMap(({entries}) => entries)
+      .filter(e => e.correction?.kind === 'notation' && e.correction.contents[1].kind === 'infixNotation')
+      .map(e => lawKey(e.disposition.contents).join(' · ')))
+    for (const [owner,names] of [
+      ['Monoidal',['Naturality','Left unit','Right unit','Associativity']],
+      ['Profunctor',['Covariant cast','Contravariant cast']]
+    ]) for (const name of names) assert(spellings.has(owner+' · '+name),name)
+  }
+  const archivedRepairs = []
   if (raw.schemaVersion === 5) {
     assert(frontendOnly)
     const previous = raw.lawBook.claims.filter(a => a.correction?.kind === 'transcription')
@@ -634,9 +692,13 @@ function auditBook(classes) {
               assert(frontendOnly && raw.schemaVersion === 5)
               assert.equal(how,literal)
               assert.equal(normal(replacement),normal(printed))
+            } else if (raw.schemaVersion === 6 && kind === 'erratum') {
+              assert(frontendOnly)
+              assert.equal(normal(how),normal(quoted))
+              assert.equal(normal(replacement),normal(printed))
+              archivedRepairs.push(JSON.stringify([owner,name,contents,literal,printed,sources[owner]?.notes]))
             } else if (kind === 'erratum') {
-              if (doc && concepts[owner]?.kind === 'presentation') assert(papers.some(([id]) => id === owner))
-              else assert(sources[owner].notes.length)
+              assert(sources[owner].notes.length)
               assert.equal(normal(how),normal(quoted))
               assert.equal(normal(replacement),normal(printed))
             } else if (kind === 'restated') {
@@ -656,7 +718,8 @@ function auditBook(classes) {
               assert.equal(normal(printed),normal(prefix + quoted),passage)
             } else {
               assert.equal(kind,'notation')
-              const source = sourceSpelling(printed,how)
+              const source = how.kind === 'infixNotation'
+                ? infixSpelling(owner,name,how.contents) : sourceSpelling(printed,how)
               if (source === undefined) {
                 assert(frontendOnly && raw.schemaVersion < 5)
                 retired.push(JSON.stringify([owner,name,how,quoted,printed]))
@@ -700,6 +763,11 @@ function auditBook(classes) {
       }
     }
   }
+  // Schema 6 mixed notation and repairs. Pin the entire old relation,
+  // including the articles' notes, rather than accepting it as current.
+  if (raw.schemaVersion === 6)
+    assert.equal(createHash('sha256').update(JSON.stringify(archivedRepairs.sort())).digest('hex'),
+      '54a02bd5bda7e8b72b48f85969c60670ae8b7239be5aa80f79a3f2311e9efe9e')
   // Frozen releases encoded some transcriptions as operand rewrites.
   // Check those historical quotes, operands and complete printed equations
   // as a unit, without executing any of the retired transformations.
