@@ -208,7 +208,13 @@ function projectInteractions(source,concepts,observations) {
     return {law:ref,claim:law.equation,reason,status:best?.result ?? 'Open',instance:instance.type}
   }
   const interactions = source.interactions.map(i => {
-    const read = ref => at(i.instance,ref)
+    const linked = new Set()
+    const read = ref => {
+      const key = JSON.stringify([ownerId(ref.lawOwner),ref.lawName])
+      if (linked.has(key)) throw Error('Duplicate law in interaction')
+      linked.add(key)
+      return at(i.instance,ref)
+    }
     const trips = p => p && {section:read(p.section),retraction:read(p.retraction)}
     return {...i,laws:i.laws.map(read),binary:trips(i.binary),unit:trips(i.unit)}
   })

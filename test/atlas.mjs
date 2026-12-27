@@ -72,6 +72,10 @@ if (scoped) {
   const bad = structuredClone(raw)
   bad.atlas.interactions.at(-1).laws[0].lawName = 'not in the book'
   assert.throws(()=>projectCatalogue(bad),/Missing interaction target/)
+  const duplicate = structuredClone(raw)
+  const links = duplicate.atlas.interactions.at(-1).laws
+  links.push(structuredClone(links[0]))
+  assert.throws(()=>projectCatalogue(duplicate),/Duplicate law in interaction/)
   const missing = structuredClone(raw)
   missing.lawBook.observations = missing.lawBook.observations.filter(t=>t.support!=='zip-apply')
   assert.throws(()=>projectCatalogue(missing),/Unbacked disagreement/)
@@ -267,6 +271,12 @@ if (scoped) {
     assert.deepEqual(catalogue.concepts['Sum unit'].laws.map(l=>l.name),['Left unit','Right unit'])
   }
   const alt = interactions.find(i=>i.title==='Alternative')
+  if (raw.schemaVersion >= 11) {
+    const requirements = catalogue.concepts.Alternative.laws.filter(l =>
+      l.identifiers.some(r => r.class==='Alternative' && ['some','many'].includes(r.name)))
+    assert(requirements.length >= 2)
+    for (const l of requirements) assert(alt.laws.some(e => e.law.lawOwner.class==='Alternative' && e.law.lawName===l.name))
+  }
   const verdict = name=>alt.laws.find(l=>l.law.lawName===name).status
   assert.equal(verdict('Left distribution (Apply)'),'Checked')
   assert.equal(verdict('Distribution over argument choice'),'Counterexample')

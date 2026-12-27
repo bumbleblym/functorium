@@ -88,7 +88,7 @@ interactions =
   , example "Finite lists" "[]" "List Applicative uses Cartesian order. Both projections use map."
   , Interaction "Alternative" (instanceOf M.Alternative "[]") (productLax :| [choice]) [Compatibility,Specification]
     "Compare compatible Apply, Alt and Alternative dictionaries. Choice of functions and choice of arguments give different tests."
-    (map (law M.Alternative) ["Associativity","Left identity","Right identity"] ++
+    (map (law M.Alternative . M.name) (Book.classLaws M.Alternative) ++
      map (law M.Alt) ["Agreement with Alternative","Left distribution (Apply)","Distribution over argument choice"])
     [] Nothing Nothing [Haddock M.Alternative,Haddock M.Applicative,Haddock M.Alt,Haddock M.Plus]
   , Interaction "Decidable" (instanceOf M.Decidable "Predicate")

@@ -327,10 +327,12 @@ instance FromJSON Catalogue where
     forM_ (interactions :: [Object]) $ \i -> do
       inst <- i .: "instance"
       obligations <- i .: "laws"
-      mapM_ (checkLink inst) (obligations :: [LawRef])
-      forM_ ["binary","unit"] $ \field -> do
-        pair <- i .:? field
-        forM_ pair $ \trip -> mapM_ (\side -> trip .: side >>= checkLink inst) ["section","retraction"]
+      let links field = do
+            pair <- i .:? field
+            maybe (pure []) (\trip -> traverse (trip .:) ["section","retraction"]) pair
+      refs <- (obligations ++) . concat <$> traverse links ["binary","unit"]
+      unless (refs == nub refs) (fail "Duplicate law in interaction")
+      mapM_ (checkLink inst) refs
     mismatches <- parseJSON (atlasDisagreements (atlas c))
     forM_ (mismatches :: [Object]) $ \row -> do
       inst <- row .: "instance"

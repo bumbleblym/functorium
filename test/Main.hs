@@ -629,6 +629,16 @@ checkCatalogue = do
           "laws" JSON..= [LawRef (ClassOwner Alt) "not in the book"]]
         altered = (atlas catalogue) { atlasInteractions = toJSON [orphan] }
     in broken catalogue { atlas = altered }
+  check "a round trip cannot double as a second obligation in the same interaction" $
+    case fromJSON (atlasInteractions (atlas catalogue)) :: Result [JSON.Object] of
+      Success (i:rest) | Just (JSON.Object pair) <- KeyMap.lookup "binary" i,
+                         Just side <- KeyMap.lookup "section" pair ->
+        let changed = KeyMap.insert "laws" (toJSON [side]) i
+            altered = (atlas catalogue) { atlasInteractions = toJSON (changed:rest) }
+        in case fromJSON (toJSON catalogue { atlas = altered }) :: Result Catalogue of
+             Error reason -> "Duplicate law in interaction" `Text.isInfixOf` Text.pack reason
+             _ -> False
+      _ -> False
   check "private paths cannot enter keys or supporting statement addresses" $
     all (not . publicAddress) ["ghc-internal:Max", "search/Alt/x/ghc-internal:Par1",
       "containers:Data.Sequence.Internal.Seq", "search/Alt/x/p:Internal.T"] &&
