@@ -2504,7 +2504,8 @@ formSpecs Monoidal = lawsMonoidal
 formSpecs SumPairing = lawsSumPairing
 formSpecs SumUnit = lawsSumUnit
 formSpecs Join = lawsJoin
-formSpecs UnitAndJoin = lawsUnitAndJoin
+-- Re-elaborate the same two equations at the Monad dictionary.
+formSpecs UnitAndJoin = lawsJoin ++ lawsUnitAndJoin
 
 type Semigroupal_Naturality f = forall a b c d. (a -> c) -> (b -> d) -> f a -> f b -> f (c,d)
 type Semigroupal_Associativity f = forall a b c. f a -> f b -> f c -> f (a,(b,c))

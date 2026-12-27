@@ -90,12 +90,14 @@ observation leaves the comparison open even for a required law.
 The [book](src/laws/Functorium/Law/Book.hs) groups pure statements
 and type signatures by class, presentation or transformation set.
 A name is local to exactly one owner. Class equations use methods.
-A presentation must use a primitive of that presentation. Semigroupal
-and Monoidal use their own pairing dictionaries. Monoidal also owns
-the two unit equations. Sum pairing owns the laws of tagged branches,
-Join those of flattening. Sum unit and Unit & join add only their two
-unit equations. A stronger context alone does not create a second law. The
-[record](src/laws/readings.json) has one reading per public module or pinned document.
+A presentation owns an equation exactly when the equation constrains
+a primitive it supplies. The identity of a primitive includes the
+dictionary that implements it. The same expression at a different
+dictionary needs its own typed witness and provenance. An extension
+that inherits a primitive unchanged inherits its obligations too.
+Only the additional equations belong to the extension.
+
+The [record](src/laws/readings.json) has one reading per public module or pinned document.
 Package descriptions and READMEs are roots alongside the modules.
 The declaring modules from GHC seed the inventory. References from
 readings add modules transitively. A cited document awaiting review has

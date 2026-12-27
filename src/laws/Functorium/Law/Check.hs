@@ -140,7 +140,8 @@ elaborate info cls transformation observe sig (Law labelName ps (Conclusion x y 
           else maybe TH.varE (const TH.conE) k q
       expr (f :@ a) = TH.appE (expr f) (expr a)
       expr (Lambda pats e) = TH.lamE (map (pat . fmap snd) (NE.toList pats)) (expr e)
-      binding = TH.mkName ("_law_" ++ TH.nameBase sig)
+      -- A signature can be shared by presentations at different dictionaries.
+      binding = TH.mkName ("_law_" ++ TH.nameBase sig ++ "_" ++ show cls)
       args = [TH.varP (local v) | ForAll ns <- ps, v <- toList ns]
       sides = foldl equate (expr x) (map expr (y:rest))
       equate a b = [| same $a $b |]

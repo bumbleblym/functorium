@@ -259,6 +259,13 @@ if (scoped) {
   for (const c of Object.values(catalogue.concepts).filter(c=>c.kind==='presentation')) {
     for (const law of c.laws) assert(law.identifiers.some(r=>r.kind==='presentation'),law.name)
   }
+  if (raw.schemaVersion >= 11) {
+    for (const [form,owner,op] of [['Monoidal','Applicative','pair'],['Unit & join','Monad','join']]) {
+      for (const name of ['Associativity','Naturality','Left unit','Right unit'])
+        assert(lawOf(form,name).identifiers.some(r=>r.kind==='presentation' && r.class===owner && r.name===op),form+' '+name)
+    }
+    assert.deepEqual(catalogue.concepts['Sum unit'].laws.map(l=>l.name),['Left unit','Right unit'])
+  }
   const alt = interactions.find(i=>i.title==='Alternative')
   const verdict = name=>alt.laws.find(l=>l.law.lawName===name).status
   assert.equal(verdict('Left distribution (Apply)'),'Checked')

@@ -204,8 +204,9 @@ excerpt, `explains` for a note and `supports` for a named statement about
 an observation. Each support link fixes the law and expected outcome.
 One explanation can support several observations.
 
-A presentation owns equations that use its presented operations. Refer
-back to the weaker presentation for laws unchanged by adding a unit.
+Identify the implementation of each presentation primitive. Recheck its
+equations at a new dictionary, even when the terms have the same spelling.
+Inherit equations when the implementation is shared unchanged.
 An interaction links to a law and its carrier. Give a witness a scope.
 A sample can refute a claim. An exhaustive check names the finite domain
 and records two distinct values where possible. A proof records its

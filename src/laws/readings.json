@@ -11494,6 +11494,8 @@
     {
       "rationale": "Injection and flattening should satisfy naturality, associativity and both unit equations.",
       "conclusions": [
+        {"kind": "original", "contents": [{"lawOwner": {"presentation": "Unit & join"}, "lawName": "Associativity"}, "Derived", "Structural"]},
+        {"kind": "original", "contents": [{"lawOwner": {"presentation": "Unit & join"}, "lawName": "Naturality"}, "Derived", "Structural"]},
         {"kind": "original", "contents": [{"lawOwner": {"presentation": "Unit & join"}, "lawName": "Left unit"}, "Derived", "Structural"]},
         {"kind": "original", "contents": [{"lawOwner": {"presentation": "Unit & join"}, "lawName": "Right unit"}, "Derived", "Structural"]}
       ]
