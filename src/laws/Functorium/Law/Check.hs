@@ -5,7 +5,7 @@
 -- | Elaborate the resolved syntax as Haskell. Each private binding must
 -- type-check at its declared generality. Equality is a claim, not an Eq
 -- constraint (the sides are often functions).
-module Functorium.Law.Check (checkBook, tvName, experiments, experiment, Sides (..), resolved, formVocabulary) where
+module Functorium.Law.Check (checkBook, tvName, experiments, experiment, applicationTerms, Sides (..), resolved, formVocabulary) where
 
 import Functorium.Universe (localIds)
 import Control.Monad (join,unless)
@@ -22,6 +22,7 @@ import Functorium.Identifiers
 import Functorium.Law
 import Functorium.Law.Author (Argument (..), Statement, resolveLaw, resolveUses)
 import Functorium.Law.Book
+import qualified Functorium.ProposalEvidence as P
 import Functorium.LawNames (ghcName)
 import Functorium.Term (Binder (..), Term (..), Head (..))
 import qualified Language.Haskell.TH as TH
@@ -79,7 +80,7 @@ experiments signatures = concat <$> traverse generate signatures
 
 experiment :: TH.Name -> TH.Info -> TH.Q [TH.Dec]
 experiment key info = case Map.lookup key signatureIndex of
-  Just [(c,l)] -> either (fail . Text.unpack) (elaborate info c False True key) (resolveUses c [] l)
+  Just [(c,l)] -> either (fail . Text.unpack) (elaborate Nothing info c False True key) (resolveUses c [] l)
   _ -> fail ("Expected a unique experiment signature " ++ show key)
 
 signatureIndex :: Map.Map TH.Name [(ClassId,Statement)]
@@ -93,14 +94,27 @@ type Use = (Maybe Argument,LawIdentifier)
 witness :: ClassId -> Bool -> Bool -> TH.Name -> LawF Use -> TH.Q [TH.Dec]
 witness cls transformation observe sig law = do
   info <- TH.reify sig
-  elaborate info cls transformation observe sig law
+  elaborate Nothing info cls transformation observe sig law
 
-elaborate :: TH.Info -> ClassId -> Bool -> Bool -> TH.Name -> LawF Use -> TH.Q [TH.Dec]
-elaborate info cls transformation observe sig (Law labelName ps (Conclusion x y rest)) = do
+-- Rebind only the selected method, leaving the remaining dictionary
+-- as the weakest class the terms require. GHC checks both substitutions.
+applicationTerms :: ClassId -> Text -> [TH.Name] -> TH.Q [TH.Dec]
+applicationTerms base op = fmap concat . traverse generate
+  where
+    generate sig = case Map.lookup sig signatureIndex of
+      Just [(c,l)] -> do
+        info <- TH.reify sig
+        uses <- either (fail . Text.unpack) pure (resolveUses c [] l)
+        unless (MethodRef c op `elem` [r | (Nothing,r) <- toList uses]) (fail "Unused operation slot")
+        elaborate (Just (base,op)) info c False True sig uses
+      _ -> fail "Unknown application law"
+
+elaborate :: Maybe (ClassId,Text) -> TH.Info -> ClassId -> Bool -> Bool -> TH.Name -> LawF Use -> TH.Q [TH.Dec]
+elaborate slot info cls transformation observe sig (Law labelName ps (Conclusion x y rest)) = do
   (params,body) <- case info of
     TH.TyConI (TH.TySynD _ bs ty) -> pure (map tvName bs,ty)
     _ -> fail ("Expected a law signature, got " ++ TH.pprint info)
-  let d = declaration cls
+  let d = declaration (maybe cls fst slot)
       arity = length (parameters d)
       owner = map TH.VarT (take arity params)
       (vs,extra,result) = case body of
@@ -129,6 +143,9 @@ elaborate info cls transformation observe sig (Law labelName ps (Conclusion x y 
       expr (Variable v) = TH.varE (local v)
       expr (Ref (_,Local v)) = TH.varE (local v)
       expr (Ref (arg,Specialised c label _)) = apply c arg label
+      expr (Ref (Nothing,MethodRef c label))
+        | c == cls, Just (_,op) <- slot, label == op =
+            TH.appE (TH.varE 'P.runApplication) (TH.varE argument)
       expr (Ref (arg,MethodRef c label)) = apply c arg label
       expr (Ref (_,PresentationRef c label)) = case owner of
         [t] -> presentation t c label
@@ -142,6 +159,7 @@ elaborate info cls transformation observe sig (Law labelName ps (Conclusion x y 
       expr (Lambda pats e) = TH.lamE (map (pat . fmap snd) (NE.toList pats)) (expr e)
       -- A signature can be shared by presentations at different dictionaries.
       binding = TH.mkName ("_law_" ++ TH.nameBase sig ++ "_" ++ show cls)
+      argument = TH.mkName "_slot"
       args = [TH.varP (local v) | ForAll ns <- ps, v <- toList ns]
       sides = foldl equate (expr x) (map expr (y:rest))
       equate a b = [| same $a $b |]
@@ -165,7 +183,15 @@ elaborate info cls transformation observe sig (Law labelName ps (Conclusion x y 
     let names = [Text.unpack v | ForAll vs' <- ps, v <- toList vs']
         n = Text.unpack labelName
         rhs = [| Sides (LawRef (ClassOwner $(dataToExpQ (const Nothing) cls)) (Text.pack n)) names $(expr x) $(expr y) |]
-    pure (define (TH.mkName ("observe_" ++ TH.nameBase sig)) resultPair rhs)
+    pure $ case (slot,owner) of
+      (Just _,[f]) ->
+        let n' = TH.mkName ("slot_" ++ TH.nameBase sig)
+            input = TH.AppT (TH.ConT ''P.Application) f
+            ty' = TH.ForallT binders (contexts ++ extra)
+                    (TH.AppT (TH.AppT TH.ArrowT input) (pair (length args) result))
+        in [TH.sigD n' (pure ty'),TH.funD n' [TH.clause (TH.varP argument:args)
+              (TH.normalB (foldr premise rhs ps)) []]]
+      _ -> define (TH.mkName ("observe_" ++ TH.nameBase sig)) resultPair rhs
   sequence (if observe then whenObserve else define binding ty sides)
   where
     unconditional ForAll{} = True

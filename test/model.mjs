@@ -285,6 +285,7 @@ if (hasLayers) {
     Decidable:'Divisible Conclude Internative', Filterable:'Functor', AffineShape:'Functor',
     SingletonShape:'AffineShape', ...(scoped ? {Phantom:'Contravariant Witherable AffineShape'} :
       {Phantom:'Functor Contravariant',EmptyShape:'Phantom Alternative Decidable Filterable AffineShape Representable'}),
+    ...(catalogue.schemaVersion>=13?{ComonadZip:'Comonad ZipAssociative'}:{}),
     ComonadApply:'Comonad Apply', ZipRetract:'Functor',
     ZipAssociative:'ZipRetract Apply', ZipIsomorphism:'ZipAssociative',
     Zip:'ZipIsomorphism Semialign', Repeat:'Zip', Monad:'Applicative Bind', Category:'Semigroupoid',

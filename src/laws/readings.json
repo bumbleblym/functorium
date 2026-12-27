@@ -11827,9 +11827,16 @@
       ]
     },
     {
-      "rationale": "Both extract and duplicate should preserve application. Use pointwise application for the NonEmpty model. Cartesian application gives a separate, conflicting interpretation.",
+      "rationale": "The declared Apply operation must commute with extraction and duplication. Env combines its environments. NonEmpty and Tree fail with Cartesian application. Their compatible operation is a zip.",
       "conclusions": [
         {"kind": "proposes", "contents": {"kind": "parentsOf", "contents": ["ComonadApply", ["Comonad", "Apply"]]}}
+      ]
+    },
+    {
+      "rationale": "ComonadZip takes an associative retracting zip. It requires neither alignment nor a unit. Apply the same two compatibility laws to zipWith ($). This is the pointwise structure of Uustalu and Vene, The Essence of Dataflow Programming.",
+      "conclusions": [
+        {"kind": "proposes", "contents": {"kind": "introduce", "contents": ["ComonadZip", "Comonad with compatible zip"]}},
+        {"kind": "proposes", "contents": {"kind": "parentsOf", "contents": ["ComonadZip", ["Comonad", "ZipAssociative"]]}}
       ]
     },
     {
@@ -11997,15 +12004,38 @@
       ]
     },
     {
-      "rationale": "NonEmpty with pointwise application, extraction and duplication",
+      "rationale": "Env combines environments with the declared Apply. There is no corresponding declared zip.",
       "conclusions": [
-        {"kind": "models", "contents": ["edge/Apply/ComonadApply", "pointwise", "Witness"]}
+        {"kind": "models", "contents": ["edge/Apply/ComonadApply", "Env", "Witness"]}
       ]
     },
     {
-      "rationale": "Installed Cartesian NonEmpty fails duplication",
+      "rationale": "Identity and Traced use pointwise application in both slots. For Traced the same trace is supplied to both sides.",
       "conclusions": [
-        {"kind": "models", "contents": ["edge/Apply/ComonadApply", "cartesian", "Contrast"]}
+        {"kind": "models", "contents": ["edge/Apply/ComonadApply", "Identity", "Witness"]},
+        {"kind": "models", "contents": ["edge/Apply/ComonadApply", "Traced", "Witness"]},
+        {"kind": "models", "contents": ["class/ComonadZip", "Identity", "Witness"]},
+        {"kind": "models", "contents": ["class/ComonadZip", "Traced", "Witness"]}
+      ]
+    },
+    {
+      "rationale": "A pointwise zip pairs corresponding suffixes or subtrees. Cartesian application duplicates their context differently.",
+      "conclusions": [
+        {"kind": "models", "contents": ["class/ComonadZip", "NonEmpty", "Witness"]},
+        {"kind": "models", "contents": ["class/ComonadZip", "Tree", "Witness"]}
+      ]
+    },
+    {
+      "rationale": "Store needs both original foci to recover the two extracted values. Combining positions by the monoid or retaining only the left position loses information when looking up both tables pointwise.",
+      "conclusions": [
+        {"kind": "models", "contents": ["edge/Apply/ComonadApply", "Store · Applicative", "Contrast"]},
+        {"kind": "models", "contents": ["edge/Apply/ComonadApply", "Store · left focus", "Contrast"]}
+      ]
+    },
+    {
+      "rationale": "A left-focused pointwise zip retracts on equal foci. When the two foci differ it cannot preserve extraction.",
+      "conclusions": [
+        {"kind": "models", "contents": ["class/ComonadZip", "Store · retracting zip", "Contrast"]}
       ]
     },
     {

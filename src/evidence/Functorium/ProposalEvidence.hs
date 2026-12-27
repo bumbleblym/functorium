@@ -1,17 +1,23 @@
-{-# LANGUAGE OverloadedStrings, EmptyDataDeriving, EmptyCase, FlexibleContexts, ScopedTypeVariables #-}
+{-# LANGUAGE RankNTypes, OverloadedStrings, EmptyDataDeriving, EmptyCase, FlexibleContexts, ScopedTypeVariables #-}
 -- | Concrete interpretations, deliberately separate from the GHC hierarchy.
-module Functorium.ProposalEvidence (experiments, Trial, Inputs, axis, cross, checkDomain, firstInput, domainValues, checkInputs, contrasts, counts, passed) where
+module Functorium.ProposalEvidence (experiments, Application(..), applicationModels, Trial, Inputs, axis, cross, checkDomain, firstInput, domainValues, checkInputs, contrasts, counts, passed) where
 
 import Control.Applicative (ZipList(..))
 import Control.Arrow (first, left, loop, (***), (+++))
-import Control.Comonad (duplicate, extract, (<@>))
+import Control.Comonad (Comonad)
+import Control.Comonad.Env (env, runEnv)
+import Control.Comonad.Store (store, peek, pos)
+import Control.Comonad.Traced (traced, runTraced)
+import Data.Monoid (Any(..))
+import Data.Tree (Tree(..))
+import Data.Functor.Apply ((<.>))
+import qualified Data.Zip as Z
 import Control.Monad.Zip (mzip)
 import Data.Functor.Contravariant (Contravariant(..))
 import Data.Functor.Const (Const(..))
 import Data.Functor.Identity (Identity(..))
 import qualified Data.List as List
 import Data.List.NonEmpty (NonEmpty(..))
-import qualified Data.List.NonEmpty as NE
 import Data.Profunctor (WrappedArrow(..), first', left', unfirst)
 import Data.Profunctor.Product ((***!), (+++!))
 import Data.Proxy (Proxy(..))
@@ -96,8 +102,6 @@ experiments record =
         zipper a (zipper b c) == map (\((x,y),z) -> (x,(y,z))) (zipper (zipper a b) c)
   , observe "class/ZipIsomorphism" "zip-list" "Lists of Boolean pairs through length 3" (samples pairs) $
       \ps -> uncurry zipper (unzip ps) == ps
-  , comonad "pointwise" (law (NE.zipWith ($)) (NE.zipWith ($)))
-  , comonad "cartesian" (law (<@>) (<@>))
   ]
   where
     observe key model domain xs predicate = record key model domain (checkInputs xs predicate)
@@ -113,11 +117,69 @@ experiments record =
     sums = map Left bits ++ map Right bits
     samples vs = concat [sequence (replicate n vs) | n <- [0..3]]
     lists = samples bits
-    functions = samples [id,not,const False,const True]
     zipper a b = getZipList ((,) <$> ZipList a <*> ZipList b)
-    comonad model = observe "edge/Apply/ComonadApply" model
-      "Nonempty Boolean function and value lists through length 3" [x :| xs | x:xs <- lists]
-    law apply outer xs = and
-      [ extract (apply fs xs) == extract fs (extract xs) &&
-        duplicate (apply fs xs) == outer (fmap apply (duplicate fs)) (duplicate xs)
-      | f:fs' <- functions, let fs = f :| fs' ]
+
+-- A single application is used at several types inside duplication.
+newtype Application w = Application { runApplication :: forall a b. w (a -> b) -> w a -> w b }
+
+-- The caller supplies both equations from the checked book. Equality
+-- of functions is extensional on the entire two-element trace/focus.
+applicationModels
+  :: (forall w. Comonad w => Application w -> w (Bool -> Bool) -> w Bool
+       -> (Bool,Bool,w (w Bool),w (w Bool)))
+  -> (Text -> Text -> Text -> Trial -> a) -> [a]
+applicationModels equations record =
+  [ run applyKey "Env" "All Boolean maps, arguments and Any environments"
+      (axis environments `cross` axis environments `cross` basic) $ \((e,d),(f,x)) ->
+        compatible (<.>) sameEnv (env e (fun f)) (env d x)
+  , run zipKey "NonEmpty" "NonEmpty Boolean maps and arguments of lengths 1 to 3"
+      (axis (nonempty maps) `cross` axis (nonempty bits)) $ \(p,q) ->
+        compatible (Z.zipWith ($)) (==) (fmap fun p) q
+  , run zipKey "Tree" "Boolean leaves, chains of up to three nodes and binary forks"
+      (axis (trees maps) `cross` axis (trees bits)) $ \(p,q) ->
+        compatible (Z.zipWith ($)) (==) (fmap fun p) q
+  ] ++ concat
+  [ [ run key "Identity" "All Boolean maps and arguments" basic $ \(f,x) ->
+        compatible (runApplication ident) (==) (Identity (fun f)) (Identity x)
+    , run key "Traced" "All maps and arguments indexed by Any, at every pair of traces"
+        (axis (pairs maps) `cross` axis maps) $ \(p,q) ->
+          compatible (runApplication traceOp) (sameAt runTraced) (traced (fun . at p)) (traced (at q))
+    ]
+  | (key,ident,traceOp) <-
+      [(applyKey,Application (<.>),Application (<.>)),
+       (zipKey,Application (Z.zipWith ($)),Application traceZip)] ] ++
+  [ run key title' "All pairs of Any-indexed Boolean tables with independent foci"
+      (axis (pairs maps) `cross` axis maps `cross` axis environments `cross` axis environments) $
+        \(((p,q),i),j) -> compatible (runApplication op) (sameStore)
+          (store (fun . at p) i) (store (at q) j)
+  | (key,title',op) <-
+      [(applyKey,"Store · Applicative",Application (<*>)),
+       (applyKey,"Store · left focus",Application leftFocus),
+       (zipKey,"Store · retracting zip",Application leftFocus)] ]
+  where
+    applyKey = "edge/Apply/ComonadApply"
+    zipKey = "class/ComonadZip"
+    run key model domain xs p = record key model domain (checkDomain xs p)
+    compatible :: Comonad w => (forall a b. w (a -> b) -> w a -> w b)
+               -> (w (w Bool) -> w (w Bool) -> Bool) -> w (Bool -> Bool) -> w Bool -> Bool
+    compatible op equal p q = case equations (Application op) p q of
+      (a,b,c,d) -> a == b && equal c d
+    bits = [False,True]
+    environments = map Any bits
+    pairs xs = (,) <$> xs <*> xs
+    maps = pairs bits
+    basic = axis maps `cross` axis bits
+    fun (a,b) x = if x then b else a
+    at p = fun p . getAny
+    sameAt :: (forall a. w a -> Any -> a) -> w (w Bool) -> w (w Bool) -> Bool
+    sameAt get p q = and [get (get p a) b == get (get q a) b | a <- environments,b <- environments]
+    sameEnv a b = fmap runEnv (runEnv a) == fmap runEnv (runEnv b)
+    sameStore a b = pos a == pos b && all (\s -> pos (peek s a) == pos (peek s b)) environments &&
+      sameAt (flip peek) a b
+    traceZip p q = traced (\t -> runTraced p t (runTraced q t))
+    leftFocus p q = store (\s -> peek s p (peek s q)) (pos p)
+    nonempty xs = [x :| ys | x <- xs, n <- [0..2], ys <- sequence (replicate n xs)]
+    trees xs = let leaves = [Node x [] | x <- xs]
+                   branch ts = [Node x [t] | x <- xs,t <- ts]
+               in leaves ++ branch leaves ++ branch (branch leaves) ++
+                  [Node x [a,b] | x <- xs,a <- leaves,b <- leaves]

@@ -28,7 +28,7 @@ import Functorium.Evidence (Provision (..), providers, provisions)
 import qualified Functorium.Atlas as Atlas
 import qualified Functorium.Model as M
 import qualified Functorium.Hierarchy as H
-import Checked
+import Checked hiding (Witness)
 import qualified Functorium.Normal as Search
 import Timing (timed)
 import Functorium.Operations
@@ -566,6 +566,14 @@ checkHierarchy = do
          Left _ -> False
          Right g -> let (_,_,_,ts) = H.assessments g Map.! "class/SingletonShape"
                     in length ts >= 2 && all (\(_,_,f,_) -> f == Falsified) ts
+  check "compatibility is per slot, Store separates both, no failed instance is a proposal model" $
+    let modelRows k expected =
+          let (_,_,_,ts) = H.assessments graph Map.! k
+          in all (\(_,l,f,_) -> l == Checked && f == Passed) ts &&
+             Map.fromList [(m,r) | ([m],_,_,r) <- ts] == Map.fromList expected
+        shared = [("Identity",Witness),("Traced",Witness)]
+    in modelRows "class/ComonadZip" (shared ++ [("NonEmpty",Witness),("Tree",Witness),("Store · retracting zip",Contrast)]) &&
+       modelRows "edge/Apply/ComonadApply" (shared ++ [("Env",Witness),("Store · Applicative",Contrast),("Store · left focus",Contrast)])
   check "declared application failures are law violations on the installed heads" $
     let results = lawAssessment catalogue
         violation (name',support) = case [t | t <- lawCases catalogue,caseSupport t == support] of
@@ -1046,7 +1054,7 @@ checkCatalogue = do
                                 , lawRecord = record { ourStatements =
                                     [x | s <- ourStatements record, Just x <- [dropLink w s]] } }
         in case eitherDecode (encode changed) :: Either String Catalogue of
-             Left why -> "Invalid observation coverage" `Text.isInfixOf` Text.pack why
+             Left problem -> "Invalid observation coverage" `Text.isInfixOf` Text.pack problem
              Right _ -> False
       [] -> False
   check "generated tests find failures independently of the curated examples" $

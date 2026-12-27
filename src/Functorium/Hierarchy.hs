@@ -219,7 +219,7 @@ project evidence cases record book index operations actual = do
     unless (M.member k claims && (M.notMember k typed || not (null (typed M.! k))) &&
             caseInstance t /= [] && caseSupport t == T.intercalate "/" ("model":k:caseInstance t))
       (issue "Unsupported interpretation" (k,caseInstance t))
-  let roles = M.fromList [(modelId k name,e) | Models k name e <- editorialClaims record]
+  let roles = M.fromList [(modelId k m,e) | Models k m e <- editorialClaims record]
       reused = [(k,w,e) | UsesWitness k w e <- ps]
       witnesses = M.fromListWith (++) [(caseSupport t,[t]) | t <- cases, LawSubject{} <- [caseSubject t]]
   forM_ reused $ \(k,w,_) -> unless (M.member k claims && M.member w witnesses)

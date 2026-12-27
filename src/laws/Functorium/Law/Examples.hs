@@ -23,7 +23,8 @@ import qualified Language.Haskell.TH as H
 import Functorium.Declarations
 import Functorium.Reification (fromTH)
 import Functorium.Law
-import Functorium.ProposalEvidence (Inputs, axis, cross, checkDomain, firstInput)
+import Functorium.Identifiers (ClassId(Comonad))
+import Functorium.ProposalEvidence (applicationModels, Inputs, axis, cross, checkDomain, firstInput)
 import Functorium.Law.Typed (book)
 import Functorium.Law.Book
 import Functorium.Law.Check
@@ -36,6 +37,17 @@ $(experiments [''ComonadApply_Extraction, ''ComonadApply_Duplication,
                ''Alt_ArgumentChoice, ''MonadZip_ApplyPair,
                ''Applicative_ProjectPair, ''Applicative_PairProjections,
                ''Applicative_DiscardUnit, ''Applicative_RebuildUnit])
+
+$(applicationTerms Comonad "<@>" [''ComonadApply_Extraction, ''ComonadApply_Duplication])
+
+compatibleModels :: [Observation]
+compatibleModels = applicationModels evaluate record
+  where
+    evaluate op p q =
+      let Sides _ _ a b = slot_ComonadApply_Extraction op p q
+          Sides _ _ c d = slot_ComonadApply_Duplication op p q
+      in (a,b,c,d)
+    record key model domain = exhaustive (ProposalSubject key) [model] domain (modelId key model)
 
 -- Each owner is checked at the class dictionary used to type its terms.
 declaredHeads :: LawRef -> [([Term.Term],[Text])]
@@ -120,14 +132,14 @@ observeBook = do
   more <- interactionCases
   -- Keep the complete bounded Cartesian experiment with the declared
   -- instance. The concrete witness below also shows the two result trees.
-  let nonempty vs = [x :| ys | x:ys <- bounded vs]
+  let nonempty values = [x :| ys | x:ys <- bounded values]
       ne = axis (nonempty (maps bits)) `cross` axis (nonempty bits)
       bounds = "NonEmpty Boolean function and argument lists of lengths 1 to 3"
   ext <- domainTable "nonempty-extraction" bounds ne $
     \(p,q) -> observe_ComonadApply_Extraction (fmap applyMap p) q
   dup <- measuredTable Differs "nonempty-duplication" bounds ne $
     \(p,q) -> observe_ComonadApply_Duplication (fmap applyMap p) q
-  ((branch : fallback : failed : ext : dup : more) ++) <$> sequence
+  ((branch : fallback : failed : ext : dup : more ++ compatibleModels) ++) <$> sequence
     [ reason "nonempty-45" "p = (+1) :| [(*10)], q = 1 :| [2]" Differs
         (observe_ComonadApply_Duplication (inc :| [(*10)]) (1 :| [2]))
     , reason "tree-45" "p = Node (+1) [Node (*10) []], q = Node 1 [Node 2 []]" Differs
