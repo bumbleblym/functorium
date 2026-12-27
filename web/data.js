@@ -27,13 +27,16 @@ export function targetLink({kind,contents}) {
     return [version+' · '+path,'https://hackage-content.haskell.org/package/'+version+'/src/'+path]
   }
 }
-export function pinLink(pin,url,line) {
+export function pinLink(pin,url,line,passage) {
   const {kind,contents:key} = pin ?? {}
   switch (kind) {
     case 'moduleSource': {
       const [pkg,version,name] = key
+      // Hackage gives a block comment one line anchor. The exact text
+      // fragment also reaches quotations starting inside that block.
+      const text = passage ? ':~:text='+encodeURIComponent(passage).replaceAll('-', '%2D') : ''
       return [name+' · '+pkg+' '+version+(line ? ' · L'+line : ''),
-        'https://hackage-content.haskell.org/package/'+pkg+'-'+version+'/docs/src/'+name+'.html'+(line ? '#line-'+line : '')]
+        'https://hackage-content.haskell.org/package/'+pkg+'-'+version+'/docs/src/'+name+'.html'+(line ? '#line-'+line+text : '')]
     }
     case 'releaseFile': {
       const [pkg,version,path] = key

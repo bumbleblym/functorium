@@ -7,7 +7,7 @@ from inspect import signature
 from io import BytesIO
 from threading import Thread
 from time import monotonic
-from urllib.parse import urljoin
+from urllib.parse import unquote, urljoin
 import faulthandler
 import json
 from pathlib import Path
@@ -2014,7 +2014,7 @@ def check_disclosures(browser,url):
         }"""), (w,h)
         work = 'Applicative programming with effects'
         credit = 'Conor McBride & Ross Paterson (2008) · Section 7'
-        href = 'https://www.staff.city.ac.uk/~ross/papers/Applicative.pdf'
+        href = 'https://doi.org/10.1017/S0956796807006326'
         paper = page.get_by_role('link',name=work)
         assert paper.get_attribute('href')==href and credit in paper.text_content(), work
         # A long source title can wrap. Keep its link marker with the last word.
@@ -3260,7 +3260,9 @@ def check_atlas(browser, root):
             ref.hover()
             assert popup.is_visible()
             assert re.search(r'/package/[^/]+/docs/src/[^/]+[.]html#line-[1-9]', ref.get_attribute('href'))
-            assert popup.locator('blockquote').first.text_content() in book['quotations']
+            quote = popup.locator('blockquote').first.text_content()
+            assert quote in book['quotations']
+            assert unquote(ref.get_attribute('href').split(':~:text=')[1]) == quote
             page.keyboard.press('Escape')
             assert not popup.count()
             assert 'selected=Arrow' in page.url

@@ -310,6 +310,8 @@ function verifyLink({passage,equation,printed,reasons},term) {
     [{kind:'retrieved',contents:['https://site','2025-01-01',null,null]},'https://site'],
     [{kind:'retrieved',contents:['https://site','2025-01-01','https://archive',null]},'https://archive'],
   ]) assert.equal(pinLink(pin,undefined,5)[1],url)
+  const fragment = pinLink({kind:'moduleSource',contents:['pkg','2','A.B']},undefined,5,'-- x == g y')[1]
+  assert(fragment.endsWith('#line-5:~:text=%2D%2D%20x%20%3D%3D%20g%20y'))
 }
 
 // Check the tree independently of the flat index consumed by the inspector.

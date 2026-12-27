@@ -27,7 +27,7 @@ function read(passages, publication) {
         const assessment = hierarchy.projection.assessments[key]
         if (!assessment) return // unchanged GHC prerequisite
         if (!claims.has(key)) claims.set(key,{ids,title,assessment,sources:[],key})
-        const url = site && pinLink(site.via ?? publication.pin,undefined,site.firstLine)[1]
+        const url = site && pinLink(site.via ?? publication.pin,undefined,site.firstLine,text)[1]
         claims.get(key).sources.push({text,publication:url ? {...publication,url} : publication,...extra})
       }
       const parent = (from,to) => link(edgeKey(from,to),[from,to],from+' → '+to)

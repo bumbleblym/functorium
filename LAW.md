@@ -72,7 +72,10 @@ from the build. For an upgrade, keep the old record available for the diff.
 Use the source archive for the exact release and the original articles.
 Read the source comments, preserving markup and whitespace.
 For a re-export, follow the documentation to the release containing
-the comment. No step uses installed Haddock.
+the comment. A module link includes the release, the line number
+and the verbatim quotation as a URL text fragment. This also locates
+a passage inside a block comment when the source page anchors only
+the first line. No step uses installed Haddock.
 
 Start at the module header. Check the published release source for named
 blocks in the export list, including those with names other than `$laws`.

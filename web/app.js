@@ -155,7 +155,7 @@ function showQuote(el) {
   panel.className = 'lawQuote'
   panel.popover = 'manual'
   panel.innerHTML = quotes.map(({pin,firstLine,passage,reasons,wording}) => {
-    const [title,href] = pinLink(pin,undefined,firstLine)
+    const [title,href] = pinLink(pin,undefined,firstLine,passage)
     return '<section><a target="_blank" rel="noopener noreferrer" href="'+esc(href)+'">'+esc(title)+icon('external')+
       '</a><blockquote>'+esc(passage)+'</blockquote>'+qualification(wording)+reasonsMarkup(reasons)+'</section>'
   }).join('')
@@ -267,7 +267,7 @@ function readingBody(readings) {
   function quotation(entry,previous) {
     const {pin,firstLine,passage} = entry
     if (passage === previous?.passage && firstLine === previous.firstLine && pin === previous.pin) return ''
-    const link = pin?.kind === 'moduleSource' && pinLink(pin,undefined,firstLine)
+    const link = pin?.kind === 'moduleSource' && pinLink(pin,undefined,firstLine,passage)
     return (link ? '<cite><a href="'+esc(link[1])+'" target="_blank" rel="noopener noreferrer">'+esc(link[0])+icon('external')+'</a></cite>' : '') +
       '<blockquote>'+esc(passage)+'</blockquote>'
   }
