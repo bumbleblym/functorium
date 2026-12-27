@@ -761,7 +761,9 @@ identity, composition and naturality while changing the required
 structure of the transformation.
 
 Crosswalk has a parallel nonempty refinement. Removing nil leaves
-Semialign. The affine shape can use empty alignment and the singleton
+Semialign. At an Align effect both operations must agree. Reversing
+both nonempty operations tests this independently of their mutual laws.
+The affine shape can use empty alignment and the singleton
 shape needs only mapping, so their covers meet both families.
 The choice refinements separate idempotence, regularity and absorption.
 Union requires a regular band. First and last success at a single key

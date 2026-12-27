@@ -2612,6 +2612,8 @@ type ApplicativeTransformation_PreservesPure f g = forall a. (forall x. f x -> g
 
 -- A proposal owns its equations. The context is the existing
 -- dictionary required to elaborate its methods, never the law's owner.
+type Crosswalk1_Agreement t = forall a b f. T.Align f =>
+  ((a -> f b) -> t a -> f (t b)) -> (a -> f b) -> t a -> f (t b)
 type Crosswalk1_Sequencing t = forall a f. T.Semialign f =>
   ((f a -> f a) -> t (f a) -> f (t a)) -> (t (f a) -> f (t a)) -> t (f a) -> f (t a)
 type Crosswalk1_Mapping t = forall a b f. T.Semialign f =>
@@ -2650,11 +2652,14 @@ proposalSpecs =
       (Law "Join preserves zip" [ForAll ("zip" :| ["mma","mmb"])] $
         method "join" :@ (method "fmap" :@ (fn QUncurry :@ "zip") :@ ("zip" :@ "mma" :@ "mmb")) =:=
         "zip" :@ (method "join" :@ "mma") :@ (method "join" :@ "mmb")) :| [])
-  , (ExternalSet "Crosswalk1", Functor,
+  , (ExternalSet "Crosswalk1", Crosswalk,
       Spec ''Crosswalk1_Sequencing
        (Law "Sequencing" [ForAll ("crosswalk1" :| ["sequenceL1"])] $
          "sequenceL1" =:= "crosswalk1" :@ fnId) :|
-      [Spec ''Crosswalk1_Mapping
+      [Spec ''Crosswalk1_Agreement
+       (Law "Agreement with Crosswalk" [ForAll ("crosswalk1" :| ["f","xs"])] $
+         "crosswalk1" :@ "f" :@ "xs" =:= method "crosswalk" :@ "f" :@ "xs"),
+       Spec ''Crosswalk1_Mapping
        (Law "Mapping" [ForAll ("crosswalk1" :| ["sequenceL1","f"])] $
          "crosswalk1" :@ "f" =:= "sequenceL1" .:. method "fmap" :@ "f")])
   ]

@@ -21919,7 +21919,7 @@
             "witherable": "0.5"
           },
           "entry": {
-            "quotationText": "Align the effects of a nonempty shape without nil. The first position supplies an effect. Each further position merges with it using Semialign. This is the nonempty counterpart of Crosswalk, as Traversable1 is of Traversable. An empty shape could not produce an effect for Const Void.",
+            "quotationText": "Align the effects of a nonempty shape without nil. The first position supplies an effect. Each further position merges with it using Semialign. This is the nonempty counterpart of Crosswalk, as Traversable1 is of Traversable. An empty shape could not produce an effect for Const Void. Whenever nil is available the result must agree with crosswalk. Reversing both operations preserves their mutual equations but breaks this agreement.",
             "attributions": [
               [
                 {"kind": "hierarchy", "contents": {"kind": "introduce", "contents": ["Crosswalk1", "nonempty alignment"]}},
@@ -21935,6 +21935,13 @@
               ],
               [
                 {"kind": "lawAt", "contents": [{"lawOwner": {"set": "Crosswalk1"}, "lawName": "Mapping"}, {"kind": "every"}, "Strictly"]},
+                {"attitude": "States", "polarity": "Holds", "original": ["Proposed", "Structural"]}
+              ],
+              [
+                {
+                  "kind": "lawAt",
+                  "contents": [{"lawOwner": {"set": "Crosswalk1"}, "lawName": "Agreement with Crosswalk"}, {"kind": "every"}, "Strictly"]
+                },
                 {"attitude": "States", "polarity": "Holds", "original": ["Proposed", "Structural"]}
               ],
               [

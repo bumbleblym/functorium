@@ -1,7 +1,8 @@
 {-# LANGUAGE RankNTypes, OverloadedStrings, EmptyDataDeriving, EmptyCase, FlexibleContexts, ScopedTypeVariables #-}
 -- | Concrete interpretations, deliberately separate from the GHC hierarchy.
-module Functorium.ProposalEvidence (crosswalk1, LastChoice(..), experiments, Application(..), Operation(..), applicationModels, Trial, Inputs, axis, cross, checkDomain, firstInput, domainValues, checkInputs, contrasts, counts, passed) where
+module Functorium.ProposalEvidence (crosswalk1, Rows(..), LastChoice(..), experiments, Application(..), Operation(..), applicationModels, Trial, Inputs, axis, cross, checkDomain, firstInput, domainValues, checkInputs, contrasts, counts, passed) where
 
+import Data.Crosswalk (Crosswalk(..))
 import Control.Applicative (ZipList(..))
 import Control.Arrow (first, left, loop, (***), (+++))
 import Control.Comonad (Comonad)
@@ -25,6 +26,13 @@ import Data.Profunctor.Product ((***!), (+++!))
 import Data.Proxy (Proxy(..))
 import Data.Text (Text)
 import Functorium.Constructions (phantom)
+
+-- NonEmpty has no Crosswalk dictionary in semialign. Give this
+-- interpretation its own type, with the canonical forward traversal.
+newtype Rows a = Rows (NonEmpty a) deriving (Eq,Show)
+instance Functor Rows where fmap f (Rows xs) = Rows (fmap f xs)
+instance Foldable Rows where foldMap f (Rows xs) = foldMap f xs
+instance Crosswalk Rows where crosswalk k (Rows xs) = Rows <$> crosswalk1 k xs
 
 -- One key of a partial map with right-biased collisions.
 newtype LastChoice a = LastChoice (Maybe a) deriving (Eq,Show)

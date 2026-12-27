@@ -571,7 +571,7 @@ checkHierarchy = do
            [(k,t,e) | Proposes (UsesWitness k w e) <- editorialClaims record, t <- lawCases catalogue, caseSupport t == w] &&
        reject (extra "Conflicting" (UsesWitness "class/Fallback" "maybe-catch" Contrast)) &&
        inverted True && inverted False
-  check "nonempty alignment needs no nil and distinguishes a reversed sequence" $
+  check "nonempty alignment needs no nil and rejects jointly reversed operations by agreement" $
     let (_,_,_,ts) = H.assessments graph Map.! "class/Crosswalk1"
     in (["NonEmpty"],Checked,Passed,Witness) `elem` ts &&
        (["Reversed sequence"],Checked,Passed,Contrast) `elem` ts &&
