@@ -20,6 +20,9 @@ def check(root):
     files = ["catalogue.json", "operations.json", "guide.json", "comparisons.json", "revision.txt"]
     for name in files:
         shutil.copyfile(site / name, dist / name)
+    # Even when the publisher moves on, this snapshot pins its own semantics.
+    manifest = json.loads(Path("published/export.json").read_text())
+    (root / "test/catalogue.sha256").write_text(manifest["semantic"] + "\n")
     revision = (dist / "revision.txt").read_text().strip()
     assert revision == subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
 
@@ -48,6 +51,8 @@ def check(root):
     def review(d):
         return next(a["contents"][2] for a in d["lawBook"]["claims"]
                     if a["kind"] == "written" and a["contents"][2]["reasons"])
+    for form in ("raw", "rendered"):
+        check_pin(form, lambda d: review(d).update({form: "changed"}))
     check_pin("reviewed rendering", lambda d: review(d).update(printed="changed"))
     check_pin("explanation", lambda d: review(d)["reasons"].pop())
     check_pin("reference", lambda d: d["lawBook"]["works"][0]["pin"].update(contents="changed"))

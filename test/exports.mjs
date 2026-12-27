@@ -5,7 +5,7 @@ import assert from 'node:assert/strict'
 import { semanticHash } from './semantic-hash.mjs'
 import { spawnSync } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
-import { frontendOnly, metadata } from '../catalogue.mjs'
+import { frontendOnly, published } from '../snapshot.mjs'
 
 if (frontendOnly) {
   const file = 'dist/revision.txt'
@@ -20,14 +20,16 @@ if (frontendOnly) {
     const checkout = head.stdout.trim()
     if (revision !== checkout)
       console.warn(`Warning: snapshot differs from checkout ${checkout}. Exports may be stale.`)
-    else if (git('diff', '--quiet', 'HEAD', '--', 'src', 'app', 'catalogue.mjs', ...metadata).status === 1)
+    else if (git('diff', '--quiet', 'HEAD', '--', 'src', 'app', 'catalogue.mjs', 'functorium.cabal', 'flake.lock', 'cabal.project', 'web/renames.json', 'published').status === 1)
       console.warn('Warning: local export inputs changed. Exports may be stale.')
   }
 }
 
 const digest = semanticHash('dist/catalogue.json')
-const pinned = readFileSync('test/catalogue.sha256', 'utf8').trim()
+const pinned = existsSync(published)
+  ? JSON.parse(readFileSync(published)).semantic
+  : readFileSync('test/catalogue.sha256', 'utf8').trim()
 if (frontendOnly && digest !== pinned)
-  console.warn('Warning: stale catalogue exports differ from this checkout. Refresh the snapshot or regenerate in the full Nix shell.')
+  console.warn('Warning: stale catalogue exports differ from this checkout. Refresh the downloaded snapshot.')
 else
   assert.equal(digest, pinned, 'Catalogue content changed')

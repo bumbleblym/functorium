@@ -36,11 +36,31 @@ From a checkout, use `nix run .` to serve the local revision.
 
 ## Development
 
-Use `nix develop .#haskell` for GHC and Cabal. Run `cabal test` there.
+Build one target with `nix build .#NAME`. Each has a matching check
+(`nix build .#checks.x86_64-linux.NAME` on Linux x64) and development shell.
 
-Use `nix develop .#frontend` for Node and Python. This shell reuses the
-four JSON files in `dist/`. On a fresh checkout, download the published
-snapshot and its revision together inside the shell.
+| Target | What it builds |
+|---|---|
+| `core` | Terms, reduction and law syntax |
+| `evidence` | Declarations, instance discovery and signature index over core |
+| `laws` | Typed book, observations and readings over core and evidence |
+| `catalogue` | Exporter and the four JSON downloads |
+| `web` (default) | Static site from the [published export](published/export.json.gz) |
+| `sources` | Quote locations in the pinned source distributions |
+
+For instance, run `nix develop .#core -c cabal test --project-file=cabal.core.project all`.
+The evidence and laws shells have corresponding project files. Use
+`nix develop .#haskell -c cabal test all` for the whole Haskell project.
+The default shell includes both Haskell and web tools.
+
+Use `nix develop .#web` for Node and Python. Run `npm test` to build and check
+the site, `npm run dev` for live reload or `npm start` to serve `dist/`.
+These commands use a [hash pin](published/export.json). Haskell edits
+stay independent until a [catalogue release](LAW.md#verify-the-changes).
+The archive is committed alongside the pin so the site builds offline.
+
+To check an older downloaded snapshot, use `nix develop .#frontend` and
+put all four files and the revision in `dist/` together.
 
 ```sh
 mkdir -p dist
@@ -50,21 +70,8 @@ curl -fsSL --fail-early 'https://bumbleblym.github.io/functorium/{catalogue.json
 In the frontend shell, `npm run dev` reloads web edits and `npm test` runs
 the frontend checks. Both leave the snapshot unchanged. Tests report
 the snapshot revision and warn if the exports may be stale. Refresh the
-download above or use the full shell to regenerate from local sources.
-An incompatible snapshot still fails the frontend checks.
-
-For the full CI toolchain and automatic catalogue regeneration, use
-
-```sh
-nix develop
-npm test
-npm run dev
-```
-
-Frontend edits reuse the generated catalogue. Changes to Haskell inputs
-regenerate it. Use `npm run build` for a static build and `npm start`
-to serve it. See the [testing guide](TESTING.md) for targeted browser
-checks, such as a single phone viewport.
+download above if needed. An incompatible snapshot still fails.
+See [Testing](TESTING.md) for targeted browser checks.
 
 ```sh
 python3 test/browser.py --viewport 320x568 google-chrome

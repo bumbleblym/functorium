@@ -19,7 +19,7 @@ in [References](REFERENCES.md), outside the exported catalogue.
 | --- | --- |
 | `catalogue.json` | Version 5 class declarations, packages, presentations, law index and operation atlas. [data.js](web/data.js) indexes the entire catalogue for search and comparison before filtering the graph. |
 | `operations.json` | Standalone projection of the cube cells in the atlas. [Operations](src/Functorium/Operations.hs) derives signatures from coordinates. [Term](src/core/Functorium/Term.hs) defines and renders the syntax. A bare operation encodes structural fields. [Model](src/Functorium/Model.hs) selects the first binary provider as the primary graph link. |
-| `guide.json` | [Guide](src/Functorium/Guide.hs) links each operation and unit to all its providers, sources, diagram paths and examples. The build embeds marked definitions from [Constructions](src/Functorium/Constructions.hs) so the displayed code is what Cabal compiles. |
+| `guide.json` | [Guide](src/Functorium/Guide.hs) links each operation and unit to all its providers, sources, diagram paths and examples. The build embeds marked definitions from [Constructions](src/evidence/Functorium/Constructions.hs) so the displayed code is what Cabal compiles. |
 | `comparisons.json` | Standalone projection of the atlas pairs and interactions. [Edges](src/Functorium/Edges.hs) enumerates differences. [Interactions](src/Functorium/Interactions.hs) attaches evidence to groups of operations independently of adjacency. |
 
 [Evidence](src/Functorium/Evidence.hs) records a class, the exact closed
@@ -87,8 +87,8 @@ participating cell.
 The [book](src/laws/Functorium/Law/Book.hs) groups pure statements
 and type signatures by class, presentation or transformation set.
 A name is local to exactly one owner. The
-[record](src/laws/readings.json) groups Haddock readings by package
-release and public module, and other readings by pinned document.
+[record](src/laws/readings.json) has one reading per public module or pinned document.
+Package descriptions and READMEs are roots alongside the modules.
 The declaring modules from GHC seed the inventory. References from
 readings add modules transitively. A cited document awaiting review has
 a pin and an ID in the unread register. A passage belongs to a specific
@@ -100,14 +100,13 @@ book. Only the term supplies operators, fixities and reference spans.
 The printer uses `≡` for equality. Changing a reading reruns the audit
 without regenerating the type witnesses.
 
-The reading splice locates each passage verbatim in the frozen lines
-of its pinned source. Each `Written` assertion relates one passage to
-one law, with the force of its wording, a literal equation or the whole
-passage, a reviewed rendering and reasons. The rendering must equal the
-printer output exactly. The two sides need reasons precisely when they
+An independent source check finds the verbatim passage at its line in
+the package set’s sources. The splice checks the raw equation against
+that passage, the stored rendering against haddock-library and the
+stored printing against the typed term. Each `Written` assertion
+records its force and needs reasons exactly when rendered and printed
 differ after collapsing whitespace and reading `≡` as `=`. Boolean
-`==` stays distinct. Only reviewers interpret the connection between
-passage and law. [LAW.md](LAW.md) describes the independent source check.
+`==` stays distinct. [LAW.md](LAW.md) describes the review process.
 
 Functorium's own laws have editorial provenance (`Derived`, `Proposed`
 or `Corrected`) and a kind (`Structural` or `Coherence`). They have no
@@ -116,7 +115,7 @@ keyboard or touch reveals its quotations and the links derived from
 their pins.
 
 [LawExchange](src/Functorium/LawExchange.hs) produces the portable
-schema 8 `lawBook`. Owner blocks hold expressions indexed into the symbol table.
+schema 9 `lawBook`. Owner blocks hold expressions indexed into the symbol table.
 A symbol carries its fixity and any special role determined by quoted
 identity. Only law sets need an explicit context mapping. A presentation’s
 class comes from its equivalence. Modules use the catalogue package
@@ -1047,16 +1046,21 @@ material range independently of alpha to retain contrast.
 
 ## Build and verification
 
-[Development reload](dev.mjs) serves loopback only. In the combined shell
-the exporter checks source, dependency and output digests before rebuilding.
-The frontend shell reads an existing snapshot and never invokes Cabal.
-It reports the snapshot revision. A difference from the checkout or
-its content pin warns of stale exports. Generated builds enforce the
-pin, and both paths run the same frontend compatibility checks.
-[Nix](flake.nix) filters Cabal inputs and caches the exported data
-separately from the frontend. The packaged executable uses ordinary
-libraries. An additional set of profiling objects would repeat both
-splices. Keep Haddock and both test suites in the build.
+The [flake](flake.nix) builds four Cabal packages in dependency order.
+Each has a source filter, test suite, Haddock output and independent
+check. The catalogue check pins the content of the four-file export
+by its catalogue semantics. The source check needs only the readings,
+package distribution files and Python. [Dependency controls](test/components.py)
+inspect the actual derivations.
+
+[Development reload](dev.mjs) serves loopback only. The default web
+build verifies the compressed [publication](published/export.json.gz)
+against its own [pin](published/export.json) before unpacking the four
+downloads. A web edit never invokes Cabal. The optional downloaded-snapshot
+shell checks compatibility with older releases, reports the revision and
+warns on stale exports. [Publication](publish.mjs) explicitly advances
+the web input from a reviewed catalogue. A separate set of profiling
+objects would repeat both splices, so use the ordinary libraries.
 
 Linux Nix builds already supply shared libraries. Dynamically link
 Cabal’s temporary Setup driver, the exporter and both test executables
@@ -1080,12 +1084,9 @@ each documentation interface. Use bytecode for temporary dependencies
 of documentation splices on Linux. The package, its tests and the
 development shells keep their normal native builds.
 
-On Linux, Cabal resolves the four components together. The
-[Haddock launcher](nix/haddock.sh) saves each response file, prologue
-and private scratch directories. After setup the renderers read the
-compiled package concurrently, bounded by the build core count. They
-write separate pages and interfaces. Require a job and a nonempty
-interface for each component and propagate any failed process.
+Each package's [Haddock launcher](nix/haddock.sh) saves its response file,
+prologue and private scratch directories. Require exactly one job, a
+successful renderer and a nonempty interface per library.
 
 On Linux each Haddock process uses an 8 MiB nursery, a 256 MiB minimum
 old generation and a heap growth factor of six. These settings reduce
@@ -1118,12 +1119,8 @@ Source line pragmas identify the original file across generated imports. GHC als
 and contents of the libraries loaded by Template Haskell. Nix changes its
 temporary output prefix on a rebuild, including in linker search paths.
 
-On Linux the in-process interpreter loads copies of the shared libraries
-from a build-relative directory. Before GHC reads them, patchelf removes
-unused runpaths from just these copies. On Darwin the external interpreter
-loads build-relative static archives. Both changes are local to Cabal’s
-private package database. Cabal installs the original libraries and
-registers their absolute store paths.
+Separate packages let splices load dependencies from stable installed
+store paths. Darwin continues to use the external interpreter.
 
 The Cabal project keeps tests enabled for exports and uses two jobs, with up to
 two independent modules per component. Identifiers and Model use
@@ -1132,10 +1129,8 @@ generic Aeson codecs small. Use the same option for the catalogue data
 modules measured in [Testing](TESTING.md#separating-build-and-runner-costs),
 both test drivers and the large assertion modules. The reducer, variance inference and
 finite interpretation loops retain normal optimisation. The combined
-shell passes the Haskell tool path to Cabal so npm and the frontend
-tools do not invalidate its configuration cache. Run the x64 reload test
-there after npm. Run the launcher comparison in the frontend shell after
-both builds finish, alongside the independent Nix byte comparisons.
+shell runs Cabal and npm independently. The web job compares the packaged
+site to the Node build, exercises reload on x64 and tests the launcher.
 Include Haskell test sources by extension so new modules reach the
 packaged build without making it depend on browser fixtures.
 For local build commands see the [README](README.md).

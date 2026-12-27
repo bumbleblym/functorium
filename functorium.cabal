@@ -12,7 +12,7 @@ maintainer:    bumbleblym@users.noreply.github.com
 homepage:      https://bumbleblym.github.io/functorium/
 bug-reports:   https://github.com/bumbleblym/functorium/issues
 build-type:    Simple
-extra-source-files: src/evidence/exclusions.jsonl, src/previous.json, web/renames.json, src/laws/readings.json, src/evidence/packages, src/evidence/import-modules
+extra-source-files: src/evidence/exclusions.jsonl, src/previous.json, web/renames.json
 extra-doc-files: README.md, THIRD_PARTY_NOTICES.txt
 
 source-repository head
@@ -25,94 +25,6 @@ common defaults
   build-depends:
     base >=4.16 && <5,
     aeson >=2.0 && <2.3
-
-library core
-  default-language: Haskell2010
-  ghc-options: -Wall
-  hs-source-dirs: src/core
-  exposed-modules:
-    Functorium.Dual
-    Functorium.Law.Syntax
-    Functorium.Universe
-    Functorium.Variance
-    Functorium.Term
-    Functorium.Normal
-  other-modules:
-    Functorium.Name
-    Functorium.Normal.Grammar
-    Functorium.Normal.Rule
-    Functorium.Normal.Scope
-    Functorium.Normal.Step
-    Functorium.Normal.Structure
-  build-depends:
-    base >=4.16 && <5,
-    containers >=0.6 && <0.9,
-    text >=1.2 && <2.2
-
-library functorium-evidence
-  import: defaults
-  -- The witness declarations share the compiled guide constructions.
-  hs-source-dirs: src/evidence src
-  exposed-modules:
-    Functorium.Witnesses
-    Functorium.ProposalEvidence
-    Functorium.LawNames
-    Functorium.LawTypes
-    Functorium.Constructions
-    Functorium.Identifiers
-    Functorium.Constructors
-    Functorium.Declarations
-    Functorium.Reification
-    Functorium.SignatureIndex
-    Functorium.SignatureIndex.Compile
-  other-modules:
-    Functorium.ClassNames
-    Functorium.Inventory
-    Functorium.Quotations
-    Functorium.Encoding
-    Functorium.Reading
-    Functorium.Reify
-    Functorium.Constructor.Infer
-  build-depends:
-    core, binary, bytestring >=0.11.2, containers, ghc-boot-th, text, template-haskell,
-    adjunctions, comonad, contravariant, distributive, functor-combinators,
-    indexed-traversable, invariant, keys, product-profunctors, profunctors, semialign, semigroupoids,
-    these, vector, witherable
-  -- Allow package-qualified imports of the evidence roots' installed dependencies.
-  build-depends:
-    OneTuple, QuickCheck, StateVar, array, assoc, base-orphans, bifunctors,
-    boring, character-ps, constraints, data-default, data-default-class,
-    data-fix, deepseq, deriving-compat, dlist, exceptions, filepath, free,
-    ghc-bignum, ghc-prim, hashable, indexed-traversable-instances,
-    integer-conversion, integer-logarithms, kan-extensions, mmorph, mtl,
-    natural-transformation, network-uri, nonempty-containers, nonempty-vector,
-    os-string, parsec, pointed, pretty, primitive, random, scientific,
-    sop-core, splitmix, stm, strict, tagged, text-iso8601, text-short,
-    th-abstraction, th-compat, time, time-compat, transformers,
-    transformers-base, transformers-compat, trivial-constraint,
-    unordered-containers, uuid-types, vector-stream, vinyl
-  if impl(ghc >= 9.10)
-    build-depends: ghc-internal
-  if impl(ghc < 9.6)
-    build-depends: foldable1-classes-compat
-
-library functorium-laws
-  import: defaults
-  hs-source-dirs: src/laws
-  exposed-modules:
-    Functorium.Law
-    Functorium.Laws
-    Functorium.Law.Author
-  other-modules:
-    Functorium.Law.Book
-    Functorium.Law.Check
-    Functorium.Law.Haddock
-    Functorium.Law.Reading
-    Functorium.Law.Typed
-    Functorium.Law.Examples
-    Functorium.Law.Search
-    Functorium.Law.Probes
-  build-depends: core, functorium-evidence, haddock-library >=1.11 && <1.12, bytestring >=0.11.2, containers, text, template-haskell
 
 library
   import: defaults
@@ -139,7 +51,7 @@ library
     Functorium.Constructions
   other-modules: Functorium.Functors, Functorium.LawExchange
   build-depends:
-    core, functorium-evidence, functorium-laws, template-haskell, bytestring,
+    functorium-core, functorium-evidence, functorium-laws, template-haskell, bytestring,
     containers >=0.6 && <0.9,
     text >=1.2 && <2.2
 

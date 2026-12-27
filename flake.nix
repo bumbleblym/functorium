@@ -10,18 +10,11 @@
       forSystem = f: eachSystem (system: f nixpkgs.legacyPackages.${system});
       evidencePackages = p: map (name: p.${name})
         (nixpkgs.lib.splitString "\n" (nixpkgs.lib.removeSuffix "\n" (builtins.readFile ./src/evidence/packages)));
-      libraries = [ "core" "functorium-evidence" "functorium-laws" "functorium" ];
-      library = pkgs: pkgs.haskellPackages.mkDerivation {
-        pname = "functorium";
+      # Every package owns its source tree, test suite and documentation.
+      library = pkgs: { pname, src, deps, tests ? [], exporter ? false }:
+        pkgs.haskellPackages.mkDerivation {
+        inherit pname src;
         version = "0.1.0.0";
-        src = pkgs.lib.fileset.toSource {
-          root = ./.;
-          fileset = pkgs.lib.fileset.unions [
-            ./functorium.cabal ./src ./app ./web/renames.json
-            (pkgs.lib.fileset.fileFilter (file: file.hasExt "hs") ./test)
-            ./LICENSE ./README.md ./THIRD_PARTY_NOTICES.txt
-          ];
-        };
         # Linux supplies shared libraries already. Link the temporary Cabal
         # driver, the two test executables and the exporter against them.
         preCompileBuildDriver = pkgs.lib.optionalString pkgs.stdenv.hostPlatform.isLinux ''
@@ -35,7 +28,7 @@
         postInstall = pkgs.lib.optionalString pkgs.stdenv.hostPlatform.isLinux ''
           # Each installed library must still support both link modes.
           mapfile -t shared < <(find "$out/lib" -name 'libHS*.so' -size +0c)
-          test "''${#shared[@]}" -eq ${toString (builtins.length libraries)}
+          test "''${#shared[@]}" -eq 1
           for lib in "''${shared[@]}"; do
             archive=$(basename "$lib" | sed 's/-ghc[0-9.]*\.so$/.a/')
             test -n "$(find "$out/lib" -name "$archive" -size +0c)"
@@ -45,62 +38,29 @@
         preConfigure = ''
           export FUNCTORIUM_PACKAGE_DB="$packageConfDir"
         '';
-        # GHC hashes the paths and contents of libraries loaded by TH.
-        # Use build-relative paths in Cabal's private package database.
-        # On Linux, give the in-process interpreter its own copies with
-        # the temporary Nix install prefixes removed from the runpaths.
-        # Cabal still installs the original shared libraries.
         configureFlags = pkgs.lib.optional (!pkgs.stdenv.hostPlatform.isLinux)
           "--ghc-option=-fexternal-interpreter" ++ [
-          # Only the public library writes directly into dist/build. Even
-          # with -fobject-determinism, GHC 9.12 can number Shapes constants
-          # differently with parallel workers. TH then hashes different objects.
-          "--with-ghc=${pkgs.writeShellScript "public-library-ghc" ''
-            # These components have a mostly serial chain of splices.
-            # Avoid four parallel GC workers per compiler while the
-            # development shell builds concurrently on the same runner.
+          "--with-ghc=${pkgs.writeShellScript "library-ghc" ''
             case " $* " in
-              *" -outputdir dist/build/functorium-laws "*|*" -outputdir dist/build/functorium-evidence "*)
-                set -- "$@" -j2 +RTS -A8m -O128m -F4 -RTS ;;
-              *" -outputdir dist/build "*) set -- "$@" -j1 ;;
-              # Cabal supplies the installed library directory as well as
-              # temporary sublibrary paths. Shrinking RUNPATH after linking
-              # leaves padding proportional to the length of the build root.
+              # GHC 9.12 can number Shapes constants differently with parallel
+              # workers. The TH-heavy libraries benefit from fewer GC threads.
+              *" -outputdir dist/build "*)
+                set -- "$@" ${if exporter then "-j1" else "-j2 +RTS -A8m -O128m -F4 -RTS"} ;;
               *" -o dist/build/functorium-catalogue/functorium-catalogue "*)
+                # Keep Cabal's installed library path only. Temporary paths
+                # leave runpath padding dependent on the build directory.
                 for arg do
                   shift
                   case "$arg" in
-                    -optl-Wl,-rpath,"$PWD"/dist/build/*) continue ;;
+                    -optl-Wl,-rpath,"$PWD"/dist/build*) continue ;;
                   esac
                   set -- "$@" "$arg"
                 done ;;
             esac
             exec ghc "$@"
           ''}"
-          "--with-ghc-pkg=${pkgs.writeShellScript "in-tree-ghc-pkg" ''
-            set -eu
-            if [[ "$*" == "recache --package-db=dist/package.conf.inplace" ]]; then
-              ${if pkgs.stdenv.hostPlatform.isLinux then ''
-                mkdir -p dist/th
-                for lib in dist/build/*/libHS*.so; do
-                  target=dist/th/$(basename "$lib")
-                  if [[ "$lib" -nt "$target" ]]; then
-                    cp "$lib" "$target"
-                    ${pkgs.patchelf}/bin/patchelf --shrink-rpath "$target"
-                  fi
-                done
-                sed -i -E "/^dynamic-library-dirs:/,/^$/s|$PWD/dist/build/[^ ]+|dist/th|g" \
-                  dist/package.conf.inplace/*.conf
-              '' else ''
-                sed -i -E "/^library-dirs(-static)?:/,/^$/s|$PWD/dist/build/|dist/build/|g" \
-                  dist/package.conf.inplace/*.conf
-              ''}
-            fi
-            exec ghc-pkg "$@"
-          ''}"
         ];
-        postBuild = pkgs.lib.optionalString pkgs.stdenv.hostPlatform.isLinux ''
-          # Check before fixup, even when two build roots have equal length.
+        postBuild = pkgs.lib.optionalString (exporter && pkgs.stdenv.hostPlatform.isLinux) ''
           exe=dist/build/functorium-catalogue/functorium-catalogue
           runpath=$(${pkgs.patchelf}/bin/patchelf --print-rpath "$exe")
           if [[ "$runpath" == *"$PWD"* ]]; then
@@ -114,7 +74,7 @@
         # Setup copies the build tree twice per component, even for
         # executables and tests that do not produce documentation.
         haddockFlags = pkgs.lib.optionals pkgs.stdenv.hostPlatform.isLinux
-          ((map (lib: "lib:${lib}") libraries) ++ [
+          [ "lib:${pname}"
             "--with-haddock=${pkgs.writeShellScript "queue-haddock" (builtins.readFile ./nix/haddock.sh)}"
             # Only the documentation pass needs temporary splice dependencies.
             # Interpret them without producing a second set of native objects.
@@ -128,7 +88,7 @@
             "--haddock-option=-F6"
             "--haddock-option=-A8m"
             "--haddock-option=-RTS"
-          ]);
+          ];
         # Haddock 2.32 interns module names in completion order. Restrict
         # its -j flag to one worker, leaving GHC and the tests parallel.
         preHaddock = ''
@@ -139,54 +99,84 @@
         postHaddock = ''
           NIX_BUILD_CORES="$buildCores"
           ${pkgs.lib.optionalString pkgs.stdenv.hostPlatform.isLinux ''
-            # Each renderer stays at -j1. Preserve every argument and
-            # propagate a failure from any of the four invocations.
             jobs=(dist/haddock-jobs/*/command)
-            test "''${#jobs[@]}" -eq ${toString (builtins.length libraries)}
-            printf '%s\0' "''${jobs[@]}" | xargs -0 -n1 -P "$buildCores" bash -ec '
-              mapfile -d "" -t args < "$1"
-              exec haddock "''${args[@]}"
-            ' _
+            test "''${#jobs[@]}" -eq 1
+            mapfile -d "" -t args < "''${jobs[0]}"
+            haddock "''${args[@]}"
           ''}
-          for lib in ${pkgs.lib.concatStringsSep " " libraries}; do
-            test -n "$(find dist/doc/html -name "$lib.haddock" -size +0c)"
-          done
+          test -n "$(find dist/doc/html -name "${pname}.haddock" -size +0c)"
           # GHC uniques in hyperlinked source can still vary with one job.
           ${pkgs.python3}/bin/python3 ${./nix/haddock.py} dist/doc/html
         '';
         isLibrary = true;
-        isExecutable = true;
-        libraryHaskellDepends = with pkgs.haskellPackages;
-          [ aeson base binary bytestring containers text template-haskell ] ++ evidencePackages pkgs.haskellPackages;
-        executableHaskellDepends = with pkgs.haskellPackages; [ aeson base bytestring ];
-        testHaskellDepends = with pkgs.haskellPackages;
-          [ aeson base containers text template-haskell ] ++ evidencePackages pkgs.haskellPackages;
+        isExecutable = exporter;
+        libraryHaskellDepends = deps;
+        executableHaskellDepends = pkgs.lib.optionals exporter
+          (with pkgs.haskellPackages; [ aeson base bytestring ]);
+        testHaskellDepends = tests;
         doCheck = true;
         license = pkgs.lib.licenses.mit;
       };
-      # Reuse all four exports across frontend builds. Only the executable,
-      # snippet source and export logic enter this derivation.
-      catalogue = pkgs: pkgs.runCommand "functorium-catalogue-json" {
-        nativeBuildInputs = [ pkgs.nodejs_24 ];
-      } ''
-        node ${./catalogue.mjs} ${library pkgs}/bin/functorium-catalogue ${./src/Functorium/Constructions.hs}
-        mv dist "$out"
-      '';
     in {
-      packages = forSystem (pkgs: {
-        functorium = library pkgs;
-        sources = import ./nix/sources.nix { inherit pkgs; readings = ./src/laws/readings.json; };
-        default = pkgs.stdenvNoCC.mkDerivation {
+      packages = forSystem (pkgs:
+      let
+        p = pkgs.haskellPackages;
+        fs = pkgs.lib.fileset;
+        source = root: fileset: fs.toSource { inherit root fileset; };
+        common = with p; [ base containers text ];
+        protocol = with p; common ++ [ aeson bytestring template-haskell ];
+        ecosystem = evidencePackages p;
+      in rec {
+        core = library pkgs {
+          pname = "functorium-core";
+          src = source ./src/core ./src/core;
+          deps = common;
+        };
+        evidence = library pkgs {
+          pname = "functorium-evidence";
+          src = source ./src/evidence (fs.difference ./src/evidence ./src/evidence/exclusions.jsonl);
+          deps = protocol ++ [ core p.binary ] ++ ecosystem;
+        };
+        laws = library pkgs {
+          pname = "functorium-laws";
+          src = source ./src/laws ./src/laws;
+          # haddock-library is bundled with the pinned GHC.
+          deps = protocol ++ [ core evidence ];
+        };
+        functorium = library pkgs {
           pname = "functorium";
+          exporter = true;
+          src = source ./. (fs.unions [
+            ./functorium.cabal ./app ./src/Functorium.hs ./src/Functorium
+            ./src/previous.json ./src/evidence/exclusions.jsonl ./web/renames.json
+            (fs.fileFilter (file: file.hasExt "hs") ./test)
+            ./LICENSE ./README.md ./THIRD_PARTY_NOTICES.txt
+          ]);
+          deps = protocol ++ [ core evidence laws ];
+          tests = ecosystem;
+        };
+        catalogue = pkgs.runCommand "functorium-catalogue-json" {
+          nativeBuildInputs = [ pkgs.nodejs_24 ];
+        } ''
+          node ${./catalogue.mjs} ${functorium}/bin/functorium-catalogue ${./src/evidence/Functorium/Constructions.hs}
+          mv dist "$out"
+        '';
+        sources = import ./nix/sources.nix { inherit pkgs; readings = ./src/laws/readings.json; };
+        default = web;
+        web = pkgs.stdenvNoCC.mkDerivation {
+          pname = "functorium-web";
           version = "0.1.0";
-          src = self;
+          src = source ./. (fs.unions [
+            ./web ./published ./snapshot.mjs ./build.mjs ./check.mjs ./package.json
+            ./LICENSE ./THIRD_PARTY_NOTICES.txt
+            (fs.fileFilter (file: file.hasExt "mjs") ./test)
+          ]);
           nativeBuildInputs = [ pkgs.nodejs_24 ];
           buildPhase = ''
             runHook preBuild
-            node build.mjs --frontend
+            node build.mjs
             # Stamp the packaged tree, including the exact archive tested by Pages.
             echo "${self.rev or "local"}" > dist/revision.txt
-            cp ${catalogue pkgs}/*.json dist/
             runHook postBuild
           '';
           doCheck = true;
@@ -236,27 +226,36 @@
             );
           };
         in {
+          core = pkgs.mkShellNoCC (haskell // {
+            packages = [ pkgs.cabal-install pkgs.haskellPackages.ghc ];
+          });
           haskell = pkgs.mkShellNoCC haskell;
+          evidence = self.devShells.${pkgs.stdenv.hostPlatform.system}.haskell;
+          laws = self.devShells.${pkgs.stdenv.hostPlatform.system}.haskell;
+          catalogue = pkgs.mkShellNoCC (haskell // {
+            packages = haskell.packages ++ [ pkgs.nodejs_24 ];
+          });
+          sources = pkgs.mkShellNoCC { packages = [ pkgs.python3 ]; };
+          web = pkgs.mkShellNoCC { packages = frontend; };
           frontend = pkgs.mkShellNoCC {
             packages = frontend;
             FUNCTORIUM_FRONTEND_ONLY = "1";
           };
           default = pkgs.mkShellNoCC (haskell // {
             packages = haskell.packages ++ frontend;
-            FUNCTORIUM_FRONTEND_ONLY = "0";
-            # Cabal includes PATH in its configuration cache key. Use the
-            # Haskell shell's path for Cabal, even inside npm scripts.
-            shellHook = ''
-              frontendBins="${pkgs.lib.makeBinPath frontend}:"
-              export FUNCTORIUM_CABAL_PATH="''${PATH/$frontendBins/}"
-              unset frontendBins
-            '';
           });
         });
 
-      checks = eachSystem (system: {
-        default = self.packages.${system}.default;
-        sources = self.packages.${system}.sources;
-      });
+      checks = forSystem (pkgs:
+        let packages = self.packages.${pkgs.stdenv.hostPlatform.system};
+        in {
+          inherit (packages) core evidence laws sources web;
+          catalogue = pkgs.runCommand "functorium-catalogue-check" {
+            nativeBuildInputs = [ pkgs.nodejs_24 ];
+          } ''
+            node ${./test/semantic-hash.mjs} ${packages.catalogue}/catalogue.json > "$out"
+            diff -u ${./test/catalogue.sha256} "$out"
+          '';
+        });
     };
 }

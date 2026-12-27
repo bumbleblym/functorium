@@ -65,7 +65,7 @@ fi
                 visit(start[pkg])
             }
         }
-    ' src/evidence/packages - > "$3.imports"
+    ' packages - > "$3.imports"
     sort -u -o "$3.imports" "$3.imports"
     # Every exposed module still participates in instance discovery.
     # Only public modules can be homes. Retain package qualification even

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { ownerId } from '../dist/laws.js'
-import { frontendOnly } from '../catalogue.mjs'
+import { frontendOnly } from '../snapshot.mjs'
 import raw from '../dist/catalogue.json' with { type: 'json' }
 import { quotesFor, pinLink, catalogue, atlas, declarations, entries, lawReadings, lawLocations, operations, operationsOf, providersOf, slices, structuralLinks } from '../dist/data.js'
 import { byId, charts, initialPoint, vertices } from '../dist/space.js'

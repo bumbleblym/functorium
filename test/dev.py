@@ -9,19 +9,12 @@ from urllib.request import urlopen
 
 
 def check(project, frontend_only):
-    # The frontend shell needs only the snapshot. The combined shell must
-    # recognise a warm export without invoking Cabal a second time.
     for name in ("web", "dist"):
         shutil.copytree(name, project / name)
-    for name in ("build.mjs", "catalogue.mjs", "dev.mjs", "LICENSE", "THIRD_PARTY_NOTICES.txt"):
+    for name in ("build.mjs", "snapshot.mjs", "dev.mjs", "LICENSE", "THIRD_PARTY_NOTICES.txt"):
         shutil.copyfile(name, project / name)
     if not frontend_only:
-        for name in ("src", "app"):
-            shutil.copytree(name, project / name)
-        stamp = Path("dist-newstyle/functorium-exports.sha256")
-        (project / stamp.parent).mkdir()
-        for name in ("functorium.cabal", "flake.nix", "flake.lock", stamp, *Path(".").glob("cabal.project*")):
-            shutil.copyfile(name, project / name)
+        shutil.copytree("published", project / "published")
     catalogue = project / "dist/catalogue.json"
     before = catalogue.stat().st_mtime_ns
     env = {**os.environ, "PORT": "0", "FUNCTORIUM_FRONTEND_ONLY": "1" if frontend_only else "0"}
@@ -43,6 +36,17 @@ def check(project, frontend_only):
             assert before == catalogue.stat().st_mtime_ns
         finally:
             server.terminate()
+    if not frontend_only:
+        archive = project / "published/export.json.gz"
+        original = archive.read_bytes()
+        archive.write_bytes(original + b"tamper")
+        rejected = subprocess.run(["node", "build.mjs"], cwd=project, env=env, capture_output=True)
+        assert rejected.returncode and b"SHA-256 mismatch" in rejected.stderr
+        archive.write_bytes(original)
+        catalogue.write_bytes(b"stale")
+        subprocess.run(["node", "build.mjs"], cwd=project, env=env, check=True)
+        assert catalogue.read_bytes() == Path("dist/catalogue.json").read_bytes()
+        assert not (project / "dist-newstyle").exists()
 
 
 if __name__ == "__main__":

@@ -1,0 +1,79 @@
+cabal-version: 3.0
+name:          functorium-evidence
+version:       0.1.0.0
+synopsis:      Declarations and signature evidence from GHC
+description:   Declarations and signature evidence from GHC for Functorium.
+category:      Education
+license:       MIT
+author:        bumbleblym
+maintainer:    bumbleblym@users.noreply.github.com
+homepage:      https://bumbleblym.github.io/functorium/
+bug-reports:   https://github.com/bumbleblym/functorium/issues
+build-type:    Simple
+extra-source-files: packages, import-modules
+
+source-repository head
+  type: git
+  location: https://github.com/bumbleblym/functorium.git
+
+common defaults
+  default-language: Haskell2010
+  ghc-options: -Wall
+  build-depends:
+    base >=4.16 && <5,
+    aeson >=2.0 && <2.3
+
+library
+  import: defaults
+  -- The witness declarations share the compiled guide constructions.
+  hs-source-dirs: .
+  exposed-modules:
+    Functorium.Witnesses
+    Functorium.ProposalEvidence
+    Functorium.LawNames
+    Functorium.LawTypes
+    Functorium.Constructions
+    Functorium.Identifiers
+    Functorium.Constructors
+    Functorium.Declarations
+    Functorium.Reification
+    Functorium.SignatureIndex
+    Functorium.SignatureIndex.Compile
+  other-modules:
+    Functorium.ClassNames
+    Functorium.Inventory
+    Functorium.Quotations
+    Functorium.Encoding
+    Functorium.Reading
+    Functorium.Reify
+    Functorium.Constructor.Infer
+  build-depends:
+    functorium-core, binary, bytestring >=0.11.2, containers, ghc-boot-th, text, template-haskell,
+    adjunctions, comonad, contravariant, distributive, functor-combinators,
+    indexed-traversable, invariant, keys, product-profunctors, profunctors, semialign, semigroupoids,
+    these, vector, witherable
+  -- Allow package-qualified imports of the evidence roots' installed dependencies.
+  build-depends:
+    OneTuple, QuickCheck, StateVar, array, assoc, base-orphans, bifunctors,
+    boring, character-ps, constraints, data-default, data-default-class,
+    data-fix, deepseq, deriving-compat, dlist, exceptions, filepath, free,
+    ghc-bignum, ghc-prim, hashable, indexed-traversable-instances,
+    integer-conversion, integer-logarithms, kan-extensions, mmorph, mtl,
+    natural-transformation, network-uri, nonempty-containers, nonempty-vector,
+    os-string, parsec, pointed, pretty, primitive, random, scientific,
+    sop-core, splitmix, stm, strict, tagged, text-iso8601, text-short,
+    th-abstraction, th-compat, time, time-compat, transformers,
+    transformers-base, transformers-compat, trivial-constraint,
+    unordered-containers, uuid-types, vector-stream, vinyl
+  if impl(ghc >= 9.10)
+    build-depends: ghc-internal
+  if impl(ghc < 9.6)
+    build-depends: foldable1-classes-compat
+
+test-suite evidence-test
+  type: exitcode-stdio-1.0
+  default-language: Haskell2010
+  ghc-options: -Wall
+  hs-source-dirs: test
+  main-is: Main.hs
+  build-depends: base, functorium-evidence, containers, text

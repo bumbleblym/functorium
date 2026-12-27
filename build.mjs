@@ -65,7 +65,7 @@ export function buildFrontend() {
 if (import.meta.main) {
   buildFrontend()
   if (process.argv[2] !== '--frontend') {
-    const { generateData } = await import('./catalogue.mjs')
-    generateData(process.argv[2])
+    const { installSnapshot } = await import('./snapshot.mjs')
+    installSnapshot()
   }
 }

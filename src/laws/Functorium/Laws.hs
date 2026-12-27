@@ -28,7 +28,7 @@ bookRecord = either error id (eitherDecodeStrict' (fst audited))
 
 audited :: (BS.ByteString,BS.ByteString)
 audited =
-  $(do let path = "src/laws/readings.json"
+  $(do let path = "readings.json"
        addDependentFile path
        bytes <- runIO (BS.readFile path)
        record <- either fail pure (eitherDecodeStrict' bytes)

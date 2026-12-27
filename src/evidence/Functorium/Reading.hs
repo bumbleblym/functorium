@@ -1,6 +1,6 @@
 {-# LANGUAGE PackageImports, TemplateHaskell #-}
 -- The large literal is already encoded by the splice. Skip simplification on its decoding wrapper.
-{-# OPTIONS_GHC -F -pgmF src/evidence/import-modules #-}
+{-# OPTIONS_GHC -F -pgmF ./import-modules #-}
 {-# OPTIONS_GHC -Wno-unused-imports -Wno-deprecations -O0 #-}
 
 -- | The preprocessor loads exposed modules in the evidence roots and their dependency closure.
@@ -24,6 +24,6 @@ import Data.These (These (..))
 
 reading :: Reading
 reading = $(do
-  addDependentFile "src/evidence/import-modules"
-  addDependentFile "src/evidence/packages"
+  addDependentFile "./import-modules"
+  addDependentFile "packages"
   readCatalogue (words PUBLIC_MODULES) (words CLOSURE_UNITS) classSources)

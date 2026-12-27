@@ -3,13 +3,13 @@
 The [book](src/laws/Functorium/Law/Book.hs) states laws as typed terms.
 The [readings](src/laws/readings.json) record what the sources say.
 A reviewer decides whether a passage states a law, and under what
-conditions. The build verifies the quotation and the printed term,
+conditions. Independent checks verify the quotation and the printed term,
 leaving the interpretation to that reviewer.
 
 ## The contract
 
-* Each package occurs once, with the version used by the build. Under it
-  put each declaring module once. Record its `header` and each public
+* Put one entry per module or document in `readings`. For modules, name
+  the package beside the module. The build supplies package versions. Record its `header` and each public
   named Haddock block in `sections`, even when empty. Use the source
   name without the dollar sign. Include headings such as See also.
   The header and sections share a module in the reference graph.
@@ -24,15 +24,14 @@ leaving the interpretation to that reviewer.
   Use `null` for a pending slot. Replace it with an array when reviewed,
   even if the array is empty. GHCi `:browse` supplies only the names.
   No step reads or compares installed Haddock.
-* Register each work in `documents` with a unique `documentId`, a
+* Register each work as a `document` reading with a unique `documentId`, a
   citation (title, authors in order, optional year and URL) and a `pin`.
   Choose `Paper`, `Report`, `Wiki`, `Proposal`, `LawLibrary`, `PackageDocs`
-  or `Readme`. A DOI or versioned arXiv identifier can pin a paper.
+  or `Readme`. Pin a paper by DOI or versioned arXiv ID and SHA-256 of the reviewed bytes.
   Use a package and release, an HTTPS repository with full commit and
   relative path, or the retrieved page’s URL and date.
   A `retrieved` pin carries the HTTPS URL, ISO date, optional HTTPS archive
-  URL and optional 64-digit hexadecimal SHA-256 digest. Use `null` separately
-  for each missing optional value.
+  URL (or `null`) and required 64-digit hexadecimal SHA-256 digest.
   Group passages by section, page or equation label. Keep `#page=` out
   of citation URLs. For example, Monoidal cites section 7 of McBride
   and Paterson.
@@ -43,8 +42,9 @@ leaving the interpretation to that reviewer.
   of each document, including indirect returns to the same work.
   Use `within` to add a section, page or equation to any target.
   For an unread document, put its ID and exact pin in `unread`. Cite
-  the ID in the usual way. Every pending pin needs a reference. On
-  review move the same ID and pin to `documents`. A `releaseFile`
+  the ID in the usual way. Package descriptions and top-level READMEs are roots
+  even without a reference. Every other pending pin needs a reference.
+  On review move the same ID and pin into a document reading. A `releaseFile`
   identifies a path in a versioned source distribution. Witherable
   omits the two Markdown files it cites from its distribution, so
   their pins use the revision containing the matching module source.
@@ -54,7 +54,7 @@ leaving the interpretation to that reviewer.
   the build. Put instance documentation in `instances`, keyed by head.
 
 The [interchange](src/Functorium/LawExchange.hs) is generated.
-`catalogue.json` schema 8 carries the `lawBook` index. The
+`catalogue.json` schema 9 carries the `lawBook` index. The
 [Haskell projection](src/laws/Functorium/Law/Reading.hs) and
 [web projection](web/laws.js) recover source addresses, equations and
 credits. The decoder checks the vocabulary, declarations, internal
@@ -95,23 +95,18 @@ of a computation can motivate a proposal without stating a law.
 
 ## Verify a source
 
-Store the complete lines containing the passage in the corresponding
-window of [sources.json](src/laws/sources.json). Key each window by pin
-and starting line. Copy these lines from the original source independently
-of the readings. The splice checks every verbatim passage at its stated
-line in these offline inputs. To verify the windows themselves, run
+Run `nix build .#sources -L` independently of the library. The
+[check](nix/source-check.py) reads [package-set sources](nix/sources.nix)
+directly. Base comes from the compiler tree and ghc-internal from its
+matching Hackage release. For a package pin give the package name and
+module or path as applicable. Both the splice and the checker obtain
+versions from the build. Review every moved or missing quotation reported
+with package, path, line and excerpt. A package upgrade can build the
+library before source positions have been reviewed.
 
-```sh
-python3 -B test/verify-sources.py
-```
-
-This review-time command needs network access and PyMuPDF 1.26.6 for
-the current papers. It reads release files from Hackage source archives,
-resolves DOI article PDFs and downloads versioned arXiv papers. PDF
-lines come from joining each page's `get_text()` in page order. The
-verifier compares complete lines without loading the readings or book.
-Run it after every source update and review the diff. The build and
-CI remain offline with respect to these publications.
+For papers and pages retain the digest of the exact bytes reviewed.
+Recheck passages and links manually when changing the pin. Repository
+files use their immutable revision. No build downloads these publications.
 
 ## Review each assertion
 
@@ -131,22 +126,23 @@ this review belongs to the passage `[Identity]    @'fmap' 'id' == 'id'@`.
 
 ```json
 {
-  "quoted": {"kind": "verbatim", "contents": "'fmap' 'id' == 'id'"},
-  "printed": "fmap id ≡ id",
   "reasons": [
     {"kind": "interpretation", "contents": "The source tests Boolean equality. The book states equality of the terms."}
-  ]
+  ],
+  "raw": "'fmap' 'id' == 'id'",
+  "rendered": "fmap id == id",
+  "printed": "fmap id ≡ id"
 }
 ```
 
-For prose use `{"kind":"prose"}` to cite the whole passage. A verbatim
-equation must be a nonempty substring. Supply the book's complete
-printing, including premises, exactly. A changed rendering needs review.
-Never regenerate these expectations from the printer.
+Copy a nonempty substring into `raw`, or the entire passage for prose.
+The [plain-text fold](src/laws/Functorium/Law/Haddock.hs) over
+haddock-library must produce `rendered` exactly. The law printer must
+produce `printed` exactly, including premises. Keep both expectations
+under review when either renderer changes.
 
-Only for deciding whether reasons are needed, collapse each run of
-whitespace to a single space, trim the ends and read `≡` as `=`.
-Keep all other differences, including `==`, markup and parentheses.
+Compare `rendered` with `printed` after collapsing whitespace and reading
+`≡` as `=`. Keep every other difference, including `==` and parentheses.
 Use an empty list for a match. Otherwise supply one or more nonblank
 reasons. Use `notation` for differences of presentation, `restated`
 for a change of context, `formalised` for words or diagrams,
@@ -190,7 +186,8 @@ keys as GHC’s inventory. Use `failsAt` for a documented failure at named heads
 `upToLaziness` for a qualified equality at named heads. Both require
 a nonempty list. The existing `only` makes a positive commitment,
 and `denial` requires a concrete counterexample. Neither expresses
-a laziness caveat. A general requirement can coexist with reported
+a laziness caveat. Only the qualified heads are excluded from strict
+support. Evidence about other heads still counts. A general requirement can coexist with reported
 failures. Conflicting named commitments and exceptions are rejected.
 The Haskell projection reports each violation
 once, even if multiple inputs fail.
@@ -247,11 +244,8 @@ define a check that reads the current file on each invocation.
 :module *Functorium.Laws
 :{
 let audit = do
-      bytes <- BS.readFile "src/laws/readings.json"
+      bytes <- BS.readFile "readings.json"
       record <- either fail pure (eitherDecodeStrict' bytes)
-      raw <- BS.readFile "src/laws/sources.json"
-      sources <- either fail pure (eitherDecodeStrict' raw)
-      either (fail . Text.unpack) pure (validateSources sources record)
       either (fail . Text.unpack) pure (validateReadings record bookClaims)
       either (fail . Text.unpack) pure (validateArticles record [(c,articleSource record c) | c <- localIds])
       either (fail . Text.unpack) pure (validateEvidence knownHead record lawCases)
@@ -268,20 +262,24 @@ below to embed the reviewed bytes and exercise the exported projections.
 
 ```sh
 cabal build lib:functorium-laws
-cabal test --test-show-details=direct
+cabal test all --test-show-details=direct
 python3 -B test/module-inventory.py
-npm run build
-node test/atlas.mjs
+nix build .#sources -L
+nix build .#catalogue -o result-catalogue
 git diff -- src/laws src/evidence/Functorium/LawNames.hs
 ```
 
 The tests exercise missing passages and equations, changed renderings,
 incorrect reason presence, missing modules, version drift, dangling
 references and cycles. Inspect the changed claims, credits, article excerpts and notes.
-After review, refresh the content pin and run the full tests.
+After review, update the semantic hash. Publishing a new web input is
+an explicit release step. The archive includes all four files byte for
+byte, and its manifest pins both the archive and the released semantics.
+Commit both files in `published/` together to publish them on GitHub.
 
 ```sh
-node test/semantic-hash.mjs dist/catalogue.json > test/catalogue.sha256
+node test/semantic-hash.mjs result-catalogue/catalogue.json > test/catalogue.sha256
+node publish.mjs result-catalogue
 npm test
 ```
 

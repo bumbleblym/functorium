@@ -1,8 +1,8 @@
-packages: .
+packages: . src/core src/evidence src/laws
 jobs: 2
 
 -- Keep the same plan for the exporter and both development test runs.
-package functorium
+package *
   tests: True
   -- Within each component, compile independent modules in parallel.
   -- Keep the compiler's short-lived allocations out of full collections.

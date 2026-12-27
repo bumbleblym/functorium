@@ -1,0 +1,50 @@
+cabal-version: 3.0
+name:          functorium-laws
+version:       0.1.0.0
+synopsis:      Typed laws, readings and observation checks
+description:   Typed laws, readings and observation checks for Functorium.
+category:      Education
+license:       MIT
+author:        bumbleblym
+maintainer:    bumbleblym@users.noreply.github.com
+homepage:      https://bumbleblym.github.io/functorium/
+bug-reports:   https://github.com/bumbleblym/functorium/issues
+build-type:    Simple
+extra-source-files: readings.json
+
+source-repository head
+  type: git
+  location: https://github.com/bumbleblym/functorium.git
+
+common defaults
+  default-language: Haskell2010
+  ghc-options: -Wall
+  build-depends:
+    base >=4.16 && <5,
+    aeson >=2.0 && <2.3
+
+library
+  import: defaults
+  hs-source-dirs: .
+  exposed-modules:
+    Functorium.Law
+    Functorium.Laws
+    Functorium.Law.Author
+  other-modules:
+    Functorium.Law.Book
+    Functorium.Law.Check
+    Functorium.Law.Haddock
+    Functorium.Law.Reading
+    Functorium.Law.Typed
+    Functorium.Law.Examples
+    Functorium.Law.Search
+    Functorium.Law.Probes
+  build-depends: functorium-core, functorium-evidence, haddock-library >=1.11 && <1.12, bytestring >=0.11.2, containers, text, template-haskell
+
+test-suite laws-test
+  type: exitcode-stdio-1.0
+  default-language: Haskell2010
+  ghc-options: -Wall
+  hs-source-dirs: test
+  main-is: Main.hs
+  build-depends: base, functorium-laws, containers, text, functorium-evidence

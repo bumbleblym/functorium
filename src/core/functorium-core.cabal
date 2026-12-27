@@ -1,0 +1,47 @@
+cabal-version: 3.0
+name:          functorium-core
+version:       0.1.0.0
+synopsis:      Terms, reduction and law syntax
+description:   Terms, reduction and law syntax for Functorium.
+category:      Education
+license:       MIT
+author:        bumbleblym
+maintainer:    bumbleblym@users.noreply.github.com
+homepage:      https://bumbleblym.github.io/functorium/
+bug-reports:   https://github.com/bumbleblym/functorium/issues
+build-type:    Simple
+
+source-repository head
+  type: git
+  location: https://github.com/bumbleblym/functorium.git
+
+library
+  default-language: Haskell2010
+  ghc-options: -Wall
+  hs-source-dirs: .
+  exposed-modules:
+    Functorium.Dual
+    Functorium.Law.Syntax
+    Functorium.Universe
+    Functorium.Variance
+    Functorium.Term
+    Functorium.Normal
+  other-modules:
+    Functorium.Name
+    Functorium.Normal.Grammar
+    Functorium.Normal.Rule
+    Functorium.Normal.Scope
+    Functorium.Normal.Step
+    Functorium.Normal.Structure
+  build-depends:
+    base >=4.16 && <5,
+    containers >=0.6 && <0.9,
+    text >=1.2 && <2.2
+
+test-suite core-test
+  type: exitcode-stdio-1.0
+  default-language: Haskell2010
+  ghc-options: -Wall
+  hs-source-dirs: test
+  main-is: Main.hs
+  build-depends: base, functorium-core

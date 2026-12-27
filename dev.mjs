@@ -2,36 +2,37 @@ import { existsSync, readFileSync, watch } from 'node:fs'
 import { createServer } from 'node:http'
 import { extname } from 'node:path'
 import { buildFrontend } from './build.mjs'
-import { frontendOnly, generateData, metadata } from './catalogue.mjs'
+import { frontendOnly, installSnapshot } from './snapshot.mjs'
 
 const clients = new Set()
 const notices = ['LICENSE', 'THIRD_PARTY_NOTICES.txt']
 
-function rebuild() {
-  generateData()
+function rebuild(refresh = false) {
+  if (refresh) installSnapshot()
   buildFrontend()
   for (const client of clients) client.write('data: reload\n\n')
 }
 
 let timer
-function schedule() {
+let refresh = false
+function schedule(snapshot = false) {
+  refresh ||= snapshot
   clearTimeout(timer)
   timer = setTimeout(() => {
     try {
-      rebuild()
+      rebuild(refresh)
+      refresh = false
     } catch (error) {
       console.error(error.message)
     }
   }, 75)
 }
-watch('web', { recursive: true }, schedule)
-if (!frontendOnly) {
-  for (const dir of ['src', 'app']) watch(dir, { recursive: true }, schedule)
-}
+watch('web', { recursive: true }, () => schedule())
+if (!frontendOnly) watch('published', () => schedule(true))
 watch('.', (_, file) => {
-  if (!file || notices.includes(file) || (!frontendOnly && metadata.includes(file))) schedule()
+  if (!file || notices.includes(file)) schedule()
 })
-rebuild()
+rebuild(true)
 
 const reload = "<script>new EventSource('/events').onmessage = () => location.reload()</script>"
 const types = {

@@ -10,40 +10,57 @@ permissions:
   contents: read
 
 jobs:
-  linux:
-    name: Check (ubuntu-24.04)
-    runs-on: ubuntu-24.04
+  component:
+    name: Check ${{ matrix.component }} (${{ matrix.runner }})
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+        component: [core, evidence, laws, catalogue, integration]
+        include:
+          - runner: ubuntu-24.04
+            component: sources
+          - runner: ubuntu-24.04-arm
+            component: web
     concurrency:
-      group: ${{ github.workflow }}-${{ github.ref }}-ubuntu-24.04
+      group: ${{ github.workflow }}-${{ github.ref }}-${{ matrix.runner }}-${{ matrix.component }}
       cancel-in-progress: true
-    steps: &checks
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+    steps:
+      - &checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c # v32.1.1
+      - &nix
+        uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c # v32.1.1
         with:
           install_url: https://releases.nixos.org/nix/nix-2.35.2/install
           install_sha256: 9adda97297d9e8ab360df95c729eabff4f4f93d6db091953c3a68f29e3fb130c
-      - name: Verify package and frontend snapshot alongside Haskell and combined shell tests
-        run: exec python3 -B test/linux.py
+      - name: Verify component
+        env:
+          COMPONENT: ${{ matrix.component }}
+        run: exec python3 -B test/linux.py --component "$COMPONENT"
+
+  web:
+    name: Check web (ubuntu-24.04)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    concurrency:
+      group: ${{ github.workflow }}-${{ github.ref }}-web
+      cancel-in-progress: true
+    steps:
+      - *checkout
+      - *nix
+      - name: Check the packaged site and downloaded snapshot
+        run: exec python3 -B test/linux.py --component web
       - name: Archive the Linux x64 site once for tests and deployment
-        if: runner.os == 'Linux' && runner.arch == 'X64'
         uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:
           path: result/share/functorium
 
-  platforms:
-    name: Check (ubuntu-24.04-arm)
-    runs-on: ubuntu-24.04-arm
-    timeout-minutes: 45
-    concurrency:
-      group: ${{ github.workflow }}-${{ github.ref }}-ubuntu-24.04-arm
-      cancel-in-progress: true
-    steps: *checks
-
   browser:
-    needs: linux
+    needs: web
     name: Browser (${{ matrix.engine }})
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -98,7 +115,7 @@ jobs:
 
   deploy:
     name: Deploy GitHub Pages
-    needs: [linux, browser]
+    needs: [component, web, browser]
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     runs-on: ubuntu-24.04
     timeout-minutes: 15

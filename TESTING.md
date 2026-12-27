@@ -153,9 +153,9 @@ change a version, duplicate a citation and remove a written link.
 Create a dangling reference, a self-reference and a cycle through another
 source. Remove a transitive module reached through an instance and an
 unread target from the register. Repeat with an unused pending pin.
-Move a passage to a different line, edit its source window, and remove
+Move a passage to a different line in a fixture, edit the quote, and remove
 its quoted equation from the passage. Independently change the stored
-rendering, even by one space. Supply reasons for matching forms, remove
+rendering and printed term, even by one space. Supply reasons for matching forms, remove
 them for differing forms and try a blank explanation. Each mutation
 must fail. Check that only whitespace and `≡` versus `=` compare alike.
 In particular `==`, `≣`, grouping, qualifiers and variable names remain
@@ -180,8 +180,8 @@ reject a dangling identity. Mutate each printer role in turn, including
 duplicate, unknown and missing tags. Check that a reference at another
 instance cannot cover the owner's declaration in either Haskell or Node.
 Verify a section with a new anchor and resolve the cited section when
-several in one module contain equations. Exercise all four combinations
-of optional archive and digest on retrieved pages. Reject malformed pins.
+several in one module contain equations. Accept pages with and without an archive.
+Reject missing and malformed hashes on pages and papers.
 Try incompatible forces, an unread package file with a parent traversal,
 a floating repository revision and a reference cycle via a section.
 Remove an editorial assertion, blank the support of each observation,
@@ -620,7 +620,7 @@ Inspect the module dumps separately from the elapsed wall time because
 independent phases can run concurrently.
 
 ```sh
-time cabal test --builddir=dist-newstyle/timed --test-show-details=direct \
+time cabal test all --builddir=dist-newstyle/timed --test-show-details=direct \
   --ghc-options="-ddump-timings -ddump-to-file"
 ```
 
@@ -656,7 +656,7 @@ including installed interfaces, Haddock indexes and HTML. Use
 
 ```sh
 nix build --no-link .#functorium
-time nix build --rebuild --no-link -L .#functorium
+nix build --rebuild --no-link -L .#core .#evidence .#laws .#functorium
 ```
 
 To isolate link costs, keep sources, packages and core count fixed.
@@ -710,7 +710,7 @@ Check each unordered pair of nodes once per layout.
 
 ## Iterate locally
 
-Run `npm test` in `nix develop` for Cabal, export and Node checks. Use
+Run `npm test` in `nix develop .#web` against the pinned release. Use
 `nix develop .#haskell` for individual Cabal suites. In
 `nix develop .#frontend`, `npm test` checks the frontend against an
 [existing JSON snapshot](README.md#development). It reports
@@ -718,11 +718,10 @@ Run `npm test` in `nix develop` for Cabal, export and Node checks. Use
 Missing JSON files, malformed data and incompatible frontend behaviour
 still fail. Archived downloads keep their original terms and display
 conventions. Exercise their inventories and article projections without
-replaying the retired rules for interpreting quotations. For schema 8,
+replaying the retired rules for interpreting quotations. For schema 9,
 check links against the printed term and mutate the pinned quotation,
 rendering, reasons and pending targets independently.
-The combined shell and packaged build require the current
-catalogue hash. After `nix build`, run
+The standalone catalogue and published archive have independent pins. After `nix build`, run
 `nix develop .#frontend -c python3 test/snapshot.py` to exercise the
 downloaded layout without Haskell sources or a Cabal cache. Both browser
 harnesses serve the current `dist/`.
@@ -944,6 +943,10 @@ From a clean checkout run `exec python3 -B test/linux.py --logs /tmp/check-REV`
 in a disposable shell, prefixing Python with the private Nix launcher if needed.
 Choose a fresh log directory outside the checkout. Both workflow branches run
 serially on the local CPU. CI chooses its native branch with `RUNNER_ARCH`.
+`--component` selects one of core, evidence, laws, catalogue, web or sources.
+The integration job checks the dependency graph, shell combinations and
+supervisor. Browser jobs need only the x64 web archive. Pages waits for
+every component and browser. The source check runs once across architectures.
 Use `exec` or a non-login shell to keep a failing logout hook (such as
 `clear_console` without a terminal under `set -e`) from replacing the result.
 Each level writes `result.json` and task logs. A missing result indicates a
