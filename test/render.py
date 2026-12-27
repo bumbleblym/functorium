@@ -3169,6 +3169,24 @@ def check_atlas(browser, root):
                     assert "Law violation · " + t["law"]["lawName"] in failed.text_content()
                     assert backing[t["support"]] in body.inner_text()
                     assert "Bounded search" in body.inner_text()
+        if data["schemaVersion"] >= 11:
+            # Exercise a refuted conjecture with an independent finite success.
+            mixed = next((r, heads) for r, rule, _, _, heads in data["lawAssessment"]
+                         if rule == "Conjecture" and {"Passed","Falsified"} <= {h[2] for h in heads})
+            ref, heads = mixed
+            owner = ref["lawOwner"]["class"]
+            page.goto(url + '#page=functor&selected=' + owner)
+            body = page.locator('#details [data-section=laws]')
+            if not body.evaluate("el=>el.open"):
+                body.locator(':scope > summary').click()
+            verdict = body.locator('.verdict[data-assessment="' + ref["lawName"] + '"]')
+            assert verdict.get_attribute("data-verdict") == "Conjecture"
+            assert "Checked" not in verdict.evaluate("el=>el.firstChild.textContent")
+            for head, level, finding in heads:
+                label, = [i["type"] for i in data["concepts"][owner]["instances"] if i["key"] == head]
+                row = verdict.locator('.carrierResults [data-finding="' + finding + '"]').filter(has_text=label)
+                assert row.count() == 1 and (level if finding=="Passed" else "Fails") in row.inner_text()
+            assert body.evaluate('el=>el.scrollWidth<=el.clientWidth+1')
         for cls,key,count in [('Traversable1','ApplyTransformation',2),
                               ('Traversable','ApplicativeTransformation',3)]:
             page.goto(url + '#page=functor&selected=' + cls)
@@ -3189,7 +3207,18 @@ def check_atlas(browser, root):
                     assert anchors and laws.locator('.lawSource cite a').get_attribute("href").endswith("#"+anchors[0])
             badges = laws.locator('.law h4 small').all_text_contents()
             assert sum(label.endswith(' · Coherence') for label in badges) >= 2
-            definitions = laws.locator('.law details')
+            # Transformation definitions belong to the term. The verdict
+            # also has disclosures for per-instance trials and examples.
+            definitions = laws.locator('.law > details')
+            if data["schemaVersion"] >= 11:
+                trials = {r['lawName']:heads for r,heads in book['trials'] if r['lawOwner'].get('class')==cls}
+                for law_name, heads in trials.items():
+                    observed = [t['instance'] for t in observations if t['law'].get('lawOwner',{}).get('class')==cls
+                                and t['law']['lawName']==law_name]
+                    samples = [h for h,_ in heads if h not in observed]
+                    section = laws.locator('.verdict[data-assessment="' + law_name + '"]')
+                    sample_list = section.locator('details').filter(has_text='No difference found in samples')
+                    assert sample_list.locator('li').count() == len(samples)
             assert definitions.count() == (2 if cls == 'Traversable' else 1)
             for definition in definitions.all():
                 assert definition.locator('summary').text_content() == key

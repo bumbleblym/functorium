@@ -80,7 +80,8 @@ Preserve the reason on each extension. An implementation disagreement in
 [Interactions](src/Functorium/Interactions.hs) names the operation,
 the instance and both methods by class and name. It follows the
 component across views. A missing comparison is open in either order.
-An interaction stores law references, a carrier key and the component
+An interaction has one link per law across its obligations and both
+round trips. It stores the carrier key and the component
 keys for each operation and unit. Its equation comes from the book.
 The decoder checks that the law exists at that carrier and that a
 disagreement has a failing observation. A counterexample takes
@@ -129,7 +130,7 @@ keyboard or touch reveals its quotations and the links derived from
 their pins.
 
 [LawExchange](src/Functorium/LawExchange.hs) produces the portable
-schema 10 `lawBook`. Owner blocks hold expressions indexed into the symbol table.
+schema 11 `lawBook`. Owner blocks hold expressions indexed into the symbol table.
 A symbol carries its fixity and any special role determined by quoted
 identity. Only law sets need an explicit context mapping. A presentation’s
 class comes from its equivalence. Modules use the catalogue package
@@ -147,8 +148,15 @@ checks come from the same typed role inventory.
 
 [Model](src/Functorium/Model.hs) projects the book onto the hierarchy.
 The browser renders excerpts, credits, equations and reference spans.
-A separate Haskell projection derives obligations and violated heads
-from the wording and observations. A head key uses the ordered arguments
+A separate Haskell projection derives obligations from the wording.
+Support and failure belong to a law at a carrier. Each law has a default
+justification for unobserved heads and a result for each observed or
+explicitly named head. A counterexample overrides agreement at that
+head, whether or not the wording makes it a violation. A check on a
+different head cannot raise or lower its level. Only a general
+justification can back a general law mapping.
+
+A head key uses the ordered arguments
 of a GHC declaration with bound variables renamed by position. Resolve
 each constructor by GHC identity through the closure's public exports,
 including public `GHC.*` modules. Prefer the defining package or a base
@@ -724,8 +732,12 @@ Claims use keys such as `edge/Apply/Applicative` across releases.
 The common support scale is `Stated`, `ByType`, `ByLaws`, `Checked`
 and `Proved`. A sampled pass leaves the level unchanged. An exhaustive
 witness names its domain and can establish a finite check. A proof
-identifies its argument. Both need two distinguishable carrier values
-for positive support. The empty and singleton models still run.
+requires a derivation of each equality from the referenced term's
+hypotheses. Both the publisher and the portable reader must check the
+certificate. Prose, a status label or agreement on examples cannot
+discharge any equality. Both positive levels require two distinguishable
+values. A proposal derives its contrast from the same typed inputs
+that its predicate consumes. Empty and singleton models still run.
 `UsesWitness` lets a proposal reuse a law observation by its support ID.
 For example, Branch reuses Alt's distribution over function choice.
 Distribution over argument choice has a different term and a list

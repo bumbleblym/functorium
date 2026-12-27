@@ -54,7 +54,7 @@ leaving the interpretation to that reviewer.
   the build. Put instance documentation in `instances`, keyed by head.
 
 The [interchange](src/Functorium/LawExchange.hs) is generated.
-`catalogue.json` schema 10 carries the `lawBook` index. The
+`catalogue.json` schema 11 carries the `lawBook` index. The
 [Haskell projection](src/laws/Functorium/Law/Reading.hs) and
 [web projection](web/laws.js) recover source addresses, equations and
 credits. The decoder checks the vocabulary, declarations, internal
@@ -209,8 +209,13 @@ equations at a new dictionary, even when the terms have the same spelling.
 Inherit equations when the implementation is shared unchanged.
 An interaction links to a law and its carrier. Give a witness a scope.
 A sample can refute a claim. An exhaustive check names the finite domain
-and records two distinct values where possible. A proof records its
-argument. No agreement on an empty or singleton carrier raises support.
+and records two distinct values where possible. A proof supplies a
+nonempty list of derivations, one per adjacent equality of the resolved
+term. The available rules are
+reflexivity, a zero-based index into the equality hypotheses, symmetry
+and congruence of application. A citation or a passing sample cannot
+replace the derivation. Agreement on an empty or singleton carrier
+gives no support.
 Reuse an observation with `usesWitness` when it also tests a proposal.
 
 In [Examples.hs](src/laws/Functorium/Law/Examples.hs) select a signature
@@ -259,7 +264,7 @@ let audit = do
       record <- either fail pure (eitherDecodeStrict' bytes)
       either (fail . Text.unpack) pure (validateReadings record bookClaims)
       either (fail . Text.unpack) pure (validateArticles record [(c,articleSource record c) | c <- localIds])
-      either (fail . Text.unpack) pure (validateEvidence knownHead record lawCases)
+      either (fail . Text.unpack) pure (validateEvidence bookTerms knownHead record lawCases)
 :}
 audit
 ```

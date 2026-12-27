@@ -5,8 +5,8 @@
 -- | Independent evidence for the law book. Only the tree is stored. Class,
 -- method and publication addresses are projections of its containment edges.
 module Functorium.Law.Reading
-  ( Owner (..), Force (..), NamedHead (..), ScopeRule (..), Decision (..), decisions, binds, editorialClaims, Pin (..), validateEvidence
-  , Subject (..), Level (..), WitnessScope (..), exhaustive, witnessLevel, supportLevel, Outcome (..), caseOutcome, Observation (..), LawRecord (..), Reading (..), assemble, documents, recordPackages, PackageRecord (..)
+  ( Owner (..), Force (..), NamedHead (..), ScopeRule (..), Decision (..), Finding (..), decisions, atCarrier, mappingLevel, binds, editorialClaims, Pin (..), validateEvidence
+  , Subject (..), Level (..), WitnessScope (..), Derivation (..), derives, exhaustive, supportLevel, Outcome (..), caseOutcome, Observation (..), LawRecord (..), Reading (..), assemble, documents, recordPackages, PackageRecord (..)
   , ModuleDocs, ModuleF (..), ClassDocs, ClassF (..), OtherClass (..), ModuleName
   , Document, DocumentF (..), DocumentKind (..), DocumentLocation (..), Citation (..)
   , Passage (..), EditorialStatement (..), Site (..), Review (..), renderHaddock, Reason (..), flatten, editorial, lawLocations, Target (..)
@@ -33,7 +33,7 @@ import Data.Text (Text)
 import qualified Data.Text as Text
 import GHC.Generics (Generic)
 import Functorium.Declarations (ClassDecl (..), declarations, methodLabel, packageVersions, sourceVersions)
-import Functorium.Law.Syntax (LawSetId (..))
+import Functorium.Law.Syntax (LawSetId (..), LawF (premises, expressions), Premise (Assuming), Expr ((:@)))
 import Functorium.Identifiers (ClassId, PresentationId, Package, packageName, parseName)
 
 -- The authoring unit is one reading. Package groups and the flat index are
@@ -185,10 +185,31 @@ data Level = Stated | ByType | ByLaws | Checked | Proved deriving (Eq,Ord,Show,G
 instance ToJSON Level
 instance FromJSON Level
 
+-- Certificates contain rule applications only. The verifier supplies both
+-- goals and hypotheses from the referenced, resolved law. Each link of
+-- an equality chain requires its own derivation.
+data Derivation = Reflexivity | Hypothesis Int | Symmetry Derivation
+                | Congruence Derivation Derivation
+  deriving (Eq,Show,Generic)
+instance ToJSON Derivation where toJSON = genericToJSON opts
+instance FromJSON Derivation where parseJSON = genericParseJSON opts
+
+derives :: Eq ref => LawF ref -> NonEmpty Derivation -> Bool
+derives law steps = length steps == length goals && and (zipWith proves (toList steps) goals)
+  where
+    sides = toList (expressions law)
+    goals = zip sides (drop 1 sides)
+    assumptions = [(x,y) | Assuming x y <- premises law]
+    proves Reflexivity (x,y) = x == y
+    proves (Hypothesis i) goal = i >= 0 && take 1 (drop i assumptions) == [goal]
+    proves (Symmetry d) (x,y) = proves d (y,x)
+    proves (Congruence f x) (a :@ b,c :@ d) = proves f (a,c) && proves x (b,d)
+    proves Congruence{} _ = False
+
 -- A positive witness must distinguish at least two carrier values.
 -- Nothing includes the empty domain and singleton carriers. A failing
 -- comparison is informative even when a positive one would be vacuous.
-data WitnessScope = Sampled | Exhaustive Text (Maybe (Text,Text)) | Proof Text (Maybe (Text,Text))
+data WitnessScope = Sampled | Exhaustive Text (Maybe (Text,Text)) | Proof (NonEmpty Derivation) (Maybe (Text,Text))
   deriving (Eq,Show,Generic)
 instance ToJSON WitnessScope where toJSON = genericToJSON opts
 instance FromJSON WitnessScope where parseJSON = genericParseJSON opts
@@ -198,18 +219,18 @@ exhaustive domain xs = Exhaustive domain $ case nub xs of
   x:y:_ -> Just (Text.pack (show x),Text.pack (show y))
   _ -> Nothing
 
-witnessLevel :: Observation -> Maybe Level
-witnessLevel t | caseOutcome t == Differs = Nothing
-witnessLevel t = case caseScope t of
-  Exhaustive _ (Just (a,b)) | a /= b -> Just Checked
-  Proof _ (Just (a,b)) | a /= b -> Just Proved
-  _ -> Nothing
-
+-- Proofs are promoted only by decisions, after replay. This helper
+-- handles finite evidence and cannot promote a raw certificate.
 supportLevel :: Bool -> Bool -> [Observation] -> Level
-supportLevel typed justified cases = maximum (initial : [l | t <- cases, Just l <- [witnessLevel t]])
-  where initial | justified = ByLaws
-                | typed = ByType
-                | otherwise = Stated
+supportLevel typed justified cases
+  | any checked cases = Checked
+  | justified = ByLaws
+  | typed = ByType
+  | otherwise = Stated
+  where
+    checked t = case caseScope t of
+      Exhaustive _ (Just (a,b)) -> a /= b && caseOutcome t == Agrees
+      _ -> False
 
 data Observation = Observation
   { caseSubject :: Subject, caseInstance :: [Text], caseInput :: Text
@@ -519,7 +540,7 @@ validateContent record book = do
               Left why -> problem (why <> " for " <> Text.pack (show r) <> " " <> expected)
               Right () -> pure ()
         _ -> problem "Editorial claim outside Functorium"
-  _ <- decisions record []
+  _ <- decisions (Map.empty :: Map.Map LawRef (LawF ())) record []
   forM_ [ls | CyclicSCC ls <- stronglyConnComp nodes] $ \ls ->
     Left ("Cyclic law sources " <> Text.pack (show ls))
 
@@ -533,12 +554,27 @@ data ScopeRule = AllInstances | Desirable | Restricted | Refuted | Conjecture | 
 instance ToJSON ScopeRule
 instance FromJSON ScopeRule
 
-data Decision = Decision
-  { obligation :: ScopeRule, namedInstances :: [NamedHead], violations :: [[Text]], supportLevelOf :: Level
-  , documentedFailures :: [NamedHead], lazyInstances :: [NamedHead] }
+-- The default covers every unobserved carrier. The sparse overrides
+-- include named qualifications even when there is no experiment.
+data Finding = Untested | SampleOnly | Vacuous | Passed | Falsified | LazyOnly
   deriving (Eq,Show,Generic)
-instance ToJSON Decision
-instance FromJSON Decision
+instance ToJSON Finding
+instance FromJSON Finding
+
+data Decision = Decision
+  { obligation :: ScopeRule, namedInstances :: [NamedHead], violations :: [[Text]], defaultLevel :: Level
+  , documentedFailures :: [NamedHead], lazyInstances :: [NamedHead]
+  , carrierLevels :: Map.Map [Text] (Level,Finding) }
+  deriving (Eq,Show)
+
+atCarrier :: Decision -> [Text] -> (Level,Finding)
+atCarrier d h = Map.findWithDefault (defaultLevel d,Untested) h (carrierLevels d)
+
+-- A general implication can use the law's justification. No experiment
+-- at one head establishes a premise for a different head.
+mappingLevel :: Decision -> Level
+mappingLevel d | null (violations d) = defaultLevel d
+               | otherwise = ByType
 
 binds :: Decision -> [Text] -> Bool
 binds d headId = (obligation d == AllInstances || headId `elem` map namedKey (namedInstances d)) &&
@@ -550,8 +586,18 @@ statements record = [(r,f,docPassage e) | LawReading _ es <- lawReadings record,
 
 -- Wording determines scope before an experiment is considered. An
 -- ideal can additionally be asserted for particular named instances.
-decisions :: LawRecord -> [Observation] -> Either Text (Map.Map LawRef Decision)
-decisions record results = Map.traverseWithKey decide inputs
+decisions :: Eq ref => Map.Map LawRef (LawF ref) -> LawRecord -> [Observation] -> Either Text (Map.Map LawRef Decision)
+decisions book record results = do
+  forM_ results $ \t -> do
+    let contrast = all (\(a,b) -> nonblank a && nonblank b && a /= b)
+    case caseScope t of
+      Sampled -> pure ()
+      Exhaustive domain pair -> unless (nonblank domain && contrast pair) (Left "Invalid witness scope")
+      Proof steps pair -> case caseSubject t of
+        LawSubject ref | Just law <- Map.lookup ref book, Map.member ref inputs,
+          caseOutcome t == Agrees, contrast pair, derives law steps -> pure ()
+        _ -> Left ("Invalid derivation for " <> caseSupport t)
+  Map.traverseWithKey decide inputs
   where
     inputs = Map.fromListWith (flip (++)) $
       [(r,[Right f]) | (r,f,_) <- statements record] ++
@@ -575,14 +621,27 @@ decisions record results = Map.traverseWithKey decide inputs
            | not (null names) -> pure Restricted
            | not (null qualifiedHeads) -> pure Qualified
         _ -> conflict
-      let d = Decision rule names [] Stated failures lazyHeads
-          relevant = [t | t <- results, caseSubject t == LawSubject r,
-                       caseInstance t `notElem` map namedKey lazyHeads,
-                       rule /= Restricted || binds d (caseInstance t)]
+      let base | rule `elem` [AllInstances,Desirable] = ByLaws
+               | otherwise = ByType
+          d = Decision rule names [] base failures lazyHeads Map.empty
+          relevant = [t | t <- results, caseSubject t == LawSubject r]
           bad = nub $ map namedKey failures ++ [caseInstance t | t <- relevant, caseOutcome t == Differs, binds d (caseInstance t)]
-          intact = null bad && rule /= Refuted && rule /= Qualified
-          level = supportLevel True (intact && rule /= Conjecture) [t | t <- relevant, intact]
-      pure d { violations = bad, supportLevelOf = level }
+          keys = map namedKey (names ++ qualifiedHeads) ++ map caseInstance relevant
+          judge h
+            | h `elem` map namedKey failures || any ((==Differs) . caseOutcome) ts = (ByType,Falsified)
+            | h `elem` map namedKey lazyHeads = (ByType,LazyOnly)
+            | any proved ts = (Proved,Passed)
+            | level == Checked = (Checked,Passed)
+            | null ts = (level,Untested)
+            | any ((==Sampled) . caseScope) ts = (level,SampleOnly)
+            | otherwise = (level,Vacuous)
+            where
+              ts = filter ((==h) . caseInstance) relevant
+              level = supportLevel True (base == ByLaws || binds d h) ts
+              proved t = case caseScope t of
+                Proof _ (Just _) -> True
+                _ -> False
+      pure d { violations = bad, carrierLevels = Map.fromList [(h,judge h) | h <- nub keys] }
     isDenial Denial{} = True
     isDenial _ = False
 
@@ -594,9 +653,10 @@ publicAddress t = nonblank t && not (any (`Text.isInfixOf` t)
 
 -- A statement link is mandatory. A documented observation addresses
 -- the declared witness values. No values are inferred from the prose.
-validateEvidence :: (LawRef -> [Text] -> Bool) -> LawRecord -> [Observation] -> Either Text ()
-validateEvidence known record results = do
-  rules <- decisions record results
+validateEvidence :: Eq ref => Map.Map LawRef (LawF ref) -> (LawRef -> [Text] -> Bool)
+                 -> LawRecord -> [Observation] -> Either Text (Map.Map LawRef Decision)
+validateEvidence book known record results = do
+  rules <- decisions book record results
   let docs = [(k,(LawSubject r,Differs,Just (x,y,z))) | (r,Denial k x y z,_) <- statements record]
       ours = [(k,(r,o,Nothing)) | Supports k r o <- editorialClaims record]
       evidence = Map.fromList (docs ++ ours)
@@ -609,13 +669,6 @@ validateEvidence known record results = do
     let valid = case caseSubject t of
           LawSubject r -> Map.member r rules && known r (caseInstance t)
           ProposalSubject k -> nonblank k && not (null (caseInstance t)) && all publicAddress (caseInstance t)
-    let scoped domain contrast = nonblank domain &&
-          all (\(a,b) -> nonblank a && nonblank b && a /= b) contrast
-    unless (case caseScope t of
-      Sampled -> True
-      Exhaustive domain contrast -> scoped domain contrast
-      Proof proof contrast -> scoped proof contrast && caseOutcome t == Agrees)
-      (Left "Invalid witness scope")
     unless (valid &&
             all nonblank [caseInput t,caseLeft t,caseRight t]) (Left "Unknown observation")
     case Map.lookup (caseSupport t) evidence of
@@ -625,6 +678,7 @@ validateEvidence known record results = do
             (Left "Observation differs from its cited witness")
       _ -> Left ("No matching statement for " <> caseSupport t)
   unless (Map.keysSet evidence == linked) (Left "Unevaluated witness or unused evidence")
+  pure rules
 
 lower :: String -> String
 lower (h:t) = toLower h : t

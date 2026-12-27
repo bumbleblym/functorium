@@ -135,8 +135,7 @@ mapped index x y = case (normal x,normal y) of
 
 project :: Evidence -> [Observation] -> LawRecord -> Map LawRef Law -> MethodIndex -> [Text] -> [Arc] -> Either Text Projection
 project evidence cases record book index operations actual = do
-  verdicts <- decisions record cases
-  validateEvidence (\_ _ -> True) record cases
+  verdicts <- validateEvidence book (\_ _ -> True) record cases
   let entries' = editorial record ++ concatMap readingEntries (lawReadings record)
   unless (all (not . T.null . T.strip . docPassage) [e | e <- entries', Proposes{} <- [docDisposition e]])
     (Left "Missing proposal reason")
@@ -226,7 +225,7 @@ project evidence cases record book index operations actual = do
     (issue "Unknown law witness or proposal" (k,w))
   let allModels = models ++ [(k,witnesses M.! w) | (k,w) <- reused]
       level k matches =
-        let mappedLevels = [min (supportLevelOf (verdicts M.! a)) (supportLevelOf (verdicts M.! b))
+        let mappedLevels = [min (mappingLevel (verdicts M.! a)) (mappingLevel (verdicts M.! b))
                            | (j,a,b) <- laws, k == j]
             backed = all (>= ByLaws) mappedLevels
         in supportLevel (not (null matches)) (backed && not (null mappedLevels))

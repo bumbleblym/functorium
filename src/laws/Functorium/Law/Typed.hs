@@ -5,9 +5,10 @@
 {-# LANGUAGE NoMonomorphismRestriction, RankNTypes, TemplateHaskell #-}
 
 -- | Typed class, presentation and transformation laws.
-module Functorium.Law.Typed (articleSource, classLaws, formLaws, transformationSets, book, bookClaims) where
+module Functorium.Law.Typed (articleSource, classLaws, formLaws, transformationSets, book, bookClaims, bookTerms) where
 
 import Functorium.Universe (localIds)
+import qualified Data.Map.Strict as Map
 import Data.Foldable (toList)
 import qualified Data.Text as Text
 import Functorium.Identifiers
@@ -31,6 +32,9 @@ transformationSets :: [LawSet]
 transformationSets = either (error . Text.unpack) id $ validateLawSets
   [LawSet key (fmap (resolved c []) specs)
   | key <- localIds, let (c,specs) = transformationSpecs key]
+
+bookTerms :: Map.Map LawRef Law
+bookTerms = Map.fromList [(LawRef who (name l),l) | (who,_,ls) <- book, l <- ls]
 
 -- A separate projection for comparing the scoped printer with the readings.
 bookClaims :: [(LawRef, Text.Text)]

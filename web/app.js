@@ -320,20 +320,29 @@ function lawList({ id, laws, cases, lawSource: source, credits, readings, pkg, v
     const rows = set ? [] : cases.filter(row => lawAddress(row.law)[1] === name)
     const labels = { Required:'Required under the stated assumptions', Convention:'Instance-dependent convention',
       Qualified:'Instance-specific claim', Ideal:'Ideal law', Named:'Stated for named instances', Refuted:'Refuted equality', Conjecture:'Proposed law' }
-    const {named,statement,tested,level} = (set ? lawCredits[set] : credits)[name]
+    const {named,statement,tested,carriers=[],samples=[]} = (set ? lawCredits[set] : credits)[name]
     const example = ({instance,input,left,right,outcome,support,binds,result:scopeResult}) => {
       const result = outcome === 'Agrees' ? 'Example agrees' + (scopeResult ? ' · '+scopeResult : '') : (binds ?? scope === 'Required') ? 'Law violation' : 'Counterexample'
       return `<li><b>${result}</b> · <code>${esc(instance)}</code><br><code>${esc(input)}</code>` +
         `<br><code>${esc(left)} ${outcome === 'Agrees' ? '=' : '≠'} ${esc(right)}</code>` +
         (support ? '<br>' + (support.kind === 'byQuotation' ? 'Witness and results from the source.' : esc(support.contents)) : '') + '</li>'
     }
+    const results = carriers.map(({instance,level,finding}) => {
+      const label = {Falsified:'Fails',LazyOnly:'Up to laziness',SampleOnly:'Sample agrees',
+        Vacuous:'Vacuous',Untested:'Untested',Passed:supportLabels[level]}[finding]
+      const detail = rows.find(t=>t.instance===instance && t.result===level)
+      return `<li data-finding="${esc(finding)}"><b>${esc(label)}</b> · <code>${esc(instance)}</code>` +
+        (detail ? '<br>'+esc(detail.input) : finding==='Falsified' ? '' : ' · '+esc(supportLabels[level])) + '</li>'
+    })
     const failures = rows.filter(r => r.outcome === 'Differs')
     const matches = rows.filter(r => r.outcome === 'Agrees')
-    return `<div class="verdict" data-verdict="${scope}">${labels[scope]}` +
-      (level ? ' · ' + supportLabels[level] : '') +
+    return `<div class="verdict" data-verdict="${scope}" data-assessment="${esc(name)}">${labels[scope]}` +
+      (results.length ? '<ul class="carrierResults">'+results.join('')+'</ul>' : '') +
       (statement ? '<p>' + esc(statement) + '</p>' : '') +
       (tested == null ? '' : '<p class="tested">Bounded search · ' + tested + ' of ' + entries[id].instances.length +
-        ' instance declarations tested. Other cases remain unknown.</p>') +
+        ' instance declarations tested.</p>') +
+      (samples.length ? '<details><summary>No difference found in samples · '+samples.length+'</summary><ul>' +
+        samples.map(s=>'<li><code>'+esc(s.instance)+'</code> · '+s.count+(s.count===1?' trial':' trials')+'</li>').join('')+'</ul></details>' : '') +
       (named ? '<p>Documented for ' + named.map(n => '<code>'+esc(n)+'</code>').join(', ') + '.</p>' : '') +
       (failures.length ? '<ul>' + failures.map(example).join('') + '</ul>' : '') +
       (matches.length ? '<details><summary>Matching examples · ' + matches.length +

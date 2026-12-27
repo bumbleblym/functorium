@@ -217,6 +217,13 @@ several sources. Check each kind of pin independently in Node.
 Require agreements and failures
 for Alt conventions, the IO violation of Alternative agreement and the
 two declared Zip results. Delete a case and require decoding to fail.
+Relabel an agreement as a proof. Reject prose, a proof of another
+equation, a missing link in a chain and a reference to an absent
+hypothesis. Check both directions of a chain under congruence. Verify
+that a counterexample dominates a check only on its own head. Include
+a conjecture with both outcomes. Repeat an interaction link across its
+ordinary and round-trip obligations. An old unscoped agreement must
+remain a sample.
 
 In a private tree change the right side of `Plus_AgreementWithAlternative`
 to `method "zero"`. Run `cabal build lib:functorium-laws` and require

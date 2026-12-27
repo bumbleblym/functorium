@@ -81,15 +81,36 @@ if (scoped) {
   const missing = structuredClone(raw)
   missing.lawBook.observations = missing.lawBook.observations.filter(t=>t.support!=='zip-apply')
   assert.throws(()=>projectCatalogue(missing),/Unbacked disagreement/)
-  const witness = (kind,pair,right='0')=>witnessResult({left:'0',right,scope:{kind,contents:['Bool',pair]}})
+  const variable = contents=>({kind:'variable',contents})
+  const [x,y] = ['x','y'].map(variable)
+  const term = {expressions:[x,y],premises:[{kind:'assuming',contents:[x,y]}]}
+  const witness = (kind,pair,right='0',steps=[{kind:'hypothesis',contents:0}])=>
+    witnessResult({left:'0',right,scope:{kind,contents:[kind==='proof'?steps:'Bool',pair]}},term)
   for (const [kind,level] of [['exhaustive','Checked'],['proof','Proved']]) {
     assert.equal(witness(kind,['0','1']),level)
-    for (const pair of [null,['0','0']]) {
-      assert.equal(witness(kind,pair),'Vacuous')
-      assert.equal(witness(kind,pair,'1'),'Counterexample')
-    }
+    for (const pair of [null,['0','0']]) assert.equal(witness(kind,pair),'Vacuous')
   }
+  assert.equal(witness('exhaustive',null,'1'),'Counterexample')
   assert.equal(witness('sampled',['0','1']),'Sampled')
+  for (const steps of ['trust me',[],[{kind:'reflexivity'}],[{kind:'hypothesis',contents:1}]])
+    assert.throws(()=>witness('proof',['0','1'],'0',steps),/Invalid law derivation/)
+  assert.throws(()=>witness('proof',['0','1'],'1'),/Invalid law derivation/)
+  const relabel = structuredClone(raw)
+  const agreement = relabel.lawBook.observations.find(t=>t.scope.kind==='sampled' && t.left===t.right)
+  agreement.scope = {kind:'proof',contents:[[{kind:'reflexivity'}],['0','1']]}
+  assert.throws(()=>projectCatalogue(relabel),/Invalid law derivation/)
+  if (raw.schemaVersion >= 11) {
+    const changed = structuredClone(raw)
+    const mixed = changed.lawAssessment.find(([,rule,,,heads])=>rule==='Conjecture' &&
+      ['Falsified','Passed'].every(f=>heads.some(h=>h[2]===f)))
+    assert(mixed)
+    const success = mixed[4].find(([,level])=>level==='Checked')
+    success[1] = 'Proved'
+    assert.throws(()=>projectCatalogue(changed),/Unsupported carrier assessment/)
+    success[1] = 'Checked'
+    mixed[3] = 'Checked'
+    assert.throws(()=>projectCatalogue(changed),/Carrier level used as a general claim/)
+  }
 } else {
   assert.deepEqual(comparisons, { pairs, interactions, statuses, missingComparison, disagreements, roundTripCases })
   assert.deepEqual(Object.keys(statuses).sort(), ['Counterexample','Extensional','Open','Required','Sampled'])
@@ -619,7 +640,7 @@ function auditBook(classes) {
     }
     for (const [id] of papers) expected.set(address('publication',id),null)
   }
-  const current = [3,4,5,6,7,8,9,10].includes(raw.schemaVersion)
+  const current = [3,4,5,6,7,8,9,10,11].includes(raw.schemaVersion)
   const claims = new Set()
   const pending = new Set()
   for (const {source, entries:rows} of lawReadings) {
@@ -853,7 +874,39 @@ function auditBook(classes) {
             assert.equal(reason.result,t.left === t.right ? 'Agrees' : 'Differs')
             assert(raw.hierarchy.projection.assessments[reason.law])
           }
-          for (const [r,scope,bad,level] of raw.lawAssessment) {
+          for (const [r,scope,bad,level,heads] of raw.lawAssessment) {
+            if (raw.schemaVersion >= 11) {
+              assert.equal(level,['Desirable','AllInstances'].includes(scope)?'ByLaws':'ByType')
+              const cases = observations.filter(t=>!t.subject.proposal && label(t.subject)===label(r))
+              const same = (x,y)=>JSON.stringify(x)===JSON.stringify(y)
+              for (const row of cases)
+                assert.equal(heads.filter(([head])=>same(head,row.instance)).length,1)
+              const id = Object.values(r.lawOwner)[0]
+              const credit = (sources[id]?.status ?? lawCredits[id])[r.lawName]
+              assert(!('level' in credit))
+              for (const c of credit.carriers) {
+                const declared = concepts[id].instances.find(i=>same(i.key,c.head))
+                if (declared) assert.equal(c.instance,declared.type)
+                else {
+                  assert(['Untested','LazyOnly','Falsified'].includes(c.finding))
+                  assert.match(c.instance,/no catalogued instance/)
+                  assert(!cases.some(t=>same(t.instance,c.head)))
+                }
+              }
+              assert.deepEqual(credit.carriers.map(c=>[c.head,c.level,c.finding]),heads)
+              for (const [head,l,f] of heads) {
+                const here = cases.filter(t=>same(t.instance,head))
+                if (here.some(t=>t.left!==t.right)) assert.deepEqual([l,f],['ByType','Falsified'])
+                if (['Proved','Checked'].includes(l)) {
+                  const tree = blocks.find(b=>Object.values(b.owner)[0]===id).definitions.find(d=>d.name===r.lawName)
+                  assert.equal(f,'Passed')
+                  assert(here.some(t=>witnessResult(t,tree)===l))
+                }
+                if (f==='SampleOnly') assert(here.some(t=>t.scope.kind==='sampled'))
+                if (f==='Vacuous') assert(here.length && here.every(t=>witnessResult(t)==='Vacuous'))
+              }
+              continue
+            }
             assert((scoped ? ['ByType','ByLaws','Checked','Proved'] : ['ByType','ByLaws','Supported']).includes(level))
             if (['Checked','Proved'].includes(level))
               assert(observations.some(t=>!t.subject.proposal && label(t.subject)===label(r) && witnessResult(t)===level))

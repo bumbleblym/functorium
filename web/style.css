@@ -425,6 +425,8 @@ dialog::backdrop{background:#0005;backdrop-filter:blur(2px)}
 .verdict li {margin:8px 0}
 .verdict b,.verdict[data-verdict=Refuted] {color:var(--text)}
 .verdict summary {padding-block:8px}
+.verdict .carrierResults {border-inline-start:2px solid var(--muted);padding-inline-start:10px}
+.carrierResults [data-finding=Passed] b {color:var(--fn)}
 
 /* Keep the layer control independent of the pan/zoom transform. */
 #layerPicker{position:absolute;left:50%;transform:translateX(-50%);top:57px;z-index:1;border-radius:22px}

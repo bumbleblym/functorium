@@ -2,7 +2,7 @@
 // already contains its display fields. Never mutate the imported JSON.
 export function projectCatalogue(data) {
   if (data.schemaVersion === 1) return data
-  const current = [3,4,5,6,7,8,9,10].includes(data.schemaVersion)
+  const current = [3,4,5,6,7,8,9,10,11].includes(data.schemaVersion)
   if (!current && data.schemaVersion !== 2) throw new Error('Unsupported catalogue version')
   const {symbols,blocks,contexts,quotations,claims:facts,modules,works,editorial,observations,articles} = data.lawBook
   const reviewed = data.schemaVersion >= 8
@@ -25,8 +25,21 @@ export function projectCatalogue(data) {
   const packages = new Map(Object.entries(data.packages).map(([name,version]) => [name,{name,version,modules:[]}]))
   const claims = new Map()
   const key = ref => JSON.stringify([ownerId(ref.lawOwner),ref.lawName])
-  const assessment = new Map(data.lawAssessment?.map(([r,scope,bad,level]) => [key(r),{scope,bad,level}]))
-  const trials = new Map(data.lawBook.trials?.map(([r,heads]) => [key(r),heads.length]))
+  const assessment = new Map(data.lawAssessment?.map(([r,scope,bad,base,heads]) =>
+    [key(r),{scope,bad,base,heads}]))
+  const trials = new Map(data.lawBook.trials?.map(([r,heads]) => [key(r),heads]))
+  const definitionsByLaw = new Map()
+  const byHead = new Map()
+  function instanceName(id,head,documented=false) {
+    if (!byHead.has(id))
+      byHead.set(id,new Map(concepts[id].instances.map(i=>[JSON.stringify(i.key),i.type])))
+    const label = byHead.get(id).get(JSON.stringify(head))
+    // A source can name a head for which this release has no dictionary.
+    // Experiments and search results still require a declared instance.
+    if (!label && documented) return head.join(' ')+' (no catalogued instance)'
+    if (!label) throw Error('Unknown carrier '+id+' '+head)
+    return label
+  }
   const descriptions = {AllInstances:'Required',Desirable:'Ideal',Restricted:'Named',Refuted:'Refuted',Conjecture:'Conjecture',Qualified:'Qualified'}
   const support = new Map(), ours = new Map(), notes = new Map(), summary = new Map()
   const selections = new Map()
@@ -127,8 +140,10 @@ export function projectCatalogue(data) {
     const laws = definitions.map(tree => projectLaw(tree,env,methods(context)))
     const status = {}
     let publication
-    for (const {name} of laws) {
+    for (const tree of definitions) {
+      const {name} = tree
       const k = JSON.stringify([id,name])
+      definitionsByLaw.set(k,tree)
       const statements = claims.get(k) ?? []
       const original = ours.get(k)
       if (!original && !statements.length) throw new Error('Unwritten law '+k)
@@ -138,8 +153,20 @@ export function projectCatalogue(data) {
         : forces.has('required') ? 'Required' : forces.has('ideal') ? 'Ideal'
         : forces.has('only') ? 'Named' : 'Refuted'
       const labels = current ? named.map(([n,args]) => [n.split(/[.:]/).at(-1),...args].join(' ')) : named
-      status[name] = {...original,verdict,level:assessment.get(k)?.level,...(labels.length ? {named:[...new Set(labels)]} : {})}
-      if (current && owner.class) status[name].tested = trials.get(k) ?? 0
+      const info = status[name] = {...original,verdict,...(labels.length ? {named:[...new Set(labels)]} : {})}
+      if (current && owner.class) info.tested = trials.get(k)?.length ?? 0
+      if (data.schemaVersion >= 11) {
+        const {base,heads} = assessment.get(k)
+        if (!['ByLaws','ByType'].includes(base)) throw Error('Carrier level used as a general claim')
+        info.defaultLevel = base
+        info.carriers = heads.map(([head,level,finding]) =>
+          ({head,instance:instanceName(id,head,true),level,finding}))
+        // The search records only differences. A completed trial with
+        // no difference is still a sample, even if it tried many inputs.
+        const observed = new Set(heads.map(([head])=>JSON.stringify(head)))
+        info.samples = (trials.get(k) ?? []).filter(([h])=>!observed.has(JSON.stringify(h)))
+          .map(([h,n])=>({instance:instanceName(id,h),count:n}))
+      }
       if (owner.presentation) publication ??= statements.find(s => s.publication)?.publication
       const selection = selections.get(id)
       if (selection?.kind === 'forLaw' && selection.contents === name) {
@@ -169,20 +196,52 @@ export function projectCatalogue(data) {
     const outcome = row.left === row.right ? 'Agrees' : 'Differs'
     if (!current) { lawCases.push({...row,outcome,result:witnessResult(row)}); continue }
     const matches = head => JSON.stringify(head) === JSON.stringify(row.instance)
-    const declared = concepts[id].instances.find(i => matches(i.key))
+    const instance = instanceName(id,row.instance)
     const backing = support.get(row.support)
-    if (!declared || !backing) throw new Error('Unresolved observation ' + row.support)
+    if (!backing) throw new Error('Unresolved observation ' + row.support)
     const binds = assessment.get(key(row.law)).bad.some(matches)
-    lawCases.push({...row,result:witnessResult(row),head:row.instance,instance:declared.type,support:backing,supportId:row.support,binds,outcome})
+    const result = witnessResult(row,definitionsByLaw.get(key(row.law)))
+    lawCases.push({...row,result,head:row.instance,instance,support:backing,supportId:row.support,binds,outcome})
   }
-  const atlas = data.schemaVersion < 10 ? data.atlas : projectInteractions(data.atlas,concepts,lawCases)
+  // A downloaded projection cannot turn a sample into a certificate.
+  for (const [k,{heads}] of assessment) {
+    for (const [head,level,finding] of heads ?? []) {
+      if (!['Checked','Proved'].includes(level) && finding!=='Passed') continue
+      const rows = lawCases.filter(t=>key(t.law)===k && JSON.stringify(t.head)===JSON.stringify(head))
+      if (finding!=='Passed' || !rows.some(t=>t.result===level) || rows.some(t=>t.outcome==='Differs'))
+        throw Error('Unsupported carrier assessment '+k)
+    }
+  }
+  const atlas = data.schemaVersion < 10 ? data.atlas : projectInteractions(data.atlas,concepts,lawCases,lawSources)
   return {...data,atlas,concepts,lawSources,lawCredits,lawSets,lawCases,proposalCases,
     lawRecord:{packages:[...packages.values()],documents,unread:data.lawBook.pending}}
 }
 
+// Downloads may come from a different build. A proof must close every
+// goal in the referenced symbol-indexed term, without relying on its text.
+function proves({premises,expressions},steps) {
+  const assumptions = premises.filter(p=>p.kind==='assuming').map(p=>p.contents)
+  const equal = (a,b)=>JSON.stringify(a)===JSON.stringify(b)
+  function check(d,x,y) {
+    const c = d?.contents
+    switch (d?.kind) {
+      case 'reflexivity': return equal(x,y)
+      case 'hypothesis': return Number.isInteger(c) && equal(assumptions[c],[x,y])
+      case 'symmetry': return check(c,y,x)
+      case 'congruence': return x.kind==='apply' && y.kind==='apply' && Array.isArray(c) && c.length===2 &&
+        c.every((part,i)=>check(part,x.contents[i],y.contents[i]))
+      default: return false
+    }
+  }
+  return Array.isArray(steps) && steps.length>0 && steps.length===expressions.length-1 &&
+    steps.every((d,i)=>check(d,expressions[i],expressions[i+1]))
+}
+
 // A counterexample survives any scope. Agreement requires both a
 // declared domain and distinct values before it can raise support.
-export function witnessResult({left,right,scope}) {
+export function witnessResult({left,right,scope},term) {
+  if (scope?.kind === 'proof' && (left !== right || !term || !proves(term,scope.contents[0])))
+    throw Error('Invalid law derivation')
   if (left !== right) return 'Counterexample'
   if (!scope) return 'Sampled' // earlier snapshots carry no proof of coverage
   if (scope.kind === 'sampled') return 'Sampled'
@@ -192,7 +251,7 @@ export function witnessResult({left,right,scope}) {
   return scope.kind === 'proof' ? 'Proved' : 'Checked'
 }
 
-function projectInteractions(source,concepts,observations) {
+function projectInteractions(source,concepts,observations,sources) {
   const at = (head,ref) => {
     const id = ownerId(ref.lawOwner)
     const law = concepts[id]?.laws.find(l => l.name === ref.lawName)
@@ -201,11 +260,15 @@ function projectInteractions(source,concepts,observations) {
     if (!law || !instance) throw Error('Missing interaction target '+JSON.stringify([ref,head]))
     const rows = observations.filter(t => ownerId(t.law.lawOwner) === id &&
       t.law.lawName === ref.lawName && same(t.head))
-    const best = ['Counterexample','Proved','Checked','Sampled','Vacuous']
-      .map(s => rows.find(t => t.result === s)).find(Boolean)
+    const carrier = sources[id]?.status[ref.lawName].carriers?.find(c=>same(c.head))
+    const statuses = {Falsified:'Counterexample',LazyOnly:'Up to laziness',Untested:'Open',
+      Passed:carrier?.level,SampleOnly:'Sampled',Vacuous:'Vacuous'}
+    const status = carrier ? statuses[carrier.finding] :
+      ['Counterexample','Proved','Checked','Sampled','Vacuous'].find(s=>rows.some(t=>t.result===s)) ?? 'Open'
+    const best = rows.find(t=>t.result===status)
     const reason = best ? [best.input,best.support.contents,
       best.result === 'Counterexample' && best.left+' ≠ '+best.right].filter(Boolean).join(' · ') : ''
-    return {law:ref,claim:law.equation,reason,status:best?.result ?? 'Open',instance:instance.type}
+    return {law:ref,claim:law.equation,reason,status,instance:instance.type}
   }
   const interactions = source.interactions.map(i => {
     const linked = new Set()
@@ -220,7 +283,7 @@ function projectInteractions(source,concepts,observations) {
   })
   const disagreements = source.disagreements.map(d => {
     const evidence = at(d.instance,d.law)
-    if (evidence.status !== 'Counterexample') throw Error('Unbacked disagreement')
+    if (evidence.status !== 'Counterexample' || !evidence.reason) throw Error('Unbacked disagreement')
     return {...d,instance:evidence.instance.slice(d.left.class.length+1),evidence}
   })
   return {...source,interactions,disagreements}

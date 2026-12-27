@@ -4,7 +4,7 @@
 {-# LANGUAGE DeriveGeneric #-}
 {-# LANGUAGE OverloadedStrings #-}
 
--- | Domain vocabulary and version 10 of the JSON interchange format.
+-- | Domain vocabulary and version 11 of the JSON interchange format.
 module Functorium.Model
   ( Catalogue (..), schemaVersion, checkBuild, checkedExport, lawAssessment, hierarchy
   , ClassId (..), PresentationId (..), ConceptId (..), conceptName
@@ -131,7 +131,7 @@ data Catalogue = Catalogue
 
 -- | The schema accepted and emitted by the Aeson instances.
 schemaVersion :: Int
-schemaVersion = 10
+schemaVersion = 11
 
 instance ToJSON Example
 instance FromJSON Example
@@ -218,22 +218,24 @@ checkedExport c = do
   pure bytes
 
 lawAssessment :: Catalogue -> Either Text (Map LawRef Decision)
-lawAssessment c = decisions (lawRecord c) (lawCases c)
+lawAssessment c = decisions (classTerms c) (lawRecord c) (lawCases c)
+
+classTerms :: Catalogue -> Map LawRef Law
+classTerms c = Map.fromList [(LawRef (ClassOwner k) (name l),l) |
+  (Class k,t) <- Map.toList (concepts c), l <- laws (documentation t)]
 
 -- A compact UI projection outside the normalised law index. No
 -- consumer needs to reconstruct an instance head from display text.
-projection :: LawRecord -> [Observation] -> Value
-projection record cases = case decisions record cases of
-  Left _ -> Null
-  Right ds -> toJSON [(r,obligation d,violations d,supportLevelOf d) | (r,d) <- Map.toAscList ds]
+projection :: Map LawRef Decision -> Value
+projection ds = toJSON
+  [(r,obligation d,violations d,defaultLevel d,[(h,l,f) | (h,(l,f)) <- Map.toAscList (carrierLevels d)])
+  | (r,d) <- Map.toAscList ds]
 
 hierarchy :: Catalogue -> Either Text H.Projection
 hierarchy c = do
   let index = atlas c
       parents = [(conceptName (Class (superclass e)),conceptName (Class (subclass e)),arguments e)
                 | e <- atlasSuperclasses index, classParent e]
-      statements = Map.fromList [(LawRef (ClassOwner k) (name l),l) |
-        (Class k,t) <- Map.toList (concepts c), l <- laws (documentation t)]
       entry = withObject "provision" $ \o -> (,) <$> ((,) <$> o .: "class" <*> o .: "witness") <*> o .: "operation"
       evidence = proposalEvidence c
   unless (Map.keysSet (H.parameters evidence) ==
@@ -241,13 +243,13 @@ hierarchy c = do
   methods <- either (Left . Text.pack) Right (traverse (parseEither entry) (atlasProvisions index))
   nodeIds <- either (Left . Text.pack) Right $
     traverse (parseEither (withObject "operation" (.: "id"))) (atlasOperations index)
-  H.project evidence (lawCases c) (lawRecord c) statements (Map.fromList methods) nodeIds parents
+  H.project evidence (lawCases c) (lawRecord c) (classTerms c) (Map.fromList methods) nodeIds parents
 
 instance ToJSON Catalogue where
   toJSON c = object
     [ "schemaVersion" .= schemaVersion, "packages" .= packages c
     , "hierarchy" .= object ["evidence" .= proposalEvidence c, "projection" .= either (const Null) toJSON (hierarchy c)]
-    , "lawAssessment" .= projection (lawRecord c) (lawCases c)
+    , "lawAssessment" .= either (const Null) projection (lawAssessment c)
     , "lawBook" .= encodeBook (language c) (lawSources c) (lawRecord c) (lawCases c) (trialCoverage c) groups
     , "concepts" .= fmap teaching (concepts c), "relationships" .= relationships c
     , "comparisons" .= comparisons c, "atlas" .= atlas c ]
@@ -309,13 +311,14 @@ instance FromJSON Catalogue where
     unless (all wellFormed (Map.keys declared)) (fail "Missing or ambiguous instance head")
     unless (Map.keys sources == map Class (Map.keys declared)) (fail "Invalid law source")
     either (fail . Text.unpack) pure (validateArticles record [(c,s) | (Class c,s) <- Map.toList sources])
-    either (fail . Text.unpack) pure (validateEvidence known record cases)
+    let terms = Map.fromList [(LawRef owner (name l),l) | (owner,ls) <- Map.toList groups, l <- ls]
+    assessed <- either (fail . Text.unpack) pure (validateEvidence terms known record cases)
     let probed (r,heads) = not (null heads) && length heads == Set.size (Set.fromList (map fst heads)) &&
                            all (\(h,n) -> n > 0 && known r h) heads &&
                            maybe False (any ((==lawName r) . name)) (Map.lookup (lawOwner r) groups)
     unless (all probed (Map.toList checked)) (fail "Invalid observation coverage")
     status <- o .: "lawAssessment"
-    unless (status == projection record cases) (fail "Inconsistent law projection")
+    unless (status == projection assessed) (fail "Inconsistent law projection")
     h <- o .: "hierarchy"
     evidence <- h .: "evidence"
     c <- Catalogue versions lang sources sets record cases checked items edges <$> (o .: "comparisons" >>= traverse comparison) <*> pure evidence <*> o .: "atlas"

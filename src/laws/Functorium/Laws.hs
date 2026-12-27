@@ -45,8 +45,8 @@ audited =
                  [x,y] -> Just (Text.pack x,Text.pack y)
                  _ -> Nothing))
            cases = curated ++ failures ++ Proposals.experiments observe
-       either (\why -> fail (Text.unpack why ++ "\n" ++ unlines (map show failures))) pure
-         (validateEvidence knownHead record cases)
+       _ <- either (\why -> fail (Text.unpack why ++ "\n" ++ unlines (map show failures))) pure
+         (validateEvidence bookTerms knownHead record cases)
        lift (bytes,BL.toStrict (encode (cases,checked))))
 
 classSource :: ClassId -> LawSource

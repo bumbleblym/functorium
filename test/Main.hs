@@ -636,7 +636,7 @@ checkCatalogue = do
         let changed = KeyMap.insert "laws" (toJSON [side]) i
             altered = (atlas catalogue) { atlasInteractions = toJSON (changed:rest) }
         in case fromJSON (toJSON catalogue { atlas = altered }) :: Result Catalogue of
-             Error reason -> "Duplicate law in interaction" `Text.isInfixOf` Text.pack reason
+             Error msg -> "Duplicate law in interaction" `Text.isInfixOf` Text.pack msg
              _ -> False
       _ -> False
   check "private paths cannot enter keys or supporting statement addresses" $
@@ -712,6 +712,8 @@ checkCatalogue = do
         _ -> p
       withoutMethod c = c { clsMethods = filter ((/= "fmap") . fst) (clsMethods c) }
       withoutSections p = p { pkgModules = [m { modSections = [] } | m <- pkgModules p] }
+      terms = Map.fromList [(LawRef (ClassOwner c) (M.name l),l)
+                           | (Class c,t) <- Map.toList (concepts catalogue), l <- laws (documentation t)]
       ref = LawRef (ClassOwner Functor) "Identity"
       statement d = EditorialStatement "An independent argument." (d :| [])
       expected = equation (Law "Identity" [] (Conclusion (Ref (MethodRef Functor "fmap") :@ Ref (builtin QId)) (Ref (builtin QId)) []))
@@ -892,23 +894,25 @@ checkCatalogue = do
     let sampleFor fs = (sample [good { docDisposition = Written ref f (review "fmap id = id") } | f <- fs])
           { ourStatements = [statement (Supports "proof" (LawSubject ref) Differs)] }
         observation = Observation (LawSubject ref) ["Example"] "x = 0" "proof" "0" "error" Sampled
-        verify record t = validateEvidence (\r h -> r == ref && h == ["Example"]) record [t]
+        verify record t = () <$ validateEvidence terms (\r h -> r == ref && h == ["Example"]) record [t]
         reading = sampleFor [Required]
         named = Only (NamedHead "Example" [] :| [])
-        decision fs = (Map.! ref) <$> decisions (sampleFor fs) [observation]
+        decision fs = (Map.! ref) <$> decisions terms (sampleFor fs) [observation]
         fails fs = (violations <$> decision fs) == Right [["Example"]]
     in verify reading observation == Right () && fails [Required] && fails [Ideal,named] &&
        (violations <$> decision [Ideal]) == Right [] &&
        let heads = NamedHead "Example" [] :| []
            scoped = sampleFor [Required,UpToLaziness heads]
-           level xs = fmap (supportLevelOf . (Map.! ref)) (decisions scoped xs)
+           result xs = (Map.! ref) <$> decisions terms scoped xs
+           level xs = fmap (fst . (`atCarrier` ["Other"])) (result xs)
            match headId = observation { caseInstance = [headId], caseRight = "0" }
        in level [match "Example"] == Right ByLaws &&
           level [observation, match "Other"] == Right ByLaws &&
           let witness scope = (match "Other") { caseScope = scope }
               booleans = exhaustive "Bool" [False,True]
           in level [witness booleans] == Right Checked &&
-             level [witness (Proof "Both sides reduce to x" (Just ("0","1")))] == Right Proved &&
+             fmap ((`atCarrier` ["Example"])) (result [witness booleans]) == Right (ByType,LazyOnly) &&
+             fmap mappingLevel (result [witness booleans]) == Right ByLaws &&
              all (\xs -> level [witness (exhaustive "Carrier" xs)] == Right ByLaws)
                [[],[True],[False,False]] &&
              isLeft (verify reading observation { caseScope = Exhaustive "" Nothing }) &&
@@ -922,6 +926,48 @@ checkCatalogue = do
        all (isLeft . verify reading) [observation { caseSupport = "unknown" },
          observation { caseRight = "0" }, observation { caseInstance = ["Other"] }] &&
        isLeft (verify reading { ourStatements = [] } observation)
+  check "a certificate must derive each equality of the referenced term" $
+    let pair = Just ("False","True")
+        chain :: Law
+        chain = Law "Identity" [ForAll ("f" :| ["x","y"]),Assuming "x" "y"]
+          (Conclusion ("f" :@ "x") ("f" :@ "y") ["f" :@ "x"])
+        step = Congruence Reflexivity (Hypothesis 0)
+        derivation = step :| [Symmetry step]
+        record = empty { ourStatements = [statement (Original ref Proposed Structural),
+                          statement (Supports "example" (LawSubject ref) Agrees)] }
+        row = Observation (LawSubject ref) ["Test"] "x = y" "example" "0" "0" Sampled
+        prove scope table = fmap ((`atCarrier` ["Test"]) . (Map.! ref)) $
+          validateEvidence table (\_ _ -> True) record [row { caseScope = scope }]
+        positive = Map.singleton ref chain
+        bogus = Proof (Reflexivity :| []) pair
+        prose = "{\"kind\":\"proof\",\"contents\":[\"Both sides reduce to x\",[\"0\",\"1\"]]}"
+    in prove (Proof derivation pair) positive == Right (Proved,Passed) &&
+       prove (Proof derivation Nothing) positive == Right (ByType,Vacuous) &&
+       prove Sampled terms == Right (ByType,SampleOnly) &&
+       isLeft (prove bogus terms) && isLeft (prove (Proof derivation pair) terms) &&
+       isLeft (eitherDecode prose :: Either String WitnessScope) &&
+       let certificate = Proof derivation pair
+       in eitherDecode (encode certificate) == Right certificate &&
+       all (not . derives chain) [step :| [],step :| [step],step :| [Symmetry step,step],
+         Congruence Reflexivity (Hypothesis 1) :| [Symmetry step],
+         Congruence (Hypothesis 0) Reflexivity :| [Symmetry step]]
+  check "relabelling a passing book sample as proved fails on input" $
+    let rows = lawCases catalogue
+        forge t = t { caseScope = Proof (Reflexivity :| []) (Just ("False","True")) }
+    in case [t | t <- rows, caseScope t == Sampled, caseOutcome t == Agrees] of
+         t:_ -> case fromJSON (toJSON catalogue {lawCases = [if r == t then forge r else r | r <- rows]}) :: Result Catalogue of
+           Error msg -> "Invalid derivation" `Text.isInfixOf` Text.pack msg
+           _ -> False
+         _ -> False
+  check "a counterexample outranks checks on its own carrier alone, including conjectures" $
+    let record = empty { ourStatements = [statement (Original ref Proposed Structural)] }
+        trial h = Observation (LawSubject ref) [h] "Bool" "test" "0" "0" (exhaustive "Bool" [False,True])
+        failed = (trial "A") { caseInput = "False",caseRight = "1",caseScope = Sampled }
+        rows = [trial "A", trial "B", failed]
+        right ts = (Map.! ref) <$> decisions terms record ts
+        valid d = atCarrier d ["A"] == (ByType,Falsified) && atCarrier d ["B"] == (Checked,Passed) &&
+                  atCarrier d ["C"] == (ByType,Untested) && mappingLevel d == ByType && null (violations d)
+    in all (\ts -> (valid <$> right ts) == Right True) (permutations rows)
   check "generated tests find failures independently of the curated examples" $
     let probed t = (caseSubject t,caseInstance t) `elem`
           [(LawSubject r,h) | (r,heads) <- Map.toList (trialCoverage catalogue), (h,n) <- heads, n > 0]
@@ -934,12 +980,12 @@ checkCatalogue = do
        isLeft (checkBuild catalogue { trialCoverage = Map.empty })
   check "removing the backing of any actual observation is rejected" $
     let results = lawCases catalogue
-        verify = validateEvidence (\_ _ -> True) audit
+        verify ts = () <$ validateEvidence terms (\_ _ -> True) audit ts
     in not (null results) && verify results == Right () &&
        all (\t -> isLeft (verify (t { caseSupport = "" } : filter (/=t) results))) results
   check "a documented counterexample needs this input, both outputs, and a mismatch" $
     let results = lawCases catalogue
-        verify = validateEvidence (\_ _ -> True) audit
+        verify ts = () <$ validateEvidence terms (\_ _ -> True) audit ts
         witnesses = [t | t <- results, LawReading _ es <- lawReadings audit, e <- es,
                          Written _ (Denial k _ _ _) _ <- [docDisposition e], caseSupport t == k]
         rejectsChange t changed = isLeft (verify (changed : filter (/=t) results))
