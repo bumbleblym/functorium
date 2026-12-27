@@ -76,6 +76,8 @@ if (scoped) {
   const links = duplicate.atlas.interactions.at(-1).laws
   links.push(structuredClone(links[0]))
   assert.throws(()=>projectCatalogue(duplicate),/Duplicate law in interaction/)
+  assert.equal(witnessResult({left:'a',right:'a'}),'Sampled')
+  assert.equal(witnessResult({left:'a',right:'b'}),'Counterexample')
   const missing = structuredClone(raw)
   missing.lawBook.observations = missing.lawBook.observations.filter(t=>t.support!=='zip-apply')
   assert.throws(()=>projectCatalogue(missing),/Unbacked disagreement/)

@@ -167,7 +167,7 @@ export function projectCatalogue(data) {
     }
     const id = ownerId(row.law.lawOwner)
     const outcome = row.left === row.right ? 'Agrees' : 'Differs'
-    if (!current) { lawCases.push({...row,outcome}); continue }
+    if (!current) { lawCases.push({...row,outcome,result:witnessResult(row)}); continue }
     const matches = head => JSON.stringify(head) === JSON.stringify(row.instance)
     const declared = concepts[id].instances.find(i => matches(i.key))
     const backing = support.get(row.support)
@@ -184,7 +184,7 @@ export function projectCatalogue(data) {
 // declared domain and distinct values before it can raise support.
 export function witnessResult({left,right,scope}) {
   if (left !== right) return 'Counterexample'
-  if (!scope) return 'Checked' // before scope was published
+  if (!scope) return 'Sampled' // earlier snapshots carry no proof of coverage
   if (scope.kind === 'sampled') return 'Sampled'
   const [domain,contrast] = scope.contents
   if (!domain || !['exhaustive','proof'].includes(scope.kind)) throw Error('Unknown witness scope')

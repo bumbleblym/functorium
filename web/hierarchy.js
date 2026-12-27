@@ -138,7 +138,7 @@ export function proposalDetails(id) {
       <summary><span>${esc(title)}${indirect?' · inherited':''}</span><small>${projection.changes?.[key]?.tag==='Renamed' ? 'Renamed · ' : ''}${levelChange(assessment)}</small></summary>
       <div class="secBody">${sources.map(source).join('')}
         ${ops.length ? '<p>'+(derived ? 'Derived operation · ' : 'Shared operations · ')+ops.join(', ')+'</p>' : ''}
-        ${tests.map(({scope,ok,result,domain})=>'<p><strong>'+(result ?? (ok?'Checked':'Counterexample'))+'</strong> · '+esc(scope)+(domain ? ' '+esc(domain) : '')+'</p>').join('')}
+        ${tests.map(({scope,ok,result,domain})=>'<p><strong>'+(result ?? (ok?'Sampled':'Counterexample'))+'</strong> · '+esc(scope)+(domain ? ' '+esc(domain) : '')+'</p>').join('')}
         ${other ? button(other) : ''}
       </div></details>`
   }
