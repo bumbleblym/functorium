@@ -2827,8 +2827,10 @@ def check_slide(page):
     set_motion(page, reduced=True)
     def scroll(deltas):
         page.locator("#chartPicker").evaluate("""(el, values) => {
-          for (const deltaY of values)
-            el.dispatchEvent(new WheelEvent('wheel',{deltaY,cancelable:true,bubbles:true}))
+          // A burst is one input stream. Construct all its events before
+          // dispatch so a busy frame cannot insert a gesture-ending pause.
+          const stream=values.map(deltaY=>new WheelEvent('wheel',{deltaY,cancelable:true,bubbles:true}))
+          for (const event of stream) el.dispatchEvent(event)
         }""", deltas)
     # One large trackpad flick, followed immediately by a fresh impulse
     # and a deliberate reversal. Each contributes exactly one step.
@@ -2837,7 +2839,8 @@ def check_slide(page):
     scroll([-12, -91, -65, -22, -5])
     assert offset() == 0 and chart() == "categorical"
     scroll([3, 24, 109, 91, 62, 30, 3])
-    assert offset() == 0 and chart() == "operational" and pose() == before
+    final = (offset(), chart(), pose())
+    assert final == (0, "operational", before), (final, before)
     for key in ["ArrowDown","ArrowUp"]:
         for i in range(6):
             page.locator(".current .dial").press(key)
@@ -3314,6 +3317,10 @@ def check_atlas(browser, root):
         assert 'selected=Arrow' in page.url
         page.goto(url + '#orion=functor&selected=Traversable')
         multiple = laws.locator('.lawText[data-law="Naturality"]')
+        # As for the first popover, let keyboard focus scroll the new
+        # anchor into view before opening a panel that dismisses on scroll.
+        multiple.locator('.seeQuote').focus()
+        page.evaluate("new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))")
         multiple.locator('.seeQuote').press('Enter')
         sources = multiple.locator('.lawQuote')
         sources.wait_for()
