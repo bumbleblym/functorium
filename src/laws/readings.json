@@ -11944,7 +11944,10 @@
     {
       "rationale": "Maybe, Proxy, Const and Identity over Bool",
       "conclusions": [
-        {"kind": "supports", "contents": ["model/class/AffineShape/bounded-shapes", {"proposal": "class/AffineShape"}, "Agrees"]}
+        {"kind": "supports", "contents": ["model/class/AffineShape/maybe", {"proposal": "class/AffineShape"}, "Agrees"]},
+        {"kind": "supports", "contents": ["model/class/AffineShape/proxy", {"proposal": "class/AffineShape"}, "Agrees"]},
+        {"kind": "supports", "contents": ["model/class/AffineShape/const", {"proposal": "class/AffineShape"}, "Agrees"]},
+        {"kind": "supports", "contents": ["model/class/AffineShape/identity", {"proposal": "class/AffineShape"}, "Agrees"]}
       ]
     },
     {

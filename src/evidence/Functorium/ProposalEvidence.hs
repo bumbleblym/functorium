@@ -1,6 +1,6 @@
 {-# LANGUAGE OverloadedStrings, EmptyDataDeriving, EmptyCase, FlexibleContexts, ScopedTypeVariables #-}
 -- | Concrete interpretations, deliberately separate from the GHC hierarchy.
-module Functorium.ProposalEvidence (experiments) where
+module Functorium.ProposalEvidence (experiments, Trial, checkInputs, contrasts, passed) where
 
 import Control.Applicative (ZipList(..))
 import Control.Arrow (first, left, loop, (***), (+++))
@@ -9,6 +9,7 @@ import Control.Monad.Zip (mzip)
 import Data.Functor.Contravariant (Contravariant(..))
 import Data.Functor.Const (Const(..))
 import Data.Functor.Identity (Identity(..))
+import Data.List (nub)
 import Data.List.NonEmpty (NonEmpty(..))
 import qualified Data.List.NonEmpty as NE
 import Data.Profunctor (WrappedArrow(..), first', left', unfirst)
@@ -27,50 +28,60 @@ instance Contravariant VoidF where contramap _ v = case v of {}
 roundTrip :: forall f. (Eq (f Bool), Functor f, Contravariant f) => f Bool -> Bool
 roundTrip x = phantom (phantom x :: f ()) == x
 
+-- Only this runner constructs a trial. The predicate and the contrast
+-- consume the very same typed inputs, before rendering the two examples.
+data Trial = Trial [String] Bool
 
--- The scope accompanies the outcome. A negative example in a different
--- interpretation cannot promote the claim or refute the named witness.
-experiments :: (Text -> Text -> Text -> [String] -> Bool -> a) -> [a]
+contrasts :: Trial -> [String]
+contrasts (Trial xs _) = xs
+
+passed :: Trial -> Bool
+passed (Trial _ ok) = ok
+
+checkInputs :: (Eq a,Show a) => [a] -> (a -> Bool) -> Trial
+checkInputs xs predicate = Trial (map show (take 2 (nub xs))) (all predicate xs)
+
+experiments :: (Text -> Text -> Text -> Trial -> a) -> [a]
 experiments record =
   concat
-  [ arrow "Strong" "Arrow" $ all (\v -> unwrapArrow (first' (WrapArrow not)) v == first not v) pairs
-  , arrow "Choice" "ArrowChoice" $ all (\v -> unwrapArrow (left' (WrapArrow not)) v == left not v) sums
-  , arrow "Costrong" "ArrowLoop" $ all (\v -> unwrapArrow (unfirst (WrapArrow feedback)) v == loop feedback v) bits
-  , arrow "ProductProfunctor" "Arrow" $
-      all (\v -> unwrapArrow (WrapArrow not ***! WrapArrow id) v == (not *** id) v) pairs
-  , arrow "SumProfunctor" "ArrowChoice" $
-      all (\v -> unwrapArrow (WrapArrow not +++! WrapArrow id) v == (not +++ id) v) sums
+  [ arrow "Strong" "Arrow" pairs $ \v -> unwrapArrow (first' (WrapArrow not)) v == first not v
+  , arrow "Choice" "ArrowChoice" sums $ \v -> unwrapArrow (left' (WrapArrow not)) v == left not v
+  , arrow "Costrong" "ArrowLoop" bits $ \v -> unwrapArrow (unfirst (WrapArrow feedback)) v == loop feedback v
+  , arrow "ProductProfunctor" "Arrow" pairs $ \v ->
+      unwrapArrow (WrapArrow not ***! WrapArrow id) v == (not *** id) v
+  , arrow "SumProfunctor" "ArrowChoice" sums $ \v ->
+      unwrapArrow (WrapArrow not +++! WrapArrow id) v == (not +++ id) v
   ] ++
   [ constant "proxy" "All Proxy Bool" [Proxy]
   , constant "void" "All VoidF Bool" ([] :: [VoidF Bool])
   , constant "const" "All Const Bool Bool" (map Const bits)
-  , observe "class/AffineShape" "bounded-shapes" "Maybe Bool, Proxy Bool, Const Bool Bool and Identity Bool" (map Identity bits) $
-      all ((<=1) . length) [Nothing,Just False,Just True] && length (Proxy :: Proxy Bool) == 0 &&
-      length (Const True :: Const Bool Bool) == 0 && all ((==1) . length . Identity) bits
-  , observe "class/SingletonShape" "identity" "Identity Bool" (map Identity bits) $ all ((==1) . length . Identity) bits
-  , observe "class/SingletonShape" "nothing" "Nothing at Maybe Bool" [Nothing :: Maybe Bool] $ length (Nothing :: Maybe Bool) == 1
-  , observe "class/ZipRetract" "mzip" "Equal-length Boolean lists through length 3" lists $
-      and [unzip (mzip a b) == (a,b) | a <- lists, b <- lists, length a == length b]
-  , observe "class/ZipRetract" "cartesian" "One two-element Boolean list" [bits] $
-      unzip ((,) <$> bits <*> bits) == (bits,bits)
-  , observe "class/ZipAssociative" "pointwise" "Triples of Boolean lists through length 3" lists $
-      and [zipper a b == mzip a b && (length a /= length b || unzip (zipper a b) == (a,b)) &&
-           zipper a (zipper b c) == map (\((x,y),z) -> (x,(y,z))) (zipper (zipper a b) c)
-          | a <- lists,b <- lists,c <- lists]
+  , affine "maybe" "All Maybe Bool" (Nothing:map Just bits)
+  , affine "proxy" "All Proxy Bool" [Proxy]
+  , affine "const" "All Const Bool Bool" (map Const bits)
+  , affine "identity" "All Identity Bool" (map Identity bits)
+  , observe "class/SingletonShape" "identity" "Identity Bool" (map Identity bits) ((==1) . length)
+  , observe "class/SingletonShape" "nothing" "Nothing at Maybe Bool" [Nothing :: Maybe Bool] ((==1) . length)
+  , observe "class/ZipRetract" "mzip" "Equal-length Boolean lists through length 3"
+      [(a,b) | a <- lists, b <- lists, length a == length b] $ \(a,b) -> unzip (mzip a b) == (a,b)
+  , observe "class/ZipRetract" "cartesian" "One two-element Boolean list" [bits] $ \xs ->
+      unzip ((,) <$> xs <*> xs) == (xs,xs)
+  , observe "class/ZipAssociative" "pointwise" "Triples of Boolean lists through length 3"
+      [(a,b,c) | a <- lists,b <- lists,c <- lists] $ \(a,b,c) ->
+        zipper a b == mzip a b && (length a /= length b || unzip (zipper a b) == (a,b)) &&
+        zipper a (zipper b c) == map (\((x,y),z) -> (x,(y,z))) (zipper (zipper a b) c)
   , observe "class/ZipIsomorphism" "zip-list" "Lists of Boolean pairs through length 3" (samples pairs) $
-      and [uncurry zipper (unzip ps) == ps | ps <- samples pairs]
-  , observe "edge/Apply/ComonadApply" "pointwise" "Nonempty Boolean function and value lists through length 3" (drop 1 lists) $
-      law (NE.zipWith ($)) (NE.zipWith ($))
-  , observe "edge/Apply/ComonadApply" "cartesian" "Nonempty Boolean function and value lists through length 3" (drop 1 lists) $ law (<@>) (<@>)
+      \ps -> uncurry zipper (unzip ps) == ps
+  , comonad "pointwise" (law (NE.zipWith ($)) (NE.zipWith ($)))
+  , comonad "cartesian" (law (<@>) (<@>))
   ]
   where
-    -- Each comparison checks both the proposed prerequisite and the
-    -- published restatement, sharing the same evaluated result.
-    constant model domain xs = observe "class/Phantom" model domain xs (all roundTrip xs)
-    observe key model domain xs = record key model domain (map show xs)
-    arrow a b result =
-      [observe key "wrapped-arrow" "All Boolean inputs of the stated arrow at not, id or feedback" bits result
-      | key <- ["edge/" <> a <> "/" <> b, "restate/" <> b <> "/" <> a]]
+    observe key model domain xs predicate = record key model domain (checkInputs xs predicate)
+    constant model domain xs = observe "class/Phantom" model domain xs roundTrip
+    affine model domain xs = observe "class/AffineShape" model domain xs ((<=1) . length)
+    arrow a b xs predicate =
+      let trial = checkInputs xs predicate
+      in [record key "wrapped-arrow" "All Boolean inputs of the stated arrow at not, id or feedback" trial
+         | key <- ["edge/" <> a <> "/" <> b, "restate/" <> b <> "/" <> a]]
     feedback (x,y) = (not y,x)
     bits = [False,True]
     pairs = (,) <$> bits <*> bits
@@ -79,7 +90,9 @@ experiments record =
     lists = samples bits
     functions = samples [id,not,const False,const True]
     zipper a b = getZipList ((,) <$> ZipList a <*> ZipList b)
-    law apply outer = and
+    comonad model = observe "edge/Apply/ComonadApply" model
+      "Nonempty Boolean function and value lists through length 3" [x :| xs | x:xs <- lists]
+    law apply outer xs = and
       [ extract (apply fs xs) == extract fs (extract xs) &&
         duplicate (apply fs xs) == outer (fmap apply (duplicate fs)) (duplicate xs)
-      | f:fs' <- functions, x:xs' <- lists, let fs = f :| fs', let xs = x :| xs' ]
+      | f:fs' <- functions, let fs = f :| fs' ]

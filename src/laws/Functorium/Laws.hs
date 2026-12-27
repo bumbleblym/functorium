@@ -38,9 +38,12 @@ audited =
        trials <- runIO runSearch
        let checked = map coverageOf trials
            failures = discrepancies trials
-           observe key model domain values result =
+           observe key model domain trial =
              Observation (ProposalSubject key) [model] domain
-               ("model/" <> key <> "/" <> model) (if result then "True" else "False") "True" (exhaustive domain values)
+               ("model/" <> key <> "/" <> model) (if Proposals.passed trial then "True" else "False") "True"
+               (Exhaustive domain (case Proposals.contrasts trial of
+                 [x,y] -> Just (Text.pack x,Text.pack y)
+                 _ -> Nothing))
            cases = curated ++ failures ++ Proposals.experiments observe
        either (\why -> fail (Text.unpack why ++ "\n" ++ unlines (map show failures))) pure
          (validateEvidence knownHead record cases)
