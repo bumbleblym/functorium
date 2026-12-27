@@ -20,9 +20,10 @@ import Functorium.Constructor.Infer (directionalClasses, inferConstructors, kind
 import qualified Functorium.Identifiers as C
 import Functorium.Encoding (encodeReading, decodeReading)
 import Functorium.Inventory
+import Functorium.Quotations (quotedNames)
 import qualified Functorium.Term as T
 import Language.Haskell.TH
-import Language.Haskell.TH.Syntax (lift)
+import Language.Haskell.TH.Syntax (lift, NameSpace(TcClsName))
 
 type Names = [(Name,T.Head)]
 type ClassNames = [(Name,C.ClassId)]
@@ -93,7 +94,10 @@ predicate classes heads scope t = case unwind t of
   where
     raw = term heads False scope
     equal x y = T.Equal <$> raw x <*> raw y
-    classLabel c = case lookup c classes of
+    classLabel = predicateLabel classes
+
+predicateLabel :: ClassNames -> Name -> T.Name
+predicateLabel classes c = case lookup c classes of
       Just cls -> named (Text.unpack (C.conceptName (C.Class cls)))
       Nothing -> named (if nameBase c `elem` ["Eq","Ord","Num","Integral","Coercible"]
                          then nameBase c else show c)
@@ -179,7 +183,7 @@ inClosure units x = case cast x of
   Just n -> maybe True (`Set.member` units) (namePackage n)
   Nothing -> and (gmapQ (inClosure units) x)
 
-readClass :: Set.Set String -> ClassNames -> Source -> Q ([Name],Reader)
+readClass :: Set.Set String -> ClassNames -> Source -> Q ([Name],[Name],Reader)
 readClass units classes (cls,pkg,source,n) = do
   ClassI (ClassD supers clsName bs fds ds) _ <- reify n
   unless (clsName == n) (fail ("unexpected class identity " ++ show clsName))
@@ -195,7 +199,10 @@ readClass units classes (cls,pkg,source,n) = do
   inst <- filter (inClosure units) <$> reifyInstances n args
   let roots = concatMap predicateNames supers ++ concatMap (mentions . snd) signatures ++
               concat [concatMap predicateNames (h:ctx) | InstanceD _ ctx h _ <- inst]
-  pure (roots,\heads -> do
+      predicates t = let (_,cs,body) = split t in concatMap predicates cs ++
+        [m | (ConT m,_) <- [unwind body], m `notElem` map fst classes, nameBase m /= "~"]
+      constraints = [m | InstanceD _ ctx _ _ <- inst, m <- concatMap predicates ctx]
+  pure (roots,constraints,\heads -> do
     ps <- forM (sortOn (map qualified . mentions . bodyOf) supers) $ \s -> do
       let (locals,cs,body) = split s
       unless (null cs) (fail ("unsupported superclass " ++ pprint s))
@@ -229,8 +236,8 @@ readClass units classes (cls,pkg,source,n) = do
 -- modules too, after the ordinary library modules.
 type Export = (String,String,String)
 
-identity :: [Export] -> Name -> Q (Maybe Text.Text)
-identity modules n = search (sortOn priority modules)
+publicHome :: [Export] -> Name -> Q (Maybe (String,String))
+publicHome modules n = search (sortOn priority modules)
   where
     occ = nameBase n
     pkg ('-':x:_) | isDigit x = []
@@ -244,13 +251,40 @@ identity modules n = search (sortOn priority modules)
     -- their declarations for inference, but never manufacture an address.
     search [] = pure Nothing
     search ((p,m,alias):ms) = do
-      found <- lookupTypeName (alias ++ "." ++ occ)
-      if found == Just n then pure (Just (Text.pack (p ++ ":" ++ m ++ "." ++ occ))) else search ms
+      let resolve = if nameSpace n == Just TcClsName then lookupTypeName else lookupValueName
+      found <- resolve (alias ++ "." ++ occ)
+      if found == Just n then pure (Just (p,m)) else search ms
 
-collect :: Set.Set String -> [Source] -> Q ([(Name,T.Constructor,Origin)],[ClassDecl])
+-- GHC's syntax constructors (for example list cons) can be quoted but
+-- have no ordinary lookupValueName entry. Verify the constructor by
+-- reification and its built-in result type in the exposed defining module.
+valueHome :: [Export] -> Name -> Q String
+valueHome modules n = do
+  found <- publicHome modules n
+  case found of
+    Just (_,m) -> pure m
+    Nothing -> do
+      info <- reify n
+      case info of
+        DataConI con t parent | con == n, intrinsic (result t) -> do
+          let defining = [e | e@(_,m,_) <- modules, Just m == nameModule n]
+          publicHome defining parent >>= maybe missing (pure . snd)
+        _ -> missing
+  where
+    missing = fail ("No public export for quoted value " ++ show n)
+    result t = case unwind t of
+      (ForallT _ _ body,_) -> result body
+      (ArrowT,[_,b]) -> result b
+      (MulArrowT,[_,_,b]) -> result b
+      (h,_) -> h
+    intrinsic ListT = True
+    intrinsic TupleT{} = True
+    intrinsic _ = False
+
+collect :: Set.Set String -> [Source] -> Q ([(Name,T.Constructor,Origin)],[ClassDecl],[Name])
 collect units sources = do
   let classes = [(n,c) | (c,_,_,n) <- sources]
-  (roots,readers) <- unzip <$> traverse (readClass units classes) sources
+  (roots,contexts,readers) <- unzip3 <$> traverse (readClass units classes) sources
   let ns = sortOn qualified (Set.toList (Set.fromList (concat roots)))
       -- Only directional instances contribute to abstract variance. Read
       -- those against the skeleton, then elaborate every class with solved kinds.
@@ -259,7 +293,7 @@ collect units sources = do
   heads <- labels ns
   rows <- inferConstructors heads (elaborate directional)
   ds <- elaborate readers [c | (_,c,_) <- rows]
-  pure (rows,sortOn (qualified . classNameGHC) ds)
+  pure (rows,sortOn (qualified . classNameGHC) ds,sortOn qualified (Set.toList (Set.fromList (concat contexts))))
 
 readCatalogue :: [String] -> [String] -> [Source] -> Q Exp
 readCatalogue homes ids sources = do
@@ -269,16 +303,24 @@ readCatalogue homes ids sources = do
   let units = Set.fromList ids
   -- Both passes read every declaration independently. Resolve exports
   -- once for the identical ordered inventory of GHC Names.
-  forward@(rows,classes) <- collect units sources
-  backwards <- collect units (reverse sources)
+  forward@(rows,classes,contexts) <- collect units sources
+  backwards@(_,reversed,_) <- collect units (reverse sources)
   unless (forward == backwards) $ fail $
     "reading depends on source order: " ++ show
     [(classId x,length (instanceDecls x),length (instanceDecls y))
-    | (x,y) <- zip classes (snd backwards), x /= y]
-  keys <- mapM (\(n,_,_) -> identity modules n) rows
+    | (x,y) <- zip classes reversed, x /= y]
+  let require n = publicHome modules n >>= maybe (fail ("No public export for " ++ show n)) (pure . snd)
+  keys <- forM rows $ \(n,_,_) -> fmap (\(p,m) -> Text.pack (p ++ ":" ++ m ++ "." ++ nameBase n)) <$> publicHome modules n
+  predicates <- forM contexts $ \n -> do
+    m <- require n
+    let label = predicateLabel [] n
+    pure (label,if Text.any (=='.') (T.nameText label) then named (m ++ "." ++ nameBase n) else label)
+  values <- forM quotedNames $ \(_,n) -> do
+    m <- valueHome modules n
+    pure (n,Text.pack m)
   let public = catMaybes keys
   unless (length public == Set.size (Set.fromList public)) (fail "Ambiguous public type identity")
-  let reading = Reading rows keys classes
+  let reading = Reading rows keys predicates values classes
   let bytes = encodeReading reading
   unless (decodeReading bytes == reading) (fail "reading failed its binary round trip")
   runIO $ putStrLn ("Reading: " ++ show (length sources) ++ " classes, " ++

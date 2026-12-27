@@ -4,7 +4,7 @@
 {-# LANGUAGE DeriveGeneric #-}
 {-# LANGUAGE OverloadedStrings #-}
 
--- | Domain vocabulary and version 6 of the JSON interchange format.
+-- | Domain vocabulary and version 7 of the JSON interchange format.
 module Functorium.Model
   ( Catalogue (..), schemaVersion, checkBuild, lawAssessment, hierarchy
   , ClassId (..), PresentationId (..), ConceptId (..), conceptName
@@ -114,7 +114,7 @@ atlasOptions = defaultOptions { fieldLabelModifier = lowerFirst . drop (length (
 instance ToJSON Atlas where toJSON = genericToJSON atlasOptions
 instance FromJSON Atlas where parseJSON = genericParseJSON atlasOptions
 
--- | A complete version 5 catalogue. The maps are indexed by stable IDs.
+-- | A complete catalogue. The maps are indexed by stable IDs.
 data Catalogue = Catalogue
   { packages :: Map Package Text
   , language :: Language
@@ -132,7 +132,7 @@ data Catalogue = Catalogue
 
 -- | The schema accepted and emitted by the Aeson instances.
 schemaVersion :: Int
-schemaVersion = 6
+schemaVersion = 7
 
 instance ToJSON Example
 instance FromJSON Example
@@ -296,7 +296,8 @@ instance FromJSON Catalogue where
         known (LawRef (ClassOwner k) _) h = length [() | DeclaredInstance key _ _ <- rows k, key == h] == 1
         known _ _ = False
     let wellFormed k = let ks = [key | DeclaredInstance key _ _ <- rows k]
-                       in length ks == length (rows k) && length ks == Set.size (Set.fromList ks) &&
+                       in all (publicAddress . instanceType) (rows k) &&
+                          length ks == length (rows k) && length ks == Set.size (Set.fromList ks) &&
                           all (\key -> not (null key) && all publicAddress key) ks
     unless (all wellFormed (Map.keys declared)) (fail "Missing or ambiguous instance head")
     unless (Map.keys sources == map Class (Map.keys declared)) (fail "Invalid law source")

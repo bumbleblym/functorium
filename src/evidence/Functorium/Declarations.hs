@@ -2,7 +2,7 @@
 
 module Functorium.Declarations
   ( module Functorium.Inventory
-  , headKey, headLabel, publicArgument, packageVersions, declarations, declaration, classKinds, checkDeclaration, classLabel, className, plainParent, ancestors, parameterKind ) where
+  , headKey, headLabel, publicArgument, publicPredicate, packageVersions, declarations, declaration, classKinds, checkDeclaration, classLabel, className, plainParent, ancestors, parameterKind ) where
 
 import Data.List (nub)
 import Data.Functor.Identity (Identity(..))
@@ -119,6 +119,13 @@ publicArgument (App h xs) = App display (map publicArgument xs)
                 Con c { constructorName = Text.drop 1 (snd (Text.breakOn ":" k)) }
             | otherwise = h
 publicArgument t = t
+
+publicPredicate :: Constraint Term -> Constraint Term
+publicPredicate (Class cls ts) = Class public (map publicArgument ts)
+  where
+    public = Map.findWithDefault cls cls predicateNames
+    predicateNames = Map.fromList (predicateHomes reading)
+publicPredicate eq = fmap publicArgument eq
 
 headLabel :: InstanceDecl -> [Text]
 headLabel = runIdentity . headNames Identity

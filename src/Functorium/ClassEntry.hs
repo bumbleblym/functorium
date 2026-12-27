@@ -40,11 +40,11 @@ renderInstance :: InstanceDecl -> Text
 renderInstance i = renderContext (map requirement (instanceContext i)) <>
   renderConstraint (Class (className (instanceClass i)) (map publicArgument (instanceArguments i)))
   where
-    requirement (Assumes t) = renderTerm t
-    requirement (Requires [] [] goal) = renderConstraint goal
+    requirement (Assumes t) = renderTerm (publicArgument t)
+    requirement (Requires [] [] goal) = renderConstraint (publicPredicate goal)
     requirement (Requires bs cs goal) =
       let prefix = if null bs then "" else "forall " <> Text.unwords [nameText n | Binder n _ <- bs] <> ". "
-      in "(" <> prefix <> renderContext (map renderConstraint cs) <> renderConstraint goal <> ")"
+      in "(" <> prefix <> renderContext (map (renderConstraint . publicPredicate) cs) <> renderConstraint (publicPredicate goal) <> ")"
 
 -- A description may annotate an existing instance only. Report missing
 -- and ambiguous targets with their class and full argument list.

@@ -29,7 +29,7 @@ import Functorium.Law.Syntax hiding (inversePair, renderExpr, renderLaw)
 import qualified Functorium.Law.Syntax as Syntax
 import Functorium.LawNames (Quotation (..), quotation, methodOperator, globalInfo, uniqueNames)
 
-data Global = Global { definingModule :: Text, constructorArity :: Maybe Int }
+data Global = Global { publicModule :: Text, constructorArity :: Maybe Int }
   deriving (Eq, Ord, Show)
 
 type LawIdentifier = ReferenceTo ClassId Global
@@ -121,7 +121,7 @@ instance ToJSON LawIdentifier where
   toJSON (PresentationRef cls n) = object ["kind" .= String "presentation","class" .= cls,"name" .= n]
   toJSON (Local n) = object ["kind" .= String "local","name" .= n]
   toJSON (Builtin n g) = object ["kind" .= String "builtin","name" .= n,
-                               "module" .= definingModule g,
+                               "module" .= publicModule g,
                                "arity" .= constructorArity g]
 
 instance FromJSON LawIdentifier where
@@ -140,7 +140,7 @@ instance FromJSON LawIdentifier where
       "local" -> pure (Local n)
       "builtin" -> do
         g <- Global <$> o .: "module" <*> o .: "arity"
-        unless (not (Text.null n || Text.null (definingModule g))) (fail "Invalid quoted name")
+        unless (not (Text.null n) && publicAddress (publicModule g <> "." <> n)) (fail "Invalid quoted name")
         pure (Builtin n g)
       _ -> fail "Unknown law identifier kind"
 

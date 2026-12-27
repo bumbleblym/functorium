@@ -50,7 +50,7 @@ a hypothesis has been missed or a source states another law.
   Add a reading and switch to a document ID when the work is reviewed.
 
 The [interchange](src/Functorium/LawExchange.hs) is generated.
-`catalogue.json` schema 6 carries the `lawBook` index. The
+`catalogue.json` schema 7 carries the `lawBook` index. The
 [Haskell projection](src/laws/Functorium/Law/Reading.hs) and
 [web projection](web/laws.js) recover source addresses, equations and
 credits. The decoder checks the vocabulary, declarations, internal

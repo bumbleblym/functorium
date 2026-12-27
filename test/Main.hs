@@ -617,6 +617,14 @@ checkCatalogue = do
     all (not . publicAddress) ["ghc-internal:Max", "search/Alt/x/ghc-internal:Par1",
       "containers:Data.Sequence.Internal.Seq", "search/Alt/x/p:Internal.T"] &&
     publicAddress "base:GHC.Generics.Par1"
+  check "compiler-private prerequisite and builtin paths fail decoding" $
+    let hidden = Builtin "id" (Global "GHC.Internal.Base" Nothing) :: LawIdentifier
+        alter entry = entry { documentation = doc { instances = map rewrite (instances doc) } }
+          where doc = documentation entry
+        rewrite i = i { instanceType = "GHC.Internal.Ix.Ix i => " <> instanceType i }
+    in case fromJSON (toJSON hidden) :: Result LawIdentifier of
+      Error _ -> broken catalogue { concepts = Map.adjust alter (Class Functor) (concepts catalogue) }
+      Success _ -> False
   check "a builtin cannot cover a method of the same name" $
     methodCoverage Category (classRefs Category) Map.empty == Right () &&
     isLeft (methodCoverage Category (map erase (classRefs Category)) Map.empty)

@@ -536,7 +536,7 @@ function auditBook(classes) {
     }
     for (const [id] of papers) expected.set(address('publication',id),null)
   }
-  const current = [3,4,5,6].includes(raw.schemaVersion)
+  const current = [3,4,5,6,7].includes(raw.schemaVersion)
   const normal = text => text.replaceAll('==','=').replaceAll('≡','=').replace(/\s/g,'')
   const claims = new Set()
   const retired = []
@@ -818,8 +818,13 @@ function auditBook(classes) {
             for (const c of Object.values(concepts).filter(c => c.kind === 'class'))
               for (const i of c.instances) {
                 assert(i.key.length > 0 && i.key.every(k => k.trim()))
-                assert.doesNotMatch(i.type.split(' => ').at(-1), /[.]Internal[.]/)
+                assert.doesNotMatch(raw.schemaVersion >= 7 ? i.type : i.type.split(' => ').at(-1), /[.]Internal[.]/)
               }
+          }
+          if (raw.schemaVersion >= 7) {
+            for (const [r] of symbols) if (r.kind === 'builtin')
+              assert.doesNotMatch(r.module+'.'+r.name, /(?:^|\.)Internal\.|-internal[:-]/)
+            assert(concepts.Adjustable.instances.some(i => /\bData\.Ix\.Ix i =>/.test(i.type)))
           }
           const last = concepts.Alt.instances.filter(i => /\bLast$/.test(i.type))
           assert(last.length >= 2)

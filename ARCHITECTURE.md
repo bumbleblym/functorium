@@ -132,7 +132,11 @@ including public `GHC.*` modules. Prefer the defining package or a base
 re-export for compiler types. A private constructor has no public address.
 Keep all declarations for inference. Only instances with publicly
 nameable heads can appear in the catalogue or support an observation. Distinguish same-named public constructors
-by package and module, without unit hashes. The declaration label remains available for display
+by package and module, without unit hashes. The same import environment
+resolves instance prerequisites and quoted values by GHC identity. Built-in
+syntax constructors without a lookup entry require reification and a
+public export of their parent in the defining module. The law checker
+keeps the original GHC names for compilation. The declaration label remains available for display
 and for locating authored notes. Experiment lookup uses the actual
 `Typeable` identity and the same type translation as the declaration.
 The search takes its effect carrier from the type of the observation kit.

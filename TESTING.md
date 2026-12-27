@@ -186,8 +186,8 @@ for both suggestions and requirements, and reject missing trial coverage.
 Check the reported violations independently against the typed head keys.
 Check public re-exports, including `Solo`, and distinguish the public
 and private `Max`. Keep both in evidence and export only the public one.
-Reject internal units or modules anywhere in instance
-keys and supporting statement identifiers. Compare incremental, clean and reading-only
+Reject internal units or modules anywhere in instance keys, displayed
+prerequisites, builtin references and supporting statement identifiers. Compare incremental, clean and reading-only
 exports with `bash test/reading.sh` after changes to instance discovery.
 Reject a circular Foldable restatement, an import shadowing a concrete
 receiver, a changed operand under a qualified source name and a redundant

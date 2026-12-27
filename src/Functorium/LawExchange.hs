@@ -159,7 +159,7 @@ readBook versions value = do
       valid (PresentationRef c _) = Map.member c known
       valid (MethodRef c n) = n `elem` Map.findWithDefault [] c known
       valid (Specialised c n _) = valid (MethodRef c n)
-      valid (Builtin n g) = not (Text.null n || Text.null (definingModule g)) && all (>=0) (constructorArity g)
+      valid (Builtin n g) = not (Text.null n || Text.null (publicModule g)) && all (>=0) (constructorArity g)
       valid _ = True
       sets = [LawSet k ls | (SetOwner k,rows) <- Map.toList groups, Just ls <- [NE.nonEmpty rows]]
   unless (index == canonical && value == toJSON canonical) (fail "Noncanonical law index")
