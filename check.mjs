@@ -11,6 +11,7 @@ import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { catalogue as data, entries, pairings, structuralLinks } from './dist/data.js'
+import layouts from './dist/orion.json' with { type: 'json' }
 import { unionLayout, layoutFor, route, pathFor, nodeW, nodeH } from './dist/graph.js'
 import { pages, unionOf, project, libraries } from './dist/model.js'
 
@@ -109,6 +110,13 @@ for (const [k, d] of Object.entries(entries)) {
 
 // Read what the browser receives. Check both the waypoint polyline and
 // the rendered curves, including the straight run under the arrowhead.
+for (const page of pages) for (const [i,compact] of [false,true].entries()) {
+  const original=unionLayout(page,compact)
+  const {w,h,coords,outline}=original
+  const wires=unionOf(page).edges.map(edge=>pathFor(original,edge))
+  assert.deepEqual(layouts[page.id][i],JSON.parse(JSON.stringify({w,h,coords,outline,compact,wires})))
+}
+
 function checkWire(graph, edge, lines) {
   const { from, to } = edge
   const path = route(graph, edge)

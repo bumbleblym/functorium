@@ -22,7 +22,7 @@ def main():
             tracked = subprocess.check_output(['git', 'ls-files', 'web/'], text=True)
             required = {Path(path).name for path in tracked.splitlines()} | {
                 'revision.txt', 'licences.html', 'LICENSE', 'THIRD_PARTY_NOTICES.txt',
-                'catalogue.json', 'operations.json', 'guide.json', 'comparisons.json',
+                'orion.json', 'catalogue.json', 'operations.json', 'guide.json', 'comparisons.json',
             }
             packaged = {file.name for file in assets}
             assert packaged == required, (required - packaged, packaged - required)

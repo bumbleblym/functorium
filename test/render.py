@@ -3953,6 +3953,11 @@ def main():
         # GROUPS puts the long journeys first. With shared atlas assets
         # all three engines can use the same round-robin partition.
         run_batches(groups, args.workers, partial(batch, name, sizes or VIEWPORTS), name)
+        if name == "chromium" and not args.group and not args.viewport and not args.typography and part == 1:
+            # Keep elapsed frame budgets isolated from the parallel render workers.
+            from performance import check_budget
+            with site() as origin, sync_playwright() as pw, pw.chromium.launch(executable_path=os.getenv("CHROMIUM")) as engine:
+                check_budget(engine, origin)
         print(f"Harness finished {name}", flush=True)
 
 

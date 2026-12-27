@@ -67,4 +67,18 @@ if (import.meta.main) {
   buildFrontend()
   const { installPublication } = await import('./publication.mjs')
   installPublication()
+  // Rank and route each page once, before publication. Both layers use
+  // the same coordinates. The viewport chooses only a density and camera.
+  const {pages,unionOf}=await import('./dist/model.js')
+  const {unionLayout,pathFor}=await import('./dist/graph.js')
+  const layouts={}
+  for (const page of pages) {
+    layouts[page.id]=[false,true].map(compact=>{
+      const layout=unionLayout(page,compact)
+      const {coords,w,h,outline}=layout
+      const wires=unionOf(page).edges.map(edge=>pathFor(layout,edge))
+      return {coords,w,h,outline,compact,wires}
+    })
+  }
+  writeFileSync('dist/orion.json',JSON.stringify(layouts))
 }

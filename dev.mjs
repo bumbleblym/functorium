@@ -2,14 +2,16 @@ import { existsSync, readFileSync, watch } from 'node:fs'
 import { createServer } from 'node:http'
 import { extname } from 'node:path'
 import { buildFrontend } from './build.mjs'
-import { installPublication } from './publication.mjs'
+import { execFileSync } from 'node:child_process'
 
 const clients = new Set()
 const notices = ['LICENSE', 'THIRD_PARTY_NOTICES.txt']
 
 function rebuild(refresh = false) {
-  if (refresh) installPublication()
-  buildFrontend()
+  // A fresh module graph picks up edited routing and catalogue inputs.
+  // CSS, artwork and markup edits need only the asset copy.
+  if (refresh) execFileSync(process.execPath,['build.mjs'])
+  else buildFrontend()
   for (const client of clients) client.write('data: reload\n\n')
 }
 
@@ -27,7 +29,7 @@ function schedule(publication = false) {
     }
   }, 75)
 }
-watch('web', { recursive: true }, () => schedule())
+watch('web', { recursive: true }, (_,file) => schedule(!file || /\.(js|json)$/.test(file)))
 watch('published', () => schedule(true))
 watch('.', (_, file) => {
   if (!file || notices.includes(file)) schedule()

@@ -2,6 +2,10 @@ import { entries } from './data.js'
 import { candidates, proposed } from './hierarchy.js'
 import { pageById } from './model.js'
 
+export function compactLayout(page, width, height) {
+  return width < 700 && height > width * .9
+}
+
 export const nodeH = 34
 export const nodeW = slot => Math.ceil(slot.length * 9.75) + 20
 

@@ -1320,3 +1320,24 @@ claim. A contrast cannot establish continuity. Readers can check the exported
 identities, domain sizes, input membership, conclusions and certificates.
 Only the producer guarantees that the terms ran on the declared inputs and
 that the summaries include every failure it found.
+
+### Orion at publication and at runtime
+
+The web build computes both densities of every hierarchy page from the
+pinned catalogue. It publishes coordinates and final SVG paths together
+in `orion.json`. Both layers use the same slots. Tests regenerate every
+path and check the geometry. Panning changes the camera and clips both
+nodes and wires to the same frame. An exposed part of a label remains
+interactive. Revisiting an unchanged inspector or comparison preserves
+its mounted contents.
+
+A quantified pairing argument is a slot even in a law set. GHC identifies
+its binder by the rank-two type. Both readers find the weakest provider
+of that operation and the least dictionary covering the used methods.
+A stronger requirement in the proposed parents is an error.
+
+Published observations form an immutable prefix. Compare passages and
+their recovered proposition credits independently of global numbering.
+Corrections append new entries. Only active conclusions determine the
+hierarchy. Release verification follows the first-parent history of the
+download pin to the last distinct publication and checks its release tag.

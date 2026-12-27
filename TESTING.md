@@ -978,3 +978,16 @@ Use `exec` or a non-login shell to keep a failing logout hook (such as
 Each level writes `result.json` and task logs. A missing result indicates a
 wrapper interruption. The branch logs include elapsed seconds and child exit
 statuses, including concurrent failures.
+
+### Browser performance budgets
+
+The full Chromium run measures the packaged site alone after the render
+workers finish. Run `python3 test/performance.py` to isolate this check.
+Use a fresh browser context for each view. On loopback the second
+animation callback following load must arrive by 1,500 ms. Check that
+the view is ready. At 1280 × 800 measure actual intervals across 48
+consecutive pan frames and 48 view switches. The 90th percentile must
+stay within 35 ms for panning and 50 ms for switching. Handler time is
+diagnostic. A skipped gesture, unchanged tab or slow synthetic trace
+must fail. Compare profiles with browser, viewport and machine load held
+constant. Keep budgets independent of architecture-specific runner totals.

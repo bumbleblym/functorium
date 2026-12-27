@@ -5,9 +5,9 @@ import { setupOperations } from './operations.js'
 import { operationDetails, provisionGraph, tableView } from './atlas.js'
 import { byId, pairFor, vertices } from './space.js'
 import { operations, providersOf, slices, entries, pairings, structuralLinks, contrasts, sourceRoots, papers, lawCredits, lawAddress, citationTitle, edition, targetLink, pinLink, quotesFor } from './data.js'
-import { branches, extraBranches, branchFrame, nearbyFrame } from './branches.js'
+import { compactLayout, nodeW, nodeH, branches, extraBranches, branchFrame, nearbyFrame } from './branches.js'
 import { candidates, hasLayers, retired, supportLabels, proposalDetails, adjunctionDetails } from './hierarchy.js'
-import { compactLayout, unionLayout, pathFor, nodeW, nodeH } from './graph.js'
+import layouts from './orion.json' with { type: 'json' }
 import { pages, pageById, libraries, slotOf, locate, unionOf, graphLayer, readRoute, writeRoute } from './model.js'
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 for (const el of $$('[data-icon]')) el.insertAdjacentHTML('afterbegin', icon(el.dataset.icon))
@@ -534,10 +534,9 @@ function transform(){
  // CSS clips labels, hit targets and wires at the same frame. Only cull
  // a label after its trailing edge leaves the frame.
  const {top,bottom}=insets
- for(const el of $('#nodes').children) {
-   const id=el.dataset.slot,[x,y]=coords[id]
+ for(const {el,x,y,half} of graph.labels) {
    const px=x*scale+tx,py=y*scale+ty
-   const outside = Math.min(px,width-px) <= -nodeW(id)*scale/2 ||
+   const outside = Math.min(px,width-px) <= -half*scale ||
      Math.min(py-top,height-bottom-py) <= -nodeH*scale/2
    el.classList.toggle('offstage',outside)
  }
@@ -605,7 +604,7 @@ function zoomAt(target,x=canvas.clientWidth/2,y=canvas.clientHeight/2){
  tx=x-(x-tx)*sc/scale;ty=y-(y-ty)*sc/scale;scale=sc;clampPan();transform();
 }
 function clampPan(){
- const w=canvas.clientWidth,h=canvas.clientHeight;
+ const w=width,h=height;
  tx=Math.max(65-scale*graph.w,Math.min(w-65,tx));ty=Math.max(100-scale*graph.h,Math.min(h-100,ty));
 }
 function revealNode(id){
@@ -623,13 +622,13 @@ function drawWires(edges) {
   const markers = ['line','accent'].map(k =>
     '<marker id="'+k+'" viewBox="0 0 10 9" refX="9" refY="4.5" markerWidth="9" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0 L10 4.5 0 9Z" fill="var(--'+k+')"/></marker>'
   )
-  const paths = edges.map(edge => {
+  const paths = edges.map((edge,i) => {
     const {from, to, kind, reason} = edge
     const evidence = edge.evidence?.map(id => operations.get(id).name).join(', ')
     const type = edge.change ?? (kind === 'superclass' ? 'Superclass' : 'Extension')
     const title = from+' → '+to+' · '+type+' · '+reason+(evidence?' Shared operations · '+evidence:'')
     return `<path data-level="${edge.level ?? ''}" data-kind="${kind}" data-a="${esc(from)}" data-b="${esc(to)}" class="wire"
-      d="${pathFor(graph,edge)}"><title>${esc(title)}</title></path>`
+      d="${graph.wires[i]}"><title>${esc(title)}</title></path>`
   })
   $('#wires').innerHTML = '<defs>'+markers.join('')+'</defs>'+paths.join('')
   return $$('#wires .wire')
@@ -644,7 +643,7 @@ function drawGraph() {
   const compact = compactLayout(page, canvas.clientWidth, canvas.clientHeight)
   const reset = graph?.page !== page || graph.compact !== compact
   if (reset) {
-    graph = { page, ...unionLayout(page, compact) }
+    graph = { page, ...layouts[page.id][Number(compact)] }
     coords = graph.coords
     plane.style.width = graph.w + 'px'
     plane.style.height = graph.h + 'px'
@@ -652,6 +651,10 @@ function drawGraph() {
       const [x,y] = coords[key]
       return '<button data-slot="'+esc(key)+'" style="left:'+x+'px;top:'+y+'px;width:'+nodeW(key)+'px;height:'+nodeH+'px"></button>'
     }).join('')
+    graph.labels = [...$('#nodes').children].map(el=>{
+      const id=el.dataset.slot, [x,y]=coords[id]
+      return {el,x,y,half:nodeW(id)/2}
+    })
   }
   // Presentation changes the badge on one slot, never its incident constraints.
   const {nodes,edges} = graphLayer(page,state)
@@ -841,8 +844,13 @@ function overview(a,b){
 function pick(id,slot){
  return '<div class="pickWrap"><button class="pick" data-pick="'+slot+'" aria-label="Change '+(slot==='a'?'left':'right')+' '+entries[id].kind+', '+esc(id)+'"><span>'+classLabel(id)+'</span>'+icon('down')+'</button><button class="iconBtn" title="Locate '+esc(id)+' in Orion" aria-label="Locate '+esc(id)+' in Orion" data-go="'+esc(id)+'">'+icon('orion')+'</button></div>';
 }
+let comparison
 function renderCompare(){
  const {a,b}=state, data=[entries[a],entries[b]];
+ // The two articles depend only on their identities. Returning to the
+ // same comparison preserves open disclosures and materialised sources.
+ if(comparison?.a===a && comparison.b===b)return
+ comparison={a,b}
  $('#compare').innerHTML='<div class="compareInner"><div class="compareTitle"><h1>Compare typeclasses</h1><button class="outline" id="goBack">'+icon('orion')+'Orion</button></div>'+
  '<div class="suggestions">'+contrasts.slice(1,6).map(([l,r])=>'<button data-pair="'+l+','+r+'" class="'+(a===l&&b===r?'on':'')+'">'+l+' <span>/</span> '+r+'</button>').join('')+'</div>'+
  '<div class="pickRow">'+pick(a,'a')+'<button class="iconBtn" id="swap" title="Swap sides" aria-label="Swap sides">'+icon('swap')+'</button>'+pick(b,'b')+'</div>'+
@@ -955,6 +963,7 @@ modal.onclick=e=>{if(e.target.closest('[data-close]'))modal.close();else if(e.ta
 const operationsView = setupOperations(update, openModal)
 // Keep a single native control and its keyboard focus across atlas layouts.
 const dock=$('.chartDock'), pill=$('.chartPill')
+let movingPill, fadingTitle
 function showSlice(id, before){
  const picker = $('#slice')
  const projections = !!slices.get(id).charts
@@ -969,16 +978,20 @@ function showSlice(id, before){
  const name=picker.selectedOptions[0].textContent
  picker.parentNode.title='Atlas chart · '+name
  $('#sliceName').textContent=name
- for (const animation of pill.getAnimations()) animation.cancel()
+ movingPill?.cancel()
+ fadingTitle?.cancel()
  const duration=operationsView.pickerDuration()
  if(!before?.width || !duration) return
  const after=dock.getBoundingClientRect()
  const dx=before.x-after.x, dy=before.y-after.y
  const timing={duration,easing:'cubic-bezier(.2,.7,.25,1)'}
- pill.animate([{transform:`translate(${dx}px,${dy}px)`,width:before.width+'px'},
+ movingPill=pill.animate([{transform:`translate(${dx}px,${dy}px)`,width:before.width+'px'},
                {transform:'none',width:after.width+'px'}],timing)
- if(!projections) $('#sliceName').animate([{opacity:0},{opacity:1}],timing)
+ if(!projections) fadingTitle=$('#sliceName').animate([{opacity:0},{opacity:1}],timing)
 }
+// Keep the last mounted hierarchy across tab switches. A new operation,
+// presentation, layer, library filter or viewport invalidates this view.
+let mounted
 function render(old){
  const g=state.mode==='orion', ops=state.mode==='operations', table=state.mode==='table'
  // During a gesture only the cube changes. Keep the shell and dropdown still.
@@ -1012,10 +1025,13 @@ function render(old){
        $('#slice').focus({preventScroll:true})
    }
  } else if(g){
-   drawGraph()
+   const same = mounted && mounted.lastOperation===lastOperation &&
+     ['selected','page','focused','operation','layer','hidden'].every(k=>mounted.state[k]===state[k])
+   if(!same)drawGraph() // ResizeObserver handles a resize while Orion was hidden.
    if(old?.selected!==state.selected && (state.focused||state.operation) && $('.node.offstage[aria-pressed=true]'))
      revealNode(slotOf(state.selected))
-   if(old?.selected!==state.selected||old?.mode!=='orion'||old.operation!==state.operation||old.focused!==state.focused||old.layer!==state.layer)showDetails()
+   if(!same)showDetails()
+   mounted={state,lastOperation}
    setDrawer()
  }else renderCompare()
 }

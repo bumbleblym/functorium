@@ -3,10 +3,6 @@ import { unionOf } from './model.js'
 import { retired } from './hierarchy.js'
 export { nodeW, nodeH }
 
-export function compactLayout(page, width, height) {
-  return width < 700 && height > width * .9
-}
-
 // Arrange an ordered row near its neighbours. Subtracting the cumulative
 // label widths turns non-overlap into monotonicity. Pool adjacent blocks
 // whose centres would cross, then restore the widths.
@@ -519,6 +515,9 @@ function preparePaths(graph,edges) {
   }))
   const corners = boxes.flatMap(({x,y,w,h}) =>
     [-1,1].flatMap(i=>[-1,1].map(j=>[x+i*(w+2),y+j*(h+2)])))
+  // A corner is either usable by every route or blocked by particular
+  // labels. Compute those blockers once. Endpoints are exempt per route.
+  const blockers=corners.map(([x,y])=>boxes.filter(o=>Math.abs(x-o.x)<o.w && Math.abs(y-o.y)<o.h))
   const ports=arrivals(graph.coords,edges)
   const paths=new Map(), used=new Set()
   // Keep both long sides of the enclosing diamond out of its interior.
@@ -540,19 +539,17 @@ function preparePaths(graph,edges) {
     const {from,to} = edge, a = graph.coords[from], b = graph.coords[to]
     if (paths.has(from+'/'+to)) return
     const obstacles = boxes.filter(o=>o.id!==from && o.id!==to)
-    const inside = ([x,y]) => obstacles.some(o=>Math.abs(x-o.x)<o.w && Math.abs(y-o.y)<o.h)
     const goal=ports.get(edge)
     // Reserve the marker run above the port on shallow approaches.
     // A lower waypoint can send one wire across its neighbour twice.
     const rise=Math.abs(a[0]-b[0])>4*Math.abs(a[1]-b[1]) ? 9 : 1
     function viaCorners() {
-      const points = [a,...corners.filter(p=>!inside(p))]
-      const costs = new Map([[a,0]]), prev = new Map(), open = new Set([a])
+      const points = corners.filter((_,i)=>blockers[i].every(o=>o.id===from || o.id===to))
+      const costs = new Map([[a,0]]), prev = new Map(), open = new Map([[a,0]])
       while(open.size) {
         let p, best = Infinity
-        for(const q of open) {
-          const cost = costs.get(q)+distance(q,goal??b)
-          if(cost<best) { p=q; best=cost }
+        for(const [q,estimate] of open) {
+          if(estimate<best) { p=q; best=estimate }
         }
         open.delete(p)
         const tip = goal ?? boundary(b,p,nodeW(to),3)
@@ -564,12 +561,13 @@ function preparePaths(graph,edges) {
         }
         // Penalise backtracking across a rank. Sharing a corner costs
         // one bend, so a crowded fan can still leave on the same side.
+        const costHere=costs.get(p), direction=Math.sign(b[1]-a[1])
         for(const q of points) {
           const bend = 18
-          const retreat = Math.max(0,Math.sign(b[1]-a[1])*(p[1]-q[1]))
-          const cost = costs.get(p)+distance(p,q)+retreat+bend*(used.has(q) ? 2 : 1)
+          const retreat = Math.max(0,direction*(p[1]-q[1]))
+          const cost = costHere+distance(p,q)+retreat+bend*(used.has(q) ? 2 : 1)
           if(cost >= (costs.get(q) ?? Infinity) || intersects(obstacles,p,q)) continue
-          prev.set(q,p); costs.set(q,cost); open.add(q)
+          prev.set(q,p); costs.set(q,cost); open.set(q,cost+distance(q,goal??b))
         }
       }
       throw Error('Cannot route '+from+' to '+to)
