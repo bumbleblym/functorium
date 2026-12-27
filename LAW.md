@@ -54,8 +54,10 @@ The [interchange](src/Functorium/LawExchange.hs) is generated.
 [Haskell projection](src/laws/Functorium/Law/Reading.hs) and
 [web projection](web/laws.js) recover source addresses, equations and
 credits. The decoder checks the vocabulary, declarations, internal
-links and decisions that travel with this release. Only `checkBuild`
+links and decisions that travel with this release. The build additionally
 requires agreement with this checkout’s compiler and typed witnesses.
+`checkBuild` and the exporter share `checkedExport`, which decodes the
+actual output and checks it against the model before publication.
 Never edit an export to update a reading.
 
 ## Run a completeness pass

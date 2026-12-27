@@ -187,7 +187,12 @@ Check the reported violations independently against the typed head keys.
 Check public re-exports, including `Solo`, and distinguish the public
 and private `Max`. Keep both in evidence and export only the public one.
 Reject internal units or modules anywhere in instance keys, displayed
-prerequisites, builtin references and supporting statement identifiers. Compare incremental, clean and reading-only
+prerequisites, builtin references and supporting statement identifiers.
+Keep a public key while injecting a private prerequisite and require
+both the reader and the publisher to reject it. Also change a class's
+module in memory without changing its encoded declaration. Publication
+must catch the difference on reconstruction.
+Compare incremental, clean and reading-only
 exports with `bash test/reading.sh` after changes to instance discovery.
 Drop an exclusion, change its constructor or promote a private head. All
 must fail. For a deliberate dependency update, regenerate the private

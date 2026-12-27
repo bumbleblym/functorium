@@ -121,7 +121,9 @@ the declarations and fixities in the exchange. Class, presentation,
 package and law-set identifiers are open on input. Unknown names must
 resolve inside the incoming release. Local identifiers stay available
 for typed declarations. Only the publisher requires the local versions,
-vocabulary, GHC witnesses and results. Printer role tags and uniqueness
+vocabulary, GHC witnesses and results. It encodes the model once, runs
+the public decoder on those bytes and requires the reconstructed model
+to equal the original before writing them. Printer role tags and uniqueness
 checks come from the same typed role inventory.
 
 [Model](src/Functorium/Model.hs) projects the book onto the hierarchy.

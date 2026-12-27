@@ -6,7 +6,7 @@
 
 -- | Domain vocabulary and version 7 of the JSON interchange format.
 module Functorium.Model
-  ( Catalogue (..), schemaVersion, checkBuild, lawAssessment, hierarchy
+  ( Catalogue (..), schemaVersion, checkBuild, checkedExport, lawAssessment, hierarchy
   , ClassId (..), PresentationId (..), ConceptId (..), conceptName
   , publication, relatedClass, Atlas (..), Superclass (..)
   , Package (..), Concept (..), Source (..), Documentation, DocumentationFor (..)
@@ -18,6 +18,7 @@ import Functorium.Universe (localIds)
 import Control.Monad (unless)
 import Data.Aeson
 import Data.Aeson.Types (parseEither)
+import qualified Data.ByteString.Lazy as BL
 import qualified Functorium.Hierarchy as H
 import Data.Foldable (toList)
 import Data.List (nub)
@@ -188,9 +189,13 @@ teaching c = object
 -- Check against the running compiler only when producing this release.
 -- A reader may have different package versions, declarations and laws.
 checkBuild :: Catalogue -> Either Text ()
-checkBuild c = do
+checkBuild = fmap (const ()) . checkedExport
+
+-- | Return the exact bytes accepted by the public reader. Comparing its
+-- reconstruction also checks attributes projected out of the wire format.
+checkedExport :: Catalogue -> Either Text BL.ByteString
+checkedExport c = do
   unless (proposalEvidence c == H.currentEvidence) (Left "Changed hierarchy evidence")
-  _ <- hierarchy c
   unless (packages c == Map.fromList packageVersions) (Left "Unexpected package versions")
   let instanceId (DeclaredInstance key _ _) = Just key
       instanceId _ = Nothing
@@ -208,6 +213,11 @@ checkBuild c = do
       declared (SetOwner k) = lookup k [(lawSetId s,toList (conditions s)) | s <- lawSets c]
   unless (all (\(owner,_,ls) -> declared owner == Just ls) Book.book) (Left "Changed typed laws")
   validateReadings (lawRecord c) [(LawRef owner (name l),rendering l) | (owner,_,ls) <- Book.book, l <- ls]
+  let bytes = encode c
+  -- The decoder also checks the hierarchy against its stored projection.
+  decoded <- either (Left . Text.pack) Right (eitherDecode bytes)
+  unless (decoded == c) (Left "Catalogue changed during the JSON round trip")
+  pure bytes
 
 lawAssessment :: Catalogue -> Either Text (Map LawRef Decision)
 lawAssessment c = decisions (lawRecord c) (lawCases c)

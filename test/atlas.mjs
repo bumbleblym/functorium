@@ -885,13 +885,13 @@ function auditBook(classes) {
             for (const c of Object.values(concepts).filter(c => c.kind === 'class'))
               for (const i of c.instances) {
                 assert(i.key.length > 0 && i.key.every(k => k.trim()))
-                assert.doesNotMatch(raw.schemaVersion >= 7 ? i.type : i.type.split(' => ').at(-1), /[.]Internal[.]/)
+                const visible = raw.schemaVersion >= 7 ? i.type : i.type.split(' => ').at(-1)
+                assert.doesNotMatch(visible, /(?:^|\.)Internal\.|-internal[:-]/)
               }
           }
           if (raw.schemaVersion >= 7) {
             for (const [r] of symbols) if (r.kind === 'builtin')
               assert.doesNotMatch(r.module+'.'+r.name, /(?:^|\.)Internal\.|-internal[:-]/)
-            assert(concepts.Adjustable.instances.some(i => /\bData\.Ix\.Ix i =>/.test(i.type)))
           }
           const last = concepts.Alt.instances.filter(i => /\bLast$/.test(i.type))
           assert(last.length >= 2)

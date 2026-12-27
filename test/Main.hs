@@ -601,7 +601,9 @@ validateText record fixtures = validateReadings record
 checkCatalogue :: IO ()
 checkCatalogue = do
   checkHierarchy
-  decoded <- either fail pure (eitherDecode (encode catalogue))
+  bytes <- either (fail . Text.unpack) pure (checkedExport catalogue)
+  check "the exporter writes the verified encoding" (bytes == encode catalogue)
+  decoded <- either fail pure (eitherDecode bytes)
   check "Aeson byte round trip" (decoded == catalogue)
   let encoded = toJSON catalogue
   check "Aeson value round trip" (fromJSON encoded == Success catalogue)
@@ -629,8 +631,15 @@ checkCatalogue = do
           where doc = documentation entry
         rewrite i = i { instanceType = "GHC.Internal.Ix.Ix i => " <> instanceType i }
     in case fromJSON (toJSON hidden) :: Result LawIdentifier of
-      Error _ -> broken catalogue { concepts = Map.adjust alter (Class Functor) (concepts catalogue) }
+      Error _ ->
+        let private = catalogue { concepts = Map.adjust alter (Class Functor) (concepts catalogue) }
+        in broken private && isLeft (checkBuild private)
       Success _ -> False
+  check "publication rejects a model that decodes to a different declaration" $
+    let change entry@Typeclass{} = entry { moduleName = "Another.Module" }
+        change entry = entry
+        altered = catalogue { concepts = Map.adjust change (Class Functor) (concepts catalogue) }
+    in encode altered == encode catalogue && isLeft (checkBuild altered)
   check "a builtin cannot cover a method of the same name" $
     methodCoverage Category (classRefs Category) Map.empty == Right () &&
     isLeft (methodCoverage Category (map erase (classRefs Category)) Map.empty)
