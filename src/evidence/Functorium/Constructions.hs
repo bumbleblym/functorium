@@ -16,11 +16,11 @@ class Crosswalk1 t where
   crosswalk1 :: Semialign f => (a -> f b) -> t a -> f (t b)
 
 instance Crosswalk1 NonEmpty where
-  crosswalk1 f = foldr1 (alignWith merge) . fmap (fmap NE.singleton . f)
+  crosswalk1 f = foldr1 (alignWith appendRows) . fmap (fmap NE.singleton . f)
     where
-      merge (This xs) = xs
-      merge (That ys) = ys
-      merge (These xs ys) = xs <> ys
+      appendRows (This xs) = xs
+      appendRows (That ys) = ys
+      appendRows (These xs ys) = xs <> ys
 -- end
 
 -- snippet SingletonShape
