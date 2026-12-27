@@ -811,11 +811,12 @@ checkCatalogue = do
         start = functorDocs (\c -> c { clsDoc = [link (named "Linked")] }) empty
         reached = edit add start
         target = ("article",ArXiv "1202.2919v1" digest)
+        roots v = empty { unread = [("base",Release "base" v),("manual",ReleaseFile "base" v "README.md")] }
         todo = functorDocs (\c -> c { clsDoc = [link (DocumentTarget "article")] }) empty
     in validateReadings reached [] == Right () && validateReadings start [] == Left "Derived module not read: Data.Linked" && rejectsTree (edit add empty) &&
        rejectsTree (edit (\p -> if pkgName p == Base then p {pkgModules = init (pkgModules p)} else p) reached) &&
        rejectsTree todo && validateReadings todo { unread = [target] } [] == Right () &&
-       validateReadings empty { unread = [("base",Release "base" "1"),("manual",ReleaseFile "base" "1" "README.md")] } [] == Right () &&
+       validateReadings (roots (packages catalogue Map.! Base)) [] == Right () && rejectsTree (roots "0") &&
        rejectsTree empty { unread = [target] } && rejectsTree todo { unread = [target,target] }
   check "only a written assertion has a printed form" $
     let obj = toJSON (Outside Leastness "Order required")
