@@ -4,7 +4,7 @@ import { bindSheetGestures } from './sheet.js'
 import { setupOperations } from './operations.js'
 import { operationDetails, provisionGraph, tableView } from './atlas.js'
 import { byId, pairFor, vertices } from './space.js'
-import { operations, providersOf, slices, entries, pairings, structuralLinks, contrasts, sourceRoots, papers, lawCredits, lawAddress, citationTitle, edition, targetLink } from './data.js'
+import { operations, providersOf, slices, entries, pairings, structuralLinks, contrasts, sourceRoots, papers, lawCredits, lawAddress, citationTitle, edition, targetLink, pinLink, quotesFor } from './data.js'
 import { branches, extraBranches, branchFrame, nearbyFrame } from './branches.js'
 import { candidates, hasLayers, retired, supportLabels, proposalDetails } from './hierarchy.js'
 import { compactLayout, unionLayout, pathFor, nodeW, nodeH } from './graph.js'
@@ -122,6 +122,92 @@ const sections = [
     mixed: 'Instances and concrete types', icon: 'cube', render: d => instanceList(d) },
   { key: 'example', title: 'Example', icon: 'terminal', render: d => codeBlock(d.example, 'example', d.imp) },
 ]
+// One disclosure per term, even if it has several independent sources.
+// Keep the popover in the term's focus order and above scroll containers.
+function reasonsMarkup(reasons) {
+  const labels = {restated:'Context',notation:'Notation',formalised:'Formalisation',
+    erratum:'Erratum',interpretation:'Interpretation'}
+  return reasons.map(r => '<p>'+labels[r.kind]+' · '+esc(r.contents)+'</p>').join('')
+}
+
+function lawText(owner,law) {
+  const quotes = quotesFor(owner,law.name)
+  const term = '<pre>'+lawMarkup(law)+'</pre>'
+  if (!quotes.length) return term
+  const label = quotes.length === 1 ? 'Source' : quotes.length+' sources'
+  return '<div class="lawText" data-owner="'+esc(owner)+'" data-law="'+esc(law.name)+'">'+term+
+    '<button class="seeQuote" aria-expanded="false" aria-label="Show sources for '+esc(law.name)+'">'+
+    label+'</button></div>'
+}
+
+let preview
+function hideQuote() {
+  if (!preview) return
+  preview.parentElement?.querySelector('button')?.setAttribute('aria-expanded','false')
+  preview.remove()
+  preview = undefined
+}
+function showQuote(el) {
+  if (preview?.parentElement === el) return
+  hideQuote()
+  const quotes = quotesFor(el.dataset.owner,el.dataset.law)
+  const panel = document.createElement('div')
+  panel.className = 'lawQuote'
+  panel.popover = 'manual'
+  panel.innerHTML = quotes.map(({pin,firstLine,passage,reasons,wording}) => {
+    const [title,href] = pinLink(pin,undefined,firstLine)
+    return '<section><a target="_blank" rel="noopener noreferrer" href="'+esc(href)+'">'+esc(title)+icon('external')+
+      '</a><blockquote>'+esc(passage)+'</blockquote>'+qualification(wording)+reasonsMarkup(reasons)+'</section>'
+  }).join('')
+  el.append(panel)
+  el.querySelector('button').setAttribute('aria-expanded','true')
+  panel.showPopover()
+  const bounds = el.getBoundingClientRect()
+  panel.anchorTop = bounds.top
+  const below = innerHeight - bounds.bottom
+  const above = bounds.top
+  const down = below >= Math.min(panel.offsetHeight+12,above)
+  panel.style.maxHeight = Math.max(90,Math.min(innerHeight*.52,(down ? below : above)-12))+'px'
+  panel.style.top = (down ? bounds.bottom : bounds.top-panel.offsetHeight)+'px'
+  panel.style.left = Math.max(10,Math.min(bounds.left,innerWidth-panel.offsetWidth-10))+'px'
+  preview = panel
+}
+
+function qualification(wording) {
+  const label = {failsAt:'Fails at',upToLaziness:'Holds up to laziness at'}[wording?.kind]
+  if (!label) return ''
+  return '<p>'+label+' '+wording.contents.map(([n,args]) => '<code>'+esc([n,...args].join(' '))+'</code>').join(', ')+'</p>'
+}
+
+document.addEventListener('pointerover', e => {
+  const el = e.target.closest('.lawText')
+  if (el && !preview?.pinned && e.pointerType === 'mouse' && !el.contains(e.relatedTarget)) showQuote(el)
+})
+document.addEventListener('pointerout', e => {
+  const el = e.target.closest('.lawText')
+  if (el && !preview?.pinned && e.pointerType === 'mouse' && !el.contains(e.relatedTarget) && !el.contains(document.activeElement)) hideQuote()
+})
+document.addEventListener('focusout', e => {
+  const el = e.target.closest('.lawText')
+  if (el && !el.contains(e.relatedTarget)) hideQuote()
+})
+document.addEventListener('click', e => {
+  const el = e.target.closest('.lawText')
+  if (!el || e.target.closest('.lawQuote')) return
+  if (preview?.parentElement === el && preview.pinned && e.target.closest('button')) hideQuote()
+  else {
+    showQuote(el)
+    preview.pinned = true
+  }
+})
+document.addEventListener('pointerdown', e => {
+  if (preview && !preview.parentElement?.contains(e.target)) hideQuote()
+}, true)
+document.addEventListener('scroll', e => {
+  if (preview && e.target !== preview && !preview.contains(e.target) && preview.parentElement?.getBoundingClientRect().top !== preview.anchorTop) hideQuote()
+},true)
+window.addEventListener('resize',hideQuote)
+
 function readingList(id, readings) {
   if (!readings?.length) return ''
   return `<details class="lawSource readings" data-readings="${esc(id)}"><summary>Source readings (${readings.length})</summary></details>`
@@ -140,6 +226,7 @@ function readingBody(readings) {
   function address({ kind, contents }) {
     if (kind === 'otherClassDoc') return contents.join('.') + ' · Class'
     if (kind === 'otherMethodDoc') return contents.join('.') + ' · Method'
+    if (kind === 'instanceDoc') return contents.join(' · ') + ' · Instance'
     if (kind === 'functionDoc') return contents.join('.') + ' · Function'
     if (kind === 'moduleHeader') return contents + ' · Module header'
     if (kind === 'moduleSection' && contents[1] === 'also') return contents[0] + ' · See also'
@@ -155,6 +242,7 @@ function readingBody(readings) {
   }
   function detail({ kind, contents }) {
     if (kind === 'written') return lawAddress(contents).join(' · ')
+    if (kind === 'proposes') return 'Hierarchy proposal'
     const [who, why] = contents
     if (kind === 'refers') return 'See ' + address(who) + '. ' + why
     return (kind === 'outside' ? 'Outside the logic' : 'Omitted') + ' · ' +
@@ -166,14 +254,22 @@ function readingBody(readings) {
     const why = Array.isArray(correction.contents) ? correction.contents[0] : correction.contents
     return `<p>${label[correction.kind] ?? 'Correction'} · ${esc(why ?? correction)}</p>`
   }
-  function item({ disposition, correction }) {
+  function item({ disposition, correction, reasons, wording, printed }) {
     const [target,why] = disposition.kind === 'refers' ? disposition.contents : []
-    const link = target?.kind === 'documentTarget' ? [address(target),target.contents.url] : target && targetLink(target)
+    const link = target?.kind === 'documentTarget' ? [address(target),edition(target.contents)?.[1] ?? target.contents.url] : target && targetLink(target)
     const at = target?.at ? ' · ' + target.at.kind + ' ' + target.at.contents : ''
     const reference = link
       ? `<cite><a href="${esc(link[1])}" target="_blank" rel="noopener noreferrer">${esc(link[0]+at)}${icon('external')}</a></cite> · ${esc(why)}`
       : esc(detail(disposition)+at)
-    return `<p>${reference}</p>` + note(correction)
+    return `<p>${reference}</p>` + (printed ? '<pre>'+esc(printed)+'</pre>' : '') +
+      qualification(wording) + (reasons ? reasonsMarkup(reasons) : note(correction))
+  }
+  function quotation(entry,previous) {
+    const {pin,firstLine,passage} = entry
+    if (passage === previous?.passage && firstLine === previous.firstLine && pin === previous.pin) return ''
+    const link = pin?.kind === 'moduleSource' && pinLink(pin,undefined,firstLine)
+    return (link ? '<cite><a href="'+esc(link[1])+'" target="_blank" rel="noopener noreferrer">'+esc(link[0])+icon('external')+'</a></cite>' : '') +
+      '<blockquote>'+esc(passage)+'</blockquote>'
   }
   function locator(source) {
     const key = source.kind === 'document' && edition(source.contents[0])
@@ -185,8 +281,7 @@ function readingBody(readings) {
   return readings.map(({source,entries}) => '<details><summary>' + esc(label(source)) + '</summary>' +
     locator(source) +
     (entries.length ? entries.map((entry,i) =>
-      (entry.passage === entries[i-1]?.passage ? '' : '<blockquote>' + esc(entry.passage) + '</blockquote>') +
-      item(entry)).join('') : '<p>No law stated here.</p>') +
+      quotation(entry,entries[i-1]) + item(entry)).join('') : '<p>No law stated here.</p>') +
     '</details>').join('')
 }
 
@@ -219,7 +314,7 @@ function lawList({ id, laws, cases, lawSource: source, credits, readings, pkg, v
     if (!scope) return ''
     const rows = set ? [] : cases.filter(row => lawAddress(row.law)[1] === name)
     const labels = { Required:'Required under the stated assumptions', Convention:'Instance-dependent convention',
-      Ideal:'Ideal law', Named:'Stated for named instances', Refuted:'Refuted equality', Conjecture:'Proposed law' }
+      Qualified:'Instance-specific claim', Ideal:'Ideal law', Named:'Stated for named instances', Refuted:'Refuted equality', Conjecture:'Proposed law' }
     const {named,statement,tested,level} = (set ? lawCredits[set] : credits)[name]
     const example = ({instance,input,left,right,outcome,support,binds}) => {
       const result = outcome === 'Agrees' ? 'Example agrees' : (binds ?? scope === 'Required') ? 'Law violation' : 'Counterexample'
@@ -240,9 +335,9 @@ function lawList({ id, laws, cases, lawSource: source, credits, readings, pkg, v
         '</summary><ul>' + matches.map(example).join('') + '</ul></details>' : '') + '</div>'
   }
   return (source ? citation(source) : '') + readingList(id, readings) + laws.map(([law, sets]) =>
-    `<div class="law"><h4>${esc(law.name)}${badge(credits?.[law.name])}</h4><pre>${lawMarkup(law)}</pre>` + verdict(law) +
+    `<div class="law"><h4>${esc(law.name)}${badge(credits?.[law.name])}</h4>${lawText(id,law)}` + verdict(law) +
     sets.map(([id,conditions]) => `<details><summary>${esc(id)}</summary>` +
-      conditions.map(l => `<pre>${lawMarkup(l)}</pre>` + verdict(l,id)).join('') + '</details>').join('') + '</div>').join('')
+      conditions.map(l => `${lawText(id,l)}` + verdict(l,id)).join('') + '</details>').join('') + '</div>').join('')
 }
 function instanceList({instances,cases,credits}) {
  const rows = instances.map(([name,description]) => {
@@ -915,6 +1010,7 @@ document.addEventListener('keydown',e=>{
  if (e.target.matches('input,textarea,select,[contenteditable]') && e.key !== 'Escape') return
  if(e.key==='/'||((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='k')){e.preventDefault();search();return}
  if(e.key==='Escape'){
+  if(preview?.isConnected){preview.parentElement.querySelector('button').focus({preventScroll:true});hideQuote();return}
   const open=pickers.find(p=>!p.lastElementChild.hidden)
   if(open){closeMenus();open.firstElementChild.focus()}
   else if(drawer)hideDrawer()

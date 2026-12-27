@@ -1,4 +1,4 @@
-import { catalogue, classParents, operations } from './data.js'
+import { catalogue, classParents, operations, pinLink } from './data.js'
 import { esc } from './markup.js'
 
 const { hierarchy, lawBook } = catalogue
@@ -16,57 +16,62 @@ export const levelChange = ([now,old]) =>
   old === null ? 'New · '+supportLabels[now] : old === now ? supportLabels[now] : supportLabels[old]+' → '+supportLabels[now]
 
 function read(passages, publication) {
-  for (const [q,indices] of passages) for (const index of indices) {
-    const {disposition} = lawBook.claims[index]
-    if (disposition.kind !== 'proposes') continue
-    const {kind,contents:[a,b,c,d]} = disposition.contents
-    const text = lawBook.quotations[q]
-    function link(key,ids,title,extra={}) {
-      const assessment = hierarchy.projection.assessments[key]
-      if (!assessment) return // unchanged GHC prerequisite
-      if (!claims.has(key)) claims.set(key,{ids,title,assessment,sources:[],key})
-      claims.get(key).sources.push({text,publication,...extra})
-    }
-    const parent = (from,to) => link(edgeKey(from,to),[from,to],from+' → '+to)
-    switch (kind) {
-      case 'introduce':
-        candidates.set(a,{alias:b,kind:'Proposed class'})
-        link('class/'+a,[a],a)
-        break
-      case 'parentsOf':
-        rationales.set(a,text)
-        for (const p of b) parent(p,a)
-        break
-      case 'requireParent': parent(a,b); break
-      case 'withdraw': link('withdraw/'+a+'/'+b,[a,b],'Withdraw '+a+' → '+b); break
-      case 'retire':
-        retired.add(a)
-        link('retire/'+a,[a],'Remove '+a,{replacements:b})
-        break
-      case 'restate': link('restate/'+a+'/'+b,[a,b],a+' restates '+b); break
-      case 'mapsLaw': {
-        const ids = [b,c].map(ref=>ref.lawOwner.class)
-        link(a,ids,ids.join(' → '),{mapping:[b,c]})
-        break
+  for (const row of passages) {
+    const [q,ids,site] = Array.isArray(row) ? row : []
+    const statements = row.conclusions ?? ids.map(i => lawBook.claims[i].disposition ?? lawBook.claims[i])
+    for (const disposition of statements) {
+      if (disposition.kind !== 'proposes') continue
+      const {kind,contents:[a,b,c,d]} = disposition.contents
+      const text = row.rationale ?? lawBook.quotations[q]
+      function link(key,ids,title,extra={}) {
+        const assessment = hierarchy.projection.assessments[key]
+        if (!assessment) return // unchanged GHC prerequisite
+        if (!claims.has(key)) claims.set(key,{ids,title,assessment,sources:[],key})
+        const url = site && pinLink(site.via ?? publication.pin,undefined,site.firstLine)[1]
+        claims.get(key).sources.push({text,publication:url ? {...publication,url} : publication,...extra})
       }
-      case 'worksAs': {
-        const key = 'optics/'+a+'/'+b
-        for (const id of [a,b]) candidates.set(id,{alias:id,kind:'Optic'})
-        link(key,[a,b],a+' works as '+b,{requires:[c,d]})
-        optics.push({from:a,to:b,key,kind:'optics'})
-        break
+      const parent = (from,to) => link(edgeKey(from,to),[from,to],from+' → '+to)
+      switch (kind) {
+        case 'introduce':
+          candidates.set(a,{alias:b,kind:'Proposed class'})
+          link('class/'+a,[a],a)
+          break
+        case 'parentsOf':
+          rationales.set(a,text)
+          for (const p of b) parent(p,a)
+          break
+        case 'requireParent': parent(a,b); break
+        case 'withdraw': link('withdraw/'+a+'/'+b,[a,b],'Withdraw '+a+' → '+b); break
+        case 'retire':
+          retired.add(a)
+          link('retire/'+a,[a],'Remove '+a,{replacements:b})
+          break
+        case 'restate': link('restate/'+a+'/'+b,[a,b],a+' restates '+b); break
+        case 'mapsLaw': {
+          const ids = [b,c].map(ref=>ref.lawOwner.class)
+          link(a,ids,ids.join(' → '),{mapping:[b,c]})
+          break
+        }
+        case 'worksAs': {
+          const key = 'optics/'+a+'/'+b
+          for (const id of [a,b]) candidates.set(id,{alias:id,kind:'Optic'})
+          link(key,[a,b],a+' works as '+b,{requires:[c,d]})
+          optics.push({from:a,to:b,key,kind:'optics'})
+          break
+        }
       }
     }
   }
 }
 if (hasLayers) {
-  read(lawBook.editorial)
+  read(lawBook.statements ?? lawBook.editorial)
   for (const work of lawBook.works)
-    for (const [at,ps] of work.entries) read(ps,{...work.citation,at:at.contents})
+    for (const [at,ps] of work.entries) read(ps,{...work.citation,pin:work.pin,at:at.contents})
   for (const [pkg,mod] of lawBook.modules) {
-    const citation = {title:pkg+' · '+mod.name,url:'https://hackage-content.haskell.org/package/'+pkg+'-'+catalogue.packages[pkg]+'/docs/'+mod.name.replaceAll('.','-')+'.html'}
+    const pin = {kind:'moduleSource',contents:[pkg,catalogue.packages[pkg],mod.name]}
+    const citation = {pin,title:pkg+' · '+mod.name,url:'https://hackage-content.haskell.org/package/'+pkg+'-'+catalogue.packages[pkg]+'/docs/'+mod.name.replaceAll('.','-')+'.html'}
     read(mod.header,citation)
-    for (const [,ps] of [...mod.sections,...mod.functions]) if(ps) read(ps,citation)
+    for (const [,ps] of [...mod.sections,...mod.functions,...mod.instances ?? []]) if(ps) read(ps,citation)
     for (const cls of mod.classes) {
       read(cls.doc,citation)
       for (const [,ps] of cls.methods) read(ps,citation)
@@ -102,7 +107,7 @@ export function proposalDetails(id) {
   const rows = proposalsFor(id)
   const parents = proposed.filter(e=>e.to===id && e.kind!=='optics').map(e=>button(e.from))
   const source = ({text,publication,replacements,requires,mapping}) => {
-    const path = publication?.at?.split(' ')[0]
+    const path = catalogue.schemaVersion < 8 && publication?.at?.split(' ')[0]
     const url = path && publication.url.endsWith('/src/') ? publication.url+path : publication?.url
     const credit = publication ? link(url,publication.title+(publication.at?' · '+publication.at:'')) : 'Functorium'
     const pair = mapping?.map(ref=>esc(ref.lawOwner.class+' · '+ref.lawName)).join(' ↔ ')

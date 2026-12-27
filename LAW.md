@@ -1,10 +1,10 @@
 # Reviewing the law book
 
-The [record](src/laws/readings.json) is a human reading of published sources.
-The [book](src/laws/Functorium/Law/Book.hs) gives the equations in a typed
-language. The build checks the two against each other and against GHC’s
-declarations. Only a reader can tell whether a quotation is accurate,
-a hypothesis has been missed or a source states another law.
+The [book](src/laws/Functorium/Law/Book.hs) states laws as typed terms.
+The [readings](src/laws/readings.json) record what the sources say.
+A reviewer decides whether a passage states a law, and under what
+conditions. The build verifies the quotation and the printed term,
+leaving the interpretation to that reviewer.
 
 ## The contract
 
@@ -42,15 +42,19 @@ a hypothesis has been missed or a source states another law.
   Check for cycles across all methods of each class and all locations
   of each document, including indirect returns to the same work.
   Use `within` to add a section, page or equation to any target.
-  An unread target is still a reference. Use `packageFile` with a
-  package key and relative path for a distributed file. For material
-  outside the distribution use `pinned` with its own precise locator.
-  Witherable’s release omits the two Markdown files it cites. Both
-  references use the revision containing the matching module source.
-  Add a reading and switch to a document ID when the work is reviewed.
+  For an unread document, put its ID and exact pin in `unread`. Cite
+  the ID in the usual way. Every pending pin needs a reference. On
+  review move the same ID and pin to `documents`. A `releaseFile`
+  identifies a path in a versioned source distribution. Witherable
+  omits the two Markdown files it cites from its distribution, so
+  their pins use the revision containing the matching module source.
+* Start with the declaring modules of all catalogued classes. Include
+  each module named by a reference from those readings or a document,
+  repeating until no new modules are reached. A missing module fails
+  the build. Put instance documentation in `instances`, keyed by head.
 
 The [interchange](src/Functorium/LawExchange.hs) is generated.
-`catalogue.json` schema 7 carries the `lawBook` index. The
+`catalogue.json` schema 8 carries the `lawBook` index. The
 [Haskell projection](src/laws/Functorium/Law/Reading.hs) and
 [web projection](web/laws.js) recover source addresses, equations and
 credits. The decoder checks the vocabulary, declarations, internal
@@ -66,15 +70,14 @@ Start in `nix develop --no-update-lock-file`. Compare the record to the
 release versions from `ghc-pkg list` and the class and method inventory
 from the build. For an upgrade, keep the old record available for the diff.
 Use the source archive for the exact release and the original articles.
-Read documentation comments in the source. Rendered pages can erase
-qualifiers and lambda backslashes. Remove the comment and Haddock markup
-while retaining the source spelling, including the names in links. The class links in the inspector lead to the versioned
-module pages. Follow re-exports back to the method documentation as needed.
+Read the source comments, preserving markup and whitespace.
+For a re-export, follow the documentation to the release containing
+the comment. No step uses installed Haddock.
 
 Start at the module header. Check the published release source for named
 blocks in the export list, including those with names other than `$laws`.
 For instance, `$divisible` gives `divide delta m conquer = m`. Follow each
-public block to its definition. Read each class, method and function description.
+public block to its definition. Read each class, method, function and instance description.
 Include nested headings, default-method agreements, implications
 and conditions in prose. Follow references to papers and read the cited
 locations in context. For
@@ -82,12 +85,32 @@ example, check the direction of `assoc` in McBride and Paterson, and how
 their product and pairing symbols correspond to `***` and `pair`.
 
 Record each passage once in `quotationText`, preserving words, symbols,
-punctuation and any mistakes. Give it one or more `assertions`. Each one
-links the passage to a disposition and carries its own optional correction
-and quoted `equation`. It must occur in the passage. Keep the original hypotheses in
-the quotation. A description of what a method computes can motivate a book
-proposal without stating a law. In that case leave the reading empty unless
-there is a separate claim to record.
+punctuation and any mistakes. `site.firstLine` counts from one in the
+pinned source. For a re-export set `site.via` to the actual `moduleSource`
+pin. Group all assertions about this passage in `assertions`. A description
+of a computation can motivate a proposal without stating a law.
+
+## Verify a source
+
+Store the complete lines containing the passage in the corresponding
+window of [sources.json](src/laws/sources.json). Key each window by pin
+and starting line. Copy these lines from the original source independently
+of the readings. The splice checks every verbatim passage at its stated
+line in these offline inputs. To verify the windows themselves, run
+
+```sh
+python3 -B test/verify-sources.py
+```
+
+This review-time command needs network access and PyMuPDF 1.26.6 for
+the current papers. It reads release files from Hackage source archives,
+resolves DOI article PDFs and downloads versioned arXiv papers. PDF
+lines come from joining each page's `get_text()` in page order. The
+verifier compares complete lines without loading the readings or book.
+Run it after every source update and review the diff. The build and
+CI remain offline with respect to these publications.
+
+## Review each assertion
 
 | Disposition | Obligation |
 |---|---|
@@ -100,72 +123,48 @@ For example, Monad points to Applicative for the inherited laws. The two
 fixed-point equations for `some` and `many` belong in the book, while
 leastness requires an order.
 
-## Check the text and the types
+A `written` link contains a reference, a force and a review. For example,
+this review belongs to the passage `[Identity]    @'fmap' 'id' == 'id'@`.
 
-The printer must match the quoted equation, ignoring whitespace and treating
-`==` and `≡` (U+2261) as `=`. Thus `fmap id == id` needs no correction.
-Declare each qualified source name that may abbreviate in `imports`.
-Only a complete occurrence like `Control.Monad.return` or `T.traverse`
-can lose its prefix. The checker rejects unused or duplicate imports and
-clashes with concrete instance qualifiers anywhere in the module path.
-For example, `Data.List.foldr` would hide the receiver in `List.foldr`.
-An exact public builtin such as `Data.Functor.Identity.runIdentity` may
-share a path component if it cannot hide a concrete method. Variable names,
-direction, parentheses and the number of equalities matter.
+```json
+{
+  "quoted": {"kind": "verbatim", "contents": "'fmap' 'id' == 'id'"},
+  "printed": "fmap id ≡ id",
+  "reasons": [
+    {"kind": "interpretation", "contents": "The source tests Boolean equality. The book states equality of the terms."}
+  ]
+}
+```
 
-* For `restated` supply a reason and the missing context. An
-  `underHypothesis` adds a premise, `withDefinitions` scopes a nonempty
-  sequence of name and body pairs, and `defaultOf` supplies the left side
-  of a quoted definition. The checker constructs the result around the
-  quotation. It checks the full rendering and requires the quote to survive
-  intact after normalisation. For example, the naturality equation for
-  `traverse` gets the premise `t is an ApplicativeTransformation`.
-* Use `notation` only for a checked change of spelling. Parentheses
-  may highlight an existing subexpression. They must preserve the
-  application tree, operator precedence, associativity and lambda scope.
-  For example, `(f g) x` and `f g x` have the same structure. Correcting
-  `f g x` to `f (g x)` requires an `erratum`.
-  For `infixNotation` assign source glyphs to
-  unambiguous builtin or presentation references, such as `⋆` for
-  `pair`. Both checkers print the original expressions with those
-  operators. Haskell applies any further steps to the quotation and Node
-  reverses them on the rendering. A `localDefinitions` step checks each
-  definition against the book. An `unusedBinder` step may turn `\f ->`
-  into `\_ ->` only if `f` occurs just once in the equation.
-* A transcription has no separate replacement text. Record a change of
-  instance or expression structure as an explicit `erratum`. For example,
-  the book spells out the inner `Maybe.wither`.
-  Use the method directly where the type determines
-  the instance, as in traversal at `Const`.
-* When a source states a law in words or as a diagram, leave `equation`
-  absent. Use `formalised` with a reason, a verbatim phrase or diagram
-  label, and an independently written equation including its premises.
-  The splice requires the phrase in the passage and compares the complete
-  printed law with this equation. For Plus, “zero should equal empty”
-  requires `zero = empty`.
-* [Jaskelioff and Rypacek](https://arxiv.org/pdf/1202.2919) give three
-  diagrams in Definition 3.3 on printed page 45. The record translates
-  naturality, unitarity and linearity into Traversable’s naturality,
-  identity and composition laws using section 2.4. Retain the module’s own
-  credits for those laws alongside the paper credit.
-* Only `erratum` permits a replacement equation. Record the reason, the
-  original faulty expression and the repair. Verify the original against
-  the passage and the repair against the book. If a spelling rule or a
-  reprint with the source’s operators explains the difference, the build
-  rejects the erratum even when its replacement matches the book. Use
-  `notation` in that case. Explain actual errors in the article notes too. For example, the three-argument operation in the
-  symmetry law of `Key.Zip` is `zipWith`.
+For prose use `{"kind":"prose"}` to cite the whole passage. A verbatim
+equation must be a nonempty substring. Supply the book's complete
+printing, including premises, exactly. A changed rendering needs review.
+Never regenerate these expectations from the printer.
 
-Never regenerate expected text from the printer.
+Only for deciding whether reasons are needed, collapse each run of
+whitespace to a single space, trim the ends and read `≡` as `=`.
+Keep all other differences, including `==`, markup and parentheses.
+Use an empty list for a match. Otherwise supply one or more nonblank
+reasons. Use `notation` for differences of presentation, `restated`
+for a change of context, `formalised` for words or diagrams,
+`interpretation` for a reading choice and `erratum` for a correction.
+The printed form is the repair. These are reviewed explanations.
+No checker applies them as operations on the source.
 
-Each book entry is a signature and a statement. Link each documented
-law to its quotations with `written`. Record our own claims separately
-as passages in `ours` with `original` assertions, their provenance (`Derived`, `Proposed` or `Corrected`)
-and kind (`Structural` or `Coherence`). For example, the fold defining
-`null` is our proposal. The union must cover the book exactly. Each link
-must resolve and a law cannot have both kinds of authorship. Use `ForLaw`
-to select a recorded sentence for an article. Explain unused methods in
-`lawless` and provide notes for repairs.
+Give each quotation its own link to the law. One passage can state
+several distinct laws. For example, Traversable has both module
+and [paper](https://arxiv.org/abs/1202.2919v1) readings. Definition
+3.3 gives naturality, unitarity and linearity as commuting diagrams.
+An assertion that links no law has no printed form.
+
+For our own laws use a rationale in `ours` with an `original` conclusion,
+provenance (`Derived`, `Proposed` or `Corrected`) and kind (`Structural`
+or `Coherence`). The documented and editorial laws partition the book.
+For example, the fold defining `null` is our proposal. Use `ForLaw` to
+select passages for an article, explain unused methods in `lawless`
+and provide notes for repairs.
+
+## Check the term
 
 Give each law a signature synonym, quantify arguments in binder order
 and use the term constructors in [Author.hs](src/laws/Functorium/Law/Author.hs).
@@ -184,15 +183,21 @@ An ideal can have additional commitments on named heads. A requirement
 cannot also be optional, limited or denied. For example, “a popular
 definition” does not impose a requirement. Record named heads as a
 constructor identity and ordered binders. The decision uses the same positional
-keys as GHC’s inventory. The Haskell projection reports each violation
+keys as GHC’s inventory. Use `failsAt` for a documented failure at named heads and
+`upToLaziness` for a qualified equality at named heads. Both require
+a nonempty list. The existing `only` makes a positive commitment,
+and `denial` requires a concrete counterexample. Neither expresses
+a laziness caveat. A general requirement can coexist with reported
+failures. Conflicting named commitments and exceptions are rejected.
+The Haskell projection reports each violation
 once, even if multiple inputs fail.
 
 Use `List.foldr` where the source does. This distinguishes the concrete
-list operation from the class method. In `arr id = id` the first `id`
+list operation from the class method. In `arr id ≡ id` the first `id`
 is a quoted function and the second a method. Their reference spans
 carry that distinction without inventing a module name.
 
-Author all editorial material as passages. Use `summary` for an article
+Give editorial conclusions a rationale. Use `summary` for an article
 excerpt, `explains` for a note and `supports` for a named statement about
 an observation. Each support link fixes the law and expected outcome.
 One explanation can support several observations.
@@ -201,9 +206,8 @@ In [Examples.hs](src/laws/Functorium/Law/Examples.hs) select a signature
 for `experiments`. The splice generates both sides of the law and
 supplies its reference, argument names and instance parameter.
 Give the typed input an expected outcome and a statement ID. A
-`denial` names its witness and three ordered source spans, one for the
-input and one per result. Count Unicode code points from zero and give
-each length. Construct the displayed bindings from the evaluated values.
+`denial` names its witness and declares three literal values, the input
+and both results. Construct the displayed bindings from the evaluated values.
 A different witness, a dangling support ID or an unevaluated denial
 fails the build.
 
@@ -242,8 +246,11 @@ define a check that reads the current file on each invocation.
 let audit = do
       bytes <- BS.readFile "src/laws/readings.json"
       record <- either fail pure (eitherDecodeStrict' bytes)
+      raw <- BS.readFile "src/laws/sources.json"
+      sources <- either fail pure (eitherDecodeStrict' raw)
+      either (fail . Text.unpack) pure (validateSources sources record)
       either (fail . Text.unpack) pure (validateReadings record bookClaims)
-      either (fail . Text.unpack) pure (validateArticles record [(c,articleSource record c) | c <- [minBound..maxBound]])
+      either (fail . Text.unpack) pure (validateArticles record [(c,articleSource record c) | c <- localIds])
       either (fail . Text.unpack) pure (validateEvidence knownHead record lawCases)
 :}
 audit
@@ -265,9 +272,9 @@ node test/atlas.mjs
 git diff -- src/laws src/evidence/Functorium/LawNames.hs
 ```
 
-The tests exercise a quotation with the wrong right-hand side, a false
-correction, missing declarations, version drift, dangling references and
-cycles. Inspect the changed claims, credits, article excerpts and notes.
+The tests exercise missing passages and equations, changed renderings,
+incorrect reason presence, missing modules, version drift, dangling
+references and cycles. Inspect the changed claims, credits, article excerpts and notes.
 After review, refresh the content pin and run the full tests.
 
 ```sh

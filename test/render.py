@@ -3135,14 +3135,18 @@ def check_atlas(browser, root):
         assert page.locator("#details .provision.lit [data-operation]").text_content() == "mfix"
         data = json.loads(Path("dist/catalogue.json").read_text())
         book = data["lawBook"]
-        obligations = [claim["disposition"]["contents"][0] for claim in book["claims"]
-                       if claim["disposition"]["kind"] == "written"
-                       and claim["disposition"]["contents"][1]["kind"] == "required"]
+        reviewed = data["schemaVersion"] >= 8
+        claims = book["claims"] if reviewed else [a["disposition"] for a in book["claims"]]
+        equality = " ≡ " if reviewed else " = "
+        obligations = [d["contents"][0] for d in claims
+                       if d["kind"] == "written" and d["contents"][1]["kind"] == "required"]
         observations = [dict(t,law=t.get("subject", t.get("law"))) for t in book["observations"]]
         violations = [t for t in observations if t["left"] != t["right"] and t["law"] in obligations]
-        denials = [d["contents"][1]["contents"][0] for d in (a["disposition"] for a in book["claims"])
+        denials = [d["contents"][1]["contents"][0] for d in claims
                    if d["kind"] == "written" and d["contents"][1]["kind"] == "denial"]
-        backing = {d["contents"][0]: book["quotations"][q] for q, ids in book["editorial"]
+        backing = {d["contents"][0]: s["rationale"] for s in book.get("statements", [])
+                   for d in s["conclusions"] if d["kind"] == "supports"} if reviewed else {
+                   d["contents"][0]: book["quotations"][q] for q, ids in book["editorial"]
                    for d in (book["claims"][i]["disposition"] for i in ids) if d["kind"] == "supports"}
         quotes = [t for t in observations if t["support"] in denials]
         assert all(any(r == t["law"] and t["instance"] in broken
@@ -3150,7 +3154,7 @@ def check_atlas(browser, root):
         assert violations and quotes
         visits = [(t["law"]["lawOwner"]["class"], t["right"]) for t in quotes]
         visits += [(t["law"]["lawOwner"]["class"], "Law violation") for t in violations]
-        visits += [('Foldable','List.foldr f z . toList'),('Divisible','divide delta m conquer = m')]
+        visits += [('Foldable','List.foldr f z . toList'),('Divisible','divide delta m conquer'+equality+'m')]
         for cls,needle in dict.fromkeys(visits):
             page.goto(url + '#page=functor&selected=' + cls)
             body = page.locator('#details [data-section=laws]')
@@ -3178,8 +3182,8 @@ def check_atlas(browser, root):
                 assert laws.locator('.lawSource cite a').is_visible()
                 if data.get("lawBook"):
                     anchors = [anchor for _,mod in book["modules"] for anchor,ps in mod["sections"]
-                               for _,ids in ps for i in ids
-                               for d in [book["claims"][i]["disposition"]] if d["kind"] == "written"
+                               for _,ids,*_ in ps for i in ids
+                               for d in [claims[i]] if d["kind"] == "written"
                                and d["contents"][0]["lawOwner"].get("class") == cls
                                and d["contents"][0]["lawName"] == book["articles"][cls][1]["contents"]]
                     assert anchors and laws.locator('.lawSource cite a').get_attribute("href").endswith("#"+anchors[0])
@@ -3198,17 +3202,18 @@ def check_atlas(browser, root):
                 assert badges.count('Documented') >= 2
                 section = audit.locator('details').filter(has_text='Data.Traversable · '+anchors[0])
                 section.locator('summary').click()
-                assert 't . sequenceA = sequenceA . fmap t' in section.inner_text()
+                assert 't . sequenceA'+equality+'sequenceA . fmap t' in section.inner_text()
                 related = audit.locator('details').filter(has_text='Data.Traversable · See also')
                 related.locator('summary').click()
                 title = 'An Investigation of the Laws of Traversals'
                 link = related.get_by_role('link', name=title)
-                assert link.get_attribute('href') == 'https://arxiv.org/pdf/1202.2919'
+                pin = next(d["pin"] for d in book["works"] if d["citation"]["title"] == title)
+                assert link.get_attribute('href') == ('https://arxiv.org/abs/'+pin['contents'] if reviewed
+                                                      else 'https://arxiv.org/pdf/1202.2919')
                 assert 'Definition 3.3' in link.inner_text()
                 assert 'Mauro Jaskelioff & Ondrej Rypacek (2012)' in link.text_content()
                 paper = audit.locator('details').filter(has_text='(2012) · Page 45')
                 paper.locator('summary').click()
-                pin = next(d["pin"] for d in book["works"] if d["citation"]["title"] == title)
                 assert paper.get_by_role("link").get_attribute("href") == "https://arxiv.org/abs/" + pin["contents"]
                 paper_text = paper.inner_text()
                 assert paper_text.count('section 2.4') == 3
@@ -3218,6 +3223,13 @@ def check_atlas(browser, root):
                 audit.locator('details').first.locator('summary').click()
                 assert 'No law stated here.' in audit.inner_text()
             assert laws.evaluate('el=>el.scrollWidth<=el.clientWidth+1')
+        if reviewed:
+            page.goto(url + '#page=profunctor&selected=Strong')
+            laws.locator('.readings > summary').click()
+            instance = laws.locator('.readings details').filter(has_text="· Strong (WrappedArrow p) · Instance")
+            instance.locator('summary').click()
+            assert 'Hierarchy proposal' in instance.inner_text()
+            assert '/docs/src/Data.Profunctor.Strong.html#line-' in instance.locator('a').get_attribute('href')
         page.goto(url + '#page=functor&selected=Witherable')
         audit = laws.locator('.readings')
         audit.locator(':scope > summary').click()
@@ -3226,13 +3238,42 @@ def check_atlas(browser, root):
         assert links.count() == 2
         assert all(re.search(r'/blob/[0-9a-f]{40}/', a.get_attribute('href')) for a in links.all())
         page.goto(url + '#page=functor&selected=Arrow')
-        identity = page.locator('#details .law pre').filter(has_text="arr id = id")
+        identity = page.locator('#details .law pre').filter(has_text="arr id"+equality+"id")
         assert identity.locator('[data-ref=builtin]').all_text_contents() == ['id']
         assert identity.locator('[data-ref=method]').all_text_contents() == ['arr', 'id']
         assert identity.locator('[title="Category.id"]').count() == 1
         assert 'assoc ((a,b),c) = (a,(b,c))' in laws.locator('aside.lawSource blockquote').text_content()
+        if reviewed:
+            text = identity.locator('..')
+            button = text.locator('button.seeQuote')
+            identity.scroll_into_view_if_needed()
+            if width > 400:
+                identity.hover()
+            else:
+                button.press('Enter')
+            popup = text.locator('.lawQuote')
+            popup.wait_for()
+            assert button.get_attribute("aria-expanded") == "true", (width, text.inner_html()[:200])
+            rect = popup.bounding_box()
+            assert 0 <= rect['x'] <= width-rect['width'] and 0 <= rect['y'] <= height-rect['height']
+            ref = popup.locator('a').first
+            ref.hover()
+            assert popup.is_visible()
+            assert re.search(r'/package/[^/]+/docs/src/[^/]+[.]html#line-[1-9]', ref.get_attribute('href'))
+            assert popup.locator('blockquote').first.text_content() in book['quotations']
+            page.keyboard.press('Escape')
+            assert not popup.count()
+            assert 'selected=Arrow' in page.url
+            page.goto(url + '#page=functor&selected=Traversable')
+            multiple = laws.locator('.lawText[data-law="Naturality"]')
+            multiple.locator('.seeQuote').press('Enter')
+            sources = multiple.locator('.lawQuote')
+            sources.wait_for()
+            assert sources.locator('blockquote').count() >= 2
+            assert sources.locator('a[href^="https://arxiv.org/abs/"]').count() == 1
+            page.keyboard.press('Escape')
         page.goto(url + '#page=functor&selected=Monad')
-        assert 'pure and (<*>) satisfy' in laws.locator('aside.lawSource blockquote').text_content()
+        assert ("'pure' and ('<*>') satisfy" if reviewed else "pure and (<*>) satisfy") in laws.locator('aside.lawSource blockquote').text_content()
         audit = laws.locator('.readings')
         assert not audit.locator('blockquote').count()
         audit.locator(':scope > summary').press('Enter')

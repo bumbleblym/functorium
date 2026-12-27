@@ -96,7 +96,7 @@ covering params arcs = do
   pure (sort [e | e <- nub arcs, S.notMember e redundant],S.unions (M.elems paths))
 
 facts :: LawRecord -> [Proposal]
-facts r = [p | e <- flatten (ourStatements r) ++ concatMap readingEntries (lawReadings r),
+facts r = [p | e <- editorial r ++ concatMap readingEntries (lawReadings r),
                Proposes p <- [docDisposition e]]
 
 -- Compare the actual equation trees, modulo renaming universal variables
@@ -126,7 +126,7 @@ project :: Evidence -> [Observation] -> LawRecord -> Map LawRef Law -> MethodInd
 project evidence cases record book index actual = do
   verdicts <- decisions record cases
   validateEvidence (\_ _ -> True) record cases
-  let entries' = flatten (ourStatements record) ++ concatMap readingEntries (lawReadings record)
+  let entries' = editorial record ++ concatMap readingEntries (lawReadings record)
   unless (all (not . T.null . T.strip . docPassage) [e | e <- entries', Proposes{} <- [docDisposition e]])
     (Left "Missing proposal reason")
   let ps = facts record

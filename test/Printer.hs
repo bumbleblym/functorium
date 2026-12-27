@@ -6,7 +6,7 @@ module Printer (checkPrinter) where
 import Control.Monad (forM_)
 import Data.Either (isLeft)
 import Data.List.NonEmpty (NonEmpty (..))
-import Functorium
+import Functorium hiding (quoted)
 import Laws (check)
 
 checkPrinter :: IO ()
@@ -52,21 +52,21 @@ checkPrinter = do
       rightTree = dot :@ "f" :@ (dot :@ "g" :@ "h")
   check "contrast both associations only inside the conclusion" $
     equation (Law "both" [] (Conclusion leftTree "k" [rightTree])) ==
-      "(f . g) . h = k = f . (g . h)" &&
+      "(f . g) . h ≡ k ≡ f . (g . h)" &&
     equation (Law "one" [Strict leftTree] (Conclusion rightTree "k" [])) ==
-      "strict (f . g) . h  ⇒  f . g . h = k"
+      "strict (f . g) . h  ⇒  f . g . h ≡ k"
   let bindOp = Ref (MethodRef Monad ">>=")
       assoc l r = equation (Law "Associativity" [] (Conclusion l r []))
       lhs = bindOp :@ (bindOp :@ "m" :@ "f") :@ "g"
       rhs = bindOp :@ "m" :@ lam "x" (bindOp :@ ("f" :@ "x") :@ "g")
   check "face the opposite operand, including a lambda body" $
-    assoc lhs rhs == "(m >>= f) >>= g = m >>= (\\x -> f x >>= g)" &&
-    assoc lhs ("k" :@ rhs) == "m >>= f >>= g = k (m >>= (\\x -> f x >>= g))" &&
-    assoc lhs lhs == "m >>= f >>= g = m >>= f >>= g"
+    assoc lhs rhs == "(m >>= f) >>= g ≡ m >>= (\\x -> f x >>= g)" &&
+    assoc lhs ("k" :@ rhs) == "m >>= f >>= g ≡ k (m >>= (\\x -> f x >>= g))" &&
+    assoc lhs lhs == "m >>= f >>= g ≡ m >>= f >>= g"
   check "leave longer chains inside the facing operands minimal" $
     assoc (apply :@ (apply :@ (apply :@ "u" :@ "v") :@ "w") :@ "x")
           (apply :@ "u" :@ (apply :@ "v" :@ "w")) ==
-       "(u <*> v <*> w) <*> x = u <*> (v <*> w)"
+       "(u <*> v <*> w) <*> x ≡ u <*> (v <*> w)"
   check "mixed associativity on both sides and non-associative operators" $
     map (renderExpr custom)
       [apply :@ (otherOp :@ "x" :@ "y") :@ "z",otherOp :@ "x" :@ (apply :@ "y" :@ "z"),
@@ -78,7 +78,7 @@ checkPrinter = do
       valid = law [vars,Define "f" (lam "a" "a"),Assuming "x" "y"] (local :@ "x")
   check "definition and premise scope across an equality chain" $
     validateLaw valid == Right valid &&
-    equation valid == "let f = \\a -> a in\nx = y  ⇒  f x = y = x"
+    equation valid == "let f = \\a -> a in\nx ≡ y  ⇒  f x ≡ y ≡ x"
   forM_
     [ law [] "x", law [vars] "typo", law [vars,vars] "x"
     , law [vars] (lam "x" "x"), law [vars] (Lambda ("a" :| ["a"]) "a")

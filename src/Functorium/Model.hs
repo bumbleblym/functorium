@@ -133,7 +133,7 @@ data Catalogue = Catalogue
 
 -- | The schema accepted and emitted by the Aeson instances.
 schemaVersion :: Int
-schemaVersion = 7
+schemaVersion = 8
 
 instance ToJSON Example
 instance FromJSON Example
@@ -212,7 +212,7 @@ checkedExport c = do
       declared (PresentationOwner k) = laws . documentation <$> Map.lookup (Form k) (concepts c)
       declared (SetOwner k) = lookup k [(lawSetId s,toList (conditions s)) | s <- lawSets c]
   unless (all (\(owner,_,ls) -> declared owner == Just ls) Book.book) (Left "Changed typed laws")
-  validateReadings (lawRecord c) [(LawRef owner (name l),rendering l) | (owner,_,ls) <- Book.book, l <- ls]
+  validateReadings (lawRecord c) [(LawRef owner (name l),equation l) | (owner,_,ls) <- Book.book, l <- ls]
   let bytes = encode c
   -- The decoder also checks the hierarchy against its stored projection.
   decoded <- either (Left . Text.pack) Right (eitherDecode bytes)

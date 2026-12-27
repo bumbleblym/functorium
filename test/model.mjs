@@ -304,7 +304,9 @@ if (hasLayers) {
   assert.match(proposalDetails('Category'),/semigroupoids-.*classes.dot/)
   assert.match(proposalDetails('Decide'),/Decide → Decidable · inherited/)
   assert.match(proposalDetails('Arrow'),/Arrow restates Strong/)
-  assert.match(proposalDetails('Arrow'),/src\/Data\/Profunctor\/Strong.hs/)
+  assert.match(proposalDetails('Arrow'),catalogue.schemaVersion >= 8
+    ? /docs\/src\/Data\.Profunctor\.Strong\.html#line-[1-9][0-9]*/
+    : /src\/Data\/Profunctor\/Strong.hs/)
   assert.equal(proposalsFor('Arrow').find(c=>c.key==='restate/Arrow/Strong').assessment[0],'Supported')
   assert.match(proposalDetails('ArrowChoice'),/ArrowChoice restates Choice/)
   assert.match(proposalDetails('ComonadApply'),/Counterexample/)

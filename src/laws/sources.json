@@ -1,0 +1,712 @@
+[
+  {
+    "sourcePin": {"kind": "moduleSource", "contents": ["ghc-internal", "9.1204.0", "GHC.Internal.Base"]},
+    "windows": [
+      [557, "-- [Associativity] @x '<>' (y '<>' z) = (x '<>' y) '<>' z@"],
+      [562, "-- [Unit]: @'sconcat' ('pure' x) = x@"],
+      [563, "-- [Multiplication]: @'sconcat' ('join' xss) = 'sconcat' ('fmap' 'sconcat' xss)@"],
+      [567, "        -- | An associative operation."],
+      [608, "        -- The default definition will raise an exception for a multiplier that is @<= 0@.\n        -- This may be overridden with an implementation that is total. For monoids\n        -- it is preferred to use 'stimesMonoid'."],
+      [612, "        -- By making this a member of the class, idempotent semigroups\n        -- and monoids can upgrade this to execute in \\(\\mathcal{O}(1)\\) by\n        -- picking @stimes = 'Data.Semigroup.stimesIdempotent'@ or @stimes =\n        -- 'Data.Semigroup.stimesIdempotentMonoid'@ respectively."],
+      [652, "-- [Right identity] @x '<>' 'mempty' = x@"],
+      [653, "-- [Left identity]  @'mempty' '<>' x = x@"],
+      [654, "-- [Associativity]  @x '<>' (y '<>' z) = (x '<>' y) '<>' z@ ('Semigroup' law)"],
+      [655, "-- [Concatenation]  @'mconcat' = 'foldr' ('<>') 'mempty'@"],
+      [660, "-- [Unit]: @'mconcat' ('pure' x) = x@"],
+      [661, "-- [Multiplication]: @'mconcat' ('join' xss) = 'mconcat' ('fmap' 'mconcat' xss)@"],
+      [662, "-- [Subclass]: @'mconcat' ('toList' xs) = 'sconcat' xs@"],
+      [674, "        -- | Identity of 'mappend'"],
+      [686, "        -- | An associative operation"],
+      [688, "        -- __NOTE__: This method is redundant and has the default\n        -- implementation @'mappend' = ('<>')@ since /base-4.11.0.0/.\n        -- Should it be implemented manually, since 'mappend' is a synonym for\n        -- ('<>'), it is expected that the two functions are defined the same\n        -- way. In a future GHC release 'mappend' will be removed from 'Monoid'."],
+      [961, "[Identity]    @'fmap' 'id' == 'id'@"],
+      [962, "[Composition] @'fmap' (f . g) == 'fmap' f . 'fmap' g@"],
+      [1024, "    -- The default definition is @'fmap' . 'const'@, but this may be\n    -- overridden with a more efficient version."],
+      [1045, "-- A minimal complete definition must include implementations of 'pure'\n-- and of either '<*>' or 'liftA2'. If it defines both, then they must behave\n-- the same as their default definitions:\n--\n--      @('<*>') = 'liftA2' 'id'@"],
+      [1051, "--      @'liftA2' f x y = f 'Prelude.<$>' x '<*>' y@"],
+      [1057, "--      @'pure' 'id' '<*>' v = v@"],
+      [1061, "--      @'pure' (.) '<*>' u '<*>' v '<*>' w = u '<*>' (v '<*>' w)@"],
+      [1065, "--      @'pure' f '<*>' 'pure' x = 'pure' (f x)@"],
+      [1069, "--      @u '<*>' 'pure' y = 'pure' ('$' y) '<*>' u@"],
+      [1075, "--   * @u '*>' v = ('id' '<$' u) '<*>' v@"],
+      [1077, "--   * @u '<*' v = 'liftA2' 'const' u v@"],
+      [1081, "--   * @'fmap' f x = 'pure' f '<*>' x@"],
+      [1084, "-- It may be useful to note that supposing\n--\n--      @forall x y. p (q x y) = f x . g y@\n--\n-- it follows from the above that\n--\n--      @'liftA2' p ('liftA2' q u v) = 'liftA2' f u . 'liftA2' g v@"],
+      [1093, "-- If @f@ is also a 'Monad', it should satisfy\n--\n--   * @'pure' = 'return'@"],
+      [1097, "--   * @m1 '<*>' m2 = m1 '>>=' (\\\\x1 -> m2 '>>=' (\\\\x2 -> 'return' (x1 x2)))@"],
+      [1099, "--   * @('*>') = ('>>')@"],
+      [1140, "    -- Some functors support an implementation of 'liftA2' that is more\n    -- efficient than the default one. In particular, if 'fmap' is an\n    -- expensive operation, it is likely better to use 'liftA2' than to\n    -- 'fmap' over the structure and then use '<*>'."],
+      [1308, "[Left identity]  @'return' a '>>=' k  =  k a@"],
+      [1309, "[Right identity] @m '>>=' 'return'  =  m@"],
+      [1310, "[Associativity]  @m '>>=' (\\\\x -> k x '>>=' h)  =  (m '>>=' k) '>>=' h@"],
+      [1314, "* @'pure' = 'return'@"],
+      [1315, "* @m1 '<*>' m2 = m1 '>>=' (\\\\x1 -> m2 '>>=' (\\\\x2 -> 'return' (x1 x2)))@"],
+      [1319, "* @'fmap' f xs  =  xs '>>=' 'return' . f@"],
+      [1320, "* @('>>') = ('*>')@"],
+      [1322, "and that 'pure' and ('<*>') satisfy the applicative functor laws."],
+      [1338, "    -- An alternative name for this function is \\'bind\\', but some people\n    -- may refer to it as \\'flatMap\\', which results from it being equivalent\n    -- to\n    --\n    -- @\\\\x f -> 'join' ('fmap' f x) :: Monad m => m a -> (a -> m b) -> m b@\n    --\n    -- which can be seen as mapping a value with\n    -- @Monad m => m a -> m (m b)@ and then \\'flattening\\' @m (m b)@ to @m b@ using 'join'."],
+      [1352, "    -- \\'@as '>>' bs@\\' can be understood as the @do@ expression\n    --\n    -- @\n    -- do as\n    --    bs\n    -- @\n    --\n    -- or in terms of @'(>>=)'@ as\n    --\n    -- > as >>= const bs"],
+      [1367, "    -- This function should /not/ be different from its default implementation\n    -- as 'pure'. The justification for the existence of this function is\n    -- merely historic."],
+      [1587, "-- If defined, 'some' and 'many' should be the least solutions\n-- of the equations:"],
+      [1590, "-- * @'some' v = (:) 'Prelude.<$>' v '<*>' 'many' v@"],
+      [1592, "-- * @'many' v = 'some' v '<|>' 'pure' []@"],
+      [1607, "    -- > empty <|> a     == a"],
+      [1608, "    -- > a     <|> empty == a"],
+      [1610, "    -- | An associative binary operation"],
+      [1671, "   -- | The identity of 'mplus'.  It should also satisfy the equations"],
+      [1673, "   -- > mzero >>= f  =  mzero"],
+      [1674, "   -- > v >> mzero   =  mzero"],
+      [1679, "   -- mzero = 'empty'"],
+      [1684, "   -- | An associative operation. The default definition is\n   --\n   -- @\n   -- mplus = ('<|>')"]
+    ]
+  },
+  {
+    "sourcePin": {"kind": "moduleSource", "contents": ["ghc-internal", "9.1204.0", "GHC.Internal.Control.Monad.Fail"]},
+    "windows": [
+      [26, "-- Instances of 'MonadFail' should satisfy the following law: @fail s@ should\n-- be a left zero for 'Control.Monad.>>=',\n--\n-- @\n-- fail s >>= f  =  fail s"],
+      [33, "-- If your 'Monad' is also 'Control.Monad.MonadPlus', a popular definition is\n--\n-- @\n-- fail _ = mzero"],
+      [39, "-- @fail s@ should be an action that runs in the monad itself, not an\n-- exception (except in instances of @MonadIO@).  In particular,\n-- @fail@ should not be implemented in terms of @error@."]
+    ]
+  },
+  {
+    "sourcePin": {"kind": "moduleSource", "contents": ["ghc-internal", "9.1204.0", "GHC.Internal.Control.Monad.Fix"]},
+    "windows": [
+      [47, "--      @'mfix' ('Control.Monad.return' . h)  =  'Control.Monad.return' ('fix' h)@"],
+      [50, "--      @'mfix' (\\\\x -> a >>= \\\\y -> f x y)  =  a >>= \\\\y -> 'mfix' (\\\\x -> f x y)@"],
+      [53, "--      @'mfix' ('Control.Monad.liftM' h . f)  =  'Control.Monad.liftM' h ('mfix' (f . h))@,\n--      for strict @h@."],
+      [57, "--      @'mfix' (\\\\x -> 'mfix' (\\\\y -> f x y))  =  'mfix' (\\\\x -> f x x)@"],
+      [63, "        -- @'mfix' f@ executes the action @f@ only once, with the eventual\n        -- output fed back as the input.  Hence @f@ should not be strict,\n        -- for then @'mfix' f@ would diverge."]
+    ]
+  },
+  {
+    "sourcePin": {"kind": "moduleSource", "contents": ["ghc-internal", "9.1204.0", "GHC.Internal.Control.Monad.Zip"]},
+    "windows": [
+      [38, "-- [Naturality]\n--\n--     @'liftM' (f 'Control.Arrow.***' g) ('mzip' ma mb)\n--         = 'mzip' ('liftM' f ma) ('liftM' g mb)@"],
+      [43, "-- [Information Preservation]\n--\n--     @'liftM' ('Prelude.const' ()) ma = 'liftM' ('Prelude.const' ()) mb@\n--         implies\n--     @'munzip' ('mzip' ma mb) = (ma, mb)@"]
+    ]
+  },
+  {
+    "sourcePin": {"kind": "moduleSource", "contents": ["base", "4.21.3.0", "Data.Semigroup"]},
+    "windows": [[24, "-- prop> (a <> b) <> c == a <> (b <> c)"]]
+  },
+  {
+    "sourcePin": {"kind": "moduleSource", "contents": ["base", "4.21.3.0", "Data.Monoid"]},
+    "windows": [[18, "-- > a <> mempty == mempty <> a == a"]]
+  },
+  {
+    "sourcePin": {"kind": "moduleSource", "contents": ["base", "4.21.3.0", "Data.Foldable"]},
+    "windows": [
+      [958, "-- >     Endo f <> Endo g = Endo (f . g)"],
+      [960, "-- >     mempty = Endo id"],
+      [967, "-- >     Dual a <> Dual b = Dual (b <> a)"],
+      [969, "-- >     mempty = Dual mempty"],
+      [974, "-- The 'foldr' method must be equivalent in value and strictness to replacing\n-- each element __@a@__ of a 'Foldable' structure with __@Endo (f a)@__,\n-- composing these via 'foldMap' and applying the result to the base case\n-- __@z@__:\n--\n-- > foldr f z t = appEndo (foldMap (Endo . f) t ) z"],
+      [981, "-- Likewise, the 'foldl' method must be equivalent in value and strictness\n-- to composing the functions __@flip f a@__ in reverse order and applying\n-- the result to the base case:\n--\n-- > foldl f z t = appEndo (getDual (foldMap (Dual . Endo . flip f) t)) z"],
+      [987, "-- When the elements of the structure are taken from a 'Monoid', the\n-- definition of 'fold' must agree with __@foldMap id@__:\n--\n-- > fold = foldMap id"],
+      [992, "-- The 'length' method must agree with a 'foldMap' mapping each element to\n-- __@Sum 1@__ (The 'Sum' type abstracts numbers as a monoid under addition).\n--\n-- > length = getSum . foldMap (Sum . const 1)"],
+      [997, "-- @sum@, @product@, @maximum@, and @minimum@ should all be essentially\n-- equivalent to @foldMap@ forms, such as\n--\n-- > sum     = getSum     . foldMap' Sum\n-- > product = getProduct . foldMap' Product"],
+      [1005, "-- > sum = foldl' (+) 0"],
+      [1006, "-- > product = foldl' (*) 1"],
+      [1008, "-- If the 'Foldable' structure has a 'Functor' instance, then for every\n-- function __@f@__ mapping the elements into a 'Monoid', it should satisfy:\n--\n-- > foldMap f = fold . fmap f"],
+      [1013, "-- which implies that\n--\n-- > foldMap f . fmap g = foldMap (f . g)"]
+    ]
+  },
+  {
+    "sourcePin": {"kind": "moduleSource", "contents": ["ghc-internal", "9.1204.0", "GHC.Internal.Data.Foldable"]},
+    "windows": [
+      [109, "    -- | Given a structure with elements whose type is a 'Monoid', combine them\n    -- via the monoid's @('<>')@ operator.  This fold is right-associative and\n    -- lazy in the accumulator.  When you need a strict left-associative fold,"],
+      [141, "    -- | Map each element of the structure into a monoid, and combine the\n    -- results with @('<>')@.  This fold is right-associative and lazy in the\n    -- accumulator.  For strict left-associative folds consider 'foldMap''"],
+      [176, "    -- | A left-associative variant of 'foldMap' that is strict in the\n    -- accumulator.  Use this method for strict reduction when partial\n    -- results are merged via @('<>')@."],
+      [202, "    -- | Right-associative fold of a structure, lazy in the accumulator."],
+      [204, "    -- In the case of lists, 'foldr', when applied to a binary operator, a\n    -- starting value (typically the right-identity of the operator), and a\n    -- list, reduces the list using the binary operator, from right to left:\n    --\n    -- > foldr f z [x1, x2, ..., xn] == x1 `f` (x2 `f` ... (xn `f` z)...)"],
+      [210, "    -- Note that since the head of the resulting expression is produced by an\n    -- application of the operator to the first element of the list, given an\n    -- operator lazy in its right argument, 'foldr' can produce a terminating\n    -- expression from an unbounded list."],
+      [215, "    -- For a general 'Foldable' structure this should be semantically identical\n    -- to,\n    --\n    -- @foldr f z = 'List.foldr' f z . 'toList'@"],
+      [266, "    -- | 'foldr'' is a variant of 'foldr' that performs strict reduction from\n    -- right to left, i.e. starting with the right-most element.  The input\n    -- structure /must/ be finite, otherwise 'foldr'' runs out of space\n    -- (/diverges/)."],
+      [271, "    -- If you want a strict right fold in constant space, you need a structure\n    -- that supports faster than /O(n)/ access to the right-most element, such\n    -- as @Seq@ from the @containers@ package.\n    --\n    -- This method does not run in constant space for structures such as lists\n    -- that don't support efficient right-to-left iteration and so require\n    -- /O(n)/ space to perform right-to-left reduction.  Use of this method\n    -- with such a structure is a hint that the chosen structure may be a poor\n    -- fit for the task at hand.  If the order in which the elements are\n    -- combined is not important, use 'foldl'' instead."],
+      [289, "    -- | Left-associative fold of a structure, lazy in the accumulator.  This\n    -- is rarely what you want, but can work well for structures with efficient\n    -- right-to-left sequencing and an operator that is lazy in its left\n    -- argument."],
+      [294, "    -- In the case of lists, 'foldl', when applied to a binary operator, a\n    -- starting value (typically the left-identity of the operator), and a\n    -- list, reduces the list using the binary operator, from left to right:\n    --\n    -- > foldl f z [x1, x2, ..., xn] == (...((z `f` x1) `f` x2) `f`...) `f` xn"],
+      [300, "    -- Note that to produce the outermost application of the operator the\n    -- entire input list must be traversed.  Like all left-associative folds,\n    -- 'foldl' will diverge if given an infinite list."],
+      [304, "    -- If you want an efficient strict left-fold, you probably want to use\n    -- 'foldl'' instead of 'foldl'.  The reason for this is that the latter\n    -- does not force the /inner/ results (e.g. @z \\`f\\` x1@ in the above\n    -- example) before applying them to the operator (e.g. to @(\\`f\\` x2)@).\n    -- This results in a thunk chain /O(n)/ elements long, which then must be\n    -- evaluated from the outside-in."],
+      [311, "    -- For a general 'Foldable' structure this should be semantically identical\n    -- to:\n    --\n    -- @foldl f z = 'List.foldl' f z . 'toList'@"],
+      [344, "    -- | Left-associative fold of a structure but with strict application of\n    -- the operator.\n    --\n    -- This ensures that each step of the fold is forced to Weak Head Normal\n    -- Form before being applied, avoiding the collection of thunks that would\n    -- otherwise occur.  This is often what you want to strictly reduce a\n    -- finite structure to a single strict result (e.g. 'sum')."],
+      [352, "    -- For a general 'Foldable' structure this should be semantically identical\n    -- to,\n    --\n    -- @foldl' f z = 'List.foldl'' f z . 'toList'@"],
+      [370, "    -- | A variant of 'foldr' that has no base case,\n    -- and thus may only be applied to non-empty structures.\n    --\n    -- This function is non-total and will raise a runtime exception if the\n    -- structure happens to be empty."],
+      [408, "    -- | A variant of 'foldl' that has no base case,\n    -- and thus may only be applied to non-empty structures.\n    --\n    -- This function is non-total and will raise a runtime exception if the\n    -- structure happens to be empty."],
+      [414, "    -- @'foldl1' f = 'List.foldl1' f . 'toList'@"],
+      [468, "    -- For lists, 'toList' is the identity:"],
+      [478, "    -- | Test whether the structure is empty.  The default implementation is\n    -- Left-associative and lazy in both the initial element and the\n    -- accumulator.  Thus optimised for structures where the first element can\n    -- be accessed in constant time.  Structures where this is not the case\n    -- should have a non-default implementation."],
+      [507, "    -- Instances for structures that can compute the element count faster\n    -- than via element-by-element counting, should provide a specialised\n    -- implementation."],
+      [558, "    -- | The largest element of a non-empty structure. This function is\n    -- equivalent to @'foldr1' 'max'@, and its behavior on structures with\n    -- multiple largest elements depends on the relevant implementation of\n    -- 'max'. For the default implementation of 'max' (@max x y = if x <= y\n    -- then y else x@), structure order is used as a tie-breaker: if there are\n    -- multiple largest elements, the rightmost of them is chosen (this is\n    -- equivalent to @'maximumBy' 'compare'@)."],
+      [566, "    -- This function is non-total and will raise a runtime exception if the\n    -- structure happens to be empty.  A structure that supports random access"],
+      [567, "    -- structure happens to be empty.  A structure that supports random access\n    -- and maintains its elements in order should provide a specialised\n    -- implementation to return the maximum in faster than linear time."],
+      [592, "    -- | The least element of a non-empty structure. This function is\n    -- equivalent to @'foldr1' 'min'@, and its behavior on structures with\n    -- multiple largest elements depends on the relevant implementation of\n    -- 'min'. For the default implementation of 'min' (@min x y = if x <= y\n    -- then x else y@), structure order is used as a tie-breaker: if there are\n    -- multiple least elements, the leftmost of them is chosen (this is\n    -- equivalent to @'minimumBy' 'compare'@)."],
+      [600, "    -- This function is non-total and will raise a runtime exception if the\n    -- structure happens to be empty.  A structure that supports random access"],
+      [601, "    -- structure happens to be empty.  A structure that supports random access\n    -- and maintains its elements in order should provide a specialised\n    -- implementation to return the minimum in faster than linear time."]
+    ]
+  },
+  {
+    "sourcePin": {"kind": "moduleSource", "contents": ["base", "4.21.3.0", "Data.Foldable1"]},
+    "windows": [
+      [92, "    -- | Given a structure with elements whose type is a 'Semigroup', combine\n    -- them via the semigroup's @('<>')@ operator. This fold is\n    -- right-associative and lazy in the accumulator. When you need a strict"],
+      [101, "    -- | Map each element of the structure to a semigroup, and combine the\n    -- results with @('<>')@. This fold is right-associative and lazy in the\n    -- accumulator. For strict left-associative folds consider 'foldMap1''"],
+      [113, "    -- | A left-associative variant of 'foldMap1' that is strict in the\n    -- accumulator. Use this for strict reduction when partial results are\n    -- merged via @('<>')@."],
+      [181, "    -- | Right-associative fold of a structure, lazy in the accumulator."],
+      [183, "    -- In case of 'NonEmpty' lists, 'foldrMap1', when given a function @f@, a\n    -- binary operator @g@, and a list, reduces the list using @g@ from right to\n    -- left applying @f@ to the rightmost element:\n    --\n    -- > foldrMap1 f g (x1 :| [x2, ..., xn1, xn]) == x1 `g` (x2 `g` ... (xn1 `g` (f xn))...)"],
+      [189, "    -- Note that since the head of the resulting expression is produced by\n    -- an application of @g@ to the first element of the list, if @g@ is lazy\n    -- in its right argument, 'foldrMap1' can produce a terminating expression\n    -- from an unbounded list."],
+      [194, "    -- For a general 'Foldable1' structure this should be semantically identical\n    -- to:\n    --\n    -- @foldrMap1 f g = foldrMap1 f g . 'toNonEmpty'@"],
+      [207, "    -- | Left-associative fold of a structure but with strict application of the\n    -- operator.\n    --\n    -- This ensures that each step of the fold is forced to Weak Head Normal\n    -- Form before being applied, avoiding the collection of thunks that would\n    -- otherwise occur. This is often what you want to strictly reduce a\n    -- finite structure to a single strict result."],
+      [215, "    -- For a general 'Foldable1' structure this should be semantically identical\n    -- to:\n    --\n    -- @foldlMap1' f z = foldlMap1' f z . 'toNonEmpty'@"],
+      [233, "    -- | Left-associative fold of a structure, lazy in the accumulator.  This is\n    -- rarely what you want, but can work well for structures with efficient\n    -- right-to-left sequencing and an operator that is lazy in its left\n    -- argument."],
+      [238, "    -- In case of 'NonEmpty' lists, 'foldlMap1', when given a function @f@, a\n    -- binary operator @g@, and a list, reduces the list using @g@ from left to\n    -- right applying @f@ to the leftmost element:\n    --\n    -- > foldlMap1 f g (x1 :| [x2, ..., xn]) == (...(((f x1) `g` x2) `g`...) `g` xn"],
+      [244, "    -- Note that to produce the outermost application of the operator the entire\n    -- input list must be traversed. This means that 'foldlMap1' will diverge if\n    -- given an infinite list."],
+      [248, "    -- If you want an efficient strict left-fold, you probably want to use\n    -- 'foldlMap1''  instead of 'foldlMap1'. The reason for this is that the\n    -- latter does not force the /inner/ results (e.g. @(f x1) \\`g\\` x2@ in the\n    -- above example) before applying them to the operator (e.g. to\n    -- @(\\`g\\` x3)@). This results in a thunk chain \\(O(n)\\) elements long,\n    -- which then must be evaluated from the outside-in."],
+      [255, "    -- For a general 'Foldable1' structure this should be semantically identical\n    -- to:\n    --\n    -- @foldlMap1 f g = foldlMap1 f g . 'toNonEmpty'@"],
+      [268, "    -- | 'foldrMap1'' is a variant of 'foldrMap1' that performs strict reduction\n    -- from right to left, i.e. starting with the right-most element. The input\n    -- structure /must/ be finite, otherwise 'foldrMap1'' runs out of space\n    -- (/diverges/)."],
+      [273, "    -- If you want a strict right fold in constant space, you need a structure\n    -- that supports faster than \\(O(n)\\) access to the right-most element.\n    --\n    -- This method does not run in constant space for structures such as\n    -- 'NonEmpty' lists that don't support efficient right-to-left iteration and\n    -- so require \\(O(n)\\) space to perform right-to-left reduction. Use of this\n    -- method with such a structure is a hint that the chosen structure may be a\n    -- poor fit for the task at hand. If the order in which the elements are\n    -- combined is not important, use 'foldlMap1'' instead."]
+    ]
+  },
+  {
+    "sourcePin": {"kind": "moduleSource", "contents": ["base", "4.21.3.0", "Data.Traversable"]},
+    "windows": [
+      [174, "-- prop> null ts ==> traverse g ts == pure ts"],
+      [211, "-- prop> List.length (mapM g ts) == List.product (fmap (List.length . g) ts)"],
+      [842, "-- prop> null ts ==> traverseC g ts = Const mempty"],
+      [843, "-- prop> traverseC g (prepend x xs) = Const (g x) <> traverseC g xs"],
+      [977, "-- prop> liftA2 f (pure x) ys == fmap (f x) ys"],
+      [1038, "-- [Naturality]\n--   @t . 'traverse' f = 'traverse' (t . f)@\n--   for every applicative transformation @t@"],
+      [1043, "--   @'traverse' 'Identity' = 'Identity'@"],
+      [1046, "--   @'traverse' ('Data.Functor.Compose.Compose' . 'fmap' g . f)\n--     = 'Data.Functor.Compose.Compose' . 'fmap' ('traverse' g) . 'traverse' f@"],
+      [1051, "-- [Naturality]\n--   @t . 'sequenceA' = 'sequenceA' . 'fmap' t@\n--   for every applicative transformation @t@"],
+      [1056, "--   @'sequenceA' . 'fmap' 'Identity' = 'Identity'@"],
+      [1059, "--   @'sequenceA' . 'fmap' 'Data.Functor.Compose.Compose'\n--     = 'Data.Functor.Compose.Compose' . 'fmap' 'sequenceA' . 'sequenceA'@"],
+      [1069, "-- t ('pure' x) = 'pure' x"],
+      [1070, "-- t (f '<*>' x) = t f '<*>' t x"],
+      [1077, "-- A result of the naturality law is a purity law for 'traverse'\n--\n-- @'traverse' 'pure' = 'pure'@"],
+      [1083, "--  * In the 'Functor' instance, 'fmap' should be equivalent to traversal\n--    with the identity applicative functor ('fmapDefault')."],
+      [1086, "--  * In the 'Foldable' instance, 'Data.Foldable.foldMap' should be\n--    equivalent to traversal with a constant applicative functor\n--    ('foldMapDefault')."],
+      [1109, "--  * \\\"An Investigation of the Laws of Traversals\\\",\n--    by Mauro Jaskelioff and Ondrej Rypacek,\n--    in /Mathematically-Structured Functional Programming/, 2012, online at\n--    <http://arxiv.org/pdf/1202.2919>."]
+    ]
+  },
+  {
+    "sourcePin": {"kind": "moduleSource", "contents": ["ghc-internal", "9.1204.0", "GHC.Internal.Data.Traversable"]},
+    "windows": [
+      [84, "    -- | Map each element of a structure to an action, evaluate these actions\n    -- from left to right, and collect the results. For a version that ignores\n    -- the results see 'Data.Foldable.traverse_'."],
+      [117, "    -- | Evaluate each action in the structure from left to right, and\n    -- collect the results. For a version that ignores the results\n    -- see 'Data.Foldable.sequenceA_'."],
+      [148, "    -- | Map each element of a structure to a monadic action, evaluate\n    -- these actions from left to right, and collect the results. For\n    -- a version that ignores the results see 'Data.Foldable.mapM_'."],
+      [162, "    -- | Evaluate each monadic action in the structure from left to\n    -- right, and collect the results. For a version that ignores the\n    -- results see 'Data.Foldable.sequence_'."]
+    ]
+  },
+  {
+    "sourcePin": {"kind": "moduleSource", "contents": ["base", "4.21.3.0", "Data.Bifunctor"]},
+    "windows": [
+      [58, "-- @'second' ≡ 'fmap'@"],
+      [62, "-- @'second' 'id' ≡ 'id'@"],
+      [66, "-- @'bimap' 'id' 'id' ≡ 'id'@"],
+      [71, "-- 'first' 'id' ≡ 'id'"],
+      [77, "-- @'bimap' f g ≡ 'first' f '.' 'second' g@"],
+      [82, "-- 'bimap'  (f '.' g) (h '.' i) ≡ 'bimap' f h '.' 'bimap' g i"],
+      [83, "-- 'first'  (f '.' g) ≡ 'first'  f '.' 'first'  g"],
+      [84, "-- 'second' (f '.' g) ≡ 'second' f '.' 'second' g"],
+      [110, "    -- @'first' f ≡ 'bimap' f 'id'@"],
+      [124, "    -- @'second' ≡ 'bimap' 'id'@"]
+    ]
+  },
+  {
+    "sourcePin": {"kind": "moduleSource", "contents": ["base", "4.21.3.0", "Data.Bifoldable"]},
+    "windows": [
+      [71, "-- >   bifoldMap f _ (Left  a) = f a"],
+      [72, "-- >   bifoldMap _ g (Right b) = g b"],
+      [75, "-- >   bifoldr f g z (a, b) = f a (g b z)"],
+      [84, "-- >   bifoldr f g z (BiList as bs) = foldr f (foldr g z bs) as"],
+      [91, "-- 'bifold' ≡ 'bifoldMap' 'id' 'id'"],
+      [92, "-- 'bifoldMap' f g ≡ 'bifoldr' ('mappend' . f) ('mappend' . g) 'mempty'"],
+      [93, "-- 'bifoldr' f g z t ≡ 'appEndo' ('bifoldMap' (Endo . f) (Endo . g) t) z"],
+      [96, "-- If the type is also an instance of 'Foldable', then\n-- it must satisfy (up to laziness):"],
+      [100, "-- 'bifoldl' 'const' ≡ 'foldl'"],
+      [101, "-- 'bifoldr' ('flip' 'const') ≡ 'foldr'"],
+      [102, "-- 'bifoldMap' ('const' 'mempty') ≡ 'foldMap'"],
+      [108, "-- 'bifoldMap' f g ≡ 'bifold' . 'Data.Bifunctor.bimap' f g"],
+      [114, "-- 'bifoldMap' f g . 'Data.Bifunctor.bimap' h i ≡ 'bifoldMap' (f . h) (g . i)"],
+      [171, "  -- Given a hypothetical function @toEitherList :: p a b -> [Either a b]@\n  -- yielding a list of all elements of a structure in order, the following\n  -- would hold:\n  --\n  -- @'bifoldr' f g z ≡ 'foldr' ('either' f g) z . toEitherList@"],
+      [199, "  -- | Combines the elements of a structure in a left associative manner. Given\n  -- a hypothetical function @toEitherList :: p a b -> [Either a b]@ yielding a\n  -- list of all elements of a structure in order, the following would hold:\n  --\n  -- @'bifoldl' f g z\n  --     ≡ 'foldl' (\\acc -> 'either' (f acc) (g acc)) z . toEitherList@"],
+      [206, "  -- Note that if you want an efficient left-fold, you probably want to use\n  -- 'bifoldl'' instead of 'bifoldl'. The reason is that the latter does not\n  -- force the \"inner\" results, resulting in a thunk chain which then must be\n  -- evaluated from the outside-in."]
+    ]
+  },
+  {
+    "sourcePin": {"kind": "moduleSource", "contents": ["base", "4.21.3.0", "Data.Bitraversable"]},
+    "windows": [
+      [55, "-- [Naturality]\n--   @'bitraverse' (t . f) (t . g) ≡ t . 'bitraverse' f g@\n--   for every applicative transformation @t@"],
+      [60, "--   @'bitraverse' 'Identity' 'Identity' ≡ 'Identity'@"],
+      [62, "-- [Composition]\n--   @'Data.Functor.Compose.Compose' .\n--    'fmap' ('bitraverse' g1 g2) .\n--    'bitraverse' f1 f2\n--     ≡ 'bitraverse' ('Data.Functor.Compose.Compose' . 'fmap' g1 . f1)\n--                  ('Data.Functor.Compose.Compose' . 'fmap' g2 . f2)@"],
+      [76, "-- t ('pure' x) ≡ 'pure' x"],
+      [77, "-- t (f '<*>' x) ≡ t f '<*>' t x"],
+      [87, "-- >   bitraverse f _ (Left x) = Left <$> f x"],
+      [88, "-- >   bitraverse _ g (Right y) = Right <$> g y"],
+      [91, "-- >   bitraverse f g (x, y) = (,) <$> f x <*> g y"],
+      [96, "-- 'bimap' f g ≡ 'runIdentity' . 'bitraverse' ('Identity' . f) ('Identity' . g)"],
+      [97, "-- 'bifoldMap' f g ≡ 'getConst' . 'bitraverse' ('Const' . f) ('Const' . g)"],
+      [102, "-- If the type is also an instance of 'Traversable', then\n-- it must satisfy (up to laziness):"],
+      [106, "-- 'traverse' ≡ 'bitraverse' 'pure'"],
+      [115, "  -- @'bitraverse' f g ≡ 'bisequenceA' . 'bimap' f g@"]
+    ]
+  },
+  {
+    "sourcePin": {"kind": "moduleSource", "contents": ["ghc-internal", "9.1204.0", "GHC.Internal.Control.Category"]},
+    "windows": [
+      [94, "    -- [Right identity] @f '.' 'id'  =  f@"],
+      [95, "    -- [Left identity]  @'id' '.' f  =  f@"],
+      [102, "    -- [Associativity]  @f '.' (g '.' h)  =  (f '.' g) '.' h@"]
+    ]
+  },
+  {
+    "sourcePin": {"kind": "moduleSource", "contents": ["ghc-internal", "9.1204.0", "GHC.Internal.Control.Arrow"]},
+    "windows": [
+      [71, "--  * @'arr' id = 'id'@"],
+      [73, "--  * @'arr' (f >>> g) = 'arr' f >>> 'arr' g@"],
+      [75, "--  * @'first' ('arr' f) = 'arr' ('first' f)@"],
+      [77, "--  * @'first' (f >>> g) = 'first' f >>> 'first' g@"],
+      [79, "--  * @'first' f >>> 'arr' 'fst' = 'arr' 'fst' >>> f@"],
+      [81, "--  * @'first' f >>> 'arr' ('id' *** g) = 'arr' ('id' *** g) >>> 'first' f@"],
+      [83, "--  * @'first' ('first' f) >>> 'arr' assoc = 'arr' assoc >>> 'first' f@\n--\n-- where\n--\n-- > assoc ((a,b),c) = (a,(b,c))"],
+      [267, "    -- | An associative operation with identity 'zeroArrow'."],
+      [279, "--  * @'left' ('arr' f) = 'arr' ('left' f)@"],
+      [281, "--  * @'left' (f >>> g) = 'left' f >>> 'left' g@"],
+      [283, "--  * @f >>> 'arr' 'Left' = 'arr' 'Left' >>> 'left' f@"],
+      [285, "--  * @'left' f >>> 'arr' ('id' +++ g) = 'arr' ('id' +++ g) >>> 'left' f@"],
+      [287, "--  * @'left' ('left' f) >>> 'arr' assocsum = 'arr' assocsum >>> 'left' f@"],
+      [369, "--  * @'first' ('arr' (\\\\x -> 'arr' (\\\\y -> (x,y)))) >>> 'app' = 'id'@"],
+      [371, "--  * @'first' ('arr' (g >>>)) >>> 'app' = 'second' g >>> 'app'@"],
+      [373, "--  * @'first' ('arr' (>>> h)) >>> 'app' = 'app' >>> h@"],
+      [422, "-- | The 'loop' operator expresses computations in which an output value\n-- is fed back as input, although the computation occurs only once."],
+      [428, "--      @'loop' ('arr' f) = 'arr' (\\\\ b -> 'fst' ('fix' (\\\\ (c,d) -> f (b,d))))@"],
+      [431, "--      @'loop' ('first' h >>> f) = h >>> 'loop' f@"],
+      [434, "--      @'loop' (f >>> 'first' h) = 'loop' f >>> h@"],
+      [437, "--      @'loop' (f >>> 'arr' ('id' *** k)) = 'loop' ('arr' ('id' *** k) >>> f)@"],
+      [440, "--      @'loop' ('loop' f) = 'loop' ('arr' unassoc >>> f >>> 'arr' assoc)@"],
+      [443, "--      @'second' ('loop' f) = 'loop' ('arr' assoc >>> 'second' f >>> 'arr' unassoc)@"]
+    ]
+  },
+  {
+    "sourcePin": {"kind": "moduleSource", "contents": ["base", "4.21.3.0", "Data.Functor.Contravariant"]},
+    "windows": [
+      [82, "--   contramap f (Predicate p) = Predicate (p . f)"],
+      [92, "-- [Identity]    @'contramap' 'id'      = 'id'@"],
+      [93, "-- [Composition] @'contramap' (g . f) = 'contramap' f . 'contramap' g@"],
+      [103, "  -- The default definition is @'contramap' . 'const'@, but this may be\n  -- overridden with a more efficient version."]
+    ]
+  },
+  {
+    "sourcePin": {"kind": "moduleSource", "contents": ["semigroupoids", "6.0.2", "Data.Functor.Bind.Class"]},
+    "windows": [
+      [134, "-- ('.') '<$>' u '<.>' v '<.>' w = u '<.>' (v '<.>' w)"],
+      [135, "-- x '<.>' (f '<$>' y) = ('.' f) '<$>' x '<.>' y"],
+      [136, "-- f '<$>' (x '<.>' y) = (f '.') '<$>' x '<.>' y"],
+      [139, "-- The laws imply that `.>` and `<.` really ignore their\n-- left and right results, respectively, and really\n-- return their right and left results, respectively.\n-- Specifically,\n--\n-- @\n-- (mf '<$>' m) '.>' (nf '<$>' n) = nf '<$>' (m '.>' n)"],
+      [146, "-- (mf '<$>' m) '<.' (nf '<$>' n) = mf '<$>' (m '<.' n)"],
+      [152, "  -- | @ a '.>' b = 'const' 'id' '<$>' a '<.>' b @"],
+      [156, "  -- | @ a '<.' b = 'const' '<$>' a '<.>' b @"],
+      [523, "-- > join = (>>- id)"],
+      [524, "-- > m >>- f = join (fmap f m)"],
+      [528, "-- > induced definition of <.>: f <.> x = f >>- (<$> x)"],
+      [532, "-- > associativity of (>>-):    (m >>- f) >>- g == m >>- (\\x -> f x >>- g)"],
+      [533, "-- > associativity of join:     join . join = join . fmap join"],
+      [537, "-- > associativity of (->-): (f ->- g) ->- h = f ->- (g ->- h)"]
+    ]
+  },
+  {
+    "sourcePin": {"kind": "moduleSource", "contents": ["semigroupoids", "6.0.2", "Data.Functor.Alt"]},
+    "windows": [
+      [91, "-- > <!> is associative:             (a <!> b) <!> c = a <!> (b <!> c)"],
+      [92, "-- > <$> left-distributes over <!>:  f <$> (a <!> b) = (f <$> a) <!> (f <$> b)"],
+      [94, "-- If extended to an 'Alternative' then '<!>' should equal '<|>'."],
+      [96, "-- Ideally, an instance of 'Alt' also satisfies the \\\"left distribution\\\" law of\n-- MonadPlus with respect to '<.>':\n--\n-- > <.> right-distributes over <!>: (a <!> b) <.> c = (a <.> c) <!> (b <.> c)"],
+      [101, "-- 'IO', @'Either' a@, @'ExceptT' e m@ and 'GHC.Conc.STM' instead satisfy the\n-- \\\"left catch\\\" law:\n--\n-- > pure a <!> b = pure a"],
+      [106, "-- 'Maybe' and 'Identity' satisfy both \\\"left distribution\\\" and \\\"left catch\\\"."],
+      [116, "-- > (m <!> n) >>- f = (m >>- f) <!> (m >>- f)"],
+      [117, "-- > (m <!> n) >>= f = (m >>= f) <!> (m >>= f)"]
+    ]
+  },
+  {
+    "sourcePin": {"kind": "moduleSource", "contents": ["semigroupoids", "6.0.2", "Data.Functor.Plus"]},
+    "windows": [
+      [75, "-- > zero <!> m = m"],
+      [76, "-- > m <!> zero = m"],
+      [78, "-- If extended to an 'Alternative' then 'zero' should equal 'empty'."]
+    ]
+  },
+  {
+    "sourcePin": {"kind": "moduleSource", "contents": ["semigroupoids", "6.0.2", "Data.Functor.Extend"]},
+    "windows": [
+      [57, "  -- > duplicated = extended id"],
+      [58, "  -- > fmap (fmap f) . duplicated = duplicated . fmap f"],
+      [61, "  -- > extended f  = fmap f . duplicated"],
+      [229, "-- > extended f . extended g = extended (f . extended g)"],
+      [234, "-- > duplicated . duplicated = fmap duplicated . duplicated"],
+      [239, "-- > extended f = fmap f . duplicated"],
+      [240, "-- > duplicated = extended id"]
+    ]
+  },
+  {
+    "sourcePin": {"kind": "moduleSource", "contents": ["semigroupoids", "6.0.2", "Data.Semigroupoid"]},
+    "windows": [[47, "-- | 'Control.Category.Category' sans 'Control.Category.id'"]]
+  },
+  {
+    "sourcePin": {"kind": "moduleSource", "contents": ["semigroupoids", "6.0.2", "Data.Functor.Contravariant.Divise"]},
+    "windows": [
+      [79, "-- All instances of 'Divisible' should be instances of 'Divise' with\n-- @'divise' = 'divide'@."],
+      [82, "-- If a function is polymorphic over @'Divise' f@ (as opposed to @'Divisible'\n-- f@), we can provide a stronger guarantee: namely, that any input consumed\n-- will be passed to at least one sub-consumer. With @'Divisible' f@, said input\n-- could potentially disappear into the void, as this is possible with\n-- 'conquer'."],
+      [88, "-- Mathematically, a functor being an instance of 'Divise' means that it is\n-- \\\"semigroupoidal\\\" with respect to the contravariant (tupling) Day\n-- convolution.  That is, it is possible to define a function @(f `Day` f)\n-- a -> f a@ in a way that is associative."]
+    ]
+  },
+  {
+    "sourcePin": {"kind": "moduleSource", "contents": ["semigroupoids", "6.0.2", "Data.Functor.Contravariant.Decide"]},
+    "windows": [
+      [64, "-- If one thinks of @f a@ as a consumer of @a@s, then 'decide' allows one\n-- to handle the consumption of a value by choosing to handle it via\n-- exactly one of two independent consumers.  It redirects the input\n-- completely into one of two consumers."],
+      [72, "-- Mathematically, a functor being an instance of 'Decide' means that it is\n-- \\\"semigroupoidal\\\" with respect to the contravariant \\\"either-based\\\" Day\n-- convolution (@data EitherDay f g a = forall b c. EitherDay (f b) (g c) (a -> Either b c)@).\n-- That is, it is possible to define a function @(f `EitherDay` f) a ->\n-- f a@ in a way that is associative."]
+    ]
+  },
+  {
+    "sourcePin": {"kind": "moduleSource", "contents": ["semigroupoids", "6.0.2", "Data.Functor.Contravariant.Conclude"]},
+    "windows": [
+      [79, "-- Mathematically, a functor being an instance of 'Decide' means that it is\n-- \\\"monoidal\\\" with respect to the contravariant \"either-based\" Day\n-- convolution described in the documentation of 'Decide'.  On top of\n-- 'Decide', it adds a way to construct an \\\"identity\\\" @conclude@ where\n-- @decide f x (conclude q) == x@, and @decide g (conclude r) y == y@."]
+    ]
+  },
+  {
+    "sourcePin": {"kind": "moduleSource", "contents": ["comonad", "5.0.10", "Control.Comonad"]},
+    "windows": [
+      [73, "'extend' 'extract'      = 'id'"],
+      [74, "'extract' . 'extend' f  = f"],
+      [75, "'extend' f . 'extend' g = 'extend' (f . 'extend' g)"],
+      [78, "In this case, you may simply set 'fmap' = 'liftW'."],
+      [86, "f '=>=' 'extract'   = f"],
+      [87, "'extract' '=>=' f   = f"],
+      [88, "(f '=>=' g) '=>=' h = f '=>=' (g '=>=' h)"],
+      [95, "'extract' . 'duplicate'      = 'id'"],
+      [96, "'fmap' 'extract' . 'duplicate' = 'id'"],
+      [97, "'duplicate' . 'duplicate'    = 'fmap' 'duplicate' . 'duplicate'"],
+      [100, "In this case you may not rely on the ability to define 'fmap' in\nterms of 'liftW'."],
+      [107, "'extend' f  = 'fmap' f . 'duplicate'"],
+      [108, "'duplicate' = 'extend' id"],
+      [109, "'fmap' f    = 'extend' (f . 'extract')"],
+      [120, "  -- 'extract' . 'fmap' f = f . 'extract'"],
+      [126, "  -- 'duplicate' = 'extend' 'id'"],
+      [127, "  -- 'fmap' ('fmap' f) . 'duplicate' = 'duplicate' . 'fmap' f"],
+      [134, "  -- 'extend' f = 'fmap' f . 'duplicate'"],
+      [224, "-- ('.') '<$>' u '<@>' v '<@>' w = u '<@>' (v '<@>' w)"],
+      [225, "-- 'extract' (p '<@>' q) = 'extract' p ('extract' q)"],
+      [226, "-- 'duplicate' (p '<@>' q) = ('<@>') '<$>' 'duplicate' p '<@>' 'duplicate' q"],
+      [232, "-- ('<*>') = ('<@>')"],
+      [239, "-- a '@>' b = 'const' 'id' '<$>' a '<@>' b"],
+      [240, "-- a '<@' b = 'const' '<$>' a '<@>' b"]
+    ]
+  },
+  {
+    "sourcePin": {"kind": "moduleSource", "contents": ["contravariant", "1.5.6", "Data.Functor.Contravariant.Divisible"]},
+    "windows": [
+      [148, "  -- | Conquer acts as an identity for combining @Divisible@ functors."],
+      [371, "  -- | Acts as identity to 'choose'."],
+      [557, "-- Given the canonical diagonal morphism:\n--\n-- @\n-- delta a = (a,a)\n-- @\n--\n-- @'divide' 'delta'@ should be associative with 'conquer' as a unit\n--\n-- @\n-- 'divide' 'delta' m 'conquer' = m\n-- 'divide' 'delta' 'conquer' m = m\n-- 'divide' 'delta' ('divide' 'delta' m n) o = 'divide' 'delta' m ('divide' 'delta' n o)"],
+      [576, "-- 'divide' f m 'conquer' = 'contramap' ('fst' . f) m"],
+      [577, "-- 'divide' f 'conquer' m = 'contramap' ('snd' . f) m"],
+      [578, "-- 'divide' f ('divide' g m n) o = 'divide' f' m ('divide' 'id' n o) where\n--   f' a = let (bc, d) = f a; (b, c) = g bc in (b, (c, d))"],
+      [599, "-- 'choose' 'Left' m ('lose' f)  = m"],
+      [600, "-- 'choose' 'Right' ('lose' f) m = m"],
+      [601, "-- 'choose' f ('choose' g m n) o = 'choose' f' m ('choose' 'id' n o) where\n--   f' = 'either' ('either' 'id' 'Left' . g) ('Right' . 'Right') . f"],
+      [605, "-- In addition, we expect the same kind of distributive law as is satisfied by the usual\n-- covariant 'Alternative', w.r.t 'Applicative', which should be fully formulated and\n-- added here at some point!"]
+    ]
+  },
+  {
+    "sourcePin": {"kind": "moduleSource", "contents": ["profunctors", "5.6.3", "Data.Profunctor.Unsafe"]},
+    "windows": [
+      [65, "-- @'dimap' 'id' 'id' ≡ 'id'@"],
+      [70, "-- 'lmap' 'id' ≡ 'id'"],
+      [71, "-- 'rmap' 'id' ≡ 'id'"],
+      [76, "-- @'dimap' f g ≡ 'lmap' f '.' 'rmap' g@"],
+      [81, "-- 'dimap' (f '.' g) (h '.' i) ≡ 'dimap' g h '.' 'dimap' f i"],
+      [82, "-- 'lmap' (f '.' g) ≡ 'lmap' g '.' 'lmap' f"],
+      [83, "-- 'rmap' (f '.' g) ≡ 'rmap' f '.' 'rmap' g"],
+      [88, "  -- @'dimap' f g ≡ 'lmap' f '.' 'rmap' g@"],
+      [95, "  -- @'lmap' f ≡ 'dimap' f 'id'@"],
+      [102, "  -- @'rmap' ≡ 'dimap' 'id'@"],
+      [118, "  -- If you implement this combinator with\n  -- 'unsafeCoerce', then you are taking upon yourself\n  -- the obligation that you don't use GADT-like\n  -- tricks to distinguish values."],
+      [123, "  -- If you import \"Data.Profunctor.Unsafe\" you are\n  -- taking upon yourself the obligation that you\n  -- will only call this with a first argument that is\n  -- operationally identity."],
+      [128, "  -- The semantics of this function with respect to bottoms\n  -- should match the default definition:\n  --\n  -- @('Profuctor.Unsafe.#.') ≡ \\\\_ -> \\\\p -> p \\`seq\\` 'rmap' 'coerce' p@"],
+      [147, "  -- If you implement this combinator with\n  -- 'unsafeCoerce', then you are taking upon yourself\n  -- the obligation that you don't use GADT-like\n  -- tricks to distinguish values."],
+      [152, "  -- If you import \"Data.Profunctor.Unsafe\" you are\n  -- taking upon yourself the obligation that you\n  -- will only call this with a second argument that is\n  -- operationally identity."],
+      [157, "  -- @('.#') ≡ \\\\p -> p \\`seq\\` \\\\f -> 'lmap' 'coerce' p@"]
+    ]
+  },
+  {
+    "sourcePin": {"kind": "moduleSource", "contents": ["profunctors", "5.6.3", "Data.Profunctor.Strong"]},
+    "windows": [
+      [72, "  -- 'first'' ≡ 'dimap' 'swap' 'swap' '.' 'second''"],
+      [73, "  -- 'lmap' 'fst' ≡ 'rmap' 'fst' '.' 'first''"],
+      [74, "  -- 'lmap' ('second'' f) '.' 'first'' ≡ 'rmap' ('second'' f) '.' 'first''"],
+      [75, "  -- 'first'' '.' 'first'' ≡ 'dimap' assoc unassoc '.' 'first'' where"],
+      [85, "  -- 'second'' ≡ 'dimap' 'swap' 'swap' '.' 'first''"],
+      [86, "  -- 'lmap' 'snd' ≡ 'rmap' 'snd' '.' 'second''"],
+      [87, "  -- 'lmap' ('first'' f) '.' 'second'' ≡ 'rmap' ('first'' f) '.' 'second''"],
+      [88, "  -- 'second'' '.' 'second'' ≡ 'dimap' unassoc assoc '.' 'second'' where"],
+      [126, "-- | 'Arrow' is 'Strong' 'Category'\ninstance Arrow p => Strong (WrappedArrow p) where\n  first' (WrapArrow k) = WrapArrow (first k)"],
+      [336, "  -- 'unfirst' ≡ 'unsecond' '.' 'dimap' 'swap' 'swap'"],
+      [337, "  -- 'lmap' (,()) ≡ 'unfirst' '.' 'rmap' (,())"],
+      [338, "  -- 'unfirst' '.' 'lmap' ('second' f) ≡ 'unfirst' '.' 'rmap' ('second' f)"],
+      [339, "  -- 'unfirst' '.' 'unfirst' = 'unfirst' '.' 'dimap' assoc unassoc where"],
+      [349, "  -- 'unsecond' ≡ 'unfirst' '.' 'dimap' 'swap' 'swap'"],
+      [350, "  -- 'lmap' ((),) ≡ 'unsecond' '.' 'rmap' ((),)"],
+      [351, "  -- 'unsecond' '.' 'lmap' ('first' f) ≡ 'unsecond' '.' 'rmap' ('first' f)"],
+      [352, "  -- 'unsecond' '.' 'unsecond' = 'unsecond' '.' 'dimap' unassoc assoc where\n  --   assoc ((a,b),c) = (a,(b,c))\n  --   unassoc (a,(b,c)) = ((a,b),c)"],
+      [375, "instance ArrowLoop p => Costrong (WrappedArrow p) where\n  unfirst (WrapArrow k) = WrapArrow (loop k)"]
+    ]
+  },
+  {
+    "sourcePin": {"kind": "moduleSource", "contents": ["profunctors", "5.6.3", "Data.Profunctor.Choice"]},
+    "windows": [
+      [60, "  -- 'left'' ≡ 'dimap' swapE swapE '.' 'right'' where"],
+      [63, "  -- 'rmap' 'Left' ≡ 'lmap' 'Left' '.' 'left''"],
+      [64, "  -- 'lmap' ('right' f) '.' 'left'' ≡ 'rmap' ('right' f) '.' 'left''"],
+      [65, "  -- 'left'' '.' 'left'' ≡ 'dimap' assocE unassocE '.' 'left'' where"],
+      [81, "  -- 'right'' ≡ 'dimap' swapE swapE '.' 'left'' where"],
+      [84, "  -- 'rmap' 'Right' ≡ 'lmap' 'Right' '.' 'right''"],
+      [85, "  -- 'lmap' ('left' f) '.' 'right'' ≡ 'rmap' ('left' f) '.' 'right''"],
+      [86, "  -- 'right'' '.' 'right'' ≡ 'dimap' unassocE assocE '.' 'right'' where"],
+      [133, "instance ArrowChoice p => Choice (WrappedArrow p) where\n  left' (WrapArrow k) = WrapArrow (left k)"],
+      [298, "  -- 'unleft' ≡ 'unright' '.' 'dimap' swapE swapE where"],
+      [301, "  -- 'rmap' ('either' 'id' 'absurd') ≡ 'unleft' '.' 'lmap' ('either' 'id' 'absurd')"],
+      [302, "  -- 'unfirst' '.' 'rmap' ('second' f) ≡ 'unfirst' '.' 'lmap' ('second' f)"],
+      [303, "  -- 'unleft' '.' 'unleft' ≡ 'unleft' '.' 'dimap' assocE unassocE where"],
+      [319, "  -- 'unright' ≡ 'unleft' '.' 'dimap' swapE swapE where"],
+      [322, "  -- 'rmap' ('either' 'absurd' 'id') ≡ 'unright' '.' 'lmap' ('either' 'absurd' 'id')"],
+      [323, "  -- 'unsecond' '.' 'rmap' ('first' f) ≡ 'unsecond' '.' 'lmap' ('first' f)"],
+      [324, "  -- 'unright' '.' 'unright' ≡ 'unright' '.' 'dimap' unassocE assocE where"]
+    ]
+  },
+  {
+    "sourcePin": {"kind": "moduleSource", "contents": ["profunctors", "5.6.3", "Data.Profunctor.Closed"]},
+    "windows": [
+      [58, "  -- 'lmap' ('.' f) '.' 'closed' ≡ 'rmap' ('.' f) '.' 'closed'"],
+      [59, "  -- 'closed' '.' 'closed' ≡ 'dimap' 'uncurry' 'curry' '.' 'closed'"],
+      [60, "  -- 'dimap' 'const' ('$'()) '.' 'closed' ≡ 'id'"]
+    ]
+  },
+  {
+    "sourcePin": {"kind": "moduleSource", "contents": ["profunctors", "5.6.3", "Data.Profunctor.Traversing"]},
+    "windows": [
+      [104, "  -- 'traverse'' ≡ 'wander' 'traverse'"],
+      [105, "  -- 'traverse'' '.' 'rmap' f ≡ 'rmap' ('fmap' f) '.' 'traverse''"],
+      [106, "  -- 'traverse'' '.' 'traverse'' ≡ 'dimap' 'Compose' 'getCompose' '.' 'traverse''"],
+      [107, "  -- 'dimap' 'Identity' 'runIdentity' '.' 'traverse'' ≡ 'id'"]
+    ]
+  },
+  {
+    "sourcePin": {"kind": "moduleSource", "contents": ["profunctors", "5.6.3", "Data.Profunctor.Mapping"]},
+    "windows": [
+      [43, "  -- 'map'' '.' 'rmap' f ≡ 'rmap' ('fmap' f) '.' 'map''"],
+      [44, "  -- 'map'' '.' 'map'' ≡ 'dimap' 'Data.Functor.Compose.Compose' 'Data.Functor.Compose.getCompose' '.' 'map''"],
+      [45, "  -- 'dimap' 'Data.Functor.Identity.Identity' 'Data.Functor.Identity.runIdentity' '.' 'map'' ≡ 'id'"]
+    ]
+  },
+  {
+    "sourcePin": {"kind": "moduleSource", "contents": ["invariant", "0.6.5", "Data.Functor.Invariant"]},
+    "windows": [
+      [167, "-- > invmap id id = id"],
+      [168, "-- > invmap f2 f2' . invmap f1 f1' = invmap (f2 . f1) (f1' . f2')"]
+    ]
+  },
+  {
+    "sourcePin": {"kind": "moduleSource", "contents": ["functor-combinators", "0.4.1.4", "Data.Functor.Invariant.Inplicative"]},
+    "windows": [
+      [129, "  -- An important property is that it will always use @both@ of the\n  -- ccomponents given in order to fulfil its job.  If you gather an @f\n  -- a@ and an @f b@ into an @f c@, in order to consume/produdce the @c@,\n  -- it will always use both the @f a@ or the @f b@ -- exactly one of\n  -- them."],
+      [144, "  -- | A simplified version of 'gather' that combines into a tuple.  You\n  -- can then use 'invmap' to reshape it into the proper shape."],
+      [158, "-- The main important action is described in 'Inply', but this adds 'knot',\n-- which is the counterpart to 'pure' and 'conquer'.  It's the identity to\n-- 'gather'; if combine two @f a@s with 'gather', and one of them is\n-- 'knot', it will leave the structure unchanged."]
+    ]
+  },
+  {
+    "sourcePin": {"kind": "moduleSource", "contents": ["functor-combinators", "0.4.1.4", "Data.Functor.Invariant.Internative"]},
+    "windows": [
+      [95, "  -- An important property is that it will only ever use exactly @one@ of\n  -- the options given in order to fulfil its job.  If you swerve an @f\n  -- a@ and an @f b@ into an @f c@, in order to consume/produdce the @c@,\n  -- it will only use either the @f a@ or the @f b@ -- exactly one of\n  -- them."],
+      [111, "  -- | A simplified version of 'swerive' that splits to and from an\n  -- 'Either'. You can then use 'invmap' to reshape it into the proper\n  -- shape."],
+      [126, "-- The main important action is described in 'Inalt', but this adds 'reject',\n-- which is the counterpart to 'empty' and 'conclude' and 'conquer'.  It's the identity to\n-- 'swerve'; if combine two @f a@s with 'swerve', and one of them is\n-- 'reject', then that banch will never be taken."],
+      [131, "-- Conceptually, if you think of 'swerve' as \"choosing one path and\n-- re-injecting back\", then 'reject' introduces a branch that is impossible\n-- to take."]
+    ]
+  },
+  {
+    "sourcePin": {"kind": "moduleSource", "contents": ["semialign", "1.3.1.1", "Data.Semialign.Internal"]},
+    "windows": [
+      [90, "-- join align ≡ fmap (join These)"],
+      [96, "-- align x y ≡ swap \\<$> align y x"],
+      [102, "-- align x (align y z) ≡ assoc \\<$> align (align x y) z"],
+      [108, "-- alignWith f a b ≡ f \\<$> align a b"],
+      [114, "-- align (f \\<$> x) (g \\<$> y) ≡ bimap f g \\<$> align x y"],
+      [117, "-- /Alignedness/, if @f@ is 'Foldable'\n--\n-- @\n-- toList x ≡ toListOf (folded . here) (align x y)\n--          ≡ mapMaybe justHere (toList (align x y))"],
+      [142, "-- (\\`align` nil) ≡ fmap This"],
+      [143, "-- (nil \\`align`) ≡ fmap That"],
+      [147, "    -- | An empty structure. @'align'@ing with @'nil'@ will produce a structure with\n    --   the same shape and elements as the other input, modulo @'This'@ or @'That'@."],
+      [159, "-- uncurry align (unalign xs) ≡ xs"],
+      [160, "-- unalign (align xs ys) ≡ (xs, ys)"],
+      [189, "-- join zip   ≡ fmap (join (,))"],
+      [195, "-- zip x y ≡ swap \\<$> zip y x"],
+      [201, "-- zip x (zip y z) ≡ assoc \\<$> zip (zip x y) z"],
+      [207, "-- fst    \\<$> zip xs (align xs ys) ≡ xs"],
+      [208, "-- toThis \\<$> align xs (zip xs ys) ≡ This \\<$> xs"],
+      [218, "-- zipWith f a b ≡ f \\<$> zip a b"],
+      [224, "-- zip (f \\<$> x) (g \\<$> y) ≡ bimap f g \\<$> zip x y"],
+      [230, "-- fmap fst (zip x x) ≡ x"],
+      [231, "-- fmap snd (zip x x) ≡ x"],
+      [232, "-- zip (fmap fst x) (fmap snd x) ≡ x"],
+      [238, "--                    align (zip xs ys) zs ≡ undistrThesePair \\<$> zip (align xs zs) (align ys zs)"],
+      [239, "-- distrPairThese \\<$> zip (align xs ys) zs ≡                      align (zip xs zs) (zip ys zs)"],
+      [240, "--                    zip (align xs ys) zs ≡ undistrPairThese \\<$> align (zip xs zs) (zip ys zs)"],
+      [243, "-- /Note/, the following doesn't hold:\n--\n-- @\n-- distrThesePair \\<$> align (zip xs ys) zs ≢ zip (align xs zs) (align ys zs)\n-- @\n--\n-- when @xs = []@ and @ys = zs = [0]@, then\n-- the left hand side is \"only\" @[('That' 0, 'That' 0)]@,\n-- but the right hand side is @[('That' 0, 'These' 0 0)]@."],
+      [271, "-- fst \\<$> zip xs (repeat y) ≡ xs"],
+      [272, "-- snd \\<$> zip (repeat x) ys ≡ ys"],
+      [286, "-- uncurry zip (unzip xs) ≡ xs"],
+      [287, "-- unzip (zip xs xs) ≡ (xs, xs)"],
+      [290, "-- Note:\n--\n-- @\n-- unzip (zip xs ys) ≢ (xs, _) or (_, ys)\n-- @\n--\n-- For sequence-like types this holds, but for Map-like it doesn't."],
+      [332, "    -- This should be the same as 'tabulate' for representable functors."]
+    ]
+  },
+  {
+    "sourcePin": {"kind": "moduleSource", "contents": ["semialign", "1.3.1.1", "Data.Crosswalk"]},
+    "windows": [[34, "-- crosswalk (const nil) = const nil"], [35, "-- crosswalk f = sequenceL . fmap f"]]
+  },
+  {
+    "sourcePin": {"kind": "moduleSource", "contents": ["keys", "3.12.5", "Data.Key"]},
+    "windows": [
+      [211, "-- 'fmap' 'fst' ('zip' u u) = u"],
+      [212, "-- 'fmap' 'snd' ('zip' u u) = u"],
+      [213, "-- 'zip' ('fmap' 'fst' u) ('fmap' 'snd' u) = u"],
+      [214, "-- 'zip' ('flip' (,)) x y = 'zip' y x"]
+    ]
+  },
+  {
+    "sourcePin": {"kind": "moduleSource", "contents": ["indexed-traversable", "0.1.5", "WithIndex"]},
+    "windows": [
+      [68, "-- 'imap' f '.' 'imap' g ≡ 'imap' (\\\\i -> f i '.' g i)"],
+      [69, "-- 'imap' (\\\\_ a -> a) ≡ 'id'"],
+      [96, "  -- 'foldMap' ≡ 'ifoldMap' '.' 'const'"],
+      [109, "  -- 'foldMap'' ≡ 'ifoldMap'' '.' 'const'"],
+      [120, "  -- 'Data.Foldable.foldr' ≡ 'ifoldr' '.' 'const'"],
+      [131, "  -- 'Data.Foldable.foldl' ≡ 'ifoldl' '.' 'const'"],
+      [142, "  -- 'foldr'' ≡ 'ifoldr'' '.' 'const'"],
+      [154, "  -- 'Data.Foldable.foldl'' l ≡ 'ifoldl'' l '.' 'const'"],
+      [230, "-- 'itraverse' ('const' 'Identity') ≡ 'Identity'"],
+      [231, "-- 'fmap' ('itraverse' f) '.' 'itraverse' g ≡ 'Data.Functor.Compose.getCompose' '.' 'itraverse' (\\\\i -> 'Data.Functor.Compose.Compose' '.' 'fmap' (f i) '.' g i)"],
+      [237, "  -- 'itraverse' ≡ 'itraverseOf' 'itraversed'"]
+    ]
+  },
+  {
+    "sourcePin": {"kind": "moduleSource", "contents": ["witherable", "0.5", "Witherable"]},
+    "windows": [
+      [83, "--   @'mapMaybe' (Just . f) ≡ 'fmap' f@"],
+      [86, "--   @'mapMaybe' f . 'mapMaybe' g ≡ 'mapMaybe' (f <=< g)@"],
+      [94, "  -- | @'catMaybes' ≡ 'mapMaybe' 'id'@"],
+      [99, "  -- | @'filter' f . 'filter' g ≡ filter ('liftA2' ('&&') g f)@"],
+      [106, "  -- @'drain' ≡ 'mapMaybe' (const Nothing)@"],
+      [119, "--   @'wither' ('Data.Functor.Identity' . Just) ≡ 'Data.Functor.Identity'@"],
+      [122, "--   @'Compose' . 'fmap' ('wither' f) . 'wither' g ≡ 'wither' ('Compose' . 'fmap' ('wither' f) . g)@"],
+      [127, "--   @t . 'wither' f ≡ 'wither' (t . f)@\n--\n--     Where @t@ is an //applicative transformation// in the sense described in the\n--     'Traversable' documentation."],
+      [135, "--    @'wither' ('fmap' Just . f) = 'T.traverse' f@"],
+      [138, "--    @'wither' ('Data.Functor.Identity' . f) = 'Data.Functor.Identity' . 'mapMaybe' f@"],
+      [140, "-- See the @Properties.md@ and @Laws.md@ files in the git distribution for more\n-- in-depth explanation about properties of @Witherable@ containers."],
+      [146, "-- @wither f = fmap 'catMaybes' . 'T.traverse' f@"],
+      [160, "  -- @'wither' ('pure' . f) ≡ 'pure' . 'mapMaybe' f@"],
+      [499, "  -- | @'filter' f . 'ifilter' g ≡ ifilter (\\i x -> f x '&&' g i x)@"],
+      [508, "  -- @'iwither' (\\ i -> 'pure' . f i) ≡ 'pure' . 'imapMaybe' f@"]
+    ]
+  },
+  {
+    "sourcePin": {"kind": "moduleSource", "contents": ["distributive", "0.6.3", "Data.Distributive"]},
+    "windows": [
+      [72, "  -- 'distribute' = 'collect' 'id'"],
+      [73, "  -- 'distribute' . 'distribute' = 'id'"],
+      [80, "  -- 'collect' f = 'distribute' . 'fmap' f"],
+      [81, "  -- 'fmap' f = 'runIdentity' . 'collect' ('Identity' . f)"],
+      [82, "  -- 'fmap' 'distribute' . 'collect' f = 'getCompose' . 'collect' ('Compose' . f)"],
+      [91, "  -- 'distributeM' = 'fmap' 'unwrapMonad' . 'distribute' . 'WrapMonad'"],
+      [98, "  -- 'collectM' = 'distributeM' . 'liftM' f"]
+    ]
+  },
+  {
+    "sourcePin": {"kind": "moduleSource", "contents": ["adjunctions", "4.4.4", "Data.Functor.Rep"]},
+    "windows": [
+      [117, "-- 'tabulate' . 'index'  ≡ id"],
+      [118, "-- 'index' . 'tabulate'  ≡ id"],
+      [119, "-- 'tabulate' . 'return' ≡ 'return'"],
+      [129, "  -- 'fmap' f . 'tabulate' ≡ 'tabulate' . 'fmap' f"],
+      [132, "  -- If no definition is provided, this will default to 'gtabulate'."],
+      [138, "  -- | If no definition is provided, this will default to 'gindex'."]
+    ]
+  },
+  {
+    "sourcePin": {"kind": "moduleSource", "contents": ["adjunctions", "4.4.4", "Data.Functor.Adjunction"]},
+    "windows": [
+      [58, "-- > unit = leftAdjunct id"],
+      [59, "-- > counit = rightAdjunct id"],
+      [60, "-- > leftAdjunct f = fmap f . unit"],
+      [61, "-- > rightAdjunct f = counit . fmap f"],
+      [63, "-- Any implementation is required to ensure that 'leftAdjunct' and\n-- 'rightAdjunct' witness an isomorphism from @Nat (f a, b)@ to\n-- @Nat (a, g b)@"],
+      [67, "-- > rightAdjunct unit = id"],
+      [68, "-- > leftAdjunct counit = id"]
+    ]
+  },
+  {
+    "sourcePin": {"kind": "moduleSource", "contents": ["adjunctions", "4.4.4", "Data.Functor.Contravariant.Rep"]},
+    "windows": [
+      [37, "-- 'tabulate' . 'index' ≡ id"],
+      [38, "-- 'index' . 'tabulate' ≡ id"],
+      [44, "  -- 'contramap' f ('tabulate' g) = 'tabulate' (g . f)"],
+      [52, "  -- 'contramapWithRep' f p ≡ 'tabulate' $ 'either' ('index' p) 'id' . f"]
+    ]
+  },
+  {
+    "sourcePin": {"kind": "moduleSource", "contents": ["adjunctions", "4.4.4", "Data.Functor.Contravariant.Adjunction"]},
+    "windows": [
+      [27, "-- @'Op' (f a) b ~ 'Hask' a (g b)@"],
+      [30, "-- 'rightAdjunct' 'unit' = 'id'"],
+      [31, "-- 'leftAdjunct' 'counit' = 'id'"]
+    ]
+  },
+  {
+    "sourcePin": {"kind": "moduleSource", "contents": ["product-profunctors", "0.11.1.1", "Data.Profunctor.Product"]},
+    "windows": [
+      [108, "instance Arrow arr => ProductProfunctor (WrappedArrow arr) where\n  empty  = id\n  (***!) = (***)"],
+      [159, "instance ArrowChoice arr => SumProfunctor (WrappedArrow arr) where\n  (+++!) = (+++)"]
+    ]
+  },
+  {
+    "sourcePin": {"kind": "release", "contents": ["semigroupoids", "6.0.2"]},
+    "windows": [
+      [54, "  thin-bordered ones correspond to type classes from elsewhere. Solid edges\n  indicate a subclass relationship that actually exists; dashed edges indicate a\n  subclass relationship that /should/ exist, but currently doesn't."]
+    ]
+  },
+  {
+    "sourcePin": {"kind": "releaseFile", "contents": ["semigroupoids", "6.0.2", "img/classes.dot"]},
+    "windows": [
+      [30, "  apply -> applicative [style=dashed];"],
+      [32, "  plus -> alternative [style=dashed];"],
+      [35, "  bind -> monad [style=dashed];"],
+      [46, "  divise -> divisible [style=dashed];"],
+      [47, "  decide -> decidable [style=dashed];"],
+      [49, "  conclude -> decidable [style=dashed];"],
+      [50, "  semigroupoid -> category [style=dashed];"]
+    ]
+  },
+  {
+    "sourcePin": {"kind": "doi", "contents": "10.1017/S0956796807006326"},
+    "windows": [
+      [484, "naturality of ⋆\nfmap (f × g) (u ⋆v) = fmap f u ⋆fmap g v"],
+      [486, "left identity\nfmap snd (unit ⋆v) = v"],
+      [488, "right identity\nfmap fst (u ⋆unit) = u"],
+      [490, "associativity fmap assoc (u ⋆(v ⋆w)) = (u ⋆v) ⋆w"]
+    ]
+  },
+  {
+    "sourcePin": {"kind": "arXiv", "contents": "1202.2919v1"},
+    "windows": [
+      [293, "natural in F and respecting the monoidal structure of applicative functor composition. Explicitly, for all\napplicative F, G : Set →Set and applicative morphisms α : F →G, the following diagrams of natural\ntransformations commute:"],
+      [320, "naturality"],
+      [321, "linearity"],
+      [322, "unitarity"]
+    ]
+  }
+]

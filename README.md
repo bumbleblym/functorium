@@ -17,8 +17,10 @@ underline marks a supplied binary operation and a dotted one marks a unit
 alone. Select an operation and open Graph to find its providers. Search
 also finds operations outside the slices, such as `mfix`.
 
-In Graph, select a class and open **Laws → Source readings**. Each
-passage names its equation or explains why it is outside the book.
+In Graph, select a class and open **Laws**. Hover over a law or tap
+**Source** to see its original wording, the reviewer's reasons for any
+difference and a link to the pinned source. **Source readings** also
+includes references, limitations and readings that state no law.
 See [Reviewing the law book](LAW.md) to repeat the pass against your build.
 
 ## Run locally

@@ -2,13 +2,15 @@
 // already contains its display fields. Never mutate the imported JSON.
 export function projectCatalogue(data) {
   if (data.schemaVersion === 1) return data
-  const current = [3,4,5,6,7].includes(data.schemaVersion)
+  const current = [3,4,5,6,7,8].includes(data.schemaVersion)
   if (!current && data.schemaVersion !== 2) throw new Error('Unsupported catalogue version')
   const {symbols,blocks,contexts,quotations,claims:facts,modules,works,editorial,observations,articles} = data.lawBook
+  const reviewed = data.schemaVersion >= 8
   const classes = new Map(data.relationships.filter(e => e.kind === 'equivalence')
     .map(e => [e.presentationId,e.classId]).concat(contexts))
   const concepts = Object.fromEntries(Object.entries(data.concepts).map(([id,c]) => [id,{...c}]))
   const lawSources = {}, lawCredits = {}, lawSets = []
+  const unread = new Map(data.lawBook.pending)
   const docs = new Map(works.map(d => [d.documentId,d]))
   const scoped = new Map()
   const parents = data.atlas.superclasses.filter(e => e.classParent)
@@ -25,32 +27,44 @@ export function projectCatalogue(data) {
   const key = ref => JSON.stringify([ownerId(ref.lawOwner),ref.lawName])
   const assessment = new Map(data.lawAssessment?.map(([r,scope,bad,level]) => [key(r),{scope,bad,level}]))
   const trials = new Map(data.lawBook.trials?.map(([r,heads]) => [key(r),heads.length]))
-  const descriptions = {AllInstances:'Required',Desirable:'Ideal',Restricted:'Named',Refuted:'Refuted',Conjecture:'Conjecture'}
+  const descriptions = {AllInstances:'Required',Desirable:'Ideal',Restricted:'Named',Refuted:'Refuted',Conjecture:'Conjecture',Qualified:'Qualified'}
   const support = new Map(), ours = new Map(), notes = new Map(), summary = new Map()
   const selections = new Map()
-  function passages(ps,publication) {
-    return ps.map(([q,links]) => {
+  function passages(ps,publication,origin) {
+    return ps.map(([q,links,site]) => {
       const quotationText = quotations[q]
       if (!quotationText) throw new Error('Unknown quotation ' + q)
       const assertions = links.map(i => {
-        const {disposition,...entry} = facts[i]
+        const {disposition,...entry} = reviewed ? {disposition:facts[i]} : facts[i]
+        if (reviewed) {
+          entry.pin = site.via ?? origin
+          entry.firstLine = site.firstLine
+        }
         const {kind,contents} = disposition
         if (kind === 'written') {
-          const [ref,wording] = contents
+          const [ref,wording,review] = contents
+          if (reviewed) {
+            entry.equation = review.quoted.kind === 'prose' ? quotationText : review.quoted.contents
+            entry.printed = review.printed
+            entry.reasons = review.reasons
+          }
           if (current && wording.kind === 'denial') support.set(wording.contents[0],{kind:'byQuotation'})
           const k = key(ref)
           if (!claims.has(k)) claims.set(k,[])
           claims.get(k).push({quotationText,wording,publication})
           return {...entry,wording,disposition:{kind,contents:ref}}
         }
+        if (reviewed && kind === 'omitted' && contents[2] != null) entry.equation = contents[2]
         if (kind === 'refers') {
           const [dest,why] = contents
           const [base,at] = dest.kind === 'within' ? dest.contents : [dest]
           const target = {...base,at}
           if (target.kind === 'documentTarget') {
             const doc = docs.get(target.contents)
-            if (!doc) throw new Error('Unknown document ' + target.contents)
-            target.contents = doc.citation
+            if (doc) target.contents = doc.citation
+            else if (unread.has(target.contents)) return {...entry,disposition:{kind,contents:[
+              {kind:'pinned',contents:unread.get(target.contents),at,unread:target.contents},why]}}
+            else throw new Error('Unknown document ' + target.contents)
           }
           return {...entry,disposition:{kind,contents:[target,why]}}
         }
@@ -60,7 +74,9 @@ export function projectCatalogue(data) {
     })
   }
   if (current) {
-    for (const {quotationText,assertions} of passages(editorial)) for (const {disposition} of assertions) {
+    const local = reviewed ? data.lawBook.statements : passages(editorial).map(({quotationText,assertions}) =>
+      ({rationale:quotationText,conclusions:assertions.map(a => a.disposition)}))
+    for (const {rationale:quotationText,conclusions} of local) for (const disposition of conclusions) {
       const {kind,contents:c} = disposition
       if (kind === 'original') ours.set(key(c[0]),{source:c[1],kind:c[2],statement:quotationText})
       if (kind === 'supports') support.set(c[0],{kind:'byReason',contents:quotationText})
@@ -71,15 +87,17 @@ export function projectCatalogue(data) {
       }
     }
   } else for (const [ref,source,kind] of editorial) ours.set(key(ref),{source,kind})
-  const pairs = rows => rows.map(([n,ps]) => [n,ps && passages(ps)])
   for (const [pkg,m] of modules) {
     const group = packages.get(pkg)
-    const mod = {name:m.name,header:passages(m.header),sections:pairs(m.sections),
-      additional:m.additional.map(([n,doc,ms]) => [n,doc && passages(doc),pairs(ms)]),
+    const origin = {kind:'moduleSource',contents:[pkg,group.version,m.name]}
+    const read = ps => passages(ps,undefined,origin)
+    const pairs = rows => rows.map(([n,ps]) => [n,ps && read(ps)])
+    const mod = {name:m.name,header:read(m.header),sections:pairs(m.sections),instances:pairs(m.instances ?? []),
+      additional:m.additional.map(([n,doc,ms]) => [n,doc && read(doc),pairs(ms)]),
       functions:pairs(m.functions),classes:[]}
     group.modules.push(mod)
     for (const c of m.classes) {
-      const cls = {name:c.name,doc:passages(c.doc),methods:pairs(c.methods)}
+      const cls = {name:c.name,doc:read(c.doc),methods:pairs(c.methods)}
       mod.classes.push(cls)
       Object.assign(concepts[c.name],{package:pkg,module:m.name})
       declarations.set(c.name,c.methods.map(([n]) => n))
@@ -94,10 +112,10 @@ export function projectCatalogue(data) {
     }
   }
   const documents = works.map(d => ({...d,entries:d.entries.map(([at,ps]) =>
-    [at,passages(ps,{kind:'paper',citation:d.citation,location:at})])}))
+    [at,passages(ps,{kind:'paper',citation:d.citation,location:at},d.pin)])}))
   const refs = symbols.map(([r]) => r.kind === 'builtin' ? {...r,constructor:r.arity != null} : r)
   const fixities = new Map(symbols.map(([,op],i) => [refs[i],op]))
-  const env = {refs,fixities,legacy:!current}
+  const env = {refs,fixities,legacy:!current,equality:data.schemaVersion < 8 ? ' = ' : ' ≡ '}
   symbols.forEach(([, ,role],i) => { if (role) env[role] = refs[i] })
   for (const {owner,definitions} of blocks) {
     const id = ownerId(owner)
@@ -121,7 +139,7 @@ export function projectCatalogue(data) {
       if (owner.presentation) publication ??= statements.find(s => s.publication)?.publication
       const selection = selections.get(id)
       if (selection?.kind === 'forLaw' && selection.contents === name)
-        lawSources[id].passage = statements.find(s => !s.publication)?.quotationText
+        lawSources[id].passage = [...new Set(statements.filter(s => !s.publication).map(s => s.quotationText))].join('\n')
     }
     if (owner.class) lawSources[id].status = status
     else lawCredits[id] = status
@@ -151,14 +169,15 @@ export function projectCatalogue(data) {
     lawCases.push({...row,instance:declared.type,support:backing,supportId:row.support,binds,outcome})
   }
   return {...data,concepts,lawSources,lawCredits,lawSets,lawCases,proposalCases,
-    lawRecord:{packages:[...packages.values()],documents}}
+    lawRecord:{packages:[...packages.values()],documents,unread:data.lawBook.pending}}
 }
 
 export const ownerId = owner => owner.class ?? owner.presentation ?? owner.set
 
 // Expand symbol references in traversal order. Tokens use those same
 // identities after the printer rearranges an application into infix form.
-export function projectLaw(tree,env,scope,grouping='display') {
+export function projectLaw(tree,env,scope) {
+  const equality = env.equality ?? ' ≡ '
   const identifiers = []
   function ref(i) {
     const r = env.refs[i]
@@ -217,17 +236,10 @@ export function projectLaw(tree,env,scope,grouping='display') {
     const name = render({kind:'ref',contents:r})
     return args.length ? parens([name,' ',join(args.map(binder),' ')]) : name
   }
-  // The reading check asks the same printer for necessary delimiters
-  // and for every complete subexpression that could carry a group.
-  function render(e,outer,side,peers=[],final=true) {
-    const doc = node(e,outer,side,peers,final)
-    return grouping === 'all' ? parens(doc) : doc
-  }
-  function node(e,outer,side,peers,final) {
+  function render(e,outer,side,peers=[]) {
     const {kind,contents:c} = e
-    const needs = ([p,a]) => outer && (p < outer[0] ||
-      (p === outer[0] && (a !== side || outer[1] !== side)))
-    const wrap = (inner,doc) => needs(inner) ? parens(doc) : doc
+    const wrap = ([p,a],doc) => !outer || p > outer[0] ||
+      (p === outer[0] && a === side && outer[1] === side) ? doc : parens(doc)
     if (kind === 'natural' || kind === 'variable') return String(c)
     if (kind === 'ref') return op(c) ? parens(token(c)) : token(c)
     const [f,arg] = c
@@ -236,33 +248,30 @@ export function projectLaw(tree,env,scope,grouping='display') {
       if (f.length === 1 && f[0].kind === 'parameter' && x?.kind === 'variable' &&
           x.contents === f[0].contents && op(r) && r !== env.minus && !uses(x.contents,y))
         return parens([token(r),' ',render(y,op(r),right)])
-      const lambda = ['\\',f[0].kind === 'lazy' ? ' ' : '',join(f.map(binder),' '),' -> ',render(arg)]
-      if (grouping === 'required' && final && side === right && outer !== app) return lambda
-      return wrap([-1,'NonAssociative'],lambda)
+      return wrap([-1,'NonAssociative'],['\\',f[0].kind === 'lazy' ? ' ' : '',join(f.map(binder),' '),' -> ',render(arg)])
     }
     const [r,x,y] = binary(e)
     if (r && r === env.pair) return parens([render(x),comma,' ',render(y)])
     if (op(r)) {
       function child(t,s) {
-        const opposite = grouping === 'display' && peers.some(other => {
+        const opposite = peers.some(other => {
           const [h,a,b] = binary(other)
           return h === r && nested(s === left ? b : a,r)
         })
-        const atEnd = s === right && (final || needs(op(r)))
-        return opposite && nested(t,r) ? parens(render(t)) : render(t,op(r),s,[],atEnd)
+        return opposite && nested(t,r) ? parens(render(t)) : render(t,op(r),s)
       }
       return wrap(op(r),[child(x,left),' ',token(r),' ',child(y,right)])
     }
-    if (op(head(f))) return parens([render(arg,op(head(f)),left,[],false),' ',token(head(f))])
-    return wrap(app,[render(f,app,left,[],false),' ',render(arg,app,right,[],false)])
+    if (op(head(f))) return parens([render(arg,op(head(f)),left),' ',token(head(f))])
+    return wrap(app,[render(f,app,left),' ',render(arg,app,right)])
   }
   for (const {kind,contents:c} of premises) {
     if (kind === 'define') write(['let ',c[0],' = ',render(c[1]),' in\n'])
-    if (kind === 'assuming') write([render(c[0]),' = ',render(c[1]),'  ⇒  '])
+    if (kind === 'assuming') write([render(c[0]),equality,render(c[1]),'  ⇒  '])
     if (kind === 'strict') write(['strict ',render(c),'  ⇒  '])
     if (kind === 'transformation') write([render(c[1]),' is an ',c[0],'  ⇒  '])
   }
-  write(join(expressions.map((e,i) => render(e,null,null,expressions.filter((_,j) => i !== j))),' = '))
+  write(join(expressions.map((e,i) => render(e,null,null,expressions.filter((_,j) => i !== j))),equality))
   const equation = spans.map(s => typeof s === 'string' ? s : s[1]).join('')
   const [dot,f,g] = binary(expressions[0])
   const inverse = !premises.length && expressions.length === 2 && dot && dot === env.dot &&

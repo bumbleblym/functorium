@@ -17,7 +17,7 @@ export function lawAddress(ref) {
 
 const pins = new Map(catalogue.lawRecord?.documents?.map(d => [d.citation,d.pin]))
 export function edition(citation) {
-  return pinLink(pins.get(citation),citation.url)
+  return pinLink(pins.get(citation),catalogue.schemaVersion < 8 ? citation.url : undefined)
 }
 export function targetLink({kind,contents}) {
   if (kind === 'pinned') return pinLink(contents)
@@ -27,9 +27,18 @@ export function targetLink({kind,contents}) {
     return [version+' · '+path,'https://hackage-content.haskell.org/package/'+version+'/src/'+path]
   }
 }
-function pinLink(pin,url) {
+export function pinLink(pin,url,line) {
   const {kind,contents:key} = pin ?? {}
   switch (kind) {
+    case 'moduleSource': {
+      const [pkg,version,name] = key
+      return [name+' · '+pkg+' '+version+(line ? ' · L'+line : ''),
+        'https://hackage-content.haskell.org/package/'+pkg+'-'+version+'/docs/src/'+name+'.html'+(line ? '#line-'+line : '')]
+    }
+    case 'releaseFile': {
+      const [pkg,version,path] = key
+      return [pkg+' '+version+' · '+path,'https://hackage-content.haskell.org/package/'+pkg+'-'+version+'/src/'+path]
+    }
     case 'arXiv': return ['arXiv ' + key, 'https://arxiv.org/abs/' + key]
     case 'doi': return ['DOI ' + key, 'https://doi.org/' + key]
     case 'retrieved': {
@@ -37,7 +46,7 @@ function pinLink(pin,url) {
       return ['Retrieved '+date+(digest ? ' · SHA-256 '+digest : ''),archive ?? page]
     }
     case 'archived': return ['Archived ' + key[0], key[1]]
-    case 'gitRevision': return [key[2]+' · '+key[1].slice(0,12), key[0]+'/blob/'+key[1]+'/'+key[2]]
+    case 'gitRevision': return [key[2]+' · '+key[1].slice(0,12), key[0]+'/blob/'+key[1]+'/'+key[2]+(line ? '#L'+line : '')]
     case 'release': return [key.join(' '), url ?? 'https://hackage.haskell.org/package/'+key.join('-')]
   }
 }
@@ -75,6 +84,8 @@ function* projectReadings(record) {
         for (const [n,ps] of methods)
           if (ps) yield row('otherMethodDoc',[module.name,cls,n],claims(ps))
       }
+      for (const [name,ps] of module.instances ?? [])
+        yield row('instanceDoc',[module.name,name],claims(ps))
       for (const [name,ps] of module.functions ?? [])
         if (ps) yield row('functionDoc',[module.name,name],claims(ps))
       for (const { name, doc, methods } of module.classes) {
@@ -106,6 +117,8 @@ export const lawReadings = catalogue.lawRecord
 // every independent quotation in the source itself.
 export const lawLocations = new Map()
 const readings = new Map(), sections = new Map()
+const quotations = new Map()
+export const quotesFor = (owner,law) => quotations.get(owner)?.get(law) ?? []
 for (const reading of lawReadings) {
   const { source, entries } = reading
   const [pkg,,location] = source.contents
@@ -115,15 +128,22 @@ for (const reading of lawReadings) {
   if (source.kind === 'citation') owners.add(pkg)
   else if (location?.kind === 'methodDoc') owners.add(location.contents[0])
   else if (location?.kind === 'classDoc') owners.add(location.contents)
-  else if (['moduleSection','moduleHeader','functionDoc','otherClassDoc','otherMethodDoc'].includes(location?.kind)) {
+  else if (['moduleSection','moduleHeader','instanceDoc','functionDoc','otherClassDoc','otherMethodDoc'].includes(location?.kind)) {
     const [module] = location.kind === 'moduleHeader' ? [location.contents] : location.contents
     for (const [id,c] of Object.entries(concepts)) if (c.package === pkg && c.module === module) {
       owners.add(id)
     }
   }
-  for (const { disposition } of entries)
+  for (const entry of entries) {
+    const {disposition} = entry
     if (disposition.kind === 'written') {
       const [owner,name] = lawAddress(disposition.contents)
+      if (entry.pin) {
+        if (!quotations.has(owner)) quotations.set(owner,new Map())
+        const byLaw = quotations.get(owner)
+        if (!byLaw.has(name)) byLaw.set(name,[])
+        byLaw.get(name).push(entry)
+      }
       if (location?.kind === 'moduleSection' && concepts[owner]?.module === location.contents[0]) {
         const excerpt = catalogue.lawBook?.articles[owner]?.[1]
         if (excerpt?.kind !== 'forLaw' || excerpt.contents === name) {
@@ -139,6 +159,7 @@ for (const reading of lawReadings) {
       const refs = byName.get(name)
       if (at && !refs.includes(at)) refs.push(at)
     }
+  }
   for (const id of owners) {
     if (!readings.has(id)) readings.set(id, [])
     readings.get(id).push(reading)
@@ -149,7 +170,7 @@ export const sourceRoots = Object.fromEntries(
 )
 export const papers = catalogue.lawRecord?.documents
   ?.filter(d => d.kind === 'Paper')
-  .map(({citation}) => ({title: citationTitle(citation), url: citation.url}))
+  .map(({citation}) => ({title: citationTitle(citation), url: catalogue.schemaVersion >= 8 ? edition(citation)[1] : citation.url}))
   ?? Object.values(concepts).filter(c => c.source?.kind === 'paper').map(c => c.source)
 export const contrasts = comparisons.map(({ left, right, text }) => [left, right, text])
 export const entries = Object.create(null)
@@ -178,7 +199,7 @@ for (const [id, c] of Object.entries(concepts)) {
     kind: c.kind,
     pkg: c.package,
     mod: source?.citation ? citationTitle(source.citation,source.location) : c.module ?? source.title ?? source.id,
-    url: source?.citation?.url ?? source?.url ?? moduleUrl(source?.id ?? id),
+    url: source?.citation && catalogue.schemaVersion >= 8 ? edition(source.citation)[1] : source?.citation?.url ?? source?.url ?? moduleUrl(source?.id ?? id),
     parents: [],
     description: c.description,
     def: c.definition,

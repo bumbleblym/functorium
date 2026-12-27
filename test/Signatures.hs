@@ -411,15 +411,15 @@ checkSignatures = do
   let reading = fmap (\l -> (C.equation l,C.identifiers l)) . resolveLaw C.Arrow []
   check "arr embeds function identity into the category" $
     reading (Law "Identity" [] (method "arr" :@ fnId `equal` method "id")) ==
-      Right ("arr id = id",[C.MethodRef C.Arrow "arr",quoted C.QId,C.MethodRef C.Category "id"])
+      Right ("arr id ≡ id",[C.MethodRef C.Arrow "arr",quoted C.QId,C.MethodRef C.Category "id"])
   check "names in labels and variables contribute no references" $
-    reading (Law "id . index <$> fmap <.> arr -- id" [ForAll ("id" :| ["arr"])] ("id" `equal` "arr")) == Right ("id = arr",[])
+    reading (Law "id . index <$> fmap <.> arr -- id" [ForAll ("id" :| ["arr"])] ("id" `equal` "arr")) == Right ("id ≡ arr",[])
   check "a formula cannot be smuggled in as a name" $
     all (isLeft . reading . Law "bad" x . (`equal` "x"))
       ["id . index", Ref (Method "arr id"), Variable "", method "arr id"]
   check "reference order comes from occurrences, including builtins after methods" $
     reading (Law "reverse" [] (method "id" `equal` (method "arr" :@ fnId))) ==
-      Right ("id = arr id",[C.MethodRef C.Category "id",C.MethodRef C.Arrow "arr",quoted C.QId])
+      Right ("id ≡ arr id",[C.MethodRef C.Category "id",C.MethodRef C.Arrow "arr",quoted C.QId])
   forM_ [C.QId,C.QDot,C.QMap] $ \n ->
     check "explicit function namespace" $
       resolveLaw C.Functor [] (Law "builtin" x (Ref (Function n) `equal` "x")) ==

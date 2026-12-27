@@ -10,7 +10,7 @@
 module Functorium.Law.Syntax
   ( LawF (..), Conclusion (..), LawSetId (..), Premise (..), Expr (..), Pattern (..), ReferenceTo (..), Specialisation (..)
   , Associativity (..), Operator (..), spelling, inversePair
-  , checkBindings, renderExpr, renderLaw, lawParts, Grouping (..), lawPartsWith
+  , checkBindings, renderExpr, renderLaw, lawParts
   ) where
 
 import Control.Monad (foldM, unless, when)
@@ -182,60 +182,54 @@ separate sep = mconcat . intersperse sep
 
 renderExpr :: (Eq cls, Eq origin) => ReferenceTo cls origin -> ReferenceTo cls origin
            -> (ReferenceTo cls origin -> Maybe Operator) -> Expr (ReferenceTo cls origin) -> Text
-renderExpr pair minus fixity = textOf . pretty DisplayGroups pair minus fixity []
+renderExpr pair minus fixity = textOf . pretty pair minus fixity []
 
--- The same traversal gives the displayed law, the delimiters required
--- by fixity and the boundaries of every groupable subexpression.
-data Grouping = DisplayGroups | RequiredGroups | AllGroups deriving (Eq, Show)
-
-pretty :: (Eq cls, Eq origin) => Grouping -> ReferenceTo cls origin -> ReferenceTo cls origin
+-- Only a direct operand of the side's root can face the opposite nesting
+-- across the equality. A lambda in that slot exposes its body (bind).
+-- Recursion immediately returns to ordinary fixity rules.
+pretty :: (Eq cls, Eq origin) => ReferenceTo cls origin -> ReferenceTo cls origin
        -> (ReferenceTo cls origin -> Maybe Operator)
        -> [Expr (ReferenceTo cls origin)] -> Expr (ReferenceTo cls origin) -> Doc (ReferenceTo cls origin)
-pretty mode pair minus fixity peers = render peers Nothing
+pretty pair minus fixity peers = top
   where
     parens t = "(" <> t <> ")"
     application = Operator 10 AssociatesLeft
     named r = mention r (spelling r)
-    operand op side final = render [] (Just (op,side,final))
-    standalone = render [] Nothing
-    needs Nothing _ = False
-    needs (Just (Operator p a,side,_)) (Operator q b) =
-      q < p || (p == q && (a /= side || b /= side))
-    wrap ctx op = if needs ctx op then parens else id
-    -- A lambda extends to the next delimiter. Only a final right
-    -- operand of an infix operator may drop its own parentheses.
-    finalHere Nothing = True
-    finalHere (Just (_,_,final)) = final
-    bareLambda (Just (op,AssociatesRight,True)) = mode == RequiredGroups && op /= application
-    bareLambda _ = False
+    operand op side = render (Just (op,side))
+    wrap Nothing _ = id
+    wrap (Just (Operator p a,side)) (Operator q b)
+      | q > p || (p == q && a == side && b == side) = id
+      | otherwise = parens
     nested r (Lambda _ b) = nested r b
     nested r (Ref s :@ _ :@ _) = r == s
     nested _ _ = False
     faces r side (Ref s :@ x :@ y) = s == r && nested r (if side == AssociatesLeft then y else x)
     faces _ _ _ = False
-    render others ctx t = (if mode == AllGroups then parens else id) (node others ctx t)
-    node _ _ (Variable n) = plain n
-    node _ _ (Natural n) = plain (Text.pack (show n))
-    node _ _ (Ref r) | Just _ <- fixity r = parens (named r)
-                     | otherwise = named r
-    node _ _ (Ref r :@ x :@ y) | r == pair =
-      parens (standalone x <> mention r "," <> " " <> standalone y)
-    node others ctx (Ref r :@ x :@ y) | Just op <- fixity r =
-      wrap ctx op (child op AssociatesLeft x <> " " <> named r <> " " <> child op AssociatesRight y)
+    top (Ref r :@ x :@ y) | Just op <- fixity r = infixDoc peers r op x y
+    top t = render Nothing t
+    infixDoc others r op x y =
+      child AssociatesLeft x <> " " <> named r <> " " <> child AssociatesRight y
       where
-        -- Opposite nestings get extra display grouping only at the root.
-        child op' side t
-          | mode == DisplayGroups && nested r t && any (faces r side) others = parens (standalone t)
-          | otherwise = operand op' side (side == AssociatesRight && (finalHere ctx || needs ctx op')) t
-    node _ _ (Ref r :@ x)
-      | Just op <- fixity r = parens (operand op AssociatesLeft False x <> " " <> named r)
-    node _ ctx (f :@ x) = wrap ctx application $
-      operand application AssociatesLeft False f <> " " <> operand application AssociatesRight False x
-    node _ _ (Lambda (Parameter v :| []) (Ref r :@ Variable u :@ x))
+        child side t
+          | nested r t && any (faces r side) others = parens (render Nothing t)
+          | otherwise = operand op side t
+    render _ (Variable n) = plain n
+    render _ (Natural n) = plain (Text.pack (show n))
+    render _ (Ref r) | Just _ <- fixity r = parens (named r)
+                     | otherwise = named r
+    render _ (Ref r :@ x :@ y) | r == pair =
+      parens (render Nothing x <> mention r "," <> " " <> render Nothing y)
+    render ctx (Ref r :@ x :@ y)
+      | Just op <- fixity r = wrap ctx op (infixDoc [] r op x y)
+    render _ (Ref r :@ x)
+      | Just op <- fixity r = parens (operand op AssociatesLeft x <> " " <> named r)
+    render ctx (f :@ x) = wrap ctx application $
+      operand application AssociatesLeft f <> " " <> operand application AssociatesRight x
+    render _ (Lambda (Parameter v :| []) (Ref r :@ Variable u :@ x))
       | v == u, Just op <- fixity r, r /= minus, not (uses v x) =
-          parens (named r <> " " <> operand op AssociatesRight True x)
-    node _ ctx (Lambda ps x) = (if bareLambda ctx then id else wrap ctx (Operator (-1) NonAssociative)) $
-      "\\" <> space <> separate " " (map binder (toList ps)) <> " -> " <> standalone x
+          parens (named r <> " " <> operand op AssociatesRight x)
+    render ctx (Lambda ps x) = wrap ctx (Operator (-1) NonAssociative) $
+      "\\" <> space <> separate " " (map binder (toList ps)) <> " -> " <> render Nothing x
       where space = case ps of Lazy{} :| _ -> " "; _ -> ""
     uses n (Variable v) = v == n
     uses _ (Natural _) = False
@@ -246,8 +240,8 @@ pretty mode pair minus fixity peers = render peers Nothing
     binder Wildcard = "_"
     binder (Lazy p) = "~" <> binder p
     binder (Match r [p,q]) | r == pair = parens (binder p <> mention r "," <> " " <> binder q)
-    binder (Match r []) = standalone (Ref r)
-    binder (Match r ps) = parens (separate " " (standalone (Ref r) : map binder ps))
+    binder (Match r []) = render Nothing (Ref r)
+    binder (Match r ps) = parens (separate " " (render Nothing (Ref r) : map binder ps))
 
 renderLaw :: (Eq cls, Eq origin) => ReferenceTo cls origin -> ReferenceTo cls origin
           -> (ReferenceTo cls origin -> Maybe Operator) -> LawF (ReferenceTo cls origin) -> Text
@@ -256,19 +250,14 @@ renderLaw pair minus fixity = foldMap fst . lawParts pair minus fixity
 lawParts :: (Eq cls, Eq origin) => ReferenceTo cls origin -> ReferenceTo cls origin
          -> (ReferenceTo cls origin -> Maybe Operator) -> LawF (ReferenceTo cls origin)
          -> [(Text,Maybe (ReferenceTo cls origin))]
-lawParts = lawPartsWith DisplayGroups
-
-lawPartsWith :: (Eq cls, Eq origin) => Grouping -> ReferenceTo cls origin -> ReferenceTo cls origin
-             -> (ReferenceTo cls origin -> Maybe Operator) -> LawF (ReferenceTo cls origin)
-             -> [(Text,Maybe (ReferenceTo cls origin))]
-lawPartsWith mode pair minus fixity law = parts $ foldMap context (premises law) <>
-  separate " = " [pretty mode pair minus fixity (before ++ after) side
+lawParts pair minus fixity law = parts $ foldMap context (premises law) <>
+  separate " ≡ " [pretty pair minus fixity (before ++ after) side
                  | (before,side:after) <- zip (inits sides) (tails sides)]
   where
     sides = toList (expressions law)
-    render = pretty mode pair minus fixity []
+    render = pretty pair minus fixity []
     context (ForAll _) = mempty
     context (Define n x) = "let " <> plain n <> " = " <> render x <> " in\n"
-    context (Assuming x y) = render x <> " = " <> render y <> "  ⇒  "
+    context (Assuming x y) = render x <> " ≡ " <> render y <> "  ⇒  "
     context (Strict x) = "strict " <> render x <> "  ⇒  "
     context (Transformation key x) = render x <> " is an " <> plain (Text.pack (show key)) <> "  ⇒  "

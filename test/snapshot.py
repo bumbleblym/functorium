@@ -44,6 +44,12 @@ def check(root):
     check_pin("version", lambda d: d["packages"].update(base="changed"))
     check_pin("expression", lambda d: d["lawBook"]["blocks"][0]["definitions"][0].update(expressions=[]))
     check_pin("quotation", lambda d: d["lawBook"]["quotations"].pop())
+    check_pin("unread target", lambda d: d["lawBook"]["pending"].pop())
+    def review(d):
+        return next(a["contents"][2] for a in d["lawBook"]["claims"]
+                    if a["kind"] == "written" and a["contents"][2]["reasons"])
+    check_pin("reviewed rendering", lambda d: review(d).update(printed="changed"))
+    check_pin("explanation", lambda d: review(d)["reasons"].pop())
     check_pin("reference", lambda d: d["lawBook"]["works"][0]["pin"].update(contents="changed"))
     check_pin("authors", lambda d: d["lawBook"]["works"][0]["citation"]["authors"].append("changed"))
     check_pin("location", lambda d: d["lawBook"]["works"][0]["entries"][0][0].update(contents="changed"))

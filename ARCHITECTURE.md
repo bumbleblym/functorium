@@ -89,39 +89,34 @@ and type signatures by class, presentation or transformation set.
 A name is local to exactly one owner. The
 [record](src/laws/readings.json) groups Haddock readings by package
 release and public module, and other readings by pinned document.
-Passages contain one quotation with its assertions. A written assertion
-identifies the law and records the force of the wording. A reference
-resolves through its target to a specific edition. The graph must be
-acyclic. See [LAW.md](LAW.md) for the review contract.
+The declaring modules from GHC seed the inventory. References from
+readings add modules transitively. A cited document awaiting review has
+a pin and an ID in the unread register. A passage belongs to a specific
+site in a reading, including instance documentation. A re-export may
+give the original module and version where the words occur.
 
 The [GHC projection](src/laws/Functorium/Law/Check.hs) elaborates the
-book before the reading splice checks the equations. Editing the record
-alone reruns the audit without regenerating unchanged type witnesses.
-A restatement adds context to the quoted equation. A formalisation
-has a quoted phrase or diagram label and an independent rendering.
-Transcriptions compare the printed law to the quote after abbreviating
-only declared qualified source names. The import check protects concrete
-receivers at every depth in a module path. Source infix notation reprints
-the checked syntax with the declared glyphs, keeping operands, local
-definitions and bound uses intact. Changes to structure or instance
-require an erratum with the original and its repair. To exclude spelling
-changes from errata, the reading audit tries the notation rules using
-the quotation and the checked law. It infers possible infix spellings
-from symbols in the quotation and unambiguous references in the law.
-The replacement supplies no input to this search. For both ordinary and
-infix spellings, the typed printer determines which parentheses are
-required and which spans correspond to complete subexpressions. The
-source must retain required groups and can group only those spans.
-A lambda on the right of an infix operator can omit parentheses at the
-end of an expression. An operator following the lambda would extend
-its body unless a delimiter intervenes.
-A retrieved page needs a URL and date. An
-archive URL and a SHA-256 digest can be supplied independently. Our own claims have
-provenance (`Derived`, `Proposed` or `Corrected`) and a kind
-(`Structural` or `Coherence`). Every law needs at least one assertion.
+book. Only the term supplies operators, fixities and reference spans.
+The printer uses `≡` for equality. Changing a reading reruns the audit
+without regenerating the type witnesses.
+
+The reading splice locates each passage verbatim in the frozen lines
+of its pinned source. Each `Written` assertion relates one passage to
+one law, with the force of its wording, a literal equation or the whole
+passage, a reviewed rendering and reasons. The rendering must equal the
+printer output exactly. The two sides need reasons precisely when they
+differ after collapsing whitespace and reading `≡` as `=`. Boolean
+`==` stays distinct. Only reviewers interpret the connection between
+passage and law. [LAW.md](LAW.md) describes the independent source check.
+
+Functorium's own laws have editorial provenance (`Derived`, `Proposed`
+or `Corrected`) and a kind (`Structural` or `Coherence`). They have no
+quotation links. The browser shows each documented law once. Hover,
+keyboard or touch reveals its quotations and the links derived from
+their pins.
 
 [LawExchange](src/Functorium/LawExchange.hs) produces the portable
-`lawBook`. Owner blocks hold expressions indexed into the symbol table.
+schema 8 `lawBook`. Owner blocks hold expressions indexed into the symbol table.
 A symbol carries its fixity and any special role determined by quoted
 identity. Only law sets need an explicit context mapping. A presentation’s
 class comes from its equivalence. Modules use the catalogue package
@@ -161,9 +156,13 @@ and for locating authored notes. Experiment lookup uses the actual
 The search takes its effect carrier from the type of the observation kit.
 
 Each observation names a supporting statement fixing its subject and
-outcome. The subject can be a law reference or a proposal key. For a quoted denial, three exact ranges
-bind the witness and results. For our own explanation, a passage in the
-editorial reading supplies the reason.
+outcome. The subject can be a law reference or a proposal key. A denial
+specifies its witness ID, input and both results. The splice checks
+these against a typed experiment. Named failures and qualifications
+about laziness are explicit in the reading. They can accompany a
+general requirement. A documented failure contributes a violation even
+when no experiment reaches that instance. A laziness qualification
+limits the equality being tested.
 
 [Search](src/laws/Functorium/Law/Search.hs) generates typed probes from
 the signature and intersection of eligible class dictionaries. The
@@ -187,7 +186,7 @@ such as `Functor t` for some Foldable laws. Instantiate method references
 at those parameters using visible type applications. Follow bare
 superclass arguments, so `ComonadStore s w` supplies `Comonad w`.
 Name any additional instance with `at`, including those in transformation
-laws. The inner `id` in `arr id = id` must be the quoted function.
+laws. The inner `id` in `arr id ≡ id` must be the quoted function.
 The checker applies a homogeneous function across the sides of an equality, including
 equality premises. This works for functions without an `Eq` instance.
 The evidence library supplies [types](src/evidence/Functorium/LawTypes.hs)
@@ -235,7 +234,7 @@ to a `LawIdentifier`. Shared laws resolve in each presentation’s scope.
   Key each quote by its defining module and occurrence, and each
   method by its class and occurrence. Reject duplicate identities.
   GHC supplies constructor arity. Matches require the exact field
-  count. Expressions allow partial application. In `arr id = id` the argument denotes function identity
+  count. Expressions allow partial application. In `arr id ≡ id` the argument denotes function identity
   and the result denotes Category.id. In `first (arr f) = arr (first f)`
   only the first occurrence denotes a method at the abstract arrow.
 - `LocalName` refers to a preceding definition.
@@ -691,7 +690,7 @@ requires `Semialign` so `Align` still inherits it through `Union`.
 
 ### Proposed prerequisites
 
-Schema 5 stores proposals as `Proposes` assertions in the reading index.
+Schema 8 stores proposals as `Proposes` assertions in the reading index.
 `ParentsOf` is a complete replacement. `RequireParent` records a published
 requirement that may already be implied. A missing prerequisite needs
 `Withdraw` and a retired class needs `Retire` with its replacements.

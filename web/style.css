@@ -227,6 +227,19 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;margin:0;font-size:var(--font-sm
 .law+.law{margin-top:16px}
 .law h4,.instance b{font-size:var(--font-md);color:var(--mid);font-weight:500;margin-bottom:5px}
 .law pre{color:var(--muted)}
+.lawText{display:flex;align-items:start;gap:8px;justify-content:space-between;cursor:help}
+.lawText pre{min-width:0}
+.seeQuote{flex:none;min-height:28px;white-space:nowrap;color:var(--accent);font:var(--font-xs)/1.5 var(--mono);padding:3px 5px;border-radius:5px}
+.seeQuote:is(:hover,[aria-expanded=true]){background:var(--tint)}
+.lawQuote{position:fixed;inset:auto;margin:0;width:min(425px,100vw - 20px);padding:14px 16px;
+  color:var(--text);background:var(--panel);border:1px solid var(--border);border-radius:10px;
+  box-shadow:var(--shadow);overflow:auto;overscroll-behavior:contain;overflow-wrap:anywhere;font-size:var(--font-sm)}
+.lawQuote section+section{margin-top:14px;border-top:1px solid var(--border);padding-top:12px}
+.lawQuote a{color:var(--accent);text-decoration:underline;text-underline-offset:3px}
+.lawQuote .ic{display:inline-block;width:14px;height:14px;margin-left:5px;vertical-align:middle}
+.lawQuote blockquote{margin:8px 0 0;white-space:pre-wrap;font:var(--font-sm)/1.6 var(--mono)}
+.lawQuote p{margin:7px 0 0;color:var(--mid)}
+@media(pointer:coarse){.seeQuote{min-height:38px;padding-inline:8px}}
 .instance{display:grid;grid-template-columns:minmax(80px,auto) 1fr;gap:8px;font-size:var(--font-md);color:var(--muted);margin-bottom:10px}
 .otherInstances{margin-block:12px}
 .otherInstances summary{cursor:pointer;color:var(--mid);font-size:var(--font-md)}

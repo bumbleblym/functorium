@@ -5,19 +5,18 @@
 -- | Catalogue specialisation and JSON bridge for the dependency-free syntax.
 module Functorium.Law
   ( module Functorium.Law.Syntax, Law, LawIdentifier, Symbol (..), Global (..)
-  , Quotation (..), rendering, renderingWith, equation, equationIn, identifiers, validateLaw, uniqueLaws, builtin, operator
-  , projectArticle, validateImports, validateArticles, Excerpt (..), LawSource (..), Coverage (..), module Functorium.Law.Reading, methodCoverage, checkMethodUses, renderExpr, inversePair, LawSet (..), validateLawSets
+  , Quotation (..), equation, equationIn, identifiers, validateLaw, uniqueLaws, builtin, operator
+  , projectArticle, validateArticles, Excerpt (..), LawSource (..), Coverage (..), module Functorium.Law.Reading, methodCoverage, checkMethodUses, renderExpr, inversePair, LawSet (..), validateLawSets
   ) where
 
 import Functorium.Universe (localIds)
-import Control.Monad (guard, unless)
+import Control.Monad (unless)
 import Data.Aeson
 import Data.Aeson.Types (Parser)
-import Data.Char (isAlphaNum, isAscii, isSymbol, toLower)
+import Data.Char (toLower)
 import Data.Foldable (toList)
 import qualified Data.Set as Set
 import Data.List.NonEmpty (NonEmpty)
-import Data.Maybe (mapMaybe)
 import qualified Data.Map.Strict as Map
 import Data.Text (Text)
 import Data.String (IsString (..))
@@ -38,63 +37,6 @@ type Law = LawF LawIdentifier
 
 identifiers :: Law -> [LawIdentifier]
 identifiers = toList
-
--- A concrete receiver in the book is never a module abbreviation.
-validateImports :: LawRecord -> [LawIdentifier] -> Either Text ()
-validateImports record refs =
-  let receivers = Set.fromList [t | Specialised _ _ (Specialisation t) <- refs]
-      concrete = Set.fromList [(t,n) | Specialised _ n (Specialisation t) <- refs]
-      globals = Set.fromList [publicModule g <> "." <> n | Builtin n g <- refs]
-      valid path = case reverse (Text.splitOn "." path) of
-        n:parts -> all (\p -> Set.notMember (p,n) concrete &&
-                   (Set.notMember p receivers || Set.member path globals)) parts
-        _ -> False
-  in unless (all valid (sourceImports record)) (Left "Source import shadows an instance qualifier")
-
--- A glyph changes the presentation of an existing reference. Application,
--- argument order and grouping still come from the checked expression tree.
-rendering :: Law -> Rendering
-rendering = renderingWith (builtin QPair) (builtin QMinus) operator
-
-renderingWith :: LawIdentifier -> LawIdentifier -> (LawIdentifier -> Maybe Operator) -> Law -> Rendering
-renderingWith pair minus fixity law = Rendering printed typeset alternatives
-  where
-    printed mode = foldMap fst (Syntax.lawPartsWith mode pair minus fixity law)
-    byName = Map.fromListWith Set.union [(spelling r,Set.singleton r) | r <- identifiers law]
-    eligible = Map.mapMaybe unique byName
-    unique rs = case Set.toList rs of
-      [r@Builtin{}] -> Just r
-      [r@PresentationRef{}] -> Just r
-      _ -> Nothing
-    symbolic c = not (isAscii c) && isSymbol c
-    backtick n = "`" <> n <> "`"
-    valid n g = (Text.length g == 1 && Text.all symbolic g) || (Text.all isAlphaNum n && g == backtick n)
-
-    -- An undisclosed glyph must occur in the quotation. Backticks fix
-    -- their reference directly. Try distinct eligible identities for the
-    -- remaining glyphs, using the very same typesetter as declared notation.
-    alternatives q
-      | null glyphs || length glyphs > Map.size eligible = []
-      | otherwise = mapMaybe typeset (assign (Map.keys eligible) glyphs)
-      where
-        glyphs = [backtick n | n <- Map.keys eligible, backtick n `Text.isInfixOf` q] ++
-          [g | c <- Set.toList (Set.fromList (Text.unpack (Text.filter symbolic q))),
-               let g = Text.singleton c, Text.count g q > Text.count g (printed DisplayGroups)]
-        assign _ [] = [[]]
-        assign ns (g:gs) = [(n,g):rest | n <- ns, valid n g, rest <- assign (filter (/=n) ns) gs]
-
-    typeset names = do
-      let resolve (n,glyph) = do
-            guard (valid n glyph)
-            r <- Map.lookup n eligible
-            pure (r,glyph)
-      symbols <- Map.fromList <$> traverse resolve names
-      guard (Map.size symbols == length names && Set.size (Set.fromList (map snd names)) == length names)
-      let sourceOp r | Map.member r symbols = Just (Operator 0 NonAssociative)
-                     | otherwise = fixity r
-          emit (t,Just r) = Map.findWithDefault t r symbols
-          emit (t,_) = t
-      pure (\mode -> foldMap emit (Syntax.lawPartsWith mode pair minus sourceOp law))
 
 equation :: Law -> Text
 equation = Syntax.renderLaw (builtin QPair) (builtin QMinus) operator
@@ -292,7 +234,7 @@ instance FromJSON LawSource
 projectArticle :: LawRecord -> ClassId -> Coverage -> Excerpt -> Map.Map Text Text -> LawSource
 projectArticle record c origin sel = LawSource origin chosen comments
   where
-    essays = [(docDisposition d,docPassage d) | d <- flatten (ourStatements record)]
+    essays = [(docDisposition d,docPassage d) | d <- editorial record]
     comments = [t | (Explains k,t) <- essays, c == k]
     chosen = case sel of
       Editorial -> case [t | (Summary k,t) <- essays, c == k] of
@@ -300,18 +242,17 @@ projectArticle record c origin sel = LawSource origin chosen comments
         _ -> Editorial
       _ -> sel
 
--- Select recorded sentences by identity. Reprints at different locations
--- must agree, or the reader would see an order-dependent excerpt.
+-- A selection by identity includes every matching module passage.
 validateArticles :: LawRecord -> [(ClassId,LawSource)] -> Either Text ()
 validateArticles record = mapM_ check
   where
     haddocks = [(l,e) | LawReading (Haddock _ _ l) es <- lawReadings record, e <- es]
-    quotes = Map.fromListWith Set.union
-      [(r,Set.singleton (docPassage e)) | (_,e) <- haddocks, Written r _ <- [docDisposition e]]
+    quotes = Set.fromList
+      [r | (_,e) <- haddocks, Written r _ _ <- [docDisposition e]]
     repaired = Set.fromList $
       [c | Original (LawRef (ClassOwner c) _) Corrected _ <- editorialClaims record] ++
-      [c | (_,e) <- haddocks, Just Erratum{} <- [docCorrection e],
-           Written (LawRef (ClassOwner c) _) _ <- [docDisposition e]]
+      [c | (_,e) <- haddocks, Written (LawRef (ClassOwner c) _) _ review <- [docDisposition e],
+           Erratum{} <- reasons review]
     here c (ClassDoc k) = c == k
     here c (MethodDoc k _) = c == k
     here _ _ = False
@@ -322,7 +263,7 @@ validateArticles record = mapM_ check
             Editorial -> False
             Excerpt t -> present t
             FullPassage -> any (here c . fst) haddocks
-            ForLaw n -> maybe False ((==1) . Set.size) (Map.lookup (LawRef (ClassOwner c) n) quotes)
+            ForLaw n -> Set.member (LawRef (ClassOwner c) n) quotes
       unless (valid && all present (notes s) && (not requiresNote || not (null (notes s))))
         (Left ("Missing or ambiguous article material for " <> classLabel c))
 

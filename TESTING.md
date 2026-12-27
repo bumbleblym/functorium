@@ -151,19 +151,18 @@ Follow [LAW.md](LAW.md) to review the sources at the built versions.
 Delete an empty method reading, move a class to a different module,
 change a version, duplicate a citation and remove a written link.
 Create a dangling reference, a self-reference and a cycle through another
-source. Change the passage and its quoted equation together while leaving
-the book alone. Repeat under a hypothesis and under nested definitions.
-Change the hypothesis and one definition separately. Test an erratum with
-a different faulty original, a wrong repair and a blank reason. Relabel
-each notation as an erratum with the exact printed equation as its repair.
-Require rejection even for grouped expressions or a new infix glyph.
-Check that reversing the operands, moving a group across an operand or
-dropping a unit can still justify a correction. Test grouping in both
-directions on nested applications, left and right association, mixed
-precedence, and a lambda followed by another operator. Apply the same
-checks to infix reprints. Require a notation suggestion for redundant
-grouping and no such suggestion for a wrong repair or original. Check
-that `≡` normalises to `=` and `≣` does not. Require each fault to fail.
+source. Remove a transitive module reached through an instance and an
+unread target from the register. Repeat with an unused pending pin.
+Move a passage to a different line, edit its source window, and remove
+its quoted equation from the passage. Independently change the stored
+rendering, even by one space. Supply reasons for matching forms, remove
+them for differing forms and try a blank explanation. Each mutation
+must fail. Check that only whitespace and `≡` versus `=` compare alike.
+In particular `==`, `≣`, grouping, qualifiers and variable names remain
+distinct. Accept a reviewer’s explanation without interpreting it.
+Reject two links to the same law in one passage. Accept separate links
+from distinct sites. Keep editorial laws free of quotation links.
+
 Derive module sections and document locations from the tree and compare
 the flat projection with it. Exercise cycles through different locations
 in a single document, through a module’s See also section and through a
@@ -210,19 +209,19 @@ Review the diff of `src/evidence/exclusions.jsonl` before accepting it.
 Each entry records the class, ordered arguments and names lacking a
 public export. Publishing never updates this file.
 
-Reject a circular Foldable restatement, an import shadowing a concrete
-receiver anywhere in its path, a changed operand under a qualified source
-name and a redundant local traversal alias. Reprint Monoidal's products
-and Profunctor's casts with their source notation. Reject swapped operands,
-an added definition and erasure of a used lambda parameter.
+Check that the typed Foldable term prints the concrete receiver in
+`List.foldr`. In the browser open a source by hover and keyboard, follow
+the pointer from the term to the link, and dismiss with Escape. Check
+the exact passage and versioned line target, including a law with
+several sources. Check each kind of pin independently in Node.
 Require agreements and failures
 for Alt conventions, the IO violation of Alternative agreement and the
-two quoted Zip results. Delete a case and require decoding to fail.
+two declared Zip results. Delete a case and require decoding to fail.
 
 In a private tree change the right side of `Plus_AgreementWithAlternative`
 to `method "zero"`. Run `cabal build lib:functorium-laws` and require
-the record splice to reject the well-typed equation `zero = zero`.
-Restore the reviewed `zero = empty` before continuing.
+the record splice to reject the well-typed equation `zero ≡ zero`.
+Restore the reviewed `zero ≡ empty` before continuing.
 
 Iterate on equations with `cabal build lib:functorium-laws`. As a negative
 control in a private tree, replace the right side of Functor identity
@@ -232,8 +231,8 @@ warm build. Also substitute `method "id"` for `fnId` inside `arr`.
 Expect an error in `_law_Arrow_Identity` because the arrow parameter
 is rigid. A fictitious version on the `base` package in the record must fail the library
 build. Restore the book and run both suites. Compare every
-class with its package version, check that the assertion keys
-cover the laws exactly and require notes on corrections. Mutate the
+class with its package version, check that the documented and editorial
+keys partition the laws and require notes on corrections. Mutate the
 source links, passages, versions, document pins, observations and
 correction notes independently. Check coverage against GHC declarations and against
 declared provisions in Node. Remove an exception, leave a blank reason,
@@ -717,14 +716,11 @@ Run `npm test` in `nix develop` for Cabal, export and Node checks. Use
 [existing JSON snapshot](README.md#development). It reports
 `dist/revision.txt` when supplied. Stale exports trigger a warning.
 Missing JSON files, malformed data and incompatible frontend behaviour
-still fail. For the normalised readings in archived schemas 1 through 4,
-Node checks the digest of the retired transcriptions, including each
-quotation, operands and rendered equation. Cross-check a paper's laws
-against their own module readings even when the class has several
-sections. Schema 5 freezes the earlier transcription payloads. Schema 6
-freezes the quotes, equations, reasons and article notes where it combined
-source spellings with repairs. Current exports reject retired and unknown
-spelling rules.
+still fail. Archived downloads keep their original terms and display
+conventions. Exercise their inventories and article projections without
+replaying the retired rules for interpreting quotations. For schema 8,
+check links against the printed term and mutate the pinned quotation,
+rendering, reasons and pending targets independently.
 The combined shell and packaged build require the current
 catalogue hash. After `nix build`, run
 `nix develop .#frontend -c python3 test/snapshot.py` to exercise the
