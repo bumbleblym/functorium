@@ -1164,9 +1164,12 @@ Keep the ordinary core build parallel and compare the whole library.
 GHC 9.12 can assign different generated names to the constants in
 `Shapes` when compiling modules in parallel, even with
 `-fobject-determinism`. The signature splice hashes those objects.
-In the Nix package, compile just the public library with one worker.
-Cabal places it directly in `dist/build`. The other components each
-have their own output directory and retain their normal parallelism.
+The installed evidence library also differed between parallel builds
+on Linux ARM64 despite matching inventory counts and encoded sizes.
+Use one GHC worker for each of these two installed libraries. The
+wrapper matches Cabal’s library output directory `dist/build`. Core,
+laws, tests and the development shells retain parallel compilation.
+Nix compares the complete installed outputs, including documentation.
 
 Source line pragmas identify the original file across generated imports. GHC also hashes the paths
 and contents of the libraries loaded by Template Haskell. Nix changes its

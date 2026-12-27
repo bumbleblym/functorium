@@ -93,4 +93,8 @@ with tempfile.TemporaryDirectory() as tmp, redirect_stdout(io.StringIO()):
     del checks["extra"]
     native(root, "ARM64", {"core-rebuild": 7, "evidence": 3, "catalogue-rebuild": 8, "combined": 2})
     native(root, "ARM64", {}, component="laws")
+    # The forward evidence tests can all pass and its installed bytes
+    # still disagree. Keep this failure on the rebuild in both schedules.
+    for component in ("native", "evidence"):
+        native(root, "ARM64", {"evidence-rebuild": 1}, component=component)
 print("Linux supervisor controls passed")

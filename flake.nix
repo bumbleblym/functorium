@@ -13,7 +13,7 @@
         ghc = pkgs.haskellPackages.ghc.version;
         text = builtins.readFile file;
       };
-      library = pkgs: { pname, src, file, exporter ? false }:
+      library = pkgs: { pname, src, file, exporter ? false, serial ? exporter }:
         let
           deps = dependencies pkgs file;
           locals = self.packages.${pkgs.stdenv.hostPlatform.system};
@@ -55,7 +55,7 @@
               # GHC 9.12 can number Shapes constants differently with parallel
               # workers. The TH-heavy libraries benefit from fewer GC threads.
               *" -outputdir dist/build "*)
-                set -- "$@" ${if exporter then "-j1" else "-j2 +RTS -A8m -O128m -F4 -RTS"} ;;
+                set -- "$@" ${if serial then "-j1" else "-j2"}${pkgs.lib.optionalString (!exporter) " +RTS -A8m -O128m -F4 -RTS"} ;;
               *" -o dist/build/functorium-catalogue/functorium-catalogue "*)
                 # Keep Cabal's installed library path only. Temporary paths
                 # leave runpath padding dependent on the build directory.
@@ -142,6 +142,9 @@
         };
         evidence = library pkgs {
           pname = "functorium-evidence";
+          # The installed evidence library differed between parallel GHC
+          # builds on ARM64. Fix the schedule for this library alone.
+          serial = true;
           src = source ./src/evidence (fs.difference ./src/evidence ./src/evidence/exclusions.jsonl);
           file = ./src/evidence/functorium-evidence.cabal;
         };
