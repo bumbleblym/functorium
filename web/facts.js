@@ -1,4 +1,3 @@
-import schemaVersion from './schema.json' with { type: 'json' }
 
 // One row per unsigned proposition. Polarity belongs to the assertion or
 // trial. A contradiction requires the same subject, extent and precision.
@@ -18,7 +17,6 @@ export function agreement({attributions,evidence},versions) {
 
 // Rebuild the article and experiment indices used by the inspector.
 export function sourceViews(data) {
-  if (data.schemaVersion !== schemaVersion) throw Error('Unsupported catalogue version')
 
   const {facts,...book} = data.lawBook
   if (!facts || ['claims','statements','observations','works','modules'].some(k=>k in book))

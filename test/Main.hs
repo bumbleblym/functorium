@@ -990,7 +990,6 @@ checkCatalogue = do
        lawLocations other == Map.singleton ref (Set.fromList [ClassDoc Functor,MethodDoc Functor "fmap"]) &&
        broken catalogue { lawCases = drop 1 (lawCases catalogue) } &&
        rejectReading audit { ourStatements = drop 1 (ourStatements audit) }
-  check "incompatible schema on an otherwise valid catalogue" (invalid "schemaVersion" (toJSON (99 :: Int)))
   check "a different release round-trips, but cannot be published as this build" $
     let note = "An observation from a later edition."
         release = (edit wrongVersion audit) { ourStatements = ourStatements audit ++
@@ -1270,8 +1269,6 @@ checkCatalogue = do
   check "empty identities cannot decode" (isLeft (eitherDecode "\"\"" :: Either String ClassId))
   check "a form cannot be a superclass" $
     isLeft (eitherDecode "{\"kind\":\"superclass\",\"superclass\":\"Monoidal\",\"subclass\":\"Monad\",\"constraint\":\"Monoidal m\"}" :: Either String Relationship)
-  check "incompatible schema" $
-    isLeft (eitherDecode "{\"schemaVersion\":99,\"packages\":{},\"concepts\":{},\"relationships\":[],\"comparisons\":[]}" :: Either String Catalogue)
 
 checkOperations :: IO ()
 checkOperations = do

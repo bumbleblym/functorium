@@ -17,8 +17,6 @@ export function installPublication() {
   if (semanticHash(Buffer.from(data['catalogue.json'])) !== pin.semantic)
     throw Error('Catalogue content changed')
   mkdirSync('dist', { recursive: true })
-  // The exact pinned download determines the only schema the site reads.
-  data['schema.json'] = JSON.stringify(JSON.parse(data['catalogue.json']).schemaVersion)
   for (const file of Object.keys(data)) {
     const path = 'dist/' + file
     if (!existsSync(path) || readFileSync(path, 'utf8') !== data[file]) writeFileSync(path, data[file])

@@ -34,7 +34,6 @@ def check(root):
     for name in dist.iterdir():
         assert name.read_bytes() == (site / name.name).read_bytes()
     assert not (root / "dist-newstyle").exists()
-    assert json.loads((dist / 'schema.json').read_bytes()) == json.loads((dist / 'catalogue.json').read_bytes())['schemaVersion']
     # A drift in either public node field must independently break the pin.
     path = dist / "catalogue.json"
     original = path.read_bytes()
@@ -81,6 +80,7 @@ def check(root):
     check_pin("scope", lambda d: witness(d).pop())
     check_pin("interaction link", lambda d: d["atlas"]["interactions"][0]["unit"].pop("section"))
     check_pin("comparison", lambda d: d["hierarchy"]["projection"]["changes"].pop("class/Phantom"))
+    assert not (dist / "schema.json").exists()
     path.write_bytes(original)
     (dist / "guide.json").unlink()
     assert run(*install).returncode == 0

@@ -251,8 +251,8 @@ source links, passages, versions, document pins, observations and
 correction notes independently. Check coverage against GHC declarations and against
 declared provisions in Node. Remove an exception, leave a blank reason,
 add a stale exception and replace Category identity by the builtin.
-Keep citations and assertion scopes in the semantic hash and reject a mismatched
-schema before projecting any record.
+Keep citations and assertion scopes in the semantic hash. Check the actual
+structure before projecting a record.
 
 For each direction of Representable’s inverse laws, substitute a
 variable for the identically spelled identity reference. Separately
@@ -730,7 +730,7 @@ the decompressed export from CI through `FUNCTORIUM_EXPORT`. After `nix build`, 
 `nix develop .#web -c python3 test/publication.py` to exercise both
 digests and all downloads without a Haskell build. Mutate the pinned
 quotation, rendering, reasons, dates, editions and pending targets
-independently. Check that an incompatible schema fails. Both browser
+independently. Install only the published downloads. Both browser
 harnesses serve the current `dist/`.
 
 ```sh

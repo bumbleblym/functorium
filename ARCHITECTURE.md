@@ -17,7 +17,7 @@ in [References](REFERENCES.md), outside the exported catalogue.
 
 | Document | Source and interpretation |
 | --- | --- |
-| `catalogue.json` | Schema 10 class declarations, packages, presentations, law index and operation atlas. [data.js](web/data.js) indexes the entire catalogue for search and comparison before filtering the graph. |
+| `catalogue.json` | Class declarations, packages, presentations, law index and operation atlas. [data.js](web/data.js) indexes the entire catalogue for search and comparison before filtering the graph. |
 | `operations.json` | Standalone projection of the cube cells in the atlas. [Operations](src/Functorium/Operations.hs) derives signatures from coordinates. [Term](src/core/Functorium/Term.hs) defines and renders the syntax. A bare operation encodes structural fields. [Model](src/Functorium/Model.hs) selects the first binary provider as the primary graph link. |
 | `guide.json` | [Guide](src/Functorium/Guide.hs) links each operation and unit to all its providers, sources, diagram paths and examples. The build embeds marked definitions from [Constructions](src/evidence/Functorium/Constructions.hs) so the displayed code is what Cabal compiles. |
 | `comparisons.json` | Standalone projection of the atlas pairs and interactions. [Edges](src/Functorium/Edges.hs) enumerates differences. [Interactions](src/Functorium/Interactions.hs) attaches evidence to groups of operations independently of adjacency. |
@@ -1191,8 +1191,7 @@ The source check uses the compiler's boot libraries through a separate
 build fetches the CI release named by the SHA-256 of the uncompressed
 JSON in the [pin](published/export.json). Gzip is transport only.
 Nix verifies the decompressed bytes. Installation checks the same hash
-and the catalogue’s semantic digest, then emits the site’s expected
-schema from that verified payload. A web edit never invokes Cabal. The native catalogue
+and the catalogue’s semantic digest. Reader and catalogue ship together. A web edit never invokes Cabal. The native catalogue
 check requires the same semantic digest. [Publication](publish.mjs)
 derives the pin and all four downloads together. A separate set of profiling
 objects would repeat both splices, so use the ordinary libraries.

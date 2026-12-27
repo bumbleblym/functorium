@@ -6,7 +6,7 @@
 
 -- | Domain vocabulary and version 13 of the JSON interchange format.
 module Functorium.Model
-  ( Catalogue (..), schemaVersion, checkBuild, checkedExport, lawAssessment, hierarchy
+  ( Catalogue (..), checkBuild, checkedExport, lawAssessment, hierarchy
   , ClassId (..), PresentationId (..), ConceptId (..), conceptName
   , publication, relatedClass, Atlas (..), Superclass (..)
   , Package (..), Concept (..), Source (..), Documentation, DocumentationFor (..)
@@ -128,10 +128,6 @@ data Catalogue = Catalogue
   , proposalEvidence :: H.Evidence
   , atlas :: Atlas
   } deriving (Eq, Show)
-
--- | The schema accepted and emitted by the Aeson instances.
-schemaVersion :: Int
-schemaVersion = 16
 
 instance ToJSON Example
 instance FromJSON Example
@@ -256,7 +252,7 @@ hierarchy c = do
 
 instance ToJSON Catalogue where
   toJSON c = object
-    [ "schemaVersion" .= schemaVersion, "packages" .= packages c
+    [ "packages" .= packages c
     , "hierarchy" .= object ["evidence" .= proposalEvidence c, "projection" .= either (const Null) toJSON (hierarchy c)]
     , "lawAssessment" .= either (const Null) projection (lawAssessment c)
     , "lawBook" .= encodeBook (language c) (lawSources c) (lawRecord c) (lawCases c) (trialCoverage c) (lawGroups c)
@@ -265,8 +261,7 @@ instance ToJSON Catalogue where
 
 instance FromJSON Catalogue where
   parseJSON = withObject "catalogue" $ \o -> do
-    version <- o .: "schemaVersion"
-    unless (version == schemaVersion && length o == 9) (fail "Unsupported catalogue schema")
+    unless (length o == 8) (fail "Unexpected catalogue fields")
     versions <- o .: "packages"
     (lang,sources,record,cases,checked,groups,sets) <- o .: "lawBook" >>= readBook versions
     let ids = [Class k | ClassOwner k <- Map.keys groups] ++ [Form f | PresentationOwner f <- Map.keys groups]

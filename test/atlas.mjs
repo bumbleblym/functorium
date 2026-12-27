@@ -11,8 +11,7 @@ import { neighbourhood, tableView, provisionGraph, operationDetails, comparisonS
 import downloads from '../dist/operations.json' with { type: 'json' }
 import comparisons from '../dist/comparisons.json' with { type: 'json' }
 
-for (const schemaVersion of [undefined,wire.schemaVersion-1,wire.schemaVersion+1])
-  assert.throws(()=>readWire({...wire,schemaVersion}),/Unsupported catalogue version/)
+assert(!Object.hasOwn(wire,"schemaVersion"))
 const raw = sourceViews(wire)
 {
   const facts = wire.lawBook.facts
