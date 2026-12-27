@@ -58,7 +58,8 @@ instance ToJSON Selection
 instance FromJSON Selection
 
 data Exchange = Exchange
-  { symbols :: Vocabulary
+  { pinVocabulary :: [Text]
+  , symbols :: Vocabulary
   , blocks :: [Block]
   , contexts :: Contexts
   , quotations :: [Text]
@@ -90,7 +91,7 @@ localLanguage book = Language [(r,fixity r,role r) | r <- refs]
 
 encodeBook :: Language -> Map ConceptId LawSource -> LawRecord -> [Observation] -> Map LawRef [([Text],Int)] -> Groups -> Exchange
 encodeBook (Language vocabulary scope) sources record cases checked groups =
-  Exchange vocabulary
+  Exchange pinKinds vocabulary
     [Block who (map (fmap (\r -> Map.findWithDefault (Symbol (-1)) r table)) ls) | (who,ls) <- Map.toAscList groups]
     scope
     (Map.keys quotes) (Map.keys facts)
@@ -114,6 +115,7 @@ readBook :: Map Package Text -> Value
          -> Parser (Language, Map ConceptId LawSource, LawRecord, [Observation], Map LawRef [([Text],Int)], Groups, [LawSet])
 readBook versions value = do
   index <- parseJSON value
+  unless (pinVocabulary index == pinKinds) (fail "Unknown pin vocabulary")
   let entriesById = IntMap.fromList (zip [0..] [r | (r,_,_) <- symbols index])
       ref (Symbol i) = maybe (fail "Missing symbol") pure (IntMap.lookup i entriesById)
       audited = either (fail . Text.unpack) pure

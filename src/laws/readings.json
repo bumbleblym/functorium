@@ -59,7 +59,7 @@
                 "<$",
                 [
                   {
-                    "quotationText": "The default definition is @'fmap' . 'const'@, but this may be\n    -- overridden with a more efficient version.",
+                    "quotationText": "The default definition is @'fmap' . 'const'@, but this may be\n overridden with a more efficient version.",
                     "assertions": [
                       {
                         "kind": "written",
@@ -100,7 +100,7 @@
             "name": "Applicative",
             "doc": [
               {
-                "quotationText": "A minimal complete definition must include implementations of 'pure'\n-- and of either '<*>' or 'liftA2'. If it defines both, then they must behave\n-- the same as their default definitions:\n--\n--      @('<*>') = 'liftA2' 'id'@",
+                "quotationText": "A minimal complete definition must include implementations of 'pure'\n and of either '<*>' or 'liftA2'. If it defines both, then they must behave\n the same as their default definitions:\n\n      @('<*>') = 'liftA2' 'id'@",
                 "assertions": [
                   {
                     "kind": "written",
@@ -275,7 +275,7 @@
                 "site": {"firstLine": 1081, "via": {"kind": "moduleSource", "contents": ["ghc-internal", "GHC.Internal.Base"]}}
               },
               {
-                "quotationText": "It may be useful to note that supposing\n--\n--      @forall x y. p (q x y) = f x . g y@\n--\n-- it follows from the above that\n--\n--      @'liftA2' p ('liftA2' q u v) = 'liftA2' f u . 'liftA2' g v@",
+                "quotationText": "It may be useful to note that supposing\n\n      @forall x y. p (q x y) = f x . g y@\n\n it follows from the above that\n\n      @'liftA2' p ('liftA2' q u v) = 'liftA2' f u . 'liftA2' g v@",
                 "assertions": [
                   {
                     "kind": "written",
@@ -296,7 +296,7 @@
                 "site": {"firstLine": 1084, "via": {"kind": "moduleSource", "contents": ["ghc-internal", "GHC.Internal.Base"]}}
               },
               {
-                "quotationText": "If @f@ is also a 'Monad', it should satisfy\n--\n--   * @'pure' = 'return'@",
+                "quotationText": "If @f@ is also a 'Monad', it should satisfy\n\n   * @'pure' = 'return'@",
                 "assertions": [
                   {
                     "kind": "written",
@@ -355,7 +355,7 @@
                 "liftA2",
                 [
                   {
-                    "quotationText": "Some functors support an implementation of 'liftA2' that is more\n    -- efficient than the default one. In particular, if 'fmap' is an\n    -- expensive operation, it is likely better to use 'liftA2' than to\n    -- 'fmap' over the structure and then use '<*>'.",
+                    "quotationText": "Some functors support an implementation of 'liftA2' that is more\n efficient than the default one. In particular, if 'fmap' is an\n expensive operation, it is likely better to use 'liftA2' than to\n 'fmap' over the structure and then use '<*>'.",
                     "assertions": [{"kind": "outside", "contents": ["Complexity", "The logic has no time or space bounds."]}],
                     "site": {"firstLine": 1140, "via": {"kind": "moduleSource", "contents": ["ghc-internal", "GHC.Internal.Base"]}}
                   }
@@ -407,7 +407,7 @@
                 "site": {"firstLine": 1592, "via": {"kind": "moduleSource", "contents": ["ghc-internal", "GHC.Internal.Base"]}}
               },
               {
-                "quotationText": "If defined, 'some' and 'many' should be the least solutions\n-- of the equations:",
+                "quotationText": "If defined, 'some' and 'many' should be the least solutions\n of the equations:",
                 "assertions": [
                   {"kind": "outside", "contents": ["Leastness", "Equality characterises fixed points without selecting the least one."]}
                 ],
@@ -660,7 +660,7 @@
                 ">>=",
                 [
                   {
-                    "quotationText": "An alternative name for this function is \\'bind\\', but some people\n    -- may refer to it as \\'flatMap\\', which results from it being equivalent\n    -- to\n    --\n    -- @\\\\x f -> 'join' ('fmap' f x) :: Monad m => m a -> (a -> m b) -> m b@\n    --\n    -- which can be seen as mapping a value with\n    -- @Monad m => m a -> m (m b)@ and then \\'flattening\\' @m (m b)@ to @m b@ using 'join'.",
+                    "quotationText": "An alternative name for this function is \\'bind\\', but some people\n may refer to it as \\'flatMap\\', which results from it being equivalent\n to\n\n @\\\\x f -> 'join' ('fmap' f x) :: Monad m => m a -> (a -> m b) -> m b@\n\n which can be seen as mapping a value with\n @Monad m => m a -> m (m b)@ and then \\'flattening\\' @m (m b)@ to @m b@ using 'join'.",
                     "assertions": [
                       {
                         "kind": "written",
@@ -686,7 +686,7 @@
                 ">>",
                 [
                   {
-                    "quotationText": "\\'@as '>>' bs@\\' can be understood as the @do@ expression\n    --\n    -- @\n    -- do as\n    --    bs\n    -- @\n    --\n    -- or in terms of @'(>>=)'@ as\n    --\n    -- > as >>= const bs",
+                    "quotationText": "\\'@as '>>' bs@\\' can be understood as the @do@ expression\n\n @\n do as\n    bs\n @\n\n or in terms of @'(>>=)'@ as\n\n > as >>= const bs",
                     "assertions": [
                       {
                         "kind": "written",
@@ -712,7 +712,7 @@
                 "return",
                 [
                   {
-                    "quotationText": "This function should /not/ be different from its default implementation\n    -- as 'pure'. The justification for the existence of this function is\n    -- merely historic.",
+                    "quotationText": "This function should /not/ be different from its default implementation\n as 'pure'. The justification for the existence of this function is\n merely historic.",
                     "assertions": [
                       {
                         "kind": "written",
@@ -723,8 +723,8 @@
                             "reasons": [
                               {"kind": "formalised", "contents": "Express the stated agreement as an equation between methods."}
                             ],
-                            "raw": "This function should /not/ be different from its default implementation\n    -- as 'pure'. The justification for the existence of this function is\n    -- merely historic.",
-                            "rendered": "This function should not be different from its default implementation\n    -- as pure. The justification for the existence of this function is\n    -- merely historic.",
+                            "raw": "This function should /not/ be different from its default implementation\n as 'pure'. The justification for the existence of this function is\n merely historic.",
+                            "rendered": "This function should not be different from its default implementation\n as pure. The justification for the existence of this function is\n merely historic.",
                             "printed": "pure ≡ return"
                           }
                         ]
@@ -841,7 +841,7 @@
                     "site": {"firstLine": 1684, "via": {"kind": "moduleSource", "contents": ["ghc-internal", "GHC.Internal.Base"]}}
                   },
                   {
-                    "quotationText": "An associative operation. The default definition is\n   --\n   -- @\n   -- mplus = ('<|>')",
+                    "quotationText": "An associative operation. The default definition is\n\n @\n mplus = ('<|>')",
                     "assertions": [
                       {
                         "kind": "written",
@@ -906,7 +906,7 @@
             "name": "MonadFail",
             "doc": [
               {
-                "quotationText": "Instances of 'MonadFail' should satisfy the following law: @fail s@ should\n-- be a left zero for 'Control.Monad.>>=',\n--\n-- @\n-- fail s >>= f  =  fail s",
+                "quotationText": "Instances of 'MonadFail' should satisfy the following law: @fail s@ should\n be a left zero for 'Control.Monad.>>=',\n\n @\n fail s >>= f  =  fail s",
                 "assertions": [
                   {
                     "kind": "written",
@@ -925,7 +925,7 @@
                 "site": {"firstLine": 26, "via": {"kind": "moduleSource", "contents": ["ghc-internal", "GHC.Internal.Control.Monad.Fail"]}}
               },
               {
-                "quotationText": "If your 'Monad' is also 'Control.Monad.MonadPlus', a popular definition is\n--\n-- @\n-- fail _ = mzero",
+                "quotationText": "If your 'Monad' is also 'Control.Monad.MonadPlus', a popular definition is\n\n @\n fail _ = mzero",
                 "assertions": [
                   {
                     "kind": "written",
@@ -944,7 +944,7 @@
                 "site": {"firstLine": 33, "via": {"kind": "moduleSource", "contents": ["ghc-internal", "GHC.Internal.Control.Monad.Fail"]}}
               },
               {
-                "quotationText": "@fail s@ should be an action that runs in the monad itself, not an\n-- exception (except in instances of @MonadIO@).  In particular,\n-- @fail@ should not be implemented in terms of @error@.",
+                "quotationText": "@fail s@ should be an action that runs in the monad itself, not an\n exception (except in instances of @MonadIO@).  In particular,\n @fail@ should not be implemented in terms of @error@.",
                 "assertions": [
                   {"kind": "outside", "contents": ["Operational", "Distinguishing an action from a raised exception requires evaluation."]}
                 ],
@@ -1010,7 +1010,7 @@
                 "site": {"firstLine": 50, "via": {"kind": "moduleSource", "contents": ["ghc-internal", "GHC.Internal.Control.Monad.Fix"]}}
               },
               {
-                "quotationText": "@'mfix' ('Control.Monad.liftM' h . f)  =  'Control.Monad.liftM' h ('mfix' (f . h))@,\n--      for strict @h@.",
+                "quotationText": "@'mfix' ('Control.Monad.liftM' h . f)  =  'Control.Monad.liftM' h ('mfix' (f . h))@,\n      for strict @h@.",
                 "assertions": [
                   {
                     "kind": "written",
@@ -1055,7 +1055,7 @@
                 "mfix",
                 [
                   {
-                    "quotationText": "@'mfix' f@ executes the action @f@ only once, with the eventual\n        -- output fed back as the input.  Hence @f@ should not be strict,\n        -- for then @'mfix' f@ would diverge.",
+                    "quotationText": "@'mfix' f@ executes the action @f@ only once, with the eventual\n output fed back as the input.  Hence @f@ should not be strict,\n for then @'mfix' f@ would diverge.",
                     "assertions": [
                       {"kind": "outside", "contents": ["Operational", "Equality does not constrain evaluation order or strictness."]},
                       {"kind": "outside", "contents": ["Totality", "Equations do not specify termination or exceptions."]}
@@ -1083,7 +1083,7 @@
             "name": "MonadZip",
             "doc": [
               {
-                "quotationText": "[Naturality]\n--\n--     @'liftM' (f 'Control.Arrow.***' g) ('mzip' ma mb)\n--         = 'mzip' ('liftM' f ma) ('liftM' g mb)@",
+                "quotationText": "[Naturality]\n\n     @'liftM' (f 'Control.Arrow.***' g) ('mzip' ma mb)\n         = 'mzip' ('liftM' f ma) ('liftM' g mb)@",
                 "assertions": [
                   {
                     "kind": "written",
@@ -1092,8 +1092,8 @@
                       {"kind": "required"},
                       {
                         "reasons": [{"kind": "notation", "contents": "The book lays out the equation without the comment prefixes."}],
-                        "raw": "'liftM' (f 'Control.Arrow.***' g) ('mzip' ma mb)\n--         = 'mzip' ('liftM' f ma) ('liftM' g mb)",
-                        "rendered": "liftM (f Control.Arrow.*** g) (mzip ma mb)\n--         = mzip (liftM f ma) (liftM g mb)",
+                        "raw": "'liftM' (f 'Control.Arrow.***' g) ('mzip' ma mb)\n         = 'mzip' ('liftM' f ma) ('liftM' g mb)",
+                        "rendered": "liftM (f Control.Arrow.*** g) (mzip ma mb)\n         = mzip (liftM f ma) (liftM g mb)",
                         "printed": "liftM (f *** g) (mzip ma mb) ≡ mzip (liftM f ma) (liftM g mb)"
                       }
                     ]
@@ -1102,7 +1102,7 @@
                 "site": {"firstLine": 38, "via": {"kind": "moduleSource", "contents": ["ghc-internal", "GHC.Internal.Control.Monad.Zip"]}}
               },
               {
-                "quotationText": "[Information Preservation]\n--\n--     @'liftM' ('Prelude.const' ()) ma = 'liftM' ('Prelude.const' ()) mb@\n--         implies\n--     @'munzip' ('mzip' ma mb) = (ma, mb)@",
+                "quotationText": "[Information Preservation]\n\n     @'liftM' ('Prelude.const' ()) ma = 'liftM' ('Prelude.const' ()) mb@\n         implies\n     @'munzip' ('mzip' ma mb) = (ma, mb)@",
                 "assertions": [
                   {
                     "kind": "written",
@@ -1253,14 +1253,14 @@
                 "stimes",
                 [
                   {
-                    "quotationText": "The default definition will raise an exception for a multiplier that is @<= 0@.\n        -- This may be overridden with an implementation that is total. For monoids\n        -- it is preferred to use 'stimesMonoid'.",
+                    "quotationText": "The default definition will raise an exception for a multiplier that is @<= 0@.\n This may be overridden with an implementation that is total. For monoids\n it is preferred to use 'stimesMonoid'.",
                     "assertions": [
                       {"kind": "outside", "contents": ["Totality", "Equations do not specify termination or exceptions."]}
                     ],
                     "site": {"firstLine": 608, "via": {"kind": "moduleSource", "contents": ["ghc-internal", "GHC.Internal.Base"]}}
                   },
                   {
-                    "quotationText": "By making this a member of the class, idempotent semigroups\n        -- and monoids can upgrade this to execute in \\(\\mathcal{O}(1)\\) by\n        -- picking @stimes = 'Data.Semigroup.stimesIdempotent'@ or @stimes =\n        -- 'Data.Semigroup.stimesIdempotentMonoid'@ respectively.",
+                    "quotationText": "By making this a member of the class, idempotent semigroups\n and monoids can upgrade this to execute in \\(\\mathcal{O}(1)\\) by\n picking @stimes = 'Data.Semigroup.stimesIdempotent'@ or @stimes =\n 'Data.Semigroup.stimesIdempotentMonoid'@ respectively.",
                     "assertions": [{"kind": "outside", "contents": ["Complexity", "The logic has no time or space bounds."]}],
                     "site": {"firstLine": 612, "via": {"kind": "moduleSource", "contents": ["ghc-internal", "GHC.Internal.Base"]}}
                   }
@@ -1508,7 +1508,7 @@
                     "site": {"firstLine": 686, "via": {"kind": "moduleSource", "contents": ["ghc-internal", "GHC.Internal.Base"]}}
                   },
                   {
-                    "quotationText": "__NOTE__: This method is redundant and has the default\n        -- implementation @'mappend' = ('<>')@ since /base-4.11.0.0/.\n        -- Should it be implemented manually, since 'mappend' is a synonym for\n        -- ('<>'), it is expected that the two functions are defined the same\n        -- way. In a future GHC release 'mappend' will be removed from 'Monoid'.",
+                    "quotationText": "__NOTE__: This method is redundant and has the default\n implementation @'mappend' = ('<>')@ since /base-4.11.0.0/.\n Should it be implemented manually, since 'mappend' is a synonym for\n ('<>'), it is expected that the two functions are defined the same\n way. In a future GHC release 'mappend' will be removed from 'Monoid'.",
                     "assertions": [
                       {
                         "kind": "written",
@@ -1572,7 +1572,7 @@
             "laws",
             [
               {
-                "quotationText": "The 'foldr' method must be equivalent in value and strictness to replacing\n-- each element __@a@__ of a 'Foldable' structure with __@Endo (f a)@__,\n-- composing these via 'foldMap' and applying the result to the base case\n-- __@z@__:\n--\n-- > foldr f z t = appEndo (foldMap (Endo . f) t ) z",
+                "quotationText": "The 'foldr' method must be equivalent in value and strictness to replacing\n each element __@a@__ of a 'Foldable' structure with __@Endo (f a)@__,\n composing these via 'foldMap' and applying the result to the base case\n __@z@__:\n\n > foldr f z t = appEndo (foldMap (Endo . f) t ) z",
                 "assertions": [
                   {
                     "kind": "written",
@@ -1591,14 +1591,14 @@
                 "site": {"firstLine": 974}
               },
               {
-                "quotationText": "The 'foldr' method must be equivalent in value and strictness to replacing\n-- each element __@a@__ of a 'Foldable' structure with __@Endo (f a)@__,\n-- composing these via 'foldMap' and applying the result to the base case\n-- __@z@__:",
+                "quotationText": "The 'foldr' method must be equivalent in value and strictness to replacing\n each element __@a@__ of a 'Foldable' structure with __@Endo (f a)@__,\n composing these via 'foldMap' and applying the result to the base case\n __@z@__:",
                 "assertions": [
                   {"kind": "outside", "contents": ["Operational", "Equality does not constrain evaluation order or strictness."]}
                 ],
                 "site": {"firstLine": 974}
               },
               {
-                "quotationText": "Likewise, the 'foldl' method must be equivalent in value and strictness\n-- to composing the functions __@flip f a@__ in reverse order and applying\n-- the result to the base case:\n--\n-- > foldl f z t = appEndo (getDual (foldMap (Dual . Endo . flip f) t)) z",
+                "quotationText": "Likewise, the 'foldl' method must be equivalent in value and strictness\n to composing the functions __@flip f a@__ in reverse order and applying\n the result to the base case:\n\n > foldl f z t = appEndo (getDual (foldMap (Dual . Endo . flip f) t)) z",
                 "assertions": [
                   {
                     "kind": "written",
@@ -1617,14 +1617,14 @@
                 "site": {"firstLine": 981}
               },
               {
-                "quotationText": "Likewise, the 'foldl' method must be equivalent in value and strictness\n-- to composing the functions __@flip f a@__ in reverse order and applying\n-- the result to the base case:",
+                "quotationText": "Likewise, the 'foldl' method must be equivalent in value and strictness\n to composing the functions __@flip f a@__ in reverse order and applying\n the result to the base case:",
                 "assertions": [
                   {"kind": "outside", "contents": ["Operational", "Equality does not constrain evaluation order or strictness."]}
                 ],
                 "site": {"firstLine": 981}
               },
               {
-                "quotationText": "When the elements of the structure are taken from a 'Monoid', the\n-- definition of 'fold' must agree with __@foldMap id@__:\n--\n-- > fold = foldMap id",
+                "quotationText": "When the elements of the structure are taken from a 'Monoid', the\n definition of 'fold' must agree with __@foldMap id@__:\n\n > fold = foldMap id",
                 "assertions": [
                   {
                     "kind": "written",
@@ -1643,7 +1643,7 @@
                 "site": {"firstLine": 987}
               },
               {
-                "quotationText": "The 'length' method must agree with a 'foldMap' mapping each element to\n-- __@Sum 1@__ (The 'Sum' type abstracts numbers as a monoid under addition).\n--\n-- > length = getSum . foldMap (Sum . const 1)",
+                "quotationText": "The 'length' method must agree with a 'foldMap' mapping each element to\n __@Sum 1@__ (The 'Sum' type abstracts numbers as a monoid under addition).\n\n > length = getSum . foldMap (Sum . const 1)",
                 "assertions": [
                   {
                     "kind": "written",
@@ -1662,7 +1662,7 @@
                 "site": {"firstLine": 992}
               },
               {
-                "quotationText": "@sum@, @product@, @maximum@, and @minimum@ should all be essentially\n-- equivalent to @foldMap@ forms, such as\n--\n-- > sum     = getSum     . foldMap' Sum\n-- > product = getProduct . foldMap' Product",
+                "quotationText": "@sum@, @product@, @maximum@, and @minimum@ should all be essentially\n equivalent to @foldMap@ forms, such as\n\n > sum     = getSum     . foldMap' Sum\n > product = getProduct . foldMap' Product",
                 "assertions": [
                   {
                     "kind": "written",
@@ -1699,8 +1699,8 @@
                         "reasons": [
                           {"kind": "formalised", "contents": "Spell out the required foldMap equivalent on nonempty structures using the optional extremum monoid."}
                         ],
-                        "raw": "@sum@, @product@, @maximum@, and @minimum@ should all be essentially\n-- equivalent to @foldMap@ forms, such as\n--\n-- > sum     = getSum     . foldMap' Sum\n-- > product = getProduct . foldMap' Product",
-                        "rendered": "sum, product, maximum, and minimum should all be essentially\n-- equivalent to foldMap forms, such as\n--\n-- > sum     = getSum     . foldMap' Sum\n-- > product = getProduct . foldMap' Product",
+                        "raw": "@sum@, @product@, @maximum@, and @minimum@ should all be essentially\n equivalent to @foldMap@ forms, such as\n\n > sum     = getSum     . foldMap' Sum\n > product = getProduct . foldMap' Product",
+                        "rendered": "sum, product, maximum, and minimum should all be essentially\n equivalent to foldMap forms, such as\n\n > sum     = getSum     . foldMap' Sum\n > product = getProduct . foldMap' Product",
                         "printed": "null t ≡ False  ⇒  Just (maximum t) ≡ fmap getMax (foldMap' (Just . Max) t)"
                       }
                     ]
@@ -1714,8 +1714,8 @@
                         "reasons": [
                           {"kind": "formalised", "contents": "Spell out the required foldMap equivalent on nonempty structures using the optional extremum monoid."}
                         ],
-                        "raw": "@sum@, @product@, @maximum@, and @minimum@ should all be essentially\n-- equivalent to @foldMap@ forms, such as\n--\n-- > sum     = getSum     . foldMap' Sum\n-- > product = getProduct . foldMap' Product",
-                        "rendered": "sum, product, maximum, and minimum should all be essentially\n-- equivalent to foldMap forms, such as\n--\n-- > sum     = getSum     . foldMap' Sum\n-- > product = getProduct . foldMap' Product",
+                        "raw": "@sum@, @product@, @maximum@, and @minimum@ should all be essentially\n equivalent to @foldMap@ forms, such as\n\n > sum     = getSum     . foldMap' Sum\n > product = getProduct . foldMap' Product",
+                        "rendered": "sum, product, maximum, and minimum should all be essentially\n equivalent to foldMap forms, such as\n\n > sum     = getSum     . foldMap' Sum\n > product = getProduct . foldMap' Product",
                         "printed": "null t ≡ False  ⇒  Just (minimum t) ≡ fmap getMin (foldMap' (Just . Min) t)"
                       }
                     ]
@@ -1762,7 +1762,7 @@
                 "site": {"firstLine": 1006}
               },
               {
-                "quotationText": "If the 'Foldable' structure has a 'Functor' instance, then for every\n-- function __@f@__ mapping the elements into a 'Monoid', it should satisfy:\n--\n-- > foldMap f = fold . fmap f",
+                "quotationText": "If the 'Foldable' structure has a 'Functor' instance, then for every\n function __@f@__ mapping the elements into a 'Monoid', it should satisfy:\n\n > foldMap f = fold . fmap f",
                 "assertions": [
                   {
                     "kind": "written",
@@ -1781,7 +1781,7 @@
                 "site": {"firstLine": 1008}
               },
               {
-                "quotationText": "which implies that\n--\n-- > foldMap f . fmap g = foldMap (f . g)",
+                "quotationText": "which implies that\n\n > foldMap f . fmap g = foldMap (f . g)",
                 "assertions": [
                   {
                     "kind": "written",
@@ -1842,7 +1842,7 @@
                 "fold",
                 [
                   {
-                    "quotationText": "Given a structure with elements whose type is a 'Monoid', combine them\n    -- via the monoid's @('<>')@ operator.  This fold is right-associative and\n    -- lazy in the accumulator.  When you need a strict left-associative fold,",
+                    "quotationText": "Given a structure with elements whose type is a 'Monoid', combine them\n via the monoid's @('<>')@ operator.  This fold is right-associative and\n lazy in the accumulator.  When you need a strict left-associative fold,",
                     "assertions": [
                       {"kind": "outside", "contents": ["Operational", "Equality does not constrain evaluation order or strictness."]}
                     ],
@@ -1854,7 +1854,7 @@
                 "foldMap",
                 [
                   {
-                    "quotationText": "Map each element of the structure into a monoid, and combine the\n    -- results with @('<>')@.  This fold is right-associative and lazy in the\n    -- accumulator.  For strict left-associative folds consider 'foldMap''",
+                    "quotationText": "Map each element of the structure into a monoid, and combine the\n results with @('<>')@.  This fold is right-associative and lazy in the\n accumulator.  For strict left-associative folds consider 'foldMap''",
                     "assertions": [
                       {"kind": "outside", "contents": ["Operational", "Equality does not constrain evaluation order or strictness."]}
                     ],
@@ -1866,7 +1866,7 @@
                 "foldMap'",
                 [
                   {
-                    "quotationText": "A left-associative variant of 'foldMap' that is strict in the\n    -- accumulator.  Use this method for strict reduction when partial\n    -- results are merged via @('<>')@.",
+                    "quotationText": "A left-associative variant of 'foldMap' that is strict in the\n accumulator.  Use this method for strict reduction when partial\n results are merged via @('<>')@.",
                     "assertions": [
                       {"kind": "outside", "contents": ["Operational", "Equality does not constrain evaluation order or strictness."]}
                     ],
@@ -1885,21 +1885,21 @@
                     "site": {"firstLine": 202, "via": {"kind": "moduleSource", "contents": ["ghc-internal", "GHC.Internal.Data.Foldable"]}}
                   },
                   {
-                    "quotationText": "In the case of lists, 'foldr', when applied to a binary operator, a\n    -- starting value (typically the right-identity of the operator), and a\n    -- list, reduces the list using the binary operator, from right to left:\n    --\n    -- > foldr f z [x1, x2, ..., xn] == x1 `f` (x2 `f` ... (xn `f` z)...)",
+                    "quotationText": "In the case of lists, 'foldr', when applied to a binary operator, a\n starting value (typically the right-identity of the operator), and a\n list, reduces the list using the binary operator, from right to left:\n\n > foldr f z [x1, x2, ..., xn] == x1 `f` (x2 `f` ... (xn `f` z)...)",
                     "assertions": [
                       {"kind": "omitted", "contents": ["InstanceSpecific", "This formula describes a particular instance.", "foldr f z [x1, x2, ..., xn] == x1 `f` (x2 `f` ... (xn `f` z)...)"]}
                     ],
                     "site": {"firstLine": 204, "via": {"kind": "moduleSource", "contents": ["ghc-internal", "GHC.Internal.Data.Foldable"]}}
                   },
                   {
-                    "quotationText": "Note that since the head of the resulting expression is produced by an\n    -- application of the operator to the first element of the list, given an\n    -- operator lazy in its right argument, 'foldr' can produce a terminating\n    -- expression from an unbounded list.",
+                    "quotationText": "Note that since the head of the resulting expression is produced by an\n application of the operator to the first element of the list, given an\n operator lazy in its right argument, 'foldr' can produce a terminating\n expression from an unbounded list.",
                     "assertions": [
                       {"kind": "outside", "contents": ["Totality", "Equations do not specify termination or exceptions."]}
                     ],
                     "site": {"firstLine": 210, "via": {"kind": "moduleSource", "contents": ["ghc-internal", "GHC.Internal.Data.Foldable"]}}
                   },
                   {
-                    "quotationText": "For a general 'Foldable' structure this should be semantically identical\n    -- to,\n    --\n    -- @foldr f z = 'List.foldr' f z . 'toList'@",
+                    "quotationText": "For a general 'Foldable' structure this should be semantically identical\n to,\n\n @foldr f z = 'List.foldr' f z . 'toList'@",
                     "assertions": [
                       {
                         "kind": "written",
@@ -1923,7 +1923,7 @@
                 "foldr'",
                 [
                   {
-                    "quotationText": "'foldr'' is a variant of 'foldr' that performs strict reduction from\n    -- right to left, i.e. starting with the right-most element.  The input\n    -- structure /must/ be finite, otherwise 'foldr'' runs out of space\n    -- (/diverges/).",
+                    "quotationText": "'foldr'' is a variant of 'foldr' that performs strict reduction from\n right to left, i.e. starting with the right-most element.  The input\n structure /must/ be finite, otherwise 'foldr'' runs out of space\n (/diverges/).",
                     "assertions": [
                       {"kind": "outside", "contents": ["Operational", "Equality does not constrain evaluation order or strictness."]},
                       {"kind": "outside", "contents": ["Totality", "Equations do not specify termination or exceptions."]}
@@ -1931,7 +1931,7 @@
                     "site": {"firstLine": 266, "via": {"kind": "moduleSource", "contents": ["ghc-internal", "GHC.Internal.Data.Foldable"]}}
                   },
                   {
-                    "quotationText": "If you want a strict right fold in constant space, you need a structure\n    -- that supports faster than /O(n)/ access to the right-most element, such\n    -- as @Seq@ from the @containers@ package.\n    --\n    -- This method does not run in constant space for structures such as lists\n    -- that don't support efficient right-to-left iteration and so require\n    -- /O(n)/ space to perform right-to-left reduction.  Use of this method\n    -- with such a structure is a hint that the chosen structure may be a poor\n    -- fit for the task at hand.  If the order in which the elements are\n    -- combined is not important, use 'foldl'' instead.",
+                    "quotationText": "If you want a strict right fold in constant space, you need a structure\n that supports faster than /O(n)/ access to the right-most element, such\n as @Seq@ from the @containers@ package.\n\n This method does not run in constant space for structures such as lists\n that don't support efficient right-to-left iteration and so require\n /O(n)/ space to perform right-to-left reduction.  Use of this method\n with such a structure is a hint that the chosen structure may be a poor\n fit for the task at hand.  If the order in which the elements are\n combined is not important, use 'foldl'' instead.",
                     "assertions": [{"kind": "outside", "contents": ["Complexity", "The logic has no time or space bounds."]}],
                     "site": {"firstLine": 271, "via": {"kind": "moduleSource", "contents": ["ghc-internal", "GHC.Internal.Data.Foldable"]}}
                   }
@@ -1941,33 +1941,33 @@
                 "foldl",
                 [
                   {
-                    "quotationText": "Left-associative fold of a structure, lazy in the accumulator.  This\n    -- is rarely what you want, but can work well for structures with efficient\n    -- right-to-left sequencing and an operator that is lazy in its left\n    -- argument.",
+                    "quotationText": "Left-associative fold of a structure, lazy in the accumulator.  This\n is rarely what you want, but can work well for structures with efficient\n right-to-left sequencing and an operator that is lazy in its left\n argument.",
                     "assertions": [
                       {"kind": "outside", "contents": ["Operational", "Equality does not constrain evaluation order or strictness."]}
                     ],
                     "site": {"firstLine": 289, "via": {"kind": "moduleSource", "contents": ["ghc-internal", "GHC.Internal.Data.Foldable"]}}
                   },
                   {
-                    "quotationText": "In the case of lists, 'foldl', when applied to a binary operator, a\n    -- starting value (typically the left-identity of the operator), and a\n    -- list, reduces the list using the binary operator, from left to right:\n    --\n    -- > foldl f z [x1, x2, ..., xn] == (...((z `f` x1) `f` x2) `f`...) `f` xn",
+                    "quotationText": "In the case of lists, 'foldl', when applied to a binary operator, a\n starting value (typically the left-identity of the operator), and a\n list, reduces the list using the binary operator, from left to right:\n\n > foldl f z [x1, x2, ..., xn] == (...((z `f` x1) `f` x2) `f`...) `f` xn",
                     "assertions": [
                       {"kind": "omitted", "contents": ["InstanceSpecific", "This formula describes a particular instance.", "foldl f z [x1, x2, ..., xn] == (...((z `f` x1) `f` x2) `f`...) `f` xn"]}
                     ],
                     "site": {"firstLine": 294, "via": {"kind": "moduleSource", "contents": ["ghc-internal", "GHC.Internal.Data.Foldable"]}}
                   },
                   {
-                    "quotationText": "Note that to produce the outermost application of the operator the\n    -- entire input list must be traversed.  Like all left-associative folds,\n    -- 'foldl' will diverge if given an infinite list.",
+                    "quotationText": "Note that to produce the outermost application of the operator the\n entire input list must be traversed.  Like all left-associative folds,\n 'foldl' will diverge if given an infinite list.",
                     "assertions": [
                       {"kind": "outside", "contents": ["Totality", "Equations do not specify termination or exceptions."]}
                     ],
                     "site": {"firstLine": 300, "via": {"kind": "moduleSource", "contents": ["ghc-internal", "GHC.Internal.Data.Foldable"]}}
                   },
                   {
-                    "quotationText": "If you want an efficient strict left-fold, you probably want to use\n    -- 'foldl'' instead of 'foldl'.  The reason for this is that the latter\n    -- does not force the /inner/ results (e.g. @z \\`f\\` x1@ in the above\n    -- example) before applying them to the operator (e.g. to @(\\`f\\` x2)@).\n    -- This results in a thunk chain /O(n)/ elements long, which then must be\n    -- evaluated from the outside-in.",
+                    "quotationText": "If you want an efficient strict left-fold, you probably want to use\n 'foldl'' instead of 'foldl'.  The reason for this is that the latter\n does not force the /inner/ results (e.g. @z \\`f\\` x1@ in the above\n example) before applying them to the operator (e.g. to @(\\`f\\` x2)@).\n This results in a thunk chain /O(n)/ elements long, which then must be\n evaluated from the outside-in.",
                     "assertions": [{"kind": "outside", "contents": ["Complexity", "The logic has no time or space bounds."]}],
                     "site": {"firstLine": 304, "via": {"kind": "moduleSource", "contents": ["ghc-internal", "GHC.Internal.Data.Foldable"]}}
                   },
                   {
-                    "quotationText": "For a general 'Foldable' structure this should be semantically identical\n    -- to:\n    --\n    -- @foldl f z = 'List.foldl' f z . 'toList'@",
+                    "quotationText": "For a general 'Foldable' structure this should be semantically identical\n to:\n\n @foldl f z = 'List.foldl' f z . 'toList'@",
                     "assertions": [
                       {
                         "kind": "written",
@@ -1991,14 +1991,14 @@
                 "foldl'",
                 [
                   {
-                    "quotationText": "Left-associative fold of a structure but with strict application of\n    -- the operator.\n    --\n    -- This ensures that each step of the fold is forced to Weak Head Normal\n    -- Form before being applied, avoiding the collection of thunks that would\n    -- otherwise occur.  This is often what you want to strictly reduce a\n    -- finite structure to a single strict result (e.g. 'sum').",
+                    "quotationText": "Left-associative fold of a structure but with strict application of\n the operator.\n\n This ensures that each step of the fold is forced to Weak Head Normal\n Form before being applied, avoiding the collection of thunks that would\n otherwise occur.  This is often what you want to strictly reduce a\n finite structure to a single strict result (e.g. 'sum').",
                     "assertions": [
                       {"kind": "outside", "contents": ["Operational", "Equality does not constrain evaluation order or strictness."]}
                     ],
                     "site": {"firstLine": 344, "via": {"kind": "moduleSource", "contents": ["ghc-internal", "GHC.Internal.Data.Foldable"]}}
                   },
                   {
-                    "quotationText": "For a general 'Foldable' structure this should be semantically identical\n    -- to,\n    --\n    -- @foldl' f z = 'List.foldl'' f z . 'toList'@",
+                    "quotationText": "For a general 'Foldable' structure this should be semantically identical\n to,\n\n @foldl' f z = 'List.foldl'' f z . 'toList'@",
                     "assertions": [
                       {
                         "kind": "written",
@@ -2022,7 +2022,7 @@
                 "foldr1",
                 [
                   {
-                    "quotationText": "A variant of 'foldr' that has no base case,\n    -- and thus may only be applied to non-empty structures.\n    --\n    -- This function is non-total and will raise a runtime exception if the\n    -- structure happens to be empty.",
+                    "quotationText": "A variant of 'foldr' that has no base case,\n and thus may only be applied to non-empty structures.\n\n This function is non-total and will raise a runtime exception if the\n structure happens to be empty.",
                     "assertions": [
                       {"kind": "outside", "contents": ["Totality", "Equations do not specify termination or exceptions."]}
                     ],
@@ -2034,7 +2034,7 @@
                 "foldl1",
                 [
                   {
-                    "quotationText": "A variant of 'foldl' that has no base case,\n    -- and thus may only be applied to non-empty structures.\n    --\n    -- This function is non-total and will raise a runtime exception if the\n    -- structure happens to be empty.",
+                    "quotationText": "A variant of 'foldl' that has no base case,\n and thus may only be applied to non-empty structures.\n\n This function is non-total and will raise a runtime exception if the\n structure happens to be empty.",
                     "assertions": [
                       {"kind": "outside", "contents": ["Totality", "Equations do not specify termination or exceptions."]}
                     ],
@@ -2075,7 +2075,7 @@
                 "null",
                 [
                   {
-                    "quotationText": "Test whether the structure is empty.  The default implementation is\n    -- Left-associative and lazy in both the initial element and the\n    -- accumulator.  Thus optimised for structures where the first element can\n    -- be accessed in constant time.  Structures where this is not the case\n    -- should have a non-default implementation.",
+                    "quotationText": "Test whether the structure is empty.  The default implementation is\n Left-associative and lazy in both the initial element and the\n accumulator.  Thus optimised for structures where the first element can\n be accessed in constant time.  Structures where this is not the case\n should have a non-default implementation.",
                     "assertions": [
                       {"kind": "outside", "contents": ["Operational", "Equality does not constrain evaluation order or strictness."]}
                     ],
@@ -2087,7 +2087,7 @@
                 "length",
                 [
                   {
-                    "quotationText": "Instances for structures that can compute the element count faster\n    -- than via element-by-element counting, should provide a specialised\n    -- implementation.",
+                    "quotationText": "Instances for structures that can compute the element count faster\n than via element-by-element counting, should provide a specialised\n implementation.",
                     "assertions": [{"kind": "outside", "contents": ["Complexity", "The logic has no time or space bounds."]}],
                     "site": {"firstLine": 507, "via": {"kind": "moduleSource", "contents": ["ghc-internal", "GHC.Internal.Data.Foldable"]}}
                   }
@@ -2098,7 +2098,7 @@
                 "maximum",
                 [
                   {
-                    "quotationText": "The largest element of a non-empty structure. This function is\n    -- equivalent to @'foldr1' 'max'@, and its behavior on structures with\n    -- multiple largest elements depends on the relevant implementation of\n    -- 'max'. For the default implementation of 'max' (@max x y = if x <= y\n    -- then y else x@), structure order is used as a tie-breaker: if there are\n    -- multiple largest elements, the rightmost of them is chosen (this is\n    -- equivalent to @'maximumBy' 'compare'@).",
+                    "quotationText": "The largest element of a non-empty structure. This function is\n equivalent to @'foldr1' 'max'@, and its behavior on structures with\n multiple largest elements depends on the relevant implementation of\n 'max'. For the default implementation of 'max' (@max x y = if x <= y\n then y else x@), structure order is used as a tie-breaker: if there are\n multiple largest elements, the rightmost of them is chosen (this is\n equivalent to @'maximumBy' 'compare'@).",
                     "assertions": [
                       {
                         "kind": "written",
@@ -2119,14 +2119,14 @@
                     "site": {"firstLine": 558, "via": {"kind": "moduleSource", "contents": ["ghc-internal", "GHC.Internal.Data.Foldable"]}}
                   },
                   {
-                    "quotationText": "This function is non-total and will raise a runtime exception if the\n    -- structure happens to be empty.",
+                    "quotationText": "This function is non-total and will raise a runtime exception if the\n structure happens to be empty.",
                     "assertions": [
                       {"kind": "outside", "contents": ["Totality", "Equations do not specify termination or exceptions."]}
                     ],
                     "site": {"firstLine": 566, "via": {"kind": "moduleSource", "contents": ["ghc-internal", "GHC.Internal.Data.Foldable"]}}
                   },
                   {
-                    "quotationText": "A structure that supports random access\n    -- and maintains its elements in order should provide a specialised\n    -- implementation to return the maximum in faster than linear time.",
+                    "quotationText": "A structure that supports random access\n and maintains its elements in order should provide a specialised\n implementation to return the maximum in faster than linear time.",
                     "assertions": [{"kind": "outside", "contents": ["Complexity", "The logic has no time or space bounds."]}],
                     "site": {"firstLine": 567, "via": {"kind": "moduleSource", "contents": ["ghc-internal", "GHC.Internal.Data.Foldable"]}}
                   }
@@ -2136,7 +2136,7 @@
                 "minimum",
                 [
                   {
-                    "quotationText": "The least element of a non-empty structure. This function is\n    -- equivalent to @'foldr1' 'min'@, and its behavior on structures with\n    -- multiple largest elements depends on the relevant implementation of\n    -- 'min'. For the default implementation of 'min' (@min x y = if x <= y\n    -- then x else y@), structure order is used as a tie-breaker: if there are\n    -- multiple least elements, the leftmost of them is chosen (this is\n    -- equivalent to @'minimumBy' 'compare'@).",
+                    "quotationText": "The least element of a non-empty structure. This function is\n equivalent to @'foldr1' 'min'@, and its behavior on structures with\n multiple largest elements depends on the relevant implementation of\n 'min'. For the default implementation of 'min' (@min x y = if x <= y\n then x else y@), structure order is used as a tie-breaker: if there are\n multiple least elements, the leftmost of them is chosen (this is\n equivalent to @'minimumBy' 'compare'@).",
                     "assertions": [
                       {
                         "kind": "written",
@@ -2157,14 +2157,14 @@
                     "site": {"firstLine": 592, "via": {"kind": "moduleSource", "contents": ["ghc-internal", "GHC.Internal.Data.Foldable"]}}
                   },
                   {
-                    "quotationText": "This function is non-total and will raise a runtime exception if the\n    -- structure happens to be empty.",
+                    "quotationText": "This function is non-total and will raise a runtime exception if the\n structure happens to be empty.",
                     "assertions": [
                       {"kind": "outside", "contents": ["Totality", "Equations do not specify termination or exceptions."]}
                     ],
                     "site": {"firstLine": 600, "via": {"kind": "moduleSource", "contents": ["ghc-internal", "GHC.Internal.Data.Foldable"]}}
                   },
                   {
-                    "quotationText": "structure happens to be empty.  A structure that supports random access\n    -- and maintains its elements in order should provide a specialised\n    -- implementation to return the minimum in faster than linear time.",
+                    "quotationText": "structure happens to be empty.  A structure that supports random access\n and maintains its elements in order should provide a specialised\n implementation to return the minimum in faster than linear time.",
                     "assertions": [{"kind": "outside", "contents": ["Complexity", "The logic has no time or space bounds."]}],
                     "site": {"firstLine": 601, "via": {"kind": "moduleSource", "contents": ["ghc-internal", "GHC.Internal.Data.Foldable"]}}
                   }
@@ -2216,7 +2216,7 @@
                 "fold1",
                 [
                   {
-                    "quotationText": "Given a structure with elements whose type is a 'Semigroup', combine\n    -- them via the semigroup's @('<>')@ operator. This fold is\n    -- right-associative and lazy in the accumulator. When you need a strict",
+                    "quotationText": "Given a structure with elements whose type is a 'Semigroup', combine\n them via the semigroup's @('<>')@ operator. This fold is\n right-associative and lazy in the accumulator. When you need a strict",
                     "assertions": [
                       {"kind": "outside", "contents": ["Operational", "Equality does not constrain evaluation order or strictness."]}
                     ],
@@ -2228,7 +2228,7 @@
                 "foldMap1",
                 [
                   {
-                    "quotationText": "Map each element of the structure to a semigroup, and combine the\n    -- results with @('<>')@. This fold is right-associative and lazy in the\n    -- accumulator. For strict left-associative folds consider 'foldMap1''",
+                    "quotationText": "Map each element of the structure to a semigroup, and combine the\n results with @('<>')@. This fold is right-associative and lazy in the\n accumulator. For strict left-associative folds consider 'foldMap1''",
                     "assertions": [
                       {"kind": "outside", "contents": ["Operational", "Equality does not constrain evaluation order or strictness."]}
                     ],
@@ -2240,7 +2240,7 @@
                 "foldMap1'",
                 [
                   {
-                    "quotationText": "A left-associative variant of 'foldMap1' that is strict in the\n    -- accumulator. Use this for strict reduction when partial results are\n    -- merged via @('<>')@.",
+                    "quotationText": "A left-associative variant of 'foldMap1' that is strict in the\n accumulator. Use this for strict reduction when partial results are\n merged via @('<>')@.",
                     "assertions": [
                       {"kind": "outside", "contents": ["Operational", "Equality does not constrain evaluation order or strictness."]}
                     ],
@@ -2253,7 +2253,7 @@
                 "maximum",
                 [
                   {
-                    "quotationText": "The largest element of a non-empty structure. This function is\n    -- equivalent to @'foldr1' 'max'@, and its behavior on structures with\n    -- multiple largest elements depends on the relevant implementation of\n    -- 'max'. For the default implementation of 'max' (@max x y = if x <= y\n    -- then y else x@), structure order is used as a tie-breaker: if there are\n    -- multiple largest elements, the rightmost of them is chosen (this is\n    -- equivalent to @'maximumBy' 'compare'@).",
+                    "quotationText": "The largest element of a non-empty structure. This function is\n equivalent to @'foldr1' 'max'@, and its behavior on structures with\n multiple largest elements depends on the relevant implementation of\n 'max'. For the default implementation of 'max' (@max x y = if x <= y\n then y else x@), structure order is used as a tie-breaker: if there are\n multiple largest elements, the rightmost of them is chosen (this is\n equivalent to @'maximumBy' 'compare'@).",
                     "assertions": [
                       {
                         "kind": "written",
@@ -2279,7 +2279,7 @@
                 "minimum",
                 [
                   {
-                    "quotationText": "The least element of a non-empty structure. This function is\n    -- equivalent to @'foldr1' 'min'@, and its behavior on structures with\n    -- multiple largest elements depends on the relevant implementation of\n    -- 'min'. For the default implementation of 'min' (@min x y = if x <= y\n    -- then x else y@), structure order is used as a tie-breaker: if there are\n    -- multiple least elements, the leftmost of them is chosen (this is\n    -- equivalent to @'minimumBy' 'compare'@).",
+                    "quotationText": "The least element of a non-empty structure. This function is\n equivalent to @'foldr1' 'min'@, and its behavior on structures with\n multiple largest elements depends on the relevant implementation of\n 'min'. For the default implementation of 'min' (@min x y = if x <= y\n then x else y@), structure order is used as a tie-breaker: if there are\n multiple least elements, the leftmost of them is chosen (this is\n equivalent to @'minimumBy' 'compare'@).",
                     "assertions": [
                       {
                         "kind": "written",
@@ -2314,21 +2314,21 @@
                     "site": {"firstLine": 181}
                   },
                   {
-                    "quotationText": "In case of 'NonEmpty' lists, 'foldrMap1', when given a function @f@, a\n    -- binary operator @g@, and a list, reduces the list using @g@ from right to\n    -- left applying @f@ to the rightmost element:\n    --\n    -- > foldrMap1 f g (x1 :| [x2, ..., xn1, xn]) == x1 `g` (x2 `g` ... (xn1 `g` (f xn))...)",
+                    "quotationText": "In case of 'NonEmpty' lists, 'foldrMap1', when given a function @f@, a\n binary operator @g@, and a list, reduces the list using @g@ from right to\n left applying @f@ to the rightmost element:\n\n > foldrMap1 f g (x1 :| [x2, ..., xn1, xn]) == x1 `g` (x2 `g` ... (xn1 `g` (f xn))...)",
                     "assertions": [
                       {"kind": "omitted", "contents": ["InstanceSpecific", "This formula describes a particular instance.", "foldrMap1 f g (x1 :| [x2, ..., xn1, xn]) == x1 `g` (x2 `g` ... (xn1 `g` (f xn))...)"]}
                     ],
                     "site": {"firstLine": 183}
                   },
                   {
-                    "quotationText": "Note that since the head of the resulting expression is produced by\n    -- an application of @g@ to the first element of the list, if @g@ is lazy\n    -- in its right argument, 'foldrMap1' can produce a terminating expression\n    -- from an unbounded list.",
+                    "quotationText": "Note that since the head of the resulting expression is produced by\n an application of @g@ to the first element of the list, if @g@ is lazy\n in its right argument, 'foldrMap1' can produce a terminating expression\n from an unbounded list.",
                     "assertions": [
                       {"kind": "outside", "contents": ["Totality", "Equations do not specify termination or exceptions."]}
                     ],
                     "site": {"firstLine": 189}
                   },
                   {
-                    "quotationText": "For a general 'Foldable1' structure this should be semantically identical\n    -- to:\n    --\n    -- @foldrMap1 f g = foldrMap1 f g . 'toNonEmpty'@",
+                    "quotationText": "For a general 'Foldable1' structure this should be semantically identical\n to:\n\n @foldrMap1 f g = foldrMap1 f g . 'toNonEmpty'@",
                     "assertions": [
                       {
                         "kind": "written",
@@ -2354,14 +2354,14 @@
                 "foldlMap1'",
                 [
                   {
-                    "quotationText": "Left-associative fold of a structure but with strict application of the\n    -- operator.\n    --\n    -- This ensures that each step of the fold is forced to Weak Head Normal\n    -- Form before being applied, avoiding the collection of thunks that would\n    -- otherwise occur. This is often what you want to strictly reduce a\n    -- finite structure to a single strict result.",
+                    "quotationText": "Left-associative fold of a structure but with strict application of the\n operator.\n\n This ensures that each step of the fold is forced to Weak Head Normal\n Form before being applied, avoiding the collection of thunks that would\n otherwise occur. This is often what you want to strictly reduce a\n finite structure to a single strict result.",
                     "assertions": [
                       {"kind": "outside", "contents": ["Operational", "Equality does not constrain evaluation order or strictness."]}
                     ],
                     "site": {"firstLine": 207}
                   },
                   {
-                    "quotationText": "For a general 'Foldable1' structure this should be semantically identical\n    -- to:\n    --\n    -- @foldlMap1' f z = foldlMap1' f z . 'toNonEmpty'@",
+                    "quotationText": "For a general 'Foldable1' structure this should be semantically identical\n to:\n\n @foldlMap1' f z = foldlMap1' f z . 'toNonEmpty'@",
                     "assertions": [
                       {
                         "kind": "written",
@@ -2387,33 +2387,33 @@
                 "foldlMap1",
                 [
                   {
-                    "quotationText": "Left-associative fold of a structure, lazy in the accumulator.  This is\n    -- rarely what you want, but can work well for structures with efficient\n    -- right-to-left sequencing and an operator that is lazy in its left\n    -- argument.",
+                    "quotationText": "Left-associative fold of a structure, lazy in the accumulator.  This is\n rarely what you want, but can work well for structures with efficient\n right-to-left sequencing and an operator that is lazy in its left\n argument.",
                     "assertions": [
                       {"kind": "outside", "contents": ["Operational", "Equality does not constrain evaluation order or strictness."]}
                     ],
                     "site": {"firstLine": 233}
                   },
                   {
-                    "quotationText": "In case of 'NonEmpty' lists, 'foldlMap1', when given a function @f@, a\n    -- binary operator @g@, and a list, reduces the list using @g@ from left to\n    -- right applying @f@ to the leftmost element:\n    --\n    -- > foldlMap1 f g (x1 :| [x2, ..., xn]) == (...(((f x1) `g` x2) `g`...) `g` xn",
+                    "quotationText": "In case of 'NonEmpty' lists, 'foldlMap1', when given a function @f@, a\n binary operator @g@, and a list, reduces the list using @g@ from left to\n right applying @f@ to the leftmost element:\n\n > foldlMap1 f g (x1 :| [x2, ..., xn]) == (...(((f x1) `g` x2) `g`...) `g` xn",
                     "assertions": [
                       {"kind": "omitted", "contents": ["InstanceSpecific", "This formula describes a particular instance.", "foldlMap1 f g (x1 :| [x2, ..., xn]) == (...(((f x1) `g` x2) `g`...) `g` xn"]}
                     ],
                     "site": {"firstLine": 238}
                   },
                   {
-                    "quotationText": "Note that to produce the outermost application of the operator the entire\n    -- input list must be traversed. This means that 'foldlMap1' will diverge if\n    -- given an infinite list.",
+                    "quotationText": "Note that to produce the outermost application of the operator the entire\n input list must be traversed. This means that 'foldlMap1' will diverge if\n given an infinite list.",
                     "assertions": [
                       {"kind": "outside", "contents": ["Totality", "Equations do not specify termination or exceptions."]}
                     ],
                     "site": {"firstLine": 244}
                   },
                   {
-                    "quotationText": "If you want an efficient strict left-fold, you probably want to use\n    -- 'foldlMap1''  instead of 'foldlMap1'. The reason for this is that the\n    -- latter does not force the /inner/ results (e.g. @(f x1) \\`g\\` x2@ in the\n    -- above example) before applying them to the operator (e.g. to\n    -- @(\\`g\\` x3)@). This results in a thunk chain \\(O(n)\\) elements long,\n    -- which then must be evaluated from the outside-in.",
+                    "quotationText": "If you want an efficient strict left-fold, you probably want to use\n 'foldlMap1''  instead of 'foldlMap1'. The reason for this is that the\n latter does not force the /inner/ results (e.g. @(f x1) \\`g\\` x2@ in the\n above example) before applying them to the operator (e.g. to\n @(\\`g\\` x3)@). This results in a thunk chain \\(O(n)\\) elements long,\n which then must be evaluated from the outside-in.",
                     "assertions": [{"kind": "outside", "contents": ["Complexity", "The logic has no time or space bounds."]}],
                     "site": {"firstLine": 248}
                   },
                   {
-                    "quotationText": "For a general 'Foldable1' structure this should be semantically identical\n    -- to:\n    --\n    -- @foldlMap1 f g = foldlMap1 f g . 'toNonEmpty'@",
+                    "quotationText": "For a general 'Foldable1' structure this should be semantically identical\n to:\n\n @foldlMap1 f g = foldlMap1 f g . 'toNonEmpty'@",
                     "assertions": [
                       {
                         "kind": "written",
@@ -2439,14 +2439,14 @@
                 "foldrMap1'",
                 [
                   {
-                    "quotationText": "'foldrMap1'' is a variant of 'foldrMap1' that performs strict reduction\n    -- from right to left, i.e. starting with the right-most element. The input\n    -- structure /must/ be finite, otherwise 'foldrMap1'' runs out of space\n    -- (/diverges/).",
+                    "quotationText": "'foldrMap1'' is a variant of 'foldrMap1' that performs strict reduction\n from right to left, i.e. starting with the right-most element. The input\n structure /must/ be finite, otherwise 'foldrMap1'' runs out of space\n (/diverges/).",
                     "assertions": [
                       {"kind": "outside", "contents": ["Totality", "Equations do not specify termination or exceptions."]}
                     ],
                     "site": {"firstLine": 268}
                   },
                   {
-                    "quotationText": "If you want a strict right fold in constant space, you need a structure\n    -- that supports faster than \\(O(n)\\) access to the right-most element.\n    --\n    -- This method does not run in constant space for structures such as\n    -- 'NonEmpty' lists that don't support efficient right-to-left iteration and\n    -- so require \\(O(n)\\) space to perform right-to-left reduction. Use of this\n    -- method with such a structure is a hint that the chosen structure may be a\n    -- poor fit for the task at hand. If the order in which the elements are\n    -- combined is not important, use 'foldlMap1'' instead.",
+                    "quotationText": "If you want a strict right fold in constant space, you need a structure\n that supports faster than \\(O(n)\\) access to the right-most element.\n\n This method does not run in constant space for structures such as\n 'NonEmpty' lists that don't support efficient right-to-left iteration and\n so require \\(O(n)\\) space to perform right-to-left reduction. Use of this\n method with such a structure is a hint that the chosen structure may be a\n poor fit for the task at hand. If the order in which the elements are\n combined is not important, use 'foldlMap1'' instead.",
                     "assertions": [{"kind": "outside", "contents": ["Complexity", "The logic has no time or space bounds."]}],
                     "site": {"firstLine": 273}
                   }
@@ -2603,7 +2603,7 @@
             "laws",
             [
               {
-                "quotationText": "[Naturality]\n--   @t . 'traverse' f = 'traverse' (t . f)@\n--   for every applicative transformation @t@",
+                "quotationText": "[Naturality]\n   @t . 'traverse' f = 'traverse' (t . f)@\n   for every applicative transformation @t@",
                 "assertions": [
                   {
                     "kind": "written",
@@ -2643,7 +2643,7 @@
                 "site": {"firstLine": 1043}
               },
               {
-                "quotationText": "@'traverse' ('Data.Functor.Compose.Compose' . 'fmap' g . f)\n--     = 'Data.Functor.Compose.Compose' . 'fmap' ('traverse' g) . 'traverse' f@",
+                "quotationText": "@'traverse' ('Data.Functor.Compose.Compose' . 'fmap' g . f)\n     = 'Data.Functor.Compose.Compose' . 'fmap' ('traverse' g) . 'traverse' f@",
                 "assertions": [
                   {
                     "kind": "written",
@@ -2652,8 +2652,8 @@
                       {"kind": "required"},
                       {
                         "reasons": [{"kind": "notation", "contents": "The book lays out the equation without the comment prefixes."}],
-                        "raw": "'traverse' ('Data.Functor.Compose.Compose' . 'fmap' g . f)\n--     = 'Data.Functor.Compose.Compose' . 'fmap' ('traverse' g) . 'traverse' f",
-                        "rendered": "traverse (Data.Functor.Compose.Compose . fmap g . f)\n--     = Data.Functor.Compose.Compose . fmap (traverse g) . traverse f",
+                        "raw": "'traverse' ('Data.Functor.Compose.Compose' . 'fmap' g . f)\n     = 'Data.Functor.Compose.Compose' . 'fmap' ('traverse' g) . 'traverse' f",
+                        "rendered": "traverse (Data.Functor.Compose.Compose . fmap g . f)\n     = Data.Functor.Compose.Compose . fmap (traverse g) . traverse f",
                         "printed": "traverse (Compose . fmap g . f) ≡ Compose . fmap (traverse g) . traverse f"
                       }
                     ]
@@ -2662,7 +2662,7 @@
                 "site": {"firstLine": 1046}
               },
               {
-                "quotationText": "[Naturality]\n--   @t . 'sequenceA' = 'sequenceA' . 'fmap' t@\n--   for every applicative transformation @t@",
+                "quotationText": "[Naturality]\n   @t . 'sequenceA' = 'sequenceA' . 'fmap' t@\n   for every applicative transformation @t@",
                 "assertions": [
                   {
                     "kind": "written",
@@ -2702,7 +2702,7 @@
                 "site": {"firstLine": 1056}
               },
               {
-                "quotationText": "@'sequenceA' . 'fmap' 'Data.Functor.Compose.Compose'\n--     = 'Data.Functor.Compose.Compose' . 'fmap' 'sequenceA' . 'sequenceA'@",
+                "quotationText": "@'sequenceA' . 'fmap' 'Data.Functor.Compose.Compose'\n     = 'Data.Functor.Compose.Compose' . 'fmap' 'sequenceA' . 'sequenceA'@",
                 "assertions": [
                   {
                     "kind": "written",
@@ -2711,8 +2711,8 @@
                       {"kind": "required"},
                       {
                         "reasons": [{"kind": "notation", "contents": "The book lays out the equation without the comment prefixes."}],
-                        "raw": "'sequenceA' . 'fmap' 'Data.Functor.Compose.Compose'\n--     = 'Data.Functor.Compose.Compose' . 'fmap' 'sequenceA' . 'sequenceA'",
-                        "rendered": "sequenceA . fmap Data.Functor.Compose.Compose\n--     = Data.Functor.Compose.Compose . fmap sequenceA . sequenceA",
+                        "raw": "'sequenceA' . 'fmap' 'Data.Functor.Compose.Compose'\n     = 'Data.Functor.Compose.Compose' . 'fmap' 'sequenceA' . 'sequenceA'",
+                        "rendered": "sequenceA . fmap Data.Functor.Compose.Compose\n     = Data.Functor.Compose.Compose . fmap sequenceA . sequenceA",
                         "printed": "sequenceA . fmap Compose ≡ Compose . fmap sequenceA . sequenceA"
                       }
                     ]
@@ -2759,7 +2759,7 @@
                 "site": {"firstLine": 1070}
               },
               {
-                "quotationText": "A result of the naturality law is a purity law for 'traverse'\n--\n-- @'traverse' 'pure' = 'pure'@",
+                "quotationText": "A result of the naturality law is a purity law for 'traverse'\n\n @'traverse' 'pure' = 'pure'@",
                 "assertions": [
                   {
                     "kind": "written",
@@ -2778,7 +2778,7 @@
                 "site": {"firstLine": 1077}
               },
               {
-                "quotationText": "In the 'Functor' instance, 'fmap' should be equivalent to traversal\n--    with the identity applicative functor ('fmapDefault').",
+                "quotationText": "In the 'Functor' instance, 'fmap' should be equivalent to traversal\n    with the identity applicative functor ('fmapDefault').",
                 "assertions": [
                   {
                     "kind": "written",
@@ -2799,7 +2799,7 @@
                 "site": {"firstLine": 1083}
               },
               {
-                "quotationText": "In the 'Foldable' instance, 'Data.Foldable.foldMap' should be\n--    equivalent to traversal with a constant applicative functor\n--    ('foldMapDefault').",
+                "quotationText": "In the 'Foldable' instance, 'Data.Foldable.foldMap' should be\n    equivalent to traversal with a constant applicative functor\n    ('foldMapDefault').",
                 "assertions": [
                   {
                     "kind": "written",
@@ -2825,7 +2825,7 @@
             "also",
             [
               {
-                "quotationText": "\\\"An Investigation of the Laws of Traversals\\\",\n--    by Mauro Jaskelioff and Ondrej Rypacek,\n--    in /Mathematically-Structured Functional Programming/, 2012, online at\n--    <http://arxiv.org/pdf/1202.2919>.",
+                "quotationText": "\\\"An Investigation of the Laws of Traversals\\\",\n    by Mauro Jaskelioff and Ondrej Rypacek,\n    in /Mathematically-Structured Functional Programming/, 2012, online at\n    <http://arxiv.org/pdf/1202.2919>.",
                 "assertions": [
                   {"kind": "refers", "contents": [{"kind": "within", "contents": [{"kind": "documentTarget", "contents": "traversals"}, {"kind": "section", "contents": "Definition 3.3"}]}, "Definition 3.3 gives the three traversal laws as commuting diagrams."]}
                 ],
@@ -2843,7 +2843,7 @@
                 "traverse",
                 [
                   {
-                    "quotationText": "Map each element of a structure to an action, evaluate these actions\n    -- from left to right, and collect the results. For a version that ignores\n    -- the results see 'Data.Foldable.traverse_'.",
+                    "quotationText": "Map each element of a structure to an action, evaluate these actions\n from left to right, and collect the results. For a version that ignores\n the results see 'Data.Foldable.traverse_'.",
                     "assertions": [
                       {"kind": "outside", "contents": ["Operational", "The order of effects is part of the traversal contract."]}
                     ],
@@ -2855,7 +2855,7 @@
                 "sequenceA",
                 [
                   {
-                    "quotationText": "Evaluate each action in the structure from left to right, and\n    -- collect the results. For a version that ignores the results\n    -- see 'Data.Foldable.sequenceA_'.",
+                    "quotationText": "Evaluate each action in the structure from left to right, and\n collect the results. For a version that ignores the results\n see 'Data.Foldable.sequenceA_'.",
                     "assertions": [
                       {"kind": "outside", "contents": ["Operational", "The order of effects is part of the traversal contract."]}
                     ],
@@ -2867,7 +2867,7 @@
                 "mapM",
                 [
                   {
-                    "quotationText": "Map each element of a structure to a monadic action, evaluate\n    -- these actions from left to right, and collect the results. For\n    -- a version that ignores the results see 'Data.Foldable.mapM_'.",
+                    "quotationText": "Map each element of a structure to a monadic action, evaluate\n these actions from left to right, and collect the results. For\n a version that ignores the results see 'Data.Foldable.mapM_'.",
                     "assertions": [
                       {"kind": "outside", "contents": ["Operational", "The order of effects is part of the traversal contract."]}
                     ],
@@ -2879,7 +2879,7 @@
                 "sequence",
                 [
                   {
-                    "quotationText": "Evaluate each monadic action in the structure from left to\n    -- right, and collect the results. For a version that ignores the\n    -- results see 'Data.Foldable.sequence_'.",
+                    "quotationText": "Evaluate each monadic action in the structure from left to\n right, and collect the results. For a version that ignores the\n results see 'Data.Foldable.sequence_'.",
                     "assertions": [
                       {"kind": "outside", "contents": ["Operational", "The order of effects is part of the traversal contract."]}
                     ],
@@ -3311,7 +3311,7 @@
                 "site": {"firstLine": 114}
               },
               {
-                "quotationText": "If the type is also an instance of 'Foldable', then\n-- it must satisfy (up to laziness):",
+                "quotationText": "If the type is also an instance of 'Foldable', then\n it must satisfy (up to laziness):",
                 "assertions": [
                   {"kind": "outside", "contents": ["Operational", "Equality does not constrain evaluation order or strictness."]}
                 ],
@@ -3399,7 +3399,7 @@
                 "bifoldr",
                 [
                   {
-                    "quotationText": "Given a hypothetical function @toEitherList :: p a b -> [Either a b]@\n  -- yielding a list of all elements of a structure in order, the following\n  -- would hold:\n  --\n  -- @'bifoldr' f g z ≡ 'foldr' ('either' f g) z . toEitherList@",
+                    "quotationText": "Given a hypothetical function @toEitherList :: p a b -> [Either a b]@\n yielding a list of all elements of a structure in order, the following\n would hold:\n\n @'bifoldr' f g z ≡ 'foldr' ('either' f g) z . toEitherList@",
                     "assertions": [
                       {
                         "kind": "written",
@@ -3423,7 +3423,7 @@
                 "bifoldl",
                 [
                   {
-                    "quotationText": "Combines the elements of a structure in a left associative manner. Given\n  -- a hypothetical function @toEitherList :: p a b -> [Either a b]@ yielding a\n  -- list of all elements of a structure in order, the following would hold:\n  --\n  -- @'bifoldl' f g z\n  --     ≡ 'foldl' (\\acc -> 'either' (f acc) (g acc)) z . toEitherList@",
+                    "quotationText": "Combines the elements of a structure in a left associative manner. Given\n a hypothetical function @toEitherList :: p a b -> [Either a b]@ yielding a\n list of all elements of a structure in order, the following would hold:\n\n @'bifoldl' f g z\n     ≡ 'foldl' (\\acc -> 'either' (f acc) (g acc)) z . toEitherList@",
                     "assertions": [
                       {
                         "kind": "written",
@@ -3432,8 +3432,8 @@
                           {"kind": "required"},
                           {
                             "reasons": [{"kind": "restated", "contents": "Define the hypothetical conversion by folding."}],
-                            "raw": "'bifoldl' f g z\n  --     ≡ 'foldl' (\\acc -> 'either' (f acc) (g acc)) z . toEitherList",
-                            "rendered": "bifoldl f g z\n  --     ≡ foldl (acc -> either (f acc) (g acc)) z . toEitherList",
+                            "raw": "'bifoldl' f g z\n     ≡ 'foldl' (\\acc -> 'either' (f acc) (g acc)) z . toEitherList",
+                            "rendered": "bifoldl f g z\n     ≡ foldl (acc -> either (f acc) (g acc)) z . toEitherList",
                             "printed": "let toEitherList = bifoldMap (pure . Left) (pure . Right) in\nbifoldl f g z ≡ foldl (\\acc -> either (f acc) (g acc)) z . toEitherList"
                           }
                         ]
@@ -3442,7 +3442,7 @@
                     "site": {"firstLine": 199}
                   },
                   {
-                    "quotationText": "Note that if you want an efficient left-fold, you probably want to use\n  -- 'bifoldl'' instead of 'bifoldl'. The reason is that the latter does not\n  -- force the \"inner\" results, resulting in a thunk chain which then must be\n  -- evaluated from the outside-in.",
+                    "quotationText": "Note that if you want an efficient left-fold, you probably want to use\n 'bifoldl'' instead of 'bifoldl'. The reason is that the latter does not\n force the \"inner\" results, resulting in a thunk chain which then must be\n evaluated from the outside-in.",
                     "assertions": [
                       {"kind": "outside", "contents": ["Operational", "Equality does not constrain evaluation order or strictness."]}
                     ],
@@ -3502,7 +3502,7 @@
             "name": "Bitraversable",
             "doc": [
               {
-                "quotationText": "[Naturality]\n--   @'bitraverse' (t . f) (t . g) ≡ t . 'bitraverse' f g@\n--   for every applicative transformation @t@",
+                "quotationText": "[Naturality]\n   @'bitraverse' (t . f) (t . g) ≡ t . 'bitraverse' f g@\n   for every applicative transformation @t@",
                 "assertions": [
                   {
                     "kind": "written",
@@ -3542,7 +3542,7 @@
                 "site": {"firstLine": 60}
               },
               {
-                "quotationText": "[Composition]\n--   @'Data.Functor.Compose.Compose' .\n--    'fmap' ('bitraverse' g1 g2) .\n--    'bitraverse' f1 f2\n--     ≡ 'bitraverse' ('Data.Functor.Compose.Compose' . 'fmap' g1 . f1)\n--                  ('Data.Functor.Compose.Compose' . 'fmap' g2 . f2)@",
+                "quotationText": "[Composition]\n   @'Data.Functor.Compose.Compose' .\n    'fmap' ('bitraverse' g1 g2) .\n    'bitraverse' f1 f2\n     ≡ 'bitraverse' ('Data.Functor.Compose.Compose' . 'fmap' g1 . f1)\n                  ('Data.Functor.Compose.Compose' . 'fmap' g2 . f2)@",
                 "assertions": [
                   {
                     "kind": "written",
@@ -3551,8 +3551,8 @@
                       {"kind": "required"},
                       {
                         "reasons": [{"kind": "notation", "contents": "The book lays out the equation without the comment prefixes."}],
-                        "raw": "'Data.Functor.Compose.Compose' .\n--    'fmap' ('bitraverse' g1 g2) .\n--    'bitraverse' f1 f2\n--     ≡ 'bitraverse' ('Data.Functor.Compose.Compose' . 'fmap' g1 . f1)\n--                  ('Data.Functor.Compose.Compose' . 'fmap' g2 . f2)",
-                        "rendered": "Data.Functor.Compose.Compose .\n--    fmap (bitraverse g1 g2) .\n--    bitraverse f1 f2\n--     ≡ bitraverse (Data.Functor.Compose.Compose . fmap g1 . f1)\n--                  (Data.Functor.Compose.Compose . fmap g2 . f2)",
+                        "raw": "'Data.Functor.Compose.Compose' .\n    'fmap' ('bitraverse' g1 g2) .\n    'bitraverse' f1 f2\n     ≡ 'bitraverse' ('Data.Functor.Compose.Compose' . 'fmap' g1 . f1)\n                  ('Data.Functor.Compose.Compose' . 'fmap' g2 . f2)",
+                        "rendered": "Data.Functor.Compose.Compose .\n    fmap (bitraverse g1 g2) .\n    bitraverse f1 f2\n     ≡ bitraverse (Data.Functor.Compose.Compose . fmap g1 . f1)\n                  (Data.Functor.Compose.Compose . fmap g2 . f2)",
                         "printed": "Compose . fmap (bitraverse g1 g2) . bitraverse f1 f2 ≡ bitraverse (Compose . fmap g1 . f1) (Compose . fmap g2 . f2)"
                       }
                     ]
@@ -3656,7 +3656,7 @@
                 "site": {"firstLine": 106}
               },
               {
-                "quotationText": "If the type is also an instance of 'Traversable', then\n-- it must satisfy (up to laziness):",
+                "quotationText": "If the type is also an instance of 'Traversable', then\n it must satisfy (up to laziness):",
                 "assertions": [
                   {"kind": "outside", "contents": ["Operational", "Equality does not constrain evaluation order or strictness."]}
                 ],
@@ -3925,7 +3925,7 @@
                 "site": {"firstLine": 81, "via": {"kind": "moduleSource", "contents": ["ghc-internal", "GHC.Internal.Control.Arrow"]}}
               },
               {
-                "quotationText": "@'first' ('first' f) >>> 'arr' assoc = 'arr' assoc >>> 'first' f@\n--\n-- where\n--\n-- > assoc ((a,b),c) = (a,(b,c))",
+                "quotationText": "@'first' ('first' f) >>> 'arr' assoc = 'arr' assoc >>> 'first' f@\n\n where\n\n > assoc ((a,b),c) = (a,(b,c))",
                 "assertions": [
                   {
                     "kind": "written",
@@ -4228,7 +4228,7 @@
                 "site": {"firstLine": 443, "via": {"kind": "moduleSource", "contents": ["ghc-internal", "GHC.Internal.Control.Arrow"]}}
               },
               {
-                "quotationText": "The 'loop' operator expresses computations in which an output value\n-- is fed back as input, although the computation occurs only once.",
+                "quotationText": "The 'loop' operator expresses computations in which an output value\n is fed back as input, although the computation occurs only once.",
                 "assertions": [
                   {"kind": "outside", "contents": ["Operational", "Equality does not constrain evaluation order or strictness."]}
                 ],
@@ -4361,7 +4361,7 @@
                 ">$",
                 [
                   {
-                    "quotationText": "The default definition is @'contramap' . 'const'@, but this may be\n  -- overridden with a more efficient version.",
+                    "quotationText": "The default definition is @'contramap' . 'const'@, but this may be\n overridden with a more efficient version.",
                     "assertions": [
                       {
                         "kind": "written",
@@ -4473,7 +4473,7 @@
                 "site": {"firstLine": 136, "via": {"kind": "moduleSource", "contents": ["semigroupoids", "Data.Functor.Bind.Class"]}}
               },
               {
-                "quotationText": "The laws imply that `.>` and `<.` really ignore their\n-- left and right results, respectively, and really\n-- return their right and left results, respectively.\n-- Specifically,\n--\n-- @\n-- (mf '<$>' m) '.>' (nf '<$>' n) = nf '<$>' (m '.>' n)",
+                "quotationText": "The laws imply that `.>` and `<.` really ignore their\n left and right results, respectively, and really\n return their right and left results, respectively.\n Specifically,\n\n @\n (mf '<$>' m) '.>' (nf '<$>' n) = nf '<$>' (m '.>' n)",
                 "assertions": [
                   {
                     "kind": "written",
@@ -4659,7 +4659,7 @@
                 "site": {"firstLine": 94}
               },
               {
-                "quotationText": "Ideally, an instance of 'Alt' also satisfies the \\\"left distribution\\\" law of\n-- MonadPlus with respect to '<.>':\n--\n-- > <.> right-distributes over <!>: (a <!> b) <.> c = (a <.> c) <!> (b <.> c)",
+                "quotationText": "Ideally, an instance of 'Alt' also satisfies the \\\"left distribution\\\" law of\n MonadPlus with respect to '<.>':\n\n > <.> right-distributes over <!>: (a <!> b) <.> c = (a <.> c) <!> (b <.> c)",
                 "assertions": [
                   {
                     "kind": "written",
@@ -4680,7 +4680,7 @@
                 "site": {"firstLine": 96}
               },
               {
-                "quotationText": "'IO', @'Either' a@, @'ExceptT' e m@ and 'GHC.Conc.STM' instead satisfy the\n-- \\\"left catch\\\" law:\n--\n-- > pure a <!> b = pure a",
+                "quotationText": "'IO', @'Either' a@, @'ExceptT' e m@ and 'GHC.Conc.STM' instead satisfy the\n \\\"left catch\\\" law:\n\n > pure a <!> b = pure a",
                 "assertions": [
                   {
                     "kind": "written",
@@ -5274,7 +5274,7 @@
             "name": "Divise",
             "doc": [
               {
-                "quotationText": "All instances of 'Divisible' should be instances of 'Divise' with\n-- @'divise' = 'divide'@.",
+                "quotationText": "All instances of 'Divisible' should be instances of 'Divise' with\n @'divise' = 'divide'@.",
                 "assertions": [
                   {
                     "kind": "written",
@@ -5293,7 +5293,7 @@
                 "site": {"firstLine": 79}
               },
               {
-                "quotationText": "Mathematically, a functor being an instance of 'Divise' means that it is\n-- \\\"semigroupoidal\\\" with respect to the contravariant (tupling) Day\n-- convolution.  That is, it is possible to define a function @(f `Day` f)\n-- a -> f a@ in a way that is associative.",
+                "quotationText": "Mathematically, a functor being an instance of 'Divise' means that it is\n \\\"semigroupoidal\\\" with respect to the contravariant (tupling) Day\n convolution.  That is, it is possible to define a function @(f `Day` f)\n a -> f a@ in a way that is associative.",
                 "assertions": [
                   {
                     "kind": "written",
@@ -5304,8 +5304,8 @@
                         "reasons": [
                           {"kind": "formalised", "contents": "Spell out the associativity required by the semigroupoidal structure."}
                         ],
-                        "raw": "Mathematically, a functor being an instance of 'Divise' means that it is\n-- \\\"semigroupoidal\\\" with respect to the contravariant (tupling) Day\n-- convolution.  That is, it is possible to define a function @(f `Day` f)\n-- a -> f a@ in a way that is associative.",
-                        "rendered": "Mathematically, a functor being an instance of Divise means that it is\n-- \"semigroupoidal\" with respect to the contravariant (tupling) Day\n-- convolution.  That is, it is possible to define a function (f Day f)\n-- a -> f a in a way that is associative.",
+                        "raw": "Mathematically, a functor being an instance of 'Divise' means that it is\n \\\"semigroupoidal\\\" with respect to the contravariant (tupling) Day\n convolution.  That is, it is possible to define a function @(f `Day` f)\n a -> f a@ in a way that is associative.",
+                        "rendered": "Mathematically, a functor being an instance of Divise means that it is\n \"semigroupoidal\" with respect to the contravariant (tupling) Day\n convolution.  That is, it is possible to define a function (f Day f)\n a -> f a in a way that is associative.",
                         "printed": "let both = divise (\\a -> (a, a)) in\nboth (both x y) z ≡ both x (both y z)"
                       }
                     ]
@@ -5314,7 +5314,7 @@
                 "site": {"firstLine": 88}
               },
               {
-                "quotationText": "If a function is polymorphic over @'Divise' f@ (as opposed to @'Divisible'\n-- f@), we can provide a stronger guarantee: namely, that any input consumed\n-- will be passed to at least one sub-consumer. With @'Divisible' f@, said input\n-- could potentially disappear into the void, as this is possible with\n-- 'conquer'.",
+                "quotationText": "If a function is polymorphic over @'Divise' f@ (as opposed to @'Divisible'\n f@), we can provide a stronger guarantee: namely, that any input consumed\n will be passed to at least one sub-consumer. With @'Divisible' f@, said input\n could potentially disappear into the void, as this is possible with\n 'conquer'.",
                 "assertions": [
                   {"kind": "outside", "contents": ["Operational", "Equality does not constrain evaluation order or strictness."]}
                 ],
@@ -5340,7 +5340,7 @@
             "name": "Decide",
             "doc": [
               {
-                "quotationText": "Mathematically, a functor being an instance of 'Decide' means that it is\n-- \\\"semigroupoidal\\\" with respect to the contravariant \\\"either-based\\\" Day\n-- convolution (@data EitherDay f g a = forall b c. EitherDay (f b) (g c) (a -> Either b c)@).\n-- That is, it is possible to define a function @(f `EitherDay` f) a ->\n-- f a@ in a way that is associative.",
+                "quotationText": "Mathematically, a functor being an instance of 'Decide' means that it is\n \\\"semigroupoidal\\\" with respect to the contravariant \\\"either-based\\\" Day\n convolution (@data EitherDay f g a = forall b c. EitherDay (f b) (g c) (a -> Either b c)@).\n That is, it is possible to define a function @(f `EitherDay` f) a ->\n f a@ in a way that is associative.",
                 "assertions": [
                   {
                     "kind": "written",
@@ -5351,8 +5351,8 @@
                         "reasons": [
                           {"kind": "formalised", "contents": "Spell out the associativity required by the semigroupoidal structure."}
                         ],
-                        "raw": "Mathematically, a functor being an instance of 'Decide' means that it is\n-- \\\"semigroupoidal\\\" with respect to the contravariant \\\"either-based\\\" Day\n-- convolution (@data EitherDay f g a = forall b c. EitherDay (f b) (g c) (a -> Either b c)@).\n-- That is, it is possible to define a function @(f `EitherDay` f) a ->\n-- f a@ in a way that is associative.",
-                        "rendered": "Mathematically, a functor being an instance of Decide means that it is\n-- \"semigroupoidal\" with respect to the contravariant \"either-based\" Day\n-- convolution (data EitherDay f g a = forall b c. EitherDay (f b) (g c) (a -> Either b c)).\n-- That is, it is possible to define a function (f EitherDay f) a ->\n-- f a in a way that is associative.",
+                        "raw": "Mathematically, a functor being an instance of 'Decide' means that it is\n \\\"semigroupoidal\\\" with respect to the contravariant \\\"either-based\\\" Day\n convolution (@data EitherDay f g a = forall b c. EitherDay (f b) (g c) (a -> Either b c)@).\n That is, it is possible to define a function @(f `EitherDay` f) a ->\n f a@ in a way that is associative.",
+                        "rendered": "Mathematically, a functor being an instance of Decide means that it is\n \"semigroupoidal\" with respect to the contravariant \"either-based\" Day\n convolution (data EitherDay f g a = forall b c. EitherDay (f b) (g c) (a -> Either b c)).\n That is, it is possible to define a function (f EitherDay f) a ->\n f a in a way that is associative.",
                         "printed": "let route = decide id in\nlet assocsum = either (either Left (Right . Left)) (Right . Right) in\nroute (route x y) z ≡ contramap assocsum (route x (route y z))"
                       }
                     ]
@@ -5361,7 +5361,7 @@
                 "site": {"firstLine": 72}
               },
               {
-                "quotationText": "If one thinks of @f a@ as a consumer of @a@s, then 'decide' allows one\n-- to handle the consumption of a value by choosing to handle it via\n-- exactly one of two independent consumers.  It redirects the input\n-- completely into one of two consumers.",
+                "quotationText": "If one thinks of @f a@ as a consumer of @a@s, then 'decide' allows one\n to handle the consumption of a value by choosing to handle it via\n exactly one of two independent consumers.  It redirects the input\n completely into one of two consumers.",
                 "assertions": [
                   {"kind": "outside", "contents": ["Operational", "Equality does not constrain evaluation order or strictness."]}
                 ],
@@ -5387,7 +5387,7 @@
             "name": "Conclude",
             "doc": [
               {
-                "quotationText": "Mathematically, a functor being an instance of 'Decide' means that it is\n-- \\\"monoidal\\\" with respect to the contravariant \"either-based\" Day\n-- convolution described in the documentation of 'Decide'.  On top of\n-- 'Decide', it adds a way to construct an \\\"identity\\\" @conclude@ where\n-- @decide f x (conclude q) == x@, and @decide g (conclude r) y == y@.",
+                "quotationText": "Mathematically, a functor being an instance of 'Decide' means that it is\n \\\"monoidal\\\" with respect to the contravariant \"either-based\" Day\n convolution described in the documentation of 'Decide'.  On top of\n 'Decide', it adds a way to construct an \\\"identity\\\" @conclude@ where\n @decide f x (conclude q) == x@, and @decide g (conclude r) y == y@.",
                 "assertions": [
                   {
                     "kind": "written",
@@ -5980,7 +5980,7 @@
             "divisible",
             [
               {
-                "quotationText": "Given the canonical diagonal morphism:\n--\n-- @\n-- delta a = (a,a)\n-- @\n--\n-- @'divide' 'delta'@ should be associative with 'conquer' as a unit\n--\n-- @\n-- 'divide' 'delta' m 'conquer' = m\n-- 'divide' 'delta' 'conquer' m = m\n-- 'divide' 'delta' ('divide' 'delta' m n) o = 'divide' 'delta' m ('divide' 'delta' n o)",
+                "quotationText": "Given the canonical diagonal morphism:\n\n @\n delta a = (a,a)\n @\n\n @'divide' 'delta'@ should be associative with 'conquer' as a unit\n\n @\n 'divide' 'delta' m 'conquer' = m\n 'divide' 'delta' 'conquer' m = m\n 'divide' 'delta' ('divide' 'delta' m n) o = 'divide' 'delta' m ('divide' 'delta' n o)",
                 "assertions": [
                   {
                     "kind": "written",
@@ -6063,7 +6063,7 @@
                 "site": {"firstLine": 577}
               },
               {
-                "quotationText": "'divide' f ('divide' g m n) o = 'divide' f' m ('divide' 'id' n o) where\n--   f' a = let (bc, d) = f a; (b, c) = g bc in (b, (c, d))",
+                "quotationText": "'divide' f ('divide' g m n) o = 'divide' f' m ('divide' 'id' n o) where\n   f' a = let (bc, d) = f a; (b, c) = g bc in (b, (c, d))",
                 "assertions": [
                   {
                     "kind": "written",
@@ -6126,7 +6126,7 @@
                 "site": {"firstLine": 600}
               },
               {
-                "quotationText": "'choose' f ('choose' g m n) o = 'choose' f' m ('choose' 'id' n o) where\n--   f' = 'either' ('either' 'id' 'Left' . g) ('Right' . 'Right') . f",
+                "quotationText": "'choose' f ('choose' g m n) o = 'choose' f' m ('choose' 'id' n o) where\n   f' = 'either' ('either' 'id' 'Left' . g) ('Right' . 'Right') . f",
                 "assertions": [
                   {
                     "kind": "written",
@@ -6137,8 +6137,8 @@
                         "reasons": [
                           {"kind": "erratum", "contents": "The first two branches must inject into Either a (Either b c). The printed id and Left have incompatible result types."}
                         ],
-                        "raw": "'choose' f ('choose' g m n) o = 'choose' f' m ('choose' 'id' n o) where\n--   f' = 'either' ('either' 'id' 'Left' . g) ('Right' . 'Right') . f",
-                        "rendered": "choose f (choose g m n) o = choose f' m (choose id n o) where\n--   f' = either (either id Left . g) (Right . Right) . f",
+                        "raw": "'choose' f ('choose' g m n) o = 'choose' f' m ('choose' 'id' n o) where\n   f' = 'either' ('either' 'id' 'Left' . g) ('Right' . 'Right') . f",
+                        "rendered": "choose f (choose g m n) o = choose f' m (choose id n o) where\n   f' = either (either id Left . g) (Right . Right) . f",
                         "printed": "let f' = either (either Left (Right . Left) . g) (Right . Right) . f in\nchoose f (choose g m n) o ≡ choose f' m (choose id n o)"
                       }
                     ]
@@ -6147,7 +6147,7 @@
                 "site": {"firstLine": 601}
               },
               {
-                "quotationText": "In addition, we expect the same kind of distributive law as is satisfied by the usual\n-- covariant 'Alternative', w.r.t 'Applicative', which should be fully formulated and\n-- added here at some point!",
+                "quotationText": "In addition, we expect the same kind of distributive law as is satisfied by the usual\n covariant 'Alternative', w.r.t 'Applicative', which should be fully formulated and\n added here at some point!",
                 "assertions": [
                   {"kind": "refers", "contents": [{"kind": "classTarget", "contents": "Alternative"}, "The section suggests an analogy and gives no equation."]}
                 ],
@@ -6472,7 +6472,7 @@
                 "#.",
                 [
                   {
-                    "quotationText": "The semantics of this function with respect to bottoms\n  -- should match the default definition:\n  --\n  -- @('Profuctor.Unsafe.#.') ≡ \\\\_ -> \\\\p -> p \\`seq\\` 'rmap' 'coerce' p@",
+                    "quotationText": "The semantics of this function with respect to bottoms\n should match the default definition:\n\n @('Profuctor.Unsafe.#.') ≡ \\\\_ -> \\\\p -> p \\`seq\\` 'rmap' 'coerce' p@",
                     "assertions": [
                       {
                         "kind": "written",
@@ -6493,14 +6493,14 @@
                     "site": {"firstLine": 128, "via": {"kind": "moduleSource", "contents": ["profunctors", "Data.Profunctor.Unsafe"]}}
                   },
                   {
-                    "quotationText": "If you import \"Data.Profunctor.Unsafe\" you are\n  -- taking upon yourself the obligation that you\n  -- will only call this with a first argument that is\n  -- operationally identity.",
+                    "quotationText": "If you import \"Data.Profunctor.Unsafe\" you are\n taking upon yourself the obligation that you\n will only call this with a first argument that is\n operationally identity.",
                     "assertions": [
                       {"kind": "outside", "contents": ["Operational", "The cast must be operationally the identity. Coercible alone cannot check the supplied value."]}
                     ],
                     "site": {"firstLine": 123, "via": {"kind": "moduleSource", "contents": ["profunctors", "Data.Profunctor.Unsafe"]}}
                   },
                   {
-                    "quotationText": "If you implement this combinator with\n  -- 'unsafeCoerce', then you are taking upon yourself\n  -- the obligation that you don't use GADT-like\n  -- tricks to distinguish values.",
+                    "quotationText": "If you implement this combinator with\n 'unsafeCoerce', then you are taking upon yourself\n the obligation that you don't use GADT-like\n tricks to distinguish values.",
                     "assertions": [
                       {"kind": "outside", "contents": ["Operational", "Equality does not constrain evaluation order or strictness."]}
                     ],
@@ -6533,14 +6533,14 @@
                     "site": {"firstLine": 157, "via": {"kind": "moduleSource", "contents": ["profunctors", "Data.Profunctor.Unsafe"]}}
                   },
                   {
-                    "quotationText": "If you import \"Data.Profunctor.Unsafe\" you are\n  -- taking upon yourself the obligation that you\n  -- will only call this with a second argument that is\n  -- operationally identity.",
+                    "quotationText": "If you import \"Data.Profunctor.Unsafe\" you are\n taking upon yourself the obligation that you\n will only call this with a second argument that is\n operationally identity.",
                     "assertions": [
                       {"kind": "outside", "contents": ["Operational", "The cast must be operationally the identity. Coercible alone cannot check the supplied value."]}
                     ],
                     "site": {"firstLine": 152, "via": {"kind": "moduleSource", "contents": ["profunctors", "Data.Profunctor.Unsafe"]}}
                   },
                   {
-                    "quotationText": "If you implement this combinator with\n  -- 'unsafeCoerce', then you are taking upon yourself\n  -- the obligation that you don't use GADT-like\n  -- tricks to distinguish values.",
+                    "quotationText": "If you implement this combinator with\n 'unsafeCoerce', then you are taking upon yourself\n the obligation that you don't use GADT-like\n tricks to distinguish values.",
                     "assertions": [
                       {"kind": "outside", "contents": ["Operational", "Equality does not constrain evaluation order or strictness."]}
                     ],
@@ -6718,7 +6718,7 @@
                     "site": {"firstLine": 351}
                   },
                   {
-                    "quotationText": "'unsecond' '.' 'unsecond' = 'unsecond' '.' 'dimap' unassoc assoc where\n  --   assoc ((a,b),c) = (a,(b,c))\n  --   unassoc (a,(b,c)) = ((a,b),c)",
+                    "quotationText": "'unsecond' '.' 'unsecond' = 'unsecond' '.' 'dimap' unassoc assoc where\n   assoc ((a,b),c) = (a,(b,c))\n   unassoc (a,(b,c)) = ((a,b),c)",
                     "assertions": [
                       {
                         "kind": "written",
@@ -6929,9 +6929,9 @@
             "Strong (WrappedArrow p)",
             [
               {
-                "quotationText": "-- | 'Arrow' is 'Strong' 'Category'\ninstance Arrow p => Strong (WrappedArrow p) where\n  first' (WrapArrow k) = WrapArrow (first k)",
+                "quotationText": "instance Arrow p => Strong (WrappedArrow p) where\n  first' (WrapArrow k) = WrapArrow (first k)",
                 "assertions": [{"kind": "proposes", "contents": {"kind": "restate", "contents": ["Arrow", "Strong"]}}],
-                "site": {"firstLine": 126}
+                "site": {"firstLine": 127}
               }
             ]
           ],
@@ -7857,7 +7857,7 @@
                 "gather",
                 [
                   {
-                    "quotationText": "An important property is that it will always use @both@ of the\n  -- ccomponents given in order to fulfil its job.  If you gather an @f\n  -- a@ and an @f b@ into an @f c@, in order to consume/produdce the @c@,\n  -- it will always use both the @f a@ or the @f b@ -- exactly one of\n  -- them.",
+                    "quotationText": "An important property is that it will always use @both@ of the\n ccomponents given in order to fulfil its job.  If you gather an @f\n a@ and an @f b@ into an @f c@, in order to consume/produdce the @c@,\n it will always use both the @f a@ or the @f b@ -- exactly one of\n them.",
                     "assertions": [
                       {"kind": "outside", "contents": ["Operational", "Equality does not constrain evaluation order or strictness."]}
                     ],
@@ -7869,7 +7869,7 @@
                 "gathered",
                 [
                   {
-                    "quotationText": "A simplified version of 'gather' that combines into a tuple.  You\n  -- can then use 'invmap' to reshape it into the proper shape.",
+                    "quotationText": "A simplified version of 'gather' that combines into a tuple.  You\n can then use 'invmap' to reshape it into the proper shape.",
                     "assertions": [
                       {
                         "kind": "written",
@@ -7880,8 +7880,8 @@
                             "reasons": [
                               {"kind": "formalised", "contents": "Make the stated reshaping with invmap explicit using the specialised operation."}
                             ],
-                            "raw": "A simplified version of 'gather' that combines into a tuple.  You\n  -- can then use 'invmap' to reshape it into the proper shape.",
-                            "rendered": "A simplified version of gather that combines into a tuple.  You\n  -- can then use invmap to reshape it into the proper shape.",
+                            "raw": "A simplified version of 'gather' that combines into a tuple.  You\n can then use 'invmap' to reshape it into the proper shape.",
+                            "rendered": "A simplified version of gather that combines into a tuple.  You\n can then use invmap to reshape it into the proper shape.",
                             "printed": "gathered ≡ gather (,) id"
                           }
                         ]
@@ -7895,8 +7895,8 @@
                             "reasons": [
                               {"kind": "formalised", "contents": "Make the stated reshaping with invmap explicit using the specialised operation."}
                             ],
-                            "raw": "A simplified version of 'gather' that combines into a tuple.  You\n  -- can then use 'invmap' to reshape it into the proper shape.",
-                            "rendered": "A simplified version of gather that combines into a tuple.  You\n  -- can then use invmap to reshape it into the proper shape.",
+                            "raw": "A simplified version of 'gather' that combines into a tuple.  You\n can then use 'invmap' to reshape it into the proper shape.",
+                            "rendered": "A simplified version of gather that combines into a tuple.  You\n can then use invmap to reshape it into the proper shape.",
                             "printed": "gather f g x y ≡ invmap (uncurry f) g (gathered x y)"
                           }
                         ]
@@ -7912,7 +7912,7 @@
             "name": "Inplicative",
             "doc": [
               {
-                "quotationText": "The main important action is described in 'Inply', but this adds 'knot',\n-- which is the counterpart to 'pure' and 'conquer'.  It's the identity to\n-- 'gather'; if combine two @f a@s with 'gather', and one of them is\n-- 'knot', it will leave the structure unchanged.",
+                "quotationText": "The main important action is described in 'Inply', but this adds 'knot',\n which is the counterpart to 'pure' and 'conquer'.  It's the identity to\n 'gather'; if combine two @f a@s with 'gather', and one of them is\n 'knot', it will leave the structure unchanged.",
                 "assertions": [
                   {
                     "kind": "written",
@@ -7921,8 +7921,8 @@
                       {"kind": "required"},
                       {
                         "reasons": [{"kind": "formalised", "contents": "Expand the identity property at the stated operation."}],
-                        "raw": "The main important action is described in 'Inply', but this adds 'knot',\n-- which is the counterpart to 'pure' and 'conquer'.  It's the identity to\n-- 'gather'; if combine two @f a@s with 'gather', and one of them is\n-- 'knot', it will leave the structure unchanged.",
-                        "rendered": "The main important action is described in Inply, but this adds knot,\n-- which is the counterpart to pure and conquer.  It's the identity to\n-- gather; if combine two f as with gather, and one of them is\n-- knot, it will leave the structure unchanged.",
+                        "raw": "The main important action is described in 'Inply', but this adds 'knot',\n which is the counterpart to 'pure' and 'conquer'.  It's the identity to\n 'gather'; if combine two @f a@s with 'gather', and one of them is\n 'knot', it will leave the structure unchanged.",
+                        "rendered": "The main important action is described in Inply, but this adds knot,\n which is the counterpart to pure and conquer.  It's the identity to\n gather; if combine two f as with gather, and one of them is\n knot, it will leave the structure unchanged.",
                         "printed": "invmap snd ((,) ()) (gathered (knot ()) x) ≡ x"
                       }
                     ]
@@ -7934,8 +7934,8 @@
                       {"kind": "required"},
                       {
                         "reasons": [{"kind": "formalised", "contents": "Expand the identity property at the stated operation."}],
-                        "raw": "The main important action is described in 'Inply', but this adds 'knot',\n-- which is the counterpart to 'pure' and 'conquer'.  It's the identity to\n-- 'gather'; if combine two @f a@s with 'gather', and one of them is\n-- 'knot', it will leave the structure unchanged.",
-                        "rendered": "The main important action is described in Inply, but this adds knot,\n-- which is the counterpart to pure and conquer.  It's the identity to\n-- gather; if combine two f as with gather, and one of them is\n-- knot, it will leave the structure unchanged.",
+                        "raw": "The main important action is described in 'Inply', but this adds 'knot',\n which is the counterpart to 'pure' and 'conquer'.  It's the identity to\n 'gather'; if combine two @f a@s with 'gather', and one of them is\n 'knot', it will leave the structure unchanged.",
+                        "rendered": "The main important action is described in Inply, but this adds knot,\n which is the counterpart to pure and conquer.  It's the identity to\n gather; if combine two f as with gather, and one of them is\n knot, it will leave the structure unchanged.",
                         "printed": "invmap fst (\\a -> (a, ())) (gathered x (knot ())) ≡ x"
                       }
                     ]
@@ -7984,7 +7984,7 @@
                 "swerve",
                 [
                   {
-                    "quotationText": "An important property is that it will only ever use exactly @one@ of\n  -- the options given in order to fulfil its job.  If you swerve an @f\n  -- a@ and an @f b@ into an @f c@, in order to consume/produdce the @c@,\n  -- it will only use either the @f a@ or the @f b@ -- exactly one of\n  -- them.",
+                    "quotationText": "An important property is that it will only ever use exactly @one@ of\n the options given in order to fulfil its job.  If you swerve an @f\n a@ and an @f b@ into an @f c@, in order to consume/produdce the @c@,\n it will only use either the @f a@ or the @f b@ -- exactly one of\n them.",
                     "assertions": [
                       {"kind": "outside", "contents": ["Operational", "Equality does not constrain evaluation order or strictness."]}
                     ],
@@ -7996,7 +7996,7 @@
                 "swerved",
                 [
                   {
-                    "quotationText": "A simplified version of 'swerive' that splits to and from an\n  -- 'Either'. You can then use 'invmap' to reshape it into the proper\n  -- shape.",
+                    "quotationText": "A simplified version of 'swerive' that splits to and from an\n 'Either'. You can then use 'invmap' to reshape it into the proper\n shape.",
                     "assertions": [
                       {
                         "kind": "written",
@@ -8007,8 +8007,8 @@
                             "reasons": [
                               {"kind": "formalised", "contents": "Make the stated reshaping with invmap explicit using the specialised operation."}
                             ],
-                            "raw": "A simplified version of 'swerive' that splits to and from an\n  -- 'Either'. You can then use 'invmap' to reshape it into the proper\n  -- shape.",
-                            "rendered": "A simplified version of swerive that splits to and from an\n  -- Either. You can then use invmap to reshape it into the proper\n  -- shape.",
+                            "raw": "A simplified version of 'swerive' that splits to and from an\n 'Either'. You can then use 'invmap' to reshape it into the proper\n shape.",
+                            "rendered": "A simplified version of swerive that splits to and from an\n Either. You can then use invmap to reshape it into the proper\n shape.",
                             "printed": "swerved ≡ swerve Left Right id"
                           }
                         ]
@@ -8022,8 +8022,8 @@
                             "reasons": [
                               {"kind": "formalised", "contents": "Make the stated reshaping with invmap explicit using the specialised operation."}
                             ],
-                            "raw": "A simplified version of 'swerive' that splits to and from an\n  -- 'Either'. You can then use 'invmap' to reshape it into the proper\n  -- shape.",
-                            "rendered": "A simplified version of swerive that splits to and from an\n  -- Either. You can then use invmap to reshape it into the proper\n  -- shape.",
+                            "raw": "A simplified version of 'swerive' that splits to and from an\n 'Either'. You can then use 'invmap' to reshape it into the proper\n shape.",
+                            "rendered": "A simplified version of swerive that splits to and from an\n Either. You can then use invmap to reshape it into the proper\n shape.",
                             "printed": "swerve l r split x y ≡ invmap (either l r) split (swerved x y)"
                           }
                         ]
@@ -8039,7 +8039,7 @@
             "name": "Inplus",
             "doc": [
               {
-                "quotationText": "The main important action is described in 'Inalt', but this adds 'reject',\n-- which is the counterpart to 'empty' and 'conclude' and 'conquer'.  It's the identity to\n-- 'swerve'; if combine two @f a@s with 'swerve', and one of them is\n-- 'reject', then that banch will never be taken.",
+                "quotationText": "The main important action is described in 'Inalt', but this adds 'reject',\n which is the counterpart to 'empty' and 'conclude' and 'conquer'.  It's the identity to\n 'swerve'; if combine two @f a@s with 'swerve', and one of them is\n 'reject', then that banch will never be taken.",
                 "assertions": [
                   {
                     "kind": "written",
@@ -8048,8 +8048,8 @@
                       {"kind": "required"},
                       {
                         "reasons": [{"kind": "formalised", "contents": "Expand the identity property at the stated operation."}],
-                        "raw": "The main important action is described in 'Inalt', but this adds 'reject',\n-- which is the counterpart to 'empty' and 'conclude' and 'conquer'.  It's the identity to\n-- 'swerve'; if combine two @f a@s with 'swerve', and one of them is\n-- 'reject', then that banch will never be taken.",
-                        "rendered": "The main important action is described in Inalt, but this adds reject,\n-- which is the counterpart to empty and conclude and conquer.  It's the identity to\n-- swerve; if combine two f as with swerve, and one of them is\n-- reject, then that banch will never be taken.",
+                        "raw": "The main important action is described in 'Inalt', but this adds 'reject',\n which is the counterpart to 'empty' and 'conclude' and 'conquer'.  It's the identity to\n 'swerve'; if combine two @f a@s with 'swerve', and one of them is\n 'reject', then that banch will never be taken.",
+                        "rendered": "The main important action is described in Inalt, but this adds reject,\n which is the counterpart to empty and conclude and conquer.  It's the identity to\n swerve; if combine two f as with swerve, and one of them is\n reject, then that banch will never be taken.",
                         "printed": "invmap (either absurd id) Right (swerved (reject id) x) ≡ x"
                       }
                     ]
@@ -8061,8 +8061,8 @@
                       {"kind": "required"},
                       {
                         "reasons": [{"kind": "formalised", "contents": "Expand the identity property at the stated operation."}],
-                        "raw": "The main important action is described in 'Inalt', but this adds 'reject',\n-- which is the counterpart to 'empty' and 'conclude' and 'conquer'.  It's the identity to\n-- 'swerve'; if combine two @f a@s with 'swerve', and one of them is\n-- 'reject', then that banch will never be taken.",
-                        "rendered": "The main important action is described in Inalt, but this adds reject,\n-- which is the counterpart to empty and conclude and conquer.  It's the identity to\n-- swerve; if combine two f as with swerve, and one of them is\n-- reject, then that banch will never be taken.",
+                        "raw": "The main important action is described in 'Inalt', but this adds 'reject',\n which is the counterpart to 'empty' and 'conclude' and 'conquer'.  It's the identity to\n 'swerve'; if combine two @f a@s with 'swerve', and one of them is\n 'reject', then that banch will never be taken.",
+                        "rendered": "The main important action is described in Inalt, but this adds reject,\n which is the counterpart to empty and conclude and conquer.  It's the identity to\n swerve; if combine two f as with swerve, and one of them is\n reject, then that banch will never be taken.",
                         "printed": "invmap (either id absurd) Left (swerved x (reject id)) ≡ x"
                       }
                     ]
@@ -8071,7 +8071,7 @@
                 "site": {"firstLine": 126}
               },
               {
-                "quotationText": "Conceptually, if you think of 'swerve' as \"choosing one path and\n-- re-injecting back\", then 'reject' introduces a branch that is impossible\n-- to take.",
+                "quotationText": "Conceptually, if you think of 'swerve' as \"choosing one path and\n re-injecting back\", then 'reject' introduces a branch that is impossible\n to take.",
                 "assertions": [
                   {"kind": "outside", "contents": ["Operational", "Equality does not constrain evaluation order or strictness."]}
                 ],
@@ -8136,7 +8136,7 @@
                 "site": {"firstLine": 287, "via": {"kind": "moduleSource", "contents": ["semialign", "Data.Semialign.Internal"]}}
               },
               {
-                "quotationText": "Note:\n--\n-- @\n-- unzip (zip xs ys) ≢ (xs, _) or (_, ys)\n-- @\n--\n-- For sequence-like types this holds, but for Map-like it doesn't.",
+                "quotationText": "Note:\n\n @\n unzip (zip xs ys) ≢ (xs, _) or (_, ys)\n @\n\n For sequence-like types this holds, but for Map-like it doesn't.",
                 "assertions": [
                   {"kind": "omitted", "contents": ["InstanceSpecific", "The proposed stronger inverse fails for map-like shapes.", "unzip (zip xs ys) ≢ (xs, _) or (_, ys)"]}
                 ],
@@ -8396,7 +8396,7 @@
                 "site": {"firstLine": 240, "via": {"kind": "moduleSource", "contents": ["semialign", "Data.Semialign.Internal"]}}
               },
               {
-                "quotationText": "/Note/, the following doesn't hold:\n--\n-- @\n-- distrThesePair \\<$> align (zip xs ys) zs ≢ zip (align xs zs) (align ys zs)\n-- @\n--\n-- when @xs = []@ and @ys = zs = [0]@, then\n-- the left hand side is \"only\" @[('That' 0, 'That' 0)]@,\n-- but the right hand side is @[('That' 0, 'These' 0 0)]@.",
+                "quotationText": "/Note/, the following doesn't hold:\n\n @\n distrThesePair \\<$> align (zip xs ys) zs ≢ zip (align xs zs) (align ys zs)\n @\n\n when @xs = []@ and @ys = zs = [0]@, then\n the left hand side is \"only\" @[('That' 0, 'That' 0)]@,\n but the right hand side is @[('That' 0, 'These' 0 0)]@.",
                 "assertions": [
                   {
                     "kind": "written",
@@ -8573,7 +8573,7 @@
                 "site": {"firstLine": 114, "via": {"kind": "moduleSource", "contents": ["semialign", "Data.Semialign.Internal"]}}
               },
               {
-                "quotationText": "/Alignedness/, if @f@ is 'Foldable'\n--\n-- @\n-- toList x ≡ toListOf (folded . here) (align x y)\n--          ≡ mapMaybe justHere (toList (align x y))",
+                "quotationText": "/Alignedness/, if @f@ is 'Foldable'\n\n @\n toList x ≡ toListOf (folded . here) (align x y)\n          ≡ mapMaybe justHere (toList (align x y))",
                 "assertions": [
                   {
                     "kind": "written",
@@ -8582,8 +8582,8 @@
                       {"kind": "required"},
                       {
                         "reasons": [{"kind": "restated", "contents": "Bind the auxiliary functions locally before the equation."}],
-                        "raw": "toList x ≡ toListOf (folded . here) (align x y)\n--          ≡ mapMaybe justHere (toList (align x y))",
-                        "rendered": "toList x ≡ toListOf (folded . here) (align x y)\n--          ≡ mapMaybe justHere (toList (align x y))",
+                        "raw": "toList x ≡ toListOf (folded . here) (align x y)\n          ≡ mapMaybe justHere (toList (align x y))",
+                        "rendered": "toList x ≡ toListOf (folded . here) (align x y)\n          ≡ mapMaybe justHere (toList (align x y))",
                         "printed": "let justHere = these Just (const Nothing) (\\a -> \\_ -> Just a) in\nlet folded = foldMap in\nlet here = \\k -> maybe [] k . justHere in\nlet toListOf = \\optic -> optic pure in\ntoList x ≡ toListOf (folded . here) (align x y) ≡ mapMaybe justHere (toList (align x y))"
                       }
                     ]
@@ -8641,7 +8641,7 @@
                 "nil",
                 [
                   {
-                    "quotationText": "An empty structure. @'align'@ing with @'nil'@ will produce a structure with\n    --   the same shape and elements as the other input, modulo @'This'@ or @'That'@.",
+                    "quotationText": "An empty structure. @'align'@ing with @'nil'@ will produce a structure with\n   the same shape and elements as the other input, modulo @'This'@ or @'That'@.",
                     "assertions": [
                       {
                         "kind": "written",
@@ -8650,8 +8650,8 @@
                           {"kind": "required"},
                           {
                             "reasons": [{"kind": "formalised", "contents": "Expand the identity property at the stated operation."}],
-                            "raw": "An empty structure. @'align'@ing with @'nil'@ will produce a structure with\n    --   the same shape and elements as the other input, modulo @'This'@ or @'That'@.",
-                            "rendered": "An empty structure. aligning with nil will produce a structure with\n    --   the same shape and elements as the other input, modulo This or That.",
+                            "raw": "An empty structure. @'align'@ing with @'nil'@ will produce a structure with\n   the same shape and elements as the other input, modulo @'This'@ or @'That'@.",
+                            "rendered": "An empty structure. aligning with nil will produce a structure with\n   the same shape and elements as the other input, modulo This or That.",
                             "printed": "align nil ≡ fmap That"
                           }
                         ]
@@ -8663,8 +8663,8 @@
                           {"kind": "required"},
                           {
                             "reasons": [{"kind": "formalised", "contents": "Expand the identity property at the stated operation."}],
-                            "raw": "An empty structure. @'align'@ing with @'nil'@ will produce a structure with\n    --   the same shape and elements as the other input, modulo @'This'@ or @'That'@.",
-                            "rendered": "An empty structure. aligning with nil will produce a structure with\n    --   the same shape and elements as the other input, modulo This or That.",
+                            "raw": "An empty structure. @'align'@ing with @'nil'@ will produce a structure with\n   the same shape and elements as the other input, modulo @'This'@ or @'That'@.",
+                            "rendered": "An empty structure. aligning with nil will produce a structure with\n   the same shape and elements as the other input, modulo This or That.",
                             "printed": "\\x -> align x nil ≡ fmap This"
                           }
                         ]
@@ -9471,7 +9471,7 @@
                 "site": {"firstLine": 122}
               },
               {
-                "quotationText": "@t . 'wither' f ≡ 'wither' (t . f)@\n--\n--     Where @t@ is an //applicative transformation// in the sense described in the\n--     'Traversable' documentation.",
+                "quotationText": "@t . 'wither' f ≡ 'wither' (t . f)@\n\n     Where @t@ is an //applicative transformation// in the sense described in the\n     'Traversable' documentation.",
                 "assertions": [
                   {
                     "kind": "written",
@@ -9550,7 +9550,7 @@
                 "site": {"firstLine": 146}
               },
               {
-                "quotationText": "See the @Properties.md@ and @Laws.md@ files in the git distribution for more\n-- in-depth explanation about properties of @Witherable@ containers.",
+                "quotationText": "See the @Properties.md@ and @Laws.md@ files in the git distribution for more\n in-depth explanation about properties of @Witherable@ containers.",
                 "assertions": [
                   {"kind": "refers", "contents": [{"kind": "documentTarget", "contents": "witherable-properties"}, "Further explanation of container properties."]},
                   {"kind": "refers", "contents": [{"kind": "documentTarget", "contents": "witherable-laws"}, "Further explanation of container properties."]}
@@ -10075,7 +10075,7 @@
                 "site": {"firstLine": 61}
               },
               {
-                "quotationText": "Any implementation is required to ensure that 'leftAdjunct' and\n-- 'rightAdjunct' witness an isomorphism from @Nat (f a, b)@ to\n-- @Nat (a, g b)@",
+                "quotationText": "Any implementation is required to ensure that 'leftAdjunct' and\n 'rightAdjunct' witness an isomorphism from @Nat (f a, b)@ to\n @Nat (a, g b)@",
                 "assertions": [
                   {
                     "kind": "written",
@@ -10084,8 +10084,8 @@
                       {"kind": "required"},
                       {
                         "reasons": [{"kind": "formalised", "contents": "Express the inverse relationship as a round trip."}],
-                        "raw": "Any implementation is required to ensure that 'leftAdjunct' and\n-- 'rightAdjunct' witness an isomorphism from @Nat (f a, b)@ to\n-- @Nat (a, g b)@",
-                        "rendered": "Any implementation is required to ensure that leftAdjunct and\n-- rightAdjunct witness an isomorphism from Nat (f a, b) to\n-- Nat (a, g b)",
+                        "raw": "Any implementation is required to ensure that 'leftAdjunct' and\n 'rightAdjunct' witness an isomorphism from @Nat (f a, b)@ to\n @Nat (a, g b)@",
+                        "rendered": "Any implementation is required to ensure that leftAdjunct and\n rightAdjunct witness an isomorphism from Nat (f a, b) to\n Nat (a, g b)",
                         "printed": "rightAdjunct . leftAdjunct ≡ id"
                       }
                     ]
@@ -10097,8 +10097,8 @@
                       {"kind": "required"},
                       {
                         "reasons": [{"kind": "formalised", "contents": "Express the inverse relationship as a round trip."}],
-                        "raw": "Any implementation is required to ensure that 'leftAdjunct' and\n-- 'rightAdjunct' witness an isomorphism from @Nat (f a, b)@ to\n-- @Nat (a, g b)@",
-                        "rendered": "Any implementation is required to ensure that leftAdjunct and\n-- rightAdjunct witness an isomorphism from Nat (f a, b) to\n-- Nat (a, g b)",
+                        "raw": "Any implementation is required to ensure that 'leftAdjunct' and\n 'rightAdjunct' witness an isomorphism from @Nat (f a, b)@ to\n @Nat (a, g b)@",
+                        "rendered": "Any implementation is required to ensure that leftAdjunct and\n rightAdjunct witness an isomorphism from Nat (f a, b) to\n Nat (a, g b)",
                         "printed": "leftAdjunct . rightAdjunct ≡ id"
                       }
                     ]
@@ -10366,11 +10366,7 @@
     },
     {
       "document": {
-        "citation": {
-          "title": "semigroupoids class relationships",
-          "authors": ["Edward Kmett"],
-          "url": "https://hackage.haskell.org/package/semigroupoids-6.0.2"
-        },
+        "citation": {"title": "semigroupoids class relationships", "authors": ["Edward Kmett"]},
         "kind": "PackageDocs",
         "documentId": "semigroupoids-classes",
         "pin": {"kind": "release", "contents": ["semigroupoids"]},
@@ -10392,11 +10388,7 @@
     },
     {
       "document": {
-        "citation": {
-          "title": "semigroupoids class relationships",
-          "authors": ["Edward Kmett"],
-          "url": "https://hackage-content.haskell.org/package/semigroupoids-6.0.2/src/img/classes.dot"
-        },
+        "citation": {"title": "semigroupoids class relationships", "authors": ["Edward Kmett"]},
         "kind": "PackageDocs",
         "documentId": "semigroupoids-graph",
         "pin": {"kind": "releaseFile", "contents": ["semigroupoids", "img/classes.dot"]},

@@ -1,6 +1,6 @@
 -- The audit traverses the source tree once per splice. Keep the many generic codecs cheap to build.
 {-# OPTIONS_GHC -O0 #-}
-{-# LANGUAGE DeriveTraversable, DeriveGeneric, OverloadedStrings #-}
+{-# LANGUAGE DeriveDataTypeable, DeriveTraversable, DeriveGeneric, OverloadedStrings #-}
 
 -- | Independent evidence for the law book. Only the tree is stored. Class,
 -- method and publication addresses are projections of its containment edges.
@@ -10,7 +10,7 @@ module Functorium.Law.Reading
   , ModuleDocs, ModuleF (..), ClassDocs, ClassF (..), OtherClass (..), ModuleName
   , Document, DocumentF (..), DocumentKind (..), DocumentLocation (..), Citation (..)
   , Passage (..), EditorialStatement (..), Site (..), Review (..), renderHaddock, Reason (..), flatten, editorial, lawLocations, Target (..)
-  ,  validateReview
+  , validateReview, pinKinds
   , Location (..), Origin (..), LawRef (..), Disposition (..), Proposal (..), Gap (..), Omission (..)
   , Documented (..), LawReading (..), Provenance (..), LawKind (..)
   , publicAddress, parseSetId, validatePortable, validateReadings, lawSections, lawReadings, location
@@ -21,6 +21,7 @@ import Control.Monad (unless, forM_)
 import Data.Aeson
 import Data.Aeson.Types (Parser)
 import qualified Data.Aeson.KeyMap as KeyMap
+import Data.Data (Data, dataTypeOf, dataTypeConstrs, showConstr)
 import Data.Char (toLower, isDigit, isSpace, isHexDigit)
 import Data.Foldable (toList)
 import Data.Graph (SCC (..), stronglyConnComp)
@@ -82,7 +83,13 @@ data DocumentF p = Document
 -- A URL is a convenience for navigation. This key identifies the exact release.
 data Pin = ModuleSource Text Text ModuleName | ReleaseFile Text Text Text | Doi Text Text | ArXiv Text Text | GitRevision Text Text Text
          | Retrieved Text Text (Maybe Text) Text | Release Text Text
-  deriving (Eq,Ord,Show,Generic)
+  deriving (Eq,Ord,Show,Generic,Data)
+
+-- Publish the vocabulary, including constructors not used by this edition.
+pinKinds :: [Text]
+pinKinds = [Text.pack (constructorTagModifier opts (showConstr c)) |
+            c <- dataTypeConstrs (dataTypeOf (undefined :: Pin))]
+
 data DocumentKind = Paper | Report | Wiki | Proposal | LawLibrary | PackageDocs | Readme
   deriving (Eq,Show,Generic)
 data DocumentLocation = Section Text | Page Int | Equation Text
@@ -369,8 +376,11 @@ nonblank = not . Text.null . Text.strip
 comparison :: Text -> Text
 comparison = Text.unwords . Text.words . Text.replace "≡" "="
 
-validateReview :: Text -> Text -> Review -> Either Text ()
-validateReview passage expected review = do
+validateReview :: Location -> Text -> Text -> Review -> Either Text ()
+validateReview place passage expected review = do
+  let render = case place of
+        Publication{} -> id
+        _ -> renderHaddock
   let quote = raw review
       explanation r = case r of
         Notation t -> t
@@ -379,7 +389,7 @@ validateReview passage expected review = do
         Erratum t -> t
         Interpretation t -> t
   unless (nonblank quote && quote `Text.isInfixOf` passage) (Left "Equation missing from passage")
-  unless (rendered review == renderHaddock quote) (Left "Stored rendering differs from source renderer")
+  unless (rendered review == render quote) (Left "Stored rendering differs from source renderer")
   unless (printed review == expected) (Left "Stored law differs from printer")
   unless (all (nonblank . explanation) (reasons review) &&
           null (reasons review) == (comparison (rendered review) == comparison expected))
@@ -486,7 +496,7 @@ validateContent record book = do
             _ -> pure ()
           case Map.lookup r bookIndex of
             Nothing -> problem ("Missing law " <> Text.pack (show r))
-            Just expected -> case validateReview quote expected review of
+            Just expected -> case validateReview l quote expected review of
               Left why -> problem (why <> " for " <> Text.pack (show r) <> " " <> expected)
               Right () -> pure ()
         _ -> problem "Editorial claim outside Functorium"
@@ -632,7 +642,20 @@ instance FromJSON p => FromJSON (OtherClass p) where parseJSON = genericParseJSO
 instance ToJSON p => ToJSON (ClassF p) where toJSON = genericToJSON (fields "cls")
 instance FromJSON p => FromJSON (ClassF p) where parseJSON = genericParseJSON (fields "cls")
 instance ToJSON p => ToJSON (DocumentF p) where toJSON = genericToJSON opts
-instance FromJSON p => FromJSON (DocumentF p) where parseJSON = genericParseJSON opts
+instance FromJSON p => FromJSON (DocumentF p) where
+  parseJSON = withObject "document" $ \o -> do
+    key <- o .: "pin"
+    let release p v = "https://hackage.haskell.org/package/" <> p <> "-" <> v
+        packageUrl = case key of
+          Release p v -> Just (release p v)
+          ReleaseFile p v path -> Just ("https://hackage-content.haskell.org/package/" <> p <> "-" <> v <> "/src/" <> path)
+          _ -> Nothing
+    case packageUrl of
+      Nothing -> genericParseJSON opts (Object o)
+      Just link -> do
+        c <- o .: "citation"
+        unless (maybe True (==String link) (KeyMap.lookup "url" c)) (fail "Stale package citation")
+        genericParseJSON opts (Object (KeyMap.insert "citation" (Object (KeyMap.insert "url" (String link) c)) o))
 instance ToJSON Citation where toJSON = genericToJSON opts
 instance FromJSON Citation where parseJSON = genericParseJSON opts
 instance ToJSON Target where toJSON = genericToJSON opts

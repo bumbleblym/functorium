@@ -1,8 +1,13 @@
 """Independent bad readings, never substitute a window authored with the quote."""
 from runpy import run_path
 check = run_path("nix/source-check.py")["check"]
-inputs = {"a": ("2", {"src/A.hs": b"new source\n-- other\n", "a.cabal": b"description", "README.md": b"intro"}),
-          "owner": ("3", {"Module.hs": b"-- theorem\n"})}
+def package(name, root):
+    return f"name: {name}\nversion: 1\nlibrary\n hs-source-dirs: {root}\n".encode()
+
+
+inputs = {"a": ("2", {"lib/A.hs": b"-- | new source\n-- other\n", "src/A.hs": b"-- | wrong root",
+                      "a.cabal": package("a", "lib"), "README.md": b"intro"}),
+          "owner": ("3", {"Module.hs": b"-- | theorem\n", "owner.cabal": package("owner", ".")})}
 via = {"kind": "moduleSource", "contents": ["owner", "Module"]}
 module = {"name": "A", "header": []}
 data = {"readings": [{"package": "a", "module": module}],
@@ -16,10 +21,16 @@ module["header"].append({"quotationText": "other", "site": {"firstLine": 1}})
 count, errors = check(data, inputs)
 assert count == 2 and len(errors) == 2
 assert "owner-3/Module.hs:1 missing" in errors[0] and "new source" in errors[0]
-assert "a-2/src/A.hs:1 moved to line(s) [2]" in errors[1] and "other" in errors[1]
+assert "a-2/lib/A.hs:1 moved to line(s) [2]" in errors[1] and "other" in errors[1]
 p["site"].pop("via")
 module["header"][1]["site"]["firstLine"] = 2
 assert check(data, inputs) == (2, [])
+p["quotationText"] = "new source\n other"
+assert check(data, inputs) == (2, [])
+for wrong in ("wrong root", "new source\n-- other", "-- |"):
+    p["quotationText"] = wrong
+    assert "missing" in check(data, inputs)[1][0]
+p["quotationText"] = "new source"
 data["unread"].clear()
 assert check(data, inputs)[1] == ["Unrecorded package root a/README.md", "Unrecorded package root a/a.cabal"]
 print("Verified missing, moved, re-exported and unrecorded sources")

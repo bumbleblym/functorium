@@ -1,6 +1,8 @@
 """Compare literal excerpts to the package set's files, independently of the build."""
 import json
 from pathlib import Path
+import os
+import subprocess
 import re
 import sys
 import tarfile
@@ -24,8 +26,20 @@ def package(name, path):
     cabal = name + ".cabal"
     if cabal not in contents:
         contents[cabal] = contents.pop(cabal + ".in")
+    contents[cabal] = contents[cabal].replace(b"@ProjectVersionForLib@", os.environ["projectVersion"].encode())
     version = re.search(rb"(?im)^version:\s*([0-9.]+)", contents[cabal])[1].decode()
     return version, contents
+
+
+def extract(mode, data):
+    return subprocess.check_output(["source-info", mode], input=data).decode()
+
+
+def comments(data):
+    for chunk in extract("comments", data).split("\0\n"):
+        if chunk:
+            line, body = chunk.split("\t", 1)
+            yield int(line), body
 
 
 def passages(node):
@@ -43,11 +57,12 @@ def check(record, packages):
     roots = {(name, path) for name, (_, fs) in packages.items()
              if any(r.get("package") == name for r in record["readings"])
              for path in fs if path == name + ".cabal" or readme(path)}
+    directories, modules = {}, {}
     seen = set()
     failures = []
     checked = 0
 
-    def resolve(pin):
+    def resolve(pin, code=False):
         kind, args = pin["kind"], pin["contents"]
         if kind not in ("moduleSource", "release", "releaseFile"):
             return None
@@ -57,17 +72,27 @@ def check(record, packages):
             raise ValueError(f"{name} must follow the package set's version")
         if kind == "moduleSource":
             suffix = rest[0].replace(".", "/") + ".hs"
-            paths = [f for f in (suffix, "src/" + suffix) if f in fs]
+            if name not in directories:
+                directories[name] = extract("directories", fs[name + ".cabal"]).splitlines()
+            paths = [str(Path(root) / suffix) for root in directories[name] if str(Path(root) / suffix) in fs]
             if len(paths) != 1:
                 raise ValueError(f"{name}-{version} cannot locate module {rest[0]}")
             path, = paths
+            if code:
+                return f"{name}-{version}/{path}", [(1, fs[path].decode("utf-8"))]
+            if (name, path) not in modules:
+                try:
+                    modules[name, path] = list(comments(fs[path]))
+                except subprocess.CalledProcessError as e:
+                    raise ValueError(f"Cannot lex {name}/{path}") from e
+            return f"{name}-{version}/{path}", modules[name, path]
         else:
             path = rest[0] if rest else name + ".cabal"
             if path not in fs:
                 raise ValueError(f"{name}-{version} missing {path}")
             if path == name + ".cabal" or readme(path):
                 seen.add((name, path))
-        return f"{name}-{version}/{path}", fs[path].decode("utf-8")
+        return f"{name}-{version}/{path}", [(1, fs[path].decode("utf-8"))]
 
     for _, pin in record["unread"]:
         try:
@@ -83,18 +108,20 @@ def check(record, packages):
             resolve(default)
         except (KeyError, ValueError) as e:
             failures.append(f"Source {default}: {e}")
+        implementations = list(passages(reading.get("module", {}).get("instances", [])))
         for p in passages(reading):
             text, site = p["quotationText"], p["site"]
             line = site["firstLine"]
             try:
-                target = resolve(site.get("via", default))
+                target = resolve(site.get("via", default), p in implementations and text.startswith("instance "))
             except (KeyError, ValueError) as e:
                 failures.append(f"{e} at line {line}: {text!r}")
                 continue
             if target is None:  # Reviewed at a non-package pin, including papers.
                 continue
-            path, source = target
-            where = [1 + source.count("\n", 0, m.start()) for m in re.finditer(re.escape(text), source)] if text.strip() else []
+            path, bodies = target
+            where = [start + source.count("\n", 0, m.start()) for start, source in bodies
+                     for m in re.finditer(re.escape(text), source)] if text.strip() else []
             if line not in where:
                 reason = f"moved to line(s) {where}" if where else "missing"
                 failures.append(f"{path}:{line} {reason}: {text!r}")

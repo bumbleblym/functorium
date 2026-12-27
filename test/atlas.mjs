@@ -301,7 +301,7 @@ function verifyLink({passage,equation,rendered,printed,reasons},term) {
   for (const bad of [{passage:'f x = y'},{printed:'f x = y'},{reasons},
     ...['f x == y','fx = y'].map(equation => ({equation,passage:equation,rendered:equation}))])
     assert.throws(() => check(bad))
-  for (const [pin,url] of [
+  const examples = [
     [{kind:'moduleSource',contents:['pkg','2','A.B']},'https://hackage-content.haskell.org/package/pkg-2/docs/src/A.B.html#line-5'],
     [{kind:'release',contents:['pkg','1']},'https://hackage.haskell.org/package/pkg-1'],
     [{kind:'releaseFile',contents:['pkg','2','README.md']},'https://hackage-content.haskell.org/package/pkg-2/src/README.md'],
@@ -312,7 +312,13 @@ function verifyLink({passage,equation,rendered,printed,reasons},term) {
     [{kind:'arXiv',contents:'1202.2919v1'},'https://arxiv.org/abs/1202.2919v1'],
     [{kind:'retrieved',contents:['https://site','2025-01-01',null,null]},'https://site'],
     [{kind:'retrieved',contents:['https://site','2025-01-01','https://archive',null]},'https://archive'],
-  ]) assert.equal(pinLink(pin,undefined,5)[1],url)
+  ]
+  if (raw.schemaVersion >= 10) {
+    const covered = pairs => assert.deepEqual(new Set(pairs.map(([p]) => p.kind)),new Set(raw.lawBook.pinVocabulary))
+    covered(examples)
+    assert.throws(() => covered(examples.slice(1)))
+  }
+  for (const [pin,url] of examples) assert.equal(pinLink(pin,undefined,5)[1],url)
   const fragment = pinLink({kind:'moduleSource',contents:['pkg','2','A.B']},undefined,5,'-- x == g y')[1]
   assert(fragment.endsWith('#line-5:~:text=%2D%2D%20x%20%3D%3D%20g%20y'))
 }
