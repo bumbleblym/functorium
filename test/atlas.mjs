@@ -115,7 +115,13 @@ if (scoped) {
     const {assessments} = forged.hierarchy.projection
     const proposal = assessments['edge/Apply/ComonadApply']
     const [base,,,models] = proposal
-    assert.deepEqual(models,[[['cartesian'],'ByType','Falsified'],[['pointwise'],'Checked','Passed']])
+    if (raw.schemaVersion>=13) {
+      assert(models.length && models.every(([,,f,r])=>f==='Passed' && ['Witness','Contrast'].includes(r)))
+      const role = models[0][3]
+      models[0][3] = role==='Witness'?'Contrast':'Witness'
+      assert.throws(()=>projectCatalogue(forged),/Inconsistent model expectation/)
+      models[0][3] = role
+    } else assert.deepEqual(models,[[['cartesian'],'ByType','Falsified'],[['pointwise'],'Checked','Passed']])
     proposal[0] = 'Checked'
     assert.throws(()=>projectCatalogue(forged),/Model level used as a general claim/)
     proposal[0] = base
@@ -124,7 +130,7 @@ if (scoped) {
     proposal[3] = models
     models[0][2] = 'SampleOnly'
     assert.throws(()=>projectCatalogue(forged),/Inconsistent model finding/)
-    models[0][2] = 'Falsified'
+    models[0][2] = raw.schemaVersion>=13?'Passed':'Falsified'
     assessments['class/Fallback'][3] = []
     assert.throws(()=>projectCatalogue(forged),/Missing observed carrier/)
     const trial = structuredClone(raw)
@@ -892,6 +898,8 @@ function auditBook(classes) {
       const originals = new Map(ourLaws.map(([r,source]) => [label(r),source]))
       const reasons = new Map(local.filter(a => a.kind === 'supports').map(({contents:[id,r,result],text}) =>
         [id,{law:label(r),result,text}]))
+      for (const {contents:[law,name,role],text} of local.filter(a=>a.kind==='models'))
+        reasons.set(['model',law,name].join('/'),{law,text,result:role==='Witness'?'Agrees':'Differs'})
       const assessments = new Map(raw.lawAssessment?.map(([r,scope,bad]) => [label(r),{scope,bad}]))
       if (current) {
         assert.equal(assessments.size,blocks.flatMap(b => b.definitions).length)
@@ -941,7 +949,11 @@ function auditBook(classes) {
           for (const t of models) {
             const reason = reasons.get(t.support)
             assert(reason.text.trim() && reason.law === t.subject.proposal)
-            assert.equal(reason.result,t.left === t.right ? 'Agrees' : 'Differs')
+            const outcome = t.left === t.right ? 'Agrees' : 'Differs'
+            if (raw.schemaVersion>=13) {
+              const row = raw.hierarchy.projection.assessments[reason.law][3].find(([h])=>h[0]===t.instance[0])
+              assert.equal(row[2]==='Falsified',reason.result!==outcome)
+            } else assert.equal(reason.result,outcome)
             assert(raw.hierarchy.projection.assessments[reason.law])
           }
           for (const [r,scope,bad,level,heads] of raw.lawAssessment) {

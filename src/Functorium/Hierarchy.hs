@@ -62,7 +62,7 @@ instance FromJSON Delta
 data Projection = Projection
   { redundantCurrent :: [Arc], suppressed :: [Arc], added :: [Arc]
   , changes :: Map Text Delta
-  , assessments :: Map Text (Level,Maybe Text,[Text],[([Text],Level,Finding)])
+  , assessments :: Map Text (Level,Maybe Text,[Text],[([Text],Level,Finding,Expectation)])
   } deriving (Eq,Show,Generic)
 instance ToJSON Projection
 instance FromJSON Projection
@@ -219,15 +219,25 @@ project evidence cases record book index operations actual = do
     unless (M.member k claims && (M.notMember k typed || not (null (typed M.! k))) &&
             caseInstance t /= [] && caseSupport t == T.intercalate "/" ("model":k:caseInstance t))
       (issue "Unsupported interpretation" (k,caseInstance t))
-  let reused = [(k,w) | UsesWitness k w <- ps]
+  let roles = M.fromList [(modelId k name,e) | Models k name e <- editorialClaims record]
+      reused = [(k,w,e) | UsesWitness k w e <- ps]
       witnesses = M.fromListWith (++) [(caseSupport t,[t]) | t <- cases, LawSubject{} <- [caseSubject t]]
-  forM_ reused $ \(k,w) -> unless (M.member k claims && M.member w witnesses)
+  forM_ reused $ \(k,w,_) -> unless (M.member k claims && M.member w witnesses)
     (issue "Unknown law witness or proposal" (k,w))
   -- A witness can be reused at several heads. Its results travel with
   -- their original identities. No experiment promotes the general claim.
-  let allModels = models ++ [(k,t) | (k,w) <- reused, t <- witnesses M.! w]
+  let allModels = [(k,t,roles M.! caseSupport t) | (k,t) <- models] ++
+                  [(k,t,e) | (k,w,e) <- reused, t <- witnesses M.! w]
       byModel = M.fromListWith (M.unionWith (++))
-        [(k,M.singleton (caseInstance t) [t]) | (k,t) <- allModels]
+        [(k,M.singleton (caseInstance t) [(e,t)]) | (k,t,e) <- allModels]
+  forM_ (M.elems byModel >>= M.elems) $ \ts ->
+    unless (length (nub (map fst ts)) == 1) (Left "Contradictory model expectations")
+  let judge base Witness ts = assessHead base ts
+      -- A contrast asserts existence of a difference. An actual
+      -- separating input suffices even when the search was sampled.
+      judge base Contrast ts
+        | any ((==Differs) . caseOutcome) ts = (Checked,Passed)
+        | otherwise = (min ByType base,Falsified)
       level k matches
         | null matches = Stated
         | not (null mappedLevels) && all (>= ByLaws) mappedLevels = ByLaws
@@ -245,8 +255,8 @@ project evidence cases record book index operations actual = do
       compareLevel = transition evidence
       assess k matches =
         let (base,prev) = compareLevel k (level k matches)
-            findings = [(h,l,f) | (h,ts) <- M.toAscList (M.findWithDefault M.empty k byModel),
-                                   let (l,f) = assessHead base ts]
+            findings = [(h,l,f,e) | (h,ts@((e,_):_)) <- M.toAscList (M.findWithDefault M.empty k byModel),
+                                   let (l,f) = judge base e (map snd ts)]
         in (base,prev,matches,findings)
   when (M.null claims) (Left "Missing hierarchy statements")
   pure (Projection (actual \\ now) (now \\ next) (next \\ now) comparison (M.mapWithKey assess claims))

@@ -547,16 +547,25 @@ checkHierarchy = do
     ("Functor","Applicative",["f"]) `elem` H.suppressed graph
   check "checks and failures belong to a model, including reused law witnesses" $
     let rows = H.assessments graph
-        mixed = "edge/Apply/ComonadApply"
         at k = case rows Map.! k of (_,_,_,xs) -> xs
         reverseRows = hierarchy catalogue { lawCases = reverse (lawCases catalogue) }
         general (base,_,_,_) = base <= ByLaws
+        swap Witness = Contrast
+        swap Contrast = Witness
+        invert (Models k m e) = Models k m (swap e)
+        invert d = d
+        changed = [p { conclusions = fmap invert (conclusions p) } | p <- own]
+        inverted = hierarchy catalogue { lawRecord = record { ourStatements = changed } }
     in all general rows &&
-       at mixed == [(["cartesian"],ByType,Falsified),(["pointwise"],Checked,Passed)] &&
        (H.assessments <$> reverseRows) == Right rows &&
-       all (\(k,t) -> any (\(h,_,f) -> h == caseInstance t && (f == Falsified) == (caseOutcome t == Differs))
-                            (at k))
-           [(k,t) | Proposes (UsesWitness k w) <- editorialClaims record, t <- lawCases catalogue, caseSupport t == w]
+       all (\(k,t,e) -> any (\(h,_,f,role) -> h == caseInstance t && role == e &&
+          (f == Falsified) == ((caseOutcome t == Differs) == (e == Witness))) (at k))
+           [(k,t,e) | Proposes (UsesWitness k w e) <- editorialClaims record, t <- lawCases catalogue, caseSupport t == w] &&
+       reject (extra "Conflicting" (UsesWitness "class/Fallback" "maybe-catch" Contrast)) &&
+       case inverted of
+         Left _ -> False
+         Right g -> let (_,_,_,ts) = H.assessments g Map.! "class/SingletonShape"
+                    in length ts >= 2 && all (\(_,_,f,_) -> f == Falsified) ts
   check "a previous level is distinct from a new claim" $
     H.transition ev { H.previous = prior } key H.Checked == (H.Checked,Just "Stated") &&
     H.transition ev key H.Checked == (H.Checked,Just "Supported") &&
@@ -587,7 +596,7 @@ checkHierarchy = do
     in not (null (H.renames ev)) && all verify (H.renames ev)
   check "unbacked, duplicate, conflicting and cyclic proposals fail" $
     reject (extra "Unknown" (Retire "NeverExisted" ["Functor"])) &&
-    reject (extra "Unknown" (UsesWitness "class/Branch" "not-an-observation")) &&
+    reject (extra "Unknown" (UsesWitness "class/Branch" "not-an-observation" Witness)) &&
     reject (extra "Unknown" (DerivesOperation "Phantom" "nonexistent")) &&
     reject (extra "" (Restate "Arrow" "Choice")) &&
     reject (extra "Duplicate" (Introduce "Branch" "Branch")) &&

@@ -194,7 +194,7 @@ for (const compact of [false, true]) {
   }
 }
 
-import { hasLayers, candidates, renames, proposed, proposalsFor, proposalDetails, levelChange } from '../dist/hierarchy.js'
+import { hasLayers, candidates, renames, proposed, proposalsFor, proposalDetails, levelChange, changedRule } from '../dist/hierarchy.js'
 import { graphLayer, unionOf } from '../dist/model.js'
 
 if (hasLayers) {
@@ -317,21 +317,33 @@ if (hasLayers) {
   const arrow = proposalsFor('Arrow').find(c=>c.key==='restate/Arrow/Strong').assessment
   if (catalogue.schemaVersion >= 12) {
     assert.equal(arrow[0],'ByType')
-    assert.deepEqual(arrow[3],[[['wrapped-arrow'],'Checked','Passed']])
+    if (catalogue.schemaVersion>=13) {
+      assert.deepEqual(arrow[3],[[['wrapped-arrow'],'Checked','Passed','Witness']])
+      assert(changedRule(arrow))
+      assert(!changedRule(['ByType','Supported',[],[]]))
+      assert(!changedRule(['ByType','ByLaws',[],arrow[3]]))
+      assert.match(proposalDetails('Arrow'),/Supported → By type · Rule change/)
+    } else assert.deepEqual(arrow[3],[[['wrapped-arrow'],'Checked','Passed']])
     const edge = proposed.find(e=>e.key==='edge/Apply/ComonadApply')
     assert.equal(edge.level,'ByLaws')
-    assert.match(edge.change,/Counterexample/)
     const html = proposalDetails('ComonadApply')
-    assert.match(html,/cartesian<\/code> · <strong>Counterexample/)
-    assert.match(html,/pointwise<\/code> · <strong>Checked/)
+    if (catalogue.schemaVersion>=13) {
+      assert.doesNotMatch(edge.change,/Counterexample|Refuted/)
+      assert.match(html,/Contrast · <strong>Checked/)
+      assert.match(html,/Witness · <strong>Checked/)
+    } else {
+      assert.match(edge.change,/Counterexample/)
+      assert.match(html,/cartesian<\/code> · <strong>Counterexample/)
+      assert.match(html,/pointwise<\/code> · <strong>Checked/)
+    }
     for (const id of ['Branch','Fallback']) {
       const models = catalogue.hierarchy.projection.assessments['class/'+id][3]
       assert(models.some(([,level])=>level==='Checked'))
-      assert.equal(models.some(([,,f])=>f==='Falsified'),id==='Fallback')
+      assert.equal(models.some(([,,f])=>f==='Falsified'),catalogue.schemaVersion<13 && id==='Fallback')
     }
   } else assert.equal(arrow[0],scoped?'Checked':'Supported')
   assert.match(proposalDetails('ArrowChoice'),/ArrowChoice restates Choice/)
-  assert.match(proposalDetails('ComonadApply'),/Counterexample/)
+  if (catalogue.schemaVersion<13) assert.match(proposalDetails('ComonadApply'),/Counterexample/)
   assert.equal(levelChange(['Supported','Proposed']),'Proposed → Supported')
   for (const id of candidates.keys()) {
     const state = read('#page=functor&layer=proposed&selected='+id)

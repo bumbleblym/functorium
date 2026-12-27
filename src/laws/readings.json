@@ -11944,94 +11944,94 @@
     {
       "rationale": "Maybe, Proxy, Const and Identity over Bool",
       "conclusions": [
-        {"kind": "supports", "contents": ["model/class/AffineShape/maybe", {"proposal": "class/AffineShape"}, "Agrees"]},
-        {"kind": "supports", "contents": ["model/class/AffineShape/proxy", {"proposal": "class/AffineShape"}, "Agrees"]},
-        {"kind": "supports", "contents": ["model/class/AffineShape/const", {"proposal": "class/AffineShape"}, "Agrees"]},
-        {"kind": "supports", "contents": ["model/class/AffineShape/identity", {"proposal": "class/AffineShape"}, "Agrees"]}
+        {"kind": "models", "contents": ["class/AffineShape", "maybe", "Witness"]},
+        {"kind": "models", "contents": ["class/AffineShape", "proxy", "Witness"]},
+        {"kind": "models", "contents": ["class/AffineShape", "const", "Witness"]},
+        {"kind": "models", "contents": ["class/AffineShape", "identity", "Witness"]}
       ]
     },
     {
       "rationale": "Identity over Bool",
       "conclusions": [
-        {"kind": "supports", "contents": ["model/class/SingletonShape/identity", {"proposal": "class/SingletonShape"}, "Agrees"]}
+        {"kind": "models", "contents": ["class/SingletonShape", "identity", "Witness"]}
       ]
     },
     {
       "rationale": "Nothing has no position",
       "conclusions": [
-        {"kind": "supports", "contents": ["model/class/SingletonShape/nothing", {"proposal": "class/SingletonShape"}, "Differs"]}
+        {"kind": "models", "contents": ["class/SingletonShape", "nothing", "Contrast"]}
       ]
     },
     {
       "rationale": "Lists with mzip, equal shapes up to length three",
       "conclusions": [
-        {"kind": "supports", "contents": ["model/class/ZipRetract/mzip", {"proposal": "class/ZipRetract"}, "Agrees"]}
+        {"kind": "models", "contents": ["class/ZipRetract", "mzip", "Witness"]}
       ]
     },
     {
       "rationale": "Cartesian list application repeats elements",
       "conclusions": [
-        {"kind": "supports", "contents": ["model/class/ZipRetract/cartesian", {"proposal": "class/ZipRetract"}, "Differs"]}
+        {"kind": "models", "contents": ["class/ZipRetract", "cartesian", "Contrast"]}
       ]
     },
     {
       "rationale": "ZipList and list mzip on Bool lists through length three",
       "conclusions": [
-        {"kind": "supports", "contents": ["model/class/ZipAssociative/pointwise", {"proposal": "class/ZipAssociative"}, "Agrees"]}
+        {"kind": "models", "contents": ["class/ZipAssociative", "pointwise", "Witness"]}
       ]
     },
     {
       "rationale": "ZipList, zipped Bool pairs through length three",
       "conclusions": [
-        {"kind": "supports", "contents": ["model/class/ZipIsomorphism/zip-list", {"proposal": "class/ZipIsomorphism"}, "Agrees"]}
+        {"kind": "models", "contents": ["class/ZipIsomorphism", "zip-list", "Witness"]}
       ]
     },
     {
       "rationale": "NonEmpty with pointwise application, extraction and duplication",
       "conclusions": [
-        {"kind": "supports", "contents": ["model/edge/Apply/ComonadApply/pointwise", {"proposal": "edge/Apply/ComonadApply"}, "Agrees"]}
+        {"kind": "models", "contents": ["edge/Apply/ComonadApply", "pointwise", "Witness"]}
       ]
     },
     {
       "rationale": "Installed Cartesian NonEmpty fails duplication",
       "conclusions": [
-        {"kind": "supports", "contents": ["model/edge/Apply/ComonadApply/cartesian", {"proposal": "edge/Apply/ComonadApply"}, "Differs"]}
+        {"kind": "models", "contents": ["edge/Apply/ComonadApply", "cartesian", "Contrast"]}
       ]
     },
     {
       "rationale": "List concatenation with Cartesian application",
       "conclusions": [
         {"kind": "supports", "contents": ["list-distribution", {"lawOwner": {"class": "Alt"}, "lawName": "Left distribution (Apply)"}, "Agrees"]},
-        {"kind": "proposes", "contents": {"kind": "usesWitness", "contents": ["class/Branch", "list-distribution"]}}
+        {"kind": "proposes", "contents": {"kind": "usesWitness", "contents": ["class/Branch", "list-distribution", "Witness"]}}
       ]
     },
     {
       "rationale": "Maybe with left-biased choice",
       "conclusions": [
         {"kind": "supports", "contents": ["maybe-catch", {"lawOwner": {"class": "Alt"}, "lawName": "Left catch"}, "Agrees"]},
-        {"kind": "proposes", "contents": {"kind": "usesWitness", "contents": ["class/Fallback", "maybe-catch"]}}
+        {"kind": "proposes", "contents": {"kind": "usesWitness", "contents": ["class/Fallback", "maybe-catch", "Witness"]}}
       ]
     },
     {
       "rationale": "Lists retain the second result",
       "conclusions": [
         {"kind": "supports", "contents": ["list-catch", {"lawOwner": {"class": "Alt"}, "lawName": "Left catch"}, "Differs"]},
-        {"kind": "proposes", "contents": {"kind": "usesWitness", "contents": ["class/Fallback", "list-catch"]}}
+        {"kind": "proposes", "contents": {"kind": "usesWitness", "contents": ["class/Fallback", "list-catch", "Contrast"]}}
       ]
     },
     {
       "rationale": "WrappedArrow (→) on Boolean inputs agrees with the corresponding arrow combinator.",
       "conclusions": [
-        {"kind": "supports", "contents": ["model/edge/Strong/Arrow/wrapped-arrow", {"proposal": "edge/Strong/Arrow"}, "Agrees"]},
-        {"kind": "supports", "contents": ["model/restate/Arrow/Strong/wrapped-arrow", {"proposal": "restate/Arrow/Strong"}, "Agrees"]},
-        {"kind": "supports", "contents": ["model/edge/Choice/ArrowChoice/wrapped-arrow", {"proposal": "edge/Choice/ArrowChoice"}, "Agrees"]},
-        {"kind": "supports", "contents": ["model/restate/ArrowChoice/Choice/wrapped-arrow", {"proposal": "restate/ArrowChoice/Choice"}, "Agrees"]},
-        {"kind": "supports", "contents": ["model/edge/Costrong/ArrowLoop/wrapped-arrow", {"proposal": "edge/Costrong/ArrowLoop"}, "Agrees"]},
-        {"kind": "supports", "contents": ["model/restate/ArrowLoop/Costrong/wrapped-arrow", {"proposal": "restate/ArrowLoop/Costrong"}, "Agrees"]},
-        {"kind": "supports", "contents": ["model/edge/ProductProfunctor/Arrow/wrapped-arrow", {"proposal": "edge/ProductProfunctor/Arrow"}, "Agrees"]},
-        {"kind": "supports", "contents": ["model/restate/Arrow/ProductProfunctor/wrapped-arrow", {"proposal": "restate/Arrow/ProductProfunctor"}, "Agrees"]},
-        {"kind": "supports", "contents": ["model/edge/SumProfunctor/ArrowChoice/wrapped-arrow", {"proposal": "edge/SumProfunctor/ArrowChoice"}, "Agrees"]},
-        {"kind": "supports", "contents": ["model/restate/ArrowChoice/SumProfunctor/wrapped-arrow", {"proposal": "restate/ArrowChoice/SumProfunctor"}, "Agrees"]}
+        {"kind": "models", "contents": ["edge/Strong/Arrow", "wrapped-arrow", "Witness"]},
+        {"kind": "models", "contents": ["restate/Arrow/Strong", "wrapped-arrow", "Witness"]},
+        {"kind": "models", "contents": ["edge/Choice/ArrowChoice", "wrapped-arrow", "Witness"]},
+        {"kind": "models", "contents": ["restate/ArrowChoice/Choice", "wrapped-arrow", "Witness"]},
+        {"kind": "models", "contents": ["edge/Costrong/ArrowLoop", "wrapped-arrow", "Witness"]},
+        {"kind": "models", "contents": ["restate/ArrowLoop/Costrong", "wrapped-arrow", "Witness"]},
+        {"kind": "models", "contents": ["edge/ProductProfunctor/Arrow", "wrapped-arrow", "Witness"]},
+        {"kind": "models", "contents": ["restate/Arrow/ProductProfunctor", "wrapped-arrow", "Witness"]},
+        {"kind": "models", "contents": ["edge/SumProfunctor/ArrowChoice", "wrapped-arrow", "Witness"]},
+        {"kind": "models", "contents": ["restate/ArrowChoice/SumProfunctor", "wrapped-arrow", "Witness"]}
       ]
     },
     {
@@ -12142,19 +12142,19 @@
     {
       "rationale": "Proxy has only one total value.",
       "conclusions": [
-        {"kind": "supports", "contents": ["model/class/Phantom/proxy", {"proposal": "class/Phantom"}, "Agrees"]}
+        {"kind": "models", "contents": ["class/Phantom", "proxy", "Witness"]}
       ]
     },
     {
       "rationale": "VoidF has no total values.",
       "conclusions": [
-        {"kind": "supports", "contents": ["model/class/Phantom/void", {"proposal": "class/Phantom"}, "Agrees"]}
+        {"kind": "models", "contents": ["class/Phantom", "void", "Witness"]}
       ]
     },
     {
       "rationale": "Changing the ignored argument preserves each Boolean constant.",
       "conclusions": [
-        {"kind": "supports", "contents": ["model/class/Phantom/const", {"proposal": "class/Phantom"}, "Agrees"]}
+        {"kind": "models", "contents": ["class/Phantom", "const", "Witness"]}
       ]
     }
   ],

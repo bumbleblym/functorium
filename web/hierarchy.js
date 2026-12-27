@@ -17,7 +17,13 @@ export const levelChange = ([now,old]) =>
   old === null ? 'New · '+supportLabels[now] : old === now ? supportLabels[now] : supportLabels[old]+' → '+supportLabels[now]
 
 const hasFailure = assessment => assessment[3]?.some(([,,finding])=>finding==='Falsified')
-const proposalLabel = assessment => levelChange(assessment) + (hasFailure(assessment) ? ' · Counterexample' : '')
+// Supported belonged to the old rule which promoted a model result to
+// the whole claim. A surviving check now belongs only to that model.
+export const changedRule = ([base,prior,,heads]) => prior==='Supported' &&
+  ['ByType','ByLaws','Stated'].includes(base) && heads?.some(([,,f])=>f==='Passed')
+const proposalLabel = assessment => levelChange(assessment) +
+  (changedRule(assessment) ? ' · Rule change' : '') +
+  (hasFailure(assessment) ? (catalogue.schemaVersion>=13?' · Refuted':' · Counterexample') : '')
 
 function read(passages, publication) {
   for (const row of passages) {
@@ -119,11 +125,13 @@ function opticsExample(id) {
 function modelDetails(heads,tests) {
   if (!heads) return tests.map(({scope,ok,result,domain,model})=>'<p><strong>'+
     (result ?? (ok?'Sampled':'Counterexample'))+'</strong> · '+esc([model,scope,domain].filter(Boolean).join(' · '))+'</p>').join('')
-  return heads.map(([head,level,finding])=>{
+  return heads.map(([head,level,finding,role])=>{
     const rows = tests.filter(t=>JSON.stringify(t.head)===JSON.stringify(head))
-    const label = {Passed:supportLabels[level],Falsified:'Counterexample',SampleOnly:'Sampled',Vacuous:'Vacuous'}[finding]
+    const label = {Passed:supportLabels[level],Falsified:role?'Refuted':'Counterexample',SampleOnly:'Sampled',Vacuous:'Vacuous'}[finding]
     return '<div class="modelResult" data-finding="'+esc(finding)+'"><p><code>'+esc(rows[0].model)+
-      '</code> · <strong>'+esc(label)+'</strong></p>' +
+      '</code> · '+(role ? role+' · ' : '')+'<strong>'+esc(label)+'</strong></p>' +
+      (role ? '<p>'+esc(role==='Contrast' ? 'Expected a difference' : 'Expected agreement')+
+        (finding==='Vacuous'?' · no distinct inputs':finding==='Passed'?' · supports the proposal':finding==='Falsified'?' · refutes the proposal':' · sample only')+'</p>' : '') +
       rows.map(t=>'<p>'+(rows.length>1?esc(t.result)+' · ':'')+esc(t.scope)+'</p><small>Domain · '+esc(t.domain)+'</small>').join('')+'</div>'
   }).join('')
 }
@@ -153,9 +161,10 @@ export function proposalDetails(id) {
       return derived ? '<button class="tag" data-operation="'+esc(k)+'">'+esc(op.name+' :: '+op.signature)+'</button>' : esc(op.name)
     })
     const other = ids.find(k=>k!==id)
-    return `<details class="proposal"${ids.length===1 || hasFailure(assessment) || key.startsWith('optics/') || key.startsWith('withdraw/') ? ' open' : ''}>
+    return `<details class="proposal"${ids.length===1 || tests.length || hasFailure(assessment) || key.startsWith('optics/') || key.startsWith('withdraw/') ? ' open' : ''}>
       <summary><span>${esc(title)}${indirect?' · inherited':''}</span><small>${projection.changes?.[key]?.tag==='Renamed' ? 'Renamed · ' : ''}${proposalLabel(assessment)}</small></summary>
-      <div class="secBody">${sources.map(source).join('')}
+      <div class="secBody">${changedRule(assessment)?'<p>Rule change · Previously a passing model raised the whole proposal. Checks now apply only to their named models.</p>':''}
+        ${sources.map(source).join('')}
         ${ops.length ? '<p>'+(derived ? 'Derived operation · ' : 'Shared operations · ')+ops.join(', ')+'</p>' : ''}
         ${modelDetails(assessment[3],tests)}
         ${other ? button(other) : ''}

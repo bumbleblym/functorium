@@ -39,7 +39,7 @@ audited =
        let checked = map coverageOf trials
            failures = discrepancies trials
            observe key model domain = exhaustive (ProposalSubject key) [model] domain
-             ("model/" <> key <> "/" <> model)
+             (modelId key model)
            cases = curated ++ failures ++ Proposals.experiments observe
        _ <- either (\why -> fail (Text.unpack why ++ "\n" ++ unlines (map show failures))) pure
          (validateEvidence bookTerms knownHead record cases)

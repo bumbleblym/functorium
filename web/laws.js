@@ -95,6 +95,11 @@ export function projectCatalogue(data) {
       const {kind,contents:c} = disposition
       if (kind === 'original') ours.set(key(c[0]),{source:c[1],kind:c[2],statement:quotationText})
       if (kind === 'supports') support.set(c[0],{kind:'byReason',contents:quotationText})
+      if (kind === 'models') {
+        const [key,name,role] = c, id = ['model',key,name].join('/')
+        if (support.has(id)) throw Error('Duplicate model '+id)
+        support.set(id,{contents:quotationText,role,key,name})
+      }
       if (kind === 'summary') summary.set(c,quotationText)
       if (kind === 'explains') {
         if (!notes.has(c)) notes.set(c,[])
@@ -195,7 +200,9 @@ export function projectCatalogue(data) {
     if (row.law.proposal) {
       const statement = support.get(row.support)
       if (!statement) throw Error('Missing evidence '+row.support)
-      proposalCases.push({key:row.law.proposal,head:row.instance,model:row.instance.join(' '),
+      if (data.schemaVersion>=13 && (row.law.proposal!==statement.key ||
+          row.instance.length!==1 || statement.name!==row.instance[0])) throw Error('Wrong proposal model')
+      proposalCases.push({role:statement.role,key:row.law.proposal,head:row.instance,model:row.instance.join(' '),
         scope:statement.contents,domain:row.input,result:witnessResult(row)})
       continue
     }
@@ -232,10 +239,10 @@ export function projectCatalogue(data) {
     const links = data.lawBook.statements.flatMap(s=>s.conclusions).concat(facts)
     for (const d of links) {
       if (d.kind!=='proposes' || d.contents.kind!=='usesWitness') continue
-      const [key,id] = d.contents.contents
+      const [key,id,role] = d.contents.contents
       if (!witnesses.has(id)) throw Error('Missing law witness '+id)
       for (const t of witnesses.get(id))
-        proposalCases.push({key,head:t.head,model:t.instance,scope:t.law.lawName,
+        proposalCases.push({key,role,head:t.head,model:t.instance,scope:t.law.lawName,
           domain:t.input,result:t.result})
     }
   }
@@ -245,7 +252,7 @@ export function projectCatalogue(data) {
     for (const [k,[base,,,heads]] of Object.entries(projection)) {
       if (!['Stated','ByType','ByLaws'].includes(base)) throw Error('Model level used as a general claim')
       if (!Array.isArray(heads)) throw Error('Missing model assessments '+k)
-      checkFindings(k,heads,observed.get(k) ?? [],base)
+      checkFindings(k,heads,observed.get(k) ?? [],base,data.schemaVersion>=13)
     }
     for (const k of observed.keys()) if (!Object.hasOwn(projection,k)) throw Error('Missing proposal '+k)
   }
@@ -270,15 +277,24 @@ function groupRows(rows,key) {
 
 // Read the projection in both directions. A named head can come from
 // documentation alone, but no experiment can disappear from the verdict.
-function checkFindings(k,heads,observations,modelBase) {
+function checkFindings(k,heads,observations,modelBase,expectations) {
   const observed = groupRows(observations,t=>JSON.stringify(t.head))
   const seen = new Set()
-  for (const [head,level,finding] of heads) {
+  for (const [head,level,finding,role] of heads) {
     const h = JSON.stringify(head)
     if (seen.has(h)) throw Error('Duplicate carrier assessment '+k)
     seen.add(h)
     const rows = observed.get(h) ?? []
-    const failed = rows.some(t=>t.result==='Counterexample')
+    const difference = rows.some(t=>t.result==='Counterexample')
+    if (expectations && (!['Witness','Contrast'].includes(role) || rows.some(t=>t.role!==role)))
+      throw Error('Inconsistent model expectation '+k+' '+h)
+    if (expectations && role==='Contrast') {
+      if (!rows.length || finding!==(difference?'Passed':'Falsified') ||
+          level!==(difference?'Checked':modelBase==='Stated'?'Stated':'ByType'))
+        throw Error('Inconsistent model finding '+k+' '+h)
+      continue
+    }
+    const failed = difference
     if (modelBase && (!rows.length || failed!==(finding==='Falsified')))
       throw Error('Inconsistent model finding '+k+' '+h)
     if (failed && (finding!=='Falsified' || level!==(modelBase==='Stated'?'Stated':'ByType')))

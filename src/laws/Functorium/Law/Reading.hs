@@ -6,7 +6,7 @@
 -- method and publication addresses are projections of its containment edges.
 module Functorium.Law.Reading
   ( Owner (..), Force (..), NamedHead (..), ScopeRule (..), Decision (..), Finding (..), decisions, atCarrier, mappingLevel, binds, editorialClaims, Pin (..), validateEvidence
-  , Subject (..), Level (..), WitnessScope (Sampled), provedTrial, checkInputs, Derivation (..), derives, exhaustive, assessHead, Outcome (..), caseOutcome, Observation (..), LawRecord (..), Reading (..), assemble, documents, recordPackages, PackageRecord (..)
+  , Subject (..), Level (..), WitnessScope (Sampled), provedTrial, checkInputs, Derivation (..), derives, exhaustive, assessHead, Outcome (..), Expectation (..), modelId, caseOutcome, Observation (..), LawRecord (..), Reading (..), assemble, documents, recordPackages, PackageRecord (..)
   , ModuleDocs, ModuleF (..), ClassDocs, ClassF (..), OtherClass (..), ModuleName
   , Document, DocumentF (..), DocumentKind (..), DocumentLocation (..), Citation (..)
   , Passage (..), EditorialStatement (..), Site (..), Review (..), renderHaddock, Reason (..), flatten, editorial, lawLocations, Target (..)
@@ -131,14 +131,14 @@ data Gap = Leastness | Operational | Totality | Complexity deriving (Eq,Ord,Show
 data Proposal = Introduce Text Text | ParentsOf Text [Text] | RequireParent Text Text
               | Withdraw Text Text | Retire Text [Text] | Restate Text Text
               | WorksAs Text Text Text Text
-              | DerivesOperation Text Text | UsesWitness Text Text | MapsLaw Text LawRef LawRef
+              | DerivesOperation Text Text | UsesWitness Text Text Expectation | MapsLaw Text LawRef LawRef
   deriving (Eq,Ord,Show,Generic)
 -- Only a Written assertion has a book rendering. All accounts of the
 -- difference are editorial judgments. No reason is an executable rewrite.
 data Disposition = Proposes Proposal | Written LawRef Force Review | Refers Target Text
                  | Omitted Omission Text (Maybe Text) | Outside Gap Text
                  | Original LawRef Provenance LawKind | Explains ClassId
-                 | Supports Text Subject Outcome | Summary ClassId
+                 | Models Text Text Expectation | Supports Text Subject Outcome | Summary ClassId
   deriving (Eq,Ord,Show,Generic)
 data Reason = Notation Text | Restated Text | Formalised Text | Erratum Text | Interpretation Text
   deriving (Eq,Ord,Show,Generic)
@@ -166,6 +166,13 @@ editorial r = [Claim t d | EditorialStatement t ds <- ourStatements r, d <- toLi
 data Provenance = Derived | Corrected | Proposed deriving (Eq,Ord,Show,Generic)
 data LawKind = Structural | Coherence deriving (Eq,Ord,Show,Generic)
 -- One measured comparison, independent of the wording of a requirement.
+data Expectation = Witness | Contrast deriving (Eq,Ord,Show,Generic)
+instance ToJSON Expectation
+instance FromJSON Expectation
+
+modelId :: Text -> Text -> Text
+modelId k name = "model/" <> k <> "/" <> name
+
 data Outcome = Agrees | Differs deriving (Eq,Ord,Show,Generic)
 
 instance ToJSON Outcome
@@ -495,7 +502,7 @@ validateContent record book = do
           Explains{} -> True
           Summary{} -> True
           Supports k (LawSubject r) _ -> nonblank k && Map.member r bookIndex
-          Supports k (ProposalSubject j) _ -> nonblank k && nonblank j
+          Models k j _ -> nonblank k && nonblank j
           _ -> False
     unless (valid && nonblank (docPassage e))
       (Left "Invalid editorial statement")
@@ -675,7 +682,8 @@ validateEvidence :: Eq ref => Map.Map LawRef (LawF ref) -> (LawRef -> [Text] -> 
 validateEvidence book known record results = do
   rules <- decisions book record results
   let docs = [(k,(LawSubject r,Differs,Just (x,y,z))) | (r,Denial k x y z,_) <- statements record]
-      ours = [(k,(r,o,Nothing)) | Supports k r o <- editorialClaims record]
+      ours = [(k,(r,o,Nothing)) | Supports k r@LawSubject{} o <- editorialClaims record] ++
+             [(modelId k name,(ProposalSubject k,Agrees,Nothing)) | Models k name _ <- editorialClaims record]
       evidence = Map.fromList (docs ++ ours)
       keys = [(caseSubject t,caseInstance t,caseInput t) | t <- results]
       linked = Set.fromList (map caseSupport results)
@@ -689,7 +697,7 @@ validateEvidence book known record results = do
     unless (valid &&
             all nonblank [caseInput t,caseLeft t,caseRight t]) (Left "Unknown observation")
     case Map.lookup (caseSupport t) evidence of
-      Just (r,o,witness) | r == caseSubject t && o == caseOutcome t ->
+      Just (r,o,witness) | r == caseSubject t && (case r of ProposalSubject{} -> True; LawSubject{} -> o == caseOutcome t) ->
         forM_ witness $ \values ->
           unless (values == (caseInput t,caseLeft t,caseRight t))
             (Left "Observation differs from its cited witness")
