@@ -730,23 +730,21 @@ requirement that may already be implied. A missing prerequisite needs
 `Restate` and `WorksAs` are separate from class constraints. The latter
 identifies the missing prerequisite for an optics conversion.
 
-A `SlotFamily` names the owning class, the method parameter, its shape and
-the book laws relating the slot to the rest of the structure. Each
-`FillSlot` chooses one interpretation. The binding determines prerequisites.
-A declared method must inhabit the slot's atlas component. A proposed zip
-inherits a provider of that component. A family with no compatibility
-equations is the conjunction of its parameters. The hierarchy projects
-the replacements of such a class. Instantiating a family changes neither
-the book nor GHC's dictionary. The checker substitutes the polymorphic
-operation at every occurrence in the compatibility terms. The web
-printer substitutes resolved references and uses the new fixity.
+A `FillSlot` chooses a binding. Both readers identify the operation by
+its declared type and distinguish the different methods in the same
+component. Mixed laws mention both the operation and its prerequisite.
+A slot without mixed laws reduces to a conjunction. A zip is supplied
+directly at the weakest provider of the pairing signature. Its use does
+not require the dictionary for associative application.
 
-A traversal that admits weaker effects is a stronger structure. Between
-two successive classes only the effect dictionary changes. Identity,
-composition and naturality retain their expressions. Transformations
-preserve exactly the selected structure. A pointed functor supplies
-a natural point as well as mapping. The singleton case requires only
-mapping. An adjunction links its two pages without adding a prerequisite.
+Traversal effects form a lattice under inclusion of the operations they
+supply. Mapping is common. Point and application are independent, and
+their join has both. The order must agree with reachability through the
+atlas and proposed prerequisites. Traversal reverses this order. The
+covering relation therefore makes the singleton shape a refinement
+of both affine and nonempty traversal. A shape substitution preserves
+identity, composition and naturality while changing the required
+structure of the transformation.
 
 `Functorium.Hierarchy` composes substitutions before removing transitive
 arrows. It exports only differences from the atlas. The graph projection

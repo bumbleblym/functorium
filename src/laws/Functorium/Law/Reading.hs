@@ -11,7 +11,7 @@ module Functorium.Law.Reading
   , Document, DocumentF (..), DocumentLocation (..), Citation (..)
   , Passage (..), EditorialStatement (..), Site (..), Review (..), renderHaddock, Reason (..), flatten, editorial, lawLocations, Target (..)
   , opts, validPin, validDate, namedKey, validateReview, pinKinds
-  , Location (..), Origin (..), LawRef (..), ReadingItem (..), Proposal (..), SlotShape (..), Binding (..), Effect (..), Gap (..), Omission (..)
+  , Location (..), Origin (..), LawRef (..), ReadingItem (..), Proposal (..), Binding (..), Gap (..), Omission (..)
   , Documented (..), LawReading (..), Provenance (..), LawKind (..)
   , publicAddress, parseSetId, validatePortable, validateReadings, lawSections, lawReadings, location
   ) where
@@ -126,18 +126,8 @@ data Wording = Required | Ideal | Only (NonEmpty NamedHead)
            | Counterexample Text | Testimony Attitude Polarity Extent Precision (Maybe (Map.Map Text Text)) deriving (Eq,Ord,Show,Generic)
 data Omission = Deprecated | InstanceSpecific deriving (Eq,Ord,Show,Generic)
 data Gap = Leastness | Operational | Totality | Complexity deriving (Eq,Ord,Show,Generic)
--- The family addresses existing book terms by owner and method. Only
--- mixed laws belong here. The slot independently supplies its own laws.
-data SlotShape = ApplicationOf Text | PairingOf Text | Traversal
+data Binding = ViaMethod ClassId Text | ViaZip Text | ViaEffect Text
   deriving (Eq,Ord,Show,Generic)
-data Effect = ApplicativeEffect | PointedEffect | FunctorEffect
-  deriving (Eq,Ord,Show,Enum,Bounded,Generic)
-data Binding = ViaMethod ClassId Text | ViaZip Text | ViaEffect Effect
-  deriving (Eq,Ord,Show,Generic)
-instance ToJSON SlotShape where toJSON = genericToJSON opts
-instance FromJSON SlotShape where parseJSON = genericParseJSON opts
-instance ToJSON Effect
-instance FromJSON Effect
 instance ToJSON Binding where toJSON = genericToJSON opts
 instance FromJSON Binding where parseJSON = genericParseJSON opts
 
@@ -145,7 +135,7 @@ instance FromJSON Binding where parseJSON = genericParseJSON opts
 -- inherited in the proposed graph, even when its source draws an arrow.
 data Proposal = Introduce Text Text | ParentsOf Text [Text] | RequireParent Text Text
               | Withdraw Text Text | Retire Text [Text] | Restate Text Text
-              | SlotFamily ClassId Text SlotShape [Text] | FillSlot Text ClassId Binding
+              | FillSlot Text ClassId Binding
               | ProvidesSlot Text ClassId Text | Adjoints Text Text
               | WorksAs Text Text Text Text
               | DerivesOperation Text Text | UsesWitness Text Text Expectation | MapsLaw Text LawRef LawRef

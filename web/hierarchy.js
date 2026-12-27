@@ -53,6 +53,7 @@ function read(passages, publication) {
           for (const id of [a,b]) adjunctions.set(id,{left:a,right:b,text})
           break
         case 'fillSlot': {
+          if (a===b) familySources.set(b,text)
           const {equations,parents} = catalogue.slots.get(a)
           if (equations.length) {
             rationales.set(a,text)

@@ -574,23 +574,23 @@ checkHierarchy = do
        any (\t -> caseSupport t == "singleton-many" && caseOutcome t == Differs) ts
   check "slots resolve methods and shared laws and derive parents or conjunctions" $
     let slots = H.slotParents graph
-        wrong = SlotFamily ComonadApply "<@>" (ApplicationOf "Comonad") ["Keep right"]
         change a b = [p { conclusions = fmap (\d -> if d == Proposes a then Proposes b else d) (conclusions p) } | p <- own]
-        family = SlotFamily ComonadApply "<@>" (ApplicationOf "Comonad") ["Extraction","Duplication"]
         binding = FillSlot "ComonadApply" ComonadApply (ViaMethod Apply "<.>")
-    in slots Map.! "ComonadZip" == ["Comonad","ZipAssociative"] &&
+    in slots Map.! "ComonadZip" == ["Comonad","ZipRetract"] &&
        slots Map.! "MonadZip" == ["Monad","ZipRetract"] &&
        slots Map.! "AffineShape" == ["Traversable"] &&
-       slots Map.! "SingletonShape" == ["AffineShape"] &&
+       slots Map.! "SingletonShape" == ["AffineShape","Traversable1"] &&
+       slots Map.! "Traversable1" == ["Traversable"] &&
        reject (extra "Duplicate" binding) &&
        reject (extra "Missing" (FillSlot "Other" Apply (ViaZip "ZipRetract"))) &&
        reject (change binding (FillSlot "ComonadApply" ComonadApply (ViaMethod Functor "fmap"))) &&
-       reject (change binding (FillSlot "ComonadApply" ComonadApply (ViaEffect FunctorEffect))) &&
-       reject (change (FillSlot "ComonadZip" ComonadApply (ViaZip "ZipAssociative"))
+       reject (change binding (FillSlot "ComonadApply" ComonadApply (ViaEffect "Functor"))) &&
+       reject (change (FillSlot "ComonadZip" ComonadApply (ViaZip "ZipRetract"))
                       (FillSlot "ComonadZip" ComonadApply (ViaZip "Functor"))) &&
-       reject (change family (SlotFamily ComonadApply "<@>" (ApplicationOf "Comonad") ["Missing"])) &&
-       reject (change family (SlotFamily ComonadApply "@>" (ApplicationOf "Comonad") ["Extraction"])) &&
-       reject (extra "Second family" wrong) &&
+       reject (change binding (FillSlot "ComonadApply" ComonadApply (ViaMethod Apply "liftF2"))) &&
+       reject (change (FillSlot "SingletonShape" Traversable (ViaEffect "Functor"))
+                      (FillSlot "SingletonShape" Traversable (ViaEffect "Foldable"))) &&
+       reject (change (ProvidesSlot "ZipRetract" Zip "zip") (ProvidesSlot "ZipRetract" Zip "zipWith")) &&
        reject (extra "No endpoint" (Adjoints "SingletonShape" "missing"))
   check "compatibility is per slot, Store separates both, no failed instance is a proposal model" $
     let modelRows k expected =

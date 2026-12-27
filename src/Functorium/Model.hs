@@ -243,14 +243,16 @@ hierarchy c = do
   let index = atlas c
       parents = [(conceptName (Class (superclass e)),conceptName (Class (subclass e)),arguments e)
                 | e <- atlasSuperclasses index, classParent e]
-      entry = withObject "provision" $ \o -> (,) <$> ((,) <$> o .: "class" <*> o .: "witness") <*> o .: "operation"
+      entry = withObject "provision" $ \o -> (,,,) <$> ((,) <$> o .: "class" <*> o .: "witness")
+        <*> o .: "operation" <*> o .: "signature" <*> o .: "basis"
       evidence = proposalEvidence c
   unless (Map.keysSet (H.parameters evidence) ==
           Set.fromList [conceptName k | k@Class{} <- Map.keys (concepts c)]) (Left "Incomplete hierarchy")
   methods <- either (Left . Text.pack) Right (traverse (parseEither entry) (atlasProvisions index))
   nodeIds <- either (Left . Text.pack) Right $
     traverse (parseEither (withObject "operation" (.: "id"))) (atlasOperations index)
-  H.project evidence (lawCases c) (lawRecord c) (catalogueTerms c) (Map.fromList methods) nodeIds parents
+  H.project evidence (lawCases c) (lawRecord c) (catalogueTerms c) (Map.fromList [(k,v) | (k,v,_,_) <- methods])
+    (Map.fromList [(k,t) | (k,_,t,b) <- methods, b == ("declared" :: Text)]) nodeIds parents
 
 instance ToJSON Catalogue where
   toJSON c = object

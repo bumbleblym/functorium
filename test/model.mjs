@@ -275,7 +275,7 @@ if (hasLayers) {
   for (const [child,parents] of Object.entries({
     Invariant:'', Functor:'Invariant', Contravariant:'Invariant', Inply:'Invariant', Inalt:'Invariant',
     Inplicative:'Inply', Inplus:'Inalt', Internative:'Inplicative Inplus',
-    Apply:'Functor Inply', Alt:'Functor Inalt', Applicative:'Apply Inplicative', Plus:'Alt Inplus',
+    Apply:'Functor Inply', Alt:'Functor Inalt', Applicative:catalogue.schemaVersion>=14?'Apply Inplicative Pointed':'Apply Inplicative', Plus:'Alt Inplus',
     Alternative:'Applicative Plus Internative', Branch:'Apply Alt', Fallback:'Applicative Alt',
     Lookup:'Functor', Align:'Union Plus', Indexable:'Lookup',
     ...(old ? {Union:'Branch Lookup',Representable:'Union Fallback Indexable Distributive'} :
@@ -283,9 +283,10 @@ if (hasLayers) {
     Divise:'Contravariant Inply',
     Decide:'Contravariant Inalt', Divisible:'Divise Inplicative', Conclude:'Decide Inplus',
     Decidable:'Divisible Conclude Internative', Filterable:'Functor', AffineShape:catalogue.schemaVersion>=13?'Traversable':'Functor',
-    SingletonShape:'AffineShape', ...(scoped ? {Phantom:'Contravariant Witherable AffineShape'} :
+    ...(catalogue.schemaVersion>=14?{Pointed:'Functor'}:{}),
+    SingletonShape:catalogue.schemaVersion>=14?'AffineShape Traversable1':'AffineShape', ...(scoped ? {Phantom:'Contravariant Witherable AffineShape'} :
       {Phantom:'Functor Contravariant',EmptyShape:'Phantom Alternative Decidable Filterable AffineShape Representable'}),
-    ...(catalogue.schemaVersion>=13?{ComonadZip:'Comonad ZipAssociative'}:{}),
+    ...(catalogue.schemaVersion>=13?{ComonadZip:catalogue.schemaVersion>=14?'Comonad ZipRetract':'Comonad ZipAssociative'}:{}),
     ComonadApply:'Comonad Apply', ZipRetract:'Functor',
     ZipAssociative:'ZipRetract Apply', ZipIsomorphism:'ZipAssociative',
     Zip:'ZipIsomorphism Semialign', Repeat:'Zip', Monad:'Applicative Bind', Category:'Semigroupoid',
@@ -339,6 +340,12 @@ if (hasLayers) {
       assert.match(proposalDetails('MonadZip'),/No compatibility equations/)
       assert.match(proposalDetails('ComonadZip'),/retracting zip/)
       assert.match(html,/Store · left focus/)
+      if (catalogue.schemaVersion>=14) {
+        assert(!prerequisites('ComonadZip',proposed).slots.has('Apply'))
+        assert.deepEqual(slots.get('Traversable1').parents,['Traversable'])
+        assert.match(equations('Traversable1'),/ApplyTransformation/)
+        assert.deepEqual(slots.get('Traversable1').equations.map(l=>l.name).sort(),['Composition','Identity','Naturality'])
+      }
       const base = slots.get('Traversable').equations
       for (const id of ['SingletonShape','AffineShape']) {
         const laws = slots.get(id).equations

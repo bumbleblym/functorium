@@ -133,11 +133,26 @@ if (scoped) {
   agreement.scope = {kind:'proof',contents:[[{kind:'reflexivity'}],['0','1']]}
   assert.throws(()=>projectCatalogue(relabel),/Invalid law derivation/)
   if (raw.schemaVersion >= 13) {
-    const altered = structuredClone(raw)
-    const proposals = altered.lawBook.statements.flatMap(s=>s.conclusions).filter(x=>x.kind==='proposes').map(x=>x.contents)
-    const family = proposals.find(p=>p.kind==='slotFamily' && p.contents[0]==='ComonadApply')
-    family.contents[3][0] = 'Missing'
-    assert.throws(()=>projectCatalogue(altered),/Missing slot law/)
+    if (raw.schemaVersion>=14) {
+      const invalid = (id,edit) => {
+        const changed = structuredClone(wire)
+        const claim = changed.lawBook.facts.propositions.map(r=>r.proposition).find(p=>
+          p.kind==='hierarchy' && p.contents.kind==='fillSlot' && p.contents.contents[0]===id)
+        edit(claim.contents.contents[2],changed.hierarchy.projection.slotParents)
+        assert.throws(()=>readWire(changed),/slot|effect/i)
+      }
+      invalid('ComonadApply',b=>b.contents[1]='liftF2')
+      invalid('ComonadZip',(b,p)=>{ b.contents='Functor'; p.ComonadZip[1]='Functor' })
+      invalid('Traversable1',b=>b.contents='Pointed')
+      invalid('SingletonShape',(_,p)=>p.SingletonShape.pop())
+      invalid('AffineShape',b=>b.contents='Foldable')
+    } else {
+      const altered = structuredClone(raw)
+      const proposals = altered.lawBook.statements.flatMap(s=>s.conclusions).filter(x=>x.kind==='proposes').map(x=>x.contents)
+      const family = proposals.find(p=>p.kind==='slotFamily' && p.contents[0]==='ComonadApply')
+      family.contents[3][0] = 'Missing'
+      assert.throws(()=>projectCatalogue(altered),/Missing slot law/)
+    }
     const lost = structuredClone(raw)
     const [law,heads] = lost.lawBook.trials.find(([,hs])=>hs.some(([,,w])=>w))
     const [head] = heads.find(([,,w])=>w)

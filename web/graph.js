@@ -109,14 +109,17 @@ function mirrorRows({top,a,b,tip,end,peers}, rows, compact) {
   })
   for (const row of rows) {
     const key = ps => JSON.stringify(ps.map(p=>p.id).sort())
-    const families = Map.groupBy(row,v=>key(v.parents))
+    // An extra, unpaired prerequisite can feed one arm of a diamond.
+    // Match on the reflected core when two or more parents identify it.
+    const arms = v => v.parents.filter(p=>mirror.has(p))
+    const families = Map.groupBy(row,v=>key(arms(v)))
     for (const siblings of families.values()) {
-      const [v] = siblings
-      if (siblings.length!==1 || mirror.has(v) || !v.parents.length || !v.parents.every(p=>mirror.has(p))) continue
-      const reflected = families.get(key(v.parents.map(p=>mirror.get(p))))
-      if (reflected?.length!==1) continue
+      const [v] = siblings, ps = arms(v)
+      if (siblings.length!==1 || mirror.has(v) || !ps.length || (ps.length<2 && ps.length!==v.parents.length)) continue
+      const reflected = families.get(key(ps.map(p=>mirror.get(p))))
+      if (reflected?.length!==1 || (ps.length<2 && reflected[0].parents.length!==ps.length)) continue
       mirror.set(v,reflected[0])
-      v.x=v.parents.reduce((x,p)=>x+p.x,0)/v.parents.length
+      v.x=ps.reduce((x,p)=>x+p.x,0)/ps.length
     }
     const middle = row.filter(v=>mirror.get(v)===v)
     const pairs = row.filter(v=>mirror.has(v) && v.id<mirror.get(v).id)

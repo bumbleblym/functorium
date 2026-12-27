@@ -136,46 +136,91 @@ mapped index x y = case (normal x,normal y) of
       if length ps == length [() | ForAll{} <- ps] && sort bound == sort order
         then traverse go eq else Nothing
 
--- A filled slot supplies the weakest dictionary for the chosen operation.
--- Empty compatibility requirements reduce to a conjunction. Traversals
--- order contravariantly in the effects they can run.
-instantiate :: Map LawRef Law -> MethodIndex -> [Proposal] -> Either Text (Map Text [Text],[Proposal])
-instantiate book index ps = do
-  let families = [(c,(op,shape,ns)) | SlotFamily c op shape ns <- ps]
-      slots = [(target,c,b) | FillSlot target c b <- ps]
+-- Atlas signatures have already been alpha-normalised, including the
+-- owner. The component alone loses the distinction between zip, liftF2
+-- and application. Compare the operation type as well.
+application, pairing, mapping, point, traversal :: Text
+application = "a (b -> c) -> a b -> a c"
+pairing = "a b -> a c -> a (b, c)"
+mapping = "(b -> c) -> a b -> a c"
+point = "b -> a b"
+traversal = " b => (c -> b d) -> a c -> b (a d)"
+
+instantiate :: Map LawRef Law -> MethodIndex -> MethodIndex -> [Arc] -> [Proposal]
+            -> Either Text (Map Text [Text],[Proposal])
+instantiate book index types actual ps = do
+  let slots = [(target,c,b) | FillSlot target c b <- ps]
       unique xs = length xs == length (nub xs)
       invalid x = Left ("Invalid operation slot " <> T.pack (show x))
-  unless (unique (map fst families) && unique [target | (target,_,_) <- slots] &&
-          unique [(c,b) | (_,c,b) <- slots]) (Left "Duplicate slot family or binding")
-  forM_ families $ \(c,(op,shape,ns)) -> do
-    unless (M.member (c,op) index && unique ns && any (\(_,d,_) -> c == d) slots) (invalid (c,op))
-    when (shape == Traversal && null ns) (invalid c)
-    forM_ ns $ \n -> case M.lookup (LawRef (ClassOwner c) n) book of
-      Just term | MethodRef c op `elem` toList term -> pure ()
-      _ -> invalid (c,op,n)
-  resolvedSlots <- mapM (\(target,c,b) -> do
-    (op,shape,ns) <- maybe (invalid c) Right (lookup c families)
+      label = D.classLabel
+      declared c = [(m,s) | ((d,m),s) <- M.toList types, c == d]
+      provided n = [k | ProvidesSlot p c m <- ps,p == n,let k = (c,m)]
+      explicit n = [xs | ParentsOf p xs <- ps,p==n]
+      parents n = case explicit n of
+        [xs] -> xs
+        _ -> [a | (a,b,_) <- actual,b == n]
+      ancestors seen [] = seen
+      ancestors seen (a:as) | S.member a seen = ancestors seen as
+                            | otherwise = ancestors (S.insert a seen) (parents a ++ as)
+      ancestorsOf n = ancestors S.empty [n]
+      has n t = any (\(k@(c,_),s) -> s == t && (label c == n || k `elem` provided n)) (M.toList types)
+      caps n = S.fromList [t | t <- [mapping,application,point], any (\p -> has p t) (ancestorsOf n)]
+      effects c = [(target,e,caps e) | (target,d,ViaEffect e) <- slots, c == d]
+      traversalTypes n = [e | ((d,_),s) <- M.toList types,label d == n,Just e <- [T.stripSuffix traversal s],
+                          application `S.member` caps e]
+      weakest n f = not (any (\e -> e /= f && S.member e (ancestorsOf f)) (traversalTypes n))
+      traversals n = filter (weakest n) (traversalTypes n)
+      allCaps = S.fromList [mapping,application,point]
+      -- Every substructure retaining map must have exactly one name.
+      lattice c = let es = effects c in
+        sort [v | (_,_,v) <- es] == sort (filter (S.member mapping) (S.toList (S.powerSet allCaps))) &&
+        and [(a `S.member` ancestorsOf b) == (x `S.isSubsetOf` y) | (_,a,x) <- es,(_,b,y) <- es]
+      opLaws c m = [refs | (LawRef (ClassOwner d) _,l) <- M.toList book,d == c,
+                    let refs = [(k,n) | MethodRef k n <- toList l],(c,m) `elem` refs]
+  unless (unique [n | (n,_,_) <- slots] && unique [(c,b) | (_,c,b) <- slots])
+    (Left "Duplicate slot binding")
+  resolved <- mapM (\(target,c,b) -> do
     let bad = invalid (target,c,b)
-        parents xs = pure (target,xs,[if null ns then Retire target xs else ParentsOf target xs])
-    case (shape,b) of
-      (ApplicationOf base,ViaMethod provider method)
-        | M.lookup (c,op) index == M.lookup (provider,method) index ->
-            parents [base,D.classLabel provider]
-      (ApplicationOf base,ViaZip zipClass) -> parents [base,zipClass]
-      (PairingOf base,ViaZip zipClass) -> parents [base,zipClass]
-      (Traversal,ViaEffect e)
-        | e == minBound && target == D.classLabel c -> pure (target,[],[])
-        | e > minBound, [prev] <- [p | (p,d,ViaEffect f) <- slots,d==c,f==pred e] -> parents [prev]
-      _ -> bad) slots
-  pure (M.fromList [(k,xs) | (k,xs,_) <- resolvedSlots],concat [xs | (_,_,xs) <- resolvedSlots])
+        finish xs extra = pure (target,xs,extra)
+    case b of
+      ViaEffect e -> do
+        let v = caps e
+            es = effects c
+            -- Effect inclusion reverses on the traversal side.
+            immediate y = v `S.isProperSubsetOf` y &&
+              not (or [v `S.isProperSubsetOf` z && z `S.isProperSubsetOf` y | (_,_,z) <- es])
+            xs = sort [p | (p,_,y) <- es, immediate y]
+            existing = [p | (p,n,_) <- actual,n == target]
+            ops = [m | (m,s) <- declared c,Just f <- [T.stripSuffix traversal s],caps f == allCaps,weakest (label c) f]
+        unless (lattice c && length ops == 1 && (target == label c) == (v == allCaps) &&
+                (null existing || traversals target == [e]) &&
+                all (not . null . opLaws c) ops) bad
+        finish xs (if null existing then [ParentsOf target xs] else [RequireParent p target | p <- xs,p `notElem` existing])
+      _ -> do
+        (op,ty) <- case [(m,s) | (m,s) <- declared c,s `elem` [application,pairing]] of
+          [x] -> pure x
+          _ -> bad
+        base <- case [a | (a,d,_) <- actual,d == label c] of
+          [a] -> pure a
+          _ -> bad
+        let mixed = any (any ((==base) . label . fst)) (opLaws c op)
+            same k s = M.lookup k types == Just s && M.lookup k index == M.lookup (c,op) index
+        supplied <- case b of
+          ViaMethod d m | ty == application, same (d,m) ty,
+                           not (any (\p -> p /= label d && has p ty) (ancestorsOf (label d))) -> pure (label d)
+          ViaZip z | [k] <- provided z,same k pairing -> pure z
+          _ -> bad
+        let xs = [base,supplied]
+        finish xs [if mixed then ParentsOf target xs else Retire target xs]) slots
+  pure (M.fromList [(k,xs) | (k,xs,_) <- resolved],concat [xs | (_,_,xs) <- resolved])
 
-project :: Evidence -> [Observation] -> LawRecord -> Map LawRef Law -> MethodIndex -> [Text] -> [Arc] -> Either Text Projection
-project evidence cases record book index operations actual = do
+project :: Evidence -> [Observation] -> LawRecord -> Map LawRef Law -> MethodIndex -> MethodIndex -> [Text] -> [Arc] -> Either Text Projection
+project evidence cases record book index types operations actual = do
   verdicts <- validateEvidence book (\_ _ -> True) record cases
   let entries' = editorial record ++ concatMap readingEntries (lawReadings record)
   unless (all (not . T.null . T.strip . docPassage) [e | e <- entries', Proposes{} <- [docDisposition e]])
     (Left "Missing proposal reason")
-  (bindings,derived) <- instantiate book index (facts record)
+  (bindings,derived) <- instantiate book index types actual (facts record)
   let ps = facts record ++ derived
       old = previous evidence
       validHex n t = T.length t == n && T.all isHexDigit t
@@ -234,11 +279,6 @@ project evidence cases record book index operations actual = do
   (next,reachable) <- covering live (inherited ++ concatMap expand additions)
   let lost = [pair e | e@(_,b,_) <- actual, M.member b live, S.notMember e reachable]
       reached = S.map pair reachable
-  -- A zip can fill an application slot via zipWith ($) only if the
-  -- proposed prerequisite actually supplies that operation component.
-  forM_ [(c,m,z) | FillSlot _ c (ViaZip z) <- ps, SlotFamily d m _ _ <- ps, d == c] $ \(c,m,z) ->
-    unless (any (\(p,op) -> (p == z || S.member (p,z) reached) && M.lookup (c,m) index == Just op) provided)
-      (issue "Incompatible zip slot" (c,m,z))
   unless (sort lost == sort withdrawn) (issue "Inconsistent withdrawals" (lost,withdrawn))
   forM_ published $ \ab -> unless (S.member ab reached) (issue "Lost publication" ab)
   let conversions = [(a,b,x,y) | WorksAs a b x y <- ps]

@@ -275,10 +275,97 @@ export function projectViews(data) {
 
 // Instantiate references in the printer environment. In particular a
 // prefix zip application does not inherit the infix fixity of (<@>).
+// Only canonical declared signatures introduce a slot. Recompute parents
+// from them before using any part of the publisher's hierarchy projection.
+function deriveSlots(data,proposals,definitions,env,methods) {
+  const declared = data.atlas.provisions.filter(e=>e.basis==='declared')
+  const direct = id=>data.atlas.superclasses.filter(e=>e.classParent && e.subclass===id).map(e=>e.superclass)
+  const of = kind=>proposals.filter(p=>p.kind===kind).map(p=>p.contents)
+  const parents = new Map(of('parentsOf'))
+  const supplied = of('providesSlot')
+  const one = xs=>{
+    if(xs.length!==1) throw Error('Unknown or ambiguous slot method')
+    return xs[0]
+  }
+  function ancestors(id,seen=new Set()) {
+    if (!seen.has(id)) {
+      seen.add(id)
+      for (const p of parents.get(id) ?? direct(id)) ancestors(p,seen)
+    }
+    return seen
+  }
+  const apply = 'a (b -> c) -> a b -> a c', pair = 'a b -> a c -> a (b, c)'
+  const map = '(b -> c) -> a b -> a c', point = 'b -> a b'
+  const through = ' b => (c -> b d) -> a c -> b (a d)'
+  const own = id=>declared.filter(e=>e.class===id)
+  const method = (id,m)=>one(own(id).filter(e=>e.witness===m))
+  const offers = id=>supplied.filter(([n])=>n===id).map(([,c,m])=>method(c,m))
+  const caps = id=>new Set([...ancestors(id)].flatMap(c=>[...own(c),...offers(c)])
+    .map(e=>e.signature).filter(t=>[apply,map,point].includes(t)))
+  const traversal = id=>{
+    const es = own(id).filter(e=>e.signature.endsWith(through))
+      .map(e=>({...e,effect:e.signature.slice(0,-through.length)}))
+    return es.filter(e=>!es.some(f=>f!==e && ancestors(e.effect).has(f.effect)))
+  }
+  const bindings = of('fillSlot')
+  const families = new Map(), expected = new Map()
+  const subset = (s,t)=>[...s].every(x=>t.has(x))
+  const weaker = (s,t)=>s.size<t.size && subset(s,t)
+  for (const [target,owner,b] of bindings) {
+    const arg = b.contents
+    let slot,shape,ps
+    if (b.kind==='viaEffect') {
+      slot=one(traversal(owner))
+      const effects=bindings.filter(([,c,f])=>c===owner && f.kind==='viaEffect')
+        .map(([n,,f])=>({n,id:f.contents,c:caps(f.contents)}))
+      const here=caps(arg)
+      if (effects.length!==4 || !here.has(map) || (target===owner)!==(here.size===3) ||
+          (data.concepts[target] && one(traversal(target)).effect!==arg) ||
+          effects.some(e=>subset(e.c,here)!==ancestors(arg).has(e.id) || (e.id!==arg && subset(e.c,here) && subset(here,e.c))) ||
+          effects.filter(e=>e.id===arg).length!==1) throw Error('Invalid traversal effect '+arg)
+      ps=effects.filter(e=>weaker(here,e.c) && !effects.some(f=>weaker(here,f.c)&&weaker(f.c,e.c))).map(e=>e.n).sort()
+      shape={kind:'traversal'}
+    } else {
+      slot=one(own(owner).filter(e=>[apply,pair].includes(e.signature)))
+      const base=one(direct(owner))
+      shape={kind:slot.signature===apply?'applicationOf':'pairingOf',contents:base}
+      const zip=b.kind==='viaZip'
+      const supplier=zip?arg:arg[0]
+      const candidate=zip ? one(offers(arg)) : method(...arg)
+      if (candidate.operation!==slot.operation || candidate.signature!==(zip?pair:apply) ||
+          (!zip && (b.kind!=='viaMethod' || slot.signature!==apply ||
+            [...ancestors(supplier)].some(c=>c!==supplier && own(c).some(e=>e.signature===apply)))))
+        throw Error('Incompatible slot method')
+      ps=[base,supplier]
+    }
+    const op=slot.witness
+    const laws=[]
+    for (const [k,term] of definitions) {
+      const [c,name]=JSON.parse(k)
+      if (c!==owner) continue
+      const used=projectLaw(term,env,methods(c)).identifiers.filter(r=>r.kind==='method')
+      if (!used.some(r=>r.class===c && r.name===op && !r.instance)) continue
+      const mixed=shape.kind==='traversal' ?
+        used.every(r=>r.class===c ? r.name===op : method(r.class,r.name).signature===map)
+        : used.some(r=>r.class===shape.contents)
+      if (mixed) laws.push(name)
+    }
+    if (shape.kind==='traversal' && !laws.length) throw Error('Missing traversal laws')
+    families.set(owner,{op,shape,laws})
+    expected.set(target,ps)
+  }
+  const published=data.hierarchy.projection.slotParents
+  if (Object.keys(published).length!==expected.size ||
+      [...expected].some(([n,ps])=>JSON.stringify(published[n])!==JSON.stringify(ps)))
+    throw Error('Invalid slot parents')
+  return {families,expected,caps,apply,point}
+}
+
 function instantiate(data,definitions,env,methods) {
   const proposals = data.lawBook.statements.flatMap(s=>s.conclusions)
     .filter(d=>d.kind==='proposes').map(d=>d.contents)
-  const families = new Map(), slots = new Map()
+  const derived = data.schemaVersion>=14 && deriveSlots(data,proposals,definitions,env,methods)
+  const families = derived ? derived.families : new Map(), slots = new Map()
   for (const {kind,contents:[owner,op,shape,laws]} of proposals) if (kind==='slotFamily') {
     if (families.has(owner) || new Set(laws).size!==laws.length || !methods(owner).has(op))
       throw Error('Invalid slot family '+owner)
@@ -287,13 +374,17 @@ function instantiate(data,definitions,env,methods) {
   const method = (c,m)=>r=>r.kind==='method' && r.class===c && r.name===m && !r.instance
   for (const {kind,contents:[target,owner,binding]} of proposals) if (kind==='fillSlot') {
     const family = families.get(owner)
-    const parents = data.hierarchy.projection.slotParents[target]
+    const parents = derived ? derived.expected.get(target) : data.hierarchy.projection.slotParents[target]
     if (!family || slots.has(target) || !parents) throw Error('Unknown or duplicate slot '+target)
     const {op,shape,laws} = family, arg = binding.contents
     const use = method(owner,op)
     let replacement, transformation, signature, operation
     if (binding.kind==='viaEffect' && shape.kind==='traversal') {
-      const effect = {
+      const caps = derived && derived.caps(arg)
+      const effect = derived ? [arg+' g',
+        caps.size===3 ? undefined : caps.has(derived.point) ? 'a point-preserving natural transformation' :
+        caps.has(derived.apply) ? 'an '+data.lawBook.contexts.find(([,c])=>c===arg)?.[0] :
+        'a natural transformation'] : {
         ApplicativeEffect:['Applicative g',undefined],
         PointedEffect:['(Functor g, Pointed g)','a point-preserving natural transformation'],
         FunctorEffect:['Functor g','a natural transformation']
@@ -301,7 +392,7 @@ function instantiate(data,definitions,env,methods) {
       if (!effect) throw Error('Invalid traversal effect')
       transformation = effect[1]
       signature = 'traverse :: '+effect[0]+' => (a -> g b) -> t a -> g (t b)'
-      operation = arg==='PointedEffect' ? 'point :: a -> g a' : ''
+      operation = (derived ? caps.size===2 && caps.has(derived.point) : arg==='PointedEffect') ? 'point :: a -> g a' : ''
     } else if (shape.kind==='applicationOf') {
       if (binding.kind==='viaMethod') {
         replacement = env.refs.find(method(...arg))

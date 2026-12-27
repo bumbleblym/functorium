@@ -14514,7 +14514,7 @@
           "quotationText": "Application without pure supplies pairing. Pure supplies the product unit.",
           "attributions": [
             [
-              {"kind": "hierarchy", "contents": {"kind": "parentsOf", "contents": ["Applicative", ["Apply", "Inplicative"]]}},
+              {"kind": "hierarchy", "contents": {"kind": "parentsOf", "contents": ["Applicative", ["Apply", "Inplicative", "Pointed"]]}},
               {"attitude": "States", "polarity": "Holds"}
             ]
           ],
@@ -14708,17 +14708,7 @@
             [
               {
                 "kind": "hierarchy",
-                "contents": {
-                  "kind": "slotFamily",
-                  "contents": ["Traversable", "traverse", {"kind": "traversal"}, ["Identity", "Composition", "Naturality"]]
-                }
-              },
-              {"attitude": "States", "polarity": "Holds"}
-            ],
-            [
-              {
-                "kind": "hierarchy",
-                "contents": {"kind": "fillSlot", "contents": ["Traversable", "Traversable", {"kind": "viaEffect", "contents": "ApplicativeEffect"}]}
+                "contents": {"kind": "fillSlot", "contents": ["Traversable", "Traversable", {"kind": "viaEffect", "contents": "Applicative"}]}
               },
               {"attitude": "States", "polarity": "Holds"}
             ]
@@ -14736,7 +14726,7 @@
             [
               {
                 "kind": "hierarchy",
-                "contents": {"kind": "fillSlot", "contents": ["AffineShape", "Traversable", {"kind": "viaEffect", "contents": "PointedEffect"}]}
+                "contents": {"kind": "fillSlot", "contents": ["AffineShape", "Traversable", {"kind": "viaEffect", "contents": "Pointed"}]}
               },
               {"attitude": "States", "polarity": "Holds"}
             ]
@@ -14754,7 +14744,7 @@
             [
               {
                 "kind": "hierarchy",
-                "contents": {"kind": "fillSlot", "contents": ["SingletonShape", "Traversable", {"kind": "viaEffect", "contents": "FunctorEffect"}]}
+                "contents": {"kind": "fillSlot", "contents": ["SingletonShape", "Traversable", {"kind": "viaEffect", "contents": "Functor"}]}
               },
               {"attitude": "States", "polarity": "Holds"}
             ]
@@ -14801,16 +14791,6 @@
             [
               {
                 "kind": "hierarchy",
-                "contents": {
-                  "kind": "slotFamily",
-                  "contents": ["ComonadApply", "<@>", {"kind": "applicationOf", "contents": "Comonad"}, ["Extraction", "Duplication"]]
-                }
-              },
-              {"attitude": "States", "polarity": "Holds"}
-            ],
-            [
-              {
-                "kind": "hierarchy",
                 "contents": {"kind": "fillSlot", "contents": ["ComonadApply", "ComonadApply", {"kind": "viaMethod", "contents": ["Apply", "<.>"]}]}
               },
               {"attitude": "States", "polarity": "Holds"}
@@ -14820,7 +14800,7 @@
           "notes": []
         },
         {
-          "quotationText": "ComonadZip takes an associative retracting zip. It requires neither alignment nor a unit. Apply the same two compatibility laws to zipWith ($). This is the pointwise structure of Uustalu and Vene, The Essence of Dataflow Programming (https://doi.org/10.1007/11575467_2).",
+          "quotationText": "ComonadZip needs only the retracting zip. The compatibility equations require no Apply dictionary. Apply the same two compatibility laws to zipWith ($). This is the pointwise structure of Uustalu and Vene, The Essence of Dataflow Programming (https://doi.org/10.1007/11575467_2).",
           "attributions": [
             [
               {"kind": "hierarchy", "contents": {"kind": "introduce", "contents": ["ComonadZip", "Comonad with compatible zip"]}},
@@ -14829,7 +14809,7 @@
             [
               {
                 "kind": "hierarchy",
-                "contents": {"kind": "fillSlot", "contents": ["ComonadZip", "ComonadApply", {"kind": "viaZip", "contents": "ZipAssociative"}]}
+                "contents": {"kind": "fillSlot", "contents": ["ComonadZip", "ComonadApply", {"kind": "viaZip", "contents": "ZipRetract"}]}
               },
               {"attitude": "States", "polarity": "Holds"}
             ]
@@ -14911,13 +14891,6 @@
         {
           "quotationText": "No law connects the two operations. Parallel comprehensions explain the Monad constraint. With liftM agreeing with fmap, information preservation and naturality require only a retracting zip beside Monad.",
           "attributions": [
-            [
-              {
-                "kind": "hierarchy",
-                "contents": {"kind": "slotFamily", "contents": ["MonadZip", "mzip", {"kind": "pairingOf", "contents": "Monad"}, []]}
-              },
-              {"attitude": "States", "polarity": "Holds"}
-            ],
             [
               {
                 "kind": "hierarchy",
@@ -15852,6 +15825,39 @@
             ],
             [
               {"kind": "hierarchy", "contents": {"kind": "usesWitness", "contents": ["class/SingletonShape", "singleton-many", "Contrast"]}},
+              {"attitude": "States", "polarity": "Holds"}
+            ]
+          ],
+          "references": [],
+          "notes": []
+        },
+        {
+          "quotationText": "A pointed functor adds a natural point to mapping. It traverses an empty shape without having to combine effects. Adding application gives Applicative.",
+          "attributions": [
+            [
+              {"kind": "hierarchy", "contents": {"kind": "introduce", "contents": ["Pointed", "map and point"]}},
+              {"attitude": "States", "polarity": "Holds"}
+            ],
+            [
+              {"kind": "hierarchy", "contents": {"kind": "parentsOf", "contents": ["Pointed", ["Functor"]]}},
+              {"attitude": "States", "polarity": "Holds"}
+            ],
+            [
+              {"kind": "hierarchy", "contents": {"kind": "providesSlot", "contents": ["Pointed", "Applicative", "pure"]}},
+              {"attitude": "States", "polarity": "Holds"}
+            ]
+          ],
+          "references": [],
+          "notes": []
+        },
+        {
+          "quotationText": "A nonempty traversal combines effects using Apply. It has no empty case. A single position needs neither combination nor a point.",
+          "attributions": [
+            [
+              {
+                "kind": "hierarchy",
+                "contents": {"kind": "fillSlot", "contents": ["Traversable1", "Traversable", {"kind": "viaEffect", "contents": "Apply"}]}
+              },
               {"attitude": "States", "polarity": "Holds"}
             ]
           ],
