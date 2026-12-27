@@ -216,7 +216,17 @@ reflexivity, a zero-based index into the equality hypotheses, symmetry
 and congruence of application. A citation or a passing sample cannot
 replace the derivation. Agreement on an empty or singleton carrier
 gives no support.
+Use `axis` and `cross` to define a finite domain. Both `exhaustive` and
+`provedTrial` consume a completed trial. The trial derives all axis
+values, comparison counts and distinct inputs together. Record a law
+failure at its declared head. A failed search also retains the ID of the
+failure beside the count.
+
 Reuse an observation with `usesWitness` when it also tests a proposal.
+Choose `Witness` for expected agreement and `Contrast` for an expected
+difference. Declare a direct model with `models` and that same choice.
+Keep hypotheses independent of results. An unexpected result must be
+visible. A counterexample to an installed instance belongs on the law.
 
 In [Examples.hs](src/laws/Functorium/Law/Examples.hs) select a signature
 for `experiments`. The splice generates both sides of the law and

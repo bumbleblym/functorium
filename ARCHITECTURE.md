@@ -725,6 +725,24 @@ requirement that may already be implied. A missing prerequisite needs
 `Restate` and `WorksAs` are separate from class constraints. The latter
 identifies the missing prerequisite for an optics conversion.
 
+A `SlotFamily` names the owning class, the method parameter, its shape and
+the book laws relating the slot to the rest of the structure. Each
+`FillSlot` chooses one interpretation. The binding determines prerequisites.
+A declared method must inhabit the slot's atlas component. A proposed zip
+inherits a provider of that component. A family with no compatibility
+equations is the conjunction of its parameters. The hierarchy projects
+the replacements of such a class. Instantiating a family changes neither
+the book nor GHC's dictionary. The checker substitutes the polymorphic
+operation at every occurrence in the compatibility terms. The web
+printer substitutes resolved references and uses the new fixity.
+
+A traversal that admits weaker effects is a stronger structure. Between
+two successive classes only the effect dictionary changes. Identity,
+composition and naturality retain their expressions. Transformations
+preserve exactly the selected structure. A pointed functor supplies
+a natural point as well as mapping. The singleton case requires only
+mapping. An adjunction links its two pages without adding a prerequisite.
+
 `Functorium.Hierarchy` composes substitutions before removing transitive
 arrows. It exports only differences from the atlas. The graph projection
 never participates in dictionary discovery or operation selection.
@@ -737,7 +755,11 @@ hypotheses. Both the publisher and the portable reader must check the
 certificate. Prose, a status label or agreement on examples cannot
 discharge any equality. Both positive levels require two distinguishable
 values. A finite trial counts matches and comparisons and retains up to
-two distinct inputs from the same enumeration. Law and proposal authors
+two distinct inputs from the same enumeration. The domain is an ordered
+product of explicit finite axes. Readers check its size and the first
+distinct rows for both proofs and checks. A search result independently
+records the evidence identifier of any difference. Removing that evidence
+cannot turn a failed search into a passing sample. Law and proposal authors
 supply inputs and an evaluator. Only the runner can construct the trial.
 Empty and singleton models still run.
 `UsesWitness` lets a proposal reuse a law observation by its support ID.
@@ -748,12 +770,16 @@ Origin and obligation remain independent. A typed conjecture has type
 support. A law with an applicable violation loses higher support.
 The hierarchy checks shared operation components for type evidence and
 compares mapped equation trees under variable renaming for law evidence.
-A mapping depends on the weaker of its two laws. Every model result has a
-`Supports` statement in the same reading index as the law experiments.
+A mapping depends on the weaker of its two laws. A `Models` statement or
+`UsesWitness` link declares the expectation. A witness tests agreement.
+A contrast exhibits separation. A single difference establishes separation,
+even for a reused observation. An unexpected outcome refutes that model.
+A passing sample alone cannot establish agreement. Declared instance
+failures remain observations of the relevant book law.
 A proposal's general level depends only on its shared operations and
 law mappings. The assessment contains one result for each observed
 model, including the original instance heads of reused witnesses.
-A counterexample overrides every agreement on the same model.
+A difference overrides every agreement on the same witness.
 A check or proof on one model cannot change another model's result
 or the general level shown on the arrow.
 Neither a shared signature nor a finite test proves universal agreement.
@@ -766,7 +792,12 @@ A renamed claim preserves its meaning through an explicit one-to-one
 rename, including at either endpoint of an arrow. A new claim has no
 predecessor. A dropped claim has no successor and implies no retirement.
 Each side retains its own level and vocabulary. An absent side has no
-level. Ambiguous identities are invalid.
+level. Ambiguous identities are invalid. When the old rule gave a passing
+model's support to the whole claim and the model still passes, mark the
+fall in general level as a rule change. The pin also records failures of
+mapped laws, addressed by their public instance identities. A mapping
+demoted for a violation already present on that same head changes by
+rule. A newly observed failure alone cannot establish a rule change.
 
 The baseline in [previous.json](src/previous.json) identifies an immutable
 commit and the semantic digest of its catalogue. Bookmarks and claims

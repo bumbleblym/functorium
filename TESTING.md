@@ -947,8 +947,16 @@ live layer switch check the centred axis, every label's position and
 the path data of every wire, including hidden wires. Keep the
 `Semialign → Union → Align` path and distinguish `TotalLookup` from `Indexable`. Haskell rejects
 stale withdrawals, missing paths and unwarranted evidence promotions.
-Swap a proposal's model, subject or outcome while keeping the support
-statement. Each change must fail, just as an unbacked law observation does.
+Reject unbacked models and contradictory expectations. Reverse the
+expectations of witnesses and contrasts and require refutations. Keep a
+declared instance violation visible independently of model checks.
+Remove a failing search's observation and carrier result together and
+require the reader to reject the remaining sample. Substitute an
+out-of-domain value or change the count on a finite trial. Both readers
+must reject it. A singleton trial cannot make even a correct derivation
+non-vacuous. Exercise adjoined classes in both directions, weaker effect
+traversals on empty and occupied shapes, and the same book terms at
+both declared application and zip.
 
 ### Local Linux workflow
 
