@@ -292,11 +292,11 @@ instance FromJSON Catalogue where
               [k] -> Presentation (creditFor record k f) <$> (get (PresentationOwner f) >>= fill)
               _ -> fail "Ambiguous presentation owner"
             _ -> fail "Concept ID and kind disagree"
-    raw <- o .: "concepts"
+    conceptRows <- o .: "concepts"
     items <- Map.fromList <$> traverse (\(key,v) -> do
       k <- resolve key
       entry <- project k v
-      pure (k,entry)) (Map.toList raw)
+      pure (k,entry)) (Map.toList conceptRows)
     unless (Map.keys items == ids && Map.keys versions == Map.keys (Map.fromList [(pkgName p,()) | p <- recordPackages record]))
       (fail "Incomplete hierarchy")
     let rows k = maybe [] (instances . documentation) (Map.lookup (Class k) items)

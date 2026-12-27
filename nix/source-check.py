@@ -1,0 +1,112 @@
+"""Compare literal excerpts to the package set's files, independently of the build."""
+import json
+from pathlib import Path
+import re
+import sys
+import tarfile
+
+
+def files(path):
+    if path.is_dir():  # Boot libraries live in the compiler source tree.
+        return {str(p.relative_to(path)): p.read_bytes() for p in path.rglob("*")
+                if p.is_file() and ("tests" not in p.parts)}
+    with tarfile.open(path) as archive:
+        return {m.name.split("/", 1)[1]: archive.extractfile(m).read()
+                for m in archive if m.isfile() and "/" in m.name}
+
+
+def readme(path):
+    return "/" not in path and path.split(".")[0].lower() == "readme"
+
+
+def package(name, path):
+    contents = files(Path(path))
+    cabal = name + ".cabal"
+    if cabal not in contents:
+        contents[cabal] = contents.pop(cabal + ".in")
+    version = re.search(rb"(?im)^version:\s*([0-9.]+)", contents[cabal])[1].decode()
+    return version, contents
+
+
+def passages(node):
+    if isinstance(node, dict):
+        if "quotationText" in node:
+            yield node
+        else:
+            yield from passages(list(node.values()))
+    elif isinstance(node, list):
+        for child in node:
+            yield from passages(child)
+
+
+def check(record, packages):
+    roots = {(name, path) for name, (_, fs) in packages.items()
+             if any(r.get("package") == name for r in record["readings"])
+             for path in fs if path == name + ".cabal" or readme(path)}
+    seen = set()
+    failures = []
+    checked = 0
+
+    def resolve(pin):
+        kind, args = pin["kind"], pin["contents"]
+        if kind not in ("moduleSource", "release", "releaseFile"):
+            return None
+        name, *rest = args
+        version, fs = packages[name]
+        if len(rest) != int(kind != "release"):
+            raise ValueError(f"{name} must follow the package set's version")
+        if kind == "moduleSource":
+            suffix = rest[0].replace(".", "/") + ".hs"
+            paths = [f for f in (suffix, "src/" + suffix) if f in fs]
+            if len(paths) != 1:
+                raise ValueError(f"{name}-{version} cannot locate module {rest[0]}")
+            path, = paths
+        else:
+            path = rest[0] if rest else name + ".cabal"
+            if path not in fs:
+                raise ValueError(f"{name}-{version} missing {path}")
+            if path == name + ".cabal" or readme(path):
+                seen.add((name, path))
+        return f"{name}-{version}/{path}", fs[path].decode("utf-8")
+
+    for _, pin in record["unread"]:
+        try:
+            resolve(pin)
+        except (KeyError, ValueError) as e:
+            failures.append(f"Unread target {pin}: {e}")
+    for reading in record["readings"]:
+        if "module" in reading:
+            default = dict(kind="moduleSource", contents=[reading["package"], reading["module"]["name"]])
+        else:
+            default = reading["document"]["pin"]
+        try:
+            resolve(default)
+        except (KeyError, ValueError) as e:
+            failures.append(f"Source {default}: {e}")
+        for p in passages(reading):
+            text, site = p["quotationText"], p["site"]
+            line = site["firstLine"]
+            try:
+                target = resolve(site.get("via", default))
+            except (KeyError, ValueError) as e:
+                failures.append(f"{e} at line {line}: {text!r}")
+                continue
+            if target is None:  # Reviewed at a non-package pin, including papers.
+                continue
+            path, source = target
+            where = [1 + source.count("\n", 0, m.start()) for m in re.finditer(re.escape(text), source)] if text.strip() else []
+            if line not in where:
+                reason = f"moved to line(s) {where}" if where else "missing"
+                failures.append(f"{path}:{line} {reason}: {text!r}")
+            checked += 1
+    for name, path in sorted(roots - seen):
+        failures.append(f"Unrecorded package root {name}/{path}")
+    return checked, failures
+
+
+if __name__ == "__main__":
+    data, inputs = (json.loads(Path(f).read_text()) for f in sys.argv[1:])
+    count, errors = check(data, {k: package(k, path) for k, path in inputs.items()})
+    if errors:
+        raise SystemExit("\n".join(errors))
+    print(f"Checked {count} package quotations against {len(inputs)} pinned distributions")

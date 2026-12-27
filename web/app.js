@@ -267,7 +267,7 @@ function readingBody(readings) {
   function quotation(entry,previous) {
     const {pin,firstLine,passage} = entry
     if (passage === previous?.passage && firstLine === previous.firstLine && pin === previous.pin) return ''
-    const link = pin?.kind === 'moduleSource' && pinLink(pin,undefined,firstLine,passage)
+    const link = pin && pinLink(pin,undefined,firstLine,passage)
     return (link ? '<cite><a href="'+esc(link[1])+'" target="_blank" rel="noopener noreferrer">'+esc(link[0])+icon('external')+'</a></cite>' : '') +
       '<blockquote>'+esc(passage)+'</blockquote>'
   }
@@ -279,7 +279,7 @@ function readingBody(readings) {
       esc(name) + icon('external') + '</a></p>'
   }
   return readings.map(({source,entries}) => '<details><summary>' + esc(label(source)) + '</summary>' +
-    locator(source) +
+    (entries.some(e => e.pin) ? '' : locator(source)) +
     (entries.length ? entries.map((entry,i) =>
       quotation(entry,entries[i-1]) + item(entry)).join('') : '<p>No law stated here.</p>') +
     '</details>').join('')
@@ -294,9 +294,14 @@ function lawList({ id, laws, cases, lawSource: source, credits, readings, pkg, v
   function citation(s) {
     const target = section ? url.split('#')[0] + '#' + section : url
     const label = (section ? 'Haddock · '+esc(section) : 'Haddock') + ' · ' + esc(pkg) + ' ' + esc(version)
+    const excerpt = s.excerpts?.length ? s.excerpts.map(({pin,firstLine,quotationText}) => {
+      const [title,href] = pinLink(pin,undefined,firstLine,quotationText)
+      return '<a class="excerpt" title="'+esc(title)+'" href="'+esc(href)+'" target="_blank" rel="noopener noreferrer">'+
+        esc(quotationText)+'</a>'
+    }).join('\n') : esc(s.passage)
     const exceptions = Object.entries(s.lawless ?? {})
     return `<aside class="lawSource"><b>${coverage[s.coverage]}</b>` +
-      `<blockquote>${esc(s.passage)}</blockquote>` +
+      `<blockquote>${excerpt}</blockquote>` +
       `<cite>${section ? `<a href="${esc(target)}" target="_blank" rel="noopener">${label}</a>` : label}</cite>` +
       s.notes.map(n => `<p>${esc(n)}</p>`).join('') +
       (exceptions.length ? '<details><summary>Methods without equations</summary>' +

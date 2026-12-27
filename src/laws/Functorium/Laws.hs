@@ -32,11 +32,6 @@ audited =
        addDependentFile path
        bytes <- runIO (BS.readFile path)
        record <- either fail pure (eitherDecodeStrict' bytes)
-       let snapshots = "src/laws/sources.json"
-       addDependentFile snapshots
-       frozen <- runIO (BS.readFile snapshots)
-       sources <- either fail pure (eitherDecodeStrict' frozen)
-       either (fail . Text.unpack) pure (validateSources sources record)
        either (fail . Text.unpack) pure (validateReadings record bookClaims)
        either (fail . Text.unpack) pure (validateArticles record [(c,articleSource record c) | c <- localIds])
        curated <- runIO observeBook

@@ -306,6 +306,8 @@ function verifyLink({passage,equation,rendered,printed,reasons},term) {
     [{kind:'release',contents:['pkg','1']},'https://hackage.haskell.org/package/pkg-1'],
     [{kind:'releaseFile',contents:['pkg','2','README.md']},'https://hackage-content.haskell.org/package/pkg-2/src/README.md'],
     [{kind:'gitRevision',contents:['https://github.com/a/b','a'.repeat(40),'x.md']},'https://github.com/a/b/blob/'+'a'.repeat(40)+'/x.md#L5'],
+    [{kind:'arXiv',contents:['1202.2919v1','a'.repeat(64)]},'https://arxiv.org/abs/1202.2919v1'],
+    [{kind:'doi',contents:['10.1234/paper','a'.repeat(64)]},'https://doi.org/10.1234/paper'],
     [{kind:'doi',contents:'10.1234/paper'},'https://doi.org/10.1234/paper'],
     [{kind:'arXiv',contents:'1202.2919v1'},'https://arxiv.org/abs/1202.2919v1'],
     [{kind:'retrieved',contents:['https://site','2025-01-01',null,null]},'https://site'],
@@ -460,7 +462,9 @@ function auditBook(classes) {
     if (documents) {
       assert.equal(lawRecord.papers,undefined)
       assert.equal(new Set(documents.map(d => d.citation.url)).size,documents.length)
-      for (const {kind,citation,entries:claims} of documents) {
+      for (const {kind,citation,entries:claims,pin} of documents) {
+        if (raw.schemaVersion >= 9 && ['arXiv','doi','retrieved'].includes(pin.kind))
+          assert.match(pin.contents.at(-1),/^[0-9a-f]{64}$/i)
         const {title,authors,year,url} = citation
         assert(['Paper','Report','Wiki','Proposal','LawLibrary','PackageDocs','Readme'].includes(kind))
         assert(title.trim() && url.trim() && authors.every(a => a.trim()))
@@ -638,7 +642,15 @@ function auditBook(classes) {
       }
     }
   }
-  if (reviewed) assert.deepEqual([...pending].sort(),raw.lawBook.pending.map(([id]) => id).sort())
+  if (reviewed) {
+    for (const [id,{kind,contents}] of raw.lawBook.pending) {
+      if (kind === 'release' || (kind === 'releaseFile' && /^readme(?:[.]|$)/i.test(contents[2]))) {
+        assert.equal(contents[1],packages[contents[0]])
+        pending.add(id)
+      }
+    }
+    assert.deepEqual([...pending].sort(),raw.lawBook.pending.map(([id]) => id).sort())
+  }
   assert.deepEqual([...expected.keys()],[])
   const active = new Set(), visited = new Set()
   function visit(at) {

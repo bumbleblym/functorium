@@ -3208,13 +3208,17 @@ def check_atlas(browser, root):
                 title = 'An Investigation of the Laws of Traversals'
                 link = related.get_by_role('link', name=title)
                 pin = next(d["pin"] for d in book["works"] if d["citation"]["title"] == title)
-                assert link.get_attribute('href') == ('https://arxiv.org/abs/'+pin['contents'] if reviewed
+                edition = pin["contents"][0] if data["schemaVersion"] >= 9 else pin["contents"]
+                assert link.get_attribute('href') == ('https://arxiv.org/abs/'+edition if reviewed
                                                       else 'https://arxiv.org/pdf/1202.2919')
                 assert 'Definition 3.3' in link.inner_text()
                 assert 'Mauro Jaskelioff & Ondrej Rypacek (2012)' in link.text_content()
                 paper = audit.locator('details').filter(has_text='(2012) · Page 45')
                 paper.locator('summary').click()
-                assert paper.get_by_role("link").get_attribute("href") == "https://arxiv.org/abs/" + pin["contents"]
+                assert paper.get_by_role("link").get_attribute("href") == "https://arxiv.org/abs/" + edition
+                if reviewed:
+                    for quote in paper.locator("blockquote").all():
+                        assert quote.locator("xpath=preceding-sibling::*[1]/a").get_attribute("href") == "https://arxiv.org/abs/" + edition
                 paper_text = paper.inner_text()
                 assert paper_text.count('section 2.4') == 3
                 for law in ['Naturality', 'Identity', 'Composition']:
@@ -3243,6 +3247,9 @@ def check_atlas(browser, root):
         assert identity.locator('[data-ref=method]').all_text_contents() == ['arr', 'id']
         assert identity.locator('[title="Category.id"]').count() == 1
         assert 'assoc ((a,b),c) = (a,(b,c))' in laws.locator('aside.lawSource blockquote').text_content()
+        if data['schemaVersion'] >= 9:
+            excerpts = laws.locator('aside.lawSource blockquote a')
+            assert excerpts.count() and all('/docs/src/' in a.get_attribute('href') for a in excerpts.all())
         if reviewed:
             text = identity.locator('..')
             button = text.locator('button.seeQuote')

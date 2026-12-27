@@ -227,6 +227,8 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;margin:0;font-size:var(--font-sm
 .law+.law{margin-top:16px}
 .law h4,.instance b{font-size:var(--font-md);color:var(--mid);font-weight:500;margin-bottom:5px}
 .law pre{color:var(--muted)}
+.lawSource .excerpt{color:inherit;text-decoration:underline dotted var(--mid);text-underline-offset:3px}
+.lawSource .excerpt:is(:hover,:focus-visible){color:var(--accent)}
 .lawText{display:flex;align-items:start;gap:8px;justify-content:space-between;cursor:help}
 .lawText pre{min-width:0}
 .seeQuote{flex:none;min-height:28px;white-space:nowrap;color:var(--accent);font:var(--font-xs)/1.5 var(--mono);padding:3px 5px;border-radius:5px}

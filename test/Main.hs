@@ -672,10 +672,13 @@ checkCatalogue = do
         [m { modClasses = map f (modClasses m) } | m <- pkgModules p] }
       clear c = c { clsDoc = [], clsMethods = [(n,[]) | (n,_) <- clsMethods c] }
       clearModule m = m { modInstances = [], modHeader = [], modSections = [], modFunctions = [], modAdditional = [] }
-      empty = LawRecord
+      empty = assemble
         [mapClasses clear p { pkgModules = map clearModule (pkgModules p) }
         | p <- recordPackages audit] [] [] []
-      edit f tree = tree { recordPackages = map f (recordPackages tree) }
+      regroup tree ps = assemble ps (documents tree) (ourStatements tree) (unread tree)
+      edit f tree = regroup tree (map f (recordPackages tree))
+      withDocs tree ds = assemble (recordPackages tree) ds (ourStatements tree) (unread tree)
+      digest = Text.replicate 64 "a"
       functorDocs f = edit (mapClasses (\c -> if clsName c == Functor then f c else c))
       wrongVersion p = p { pkgVersion = "0" }
       -- Keep every declaration and every valid module name. Only the
@@ -701,10 +704,10 @@ checkCatalogue = do
     all rejectsTree
       [edit wrongVersion empty, edit wrongModule empty, functorDocs withoutMethod empty,
        functorDocs (\c -> c { clsMethods = clsMethods c ++ clsMethods c }) empty,
-       edit (\p -> p { pkgModules = [] }) empty, empty { recordPackages = recordPackages empty ++ recordPackages empty }] &&
+       edit (\p -> p { pkgModules = [] }) empty, regroup empty (recordPackages empty ++ recordPackages empty)] &&
     rejectReading (functorDocs withoutMethod audit) &&
     rejectReading (edit withoutSections audit) &&
-    rejectReading (audit { documents = [] })
+    rejectReading ((withDocs audit []))
   check "precise references can address a part of a read source or an unread pinned file" $
     let link l = Claim ("see " <> Text.pack (show l)) (Refers l "also required")
         target = ClassTarget Functor
@@ -712,8 +715,8 @@ checkCatalogue = do
         viaReport = sample [link (DocumentTarget "report")]
         terminal = (link target) { docDisposition = Outside Leastness "Order required" }
         at l e = (l,NE.fromList (passagesOf [e]))
-        doc = Document "report" cited (Doi "10.1234/article") Report [at (Page 2) terminal,at (Section "Proof") (link (ClassTarget Applicative))]
-        tree = viaReport { documents = [doc] }
+        doc = Document "report" cited (Doi "10.1234/article" digest) Report [at (Page 2) terminal,at (Section "Proof") (link (ClassTarget Applicative))]
+        tree = (withDocs viaReport [doc])
         revisit = doc { entries = at (Equation "2a") (link target) : entries doc }
         referFromMethod c = c { clsMethods = [(n,passagesOf [link target | n == "fmap"]) | (n,_) <- clsMethods c] }
         aModule = "Data.Traversable"
@@ -727,36 +730,38 @@ checkCatalogue = do
         file = DocumentTarget "pending"
         archived = Just "https://archive.example.org/page"
     in validateReadings tree [] == Right () &&
-       rejectsTree tree { documents = [doc { pin = ModuleSource "base" (packages catalogue Map.! Base) aModule }] } &&
-       and [validateReadings (pending file (retrieved a h)) [] == Right ()
-           | a <- [Nothing,archived], h <- [Nothing,Just (Text.replicate 64 "a")]] &&
+       rejectsTree (withDocs tree [doc { pin = ModuleSource "base" (packages catalogue Map.! Base) aModule }]) &&
+       and [validateReadings (pending file (retrieved a digest)) [] == Right ()
+           | a <- [Nothing,archived]] &&
        validateReadings (sample [link (ModuleTarget aModule)]) [] == Right () &&
        validateReadings (pending (Within file (Section "Naturality")) (ReleaseFile "base" "1" "doc/Laws.md")) [] == Right () &&
-       validateReadings (pending (Within file (Equation "3")) (ArXiv "1202.2919v1")) [] == Right () &&
-       all rejectsTree [pending file (ReleaseFile "base" "1" "../notes"),
+       validateReadings (pending (Within file (Equation "3")) (ArXiv "1202.2919v1" digest)) [] == Right () &&
+       all rejectsTree [pending file (ArXiv "1202.2919v1" ""),
+         pending file (Doi "10.1234/article" "bad"),
+         pending file (ReleaseFile "base" "1" "../notes"),
          pending file (GitRevision "https://example.org/r" "main" "Laws.md"),
          pending (Within file (Page 0)) (ReleaseFile "base" "1" "Laws.md"),sample [link (Within target (Section "Loop"))]] &&
-       validateReadings (viaModule { documents = [doc] }) [] == Right () &&
+       validateReadings ((withDocs viaModule [doc])) [] == Right () &&
        null (lawSections viaModule) &&
        lawSections (edit (\p -> p { pkgModules = [if Functor `elem` map clsName (modClasses m)
          then m { modSections = [("equations",passagesOf [claim "fmap id = id"])] } else m | m <- pkgModules p] }) empty)
            == [(Functor,"equations")] &&
-       all rejectsTree [viaModule, viaModule { documents = [back] },
+       all rejectsTree [viaModule, (withDocs viaModule [back]),
          sample [link target], sample [link (ModuleTarget "missing")], viaReport,
-         functorDocs referFromMethod empty, tree { documents = [revisit] },
-         tree { documents = [doc,doc] }, tree { documents = [doc { entries = [at (Page 0) terminal] }] },
-         tree { documents = [doc { documentId = "different" }] },
-         tree { documents = [doc { pin = ArXiv "1202.2919" }] },
-         tree { documents = [doc { pin = GitRevision "https://example.org/repo" "main" "README.md" }] },
-         tree { documents = [doc { pin = retrieved (Just "") Nothing }] },
-         tree { documents = [doc { pin = retrieved Nothing (Just "deadbeef") }] },
-         tree { documents = [doc { pin = Release "pkg" "" }] }]
+         functorDocs referFromMethod empty, (withDocs tree [revisit]),
+         (withDocs tree [doc,doc]), (withDocs tree [doc { entries = [at (Page 0) terminal] }]),
+         (withDocs tree [doc { documentId = "different" }]),
+         (withDocs tree [doc { pin = ArXiv "1202.2919" digest }]),
+         (withDocs tree [doc { pin = GitRevision "https://example.org/repo" "main" "README.md" }]),
+         (withDocs tree [doc { pin = retrieved (Just "") digest }]),
+         (withDocs tree [doc { pin = retrieved Nothing "deadbeef" }]),
+         (withDocs tree [doc { pin = Release "pkg" "" }])]
   check "the presentation cites the reviewed work and the exact location" $
     case concepts catalogue Map.! Form Monoidal of
       Presentation (PaperSource c (Section "7")) body ->
         let changeCitation d = if citation d == c then d { citation = c { authors = reverse (authors c) } } else d
             changeSection d = if citation d == c then d { entries = [(Page 7,ps) | (_,ps) <- entries d] } else d
-            changed f = audit { documents = map f (documents audit) }
+            changed f = withDocs audit (map f (documents audit))
         in url c == "https://www.staff.city.ac.uk/~ross/papers/Applicative.pdf" &&
            publication audit Monoidal == PaperSource c (Section "7") &&
            publication (changed changeCitation) Monoidal /= PaperSource c (Section "7") &&
@@ -795,14 +800,6 @@ checkCatalogue = do
       [claim "fmapid = id",claim "fmap id == id",claim "fmap id ≣ id",claim "(fmap id) = id",
        explain "fmap id ≡ id" [why], explain "fmap id == id" [Notation " "],
        Claim "Explanation" (Written ref Required (Review [] "Explanation" "Explanation" expected))]
-  check "a passage must occur at the pinned source and line" $
-    let tree = sample [good]
-        pinnedSource = ModuleSource "base" (packages catalogue Map.! Base) "Data.Functor"
-        verify key line chunk = validateSources [SourceWindow key [(line,chunk)]] tree
-    in verify pinnedSource 3 "-- fmap id = id" == Right () &&
-       all isLeft [verify pinnedSource 3 "-- fmap id = wrong",verify pinnedSource 2 "fmap id = id",
-                   verify (ModuleSource "base" "0" "Data.Functor") 3 "fmap id = id",
-                   verify pinnedSource 3 "something else\nfmap id = id", validateSources [] tree]
   check "follow module references transitively, including instance docs, and record all unread targets" $
     let link k = Passage "See here" (Site 1 Nothing) (Refers k "Dependency" :| [])
         named n = ModuleTarget ("Data." <> n)
@@ -812,11 +809,12 @@ checkCatalogue = do
               | otherwise = p
         start = functorDocs (\c -> c { clsDoc = [link (named "Linked")] }) empty
         reached = edit add start
-        target = ("article",ArXiv "1202.2919v1")
+        target = ("article",ArXiv "1202.2919v1" digest)
         todo = functorDocs (\c -> c { clsDoc = [link (DocumentTarget "article")] }) empty
-    in validateReadings reached [] == Right () && rejectsTree start && rejectsTree (edit add empty) &&
+    in validateReadings reached [] == Right () && validateReadings start [] == Left "Derived module not read: Data.Linked" && rejectsTree (edit add empty) &&
        rejectsTree (edit (\p -> if pkgName p == Base then p {pkgModules = init (pkgModules p)} else p) reached) &&
        rejectsTree todo && validateReadings todo { unread = [target] } [] == Right () &&
+       validateReadings empty { unread = [("base",Release "base" "1"),("manual",ReleaseFile "base" "1" "README.md")] } [] == Right () &&
        rejectsTree empty { unread = [target] } && rejectsTree todo { unread = [target,target] }
   check "only a written assertion has a printed form" $
     let obj = toJSON (Outside Leastness "Order required")
@@ -861,7 +859,7 @@ checkCatalogue = do
   check "the module universe is independent of the readings" $
     let missing p = p { pkgModules = drop 1 (pkgModules p) }
         missingOne = case recordPackages empty of
-          p:ps -> empty { recordPackages = missing p:ps }
+          p:ps -> regroup empty (missing p:ps)
           [] -> empty
     in validateReadings empty [] == Right () && rejectsTree missingOne
   check "scope is independent of outcomes, rejects conflicts and checks statement identity" $

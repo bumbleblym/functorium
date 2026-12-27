@@ -6,11 +6,11 @@
 -- method and publication addresses are projections of its containment edges.
 module Functorium.Law.Reading
   ( Owner (..), Force (..), NamedHead (..), ScopeRule (..), Decision (..), decisions, binds, editorialClaims, Pin (..), validateEvidence
-  , Subject (..), Level (..), supportLevel, Outcome (..), caseOutcome, Observation (..), LawRecord (..), PackageRecord (..)
+  , Subject (..), Level (..), supportLevel, Outcome (..), caseOutcome, Observation (..), LawRecord (..), Reading (..), assemble, documents, recordPackages, PackageRecord (..)
   , ModuleDocs, ModuleF (..), ClassDocs, ClassF (..), OtherClass (..), ModuleName
   , Document, DocumentF (..), DocumentKind (..), DocumentLocation (..), Citation (..)
   , Passage (..), EditorialStatement (..), Site (..), Review (..), renderHaddock, Reason (..), flatten, editorial, lawLocations, Target (..)
-  , SourceWindow (..), validateSources, modulePin, validateReview
+  ,  validateReview
   , Location (..), Origin (..), LawRef (..), Disposition (..), Proposal (..), Gap (..), Omission (..)
   , Documented (..), LawReading (..), Provenance (..), LawKind (..)
   , publicAddress, parseSetId, validatePortable, validateReadings, lawSections, lawReadings, location
@@ -31,15 +31,32 @@ import qualified Data.Set as Set
 import Data.Text (Text)
 import qualified Data.Text as Text
 import GHC.Generics (Generic)
-import Functorium.Declarations (ClassDecl (..), declarations, methodLabel, packageVersions)
+import Functorium.Declarations (ClassDecl (..), declarations, methodLabel, packageVersions, sourceVersions)
 import Functorium.Law.Syntax (LawSetId (..))
 import Functorium.Identifiers (ClassId, PresentationId, Package, packageName, parseName)
 
-data LawRecord = LawRecord { recordPackages :: [PackageRecord], documents :: [Document], ourStatements :: [EditorialStatement]
+-- The authoring unit is one reading. Package groups and the flat index are
+-- projections. Only the publisher supplies versions for release-relative pins.
+data Reading p = ModuleReading Package Text (ModuleF p) | DocumentReading (DocumentF p)
+  deriving (Eq,Show,Generic,Functor,Foldable,Traversable)
+data LawRecord = LawRecord { recordReadings :: [Reading Passage], ourStatements :: [EditorialStatement]
                            , unread :: [(Text,Pin)] }
   deriving (Eq,Show,Generic)
 data PackageRecord = PackageRecord { pkgName :: Package, pkgVersion :: Text, pkgModules :: [ModuleDocs] }
   deriving (Eq,Show,Generic)
+assemble :: [PackageRecord] -> [Document] -> [EditorialStatement] -> [(Text,Pin)] -> LawRecord
+assemble packages ds = LawRecord
+  ([ModuleReading p v m | PackageRecord p v ms <- packages, m <- ms] ++ map DocumentReading ds)
+
+recordPackages :: LawRecord -> [PackageRecord]
+recordPackages r =
+  [PackageRecord p v [m | ModuleReading k w m <- rs, (k,w) == (p,v)] |
+    (p,v) <- nub [(k,w) | ModuleReading k w _ <- rs]]
+  where rs = recordReadings r
+
+documents :: LawRecord -> [Document]
+documents record = [d | DocumentReading d <- recordReadings record]
+
 type ModuleName = Text
 type ModuleDocs = ModuleF Passage
 type ClassDocs = ClassF Passage
@@ -63,8 +80,8 @@ data DocumentF p = Document
   , kind :: DocumentKind, entries :: [(DocumentLocation,NonEmpty p)] }
   deriving (Eq,Show,Generic,Functor,Foldable,Traversable)
 -- A URL is a convenience for navigation. This key identifies the exact release.
-data Pin = ModuleSource Text Text ModuleName | ReleaseFile Text Text Text | Doi Text | ArXiv Text | GitRevision Text Text Text
-         | Retrieved Text Text (Maybe Text) (Maybe Text) | Release Text Text
+data Pin = ModuleSource Text Text ModuleName | ReleaseFile Text Text Text | Doi Text Text | ArXiv Text Text | GitRevision Text Text Text
+         | Retrieved Text Text (Maybe Text) Text | Release Text Text
   deriving (Eq,Ord,Show,Generic)
 data DocumentKind = Paper | Report | Wiki | Proposal | LawLibrary | PackageDocs | Readme
   deriving (Eq,Show,Generic)
@@ -223,15 +240,17 @@ lawReadings record = concatMap packageRows (recordPackages record) ++ concatMap 
 -- spurious parents and moves between modules must all remain observable.
 inventory :: LawRecord -> Either Text ()
 inventory record = do
-  portableInventory record
   let packages = recordPackages record
       ms = [(pkgName p,m) | p <- packages, m <- pkgModules p]
       owners = [(classPackage d,classModule d) | d <- declarations]
       check what actual expected = unless (sort actual == sort expected) $
         Left ("Wrong law record " <> what <> " (missing or changed " <>
           Text.pack (show (Set.difference (Set.fromList expected) (Set.fromList actual))) <> ")")
-  check "package versions" [(pkgName p,pkgVersion p) | p <- packages] packageVersions
   let roots = Set.fromList (map snd owners)
+      absent = moduleClosure record roots `Set.difference` Set.fromList (map (modName . snd) ms)
+  unless (Set.null absent) (Left ("Derived module not read: " <> Text.intercalate ", " (Set.toAscList absent)))
+  portableInventory record
+  check "package versions" [(pkgName p,pkgVersion p) | p <- packages] packageVersions
   check "modules" (map (modName . snd) ms) (Set.toList (moduleClosure record roots))
   check "declarations"
     [(pkg,modName m,clsName c,sort (map fst (clsMethods c))) | (pkg,m) <- ms, c <- modClasses m]
@@ -296,10 +315,10 @@ portableInventory record = do
 validPin :: Pin -> Bool
 validPin (ModuleSource p v m) = validPin (Release p v) && all nonblank (Text.splitOn "." m) && validPath m
 validPin (ReleaseFile p v f) = validPin (Release p v) && validPath f
-validPin (Doi n) = case Text.splitOn "/" n of
+validPin (Doi n digest) = validDigest digest && case Text.splitOn "/" n of
   k:x:xs -> Text.isPrefixOf "10." k && digits (Text.drop 3 k) && all nonblank (x:xs)
   _ -> False
-validPin (ArXiv n) = case Text.splitOn "v" n of
+validPin (ArXiv n digest) = validDigest digest && case Text.splitOn "v" n of
   [key,v] -> digits v && not (Text.isPrefixOf "0" v) && case Text.splitOn "." key of
     [a,b] -> digits a && digits b && Text.length a == 4 && Text.length b `elem` [4,5]
     _ -> False
@@ -310,10 +329,20 @@ validPin (GitRevision repo commit path) =
 validPin (Retrieved page date archive digest) = case Text.splitOn "-" date of
   [y,m,d] -> map Text.length [y,m,d] == [4,2,2] && all digits [y,m,d] &&
              m >= "01" && m <= "12" && d >= "01" && d <= "31" &&
-             https page && all https archive && all (\h -> Text.length h == 64 && Text.all isHexDigit h) digest
+             https page && all https archive && validDigest digest
   _ -> False
   where https = maybe False nonblank . Text.stripPrefix "https://"
 validPin (Release pkg version) = nonblank pkg && all digits (Text.splitOn "." version)
+
+validDigest :: Text -> Bool
+validDigest h = Text.length h == 64 && Text.all isHexDigit h
+
+-- A package description and each distributed README are independent
+-- starting points. The source check discovers them from the distribution.
+packageRoot :: Pin -> Bool
+packageRoot Release{} = True
+packageRoot (ReleaseFile _ _ f) = Text.toUpper (Text.takeWhile (/='.') f) == "README"
+packageRoot _ = False
 
 validPath :: Text -> Bool
 validPath path = all (\k -> nonblank k && k `notElem` [".",".."] &&
@@ -346,29 +375,6 @@ validateReview render passage expected review = do
   unless (all (nonblank . explanation) (reasons review) &&
           null (reasons review) == (comparison (rendered review) == comparison expected))
     (Left "Reasons disagree with comparison")
-
--- Frozen, independently extracted lines of the pinned source. They are
--- build inputs only. The interchange contains the address and quote.
-data SourceWindow = SourceWindow { sourcePin :: Pin, windows :: [(Int,Text)] }
-  deriving (Eq,Show,Generic)
-
-modulePin :: PackageRecord -> ModuleDocs -> Pin
-modulePin p m = ModuleSource (packageName (pkgName p)) (pkgVersion p) (modName m)
-
-validateSources :: [SourceWindow] -> LawRecord -> Either Text ()
-validateSources sources record = do
-  let index = Map.fromList [(sourcePin s,Map.fromList (windows s)) | s <- sources]
-      citations = [(modulePin p m,q) | p <- recordPackages record, m <- pkgModules p, q <- toList m] ++
-                  [(pin d,q) | d <- documents record, q <- toList d]
-  unless (length sources == Map.size index && all (\s -> length (windows s) == Map.size (index Map.! sourcePin s)) sources)
-    (Left "Duplicate pinned source or line")
-  forM_ citations $ \(defaultPin,Passage t (Site line override) _) -> do
-    let address = maybe defaultPin id override
-        matches chunk =
-          let (before,found) = Text.breakOn t chunk
-          in not (Text.null found) && not (Text.any (=='\n') before)
-    unless (nonblank t && maybe False matches (Map.lookup address index >>= Map.lookup line))
-      (Left ("Quotation absent at " <> Text.pack (show (address,line)) <> " " <> t))
 
 -- All method readings belong to the same class vertex. Likewise distinct
 -- locations in one document must not hide a reference cycle.
@@ -410,8 +416,10 @@ validateContent record book = do
       unresolved = Set.fromList [k | ks <- Map.elems refs, k <- ks, Map.notMember k refs]
       waiting = unread record
       keys = map snd waiting ++ map pin (documents record)
+      registered = [DocumentTarget k | (k,_) <- waiting]
+      roots = Set.fromList [DocumentTarget k | (k,v) <- waiting, packageRoot v]
   unless (all (\(k,v) -> nonblank k && validPin v) waiting && keys == nub keys &&
-          sort [DocumentTarget k | (k,_) <- waiting] == Set.toAscList unresolved)
+          all (`Map.notMember` refs) registered && sort registered == Set.toAscList (unresolved <> roots))
     (Left "Missing, duplicate or unused unread target")
   forM_ (editorial record) $ \e -> do
     let valid = case docDisposition e of
@@ -586,12 +594,28 @@ opts = defaultOptions { sumEncoding = TaggedObject "kind" "contents", constructo
 fields :: String -> Options
 fields prefix = opts { fieldLabelModifier = lower . drop (length prefix) }
 
+instance ToJSON p => ToJSON (Reading p) where
+  toJSON (ModuleReading p v m) = object ["package" .= p, "version" .= v, "module" .= m]
+  toJSON (DocumentReading d) = object ["document" .= d]
+
+instance FromJSON p => FromJSON (Reading p) where
+  parseJSON = withObject "reading" $ \o -> case KeyMap.lookup "document" o of
+    Just d | KeyMap.size o == 1 -> DocumentReading <$> parseJSON d
+    _ -> do
+      unless (all (`elem` ["module","package","version"]) (KeyMap.keys o)) (fail "Unknown reading field")
+      pkg <- o .: "package"
+      version <- maybe (built (packageName pkg)) pure =<< o .:? "version"
+      ModuleReading pkg version <$> o .: "module"
+
+built :: Text -> Parser Text
+built p = maybe (fail ("Package outside build " ++ Text.unpack p)) pure (lookup p sourceVersions)
+
 instance ToJSON LawRecord where
-  toJSON r = object ["packages" .= recordPackages r, "documents" .= documents r, "ours" .= ourStatements r, "unread" .= unread r]
+  toJSON r = object ["readings" .= recordReadings r, "ours" .= ourStatements r, "unread" .= unread r]
 instance FromJSON LawRecord where
   parseJSON = withObject "law record" $ \o -> do
-    unless (KeyMap.size o == 4) (fail "Expected packages, documents, editorial statements and unread targets")
-    LawRecord <$> o .: "packages" <*> o .: "documents" <*> o .: "ours" <*> o .: "unread"
+    unless (KeyMap.size o == 3) (fail "Expected readings, editorial statements and unread targets")
+    LawRecord <$> o .: "readings" <*> o .: "ours" <*> o .: "unread"
 instance ToJSON PackageRecord where toJSON = genericToJSON (fields "pkg")
 instance FromJSON PackageRecord where parseJSON = genericParseJSON (fields "pkg")
 instance ToJSON p => ToJSON (ModuleF p) where toJSON = genericToJSON (fields "mod")
@@ -612,7 +636,16 @@ parseSetId :: Text -> Parser LawSetId
 parseSetId = parseName (Text.pack . show) ExternalSet
 
 instance ToJSON Pin where toJSON = genericToJSON opts
-instance FromJSON Pin where parseJSON = genericParseJSON opts
+instance FromJSON Pin where
+  parseJSON v = withObject "pin" (\o -> do
+    tag <- o .: "kind" :: Parser Text
+    args <- o .: "contents"
+    unless (KeyMap.size o == 2) (fail "Unknown pin field")
+    case (tag,args :: [Value]) of
+      ("moduleSource",[String p,String m]) -> ModuleSource p <$> built p <*> pure m
+      ("release",[String p]) -> Release p <$> built p
+      ("releaseFile",[String p,String path]) -> ReleaseFile p <$> built p <*> pure path
+      _ -> genericParseJSON opts v) v
 instance ToJSON Force where toJSON = genericToJSON opts
 instance FromJSON Force where parseJSON = genericParseJSON opts
 instance ToJSON NamedHead
@@ -643,8 +676,6 @@ instance ToJSON Review where toJSON = genericToJSON opts
 instance FromJSON Review where parseJSON = genericParseJSON opts
 instance ToJSON Site where toJSON = genericToJSON opts
 instance FromJSON Site where parseJSON = genericParseJSON opts
-instance ToJSON SourceWindow where toJSON = genericToJSON opts
-instance FromJSON SourceWindow where parseJSON = genericParseJSON opts
 instance ToJSON Location where toJSON = genericToJSON opts
 instance FromJSON Location where parseJSON = genericParseJSON opts
 instance ToJSON Proposal where toJSON = genericToJSON opts

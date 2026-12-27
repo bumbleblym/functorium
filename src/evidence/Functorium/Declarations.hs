@@ -2,7 +2,7 @@
 
 module Functorium.Declarations
   ( module Functorium.Inventory
-  , headKey, headLabel, unexported, publicArgument, publicPredicate, packageVersions, declarations, declaration, classKinds, checkDeclaration, classLabel, className, plainParent, ancestors, parameterKind ) where
+  , headKey, headLabel, unexported, publicArgument, publicPredicate, packageVersions, sourceVersions, declarations, declaration, classKinds, checkDeclaration, classLabel, className, plainParent, ancestors, parameterKind ) where
 
 import Data.List (nub)
 import Data.Functor.Const (Const(..))
@@ -91,6 +91,13 @@ packageVersions =
   , (C.DistributivePackage, VERSION_distributive)
   , (C.IndexedTraversable, VERSION_indexed_traversable)
   ]
+
+-- A re-export can lead to a compiler package outside the class inventory.
+sourceVersions :: [(Text,Text)]
+sourceVersions = [(C.packageName p,v) | (p,v) <- packageVersions]
+#if MIN_VERSION_base(4,20,0)
+  ++ [("ghc-internal", VERSION_ghc_internal)]
+#endif
 
 -- No portable key exists when even one argument uses a private type.
 -- GHC's tuple and promoted list syntax are rigid literals, without

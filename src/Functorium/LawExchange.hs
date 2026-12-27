@@ -135,7 +135,7 @@ readBook versions value = do
   roles <- traverse special (Map.fromList [(r,r) | r <- [minBound..maxBound]])
   ms <- traverse (traverse (traverse passage)) (modules index)
   ds <- traverse (traverse passage) (works index)
-  let record = LawRecord
+  let record = assemble
         [PackageRecord p v [m | (pkg,m) <- ms, pkg == p] | p <- nub (map fst ms), Just v <- [Map.lookup p versions]]
         ds (statements index) (pending index)
       articlesFor (Class c) (Selection origin sel exceptions) = pure (projectArticle record c origin sel exceptions)

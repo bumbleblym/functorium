@@ -29,6 +29,7 @@ export function targetLink({kind,contents}) {
 }
 export function pinLink(pin,url,line,passage) {
   const {kind,contents:key} = pin ?? {}
+  const identifier = Array.isArray(key) ? key[0] : key
   switch (kind) {
     case 'moduleSource': {
       const [pkg,version,name] = key
@@ -42,8 +43,8 @@ export function pinLink(pin,url,line,passage) {
       const [pkg,version,path] = key
       return [pkg+' '+version+' · '+path,'https://hackage-content.haskell.org/package/'+pkg+'-'+version+'/src/'+path]
     }
-    case 'arXiv': return ['arXiv ' + key, 'https://arxiv.org/abs/' + key]
-    case 'doi': return ['DOI ' + key, 'https://doi.org/' + key]
+    case 'arXiv': return ['arXiv ' + identifier, 'https://arxiv.org/abs/' + identifier]
+    case 'doi': return ['DOI ' + identifier, 'https://doi.org/' + identifier]
     case 'retrieved': {
       const [page,date,archive,digest] = key
       return ['Retrieved '+date+(digest ? ' · SHA-256 '+digest : ''),archive ?? page]

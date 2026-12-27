@@ -175,6 +175,7 @@
     in {
       packages = forSystem (pkgs: {
         functorium = library pkgs;
+        sources = import ./nix/sources.nix { inherit pkgs; readings = ./src/laws/readings.json; };
         default = pkgs.stdenvNoCC.mkDerivation {
           pname = "functorium";
           version = "0.1.0";
@@ -255,6 +256,7 @@
 
       checks = eachSystem (system: {
         default = self.packages.${system}.default;
+        sources = self.packages.${system}.sources;
       });
     };
 }

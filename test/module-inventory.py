@@ -54,9 +54,10 @@ def inventory(output):
 
 if __name__ == "__main__":
     record = json.loads(Path("src/laws/readings.json").read_text())
-    modules = {m["name"]: m for p in record["packages"] for m in p["modules"]}
+    rows = [(r["package"], r["module"]) for r in record["readings"] if "module" in r]
+    modules = {m["name"]: m for _, m in rows}
     catalogue = {c["name"].split(".")[-1] for m in modules.values() for c in m["classes"]}
-    expected = exports({m["name"]: p["name"] for p in record["packages"] for m in p["modules"]})
+    expected = exports({m["name"]: p for p, m in rows})
     for name, module in modules.items():
         functions, classes = expected[name]
         recorded = [key for key, _ in module["functions"]]

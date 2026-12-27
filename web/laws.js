@@ -52,7 +52,7 @@ export function projectCatalogue(data) {
           if (current && wording.kind === 'denial') support.set(wording.contents[0],{kind:'byQuotation'})
           const k = key(ref)
           if (!claims.has(k)) claims.set(k,[])
-          claims.get(k).push({quotationText,wording,publication})
+          claims.get(k).push({quotationText,wording,publication,pin:entry.pin,firstLine:entry.firstLine})
           return {...entry,wording,disposition:{kind,contents:ref}}
         }
         if (reviewed && kind === 'omitted' && contents[2] != null) entry.equation = contents[2]
@@ -108,7 +108,10 @@ export function projectCatalogue(data) {
       selections.set(c.name,selection)
       const whole = cls.doc.concat(cls.methods.flatMap(([,rows]) => rows))
       const lines = whole.map(p => p.quotationText)
-      lawSources[c.name] = {...article,passage:selection.kind === 'fullPassage' ? lines.join('\n')
+      lawSources[c.name] = {...article,
+        excerpts:reviewed && selection.kind === 'fullPassage' ? whole.map(({quotationText,assertions}) =>
+          ({quotationText,pin:assertions[0].pin,firstLine:assertions[0].firstLine})) : undefined,
+        passage:selection.kind === 'fullPassage' ? lines.join('\n')
         : selection.kind === 'excerpt' ? selection.contents : summary.get(c.name)}
     }
   }
@@ -139,8 +142,11 @@ export function projectCatalogue(data) {
       if (current && owner.class) status[name].tested = trials.get(k) ?? 0
       if (owner.presentation) publication ??= statements.find(s => s.publication)?.publication
       const selection = selections.get(id)
-      if (selection?.kind === 'forLaw' && selection.contents === name)
-        lawSources[id].passage = [...new Set(statements.filter(s => !s.publication).map(s => s.quotationText))].join('\n')
+      if (selection?.kind === 'forLaw' && selection.contents === name) {
+        const excerpts = statements.filter(s => !s.publication)
+        if (reviewed) lawSources[id].excerpts = excerpts
+        lawSources[id].passage = [...new Set(excerpts.map(s => s.quotationText))].join('\n')
+      }
     }
     if (owner.class) lawSources[id].status = status
     else lawCredits[id] = status
