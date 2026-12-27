@@ -249,7 +249,7 @@ export function projectViews(data) {
       const [key,id,role] = d.contents.contents
       if (!witnesses.has(id)) throw Error('Missing law witness '+id)
       for (const t of witnesses.get(id))
-        proposalCases.push({key,role,head:t.head,model:t.instance,scope:t.law.lawName,
+        proposalCases.push({key,role,head:t.head,model:t.instance,scope:t.law.lawName,law:t.law,
           axes:t.scope?.axes,domain:t.input,result:t.result})
     }
   }

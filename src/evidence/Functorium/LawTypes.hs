@@ -6,6 +6,7 @@ module Functorium.LawTypes where
 import qualified Control.Comonad.Store as S
 import qualified Data.Functor.Contravariant.Rep as Contra
 import qualified Data.Functor.Rep as Cov
+import qualified Data.Tagged as Tagged
 import qualified Data.Key as Key
 import qualified Control.Monad.Trans.Except as Except
 import qualified Data.These as These
@@ -13,6 +14,9 @@ import Functorium.Identifiers (classSources)
 import qualified Language.Haskell.TH as TH
 
 $(mapM (\(c,_,_,n) -> TH.tySynD (TH.mkName (show c)) [] (TH.conT n)) classSources)
+
+tagged :: a -> Tagged.Tagged () a
+tagged = Tagged.Tagged
 
 type Key f = Key.Key f
 type Rep f = Cov.Rep f

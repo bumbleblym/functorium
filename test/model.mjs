@@ -348,7 +348,12 @@ if (hasLayers) {
       }
       assert.match(equations('AffineShape'),/point-preserving/)
       assert.match(equations('SingletonShape'),/is a natural transformation/)
-      assert.match(proposalDetails('SingletonShape'),/duplicate x = x &lt;\$ x/)
+      if (catalogue.schemaVersion>=14) {
+        const models = catalogue.proposalCases.filter(t=>t.key==='class/SingletonShape' && t.law)
+        assert.match(proposalDetails('SingletonShape'),/duplicate x ≡ x &lt;\$ x/)
+        for (const name of ['Tagged','Arg','(,)']) assert(models.some(m=>m.model.includes(name) && m.result==='Checked'))
+        assert(models.some(m=>m.model.includes('NonEmpty') && m.result==='Counterexample'))
+      } else assert.match(proposalDetails('SingletonShape'),/duplicate x = x &lt;\$ x/)
       assert.match(proposalDetails('AffineShape'),/f₀ \+ f₁ × a/)
       for (const id of ['SingletonShape','Representable']) {
         const page = proposalDetails(id)

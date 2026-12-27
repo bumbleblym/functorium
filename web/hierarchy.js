@@ -197,6 +197,8 @@ export function proposalDetails(id) {
   const detail = ({title,assessment,key,ids,sources}) => {
     const indirect = key.startsWith('edge/') && !changes.some(e=>e.key===key)
     const tests = observations.filter(t=>t.key===key)
+    const terms = new Set(tests.flatMap(t=>t.law?.lawOwner.class ?
+      catalogue.concepts[t.law.lawOwner.class].laws.filter(l=>l.name===t.law.lawName).map(l=>l.equation) : []))
     const derived = key.startsWith('class/')
     const ops = assessment[2].map(k=>{
       const op = operations.get(k)
@@ -208,6 +210,7 @@ export function proposalDetails(id) {
       <div class="secBody">${changedRule(key)?'<p>Rule change · '+changedRule(key)+'</p>':''}
         ${sources.map(source).join('')}
         ${ops.length ? '<p>'+(derived ? 'Derived operation · ' : 'Shared operations · ')+ops.join(', ')+'</p>' : ''}
+        ${[...terms].map(eq=>'<pre>'+esc(eq)+'</pre>').join('')}
         ${modelDetails(assessment[3],tests)}
         ${other ? button(other) : ''}
       </div></details>`

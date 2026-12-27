@@ -1058,6 +1058,7 @@ lawsExtend = Article Documented
         method "fmap" :@ (method "fmap" :@ "f") .:. method "duplicated" =:= method "duplicated" .:. method "fmap" :@ "f"
   ]
 
+type Comonad_Singleton w = forall a. w a -> w (w a)
 type Comonad_LeftCounit w = forall a. w a -> w a
 type Comonad_RightCounit w = forall a. w a -> w a
 type Comonad_Coassociativity w = forall a. w a -> w (w (w a))
@@ -1077,7 +1078,10 @@ type Comonad_CokleisliAssociativity w = forall a b c d. (w a -> b) -> (w b -> c)
 lawsComonad :: Article
 lawsComonad = Article Documented
   Editorial
-  [ Spec ''Comonad_LeftCounit $
+  [ Spec ''Comonad_Singleton $
+      Law "Singleton shape" [ForAll ("x" :| [])] $
+        method "duplicate" :@ "x" =:= method "<$" :@ "x" :@ "x"
+  , Spec ''Comonad_LeftCounit $
       Law "Left counit" [] $ method "extract" .:. method "duplicate" =:= fnId
   , Spec ''Comonad_RightCounit $
       Law "Right counit" [] $

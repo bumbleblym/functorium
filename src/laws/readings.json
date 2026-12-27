@@ -3875,7 +3875,11 @@
                   [
                     {
                       "kind": "lawAt",
-                      "contents": [{"lawOwner": {"class": "Bitraversable"}, "lawName": "Naturality for applicative transformations"}, {"kind": "every"}, "Strictly"]
+                      "contents": [
+                        {"lawOwner": {"class": "Bitraversable"}, "lawName": "Naturality for applicative transformations"},
+                        {"kind": "every"},
+                        "Strictly"
+                      ]
                     },
                     {
                       "attitude": "Requires",
@@ -5196,7 +5200,14 @@
                   [
                     {
                       "kind": "lawAt",
-                      "contents": [{"lawOwner": {"class": "Alt"}, "lawName": "Left catch"}, {"kind": "heads", "contents": [["Either a"], ["base:GHC.Conc.STM"], ["base:Prelude.IO"], ["transformers:Control.Monad.Trans.Except.ExceptT a b"]]}, "Strictly"]
+                      "contents": [
+                        {"lawOwner": {"class": "Alt"}, "lawName": "Left catch"},
+                        {
+                          "kind": "heads",
+                          "contents": [["Either a"], ["base:GHC.Conc.STM"], ["base:Prelude.IO"], ["transformers:Control.Monad.Trans.Except.ExceptT a b"]]
+                        },
+                        "Strictly"
+                      ]
                     },
                     {
                       "attitude": "Requires",
@@ -5268,7 +5279,11 @@
                   [
                     {
                       "kind": "lawAt",
-                      "contents": [{"lawOwner": {"class": "Alt"}, "lawName": "Left distribution (Apply)"}, {"kind": "heads", "contents": [["base:Data.Functor.Identity.Identity"], ["base:Prelude.Maybe"]]}, "Strictly"]
+                      "contents": [
+                        {"lawOwner": {"class": "Alt"}, "lawName": "Left distribution (Apply)"},
+                        {"kind": "heads", "contents": [["base:Data.Functor.Identity.Identity"], ["base:Prelude.Maybe"]]},
+                        "Strictly"
+                      ]
                     },
                     {
                       "attitude": "Requires",
@@ -5284,7 +5299,11 @@
                   [
                     {
                       "kind": "lawAt",
-                      "contents": [{"lawOwner": {"class": "Alt"}, "lawName": "Left catch"}, {"kind": "heads", "contents": [["base:Data.Functor.Identity.Identity"], ["base:Prelude.Maybe"]]}, "Strictly"]
+                      "contents": [
+                        {"lawOwner": {"class": "Alt"}, "lawName": "Left catch"},
+                        {"kind": "heads", "contents": [["base:Data.Functor.Identity.Identity"], ["base:Prelude.Maybe"]]},
+                        "Strictly"
+                      ]
                     },
                     {
                       "attitude": "Requires",
@@ -9308,7 +9327,11 @@
                   [
                     {
                       "kind": "lawAt",
-                      "contents": [{"lawOwner": {"class": "Zip"}, "lawName": "Converse distribution"}, {"kind": "heads", "contents": [["base:Data.List.List"]]}, "Strictly"]
+                      "contents": [
+                        {"lawOwner": {"class": "Zip"}, "lawName": "Converse distribution"},
+                        {"kind": "heads", "contents": [["base:Data.List.List"]]},
+                        "Strictly"
+                      ]
                     },
                     {
                       "attitude": "States",
@@ -11823,7 +11846,12 @@
         "documentId": "comonad-45",
         "pin": {
           "kind": "retrieved",
-          "contents": ["https://github.com/ekmett/comonad/issues/45", "2026-12-27", null, "46ed68a2c80b974e32384b62fba4f3aba2c25752b04123e7fcdc502eea7a5d58"]
+          "contents": [
+            "https://github.com/ekmett/comonad/issues/45",
+            "2026-12-27",
+            null,
+            "46ed68a2c80b974e32384b62fba4f3aba2c25752b04123e7fcdc502eea7a5d58"
+          ]
         },
         "citation": {
           "title": "ComonadApply instances for StoreT and NonEmpty violates its laws",
@@ -11841,7 +11869,11 @@
                   [
                     {
                       "kind": "lawAt",
-                      "contents": [{"lawName": "Extraction", "lawOwner": {"class": "ComonadApply"}}, {"kind": "heads", "contents": [["comonad:Control.Comonad.Trans.Store.StoreT a b"]]}, "Strictly"]
+                      "contents": [
+                        {"lawName": "Extraction", "lawOwner": {"class": "ComonadApply"}},
+                        {"kind": "heads", "contents": [["comonad:Control.Comonad.Trans.Store.StoreT a b"]]},
+                        "Strictly"
+                      ]
                     },
                     {
                       "attitude": "States",
@@ -11870,7 +11902,11 @@
                   [
                     {
                       "kind": "lawAt",
-                      "contents": [{"lawName": "Duplication", "lawOwner": {"class": "ComonadApply"}}, {"kind": "heads", "contents": [["base:Data.List.NonEmpty.NonEmpty"]]}, "Strictly"]
+                      "contents": [
+                        {"lawName": "Duplication", "lawOwner": {"class": "ComonadApply"}},
+                        {"kind": "heads", "contents": [["base:Data.List.NonEmpty.NonEmpty"]]},
+                        "Strictly"
+                      ]
                     },
                     {
                       "attitude": "States",
@@ -11899,7 +11935,11 @@
                   [
                     {
                       "kind": "lawAt",
-                      "contents": [{"lawName": "Duplication", "lawOwner": {"class": "ComonadApply"}}, {"kind": "heads", "contents": [["containers:Data.Tree.Tree"]]}, "Strictly"]
+                      "contents": [
+                        {"lawName": "Duplication", "lawOwner": {"class": "ComonadApply"}},
+                        {"kind": "heads", "contents": [["containers:Data.Tree.Tree"]]},
+                        "Strictly"
+                      ]
                     },
                     {
                       "attitude": "States",
@@ -13812,7 +13852,11 @@
             [
               {
                 "kind": "lawAt",
-                "contents": [{"lawName": "Left distribution (Apply)", "lawOwner": {"class": "Alt"}}, {"kind": "heads", "contents": [["base:Data.List.List"]]}, "Strictly"]
+                "contents": [
+                  {"lawName": "Left distribution (Apply)", "lawOwner": {"class": "Alt"}},
+                  {"kind": "heads", "contents": [["base:Data.List.List"]]},
+                  "Strictly"
+                ]
               },
               {"attitude": "States", "polarity": "Holds", "witness": "list-order"}
             ]
@@ -13826,7 +13870,11 @@
             [
               {
                 "kind": "lawAt",
-                "contents": [{"lawName": "Left distribution (Apply)", "lawOwner": {"class": "Alt"}}, {"kind": "heads", "contents": [["base:Prelude.Maybe"]]}, "Strictly"]
+                "contents": [
+                  {"lawName": "Left distribution (Apply)", "lawOwner": {"class": "Alt"}},
+                  {"kind": "heads", "contents": [["base:Prelude.Maybe"]]},
+                  "Strictly"
+                ]
               },
               {"attitude": "States", "polarity": "Holds", "witness": "one-function"}
             ]
@@ -13840,7 +13888,11 @@
             [
               {
                 "kind": "lawAt",
-                "contents": [{"lawName": "Left distribution (Apply)", "lawOwner": {"class": "Alt"}}, {"kind": "heads", "contents": [["base:Data.Functor.Identity.Identity"]]}, "Strictly"]
+                "contents": [
+                  {"lawName": "Left distribution (Apply)", "lawOwner": {"class": "Alt"}},
+                  {"kind": "heads", "contents": [["base:Data.Functor.Identity.Identity"]]},
+                  "Strictly"
+                ]
               },
               {"attitude": "States", "polarity": "Holds", "witness": "constant-choice"}
             ]
@@ -13854,7 +13906,11 @@
             [
               {
                 "kind": "lawAt",
-                "contents": [{"lawName": "Left distribution (Apply)", "lawOwner": {"class": "Alt"}}, {"kind": "heads", "contents": [["Either a"]]}, "Strictly"]
+                "contents": [
+                  {"lawName": "Left distribution (Apply)", "lawOwner": {"class": "Alt"}},
+                  {"kind": "heads", "contents": [["Either a"]]},
+                  "Strictly"
+                ]
               },
               {"attitude": "States", "polarity": "Fails", "witness": "argument-error"}
             ]
@@ -13868,7 +13924,11 @@
             [
               {
                 "kind": "lawAt",
-                "contents": [{"lawName": "Left distribution (Apply)", "lawOwner": {"class": "Alt"}}, {"kind": "heads", "contents": [["transformers:Control.Monad.Trans.Except.ExceptT a b"]]}, "Strictly"]
+                "contents": [
+                  {"lawName": "Left distribution (Apply)", "lawOwner": {"class": "Alt"}},
+                  {"kind": "heads", "contents": [["transformers:Control.Monad.Trans.Except.ExceptT a b"]]},
+                  "Strictly"
+                ]
               },
               {"attitude": "States", "polarity": "Fails", "witness": "combined-errors"}
             ]
@@ -13882,7 +13942,11 @@
             [
               {
                 "kind": "lawAt",
-                "contents": [{"lawName": "Left distribution (Apply)", "lawOwner": {"class": "Alt"}}, {"kind": "heads", "contents": [["base:Prelude.IO"]]}, "Strictly"]
+                "contents": [
+                  {"lawName": "Left distribution (Apply)", "lawOwner": {"class": "Alt"}},
+                  {"kind": "heads", "contents": [["base:Prelude.IO"]]},
+                  "Strictly"
+                ]
               },
               {"attitude": "States", "polarity": "Fails", "witness": "retry"}
             ]
@@ -13924,7 +13988,11 @@
             [
               {
                 "kind": "lawAt",
-                "contents": [{"lawName": "Left catch", "lawOwner": {"class": "Alt"}}, {"kind": "heads", "contents": [["base:Data.Functor.Identity.Identity"]]}, "Strictly"]
+                "contents": [
+                  {"lawName": "Left catch", "lawOwner": {"class": "Alt"}},
+                  {"kind": "heads", "contents": [["base:Data.Functor.Identity.Identity"]]},
+                  "Strictly"
+                ]
               },
               {"attitude": "States", "polarity": "Holds", "witness": "keep-identity"}
             ]
@@ -13952,7 +14020,11 @@
             [
               {
                 "kind": "lawAt",
-                "contents": [{"lawName": "Left catch", "lawOwner": {"class": "Alt"}}, {"kind": "heads", "contents": [["transformers:Control.Monad.Trans.Except.ExceptT a b"]]}, "Strictly"]
+                "contents": [
+                  {"lawName": "Left catch", "lawOwner": {"class": "Alt"}},
+                  {"kind": "heads", "contents": [["transformers:Control.Monad.Trans.Except.ExceptT a b"]]},
+                  "Strictly"
+                ]
               },
               {"attitude": "States", "polarity": "Holds", "witness": "first-success"}
             ]
@@ -13980,14 +14052,22 @@
             [
               {
                 "kind": "lawAt",
-                "contents": [{"lawName": "Agreement with Alternative", "lawOwner": {"class": "Alt"}}, {"kind": "heads", "contents": [["base:Prelude.IO"]]}, "Strictly"]
+                "contents": [
+                  {"lawName": "Agreement with Alternative", "lawOwner": {"class": "Alt"}},
+                  {"kind": "heads", "contents": [["base:Prelude.IO"]]},
+                  "Strictly"
+                ]
               },
               {"attitude": "States", "polarity": "Fails", "witness": "catch-range"}
             ],
             [
               {
                 "kind": "lawAt",
-                "contents": [{"lawName": "Agreement with Alternative", "lawOwner": {"class": "Alt"}}, {"kind": "heads", "contents": [["base:Prelude.IO"]]}, "Strictly"]
+                "contents": [
+                  {"lawName": "Agreement with Alternative", "lawOwner": {"class": "Alt"}},
+                  {"kind": "heads", "contents": [["base:Prelude.IO"]]},
+                  "Strictly"
+                ]
               },
               {"attitude": "States", "polarity": "Fails", "witness": "search/Alt/Agreement with Alternative/base:Prelude.IO"}
             ]
@@ -14001,14 +14081,22 @@
             [
               {
                 "kind": "lawAt",
-                "contents": [{"lawName": "Right distribution with Bind", "lawOwner": {"class": "Alt"}}, {"kind": "heads", "contents": [["base:Prelude.Maybe"]]}, "Strictly"]
+                "contents": [
+                  {"lawName": "Right distribution with Bind", "lawOwner": {"class": "Alt"}},
+                  {"kind": "heads", "contents": [["base:Prelude.Maybe"]]},
+                  "Strictly"
+                ]
               },
               {"attitude": "States", "polarity": "Fails", "witness": "reject-bind"}
             ],
             [
               {
                 "kind": "lawAt",
-                "contents": [{"lawName": "Right distribution with Monad", "lawOwner": {"class": "Alt"}}, {"kind": "heads", "contents": [["base:Prelude.Maybe"]]}, "Strictly"]
+                "contents": [
+                  {"lawName": "Right distribution with Monad", "lawOwner": {"class": "Alt"}},
+                  {"kind": "heads", "contents": [["base:Prelude.Maybe"]]},
+                  "Strictly"
+                ]
               },
               {"attitude": "States", "polarity": "Fails", "witness": "reject-monad"}
             ]
@@ -14022,14 +14110,22 @@
             [
               {
                 "kind": "lawAt",
-                "contents": [{"lawName": "Right distribution with Bind", "lawOwner": {"class": "Alt"}}, {"kind": "heads", "contents": [["base:Data.List.List"]]}, "Strictly"]
+                "contents": [
+                  {"lawName": "Right distribution with Bind", "lawOwner": {"class": "Alt"}},
+                  {"kind": "heads", "contents": [["base:Data.List.List"]]},
+                  "Strictly"
+                ]
               },
               {"attitude": "States", "polarity": "Holds", "witness": "pure-bind"}
             ],
             [
               {
                 "kind": "lawAt",
-                "contents": [{"lawName": "Right distribution with Monad", "lawOwner": {"class": "Alt"}}, {"kind": "heads", "contents": [["base:Data.List.List"]]}, "Strictly"]
+                "contents": [
+                  {"lawName": "Right distribution with Monad", "lawOwner": {"class": "Alt"}},
+                  {"kind": "heads", "contents": [["base:Data.List.List"]]},
+                  "Strictly"
+                ]
               },
               {"attitude": "States", "polarity": "Holds", "witness": "pure-monad"}
             ]
@@ -14043,7 +14139,11 @@
             [
               {
                 "kind": "lawAt",
-                "contents": [{"lawName": "Left distribution (Apply)", "lawOwner": {"class": "Alt"}}, {"kind": "heads", "contents": [["base:Prelude.IO"]]}, "Strictly"]
+                "contents": [
+                  {"lawName": "Left distribution (Apply)", "lawOwner": {"class": "Alt"}},
+                  {"kind": "heads", "contents": [["base:Prelude.IO"]]},
+                  "Strictly"
+                ]
               },
               {"attitude": "States", "polarity": "Fails", "witness": "search/Alt/Left distribution (Apply)/base:Prelude.IO"}
             ]
@@ -14057,14 +14157,22 @@
             [
               {
                 "kind": "lawAt",
-                "contents": [{"lawName": "Left catch", "lawOwner": {"class": "Alt"}}, {"kind": "heads", "contents": [["base:Data.Semigroup.Last"]]}, "Strictly"]
+                "contents": [
+                  {"lawName": "Left catch", "lawOwner": {"class": "Alt"}},
+                  {"kind": "heads", "contents": [["base:Data.Semigroup.Last"]]},
+                  "Strictly"
+                ]
               },
               {"attitude": "States", "polarity": "Fails", "witness": "search/Alt/Left catch/base:Data.Semigroup.Last"}
             ],
             [
               {
                 "kind": "lawAt",
-                "contents": [{"lawName": "Left catch", "lawOwner": {"class": "Alt"}}, {"kind": "heads", "contents": [["base:Data.Monoid.Last"]]}, "Strictly"]
+                "contents": [
+                  {"lawName": "Left catch", "lawOwner": {"class": "Alt"}},
+                  {"kind": "heads", "contents": [["base:Data.Monoid.Last"]]},
+                  "Strictly"
+                ]
               },
               {"attitude": "States", "polarity": "Fails", "witness": "search/Alt/Left catch/base:Data.Monoid.Last"}
             ]
@@ -14078,21 +14186,33 @@
             [
               {
                 "kind": "lawAt",
-                "contents": [{"lawName": "Left catch", "lawOwner": {"class": "Alt"}}, {"kind": "heads", "contents": [["containers:Data.Sequence.Seq"]]}, "Strictly"]
+                "contents": [
+                  {"lawName": "Left catch", "lawOwner": {"class": "Alt"}},
+                  {"kind": "heads", "contents": [["containers:Data.Sequence.Seq"]]},
+                  "Strictly"
+                ]
               },
               {"attitude": "States", "polarity": "Fails", "witness": "search/Alt/Left catch/containers:Data.Sequence.Seq"}
             ],
             [
               {
                 "kind": "lawAt",
-                "contents": [{"lawName": "Left catch", "lawOwner": {"class": "Alt"}}, {"kind": "heads", "contents": [["nonempty-containers:Data.Sequence.NonEmpty.NESeq"]]}, "Strictly"]
+                "contents": [
+                  {"lawName": "Left catch", "lawOwner": {"class": "Alt"}},
+                  {"kind": "heads", "contents": [["nonempty-containers:Data.Sequence.NonEmpty.NESeq"]]},
+                  "Strictly"
+                ]
               },
               {"attitude": "States", "polarity": "Fails", "witness": "search/Alt/Left catch/nonempty-containers:Data.Sequence.NonEmpty.NESeq"}
             ],
             [
               {
                 "kind": "lawAt",
-                "contents": [{"lawName": "Left catch", "lawOwner": {"class": "Alt"}}, {"kind": "heads", "contents": [["base:Data.List.NonEmpty.NonEmpty"]]}, "Strictly"]
+                "contents": [
+                  {"lawName": "Left catch", "lawOwner": {"class": "Alt"}},
+                  {"kind": "heads", "contents": [["base:Data.List.NonEmpty.NonEmpty"]]},
+                  "Strictly"
+                ]
               },
               {"attitude": "States", "polarity": "Fails", "witness": "search/Alt/Left catch/base:Data.List.NonEmpty.NonEmpty"}
             ],
@@ -14113,28 +14233,44 @@
             [
               {
                 "kind": "lawAt",
-                "contents": [{"lawName": "Right distribution with Bind", "lawOwner": {"class": "Alt"}}, {"kind": "heads", "contents": [["base:Prelude.IO"]]}, "Strictly"]
+                "contents": [
+                  {"lawName": "Right distribution with Bind", "lawOwner": {"class": "Alt"}},
+                  {"kind": "heads", "contents": [["base:Prelude.IO"]]},
+                  "Strictly"
+                ]
               },
               {"attitude": "States", "polarity": "Fails", "witness": "search/Alt/Right distribution with Bind/base:Prelude.IO"}
             ],
             [
               {
                 "kind": "lawAt",
-                "contents": [{"lawName": "Right distribution with Monad", "lawOwner": {"class": "Alt"}}, {"kind": "heads", "contents": [["base:Prelude.IO"]]}, "Strictly"]
+                "contents": [
+                  {"lawName": "Right distribution with Monad", "lawOwner": {"class": "Alt"}},
+                  {"kind": "heads", "contents": [["base:Prelude.IO"]]},
+                  "Strictly"
+                ]
               },
               {"attitude": "States", "polarity": "Fails", "witness": "search/Alt/Right distribution with Monad/base:Prelude.IO"}
             ],
             [
               {
                 "kind": "lawAt",
-                "contents": [{"lawName": "Right distribution with Bind", "lawOwner": {"class": "Alt"}}, {"kind": "heads", "contents": [["base:Prelude.Maybe"]]}, "Strictly"]
+                "contents": [
+                  {"lawName": "Right distribution with Bind", "lawOwner": {"class": "Alt"}},
+                  {"kind": "heads", "contents": [["base:Prelude.Maybe"]]},
+                  "Strictly"
+                ]
               },
               {"attitude": "States", "polarity": "Fails", "witness": "search/Alt/Right distribution with Bind/base:Prelude.Maybe"}
             ],
             [
               {
                 "kind": "lawAt",
-                "contents": [{"lawName": "Right distribution with Monad", "lawOwner": {"class": "Alt"}}, {"kind": "heads", "contents": [["base:Prelude.Maybe"]]}, "Strictly"]
+                "contents": [
+                  {"lawName": "Right distribution with Monad", "lawOwner": {"class": "Alt"}},
+                  {"kind": "heads", "contents": [["base:Prelude.Maybe"]]},
+                  "Strictly"
+                ]
               },
               {"attitude": "States", "polarity": "Fails", "witness": "search/Alt/Right distribution with Monad/base:Prelude.Maybe"}
             ]
@@ -14169,7 +14305,11 @@
             [
               {
                 "kind": "lawAt",
-                "contents": [{"lawName": "Agreement with Alternative", "lawOwner": {"class": "Plus"}}, {"kind": "heads", "contents": [["base:Prelude.IO"]]}, "Strictly"]
+                "contents": [
+                  {"lawName": "Agreement with Alternative", "lawOwner": {"class": "Plus"}},
+                  {"kind": "heads", "contents": [["base:Prelude.IO"]]},
+                  "Strictly"
+                ]
               },
               {"attitude": "States", "polarity": "Fails", "witness": "search/Plus/Agreement with Alternative/base:Prelude.IO"}
             ]
@@ -14183,7 +14323,11 @@
             [
               {
                 "kind": "lawAt",
-                "contents": [{"lawName": "Right identity", "lawOwner": {"class": "Alternative"}}, {"kind": "heads", "contents": [["base:Prelude.IO"]]}, "Strictly"]
+                "contents": [
+                  {"lawName": "Right identity", "lawOwner": {"class": "Alternative"}},
+                  {"kind": "heads", "contents": [["base:Prelude.IO"]]},
+                  "Strictly"
+                ]
               },
               {"attitude": "States", "polarity": "Fails", "witness": "search/Alternative/Right identity/base:Prelude.IO"}
             ]
@@ -14197,7 +14341,11 @@
             [
               {
                 "kind": "lawAt",
-                "contents": [{"lawName": "Right zero (documented expectation)", "lawOwner": {"class": "MonadPlus"}}, {"kind": "heads", "contents": [["base:Prelude.IO"]]}, "Strictly"]
+                "contents": [
+                  {"lawName": "Right zero (documented expectation)", "lawOwner": {"class": "MonadPlus"}},
+                  {"kind": "heads", "contents": [["base:Prelude.IO"]]},
+                  "Strictly"
+                ]
               },
               {"attitude": "States", "polarity": "Fails", "witness": "search/MonadPlus/Right zero (documented expectation)/base:Prelude.IO"}
             ]
@@ -14211,7 +14359,11 @@
             [
               {
                 "kind": "lawAt",
-                "contents": [{"lawName": "Failure as zero", "lawOwner": {"class": "MonadFail"}}, {"kind": "heads", "contents": [["base:Prelude.IO"]]}, "Strictly"]
+                "contents": [
+                  {"lawName": "Failure as zero", "lawOwner": {"class": "MonadFail"}},
+                  {"kind": "heads", "contents": [["base:Prelude.IO"]]},
+                  "Strictly"
+                ]
               },
               {"attitude": "States", "polarity": "Fails", "witness": "search/MonadFail/Failure as zero/base:Prelude.IO"}
             ]
@@ -14225,14 +14377,22 @@
             [
               {
                 "kind": "lawAt",
-                "contents": [{"lawName": "Left projection", "lawOwner": {"class": "Key.Zip"}}, {"kind": "heads", "contents": [["base:Prelude.Maybe"]]}, "Strictly"]
+                "contents": [
+                  {"lawName": "Left projection", "lawOwner": {"class": "Key.Zip"}},
+                  {"kind": "heads", "contents": [["base:Prelude.Maybe"]]},
+                  "Strictly"
+                ]
               },
               {"attitude": "States", "polarity": "Fails", "witness": "search/Key.Zip/Left projection/base:Prelude.Maybe"}
             ],
             [
               {
                 "kind": "lawAt",
-                "contents": [{"lawName": "Right projection", "lawOwner": {"class": "Key.Zip"}}, {"kind": "heads", "contents": [["base:Prelude.Maybe"]]}, "Strictly"]
+                "contents": [
+                  {"lawName": "Right projection", "lawOwner": {"class": "Key.Zip"}},
+                  {"kind": "heads", "contents": [["base:Prelude.Maybe"]]},
+                  "Strictly"
+                ]
               },
               {"attitude": "States", "polarity": "Fails", "witness": "search/Key.Zip/Right projection/base:Prelude.Maybe"}
             ]
@@ -14585,7 +14745,7 @@
           "notes": []
         },
         {
-          "quotationText": "Singleton requires exactly one position in every value. Identity qualifies and Maybe admits an empty value. Traversal needs only Functor, the constraint of a lens. Equivalently this is a Comonad with duplicate x = x <$ x.",
+          "quotationText": "Singleton requires exactly one position in every value. Identity qualifies and Maybe admits an empty value. Traversal needs only Functor, the constraint of a lens.",
           "attributions": [
             [
               {"kind": "hierarchy", "contents": {"kind": "introduce", "contents": ["SingletonShape", "exactly one"]}},
@@ -15047,35 +15207,55 @@
             [
               {
                 "kind": "lawAt",
-                "contents": [{"lawOwner": {"class": "ComonadApply"}, "lawName": "Extraction"}, {"kind": "heads", "contents": [["base:Data.List.NonEmpty.NonEmpty"]]}, "Strictly"]
+                "contents": [
+                  {"lawOwner": {"class": "ComonadApply"}, "lawName": "Extraction"},
+                  {"kind": "heads", "contents": [["base:Data.List.NonEmpty.NonEmpty"]]},
+                  "Strictly"
+                ]
               },
               {"attitude": "States", "polarity": "Holds", "witness": "nonempty-extraction"}
             ],
             [
               {
                 "kind": "lawAt",
-                "contents": [{"lawOwner": {"class": "ComonadApply"}, "lawName": "Duplication"}, {"kind": "heads", "contents": [["base:Data.List.NonEmpty.NonEmpty"]]}, "Strictly"]
+                "contents": [
+                  {"lawOwner": {"class": "ComonadApply"}, "lawName": "Duplication"},
+                  {"kind": "heads", "contents": [["base:Data.List.NonEmpty.NonEmpty"]]},
+                  "Strictly"
+                ]
               },
               {"attitude": "States", "polarity": "Fails", "witness": "nonempty-duplication"}
             ],
             [
               {
                 "kind": "lawAt",
-                "contents": [{"lawOwner": {"class": "ComonadApply"}, "lawName": "Duplication"}, {"kind": "heads", "contents": [["base:Data.List.NonEmpty.NonEmpty"]]}, "Strictly"]
+                "contents": [
+                  {"lawOwner": {"class": "ComonadApply"}, "lawName": "Duplication"},
+                  {"kind": "heads", "contents": [["base:Data.List.NonEmpty.NonEmpty"]]},
+                  "Strictly"
+                ]
               },
               {"attitude": "States", "polarity": "Fails", "witness": "nonempty-45"}
             ],
             [
               {
                 "kind": "lawAt",
-                "contents": [{"lawOwner": {"class": "ComonadApply"}, "lawName": "Duplication"}, {"kind": "heads", "contents": [["containers:Data.Tree.Tree"]]}, "Strictly"]
+                "contents": [
+                  {"lawOwner": {"class": "ComonadApply"}, "lawName": "Duplication"},
+                  {"kind": "heads", "contents": [["containers:Data.Tree.Tree"]]},
+                  "Strictly"
+                ]
               },
               {"attitude": "States", "polarity": "Fails", "witness": "tree-45"}
             ],
             [
               {
                 "kind": "lawAt",
-                "contents": [{"lawOwner": {"class": "ComonadApply"}, "lawName": "Extraction"}, {"kind": "heads", "contents": [["comonad:Control.Comonad.Trans.Store.StoreT a b"]]}, "Strictly"]
+                "contents": [
+                  {"lawOwner": {"class": "ComonadApply"}, "lawName": "Extraction"},
+                  {"kind": "heads", "contents": [["comonad:Control.Comonad.Trans.Store.StoreT a b"]]},
+                  "Strictly"
+                ]
               },
               {"attitude": "States", "polarity": "Fails", "witness": "store-45"}
             ]
@@ -15164,7 +15344,11 @@
             [
               {
                 "kind": "lawAt",
-                "contents": [{"lawOwner": {"class": "Alt"}, "lawName": "Left distribution (Apply)"}, {"kind": "heads", "contents": [["base:Data.List.List"]]}, "Strictly"]
+                "contents": [
+                  {"lawOwner": {"class": "Alt"}, "lawName": "Left distribution (Apply)"},
+                  {"kind": "heads", "contents": [["base:Data.List.List"]]},
+                  "Strictly"
+                ]
               },
               {"attitude": "States", "polarity": "Holds", "witness": "list-distribution"}
             ],
@@ -15328,7 +15512,11 @@
             [
               {
                 "kind": "lawAt",
-                "contents": [{"lawOwner": {"class": "MonadZip"}, "lawName": "Agreement with Apply pairing"}, {"kind": "heads", "contents": [["base:Data.List.List"]]}, "Strictly"]
+                "contents": [
+                  {"lawOwner": {"class": "MonadZip"}, "lawName": "Agreement with Apply pairing"},
+                  {"kind": "heads", "contents": [["base:Data.List.List"]]},
+                  "Strictly"
+                ]
               },
               {"attitude": "States", "polarity": "Fails", "witness": "zip-apply"}
             ]
@@ -15342,7 +15530,11 @@
             [
               {
                 "kind": "lawAt",
-                "contents": [{"lawOwner": {"class": "Alt"}, "lawName": "Distribution over argument choice"}, {"kind": "heads", "contents": [["base:Data.List.List"]]}, "Strictly"]
+                "contents": [
+                  {"lawOwner": {"class": "Alt"}, "lawName": "Distribution over argument choice"},
+                  {"kind": "heads", "contents": [["base:Data.List.List"]]},
+                  "Strictly"
+                ]
               },
               {"attitude": "States", "polarity": "Fails", "witness": "choice-order"}
             ]
@@ -15356,7 +15548,11 @@
             [
               {
                 "kind": "lawAt",
-                "contents": [{"lawOwner": {"class": "Applicative"}, "lawName": "Project after pairing"}, {"kind": "heads", "contents": [["(->) a"]]}, "Strictly"]
+                "contents": [
+                  {"lawOwner": {"class": "Applicative"}, "lawName": "Project after pairing"},
+                  {"kind": "heads", "contents": [["(->) a"]]},
+                  "Strictly"
+                ]
               },
               {"attitude": "States", "polarity": "Holds", "witness": "reader0"}
             ]
@@ -15370,7 +15566,11 @@
             [
               {
                 "kind": "lawAt",
-                "contents": [{"lawOwner": {"class": "Applicative"}, "lawName": "Pair after projection"}, {"kind": "heads", "contents": [["(->) a"]]}, "Strictly"]
+                "contents": [
+                  {"lawOwner": {"class": "Applicative"}, "lawName": "Pair after projection"},
+                  {"kind": "heads", "contents": [["(->) a"]]},
+                  "Strictly"
+                ]
               },
               {"attitude": "States", "polarity": "Holds", "witness": "reader1"}
             ]
@@ -15384,7 +15584,11 @@
             [
               {
                 "kind": "lawAt",
-                "contents": [{"lawOwner": {"class": "Applicative"}, "lawName": "Discard after injection"}, {"kind": "heads", "contents": [["(->) a"]]}, "Strictly"]
+                "contents": [
+                  {"lawOwner": {"class": "Applicative"}, "lawName": "Discard after injection"},
+                  {"kind": "heads", "contents": [["(->) a"]]},
+                  "Strictly"
+                ]
               },
               {"attitude": "States", "polarity": "Holds", "witness": "reader2"}
             ]
@@ -15398,7 +15602,11 @@
             [
               {
                 "kind": "lawAt",
-                "contents": [{"lawOwner": {"class": "Applicative"}, "lawName": "Inject after discard"}, {"kind": "heads", "contents": [["(->) a"]]}, "Strictly"]
+                "contents": [
+                  {"lawOwner": {"class": "Applicative"}, "lawName": "Inject after discard"},
+                  {"kind": "heads", "contents": [["(->) a"]]},
+                  "Strictly"
+                ]
               },
               {"attitude": "States", "polarity": "Holds", "witness": "reader3"}
             ]
@@ -15412,7 +15620,11 @@
             [
               {
                 "kind": "lawAt",
-                "contents": [{"lawOwner": {"class": "Applicative"}, "lawName": "Project after pairing"}, {"kind": "heads", "contents": [["base:Prelude.Maybe"]]}, "Strictly"]
+                "contents": [
+                  {"lawOwner": {"class": "Applicative"}, "lawName": "Project after pairing"},
+                  {"kind": "heads", "contents": [["base:Prelude.Maybe"]]},
+                  "Strictly"
+                ]
               },
               {"attitude": "States", "polarity": "Fails", "witness": "maybe0"}
             ]
@@ -15426,7 +15638,11 @@
             [
               {
                 "kind": "lawAt",
-                "contents": [{"lawOwner": {"class": "Applicative"}, "lawName": "Pair after projection"}, {"kind": "heads", "contents": [["base:Prelude.Maybe"]]}, "Strictly"]
+                "contents": [
+                  {"lawOwner": {"class": "Applicative"}, "lawName": "Pair after projection"},
+                  {"kind": "heads", "contents": [["base:Prelude.Maybe"]]},
+                  "Strictly"
+                ]
               },
               {"attitude": "States", "polarity": "Holds", "witness": "maybe1"}
             ]
@@ -15440,7 +15656,11 @@
             [
               {
                 "kind": "lawAt",
-                "contents": [{"lawOwner": {"class": "Applicative"}, "lawName": "Discard after injection"}, {"kind": "heads", "contents": [["base:Prelude.Maybe"]]}, "Strictly"]
+                "contents": [
+                  {"lawOwner": {"class": "Applicative"}, "lawName": "Discard after injection"},
+                  {"kind": "heads", "contents": [["base:Prelude.Maybe"]]},
+                  "Strictly"
+                ]
               },
               {"attitude": "States", "polarity": "Holds", "witness": "maybe2"}
             ]
@@ -15454,7 +15674,11 @@
             [
               {
                 "kind": "lawAt",
-                "contents": [{"lawOwner": {"class": "Applicative"}, "lawName": "Inject after discard"}, {"kind": "heads", "contents": [["base:Prelude.Maybe"]]}, "Strictly"]
+                "contents": [
+                  {"lawOwner": {"class": "Applicative"}, "lawName": "Inject after discard"},
+                  {"kind": "heads", "contents": [["base:Prelude.Maybe"]]},
+                  "Strictly"
+                ]
               },
               {"attitude": "States", "polarity": "Fails", "witness": "maybe3"}
             ]
@@ -15468,7 +15692,11 @@
             [
               {
                 "kind": "lawAt",
-                "contents": [{"lawOwner": {"class": "Applicative"}, "lawName": "Project after pairing"}, {"kind": "heads", "contents": [["base:Data.List.List"]]}, "Strictly"]
+                "contents": [
+                  {"lawOwner": {"class": "Applicative"}, "lawName": "Project after pairing"},
+                  {"kind": "heads", "contents": [["base:Data.List.List"]]},
+                  "Strictly"
+                ]
               },
               {"attitude": "States", "polarity": "Fails", "witness": "list0"}
             ]
@@ -15482,7 +15710,11 @@
             [
               {
                 "kind": "lawAt",
-                "contents": [{"lawOwner": {"class": "Applicative"}, "lawName": "Pair after projection"}, {"kind": "heads", "contents": [["base:Data.List.List"]]}, "Strictly"]
+                "contents": [
+                  {"lawOwner": {"class": "Applicative"}, "lawName": "Pair after projection"},
+                  {"kind": "heads", "contents": [["base:Data.List.List"]]},
+                  "Strictly"
+                ]
               },
               {"attitude": "States", "polarity": "Fails", "witness": "list1"}
             ]
@@ -15496,7 +15728,11 @@
             [
               {
                 "kind": "lawAt",
-                "contents": [{"lawOwner": {"class": "Applicative"}, "lawName": "Discard after injection"}, {"kind": "heads", "contents": [["base:Data.List.List"]]}, "Strictly"]
+                "contents": [
+                  {"lawOwner": {"class": "Applicative"}, "lawName": "Discard after injection"},
+                  {"kind": "heads", "contents": [["base:Data.List.List"]]},
+                  "Strictly"
+                ]
               },
               {"attitude": "States", "polarity": "Holds", "witness": "list2"}
             ]
@@ -15510,7 +15746,11 @@
             [
               {
                 "kind": "lawAt",
-                "contents": [{"lawOwner": {"class": "Applicative"}, "lawName": "Inject after discard"}, {"kind": "heads", "contents": [["base:Data.List.List"]]}, "Strictly"]
+                "contents": [
+                  {"lawOwner": {"class": "Applicative"}, "lawName": "Inject after discard"},
+                  {"kind": "heads", "contents": [["base:Data.List.List"]]},
+                  "Strictly"
+                ]
               },
               {"attitude": "States", "polarity": "Fails", "witness": "list3"}
             ]
@@ -15546,6 +15786,73 @@
             [
               {"kind": "modelAt", "contents": ["class/Phantom", "const"]},
               {"attitude": "States", "polarity": "Holds", "witness": "model/class/Phantom/const"}
+            ]
+          ],
+          "references": [],
+          "notes": []
+        },
+        {
+          "quotationText": "This equation characterises the singleton comonads. Every position sees the same context. A list with two positions sees a shorter suffix at the second.",
+          "attributions": [
+            [
+              {"kind": "lawAt", "contents": [{"lawOwner": {"class": "Comonad"}, "lawName": "Singleton shape"}, {"kind": "every"}, "Strictly"]},
+              {"attitude": "States", "polarity": "Holds", "original": ["Proposed", "Structural"]}
+            ],
+            [
+              {
+                "kind": "lawAt",
+                "contents": [{"lawOwner": {"class": "Comonad"}, "lawName": "Singleton shape"}, {"kind": "heads", "contents": [["(,) a"]]}, "Strictly"]
+              },
+              {"attitude": "States", "polarity": "Holds", "witness": "singleton-pair"}
+            ],
+            [
+              {"kind": "hierarchy", "contents": {"kind": "usesWitness", "contents": ["class/SingletonShape", "singleton-pair", "Witness"]}},
+              {"attitude": "States", "polarity": "Holds"}
+            ],
+            [
+              {
+                "kind": "lawAt",
+                "contents": [
+                  {"lawOwner": {"class": "Comonad"}, "lawName": "Singleton shape"},
+                  {"kind": "heads", "contents": [["base:Data.Semigroup.Arg a"]]},
+                  "Strictly"
+                ]
+              },
+              {"attitude": "States", "polarity": "Holds", "witness": "singleton-arg"}
+            ],
+            [
+              {"kind": "hierarchy", "contents": {"kind": "usesWitness", "contents": ["class/SingletonShape", "singleton-arg", "Witness"]}},
+              {"attitude": "States", "polarity": "Holds"}
+            ],
+            [
+              {
+                "kind": "lawAt",
+                "contents": [
+                  {"lawOwner": {"class": "Comonad"}, "lawName": "Singleton shape"},
+                  {"kind": "heads", "contents": [["tagged:Data.Tagged.Tagged a"]]},
+                  "Strictly"
+                ]
+              },
+              {"attitude": "States", "polarity": "Holds", "witness": "singleton-tagged"}
+            ],
+            [
+              {"kind": "hierarchy", "contents": {"kind": "usesWitness", "contents": ["class/SingletonShape", "singleton-tagged", "Witness"]}},
+              {"attitude": "States", "polarity": "Holds"}
+            ],
+            [
+              {
+                "kind": "lawAt",
+                "contents": [
+                  {"lawOwner": {"class": "Comonad"}, "lawName": "Singleton shape"},
+                  {"kind": "heads", "contents": [["base:Data.List.NonEmpty.NonEmpty"]]},
+                  "Strictly"
+                ]
+              },
+              {"attitude": "States", "polarity": "Fails", "witness": "singleton-many"}
+            ],
+            [
+              {"kind": "hierarchy", "contents": {"kind": "usesWitness", "contents": ["class/SingletonShape", "singleton-many", "Contrast"]}},
+              {"attitude": "States", "polarity": "Holds"}
             ]
           ],
           "references": [],

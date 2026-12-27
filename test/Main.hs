@@ -553,6 +553,7 @@ checkHierarchy = do
         swap Witness = Contrast
         swap Contrast = Witness
         invert (Models k m e) = Models k m (swap e)
+        invert (Proposes (UsesWitness k w e)) = Proposes (UsesWitness k w (swap e))
         invert d = d
         changed = [p { conclusions = fmap invert (conclusions p) } | p <- own]
         inverted = hierarchy catalogue { lawRecord = record { ourStatements = changed } }
@@ -566,6 +567,11 @@ checkHierarchy = do
          Left _ -> False
          Right g -> let (_,_,_,ts) = H.assessments g Map.! "class/SingletonShape"
                     in length ts >= 2 && all (\(_,_,f,_) -> f == Falsified) ts
+  check "singleton duplication checks both fields and rejects a second position" $
+    let ts = [t | t <- lawCases catalogue, LawSubject (LawRef (ClassOwner Comonad) "Singleton shape") <- [caseSubject t]]
+    in all (\w -> any (\t -> caseSupport t == w && assessHead ByType [t] == (Checked,Passed)) ts)
+         ["singleton-pair","singleton-tagged","singleton-arg"] &&
+       any (\t -> caseSupport t == "singleton-many" && caseOutcome t == Differs) ts
   check "slots resolve methods and shared laws and derive parents or conjunctions" $
     let slots = H.slotParents graph
         wrong = SlotFamily ComonadApply "<@>" (ApplicationOf "Comonad") ["Keep right"]

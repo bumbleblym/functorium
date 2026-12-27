@@ -13,6 +13,7 @@ import Data.Functor.Identity (Identity (..))
 import Data.IORef
 import Data.List.NonEmpty (NonEmpty(..))
 import Data.Tree (Tree(..))
+import Data.Semigroup (Arg(..))
 import Data.Proxy (Proxy (..))
 import Data.Text (Text)
 import qualified Data.Text as Text
@@ -31,7 +32,7 @@ import Functorium.Law.Check
 import qualified Functorium.LawTypes as T
 import qualified Functorium.Term as Term
 
-$(experiments [''ComonadApply_Extraction, ''ComonadApply_Duplication,
+$(experiments [''Comonad_Singleton, ''ComonadApply_Extraction, ''ComonadApply_Duplication,
                ''Alt_RightDistributionWithApply, ''Alt_LeftCatch, ''Alt_AgreementWithAlternative,
                ''Alt_RightDistributionWithBind, ''Alt_RightDistributionWithMonad, ''Zip_Converse,
                ''Alt_ArgumentChoice, ''MonadZip_ApplyPair,
@@ -62,7 +63,8 @@ instanceFor :: forall f a. Typeable f => Sides f a -> IO [Text]
 instanceFor (Sides ref _ _ _) = do
   let constructor = typeRepTyCon (typeRep (Proxy @f))
       identity = (Just (tyConPackage constructor), Just (tyConModule constructor), tyConName constructor)
-      matches = [Term.Former Term.Fun | constructor == typeRepTyCon (typeRep (Proxy @((->) Bool)))] ++
+      matches = [Term.Former (Term.Tensor Term.Product) | constructor == typeRepTyCon (typeRep (Proxy @((,) Bool)))] ++
+                [Term.Former Term.Fun | constructor == typeRepTyCon (typeRep (Proxy @((->) Bool)))] ++
                 [h | n <- Map.keys C.byGHC,
                   (H.namePackage n,H.nameModule n,H.nameBase n) == identity,
                   Right (Term.App h []) <- [fromTH (H.ConT n)]]
@@ -129,6 +131,17 @@ observeBook = do
   fallback <- table "maybe-catch" "Every Bool and Maybe Bool"
     [(x,y) | x <- bits,y <- Nothing : map Just bits] (uncurry catchLaw)
   failed <- observe "list-catch" "a = False, b = [True]" Differs (catchLaw False [True])
+  -- Arg's Eq compares only its first field. Observe both layers and
+  -- the payload, including in the negative multi-position control.
+  let unArg (Arg e (Arg d x)) = (e,d,x)
+      singleton x = observe_Comonad_Singleton x
+  shapes <- sequence
+    [ domainTable "singleton-pair" "All Boolean environments and payloads" (axis bits `cross` axis bits) singleton
+    , domainTable "singleton-tagged" "All tagged Booleans" (axis bits) (singleton . T.tagged)
+    , domainTable "singleton-arg" "All Boolean keys and payloads" (axis bits `cross` axis bits)
+        (fmap unArg . singleton . uncurry Arg)
+    , measuredTable Differs "singleton-many" "All two-position Boolean lists" (axis bits `cross` axis bits)
+        (\(x,y) -> singleton (x :| [y])) ]
   more <- interactionCases
   -- Keep the complete bounded Cartesian experiment with the declared
   -- instance. The concrete witness below also shows the two result trees.
@@ -139,7 +152,7 @@ observeBook = do
     \(p,q) -> observe_ComonadApply_Extraction (fmap applyMap p) q
   dup <- measuredTable Differs "nonempty-duplication" bounds ne $
     \(p,q) -> observe_ComonadApply_Duplication (fmap applyMap p) q
-  ((branch : fallback : failed : ext : dup : more ++ compatibleModels) ++) <$> sequence
+  ((branch : fallback : failed : ext : dup : shapes ++ more ++ compatibleModels) ++) <$> sequence
     [ reason "nonempty-45" "p = (+1) :| [(*10)], q = 1 :| [2]" Differs
         (observe_ComonadApply_Duplication (inc :| [(*10)]) (1 :| [2]))
     , reason "tree-45" "p = Node (+1) [Node (*10) []], q = Node 1 [Node 2 []]" Differs
