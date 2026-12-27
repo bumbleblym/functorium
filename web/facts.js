@@ -23,6 +23,7 @@ export function sourceViews(data) {
     throw Error('Expected a proposition index')
   const {readings,propositions,pending} = facts
   const modules = [], works = [], statements = [], observations = [], quotations = [], claims = []
+  const candidates = new Map()
   const sources = [], identities = new Set(), witnesses = new Set(), conflicts = [], reports = []
   const passage = (p,local=false)=>{
     if (!p.quotationTextAt.trim() || local===!!p.position) throw Error('Invalid source passage')
@@ -57,6 +58,10 @@ export function sourceViews(data) {
     const {proposition:p,attributions:as,evidence:ts} = row
     if (!as.length || identities.has(key(p))) throw Error('Empty or duplicate proposition')
     identities.add(key(p))
+    if (row.candidates) {
+      if (p.kind!=='hierarchy' || p.contents.kind!=='fillSlot') throw Error('Misplaced slot trials')
+      candidates.set(p.contents.contents[0],row.candidates)
+    }
     const [owner,extent,precision] = p.kind==='hierarchy'?[]:p.contents, model = p.kind==='modelAt'
     const hs = model ? [[extent]] : extent?.kind==='heads' ? extent.contents : []
     const head = hs[0]
@@ -114,5 +119,5 @@ export function sourceViews(data) {
       items[i]=ids.get(key(d))
     }
   }
-  return {...data,conflicts,reports,edition,lawBook:{...book,modules,works,statements,claims,quotations,observations,pending}}
+  return {...data,candidates,conflicts,reports,edition,lawBook:{...book,modules,works,statements,claims,quotations,observations,pending}}
 }

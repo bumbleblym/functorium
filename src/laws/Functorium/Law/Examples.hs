@@ -5,7 +5,7 @@
 
 -- | Authored experiments. Their generated functions carry the law key and
 -- the type of its bound parameter, so neither is copied into a fixture.
-module Functorium.Law.Examples (observeBook, knownHead) where
+module Functorium.Law.Examples (observeBook, knownHead, applications) where
 
 import Control.Exception (ErrorCall (..), try, throwIO)
 import Control.Monad (unless)
@@ -24,8 +24,8 @@ import qualified Language.Haskell.TH as H
 import Functorium.Declarations
 import Functorium.Reification (fromTH)
 import Functorium.Law
-import Functorium.Identifiers (ClassId(Comonad))
-import Functorium.ProposalEvidence (applicationModels, Inputs, axis, cross, checkDomain, firstInput)
+import Functorium.Identifiers (ClassId(ComonadApply))
+import Functorium.ProposalEvidence (applicationModels, Operation, Trial, Inputs, axis, cross, checkDomain, firstInput)
 import Functorium.Law.Typed (book)
 import Functorium.Law.Book
 import Functorium.Law.Check
@@ -39,16 +39,10 @@ $(experiments [''Comonad_Singleton, ''ComonadApply_Extraction, ''ComonadApply_Du
                ''Applicative_ProjectPair, ''Applicative_PairProjections,
                ''Applicative_DiscardUnit, ''Applicative_RebuildUnit])
 
-$(applicationTerms Comonad "<@>" [''ComonadApply_Extraction, ''ComonadApply_Duplication])
+$(applicationTerms ComonadApply)
 
-compatibleModels :: [Observation]
-compatibleModels = applicationModels evaluate record
-  where
-    evaluate op p q =
-      let Sides _ _ a b = slot_ComonadApply_Extraction op p q
-          Sides _ _ c d = slot_ComonadApply_Duplication op p q
-      in (a,b,c,d)
-    record key model domain = exhaustive (ProposalSubject key) [model] domain (modelId key model)
+applications :: [(Operation,Text,Text,Trial)]
+applications = applicationModels $(applicationPredicate ComonadApply)
 
 -- Each owner is checked at the class dictionary used to type its terms.
 declaredHeads :: LawRef -> [([Term.Term],[Text])]
@@ -152,7 +146,7 @@ observeBook = do
     \(p,q) -> observe_ComonadApply_Extraction (fmap applyMap p) q
   dup <- measuredTable Differs "nonempty-duplication" bounds ne $
     \(p,q) -> observe_ComonadApply_Duplication (fmap applyMap p) q
-  ((branch : fallback : failed : ext : dup : shapes ++ more ++ compatibleModels) ++) <$> sequence
+  ((branch : fallback : failed : ext : dup : shapes ++ more) ++) <$> sequence
     [ reason "nonempty-45" "p = (+1) :| [(*10)], q = 1 :| [2]" Differs
         (observe_ComonadApply_Duplication (inc :| [(*10)]) (1 :| [2]))
     , reason "tree-45" "p = Node (+1) [Node (*10) []], q = Node 1 [Node 2 []]" Differs

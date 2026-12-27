@@ -341,6 +341,10 @@ if (hasLayers) {
       assert.match(proposalDetails('ComonadZip'),/retracting zip/)
       assert.match(html,/Store · left focus/)
       if (catalogue.schemaVersion>=14) {
+        const split = id=>[...slots.get(id).results].filter(([,t])=>t.result==='Checked').map(([name])=>name).sort()
+        assert.deepEqual(split('ComonadApply'),['Env','Identity','Traced'])
+        assert.deepEqual(split('ComonadZip'),['Identity','NonEmpty','Traced','Tree'])
+        for (const name of ['NonEmpty','Tree']) assert.equal(slots.get('ComonadApply').results.get(name).result,'Counterexample')
         assert(!prerequisites('ComonadZip',proposed).slots.has('Apply'))
         assert.deepEqual(slots.get('Traversable1').parents,['Traversable'])
         assert.match(equations('Traversable1'),/ApplyTransformation/)

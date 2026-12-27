@@ -413,7 +413,28 @@ function instantiate(data,definitions,env,methods) {
         throw Error('Missing slot law '+owner+' '+name)
       return projectLaw(tree,local,methods(owner))
     })
-    slots.set(target,{owner,signature,operation,equations,parents})
+    const results = new Map()
+    if (derived && shape.kind==='applicationOf') {
+      const tests = data.candidates.get(target)
+      if (!tests || !Object.keys(tests).length) throw Error('Missing slot trials')
+      const witnessed = new Map(data.lawBook.observations.filter(t=>t.subject.proposal?.split('/').at(-1)===target)
+        .map(t=>[t.support,t]))
+      for (const [name,{kind,contents}] of Object.entries(tests)) {
+        let t
+        if (kind==='reuses') {
+          t=witnessed.get(contents)
+          if (!t || t.instance[0]!==name) throw Error('Invalid slot evidence')
+          witnessed.delete(contents)
+        } else {
+          const [input,left,right,scope]=contents
+          if (kind!=='measured' || scope.kind!=='exhaustive' || !scope.axes) throw Error('Invalid slot trial')
+          t={input,left,right,scope}
+        }
+        results.set(name,{result:witnessResult(t),scope:t.scope,domain:t.input})
+      }
+      if (witnessed.size) throw Error('Missing slot model')
+    }
+    slots.set(target,{owner,signature,operation,equations,parents,results})
   }
   return slots
 }

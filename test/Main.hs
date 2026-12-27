@@ -773,7 +773,7 @@ checkCatalogue = do
         | p <- recordPackages audit] [] [] []
       regroup tree ps =
         let r = assemble ps (documents tree) (ourStatements tree) (unread tree)
-        in r { recordReadings = recordReadings r ++ [e | e@LocalReading{} <- recordReadings tree] }
+        in r { slotRuns = slotRuns tree, recordReadings = recordReadings r ++ [e | e@LocalReading{} <- recordReadings tree] }
       edit f tree = regroup tree (map f (recordPackages tree))
       withDocs tree ds = assemble (recordPackages tree) ds (ourStatements tree) (unread tree)
       digest = Text.replicate 64 "a"

@@ -170,11 +170,15 @@ function slotDetails(id) {
   const equationsText = equations.length ? equations.map(law=>
     '<div class="law"><h4>'+esc(law.name)+'</h4><pre>'+esc(law.equation)+'</pre></div>').join('') :
     '<p>No compatibility equations. The two constraints stand independently.</p>'+parents.map(button).join(' + ')
+  const trials = [...slot.results].map(([carrier,{result,scope,domain}])=>
+    '<li><code>'+esc(carrier)+'</code> · <strong>'+esc(result==='Counterexample'?'Fails':result)+'</strong>'+
+    '<small>'+esc(domain)+'</small>'+domainDetails(scope.axes)+'</li>')
   const example = guide.snippets[id]
   const code = example && candidates.has(id) ? '<details><summary>Traversal in Haskell</summary>'+
     codeBlock(example,id,'{-# LANGUAGE RankNTypes #-}'+(id==='AffineShape'?'\n'+guide.snippets.SingletonShape:''))+'</details>' : ''
   return '<section class="slotLaws"><h3>Operation slot</h3><pre>'+esc(signature)+'</pre>'+
     (operation?'<pre>'+esc(operation)+'</pre>':'')+equationsText+code+
+    (trials.length?'<h4>Compatibility on the tested domains</h4><ul class="slotTrials">'+trials.join('')+'</ul>':'')+
     (siblings.length?'<p>Same laws · '+siblings.map(([k])=>button(k)).join(' ')+'</p>':'')+
     (id!==owner ? '<small>'+referenceText(familySources.get(owner))+'</small>':'')+'</section>'
 }

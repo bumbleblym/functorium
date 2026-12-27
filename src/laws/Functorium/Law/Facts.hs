@@ -16,6 +16,8 @@ import Data.Text (Text)
 import qualified Data.Text as T
 import Data.Traversable (mapAccumL)
 import Functorium.Law.Reading
+import Functorium.Declarations (classLabel)
+import qualified Functorium.ProposalEvidence as P
 import GHC.Generics (Generic)
 
 -- A signed proposition is (polarity, proposition). Intern the unsigned
@@ -34,7 +36,7 @@ data WordsAt = WordsAt { quotationTextAt :: Text, position :: Maybe Site
 data Inline = Inline WordsAt [(Proposition,Credit)]
 data Authored = Authored [Reading Inline] [(Text,Pin)]
 data Result = Result Text Text Text Text WitnessScope deriving (Eq,Show,Generic)
-data Row = Row { proposition :: Proposition, attributions :: [(Int,Credit)], evidence :: [Result] }
+data Row = Row { proposition :: Proposition, attributions :: [(Int,Credit)], evidence :: [Result], candidates :: Maybe (M.Map Text SlotTrial) }
   deriving (Eq,Show,Generic)
 data Normal = Normal { readings :: [Reading WordsAt], propositions :: [Row], pending :: [(Text,Pin)] }
   deriving (Eq,Show,Generic)
@@ -68,8 +70,27 @@ instance FromJSON Normal where parseJSON = genericParseJSON opts
 number :: [Reading a] -> [Reading (Int,a)]
 number = snd . mapAccumL (mapAccumL (\i a -> (i+1,(i,a)))) 0
 
-compile :: Authored -> [Observation] -> Normal
-compile (Authored rs waiting) cases = Normal (map (fmap wordsAt) rs) rows waiting
+-- Bind trials to the credited slot, independently of whether anyone
+-- proposed the carrier as a witness. A failed interpretation need not be a
+-- model. It remains evidence, with its full domain, on the slot itself.
+compile :: Authored -> [Observation] -> [(P.Operation,Text,Text,P.Trial)] -> Normal
+compile authored@(Authored rs _) direct trials = indexFrom authored (direct ++ models) runs
+  where
+    props = [p | r <- rs,Inline _ cs <- toList r,(p,_) <- cs]
+    links = [(target,op,k) | Hierarchy (FillSlot target c b) <- props,
+             any (\p -> case p of Hierarchy (FillSlot _ d ViaMethod{}) -> d == c; _ -> False) props,
+             (op,k) <- case b of
+               ViaMethod d _ -> [(P.Declared,"edge/" <> classLabel d <> "/" <> target)]
+               ViaZip _ -> [(P.Zipped,"class/" <> target)]
+               _ -> []]
+    results = [(target,n,t,ModelAt k n `elem` props) | (target,op,k) <- links, (b,n,domain,test) <- trials,
+               op == b, let t = exhaustive (ProposalSubject k) [n] domain (modelId k n) test]
+    models = [t | (_,_,t,True) <- results]
+    runs = M.fromListWith M.union [(target,M.singleton n (if linked then Reuses (caseSupport t)
+            else Measured (caseInput t) (caseLeft t) (caseRight t) (caseScope t))) | (target,n,t,linked) <- results]
+
+indexFrom :: Authored -> [Observation] -> M.Map Text (M.Map Text SlotTrial) -> Normal
+indexFrom (Authored rs waiting) cases runs = Normal (map (fmap wordsAt) rs) rows waiting
   where
     wordsAt (Inline w _) = w
     credits = M.fromListWith (flip (++)) [(p,[(i,c)]) | r <- number rs,
@@ -79,7 +100,9 @@ compile (Authored rs waiting) cases = Normal (map (fmap wordsAt) rs) rows waitin
     subject t = case caseSubject t of
       LawSubject r -> LawAt r (Heads [caseInstance t]) Strictly
       ProposalSubject k -> ModelAt k (T.unwords (caseInstance t))
-    rows = [Row p (M.findWithDefault [] p credits) (M.findWithDefault [] p results)
+    matrix (Hierarchy (FillSlot target _ _)) = M.lookup target runs
+    matrix _ = Nothing
+    rows = [Row p (M.findWithDefault [] p credits) (M.findWithDefault [] p results) (matrix p)
            | p <- M.keys (M.union (fmap (const ()) credits) (fmap (const ()) results))]
 
 project :: Normal -> Parser (LawRecord,[Observation])
@@ -87,7 +110,7 @@ project index = do
   let rows = propositions index
       sources = number (readings index)
       bySource = M.fromListWith (flip (++))
-        [(i,[(p,c)]) | Row p cs _ <- rows, (i,c) <- cs]
+        [(i,[(p,c)]) | Row p cs _ _ <- rows, (i,c) <- cs]
       items (i,WordsAt t loc refs notes) = do
         unless (all note notes) (fail "Only coverage notes belong here")
         cs <- mapM interpret (M.findWithDefault [] i bySource)
@@ -107,7 +130,7 @@ project index = do
         pure (EditorialStatement t xs)
   let keys = map proposition rows
   unless (keys == M.keys (M.fromList [(k,()) | k <- keys])) (fail "Duplicate or unordered proposition")
-  forM_ rows $ \(Row p cs ts) -> do
+  forM_ rows $ \(Row p cs ts _) -> do
     unless (not (null cs) && nub cs == cs) (fail ("Missing or duplicate attribution for " ++ show p))
     case p of
       LawAt _ (Heads hs) _ -> unless (sort (nub hs) == hs && not (null hs) && all (\h -> not (null h) && all publicAddress h) hs)
@@ -125,11 +148,23 @@ project index = do
   tree <- traverse (traverse external) rs
   own <- traverse local os
   cases <- concat <$> mapM outcomes rows
-  let record = LawRecord (tree ++ [LocalReading date versions []]) own (pending index)
+  let runs = M.fromList [(target,xs) | Row (Hierarchy (FillSlot target _ _)) _ _ (Just xs) <- rows]
+      record = LawRecord (tree ++ [LocalReading date versions []]) own (pending index) runs
+      byId = M.fromList [(caseSupport t,t) | t <- cases]
+  unless (not (any M.null (M.elems runs))) (fail "Empty slot trials")
+  forM_ [(k,n) | Row (ModelAt k n) _ _ _ <- rows,
+                   M.member (snd (T.breakOnEnd "/" k)) runs] $ \(k,n) ->
+    unless (M.lookup n (runs M.! snd (T.breakOnEnd "/" k)) == Just (Reuses (modelId k n)))
+      (fail "Missing model in slot trials")
+  forM_ (M.toList runs) $ \(target,xs) -> forM_ (M.toList xs) $ \(n,x) -> case x of
+    Reuses k | Just t <- M.lookup k byId, caseInstance t == [n],
+               ProposalSubject claim <- caseSubject t, snd (T.breakOnEnd "/" claim) == target -> pure ()
+    _ | validMeasurement x -> pure ()
+    _ -> fail "Invalid slot evidence"
   unless (indexRecord record cases == index) (fail "Noncanonical proposition, attribution or evidence")
   pure (record,cases)
   where
-    outcomes (Row p _ ts) = mapM (outcome p) ts
+    outcomes (Row p _ ts _) = mapM (outcome p) ts
     outcome p (Result k x a b s) = case p of
       LawAt r (Heads [h]) Strictly -> pure (Observation (LawSubject r) h x k a b s)
       ModelAt key m -> pure (Observation (ProposalSubject key) [m] x k a b s)
@@ -163,7 +198,7 @@ interpret (p,Credit mode sign reviewed link own versions) = case p of
     _ -> fail "Missing attribution"
 
 indexRecord :: LawRecord -> [Observation] -> Normal
-indexRecord record cases = compile (Authored (map source (recordReadings record)) (unread record)) cases
+indexRecord record cases = indexFrom (Authored (map source (recordReadings record)) (unread record)) cases (slotRuns record)
   where
     source (LocalReading d vs _) = LocalReading d vs
       [inline t Nothing (toList ds) | EditorialStatement t ds <- ourStatements record]
@@ -205,7 +240,7 @@ applies versions c = maybe True (`M.isSubmapOf` versions) (about c)
 -- Evidence and reporting are separate. Failure to reproduce says nothing
 -- about the validity of the source's example at an older version.
 agreement :: M.Map Text Text -> Row -> Maybe Agreement
-agreement versions (Row (LawAt _ Heads{} _) cs ts)
+agreement versions (Row (LawAt _ Heads{} _) cs ts _)
   | any (applies versions) reports = Just (if failed then Reproduced else NotReproduced)
   | failed = Just Unreported
   | not (null reports) = Just OtherVersion
@@ -215,7 +250,7 @@ agreement versions (Row (LawAt _ Heads{} _) cs ts)
 agreement _ _ = Nothing
 
 conflict :: M.Map Text Text -> Row -> Bool
-conflict versions (Row _ cs ts) = length (nub signs) > 1
+conflict versions (Row _ cs ts _) = length (nub signs) > 1
   where
     signs = [polarity c | (_,c) <- cs, applies versions c] ++
             [if l == r then Holds else Fails | Result _ _ l r _ <- ts]

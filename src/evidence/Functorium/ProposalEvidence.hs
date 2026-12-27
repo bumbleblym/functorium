@@ -1,6 +1,6 @@
 {-# LANGUAGE RankNTypes, OverloadedStrings, EmptyDataDeriving, EmptyCase, FlexibleContexts, ScopedTypeVariables #-}
 -- | Concrete interpretations, deliberately separate from the GHC hierarchy.
-module Functorium.ProposalEvidence (experiments, Application(..), applicationModels, Trial, Inputs, axis, cross, checkDomain, firstInput, domainValues, checkInputs, contrasts, counts, passed) where
+module Functorium.ProposalEvidence (experiments, Application(..), Operation(..), applicationModels, Trial, Inputs, axis, cross, checkDomain, firstInput, domainValues, checkInputs, contrasts, counts, passed) where
 
 import Control.Applicative (ZipList(..))
 import Control.Arrow (first, left, loop, (***), (+++))
@@ -122,48 +122,41 @@ experiments record =
 -- A single application is used at several types inside duplication.
 newtype Application w = Application { runApplication :: forall a b. w (a -> b) -> w a -> w b }
 
--- The caller supplies both equations from the checked book. Equality
--- of functions is extensional on the entire two-element trace/focus.
+data Operation = Declared | Zipped deriving (Eq,Show)
+
+-- Every available interpretation runs on the very same finite domain.
+-- Env has no Zip dictionary. Store also admits a second application.
 applicationModels
-  :: (forall w. Comonad w => Application w -> w (Bool -> Bool) -> w Bool
-       -> (Bool,Bool,w (w Bool),w (w Bool)))
-  -> (Text -> Text -> Text -> Trial -> a) -> [a]
-applicationModels equations record =
-  [ run applyKey "Env" "All Boolean maps, arguments and Any environments"
-      (axis environments `cross` axis environments `cross` basic) $ \((e,d),(f,x)) ->
-        compatible (<.>) sameEnv (env e (fun f)) (env d x)
-  , run zipKey "NonEmpty" "NonEmpty Boolean maps and arguments of lengths 1 to 3"
-      (axis (nonempty maps) `cross` axis (nonempty bits)) $ \(p,q) ->
-        compatible (Z.zipWith ($)) (==) (fmap fun p) q
-  , run zipKey "Tree" "Boolean leaves, chains of up to three nodes and binary forks"
-      (axis (trees maps) `cross` axis (trees bits)) $ \(p,q) ->
-        compatible (Z.zipWith ($)) (==) (fmap fun p) q
-  ] ++ concat
-  [ [ run key "Identity" "All Boolean maps and arguments" basic $ \(f,x) ->
-        compatible (runApplication ident) (==) (Identity (fun f)) (Identity x)
-    , run key "Traced" "All maps and arguments indexed by Any, at every pair of traces"
-        (axis (pairs maps) `cross` axis maps) $ \(p,q) ->
-          compatible (runApplication traceOp) (sameAt runTraced) (traced (fun . at p)) (traced (at q))
-    ]
-  | (key,ident,traceOp) <-
-      [(applyKey,Application (<.>),Application (<.>)),
-       (zipKey,Application (Z.zipWith ($)),Application traceZip)] ] ++
-  [ run key title' "All pairs of Any-indexed Boolean tables with independent foci"
-      (axis (pairs maps) `cross` axis maps `cross` axis environments `cross` axis environments) $
-        \(((p,q),i),j) -> compatible (runApplication op) (sameStore)
-          (store (fun . at p) i) (store (at q) j)
-  | (key,title',op) <-
-      [(applyKey,"Store · Applicative",Application (<*>)),
-       (applyKey,"Store · left focus",Application leftFocus),
-       (zipKey,"Store · retracting zip",Application leftFocus)] ]
+  :: (forall w. Comonad w => Application w -> (w (w Bool) -> w (w Bool) -> Bool)
+       -> w (Bool -> Bool) -> w Bool -> Bool)
+  -> [(Operation,Text,Text,Trial)]
+applicationModels compatible = concat
+  [ run "Env" "All Boolean maps, arguments and Any environments"
+      (axis environments `cross` axis environments `cross` basic)
+      (\((e,d),(f,x)) -> (env e (fun f),env d x)) sameEnv []
+  , run "NonEmpty" "NonEmpty Boolean maps and arguments of lengths 1 to 3"
+      (axis (nonempty maps) `cross` axis (nonempty bits))
+      (\(p,q) -> (fmap fun p,q)) (==) [Application (Z.zipWith ($))]
+  , run "Tree" "Boolean leaves, chains of up to three nodes and binary forks"
+      (axis (trees maps) `cross` axis (trees bits))
+      (\(p,q) -> (fmap fun p,q)) (==) [Application (Z.zipWith ($))]
+  , run "Identity" "All Boolean maps and arguments" basic
+      (\(f,x) -> (Identity (fun f),Identity x)) (==) [Application (Z.zipWith ($))]
+  , run "Traced" "All maps and arguments indexed by Any, at every pair of traces"
+      (axis (pairs maps) `cross` axis maps)
+      (\(p,q) -> (traced (fun . at p),traced (at q))) (sameAt runTraced) [Application traceZip]
+  , [ (op,title', "All pairs of Any-indexed Boolean tables with independent foci",
+          checkDomain (axis (pairs maps) `cross` axis maps `cross` axis environments `cross` axis environments) $
+          \(((p,q),i),j) -> compatible method sameStore (store (fun . at p) i) (store (at q) j))
+    | (op,title',method) <-
+        [(Declared,"Store · Applicative",Application (<*>)),
+         (Declared,"Store · left focus",Application leftFocus),
+         (Zipped,"Store · retracting zip",Application leftFocus)] ]
+  ]
   where
-    applyKey = "edge/Apply/ComonadApply"
-    zipKey = "class/ComonadZip"
-    run key model domain xs p = record key model domain (checkDomain xs p)
-    compatible :: Comonad w => (forall a b. w (a -> b) -> w a -> w b)
-               -> (w (w Bool) -> w (w Bool) -> Bool) -> w (Bool -> Bool) -> w Bool -> Bool
-    compatible op equal p q = case equations (Application op) p q of
-      (a,b,c,d) -> a == b && equal c d
+    run name domain inputs make equal zips =
+      [(op,name,domain,checkDomain inputs (uncurry (compatible method equal) . make))
+      | (op,method) <- (Declared,Application (<.>)) : [(Zipped,z) | z <- zips]]
     bits = [False,True]
     environments = map Any bits
     pairs xs = (,) <$> xs <*> xs

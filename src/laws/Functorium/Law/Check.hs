@@ -5,7 +5,7 @@
 -- | Elaborate the resolved syntax as Haskell. Each private binding must
 -- type-check at its declared generality. Equality is a claim, not an Eq
 -- constraint (the sides are often functions).
-module Functorium.Law.Check (checkBook, tvName, experiments, experiment, applicationTerms, Sides (..), resolved, formSpecs, formVocabulary) where
+module Functorium.Law.Check (checkBook, tvName, experiments, experiment, applicationTerms, applicationPredicate, Sides (..), resolved, formSpecs, formVocabulary) where
 
 import Functorium.Universe (localIds)
 import Control.Monad (join,unless)
@@ -25,6 +25,7 @@ import Functorium.Law.Author (Argument (..), Statement, resolveLaw, resolveUses)
 import Functorium.Law.Book
 import qualified Functorium.ProposalEvidence as P
 import Functorium.LawNames (ghcName)
+import qualified Functorium.Term as T
 import Functorium.Term (Binder (..), Term (..), Head (..))
 import qualified Language.Haskell.TH as TH
 import Language.Haskell.TH.Syntax (dataToExpQ)
@@ -123,16 +124,47 @@ witness cls transformation observe sig law = do
 
 -- Rebind only the selected method, leaving the remaining dictionary
 -- as the weakest class the terms require. GHC checks both substitutions.
-applicationTerms :: ClassId -> Text -> [TH.Name] -> TH.Q [TH.Dec]
-applicationTerms base op = fmap concat . traverse generate
-  where
-    generate sig = case Map.lookup sig signatureIndex of
-      Just [(c,l)] -> do
-        info <- TH.reify sig >>= freshSignature
-        uses <- either (fail . Text.unpack) pure (resolveUses c [] l)
-        unless (MethodRef c op `elem` [r | (Nothing,r) <- toList uses]) (fail "Unused operation slot")
-        elaborate (Just (base,op)) info c False True sig uses
-      _ -> fail "Unknown application law"
+mixedTerms :: ClassId -> TH.Q (ClassId,Text,[(TH.Name,LawF Use)])
+mixedTerms owner = do
+  let d = declaration owner
+      applied t = case snd (T.splitUniversal t) of
+        App (Former T.Fun) [App f [a],App (Former T.Fun) [App g [b],App h [c]]] ->
+          f == g && f == h && a == T.fun b c
+        _ -> False
+  [base] <- pure [c | e@(Super _ c _) <- parents d, plainParent e]
+  [op] <- pure [methodLabel m | m@(MethodDecl _ t) <- methods d, applied t]
+  let Article _ _ specs = article owner
+  mixed <- fmap concat $ mapM (\(Spec sig l) -> do
+    uses <- either (fail . Text.unpack) pure (resolveUses owner [] l)
+    let rs = [(c,m) | (Nothing,MethodRef c m) <- toList uses]
+    pure [(sig,uses) | (owner,op) `elem` rs, any ((==base) . fst) rs]) specs
+  unless (not (null mixed)) (fail "No mixed terms in application family")
+  pure (base,op,mixed)
+
+applicationTerms :: ClassId -> TH.Q [TH.Dec]
+applicationTerms owner = do
+  (base,op,mixed) <- mixedTerms owner
+  fmap concat $ mapM (\(sig,uses) -> do
+    info <- TH.reify sig >>= freshSignature
+    elaborate (Just (base,op)) info owner False True sig uses) mixed
+
+-- Choose the observer by the result type. Reify the book signature
+-- so the inclusion test and the code running the laws cannot drift.
+applicationPredicate :: ClassId -> TH.ExpQ
+applicationPredicate owner = do
+  (_,_,mixed) <- mixedTerms owner
+  let plain (TH.ForallT _ _ t) = plain t
+      plain (TH.AppT (TH.AppT TH.ArrowT _) t) = plain t
+      plain TH.VarT{} = True
+      plain _ = False
+      checks op eq p q = TH.listE [do
+        let fn = TH.mkName ("slot_" ++ TH.nameBase sig)
+        TH.TyConI (TH.TySynD _ _ ty) <- TH.reify sig
+        let observeWith = if plain ty then [| (==) |] else eq
+        [| case $(TH.varE fn) $op $p $q of Sides _ _ l r -> $observeWith l r |]
+        | (sig,_) <- mixed]
+  [| \op eq p q -> foldr (\test rest -> rest `seq` (test && rest)) True
+       $(checks [|op|] [|eq|] [|p|] [|q|]) |]
 
 -- A second use of a reified synonym carries the very same GHC uniques.
 -- Give each slot its own quantified variables, including occurrences in

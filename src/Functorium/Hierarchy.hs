@@ -164,7 +164,9 @@ instantiate book index types actual ps = do
                             | otherwise = ancestors (S.insert a seen) (parents a ++ as)
       ancestorsOf n = ancestors S.empty [n]
       has n t = any (\(k@(c,_),s) -> s == t && (label c == n || k `elem` provided n)) (M.toList types)
-      caps n = S.fromList [t | t <- [mapping,application,point], any (\p -> has p t) (ancestorsOf n)]
+      capabilities = Lazy.fromList [(n,S.fromList [t | t <- [mapping,application,point], has n t])
+                              | n <- nub ([label c | (c,_) <- M.keys types] ++ [n | ProvidesSlot n _ _ <- ps])]
+      caps n = S.unions [M.findWithDefault S.empty p capabilities | p <- S.toList (ancestorsOf n)]
       effects c = [(target,e,caps e) | (target,d,ViaEffect e) <- slots, c == d]
       traversalTypes n = [e | ((d,_),s) <- M.toList types,label d == n,Just e <- [T.stripSuffix traversal s],
                           application `S.member` caps e]
@@ -221,6 +223,9 @@ project evidence cases record book index types operations actual = do
   unless (all (not . T.null . T.strip . docPassage) [e | e <- entries', Proposes{} <- [docDisposition e]])
     (Left "Missing proposal reason")
   (bindings,derived) <- instantiate book index types actual (facts record)
+  let applications = [c | FillSlot _ c ViaMethod{} <- facts record]
+  unless (M.keysSet (slotRuns record) == S.fromList [n | FillSlot n c _ <- facts record, c `elem` applications])
+    (Left "Incomplete slot matrix")
   let ps = facts record ++ derived
       old = previous evidence
       validHex n t = T.length t == n && T.all isHexDigit t

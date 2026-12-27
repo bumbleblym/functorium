@@ -463,3 +463,6 @@ path.wire[data-level]:not([data-level=""]):not(.dep){stroke:var(--muted)}
 }
 @media(max-height:500px){#layerPicker{top:48px}#layerPicker button{height:25px}}
 .excerptCredit { display: block; color: var(--muted); overflow-wrap: anywhere; }
+.slotTrials { padding-inline-start: 1.3em; overflow-wrap: anywhere; }
+.slotTrials li { margin-block: .55em; }
+.slotTrials small { display: block; color: var(--muted); }

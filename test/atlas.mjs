@@ -25,6 +25,8 @@ if (wire.schemaVersion >= 14) {
   corrupt(f=>f.propositions.find(r=>r.evidence.length).evidence.pop())
   corrupt(f=>f.propositions[0].attributions[0][0]=-1)
   corrupt(f=>delete f.readings.find(r=>r.functorium).date)
+  corrupt(f=>delete f.propositions.find(r=>r.candidates).candidates)
+  corrupt(f=>Object.values(f.propositions.find(r=>r.candidates).candidates)[0].contents='no witness')
   const report = facts.propositions.find(r=>r.evidence.some(([k])=>k==='nonempty-45'))
   assert.equal(agreement(report,wire.packages),'Reported and reproduced')
   assert.equal(agreement({...report,evidence:[]},wire.packages),'Reported but not reproduced')

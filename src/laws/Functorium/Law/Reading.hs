@@ -6,7 +6,7 @@
 -- method and publication addresses are projections of its containment edges.
 module Functorium.Law.Reading
   ( Owner (..), Attitude(..), Polarity(..), Extent(..), Precision(..), Wording (..), NamedHead (..), ScopeRule (..), Decision (..), Finding (..), decisions, atCarrier, mappingLevel, binds, editorialClaims, Pin (..), validateEvidence
-  , Subject (..), Level (..), WitnessScope (Sampled), provedTrial, checkInputs, Derivation (..), derives, exhaustive, assessHead, Outcome (..), Expectation (..), modelId, caseOutcome, Observation (..), LawRecord (..), Reading (..), assemble, documents, recordPackages, PackageRecord (..)
+  , Subject (..), Level (..), WitnessScope (Sampled), provedTrial, checkInputs, Derivation (..), derives, exhaustive, assessHead, Outcome (..), Expectation (..), modelId, SlotTrial(..), validMeasurement, caseOutcome, Observation (..), LawRecord (..), Reading (..), assemble, documents, recordPackages, PackageRecord (..)
   , ModuleDocs, ModuleF (..), ClassDocs, ClassF (..), OtherClass (..), ModuleName
   , Document, DocumentF (..), DocumentLocation (..), Citation (..)
   , Passage (..), EditorialStatement (..), Site (..), Review (..), renderHaddock, Reason (..), flatten, editorial, lawLocations, Target (..)
@@ -44,13 +44,13 @@ data Reading p = ModuleReading Package Text (ModuleF p) | DocumentReading (Docum
                | LocalReading Text (Map.Map Text Text) [p]
   deriving (Eq,Show,Generic,Functor,Foldable,Traversable)
 data LawRecord = LawRecord { recordReadings :: [Reading Passage], ourStatements :: [EditorialStatement]
-                           , unread :: [(Text,Pin)] }
+                           , unread :: [(Text,Pin)], slotRuns :: Map.Map Text (Map.Map Text SlotTrial) }
   deriving (Eq,Show,Generic)
 data PackageRecord = PackageRecord { pkgName :: Package, pkgVersion :: Text, pkgModules :: [ModuleDocs] }
   deriving (Eq,Show,Generic)
 assemble :: [PackageRecord] -> [Document] -> [EditorialStatement] -> [(Text,Pin)] -> LawRecord
-assemble packages ds = LawRecord
-  ([ModuleReading p v m | PackageRecord p v ms <- packages, m <- ms] ++ map DocumentReading ds)
+assemble packages ds own waiting = LawRecord
+  ([ModuleReading p v m | PackageRecord p v ms <- packages, m <- ms] ++ map DocumentReading ds) own waiting Map.empty
 
 recordPackages :: LawRecord -> [PackageRecord]
 recordPackages r =
@@ -255,6 +255,17 @@ validTrial t ds xs = case readMaybe (Text.unpack (caseLeft t)) of
   where
     number = Text.pack . show
     n = product (map (toInteger . length) ds)
+
+-- A split is a query over actual tests. Named model evidence is shared,
+-- including when the expected outcome is a deliberate contrast.
+data SlotTrial = Reuses Text | Measured Text Text Text WitnessScope deriving (Eq,Show,Generic)
+validMeasurement :: SlotTrial -> Bool
+validMeasurement (Measured d a b s@(Exhaustive ds es)) =
+  validTrial (Observation (ProposalSubject "") [] d "" a b s) ds es
+validMeasurement _ = False
+
+instance ToJSON SlotTrial where toJSON = genericToJSON opts
+instance FromJSON SlotTrial where parseJSON = genericParseJSON opts
 
 data Observation = Observation
   { caseSubject :: Subject, caseInstance :: [Text], caseInput :: Text

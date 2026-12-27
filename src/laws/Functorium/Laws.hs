@@ -20,7 +20,7 @@ import Functorium.Law.Typed
 import qualified Functorium.ProposalEvidence as Proposals
 import Functorium.Law.Probes (runSearch)
 import Functorium.Law.Search (coverageOf, discrepancies)
-import Functorium.Law.Examples (observeBook, knownHead)
+import Functorium.Law.Examples (observeBook, knownHead, applications)
 import Language.Haskell.TH.Syntax (addDependentFile, lift, runIO)
 
 -- A new quotation must pass the full audit, but cannot affect the GHC
@@ -43,7 +43,7 @@ audited =
            failures = discrepancies trials
            observe key model domain = exhaustive (ProposalSubject key) [model] domain
              (modelId key model)
-           facts = compile authored (curated ++ failures ++ Proposals.experiments observe)
+           facts = compile authored (curated ++ failures ++ Proposals.experiments observe) applications
        (record,cases) <- either fail pure (parseEither project facts)
        either (fail . Text.unpack) pure (validateReadings record bookClaims)
        either (fail . Text.unpack) pure (validateArticles record [(c,articleSource record c) | c <- localIds])
