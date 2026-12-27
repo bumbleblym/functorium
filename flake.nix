@@ -120,6 +120,7 @@
         '';
         isLibrary = true;
         isExecutable = exporter;
+        passthru.cabalFile = file;
         passthru.requires = map (pkgs.lib.removePrefix "functorium-")
           (builtins.filter (pkgs.lib.hasPrefix "functorium-") deps.library);
         libraryHaskellDepends = resolve "library";
@@ -219,8 +220,9 @@
       devShells = forSystem (pkgs:
         let
           frontend = [ pkgs.nodejs_24 pkgs.python3 ];
-          haskellFiles = [ ./src/core/functorium-core.cabal ./src/evidence/functorium-evidence.cabal
-            ./src/laws/functorium-laws.cabal ./functorium.cabal ];
+          local = self.packages.${pkgs.stdenv.hostPlatform.system};
+          haskellFiles = map (pkg: pkg.cabalFile)
+            (builtins.filter (pkg: pkg ? cabalFile) (builtins.attrValues local));
           shellDeps = files: p: map (name: p.${name}) (builtins.filter
             (n: !(pkgs.lib.hasPrefix "functorium" n))
             (pkgs.lib.unique (pkgs.lib.concatMap (file:
@@ -241,12 +243,18 @@
             packages = [ pkgs.cabal-install pkgs.haskellPackages.ghc ];
           });
           haskell = pkgs.mkShellNoCC haskell;
-          evidence = self.devShells.${pkgs.stdenv.hostPlatform.system}.haskell;
+          evidence = pkgs.mkShellNoCC (haskell // {
+            packages = [ pkgs.cabal-install (pkgs.haskellPackages.ghcWithPackages
+              (shellDeps [ local.core.cabalFile local.evidence.cabalFile ])) ];
+          });
           laws = self.devShells.${pkgs.stdenv.hostPlatform.system}.haskell;
           catalogue = pkgs.mkShellNoCC (haskell // {
             packages = haskell.packages ++ [ pkgs.nodejs_24 ];
           });
-          sources = pkgs.mkShellNoCC { packages = [ pkgs.python3 ]; };
+          sources = pkgs.mkShellNoCC {
+            packages = [ pkgs.python3 local.sources.reader ];
+            inherit (local.sources) projectVersion;
+          };
           web = pkgs.mkShellNoCC { packages = frontend; };
           frontend = pkgs.mkShellNoCC {
             packages = frontend;

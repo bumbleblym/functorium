@@ -18,6 +18,7 @@ let
   '';
 in pkgs.runCommand "functorium-source-check" {
   nativeBuildInputs = [ pkgs.python3 reader ];
+  passthru = { inherit reader; };
   inherit projectVersion;
 } ''
   mkdir nix

@@ -38,8 +38,8 @@ def extract(mode, data):
 def comments(data):
     for chunk in extract("comments", data).split("\0\n"):
         if chunk:
-            line, body = chunk.split("\t", 1)
-            yield int(line), body
+            line, kind, body = chunk.split("\t", 2)
+            yield int(line), kind, body
 
 
 def passages(node):
@@ -78,14 +78,13 @@ def check(record, packages):
             if len(paths) != 1:
                 raise ValueError(f"{name}-{version} cannot locate module {rest[0]}")
             path, = paths
-            if code:
-                return f"{name}-{version}/{path}", [(1, fs[path].decode("utf-8"))]
             if (name, path) not in modules:
                 try:
                     modules[name, path] = list(comments(fs[path]))
                 except subprocess.CalledProcessError as e:
                     raise ValueError(f"Cannot lex {name}/{path}") from e
-            return f"{name}-{version}/{path}", modules[name, path]
+            bodies = [(line, body) for line, tag, body in modules[name, path] if tag == "doc" or code]
+            return f"{name}-{version}/{path}", bodies
         else:
             path = rest[0] if rest else name + ".cabal"
             if path not in fs:
@@ -113,7 +112,7 @@ def check(record, packages):
             text, site = p["quotationText"], p["site"]
             line = site["firstLine"]
             try:
-                target = resolve(site.get("via", default), p in implementations and text.startswith("instance "))
+                target = resolve(site.get("via", default), p in implementations)
             except (KeyError, ValueError) as e:
                 failures.append(f"{e} at line {line}: {text!r}")
                 continue

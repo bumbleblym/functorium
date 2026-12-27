@@ -5,7 +5,7 @@ def package(name, root):
     return f"name: {name}\nversion: 1\nlibrary\n hs-source-dirs: {root}\n".encode()
 
 
-inputs = {"a": ("2", {"lib/A.hs": b"-- | new source\n-- other\n", "src/A.hs": b"-- | wrong root",
+inputs = {"a": ("2", {"lib/A.hs": b"-- | new source\n-- other\ninstance C T where\n  f = id\n", "src/A.hs": b"-- | wrong root",
                       "a.cabal": package("a", "lib"), "README.md": b"intro"}),
           "owner": ("3", {"Module.hs": b"-- | theorem\n", "owner.cabal": package("owner", ".")})}
 via = {"kind": "moduleSource", "contents": ["owner", "Module"]}
@@ -30,7 +30,11 @@ assert check(data, inputs) == (2, [])
 for wrong in ("wrong root", "new source\n-- other", "-- |"):
     p["quotationText"] = wrong
     assert "missing" in check(data, inputs)[1][0]
-p["quotationText"] = "new source"
+p["quotationText"] = "instance C T where\n  f = id"
+assert "missing" in check(data, inputs)[1][0]
+module["instances"] = [["C T", [module["header"].pop(0)]]]
+p["site"]["firstLine"] = 3
+assert check(data, inputs) == (2, [])
 data["unread"].clear()
 assert check(data, inputs)[1] == ["Unrecorded package root a/README.md", "Unrecorded package root a/a.cabal"]
 print("Verified missing, moved, re-exported and unrecorded sources")

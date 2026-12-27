@@ -174,6 +174,9 @@ def verify(run, arch, component, checks=None):
             native = pool.submit(libraries, native_targets)
             if component is None:
                 web()
+            # The lexer shares the compiler already installed on x64.
+            # Also exercise this lane in the full local ARM simulation.
+            if component is None or arch == "X64":
                 independent()
             integration()
             native.result()

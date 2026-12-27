@@ -59,9 +59,13 @@ def native(path, arch, failures, component="native"):
 
     # Check the real standalone targets, including the catalogue hash check
     # and the different target that rebuilds the exporter and documentation.
-    names = ["core", "evidence", "laws", "catalogue"] if component == "native" else [component]
+    names = list(schedule(checks)["native"]) if component == "native" else [component]
     expected = names + ["wrapper-lock", "wrapper-clean"]
     if component == "native":
+        if arch == "X64":
+            for name in schedule(checks)["independent"]:
+                expected.append(name)
+                assert f".#checks.{platform.machine()}-linux.{name}" in calls[name]
         expected += ["haskell", "combined", "flake", "wrapper-controls",
                      "haddock-controls", "dependency-controls"]
         assert list(calls).index("haskell") < list(calls).index("combined")
@@ -74,7 +78,7 @@ def native(path, arch, failures, component="native"):
             rebuild = name + "-rebuild"
             expected.append(rebuild)
             assert list(calls).index(name) < list(calls).index(rebuild)
-            package = "functorium" if name == "catalogue" else name
+            package = checks[name]["rebuild"]
             assert calls[rebuild] == (*prefix, "--rebuild", "--no-link", "-L", ".#" + package)
     assert set(calls) == set(expected), calls
 
@@ -84,6 +88,9 @@ with tempfile.TemporaryDirectory() as tmp, redirect_stdout(io.StringIO()):
     check(root)
     native(root, "X64", {})
     native(root, "ARM64", {})
+    checks["extra"] = extra
+    native(root, "ARM64", {"extra-rebuild": 1})
+    del checks["extra"]
     native(root, "ARM64", {"core-rebuild": 7, "evidence": 3, "catalogue-rebuild": 8, "combined": 2})
     native(root, "ARM64", {}, component="laws")
 print("Linux supervisor controls passed")

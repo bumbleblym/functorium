@@ -22,8 +22,6 @@ jobs:
         # Resolve the checks in each lane from the flake at run time.
         component: [native]
         include:
-          - runner: ubuntu-24.04
-            component: independent
           - runner: ubuntu-24.04-arm
             component: site
     concurrency:

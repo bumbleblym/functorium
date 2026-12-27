@@ -1,5 +1,6 @@
 -- This small tool depends only on the compiler's boot libraries.
 import qualified Data.ByteString as BS
+import Data.Char (isSpace)
 import Data.List (nub)
 import Distribution.PackageDescription
 import Distribution.PackageDescription.Configuration (flattenPackageDescription)
@@ -29,6 +30,16 @@ main = getArgs >>= \args -> case args of
     case lexTokenStream opts (stringToStringBuffer source) origin of
       PFailed _ -> fail "GHC could not lex source"
       POk _ ts -> mapM_ putStrLn
-        [show (srcSpanStartLine l) ++ "\t" ++ renderHsDocString body ++ "\0"
-        | L (RealSrcSpan l _) (ITdocComment body _) <- ts]
+        [show start ++ "\t" ++ kind ++ "\t" ++ body ++ "\0"
+        | L (RealSrcSpan l _) token <- ts, let start = srcSpanStartLine l
+        , (kind,body) <- case token of
+            ITdocComment doc _ -> [("doc", renderHsDocString doc)]
+            -- Some instance readings cite the implementation itself.
+            ITinstance -> [("instance", block start raw)]
+            _ -> []]
   _ -> fail "Expected directories or comments"
+
+block :: Int -> String -> String
+block start raw = case drop (start-1) (lines raw) of
+  x:xs -> unlines (x : takeWhile (all isSpace . take 1) xs)
+  [] -> ""
