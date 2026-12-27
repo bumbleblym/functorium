@@ -18633,7 +18633,7 @@
           }
         },
         {
-          "date": "2026-12-26",
+          "date": "2026-12-27",
           "versions": {
             "adjunctions": "4.4.4",
             "base": "4.21.3.0",
@@ -18726,7 +18726,7 @@
           }
         },
         {
-          "date": "2026-12-18",
+          "date": "2026-12-27",
           "versions": {
             "adjunctions": "4.4.4",
             "base": "4.21.3.0",
@@ -18748,10 +18748,6 @@
             "quotationText": "Branch names left distribution. Applying a choice of functions branches into the choice of their applications, as in the MonadPlus reform.",
             "attributions": [
               [
-                {"kind": "hierarchy", "contents": {"kind": "introduce", "contents": ["Branch", "Branch"]}},
-                {"attitude": "States", "polarity": "Holds"}
-              ],
-              [
                 {"kind": "hierarchy", "contents": {"kind": "parentsOf", "contents": ["Branch", ["Apply", "Alt"]]}},
                 {"attitude": "States", "polarity": "Holds"}
               ]
@@ -18761,7 +18757,7 @@
           }
         },
         {
-          "date": "2026-12-18",
+          "date": "2026-12-27",
           "versions": {
             "adjunctions": "4.4.4",
             "base": "4.21.3.0",
@@ -18782,10 +18778,6 @@
           "entry": {
             "quotationText": "Fallback names left catch. A pure success absorbs the next choice, as in MonadOr.",
             "attributions": [
-              [
-                {"kind": "hierarchy", "contents": {"kind": "introduce", "contents": ["Fallback", "Fallback"]}},
-                {"attitude": "States", "polarity": "Holds"}
-              ],
               [
                 {"kind": "hierarchy", "contents": {"kind": "parentsOf", "contents": ["Fallback", ["Applicative", "Alt"]]}},
                 {"attitude": "States", "polarity": "Holds"}
@@ -18827,7 +18819,7 @@
           }
         },
         {
-          "date": "2026-12-18",
+          "date": "2026-12-27",
           "versions": {
             "adjunctions": "4.4.4",
             "base": "4.21.3.0",
@@ -18848,10 +18840,6 @@
           "entry": {
             "quotationText": "Union names the key set of a choice. Semialign preserves positions from either input. Combine matching positions pointwise, with pairing on the intersection. At a shared key either side may win. Left bias satisfies the left-sided equation. Right bias is also a pointwise union, but choosing False, True, False returns False rather than the True from the first two choices. Only regular band laws are common to both.",
             "attributions": [
-              [
-                {"kind": "hierarchy", "contents": {"kind": "introduce", "contents": ["Union", "Union"]}},
-                {"attitude": "States", "polarity": "Holds"}
-              ],
               [
                 {
                   "kind": "hierarchy",
@@ -18896,7 +18884,7 @@
           }
         },
         {
-          "date": "2026-12-18",
+          "date": "2026-12-27",
           "versions": {
             "adjunctions": "4.4.4",
             "base": "4.21.3.0",
@@ -18917,10 +18905,6 @@
           "entry": {
             "quotationText": "TotalLookup gives every key a value. The existing Indexable from keys can fail on missing keys.",
             "attributions": [
-              [
-                {"kind": "hierarchy", "contents": {"kind": "introduce", "contents": ["TotalLookup", "total index"]}},
-                {"attitude": "States", "polarity": "Holds"}
-              ],
               [
                 {"kind": "hierarchy", "contents": {"kind": "parentsOf", "contents": ["TotalLookup", ["Lookup"]]}},
                 {"attitude": "States", "polarity": "Holds"}
@@ -19182,7 +19166,7 @@
           }
         },
         {
-          "date": "2026-12-14",
+          "date": "2026-12-27",
           "versions": {
             "adjunctions": "4.4.4",
             "base": "4.21.3.0",
@@ -19204,10 +19188,6 @@
             "quotationText": "Affine means at most one occupied position per value. Nothing, Proxy and Const have zero. Just and Identity have one. A pointed functor supplies the point for the empty case and fmap for the occupied case. Thus f a ≅ f₀ + f₁ × a. No lookup or key cardinality is required.",
             "attributions": [
               [
-                {"kind": "hierarchy", "contents": {"kind": "introduce", "contents": ["AffineShape", "at most one"]}},
-                {"attitude": "States", "polarity": "Holds"}
-              ],
-              [
                 {
                   "kind": "hierarchy",
                   "contents": {"kind": "fillSlot", "contents": ["AffineShape", "Traversable", {"kind": "viaEffect", "contents": "Pointed"}]}
@@ -19220,7 +19200,7 @@
           }
         },
         {
-          "date": "2026-12-14",
+          "date": "2026-12-27",
           "versions": {
             "adjunctions": "4.4.4",
             "base": "4.21.3.0",
@@ -19241,10 +19221,6 @@
           "entry": {
             "quotationText": "Singleton requires exactly one position in every value. Identity qualifies and Maybe admits an empty value. Traversal needs only Functor, the constraint of a lens.",
             "attributions": [
-              [
-                {"kind": "hierarchy", "contents": {"kind": "introduce", "contents": ["SingletonShape", "exactly one"]}},
-                {"attitude": "States", "polarity": "Holds"}
-              ],
               [
                 {
                   "kind": "hierarchy",
@@ -19289,7 +19265,7 @@
           }
         },
         {
-          "date": "2026-12-14",
+          "date": "2026-12-27",
           "versions": {
             "adjunctions": "4.4.4",
             "base": "4.21.3.0",
@@ -19310,10 +19286,6 @@
           "entry": {
             "quotationText": "A phantom functor is constant at c = f (). Map to unit and contramap back to change the parameter. Const c has no occupied positions and withering preserves c. Proxy is Const (), the terminal functor. The empty functor data VoidF a is Const Void, the initial functor. Neither has every structure. In particular VoidF cannot supply pure and Proxy cannot supply extract.",
             "attributions": [
-              [
-                {"kind": "hierarchy", "contents": {"kind": "introduce", "contents": ["Phantom", "Phantom"]}},
-                {"attitude": "States", "polarity": "Holds"}
-              ],
               [
                 {
                   "kind": "hierarchy",
@@ -21633,7 +21605,7 @@
           }
         },
         {
-          "date": "2026-12-23",
+          "date": "2026-12-27",
           "versions": {
             "adjunctions": "4.4.4",
             "base": "4.21.3.0",
@@ -21654,10 +21626,6 @@
           "entry": {
             "quotationText": "Repeating the same choice changes nothing. Concatenating a nonempty list with itself changes its length.",
             "attributions": [
-              [
-                {"kind": "hierarchy", "contents": {"kind": "introduce", "contents": ["Band", "idempotent choice"]}},
-                {"attitude": "States", "polarity": "Holds"}
-              ],
               [
                 {"kind": "hierarchy", "contents": {"kind": "parentsOf", "contents": ["Band", ["Alt"]]}},
                 {"attitude": "States", "polarity": "Holds"}
@@ -21684,7 +21652,7 @@
           }
         },
         {
-          "date": "2026-12-23",
+          "date": "2026-12-27",
           "versions": {
             "adjunctions": "4.4.4",
             "base": "4.21.3.0",
@@ -21705,10 +21673,6 @@
           "entry": {
             "quotationText": "Between two occurrences of the same choice, a further occurrence of it can be erased. This equation alone imposes no idempotence.",
             "attributions": [
-              [
-                {"kind": "hierarchy", "contents": {"kind": "introduce", "contents": ["Regular", "regular choice"]}},
-                {"attitude": "States", "polarity": "Holds"}
-              ],
               [
                 {"kind": "hierarchy", "contents": {"kind": "parentsOf", "contents": ["Regular", ["Alt"]]}},
                 {"attitude": "States", "polarity": "Holds"}
@@ -21735,7 +21699,7 @@
           }
         },
         {
-          "date": "2026-12-23",
+          "date": "2026-12-27",
           "versions": {
             "adjunctions": "4.4.4",
             "base": "4.21.3.0",
@@ -21756,10 +21720,6 @@
           "entry": {
             "quotationText": "Require both idempotence and regularity. Both collision policies for partial maps satisfy the conjunction at every key.",
             "attributions": [
-              [
-                {"kind": "hierarchy", "contents": {"kind": "introduce", "contents": ["RegularBand", "regular idempotent choice"]}},
-                {"attitude": "States", "polarity": "Holds"}
-              ],
               [
                 {"kind": "hierarchy", "contents": {"kind": "parentsOf", "contents": ["RegularBand", ["Band", "Regular"]]}},
                 {"attitude": "States", "polarity": "Holds"}
@@ -21782,7 +21742,7 @@
           }
         },
         {
-          "date": "2026-12-23",
+          "date": "2026-12-27",
           "versions": {
             "adjunctions": "4.4.4",
             "base": "4.21.3.0",
@@ -21803,10 +21763,6 @@
           "entry": {
             "quotationText": "A repeated earlier choice on the right is redundant. First success has this property. Last success replaces an intervening, distinct success.",
             "attributions": [
-              [
-                {"kind": "hierarchy", "contents": {"kind": "introduce", "contents": ["LeftSidedBand", "left regular choice"]}},
-                {"attitude": "States", "polarity": "Holds"}
-              ],
               [
                 {"kind": "hierarchy", "contents": {"kind": "parentsOf", "contents": ["LeftSidedBand", ["RegularBand"]]}},
                 {"attitude": "States", "polarity": "Holds"}
@@ -21995,6 +21951,171 @@
               ],
               [
                 {"kind": "hierarchy", "contents": {"kind": "requireParent", "contents": ["Crosswalk1", "SingletonShape"]}},
+                {"attitude": "States", "polarity": "Holds"}
+              ]
+            ],
+            "references": [],
+            "notes": []
+          }
+        },
+        {
+          "date": "2026-12-18",
+          "versions": {},
+          "entry": {
+            "quotationText": "Branch distributes application over a choice of functions.",
+            "attributions": [
+              [
+                {"kind": "hierarchy", "contents": {"kind": "introduce", "contents": ["Branch", "Branch"]}},
+                {"attitude": "States", "polarity": "Holds"}
+              ]
+            ],
+            "references": [],
+            "notes": []
+          }
+        },
+        {
+          "date": "2026-12-18",
+          "versions": {},
+          "entry": {
+            "quotationText": "Fallback keeps a pure success in preference to the next choice.",
+            "attributions": [
+              [
+                {"kind": "hierarchy", "contents": {"kind": "introduce", "contents": ["Fallback", "Fallback"]}},
+                {"attitude": "States", "polarity": "Holds"}
+              ]
+            ],
+            "references": [],
+            "notes": []
+          }
+        },
+        {
+          "date": "2026-12-18",
+          "versions": {},
+          "entry": {
+            "quotationText": "Union combines choices key by key, keeping positions found on either side.",
+            "attributions": [
+              [
+                {"kind": "hierarchy", "contents": {"kind": "introduce", "contents": ["Union", "Union"]}},
+                {"attitude": "States", "polarity": "Holds"}
+              ]
+            ],
+            "references": [],
+            "notes": []
+          }
+        },
+        {
+          "date": "2026-12-14",
+          "versions": {},
+          "entry": {
+            "quotationText": "A value of an affine shape has at most one position.",
+            "attributions": [
+              [
+                {"kind": "hierarchy", "contents": {"kind": "introduce", "contents": ["AffineShape", "at most one"]}},
+                {"attitude": "States", "polarity": "Holds"}
+              ]
+            ],
+            "references": [],
+            "notes": []
+          }
+        },
+        {
+          "date": "2026-12-14",
+          "versions": {},
+          "entry": {
+            "quotationText": "A value of a singleton shape has exactly one position.",
+            "attributions": [
+              [
+                {"kind": "hierarchy", "contents": {"kind": "introduce", "contents": ["SingletonShape", "exactly one"]}},
+                {"attitude": "States", "polarity": "Holds"}
+              ]
+            ],
+            "references": [],
+            "notes": []
+          }
+        },
+        {
+          "date": "2026-12-14",
+          "versions": {},
+          "entry": {
+            "quotationText": "A phantom functor ignores its parameter.",
+            "attributions": [
+              [
+                {"kind": "hierarchy", "contents": {"kind": "introduce", "contents": ["Phantom", "Phantom"]}},
+                {"attitude": "States", "polarity": "Holds"}
+              ]
+            ],
+            "references": [],
+            "notes": []
+          }
+        },
+        {
+          "date": "2026-12-18",
+          "versions": {},
+          "entry": {
+            "quotationText": "Total lookup supplies a value for every possible key.",
+            "attributions": [
+              [
+                {"kind": "hierarchy", "contents": {"kind": "introduce", "contents": ["TotalLookup", "total index"]}},
+                {"attitude": "States", "polarity": "Holds"}
+              ]
+            ],
+            "references": [],
+            "notes": []
+          }
+        },
+        {
+          "date": "2026-12-23",
+          "versions": {"semigroupoids": "6.0.2"},
+          "entry": {
+            "quotationText": "Repeating the same choice changes nothing.",
+            "attributions": [
+              [
+                {"kind": "hierarchy", "contents": {"kind": "introduce", "contents": ["Band", "idempotent choice"]}},
+                {"attitude": "States", "polarity": "Holds"}
+              ]
+            ],
+            "references": [],
+            "notes": []
+          }
+        },
+        {
+          "date": "2026-12-23",
+          "versions": {"semigroupoids": "6.0.2"},
+          "entry": {
+            "quotationText": "Between two occurrences of the same choice, a further occurrence of it can be erased.",
+            "attributions": [
+              [
+                {"kind": "hierarchy", "contents": {"kind": "introduce", "contents": ["Regular", "regular choice"]}},
+                {"attitude": "States", "polarity": "Holds"}
+              ]
+            ],
+            "references": [],
+            "notes": []
+          }
+        },
+        {
+          "date": "2026-12-23",
+          "versions": {"semigroupoids": "6.0.2"},
+          "entry": {
+            "quotationText": "Require both idempotence and regularity.",
+            "attributions": [
+              [
+                {"kind": "hierarchy", "contents": {"kind": "introduce", "contents": ["RegularBand", "regular idempotent choice"]}},
+                {"attitude": "States", "polarity": "Holds"}
+              ]
+            ],
+            "references": [],
+            "notes": []
+          }
+        },
+        {
+          "date": "2026-12-23",
+          "versions": {"semigroupoids": "6.0.2"},
+          "entry": {
+            "quotationText": "A repeated earlier choice on the right is redundant.",
+            "attributions": [
+              [
+                {"kind": "hierarchy", "contents": {"kind": "introduce", "contents": ["LeftSidedBand", "left regular choice"]}},
                 {"attitude": "States", "polarity": "Holds"}
               ]
             ],

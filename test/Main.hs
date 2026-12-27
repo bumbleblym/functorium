@@ -642,6 +642,11 @@ checkHierarchy = do
        changed alt policy == Right (Just "BindingViolation") &&
        changed key replaced == Right Nothing && changed alt missing == Right Nothing &&
        changed "class/Phantom" policy == Right Nothing
+  check "a name change keeps the introduction date from the previous publication" $
+    case H.renames ev of
+      (former,now):_ -> bad ev { H.previous = old { H.introducedOn = Map.singleton former "1900-01-01" } } &&
+                         bad ev { H.previous = old { H.introducedOn = Map.singleton now "1900-01-01" } }
+      [] -> False
   check "a previous level is distinct from a new claim" $
     H.transition ev { H.previous = prior } key H.Checked == (H.Checked,Just "Stated") &&
     H.transition ev key H.Checked == (H.Checked,Map.lookup key (H.levels old)) &&

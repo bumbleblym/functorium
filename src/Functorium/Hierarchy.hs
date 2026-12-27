@@ -29,7 +29,7 @@ import Functorium.Term (Binder(..), nameText)
 import System.Environment (getEnv)
 import GHC.Generics (Generic)
 
-data Release = Release { revision :: Text, catalogueHash :: Text, levels :: Map Text Text
+data Release = Release { introducedOn :: Map Text Text, revision :: Text, catalogueHash :: Text, levels :: Map Text Text
                        , aliases :: [(Text,Text)], passedModels :: [(Text,[Text])], mappedFailures :: [(Text,LawRef,[Text])] }
   deriving (Eq,Show,Generic)
 instance ToJSON Release
@@ -264,6 +264,11 @@ project evidence cases record book index types operations actual = do
   forM_ [(n,c,m) | ProvidesSlot n c m <- ps] $ \(n,c,m) ->
     unless (M.member (c,m) index) (issue "Unknown slot provider" (n,c,m))
   unless (unique (map fst migrations) && unique (map snd migrations)) (Left "Ambiguous proposal rename")
+  let dates = M.fromList [(n,obsDate d) | EditorialStatement _ cs d <- ourStatements record,
+                                            Proposes (Introduce n _) <- toList cs]
+  forM_ (M.toList (introducedOn old)) $ \(n,day) ->
+    let liveName = M.findWithDefault n n (M.fromList migrations)
+    in when (maybe False (> day) (M.lookup liveName dates)) (issue "Lost proposal history" liveName)
   forM_ migrations $ \(before,after) ->
     unless (nonempty before && not (T.any (=='/') before) && ((was before && not (was after)) ||
             ((before,after) `elem` aliases old && was after)) &&

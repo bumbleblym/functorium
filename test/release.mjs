@@ -40,5 +40,25 @@ for (const {proposition:p} of lawBook.facts.propositions) {
     for (const head of failed) mappedFailures.push([k,ref,head])
   }
 }
-const prior = {revision,catalogueHash,levels,passedModels,mappedFailures,aliases:evidence.renames}
+const introduced = {}
+// Local entries are numbered in order. Only the total number of
+// passages in preceding external readings matters for their indices.
+function count(value) {
+  if (!value || typeof value!=='object') return 0
+  if (Object.hasOwn(value,'quotationTextAt')) return 1
+  return Object.values(value).reduce((sum,x)=>sum+count(x),0)
+}
+const readings = lawBook.facts.readings
+const position = readings.findIndex(r=>r.functorium)
+const own = readings[position].functorium
+const localStart = count(readings.slice(0,position))
+for (const {proposition:p,attributions} of lawBook.facts.propositions) {
+  if (p.kind==='hierarchy' && p.contents.kind==='introduce') {
+    assert.equal(attributions.length,1)
+    const [[id]]=attributions
+    assert(own[id-localStart]?.date)
+    introduced[p.contents.contents[0]]=own[id-localStart].date
+  }
+}
+const prior = {introducedOn:introduced,revision,catalogueHash,levels,passedModels,mappedFailures,aliases:evidence.renames}
 console.log(JSON.stringify(prior))

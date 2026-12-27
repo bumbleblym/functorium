@@ -54,7 +54,7 @@ export function sourceViews(data) {
       for (const {date,versions,entry} of functorium) {
         const day=new Date(date)
         if (!date || !Number.isFinite(+day) || day.toISOString().slice(0,10)!==date ||
-            !versions || !Object.keys(versions).length ||
+            !versions || typeof versions!=='object' || Array.isArray(versions) ||
             Object.values(versions).some(v=>!/^(\d+\.)*\d+$/.test(v)))
           throw Error('Invalid local observation date or versions')
         statements.push({...passage(entry,true),date,versions})
@@ -140,6 +140,23 @@ export function sourceViews(data) {
     if (!local) for (const [i,d] of items.entries()) {
       if (!ids.has(key(d))) ids.set(key(d),claims.push(d)-1)
       items[i]=ids.get(key(d))
+    }
+  }
+  const introduced = new Map()
+  for (const {date,conclusions} of statements) for (const d of conclusions)
+    if (d.kind==='proposes' && d.contents.kind==='introduce') introduced.set(d.contents.contents[0],date)
+  for (const {date,versions,conclusions} of statements) {
+    const solo = conclusions.length===1 && conclusions[0].kind==='proposes' && conclusions[0].contents.kind==='introduce'
+    if (!solo && !Object.keys(versions).length) throw Error('Missing observation edition')
+    function checkNames(value) {
+      if (typeof value==='string') {
+        for (const n of value.split('/')) if (introduced.get(n)>date)
+          throw Error('Statement on '+date+' predates '+n)
+      } else if (value && typeof value==='object') Object.values(value).forEach(checkNames)
+    }
+    for (const d of conclusions) {
+      if (d.kind==='proposes') checkNames(d.contents.contents)
+      if (d.kind==='original' || d.kind==='supports' || d.kind==='models') checkNames(d.contents)
     }
   }
   return {...data,candidates,conflicts,reports,lawBook:{...book,modules,works,statements,claims,quotations,observations,pending}}

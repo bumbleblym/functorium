@@ -3,6 +3,8 @@ module Main where
 import Control.Monad (unless)
 import Data.Either (isLeft)
 import Functorium.Law
+import Functorium.Identifiers (ClassId(Functor))
+import Data.List.NonEmpty (NonEmpty(..))
 import Functorium.Laws
 import qualified Functorium.Law.Facts as F
 import qualified Data.Map.Strict as M
@@ -13,7 +15,8 @@ main = do
   let claims = [(LawRef who (name l),equation l) | (who,_,ls) <- book, l <- ls]
       check = validateReadings bookRecord
   either (fail . show) pure (check claims)
-  let named hs = F.intern (F.LawAt (fst (head claims)) (Heads hs) Strictly)
+  (subject,_):_ <- pure claims
+  let named hs = F.intern (F.LawAt subject (Heads hs) Strictly)
   unless (named [["Z","A"],["B"]] == named [["B"],["Z","A"]] &&
           named [["Z","A"]] /= named [["A","Z"]]) (fail "Carrier order changed identity")
   unless (isLeft (check (drop 1 claims))) (fail "An incomplete book passed")
@@ -54,6 +57,17 @@ main = do
               change r = r
   unless (invalidStamp (\x -> x {obsDate="invalid"}) && invalidStamp (\x -> x {obsVersions=M.empty}))
     (fail "Each local entry needs its own observation pin")
+  let edition = M.singleton "example" "1.0"
+      proposal day q = EditorialStatement "An example" (Proposes q :| []) (Dated day edition ())
+      first = proposal "2002-01-01" (Introduce "A" "first")
+      reference day = proposal day (ParentsOf "B" ["A"])
+      dated day = checkHistory [reference day,first]
+  unless (dated "2002-01-01" == Right () && isLeft (dated "2001-12-31") &&
+          isLeft (checkHistory [first,proposal "2001-12-31" (FillSlot "B" Functor (ViaEffect "A"))]))
+    (fail "An assertion predates a named class")
+  let archived = bookRecord {ourStatements = [s { observed = (observed s) {obsVersions=edition} }
+                                              | s <- ourStatements bookRecord]}
+  either (fail . show) pure (validateReadings archived claims)
   (row, (i,c)) <- case [(r,a) | r <- rows, a@(_,v) <- F.attributions r, F.polarity v == Holds] of
     x:_ -> pure x
     [] -> fail "No positive attribution"

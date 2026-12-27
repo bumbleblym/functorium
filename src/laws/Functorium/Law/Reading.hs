@@ -13,7 +13,7 @@ module Functorium.Law.Reading
   , opts, validPin, validDate, namedKey, validateReview, pinKinds
   , Location (..), Origin (..), LawRef (..), ReadingItem (..), Proposal (..), Binding (..), Gap (..), Omission (..)
   , Documented (..), LawReading (..), Provenance (..), LawKind (..)
-  , publicAddress, parseSetId, validatePortable, validateReadings, lawSections, lawReadings, location
+  , checkHistory, publicAddress, parseSetId, validatePortable, validateReadings, lawSections, lawReadings, location
   ) where
 
 import Functorium.ProposalEvidence (Trial, checkInputs, counts, contrasts, domainValues)
@@ -337,10 +337,6 @@ inventory record = do
       absent = moduleClosure record roots `Set.difference` Set.fromList (map (modName . snd) ms)
   unless (Set.null absent) (Left ("Derived module not read: " <> Text.intercalate ", " (Set.toAscList absent)))
   portableInventory record
-  forM_ [vs | EditorialStatement _ _ (Dated _ vs _) <- ourStatements record] $ \vs ->
-    unless (all (\(k,v) -> lookup k sourceVersions == Just v) (Map.toList vs) &&
-            all (\(p,v) -> Map.lookup (packageName p) vs == Just v) packageVersions)
-      (Left "Stale Functorium observation versions")
   check "package versions" [(pkgName p,pkgVersion p) | p <- packages] packageVersions
   let checkPin name version = unless (lookup name sourceVersions == Just version)
         (Left ("Wrong reading source version for " <> name <> "-" <> version))
@@ -367,8 +363,47 @@ moduleClosure record seeds = grow (seeds <> links (concatMap toList (documents r
       let next = names <> Set.unions [links (toList m) | m <- ms, Set.member (modName m) names]
       in if names == next then names else grow next
 
+-- A proposal can predate package discovery. Such an introduction
+-- records no observation. Every subsequent assertion pins its edition.
+checkHistory :: [EditorialStatement] -> Either Text ()
+checkHistory entries' = do
+  let starts = Map.fromList [(n,d) | EditorialStatement _ cs (Dated d _ _) <- entries',
+                                      Proposes (Introduce n _) <- toList cs]
+      names (Proposes q) = case q of
+        Introduce n _ -> [n]
+        ParentsOf n ns -> n:ns
+        RequireParent x y -> [x,y]
+        Withdraw x y -> [x,y]
+        Retire n ns -> n:ns
+        Restate x y -> [x,y]
+        FillSlot n _ binding -> n : case binding of
+          ViaEffect e -> [e]
+          ViaZip z -> [z]
+          ViaMethod{} -> []
+        ProvidesSlot n _ _ -> [n]
+        Adjoints x y -> [x,y]
+        WorksAs x y a b -> [x,y,a,b]
+        DerivesOperation n _ -> [n]
+        UsesWitness k _ _ -> Text.splitOn "/" k
+        MapsLaw k a b -> Text.splitOn "/" k ++ owner a ++ owner b
+      names (Models k _ _) = Text.splitOn "/" k
+      names (Original r _ _) = owner r
+      names (ExpectationFor _ (LawSubject r) _) = owner r
+      names (ExpectationFor _ (ProposalSubject k) _) = Text.splitOn "/" k
+      names _ = []
+      owner (LawRef (SetOwner (ExternalSet n)) _) = [n]
+      owner _ = []
+  forM_ entries' $ \(EditorialStatement _ cs (Dated day vs _)) -> do
+    let introduction = case cs of Proposes Introduce{} :| [] -> True; _ -> False
+    unless (validDate day && (introduction || not (Map.null vs)) &&
+            all (validPin . uncurry Release) (Map.toList vs)) (Left "Invalid observation date or edition")
+    forM_ (concatMap names cs) $ \n -> case Map.lookup n starts of
+      Just d | day < d -> Left ("Statement on " <> day <> " predates " <> n <> " (" <> d <> ")")
+      _ -> Right ()
+
 portableInventory :: LawRecord -> Either Text ()
 portableInventory record = do
+  checkHistory (ourStatements record)
   let ms = [(pkgName p,m) | p <- recordPackages record, m <- pkgModules p]
       unique ns = all nonblank ns && nub ns == ns
   unless (unique (map (modName . snd) ms) && all (all digits . Text.splitOn "." . pkgVersion) (recordPackages record))

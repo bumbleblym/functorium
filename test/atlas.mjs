@@ -32,12 +32,20 @@ const raw = sourceViews(wire)
   corrupt(f=>delete f.readings.find(r=>r.functorium).functorium[2].versions)
   corrupt(f=>delete f.propositions.find(r=>r.candidates).candidates)
   corrupt(f=>Object.values(f.propositions.find(r=>r.candidates).candidates)[0].contents='no witness')
-  for (const [date,classes] of [['2026-12-14',['Phantom','AffineShape','SingletonShape']],
-      ['2026-12-18',['Branch','Fallback','Union','TotalLookup']],
-      ['2026-12-25',['ZipRetract','ZipAssociative','ZipIsomorphism']]])
-    for (const cls of classes)
-      assert(raw.lawBook.statements.some(s=>s.date<=date && s.conclusions.some(d=>
-        d.kind==='proposes' && d.contents.kind==='introduce' && d.contents.contents[0]===cls)),cls)
+  const own = f=>f.readings.find(r=>r.functorium).functorium
+  const starts = raw.lawBook.statements.flatMap(s=>s.conclusions
+    .filter(d=>d.kind==='proposes' && d.contents.kind==='introduce')
+    .map(d=>[d.contents.contents[0],s.date]))
+  assert(starts.length && new Map(starts).size===starts.length)
+  for (const [id,date] of starts) assert.equal(wire.hierarchy.evidence.previous.introducedOn[id] < date,false,id)
+  corrupt(f=>{
+    const i=raw.lawBook.statements.findIndex(s=>s.conclusions.some(d=>d.kind==='proposes' &&
+      d.contents.kind==='parentsOf' && d.contents.contents[1].some(p=>new Map(starts).has(p))))
+    own(f)[i].date='1900-01-01'
+  })
+  const archived=structuredClone(wire)
+  own(archived.lawBook.facts)[0].versions={example:'1.0'}
+  assert.deepEqual(readWire(archived).lawBook.statements[0].versions,{example:'1.0'})
   const report = facts.propositions.find(r=>r.evidence.some(([k])=>k==='nonempty-45'))
   assert.equal(agreement(report,wire.packages),'Reported and reproduced')
   assert.equal(agreement({...report,evidence:[]},wire.packages),'Reported but not reproduced')

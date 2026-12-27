@@ -131,8 +131,6 @@ project index = do
         (t,at,xs) <- items x
         maybe (fail "Missing quotation site") (\l -> pure (Passage t l xs)) at
       local (Dated d vs x) = do
-        unless (validDate d && not (M.null vs) && all (validPin . uncurry Release) (M.toList vs))
-          (fail "Invalid local observation date or versions")
         (t,at,xs) <- items x
         unless (at == Nothing) (fail "Local claim marked as a quotation")
         pure (EditorialStatement t xs (Dated d vs ()))
@@ -154,6 +152,7 @@ project index = do
     _ -> fail "Missing Functorium reading"
   tree <- traverse (traverse external) rs
   own <- traverse local os
+  either (fail . T.unpack) pure (checkHistory own)
   cases <- concat <$> mapM outcomes rows
   let runs = M.fromList [(target,xs) | Row (Hierarchy (FillSlot target _ _)) _ _ (Just xs) <- rows]
       record = LawRecord (tree ++ [LocalReading []]) own (pending index) runs

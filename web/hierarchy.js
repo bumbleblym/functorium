@@ -197,7 +197,7 @@ export function proposalDetails(id) {
       ${replacements ? '<p>Replace with '+replacements.map(button).join(' + ')+'</p>' : ''}
       ${requires ? '<p>Depends on '+requires.map(button).join(' → ')+'</p>' : ''}
       <small>${credit}${dated?' · '+esc(dated):''}</small>
-      ${versions?'<details><summary>Observed versions</summary>'+Object.entries(versions).map(([k,v])=>esc(k+' '+v)).join(' · ')+'</details>':''}`
+      ${versions && Object.keys(versions).length?'<details><summary>Observed versions</summary>'+Object.entries(versions).map(([k,v])=>esc(k+' '+v)).join(' · ')+'</details>':versions?' · No package observations recorded':''}`
   }
   const detail = ({title,assessment,key,ids,sources}) => {
     const indirect = key.startsWith('edge/') && !changes.some(e=>e.key===key)
