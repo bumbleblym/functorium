@@ -61,6 +61,8 @@
       const texts = new DOMParser().parseFromString(content, 'text/html').querySelectorAll('pre')
       for (const [i, name] of ['LICENSE', 'THIRD_PARTY_NOTICES.txt'].entries()) {
         const original = await (await fetch('./' + name)).text()
+        if (i) check(['public domain','ISC License','MIT License','quoted with'].every(s=>original.includes(s)) &&
+          !/hackage|arxiv|papers\//i.test(original),'Only shipped artwork in notices')
         check(texts[i].textContent === original, 'Complete ' + name)
       }
     }

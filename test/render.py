@@ -3437,6 +3437,9 @@ def check_graph_sheet(browser, url):
             assert '/docs/src/' in href and '#line-' in href
             assert unquote(href.split(':~:text=')[1]) == link.text_content()
             assert link.text_content() in data['lawBook']['quotations']
+            credit = link.locator('xpath=following-sibling::*[1]')
+            assert credit.is_visible() and credit.inner_text() == link.get_attribute('title')
+            assert credit.inner_text().split(' · ')[1].replace(' ', '-') in href
 
     for w,h,subject in [(320,568,'Contra.Representable'), (402,874,'Apply'), (568,320,'Monoidal')]:
         page.set_viewport_size(dict(width=w,height=h))

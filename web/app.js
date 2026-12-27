@@ -297,7 +297,7 @@ function lawList({ id, laws, cases, lawSource: source, credits, readings, pkg, v
     const excerpt = s.excerpts?.length ? s.excerpts.map(({pin,firstLine,quotationText}) => {
       const [title,href] = pinLink(pin,undefined,firstLine,quotationText)
       return '<a class="excerpt" title="'+esc(title)+'" href="'+esc(href)+'" target="_blank" rel="noopener noreferrer">'+
-        esc(quotationText)+'</a>'
+        esc(quotationText)+'</a><small class="excerptCredit">'+esc(title)+'</small>'
     }).join('\n') : esc(s.passage)
     const exceptions = Object.entries(s.lawless ?? {})
     return `<aside class="lawSource"><b>${coverage[s.coverage]}</b>` +
