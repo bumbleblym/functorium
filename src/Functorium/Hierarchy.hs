@@ -34,7 +34,7 @@ instance FromJSON Release
 
 -- The decoder uses the publishing catalogue's binder order and pinned release.
 data Evidence = Evidence
-  { parameters :: Map Text [Text], previous :: Release }
+  { parameters :: Map Text [Text], previous :: Release, renames :: [(Text,Text)] }
   deriving (Eq,Show,Generic)
 instance ToJSON Evidence
 instance FromJSON Evidence
@@ -44,6 +44,10 @@ currentEvidence = Evidence
   (M.fromList [(D.classLabel (D.classId d),[nameText x | Binder x _ <- D.parameters d]) | d <- D.declarations])
   (either error id (eitherDecodeStrict' $(do
     let file = "src/previous.json"
+    addDependentFile file
+    lift =<< runIO (BS.readFile file))))
+  (either error id (eitherDecodeStrict' $(do
+    let file = "web/renames.json"
     addDependentFile file
     lift =<< runIO (BS.readFile file))))
 
@@ -56,8 +60,16 @@ data Projection = Projection
 instance ToJSON Projection
 instance FromJSON Projection
 
-transition :: Release -> Text -> Level -> (Level,Maybe Level)
-transition old k l = (l,M.lookup k (levels old))
+-- The release keeps its actual keys. Translate whole class components
+-- in the pinned facts once, including both endpoints of an edge.
+transition :: Evidence -> Text -> Level -> (Level,Maybe Level)
+transition evidence =
+  let names = M.fromList (renames evidence)
+      rename key = case T.splitOn "/" key of
+        tag:ids -> T.intercalate "/" (tag : [M.findWithDefault i i names | i <- ids])
+        [] -> key
+      prior = M.mapKeys rename (levels (previous evidence))
+  in \k l -> (l,M.lookup k prior)
 
 requirement :: Text -> Text -> Text
 requirement a b = "edge/" <> a <> "/" <> b
@@ -141,6 +153,13 @@ project evidence cases record book index actual = do
           all nonempty (M.keys (levels old))) (Left "Invalid pinned comparison")
   unless (unique ps && unique listed && unique (map fst introduced) && unique removed &&
           unique explicit && unique (map snd introduced)) (Left "Duplicate hierarchy identity")
+  let migrations = renames evidence
+      was n = M.member ("class/" <> n) (levels old)
+  unless (unique (map fst migrations) && unique (map snd migrations)) (Left "Ambiguous proposal rename")
+  forM_ migrations $ \(before,after) ->
+    unless (nonempty before && not (T.any (=='/') before) && was before && not (was after) &&
+            M.notMember before allParams && after `elem` map fst introduced)
+      (issue "Invalid proposal rename" (before,after))
   forM_ introduced $ \(n,alias) ->
     unless (nonempty n && nonempty alias && not (T.any (=='/') n) &&
             M.notMember n params && n `elem` listed && M.notMember alias params)
@@ -191,6 +210,7 @@ project evidence cases record book index actual = do
             backed = all (>= ByLaws) mappedLevels
         in supportLevel (not (null matches)) (backed && not (null mappedLevels))
              [t | (j,t) <- models, k == j, backed]
-      assess k matches = let (l,prev) = transition old k (level k matches) in (l,prev,matches)
+      compareLevel = transition evidence
+      assess k matches = let (l,prev) = compareLevel k (level k matches) in (l,prev,matches)
   when (M.null claims) (Left "Missing hierarchy statements")
   pure (Projection (actual \\ now) (now \\ next) (next \\ now) (M.mapWithKey assess claims))

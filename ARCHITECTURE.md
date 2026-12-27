@@ -692,8 +692,12 @@ Neither a shared signature nor a finite test proves universal agreement.
 When advancing the baseline, fetch the immutable release's catalogue, check
 its `test/semantic-hash.mjs` digest against its `test/catalogue.sha256`, and
 pin the commit, digest and the first field of each hierarchy assessment in
-[src/previous.json](src/previous.json). Carry an existing identity across
-a rename only where its meaning is unchanged. An absent assessment marks
+[src/previous.json](src/previous.json), retaining the original claim keys.
+Record a change of spelling once in [web/renames.json](web/renames.json)
+as an old and new class name. The catalogue embeds this relation. The
+projection translates complete class names in old claims, including both
+endpoints of an edge. Bookmark migration uses the same relation. Only
+carry an identity forward where its meaning is unchanged. An absent assessment marks
 a new claim. The decoder checks the projection
 against the embedded evidence. Publication also checks the pin and reruns
 the typed witnesses against the build's libraries.

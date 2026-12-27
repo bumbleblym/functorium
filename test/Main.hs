@@ -546,9 +546,20 @@ checkHierarchy = do
     ("Decide","Decidable",["f"]) `notElem` H.added graph &&
     ("Functor","Applicative",["f"]) `elem` H.suppressed graph
   check "a previous level is distinct from a new claim" $
-    H.transition prior key H.Supported == (H.Supported,Just H.Stated) &&
-    H.transition old key H.Supported == (H.Supported,Just H.Supported) &&
+    H.transition ev { H.previous = prior } key H.Supported == (H.Supported,Just H.Stated) &&
+    H.transition ev key H.Supported == (H.Supported,Just H.Supported) &&
     bad ev { H.previous = old { H.catalogueHash = "unversioned" } }
+  check "renames translate class and edge endpoints without substring replacement" $
+    let release = old { H.levels = Map.fromList [("class/A",H.Stated),("edge/A/AA",H.ByLaws)] }
+        change = H.transition ev { H.previous = release, H.renames = [("A","B")] }
+    in change "class/B" H.Supported == (H.Supported,Just H.Stated) &&
+       change "edge/B/AA" H.Stated == (H.Stated,Just H.ByLaws) &&
+       change "edge/A/AA" H.Stated == (H.Stated,Nothing)
+  check "ambiguous, shadowing and dangling migrations are rejected" $
+    case H.renames ev of
+      (a,b):rest -> all (\rs -> bad ev { H.renames = rs })
+        [[(a,b),(a,b)], [(a,b),(a,"Other")], [("absent",b)], [(a,"absent")], [(a,a)], (a,"Functor"):rest]
+      [] -> False
   check "unbacked, duplicate, conflicting and cyclic proposals fail" $
     reject (extra "" (Restate "Arrow" "Choice")) &&
     reject (extra "Duplicate" (Introduce "Branch" "Branch")) &&

@@ -18,6 +18,7 @@ export function buildFrontend() {
     'laws.js',
     'model.js',
     'hierarchy.js',
+    'renames.json',
     'space.js',
     'surfaces.js',
     'settings.js',

@@ -50,6 +50,7 @@ def check(root):
     check_pin("generated trials", lambda d: d["lawBook"]["trials"].pop())
     check_pin("obligation", lambda d: d["lawAssessment"].pop())
     check_pin("hierarchy", lambda d: d["hierarchy"]["projection"]["assessments"].pop("edge/Apply/Applicative"))
+    check_pin("proposal rename", lambda d: d["hierarchy"]["evidence"]["renames"].pop())
     check_pin("baseline", lambda d: d["hierarchy"]["evidence"]["previous"].update(revision="changed"))
     check_pin("observation", lambda d: d["lawBook"]["observations"][0].pop("support"))
     path.write_bytes(original)

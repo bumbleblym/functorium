@@ -194,7 +194,7 @@ for (const compact of [false, true]) {
   }
 }
 
-import { hasLayers, candidates, proposed, proposalsFor, proposalDetails, levelChange } from '../dist/hierarchy.js'
+import { hasLayers, candidates, renames, proposed, proposalsFor, proposalDetails, levelChange } from '../dist/hierarchy.js'
 import { graphLayer, unionOf } from '../dist/model.js'
 
 if (hasLayers) {
@@ -229,12 +229,28 @@ if (hasLayers) {
       for (const [u] of points) assert(i ? u>x('Invariant') : u<x('Invariant'))
   }
   const old = catalogue.schemaVersion === 4
-  const previous = {ZipRetract:'RetractingZip', ZipAssociative:'AssociativeRetractingZip',
-    ZipIsomorphism:'ShapeIsoZip', AffineShape:'AffineFunctor', SingletonShape:'SingletonFunctor'}
-  const name = s => old && previous[s] || s
-  if (!old) for (const [next,prior] of Object.entries(previous)) {
-    assert(!candidates.has(prior))
-    assert.equal(read('#page=functor&layer=proposed&selected='+prior).selected,next)
+  const priorNames = new Map([...renames].map(([prior,next]) => [next,prior]))
+  const name = s => old && priorNames.get(s) || s
+  assert(renames.size && renames.size === priorNames.size)
+  for (const [prior,next] of renames) {
+    assert.equal(candidates.has(prior),old)
+    assert.equal(candidates.has(next),!old)
+    const state = read('#page=functor&layer=proposed&selected='+prior)
+    assert.equal(state.selected,name(next))
+    assert.equal(new URLSearchParams(writeRoute(state).slice(1)).get('selected'),name(next))
+  }
+  if (catalogue.schemaVersion >= 6) {
+    const {evidence,projection} = catalogue.hierarchy
+    assert.deepEqual([...renames],evidence.renames)
+    // Check every assessment in the reverse direction, including both
+    // endpoints, against the unmodified keys of the earlier release.
+    for (const [key,[,prior]] of Object.entries(projection.assessments)) {
+      const [tag,...ids] = key.split('/')
+      const before = [tag,...ids.map(id => priorNames.get(id) ?? id)].join('/')
+      assert.equal(prior,evidence.previous.levels[before] ?? null,key)
+    }
+    for (const id of priorNames.keys())
+      assert(projection.assessments['class/'+id][1])
   }
   for (const [child,parents] of Object.entries({
     Invariant:'', Functor:'Invariant', Contravariant:'Invariant', Inply:'Invariant', Inalt:'Invariant',

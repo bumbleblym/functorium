@@ -17,7 +17,7 @@
         src = pkgs.lib.fileset.toSource {
           root = ./.;
           fileset = pkgs.lib.fileset.unions [
-            ./functorium.cabal ./src ./app
+            ./functorium.cabal ./src ./app ./web/renames.json
             (pkgs.lib.fileset.fileFilter (file: file.hasExt "hs") ./test)
             ./LICENSE ./README.md ./THIRD_PARTY_NOTICES.txt
           ];

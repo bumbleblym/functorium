@@ -10,6 +10,8 @@ cabal build "$target"
 
 # Work in a private source tree so a failed probe cannot leave an edit.
 cp -R app src test functorium.cabal cabal.project LICENSE README.md THIRD_PARTY_NOTICES.txt "$clean/"
+mkdir "$clean/web"
+cp web/renames.json "$clean/web/"
 for config in cabal.project.local cabal.project.freeze; do
     if [ -f "$config" ]; then cp "$config" "$clean/"; fi
 done

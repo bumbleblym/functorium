@@ -885,7 +885,10 @@ Exercise `#page=functor&layer=proposed` and the current layer with
 `python3 -B test/render.py chromium --group branches`. The journey checks
 history, focus, search by alias and proposed removal on wide and narrow
 screens. Node checks complete parent sets, shared paths, every proposal's
-source, old bookmarks, menu coverage and distinct arrowheads. In WebKit,
+source, old bookmarks, menu coverage and distinct arrowheads. For every
+rename, open the previous bookmark and check the canonical URL. Recover
+each previous level using the inverse relation and the original claim keys.
+Reject ambiguous names, collisions and unknown endpoints. In WebKit,
 Firefox and Chromium, compare screenshots with and without SVG markers.
 The painted centre of each sampled head must follow the final segment,
 including both long paths into `Phantom` and the vertical continuation.

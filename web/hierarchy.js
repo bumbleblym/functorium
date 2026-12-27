@@ -3,6 +3,10 @@ import { esc } from './markup.js'
 
 const { hierarchy, lawBook } = catalogue
 export const hasLayers = !!hierarchy
+// Releases before schema 6 predate the embedded migration relation.
+export const renames = new Map(hasLayers && catalogue.schemaVersion < 6
+  ? (await import('./renames.json', {with:{type:'json'}})).default
+  : hierarchy?.evidence.renames)
 export const candidates = new Map()
 export const retired = new Set()
 const claims = new Map(), rationales = new Map(), optics = []

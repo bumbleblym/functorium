@@ -1,0 +1,7 @@
+[
+  ["AffineFunctor", "AffineShape"],
+  ["AssociativeRetractingZip", "ZipAssociative"],
+  ["RetractingZip", "ZipRetract"],
+  ["ShapeIsoZip", "ZipIsomorphism"],
+  ["SingletonFunctor", "SingletonShape"]
+]

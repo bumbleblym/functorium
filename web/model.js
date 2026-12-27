@@ -1,7 +1,7 @@
 // Navigation is a projection of the catalogue. A slot is a stable place on
 // a page, independent of the displayed concept and its operation names.
 import { byId, initialPoint, pairs } from './space.js'
-import { candidates, current, proposed, hasLayers } from './hierarchy.js'
+import { candidates, renames, current, proposed, hasLayers } from './hierarchy.js'
 import { operationId, slices, entries, pairings, sourceRoots, structuralLinks } from './data.js'
 
 export const pages = [
@@ -239,7 +239,7 @@ export function readRoute(hash, nearest) {
   const valid = (key) => entries[p.get(key)]?.id
   const layer = hasLayers && p.get('layer')==='proposed' ? 'proposed' : 'current'
   const requested = p.get('selected')
-  const migrated = candidates.has(requested) ? requested : new Map(Object.entries({"AssociativeRetractingZip": "ZipAssociative", "RetractingZip": "ZipRetract", "ShapeIsoZip": "ZipIsomorphism", "AffineFunctor": "AffineShape", "SingletonFunctor": "SingletonShape"})).get(requested)
+  const migrated = candidates.has(requested) ? requested : renames.get(requested)
   const extra = candidates.has(migrated) ? migrated : null
   const selected = extra ?? valid('selected') ?? (p.has('page') ? preferred?.start : old?.[1]) ?? 'Applicative'
   const page = p.has('page') && !p.has('compare') && preferred && unionOf(preferred).slots.includes(slotOf(selected)) ? preferred : locate(selected, preferred)
