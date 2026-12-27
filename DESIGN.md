@@ -113,7 +113,7 @@ changes of name. These notes do not establish the exact first day.
 
 | By | Design discussed |
 | --- | --- |
-| 2026-12-14 | Phantom and the at-most-one and exactly-one position shapes |
+| 2026-12-14 | Phantom, AffineShape (at most one position) and SingletonShape (exactly one) |
 | 2026-12-18 | Branch, Fallback, Union and total lookup |
 | 2026-12-23 | Bands on Alt, regularity and left absorption |
 | 2026-12-25 | Retraction, associativity and isomorphism refinements of zip |
