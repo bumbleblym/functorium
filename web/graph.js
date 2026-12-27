@@ -457,9 +457,14 @@ function arrivals(coords,edges) {
       const [u,v]=coords[e.from], slope=(u-x)/(y-v)
       return {e,slope,pinned:slope===0,w:0,affinity:0}
     }).sort((a,b)=>a.slope-b.slope)
-    const gap=14
-    pack(row,v=>v.slope*topPort,gap)
     const limit=half-2
+    // Near-horizontal arrivals from the same side put the previous
+    // triangle behind the next tip. Leave room for both the marker
+    // length and its clearance even when the graph is scaled down.
+    const shallow=row.some((v,i)=>i && Math.abs(v.slope)>2 &&
+      Math.sign(v.slope)*row[i-1].slope>2)
+    const gap=shallow ? Math.min(21,2*limit/(row.length-1)) : 14
+    pack(row,v=>v.slope*topPort,gap)
     if (2*limit<(row.length-1)*gap) continue
     for (const [i,v] of row.entries()) {
       const dx=Math.min(limit-(row.length-1-i)*gap,Math.max(i*gap-limit,v.x))
