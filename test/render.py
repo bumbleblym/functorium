@@ -3439,18 +3439,22 @@ def check_graph_sheet(browser, url):
         assert panel.locator('a').count() == count + links.count(), subject
         if data['schemaVersion'] >= 9 and subject in data['lawBook']['articles']:
             assert links.count() > 0, subject
+        laws = panel.locator('[data-section=laws]')
+        collapsed = links.count() and not laws.evaluate('el=>el.open')
+        if collapsed:
+            laws.locator(':scope > summary').click()
+        quotes = (page.evaluate("async ()=>(await import('./data.js')).catalogue.lawBook.quotations")
+                  if data['schemaVersion']>=14 else data['lawBook']['quotations'])
         for link in links.all():
             href = link.get_attribute('href')
             assert '/docs/src/' in href and '#line-' in href
             assert unquote(href.split(':~:text=')[1]) == link.text_content()
-            if data['schemaVersion']>=14:
-                quotes = page.evaluate("async ()=>(await import('./data.js')).catalogue.lawBook.quotations")
-            else:
-                quotes = data['lawBook']['quotations']
             assert link.text_content() in quotes
             credit = link.locator('xpath=following-sibling::*[1]')
             assert credit.is_visible() and credit.inner_text() == link.get_attribute('title')
             assert credit.inner_text().split(' · ')[1].replace(' ', '-') in href
+        if collapsed:
+            laws.locator(':scope > summary').click()
 
     for w,h,subject in [(320,568,'Contra.Representable'), (402,874,'Apply'), (568,320,'Monoidal')]:
         page.set_viewport_size(dict(width=w,height=h))
