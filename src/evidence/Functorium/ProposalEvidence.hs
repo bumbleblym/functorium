@@ -16,10 +16,7 @@ import Data.Profunctor (WrappedArrow(..), first', left', unfirst)
 import Data.Profunctor.Product ((***!), (+++!))
 import Data.Proxy (Proxy(..))
 import Data.Text (Text)
-
--- Const (f ()) is the representation. Neither map needs a value of a or b.
-phantom :: (Functor f, Contravariant f) => f a -> f b
-phantom = contramap (const ()) . fmap (const ())
+import Functorium.Constructions (phantom)
 
 data VoidF a deriving (Eq,Show)
 instance Functor VoidF where fmap _ v = case v of {}

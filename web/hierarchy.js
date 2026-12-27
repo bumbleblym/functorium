@@ -1,5 +1,6 @@
 import { catalogue, classParents, operations, pinLink } from './data.js'
-import { esc } from './markup.js'
+import { codeBlock, esc } from './markup.js'
+import guide from './guide.json' with { type: 'json' }
 
 const { hierarchy, lawBook } = catalogue
 export const hasLayers = !!hierarchy
@@ -109,6 +110,17 @@ export const proposalsFor = id => [...claims.values()].filter(c => c.ids.include
 const button = id => `<button class="tag" data-go="${esc(id)}">${esc(id)}</button>`
 const link = (url,title) => `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(title)}</a>`
 
+function opticsExample(id) {
+  if (id !== 'Phantom' || !guide.snippets[id]) return ''
+  const imports = '{-# LANGUAGE RankNTypes #-}\nimport Data.Foldable (traverse_)\nimport Data.Functor.Contravariant (Contravariant(contramap))'
+  const lens = link('https://hackage.haskell.org/package/lens/docs/Control-Lens-Type.html','lens')
+  return '<h3>Getter and Fold in '+lens+'</h3>' +
+    '<p>A Getter visits one focus. Its callback returns <code>f a</code>. ' +
+    'With both Functor and Contravariant, <code>phantom</code> can return the same effect as <code>f s</code>.</p>' +
+    '<p>A Fold visits zero or more focuses. Applicative includes Functor and lets <code>traverse_</code> combine the effects, even for an empty collection.</p>' +
+    codeBlock(guide.snippets[id],'Getter and Fold',imports)
+}
+
 export function proposalDetails(id) {
   const {previous} = hierarchy.evidence
   const observations = hierarchy.evidence.observations?.map(([key,scope,,ok])=>({key,scope,ok})) ?? catalogue.proposalCases
@@ -151,6 +163,7 @@ export function proposalDetails(id) {
     ${alias && alias!==id ? '<p>Working name · '+esc(alias)+'</p>' : ''}
     ${parents.length ? '<p>Direct parents</p><div class="proposalParents">'+parents.join('')+'</div>' : ''}
     ${rows.map(detail).join('')}
+    ${opticsExample(id)}
     ${rationale && !alias ? '<p>'+esc(rationale)+'</p>' : ''}
     ${!rows.length && !rationale ? '<p>No change proposed for this class.</p>' : ''}
     ${removed.length ? '<details><summary>Dropped since the pinned release</summary><p>'+removed.join('<br>')+'</p></details>' : ''}

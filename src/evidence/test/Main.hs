@@ -1,5 +1,7 @@
 module Main where
 import Control.Monad (unless, forM_)
+import Data.Functor.Const (Const (..))
+import qualified Functorium.Constructions as C
 import Data.List (nub)
 import Functorium.Declarations
 import Functorium.ProposalEvidence
@@ -16,6 +18,12 @@ main = do
   unless (["(False,False)","(False,True)"] `elem` arrows &&
           ["Left False","Left True"] `elem` arrows)
     (fail "A Boolean alone cannot witness a pair or sum comparison")
+  let collect a = Const [a]
+      bits = [True,False,False]
+  unless (getConst (C.to fst collect (True,False)) == [True] &&
+          getConst (C.folded collect bits) == bits &&
+          null (getConst (C.folded collect ([] :: [Bool]))))
+    (fail "Getter must visit its focus and Fold must collect zero or more in order")
   let ids = map classId declarations
   unless (not (null ids) && ids == nub ids) (fail "Empty or ambiguous declarations")
   forM_ declarations $ \d -> do

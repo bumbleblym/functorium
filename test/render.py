@@ -3607,6 +3607,13 @@ def check_hierarchy(browser, url):
         details = page.locator(".proposalList")
         details.wait_for()
         assert details.locator(".proposalParents [data-go]").count() == 3
+        code = details.locator(".snippet pre").inner_text()
+        for signature in ("Getter s a = forall f. (Contravariant f, Functor f)",
+                          "Fold s a = forall f. (Contravariant f, Applicative f)"):
+            assert signature in " ".join(code.split())
+        assert "phantom (k (get s))" in code and "phantom (traverse_ k xs)" in code
+        assert code in details.locator("[data-copy]").get_attribute("data-copy")
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
         assert details.get_by_text("Vacuous", exact=True).count() == 2
         assert details.get_by_text("Checked", exact=True).count() >= 1
         details.locator('[data-operation="shape/phantom"]').click()

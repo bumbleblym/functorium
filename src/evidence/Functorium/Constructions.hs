@@ -3,8 +3,29 @@
 -- in the guide. These functions carry operations explicitly, without orphans.
 module Functorium.Constructions where
 
+import Data.Foldable (traverse_)
 import Data.Functor.Contravariant (Contravariant (contramap))
 import Data.Void (Void, absurd)
+
+-- snippet Phantom
+phantom :: (Functor f, Contravariant f)
+        => f a -> f b
+phantom = contramap (const ()) . fmap (const ())
+
+type Getter s a = forall f.
+  (Contravariant f, Functor f)
+  => (a -> f a) -> s -> f s
+
+to :: (s -> a) -> Getter s a
+to get k s = phantom (k (get s))
+
+type Fold s a = forall f.
+  (Contravariant f, Applicative f)
+  => (a -> f a) -> s -> f s
+
+folded :: Foldable t => Fold (t a) a
+folded k xs = phantom (traverse_ k xs)
+-- end
 
 -- snippet pairing
 pairFromAp :: Functor f => (forall x y. f (x -> y) -> f x -> f y)
