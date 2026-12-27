@@ -2612,12 +2612,28 @@ type ApplicativeTransformation_PreservesPure f g = forall a. (forall x. f x -> g
 
 -- A proposal owns its equations. The context is the existing
 -- dictionary required to elaborate its methods, never the law's owner.
+type Band_Idempotence f = forall a. f a -> f a
+type Regular_Choice f = forall a. f a -> f a -> f a -> f a
+type LeftSided_Choice f = forall a. f a -> f a -> f a
+
+choices :: NonEmpty Expression -> Expression
+choices (x :| xs) = foldl (\a b -> method "<!>" :@ a :@ b) x xs
+
 proposalSpecs :: [(LawSetId,ClassId,NonEmpty Spec)]
 proposalSpecs =
   [ (ExternalSet "SingletonShape", Comonad,
      Spec ''SingletonShape_Duplication
        (Law "Singleton shape" [ForAll ("x" :| [])] $
           method "duplicate" :@ "x" =:= method "<$" :@ "x" :@ "x") :| [])
+  , (ExternalSet "Band", Alt, Spec ''Band_Idempotence
+      (Law "Idempotence" [ForAll ("x" :| [])] $
+        choices ("x" :| ["x"]) =:= "x") :| [])
+  , (ExternalSet "Regular", Alt, Spec ''Regular_Choice
+      (Law "Regularity" [ForAll ("x" :| ["y","z"])] $
+        choices ("x" :| ["y","x","z","x"]) =:= choices ("x" :| ["y","z","x"])) :| [])
+  , (ExternalSet "LeftSidedBand", Alt, Spec ''LeftSided_Choice
+      (Law "Left absorption" [ForAll ("x" :| ["y"])] $
+        choices ("x" :| ["y","x"]) =:= choices ("x" :| ["y"])) :| [])
   ]
 
 transformationSpecs :: LawSetId -> (ClassId, NonEmpty Spec)

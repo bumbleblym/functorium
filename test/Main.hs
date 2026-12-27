@@ -567,6 +567,13 @@ checkHierarchy = do
          Left _ -> False
          Right g -> let (_,_,_,ts) = H.assessments g Map.! "class/SingletonShape"
                     in length ts >= 2 && all (\(_,_,f,_) -> f == Falsified) ts
+  check "right-biased union satisfies both band laws but separates left absorption" $
+    let at k = case H.assessments graph Map.! k of (_,_,_,xs) -> xs
+        roles n = [role | (["Last success"],Checked,Passed,role) <- at ("class/" <> n)]
+    in all ((== [Witness]) . roles) ["Band","Regular","RegularBand"] &&
+       roles "LeftSidedBand" == [Contrast] &&
+       any (\(a,b,_) -> a == "RegularBand" && b == "Union") (H.added graph) &&
+       not (any (\(a,b,_) -> a == "LeftSidedBand" && b == "Union") (H.added graph))
   check "singleton duplication checks both fields and rejects a second position" $
     let ts = [t | t <- lawCases catalogue, LawSubject (LawRef (SetOwner (ExternalSet "SingletonShape")) "Singleton shape") <- [caseSubject t]]
     in all (\w -> any (\t -> caseSupport t == w && assessHead ByType [t] == (Checked,Passed)) ts)

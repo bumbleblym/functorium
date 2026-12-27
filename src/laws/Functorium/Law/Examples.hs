@@ -5,7 +5,7 @@
 
 -- | Authored experiments. Their generated functions carry the law key and
 -- the type of its bound parameter, so neither is copied into a fixture.
-module Functorium.Law.Examples (observeBook, knownHead, applications) where
+module Functorium.Law.Examples (observeBook, knownHead, applications, proposalTrials) where
 
 import Control.Exception (ErrorCall (..), try, throwIO)
 import Control.Monad (unless)
@@ -25,14 +25,15 @@ import Functorium.Declarations
 import Functorium.Reification (fromTH)
 import Functorium.Law
 import Functorium.Identifiers (ClassId(ComonadApply))
-import Functorium.ProposalEvidence (applicationModels, Operation, Trial, Inputs, axis, cross, checkDomain, firstInput)
+import Functorium.ProposalEvidence (LastChoice(..), applicationModels, Operation, Trial, Inputs, axis, cross, checkDomain, firstInput)
 import Functorium.Law.Typed (book)
 import Functorium.Law.Book
 import Functorium.Law.Check
 import qualified Functorium.LawTypes as T
 import qualified Functorium.Term as Term
 
-$(experiments [''SingletonShape_Duplication, ''ComonadApply_Extraction, ''ComonadApply_Duplication,
+$(experiments [''Band_Idempotence, ''Regular_Choice, ''LeftSided_Choice,
+               ''SingletonShape_Duplication, ''ComonadApply_Extraction, ''ComonadApply_Duplication,
                ''Alt_RightDistributionWithApply, ''Alt_LeftCatch, ''Alt_AgreementWithAlternative,
                ''Alt_RightDistributionWithBind, ''Alt_RightDistributionWithMonad, ''Zip_Converse,
                ''Alt_ArgumentChoice, ''MonadZip_ApplyPair,
@@ -43,6 +44,30 @@ $(applicationTerms ComonadApply)
 
 applications :: [(Operation,Text,Text,Trial)]
 applications = applicationModels $(applicationPredicate ComonadApply)
+
+-- All models consume the functions generated from the checked book.
+-- In particular RegularBand has no new axiom of its own.
+equalSides :: Eq a => Sides f a -> Bool
+equalSides (Sides _ _ a b) = a == b
+
+proposalTrials :: (Text -> Text -> Text -> Trial -> a) -> [a]
+proposalTrials record =
+  let bits = [False,True]
+      options = Nothing : map Just bits
+      bands model domain xs =
+        let values = axis xs
+            run n = record ("class/" <> n) model domain
+            band x = equalSides (observe_Band_Idempotence x)
+            regular ((x,y),z) = equalSides (observe_Regular_Choice x y z)
+            left (x,y) = equalSides (observe_LeftSided_Choice x y)
+            triples = values `cross` values `cross` values
+        in [ run "Band" (checkDomain values band)
+           , run "Regular" (checkDomain triples regular)
+           , run "RegularBand" (checkDomain triples (\t@((x,_),_) -> band x && regular t))
+           , run "LeftSidedBand" (checkDomain (values `cross` values) left) ]
+  in bands "First success" "All partial Boolean values at one key" options ++
+     bands "Last success" "All right-biased partial Boolean values at one key" (map LastChoice options) ++
+     bands "Lists" "All Boolean lists of at most one element" ([]:map (:[]) bits)
 
 -- Each owner is checked at the class dictionary used to type its terms.
 declaredHeads :: LawRef -> [([Term.Term],[Text])]

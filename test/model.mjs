@@ -279,7 +279,7 @@ if (hasLayers) {
     Alternative:'Applicative Plus Internative', Branch:'Apply Alt', Fallback:'Applicative Alt',
     Lookup:'Functor', Align:'Union Plus', Indexable:'Lookup',
     ...(old ? {Union:'Branch Lookup',Representable:'Union Fallback Indexable Distributive'} :
-      {Union:'Branch Lookup Semialign', TotalLookup:'Lookup',Representable:scoped?'TotalLookup Distributive':'Union Fallback TotalLookup Distributive'}),
+      {Union:'Branch Lookup Semialign RegularBand', TotalLookup:'Lookup',Representable:scoped?'TotalLookup Distributive':'Union Fallback TotalLookup Distributive'}),
     Divise:'Contravariant Inply',
     Decide:'Contravariant Inalt', Divisible:'Divise Inplicative', Conclude:'Decide Inplus',
     Decidable:'Divisible Conclude Internative', Filterable:'Functor', AffineShape:catalogue.schemaVersion>=13?'Traversable':'Functor',
@@ -287,6 +287,7 @@ if (hasLayers) {
     SingletonShape:catalogue.schemaVersion>=14?'AffineShape Traversable1':'AffineShape', ...(scoped ? {Phantom:'Contravariant Witherable AffineShape'} :
       {Phantom:'Functor Contravariant',EmptyShape:'Phantom Alternative Decidable Filterable AffineShape Representable'}),
     ...(catalogue.schemaVersion>=13?{ComonadZip:catalogue.schemaVersion>=14?'Comonad ZipRetract':'Comonad ZipAssociative'}:{}),
+    Band:'Alt', Regular:'Alt', RegularBand:'Band Regular', LeftSidedBand:'RegularBand',
     ComonadApply:'Comonad Apply', ZipRetract:'Functor',
     ZipAssociative:'ZipRetract Apply', ZipIsomorphism:'ZipAssociative',
     Zip:'ZipIsomorphism Semialign', Repeat:'Zip', Monad:'Applicative Bind', Category:'Semigroupoid',
