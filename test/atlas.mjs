@@ -156,6 +156,10 @@ if (scoped) {
       invalid('ComonadApply',b=>b.contents[1]='liftF2')
       invalid('ComonadZip',(b,p)=>{ b.contents='Functor'; p.ComonadZip[1]='Functor' })
       invalid('Traversable1',b=>b.contents='Pointed')
+      const incomplete = structuredClone(wire)
+      incomplete.lawBook.facts.propositions = incomplete.lawBook.facts.propositions.filter(({proposition:p})=>
+        !(p.kind==='hierarchy' && p.contents.kind==='fillSlot' && p.contents.contents[0]==='AffineShape'))
+      assert.throws(()=>readWire(incomplete),/effect|slot/i)
       invalid('SingletonShape',(_,p)=>p.SingletonShape.pop())
       invalid('AffineShape',b=>b.contents='Foldable')
     } else {

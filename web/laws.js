@@ -294,14 +294,18 @@ function deriveSlots(data,proposals,definitions,env,methods) {
     }
     return seen
   }
-  const apply = 'a (b -> c) -> a b -> a c', pair = 'a b -> a c -> a (b, c)'
-  const map = '(b -> c) -> a b -> a c', point = 'b -> a b'
-  const through = ' b => (c -> b d) -> a c -> b (a d)'
   const own = id=>declared.filter(e=>e.class===id)
   const method = (id,m)=>one(own(id).filter(e=>e.witness===m))
+  const apply = method('Apply','<.>').signature, pair = method('Zip','zip').signature
+  const map = method('Functor','fmap').signature, point = method('Applicative','pure').signature
+  const traverse = method('Traversable','traverse').signature
+  const through = traverse.slice(traverse.indexOf(' '))
+  const capabilities = new Set([map,apply,point])
+  // All subsets retaining fmap, each represented exactly once.
+  const effectsRequired = 2 ** (capabilities.size - 1)
   const offers = id=>supplied.filter(([n])=>n===id).map(([,c,m])=>method(c,m))
   const caps = id=>new Set([...ancestors(id)].flatMap(c=>[...own(c),...offers(c)])
-    .map(e=>e.signature).filter(t=>[apply,map,point].includes(t)))
+    .map(e=>e.signature).filter(t=>capabilities.has(t)))
   const traversal = id=>{
     const es = own(id).filter(e=>e.signature.endsWith(through))
       .map(e=>({...e,effect:e.signature.slice(0,-through.length)}))
@@ -319,7 +323,7 @@ function deriveSlots(data,proposals,definitions,env,methods) {
       const effects=bindings.filter(([,c,f])=>c===owner && f.kind==='viaEffect')
         .map(([n,,f])=>({n,id:f.contents,c:caps(f.contents)}))
       const here=caps(arg)
-      if (effects.length!==4 || !here.has(map) || (target===owner)!==(here.size===3) ||
+      if (effects.length!==effectsRequired || !here.has(map) || (target===owner)!==(here.size===capabilities.size) ||
           (data.concepts[target] && one(traversal(target)).effect!==arg) ||
           effects.some(e=>subset(e.c,here)!==ancestors(arg).has(e.id) || (e.id!==arg && subset(e.c,here) && subset(here,e.c))) ||
           effects.filter(e=>e.id===arg).length!==1) throw Error('Invalid traversal effect '+arg)
@@ -351,14 +355,19 @@ function deriveSlots(data,proposals,definitions,env,methods) {
       if (mixed) laws.push(name)
     }
     if (shape.kind==='traversal' && !laws.length) throw Error('Missing traversal laws')
-    families.set(owner,{op,shape,laws})
+    families.set(owner,{op,shape,laws,signature:slot.signature})
     expected.set(target,ps)
   }
   const published=data.hierarchy.projection.slotParents
   if (Object.keys(published).length!==expected.size ||
       [...expected].some(([n,ps])=>JSON.stringify(published[n])!==JSON.stringify(ps)))
     throw Error('Invalid slot parents')
-  return {families,expected,caps,apply,point}
+  return {families,expected,caps,apply,point,capabilities}
+}
+
+// The atlas alpha-normalises parameters in binder order.
+function displayType(signature,letters) {
+  return signature.replace(/\b[a-z]\b/g,c=>letters[c.charCodeAt(0)-97] ?? c)
 }
 
 function instantiate(data,definitions,env,methods) {
@@ -382,7 +391,7 @@ function instantiate(data,definitions,env,methods) {
     if (binding.kind==='viaEffect' && shape.kind==='traversal') {
       const caps = derived && derived.caps(arg)
       const effect = derived ? [arg+' g',
-        caps.size===3 ? undefined : caps.has(derived.point) ? 'a point-preserving natural transformation' :
+        caps.size===derived.capabilities.size ? undefined : caps.has(derived.point) ? 'a point-preserving natural transformation' :
         caps.has(derived.apply) ? 'an '+data.lawBook.contexts.find(([,c])=>c===arg)?.[0] :
         'a natural transformation'] : {
         ApplicativeEffect:['Applicative g',undefined],
@@ -391,8 +400,8 @@ function instantiate(data,definitions,env,methods) {
       }[arg]
       if (!effect) throw Error('Invalid traversal effect')
       transformation = effect[1]
-      signature = 'traverse :: '+effect[0]+' => (a -> g b) -> t a -> g (t b)'
-      operation = (derived ? caps.size===2 && caps.has(derived.point) : arg==='PointedEffect') ? 'point :: a -> g a' : ''
+      signature = op+' :: '+displayType(family.signature.replace(/^\S+/,arg),'tgab')
+      operation = (derived ? !caps.has(derived.apply) && caps.has(derived.point) : arg==='PointedEffect') ? 'point :: '+displayType(derived.point,'ga') : ''
     } else if (shape.kind==='applicationOf') {
       if (binding.kind==='viaMethod') {
         replacement = env.refs.find(method(...arg))
@@ -402,9 +411,9 @@ function instantiate(data,definitions,env,methods) {
         replacement = {kind:'local',name:'zipApply'}
         operation = 'zipApply = zipWith ($)'
       } else throw Error('Invalid application slot')
-      signature = (env.fixities.get(replacement)?'('+replacement.name+')':replacement.name)+' :: w (a -> b) -> w a -> w b'
+      signature = (env.fixities.get(replacement)?'('+replacement.name+')':replacement.name)+' :: '+displayType(family.signature,'wab')
     } else if (shape.kind==='pairingOf' && binding.kind==='viaZip') {
-      signature = op+' :: m a -> m b -> m (a, b)'
+      signature = op+' :: '+displayType(family.signature,'mab')
     } else throw Error('Invalid slot shape')
     const local = {...env,transformation,refs:env.refs.map(r=>use(r) && replacement ? replacement : r)}
     const equations = laws.map(name=>{

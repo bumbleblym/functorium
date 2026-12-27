@@ -20,6 +20,7 @@ import qualified Data.Set as S
 import Data.Text (Text)
 import qualified Data.Text as T
 import qualified Functorium.Declarations as D
+import qualified Functorium.Identifiers as C
 import Functorium.Identifiers (ClassId)
 import Functorium.Law hiding (Proposed, Release)
 import Language.Haskell.TH.Syntax (lift, runIO, addDependentFile)
@@ -139,16 +140,16 @@ mapped index x y = case (normal x,normal y) of
 -- Atlas signatures have already been alpha-normalised, including the
 -- owner. The component alone loses the distinction between zip, liftF2
 -- and application. Compare the operation type as well.
-application, pairing, mapping, point, traversal :: Text
-application = "a (b -> c) -> a b -> a c"
-pairing = "a b -> a c -> a (b, c)"
-mapping = "(b -> c) -> a b -> a c"
-point = "b -> a b"
-traversal = " b => (c -> b d) -> a c -> b (a d)"
-
 instantiate :: Map LawRef Law -> MethodIndex -> MethodIndex -> [Arc] -> [Proposal]
             -> Either Text (Map Text [Text],[Proposal])
 instantiate book index types actual ps = do
+  let signature c m = maybe (Left ("Missing slot method " <> D.classLabel c <> "." <> m))
+                            Right (M.lookup (c,m) types)
+  application <- signature C.Apply "<.>"
+  pairing <- signature C.Zip "zip"
+  mapping <- signature C.Functor "fmap"
+  point <- signature C.Applicative "pure"
+  traversal <- snd . T.breakOn " " <$> signature C.Traversable "traverse"
   let slots = [(target,c,b) | FillSlot target c b <- ps]
       unique xs = length xs == length (nub xs)
       invalid x = Left ("Invalid operation slot " <> T.pack (show x))
