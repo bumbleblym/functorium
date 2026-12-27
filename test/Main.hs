@@ -940,15 +940,16 @@ checkCatalogue = do
   check "finite observations count the actual inputs even when all outputs are equal" $
     let trial xs = exhaustive (LawSubject ref) ["Test"] "Bool" "test" (checkInputs xs (const True))
         scope xs = toJSON (caseScope (trial xs))
-        expectedInputs xs = JSON.object ["kind" JSON..= ("exhaustive" :: Text.Text),
-                                         "evaluatedInputs" JSON..= (xs :: [Text.Text])]
+        expectedInputs ds xs = JSON.object ["kind" JSON..= ("exhaustive" :: Text.Text),
+                                         "axes" JSON..= [ds :: [Text.Text]],
+                                         "evaluatedInputs" JSON..= map (:[]) (xs :: [Text.Text])]
         forged = "{\"kind\":\"exhaustive\",\"contents\":[\"Bool\",[\"x\",\"y\"]]}"
-    in scope [False,False] == expectedInputs ["False"] &&
-       scope [False,False,True] == expectedInputs ["False","True"] &&
+    in scope [False,False] == expectedInputs ["False","False"] ["False"] &&
+       scope [False,False,True] == expectedInputs ["False","False","True"] ["False","True"] &&
        caseLeft (trial [False,False,True]) == "3" &&
        isLeft (eitherDecode forged :: Either String WitnessScope)
   check "a certificate must derive each equality of the referenced term" $
-    let pair = Just ("False","True")
+    let pair = [False,True]
         chain :: Law
         chain = Law "Identity" [ForAll ("f" :| ["x","y"]),Assuming "x" "y"]
           (Conclusion ("f" :@ "x") ("f" :@ "y") ["f" :@ "x"])
@@ -956,18 +957,18 @@ checkCatalogue = do
         derivation = step :| [Symmetry step]
         record = empty { ourStatements = [statement (Original ref Proposed Structural),
                           statement (Supports "example" (LawSubject ref) Agrees)] }
-        row = Observation (LawSubject ref) ["Test"] "x = y" "example" "0" "0" Sampled
-        prove scope table = fmap ((`atCarrier` ["Test"]) . (Map.! ref)) $
-          validateEvidence table (\_ _ -> True) record [row { caseScope = scope }]
+        proof steps xs = provedTrial steps (LawSubject ref) ["Test"] "x = y" "example" (checkInputs xs (const True))
+        prove row table = fmap ((`atCarrier` ["Test"]) . (Map.! ref)) $
+          validateEvidence table (\_ _ -> True) record [row]
         positive = Map.singleton ref chain
-        bogus = Proof (Reflexivity :| []) pair
+        bogus = proof (Reflexivity :| []) pair
         prose = "{\"kind\":\"proof\",\"contents\":[\"Both sides reduce to x\",[\"0\",\"1\"]]}"
-    in prove (Proof derivation pair) positive == Right (Proved,Passed) &&
-       prove (Proof derivation Nothing) positive == Right (ByType,Vacuous) &&
-       prove Sampled terms == Right (ByType,SampleOnly) &&
-       isLeft (prove bogus terms) && isLeft (prove (Proof derivation pair) terms) &&
+    in prove (proof derivation pair) positive == Right (Proved,Passed) &&
+       prove (proof derivation [False]) positive == Right (ByType,Vacuous) &&
+       prove (bogus { caseScope = Sampled }) terms == Right (ByType,SampleOnly) &&
+       isLeft (prove bogus terms) && isLeft (prove (proof derivation pair) terms) &&
        isLeft (eitherDecode prose :: Either String WitnessScope) &&
-       let certificate = Proof derivation pair
+       let certificate = caseScope (proof derivation pair)
        in eitherDecode (encode certificate) == Right certificate &&
        all (not . derives chain) [step :| [],step :| [step],step :| [Symmetry step,step],
          Congruence Reflexivity (Hypothesis 1) :| [Symmetry step],
@@ -985,8 +986,8 @@ checkCatalogue = do
         fixture headId step = catalogue
           { concepts = Map.adjust revise form (concepts catalogue)
           , lawRecord = record { ourStatements = s : ourStatements record }
-          , lawCases = Observation (LawSubject target) headId "Bool" "presentation" "0" "0"
-                         (Proof (step :| []) (Just ("False","True"))) : lawCases catalogue }
+          , lawCases = provedTrial (step :| []) (LawSubject target) headId "Bool" "presentation"
+                         (checkInputs [False,True] (const True)) : lawCases catalogue }
         decode = eitherDecode . encode :: Catalogue -> Either String Catalogue
     in case instances (documentation (concepts catalogue Map.! Class Bind)) of
       DeclaredInstance h _ _ : _ ->
@@ -997,7 +998,8 @@ checkCatalogue = do
       _ -> False
   check "relabelling a passing book sample as proved fails on input" $
     let rows = lawCases catalogue
-        forge t = t { caseScope = Proof (Reflexivity :| []) (Just ("False","True")) }
+        forge t = provedTrial (Reflexivity :| []) (caseSubject t) (caseInstance t) (caseInput t)
+                    (caseSupport t) (checkInputs [False,True] (const True))
     in case [t | t <- rows, caseScope t == Sampled, caseOutcome t == Agrees] of
          t:_ -> case fromJSON (toJSON catalogue {lawCases = [if r == t then forge r else r | r <- rows]}) :: Result Catalogue of
            Error msg -> "Invalid derivation" `Text.isInfixOf` Text.pack msg

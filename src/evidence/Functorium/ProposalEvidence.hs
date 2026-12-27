@@ -1,6 +1,6 @@
 {-# LANGUAGE OverloadedStrings, EmptyDataDeriving, EmptyCase, FlexibleContexts, ScopedTypeVariables #-}
 -- | Concrete interpretations, deliberately separate from the GHC hierarchy.
-module Functorium.ProposalEvidence (experiments, Trial, checkInputs, contrasts, counts, passed) where
+module Functorium.ProposalEvidence (experiments, Trial, Inputs, axis, cross, checkDomain, firstInput, domainValues, checkInputs, contrasts, counts, passed) where
 
 import Control.Applicative (ZipList(..))
 import Control.Arrow (first, left, loop, (***), (+++))
@@ -27,24 +27,44 @@ roundTrip x = phantom (phantom x :: f ()) == x
 
 -- Only this runner constructs a trial. The predicate and the contrast
 -- consume the very same typed inputs, before rendering the two examples.
-data Trial = Trial [String] !Int !Int
+-- Keep the domain factored. Enumeration and the labels on its axes
+-- are constructed together, including repeated and empty inputs.
+data Inputs a = Inputs [[String]] [([String],a)]
+data Trial = Trial [[String]] [[String]] !Int !Int
 
-contrasts :: Trial -> [String]
-contrasts (Trial xs _ _) = xs
+axis :: Show a => [a] -> Inputs a
+axis xs = Inputs [labels] (zip (map (:[]) labels) xs)
+  where labels = map show xs
+
+cross :: Inputs a -> Inputs b -> Inputs (a,b)
+cross (Inputs ds xs) (Inputs es ys) = Inputs (ds ++ es)
+  [(i ++ j,(x,y)) | (i,x) <- xs, (j,y) <- ys]
+
+firstInput :: Inputs a -> Maybe a
+firstInput (Inputs _ ((_,x):_)) = Just x
+firstInput _ = Nothing
+
+domainValues :: Trial -> [[String]]
+domainValues (Trial ds _ _ _) = ds
+
+contrasts :: Trial -> [[String]]
+contrasts (Trial _ xs _ _) = xs
 
 counts :: Trial -> (Int,Int)
-counts (Trial _ matches total) = (matches,total)
+counts (Trial _ _ matches total) = (matches,total)
 
 passed :: Trial -> Bool
-passed (Trial _ matches total) = matches == total
+passed t = uncurry (==) (counts t)
 
--- Count every comparison, even after a difference. Only retain two
--- distinct inputs, irrespective of the size of the Cartesian product.
 checkInputs :: (Eq a,Show a) => [a] -> (a -> Bool) -> Trial
-checkInputs xs predicate = List.foldl' step (Trial (map show (take 2 (List.nub xs))) 0 0) xs
+checkInputs = checkDomain . axis
+
+checkDomain :: Eq a => Inputs a -> (a -> Bool) -> Trial
+checkDomain (Inputs ds xs) predicate = List.foldl' step (Trial ds examples 0 0) xs
   where
-    step (Trial examples matches total) x =
-      Trial examples (if predicate x then matches + 1 else matches) (total + 1)
+    examples = map fst (take 2 (List.nubBy (\a b -> snd a == snd b) xs))
+    step (Trial d es matches total) (_,x) =
+      Trial d es (if predicate x then matches + 1 else matches) (total + 1)
 
 experiments :: (Text -> Text -> Text -> Trial -> a) -> [a]
 experiments record =
@@ -70,8 +90,8 @@ experiments record =
       [(a,b) | a <- lists, b <- lists, length a == length b] $ \(a,b) -> unzip (mzip a b) == (a,b)
   , observe "class/ZipRetract" "cartesian" "One two-element Boolean list" [bits] $ \xs ->
       unzip ((,) <$> xs <*> xs) == (xs,xs)
-  , observe "class/ZipAssociative" "pointwise" "Triples of Boolean lists through length 3"
-      [(a,b,c) | a <- lists,b <- lists,c <- lists] $ \(a,b,c) ->
+  , record "class/ZipAssociative" "pointwise" "Triples of Boolean lists through length 3"
+      $ checkDomain (axis lists `cross` axis lists `cross` axis lists) $ \((a,b),c) ->
         zipper a b == mzip a b && (length a /= length b || unzip (zipper a b) == (a,b)) &&
         zipper a (zipper b c) == map (\((x,y),z) -> (x,(y,z))) (zipper (zipper a b) c)
   , observe "class/ZipIsomorphism" "zip-list" "Lists of Boolean pairs through length 3" (samples pairs) $

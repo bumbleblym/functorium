@@ -190,6 +190,8 @@ export function projectCatalogue(data) {
     const row = {...raw,law:raw.subject ?? raw.law}
     if (data.schemaVersion >= 12 && row.scope?.kind === 'exhaustive' && !row.scope.evaluatedInputs)
       throw Error('Missing evaluated inputs')
+    if (data.schemaVersion >= 13 && ['exhaustive','proof'].includes(row.scope?.kind) && !row.scope.axes)
+      throw Error(row.scope.kind==='proof'?'Invalid law derivation':'Missing input domain')
     if (row.law.proposal) {
       const statement = support.get(row.support)
       if (!statement) throw Error('Missing evidence '+row.support)
@@ -319,6 +321,27 @@ function proves({premises,expressions},steps) {
 // A counterexample survives any scope. Agreement requires both a
 // declared domain and distinct values before it can raise support.
 export function witnessResult({left,right,scope,input},term) {
+  if (scope?.axes) {
+    const {axes,evaluatedInputs,kind,proofSteps} = scope
+    if (!['proof','exhaustive'].includes(kind) || !Array.isArray(axes) || !axes.length ||
+        axes.some(d=>!Array.isArray(d) || d.some(x=>typeof x!=='string'||!x.trim())))
+      throw Error('Invalid finite trial')
+    const n = axes.reduce((n,d)=>n*d.length,1), m = Number(left)
+    // First two distinct rows in product order, without expanding the product.
+    const expected = n ? [axes.map(d=>d[0])] : []
+    for (let i=axes.length-1;n && i>=0;i--) {
+      const different = axes[i].find(v=>v!==axes[i][0])
+      if (different!==undefined) { expected.push(expected[0].with(i,different)); break }
+    }
+    if (!input?.trim() || !Number.isSafeInteger(n) || !Number.isSafeInteger(m) ||
+        String(n)!==right || String(m)!==left || m<0 || m>n || 'contents' in scope ||
+        JSON.stringify(expected)!==JSON.stringify(evaluatedInputs))
+      throw Error('Invalid finite trial')
+    if (kind==='proof' && (m!==n || !term || !Array.isArray(proofSteps) || !proves(term,proofSteps)))
+      throw Error('Invalid law derivation')
+    if (m!==n) return 'Counterexample'
+    return expected.length<2 ? 'Vacuous' : kind==='proof' ? 'Proved' : 'Checked'
+  }
   if (scope?.kind === 'exhaustive' && scope.evaluatedInputs) {
     const xs = scope.evaluatedInputs
     const m = Number(left), n = Number(right)

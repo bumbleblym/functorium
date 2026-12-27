@@ -6,7 +6,7 @@
 -- method and publication addresses are projections of its containment edges.
 module Functorium.Law.Reading
   ( Owner (..), Force (..), NamedHead (..), ScopeRule (..), Decision (..), Finding (..), decisions, atCarrier, mappingLevel, binds, editorialClaims, Pin (..), validateEvidence
-  , Subject (..), Level (..), WitnessScope (Sampled, Proof), checkInputs, Derivation (..), derives, exhaustive, assessHead, Outcome (..), caseOutcome, Observation (..), LawRecord (..), Reading (..), assemble, documents, recordPackages, PackageRecord (..)
+  , Subject (..), Level (..), WitnessScope (Sampled), provedTrial, checkInputs, Derivation (..), derives, exhaustive, assessHead, Outcome (..), caseOutcome, Observation (..), LawRecord (..), Reading (..), assemble, documents, recordPackages, PackageRecord (..)
   , ModuleDocs, ModuleF (..), ClassDocs, ClassF (..), OtherClass (..), ModuleName
   , Document, DocumentF (..), DocumentKind (..), DocumentLocation (..), Citation (..)
   , Passage (..), EditorialStatement (..), Site (..), Review (..), renderHaddock, Reason (..), flatten, editorial, lawLocations, Target (..)
@@ -16,7 +16,7 @@ module Functorium.Law.Reading
   , publicAddress, parseSetId, validatePortable, validateReadings, lawSections, lawReadings, location
   ) where
 
-import Functorium.ProposalEvidence (Trial, checkInputs, counts, contrasts)
+import Functorium.ProposalEvidence (Trial, checkInputs, counts, contrasts, domainValues)
 import Text.Read (readMaybe)
 import Functorium.Law.Haddock (renderHaddock)
 import Control.Monad (unless, forM_)
@@ -208,28 +208,39 @@ derives law steps = length steps == length goals && and (zipWith proves (toList 
     proves (Congruence f x) (a :@ b,c :@ d) = proves f (a,c) && proves x (b,d)
     proves Congruence{} _ = False
 
--- The exhaustive constructor is private. A trial supplies both counts
--- and the first distinct evaluated inputs. The domain is caseInput.
-data WitnessScope = Sampled | Exhaustive { evaluatedInputs :: [Text] }
-                  | Proof (NonEmpty Derivation) (Maybe (Text,Text))
+-- A certificate proves the equation. Only evaluated inputs can establish
+-- non-vacuity, for proofs just as for exhaustive checks.
+data WitnessScope = Sampled
+  | Exhaustive { axes :: [[Text]], evaluatedInputs :: [[Text]] }
+  | Proof { axes :: [[Text]], evaluatedInputs :: [[Text]], proofSteps :: NonEmpty Derivation }
   deriving (Eq,Show,Generic)
 instance ToJSON WitnessScope where toJSON = genericToJSON opts
 instance FromJSON WitnessScope where parseJSON = genericParseJSON opts
 
+provedTrial :: NonEmpty Derivation -> Subject -> [Text] -> Text -> Text -> Trial -> Observation
+provedTrial steps = finite (\ds xs -> Proof ds xs steps)
+
 exhaustive :: Subject -> [Text] -> Text -> Text -> Trial -> Observation
-exhaustive subject headId domain support trial =
+exhaustive = finite Exhaustive
+
+finite :: ([[Text]] -> [[Text]] -> WitnessScope) -> Subject -> [Text] -> Text -> Text -> Trial -> Observation
+finite mk subject headId domain support trial =
   Observation subject headId domain support (number matches) (number total)
-    (Exhaustive (map Text.pack (contrasts trial)))
+    (mk (labels domainValues) (labels contrasts))
   where
+    labels f = map (map Text.pack) (f trial)
     number = Text.pack . show
     (matches,total) = counts trial
 
-validTrial :: Observation -> [Text] -> Bool
-validTrial t xs = case (number (caseLeft t),number (caseRight t)) of
-  (Just m,Just n) -> m >= 0 && m <= n && length xs <= min 2 n && null xs == (n == 0) &&
-                     nub xs == xs && all nonblank xs && nonblank (caseInput t)
+validTrial :: Observation -> [[Text]] -> [[Text]] -> Bool
+validTrial t ds xs = case readMaybe (Text.unpack (caseLeft t)) of
+  Just m -> m >= 0 && m <= n && caseLeft t == number m && caseRight t == number n &&
+            not (null ds) && all (all nonblank) ds && nonblank (caseInput t) &&
+            xs == (if n == 0 then [] else take 2 (sequence (map (take 2 . nub) ds)))
   _ -> False
-  where number = readMaybe . Text.unpack :: Text -> Maybe Int
+  where
+    number = Text.pack . show
+    n = product (map (toInteger . length) ds)
 
 data Observation = Observation
   { caseSubject :: Subject, caseInstance :: [Text], caseInput :: Text
@@ -595,9 +606,9 @@ assessHead base rows
   | otherwise = (base,Vacuous)
   where
     scopes = map caseScope rows
-    proved (Proof _ (Just _)) = True
+    proved (Proof _ [_,_] _) = True
     proved _ = False
-    checked (Exhaustive [_,_]) = True
+    checked (Exhaustive _ [_,_]) = True
     checked _ = False
 
 -- Wording determines scope before an experiment is considered. An
@@ -605,13 +616,12 @@ assessHead base rows
 decisions :: Eq ref => Map.Map LawRef (LawF ref) -> LawRecord -> [Observation] -> Either Text (Map.Map LawRef Decision)
 decisions book record results = do
   forM_ results $ \t -> do
-    let contrast = all (\(a,b) -> nonblank a && nonblank b && a /= b)
     case caseScope t of
       Sampled -> pure ()
-      Exhaustive xs -> unless (validTrial t xs) (Left "Invalid witness scope")
-      Proof steps pair -> case caseSubject t of
+      Exhaustive ds xs -> unless (validTrial t ds xs) (Left "Invalid witness scope")
+      Proof ds xs steps -> case caseSubject t of
         LawSubject ref | Just law <- Map.lookup ref book, Map.member ref inputs,
-          caseOutcome t == Agrees, contrast pair, derives law steps -> pure ()
+          caseOutcome t == Agrees, validTrial t ds xs, derives law steps -> pure ()
         _ -> Left ("Invalid derivation for " <> caseSupport t)
   Map.traverseWithKey decide inputs
   where

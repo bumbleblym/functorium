@@ -21,6 +21,7 @@ import qualified Language.Haskell.TH as H
 import Functorium.Declarations
 import Functorium.Reification (fromTH)
 import Functorium.Law
+import Functorium.ProposalEvidence (Inputs, axis, cross, checkDomain, firstInput)
 import Functorium.Law.Typed (book)
 import Functorium.Law.Book
 import Functorium.Law.Check
@@ -108,8 +109,8 @@ observeBook = do
       fs = bounded (maps bits)
       xs = bounded bits
       domain = "Boolean function and value lists of length 0 to 3"
-  branch <- table "list-distribution" domain [(f,g,x) | f <- fs,g <- fs,x <- xs] $
-    \(f,g,x) -> dist (map applyMap f) (map applyMap g) x
+  branch <- domainTable "list-distribution" domain (axis fs `cross` axis fs `cross` axis xs) $
+    \((f,g),x) -> dist (map applyMap f) (map applyMap g) x
   fallback <- table "maybe-catch" "Every Bool and Maybe Bool"
     [(x,y) | x <- bits,y <- Nothing : map Just bits] (uncurry catchLaw)
   failed <- observe "list-catch" "a = False, b = [True]" Differs (catchLaw False [True])
@@ -150,15 +151,19 @@ observeBook = do
 -- table is evidence only for the domain named alongside it.
 table :: (Eq x, Show x, Eq a, Typeable f)
       => Text -> Text -> [x] -> (x -> Sides f a) -> IO Observation
-table key domain xs@(x:_) run = do
+table key domain xs = domainTable key domain (axis xs)
+
+domainTable :: (Eq x, Eq a, Typeable f)
+            => Text -> Text -> Inputs x -> (x -> Sides f a) -> IO Observation
+domainTable key domain xs run = do
+  x <- maybe (fail "No cases in witness table") pure (firstInput xs)
   let one@(Sides ref _ _ _) = run x
       agrees v = case run v of
         Sides r _ a b -> r == ref && a == b
   inst <- instanceFor one
-  let row = exhaustive (LawSubject ref) inst domain key (checkInputs xs agrees)
+  let row = exhaustive (LawSubject ref) inst domain key (checkDomain xs agrees)
   unless (caseOutcome row == Agrees) (fail ("Unexpected disagreement for " ++ show (ref,inst)))
   pure row
-table _ _ [] _ = fail "No cases in witness table"
 
 -- A total Boolean function is exactly its pair of outputs.
 maps :: [a] -> [(a,a)]

@@ -11,12 +11,16 @@ main = do
   let singleton = checkInputs [False,False] not
       rejected = checkInputs [False,False,True] not
       arrows = experiments (\_ _ _ t -> contrasts t)
-  unless (passed singleton && contrasts singleton == ["False"] &&
+      prod = checkDomain (axis [False,True] `cross` axis [True]) (uncurry (==))
+  unless (domainValues prod == [["False","True"],["True"]] &&
+          counts prod == (1,2) && contrasts prod == [["False","True"],["True","True"]])
+    (fail "Product inputs do not describe the evaluated table")
+  unless (passed singleton && contrasts singleton == [["False"]] &&
           counts singleton == (2,2) && counts (checkInputs [True,False,True] not) == (1,3) &&
-          not (passed rejected) && contrasts rejected == ["False","True"])
+          not (passed rejected) && contrasts rejected == [["False"],["True"]])
     (fail "Contrast and predicate used different inputs")
-  unless (["(False,False)","(False,True)"] `elem` arrows &&
-          ["Left False","Left True"] `elem` arrows)
+  unless ([["(False,False)"],["(False,True)"]] `elem` arrows &&
+          [["Left False"],["Left True"]] `elem` arrows)
     (fail "A Boolean alone cannot witness a pair or sum comparison")
   let collect a = Const [a]
       bits = [True,False,False]

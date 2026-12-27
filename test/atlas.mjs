@@ -129,7 +129,21 @@ if (scoped) {
     assert.throws(()=>projectCatalogue(forged),/Missing observed carrier/)
     const trial = structuredClone(raw)
     const row = trial.lawBook.observations.find(t=>t.support==='maybe-catch')
-    assert.deepEqual(row.scope.evaluatedInputs,['(False,Nothing)','(False,Just False)'])
+    const inputs = ['(False,Nothing)','(False,Just False)']
+    if (raw.schemaVersion>=13) {
+      assert.deepEqual(row.scope.evaluatedInputs,inputs.map(x=>[x]))
+      row.scope.evaluatedInputs[1] = ['outside']
+      assert.throws(()=>projectCatalogue(trial),/Invalid finite trial/)
+      row.scope.evaluatedInputs[1] = [inputs[1]]
+      const last = row.scope.axes[0].pop()
+      assert.throws(()=>projectCatalogue(trial),/Invalid finite trial/)
+      row.scope.axes[0].push(last)
+      const proof = {kind:'proof',proofSteps:[{kind:'hypothesis',contents:0}],axes:[['0']],evaluatedInputs:[['0']]}
+      const certify = ()=>witnessResult({input:'single',scope:proof,left:'1',right:'1'},term)
+      assert.equal(certify(),'Vacuous')
+      proof.evaluatedInputs.push(['1'])
+      assert.throws(certify,/Invalid finite trial/)
+    } else assert.deepEqual(row.scope.evaluatedInputs,inputs)
     assert.equal(row.right,'6')
     assert.equal(trial.lawBook.observations.find(t=>t.support==='list-distribution').right,'108375')
     row.scope.evaluatedInputs[1] = row.scope.evaluatedInputs[0]
