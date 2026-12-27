@@ -3186,6 +3186,10 @@ def check_atlas(browser, root):
                 label, = [i["type"] for i in data["concepts"][owner]["instances"] if i["key"] == head]
                 row = verdict.locator('.carrierResults [data-finding="' + finding + '"]').filter(has_text=label)
                 assert row.count() == 1 and (level if finding=="Passed" else "Fails") in row.inner_text()
+            if data["schemaVersion"] >= 12:
+                for t in observations:
+                    if t["law"] == ref and "evaluatedInputs" in t["scope"]:
+                        assert f'{t["left"]} of {t["right"]} comparisons agree' in verdict.text_content()
             assert body.evaluate('el=>el.scrollWidth<=el.clientWidth+1')
         for cls,key,count in [('Traversable1','ApplyTransformation',2),
                               ('Traversable','ApplicativeTransformation',3)]:
