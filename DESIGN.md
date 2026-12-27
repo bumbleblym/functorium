@@ -101,5 +101,6 @@ operation and three directions together on narrow displays.
 **Derived edge deltas**
 
 - Compare the covering arrows on the same diagram. Show which appear and which disappear. If a direct prerequisite now follows through another class, let the reader trace that path. Distinguish a lost prerequisite from an inherited one.
+- Date a proposal from its first introduction, including an earlier name. Let readers inspect the package versions behind individual claims.
 - Compare each claim with its pinned predecessor. Show the old and current levels, preserve identity across a rename and identify new and dropped claims. A dropped proposal makes no claim about removing a library class.
 - Distinguish a possible implementation from an obligation. Left projection alone cannot justify a prerequisite. Put the capability and its operation together in the inspector.

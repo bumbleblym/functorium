@@ -251,8 +251,8 @@ source links, passages, versions, document pins, observations and
 correction notes independently. Check coverage against GHC declarations and against
 declared provisions in Node. Remove an exception, leave a blank reason,
 add a stale exception and replace Category identity by the builtin.
-Keep citations and assertion scopes in the semantic hash and check that older
-downloaded exports still render without them.
+Keep citations and assertion scopes in the semantic hash and reject a mismatched
+schema before projecting any record.
 
 For each direction of Representable’s inverse laws, substitute a
 variable for the identically spelled identity reference. Separately
@@ -717,27 +717,20 @@ binders. Compare the entire installed output including every source
 annotation after renumbering. Compare CPU time and peak memory as well
 as elapsed time.
 
-Profile `node --cpu-prof --cpu-prof-dir=/tmp check.mjs` in the frontend
-shell with an existing snapshot. Keep all 101 samples per segment, both
+Profile `node --cpu-prof --cpu-prof-dir=/tmp check.mjs` in the web
+shell with the pinned publication. Keep all 101 samples per segment, both
 layouts, every package mask and every label integration direction.
 Check each unordered pair of nodes once per layout.
 
 ## Iterate locally
 
 Run `npm test` in `nix develop .#web` against the pinned release. Use
-`nix develop .#haskell` for individual Cabal suites. In
-`nix develop .#frontend`, `npm test` checks the frontend against an
-[existing JSON snapshot](README.md#development). It reports
-`dist/revision.txt` when supplied. Stale exports trigger a warning.
-Missing JSON files, malformed data and incompatible frontend behaviour
-still fail. Archived downloads keep their original terms and display
-conventions. Exercise their inventories and article projections without
-replaying the retired rules for interpreting quotations. For schema 9,
-check links against the printed term and mutate the pinned quotation,
-rendering, reasons and pending targets independently.
-The standalone catalogue and published archive have independent pins. After `nix build`, run
-`nix develop .#frontend -c python3 test/snapshot.py` to exercise the
-downloaded layout without Haskell sources or a Cabal cache. Both browser
+`nix develop .#haskell` for individual Cabal suites. The web shell supplies
+the archive from CI through `FUNCTORIUM_EXPORT`. After `nix build`, use
+`nix develop .#web -c python3 test/publication.py` to exercise both
+digests and all downloads without a Haskell build. Mutate the pinned
+quotation, rendering, reasons, dates, editions and pending targets
+independently. Check that an incompatible schema fails. Both browser
 harnesses serve the current `dist/`.
 
 ```sh
@@ -892,12 +885,11 @@ without filters for full coverage. Installed Chrome can be selected with
   halfway point check which name is visible on the front for each drag
   direction, as well as its size, position and correspondence to the fields. Check the committed
   URL, selection, focus and camera after temporary interactions.
-- Exercise every live preference at its limits. Use saved records from
-  earlier versions to check compatibility independently of the current
-  writer. Failed imports must leave both the visible view and storage intact.
+- Exercise every live preference at its limits. Reject obsolete fields even
+  when the rest of a settings record is valid. Failed imports must leave both the visible view and storage intact.
 - For catalogue changes, review the generated content, package versions,
   examples, all prerequisite paths and duplicate names before refreshing
-  `node test/semantic-hash.mjs dist/catalogue.json > test/catalogue.sha256`.
+  [the publication pin](LAW.md#verify-the-changes).
   The hash pins authored material and the heads carrying notes.
   Check generated signatures and instances against GHC and the
   version-dependent prerequisite paths in [model tests](test/model.mjs).

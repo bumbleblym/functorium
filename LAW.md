@@ -53,7 +53,7 @@ leaving the interpretation to that reviewer.
   the build. Put instance documentation in `instances`, keyed by head.
 
 The [interchange](src/Functorium/LawExchange.hs) is generated.
-`catalogue.json` schema 14 carries the `lawBook` index. The
+`catalogue.json` schema 15 carries the `lawBook` index. The
 [Haskell projection](src/laws/Functorium/Law/Reading.hs) and
 [web projection](web/laws.js) recover source addresses, equations and
 credits. The decoder checks the vocabulary, declarations, internal
@@ -189,7 +189,10 @@ list operation from the class method. In `arr id ≡ id` the first `id`
 is a quoted function and the second a method. Their reference spans
 carry that distinction without inventing a module name.
 
-Give local entries the date and package versions of their reading.
+Give each local entry its own date and the package versions it was observed
+at. Preserve introduction dates through renames. The backfill uses the
+earliest known proposal or discussion date and the package set of the
+recorded reading. The versions describe the checked edition.
 Use `summary` and `explains` in coverage notes. Link an experiment by
 `witness`. Only the build supplies its inputs and results.
 
@@ -287,16 +290,23 @@ git diff -- src/laws src/evidence/Functorium/LawNames.hs
 The tests exercise missing passages and equations, changed renderings,
 incorrect reason presence, missing modules, version drift, dangling
 references and cycles. Inspect the changed claims, credits, article excerpts and notes.
-After review, update the semantic hash. Publishing a new web input is
-an explicit release step. The archive includes all four files byte for
-byte, and its manifest pins both the archive and the released semantics.
-Commit both files in `published/` together to publish them on GitHub.
+After review, build the deterministic archive and copy only its pin.
+Use the locked Node build for compression. A host zlib can give different
+bytes for identical JSON.
 
 ```sh
-node test/semantic-hash.mjs result-catalogue/catalogue.json > test/catalogue.sha256
-node publish.mjs result-catalogue
-npm test
+nix build .#publication -o result-publication
+cp result-publication/export.json published/export.json
+nix-store --add-fixed sha256 result-publication/export.json.gz
 ```
+
+Commit the reviewed pin. After local checks, tag that commit with
+`catalogue-` followed by its archive SHA-256 and push the tag. The
+publication workflow rebuilds the archive, verifies both hashes and the
+tag, then creates the download. Verify the download before advancing main.
+For a new comparison baseline, update the revision, URL and both hashes
+in `published/previous.json` from the chosen publication. Review the
+projection in `test/release.mjs` against that edition.
 
 Follow [TESTING.md](TESTING.md) for the separate shells and reproducibility
 checks. Open **Laws → Source readings** on a phone and a desktop. Check an

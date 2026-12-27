@@ -130,12 +130,14 @@ keyboard or touch reveals its quotations and the links derived from
 their pins.
 
 [LawExchange](src/Functorium/LawExchange.hs) produces the portable
-schema 14 `lawBook`. Owner blocks hold expressions indexed into the symbol table.
+schema 15 `lawBook`. Owner blocks hold expressions indexed into the symbol table.
 A symbol carries its fixity and any special role determined by quoted
 identity. Only law sets need an explicit context mapping. A presentation’s
 class comes from its equivalence. Modules use the catalogue package
-versions. The only authored records are readings. A dated Functorium reading
-shares the package versions of its observations. A source owns its words,
+versions. The only authored records are readings. Each Functorium passage
+owns its observation date and package versions. An introduction dates the
+class through subsequent renames. Sort sets of heads before interning,
+preserving the order of arguments within each head. A source owns its words,
 links and coverage notes. In `lawBook.facts`, one canonical row per
 ground proposition carries its signed attributions by passage number and
 the producer’s witness results. The same traversal numbers module, document
@@ -287,8 +289,7 @@ lets the web view label methods, constructors, functions and local
 definitions by identity even when two printed names coincide. A tuple
 can use a comma for its constructor. The Aeson decoder checks binding,
 references and the dictionary against the exchanged owner blocks. The web projection
-also derives `leftInverse` from the tree. Older schema 1 downloads
-already carry display fields and still work in the frontend.
+also derives `leftInverse` from the tree.
 
 The atlas recognises a left inverse only in an unconditional equality
 whose left side composes two references with function composition and
@@ -609,8 +610,7 @@ from scrolling. Each view supplies the stops and decides how settling
 affects its inspector. Opening details preserves the diagram camera.
 
 [appearance.js](web/appearance.js) runs synchronously before styles in
-both documents. It resolves system appearance, migrates the legacy light
-flag and persists explicit overrides only. [app.js](web/app.js) binds
+both documents. It resolves system appearance and persists explicit overrides only. [app.js](web/app.js) binds
 the theme button and owns selection, history, dialogs and page transitions.
 The graph inspector and comparison columns use the same section definitions.
 Use the catalogue kind to choose headings, including when a class and a
@@ -745,6 +745,12 @@ reader checks these links and recomputes the split from the results.
 A failing candidate remains visible even when nobody proposed it as a
 model. An absent dictionary contributes no result.
 
+The signature index supplies the slot shapes and printed signatures.
+The reader requires one effect per subset retaining mapping. A proposal
+law set owns its equations even when GHC checks them in a prerequisite's
+dictionary. A failed singleton-duplication trial distinguishes a shape
+and leaves the comonad laws intact.
+
 Traversal effects form a lattice under inclusion of the operations they
 supply. Mapping is common. Point and application are independent, and
 their join has both. The order must agree with reachability through the
@@ -753,6 +759,15 @@ covering relation therefore makes the singleton shape a refinement
 of both affine and nonempty traversal. A shape substitution preserves
 identity, composition and naturality while changing the required
 structure of the transformation.
+
+Crosswalk has a parallel nonempty refinement. Removing nil leaves
+Semialign. The affine shape can use empty alignment and the singleton
+shape needs only mapping, so their covers meet both families.
+The choice refinements separate idempotence, regularity and absorption.
+Union requires a regular band. First and last success at a single key
+satisfy those two laws, but last success refutes left absorption.
+Bind already entails Apply. Preservation of a separately supplied zip
+needs only a retracting pairing in addition to Bind.
 
 `Functorium.Hierarchy` composes substitutions before removing transitive
 arrows. It exports only differences from the atlas. The graph projection
@@ -812,8 +827,11 @@ mapped laws, addressed by their public instance identities. A mapping
 demoted for a violation already present on that same head changes by
 rule. A newly observed failure alone cannot establish a rule change.
 
-The baseline in [previous.json](src/previous.json) identifies an immutable
-commit and the semantic digest of its catalogue. Bookmarks and claims
+The baseline in [previous.json](published/previous.json) identifies an immutable
+revision, download and both digests. The build projects the earlier
+levels, aliases, passing witnesses and mapped failures from that archive.
+A surviving model has the same proposal and carrier identity even when
+the description of the domain changes. Bookmarks and claims
 share [the rename relation](web/renames.json). Each declared rename
 must connect a former class to a live one. A retirement is a separate
 proposal about a real class and must name live replacements.
@@ -1112,14 +1130,11 @@ first field in the same group before disabling it.
 The editor shows fade and vertex diameter. Rendering and version 1 JSON
 use opacity and radius. Convert in both directions at the input boundary.
 Storage and imports share one reader. Validate the whole record before
-applying it. Translate older values at this boundary and discard retired
-fields. Only current settings reach the editor, renderer and next export.
-Unknown keys and ambiguous records fail.
+applying it. Retired and unknown fields invalidate the entire record.
 
 Local storage at `functorium.view.v1` contains only overrides. An omitted
 face fill follows the theme and an omitted inner size follows the viewport.
-Explicit adaptive values stay fixed until reset, including those in older
-full snapshots. Portable exports include fixed defaults for readers that
+Explicit adaptive values stay fixed until reset. Portable exports include fixed defaults for readers that
 require a nonempty settings object. Camera and route state stay outside
 the record. Storage failure leaves the current tab usable.
 
@@ -1151,12 +1166,12 @@ The source check uses the compiler's boot libraries through a separate
 [Dependency controls](test/components.py) inspect the actual derivations.
 
 [Development reload](dev.mjs) serves loopback only. The default web
-build verifies the compressed [publication](published/export.json.gz)
-against its own [pin](published/export.json) before unpacking the four
-downloads. A web edit never invokes Cabal. The optional downloaded-snapshot
-shell checks compatibility with older releases, reports the revision and
-warns on stale exports. [Publication](publish.mjs) explicitly advances
-the web input from a reviewed catalogue. A separate set of profiling
+build fetches the CI release named by the archive digest in the
+[pin](published/export.json). The archive and its catalogue must match
+the byte and semantic digests before installation. The site reads only
+the schema it ships. A web edit never invokes Cabal. The native catalogue
+check requires the same semantic digest. [Publication](publish.mjs)
+derives the pin and all four downloads together. A separate set of profiling
 objects would repeat both splices, so use the ordinary libraries.
 
 Linux Nix builds already supply shared libraries. Dynamically link

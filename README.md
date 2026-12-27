@@ -45,7 +45,7 @@ Build one target with `nix build .#NAME`. Each has a matching check
 | `evidence` | Declarations, instance discovery and signature index over core |
 | `laws` | Typed book, observations and readings over core and evidence |
 | `catalogue` | Exporter and the four JSON downloads |
-| `web` (default) | Static site from the [published export](published/export.json.gz) |
+| `web` (default) | Static site from the [pinned export](published/export.json) |
 | `sources` | Quote locations in the pinned source distributions |
 
 For instance, run `nix develop .#core -c cabal test --project-file=cabal.core.project all`.
@@ -59,20 +59,9 @@ Use `nix develop .#web` for Node and Python. Run `npm test` to build and check
 the site, `npm run dev` for live reload or `npm start` to serve `dist/`.
 These commands use a [hash pin](published/export.json). Haskell edits
 stay independent until a [catalogue release](LAW.md#verify-the-changes).
-The archive is committed alongside the pin so the site builds offline.
+Nix fetches the content-addressed GitHub release once. Only the pin lives
+in this checkout. Each page uses the export shipped with that build.
 
-To check an older downloaded snapshot, use `nix develop .#frontend` and
-put all four files and the revision in `dist/` together.
-
-```sh
-mkdir -p dist
-curl -fsSL --fail-early 'https://bumbleblym.github.io/functorium/{catalogue.json,operations.json,guide.json,comparisons.json,revision.txt}' -o 'dist/#1'
-```
-
-In the frontend shell, `npm run dev` reloads web edits and `npm test` runs
-the frontend checks. Both leave the snapshot unchanged. Tests report
-the snapshot revision and warn if the exports may be stale. Refresh the
-download above if needed. An incompatible snapshot still fails.
 See [Testing](TESTING.md) for targeted browser checks.
 
 ```sh
