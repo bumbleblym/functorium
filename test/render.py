@@ -3293,12 +3293,20 @@ def check_atlas(browser, root):
         if reviewed:
             text = identity.locator('..')
             button = text.locator('button.seeQuote')
+            # Scrolling can move a term under the pointer before the
+            # intended hover. Start outside it and verify a closed popup
+            # after the focus or scroll has reached the compositor.
+            page.mouse.move(0, 0)
             identity.scroll_into_view_if_needed()
+            if width <= 400:
+                button.focus()
+            page.evaluate("new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))")
+            popup = text.locator('.lawQuote')
+            assert not popup.count() and button.get_attribute("aria-expanded") == "false"
             if width > 400:
                 identity.hover()
             else:
                 button.press('Enter')
-            popup = text.locator('.lawQuote')
             popup.wait_for()
             assert button.get_attribute("aria-expanded") == "true", (width, text.inner_html()[:200])
             rect = popup.bounding_box()
