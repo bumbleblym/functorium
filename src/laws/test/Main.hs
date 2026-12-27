@@ -3,7 +3,7 @@ module Main where
 import Control.Monad (unless)
 import Data.Either (isLeft)
 import Functorium.Law
-import Functorium.Identifiers (ClassId(Functor))
+import Functorium.Identifiers (ClassId(Functor), packageName)
 import Data.List.NonEmpty (NonEmpty(..))
 import Functorium.Laws
 import qualified Functorium.Law.Facts as F
@@ -40,7 +40,7 @@ main = do
       rows = F.propositions ix
       parse = parseEither F.project
       bad rs = isLeft (parse ix {F.propositions = rs})
-      versions = M.unions [vs | LocalReading xs <- F.readings ix, Dated _ vs _ <- xs]
+      versions = M.fromList [(packageName (pkgName p),pkgVersion p) | p <- recordPackages bookRecord]
       later c = c { F.about = Just (M.singleton "comonad" "0") }
       other r = r { F.attributions = [(i,later c) | (i,c) <- F.attributions r] }
       results = map (F.agreement versions) rows
@@ -55,19 +55,15 @@ main = do
   let invalidStamp replace = isLeft (parse ix {F.readings = map change (F.readings ix)})
         where change (LocalReading (x:xs)) = LocalReading (replace x:xs)
               change r = r
-  unless (invalidStamp (\x -> x {obsDate="invalid"}) && invalidStamp (\x -> x {obsVersions=M.empty}))
+  unless (invalidStamp (\x -> x {obsDate="invalid"}))
     (fail "Each local entry needs its own observation pin")
-  let edition = M.singleton "example" "1.0"
-      proposal day q = EditorialStatement "An example" (Proposes q :| []) (Dated day edition ())
+  let proposal day q = EditorialStatement "An example" (Proposes q :| []) (Dated day ())
       first = proposal "2002-01-01" (Introduce "A" "first")
       reference day = proposal day (ParentsOf "B" ["A"])
       dated day = checkHistory [reference day,first]
   unless (dated "2002-01-01" == Right () && isLeft (dated "2001-12-31") &&
           isLeft (checkHistory [first,proposal "2001-12-31" (FillSlot "B" Functor (ViaEffect "A"))]))
     (fail "An assertion predates a named class")
-  let archived = bookRecord {ourStatements = [s { observed = (observed s) {obsVersions=edition} }
-                                              | s <- ourStatements bookRecord]}
-  either (fail . show) pure (validateReadings archived claims)
   (row, (i,c)) <- case [(r,a) | r <- rows, a@(_,v) <- F.attributions r, F.polarity v == Holds] of
     x:_ -> pure x
     [] -> fail "No positive attribution"

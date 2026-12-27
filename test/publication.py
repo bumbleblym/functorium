@@ -74,7 +74,7 @@ def check(root):
     def local(d):
         return next(r["functorium"][0] for r in facts(d)["readings"] if "functorium" in r)
     check_pin("date", lambda d: local(d).update(date="2000-01-01"))
-    check_pin("edition", lambda d: local(d)["versions"].update(base="0"))
+    check_pin("package set", lambda d: d.update(nixpkgs="0"*40))
     check_pin("baseline", lambda d: d["hierarchy"]["evidence"]["previous"].update(revision="changed"))
     check_pin("observation", lambda d: witness(d).pop(0))
     check_pin("scope", lambda d: witness(d).pop())

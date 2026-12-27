@@ -38,7 +38,7 @@ function read(passages, publication) {
         if (!assessment) return // unchanged GHC prerequisite
         if (!claims.has(key)) claims.set(key,{ids,title,assessment,sources:[],key})
         const [credit,url] = site ? pinLink(site.via ?? publication.pin,undefined,site.firstLine,text) : []
-        claims.get(key).sources.push({text,dated:row.date,versions:row.versions,publication:url ? {...publication,url,title:credit} : publication,...extra})
+        claims.get(key).sources.push({text,dated:row.date,publication:url ? {...publication,url,title:credit} : publication,...extra})
       }
       const parent = (from,to) => link(edgeKey(from,to),[from,to],from+' → '+to)
       switch (kind) {
@@ -188,7 +188,7 @@ export function proposalDetails(id) {
   const rows = proposalsFor(id)
   const ownLaws = catalogue.lawSets.find(s=>s.id===id)?.conditions ?? []
   const parents = proposed.filter(e=>e.to===id && e.kind!=='optics').map(e=>button(e.from))
-  const source = ({text,dated,versions,publication,replacements,requires,mapping}) => {
+  const source = ({text,dated,publication,replacements,requires,mapping}) => {
     const url = publication?.url
     const credit = publication ? link(url,publication.title+(publication.at?' · '+publication.at:'')) : 'Functorium'
     const pair = mapping?.map(ref=>esc(ref.lawOwner.class+' · '+ref.lawName)).join(' ↔ ')
@@ -196,8 +196,7 @@ export function proposalDetails(id) {
       ${pair ? '<p>'+pair+'</p>' : ''}
       ${replacements ? '<p>Replace with '+replacements.map(button).join(' + ')+'</p>' : ''}
       ${requires ? '<p>Depends on '+requires.map(button).join(' → ')+'</p>' : ''}
-      <small>${credit}${dated?' · '+esc(dated):''}</small>
-      ${versions && Object.keys(versions).length?'<details><summary>Observed versions</summary>'+Object.entries(versions).map(([k,v])=>esc(k+' '+v)).join(' · ')+'</details>':versions?' · No package observations recorded':''}`
+      <small>${credit}${dated?' · '+esc(dated):''}</small>`
   }
   const detail = ({title,assessment,key,ids,sources}) => {
     const indirect = key.startsWith('edge/') && !changes.some(e=>e.key===key)

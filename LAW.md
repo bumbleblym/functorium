@@ -189,13 +189,10 @@ list operation from the class method. In `arr id ≡ id` the first `id`
 is a quoted function and the second a method. Their reference spans
 carry that distinction without inventing a module name.
 
-Give each local entry its own date and the package versions it was observed
-at. Preserve these versions across upgrades and introduction dates
-through renames. Use the earliest known proposal or discussion date.
-An introduction with no package observations may stand alone with an
-empty version map. Date any later edge, model or law separately and pin
-the versions consulted for that claim. A claim can name only classes
-already introduced by its date.
+Give each local entry its own date. Preserve introduction dates through
+renames. A claim can name only classes already introduced by its date.
+The release identifies the locked nixpkgs revision once. The package
+versions in the catalogue describe all experiments run for that release.
 Use `summary` and `explains` in coverage notes. Link an experiment by
 `witness`. Only the build supplies its inputs and results.
 

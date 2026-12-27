@@ -990,6 +990,7 @@ checkCatalogue = do
        lawLocations other == Map.singleton ref (Set.fromList [ClassDoc Functor,MethodDoc Functor "fmap"]) &&
        broken catalogue { lawCases = drop 1 (lawCases catalogue) } &&
        rejectReading audit { ourStatements = drop 1 (ourStatements audit) }
+  check "invalid locked package set" (invalid "nixpkgs" (toJSON ("missing" :: String)))
   check "a different release round-trips, but cannot be published as this build" $
     let note = "An observation from a later edition."
         release = (edit wrongVersion audit) { ourStatements = ourStatements audit ++

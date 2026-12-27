@@ -1,10 +1,14 @@
 -- The exporter assembles these static articles once. Avoid inlining their literal text.
 {-# OPTIONS_GHC -O0 #-}
-{-# LANGUAGE OverloadedStrings #-}
+{-# LANGUAGE OverloadedStrings, TemplateHaskell #-}
 
 -- | Canonical definitions, laws, instances, links and comparison notes.
 module Functorium.Catalogue (catalogue) where
 
+import Data.String (fromString)
+import Data.Aeson (eitherDecodeFileStrict, withObject, (.:))
+import Data.Aeson.Types (parseEither)
+import Language.Haskell.TH.Syntax (addDependentFile, lift, runIO)
 import Functorium.Universe (localIds)
 import Functorium.Laws (classSource, formVocabulary, formOwner, formLaws, ownedSets, bookRecord)
 import qualified Functorium.Laws as Book
@@ -35,6 +39,17 @@ catalogue = Catalogue
   , lawRecord = bookRecord
   , lawCases = Book.lawCases
   , trialCoverage = Map.fromListWith (flip (++)) [(r,[(h,n,failure)]) | (r,h,n,failure) <- Book.probeCoverage]
+  , nixpkgs = fromString $(do
+      let file = "flake.lock"
+      addDependentFile file
+      raw <- runIO (eitherDecodeFileStrict file)
+      let revision = withObject "lock" $ \o -> do
+            nodes <- o .: "nodes"
+            root <- o .: "root"
+            inputs <- nodes .: root >>= (.: "inputs")
+            packageSet <- inputs .: "nixpkgs"
+            nodes .: packageSet >>= (.: "locked") >>= (.: "rev")
+      either fail lift (raw >>= parseEither revision :: Either String String))
   , packages = Map.fromList packageVersions
   , concepts = Map.fromList $ Functors.entries ++
     [ ( classEntry Functor

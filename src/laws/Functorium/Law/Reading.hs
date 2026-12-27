@@ -40,7 +40,7 @@ import Functorium.Identifiers (ClassId, PresentationId, Package, packageName, pa
 
 -- The authoring unit is one reading. Package groups and the flat index are
 -- projections. Only the publisher supplies versions for release-relative pins.
-data Dated p = Dated { obsDate :: Text, obsVersions :: Map.Map Text Text, obsEntry :: p }
+data Dated p = Dated { obsDate :: Text, obsEntry :: p }
   deriving (Eq,Ord,Show,Generic,Functor,Foldable,Traversable)
 instance ToJSON p => ToJSON (Dated p) where toJSON = genericToJSON (fields "obs")
 instance FromJSON p => FromJSON (Dated p) where parseJSON = genericParseJSON (fields "obs")
@@ -363,11 +363,9 @@ moduleClosure record seeds = grow (seeds <> links (concatMap toList (documents r
       let next = names <> Set.unions [links (toList m) | m <- ms, Set.member (modName m) names]
       in if names == next then names else grow next
 
--- A proposal can predate package discovery. Such an introduction
--- records no observation. Every subsequent assertion pins its edition.
 checkHistory :: [EditorialStatement] -> Either Text ()
 checkHistory entries' = do
-  let starts = Map.fromList [(n,d) | EditorialStatement _ cs (Dated d _ _) <- entries',
+  let starts = Map.fromList [(n,d) | EditorialStatement _ cs (Dated d _) <- entries',
                                       Proposes (Introduce n _) <- toList cs]
       names (Proposes q) = case q of
         Introduce n _ -> [n]
@@ -393,10 +391,8 @@ checkHistory entries' = do
       names _ = []
       owner (LawRef (SetOwner (ExternalSet n)) _) = [n]
       owner _ = []
-  forM_ entries' $ \(EditorialStatement _ cs (Dated day vs _)) -> do
-    let introduction = case cs of Proposes Introduce{} :| [] -> True; _ -> False
-    unless (validDate day && (introduction || not (Map.null vs)) &&
-            all (validPin . uncurry Release) (Map.toList vs)) (Left "Invalid observation date or edition")
+  forM_ entries' $ \(EditorialStatement _ cs (Dated day _)) -> do
+    unless (validDate day) (Left "Invalid observation date")
     forM_ (concatMap names cs) $ \n -> case Map.lookup n starts of
       Just d | day < d -> Left ("Statement on " <> day <> " predates " <> n <> " (" <> d <> ")")
       _ -> Right ()

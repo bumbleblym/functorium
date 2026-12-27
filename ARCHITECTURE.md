@@ -135,9 +135,10 @@ A symbol carries its fixity and any special role determined by quoted
 identity. Only law sets need an explicit context mapping. A presentation’s
 class comes from its equivalence. Modules use the catalogue package
 versions. The only authored records are readings. Each Functorium passage
-owns its observation date and the versions consulted at that date.
-Historical observations survive changes to the installed package set.
-An introduction alone can predate the first recorded package inventory.
+owns its date. The whole release observes one package set, identified by
+the nixpkgs revision resolved from the root input in `flake.lock`. Historical
+testimony can specify which release it concerns. An introduction may
+predate package discovery.
 Its date follows the class through renames. Split later claims from that
 entry when they depend on newer classes. Check the referenced identities
 in every claim against their introduction dates. Sort sets of heads before interning,

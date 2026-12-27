@@ -189,7 +189,7 @@
           pname = "functorium";
           exporter = true;
           src = source ./. (fs.unions [
-            ./functorium.cabal ./app ./src/Functorium.hs ./src/Functorium
+            ./functorium.cabal ./flake.lock ./app ./src/Functorium.hs ./src/Functorium
             ./published/previous.json ./src/evidence/exclusions.jsonl ./web/renames.json
             (fs.fileFilter (file: file.hasExt "hs") ./test)
             ./LICENSE ./README.md ./THIRD_PARTY_NOTICES.txt
@@ -325,6 +325,8 @@
           catalogue = (pkgs.runCommand "functorium-catalogue-check" {
             nativeBuildInputs = [ pkgs.nodejs_24 ];
           } ''
+            node -e 'require("node:assert/strict").equal(require("${packages.catalogue}/catalogue.json").nixpkgs,
+              "${nixpkgs.rev}")'
             node -e 'const fs=require("node:fs"); require("node:assert/strict").deepEqual(
               require("${packages.catalogue}/catalogue.json").hierarchy.evidence.previous,
               JSON.parse(fs.readFileSync("${packages.previous}")))'

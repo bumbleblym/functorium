@@ -17,6 +17,7 @@ export function agreement({attributions,evidence},versions) {
 
 // Rebuild the article and experiment indices used by the inspector.
 export function sourceViews(data) {
+  if (!/^[0-9a-f]{40}$/.test(data.nixpkgs)) throw Error('Missing locked package set')
 
   const {facts,...book} = data.lawBook
   if (!facts || ['claims','statements','observations','works','modules'].some(k=>k in book))
@@ -49,13 +50,11 @@ export function sourceViews(data) {
     else {
       if (localRead || !functorium.length) throw Error('Empty or duplicate local reading')
       localRead=true
-      for (const {date,versions,entry} of functorium) {
+      for (const {date,entry} of functorium) {
         const day=new Date(date)
-        if (!date || !Number.isFinite(+day) || day.toISOString().slice(0,10)!==date ||
-            !versions || typeof versions!=='object' || Array.isArray(versions) ||
-            Object.values(versions).some(v=>!/^(\d+\.)*\d+$/.test(v)))
-          throw Error('Invalid local observation date or versions')
-        statements.push({...passage(entry,true),date,versions})
+        if (!date || !Number.isFinite(+day) || day.toISOString().slice(0,10)!==date)
+          throw Error('Invalid local observation date')
+        statements.push({...passage(entry,true),date})
       }
     }
   }
@@ -143,9 +142,7 @@ export function sourceViews(data) {
   const introduced = new Map()
   for (const {date,conclusions} of statements) for (const d of conclusions)
     if (d.kind==='proposes' && d.contents.kind==='introduce') introduced.set(d.contents.contents[0],date)
-  for (const {date,versions,conclusions} of statements) {
-    const solo = conclusions.length===1 && conclusions[0].kind==='proposes' && conclusions[0].contents.kind==='introduce'
-    if (!solo && !Object.keys(versions).length) throw Error('Missing observation edition')
+  for (const {date,conclusions} of statements) {
     function checkNames(value) {
       if (typeof value==='string') {
         for (const n of value.split('/')) if (introduced.get(n)>date)

@@ -23,7 +23,7 @@ import qualified Functorium.Hierarchy as H
 import Data.Foldable (toList)
 import Data.List (nub)
 import qualified Data.Set as Set
-import Data.Char (toLower)
+import Data.Char (toLower, isHexDigit)
 import Data.Map.Strict (Map)
 import qualified Data.Map.Strict as Map
 import Data.Maybe (listToMaybe)
@@ -115,7 +115,8 @@ instance FromJSON Atlas where parseJSON = genericParseJSON atlasOptions
 
 -- | A complete catalogue. The maps are indexed by stable IDs.
 data Catalogue = Catalogue
-  { packages :: Map Package Text
+  { nixpkgs :: Text
+  , packages :: Map Package Text
   , language :: Language
   , lawSources :: Map ConceptId LawSource
   , lawSets :: [LawSet]
@@ -252,7 +253,7 @@ hierarchy c = do
 
 instance ToJSON Catalogue where
   toJSON c = object
-    [ "packages" .= packages c
+    [ "nixpkgs" .= nixpkgs c, "packages" .= packages c
     , "hierarchy" .= object ["evidence" .= proposalEvidence c, "projection" .= either (const Null) toJSON (hierarchy c)]
     , "lawAssessment" .= either (const Null) projection (lawAssessment c)
     , "lawBook" .= encodeBook (language c) (lawSources c) (lawRecord c) (lawCases c) (trialCoverage c) (lawGroups c)
@@ -261,7 +262,9 @@ instance ToJSON Catalogue where
 
 instance FromJSON Catalogue where
   parseJSON = withObject "catalogue" $ \o -> do
-    unless (length o == 8) (fail "Unexpected catalogue fields")
+    unless (length o == 9) (fail "Unexpected catalogue fields")
+    rev <- o .: "nixpkgs"
+    unless (Text.length rev == 40 && Text.all isHexDigit rev) (fail "Invalid package set revision")
     versions <- o .: "packages"
     (lang,sources,record,cases,checked,groups,sets) <- o .: "lawBook" >>= readBook versions
     let ids = [Class k | ClassOwner k <- Map.keys groups] ++ [Form f | PresentationOwner f <- Map.keys groups]
@@ -326,7 +329,7 @@ instance FromJSON Catalogue where
     unless (status == projection assessed) (fail "Inconsistent law projection")
     h <- o .: "hierarchy"
     evidence <- h .: "evidence"
-    c <- Catalogue versions lang sources sets record cases checked items edges <$> (o .: "comparisons" >>= traverse comparison) <*> pure evidence <*> o .: "atlas"
+    c <- Catalogue rev versions lang sources sets record cases checked items edges <$> (o .: "comparisons" >>= traverse comparison) <*> pure evidence <*> o .: "atlas"
     unless (all (\e -> all (`Map.member` declared) [superclass e,subclass e]) (atlasSuperclasses (atlas c)))
       (fail "Missing superclass endpoint")
     let checkLink inst ref = unless (known ref inst && maybe False (any ((==lawName ref) . name))
