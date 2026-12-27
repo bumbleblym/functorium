@@ -282,23 +282,24 @@ const verbal = new Map([
 
 const comparison = text => text.trim().replace(/\s+/gu,' ').replaceAll('≡','=')
 
-function verifyLink({passage,equation,printed,reasons},term) {
+function verifyLink({passage,equation,rendered,printed,reasons},term) {
   assert(equation?.trim() && passage.includes(equation))
   assert.equal(printed,term)
-  assert.equal(reasons.length === 0,comparison(equation) === comparison(term))
+  assert.equal(reasons.length === 0,comparison(rendered) === comparison(term))
   for (const r of reasons) {
     assert(['erratum','restated','notation','formalised','interpretation'].includes(r.kind))
     assert(r.contents.trim())
   }
 }
 {
-  const entry = {passage:'f  x = y',equation:'f  x = y',printed:'f x ≡ y',reasons:[]}
+  const entry = {passage:'f  x = y',equation:'f  x = y',rendered:'f  x = y',printed:'f x ≡ y',reasons:[]}
   const check = changes => verifyLink({...entry,...changes},entry.printed)
   check({})
   const reasons = [{kind:'interpretation',contents:'The source uses Boolean equality.'}]
-  check({passage:'f x == y',equation:'f x == y',reasons})
+  check({passage:"'f' x = y",equation:"'f' x = y",rendered:'f x = y'})
+  check({passage:'f x == y',equation:'f x == y',rendered:'f x == y',reasons})
   for (const bad of [{passage:'f x = y'},{printed:'f x = y'},{reasons},
-    ...['f x == y','fx = y'].map(equation => ({equation,passage:equation}))])
+    ...['f x == y','fx = y'].map(equation => ({equation,passage:equation,rendered:equation}))])
     assert.throws(() => check(bad))
   for (const [pin,url] of [
     [{kind:'moduleSource',contents:['pkg','2','A.B']},'https://hackage-content.haskell.org/package/pkg-2/docs/src/A.B.html#line-5'],
@@ -550,7 +551,7 @@ function auditBook(classes) {
     }
     for (const [id] of papers) expected.set(address('publication',id),null)
   }
-  const current = [3,4,5,6,7,8].includes(raw.schemaVersion)
+  const current = [3,4,5,6,7,8,9].includes(raw.schemaVersion)
   const claims = new Set()
   const pending = new Set()
   for (const {source, entries:rows} of lawReadings) {

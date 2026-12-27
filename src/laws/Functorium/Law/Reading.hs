@@ -9,13 +9,14 @@ module Functorium.Law.Reading
   , Subject (..), Level (..), supportLevel, Outcome (..), caseOutcome, Observation (..), LawRecord (..), PackageRecord (..)
   , ModuleDocs, ModuleF (..), ClassDocs, ClassF (..), OtherClass (..), ModuleName
   , Document, DocumentF (..), DocumentKind (..), DocumentLocation (..), Citation (..)
-  , Passage (..), EditorialStatement (..), Site (..), Review (..), Quoted (..), Reason (..), flatten, editorial, lawLocations, Target (..)
+  , Passage (..), EditorialStatement (..), Site (..), Review (..), renderHaddock, Reason (..), flatten, editorial, lawLocations, Target (..)
   , SourceWindow (..), validateSources, modulePin, validateReview
   , Location (..), Origin (..), LawRef (..), Disposition (..), Proposal (..), Gap (..), Omission (..)
   , Documented (..), LawReading (..), Provenance (..), LawKind (..)
   , publicAddress, parseSetId, validatePortable, validateReadings, lawSections, lawReadings, location
   ) where
 
+import Functorium.Law.Haddock (renderHaddock)
 import Control.Monad (unless, forM_)
 import Data.Aeson
 import Data.Aeson.Types (Parser)
@@ -113,10 +114,9 @@ data Disposition = Proposes Proposal | Written LawRef Force Review | Refers Targ
                  | Original LawRef Provenance LawKind | Explains ClassId
                  | Supports Text Subject Outcome | Summary ClassId
   deriving (Eq,Ord,Show,Generic)
-data Quoted = Prose | Verbatim Text deriving (Eq,Ord,Show,Generic)
 data Reason = Notation Text | Restated Text | Formalised Text | Erratum Text | Interpretation Text
   deriving (Eq,Ord,Show,Generic)
-data Review = Review { quoted :: Quoted, printed :: Text, reasons :: [Reason] }
+data Review = Review { reasons :: [Reason], raw :: Text, rendered :: Text, printed :: Text }
   deriving (Eq,Ord,Show,Generic)
 
 -- The surrounding reading determines the pin. A re-export can point
@@ -331,11 +331,9 @@ nonblank = not . Text.null . Text.strip
 comparison :: Text -> Text
 comparison = Text.unwords . Text.words . Text.replace "≡" "="
 
-validateReview :: Text -> Text -> Review -> Either Text ()
-validateReview passage expected review = do
-  let quote = case quoted review of
-        Prose -> passage
-        Verbatim eq -> eq
+validateReview :: (Text -> Text) -> Text -> Text -> Review -> Either Text ()
+validateReview render passage expected review = do
+  let quote = raw review
       explanation r = case r of
         Notation t -> t
         Restated t -> t
@@ -343,9 +341,10 @@ validateReview passage expected review = do
         Erratum t -> t
         Interpretation t -> t
   unless (nonblank quote && quote `Text.isInfixOf` passage) (Left "Equation missing from passage")
+  unless (rendered review == render quote) (Left "Stored rendering differs from source renderer")
   unless (printed review == expected) (Left "Stored law differs from printer")
   unless (all (nonblank . explanation) (reasons review) &&
-          null (reasons review) == (comparison quote == comparison expected))
+          null (reasons review) == (comparison (rendered review) == comparison expected))
     (Left "Reasons disagree with comparison")
 
 -- Frozen, independently extracted lines of the pinned source. They are
@@ -398,7 +397,9 @@ validatePortable record book = portableInventory record >> validateContent recor
 
 validateContent :: LawRecord -> [(LawRef, Text)] -> Either Text ()
 validateContent record book = do
-  let readings = lawReadings record
+  let renderer Publication{} = id
+      renderer _ = renderHaddock
+      readings = lawReadings record
       rows = [(location s,es) | LawReading s es <- readings]
       refs = targets record
       nodes = [(k,k,ks) | (k,ks) <- Map.toList refs]
@@ -470,7 +471,7 @@ validateContent record book = do
             _ -> pure ()
           case Map.lookup r bookIndex of
             Nothing -> problem ("Missing law " <> Text.pack (show r))
-            Just expected -> case validateReview quote expected review of
+            Just expected -> case validateReview (renderer l) quote expected review of
               Left why -> problem (why <> " for " <> Text.pack (show r) <> " " <> expected)
               Right () -> pure ()
         _ -> problem "Editorial claim outside Functorium"
@@ -636,8 +637,6 @@ instance ToJSON Passage where toJSON = genericToJSON opts
 instance FromJSON Passage where parseJSON = genericParseJSON opts
 instance ToJSON EditorialStatement where toJSON = genericToJSON opts
 instance FromJSON EditorialStatement where parseJSON = genericParseJSON opts
-instance ToJSON Quoted where toJSON = genericToJSON opts
-instance FromJSON Quoted where parseJSON = genericParseJSON opts
 instance ToJSON Reason where toJSON = genericToJSON opts
 instance FromJSON Reason where parseJSON = genericParseJSON opts
 instance ToJSON Review where toJSON = genericToJSON opts

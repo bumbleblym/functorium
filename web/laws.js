@@ -2,7 +2,7 @@
 // already contains its display fields. Never mutate the imported JSON.
 export function projectCatalogue(data) {
   if (data.schemaVersion === 1) return data
-  const current = [3,4,5,6,7,8].includes(data.schemaVersion)
+  const current = [3,4,5,6,7,8,9].includes(data.schemaVersion)
   if (!current && data.schemaVersion !== 2) throw new Error('Unsupported catalogue version')
   const {symbols,blocks,contexts,quotations,claims:facts,modules,works,editorial,observations,articles} = data.lawBook
   const reviewed = data.schemaVersion >= 8
@@ -44,7 +44,8 @@ export function projectCatalogue(data) {
         if (kind === 'written') {
           const [ref,wording,review] = contents
           if (reviewed) {
-            entry.equation = review.quoted.kind === 'prose' ? quotationText : review.quoted.contents
+            entry.equation = review.raw ?? (review.quoted.kind === 'prose' ? quotationText : review.quoted.contents)
+            entry.rendered = review.rendered ?? entry.equation
             entry.printed = review.printed
             entry.reasons = review.reasons
           }

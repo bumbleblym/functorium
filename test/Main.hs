@@ -688,7 +688,7 @@ checkCatalogue = do
       ref = LawRef (ClassOwner Functor) "Identity"
       statement d = EditorialStatement "An independent argument." (d :| [])
       expected = equation (Law "Identity" [] (Conclusion (Ref (MethodRef Functor "fmap") :@ Ref (builtin QId)) (Ref (builtin QId)) []))
-      review q = Review (Verbatim q) expected []
+      review q = Review [] q q expected
       claim q = Claim q (Written ref Required (review q))
       passagesOf es = [Passage t (Site 3 Nothing) (d :| []) | Claim t d <- es]
       sample es = functorDocs (\c -> c { clsDoc = passagesOf es }) empty
@@ -771,21 +771,30 @@ checkCatalogue = do
   check "a quoted equation is a literal part of the passage" $
     readOne [good { docPassage = "Identity: fmap id = id" }] == Right () &&
     isLeft (readOne [good { docPassage = "Identity: fmap id  = id" }]) &&
-    invalidReview (\a -> a { quoted = Verbatim "" })
+    invalidReview (\a -> a { raw = "" })
+  check "Haddock markup alone needs no reason, the rendering is pinned independently" $
+    let q = "@'fmap' 'id'@ = 'id'"
+        mark v = readOne [Claim q (Written ref Required v)]
+        plain = Review [] q "fmap id = id" expected
+    in mark plain == Right () &&
+       isLeft (mark plain { reasons = [Notation "Quotes"] }) &&
+       isLeft (mark plain { rendered = "fmap  id = id" }) &&
+       isLeft (mark plain { rendered = q, reasons = [Notation "Quotes"] }) &&
+       renderHaddock "'x' \\<$> /f/ __x__" == "x <$> f x"
   check "the stored printout must exactly match the sole typed printer, including for errata" $
     expected == "fmap id ≡ id" && invalidReview (\a -> a { printed = "fmap id = id" }) &&
     invalidReview (\a -> a { printed = "fmap id ≡  id" }) &&
     readOne [explain "fmap id = bad" [Erratum "Wrong right side"]] == Right () &&
-    isLeft (readOne [Claim "wrong" (Written ref Required (Review Prose "fmap id ≡ bad" [Erratum "Wrong side"]))])
+    isLeft (readOne [Claim "wrong" (Written ref Required (Review [Erratum "Wrong side"] "wrong" "wrong" "fmap id ≡ bad"))])
   check "only whitespace runs and the equivalence sign compare equal, and judgments are never replayed" $
     all ((== Right ()) . readOne . pure)
       [good,claim "fmap  id ≡\n id",explain "fmap id == id" [why],
        explain "(fmap id) = id" [Erratum "The reviewer records a correction"],
-       Claim "Identity in prose" (Written ref Required (Review Prose expected [Formalised "Use the identity function."]))] &&
+       Claim "Identity in prose" (Written ref Required (Review [Formalised "Use the identity function."] "Identity in prose" "Identity in prose" expected))] &&
     all (isLeft . readOne . pure)
       [claim "fmapid = id",claim "fmap id == id",claim "fmap id ≣ id",claim "(fmap id) = id",
        explain "fmap id ≡ id" [why], explain "fmap id == id" [Notation " "],
-       Claim "Explanation" (Written ref Required (Review Prose expected []))]
+       Claim "Explanation" (Written ref Required (Review [] "Explanation" "Explanation" expected))]
   check "a passage must occur at the pinned source and line" $
     let tree = sample [good]
         pinnedSource = ModuleSource "base" (packages catalogue Map.! Base) "Data.Functor"
