@@ -5,7 +5,7 @@
 -- | Elaborate the resolved syntax as Haskell. Each private binding must
 -- type-check at its declared generality. Equality is a claim, not an Eq
 -- constraint (the sides are often functions).
-module Functorium.Law.Check (checkBook, tvName, experiments, experiment, applicationTerms, Sides (..), resolved, formVocabulary) where
+module Functorium.Law.Check (checkBook, tvName, experiments, experiment, applicationTerms, Sides (..), resolved, formSpecs, formVocabulary) where
 
 import Functorium.Universe (localIds)
 import Control.Monad (join,unless)
@@ -43,6 +43,30 @@ formVocabulary SumPairing = ["branch"]
 formVocabulary SumUnit = ["none","branch"]
 formVocabulary Join = ["join"]
 formVocabulary UnitAndJoin = ["pure","join"]
+
+-- A vocabulary extension can reuse a primitive only at the same
+-- dictionary. Otherwise elaborate its equations again at the new owner.
+-- A local formulation (for example, from a paper) takes precedence.
+formSpecs :: PresentationId -> [Spec]
+formSpecs f = shared ++ own
+  where
+    own = localSpecs f
+    localNames = [name l | Spec _ l <- own]
+    shared = [s | parent <- localIds, let ops = formVocabulary parent,
+                 length ops < length (formVocabulary f), all (`elem` formVocabulary f) ops,
+                 not (supplies (formOwner f) (formOwner parent)),
+                 s@(Spec _ l) <- localSpecs parent, name l `notElem` localNames]
+
+supplies :: ClassId -> ClassId -> Bool
+supplies c d = any (\(p,args) -> p == d && args == [TH.StarT])
+               (inherited (declaration c) [TH.StarT])
+
+primitive :: ClassId -> Text -> ClassId
+primitive c n = case [p | f <- localIds, let p = formOwner f, p /= c,
+                          n `elem` formVocabulary f, supplies c p] of
+  [] -> c
+  [p] -> p
+  _ -> error "Ambiguous presentation dictionary"
 
 resolved :: ClassId -> [Text] -> Spec -> Law
 resolved cls vocab (Spec _ statement) =
@@ -167,7 +191,7 @@ elaborate slot info cls transformation observe sig (Law labelName ps (Conclusion
             TH.appE (TH.varE 'P.runApplication) (TH.varE argument)
       expr (Ref (arg,MethodRef c label)) = apply c arg label
       expr (Ref (_,PresentationRef c label)) = case owner of
-        [t] -> presentation t c label
+        [t] -> presentation t (primitive c label) label
         _ -> fail "Expected one presentation parameter"
       expr (Ref (_,b@(Builtin _ (Global _ k)))) = do
         q <- global b
@@ -246,8 +270,7 @@ presentation :: TH.Type -> ClassId -> Text -> TH.ExpQ
 presentation f Apply "pair" = [| \x y -> $(methodAt [f] Apply "<.>") ((,) <$> x) y |]
 presentation f Applicative "pair" = [| \x y -> $(methodAt [f] Applicative "<*>") ((,) <$> x) y |]
 presentation f Applicative "unit" = [| $(methodAt [f] Applicative "pure") () |]
-presentation f Alt "branch" = presentation f Plus "branch"
-presentation f Plus "branch" = [| \x y -> $(methodAt [f] Alt "<!>") (Left <$> x) (Right <$> y) |]
+presentation f Alt "branch" = [| \x y -> $(methodAt [f] Alt "<!>") (Left <$> x) (Right <$> y) |]
 presentation f Plus "none" = [| $(methodAt [f] Plus "zero") :: $(pure f) Void |]
 presentation f Bind "join" = [| \x -> $(methodAt [f] Bind "join") x |]
 presentation f Monad "join" = TH.appTypeE [| join |] (pure f)

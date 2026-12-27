@@ -2497,15 +2497,14 @@ formOwner SumUnit = Plus
 formOwner Join = Bind
 formOwner UnitAndJoin = Monad
 
-formSpecs :: PresentationId -> [Spec]
-formSpecs ExternalForm{} = error "External identifiers have no local declaration"
-formSpecs Semigroupal = lawsSemigroupal
-formSpecs Monoidal = lawsMonoidal
-formSpecs SumPairing = lawsSumPairing
-formSpecs SumUnit = lawsSumUnit
-formSpecs Join = lawsJoin
--- Re-elaborate the same two equations at the Monad dictionary.
-formSpecs UnitAndJoin = lawsJoin ++ lawsUnitAndJoin
+localSpecs :: PresentationId -> [Spec]
+localSpecs ExternalForm{} = error "External identifiers have no local declaration"
+localSpecs Semigroupal = lawsSemigroupal
+localSpecs Monoidal = lawsMonoidal
+localSpecs SumPairing = lawsSumPairing
+localSpecs SumUnit = lawsSumUnit
+localSpecs Join = lawsJoin
+localSpecs UnitAndJoin = lawsUnitAndJoin
 
 type Semigroupal_Naturality f = forall a b c d. (a -> c) -> (b -> d) -> f a -> f b -> f (c,d)
 type Semigroupal_Associativity f = forall a b c. f a -> f b -> f c -> f (a,(b,c))

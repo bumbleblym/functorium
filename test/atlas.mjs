@@ -85,6 +85,16 @@ for (const [id, entry] of Object.entries(entries)) {
 }
 
 const { pairs, interactions, statuses, missingComparison, disagreements, roundTripCases } = atlas
+if (raw.schemaVersion >= 14) {
+  const forms = raw.relationships.filter(e=>e.kind==='equivalence')
+  for (const {classId:c,presentationId:f} of forms) for (const {classId:d,presentationId:g} of forms) {
+    const ops = id=>catalogue.concepts[id].operations
+    if (f===g || !ops(g).every(op=>ops(f).includes(op))) continue
+    const inherited = declarations.some(e=>e.classParent && e.subclass===c && e.superclass===d)
+    for (const law of catalogue.concepts[g].laws)
+      assert.equal(catalogue.concepts[f].laws.some(l=>l.name===law.name),!inherited,f+' '+law.name)
+  }
+}
 const scoped = raw.schemaVersion >= 10
 if (scoped) {
   const {pairs,interactions,disagreements,roundTripCases} = raw.atlas
