@@ -6,7 +6,7 @@
 -- method and publication addresses are projections of its containment edges.
 module Functorium.Law.Reading
   ( Owner (..), Attitude(..), Polarity(..), Extent(..), Precision(..), Wording (..), NamedHead (..), ScopeRule (..), Decision (..), Finding (..), decisions, atCarrier, mappingLevel, binds, editorialClaims, Pin (..), validateEvidence
-  , Subject (..), Level (..), WitnessScope (Sampled), provedTrial, checkInputs, Derivation (..), derives, exhaustive, assessHead, Outcome (..), Expectation (..), modelId, SlotTrial(..), validMeasurement, caseOutcome, Observation (..), LawRecord (..), Reading (..), assemble, documents, recordPackages, PackageRecord (..)
+  , Subject (..), Level (..), WitnessScope (Sampled), provedTrial, checkInputs, Derivation (..), derives, exhaustive, assessHead, Outcome (..), Expectation (..), modelId, SlotTrial(..), validMeasurement, caseOutcome, Observation (..), LawRecord (..), Reading (..), Dated (..), assemble, documents, recordPackages, PackageRecord (..)
   , ModuleDocs, ModuleF (..), ClassDocs, ClassF (..), OtherClass (..), ModuleName
   , Document, DocumentF (..), DocumentLocation (..), Citation (..)
   , Passage (..), EditorialStatement (..), Site (..), Review (..), renderHaddock, Reason (..), flatten, editorial, lawLocations, Target (..)
@@ -40,8 +40,13 @@ import Functorium.Identifiers (ClassId, PresentationId, Package, packageName, pa
 
 -- The authoring unit is one reading. Package groups and the flat index are
 -- projections. Only the publisher supplies versions for release-relative pins.
+data Dated p = Dated { obsDate :: Text, obsVersions :: Map.Map Text Text, obsEntry :: p }
+  deriving (Eq,Ord,Show,Generic,Functor,Foldable,Traversable)
+instance ToJSON p => ToJSON (Dated p) where toJSON = genericToJSON (fields "obs")
+instance FromJSON p => FromJSON (Dated p) where parseJSON = genericParseJSON (fields "obs")
+
 data Reading p = ModuleReading Package Text (ModuleF p) | DocumentReading (DocumentF p)
-               | LocalReading Text (Map.Map Text Text) [p]
+               | LocalReading [Dated p]
   deriving (Eq,Show,Generic,Functor,Foldable,Traversable)
 data LawRecord = LawRecord { recordReadings :: [Reading Passage], ourStatements :: [EditorialStatement]
                            , unread :: [(Text,Pin)], slotRuns :: Map.Map Text (Map.Map Text SlotTrial) }
@@ -157,7 +162,7 @@ data Review = Review { reasons :: [Reason], raw :: Text, rendered :: Text, print
 data Site = Site { firstLine :: Int, via :: Maybe Pin } deriving (Eq,Ord,Show,Generic)
 data Passage = Passage { quotationText :: Text, site :: Site, assertions :: NonEmpty ReadingItem }
   deriving (Eq,Ord,Show,Generic)
-data EditorialStatement = EditorialStatement { rationale :: Text, conclusions :: NonEmpty ReadingItem }
+data EditorialStatement = EditorialStatement { rationale :: Text, conclusions :: NonEmpty ReadingItem, observed :: Dated () }
   deriving (Eq,Ord,Show,Generic)
 
 -- A common projection for evidence, never a source quotation for our own laws.
@@ -168,7 +173,7 @@ flatten :: [Passage] -> [Documented]
 flatten ps = [Claim t d | Passage t _ ds <- ps, d <- toList ds]
 
 editorial :: LawRecord -> [Documented]
-editorial r = [Claim t d | EditorialStatement t ds <- ourStatements r, d <- toList ds]
+editorial r = [Claim t d | EditorialStatement t ds _ <- ourStatements r, d <- toList ds]
 
 data Provenance = Derived | Corrected | Proposed deriving (Eq,Ord,Show,Generic)
 data LawKind = Structural | Coherence deriving (Eq,Ord,Show,Generic)
@@ -332,7 +337,7 @@ inventory record = do
       absent = moduleClosure record roots `Set.difference` Set.fromList (map (modName . snd) ms)
   unless (Set.null absent) (Left ("Derived module not read: " <> Text.intercalate ", " (Set.toAscList absent)))
   portableInventory record
-  forM_ [vs | LocalReading _ vs _ <- recordReadings record] $ \vs ->
+  forM_ [vs | EditorialStatement _ _ (Dated _ vs _) <- ourStatements record] $ \vs ->
     unless (all (\(k,v) -> lookup k sourceVersions == Just v) (Map.toList vs) &&
             all (\(p,v) -> Map.lookup (packageName p) vs == Just v) packageVersions)
       (Left "Stale Functorium observation versions")
@@ -737,13 +742,13 @@ fields prefix = opts { fieldLabelModifier = lower . drop (length prefix) }
 
 instance ToJSON p => ToJSON (Reading p) where
   toJSON (ModuleReading p v m) = object ["package" .= p, "version" .= v, "module" .= m]
-  toJSON (LocalReading d vs ps) = object ["date" .= d,"versions" .= vs,"functorium" .= ps]
+  toJSON (LocalReading ps) = object ["functorium" .= ps]
   toJSON (DocumentReading d) = object ["document" .= d]
 
 instance FromJSON p => FromJSON (Reading p) where
   parseJSON = withObject "reading" $ \o -> case KeyMap.lookup "document" o of
-    Nothing | KeyMap.member "functorium" o, KeyMap.size o == 3 ->
-      LocalReading <$> o .: "date" <*> o .: "versions" <*> o .: "functorium"
+    Nothing | KeyMap.member "functorium" o, KeyMap.size o == 1 ->
+      LocalReading <$> o .: "functorium"
     Just d | KeyMap.size o == 1 -> DocumentReading <$> parseJSON d
     _ -> do
       unless (all (`elem` ["module","package","version"]) (KeyMap.keys o)) (fail "Unknown reading field")

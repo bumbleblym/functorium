@@ -3,7 +3,7 @@
 {-# OPTIONS_GHC -O0 #-}
 module Functorium.Law.Facts
   ( Authored, Normal(..), Proposition(..), Row(..), Credit(..), Attitude(..), Polarity(..)
-  , compile, project, indexRecord, conflict, agreement, Agreement(..) ) where
+  , compile, intern, project, indexRecord, conflict, agreement, Agreement(..) ) where
 
 import Control.Monad (unless,forM_)
 import Data.Aeson hiding (Result)
@@ -89,11 +89,17 @@ compile authored@(Authored rs _) direct trials = indexFrom authored (direct ++ m
     runs = M.fromListWith M.union [(target,M.singleton n (if linked then Reuses (caseSupport t)
             else Measured (caseInput t) (caseLeft t) (caseRight t) (caseScope t))) | (target,n,t,linked) <- results]
 
+-- The order of carriers in a statement is immaterial. The arguments
+-- within a carrier are positional and must never be reordered.
+intern :: Proposition -> Proposition
+intern (LawAt r (Heads hs) q) = LawAt r (Heads (sort hs)) q
+intern p = p
+
 indexFrom :: Authored -> [Observation] -> M.Map Text (M.Map Text SlotTrial) -> Normal
 indexFrom (Authored rs waiting) cases runs = Normal (map (fmap wordsAt) rs) rows waiting
   where
     wordsAt (Inline w _) = w
-    credits = M.fromListWith (flip (++)) [(p,[(i,c)]) | r <- number rs,
+    credits = M.fromListWith (flip (++)) [(intern p,[(i,c)]) | r <- number rs,
               (i,Inline _ cs) <- toList r,(p,c) <- cs]
     results = M.fromListWith (flip (++))
       [(subject t,[Result (caseSupport t) (caseInput t) (caseLeft t) (caseRight t) (caseScope t)]) | t <- cases]
@@ -124,10 +130,12 @@ project index = do
       external x = do
         (t,at,xs) <- items x
         maybe (fail "Missing quotation site") (\l -> pure (Passage t l xs)) at
-      local x = do
+      local (Dated d vs x) = do
+        unless (validDate d && not (M.null vs) && all (validPin . uncurry Release) (M.toList vs))
+          (fail "Invalid local observation date or versions")
         (t,at,xs) <- items x
         unless (at == Nothing) (fail "Local claim marked as a quotation")
-        pure (EditorialStatement t xs)
+        pure (EditorialStatement t xs (Dated d vs ()))
   let keys = map proposition rows
   unless (keys == M.keys (M.fromList [(k,()) | k <- keys])) (fail "Duplicate or unordered proposition")
   forM_ rows $ \(Row p cs ts _) -> do
@@ -141,15 +149,14 @@ project index = do
     forM_ ts $ \(Result k _ _ _ _) ->
       unless (any ((== Just k) . witness . snd) cs) (fail ("Unlinked observation " ++ show k))
   let rs = [r | r <- sources, case r of LocalReading{} -> False; _ -> True]
-  (date,versions,os) <- case [(d,v,xs) | LocalReading d v xs <- sources] of
-    [(d,v,xs)] | validDate d,
-                 not (M.null v), all (validPin . uncurry Release) (M.toList v) -> pure (d,v,xs)
-    _ -> fail "Missing dated Functorium reading"
+  os <- case [xs | LocalReading xs <- sources] of
+    [xs] | not (null xs) -> pure xs
+    _ -> fail "Missing Functorium reading"
   tree <- traverse (traverse external) rs
   own <- traverse local os
   cases <- concat <$> mapM outcomes rows
   let runs = M.fromList [(target,xs) | Row (Hierarchy (FillSlot target _ _)) _ _ (Just xs) <- rows]
-      record = LawRecord (tree ++ [LocalReading date versions []]) own (pending index) runs
+      record = LawRecord (tree ++ [LocalReading []]) own (pending index) runs
       byId = M.fromList [(caseSupport t,t) | t <- cases]
   unless (not (any M.null (M.elems runs))) (fail "Empty slot trials")
   forM_ [(k,n) | Row (ModelAt k n) _ _ _ <- rows,
@@ -203,8 +210,8 @@ interpret (p,Credit mode sign reviewed link own versions) = case p of
 indexRecord :: LawRecord -> [Observation] -> Normal
 indexRecord record cases = indexFrom (Authored (map source (recordReadings record)) (unread record)) cases (slotRuns record)
   where
-    source (LocalReading d vs _) = LocalReading d vs
-      [inline t Nothing (toList ds) | EditorialStatement t ds <- ourStatements record]
+    source (LocalReading _) = LocalReading
+      [inline t Nothing (toList ds) <$ stamp | EditorialStatement t ds stamp <- ourStatements record]
     source r = fmap (\(Passage t l ds) -> inline t (Just l) (toList ds)) r
     inline t loc ds = Inline (WordsAt t loc [(k,v) | Refers k v <- ds] (filter note ds))
                              [a | d <- ds, Just a <- [attribute d]]

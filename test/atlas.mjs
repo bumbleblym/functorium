@@ -26,10 +26,17 @@ if (wire.schemaVersion >= 14) {
   corrupt(f=>f.propositions[0].attributions[0][0]=-1)
   corrupt(f=>f.propositions.find(r=>r.proposition.kind==='modelAt' &&
     r.attributions.some(([,c])=>!c.witness.startsWith('model/'))).proposition.contents[1]='unrelated')
-  corrupt(f=>f.readings.find(r=>r.functorium).functorium[0].coverageNotes.push({kind:'proposes'}))
-  corrupt(f=>delete f.readings.find(r=>r.functorium).date)
+  corrupt(f=>f.readings.find(r=>r.functorium).functorium[0].entry.coverageNotes.push({kind:'proposes'}))
+  corrupt(f=>delete f.readings.find(r=>r.functorium).functorium[1].date)
+  corrupt(f=>delete f.readings.find(r=>r.functorium).functorium[2].versions)
   corrupt(f=>delete f.propositions.find(r=>r.candidates).candidates)
   corrupt(f=>Object.values(f.propositions.find(r=>r.candidates).candidates)[0].contents='no witness')
+  for (const [date,classes] of [['2026-12-14',['Phantom','AffineShape','SingletonShape']],
+      ['2026-12-18',['Branch','Fallback','Union','TotalLookup']],
+      ['2026-12-25',['ZipRetract','ZipAssociative','ZipIsomorphism']]])
+    for (const cls of classes)
+      assert(raw.lawBook.statements.some(s=>s.date<=date && s.conclusions.some(d=>
+        d.kind==='proposes' && d.contents.kind==='introduce' && d.contents.contents[0]===cls)),cls)
   const report = facts.propositions.find(r=>r.evidence.some(([k])=>k==='nonempty-45'))
   assert.equal(agreement(report,wire.packages),'Reported and reproduced')
   assert.equal(agreement({...report,evidence:[]},wire.packages),'Reported but not reproduced')

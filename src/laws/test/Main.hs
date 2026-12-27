@@ -13,6 +13,9 @@ main = do
   let claims = [(LawRef who (name l),equation l) | (who,_,ls) <- book, l <- ls]
       check = validateReadings bookRecord
   either (fail . show) pure (check claims)
+  let named hs = F.intern (F.LawAt (fst (head claims)) (Heads hs) Strictly)
+  unless (named [["Z","A"],["B"]] == named [["B"],["Z","A"]] &&
+          named [["Z","A"]] /= named [["A","Z"]]) (fail "Carrier order changed identity")
   unless (isLeft (check (drop 1 claims))) (fail "An incomplete book passed")
   let quoted = "@'fmap' 'id'@ = 'id'"
       reviewed = Review [] quoted "fmap id = id" "fmap id ≡ id"
@@ -34,7 +37,7 @@ main = do
       rows = F.propositions ix
       parse = parseEither F.project
       bad rs = isLeft (parse ix {F.propositions = rs})
-      versions = M.unions [vs | LocalReading _ vs _ <- F.readings ix]
+      versions = M.unions [vs | LocalReading xs <- F.readings ix, Dated _ vs _ <- xs]
       later c = c { F.about = Just (M.singleton "comonad" "0") }
       other r = r { F.attributions = [(i,later c) | (i,c) <- F.attributions r] }
       results = map (F.agreement versions) rows
@@ -46,6 +49,11 @@ main = do
           all (\r -> F.agreement versions (other r) == Just F.Unreported &&
                      F.agreement versions r {F.evidence=[]} == Just F.NotReproduced) statuses)
     (fail "Reports and trials were conflated")
+  let invalidStamp replace = isLeft (parse ix {F.readings = map change (F.readings ix)})
+        where change (LocalReading (x:xs)) = LocalReading (replace x:xs)
+              change r = r
+  unless (invalidStamp (\x -> x {obsDate="invalid"}) && invalidStamp (\x -> x {obsVersions=M.empty}))
+    (fail "Each local entry needs its own observation pin")
   (row, (i,c)) <- case [(r,a) | r <- rows, a@(_,v) <- F.attributions r, F.polarity v == Holds] of
     x:_ -> pure x
     [] -> fail "No positive attribution"

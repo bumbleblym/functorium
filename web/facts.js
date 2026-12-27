@@ -36,8 +36,8 @@ export function sourceViews(data) {
   }
   const ps = xs=>xs?.map(p=>passage(p)) ?? null
   const pairs = xs=>xs.map(([k,x])=>[k,ps(x)])
-  let edition
-  for (const {package:pkg,version,module:m,document:d,functorium,date,versions} of readings) {
+  let localRead = false
+  for (const {package:pkg,version,module:m,document:d,functorium} of readings) {
     // This order is the Traversable instance of ModuleF and ClassF.
     if (m) {
       if (version!==data.packages[pkg]) throw Error('Reading version drift')
@@ -47,13 +47,19 @@ export function sourceViews(data) {
         functions:pairs(m.functions)}])
     } else if (d) works.push({...d,entries:pairs(d.entries)})
     else {
-      if (edition || !/^\d{4}-\d\d-\d\d$/.test(date) || !Object.keys(versions).length)
-        throw Error('Missing or duplicate dated reading')
-      edition = {date,versions}
-      for (const p of functorium) statements.push(passage(p,true))
+      if (localRead || !functorium.length) throw Error('Empty or duplicate local reading')
+      localRead=true
+      for (const {date,versions,entry} of functorium) {
+        const day=new Date(date)
+        if (!date || !Number.isFinite(+day) || day.toISOString().slice(0,10)!==date ||
+            !versions || !Object.keys(versions).length ||
+            Object.values(versions).some(v=>!/^(\d+\.)*\d+$/.test(v)))
+          throw Error('Invalid local observation date or versions')
+        statements.push({...passage(entry,true),date,versions})
+      }
     }
   }
-  if (!edition) throw Error('Missing Functorium reading')
+  if (!localRead) throw Error('Missing Functorium reading')
   for (const row of propositions) {
     const {proposition:p,attributions:as,evidence:ts} = row
     if (!as.length || identities.has(key(p))) throw Error('Empty or duplicate proposition')
@@ -64,6 +70,8 @@ export function sourceViews(data) {
     }
     const [owner,extent,precision] = p.kind==='hierarchy'?[]:p.contents, model = p.kind==='modelAt'
     const hs = model ? [[extent]] : extent?.kind==='heads' ? extent.contents : []
+    if (extent?.kind==='heads' && (!hs.length || hs.some((h,i)=>!h.length ||
+        (i && h.join('\0')<=hs[i-1].join('\0'))))) throw Error('Unordered proposition heads')
     const head = hs[0]
     const polarity = new Set(), linked = new Map()
     for (const [i,c] of as) {
@@ -132,5 +140,5 @@ export function sourceViews(data) {
       items[i]=ids.get(key(d))
     }
   }
-  return {...data,candidates,conflicts,reports,edition,lawBook:{...book,modules,works,statements,claims,quotations,observations,pending}}
+  return {...data,candidates,conflicts,reports,lawBook:{...book,modules,works,statements,claims,quotations,observations,pending}}
 }

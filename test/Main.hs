@@ -533,7 +533,7 @@ checkHierarchy = do
   let ev = proposalEvidence catalogue
       record = lawRecord catalogue
       own = ourStatements record
-      extra q a = EditorialStatement q (Proposes a :| []) : own
+      extra q a = EditorialStatement q (Proposes a :| []) (observed (head (ourStatements (lawRecord catalogue)))) : own
       reject xs = isLeft (hierarchy catalogue { lawRecord = record { ourStatements = xs } })
       without a = [p | p <- own, Proposes a `notElem` conclusions p]
       key = "edge/Strong/Arrow"
@@ -654,7 +654,7 @@ checkHierarchy = do
     reject (extra "Conflict" (Withdraw "Apply" "Bind")) &&
     reject (extra "Cycle" (RequireParent "Monad" "Bind")) &&
     reject (extra "Stale withdrawal" (Withdraw "Semialign" "Align")) &&
-    reject (EditorialStatement "Lost path" (Proposes (ParentsOf "Union" ["Branch","Lookup"]) :| []) :
+    reject (EditorialStatement "Lost path" (Proposes (ParentsOf "Union" ["Branch","Lookup"]) :| []) (observed (head (ourStatements (lawRecord catalogue)))) :
       without (ParentsOf "Union" ["Branch","Lookup","Semialign"])) &&
     reject (without (Introduce "Branch" "Branch"))
   check "type coincidence does not establish agreement or a law mapping" $
@@ -789,7 +789,7 @@ checkCatalogue = do
       terms = Map.fromList [(LawRef (ClassOwner c) (M.name l),l)
                            | (Class c,t) <- Map.toList (concepts catalogue), l <- laws (documentation t)]
       ref = LawRef (ClassOwner Functor) "Identity"
-      statement d = EditorialStatement "An independent argument." (d :| [])
+      statement d = EditorialStatement "An independent argument." (d :| []) (observed (head (ourStatements (lawRecord catalogue))))
       expected = equation (Law "Identity" [] (Conclusion (Ref (MethodRef Functor "fmap") :@ Ref (builtin QId)) (Ref (builtin QId)) []))
       review q = Review [] q q expected
       claim q = Claim q (Written ref Required (review q))
@@ -940,7 +940,7 @@ checkCatalogue = do
   check "a different release round-trips, but cannot be published as this build" $
     let note = "An observation from a later edition."
         release = (edit wrongVersion audit) { ourStatements = ourStatements audit ++
-          [EditorialStatement note (Explains Functor :| [])] }
+          [EditorialStatement note (Explains Functor :| []) (observed (head (ourStatements (lawRecord catalogue))))] }
         future = catalogue { packages = Map.map (const "0") (packages catalogue), lawRecord = release,
           lawSources = Map.adjust (\s -> s { notes = notes s ++ [note] }) (Class Functor) sources }
     in checkBuild catalogue == Right () && rejectsTree (edit wrongVersion empty) &&

@@ -27,6 +27,7 @@ const proposalLabel = (key,assessment) => levelChange(assessment) +
   (changedRule(key) ? ' · Rule change' : '') +
   (hasFailure(assessment) ? (catalogue.schemaVersion>=13?' · Refuted':' · Counterexample') : '')
 
+const proposedOn = new Map()
 function read(passages, publication) {
   for (const row of passages) {
     const [q,ids,site] = Array.isArray(row) ? row : []
@@ -40,11 +41,12 @@ function read(passages, publication) {
         if (!assessment) return // unchanged GHC prerequisite
         if (!claims.has(key)) claims.set(key,{ids,title,assessment,sources:[],key})
         const [credit,url] = site ? pinLink(site.via ?? publication.pin,undefined,site.firstLine,text) : []
-        claims.get(key).sources.push({text,publication:url ? {...publication,url,title:credit} : publication,...extra})
+        claims.get(key).sources.push({text,dated:row.date,versions:row.versions,publication:url ? {...publication,url,title:credit} : publication,...extra})
       }
       const parent = (from,to) => link(edgeKey(from,to),[from,to],from+' → '+to)
       switch (kind) {
         case 'introduce':
+          proposedOn.set(a,row.date)
           candidates.set(a,{alias:b,kind:'Proposed class'})
           link('class/'+a,[a],a)
           break
@@ -188,7 +190,7 @@ export function proposalDetails(id) {
   const observations = hierarchy.evidence.observations?.map(([key,scope,,ok])=>({key,scope,ok})) ?? catalogue.proposalCases
   const rows = proposalsFor(id)
   const parents = proposed.filter(e=>e.to===id && e.kind!=='optics').map(e=>button(e.from))
-  const source = ({text,publication,replacements,requires,mapping}) => {
+  const source = ({text,dated,versions,publication,replacements,requires,mapping}) => {
     const path = catalogue.schemaVersion < 8 && publication?.at?.split(' ')[0]
     const url = path && publication.url.endsWith('/src/') ? publication.url+path : publication?.url
     const credit = publication ? link(url,publication.title+(publication.at?' · '+publication.at:'')) : 'Functorium'
@@ -197,7 +199,8 @@ export function proposalDetails(id) {
       ${pair ? '<p>'+pair+'</p>' : ''}
       ${replacements ? '<p>Replace with '+replacements.map(button).join(' + ')+'</p>' : ''}
       ${requires ? '<p>Depends on '+requires.map(button).join(' → ')+'</p>' : ''}
-      <small>${credit}</small>`
+      <small>${credit}${dated?' · '+esc(dated):''}</small>
+      ${versions?'<details><summary>Observed versions</summary>'+Object.entries(versions).map(([k,v])=>esc(k+' '+v)).join(' · ')+'</details>':''}`
   }
   const detail = ({title,assessment,key,ids,sources}) => {
     const indirect = key.startsWith('edge/') && !changes.some(e=>e.key===key)
@@ -224,7 +227,7 @@ export function proposalDetails(id) {
   const alias = candidates.get(id)?.alias
   const dropped = Object.entries(projection.changes ?? {}).filter(([,v])=>v.tag==='Dropped')
   const removed = dropped.map(([k])=>esc(k.split('/').slice(1).join(' → ')+' · '+previous.levels[k]))
-  return `<section class="proposalList">
+  return `<section class="proposalList">${proposedOn.has(id)?`<small>First proposed ${esc(proposedOn.get(id))}</small>`:''}
     <h2>${esc(candidates.get(id)?.kind ?? 'Proposed hierarchy')}</h2>
     ${alias && alias!==id ? '<p>Working name · '+esc(alias)+'</p>' : ''}
     ${parents.length ? '<p>Direct parents</p><div class="proposalParents">'+parents.join('')+'</div>' : ''}
