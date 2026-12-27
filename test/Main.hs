@@ -867,7 +867,13 @@ checkCatalogue = do
     in verify reading observation == Right () && fails [Required] && fails [Ideal,named] &&
        (violations <$> decision [Ideal]) == Right [] &&
        let heads = NamedHead "Example" [] :| []
-       in fails [Ideal,FailsAt heads] && isLeft (decision [named,FailsAt heads]) &&
+           scoped = sampleFor [Required,UpToLaziness heads]
+           level xs = fmap (supportLevelOf . (Map.! ref)) (decisions scoped xs)
+           match headId = observation { caseInstance = [headId], caseRight = "0" }
+       in level [match "Example"] == Right ByLaws &&
+          level [observation, match "Other"] == Right Supported &&
+          level [match "Example", observation { caseInstance = ["Other"] }] == Right ByType &&
+          fails [Ideal,FailsAt heads] && isLeft (decision [named,FailsAt heads]) &&
           isLeft (decision [UpToLaziness heads,FailsAt heads]) &&
           (fmap (\d -> not (binds d ["Example"]) && null (violations d) && lazyInstances d == NE.toList heads)
              (decision [Required,UpToLaziness heads]) == Right True) &&

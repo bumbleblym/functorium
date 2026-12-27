@@ -532,9 +532,10 @@ decisions record results = Map.traverseWithKey decide inputs
         _ -> conflict
       let d = Decision rule names [] Stated failures lazyHeads
           relevant = [t | t <- results, caseSubject t == LawSubject r,
+                       caseInstance t `notElem` map namedKey lazyHeads,
                        rule /= Restricted || binds d (caseInstance t)]
           bad = nub $ map namedKey failures ++ [caseInstance t | t <- relevant, caseOutcome t == Differs, binds d (caseInstance t)]
-          intact = null bad && null lazyHeads && rule /= Refuted
+          intact = null bad && rule /= Refuted && rule /= Qualified
           level = supportLevel True (intact && rule /= Conjecture) [t | t <- relevant, intact]
       pure d { violations = bad, supportLevelOf = level }
     isDenial Denial{} = True
