@@ -5,7 +5,7 @@
 -- | Catalogue specialisation and JSON bridge for the dependency-free syntax.
 module Functorium.Law
   ( module Functorium.Law.Syntax, Law, LawIdentifier, Symbol (..), Global (..)
-  , Quotation (..), equation, equationIn, identifiers, validateLaw, uniqueLaws, builtin, operator
+  , termIndex, Quotation (..), equation, equationIn, identifiers, validateLaw, uniqueLaws, builtin, operator
   , projectArticle, validateArticles, Excerpt (..), LawSource (..), Coverage (..), module Functorium.Law.Reading, methodCoverage, checkMethodUses, renderExpr, inversePair, LawSet (..), validateLawSets
   ) where
 
@@ -34,6 +34,9 @@ data Global = Global { publicModule :: Text, constructorArity :: Maybe Int }
 
 type LawIdentifier = ReferenceTo ClassId Global
 type Law = LawF LawIdentifier
+
+termIndex :: [(Owner,[Law])] -> Map.Map LawRef Law
+termIndex groups = Map.fromList [(LawRef who (name l),l) | (who,ls) <- groups, l <- ls]
 
 identifiers :: Law -> [LawIdentifier]
 identifiers = toList

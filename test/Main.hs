@@ -951,6 +951,29 @@ checkCatalogue = do
        all (not . derives chain) [step :| [],step :| [step],step :| [Symmetry step,step],
          Congruence Reflexivity (Hypothesis 1) :| [Symmetry step],
          Congruence (Hypothesis 0) Reflexivity :| [Symmetry step]]
+  check "a proved presentation term survives export with its class dictionary" $
+    let form = Form Join
+        owner = PresentationOwner Join
+        target = LawRef owner "Naturality"
+        -- An implication whose conclusion is exactly its hypothesis.
+        assume l@(Law n ps (Conclusion x y [])) | n == lawName target = l { premises = ps ++ [Assuming x y] }
+        assume l = l
+        revise entry = let doc = documentation entry in entry { documentation = doc { laws = map assume (laws doc) } }
+        record = lawRecord catalogue
+        s = statement (Supports "presentation" (LawSubject target) Agrees)
+        fixture headId step = catalogue
+          { concepts = Map.adjust revise form (concepts catalogue)
+          , lawRecord = record { ourStatements = s : ourStatements record }
+          , lawCases = Observation (LawSubject target) headId "Bool" "presentation" "0" "0"
+                         (Proof (step :| []) (Just ("False","True"))) : lawCases catalogue }
+        decode = eitherDecode . encode :: Catalogue -> Either String Catalogue
+    in case instances (documentation (concepts catalogue Map.! Class Bind)) of
+      DeclaredInstance h _ _ : _ ->
+        let c = fixture h (Hypothesis 0)
+        in fmap ((\d -> atCarrier d h) . (Map.! target)) (lawAssessment c) == Right (Proved,Passed) &&
+           decode c == Right c && isLeft (decode (fixture ["unknown"] (Hypothesis 0))) &&
+           isLeft (lawAssessment (fixture h Reflexivity))
+      _ -> False
   check "relabelling a passing book sample as proved fails on input" $
     let rows = lawCases catalogue
         forge t = t { caseScope = Proof (Reflexivity :| []) (Just ("False","True")) }

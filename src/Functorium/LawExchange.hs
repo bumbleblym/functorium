@@ -4,7 +4,7 @@
 
 -- | The wire vocabulary. No TH names, quotation lookups, alternative law terms,
 -- reverse links, class verdicts or hierarchy entries cross this boundary.
-module Functorium.LawExchange (Exchange, Language, localLanguage, encodeBook, readBook) where
+module Functorium.LawExchange (Exchange, Language, setContext, localLanguage, encodeBook, readBook) where
 
 import Control.Monad (unless,forM_)
 import Data.Aeson
@@ -53,6 +53,9 @@ instance FromJSON Role where
 type Vocabulary = [(LawIdentifier,Maybe (Int,String),Maybe Role)]
 type Contexts = [(String,ClassId)]
 data Language = Language Vocabulary Contexts deriving (Eq,Show)
+
+setContext :: Language -> LawSetId -> Maybe ClassId
+setContext (Language _ scope) k = lookup (show k) scope
 data Selection = Selection Coverage Excerpt (Map Text Text) deriving (Generic,Eq)
 instance ToJSON Selection
 instance FromJSON Selection

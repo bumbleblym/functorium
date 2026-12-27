@@ -868,10 +868,13 @@ function auditBook(classes) {
           assert.equal(new Set(last.map(i => JSON.stringify(i.key))).size,last.length)
           assert(last.every(i => i.key[0].includes(':')))
         }
+        const context = owner => owner.class ?? (owner.presentation
+          ? raw.relationships.find(e=>e.presentationId===owner.presentation).classId
+          : raw.lawBook.contexts.find(([k])=>k===owner.set)[1])
         assert(raw.lawBook.trials.length)
         for (const [r,heads] of raw.lawBook.trials) {
           assert(assessments.has(label(r)) && heads.length)
-          const keys = concepts[r.lawOwner.class].instances.map(i => JSON.stringify(i.key))
+          const keys = concepts[context(r.lawOwner)].instances.map(i => JSON.stringify(i.key))
           for (const [h,n] of heads) assert(n>0 && keys.includes(JSON.stringify(h)))
         }
         for (const id of reasons.keys()) assert(observations.some(t => t.support === id))
@@ -896,7 +899,7 @@ function auditBook(classes) {
               const credit = (sources[id]?.status ?? lawCredits[id])[r.lawName]
               assert(!('level' in credit))
               for (const c of credit.carriers) {
-                const declared = concepts[id].instances.find(i=>same(i.key,c.head))
+                const declared = concepts[context(r.lawOwner)].instances.find(i=>same(i.key,c.head))
                 if (declared) assert.equal(c.instance,declared.type)
                 else {
                   assert(['Untested','LazyOnly','Falsified'].includes(c.finding))

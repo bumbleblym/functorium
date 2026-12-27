@@ -34,7 +34,7 @@ import Functorium.Declarations (packageVersions)
 import qualified Functorium.InstanceAudit as Audit
 import Functorium.Identifiers
 import Functorium.Law
-import Functorium.LawExchange (Language, localLanguage, encodeBook, readBook)
+import Functorium.LawExchange (Language, setContext, localLanguage, encodeBook, readBook)
 import qualified Functorium.Laws as Book
 import Functorium.Operations (Operation, operationTerm)
 import GHC.Generics (Generic)
@@ -218,11 +218,18 @@ checkedExport c = do
   pure bytes
 
 lawAssessment :: Catalogue -> Either Text (Map LawRef Decision)
-lawAssessment c = decisions (classTerms c) (lawRecord c) (lawCases c)
+lawAssessment c = decisions (catalogueTerms c) (lawRecord c) (lawCases c)
 
-classTerms :: Catalogue -> Map LawRef Law
-classTerms c = Map.fromList [(LawRef (ClassOwner k) (name l),l) |
-  (Class k,t) <- Map.toList (concepts c), l <- laws (documentation t)]
+lawGroups :: Catalogue -> Map Owner [Law]
+lawGroups c = Map.fromList $
+  [(who k,laws (documentation entry)) | (k,entry) <- Map.toList (concepts c)] ++
+  [(SetOwner (lawSetId set),toList (conditions set)) | set <- lawSets c]
+  where
+    who (Class k) = ClassOwner k
+    who (Form f) = PresentationOwner f
+
+catalogueTerms :: Catalogue -> Map LawRef Law
+catalogueTerms = termIndex . Map.toList . lawGroups
 
 -- A compact UI projection outside the normalised law index. No
 -- consumer needs to reconstruct an instance head from display text.
@@ -243,22 +250,16 @@ hierarchy c = do
   methods <- either (Left . Text.pack) Right (traverse (parseEither entry) (atlasProvisions index))
   nodeIds <- either (Left . Text.pack) Right $
     traverse (parseEither (withObject "operation" (.: "id"))) (atlasOperations index)
-  H.project evidence (lawCases c) (lawRecord c) (classTerms c) (Map.fromList methods) nodeIds parents
+  H.project evidence (lawCases c) (lawRecord c) (catalogueTerms c) (Map.fromList methods) nodeIds parents
 
 instance ToJSON Catalogue where
   toJSON c = object
     [ "schemaVersion" .= schemaVersion, "packages" .= packages c
     , "hierarchy" .= object ["evidence" .= proposalEvidence c, "projection" .= either (const Null) toJSON (hierarchy c)]
     , "lawAssessment" .= either (const Null) projection (lawAssessment c)
-    , "lawBook" .= encodeBook (language c) (lawSources c) (lawRecord c) (lawCases c) (trialCoverage c) groups
+    , "lawBook" .= encodeBook (language c) (lawSources c) (lawRecord c) (lawCases c) (trialCoverage c) (lawGroups c)
     , "concepts" .= fmap teaching (concepts c), "relationships" .= relationships c
     , "comparisons" .= comparisons c, "atlas" .= atlas c ]
-    where
-      who (Class k) = ClassOwner k
-      who (Form f) = PresentationOwner f
-      groups = Map.fromList $
-        [(who k,laws (documentation entry)) | (k,entry) <- Map.toList (concepts c)] ++
-        [(SetOwner (lawSetId set),toList (conditions set)) | set <- lawSets c]
 
 instance FromJSON Catalogue where
   parseJSON = withObject "catalogue" $ \o -> do
@@ -302,8 +303,12 @@ instance FromJSON Catalogue where
     unless (Map.keys items == ids && Map.keys versions == Map.keys (Map.fromList [(pkgName p,()) | p <- recordPackages record]))
       (fail "Incomplete hierarchy")
     let rows k = maybe [] (instances . documentation) (Map.lookup (Class k) items)
-        known (LawRef (ClassOwner k) _) h = length [() | DeclaredInstance key _ _ <- rows k, key == h] == 1
-        known _ _ = False
+        context (ClassOwner k) = Just k
+        context (PresentationOwner f) = lookup f [(g,k) | Equivalence k g _ <- edges]
+        context (SetOwner s) = setContext lang s
+        known r h = case context (lawOwner r) of
+          Just k -> length [() | DeclaredInstance key _ _ <- rows k, key == h] == 1
+          Nothing -> False
     let wellFormed k = let ks = [key | DeclaredInstance key _ _ <- rows k]
                        in all (publicAddress . instanceType) (rows k) &&
                           length ks == length (rows k) && length ks == Set.size (Set.fromList ks) &&
@@ -311,7 +316,7 @@ instance FromJSON Catalogue where
     unless (all wellFormed (Map.keys declared)) (fail "Missing or ambiguous instance head")
     unless (Map.keys sources == map Class (Map.keys declared)) (fail "Invalid law source")
     either (fail . Text.unpack) pure (validateArticles record [(c,s) | (Class c,s) <- Map.toList sources])
-    let terms = Map.fromList [(LawRef owner (name l),l) | (owner,ls) <- Map.toList groups, l <- ls]
+    let terms = termIndex (Map.toList groups)
     assessed <- either (fail . Text.unpack) pure (validateEvidence terms known record cases)
     let probed (r,heads) = not (null heads) && length heads == Set.size (Set.fromList (map fst heads)) &&
                            all (\(h,n) -> n > 0 && known r h) heads &&

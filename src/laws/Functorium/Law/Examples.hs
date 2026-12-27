@@ -21,6 +21,7 @@ import qualified Language.Haskell.TH as H
 import Functorium.Declarations
 import Functorium.Reification (fromTH)
 import Functorium.Law
+import Functorium.Law.Typed (book)
 import Functorium.Law.Book
 import Functorium.Law.Check
 import qualified Functorium.LawTypes as T
@@ -32,13 +33,14 @@ $(experiments [''Alt_RightDistributionWithApply, ''Alt_LeftCatch, ''Alt_Agreemen
                ''Applicative_ProjectPair, ''Applicative_PairProjections,
                ''Applicative_DiscardUnit, ''Applicative_RebuildUnit])
 
-heads :: LawRef -> [(Term.Head,[Text])]
-heads (LawRef (ClassOwner cls) _) =
-  [(h,key) | decl <- instanceDecls (declaration cls), Just key <- [headKey decl], [Term.App h _] <- [instanceArguments decl]]
-heads _ = []
+-- Each owner is checked at the class dictionary used to type its terms.
+declaredHeads :: LawRef -> [([Term.Term],[Text])]
+declaredHeads ref =
+  [(instanceArguments decl,key) | (owner,cls,_) <- book, owner == lawOwner ref,
+    decl <- instanceDecls (declaration cls), Just key <- [headKey decl]]
 
 knownHead :: LawRef -> [Text] -> Bool
-knownHead ref key = length (filter ((==key) . snd) (heads ref)) == 1
+knownHead ref key = length (filter ((==key) . snd) (declaredHeads ref)) == 1
 
 observe :: forall f a. (Typeable f, Eq a, Show a)
         => Text -> Text -> Outcome -> Sides f a -> IO Observation
@@ -50,7 +52,7 @@ observe support input expected (Sides ref _ x y) = do
                   (H.namePackage n,H.nameModule n,H.nameBase n) == identity,
                   Right (Term.App h []) <- [fromTH (H.ConT n)]]
       result = if x == y then Agrees else Differs
-  inst <- case [i | (h,i) <- heads ref, h `elem` matches] of
+  inst <- case [i | ([Term.App h _],i) <- declaredHeads ref, h `elem` matches] of
     [i] -> pure i
     _ -> fail ("No unique instance for " ++ show (ref,identity))
   unless (result == expected) (fail ("Unexpected result for " ++ show (ref,inst,x,y)))

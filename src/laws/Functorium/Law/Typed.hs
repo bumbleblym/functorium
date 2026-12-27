@@ -34,7 +34,7 @@ transformationSets = either (error . Text.unpack) id $ validateLawSets
   | key <- localIds, let (c,specs) = transformationSpecs key]
 
 bookTerms :: Map.Map LawRef Law
-bookTerms = Map.fromList [(LawRef who (name l),l) | (who,_,ls) <- book, l <- ls]
+bookTerms = termIndex [(who,ls) | (who,_,ls) <- book]
 
 -- A separate projection for comparing the scoped printer with the readings.
 bookClaims :: [(LawRef, Text.Text)]

@@ -30,7 +30,8 @@ export function projectCatalogue(data) {
   const trials = new Map(data.lawBook.trials?.map(([r,heads]) => [key(r),heads]))
   const definitionsByLaw = new Map()
   const byHead = new Map()
-  function instanceName(id,head,documented=false) {
+  function instanceName(owner,head,documented=false) {
+    const id = classes.get(owner) ?? owner
     if (!byHead.has(id))
       byHead.set(id,new Map(concepts[id].instances.map(i=>[JSON.stringify(i.key),i.type])))
     const label = byHead.get(id).get(JSON.stringify(head))
