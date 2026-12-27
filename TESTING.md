@@ -726,7 +726,7 @@ Check each unordered pair of nodes once per layout.
 
 Run `npm test` in `nix develop .#web` against the pinned release. Use
 `nix develop .#haskell` for individual Cabal suites. The web shell supplies
-the archive from CI through `FUNCTORIUM_EXPORT`. After `nix build`, use
+the decompressed export from CI through `FUNCTORIUM_EXPORT`. After `nix build`, use
 `nix develop .#web -c python3 test/publication.py` to exercise both
 digests and all downloads without a Haskell build. Mutate the pinned
 quotation, rendering, reasons, dates, editions and pending targets

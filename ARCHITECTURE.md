@@ -130,13 +130,17 @@ keyboard or touch reveals its quotations and the links derived from
 their pins.
 
 [LawExchange](src/Functorium/LawExchange.hs) produces the portable
-schema 15 `lawBook`. Owner blocks hold expressions indexed into the symbol table.
+`lawBook`. Owner blocks hold expressions indexed into the symbol table.
 A symbol carries its fixity and any special role determined by quoted
 identity. Only law sets need an explicit context mapping. A presentation’s
 class comes from its equivalence. Modules use the catalogue package
 versions. The only authored records are readings. Each Functorium passage
-owns its observation date and package versions. An introduction dates the
-class through subsequent renames. Sort sets of heads before interning,
+owns its observation date and the versions consulted at that date.
+Historical observations survive changes to the installed package set.
+An introduction alone can predate the first recorded package inventory.
+Its date follows the class through renames. Split later claims from that
+entry when they depend on newer classes. Check the referenced identities
+in every claim against their introduction dates. Sort sets of heads before interning,
 preserving the order of arguments within each head. A source owns its words,
 links and coverage notes. In `lawBook.facts`, one canonical row per
 ground proposition carries its signed attributions by passage number and
@@ -821,7 +825,9 @@ failures remain observations of the relevant book law.
 A proposal's general level depends only on its shared operations and
 law mappings. The assessment contains one result for each observed
 model, including the original instance heads of reused witnesses.
-A difference overrides every agreement on the same witness.
+A difference on any trial of a declared witness invalidates the export,
+including a trial reused from a law. A contrast requires a separating
+input to support the distinction. Without one the model refutes the proposed distinction.
 A check or proof on one model cannot change another model's result
 or the general level shown on the arrow.
 Neither a shared signature nor a finite test proves universal agreement.
@@ -841,9 +847,11 @@ mapped laws, addressed by their public instance identities. A mapping
 demoted for a violation already present on that same head changes by
 rule. A newly observed failure alone cannot establish a rule change.
 
-The baseline in [previous.json](published/previous.json) identifies an immutable
-revision, download and both digests. The build projects the earlier
-levels, aliases, passing witnesses and mapped failures from that archive.
+The [baseline](published/previous.json) pins a publication by tag,
+its Git reference by hash and the decompressed payload by hash. Derive
+the release URL and resolve the exact commit from that tag. The build
+projects introduction dates, levels, aliases, passing witnesses and
+mapped failures from the verified payload.
 A surviving model has the same proposal and carrier identity even when
 the description of the domain changes. Bookmarks and claims
 share [the rename relation](web/renames.json). Each declared rename
@@ -1180,10 +1188,11 @@ The source check uses the compiler's boot libraries through a separate
 [Dependency controls](test/components.py) inspect the actual derivations.
 
 [Development reload](dev.mjs) serves loopback only. The default web
-build fetches the CI release named by the archive digest in the
-[pin](published/export.json). The archive and its catalogue must match
-the byte and semantic digests before installation. The site reads only
-the schema it ships. A web edit never invokes Cabal. The native catalogue
+build fetches the CI release named by the SHA-256 of the uncompressed
+JSON in the [pin](published/export.json). Gzip is transport only.
+Nix verifies the decompressed bytes. Installation checks the same hash
+and the catalogue’s semantic digest, then emits the site’s expected
+schema from that verified payload. A web edit never invokes Cabal. The native catalogue
 check requires the same semantic digest. [Publication](publish.mjs)
 derives the pin and all four downloads together. A separate set of profiling
 objects would repeat both splices, so use the ordinary libraries.

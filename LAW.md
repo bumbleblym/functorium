@@ -53,7 +53,7 @@ leaving the interpretation to that reviewer.
   the build. Put instance documentation in `instances`, keyed by head.
 
 The [interchange](src/Functorium/LawExchange.hs) is generated.
-`catalogue.json` schema 15 carries the `lawBook` index. The
+`catalogue.json` carries the `lawBook` index. The
 [Haskell projection](src/laws/Functorium/Law/Reading.hs) and
 [web projection](web/laws.js) recover source addresses, equations and
 credits. The decoder checks the vocabulary, declarations, internal
@@ -190,9 +190,12 @@ is a quoted function and the second a method. Their reference spans
 carry that distinction without inventing a module name.
 
 Give each local entry its own date and the package versions it was observed
-at. Preserve introduction dates through renames. The backfill uses the
-earliest known proposal or discussion date and the package set of the
-recorded reading. The versions describe the checked edition.
+at. Preserve these versions across upgrades and introduction dates
+through renames. Use the earliest known proposal or discussion date.
+An introduction with no package observations may stand alone with an
+empty version map. Date any later edge, model or law separately and pin
+the versions consulted for that claim. A claim can name only classes
+already introduced by its date.
 Use `summary` and `explains` in coverage notes. Link an experiment by
 `witness`. Only the build supplies its inputs and results.
 
@@ -290,23 +293,28 @@ git diff -- src/laws src/evidence/Functorium/LawNames.hs
 The tests exercise missing passages and equations, changed renderings,
 incorrect reason presence, missing modules, version drift, dangling
 references and cycles. Inspect the changed claims, credits, article excerpts and notes.
-After review, build the deterministic archive and copy only its pin.
-Use the locked Node build for compression. A host zlib can give different
-bytes for identical JSON.
+To compare with the currently pinned publication, run
+`node pin-previous.mjs` **before** changing the current pin. It checks
+the public release and its Git tag and writes `published/previous.json`.
+Review the projection in `test/release.mjs` against that edition.
+
+After review, build the release and copy only its pin. Seed the local
+Nix store with the decompressed payload so local checks can run before
+the download exists.
 
 ```sh
 nix build .#publication -o result-publication
 cp result-publication/export.json published/export.json
-nix-store --add-fixed sha256 result-publication/export.json.gz
+payload=$(mktemp -d)/functorium-export.json
+gzip -dc result-publication/export.json.gz > "$payload"
+nix-store --add-fixed sha256 "$payload"
 ```
 
 Commit the reviewed pin. After local checks, tag that commit with
-`catalogue-` followed by its archive SHA-256 and push the tag. The
-publication workflow rebuilds the archive, verifies both hashes and the
-tag, then creates the download. Verify the download before advancing main.
-For a new comparison baseline, update the revision, URL and both hashes
-in `published/previous.json` from the chosen publication. Review the
-projection in `test/release.mjs` against that edition.
+`catalogue-` followed by the payload SHA-256 and push the tag. The
+publication workflow rebuilds the export, verifies both hashes and the
+tag, then creates the download. Verify the decompressed download before
+advancing main. Different gzip encodings of the same bytes are valid.
 
 Follow [TESTING.md](TESTING.md) for the separate shells and reproducibility
 checks. Open **Laws → Source readings** on a phone and a desktop. Check an
