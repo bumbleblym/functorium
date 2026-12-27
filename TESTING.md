@@ -943,10 +943,22 @@ From a clean checkout run `exec python3 -B test/linux.py --logs /tmp/check-REV`
 in a disposable shell, prefixing Python with the private Nix launcher if needed.
 Choose a fresh log directory outside the checkout. Both workflow branches run
 serially on the local CPU. CI chooses its native branch with `RUNNER_ARCH`.
-`--component` selects one of core, evidence, laws, catalogue, web or sources.
-The integration job checks the dependency graph, shell combinations and
-supervisor. Browser jobs need only the x64 web archive. Pages waits for
-every component and browser. The source check runs once across architectures.
+Use `--component native` for the shared native job or select an individual
+`core`, `evidence`, `laws`, `catalogue`, `integration`, `web` or `sources` check.
+The native job runs the integration checks alongside the four native targets.
+Web and source jobs stay independent. Locally the web and combined shell
+checks take turns writing `dist/`.
+
+Use [the dependency check](test/components.py) to verify that Nix resolves
+the component checks and their dependencies to the same derivations.
+[Supervisor controls](test/linux_test.py) simulate failures in a build,
+two comparisons and the combined shell together. Check the job summary
+and each labelled log. On a fresh runner expect one ordinary build per
+library, plus all four deliberate ARM comparisons. Count exact Nix build
+starts separately from Cabal compilations and Haddock splices. Overlapping
+task durations are useful for diagnosis. Sum whole job durations when
+reporting total runner time.
+
 Use `exec` or a non-login shell to keep a failing logout hook (such as
 `clear_console` without a terminal under `set -e`) from replacing the result.
 Each level writes `result.json` and task logs. A missing result indicates a

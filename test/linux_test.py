@@ -4,9 +4,10 @@ from contextlib import redirect_stdout
 import io
 import json
 from pathlib import Path
+import platform
 import tempfile
 
-from linux import Run
+from linux import Run, verify
 
 
 def check(path):
@@ -31,6 +32,54 @@ def check(path):
                         "wrapper/interrupted": "missing completion"}, failures
 
 
+def native(path, arch, failures, component="native"):
+    run = Run(path)
+    calls = {}
+
+    def task(name, *command):
+        assert name not in calls, name
+        calls[name] = command
+        code = failures.get(name, 0)
+        run.records[name] = dict(status=code, seconds=1)
+        return code == 0
+
+    run.task = task
+    verify(run, arch, component)
+    report = path / "summary.md"
+    report.write_text("")
+    assert run.finish(report) == int(bool(failures))
+    assert json.loads((path / "result.json").read_text())["failures"] == failures
+    for name in calls:
+        outcome = f"exit {failures[name]}" if name in failures else "passed"
+        assert f"| `{name}` | {outcome} |" in report.read_text()
+
+    # Check the real standalone targets, including the catalogue hash check
+    # and the different target that rebuilds the exporter and documentation.
+    names = ["core", "evidence", "laws", "catalogue"] if component == "native" else [component]
+    expected = names + ["wrapper-lock", "wrapper-clean"]
+    if component == "native":
+        expected += ["haskell", "combined", "flake", "wrapper-controls",
+                     "haddock-controls", "dependency-controls"]
+        assert list(calls).index("haskell") < list(calls).index("combined")
+    prefix = ("nix", "build", "--no-update-lock-file")
+    assert [k for k in calls if k in names] == names
+    for name in names:
+        target = f".#checks.{platform.machine()}-linux.{name}"
+        assert calls[name] == (*prefix, "-L", "--no-link", target)
+        if arch == "ARM64" and name not in failures:
+            rebuild = name + "-rebuild"
+            expected.append(rebuild)
+            assert list(calls).index(name) < list(calls).index(rebuild)
+            package = "functorium" if name == "catalogue" else name
+            assert calls[rebuild] == (*prefix, "--rebuild", "--no-link", "-L", ".#" + package)
+    assert set(calls) == set(expected), calls
+
+
 with tempfile.TemporaryDirectory() as tmp, redirect_stdout(io.StringIO()):
-    check(Path(tmp))
+    root = Path(tmp)
+    check(root)
+    native(root, "X64", {})
+    native(root, "ARM64", {})
+    native(root, "ARM64", {"core-rebuild": 7, "evidence": 3, "catalogue-rebuild": 8, "combined": 2})
+    native(root, "ARM64", {}, component="laws")
 print("Linux supervisor controls passed")

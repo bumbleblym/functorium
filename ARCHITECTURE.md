@@ -1151,14 +1151,23 @@ of verified native packages. While downloading archives, queue read-only
 kernel readahead for dpkg’s file lists on a cold runner. Validate the host after both finish.
 Only index and archive transfers can switch Ubuntu mirrors. See [browser setup](TESTING.md#iterate-locally).
 
-Each component has its own CI check. Linux x64 and ARM run the same
-library, catalogue and web checks. The source check runs once on x64.
-ARM also rebuilds each library with its documentation. Both architectures
-compare the site rebuild and exercise the launcher and downloaded snapshot.
-The integration jobs check dependency boundaries, run the Haskell shell
-and reuse its Cabal configuration in the combined shell. Browsers can
-start as soon as x64 publishes its web artifact. Deployment waits for
-all these jobs and rechecks main immediately before publishing.
+Linux x64 and ARM each run the core, evidence, laws and catalogue
+checks in dependency order on one native runner. Each check still targets
+its own flake output. The next check sees the same installed store paths.
+The development shells share this runner's toolchain and use Cabal's own
+build tree. The Haskell shell precedes the combined shell so the latter
+can reuse its configuration. The job reports each check separately.
+
+On ARM, a second worker runs one explicit Nix `--rebuild` at a time,
+starting each comparison only after the corresponding check succeeds.
+This compares each installed library, including documentation, while the
+next dependent package can use the original outputs. The catalogue check
+also enforces the JSON hash. Its rebuild target is the library and exporter.
+
+Web checks keep their own runners and reproduce the site on both
+architectures. Browser jobs start from the x64 web artifact. The source
+check runs once on x64. Deployment waits for every check and browser and
+rechecks main immediately before publishing.
 
 The [Apple Silicon workflow](.github/workflows/macos.yml) runs weekly
 and on manual dispatch, including the installed Chrome typography check.

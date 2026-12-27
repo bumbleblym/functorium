@@ -34,7 +34,7 @@ class Run:
         print(name, record, flush=True)
         return record.get("status") == 0 and "wrapper" not in record
 
-    def finish(self):
+    def finish(self, report=None):
         failures = {}
         for name, record in self.records.items():
             if "wrapper" in record or "status" not in record:
@@ -47,6 +47,18 @@ class Run:
                        seconds=round(time.monotonic() - self.started, 3))
         (self.directory / "result.json").write_text(json.dumps(summary, indent=2) + "\n")
         print(self.directory, json.dumps(summary), flush=True)
+        if report:
+            with open(report, "a") as out:
+                print("| Check | Result | Seconds |\n|---|---|---:|", file=out)
+                for name, record in self.records.items():
+                    result = "passed"
+                    if "wrapper/" + name in failures:
+                        result = "wrapper failure"
+                    elif name in failures:
+                        result = f"exit {record['status']}"
+                    print(f"| `{name}` | {result} | {record.get('seconds', '—')} |", file=out)
+            for failure in failures:
+                print(f"::error title={failure}::See [{failure.removeprefix('wrapper/')}] in the check log")
         return int(bool(failures))
 
 
@@ -58,8 +70,10 @@ def frontend(run):
         snapshot.result()
 
 
-COMPONENTS = ("web", "sources", "core", "evidence", "laws", "catalogue")
+# Dependency order. The catalogue check also validates the JSON hash, while
+# its reproducibility target is the installed library and exporter.
 LIBRARIES = {"core": "core", "evidence": "evidence", "laws": "laws", "catalogue": "functorium"}
+COMPONENTS = ("web", "sources", *LIBRARIES)
 
 
 def verify(run, arch, component):
@@ -69,14 +83,27 @@ def verify(run, arch, component):
     # Running both branches locally uses the host's native package set.
     system = os.uname().machine + "-linux"
 
-    def check(name):
+    def build(name):
         target = f".#checks.{system}.{name}"
         link = [] if name == "web" else ["--no-link"]
-        if not nix(name, "build", "-L", *link, target):
-            return
-        if name in LIBRARIES and arch == "ARM64":
-            nix(name + "-rebuild", "build", "--rebuild", "--no-link", "-L", ".#" + LIBRARIES[name])
-        if name == "web":
+        return nix(name, "build", "-L", *link, target)
+
+    def libraries(names):
+        # Forward builds use the preceding check's installed outputs. A
+        # --rebuild compares a fresh build with those outputs without replacing
+        # them. Bound the comparisons to one at a time alongside the next build.
+        with ThreadPoolExecutor(1) as pool:
+            comparisons = []
+            for name in names:
+                passed = build(name)
+                if passed and arch == "ARM64":
+                    comparisons.append(pool.submit(nix, name + "-rebuild", "build",
+                                                   "--rebuild", "--no-link", "-L", ".#" + LIBRARIES[name]))
+            for job in comparisons:
+                job.result()
+
+    def web():
+        if build("web"):
             nix("site-rebuild", "build", "--rebuild", "--no-link", "-L", ".#web")
             nix("web-shell", "develop", ".#web", "-c", "bash", "-euc",
                 "npm test" + ("\npython3 test/dev.py" if arch == "X64" else ""))
@@ -96,24 +123,30 @@ def verify(run, arch, component):
         run.task("wrapper-controls", "python3", "-B", "test/linux_test.py")
         run.task("haddock-controls", "python3", "-B", "test/haddock.py")
         run.task("dependency-controls", "python3", "-B", "test/components.py")
-        # Each flake check builds in its own component job.
+        # The component checks already build every check target.
         run.task("flake", "nix", "flake", "check", "--no-build", "--no-update-lock-file", "-L")
         nix("haskell", "develop", ".#haskell", "-c", "cabal", "test", "all", "--test-show-details=direct")
         nix("combined", "develop", "-c", "bash", "-euc",
             'python3 -B test/module-inventory.py\nPATH="$FUNCTORIUM_CABAL_PATH" cabal test all --test-show-details=direct\nnpm test')
 
-    if component == "integration":
+    if component in LIBRARIES:
+        libraries([component])
+    elif component == "integration":
         integration()
-    elif component:
-        check(component)
+    elif component == "web":
+        web()
+    elif component == "sources":
+        build("sources")
     else:
-        # Only one writer to dist at a time. Share installed dependencies locally.
-        with ThreadPoolExecutor(2) as pool:
-            libraries = pool.submit(lambda: [check(name) for name in LIBRARIES])
-            check("web")
-            check("sources")
+        # Cabal has a separate build tree but shares Nix's toolchain. When
+        # running the whole workflow locally, serialize both writers to dist.
+        with ThreadPoolExecutor(1) as pool:
+            native = pool.submit(libraries, LIBRARIES)
+            if component is None:
+                web()
+                build("sources")
             integration()
-            libraries.result()
+            native.result()
     run.task("wrapper-lock", "git", "diff", "--exit-code", "--", "flake.lock")
     run.task("wrapper-clean", "bash", "-ec", 'state=$(git status --porcelain); echo "$state"; test -z "$state"')
 
@@ -122,7 +155,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--logs", type=Path)
     parser.add_argument("--frontend", action="store_true")
-    parser.add_argument("--component", choices=(*COMPONENTS, "integration"))
+    parser.add_argument("--component", choices=(*COMPONENTS, "integration", "native"))
     parser.add_argument("--arch", choices=["X64", "ARM64", "both"], default=os.getenv("RUNNER_ARCH", "both"))
     args = parser.parse_args()
     root = args.logs
@@ -146,7 +179,7 @@ def main():
                     outer.records[arch]["wrapper"] = "missing or inconsistent branch completion"
     else:
         verify(outer, args.arch, args.component)
-    return outer.finish()
+    return outer.finish(os.getenv("GITHUB_STEP_SUMMARY"))
 
 
 if __name__ == "__main__":

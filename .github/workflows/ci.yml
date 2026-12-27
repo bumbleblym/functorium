@@ -18,7 +18,9 @@ jobs:
       fail-fast: false
       matrix:
         runner: [ubuntu-24.04, ubuntu-24.04-arm]
-        component: [core, evidence, laws, catalogue, integration]
+        # Each native runner owns one store for the entire dependency chain.
+        # Keep the source and web jobs independent of the compiler.
+        component: [native]
         include:
           - runner: ubuntu-24.04
             component: sources
@@ -37,7 +39,7 @@ jobs:
         with:
           install_url: https://releases.nixos.org/nix/nix-2.35.2/install
           install_sha256: 9adda97297d9e8ab360df95c729eabff4f4f93d6db091953c3a68f29e3fb130c
-      - name: Verify component
+      - name: Verify ${{ matrix.component }} checks
         env:
           COMPONENT: ${{ matrix.component }}
         run: exec python3 -B test/linux.py --component "$COMPONENT"
