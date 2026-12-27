@@ -3389,6 +3389,22 @@ def check_inspector_actions(browser, url):
 def check_graph_sheet(browser, url):
     """The class sheet covers the graph without moving it or burying the source."""
     page = browser.new_page(has_touch=True, reduced_motion='reduce')
+    data = json.loads(Path('dist/catalogue.json').read_text())
+
+    def check_sources(selector, count):
+        # Only pinned excerpts may add links to the permanent class sources.
+        panel = page.locator(selector)
+        assert panel.locator('.crumb a').count() == count
+        links = panel.locator('.lawSource blockquote > a.excerpt')
+        assert panel.locator('a').count() == count + links.count(), subject
+        if data['schemaVersion'] >= 9 and subject in data['lawBook']['articles']:
+            assert links.count() > 0, subject
+        for link in links.all():
+            href = link.get_attribute('href')
+            assert '/docs/src/' in href and '#line-' in href
+            assert unquote(href.split(':~:text=')[1]) == link.text_content()
+            assert link.text_content() in data['lawBook']['quotations']
+
     for w,h,subject in [(320,568,'Contra.Representable'), (402,874,'Apply'), (568,320,'Monoidal')]:
         page.set_viewport_size(dict(width=w,height=h))
         fresh_document(page, url+f'?sheet={w}#selected='+subject)
@@ -3417,19 +3433,8 @@ def check_graph_sheet(browser, url):
                     getComputedStyle(el,'::before').content !== 'none'
                 }"""), (w,h)
         check(True)
-        # Keep one permanent source in the header. The only additional
-        # anchors before opening readings belong to exact quoted excerpts.
-        assert header.locator('a').count() == 1 and header.locator('a').is_visible()
-        links = page.locator('#details .lawSource blockquote > a.excerpt')
-        assert page.locator('#details a').count() == 1 + links.count(), subject
-        data = json.loads(Path('dist/catalogue.json').read_text())
-        if data['schemaVersion'] >= 9 and subject in data['lawBook']['articles']:
-            assert links.count() > 0, subject
-        for link in links.all():
-            href = link.get_attribute('href')
-            assert '/docs/src/' in href and '#line-' in href
-            assert unquote(href.split(':~:text=')[1]) == link.text_content()
-            assert link.text_content() in data['lawBook']['quotations']
+        assert header.locator('a').is_visible()
+        check_sources('#details', 1)
         before = header.bounding_box()
         body.evaluate("el=>el.scrollTop=el.scrollHeight")
         assert body.evaluate("el=>el.scrollTop>0") and header.bounding_box()==before, subject
@@ -3449,7 +3454,7 @@ def check_graph_sheet(browser, url):
         handle.click()
         check(True)
         page.locator('#pairNow').click()
-        assert page.locator('#compare a').count()==page.locator('#compare .crumb a').count()==2
+        check_sources('#compare', 2)
         assert page.evaluate("!localStorage.length && !sessionStorage.length")
     page.close()
 
