@@ -1,6 +1,8 @@
 """Inspect Nix's actual dependency edges without building any outputs."""
 import json
 import platform
+from pathlib import Path
+import re
 import subprocess
 from linux import inventory
 
@@ -43,7 +45,34 @@ def check_derivations(drvs, edges):
     return graph
 
 
+def workflow_targets(text, shells):
+    for line in text.splitlines():
+        if 'nix develop ' not in line:
+            continue
+        name = re.search(r'\.#([\w-]+)', line)
+        if name and name[1] not in shells:
+            raise ValueError(f"Unknown development shell {name[1]}")
+    for script in re.findall(r'\btest/[\w.-]+\.py\b', text):
+        if not Path(script).is_file():
+            raise ValueError(f"Missing test {script}")
+
+
+def apple_workflow():
+    shells = json.loads(subprocess.check_output([
+        'nix', 'eval', '--no-update-lock-file', '--json',
+        '.#devShells.aarch64-darwin', '--apply', 'builtins.attrNames']))
+    workflow = Path('.github/workflows/macos.yml').read_text()
+    workflow_targets(workflow, shells)
+    for broken in ['nix develop .#missing', 'python3 test/missing.py']:
+        try:
+            workflow_targets(workflow + '\n' + broken, shells)
+        except ValueError:
+            continue
+        raise AssertionError(f"Accepted stale workflow command {broken}")
+
+
 def main():
+    apple_workflow()
     # Nix deduplicates identical derivations. Asking for both the packages and
     # their checks catches a new copy of a library even if its name is unchanged.
     system = platform.machine() + "-linux"

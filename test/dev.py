@@ -37,7 +37,7 @@ def check(project):
             assert before == catalogue.stat().st_mtime_ns
         finally:
             server.terminate()
-    archive = project / "archive.gz"
+    archive = project / "functorium-export.json"
     original = Path(env["FUNCTORIUM_EXPORT"]).read_bytes()
     env["FUNCTORIUM_EXPORT"] = str(archive)
     archive.write_bytes(original + b"tamper")
