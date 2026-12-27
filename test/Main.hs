@@ -567,6 +567,13 @@ checkHierarchy = do
          Left _ -> False
          Right g -> let (_,_,_,ts) = H.assessments g Map.! "class/SingletonShape"
                     in length ts >= 2 && all (\(_,_,f,_) -> f == Falsified) ts
+  check "nonempty alignment needs no nil and distinguishes a reversed sequence" $
+    let (_,_,_,ts) = H.assessments graph Map.! "class/Crosswalk1"
+    in (["NonEmpty"],Checked,Passed,Witness) `elem` ts &&
+       (["Reversed sequence"],Checked,Passed,Contrast) `elem` ts &&
+       all (\(a,b) -> any (\(p,q,_) -> (p,q)==(a,b)) (H.added graph))
+         [("Crosswalk","Crosswalk1"),("Foldable1","Crosswalk1"),
+          ("Crosswalk","AffineShape"),("Crosswalk1","SingletonShape")]
   check "join commutes for optional values, list order and truncation separate the two laws" $
     all (\k -> case H.assessments graph Map.! k of
       (_,_,_,ts) -> (["Lists"],Checked,Passed,Contrast) `elem` ts &&

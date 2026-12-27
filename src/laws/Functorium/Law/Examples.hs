@@ -11,6 +11,7 @@ import Control.Exception (ErrorCall (..), try, throwIO)
 import Control.Monad (unless)
 import Data.Functor.Identity (Identity (..))
 import Data.IORef
+import qualified Data.List.NonEmpty as NE
 import Data.List.NonEmpty (NonEmpty(..))
 import Data.Tree (Tree(..))
 import Data.Semigroup (Arg(..))
@@ -25,14 +26,15 @@ import Functorium.Declarations
 import Functorium.Reification (fromTH)
 import Functorium.Law
 import Functorium.Identifiers (ClassId(ComonadApply))
-import Functorium.ProposalEvidence (LastChoice(..), applicationModels, Operation, Trial, Inputs, axis, cross, checkDomain, firstInput)
+import Functorium.ProposalEvidence (crosswalk1, LastChoice(..), applicationModels, Operation, Trial, Inputs, axis, cross, checkDomain, firstInput)
 import Functorium.Law.Typed (book)
 import Functorium.Law.Book
 import Functorium.Law.Check
 import qualified Functorium.LawTypes as T
 import qualified Functorium.Term as Term
 
-$(experiments [''Bind_Application, ''Bind_Pairing,
+$(experiments [''Crosswalk1_Sequencing, ''Crosswalk1_Mapping,
+               ''Bind_Application, ''Bind_Pairing,
                ''Band_Idempotence, ''Regular_Choice, ''LeftSided_Choice,
                ''SingletonShape_Duplication, ''ComonadApply_Extraction, ''ComonadApply_Duplication,
                ''Alt_RightDistributionWithApply, ''Alt_LeftCatch, ''Alt_AgreementWithAlternative,
@@ -73,7 +75,17 @@ proposalTrials record =
             run n op = record ("class/" <> n) model domain (checkDomain pairs (equalSides . uncurry op))
         in [run "Bind × Apply" (observe_Bind_Application (,)),run "Bind × Zip" (observe_Bind_Pairing pair)]
       short xs = [] : map (:[]) xs ++ [[x,y] | x <- xs, y <- xs]
-  in joins "Identity" "All pairs of twice-wrapped Booleans" (map (Identity . Identity) bits)
+      nonempty xs = [a :| as | a <- xs, as <- []:map (:[]) xs]
+      -- A distinct implementation transposes ragged rows by column.
+      transpose = NE.transpose
+      walks model seqL = record "class/Crosswalk1" model
+        "Nonempty Boolean rows and columns of lengths one and two" $
+        checkInputs (nonempty (nonempty bits)) $ \rows ->
+          let Sides _ _ l r = observe_Crosswalk1_Sequencing crosswalk1 seqL
+              Sides _ _ a b = observe_Crosswalk1_Mapping crosswalk1 seqL (fmap not)
+          in l rows == r rows && a rows == b rows
+  in [walks "NonEmpty" transpose,walks "Reversed sequence" (fmap NE.reverse . transpose)] ++
+     joins "Identity" "All pairs of twice-wrapped Booleans" (map (Identity . Identity) bits)
        (\(Identity x) (Identity y) -> Identity (x,y)) ++
      joins "Maybe" "All pairs of nested optional Booleans" (Nothing : map Just options)
        (\x y -> (,) <$> x <*> y) ++

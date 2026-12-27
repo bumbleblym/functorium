@@ -1,6 +1,6 @@
 {-# LANGUAGE RankNTypes, OverloadedStrings, EmptyDataDeriving, EmptyCase, FlexibleContexts, ScopedTypeVariables #-}
 -- | Concrete interpretations, deliberately separate from the GHC hierarchy.
-module Functorium.ProposalEvidence (LastChoice(..), experiments, Application(..), Operation(..), applicationModels, Trial, Inputs, axis, cross, checkDomain, firstInput, domainValues, checkInputs, contrasts, counts, passed) where
+module Functorium.ProposalEvidence (crosswalk1, LastChoice(..), experiments, Application(..), Operation(..), applicationModels, Trial, Inputs, axis, cross, checkDomain, firstInput, domainValues, checkInputs, contrasts, counts, passed) where
 
 import Control.Applicative (ZipList(..))
 import Control.Arrow (first, left, loop, (***), (+++))
@@ -9,6 +9,7 @@ import Control.Comonad.Env (env, runEnv)
 import Control.Comonad.Store (store, peek, pos)
 import Control.Comonad.Traced (traced, runTraced)
 import Data.Monoid (Any(..))
+import Functorium.Constructions (crosswalk1)
 import Data.Tree (Tree(..))
 import Data.Functor.Alt (Alt(..))
 import Data.Functor.Apply ((<.>))

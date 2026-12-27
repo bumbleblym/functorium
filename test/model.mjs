@@ -282,9 +282,9 @@ if (hasLayers) {
       {Union:'Branch Lookup Semialign RegularBand', TotalLookup:'Lookup',Representable:scoped?'TotalLookup Distributive':'Union Fallback TotalLookup Distributive'}),
     Divise:'Contravariant Inply',
     Decide:'Contravariant Inalt', Divisible:'Divise Inplicative', Conclude:'Decide Inplus',
-    Decidable:'Divisible Conclude Internative', Filterable:'Functor', AffineShape:catalogue.schemaVersion>=13?'Traversable':'Functor',
+    Decidable:'Divisible Conclude Internative', Filterable:'Functor', Crosswalk1:'Crosswalk Foldable1', AffineShape:'Traversable Crosswalk',
     ...(catalogue.schemaVersion>=14?{Pointed:'Functor'}:{}),
-    SingletonShape:catalogue.schemaVersion>=14?'AffineShape Traversable1':'AffineShape', ...(scoped ? {Phantom:'Contravariant Witherable AffineShape'} :
+    SingletonShape:catalogue.schemaVersion>=14?'AffineShape Traversable1 Crosswalk1':'AffineShape', ...(scoped ? {Phantom:'Contravariant Witherable AffineShape'} :
       {Phantom:'Functor Contravariant',EmptyShape:'Phantom Alternative Decidable Filterable AffineShape Representable'}),
     ...(catalogue.schemaVersion>=13?{ComonadZip:catalogue.schemaVersion>=14?'Comonad ZipRetract':'Comonad ZipAssociative'}:{}),
     'Bind × Apply':'Bind', 'Bind × Zip':'Bind ZipRetract',

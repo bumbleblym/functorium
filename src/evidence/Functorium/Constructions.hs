@@ -5,7 +5,23 @@ module Functorium.Constructions where
 
 import Data.Foldable (traverse_)
 import Data.Functor.Contravariant (Contravariant (contramap))
+import Data.List.NonEmpty (NonEmpty)
+import qualified Data.List.NonEmpty as NE
+import Data.Semialign (Semialign(..))
+import Data.These (These(..))
 import Data.Void (Void, absurd)
+
+-- snippet Crosswalk1
+class Crosswalk1 t where
+  crosswalk1 :: Semialign f => (a -> f b) -> t a -> f (t b)
+
+instance Crosswalk1 NonEmpty where
+  crosswalk1 f = foldr1 (alignWith merge) . fmap (fmap NE.singleton . f)
+    where
+      merge (This xs) = xs
+      merge (That ys) = ys
+      merge (These xs ys) = xs <> ys
+-- end
 
 -- snippet SingletonShape
 singletonTraverse :: Functor g

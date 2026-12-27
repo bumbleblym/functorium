@@ -70,3 +70,5 @@ for (const [operation, first, second] of [['Alt', 'Alt', 'Alternative'], ['Decid
   assert(!study.unitClasses.includes(first) && study.unitClasses.includes(second))
 }
 console.log('Guide links, laws, units and compiled examples checked')
+
+assert.match(guide.snippets.Crosswalk1, /crosswalk1 :: Semialign f => .*\bt a -> f \(t b\)/)

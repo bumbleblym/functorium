@@ -197,7 +197,10 @@ instantiate book index types actual ps = do
         unless (lattice c && length ops == 1 && (target == label c) == (v == allCaps) &&
                 (null existing || traversals target == [e]) &&
                 all (not . null . opLaws c) ops) bad
-        finish xs (if null existing then [ParentsOf target xs] else [RequireParent p target | p <- xs,p `notElem` existing])
+        -- Additional independent families can impose further
+        -- prerequisites without altering these lattice covers.
+        let other = [p | RequireParent p n <- ps, n == target, p `notElem` xs]
+        finish xs (if null existing then [ParentsOf target (xs ++ other)] else [RequireParent p target | p <- xs,p `notElem` existing])
       _ -> do
         (op,ty) <- case [(m,s) | (m,s) <- declared c,s `elem` [application,pairing]] of
           [x] -> pure x
