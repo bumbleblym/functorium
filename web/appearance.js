@@ -6,12 +6,6 @@ const bindAppearance = (() => {
   try {
     const saved = localStorage.getItem(key)
     if (saved === 'dark' || saved === 'light') override = saved
-    const legacy = localStorage.getItem('light')
-    if (!override && legacy === 'true') {
-      override = 'light'
-      localStorage.setItem(key, override)
-    }
-    if (legacy === 'true' || legacy === 'false') localStorage.removeItem('light')
   } catch {}
   const preferred = () => system.matches ? 'dark' : 'light'
   let notify

@@ -24,18 +24,12 @@ for (const [key, field] of Object.entries(fields)) {
 for (const sum of [0, 1])
   for (const light of [true, false])
     assert.equal(tone([0, 1, 0], defaults, sum, light), tone([0, 0, 1], defaults, sum, light))
-const legacy = {
-  faceOpacity: 25, shading: 30, inner: 40, labels: 'Front',
-  backfaces: true, lock: false, inertia: true, vertexStyle: 'By codomain',
-  offset: 16, eversion: 45, invertMaterial: false, invertLighting: true,
-}
-for (const obsolete of [{ invertBackground: true }, { background: 'Invert' }]) {
-  const restored = readSettings(serialize({ ...legacy, ...obsolete }))
-  assert.deepEqual(restored, { faceOpacity: 25, shading: 30, inner: 40, labels: 'Front' })
-  assert.deepEqual(readSettings(exportSettings(restored)), restored)
-}
-assert.deepEqual(readSettings(serialize({ light: 'Ambient', shading: 20 })), {})
-assert.deepEqual(readSettings(serialize({ shading: 20, light: 'Ambient' })), {})
+for (const retired of [
+  { backfaces:true }, { lock:false }, { inertia:true }, { vertexStyle:'By codomain' },
+  { offset:16 }, { eversion:45 }, { invertMaterial:false }, { invertLighting:true },
+  { invertBackground:true }, { background:'Invert' }, { light:'Ambient', shading:20 },
+  { shading:20, light:'Ambient' },
+]) assert.throws(()=>readSettings(serialize({faceOpacity:25,...retired})),/Invalid view setting/)
 assert.deepEqual(readSettings(serialize({ light: 'Camera', shading: 0 })), { light: 'Camera' })
 for (const bad of [
   { invertBackground: 'false' },

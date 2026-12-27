@@ -89,7 +89,6 @@ def check_appearance(browser, url):
         if initial:
             assert page.evaluate("initialLight") == light
         assert page.evaluate("localStorage.getItem('functorium.theme')") == override
-        assert page.evaluate("localStorage.getItem('light')") is None
 
     def faces(percent):
         assert page.locator('#view-faceOpacity').input_value() == str(percent)
@@ -134,9 +133,13 @@ def check_appearance(browser, url):
     check(True, initial=True)
     page.emulate_media(color_scheme="dark")
     check(False)
+    assert page.evaluate("localStorage.getItem('light')") == 'false'
     page.evaluate("localStorage.setItem('light','true')")
     page.reload()
-    check(True, "light", True)
+    check(False, initial=True)
+    assert page.evaluate("localStorage.getItem('light')") == 'true'
+    page.locator("#theme").click()
+    check(True, "light")
     faces(12)
     page.locator('[data-axis="3"][data-value=Sum]').click()
     # The Sum tint must leave the active theme and adaptive fill intact.
@@ -1561,7 +1564,7 @@ def check_overrides(browser, url):
     # Explicit adaptive values remain fixed even at their old defaults.
     page.evaluate("""() => localStorage.setItem('functorium.view.v1', JSON.stringify({
       version: 1, settings: {faceOpacity: 18, inner: 46, thickness: 2.5,
-                             background: 'Tint', light: 'Ambient', shading: 30}
+                             shading: 0}
     }))""")
     page.reload()
     page.locator('#viewToggle').tap()

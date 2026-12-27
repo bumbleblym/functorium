@@ -58,8 +58,6 @@ export const defaults = Object.freeze(
   Object.fromEntries(Object.entries(fields).map(([key, f]) => [key, f.value])),
 )
 // Fixed settings equal to their default carry no additional information.
-// Older full snapshots may contain a percentage the user never touched.
-// Its presence cannot establish intent, so keep it until explicitly reset.
 export const adaptive = new Set(['faceOpacity', 'inner'])
 export function overrides(values) {
   return Object.fromEntries(Object.entries(values).filter(
@@ -85,42 +83,15 @@ export function exportSettings(saved) {
   return serialize(snapshot)
 }
 
-// Early v1 exports mixed these values with current settings. Validate
-// before dropping them so a typo cannot silently reset the whole view.
-function retiredField(key, value) {
-  switch (key) {
-    case 'backfaces':
-    case 'lock':
-    case 'inertia':
-    case 'invertBackground':
-    case 'invertMaterial':
-    case 'invertLighting':
-      return typeof value === 'boolean'
-    case 'vertexStyle': return ['Filled', 'Hollow', 'By codomain'].includes(value)
-    case 'background': return ['Unchanged', 'Tint', 'Invert'].includes(value)
-    case 'offset':
-    case 'eversion':
-      return Number.isInteger(value) && value >= 0 && value <= (key === 'offset' ? 24 : 50)
-    default: return false
-  }
-}
-
 export function readSettings(text) {
   const record = JSON.parse(text)
   const settings = record?.settings
   if (record?.version !== 1 || Object.keys(record).length !== 2 ||
       !settings || typeof settings !== 'object' || Array.isArray(settings) || !Object.keys(settings).length)
     throw Error('Expected a version 1 settings object.')
-  if (Object.hasOwn(settings, 'invertBackground') && Object.hasOwn(settings, 'background'))
-    throw Error('Invalid background settings.')
-
-  const current = {}
   for (const [key, value] of Object.entries(settings)) {
-    if (key === 'light' && value === 'Ambient') continue
-    if (Object.hasOwn(fields, key) && valid(fields[key], value)) current[key] = value
-    else if (!retiredField(key, value)) throw Error('Invalid view setting: ' + key)
+    if (!Object.hasOwn(fields, key) || !valid(fields[key], value))
+      throw Error('Invalid view setting: ' + key)
   }
-  // Validate the incoming shading first, whatever the order of the keys.
-  if (settings.light === 'Ambient') current.shading = 0
-  return overrides(current)
+  return overrides(settings)
 }
