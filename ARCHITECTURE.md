@@ -1263,3 +1263,11 @@ Push and pull request checks have no dependency on a macOS runner.
 The Nix package records the clean source revision in `revision.txt` and
 uses `local` for unversioned sources. Check the publish step and the
 served revision separately from the overall workflow result.
+
+The catalogue check reconstructs the release comparison input from the
+published bytes at the pinned revision and semantic hash. A change of rule
+requires the same mapped violation or the same passing witness at the same
+claim. A contrast cannot establish continuity. Readers can check the exported
+identities, domain sizes, input membership, conclusions and certificates.
+Only the producer guarantees that the terms ran on the declared inputs and
+that the summaries include every failure it found.

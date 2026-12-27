@@ -284,6 +284,7 @@
           catalogue = (pkgs.runCommand "functorium-catalogue-check" {
             nativeBuildInputs = [ pkgs.nodejs_24 ];
           } ''
+            node ${./test/release.mjs} ${./test/semantic-hash.mjs} ${./test/releases} ${packages.catalogue}/catalogue.json
             node ${./test/semantic-hash.mjs} ${packages.catalogue}/catalogue.json > "$out"
             diff -u ${./test/catalogue.sha256} "$out"
             node -p 'require("${./published/export.json}").semantic' | diff -u "$out" -

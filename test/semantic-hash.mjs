@@ -19,7 +19,7 @@ function headKey(type) {
 }
 
 export function semanticHash(path) {
-  const catalogue = JSON.parse(readFileSync(path, 'utf8'))
+  const catalogue = JSON.parse(Buffer.isBuffer(path) ? path : readFileSync(path, 'utf8'))
   if (!catalogue.lawBook) catalogue.packages = Object.keys(catalogue.packages).sort()
   for (const c of Object.values(catalogue.concepts)) {
     if (c.kind !== 'class') continue

@@ -1,85 +1,181 @@
 {
   "revision": "2ffc60bd910bd579d6c2996eb4d631d2a5b7036c",
   "catalogueHash": "416863f4c5cd1ad16a1ec71214ac7ab764620a711f58b7c11795e5d272177669",
-  "mappedFailures": [
-    ["edge/Plus/Alternative", {"lawName": "Right identity", "lawOwner": {"class": "Plus"}}, ["base:Prelude.IO"]],
-    ["edge/Plus/Alternative", {"lawName": "Right identity", "lawOwner": {"class": "Alternative"}}, ["base:Prelude.IO"]]
-  ],
   "levels": {
     "class/AffineFunctor": "Supported",
     "class/AssociativeRetractingZip": "Supported",
     "class/Branch": "Supported",
-    "class/EmptyShape": "Stated",
+    "class/EmptyShape": "Proposed",
     "class/Fallback": "Supported",
-    "class/Phantom": "Stated",
+    "class/Phantom": "Proposed",
     "class/RetractingZip": "Supported",
     "class/ShapeIsoZip": "Supported",
     "class/SingletonFunctor": "Supported",
-    "class/Union": "Stated",
-    "edge/AffineFunctor/EmptyShape": "Stated",
-    "edge/AffineFunctor/SingletonFunctor": "Stated",
-    "edge/Alt/Branch": "Stated",
-    "edge/Alt/Fallback": "Stated",
-    "edge/Alternative/EmptyShape": "Stated",
-    "edge/Applicative/Fallback": "Stated",
+    "class/Union": "Proposed",
+    "edge/AffineFunctor/EmptyShape": "Proposed",
+    "edge/AffineFunctor/SingletonFunctor": "Proposed",
+    "edge/Alt/Branch": "Proposed",
+    "edge/Alt/Fallback": "Proposed",
+    "edge/Alternative/EmptyShape": "Proposed",
+    "edge/Applicative/Fallback": "Proposed",
     "edge/Apply/Applicative": "ByType",
-    "edge/Apply/AssociativeRetractingZip": "Stated",
-    "edge/Apply/Branch": "Stated",
+    "edge/Apply/AssociativeRetractingZip": "Proposed",
+    "edge/Apply/Branch": "Proposed",
     "edge/Apply/ComonadApply": "Supported",
-    "edge/AssociativeRetractingZip/ShapeIsoZip": "Stated",
+    "edge/AssociativeRetractingZip/ShapeIsoZip": "Proposed",
     "edge/Bind/Monad": "ByType",
-    "edge/Branch/Union": "Stated",
+    "edge/Branch/Union": "Proposed",
     "edge/Choice/ArrowChoice": "Supported",
     "edge/Conclude/Decidable": "ByType",
-    "edge/Contravariant/Phantom": "Stated",
+    "edge/Contravariant/Phantom": "Proposed",
     "edge/Costrong/ArrowLoop": "Supported",
-    "edge/Decidable/EmptyShape": "Stated",
+    "edge/Decidable/EmptyShape": "Proposed",
     "edge/Decide/Decidable": "ByType",
     "edge/Divise/Divisible": "ByType",
-    "edge/Fallback/Representable": "Stated",
-    "edge/Filterable/EmptyShape": "Stated",
-    "edge/Functor/AffineFunctor": "Stated",
-    "edge/Functor/Lookup": "Stated",
-    "edge/Functor/Phantom": "Stated",
-    "edge/Functor/RetractingZip": "Stated",
-    "edge/Inalt/Alt": "Stated",
-    "edge/Inalt/Decide": "Stated",
-    "edge/Indexable/Representable": "Stated",
-    "edge/Inplicative/Applicative": "Stated",
-    "edge/Inplicative/Divisible": "Stated",
-    "edge/Inplus/Conclude": "Stated",
-    "edge/Inplus/Plus": "Stated",
-    "edge/Inply/Apply": "Stated",
-    "edge/Inply/Divise": "Stated",
-    "edge/Internative/Alternative": "Stated",
-    "edge/Internative/Decidable": "Stated",
-    "edge/Invariant/Contravariant": "Stated",
-    "edge/Invariant/Functor": "Stated",
-    "edge/Lookup/Union": "Stated",
-    "edge/Phantom/EmptyShape": "Stated",
+    "edge/Fallback/Representable": "Proposed",
+    "edge/Filterable/EmptyShape": "Proposed",
+    "edge/Functor/AffineFunctor": "Proposed",
+    "edge/Functor/Lookup": "Proposed",
+    "edge/Functor/Phantom": "Proposed",
+    "edge/Functor/RetractingZip": "Proposed",
+    "edge/Inalt/Alt": "Proposed",
+    "edge/Inalt/Decide": "Proposed",
+    "edge/Indexable/Representable": "Proposed",
+    "edge/Inplicative/Applicative": "Proposed",
+    "edge/Inplicative/Divisible": "Proposed",
+    "edge/Inplus/Conclude": "Proposed",
+    "edge/Inplus/Plus": "Proposed",
+    "edge/Inply/Apply": "Proposed",
+    "edge/Inply/Divise": "Proposed",
+    "edge/Internative/Alternative": "Proposed",
+    "edge/Internative/Decidable": "Proposed",
+    "edge/Invariant/Contravariant": "Proposed",
+    "edge/Invariant/Functor": "Proposed",
+    "edge/Lookup/Union": "Proposed",
+    "edge/Phantom/EmptyShape": "Proposed",
     "edge/Plus/Align": "ByType",
     "edge/Plus/Alternative": "ByLaws",
     "edge/ProductProfunctor/Arrow": "Supported",
-    "edge/Representable/EmptyShape": "Stated",
-    "edge/RetractingZip/AssociativeRetractingZip": "Stated",
+    "edge/Representable/EmptyShape": "Proposed",
+    "edge/RetractingZip/AssociativeRetractingZip": "Proposed",
     "edge/Semigroupoid/Category": "ByLaws",
-    "edge/ShapeIsoZip/Zip": "Stated",
+    "edge/ShapeIsoZip/Zip": "Proposed",
     "edge/Strong/Arrow": "Supported",
     "edge/SumProfunctor/ArrowChoice": "Supported",
-    "edge/Union/Align": "Stated",
-    "edge/Union/Representable": "Stated",
-    "optics/Fold1/Fold": "Stated",
-    "optics/Traversal1/Traversal": "Stated",
+    "edge/Union/Align": "Proposed",
+    "edge/Union/Representable": "Proposed",
+    "optics/Fold1/Fold": "Proposed",
+    "optics/Traversal1/Traversal": "Proposed",
     "restate/Arrow/ProductProfunctor": "Supported",
     "restate/Arrow/Strong": "Supported",
     "restate/ArrowChoice/Choice": "Supported",
     "restate/ArrowChoice/SumProfunctor": "Supported",
     "restate/ArrowLoop/Costrong": "Supported",
-    "restate/Distributive/Representable": "Stated",
-    "restate/Key.Zip/Union": "Stated",
-    "restate/Semialign/Union": "Stated",
+    "restate/Distributive/Representable": "Proposed",
+    "restate/Key.Zip/Union": "Proposed",
+    "restate/Semialign/Union": "Proposed",
     "restate/Unzip/Functor": "ByType",
-    "retire/MonadZip": "Stated",
-    "withdraw/Semialign/Align": "Stated"
-  }
+    "retire/MonadZip": "Proposed",
+    "withdraw/Semialign/Align": "Proposed"
+  },
+  "passedModels": [
+    [
+      "edge/Strong/Arrow",
+      "WrappedArrow (→) on Boolean inputs"
+    ],
+    [
+      "restate/Arrow/Strong",
+      "WrappedArrow (→) on Boolean inputs"
+    ],
+    [
+      "edge/Choice/ArrowChoice",
+      "WrappedArrow (→) on Boolean inputs"
+    ],
+    [
+      "restate/ArrowChoice/Choice",
+      "WrappedArrow (→) on Boolean inputs"
+    ],
+    [
+      "edge/Costrong/ArrowLoop",
+      "WrappedArrow (→) on Boolean inputs"
+    ],
+    [
+      "restate/ArrowLoop/Costrong",
+      "WrappedArrow (→) on Boolean inputs"
+    ],
+    [
+      "edge/ProductProfunctor/Arrow",
+      "WrappedArrow (→) on Boolean inputs"
+    ],
+    [
+      "restate/Arrow/ProductProfunctor",
+      "WrappedArrow (→) on Boolean inputs"
+    ],
+    [
+      "edge/SumProfunctor/ArrowChoice",
+      "WrappedArrow (→) on Boolean inputs"
+    ],
+    [
+      "restate/ArrowChoice/SumProfunctor",
+      "WrappedArrow (→) on Boolean inputs"
+    ],
+    [
+      "class/AffineFunctor",
+      "Maybe, Proxy, Const and Identity over Bool"
+    ],
+    [
+      "class/SingletonFunctor",
+      "Identity over Bool"
+    ],
+    [
+      "class/RetractingZip",
+      "Lists with mzip, equal shapes up to length three"
+    ],
+    [
+      "class/AssociativeRetractingZip",
+      "ZipList and list mzip on Bool lists through length three"
+    ],
+    [
+      "class/ShapeIsoZip",
+      "ZipList, zipped Bool pairs through length three"
+    ],
+    [
+      "edge/Apply/ComonadApply",
+      "NonEmpty with pointwise application, extraction and duplication"
+    ],
+    [
+      "class/Branch",
+      "List concatenation with Cartesian application"
+    ],
+    [
+      "class/Fallback",
+      "Maybe with left-biased choice"
+    ]
+  ],
+  "mappedFailures": [
+    [
+      "edge/Plus/Alternative",
+      {
+        "lawName": "Right identity",
+        "lawOwner": {
+          "class": "Plus"
+        }
+      },
+      [
+        "base:Prelude.IO"
+      ]
+    ],
+    [
+      "edge/Plus/Alternative",
+      {
+        "lawName": "Right identity",
+        "lawOwner": {
+          "class": "Alternative"
+        }
+      },
+      [
+        "base:Prelude.IO"
+      ]
+    ]
+  ]
 }

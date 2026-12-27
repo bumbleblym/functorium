@@ -28,7 +28,7 @@ import Functorium.Term (Binder(..), nameText)
 import GHC.Generics (Generic)
 
 data Release = Release { revision :: Text, catalogueHash :: Text, levels :: Map Text Text
-                       , mappedFailures :: [(Text,LawRef,[Text])] }
+                       , passedModels :: [(Text,Text)], mappedFailures :: [(Text,LawRef,[Text])] }
   deriving (Eq,Show,Generic)
 instance ToJSON Release
 instance FromJSON Release
@@ -309,8 +309,11 @@ project evidence cases record book index operations actual = do
       -- The previous policy promoted any passing model, and counted
       -- a term mapping even with a known violation. Require surviving
       -- evidence before attributing a lower level to either rule.
-      changedRule _ (l,Just "Supported",_,ts)
-        | l < Checked && any (\(_,_,f,_) -> f == Passed) ts = Just "ModelScope"
+      changedRule k (l,Just "Supported",_,ts)
+        | l < Checked, or [ (j,caseInput t) `elem` passedModels old
+                          | (h,_,Passed,Witness) <- ts, Just j <- [M.lookup k priorKeys]
+                          , (key,t,Witness) <- allModels, key == k, caseInstance t == h
+                          , assessHead l [t] == (Checked,Passed) ] = Just "ModelScope"
       changedRule k (ByType,Just "ByLaws",_,_)
         | or [h `elem` violations (verdicts M.! r)
              | (j,r,h) <- mappedFailures old, M.lookup k priorKeys == Just j,

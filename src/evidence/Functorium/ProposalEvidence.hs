@@ -109,7 +109,7 @@ experiments record =
     affine model domain xs = observe "class/AffineShape" model domain xs ((<=1) . length)
     arrow a b xs predicate =
       let trial = checkInputs xs predicate
-      in [record key "wrapped-arrow" "All Boolean inputs of the stated arrow at not, id or feedback" trial
+      in [record key "wrapped-arrow" "WrappedArrow (→) on Boolean inputs" trial
          | key <- ["edge/" <> a <> "/" <> b, "restate/" <> b <> "/" <> a]]
     feedback (x,y) = (not y,x)
     bits = [False,True]

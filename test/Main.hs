@@ -605,8 +605,11 @@ checkHierarchy = do
   check "a rule change requires the prior evidence to survive" $
     let rules = H.ruleChanges graph
         missing = hierarchy catalogue { proposalEvidence = ev { H.previous = old { H.mappedFailures = [] } } }
+        replaced = hierarchy catalogue { proposalEvidence = ev { H.previous = old
+          { H.passedModels = [(key,"another model")] } } }
         alt = "edge/Plus/Alternative"
     in Map.lookup key rules == Just "ModelScope" && Map.lookup alt rules == Just "BindingViolation" &&
+       (Map.notMember key . H.ruleChanges <$> replaced) == Right True &&
        Map.notMember "class/Phantom" rules && (Map.notMember alt . H.ruleChanges <$> missing) == Right True
   check "a previous level is distinct from a new claim" $
     H.transition ev { H.previous = prior } key H.Checked == (H.Checked,Just "Stated") &&
