@@ -555,9 +555,12 @@ function preparePaths(graph,edges) {
           path.unshift(boundary(a,path[0],nodeW(from),1))
           return path
         }
-        // Prefer separate detours to sharing a stretch of shaft.
+        // Penalise backtracking across a rank. Sharing a corner costs
+        // one bend, so a crowded fan can still leave on the same side.
         for(const q of points) {
-          const cost = costs.get(p)+distance(p,q)+12+(used.has(q) ? 48 : 0)
+          const bend = 12
+          const retreat = Math.max(0,Math.sign(b[1]-a[1])*(p[1]-q[1]))
+          const cost = costs.get(p)+distance(p,q)+retreat+bend*(used.has(q) ? 2 : 1)
           if(cost >= (costs.get(q) ?? Infinity) || intersects(obstacles,p,q)) continue
           prev.set(q,p); costs.set(q,cost); open.add(q)
         }
