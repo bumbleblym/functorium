@@ -370,7 +370,7 @@ export function unionLayout(page, compact) {
     const u = unionOf(page)
     const order = [...u.next,...[...u.old].filter(e=>retired.has(e.to))]
     const graph = {id:page.id,...rankedLayout(u.slots,order,compact,page.start)}
-    preparePaths(graph,[...new Map(u.edges.map(e=>[e.from+'/'+e.to,e])).values()])
+    preparePaths(graph,[...new Map(u.edges.map(e=>[e.from+'/'+e.to,e])).values()],u)
     layouts.set(compact,graph)
   }
   return layouts.get(compact)
@@ -411,7 +411,11 @@ function clears(boxes,a,b,c,depth=0) {
 }
 
 export function pathFor(graph, edge) {
-  const path = route(graph, edge)
+  return rounded(graph,route(graph,edge))
+}
+
+function rounded(graph,path,visit) {
+  visit?.(path[0])
   let d='M'+path[0]
   for (let i=1; i<path.length-1; i++) {
     const a=path[i-1], b=path[i], c=path[i+1]
@@ -424,12 +428,21 @@ export function pathFor(graph, edge) {
     for (let t=1; exit>0 && t>=1/32; t/=2) {
       const p=toward(b,a,t*lead/before), q=toward(b,c,t*exit/after)
       if (clears(graph.boxes,p,b,q)) {
+        if (visit) {
+          visit(p)
+          for(let j=1; j<=12;j++) {
+            const r=j/12
+            visit(toward(toward(p,b,r),toward(b,q,r),r))
+          }
+        }
         bend=' L'+p+' Q'+b+' '+q
         break
       }
     }
+    if (visit && !bend.includes(' Q')) visit(b)
     d+=bend
   }
+  visit?.(path.at(-1))
   return d+' L'+path.at(-1)
 }
 
@@ -509,7 +522,7 @@ function fanPaths(graph,edges,ports,paths) {
 
 // Route both layers together. A clear line wins. Otherwise search the
 // visible corners for a short route with few turns.
-function preparePaths(graph,edges) {
+function preparePaths(graph,edges,u) {
   const boxes = graph.boxes = Object.entries(graph.coords).map(([id,[x,y]]) => ({
     id,x,y,w:nodeW(id)/2+6,h:nodeH/2+6,
   }))
@@ -559,13 +572,13 @@ function preparePaths(graph,edges) {
           path.unshift(boundary(a,path[0],nodeW(from),1))
           return path
         }
-        // Penalise backtracking across a rank. Sharing a corner costs
-        // one bend, so a crowded fan can still leave on the same side.
+        // Penalise backtracking across a rank and sharing a corner.
+        // Overlapping turns are particularly prone to crossing twice.
         const costHere=costs.get(p), direction=Math.sign(b[1]-a[1])
         for(const q of points) {
           const bend = 18
           const retreat = Math.max(0,direction*(p[1]-q[1]))
-          const cost = costHere+distance(p,q)+retreat+bend*(used.has(q) ? 2 : 1)
+          const cost = costHere+distance(p,q)+retreat+bend*(used.has(q) ? 6 : 1)
           if(cost >= (costs.get(q) ?? Infinity) || intersects(obstacles,p,q)) continue
           prev.set(q,p); costs.set(q,cost); open.set(q,cost+distance(q,goal??b))
         }
@@ -581,4 +594,72 @@ function preparePaths(graph,edges) {
   fanPaths(graph,edges,ports,paths)
   for (const e of edges) addPath(e)
   graph.pathsByPair = paths
+  separatePaths(graph,edges,ports,u)
+}
+
+// Estimate crossings on the actual rounded path. Disjoint rank bands
+// and disjoint horizontal spans never need segment tests.
+function trace(graph,path) {
+  const points=[]
+  rounded(graph,path,p=>points.push(p))
+  const lines=[]
+  for (let i=1;i<points.length;i++) {
+    const [x,y]=points[i-1],[u,v]=points[i]
+    lines.push({x,y,u:u-x,v:v-y})
+  }
+  const xs=points.map(p=>p[0]),ys=points.map(p=>p[1])
+  return {lines,x0:Math.min(...xs),x1:Math.max(...xs),y0:Math.min(...ys),y1:Math.max(...ys)}
+}
+
+function twice(a,b) {
+  if (a.x1<=b.x0 || b.x1<=a.x0 || a.y1<=b.y0 || b.y1<=a.y0) return false
+  let crossed=false
+  for (const p of a.lines) for (const q of b.lines) {
+    const det=p.u*q.v-p.v*q.u
+    if (!det) continue
+    const dx=q.x-p.x,dy=q.y-p.y
+    const t=(dx*q.v-dy*q.u)/det,s=(dx*p.v-dy*p.u)/det
+    if (t>0 && t<1 && s>0 && s<1) {
+      if (crossed) return true
+      crossed=true
+    }
+  }
+  return false
+}
+
+// Shortest routes considered independently can weave around each
+// other. Try a clear lane in the common gap between adjacent ranks.
+// Keep the original arrival port for a crowded destination.
+function separatePaths(graph,edges,ports,union) {
+  const lines=new Map(edges.map(e=>[e,trace(graph,route(graph,e))]))
+  const layers=[union.old,union.next].map(es=>new Set([...es].map(e=>e.from+'/'+e.to)))
+  const mask=new Map(edges.map(e=>{
+    const key=e.from+'/'+e.to
+    return [e, Number(layers[0].has(key)) | (Number(layers[1].has(key))<<1)]
+  }))
+  const common=(a,b)=>mask.get(a)&mask.get(b)
+  const conflicts=(e,path)=>edges.filter(q=>q!==e && common(q,e) && twice(path,lines.get(q))).length
+  const crowded=edges.map(e=>[e,conflicts(e,lines.get(e))]).filter(([,n])=>n).sort((a,b)=>b[1]-a[1])
+  for (const [e] of crowded) {
+    const {from,to}=e
+    let best=conflicts(e,lines.get(e))
+    if (!best || graph.ranks[to]!==graph.ranks[from]+1) continue
+    const a=graph.coords[from],[x,y]=a,[u,v]=graph.coords[to]
+    const end=ports.get(e)??[u,v-topPort]
+    const obstacles=graph.boxes.filter(o=>o.id!==from && o.id!==to)
+    const span=Math.sign(u-x)*(v-y)
+    const lane=t=>y+nodeH/2+9+t*(end[1]-y-nodeH/2-21)
+    search: for (const offset of [0,-span/2,-span*1.5]) for (const t of [.5,.25,.75,0,1]) for (const r of [t,0,.5,1]) {
+      const enter=[x+Math.sign(end[0]-x)*nodeW(from)/3,lane(t)]
+      const path=[boundary(a,enter,nodeW(from),1),enter,[end[0]+offset,lane(r)],end]
+      if (Math.abs(enter[0]-end[0]-offset)<2 || !path.slice(1).every((q,j)=>!intersects(obstacles,path[j],q))) continue
+      const curve=trace(graph,path), cost=conflicts(e,curve)
+      if (cost<best) {
+        graph.pathsByPair.set(from+'/'+to,path)
+        lines.set(e,curve)
+        best=cost
+        if (!best) break search
+      }
+    }
+  }
 }

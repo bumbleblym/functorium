@@ -1377,7 +1377,9 @@ verify the data independently.
 
 The web build computes both densities of every hierarchy page from the
 pinned catalogue. It publishes coordinates and final SVG paths together
-in `orion.json`. Both layers use the same slots. Tests regenerate every
+in `orion.json`. Both layers use the same slots. When rounded wires in
+one layer cross twice, the build tries alternate clear lanes between
+ranks while keeping the arrival ports fixed. Tests regenerate every
 path and check the geometry. Panning changes the camera and clips both
 nodes and wires to the same frame. An exposed part of a label remains
 interactive. Revisiting an unchanged inspector or comparison preserves
