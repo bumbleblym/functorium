@@ -23,6 +23,8 @@ import Functorium.Identifiers
 import Functorium.Law
 import Functorium.Law.Author (Argument (..), Statement, resolveLaw, resolveUses)
 import Functorium.Law.Book
+import Functorium.Law.Signatures
+import qualified Functorium.Law.Typing as Typing
 import qualified Functorium.ProposalEvidence as P
 import Functorium.LawNames (ghcName)
 import qualified Functorium.Ty as T
@@ -232,15 +234,25 @@ elaborate slot info cls transformation observe sig (Law labelName ps (Conclusion
       target (Fixed n) = pure (TH.ConT n)
       target (f :$ a) = TH.AppT <$> target f <*> target a
       scope = inherited d owner
-      apply c arg label = do
-        ts <- case arg of
+      receiver c arg = case arg of
           Just (Fixed n) | n == ''(->) ->
             fail "Quote the function combinator as a builtin"
           Just a -> (:[]) <$> target a
           Nothing -> case nub [xs | (k,xs) <- scope, c == k] of
             [xs] -> pure xs
             _ -> fail ("Select a unique instance of " ++ show c ++ " in " ++ TH.nameBase sig)
-        methodAt ts c label
+      apply c arg label = receiver c arg >>= \ts -> methodAt ts c label
+      arrows = map builtin [QBoth,QFirst,QSecond,QFirstP,QSecondP,QRightArrow,QLeftArrow,QSplit]
+      typed (arg,r) = case r of
+        Local v -> pure (Typing.Definition v)
+        MethodRef c label -> Typing.Signature <$> (receiver c arg >>= methodTy c label)
+        Specialised c label _ -> Typing.Signature <$> (receiver c arg >>= methodTy c label)
+        PresentationRef _ n -> case owner of
+          [f] -> Typing.Signature <$> presentedTy f n
+          _ -> fail "Expected one presentation parameter"
+        Builtin{} -> do
+          n <- global r
+          Typing.Signature <$> globalTy n [TH.ArrowT | r `elem` arrows]
       term (Natural v) = TH.litE (TH.integerL (toInteger v))
       term (Variable v) = TH.varE (local v)
       term (Ref (_,Local v)) = TH.varE (local v)
@@ -254,7 +266,7 @@ elaborate slot info cls transformation observe sig (Law labelName ps (Conclusion
         _ -> fail "Expected one presentation parameter"
       term (Ref (_,b@(Builtin _ (Global _ k)))) = do
         q <- global b
-        if b `elem` map builtin [QBoth,QFirst,QSecond,QFirstP,QSecondP,QRightArrow,QLeftArrow,QSplit]
+        if b `elem` arrows
           then pure (TH.AppTypeE (TH.VarE q) TH.ArrowT)
           else maybe TH.varE (const TH.conE) k q
       term (f :@ a) = TH.appE (term f) (term a)
@@ -273,6 +285,15 @@ elaborate slot info cls transformation observe sig (Law labelName ps (Conclusion
       premise ForAll{} rhs = rhs
   unless (length params == (if transformation then 2 else 1) * arity)
     (fail ("Wrong number of owner parameters for " ++ TH.nameBase sig))
+  unless observe $ do
+    goal <- signatureTy result
+    syntax <- traverse typed (Law labelName ps (Conclusion x y rest))
+    subst <- equalities extra
+    let refine (Typing.Signature t) = Typing.Signature (subst t)
+        refine v = v
+    case Typing.checkLaw (subst goal) (fmap refine syntax) of
+      Left msg -> TH.reportError (TH.nameBase sig ++ ": " ++ Text.unpack msg)
+      Right () -> pure ()
   let define n t rhs = [TH.sigD n (pure t), TH.funD n [TH.clause args (TH.normalB (foldr premise rhs ps)) []]]
       -- Keep the checked tree as the sole implementation of both sides.
       -- The observation function returns them at the same instantiation.

@@ -181,8 +181,13 @@ nameable heads can appear in the catalogue or support an observation. Distinguis
 by package and module, without unit hashes. The same import environment
 resolves instance prerequisites and quoted values by GHC identity. Built-in
 syntax constructors without a lookup entry require reification and a
-public export of their parent in the defining module. The law checker
-keeps the original GHC names for compilation. [The exclusion register](src/evidence/exclusions.jsonl) records each
+public export of their parent in the defining module. The core law checker instantiates each referenced method's declared
+`Ty` at its receiver, and each builtin at its reified signature. It unifies
+applications, patterns, premises and every side against the law signature,
+with rigid outer parameters, fresh uses of universals and lexically scoped
+definitions. The splice also compiles the terms under their original GHC
+names. GHC checks kinds, qualified constraints (including numeric literals),
+higher-rank generality and skolem escape. [The exclusion register](src/evidence/exclusions.jsonl) records each
 private head and every unresolved constructor by its diagnostic GHC name.
 Those names stay outside the public interchange. The build checks the
 register against discovery and accounts for the public and excluded
