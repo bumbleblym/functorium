@@ -17,4 +17,7 @@ before publishing its successor.
 For an authorised release follow [the release workflow](TESTING.md#release-workflow).
 Overlap the local Linux checks with hosted verification. Fast-forward
 main only to the exact verified commit. Verify Pages against that build.
+Launch local verification with `exec` from a disposable shell. In a wait
+loop replace the shell on success, as shown for [the browser matrix](TESTING.md#iterate-locally).
+Preserve the logs and check the final status in `result.json`.
 Report timings from required runs only.
