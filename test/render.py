@@ -3942,34 +3942,22 @@ def check_findings(browser, url):
             target=page.locator(f'[data-stage="{index}"]').bounding_box()
             distance=target["y"]+target["height"]-h
             if abs(distance)>6*height:
-                # Sample the moving endpoints and the live dissolve, even on
-                # slow runners. Advancing straight to the end misses the cut.
+                # Sample the actual scroll through the middle, where the old
+                # jump skipped straight to the arrival stretch.
                 page.clock.pause_at(page.evaluate("Date.now()/1000 + 2"))
                 try:
                     control.click()
-                    def advance(ms):
-                        page.clock.fast_forward(ms)
-                        return abs(root.evaluate("e=>e.scrollTop")-before)/height
-                    first=advance(600)
-                    assert page.locator(".stations.moving").count()==1
-                    assert 0<first<advance(600)<=3.05
-                    end=abs(distance)/height
-                    assert abs(advance(300)-(end-3))<.05
-                    assert page.locator('.outgoing').evaluate("""layer=>{
-                      const live=document.querySelector('.stations').getBoundingClientRect()
-                      const old=layer.getBoundingClientRect()
-                      const alpha=+getComputedStyle(layer).opacity
-                      return layer.inert && !layer.querySelector('[id]') && alpha>.4 && alpha<.6 &&
-                        Math.abs(live.top-old.top)<1 && Math.abs(old.height-live.height)<1 &&
-                        layer.querySelector('.cab,.trail').outerHTML!==document.querySelector('.cab,.trail').outerHTML &&
-                        Array.from(layer.querySelectorAll('section')).some(s=>{
-                          const b=s.getBoundingClientRect()
-                          return b.bottom>old.top && b.top<old.bottom
-                        })
-                    }""")
-                    assert end-3.05<advance(300)<advance(600)<end
-                    assert not page.locator('.outgoing').count()
-                    assert abs(advance(650)-end)<.05
+                    previous=0
+                    for step in range(1,11):
+                        page.clock.fast_forward(300)
+                        progress=(root.evaluate("e=>e.scrollTop")-before)/distance
+                        assert previous<progress<=previous+.14, (step,previous,progress)
+                        if step==5:
+                            assert abs(progress-.5)<.01
+                            assert page.locator(".stations.moving").count()==1
+                            assert page.locator(".findingStream").count()==1
+                        previous=progress
+                    assert abs(previous-1)<.01
                     assert not page.locator(".stations.moving").count()
                 finally:
                     page.clock.resume()
@@ -4274,6 +4262,7 @@ def check_findings(browser, url):
           return points.length===4 && points.every(([x,y],i)=>!i||(y<points[i-1][1]&&x!==points[i-1][0]))
         }""")
         jump(page.locator('[data-stage]').count()-1, True)
+        jump(0, True)
         page.emulate_media(reduced_motion="reduce")
         assert not page.get_by_text('Show more',exact=True).count()
         page.locator(".findingPlace").first.click()

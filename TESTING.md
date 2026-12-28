@@ -1001,9 +1001,8 @@ rings, moons and surface markings independently of colour or SVG spelling.
 Reject even a pair differing only in silhouette. Compare the partial curves with samples along the finished route.
 The ship must stay at the tip through launch, jumps and scrolling both ways
 inside a stage. A jump across the full journey must finish within three seconds.
-Sample both moving stretches and the overlapping views during the dissolve.
-Check visible speeds in both directions and exclude the hidden cut only at
-the start of the fade.
+Sample the actual scroll in both directions. Bound each step as a fraction
+of the trip, and check the halfway position against the full distance.
 Check milestone prerequisites, planet placement and
 all three fields of every open corner. Derive branch membership in
 reverse by asking whether a class or an ancestor supplies a method.

@@ -69,7 +69,6 @@ export function course(stops){
 }
 
 export function duration(distance,height){
-  // Both ordinary hops and dissolves finish within three seconds.
   const screens=Math.abs(distance)/Math.max(1,height)
   return Math.min(3000,900+380*screens)
 }
@@ -78,16 +77,6 @@ export function ease(x){
   if(x>=.25)return (x-.125)*4/3
   const t=4*x
   return t*t*t*(1-t/2)/3
-}
-// For long jumps spend 480 ms dissolving between the ends of two
-// three-screen stretches. No intervening screen needs to be rendered.
-export function passage(distance,height,t){
-  const reach=3*height*Math.sign(distance)
-  if(Math.abs(distance)<=6*height)return {offset:distance*ease(t)}
-  const leg=.42
-  if(t<leg)return {offset:reach*ease(t/leg)}
-  if(t>1-leg)return {offset:distance-reach*ease((1-t)/leg)}
-  return {offset:distance-reach,from:reach,opacity:1-ease((t-leg)/(1-2*leg))}
 }
 // The pad and the bottoms of consecutive landings are the waypoints.
 // Follow the whole intervening scroll distance, even across a long article.

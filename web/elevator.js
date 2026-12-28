@@ -2,7 +2,7 @@ import { inventory, citation, journey } from './findings.js'
 import { findingViews, writeRoute } from './model.js'
 import { counted, esc } from './markup.js'
 import { icon } from './icons.js'
-import { dock, symbols, elevator, road, sky, course, bearing, navigate, duration, passage } from './stations.js'
+import { dock, symbols, elevator, road, sky, course, bearing, navigate, duration, ease } from './stations.js'
 
 const floors=['Carriers','Laws','Classes','Edges','Parallels']
 const subtitles=['What changes with the carrier','Where an equation fails','Where the laws split a class','Separators and implications','Axes, duals and families of operations']
@@ -252,36 +252,10 @@ export function showFrontier(root,{mode,finding}){
         vehicle.querySelector('[data-star="'+i+'"]').setAttribute('aria-current','step')
       }
     }
-    // Keep just the outgoing viewport while the live stream moves to the
-    // arrival stretch. Its inert copy cannot receive focus or steal links.
-    function snapshot(){
-      const layer=document.createElement('div')
-      layer.className='outgoing'
-      layer.inert=true
-      const backdrop=panel.cloneNode(true)
-      backdrop.querySelector('#destinations').remove()
-      const readings=stream.cloneNode(false)
-      const frame=panel.getBoundingClientRect()
-      for(const section of sections){
-        const box=section.getBoundingClientRect()
-        if(box.top>=frame.bottom||box.bottom<=frame.top)continue
-        const copy=section.cloneNode(true)
-        copy.style.top=box.top-frame.top+'px'
-        readings.append(copy)
-      }
-      layer.append(backdrop,readings)
-      for(const node of layer.querySelectorAll('[id]'))node.removeAttribute('id')
-      return layer
-    }
-    let animation,outgoing
-    function clearFade(){
-      outgoing?.remove()
-      outgoing=null
-    }
+    let animation
     const stop=()=>{
       cancelAnimationFrame(animation)
       animation=undefined
-      clearFade()
       panel.classList.remove('moving')
     }
     function ascend(top){
@@ -289,27 +263,11 @@ export function showFrontier(root,{mode,finding}){
       const height=panel.offsetHeight, distance=top-start
       const ms=duration(distance,height)
       panel.classList.add('moving')
-      function move(offset){
-        root.scrollTop=start+offset
-        follow()
-      }
       function frame(now){
         if(!panel.isConnected)return
         const t=Math.min(1,Math.max(0,(now-began)/ms))
-        const {offset,from,opacity}=passage(distance,height,t)
-        if(from===undefined){
-          clearFade()
-          move(offset)
-        }else{
-          if(!outgoing){
-            move(from)
-            outgoing=snapshot()
-            move(offset)
-            outgoing.style.top=panel.getBoundingClientRect().top-body.getBoundingClientRect().top+'px'
-            body.append(outgoing)
-          }
-          outgoing.style.opacity=opacity
-        }
+        root.scrollTop=start+distance*ease(t)
+        follow()
         if(t===1)stop()
         else animation=requestAnimationFrame(frame)
       }
