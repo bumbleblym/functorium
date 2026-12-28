@@ -6,7 +6,7 @@
 
 -- | Domain vocabulary and version 13 of the JSON interchange format.
 module Functorium.Model
-  ( Catalogue (..), checkBuild, checkedExport, lawAssessment, hierarchy
+  ( Catalogue (..), checkBuild, checkedExport, headComparisons, lawAssessment, hierarchy
   , ClassId (..), PresentationId (..), ConceptId (..), conceptName
   , publication, relatedClass, Atlas (..), Superclass (..), contextReport
   , Package (..), Concept (..), Source (..), Documentation, DocumentationFor (..)
@@ -206,6 +206,16 @@ teaching c = object
 
 -- Check against the running compiler only when producing this release.
 -- A reader may have different package versions, declarations and laws.
+-- The absence of a separating declaration is weaker than entailment.
+-- Retain only nonempty comparisons of the same head, including arguments.
+headComparisons :: Catalogue -> Map Text Int
+headComparisons c = Map.fromList
+  [("heads/" <> conceptName (Class a) <> "/" <> conceptName (Class b), Set.size xs)
+  | e <- atlasSuperclasses (atlas c), classParent e, let a = superclass e; b = subclass e,
+    Just xs <- [Map.lookup (Class a) keys], Just ys <- [Map.lookup (Class b) keys],
+    not (Set.null xs), xs `Set.isSubsetOf` ys]
+  where keys = Map.map (\x -> Set.fromList [k | DeclaredInstance k _ _ <- instances (documentation x)]) (concepts c)
+
 checkBuild :: Catalogue -> Either Text ()
 checkBuild = fmap (const ()) . checkedExport
 
@@ -250,12 +260,19 @@ checkedExport c = do
   let roles = Map.keysSet (H.assessments graph)
       names = Set.fromList ([conceptName (Class k) | Class k <- Map.keys (concepts c)] ++
                [n | k <- Set.toList roles,prefix <- ["class/","slot/"], Just n <- [Text.stripPrefix prefix k]])
-      claims = Set.unions [roles, Set.map ("class/"<>) names,
+      owner (ClassOwner k) = conceptName (Class k)
+      owner (PresentationOwner k) = conceptName (Form k)
+      owner (SetOwner k) = Text.pack (show k)
+      claims = Set.unions [roles, Map.keysSet (headComparisons c),
+               Set.fromList ["class/" <> conceptName (Class k) | Class k <- Map.keys (concepts c)],
+               Set.fromList ["edge/" <> conceptName (Class (superclass e)) <> "/" <> conceptName (Class (subclass e))
+                            | e <- atlasSuperclasses (atlas c), classParent e],
+               Set.fromList ["law/" <> owner o <> "/" <> n | LawRef o n <- Map.keys bookTerms],
                Set.fromList ["explains/" <> conceptName k | (k,article) <- Map.toList (lawSources c),
                              not (null (notes article))],
                Set.fromList ["method/" <> conceptName (Class cls) <> "." <> n
                             | (Class cls,x) <- Map.toList (concepts c), n <- operations (documentation x)]]
-  Research.audit names claims (findings c)
+  Research.audit (headComparisons c) names claims (findings c)
   let bytes = encode c
   -- The decoder also checks the hierarchy against its stored projection.
   decoded <- either (Left . Text.pack) Right (eitherDecode bytes)

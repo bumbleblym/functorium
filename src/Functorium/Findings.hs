@@ -119,13 +119,13 @@ derivations = M.union (M.map proof certificates)
   where proof (_,_,steps) = [T.pack $ l ++ " = " ++ r ++ " (" ++ show rule ++ ")"
                          | step@(Step rule _ _ _) <- steps, Just (l,r) <- [rewrite step]]
 
-research :: Value
-research = object ["notes" .= notes, "derivations" .= derivations,
+research :: M.Map Text Int -> Value
+research comparisons = object ["headComparisons" .= comparisons, "notes" .= notes, "derivations" .= derivations,
   "experiments" .= M.fromList [(k, object ["domain" .= d, "cases" .= n, "counterexample" .= f])
                              | E.Experiment k d n f _ <- E.trials]]
 
-audit :: S.Set Text -> S.Set Text -> Value -> Either Text ()
-audit subjects claims value = do
+audit :: M.Map Text Int -> S.Set Text -> S.Set Text -> Value -> Either Text ()
+audit comparisons subjects claims value = do
   rows <- either (Left . T.pack) Right $ parseEither (withObject "research" (.: "notes")) value
   let keys = map slug rows
       ids = S.union claims (S.fromList (map ("note/"<>) keys))
@@ -137,7 +137,7 @@ audit subjects claims value = do
   forM_ rows $ \r -> do
     let grounds = evidence r
         linked ks = not (null grounds) && all (`elem` ks) grounds
-    unless (category r `elem` ["Law","Class","Implication","Parallel","Correction"] &&
+    unless (category r `elem` ["LawClaim","Proposal","Observation","Edge","Implication","Parallel","Correction","Explanation","Separator"] &&
             (category r /= "Correction" || cites r == ["explains/" <> subject r]) && subject r `S.member` subjects && all (not . T.null . T.strip) [slug r,headline r,argument r] &&
             not (null (cites r)) && all (`S.member` ids) (cites r) &&
             case basis r of
@@ -145,5 +145,5 @@ audit subjects claims value = do
               "Experiment" -> linked trials
               b -> null grounds && b `elem` ["Argument","Conjecture","Question","Proposal","Withdrawn","Sketch","Criterion"])
       (Left ("Missing claim or unsupported finding " <> slug r))
-  unless (all (`elem` allUses) (trials ++ M.keys derivations) && value == research)
+  unless (all (`elem` allUses) (trials ++ M.keys derivations) && value == research comparisons)
     (Left "Unpublished or substituted research evidence")
