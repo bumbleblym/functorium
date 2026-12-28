@@ -326,10 +326,10 @@ function lawList({ id, laws, cases, lawSource: source, credits, readings, pkg, v
     const labels = { Required:'Required under the stated assumptions', Convention:'Instance-dependent convention',
       Qualified:'Instance-specific claim', Ideal:'Ideal law', Named:'Stated for named instances', Refuted:'Refuted equality', Conjecture:'Proposed law' }
     const {named,statement,tested,shapes=[],carriers=[],reports=[]} = (set ? lawCredits[set] : credits)[name]
-    const example = ({instance,input,left,right,outcome,support,binds,judgement,scope:trial,result:scopeResult}) => {
+    const example = ({instance,input,left,right,outcome,support,supportId,binds,judgement,scope:trial,result:scopeResult}) => {
       const result = outcome === 'Agrees' ? 'Example agrees' + (scopeResult ? ' · '+scopeResult : '') : (binds ?? scope === 'Required') ? 'Law violation' : 'Counterexample'
       const verdict = judgement?.label
-      return `<li><b>${result}${verdict?' · Generic · '+verdict:''}</b> · <code>${esc(instance)}</code><br><code>${esc(input)}</code>` +
+      return `<li data-support="${esc(supportId)}"><b>${result}${verdict?' · Generic · '+verdict:''}</b> · <code>${esc(instance)}</code><br><code>${esc(input)}</code>` +
         (trial?.evaluatedInputs ? '<br>'+esc(left)+' of '+counted(esc(right),'comparison','agree')+domainDetails(trial.axes) :
           `<br><code>${esc(left)} ${outcome === 'Agrees' ? '=' : '≠'} ${esc(right)}</code>`) +
         (judgement ? '<br>'+esc(judgement.reason) : '') +

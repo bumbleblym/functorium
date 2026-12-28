@@ -3185,37 +3185,48 @@ def check_atlas(browser, root):
             page.get_by_role("region", name=label, exact=True).wait_for(state="attached")
             return slot
 
-        visits = [(owner_of(t["law"]), t["right"]) for t in quotes]
-        visits += [(owner_of(t["law"]), "Law violation") for t in violations]
-        visits += [('Foldable','List.foldr f z . toList'),('Divisible','divide delta m conquer'+equality+'m')]
-        for cls,needle in dict.fromkeys(visits):
+        equations = {'Foldable': ('Right fold via list', 'List.foldr f z . toList'),
+                     'Divisible': ('Right identity on the diagonal', 'divide delta m conquer'+equality+'m')}
+        visits = [owner_of(t["law"]) for t in quotes + violations] + list(equations)
+        for cls in dict.fromkeys(visits):
             slot = owner_page(cls)
             body = page.locator('#details [data-section=laws]')
             if not body.evaluate("el=>el.open"):
                 body.locator(':scope > summary').click()
-            assert needle in body.inner_text(), (cls,body.inner_text()[:100])
-            if cls in ("ComonadApply","Key.Zip"):
-                label = "Reported and reproduced" if cls == "ComonadApply" else "Found but unreported"
-                assert label in body.inner_text(), cls
             assert body.evaluate('el=>el.scrollWidth<=el.clientWidth+1')
-            for t in violations:
-                if owner_of(t["law"]) == cls:
-                    context = dict(book["contexts"])[cls] if slot else cls
-                    name, = [i["type"] for i in data["concepts"][context]["instances"] if i["key"] == t["instance"]]
-                    if slot:
-                        assert not page.locator('#details .instance').count()
-                        verdict = body.locator('.verdict[data-assessment="' + t["law"]["lawName"] + '"]')
-                        failed = verdict.locator('[data-finding="Falsified"]').filter(has_text=name)
-                        assert failed.count() == 1 and 'Fails' in failed.inner_text()
-                        assert 'Law violation' in verdict.inner_text()
-                        assert t['left'] in verdict.inner_text() and t['right'] in verdict.inner_text()
-                    else:
-                        failed = page.locator('#details .instance').filter(has_text=name)
-                        assert "Law violation · " + t["law"]["lawName"] in failed.text_content()
-                    assert backing[t["support"]] in body.inner_text()
-                    if t["scope"]["kind"] == "genericProbe":
-                        assert "Generic · Refuted instance" in body.inner_text()
-                    assert "Bounded search" in body.inner_text()
+            if cls in equations:
+                law, needle = equations[cls]
+                block = body.locator('.law').filter(has=page.locator(f'.verdict[data-assessment="{law}"]'))
+                assert needle in block.inner_text(), (cls, law)
+            for t in quotes + violations:
+                if owner_of(t["law"]) != cls:
+                    continue
+                law = t["law"]["lawName"]
+                verdict = body.locator(f'.verdict[data-assessment="{law}"]')
+                # Several examples can have the same law AND instance.
+                # Read the one backed by this statement, without borrowing text from another row.
+                row = verdict.locator(f'li[data-support={json.dumps(t["support"])}]')
+                assert row.count() == 1 and row.is_visible(), (cls, law, t["support"])
+                observed = row.inner_text()
+                assert t["left"] in observed and t["right"] in observed, (t["support"], observed)
+                if t in quotes:
+                    continue
+                context = dict(book["contexts"])[cls] if slot else cls
+                name, = [i["type"] for i in data["concepts"][context]["instances"] if i["key"] == t["instance"]]
+                if cls in ("ComonadApply","Key.Zip"):
+                    label = "Reported and reproduced" if cls == "ComonadApply" else "Found but unreported"
+                    assert label in verdict.locator('.reports li').filter(has_text=name).inner_text()
+                if slot:
+                    assert not page.locator('#details .instance').count()
+                    failed = verdict.locator('[data-finding="Falsified"]').filter(has_text=name)
+                    assert failed.count() == 1 and 'Fails' in failed.inner_text()
+                else:
+                    failed = page.locator('#details .instance').filter(has_text=name)
+                    assert "Law violation · " + law in failed.text_content()
+                assert "Law violation" in observed and backing[t["support"]] in observed, (t["support"], observed)
+                if t["scope"]["kind"] == "genericProbe":
+                    assert "Generic · Refuted instance" in observed
+                assert "Bounded search" in verdict.locator('.tested').inner_text()
         # Exercise a refuted conjecture with an independent finite success.
         mixed = next((r, heads) for r, rule, _, _, heads in data["lawAssessment"]
                      if rule == "Conjecture" and {"Passed","Falsified"} <= {h[2] for h in heads})
