@@ -9,7 +9,7 @@ import {novel,upstream,road,publishedDesigns} from './reviewed.mjs'
 import {findingViews, readRoute, writeRoute} from '../dist/model.js'
 import {review} from './citations.mjs'
 import {proposalDetails} from '../dist/hierarchy.js'
-import {counted,esc,shapeRow,trialDomain} from '../dist/markup.js'
+import {esc,shapeRow,trialDomain} from '../dist/markup.js'
 
 // Construct the real date formatter west of UTC, including on a UTC runner.
 // The local rendering of an ISO midnight must be a different calendar day.
@@ -19,28 +19,11 @@ const {card,itinerary,matches,levelHeader,milestone}=await import('../dist/eleva
 const {reading,stop,text,features,designs}=await import('./review.mjs')
 assert(new Date(journey.milestones[0].date).getTimezoneOffset()>0)
 
-// Inspect all counts in the delivered cards (including folds) and route
-// text. Checking the helper alone would miss a caller that bypassed it.
-// Find numeric noun phrases anywhere in prose, without a vocabulary of
-// nouns or a separator convention. Skip Haskell spans and the second
-// dimension of products ("2 × 2 grid"). A range uses its upper endpoint.
-function agreementOfCounts(line){
-  const phrases=/(?<!× )\b(\d+)\s+(?!(?:and|or|to|over|of|with|in|modulo)\b)(?:(?:[a-z]+(?:ing|ed)|new|inner|input|more|parallel|instance)\s+(?!(?:agrees?|differs?|in|of|and)\b))?([a-z]+)\b(?:\s+(agree|differ)(s?)\b)?/g
-  for(const [phrase,n,noun,verb,ending] of line.matchAll(phrases)){
-    assert.equal(noun.endsWith('s'),Number(n)!==1,phrase)
-    if(verb)assert.equal(ending,Number(n)===1?'s':'',phrase)
-  }
-}
-for(const n of [0,1,2,11])agreementOfCounts('Run with '+counted(n,'new label','agree')+' here.')
-for(const bad of ['all 1 shapes','2 new label','1 label agree','0 labels agrees',
-                  'Try with 1 rows in the sample.', 'After 2 row, stop.', 'With 1 parallel pairs left'])
-  assert.throws(()=>agreementOfCounts(bad))
 const domains=c.lawBook.shapeTrials.map(t=>text(shapeRow(t)))
 const slots=Object.values(c.atlas.parallel.slots).flatMap(s=>s.trials.map(t=>trialDomain(t.domain)))
 for(const labels of [domains,slots]){
   assert(labels.some(row=>/ · all 1 shape\b/.test(row)))
   assert(labels.some(row=>/ · all 2 shapes\b/.test(row)))
-  for(const row of labels)agreementOfCounts(row)
 }
 
 // Inspect the actual Orion paragraphs as well as the domain formatter.
@@ -50,7 +33,6 @@ for(const [id,slot] of Object.entries(c.atlas.parallel.slots)){
   const html=proposalDetails(id,()=>'')
   const paragraphs=new Set(Array.from(html.matchAll(/<(p|small)>(.*?)<\/\1>/gs),m=>text(m[2])))
   for(const t of slot.trials)assert(paragraphs.has(trialDomain(t.domain)))
-  for(const p of paragraphs)agreementOfCounts(p)
 }
 
 const expected=new Set(),errata=new Set(),roadmap=new Set()
@@ -210,7 +192,6 @@ for(const {ref} of c.reports){
   const generic=lawBook.shapeTrials.filter(t=>JSON.stringify(lawAddress(t.law))===key&&!t.prefixes)
   const tried=new Set([...generic.map(t=>JSON.stringify(t.head)),...heads.map(([k])=>JSON.stringify(k)),...attempts.map(t=>JSON.stringify(t.head))])
   assert.equal(summary.passes,tried.size-failed.size)
-  agreementOfCounts(summary.line)
   for(const t of attempts.filter(t=>t.outcome==='Differs'))assert(summary.names.includes(t.instance))
 }
 // Context is still complete and independently inspectable, even though
@@ -264,7 +245,6 @@ function audit(records){
     }
     for(const mode of r.pages){
       const html=card(r,mode,actual)
-      agreementOfCounts(text(html.replace(/<code\b[^>]*>.*?<\/code>/gs,'')))
       assert(html.includes('data-finding="'+esc(r.id)+'"') && html.includes('href="'+esc(r.href)+'"'))
       if(r.source)assert(html.includes('href="'+esc(r.source[1])+'"')&&html.includes(esc(r.source[0])))
       assert(!html.includes('undefined')&&!html.includes('[object Object]'),r.id)
@@ -444,7 +424,6 @@ function auditRoad(plan,reviewedStops=road){
       placed.add(id)
     }
     for(const k of reviewedStops[m.id].requires)assert(m.requires.includes(k),'Missing dependency '+m.id+' → '+k)
-    agreementOfCounts(reviewedStops[m.id].text)
     assert.deepEqual(stop(m,seen.size,byId),reviewedStops[m.id],m.id)
     seen.add(m.id)
   }

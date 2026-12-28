@@ -960,6 +960,15 @@ words, including every level subtitle and milestone introduction. Add a
 full citation to a partially anticipated result and require its novelty
 to change. Verify every folded claim, badge and link. Count each carrier
 once per law and give failures precedence over passes.
+Run `node test/counts.mjs` on the built site. The test marks each phrase
+returned by the inflector, verifies its text where it renders and rejects
+unmarked counts, including those split by inline markup. It renders both
+Orion layers, every class and presentation, their laws and readings,
+Gemini columns and gaps, Atlas studies, edges and tables, and Frontier
+articles and journeys. An identical marked phrase elsewhere must never
+excuse a literal count. Keep the controls for multiword nouns, inline
+markup, ranges and edits to the inflector's output.
+
 Review each note's use of its premises in `test/citations.mjs`. Replacing
 a citation with a valid unrelated equation must fail.
 For an intentional editorial change, run `node test/review.mjs > test/reviewed.mjs`

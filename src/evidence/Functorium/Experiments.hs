@@ -192,7 +192,9 @@ trials =
       lens = [0..24] :: [Int]
       pos = drop 1 lens
       opts = Nothing:map Just bits
-      rows ys = [xs | n <- [0..3::Int], xs <- sequence (replicate n ys)]
+      maxRows = 3
+      extent = "row count 0–" <> T.pack (show maxRows)
+      rows ys = [xs | n <- [0..maxRows], xs <- sequence (replicate n ys)]
       keyed = map Compose (keyedInputs opts)
       short = filter ((<=2) . length) ls
       chain (a:|as) = foldr (\b rest -> b :< Just rest) (last (a:as) :< Nothing) (init (a:as))
@@ -266,9 +268,9 @@ trials =
         op (op x y) z==op x (op y z) && extend length (extend reverse x)==extend (length . extend reverse) x &&
         (fmap fst (liftPair x y),fmap snd (liftPair x y))==unzip (liftPair x y))
   ] ++ keyedTrials crosswalk
-    ++ auditCompose "" "Compose [] Maybe (0–3 rows)" (map Compose (rows opts)) opts short maps
-    ++ auditCompose "-lists" "Compose [] [] (0–3 rows of length 0–2)" (map Compose (rows short)) opts short maps
-    ++ auditCompose "-seq" "Compose Seq Maybe (0–3 rows)" (map (Compose . Seq.fromList) (rows opts)) opts short maps
+    ++ auditCompose "" ("Compose [] Maybe (" <> extent <> ")") (map Compose (rows opts)) opts short maps
+    ++ auditCompose "-lists" ("Compose [] [] (" <> extent <> ", lengths 0–2)") (map Compose (rows short)) opts short maps
+    ++ auditCompose "-seq" ("Compose Seq Maybe (" <> extent <> ")") (map (Compose . Seq.fromList) (rows opts)) opts short maps
     ++ auditCompose "-keyed" "Compose (Map Char) Maybe (all subsets of keys a, b, c)" keyed opts short maps
     ++ sparse "list" "list positions" (\b -> if b then [True,True] else [False]) (\a b -> [a,b])
     ++ sparse "map" "Map keys" (\b -> if b then total True else M.singleton False False)
@@ -281,8 +283,8 @@ trials =
   , observation "constant-shape" "Const (Sum Int) payloads 0–3" False [0..3::Int] (\n->let c = Const (Sum n) :: Const (Sum Int) Bool in diag liftPair c)
   , observation "counts" "List lengths 0–24" True (pairs lens) (\(m,n)->
        let a=[1..m]; b=[1..n] in length (Z.zip a b)+length (align a b)==m+n && gcd m n*lcm m n==m*n)
-  , observation "strides" "All ordered length pairs 1–24 and every strided section" True (pairs pos) sections
-  , observation "eventual" "Every pair of transient lengths 0–3 and periods 1–4" False (pairs periods)
+  , observation "strides" "All ordered length pairs (1–24) and every strided section" True (pairs pos) sections
+  , observation "eventual" "Every pair of transient lengths (0–3) and periods (1–4)" False (pairs periods)
       (\((a,p),(b,q))->(min a b + gcd p q)*(max a b + lcm p q)==(a+p)*(b+q))
   , observation "context-swap" "Boolean word contexts of length 0–3" False (pairs ls)
       (\(a,b)-> ((a,id) <@> (b,True)) == ((b,id) <@> (a,True)))

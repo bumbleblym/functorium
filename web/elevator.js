@@ -1,6 +1,6 @@
 import { inventory, citation, journey } from './findings.js'
 import { findingViews, writeRoute } from './model.js'
-import { counted, esc } from './markup.js'
+import { prose, esc } from './markup.js'
 import { icon } from './icons.js'
 import { dock, symbols, elevator, road, sky, course, bearing, navigate, duration, ease } from './stations.js'
 
@@ -92,13 +92,13 @@ export function milestone(m,i,byId) {
       <a class="findingSource" href="https://github.com/bumbleblym/functorium/commit/${m.revision}">View revision ${m.revision.slice(0,7)} ↗︎</a>`:''}
     ${notes.length?'<details><summary>Open questions</summary>'+notes.join('')+'</details>':''}</header>`
 }
-function landing(stop,i,walk,byId) {
+export function landing(stop,i,walk,byId) {
   const {stars}=stop
   const title=walk?milestone(stop,i,byId):levelHeader(i)
   const next=walk&&journey.milestones[i+1]
   const list=stars.slice(0,3).map(r=>`<button data-anchor="${esc(r.id)}">${esc(r.heading)} <span>↑</span></button>`).join('')
   return `<div class="landing">${title}
-    ${list?`<div class="nearby"><small>${counted(stars.length,'finding')} above</small>${list}</div>`:''}
+    ${list?`<div class="nearby"><small>${prose.count(stars.length,'finding')} above</small>${list}</div>`:''}
     ${next?`<button class="nextStop" data-stop="${i+1}">Next · ${stopName(next)} ↑</button>`:''}</div>`
 }
 
@@ -110,6 +110,12 @@ export const matches=(r,f)=> (!f.status||f.status===r.status) &&
   (!f.search||[r.heading,r.subject,r.text,r.formula,r.before,...(r.context??[]),...(r.lines??[]),
     ...(r.prior??[]).flat(),...(r.related??[]).flat()].join(' ').toLowerCase().includes(f.search.toLowerCase()))
 const includes=(r,f)=>(!f.status||r.status===f.status)&&(matches(r,f)||r.children.some(n=>matches(n,{search:f.search})))
+
+export function launchSummary(walk,chosen){
+  return (walk?prose.count(journey.milestones.length,'milestone'):prose.count(floors.length,'level'))+
+    ' · '+prose.count(chosen.length,'finding')+' · '+prose.count(chosen.filter(r=>r.novel).length,'novel finding')
+}
+export const findingTotal=(mode,n)=>prose.count(n,mode==='errata'?'correction':'finding')
 
 export function showFrontier(root,{mode,finding}){
   const all=inventory()
@@ -159,7 +165,7 @@ export function showFrontier(root,{mode,finding}){
       <span>${walk?i+1:i}</span> <strong>${stopName(stop)}</strong> <small>${stop.stars.length}</small></button>`)
     const intro=travel?`<aside class="stations">${sky(walk&&stops[0].id)}
         <div class="launchTitle"><h1>${findingViews[mode]}</h1>
-         <p>${walk?counted(journey.milestones.length,'milestone'):counted(floors.length,'level')} · ${counted(chosen.length,'finding')} · ${chosen.filter(r=>r.novel).length} novel</p>
+         <p>${launchSummary(walk,chosen)}</p>
         </div>
         <button class="vehicle" inert aria-label="${jump}" aria-expanded="false" aria-controls="destinations">
           ${walk?road(stops,points):elevator()}<span class="position"><b></b>⌄</span></button>
@@ -167,7 +173,7 @@ export function showFrontier(root,{mode,finding}){
         <div id="destinations" hidden>${buttons.reverse().join('')}</div>
       </aside>`:''
     body.className='findBody '+mode
-    body.innerHTML=intro+`<div class="findingStream"><div class="findTotal" aria-live="polite">${counted(chosen.length,mode==='errata'?'correction':'finding')}</div>
+    body.innerHTML=intro+`<div class="findingStream"><div class="findTotal" aria-live="polite">${findingTotal(mode,chosen.length)}</div>
       ${stops.map((m,i)=>!walk&&!m.stars.length?'':`<section data-stage="${i}">
         ${travel?landing(m,i,walk,byId):levelHeader(i)}
         ${m.stars.length?'<div class="findingCards"></div>':''}</section>`).join('')}

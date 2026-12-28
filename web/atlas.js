@@ -1,6 +1,6 @@
 import { catalogue, lawAddress, atlas, operations, operationsOf, providersOf, slices } from './data.js'
 import { byId, charts } from './space.js'
-import { classLabel, esc, highlight } from './markup.js'
+import { prose, classLabel, esc, highlight } from './markup.js'
 import { icon } from './icons.js'
 
 const link = id => `<button class="tag" data-go="${esc(id)}">${classLabel(id)}</button>`
@@ -22,8 +22,8 @@ export function restatements(id) {
     const [first,...more] = group.sort((a,b) =>
       Number(b.witness === op.name) - Number(a.witness === op.name) ||
       a.signature.length - b.signature.length || (a.witness < b.witness ? -1 : a.witness > b.witness ? 1 : 0))
-    const count = more.length
-    const extra = count ? `<details class="moreMethods"><summary aria-label="${count} more for ${esc(cls)}">+${count} more</summary>
+    const count = more.length && prose.count(more.length,'more method')
+    const extra = count ? `<details class="moreMethods"><summary aria-label="${count} for ${esc(cls)}">+${count}</summary>
       ${more.map(e => `<div>${signature(e)}</div>`).join('')}</details>` : ''
     return `<li>${signature(first)}${extra}</li>`
   })
@@ -152,7 +152,7 @@ const methodPicker = (side,ids,value)=>picker(side+' method',side,ids.map(id=>
   [id,id+(members[id].count?' · '+members[id].count:'')]),value)
 const lawTitle = r=>esc(lawAddress(r).join(' · '))
 
-function answer(a,b,bag) {
+export function answer(a,b,bag) {
   if (!a || !b) return ''
   const p=parallelPair(a,b)
   const claims=p.laws.map(r=>{

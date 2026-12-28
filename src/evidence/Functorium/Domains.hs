@@ -96,26 +96,31 @@ nonempty = [x:|xs | x:xs <- lengths]
 -- A pure ZipList, Repeat and Cofree can produce infinite outputs. Never
 -- promote agreement on a prefix to agreement on the whole result.
 linear :: Traversable f => [f ()] -> IO (Domain f)
-linear xs = regular (Just ("lengths " <> shown (map length xs) <> ", first 16 outputs")) xs
-  (\v -> View (not (null (drop 16 (toList v)))) "" (take 16 (toList v)))
+linear xs = regular (Just ("lengths " <> shown (map length xs) <> ", output limit " <> shown limit)) xs
+  (\v -> View (not (null (drop limit (toList v)))) "" (take limit (toList v)))
+  where limit = 16
 
 stream :: (forall a. [a] -> f a) -> (forall a. f a -> Identity [a]) -> IO (Domain f)
 stream make observe = pure $ Domain (Just "lengths 0–3")
   [Skeleton n (make . take n) | n <- [0..3]] (\v -> pure (View False "" (runIdentity (observe v))))
 
 trees :: IO (Domain Tree)
-trees = regular (Just "all ordered trees with 1–3 nodes, output depth 5 and degree 4")
-  [t | n <- [1..3],t <- tree n] $ \v ->
-    let (cut,t) = prune 5 v in View cut (shown (() <$ t)) (toList t)
+trees = regular (Just ("all ordered trees, node count 1–" <> shown nodes <>
+                       ", output depth " <> shown depth <> ", degree " <> shown degree))
+  [t | n <- [1..nodes],t <- tree n] $ \v ->
+    let (cut,t) = prune depth v in View cut (shown (() <$ t)) (toList t)
   where
+    nodes = 3
+    depth = 5
+    degree = 4
     tree :: Int -> [Tree ()]
     tree n = map (Node ()) (forest (n-1))
     forest 0 = [[]]
     forest n = [t:ts | i <- [1..n],t <- tree i,ts <- forest (n-i)]
     prune :: Int -> Tree a -> (Bool,Tree a)
     prune 1 (Node x ts) = (not (null ts),Node x [])
-    prune n (Node x ts) = (not (null (drop 4 ts)) || any fst rs,Node x (map snd rs))
-      where rs = map (prune (n-1)) (take 4 ts)
+    prune n (Node x ts) = (not (null (drop degree ts)) || any fst rs,Node x (map snd rs))
+      where rs = map (prune (n-1)) (take degree ts)
 
 bits :: [Bool]
 bits = [False,True]
@@ -140,7 +145,7 @@ effects = do
   logRef <- newIORef []
   let action (x:_) tokens = modifyIORef' logRef (++tokens) >> pure x
       action [] _ = error "Missing IO result"
-  pure $ Domain (Just "recorded IO traces of length 0–1 over two events")
+  pure $ Domain (Just "recorded IO traces over two events, length 0–1")
     [Skeleton 1 (\xs -> action xs ts) | ts <- logs]
     (\v -> do
       writeIORef logRef []

@@ -673,7 +673,13 @@ affects its inspector. Opening details preserves the diagram camera.
 [appearance.js](web/appearance.js) runs synchronously before styles in
 both documents. It resolves system appearance and persists explicit overrides only. [app.js](web/app.js) binds
 the theme button and owns selection, history, dialogs and page transitions.
-The Orion inspector and comparison columns use the same section definitions.
+The [article renderers](web/articles.js) share section definitions across
+the Orion inspector and Gemini columns. They take their selections and
+disclosure state as arguments and can render the complete text without
+a browser. Build every numeric noun phrase through `prose.count` in
+[markup.js](web/markup.js), including the verb and any part of a total.
+The total determines agreement. Keep code, quotations and dates in
+their semantic elements so each keeps its own notation.
 Use the catalogue kind to choose headings, including when a class and a
 presentation appear side by side. A focused search field exposes
 its active result with `aria-activedescendant`.

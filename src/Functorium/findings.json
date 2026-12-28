@@ -1190,7 +1190,7 @@
     "subject": "Align",
     "category": "Parallel",
     "headline": "Which polynomial tensors associate and have a unit?",
-    "argument": "Candidate normal forms are xy with unit one and x + y + kxy with unit zero. The latter includes Either at k = 0 and These at k = 1. The classification needs a proof.",
+    "argument": "Candidate normal forms are xy with unit one and x + y + kxy with unit zero. The latter includes Either at `k = 0` and These at `k = 1`. The classification needs a proof.",
     "cites": [
       "note/these-day",
       "law/Semialign/Associativity",
@@ -2131,7 +2131,7 @@
     "subject": "Product",
     "category": "Observation",
     "headline": "Exactly g homomorphic strided sections",
-    "argument": "For g = gcd(m,n), choose strides a and b of order dividing g in the two cyclic groups. The section condition is a − b ≡ 1 modulo g. Check every candidate and every translated orbit for lengths one through twenty-four. Each surviving section gives a bijection.",
+    "argument": "For g = gcd(m,n), choose strides a and b of order dividing g in the two cyclic groups. The section condition is `a − b ≡ 1 modulo g`. Check every candidate and every translated orbit for lengths one through twenty-four. Each surviving section gives a bijection.",
     "cites": [
       "note/phases",
       "note/grid-general",

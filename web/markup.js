@@ -3,23 +3,25 @@ import { icon } from './icons.js'
 
 // All counted nouns here take a regular plural. In a full clause the
 // third-person verb takes its s on the opposite branch.
-export function counted(n,noun,verb='') {
-  const one=Number(n)===1
-  return n+' '+noun+(one?'':'s')+(verb?' '+verb+(one?'s':''):'')
+export const prose = {
+  count(n,noun,verb='',part) {
+    const one=Number(n)===1
+    return (part==null?'':part+' of ')+n+' '+noun+(one?'':'s')+(verb?' '+verb+(one?'s':''):'')
+  }
 }
 
 export function trialDomain({carrier,bound,qualifiers=[],innerLimit}) {
-  const parts=[typeof bound==='number'?'all '+counted(bound,'shape'):bound,...qualifiers]
-  if(innerLimit!=null) parts.push('≤'+counted(innerLimit,'inner position')+' in total')
+  const parts=[typeof bound==='number'?'all '+prose.count(bound,'shape'):bound,...qualifiers]
+  if(innerLimit!=null) parts.push('≤'+prose.count(innerLimit,'inner position')+' in total')
   return carrier+' · '+parts.join(', ')
 }
 
 // Keep the cardinalities numeric until the last step, including in folds.
 export function shapeRow({domain,cases,samples,failure,difference,prefixes}) {
-  const fields=[trialDomain(domain),'≤'+counted(domain.positionLimit,'input position'),counted(cases,'case')]
-  if(samples)fields.push(counted(samples,'sampled input'))
+  const fields=[trialDomain(domain),'≤'+prose.count(domain.positionLimit,'input position'),prose.count(cases,'case')]
+  if(samples)fields.push(prose.count(samples,'sampled input'))
   fields.push(failure?'difference in '+difference:'agreement')
-  if(prefixes)fields.push(counted(prefixes,'truncated output'))
+  if(prefixes)fields.push(prose.count(prefixes,'truncated output'))
   return '<li>'+esc(fields.join(' · '))+'</li>'
 }
 

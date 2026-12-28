@@ -2,7 +2,7 @@
 // but it must never assign their best outcome to the claim itself.
 import { catalogue as c, entries, lawAddress, lawReadings, pinLink } from './data.js'
 import { proposalClaims, candidates, proposed } from './hierarchy.js'
-import { counted } from './markup.js'
+import { prose } from './markup.js'
 import { locate, prerequisites } from './model.js'
 
 const {atlas,findings,lawBook}=c
@@ -128,7 +128,7 @@ export function result(address) {
   const byReason=Map.groupBy(rows.filter(t=>t.judgement),t=>t.judgement.label+"\n"+t.judgement.reason)
   const dispositions=Array.from(byReason.values(),ts=>
     ts[0].judgement.label+' · '+[...new Set(ts.map(t=>t.instance))].join(', ')+' — '+ts[0].judgement.reason)
-  return {names,passes:holds.size,rows,dispositions,line:address.join(' · ')+' — '+counted(holds.size,'passing carrier')+
+  return {names,passes:holds.size,rows,dispositions,line:address.join(' · ')+' — '+prose.count(holds.size,'passing carrier')+
     (names.length?' · fails at '+names.join(', '):'')}
 }
 
@@ -137,7 +137,7 @@ function evidence(n,r) {
   const experiments=n.evidence.flatMap(k=>{
     const trial=findings.experiments[k]
     if(!trial)return []
-    return [trial.domain+' · '+counted(trial.cases,'case')+(trial.counterexample?' · counterexample '+trial.counterexample:'')]
+    return [trial.domain+' · '+prose.count(trial.cases,'case')+(trial.counterexample?' · counterexample '+trial.counterexample:'')]
   })
   const laws=(r.laws??[]).flatMap(address=>{
     const summary=result(address)
@@ -147,10 +147,10 @@ function evidence(n,r) {
   const runs=(r.trials??[]).map(key=>{
     const t=trialIndex.get(JSON.stringify(key))
     if(!t)throw Error('Missing trial '+key)
-    return key.join(' · ')+' — '+(t.failure?t.difference+' · '+t.failure:counted(t.cases,'case','agree'))
+    return key.join(' · ')+' — '+(t.failure?t.difference+' · '+t.failure:prose.count(t.cases,'case','agree'))
   })
   const shapes=(r.positions??[]).flatMap(a=>lawBook.shapeTrials.filter(t=>byLaw(t.law)===JSON.stringify(a))
-    .map(t=>t.domain.carrier+' · '+counted(t.cases,'shape',t.failure?'':'agree')+(t.failure?' · '+t.difference+' differs':'')))
+    .map(t=>t.domain.carrier+' · '+prose.count(t.cases,'shape',t.failure?'':'agree')+(t.failure?' · '+t.difference+' differs':'')))
   const models=r.modelsFor?c.proposalCases.filter(t=>t.key===r.modelsFor).map(t=>t.model+' · '+t.result):[]
   const checked=[...experiments,...laws,...runs,...shapes,...models]
   return {statements:n.statements?.map(({left,right})=>left+' = '+right),status:proofs.length?'Proved':checked.length||r.axes?'Checked':n.basis==='Argument'?'Argued':'Conjectured',lines:[...proofs,...checked]}
@@ -163,7 +163,7 @@ function axes(){
   return Array.from(Map.groupBy(cube,t=>t.variance+' · '+t.direction),([name,cells])=>{
     const methods=new Set(cells.flatMap(cell=>cell.methods))
     const n=pairs.filter(p=>methods.has(p.left)&&methods.has(p.right)).length
-    return name+' · '+cells.map(cell=>cell.className).join(', ')+' · '+counted(n,'parallel pair')
+    return name+' · '+cells.map(cell=>cell.className).join(', ')+' · '+prose.count(n,'parallel pair')
   })
 }
 
@@ -227,7 +227,8 @@ function locateRow(r){
   return {...r,pages,children:(r.children??[]).map(locateRow),universe:universe(r.subject),floor:floorOf(r.kind),
     stance:r.stance??(erratum?'Contradicting':r.novel?'Novel':'Restating'),href:orion(r.subject)}
 }
+export const renderInventory=()=>Array.from(findingsOnly(),locateRow)
 let index
 export function inventory(){
-  return index??=Array.from(findingsOnly(),locateRow)
+  return index??=renderInventory()
 }

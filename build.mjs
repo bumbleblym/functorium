@@ -8,6 +8,7 @@ export function buildFrontend() {
     'style.css',
     'mark.svg',
     'app.js',
+    'articles.js',
     'atlas.js',
     'atlas.css',
     'icons.js',
