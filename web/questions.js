@@ -50,7 +50,8 @@ export function questions(panel){
   if(!titles.length)return ()=>{}
   const button=document.createElement('button')
   button.className='starQuestion'
-  button.hidden=true
+  button.inert=true
+  button.style.visibility='hidden'
   button.innerHTML='<canvas aria-hidden="true"></canvas><span class="questionTitle" aria-live="polite"></span><span class="nextQuestion">Next question →</span>'
   const title=button.querySelector('.questionTitle')
   const canvas=button.querySelector('canvas')
@@ -117,18 +118,25 @@ export function questions(panel){
     scatter(start)
   }
 
+  // Prepare the letter masks at layout time, outside the camera motion.
+  new ResizeObserver(()=>{
+    if(!button.isConnected)return
+    layout()
+    if(amount)draw(reduced.matches?1:amount)
+  }).observe(canvas)
+
   return finish=>{
     if(!finish && !amount)return
     if(!finish){
       amount=0
-      button.hidden=true
+      button.inert=true
+      button.style.visibility='hidden'
       cancelAnimationFrame(frame)
       frame=null
       return
     }
-    if(!amount)button.hidden=false
-    if(canvas.clientWidth!==w || canvas.clientHeight!==h)layout()
-    else if(finish===amount)return
+    if(finish===amount)return
+    if(!amount)button.style.visibility='visible'
     amount=finish
     button.inert=finish<.99
     button.style.opacity=Math.min(1,finish*3)

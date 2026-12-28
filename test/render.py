@@ -4323,7 +4323,7 @@ def check_findings(browser, url):
             painted(layer)
             assert layer.locator('use').first.get_attribute('href')=='#sky-'+['bird','cloud','plane','satellite','meteor'][i]
             if i==4:
-                assert page.locator('.starlight').evaluate("e=>+getComputedStyle(e).opacity>.4")
+                assert page.locator('.starlight svg').first.evaluate("e=>+getComputedStyle(e).opacity>.4")
             assert page.locator(f'[data-stage="{i}"] header h2').is_visible()
             section=page.locator(f'[data-stage="{i}"]')
             station=section.locator('.landing header .levelStation').bounding_box()
@@ -4339,11 +4339,26 @@ def check_findings(browser, url):
         root.evaluate("e=>e.scrollTop=document.querySelector('.stations').offsetHeight")
         page.wait_for_function("()=>getComputedStyle(document.querySelector('.launchScene')).opacity==='1'")
         close=pullback()
+        # Rebuilding the letter masks during the pullback stalled the
+        # camera. Only resize may resample them.
+        page.evaluate("""()=>{
+          const ctx=CanvasRenderingContext2D.prototype
+          window.readMask=ctx.getImageData
+          window.readbacks=0
+          ctx.getImageData=function(...args){
+            window.readbacks++
+            return readMask.apply(this,args)
+          }
+        }""")
         root.evaluate("e=>e.scrollTop/=2")
         page.wait_for_function("()=>+getComputedStyle(document.querySelector('.launchScene')).opacity<1")
         far=pullback()
         assert 0<far[0]<close[0]/2 and abs(far[0]/close[0]-far[1]/close[1])<.01
         to_stars()
+        assert page.evaluate("""()=>{
+          CanvasRenderingContext2D.prototype.getImageData=readMask
+          return readbacks
+        }""")==0
         # On tap the actual stars disperse before the title resolves.
         question=page.locator(".starQuestion")
         names=page.evaluate("""async()=>{
@@ -4565,11 +4580,15 @@ def check_findings(browser, url):
         # Keep references to the actual trail and planets across the pullback.
         voyage=page.locator('.starMap').evaluate_handle("""svg=>{
           const trail=svg.querySelector('.trail')
-          return {trail,path:trail.getAttribute('d'),scale:Math.hypot(trail.getScreenCTM().a,trail.getScreenCTM().b),
+          const writes=[]
+          const observer=new MutationObserver(records=>writes.push(...records))
+          observer.observe(trail,{attributeFilter:['d']})
+          return {trail,writes,observer,path:trail.getAttribute('d'),scale:Math.hypot(trail.getScreenCTM().a,trail.getScreenCTM().b),
                   planets:[...svg.querySelectorAll('[data-star]')]}
         }""")
         to_stars()
-        assert page.locator('.starMap').evaluate("""(svg,{trail,path,scale,planets})=>{
+        assert page.locator('.starMap').evaluate("""(svg,{trail,writes,observer,path,scale,planets})=>{
+          observer.disconnect()
           const box=svg.closest('.stations').getBoundingClientRect()
           const {top}=document.querySelector('.position').getBoundingClientRect()
           function visible(el){
@@ -4586,7 +4605,7 @@ def check_findings(browser, url):
           const tip=bridge.getPointAtLength(bridge.getTotalLength()).matrixTransform(bridge.getScreenCTM())
           const light=new DOMPoint().matrixTransform(glint.getScreenCTM())
           const stroke=getComputedStyle(bridge)
-          return svg.querySelector('.trail')===trail && trail.getAttribute('d')===path &&
+          return !writes.length && svg.querySelector('.trail')===trail && trail.getAttribute('d')===path &&
                  path.split(' C').length===planets.length+1 && visible(trail) &&
                  Math.hypot(trail.getScreenCTM().a,trail.getScreenCTM().b)<scale &&
                  planets.every(el=>svg.contains(el)&&visible(el.querySelector('.starlit'))) &&

@@ -136,7 +136,8 @@ function seed(key){
   return ()=>((n=Math.imul(n,1664525)+1013904223)>>>0)/4294967296
 }
 const random=seed('deep sky')
-const stars=range(354,()=>`<circle cx="${(random()*100).toFixed(2)}%" cy="${(random()*100).toFixed(2)}%" r="${random()<.09?1.38:.66}" opacity="${(.2+random()*.8).toFixed(2)}"/>`)
+const field=n=>range(n,()=>`<circle cx="${(random()*100).toFixed(2)}%" cy="${(random()*100).toFixed(2)}%" r="${random()<.09?1.38:.66}" opacity="${(.2+random()*.8).toFixed(2)}"/>`)
+const stars=[field(96),field(258)].map(dots=>`<svg fill="currentColor">${dots}</svg>`).join('')
 const scenery=Object.keys(icons).map((kind,i)=>
   `<div class="scenery" aria-hidden="true" data-sky="${i}">${range(2,j=>
     `<div class="flypast ${kind}${(i+j)%2?' reverse':''}" style="--height:${j?69-i*4:21+i*3}%;--delay:${j?-2:-6}s">
@@ -158,7 +159,7 @@ export const planet=home=>`<svg class="planet" ${home?`data-planet="${issued[hom
   <path d="M-6-19H6L-5-31H5L-4-43H4L-3-54H3M-14-3V-10H14V-3M-32-3L-5-39M32-3L5-39"/></g>`}
 </svg>`
 export function sky(home){
-  return `<svg class="starlight" aria-hidden="true" fill="currentColor"><g>${stars}</g></svg>
+  return `<span class="starlight" aria-hidden="true">${stars}</span>
     ${home?'':scenery}`
 }
 export function elevator(){

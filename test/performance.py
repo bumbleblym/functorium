@@ -10,6 +10,62 @@ def enforce(label, samples, limit, fraction=.90):
     return round(value, 1)
 
 
+def compositor(page, mode):
+    # The animation clock advances even on frames which never get drawn.
+    # Track actual compositor draws and paints of the large static assets.
+    cdp = page.context.new_cdp_session(page)
+    root = cdp.send('DOM.getDocument')['root']['nodeId']
+    layers, events, done = {}, [], []
+
+    def layer(selector):
+        node = cdp.send('DOM.querySelector', dict(nodeId=root, selector=selector))
+        return cdp.send('DOM.describeNode', node)['node']['backendNodeId']
+
+    fields = (layer('.starlight svg'), layer('.starlight svg+svg'))
+    craft = layer('.cab' if mode == 'mondrian' else '.starMap')
+
+    def update(tree):
+        for item in tree.get('layers', []):
+            if item.get('backendNodeId') in (*fields, craft) and item['drawsContent']:
+                layers[item['layerId']] = item
+
+    cdp.on('LayerTree.layerTreeDidChange', update)
+    cdp.send('LayerTree.enable')
+    cdp.on('Tracing.dataCollected', lambda batch: events.extend(batch['value']))
+    cdp.on('Tracing.tracingComplete', lambda e: done.append(e))
+    cdp.send('Tracing.start', dict(categories='-*,blink.user_timing,disabled-by-default-devtools.timeline.frame'))
+
+    def check(phases):
+        cdp.send('Tracing.end')
+        for _ in range(100):
+            if done:
+                break
+            page.wait_for_timeout(50)
+        cdp.detach()
+        assert done and not done[0].get('dataLossOccurred'), 'Incomplete compositor trace'
+        marks = {e['name']: e['ts'] for e in events if e['name'].startswith('flight-')}
+        for phase in phases:
+            a, b = (marks['flight-'+phase+s] for s in ('-start', '-end'))
+            draws = sorted(e['ts'] for e in events if e['name']=='DrawFrame' and a<=e['ts']<=b)
+            gaps = [(y-x)/1000 for x,y in zip(draws, draws[1:])]
+            assert len(gaps) >= 24, (mode, phase, 'too few draws', len(gaps))
+            print(mode, phase, 'draw p90', enforce(phase+' draw', gaps, 35), 'ms',
+                  'dropped', sum(e['name']=='DroppedFrame' and a<=e['ts']<=b for e in events), flush=True)
+        for node in (*fields, craft):
+            surfaces = [l for l in layers.values() if l['backendNodeId']==node]
+            assert surfaces, (mode, 'unisolated sky' if node in fields else 'unisolated vehicle')
+            paints = sum(l['paintCount'] for l in surfaces)
+            # Sky and cab only translate. The changing trail needs paint,
+            # but its raster surface must fit in the rail during flight.
+            if node in fields or mode=='mondrian':
+                assert paints<=8, (mode, 'repainted static artwork', paints)
+            else:
+                rail = page.locator('.vehicle').bounding_box()
+                assert all(l['width']<=rail['width']+2 and l['height']<=rail['height']+2 for l in surfaces), surfaces
+            print(mode, 'sky' if node in fields else 'vehicle', 'paints', paints, flush=True)
+    return check
+
+
 def check_journeys(browser, url):
     # Drive real departures and the longest jump. Record wall intervals
     # through paint scheduling, including the frames where scenery changes.
@@ -17,6 +73,7 @@ def check_journeys(browser, url):
         page = browser.new_page(viewport=dict(width=1280, height=820), reduced_motion="no-preference")
         page.goto(url + '#frontier=' + mode)
         page.locator('.begin').wait_for()
+        check_draws = compositor(page, mode)
         traces = page.evaluate("""async()=>{
           const find=s=>document.querySelector(s)
           const panel=find('.stations'), root=find('#frontier')
@@ -30,11 +87,12 @@ def check_journeys(browser, url):
             const rect=stage.getBoundingClientRect.bind(stage)
             stage.getBoundingClientRect=()=>{reads++;return rect()}
           }
-          async function sample(button){
+          async function sample(button,phase){
             const positions=new Set(), times=[]
             const star=find('.present .meteor')
             let then=await next()
             reads=0
+            performance.mark('flight-'+phase+'-start')
             if(button)button.click()
             do {
               const now=await next()
@@ -42,22 +100,24 @@ def check_journeys(browser, url):
               then=now
               positions.add(button?root.scrollTop:star.getBoundingClientRect().x)
             } while(button?panel.classList.contains('moving'):times.length<48)
+            performance.mark('flight-'+phase+'-end')
             if(positions.size<32)throw Error('No sustained motion')
             if(reads>stages.length*2)throw Error('Measured landings during travel: '+reads)
             return times
           }
-          const launch=await sample(find('.begin'))
+          const launch=await sample(find('.begin'),'launch')
           find('.position').click()
-          const travel=await sample(find('#destinations [data-stop="'+stages.at(-1).dataset.stage+'"]'))
+          const travel=await sample(find('#destinations [data-stop="'+stages.at(-1).dataset.stage+'"]'),'travel')
           if(stages.at(-1).dataset.stage!==find('#destinations [aria-current=true]').dataset.stop)
             throw Error('Did not reach the last stop')
           if(!find('.scenery'))return {launch,travel}
           const layer=find('.present')
           if(!layer.querySelector('.meteor')||getComputedStyle(layer).maskImage!=='none')
             throw Error('Expected shooting stars without a full-screen mask')
-          return {launch,travel,scenery:await sample(null)}
+          return {launch,travel,scenery:await sample(null,'scenery')}
         }""")
         assert ("scenery" in traces) == (mode == "mondrian")
+        check_draws(traces)
         for phase, samples in traces.items():
             print(mode, phase, 'frame p90', enforce(mode+' '+phase, samples, 35), 'ms', flush=True)
         page.close()

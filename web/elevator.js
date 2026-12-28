@@ -1,10 +1,9 @@
 import { questions } from './questions.js'
-import { constellation, horizon } from './stations.js'
 import { inventory, citation, journey } from './findings.js'
 import { findingViews, writeRoute } from './model.js'
 import { prose, esc } from './markup.js'
 import { icon } from './icons.js'
-import { dock, moduleKey, station, symbols, elevator, road, sky, planet, course, bearing, navigate, duration, ease } from './stations.js'
+import { dock, moduleKey, station, symbols, elevator, road, sky, planet, course, bearing, navigate, constellation, horizon, duration, ease } from './stations.js'
 
 const floors=['Carriers','Laws','Classes','Edges','Parallels']
 const subtitles=['What changes with the carrier','Where an equation fails','Where the laws split a class','Separators and implications','Axes, duals and families of operations']
@@ -214,7 +213,7 @@ export function showFrontier(root,{mode,finding}){
     const cab=panel.querySelector('.cab')
     const start=panel.querySelector('.begin')
     start.disabled=!sections.length
-    let active=-1,previous,launch
+    let active=-1,previous,launch,bearingAt
     function pinMenu(){
       const box=panel.getBoundingClientRect(), anchor=picker.getBoundingClientRect()
       const above=anchor.top-box.top, below=box.bottom-anchor.bottom
@@ -291,12 +290,20 @@ export function showFrontier(root,{mode,finding}){
       }
       const high=Math.min(1,(i+fraction)/(floors.length-1))
       const depth=walk?1:Math.max(0,high*2.5-1.5)
-      stars.style.opacity=.54*(1-ascent)+depth*ascent*.56
+      // Use disjoint surfaces. Group opacity here would require a
+      // viewport-sized intermediate texture on every frame.
+      const light=.54*(1-ascent)+depth*ascent*.56
+      stars.firstElementChild.style.opacity=light
+      stars.lastElementChild.style.opacity=light*(1-.89*ascent*(1-finish))
       stars.style.transform=`translateY(${ascent*85+(walk?progress/stops.length:high)*200}px)`
       if(walk){
         // Leave the pad only after the camera move. At the first stop
         // rejoin the unmodified scroll bearing for all the planet hops.
-        navigate(vehicle,points,progress<1?flight:progress)
+        const next=progress<1?flight:progress
+        if(next!==bearingAt){
+          navigate(vehicle,points,next)
+          bearingAt=next
+        }
       }else {
         const dy=h*(.2-.44*(i+fraction)*flight/floors.length/zoom)
         cab.style.transform=`translateY(${dy}px)`
@@ -304,7 +311,6 @@ export function showFrontier(root,{mode,finding}){
       if(endingAt!==finish){
         endingAt=finish
         vehicle.style.transform=finish?`translateX(${(width-rail)*finish/2}px)`:''
-        stars.style.maskImage=finish?`linear-gradient(to right,black,black calc(var(--rail)*.7),rgba(0,0,0,${.11+.89*finish}) var(--rail))`:''
         if(walk)constellation(vehicle,points,finish,width,h,rail)
         else{
           // Pull back the whole scene, keeping the cabin on its cable.
