@@ -6,7 +6,7 @@ const icons={
  cloud:'M9 23a5 5 0 1 1 0-10 8 8 0 0 1 15-2 6 6 0 0 1 3 12ZM6 27H17M20 27H25',
  plane:'M2 8H6L12 15H26Q30 15 34 19Q33 21 27 21H21L11 26H7L13 21H8L2 17H5ZM17 12L13 9H9L14 15M25 18H26M21 18H22M17 18H18',
  satellite:'M12 14L20 8L26 16L18 22ZM15 10L10 3L3 8L8 15ZM24 21L29 28L36 23L31 16ZM11 19A7 7 0 0 0 18 27ZM12 25L7 29M7 25L11 30',
- meteor:'M2 5Q16 7 29 19M11 12Q20 14 26 20M29 16L31 20L35 22L31 24L29 29L27 24L22 22L27 20Z'
+ meteor:'M1 16H23M9 12L21 14M9 20L21 18M29 10L31 14L35 16L31 18L29 22L27 18L23 16L27 14Z'
 }
 const trace='stroke="currentColor" fill="none" stroke-linejoin="round" stroke-linecap="round"'
 export const symbols='<svg class="stationSymbols" aria-hidden="true">'+Object.entries(icons).map(([k,d])=>

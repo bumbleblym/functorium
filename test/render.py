@@ -4049,19 +4049,54 @@ def check_findings(browser, url):
           })
         }""")
         figure=page.locator('.present .flypast').first
-        before=figure.evaluate("e=>getComputedStyle(e).transform")
-        page.wait_for_function("a=>getComputedStyle(document.querySelector('.present .flypast')).transform!==a", arg=before)
-        # Sample actual transforms, so renaming an animation or changing
-        # which way its icon faces cannot masquerade as a different course.
+        before=figure.bounding_box()['x']
+        page.wait_for_function("x=>document.querySelector('.present .flypast').getBoundingClientRect().x!==x", arg=before)
+        # Hold the animation clock still and move only the page. The same
+        # figure must stay fixed in the sky while the readings pass beneath.
+        assert figure.evaluate("""async e=>{
+          const a=e.getAnimations()[0], root=document.querySelector('#frontier')
+          a.pause()
+          a.currentTime=4000
+          const before=e.getBoundingClientRect(), top=root.scrollTop
+          root.scrollTop-=root.clientHeight*.2
+          await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))
+          const after=e.getBoundingClientRect()
+          return root.scrollTop<top && e.closest('.present')!==null &&
+            Math.hypot(after.x-before.x,after.y-before.y)<1
+        }""")
+        # Read screen positions so a path clipped to the shaft fails even
+        # when its endpoints have the right vertical displacement.
         assert page.locator(".stations").evaluate("""p=>{
+          const width=p.getBoundingClientRect().width
           const track=e=>{
             const a=e.getAnimations()[0], {duration}=a.effect.getTiming()
             a.effect.updateTiming({delay:0})
             a.pause()
-            return [.05,.5,.95].map(t=>{
+            const at=t=>{
               a.currentTime=duration*t
-              return new DOMMatrix(getComputedStyle(e).transform).f
-            })
+              const r=e.getBoundingClientRect()
+              return {x:r.x+r.width/2,y:r.y+r.height/2}
+            }
+            if(e.matches('.meteor')){
+              // Project the actual first stroke of the icon. Its forward
+              // direction must agree with motion on both sides of the bend.
+              const glyph=document.querySelector('#sky-meteor path')
+              const facing=t=>{
+                const before=at(t-.02), after=at(t+.02)
+                at(t)
+                const matrix=e.querySelector('svg').getScreenCTM()
+                const tail=glyph.getPointAtLength(0).matrixTransform(matrix)
+                const tip=glyph.getPointAtLength(18).matrixTransform(matrix)
+                const dx=after.x-before.x,dy=after.y-before.y
+                const x=tip.x-tail.x,y=tip.y-tail.y
+                return (x*dx+y*dy)/(Math.hypot(x,y)*Math.hypot(dx,dy))
+              }
+              if(![.15,.5,.85].every(t=>facing(t)>.998))throw Error('Meteor streak leaves its path')
+            }
+            const path=[.05,.5,.95].map(at)
+            if(Math.abs(path[2].x-path[0].x)<width*.85 || e.parentNode.clientWidth<width-1)
+              throw Error('Flight cropped to the rail')
+            return path.map(point=>point.y)
           }
           const [birds,clouds,planes,orbit,meteors]=[...p.querySelectorAll('.scenery')]
             .map(layer=>[...layer.children].map(track))
@@ -4073,7 +4108,8 @@ def check_findings(browser, url):
             Math.abs(dy(meteors[0])-dy(meteors[1]))>1
         }""")
         page.emulate_media(reduced_motion="reduce")
-        page.wait_for_function("()=>getComputedStyle(document.querySelector('.present .flypast')).animationName==='none'")
+        page.wait_for_function("""()=>[...document.querySelectorAll('.flypast,.flypast svg')]
+          .every(e=>getComputedStyle(e).animationName==='none' && getComputedStyle(e).visibility==='hidden')""")
 
     for w, h in [(320,568), (1280,820)]:
         page.set_viewport_size(dict(width=w, height=h))
