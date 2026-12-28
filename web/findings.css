@@ -94,25 +94,40 @@
 .present .flypast{animation-play-state:running}
 .flypast svg{display:block;width:100%;transform:scaleX(var(--direction))}
 .flypast.reverse{--direction:-1;animation-direction:reverse}
+.flypast.bird{animation-name:swoop}
 .flypast.bird svg{animation:bob 2.6s ease-in-out alternate infinite;animation-play-state:inherit}
-.flypast.cloud{animation-duration:24s}
-.flypast.satellite{animation-name:orbit}
-.flypast.meteor{animation-name:fall;animation-direction:normal;color:var(--accent)}
-@keyframes pass{from{transform:translateX(-100%)}to{transform:translateX(var(--rail))}}
+.flypast.cloud{animation-duration:24s;--rise:-1.5vh}
+.flypast.plane{animation-name:flight;--rise:-9vh}
+.flypast.plane.reverse{--rise:-5vh}
+.flypast.satellite{animation-name:orbit;--inclination:1}
+.flypast.satellite.reverse{--inclination:-1}
+.flypast.meteor{animation-name:fall;animation-direction:normal;color:var(--accent);--drop:32vh}
+.flypast.meteor.reverse{--drop:21vh;animation-duration:13s}
+@keyframes pass{from{transform:translateX(-100%)}to{transform:translate(var(--rail),var(--rise))}}
+@keyframes flight{
+ from{transform:translate(-100%,0) rotate(-14deg)}
+ to{transform:translate(var(--rail),var(--rise)) rotate(-14deg)}
+}
+@keyframes swoop{
+ from{transform:translate(-100%,2vh) rotate(12deg)}
+ 35%{transform:translate(calc(var(--rail)*.35 - 65%),5vh)}
+ 65%{transform:translate(calc(var(--rail)*.65 - 35%),-2vh) rotate(-18deg)}
+ to{transform:translate(var(--rail),-5vh)}
+}
 @keyframes bob{from{translate:0 -8px}to{translate:0 12px}}
 @keyframes orbit{
- from{transform:translate(-100%,7vh) rotate(-32deg)}
- 25%{transform:translate(calc(var(--rail)*.25 - 75%),-2vh) rotate(-16deg)}
- 50%{transform:translate(calc(var(--rail)*.5 - 50%),-5vh)}
- 75%{transform:translate(calc(var(--rail)*.75 - 25%),-2vh) rotate(16deg)}
- to{transform:translate(var(--rail),7vh) rotate(32deg)}
+ from{transform:translate(-100%,calc(7vh*var(--inclination))) rotate(-32deg)}
+ 25%{transform:translate(calc(var(--rail)*.25 - 75%),calc(-2vh*var(--inclination))) rotate(-16deg)}
+ 50%{transform:translate(calc(var(--rail)*.5 - 50%),calc(-5vh*var(--inclination)))}
+ 75%{transform:translate(calc(var(--rail)*.75 - 25%),calc(-2vh*var(--inclination))) rotate(16deg)}
+ to{transform:translate(var(--rail),calc(7vh*var(--inclination))) rotate(32deg)}
 }
 @keyframes fall{
  from{transform:translate(calc((1 - var(--direction))*.5*var(--rail)),-12vh)}
- 25%{transform:translate(calc((.5 - .25*var(--direction))*var(--rail)),-10vh)}
- 50%{transform:translate(calc(.5*var(--rail)),-4vh)}
- 75%{transform:translate(calc((.5 + .25*var(--direction))*var(--rail)),6vh)}
- to{transform:translate(calc((1 + var(--direction))*.5*var(--rail)),20vh)}
+ 25%{transform:translate(calc((.5 - .25*var(--direction))*var(--rail)),calc(var(--drop)*.0625 - 12vh))}
+ 50%{transform:translate(calc(.5*var(--rail)),calc(var(--drop)*.25 - 12vh))}
+ 75%{transform:translate(calc((.5 + .25*var(--direction))*var(--rail)),calc(var(--drop)*.5625 - 12vh))}
+ to{transform:translate(calc((1 + var(--direction))*.5*var(--rail)),calc(var(--drop) - 12vh))}
 }
 @media(prefers-reduced-motion:reduce){
  .scenery,.scenery .flypast,.scenery .flypast svg{animation:none;transition:none;visibility:hidden}

@@ -3954,7 +3954,7 @@ def check_findings(browser, url):
           const [birds,clouds,planes,orbit,meteors]=layers.map(l=>l.querySelector('.flypast'))
           return layers.length===5 && layers.every(l=>parseFloat(getComputedStyle(l).transitionDuration)>0) &&
              layers.every(l=>new Set([...l.children].map(e=>getComputedStyle(e).getPropertyValue('--direction'))).size===2) &&
-             motion(birds.querySelector('svg'))==='bob' && motion(planes)==='pass' && motion(clouds)==='pass' &&
+             motion(birds.querySelector('svg'))==='bob' && motion(birds)==='swoop' && motion(planes)==='flight' && motion(clouds)==='pass' &&
              motion(orbit)==='orbit' && motion(meteors)==='fall'
         }""")
         # Inspect the live, independent layers, including motion on a real frame.
@@ -3970,6 +3970,27 @@ def check_findings(browser, url):
         figure=page.locator('.present .flypast').first
         before=figure.evaluate("e=>getComputedStyle(e).transform")
         page.wait_for_function("a=>getComputedStyle(document.querySelector('.present .flypast')).transform!==a", arg=before)
+        # Sample actual transforms, so renaming an animation or changing
+        # which way its icon faces cannot masquerade as a different course.
+        assert page.locator(".stations").evaluate("""p=>{
+          const track=e=>{
+            const a=e.getAnimations()[0], {duration}=a.effect.getTiming()
+            a.effect.updateTiming({delay:0})
+            a.pause()
+            return [.05,.5,.95].map(t=>{
+              a.currentTime=duration*t
+              return new DOMMatrix(getComputedStyle(e).transform).f
+            })
+          }
+          const [birds,clouds,planes,orbit,meteors]=[...p.querySelectorAll('.scenery')]
+            .map(layer=>[...layer.children].map(track))
+          const dy=([y,,z])=>z-y
+          const arc=([y,m,z])=>m-(y+z)/2
+          return [birds,planes].every(pair=>dy(pair[0])*dy(pair[1])<0) &&
+            clouds.every(path=>Math.abs(dy(path))<Math.abs(dy(planes[0]))) &&
+            arc(orbit[0])*arc(orbit[1])<0 && meteors.every(path=>dy(path)>0 && arc(path)<0) &&
+            Math.abs(dy(meteors[0])-dy(meteors[1]))>1
+        }""")
         page.emulate_media(reduced_motion="reduce")
         page.wait_for_function("()=>getComputedStyle(document.querySelector('.present .flypast')).animationName==='none'")
 
