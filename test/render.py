@@ -3309,6 +3309,9 @@ def check_atlas(browser, root):
         assert all(re.search(r'/blob/[0-9a-f]{40}/', a.get_attribute('href')) for a in links.all())
         page.goto(url + '#orion=functor&selected=Arrow')
         identity = page.locator('#details .law pre').filter(has_text="arr id"+equality+"id")
+        # A same-document goto can finish before hashchange renders
+        # the new inspector. all_text_contents snapshots without waiting.
+        identity.wait_for(state="attached")
         assert identity.locator('[data-ref=builtin]').all_text_contents() == ['id']
         assert identity.locator('[data-ref=method]').all_text_contents() == ['arr', 'id']
         assert identity.locator('[title="Category.id"]').count() == 1
