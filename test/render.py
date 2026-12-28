@@ -2402,7 +2402,7 @@ def check_stage(page):
           }
           if (header.some((r,i)=>r.left<(i?header[i-1].right:0) || r.right>innerWidth+.1 ||
               Math.abs(r.top+r.bottom-top.top-top.bottom)>1.1)) return error('header overlap')
-          if (nav.map(b=>b.id).join()!=='toOperations,toOrion,toCompare,toFindings' ||
+          if (nav.map(b=>b.id).join()!=='toOperations,toOrion,toGemini,toFrontier' ||
               nav.map(b=>b.textContent.trim()).join()!=="Atlas,Orion,Gemini,Frontier" || nav.some(b=>!b.textContent.trim() ||
               b.scrollWidth>b.clientWidth+1 || (innerWidth<=780 &&
               (parseFloat(getComputedStyle(b).fontSize)<11 || box(b.querySelector('svg')).width<18))))
@@ -3422,7 +3422,7 @@ def check_catalogue(browser, url):
               return [r.left,r.top,r.width,r.height,c.fontSize,c.backgroundColor]
             })""")
         shell = chrome()
-        for target in ("Orion", "Compare", "Operations"):
+        for target in ("Orion", "Gemini", "Operations"):
             page.locator("#to" + target).click()
             assert shell == chrome(), (w, h, target)
             assert page.locator("main:not([hidden])").evaluate("el => el.scrollWidth <= el.clientWidth+1"), (w, target)
@@ -3437,7 +3437,7 @@ def check_catalogue(browser, url):
         assert page.locator("#details h1").text_content() == "Traversable1"
         assert page.locator(".wire.dep").count() == 5
         page.locator("#pairNow").click()
-        assert page.locator("#compare").evaluate("e=>e.scrollWidth<=e.clientWidth+1"), (w, "compare")
+        assert page.locator("#gemini").evaluate("e=>e.scrollWidth<=e.clientWidth+1"), (w, "gemini")
         page.goto(url+"licences.html")
         assert page.locator("pre").count() == 2
         assert page.evaluate("document.documentElement.classList.contains('light')") == (theme == "light")
@@ -3491,15 +3491,17 @@ def check_inspector_actions(browser, url):
     laws.locator(':scope > summary').press('Enter')
     assert page.locator('#sec-laws').is_hidden()
     page.locator('#pairNow').press('Enter')
-    assert 'Apply' in copy(page.locator('#compare .snippet').first)
-    page.goto(url + '#compare=1&a=MonadZip&b=Monad')
-    report = page.locator('#compare .parallelReport')
+    assert page.locator('#gemini h1').inner_text() == 'Gemini'
+    assert '#gemini=1&' in page.url
+    assert 'Apply' in copy(page.locator('#gemini .snippet').first)
+    page.goto(url + '#gemini=1&a=MonadZip&b=Monad')
+    report = page.locator('#gemini .parallelReport')
     report.locator('summary').first.click()
     report.locator('[data-parallel=First]').select_option('MonadZip.mzip')
     report.locator('[data-parallel=Second]').select_option('Monad.>>=')
     assert 'No law ties these methods' in report.inner_text()
-    page.goto(url + '#compare=1&a=Apply&b=Applicative')
-    contexts = page.locator('#compare .contextGaps')
+    page.goto(url + '#gemini=1&a=Apply&b=Applicative')
+    contexts = page.locator('#gemini .contextGaps')
     confirmed = contexts.locator('.contextGap').filter(has_text='Confirmed separator')
     confirmed.wait_for()
     assert 'First Bool' in confirmed.inner_text() and 'Monoid a' in confirmed.inner_text()
@@ -3513,11 +3515,11 @@ def check_inspector_actions(browser, url):
         possible.locator('summary').click()
         possible.locator('.contextGap').first.wait_for()
         assert not possible.locator('strong').count()
-        assert page.locator('#compare').evaluate('e=>e.scrollWidth<=e.clientWidth+1')
+        assert page.locator('#gemini').evaluate('e=>e.scrollWidth<=e.clientWidth+1')
     for other, heading in [('Apply', 'Instances and concrete types'), ('Monoidal', 'Concrete types')]:
-        page.goto(url + '#compare=1&a=Semigroupal&b=' + other)
+        page.goto(url + '#gemini=1&a=Semigroupal&b=' + other)
         page.get_by_role('heading', name=heading, exact=True).wait_for()
-        assert page.locator('#compare').evaluate('e=>e.scrollWidth<=e.clientWidth+1')
+        assert page.locator('#gemini').evaluate('e=>e.scrollWidth<=e.clientWidth+1')
     page.close()
 
 
@@ -3599,7 +3601,7 @@ def check_orion_sheet(browser, url):
         handle.click()
         check(True)
         page.locator('#pairNow').click()
-        check_sources('#compare', 2)
+        check_sources('#gemini', 2)
         assert page.evaluate("!localStorage.length && !sessionStorage.length")
     page.close()
 
@@ -3923,7 +3925,7 @@ def check_findings(browser, url):
     errors = []
     page.on("pageerror", lambda error: errors.append(str(error)))
     page.set_default_timeout(5500)
-    root = page.locator("#findings")
+    root = page.locator("#frontier")
 
     def layout():
         assert root.evaluate("e=>e.scrollWidth<=e.clientWidth+1"), (w, page.url, "overflow")
@@ -3974,7 +3976,7 @@ def check_findings(browser, url):
                 return
         control.click()
         page.wait_for_function("""y=>{
-          const el=document.querySelector('#findings')
+          const el=document.querySelector('#frontier')
           return document.querySelector('.stations.moving') && Math.abs(el.scrollTop-y)>2
         }""", arg=before)
         # Exercise real departure frames and the cruise. Advance the browser
@@ -3982,7 +3984,7 @@ def check_findings(browser, url):
         if int(control.get_attribute("data-stop") or 0)>0:
             y = root.evaluate("e=>e.scrollTop")
             page.clock.fast_forward(800)
-            page.wait_for_function("y=>document.querySelector('#findings').scrollTop!==y",arg=y)
+            page.wait_for_function("y=>document.querySelector('#frontier').scrollTop!==y",arg=y)
             assert abs(root.evaluate("e=>e.scrollTop")-before)>abs(y-before)
             page.clock.fast_forward(2250)
             assert not page.locator(".stations.moving").count()
@@ -4062,9 +4064,9 @@ def check_findings(browser, url):
         page.set_viewport_size(dict(width=w, height=h))
         page.emulate_media(color_scheme="light" if w==320 else "dark")
         fresh_document(page, url+f"?readings={w}#atlas")
-        page.locator("#toFindings").click()
+        page.locator("#toFrontier").click()
         page.locator(".stations").wait_for()
-        assert page.url.endswith("#mondrian")
+        assert page.url.endswith("#frontier=mondrian")
         at_base()
         assert page.locator('[data-novel=false] .prior').count()
         assert page.locator('[data-novel=true]').count()
@@ -4084,7 +4086,7 @@ def check_findings(browser, url):
         page.locator(".position").click()
         anchored_menu()
         page.keyboard.press("Escape")
-        page.locator("#findings").evaluate("e=>e.scrollTop-=document.querySelector('.stations').offsetHeight*.19")
+        page.locator("#frontier").evaluate("e=>e.scrollTop-=document.querySelector('.stations').offsetHeight*.19")
         page.wait_for_function("()=>document.querySelector('.stations.departing') && getComputedStyle(document.querySelector('.launchTitle')).opacity<1")
         assert page.locator(".launchTitle").evaluate("e=>+getComputedStyle(e).opacity>0")
         pill=page.locator(".begin")
@@ -4094,7 +4096,7 @@ def check_findings(browser, url):
           return e.matches(':hover') && +style.opacity>0 && style.color!==style.backgroundColor
         }""")
         assert page.locator(".findingStream").evaluate("e=>+getComputedStyle(e).opacity===0")
-        page.locator("#findings").evaluate("e=>e.scrollTop=e.scrollHeight")
+        page.locator("#frontier").evaluate("e=>e.scrollTop=e.scrollHeight")
         page.wait_for_function("()=>+getComputedStyle(document.querySelector('.launchTitle')).opacity===1")
         page.evaluate("window.firstArticle=document.querySelector('[data-finding]')")
         start=page.locator('.cab').bounding_box()
@@ -4123,7 +4125,7 @@ def check_findings(browser, url):
         page.locator('[data-stage="0"] [data-anchor]').first.click()
         assert page.evaluate("firstArticle.isConnected")
         assert abs(page.locator('.skyNode').first.bounding_box()['x']+page.locator('.skyNode').first.bounding_box()['width']/2-center())<2
-        page.locator("#findings").evaluate("e=>e.scrollTop-=e.scrollHeight*.04")
+        page.locator("#frontier").evaluate("e=>e.scrollTop-=e.scrollHeight*.04")
         page.wait_for_function("before=>document.querySelector('.cab').getBoundingClientRect().y<before",arg=low)
         for level in ("Proved", "Checked", "Conjectured", "Argued"):
             page.get_by_label("Status", exact=True).select_option(label=level)
@@ -4139,14 +4141,15 @@ def check_findings(browser, url):
         layout()
         proof.locator(".findingMeta a").click()
         page.locator(".findHead > a").wait_for()
-        assert "finding=" in page.url and page.locator("article[data-finding]").count()==1
-        page.locator('.findTabs [href="#errata"]').click()
-        example=page.locator("#findings article").filter(has=page.locator("pre")).first
+        assert "#frontier=mondrian&finding=" in page.url and page.locator("article[data-finding]").count()==1
+        assert page.locator('.findHead > a').get_attribute('href') == '#frontier=mondrian'
+        page.locator('.findTabs [href="#frontier=errata"]').click()
+        example=page.locator("#frontier article").filter(has=page.locator("pre")).first
         assert example.locator("blockquote").text_content()
         assert example.locator(".findingSource").get_attribute("href").startswith("https:")
         layout()
-        page.locator('.findTabs [href="#bifrost"]').click()
-        page.locator('.findTabs [href="#bifrost"][aria-current]').wait_for()
+        page.locator('.findTabs [href="#frontier=bifrost"]').click()
+        page.locator('.findTabs [href="#frontier=bifrost"][aria-current]').wait_for()
         at_base()
         lift=page.get_by_label("Jump to milestone")
         assert abs(center()-w/2)<2 and lift.bounding_box()['width']>=90

@@ -66,7 +66,7 @@ nav button[aria-current=true]:after{content:'';position:absolute;height:2px;left
 .iconBtn{width:34px;height:34px;border-radius:7px;color:var(--muted);flex-shrink:0}
 .iconBtn:hover,.controls button:hover{background:var(--hover)}
 .actions .iconBtn svg{width:21px;height:21px}
-#explore,#compare{height:calc(100% - var(--h))}
+#explore,#gemini{height:calc(100% - var(--h))}
 #explore{display:grid;grid-template-columns:minmax(0,1fr) var(--side)}
 #workspace{container-type:inline-size;background:var(--bg);position:relative;isolation:isolate;overflow:hidden}
 #canvas{position:absolute;inset:0;cursor:grab;touch-action:none;overflow:clip;outline-offset:-3px;user-select:none;background:var(--bg)}
@@ -153,7 +153,7 @@ path.wire.filtered{opacity:.14}
 .controls i{margin:0 4px}
 .legend{font-size:var(--font-sm);color:var(--muted);gap:17px;background:var(--bg);border-radius:6px;padding:6px 4px}
 .legend span{display:flex;align-items:center;gap:7px}
-.detailBody,#compare,dialog,.menu,.results{scrollbar-width:thin;scrollbar-color:var(--border) transparent}
+.detailBody,#gemini,dialog,.menu,.results{scrollbar-width:thin;scrollbar-color:var(--border) transparent}
 /* Both inspectors put a small grip inside the full-width drag target. */
 .sheetHandle{width:100%;height:100%;touch-action:none;cursor:ns-resize;-webkit-user-select:none;user-select:none}
 .sheetHandle::before{content:"";width:34px;height:3px;border-radius:2px;background:var(--muted)}
@@ -163,7 +163,7 @@ path.wire.filtered{opacity:.14}
 #details{height:100%;display:flex;flex-direction:column;outline:none}
 .classHead{padding:18px var(--gutter) 12px;border-bottom:1px solid var(--subtle)}
 .detailBody{min-height:0;flex:1;overflow:auto;overscroll-behavior:contain;padding:12px var(--gutter) 32px;outline-offset:-3px}
-.crumb,.nameRow,.source,.tags,.rel,.titles,.modalTop,.suggestions,.compareTitle,.pick,.pickRow,.compareTitle>div{display:flex;align-items:center}
+.crumb,.nameRow,.source,.tags,.rel,.titles,.modalTop,.suggestions,.geminiTitle,.pick,.pickRow,.geminiTitle>div{display:flex;align-items:center}
 .crumb{gap:9px;color:var(--muted);font-size:var(--font-sm);font-family:var(--mono);min-height:26px}
 .crumb>a{min-width:0;display:flex;align-items:center;gap:6px;overflow-wrap:anywhere}
 .classHead .pkg{flex:none;max-width:50%}
@@ -272,7 +272,7 @@ dialog::backdrop{background:#0005;backdrop-filter:blur(2px)}
 .sources{display:flex;align-items:flex-start;gap:6px;flex-direction:column;margin:15px 0 5px}
 #toast{position:fixed;bottom:25px;left:50%;transform:translate(-50%,16px);opacity:0;pointer-events:none;border:1px solid var(--border);padding:11px 16px;font-size:var(--font-md);border-radius:10px;box-shadow:var(--shadow);background:var(--hover);transition:opacity .16s,transform .16s;z-index:6}
 #toast.show{transform:translate(-50%,0);opacity:1}
-#compare{overflow:auto;overscroll-behavior:contain}
+#gemini{overflow:auto;overscroll-behavior:contain}
 .contextGaps{margin:12px 0 18px;padding:14px 16px;background:var(--panel);border:1px solid var(--border);border-radius:12px;overflow-wrap:anywhere}
 .contextGaps h2,.contextGaps summary{font-weight:550;font-size:var(--font-md)}
 .contextGaps summary{cursor:pointer;padding:9px 0}
@@ -281,9 +281,9 @@ dialog::backdrop{background:#0005;backdrop-filter:blur(2px)}
 .contextGap{padding:10px 0}
 .contextGap strong{display:block;font-size:var(--font-sm);margin-bottom:6px}
 .contextGap+.contextGap,.contextGaps details{border-top:1px solid var(--border)}
-.compareInner{max-width:1140px;padding:36px 32px 54px;margin:0 auto}
-.compareTitle,.pick,.pickWrap{justify-content:space-between}
-.compareTitle h1{font:400 var(--font-lg)/1.3 system-ui,sans-serif;letter-spacing:0}
+.geminiInner{max-width:1140px;padding:36px 32px 54px;margin:0 auto}
+.geminiTitle,.pick,.pickWrap{justify-content:space-between}
+.geminiTitle h1{font:400 var(--font-lg)/1.3 system-ui,sans-serif;letter-spacing:0}
 .suggestions{margin:19px 0 13px;gap:8px;flex-wrap:wrap}
 .suggestions button{background:var(--surface);font: var(--font-sm) var(--mono);padding:7px 10px;border-radius:5px;color:var(--mid)}
 .suggestions span{color:var(--muted)}
@@ -322,7 +322,7 @@ dialog::backdrop{background:#0005;backdrop-filter:blur(2px)}
  .legend{flex-direction:column;align-items:flex-start;gap:3px}
  .rel>span:first-child{min-width:100px}
  .nameRow{flex-wrap:wrap}
- .compareInner{padding:24px 20px}.cRow{gap:26px}
+ .geminiInner{padding:24px 20px}.cRow{gap:26px}
  .cRow .rel{flex-direction:column}
 }
 @media(max-width:780px){
@@ -368,7 +368,7 @@ dialog::backdrop{background:#0005;backdrop-filter:blur(2px)}
  .cRow .snippet pre{padding:0}
  .cRow .copy{position:static;margin-left:auto;display:flex}
  .cRow .col{overflow-wrap:anywhere}
- .compareInner{padding:21px 16px}
+ .geminiInner{padding:21px 16px}
 }
 @media(max-width:610px){
  .orionBar{left:8px;right:8px;top:8px}
@@ -379,7 +379,7 @@ dialog::backdrop{background:#0005;backdrop-filter:blur(2px)}
  .suggestions{overflow:auto;flex-wrap:nowrap;margin-top:15px;margin-bottom:0;padding:0 0 5px;scrollbar-width:none}
  .pickWrap .iconBtn{display:none}.pick{font-size:var(--font-sm);padding:11px 6px;white-space:normal;overflow-wrap:anywhere;gap:1px;text-align:left}
  .pick .ic{width:13px}.pickRow #swap{width:23px}
- .compareInner{padding-left:10px;padding-right:10px}
+ .geminiInner{padding-left:10px;padding-right:10px}
  .contrast{font-size:var(--font-md);padding:6px 0}.cRow{gap:12px}
  .cRow .crumb{font-size:var(--font-xs)}.cRow .lead{font-size:var(--font-md)}
  .cRow pre,.cRow .tag{font-size:var(--font-xs)}
@@ -407,9 +407,9 @@ dialog::backdrop{background:#0005;backdrop-filter:blur(2px)}
  .top{padding-left:6px;padding-right:6px;gap:1px}
  .top .actions .iconBtn,.top .actions #searchBtn{width:29px}
 }
-#explore,#compare,dialog{font-size:var(--font-md)}
-:is(#explore,#compare,dialog) button{font-weight:400}
-:is(#explore,#compare,dialog) button:not(:disabled):is(:focus-visible,:hover){color:var(--accent)}
+#explore,#gemini,dialog{font-size:var(--font-md)}
+:is(#explore,#gemini,dialog) button{font-weight:400}
+:is(#explore,#gemini,dialog) button:not(:disabled):is(:focus-visible,:hover){color:var(--accent)}
 :is(.hero,.col,.cRow,.secBody,.rel,.tags,.crumb,.source){min-width:0;overflow-wrap:anywhere}
 .tag{white-space:normal;text-align:left;max-width:100%}
 

@@ -255,7 +255,10 @@ function audit(records){
       assert(html.includes('data-finding="'+esc(r.id)+'"') && html.includes('href="'+esc(r.href)+'"'))
       if(r.source)assert(html.includes('href="'+esc(r.source[1])+'"')&&html.includes(esc(r.source[0])))
       assert(!html.includes('undefined')&&!html.includes('[object Object]'),r.id)
-      const route=readRoute(writeRoute({mode,finding:r.id}),()=>null)
+      const url='#frontier='+mode+'&'+new URLSearchParams({finding:r.id})
+      assert.equal(writeRoute({mode,finding:r.id}),url)
+      assert(html.includes('href="'+esc(url)+'"'))
+      const route=readRoute(url,()=>null)
       assert.equal(route.finding,r.id)
       assert.equal(route.mode,mode)
     }
@@ -434,7 +437,7 @@ function auditRoad(plan){
       assert(m.introduced.length||m.views?.length)
       for(const view of m.views??[]){
         assert(!views.has(view)&&m.summary.includes(findingViews[view]))
-        assert(html.includes('<a href="#'+view+'">'+findingViews[view]+'</a>'))
+        assert(html.includes('<a href="#frontier='+view+'">'+findingViews[view]+'</a>'))
         views.add(view)
       }
       const rendered=text(html)

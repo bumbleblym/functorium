@@ -1031,8 +1031,13 @@ presentation `Unit & join`. Repeat `hide` for additional packages. A URL
 with a selection focuses its path unless `focus=0`. A bare `#orion=functor`
 opens the hierarchy. Its camera anchor does not select a class. Inspect
 opens a separate operation sheet, addressed by `op`. Clearing it keeps
-the last operation available for inspection. Compare adds
-`compare=1`, `a` and `b`. Pan, zoom and the theme are local.
+the last operation available for inspection. Pan, zoom and the theme are local.
+
+`#gemini=1&a=Apply&b=Applicative` opens Gemini. The optional `page`
+and selection parameters preserve the return path to Orion. Frontier
+uses `#frontier=mondrian`, `#frontier=bifrost` or `#frontier=errata`.
+Append `&finding=` and the encoded finding ID for a single entry.
+Tabs, milestone links and shared cards use the same route writer.
 
 Orion owns the `orion` route key. Unknown routes return to Atlas.
 Selecting a presentation in Orion opens its class slot directly.

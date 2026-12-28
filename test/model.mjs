@@ -32,8 +32,10 @@ for (const suffix of ['', '=id-sum.dual-sum&projection=nested', '=id-product.id-
 }
 assert.equal(read('#graph').focused, false)
 assert.equal(read('#selected=constructor&view=-1').selected, 'Applicative')
-assert.equal(read('#selected=Monad&compare=1&a=Monad&b=Monad').b, 'Bind')
-for (const old of ['#graph','#graph=functor','#page=functor','#view=1','#view=graph'])
+assert.equal(read('#selected=Monad&gemini=1&a=Monad&b=Monad').b, 'Bind')
+for (const old of ['#graph','#graph=functor','#page=functor','#view=1','#view=graph',
+  '#compare=1&a=Monad&b=Apply','#findings','#mondrian','#bifrost','#errata','#errata&finding=note%2Ffoo',
+  '#gemini=0','#frontier=unknown','#frontier=constructor'])
   assert.equal(read(old).mode,'operations')
 for (const p of pages) {
   const state=read('#orion='+p.id)
@@ -65,10 +67,11 @@ for (const id of Object.keys(entries)) {
   for (let i = 0; i < 6; i++)
     for (const mode of ['standard', 'fine']) {
       const state = read(
-        '#' + new URLSearchParams({ selected: id, view: i, mode, compare: 1, a: 'Unit & join', b: 'Monad' }),
+        '#' + new URLSearchParams({ selected: id, view: i, mode, gemini: 1, a: 'Unit & join', b: 'Monad' }),
       )
       assert.equal(state.selected, id)
-      assert.equal(state.mode, 'compare')
+      assert.equal(state.mode, 'gemini')
+      assert.match(writeRoute(state),/^#gemini=1&/)
       assert.equal(state.a, 'Unit & join')
       assert.equal(state.b, 'Monad')
       assert(state.page.slots.includes(slotOf(id)))

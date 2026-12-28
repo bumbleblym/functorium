@@ -1,5 +1,5 @@
 import { inventory, citation, journey } from './findings.js'
-import { findingViews } from './model.js'
+import { findingViews, writeRoute } from './model.js'
 import { counted, esc } from './markup.js'
 import { icon } from './icons.js'
 import { dock, symbols, elevator, road, sky, course, bearing, navigate, duration, passage } from './stations.js'
@@ -7,7 +7,7 @@ import { dock, symbols, elevator, road, sky, course, bearing, navigate, duration
 const floors=['Carriers','Laws','Classes','Edges','Parallels']
 const subtitles=['What changes with the carrier','Where an equation fails','Where the laws split a class','Separators and implications','Axes, duals and families of operations']
 export const levelHeader=i=>'<header><small>Level '+i+'</small><h2>'+floors[i]+'</h2><p>'+subtitles[i]+'</p></header>'
-const link=(mode,id)=>'#'+mode+'&'+new URLSearchParams({finding:id})
+const link=(mode,finding)=>writeRoute({mode,finding})
 const inline=s=>esc(s).replace(/`([^`]+)`/g,'<code>$1</code>')
 const statuses=['Proved','Checked','Argued','Conjectured']
 const levels={LawErratum:'Law correction',ClassErratum:'Class correction',LawClaim:'Law claim'}
@@ -79,7 +79,7 @@ const stopName=({title,date})=>esc(title)+(date?' <time datetime="'+esc(date)+'"
 
 export function milestone(m,i,byId) {
   const topics=[...(m.introduced??[]).map(esc),...(m.views??[]).map(view=>
-    '<a href="#'+esc(view)+'">'+esc(findingViews[view])+'</a>')]
+    '<a href="'+esc(link(view))+'">'+esc(findingViews[view])+'</a>')]
   const notes=m.unlocks.filter(id=>!byId.has(id)).map(k=>{
     const {heading,href,text}=citation(k)
     const corner=journey.corners[k.split('/')[1]]
@@ -111,7 +111,7 @@ export const matches=(r,f)=> (!f.status||f.status===r.status) &&
     ...(r.prior??[]).flat(),...(r.related??[]).flat()].join(' ').toLowerCase().includes(f.search.toLowerCase()))
 const includes=(r,f)=>(!f.status||r.status===f.status)&&(matches(r,f)||r.children.some(n=>matches(n,{search:f.search})))
 
-export function showFindings(root,{mode,finding}){
+export function showFrontier(root,{mode,finding}){
   const all=inventory()
   const list=all.filter(r=>r.pages.includes(mode))
   const byId=new Map(all.map(r=>[r.id,r]))
@@ -122,9 +122,9 @@ export function showFindings(root,{mode,finding}){
   root._viewSize?.disconnect()
   root.innerHTML=`${symbols}<div class="findInner"><div class="findHead">
     <nav class="findTabs" aria-label="Frontier">
-    ${Object.entries(findingViews).map(([key,label])=>'<a href="#'+key+'" '+(key===mode?'aria-current="page"':'')+'>'+label+'</a>').join('')}
+    ${Object.entries(findingViews).map(([key,label])=>'<a href="'+esc(link(key))+'" '+(key===mode?'aria-current="page"':'')+'>'+label+'</a>').join('')}
     </nav>
-    ${single?'<a href="#'+mode+'">← All findings</a>':`<div class="findFilters">
+    ${single?'<a href="'+esc(link(mode))+'">← All findings</a>':`<div class="findFilters">
       <input type="search" placeholder="Search findings" aria-label="Search findings">
       ${selector('status','Status',statuses)}
 </div>`}

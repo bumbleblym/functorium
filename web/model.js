@@ -119,18 +119,19 @@ export const findingViews={mondrian:'Mondrian',bifrost:'Bifrost',errata:'Errata'
 export function readRoute(hash, nearest) {
   const p = new URLSearchParams(hash.slice(1))
   const edge = pairs.get((p.get('edge') ?? '').split('~').sort().join('~')) ?? null
-  const preferred = pageById(p.get(p.has('compare')?'page':'orion'))
+  const gemini = p.get('gemini') === '1'
+  const preferred = pageById(p.get(gemini?'page':'orion'))
   const valid = (key) => entries[p.get(key)]?.id
   const layer = hasLayers && p.get('layer')==='proposed' ? 'proposed' : 'current'
   const requested = p.get('selected')
   const migrated = candidates.has(requested) ? requested : renames.get(requested)
   const extra = candidates.has(migrated) ? migrated : null
   const selected = extra ?? valid('selected') ?? preferred?.start ?? 'Applicative'
-  const page = p.has('orion') && !p.has('compare') && preferred && unionOf(preferred).slots.includes(slotOf(selected)) ? preferred : locate(selected, preferred)
+  const page = p.has('orion') && !gemini && preferred && unionOf(preferred).slots.includes(slotOf(selected)) ? preferred : locate(selected, preferred)
   const point = byId.get(p.get('atlas') ?? p.get('operations')) ?? edge?.a ?? initialPoint
   const slice = slices.get(p.get('slice'))?.id ?? 'cube'
-  const view=Object.keys(findingViews).find(key=>p.has(key))
-  const mode = view ?? (p.has('compare') ? 'compare' : slice !== 'cube' ? 'table'
+  const view = Object.keys(findingViews).find(key => key === p.get('frontier'))
+  const mode = view ?? (gemini ? 'gemini' : slice !== 'cube' ? 'table'
     : p.has('orion') ? 'orion' : 'operations')
   const operation = operationId(p.get('op')) ?? null
   const a = valid('a') ?? 'Applicative'
@@ -152,7 +153,11 @@ export function readRoute(hash, nearest) {
 }
 
 export function writeRoute({ page, layer, selected, focused, hidden, mode, finding, a, b, point, projection, system, edge, slice, operation }) {
-  if (Object.hasOwn(findingViews,mode)) return '#'+mode+(finding?'&'+new URLSearchParams({finding}):'')
+  if (Object.hasOwn(findingViews,mode)) {
+    const p = new URLSearchParams({frontier:mode})
+    if (finding) p.set('finding',finding)
+    return '#' + p
+  }
   if (mode === 'operations' || mode === 'table') {
     const p = new URLSearchParams({ atlas: point.id })
     if (mode === 'table') p.set('slice', slice)
@@ -163,14 +168,14 @@ export function writeRoute({ page, layer, selected, focused, hidden, mode, findi
     if (projection) p.set('projection', projection)
     return '#' + p
   }
-  const p = new URLSearchParams(mode==='compare' ? {page:page.id} : {orion:page.id})
+  const gemini = mode === 'gemini'
+  const p = new URLSearchParams(gemini ? {gemini:'1',page:page.id} : {orion:page.id})
   if (layer==='proposed') p.set('layer','proposed')
-  if (focused || mode === 'compare') p.set('selected', selected)
+  if (focused || gemini) p.set('selected', selected)
   if (operation) p.set('op', operation)
-  if (!focused && mode === 'compare') p.set('focus', '0')
+  if (!focused && gemini) p.set('focus', '0')
   for (const pkg of libraries) if (hidden.has(pkg)) p.append('hide', pkg)
-  if (mode === 'compare') {
-    p.set('compare', '1')
+  if (gemini) {
     p.set('a', a)
     p.set('b', b)
   }

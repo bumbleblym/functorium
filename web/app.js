@@ -1,5 +1,5 @@
 import { findingViews } from './model.js'
-import { showFindings } from './elevator.js'
+import { showFrontier } from './elevator.js'
 import { icon } from './icons.js'
 import { counted, shapeRow, classLabel, codeBlock, esc, fmt, lawMarkup, domainDetails, referenceText } from './markup.js'
 import { bindSheetGestures } from './sheet.js'
@@ -867,7 +867,7 @@ function nearest(id){
  let row=contrasts.find(([x,y])=>x===id||y===id);
  return row?row[0]===id?row[1]:row[0]:entries[id].parents[0]||childrenOf(id)[0]||'Functor';
 }
-function compare(a,b){drawer=false;update({a,b,mode:'compare'})}
+function compare(a,b){drawer=false;update({a,b,mode:'gemini'})}
 function overview(a,b){
  const match=contrasts.find(([x,y])=>x===a&&y===b||x===b&&y===a);
  if(match)return fmt(match[2]);
@@ -914,13 +914,13 @@ function compareContexts(a,b) {
    details+'</section>'
 }
 let comparison
-function renderCompare(){
+function renderGemini(){
  const {a,b}=state, data=[entries[a],entries[b]];
  // The two articles depend only on their identities. Returning to the
  // same comparison preserves open disclosures and materialised sources.
  if(comparison?.a===a && comparison.b===b)return
  comparison={a,b}
- $('#compare').innerHTML='<div class="compareInner"><div class="compareTitle"><h1>Compare typeclasses</h1><button class="outline" id="goBack">'+icon('orion')+'Orion</button></div>'+
+ $('#gemini').innerHTML='<div class="geminiInner"><div class="geminiTitle"><h1>Gemini</h1><button class="outline" id="goBack">'+icon('orion')+'Orion</button></div>'+
  '<div class="suggestions">'+contrasts.slice(1,6).map(([l,r])=>'<button data-pair="'+l+','+r+'" class="'+(a===l&&b===r?'on':'')+'">'+l+' <span>/</span> '+r+'</button>').join('')+'</div>'+
  '<div class="pickRow">'+pick(a,'a')+'<button class="iconBtn" id="swap" title="Swap sides" aria-label="Swap sides">'+icon('swap')+'</button>'+pick(b,'b')+'</div>'+
  '<div class="contrast">'+overview(a,b)+'</div>'+compareMethods(a,b)+compareContexts(a,b)+'<div class="cRow intro">'+data.map(d=>'<div class="col">'+crumb(d)+'<p class="lead">'+esc(d.description)+'</p></div>').join('')+'</div>'+
@@ -929,7 +929,7 @@ function renderCompare(){
    <div class="cRow">${data.map(d => `<div class="col">${section.render(d)}</div>`).join('')}</div>
  </section>`).join('')+
  '</div>';
- $('#compare').scrollTop=0;
+ $('#gemini').scrollTop=0;
  $('#swap').onclick=()=>compare(b,a);$('#goBack').onclick=()=>update({mode:'orion'});
  for(let el of $$('[data-pair]'))el.onclick=()=>compare(...el.dataset.pair.split(','));
  for(let el of $$('[data-pick]'))el.onclick=()=>search(el.dataset.pick);
@@ -1077,18 +1077,20 @@ function render(old){
    showSlice(ops?'cube':state.slice,before)
  $('#explore').hidden=!g
  const reading=findingViews[state.mode]
- $('#findings').hidden=!reading
- $('#toFindings').setAttribute('aria-current',!!reading)
- $('#compare').hidden=state.mode!=='compare'
+ $('#frontier').hidden=!reading
+ $('#toFrontier').setAttribute('aria-current',!!reading)
+ $('#gemini').hidden=state.mode!=='gemini'
  $('#toOperations').setAttribute('aria-current',ops||table)
  const helpLabel = ops ? 'Reading the cubes' : 'Orion guide and sources'
  $('#guide').title=helpLabel
  $('#guide').setAttribute('aria-label',helpLabel)
  $('#toOrion').setAttribute('aria-current',g)
- $('#toCompare').setAttribute('aria-current',state.mode==='compare')
+ $('#toGemini').setAttribute('aria-current',state.mode==='gemini')
  if (state.operation) lastOperation=state.operation
  else if (!lastOperation || ops || old?.mode==='operations') lastOperation=state.point.operation
- document.title=reading?reading+' · Functorium':(table?slices.get(state.slice).name:ops?'Atlas':g?'Orion · '+orionTitle():state.a+' vs '+state.b)+' · Functorium'
+ const title=reading?'Frontier · '+reading:table?slices.get(state.slice).name:ops?'Atlas':
+   g?'Orion · '+orionTitle():'Gemini · '+state.a+' vs '+state.b
+ document.title=title+' · Functorium'
  if(ops)operationsView.show(state,false)
  else if(table){
    $('#sliceContent').innerHTML=tableView(slices.get(state.slice),state.focused?slotOf(state.selected):null,state.operation)
@@ -1106,8 +1108,8 @@ function render(old){
    if(!same)showDetails()
    mounted={state,lastOperation}
    setDrawer()
- }else if(reading)showFindings($('#findings'),state)
- else renderCompare()
+ }else if(reading)showFrontier($('#frontier'),state)
+ else renderGemini()
 }
 $('#slice').innerHTML=[...slices.values()].map(s=>
   `<option value="${s.id}">${esc(s.name)}</option>`).join('')
@@ -1118,8 +1120,8 @@ $('#toOrion').onclick=()=>{
  drawer=false
  update({mode:'orion'})
 }
-$('#toFindings').onclick=()=>{if(!findingViews[state.mode])update({mode:'mondrian',finding:null})}
-$('#toCompare').onclick=()=>{if(state.mode!=='compare'){if(candidates.has(state.selected)||state.a===state.selected||state.b===state.selected)compare(state.a,state.b);else compare(state.selected,nearest(state.selected))}};
+$('#toFrontier').onclick=()=>{if(!findingViews[state.mode])update({mode:'mondrian',finding:null})}
+$('#toGemini').onclick=()=>{if(state.mode!=='gemini'){if(candidates.has(state.selected)||state.a===state.selected||state.b===state.selected)compare(state.a,state.b);else compare(state.selected,nearest(state.selected))}};
 function help(){
  if(state.mode==='operations')operationsView.notation()
  else guide()

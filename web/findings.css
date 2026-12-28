@@ -14,7 +14,7 @@
  .top .actions .iconBtn,.top .actions #searchBtn{width:29px}
 }
 
-#findings{height:calc(100% - var(--h));overflow:auto;overflow-anchor:none;scrollbar-gutter:stable both-edges;font-size:var(--font-md)}
+#frontier{height:calc(100% - var(--h));overflow:auto;overflow-anchor:none;scrollbar-gutter:stable both-edges;font-size:var(--font-md)}
 .findInner{max-width:1440px;margin:auto;container-type:inline-size}
 .stationSymbols{width:0;height:0;position:absolute}
 .findHead,.findTabs,.findFilters,.findFilters label,.findingMeta,.findingPlace{display:flex;align-items:center;gap:14px}

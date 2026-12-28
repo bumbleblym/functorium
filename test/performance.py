@@ -21,7 +21,7 @@ def check_budget(browser, url):
 
     errors = []
     for name, path, ready in [('Atlas', '#atlas', '#vertices .chosen'),
-                               ('Compare', '#compare=1', '#compare .cSection'),
+                               ('Gemini', '#gemini=1', '#gemini .cSection'),
                                ('Orion', '#orion=functor', '#nodes .node')]:
         page = browser.new_page(viewport=dict(width=1280, height=800))
         page.on('pageerror', lambda e: errors.append(str(e)))
@@ -45,7 +45,7 @@ def check_budget(browser, url):
       const frame=()=>new Promise(r=>requestAnimationFrame(()=>r(performance.now())))
       const canvas=document.querySelector('#canvas'), plane=document.querySelector('#plane')
       const positions=new Set(), times=[], work=[], viewNames=new Set()
-      const views=['#toCompare','#toOperations','#toOrion']
+      const views=['#toGemini','#toOperations','#toOrion']
       let start=await frame()
       for(let i=0;i<48;i++){
         if(pan){
