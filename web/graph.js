@@ -513,7 +513,7 @@ function fanPaths(graph,edges,ports,paths) {
     const [x,y]=graph.coords[e.from], [u,v]=graph.coords[e.to]
     const end=path?.[1] ?? ports.get(e) ?? [u,v-topPort]
     const dx=end[0]-x, dy=end[1]-y
-    if (dy>=2*inset && Math.abs(dx)>Math.max(3.5*dy,nodeW(e.from)/2+ramp+inset))
+    if (dy>=2*inset && Math.abs(dx)>Math.max(3*dy,nodeW(e.from)/2+ramp+inset))
       fans.push({e,key,path,end,dx})
   }
   for (const group of Map.groupBy(fans,f=>f.e.from+'/'+Math.sign(f.dx)).values()) {
