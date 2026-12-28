@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict'
 import {catalogue as c, lawAddress, lawReadings} from '../dist/data.js'
 import {inventory,citation,journey,credit,result} from '../dist/findings.js'
-import {course,dock,bearing,allocate,world,road as starMap,duration,ease,sky,navigate} from '../dist/stations.js'
+import {course,dock,bearing,allocate,world,road as starMap,duration,ease,sky,planet,navigate} from '../dist/stations.js'
 import issued from '../dist/planets.json' with { type: 'json' }
 import {novel,upstream,road,publishedDesigns} from './reviewed.mjs'
 import {findingViews, readRoute, writeRoute} from '../dist/model.js'
@@ -312,7 +312,7 @@ function auditRoad(plan,reviewedStops=road){
   assert.deepEqual(render(plan.milestones.toReversed()),planets.toReversed())
   assert(planets.some(p=>p.includes('A33'))&&planets.some(p=>!p.includes('A33')))
   assert(!/sky-(bird|cloud|plane)/.test(sky(plan.milestones[0].id)))
-  for(const {id} of plan.milestones)assert(sky(id).includes(`data-planet="${issued[id]}"`))
+  for(const {id} of plan.milestones)assert(planet(id).includes(`data-planet="${issued[id]}"`))
   assert(duration(5200,500)>duration(500,500)&&duration(500,500)>1000)
   assert.equal(duration(-1300,600),duration(1300,600))
   assert(ease(.1)<.02&&ease(.9)>.98&&ease(.5)===.5)

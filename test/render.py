@@ -3936,6 +3936,31 @@ def check_findings(browser, url):
         assert page.locator('.position').is_hidden() and page.locator('#destinations').is_hidden()
         layout()
 
+    def launch_geometry(craft):
+        # In a single camera move every distance from the horizon and
+        # every dimension is multiplied by the very same scale.
+        return page.evaluate("""craft=>{
+          const box=s=>document.querySelector(s).getBoundingClientRect()
+          const ground=box('.planet')
+          const parts=craft==='.ship'?[craft,'.pad']:[craft,'.cable']
+          const geometry=parts.flatMap(s=>{
+            const b=box(s)
+            return [b.x+b.width/2-ground.x-ground.width/2,b.y-ground.y,b.width,b.height]
+          })
+          return [ground.width,ground.height,...geometry]
+        }""",craft)
+
+    def check_launch(craft):
+        before=launch_geometry(craft)
+        root.evaluate("e=>e.scrollTop-=document.querySelector('.stations').offsetHeight*.25")
+        page.wait_for_function("()=>getComputedStyle(document.querySelector('.launchTitle')).opacity<.6")
+        after=launch_geometry(craft)
+        ratio=after[0]/before[0]
+        assert ratio>1.1 and page.locator('.planet').evaluate("el=>+getComputedStyle(el).opacity>0")
+        assert all(abs(y-ratio*x)<1.1 for x,y in zip(before,after)), (craft,before,after)
+        root.evaluate("e=>e.scrollTop=e.scrollHeight")
+        page.wait_for_function("()=>+getComputedStyle(document.querySelector('.launchTitle')).opacity===1")
+
     def travel(control):
         before = root.evaluate("e=>e.scrollTop")
         index=control.get_attribute("data-stop")
@@ -4073,6 +4098,7 @@ def check_findings(browser, url):
             box = lift.bounding_box()
             return box["x"]+box["width"]/2
         assert abs(center()-w/2)<2
+        check_launch(".cab")
         page.locator("#frontier").evaluate("e=>e.scrollTop-=document.querySelector('.stations').offsetHeight*.19")
         page.wait_for_function("()=>document.querySelector('.stations.departing') && getComputedStyle(document.querySelector('.launchTitle')).opacity<1")
         assert page.locator(".launchTitle").evaluate("e=>+getComputedStyle(e).opacity>0")
@@ -4148,6 +4174,7 @@ def check_findings(browser, url):
         for selector in ('.launchTitle', '.begin', '.ship'):
             box=page.locator(selector).bounding_box()
             assert abs(box['x']+box['width']/2-w/2)<2, (selector,box)
+        check_launch(".ship")
         launch=page.locator('.ship').bounding_box()
         assert launch['y']>sky['y']+sky['height']*.5
         # The ship rests on the first planet's pad across aspect ratios.

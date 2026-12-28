@@ -31,7 +31,7 @@ const scenery=Object.keys(icons).map((kind,i)=>
   `<div class="scenery" aria-hidden="true" data-sky="${i}">${range(2,j=>
     `<div class="flypast ${kind}${(i+j)%2?' reverse':''}" style="--height:${j?69-i*4:21+i*3}%;--delay:${j?-2:-6}s">
       <svg viewBox="0 0 36 32"><use href="#sky-${kind}"/></svg></div>`)}</div>`).join('')
-const planet=home=>`<svg class="planet" ${home?`data-planet="${issued[home]}"`:''} preserveAspectRatio="none" viewBox="-500 -120 1000 300" aria-hidden="true" ${trace}>
+export const planet=home=>`<svg class="planet" ${home?`data-planet="${issued[home]}"`:''} preserveAspectRatio="none" viewBox="-500 -120 1000 300" aria-hidden="true" ${trace}>
   <defs><radialGradient id="air"><stop offset=".94" stop-color="currentColor" stop-opacity=".03"/>
   <stop offset=".956" stop-color="currentColor" stop-opacity=".26"/><stop offset="1" stop-color="currentColor" stop-opacity="0"/></radialGradient>
   <linearGradient id="earth" x2="0" y2="1"><stop stop-color="currentColor" stop-opacity=".23"/><stop offset=".86" stop-color="currentColor" stop-opacity="0"/></linearGradient>
@@ -49,7 +49,7 @@ const planet=home=>`<svg class="planet" ${home?`data-planet="${issued[home]}"`:'
 </svg>`
 export function sky(home){
   return `<svg class="starlight" aria-hidden="true" fill="currentColor">${stars}</svg>
-    ${planet(home)}${home?'':scenery}`
+    ${home?'':scenery}`
 }
 export function elevator(){
   return `<div class="cable"></div><svg class="cab" viewBox="-28 -48 56 96" ${trace} aria-hidden="true">

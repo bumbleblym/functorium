@@ -2,7 +2,7 @@ import { inventory, citation, journey } from './findings.js'
 import { findingViews, writeRoute } from './model.js'
 import { prose, esc } from './markup.js'
 import { icon } from './icons.js'
-import { dock, symbols, elevator, road, sky, course, bearing, navigate, duration, ease } from './stations.js'
+import { dock, symbols, elevator, road, sky, planet, course, bearing, navigate, duration, ease } from './stations.js'
 
 const floors=['Carriers','Laws','Classes','Edges','Parallels']
 const subtitles=['What changes with the carrier','Where an equation fails','Where the laws split a class','Separators and implications','Axes, duals and families of operations']
@@ -168,7 +168,8 @@ export function showFrontier(root,{mode,finding}){
          <p>${launchSummary(walk,chosen)}</p>
         </div>
         <button class="vehicle" inert aria-label="${jump}" aria-expanded="false" aria-controls="destinations">
-          ${walk?road(stops,points):elevator()}<span class="position"><b></b>⌄</span></button>
+          <span class="launchScene" aria-hidden="true">${planet(walk&&stops[0].id)}
+            ${walk?road(stops,points):elevator()}</span><span class="position"><b></b>⌄</span></button>
         <button class="begin" data-stop="${stops.findIndex(s=>walk||s.stars.length)}">${walk?'Continue the journey':'Start the ascent'} ↑</button>
         <div id="destinations" hidden>${buttons.reverse().join('')}</div>
       </aside>`:''
@@ -198,6 +199,7 @@ export function showFrontier(root,{mode,finding}){
     const stream=body.querySelector('.findingStream')
     const scenes=[...panel.querySelectorAll('.scenery')]
     const picker=panel.querySelector('.position')
+    const camera=panel.querySelector('.launchScene')
     const cab=panel.querySelector('.cab')
     const start=panel.querySelector('.begin')
     start.disabled=!sections.length
@@ -227,7 +229,12 @@ export function showFrontier(root,{mode,finding}){
       const h=panel.offsetHeight
       const altitude=root.scrollHeight-root.clientHeight-root.scrollTop
       const t=Math.min(1,Math.max(0,altitude/h))
-      const ascent=t*t*(3-2*t)
+      const smooth=x=>x*x*(3-2*x)
+      const ascent=smooth(t)
+      // The rocket and elevator are at rest in the same coordinate system
+      // as the horizon until it fades out. Then open up the map for flight.
+      const zoom=1+.55*smooth(Math.min(1,t*2))
+      const flight=smooth(Math.max(0,(t-1/3)*1.5))
       const bottom=panel.getBoundingClientRect().bottom
       const landings=sections.map(s=>bottom-s.getBoundingClientRect().bottom)
       const progress=walk?bearing([-altitude,...landings]):0
@@ -247,10 +254,16 @@ export function showFrontier(root,{mode,finding}){
       const high=Math.min(1,(i+fraction)/(floors.length-1))
       panel.style.setProperty('--depth',walk?1:Math.max(0,high*2.5-1.5))
       stars.style.transform=`translateY(${ascent*85+(walk?progress/stops.length:high)*200}px)`
-      if(walk)navigate(vehicle,points,progress)
-      else {
-        const dy=h*(.2-.07*ascent-.44*(i+fraction)/floors.length)
-        cab.style.transform=`translateY(${dy}px) scale(${1+.32*ascent})`
+      camera.style.transform=`translateY(${walk?0:-h*.07*ascent}px) scale(var(--zoom))`
+      camera.style.setProperty('--zoom',zoom)
+      camera.style.setProperty('--flight',flight)
+      if(walk){
+        // Leave the pad only after the camera move. At the first stop
+        // rejoin the unmodified scroll bearing for all the planet hops.
+        navigate(vehicle,points,progress<1?flight:progress)
+      }else {
+        const dy=h*(.2-.44*(i+fraction)/floors.length/zoom)
+        cab.style.transform=`translateY(${dy}px)`
       }
       if(!menu.hidden)pinMenu()
       if(i===active)return
