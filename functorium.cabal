@@ -47,7 +47,7 @@ library
     Functorium.Law, Functorium.Laws,
     Functorium.Dual, Functorium.Universe, Functorium.Variance,
     Functorium.Ty, Functorium.Normal, Functorium.Law.Syntax,
-    Functorium.Constructors, Functorium.Declarations, Functorium.Reification,
+    Functorium.Constructors, Functorium.Contexts, Functorium.Declarations, Functorium.Reification,
     Functorium.Constructions
   other-modules: Functorium.Functors, Functorium.LawExchange
   build-depends:

@@ -16,6 +16,7 @@ import Functorium.ClassEntry (Note (..), attachDescriptions, resolveIdentifier, 
 import Functorium.Law (LawF (Law), Conclusion (..), Term (..), Premise (..))
 import Data.List.NonEmpty (NonEmpty (..))
 import qualified Functorium.Declarations as D
+import qualified Functorium.Contexts as Contexts
 import qualified Functorium.InstanceAudit as Audit
 import Functorium.Universe (localIds)
 import Functorium.Evidence (derivedOwner, indexSignatures)
@@ -293,6 +294,36 @@ checkInstances = do
       mentions label = any (headIs label) . rows
       ctor n = maybe (error "missing constructor") id (known n)
       notes = [Note ["Kleisli a"] "Maybe",Note ["Kleisli a"] "List"]
+  let pairRows c = [i | i <- rows c,D.headKey i == Just ["(,) a"]]
+      req c x = D.Requires [] [] (Class (D.className c) [v x])
+      sample args cs = D.InstanceDecl cs C.Apply [App (Former (Tensor Product)) (map v args)]
+      gap = Contexts.missing
+  check "the actual pair contexts align m with a and entail in only one direction" $
+    case (pairRows C.Apply,pairRows C.Applicative) of
+      ([p],[q]) -> gap p q == Just ["Monoid a"] && gap q p == Just []
+      _ -> False
+  check "align the entire head, preserve argument positions and follow transitive parents" $
+    let m = sample "xy" [req C.Monad 'x',D.Assumes (v 'y')]
+        local = D.Requires [Binder (name 't') Type] [] (Class (D.className C.Monoid) [v 't'])
+    in gap m (sample "ba" [req C.Functor 'b',D.Assumes (v 'a')]) == Just [] &&
+       gap m (sample "ba" [req C.Functor 'a']) == Just ["Functor b"] &&
+       gap m (sample "ba" [D.Assumes (v 'b')]) == Just ["a"] &&
+       gap m (sample "aa" []) == Nothing &&
+       gap m (sample "ab" [local]) == Nothing &&
+       gap (sample "ab" [local]) m == Nothing &&
+       gap (sample "ab" [req C.Functor 'c']) m == Nothing
+  check "a separating semigroup needs associativity, distinct values and no unit" $
+    Contexts.separates [False,True] const &&
+    not (Contexts.separates [False,True] (||)) &&
+    not (Contexts.separates [False,True] (\x y -> not (x || y))) &&
+    not (Contexts.separates [False] const)
+  check "the pair model confirms the Apply side only, with a missing Monoid" $
+    case [ (cs,gs,models) | (["(,) a"],cs,gs,models) <- Contexts.contextGaps ] of
+      [(cs,gs,[(C.Apply,C.Applicative,_)])] ->
+        let sees c ix = c `elem` map (cs !!) ix
+        in any (\(p,l,r) -> p=="Monoid a" && sees C.Apply l && sees C.Applicative r) gs &&
+           not (any (\(_,l,r) -> sees C.Applicative l && sees C.Apply r) gs)
+      _ -> False
   check "all declarations remain in evidence and exactly the public keys are exported" $
     and [all ((== c) . D.instanceClass) (rows c) &&
          List.sort [key | C.DeclaredInstance key _ _ <- exported c] ==

@@ -12,6 +12,7 @@ import qualified Data.Text as Text
 import qualified Functorium.Guide as G
 import qualified Functorium.Normal as N
 import qualified Functorium.Declarations as D
+import qualified Functorium.Contexts as Contexts
 import qualified Functorium.Edges as E
 import Functorium.ClassEntry (superclassEdges)
 import Functorium.Evidence
@@ -188,6 +189,7 @@ atlas concepts = M.Atlas
   , M.atlasPairs = toJSON E.comparisons
   , M.atlasInteractions = toJSON (map (I.interactionJSON key) I.interactions)
   , M.atlasRoundTripCases = toJSON I.roundTripCases
+  , M.atlasContextGaps = Contexts.contextGaps
   , M.atlasDisagreements = toJSON
       [object ["operation" .= key t, "instance" .= inst, "left" .= a, "right" .= b, "law" .= e]
       | (t,inst,a,b,e) <- I.disagreements]

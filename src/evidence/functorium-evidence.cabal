@@ -42,6 +42,7 @@ library
     Functorium.Identifiers
     Functorium.Constructors
     Functorium.Declarations
+    Functorium.Contexts
     Functorium.Reification
     Functorium.SignatureIndex
     Functorium.SignatureIndex.Compile

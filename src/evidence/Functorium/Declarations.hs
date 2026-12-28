@@ -2,9 +2,9 @@
 
 module Functorium.Declarations
   ( module Functorium.Inventory
-  , headKey, headLabel, unexported, publicArgument, publicPredicate, packageVersions, sourceVersions, declarations, declaration, classKinds, checkDeclaration, classLabel, className, plainParent, ancestors, parameterKind ) where
+  , headKey, headVariables, headLabel, unexported, publicArgument, publicPredicate, packageVersions, sourceVersions, declarations, declaration, classKinds, checkDeclaration, classLabel, className, plainParent, ancestorPositions, ancestors, parameterKind ) where
 
-import Data.List (nub)
+import Data.List (elemIndex, nub)
 import Data.Functor.Const (Const(..))
 import Data.Functor.Identity (Identity(..))
 import qualified Data.Text as Text
@@ -54,9 +54,21 @@ plainParent (Super bs _ args) = null bs && all bare args
     bare (App (Var _) []) = True
     bare _ = False
 
+-- Track how each ancestor receives the original class arguments.
+-- A path can permute, repeat or project parameters at every step.
+ancestorPositions :: C.ClassId -> [(C.ClassId,[Int])]
+ancestorPositions cls = nub
+  [(a,map (via !!) ix)
+  | s@(Super _ p args) <- parents d, plainParent s
+  , Just via <- [traverse position args]
+  , (a,ix) <- (p,[0..length via-1]) : ancestorPositions p]
+  where
+    d = declaration cls
+    position (App (Var x) []) = elemIndex x [v | Binder v _ <- parameters d]
+    position _ = Nothing
+
 ancestors :: C.ClassId -> [C.ClassId]
-ancestors cls = nub [a | s@(Super _ p _) <- parents (declaration cls), plainParent s,
-                         a <- p : ancestors p]
+ancestors = nub . map fst . ancestorPositions
 
 -- A class constraint licenses an action only for the parameter to
 -- which it applies. Follow that parameter through direct superclasses.
@@ -148,13 +160,19 @@ publicPredicate eq = fmap publicArgument eq
 headLabel :: InstanceDecl -> [Text]
 headLabel = runIdentity . headNames Identity
 
+-- Assign variables once in first-occurrence order across all arguments.
+-- An instance context must use the very same renaming as its head key.
+headVariables :: InstanceDecl -> Map.Map Name Name
+headVariables i = Map.fromList (zip (nub (concatMap vars (instanceArguments i))) (map singletonName ['a'..]))
+  where
+    vars (App h xs) = [x | Var x <- [h]] ++ concatMap vars xs
+    vars _ = []
+
 headNames :: Applicative f => (Head -> f Head) -> InstanceDecl -> f [Text]
 headNames identity i = traverse (fmap renderTy . rename) args
   where
     args = instanceArguments i
-    vars (App h xs) = [x | Var x <- [h]] ++ concatMap vars xs
-    vars _ = []
-    env = Map.fromList (zip (nub (concatMap vars args)) (map singletonName ['a'..]))
+    env = headVariables i
     rename (App (Var x) xs) = App (Var (env Map.! x)) <$> traverse rename xs
     rename (App h xs) = App <$> identity h <*> traverse rename xs
     rename _ = error "Unexpected binder in GHC instance head"

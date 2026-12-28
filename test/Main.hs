@@ -752,6 +752,8 @@ checkCatalogue = do
       classRefs c = concatMap identifiers (laws (documentation (concepts catalogue Map.! Class c)))
       erase (MethodRef Category "id") = builtin QId
       erase ref = ref
+  check "the exported separators come from the GHC reading" $
+    isLeft (checkBuild catalogue { atlas = (atlas catalogue) { atlasContextGaps = [] } })
   check "an interaction references a book law on the named carrier" $
     let orphan = JSON.object ["instance" JSON..= (["base:Data.List.List"] :: [Text.Text]),
           "laws" JSON..= [LawRef (ClassOwner Alt) "not in the book"]]

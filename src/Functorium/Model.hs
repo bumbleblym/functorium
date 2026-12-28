@@ -31,6 +31,7 @@ import Data.Text (Text)
 import qualified Data.Text as Text
 import Functorium.Evidence (providers)
 import Functorium.Declarations (packageVersions)
+import qualified Functorium.Contexts as Contexts
 import qualified Functorium.InstanceAudit as Audit
 import Functorium.Identifiers
 import Functorium.Law
@@ -101,6 +102,7 @@ data Atlas = Atlas
   , atlasPairs :: Value
   , atlasInteractions :: Value
   , atlasRoundTripCases :: Value
+  , atlasContextGaps :: [Contexts.Gap]
   , atlasDisagreements :: Value
   } deriving (Eq, Show, Generic)
 
@@ -190,6 +192,7 @@ checkBuild = fmap (const ()) . checkedExport
 -- reconstruction also checks attributes projected out of the wire format.
 checkedExport :: Catalogue -> Either Text BL.ByteString
 checkedExport c = do
+  unless (atlasContextGaps (atlas c) == Contexts.contextGaps) (Left "Changed context comparisons")
   unless (proposalEvidence c == H.currentEvidence) (Left "Changed hierarchy evidence")
   unless (packages c == Map.fromList packageVersions) (Left "Unexpected package versions")
   let instanceId (DeclaredInstance key _ _) = Just key
