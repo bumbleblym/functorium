@@ -1036,7 +1036,10 @@ added. Regenerating the review cannot replace an existing design, even
 for a retired milestone.
 Extend the road across multiple blocks and compare each pair’s silhouettes,
 rings, moons and surface markings independently of colour or SVG spelling.
-Reject even a pair differing only in silhouette. Compare the partial curves with samples along the finished route.
+Reject even a pair differing only in silhouette. Compare the partial curves
+with samples along the finished route. Measure the alternating bows on
+the SVG at mid-hop. Check the bank on both sides of every join, linear
+altitude under scroll, clearance of rings and moons, and planet spread.
 The ship must stay at the tip through launch, jumps and scrolling both ways
 inside a stage. A jump across the full journey must finish within three seconds.
 Sample the actual scroll in both directions. Bound each step as a fraction

@@ -364,13 +364,38 @@ function auditRoad(plan,reviewedStops=road){
     const u=1-t,weights=[u**3,3*u*u*t,3*u*t*t,t**3]
     return [0,1].map(k=>points.reduce((sum,p,i)=>sum+weights[i]*p[k],0))
   }
+  const centres=[...starMap(plan.milestones,points).matchAll(
+    /data-star="\d+"[^>]+transform="translate\(([-.\d]+) ([-.\d]+)\) scale\(([.\d]+)\)"/g
+  )].map(match=>match.slice(1).map(Number))
+  assert.equal(centres.length,points.length)
+  for(const [i,[x,,scale]] of centres.entries()){
+    assert(Math.abs(x)>75 && Math.abs(x)+35*scale<=110,'spread planets and fit the outer ring')
+    if(i)assert(x*centres[i-1][0]<0)
+  }
+  const slope=([x,y],[u,v])=>(u-x)/(y-v)
   for(const [i,curve] of route.curves.entries()){
-    const start=route.stops[i]
-    assert.equal(curve[0][0],start[0])
-    assert.equal(curve[1][0],curve[2][0])
+    const start=route.stops[i],end=curve[2],leg=[start,...curve]
+    if(!i)assert.equal(curve[0][0],start[0])
+    else{
+      const entry=slope(start,curve[0]),exit=slope(route.curves[i-1][1],start)
+      assert(Math.abs(entry-exit)<1e-8,'no snap in the bank at a milestone')
+      const length=Math.hypot(end[0]-start[0],end[1]-start[1])
+      const bow=sample(leg,.5)[0]-(start[0]+end[0])/2
+      assert(Math.abs(bow/length-(i%2?-.25:.25))<1e-8,'alternate a quarter chord out')
+    }
+    // Enclose the exhaust and fins in a radius of 25, the rings and
+    // moons in 38. Include both the launch zoom and the planet scale.
+    for(let step=0;step<=32;step++){
+      const t=step/32,[x,y]=sample(leg,t)
+      const hull=25*(i?1:3-2*t)
+      for(const [u,v,scale] of centres)
+        assert(Math.hypot(u-x,v-y)>hull+38*scale,'clear each planet')
+    }
     for(const t of [.1,.5,.75,1]){
       const prefix=flight(i+t)
       assert.deepEqual(prefix.curves.slice(0,i),route.curves.slice(0,i))
+      assert(Math.abs(prefix.stops.at(-1)[1]-start[1]-t*(end[1]-start[1]))<1e-8,
+        'altitude follows the scroll fraction regardless of arc length')
       for(const u of [.25,.7,1]){
         const [x,y]=sample([start,...prefix.curves.at(-1)],u)
         const [a,b]=sample([start,...curve],t*u)

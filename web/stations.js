@@ -59,12 +59,17 @@ export function elevator(){
     <path stroke="var(--accent)" stroke-width="2" d="M-6 5L0-1L6 5M-6-2L0-8L6-2"/></svg>`
 }
 
+// Keep a constant rise/run ratio as the lengths vary. That gives
+// neighbouring arcs the same bank where they meet.
+const rise=3
 export function course(stops){
-  let y=0
+  let x=0,y=0
   return stops.map(({id},i)=>{
-    const next=seed('orbit/'+id)
-    if(i)y-=104+Math.round(next()*30)
-    return [(i%2?1:-1)*(19+Math.round(next()*7)),y]
+    const side=i%2?1:-1
+    const next=side*(18+Math.round(seed('orbit/'+id)()*4))
+    if(i)y-=rise*Math.abs(next-x)
+    x=next
+    return [x,y]
   })
 }
 
@@ -145,7 +150,7 @@ export function road(stops,points){
     <g class="chartStars"><path class="trail" stroke="var(--accent)" stroke-dasharray="3 6" stroke-width="2.5"/>
     ${stops.map(({id},i)=>{
       const [x,y]=points[i]
-      return `<g data-star="${i}" data-planet="${slots[id]}" transform="translate(${x+Math.sign(x)*48} ${y})">${world(id,slots)}</g>`
+      return `<g data-star="${i}" data-planet="${slots[id]}" transform="translate(${x+Math.sign(x)*60} ${y+20}) scale(.8)">${world(id,slots)}</g>`
     }).join('')}</g>
     <g class="wanderer">
       <g class="ship" fill="var(--bg)" stroke-width="2.8">
@@ -157,17 +162,23 @@ export function road(stops,points){
     </g></svg>`
 }
 export function navigate(svg,points,progress){
-  // Lift off from the centre. Each cubic has vertical tangents at the
-  // waypoints and linear altitude. Split the active cubic at t (de
-  // Casteljau), so its prefix, tip and tangent all describe the same flight.
+  // Bow away from the chord on the departure side. Moving both inner
+  // controls a third of the chord length sideways puts the midpoint a
+  // quarter length out. Lift off vertically and join the first bank.
   let x=0,y=140,angle=0,path=`M${x},${y}`
   for(let j=0;j<progress;j++){
     const [a,b]=points[j],t=Math.min(1,progress-j)
-    const dx=a-x,dy=b-y
-    path+=` C${x},${y+dy*t/3} ${x+dx*t*t},${y+2*dy*t/3}`
-    x+=dx*t*t*(3-2*t)
+    const dy=b-y,u=1-t
+    const offset=Math.sign(a)*dy*Math.hypot(1,1/rise)/3
+    const c=j?x+offset:x,d=a+offset
+    // Split the cubic at the scroll fraction (de Casteljau). Altitude
+    // is linear. The last interpolation gives both position and tangent.
+    const l=u*x+t*c,m=u*c+t*d,n=u*d+t*a
+    const p=u*l+t*m,q=u*m+t*n
+    path+=` C${l},${y+dy*t/3} ${p},${y+2*dy*t/3}`
+    x=u*p+t*q
     y+=dy*t
-    angle=Math.atan2(6*t*(1-t)*dx,-dy)*180/Math.PI
+    angle=Math.atan2(3*(q-p),-dy)*180/Math.PI
     path+=` ${x},${y}`
   }
   const chart=svg.querySelector('.chartStars')
