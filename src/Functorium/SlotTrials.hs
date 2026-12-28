@@ -48,10 +48,10 @@ cases :: Text -> Domain f -> IO (Cases f)
 cases name (Domain bound shapes see) = do
   let describe (Skeleton n make) = do
         let xs = make [0..n-1]
-        View _ form is <- see xs
-        pure (form <> render is,xs)
+        value <- see xs
+        pure (describeView value,xs)
   flat <- mapM describe shapes
-  let nested = [(outer <> render (map fst row),make (zipWith assign row offsets))
+  let nested = [(outer <> " containing [" <> T.intercalate ", " (map fst row) <> "]",make (zipWith assign row offsets))
                | ((outer,_),Skeleton n make) <- zip flat shapes
                , row <- sequence (replicate n (zip (map fst flat) shapes))
                , let sizes = [k | (_,Skeleton k _) <- row]
@@ -62,6 +62,10 @@ cases name (Domain bound shapes see) = do
 
 render :: Show a => a -> Text
 render = T.pack . show
+
+describeView :: Show a => View a -> Text
+describeView (View cut form positions) = T.unwords $
+  [form | not (T.null form)] ++ [render positions] ++ ["(prefix)" | cut]
 
 cross :: Inputs a -> Inputs b -> Inputs (a,b)
 cross xs ys = [(i <> " / " <> j,(x,y)) | (i,x) <- xs,(j,y) <- ys]
@@ -87,7 +91,7 @@ run ms domain see xs test = case xs of
             l@(View p _ _) <- see a
             r@(View q _ _) <- see b
             diff <- evaluate (difference l r)
-            let detail = input <> " → " <> render l <> " ≠ " <> render r
+            let detail = input <> " → " <> describeView l <> " ≠ " <> describeView r
             case diff of
               Just _ -> evaluate (T.length detail) >> pure ()
               Nothing -> pure ()

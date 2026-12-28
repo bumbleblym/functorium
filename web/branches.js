@@ -45,7 +45,7 @@ export function branchesFor(page,layer) {
       if(!family.has(p)) support.add(p)
     const signatures=bags.flatMap(b=>{
       const methods=b.members.filter(k=>local.has(k))
-      return methods.length?[{signature:b.signature,methods}]:[]
+      return [...Map.groupBy(methods,k=>b.display[k])].map(([signature,group])=>({signature,methods:group}))
     })
     result.set(name,{family,support,signatures,slots:[...family,...support]})
   }

@@ -170,7 +170,7 @@ function* links() {
     const lines=[...p.laws.map(title), ...p.runs,
       ...p.instances.map(i=>i.from+' → '+i.to+' · '+title(i.law)+' · '+i.printed)]
     yield {id:['parallel',b.arity,b.signature,left,right].join('/'),kind:'Parallel',
-      heading,subject:members[left].class,status:'By type',formula:b.signature,
+      heading,subject:members[left].class,status:'By type',formula:b.display[left],
       text:p.laws.length?'Shared laws':'No shared law in the book',lines}
   }
   for(const {left,right,laws} of atlas.parallel.mixed){
@@ -180,7 +180,7 @@ function* links() {
 }
 
 const signatures=new Map()
-for(const bag of bags)for(const id of bag.members)if(!bag.adapters[id])signatures.set(id,bag.signature)
+for(const bag of bags)for(const id of bag.members)if(!bag.adapters[id])signatures.set(id,bag.display[id])
 
 function* operations() {
   for(const cell of cube){

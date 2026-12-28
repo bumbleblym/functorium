@@ -63,18 +63,23 @@ provisionEdges =
       | length parameters /= length args = error ("wrong owner arity for " ++ Text.unpack name)
       | otherwise = object
           ["class" .= c, "operation" .= key t, "basis" .= basis,
+           "display" .= Parallel.displaySignature (D.parameters (D.declaration c)) args t,
            "witness" .= name, "signature" .= display t,
            "owner" .= Map.fromList (zip parameters args)]
       where parameters = [nameText n | Binder n _ <- D.parameters (D.declaration c)]
 
 -- The source determines the component. Display the slice coordinate
 -- even when its arguments are curried in the opposite order.
-data Row = Row { slice :: Text, title :: Text, direction :: Text, source :: Ty, coordinate :: Ty }
+data Row = Row { slice :: Text, title :: Text, direction :: Text, source :: Ty, coordinate :: Ty, printed :: Text }
 
 rows :: [Row]
-rows = [Row s n d t t | (s,n,d,t) <- S.seeds] ++
-       [Row s (D.methodLabel (D.MethodDecl m t)) d t form
-       | ((t,(_,m)),(s,d,form)) <- methodCoordinates]
+rows = [Row s n d t t (display t) | (s,n,d,t) <- S.seeds] ++
+       [Row s (D.methodLabel (D.MethodDecl m t)) d t form (spelling c t form)
+       | ((t,(c,m)),(s,d,form)) <- methodCoordinates]
+
+spelling :: M.ClassId -> Ty -> Ty -> Text
+spelling c t = Parallel.displaySignature (D.parameters (D.declaration c)) (owners Map.! (c,t))
+  where owners = Map.fromList [((k,ty),map renderTy args) | ((ty,(k,_)),args) <- methodOwners]
 
 -- Resolve aliases by kind of presentation, then by name and signature.
 -- Neither GHC's enumeration nor the order of the guide decides a tie.
@@ -82,28 +87,28 @@ data Priority = Direct | Conversion | Structural | BaseMapping | Coordinate
               | UnitLabel | Introductory | Other deriving (Eq,Ord)
 
 nodes :: Docs -> [Value]
-nodes docs = [object ["id" .= k,"name" .= name,"signature" .= display t]
-             | (i,k) <- Map.toList keys, let (_,name,t) = names Map.! i]
+nodes docs = [object ["id" .= k,"name" .= name,"signature" .= text]
+             | (i,k) <- Map.toList keys, let (_,name,_,text) = names Map.! i]
   where
     names = Map.fromListWith min $
       concatMap binary binaryOperations ++
-      [(component (source r),(if slice r == "base" then BaseMapping else Coordinate,title r,coordinate r))
+      [(component (source r),(if slice r == "base" then BaseMapping else Coordinate,title r,coordinate r,printed r))
        | r <- rows] ++
-      [(component (unitTy op),(UnitLabel,unitName op,unitTy op)) | op <- binaryOperations] ++
-      [(component t,(if m `elem` documented c then Introductory else Other,m,t)) | (c,m,t) <- methods]
+      [(component (unitTy op),(UnitLabel,unitName op,unitTy op,display (unitTy op))) | op <- binaryOperations] ++
+      [(component t,(if m `elem` documented c then Introductory else Other,m,t,spelling c t t)) | (c,m,t) <- methods]
     documented = M.operations . docs
     binary op =
       let t = operationTy op
           i = component t
           members = [(c,m,u) | (c,m,u) <- methods, component u == i]
           -- A method named for its class directly presents this arrow.
-          direct = [(i,(Direct,m,t)) | (c,m,u) <- members,
+          direct = [(i,(Direct,m,t,display t)) | (c,m,u) <- members,
                       Text.toCaseFold m == Text.toCaseFold (D.classLabel c),
                       N.factorise u == N.factorise t]
           aliases = [(c,m) | (c,m,_) <- members]
           conversion = G.symbolicConversion documented aliases (G.conversions (G.study op))
-      in (i,(Structural,operationName op,t)) : direct ++
-         [(i,(Conversion,name,t)) | Just name <- [conversion]]
+      in (i,(Structural,operationName op,t,display t)) : direct ++
+         [(i,(Conversion,name,t,display t)) | Just name <- [conversion]]
 
 -- Both round trips must be stated by the same provider and the two
 -- method components must supply opposite coordinates in this slice.
@@ -185,7 +190,7 @@ slices docs = object
        "rows" .= [object ["operation" .= key (source r),"name" .= title r,
                           "direction" .= direction r,"strong" .= strong docs r,
                           "requires" .= requires (coordinate r),
-                          "signature" .= display (coordinate r)]
+                          "display" .= printed r, "signature" .= display (coordinate r)]
                  | r <- nubBy same (filter ((== s) . slice) rows)]] ++
       ["boundary" .= boundary s | boundary s /= ""]
     same x y = component (source x) == component (source y)

@@ -1510,3 +1510,21 @@ console.log(operations.size,'atlas operations, provision edges, coordinate alias
   assert.notEqual(provision('Traversing','wander').operation,provision('Mapping','roam').operation)
   assert.notEqual(provision('Arrow','first').operation,provision('Choice',"left'").operation)
 }
+
+// The same canonical slot can have different binders at different dictionaries.
+for (const [id,text] of [
+  ['Functor.fmap','(a -> b) -> f a -> f b'],
+  ['Comonad.extract','w a -> a'], ['ComonadEnv.ask','w a -> e'],
+  ['Monad.>>=','m a -> (a -> m b) -> m b'],
+  ['Adjunction.leftAdjunct','(f a -> b) -> a -> u b'],
+  ['Traversable.traverse','Applicative g => (a -> g b) -> t a -> g (t b)'],
+  ['Traversing.wander','(forall g. Applicative g => (a -> g b) -> c -> g d) -> p a b -> p c d']
+]) {
+  const {class:c,name}=atlas.parallel.members[id]
+  const native=atlas.parallel.bags.find(b=>b.members.includes(id)&&!b.adapters[id])
+  assert.equal(native.display[id],text)
+  assert.equal(atlas.provisions.find(e=>e.class===c&&e.witness===name).display,text)
+}
+for(const b of atlas.parallel.bags)assert.deepEqual(Object.keys(b.display).sort(),b.members.slice().sort())
+for(const s of Object.values(atlas.parallel.slots))
+  for(const trial of s.trials)assert.doesNotMatch(trial.failure??'',/View (True|False)/)

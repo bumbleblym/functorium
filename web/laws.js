@@ -270,16 +270,12 @@ function deriveSlots(data,proposals,definitions,env,methods) {
         : used.some(r=>r.class===shape.contents)
       if (mixed) laws.push(name)
     }
-    families.set(owner,{op,shape,laws,signature:slot.signature})
+    families.set(owner,{op,shape,laws,signature:slot.display})
   }
-  return {families,caps,apply,point,capabilities}
+  return {families,caps,apply,point,capabilities,pointDisplay:method('Applicative','pure').display}
 }
 
 // The atlas alpha-normalises parameters in binder order.
-function displayType(signature,letters) {
-  return signature.replace(/\b[a-z]\b/g,c=>letters[c.charCodeAt(0)-97] ?? c)
-}
-
 function instantiate(data,definitions,env,methods) {
   const proposals = data.lawBook.statements.flatMap(s=>s.conclusions)
     .filter(d=>d.kind==='proposes').map(d=>d.contents)
@@ -298,8 +294,8 @@ function instantiate(data,definitions,env,methods) {
       transformation = caps.size===derived.capabilities.size ? undefined : caps.has(derived.point) ? 'a point-preserving natural transformation' :
         caps.has(derived.apply) ? 'an '+data.lawBook.contexts.find(([,c])=>c===arg)?.[0] :
         'a natural transformation'
-      signature = op+' :: '+displayType(family.signature.replace(/^\S+/,arg),'tgab')
-      operation = (!caps.has(derived.apply) && caps.has(derived.point)) ? 'point :: '+displayType(derived.point,'ga') : ''
+      signature = op+' :: '+family.signature.replace(/^\S+/,arg)
+      operation = (!caps.has(derived.apply) && caps.has(derived.point)) ? 'point :: '+derived.pointDisplay : ''
     } else if (shape.kind==='applicationOf') {
       if (binding.kind==='viaMethod') {
         replacement = env.refs.find(method(...arg))
@@ -309,9 +305,9 @@ function instantiate(data,definitions,env,methods) {
         replacement = {kind:'local',name:'zipApply'}
         operation = 'zipApply = zipWith ($)'
       } else throw Error('Invalid application slot')
-      signature = (env.fixities.get(replacement)?'('+replacement.name+')':replacement.name)+' :: '+displayType(family.signature,'wab')
+      signature = (env.fixities.get(replacement)?'('+replacement.name+')':replacement.name)+' :: '+family.signature
     } else if (shape.kind==='pairingOf' && binding.kind==='viaZip') {
-      signature = op+' :: '+displayType(family.signature,'mab')
+      signature = op+' :: '+family.signature
     } else throw Error('Invalid slot shape')
     const local = {...env,transformation,refs:env.refs.map(r=>use(r) && replacement ? replacement : r)}
     const equations = laws.map(name=>projectLaw(definitions.get(JSON.stringify([owner,name])),local,methods(owner)))

@@ -204,7 +204,8 @@ function auditBranches(page,layer,actual) {
     assert.deepEqual(family,new Set(expected),name)
     assert.deepEqual(support,context.difference(family))
     assert.deepEqual(new Set(frame),context)
-    assert.deepEqual(signatures,bags.map(b=>({signature:b.signature,methods:b.members.filter(k=>ids.includes(k))})).filter(b=>b.methods.length))
+    const expectedMethods=bags.flatMap(b=>b.members.filter(k=>ids.includes(k)).map(k=>[k,b.display[k]]))
+    assert.deepEqual(signatures.flatMap(b=>b.methods.map(m=>[m,b.signature])).sort(),expectedMethods.sort())
   }
 }
 for(const page of pages)for(const layer of ['current','proposed'])auditBranches(page,layer,branchesFor(page,layer))

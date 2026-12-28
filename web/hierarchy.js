@@ -255,7 +255,7 @@ export function proposalDetails(id,article) {
     ${alias && alias!==id ? '<p>Working name · '+esc(alias)+'</p>' : ''}
     ${slots.length?`<p>${family?'Slot prerequisites':'Operation slots'}</p><div class="proposalParents">${slots.join('')}</div>`:''}
     ${family?`<p>${esc(bases[id])} · A carrier can fill this slot more than once.</p>
-      <pre>${esc(bag.signature)}</pre><div class="tags">${family.fillers.map(k=>{
+      <pre>${esc(bag.display[family.prototype])}</pre><div class="tags">${family.fillers.map(k=>{
         const m=catalogue.atlas.parallel.members[k]
         return '<button class="tag" data-go="'+esc(m.class)+'">'+esc(k+(m.count?' · '+m.count:''))+'</button>'
       }).join('')}</div>`:''}

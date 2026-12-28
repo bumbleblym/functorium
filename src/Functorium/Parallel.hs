@@ -1,10 +1,11 @@
 {-# LANGUAGE TemplateHaskell, OverloadedStrings, TypeApplications #-}
 -- | Project the typed book onto value slots, independently of the coarser
 -- operation components. A law instance is a question, never a trial.
-module Functorium.Parallel (report, measurements, memberKey, pairing, links, slots) where
+module Functorium.Parallel (report, displaySignature, measurements, memberKey, pairing, links, slots) where
 
 import qualified Data.Map.Strict as M
 import Data.Text (Text)
+import qualified Data.Text as Text
 import Data.Foldable (toList)
 import Data.List (nub,tails)
 import qualified Data.List.NonEmpty as NE
@@ -21,7 +22,45 @@ import qualified Functorium.Laws as Book
 import Functorium.Law
 import qualified Functorium.Ty as T
 import Functorium.Ty (Ty(..),Head(..),Tensor(..),Quantifier(..),Binder(..),fun,tensor)
-import Functorium.Evidence (Provision(..),WitnessName(..),derivedProvisions,methodOwners)
+import Functorium.Evidence (Provision(..),WitnessName(..),derivedProvisions,derivedOwner,methodOwners)
+
+-- Owner arguments can be quantified variables or rigid class parameters.
+-- Restore both by identity before allocating local names in occurrence
+-- order. Each nested quantifier shadows its own binders only.
+displaySignature :: [Binder] -> [Text] -> Ty -> Text
+displaySignature owners args ty = T.renderTy . snd . T.splitUniversal $ go True fixed ty
+  where
+    fixed = M.fromList (zip args [n | Binder n _ <- owners])
+    fresh k used = choose ""
+      where
+        alphabet = if k == T.Type then ['a'..'z'] else ['g'..'z']
+        choose suffix = case [n | ch <- alphabet, Just n <- [T.mkName (Text.cons ch suffix)], n `notElem` used] of
+          n:_ -> n
+          [] -> choose ("'" <> suffix)
+    names (App h xs) = [n | Var n <- [h]] ++ concatMap names xs
+    names (Quant _ bs cs t) = filter (`notElem` [n | Binder n _ <- bs])
+      (names t ++ concatMap (concatMap names . toList) cs)
+    names (Fix _ n t) = filter (/=n) (names t)
+    go _ env (App h xs) =
+      let mapped = case h of
+            Var v -> M.lookup (T.nameText v) env
+            Con c -> M.lookup (T.constructorName c) fixed
+            _ -> Nothing
+      in App (maybe h Var mapped) (map (go False env) xs)
+    go _ env (Fix k n body) =
+      let v = fresh T.Type (M.elems env)
+      in Fix k v (go False (M.insert (T.nameText n) v env) body)
+    go outer env (Quant q bs cs body) =
+      let kinds = M.fromList [(v,k) | Binder v k <- bs]
+          order = nub (names body ++ concatMap (concatMap names . toList) cs ++ M.keys kinds)
+          assign m v
+            | Just k <- M.lookup v kinds, not (outer && M.member key fixed) =
+                M.insert key (fresh k (M.elems m)) m
+            | otherwise = m
+            where key = T.nameText v
+          local = foldl assign env order
+          under = go False local
+      in Quant q [Binder (local M.! T.nameText v) k | Binder v k <- bs] (map (fmap under) cs) (under body)
 
 measurements :: M.Map S.Method [Int]
 measurements = M.fromList $(S.measureLists)
@@ -194,10 +233,22 @@ report key = object ["bags" .= map bag (M.toAscList groups),
       ["source" .= label k | Just k <- [source m]] ++
       ["count" .= symbol k | Just k <- [count m]] ++
       ["observed" .= values | Just k <- [supplier m], Just values <- [M.lookup k measurements]]
+    -- Normalised bags bind owner parameters first, in dictionary order.
+    -- Derived provisions retain their witness's original binder order.
+    memberDisplay t m = case supplier m of
+      Just (c,_) ->
+        let ps = D.parameters (D.declaration c)
+            args = [T.nameText v | Binder v _ <- take (length ps) (fst (T.splitUniversal t))]
+        in displaySignature ps args t
+      Nothing -> derived M.! identity m
+    derived = M.fromList [(memberKey (D.classLabel c) n,
+                 displaySignature (D.parameters (D.declaration c)) [derivedOwner c n t] t)
+               | Provision c t (WitnessName n) <- derivedProvisions]
     bag ((arity,t),rows) =
       let ms = map fst rows
           subset ks = [identity m | m <- ms,Just k <- [count m],k `elem` ks]
       in object ["signature" .= T.renderTy (snd (T.splitUniversal t)), "arity" .= arity,
+          "display" .= M.fromList [(identity m,memberDisplay t m) | m <- ms],
           "members" .= map identity ms, "adapters" .= M.fromList [(identity m,a) | (m,Just a) <- rows],
           "logical" .= subset [S.Minimum,S.Maximum], "arithmetic" .= subset [S.Times,S.Plus],
           "parameters" .= [object ["law" .= r,"binder" .= v,"to" .= identity m,

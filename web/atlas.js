@@ -16,7 +16,7 @@ export function restatements(id) {
     if (!groups.has(method.class)) groups.set(method.class, [])
     groups.get(method.class).push(method)
   }
-  const signature = e => `<code>${esc(e.class)}.${esc(e.witness)} <span>∷ ${esc(e.signature)}</span></code>`
+  const signature = e => `<code>${esc(e.class)}.${esc(e.witness)} <span>∷ ${esc(e.display)}</span></code>`
   const rows = [...groups].map(([cls,group]) => {
     // Put the operation’s namesake first, then the shortest signature.
     const [first,...more] = group.sort((a,b) =>
@@ -117,7 +117,7 @@ export function tableView(slice, cls, selected) {
       return `<td>${value}</td>`
     })
     return `<tr data-row="${esc(id)}" aria-selected="${!!active}">
-      <th scope="row">${operationLink(id,row.name)}<code>${highlight(row.signature)}</code></th>
+      <th scope="row">${operationLink(id,row.name)}<code>${highlight(row.display)}</code></th>
       ${cells.join('')}</tr>`
   })
   return `<code class="shape">${esc(slice.shape)}</code>
@@ -208,7 +208,7 @@ export function parallelReport(id) {
     ${limits}${rows.map(b=>{
       const sides=[['all','All methods'],...['arithmetic','logical'].filter(k=>b[k].length)
         .map(k=>[k,k==='logical'?'Logical · idempotent':'Arithmetic · sum or product'])]
-      return `<details data-bag="${bags.indexOf(b)}"><summary><code>${esc(b.signature)}</code> · ${b.members.length}</summary>
+      return `<details data-bag="${bags.indexOf(b)}"><summary><code>${esc(b.display[b.members.find(visible)])}</code> · ${b.members.length}</summary>
         ${sides.length>1?picker('Count family','family',sides,'all'):''}
         <div class="slotControls"></div></details>`
     }).join('')}</section>`
