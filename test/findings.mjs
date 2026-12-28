@@ -38,24 +38,47 @@ for(const {entries} of lawReadings)for(const claim of entries) {
     expected.add(key)
   }
 }
-const {relations,families,references,models}=findings.review
+const {relations,references}=findings.review
 const byNote=new Map(findings.notes.map(n=>[n.slug,n]))
 const children=new Map()
-assert.equal(new Set(families.flat()).size,families.flat().length)
-for(const [root,...folded] of families){
-  expected.add('note/'+root)
-  children.set('note/'+root,folded.map(x=>'note/'+x))
-  for(const id of [root,...folded]){
-    const n=byNote.get(id)
-    assert(!['Proposal','Question','Withdrawn','Criterion'].includes(n.basis),id)
-    assert(n.category!=='Correction')
+function account(notes,records){
+  const actual=records.flatMap(r=>[r,...r.children].flatMap(n=>{
+    if(!n.id.startsWith('note/'))return []
+    const place=n!==r?'child':errata.has(n.id)?'erratum':'headline'
+    return [[n.id.slice(5),place,n===r?null:r.id.slice(5)],
+      ...n.contextIds.map(k=>{
+        assert(n.context.includes(byNote.get(k).argument))
+        return [k,'context',n.id.slice(5)]
+      })]
+  }))
+  const wanted=[]
+  for(const n of notes){
+    const {kind,parent,reason}=n.place
+    if(kind==='excluded')assert(reason.trim()&&!parent)
+    else{
+      assert(['headline','child','context','erratum'].includes(kind))
+      if(['child','context'].includes(kind))assert.equal(byNote.get(parent)?.place.kind,'headline')
+      else assert(!parent)
+      assert.equal(kind==='erratum',n.category==='Correction')
+      wanted.push([n.slug,kind,parent??null])
+    }
   }
+  assert.deepEqual(actual.sort(),wanted.sort())
 }
-for(const id of models)expected.add('class/'+id)
+for(const n of byNote.values()){
+  const {kind,parent}=n.place
+  if(kind==='headline')expected.add('note/'+n.slug)
+  if(kind==='child'){
+    const root='note/'+parent
+    if(!children.has(root))children.set(root,[])
+    children.get(root).push('note/'+n.slug)
+  }
+  if(['child','headline'].includes(kind))assert(!['Proposal','Question','Withdrawn','Criterion'].includes(n.basis))
+}
 for(const [id,r] of Object.entries(relations)){
-  assert(models.includes(id)||families.flat().includes(id))
+  if(r.model)expected.add('class/'+id)
+  else assert(['child','headline'].includes(byNote.get(id).place.kind))
   for(const ref of [...r.related??[],...r.reproduces??[]])assert(references[ref])
-  for(const context of r.context??[])assert(byNote.has(context))
 }
 assert.deepEqual(new Set(Object.values(relations).flatMap(r=>[...r.related??[],...r.reproduces??[]])),new Set(Object.keys(references)))
 const cited=Object.values(relations).flatMap(r=>r.laws??[]).map(a=>a.join('/'))
@@ -64,13 +87,20 @@ for(const {ref,status} of c.reports) {
   if(status!=='Reported but not reproduced'&&!cited.includes(key))expected.add('law/'+key)
 }
 const rows=inventory()
+account(findings.notes,rows)
+for(const place of [undefined,{kind:'headline'},{kind:'child',parent:'old-zip'},{kind:'excluded',reason:''}])
+  assert.throws(()=>account([...findings.notes,{slug:'orphan',place}],rows))
+assert.throws(()=>account(findings.notes,rows.concat(rows.find(r=>r.id.startsWith('note/')))))
+assert.throws(()=>account(findings.notes,rows.map(r=>({...r,contextIds:[]}))))
 const find=id=>rows.find(r=>r.id===id)
 assert(credit({related:['brown']}).novel)
 assert(!credit({related:['brown'],reproduces:['howie']}).novel)
 assert.throws(()=>credit({reproduces:['unpublished']}))
 for(const id of ['coherence','cofree-point','old-zip'])assert.equal(find('note/'+id).status,'Checked')
 for(const id of ['mixed-comonad','rectangular','closed-independent'])assert.equal(find('note/'+id).status,'Conjectured')
-for(const id of ['position-band','opposite','crt-count','residual-order','diagonal-cancel'])
+for(const id of ['crt-count','residual-order','diagonal-cancel'])
+  assert.notEqual(rows.flatMap(r=>[r,...r.children]).find(r=>r.id==='note/'+id).status,'Proved')
+for(const id of ['position-band','opposite','fourth-power','commuting','left-regular'])
   assert.equal(rows.flatMap(r=>[r,...r.children]).find(r=>r.id==='note/'+id).status,'Proved')
 assert(find('note/position-band').novel)
 assert(find('note/cofree-point').novel)
@@ -79,7 +109,11 @@ assert.equal(find('note/coherence').lines.filter(l=>/Duplication.*NonEmpty.*Tree
 assert(find('note/coherence').lines.some(l=>l.includes('StoreT')))
 assert(find('note/ownership').lines.some(l=>/exception.*ErrorCall/.test(l)))
 assert(find('note/cofree-point').lines.some(l=>/Nothing/.test(l)))
-assert(find('note/crosswalk-independent').children.some(n=>n.context.some(x=>x.includes('crosswalk1 Just'))))
+const point=find('note/crosswalk-independent').children.find(n=>n.id==='note/crosswalk-just')
+assert(point.text.includes('crosswalk1 Just')&&point.lines.some(x=>x.includes('shape differs')))
+assert(!find('note/shape-only')&&find('note/old-zip').children.some(c=>c.id==='note/shape-only'))
+assert.match(find('note/square-zero').example,/data Jet[\s\S]*liftA2 \(,\)/)
+assert([...Object.values(findings.derivations)].every(ps=>ps.some(s=>s.includes('∀'))))
 assert(!find('note/io-units')&&!find('note/rediscovery'))
 assert(!find('note/monad-zip-edge')&&!find('note/unzip-edge'))
 assert(!find('note/left-regular'))
@@ -91,8 +125,10 @@ for(const {ref} of c.reports){
   const attempts=c.lawCases.filter(t=>JSON.stringify(lawAddress(t.law))===key)
   const heads=lawBook.trials.find(([r])=>JSON.stringify(lawAddress(r))===key)?.[1]??[]
   const failed=new Set(attempts.filter(t=>t.outcome==='Differs').map(t=>JSON.stringify(t.head)))
-  const tried=new Set([...heads.map(([k])=>JSON.stringify(k)),...attempts.map(t=>JSON.stringify(t.head))])
+  const generic=lawBook.shapeTrials.filter(t=>JSON.stringify(lawAddress(t.law))===key&&!t.prefixes)
+  const tried=new Set([...generic.map(t=>JSON.stringify(t.head)),...heads.map(([k])=>JSON.stringify(k)),...attempts.map(t=>JSON.stringify(t.head))])
   assert.equal(summary.passes,tried.size-failed.size)
+  assert(!/\b1 passing carriers/.test(summary.line))
   for(const t of attempts.filter(t=>t.outcome==='Differs'))assert(summary.names.includes(t.instance))
 }
 // Context is still complete and independently inspectable, even though
@@ -128,7 +164,7 @@ function audit(records){
       if(source){
         const facts=relations[source.slug]??{}
         assert.equal(n.novel,!facts.reproduces?.length)
-        assert.equal(n.status==='Proved',source.evidence.some(k=>findings.derivations[k]))
+        assert.equal(n.status==='Proved',!!source.statements?.length && !!findings.derivations[source.slug])
         if(source.evidence.some(k=>findings.experiments[k])&&n.status!=='Proved')assert.equal(n.status,'Checked')
         for(const ref of source.cites)assert(n.cites.includes(ref))
         for(const ref of n.cites)assert(citation(ref))

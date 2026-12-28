@@ -744,18 +744,21 @@ checkHierarchy = do
 checkCatalogue :: IO ()
 checkCatalogue = do
   checkHierarchy
-  check "a proof needs an unbroken chain to the stated endpoint" $
-    not (null Research.certificates) && all (\proof@(x,y,steps) ->
-      Research.verifies proof && not (Research.verifies (x,y++"z",steps)) &&
-      not (Research.verifies (x,y,drop 1 steps))) Research.certificates
-  check "the inverse proof needs both hypotheses and alignment must use the larger length" $
-    Research.inverse True True && not (Research.inverse True False) && not (Research.inverse False True) &&
-    Research.inclusion max && not (Research.inclusion min)
-  check "direction, cancellation, suffix order and both projections matter" $
-    not (Research.positional (\x y -> maybe x Just y)) &&
-    not (Research.cancelPrefix "xx" "ye") && not (Research.cancelPrefix "xx" "xx") &&
-    not (Research.suffixes "e" "ab") && not (Research.suffixes "" "ba") &&
-    not (Research.projections False True) && not (Research.projections True False)
+  check "proofs must derive the actual quantified sequent under exactly the given hypotheses" $
+    not (null Research.certificates) && all (\ps -> case traverse Research.infer ps of
+      Just cs@(c:rest) -> Research.verifies cs ps && not (Research.verifies cs (drop 1 ps)) &&
+        all (\changed -> not (Research.verifies (changed:rest) ps))
+          [c { Research.right = Research.right c ++ "z" }, c { Research.variables = "z" },
+           c { Research.hypotheses = [] }]
+      _ -> False) Research.certificates
+  check "position proofs distinguish the selectors even at the same count" $
+    let x = Research.Position 'x'; y = Research.Position 'y'
+    in Research.infer (Research.Pointwise (Research.Prefer x y) (Research.Prefer y x)) == Nothing
+  check "cancellation requires the common factor on both sides of a derivation" $
+    let step = Research.Use Research.Contract ["x"]
+    in Research.infer (Research.Cancel "x" step) == Nothing &&
+       Research.infer (Research.Cancel "y" step) == Nothing &&
+       Research.infer (Research.Then step step) == Nothing
   check "a finding must cite an existing claim" $
     let bad (JSON.Object o) = JSON.Object (KeyMap.insert "cites" (toJSON ["class/Absent"::Text.Text]) o)
         bad v = v
