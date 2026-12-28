@@ -167,6 +167,11 @@
 .findingCards article{position:relative;display:flex;flex-direction:column;align-items:start;gap:11px;
  padding:26px 0 34px;line-height:1.6;color:var(--mid);overflow-wrap:anywhere;border-top:1px solid var(--border)}
 .findingCards article>small:empty{display:none}
+/* Stops snap to their bottom edge. Keep the station just above the
+   highest resting cab, independent of which findings survive filtering. */
+.mondrian [data-stage]{position:relative}
+.levelStation{position:absolute;left:calc(var(--rail)*-.5);bottom:calc(var(--skyHeight)*.91);transform:translate(-50%,50%);
+ width:min(calc(var(--rail)*.92),max(90px,calc(var(--skyHeight)*.23)),164px);color:var(--accent)}
 .mondrian article{--span:clamp(66px,calc(var(--rail)*.66),94px)}
 .skyNode{position:absolute;top:39px;left:calc(var(--rail)*-.5);transform:translate(-50%,-50%);
  width:var(--span);color:var(--accent)}

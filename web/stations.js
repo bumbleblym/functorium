@@ -53,6 +53,38 @@ export function moduleKey(rows,label){
     <ul>${sample('Reproduces an earlier result',badge,'-3 -26 34 26')}</ul></details>`
 }
 
+// Each station has a pair of wings around a larger version of the
+// module at its centre. The two kinds of edge share a transfer station.
+const stations={
+  Carriers:['Observation',`
+    <path fill="var(--panel)" d="M0-36A36 36 0 0 1 0 36H-1V27H0A27 27 0 0 0 0-27H-1V-36Z"/>
+    <path d="M10-14L19-23M10 14L19 23M13-33L10-25M13 33L10 25M29-20L22-15M29 20L22 15"/>
+    <path fill="var(--bg)" d="M18-4H53L57 0L53 4H18ZM39-13H47V13H39Z"/>
+    <path stroke="var(--text)" d="M43-8V-5M43 5V8"/>`],
+  Laws:['Law',`
+    <path fill="var(--panel)" d="M15-4H55V4H15ZM26-31H53V31H26Z"/>
+    <path d="M26-18H53M26-6H53M26 6H53M26 18H53M35-31V31M44-31V31"/>
+    <path stroke="var(--text)" d="M26 0H53M26-35H53M26 35H53"/>`],
+  Classes:['Class',`
+    <path fill="var(--panel)" d="M14 0L24-6L35 0V13L24 19L14 13ZM14 0V-13L24-19L35-13V0M35-13L46-19L56-13V0L46 6L35 0M35 13L46 19L56 13V0M14-13L4-19V-31L14-37L24-31V-19M14 13L4 19V31L14 37L24 31V19"/>
+    <path stroke="var(--text)" d="M11-26L14-28L17-26V-23L14-21L11-23ZM11 26L14 28L17 26V23L14 21L11 23ZM43 0H48"/>`],
+  Edges:['Separator',`
+    <path fill="var(--panel)" d="M11-7L32-19L40-13L17 0L40 13L32 19L11 7Z"/>
+    <path stroke="var(--text)" d="M29-14L46-29M45-29H47V-27M29 14L46 29M45 29H47V27"/>
+    <path fill="var(--panel)" d="M23-35Q20-5 52-9ZM23 35Q20 5 52 9Z"/>
+    <path d="M17-29L11-24M17 29L11 24M46-37Q55-34 57-24M46 37Q55 34 57 24"/>`],
+  Parallels:['Parallel',`
+    <path fill="var(--panel)" d="M18-4H56V4H18ZM25-30H33V30H25ZM41-22H49V22H41Z"/>
+    <path fill="var(--bg)" d="M5-27H37L42-21L37-15H5ZM5 27H37L42 21L37 15H5ZM36-18H55V-9H36ZM36 18H55V9H36Z"/>
+    <path stroke="var(--text)" d="M14-21H28M14 21H28M44-13H48M44 13H48"/>`]
+}
+export function station(level){
+  const [kind,wing]=stations[level]
+  return `<svg class="levelStation" aria-hidden="true" viewBox="-60 -43 120 86" ${trace} stroke-width="2">
+    <path fill="var(--bg)" d="M-6-40H6V40H-6ZM-10-34H10V-29H-10ZM-10 34H10V29H-10Z"/>
+    ${wing}<g transform="scale(-1 1)">${wing}</g><g transform="scale(1.32)">${hull(kind)}</g></svg>`
+}
+
 const range=(n,fn)=>Array.from({length:n},(_,i)=>fn(i)).join('')
 // Fixed integer arithmetic keeps every detail stable through builds and
 // insertion of new stops. Coordinates do not encode editorial metadata.

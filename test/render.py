@@ -4196,6 +4196,12 @@ def check_findings(browser, url):
             if i==4:
                 assert page.locator('.starlight').evaluate("e=>+getComputedStyle(e).opacity>.4")
             assert page.locator(f'[data-stage="{i}"] header h2').is_visible()
+            section=page.locator(f'[data-stage="{i}"]')
+            station=section.locator('.landing header .levelStation').bounding_box()
+            module=section.locator('article .skyNode').first.bounding_box()
+            assert station['width']>1.25*module['width'] and station['height']>module['height']
+            assert abs(station['x']+station['width']/2-center())<2
+            assert module['y']<station['y'] and station['y']>=sky['y']-1, (i,station,sky)
         jump(0)
         page.locator('[data-stage="0"] [data-anchor]').first.click()
         assert page.evaluate("firstArticle.isConnected")

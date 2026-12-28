@@ -532,6 +532,24 @@ for(const label of ['Law claim','Law correction','Class correction'])assert(text
 auditDocks(dock)
 for(const change of [{kind:'Observation'},{status:'Checked'},{novel:true}])
   assert.throws(()=>auditDocks(row=>dock({...row,...change})))
+// Each level starts with a different structure around its central hull.
+function auditStations(draw){
+  const wings=new Set()
+  for(const floor of new Set(rows.map(r=>r.floor))){
+    const html=draw(floor)
+    assert.equal(html.match(/class="levelStation"/g)?.length,1)
+    assert(html.indexOf('class="levelStation"')<html.indexOf('<h2>'))
+    const beforeHull=html.split('class="hull"')[0]
+    const paths=[...beforeHull.matchAll(/<path [^>]*?\bd="([^"]+)"/g)].map(m=>m[1]).join('|')
+    assert(paths&&!wings.has(paths))
+    wings.add(paths)
+    assert(!levelHeader(floor).includes('levelStation'),'Station leaked into Errata')
+  }
+}
+const stopAt=floor=>landing({stars:rows.filter(r=>r.floor===floor&&r.pages.includes('mondrian'))},floor,false)
+auditStations(stopAt)
+assert.throws(()=>auditStations(()=>stopAt(0)))
+assert.throws(()=>auditStations(i=>levelHeader(i)))
 for(const floor of [0,1,2,3,4]){
   const rs=rows.filter(r=>r.floor===floor)
   const stars=rs.filter(r=>r.pages.includes('mondrian'))

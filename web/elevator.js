@@ -2,11 +2,11 @@ import { inventory, citation, journey } from './findings.js'
 import { findingViews, writeRoute } from './model.js'
 import { prose, esc } from './markup.js'
 import { icon } from './icons.js'
-import { dock, moduleKey, symbols, elevator, road, sky, planet, course, bearing, navigate, duration, ease } from './stations.js'
+import { dock, moduleKey, station, symbols, elevator, road, sky, planet, course, bearing, navigate, duration, ease } from './stations.js'
 
 const floors=['Carriers','Laws','Classes','Edges','Parallels']
 const subtitles=['What changes with the carrier','Where an equation fails','Where the laws split a class','Separators and implications','Axes, duals and families of operations']
-export const levelHeader=i=>'<header><small>Level '+i+'</small><h2>'+floors[i]+'</h2><p>'+subtitles[i]+'</p></header>'
+export const levelHeader=(i,climb=false)=>'<header>'+(climb?station(floors[i]):'')+'<small>Level '+i+'</small><h2>'+floors[i]+'</h2><p>'+subtitles[i]+'</p></header>'
 const link=(mode,finding)=>writeRoute({mode,finding})
 const inline=s=>esc(s).replace(/`([^`]+)`/g,'<code>$1</code>')
 const statuses=['Proved','Checked','Argued','Conjectured']
@@ -95,7 +95,7 @@ export function milestone(m,i,byId) {
 }
 export function landing(stop,i,walk,byId) {
   const {stars}=stop
-  const title=walk?milestone(stop,i,byId):levelHeader(i)
+  const title=walk?milestone(stop,i,byId):levelHeader(i,true)
   const next=walk&&journey.milestones[i+1]
   const list=stars.slice(0,3).map(r=>`<button data-anchor="${esc(r.id)}">${esc(r.heading)} <span>↑</span></button>`).join('')
   return `<div class="landing">${title}
