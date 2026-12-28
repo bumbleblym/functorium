@@ -242,17 +242,45 @@ def keep_slots(previous, current):
             raise ValueError(f'Planet {name} must retain slot {slot}, even in retirement')
 
 
+def planet_editions():
+    registry = 'web/planets.json'
+    review = 'test/reviewed.mjs'
+    # Either file can change independently. A new drawing with a regenerated
+    # review usually leaves the slot registry untouched.
+    history = ('log', '--first-parent', '--reverse', '--format=%H')
+    first = git(*history, '--', registry).splitlines()[0]
+    revisions = git(*history, '--', registry, review).splitlines()
+    for rev in revisions[revisions.index(first):]:
+        yield rev, json.loads(git('show', rev+':'+registry)), git('show', rev+':'+review)
+    yield 'working tree', json.loads(Path(registry).read_text()), Path(review).read_text()
+
+
+def verify_planets(editions):
+    previous, published = {}, None
+    for rev, slots, review in editions:
+        keep_slots(previous, slots)
+        previous = slots
+        # Read the generated JSON literal without running historical JavaScript.
+        match = re.search(r'^export const publishedDesigns = (.*?)(?=^export const |\Z)', review, re.M | re.S)
+        if not match:
+            if published is None:
+                continue  # The slot registry predates the first design review.
+            raise ValueError(f'{rev}: missing planet design review')
+        designs = json.loads(match[1])
+        if designs.keys() != slots.keys():
+            raise ValueError(f'{rev}: planet designs and reservations differ')
+        for name, design in designs.items():
+            if not design.startswith(f'{slots[name]}|'):
+                raise ValueError(f'{rev}: wrong design slot for {name}')
+            if published and name in published and published[name] != design:
+                raise ValueError(f'{rev}: changed published planet {name} from {published[name]} to {design}')
+        published = designs
+    if published is None:
+        raise ValueError('Missing planet design history')
+
+
 def check_planets():
-    # The first registry froze the original journey's ordinal designs.
-    # Check every transition, including an uncommitted edit and a deletion
-    # that was subsequently undone. Do not filter by today's journey.
-    path = 'web/planets.json'
-    previous = {}
-    for rev in git('log', '--first-parent', '--reverse', '--format=%H', '--', path).splitlines():
-        current = json.loads(git('show', rev + ':' + path))
-        keep_slots(previous, current)
-        previous = current
-    keep_slots(previous, json.loads(Path(path).read_text()))
+    verify_planets(planet_editions())
 
     known = dict(retired=0, active=1)
     keep_slots(known, dict(known, new=2))
@@ -263,6 +291,27 @@ def check_planets():
         except ValueError:
             continue
         raise AssertionError(f'Accepted a changed planet reservation {bad}')
+
+    def edition(slots, **designs):
+        return 'test', slots, 'export const publishedDesigns = ' + json.dumps(designs)
+
+    first = edition(known, retired='0|circle', active='1|ellipse')
+    more = dict(known, new=2)
+    extended = edition(more, retired='0|circle', active='1|ellipse', new='2|polygon')
+    verify_planets([first, extended])
+    # Same slots, freshly regenerated review. Restoring a design in a
+    # later commit must not conceal even a temporary replacement.
+    for bad in (edition(known, retired='0|circle', active='1|polygon'),
+                edition(known, retired='0|ellipse', active='1|ellipse'),
+                edition(known, active='1|ellipse'),
+                edition(more, retired='0|circle', active='1|ellipse', new='0|polygon'),
+                ('test', known, '')):
+        for editions in ([first, bad], [first, bad, extended]):
+            try:
+                verify_planets(editions)
+            except ValueError:
+                continue
+            raise AssertionError(f'Accepted a rewritten planet review {bad}')
 
 
 def history():
