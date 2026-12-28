@@ -73,7 +73,7 @@
 /* At rest the ship's fins are 140 + 3 × 14 map units below the centre.
    Meet the horizon at every rail width, then leave the pad behind. */
 .bifrost .stations{--ground:min(calc(.82*var(--skyHeight)),calc(.94*var(--skyHeight) - 46px))}
-.bifrost .planet{top:var(--ground)}
+.bifrost .planet{top:var(--ground);opacity:calc(1 - var(--flight)*6)}
 .bifrost .launchScene{transform-origin:50% calc(70% - 20% * var(--flight))}
 .exhaust{opacity:calc(var(--flight)*12)}
 .starMap{--unit:min(calc(var(--rail)/220),calc(.9*var(--skyHeight)/550));

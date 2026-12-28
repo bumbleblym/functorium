@@ -4306,7 +4306,7 @@ def check_findings(browser, url):
             pad.bottom<box('.begin').top && +getComputedStyle(document.querySelector('.exhaust')).opacity===0
         }""")
         assert not page.locator('.trip').count()
-        assert page.locator('.begin').inner_text()=='Continue the journey ↑'
+        assert page.locator('.begin').inner_text()=='Chart a course ↑'
         assert page.locator('[data-milestone]').count()>1
         assert page.locator('[data-star]').count()==page.locator('[data-milestone]').count()
         assert 'Functor' in page.locator('[data-milestone="foundry"] .introduced').inner_text()
@@ -4359,6 +4359,16 @@ def check_findings(browser, url):
         ship_at_tip()
         root.evaluate("e=>e.scrollTop-=document.querySelector('.stations').offsetHeight/2")
         page.wait_for_function("()=>+getComputedStyle(document.querySelector('.launchTitle')).opacity===0")
+        # The second half of the camera move used to overlap lift-off.
+        # Compare the actual SVG contacts at full magnification.
+        assert page.evaluate("""()=>{
+          const pad=document.querySelector('.pad'),fins=document.querySelector('.fins')
+          const edge=(el,y)=>new DOMPoint(0,y).matrixTransform(el.getScreenCTM())
+          const a=edge(pad,pad.getBBox().y),b=edge(fins,fins.getBBox().y+fins.getBBox().height)
+          return Math.hypot(a.x-b.x,a.y-b.y)<2 &&
+            +getComputedStyle(pad.closest('.planet')).opacity>.99 &&
+            +getComputedStyle(document.querySelector('.exhaust')).opacity<.01
+        }""")
         ship_at_tip()
         assert sky['width']*.18<center()-sky['x']<sky['width']*.45
         assert page.locator('[data-star]').first.evaluate("e=>+getComputedStyle(e).opacity===0")

@@ -172,7 +172,7 @@ export function showFrontier(root,{mode,finding}){
         <button class="vehicle" inert aria-label="${jump}" aria-expanded="false" aria-controls="destinations">
           <span class="launchScene" aria-hidden="true">${planet(walk&&stops[0].id)}
             ${walk?road(stops,points):elevator()}</span><span class="position"><b></b>⌄</span></button>
-        <button class="begin" data-stop="${stops.findIndex(s=>walk||s.stars.length)}">${walk?'Continue the journey':'Start the ascent'} ↑</button>
+        <button class="begin" data-stop="${stops.findIndex(s=>walk||s.stars.length)}">${walk?'Chart a course':'Start the ascent'} ↑</button>
         <div id="destinations" hidden>${buttons.reverse().join('')}</div>
       </aside>`:''
     body.className='findBody '+mode
@@ -251,10 +251,10 @@ export function showFrontier(root,{mode,finding}){
       const altitude=maximum-y
       const t=Math.min(1,Math.max(0,altitude/h))
       const ascent=smoothStep(t)
-      // The rocket and elevator are at rest in the same coordinate system
-      // as the horizon until it fades out. Then open up the map for flight.
-      const zoom=1+.55*smoothStep(Math.min(1,t*2))
-      const flight=smoothStep(Math.max(0,(t-1/3)*1.5))
+      // Zoom to the pad, then lift off. Both phases share one boundary.
+      const approach=Math.min(1,t*2)
+      const zoom=1+.55*smoothStep(approach)
+      const flight=smoothStep(t*2-approach)
       const progress=walk?bearing([-altitude,...stages.map(s=>s.at-altitude)]):0
       const focus=altitude+h*.41
       const stage=stages.findLast(s=>s.at<=focus)??stages[0]
