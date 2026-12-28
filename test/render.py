@@ -3170,11 +3170,20 @@ def check_atlas(browser, root):
         assert all(any(r == t["law"] and t["instance"] in broken
                        for r, _, broken, *_ in data["lawAssessment"]) for t in violations)
         assert violations and quotes
-        visits = [(t["law"]["lawOwner"]["class"], t["right"]) for t in quotes]
-        visits += [(t["law"]["lawOwner"]["class"], "Law violation") for t in violations]
+        def owner_of(ref):
+            key, = ref["lawOwner"].values()
+            return key
+
+        def owner_page(key):
+            slot = key in data["atlas"]["parallel"]["slots"]
+            page.goto(url + '#orion=functor&selected=' + key + ('&layer=proposed' if slot else ''))
+            return slot
+
+        visits = [(owner_of(t["law"]), t["right"]) for t in quotes]
+        visits += [(owner_of(t["law"]), "Law violation") for t in violations]
         visits += [('Foldable','List.foldr f z . toList'),('Divisible','divide delta m conquer'+equality+'m')]
         for cls,needle in dict.fromkeys(visits):
-            page.goto(url + '#orion=functor&selected=' + cls)
+            slot = owner_page(cls)
             body = page.locator('#details [data-section=laws]')
             if not body.evaluate("el=>el.open"):
                 body.locator(':scope > summary').click()
@@ -3184,18 +3193,27 @@ def check_atlas(browser, root):
                 assert label in body.inner_text(), cls
             assert body.evaluate('el=>el.scrollWidth<=el.clientWidth+1')
             for t in violations:
-                if t["law"]["lawOwner"]["class"] == cls:
-                    name, = [i["type"] for i in data["concepts"][cls]["instances"] if i["key"] == t["instance"]]
-                    failed = page.locator('#details .instance').filter(has_text=name)
-                    assert "Law violation · " + t["law"]["lawName"] in failed.text_content()
+                if owner_of(t["law"]) == cls:
+                    context = dict(book["contexts"])[cls] if slot else cls
+                    name, = [i["type"] for i in data["concepts"][context]["instances"] if i["key"] == t["instance"]]
+                    if slot:
+                        assert not page.locator('#details .instance').count()
+                        verdict = body.locator('.verdict[data-assessment="' + t["law"]["lawName"] + '"]')
+                        failed = verdict.locator('[data-finding="Falsified"]').filter(has_text=name)
+                        assert failed.count() == 1 and 'Fails' in failed.inner_text()
+                        assert 'Law violation' in verdict.inner_text()
+                        assert t['left'] in verdict.inner_text() and t['right'] in verdict.inner_text()
+                    else:
+                        failed = page.locator('#details .instance').filter(has_text=name)
+                        assert "Law violation · " + t["law"]["lawName"] in failed.text_content()
                     assert backing[t["support"]] in body.inner_text()
                     assert "Bounded search" in body.inner_text()
         # Exercise a refuted conjecture with an independent finite success.
         mixed = next((r, heads) for r, rule, _, _, heads in data["lawAssessment"]
                      if rule == "Conjecture" and {"Passed","Falsified"} <= {h[2] for h in heads})
         ref, heads = mixed
-        owner = ref["lawOwner"]["class"]
-        page.goto(url + '#orion=functor&selected=' + owner)
+        owner = owner_of(ref)
+        context = dict(book["contexts"])[owner] if owner_page(owner) else owner
         body = page.locator('#details [data-section=laws]')
         if not body.evaluate("el=>el.open"):
             body.locator(':scope > summary').click()
@@ -3203,7 +3221,7 @@ def check_atlas(browser, root):
         assert verdict.get_attribute("data-verdict") == "Conjecture"
         assert "Checked" not in verdict.evaluate("el=>el.firstChild.textContent")
         for head, level, finding in heads:
-            label, = [i["type"] for i in data["concepts"][owner]["instances"] if i["key"] == head]
+            label, = [i["type"] for i in data["concepts"][context]["instances"] if i["key"] == head]
             row = verdict.locator('.carrierResults [data-finding="' + finding + '"]').filter(has_text=label)
             assert row.count() == 1 and (level if finding=="Passed" else "Fails") in row.inner_text()
         for t in observations:

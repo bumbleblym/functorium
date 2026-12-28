@@ -6,7 +6,7 @@ import { bindSheetGestures } from './sheet.js'
 import { setupOperations } from './operations.js'
 import { compareMethods, updateParallel, operationDetails, provisionGraph, tableView } from './atlas.js'
 import { byId, pairFor, vertices } from './space.js'
-import { separators, operations, providersOf, slices, entries, pairings, structuralLinks, contrasts, sourceRoots, papers, lawCredits, lawAddress, citationTitle, edition, targetLink, pinLink, quotesFor } from './data.js'
+import { catalogue, separators, operations, providersOf, slices, entries, pairings, structuralLinks, contrasts, sourceRoots, papers, lawCredits, lawAddress, citationTitle, edition, targetLink, pinLink, quotesFor } from './data.js'
 import { compactLayout, nodeW, nodeH, branchesFor, branchFrame, nearbyFrame } from './branches.js'
 import { candidates, hasLayers, retired, supportLabels, proposalDetails, adjunctionDetails } from './hierarchy.js'
 import layouts from './orion.json' with { type: 'json' }
@@ -343,11 +343,11 @@ function lawList({ id, laws, cases, lawSource: source, credits, readings, pkg, v
     const matches = rows.filter(r => r.outcome === 'Agrees')
     return `<div class="verdict" data-verdict="${scope}" data-assessment="${esc(name)}">${labels[scope]}` +
       (reports.length ? '<ul class="reports">'+reports.map(({instance,status}) =>
-        '<li><b>'+esc(status)+'</b> · <code>'+esc(instance)+'</code> · '+esc(pkg)+' '+esc(version)+'</li>').join('')+'</ul>' : '') +
+        '<li><b>'+esc(status)+'</b> · <code>'+esc(instance)+'</code>'+(pkg?' · '+esc(pkg)+' '+esc(version):'')+'</li>').join('')+'</ul>' : '') +
       (results.length ? '<ul class="carrierResults">'+results.join('')+'</ul>' : '') +
       (statement ? '<p>' + esc(statement) + '</p>' : '') +
-      (tested == null ? '' : '<p class="tested">Bounded search · ' + tested + ' of ' + entries[id].instances.length +
-        ' instance declarations tested.</p>') +
+      (tested == null ? '' : '<p class="tested">Bounded search · ' + tested +
+        (entries[id]?' of '+entries[id].instances.length+' instance declarations':' carrier heads')+' tested.</p>') +
       (samples.length ? '<details><summary>No difference found in samples · '+samples.length+'</summary><ul>' +
         samples.map(s=>'<li><code>'+esc(s.instance)+'</code> · '+s.count+(s.count===1?' trial':' trials')+'</li>').join('')+'</ul></details>' : '') +
       (named ? '<p>Documented for ' + named.map(n => '<code>'+esc(n)+'</code>').join(', ') + '.</p>' : '') +
@@ -399,10 +399,17 @@ function showDetails() {
   }
   const d = entries[state.selected]
   if (!d) {
+    const id=state.selected
+    const slot=catalogue.atlas.parallel.slots[id]
+    const article=slot && {id,credits:lawCredits[id],
+      cases:catalogue.lawCases.filter(t=>lawAddress(t.law)[0]===id),
+      laws:catalogue.lawSets.find(s=>s.id===id).conditions.map(l=>[l,[]])}
+    const terms=slot && '<details open data-section="laws"><summary><h2>Laws</h2></summary>'+
+      '<div class="secBody" id="sec-laws">'+lawList(article)+'</div></details>'
     panel.innerHTML = `<header class="classHead"><div class="nameRow"><h1>${esc(state.selected)}</h1></div></header>
       <div class="detailBody" tabindex="0" role="region" aria-label="Proposal for ${esc(state.selected)}">
       ${state.layer==='current' ? '<p>Only in the proposed hierarchy.</p><button class="tag" data-layer="proposed">Show proposal</button>' : ''}
-      ${proposalDetails(state.selected)}</div>`
+      ${proposalDetails(state.selected,terms)}</div>`
     return
   }
   // Preserve the reader's open sections across classes and presentations.

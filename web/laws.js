@@ -152,7 +152,7 @@ export function projectViews(data) {
       const info = status[name] = {...original,verdict,...(labels.length ? {named:[...new Set(labels)]} : {})}
       if (data.reports) info.reports = data.reports.filter(t=>key(t.ref)===k)
         .map(({head,status})=>({instance:instanceName(id,head,true),status}))
-      if (owner.class) info.tested = trials.get(k)?.length ?? 0
+      if (owner.class || trials.has(k)) info.tested = trials.get(k)?.length ?? 0
       {
         const {base,heads} = assessment.get(k)
         if (!Array.isArray(heads)) throw Error('Missing carrier assessments '+k)

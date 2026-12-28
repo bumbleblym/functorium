@@ -189,7 +189,7 @@ function slotDetails(id) {
     (id!==owner ? '<small>'+referenceText(familySources.get(owner))+'</small>':'')+'</section>'
 }
 
-export function proposalDetails(id) {
+export function proposalDetails(id,article) {
   const {previous} = hierarchy.evidence
   const observations = catalogue.proposalCases
   const rows = proposalsFor(id)
@@ -260,7 +260,7 @@ export function proposalDetails(id) {
       }).join('')}</div>`:''}
     ${parents.length ? '<p>Direct parents</p><div class="proposalParents">'+parents.join('')+'</div>' : ''}
     ${ownLaws.length && guide.snippets[id] && !catalogue.slots.has(id) ? codeBlock(guide.snippets[id],id,'') : ''}
-    ${ownLaws.map(l=>'<div class="law"><h4>'+esc(l.name)+'</h4><pre>'+esc(l.equation)+'</pre></div>').join('')}
+    ${article || ownLaws.map(l=>'<div class="law"><h4>'+esc(l.name)+'</h4><pre>'+esc(l.equation)+'</pre></div>').join('')}
     ${trials}
     ${meet?'<h3>Conjunction</h3><p>'+meet.map(x=>button(x)).join(' ∧ ')+'</p>':''}
     ${join?'<h3>Common pairing laws</h3><p>Join of '+button(join[1])+' and '+button(join[2])+'</p>'+
