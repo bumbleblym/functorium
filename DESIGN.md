@@ -95,9 +95,9 @@ operation and three directions together on narrow displays.
 
 - Lead with findings. Group consequences and separating carriers under one headline. Credit earlier results by name, with direct links. A partial precedent stays visible as related work. Show a documented law when it fails and name the affected instances. Keep declarations, tables and passing tests available from Atlas and Orion.
 - Diagnose a broken agreement one carrier at a time. A coherent repair preserving the carrier’s meaning and its other instances points to an instance bug. If none exists, even one natural carrier marks a boundary.
-- Start both journeys at the bottom. Travel up from the surface, choose a destination on the left or follow a link. All use the same easing and respect reduced motion.
-- In Mondrian, birds mark carriers, clouds mark laws, planes mark classes, satellites and stations mark edges, and stars mark parallels. A single passing figure leaves the stops easy to see.
-- In Bifrost the current star, bearing and name form one selector. Reached stars sit left of the route centre, future stars to the right. Use the names of classes and laws to explain what changed. Link to the historical revision for the implementation.
+- Start both journeys at the bottom. Each selector opens beside its label. Longer journeys take more time, easing away from departure and into the destination. Respect reduced motion.
+- In Mondrian, findings dock on the elevator shaft. Birds bob, clouds drift, aircraft fly level and satellites orbit behind the cab. One layer of scenery fades into the next. The climb ends among shooting stars.
+- In Bifrost, find each milestone by its name and its own planet. Only the route already travelled shows. Use class and law names to explain what changed and link to the historical revision.
 - Errata puts the reading beside its correction at the level of the affected law or class. Every finding has a shareable route and a path into Orion or Atlas.
 
 **Claims and witnesses**

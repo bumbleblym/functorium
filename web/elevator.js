@@ -2,7 +2,7 @@ import { inventory, citation, journey } from './findings.js'
 import { findingViews } from './model.js'
 import { esc } from './markup.js'
 import { icon } from './icons.js'
-import { dock, symbols, elevator, road, sky, course, bearing, navigate } from './stations.js'
+import { dock, symbols, elevator, road, sky, course, bearing, navigate, duration, ease } from './stations.js'
 
 const floors=['Carriers','Laws','Classes','Edges','Parallels']
 const subtitles=['What changes with the carrier','Where an equation fails','Where the laws split a class','Separators and implications','Axes, duals and families of operations']
@@ -73,7 +73,6 @@ export function itinerary(list){
 }
 
 export function milestone(m,i,byId) {
-  const waits=m.requires.map(k=>'<button data-stop="'+journey.milestones.findIndex(x=>x.id===k)+'">'+esc(journey.milestones.find(x=>x.id===k).title)+'</button>')
   const notes=m.unlocks.filter(id=>!byId.has(id)).map(k=>{
     const {heading,href,text}=citation(k)
     const corner=journey.corners[k.split('/')[1]]
@@ -84,7 +83,6 @@ export function milestone(m,i,byId) {
     <h2>${esc(m.title)}</h2><p>${esc(m.summary)}</p>
     ${m.reached?`<p class="introduced">${m.introduced.map(esc).join(' · ')}</p>
       <a class="findingSource" href="https://github.com/bumbleblym/functorium/commit/${m.revision}">View revision ${m.revision.slice(0,7)} ↗︎</a>`:''}
-    ${waits.length?'<div>Depends on '+waits.join(' · ')+'</div>':''}
     ${notes.length?'<details><summary>Open questions</summary>'+notes.join('')+'</details>':''}</header>`
 }
 function landing(stop,i,walk,byId) {
@@ -154,8 +152,8 @@ export function showFindings(root,{mode,finding}){
       <span>${walk?i+1:i}</span> ${esc(title)} <small>${stars.length}</small></button>`)
     const intro=travel?`<aside class="stations">${sky(walk)}
         <div class="launchTitle"><h1>${findingViews[mode]}</h1>
-         <p>${walk?journey.milestones.length+' milestones':floors.length+' levels'} · ${chosen.length} findings · ${chosen.filter(r=>r.novel).length} novel</p>
-         ${walk?'<p class="mapKey">← Reached · More prerequisites nearer centre · Ahead →</p>':''}</div>
+         <p>${walk?journey.milestones.length+' milestones':floors.length+' levels'} · ${chosen.length} ${chosen.length===1?'finding':'findings'} · ${chosen.filter(r=>r.novel).length} novel</p>
+        </div>
         <button class="vehicle" aria-label="${jump}" aria-expanded="false" aria-controls="destinations">
           ${walk?road(stops,points):elevator()}<span class="position"><b></b>⌄</span></button>
         <button class="begin" data-stop="${stops.findIndex(s=>walk||s.stars.length)}">${walk?'Continue the journey':'Start the ascent'} ↑</button>
@@ -185,15 +183,24 @@ export function showFindings(root,{mode,finding}){
     const position=vehicle.querySelector('b')
     const stars=panel.querySelector('.starlight')
     const stream=body.querySelector('.findingStream')
-    const moving=panel.querySelector('.flypast')
+    const scenes=[...panel.querySelectorAll('.scenery')]
+    const picker=panel.querySelector('.position')
     const cab=panel.querySelector('.cab')
     const start=panel.querySelector('.begin')
     start.disabled=!sections.length
     let active=-1,pending=false
+    function pinMenu(){
+      const box=panel.getBoundingClientRect(), anchor=picker.getBoundingClientRect()
+      const above=anchor.top-box.top, below=box.bottom-anchor.bottom
+      menu.style.maxHeight=Math.max(44,Math.max(above,below)-14)+'px'
+      menu.style.left=Math.max(6,Math.min(box.width-menu.offsetWidth-6,anchor.left-box.left+(anchor.width-menu.offsetWidth)/2))+'px'
+      menu.style.top=(below>above?anchor.bottom-box.top+6:above-menu.offsetHeight-6)+'px'
+    }
     function reveal(open){
       menu.hidden=!open
       vehicle.setAttribute('aria-expanded',String(open))
       if(open){
+        pinMenu()
         const target=menu.querySelector('[aria-current=true]')??menu.querySelector('button:enabled')
         if(target){
           menu.scrollTop=target.offsetTop-menu.clientHeight/2
@@ -201,7 +208,8 @@ export function showFindings(root,{mode,finding}){
         }
       }
     }
-    function follow(){
+    let coursePosition=0
+    function follow(travelTo){
       pending=false
       if(!panel.isConnected)return
       const h=panel.offsetHeight
@@ -211,20 +219,25 @@ export function showFindings(root,{mode,finding}){
       const marker=panel.getBoundingClientRect().top+h*.59
       const offsets=sections.map(s=>marker-s.getBoundingClientRect().bottom)
       const stage=Math.max(0,offsets.findLastIndex(v=>v<=0))
-      const i=+(sections[stage]?.dataset.stage??0)
+      if(walk)coursePosition=travelTo??bearing(offsets,h)
+      const i=walk?Math.round(coursePosition):+(sections[stage]?.dataset.stage??0)
       const extent=sections[stage]?.offsetHeight
       const fraction=extent?Math.max(0,Math.min(1,-offsets[stage]/extent)):0
       panel.style.setProperty('--ascent',ascent)
+      panel.classList.toggle('departing',ascent<.25)
       panel.classList.toggle('flying',ascent>.65)
-      stars.style.transform=`translateY(${ascent*220}px)`
-      if(walk)navigate(vehicle,points,bearing(offsets,h))
+      const high=Math.min(1,(i+fraction)/(floors.length-1))
+      panel.style.setProperty('--depth',walk?1:Math.max(0,high*2.5-1.5))
+      stars.style.transform=`translateY(${ascent*85+(walk?coursePosition/stops.length:high)*200}px)`
+      if(walk)navigate(vehicle,points,coursePosition)
       else {
         const dy=h*(.2-.07*ascent-.44*(i+fraction)/floors.length)
         cab.style.transform=`translateY(${dy}px) scale(${1+.32*ascent})`
       }
+      if(!menu.hidden)pinMenu()
       if(i===active)return
       active=i
-      moving.querySelector('use').setAttribute('href','#sky-'+['bird','cloud','plane','satellite','star'][Math.floor(i*5/stops.length)])
+      for(const scene of scenes)scene.classList.toggle('present',Number(scene.dataset.sky)===i)
       for(const b of nav)b.setAttribute('aria-current',String(+b.dataset.stop===i))
       position.textContent=stops[i].title
       if(walk){
@@ -238,14 +251,16 @@ export function showFindings(root,{mode,finding}){
       animation=undefined
       panel.classList.remove('moving')
     }
-    function ascend(top){
+    function ascend(top,destination){
       const start=root.scrollTop, began=performance.now()
+      const from=coursePosition, ms=duration(top-start,panel.offsetHeight)
       panel.classList.add('moving')
       function frame(now){
         if(!panel.isConnected)return
-        const t=Math.min(1,Math.max(0,(now-began)/780))
-        root.scrollTop=start+(top-start)*t*t*(3-2*t)
-        follow()
+        const t=Math.min(1,Math.max(0,(now-began)/ms))
+        const p=ease(t)
+        root.scrollTop=start+(top-start)*p
+        follow(walk?from+(destination-from)*p:undefined)
         if(t===1)stop()
         else animation=requestAnimationFrame(frame)
       }
@@ -263,13 +278,13 @@ export function showFindings(root,{mode,finding}){
       const top=dest.dataset.anchor?root.scrollTop+target.getBoundingClientRect().top-panel.getBoundingClientRect().top:
         root.scrollTop+target.getBoundingClientRect().bottom-panel.getBoundingClientRect().bottom
       const smooth=!matchMedia('(prefers-reduced-motion: reduce)').matches
-      if(smooth)ascend(top)
+      if(smooth)ascend(top,Number(target.closest('[data-stage]').dataset.stage))
       else {root.scrollTop=top;follow()}
     }
     body.onkeydown=e=>{
       if(e.key==='Escape'&&!menu.hidden){reveal(false);vehicle.focus({preventScroll:true})}
     }
-    root.onscroll=()=>{if(!pending&&!animation){pending=true;requestAnimationFrame(follow)}}
+    root.onscroll=()=>{if(!pending&&!animation){pending=true;requestAnimationFrame(()=>follow())}}
     root._viewSize?.disconnect()
     root._viewSize=new ResizeObserver(()=>{fit();follow()})
     root._viewSize.observe(root)

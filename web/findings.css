@@ -33,9 +33,9 @@
  margin-bottom:calc(-1 * var(--skyHeight));overflow:hidden;pointer-events:none;
  z-index:2;text-align:center;isolation:isolate;--ascent:0}
 .stations button,.stations #destinations{pointer-events:auto}
-.starlight{position:absolute;top:-300px;left:0;width:100%;height:calc(100% + 300px);opacity:calc(.62 - var(--ascent)*.62)}
-.launchTitle,.planet,.begin{position:absolute;left:50%;transform:translateX(-50%);opacity:calc(1 - var(--ascent)*1.7)}
-.launchTitle{top:8%;max-width:94%;width:max-content;z-index:1}
+.starlight{position:absolute;top:-300px;left:0;width:100%;height:calc(100% + 300px);opacity:calc(.54 - var(--ascent)*.54 + var(--depth)*var(--ascent)*.56);mask-image:linear-gradient(to right,black,black calc(var(--rail)*.7),rgba(0,0,0,calc(1 - var(--ascent)*.89)) var(--rail))}
+.launchTitle,.planet,.begin{position:absolute;left:50%;transform:translateX(-50%);opacity:calc(1 - var(--ascent)*4)}
+.launchTitle{top:8%;max-width:94%;width:max-content;z-index:2;background:var(--bg);border-radius:20px;padding:4px}
 .launchTitle h1{letter-spacing:-.055em;font-size:clamp(32px,6vh,68px);line-height:1.2;font-weight:500}
 .launchTitle p,.findTotal{color:var(--muted);font-size:var(--font-sm);letter-spacing:.02em}
 .planet{width:100%;min-width:770px;height:40%;top:82%;transform:translate(-50%,-40%) translateY(calc(var(--ascent)*35%)) scale(calc(1 + var(--ascent)))}
@@ -52,7 +52,7 @@
 .begin:disabled{display:none}
 .flying :is(.begin,.launchTitle,.planet){visibility:hidden}
 .flying .cable{mask-image:none}
-#destinations{position:absolute;bottom:13%;left:10px;width:min(286px,94%);max-height:82%;overflow:auto;padding:6px;box-shadow:var(--shadow);background:var(--panel);border:1px solid var(--border);border-radius:16px;overscroll-behavior:contain;z-index:3}
+#destinations{position:absolute;width:min(286px,94%);max-height:82%;overflow:auto;padding:6px;box-shadow:var(--shadow);background:var(--panel);border:1px solid var(--border);border-radius:16px;overscroll-behavior:contain;z-index:3}
 #destinations button{display:flex;align-items:center;gap:12px;width:100%;padding:9px 12px;min-height:43px;border-radius:10px;text-align:left}
 #destinations :is(small,span){font:var(--font-xs) var(--mono);color:var(--muted)}
 #destinations small{margin-left:auto}
@@ -61,11 +61,11 @@
 .bifrost .launchTitle,.bifrost .begin{left:calc(50% + var(--rail)*.43)}
 .bifrost .launchTitle{top:36%;width:calc(100% - var(--rail) - 16px)}
 .bifrost .begin{bottom:24%}
-.mapKey{margin:14px auto 0;max-width:26ch;text-wrap:balance}
-.chartStars [aria-current=step],.wanderer{color:var(--accent)}
+.wanderer{color:var(--accent)}
 .starMap{height:90%;width:100%;position:absolute;overflow:visible;mask-image:linear-gradient(transparent,black 8% 92%,transparent)}
 .findingStream{width:min(100% - var(--rail) - var(--gutter),810px);margin-left:var(--rail)}
 :is(.mondrian,.bifrost) .findingStream{display:flex;flex-direction:column-reverse;padding-bottom:var(--skyHeight)}
+.stations.departing+.findingStream{visibility:hidden}
 :is(.mondrian,.bifrost) .findingStream section{min-height:var(--skyHeight);display:flex;flex-direction:column-reverse}
 
 :is(.mondrian,.bifrost) .findingCards{display:flex;flex-direction:column-reverse}
@@ -84,10 +84,38 @@
 
 .mondrian .findingStream section header{padding-block:16px}
 :is(.mondrian,.bifrost) .findTotal{position:absolute;clip-path:inset(100%)}
-.flypast{position:absolute;width:clamp(21px,3vw,39px);color:var(--muted);top:25%;left:0;opacity:0}
-.flying .flypast{opacity:.32;animation:fly 16s -5s linear infinite}
-@keyframes fly{from{transform:translate3d(-45px,25vh,0)}to{transform:translate3d(var(--rail),-12vh,0)}}
-@media(prefers-reduced-motion:reduce){.flying .flypast{animation:none;opacity:0}}
+/* Each altitude has its own silhouettes and animation clocks. A retiring
+   layer can fade behind the cabin without morphing into the next one. */
+.scenery{position:absolute;inset:0 auto 0 0;width:var(--rail);overflow:hidden;opacity:0;transition:opacity 450ms ease}
+.flying .scenery.present{opacity:1}
+.flypast{--direction:1;position:absolute;width:clamp(21px,3vw,38px);color:var(--text);opacity:.36;top:var(--height);left:0;
+ animation:pass 16s var(--delay) linear infinite;animation-play-state:paused}
+.present .flypast{animation-play-state:running}
+.flypast svg{display:block;width:100%;transform:scaleX(var(--direction))}
+.flypast.reverse{--direction:-1;animation-direction:reverse}
+.flypast.bird svg{animation:bob 2.6s ease-in-out alternate infinite;animation-play-state:inherit}
+.flypast.cloud{animation-duration:24s}
+.flypast.satellite{animation-name:orbit}
+.flypast.meteor{animation-name:fall;animation-direction:normal;color:var(--accent)}
+@keyframes pass{from{transform:translateX(-100%)}to{transform:translateX(var(--rail))}}
+@keyframes bob{from{translate:0 -8px}to{translate:0 12px}}
+@keyframes orbit{
+ from{transform:translate(-100%,7vh) rotate(-32deg)}
+ 25%{transform:translate(calc(var(--rail)*.25 - 75%),-2vh) rotate(-16deg)}
+ 50%{transform:translate(calc(var(--rail)*.5 - 50%),-5vh)}
+ 75%{transform:translate(calc(var(--rail)*.75 - 25%),-2vh) rotate(16deg)}
+ to{transform:translate(var(--rail),7vh) rotate(32deg)}
+}
+@keyframes fall{
+ from{transform:translate(calc((1 - var(--direction))*.5*var(--rail)),-12vh)}
+ 25%{transform:translate(calc((.5 - .25*var(--direction))*var(--rail)),-10vh)}
+ 50%{transform:translate(calc(.5*var(--rail)),-4vh)}
+ 75%{transform:translate(calc((.5 + .25*var(--direction))*var(--rail)),6vh)}
+ to{transform:translate(calc((1 + var(--direction))*.5*var(--rail)),20vh)}
+}
+@media(prefers-reduced-motion:reduce){
+ .scenery,.flypast,.flypast.bird svg{animation:none;transition:none;visibility:hidden}
+}
 .errata .findingStream,.single{width:calc(100% - 2 * var(--gutter));margin:auto;max-width:840px}
 .single{padding-block:30px}
 .findingStream section{padding-bottom:62px}
@@ -108,7 +136,7 @@
  padding:26px 0 34px;line-height:1.6;color:var(--mid);overflow-wrap:anywhere;border-top:1px solid var(--border)}
 .findingCards article>small:empty{display:none}
 .skyNode{position:absolute;top:20px;left:calc(var(--rail)*-.5);transform:translateX(-50%);background:var(--bg);padding:3px;
- width:clamp(26px,var(--rail)*.33,42px);color:var(--accent);border-radius:40%}
+ width:clamp(32px,var(--rail)*.37,46px);color:var(--accent);border-radius:10px}
 .mondrian article:after{content:"";height:1px;width:calc(var(--rail)*.5 - 28px);left:calc(var(--rail)*-.5 + 21px);top:39px;position:absolute;background:var(--border)}
 .prior,.related,.consequence small{font-size:var(--font-sm);color:var(--muted)}
 .prior{border-radius:9px;padding:4px 9px;background:var(--surface);border:1px solid var(--border)}
@@ -158,13 +186,11 @@
  .vehicle .position{font-size:var(--font-xs);padding:8px 5px;gap:2px;border-radius:13px}
  .bifrost .begin{padding-inline:12px;font-size:12px}
  .bifrost .launchTitle{top:29%}
- .mapKey{line-height:1.6}
  .findingStream{overflow-wrap:anywhere}
 }
 @media(max-height:450px){
  .bifrost .launchTitle{top:12%}
  .bifrost .begin{bottom:8%}
- .mapKey{display:none}
  .vehicle .position{bottom:1%}
 }
 .nearby button,.nextStop,.position,.landing header button{white-space:normal;overflow-wrap:anywhere}
