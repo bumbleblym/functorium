@@ -1,3 +1,4 @@
+import './test/slots.mjs'
 import './test/findings.mjs'
 import './test/exports.mjs'
 import './test/atlas.mjs'

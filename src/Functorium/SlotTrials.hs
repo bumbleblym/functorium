@@ -4,9 +4,13 @@
 module Functorium.SlotTrials (compileTrials, Trial(..), shape, Shape(..), label) where
 
 import Control.Exception (ErrorCall, evaluate, try)
+import Control.Monad (forM,filterM)
+import Data.List (find,nub)
+import Data.Maybe (catMaybes)
+import Functorium.Domains
+import qualified Functorium.LawTypes as Tys
 import Data.Aeson (FromJSON,ToJSON)
 import GHC.Generics (Generic)
-import Data.Functor.Identity (Identity(..))
 import Data.Text (Text)
 import qualified Data.Text as T
 import qualified Data.Map.Strict as M
@@ -31,85 +35,213 @@ shape k = lookup (S.signatures M.! k) [(S.signatures M.! p,s) | (p,s)<-
 label :: S.Method -> Text
 label (c,m) = D.classLabel c <> "." <> m
 
-data Trial = Trial [Text] Text LawRef Text Int (Maybe Text) deriving Generic
+data Trial = Trial [Text] Text LawRef Text Int (Maybe Text) (Maybe Text) deriving Generic
 instance ToJSON Trial
 instance FromJSON Trial
-data Domain f = Domain Text [f Bool] (forall a. Eq a => f a -> f a -> Bool)
-bits :: [Bool]
-bits = [False,True]
-lists :: Domain []
-lists = Domain "[] · lengths 0–2, Boolean payloads, first 8 outputs"
-  ([]:map (:[]) bits ++ [[x,y] | x<-bits,y<-bits]) (\x y -> take 8 x == take 8 y)
 
-optional :: Domain Maybe
-optional = Domain "Maybe · all Boolean payloads" (Nothing:map Just bits) (==)
+type Inputs x = [(Text,x)]
+data Cases f = Cases Text (Inputs (f Int)) (Inputs (f (f Int))) (forall a. f a -> IO (View a))
 
-one :: Domain Identity
-one = Domain "Identity · all Boolean payloads" (map Identity bits) (==)
+-- Label each position once, including across different inner shapes.
+-- A family of inner shapes is precisely the data a generic bind needs.
+cases :: Text -> Domain f -> IO (Cases f)
+cases name (Domain bound shapes see) = do
+  let describe (Skeleton n make) = do
+        let xs = make [0..n-1]
+        View _ form is <- see xs
+        pure (form <> render is,xs)
+  flat <- mapM describe shapes
+  let nested = [(outer <> render (map fst row),make (zipWith assign row offsets))
+               | ((outer,_),Skeleton n make) <- zip flat shapes
+               , row <- sequence (replicate n (zip (map fst flat) shapes))
+               , let sizes = [k | (_,Skeleton k _) <- row]
+               , sum sizes <= 4
+               , let offsets = scanl (+) 0 sizes]
+      assign (_,Skeleton _ build) i = build [i..]
+  pure (Cases (name <> " · " <> bound) flat nested see)
 
-run :: (Show x,Eq a) => [Text] -> Domain f -> [x] -> (x -> Sides f (f a)) -> IO Trial
-run ms (Domain domain _ equal) xs test = case rows of
-  (ref,_,_):_ -> do
-    -- Partial upstream methods can throw even on total arguments.
-    -- Count those inputs as differences and keep the offending input.
-    results <- traverse (\(_,x,e) -> (,) x <$> (try (evaluate e) :: IO (Either ErrorCall Bool))) rows
-    pure $ Trial ms domain ref (if "[]" `T.isPrefixOf` domain then "Sampled" else "Checked")
-                    (length results) (first [(x,r) | (x,r) <- results, not (either (const False) id r)])
-  _ -> error "Empty filler test"
+render :: Show a => a -> Text
+render = T.pack . show
+
+cross :: Inputs a -> Inputs b -> Inputs (a,b)
+cross xs ys = [(i <> " / " <> j,(x,y)) | (i,x) <- xs,(j,y) <- ys]
+
+-- First compare cardinalities. Shape includes keys, branching, logs,
+-- final states and effects. Only then compare the origins of positions.
+difference :: Eq a => View a -> View a -> Maybe Text
+difference (View cut s xs) (View more t ys)
+  | length xs /= length ys || cut /= more = Just "count"
+  | s /= t = Just "shape"
+  | xs /= ys = Just "positions"
+  | otherwise = Nothing
+
+run :: (Show a, Eq a) => [Text] -> Text -> (r -> IO (View a)) -> Inputs x -> (x -> Sides f r) -> IO Trial
+run ms domain see xs test = case xs of
+  [] -> error "Empty shape domain"
+  (_,x):_ -> do
+    let Sides ref _ _ _ = test x
+        check (input,v) = do
+          let Sides _ _ a b = test v
+          -- Some partial upstream operations throw even on total inputs.
+          result <- try $ do
+            l@(View p _ _) <- see a
+            r@(View q _ _) <- see b
+            diff <- evaluate (difference l r)
+            let detail = input <> " → " <> render l <> " ≠ " <> render r
+            case diff of
+              Just _ -> evaluate (T.length detail) >> pure ()
+              Nothing -> pure ()
+            pure (p || q,(\k -> (k,detail)) <$> diff)
+          pure $ case result of
+            Left (e :: ErrorCall) -> (False,Just ("exception",input <> " · " <> T.takeWhile (/= '\n') (render e)))
+            Right row -> row
+    results <- mapM check xs
+    let failures = catMaybes (map snd results)
+        first = case [p | k <- ["count","shape","positions","exception"], Just p <- [find ((==k) . fst) failures]] of
+          [] -> Nothing
+          p:_ -> Just p
+        scope | any fst results = "Prefix"
+              | otherwise = "Bounded"
+    pure (Trial ms domain ref scope (length results) (snd <$> first) (fst <$> first))
+
+data Filler f
+  = Pairing Text (forall a b. f a -> f b -> f (a,b))
+  | Unit Text (forall a. a -> f a)
+  | Choice Text (forall a. f a -> f a -> f a)
+  | Empty Text Text (forall a. f a)
+type Check f = Cases f -> [Filler f] -> [IO Trial]
+
+ordinary :: Functor f => Check f
+ordinary (Cases d xs _ see) fs =
+  [run [m] d see (cross xs xs) (uncurry (B.observe_Product_Naturality p Just Just)) | Pairing m p <- fs] ++
+  [run [m] d see xs (B.observe_ZipPair_Diagonal p) | Pairing m p <- fs] ++
+  [run [m] d see one (\v -> B.observe_Point_Naturality p Just v) | Unit m p <- fs] ++
+  [run [m] d see one (\_ -> B.observe_Zero_Naturality p (Just :: Int -> Maybe Int)) | Empty m _ p <- fs] ++
+  [run [m] d see both (uncurry (B.observe_Sum_Naturality p Just)) | Choice m p <- fs] ++
+  concat [[run [m,n] d see xs (B.observe_Sum_LeftUnit p z),run [m,n] d see xs (B.observe_Sum_RightUnit p z)]
+          | Choice m p <- fs, Empty n owner z <- fs, owner==m] ++
+  concat [[run [m,n] d see one (\a -> B.observe_Pair_Unit p u a a),
+           do
+             -- Enumerating an infinite outer product with an empty
+             -- argument need never produce even the first constructor.
+             View unbounded _ _ <- see (u ())
+             let expands x = do
+                   View _ _ vs <- see x
+                   View _ _ ws <- see (p x x)
+                   pure (length ws > length vs)
+             productLike <- if unbounded then or <$> mapM (expands . snd) xs else pure False
+             ys <- if productLike then filterM (occupied . snd) xs else pure xs
+             let bound = if length ys < length xs then ", nonempty arguments only" else ""
+             run [m,n] (d <> bound) see ys (B.observe_Pair_LeftUnit p u (0::Int)),
+           run [m,n] d see xs (\x -> B.observe_Pair_RightUnit p u x (0::Int))]
+          | Pairing m p <- fs, Unit n u <- fs]
   where
-    rows = [(ref,x,equal a b) | x<-xs,let Sides ref _ a b=test x]
-    first [] = Nothing
-    first ((x,r):_) = Just (T.pack (show x) <> either (const " (exception)") (const "") r)
+    occupied x = do View _ _ vs <- see x; pure (not (null vs))
+    one = [("point",0 :: Int)]
+    both = cross [(i,Left <$> x) | (i,x)<-xs] [(i,Right <$> x) | (i,x)<-xs]
 
-maps :: [(Bool,Bool)]
-maps = (,) <$> bits <*> bits
-fn :: (a,a) -> Bool -> a
-fn (a,b) x = if x then b else a
+joins :: Tys.Bind f => Check f
+joins (Cases d _ nested see) fs =
+  [run [m] (d <> ", ≤4 inner positions in total") see (cross nested nested)
+     (uncurry (B.observe_Bind_Pairing p)) | Pairing m p <- fs]
 
-pairing :: (Functor f,Show (f Bool)) => Text -> Domain f -> (forall a b. f a -> f b -> f (a,b)) -> [IO Trial]
-pairing m d@(Domain _ xs _) p =
-  [run [m] d [(x,y,f,g) | x<-xs,y<-xs,f<-maps,g<-maps]
-     (\(x,y,f,g) -> B.observe_Product_Naturality p (fn f) (fn g) x y),
-   run [m] d xs (B.observe_ZipPair_Diagonal p)]
+duplicates :: Tys.Comonad f => Check f
+duplicates (Cases d xs _ see) fs = concat
+  [[run [m] d (\v -> pure (View False "" [v])) (cross xs xs) (uncurry (B.observe_Pair_Extraction p)),
+    run [m] d nested (cross xs xs) (uncurry (B.observe_Pair_Duplication p))] | Pairing m p <- fs]
+  where
+    nested v = do
+      View cut t vs <- see v
+      parts <- mapM see vs
+      pure (View (cut || or [p | View p _ _ <- parts])
+        (t <> render [(s,length is) | View _ s is <- parts]) (concat [is | View _ _ is <- parts]))
 
-point :: Functor f => Text -> Domain f -> (forall a. a -> f a) -> [IO Trial]
-point m d p = [run [m] d [(x,f) | x<-bits,f<-maps] (\(x,f) -> B.observe_Point_Naturality p (fn f) x)]
+agreement :: Functor f => Text -> (forall a b. f (a -> b) -> f a -> f b) -> Check f
+agreement n ap (Cases d xs _ see) fs =
+  [run [m,n] d see (cross xs xs) (\(x,y) -> B.observe_Pair_Agreement ap
+    (\f v -> uncurry ($) <$> p f v) ((,) <$> x) y) | Pairing m p <- fs, m/=n]
 
-zero :: Functor f => Text -> Domain f -> (forall a. f a) -> [IO Trial]
-zero m d p = [run [m] d maps (B.observe_Zero_Naturality p . fn)]
+invariantZero :: forall f. (Tys.Plus f, Tys.Inplus f) => Text -> Text -> Check f
+invariantZero m n (Cases d _ _ see) _ =
+  [run [m,n] d see [("zero",())] (const (B.observe_Plus_Invariant :: Sides f (f Int)))]
 
-choice :: (Functor f,Show (f Bool)) => Text -> Domain f -> (forall a. f a -> f a -> f a) -> [IO Trial]
-choice m d@(Domain _ xs _) p = [run [m] d [(x,y,f) | x<-xs,y<-xs,f<-maps]
-  (\(x,y,f) -> B.observe_Sum_Naturality p (fn f) x y)]
+invariantChoice :: (Tys.Alt f, Tys.Inalt f) => Text -> Text -> Check f
+invariantChoice m n (Cases d xs _ see) _ =
+  [run [m,n] d see (cross [(i,Left <$> x) | (i,x)<-xs] [(i,Right <$> x) | (i,x)<-xs]) (uncurry B.observe_Alt_Invariant)]
 
-units :: (Functor f,Show (f Bool)) => Text -> Text -> Domain f -> (f Bool -> f Bool -> f Bool) -> f Bool -> [IO Trial]
-units m n d@(Domain _ xs _) p z = [run [m,n] d xs (B.observe_Sum_LeftUnit p z),
-                                    run [m,n] d xs (B.observe_Sum_RightUnit p z)]
+dispatch :: Functor f => Text -> IO (Domain f) -> [Filler f] -> [Check f] -> IO [Trial]
+dispatch name domain fs tests = do
+  inputs <- domain >>= cases name
+  sequence (concatMap (\suite -> suite inputs fs) (ordinary:tests))
+
+-- isInstance only matches a head. Discharge the resulting ground
+-- prerequisites too (e.g. Alternative Identity for a transformer).
+availableAt :: H.Name -> [H.Type] -> H.Q Bool
+availableAt cls ts = do
+  ds <- H.reifyInstances cls ts
+  or <$> mapM accepts ds
+  where
+    accepts (H.InstanceD _ context h _) = do
+      let bindings = match h (foldl H.AppT (H.ConT cls) ts)
+          subst (H.VarT v) = maybe (H.VarT v) id (lookup v bindings)
+          subst (H.AppT a b) = H.AppT (subst a) (subst b)
+          subst (H.SigT a _) = subst a
+          subst a = a
+          solve (H.AppT a b) acc = solve a (b:acc)
+          solve (H.ConT c) acc = availableAt c acc
+          solve _ _ = pure False
+      and <$> mapM (\p -> solve (subst p) []) context
+    accepts _ = pure False
+    match (H.VarT x) t = [(x,t)]
+    match (H.AppT f a) (H.AppT g b) = match f g ++ match a b
+    match (H.SigT f _) t = match f t
+    match _ _ = []
 
 compileTrials :: H.ExpQ
-compileTrials = [| concat $(H.listE tests) |]
+compileTrials = do
+  -- Independent controls with the same cardinality, then the same
+  -- shape. A comparison by length alone would accept both.
+  let v = View False
+      base = v "ab" [0,1::Int]
+  if map (difference base) [v "ba" [0],v "ba" [0,1],v "ab" [1,0],base] ==
+      [Just "count",Just "shape",Just "positions",Nothing]
+    then pure () else fail "Shape observer lost a distinction"
+  batches <- forM domains $ \(name,ty,d) -> do
+    t <- ty
+    let classes = nub (C.Bind:C.Comonad:[c | ((c,_),_,_) <- methods])
+    available <- fmap catMaybes $ forM classes $ \c -> do
+      ok <- availableAt (D.classNameGHC (D.declaration c)) [t]
+      pure (if ok then Just c else Nothing)
+    let selected = [(k,s,op) | (k@(c,_),s,op) <- methods,c `elem` available]
+        extra = [[| joins |] | C.Bind `elem` available] ++
+          [[| duplicates |] | C.Comonad `elem` available] ++
+          [[| agreement $(key k) $op |] | (k@(c,_),Ap,op) <- selected,c `elem` [C.Applicative,C.Apply]] ++
+          [[| invariantZero $(key m) $(key n) |] | (m@(C.Plus,_),Zero,_) <- selected,(n,Reject,_) <- selected] ++
+          [[| invariantChoice $(key m) $(key n) |] | (m@(C.Alt,_),Choose,_) <- selected,(n,Tagged,_) <- selected]
+    [| dispatch $(text name) $(H.sigE d [t| IO (Domain $(pure t)) |])
+          $(H.listE (map filler selected)) $(H.listE extra) |]
+  [| concat <$> sequence $(H.listE (map pure batches)) |]
   where
     methods = [(k,ty,H.varE n) | d<-D.declarations, m@(D.MethodDecl n _) <- D.methods d,
                let k=(D.classId d,D.methodLabel m), Just ty <- [shape k]]
-    has c h = any ((==[h]) . D.headLabel) (D.instanceDecls (D.declaration c))
-    -- Pick the most specific choice in the unit's own dictionary.
-    -- Matching argument types alone would mix Plus.zero with (<|>).
-    own c = [(k,adapt t op) | (k@(a,_),t,op)<-methods,t `elem` [Choose,Tagged],
-             a `elem` scope, not (any (\(b,s,_) -> s `elem` [Choose,Tagged] && fst b `elem` scope &&
-                            a `elem` D.ancestors (fst b)) methods)]
-      where scope = c:D.ancestors c
-    adapt Tagged op = [| \x y -> either id id <$> $op x y |]
-    adapt Reject op = [| absurd <$> $op id |]
-    adapt Ap op = [| \x -> $op (fmap (,) x) |]
-    adapt Lift op = [| $op (,) |]
-    adapt _ op = op
-    key k = [| T.pack $(H.stringE (T.unpack (label k))) |]
-    tests = [test | (k@(c,_),t,op)<-methods,
-      (h,d)<-[("[]",[| lists |]),("Maybe",[| optional |]),("Identity",[| one |])],has c h,
-      let v=adapt t op; m=key k,
-      test <- case t of
-        Point -> [[| point $m $d $v |]]
-        _ | t `elem` [Zero,Reject] -> [| zero $m $d $v |] :
-                [[| units $(key j) $m $d $other $v |] | (j,other)<-own c]
-          | t `elem` [Choose,Tagged] -> [[| choice $m $d $v |]]
-          | otherwise -> [[| pairing $m $d $v |]]]
+    text v = [| T.pack $(H.stringE (T.unpack v)) |]
+    key = text . label
+    -- A zero is paired only with the choice from its own dictionary.
+    owner c = text $ case [label k | (k@(a,_),s,_)<-methods,s `elem` [Choose,Tagged],
+             a `elem` scope, not (any (shadows a) methods)] of
+        [x] -> x
+        [] -> ""
+        _ -> error "Ambiguous choice"
+      where
+        scope = c:D.ancestors c
+        shadows a ((b,_),s,_) = s `elem` [Choose,Tagged] && b `elem` scope && a `elem` D.ancestors b
+    filler (k@(c,_),s,op) = case s of
+      Point -> [| Unit $m $op |]
+      Zero -> [| Empty $m $(owner c) $op |]
+      Reject -> [| Empty $m $(owner c) (absurd <$> $op id) |]
+      Choose -> [| Choice $m $op |]
+      Tagged -> [| Choice $m (\x y -> either id id <$> $op x y) |]
+      Ap -> [| Pairing $m (\x -> $op (fmap (,) x)) |]
+      Lift -> [| Pairing $m ($op (,)) |]
+      Pair -> [| Pairing $m $op |]
+      where m=key k

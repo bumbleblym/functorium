@@ -117,7 +117,6 @@ function* hierarchy() {
     const base=key.startsWith('class/') || key.startsWith('slot/')
     const family=base&&atlas.parallel.slots[subject]
     const kind=family?'Slot':base?'Class':'Edge'
-    const join=c.hierarchy.projection.pairFamilies[subject]
     const conditions=base?[...laws.get(subject)??[]]:[]
     // A documented edge can have an independent type correspondence.
     // Its quotation is upstream, the computed match belongs here.
@@ -132,7 +131,7 @@ function* hierarchy() {
           const {law:ref,methods}=ts[0]
           yield {id:'trial/'+subject+'/'+k,kind:'Observation',heading:methods.join(' · ')+' · '+ref.lawName,
             subject,proposal:true,status:'Checked',formula:law(...lawAddress(ref)).equation,
-            lines:ts.map(t=>t.domain+' · '+(t.failure?'Fails at '+t.failure:t.scope+' · '+t.cases+' cases'))}
+            lines:ts.map(t=>t.domain+' · '+(t.failure?t.difference+' · '+t.failure:t.scope+' · '+t.cases+' cases'))}
         }
       }
       for(const t of family.agreements)yield {id:'agreement/'+subject+'/'+t.carrier,subject,kind:'Observation',

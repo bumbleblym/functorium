@@ -1,0 +1,188 @@
+{-# LANGUAGE FlexibleContexts, OverloadedStrings, RankNTypes, TemplateHaskell, TypeOperators, DataKinds #-}
+-- | Finite shape enumerators. The single payload of an effect is observed
+-- with its trace. A different state transition is a different shape.
+module Functorium.Domains (Domain(..), Skeleton(..), View(..), domains) where
+
+import Control.Applicative (ZipList(..))
+import Control.Comonad.Cofree (Cofree(..))
+import qualified Control.Comonad.Trans.Cofree as CF
+import Control.Comonad.Trans.Traced (TracedT(..))
+import Control.Monad.Trans.Except (ExceptT(..))
+import Control.Monad.Trans.Identity (IdentityT(..))
+import Control.Monad.Trans.Maybe (MaybeT(..))
+import Control.Monad.Trans.Reader (ReaderT(..))
+import qualified Control.Monad.Trans.State.Strict as S
+import qualified Control.Monad.Trans.State.Lazy as L
+import qualified Control.Monad.Trans.Writer.Strict as W
+import qualified Control.Monad.Trans.Writer.Lazy as V
+import Data.Complex (Complex((:+)))
+import Data.Foldable (toList)
+import Data.Functor.Compose (Compose(..))
+import Data.Functor.Identity (Identity(..))
+import Data.Functor.Product (Product(..))
+import Data.IORef
+import System.IO.Error (tryIOError)
+import Data.List (subsequences,mapAccumL)
+import Data.List.NonEmpty (NonEmpty(..))
+import qualified Data.Map as Map
+import qualified Data.HashMap.Strict as Hash
+import qualified Data.IntMap as IntMap
+import qualified Data.Aeson.KeyMap as Key
+import qualified Data.Monoid as M
+import Data.Ord (Down(..))
+import Data.Primitive.Array (Array,arrayFromList)
+import Data.Primitive.SmallArray (SmallArray,smallArrayFromList)
+import Data.Proxy (Proxy(..))
+import qualified Data.Sequence as Seq
+import qualified Data.Sequence.NonEmpty as NE
+import Data.Tagged (Tagged(..))
+import Data.Text (Text)
+import qualified Data.Text as Text
+import Data.Tree (Tree(..))
+import Data.Tuple (Solo(..))
+import qualified Data.Vector as Vec
+import qualified Data.Stream.Monadic as Stream
+import qualified Data.Vector.Fusion.Bundle.Monadic as Bundle
+import qualified Data.Vector.NonEmpty as NV
+import qualified Data.Vector.Strict as SV
+import qualified GHC.Generics as G
+import qualified Language.Haskell.TH as H
+
+data Skeleton f = Skeleton Int (forall a. [a] -> f a)
+data View a = View Bool Text [a] deriving (Eq,Show)
+data Domain f = Domain Text [Skeleton f] (forall a. f a -> IO (View a))
+
+shown :: Show a => a -> Text
+shown = Text.pack . show
+
+regular :: Traversable f => Text -> [f ()] -> (forall a. f a -> View a) -> IO (Domain f)
+regular bound shapes obs = pure (Domain bound (map skeleton shapes) (pure . obs))
+  where
+    skeleton s = Skeleton (length s) (\xs -> snd (mapAccumL fill xs s))
+    fill (x:xs) _ = (xs,x)
+    fill [] _ = error "Missing position"
+
+finite :: (Traversable f,Show (f ())) => [f ()] -> IO (Domain f)
+finite xs = regular ("all " <> shown (length xs) <> " shapes") xs
+               (\v -> View False (shown (() <$ v)) (toList v))
+
+lengths :: [[()]]
+lengths = [replicate n () | n <- [0..3]]
+
+nonempty :: [NonEmpty ()]
+nonempty = [x:|xs | x:xs <- lengths]
+
+-- A pure ZipList, Repeat and Cofree can produce infinite outputs. Never
+-- promote agreement on a prefix to agreement on the whole result.
+linear :: Traversable f => [f ()] -> IO (Domain f)
+linear xs = regular ("lengths " <> shown (map length xs) <> ", first 16 outputs") xs
+  (\v -> View (not (null (drop 16 (toList v)))) "" (take 16 (toList v)))
+
+stream :: (forall a. [a] -> f a) -> (forall a. f a -> Identity [a]) -> IO (Domain f)
+stream make observe = pure $ Domain "lengths 0–3"
+  [Skeleton n (make . take n) | n <- [0..3]] (\v -> pure (View False "" (runIdentity (observe v))))
+
+trees :: IO (Domain Tree)
+trees = regular "all ordered trees with 1–3 nodes, output depth 5 and degree 4"
+  [t | n <- [1..3],t <- tree n] $ \v ->
+    let (cut,t) = prune 5 v in View cut (shown (() <$ t)) (toList t)
+  where
+    tree :: Int -> [Tree ()]
+    tree n = map (Node ()) (forest (n-1))
+    forest 0 = [[]]
+    forest n = [t:ts | i <- [1..n],t <- tree i,ts <- forest (n-i)]
+    prune :: Int -> Tree a -> (Bool,Tree a)
+    prune 1 (Node x ts) = (not (null ts),Node x [])
+    prune n (Node x ts) = (not (null (drop 4 ts)) || any fst rs,Node x (map snd rs))
+      where rs = map (prune (n-1)) (take 4 ts)
+
+bits :: [Bool]
+bits = [False,True]
+
+tables :: [Bool -> Bool]
+tables = [\i -> if i then b else a | a <- bits, b <- bits]
+
+state :: (forall a. (Bool -> (a,Bool)) -> f a) -> (forall a. f a -> Bool -> (a,Bool)) -> IO (Domain f)
+state make run = pure $ Domain "all four transitions from both Boolean starts"
+  [Skeleton 2 (\xs -> make (\i -> (xs !! fromEnum i,t i))) | t <- tables]
+  (\v -> let (xs,ends) = unzip (map (run v) bits) in pure (View False (shown ends) xs))
+
+reader :: (forall a. (Bool -> a) -> f a) -> (forall a. f a -> Bool -> a) -> IO (Domain f)
+reader make run = pure $ Domain "both Boolean environments"
+  [Skeleton 2 (\xs -> make ((xs !!) . fromEnum))] (\v -> pure (View False "" (map (run v) bits)))
+
+logs :: [[Bool]]
+logs = []:map (:[]) bits
+
+effects :: IO (Domain IO)
+effects = do
+  logRef <- newIORef []
+  let action (x:_) tokens = modifyIORef' logRef (++tokens) >> pure x
+      action [] _ = error "Missing IO result"
+  pure $ Domain "recorded IO traces of length 0–1 over two events"
+    [Skeleton 1 (\xs -> action xs ts) | ts <- logs]
+    (\v -> do
+      writeIORef logRef []
+      result <- tryIOError v
+      ts <- readIORef logRef
+      pure $ case result of
+        Left e -> View False (shown (ts,show e)) []
+        Right x -> View False (shown ts) [x])
+
+-- One ground realisation per head. Dictionary discovery and the methods
+-- tested at each realisation are independent of these input constructors.
+domains :: [(Text,H.TypeQ,H.ExpQ)]
+domains =
+  [ ("[]",[t| [] |],[| linear lengths |])
+  , ("Maybe",[t| Maybe |],[| finite [Nothing,Just ()] |])
+  , ("Identity",[t| Identity |],[| finite [Identity ()] |])
+  , ("NonEmpty",[t| NonEmpty |],[| linear nonempty |])
+  , ("ZipList",[t| ZipList |],[| linear (map ZipList lengths) |])
+  , ("Tree",[t| Tree |],[| trees |])
+  , ("Map Bool",[t| Map.Map Bool |],[| finite [Map.fromList [(b,()) | b <- bs] | bs <- subsequences bits] |])
+  , ("IntMap",[t| IntMap.IntMap |],[| finite [IntMap.fromList [(fromEnum b,()) | b <- bs] | bs <- subsequences bits] |])
+  , ("HashMap Bool",[t| Hash.HashMap Bool |],[| finite [Hash.fromList [(b,()) | b <- bs] | bs <- subsequences bits] |])
+  , ("KeyMap",[t| Key.KeyMap |],[| finite [Key.fromList [(b,()) | b <- bs] | bs <- subsequences ["x","y"]] |])
+  , ("(->) Bool",[t| (->) Bool |],[| reader id id |])
+  , ("ReaderT Bool Identity",[t| ReaderT Bool Identity |],[| reader (\f -> ReaderT (Identity . f)) (\v -> runIdentity . runReaderT v) |])
+  , ("TracedT Any Identity",[t| TracedT M.Any Identity |],[| reader (\f -> TracedT (Identity (f . M.getAny))) (\v -> runIdentity (runTracedT v) . M.Any) |])
+  , ("State Bool",[t| S.StateT Bool Identity |],[| state S.state S.runState |])
+  , ("Lazy State Bool",[t| L.StateT Bool Identity |],[| state L.state L.runState |])
+  , ("Writer [Bool]",[t| W.WriterT [Bool] Identity |],[| finite [W.writer ((),w) | w <- logs] |])
+  , ("Lazy Writer [Bool]",[t| V.WriterT [Bool] Identity |],[| finite [V.writer ((),w) | w <- logs] |])
+  , ("(,) [Bool]",[t| (,) [Bool] |],[| finite [(w,()) | w <- logs] |])
+  , ("IO",[t| IO |],[| effects |])
+  , ("Stream Identity",[t| Stream.Stream Identity |],[| stream Stream.fromList Stream.toList |])
+  , ("Bundle Identity Vector",[t| Bundle.Bundle Identity Vec.Vector |],[| stream Bundle.fromList Bundle.toList |])
+  , ("Seq",[t| Seq.Seq |],[| linear (map Seq.fromList lengths) |])
+  , ("NESeq",[t| NE.NESeq |],[| linear (map NE.fromList nonempty) |])
+  , ("Vector",[t| Vec.Vector |],[| linear (map Vec.fromList lengths) |])
+  , ("Strict.Vector",[t| SV.Vector |],[| linear (map SV.fromList lengths) |])
+  , ("NonEmptyVector",[t| NV.NonEmptyVector |],[| linear (map NV.fromNonEmpty nonempty) |])
+  , ("Array",[t| Array |],[| linear (map arrayFromList lengths) |])
+  , ("SmallArray",[t| SmallArray |],[| linear (map smallArrayFromList lengths) |])
+  , ("Cofree Maybe",[t| Cofree Maybe |],[| linear (take 3 (iterate (\v -> () :< Just v) (() :< Nothing))) |])
+  , ("CofreeT Maybe Identity",[t| CF.CofreeT Maybe Identity |],[| linear (take 3 (iterate (\v -> CF.CofreeT (Identity (() CF.:< Just v))) (CF.CofreeT (Identity (() CF.:< Nothing))))) |])
+  , ("Complex",[t| Complex |],[| finite [() :+ ()] |])
+  , ("Product Identity Identity",[t| Product Identity Identity |],[| finite [Pair (Identity ()) (Identity ())] |])
+  , ("ExceptT Bool Identity",[t| ExceptT Bool Identity |],[| finite [ExceptT (Identity x) | x <- Right ():map Left bits] |])
+  , ("IdentityT Identity",[t| IdentityT Identity |],[| finite [IdentityT (Identity ())] |])
+  , ("MaybeT Identity",[t| MaybeT Identity |],[| finite [MaybeT (Identity x) | x <- [Nothing,Just ()]] |])
+  , ("First",[t| M.First |],[| finite [M.First Nothing,M.First (Just ())] |])
+  , ("Last",[t| M.Last |],[| finite [M.Last Nothing,M.Last (Just ())] |])
+  , ("Alt Maybe",[t| M.Alt Maybe |],[| finite [M.Alt Nothing,M.Alt (Just ())] |])
+  , ("Compose Maybe Maybe",[t| Compose Maybe Maybe |],[| finite (map Compose [Nothing,Just Nothing,Just (Just ())]) |])
+  , ("Generic composition",[t| Maybe G.:.: Maybe |],[| finite (map G.Comp1 [Nothing,Just Nothing,Just (Just ())]) |])
+  , ("Generic product",[t| Identity G.:*: Identity |],[| finite [Identity () G.:*: Identity ()] |])
+  , ("U1",[t| G.U1 |],[| finite [G.U1] |])
+  , ("M1",[t| G.M1 G.D ('G.MetaData "D" "M" "P" 'False) Identity |],[| finite [G.M1 (Identity ())] |])
+  , ("Par1",[t| G.Par1 |],[| finite [G.Par1 ()] |])
+  , ("Rec1 Identity",[t| G.Rec1 Identity |],[| finite [G.Rec1 (Identity ())] |])
+  , ("Proxy",[t| Proxy |],[| finite [Proxy] |])
+  , ("Dual",[t| M.Dual |],[| finite [M.Dual ()] |])
+  , ("Product",[t| M.Product |],[| finite [M.Product ()] |])
+  , ("Sum",[t| M.Sum |],[| finite [M.Sum ()] |])
+  , ("Down",[t| Down |],[| finite [Down ()] |])
+  , ("Solo",[t| Solo |],[| finite [MkSolo ()] |])
+  , ("Tagged Bool",[t| Tagged Bool |],[| finite [Tagged ()] |])
+  ]

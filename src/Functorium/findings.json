@@ -517,8 +517,8 @@
     "headline": "Two joins across the duality",
     "argument": "ComonadPair asks extract and duplicate to preserve a pairing. BindPair asks join to preserve one. In each diamond the join forgets which pairing was chosen. The Apply refinement uses application, the ZipPair refinement a diagonal pairing. At Identity and Traced the two compatible choices agree.",
     "cites": [
-      "law/ComonadApply/Extraction",
-      "law/ComonadApply/Duplication",
+      "law/ComonadPair/Extraction",
+      "law/ComonadPair/Duplication",
       "law/BindPair/Join preserves pairing",
       "law/Product/Agreement of compatible pairings",
       "edge/ComonadPair/ComonadApply",
@@ -1095,12 +1095,16 @@
     "subject": "Pointed",
     "category": "Parallel",
     "headline": "An empty choice and two product units",
-    "argument": "Empty shape is neutral for both append and overlay. The cartesian product unit has one position, but intersection needs a value at every position.",
+    "argument": "Empty shape is neutral for both append and overlay. The cartesian product unit has one position, but intersection needs a value at every position. On lists, pure is a unit for cartesian application and repeat is a unit for positional zip. The point is preserved by zip, yet `fst <$> zip xs (pure y) ≡ take 1 xs`. On ZipList, pure and repeat coincide.",
     "cites": [
       "note/two-points",
       "class/UnitalSum",
       "law/UnitalSum/Left unit",
-      "law/UnitalSum/Right unit"
+      "law/UnitalSum/Right unit",
+      "law/Product/Left unit",
+      "law/Product/Right unit",
+      "law/Product/Unit preservation",
+      "law/Repeat/Right projection"
     ],
     "basis": "Argument",
     "evidence": []
@@ -1611,17 +1615,21 @@
   {
     "slug": "missing-compatibility",
     "subject": "Bind × Zip",
-    "evidence": [],
-    "headline": "What MonadZip could have required",
-    "argument": "ComonadZip is to Comonad as Bind × Zip is to Bind. Adding Monad to Bind × Zip gives the missing compatibility for MonadZip. Flattening paired nested values should give the pairing of their flattened values.",
+    "evidence": [
+      "join-lists"
+    ],
+    "headline": "MonadZip preserves the point on lists, not join",
+    "argument": "The missing agreement to ask of a monadic zip is `mzip (pure a) (pure b) ≡ pure (a,b)`. Join preservation is stronger on lists. For `xss = [[1],[2,3]]` and `yss = [[4,5],[6]]`, zipping after concatenation gives `[(1,4),(2,5),(3,6)]`. Concatenating after `zipWith zip` gives `[(1,4),(2,6)]`. Thus lists separate MonadZip from Bind × Zip.",
     "cites": [
       "law/BindPair/Join preserves pairing",
       "edge/BindPair/Bind × Zip",
       "note/monad-zip-edge",
-      "note/mixed-comonad"
+      "note/mixed-comonad",
+      "law/Product/Unit preservation",
+      "law/MonadZip/Pairing"
     ],
-    "basis": "Argument",
-    "category": "Proposal"
+    "basis": "Experiment",
+    "category": "Separator"
   },
   {
     "slug": "monad-zip-edge",
@@ -1653,5 +1661,36 @@
     ],
     "basis": "Argument",
     "category": "Edge"
+  },
+  {
+    "slug": "map-separates",
+    "headline": "Intersection can preserve join without a monad",
+    "subject": "Bind × Zip",
+    "argument": "For Map k, join looks up each outer key again inside its own row. Pairing by intersection before join and pairing after join both keep k exactly when both outer maps contain k and both rows contain k. They return the same ordered pair. Map has a zippy Apply and Bind. The general finite Map has no pure supplying a value at every possible key, so it separates Bind × Zip from zippy monads. The bounded trials use both Boolean keys.",
+    "basis": "Argument",
+    "category": "Separator",
+    "cites": [
+      "note/missing-compatibility",
+      "law/BindPair/Join preserves pairing",
+      "law/Bind/Agreement with Apply",
+      "law/Product/Agreement of compatible pairings",
+      "edge/BindPair/Bind × Zip"
+    ],
+    "evidence": []
+  },
+  {
+    "slug": "cofree-point",
+    "headline": "A partial zip breaks point preservation",
+    "subject": "Product",
+    "argument": "Every tested MonadZip pairing preserves pure on its ground carrier. On Cofree Maybe, keys’ zip instead reaches Nothing in the tail of two pure values and throws. The MonadZip pairing on the same carrier returns the pointed pair.",
+    "basis": "Argument",
+    "category": "Observation",
+    "cites": [
+      "note/missing-compatibility",
+      "law/Product/Unit preservation",
+      "method/Key.Zip.zip",
+      "method/MonadZip.mzip"
+    ],
+    "evidence": []
   }
 ]

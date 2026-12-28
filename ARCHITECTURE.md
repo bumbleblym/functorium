@@ -840,15 +840,31 @@ and a zip compatible with the same structure share a join that abstracts
 over their pairing. The zip refinement requires diagonal recovery. It
 does not require the dictionary for associative application.
 
+A slot incidence identifies an explicit parameter, including when a
+different parameter already entails its type. Preserve both Product
+incidences when reducing class edges. Both joins own equations with a
+rank-two pairing argument. Keeping a point, acting as a unit under both
+projections, and commuting with join are separate tests.
+
 [Slot trials](src/Functorium/SlotTrials.hs) select declarations by normal
-type and dictionary availability. They apply checked equations to each
-filling method on lists, Maybe and Identity where available. Finite trials
-range over the stated Boolean domains. List trials sample short inputs
-and compare a bounded prefix so they can also test repeat. An exception
-counts as a difference. Unit tests bind the nearest choice within the
-unit’s dictionary. Agreements between fillers belong to the slot.
-Agreement of compatible pairings uses the same inputs as the comonad
-trials.
+type and solve dictionary prerequisites at each [ground realisation](src/evidence/Functorium/Domains.hs).
+Each domain enumerates shapes and labels their positions. A bind input
+chooses an inner shape independently at each outer position, with up to
+four inner positions altogether. Distinguish the two inputs of a choice
+even at equal shapes. Compare counts, structure and position maps in
+that order, recording the first input for the earliest failing criterion.
+For total parametric operations, substitution of arbitrary values commutes
+with these maps. The conclusion is local to the enumerated shapes.
+The ordinary law probes still sample values.
+
+State and reader observations tabulate both Boolean inputs. Writer and
+IO use words of length zero or one over two events. IO failure is observable.
+For potentially infinite results mark prefix comparisons explicitly.
+An infinite outer cartesian product on an empty argument can diverge,
+so restrict that left projection trial to occupied arguments and publish
+the restriction. A partial operation throwing on total data counts as
+a difference. These trials confer no general support. The nearest choice
+within the unit’s dictionary supplies its sum operation.
 
 The producer substitutes each available candidate in every mixed
 application equation and evaluates the conjunction over its domain.

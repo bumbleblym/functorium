@@ -3,6 +3,7 @@
 -- needs an actual failing input. No finite sample proves a general identity.
 module Functorium.Experiments (Experiment(..), trials, validate, observation) where
 
+import Control.Monad.Zip (mzip)
 import Control.Comonad ((<@>))
 import Control.Applicative (ZipList(..), (<|>))
 import Data.Functor.Const (Const(..))
@@ -89,7 +90,10 @@ trials =
       orders = [(a,b) | a<-[LT,EQ,GT],b<-[LT,EQ,GT]]
       lexicographic (a,b) = Comparison (\x y -> if x==y then EQ else if x then a else b)
   in
-  [ observation "extended-distribution" "All triples of Boolean lists of length 0–3, left overlay" True xs3 (\(x,y,z)->partial x y z)
+  [ observation "join-lists" "Two ragged lists with the same flattened length" False
+      [([[1],[2,3]],[[4,5],[6]]) :: ([[Int]],[[Int]])]
+      (\(x,y) -> mzip (concat x) (concat y) == concat (zipWith mzip x y))
+  , observation "extended-distribution" "All triples of Boolean lists of length 0–3, left overlay" True xs3 (\(x,y,z)->partial x y z)
   , observation "align-overlay" "All pairs of Boolean lists of length 0–3" True (pairs ls) (\(x,y)->align x y==recon x y)
   , observation "right-overlay-distribution" "All triples of Boolean lists of length 0–3, right overlay" False xs3
       (\(x,y,z)->let op=flip overlay in op x (fst <$> Z.zip y z) == (fst <$> Z.zip (op x y) (op x z)))

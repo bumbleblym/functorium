@@ -134,8 +134,8 @@ slots = M.fromList [(n,describeSlot n role p) | OperationSlot n role <- claims,
       ["role" .= role,"prototype" .= label p,"fillers" .= map fst methods,
        "adapters" .= M.fromList methods, "laws" .= refs,
        "trials" .= [object ["methods" .= ms,"domain" .= d,"law" .= r,"scope" .= sc,
-                             "cases" .= size,"failure" .= bad]
-                   | Tests.Trial ms@(m:_) d r sc size bad <- trials, m `elem` map fst methods],
+                             "cases" .= size,"failure" .= bad,"difference" .= why]
+                   | Tests.Trial ms@(m:_) d r sc size bad why <- trials, m `elem` map fst methods],
        "agreements" .= [object ["carrier" .= model,"domain" .= d,"counts" .= P.counts t,
                                   "holds" .= P.passed t,"law" .= r]
                        | r <- refs, [x,y] <- [[ms | (k,l,_,ms) <- Book.operationParameters,

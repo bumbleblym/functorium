@@ -204,8 +204,9 @@ export function proposalDetails(id,article) {
   const term = ({lawOwner:o,lawName:n}) =>
     (o.class ? catalogue.concepts[o.class].laws : catalogue.lawSets.find(s=>s.id===o.set).conditions).find(l=>l.name===n).equation
   const trials = family ? [...Map.groupBy(family.trials,t=>t.methods.join(' · '))].map(([name,ts])=>
-    '<details><summary>'+esc(name)+'</summary>'+ts.map(t=>'<p>'+esc(t.domain)+'</p><pre>'+esc(term(t.law))+'</pre><small>'+
-    esc(t.failure?'Fails at '+t.failure:t.scope+' · '+t.cases+' cases')+'</small>').join('')+'</details>').join('')+
+    '<details><summary>'+esc(name)+'</summary>'+[...Map.groupBy(ts,t=>term(t.law))].map(([eq,rows])=>
+      '<pre>'+esc(eq)+'</pre>'+rows.map(t=>'<p>'+esc(t.domain)+'</p><small>'+
+        esc(t.failure?t.difference+' · '+t.failure:t.scope+' · '+t.cases+' cases')+'</small>').join('')).join('')+'</details>').join('')+
     family.agreements.map(t=>'<p>'+esc(t.carrier+' · '+t.counts.join('/')+' agree · '+t.domain)+'</p>').join('') : ''
   const source = ({text,dated,publication,replacements,requires,mapping}) => {
     const url = publication?.url
