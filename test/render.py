@@ -2407,6 +2407,10 @@ def check_stage(page):
               b.scrollWidth>b.clientWidth+1 || (innerWidth<=780 &&
               (parseFloat(getComputedStyle(b).fontSize)<11 || box(b.querySelector('svg')).width<18))))
             return error('navigation')
+          const frontier=nav.at(-1).querySelector('svg')
+          const [horizon,star]=[...frontier.querySelectorAll('path')].map(p=>p.getBBox())
+          if(!star || horizon.width<18 || star.height<10 || star.y+star.height>horizon.y ||
+             Math.abs(star.x+star.width/2-12)>.1)return error('Frontier rising star')
           if (Math.abs(canvas.left+canvas.right-stage.left-stage.right)>.1 ||
               Math.abs(canvas.top+canvas.bottom-stage.top-stage.bottom)>.1 ||
               document.documentElement.scrollHeight>innerHeight+1) return error('stage')

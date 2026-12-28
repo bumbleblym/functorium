@@ -3,6 +3,8 @@
 const icons={
  cube:'<path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z" /><path d="m3.3 7 8.7 5 8.7-5" /><path d="M12 22V12" />', // box
  filter:'<path d="M10 5H3" /><path d="M12 19H3" /><path d="M14 3v4" /><path d="M16 17v4" /><path d="M21 12h-9" /><path d="M21 19h-5" /><path d="M21 5h-7" /><path d="M8 10v4" /><path d="M8 12H3" />', // sliders-horizontal
+ // A star rising over the horizon, drawn for Functorium.
+ frontier:'<path d="M2 18Q12 14 22 18M6 21h12"/><path d="M12 2Q13 7 18 8Q13 9 12 14Q11 9 6 8Q11 7 12 2Z"/>',
  // Orion’s belt, drawn for Functorium.
  orion:'<path d="M6.12 16.41 10 13.5m4-3 3.88-2.91"/><circle cx="4" cy="18" r="2.65"/><circle cx="12" cy="12" r="2.5"/><circle cx="20" cy="6" r="2.65"/>',
  compare:'<rect width="18" height="18" x="3" y="3" rx="2" /><path d="M12 3v18" />', // columns-2

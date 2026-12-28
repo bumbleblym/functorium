@@ -18,8 +18,8 @@ The archive contains the Lucide and Feather terms below in package/LICENSE.
 The filenames under package/icons are recorded beside each path in
 web/icons.js. Functorium sets stroke width and size, reuses sliders-horizontal
 for view settings and library filters, and nests two copies of box for the
-nested projection. The Orion belt icon with three connected stars is
-an original Functorium drawing covered by the project licence. No Lucide
+nested projection. The Orion belt and Frontier rising star icons are
+original Functorium drawings covered by the project licence. No Lucide
 JavaScript is included.
 
 Short passages from package documentation and papers are quoted with
