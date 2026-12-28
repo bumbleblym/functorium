@@ -52,7 +52,7 @@
     "slug": "catch-selects",
     "subject": "Union",
     "category": "Implication",
-    "headline": "Catch selects one side at every shared key",
+    "headline": "With independent selection at each key, catch forces left override",
     "argument": "Assume independent natural selection at each shared key and pure a present at every key. Substitute pure a on the left and a different label on the right. Left catch excludes the right selector at every key. Reverse the premise to force the other side.",
     "cites": [
       "class/Lookup",
@@ -134,8 +134,8 @@
     "slug": "leech",
     "subject": "Union",
     "category": "Parallel",
-    "headline": "A typed skew lattice of partial functions",
-    "argument": "Try to present Union as Leech’s strongly distributive skew lattice of partial functions. Each key carries a Maybe fibre, but natural maps must also transport labels and preserve the chosen bias.",
+    "headline": "What remains open about override",
+    "argument": "Leech’s partial functions already form a skew Boolean algebra. What remains open here is the typed correspondence, requiring naturality in the labels as well as preservation of bias.",
     "cites": [
       "class/Lookup",
       "law/IdempotentSum/Idempotence",
@@ -215,7 +215,7 @@
       "note/free-units",
       "law/Unzip/Projections"
     ],
-    "basis": "Argument",
+    "basis": "Conjecture",
     "evidence": []
   },
   {
@@ -398,7 +398,7 @@
       "law/Representable/Indexing",
       "law/Representable/Tabulation"
     ],
-    "basis": "Argument",
+    "basis": "Conjecture",
     "evidence": []
   },
   {
@@ -533,14 +533,14 @@
     "slug": "old-comonad",
     "subject": "ComonadApply",
     "category": "Implication",
-    "headline": "Every compatible application is a zip",
-    "argument": "Env can combine contexts by a non-idempotent multiplication and still respect its comonad. This withdraws the proposed general retraction edge.",
+    "headline": "Idempotence is unnecessary for Env",
+    "argument": "Env can combine contexts by a non-idempotent multiplication and still respect its comonad.",
     "cites": [
       "law/ComonadApply/Duplication",
       "law/ComonadPair/Duplication",
       "law/ComonadPair/Extraction"
     ],
-    "basis": "Withdrawn",
+    "basis": "Argument",
     "evidence": []
   },
   {
@@ -559,36 +559,36 @@
       "edge/BindPair/Bind × Apply",
       "edge/BindPair/Bind × Zip"
     ],
-    "basis": "Argument",
+    "basis": "Conjecture",
     "evidence": []
   },
   {
     "slug": "old-store",
     "subject": "ComonadApply",
     "category": "Implication",
-    "headline": "Store witnesses a compatible application",
-    "argument": "Store has a lawful Applicative, but one output focus cannot preserve both input foci. The former positive interpretation is withdrawn.",
+    "headline": "A single focus loses information",
+    "argument": "Store has a lawful Applicative, but one output focus cannot preserve both input foci.",
     "cites": [
       "note/mixed-comonad",
       "law/ComonadPair/Duplication",
       "law/ComonadPair/Extraction"
     ],
-    "basis": "Withdrawn",
+    "basis": "Argument",
     "evidence": []
   },
   {
     "slug": "old-store-zip",
     "subject": "ComonadZip",
     "category": "Implication",
-    "headline": "A retracting zip repairs Store",
-    "argument": "The left-focused and retracting alternatives still lose a focus. Neither restores compatibility, so the second proposed repair is withdrawn too.",
+    "headline": "Changing the Store pairing still loses a focus",
+    "argument": "The left-focused and retracting alternatives also lose a focus, so they do not restore compatibility.",
     "cites": [
       "note/old-store",
       "law/ComonadPair/Duplication",
       "law/ComonadPair/Extraction",
       "law/ZipPair/Diagonal"
     ],
-    "basis": "Withdrawn",
+    "basis": "Argument",
     "evidence": []
   },
   {
@@ -700,8 +700,8 @@
     "slug": "crosswalk-just",
     "subject": "Crosswalk",
     "category": "Observation",
-    "headline": "A point law using Just",
-    "argument": "For lists, crosswalk Just returns Nothing on the empty shape and Just of the original on every tested nonempty shape. For Crosswalk1 propose the unconditional equation crosswalk1 Just ≡ Just.",
+    "headline": "Just distinguishes the empty list",
+    "argument": "On the empty list, crosswalk Just returns Nothing. On every nonempty list tested it returns Just of the original list.",
     "cites": [
       "note/align-effect",
       "law/Traversable/Identity",
@@ -806,7 +806,7 @@
   {
     "slug": "ownership",
     "subject": "Alternative",
-    "category": "Implication",
+    "category": "Observation",
     "headline": "IO choice loses the exception needed for a right unit",
     "argument": "Alt catches either exception and runs the fallback. For two distinguishable throws x and y, x <!> z and y <!> z both run z. No fixed z can reproduce both errors. Alternative catches only IO exceptions. Replacing zero (ErrorCall) by empty (IOException) therefore still fails right identity. This bounds the proposed agreement when exceptions are observable. Keeping these semantics rules out a repair to zero alone.",
     "cites": [
@@ -815,7 +815,7 @@
       "law/Sum/Agreement with Alternative",
       "law/Product/Agreement with Applicative"
     ],
-    "basis": "Proposal",
+    "basis": "Argument",
     "evidence": []
   },
   {
@@ -1192,8 +1192,10 @@
       "law/IdempotentSum/Idempotence",
       "law/UnitalSum/Right unit"
     ],
-    "basis": "Argument",
-    "evidence": []
+    "basis": "Derivation",
+    "evidence": [
+      "opposite"
+    ]
   },
   {
     "slug": "units",
@@ -1217,16 +1219,17 @@
     "slug": "position-band",
     "subject": "LeftSidedBand",
     "category": "Observation",
-    "headline": "One list type, two choices",
-    "argument": "Positional first success satisfies xyx = xy on the tested shapes. Ordinary list Alt appends and fails even xx = x.",
+    "headline": "First success forms a left regular band at every position",
+    "argument": "Read a list as a partial map on its initial segment. Overlay takes the first present value at each position. Thus xyx = xy, and associativity and idempotence hold at every length. Ordinary list Alt appends and already fails xx = x.",
     "cites": [
       "note/by-slot",
       "law/Alt/Associativity",
       "law/IdempotentSum/Idempotence",
       "law/LeftSidedBand/Left absorption"
     ],
-    "basis": "Experiment",
+    "basis": "Derivation",
     "evidence": [
+      "position-band",
       "overlay-side",
       "list-choice"
     ]
@@ -1251,16 +1254,18 @@
     "slug": "residual-order",
     "subject": "Plus",
     "category": "Implication",
-    "headline": "The extension order is a preorder",
-    "argument": "Write x ≤ y when x with a suffix gives y. The zero suffix proves reflexivity and associativity composes suffixes. Conicality rules out a nontrivial decomposition of zero. Antisymmetry needs further hypotheses.",
+    "headline": "Adding a suffix gives a preorder",
+    "argument": "Write x ≤ y if some suffix takes x to y. The unit and composition of suffixes give a preorder. Antisymmetry would need a separate argument.",
     "cites": [
       "note/monus",
       "law/Alt/Associativity",
       "law/UnitalSum/Left unit",
       "law/UnitalSum/Right unit"
     ],
-    "basis": "Argument",
-    "evidence": []
+    "basis": "Derivation",
+    "evidence": [
+      "residual-order"
+    ]
   },
   {
     "slug": "imply",
@@ -1338,14 +1343,16 @@
     "subject": "ZipPair",
     "category": "Implication",
     "headline": "Recovering the diagonal",
-    "argument": "On identical inputs the first projection must recover each label. With swap symmetry the second must do so too. Under that hypothesis the two projections force the diagonal. One projection in isolation does not determine both coordinates.",
+    "argument": "On a polynomial shape, the first projection must recover each label. Swap symmetry forces the second projection to do so too. The shape and the two label maps determine the diagonal.",
     "cites": [
       "note/opposite",
       "law/ZipPair/Diagonal",
       "law/Unzip/Reconstruction"
     ],
-    "basis": "Argument",
-    "evidence": []
+    "basis": "Derivation",
+    "evidence": [
+      "diagonal-cancel"
+    ]
   },
   {
     "slug": "positions",
@@ -1460,8 +1467,9 @@
       "note/cycle",
       "law/Product/Naturality"
     ],
-    "basis": "Experiment",
+    "basis": "Derivation",
     "evidence": [
+      "crt-count",
       "counts"
     ]
   },
@@ -1860,9 +1868,9 @@
   },
   {
     "slug": "cofree-point",
-    "headline": "A partial zip breaks point preservation",
+    "headline": "The keys Zip Maybe instance throws on Nothing",
     "subject": "Product",
-    "argument": "Every tested MonadZip pairing preserves pure on its ground carrier. On Cofree Maybe, keys’ zip instead reaches Nothing in the tail of two pure values and throws. The MonadZip pairing on the same carrier returns the pointed pair.",
+    "argument": "The keys law fmap fst (zip u u) ≡ u fails at u = Nothing. The implementation calls error instead of returning Nothing. Cofree Maybe inherits the failure at the empty tail of two pure values, so the point test fails there too. MonadZip.mzip on the same carrier returns the pointed pair.",
     "basis": "Argument",
     "category": "Observation",
     "cites": [
@@ -1889,8 +1897,7 @@
       "cofree-repair",
       "cofree-zip-identity",
       "cofree-cartesian"
-    ],
-    "report": "https://github.com/ekmett/free/issues/36#issuecomment-30728047"
+    ]
   },
   {
     "slug": "repair-or-boundary",

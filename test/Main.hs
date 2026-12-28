@@ -751,6 +751,11 @@ checkCatalogue = do
   check "the inverse proof needs both hypotheses and alignment must use the larger length" $
     Research.inverse True True && not (Research.inverse True False) && not (Research.inverse False True) &&
     Research.inclusion max && not (Research.inclusion min)
+  check "direction, cancellation, suffix order and both projections matter" $
+    not (Research.positional (\x y -> maybe x Just y)) &&
+    not (Research.cancelPrefix "xx" "ye") && not (Research.cancelPrefix "xx" "xx") &&
+    not (Research.suffixes "e" "ab") && not (Research.suffixes "" "ba") &&
+    not (Research.projections False True) && not (Research.projections True False)
   check "a finding must cite an existing claim" $
     let bad (JSON.Object o) = JSON.Object (KeyMap.insert "cites" (toJSON ["class/Absent"::Text.Text]) o)
         bad v = v

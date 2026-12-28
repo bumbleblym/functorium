@@ -1,0 +1,788 @@
+{
+  "references": {
+    "brown": [
+      "Brown (2000) · face semigroups",
+      "https://arxiv.org/abs/math/0006145"
+    ],
+    "howie": [
+      "Howie · Fundamentals of Semigroup Theory",
+      "https://books.google.com/books?vid=ISBN9780198511946"
+    ],
+    "leech": [
+      "Leech · Skew Boolean algebras, Algebra Universalis 27 (1990), 497–506",
+      "https://link.springer.com/journal/12/volumes-and-issues/27-4"
+    ],
+    "libraries": [
+      "MonadZip laws · libraries, 28 November 2020 · the point equation",
+      "https://mail.haskell.org/pipermail/libraries/2020-November/030945.html"
+    ],
+    "issue45": [
+      "comonad #45 · duplication and zip",
+      "https://github.com/ekmett/comonad/issues/45"
+    ],
+    "zipList": [
+      "base · ZipList",
+      "Alternative",
+      "ZipList"
+    ],
+    "io": [
+      "Alternative IO · haskell-cafe, 2009",
+      "https://mail.haskell.org/pipermail/haskell-cafe/2009-July/064019.html"
+    ],
+    "ghc": [
+      "GHC #14960",
+      "https://gitlab.haskell.org/ghc/ghc/-/issues/14960"
+    ],
+    "reform": [
+      "MonadPlus reform · distribution",
+      "https://wiki.haskell.org/MonadPlus_reform_proposal"
+    ],
+    "or": [
+      "MonadOr · left catch",
+      "https://wiki.haskell.org/MonadPlus_reform_proposal#MonadOr"
+    ],
+    "free": [
+      "free #36 · conflicting Apply",
+      "https://github.com/ekmett/free/issues/36#issuecomment-30728047"
+    ],
+    "dual": [
+      "Dual numbers",
+      "https://mathworld.wolfram.com/DualNumber.html"
+    ],
+    "crt": [
+      "Chinese remainder theorem",
+      "https://mathworld.wolfram.com/ChineseRemainderTheorem.html"
+    ],
+    "numbers": [
+      "GCD and LCM · divisibility",
+      "https://mathworld.wolfram.com/LeastCommonMultiple.html"
+    ],
+    "group": [
+      "Subgroup lattices",
+      "https://encyclopediaofmath.org/wiki/Lattice_of_subgroups"
+    ],
+    "ore": [
+      "Ore · Structures and group theory II",
+      "https://doi.org/10.1215/S0012-7094-38-00419-3"
+    ],
+    "day": [
+      "Day · On closed categories of functors",
+      "https://doi.org/10.1007/BFb0060438"
+    ],
+    "expo": [
+      "replicateM and sequenceA · enumeration by sequencing",
+      "Monad",
+      "replicateM",
+      "Control-Monad"
+    ],
+    "ordering": [
+      "base · Ordering monoid",
+      "Monoid",
+      "Ordering",
+      "Data-Ord"
+    ],
+    "integral": [
+      "Integer division",
+      "https://mathworld.wolfram.com/EuclideanAlgorithm.html"
+    ],
+    "tropical": [
+      "Tropical arithmetic",
+      "https://arxiv.org/abs/math/0408099"
+    ],
+    "Zip": [
+      "semialign · Zippyness",
+      "Zip"
+    ],
+    "Key.Zip": [
+      "keys · projection laws",
+      "Key.Zip"
+    ],
+    "Repeat": [
+      "semialign · Repeat",
+      "Repeat"
+    ],
+    "Adjunction": [
+      "adjunctions · product and reader",
+      "Adjunction"
+    ],
+    "Crosswalk": [
+      "semialign · Crosswalk",
+      "Crosswalk"
+    ],
+    "Semialign": [
+      "semialign · absorption and distributivity",
+      "Semialign"
+    ],
+    "Divisible": [
+      "Contravariant products",
+      "Divisible"
+    ],
+    "Decidable": [
+      "Contravariant alternatives",
+      "Decidable"
+    ],
+    "Alt": [
+      "semigroupoids · choice laws",
+      "Alt"
+    ],
+    "Representable": [
+      "Representable functors",
+      "Representable"
+    ],
+    "Apply": [
+      "semigroupoids · Apply",
+      "Apply"
+    ],
+    "MonadZip": [
+      "base · MonadZip",
+      "MonadZip"
+    ],
+    "Unzip": [
+      "semialign · Unzip",
+      "Unzip"
+    ],
+    "Filterable": [
+      "witherable · Filterable",
+      "Filterable"
+    ],
+    "Inply": [
+      "invariant · Inply",
+      "Inply"
+    ],
+    "Functor": [
+      "base · Functor",
+      "Functor"
+    ]
+  },
+  "families": [
+    [
+      "union-diagonal"
+    ],
+    [
+      "catch-selects"
+    ],
+    [
+      "position-band",
+      "left-regular",
+      "fourth-power",
+      "commuting",
+      "band-ladder",
+      "independence",
+      "opposite",
+      "residual-order"
+    ],
+    [
+      "extended",
+      "append-zip"
+    ],
+    [
+      "reconstruction",
+      "lookup-observation",
+      "logical-these",
+      "inclusion",
+      "faithful",
+      "selection"
+    ],
+    [
+      "rectangular"
+    ],
+    [
+      "zip-polynomial",
+      "zip-meet",
+      "diagonal-cancel"
+    ],
+    [
+      "missing-compatibility",
+      "zippy-join"
+    ],
+    [
+      "map-separates",
+      "adjustment"
+    ],
+    [
+      "cofree-point"
+    ],
+    [
+      "mixed-comonad",
+      "weakest",
+      "pair-symmetry",
+      "old-comonad"
+    ],
+    [
+      "crosswalk-independent",
+      "crosswalk-just",
+      "crosswalk-laws",
+      "crosswalk-composition"
+    ],
+    [
+      "cube",
+      "canonical",
+      "constants",
+      "free-units",
+      "yoneda"
+    ],
+    [
+      "these-day",
+      "const-day",
+      "polynomial",
+      "magma"
+    ],
+    [
+      "shape-order",
+      "repeat-top",
+      "difference",
+      "positions",
+      "tropical",
+      "leech"
+    ],
+    [
+      "split-sum",
+      "oplax-dual"
+    ],
+    [
+      "closed-independent",
+      "closed-representation"
+    ],
+    [
+      "free-maps",
+      "vacuous"
+    ],
+    [
+      "triple"
+    ],
+    [
+      "four-pairings",
+      "cycle",
+      "sample",
+      "phases",
+      "strides",
+      "prefix",
+      "zeros",
+      "empty-sample",
+      "grid",
+      "grid-general",
+      "ore",
+      "nonabelian",
+      "dioids",
+      "positive",
+      "primitive",
+      "crt-count",
+      "divisibility"
+    ],
+    [
+      "coherence",
+      "old-store",
+      "old-store-zip"
+    ],
+    [
+      "two-points",
+      "units"
+    ],
+    [
+      "old-zip",
+      "carrier-diagonals",
+      "swap"
+    ],
+    [
+      "lex",
+      "contra"
+    ],
+    [
+      "shape-duality",
+      "identity-meet"
+    ],
+    [
+      "ownership"
+    ],
+    [
+      "cofree-application"
+    ],
+    [
+      "align-effect"
+    ],
+    [
+      "expo"
+    ],
+    [
+      "square-zero"
+    ],
+    [
+      "invariant-layer",
+      "diagonal"
+    ],
+    [
+      "shape-only"
+    ]
+  ],
+  "relations": {
+    "coherence": {
+      "reproduces": [
+        "issue45"
+      ],
+      "laws": [
+        [
+          "ComonadApply",
+          "Duplication"
+        ],
+        [
+          "ComonadApply",
+          "Extraction"
+        ]
+      ]
+    },
+    "old-store": {
+      "reproduces": [
+        "issue45"
+      ]
+    },
+    "old-store-zip": {
+      "reproduces": [
+        "issue45"
+      ]
+    },
+    "two-points": {
+      "reproduces": [
+        "zipList",
+        "Repeat"
+      ]
+    },
+    "units": {
+      "reproduces": [
+        "zipList",
+        "Repeat"
+      ]
+    },
+    "old-zip": {
+      "reproduces": [
+        "Zip",
+        "Key.Zip"
+      ],
+      "trials": [
+        [
+          "[]",
+          "Diagonal",
+          "Apply.<.>"
+        ],
+        [
+          "[]",
+          "Diagonal",
+          "Zip.zip"
+        ]
+      ],
+      "context": [
+        "unzip-edge"
+      ]
+    },
+    "carrier-diagonals": {
+      "reproduces": [
+        "Zip",
+        "Key.Zip"
+      ]
+    },
+    "lex": {
+      "reproduces": [
+        "ordering",
+        "brown"
+      ]
+    },
+    "shape-duality": {
+      "reproduces": [
+        "Adjunction"
+      ]
+    },
+    "identity-meet": {
+      "reproduces": [
+        "Adjunction"
+      ]
+    },
+    "ownership": {
+      "reproduces": [
+        "io",
+        "ghc"
+      ],
+      "laws": [
+        [
+          "Alternative",
+          "Right identity"
+        ],
+        [
+          "Plus",
+          "Right identity"
+        ],
+        [
+          "Inplus",
+          "Right unit"
+        ],
+        [
+          "MonadPlus",
+          "Right zero (documented expectation)"
+        ],
+        [
+          "Sum",
+          "Agreement with Alternative"
+        ],
+        [
+          "Zero",
+          "Agreement with Alternative"
+        ]
+      ],
+      "trials": [
+        [
+          "IO",
+          "Right unit",
+          "Alt.<!>",
+          "Alternative.empty"
+        ],
+        [
+          "IO",
+          "Agreement with Alternative",
+          "Alt.<!>",
+          "Alternative.<|>"
+        ],
+        [
+          "IO",
+          "Agreement with Alternative",
+          "Plus.zero",
+          "Alternative.empty"
+        ]
+      ]
+    },
+    "cofree-application": {
+      "reproduces": [
+        "free"
+      ]
+    },
+    "align-effect": {
+      "reproduces": [
+        "Crosswalk"
+      ]
+    },
+    "expo": {
+      "reproduces": [
+        "expo"
+      ]
+    },
+    "square-zero": {
+      "reproduces": [
+        "dual"
+      ]
+    },
+    "left-regular": {
+      "reproduces": [
+        "howie",
+        "brown"
+      ]
+    },
+    "fourth-power": {
+      "reproduces": [
+        "howie",
+        "brown"
+      ]
+    },
+    "commuting": {
+      "reproduces": [
+        "howie",
+        "brown"
+      ]
+    },
+    "band-ladder": {
+      "reproduces": [
+        "howie",
+        "brown"
+      ]
+    },
+    "independence": {
+      "reproduces": [
+        "howie",
+        "brown"
+      ]
+    },
+    "opposite": {
+      "reproduces": [
+        "howie",
+        "brown"
+      ]
+    },
+    "residual-order": {
+      "reproduces": [
+        "howie",
+        "brown"
+      ]
+    },
+    "cycle": {
+      "reproduces": [
+        "numbers",
+        "crt"
+      ]
+    },
+    "sample": {
+      "reproduces": [
+        "numbers",
+        "crt"
+      ]
+    },
+    "phases": {
+      "reproduces": [
+        "numbers",
+        "crt"
+      ]
+    },
+    "strides": {
+      "reproduces": [
+        "numbers",
+        "crt"
+      ]
+    },
+    "crt-count": {
+      "reproduces": [
+        "numbers",
+        "crt"
+      ]
+    },
+    "divisibility": {
+      "reproduces": [
+        "numbers",
+        "crt"
+      ]
+    },
+    "inclusion": {
+      "reproduces": [
+        "numbers"
+      ]
+    },
+    "prefix": {
+      "reproduces": [
+        "integral"
+      ]
+    },
+    "zeros": {
+      "reproduces": [
+        "integral"
+      ]
+    },
+    "empty-sample": {
+      "reproduces": [
+        "integral"
+      ]
+    },
+    "tropical": {
+      "reproduces": [
+        "tropical"
+      ]
+    },
+    "grid": {
+      "reproduces": [
+        "group"
+      ]
+    },
+    "grid-general": {
+      "reproduces": [
+        "group"
+      ]
+    },
+    "nonabelian": {
+      "reproduces": [
+        "group"
+      ]
+    },
+    "ore": {
+      "reproduces": [
+        "ore"
+      ]
+    },
+    "Branch": {
+      "reproduces": [
+        "reform"
+      ]
+    },
+    "Fallback": {
+      "reproduces": [
+        "or"
+      ]
+    },
+    "union-diagonal": {
+      "related": [
+        "Alt"
+      ]
+    },
+    "catch-selects": {
+      "related": [
+        "leech"
+      ]
+    },
+    "shape-order": {
+      "related": [
+        "leech"
+      ],
+      "context": [
+        "monus",
+        "imply"
+      ]
+    },
+    "leech": {
+      "related": [
+        "leech"
+      ]
+    },
+    "position-band": {
+      "related": [
+        "brown"
+      ]
+    },
+    "extended": {
+      "related": [
+        "Semialign"
+      ]
+    },
+    "reconstruction": {
+      "related": [
+        "Semialign"
+      ]
+    },
+    "rectangular": {
+      "related": [
+        "Representable"
+      ]
+    },
+    "zip-polynomial": {
+      "related": [
+        "Zip"
+      ]
+    },
+    "missing-compatibility": {
+      "related": [
+        "libraries",
+        "MonadZip"
+      ],
+      "trials": [
+        [
+          "[]",
+          "Unit preservation",
+          "MonadZip.mzip",
+          "Applicative.pure"
+        ]
+      ],
+      "laws": [
+        [
+          "MonadZip",
+          "Agreement with Apply pairing"
+        ]
+      ],
+      "context": [
+        "monad-zip-edge"
+      ]
+    },
+    "map-separates": {
+      "related": [
+        "Apply"
+      ]
+    },
+    "cofree-point": {
+      "related": [
+        "Key.Zip"
+      ],
+      "laws": [
+        [
+          "Key.Zip",
+          "Left projection"
+        ],
+        [
+          "Key.Zip",
+          "Right projection"
+        ]
+      ],
+      "trials": [
+        [
+          "Maybe",
+          "Diagonal",
+          "Key.Zip.zip"
+        ],
+        [
+          "Cofree Maybe",
+          "Unit preservation",
+          "Key.Zip.zip",
+          "Applicative.pure"
+        ]
+      ]
+    },
+    "mixed-comonad": {
+      "related": [
+        "issue45"
+      ]
+    },
+    "crosswalk-independent": {
+      "related": [
+        "Crosswalk"
+      ]
+    },
+    "cube": {
+      "related": [
+        "Divisible",
+        "Decidable"
+      ],
+      "axes": true
+    },
+    "these-day": {
+      "related": [
+        "day"
+      ],
+      "context": [
+        "contra-these"
+      ]
+    },
+    "split-sum": {
+      "related": [
+        "Filterable"
+      ]
+    },
+    "closed-independent": {
+      "related": [
+        "Unzip"
+      ],
+      "context": [
+        "strength"
+      ]
+    },
+    "free-maps": {
+      "related": [
+        "Functor"
+      ]
+    },
+    "triple": {
+      "related": [
+        "Apply"
+      ]
+    },
+    "four-pairings": {
+      "related": [
+        "crt"
+      ]
+    },
+    "invariant-layer": {
+      "related": [
+        "Inply"
+      ]
+    },
+    "zippy-join": {
+      "trials": [
+        [
+          "Writer [Bool]",
+          "Join preserves pairing",
+          "MonadZip.mzip"
+        ],
+        [
+          "ExceptT Bool Identity",
+          "Join preserves pairing",
+          "MonadZip.mzip"
+        ]
+      ]
+    },
+    "crosswalk-just": {
+      "proposal": "For Crosswalk1 the proposed point law is crosswalk1 Just ≡ Just."
+    }
+  },
+  "models": [
+    "Branch",
+    "Fallback"
+  ]
+}
