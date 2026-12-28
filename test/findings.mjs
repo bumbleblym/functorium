@@ -8,12 +8,24 @@ import {reading,stop} from './review.mjs'
 import {novel,upstream,road} from './reviewed.mjs'
 import {card,itinerary,matches} from '../dist/elevator.js'
 import {readRoute, writeRoute} from '../dist/model.js'
+import {review} from './citations.mjs'
 import {esc} from '../dist/markup.js'
 
 const expected=new Set(),errata=new Set(),roadmap=new Set()
 const {atlas,findings,lawBook,concepts}=c
 const a=atlas.parallel
+// Relevance is an editorial judgment. Audit the actual links against
+// the reviewed premises separately from resolving their destinations.
+function checkCitations({slug,cites}){
+  const [reason,...premises]=review[slug]
+  assert(reason.trim() && premises.length)
+  assert.deepEqual(cites.slice().sort(),premises.sort(),slug+' · '+reason)
+}
+assert.deepEqual(Object.keys(review).sort(),findings.notes.map(n=>n.slug).sort())
 for(const note of findings.notes){
+  checkCitations(note)
+  const unrelated=findings.notes.flatMap(n=>n.cites).find(k=>k.startsWith('law/')&&!note.cites.includes(k))
+  assert.throws(()=>checkCitations({...note,cites:[unrelated,...note.cites.slice(1)]}))
   const key='note/'+note.slug
   expected.add(key)
   if(note.category==='Correction')errata.add(key)
