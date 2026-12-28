@@ -65,7 +65,7 @@
 .starMap{height:90%;width:100%;position:absolute;overflow:visible;mask-image:linear-gradient(transparent,black 8% 92%,transparent)}
 .findingStream{width:min(100% - var(--rail) - var(--gutter),810px);margin-left:var(--rail)}
 :is(.mondrian,.bifrost) .findingStream{display:flex;flex-direction:column-reverse;padding-bottom:var(--skyHeight)}
-.stations.departing+.findingStream{visibility:hidden}
+.stations.departing+.findingStream{opacity:0;pointer-events:none}
 :is(.mondrian,.bifrost) .findingStream section{min-height:var(--skyHeight);display:flex;flex-direction:column-reverse}
 
 :is(.mondrian,.bifrost) .findingCards{display:flex;flex-direction:column-reverse}
@@ -114,7 +114,7 @@
  to{transform:translate(calc((1 + var(--direction))*.5*var(--rail)),20vh)}
 }
 @media(prefers-reduced-motion:reduce){
- .scenery,.flypast,.flypast.bird svg{animation:none;transition:none;visibility:hidden}
+ .scenery,.scenery .flypast,.scenery .flypast svg{animation:none;transition:none;visibility:hidden}
 }
 .errata .findingStream,.single{width:calc(100% - 2 * var(--gutter));margin:auto;max-width:840px}
 .single{padding-block:30px}
