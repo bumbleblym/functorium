@@ -4055,7 +4055,10 @@ def check_findings(browser, url):
         assert end.get_attribute('aria-current')=='true'
         assert not page.locator('#destinations [data-stop][aria-current=true]').count()
         assert page.locator('.position b').inner_text()=='The stars'
-        assert abs(center()-w/2)<2
+        if page.locator(".bifrost").count():
+            assert abs(center()-w/2)<2
+        else:
+            assert abs(center()-sky["x"]-page.locator(".vehicle").bounding_box()["width"]/2)<2
         layout()
 
     def anchored_menu():
@@ -4368,15 +4371,24 @@ def check_findings(browser, url):
             assert station['width']>1.25*module['width'] and station['height']>module['height']
             assert abs(station['x']+station['width']/2-center())<2
             assert module['y']<station['y'] and station['y']>=sky['y']-1, (i,station,sky)
-        # Leave the final reading. Both the cabin and cable must shrink
-        # through the same continuous camera move, reversible by scrolling.
+        # The camera stays put as the last module meets the cabin.
         jump(4)
-        def pullback():
-            return page.evaluate("""()=>['.cab','.cable'].map(q=>document.querySelector(q).getBoundingClientRect().width)""")
+        def docked():
+            return page.evaluate("""()=>{
+                const cab=document.querySelector('.cab').getBoundingClientRect()
+                const node=[...document.querySelectorAll('.skyNode')].at(-1).getBoundingClientRect()
+                const cable=document.querySelector('.cable')
+                const scene=document.querySelector('.launchScene')
+                if(getComputedStyle(scene).opacity!=='1'|| getComputedStyle(cable,'::after').opacity!=='1')
+                    throw Error('Cabin or lower shaft faded out')
+                return [cab.width,cab.x,node.x+node.width/2-cab.x-cab.width/2,
+                  node.top-cab.bottom,node.bottom-document.querySelector('.stations').getBoundingClientRect().bottom,
+                  +getComputedStyle(cable,'::before').opacity]
+            }""")
         root.evaluate("e=>e.scrollTop=document.querySelector('.stations').offsetHeight")
-        page.wait_for_function("()=>getComputedStyle(document.querySelector('.launchScene')).opacity==='1'")
-        close=pullback()
-        # Rebuilding the letter masks during the pullback stalled the
+        close=docked()
+        assert close[-1]>.99
+        # Rebuilding the letter masks during the approach stalled the
         # camera. Only resize may resample them.
         page.evaluate("""()=>{
           const ctx=CanvasRenderingContext2D.prototype
@@ -4388,10 +4400,13 @@ def check_findings(browser, url):
           }
         }""")
         root.evaluate("e=>e.scrollTop/=2")
-        page.wait_for_function("()=>+getComputedStyle(document.querySelector('.launchScene')).opacity<1")
-        far=pullback()
-        assert 0<far[0]<close[0]/2 and abs(far[0]/close[0]-far[1]/close[1])<.01
+        page.wait_for_function("()=>+getComputedStyle(document.querySelector('.cable'),'::before').opacity<1")
+        mid=docked()
+        assert 0<mid[-1]<1 and abs(mid[0]-close[0])<1 and abs(mid[1]-close[1])<1, mid
         to_stars()
+        width,x,dx,dy,overflow,upper=docked()
+        assert upper==0 and abs(width-close[0])<1 and abs(x-close[1])<1
+        assert abs(dx)<2 and abs(dy)<2 and overflow<=0, (dx,dy,overflow)
         assert page.evaluate("""()=>{
           CanvasRenderingContext2D.prototype.getImageData=readMask
           return readbacks
@@ -4431,6 +4446,7 @@ def check_findings(browser, url):
         jump(0)
         page.locator('[data-stage="0"] [data-anchor]').first.click()
         assert page.evaluate("firstArticle.isConnected")
+        assert page.locator(".stations").evaluate("e=>e.scrollLeft===0")
         assert abs(page.locator('.skyNode').first.bounding_box()['x']+page.locator('.skyNode').first.bounding_box()['width']/2-center())<2
         page.locator("#frontier").evaluate("e=>e.scrollTop-=e.scrollHeight*.04")
         page.wait_for_function("before=>document.querySelector('.cab').getBoundingClientRect().y<before",arg=low)
@@ -4807,6 +4823,13 @@ def check_corners(page, url):
                 assert page.locator('.legend section:last-child li').all_text_contents()==[
                     'Proved','Checked','Argued','Conjectured','Reproduces an earlier result']
                 page.keyboard.press('Escape')
+                selector.click()
+                page.locator('#destinations [data-end]').click()
+                assert page.locator('.starQuestion').evaluate("""q=>{
+                  const cab=document.querySelector('.cab').getBoundingClientRect()
+                  const stars=q.getBoundingClientRect()
+                  return stars.left>=cab.right || stars.bottom<=cab.top
+                }"""), (w,h,'question over dock')
         assert positions[0]==positions[1], (w,positions)
 
 

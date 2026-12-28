@@ -181,7 +181,10 @@ export function showFrontier(root,{mode,finding}){
     dock.style.width=width+'px'
   }
   fit()
+  let terminal
   function draw(edit=false){
+    // Articles survive filtering. Restore the old terminal to its card.
+    if(terminal)terminal.style.translate=''
     const chosen=list.filter(r=>includes(r,values))
     const stops=walk?itinerary(chosen):floors.map((title,i)=>({title,stars:chosen.filter(r=>r.floor===i)}))
     const points=walk&&course(stops)
@@ -237,6 +240,8 @@ export function showFrontier(root,{mode,finding}){
     const scenes=[...panel.querySelectorAll('.scenery')]
     const camera=panel.querySelector('.launchScene')
     const cab=panel.querySelector('.cab')
+    const cable=panel.querySelector('.cable')
+    terminal=climb&&sections.at(-1)?.querySelector('article:last-child .skyNode')
     const start=panel.querySelector('.begin')
     start.disabled=!sections.length
     let active=-1,previous,launch,bearingAt
@@ -253,7 +258,7 @@ export function showFrontier(root,{mode,finding}){
     }
     // The landing altitudes are fixed between resizes. Measure the stream
     // after reflow (including when a disclosure opens), never per frame.
-    let h,width,rail,maximum,stages,endingAt
+    let h,width,rail,maximum,stages,endingAt,docking,shift=0
     function measure(){
       if(!panel.isConnected)return
       fit()
@@ -262,6 +267,13 @@ export function showFrontier(root,{mode,finding}){
       width=box.width
       rail=vehicle.offsetWidth
       endingAt=undefined
+      if(terminal){
+        const module=terminal.getBoundingClientRect()
+        docking={at:module.top-box.top+root.scrollTop-shift,
+          limit:.96*h-module.height, halfCab:cab.clientHeight*.73*1.55/2}
+        // Move the inscription alongside the dock when it cannot fit above it.
+        panel.classList.toggle('alongside',docking.limit-2*docking.halfCab<.58*h+4)
+      }
       maximum=root.scrollHeight-root.clientHeight
       const base=box.bottom+maximum-root.scrollTop
       stages=sections.map(section=>{
@@ -328,17 +340,26 @@ export function showFrontier(root,{mode,finding}){
         // The gantry stands 30/300 of the planet's 40% height above
         // the horizon. Keep the coupling on it until the zoom finishes.
         const dock='var(--ground) - .54*var(--skyHeight) - 63*var(--unit)'
-        const dy=h*(.2-.44*(i+fraction)/floors.length/zoom)*flight
+        // At full zoom the camera pivots at 70% and rises by 7%.
+        // Meet the last module as it scrolls down. Stop both together
+        // before the module can disappear below the viewport.
+        const rise=h*.44*(i+fraction)/floors.length
+        let dy=(.2*h-rise/zoom)*flight
+        if(docking && (finish || shift)){
+          const top=docking.at-y
+          shift=Math.min(0,docking.limit-top)
+          terminal.style.translate=shift?`0 ${shift}px`:''
+          const contact=top+shift-docking.halfCab
+          dy+=Math.max(0,contact-(.63*h-rise))/zoom
+        }
         cab.style.transform=`translateY(calc((${dock})*(1 - var(--flight)) + ${dy}px)) scale(${1-.27*flight})`
       }
       if(endingAt!==finish){
         endingAt=finish
-        vehicle.style.transform=finish?`translateX(${(width-rail)*finish/2}px)`:''
-        if(!walk){
-          // Pull back the whole scene, keeping the cabin on its cable.
-          camera.style.scale=finish?String(.045**finish):''
-          camera.style.opacity=finish?Math.max(0,1-finish*1.6):''
-          inscription(finish)
+        if(walk)vehicle.style.transform=finish?`translateX(${(width-rail)*finish/2}px)`:''
+        else {
+          cable.style.setProperty('--upper',1-finish)
+          inscription(Math.max(0,2*finish-1))
         }
       }
       const index=finish>.5?stops.length:i

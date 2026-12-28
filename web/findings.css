@@ -35,7 +35,7 @@
 /* The scroll box uses ordinary, positive scrollTop in all engines.
    Reverse only the order of the stages, never the text in a card. */
 .stations{height:var(--skyHeight);position:sticky;top:calc(100% - var(--skyHeight));
- margin-bottom:calc(-1 * var(--skyHeight));overflow:hidden;pointer-events:none;
+ margin-bottom:calc(-1 * var(--skyHeight));overflow:clip;pointer-events:none;
  z-index:2;text-align:center;isolation:isolate;--ascent:0}
 .stations button{pointer-events:auto}
 /* Pan two fixed star fields as one. Hide the field behind the
@@ -56,7 +56,10 @@
 .vehicle{position:absolute;inset:0 auto 0 0;width:var(--rail);display:grid;place-items:center;touch-action:pan-y;
  transform:translateX(calc((50cqw - var(--rail)*.5)*(1 - var(--ascent))))}
 .cable{position:absolute;inset:0 calc(50% - 2px);transform:scaleY(calc(.52 + .48*var(--flight)));
- border-inline:1px solid var(--line);opacity:calc(1 - var(--ascent)*.58);mask-image:linear-gradient(transparent,black 13%)}
+ opacity:calc(1 - var(--ascent)*.58);mask-image:linear-gradient(transparent,black 13%)}
+.cable::before,.cable::after{content:"";position:absolute;inset:0;border-inline:1px solid var(--line)}
+.cable::before{bottom:32%;opacity:var(--upper,1)}
+.cable::after{top:68%}
 /* Both docked hulls stand 108 map units tall. The cab's hull spans 60
    of its 72 viewBox units. Its coupling meets the gantry at y = 35,
    63 map units below its centre. */
@@ -322,8 +325,9 @@
 .findingCards .consequence summary small{display:inline;margin-left:.5em}
 .landing .introduced{line-height:1.45}
 
-/* Mondrian's last sky doubles as a button. Leave the rail menu clear. */
-.starQuestion{position:absolute;inset:0 0 max(16%,64px);z-index:1;color:var(--text)}
+/* Mondrian's last sky doubles as a button. Leave the docked cab clear. */
+.starQuestion{position:absolute;inset:0 0 42%;z-index:1;color:var(--text)}
+.alongside .starQuestion{inset:0 0 24% var(--rail)}
 .starQuestion canvas{position:absolute;inset:0;width:100%;height:100%}
 .light .starQuestion canvas{filter:invert(1)}
 .questionTitle{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
