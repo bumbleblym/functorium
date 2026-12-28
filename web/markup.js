@@ -8,6 +8,16 @@ export function counted(n,noun,verb='') {
   return n+' '+noun+(one?'':'s')+(verb?' '+verb+(one?'s':''):'')
 }
 
+// Keep the cardinalities numeric until the last step, including in folds.
+export function shapeRow({domain:{carrier,bound,positionLimit},cases,samples,failure,difference,prefixes}) {
+  const extent=typeof bound==='number'?'all '+counted(bound,'shape'):bound
+  const fields=[carrier,extent,'≤'+counted(positionLimit,'input position'),counted(cases,'case')]
+  if(samples)fields.push(counted(samples,'sampled input'))
+  fields.push(failure?'difference in '+difference:'agreement')
+  if(prefixes)fields.push(counted(prefixes,'truncated output'))
+  return '<li>'+esc(fields.join(' · '))+'</li>'
+}
+
 export const esc = value => String(value)
   .replaceAll('&', '&amp;')
   .replaceAll('<', '&lt;')

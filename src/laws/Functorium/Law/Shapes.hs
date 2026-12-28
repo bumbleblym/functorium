@@ -3,6 +3,7 @@
 -- product, one independent inner skeleton for each point of its source.
 module Functorium.Law.Shapes where
 
+import Control.Applicative ((<|>))
 import Control.Exception (ErrorCall(..), catch, evaluate)
 import Control.Monad (ap,replicateM)
 import Data.Aeson (ToJSON(..),FromJSON(..),object,(.=),withObject,(.:))
@@ -66,9 +67,19 @@ family v g = do
 observeInput :: Domain f -> f a -> IO (View a)
 observeInput (Domain _ _ see) = see
 
-data Run = Run LawRef [Text] Text Int Int (Maybe (Text,Observation))
+-- Leave counted English to the renderer. A finite bound is a cardinality,
+-- other bounds describe which skeletons were enumerated.
+data Region = Region Text (Either Int Text) Int deriving (Eq,Show)
+instance ToJSON Region where
+  toJSON (Region carrierName extent limit) = object
+    ["carrier" .= carrierName,"bound" .= either toJSON toJSON extent,"positionLimit" .= limit]
+instance FromJSON Region where
+  parseJSON = withObject "shape domain" $ \o -> Region <$> o .: "carrier"
+    <*> ((Left <$> o .: "bound") <|> (Right <$> o .: "bound")) <*> o .: "positionLimit"
 
-data Report = Report LawRef [Text] Text Int Int (Maybe Text) (Maybe Text) deriving (Eq,Show)
+data Run = Run LawRef [Text] Region Int Int (Maybe (Text,Observation))
+
+data Report = Report LawRef [Text] Region Int Int (Maybe Text) (Maybe Text) deriving (Eq,Show)
 instance ToJSON Report where
   toJSON (Report r h domain n cuts diff failure) = object
     ["law" .= r,"head" .= h,"domain" .= domain,"cases" .= n,"prefixes" .= cuts,
@@ -89,11 +100,11 @@ analyse label (Domain bound shapes _) observe g = do
       smallest = minimum [n | Skeleton n _ <- shapes]
       budget = maximum ((smallest + smallest*smallest + smallest*smallest*smallest):6:[3*n | Skeleton n _ <- shapes])
       inputs = generate g (Supply 0 [] [] budget)
-      domain = label <> " · " <> bound <> " · ≤" <> shown budget <> " input positions"
+      domain = Region label (maybe (Left (length shapes)) Right bound) budget
       inspect x = (observe x >>= force) `catch` (\(ErrorCall msg) -> pure (Thrown (T.pack msg)))
       force v@(Thrown _) = pure v
       force v@(View cut tag xs) = evaluate (length xs `seq` cut `seq` T.length tag `seq` v)
-      summary (View cut tag xs) = T.unwords [tag,shown (length xs) <> (if cut then "+" else ""), if length xs==1 && not cut then "position" else "positions"]
+      summary (View cut tag xs) = T.unwords [tag,"positions =",shown (length xs) <> (if cut then "+" else "")]
       summary (Thrown msg) = "exception · " <> msg
       prefix (View True _ _) = True
       prefix _ = False
@@ -115,7 +126,7 @@ analyse label (Domain bound shapes _) observe g = do
             pure (difference a b,output a,output b)
         d `seq` pure (prefix l || prefix r, (\k -> (k,shown (reverse ss),a,b)) <$> d)
   case inputs of
-    [] -> fail ("No generic inputs for " ++ T.unpack domain)
+    [] -> fail ("No generic inputs for " ++ show domain)
     (s@(Sides ref _ _ _),_):_ -> do
       key <- instanceFor s
       results <- mapM compareOne inputs `catch` (\(ErrorCall msg) -> fail (show (domain,ref,msg)))
@@ -138,7 +149,7 @@ optional d (Just x) = do
 controls :: Bool
 controls =
   let v = View False "" :: [Int] -> View Int
-      lists = Domain "lists" [Skeleton n id | n <- [0..2]] (pure . vList)
+      lists = Domain (Just "lists") [Skeleton n id | n <- [0..2]] (pure . vList)
       vList = View False ""
       inputs = do
         xs <- inside lists (atom 0)

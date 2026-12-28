@@ -9,24 +9,26 @@ import {novel,upstream,road} from './reviewed.mjs'
 import {card,itinerary,matches,levelHeader,milestone} from '../dist/elevator.js'
 import {findingViews, readRoute, writeRoute} from '../dist/model.js'
 import {review} from './citations.mjs'
-import {counted,esc} from '../dist/markup.js'
+import {counted,esc,shapeRow} from '../dist/markup.js'
 
 // Inspect all counts in the delivered cards (including folds) and route
 // text. Checking the helper alone would miss a caller that bypassed it.
-const nouns=['passing carrier','case','shape','parallel pair','finding','correction','milestone','level',
-  'source','comparison','domain','instance declaration','carrier head','more instance','instance','type','candidate','coordinate']
+// Inspect whole count labels, including compound nouns. Delimit them by
+// layout punctuation, so numbers in formulae and source code aren't labels.
 function agreementOfCounts(line){
-  const phrases = new RegExp('\\b(\\d+) ('+nouns.join('|')+')(s?)\\b(?: (agree|differ)(s?)\\b)?','g')
-  for(const [phrase,n,,plural,verb,ending] of line.matchAll(phrases)){
-    assert.equal(plural,Number(n)===1?'':'s',phrase)
+  const phrases=/(?:^| · | — |\ball |\bof |\n)≤?(\d+) ([a-z]+(?: [a-z]+)*?)(?: (agree|differ)(s?))?(?=$|[ ·]*[·—]|\n)/g
+  for(const [phrase,n,noun,verb,ending] of line.matchAll(phrases)){
+    assert.equal(noun.endsWith('s'),Number(n)!==1,phrase)
     if(verb)assert.equal(ending,Number(n)===1?'s':'',phrase)
   }
 }
-for(const noun of nouns){
-  for(const n of [0,1,2,11])agreementOfCounts(counted(n,noun,'agree'))
-  for(const phrase of ['1 '+noun+'s','2 '+noun,'1 '+noun+' agree','0 '+noun+'s agrees'])
-    assert.throws(()=>agreementOfCounts(phrase))
-}
+for(const n of [0,1,2,11])agreementOfCounts(counted(n,'new label','agree'))
+for(const bad of ['all 1 shapes','2 new label','1 label agree','0 labels agrees'])
+  assert.throws(()=>agreementOfCounts(bad))
+const domains=c.lawBook.shapeTrials.map(t=>text(shapeRow(t)))
+assert(domains.some(row=>row.includes(' · all 1 shape · ')))
+assert(domains.some(row=>row.includes(' · all 2 shapes · ')))
+for(const row of domains)agreementOfCounts(row)
 
 const expected=new Set(),errata=new Set(),roadmap=new Set()
 const {atlas,findings,lawBook,concepts}=c

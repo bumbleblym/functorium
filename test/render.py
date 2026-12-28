@@ -3268,9 +3268,19 @@ def check_atlas(browser, root):
                 lines = section.locator('details').filter(has_text='Counts, shapes and position maps').locator('li')
                 assert lines.count() == len(domains)
                 rendered = lines.all_text_contents()
+                def count_label(n, noun):
+                    return f"{n} {noun}" + ("" if n == 1 else "s")
+                for t, line in zip(domains, rendered):
+                    region = t['domain']
+                    extent = region['bound']
+                    if isinstance(extent, int):
+                        extent = "all " + count_label(extent, "shape")
+                    expected = [region['carrier'], extent, "≤" + count_label(region['positionLimit'], "input position"),
+                                count_label(t['cases'], "case")]
+                    assert line.split(" · ")[:4] == expected, line
                 for head, n, _ in heads:
-                    assert any(t['head']==head and t['domain'] in line and f'sampled inputs {n}' in line
-                               for t,line in zip(domains,rendered))
+                    assert any(t['head'] == head and count_label(n, "sampled input") in line.split(" · ")
+                               for t, line in zip(domains, rendered))
             assert definitions.count() == (2 if cls == 'Traversable' else 1)
             for definition in definitions.all():
                 assert definition.locator('summary').text_content() == key

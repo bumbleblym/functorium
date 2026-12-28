@@ -58,7 +58,8 @@ import qualified Language.Haskell.TH as H
 
 data Skeleton f = Skeleton Int (forall a. [a] -> f a)
 data View a = View Bool Text [a] | Thrown Text deriving (Eq,Show)
-data Domain f = Domain Text [Skeleton f] (forall a. f a -> IO (View a))
+-- Nothing means the skeletons enumerate the entire finite shape space.
+data Domain f = Domain (Maybe Text) [Skeleton f] (forall a. f a -> IO (View a))
 
 -- First compare cardinalities. Shape includes keys, branching, logs,
 -- final states and effects. Only then compare the origins of positions.
@@ -75,7 +76,7 @@ difference (View cut s xs) (View more t ys)
 shown :: Show a => a -> Text
 shown = Text.pack . show
 
-regular :: Traversable f => Text -> [f ()] -> (forall a. f a -> View a) -> IO (Domain f)
+regular :: Traversable f => Maybe Text -> [f ()] -> (forall a. f a -> View a) -> IO (Domain f)
 regular bound shapes obs = pure (Domain bound (map skeleton shapes) (pure . obs))
   where
     skeleton s = Skeleton (length s) (\xs -> snd (mapAccumL fill xs s))
@@ -83,7 +84,7 @@ regular bound shapes obs = pure (Domain bound (map skeleton shapes) (pure . obs)
     fill [] _ = error "Missing position"
 
 finite :: (Traversable f,Show (f ())) => [f ()] -> IO (Domain f)
-finite xs = regular ("all " <> shown (length xs) <> " shapes") xs
+finite xs = regular Nothing xs
                (\v -> View False (shown (() <$ v)) (toList v))
 
 lengths :: [[()]]
@@ -95,15 +96,15 @@ nonempty = [x:|xs | x:xs <- lengths]
 -- A pure ZipList, Repeat and Cofree can produce infinite outputs. Never
 -- promote agreement on a prefix to agreement on the whole result.
 linear :: Traversable f => [f ()] -> IO (Domain f)
-linear xs = regular ("lengths " <> shown (map length xs) <> ", first 16 outputs") xs
+linear xs = regular (Just ("lengths " <> shown (map length xs) <> ", first 16 outputs")) xs
   (\v -> View (not (null (drop 16 (toList v)))) "" (take 16 (toList v)))
 
 stream :: (forall a. [a] -> f a) -> (forall a. f a -> Identity [a]) -> IO (Domain f)
-stream make observe = pure $ Domain "lengths 0–3"
+stream make observe = pure $ Domain (Just "lengths 0–3")
   [Skeleton n (make . take n) | n <- [0..3]] (\v -> pure (View False "" (runIdentity (observe v))))
 
 trees :: IO (Domain Tree)
-trees = regular "all ordered trees with 1–3 nodes, output depth 5 and degree 4"
+trees = regular (Just "all ordered trees with 1–3 nodes, output depth 5 and degree 4")
   [t | n <- [1..3],t <- tree n] $ \v ->
     let (cut,t) = prune 5 v in View cut (shown (() <$ t)) (toList t)
   where
@@ -123,12 +124,12 @@ tables :: [Bool -> Bool]
 tables = [\i -> if i then b else a | a <- bits, b <- bits]
 
 state :: (forall a. (Bool -> (a,Bool)) -> f a) -> (forall a. f a -> Bool -> (a,Bool)) -> IO (Domain f)
-state make run = pure $ Domain "all four transitions from both Boolean starts"
+state make run = pure $ Domain (Just "all four transitions from both Boolean starts")
   [Skeleton 2 (\xs -> make (\i -> (xs !! fromEnum i,t i))) | t <- tables]
   (\v -> let (xs,ends) = unzip (map (run v) bits) in pure (View False (shown ends) xs))
 
 reader :: (forall a. (Bool -> a) -> f a) -> (forall a. f a -> Bool -> a) -> IO (Domain f)
-reader make run = pure $ Domain "both Boolean environments"
+reader make run = pure $ Domain (Just "both Boolean environments")
   [Skeleton 2 (\xs -> make ((xs !!) . fromEnum))] (\v -> pure (View False "" (map (run v) bits)))
 
 logs :: [[Bool]]
@@ -139,7 +140,7 @@ effects = do
   logRef <- newIORef []
   let action (x:_) tokens = modifyIORef' logRef (++tokens) >> pure x
       action [] _ = error "Missing IO result"
-  pure $ Domain "recorded IO traces of length 0–1 over two events"
+  pure $ Domain (Just "recorded IO traces of length 0–1 over two events")
     [Skeleton 1 (\xs -> action xs ts) | ts <- logs]
     (\v -> do
       writeIORef logRef []
@@ -221,7 +222,7 @@ probeDomains = domains ++
   , ("IResult",[t| A.IResult |],[| finite [A.IError [] "",A.IError [A.Index 0] "error",A.ISuccess ()] |])
   , ("DList",[t| DL.DList |],[| stream DL.fromList (Identity . toList) |])
   , ("DNonEmpty",[t| DN.DNonEmpty |],
-       [| pure (Domain "lengths 1–3" [Skeleton n (DN.fromNonEmpty . fromList . take n) | n <- [1..3]]
+       [| pure (Domain (Just "lengths 1–3") [Skeleton n (DN.fromNonEmpty . fromList . take n) | n <- [1..3]]
              (\v -> pure (View False "" (toList v)))) |])
   , ("Semigroup.First",[t| SG.First |],[| finite [SG.First ()] |])
   , ("Semigroup.Last",[t| SG.Last |],[| finite [SG.Last ()] |])

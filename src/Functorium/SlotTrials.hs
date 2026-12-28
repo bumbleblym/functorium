@@ -71,7 +71,8 @@ cases name (Domain bound shapes see) = do
                , sum sizes <= 4
                , let offsets = scanl (+) 0 sizes]
       assign (_,Skeleton _ build) i = build [i..]
-  pure (Cases (name <> " · " <> bound) flat nested see)
+  let extent = maybe ("all shapes (n = " <> render (length shapes) <> ")") id bound
+  pure (Cases (name <> " · " <> extent) flat nested see)
 
 render :: Show a => a -> Text
 render = T.pack . show

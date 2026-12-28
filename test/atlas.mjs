@@ -51,23 +51,23 @@ const raw = sourceViews(wire)
     const runs=(id,name)=>rows.filter(t=>t.law.lawOwner.class===id&&t.law.lawName===name)
     for(const [id,name,depth] of [['Bind','Agreement with join',2],['Bind','Associativity',3],
       ['Bind','Kleisli associativity',3],['Monad','Associativity',3],['Monad','Flatten after mapping',2]]){
-      const t=runs(id,name).find(t=>t.domain.startsWith('[] ·'))
+      const t=runs(id,name).find(t=>t.domain.carrier==='[]')
       assert.equal(t.cases,trees(depth,9))
       assert(!t.failure&&!t.prefixes)
     }
     const walks=runs('Crosswalk','Identity')
     assert.deepEqual(new Set(walks.map(t=>key(t.head))),new Set(raw.concepts.Crosswalk.instances.map(i=>key(i.key))))
-    const nested=walks.find(t=>t.domain.startsWith('Compose [] Maybe ·')&&t.difference==='shape')
+    const nested=walks.find(t=>t.domain.carrier==='Compose [] Maybe'&&t.difference==='shape')
     assert(nested?.failure)
     assert.equal(catalogue.lawCases.find(o=>o.supportId===nested.failure)?.judgement.verdict,'LawBoundary')
-    assert(walks.some(t=>t.domain.startsWith('[] ·')&&!t.failure&&t.cases===4))
+    assert(walks.some(t=>t.domain.carrier==='[]'&&!t.failure&&t.cases===4))
   }
   const rows=raw.lawBook.shapeTrials
   auditShapes(rows)
   const [law,[[head]]] = raw.lawBook.trials.find(([,hs])=>hs.length>1)
   assert.throws(()=>auditShapes(rows.filter(t=>key(t.law)!==key(law)||key(t.head)!==key(head))),/Missing domain/)
   assert.throws(()=>auditShapes(rows.filter(t=>t.law.lawOwner.class!=='Monad')))
-  assert.throws(()=>auditShapes(rows.filter(t=>!t.domain.startsWith('These '))))
+  assert.throws(()=>auditShapes(rows.filter(t=>!t.domain.carrier.startsWith('These '))))
   assert.throws(()=>auditShapes(rows.map(t=>t.law.lawName==='Associativity'?{...t,cases:2}:t)))
   assert.throws(()=>auditShapes(rows.map(t=>({...t,failure:null}))))
 }

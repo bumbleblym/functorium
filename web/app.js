@@ -1,7 +1,7 @@
 import { findingViews } from './model.js'
 import { showFindings } from './elevator.js'
 import { icon } from './icons.js'
-import { counted, classLabel, codeBlock, esc, fmt, lawMarkup, domainDetails, referenceText } from './markup.js'
+import { counted, shapeRow, classLabel, codeBlock, esc, fmt, lawMarkup, domainDetails, referenceText } from './markup.js'
 import { bindSheetGestures } from './sheet.js'
 import { setupOperations } from './operations.js'
 import { compareMethods, updateParallel, operationDetails, provisionGraph, tableView } from './atlas.js'
@@ -351,8 +351,7 @@ function lawList({ id, laws, cases, lawSource: source, credits, readings, pkg, v
       (statement ? '<p>' + esc(statement) + '</p>' : '') +
       (shapes.length ? '<details><summary>Counts, shapes and position maps · '+counted(shapes.length,'domain')+'</summary>'+
         '<p>Each input position has its own label. A bind continuation chooses a separate inner shape for each label. Bounds apply to the whole input tree.</p><ul>'+
-        shapes.map(t=>'<li>'+esc(t.domain)+' · '+counted(t.cases,'case')+
-          (t.samples?' · sampled inputs '+t.samples:'')+(t.failure?' · difference in '+esc(t.difference):' · agreement')+(t.prefixes?' · '+t.prefixes+' truncated':'')+'</li>').join('')+'</ul></details>' : '') +
+        shapes.map(shapeRow).join('')+'</ul></details>' : '') +
       (tested == null ? ''  : '<p class="tested">Bounded search · ' +
         (entries[id]?tested+' of '+counted(entries[id].instances.length,'instance declaration'):counted(tested,'carrier head'))+' tested.</p>') +
       (named ? '<p>Documented for ' + named.map(n => '<code>'+esc(n)+'</code>').join(', ') + '.</p>' : '') +

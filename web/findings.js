@@ -150,7 +150,7 @@ function evidence(n,r) {
     return key.join(' · ')+' — '+(t.failure?t.difference+' · '+t.failure:counted(t.cases,'case','agree'))
   })
   const shapes=(r.positions??[]).flatMap(a=>lawBook.shapeTrials.filter(t=>byLaw(t.law)===JSON.stringify(a))
-    .map(t=>t.domain.split(' · ')[0]+' · '+counted(t.cases,'shape',t.failure?'':'agree')+(t.failure?' · '+t.difference+' differs':'')))
+    .map(t=>t.domain.carrier+' · '+counted(t.cases,'shape',t.failure?'':'agree')+(t.failure?' · '+t.difference+' differs':'')))
   const models=r.modelsFor?c.proposalCases.filter(t=>t.key===r.modelsFor).map(t=>t.model+' · '+t.result):[]
   const checked=[...experiments,...laws,...runs,...shapes,...models]
   return {statements:n.statements?.map(({left,right})=>left+' = '+right),status:proofs.length?'Proved':checked.length||r.axes?'Checked':n.basis==='Argument'?'Argued':'Conjectured',lines:[...proofs,...checked]}
