@@ -152,7 +152,7 @@ assert(point.text.includes('crosswalk1 Just')&&point.lines.some(x=>x.includes('s
 assert(!find('note/shape-only')&&find('note/old-zip').children.some(c=>c.id==='note/shape-only'))
 assert.match(find('note/square-zero').example,/data Jet[\s\S]*liftA2 \(,\)/)
 assert([...Object.values(findings.derivations)].every(ps=>ps.some(s=>s.includes('∀'))))
-assert(rows.flatMap(r=>[r,...r.children]).find(r=>r.id==='note/opposite').lines.some(s=>s.includes('ab = ac ⇒ (b = c ⇒ x = e)')))
+assert(rows.flatMap(r=>[r,...r.children]).find(r=>r.id==='note/opposite').lines.some(s=>s==='∀ x. aa = a, ae = a, (ab = ac ⇒ b = c) ⇒ x = e'))
 assert(!find('note/io-units')&&!find('note/rediscovery'))
 assert(!find('note/monad-zip-edge')&&!find('note/unzip-edge'))
 assert(!find('note/left-regular'))

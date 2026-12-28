@@ -133,8 +133,7 @@ export function result(address) {
 }
 
 function evidence(n,r) {
-  const proofs=(findings.derivations[n.slug]??[]).map(line=>
-    line.split(' ⇒ ').reduceRight((tail,x)=>x+' ⇒ '+(tail.includes(' ⇒ ')?'('+tail+')':tail)))
+  const proofs=findings.derivations[n.slug]??[]
   const experiments=n.evidence.flatMap(k=>{
     const trial=findings.experiments[k]
     if(!trial)return []

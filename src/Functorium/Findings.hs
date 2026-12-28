@@ -106,7 +106,9 @@ display p = case infer p of
     rule Swap = "ab = ba"
     rule Contract = "aa = a"
     rule RightUnit = "ae = a"
-    rule LeftCancel = "ab = ac ⇒ b = c"
+    -- A rule is a premise of the outer sequent. Enclose the entire
+    -- implication here, while we still know its scope.
+    rule LeftCancel = "(ab = ac ⇒ b = c)"
     steps Pointwise{} = ["Every subset of present inputs selects the same variable on both sides."]
     steps (Then q r) = steps q ++ steps r
     steps (Cancel u q) = steps q ++ ["Cancel the common left factor " <> T.pack u]
