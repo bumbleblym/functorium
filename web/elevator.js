@@ -51,13 +51,17 @@ export function itinerary(list){
 
 export function milestone(m,i,byId) {
   if(!m.id)return '<h2>✦ '+esc(m.title)+'</h2><p>No milestone yet unlocks these questions.</p>'
+  const changes=m.reached ? Array.from(Map.groupBy(m.entities,e=>e.path),([path,rows])=>
+    '<p>'+esc(path)+'</p>'+rows.map(({name,line})=>'<a href="https://github.com/bumbleblym/functorium/blob/'+
+      m.revision+'/'+esc(path)+'#L'+line+'">'+esc(name)+'</a>').join(' · ')).join('') :
+      m.entities.map(k=>reference(k,byId)).join(' · ')
   const waits=m.requires.map(k=>'<button data-stop="'+journey.milestones.findIndex(x=>x.id===k)+'">'+esc(journey.milestones.find(x=>x.id===k).title)+'</button>')
   return `<header data-milestone="${m.id}"><small>${String(i+1).padStart(2,'0')} / ${m.reached?'Reached':'Ahead'}</small>
     <h2>${esc(m.title)}</h2><p>${esc(m.summary)}</p>
     ${waits.length?'<div>Depends on '+waits.join(' · ')+'</div>':''}
     ${m.revision?`<a class="findingSource" href="https://github.com/bumbleblym/functorium/commit/${m.revision}">${m.revision.slice(0,7)} · ${m.changed.length} changed files ↗︎</a>`:''}
-    <details><summary>${m.reached?'In the catalogue today':'Related findings'} · ${m.entities.length}</summary>
-    <div class="findingCites">${m.entities.map(k=>reference(k,byId)).join(' · ')}</div></details></header>`
+    ${changes?`<details><summary>${m.reached?'Changed definitions':'Related findings'} · ${m.entities.length}</summary>
+    <div class="findingCites">${changes}</div></details>`:''}</header>`
 }
 function selector(key,label,options) {
   return '<select data-filter="'+key+'" aria-label="'+label+'"><option value="">'+label+'</option>'+

@@ -2,6 +2,7 @@
 from functools import lru_cache
 from hashlib import sha256
 import json
+import re
 from pathlib import Path
 from subprocess import check_output
 
@@ -64,10 +65,61 @@ def check_bases():
         raise AssertionError("Accepted an introduction date unsupported by its basis")
 
 
+@lru_cache(maxsize=None)
+def changed_entities(rev):
+    """Index definitions touched in the historical postimage, even if gone today.
+
+    A zero-context diff supplies the exact changed line spans. Walk to the
+    enclosing declaration for body edits. Keep the path and first line as
+    the address. In data files use the named record instead of a hunk label.
+    """
+    diff = git('diff', '--no-renames', '-U0', rev+'^', rev, '--', 'src', 'domain', 'web')
+    result = {}
+    for block in diff.split('diff --git ')[1:]:
+        path = block.splitlines()[0].split(' b/')[-1]
+        ext = Path(path).suffix
+        if ext not in ('.hs', '.ts', '.js', '.json') or '+++ /dev/null' in block:
+            continue
+        changed = set()
+        for at, size in re.findall(r'^@@ .*?\+(\d+)(?:,(\d+))? @@', block, re.M):
+            changed.update(range(int(at), int(at)+int(size or 1)))
+        if not changed:
+            continue
+        lines = git('show', rev + ':' + path).splitlines()
+        items = {}
+        current = None
+        for i, line in enumerate(lines,1):
+            if ext == '.json':
+                # A declaration of authorship or of a named reading, not
+                # every occurrence of an identifier in a reference.
+                match = re.search(r'"kind": "introduce", "contents": \["([^"]+)"', line)
+                match = match or re.match(r'\s*"(?:name|slug)": "([^"]+)"',line)
+                if match and i in changed:
+                    items.setdefault(match[1], i)
+                continue
+            if ext == '.hs':
+                match = re.match(r'^(?:(?:data|type|newtype|class) +([A-Z]\w*)|([a-z][\w\']*)\s+(?:::|[^:]*=))',line)
+            else:
+                match = re.match(r'^(?:export )?(?:async )?(?:function\*?|const|let|class|type|interface) (\w+)',line)
+                if ext == '.ts' and re.match(r'^  \w+: \{$',line):
+                    match = re.match(r'^  (\w+)',line)
+            if match:
+                current = (next(s for s in match.groups() if s),i)
+            elif line and not line[0].isspace() and not line.startswith(('}',')',']')):
+                current = None
+            if i in changed and current and line.strip() and not line.strip().startswith(('--','//')):
+                items.setdefault(*current)
+        if items:
+            result[path] = items
+    return result
+
+
 def verify_changes(stop):
     rev = stop['revision']
     git('merge-base', '--is-ancestor', rev, 'HEAD')
     paths = git('diff', '--no-renames', '--name-only', rev + '^', rev).splitlines()
+    if not stop.get('entities') or stop['entities'] != changed_entities(rev):
+        raise ValueError('Wrong declaration index at ' + rev)
     if paths != stop['changed']:
         raise ValueError(f"{stop['id']} changed paths differ at {rev}: {set(paths) ^ set(stop['changed'])}")
 
@@ -76,11 +128,13 @@ def check_changes():
     for m in json.loads(Path('src/Functorium/journey.json').read_text())['milestones']:
         if m['reached']:
             verify_changes(m)
-            try:
-                verify_changes(dict(m, changed=m['changed'][1:]))
-            except ValueError:
-                continue
-            raise AssertionError('Accepted a missing change at ' + m['id'])
+            for bad in (dict(m, changed=m['changed'][1:]),
+                        dict(m, entities={**m['entities'], 'invented.hs': {'invented': 1}})):
+                try:
+                    verify_changes(bad)
+                except ValueError:
+                    continue
+                raise AssertionError('Accepted an invented or missing change at ' + m['id'])
 
 
 def history():
@@ -110,6 +164,16 @@ def history():
 
 
 if __name__ == '__main__':
+    import sys
+    if sys.argv[1:] == ['--index']:
+        path = Path('src/Functorium/journey.json')
+        data = json.loads(path.read_text())
+        for m in data['milestones']:
+            if m['reached']:
+                m['entities'] = changed_entities(m['revision'])
+        path.write_text(json.dumps(data, indent=2, ensure_ascii=False)+'\n')
+        check_changes()
+        sys.exit()
     check_bases()
     check_changes()
     history()

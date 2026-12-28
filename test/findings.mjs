@@ -154,12 +154,18 @@ function auditRoad(plan){
   assert.notDeepEqual(points,course(plan.milestones.map(m=>({...m,id:m.id+'-changed'}))))
   let ahead=false
   for(const m of plan.milestones){
-    assert(m.id && !seen.has(m.id) && m.title && m.summary && m.entities.length)
+    assert(m.id && !seen.has(m.id) && m.title && m.summary && (m.entities.length||!m.reached))
     assert.equal(typeof m.reached,'boolean')
     if(!m.reached)ahead=true
     if(ahead)assert(!m.reached)
     assert(m.requires.every(k=>seen.has(k)))
-    for(const id of m.entities)assert(byId.has(id)||citation(id),id)
+    if(m.reached){
+      const source=findings.journey.milestones.find(s=>s.id===m.id)
+      for(const {path,name,line} of m.entities){
+        assert(m.changed.includes(path) && line>0 && source.entities[path][name]===line)
+      }
+      assert.equal(m.entities.length,Object.values(source.entities).flatMap(Object.keys).length)
+    }else assert.deepEqual(m.entities,m.unlocks)
     for(const id of m.unlocks){
       assert(roadmap.has(id)&&!placed.has(id),id)
       placed.add(id)

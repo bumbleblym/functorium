@@ -10,7 +10,11 @@ const contexts=new Map(lawBook.contexts)
 const laws=new Map(c.lawSets.map(s=>[s.id,s.conditions]))
 const byBasis={Derivation:'Proved',Experiment:'Checked',Question:'Open',Conjecture:'Conjectured',
   Proposal:'Proposed',Argument:'Argued',Sketch:'Sketch',Criterion:'Criterion',Withdrawn:'Withdrawn'}
-export const journey={corners:findings.journey.corners,get milestones(){return projected??=contributions()}}
+// Pin definitions to their historical names, even after a rename or removal.
+export const journey={corners:findings.journey.corners,milestones:findings.journey.milestones.map(m=>({
+  ...m,entities:m.reached ? Object.entries(m.entities).flatMap(([path,names])=>
+    Object.entries(names).map(([name,line])=>({name,path,line}))) : m.unlocks
+}))}
 const kinds=[
   ['Carrier','Signature','Slot','Incidence'],
   ['Law','LawClaim','Observation','LawErratum'],
@@ -261,38 +265,4 @@ export function inventory(){
       floor:floorOf(r.kind),href:r.href??orion(r.subject,r.proposal)}
     return {...row,pages:pagesOf(row)}
   }))
-}
-
-// A historical change is pinned by its tree diff. Its live index follows
-// the entire relation it introduced, including later additions. Future
-// stops point to the prerequisites of their questions.
-let projected
-function contributions(){
-  const rows=inventory()
-  const ids=pred=>rows.filter(pred).map(r=>r.id)
-  const family=(...tags)=>ids(r=>tags.includes(r.id.split('/')[0]))
-  const refs=lawReadings.flatMap(r=>r.entries).filter(e=>e.disposition.kind==='written')
-  const h=c.hierarchy.projection
-  const byTopic={
-    foundry:ids(r=>r.kind==='Class'&&!r.proposal),
-    tesseract:family('cell'),
-    rosetta:family('method'),
-    census:family('carrier'),
-    codex:lawBook.blocks.flatMap(b=>b.definitions.map(l=>'law/'+lawAddress({lawOwner:b.owner,lawName:l.name}).join('/'))),
-    scriptorium:refs.map(e=>'law/'+lawAddress(e.disposition.contents).join('/')),
-    crucible:family('observation','samples'),
-    'double-exposure':Object.keys(h.assessments),
-    provenance:ids(r=>r.source||r.id.startsWith('law/')),
-    'proving-ground':ids(r=>r.id.startsWith('assessment/')||r.status==='Proved'),
-    menagerie:ids(r=>r.proposal&&r.kind==='Class'),
-    ledger:Object.keys(h.changes).filter(k=>k in h.assessments),
-    watershed:family('separator','heads'),
-    'star-chart':family('note'),
-    harbour:family('slot','fills','trial','agreement'),
-    beyond:ids(r=>r.kind==='Class'&&atlas.parallel.subjects[r.subject]>1)
-  }
-  return findings.journey.milestones.map(m=>{
-    const focus=byTopic[m.id]??m.unlocks.flatMap(id=>rows.find(r=>r.id===id)?.cites??[id])
-    return {...m,entities:[...new Set(focus)].sort()}
-  })
 }
