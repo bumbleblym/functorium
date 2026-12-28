@@ -686,8 +686,20 @@ assessments, report and readings on demand. Each card has an entity key.
 Its floor follows its kind. Project contributions include deductions,
 observations and corrections even where a premise came from upstream.
 A quotation alone contributes no finding. Errata project the correction
-reasons at the actual pin and the linked prose clarifications. Roadmap
-selects open questions and conjectures. A checked contrast establishes
+reasons at the actual pin and the linked prose clarifications. Only a report
+classified as found but unreported promotes an equation to a law finding.
+Citations may target any equation in the term index. Public head inclusion
+compares nonempty sets of structured identities at each direct superclass
+edge. It makes no claim about contexts or instance resolution.
+
+Mondrian groups the index by entity kind. Status summarises a card’s
+specific claim, with the original evidence label retained. Checked on a
+sample means that the observation was made on those inputs. The summary
+never feeds back into a general law or hierarchy level. [Bifrost](src/Functorium/journey.json)
+owns the milestone order, dependencies, links, unlocks and questions about
+empty cube cells. Dependencies must precede their users. Each question
+appears at most once on the road. Unassigned questions follow it.
+ A checked contrast establishes
 its separation on that domain. It cannot upgrade the whole proposal.
 
 ## Orion
@@ -812,9 +824,10 @@ requirement that may already be implied. A missing prerequisite needs
 `Restate` and `WorksAs` are separate from class constraints. The latter
 identifies the missing prerequisite for an optics conversion.
 
-An `OperationSlot` identifies a signature family. Its edges live in
-`slotEdges`, separately from added superclasses. Historical proposition
-identifiers survive a change of role. A class can fill a slot through
+An `OperationSlot` identifies a signature family. A slot has a
+`slot/` assessment, a prototype and method incidences in `atlas.parallel.slots`.
+It has no instance list. Its edges live in `slotEdges`, separately from
+added superclasses. Published statements survive changes of role. A class can fill a slot through
 several methods, including typed adapters. Count observations follow the
 supplying method. A two-sided identity or diagonal equation constrains a
 filler and earns a refinement. Naturality alone leaves the slot open.
@@ -822,9 +835,20 @@ filler and earns a refinement. Naturality alone leaves the slot open.
 A `FillSlot` chooses a binding. The build identifies the operation by
 its declared type and distinguishes the different methods in the same
 component. Mixed laws mention both the operation and its prerequisite.
-A slot without mixed laws reduces to a conjunction. A zip is supplied
-directly at the weakest provider of the pairing signature. Its use does
-not require the dictionary for associative application.
+A binding without mixed laws reduces to a conjunction. An application
+and a zip compatible with the same structure share a join that abstracts
+over their pairing. The zip refinement requires diagonal recovery. It
+does not require the dictionary for associative application.
+
+[Slot trials](src/Functorium/SlotTrials.hs) select declarations by normal
+type and dictionary availability. They apply checked equations to each
+filling method on lists, Maybe and Identity where available. Finite trials
+range over the stated Boolean domains. List trials sample short inputs
+and compare a bounded prefix so they can also test repeat. An exception
+counts as a difference. Unit tests bind the nearest choice within the
+unit’s dictionary. Agreements between fillers belong to the slot.
+Agreement of compatible pairings uses the same inputs as the comonad
+trials.
 
 The producer substitutes each available candidate in every mixed
 application equation and evaluates the conjunction over its domain.
