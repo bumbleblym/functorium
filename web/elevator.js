@@ -205,7 +205,7 @@ export function showFrontier(root,{mode,finding}){
     const cab=panel.querySelector('.cab')
     const start=panel.querySelector('.begin')
     start.disabled=!sections.length
-    let active=-1,pending=false
+    let active=-1,previous,launch
     function pinMenu(){
       const box=panel.getBoundingClientRect(), anchor=picker.getBoundingClientRect()
       const above=anchor.top-box.top, below=box.bottom-anchor.bottom
@@ -225,46 +225,65 @@ export function showFrontier(root,{mode,finding}){
         }
       }
     }
-    function follow(){
-      pending=false
+    // The landing altitudes are fixed between resizes. Measure the stream
+    // after reflow (including when a disclosure opens), never per frame.
+    let h,maximum,stages
+    function measure(){
       if(!panel.isConnected)return
-      const h=panel.offsetHeight
-      const altitude=root.scrollHeight-root.clientHeight-root.scrollTop
+      fit()
+      const box=panel.getBoundingClientRect()
+      h=box.height
+      maximum=root.scrollHeight-root.clientHeight
+      const base=box.bottom+maximum-root.scrollTop
+      stages=sections.map(section=>{
+        const {bottom,height}=section.getBoundingClientRect()
+        return {index:Number(section.dataset.stage),at:base-bottom,height}
+      })
+      previous=launch=undefined
+      follow()
+    }
+    const smoothStep=x=>x*x*(3-2*x)
+    function follow(){
+      if(!panel.isConnected)return
+      const y=root.scrollTop
+      if(previous===y)return
+      previous=y
+      const altitude=maximum-y
       const t=Math.min(1,Math.max(0,altitude/h))
-      const smooth=x=>x*x*(3-2*x)
-      const ascent=smooth(t)
+      const ascent=smoothStep(t)
       // The rocket and elevator are at rest in the same coordinate system
       // as the horizon until it fades out. Then open up the map for flight.
-      const zoom=1+.55*smooth(Math.min(1,t*2))
-      const flight=smooth(Math.max(0,(t-1/3)*1.5))
-      const bottom=panel.getBoundingClientRect().bottom
-      const landings=sections.map(s=>bottom-s.getBoundingClientRect().bottom)
-      const progress=walk?bearing([-altitude,...landings]):0
-      const offsets=landings.map(v=>v-h*.41)
-      const stage=Math.max(0,offsets.findLastIndex(v=>v<=0))
-      const i=+(sections[stage]?.dataset.stage??0)
-      const extent=sections[stage]?.offsetHeight
-      const fraction=extent?Math.max(0,Math.min(1,-offsets[stage]/extent)):0
-      panel.style.setProperty('--ascent',ascent)
-      panel.classList.toggle('departing',ascent<.25)
-      const flying=ascent>.65
-      panel.classList.toggle('flying',flying)
-      if(vehicle.inert===flying){
-        vehicle.inert=!flying
-        if(!flying)reveal(false)
+      const zoom=1+.55*smoothStep(Math.min(1,t*2))
+      const flight=smoothStep(Math.max(0,(t-1/3)*1.5))
+      const progress=walk?bearing([-altitude,...stages.map(s=>s.at-altitude)]):0
+      const focus=altitude+h*.41
+      const stage=stages.findLast(s=>s.at<=focus)??stages[0]
+      const i=stage?.index??0
+      const fraction=stage?Math.max(0,Math.min(1,(focus-stage.at)/stage.height)):0
+      if(launch!==t){
+        launch=t
+        panel.style.setProperty('--ascent',ascent)
+        panel.classList.toggle('departing',ascent<.25)
+        const flying=ascent>.65
+        panel.classList.toggle('flying',flying)
+        if(vehicle.inert===flying){
+          vehicle.inert=!flying
+          if(!flying)reveal(false)
+        }
+        camera.style.transform=`translateY(${walk?0:-h*.07*ascent}px) scale(var(--zoom))`
+        camera.style.setProperty('--zoom',zoom)
+        camera.style.setProperty('--flight',flight)
       }
       const high=Math.min(1,(i+fraction)/(floors.length-1))
-      panel.style.setProperty('--depth',walk?1:Math.max(0,high*2.5-1.5))
+      const depth=walk?1:Math.max(0,high*2.5-1.5)
+      stars.style.opacity=.54*(1-ascent)+depth*ascent*.56
       stars.style.transform=`translateY(${ascent*85+(walk?progress/stops.length:high)*200}px)`
-      camera.style.transform=`translateY(${walk?0:-h*.07*ascent}px) scale(var(--zoom))`
-      camera.style.setProperty('--zoom',zoom)
-      camera.style.setProperty('--flight',flight)
       if(walk){
         // Leave the pad only after the camera move. At the first stop
         // rejoin the unmodified scroll bearing for all the planet hops.
         navigate(vehicle,points,progress<1?flight:progress)
       }else {
-        const dy=h*(.2-.44*(i+fraction)/floors.length/zoom)
+        const dy=h*(.2-.44*(i+fraction)*flight/floors.length/zoom)
         cab.style.transform=`translateY(${dy}px)`
       }
       if(!menu.hidden)pinMenu()
@@ -317,19 +336,22 @@ export function showFrontier(root,{mode,finding}){
     body.onkeydown=e=>{
       if(e.key==='Escape'&&!menu.hidden){reveal(false);vehicle.focus({preventScroll:true})}
     }
-    root.onscroll=()=>{if(!pending&&!animation){pending=true;requestAnimationFrame(()=>follow())}}
+    // Scroll events already arrive before paint. A second animation-frame
+    // callback would leave the ship a frame behind direct manipulation.
+    root.onscroll=()=>{if(!animation)follow()}
     root._viewSize?.disconnect()
-    root._viewSize=new ResizeObserver(()=>{fit();follow()})
+    root._viewSize=new ResizeObserver(measure)
     root._viewSize.observe(root)
     root._viewSize.observe(head)
     root._viewSize.observe(panel)
     root._viewSize.observe(stream)
+    for(const section of sections)root._viewSize.observe(section)
     root.scrollTop=root.scrollHeight-root.clientHeight
     if(edit&&chosen.length){
       const first=sections.find(s=>s.querySelector('article'))?.querySelector('article')
       if(first)root.scrollTop+=first.getBoundingClientRect().top-panel.getBoundingClientRect().top
     }
-    follow()
+    measure()
   }
   filters.oninput=()=>{
     values.search=filters.querySelector('[type=search]').value

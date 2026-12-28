@@ -116,7 +116,7 @@ export const planet=home=>`<svg class="planet" ${home?`data-planet="${issued[hom
   <path d="M-6-19H6L-5-31H5L-4-43H4L-3-54H3M-14-3V-10H14V-3M-32-3L-5-39M32-3L5-39"/></g>`}
 </svg>`
 export function sky(home){
-  return `<svg class="starlight" aria-hidden="true" fill="currentColor">${stars}</svg>
+  return `<svg class="starlight" aria-hidden="true" fill="currentColor"><g>${stars}</g></svg>
     ${home?'':scenery}`
 }
 export function elevator(){

@@ -1194,3 +1194,11 @@ stay within 35 ms for panning and 50 ms for switching. Handler time is
 diagnostic. A skipped gesture, unchanged tab or slow synthetic trace
 must fail. Compare profiles with browser, viewport and machine load held
 constant. Keep budgets independent of architecture-specific runner totals.
+
+On the same uninstrumented site, time both Frontier departures, travel
+to each last stop and a meteor crossing. Require a 90th percentile of
+35 ms or better, real motion and arrival. Count landing geometry reads
+during a jump to catch measuring the whole document per frame. Resize a
+stage without scrolling and require the ship to move and return. During
+launch, compare the dimensions and offsets of the vehicle, cable and pad
+relative to the expanding horizon. Each must follow the same scale.

@@ -10,6 +10,59 @@ def enforce(label, samples, limit, fraction=.90):
     return round(value, 1)
 
 
+def check_journeys(browser, url):
+    # Drive real departures and the longest jump. Record wall intervals
+    # through paint scheduling, including the frames where scenery changes.
+    for mode in ("mondrian", "bifrost"):
+        page = browser.new_page(viewport=dict(width=1280, height=820), reduced_motion="no-preference")
+        page.goto(url + '#frontier=' + mode)
+        page.locator('.begin').wait_for()
+        traces = page.evaluate("""async()=>{
+          const find=s=>document.querySelector(s)
+          const panel=find('.stations'), root=find('#frontier')
+          const next=()=>new Promise(done=>requestAnimationFrame(()=>done(performance.now())))
+          await next()
+          await next()
+          // Count only landing reads. A second pass after reflow is fine.
+          const stages=[...root.querySelectorAll('[data-stage]')]
+          let reads=0
+          for(const stage of stages){
+            const rect=stage.getBoundingClientRect.bind(stage)
+            stage.getBoundingClientRect=()=>{reads++;return rect()}
+          }
+          async function sample(button){
+            const positions=new Set(), times=[]
+            const star=find('.present .meteor')
+            let then=await next()
+            reads=0
+            if(button)button.click()
+            do {
+              const now=await next()
+              times.push(now-then)
+              then=now
+              positions.add(button?root.scrollTop:star.getBoundingClientRect().x)
+            } while(button?panel.classList.contains('moving'):times.length<48)
+            if(positions.size<32)throw Error('No sustained motion')
+            if(reads>stages.length*2)throw Error('Measured landings during travel: '+reads)
+            return times
+          }
+          const launch=await sample(find('.begin'))
+          find('.position').click()
+          const travel=await sample(find('#destinations button:enabled'))
+          if(stages.at(-1).dataset.stage!==find('#destinations [aria-current=true]').dataset.stop)
+            throw Error('Did not reach the last stop')
+          if(!find('.scenery'))return {launch,travel}
+          const layer=find('.present')
+          if(!layer.querySelector('.meteor')||getComputedStyle(layer).maskImage!=='none')
+            throw Error('Expected shooting stars without a full-screen mask')
+          return {launch,travel,scenery:await sample(null)}
+        }""")
+        assert ("scenery" in traces) == (mode == "mondrian")
+        for phase, samples in traces.items():
+            print(mode, phase, 'frame p90', enforce(mode+' '+phase, samples, 35), 'ms', flush=True)
+        page.close()
+
+
 def check_budget(browser, url):
     # A single scheduling hitch must not hide a sustained regression.
     for samples, limit in [([1501], 1500), ([16]*8+[36]*2, 35), ([60]*10, 50)]:
@@ -75,6 +128,7 @@ def check_budget(browser, url):
     assert page.evaluate("window.kept === document.querySelector('#details h1')"), "Unchanged inspector was rebuilt"
     assert not errors, errors
     page.close()
+    check_journeys(browser, url)
 
 
 if __name__ == '__main__':

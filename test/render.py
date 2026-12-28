@@ -4348,6 +4348,20 @@ def check_findings(browser, url):
             ship_at_tip()
         assert arcs[0]<arcs[1]<arcs[2] and arcs[3:5]==arcs[1::-1] and arcs[-1]<arcs[0]
         assert previous==before
+        # A disclosure can change a stage's height without a scroll event.
+        # The map must advance and return at the same viewport offset.
+        root.evaluate("""e=>{
+          const stage=e.querySelector('[data-stage="0"]')
+          const d=document.createElement('details')
+          d.id='test-disclosure'
+          d.innerHTML='<summary>Details</summary><div style="height:100vh"></div>'
+          d.open=true
+          stage.append(d)
+        }""")
+        page.wait_for_function("x=>document.querySelector('.wanderer').getAttribute('transform')!==x",arg=before)
+        assert root.evaluate('e=>e.scrollTop')==y
+        page.locator('#test-disclosure').evaluate('el=>el.remove()')
+        page.wait_for_function("x=>document.querySelector('.wanderer').getAttribute('transform')===x",arg=before)
         travel(page.locator('[data-stage="0"] .nextStop'))
         assert page.locator('.wanderer').get_attribute('transform')!=before
         assert page.locator('.vehicle b').inner_text()=="Tesseract"
