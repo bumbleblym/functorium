@@ -2,14 +2,14 @@
 {-# LANGUAGE DeriveTraversable, OverloadedStrings, PatternSynonyms #-}
 
 -- | The syntax of operation signatures, independent of any coordinate chart.
-module Functorium.Term
+module Functorium.Ty
   ( Name, mkName, singletonName, nameText
   , Variance, pattern Invariant, pattern Covariant, pattern Contravariant, pattern Phantom
   , subsumes, Kind (..), SubkindRule (..), subkindBy, subkind, Binder (..)
   , Tensor (..), Former (..), formerKind, Head (..), Constructor (..), Role (..), rolesOf
-  , Quantifier (..), FixedPoint (..), Constraint (..), Term (..), quantifyTerm
+  , Quantifier (..), FixedPoint (..), Constraint (..), Ty (..), quantifyTy
   , KindRule (..), KindError (..), inferKind, inferKindWith, kindOf
-  , unit, tensor, fun, splitUniversal, renderTerm, renderConstraint, renderContext
+  , unit, tensor, fun, splitUniversal, renderTy, renderConstraint, renderContext
   ) where
 
 import Data.Data (Data)
@@ -83,15 +83,15 @@ data Constraint t = Class Name [t] | Equal t t deriving (Data, Eq, Ord, Show, Fu
 
 -- | A fixed point binds one recursive variable of kind Type.
 -- Its interpretation requires a positive body (Pistone & Tranchini, §2).
-data Term
-  = App Head [Term]
-  | Quant Quantifier [Binder] [Constraint Term] Term
-  | Fix FixedPoint Name Term
+data Ty
+  = App Head [Ty]
+  | Quant Quantifier [Binder] [Constraint Ty] Ty
+  | Fix FixedPoint Name Ty
   deriving (Data, Eq, Ord, Show)
 
 -- | An unqualified binder group.
-quantifyTerm :: Quantifier -> [Binder] -> Term -> Term
-quantifyTerm q bs = Quant q bs []
+quantifyTy :: Quantifier -> [Binder] -> Ty -> Ty
+quantifyTy q bs = Quant q bs []
 
 formerKind :: Former -> Kind
 formerKind (Unit _) = Type
@@ -115,26 +115,26 @@ data KindError
   | UnboundName Name
   | ClassArity Name Int Int
   | UnknownClass Name
-  | TooManyArguments Term
-  | KindMismatch Term Kind Kind  -- ^ Term, expected kind, actual kind.
+  | TooManyArguments Ty
+  | KindMismatch Ty Kind Kind  -- ^ Ty, expected kind, actual kind.
   deriving (Data, Eq, Ord, Show)
 
 -- | Each quantifier introduces a fresh scope. Local names can shadow
 -- outer names, but must be distinct within a binder group.
-kindOf :: [Binder] -> Term -> Either KindError Kind
+kindOf :: [Binder] -> Ty -> Either KindError Kind
 kindOf binders = first snd . inferKind binders
 
 -- | Report the rule whose own premise failed. A nested rejection keeps
 -- its original rule, even when encountered while checking an argument.
-inferKind :: [Binder] -> Term -> Either (KindRule, KindError) Kind
+inferKind :: [Binder] -> Ty -> Either (KindRule, KindError) Kind
 inferKind = inferKindWith Nothing
 
 -- With a declaration environment require the right number and kinds
 -- of arguments. A standalone open signature may mention unknown classes.
-inferKindWith :: Maybe (Map.Map Name [Kind]) -> [Binder] -> Term -> Either (KindRule, KindError) Kind
-inferKindWith classes binders term = do
+inferKindWith :: Maybe (Map.Map Name [Kind]) -> [Binder] -> Ty -> Either (KindRule, KindError) Kind
+inferKindWith classes binders ty = do
   scope <- bindings binders
-  infer scope term
+  infer scope ty
   where
     bindings = foldM bind Map.empty
     bind scope (Binder n k)
@@ -179,17 +179,17 @@ inferKindWith classes binders term = do
         then Right ()
         else Left (rule, KindMismatch t expected actual)
 
-unit :: Tensor -> Term
+unit :: Tensor -> Ty
 unit t = App (Former (Unit t)) []
 
-tensor :: Tensor -> Term -> Term -> Term
+tensor :: Tensor -> Ty -> Ty -> Ty
 tensor t x y = App (Former (Tensor t)) [x,y]
 
-fun :: Term -> Term -> Term
+fun :: Ty -> Ty -> Ty
 fun x y = App (Former Fun) [x,y]
 
 -- | Inspect just the outer binder group, leaving nested scopes intact.
-splitUniversal :: Term -> ([Binder], Term)
+splitUniversal :: Ty -> ([Binder], Ty)
 splitUniversal (Quant Universal bs [] body) = (bs,body)
 splitUniversal (Quant Universal bs cs body) = (bs,Quant Universal [] cs body)
 splitUniversal t = ([],t)
@@ -206,10 +206,10 @@ renderHead (Former (Tensor Product)) = "(,)"
 renderHead (Former (Tensor Sum)) = "Either"
 renderHead (Former Fun) = "(->)"
 
-renderTerm :: Term -> Text
-renderTerm = render TopPrec
+renderTy :: Ty -> Text
+renderTy = render TopPrec
 
-renderConstraint :: Constraint Term -> Text
+renderConstraint :: Constraint Ty -> Text
 renderConstraint (Class cls xs) = T.unwords (nameText cls : map (render AppPrec) xs)
 renderConstraint (Equal a b) = render FunPrec a <> " ~ " <> render FunPrec b
 
@@ -218,7 +218,7 @@ renderContext [] = ""
 renderContext [c] = c <> " => "
 renderContext cs = "(" <> T.intercalate ", " cs <> ") => "
 
-render :: TyPrec -> Term -> Text
+render :: TyPrec -> Ty -> Text
 render p (Quant _ [] [] body) = render p body
 render p (Quant q bs cs body) = parens (p >= FunPrec) $
   (if null bs then "" else T.unwords (quantifier q : [nameText n | Binder n _ <- bs]) <> ". ")

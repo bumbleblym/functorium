@@ -19,16 +19,16 @@ import qualified Functorium.Interactions as I
 import qualified Functorium.Model as M
 import Functorium.Operations hiding (direction)
 import qualified Functorium.Shapes as S
-import Functorium.Term (Binder (..), Kind (..), Term (..), Head (..), Former (Fun), nameText, renderTerm, splitUniversal)
+import Functorium.Ty (Binder (..), Kind (..), Ty (..), Head (..), Former (Fun), nameText, renderTy, splitUniversal)
 import Functorium.Universe (universe)
 import qualified Functorium.Variance as V
 
-component :: Term -> Int
+component :: Ty -> Int
 component = (seedComponents catalogueIndex Map.!)
 
 type Docs = M.ClassId -> M.Documentation
 
-type Method = (M.ClassId,Text,Term)
+type Method = (M.ClassId,Text,Ty)
 
 methods :: [Method]
 methods = [(c,D.methodLabel (D.MethodDecl m t),t) | (t,(c,m)) <- indexedMethods catalogueIndex]
@@ -38,26 +38,26 @@ methods = [(c,D.methodLabel (D.MethodDecl m t),t) | (t,(c,m)) <- indexedMethods 
 keys :: Map.Map Int Text
 keys = Map.fromListWith min $
   [(component t,"method/" <> D.classLabel c <> "." <> m) | (c,m,t) <- methods] ++
-  [(component (term op),"cube/" <> E.operationId op <> suffix)
-   | op <- binaryOperations, (term,suffix) <- [(operationTerm,""),(unitTerm,"/unit")]] ++
+  [(component (ty op),"cube/" <> E.operationId op <> suffix)
+   | op <- binaryOperations, (ty,suffix) <- [(operationTy,""),(unitTy,"/unit")]] ++
   [(component t,"shape/" <> name) | (_,name,_,t) <- S.seeds]
 
-key :: Term -> Text
+key :: Ty -> Text
 key t = keys Map.! component t
 
-display :: Term -> Text
-display = renderTerm . snd . splitUniversal
+display :: Ty -> Text
+display = renderTy . snd . splitUniversal
 
 -- The method edge retains its original signature, including constraints.
 -- A derived witness is scoped to the exact construction that was checked.
 provisionEdges :: [Value]
 provisionEdges =
-  [edge c "declared" (D.methodLabel (D.MethodDecl m t)) t (map renderTerm args)
+  [edge c "declared" (D.methodLabel (D.MethodDecl m t)) t (map renderTy args)
   | ((t,(c,m)),args) <- methodOwners] ++
   [edge c "derived" m t [derivedOwner c m t]
   | Provision c t (WitnessName m) <- derivedProvisions]
   where
-    edge :: M.ClassId -> Text -> Text -> Term -> [Text] -> Value
+    edge :: M.ClassId -> Text -> Text -> Ty -> [Text] -> Value
     edge c basis name t args
       | length parameters /= length args = error ("wrong owner arity for " ++ Text.unpack name)
       | otherwise = object
@@ -68,7 +68,7 @@ provisionEdges =
 
 -- The source determines the component. Display the slice coordinate
 -- even when its arguments are curried in the opposite order.
-data Row = Row { slice :: Text, title :: Text, direction :: Text, source :: Term, coordinate :: Term }
+data Row = Row { slice :: Text, title :: Text, direction :: Text, source :: Ty, coordinate :: Ty }
 
 rows :: [Row]
 rows = [Row s n d t t | (s,n,d,t) <- S.seeds] ++
@@ -88,11 +88,11 @@ nodes docs = [object ["id" .= k,"name" .= name,"signature" .= display t]
       concatMap binary binaryOperations ++
       [(component (source r),(if slice r == "base" then BaseMapping else Coordinate,title r,coordinate r))
        | r <- rows] ++
-      [(component (unitTerm op),(UnitLabel,unitName op,unitTerm op)) | op <- binaryOperations] ++
+      [(component (unitTy op),(UnitLabel,unitName op,unitTy op)) | op <- binaryOperations] ++
       [(component t,(if m `elem` documented c then Introductory else Other,m,t)) | (c,m,t) <- methods]
     documented = M.operations . docs
     binary op =
-      let t = operationTerm op
+      let t = operationTy op
           i = component t
           members = [(c,m,u) | (c,m,u) <- methods, component u == i]
           -- A method named for its class directly presents this arrow.
@@ -121,15 +121,15 @@ strong docs r = nub
 
 -- A constructor supporting both independent variance actions needs
 -- both dictionaries. This is a joint requirement, not two providers.
-requires :: Term -> [M.ClassId]
+requires :: Ty -> [M.ClassId]
 requires t = [baseClass p | Binder _ (Arrow v Type Type) <- fst (splitUniversal t),
                             and v, p <- universe, V.index v p]
 
 cell :: Operation -> Value
 cell op = object $
   [ "id" .= E.operationId op
-  , "operation" .= key (operationTerm op), "unit" .= key (unitTerm op)
-  , "providers" .= providers (operationTerm op), "unitProviders" .= providers (unitTerm op)
+  , "operation" .= key (operationTy op), "unit" .= key (unitTy op)
+  , "providers" .= providers (operationTy op), "unitProviders" .= providers (unitTy op)
   , "relatedClass" .= M.relatedClass op
   , "mirror" .= E.operationId (E.flipAxis E.OperationalChart E.Y op)
   , "converse" .= E.operationId (E.flipAxis E.OperationalChart E.Z op)

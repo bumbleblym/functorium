@@ -16,23 +16,23 @@ import Functorium.Dual (dual)
 import Checked
 import qualified Functorium.Normal as Search
 import Timing (timed)
-import Functorium.Term
+import Functorium.Ty
 import Functorium.Universe (universe)
 import qualified Functorium.Variance as V
 
 -- Each constructor must provide both kinds of example.
 data Examples
-  = Canonical (Term,Term) (Term,Term)
-  | Branch (NonEmpty (Term,Term)) (NonEmpty Term)
+  = Canonical (Ty,Ty) (Ty,Ty)
+  | Branch (NonEmpty (Ty,Ty)) (NonEmpty Ty)
 
-var :: Char -> Term
+var :: Char -> Ty
 var n = App (Var (singletonName n)) []
 
-bind :: String -> Term -> Term
-bind ns = quantifyTerm Universal [Binder (singletonName n) Type | n <- ns]
+bind :: String -> Ty -> Ty
+bind ns = quantifyTy Universal [Binder (singletonName n) Type | n <- ns]
 
-at :: Variance -> Term -> Term
-at v = quantifyTerm Universal [Binder (singletonName 'f') (Arrow v Type Type)]
+at :: Variance -> Ty -> Ty
+at v = quantifyTy Universal [Binder (singletonName 'f') (Arrow v Type Type)]
 
 examples :: Rule -> Examples
 examples rule = case rule of
@@ -52,7 +52,7 @@ examples rule = case rule of
         field V.Negative = f (fun x a)
         -- Fig. 5a/b at the root and 5d/c under an arrow input. Keep
         -- the local parameter opaque so it has no step of its own.
-        close V.Positive = quantifyTerm Existential [Binder (singletonName 'b') Type]
+        close V.Positive = quantifyTy Existential [Binder (singletonName 'b') Type]
         close V.Negative = bind "b"
         closed t = close v (g (pair b t))
         local t = here (allX (fun (bind "b" (hom v t)) fx))
@@ -139,7 +139,7 @@ examples rule = case rule of
         under h = (h source,h target)
     in Branch
       (under id :| [under f, under (fun x), under (\t -> fun t x),
-        under (bind "a"), under (quantifyTerm Existential [Binder (singletonName 'a') Type]),
+        under (bind "a"), under (quantifyTy Existential [Binder (singletonName 'a') Type]),
         (pair a (choice b b),choice (pair a b) (pair a b))])
       (pair a (pair b c) :| [choice b c, target, pair a (f (choice b c)),
         pair a (fun x (choice b c)), fun x (choice (pair a b) (pair x c))])
@@ -243,12 +243,12 @@ examples rule = case rule of
     renameOnly = allX (fun fx fx)
     blocked t = allX (fun t (binary x x x))
 
-targets :: Rule -> Term -> Set.Set Closed
+targets :: Rule -> Ty -> Set.Set Closed
 targets rule = Set.map snd . Set.filter ((== rule) . fst) . oneStep . factorise
 
 -- Polymorphic inputs and the universal-result movement example are
 -- local judgments. Any other rejection here is a test failure.
-localOnly :: Rule -> Term -> Bool
+localOnly :: Rule -> Ty -> Bool
 localOnly rule t = case (rule,checkSeed t) of
   (Yoneda _, Left (OutsideGrammar _ _ ArrowInput)) -> True
   (QuantifierMovement, Left (OutsideGrammar _ _ ArrowResult)) -> True
@@ -275,7 +275,7 @@ checkRule rule = case examples rule of
                 | localOnly rule source = Set.map snd (Set.filter ((== rule) . fst) (localSteps source))
                 | otherwise = targets rule source
           unless (actual == wanted) $
-            fail (show rule ++ " on " ++ show (renderTerm source) ++
+            fail (show rule ++ " on " ++ show (renderTy source) ++
                   " expected " ++ show wanted ++ " but got " ++ show actual)
     forM_ admitted $ \(source,target) -> do
       expect source (Set.singleton (factorise target))
@@ -283,7 +283,7 @@ checkRule rule = case examples rule of
         then unless (isLeft (Search.reductions source)) (fail "searched a higher-rank fixture")
         else unless (measure (factorise target) < measure (factorise source) &&
                      not (Set.member (factorise source) (targets rule target))) $
-          fail ("expected a one-way decrease by " ++ show rule ++ " at " ++ show (renderTerm source))
+          fail ("expected a one-way decrease by " ++ show rule ++ " at " ++ show (renderTy source))
     forM_ rejected $ \source -> expect source Set.empty
   where
     sameLevel a b = factorise a == factorise b
@@ -337,7 +337,7 @@ checkFixedPoints = forM_ universe $ \fp -> do
       opaque t = App (Var (singletonName 'f')) [t]
       outer v = at v (opaque (close (opaque x)))
       inner v = at v (close (opaque x))
-      under t = quantifyTerm Existential [Binder (singletonName 'a') Type] (tensor Product a t)
+      under t = quantifyTy Existential [Binder (singletonName 'a') Type] (tensor Product a t)
       scoped = close (under x)
   unless (unfold (factorise carrier) == Just (factorise layer) &&
           unfold (factorise scoped) == Just (factorise (under scoped)) &&
@@ -433,7 +433,7 @@ checkEncodings = do
       a = var 'a'
       allX = bind "x"
       allR = bind "r"
-      hide ns = quantifyTerm Existential [Binder (singletonName n) Type | n <- ns]
+      hide ns = quantifyTy Existential [Binder (singletonName n) Type | n <- ns]
       hideX = hide "x"
       fixX fp = Fix fp (singletonName 'x')
       pair = tensor Product
@@ -445,7 +445,7 @@ checkEncodings = do
       encode = churchEncode . factorise
       check source target =
         unless (encode source == factorise target && encode target == factorise target) $
-          fail ("Unexpected binder translation for " ++ show (renderTerm source))
+          fail ("Unexpected binder translation for " ++ show (renderTy source))
   check hidden consumer
   check (bind "a" hidden) (bind "a" consumer)
   -- CSL Def. 1 binds the whole local family under a single result.
@@ -503,7 +503,7 @@ checkComposition = do
       hom V.Negative = fun x a
   forM_ V.variances $ \f -> forM_ V.variances $ \g ->
     forM_ universe $ \v -> do
-      let close = quantifyTerm Universal [unary 'f' f,unary 'g' g]
+      let close = quantifyTy Universal [unary 'f' f,unary 'g' g]
           source = close (bind "x" (fun (hom v) (body x)))
           actual = targets (Yoneda v) source
           expected | V.index (V.after f g) v = Set.singleton (factorise (close (body a)))
@@ -526,14 +526,14 @@ checkNested = do
       check close = do
         let nested = close . tensor Sum y
         unless (Set.null (oneStep (factorise (close y)))) $
-          fail ("Unexpected contraction of " ++ show (renderTerm (close y)))
+          fail ("Unexpected contraction of " ++ show (renderTy (close y)))
         forM_ universe $ \v -> do
           let target = Set.singleton (factorise (nested (use v a)))
           unless (step v (represented v (nested (use v x))) == target &&
                   step v (nested (represented v (use v x))) == target &&
                   Set.null (step v (represented v (nested (use (dual v) x))))) $
-            fail ("Incorrect " ++ show v ++ " reduction under " ++ show (renderTerm (close y)))
-  check (quantifyTerm Existential [Binder (singletonName 'y') Type])
+            fail ("Incorrect " ++ show v ++ " reduction under " ++ show (renderTy (close y)))
+  check (quantifyTy Existential [Binder (singletonName 'y') Type])
   forM_ universe $ \fp -> do
     let fixY = Fix fp (singletonName 'y')
     check fixY
@@ -636,7 +636,7 @@ checkScopes = do
           | otherwise = map fst (reductions t)
     forM_ inputs $ \t -> forM_ (forms t) $ \n ->
       unless (rename id n == n && strengthenAt FZ (weaken n) == Just n) $
-        fail ("Reindexing changed a reachable form of " ++ show (renderTerm t))
+        fail ("Reindexing changed a reachable form of " ++ show (renderTy t))
 
 checkSteps :: IO ()
 checkSteps = do

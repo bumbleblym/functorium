@@ -7,7 +7,7 @@ import Data.Text (Text)
 import Functorium.Constructor.Infer (witnesses)
 import Functorium.Inventory
 import Functorium.Reading (reading)
-import Functorium.Term (Constructor (..), Role (..))
+import Functorium.Ty (Constructor (..), Role (..))
 import Functorium.Variance (Polarity)
 import qualified Language.Haskell.TH as TH
 

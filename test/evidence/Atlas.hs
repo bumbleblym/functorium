@@ -23,7 +23,7 @@ import qualified Functorium.Normal as N
 import qualified Functorium.Operations as O
 import Functorium.Reification (qualifiedSignature)
 import Functorium.Shapes (seeds)
-import Functorium.Term
+import Functorium.Ty
 import qualified Language.Haskell.TH as TH
 
 type Edge = (C.ClassId,Text,Text,Text,Text,Map.Map Text Text)
@@ -45,7 +45,7 @@ readAtlas = withObject "atlas" $ \o -> do
 
 -- Inspect actual arrow arguments. A reader may take its index before
 -- the functor, or bundle the two as a product.
-coordinates :: [Term] -> Term -> [(Text,Text,Term)]
+coordinates :: [Ty] -> Ty -> [(Text,Text,Ty)]
 coordinates owners (Quant Universal bs cs body) =
   [(slice,dir,Quant Universal bs cs arrow)
   | arrow@(App (Former Fun) [x,y]) <- readings
@@ -120,11 +120,11 @@ checkAtlas witnesses = do
           [("method/" <> C.conceptName (C.Class c) <> "." <> label n,t) | ((c,n),t,_) <- methods] ++
           [("shape/" <> n,t) | (_,n,_,t) <- seeds] ++
           [("cube/" <> E.operationId op <> suffix,f op)
-           | op <- O.binaryOperations, (suffix,f) <- [("",O.operationTerm),("/unit",O.unitTerm)]]]
+           | op <- O.binaryOperations, (suffix,f) <- [("",O.operationTy),("/unit",O.unitTy)]]]
       route t = Set.findMin (anchors Map.! component t)
-      display = renderTerm . snd . splitUniversal
+      display = renderTy . snd . splitUniversal
       parameterNames c = [nameText x | Binder x _ <- D.parameters (D.declaration c)]
-      declared = [(c,label n,"declared",route t,display t,Map.fromList (zip (parameterNames c) (map renderTerm args)))
+      declared = [(c,label n,"declared",route t,display t,Map.fromList (zip (parameterNames c) (map renderTy args)))
                  | ((c,n),t,args) <- methods]
       supplied c t = any (\((d,_),u,_) -> c == d && N.connected graph t u) methods
       identity (c,_,_,k,_,_) = (c,k)
@@ -146,8 +146,8 @@ checkAtlas witnesses = do
   expect "method coordinates before merging rows" readings methodCoordinates
   expect "discovered coordinates" (Set.toList (Set.fromList (map place candidates))) (map place rows)
   expect "invalid coordinates" [] (rows \\ candidates)
-  let direct = [(D.classId d,c,renderTerm (Quant Universal locals [] (App (Var name) args)),
-                 [nameText n | Binder n _ <- locals],map renderTerm args)
+  let direct = [(D.classId d,c,renderTy (Quant Universal locals [] (App (Var name) args)),
+                 [nameText n | Binder n _ <- locals],map renderTy args)
                | d <- D.declarations, D.Super locals c args <- D.parents d,
                  Just name <- [mkName (Text.takeWhileEnd (/= '.') (D.classLabel c))]]
   expect "plain superclass paths"

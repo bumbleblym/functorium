@@ -46,7 +46,7 @@ library
   reexported-modules:
     Functorium.Law, Functorium.Laws,
     Functorium.Dual, Functorium.Universe, Functorium.Variance,
-    Functorium.Term, Functorium.Normal, Functorium.Law.Syntax,
+    Functorium.Ty, Functorium.Normal, Functorium.Law.Syntax,
     Functorium.Constructors, Functorium.Declarations, Functorium.Reification,
     Functorium.Constructions
   other-modules: Functorium.Functors, Functorium.LawExchange

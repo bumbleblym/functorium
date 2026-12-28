@@ -16,7 +16,7 @@ import qualified Functorium as C
 import Functorium.Constructors (byGHC, reifiedConstructor)
 import qualified Functorium.Declarations as D
 import Functorium.Reification (fromTH, inClosure)
-import qualified Functorium.Term as T
+import qualified Functorium.Ty as T
 import Functorium.Universe (localIds)
 import qualified Functorium.Variance as V
 import qualified Language.Haskell.TH as TH
@@ -25,7 +25,7 @@ import Language.Haskell.TH.Syntax (mkNameG_tc)
 name :: T.Name -> TH.Name
 name = TH.mkName . Text.unpack . T.nameText
 
-toTH :: T.Term -> TH.Type
+toTH :: T.Ty -> TH.Type
 toTH (T.App h xs) = foldl TH.AppT (headType h) (map toTH xs)
   where
     headType (T.Var n) = TH.VarT (name n)
@@ -53,7 +53,7 @@ toTH t = error ("not a surface type: " ++ show t)
 -- Bounded products cover both argument orders, shared variables, applied
 -- predicates, equalities, and a higher-kinded binder. Lists and Maybe must
 -- survive intact even though their projections for reduction expand.
-generated :: [T.Term]
+generated :: [T.Ty]
 generated =
   [ T.Quant T.Universal binders context body
   | body <- atoms ++ [op x y | op <- [T.fun,T.tensor T.Product,T.tensor T.Sum], x <- atoms, y <- atoms]

@@ -41,7 +41,7 @@ checkDerivation catalogue p@(Provision cls _ _) witness = do
 
 -- Exclude only the candidate itself. A different local witness, a method
 -- of the same class or an inherited provider can make it redundant. Use
--- the exact closed term because different cells can share a normal form.
+-- the exact closed type because different cells can share a normal form.
 minimality :: [Provision] -> Provision -> [C.ClassId]
 minimality catalogue p@(Provision cls t _) =
   (cls : ancestors cls) `intersect` [c | Provision c u _ <- delete p catalogue, u == t]

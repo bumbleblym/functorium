@@ -32,8 +32,8 @@ import Checked hiding (Witness)
 import qualified Functorium.Normal as Search
 import Timing (timed)
 import Functorium.Operations
-import Functorium.Term hiding (Invariant, Contravariant, Class)
-import qualified Functorium.Term as T
+import Functorium.Ty hiding (Invariant, Contravariant, Class)
+import qualified Functorium.Ty as T
 import Functorium.Universe (universe,localIds)
 import qualified Functorium.Edges as E
 import qualified Functorium.Guide as Guide
@@ -56,20 +56,20 @@ checkBinders = forM_ binaryOperations $ \op -> do
   checkCase ("both signatures bind f at the coordinate variance for " ++ show op) $
     functorBinder op == f && unitBinders op == [f] && operationBinders op == [f,a,b]
   checkCase ("closed binary signature for " ++ show op) $
-    kindOf [] (operationTerm op) == Right Type &&
-    renderTerm (operationTerm op) == "forall f a b. " <> signature op
+    kindOf [] (operationTy op) == Right Type &&
+    renderTy (operationTy op) == "forall f a b. " <> signature op
   checkCase ("closed unit signature for " ++ show op) $
-    kindOf [] (unitTerm op) == Right Type
+    kindOf [] (unitTy op) == Right Type
 
 var :: Char -> Head
 var = Var . singletonName
 
-aTerm, bTerm :: Term
-aTerm = App (var 'a') []
-bTerm = App (var 'b') []
+aTy, bTy :: Ty
+aTy = App (var 'a') []
+bTy = App (var 'b') []
 
-fTerm :: Term -> Term
-fTerm x = App (var 'f') [x]
+fTy :: Ty -> Ty
+fTy x = App (var 'f') [x]
 
 checkBindingSyntax :: IO ()
 checkBindingSyntax = do
@@ -77,16 +77,16 @@ checkBindingSyntax = do
       a = Binder boundName Type
       scope tag close =
         check "binder scope extends right and groups in an application or arrow input" $
-          renderTerm (fun (close aTerm) (close aTerm)) == "(" <> tag <> ") -> " <> tag &&
-          renderTerm (fTerm (close aTerm)) == "f (" <> tag <> ")"
+          renderTy (fun (close aTy) (close aTy)) == "(" <> tag <> ") -> " <> tag &&
+          renderTy (fTy (close aTy)) == "f (" <> tag <> ")"
   forM_ [(Universal,"forall a. a"),(Existential,"exists a. a")] $ \(q,tag) ->
-    scope tag (quantifyTerm q [a])
+    scope tag (quantifyTy q [a])
   forM_ [(Least,"μ a. a"),(Greatest,"ν a. a")] $ \(fp,tag) ->
     scope tag (Fix fp boundName)
-  let hidden = quantifyTerm Existential [a] aTerm
+  let hidden = quantifyTy Existential [a] aTy
   check "only outer universals are implicit in a signature" $
     splitUniversal hidden == ([],hidden) &&
-    splitUniversal (quantifyTerm Universal [a] hidden) == ([a],hidden)
+    splitUniversal (quantifyTy Universal [a] hidden) == ([a],hidden)
 
 checkQuantifiers :: IO ()
 checkQuantifiers = do
@@ -96,88 +96,88 @@ checkQuantifiers = do
       unary v = T.Arrow v Type Type
       f = Binder (singletonName 'f') (unary T.Covariant)
       g = Binder (singletonName 'g') (unary T.Covariant)
-      q = quantifyTerm Universal
-      identity = q [a] (fun aTerm aTerm)
+      q = quantifyTy Universal
+      identity = q [a] (fun aTy aTy)
       same = (==) `on` factorise
   check "forall scopes over its body and groups under application and on the left of an arrow" $
-    renderTerm identity == "forall a. a -> a" &&
-    renderTerm (fun identity identity) == "(forall a. a -> a) -> forall a. a -> a" &&
-    renderTerm (fTerm (q [a,b] (fun aTerm bTerm))) == "f (forall a b. a -> b)"
+    renderTy identity == "forall a. a -> a" &&
+    renderTy (fun identity identity) == "(forall a. a -> a) -> forall a. a -> a" &&
+    renderTy (fTy (q [a,b] (fun aTy bTy))) == "f (forall a b. a -> b)"
   check "opening one quantifier leaves inner scopes intact" $
-    splitUniversal (q [b] identity) == ([b],identity) && splitUniversal aTerm == ([],aTerm)
+    splitUniversal (q [b] identity) == ([b],identity) && splitUniversal aTy == ([],aTy)
   -- De Bruijn §§4–5. Bound references use positions, free names survive.
   check "alpha-conversion covers applied heads and references to outer binders" $
-    same (q [f] (q [a] (fTerm aTerm))) (q [g] (q [b] (App (var 'g') [bTerm]))) &&
-    same (q [a] (q [a] aTerm)) (q [a] (q [b] bTerm))
+    same (q [f] (q [a] (fTy aTy))) (q [g] (q [b] (App (var 'g') [bTy]))) &&
+    same (q [a] (q [a] aTy)) (q [a] (q [b] bTy))
   check "renaming preserves free names and the nearest binding" $
-    same (q [a] bTerm) (q [c] bTerm) &&
-    not (same (q [a] bTerm) (q [a] (App (var 'c') []))) &&
-    not (same (q [a] bTerm) (q [b] bTerm)) &&
-    not (same (q [a] (fun aTerm (q [a] aTerm))) (q [a] (fun aTerm (q [b] aTerm))))
+    same (q [a] bTy) (q [c] bTy) &&
+    not (same (q [a] bTy) (q [a] (App (var 'c') []))) &&
+    not (same (q [a] bTy) (q [b] bTy)) &&
+    not (same (q [a] (fun aTy (q [a] aTy))) (q [a] (fun aTy (q [b] aTy))))
   -- Pistone & Tranchini, Fig. 4a and §4.1, Lemma 4.1.
   check "universal binders exchange without identifying distinct variables" $
-    let arrow = fun aTerm bTerm
+    let arrow = fun aTy bTy
     in same (q [a,b] arrow) (q [b,a] arrow) &&
-       same (q [a,b] aTerm) (q [a,b] bTerm) &&
-       not (same (q [a,b] arrow) (q [a,b] (fun aTerm aTerm)))
+       same (q [a,b] aTy) (q [a,b] bTy) &&
+       not (same (q [a,b] arrow) (q [a,b] (fun aTy aTy)))
   check "merge adjacent universals even when the product unit exposes them" $
-    let arrow = fun aTerm bTerm
+    let arrow = fun aTy bTy
         nested = q [b] arrow
     in same (q [a] nested) (q [b,a] arrow) &&
        same (q [a] (tensor Product (unit Product) nested)) (q [b,a] arrow) &&
-       same (q [a] (fun aTerm (q [b] bTerm))) (q [a,b] arrow)
+       same (q [a] (fun aTy (q [b] bTy))) (q [a,b] arrow)
   check "exchange moves kinds with their binders after resolving shadowing" $
     let outer = Binder (singletonName 'a') (unary T.Covariant)
         contra = Binder (singletonName 'g') (unary T.Contravariant)
-    in same (q [outer] (q [a] aTerm)) (q [a,f] aTerm) &&
-       same (q [f] (q [a] (fTerm aTerm))) (q [a,f] (fTerm aTerm)) &&
-       not (same (q [f,contra] (fTerm aTerm)) (q [f,contra] (App (var 'g') [aTerm])))
+    in same (q [outer] (q [a] aTy)) (q [a,f] aTy) &&
+       same (q [f] (q [a] (fTy aTy))) (q [a,f] (fTy aTy)) &&
+       not (same (q [f,contra] (fTy aTy)) (q [f,contra] (App (var 'g') [aTy])))
   check "an outer exchange can change the least order of an inner scope" $
     let d = Binder (singletonName 'd') Type
-        inner = q [c,d] (tensor Sum (fun aTerm (App (var 'c') []))
-                                    (fun bTerm (App (var 'd') [])))
-        body = fun aTerm (fTerm inner)
+        inner = q [c,d] (tensor Sum (fun aTy (App (var 'c') []))
+                                    (fun bTy (App (var 'd') [])))
+        body = fun aTy (fTy inner)
     in same (q [a,b] body) (q [b,a] body)
   check "normalisation under a quantifier respects renaming and nested applications" $
-    same (q [a] (tensor Product aTerm (unit Product))) (q [b] bTerm) &&
-    same (q [f] (q [a] (fTerm (tensor Sum aTerm (unit Sum)))))
-         (q [g] (q [b] (App (var 'g') [bTerm])))
+    same (q [a] (tensor Product aTy (unit Product))) (q [b] bTy) &&
+    same (q [f] (q [a] (fTy (tensor Sum aTy (unit Sum)))))
+         (q [g] (q [b] (App (var 'g') [bTy])))
   check "renaming binders cannot change the order of curried input factors" $
-    same (q [a,b] (fun (tensor Product aTerm bTerm) aTerm))
-         (q [b,a] (fun bTerm (fun aTerm bTerm)))
+    same (q [a,b] (fun (tensor Product aTy bTy) aTy))
+         (q [b,a] (fun bTy (fun aTy bTy)))
   check "local variables sort before free variables inside a constructor argument" $
     let one = Normal []
         arg = Normal [Power one (ALocal FZ []), Power one (AApp (var 'b') [])]
         body = Normal [Power one (AApp (var 'f') [arg])]
-    in uniqueForm (q [a] (fTerm (tensor Product bTerm aTerm))) ==
+    in uniqueForm (q [a] (fTy (tensor Product bTy aTy))) ==
        Normal [Power one (AQuant Universal Type [] body)]
   check "quantified factors retain their binder kinds" $
-    not (same (q [f] (fTerm (unit Product)))
-              (q [Binder (singletonName 'f') (unary T.Contravariant)] (fTerm (unit Product)))) &&
+    not (same (q [f] (fTy (unit Product)))
+              (q [Binder (singletonName 'f') (unary T.Contravariant)] (fTy (unit Product)))) &&
     same (tensor Product identity (unit Product)) identity
   check "remove only vacuous binders, including shadowed names and unused constructors" $
-    same (q [a] bTerm) bTerm && same (q [f,a,b] aTerm) (q [a] aTerm) &&
-    same (q [a] identity) identity && same (q [] aTerm) aTerm &&
-    same (q [a] (tensor Product aTerm (unit Sum))) (unit Sum) &&
-    not (same (q [f] (fTerm bTerm)) (fTerm bTerm))
+    same (q [a] bTy) bTy && same (q [f,a,b] aTy) (q [a] aTy) &&
+    same (q [a] identity) identity && same (q [] aTy) aTy &&
+    same (q [a] (tensor Product aTy (unit Sum))) (unit Sum) &&
+    not (same (q [f] (fTy bTy)) (fTy bTy))
   check "outer occurrences survive vacuous binders and nested constructor arguments" $
-    let inner = q [b] (fun bTerm aTerm)
-    in same (q [a] (fTerm (q [c] inner))) (q [a] (fTerm inner)) &&
-       not (same (q [a] (fTerm inner)) (fTerm inner))
+    let inner = q [b] (fun bTy aTy)
+    in same (q [a] (fTy (q [c] inner))) (q [a] (fTy inner)) &&
+       not (same (q [a] (fTy inner)) (fTy inner))
   check "moving a universal out of the result avoids capturing the input" $
-    same (fun aTerm identity) (q [b] (fun aTerm (fun bTerm bTerm))) &&
-    not (same (fun aTerm identity) (q [a] (fun aTerm (fun aTerm aTerm)))) &&
-    not (same (q [a] (fun (fTerm aTerm) aTerm)) (fun (fTerm aTerm) (q [a] aTerm))) &&
-    not (same (fun identity bTerm) (q [a] (fun (fun aTerm aTerm) bTerm)))
+    same (fun aTy identity) (q [b] (fun aTy (fun bTy bTy))) &&
+    not (same (fun aTy identity) (q [a] (fun aTy (fun aTy aTy)))) &&
+    not (same (q [a] (fun (fTy aTy) aTy)) (fun (fTy aTy) (q [a] aTy))) &&
+    not (same (fun identity bTy) (q [a] (fun (fun aTy aTy) bTy)))
   check "result quantifiers cross curried inputs and preserve nested scopes" $
-    let x = fTerm (q [b] (fun bTerm aTerm))
+    let x = fTy (q [b] (fun bTy aTy))
         y = App (var 'c') []
-    in same (q [a,f] (fun x (fun aTerm (q [c] y))))
-            (q [a,f,c] (fun (tensor Product x aTerm) y))
-  let independent = termsUpTo 1 bTerm (App (var 'c') [])
+    in same (q [a,f] (fun x (fun aTy (q [c] y))))
+            (q [a,f,c] (fun (tensor Product x aTy) y))
+  let independent = tysUpTo 1 bTy (App (var 'c') [])
   timed "quantifier movement and vacuity" $ forM_ independent $ \x -> do
     checkCase ("unused universal over " ++ show x) $ same (q [a] x) x
-    forM_ (termsUpTo 1 aTerm bTerm) $ \y ->
+    forM_ (tysUpTo 1 aTy bTy) $ \y ->
       checkCase ("universal in arrow result for " ++ show (x,y)) $
         same (q [b] (fun x (q [a] y))) (q [b,a] (fun x y))
 
@@ -186,12 +186,12 @@ checkYoneda = do
   let x = App (var 'x') []
       ty n = Binder (singletonName n) Type
       unary n v = Binder (singletonName n) (T.Arrow v Type Type)
-      q = quantifyTerm Universal
+      q = quantifyTy Universal
       at v = q [unary 'f' v]
       co = at T.Covariant
       contra = at T.Contravariant
       allX = q [ty 'x']
-      fx = fTerm x
+      fx = fTy x
       g t = App (var 'g') [t]
       pair = tensor Product
       choice = tensor Sum
@@ -202,47 +202,47 @@ checkYoneda = do
       corepresented t = allX (fun (fun x t) fx)
   -- Pistone & Tranchini, extended §2, Eqs. (1)–(2) and Fig. 3.
   check "Yoneda and its dual use the declared variance, including outer scopes" $
-    same (co (represented aTerm)) (co (fTerm aTerm)) &&
-    same (contra (corepresented aTerm)) (contra (fTerm aTerm)) &&
-    not (same (contra (represented aTerm)) (contra (fTerm aTerm))) &&
-    not (same (co (corepresented aTerm)) (co (fTerm aTerm)))
+    same (co (represented aTy)) (co (fTy aTy)) &&
+    same (contra (corepresented aTy)) (contra (fTy aTy)) &&
+    not (same (contra (represented aTy)) (contra (fTy aTy))) &&
+    not (same (co (corepresented aTy)) (co (fTy aTy)))
   check "invariant and unknown heads do not promise a mapping direction" $
-    not (same (at T.Invariant (represented aTerm)) (at T.Invariant (fTerm aTerm))) &&
-    not (same (represented aTerm) (fTerm aTerm)) &&
-    not (same (corepresented aTerm) (fTerm aTerm))
+    not (same (at T.Invariant (represented aTy)) (at T.Invariant (fTy aTy))) &&
+    not (same (represented aTy) (fTy aTy)) &&
+    not (same (corepresented aTy) (fTy aTy))
   check "empty hom families give the initial and terminal arguments" $
-    same (co (allX fx)) (co (fTerm zero)) &&
-    same (contra (allX fx)) (contra (fTerm one)) &&
+    same (co (allX fx)) (co (fTy zero)) &&
+    same (contra (allX fx)) (contra (fTy one)) &&
     same (allX x) zero && same (allX (fun x x)) one
   check "pure and conclude are represented by their respective units" $
-    same (co (allX (fun x fx))) (co (fTerm one)) &&
-    same (contra (corepresented zero)) (contra (fTerm zero)) &&
-    not (same (co (allX (fun fx x))) (co (fun (fTerm zero) zero)))
+    same (co (allX (fun x fx))) (co (fTy one)) &&
+    same (contra (corepresented zero)) (contra (fTy zero)) &&
+    not (same (co (allX (fun fx x))) (co (fun (fTy zero) zero)))
   check "hom families combine before substitution, including repeated factors" $
-    same (co (allX (fun (fun aTerm x) (fun (fun bTerm x) fx))))
-         (co (fTerm (choice aTerm bTerm))) &&
-    same (contra (allX (fun (fun x aTerm) (fun (fun x aTerm) fx))))
-         (contra (fTerm (pair aTerm aTerm))) &&
-    same (allX (fun (fun aTerm (fun bTerm x)) x)) (pair aTerm bTerm)
+    same (co (allX (fun (fun aTy x) (fun (fun bTy x) fx))))
+         (co (fTy (choice aTy bTy))) &&
+    same (contra (allX (fun (fun x aTy) (fun (fun x aTy) fx))))
+         (contra (fTy (pair aTy aTy))) &&
+    same (allX (fun (fun aTy (fun bTy x)) x)) (pair aTy bTy)
   check "co-Yoneda under an arrow, with independent arguments on both sides" $
-    same (co (allX (fun fx (fun (fun x aTerm) bTerm)))) (co (fun (fTerm aTerm) bTerm)) &&
-    same (contra (allX (fun (fun aTerm x) (fun fx bTerm)))) (contra (fun (fTerm aTerm) bTerm))
+    same (co (allX (fun fx (fun (fun x aTy) bTy)))) (co (fun (fTy aTy) bTy)) &&
+    same (contra (allX (fun (fun aTy x) (fun fx bTy)))) (contra (fun (fTy aTy) bTy))
   -- Include factored products of sums. Splitting (a, Either b c) -> x
   -- into cases too early loses the original representing object.
-  timed "generated Yoneda and co-Yoneda" $ forM_ (termsUpTo 2 aTerm bTerm) $ \t -> do
-    let consume u = fun (fTerm u) bTerm
+  timed "generated Yoneda and co-Yoneda" $ forM_ (tysUpTo 2 aTy bTy) $ \t -> do
+    let consume u = fun (fTy u) bTy
     checkCase ("Yoneda and co-Yoneda at " ++ show t) $
-      same (co (represented t)) (co (fTerm t)) &&
-      same (contra (corepresented t)) (contra (fTerm t)) &&
+      same (co (represented t)) (co (fTy t)) &&
+      same (contra (corepresented t)) (contra (fTy t)) &&
       same (co (allX (fun (fun x t) (consume x)))) (co (consume t)) &&
       same (contra (allX (fun (fun t x) (consume x)))) (contra (consume t))
-  let binary u v w = fun (fTerm u) (fun (fTerm v) (fTerm w))
+  let binary u v w = fun (fTy u) (fun (fTy v) (fTy w))
       both = q [ty 'a',ty 'b']
-      cell op = both (binary aTerm bTerm (op aTerm bTerm))
+      cell op = both (binary aTy bTy (op aTy bTy))
       choiceAtX = allX (binary x x x)
   check "application, binary lifting and pairing share a key" $
-    same (co (both (binary (fun aTerm bTerm) aTerm bTerm))) (co (cell pair)) &&
-    same (co (both (allX (fun (fun aTerm (fun bTerm x)) (binary aTerm bTerm x)))))
+    same (co (both (binary (fun aTy bTy) aTy bTy))) (co (cell pair)) &&
+    same (co (both (allX (fun (fun aTy (fun bTy x)) (binary aTy bTy x)))))
          (co (cell pair))
   -- ExposeRepresentingMaps introduces fresh maps before family elimination.
   check "a shared parameter separates into independent inputs according to variance" $
@@ -252,37 +252,37 @@ checkYoneda = do
     not (same (contra choiceAtX) (contra (cell choice)))
   forM_ [pair,choice] $ \op ->
     check "a consumer's routing map is represented by its target" $
-      same (contra (both (allX (fun (fun x (op aTerm bTerm)) (binary aTerm bTerm x)))))
+      same (contra (both (allX (fun (fun x (op aTy bTy)) (binary aTy bTy x)))))
            (contra (cell op))
   check "variance composes under nested constructors and function inputs" $
     let bind = q [unary 'f' T.Contravariant,unary 'g' T.Contravariant]
-    in same (bind (allX (fun (fun aTerm x) (g fx)))) (bind (g (fTerm aTerm))) &&
-       same (co (allX (fun (fun aTerm x) (fun (fun fx bTerm) bTerm))))
-            (co (fun (fun (fTerm aTerm) bTerm) bTerm))
+    in same (bind (allX (fun (fun aTy x) (g fx)))) (bind (g (fTy aTy))) &&
+       same (co (allX (fun (fun aTy x) (fun (fun fx bTy) bTy))))
+            (co (fun (fun (fTy aTy) bTy) bTy))
   check "mixed variance and open recursive objects forbid direct substitution" $
-    not (same (co (allX (fun (fun aTerm x) (fun fx fx)))) (co (fun (fTerm aTerm) (fTerm aTerm)))) &&
-    not (same (co (allX (fun (fun x x) fx))) (co (fTerm zero)))
+    not (same (co (allX (fun (fun aTy x) (fun fx fx)))) (co (fun (fTy aTy) (fTy aTy)))) &&
+    not (same (co (allX (fun (fun x x) fx))) (co (fTy zero)))
   check "substitution respects shadowing and re-normalises exposed sums and products" $
     let y = App (var 'y') []
-        inner t = q [ty 'y'] (fun (g y) (fTerm (pair t y)))
-        nested t = q [unary 'f' T.Covariant,ty 'a'] (fTerm (pair aTerm t))
-    in Set.member (Yoneda Positive,factorise (nested (inner aTerm)))
-         (localSteps (nested (allX (fun (fun aTerm x) (inner x))))) &&
-       same (allX (fun (fun (choice aTerm bTerm) x) x)) (choice aTerm bTerm) &&
-       same (allX (fun (fun x (pair aTerm bTerm)) (fun x zero))) (fun (pair aTerm bTerm) zero)
+        inner t = q [ty 'y'] (fun (g y) (fTy (pair t y)))
+        nested t = q [unary 'f' T.Covariant,ty 'a'] (fTy (pair aTy t))
+    in Set.member (Yoneda Positive,factorise (nested (inner aTy)))
+         (localSteps (nested (allX (fun (fun aTy x) (inner x))))) &&
+       same (allX (fun (fun (choice aTy bTy) x) x)) (choice aTy bTy) &&
+       same (allX (fun (fun x (pair aTy bTy)) (fun x zero))) (fun (pair aTy bTy) zero)
   check "Yoneda commutes with exchange and semantic equality under the head" $
     let a = ty 'a'
         f = unary 'f' T.Covariant
-        t = fun (fun (pair aTerm one) x) fx
+        t = fun (fun (pair aTy one) x) fx
     in same (q [a,f,ty 'x'] t) (q [ty 'x',f,a] t) &&
-       same (q [a,f,ty 'x'] t) (q [f,a] (fTerm aTerm))
+       same (q [a,f,ty 'x'] t) (q [f,a] (fTy aTy))
 
 -- Both eliminations are available at the root. The first can prevent
 -- the second, so each reduct must meet the source independently.
 checkReductionOrders :: IO ()
 checkReductionOrders = do
   let v n = App (var n) []
-      q ns = quantifyTerm Universal [Binder (singletonName n) Type | n <- ns]
+      q ns = quantifyTy Universal [Binder (singletonName n) Type | n <- ns]
       x = v 'x'
       y = v 'y'
       context t = fun (fun t (v 'w')) (v 'z')
@@ -292,7 +292,7 @@ checkReductionOrders = do
       branches t = [firstX t, firstY t]
       forms = Set.unions . map normalise
       step rule t u = Set.member (rule,factorise u) (localSteps t)
-      original = fork aTerm
+      original = fork aTy
   -- CSL Fig. 2. Eliminate X, W, Z, Y. Follow the published path
   -- independently of the other orders available at each step.
   let z = v 'z'
@@ -343,13 +343,13 @@ checkReductionOrders = do
     normalise (path !! 1) == forms [last path]
   check "overlap with both branches does not imply overlap between them" $
     Set.size (normalise original) == 2 &&
-    normalise original == forms (branches aTerm) &&
-    not (matches (firstX aTerm) (firstY aTerm))
-  timed "generated reduction forks" $ forM_ (termsUpTo 1 aTerm bTerm) $ \t ->
+    normalise original == forms (branches aTy) &&
+    not (matches (firstX aTy) (firstY aTy))
+  timed "generated reduction forks" $ forM_ (tysUpTo 1 aTy bTy) $ \t ->
     checkCase ("each first reduction reaches a form of " ++ show (fork t)) $
       all (matches (fork t)) (branches t)
-  let nested u v' = tensor Sum u (tensor Product v' bTerm)
-      alternatives = [nested u v' | u <- branches aTerm, v' <- branches aTerm]
+  let nested u v' = tensor Sum u (tensor Product v' bTy)
+      alternatives = [nested u v' | u <- branches aTy, v' <- branches aTy]
   check "independent nested occurrences can follow different paths" $
     Set.size (normalise (nested original original)) == 4 &&
     normalise (nested original original) == forms alternatives
@@ -359,71 +359,71 @@ checkUniversalProducts :: IO ()
 checkUniversalProducts = do
   let a = Binder (singletonName 'a') Type
       b = Binder (singletonName 'b') Type
-      q = quantifyTerm Universal [a]
-      both = quantifyTerm Universal [a,b]
+      q = quantifyTy Universal [a]
+      both = quantifyTy Universal [a,b]
       pair = tensor Product
       choice = tensor Sum
       one = unit Product
       same = (==) `on` factorise
   check "universal quantification preserves the empty product" $
-    same (q one) one && same (both (fun aTerm one)) one &&
-    matches (q (fun (unit Sum) aTerm)) one
+    same (q one) one && same (both (fun aTy one)) one &&
+    matches (q (fun (unit Sum) aTy)) one
   check "product factors exchange their binders independently and retain multiplicity" $
-    let x = fTerm aTerm
-        y = fTerm bTerm
+    let x = fTy aTy
+        y = fTy bTy
     in same (both (pair x y)) (pair (both x) (both x)) &&
        not (same (both (pair x y)) (both x))
   check "each factor keeps only its own binders, even after shadowing" $
-    same (q (pair aTerm (q aTerm))) (pair (q aTerm) (q aTerm)) &&
-    same (q (pair aTerm bTerm)) (pair (q aTerm) bTerm)
+    same (q (pair aTy (q aTy))) (pair (q aTy) (q aTy)) &&
+    same (q (pair aTy bTy)) (pair (q aTy) bTy)
   check "quantification splits products exposed by arrows" $
-    let x = fun aTerm aTerm
-        y = fun bTerm aTerm
-    in matches (q (fun (choice aTerm bTerm) aTerm)) (pair (q x) (q y)) &&
-       same (q (fun aTerm (pair aTerm bTerm))) (pair (q x) (q (fun aTerm bTerm)))
+    let x = fun aTy aTy
+        y = fun bTy aTy
+    in matches (q (fun (choice aTy bTy) aTy)) (pair (q x) (q y)) &&
+       same (q (fun aTy (pair aTy bTy))) (pair (q x) (q (fun aTy bTy)))
   check "quantification stays outside sums and opaque applications" $
-    not (same (q (choice (fTerm aTerm) bTerm)) (choice (q (fTerm aTerm)) (q bTerm))) &&
-    not (same (q (fTerm (pair aTerm bTerm))) (pair (q (fTerm aTerm)) (q (fTerm bTerm)))) &&
-    not (same (q (fTerm aTerm)) (fTerm (q aTerm)))
+    not (same (q (choice (fTy aTy) bTy)) (choice (q (fTy aTy)) (q bTy))) &&
+    not (same (q (fTy (pair aTy bTy))) (pair (q (fTy aTy)) (q (fTy bTy)))) &&
+    not (same (q (fTy aTy)) (fTy (q aTy)))
   -- Absorption under aligned universal binders. Only a hypothesis
   -- at the same argument establishes the contextual contradiction.
   check "absurdity matches quantified inputs after removing unused binders" $
-    let negative = fun (fTerm aTerm) (unit Sum)
-        result = fun (fTerm aTerm) bTerm
-        unrelated = fun aTerm bTerm
+    let negative = fun (fTy aTy) (unit Sum)
+        result = fun (fTy aTy) bTy
+        unrelated = fun aTy bTy
     in matches (pair (q negative) (both result)) (q negative) &&
        not (matches (pair (q negative) (both unrelated)) (q negative))
-  let terms = termsUpTo 1 aTerm bTerm
-  timed "generated universal products" $ forM_ terms $ \x -> forM_ terms $ \y ->
+  let tys = tysUpTo 1 aTy bTy
+  timed "generated universal products" $ forM_ tys $ \x -> forM_ tys $ \y ->
     checkCase ("universal product law for " ++ show (x,y)) $
       matches (both (pair x y)) (pair (both x) (both y))
 
 -- Leaves have depth zero. Each composite occurs once, at its outer constructor.
-termsUpTo :: Int -> Term -> Term -> [Term]
-termsUpTo depth a b
+tysUpTo :: Int -> Ty -> Ty -> [Ty]
+tysUpTo depth a b
   | depth <= 0 = leaves
-  | otherwise = leaves ++ map fTerm ts ++
+  | otherwise = leaves ++ map fTy ts ++
       [op x y | op <- [tensor Product, tensor Sum, fun], x <- ts, y <- ts]
   where
     leaves = [a, b, unit Product, unit Sum]
-    ts = termsUpTo (depth - 1) a b
+    ts = tysUpTo (depth - 1) a b
 
 checkNormalSoundness :: IO ()
 checkNormalSoundness = do
-  let terms = termsUpTo 2 aTerm bTerm
-      swapped = termsUpTo 2 bTerm aTerm
-      keys = map uniqueForm terms
-      groupByKeys ks = Map.fromListWith (<>) (zip ks (map (:| []) terms))
+  let tys = tysUpTo 2 aTy bTy
+      swapped = tysUpTo 2 bTy aTy
+      keys = map uniqueForm tys
+      groupByKeys ks = Map.fromListWith (<>) (zip ks (map (:| []) tys))
       classes = Set.fromList . Map.elems . groupByKeys
-      close = quantifyTerm Universal [Binder (singletonName 'f') (T.Arrow T.Invariant Type Type),
+      close = quantifyTy Universal [Binder (singletonName 'f') (T.Arrow T.Invariant Type Type),
                                Binder (singletonName 'a') Type, Binder (singletonName 'b') Type]
   -- An invariant head isolates binder exchange from Yoneda and product splitting.
   check "closing f t identifies exactly the open classes related by swapping a and b" $
-    classes (map (uniqueForm . close . fTerm) terms) == classes (zipWith min keys (map uniqueForm swapped))
-  timed "finite interpretations" (Finite.checkReductions terms)
+    classes (map (uniqueForm . close . fTy) tys) == classes (zipWith min keys (map uniqueForm swapped))
+  timed "finite interpretations" (Finite.checkReductions tys)
 
 -- These syntax checks expect exactly one form, including multiplicities.
-uniqueForm :: Term -> Closed
+uniqueForm :: Ty -> Closed
 uniqueForm t = case Set.toList (normalise t) of
   [n] -> n
   ns -> error ("Expected a single normal form for " ++ show t ++ ", got " ++ show ns)
@@ -439,46 +439,46 @@ checkApplications = do
   check "names retain their spelling" $
     nameText mapping == "mapping" && mkName "a" == Just (singletonName 'a')
   check "application groups each argument independently" $
-    renderTerm (apply (fun aTerm bTerm) (fTerm aTerm)) == "mapping (a -> b) (f a)" &&
-    renderTerm (fTerm (apply aTerm bTerm)) == "f (mapping a b)"
+    renderTy (apply (fun aTy bTy) (fTy aTy)) == "mapping (a -> b) (f a)" &&
+    renderTy (fTy (apply aTy bTy)) == "f (mapping a b)"
   check "applications of variables normalise each argument in order" $
-    factorise (apply (tensor Product aTerm (unit Product)) (fun (unit Product) bTerm)) ==
-      key h [aTerm,bTerm] &&
-    factorise (apply aTerm bTerm) /= factorise (apply bTerm aTerm) &&
-    factorise (App (Var eitherName) [aTerm,bTerm]) /= factorise (tensor Sum aTerm bTerm)
+    factorise (apply (tensor Product aTy (unit Product)) (fun (unit Product) bTy)) ==
+      key h [aTy,bTy] &&
+    factorise (apply aTy bTy) /= factorise (apply bTy aTy) &&
+    factorise (App (Var eitherName) [aTy,bTy]) /= factorise (tensor Sum aTy bTy)
   check "only saturated formers use structural rules" $
-    renderTerm (App (Former Fun) [aTerm]) == "(->) a" &&
-    factorise (App (Former Fun) [aTerm]) == key (Former Fun) [aTerm] &&
-    factorise (App (Former (Unit Sum)) [aTerm]) == key (Former (Unit Sum)) [aTerm]
+    renderTy (App (Former Fun) [aTy]) == "(->) a" &&
+    factorise (App (Former Fun) [aTy]) == key (Former Fun) [aTy] &&
+    factorise (App (Former (Unit Sum)) [aTy]) == key (Former (Unit Sum)) [aTy]
 
 -- Pistone & Tranchini, Fig. 4a–b. The numbered axioms below are from
 -- Bruce, Di Cosmo & Longo, Theorem 2.6.
 checkStructuralLaws :: IO ()
 checkStructuralLaws = do
-  let a = aTerm
-      b = bTerm
+  let a = aTy
+      b = bTy
       one = unit Product
       zero = unit Sum
       pair = tensor Product
       choice = tensor Sum
       same = (==) `on` factorise
-      terms = [one,zero,a,b,fTerm a,fun a b,fun a zero,fun (fun a zero) b,
+      tys = [one,zero,a,b,fTy a,fun a b,fun a zero,fun (fun a zero) b,
                pair a b,choice a b,choice one a,pair b (choice one a)]
       triples label law = timed label $ sequence_
-        [checkCase (label ++ " for " ++ show (x,y,z)) (law x y z) | x <- terms, y <- terms, z <- terms]
+        [checkCase (label ++ " for " ++ show (x,y,z)) (law x y z) | x <- tys, y <- tys, z <- tys]
   check "powers store their input first, including the empty product" $
     factorise a == Normal [Power (Normal []) (AApp (var 'a') [])] &&
-    factorise (fun a (fTerm b)) == Normal [Power (factorise a) (AApp (var 'f') [factorise b])] &&
+    factorise (fun a (fTy b)) == Normal [Power (factorise a) (AApp (var 'f') [factorise b])] &&
     factorise zero == Normal [Power (Normal []) (ASum [])] &&
     factorise (fun a zero) == Normal [Power (factorise a) (ASum [])]
   -- Axioms 1, 2 and 5 for products. Fig. 4b, rows 4–5 for sums and annihilation.
   check "products and sums retain multiplicities and eliminate their units" $
     factorise (pair b (pair a a)) == Normal [Power (Normal []) (AApp (var v) []) | v <- ['a','a','b']] &&
     factorise (choice b (choice a a)) == Normal [Power (Normal []) (ASum (map factorise [a,a,b]))] &&
-    and [same (pair x one) x && same (choice x zero) x && same (pair x zero) zero | x <- terms]
+    and [same (pair x one) x && same (choice x zero) x && same (pair x zero) zero | x <- tys]
   -- Axioms 6–7 for terminal arrows. Fig. 4b, row 4 for the initial domain.
   check "terminal and initial arrows" $
-    and [same (fun one x) x && same (fun x one) one && matches (fun zero x) one | x <- terms]
+    and [same (fun one x) x && same (fun x one) one && matches (fun zero x) one | x <- tys]
   -- Axiom 3 for currying and Fig. 4a for argument exchange.
   triples "currying and argument permutation" $ \x y z ->
     same (fun (pair x y) z) (fun y (fun x z))
@@ -487,9 +487,9 @@ checkStructuralLaws = do
     matches (fun x (pair y z)) (pair (fun x y) (fun x z))
   -- Fig. 4b, row 6. In particular, splitting a result or body first
   -- can lose the shared factor, as can absorption inside one summand.
-  let bindA k = quantifyTerm k [Binder (singletonName 'a') Type]
+  let bindA k = quantifyTy k [Binder (singletonName 'a') Type]
       recursive fp t = Fix fp (singletonName 'x') (choice (App (var 'x') []) t)
-      contexts = [id,fTerm,flip fun b,fun b,bindA Universal,bindA Existential,
+      contexts = [id,fTy,flip fun b,fun b,bindA Universal,bindA Existential,
                   recursive Least,recursive Greatest]
   triples "product distribution in each context" $ \x y z ->
     all (\wrap -> matches (wrap (pair x (choice y z)))
@@ -505,9 +505,9 @@ checkStructuralLaws = do
   check "a choice of functions is different from a function returning a choice" $
     not (same (choice (fun a a) (fun a b)) (fun a (choice a b)))
   check "F preserves isomorphisms without distributing over tensors" $
-    and [same (fTerm (tensor t a b)) (fTerm (tensor t b a)) &&
-         not (same (fTerm (tensor t a b)) (tensor t (fTerm a) (fTerm b))) &&
-         not (same (fTerm (unit t)) (unit t)) | t <- universe]
+    and [same (fTy (tensor t a b)) (fTy (tensor t b a)) &&
+         not (same (fTy (tensor t a b)) (tensor t (fTy a) (fTy b))) &&
+         not (same (fTy (unit t)) (unit t)) | t <- universe]
 
 main :: IO ()
 main = do
@@ -1281,25 +1281,25 @@ checkOperations = do
   let at c inner d outer = Operation (Side c inner) (Side d outer)
   let mixed = at Dual Sum Id Product
   check "unit and tensor use the same domain and codomain" $
-    unitTerm mixed == quantifyTerm Universal (unitBinders mixed) (fun (unit Product) (fTerm (unit Sum))) &&
-    operationTerm mixed == quantifyTerm Universal (operationBinders mixed)
-      (fun (tensor Product (fTerm aTerm) (fTerm bTerm)) (fTerm (tensor Sum aTerm bTerm)))
+    unitTy mixed == quantifyTy Universal (unitBinders mixed) (fun (unit Product) (fTy (unit Sum))) &&
+    operationTy mixed == quantifyTy Universal (operationBinders mixed)
+      (fun (tensor Product (fTy aTy) (fTy bTy)) (fTy (tensor Sum aTy bTy)))
   check "identical arrow shapes retain different quantified mapping requirements" $
     let apply = at Id Product Id Product
         divise = at Dual Product Id Product
     in signature apply == signature divise &&
-       all (\sig -> not (matches (sig apply) (sig divise))) [operationTerm,unitTerm]
-  let ab = fun aTerm bTerm
+       all (\sig -> not (matches (sig apply) (sig divise))) [operationTy,unitTy]
+  let ab = fun aTy bTy
   check "function arguments and results associate differently" $
-    renderTerm (fun ab aTerm) == "(a -> b) -> a" &&
-    renderTerm (fun aTerm ab) == "a -> a -> b"
+    renderTy (fun ab aTy) == "(a -> b) -> a" &&
+    renderTy (fun aTy ab) == "a -> a -> b"
   check "type applications bind tightly on both sides of an arrow" $
-    renderTerm (fun (fTerm (fTerm aTerm)) (fTerm bTerm)) == "f (f a) -> f b" &&
-    renderTerm (fTerm (tensor Sum aTerm bTerm)) == "f (Either a b)"
+    renderTy (fun (fTy (fTy aTy)) (fTy bTy)) == "f (f a) -> f b" &&
+    renderTy (fTy (tensor Sum aTy bTy)) == "f (Either a b)"
   check "function types nest under applications and tensor constructors" $
-    renderTerm (fTerm ab) == "f (a -> b)" &&
-    renderTerm (tensor Sum ab (fTerm ab)) == "Either (a -> b) (f (a -> b))" &&
-    renderTerm (tensor Product ab (unit Product)) == "(a -> b, ())"
+    renderTy (fTy ab) == "f (a -> b)" &&
+    renderTy (tensor Sum ab (fTy ab)) == "Either (a -> b) (f (a -> b))" &&
+    renderTy (tensor Product ab (unit Product)) == "(a -> b, ())"
   check "domain tensor inside, codomain outside" $
     signature mixed == "(f a, f b) -> f (Either a b)"
   check "dual codomain reverses the arrow" $
@@ -1307,18 +1307,18 @@ checkOperations = do
   check "double dual is covariant and oplax" $
     let op = at Dual Product Dual Product in polarity op == Positive && direction op == Oplax
   check "each witness belongs to exactly one closed operation or unit" $
-    let terms = [term op | op <- binaryOperations, term <- [operationTerm, unitTerm]]
-    in all (\(Provision _ t _) -> length (filter (== t) terms) == 1) provisions
+    let tys = [ty op | op <- binaryOperations, ty <- [operationTy, unitTy]]
+    in all (\(Provision _ t _) -> length (filter (== t) tys) == 1) provisions
   -- Compare the guide with the witnesses directly, independently of the
   -- provider lookup. Keep class order, including each class only once.
   timed "providers by operation" $ forM_ binaryOperations $ \op -> do
     let study = Guide.study op
-        declared term = nub [cls | Provision cls t _ <- provisions, t == term op]
+        declared ty = nub [cls | Provision cls t _ <- provisions, t == ty op]
         base = case polarity op of Positive -> Functor; Negative -> M.Contravariant
     checkCase ("mapping class and providers at " ++ show op) $
       Guide.mappingClass study == base &&
-      Guide.operationClasses study == declared operationTerm &&
-      Guide.unitClasses study == declared unitTerm
+      Guide.operationClasses study == declared operationTy &&
+      Guide.unitClasses study == declared unitTy
   let choice = at Id Sum Id Product
       forms = Guide.conversions (Guide.study choice)
       documented cls = M.operations (M.documentation (M.concepts catalogue Map.! M.Class cls))
@@ -1342,7 +1342,7 @@ checkOperations = do
       == ["SumAlt","SumDivise","Undecide","Unapply"]
   check "a counit alone supplies no binary class" $
     let op = at Dual Sum Dual Sum
-    in relatedClass op == Nothing && providers (unitTerm op) == [Comonad]
+    in relatedClass op == Nothing && providers (unitTy op) == [Comonad]
   check "structural class names in categorical order" $
     map className binaryOperations ==
       [ "Apply","Alt","Divise","Decide","SumApply","SumAlt","SumDivise","SumDecide"
@@ -1355,9 +1355,9 @@ checkOperations = do
                 bs == cs && a == d && b == c
               _ -> False
         | x <- universe, y <- universe, w <- universe
-        , sig <- [operationTerm,unitTerm]]
+        , sig <- [operationTy,unitTy]]
   check "unit signatures follow both tensors and the arrow direction" $
-    and [renderTerm (snd (splitUniversal (unitTerm op))) == lhs <> " -> " <> rhs
+    and [renderTy (snd (splitUniversal (unitTy op))) == lhs <> " -> " <> rhs
         | op@(Operation (Side _ x) (Side _ w)) <- binaryOperations
         , let inside = if x == Product then "f ()" else "f Void"
               outside = if w == Product then "()" else "Void"

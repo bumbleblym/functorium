@@ -10,7 +10,7 @@ import qualified Data.Map.Strict as Map
 import qualified Data.Text as Text
 import Functorium.Inventory
 import qualified Functorium.Identifiers as C
-import qualified Functorium.Term as T
+import qualified Functorium.Ty as T
 import qualified Functorium.Variance as V
 import Language.Haskell.TH
 

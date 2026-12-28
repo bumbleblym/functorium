@@ -18,8 +18,8 @@ import Functorium.Universe (universe)
 import Functorium.Shapes (seeds)
 import Functorium.Evidence
 import Functorium.Normal (ReductionGraph, connected, graphEdges, componentIds, graphMeasures, matches)
-import Functorium.Operations (Operation (..), Orientation (..), Side (..), binaryOperations, operationTerm, unitTerm, polarity)
-import qualified Functorium.Term as T
+import Functorium.Operations (Operation (..), Orientation (..), Side (..), binaryOperations, operationTy, unitTy, polarity)
+import qualified Functorium.Ty as T
 import Language.Haskell.TH
 import Language.Haskell.TH.Syntax (getQ, putQ, lift)
 import Timing (elapsed)
@@ -46,7 +46,7 @@ checkProvisions = do
   let index = catalogueIndex
       entries = indexedMethods index
       cells = [(t,isCanonical (polarity op) t)
-              | op <- binaryOperations, f <- [operationTerm,unitTerm], let t = f op]
+              | op <- binaryOperations, f <- [operationTy,unitTy], let t = f op]
       graph = signatureGraph index
       cost = (graphMeasures graph Map.!)
       resolve = resolveIn graph
@@ -82,7 +82,7 @@ checkProvisions = do
         issues <- checkDerivation allProvisions p name
         forM_ issues $ \(rule,reason) -> reportError $
           show rule ++ " failed for " ++ Text.unpack label ++ " (" ++ show cls ++ ") at "
-          ++ Text.unpack (T.renderTerm t) ++ ": " ++ reason
+          ++ Text.unpack (T.renderTy t) ++ ": " ++ reason
         pure (cls,t,Nothing)
   timedQ "atlas against GHC" $
     checkAtlas [p | (p,(_,_,Nothing)) <- zip allProvisions checked]
@@ -90,7 +90,7 @@ checkProvisions = do
   let declared = [(t,(c,n)) | (c,t,Just n) <- checked]
       actual t = Set.fromList [m | (u,m) <- declared, u == t]
   timedQ "cell witnesses" $ forM_ cells $ \(t,_) ->
-    timedQ ("cell " ++ Text.unpack (T.renderTerm t)) (exact t (expected t) (actual t))
+    timedQ ("cell " ++ Text.unpack (T.renderTy t)) (exact t (expected t) (actual t))
   runIO $ putStrLn $
     "Indexed " ++ show (length entries) ++ " methods and " ++ show (length cells) ++
     " cells in " ++ show (Map.size (graphEdges graph)) ++ " forms, " ++
@@ -105,7 +105,7 @@ checkProvisions = do
 
 -- Inspect the predicates before testing the graph so a rejected witness
 -- cannot mask a missing or mistranslated constraint.
-checkQualified :: [(T.Term,Method)] -> Q ()
+checkQualified :: [(T.Ty,Method)] -> Q ()
 checkQualified entries = do
   forM_ [(C.Traversable,"traverse"),(C.Traversable1,"traverse1"),(C.Crosswalk,"crosswalk"),
          (C.Distributive,"collectM")] $ \(cls,method) ->
@@ -138,7 +138,7 @@ checkQualified entries = do
       , matches t (T.Quant q bs [] body) == Right False -> pure ()
     _ -> fail ("expected a distinct Rep f ~ Bool qualification in " ++ show t)
 
-checkFold :: [(T.Term,Method)] -> Q ()
+checkFold :: [(T.Ty,Method)] -> Q ()
 checkFold entries = do
   let method name = case [t | (t,(C.Foldable,n)) <- entries, nameBase n == name] of
         [t] -> pure t
@@ -147,24 +147,24 @@ checkFold entries = do
   listType <- method "toList"
   edges <- either (fail . show) pure (N.oneStep (N.factorise foldType))
   unless (Set.member (Yoneda V.Positive,N.factorise listType) edges) $
-    fail ("Foldable.foldr failed to reach toList: " ++ show (T.renderTerm foldType,T.renderTerm listType))
+    fail ("Foldable.foldr failed to reach toList: " ++ show (T.renderTy foldType,T.renderTy listType))
 
 -- The fixtures below all have valid search seeds.
-indexOf :: [(T.Term,Method)] -> [T.Term] -> SignatureIndex Method
+indexOf :: [(T.Ty,Method)] -> [T.Ty] -> SignatureIndex Method
 indexOf entries = either (error . show) id . indexSignatures entries
 
-checkControls :: SignatureIndex Method -> (Provision -> Q Witness) -> (T.Term -> Set.Set Method)
-              -> (T.Term -> Set.Set Method) -> Q ()
+checkControls :: SignatureIndex Method -> (Provision -> Q Witness) -> (T.Ty -> Set.Set Method)
+              -> (T.Ty -> Set.Set Method) -> Q ()
 checkControls index resolve expected actual = do
   -- Each change isolates one mismatch while leaving a real witness in scope.
-  let pair = operationTerm (Operation (Side Id T.Product) (Side Id T.Product))
-      choice = operationTerm (Operation (Side Id T.Sum) (Side Id T.Product))
-      zero = unitTerm (Operation (Side Id T.Sum) (Side Id T.Product))
-      counit = unitTerm (Operation (Side Dual T.Sum) (Side Dual T.Sum))
-      consumer = operationTerm (Operation (Side Dual T.Product) (Side Id T.Product))
+  let pair = operationTy (Operation (Side Id T.Product) (Side Id T.Product))
+      choice = operationTy (Operation (Side Id T.Sum) (Side Id T.Product))
+      zero = unitTy (Operation (Side Id T.Sum) (Side Id T.Product))
+      counit = unitTy (Operation (Side Dual T.Sum) (Side Dual T.Sum))
+      consumer = operationTy (Operation (Side Dual T.Product) (Side Id T.Product))
       candidate cls t w = Provision cls t (WitnessName (Text.pack w))
-      decide = operationTerm (Operation (Side Dual T.Sum) (Side Id T.Product))
-      split = operationTerm (Operation (Side Dual T.Product) (Side Dual T.Product))
+      decide = operationTy (Operation (Side Dual T.Sum) (Side Id T.Product))
+      split = operationTy (Operation (Side Dual T.Product) (Side Dual T.Product))
   -- Independent lower bounds. The index and its projection can agree
   -- even if both lose a method, including one of several from one class.
   let require label t witnesses = timedQ ("provider lower bound: " ++ label) $
@@ -204,14 +204,14 @@ checkControls index resolve expected actual = do
         , candidate C.Representable choice "zip'Representable"
         , candidate C.Apply consumer "Data.Functor.Apply.<.>"
         , candidate C.Apply pair "missingWitness" ] $ \bad@(Provision cls t (WitnessName w)) ->
-    rejects (unwords [show cls, Text.unpack w, Text.unpack (T.renderTerm t)]) (resolve bad)
+    rejects (unwords [show cls, Text.unpack w, Text.unpack (T.renderTy t)]) (resolve bad)
 
   -- Unapply and SumAlt share a component. Either one losing its canonical
   -- construction makes the entire match invalid, in either order.
-  let tagged = operationTerm (Operation (Side Id T.Sum) (Side Id T.Sum))
-      coSplit = operationTerm (Operation (Side Id T.Sum) (Side Dual T.Product))
-      coTagged = operationTerm (Operation (Side Dual T.Product) (Side Id T.Sum))
-      trivial = [unitTerm (Operation (Side o t) target) | o <- universe, t <- universe,
+  let tagged = operationTy (Operation (Side Id T.Sum) (Side Id T.Sum))
+      coSplit = operationTy (Operation (Side Id T.Sum) (Side Dual T.Product))
+      coTagged = operationTy (Operation (Side Dual T.Product) (Side Id T.Sum))
+      trivial = [unitTy (Operation (Side o t) target) | o <- universe, t <- universe,
                  target <- [Side Dual T.Product,Side Id T.Sum]]
       merges = Set.fromList (map Set.fromList [[split,tagged],[coSplit,coTagged],trivial])
   timedQ "expected cell merges" $ unless (cellMerges index == merges &&
@@ -227,7 +227,7 @@ checkControls index resolve expected actual = do
   let var c = T.App (T.Var (T.singletonName c)) []
       x = var 'x'
       y = var 'y'
-      quantify ns = T.quantifyTerm T.Universal [T.Binder (T.singletonName n) T.Type | n <- ns]
+      quantify ns = T.quantifyTy T.Universal [T.Binder (T.singletonName n) T.Type | n <- ns]
       context t = T.fun (T.fun t (var 'w')) (var 'z')
       fork = quantify "xy" (T.fun (T.fun x (T.fun y x)) (context (T.fun y x)))
       l = quantify "y" (context (T.fun y (T.Fix T.Least (T.singletonName 'x') (T.tensor T.Product x y))))
@@ -276,7 +276,7 @@ checkControls index resolve expected actual = do
 
   -- Losing one method must fail even if its class still appears. Also
   -- check a cell with no declared providers against a spurious addition.
-  let emptyCell = operationTerm (Operation (Side Dual T.Sum) (Side Dual T.Product))
+  let emptyCell = operationTy (Operation (Side Dual T.Sum) (Side Dual T.Product))
   case Set.toList (Set.filter ((== C.Apply) . fst) (actual pair)) of
     m:_:_ -> do
       rejects "missing method" (exact pair (expected pair) (Set.delete m (actual pair)))
@@ -297,7 +297,7 @@ checkControls index resolve expected actual = do
       unzipF = candidate C.Functor split "unzip'Functor"
       sumAltF = candidate C.Functor tagged "sumAlt'Functor"
       alias = candidate C.Applicative split "derivedUnzip"
-  -- Two derived cells can share a component. Only the exact term of
+  -- Two derived cells can share a component. Only the exact type of
   -- the superclass makes this stronger constraint redundant.
   expect [] provisions unzipF
   expect [] [alias,sumAltF] alias
@@ -314,7 +314,7 @@ checkControls index resolve expected actual = do
     case violations of
       [(NoChosenValues,reason)] | operation `isInfixOf` reason, expectedReason `isInfixOf` reason -> pure ()
       _ -> fail ("expected a rejected dictionary for " ++ label ++ ": " ++ show violations)
-  let one = unitTerm (Operation (Side Id T.Product) (Side Id T.Product))
+  let one = unitTy (Operation (Side Id T.Product) (Side Id T.Product))
       own = candidate C.Distributive split "ownDistribute"
   expect [] [own] own
   forM_ [(C.Distributive,one,"foreignDistribute","Functor"),
@@ -359,19 +359,19 @@ unique what xs = unless (nub xs == xs) (fail ("duplicate " ++ what))
 
 -- A merged group with no methods imposes no canonical-provider check.
 -- Otherwise every matched cell in the group must be canonical.
-checkMatches :: SignatureIndex Method -> Set.Set T.Term -> Q ()
+checkMatches :: SignatureIndex Method -> Set.Set T.Ty -> Q ()
 checkMatches index canonical =
   forM_ (Set.toList (cellMerges index)) $ \group -> do
     let missing = group Set.\\ canonical
         methods = methodMatches index Map.! Set.findMin group
     unless (Set.null methods || Set.null missing) $
       fail ("methods " ++ show methods ++ " match multiple cells including " ++
-            show (map T.renderTerm (Set.toList missing)) ++ " without a canonical provider")
+            show (map T.renderTy (Set.toList missing)) ++ " without a canonical provider")
 
-exact :: T.Term -> Set.Set Method -> Set.Set Method -> Q ()
+exact :: T.Ty -> Set.Set Method -> Set.Set Method -> Q ()
 exact t expected actual =
   unless (expected == actual) $ fail $
-    Text.unpack (T.renderTerm t) ++ " missing " ++ show (Set.toList (expected Set.\\ actual))
+    Text.unpack (T.renderTy t) ++ " missing " ++ show (Set.toList (expected Set.\\ actual))
     ++ ", unexpected " ++ show (Set.toList (actual Set.\\ expected))
 
 data Witness = Declared Name | Derived Name
@@ -395,5 +395,5 @@ resolveIn graph (Provision cls expected (WitnessName label)) = do
   _ <- either (reject . show) pure (N.checkSeed actual)
   unless (T.kindOf [] actual == Right T.Type && T.kindOf [] expected == Right T.Type &&
           connected graph actual expected) $
-    reject ("expected " ++ Text.unpack (T.renderTerm expected) ++ ", got " ++ pprint ty)
+    reject ("expected " ++ Text.unpack (T.renderTy expected) ++ ", got " ++ pprint ty)
   pure source

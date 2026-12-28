@@ -31,7 +31,7 @@ import Functorium.Law.Typed (book)
 import Functorium.Law.Book
 import Functorium.Law.Check
 import qualified Functorium.LawTypes as T
-import qualified Functorium.Term as Term
+import qualified Functorium.Ty as Ty
 
 $(experiments [''Crosswalk1_Agreement,
                ''Crosswalk1_Sequencing, ''Crosswalk1_Mapping,
@@ -140,7 +140,7 @@ proposalTrials record =
      map union policies ++ concatMap bands choiceModels
 
 -- Each owner is checked at the class dictionary used to type its terms.
-declaredHeads :: LawRef -> [([Term.Term],[Text])]
+declaredHeads :: LawRef -> [([Ty.Ty],[Text])]
 declaredHeads ref =
   [(instanceArguments decl,key) | (owner,cls,_) <- book, owner == lawOwner ref,
     decl <- instanceDecls (declaration cls), Just key <- [headKey decl]]
@@ -152,12 +152,12 @@ instanceFor :: forall f a. Typeable f => Sides f a -> IO [Text]
 instanceFor (Sides ref _ _ _) = do
   let constructor = typeRepTyCon (typeRep (Proxy @f))
       identity = (Just (tyConPackage constructor), Just (tyConModule constructor), tyConName constructor)
-      matches = [Term.Former (Term.Tensor Term.Product) | constructor == typeRepTyCon (typeRep (Proxy @((,) Bool)))] ++
-                [Term.Former Term.Fun | constructor == typeRepTyCon (typeRep (Proxy @((->) Bool)))] ++
+      matches = [Ty.Former (Ty.Tensor Ty.Product) | constructor == typeRepTyCon (typeRep (Proxy @((,) Bool)))] ++
+                [Ty.Former Ty.Fun | constructor == typeRepTyCon (typeRep (Proxy @((->) Bool)))] ++
                 [h | n <- Map.keys C.byGHC,
                   (H.namePackage n,H.nameModule n,H.nameBase n) == identity,
-                  Right (Term.App h []) <- [fromTH (H.ConT n)]]
-  case [i | ([Term.App h _],i) <- declaredHeads ref, h `elem` matches] of
+                  Right (Ty.App h []) <- [fromTH (H.ConT n)]]
+  case [i | ([Ty.App h _],i) <- declaredHeads ref, h `elem` matches] of
     [i] -> pure i
     _ -> fail ("No unique instance for " ++ show (ref,identity))
 observe :: forall f a. (Typeable f, Eq a, Show a)

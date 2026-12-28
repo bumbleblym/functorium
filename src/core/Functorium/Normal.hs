@@ -27,7 +27,7 @@ import Functorium.Normal.Rule
 import Functorium.Normal.Scope
 import Functorium.Normal.Step
 import Functorium.Normal.Structure
-import Functorium.Term
+import Functorium.Ty
 
 -- | First compare the number of universal Type slots still to be
 -- resolved, then the size of the syntax and pending work. Independent
@@ -122,13 +122,13 @@ search = go Map.empty Set.empty
         in (n,entry) : go cache' (Set.insert n seen) (Set.union rest fresh)
 
 -- | A single-root traversal for inspecting reduction orders.
-reductions :: Term -> Either SeedError [(Closed, Set Closed)]
-reductions term = do
-  root <- checkSeed term
+reductions :: Ty -> Either SeedError [(Closed, Set Closed)]
+reductions ty = do
+  root <- checkSeed ty
   pure [(n,Set.map snd next) | (n,(_,next)) <- search (Set.singleton root)]
 
 -- | Terminal forms are diagnostic. Component membership decides matches.
-normalise :: Term -> Either SeedError (Set Closed)
+normalise :: Ty -> Either SeedError (Set Closed)
 normalise t = do
   graph <- reductions t
   pure (Set.fromList [n | (n,next) <- graph, Set.null next])
@@ -143,7 +143,7 @@ data ReductionGraph = ReductionGraph
 
 -- | Seed every signature together. Even an isolated vertex belongs to
 -- one component. The least form is just a deterministic component ID.
-reductionGraph :: [Term] -> Either SeedError ReductionGraph
+reductionGraph :: [Ty] -> Either SeedError ReductionGraph
 reductionGraph ts = build <$> checkSeeds ts
 
 build :: [Closed] -> ReductionGraph
@@ -160,7 +160,7 @@ build roots = ReductionGraph graph (Map.map fst states) labels
 
 -- | An unvisited signature has no component. Two missing lookups
 -- must never count as evidence.
-connected :: ReductionGraph -> Term -> Term -> Bool
+connected :: ReductionGraph -> Ty -> Ty -> Bool
 connected graph a b = case Map.lookup (factorise a) (componentIds graph) of
   Nothing -> False
   Just key -> Map.lookup (factorise b) (componentIds graph) == Just key
@@ -169,7 +169,7 @@ connected graph a b = case Map.lookup (factorise a) (componentIds graph) of
 -- closures intersect. An immediate copying edge always passes progress
 -- (REDUCTION.md, Progress). Stop at such a witness before constructing
 -- the graph. Indirect matches still use all admitted alternatives.
-matches :: Term -> Term -> Either SeedError Bool
+matches :: Ty -> Ty -> Either SeedError Bool
 matches a b = uncurry pair <$> checkPair a b
   where
     pair x y = x == y || y `elem` xs || x `elem` ys || any (`Set.member` first) ys ||

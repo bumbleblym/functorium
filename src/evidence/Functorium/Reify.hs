@@ -2,7 +2,7 @@
 
 -- | One account of class declarations, instance contexts and witness types.
 module Functorium.Reify
-  ( readCatalogue, inClosure, Names, split, variable, binder, predicate, term, readType, named ) where
+  ( readCatalogue, inClosure, Names, split, variable, binder, predicate, reifyTy, readType, named ) where
 
 import Control.Monad (forM, unless)
 import Data.Char (isDigit)
@@ -21,7 +21,7 @@ import qualified Functorium.Identifiers as C
 import Functorium.Encoding (encodeReading, decodeReading)
 import Functorium.Inventory
 import Functorium.Quotations (quotedNames)
-import qualified Functorium.Term as T
+import qualified Functorium.Ty as T
 import Language.Haskell.TH
 import Language.Haskell.TH.Syntax (lift, NameSpace(TcClsName))
 
@@ -85,14 +85,14 @@ labels ns = forM ns $ \n -> do
             | Map.lookup (show n) modules == Just 1 = show n
             | otherwise = package (fromMaybe "" (namePackage n)) ++ ":" ++ show n
 
-predicate :: ClassNames -> Constructors -> Names -> Type -> Either String (T.Constraint T.Term)
+predicate :: ClassNames -> Constructors -> Names -> Type -> Either String (T.Constraint T.Ty)
 predicate classes heads scope t = case unwind t of
   (EqualityT,[x,y]) -> equal x y
   (ConT c,[x,y]) | nameBase c == "~" -> equal x y
   (ConT c,args) -> T.Class (classLabel c) <$> traverse raw args
   _ -> Left ("unsupported predicate " ++ pprint t)
   where
-    raw = term heads False scope
+    raw = reifyTy heads False scope
     equal x y = T.Equal <$> raw x <*> raw y
     classLabel = predicateLabel classes
 
@@ -102,9 +102,9 @@ predicateLabel classes c = case lookup c classes of
       Nothing -> named (if nameBase c `elem` ["Eq","Ord","Num","Integral","Coercible"]
                          then nameBase c else show c)
 
-term :: Constructors -> Bool -> Names -> Type -> Either String T.Term
-term heads _ scope t@ForallT{} = readType [(n,c) | (c,_,_,n) <- C.classSources] heads scope t
-term heads structural scope t = do
+reifyTy :: Constructors -> Bool -> Names -> Type -> Either String T.Ty
+reifyTy heads _ scope t@ForallT{} = readType [(n,c) | (c,_,_,n) <- C.classSources] heads scope t
+reifyTy heads structural scope t = do
   let (h,args) = unwind t
       con c = maybe (Left ("unread constructor " ++ show c)) (pure . T.Con) (Map.lookup c heads)
       rigid s = pure (T.Con (T.Constructor (Text.pack s) T.Type []))
@@ -125,7 +125,7 @@ term heads structural scope t = do
     PromotedT _ -> rigid (pprint h)
     LitT _ -> rigid (pprint h)
     _ -> Left ("unsupported type " ++ pprint t)
-  xs <- sequence [term heads (structural && r /= T.Nominal) scope x | (r,x) <- zip (T.rolesOf head') args]
+  xs <- sequence [reifyTy heads (structural && r /= T.Nominal) scope x | (r,x) <- zip (T.rolesOf head') args]
   case (head',xs) of
     (T.Con c,[a]) | structural, Just c == Map.lookup ''[] heads ->
       let r = named "$list"
@@ -137,12 +137,12 @@ term heads structural scope t = do
 
 -- Read declaration syntax before any structural or variance projection.
 -- A method's outer class variables are provided by the caller.
-readType :: ClassNames -> Constructors -> Names -> Type -> Either String T.Term
+readType :: ClassNames -> Constructors -> Names -> Type -> Either String T.Ty
 readType classes heads scope (ForallT bs cs t) =
   let (locals,inner) = introduce scope bs
   in T.Quant T.Universal <$> locals
        <*> traverse (predicate classes heads inner) cs <*> readType classes heads inner t
-readType _ heads scope t = term heads False scope t
+readType _ heads scope t = reifyTy heads False scope t
 
 -- GHC identities can share a base spelling. Freshen declarations and
 -- occurrences together, reserving all names already in the outer scope.
@@ -209,7 +209,7 @@ readClass units classes (cls,pkg,source,n) = do
       let (bindings,inner) = introduce scope locals
       case unwind body of
         (ConT p,xs) | Just parent <- lookup p classes ->
-          either fail pure $ Super <$> bindings <*> pure parent <*> traverse (term heads False inner) xs
+          either fail pure $ Super <$> bindings <*> pure parent <*> traverse (reifyTy heads False inner) xs
         _ -> fail ("uncatalogued superclass " ++ pprint s)
     ms <- forM signatures $ \(m,t) -> do
       let (locals,cs,body) = split t
@@ -222,10 +222,10 @@ readClass units classes (cls,pkg,source,n) = do
                   (bindings,inner) = introduce bound locals
                   readPred = predicate classes heads inner
               in case (locals,cs,unwind body) of
-                ([],[],(VarT _,_)) -> Assumes <$> term heads False inner body
+                ([],[],(VarT _,_)) -> Assumes <$> reifyTy heads False inner body
                 _ -> Requires <$> bindings <*> traverse readPred cs <*> readPred body
         row <- either (fail . ((pprint h ++ ": ") ++)) pure $ InstanceDecl <$> traverse requirement ctx <*> pure cls
-                     <*> traverse (term heads False bound) xs
+                     <*> traverse (reifyTy heads False bound) xs
         pure ((map qualified (concatMap mentions xs), instanceArguments row, instanceContext row),row)
       _ -> fail ("unsupported instance " ++ pprint d)
     pure (Decl cls n pkg (Text.pack source) params ps deps ms (map snd (sortOn fst is))))

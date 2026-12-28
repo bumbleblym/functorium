@@ -6,8 +6,8 @@ import Functorium.Dual (Dual (..))
 import Functorium.Edges
 import Functorium.Normal (representingTensor, representingQuantifier, representingFixedPoint)
 import Functorium.Operations
-import Functorium.Term (Tensor (..))
-import qualified Functorium.Term as T
+import Functorium.Ty (Tensor (..))
+import qualified Functorium.Ty as T
 import Functorium.Universe (universe)
 import qualified Functorium.Variance as V
 import Laws

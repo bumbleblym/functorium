@@ -13,7 +13,7 @@ import Data.Text (Text)
 import Functorium.Inventory
 import Functorium.Reading (reading)
 import qualified Functorium.Identifiers as C
-import Functorium.Term
+import Functorium.Ty
 import qualified Functorium.Variance as V
 
 declarations :: [ClassDecl]
@@ -130,7 +130,7 @@ unexported = nub . getConst . headNames (Const . missing)
 
 -- Keep short labels. Where a collision requires qualification, show the
 -- exported module rather than the implementation path from the reading.
-publicArgument :: Term -> Term
+publicArgument :: Ty -> Ty
 publicArgument (App h xs) = App display (map publicArgument xs)
   where
     display | Con c <- h, "." `Text.isInfixOf` constructorName c, Just k <- Map.lookup c publicNames =
@@ -138,7 +138,7 @@ publicArgument (App h xs) = App display (map publicArgument xs)
             | otherwise = h
 publicArgument t = t
 
-publicPredicate :: Constraint Term -> Constraint Term
+publicPredicate :: Constraint Ty -> Constraint Ty
 publicPredicate (Class cls ts) = Class public (map publicArgument ts)
   where
     public = Map.findWithDefault cls cls predicateNames
@@ -149,7 +149,7 @@ headLabel :: InstanceDecl -> [Text]
 headLabel = runIdentity . headNames Identity
 
 headNames :: Applicative f => (Head -> f Head) -> InstanceDecl -> f [Text]
-headNames identity i = traverse (fmap renderTerm . rename) args
+headNames identity i = traverse (fmap renderTy . rename) args
   where
     args = instanceArguments i
     vars (App h xs) = [x | Var x <- [h]] ++ concatMap vars xs

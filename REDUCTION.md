@@ -5,7 +5,7 @@
 [Normal](src/core/Functorium/Normal.hs) compares signatures in two phases.
 `factorise` builds a common representation. `oneStep` returns each
 permitted change as a pair of its rule and its immediate result.
-Keep the original term for display and for reversing the outer arrow.
+Keep the original type for display and for reversing the outer arrow.
 
 The [single-step theory](#single-step-theory) specifies the Yoneda rules.
 The [termination argument](#termination-of-the-copying-rules) justifies
@@ -21,7 +21,7 @@ those assumptions without verifying them for Haskell programs or instances.
 
 ## Scope depth
 
-The source `Term` retains written binder groups. In a `Normal n`, the
+The source `Ty` retains written binder groups. In a `Normal n`, the
 index `n` counts enclosing binders. `AQuant` stores a quantifier, one kind and a context.
 `AFix` stores the choice of fixed point. Each binds one slot and accepts
 a body at depth `'S n`. For example, `forall f a. f a` introduces
@@ -32,7 +32,7 @@ which may still contain named free heads. Kind checking remains separate.
 
 Use the result of removing a binder as evidence of independence.
 `strengthenAt` takes a finite index in the current scope. It returns the
-term one scope shallower when the slot is unused and fails on any reference
+type one scope shallower when the slot is unused and fails on any reference
 to that slot. If the family depends on that slot, rebind it under
 the chosen fixed point before substitution.
 
@@ -41,7 +41,7 @@ Following [de Bruijn §§4–6](REFERENCES.md#type-structure-and-binding),
 keep their names. `rename`, `weaken`, `strengthenAt` and `substitute` share
 the capture-avoiding traversal `walk`. At a binder, `liftAction` preserves
 the new local variable and weakens outer replacements. An applied head
-must remain a slot. A bare variable can be replaced by an entire term.
+must remain a slot. A bare variable can be replaced by an entire type.
 Exchange groups adjacent binders of the same quantifier. A change of
 quantifier or a fixed point ends the group. Only universal groups can be
 instantiated during absorption or move out of an arrow result. Existential
@@ -49,7 +49,7 @@ witnesses stay shared across the entire body, including product factors.
 
 ## Qualified types
 
-A [source quantifier](src/core/Functorium/Term.hs) binds a group over both
+A [source quantifier](src/core/Functorium/Ty.hs) binds a group over both
 its predicates and its body. In `Constraint t`, `Class Name [t]` records
 the class and its ordered type arguments. `Equal t t` records two types.
 Both can contain applications. For example, the superclass
@@ -136,7 +136,7 @@ same equation for either choice of carrier. For `C = μx. A` or
 substitution. [FoldFixedPoint](src/core/Functorium/Normal/Step.hs) checks
 the equation in reverse. Find an explicit carrier in scope, verify
 positivity and compare the entire layer, including multiplicities.
-Flattened sums and products can contain extra terms outside the layer.
+Flattened sums and products can contain extra types outside the layer.
 Keep extra curried inputs on the folded result. A witness local to a
 binder cannot escape it.
 
@@ -369,7 +369,7 @@ only in `T`. Kind inference and this judgment are independent.
 binder or erase a vacuous one. Every source search returns
 `Either SeedError …`. Check the entire batch before exploring any root,
 including both sides of `matches`, even for identical inputs.
-`OutsideGrammar` identifies the one-based seed position, original term
+`OutsideGrammar` identifies the one-based seed position, original type
 and enclosing boundary. In `indexSignatures` methods precede cells.
 For example, `(∀a. a) → b` fails at `ArrowInput`. A failed check is
 distinct from a successful search that finds no match.
@@ -566,7 +566,7 @@ deterministic laws while building and rebuilding forms. `oneStep` labels
 choices, including Yoneda, exposure, distribution, domain splitting
 and absorption.
 The label identifies the chosen step even when rebuilding simplifies
-the surrounding term.
+the surrounding type.
 
 Preserve a choice until search can explore both orders. In
 `x → (a × (b + c))`, splitting the result first separates `a` from the

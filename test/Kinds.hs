@@ -7,7 +7,7 @@ module Kinds (checkKinds) where
 import Control.Monad (forM_)
 import Data.List.NonEmpty (NonEmpty (..))
 import Functorium.Dual (dual)
-import Functorium.Term
+import Functorium.Ty
 import Functorium.Universe (universe)
 import Functorium.Variance (Polarity (..), variances, (\/), (/\), after)
 import qualified Functorium.Variance as V
@@ -110,13 +110,13 @@ checkOrder = do
 
 -- The first input must yield the stated kind. The second must fail at
 -- the same rule with the exact diagnostic, including expected and actual.
-data Example = Example ([Binder],Term,Kind) ([Binder],Term,KindError)
+data Example = Example ([Binder],Ty,Kind) ([Binder],Ty,KindError)
 
 examples :: KindRule -> NonEmpty Example
 examples rule = case rule of
   DistinctBinders ->
     Example ([bindA],a,Type) ([bindA,bindA],a,DuplicateBinder x) :|
-      [Example ([],quantifyTerm q [bindA] a,Type) ([],quantifyTerm q [bindA,bindA] a,DuplicateBinder x)
+      [Example ([],quantifyTy q [bindA] a,Type) ([],quantifyTy q [bindA,bindA] a,DuplicateBinder x)
       | q <- universe]
   KTVar ->
     Example ([bindF],f,co) ([],f,UnboundName y) :|
@@ -134,9 +134,9 @@ examples rule = case rule of
        ,higher [] Covariant partial] ++
        [higher [Binder x (unary v)] v a | v <- map V.toVariance universe]
   KQuant q ->
-    body (quantifyTerm q [bindA]) :|
-      [Example ([bindF],quantifyTerm q [bindA] (apply a),Type)
-               ([bindF],quantifyTerm q [bindA] f,KindMismatch f Type co)]
+    body (quantifyTy q [bindA]) :|
+      [Example ([bindF],quantifyTy q [bindA] (apply a),Type)
+               ([bindF],quantifyTy q [bindA] f,KindMismatch f Type co)]
   KClass -> Example ([],Quant Universal [bindA] [Class y [a]] a,Type)
                     ([],Quant Universal [bindA] [Class y []] a,ClassArity y 1 0) :| []
   KEqual -> Example ([bindF],Quant Universal [bindA] [Equal a one] a,Type)
@@ -153,7 +153,7 @@ examples rule = case rule of
     bindF = Binder y co
     one = unit Product
     partial = App (Former Fun) [one]
-    closures = [quantifyTerm q [bindA] | q <- universe] ++
+    closures = [quantifyTy q [bindA] | q <- universe] ++
                [Fix fp x | fp <- universe]
     -- Shadow the outer constructor, then use it again outside the body.
     body close =

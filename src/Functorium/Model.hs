@@ -36,12 +36,12 @@ import Functorium.Identifiers
 import Functorium.Law
 import Functorium.LawExchange (Language, pairParametersOf, setContext, localLanguage, encodeBook, readBook)
 import qualified Functorium.Laws as Book
-import Functorium.Operations (Operation, operationTerm)
+import Functorium.Operations (Operation, operationTy)
 import GHC.Generics (Generic)
 
 -- | Primary graph destination for the binary operation.
 relatedClass :: Operation -> Maybe ClassId
-relatedClass = listToMaybe . providers . operationTerm
+relatedClass = listToMaybe . providers . operationTy
 
 data Concept
   = Typeclass { package :: Package, moduleName :: Text, documentation :: Documentation }

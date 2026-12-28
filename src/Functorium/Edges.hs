@@ -14,7 +14,7 @@ import Data.Text (Text)
 import qualified Data.Text as T
 import Functorium.Dual (Dual (..))
 import Functorium.Operations
-import Functorium.Term (Former (Fun), Head (Former), Term (App), fun, splitUniversal)
+import Functorium.Ty (Former (Fun), Head (Former), Ty (App), fun, splitUniversal)
 import Functorium.Universe (universe)
 
 data Chart = OperationalChart | CategoricalChart deriving (Eq, Ord, Show, Enum, Bounded)
@@ -68,7 +68,7 @@ differences chart (Pair a b) = [axis | (axis,True) <- zip universe flags]
 -- | Syntactic reversal. The functor and its actions must also be compatible
 -- before the arrows can be compared as natural transformations.
 reversed :: Pair -> Bool
-reversed (Pair a b) = all opposite [operationTerm,unitTerm]
+reversed (Pair a b) = all opposite [operationTy,unitTy]
   where
     opposite sig = case body a of
       App (Former Fun) [x,y] -> body b == fun y x

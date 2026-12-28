@@ -9,7 +9,7 @@ import qualified Data.Set as Set
 import Functorium.Dual (dual)
 import Checked
 import Timing (timed)
-import Functorium.Term
+import Functorium.Ty
 import Functorium.Universe (universe)
 import qualified Functorium.Variance as V
 
@@ -113,7 +113,7 @@ application (a,b,_,f) h args = case h of
     binary op = case args of [x,y] -> op x y; _ -> unsupported
     unsupported = error ("Outside the finite model: " ++ show h)
 
-cardinality :: Model -> Term -> Integer
+cardinality :: Model -> Ty -> Integer
 cardinality m = size . go []
   where
     go _ (Quant _ _ (_:_) _) = error "Constraints need an evidence model"
@@ -151,8 +151,8 @@ formSize m@(_,_,_,f) = size . normal (\i -> case i of {})
     result env (AFix fp body) = fixed fp (normal (enter Type env) body)
 
 -- Comparing the original with every reachable form checks each step,
--- including intermediate states and terms that match no other sample.
-verify :: [Model] -> Term -> IO ()
+-- including intermediate states and types that match no other sample.
+verify :: [Model] -> Ty -> IO ()
 verify ms t = do
   let graph = reductions t
       visited = Set.fromList (map fst graph)
@@ -165,27 +165,27 @@ verify ms t = do
     forM_ graph $ \(n,_) -> do
       let reduced = formSize m n
       unless (original == reduced) $
-        fail ("Finite reduction mismatch for " ++ show (renderTerm t) ++ " in " ++ show (i,j,label)
+        fail ("Finite reduction mismatch for " ++ show (renderTy t) ++ " in " ++ show (i,j,label)
               ++ ": " ++ show original ++ " vs " ++ show reduced ++ " at " ++ show n)
 
 -- The published higher-rank examples admit local comparisons only.
-verifyLocal :: Model -> Term -> IO ()
+verifyLocal :: Model -> Ty -> IO ()
 verifyLocal model t = do
   let edges = localSteps t
   unless (not (Set.null edges) && all ((== cardinality model t) . formSize model . snd) edges) $
-    fail ("Incorrect local reduction of " ++ show (renderTerm t))
+    fail ("Incorrect local reduction of " ++ show (renderTy t))
 
 -- The reference laws give expected answers independently of the search.
 -- Reject false matches and report how many valid pairs search recognises.
 -- A missed isomorphism is a coverage gap, never a negative example.
-checkCoverage :: String -> [(Term,Term,Bool)] -> IO ()
+checkCoverage :: String -> [(Ty,Ty,Bool)] -> IO ()
 checkCoverage label cases = timed label $ do
   let results = [(s,t,valid,matches s t) | (s,t,valid) <- cases]
       hits = length [() | (_,_,True,True) <- results]
       total = length [() | (_,_,True,_) <- results]
   forM_ results $ \(s,t,valid,found) ->
     unless (valid || not found) $
-      fail (label ++ " admitted " ++ show (renderTerm s,renderTerm t))
+      fail (label ++ " admitted " ++ show (renderTy s,renderTy t))
   putStrLn (label ++ " coverage: " ++ show hits ++ "/" ++ show total)
 
 -- Fiore, Di Cosmo & Balat (2006), Lemma 2.5. Check each premise with
@@ -212,7 +212,7 @@ checkExchange = do
       deferred = exchange pending pending y y u w w u
       inside h (p,q,(s,t)) = (p,q,(h s,h t))
       f t = App (Var (singletonName 'f')) [t]
-      hidden = quantifyTerm Existential [Binder (singletonName 'x') Type]
+      hidden = quantifyTy Existential [Binder (singletonName 'x') Type]
       power t n = foldr pair one (replicate n t)
       series n t r = foldr1 choice [pair (power t (n-1-i)) (power r i) | i <- [0..n-1]]
       -- Eqs. (6), (8) and (9). Distribution establishes the first premise.
@@ -231,18 +231,18 @@ checkExchange = do
 
 -- Fiore, Di Cosmo & Balat §2.3. Calculate the four finite-set cases
 -- directly on the source. Only the zero/nonzero distinction matters.
-checkEmptiness :: Term -> Term -> IO ()
+checkEmptiness :: Ty -> Ty -> IO ()
 checkEmptiness a b = do
   let zero = unit Sum
       neg t = fun t zero
       small = [a,b,zero,unit Product]
       combine ts = [op x y | op <- [tensor Product,tensor Sum,fun], x <- ts, y <- ts]
-      terms = small ++ combine small
+      tys = small ++ combine small
       emptyAt t = [cardinality (i,j,"Identity",id) t == 0 | i <- [0,1], j <- [0,1]]
   checkCoverage "Fiore et al. Corollary 2.8"
-    [(t,zero,and (emptyAt t)) | t <- combine terms]
+    [(t,zero,and (emptyAt t)) | t <- combine tys]
   checkCoverage "Fiore et al. Proposition 2.7"
-    [(neg x,neg y,emptyAt x == emptyAt y) | x <- terms, y <- terms, x < y]
+    [(neg x,neg y,emptyAt x == emptyAt y) | x <- tys, y <- tys, x < y]
   -- Keep representative positive and negative examples beyond the
   -- generated depths. Only require matches for implemented laws.
   let via t = tensor Product a (tensor Product (fun a b) (neg t))
@@ -261,15 +261,15 @@ checkEmptiness a b = do
           not (matches (unit Product) (tensor Sum (neg a) (neg (neg a))))) $
     fail "Classical equalities escaped the empty and negated fragment"
 
-checkReductions :: [Term] -> IO ()
-checkReductions terms = do
-  timed "generated finite models" (forM_ terms (verify models))
+checkReductions :: [Ty] -> IO ()
+checkReductions tys = do
+  timed "generated finite models" (forM_ tys (verify models))
   let v c = App (Var (singletonName c)) []
       a = v 'a'
       b = v 'b'
       x = v 'x'
       f t = App (Var (singletonName 'f')) [t]
-      at polarity = quantifyTerm Universal [Binder (singletonName 'f') (Arrow (V.toVariance polarity) Type Type),
+      at polarity = quantifyTy Universal [Binder (singletonName 'f') (Arrow (V.toVariance polarity) Type Type),
                                      Binder (singletonName 'x') Type]
       hom V.Positive t = fun t x
       hom V.Negative t = fun x t
@@ -291,7 +291,7 @@ checkReductions terms = do
         forM_ (probes polarity) (verify [(i,j,label,action)] . at polarity)
       verify [(2,2,label,action)] (at polarity (fun (hom polarity a) (f x)))
       verify [(1,2,label,action)] (at polarity (fun (f x) (fun (hom (dual polarity) a) b)))
-  let q = quantifyTerm Universal [Binder (singletonName 'x') Type]
+  let q = quantifyTy Universal [Binder (singletonName 'x') Type]
       m = (1,2,"Maybe a",Add (K 1))
       sizeAB = cardinality (2,3,"Maybe a",Add (K 1))
   unless (sizeAB (fun a b) == 9 && sizeAB (f (f a)) == 4) $
@@ -308,11 +308,11 @@ checkReductions terms = do
   forM_ [side a b,side b a] (verify models)
   -- The initial and final carriers of the identity have different sizes.
   let identityCarrier fp = Fix fp (singletonName 'x') x
-      hidden = quantifyTerm Existential [Binder (singletonName 'x') Type] x
+      hidden = quantifyTy Existential [Binder (singletonName 'x') Type] x
   forM_ [(identityCarrier Least,0),(identityCarrier Greatest,1),(hidden,1)] $ \(t,wanted) -> do
     unless (cardinality m t == wanted && formSize m (factorise t) == wanted &&
             formSize m (churchEncode (factorise t)) == wanted) $
-      fail ("Unexpected finite interpretation of " ++ show (renderTerm t))
+      fail ("Unexpected finite interpretation of " ++ show (renderTy t))
     verify [m] t
   forM_ [q x, q (fun x x), churchBool, q (fun a (fun x x)), q (tensor Product x (fun x x)),
          q (tensor Sum x (unit Sum)), at V.Positive (fun (fun x (fun a x)) (f x))] (verify [m])
@@ -340,16 +340,16 @@ checkReductions terms = do
   -- CSL Fig. 5. Observe both recursive identity carriers and the
   -- local witness introduced by a polymorphic map into x.
   let endo = fun x x
-      allA = quantifyTerm Universal [Binder (singletonName 'a') Type]
+      allA = quantifyTy Universal [Binder (singletonName 'a') Type]
   verify [m] (q (fun endo x))
   verify [m] (q (fun endo (fun x a)))
   verifyLocal m (q (fun (allA (fun a x)) x))
   -- The conflicting reductions of §5.2 with W empty and Z two-valued.
   let y = v 'y'
-      both = quantifyTerm Universal [Binder (singletonName c) Type | c <- "xy"]
+      both = quantifyTy Universal [Binder (singletonName c) Type | c <- "xy"]
       fork u = both (fun (fun u (fun y x)) (fun (fun (fun y x) (unit Sum)) b))
   forM_ [x,a] (verify [m] . fork)
   -- §5.1, Example 5.2 (Figs. 7b and 8).
   let z = v 'z'
-      allZ = quantifyTerm Universal [Binder (singletonName 'z') Type]
+      allZ = quantifyTy Universal [Binder (singletonName 'z') Type]
   verifyLocal m (both (fun (fun x x) (fun (allZ (fun x z)) (fun (fun y x) y))))

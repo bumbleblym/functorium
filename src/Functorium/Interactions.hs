@@ -20,7 +20,7 @@ import Functorium.Edges (operationId)
 import Functorium.Guide (Reference (..), referenceId)
 import qualified Functorium.Model as M
 import Functorium.Operations
-import Functorium.Term (Term, Tensor (..))
+import Functorium.Ty (Ty, Tensor (..))
 
 data Kind = Compatibility | Distributivity | Annihilation | Section | Retraction
           | Isomorphism | LaxOplax | Specification deriving (Eq,Show)
@@ -39,12 +39,12 @@ data Interaction = Interaction
 instance ToJSON RoundTrips where
   toJSON (RoundTrips s r) = object ["section" .= s,"retraction" .= r]
 
-interactionJSON :: (Term -> Text) -> Interaction -> Value
+interactionJSON :: (Ty -> Text) -> Interaction -> Value
 interactionJSON key i = object
     [ "title" .= subject i,"instance" .= carrier i
     , "members" .= fmap operationId (participants i)
     , "keys" .= Map.fromList
-        [(operationId op,object ["operation" .= key (operationTerm op),"unit" .= key (unitTerm op)])
+        [(operationId op,object ["operation" .= key (operationTy op),"unit" .= key (unitTy op)])
         | op <- toList (participants i)]
     , "kinds" .= map show (kinds i),"assumptions" .= assumptions i
     , "laws" .= obligations i,"implementations" .= implementations i
@@ -101,8 +101,8 @@ interactions =
 
 -- The comparison names the dictionaries. Only actual failed witnesses
 -- create rows in the disagreement index.
-disagreements :: [(Term,[Text],M.LawIdentifier,M.LawIdentifier,LawRef)]
+disagreements :: [(Ty,[Text],M.LawIdentifier,M.LawIdentifier,LawRef)]
 disagreements =
-  [ (operationTerm productLax,caseInstance t,M.MethodRef M.MonadZip "mzip",M.MethodRef M.Apply "liftF2",ref)
+  [ (operationTy productLax,caseInstance t,M.MethodRef M.MonadZip "mzip",M.MethodRef M.Apply "liftF2",ref)
   | let ref = law M.MonadZip "Agreement with Apply pairing"
   , t <- Book.lawCases, caseSubject t == LawSubject ref, caseOutcome t == Differs ]

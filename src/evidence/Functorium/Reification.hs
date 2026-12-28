@@ -10,8 +10,8 @@ import qualified Data.Text as Text
 import Functorium.Constructors (byGHC)
 import qualified Functorium.Declarations as D
 import qualified Functorium.Identifiers as C
-import Functorium.Reify (binder, inClosure, named, predicate, readType, split, term, variable)
-import qualified Functorium.Term as T
+import Functorium.Reify (binder, inClosure, named, predicate, readType, split, reifyTy, variable)
+import qualified Functorium.Ty as T
 import qualified Functorium.Variance as V
 import Language.Haskell.TH
 
@@ -22,18 +22,18 @@ classes = [(D.classNameGHC d,D.classId d) | d <- D.declarations]
 
 -- | The declaration side of the reading. No list or Maybe expansion,
 -- owner specialisation or reduction takes place here.
-fromTH :: Type -> Either String T.Term
+fromTH :: Type -> Either String T.Ty
 fromTH = readType classes byGHC []
 
 className :: C.ClassId -> Q Name
 className = pure . D.classNameGHC . D.declaration
 
-methodSignatures :: Q [(T.Term,Method)]
+methodSignatures :: Q [(T.Ty,Method)]
 methodSignatures = map (\(t,m,_) -> (t,m)) <$> methodReadings
 
 -- Keep the actual owner arguments until the slice coordinates are chosen.
 -- After removing the owner predicate, binder order cannot identify them.
-methodReadings :: Q [(T.Term,Method,[T.Term])]
+methodReadings :: Q [(T.Ty,Method,[T.Ty])]
 methodReadings = fmap concat $ forM D.declarations $ \d -> do
   let cls = D.classId d
   either (fail . ((show cls ++ ": ") ++) . show) pure (D.checkDeclaration d)
@@ -46,12 +46,12 @@ methodReadings = fmap concat $ forM D.declarations $ \d -> do
       err -> fail (show name ++ " has an invalid projection " ++ show err)
 
 -- Compare under the declaring class and keep all residual requirements.
-signature :: C.ClassId -> Name -> Type -> Q (T.Term,[T.Term])
+signature :: C.ClassId -> Name -> Type -> Q (T.Ty,[T.Ty])
 signature cls owner ty = do
   T.Quant q bs (T.Class _ args : cs) t <- qualifiedSignature cls owner ty
   pure (T.Quant q bs cs t,args)
 
-qualifiedSignature :: C.ClassId -> Name -> Type -> Q T.Term
+qualifiedSignature :: C.ClassId -> Name -> Type -> Q T.Ty
 qualifiedSignature cls owner ty = do
   let (bs,cs,result) = split ty
       isOwner t = fst (unwind t) == ConT owner
@@ -81,10 +81,10 @@ qualifiedSignature cls owner ty = do
             in pure ((n,T.Con (T.Constructor key T.Type [])),[])
           _ -> pure ((n,T.Var x),[T.Binder x (directional n k)])
       let names = map fst bindings
-      ownerArgs <- either fail pure $ traverse (term byGHC False names) args
+      ownerArgs <- either fail pure $ traverse (reifyTy byGHC False names) args
       let declared = T.Class (named (Text.unpack (D.classLabel cls))) ownerArgs
       extra <- either fail pure $ traverse (predicate classes byGHC names) (filter (not . isOwner) cs)
-      either fail pure $ T.Quant T.Universal (concatMap snd bindings) (declared:extra) <$> term byGHC True names result
+      either fail pure $ T.Quant T.Universal (concatMap snd bindings) (declared:extra) <$> reifyTy byGHC True names result
     _ -> fail ("expected a single " ++ show owner ++ " constraint, got " ++ pprint ty)
 
 unwind :: Type -> (Type,[Type])

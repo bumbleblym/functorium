@@ -1,8 +1,8 @@
 cabal-version: 3.0
 name:          functorium-core
 version:       0.1.0.0
-synopsis:      Terms, reduction and law syntax
-description:   Terms, reduction and law syntax for Functorium.
+synopsis:      Types, reduction and law syntax
+description:   Types, reduction and law syntax for Functorium.
 category:      Education
 license:       MIT
 author:        bumbleblym
@@ -24,7 +24,7 @@ library
     Functorium.Law.Syntax
     Functorium.Universe
     Functorium.Variance
-    Functorium.Term
+    Functorium.Ty
     Functorium.Normal
   other-modules:
     Functorium.Name

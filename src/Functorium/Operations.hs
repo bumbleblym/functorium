@@ -9,7 +9,7 @@ module Functorium.Operations
   , Polarity (..), toVariance, Direction (..), toOrientation, toDirection
   , Operational (..), toOperational, toCategorical, className, operationName
   , functorBinder, unitBinders, operationBinders
-  , unitTerm, operationTerm, unitName
+  , unitTy, operationTy, unitName
   , binaryOperations, polarity, variance, direction, signature, operationFields
   ) where
 
@@ -19,7 +19,7 @@ import Data.Char (toLower)
 import Data.Text (Text)
 import qualified Data.Text as T
 import Functorium.Dual (Dual (..))
-import Functorium.Term
+import Functorium.Ty
 import Functorium.Universe (universe)
 import Functorium.Variance
 
@@ -108,21 +108,21 @@ functorBinder :: Operation -> Binder
 functorBinder op = Binder fName (Arrow (variance op) Type Type)
 
 unitBinders, operationBinders :: Operation -> [Binder]
-unitBinders = fst . splitUniversal . unitTerm
-operationBinders = fst . splitUniversal . operationTerm
+unitBinders = fst . splitUniversal . unitTy
+operationBinders = fst . splitUniversal . operationTy
 
-direct :: Operation -> Term -> Term -> Term
+direct :: Operation -> Ty -> Ty -> Ty
 direct op = case direction op of Lax -> fun; Oplax -> flip fun
 
-applyF :: Term -> Term
+applyF :: Ty -> Ty
 applyF x = App (Var fName) [x]
 
-unitTerm, operationTerm :: Operation -> Term
-unitTerm op@(Operation (Side _ c) (Side _ d)) =
-  quantifyTerm Universal [functorBinder op] $
+unitTy, operationTy :: Operation -> Ty
+unitTy op@(Operation (Side _ c) (Side _ d)) =
+  quantifyTy Universal [functorBinder op] $
     direct op (unit d) (applyF (unit c))
-operationTerm op@(Operation (Side _ c) (Side _ d)) =
-  quantifyTerm Universal [functorBinder op, Binder aName Type, Binder bName Type] $
+operationTy op@(Operation (Side _ c) (Side _ d)) =
+  quantifyTy Universal [functorBinder op, Binder aName Type, Binder bName Type] $
     direct op (tensor d (applyF a) (applyF b)) (applyF (tensor c a b))
   where
     a = App (Var aName) []
@@ -141,11 +141,11 @@ unitName op = case w of
       (Sum,Oplax) -> "Unzero"
 
 -- Haskell signatures implicitly quantify their outer type variables.
-renderSignature :: Term -> Text
-renderSignature = renderTerm . snd . splitUniversal
+renderSignature :: Ty -> Text
+renderSignature = renderTy . snd . splitUniversal
 
 signature :: Operation -> Text
-signature = renderSignature . operationTerm
+signature = renderSignature . operationTy
 
 instance ToJSON Side where
   toJSON (Side o t) = object ["orientation" .= show o, "tensor" .= show t]
@@ -161,8 +161,8 @@ operationFields op =
   , "operationName" .= operationName op
   , "signature" .= signature op
   , "unitName" .= unitName op
-  , "unitSignature" .= renderSignature (unitTerm op)
-  , "unitFree" .= case snd (splitUniversal (unitTerm op)) of
+  , "unitSignature" .= renderSignature (unitTy op)
+  , "unitFree" .= case snd (splitUniversal (unitTy op)) of
       App (Former Fun) [x,y] -> x == unit Sum || y == unit Product
       _ -> False
   ]

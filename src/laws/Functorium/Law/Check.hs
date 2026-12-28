@@ -25,8 +25,8 @@ import Functorium.Law.Author (Argument (..), Statement, resolveLaw, resolveUses)
 import Functorium.Law.Book
 import qualified Functorium.ProposalEvidence as P
 import Functorium.LawNames (ghcName)
-import qualified Functorium.Term as T
-import Functorium.Term (Binder (..), Term (..), Head (..))
+import qualified Functorium.Ty as T
+import Functorium.Ty (Binder (..), Ty (..), Head (..))
 import qualified Language.Haskell.TH as TH
 import Language.Haskell.TH.Syntax (dataToExpQ)
 

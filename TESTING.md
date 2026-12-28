@@ -413,7 +413,7 @@ as [reference cases](test/Finite.hs). Fail on incorrect matches and
 report the fraction of valid pairs recognised. For Lemma 2.5 check the
 two premises separately, including distribution and an exponent product
 beyond commutativity. Break one premise at a time. For Proposition 2.7
-and Corollary 2.8 calculate emptiness on the source terms while varying
+and Corollary 2.8 calculate emptiness on the source types while varying
 the base types independently. Include ordinary types with equal finite
 cardinalities that lack an isomorphism.
 
@@ -462,7 +462,7 @@ missing lookup.
 
 Check that the traversal visits every reported successor exactly once,
 including when two paths converge. Compare the cardinality of the original
-term with every reachable form, including intermediate steps.
+type with every reachable form, including intermediate steps.
 Use [independent interpretations](test/Finite.hs)
 and match constructors explicitly so GHC flags missing cases. For small
 polymorphic examples, count families that respect all maps between the
@@ -486,7 +486,7 @@ disjoint outcomes and independent choices under nested constructors.
 ## Check evidence
 
 Check the [reading prism](test/evidence/Prism.hs) before structural
-expansion. Generate well-kinded terms over the supported GHC surface
+expansion. Generate well-kinded types over the supported GHC surface
 syntax, encode them independently and require `fromTH (toTH t) == Right t`.
 Cover higher-kinded parameters, applied predicates, equality and classes
 with the same short name. Reject unbound variables and unread constructors.

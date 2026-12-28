@@ -25,7 +25,7 @@ import Functorium.Identifiers (ClassId)
 import Functorium.Law hiding (Proposed, Release)
 import Language.Haskell.TH.Syntax (lift, runIO, addDependentFile)
 import qualified Data.ByteString as BS
-import Functorium.Term (Binder(..), nameText)
+import Functorium.Ty (Binder(..), nameText)
 import System.Environment (getEnv)
 import GHC.Generics (Generic)
 

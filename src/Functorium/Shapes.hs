@@ -7,19 +7,19 @@ module Functorium.Shapes (seeds, strength, classify) where
 import Data.List (nub, nubBy, sortOn)
 import Data.Text (Text)
 import Functorium.Normal (ReductionGraph, connected)
-import Functorium.Term
+import Functorium.Ty
 
-var :: Char -> Term
+var :: Char -> Ty
 var c = App (Var (singletonName c)) []
 
-apply :: Char -> Term -> Term
+apply :: Char -> Ty -> Ty
 apply c x = App (Var (singletonName c)) [x]
 
-close :: Variance -> String -> Term -> Term
-close v args = quantifyTerm Universal
+close :: Variance -> String -> Ty -> Ty
+close v args = quantifyTy Universal
   (Binder (singletonName 'f') (Arrow v Type Type) : [Binder (singletonName x) Type | x <- args])
 
-strength :: Former -> Term
+strength :: Former -> Ty
 strength op = close Covariant "ca" (fun (combine (f a)) (f (combine a)))
   where
     combine x = App (Former op) [var 'c',x]
@@ -28,7 +28,7 @@ strength op = close Covariant "ca" (fun (combine (f a)) (f (combine a)))
 
 -- Slice, coordinate name, direction, signature. The same component may
 -- occur in several slices (notably application and pairing).
-seeds :: [(Text,Text,Text,Term)]
+seeds :: [(Text,Text,Text,Ty)]
 seeds =
   [ ("closed","apply","lax",co "ab" (fun (f ab) (fun (f a) (f b))))
   , ("strengths","product strength","lax",strength (Tensor Product))
@@ -53,7 +53,7 @@ seeds =
 -- Use GHC's owner, kinds and residual predicates to instantiate the
 -- slice templates. The shared component decides membership, even when
 -- the method has its arguments in a different order (peek and trace).
-classify :: ReductionGraph -> [Term] -> Term -> [(Text,Text,Term)]
+classify :: ReductionGraph -> [Ty] -> Ty -> [(Text,Text,Ty)]
 classify graph owner source@(Quant Universal bs cs body) =
   -- Symmetric constraints can make both orientations alpha-equivalent.
   -- Prefer the written direction when the component admits both.
@@ -83,15 +83,15 @@ classify graph owner source@(Quant Universal bs cs body) =
     fixed f a fa =
       [("fixed",target,fa) | target <- constants ++ map (`fun` a) indices ++ lists]
       where
-        terms = nub (parts body)
-        constants = filter rigid terms
+        tys = nub (parts body)
+        constants = filter rigid tys
         rigid (App (Con _) xs) = null xs || xs == [App (Var f) []]
         rigid _ = False
-        indices = filter index terms
+        indices = filter index tys
         index (App (Former Fun) [x,y]) = index x && index y
         index t = rigid t
         lists = [Fix Least n (tensor Sum (unit Product) (tensor Product a (App (Var n) [])))
-                | Fix Least n _ <- terms]
+                | Fix Least n _ <- tys]
     parts t = t : case t of
       App _ xs -> concatMap parts xs
       Fix _ _ x -> parts x

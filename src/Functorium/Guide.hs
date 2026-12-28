@@ -19,7 +19,7 @@ import qualified Data.Text as T
 import Functorium.Evidence (Provision (..), WitnessName (..), baseClass, isCanonical, providers, provisions)
 import qualified Functorium.Model as M
 import Functorium.Operations
-import Functorium.Term (Tensor (..))
+import Functorium.Ty (Tensor (..))
 import Functorium.Universe (universe)
 
 data Reference
@@ -281,14 +281,14 @@ study op = Study
     coords@(Operational _ v z w) = toOperational op
     (intent,example,limit) = binary coords
     (note,unitLimit) = unitInfo coords
-    term = operationTerm op
-    binaryClasses = providers term
-    nullaryClasses = providers (unitTerm op)
+    ty = operationTy op
+    binaryClasses = providers ty
+    nullaryClasses = providers (unitTy op)
     base = baseClass v
-    fromBase = isCanonical v term
+    fromBase = isCanonical v ty
     others = Map.fromListWith (flip (++))
       [(M.Class cls,[name]) | fromBase, Provision cls t (WitnessName name) <- provisions
-                            , t == term, cls /= base]
+                            , t == ty, cls /= base]
     forms = alternatives op
     refs = nub $
       concat [rs | Condition _ _ _ rs <- conditions z] ++

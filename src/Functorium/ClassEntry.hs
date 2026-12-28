@@ -14,7 +14,7 @@ import Functorium.Declarations
 import Functorium.Law.Author
 import Functorium.Laws (classLaws)
 import qualified Functorium.Model as C
-import Functorium.Term
+import Functorium.Ty
 
 short :: C.ClassId -> Text
 short = Text.takeWhileEnd (/= '.') . classLabel
@@ -24,12 +24,12 @@ renderSuper (Super bs cls args) = prefix <> Text.unwords (short cls : map argume
   where
     prefix | null bs = ""
            | otherwise = "forall " <> Text.unwords [nameText n | Binder n _ <- bs] <> ". "
-    argument t@(App _ []) = renderTerm t
-    argument t = "(" <> renderTerm t <> ")"
+    argument t@(App _ []) = renderTy t
+    argument t = "(" <> renderTy t <> ")"
 
 superclassEdges :: [C.Superclass]
 superclassEdges =
-  [C.Superclass cls (classId d) (renderSuper s) [nameText n | Binder n _ <- bs] (map renderTerm args) (plainParent s)
+  [C.Superclass cls (classId d) (renderSuper s) [nameText n | Binder n _ <- bs] (map renderTy args) (plainParent s)
   | d <- declarations, s@(Super bs cls args) <- parents d]
 
 -- Keys are the ordered, alpha-normalised arguments of an instance head.
@@ -40,7 +40,7 @@ renderInstance :: InstanceDecl -> Text
 renderInstance i = renderContext (map requirement (instanceContext i)) <>
   renderConstraint (Class (className (instanceClass i)) (map publicArgument (instanceArguments i)))
   where
-    requirement (Assumes t) = renderTerm (publicArgument t)
+    requirement (Assumes t) = renderTy (publicArgument t)
     requirement (Requires [] [] goal) = renderConstraint (publicPredicate goal)
     requirement (Requires bs cs goal) =
       let prefix = if null bs then "" else "forall " <> Text.unwords [nameText n | Binder n _ <- bs] <> ". "
@@ -103,8 +103,8 @@ classEntry key notes make =
     pad label | key `elem` [C.Applicative,C.Category] = Text.justifyLeft width ' ' label
               | otherwise = label
     width = maximum (map (Text.length . fst) selected)
-    pretty (Quant Universal _ cs t) = layout (renderTerm (Quant Universal [] cs t))
-    pretty t = layout (renderTerm t)
+    pretty (Quant Universal _ cs t) = layout (renderTy (Quant Universal [] cs t))
+    pretty t = layout (renderTy t)
     layout = wrap . commas . Text.replace "Contra.Rep" "Rep"
     wrap | key `elem` [C.Traversable,C.Traversable1,C.Bifoldable,C.Bitraversable] =
              Text.replace " => " " =>\n    "

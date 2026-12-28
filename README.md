@@ -41,7 +41,7 @@ Build one target with `nix build .#NAME`. Each has a matching check
 
 | Target | What it builds |
 |---|---|
-| `core` | Terms, reduction and law syntax |
+| `core` | Types, reduction and law syntax |
 | `evidence` | Declarations, instance discovery and signature index over core |
 | `laws` | Typed book, observations and readings over core and evidence |
 | `catalogue` | Exporter and the four JSON downloads |

@@ -1,5 +1,5 @@
 {-# LANGUAGE GADTs, OverloadedStrings #-}
--- Signature fixtures use the shared compiled index. Avoid inlining each expected term.
+-- Signature fixtures use the shared compiled index. Avoid inlining each expected type.
 {-# OPTIONS_GHC -O0 #-}
 
 module Signatures (checkSignatures) where
@@ -21,7 +21,7 @@ import Functorium.Universe (localIds)
 import Functorium.Evidence (derivedOwner, indexSignatures)
 import qualified Functorium.Normal as N
 import qualified Functorium.Shapes as Shapes
-import Functorium.Term
+import Functorium.Ty
 import Functorium.Variance (Polarity (..))
 import Laws (check, checkCase)
 import Timing (timed)
@@ -29,14 +29,14 @@ import Timing (timed)
 name :: Char -> Name
 name = singletonName
 
-v :: Char -> Term
+v :: Char -> Ty
 v c = App (Var (name c)) []
 
 binders :: String -> [Binder]
 binders = map (flip Binder Type . name)
 
-allOf :: String -> Term -> Term
-allOf = quantifyTerm Universal . binders
+allOf :: String -> Ty -> Ty
+allOf = quantifyTy Universal . binders
 
 checkGrammar :: IO ()
 checkGrammar = do
@@ -45,13 +45,13 @@ checkGrammar = do
       bad = fun u (v 'b')
       wrong i = N.OutsideGrammar i bad N.ArrowInput
       rejected e = either (== e) (const False)
-      seed t b = check (show (renderTerm t,b)) (N.checkSeed t == Left (N.OutsideGrammar 1 t b))
+      seed t b = check (show (renderTy t,b)) (N.checkSeed t == Left (N.OutsideGrammar 1 t b))
   check "products and sums of universal signatures" $
     N.checkSeed good == Right (N.factorise good)
   seed bad N.ArrowInput
   seed (fun (v 'b') u) N.ArrowResult
   seed (App (Var (name 'f')) [u]) N.Application
-  seed (quantifyTerm Existential (binders "b") u) N.Witness
+  seed (quantifyTy Existential (binders "b") u) N.Witness
   forM_ [Least,Greatest] $ \fp -> seed (Fix fp (name 'b') u) (N.Recursion fp)
   seed (Quant Universal (binders "b") [Equal (v 'b') u] (v 'b')) N.ConstraintOperand
   -- Vacuity and terminal results would both hide this higher-rank input.
@@ -84,7 +84,7 @@ checkConstraints = do
       guardWith p = qualified "ab" [p] (fun a b)
       distinct x y = N.matches x y == Right False
   check "qualified rendering and scope" $
-    renderTerm t == "forall a b. (C a b, a ~ b) => a -> b" &&
+    renderTy t == "forall a b. (C a b, a ~ b) => a -> b" &&
     kindOf [] t == Right Type &&
     splitUniversal t == (binders "ab",qualified "" [cls "ab",Equal a b] (fun a b))
   check "contexts follow alpha conversion, exchange and predicate order" $
@@ -107,7 +107,7 @@ checkConstraints = do
     distinct (qualified "a" [cls "a"] (unit Product)) (unit Product) &&
     N.factorise (allOf "a" guarded) == N.factorise guarded &&
     N.factorise (qualified "ab" [cls "a"] (fun a a)) == N.factorise guarded &&
-    N.factorise (uncurry (quantifyTerm Universal) (splitUniversal t)) == N.factorise t &&
+    N.factorise (uncurry (quantifyTy Universal) (splitUniversal t)) == N.factorise t &&
     distinct (qualified "" [cls "a"] b) b
   -- Extract an open context. Only its predicates mention the outer slot.
   let inside x = Quant Existential (binders "b") [cls [x,'b'], Equal (v x) b] b
@@ -146,7 +146,7 @@ checkLists = do
   let a = v 'a'
       b = v 'b'
       ta = App (Var (name 't')) [a]
-      close xs = quantifyTerm Universal (Binder (name 't') (Arrow Invariant Type Type) : binders xs)
+      close xs = quantifyTy Universal (Binder (name 't') (Arrow Invariant Type Type) : binders xs)
       layer x = tensor Sum (unit Product) (tensor Product a x)
       list fp = Fix fp (name 'r') (layer (v 'r'))
       foldType = close "ab" (fun (fun a (fun b b)) (fun b (fun ta b)))
@@ -231,7 +231,7 @@ checkDeclarations = do
     let left = test (cls (tensor Product (v 'x') (unit Product)))
         right = test (cls (v 'x'))
     in N.matches left right == Right False &&
-       renderTerm (test (cls (apply (v 'x')))) == "forall f x. C (f x) => x"
+       renderTy (test (cls (apply (v 'x')))) == "forall f x. C (f x) => x"
   check "a nested universal inside a class argument is rejected" $
     let bad = test (cls (apply (allOf "a" (v 'a'))))
     in N.checkSeed bad == Left (N.OutsideGrammar 1 bad N.ConstraintOperand) &&
@@ -334,7 +334,7 @@ checkInstances = do
                 | D.Requires [Binder x _] [] (Class cls [App _ [App _ [App (Var y) [],_]]]) <- D.instanceContext i]
       _ -> False
   check "a multi-parameter head includes its concrete index" $
-    any (\i -> map renderTerm (D.instanceArguments i) == ["Int","[]"]) (rows C.FunctorWithIndex)
+    any (\i -> map renderTy (D.instanceArguments i) == ["Int","[]"]) (rows C.FunctorWithIndex)
   check "a missing instance is diagnosed with the class and arguments" $
     attachDescriptions (D.declaration C.Functor) [Note ["UnknownHead"] "stray"] ==
       Left "no instance for Functor UnknownHead"
@@ -366,7 +366,7 @@ checkShapes = do
       extra = Class (D.className C.Monoid) [a]
       exchange = fun (t (g a)) (g (t a))
       reverseLaw = fun (g (t a)) (t (g a))
-      fixed x = quantifyTerm Universal [unary 't',element] (fun (t a) x)
+      fixed x = quantifyTy Universal [unary 't',element] (fun (t a) x)
       e = App (Con (Constructor "e" Type [])) []
       cases =
         [ (law [premise 'g'] exchange, [("distributive","lax")])
@@ -381,11 +381,11 @@ checkShapes = do
         , (Quant Universal [element,unary 't'] [extra] (fun (fun e a) (t a)), [("fixed","lax")])
         , (fixed a, []), (fixed (fun a a), []), (fixed (fun e e), []) ]
   check "every shape seed is closed and well kinded" $
-    all (\(_,_,_,term) -> kindOf [] term == Right Type) Shapes.seeds
+    all (\(_,_,_,ty) -> kindOf [] ty == Right Type) Shapes.seeds
   graph <- either (fail . show) pure (N.reductionGraph (map fst cases))
   forM_ cases $ \(candidate,expected) -> do
     let rows = Shapes.classify graph [v 't'] candidate
-    checkCase ("shape of " ++ show (renderTerm candidate)) $
+    checkCase ("shape of " ++ show (renderTy candidate)) $
       [(s,d) | (s,d,_) <- rows] == expected &&
       all (\(_,_,form) -> contextOf form == contextOf candidate) rows
   where
@@ -430,10 +430,10 @@ checkSignatures = do
   check "an inverse requires two resolved references" $
     fmap C.inversePair (resolveLaw C.Representable [] (Law "variable" [ForAll ("index" :| [])] (("index" .:. method "tabulate") `equal` fnId))) ==
       Right Nothing
-  let term = quantifyTerm Universal (Binder (name 'u') (Arrow Covariant Type Type) : binders "ab")
+  let ty = quantifyTy Universal (Binder (name 'u') (Arrow Covariant Type Type) : binders "ab")
                (App (Var (name 'u')) [tensor Product (v 'a') (v 'b')])
   check "derived owner uses the catalogue binder, independent of both source spellings" $
-    derivedOwner C.Representable "zip'Representable" term == "u"
+    derivedOwner C.Representable "zip'Representable" ty == "u"
   timed "reified declarations" checkDeclarations
   timed "instances and annotations" checkInstances
   timed "constructor evidence" checkConstructors

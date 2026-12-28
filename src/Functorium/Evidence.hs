@@ -18,32 +18,32 @@ import Functorium.SignatureIndex.Compile (compileIndex, searchRoot)
 import qualified Functorium.Identifiers as C
 import Functorium.Operations
 import Functorium.Shapes (seeds, strength, classify)
-import Functorium.Term (Former (..), Tensor (..), Term, Binder (..), Kind (..), nameText, splitUniversal)
+import Functorium.Ty (Former (..), Tensor (..), Ty, Binder (..), Kind (..), nameText, splitUniversal)
 
 newtype WitnessName = WitnessName Text deriving (Eq, Ord, Show)
-data Provision = Provision C.ClassId Term WitnessName deriving (Eq, Ord, Show)
+data Provision = Provision C.ClassId Ty WitnessName deriving (Eq, Ord, Show)
 
 -- | The mapping action available at a cell is determined by its variance.
 baseClass :: Polarity -> C.ClassId
 baseClass Positive = C.Functor
 baseClass Negative = C.Contravariant
 
--- | Check the particular closed term. Operation and unit are independent.
-isCanonical :: Polarity -> Term -> Bool
+-- | Check the particular closed type. Operation and unit are independent.
+isCanonical :: Polarity -> Ty -> Bool
 isCanonical v t = baseClass v `elem` providers t
 
 -- Declared witnesses come from the shared graph, including methods
 -- restating an operation under a different class or method name.
 catalogueIndex :: SignatureIndex Method
-methodOwners :: [((Term,Method),[Term])]
-methodCoordinates :: [((Term,Method),(Text,Text,Term))]
-(catalogueIndex,methodOwners,methodCoordinates) = $(compileIndex [f op | op <- binaryOperations, f <- [operationTerm,unitTerm]]
+methodOwners :: [((Ty,Method),[Ty])]
+methodCoordinates :: [((Ty,Method),(Text,Text,Ty))]
+(catalogueIndex,methodOwners,methodCoordinates) = $(compileIndex [f op | op <- binaryOperations, f <- [operationTy,unitTy]]
                     [t | (_,_,_,t) <- seeds] classify)
 
--- | Translate the witness's owner into the catalogue term's binder scope.
-derivedOwner :: C.ClassId -> Text -> Term -> Text
-derivedOwner c name term =
-  case drop (positions Map.! (c,name)) (fst (splitUniversal term)) of
+-- | Translate the witness's owner into the catalogue type's binder scope.
+derivedOwner :: C.ClassId -> Text -> Ty -> Text
+derivedOwner c name ty =
+  case drop (positions Map.! (c,name)) (fst (splitUniversal ty)) of
     Binder x (Arrow _ Type Type) : _ -> nameText x
     _ -> error ("missing constructor binder for " ++ Text.unpack name)
   where
@@ -51,7 +51,7 @@ derivedOwner c name term =
 
 -- Only constructions without a declared method need a supplied witness.
 -- Their types and minimality are checked separately in the evidence suite.
-derived :: [(Term,[(C.ClassId,Text)])]
+derived :: [(Ty,[(C.ClassId,Text)])]
 derived = concat
   [ at Product Positive Lax Product
       [(C.Representable, "zip'Representable")] [(C.Distributive, "one'Distributive")]
@@ -69,12 +69,12 @@ derived = concat
   where
     at x v z w binary units =
       let op = toCategorical (Operational x v z w)
-      in [(operationTerm op,binary),(unitTerm op,units)]
+      in [(operationTy op,binary),(unitTy op,units)]
 
 provisions :: [Provision]
 provisions =
   [ Provision cls t (WitnessName name)
-  | op <- binaryOperations, t <- [operationTerm op,unitTerm op]
+  | op <- binaryOperations, t <- [operationTy op,unitTy op]
   , let methods = at declared t
         (base,others) = partition ((== baseClass (polarity op)) . fst) (methods ++ at derived t)
         matches (cls,_) = C.conceptName (C.Class cls) == className op
@@ -84,9 +84,9 @@ provisions =
     at table t = maybe [] id (lookup t table)
 
 -- | Show each class once, even when several methods supply the same cell.
--- Use the closed term for identity since all maps to () share a key.
-providers :: Term -> [C.ClassId]
-providers term = nub [cls | Provision cls provided _ <- provisions, provided == term]
+-- Use the closed type for identity since all maps to () share a key.
+providers :: Ty -> [C.ClassId]
+providers ty = nub [cls | Provision cls provided _ <- provisions, provided == ty]
 
 -- Independent constructions, checked like the cube witnesses.
 strengthProvisions :: [Provision]

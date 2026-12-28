@@ -9,7 +9,7 @@ import Data.List (nub)
 import qualified Functorium as C
 import Functorium.Constructors (constructors, directionalWitnesses, known, origin)
 import qualified Functorium.Declarations as D
-import qualified Functorium.Term as T
+import qualified Functorium.Ty as T
 import qualified Functorium.Variance as V
 import Language.Haskell.TH (Q)
 

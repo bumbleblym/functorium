@@ -1,21 +1,21 @@
 {-# LANGUAGE DataKinds #-}
 
 -- | REDUCTION.md, Catalogue signatures. Check a whole batch before
--- exploring any root. A term can be well kinded and still fail here.
+-- exploring any root. A type can be well kinded and still fail here.
 module Functorium.Normal.Grammar
   ( Boundary (..), SeedError (..), checkSeed, checkPair, checkSeeds, checkForm ) where
 
 import Data.Bifunctor (first)
 import Functorium.Normal.Structure
-import Functorium.Term
+import Functorium.Ty
 
 -- | The first enclosing constructor that requires a universal-free type.
 data Boundary = ArrowInput | ArrowResult | Application | Witness
               | Recursion FixedPoint | ConstraintOperand
   deriving (Eq, Show)
 
--- | Source positions are one-based. The form entry points have no source term.
-data SeedError = OutsideGrammar Int Term Boundary | OutsideForm Closed Boundary
+-- | Source positions are one-based. The form entry points have no source type.
+data SeedError = OutsideGrammar Int Ty Boundary | OutsideForm Closed Boundary
   deriving (Eq, Show)
 
 type Judgment = Either Boundary ()
@@ -28,7 +28,7 @@ below :: Maybe Boundary -> Boundary -> Maybe Boundary
 below Nothing b = Just b
 below m _ = m
 
-source :: Maybe Boundary -> Term -> Judgment
+source :: Maybe Boundary -> Ty -> Judgment
 source m (App (Former (Tensor _)) [x,y]) = source m x >> source m y
 source m (App (Former Fun) [u,v]) =
   source (below m ArrowInput) u >> source (below m ArrowResult) v
@@ -59,16 +59,16 @@ form m (Normal ps) = mapM_ power ps
         Existential -> form (below b Witness) t
 
 -- Check the source before factorisation can move or erase a universal.
-seed :: Int -> Term -> Either SeedError Closed
+seed :: Int -> Ty -> Either SeedError Closed
 seed i t = first (OutsideGrammar i t) (source Nothing t) >> pure (factorise t)
 
-checkSeed :: Term -> Either SeedError Closed
+checkSeed :: Ty -> Either SeedError Closed
 checkSeed = seed 1
 
-checkPair :: Term -> Term -> Either SeedError (Closed,Closed)
+checkPair :: Ty -> Ty -> Either SeedError (Closed,Closed)
 checkPair x y = (,) <$> seed 1 x <*> seed 2 y
 
-checkSeeds :: [Term] -> Either SeedError [Closed]
+checkSeeds :: [Ty] -> Either SeedError [Closed]
 checkSeeds = sequence . zipWith seed [1..]
 
 checkForm :: Closed -> Either SeedError ()

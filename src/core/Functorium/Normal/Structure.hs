@@ -15,7 +15,7 @@ module Functorium.Normal.Structure
 import Data.Functor.Identity (Identity (..))
 import Data.List (partition, sort)
 import Functorium.Normal.Scope
-import Functorium.Term
+import Functorium.Ty
 
 -- | A sorted product with multiplicities. The empty product is ().
 newtype Normal (n :: Nat) = Normal [Power n] deriving (Eq, Ord, Show)
@@ -106,7 +106,7 @@ addInputs (Normal xs) (Power (Normal ys) a) = Normal [Power (productOf (xs ++ ys
 
 -- Axioms 4, 6–7 (product results and terminal object).
 -- Keep the arrow application intact when splitting its result would
--- preclude distribution. Both steps can then start from the same term.
+-- preclude distribution. Both steps can then start from the same type.
 arrow :: Normal n -> Normal n -> Normal n
 arrow (Normal []) y = y
 arrow x y
@@ -166,7 +166,7 @@ arrowByCases x y = products [arrow u y | u <- domainCases x]
 -- De Bruijn §6 (substitution). The finite slots and the restriction on
 -- applied heads are specific to this representation.
 -- An applied head must stay a slot. A bare variable can also be replaced
--- by a whole term. Lifting either action protects the nearest binder.
+-- by a whole type. Lifting either action protects the nearest binder.
 data Action f n m = Action
   { headAt :: Fin n -> f (Fin m)
   , valueAt :: Fin n -> f (Normal m)
@@ -258,11 +258,11 @@ churchEncode = runIdentity . walk encode (relabel Identity)
 reindex :: Applicative f => (Fin n -> f (Fin m)) -> Normal n -> f (Normal m)
 reindex f = walk (const Nothing) (relabel f)
 
--- | Reindex outer references, preserving the slots bound inside the term.
+-- | Reindex outer references, preserving the slots bound inside the type.
 rename :: (Fin n -> Fin m) -> Normal n -> Normal m
 rename f = runIdentity . reindex (Identity . f)
 
--- | Move a term under one fresh binder.
+-- | Move a type under one fresh binder.
 weaken :: Normal n -> Normal ('S n)
 weaken = rename FS
 
@@ -277,17 +277,17 @@ substitute :: Fin ('S n) -> Normal n -> Normal ('S n) -> Maybe (Normal n)
 substitute i x = walk (const Nothing) (Action (remove i) (Just . maybe x local . remove i))
 
 -- | Apply deterministic structural laws. Keep competing steps for search.
-factorise :: Term -> Closed
+factorise :: Ty -> Closed
 factorise = normaliseIn (const Nothing)
 
 -- De Bruijn §§4–5. Resolve bound names before sorting factors. Here the
 -- nearest slot is zero and free heads keep their names.
-normaliseIn :: (Name -> Maybe (Fin n)) -> Term -> Normal n
+normaliseIn :: (Name -> Maybe (Fin n)) -> Ty -> Normal n
 normaliseIn = build False
 
 -- Preserve written syntax in predicates and nominal constructor arguments,
 -- even for built-ins that have structural laws elsewhere in a signature.
-build :: Bool -> (Name -> Maybe (Fin n)) -> Term -> Normal n
+build :: Bool -> (Name -> Maybe (Fin n)) -> Ty -> Normal n
 build raw env (Quant _ [] [] body) = build raw env body
 -- Restore the group after splitUniversal. Only the variables of the
 -- residual context guard the body. Exchange the other binders underneath

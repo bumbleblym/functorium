@@ -7,7 +7,7 @@ import Data.Data (Data)
 import Data.Text (Text)
 import qualified Data.Text as Text
 import qualified Functorium.Identifiers as C
-import Functorium.Term
+import Functorium.Ty
 import qualified Language.Haskell.TH as TH
 
 data Reading = Reading
@@ -32,20 +32,20 @@ data ClassDecl = Decl
   , instanceDecls :: [InstanceDecl]
   } deriving (Data,Eq,Show)
 
-data Super = Super [Binder] C.ClassId [Term] deriving (Data,Eq,Show)
-data MethodDecl = MethodDecl TH.Name Term deriving (Data,Eq,Show)
+data Super = Super [Binder] C.ClassId [Ty] deriving (Data,Eq,Show)
+data MethodDecl = MethodDecl TH.Name Ty deriving (Data,Eq,Show)
 
 -- A prerequisite may itself be universally quantified. Its binders
 -- scope over the local premises and the conclusion only.
-data Requirement = Requires [Binder] [Constraint Term] (Constraint Term)
-                 | Assumes Term  -- A variable of kind Constraint, e.g. a => Dict a.
+data Requirement = Requires [Binder] [Constraint Ty] (Constraint Ty)
+                 | Assumes Ty  -- A variable of kind Constraint, e.g. a => Dict a.
   deriving (Data,Eq,Ord,Show)
 
 -- Variables in an instance head bind the same occurrences in its context.
 data InstanceDecl = InstanceDecl
   { instanceContext :: [Requirement]
   , instanceClass :: C.ClassId
-  , instanceArguments :: [Term]
+  , instanceArguments :: [Ty]
   } deriving (Data,Eq,Ord,Show)
 
 methodLabel :: MethodDecl -> Text

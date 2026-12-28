@@ -18,12 +18,12 @@ in [References](REFERENCES.md), outside the exported catalogue.
 | Document | Source and interpretation |
 | --- | --- |
 | `catalogue.json` | Class declarations, packages, presentations, law index and operation atlas. [data.js](web/data.js) indexes the entire catalogue for search and comparison before filtering the graph. |
-| `operations.json` | Standalone projection of the cube cells in the atlas. [Operations](src/Functorium/Operations.hs) derives signatures from coordinates. [Term](src/core/Functorium/Term.hs) defines and renders the syntax. A bare operation encodes structural fields. [Model](src/Functorium/Model.hs) selects the first binary provider as the primary link to Orion. |
+| `operations.json` | Standalone projection of the cube cells in the atlas. [Operations](src/Functorium/Operations.hs) derives signatures from coordinates. [Ty](src/core/Functorium/Ty.hs) defines and renders the syntax. A bare operation encodes structural fields. [Model](src/Functorium/Model.hs) selects the first binary provider as the primary link to Orion. |
 | `guide.json` | [Guide](src/Functorium/Guide.hs) links each operation and unit to all its providers, sources, diagram paths and examples. The build embeds marked definitions from [Constructions](src/evidence/Functorium/Constructions.hs) so the displayed code is what Cabal compiles. |
 | `comparisons.json` | Standalone projection of the atlas pairs and interactions. [Edges](src/Functorium/Edges.hs) enumerates differences. [Interactions](src/Functorium/Interactions.hs) attaches evidence to groups of operations independently of adjacency. |
 
 [Evidence](src/Functorium/Evidence.hs) records a class, the exact closed
-term it supplies and a named Haskell witness. Seed one [reduction graph](REDUCTION.md#search-and-matching)
+type it supplies and a named Haskell witness. Seed one [reduction graph](REDUCTION.md#search-and-matching)
 with every reified method, cube operation and unit and the additional closed roots in [Shapes](src/Functorium/Shapes.hs). At build time,
 [project each component](src/evidence/Functorium/SignatureIndex.hs) onto
 its cells. The [index splice](src/evidence/Functorium/SignatureIndex/Compile.hs)
@@ -31,7 +31,7 @@ reifies the method signatures and runs the catalogue search once. It
 stores the seeds, labelled graph, measures, component IDs and projections
 in separate literals. The exporter reads the methods, matches and seed positions without
 decoding the graph. The component position vector follows the method,
-sorted cell and shape roots, including duplicate terms. The evidence
+sorted cell and shape roots, including duplicate types. The evidence
 suite reads the same index and checks every vertex and edge. Graph
 references use positions in the sorted vertex table. Decoding a bound
 variable checks its position against the enclosing scope. Each literal
@@ -45,7 +45,7 @@ their reasons and curated analogies between classes.
 A method may
 match multiple cells in its component only if all are canonical.
 A cell is canonical when its variance’s base class (`Functor` or
-`Contravariant`) supplies its closed term. Link each class once, with
+`Contravariant`) supplies its closed type. Link each class once, with
 the base class first. State the laws
 that force coincidence without inferring agreement between implementations.
 
@@ -311,11 +311,11 @@ be symbolic. This excludes unit conversions even if a class provides both
 maps. Coordinates select the guide examples. Provider order still controls
 the primary link to Orion. Rank the remaining presentations by structural
 name, mapping action, other slice coordinate, unit and method, preferring
-introductory methods. Break ties by name and term together.
+introductory methods. Break ties by name and type together.
 
 A slice owns its layout. Cube cells reference two nodes independently,
 one for the binary map and one for the unit. They keep the ordered
-providers of the exact terms. The two charts contain signed-axis choices
+providers of the exact types. The two charts contain signed-axis choices
 encoded as bits and undirected flips between cell occurrences. Retain
 every occurrence, even when several refer to one component. The
 operational Y flip is the polarity mirror. The Z flip at fixed variance
@@ -448,7 +448,7 @@ and record a provision at the weakest known constraint.
 | Check | Admission criterion | Boundary |
 | --- | --- | --- |
 | `NoChosenValues` | Inspect the declaration GHC compiles. Allow its arguments, methods of the class or its superclasses instantiated at the witness’s own constructor, and explicitly trusted constructors and polymorphic combinators. | A literal, arbitrary constant or unapproved helper can introduce a choice outside the inputs. A type alone cannot exclude that choice. |
-| `Minimality` | Remove the candidate once. Reject it if another provision of the class or any direct or transitive superclass supplies the exact same closed term. | Both declared and derived provisions count. Sharing a component alone cannot make another cell redundant. |
+| `Minimality` | Remove the candidate once. Reject it if another provision of the class or any direct or transitive superclass supplies the exact same closed type. | Both declared and derived provisions count. Sharing a component alone cannot make another cell redundant. |
 
 Recover each method’s instantiation from the quoted definition using
 fresh variables for polymorphic uses and rigid variables for the
@@ -485,7 +485,7 @@ unit construction key selected by the guide.
 
 ### Kinds and variance
 
-A term applies a head to ordered arguments, quantifies over a
+A type applies a head to ordered arguments, quantifies over a
 [context and body](REDUCTION.md#qualified-types) or forms a least or
 greatest fixed point. A name is free when no enclosing
 binder declares it.
@@ -554,7 +554,7 @@ It elaborates just the two directional classes against the initial kinds,
 then elaborates every declaration against the solved kinds. The reverse
 reading repeats both stages independently.
 
-[Kind inference](src/core/Functorium/Term.hs) uses binder declarations, named
+[Kind inference](src/core/Functorium/Ty.hs) uses binder declarations, named
 constructors and built-in formers. Each application
 consumes one arrow, so a partial application can itself be a constructor.
 A complete signature must have kind `Type`. `inferKind` identifies the

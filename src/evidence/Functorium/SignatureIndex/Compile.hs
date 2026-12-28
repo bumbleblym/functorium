@@ -17,8 +17,8 @@ import Functorium.Encoding (pack, unpack, readValue, writeValue)
 import Functorium.Normal
 import Functorium.Reification (methodReadings)
 import Functorium.SignatureIndex
-import Functorium.Term (Term)
-import qualified Functorium.Term as T
+import Functorium.Ty (Ty)
+import qualified Functorium.Ty as T
 import qualified Data.Text as Text
 import Language.Haskell.TH (Exp, Q)
 import Language.Haskell.TH.Syntax (lift)
@@ -26,8 +26,8 @@ import Language.Haskell.TH.Syntax (lift)
 -- The search proof excludes negative universals. A rank-two argument
 -- is a rigid family over its outer context, never a redex. Use the
 -- complete scoped syntax (including predicates and kinds) as its key.
--- Retain the original term everywhere outside graph construction.
-searchRoot :: Term -> Term
+-- Retain the original type everywhere outside graph construction.
+searchRoot :: Ty -> Ty
 searchRoot (T.Quant q bs cs body) = T.Quant q bs cs (go body)
   where
     go (T.App (T.Former T.Fun) [input,result]) = T.fun (argument input) (go result)
@@ -41,8 +41,8 @@ searchRoot t = t
 
 -- | Run the full catalogue search in one splice. Separate literals let
 -- an exporter demand the matches without decoding the graph or its seeds.
-compileIndex :: [Term] -> [Term]
-             -> (ReductionGraph -> [Term] -> Term -> [(Text,Text,Term)]) -> Q Exp
+compileIndex :: [Ty] -> [Ty]
+             -> (ReductionGraph -> [Ty] -> Ty -> [(Text,Text,Ty)]) -> Q Exp
 compileIndex cells shapes classify = do
   readings <- methodReadings
   let entries = [(t,m) | (t,m,_) <- readings]

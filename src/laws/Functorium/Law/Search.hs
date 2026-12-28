@@ -23,7 +23,7 @@ import Functorium.Identifiers (ClassId, classSources)
 import Functorium.Law hiding (name)
 import Functorium.Law.Book
 import Functorium.Law.Check
-import qualified Functorium.Term as T
+import qualified Functorium.Ty as T
 import qualified Language.Haskell.TH as H
 import Language.Haskell.TH.Syntax (lift)
 

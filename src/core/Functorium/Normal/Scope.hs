@@ -8,7 +8,7 @@ module Functorium.Normal.Scope
   ) where
 
 import Data.List (delete)
-import Functorium.Term (Kind)
+import Functorium.Ty (Kind)
 
 data Nat = Z | S Nat
 

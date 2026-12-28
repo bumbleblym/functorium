@@ -13,7 +13,7 @@ import Data.Maybe (isJust, maybeToList)
 import Functorium.Normal.Rule
 import Functorium.Normal.Scope
 import Functorium.Normal.Structure
-import Functorium.Term
+import Functorium.Ty
 import Functorium.Universe (universe)
 import qualified Functorium.Variance as V
 

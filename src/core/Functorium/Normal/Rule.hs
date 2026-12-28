@@ -13,7 +13,7 @@ module Functorium.Normal.Rule
   ( Rule (..), rules, Progress (..), progress ) where
 
 import Data.Data (Data)
-import Functorium.Term (FixedPoint, Tensor (..))
+import Functorium.Ty (FixedPoint, Tensor (..))
 import Functorium.Universe (universe)
 import Functorium.Variance (Polarity)
 
