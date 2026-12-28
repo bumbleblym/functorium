@@ -161,6 +161,14 @@ agreement n ap (Cases d xs _ see) fs =
   [run [m,n] d see (cross xs xs) (\(x,y) -> B.observe_Pair_Agreement ap
     (\f v -> uncurry ($) <$> p f v) ((,) <$> x) y) | Pairing m p <- fs, m/=n]
 
+emptyAgreement :: forall f. (Tys.Plus f, Tys.Alternative f) => Text -> Text -> Check f
+emptyAgreement m n (Cases d _ _ see) _ =
+  [run [m,n] d see [("zero",())] (const (B.observe_Plus_AgreementWithAlternative :: Sides f (f Int)))]
+
+applicationAgreement :: (Tys.Apply f, Applicative f) => Text -> Text -> Check f
+applicationAgreement m n (Cases d xs _ see) _ =
+  [run [m,n] d see (cross xs xs) (\(x,y) -> B.observe_Apply_AgreementWithApplicative ((,) <$> x) y)]
+
 invariantZero :: forall f. (Tys.Plus f, Tys.Inplus f) => Text -> Text -> Check f
 invariantZero m n (Cases d _ _ see) _ =
   [run [m,n] d see [("zero",())] (const (B.observe_Plus_Invariant :: Sides f (f Int)))]
@@ -216,6 +224,8 @@ compileTrials = do
         extra = [[| joins |] | C.Bind `elem` available] ++
           [[| duplicates |] | C.Comonad `elem` available] ++
           [[| agreement $(key k) $op |] | (k@(c,_),Ap,op) <- selected,c `elem` [C.Applicative,C.Apply]] ++
+          [[| applicationAgreement $(key m) $(key n) |] | (m@(C.Apply,_),Ap,_) <- selected,(n@(C.Applicative,_),Ap,_) <- selected] ++
+          [[| emptyAgreement $(key m) $(key n) |] | (m@(C.Plus,_),Zero,_) <- selected,(n@(C.Alternative,_),Zero,_) <- selected] ++
           [[| invariantZero $(key m) $(key n) |] | (m@(C.Plus,_),Zero,_) <- selected,(n,Reject,_) <- selected] ++
           [[| invariantChoice $(key m) $(key n) |] | (m@(C.Alt,_),Choose,_) <- selected,(n,Tagged,_) <- selected]
     [| dispatch $(text name) $(H.sigE d [t| IO (Domain $(pure t)) |])

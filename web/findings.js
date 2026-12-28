@@ -56,7 +56,7 @@ function* research() {
     const correction=n.category==='Correction'
     yield {id:'note/'+n.slug,kind:correction?'ClassErratum':n.category,heading:n.headline,status:byBasis[n.basis],
       text:n.argument,lines,cites:n.cites,subject:n.subject,
-      source:correction?[entries[n.subject].mod,entries[n.subject].url]:null,
+      source:correction?[entries[n.subject].mod,entries[n.subject].url]:n.report?['Upstream report',n.report]:null,
       before:correction?c.lawSources[n.subject].notes.join(' '):null}
   }
   for(const {id,owner,name,entry,link} of corrections()){

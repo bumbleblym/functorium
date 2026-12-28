@@ -2624,6 +2624,7 @@ type Pair_RightUnit f = forall a b. (forall x y. f x -> f y -> f (x,y)) -> (fora
 type Pair_LeftUnit f = forall a b. (forall x y. f x -> f y -> f (x,y)) -> (forall x. x -> f x) -> a -> f b -> f b
 type Pair_Extraction f = forall a b. (forall x y. f x -> f y -> f (x,y)) -> f a -> f b -> (a,b)
 type Pair_Duplication f = forall a b. (forall x y. f x -> f y -> f (x,y)) -> f a -> f b -> f (f (a,b))
+type Apply_AgreementWithApplicative f = forall a b. (T.Apply f, T.Applicative f) => f (a -> b) -> f a -> f b
 type Pair_Agreement f = forall a b. (forall x y. f (x -> y) -> f x -> f y) ->
   (forall x y. f (x -> y) -> f x -> f y) -> f (a -> b) -> f a -> f b
 type Point_Naturality f = forall a b. (forall x. x -> f x) -> (a -> b) -> a -> f b
@@ -2661,7 +2662,10 @@ proposalSpecs =
       (Law "Naturality" [ForAll ("pair" :| ["f","g","x","y"])] $
         method "fmap" :@ (fn QBoth :@ "f" :@ "g") :@ ("pair" :@ "x" :@ "y") =:=
           "pair" :@ (method "fmap" :@ "f" :@ "x") :@ (method "fmap" :@ "g" :@ "y")) :|
-      [Spec ''Pair_Unit $
+      [Spec ''Apply_AgreementWithApplicative $
+         Law "Agreement with Applicative" [ForAll ("p" :| ["x"])] $
+           at "f" Apply "<.>" :@ "p" :@ "x" =:= at "f" Applicative "<*>" :@ "p" :@ "x"
+      ,Spec ''Pair_Unit $
          Law "Unit preservation" [ForAll ("pair" :| ["point","a","b"])] $
            "pair" :@ ("point" :@ "a") :@ ("point" :@ "b") =:= "point" :@ (fn QPair :@ "a" :@ "b")
       ,Spec ''Pair_RightUnit $

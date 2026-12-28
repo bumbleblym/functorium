@@ -921,6 +921,22 @@
     "evidence": []
   },
   {
+    "slug": "io-units",
+    "headline": "IO rejection already uses zero",
+    "subject": "Zero",
+    "category": "Observation",
+    "argument": "Inplus IO delegates through WrappedFunctor to Plus.zero. Both throw ErrorCall \"zero\" before producing a value. Stopping on the first exception made the checker report a false disagreement. Comparing both traces and exception types vindicates the proposed invariant agreement on IO. Alternative.empty throws an IOException instead. That separate mismatch remains.",
+    "cites": [
+      "law/Zero/Invariant zero",
+      "law/Zero/Agreement with Alternative",
+      "method/Inplus.reject",
+      "method/Plus.zero",
+      "method/Alternative.empty"
+    ],
+    "basis": "Argument",
+    "evidence": []
+  },
+  {
     "slug": "reduction",
     "subject": "Invariant",
     "category": "Parallel",
@@ -2008,18 +2024,36 @@
   },
   {
     "slug": "map-separates",
-    "headline": "Intersection can preserve join without a monad",
+    "headline": "An infinite key space separates Bind × Zip from zippy monads",
     "subject": "Bind × Zip",
-    "argument": "For Map k, join looks up each outer key again inside its own row. Pairing by intersection before join and pairing after join both keep k exactly when both outer maps contain k and both rows contain k. They return the same ordered pair. Map has a zippy Apply and Bind. The general finite Map has no pure supplying a value at every possible key, so it separates Bind × Zip from zippy monads. The bounded trials use both Boolean keys.",
-    "basis": "Argument",
+    "argument": "Map joins by looking up the same key twice. Intersection commutes with this diagonal lookup. For Map Integer, every candidate pure is finite. A singleton at a missing key refutes the unit law. Map Bool goes the other way on the unit question. Fill both keys to define pure, then use diagonal bind. At each key these are the Maybe monad laws and application agrees with intersection. This construction needs no generic Monad instance for Map.",
+    "basis": "Experiment",
     "category": "Separator",
     "cites": [
-      "note/missing-compatibility",
       "law/BindPair/Join preserves pairing",
-      "law/Bind/Agreement with Apply",
-      "law/Product/Agreement of compatible pairings",
+      "law/Product/Left unit",
+      "method/Zip.zip",
       "edge/BindPair/Bind × Zip"
     ],
+    "evidence": [
+      "map-unit",
+      "map-partial-unit"
+    ]
+  },
+  {
+    "slug": "zippy-join",
+    "headline": "A zippy monad can fail to preserve join",
+    "subject": "Bind × Zip",
+    "category": "Separator",
+    "argument": "Here zippy means mzip agrees with monadic application. Writer and ExceptT pass that test. In Writer, put [False] in the first inner log and [True] in the second outer log. Pairing first gives [True,False], joining first gives [False,True]. ExceptT Bool Identity instead selects different first errors. Writer also duplicates logs on the diagonal, whereas ExceptT passes the diagonal test. Neither can reorder effects without changing bind. Join preservation therefore selects a proper refinement of Bind with a zip. Together with Map Integer this makes Bind × Zip and zippy monads incomparable.",
+    "cites": [
+      "law/Product/Agreement of compatible pairings",
+      "law/BindPair/Join preserves pairing",
+      "law/ZipPair/Diagonal",
+      "method/MonadZip.mzip",
+      "note/map-separates"
+    ],
+    "basis": "Argument",
     "evidence": []
   },
   {
@@ -2035,6 +2069,39 @@
       "method/Key.Zip.zip",
       "method/MonadZip.mzip"
     ],
+    "evidence": []
+  },
+  {
+    "slug": "cofree-application",
+    "headline": "Cofree Maybe applies at two different lengths",
+    "subject": "Product",
+    "category": "Observation",
+    "argument": "The proposed coherence is conventional. Semigroupoids describes Apply as application without pure, but gives no equation between dictionaries. In free 5.2 a singleton function applied to a two-position chain gives one position with <.> and two with <*>. On Maybe, bind takes the first available tail, so ap preserves the existing monadic meaning. Define <.> by <*> and derive both sequencing projections from it. Composition follows from Applicative composition, and positional mzip remains independent. This is a repair on this carrier, not a uniform change for every Cofree f. We classify the mismatch as an instance bug under the proposal. The upstream discussion already raised the Apply conflict in free issue 36.",
+    "cites": [
+      "law/Product/Agreement with Applicative",
+      "law/Applicative/Composition",
+      "method/MonadZip.mzip"
+    ],
+    "basis": "Experiment",
+    "evidence": [
+      "cofree-old",
+      "cofree-repair"
+    ],
+    "report": "https://github.com/ekmett/free/issues/36#issuecomment-30728047"
+  },
+  {
+    "slug": "repair-or-boundary",
+    "subject": "Product",
+    "category": "Explanation",
+    "headline": "A broken agreement needs a carrier-by-carrier diagnosis",
+    "argument": "First try to repair the instance while preserving its meaning and its other lawful operations. A coherent repair points to an instance bug. If no repair exists, one natural carrier already marks a boundary. Split a class when those carriers follow a consistent alternative. More failures add evidence. They do not decide the diagnosis. Compare the two applications on Cofree Maybe with the effect ordering forced by Writer.",
+    "cites": [
+      "law/Product/Agreement with Applicative",
+      "note/cofree-application",
+      "note/zippy-join",
+      "note/io-units"
+    ],
+    "basis": "Criterion",
     "evidence": []
   }
 ]

@@ -19634,7 +19634,7 @@
           "date": "2026-12-28T09:01:00Z",
           "supersedes": 225,
           "entry": {
-            "quotationText": "An affine traversal uses One to return an empty shape and mapping to return an occupied one.",
+            "quotationText": "An affine traversal uses One to return an empty shape and mapping to return an occupied one. Thus f a ≅ f₀ + f₁ × a. Nothing, Proxy and Const have zero positions. Just and Identity have one.",
             "attributions": [
               [
                 {
@@ -20133,6 +20133,41 @@
                   "attitude": "States",
                   "polarity": "Fails",
                   "witness": "model/class/UnitalSum/NOR"
+                }
+              ]
+            ],
+            "references": [],
+            "notes": []
+          }
+        },
+        {
+          "date": "2026-12-28",
+          "entry": {
+            "quotationText": "Where a carrier has both dictionaries, require application to agree. This is a proposed coherence obligation, stronger than either dictionary alone.",
+            "attributions": [
+              [
+                {
+                  "kind": "lawAt",
+                  "contents": [
+                    {
+                      "lawOwner": {
+                        "set": "Product"
+                      },
+                      "lawName": "Agreement with Applicative"
+                    },
+                    {
+                      "kind": "every"
+                    },
+                    "Strictly"
+                  ]
+                },
+                {
+                  "attitude": "States",
+                  "polarity": "Holds",
+                  "original": [
+                    "Proposed",
+                    "Structural"
+                  ]
                 }
               ]
             ],

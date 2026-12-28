@@ -102,7 +102,7 @@ deductions =
     "Split on the two orders and commute addition."],inclusion max)]
 
 data Note = Note { slug :: Text, subject :: Text, headline :: Text, argument :: Text,
-                   category :: Text, basis :: Text, cites :: [Text], evidence :: [Text] }
+                   report :: Maybe Text, category :: Text, basis :: Text, cites :: [Text], evidence :: [Text] }
   deriving (Generic)
 instance FromJSON Note
 instance ToJSON Note

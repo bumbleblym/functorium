@@ -20,6 +20,7 @@ import Data.Foldable (toList)
 import Data.Functor.Compose (Compose(..))
 import Data.Functor.Identity (Identity(..))
 import Data.Functor.Product (Product(..))
+import Control.Exception (ErrorCall(..), try)
 import Data.IORef
 import System.IO.Error (tryIOError)
 import Data.List (subsequences,mapAccumL)
@@ -123,11 +124,14 @@ effects = do
     [Skeleton 1 (\xs -> action xs ts) | ts <- logs]
     (\v -> do
       writeIORef logRef []
-      result <- tryIOError v
+      -- Observe a thrown action on each side independently. Keep the
+      -- event log and exception class, ignoring ErrorCall stack locations.
+      result <- try (tryIOError v)
       ts <- readIORef logRef
       pure $ case result of
-        Left e -> View False (shown (ts,show e)) []
-        Right x -> View False (shown ts) [x])
+        Left (ErrorCall msg) -> View False (shown ts <> " ErrorCall " <> shown msg) []
+        Right (Left e) -> View False (shown ts <> " IOException " <> shown e) []
+        Right (Right x) -> View False (shown ts) [x])
 
 -- One ground realisation per head. Dictionary discovery and the methods
 -- tested at each realisation are independent of these input constructors.

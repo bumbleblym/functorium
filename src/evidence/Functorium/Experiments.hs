@@ -3,6 +3,9 @@
 -- needs an actual failing input. No finite sample proves a general identity.
 module Functorium.Experiments (Experiment(..), trials, validate, observation) where
 
+import Control.Comonad.Cofree (Cofree(..))
+import Control.Monad (ap)
+import Data.Functor.Apply ((<.>))
 import Control.Monad.Zip (mzip)
 import Control.Comonad ((<@>))
 import Control.Applicative (ZipList(..), (<|>))
@@ -62,6 +65,9 @@ trials =
       lens = [0..24] :: [Int]
       pos = drop 1 lens
       opts = Nothing:map Just bits
+      chain (a:|as) = foldr (\b rest -> b :< Just rest) (last (a:as) :< Nothing) (init (a:as))
+      total a = M.fromList [(k,a) | k<-bits]
+      units point v = (fst <$> Z.zip v (point ()))==v && (snd <$> Z.zip (point ()) v)==v
       maps = [M.fromList [(k,v) | (k,Just v)<-zip bits vs] | vs<-sequence [opts,opts]]
       nes = [x:|xs | x:xs<-ls]
       sample k = observation k "Boolean lists of length 0–3" True ls
@@ -90,7 +96,17 @@ trials =
       orders = [(a,b) | a<-[LT,EQ,GT],b<-[LT,EQ,GT]]
       lexicographic (a,b) = Comparison (\x y -> if x==y then EQ else if x then a else b)
   in
-  [ observation "join-lists" "Two ragged lists with the same flattened length" False
+  [ observation "map-unit" "All partial Boolean maps over Boolean keys, with a total point" True maps (units total)
+  , observation "map-partial-unit" "The same maps with a point missing True" False maps (units (M.singleton False))
+  , observation "cofree-old" "All pairs of nonempty Boolean chains through length three, recursive Apply" False
+      (pairs nes) (\(a,b) -> let p=(,) <$> chain a; x=chain b in (p <.> x)==(p <*> x))
+  , observation "cofree-repair" "All triples of nonempty Boolean chains through length three, application by ap" True
+      [(a,b,c) | a<-nes,b<-nes,c<-nes] (\(a,b,c) ->
+        let p=(/=) <$> chain a; q=(==) <$> chain b; x=chain c
+        in ap p x==(p <*> x) && ap (pure id) x==x &&
+           ap (ap (fmap (.) p) q) x==ap p (ap q x) &&
+           ap (const <$> chain a) x==(chain a <* x) && ap (flip const <$> p) x==(p *> x))
+  , observation "join-lists" "Two ragged lists with the same flattened length" False
       [([[1],[2,3]],[[4,5],[6]]) :: ([[Int]],[[Int]])]
       (\(x,y) -> mzip (concat x) (concat y) == concat (zipWith mzip x y))
   , observation "extended-distribution" "All triples of Boolean lists of length 0–3, left overlay" True xs3 (\(x,y,z)->partial x y z)

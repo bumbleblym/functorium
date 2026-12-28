@@ -342,6 +342,19 @@ if (hasLayers) {
     for(const method of methods) assert.deepEqual(Object.keys(slotsByName).filter(k=>slotsByName[k].fillers.includes(method)),[unit],method)
   }
   const trials=Object.values(slotsByName).flatMap(s=>s.trials)
+  const trial=(head,law,...methods)=>trials.find(t=>t.domain.startsWith(head+' ·') &&
+    t.law.lawName===law && t.methods.join('/')===methods.join('/'))
+  assert.equal(trial('IO','Invariant zero','Plus.zero','Inplus.reject').failure,null)
+  assert.match(trial('IO','Agreement with Alternative','Plus.zero','Alternative.empty').failure,/ErrorCall.*≠.*IOException/)
+  assert.equal(trial('Cofree Maybe','Agreement with Applicative','Apply.<.>','Applicative.<*>').difference,'count')
+  assert.equal(trial('Identity','Agreement with Applicative','Apply.<.>','Applicative.<*>').failure,null)
+  for(const name of ['Writer [Bool]','Lazy Writer [Bool]','ExceptT Bool Identity']){
+    assert.equal(trial(name,'Agreement of compatible pairings','MonadZip.mzip','Applicative.<*>').failure,null)
+    assert.match(trial(name,'Join preserves pairing','MonadZip.mzip').failure,
+      name.includes('Writer')?/True,False.*≠.*False,True/:/Left True.*≠.*Left False/)
+  }
+  for(const [experiment,pass] of Object.entries({'cofree-old':false,'cofree-repair':true,'map-unit':true,'map-partial-unit':false}))
+    assert.equal(catalogue.findings.experiments[experiment].counterexample===null,pass)
   const atList=(m,n)=>trials.find(t=>t.methods[0]===m&&t.domain.startsWith('[] ')&&t.law.lawName===n)
   for(const m of ['Applicative.pure','Repeat.repeat','Apply.<.>','Zip.zip']) assert.equal(atList(m,'Naturality').failure,null)
   assert(atList('Apply.<.>','Diagonal').failure)
