@@ -11,13 +11,14 @@ import Control.Comonad ((<@>))
 import Control.Applicative (ZipList(..), (<|>))
 import Data.Functor.Const (Const(..))
 import Data.Crosswalk (Crosswalk(..))
+import Data.Functor.Classes (Eq1,Show1)
 import Data.Functor.Compose (Compose(..))
 import Data.Functor.Contravariant (Comparison(..), Equivalence(..), Op(..), Predicate(..))
 import "semigroupoids" Data.Functor.Contravariant.Divise (divise)
 import Data.List (permutations, subsequences)
 import Data.List.NonEmpty (NonEmpty(..))
 import qualified Data.Map.Strict as M
-import Data.Semialign (align,alignWith,nil)
+import Data.Semialign (Align,align,alignWith,nil)
 import Data.Semigroup (Max(..), Sum(..))
 import qualified Data.Sequence as Seq
 import qualified Data.Set as S
@@ -37,6 +38,12 @@ instance Apply Repaired where
 -- is available when every effect is nil, exactly as Empty requires.
 newtype Padded t u a = Padded (Compose t u a) deriving (Functor,Foldable)
 instance (Crosswalk t,Crosswalk u) => Crosswalk (Padded t u) where
+  -- Walk directly, independently of sequencing a pre-mapped structure.
+  crosswalk f (Padded (Compose rows)) = Padded . Compose <$> crosswalk visit rows
+    where
+      seed = foldr (\row acc -> foldr (alignWith (these id id const) . f) acc row) nil rows
+      visit row | null row = (\a -> a <$ row) <$> seed
+                | otherwise = crosswalk f row
   sequenceL (Padded whole@(Compose rows)) = Padded . Compose <$> crosswalk visit rows
     where
       seed = foldr (alignWith (these id id const)) nil whole
@@ -45,6 +52,48 @@ instance (Crosswalk t,Crosswalk u) => Crosswalk (Padded t u) where
 
 unpad :: Padded t u a -> Compose t u a
 unpad (Padded x) = x
+
+-- Hold the actions fixed while varying both layers. Compare with the
+-- library even at keys missing from one or more nonempty rows.
+auditCompose :: (Crosswalk t,Crosswalk u,Eq1 t,Eq1 u,Show1 t,Show1 u)
+             => Text -> Text -> [Compose t u Bool] -> [Maybe Bool] -> [[Bool]] -> [M.Map Bool Bool] -> [Experiment]
+auditCompose suffix carrier xs opts lists maps =
+  [ observation ("compose-stock" <> suffix) ("Identity on stock " <> carrier) False xs (identityAt (crosswalk Just))
+  , observation ("compose-padded" <> suffix) ("Identity on padded " <> carrier) True xs
+      (identityAt (fmap unpad . crosswalk Just . Padded))
+  ] ++ effects "" "Maybe" opts ++ effects "-list" "list (length 0–2)" lists ++ effects "-map" "Map Bool" maps
+  where
+    identityAt walk x = walk x == if null x then Nothing else Just x
+    effects :: (Align f, Eq1 f, Show1 f) => Text -> Text -> [f Bool] -> [Experiment]
+    effects key name fs =
+      let cases = [(x,l,r) | x <- xs, (l,r) <- pairs fs]
+          domain = carrier <> ", all Boolean to " <> name <> " Boolean actions"
+          act l r b = if b then r else l
+          padded g x = fmap unpad (crosswalk g (Padded x))
+      in [ observation ("compose-laws" <> suffix <> key) ("Empty and Mapping on padded " <> domain) True cases $
+             \(x,l,r) -> let g = act l r
+                             empty = const (nil `asTypeOf` l)
+                         in padded empty x == nil && padded g x == fmap unpad (sequenceL (g <$> Padded x))
+         , observation ("compose-agree" <> suffix <> key) ("Stock agrees without empty rows on " <> domain) True
+             (filter (\(Compose rows,_,_) -> all (not . null) rows) cases) $
+             \(x,l,r) -> padded (act l r) x == crosswalk (act l r) x
+         ]
+
+-- In the second column (or at key True), False has no contribution.
+-- Padding keeps Nothing but drops Just False. Check both actual outputs
+-- before reporting the disagreement so unrelated changes cannot pass.
+sparse :: (Align f, Eq1 f, Show1 f) => Text -> Text -> (Bool -> f Bool)
+       -> (Compose [] Maybe Bool -> Compose [] Maybe Bool -> f (Compose [] Maybe Bool)) -> [Experiment]
+sparse key domain action columns =
+  let x = Compose [Nothing,Just False,Just True]
+      stock = crosswalk action x
+      padded = unpad <$> crosswalk action (Padded x)
+      output = [(stock,padded)]
+  in [ observation ("compose-columns-" <> key) ("Contributors at both " <> domain) True output $
+         \(s,p) -> s == columns (Compose [Just False,Just True]) (Compose [Just True]) &&
+                   p == columns x (Compose [Nothing,Just True])
+     , observation ("compose-difference-" <> key) ("Stock vs padding at " <> domain) False output (uncurry (==))
+     ]
 
 data Experiment = Experiment Text Text Int (Maybe Text) Bool deriving (Show,Eq)
 
@@ -97,8 +146,8 @@ trials =
       lens = [0..24] :: [Int]
       pos = drop 1 lens
       opts = Nothing:map Just bits
-      nested = [Compose xs | n <- [0..3::Int], xs <- sequence (replicate n opts)]
-      identityAt walk x = walk x == if null x then Nothing else Just x
+      rows ys = [xs | n <- [0..3::Int], xs <- sequence (replicate n ys)]
+      short = filter ((<=2) . length) ls
       chain (a:|as) = foldr (\b rest -> b :< Just rest) (last (a:as) :< Nothing) (init (a:as))
       total a = M.fromList [(k,a) | k<-bits]
       units point v = (fst <$> Z.zip v (point ()))==v && (snd <$> Z.zip (point ()) v)==v
@@ -169,17 +218,14 @@ trials =
       (\(x,y,z)->let op a _=a; extend f as=f as <$ as in
         op (op x y) z==op x (op y z) && extend length (extend reverse x)==extend (length . extend reverse) x &&
         (fmap fst (liftPair x y),fmap snd (liftPair x y))==unzip (liftPair x y))
-  , observation "compose-stock" "Standard Compose on lists of 0–3 optional Booleans" False nested
-      (identityAt (crosswalk Just))
-  , observation "compose-padded" "Padded Compose on lists of 0–3 optional Booleans" True nested
-      (identityAt (fmap unpad . crosswalk Just . Padded))
-  , observation "compose-laws" "Empty and Mapping for padded Compose, all Boolean to optional Boolean functions" True
-      [(x,f,t) | x <- nested, (f,t) <- pairs opts] (\(x,f,t) ->
-        let g b = if b then t else f
-            walk h = unpad <$> crosswalk h (Padded x)
-        in walk (const (Nothing :: Maybe Bool)) == Nothing &&
-           walk g == fmap unpad (sequenceL (g <$> Padded x)))
-  , observation "nil-countermodel" "Both operations return nil on nonempty Boolean lists" True (drop 1 ls)
+  ] ++ auditCompose "" "Compose [] Maybe (0–3 rows)" (map Compose (rows opts)) opts short maps
+    ++ auditCompose "-lists" "Compose [] [] (0–3 rows of length 0–2)" (map Compose (rows short)) opts short maps
+    ++ auditCompose "-seq" "Compose Seq Maybe (0–3 rows)" (map (Compose . Seq.fromList) (rows opts)) opts short maps
+    ++ sparse "list" "list positions" (\b -> if b then [True,True] else [False]) (\a b -> [a,b])
+    ++ sparse "map" "Map keys" (\b -> if b then total True else M.singleton False False)
+         (\a b -> M.fromList [(False,a),(True,b)])
+    ++
+  [ observation "nil-countermodel" "Both operations return nil on nonempty Boolean lists" True (drop 1 ls)
       (independent (\_ _ -> Nothing) False True)
   , observation "nil-sequence" "Standard crosswalk with sequenceL constantly nil on nonempty Boolean lists" True (drop 1 ls)
       (independent crosswalk True False)

@@ -13,6 +13,7 @@ module Functorium.Law.Examples (observeBook, observe_Crosswalk_Identity, instanc
 
 import Control.Exception (ErrorCall (..), try, throwIO)
 import Control.Monad (unless)
+import Data.Functor.Compose (Compose(..))
 import Data.Functor.Identity (Identity (..))
 import Data.IORef
 import qualified Data.List.NonEmpty as NE
@@ -145,8 +146,30 @@ proposalTrials record =
               columns = fmap Rows (NE.toList (NE.transpose rows))
           in l (Rows rows) == r (Rows rows) && a (Rows rows) == b (Rows rows) &&
              point (Rows (NE.head rows)) == just (Rows (NE.head rows)) && equalSides agreement && walk NE.toList (Rows rows) == columns
+      -- The inner walk sends Just to Just, so the outer walk sees
+      -- exactly the action its own identity applies to. Sequence the
+      -- same ragged columns independently by transposing twice.
+      composed = record "class/Crosswalk1" "Compose NonEmpty NonEmpty"
+        "Nonempty Boolean rows and both action outputs of length one or two" $
+        let outputs = axis (nonempty bits)
+        in checkDomain (axis (nonempty (nonempty bits)) `cross` outputs `cross` outputs) $ \((rows,l),r) ->
+          let x = Compose (Rows (Rows <$> rows))
+              act bit = if bit then r else l
+              step f (Rows xs) = Rows <$> crosswalk1 f xs
+              walk f (Compose xs) = Compose <$> step (step f) xs
+              transpose (Rows xs) = Rows <$> NE.transpose xs
+              seqL (Compose xs) = Compose <$> transpose (transpose <$> xs)
+              Sides _ _ point just = observe_Crosswalk1_Identity walk
+              Sides _ _ lhs rhs = observe_Crosswalk1_Sequencing walk seqL
+              Sides _ _ a b = observe_Crosswalk1_Mapping walk seqL act
+              Sides _ _ u v = observe_Crosswalk1_Agreement walk (NE.toList . act) x
+              ys = act <$> x
+          in fmap getCompose (point x) == fmap getCompose (just x) &&
+             fmap getCompose (lhs ys) == fmap getCompose (rhs ys) &&
+             fmap getCompose (a x) == fmap getCompose (b x) &&
+             fmap getCompose u == fmap getCompose v
   in products "Cartesian lists" (\xs ys -> (,) <$> xs <*> ys) ++ products "Pointwise lists" zip ++
-     [walks "NonEmpty" id,walks "Reversed sequence" NE.reverse] ++
+     [walks "NonEmpty" id,composed,walks "Reversed sequence" NE.reverse] ++
      [record "class/BindPair" "Discard both" "All pairs of nested optional Booleans" $
        let vs = axis (Nothing : map Just options)
        in checkDomain (vs `cross` vs) (equalSides . uncurry (observe_Bind_Pairing (\_ _ -> Nothing)))] ++

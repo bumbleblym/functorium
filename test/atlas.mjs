@@ -57,7 +57,9 @@ const raw = sourceViews(wire)
     }
     const walks=runs('Crosswalk','Identity')
     assert.deepEqual(new Set(walks.map(t=>key(t.head))),new Set(raw.concepts.Crosswalk.instances.map(i=>key(i.key))))
-    assert(walks.some(t=>t.domain.startsWith('Compose [] Maybe ·')&&t.difference==='shape'))
+    const nested=walks.find(t=>t.domain.startsWith('Compose [] Maybe ·')&&t.difference==='shape')
+    assert(nested?.failure)
+    assert.equal(catalogue.lawCases.find(o=>o.supportId===nested.failure)?.judgement.verdict,'LawBoundary')
     assert(walks.some(t=>t.domain.startsWith('[] ·')&&!t.failure&&t.cases===4))
   }
   const rows=raw.lawBook.shapeTrials

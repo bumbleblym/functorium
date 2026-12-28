@@ -899,9 +899,9 @@
     "slug": "crosswalk-just",
     "subject": "Crosswalk",
     "category": "Observation",
-    "headline": "Compose can keep the empty rows",
-    "argument": "The standard instance fails the proposed identity. The inner Nothing becomes nil and the outer list drops that row. Empty and Mapping allow this. A different instance can satisfy both laws and the identity. Align all effects to get a shared seed. At each empty row, map its empty shape over the seed. Walk populated rows as usual. With Just, one contributing position now keeps every row. With none the seed is nil. This preserves the proposed identity when both components satisfy it, although nesting their walks directly does not. For nonempty shapes the condition is simply crosswalk1 Just ≡ Just.",
-    "example": "crosswalk Just (Compose [Nothing, Just ()])\n  ≡ Just (Compose [Just ()])",
+    "headline": "The Crosswalk identity does not compose",
+    "argument": "Each layer passes the proposed identity on its own. In semialign’s nested walk, an empty inner row returns nil and the outer walk drops it. Padding restores the row for Just and passes Empty and Mapping in these trials. It changes the meaning of alignment, though. Give False only the first key and True both keys. At the second key padding keeps the empty row but drops the populated row missing that key. This happens with both list positions and Map keys. Without empty rows the walks agree. The counterexample limits the proposed identity. For Crosswalk1 the inner equation crosswalk1 Just ≡ Just gives the outer walk Just again, so the identity composes.",
+    "example": "crosswalk Just (Compose [Nothing, Just ()])\n  ≡ Just (Compose [Just ()])\n\nrows = Compose [Nothing, Just False, Just True]\nf False = [False]\nf True  = [True, True]\n\n-- Second column of crosswalk f rows\n-- stock    Compose [Just True]\n-- padded   Compose [Nothing, Just True]",
     "cites": [
       "note/align-effect",
       "law/Traversable/Identity",
@@ -911,7 +911,22 @@
       "law/Crosswalk1/Identity"
     ],
     "basis": "Experiment",
-    "evidence": ["compose-stock", "compose-padded", "compose-laws"],
+    "evidence": [
+      "compose-stock", "compose-padded",
+      "compose-laws", "compose-agree",
+      "compose-laws-list", "compose-agree-list",
+      "compose-laws-map", "compose-agree-map",
+      "compose-stock-lists", "compose-padded-lists",
+      "compose-laws-lists", "compose-agree-lists",
+      "compose-laws-lists-list", "compose-agree-lists-list",
+      "compose-laws-lists-map", "compose-agree-lists-map",
+      "compose-stock-seq", "compose-padded-seq",
+      "compose-laws-seq", "compose-agree-seq",
+      "compose-laws-seq-list", "compose-agree-seq-list",
+      "compose-laws-seq-map", "compose-agree-seq-map",
+      "compose-columns-list", "compose-difference-list",
+      "compose-columns-map", "compose-difference-map"
+    ],
     "place": {
       "kind": "child",
       "parent": "crosswalk-independent"

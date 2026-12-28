@@ -576,6 +576,7 @@ checkHierarchy = do
   check "nonempty alignment needs no nil and rejects jointly reversed operations by agreement" $
     let (_,_,_,ts) = H.assessments graph Map.! "class/Crosswalk1"
     in (["NonEmpty"],Checked,Passed,Witness) `elem` ts &&
+       (["Compose NonEmpty NonEmpty"],Checked,Passed,Witness) `elem` ts &&
        (["Reversed sequence"],Checked,Passed,Contrast) `elem` ts &&
        all (\(a,b) -> any (\(p,q,_) -> (p,q)==(a,b)) (H.added graph))
          [("Crosswalk","Crosswalk1"),("Foldable1","Crosswalk1"),

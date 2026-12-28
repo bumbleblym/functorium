@@ -21388,6 +21388,32 @@
             "notes": [],
             "references": []
           }
+        },
+        {
+          "date": "2026-12-28T13:47:00Z",
+          "supersedes": 365,
+          "entry": {
+            "quotationText": "The proposed identity does not compose. Padding restores it but changes which rows survive at each list position and Map key. This bounds the identity, since semialign’s nested walk already satisfies Empty and Mapping.",
+            "attributions": [
+              [{"kind": "lawAt", "contents": [{"lawOwner": {"class": "Crosswalk"}, "lawName": "Identity"}, {"kind": "heads", "contents": [["base:Data.Functor.Compose.Compose a b"]]}, "Strictly"]}, {"attitude": "States", "polarity": "Fails", "disposition": "LawBoundary"}]
+            ],
+            "notes": [],
+            "references": []
+          }
+        },
+        {
+          "date": "2026-12-28T13:47:01Z",
+          "entry": {
+            "quotationText": "Crosswalk1 identity composes. The inner walk sends Just to Just, so the outer walk receives Just again.",
+            "attributions": [
+              [
+                {"kind": "modelAt", "contents": ["class/Crosswalk1", "Compose NonEmpty NonEmpty"]},
+                {"attitude": "States", "polarity": "Holds", "witness": "model/class/Crosswalk1/Compose NonEmpty NonEmpty"}
+              ]
+            ],
+            "notes": [],
+            "references": []
+          }
         }
       ]
     }

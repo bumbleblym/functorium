@@ -127,12 +127,27 @@ assert(find('note/coherence').lines.some(l=>l.includes('StoreT')))
 assert(find('note/ownership').lines.some(l=>/exception.*ErrorCall/.test(l)))
 assert(find('note/cofree-point').lines.some(l=>/Nothing/.test(l)))
 const point=find('note/crosswalk-independent').children.find(n=>n.id==='note/crosswalk-just')
-assert(point.example.includes('Compose [Nothing, Just ()]') && point.text.includes('shared seed'))
-assert(findings.experiments['compose-stock'].counterexample)
-for(const name of ['compose-laws','compose-padded']){
-  const test=findings.experiments[name]
-  assert(!test.counterexample && test.cases>1 && point.lines.some(x=>x.includes(test.domain)))
+assert(point.example.includes('Compose [Nothing, Just ()]') && point.example.includes('Compose [Nothing, Just True]'))
+assert(point.text.includes('limits the proposed identity'))
+function checkWalk(key,cases,differs){
+  const t=findings.experiments[key]
+  assert.equal(t.cases,cases,key)
+  assert.equal(Boolean(t.counterexample),differs,key)
+  assert(point.lines.some(x=>x.includes(t.domain)),key)
 }
+for(const [carrier,rows,populated] of [['',40,15],['-lists',400,259],['-seq',40,15]]){
+  checkWalk('compose-stock'+carrier,rows,true)
+  checkWalk('compose-padded'+carrier,rows,false)
+  for(const [effect,actions] of [['',9],['-list',49],['-map',81]]){
+    checkWalk('compose-laws'+carrier+effect,rows*actions,false)
+    checkWalk('compose-agree'+carrier+effect,populated*actions,false)
+  }
+}
+for(const effect of ['list','map']){
+  checkWalk('compose-columns-'+effect,1,false)
+  checkWalk('compose-difference-'+effect,1,true)
+}
+assert(point.lines.some(x=>x.includes('Compose NonEmpty NonEmpty')))
 assert(point.text.includes('crosswalk1 Just')&&point.lines.some(x=>x.includes('shape differs')))
 assert(!find('note/shape-only')&&find('note/old-zip').children.some(c=>c.id==='note/shape-only'))
 assert.match(find('note/square-zero').example,/data Jet[\s\S]*liftA2 \(,\)/)
