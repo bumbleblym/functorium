@@ -1035,6 +1035,12 @@ Check its menu position in flight and return to the pad with it open.
 During departure
 check that the title clears before the reading appears. Regenerate
 the planets in reverse order and vary prerequisite and completion data.
+When adding a finding or changing its kind or status, run
+`node build.mjs --modules` in the web shell and commit the new
+reservations in `web/modules.json`. Keep old entries. Check first-parent
+history for slot changes and render the complete inventory again with a
+colliding, earlier identifier to verify that every drawing stays the same.
+
 When adding milestones, run `node build.mjs --planets` to reserve permanent
 slots in `web/planets.json`. Commit the generated additions. Keep old slots,
 including those of any removed milestones. The Node review reads each

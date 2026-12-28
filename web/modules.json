@@ -1,0 +1,100 @@
+{
+  "Implication/Argued": {
+    "note/catch-selects": 23,
+    "note/invariant-layer": 14,
+    "note/split-sum": 12,
+    "note/triple": 35,
+    "note/union-diagonal": 18,
+    "note/zip-polynomial": 15
+  },
+  "Observation/Checked": {
+    "note/cofree-application": 8,
+    "note/cofree-point": 22,
+    "note/crosswalk-independent": 9,
+    "note/extended": 16,
+    "note/free-maps": 17,
+    "note/lex": 18,
+    "note/ownership": 6,
+    "note/reconstruction": 3
+  },
+  "Parallel/Checked": {
+    "note/cube": 4
+  },
+  "Parallel/Conjectured": {
+    "note/closed-independent": 1,
+    "note/mixed-comonad": 13
+  },
+  "Implication/Conjectured": {
+    "note/rectangular": 6
+  },
+  "Parallel/Argued": {
+    "note/align-effect": 25,
+    "note/expo": 18,
+    "note/four-pairings": 21,
+    "note/shape-duality": 17,
+    "note/shape-order": 24,
+    "note/square-zero": 28,
+    "note/these-day": 26,
+    "note/two-points": 27
+  },
+  "Separator/Checked": {
+    "note/map-separates": 3,
+    "note/missing-compatibility": 32,
+    "note/old-zip": 12
+  },
+  "Implication/Checked": {
+    "note/coherence": 4
+  },
+  "Observation/Proved": {
+    "note/position-band": 4
+  },
+  "Class/Checked": {
+    "class/Branch": 1,
+    "class/Fallback": 2
+  },
+  "Law/Checked": {
+    "law/Alt/Distribution over argument choice": 5,
+    "law/Alt/Left catch": 25,
+    "law/Alt/Left distribution (Apply)": 22,
+    "law/Alt/Right distribution with Bind": 13,
+    "law/Alt/Right distribution with Monad": 6,
+    "law/Applicative/Inject after discard": 29,
+    "law/Applicative/Pair after projection": 7,
+    "law/Applicative/Project after pairing": 23,
+    "law/Crosswalk/Identity": 24,
+    "law/MonadFail/Failure as zero": 35,
+    "law/Product/Agreement with Applicative": 8,
+    "law/SingletonShape/Singleton shape": 9,
+    "law/Zip/Converse distribution": 26
+  },
+  "ClassErratum/Argued": {
+    "note/hom-set": 24,
+    "note/sequencing": 19,
+    "note/zero-identity": 17
+  },
+  "LawErratum/Argued": {
+    "erratum/Alt/Right distribution with Bind/semigroupoids/6.0.2/Data.Functor.Alt/116": 16,
+    "erratum/Alt/Right distribution with Monad/semigroupoids/6.0.2/Data.Functor.Alt/117": 25,
+    "erratum/ArrowLoop/Extension/ghc-internal/9.1204.0/GHC.Internal.Control.Arrow/428": 29,
+    "erratum/Cochoice/unleft · reassociation/profunctors/5.6.3/Data.Profunctor.Choice/303": 20,
+    "erratum/Cochoice/unleft · sliding/profunctors/5.6.3/Data.Profunctor.Choice/302": 15,
+    "erratum/Cochoice/unright · reassociation/profunctors/5.6.3/Data.Profunctor.Choice/324": 5,
+    "erratum/Cochoice/unright · sliding/profunctors/5.6.3/Data.Profunctor.Choice/323": 19,
+    "erratum/Conclude/Left identity on the live branch/semigroupoids/6.0.2/Data.Functor.Contravariant.Conclude/79": 17,
+    "erratum/Conclude/Right identity on the live branch/semigroupoids/6.0.2/Data.Functor.Contravariant.Conclude/79": 10,
+    "erratum/Costrong/unfirst · reassociation/profunctors/5.6.3/Data.Profunctor.Strong/339": 11,
+    "erratum/Costrong/unsecond · reassociation/profunctors/5.6.3/Data.Profunctor.Strong/352": 3,
+    "erratum/Decidable/Reassociate choices/contravariant/1.5.6/Data.Functor.Contravariant.Divisible/601": 12,
+    "erratum/Distributive/Collection through Identity/distributive/0.6.3/Data.Distributive/81": 9,
+    "erratum/Distributive/Monadic collection/distributive/0.6.3/Data.Distributive/98": 35,
+    "erratum/Foldable1/Left reduction/base/4.21.3.0/Data.Foldable1/255": 30,
+    "erratum/Foldable1/Right reduction/base/4.21.3.0/Data.Foldable1/194": 13,
+    "erratum/Foldable1/Strict left reduction/base/4.21.3.0/Data.Foldable1/215": 34,
+    "erratum/FoldableWithIndex/Forget indices in foldl'/indexed-traversable/0.1.5/WithIndex/154": 23,
+    "erratum/Key.Zip/Symmetry/keys/3.12.5/Data.Key/214": 0,
+    "erratum/Traversable/Empty constant traversal/base/4.21.3.0/Data.Traversable/842": 21,
+    "erratum/Traversable/List multiplicity/base/4.21.3.0/Data.Traversable/211": 18,
+    "erratum/Witherable/Composition/witherable/0.5/Witherable/122": 14,
+    "erratum/Zip/Combining/semialign/1.3.1.1/Data.Semialign.Internal/218": 31
+  }
+}

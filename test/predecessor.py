@@ -233,13 +233,36 @@ def check_changes():
             raise AssertionError('Accepted an invented or missing change at ' + m['id'])
 
 
-def keep_slots(previous, current):
+def keep_slots(previous, current, label="Planet"):
     slots = list(current.values())
     if (any(type(n) is not int or n < 0 for n in slots) or len(set(slots)) != len(slots)):
-        raise ValueError('Invalid or reused planet slot')
+        raise ValueError(f'Invalid or reused {label} slot')
     for name, slot in previous.items():
         if current.get(name) != slot:
-            raise ValueError(f'Planet {name} must retain slot {slot}, even in retirement')
+            raise ValueError(f'{label} {name} must retain slot {slot}, even in retirement')
+
+
+def check_modules():
+    def retain(previous, current):
+        for group in previous.keys() | current.keys():
+            keep_slots(previous.get(group, {}), current.get(group, {}), f'Module {group}')
+
+    registry = 'web/modules.json'
+    previous = {}
+    for rev in git('log', '--first-parent', '--reverse', '--format=%H', '--', registry).splitlines():
+        current = json.loads(git('show', rev+':'+registry))
+        retain(previous, current)
+        previous = current
+    retain(previous, json.loads(Path(registry).read_text()))
+
+    known = {'group': {'old': 1}}
+    retain(known, {'group': {'old': 1, 'new': 2}, 'other': {'new': 1}})
+    for bad in ({}, {'group': {'old': 2}}, {'group': {'old': 1, 'new': 1}}):
+        try:
+            retain(known, bad)
+        except ValueError:
+            continue
+        raise AssertionError(f'Accepted a changed module reservation {bad}')
 
 
 def planet_editions():
@@ -361,5 +384,6 @@ if __name__ == '__main__':
         sys.exit()
     check_bases()
     check_planets()
+    check_modules()
     check_changes()
     history()

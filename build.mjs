@@ -26,6 +26,7 @@ export function buildFrontend() {
     'stations.js',
     'questions.js',
     'planets.json',
+    'modules.json',
     'findings.css',
     'renames.json',
     'space.js',
@@ -79,6 +80,12 @@ if (import.meta.main && process.argv[2]==='--planets') {
   buildFrontend()
   const { installPublication } = await import('./publication.mjs')
   installPublication()
+  if (process.argv[2]==='--modules') {
+    const { allocateModules } = await import('./dist/stations.js')
+    const { inventory } = await import('./dist/findings.js')
+    writeFileSync('web/modules.json', JSON.stringify(allocateModules(inventory()),null,2)+'\n')
+    copyFileSync('web/modules.json','dist/modules.json')
+  }
   // Rank and route each page once, before publication. Both layers use
   // the same coordinates. The viewport chooses only a density and camera.
   const {pages,unionOf}=await import('./dist/model.js')

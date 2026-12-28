@@ -3,7 +3,8 @@
 import assert from 'node:assert/strict'
 import {catalogue as c, lawAddress, lawReadings} from '../dist/data.js'
 import {inventory,citation,journey,credit,result} from '../dist/findings.js'
-import {course,dock,bearing,allocate,world,road as starMap,duration,ease,sky,planet,navigate,starField} from '../dist/stations.js'
+import {course,dock,bearing,allocateModules,allocate,world,road as starMap,duration,ease,sky,planet,navigate,starField} from '../dist/stations.js'
+import modules from '../dist/modules.json' with { type: 'json' }
 import issued from '../dist/planets.json' with { type: 'json' }
 import {novel,upstream,road,publishedDesigns} from './reviewed.mjs'
 import {findingViews, readRoute, writeRoute} from '../dist/model.js'
@@ -574,10 +575,39 @@ function auditDocks(draw){
     designs.add(paths(svg))
   }
 }
+assert.deepEqual(allocateModules(rows),modules,'Reserve new modules with node build.mjs --modules')
+assert.deepEqual(allocateModules([]),modules,'Keep retired slots reserved')
+// Force an earlier identifier to prefer exactly the slot of a published
+// finding. Reprobing in id order would evict at least one familiar design.
+{
+  const fleet=new Map(rows.map(r=>[r.id,r]))
+  const sample=rows[0],group=sample.kind+'/'+sample.status
+  const occupied=modules[group]
+  const contender=Array.from({length:256},(_,i)=>({...sample,id:'!early/'+i}))
+    .find(r=>Object.values(occupied).includes(allocateModules([r],{})[group][r.id]))
+  assert(contender && [...fleet.keys()].every(id=>contender.id<id))
+  const larger=new Map([[contender.id,contender],...fleet])
+  function kept(allocations){
+    for(const [name,slots] of Object.entries(modules))
+      for(const [id,slot] of Object.entries(slots))assert.equal(allocations[name][id],slot)
+  }
+  const saved=allocateModules(larger)
+  kept(saved)
+  assert.throws(()=>kept(allocateModules(larger,{})))
+  assert.deepEqual(allocateModules([...larger.values()].reverse(),saved),saved)
+  const newcomer=dock(contender,larger)
+  for(const r of rows){
+    assert.equal(dock(r,larger),dock(r,fleet))
+    assert.notEqual(dock(r,larger),newcomer)
+  }
+  const collision={...occupied,[contender.id]:occupied[sample.id]}
+  assert.throws(()=>allocateModules(larger,{...modules,[group]:collision}))
+}
 // Give every sample the same kind, status, novelty, subject and level.
 // Compare the two end pieces and mounted arms independently of metadata.
 function distinctDocks(draw){
-  const like=Array.from({length:36},(_,i)=>({...rows[0],id:'same/'+i}))
+  const ids=Object.keys(modules[rows[0].kind+'/'+rows[0].status])
+  const like=Array.from({length:36},(_,i)=>({...rows[0],id:ids[i]??'same/'+i}))
   const fleet=new Map(like.map(r=>[r.id,r]))
   const signatures=[]
   for(const r of like){

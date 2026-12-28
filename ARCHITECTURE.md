@@ -729,13 +729,15 @@ including rigid parameters, then names local variables by kind in order
 of occurrence. Preserve lexical scope across nested quantifiers. One
 bag can therefore have several display signatures.
 
-Mondrian groups by claim kind. Assign module designs over the complete
-inventory in identifier order. The level, universe, stance, subject and
-finding identifier seed a choice of end caps. Resolve collisions within
-each kind and status, then derive the arm angles from both caps. Changing
-one cap also changes the arms, so distinct assignments differ in at least
-two features. Ordering a page or filtering it preserves the assignments.
-Draw the legend with the same parts as the modules.
+Mondrian groups by claim kind. Within each kind and status, reserve
+[module slots](web/modules.json) by finding identifier. Keep every
+reservation, even after retirement or a change of status. For new
+findings, the level, universe, stance, subject and identifier seed a
+choice of end caps. Resolve collisions in identifier order among the
+new findings, skipping all reserved slots. Adding an earlier finding,
+reordering a page or filtering it preserves existing designs. Derive
+arm angles from both caps so distinct assignments differ in at least
+two features. Draw the legend with the same parts as the modules.
 
 Bifrost uses the same ascent and takes
 its stops from the [journey](src/Functorium/journey.json). Each reached

@@ -1,3 +1,4 @@
+import modules from './modules.json' with { type: 'json' }
 import issued from './planets.json' with { type: 'json' }
 
 // Profile silhouettes live in the scenery layer, separate from the shaft.
@@ -53,27 +54,33 @@ const caps=[
 ]
 const poses=[[0,0],[-7,-7],[7,7],[-7,7],[7,-7],[0,8]]
 const fleets=new WeakMap()
-function allocateModules(rows){
-  const used=new Map(),slots=new Map()
-  // Assign over the complete, canonically ordered inventory. Filtering,
-  // editing a title or moving a card cannot change its appearance.
-  for(const r of [...rows.values()].sort((a,b)=>a.id<b.id?-1:a.id>b.id?1:0)){
-    const group=JSON.stringify([r.kind,r.status])
-    if(!used.has(group))used.set(group,new Set())
-    const taken=used.get(group)
-    const capacity=caps.length**2
-    if(taken.size===capacity)throw Error('More module designs needed for '+group)
-    const random=seed(JSON.stringify([r.floor,r.universe,r.stance,r.subject,r.id]))
-    let slot=Math.floor(random()*capacity)
-    while(taken.has(slot))slot=(slot+1)%capacity
-    taken.add(slot)
-    slots.set(r.id,slot)
+const moduleGroup=r=>r.kind+'/'+r.status
+// Only new findings compete for free slots. Each hull and fitting has
+// its own pool, including the slots of any findings since retired.
+export function allocateModules(rows,known=modules){
+  const result={...known}
+  const capacity=caps.length**2
+  for(const [group,batch] of Map.groupBy(rows.values(),moduleGroup)){
+    const slots=new Map(Object.entries(known[group]??{}))
+    const taken=new Set(slots.values())
+    if(taken.size!==slots.size || [...taken].some(n=>!Number.isInteger(n)||n<0||n>=capacity))
+      throw Error('Invalid module reservations for '+group)
+    for(const r of batch.sort((a,b)=>a.id<b.id?-1:a.id>b.id?1:0)){
+      if(slots.has(r.id))continue
+      if(taken.size===capacity)throw Error('More module designs needed for '+group)
+      const random=seed(JSON.stringify([r.floor,r.universe,r.stance,r.subject,r.id]))
+      let slot=Math.floor(random()*capacity)
+      while(taken.has(slot))slot=(slot+1)%capacity
+      taken.add(slot)
+      slots.set(r.id,slot)
+    }
+    result[group]=Object.fromEntries(slots)
   }
-  return slots
+  return result
 }
 export function dock(row,rows=new Map([[row.id,row]])){
   if(!fleets.has(rows))fleets.set(rows,allocateModules(rows))
-  const slot=fleets.get(rows).get(row.id)
+  const slot=fleets.get(rows)[moduleGroup(row)][row.id]
   const top=slot%caps.length, bottom=Math.floor(slot/caps.length)
   const arms=poses[(top+bottom)%poses.length].map((y,i)=>
     `<path class="arm" d="M0 0L${i?21:-21} ${y}"/>`+fitting(row.status,(i||row.status==='Checked')?`translate(${i?0:-58} ${y})`:`translate(0 ${y}) scale(-1 1)`)).join('')
