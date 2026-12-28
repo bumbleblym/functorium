@@ -5,13 +5,19 @@ import {catalogue as c, lawAddress, lawReadings} from '../dist/data.js'
 import {inventory,citation,journey,credit,result} from '../dist/findings.js'
 import {course,dock,bearing,allocate,world,road as starMap,duration,ease,passage,sky,navigate} from '../dist/stations.js'
 import issued from '../dist/planets.json' with { type: 'json' }
-import {reading,stop,text} from './review.mjs'
 import {novel,upstream,road} from './reviewed.mjs'
-import {card,itinerary,matches,levelHeader,milestone} from '../dist/elevator.js'
 import {findingViews, readRoute, writeRoute} from '../dist/model.js'
 import {review} from './citations.mjs'
 import {proposalDetails} from '../dist/hierarchy.js'
 import {counted,esc,shapeRow,trialDomain} from '../dist/markup.js'
+
+// Construct the real date formatter west of UTC, including on a UTC runner.
+// The local rendering of an ISO midnight must be a different calendar day.
+const zone=process.env.TZ
+process.env.TZ='America/Los_Angeles'
+const {card,itinerary,matches,levelHeader,milestone}=await import('../dist/elevator.js')
+const {reading,stop,text}=await import('./review.mjs')
+assert(new Date(journey.milestones[0].date).getTimezoneOffset()>0)
 
 // Inspect all counts in the delivered cards (including folds) and route
 // text. Checking the helper alone would miss a caller that bypassed it.
@@ -272,10 +278,10 @@ function audit(records){
   }
 }
 audit(rows)
-function auditRoad(plan){
+function auditRoad(plan,reviewedStops=road){
   const seen=new Set(),placed=new Set()
   const byId=new Map(rows.map(r=>[r.id,r]))
-  assert.deepEqual(plan.milestones.map(m=>m.id),Object.keys(road))
+  assert.deepEqual(plan.milestones.map(m=>m.id),Object.keys(reviewedStops))
   const points=course(plan.milestones)
   for(const [i,[x,y]] of points.entries()){
     if(i){
@@ -422,7 +428,7 @@ function auditRoad(plan){
   assert.equal(bearing([-400,0,500]),1)
   assert.equal(bearing([0,400,800]),0)
   assert.equal(bearing([-800,-400,0]),2)
-  let ahead=false,previous=''
+  let ahead=false
   const views=new Set()
   for(const m of plan.milestones){
     assert(m.id && !seen.has(m.id) && m.title && m.summary && (m.entities.length||!m.reached))
@@ -433,8 +439,6 @@ function auditRoad(plan){
     const html=milestone(m,0,byId)
     if(m.reached){
       assert.match(m.date,/^\d{4}-\d\d-\d\d$/)
-      assert(m.date>=previous)
-      previous=m.date
       const heading=html.match(/<h2>(.*?) <time datetime="([^"]+)">([1-9]\d? [A-Z][a-z]{2,3} \d{4})<\/time><\/h2>/)
       assert(heading,m.title)
       const [,title,iso,label]=heading
@@ -464,9 +468,9 @@ function auditRoad(plan){
       assert(roadmap.has(id)&&!placed.has(id),id)
       placed.add(id)
     }
-    for(const k of road[m.id].requires)assert(m.requires.includes(k),'Missing dependency '+m.id+' → '+k)
-    agreementOfCounts(road[m.id].text)
-    assert.deepEqual(stop(m,seen.size,byId),road[m.id],m.id)
+    for(const k of reviewedStops[m.id].requires)assert(m.requires.includes(k),'Missing dependency '+m.id+' → '+k)
+    agreementOfCounts(reviewedStops[m.id].text)
+    assert.deepEqual(stop(m,seen.size,byId),reviewedStops[m.id],m.id)
     seen.add(m.id)
   }
   assert.deepEqual(views,new Set(Object.keys(findingViews)))
@@ -476,6 +480,15 @@ function auditRoad(plan){
   assert.deepEqual(itinerary(rows).flatMap(m=>m.stars.map(s=>s.id)).sort(),rows.map(r=>r.id).sort())
 }
 auditRoad(journey)
+// A later commit can carry an earlier date across the date line. Change
+// only its label and the matching review, leaving the order untouched.
+{
+  const plan=structuredClone(journey)
+  const next=plan.milestones[1]
+  next.date=new Date(Date.parse(plan.milestones[0].date)-86400000).toISOString().slice(0,10)
+  const byId=new Map(rows.map(r=>[r.id,r]))
+  auditRoad(plan,{...road,[next.id]:stop(next,1,byId)})
+}
 assert.deepEqual([0,1,2,3,4].map(i=>text(levelHeader(i))),[
   'Level 0 Carriers What changes with the carrier',
   'Level 1 Laws Where an equation fails',
@@ -530,3 +543,6 @@ assert.throws(()=>audit([{...proof,status:'Checked'},...rest]))
 assert.throws(()=>audit([{...proof,pages:['errata']},...rest]))
 assert.throws(()=>audit([{...proof,cites:['note/absent']},...rest]))
 console.log(rows.length+' findings resolve both ways, including '+errata.size+' corrections and '+roadmap.size+' roadmap entries')
+
+if(zone===undefined)delete process.env.TZ
+else process.env.TZ=zone

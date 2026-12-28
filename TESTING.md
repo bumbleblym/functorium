@@ -972,7 +972,8 @@ the order, prerequisites, revisions, dates, views, paths and declaration
 index. The predecessor check recomputes them from Git and rejects a
 later revision, a wrong date, reversed same-day pins, a missing file
 or view and an invented view or definition. Node checks
-the dated headings, undated plans and links to introduced pages. Recompute
+the dated headings west of UTC, undated plans and links to introduced
+pages. A later pin with an earlier calendar day must pass. Recompute
 under a failing external diff driver to ensure the index is independent
 of user configuration.
 The catalogue suite also breaks the proof chains and their hypotheses,
