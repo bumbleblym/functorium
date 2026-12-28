@@ -221,6 +221,7 @@ if (hasLayers) {
     assert(Math.abs(x('Repeat')+x('ZipWithIndex')-2*x('Zip'))<=1)
     const graph = unionLayout(functor,compact)
     const {pathsByPair} = graph
+    assert(Math.abs(x(functor.start)-graph.outline.axis)+nodeW(functor.start)/2<=graph.outline.radius)
     for (const arm of graph.outline.arms) {
       assert.match(pathFor(graph,{from:'Invariant',to:arm}),/^M[^ ]+ L[^ ]+$/)
       if (arm==='Contravariant') assert.match(pathFor(graph,{from:arm,to:'Phantom'}),/ Q.* Q.* L/)

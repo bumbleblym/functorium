@@ -3614,7 +3614,10 @@ def check_hierarchy(browser, url):
         page.keyboard.press("Enter")
         assert "layer=proposed" in page.url
         assert page.evaluate("""() =>
-          window.path && window.path === document.querySelector('.wire[data-a=Functor][data-b=Apply]') &&
+          window.path && window.path === document.querySelector('.dormant[data-a=Functor][data-b=Apply]') &&
+          document.querySelector('.wire[data-a=Functor][data-b=Product]') &&
+          document.querySelector('.wire[data-a=Product][data-b=Apply]') &&
+          document.querySelector('.wire[data-a=Invariant][data-b=Functor]') &&
           window.routes.length && window.routes.every(([el,d])=>el.isConnected && d===el.getAttribute('d')) &&
           window.camera === document.querySelector('#plane').style.transform &&
           window.positions.every(([el,x,y]) => el.isConnected && el.style.left===x && el.style.top===y) &&

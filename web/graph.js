@@ -240,6 +240,19 @@ export function rankedLayout(slots, edges, compact, focus) {
   const gap = compact ? 24 : 32
   for (const v of vertices) rows[v.rank].push(v)
   const centre = frame && mirrorRows(frame,rows,compact)
+  // A new intermediate rank can break reflection at the entry class.
+  // If its rank is clear, reserve a place inside the opening diamond.
+  const entry = nodes.get(focus)
+  if (frame && entry && !entry.fixed && !rows[entry.rank].some(v=>v.fixed)) {
+    const above = new Set(entry.parents)
+    for (const v of above) for (const p of v.parents) above.add(p)
+    const arms = [frame.a,frame.b].filter(v=>above.has(v))
+    if (arms.length===1) {
+      entry.x=Math.sign(arms[0].x)*entry.w/2
+      entry.fixed=true
+      centre.push(entry)
+    }
+  }
   const radius = frame && Math.ceil(Math.max(...centre.map(v=>Math.abs(v.x)+v.w/2)))
   const detached = frame ? assignSides(rows) : []
   for (const {top,a,b,tip} of forks) {
