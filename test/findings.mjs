@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict'
 import {catalogue as c, lawAddress, lawReadings} from '../dist/data.js'
 import {inventory,citation,journey,credit,result} from '../dist/findings.js'
-import {course,dock,bearing,allocate,world,road as starMap,duration,ease,sky,navigate} from '../dist/stations.js'
+import {course,dock,bearing,allocate,world,road as starMap,duration,ease,passage,sky,navigate} from '../dist/stations.js'
 import issued from '../dist/planets.json' with { type: 'json' }
 import {reading,stop,text} from './review.mjs'
 import {novel,upstream,road} from './reviewed.mjs'
@@ -325,19 +325,42 @@ function auditRoad(plan){
   assert.equal(duration(-1300,600),duration(1300,600))
   assert(ease(.1)<.02&&ease(.9)>.98&&ease(.5)===.5)
   let priorTime=0,priorPeak=0
-  for(const screens of [.1,1,2,4,8,32,100,250]){
-    const frames=2000,seconds=duration(screens*640,640)/1000
-    let last=0,peak=0
+  for(const screens of [.1,1,2,4,6,8,32,50,100,250]){
+    const frames=2000,distance=screens*640,seconds=duration(distance,640)/1000
+    let last=0,peak=0,alpha=1,skips=0
     for(let i=1;i<=frames;i++){
-      const progress=ease(i/frames)
-      assert(progress>last)
-      peak=Math.max(peak,(progress-last)*frames*screens/seconds)
-      last=progress
+      const t=i/frames
+      const {offset,from,opacity}=passage(distance,640,t)
+      assert.equal(passage(-distance,640,t).offset,-offset)
+      if(screens<=6){
+        assert.equal(from,undefined)
+        assert.equal(offset,distance*ease(t))
+        assert(offset>last)
+      }else{
+        assert(offset<=3*640||offset>=distance-3*640)
+        assert(offset>=last)
+        if(from!==undefined){
+          assert.equal(from,3*640)
+          assert.equal(offset,distance-3*640)
+          assert(opacity<=alpha+1e-10)
+          alpha=opacity
+          if(last<offset){
+            assert(alpha>.99)
+            skips++
+            assert(Math.abs(from-last)<1)
+            last=offset
+          }
+        }
+      }
+      peak=Math.max(peak,(offset-last)*frames/640/seconds)
+      last=offset
     }
-    assert.equal(last,1)
+    assert.equal(last,distance)
     assert(seconds<=3)
     assert(priorTime===3 ? seconds===3 : seconds>priorTime)
-    assert(peak>priorPeak)
+    if(screens<=6)assert(peak>priorPeak)
+    else assert(skips===1&&alpha<.01)
+    assert(peak<3.5)
     priorTime=seconds
     priorPeak=peak
   }

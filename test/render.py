@@ -3934,6 +3934,44 @@ def check_findings(browser, url):
 
     def travel(control):
         before = root.evaluate("e=>e.scrollTop")
+        index=control.get_attribute("data-stop")
+        height=page.locator(".stations").bounding_box()['height']
+        if index:
+            target=page.locator(f'[data-stage="{index}"]').bounding_box()
+            distance=target["y"]+target["height"]-h
+            if abs(distance)>6*height:
+                # Sample the moving endpoints and the live dissolve, even on
+                # slow runners. Advancing straight to the end misses the cut.
+                page.clock.pause_at(page.evaluate("Date.now()/1000 + 2"))
+                try:
+                    control.click()
+                    def advance(ms):
+                        page.clock.fast_forward(ms)
+                        return abs(root.evaluate("e=>e.scrollTop")-before)/height
+                    first=advance(600)
+                    assert page.locator(".stations.moving").count()==1
+                    assert 0<first<advance(600)<=3.05
+                    end=abs(distance)/height
+                    assert abs(advance(300)-(end-3))<.05
+                    assert page.locator('.outgoing').evaluate("""layer=>{
+                      const live=document.querySelector('.stations').getBoundingClientRect()
+                      const old=layer.getBoundingClientRect()
+                      const alpha=+getComputedStyle(layer).opacity
+                      return layer.inert && !layer.querySelector('[id]') && alpha>.4 && alpha<.6 &&
+                        Math.abs(live.top-old.top)<1 && Math.abs(old.height-live.height)<1 &&
+                        layer.querySelector('.cab,.trail').outerHTML!==document.querySelector('.cab,.trail').outerHTML &&
+                        Array.from(layer.querySelectorAll('section')).some(s=>{
+                          const b=s.getBoundingClientRect()
+                          return b.bottom>old.top && b.top<old.bottom
+                        })
+                    }""")
+                    assert end-3.05<advance(300)<advance(600)<end
+                    assert not page.locator('.outgoing').count()
+                    assert abs(advance(650)-end)<.05
+                    assert not page.locator(".stations.moving").count()
+                finally:
+                    page.clock.resume()
+                return
         control.click()
         page.wait_for_function("""y=>{
           const el=document.querySelector('#findings')
