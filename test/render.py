@@ -4198,6 +4198,22 @@ def check_findings(browser, url):
              svg.querySelectorAll('.world').length===svg.querySelectorAll('[data-star]').length &&
              svg.querySelector('[data-star="0"][aria-current=step]')!==null
         }""")
+        # Measure just the visible hull. Rings and moons can make a
+        # flattened planet look round to a bounding-box check.
+        assert page.locator('.starMap').evaluate("""svg=>{
+          const bodies=[...svg.querySelectorAll('.world .crust')]
+          const proportional=body=>{
+            const {width,height}=body.getBoundingClientRect()
+            return width>0 && Math.min(width,height)>=.8*Math.max(width,height)
+          }
+          if(!bodies.length || !bodies.every(proportional))return false
+          const flattened=bodies[0].cloneNode(true)
+          flattened.setAttribute('transform','scale(1 .5)')
+          svg.append(flattened)
+          const rejected=!proportional(flattened)
+          flattened.remove()
+          return rejected
+        }""")
         def ship_at_tip():
             assert page.locator(".starMap").evaluate("""svg=>{
               const trail=svg.querySelector(".trail"), ship=svg.querySelector(".wanderer .ship")

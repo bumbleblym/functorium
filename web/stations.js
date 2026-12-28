@@ -101,7 +101,7 @@ export function bearing(offsets){
 // size. Planet size and drawing order never establish distinctness.
 const bodies=[
   '<circle r="19"/>',
-  '<ellipse rx="22" ry="13"/>',
+  '<ellipse rx="22" ry="18"/>',
   '<polygon points="-20,-3 -12,-16 3,-20 15,-13 20,4 11,18 -6,17 -17,10"/>'
 ]
 const surfaces=[
@@ -145,7 +145,7 @@ export function world(id,slots=issued){
   }
   return `<g class="world" stroke-width="2.5">
     ${hoop(1)}<g class="crust" fill="var(--bg)">${body}</g>
-    <g class="surface" transform="scale(1 ${body===bodies[1] ? .64 : 1})">${surface}</g>
+    <g class="surface" transform="scale(1 ${body===bodies[1] ? .85 : 1})">${surface}</g>
     ${hoop(0)}
     <g class="moons" fill="currentColor" stroke="none">${range(moons,moon)}</g>
   </g>`
