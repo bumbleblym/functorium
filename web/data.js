@@ -264,3 +264,22 @@ for (const link of structuralLinks) {
   if (link.basis !== 'extension' || entries[link.from].kind !== 'class') continue
   link.evidence = [...operationsOf(link.from)].filter(id => operationsOf(link.to).has(id))
 }
+
+// For a shared head the publisher groups each missing constraint by
+// the classes that cannot supply it and those that need it. A model
+// confirms only its exact direction at that head.
+export function separators(from,to) {
+  const rows = []
+  for (const [head,classes,gaps,models] of atlas.contextGaps) {
+    const i=classes.indexOf(from), j=classes.indexOf(to)
+    if (i<0 || j<0) continue
+    const missing = gaps.filter(([,without,needs])=>without.includes(i) && needs.includes(j))
+      .map(([constraint])=>constraint)
+    if (!missing.length) continue
+    const declaration = id=>concepts[id].instances.find(r=>
+      r.key.length===head.length && r.key.every((v,n)=>v===head[n])).type
+    const model = models.find(([a,b])=>a===from && b===to)?.[2]
+    rows.push({head,missing,model,from:declaration(from),to:declaration(to)})
+  }
+  return rows
+}

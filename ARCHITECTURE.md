@@ -409,6 +409,22 @@ Sort declarations, superclasses and instance heads by qualified GHC
 names before comparing with a second reading in reverse source order.
 Orphan instances outside the imported environment remain out of scope.
 
+[Context comparison](src/evidence/Functorium/Contexts.hs) groups public
+instances by head key. The same first-occurrence substitution renames
+each context across the entire argument vector. An assumption or equality
+can match itself. A declared dictionary also supplies its superclasses,
+with arguments projected along each plain parent path. For every missing
+requirement, record the indices of the dictionaries that lack it and
+those that need it. Their cross product gives the directed candidates.
+This is superclass entailment only. It performs no instance resolution
+and skips quantified constraints and variables outside the shared head.
+
+A candidate does not establish a separation. A model must match that
+head, direction and contexts. For pairs, exhaust the two-element
+left-projection semigroup and run the pair application at that carrier.
+Failure to find an identity for this operation rules out a compatible
+monoid. This says nothing about an unrelated application on the same type.
+
 [Encode](src/evidence/Functorium/Encoding.hs) the complete reading into
 one byte string at compile time. The splice checks the round trip and
 emits one shared value decoded on demand. Constructor tags are local

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { branches, branchFrame, extraBranches, nodeH, nodeW } from '../dist/branches.js'
-import { catalogue, entries, pairings, sourceRoots } from '../dist/data.js'
+import { separators, catalogue, entries, pairings, sourceRoots } from '../dist/data.js'
 import {
   pages,
   pageById,
@@ -401,4 +401,19 @@ if (hasLayers) {
       assert.equal(graph.nodes.find(n=>n.id===id).active,layer==='proposed')
     }
   }
+}
+
+{
+  const pair = r => r.head.length===1 && r.head[0]==='(,) a'
+  const forward = separators('Apply','Applicative')
+  const example = forward.find(pair)
+  assert.match(example.from,/Semigroup .* => Apply /)
+  assert.match(example.to,/Monoid .* => Applicative /)
+  assert.deepEqual(example.missing,['Monoid a'])
+  assert.match(example.model,/First Bool/)
+  assert(!separators('Applicative','Apply').some(pair))
+  assert(!separators('Apply','Apply').length)
+  assert(forward.some(r=>!r.model))
+  assert(!separators('Bind','Applicative').find(pair).model)
+  assert(!separators('Semigroupal','Apply').length)
 }

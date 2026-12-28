@@ -183,17 +183,17 @@ h1{font:400 1.375rem/1.3 var(--mono);letter-spacing:-.04em;overflow-wrap:anywher
    inspectors, including comparisons. Settings specialise the index row. */
 :is(.detailBody,.study) details{border-top:1px solid var(--subtle)}
 :is(.detailBody,.study) summary{padding:14px 0}
-:is(.detailBody,.study,#viewGroups) summary{
+:is(.detailBody,.study,#viewGroups,.contextGaps) summary{
   display:block;list-style:none;cursor:pointer;font-size:var(--font-sm);color:var(--text)
 }
-:is(.detailBody,.study,#viewGroups) summary::-webkit-details-marker{display:none}
-:is(.detailBody,.study,#viewGroups) summary::before{
+:is(.detailBody,.study,#viewGroups,.contextGaps) summary::-webkit-details-marker{display:none}
+:is(.detailBody,.study,#viewGroups,.contextGaps) summary::before{
   content:"";display:inline-block;width:6px;height:6px;margin:0 10px 2px 2px;
   border:solid var(--muted);border-width:0 1.5px 1.5px 0;
   transform:rotate(-45deg);transition:transform var(--duration,.15s) ease-out
 }
-:is(.detailBody,.study,#viewGroups) details[open]>summary::before{transform:rotate(45deg)}
-:is(.detailBody,.study,#viewGroups) summary:is(:hover,:focus-visible){color:var(--accent)}
+:is(.detailBody,.study,#viewGroups,.contextGaps) details[open]>summary::before{transform:rotate(45deg)}
+:is(.detailBody,.study,#viewGroups,.contextGaps) summary:is(:hover,:focus-visible){color:var(--accent)}
 .detailBody summary h2{display:inline;font:inherit}
 .detailBody summary b{float:right;font:var(--font-xs)/1.6 var(--mono);color:var(--muted)}
 @media(prefers-reduced-motion:reduce){.detailBody summary::before{transition:none}}
@@ -273,6 +273,14 @@ dialog::backdrop{background:#0005;backdrop-filter:blur(2px)}
 #toast{position:fixed;bottom:25px;left:50%;transform:translate(-50%,16px);opacity:0;pointer-events:none;border:1px solid var(--border);padding:11px 16px;font-size:var(--font-md);border-radius:10px;box-shadow:var(--shadow);background:var(--hover);transition:opacity .16s,transform .16s;z-index:6}
 #toast.show{transform:translate(-50%,0);opacity:1}
 #compare{overflow:auto;overscroll-behavior:contain}
+.contextGaps{margin:12px 0 18px;padding:14px 16px;background:var(--panel);border:1px solid var(--border);border-radius:12px;overflow-wrap:anywhere}
+.contextGaps h2,.contextGaps summary{font-weight:550;font-size:var(--font-md)}
+.contextGaps summary{cursor:pointer;padding:9px 0}
+.contextGaps p{color:var(--mid);font-size:var(--font-sm);margin:6px 0 10px;max-width:80ch;line-height:1.55}
+.contextGaps code,.contextGaps pre{font:var(--font-sm)/1.65 var(--mono);color:var(--text);white-space:pre-wrap;overflow-wrap:anywhere}
+.contextGap{padding:10px 0}
+.contextGap strong{display:block;font-size:var(--font-sm);margin-bottom:6px}
+.contextGap+.contextGap,.contextGaps details{border-top:1px solid var(--border)}
 .compareInner{max-width:1140px;padding:36px 32px 54px;margin:0 auto}
 .compareTitle,.pick,.pickWrap{justify-content:space-between}
 .compareTitle h1{font:400 var(--font-lg)/1.3 system-ui,sans-serif;letter-spacing:0}

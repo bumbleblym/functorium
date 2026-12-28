@@ -191,6 +191,12 @@ each mutation to fail. Distinguish function and method references even
 when the source uses the same spelling. Require generated counterexamples
 for both suggestions and requirements, and reject missing trial coverage.
 Check the reported violations independently against the typed head keys.
+Compare the pair instances of Apply and Applicative in both directions.
+Require the Monoid gap only from Apply. Change argument positions, repeat
+a variable, vary a bare assumption and introduce a quantified constraint.
+Reject a nonassociative operation and a monoid as separating models. On
+mobile, swap the comparison and open both candidate lists. The confirmed
+model stays attached only to its original head and direction.
 Check public re-exports, including `Solo`, and distinguish the public
 and private `Max`. Keep both in evidence and export only the public one.
 Reject internal units or modules anywhere in instance keys, displayed

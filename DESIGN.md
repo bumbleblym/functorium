@@ -95,6 +95,7 @@ operation and three directions together on narrow displays.
 - Show where the equation passes and where it fails beside the law. Label the carrier and the domain of a finite check. Never give the law as a whole its best instance’s result.
 - Show the operation a class uses and print its shared laws at that operation. Let readers follow another choice of slot and see how the same law behaves. Show dual structures on both pages.
 - Give every proposal model an expectation. Witnesses should agree and contrasts should separate. Show whether the outcome supports or refutes that expectation. Keep violations of declared instances on the law. Distinguish a change in the rule for support from a change in evidence and show the previous level.
+- Compare shared instance heads in both directions. Keep candidates folded and label them as possible separators. Put a confirmed example beside the two declarations, including the operation and the obstruction it exhibits.
 - Say what was tried. Show the instance, inputs and conflicting outputs for a counterexample. A passing sample is an example. A finite check names the entire domain it covers. Reserve “Proved” for a proof. Agreement on an empty or singleton carrier gives no support.
 - Keep the author's words distinct from the book's equation. Link the passage to the release that supplied it. Show the reason for any difference beside the claim.
 

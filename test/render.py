@@ -3425,6 +3425,21 @@ def check_inspector_actions(browser, url):
     assert page.locator('#sec-laws').is_hidden()
     page.locator('#pairNow').press('Enter')
     assert 'Apply' in copy(page.locator('#compare .snippet').first)
+    page.goto(url + '#compare=1&a=Apply&b=Applicative')
+    contexts = page.locator('#compare .contextGaps')
+    confirmed = contexts.locator('.contextGap').filter(has_text='Confirmed separator')
+    confirmed.wait_for()
+    assert 'First Bool' in confirmed.inner_text() and 'Monoid a' in confirmed.inner_text()
+    assert 'quantified constraints' in contexts.inner_text()
+    for swapped in [False, True]:
+        if swapped:
+            page.locator('#swap').click()
+        possible = contexts.locator('details').filter(has_text='Apply without Applicative')
+        assert not possible.locator('.contextGap').count()
+        possible.locator('summary').click()
+        possible.locator('.contextGap').first.wait_for()
+        assert not possible.locator('strong').count()
+        assert page.locator('#compare').evaluate('e=>e.scrollWidth<=e.clientWidth+1')
     for other, heading in [('Apply', 'Instances and concrete types'), ('Monoidal', 'Concrete types')]:
         page.goto(url + '#compare=1&a=Semigroupal&b=' + other)
         page.get_by_role('heading', name=heading, exact=True).wait_for()

@@ -4,7 +4,7 @@ import { bindSheetGestures } from './sheet.js'
 import { setupOperations } from './operations.js'
 import { operationDetails, provisionGraph, tableView } from './atlas.js'
 import { byId, pairFor, vertices } from './space.js'
-import { operations, providersOf, slices, entries, pairings, structuralLinks, contrasts, sourceRoots, papers, lawCredits, lawAddress, citationTitle, edition, targetLink, pinLink, quotesFor } from './data.js'
+import { separators, operations, providersOf, slices, entries, pairings, structuralLinks, contrasts, sourceRoots, papers, lawCredits, lawAddress, citationTitle, edition, targetLink, pinLink, quotesFor } from './data.js'
 import { compactLayout, nodeW, nodeH, branches, extraBranches, branchFrame, nearbyFrame } from './branches.js'
 import { candidates, hasLayers, retired, supportLabels, proposalDetails, adjunctionDetails } from './hierarchy.js'
 import layouts from './orion.json' with { type: 'json' }
@@ -844,6 +844,36 @@ function overview(a,b){
 function pick(id,slot){
  return '<div class="pickWrap"><button class="pick" data-pick="'+slot+'" aria-label="Change '+(slot==='a'?'left':'right')+' '+entries[id].kind+', '+esc(id)+'"><span>'+classLabel(id)+'</span>'+icon('down')+'</button><button class="iconBtn" title="Locate '+esc(id)+' in Orion" aria-label="Locate '+esc(id)+' in Orion" data-go="'+esc(id)+'">'+icon('orion')+'</button></div>';
 }
+function showGap({from,to,head,missing,model}) {
+   return '<div class="contextGap">'+(model?'<strong>Confirmed separator</strong>':'')+
+     '<pre>'+esc(from)+'\n'+esc(to)+'</pre><p>For <code>'+esc(head.join(' '))+
+     '</code>, the first context does not supply <code>'+esc(missing.join(', '))+'</code>.</p>'+
+     (model?'<p>'+esc(model)+'</p>':'')+'</div>'
+ }
+// Many heads can have the same gap. Build the candidate lists only on demand.
+document.addEventListener('toggle', ({target})=>{
+ const {gapFrom,gapTo}=target.dataset
+ if (!target.open || !gapFrom) return
+ const rows=separators(gapFrom,gapTo).filter(r=>!r.model)
+ target.insertAdjacentHTML('beforeend',rows.map(showGap).join(''))
+ delete target.dataset.gapFrom
+},true)
+
+function compareContexts(a,b) {
+ const groups = [[a,b],[b,a]].map(([from,to])=>({from,to,rows:separators(from,to)}))
+ const confirmed = groups.flatMap(g=>g.rows.filter(r=>r.model))
+ const details = groups.map(({from,to,rows})=>{
+   const candidates = rows.filter(r=>!r.model)
+   if (!candidates.length) return ''
+   return '<details data-gap-from="'+esc(from)+'" data-gap-to="'+esc(to)+'"><summary>'+esc(from)+' without ' +esc(to)+' · '+candidates.length+
+     ' candidate'+(candidates.length===1?'':'s')+'</summary></details>'
+ }).join('')
+ if (!confirmed.length && !details) return ''
+ return '<section class="contextGaps"><h2>Instance contexts</h2>'+confirmed.map(showGap).join('')+
+   '<p>Names are aligned across each shared head. Only declared superclasses are followed. '+
+   'Instance resolution and quantified constraints are out of scope. A gap needs a model to confirm it.</p>'+
+   details+'</section>'
+}
 let comparison
 function renderCompare(){
  const {a,b}=state, data=[entries[a],entries[b]];
@@ -854,7 +884,7 @@ function renderCompare(){
  $('#compare').innerHTML='<div class="compareInner"><div class="compareTitle"><h1>Compare typeclasses</h1><button class="outline" id="goBack">'+icon('orion')+'Orion</button></div>'+
  '<div class="suggestions">'+contrasts.slice(1,6).map(([l,r])=>'<button data-pair="'+l+','+r+'" class="'+(a===l&&b===r?'on':'')+'">'+l+' <span>/</span> '+r+'</button>').join('')+'</div>'+
  '<div class="pickRow">'+pick(a,'a')+'<button class="iconBtn" id="swap" title="Swap sides" aria-label="Swap sides">'+icon('swap')+'</button>'+pick(b,'b')+'</div>'+
- '<div class="contrast">'+overview(a,b)+'</div><div class="cRow intro">'+data.map(d=>'<div class="col">'+crumb(d)+'<p class="lead">'+esc(d.description)+'</p></div>').join('')+'</div>'+
+ '<div class="contrast">'+overview(a,b)+'</div>'+compareContexts(a,b)+'<div class="cRow intro">'+data.map(d=>'<div class="col">'+crumb(d)+'<p class="lead">'+esc(d.description)+'</p></div>').join('')+'</div>'+
  sections.map(section => `<section class="cSection">
    <h2>${icon(section.icon)}${sectionTitle(section, ...data)}</h2>
    <div class="cRow">${data.map(d => `<div class="col">${section.render(d)}</div>`).join('')}</div>
