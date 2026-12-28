@@ -202,7 +202,7 @@ export const road = {
       "web/graph.js:3 views",
       "web/graph.js:72 wirePath"
     ],
-    "text": "01 / Reached Foundry 2026-12-19 Publish the first catalogue of Haskell classes and their relationships. Functor → Applicative → Monad · Apply and Bind without a point View revision 1d16cd9 ↗︎"
+    "text": "01 / Reached Foundry 19 Dec 2026 Publish the first catalogue of Haskell classes and their relationships. Functor → Applicative → Monad · Apply and Bind without a point View revision 1d16cd9 ↗︎"
   },
   "tesseract": {
     "requires": [
@@ -221,7 +221,7 @@ export const road = {
       "src/Functorium/Operations.hs:119 signature",
       "src/Functorium/Operations.hs:93 unitName"
     ],
-    "text": "02 / Reached Tesseract 2026-12-20 Derive binary operations and their units from the tensors of the operational and categorical charts. Product and Sum · One and Zero as their units View revision ce4fdef ↗︎"
+    "text": "02 / Reached Tesseract 20 Dec 2026 Derive binary operations and their units from the tensors of the operational and categorical charts. Product and Sum · One and Zero as their units View revision ce4fdef ↗︎"
   },
   "rosetta": {
     "requires": [
@@ -280,7 +280,7 @@ export const road = {
       "src/Functorium/Normal/Step.hs:190 unfoldAt",
       "src/Functorium/Normal/Step.hs:90 yoneda"
     ],
-    "text": "03 / Reached Rosetta 2026-12-24 Group signatures into connected components so equivalent methods meet at one operation. Functor and Contravariant signatures · Invariant changes of representation View revision 35e3e71 ↗︎"
+    "text": "03 / Reached Rosetta 24 Dec 2026 Group signatures into connected components so equivalent methods meet at one operation. Functor and Contravariant signatures · Invariant changes of representation View revision 35e3e71 ↗︎"
   },
   "census": {
     "requires": [
@@ -532,7 +532,7 @@ export const road = {
       "web/graph.js:60 curves",
       "web/study.js:67 classes"
     ],
-    "text": "04 / Reached Census 2026-12-24 Read declarations and instances from GHC and place them by signature. Apply on pairs under Semigroup · Applicative on pairs under Monoid View revision 7d5c1de ↗︎"
+    "text": "04 / Reached Census 24 Dec 2026 Read declarations and instances from GHC and place them by signature. Apply on pairs under Semigroup · Applicative on pairs under Monoid View revision 7d5c1de ↗︎"
   },
   "codex": {
     "requires": [
@@ -577,7 +577,7 @@ export const road = {
       "src/Functorium/Law.hs:64 spelling",
       "src/Functorium/Law.hs:163 validateLaw"
     ],
-    "text": "05 / Reached Codex 2026-12-25 Give each law a term, a vocabulary and an owner. Functor identity and composition · Apply associativity View revision 07a463e ↗︎"
+    "text": "05 / Reached Codex 25 Dec 2026 Give each law a term, a vocabulary and an owner. Functor identity and composition · Apply associativity View revision 07a463e ↗︎"
   },
   "scriptorium": {
     "requires": [
@@ -762,7 +762,7 @@ export const road = {
       "web/app.js:120 readingList",
       "web/data.js:9 readings"
     ],
-    "text": "06 / Reached Scriptorium 2026-12-25 Link documented equations to verbatim passages at pinned sources. Foldable and Traversable equations · MonadZip laws at their sources View revision 1c39c18 ↗︎"
+    "text": "06 / Reached Scriptorium 25 Dec 2026 Link documented equations to verbatim passages at pinned sources. Foldable and Traversable equations · MonadZip laws at their sources View revision 1c39c18 ↗︎"
   },
   "crucible": {
     "requires": [
@@ -923,7 +923,7 @@ export const road = {
       "web/laws.js:3 projectCatalogue",
       "web/laws.js:153 projectLaw"
     ],
-    "text": "07 / Reached Crucible 2026-12-26 Run the equations at real dictionaries and isolate unlawful instances. Alternative and its distribution laws · MonadZip naturality View revision 5b43edb ↗︎"
+    "text": "07 / Reached Crucible 26 Dec 2026 Run the equations at real dictionaries and isolate unlawful instances. Alternative and its distribution laws · MonadZip naturality View revision 5b43edb ↗︎"
   },
   "double-exposure": {
     "requires": [
@@ -968,7 +968,7 @@ export const road = {
       "src/laws/readings.json:6277 Union",
       "web/laws.js:3 projectCatalogue"
     ],
-    "text": "08 / Reached Double Exposure 2026-12-26 Overlay the documented and proposed hierarchies from Invariant to Phantom. ComonadApply and its parents · Fallback and left catch View revision e413298 ↗︎"
+    "text": "08 / Reached Double Exposure 26 Dec 2026 Overlay the documented and proposed hierarchies from Invariant to Phantom. ComonadApply and its parents · Fallback and left catch View revision e413298 ↗︎"
   },
   "proving-ground": {
     "requires": [
@@ -1003,7 +1003,7 @@ export const road = {
       "web/laws.js:222 proves",
       "web/laws.js:242 witnessResult"
     ],
-    "text": "09 / Reached Proving Ground 2026-12-27 Scope results to carriers and models. Check the steps of each proof. Equality derivations for class laws · Alt left catch on lists and Maybe View revision fa9b54b ↗︎"
+    "text": "09 / Reached Proving Ground 27 Dec 2026 Scope results to carriers and models. Check the steps of each proof. Equality derivations for class laws · Alt left catch on lists and Maybe View revision fa9b54b ↗︎"
   },
   "provenance": {
     "requires": [
@@ -1082,7 +1082,7 @@ export const road = {
       "web/laws.js:4 projectCatalogue",
       "web/laws.js:8 projectViews"
     ],
-    "text": "10 / Reached Provenance 2026-12-27 Trace assertions back to a reading and separate them from computed outcomes. Applicative identity and composition · ComonadApply duplication reported for NonEmpty and Tree View revision aad0658 ↗︎"
+    "text": "10 / Reached Provenance 27 Dec 2026 Trace assertions back to a reading and separate them from computed outcomes. Applicative identity and composition · ComonadApply duplication reported for NonEmpty and Tree View revision aad0658 ↗︎"
   },
   "menagerie": {
     "requires": [
@@ -1108,7 +1108,7 @@ export const road = {
       "web/laws.js:280 deriveSlots",
       "web/laws.js:364 instantiate"
     ],
-    "text": "11 / Reached Menagerie 2026-12-27 Infer families of operation slots from the atlas and vary a class over those slots. Pointed and Apply as traversal effects · AffineShape and SingletonShape View revision 05f6df5 ↗︎"
+    "text": "11 / Reached Menagerie 27 Dec 2026 Infer families of operation slots from the atlas and vary a class over those slots. Pointed and Apply as traversal effects · AffineShape and SingletonShape View revision 05f6df5 ↗︎"
   },
   "ledger": {
     "requires": [
@@ -1145,7 +1145,7 @@ export const road = {
       "web/hierarchy.js:30 proposedOn",
       "web/hierarchy.js:31 read"
     ],
-    "text": "12 / Reached Ledger 2026-12-27 Date introductions and compare each release with its pinned predecessor. First proposals for Align and Alt refinements · Introduction dates for Union, Branch and Fallback View revision 7280b07 ↗︎"
+    "text": "12 / Reached Ledger 27 Dec 2026 Date introductions and compare each release with its pinned predecessor. First proposals for Align and Alt refinements · Introduction dates for Union, Branch and Fallback View revision 7280b07 ↗︎"
   },
   "watershed": {
     "requires": [
@@ -1176,7 +1176,7 @@ export const road = {
       "web/data.js:270 separators",
       "web/laws.js:7 projectViews"
     ],
-    "text": "13 / Reached Watershed 2026-12-28 Distinguish class requirements with evaluated separators. Apply versus Applicative · A Semigroup with no Monoid unit View revision cd4b917 ↗︎"
+    "text": "13 / Reached Watershed 28 Dec 2026 Distinguish class requirements with evaluated separators. Apply versus Applicative · A Semigroup with no Monoid unit View revision cd4b917 ↗︎"
   },
   "star-chart": {
     "requires": [
@@ -1225,7 +1225,7 @@ export const road = {
       "web/stations.js:20 sky",
       "web/stations.js:21 svg"
     ],
-    "text": "14 / Reached Star Chart 2026-12-28 Explore findings by level in Mondrian, follow the milestones in Bifrost and compare quotations with corrections in Errata. Mondrian · Bifrost · Errata View revision 77a3048 ↗︎"
+    "text": "14 / Reached Star Chart 28 Dec 2026 Explore findings by level in Mondrian, follow the milestones in Bifrost and compare quotations with corrections in Errata. Mondrian · Bifrost · Errata View revision 77a3048 ↗︎"
   },
   "harbour": {
     "requires": [
@@ -1282,7 +1282,7 @@ export const road = {
       "web/findings.js:107 hierarchy",
       "web/hierarchy.js:192 proposalDetails"
     ],
-    "text": "15 / Reached Harbour 2026-12-28 Check each method that fills a slot by counting positions and tracking where they come from, including rival choices on one carrier. Zero and One · Unit and agreement laws for Alt and Alternative View revision 09d1ac6 ↗︎ Open questions Is Zip associativity redundant? · Try to derive associativity from the alignment, absorption and zippyness laws, or separate it with a countermodel. Require associativity of mzip? · All familiar examples seem to associate. Check whether naturality and information preservation already entail it before strengthening the class."
+    "text": "15 / Reached Harbour 28 Dec 2026 Check each method that fills a slot by counting positions and tracking where they come from, including rival choices on one carrier. Zero and One · Unit and agreement laws for Alt and Alternative View revision 09d1ac6 ↗︎ Open questions Is Zip associativity redundant? · Try to derive associativity from the alignment, absorption and zippyness laws, or separate it with a countermodel. Require associativity of mzip? · All familiar examples seem to associate. Check whether naturality and information preservation already entail it before strengthening the class."
   },
   "twin-suns": {
     "requires": [

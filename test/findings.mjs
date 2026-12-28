@@ -401,7 +401,12 @@ function auditRoad(plan){
       assert.match(m.date,/^\d{4}-\d\d-\d\d$/)
       assert(m.date>=previous)
       previous=m.date
-      assert(html.includes('<h2>'+esc(m.title)+' <time datetime="'+m.date+'">'+m.date+'</time></h2>'))
+      const heading=html.match(/<h2>(.*?) <time datetime="([^"]+)">([1-9]\d? [A-Z][a-z]{2,3} \d{4})<\/time><\/h2>/)
+      assert(heading,m.title)
+      const [,title,iso,label]=heading
+      assert.equal(title,esc(m.title))
+      assert.equal(iso,m.date)
+      assert.equal(Date.parse(label+' UTC'),Date.parse(m.date))
       assert(m.introduced.length||m.views?.length)
       for(const view of m.views??[]){
         assert(!views.has(view)&&m.summary.includes(findingViews[view]))

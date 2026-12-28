@@ -4123,6 +4123,17 @@ def check_findings(browser, url):
         assert page.locator('[data-milestone]').count()>1
         assert page.locator('[data-star]').count()==page.locator('[data-milestone]').count()
         assert 'Functor' in page.locator('[data-milestone="foundry"] .introduced').inner_text()
+        assert page.evaluate("""async()=>{
+          const {milestones}=(await import('./findings.js')).journey
+          return milestones.every(({date},i)=>{
+            const header=document.querySelector('[data-stage="'+i+'"] h2 time')
+            const buttons=document.querySelectorAll('button[data-stop="'+i+'"]:is(.nextStop,#destinations button)')
+            return !!header===!!date && buttons.length===(i?2:1) && [...buttons].every(b=>{
+              const time=b.querySelector('time')
+              return date ? time?.dateTime===date && time.textContent===header.textContent : !time
+            })
+          })
+        }""")
         assert 'Changed definitions' not in root.inner_text()
         assert page.locator('.starMap').evaluate("""svg=>{
           return svg.querySelector('.trail').getTotalLength()===0 &&

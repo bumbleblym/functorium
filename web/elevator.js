@@ -73,7 +73,9 @@ export function itinerary(list){
   return journey.milestones.map(m=>({...m,stars:stars.get(m)??[]}))
 }
 
-const stopName=({title,date})=>esc(title)+(date?' <time datetime="'+esc(date)+'">'+esc(date)+'</time>':'')
+// Git records a calendar day. Keep it the same day in every viewer's zone.
+const day=new Intl.DateTimeFormat('en-GB',{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'})
+const stopName=({title,date})=>esc(title)+(date?' <time datetime="'+esc(date)+'">'+day.format(new Date(date))+'</time>':'')
 
 export function milestone(m,i,byId) {
   const topics=[...(m.introduced??[]).map(esc),...(m.views??[]).map(view=>
