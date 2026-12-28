@@ -14,6 +14,9 @@ main :: IO ()
 main = do
   unless (E.validate E.trials && not (E.validate [E.Experiment k d n f (not ok) | E.Experiment k d n f ok <- E.trials]))
     (fail ("Unexpected research observations " ++ show [t | t@(E.Experiment _ _ _ v b) <- E.trials, b /= (v==Nothing)]))
+  -- A walk that samples one action ignores both the keys and their values.
+  unless (not (E.validate (E.keyedTrials (\f x -> x <$ f False))))
+    (fail "An invalid outer walk passed before composition")
   let table f = [f n m | n <- S.axis,m <- S.axis]
   unless (map (S.classify . table) [(*),(+),min,max,const] ==
     [Just S.Times,Just S.Plus,Just S.Minimum,Just S.Maximum,Nothing] &&

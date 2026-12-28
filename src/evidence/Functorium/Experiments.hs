@@ -1,7 +1,7 @@
-{-# LANGUAGE DeriveFoldable, DeriveFunctor, GeneralizedNewtypeDeriving, RankNTypes, OverloadedStrings, PackageImports #-}
+{-# LANGUAGE ScopedTypeVariables, DeriveFoldable, DeriveFunctor, GeneralizedNewtypeDeriving, RankNTypes, OverloadedStrings, PackageImports #-}
 -- | Finite observations beyond the class law probes. A negative observation
 -- needs an actual failing input. No finite sample proves a general identity.
-module Functorium.Experiments (Experiment(..), trials, validate, observation) where
+module Functorium.Experiments (Experiment(..), trials, validate, observation, keyedTrials) where
 
 import Control.Comonad.Cofree (Cofree(..))
 import Control.Monad (ap)
@@ -39,6 +39,38 @@ newtype Keyed a = Keyed (M.Map Char a) deriving (Functor,Foldable,Eq,Show,Eq1,Sh
 instance Crosswalk Keyed where
   crosswalk f (Keyed rows) = Keyed <$> M.foldrWithKey add nil rows
     where add k v = alignWith (these (M.singleton k) id (M.insert k)) (f v)
+
+  -- Do not use the default (crosswalk id) as the oracle for Mapping.
+  sequenceL (Keyed rows) = Keyed <$> M.foldlWithKey' append nil rows
+    where append acc k = alignWith (these id (M.singleton k) (flip (M.insert k))) acc
+
+keyedInputs :: [a] -> [Keyed a]
+keyedInputs values = [Keyed (M.fromList [(k,v) | (k,Just v) <- zip "abc" vs]) |
+                      vs <- sequence (replicate 3 (Nothing : map Just values))]
+
+-- Isolate the outer layer. An empty Map contributes no effect, even to Just.
+keyedTrials :: (forall f. Align f => (Bool -> f Bool) -> Keyed Bool -> f (Keyed Bool))
+            -> [Experiment]
+keyedTrials walk =
+  [ observation "keyed-identity" ("Identity on " <> carrier) True xs $
+      \x -> walk Just x == if null x then Nothing else Just x
+  ] ++ effects "maybe" "Maybe" opts ++ effects "list" "lists of length 0–2" lists
+    ++ effects "map" "Map Bool" maps
+  where
+    bits = [False,True]
+    xs = keyedInputs bits
+    carrier = "Map Char Bool (all subsets of keys a, b, c)"
+    opts = Nothing : map Just bits
+    lists = [ys | n <- [0..2::Int], ys <- sequence (replicate n bits)]
+    maps = [M.fromList [(k,v) | (k,Just v) <- zip bits vs] | vs <- sequence [opts,opts]]
+    effects :: forall f. (Align f, Eq1 f, Show1 f) => Text -> Text -> [f Bool] -> [Experiment]
+    effects key name fs =
+      [ observation ("keyed-empty-" <> key) ("Empty on " <> carrier <> " into " <> name) True xs $
+          \x -> walk (const (nil :: f Bool)) x == nil
+      , observation ("keyed-mapping-" <> key) ("Mapping on " <> carrier <> ", all actions into " <> name)
+          True [(x,l,r) | x <- xs, (l,r) <- pairs fs] $
+          \(x,l,r) -> let f b = if b then r else l in walk f x == sequenceL (f <$> x)
+      ]
 
 -- Keep an empty inner row wherever the whole walk produces an effect.
 -- Its replacement payload is never observed. No point or chosen value
@@ -161,8 +193,7 @@ trials =
       pos = drop 1 lens
       opts = Nothing:map Just bits
       rows ys = [xs | n <- [0..3::Int], xs <- sequence (replicate n ys)]
-      keyed = [Compose (Keyed (M.fromList [(k,v) | (k,Just v) <- zip "abc" vs])) |
-               vs <- sequence (replicate 3 (Nothing : map Just opts))]
+      keyed = map Compose (keyedInputs opts)
       short = filter ((<=2) . length) ls
       chain (a:|as) = foldr (\b rest -> b :< Just rest) (last (a:as) :< Nothing) (init (a:as))
       total a = M.fromList [(k,a) | k<-bits]
@@ -234,7 +265,8 @@ trials =
       (\(x,y,z)->let op a _=a; extend f as=f as <$ as in
         op (op x y) z==op x (op y z) && extend length (extend reverse x)==extend (length . extend reverse) x &&
         (fmap fst (liftPair x y),fmap snd (liftPair x y))==unzip (liftPair x y))
-  ] ++ auditCompose "" "Compose [] Maybe (0–3 rows)" (map Compose (rows opts)) opts short maps
+  ] ++ keyedTrials crosswalk
+    ++ auditCompose "" "Compose [] Maybe (0–3 rows)" (map Compose (rows opts)) opts short maps
     ++ auditCompose "-lists" "Compose [] [] (0–3 rows of length 0–2)" (map Compose (rows short)) opts short maps
     ++ auditCompose "-seq" "Compose Seq Maybe (0–3 rows)" (map (Compose . Seq.fromList) (rows opts)) opts short maps
     ++ auditCompose "-keyed" "Compose (Map Char) Maybe (all subsets of keys a, b, c)" keyed opts short maps

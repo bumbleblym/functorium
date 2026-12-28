@@ -154,6 +154,13 @@ function checkWalk(key,cases,differs){
   assert.equal(Boolean(t.counterexample),differs,key)
   assert(point.lines.some(x=>x.includes(t.domain)),key)
 }
+// Each of three keys can be absent, False or True before nesting.
+const assignments=3**3
+checkWalk('keyed-identity',assignments,false)
+for(const [effect,outputs] of [['maybe',3],['list',1+2+4],['map',3**2]]){
+  checkWalk('keyed-empty-'+effect,assignments,false)
+  checkWalk('keyed-mapping-'+effect,assignments*outputs**2,false)
+}
 for(const [carrier,rows,populated] of [['',40,15],['-lists',400,259],['-seq',40,15],['-keyed',4**3,3**3]]){
   checkWalk('compose-stock'+carrier,rows,true)
   checkWalk('compose-padded'+carrier,rows,false)

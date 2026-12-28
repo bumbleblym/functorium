@@ -248,6 +248,13 @@ its entire shape, including empty substructures. Crosswalk1 needs no empty
 case. The two list countermodels check all Boolean-to-Maybe-Boolean
 actions for Mapping and the constantly absent action for Empty.
 
+Check the outer keyed Map on its own before composing it. Each of three
+keys is absent or carries a Boolean. Compare its walk with independent
+sequencing over the same keys, for every action into Maybe, lists of
+length up to two and maps on Boolean keys. Check Empty at each effect
+and the proposed identity at Maybe. A walk that samples one action
+irrespective of its input must fail without calling Compose.
+
 The complementary value domain includes Booleans,
 strings, functions, injected values and empty choices. It compares
 finite prefixes of folds and observes results and exceptions for IO.
