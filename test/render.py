@@ -4405,8 +4405,11 @@ def check_findings(browser, url):
             page.clock.resume()
             page.emulate_media(reduced_motion="reduce")
         # With reduced motion, keyboard activation switches instantly.
-        question.press("Enter")
-        assert title.text_content()==names[2%len(names)] and bright()>100
+        # Check every remaining inscription and the wrap. An extra title
+        # appended by the view cannot hide after the catalogue's last one.
+        for expected in names[2:]+names[:1]:
+            question.press("Enter")
+            assert title.text_content()==expected and bright()>100
         jump(0)
         page.locator('[data-stage="0"] [data-anchor]').first.click()
         assert page.evaluate("firstArticle.isConnected")

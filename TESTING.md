@@ -1218,7 +1218,7 @@ relative to the expanding horizon. Each must follow the same scale.
 Check that each active scenery layer contributes pixels in flight. Compare
 the figure with and without its paint, including the opacity of its
 ancestors. From each selector, visit the stars and return to a reading.
-Check the question sequence against the catalogue and the constellation
+Check every question and wraparound against the catalogue, and the constellation
 against the actual planets and trail, including the unfinished last leg.
 
 Use Chromium’s compositor trace to check the same 35 ms budget between
