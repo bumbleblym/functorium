@@ -4089,6 +4089,27 @@ def check_findings(browser, url):
         assert page.locator('.skyNode').count()==page.locator('[data-finding]').count()
         assert set(page.locator('.skyNode').evaluate_all("xs=>xs.map(x=>x.dataset.dock)"))=={
             "module"}
+        # Rasterise the hulls alone. A different starting corner, direction
+        # or string spelling of the very same contour cannot distinguish it.
+        assert page.evaluate("""async()=>{
+          const {dock}=await import('./stations.js')
+          const {inventory}=await import('./findings.js')
+          const canvas=document.createElement('canvas')
+          canvas.width=canvas.height=72
+          const ctx=canvas.getContext('2d'), root=document.createElement('div')
+          ctx.scale(2,2)
+          ctx.translate(18,18)
+          const silhouettes=new Set()
+          for(const kind of new Set(inventory().map(r=>r.kind))){
+            root.innerHTML=dock({kind,status:'Checked',novel:true})
+            ctx.clearRect(-18,-18,36,36)
+            ctx.fill(new Path2D(root.querySelector('.hull').getAttribute('d')))
+            const mask=ctx.getImageData(0,0,72,72).data.filter((_,i)=>i%4===3).map(a=>a>127).join('')
+            if(silhouettes.has(mask)||!mask.includes('1'))return false
+            silhouettes.add(mask)
+          }
+          return true
+        }""")
         assert page.locator(".launchTitle h1").inner_text()=="Mondrian"
         assert page.locator(".begin").inner_text()=="Start the ascent ↑"
         assert page.locator(".findingStream header h2").all_text_contents()==[

@@ -2,7 +2,7 @@ import { inventory, citation, journey } from './findings.js'
 import { findingViews, writeRoute } from './model.js'
 import { prose, esc } from './markup.js'
 import { icon } from './icons.js'
-import { dock, symbols, elevator, road, sky, planet, course, bearing, navigate, duration, ease } from './stations.js'
+import { dock, moduleKey, symbols, elevator, road, sky, planet, course, bearing, navigate, duration, ease } from './stations.js'
 
 const floors=['Carriers','Laws','Classes','Edges','Parallels']
 const subtitles=['What changes with the carrier','Where an equation fails','Where the laws split a class','Separators and implications','Axes, duals and families of operations']
@@ -11,6 +11,7 @@ const link=(mode,finding)=>writeRoute({mode,finding})
 const inline=s=>esc(s).replace(/`([^`]+)`/g,'<code>$1</code>')
 const statuses=['Proved','Checked','Argued','Conjectured']
 const levels={LawErratum:'Law correction',ClassErratum:'Class correction',LawClaim:'Law claim'}
+const kindLabel=kind=>levels[kind]??kind
 function reference(ref,byId){
   const target=byId.get(ref)
   const entity=target??citation(ref)
@@ -45,7 +46,7 @@ export function card(row,mode,byId){
   const full=byId.get(id)??row
   return `<article data-finding="${esc(id)}" data-novel="${row.novel}">
     ${mode==='mondrian'?dock(row):''}<div class="findingMeta"><a aria-label="Link to ${esc(heading)}" href="${esc(link(mode,id))}">L${floor}</a>
-      ${levels[kind]??kind}<span>${esc(status)}</span></div>
+      ${kindLabel(kind)}<span>${esc(status)}</span></div>
     <h2>${esc(heading)}</h2>
     ${credits(row)}
     ${row.before?'<blockquote>'+esc(row.before)+'</blockquote>':''}
@@ -99,6 +100,7 @@ export function landing(stop,i,walk,byId) {
   const list=stars.slice(0,3).map(r=>`<button data-anchor="${esc(r.id)}">${esc(r.heading)} <span>↑</span></button>`).join('')
   return `<div class="landing">${title}
     ${list?`<div class="nearby"><small>${prose.count(stars.length,'finding')} above</small>${list}</div>`:''}
+    ${walk?'':moduleKey(stars,kindLabel)}
     ${next?`<button class="nextStop" data-stop="${i+1}">Next · ${stopName(next)} ↑</button>`:''}</div>`
 }
 

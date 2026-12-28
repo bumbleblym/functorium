@@ -11,12 +11,48 @@ const icons={
 const trace='stroke="currentColor" fill="none" stroke-linejoin="round" stroke-linecap="round"'
 export const symbols='<svg class="stationSymbols" aria-hidden="true">'+Object.entries(icons).map(([k,d])=>
   '<symbol id="sky-'+k+'" viewBox="0 0 36 32"><path '+trace+' stroke-width="1.65" d="'+d+'"/></symbol>').join('')+'</svg>'
-export function dock(row){
-  return `<svg class="skyNode" aria-hidden="true" data-dock="module" data-status="${row.status}" viewBox="0 0 40 40" ${trace} stroke-width="1.6">
-    <path fill="var(--bg)" d="M15 3H25V9H15ZM15 31H25V37H15ZM9 9H31L36 15V25L31 31H9L4 25V15Z"/>
-    <path d="M11 13H29V27H11ZM20 13V27M6 18V22M34 18V22"/>
-    <path stroke-width="2.5" d="M16 17V19M24 17V19"/></svg>`
+// A hull and its window identify the kind even without the side fittings.
+// The legend and the devices on the shaft share the same drawings.
+const hulls={
+  Observation:['M0-14A14 14 0 1 1 0 14A14 14 0 1 1 0-14Z','M0-7A7 7 0 1 1-7 0A7 7 0 0 1 0-7M0-2V2'],
+  Law:['M-10-13H10L14-9V9L10 13H-10L-14 9V-9Z','M-6-3H6M-6 3H6'],
+  Class:['M0-16L14-8V8L0 16L-14 8V-8Z','M-6-3L0-6L6-3V3L0 6L-6 3ZM-6-3L0 0L6-3M0 0V6'],
+  Implication:['M-14-9H0V-15L16 0L0 15V9H-14Z','M-7 0H6M1-5L6 0L1 5'],
+  Separator:['M-14-14H14L8 0L14 14H-14L-8 0Z','M0-2L-5-7M0-2L5-7M0 2L-5 7M0 2L5 7'],
+  Parallel:['M-9-15H14L9-2H-14ZM-9 2H14L9 15H-14Z','M-5-8H5M-5 8H5'],
+  LawClaim:['M-14-13H14L11 0L14 13H-14L-11 0Z','M-6-3H6M-6 3H6M0-7V7'],
+  ClassErratum:['M-14-13H14V2Q14 11 0 17Q-14 11-14 2Z','M-6 6L6-6M-6-5H-5M5 5H6'],
+  LawErratum:['M-14-13H6L14-5V13H-14Z','M-6 6L6-6M-6-5H-5M5 5H6']
 }
+const fittings={
+  Proved:'M20-11H34V11H20ZM27-11V11M20-4H34M20 4H34',
+  Checked:'M19-4L23-8H30L34-4V4L30 8H23L19 4ZM23 0L26 3L31-3',
+  Argued:'M21-11Q37 0 21 11ZM29 0H35M35-1V1',
+  Conjectured:'M19 0H28M28-2A2 2 0 1 1 28 2A2 2 0 0 1 28-2M32-8Q39 0 32 8'
+}
+const hull=kind=>{
+  const [outline,window]=hulls[kind]
+  return `<path class="hull" fill="var(--panel)" d="${outline}"/><path stroke="var(--text)" d="${window}"/>`
+}
+const wings=status=>[1,-1].map(sign=>
+  `<path class="fitting" transform="scale(${sign} 1)" fill="var(--bg)" d="${fittings[status]}"/>`).join('')
+const badge='<path class="rediscovery" fill="var(--accent)" stroke="var(--bg)" d="M14-21L16-15L22-13L16-11L14-5L12-11L6-13L12-15Z"/>'
+const sockets='<path d="M-20 0H20M-4-8V-19H4V-8M-4 8V19H4V8"/>'
+
+export function dock({kind,status,novel}){
+  return `<svg class="skyNode" aria-hidden="true" data-dock="module" data-status="${status}" viewBox="-38 -23 76 46" ${trace} stroke-width="1.9">
+    ${sockets}${wings(status)}${hull(kind)}${novel?'':badge}</svg>`
+}
+
+export function moduleKey(rows,label){
+  const sample=(name,paths,box)=>`<li><svg viewBox="${box}" aria-hidden="true" ${trace} stroke-width="2">${paths}</svg>${name}</li>`
+  const kinds=[...new Set(rows.map(r=>r.kind))]
+  return `<details class="moduleKey"><summary>Module key</summary>
+    <p>Hulls on this level</p><ul>${kinds.map(k=>sample(label(k),hull(k),'-22 -18 44 36')).join('')}</ul>
+    <p>Side attachments</p><ul>${Object.keys(fittings).map(k=>sample(k,wings(k),'12 -14 30 28')).join('')}</ul>
+    <ul>${sample('Reproduces an earlier result',badge,'-3 -26 34 26')}</ul></details>`
+}
+
 const range=(n,fn)=>Array.from({length:n},(_,i)=>fn(i)).join('')
 // Fixed integer arithmetic keeps every detail stable through builds and
 // insertion of new stops. Coordinates do not encode editorial metadata.

@@ -15,7 +15,7 @@ import {esc,shapeRow,trialDomain} from '../dist/markup.js'
 // The local rendering of an ISO midnight must be a different calendar day.
 const zone=process.env.TZ
 process.env.TZ='America/Los_Angeles'
-const {card,itinerary,matches,levelHeader,milestone}=await import('../dist/elevator.js')
+const {card,itinerary,matches,levelHeader,milestone,landing}=await import('../dist/elevator.js')
 const {reading,stop,text,features,designs}=await import('./review.mjs')
 assert(new Date(journey.milestones[0].date).getTimezoneOffset()>0)
 
@@ -499,8 +499,45 @@ const first=rows.find(r=>r.novel)
 assert.throws(()=>reviewed(rows.filter(r=>r!==first)),/Missing novel finding/)
 assert.throws(()=>reviewed(rows.map(r=>r===first?{...r,novel:false}:r)),/Changed novelty/)
 assert.throws(()=>reviewed(rows.map(r=>r===first?{...r,text:'Invented narrative'}:r)),/Changed finding text/)
+// Inspect the visible paths, ignoring ids, labels, stroke and metadata.
+// Every kind/status combination must be readable even if the catalogue
+// has yet to contain an example. Changing one trait must preserve the rest.
+function auditDocks(draw){
+  const shapes=new Map(),fixtures=new Map(),seen=new Set()
+  const remember=(codes,key,value)=>{
+    assert(value)
+    if(codes.has(key))assert.equal(value,codes.get(key))
+    else{
+      assert(!new Set(codes.values()).has(value),'indistinguishable '+key)
+      codes.set(key,value)
+    }
+  }
+  const paths=svg=>Array.from(svg.matchAll(/<path [^>]*?\bd="([^"]+)"/g),m=>m[1]).join('|')
+  for(const kind of new Set(rows.map(r=>r.kind))){
+    for(const status of new Set(rows.map(r=>r.status))){
+      for(const novel of [true,false]){
+        const svg=draw({kind,status,novel})
+        remember(shapes,kind,paths(svg.match(/<path class="hull"[^>]+>/)?.[0]??''))
+        remember(fixtures,status,paths(svg.match(/<path class="fitting"[^>]+>/)?.[0]??''))
+        assert.equal(svg.includes('class="rediscovery"'),!novel)
+        assert(!seen.has(paths(svg)))
+        seen.add(paths(svg))
+      }
+    }
+  }
+  for(const r of rows)assert.equal(paths(draw(r)),paths(draw({kind:r.kind,status:r.status,novel:r.novel})))
+}
+const examples=landing({stars:['ClassErratum','LawErratum','LawClaim'].map(kind=>({kind,heading:'Example',id:kind}))},1,false)
+for(const label of ['Law claim','Law correction','Class correction'])assert(text(examples).includes(label))
+auditDocks(dock)
+for(const change of [{kind:'Observation'},{status:'Checked'},{novel:true}])
+  assert.throws(()=>auditDocks(row=>dock({...row,...change})))
 for(const floor of [0,1,2,3,4]){
   const rs=rows.filter(r=>r.floor===floor)
+  const stars=rs.filter(r=>r.pages.includes('mondrian'))
+  const key=landing({stars},floor,false).split('Module key</summary>')[1]
+  for(const label of [...stars.map(r=>r.kind),'Proved','Checked','Argued','Conjectured','Reproduces'])
+    assert(text(key).includes(label),label)
   for(const row of rs){
     assert(dock(row).includes('data-dock="module"'),row.id)
     assert(!dock(row).includes('href="#sky-'))
