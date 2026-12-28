@@ -66,6 +66,29 @@ def compositor(page, mode):
     return check
 
 
+def check_layers(page, mode):
+    # Timing and Chromium's promotion heuristics can both hide a missing
+    # layer hint or a full-viewport mask. Probe the computed styles directly.
+    page.locator('.stations').evaluate("""(panel,mode)=>{
+      const sky=panel.querySelector('.starlight')
+      const surfaces=[panel,sky,...sky.children,...panel.querySelectorAll('.scenery')]
+      const masked=()=>surfaces.some(el=>getComputedStyle(el).maskImage!=='none')
+      const cab=panel.querySelector('.cab')
+      const promoted=()=>getComputedStyle(cab).willChange.split(',').some(p=>p.trim()==='transform')
+      if(masked())throw Error('Masked Frontier sky')
+      if(mode==='mondrian'&&!promoted())throw Error('Missing cab transform hint')
+      function reject(element,property,value,accepted){
+        const old=element.style.cssText
+        element.style.setProperty(property,value,'important')
+        try{
+          if(accepted())throw Error('Accepted a regression in '+property)
+        }finally{element.style.cssText=old}
+      }
+      reject(sky,'mask-image','linear-gradient(to right,black,transparent)',()=>!masked())
+      if(cab)reject(cab,'will-change','auto',promoted)
+    }""",mode)
+
+
 def check_journeys(browser, url):
     # Drive real departures and the longest jump. Record wall intervals
     # through paint scheduling, including the frames where scenery changes.
@@ -73,6 +96,7 @@ def check_journeys(browser, url):
         page = browser.new_page(viewport=dict(width=1280, height=820), reduced_motion="no-preference")
         page.goto(url + '#frontier=' + mode)
         page.locator('.begin').wait_for()
+        check_layers(page, mode)
         check_draws = compositor(page, mode)
         traces = page.evaluate("""async()=>{
           const find=s=>document.querySelector(s)
@@ -118,6 +142,7 @@ def check_journeys(browser, url):
         }""")
         assert ("scenery" in traces) == (mode == "mondrian")
         check_draws(traces)
+        check_layers(page, mode)
         for phase, samples in traces.items():
             print(mode, phase, 'frame p90', enforce(mode+' '+phase, samples, 35), 'ms', flush=True)
         page.close()

@@ -1223,7 +1223,9 @@ against the actual planets and trail, including the unfinished last leg.
 
 Use Chromium’s compositor trace to check the same 35 ms budget between
 draws, even when the animation callbacks arrive on time. Check layer
-paint counts as well. Moving the cab and star field must reuse their
+paint counts as well. Inspect the computed styles before and after travel.
+Restoring the sky mask or dropping the cab’s transform hint must fail
+even under budget. Moving the cab and star field must reuse their
 pixels, and Bifrost may repaint the trail only within the rail until the
 pullback. Check that entering the questions never reads pixels back to
 prepare the lettering. To investigate a hitch, run the journeys in a
