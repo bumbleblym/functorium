@@ -9,6 +9,8 @@ module Functorium.Law.Check (operationBinders, checkBook, tvName, experiments, e
 
 import Functorium.Universe (localIds)
 import Control.Monad (join,unless,forM,forM_)
+import Data.Aeson (encode,eitherDecodeStrict')
+import qualified Data.ByteString.Lazy as BL
 import Data.List (nub)
 import Data.Data (Data,cast,gmapT)
 import Data.Kind (Type)
@@ -18,7 +20,7 @@ import qualified Data.List.NonEmpty as NE
 import Data.Text (Text)
 import qualified Data.Text as Text
 import Data.Void (Void)
-import Functorium.Declarations (ClassDecl (..), Super (..), MethodDecl (..), declaration, methodLabel, plainParent)
+import Functorium.Declarations (ClassDecl (..), Super (..), MethodDecl (..), declaration, methodLabel, plainParent, ancestorPositions)
 import Functorium.Identifiers
 import Functorium.Law
 import Functorium.Law.Author (Argument (..), Statement, resolveLaw, resolveUses)
@@ -31,7 +33,7 @@ import Functorium.LawNames (ghcName)
 import qualified Functorium.Ty as T
 import Functorium.Ty (Binder (..), Ty (..), Head (..))
 import qualified Language.Haskell.TH as TH
-import Language.Haskell.TH.Syntax (dataToExpQ)
+import Language.Haskell.TH.Syntax (dataToExpQ, lift)
 
 same :: a -> a -> a
 same x _ = x
@@ -113,69 +115,84 @@ operationBinders = concat <$> mapM inspect
 -- A transfer changes the owner context. Every remaining implicit method
 -- must still select the same receiver, and GHC must accept the resulting
 -- term at the destination's generality, including all local constraints.
-transfers :: TH.Q [TH.Dec]
-transfers = do
-  plans <- fmap concat $ forM statements $ \(c,sig,l) -> do
-    uses <- either (fail . Text.unpack) pure (resolveUses c [] l)
-    info <- TH.reify sig
-    -- A polymorphic builtin can require its own dictionary at the
-    -- receiver. Preserve every such prerequisite supplied by the owner.
-    needs <- fmap concat $ forM (nub [b | (_,b@Builtin{}) <- toList uses]) $ \b -> do
-      g <- global b
-      globalInfo <- TH.reify g
-      pure $ case globalInfo of
-        TH.VarI _ (TH.ForallT _ cx _) _ -> map headOf cx
-        TH.ClassOpI _ (TH.ForallT _ cx _) _ -> map headOf cx
-        _ -> []
-    let params = case info of
-          TH.TyConI (TH.TySynD _ bs _) -> map tvName bs
-          _ -> error "Expected a law signature"
-        owner = map TH.VarT params
-        receivers cls k = nub [xs | (j,xs) <- inherited (declaration cls) owner,k==j]
-        primary Nothing k = receivers c k == [owner]
-        primary (Just (Slot v)) _ = [v] == map TH.nameBase params
-        primary _ _ = False
-        retained dst = all (\(k,ts) -> TH.ConT (classNameGHC (declaration k)) `notElem` needs ||
-                                ts `elem` receivers dst k) (inherited (declaration c) owner)
-        mentionsOwner (Slot v) = v `elem` map TH.nameBase params
-        mentionsOwner (u :$ v) = mentionsOwner u || mentionsOwner v
-        mentionsOwner _ = False
-        candidates = nub [(k,n) | (a,MethodRef k n) <- toList uses, primary a k]
-        allowed src dst (arg,MethodRef k n)
-          | src == (k,n) = primary arg k
-          | Nothing <- arg = receivers c k == receivers dst k
-          | Just (Slot v) <- arg, [v] == map TH.nameBase params = receivers dst k == [owner]
-          | Just a <- arg, mentionsOwner a = receivers dst c == [owner]
-        allowed _ _ _ = True
-    pure [((c,name l,src,dest),info,fmap replace uses)
-         | src <- candidates, dest@(dst,m) <- Slots.alternatives src,
-           retained dst, all (allowed src dst) (toList uses),
-           let replace (_,MethodRef k n) | (k,n)==src = (Nothing,MethodRef dst m)
-               replace u = u]
+transfers :: [(ClassId,TH.Name,TH.Info,LawF Use)] -> TH.Q [TH.Dec]
+transfers statements = do
+  -- Reify each builtin's prerequisites once. A law's selected dictionary
+  -- and local binders, in contrast, belong to that particular signature.
+  let builtins law = [b | (_,b@Builtin{}) <- toList law]
+      symbols = Map.fromList [(b,()) | (_,_,_,l) <- statements, b <- builtins l]
+  constraints <- Map.traverseWithKey (\b () -> do
+    info <- global b >>= TH.reify
+    pure $ case info of
+      TH.VarI _ (TH.ForallT _ cx _) _ -> map headOf cx
+      TH.ClassOpI _ (TH.ForallT _ cx _) _ -> map headOf cx
+      _ -> []) symbols
+  let plans = concatMap (plan constraints) statements
   bindings <- forM (zip [0::Int ..] plans) $ \(i,((_,_,_,(dst,_)),info,l)) ->
     elaborate Nothing info dst False False (TH.mkName ("Transfer" ++ show i)) l
+  -- Only the receipts become data. Emit one literal instead of generating
+  -- Haskell syntax for every character of every method and law name.
   let key = TH.mkName "checkedParallels"
+      rows = [r | (r,_,_) <- plans]
+      bytes = BL.toStrict (encode rows)
+  unless (eitherDecodeStrict' bytes == Right rows) (fail "Transfer receipts changed during encoding")
   ty <- TH.sigD key [t| [(ClassId,Text,Slots.Method,Slots.Method)] |]
-  receipts <- TH.valD (TH.varP key) (TH.normalB (dataToExpQ (const Nothing) [r | (r,_,_) <- plans])) []
+  receipts <- TH.valD (TH.varP key)
+    (TH.normalB [| either error id (eitherDecodeStrict' $(lift bytes)) |]) []
   pure (ty:receipts:concat bindings)
-  where headOf (TH.AppT a _) = headOf a
-        headOf a = a
-        statements = [(c,sig,l) | c <- localIds, let Article _ _ specs = article c, Spec sig l <- specs]
+  where
+    headOf (TH.AppT a _) = headOf a
+    headOf a = a
+    plan constraints (c,_,info,uses) =
+      let needs = concat [constraints Map.! b | (_,b@Builtin{}) <- toList uses]
+          params = case info of
+            TH.TyConI (TH.TySynD _ bs _) -> map tvName bs
+            _ -> error "Expected a law signature"
+          owner = map TH.VarT params
+          receivers cls k = nub [xs | (j,xs) <- inherited (declaration cls) owner,k==j]
+          primary Nothing k = receivers c k == [owner]
+          primary (Just (Slot v)) _ = [v] == map TH.nameBase params
+          primary _ _ = False
+          retained dst = all (\(k,ts) -> TH.ConT (classNameGHC (declaration k)) `notElem` needs ||
+                                  ts `elem` receivers dst k) (inherited (declaration c) owner)
+          mentionsOwner (Slot v) = v `elem` map TH.nameBase params
+          mentionsOwner (u :$ v) = mentionsOwner u || mentionsOwner v
+          mentionsOwner _ = False
+          candidates = nub [(k,n) | (a,MethodRef k n) <- toList uses, primary a k]
+          allowed src dst (arg,MethodRef k n)
+            | src == (k,n) = primary arg k
+            | Nothing <- arg = receivers c k == receivers dst k
+            | Just (Slot v) <- arg, [v] == map TH.nameBase params = receivers dst k == [owner]
+            | Just a <- arg, mentionsOwner a = receivers dst c == [owner]
+          allowed _ _ _ = True
+      in [((c,name uses,src,dest),info,fmap replace uses)
+           | src <- candidates, dest@(dst,m) <- Slots.alternatives src,
+             retained dst, all (allowed src dst) (toList uses),
+             let replace (_,MethodRef k n) | (k,n)==src = (Nothing,MethodRef dst m)
+                 replace u = u]
 
 checkBook :: TH.Q [TH.Dec]
-checkBook = concat <$> sequence
-  (transfers : [check c False [] specs | c <- localIds, let Article _ _ specs = article c] ++
-   [check (formOwner f) False (formVocabulary f) (formSpecs f) | f <- localIds] ++
-   [check c True [] (toList specs) | k <- localIds, let (c,specs) = transformationSpecs k] ++
-   [concat <$> mapM (checkProposal c) (toList specs) | (_,c,specs) <- proposalSpecs])
+checkBook = do
+  classes <- concat <$> sequence [prepare c False [] specs | c <- localIds, let Article _ _ specs = article c]
+  parallels <- transfers classes
+  originals <- emit False classes
+  others <- concat <$> sequence
+    ([check (formOwner f) False (formVocabulary f) (formSpecs f) | f <- localIds] ++
+     [check c True [] (toList specs) | k <- localIds, let (c,specs) = transformationSpecs k] ++
+     [concat <$> mapM (checkProposal c) (toList specs) | (_,c,specs) <- proposalSpecs])
+  pure (parallels ++ originals ++ others)
   where
     checkProposal c (Spec sig l) = do
       uses <- checked (resolveUses c [] l)
-      witness c False False sig uses
+      info <- TH.reify sig
+      elaborate Nothing info c False False sig uses
     isPresentation PresentationRef{} = True
     isPresentation _ = False
     checked x = either (fail . Text.unpack) pure x
-    check c isSet vocab specs = do
+    emit isSet rows = concat <$> sequence
+      [elaborate Nothing info c isSet False sig law | (c,sig,info,law) <- rows]
+    check c isSet vocab specs = prepare c isSet vocab specs >>= emit isSet
+    prepare c isSet vocab specs = do
       uses <- traverse (\(Spec _ statement) -> checked (resolveUses c vocab statement)) specs
       unless (null vocab || all (any (isPresentation . snd) . toList) uses)
         (fail "A presentation equation must mention a presented operation")
@@ -185,7 +202,9 @@ checkBook = concat <$> sequence
       let primary = [r | law <- uses, (Nothing,r) <- toList law]
       unless (isSet || not (null vocab)) $
         checked (methodCoverage c primary (lawlessMethods c))
-      concat <$> sequence [witness c isSet False sig law | (Spec sig _,law) <- zip specs uses]
+      forM (zip specs uses) $ \(Spec sig _,law) -> do
+        info <- TH.reify sig
+        pure (c,sig,info,law)
 
 -- No verdict or source participates in elaboration. The experiment author
 -- selects a signature. Its owner, law name and binders come from the book.
@@ -211,11 +230,6 @@ type Use = (Maybe Argument,LawIdentifier)
 
 -- The signature supplies parameters in declaration order and any extra
 -- hypotheses. Only the reified declaration supplies the owner constraint.
-witness :: ClassId -> Bool -> Bool -> TH.Name -> LawF Use -> TH.Q [TH.Dec]
-witness cls transformation observe sig law = do
-  info <- TH.reify sig
-  elaborate Nothing info cls transformation observe sig law
-
 -- Rebind only the selected method, leaving the remaining dictionary
 -- as the weakest class the terms require. GHC checks both substitutions.
 mixedTerms :: ClassId -> TH.Q (ClassId,Text,[(TH.Name,LawF Use)])
@@ -400,9 +414,12 @@ tvName (TH.KindedTV n _ _) = n
 -- matters for e.g. ComonadStore s w => Comonad w and Adjunction f u.
 inherited :: ClassDecl -> [TH.Type] -> [(ClassId,[TH.Type])]
 inherited d ts = (classId d,ts) :
-  concat [inherited (declaration c) [env Map.! n | App (Var n) [] <- args]
-         | edge@(Super _ c args) <- parents d, plainParent edge]
-  where env = Map.fromList (zip [n | Binder n _ <- parameters d] ts)
+  [(k,map (ts !!) positions) | (k,positions) <- paths Map.! classId d]
+
+-- Cache positions only. Instantiate them with this law's own GHC
+-- names, retaining distinct paths that supply different arguments.
+paths :: Map.Map ClassId [(ClassId,[Int])]
+paths = Map.fromList [(c,ancestorPositions c) | c <- localIds]
 
 local :: Text -> TH.Name
 local = TH.mkName . ("v_" ++) . Text.unpack
