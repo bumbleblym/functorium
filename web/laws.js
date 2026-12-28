@@ -314,11 +314,6 @@ function instantiate(data,definitions,env,methods) {
       signature = op+' :: '+displayType(family.signature,'mab')
     } else throw Error('Invalid slot shape')
     const local = {...env,transformation,refs:env.refs.map(r=>use(r) && replacement ? replacement : r)}
-    // A pairing join abstracts over the supplier of application. Print
-    // the same checked syntax with a local binder in that position.
-    const generic = shape.kind==='applicationOf' ? laws.map(name=>projectLaw(
-      definitions.get(JSON.stringify([owner,name])),
-      {...env,refs:env.refs.map(r=>use(r)?{kind:'local',name:'apply'}:r)},methods(owner))) : []
     const equations = laws.map(name=>projectLaw(definitions.get(JSON.stringify([owner,name])),local,methods(owner)))
     const results = new Map()
     if (shape.kind==='applicationOf') {
@@ -332,7 +327,7 @@ function instantiate(data,definitions,env,methods) {
         results.set(name,{result:witnessResult(t),scope:t.scope,domain:t.input})
       }
     }
-    slots.set(target,{owner,signature,operation,equations,generic,parents,results})
+    slots.set(target,{owner,signature,operation,equations,parents,results})
   }
   return slots
 }

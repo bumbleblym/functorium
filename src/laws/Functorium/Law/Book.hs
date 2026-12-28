@@ -2619,6 +2619,11 @@ type Bind_Application m = forall a b c. (a -> b -> c) -> m (m a) -> m (m b) -> m
 type Bind_Pairing m = forall a b. (forall x y. m x -> m y -> m (x,y)) -> m (m a) -> m (m b) -> m (a,b)
 
 type Zero_Naturality f = forall a b. (forall x. f x) -> (a -> b) -> f b
+type Pair_Unit f = forall a b. (forall x y. f x -> f y -> f (x,y)) -> (forall x. x -> f x) -> a -> b -> f (a,b)
+type Pair_RightUnit f = forall a b. (forall x y. f x -> f y -> f (x,y)) -> (forall x. x -> f x) -> f a -> b -> f a
+type Pair_LeftUnit f = forall a b. (forall x y. f x -> f y -> f (x,y)) -> (forall x. x -> f x) -> a -> f b -> f b
+type Pair_Extraction f = forall a b. (forall x y. f x -> f y -> f (x,y)) -> f a -> f b -> (a,b)
+type Pair_Duplication f = forall a b. (forall x y. f x -> f y -> f (x,y)) -> f a -> f b -> f (f (a,b))
 type Pair_Agreement f = forall a b. (forall x y. f (x -> y) -> f x -> f y) ->
   (forall x y. f (x -> y) -> f x -> f y) -> f (a -> b) -> f a -> f b
 type Point_Naturality f = forall a b. (forall x. x -> f x) -> (a -> b) -> a -> f b
@@ -2656,7 +2661,16 @@ proposalSpecs =
       (Law "Naturality" [ForAll ("pair" :| ["f","g","x","y"])] $
         method "fmap" :@ (fn QBoth :@ "f" :@ "g") :@ ("pair" :@ "x" :@ "y") =:=
           "pair" :@ (method "fmap" :@ "f" :@ "x") :@ (method "fmap" :@ "g" :@ "y")) :|
-      [Spec ''Pair_Agreement $
+      [Spec ''Pair_Unit $
+         Law "Unit preservation" [ForAll ("pair" :| ["point","a","b"])] $
+           "pair" :@ ("point" :@ "a") :@ ("point" :@ "b") =:= "point" :@ (fn QPair :@ "a" :@ "b")
+      ,Spec ''Pair_RightUnit $
+         Law "Right unit" [ForAll ("pair" :| ["point","x","b"])] $
+           fn QFst `mappedOver` ("pair" :@ "x" :@ ("point" :@ "b")) =:= "x"
+      ,Spec ''Pair_LeftUnit $
+         Law "Left unit" [ForAll ("pair" :| ["point","a","y"])] $
+           fn QSnd `mappedOver` ("pair" :@ ("point" :@ "a") :@ "y") =:= "y"
+      ,Spec ''Pair_Agreement $
          Law "Agreement of compatible pairings" [ForAll ("apply" :| ["zipApply","p","q"])] $
            "apply" :@ "p" :@ "q" =:= "zipApply" :@ "p" :@ "q"])
   , (ExternalSet "ZipPair", Functor, Spec ''ZipPair_Diagonal
@@ -2692,6 +2706,14 @@ proposalSpecs =
       (Law "Join preserves application" [ForAll ("g" :| ["mma","mmb"])] $
         method "join" :@ (method "liftF2" :@ (method "liftF2" :@ "g") :@ "mma" :@ "mmb") =:=
         method "liftF2" :@ "g" :@ (method "join" :@ "mma") :@ (method "join" :@ "mmb")) :| [])
+  , (ExternalSet "ComonadPair", Comonad, Spec ''Pair_Extraction
+      (Law "Extraction" [ForAll ("pair" :| ["x","y"])] $
+        method "extract" :@ ("pair" :@ "x" :@ "y") =:=
+          fn QPair :@ (method "extract" :@ "x") :@ (method "extract" :@ "y")) :|
+      [Spec ''Pair_Duplication $
+         Law "Duplication" [ForAll ("pair" :| ["x","y"])] $
+           method "duplicate" :@ ("pair" :@ "x" :@ "y") =:=
+           method "fmap" :@ (fn QUncurry :@ "pair") :@ ("pair" :@ (method "duplicate" :@ "x") :@ (method "duplicate" :@ "y"))])
   , (ExternalSet "BindPair", Bind, Spec ''Bind_Pairing
       (Law "Join preserves pairing" [ForAll ("zip" :| ["mma","mmb"])] $
         method "join" :@ (method "fmap" :@ (fn QUncurry :@ "zip") :@ ("zip" :@ "mma" :@ "mmb")) =:=

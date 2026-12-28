@@ -252,13 +252,9 @@ instantiate paired book index types actual ps = do
     case (pairSlots,weakestPair) of
       ([slot],[zipClass]) | explicit n == [[c,slot]] -> do
         let shape = [(a,[n,label C.Apply]),(z,[n,zipClass])]
-        case quantified of
-          [] -> do
-            unless (all (\(k,vs) -> bound k == [vs]) shape) bad
-            pure []
-          _ -> do
-            unless (all usesBase quantified && all (\(k,vs) -> explicit k == [vs]) shape) bad
-            pure shape
+            fits (k,vs) = (if null (bound k) then explicit k else bound k) == [vs]
+        unless (not (null quantified) && all usesBase quantified && all fits shape) bad
+        pure [(k,vs) | (k,vs) <- shape,null (bound k)]
       _ -> bad) families
   let bindings = [(k,xs) | (k,xs,_) <- resolved] ++ concat rows
   unless (unique (map fst bindings) && unique [n | (n,_,_,_) <- families] &&
@@ -432,15 +428,17 @@ project paired evidence cases record book index types operations actual = do
       changedRule _ _ = Nothing
       rules = M.mapMaybeWithKey changedRule assessed
   when (M.null claims) (Left "Missing hierarchy statements")
-  let familyLaws n c a = [ref | (ref@(LawRef who _),l) <- M.toList book,
+  let familyLaws n c = [ref | (ref@(LawRef who _),l) <- M.toList book,
             let uses = [D.classLabel cls | MethodRef cls _ <- toList l],
             c `elem` uses, case who of
               SetOwner (ExternalSet target) -> target == n
-              ClassOwner cls -> D.classLabel cls == a && a `elem` uses
               _ -> False]
-      groups = M.fromList [(n,(c,a,z,familyLaws n c a)) | PairFamily n c a z <- ps]
+      groups = M.fromList [(n,(c,a,z,familyLaws n c)) | PairFamily n c a z <- ps]
       isSlot (a,b,_) = M.member a named || M.member b named
-      deltaEdges = next \\ now
+      -- A slot incidence states an argument of the join. Class reachability
+      -- via another parameter cannot supply that argument.
+      direct = concat [expand (p,n) | (p,n) <- additions,M.member p named,M.member n groups]
+      deltaEdges = nub (next ++ direct) \\ now
   forM_ meets $ \(n,xs) -> unless (length xs >= 2 && lookup n lists == Just xs)
     (issue "Unjustified conjunction" n)
   forM_ (M.toList groups) $ \(n,(_,a,z,refs)) ->

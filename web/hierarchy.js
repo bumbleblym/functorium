@@ -263,8 +263,7 @@ export function proposalDetails(id,article) {
     ${article || ownLaws.map(l=>'<div class="law"><h4>'+esc(l.name)+'</h4><pre>'+esc(l.equation)+'</pre></div>').join('')}
     ${trials}
     ${meet?'<h3>Conjunction</h3><p>'+meet.map(x=>button(x)).join(' ∧ ')+'</p>':''}
-    ${join?'<h3>Common pairing laws</h3><p>Join of '+button(join[1])+' and '+button(join[2])+'</p>'+
-      (catalogue.slots.get(join[1])?.generic??[]).map(l=>'<pre>'+esc(l.equation)+'</pre>').join(''):''}
+    ${join?'<h3>Common pairing laws</h3><p>Join of '+button(join[1])+' and '+button(join[2])+'</p>':''}
     ${slotDetails(id)}
     ${adjunctionDetails(id)}
     ${rows.map(detail).join('')}

@@ -138,8 +138,8 @@ slots = M.fromList [(n,describeSlot n role p) | OperationSlot n role <- claims,
                    | Tests.Trial ms@(m:_) d r sc size bad <- trials, m `elem` map fst methods],
        "agreements" .= [object ["carrier" .= model,"domain" .= d,"counts" .= P.counts t,
                                   "holds" .= P.passed t,"law" .= r]
-                       | r <- refs, length [v | (k,l,v,_) <- Book.operationParameters,
-                                             n==k, lawName r==l] > 1,
+                       | r <- refs, [x,y] <- [[ms | (k,l,_,ms) <- Book.operationParameters,
+                                             n==k, lawName r==l]], x==y,
                          (P.Agreement,model,d,t) <- Book.applications]]
       where
         methods = [(label k,show t) | k <- M.keys S.signatures, Just t <- [Tests.shape k],

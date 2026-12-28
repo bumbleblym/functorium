@@ -118,7 +118,7 @@ function* hierarchy() {
     const family=base&&atlas.parallel.slots[subject]
     const kind=family?'Slot':base?'Class':'Edge'
     const join=c.hierarchy.projection.pairFamilies[subject]
-    const conditions=base?[...laws.get(subject)??[],...c.slots.get(join?.[1])?.generic??[]]:[]
+    const conditions=base?[...laws.get(subject)??[]]:[]
     // A documented edge can have an independent type correspondence.
     // Its quotation is upstream, the computed match belongs here.
     yield {id:key,novel:!!ours.length || !!assessment[2].length,kind,heading:title,status:supportLabels[assessment[0]],stance:key.startsWith('restate/')?'Restating':undefined,

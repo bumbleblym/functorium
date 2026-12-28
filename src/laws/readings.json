@@ -19207,6 +19207,223 @@
             "references": [],
             "notes": []
           }
+        },
+        {
+          "date": "2026-12-28",
+          "entry": {
+            "quotationText": "A pairing preserves a point when pairing two pointed values points to their pair. Being a left and right unit also requires recovering the other argument by projection.",
+            "attributions": [
+              [
+                {
+                  "kind": "lawAt",
+                  "contents": [
+                    {
+                      "lawOwner": {
+                        "set": "Product"
+                      },
+                      "lawName": "Unit preservation"
+                    },
+                    {
+                      "kind": "every"
+                    },
+                    "Strictly"
+                  ]
+                },
+                {
+                  "attitude": "States",
+                  "polarity": "Holds",
+                  "original": [
+                    "Proposed",
+                    "Structural"
+                  ]
+                }
+              ],
+              [
+                {
+                  "kind": "lawAt",
+                  "contents": [
+                    {
+                      "lawOwner": {
+                        "set": "Product"
+                      },
+                      "lawName": "Left unit"
+                    },
+                    {
+                      "kind": "every"
+                    },
+                    "Strictly"
+                  ]
+                },
+                {
+                  "attitude": "States",
+                  "polarity": "Holds",
+                  "original": [
+                    "Proposed",
+                    "Structural"
+                  ]
+                }
+              ],
+              [
+                {
+                  "kind": "lawAt",
+                  "contents": [
+                    {
+                      "lawOwner": {
+                        "set": "Product"
+                      },
+                      "lawName": "Right unit"
+                    },
+                    {
+                      "kind": "every"
+                    },
+                    "Strictly"
+                  ]
+                },
+                {
+                  "attitude": "States",
+                  "polarity": "Holds",
+                  "original": [
+                    "Proposed",
+                    "Structural"
+                  ]
+                }
+              ]
+            ],
+            "references": [],
+            "notes": []
+          }
+        },
+        {
+          "date": "2026-12-28",
+          "entry": {
+            "quotationText": "A compatible pairing preserves the focus and distributes over duplication. Both obligations leave the pairing open.",
+            "attributions": [
+              [
+                {
+                  "kind": "lawAt",
+                  "contents": [
+                    {
+                      "lawOwner": {
+                        "set": "ComonadPair"
+                      },
+                      "lawName": "Extraction"
+                    },
+                    {
+                      "kind": "every"
+                    },
+                    "Strictly"
+                  ]
+                },
+                {
+                  "attitude": "States",
+                  "polarity": "Holds",
+                  "original": [
+                    "Proposed",
+                    "Structural"
+                  ]
+                }
+              ],
+              [
+                {
+                  "kind": "lawAt",
+                  "contents": [
+                    {
+                      "lawOwner": {
+                        "set": "ComonadPair"
+                      },
+                      "lawName": "Duplication"
+                    },
+                    {
+                      "kind": "every"
+                    },
+                    "Strictly"
+                  ]
+                },
+                {
+                  "attitude": "States",
+                  "polarity": "Holds",
+                  "original": [
+                    "Proposed",
+                    "Structural"
+                  ]
+                }
+              ]
+            ],
+            "references": [],
+            "notes": []
+          }
+        },
+        {
+          "date": "2026-12-28T08:01:00Z",
+          "supersedes": 331,
+          "entry": {
+            "quotationText": "Bind × Zip requires join preservation. MonadZip lacks an agreement with the monad’s pure at the pairing slot. Lists preserve pure but refute join preservation.",
+            "attributions": [
+              [
+                {
+                  "kind": "hierarchy",
+                  "contents": {
+                    "kind": "parentsOf",
+                    "contents": [
+                      "Bind × Zip",
+                      [
+                        "BindPair",
+                        "ZipPair"
+                      ]
+                    ]
+                  }
+                },
+                {
+                  "attitude": "States",
+                  "polarity": "Holds"
+                }
+              ],
+              [
+                {
+                  "kind": "modelAt",
+                  "contents": [
+                    "class/Bind × Zip",
+                    "Identity"
+                  ]
+                },
+                {
+                  "attitude": "States",
+                  "polarity": "Holds",
+                  "witness": "model/class/Bind × Zip/Identity"
+                }
+              ],
+              [
+                {
+                  "kind": "modelAt",
+                  "contents": [
+                    "class/Bind × Zip",
+                    "Maybe"
+                  ]
+                },
+                {
+                  "attitude": "States",
+                  "polarity": "Holds",
+                  "witness": "model/class/Bind × Zip/Maybe"
+                }
+              ],
+              [
+                {
+                  "kind": "modelAt",
+                  "contents": [
+                    "class/Bind × Zip",
+                    "Lists"
+                  ]
+                },
+                {
+                  "attitude": "States",
+                  "polarity": "Fails",
+                  "witness": "model/class/Bind × Zip/Lists"
+                }
+              ]
+            ],
+            "references": [],
+            "notes": []
+          }
         }
       ]
     }

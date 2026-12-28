@@ -345,12 +345,8 @@ if (hasLayers) {
     for(const side of ['Left unit','Right unit']) assert.deepEqual(atList(m,side).methods,[m,z])
   for(const [parent,[,apply,zip,laws]] of Object.entries(pairFamilies)){
     assert(laws.length)
-    if(catalogue.slots.has(apply)){
-      const general=catalogue.slots.get(apply).generic
-      assert.deepEqual(general.map(l=>l.name).sort(),laws.map(r=>r.lawName).sort())
-      assert.deepEqual(general,catalogue.slots.get(zip).generic)
-      assert(general.every(l=>l.equation.includes('apply')&&!l.equation.includes('<@>')))
-    }
+    assert(laws.every(r=>r.lawOwner.set===parent))
+    assert(slotEdges.some(([p,n])=>p==='Product'&&n===parent),parent)
     assert.deepEqual(slotParents[apply],[parent,'Apply'])
     assert.deepEqual(slotParents[zip],[parent,'ZipPair'])
   }
@@ -374,7 +370,7 @@ if (hasLayers) {
     ...({Pointed:'Functor'}),
     SingletonShape:'AffineShape Traversable1 Crosswalk1', ...({Phantom:'Contravariant Witherable AffineShape'}),
     ComonadPair:'Comonad Product', ComonadZip:'ComonadPair ZipPair',
-    BindPair:'Bind', 'Bind × Apply':'BindPair', 'Bind × Zip':'BindPair ZipPair',
+    BindPair:'Bind Product', 'Bind × Apply':'BindPair', 'Bind × Zip':'BindPair ZipPair',
     IdempotentSum:'Sum', UnitalSum:'Sum Inplus', UnitalIdempotentSum:'UnitalSum IdempotentSum',
     UnitalBand:'Band Plus UnitalIdempotentSum', Band:'Alt IdempotentSum', Regular:'Alt', RegularBand:'Band Regular', LeftSidedBand:'RegularBand',
     ComonadApply:'ComonadPair Apply', ZipPair:'Product', ZipRetract:'ZipPair',
