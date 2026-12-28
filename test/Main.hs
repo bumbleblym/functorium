@@ -751,6 +751,15 @@ checkCatalogue = do
           [c { Research.right = Research.right c ++ "z" }, c { Research.variables = "z" },
            c { Research.hypotheses = [] }]
       _ -> False) Research.certificates
+  check "an identity substitution or round trip cannot prove a finding" $
+    let unitStep = Research.Use Research.RightUnit ["x"]
+        trivial = [Research.Pointwise (Research.Position 'x') (Research.Position 'x'),
+                   Research.Use Research.Swap ["xy","xy"], Research.Then unitStep (Research.Reverse unitStep)]
+        rejected p = case traverse Research.infer [unitStep,p] of
+          Just cs@[_,c] -> Research.left c == Research.right c &&
+            not (Research.verifies [c] [p]) && not (Research.verifies cs [unitStep,p])
+          _ -> False
+    in all rejected trivial
   check "position proofs distinguish the selectors even at the same count" $
     let x = Research.Position 'x'; y = Research.Position 'y'
     in Research.infer (Research.Pointwise (Research.Prefer x y) (Research.Prefer y x)) == Nothing

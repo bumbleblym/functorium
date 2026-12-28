@@ -129,7 +129,8 @@ export function result(address) {
 }
 
 function evidence(n,r) {
-  const proofs=findings.derivations[n.slug]??[]
+  const proofs=(findings.derivations[n.slug]??[]).map(line=>
+    line.split(' ⇒ ').reduceRight((tail,x)=>x+' ⇒ '+(tail.includes(' ⇒ ')?'('+tail+')':tail)))
   const experiments=n.evidence.flatMap(k=>{
     const trial=findings.experiments[k]
     if(!trial)return []
@@ -149,7 +150,7 @@ function evidence(n,r) {
     .map(t=>t.domain.split(' · ')[0]+' · '+t.cases+(t.cases===1?' shape':' shapes')+(t.failure?' · '+t.difference+' differs':t.cases===1?' agrees':' agree')))
   const models=r.modelsFor?c.proposalCases.filter(t=>t.key===r.modelsFor).map(t=>t.model+' · '+t.result):[]
   const checked=[...experiments,...laws,...runs,...shapes,...models]
-  return {status:proofs.length?'Proved':checked.length||r.axes?'Checked':n.basis==='Argument'?'Argued':'Conjectured',lines:[...proofs,...checked]}
+  return {statements:n.statements?.map(({left,right})=>left+' = '+right),status:proofs.length?'Proved':checked.length||r.axes?'Checked':n.basis==='Argument'?'Argued':'Conjectured',lines:[...proofs,...checked]}
 }
 
 // Group the actual parallels along the chart axes. A method can occur

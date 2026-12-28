@@ -26,7 +26,8 @@ function credits(row){
 function evidence(row,byId) {
   const refs=(row.cites??[]).map(ref=>reference(ref,byId))
   const lines=row.lines??[]
-  return (lines.length?'<ul>'+lines.map(s=>'<li>'+inline(s)+'</li>').join('')+'</ul>':'')+
+  return (row.statements??[]).map(s=>'<pre class="statement">'+esc(s)+'</pre>').join('')+
+    (lines.length?'<ul>'+lines.map(s=>'<li>'+inline(s)+'</li>').join('')+'</ul>':'')+
     (row.source?anchor(row.source):'')+
     (refs.length?'<div class="findingCites">'+refs.join(' · ')+'</div>':'')
 }

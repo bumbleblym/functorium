@@ -91,7 +91,8 @@ certificates = M.fromList
   ,("opposite",[Cancel "x" (Then (Use Contract ["x"]) (Reverse (Use RightUnit ["x"])))])]
 
 verifies :: [Claim] -> [Proof] -> Bool
-verifies cs ps = not (null cs) && traverse infer ps == Just cs
+-- Reflexivity is a valid intermediate equality, never a finding.
+verifies cs ps = not (null cs) && all (\c -> left c /= right c) cs && traverse infer ps == Just cs
 
 display :: Proof -> [Text]
 display p = case infer p of
