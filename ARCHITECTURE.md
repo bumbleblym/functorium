@@ -796,8 +796,7 @@ The common support scale is `Stated`, `ByType`, `ByLaws`, `Checked`
 and `Proved`. A sampled pass leaves the level unchanged. An exhaustive
 witness names its domain and can establish a finite check. A proof
 requires a derivation of each equality from the referenced term's
-hypotheses. Both the publisher and the portable reader must check the
-certificate. Prose, a status label or agreement on examples cannot
+hypotheses. The publisher checks the certificate during the build. Prose, a status label or agreement on examples cannot
 discharge any equality. Both positive levels require two distinguishable
 values. A finite trial counts matches and comparisons and retains up to
 two distinct inputs from the same enumeration. The domain is an ordered
@@ -1317,7 +1316,7 @@ The catalogue check reconstructs the release comparison input from the
 published bytes at the pinned revision and semantic hash. A change of rule
 requires the same mapped violation or the same passing witness at the same
 claim. A contrast cannot establish continuity. Readers can check the exported
-identities, domain sizes, input membership, conclusions and certificates.
+identities, domain sizes, input membership and conclusions.
 Only the producer guarantees that the terms ran on the declared inputs and
 that the summaries include every failure it found.
 

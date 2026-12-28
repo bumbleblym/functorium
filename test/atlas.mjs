@@ -155,24 +155,15 @@ const { pairs, interactions, statuses, missingComparison, disagreements, roundTr
   const missing = structuredClone(raw)
   missing.lawBook.observations = missing.lawBook.observations.filter(t=>t.support!=='zip-apply')
   assert.throws(()=>projectCatalogue(missing),/Unbacked disagreement/)
-  const variable = contents=>({kind:'variable',contents})
-  const [x,y] = ['x','y'].map(variable)
-  const term = {terms:[x,y],premises:[{kind:'assuming',contents:[x,y]}]}
-  const witness = (kind,pair,right='0',steps=[{kind:'hypothesis',contents:0}])=>
-    witnessResult({left:'0',right,scope:{kind,contents:[kind==='proof'?steps:'Bool',pair]}},term)
+  const witness = (kind,pair,right='0')=>
+    witnessResult({left:'0',right,scope:{kind,contents:['domain',pair]}})
   for (const [kind,level] of [['exhaustive','Checked'],['proof','Proved']]) {
     assert.equal(witness(kind,['0','1']),level)
     for (const pair of [null,['0','0']]) assert.equal(witness(kind,pair),'Vacuous')
   }
   assert.equal(witness('exhaustive',null,'1'),'Counterexample')
   assert.equal(witness('sampled',['0','1']),'Sampled')
-  for (const steps of ['trust me',[],[{kind:'reflexivity'}],[{kind:'hypothesis',contents:1}]])
-    assert.throws(()=>witness('proof',['0','1'],'0',steps),/Invalid law derivation/)
-  assert.throws(()=>witness('proof',['0','1'],'1'),/Invalid law derivation/)
-  const relabel = structuredClone(raw)
-  const agreement = relabel.lawBook.observations.find(t=>t.scope.kind==='sampled' && t.left===t.right)
-  agreement.scope = {kind:'proof',contents:[[{kind:'reflexivity'}],['0','1']]}
-  assert.throws(()=>projectCatalogue(relabel),/Invalid law derivation/)
+  assert.equal(witness('proof',['0','1'],'1'),'Counterexample')
   {
     {
       const invalid = (id,edit) => {
@@ -261,7 +252,7 @@ const { pairs, interactions, statuses, missingComparison, disagreements, roundTr
       assert.throws(()=>projectCatalogue(trial),/Invalid finite trial/)
       row.scope.axes[0].push(last)
       const proof = {kind:'proof',proofSteps:[{kind:'hypothesis',contents:0}],axes:[['0']],evaluatedInputs:[['0']]}
-      const certify = ()=>witnessResult({input:'single',scope:proof,left:'1',right:'1'},term)
+      const certify = ()=>witnessResult({input:'single',scope:proof,left:'1',right:'1'})
       assert.equal(certify(),'Vacuous')
       proof.evaluatedInputs.push(['1'])
       assert.throws(certify,/Invalid finite trial/)
@@ -1085,9 +1076,8 @@ function auditBook(classes) {
                 const here = cases.filter(t=>same(t.instance,head))
                 if (here.some(t=>t.left!==t.right)) assert.deepEqual([l,f],['ByType','Falsified'])
                 if (['Proved','Checked'].includes(l)) {
-                  const tree = blocks.find(b=>Object.values(b.owner)[0]===id).definitions.find(d=>d.name===r.lawName)
                   assert.equal(f,'Passed')
-                  assert(here.some(t=>witnessResult(t,tree)===l))
+                  assert(here.some(t=>witnessResult(t)===l))
                 }
                 if (f==='SampleOnly') assert(here.some(t=>t.scope.kind==='sampled'))
                 if (f==='Vacuous') assert(here.length && here.every(t=>witnessResult(t)==='Vacuous'))

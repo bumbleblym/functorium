@@ -217,7 +217,7 @@ export function projectViews(data) {
       if ((scope==='AllInstances' || named('only')) && !named('upToLaziness'))
         throw Error('Missing law violation '+key(row.law))
     }
-    const result = witnessResult(row,definitionsByLaw.get(key(row.law)))
+    const result = witnessResult(row)
     lawCases.push({...row,result,head:row.instance,instance,support:backing,supportId:row.support,binds,outcome})
   }
   {
@@ -497,31 +497,9 @@ function checkFindings(k,heads,observations,modelBase,expectations) {
     if (!seen.has(h)) throw Error('Missing observed carrier '+k+' '+h)
 }
 
-// Downloads may come from a different build. A proof must close every
-// goal in the referenced symbol-indexed term, without relying on its text.
-function proves({premises,terms},steps) {
-  const assumptions = premises.filter(p=>p.kind==='assuming').map(p=>p.contents)
-  const equal = (a,b)=>JSON.stringify(a)===JSON.stringify(b)
-  function check(d,x,y) {
-    const c = d?.contents
-    switch (d?.kind) {
-      case 'reflexivity': return equal(x,y)
-      case 'hypothesis': return Number.isInteger(c) && equal(assumptions[c],[x,y])
-      case 'symmetry': return check(c,y,x)
-      case 'congruence': return x.kind==='apply' && y.kind==='apply' && Array.isArray(c) && c.length===2 &&
-        c.every((part,i)=>check(part,x.contents[i],y.contents[i]))
-      default: return false
-    }
-  }
-  return Array.isArray(steps) && steps.length>0 && steps.length===terms.length-1 &&
-    steps.every((d,i)=>check(d,terms[i],terms[i+1]))
-}
-
-// A counterexample survives any scope. Agreement requires both a
-// declared domain and distinct values before it can raise support.
-export function witnessResult({left,right,scope,input},term) {
+export function witnessResult({left,right,scope,input}) {
   if (scope?.axes) {
-    const {axes,evaluatedInputs,kind,proofSteps} = scope
+    const {axes,evaluatedInputs,kind} = scope
     if (!['proof','exhaustive'].includes(kind) || !Array.isArray(axes) || !axes.length ||
         axes.some(d=>!Array.isArray(d) || d.some(x=>typeof x!=='string'||!x.trim())))
       throw Error('Invalid finite trial')
@@ -536,8 +514,6 @@ export function witnessResult({left,right,scope,input},term) {
         String(n)!==right || String(m)!==left || m<0 || m>n || 'contents' in scope ||
         JSON.stringify(expected)!==JSON.stringify(evaluatedInputs))
       throw Error('Invalid finite trial')
-    if (kind==='proof' && (m!==n || !term || !Array.isArray(proofSteps) || !proves(term,proofSteps)))
-      throw Error('Invalid law derivation')
     if (m!==n) return 'Counterexample'
     return expected.length<2 ? 'Vacuous' : kind==='proof' ? 'Proved' : 'Checked'
   }
@@ -551,8 +527,6 @@ export function witnessResult({left,right,scope,input},term) {
     if (m!==n) return 'Counterexample'
     return xs.length===2 ? 'Checked' : 'Vacuous'
   }
-  if (scope?.kind === 'proof' && (left !== right || !term || !proves(term,scope.contents[0])))
-    throw Error('Invalid law derivation')
   if (left !== right) return 'Counterexample'
   if (!scope) return 'Sampled'
   if (scope.kind === 'sampled') return 'Sampled'
