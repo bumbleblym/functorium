@@ -213,19 +213,19 @@ export function showFindings(root,{mode,finding}){
         }
       }
     }
-    let coursePosition=0
-    function follow(travelTo){
+    function follow(){
       pending=false
       if(!panel.isConnected)return
       const h=panel.offsetHeight
       const altitude=root.scrollHeight-root.clientHeight-root.scrollTop
       const t=Math.min(1,Math.max(0,altitude/h))
       const ascent=t*t*(3-2*t)
-      const marker=panel.getBoundingClientRect().top+h*.59
-      const offsets=sections.map(s=>marker-s.getBoundingClientRect().bottom)
+      const bottom=panel.getBoundingClientRect().bottom
+      const landings=sections.map(s=>bottom-s.getBoundingClientRect().bottom)
+      const progress=walk?bearing([-altitude,...landings]):0
+      const offsets=landings.map(v=>v-h*.41)
       const stage=Math.max(0,offsets.findLastIndex(v=>v<=0))
-      if(walk)coursePosition=travelTo??bearing(offsets,h)
-      const i=walk?Math.round(coursePosition):+(sections[stage]?.dataset.stage??0)
+      const i=+(sections[stage]?.dataset.stage??0)
       const extent=sections[stage]?.offsetHeight
       const fraction=extent?Math.max(0,Math.min(1,-offsets[stage]/extent)):0
       panel.style.setProperty('--ascent',ascent)
@@ -233,8 +233,8 @@ export function showFindings(root,{mode,finding}){
       panel.classList.toggle('flying',ascent>.65)
       const high=Math.min(1,(i+fraction)/(floors.length-1))
       panel.style.setProperty('--depth',walk?1:Math.max(0,high*2.5-1.5))
-      stars.style.transform=`translateY(${ascent*85+(walk?coursePosition/stops.length:high)*200}px)`
-      if(walk)navigate(vehicle,points,coursePosition)
+      stars.style.transform=`translateY(${ascent*85+(walk?progress/stops.length:high)*200}px)`
+      if(walk)navigate(vehicle,points,progress)
       else {
         const dy=h*(.2-.07*ascent-.44*(i+fraction)/floors.length)
         cab.style.transform=`translateY(${dy}px) scale(${1+.32*ascent})`
@@ -256,16 +256,16 @@ export function showFindings(root,{mode,finding}){
       animation=undefined
       panel.classList.remove('moving')
     }
-    function ascend(top,destination){
+    function ascend(top){
       const start=root.scrollTop, began=performance.now()
-      const from=coursePosition, ms=duration(top-start,panel.offsetHeight)
+      const ms=duration(top-start,panel.offsetHeight)
       panel.classList.add('moving')
       function frame(now){
         if(!panel.isConnected)return
         const t=Math.min(1,Math.max(0,(now-began)/ms))
         const p=ease(t)
         root.scrollTop=start+(top-start)*p
-        follow(walk?from+(destination-from)*p:undefined)
+        follow()
         if(t===1)stop()
         else animation=requestAnimationFrame(frame)
       }
@@ -283,7 +283,7 @@ export function showFindings(root,{mode,finding}){
       const top=dest.dataset.anchor?root.scrollTop+target.getBoundingClientRect().top-panel.getBoundingClientRect().top:
         root.scrollTop+target.getBoundingClientRect().bottom-panel.getBoundingClientRect().bottom
       const smooth=!matchMedia('(prefers-reduced-motion: reduce)').matches
-      if(smooth)ascend(top,Number(target.closest('[data-stage]').dataset.stage))
+      if(smooth)ascend(top)
       else {root.scrollTop=top;follow()}
     }
     body.onkeydown=e=>{

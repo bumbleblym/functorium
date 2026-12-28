@@ -305,26 +305,54 @@ function auditRoad(plan){
     priorTime=seconds
     priorPeak=peak
   }
-  for(const t of [0,.1,.75,1,3.5,plan.milestones.length-1]){
+  function flight(t){
     const props={}
-    const at={querySelector:k=>({style:{},setAttribute:(a,v)=>{props[k+a]=v}})}
-    const svg={querySelector:k=>k==='.chartStars'?{...at,setAttribute:(a,v)=>{props[k+a]=v}}:at.querySelector(k)}
-    navigate(svg,points,t)
-    const travelled=props.polylinepoints.split(' ').map(p=>p.split(',').map(Number))
-    const i=Math.floor(t)
-    assert.deepEqual(travelled.slice(0,i+1),points.slice(0,i+1))
-    assert.equal(travelled.length,Math.ceil(t)+1)
-    const [x,y]=travelled.at(-1)
-    assert.equal(props['.wanderertransform'],'translate('+x+' 0)')
-    assert.equal(props['.chartStarstransform'],'translate(0 '+(-y)+')')
+    const element=k=>({querySelector:element,setAttribute:(a,v)=>{props[k+a]=v}})
+    navigate(element('svg'),points,t)
+    const [start,...segments]=props['.traild'].slice(1).split(' C')
+    const xy=p=>p.split(',').map(Number)
+    const curves=segments.map(c=>c.split(' ').map(xy))
+    const stops=[xy(start),...curves.map(c=>c[2])]
+    const [x,y]=stops.at(-1),shift=t<1?0:-y
+    assert(props['.wanderertransform'].startsWith(`translate(${x} ${y+shift})`))
+    assert.equal(props['.chartStarstransform'],`translate(0 ${shift})`)
     const angle=+props['.shiptransform'].slice(7,-1)
-    assert(Number.isFinite(angle))
-    if(t===i && i+1<points.length)assert.equal(Math.sign(angle),Math.sign(points[i+1][0]-x))
-    if(t!==i)assert(y<points[i][1]&&y>points[i+1][1])
+    if(!t)assert.equal(angle,0)
+    else{
+      const [u,v]=curves.at(-1)[1]
+      assert(Math.abs(angle-Math.atan2(x-u,v-y)*180/Math.PI)<1e-8)
+    }
+    assert.equal(curves.length,Math.ceil(t))
+    assert.deepEqual(stops.slice(1,1+Math.floor(t)),points.slice(0,Math.floor(t)))
+    return {curves,stops}
   }
-  assert.equal(bearing([-900,-420,420],800),1)
-  assert.equal(bearing([-5000,-2100,400],800),1)
-  assert.equal(bearing([-400,0,500],800),.5)
+  const route=flight(points.length)
+  assert.equal(flight(0).stops[0][0],0)
+  // Evaluate the completed SVG Beziers independently. A partly drawn leg
+  // must coincide with this same curve, both along the arc and at the tip.
+  function sample(points,t){
+    const u=1-t,weights=[u**3,3*u*u*t,3*u*t*t,t**3]
+    return [0,1].map(k=>points.reduce((sum,p,i)=>sum+weights[i]*p[k],0))
+  }
+  for(const [i,curve] of route.curves.entries()){
+    const start=route.stops[i]
+    assert.equal(curve[0][0],start[0])
+    assert.equal(curve[1][0],curve[2][0])
+    for(const t of [.1,.5,.75,1]){
+      const prefix=flight(i+t)
+      assert.deepEqual(prefix.curves.slice(0,i),route.curves.slice(0,i))
+      for(const u of [.25,.7,1]){
+        const [x,y]=sample([start,...prefix.curves.at(-1)],u)
+        const [a,b]=sample([start,...curve],t*u)
+        assert(Math.hypot(x-a,y-b)<1e-8)
+      }
+    }
+  }
+  assert.equal(bearing([-900,-420,420]),1.5)
+  assert(Math.abs(bearing([-5000,-2100,400])-1.84)<1e-8)
+  assert.equal(bearing([-400,0,500]),1)
+  assert.equal(bearing([0,400,800]),0)
+  assert.equal(bearing([-800,-400,0]),2)
   let ahead=false,previous=''
   const views=new Set()
   for(const m of plan.milestones){

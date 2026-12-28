@@ -39,15 +39,15 @@
 .launchTitle h1{letter-spacing:-.055em;font-size:clamp(32px,6vh,68px);line-height:1.2;font-weight:500}
 .launchTitle p,.findTotal{color:var(--muted);font-size:var(--font-sm);letter-spacing:.02em}
 .planet{width:100%;min-width:770px;height:40%;top:82%;transform:translate(-50%,-40%) translateY(calc(var(--ascent)*35%)) scale(calc(1 + var(--ascent)))}
-.vehicle{position:absolute;inset:0 auto 0 0;width:var(--rail);display:grid;place-items:center;touch-action:pan-y}
-.mondrian .vehicle{transform:translateX(calc((50cqw - var(--rail)*.5)*(1 - var(--ascent))))}
+.vehicle{position:absolute;inset:0 auto 0 0;width:var(--rail);display:grid;place-items:center;touch-action:pan-y;
+ transform:translateX(calc((50cqw - var(--rail)*.5)*(1 - var(--ascent))))}
 .cable{position:absolute;inset:calc((1 - var(--ascent))*24%) calc(50% - 2px) calc((1 - var(--ascent))*24%);
  border-inline:1px solid var(--line);opacity:calc(1 - var(--ascent)*.58);mask-image:linear-gradient(transparent,black 13%)}
 .cab{position:relative;width:44px;height:89px}
 .vehicle .position{position:absolute;bottom:5%;display:flex;gap:5px;align-items:center;justify-content:center;
  max-width:95%;font-size:var(--font-sm);line-height:1.3;box-shadow:var(--shadow);cursor:pointer;padding:8px 12px}
 .position b{font-weight:500;overflow-wrap:anywhere}
-.mondrian .stations:not(.flying) .position{bottom:58%}
+.stations:not(.flying) .position{bottom:58%}
 .begin{bottom:5%;font-size:var(--font-sm);color:var(--bg);background:var(--text);border:none;white-space:nowrap;min-height:42px;padding-inline:19px;z-index:1}
 .stations .begin:hover:not(:disabled){color:var(--bg)}
 .begin:disabled{display:none}
@@ -63,9 +63,8 @@
 #destinations time{display:block;margin-top:3px}
 #destinations button[aria-current=true],#destinations button:hover,.vehicle:hover span{background:var(--hover)}
 #destinations button:disabled{opacity:.4}
-.bifrost .launchTitle,.bifrost .begin{left:calc(50% + var(--rail)*.43)}
-.bifrost .launchTitle{top:36%;width:calc(100% - var(--rail) - 16px)}
-.bifrost .begin{bottom:24%}
+/* Wait until the planets clear the text column on the way to the rail. */
+.chartStars [data-star]{opacity:calc(12*var(--ascent) - 11)}
 .wanderer{color:var(--accent)}
 .starMap{height:90%;width:100%;position:absolute;overflow:visible;mask-image:linear-gradient(transparent,black 8% 92%,transparent)}
 .findingStream{width:min(100% - var(--rail) - var(--gutter),810px);margin-left:var(--rail)}
@@ -204,13 +203,9 @@
 }
 @media(max-width:600px){
  .vehicle .position{font-size:var(--font-xs);padding:8px 5px;gap:2px;border-radius:13px}
- .bifrost .begin{padding-inline:12px;font-size:12px}
- .bifrost .launchTitle{top:29%}
  .findingStream{overflow-wrap:anywhere}
 }
 @media(max-height:450px){
- .bifrost .launchTitle{top:12%}
- .bifrost .begin{bottom:8%}
  .vehicle .position{bottom:1%}
 }
 .nearby button,.nextStop,.position,.landing header button{white-space:normal;overflow-wrap:anywhere}

@@ -77,15 +77,13 @@ export function ease(x){
   const t=4*x
   return t*t*t*(1-t/2)/3
 }
-// Centre the current star while the reader stays within a milestone,
-// however many cards it has. Interpolate only while crossing a boundary.
-export function bearing(offsets,height){
-  const i=Math.max(0,offsets.findLastIndex(y=>y<=0))
-  const ease=x=>x*x*(3-2*x)
-  const width=height*.2
-  if(i && offsets[i]>-width)return i-.5*ease(1+offsets[i]/width)
-  if(offsets[i+1]<width)return i+.5*ease(1-offsets[i+1]/width)
-  return i
+// The pad and the bottoms of consecutive landings are the waypoints.
+// Follow the whole intervening scroll distance, even across a long article.
+// Allow for pixel rounding at the ends of a programmatic jump.
+export function bearing(offsets){
+  const i=Math.max(0,offsets.findLastIndex(y=>y<=1))
+  if(offsets[i]>=-1||i===offsets.length-1)return i
+  return i-offsets[i]/(offsets[i+1]-offsets[i])
 }
 // The vocabulary is discrete so that a planet is recognisable at rail
 // size. Planet size and drawing order never establish distinctness.
@@ -133,7 +131,7 @@ export function world(index){
 }
 export function road(stops,points){
   return `<svg class="starMap" viewBox="-110 -275 220 550" ${trace} aria-hidden="true">
-    <g class="chartStars"><polyline stroke="var(--accent)" stroke-dasharray="3 6" stroke-width="2.5"/>
+    <g class="chartStars"><path class="trail" stroke="var(--accent)" stroke-dasharray="3 6" stroke-width="2.5"/>
     ${stops.map((_,i)=>{
       const [x,y]=points[i]
       return `<g data-star="${i}" transform="translate(${x+Math.sign(x)*48} ${y})">${world(i)}</g>`
@@ -148,19 +146,24 @@ export function road(stops,points){
     </g></svg>`
 }
 export function navigate(svg,points,progress){
-  const i=Math.min(points.length-1,Math.floor(progress))
-  const [x,y]=points[i], [a,b]=points[i+1]??points[i]
-  const t=progress-i, current=x+(a-x)*t, altitude=y+(b-y)*t
-  const chart=svg.querySelector('.chartStars')
-  chart.setAttribute('transform',`translate(0 ${-altitude})`)
-  chart.querySelector('polyline').setAttribute('points',[...points.slice(0,i+1),...t?[[current,altitude]]:[]].join(' '))
-  svg.querySelector('.wanderer').setAttribute('transform',`translate(${current} 0)`)
-  // Turn into the next leg as the ship approaches its waypoint.
-  const heading=j=>{
-    const [u,v]=points[j], [p,q]=points[j+1]??points[j]
-    return Math.atan2(p-u,v-q)*180/Math.PI
+  // Lift off from the centre. Each cubic has vertical tangents at the
+  // waypoints and linear altitude. Split the active cubic at t (de
+  // Casteljau), so its prefix, tip and tangent all describe the same flight.
+  let x=0,y=140,angle=0,path=`M${x},${y}`
+  for(let j=0;j<progress;j++){
+    const [a,b]=points[j],t=Math.min(1,progress-j)
+    const dx=a-x,dy=b-y
+    path+=` C${x},${y+dy*t/3} ${x+dx*t*t},${y+2*dy*t/3}`
+    x+=dx*t*t*(3-2*t)
+    y+=dy*t
+    angle=Math.atan2(6*t*(1-t)*dx,-dy)*180/Math.PI
+    path+=` ${x},${y}`
   }
-  const turn=i+1<points.length?ease(Math.max(0,(t-.75)*4)):0
-  const angle=heading(i)*(1-turn)+(turn?heading(i+1)*turn:0)
+  const chart=svg.querySelector('.chartStars')
+  const shift=progress<1?0:-y
+  chart.setAttribute('transform',`translate(0 ${shift})`)
+  chart.querySelector('.trail').setAttribute('d',path)
+  svg.querySelector('.wanderer').setAttribute('transform',
+    `translate(${x} ${y+shift}) scale(${1+2*Math.max(0,1-progress)})`)
   svg.querySelector('.ship').setAttribute('transform',`rotate(${angle})`)
 }

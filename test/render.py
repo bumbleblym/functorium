@@ -4111,7 +4111,12 @@ def check_findings(browser, url):
         page.locator('.findTabs [href="#bifrost"][aria-current]').wait_for()
         at_base()
         lift=page.get_by_label("Jump to milestone")
-        assert center()-sky['x']<sky['width']*.18 and lift.bounding_box()['width']>=90
+        assert abs(center()-w/2)<2 and lift.bounding_box()['width']>=90
+        for selector in ('.launchTitle', '.begin', '.position', '.ship'):
+            box=page.locator(selector).bounding_box()
+            assert abs(box['x']+box['width']/2-w/2)<2, (selector,box)
+        launch=page.locator('.ship').bounding_box()
+        assert launch['y']>sky['y']+sky['height']*.5
         assert not page.locator('.trip').count()
         assert page.locator('.vehicle b').inner_text()=='Foundry'
         assert page.locator('.begin').inner_text()=='Continue the journey ↑'
@@ -4120,15 +4125,17 @@ def check_findings(browser, url):
         assert 'Functor' in page.locator('[data-milestone="foundry"] .introduced').inner_text()
         assert 'Changed definitions' not in root.inner_text()
         assert page.locator('.starMap').evaluate("""svg=>{
-          const points=svg.querySelector('polyline').points
-          return points.length===1 && svg.querySelectorAll('.world').length===svg.querySelectorAll('[data-star]').length &&
+          return svg.querySelector('.trail').getTotalLength()===0 &&
+             svg.querySelectorAll('.world').length===svg.querySelectorAll('[data-star]').length &&
              svg.querySelector('[data-star="0"][aria-current=step]')!==null
         }""")
         def ship_at_tip():
             assert page.locator(".starMap").evaluate("""svg=>{
-              const trail=svg.querySelector("polyline"), p=trail.points.getItem(trail.points.length-1)
-              const ship=svg.querySelector(".wanderer .ship")
-              const tip=new DOMPoint(p.x,p.y).matrixTransform(trail.getScreenCTM())
+              const trail=svg.querySelector(".trail"), ship=svg.querySelector(".wanderer .ship")
+              // Firefox's length approximation can land several pixels short
+              // of a fractional endpoint. Project the actual last vertex.
+              const [x,y]=trail.getAttribute("d").split(" ").at(-1).replace("M","").split(",").map(Number)
+              const tip=new DOMPoint(x,y).matrixTransform(trail.getScreenCTM())
               const craft=new DOMPoint(0,0).matrixTransform(ship.getScreenCTM())
               return Math.hypot(tip.x-craft.x,tip.y-craft.y)<1 &&
                 ship.querySelector('circle').getBoundingClientRect().width>1 &&
@@ -4136,9 +4143,35 @@ def check_findings(browser, url):
                 ship.getBoundingClientRect().height>14 && !svg.querySelector('.needle')
             }""")
         ship_at_tip()
-        before=page.locator('.wanderer').get_attribute('transform')
+        root.evaluate("e=>e.scrollTop-=document.querySelector('.stations').offsetHeight/2")
+        page.wait_for_function("()=>+getComputedStyle(document.querySelector('.launchTitle')).opacity===0")
+        ship_at_tip()
+        assert sky['width']*.18<center()-sky['x']<sky['width']*.45
+        assert page.locator('[data-star]').first.evaluate("e=>+getComputedStyle(e).opacity===0")
+        root.evaluate("e=>e.scrollTop=e.scrollHeight")
+        page.wait_for_function("()=>+getComputedStyle(document.querySelector('.launchTitle')).opacity===1")
         page.emulate_media(reduced_motion="no-preference")
         travel(page.locator('.begin'))
+        ship_at_tip()
+        assert page.locator('[data-star]').first.evaluate("e=>+getComputedStyle(e).opacity===1")
+        flying=page.locator('.ship').bounding_box()
+        assert center()-sky['x']<sky['width']*.18
+        assert flying['y']<launch['y'] and flying['width']<launch['width']
+        before=page.locator('.wanderer').get_attribute('transform')
+        # Scroll within a stage, away from both boundaries. Retrace the same
+        # curve on the way back. Moving only at the next header would stall.
+        y=root.evaluate("e=>e.scrollTop")
+        extent=page.locator('[data-stage="0"]').bounding_box()['height']
+        previous=before
+        arcs=[]
+        for fraction in (.3,.5,.7,.5,.3,0):
+            root.evaluate("(e,y)=>e.scrollTop=y", arg=y-extent*fraction)
+            page.wait_for_function("x=>document.querySelector('.wanderer').getAttribute('transform')!==x",arg=previous)
+            previous=page.locator('.wanderer').get_attribute('transform')
+            arcs.append(page.locator('.trail').evaluate("p=>p.getTotalLength()"))
+            ship_at_tip()
+        assert arcs[0]<arcs[1]<arcs[2] and arcs[3:5]==arcs[1::-1] and arcs[-1]<arcs[0]
+        assert previous==before
         travel(page.locator('[data-stage="0"] .nextStop'))
         assert page.locator('.wanderer').get_attribute('transform')!=before
         assert page.locator('.vehicle b').inner_text()=="Tesseract"
@@ -4149,9 +4182,9 @@ def check_findings(browser, url):
         assert not page.locator(".flypast,.mapKey").count()
         assert page.locator(".starlight circle").count()>200
         assert "Depends on" not in root.inner_text()
-        assert page.locator(".starMap polyline").evaluate("""p=>{
-          const points=Array.from(p.points)
-          return points.length===3 && points.every((q,i)=>!i||(q.y<points[i-1].y&&q.x!==points[i-1].x))
+        assert page.locator(".starMap .trail").evaluate("""p=>{
+          const points=p.getAttribute("d").split(" C").map(c=>c.split(" ").at(-1).replace("M","").split(",").map(Number))
+          return points.length===4 && points.every(([x,y],i)=>!i||(y<points[i-1][1]&&x!==points[i-1][0]))
         }""")
         jump(page.locator('[data-stage]').count()-1, True)
         page.emulate_media(reduced_motion="reduce")

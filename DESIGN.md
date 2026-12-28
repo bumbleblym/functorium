@@ -95,9 +95,9 @@ operation and three directions together on narrow displays.
 
 - Lead with findings. Group consequences and separating carriers under one headline. Credit earlier results by name, with direct links. A partial precedent stays visible as related work. Show a documented law when it fails and name the affected instances. Keep declarations, tables and passing tests available from Atlas and Orion.
 - Diagnose a broken agreement one carrier at a time. A coherent repair preserving the carrier’s meaning and its other instances points to an instance bug. If none exists, even one natural carrier marks a boundary.
-- Start both journeys at the bottom. Each selector opens beside its label. Longer journeys take more time up to three seconds. Beyond that, accelerate, cruise and brake faster to arrive within the same bound. Respect reduced motion.
+- Start both journeys at the bottom with the vehicle centred. Launch into the left rail. Each selector opens beside its label. Longer journeys take more time up to three seconds. Beyond that, accelerate, cruise and brake faster to arrive within the same bound. Respect reduced motion.
 - In Mondrian, findings dock on the elevator shaft. Birds swoop, clouds drift, aircraft climb or descend and satellites orbit behind the cab. One layer of scenery fades into the next. The climb ends among shooting stars.
-- In Bifrost, find each milestone by its name and its own planet. Any two monochrome planets differ in at least two features among silhouette, rings, moons and surface markings. A spaceship leads the trail and only the route already travelled shows. Use class and law names to explain what changed and link to the historical revision.
+- In Bifrost, find each milestone by its name and its own planet. Any two monochrome planets differ in at least two features among silhouette, rings, moons and surface markings. The spaceship follows the scroll continuously between milestones, tracing only the curve already flown. Use class and law names to explain what changed and link to the historical revision.
 - Errata puts the reading beside its correction at the level of the affected law or class. Every finding has a shareable route and a path into Orion or Atlas.
 
 **Claims and witnesses**
