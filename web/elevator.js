@@ -300,8 +300,10 @@ export function showFrontier(root,{mode,finding}){
         // Leave the pad only after the camera move. At the first stop
         // rejoin the unmodified scroll bearing for all the planet hops.
         const next=progress<1?flight:progress
-        if(next!==bearingAt){
-          navigate(vehicle,points,next)
+        const pullback=endingAt!==finish && (finish>0 || vehicle.querySelector('.wide'))
+        if(next!==bearingAt || pullback){
+          const project=pullback?constellation(vehicle,points,finish,width,h,rail):undefined
+          navigate(vehicle,points,next,project)
           bearingAt=next
         }
       }else {
@@ -311,8 +313,7 @@ export function showFrontier(root,{mode,finding}){
       if(endingAt!==finish){
         endingAt=finish
         vehicle.style.transform=finish?`translateX(${(width-rail)*finish/2}px)`:''
-        if(walk)constellation(vehicle,points,finish,width,h,rail)
-        else{
+        if(!walk){
           // Pull back the whole scene, keeping the cabin on its cable.
           camera.style.scale=finish?String(.045**finish):''
           camera.style.opacity=finish?Math.max(0,1-finish*1.6):''

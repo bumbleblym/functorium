@@ -259,6 +259,8 @@ export const horizon="What's out there?"
 const pad=140,bank=Math.hypot(1,1/rise)
 // Continue along the terminal tangent into a gap of three hops.
 const extension=points=>3*((points.at(-2)?.[1]??pad)-points.at(-1)[1])
+const railPosition=([x,y])=>[x+Math.sign(x)*60,y+20]
+const atPlanet=point=>`translate(${railPosition(point).join(' ')}) scale(.8)`
 export function road(stops,points){
   const slots=allocate(stops)
   const [x,y]=points.at(-1)
@@ -267,8 +269,7 @@ export function road(stops,points){
   return `<svg class="starMap" viewBox="-110 -275 220 550" ${trace} aria-hidden="true">
     <g class="voyage"><g class="chartStars"><path class="trail" stroke="var(--accent)" stroke-dasharray="3 6" stroke-width="2.5"/>
     ${stops.map(({id},i)=>{
-      const [x,y]=points[i]
-      return `<g data-star="${i}" data-planet="${slots[id]}" transform="translate(${x+Math.sign(x)*60} ${y+20}) scale(.8)">${world(id,slots)}
+      return `<g data-star="${i}" data-planet="${slots[id]}" transform="${atPlanet(points[i])}">${world(id,slots)}
         <g class="starlit" stroke="none" fill="currentColor"><circle r="18"/>
           <path d="M-36 0Q-6-6 0-38Q6-6 36 0Q6 6 0 38Q-6 6-36 0"/>
         </g></g>`
@@ -290,11 +291,11 @@ export function road(stops,points){
       </g>
     </g></g></svg>`
 }
-export function navigate(svg,points,progress){
+export function navigate(svg,points,progress,project=(i,x,y)=>[x,y]){
   // Bow away from the chord on the departure side. Moving both inner
   // controls a third of the chord length sideways puts the midpoint a
   // quarter length out. Lift off vertically and join the first bank.
-  let x=0,y=pad,angle=0,path=`M${x},${y}`
+  let x=0,y=pad,angle=0,path=`M${project(0,x,y)}`
   for(let j=0;j<progress;j++){
     const [a,b]=points[j],t=Math.min(1,progress-j)
     const dy=b-y,u=1-t
@@ -304,19 +305,66 @@ export function navigate(svg,points,progress){
     // is linear. The last interpolation gives both position and tangent.
     const l=u*x+t*c,m=u*c+t*d,n=u*d+t*a
     const p=u*l+t*m,q=u*m+t*n
-    path+=` C${l},${y+dy*t/3} ${p},${y+2*dy*t/3}`
+    path+=` C${project(Math.max(0,j-1),l,y+dy*t/3)} ${project(j,p,y+2*dy*t/3)}`
     x=u*p+t*q
     y+=dy*t
     angle=Math.atan2(3*(q-p),-dy)*180/Math.PI
-    path+=` ${x},${y}`
+    path+=` ${project(j,x,y)}`
   }
   const chart=svg.querySelector('.chartStars')
   const shift=progress<1?0:-y
   chart.setAttribute('transform',`translate(0 ${shift})`)
   chart.querySelector('.trail').setAttribute('d',path)
+  const [tipX,tipY]=project(points.length-1,x,y)
   svg.querySelector('.wanderer').setAttribute('transform',
-    `translate(${x} ${y+shift}) scale(${1+2*Math.max(0,1-progress)})`)
+    `translate(${tipX} ${tipY+shift}) scale(${1+2*Math.max(0,1-progress)})`)
   svg.querySelector('.ship').setAttribute('transform',`rotate(${angle})`)
+}
+
+// Scatter the waypoints into the available sky. Leave space above for
+// the caption. The closing pair continues towards the beacon on the
+// bearing of the whole journey. Neither the field nor its size is fixed.
+const fields=new WeakMap()
+export function starField(points,w,h){
+  const cached=fields.get(points)
+  if(cached?.w===w && cached.h===h)return cached.field
+  const random=seed(JSON.stringify(points)),n=points.length
+  const dist=([x,y],[u,v])=>Math.hypot(x-u,y-v)
+  const diagonal=t=>[w*(1-t),h*t]
+  const gap=1/Math.sqrt(n+1)
+  const end=diagonal(gap),penultimate=diagonal(gap*1.55)
+  const dots=[[0,h]]
+  const reserved=[end,penultimate]
+  // Best-candidate sampling keeps neighbouring stars apart.
+  while(dots.length<n-2){
+    let best,space=-1
+    for(let k=0;k<16;k++){
+      // Keep the last solid leg and the dotted continuation clear.
+      let p
+      do{p=[random()*w,random()*h]}
+      while(p[0]/w-p[1]/h>penultimate[0]/w-penultimate[1]/h)
+      const nearest=Math.min(...dots.concat(reserved).map(q=>dist(p,q)))
+      if(nearest>space){best=p;space=nearest}
+    }
+    dots.push(best)
+  }
+  if(n>2)dots.push(penultimate)
+  if(n>1)dots.push(end)
+  // Uncross the route by shortening pairs of edges (2-opt). Only the
+  // places are permuted. The milestones always keep their flight order.
+  let changed
+  do{
+    changed=false
+    for(let i=1;i<n-3;i++)for(let j=i+1;j<n-2;j++){
+      const a=dots[i-1],b=dots[i],c=dots[j],d=dots[j+1]
+      if(dist(a,b)+dist(c,d)>dist(a,c)+dist(b,d)+1e-6){
+        dots.splice(i,j-i+1,...dots.slice(i,j+1).reverse())
+        changed=true
+      }
+    }
+  }while(changed)
+  fields.set(points,{w,h,field:dots})
+  return dots
 }
 
 // Pull the original map back as a unit. Open the rail to the full sky,
@@ -324,16 +372,19 @@ export function navigate(svg,points,progress){
 export function constellation(vehicle,points,finish,width,height,rail){
   const svg=vehicle.querySelector('.starMap')
   const scene=svg.querySelector('.voyage')
+  const wasWide=svg.classList.contains('wide')
   svg.classList.toggle('wide',finish>0)
   if(!finish){
     scene.removeAttribute('transform')
     scene.removeAttribute('style')
+    if(wasWide)svg.querySelectorAll('[data-star]').forEach((star,i)=>
+      star.setAttribute('transform',atPlanet(points[i])))
     return
   }
   const unit=w=>Math.min(w/220,.9*height/550)
   const from=unit(rail)
   const gap=extension(points),span=pad-points.at(-1)[1]+gap
-  // Keep the caption above the bridge and inside the faded sky edges.
+  // Keep the caption above the bridge and inside the sky.
   const top=.125*height+28,bottom=.76*height
   const dx=Math.min(.72*width,2.5*height),dy=bottom-top
   const to=Math.hypot(dx,dy)/span
@@ -347,7 +398,31 @@ export function constellation(vehicle,points,finish,width,height,rail){
     `translate(${x/unit(width)} ${y/unit(width)}) rotate(${angle}) scale(${zoom/unit(width)})`)
   scene.style.setProperty('--discovery',finish**3)
   svg.querySelector('.beacon').setAttribute('transform',`rotate(${-angle}) scale(${1/zoom})`)
+  // Express the final sky in the course's own coordinates by
+  // inverting the final camera. Bring every planet and its corresponding
+  // cubic endpoint together. The controls flatten into straight chords.
+  const [lastX,lastY]=points.at(-1)
+  const distance=Math.hypot(dx,dy)
+  const field=starField(points,dx,dy).map(([u,v])=>[
+    ((u-dx)*dy+v*dx)/distance/to,
+    ((dx-u)*dx+v*dy)/distance/to+lastY-gap
+  ])
+  const spread=finish**3
+  const move=(i,a,b)=>{
+    const [u,v]=field[i]
+    return [a+(u-a)*spread,b+(v-b)*spread]
+  }
+  svg.querySelectorAll('[data-star]').forEach((star,i)=>{
+    const [sx,sy]=move(i,...railPosition(points[i]))
+    const size=8+5*seed('light/'+star.dataset.planet)()
+    const scale=.8+spread*(size/(72*to)-.8)
+    star.setAttribute('transform',`translate(${sx} ${sy}) scale(${scale}) rotate(${-angle*spread})`)
+  })
   const bridge=svg.querySelector('.bridge')
+  const start=move(points.length-1,lastX,lastY)
+  const control=move(points.length-1,lastX+Math.sign(lastX)*gap*bank/3,lastY-gap/3)
+  bridge.setAttribute('d',`M${start} Q${control} 0,${lastY-gap}`)
   bridge.setAttribute('stroke-width',1.7/zoom)
   bridge.setAttribute('stroke-dasharray',`0.1 ${5/zoom}`)
+  return move
 }

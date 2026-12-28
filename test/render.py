@@ -4499,7 +4499,16 @@ def check_findings(browser, url):
                 ship.getBoundingClientRect().height>14 && !svg.querySelector('.needle')
             }""")
         ship_at_tip()
-        root.evaluate("e=>e.scrollTop-=document.querySelector('.stations').offsetHeight/2")
+        # No redraws of the trail while the camera alone is moving.
+        page.locator(".trail").evaluate("""trail=>{
+          window.writes=[]
+          window.watch=new MutationObserver(records=>writes.push(...records))
+          watch.observe(trail,{attributeFilter:['d']})
+          document.querySelector('#frontier').scrollTop-=document.querySelector('.stations').offsetHeight*.25
+        }""")
+        page.wait_for_function("()=>+getComputedStyle(document.querySelector('.launchTitle')).opacity<1")
+        assert page.evaluate("()=>{watch.disconnect();return !writes.length}")
+        root.evaluate("e=>e.scrollTop=e.scrollHeight-e.clientHeight-document.querySelector('.stations').offsetHeight/2")
         page.wait_for_function("()=>+getComputedStyle(document.querySelector('.launchTitle')).opacity===0")
         # The second half of the camera move used to overlap lift-off.
         # Compare the actual SVG contacts at full magnification.
@@ -4580,19 +4589,28 @@ def check_findings(browser, url):
         # Keep references to the actual trail and planets across the pullback.
         voyage=page.locator('.starMap').evaluate_handle("""svg=>{
           const trail=svg.querySelector('.trail')
-          const writes=[]
-          const observer=new MutationObserver(records=>writes.push(...records))
-          observer.observe(trail,{attributeFilter:['d']})
-          return {trail,writes,observer,path:trail.getAttribute('d'),scale:Math.hypot(trail.getScreenCTM().a,trail.getScreenCTM().b),
+          return {trail,path:trail.getAttribute('d'),scale:Math.hypot(trail.getScreenCTM().a,trail.getScreenCTM().b),
                   planets:[...svg.querySelectorAll('[data-star]')]}
         }""")
         to_stars()
-        assert page.locator('.starMap').evaluate("""(svg,{trail,writes,observer,path,scale,planets})=>{
-          observer.disconnect()
+        assert page.locator('.starMap').evaluate("""(svg,{trail,path,scale,planets})=>{
           const box=svg.closest('.stations').getBoundingClientRect()
           const {top}=document.querySelector('.position').getBoundingClientRect()
           function visible(el){
-            const b=el.getBoundingClientRect()
+            let b=el.getBoundingClientRect()
+            if(el===trail){
+              // A rotated bounding rectangle includes empty corners far
+              // outside the actual stroke. Bound every cubic by all four
+              // of its control points in screen space instead.
+              const m=el.getScreenCTM()
+              const points=el.getAttribute('d').slice(1).replaceAll('C','').split(' ').map(p=>{
+                const [x,y]=p.split(',').map(Number)
+                return new DOMPoint(x,y).matrixTransform(m)
+              })
+              const xs=points.map(p=>p.x),ys=points.map(p=>p.y)
+              const left=Math.min(...xs),right=Math.max(...xs),bottom=Math.max(...ys),top=Math.min(...ys)
+              b={left,right,top,bottom,width:right-left,height:bottom-top}
+            }
             if(b.width<1||b.height<1||b.left<box.left||b.right>box.right||b.bottom>top||b.top<box.top)return false
             for(;el;el=el.parentElement){
               const s=getComputedStyle(el)
@@ -4605,7 +4623,16 @@ def check_findings(browser, url):
           const tip=bridge.getPointAtLength(bridge.getTotalLength()).matrixTransform(bridge.getScreenCTM())
           const light=new DOMPoint().matrixTransform(glint.getScreenCTM())
           const stroke=getComputedStyle(bridge)
-          return !writes.length && svg.querySelector('.trail')===trail && trail.getAttribute('d')===path &&
+          // Each waypoint of the actual flown path must land on the
+          // corresponding star when the course opens into the sky.
+          const legs=trail.getAttribute('d').split(' C').slice(1)
+          const linked=planets.every((planet,i)=>{
+            const [x,y]=legs[i].split(' ').at(-1).split(',').map(Number)
+            const end=new DOMPoint(x,y).matrixTransform(trail.getScreenCTM())
+            const star=new DOMPoint().matrixTransform(planet.getScreenCTM())
+            return Math.hypot(star.x-end.x,star.y-end.y)<1
+          })
+          return linked && svg.querySelector('.trail')===trail && legs.length===planets.length &&
                  path.split(' C').length===planets.length+1 && visible(trail) &&
                  Math.hypot(trail.getScreenCTM().a,trail.getScreenCTM().b)<scale &&
                  planets.every(el=>svg.contains(el)&&visible(el.querySelector('.starlit'))) &&
@@ -4615,7 +4642,15 @@ def check_findings(browser, url):
                  visible(caption) && caption.textContent==="What's out there?" &&
                  caption.getBoundingClientRect().right<light.x
         }""",arg=voyage)
+        # Rolling the same chart back restores the flight curve exactly.
+        page.emulate_media(reduced_motion="reduce")
+        jump(page.locator('[data-stage]').count()-1)
+        assert page.locator('.starMap').evaluate("""(svg,{trail,path,planets})=>
+            svg.querySelector('.trail')===trail && trail.getAttribute('d')===path &&
+            planets.every(el=>svg.contains(el))""",arg=voyage)
         voyage.dispose()
+        to_stars()
+        page.emulate_media(reduced_motion="no-preference")
         jump(0, True)
         page.emulate_media(reduced_motion="reduce")
         assert not page.get_by_text('Show more',exact=True).count()

@@ -287,7 +287,9 @@
 .starMap .beyond,.starMap .starlit{opacity:var(--discovery,0)}
 .starMap .bridge{opacity:.55}
 .starMap .beacon text{font-size:16px;font-weight:500}
-.starMap.wide .trail{stroke-width:calc(2.5 + 3*var(--discovery))}
+.starMap.wide .trail{stroke-width:1.25;vector-effect:non-scaling-stroke;stroke-dasharray:none;opacity:.66}
+.starMap.wide .wanderer{opacity:calc(1 - var(--discovery))}
+.starMap.wide .world{opacity:calc(1 - var(--discovery));--discovery:inherit}
 @media(prefers-reduced-motion:no-preference){
  .starMap.wide .sparkle{animation:sparkle 1.8s ease-in-out infinite}
 }

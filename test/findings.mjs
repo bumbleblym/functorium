@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict'
 import {catalogue as c, lawAddress, lawReadings} from '../dist/data.js'
 import {inventory,citation,journey,credit,result} from '../dist/findings.js'
-import {course,dock,bearing,allocate,world,road as starMap,duration,ease,sky,planet,navigate} from '../dist/stations.js'
+import {course,dock,bearing,allocate,world,road as starMap,duration,ease,sky,planet,navigate,starField} from '../dist/stations.js'
 import issued from '../dist/planets.json' with { type: 'json' }
 import {novel,upstream,road,publishedDesigns} from './reviewed.mjs'
 import {findingViews, readRoute, writeRoute} from '../dist/model.js'
@@ -263,6 +263,26 @@ function auditRoad(plan,reviewedStops=road){
   const byId=new Map(rows.map(r=>[r.id,r]))
   assert.deepEqual(plan.milestones.map(m=>m.id),Object.keys(reviewedStops))
   const points=course(plan.milestones)
+  // A rotated flight rail is still a narrow band. Both sides of the
+  // diagonal must fill with stars, without crossing the final extension.
+  for(const [w,h] of [[280,300],[910,408],[590,115]]){
+    const sky=starField(points,w,h)
+    assert.deepEqual(starField(points.slice(),w,h),sky)
+    assert.equal(sky.length,points.length)
+    const across=sky.map(([x,y])=>x/w+y/h-1)
+    assert(Math.min(...across)<-.42 && Math.max(...across)>.42)
+    const route=[...sky,[w,0]]
+    const side=([x,y],[a,b],[p,q])=>(a-x)*(q-y)-(b-y)*(p-x)
+    for(const [i,a] of sky.entries()){
+      const b=route[i+1]
+      for(const c of route.slice(i+1))assert(Math.hypot(c[0]-a[0],c[1]-a[1])>14)
+      for(let j=i+2;j<sky.length;j++){
+        const c=route[j],d=route[j+1]
+        assert(!(side(a,b,c)*side(a,b,d)<0 && side(c,d,a)*side(c,d,b)<0),'crossed course')
+      }
+    }
+    assert(Math.abs(side(...route.slice(-3)))<1e-6,'dotted bridge follows the last chord')
+  }
   for(const [i,[x,y]] of points.entries()){
     if(i){
       assert(y<points[i-1][1])
