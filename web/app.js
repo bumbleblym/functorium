@@ -750,10 +750,13 @@ function drawBranch(page,reset) {
   const menu=$('#branchMenu')
   if(menu.groups!==groups) {
     menu.groups=groups
-    menu.innerHTML='<button data-branch="">Fit all</button>'+[...groups.keys()].map(name=>
-      '<button data-branch="'+esc(name)+'">'+esc(name)+'</button>').join('')
+    menu.innerHTML='<button data-branch="">Fit all</button>'+[...groups].map(([name,{signatures}])=>
+      '<div><button data-branch="'+esc(name)+'">'+esc(name)+'</button>'+
+      '<details><summary aria-label="Signatures in '+esc(name)+'">'+signatures.length+' types</summary>'+
+      signatures.map(b=>'<p><code>'+esc(b.signature)+'</code><br>'+b.methods.map(esc).join(' · ')+'</p>').join('')+
+      '</details></div>').join('')
   }
-  for(const btn of menu.children)btn.setAttribute('aria-pressed',String(btn.dataset.branch===(branchName??'')))
+  for(const btn of menu.querySelectorAll("[data-branch]"))btn.setAttribute('aria-pressed',String(btn.dataset.branch===(branchName??'')))
   for(const {el} of graph.labels) {
     const k=el.dataset.slot
     el.dataset.family=!selected?'':selected.family.has(k)?'member':selected.support.has(k)?'prerequisite':'other'

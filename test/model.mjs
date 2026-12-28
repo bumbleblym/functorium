@@ -179,6 +179,37 @@ for(const layer of ['current','proposed']){
   assert(groups(layer).get('Unit').family.has('Repeat'))
   assert(groups(layer).get('Choice').family.has('Alt'))
 }
+// Work backwards from each visible class. It belongs iff it or an
+// ancestor owns an operation in the family. Do not use the branch seeds.
+function auditBranches(page,layer,actual) {
+  const {members,bags,slots}=catalogue.atlas.parallel
+  const visible=layer==='current'?page.slots:unionOf(page).slots
+  const edges=[...(layer==='current'?unionOf(page).old:unionOf(page).next)].filter(e=>!['conceptual','optics'].includes(e.kind))
+  const classes=new Map()
+  for(const [id,m] of Object.entries(members)){
+    if(!visible.includes(m.class))continue
+    const titles=Object.entries(slots).filter(([k,f])=>k===m.class||f.fillers.includes(id)).map(([,f])=>f.role)
+    for(const s of catalogue.atlas.slices)if(s.id!=='composition'&&s.rows?.map(r=>r.operation).includes(m.operation))titles.push(s.name)
+    if(Object.values(members).some(x=>x.composition&&x.operation===m.operation))titles.push('Composition')
+    if(!titles.length)titles.push(m.operation.split('/')[0]==='cube'?'Other cube operations':'Other signatures')
+    for(const title of titles)classes.set(title,[...(classes.get(title)??[]),id])
+  }
+  assert.deepEqual(new Set(actual.keys()),new Set(classes.keys()))
+  for(const [name,ids] of classes){
+    const {family,support,signatures,slots:frame}=actual.get(name)
+    const roots=ids.map(k=>members[k].class)
+    const expected=visible.filter(k=>roots.some(r=>prerequisites(k,edges).slots.has(r)))
+    const context=new Set(expected.flatMap(k=>[...prerequisites(k,edges).slots]))
+    assert.deepEqual(family,new Set(expected),name)
+    assert.deepEqual(support,context.difference(family))
+    assert.deepEqual(new Set(frame),context)
+    assert.deepEqual(signatures,bags.map(b=>({signature:b.signature,methods:b.members.filter(k=>ids.includes(k))})).filter(b=>b.methods.length))
+  }
+}
+for(const page of pages)for(const layer of ['current','proposed'])auditBranches(page,layer,branchesFor(page,layer))
+const padded=structuredClone(groups('current'))
+padded.get('Composition').family.add('Alternative')
+assert.throws(()=>auditBranches(functor,'current',padded),/Composition/)
 assert.deepEqual(new Set(functor.slots.map(id => entries[id].pkg)), new Set([
   'base', 'semigroupoids', 'contravariant', 'invariant', 'functor-combinators', 'semialign',
   'keys', 'adjunctions', 'witherable', 'comonad', 'distributive', 'indexed-traversable',

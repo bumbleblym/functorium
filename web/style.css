@@ -482,3 +482,8 @@ path.wire[data-level]:not([data-level=""]):not(.dep){stroke:var(--muted)}
 #branchMenu button[aria-pressed=true],.node[data-family=member] span{color:var(--accent);background:var(--accent-soft, color-mix(in srgb,var(--accent) 14%,var(--bg)))}
 .node[data-family=prerequisite] span{border-color:var(--accent)}
 .node[data-family=other]:not(:hover):not(.path){opacity:.35}
+#branchMenu>div{position:relative}
+#branchMenu>div button{width:calc(100% - 74px)}
+#branchMenu summary{position:absolute;right:0;top:0;padding:9px 4px;cursor:pointer;font-size:12px}
+#branchMenu p{font-size:12px;line-height:1.55;overflow-wrap:anywhere;margin:6px 8px 14px}
+#branchMenu code{color:var(--accent);white-space:normal}

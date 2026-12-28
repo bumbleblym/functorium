@@ -1,5 +1,4 @@
 import {atlas} from './data.js'
-import {bases} from './hierarchy.js'
 import {unionOf,prerequisites} from './model.js'
 
 export function compactLayout(page, width, height) {
@@ -13,16 +12,20 @@ export const nodeW = slot => Math.ceil(slot.length * 9.75) + 20
 // the same component. Close downward for inheritors, then upward for
 // prerequisites. Closing over both directions at once floods a component.
 const {members,bags,slots:families}=atlas.parallel
-const compose = new Set(Object.values(members).filter(m=>m.composition).map(m=>m.operation))
-const groups = new Map([['Composition',Object.keys(members).filter(k=>compose.has(members[k].operation))]])
-for(const [id,f] of Object.entries(families)) {
-  const bag=bags.find(b=>b.members.includes(f.prototype)&&!b.adapters[f.prototype])
-  groups.set(bases[id],bag.members)
+const groups=new Map()
+const put=(name,k)=>{
+  if(!groups.has(name))groups.set(name,new Set())
+  groups.get(name).add(k)
 }
-for(const bag of bags) {
-  if([...groups.values()].includes(bag.members)) continue
-  const first=bag.members.find(k=>members[k].basis==='declared') ?? bag.members[0]
-  groups.set(first+' · '+bag.signature,bag.members)
+const composed=new Set(Object.values(members).filter(m=>m.composition).map(m=>m.operation))
+for(const [id,f] of Object.entries(families)) {
+  for(const k of f.fillers)put(f.role,k)
+  for(const [k,m] of Object.entries(members))if(m.class===id)put(f.role,k)
+}
+for(const [k,m] of Object.entries(members)) {
+  if(composed.has(m.operation))put('Composition',k)
+  for(const s of atlas.slices)if(s.id!=='composition'&&s.rows?.some(r=>r.operation===m.operation))put(s.name,k)
+  if(![...groups.values()].some(g=>g.has(k)))put(m.operation.startsWith('cube/')?'Other cube operations':'Other signatures',k)
 }
 const cache=new Map()
 export function branchesFor(page,layer) {
@@ -33,13 +36,18 @@ export function branchesFor(page,layer) {
   const pageSlots=new Set(proposed?graph.slots:page.slots)
   const result=new Map()
   for (const [name,ids] of groups) {
-    const family=new Set(ids.map(k=>members[k].class).filter(k=>pageSlots.has(k)))
+    const local=new Set([...ids].filter(k=>pageSlots.has(members[k].class)))
+    const family=new Set([...local].map(k=>members[k].class))
     if(!family.size)continue
     for(const k of family)for(const e of hierarchy)if(e.from===k)family.add(e.to)
     const support=new Set()
     for(const id of family)for(const p of prerequisites(id,hierarchy).slots)
       if(!family.has(p)) support.add(p)
-    result.set(name,{family,support,slots:[...family,...support]})
+    const signatures=bags.flatMap(b=>{
+      const methods=b.members.filter(k=>local.has(k))
+      return methods.length?[{signature:b.signature,methods}]:[]
+    })
+    result.set(name,{family,support,signatures,slots:[...family,...support]})
   }
   cache.set(active,result)
   return result
