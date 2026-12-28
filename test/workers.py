@@ -3,6 +3,8 @@
 from contextlib import redirect_stderr
 from io import BytesIO, StringIO
 from pathlib import Path
+import os
+import subprocess
 import sys
 import tempfile
 from itertools import zip_longest
@@ -66,15 +68,80 @@ def check_wrapper():
                         "post exit=1", "after harness completion", "incomplete exit=0",
                         "harness did not finish", "wrapper launch"]:
             assert message in errors, errors
+        matrix = json.loads((root / "matrix.json").read_text())
+        assert matrix["status"] == result
+        assert {k: v["error"].split()[0] for k, v in matrix["engines"].items() if "error" in v} == {
+            "broken": "worker", "killed": "worker", "post": "harness",
+            "incomplete": "harness", "launch": "wrapper"}
         post = (root / "post.log").read_text()
         assert post.count("Passed post/") == 150 and "Wrapper post exit=1" in post
         assert (root / "last.log").read_text().startswith("Harness finished last\nWrapper last exit=0")
         assert run_matrix(root, [job("ok", "Harness finished ok")]) == 0
 
 
+def check_launcher():
+    # Reproduce the real failure without touching the user's login profile.
+    # Use the documented command with tiny harnesses and the real supervisor.
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        (home / ".bash_logout").write_text("echo LOGOUT >&2\nfalse\n")
+        repo = home / "repo"
+        test = repo / "test"
+        test.mkdir(parents=True)
+        (test / "browsers.py").symlink_to(Path(__file__).with_name("browsers.py").resolve())
+        for script in ("browser.py", "render.py"):
+            (test / script).write_text("""
+import os, sys
+name = "chrome" if __file__.endswith("browser.py") else sys.argv[1]
+key = f"{name}/1 pid={os.getpid()}"
+print("Worker started", key)
+print("Passed", name)
+print("Worker finished", key)
+print("Harness finished", name)
+""")
+        logs = home / "browser-logs"
+        launch, = (line for line in Path("TESTING.md").read_text().splitlines()
+                   if "test/browsers.py ../browser-logs" in line)
+        assert launch.startswith("exec ")
+        env = dict(os.environ, HOME=tmp, SHLVL="0", BASH_ENV="")
+
+        def shell(command):
+            proc = subprocess.run(["bash", "--noprofile", "--norc", "-lec", command], cwd=repo,
+                                  env=env, text=True, capture_output=True)
+            return proc, json.loads((logs / "result.json").read_text())
+
+        # A perfectly successful matrix used to be followed by exit 0 in
+        # a waiting loop. Under errexit the failing logout hook wins.
+        old, report = shell(launch.removeprefix("exec ") + "; exit 0")
+        assert old.returncode == 1 and "LOGOUT" in old.stderr and report["status"] == 0, old
+        passed, report = shell(launch)
+        assert passed.returncode == report["status"] == 0 and "LOGOUT" not in passed.stderr, passed
+        assert all(row["status"] == 0 for row in report["wrapper"]["engines"].values())
+
+        # A real failure outside the matrix must survive even with a
+        # complete success record from every harness.
+        shim = home / "python-launcher"
+        shim.write_text("#!/usr/bin/env bash\npython3 \"$@\" || exit $?\nexit 17\n")
+        shim.chmod(0o700)
+        failed, report = shell(launch + ' --launcher "$HOME/python-launcher"')
+        assert report["wrapper"]["status"] == 0
+        assert failed.returncode == report["launcher"]["status"] == report["status"] == 17
+        assert "outer launcher exit=17 after wrapper exit=0" in failed.stderr, failed
+        # A stale matrix.json cannot stand in for a wrapper that never ran.
+        missing, report = shell(launch + ' --launcher "$HOME/absent"')
+        assert missing.returncode and not report["wrapper"] and "outer launcher" in missing.stderr
+        shim.write_text("""#!/usr/bin/env bash
+printf '{"pid":%d,"engines":{}}' "$$" > ../browser-logs/matrix.json
+exit 19
+""")
+        killed, report = shell(launch + ' --launcher "$HOME/python-launcher"')
+        assert killed.returncode == 19 and "wrapper pid=" in killed.stderr and "did not finish" in killed.stderr
+
+
 if __name__ == "__main__":
     check_windows()
     check_wrapper()
+    check_launcher()
     run_batches(["pass"] * 3, 3, batch)
     for workers in (1, 3):
         items = ["a", "b", "pass", "c", "d", "e"]

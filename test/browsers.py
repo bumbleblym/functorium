@@ -1,6 +1,8 @@
-"""Local browser matrix. Preserve each child's status and full combined log."""
+"""Launch the local browser matrix with exec. Keep an exit record at each boundary."""
 
 import argparse
+import json
+import os
 from pathlib import Path
 import subprocess
 import sys
@@ -25,49 +27,105 @@ def diagnose(engine, status, lines):
         if line.strip() == f"Harness finished {engine}":
             finished = True
     if failed or active:
-        return " ".join(f"{reason} [{name}]" for reason, keys in
-                        (("failed", failed), ("unfinished", active)) for name in sorted(keys))
+        return "worker " + " ".join(f"{reason} [{name}]" for reason, keys in
+                                     (("failed", failed), ("unfinished", active)) for name in sorted(keys))
     if not finished:
         return "harness did not finish"
     if status:
-        return "wrapper or process exit after harness completion"
+        return "harness process exit after harness completion"
     return None
 
 
+def record(path, **fields):
+    temp = path.with_suffix(".tmp")
+    temp.write_text(json.dumps(dict(pid=os.getpid(), **fields), indent=2) + "\n")
+    temp.replace(path)
+
+
 def run_matrix(directory, commands):
+    checkpoint = directory / "matrix.json"
+    engines = {}
     errors = []
+    record(checkpoint, engines=engines)
     for engine, command in commands:
         log = directory / f"{engine}.log"
         start = time.monotonic()
+        engine_run = engines[engine] = dict(log=str(log))
         try:
             with log.open("wb") as stream:
-                status = subprocess.run(command, stdout=stream, stderr=subprocess.STDOUT).returncode
+                with subprocess.Popen(command, stdout=stream, stderr=subprocess.STDOUT) as proc:
+                    engine_run["pid"] = proc.pid
+                    record(checkpoint, engines=engines)
+                    engine_run["status"] = status = proc.wait()
             with log.open(errors="replace") as stream:
                 reason = diagnose(engine, status, stream)
-            report = f"{engine} exit={status} elapsed={time.monotonic()-start:.3f}s log={log}"
-            # Persist the child exit even if the calling shell drops stdout.
+            engine_run["seconds"] = round(time.monotonic()-start, 3)
+            report = f"{engine} exit={status} elapsed={engine_run['seconds']:.3f}s log={log}"
             with log.open("a") as stream:
                 print(f"Wrapper {report}" + (f" — {reason}" if reason else ""), file=stream)
             print(report, flush=True)
             if reason:
+                engine_run["error"] = reason
                 errors.append(f"{report} — {reason}")
         except OSError as exc:
-            errors.append(f"wrapper {engine} command={command!r} log={log} — {exc}")
+            engine_run["error"] = f"wrapper {engine} command={command!r} log={log} — {exc}"
+            errors.append(engine_run["error"])
+        record(checkpoint, engines=engines)
     for error in errors:
         print(f"FAILED {error}", file=sys.stderr)
-    return int(bool(errors))
+    status = int(bool(errors))
+    record(checkpoint, engines=engines, status=status)
+    return status
+
+
+def launch(directory, command):
+    """Observe the matrix from outside its interpreter or environment launcher."""
+    checkpoint = directory / "matrix.json"
+    result = directory / "result.json"
+    checkpoint.unlink(missing_ok=True)
+    record(result, command=command)
+    child = {}
+    errors = []
+    start = time.monotonic()
+    try:
+        with subprocess.Popen(command) as proc:
+            child["pid"] = proc.pid
+            record(result, command=command, launcher=child)
+            child["status"] = proc.wait()
+    except OSError as exc:
+        errors.append(f"outer launcher: {exc}")
+    matrix = json.loads(checkpoint.read_text()) if checkpoint.exists() else {}
+    if not matrix:
+        errors.append("outer launcher did not start the matrix wrapper")
+    elif "status" not in matrix:
+        errors.append(f"wrapper pid={matrix['pid']} did not finish")
+    elif matrix["status"] != child.get("status"):
+        errors.append(f"outer launcher exit={child.get('status')} after wrapper exit={matrix['status']}")
+    for message in errors:
+        print(f"FAILED {message}", file=sys.stderr)
+    status = child.get("status") or matrix.get("status") or int(bool(errors))
+    if status < 0:
+        status = 128 - status
+    record(result, command=command, launcher=child, wrapper=matrix, errors=errors,
+           status=status, seconds=round(time.monotonic()-start, 3))
+    print(f"{result} wrapper={matrix.get('status')} launcher={child.get('status')} exit={status}", flush=True)
+    return status
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("logs", type=Path)
     parser.add_argument("--chrome", default="google-chrome")
-    parser.add_argument("--playwright-python", default=sys.executable)
+    parser.add_argument("--playwright-python")
     parser.add_argument("--workers", default="4")
+    parser.add_argument("--launcher", default=sys.executable, help="Python or a Python environment launcher")
+    parser.add_argument("--matrix", action="store_true", help=argparse.SUPPRESS)
     args = parser.parse_args()
     args.logs.mkdir(parents=True, exist_ok=True)
+    if not args.matrix:
+        return launch(args.logs, [args.launcher, "-B", __file__, "--matrix", *sys.argv[1:]])
     commands = [("chrome", [sys.executable, "-B", "test/browser.py", "--workers", "6", args.chrome])]
-    commands += [(name, [args.playwright_python, "-B", "test/render.py", name, "--workers", args.workers])
+    commands += [(name, [args.playwright_python or sys.executable, "-B", "test/render.py", name, "--workers", args.workers])
                  for name in ("webkit", "firefox", "chromium")]
     return run_matrix(args.logs, commands)
 

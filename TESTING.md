@@ -778,13 +778,29 @@ failure reporting and the order of items in uneven batches. The harness
 reports all failed batches, independent groups and viewport runs together.
 Ordered gestures within one failing group stop at the failing step.
 
-Run the full local matrix from a shell with Chrome and Playwright available.
+Run the full local matrix in a disposable shell with Chrome and Playwright.
+Replace the outermost shell, including inside a wait loop. In a Bash login
+shell with `set -e`, even explicit `exit 0` can turn into 1 if a logout hook
+like `clear_console` fails without a terminal.
 
 ```sh
-python3 -B test/browsers.py ../browser-logs --chrome google-chrome
+exec python3 -B test/browsers.py ../browser-logs --chrome google-chrome
 ```
 
 Use `--playwright-python` to select a separate Playwright environment.
+When the full matrix needs an environment launcher, pass it as
+`--launcher PATH` to the supervisor. It must accept Python's arguments.
+This keeps its actual exit visible to the parent. Use a separate log
+directory for each simultaneous run.
+
+Read `result.json` for the launcher's PID and exit alongside the wrapper's
+record. A missing final status indicates interruption. The wrapper also
+checkpoints `matrix.json` as engines run. A failed or unfinished worker
+identifies its batch and PID. A missing harness completion or a nonzero
+process exit after the last worker is a harness failure. A spawn or log
+error belongs to the wrapper. A launcher that fails after a successful
+matrix still fails verification. The controls run the documented command
+under an isolated failing logout hook and inject a late launcher error.
 Each engine keeps a full log, elapsed time and exit code. Match worker
 starts and finishes by engine, ordinal and PID. Case reports can precede
 a teardown error. Check for a missing worker finish, a failed harness
