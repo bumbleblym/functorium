@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict'
 import {catalogue as c, lawAddress, lawReadings} from '../dist/data.js'
 import {inventory,citation,journey,credit,result} from '../dist/findings.js'
-import {course,dock,bearing} from '../dist/stations.js'
+import {course,dock,bearing,world,duration,ease,sky,navigate} from '../dist/stations.js'
 import {reading,stop,text} from './review.mjs'
 import {novel,upstream,road} from './reviewed.mjs'
 import {card,itinerary,matches,levelHeader,milestone} from '../dist/elevator.js'
@@ -194,13 +194,36 @@ function auditRoad(plan){
   assert.deepEqual(plan.milestones.map(m=>m.id),Object.keys(road))
   const points=course(plan.milestones)
   for(const [i,[x,y]] of points.entries()){
-    if(i)assert(y<points[i-1][1])
-    assert(Math.abs(x)<100)
+    if(i){
+      assert(y<points[i-1][1])
+      assert(Math.abs(x-points[i-1][0])>35)
+    }
+    assert(Math.abs(x)<80)
   }
-  assert.deepEqual(points,course(plan.milestones.map(m=>({...m,id:m.id+'-changed',title:'Renamed'}))))
-  assert.notDeepEqual(points,course(plan.milestones.map(m=>({...m,reached:!m.reached}))))
-  assert.notDeepEqual(points,course(plan.milestones.map(m=>({...m,requires:[]}))))
-  for(const [i,m] of plan.milestones.entries())if(i)assert(m.reached?points[i][0]<0:points[i][0]>0)
+  assert.deepEqual(points,course(plan.milestones.map(m=>({id:m.id}))))
+  assert.deepEqual(points,course(plan.milestones.map(m=>({...m,reached:!m.reached,requires:[],unlocks:[]}))))
+  const planets=plan.milestones.map(m=>world(m.id))
+  assert.equal(new Set(planets).size,planets.length)
+  assert.deepEqual(planets,[...plan.milestones].reverse().map(m=>world(m.id)).reverse())
+  assert(planets.some(p=>p.includes('A31'))&&planets.some(p=>!p.includes('A31')))
+  assert(!/sky-(bird|cloud|plane)/.test(sky(true)))
+  assert(duration(5200,500)>duration(500,500)&&duration(500,500)>1000)
+  assert.equal(duration(-1300,600),duration(1300,600))
+  assert(ease(.1)<.02&&ease(.9)>.98&&ease(.5)===.5)
+  for(const t of [0,.1,.75,1,3.5,plan.milestones.length-1]){
+    const props={}
+    const at={querySelector:k=>({style:{},setAttribute:(a,v)=>{props[k+a]=v}})}
+    const svg={querySelector:k=>k==='.chartStars'?{...at,setAttribute:(a,v)=>{props[k+a]=v}}:at.querySelector(k)}
+    navigate(svg,points,t)
+    const travelled=props.polylinepoints.split(' ').map(p=>p.split(',').map(Number))
+    const i=Math.floor(t)
+    assert.deepEqual(travelled.slice(0,i+1),points.slice(0,i+1))
+    assert.equal(travelled.length,Math.ceil(t)+1)
+    const [x,y]=travelled.at(-1)
+    assert.equal(props['.wanderertransform'],'translate('+x+' 0)')
+    assert.equal(props['.chartStarstransform'],'translate(0 '+(-y)+')')
+    if(t!==i)assert(y<points[i][1]&&y>points[i+1][1])
+  }
   assert.equal(bearing([-900,-420,420],800),1)
   assert.equal(bearing([-5000,-2100,400],800),1)
   assert.equal(bearing([-400,0,500],800),.5)
@@ -214,7 +237,8 @@ function auditRoad(plan){
     if(m.reached){
       assert(m.introduced.length)
       const rendered=text(milestone(m,0,byId))
-      assert(!rendered.includes('Changed definitions'))
+      assert(!rendered.includes('Changed definitions')&&!rendered.includes('Depends on'))
+      assert(!/The source of each requirement|Earlier support for each arrow|Separate verdicts at each instance/.test(rendered))
       for(const topic of m.introduced)assert(rendered.includes(topic))
       const source=findings.journey.milestones.find(s=>s.id===m.id)
       for(const {path,name,line} of m.entities){
@@ -267,10 +291,9 @@ assert.throws(()=>reviewed(rows.map(r=>r===first?{...r,novel:false}:r)),/Changed
 assert.throws(()=>reviewed(rows.map(r=>r===first?{...r,text:'Invented narrative'}:r)),/Changed finding text/)
 for(const floor of [0,1,2,3,4]){
   const rs=rows.filter(r=>r.floor===floor)
-  const art=[['bird'],['cloud'],['plane'],['satellite','station'],['star']][floor]
   for(const row of rs){
-    assert(art.some(name=>dock(row).includes('data-dock="'+name+'"')),row.id)
-    assert.equal(dock(row).includes('scale(-1'),row.universe.includes('Contravariant'))
+    assert(dock(row).includes('data-dock="module"'),row.id)
+    assert(!dock(row).includes('href="#sky-'))
   }
   for(const status of new Set(rs.map(r=>r.status))){
     const selected=rs.filter(r=>matches(r,{status}))

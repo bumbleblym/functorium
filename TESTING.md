@@ -948,7 +948,9 @@ restatements, parallel bags and tables with canonical substitutions
 as controls. Reject transfers from a fixed list or across owner kinds.
 
 Run `node test/findings.mjs` on the built site. Enumerate expected keys
-from the original relations. Check coverage in both directions including
+from the notes, counting each placement once. Inject an unplaced note
+and a duplicate, remove a context and try an empty exclusion reason.
+Check coverage in both directions including
 the Errata and Bifrost subsets, the rendered links and each shareable
 route. Delete a finding, invent one, substitute its status, break its
 citation and move it to the wrong page. Each mutation must fail.
@@ -975,9 +977,13 @@ Exercise `#orion=functor&layer=proposed` and the current layer with
 `python3 -B test/render.py chromium --group branches`. The journey checks
 history, focus, search by alias and proposed removal on wide and narrow
 screens. It also exercises Composition, status filtering, rediscovery badges,
-centred launch, intermediate animation frames, cabin height, cable alignment, level and milestone jumps, the number, opacity and speed of moving figures, the
-next-star bearing, proof links, pinned corrections and
-the return to Orion. Check milestone prerequisites, star placement and
+centred launch, intermediate animation frames, cabin height, cable alignment, level and milestone jumps, the separate scenery layers, the
+next-planet bearing, proof links, pinned corrections and
+the return to Orion. Verify the menu position on the pad and in flight. During departure
+check that the title clears before the reading appears. Regenerate
+the planets in reverse order, vary prerequisite and completion data
+and compare the partial course with the wanderer’s coordinates.
+Check milestone prerequisites, planet placement and
 all three fields of every open corner. Derive branch membership in
 reverse by asking whether a class or an ancestor supplies a method.
 Injecting an unrelated member must fail. Derive slot identities from

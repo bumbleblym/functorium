@@ -221,7 +221,7 @@ export const road = {
       "src/Functorium/Operations.hs:119 signature",
       "src/Functorium/Operations.hs:93 unitName"
     ],
-    "text": "02 / Reached Tesseract Locate classes at sixteen binary operations in two charts, operational and categorical. Product and Sum · One and Zero as their units View revision ce4fdef ↗︎ Depends on Foundry"
+    "text": "02 / Reached Tesseract Locate classes at sixteen binary operations in two charts, operational and categorical. Product and Sum · One and Zero as their units View revision ce4fdef ↗︎"
   },
   "rosetta": {
     "requires": [
@@ -280,7 +280,7 @@ export const road = {
       "src/Functorium/Normal/Step.hs:190 unfoldAt",
       "src/Functorium/Normal/Step.hs:90 yoneda"
     ],
-    "text": "03 / Reached Rosetta Put signatures in a common normal form so methods can meet at one operation. Functor and Contravariant signatures · Invariant changes of representation View revision 35e3e71 ↗︎ Depends on Tesseract"
+    "text": "03 / Reached Rosetta Put signatures in a common normal form so methods can meet at one operation. Functor and Contravariant signatures · Invariant changes of representation View revision 35e3e71 ↗︎"
   },
   "census": {
     "requires": [
@@ -532,7 +532,7 @@ export const road = {
       "web/graph.js:60 curves",
       "web/study.js:67 classes"
     ],
-    "text": "04 / Reached Census Read declarations and instances from GHC and place them by signature. Apply on pairs under Semigroup · Applicative on pairs under Monoid View revision 7d5c1de ↗︎ Depends on Rosetta"
+    "text": "04 / Reached Census Read declarations and instances from GHC and place them by signature. Apply on pairs under Semigroup · Applicative on pairs under Monoid View revision 7d5c1de ↗︎"
   },
   "codex": {
     "requires": [
@@ -577,7 +577,7 @@ export const road = {
       "src/Functorium/Law.hs:64 spelling",
       "src/Functorium/Law.hs:163 validateLaw"
     ],
-    "text": "05 / Reached Codex Give each law a term, a vocabulary and an owner. Functor identity and composition · Apply associativity View revision 07a463e ↗︎ Depends on Census"
+    "text": "05 / Reached Codex Give each law a term, a vocabulary and an owner. Functor identity and composition · Apply associativity View revision 07a463e ↗︎"
   },
   "scriptorium": {
     "requires": [
@@ -735,7 +735,7 @@ export const road = {
       "web/data.js:30 pinLink",
       "web/laws.js:3 projectCatalogue"
     ],
-    "text": "06 / Reached Scriptorium Link documented equations to verbatim passages at pinned sources. Foldable and Traversable equations · MonadZip laws at their sources View revision 9334fff ↗︎ Depends on Codex"
+    "text": "06 / Reached Scriptorium Link documented equations to verbatim passages at pinned sources. Foldable and Traversable equations · MonadZip laws at their sources View revision 9334fff ↗︎"
   },
   "crucible": {
     "requires": [
@@ -896,7 +896,7 @@ export const road = {
       "web/laws.js:3 projectCatalogue",
       "web/laws.js:153 projectLaw"
     ],
-    "text": "07 / Reached Crucible Run the equations at real dictionaries and isolate unlawful instances. Alternative and its distribution laws · MonadZip naturality View revision 5b43edb ↗︎ Depends on Scriptorium"
+    "text": "07 / Reached Crucible Run the equations at real dictionaries and isolate unlawful instances. Alternative and its distribution laws · MonadZip naturality View revision 5b43edb ↗︎"
   },
   "double-exposure": {
     "requires": [
@@ -941,7 +941,7 @@ export const road = {
       "src/laws/readings.json:6277 Union",
       "web/laws.js:3 projectCatalogue"
     ],
-    "text": "08 / Reached Double Exposure Overlay the documented and proposed hierarchies from Invariant to Phantom. ComonadApply and its parents · Fallback and left catch View revision e413298 ↗︎ Depends on Census · Crucible"
+    "text": "08 / Reached Double Exposure Overlay the documented and proposed hierarchies from Invariant to Phantom. ComonadApply and its parents · Fallback and left catch View revision e413298 ↗︎"
   },
   "provenance": {
     "requires": [
@@ -1020,7 +1020,7 @@ export const road = {
       "web/laws.js:4 projectCatalogue",
       "web/laws.js:8 projectViews"
     ],
-    "text": "09 / Reached Provenance Trace assertions back to a reading and separate them from computed outcomes. Applicative identity and composition · ComonadApply duplication reported for NonEmpty and Tree View revision aad0658 ↗︎ Depends on Scriptorium · Double Exposure"
+    "text": "09 / Reached Provenance Trace assertions back to a reading and separate them from computed outcomes. Applicative identity and composition · ComonadApply duplication reported for NonEmpty and Tree View revision aad0658 ↗︎"
   },
   "proving-ground": {
     "requires": [
@@ -1054,7 +1054,7 @@ export const road = {
       "web/laws.js:222 proves",
       "web/laws.js:242 witnessResult"
     ],
-    "text": "10 / Reached Proving Ground Scope results to carriers and models. Check the steps of each proof. Equality derivations for class laws · Alt left catch on lists and Maybe View revision fa9b54b ↗︎ Depends on Provenance"
+    "text": "10 / Reached Proving Ground Scope results to carriers and models. Check the steps of each proof. Equality derivations for class laws · Alt left catch on lists and Maybe View revision fa9b54b ↗︎"
   },
   "menagerie": {
     "requires": [
@@ -1079,7 +1079,7 @@ export const road = {
       "web/laws.js:280 deriveSlots",
       "web/laws.js:364 instantiate"
     ],
-    "text": "11 / Reached Menagerie Propose new classes and vary a class over its operation parameters. Pointed and Apply as traversal effects · AffineShape and SingletonShape View revision 05f6df5 ↗︎ Depends on Proving Ground"
+    "text": "11 / Reached Menagerie Propose new classes and vary a class over its operation parameters. Pointed and Apply as traversal effects · AffineShape and SingletonShape View revision 05f6df5 ↗︎"
   },
   "ledger": {
     "requires": [
@@ -1116,7 +1116,7 @@ export const road = {
       "web/hierarchy.js:30 proposedOn",
       "web/hierarchy.js:31 read"
     ],
-    "text": "12 / Reached Ledger Date introductions and compare each release with its pinned predecessor. First proposals for Align and Alt refinements · Introduction dates for Union, Branch and Fallback View revision 7280b07 ↗︎ Depends on Menagerie"
+    "text": "12 / Reached Ledger Date introductions and compare each release with its pinned predecessor. First proposals for Align and Alt refinements · Introduction dates for Union, Branch and Fallback View revision 7280b07 ↗︎"
   },
   "watershed": {
     "requires": [
@@ -1147,7 +1147,7 @@ export const road = {
       "web/data.js:270 separators",
       "web/laws.js:7 projectViews"
     ],
-    "text": "13 / Reached Watershed Distinguish class requirements with evaluated separators. Apply versus Applicative · A Semigroup with no Monoid unit View revision cd4b917 ↗︎ Depends on Ledger"
+    "text": "13 / Reached Watershed Distinguish class requirements with evaluated separators. Apply versus Applicative · A Semigroup with no Monoid unit View revision cd4b917 ↗︎"
   },
   "star-chart": {
     "requires": [
@@ -1196,7 +1196,7 @@ export const road = {
       "web/stations.js:20 sky",
       "web/stations.js:21 svg"
     ],
-    "text": "14 / Reached Star Chart Publish the findings alongside the equations, examples and derivations they use. Functor and Contravariant as parallel directions · Invariant as their common starting point View revision 77a3048 ↗︎ Depends on Watershed"
+    "text": "14 / Reached Star Chart Publish the findings alongside the equations, examples and derivations they use. Functor and Contravariant as parallel directions · Invariant as their common starting point View revision 77a3048 ↗︎"
   },
   "harbour": {
     "requires": [
@@ -1253,7 +1253,7 @@ export const road = {
       "web/findings.js:107 hierarchy",
       "web/hierarchy.js:192 proposalDetails"
     ],
-    "text": "15 / Reached Harbour Give a slot a home of its own. Check each method that docks there, including rival choices on one carrier. Zero and One · Unit and agreement laws for Alt and Alternative View revision 09d1ac6 ↗︎ Depends on Star Chart Open questions Is Zip associativity redundant? · Try to derive associativity from the alignment, absorption and zippyness laws, or separate it with a countermodel. Require associativity of mzip? · All familiar examples seem to associate. Check whether naturality and information preservation already entail it before strengthening the class."
+    "text": "15 / Reached Harbour Give a slot a home of its own. Check each method that docks there, including rival choices on one carrier. Zero and One · Unit and agreement laws for Alt and Alternative View revision 09d1ac6 ↗︎ Open questions Is Zip associativity redundant? · Try to derive associativity from the alignment, absorption and zippyness laws, or separate it with a countermodel. Require associativity of mzip? · All familiar examples seem to associate. Check whether naturality and information preservation already entail it before strengthening the class."
   },
   "twin-suns": {
     "requires": [
@@ -1271,7 +1271,7 @@ export const road = {
       "note/dioids",
       "cell/dual-sum.dual-sum"
     ],
-    "text": "16 / Ahead Twin Suns Pair arithmetic operations with their idempotent counterparts. Depends on Harbour Open questions Residuated, Cancellative and Subtractive · Investigate a residual of choice. Removing a prefix uses drop in a cancellative setting, while map difference acts as co-Heyting subtraction on key sets. Separate cancellation from the idempotent subtraction law. Implicative on shapes · Seek imply :: f a → f b → f () as the right residual of pointwise zip, with Repeat as top. A matching subtraction would give both Heyting operations. Four distribution schemas · Investigate (min,+), (max,+), (gcd,×) and (lcm,×) as dioids. Specify the carrier and the missing infinities or units before lifting count equalities to operations. SumUnalt · Choose one side for a whole effectful sum. Identity works by inspecting the tag. A list can contain both tags, or neither. Which shapes always admit one coherent decision?"
+    "text": "16 / Ahead Twin Suns Pair arithmetic operations with their idempotent counterparts. Open questions Residuated, Cancellative and Subtractive · Investigate a residual of choice. Removing a prefix uses drop in a cancellative setting, while map difference acts as co-Heyting subtraction on key sets. Separate cancellation from the idempotent subtraction law. Implicative on shapes · Seek imply :: f a → f b → f () as the right residual of pointwise zip, with Repeat as top. A matching subtraction would give both Heyting operations. Four distribution schemas · Investigate (min,+), (max,+), (gcd,×) and (lcm,×) as dioids. Specify the carrier and the missing infinities or units before lifting count equalities to operations. SumUnalt · Choose one side for a whole effectful sum. Identity works by inspecting the tag. A list can contain both tags, or neither. Which shapes always admit one coherent decision?"
   },
   "sieve": {
     "requires": [
@@ -1286,7 +1286,7 @@ export const road = {
       "note/natural-band",
       "note/only-union"
     ],
-    "text": "17 / Ahead Sieve Keep a class boundary when natural instances can tell the two sides apart. Depends on Watershed · Harbour Open questions Natural separators for the band laws · Look for familiar, independently occurring functor models that satisfy just one of idempotence and regularity. The constructed examples settle logical independence. Does alignment characterise Union? · Conjecture that reconstructing align from a compatible pairing and choice forces keywise union. The list calculation establishes only the forward example."
+    "text": "17 / Ahead Sieve Keep a class boundary when natural instances can tell the two sides apart. Open questions Natural separators for the band laws · Look for familiar, independently occurring functor models that satisfy just one of idempotence and regularity. The constructed examples settle logical independence. Does alignment characterise Union? · Conjecture that reconstructing align from a compatible pairing and choice forces keywise union. The list calculation establishes only the forward example."
   },
   "bedrock": {
     "requires": [
@@ -1301,7 +1301,7 @@ export const road = {
       "note/strength",
       "note/crosswalk-composition"
     ],
-    "text": "18 / Ahead Bedrock State recurring laws as schemas in a monoidal category. Depends on Codex · Harbour Open questions Does every power strength give distribute? · A strength at every exponent c commutes f with reader shapes. Determine whether this extends naturally to every functorial outer shape. Find naturality and composition laws for Crosswalk · Try naturality under maps preserving nil and align. For composition compare one walk in a composed effect with two successive walks. Specify how the outer and inner alignments combine before treating this as a law."
+    "text": "18 / Ahead Bedrock State recurring laws as schemas in a monoidal category. Open questions Does every power strength give distribute? · A strength at every exponent c commutes f with reader shapes. Determine whether this extends naturally to every functorial outer shape. Find naturality and composition laws for Crosswalk · Try naturality under maps preserving nil and align. For composition compare one walk in a composed effect with two successive walks. Specify how the outer and inner alignments combine before treating this as a law."
   },
   "compass-rose": {
     "requires": [
@@ -1313,7 +1313,7 @@ export const road = {
     "entities": [
       "note/ownership"
     ],
-    "text": "19 / Ahead Compass Rose Explain keys, indices and positions as views of one structure. Depends on Sieve"
+    "text": "19 / Ahead Compass Rose Explain keys, indices and positions as views of one structure."
   },
   "constellation": {
     "requires": [
@@ -1326,7 +1326,7 @@ export const road = {
     "entities": [
       "note/both-sided"
     ],
-    "text": "20 / Ahead Constellation Compute concepts from the incidence of types satisfying sets of laws. Depends on Sieve · Proving Ground Open questions Both-sided choice and constants · If the two biases always coincide, two distinguishable labels cannot share a position. Test whether Union then reduces precisely to Const over a distributive lattice."
+    "text": "20 / Ahead Constellation Compute concepts from the incidence of types satisfying sets of laws. Open questions Both-sided choice and constants · If the two biases always coincide, two distinguishable labels cannot share a position. Test whether Union then reduces precisely to Const over a distributive lattice."
   },
   "one-face": {
     "requires": [
@@ -1338,7 +1338,7 @@ export const road = {
     "entities": [
       "note/closed-representation"
     ],
-    "text": "21 / Ahead One Face Turn equivalent presentations into claims about mutual derivability. Depends on Bedrock Open questions Does oplax closure characterise representability? · Investigate the precise laws on (f a → f b) → f (a → b). Representable gives a pointwise construction. ZipList has no obvious way to recover every position."
+    "text": "21 / Ahead One Face Turn equivalent presentations into claims about mutual derivability. Open questions Does oplax closure characterise representability? · Investigate the precise laws on (f a → f b) → f (a → b). Representable gives a pointwise construction. ZipList has no obvious way to recover every position."
   },
   "ignition": {
     "requires": [
@@ -1355,7 +1355,7 @@ export const road = {
       "cell/id-product.id-sum",
       "cell/dual-product.dual-sum"
     ],
-    "text": "22 / Ahead Ignition Generate inhabitants of operation types and decide equations on stated domains. Depends on One Face · Constellation Open questions When do the two interpretations coincide? · Try the stronger hypothesis that neither positions nor shape information can be duplicated. The constant annotation counterexample rules out dropping the second condition. SumApply · Build an effectful pair from just one effect. A Left value has no b to contribute. A constant functor can ignore the payload. Can a functor carry positions and still supply the missing half naturally? SumUnapply · Select one effectful projection of a pair. Mapping fst or snd is easy. The unit f () → Void rules out every inhabited f () on total values. The gap distinguishes a binary operation from a unital structure."
+    "text": "22 / Ahead Ignition Generate inhabitants of operation types and decide equations on stated domains. Open questions When do the two interpretations coincide? · Try the stronger hypothesis that neither positions nor shape information can be duplicated. The constant annotation counterexample rules out dropping the second condition. SumApply · Build an effectful pair from just one effect. A Left value has no b to contribute. A constant functor can ignore the payload. Can a functor carry positions and still supply the missing half naturally? SumUnapply · Select one effectful projection of a pair. Mapping fst or snd is easy. The unit f () → Void rules out every inhabited f () on total values. The gap distinguishes a binary operation from a unital structure."
   },
   "echo": {
     "requires": [
@@ -1367,7 +1367,7 @@ export const road = {
     "entities": [
       "note/primitive"
     ],
-    "text": "23 / Ahead Echo Search for the laws already found by hand and measure what the search recovers. Depends on Ignition Open questions A small sequence vocabulary · Candidate primitives are append, positional zip, repeat, monus, folding and counting. Derive the periodic operations and check which laws must be added for that derivation to be natural."
+    "text": "23 / Ahead Echo Search for the laws already found by hand and measure what the search recovers. Open questions A small sequence vocabulary · Candidate primitives are append, positional zip, repeat, monus, folding and counting. Derive the periodic operations and check which laws must be added for that derivation to be natural."
   },
   "far-side": {
     "requires": [
@@ -1391,7 +1391,7 @@ export const road = {
       "cell/id-product.dual-sum",
       "cell/id-sum.dual-sum"
     ],
-    "text": "24 / Ahead Far Side Extend the search to comonads, contravariant and invariant functors. Depends on Echo Open questions Which phantom functors split into a sum? · The oplax-into-sum cells need a genuine choice of summand even when there are no positions. Seek lawful inhabitants among the known constant functors. Where is the contravariant These monoid? · Look for a contravariant consumer of left, right or both with the corresponding unit. No such named class occurs in the indexed vocabulary. Day convolution at a projection tensor · A constant-in-the-second-input tensor associates but has no two-sided unit. Work out whether its Day semigroups reduce to projection choices. SumDecide · Turn one of two consumers into a consumer of either input. Contramapping a projection works for products. A sum can present the unhandled branch. This asks how a consumer can decline an input it cannot handle. Undivise · Separate a consumer of pairs into two consumers. Feeding it just an a needs a b as well. No generic default is available. A solution would identify when a joint test contains independent tests. SumUndivise · Recover just one consumer from a consumer of pairs. Choosing a side still leaves the other argument missing. The unit needs f () → Void. Do the unit and the binary operation force the carrier to be empty? SumUndecide · Select one branch of a consumer of alternatives. Contramapping the injections gives both consumers. The unit still requires f Void → Void. Which choices of branch respect both unit laws?"
+    "text": "24 / Ahead Far Side Extend the search to comonads, contravariant and invariant functors. Open questions Which phantom functors split into a sum? · The oplax-into-sum cells need a genuine choice of summand even when there are no positions. Seek lawful inhabitants among the known constant functors. Where is the contravariant These monoid? · Look for a contravariant consumer of left, right or both with the corresponding unit. No such named class occurs in the indexed vocabulary. Day convolution at a projection tensor · A constant-in-the-second-input tensor associates but has no two-sided unit. Work out whether its Day semigroups reduce to projection choices. SumDecide · Turn one of two consumers into a consumer of either input. Contramapping a projection works for products. A sum can present the unhandled branch. This asks how a consumer can decline an input it cannot handle. Undivise · Separate a consumer of pairs into two consumers. Feeding it just an a needs a b as well. No generic default is available. A solution would identify when a joint test contains independent tests. SumUndivise · Recover just one consumer from a consumer of pairs. Choosing a side still leaves the other argument missing. The unit needs f () → Void. Do the unit and the binary operation force the carrier to be empty? SumUndecide · Select one branch of a consumer of alternatives. Contramapping the injections gives both consumers. The unit still requires f Void → Void. Which choices of branch respect both unit laws?"
   },
   "beyond": {
     "requires": [
@@ -1399,6 +1399,6 @@ export const road = {
     ],
     "unlocks": [],
     "entities": [],
-    "text": "25 / Ahead Beyond Move to profunctors and functors on functors. Depends on Far Side"
+    "text": "25 / Ahead Beyond Move to profunctors and functors on functors."
   }
 }

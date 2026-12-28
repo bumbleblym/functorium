@@ -3909,6 +3909,7 @@ def check_findings(browser, url):
     def jump(index, smooth=False):
         lift.click()
         assert lift.get_attribute("aria-expanded")=="true"
+        anchored_menu()
         dest=page.locator(f'#destinations [data-stop="{index}"]')
         if smooth:
             travel(dest)
@@ -3920,21 +3921,39 @@ def check_findings(browser, url):
         assert abs(bounds['y']+bounds['height']-h)<3, (index,bounds)
         layout()
 
-    def sparse():
-        # Count actual moving figures, separate from the stationary stops.
+    def anchored_menu():
+        assert page.evaluate("""()=>{
+          const a=document.querySelector('.position').getBoundingClientRect()
+          const b=document.querySelector('#destinations').getBoundingClientRect()
+          return Math.min(Math.abs(a.bottom-b.top),Math.abs(b.bottom-a.top))<10 &&
+            b.left<a.right && b.right>a.left && b.top>=0 && b.bottom<=innerHeight+1
+        }""")
+
+    def scenery():
         assert page.locator(".stations").evaluate("""p=>{
-          const figures=[...p.querySelectorAll('.flypast')]
-          return figures.length===1 && figures.every(el=>{
+          const layers=[...p.querySelectorAll('.scenery')]
+          const motion=el=>getComputedStyle(el).animationName
+          const [birds,clouds,planes,orbit,meteors]=layers.map(l=>l.querySelector('.flypast'))
+          return layers.length===5 && layers.every(l=>parseFloat(getComputedStyle(l).transitionDuration)>0) &&
+             layers.every(l=>new Set([...l.children].map(e=>getComputedStyle(e).getPropertyValue('--direction'))).size===2) &&
+             motion(birds.querySelector('svg'))==='bob' && motion(planes)==='pass' && motion(clouds)==='pass' &&
+             motion(orbit)==='orbit' && motion(meteors)==='fall'
+        }""")
+        # Inspect the live, independent layers, including motion on a real frame.
+        assert page.locator(".stations").evaluate("""p=>{
+          const figures=[...p.querySelectorAll('.present .flypast')]
+          return figures.length===2 && figures.every(el=>{
             const rect=el.getBoundingClientRect(), style=getComputedStyle(el)
             return rect.width<innerWidth*.1 && +style.opacity>0 && +style.opacity<=.4 &&
-              style.animationName!=='none' && parseFloat(style.animationDuration)>=12
+              style.animationName!=='none' && parseFloat(style.animationDuration)>=12 &&
+              el.compareDocumentPosition(p.querySelector('.cab'))&Node.DOCUMENT_POSITION_FOLLOWING
           })
         }""")
-        figure=page.locator('.flypast')
+        figure=page.locator('.present .flypast').first
         before=figure.evaluate("e=>getComputedStyle(e).transform")
-        page.wait_for_function("a=>getComputedStyle(document.querySelector('.flypast')).transform!==a", arg=before)
+        page.wait_for_function("a=>getComputedStyle(document.querySelector('.present .flypast')).transform!==a", arg=before)
         page.emulate_media(reduced_motion="reduce")
-        page.wait_for_function("()=>getComputedStyle(document.querySelector('.flypast')).animationName==='none'")
+        page.wait_for_function("()=>getComputedStyle(document.querySelector('.present .flypast')).animationName==='none'")
 
     for w, h in [(320,568), (1280,820)]:
         page.set_viewport_size(dict(width=w, height=h))
@@ -3949,7 +3968,7 @@ def check_findings(browser, url):
         assert not page.locator('.findFilters input[type=checkbox],[data-filter="universe"],[data-filter="stance"]').count()
         assert page.locator('.skyNode').count()==page.locator('[data-finding]').count()
         assert set(page.locator('.skyNode').evaluate_all("xs=>xs.map(x=>x.dataset.dock)"))=={
-            "bird","cloud","plane","satellite","station","star"}
+            "module"}
         assert page.locator(".launchTitle h1").inner_text()=="Mondrian"
         assert page.locator(".begin").inner_text()=="Start the ascent ↑"
         assert page.locator(".findingStream header h2").all_text_contents()==[
@@ -3959,6 +3978,15 @@ def check_findings(browser, url):
             box = lift.bounding_box()
             return box["x"]+box["width"]/2
         assert abs(center()-w/2)<2
+        page.locator(".position").click()
+        anchored_menu()
+        page.keyboard.press("Escape")
+        page.locator("#findings").evaluate("e=>e.scrollTop-=document.querySelector('.stations').offsetHeight*.19")
+        page.wait_for_function("()=>document.querySelector('.stations.departing') && getComputedStyle(document.querySelector('.launchTitle')).opacity<1")
+        assert page.locator(".launchTitle").evaluate("e=>+getComputedStyle(e).opacity>0")
+        assert page.locator(".findingStream").evaluate("e=>+getComputedStyle(e).opacity===0")
+        page.locator("#findings").evaluate("e=>e.scrollTop=e.scrollHeight")
+        page.wait_for_function("()=>+getComputedStyle(document.querySelector('.launchTitle')).opacity===1")
         page.evaluate("window.firstArticle=document.querySelector('[data-finding]')")
         start=page.locator('.cab').bounding_box()
         sky=page.locator('.stations').bounding_box()
@@ -3970,13 +3998,17 @@ def check_findings(browser, url):
         assert center()-sky['x']<sky['width']*.18
         jump(4, True)
         high=page.locator('.cab').bounding_box()['y']
-        sparse()
+        scenery()
         jump(0)
         low=page.locator('.cab').bounding_box()['y']
         assert high+sky["height"]*.26<low
         for i in range(5):
             jump(i)
-            assert page.locator('.flypast use').get_attribute('href')=='#sky-'+['bird','cloud','plane','satellite','star'][i]
+            layer=page.locator('.scenery.present')
+            assert layer.get_attribute("data-sky")==str(i)
+            assert layer.locator('use').first.get_attribute('href')=='#sky-'+['bird','cloud','plane','satellite','meteor'][i]
+            if i==4:
+                assert page.locator('.starlight').evaluate("e=>+getComputedStyle(e).opacity>.4")
             assert page.locator(f'[data-stage="{i}"] header h2').is_visible()
         jump(0)
         page.locator('[data-stage="0"] [data-anchor]').first.click()
@@ -4017,7 +4049,7 @@ def check_findings(browser, url):
         assert 'Changed definitions' not in root.inner_text()
         assert page.locator('.starMap').evaluate("""svg=>{
           const points=svg.querySelector('polyline').points
-          return Array.from(points).every((p,i)=>!i||p.y<points[i-1].y) &&
+          return points.length===1 && svg.querySelectorAll('.world').length===svg.querySelectorAll('[data-star]').length &&
              svg.querySelector('[data-star="0"][aria-current=step]')!==null
         }""")
         before=page.locator('.wanderer').get_attribute('transform')
@@ -4029,7 +4061,14 @@ def check_findings(browser, url):
         jump(2, True)
         assert page.locator('.vehicle b').inner_text()=="Rosetta"
         assert page.locator('[data-star="2"][aria-current=step]').count()
-        sparse()
+        assert not page.locator(".flypast,.mapKey").count()
+        assert page.locator(".starlight circle").count()>200
+        assert "Depends on" not in root.inner_text()
+        assert page.locator(".starMap polyline").evaluate("""p=>{
+          const points=Array.from(p.points)
+          return points.length===3 && points.every((q,i)=>!i||(q.y<points[i-1].y&&q.x!==points[i-1].x))
+        }""")
+        page.emulate_media(reduced_motion="reduce")
         assert not page.get_by_text('Show more',exact=True).count()
         page.locator(".findingPlace").first.click()
         page.locator("#explore").wait_for()
