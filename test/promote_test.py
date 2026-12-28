@@ -10,7 +10,8 @@ import tempfile
 from unittest.mock import patch
 from zipfile import ZipFile
 
-from promote import archive, candidate, complete, promote, verification
+from promote import (BROWSER_STEPS, ENGINES, GATE, GATE_STEPS, archive, candidate,
+                     complete, jobs_for, promote, verification)
 
 
 repo, sha = 'owner/project', 'e' * 40
@@ -23,19 +24,42 @@ for field, value in dict(head_repository=dict(full_name='fork/project'), head_sh
                          status='queued', run_attempt=2, conclusion='failure').items():
     assert not candidate({**run, field: value}, repo, sha), field
 
-# The conditions must be attached to the jobs, not a step inside them.
-# A status function overrides Actions' implicit success() on skipped ancestors.
+# The condition on a job must override Actions' implicit success() on a
+# skipped ancestor. Steps of the gate and each browser must be unconditional.
 def guard(workflow):
     def job(key):
         match = re.search(r'^  ' + key + r':\n((?:    .*\n|\n)*)', workflow, re.M)
         assert match, key
-        return match[1].splitlines()
+        return match[1].rstrip().splitlines()
+
+    def unconditional(lines, names):
+        steps = lines[lines.index('    steps:')+1:]
+        assert not any(re.match(r'''^\s+(?:- )?["']?if["']?\s*:''', line) for line in steps)
+        assert not any('continue-on-error' in line for line in lines)
+        assert [line for line in steps if line.startswith('      - ')] == [
+            '      - name: ' + name for name in names]
+
     browser = job('browser')
     assert '    needs: web' in browser
     assert "    if: ${{ !cancelled() && needs.web.result == 'success' }}" in browser
+    assert '    name: Browser (${{ matrix.engine }})' in browser
+    assert '        engine: [' + ', '.join(ENGINES) + ']' in browser
+    assert browser.count('          ENGINE: ${{ matrix.engine }}') == 2
+    unconditional(browser, BROWSER_STEPS)
+    render = browser.index('      - name: ' + BROWSER_STEPS[-1])
+    assert browser[browser.index('        run: |', render)+1:] == [
+        '          if [[ "$ENGINE" == chrome ]]; then',
+        '            exec python3 test/browser.py --workers 6 google-chrome',
+        '          fi',
+        '          exec "$RUNNER_TEMP/browsers/bin/python" -B test/render.py "$ENGINE" --workers 4',
+    ]
     gate = job('verification')
+    assert '    name: ' + GATE in gate
     assert '    if: ${{ always() }}' in gate
     assert '    needs: [promotion, component, web, browser]' in gate
+    assert '      actions: read' in gate
+    unconditional(gate, GATE_STEPS)
+    assert '          GH_TOKEN: ${{ github.token }}' in gate
     assert '          RESULTS: ${{ toJSON(needs) }}' in gate
     assert '        run: python3 -B test/promote.py --verify' in gate
     assert '    needs: verification' in job('deploy')
@@ -43,12 +67,57 @@ def guard(workflow):
 
 workflow = Path('.github/workflows/ci.yml').read_text()
 guard(workflow)
-for condition in ('!cancelled() && needs.web.result', 'always()'):
+
+
+def reject_change(old, new):
+    assert old in workflow, old
     try:
-        guard(''.join(line for line in workflow.splitlines(True) if condition not in line))
+        guard(workflow.replace(old, new))
     except AssertionError:
-        continue
-    raise AssertionError('Missing condition accepted: ' + condition)
+        return
+    raise AssertionError(f'Accepted change from {old} to {new}')
+
+
+for condition in ('!cancelled() && needs.web.result', 'always()'):
+    line, = [line for line in workflow.splitlines(True) if condition in line]
+    reject_change(line, '')
+reject_change('engine: [chrome, chromium, firefox, webkit]', 'engine: [chrome]')
+reject_change('          if [[ "$ENGINE" == chrome ]];', '          exit 0\n          if [[ "$ENGINE" == chrome ]];')
+reject_change('test/render.py', 'test/skip.py')
+reject_change('test/browser.py', 'test/skip.py')
+for key in ('browser', 'verification'):
+    reject_change('  ' + key + ':\n', '  ' + key + ':\n    continue-on-error: true\n')
+for name in set(BROWSER_STEPS + GATE_STEPS):
+    step = '      - name: ' + name
+    for clause in ('if: false', 'continue-on-error: true'):
+        reject_change(step, step + '\n        ' + clause)
+
+
+def success(name, steps):
+    return dict(name=name, status='completed', conclusion='success', steps=[
+        dict(name=s, status='completed', conclusion='success') for s in ('Set up job', *steps, 'Complete job')])
+
+
+engines = ('chrome', 'chromium', 'firefox', 'webkit')
+browsers = [success(f'Browser ({e})', BROWSER_STEPS) for e in engines]
+gate = success(GATE, GATE_STEPS)
+checks = [success('Check native', ()), *browsers, gate]
+jobs = [*checks, dict(name='Deploy GitHub Pages', conclusion='skipped'),
+        dict(name='Promote candidate', conclusion='skipped')]
+report = dict(total_count=len(jobs), jobs=jobs)
+assert complete(report)
+assert not complete(dict(total_count=2, jobs=checks[:2]))
+assert not complete(dict(report, jobs=jobs[:-1]))
+for job in checks:
+    for outcome in ['skipped', 'failure', 'cancelled', None]:
+        changed = [dict(j, conclusion=outcome) if j == job else j for j in jobs]
+        assert not complete(dict(report, jobs=changed))
+
+
+def current():
+    # The live gate is still running and cannot attest to itself.
+    return dict(report, jobs=[dict(j, status='in_progress', conclusion=None) if j is gate else j for j in jobs])
+
 
 main = 'refs/heads/main'
 for event, ref, reuse in [('push', main, False), ('push', main, True), ('push', 'refs/heads/candidate/'+sha, False),
@@ -56,11 +125,11 @@ for event, ref, reuse in [('push', main, False), ('push', main, True), ('push', 
     needs = {key: dict(result='skipped' if reuse else 'success') for key in ('component', 'web', 'browser')}
     needs['promotion'] = (dict(result='success', outputs={'reused': 'true' if reuse else ''})
                           if event == 'push' and ref == main else dict(result='skipped'))
-    assert verification(needs, event, ref) == reuse
+    assert verification(needs, event, ref, None if reuse else current) == reuse
     if not reuse:
         forged = dict(needs, promotion=dict(needs['promotion'], outputs={'reused': 'true'}))
         try:
-            verification(forged, event, ref)
+            verification(forged, event, ref, current)
         except ValueError:
             pass
         else:
@@ -71,27 +140,53 @@ for event, ref, reuse in [('push', main, False), ('push', main, True), ('push', 
             if change == row['result']:
                 continue
             try:
-                verification({**needs, job: dict(row, result=change)}, event, ref)
+                verification({**needs, job: dict(row, result=change)}, event, ref, current)
             except ValueError:
                 continue
             raise AssertionError((event, ref, job, change))
 
-checks = [dict(name=name, conclusion='success') for name in
-          ('Check native', 'Browser (engine)', 'Require complete verification')]
-jobs = [*checks, dict(name='Deploy GitHub Pages', conclusion='skipped'),
-        dict(name='Promote candidate', conclusion='skipped')]
-report = dict(total_count=len(jobs), jobs=jobs)
-assert complete(report)
-assert not complete(dict(total_count=2, jobs=checks[:2]))
-# A matrix skipped before expansion is a single placeholder job, even
-# though GitHub can still call the whole run successful.
-missing = dict(name='Browser (${{ matrix.engine }})', conclusion='skipped')
-assert not complete(dict(report, jobs=[checks[0], missing, *jobs[2:]]))
-assert not complete(dict(report, jobs=jobs[:-1]))
-for job in checks:
-    for outcome in ['skipped', 'failure', 'cancelled', None]:
-        changed = [dict(j, conclusion=outcome) if j == job else j for j in jobs]
-        assert not complete(dict(report, jobs=changed))
+fresh = dict(component=dict(result='success'), web=dict(result='success'),
+             browser=dict(result='success'), promotion=dict(result='skipped'))
+
+
+# A successful matrix result can conceal an incomplete run. Mutate the
+# actual step reports while keeping both the job and the matrix green.
+def reject_run(rows, total=None):
+    bad = dict(total_count=len(rows) if total is None else total, jobs=rows)
+    assert not complete(bad)
+    try:
+        verification(fresh, 'workflow_dispatch', main, lambda: bad)
+    except ValueError:
+        return
+    raise AssertionError('Live gate admitted incomplete browser coverage')
+
+
+reject_run(jobs[:-1], len(jobs))
+reject_run([j for j in jobs if j not in browsers[1:]])
+reject_run([j for j in jobs if j not in browsers] + [
+    dict(name='Browser (${{ matrix.engine }})', conclusion='skipped')])
+for browser in browsers:
+    reject_run([j for j in jobs if j != browser])
+    reject_run([*jobs, browser])
+    for change in [dict(status='queued'), dict(steps=[]), dict(name='Browser (unknown)')]:
+        reject_run([dict(j, **change) if j == browser else j for j in jobs])
+for job in [*browsers, gate]:
+    for i, step in enumerate(job['steps']):
+        variants = [[dict(step, conclusion=result)] for result in ('skipped', 'failure', 'cancelled', None)]
+        variants.append([dict(step, status='in_progress')])
+        if step['name'] in (*BROWSER_STEPS, *GATE_STEPS):
+            variants += [[], [step, step]]
+        for variant in variants:
+            steps = job['steps'][:i] + variant + job['steps'][i+1:]
+            changed = [dict(j, steps=steps) if j is job else j for j in jobs]
+            if job is gate:
+                assert not complete(dict(report, jobs=changed))
+            else:
+                reject_run(changed)
+
+with patch('subprocess.check_output', return_value=json.dumps(current())) as api:
+    assert not verification(fresh, 'workflow_dispatch', main, lambda: jobs_for(repo, '42'))
+    assert api.call_args.args[0][-1] == f'repos/{repo}/actions/runs/42/jobs?per_page=100'
 
 tar, upload = BytesIO(), BytesIO()
 with tarfile.open(fileobj=tar, mode='w') as site:
@@ -109,6 +204,13 @@ for contents, revision in [(data + b'changed', sha), (data, 'f'*40)]:
     except ValueError:
         continue
     raise AssertionError('Reused a different archive or revision')
+
+# A single green engine must never reach artifact selection.
+one_engine = [j for j in jobs if j not in browsers[1:]]
+with patch('subprocess.check_output', side_effect=[json.dumps(dict(workflow_runs=[run])),
+        json.dumps(dict(total_count=len(one_engine), jobs=one_engine))]) as api:
+    promote(repo, sha)
+    assert api.call_count == 2
 
 for artifacts in [[], [dict(item, expired=True)], [item, item], [item]]:
     responses = [json.dumps(dict(workflow_runs=[run])), json.dumps(report),

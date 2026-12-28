@@ -1475,8 +1475,11 @@ and the revision inside its tar. Main checks the previous release tag again
 and uploads the unchanged tar for Pages. Absent or unverifiable candidates
 take the full CI path. An unconditional job verifies the results even
 when earlier jobs were skipped. Every matrix must succeed unless a push
-to main has verified and carried forward the candidate archive. This
-attests the hosted run. Local Nix runs are a separate release procedure
+to main has verified and carried forward the candidate archive. The live
+gate and promotion share a coverage check over the Actions jobs report.
+Chrome, Chromium, Firefox and WebKit must each complete exactly once with
+all browser steps successful. Promotion checks the completed gate itself
+as well. This attests the hosted run. Local Nix runs are a separate release procedure
 and supply no input to the promotion decision. Only the current main tip
 may deploy.
 

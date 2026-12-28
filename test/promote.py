@@ -17,19 +17,60 @@ def candidate(run, repo, sha):
             and run['status'] == 'completed' and run['conclusion'] == 'success')
 
 
-def complete(report):
-    # Require the complete jobs response. A green run alone can hide skipped
-    # matrix jobs. Only these two main-only jobs may have been skipped.
+ENGINES = ('chrome', 'chromium', 'firefox', 'webkit')
+CHECKOUT = 'Check out the tested revision'
+BROWSER_STEPS = (CHECKOUT, "Fetch this run's Pages archive and prepare the browser",
+                 'Verify rendering and interactions')
+GATE = 'Require complete verification'
+GATE_STEPS = (CHECKOUT, 'Require native, site and browser coverage or verified promotion')
+
+
+def passed(row):
+    return row.get('status') == 'completed' and row.get('conclusion') == 'success'
+
+
+def require_steps(job, required):
+    name = job['name']
+    if not passed(job):
+        raise ValueError(f"{name} did not pass")
+    steps = job.get('steps') or []
+    # Runner setup and post-actions must also succeed. Their names and
+    # numbers can vary independently of the steps we own.
+    for step in steps:
+        if not passed(step):
+            raise ValueError(f"{name}: {step.get('name')} was {step.get('conclusion')}")
+    if tuple(s['name'] for s in steps if s['name'] in required) != required:
+        raise ValueError(f"{name}: incomplete steps")
+
+
+def require_browsers(report):
     jobs = report['jobs']
-    return (len(jobs) == report['total_count']
-            and any(j['name'] == 'Require complete verification' for j in jobs)
-            and any(j['name'].startswith('Browser (') for j in jobs)
-            and any(j['name'].startswith('Check ') for j in jobs)
+    if len(jobs) != report['total_count']:
+        raise ValueError('Incomplete Actions jobs response')
+    browsers = [j for j in jobs if j['name'].startswith('Browser (')]
+    expected = [f'Browser ({engine})' for engine in ENGINES]
+    names = sorted(j['name'] for j in browsers)
+    if names != sorted(expected):
+        raise ValueError(f'Expected {expected}, received {names}')
+    for job in browsers:
+        require_steps(job, BROWSER_STEPS)
+
+
+def complete(report):
+    # The live gate cannot inspect its own conclusion. Promotion can.
+    jobs = report['jobs']
+    try:
+        require_browsers(report)
+        gate, = [j for j in jobs if j['name'] == GATE]
+        require_steps(gate, GATE_STEPS)
+    except ValueError:
+        return False
+    return (any(j['name'].startswith('Check ') for j in jobs)
             and all(j['conclusion'] == ('skipped' if j['name'] in
                     ('Promote candidate', 'Deploy GitHub Pages') else 'success') for j in jobs))
 
 
-def verification(needs, event, ref):
+def verification(needs, event, ref, current_jobs):
     """Admit exactly one of fresh checks or a verified main promotion."""
     promotion = needs['promotion']
     on_main = event == 'push' and ref == 'refs/heads/main'
@@ -42,6 +83,8 @@ def verification(needs, event, ref):
     for job in ('component', 'web', 'browser'):
         if needs[job]['result'] != required:
             raise ValueError(f"{job} was {needs[job]['result']}, expected {required}")
+    if not reused:
+        require_browsers(current_jobs())
     return reused
 
 
@@ -59,17 +102,26 @@ def archive(artifact, data, sha):
     return payload
 
 
+def actions(repo, path):
+    return subprocess.check_output(['gh', 'api', f'repos/{repo}/actions/{path}'],
+                                   stderr=subprocess.DEVNULL)
+
+
+def jobs_for(repo, run_id):
+    return json.loads(actions(repo, f'runs/{run_id}/jobs?per_page=100'))
+
+
 def promote(repo, sha):
     def get(path):
-        return subprocess.check_output(['gh', 'api', f'repos/{repo}/actions/{path}'],
-                                       stderr=subprocess.DEVNULL)
+        return actions(repo, path)
 
     runs = json.loads(get('workflows/ci.yml/runs?event=push&status=success&head_sha=' + sha))
     for run in runs['workflow_runs']:
         if not candidate(run, repo, sha):
             continue
         path = f"runs/{run['id']}/"
-        if not complete(json.loads(get(path + 'jobs?per_page=100'))):
+        if not complete(jobs_for(repo, run['id'])):
+            print(f"Incomplete verification in {run['html_url']}")
             continue
         report = json.loads(get(path + 'artifacts'))
         if report['total_count'] != len(report['artifacts']):
@@ -95,7 +147,8 @@ def promote(repo, sha):
 
 if __name__ == '__main__' and sys.argv[1:] == ['--verify']:
     reused = verification(json.loads(os.environ['RESULTS']), os.environ['GITHUB_EVENT_NAME'],
-                          os.environ['GITHUB_REF'])
+                          os.environ['GITHUB_REF'],
+                          lambda: jobs_for(os.environ['GITHUB_REPOSITORY'], os.environ['GITHUB_RUN_ID']))
     print('Verified candidate promoted' if reused else 'All verification jobs passed')
 elif __name__ == '__main__':
     try:

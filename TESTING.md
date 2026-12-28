@@ -1084,16 +1084,21 @@ Chromium, Firefox and WebKit against its x64 Pages archive. Main checks
 the candidate identity, digest, revision and predecessor before deploying
 that exact tar. The promotion summary links the two runs.
 
-The verification job always runs, including on pull requests. It inspects
-the results Actions actually supplied for every matrix and rejects skips
-unless a push to main reused a verified candidate. Keep the browser job's
-status function explicit. GitHub's default `success()` includes skipped
-ancestors. Removing that condition or the always-run gate must fail the
-[workflow controls](test/promote_test.py).
+The verification job always runs, including on pull requests. Keep the
+browser job's status function explicit. GitHub's default `success()`
+includes skipped ancestors. Both the live gate and promotion inspect the
+Actions jobs report for one successful job per engine. Require checkout,
+archive preparation and UI verification in order, and a successful result
+for every reported step. One unconditional UI step runs the Chrome harness
+or the Playwright suite for that engine.
 
-[Promotion controls](test/promote_test.py) reject the wrong repository,
-event, workflow, branch or SHA, partial attempts, skipped or failing jobs,
-missing or ambiguous artifacts, changed bytes and a stale revision.
+Run `python3 -B test/promote_test.py`. The [controls](test/promote_test.py)
+shrink the matrix, skip the gate or a step, allow failures, and remove a
+test command. With the matrix result still green they also drop or duplicate
+an engine and remove, skip or fail individual steps. Promotion additionally
+rejects an incomplete gate, wrong repository, event, workflow, branch or SHA,
+partial attempts, skipped or failing jobs, missing or ambiguous artifacts,
+changed bytes and a stale revision.
 
 ### Local Linux workflow
 
