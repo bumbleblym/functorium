@@ -119,8 +119,14 @@ derivations = M.union (M.map proof certificates)
   where proof (_,_,steps) = [T.pack $ l ++ " = " ++ r ++ " (" ++ show rule ++ ")"
                          | step@(Step rule _ _ _) <- steps, Just (l,r) <- [rewrite step]]
 
+journey :: Value
+journey = either error id (eitherDecodeStrict' $(do
+  let file = "src/Functorium/journey.json"
+  addDependentFile file
+  lift =<< runIO (BS.readFile file)))
+
 research :: M.Map Text Int -> Value
-research comparisons = object ["headComparisons" .= comparisons, "notes" .= notes, "derivations" .= derivations,
+research comparisons = object ["journey" .= journey, "headComparisons" .= comparisons, "notes" .= notes, "derivations" .= derivations,
   "experiments" .= M.fromList [(k, object ["domain" .= d, "cases" .= n, "counterexample" .= f])
                              | E.Experiment k d n f _ <- E.trials]]
 
@@ -134,6 +140,14 @@ audit comparisons subjects claims value = do
   unless (length keys == length (nub keys) && all verifies certificates &&
           all (\(_,_,ok)->ok) deductions && E.validate E.trials)
     (Left "Duplicate finding or invalid research evidence")
+  stops <- either (Left . T.pack) Right $ parseEither
+    (withObject "road" $ \o -> o .: "milestones" >>= mapM (withObject "stop" $ \m ->
+      (,,) <$> m .: "id" <*> m .: "requires" <*> m .: "entities")) journey
+  let valid _ [] = True
+      valid seen ((k,needs,entities):xs) = not (T.null k) && k `notElem` seen &&
+        all (`elem` seen) (needs :: [Text]) && not (null (entities :: [Text])) &&
+        all (`S.member` ids) entities && valid (k:seen) xs
+  unless (not (null stops) && valid [] stops) (Left "Invalid milestone dependency or entity")
   forM_ rows $ \r -> do
     let grounds = evidence r
         linked ks = not (null grounds) && all (`elem` ks) grounds

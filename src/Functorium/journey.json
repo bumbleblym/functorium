@@ -1,0 +1,432 @@
+{
+  "milestones": [
+    {
+      "id": "foundry",
+      "title": "Foundry",
+      "summary": "Publish the first catalogue of Haskell classes and their relationships.",
+      "reached": true,
+      "requires": [],
+      "entities": [
+        "class/Functor",
+        "class/Monad"
+      ],
+      "unlocks": []
+    },
+    {
+      "id": "tesseract",
+      "title": "Tesseract",
+      "summary": "Locate classes at sixteen binary operations in two charts, operational and categorical.",
+      "reached": true,
+      "requires": [
+        "foundry"
+      ],
+      "entities": [
+        "note/cube",
+        "method/Apply.<.>"
+      ],
+      "unlocks": []
+    },
+    {
+      "id": "rosetta",
+      "title": "Rosetta",
+      "summary": "Put signatures in a common normal form so methods can meet at one operation.",
+      "reached": true,
+      "requires": [
+        "tesseract"
+      ],
+      "entities": [
+        "method/Zip.zip",
+        "method/MonadZip.mzip"
+      ],
+      "unlocks": []
+    },
+    {
+      "id": "census",
+      "title": "Census",
+      "summary": "Read declarations and instances from GHC and place them by signature.",
+      "reached": true,
+      "requires": [
+        "rosetta"
+      ],
+      "entities": [
+        "class/Semialign",
+        "class/Zip"
+      ],
+      "unlocks": []
+    },
+    {
+      "id": "codex",
+      "title": "Codex",
+      "summary": "Give each law a term, a vocabulary and an owner.",
+      "reached": true,
+      "requires": [
+        "census"
+      ],
+      "entities": [
+        "law/Alt/Associativity",
+        "law/Monad/Left identity"
+      ],
+      "unlocks": []
+    },
+    {
+      "id": "scriptorium",
+      "title": "Scriptorium",
+      "summary": "Link documented equations to verbatim passages at pinned sources.",
+      "reached": true,
+      "requires": [
+        "codex"
+      ],
+      "entities": [
+        "law/Zip/Associativity",
+        "law/MonadZip/Naturality"
+      ],
+      "unlocks": []
+    },
+    {
+      "id": "crucible",
+      "title": "Crucible",
+      "summary": "Run the equations at real dictionaries and isolate unlawful instances.",
+      "reached": true,
+      "requires": [
+        "scriptorium"
+      ],
+      "entities": [
+        "law/Key.Zip/Reconstruction",
+        "law/ComonadApply/Duplication"
+      ],
+      "unlocks": []
+    },
+    {
+      "id": "double-exposure",
+      "title": "Double Exposure",
+      "summary": "Overlay the documented and proposed hierarchies from Invariant to Phantom.",
+      "reached": true,
+      "requires": [
+        "census",
+        "crucible"
+      ],
+      "entities": [
+        "class/Invariant",
+        "class/Phantom"
+      ],
+      "unlocks": []
+    },
+    {
+      "id": "provenance",
+      "title": "Provenance",
+      "summary": "Trace assertions back to a reading and separate them from computed outcomes.",
+      "reached": true,
+      "requires": [
+        "scriptorium",
+        "double-exposure"
+      ],
+      "entities": [
+        "law/Unzip/Projections",
+        "class/Unzip"
+      ],
+      "unlocks": []
+    },
+    {
+      "id": "proving-ground",
+      "title": "Proving Ground",
+      "summary": "Scope results to carriers and models. Check the steps of each proof.",
+      "reached": true,
+      "requires": [
+        "provenance"
+      ],
+      "entities": [
+        "note/left-regular",
+        "note/fourth-power"
+      ],
+      "unlocks": []
+    },
+    {
+      "id": "menagerie",
+      "title": "Menagerie",
+      "summary": "Propose new classes and vary a class over its operation parameters.",
+      "reached": true,
+      "requires": [
+        "proving-ground"
+      ],
+      "entities": [
+        "class/Union",
+        "class/ComonadZip"
+      ],
+      "unlocks": []
+    },
+    {
+      "id": "ledger",
+      "title": "Ledger",
+      "summary": "Date introductions and compare each release with its pinned predecessor.",
+      "reached": true,
+      "requires": [
+        "menagerie"
+      ],
+      "entities": [
+        "class/AffineShape",
+        "class/SingletonShape"
+      ],
+      "unlocks": []
+    },
+    {
+      "id": "watershed",
+      "title": "Watershed",
+      "summary": "Distinguish class requirements with evaluated separators.",
+      "reached": true,
+      "requires": [
+        "ledger"
+      ],
+      "entities": [
+        "heads/Semialign/Zip",
+        "note/old-zip"
+      ],
+      "unlocks": []
+    },
+    {
+      "id": "star-chart",
+      "title": "Star Chart",
+      "summary": "Publish the findings alongside the equations, examples and derivations they use.",
+      "reached": true,
+      "requires": [
+        "watershed"
+      ],
+      "entities": [
+        "note/counts",
+        "note/mixed-comonad"
+      ],
+      "unlocks": []
+    },
+    {
+      "id": "harbour",
+      "title": "Harbour",
+      "summary": "Give a slot a home of its own. Check each method that docks there, including rival choices on one carrier.",
+      "reached": false,
+      "requires": [
+        "star-chart"
+      ],
+      "entities": [
+        "slot/Product",
+        "slot/Pointed",
+        "slot/Sum"
+      ],
+      "unlocks": [
+        "note/zip-assoc",
+        "note/monadzip-assoc"
+      ]
+    },
+    {
+      "id": "twin-suns",
+      "title": "Twin Suns",
+      "summary": "Pair arithmetic operations with their idempotent counterparts.",
+      "reached": false,
+      "requires": [
+        "harbour"
+      ],
+      "entities": [
+        "note/append-zip",
+        "note/by-slot"
+      ],
+      "unlocks": [
+        "note/monus",
+        "note/imply",
+        "note/dioids",
+        "cell/dual-sum.dual-sum"
+      ]
+    },
+    {
+      "id": "sieve",
+      "title": "Sieve",
+      "summary": "Keep a class boundary when natural instances can tell the two sides apart.",
+      "reached": false,
+      "requires": [
+        "watershed",
+        "harbour"
+      ],
+      "entities": [
+        "heads/Filterable/Witherable",
+        "heads/Bifunctor/Bitraversable"
+      ],
+      "unlocks": [
+        "note/natural-band",
+        "note/only-union"
+      ]
+    },
+    {
+      "id": "bedrock",
+      "title": "Bedrock",
+      "summary": "State recurring laws as schemas in a monoidal category.",
+      "reached": false,
+      "requires": [
+        "codex",
+        "harbour"
+      ],
+      "entities": [
+        "note/magma",
+        "note/these-day"
+      ],
+      "unlocks": [
+        "note/strength",
+        "note/crosswalk-composition"
+      ]
+    },
+    {
+      "id": "compass-rose",
+      "title": "Compass Rose",
+      "summary": "Explain keys, indices and positions as views of one structure.",
+      "reached": false,
+      "requires": [
+        "sieve"
+      ],
+      "entities": [
+        "class/Lookup",
+        "class/Indexable",
+        "note/keyed"
+      ],
+      "unlocks": [
+        "note/ownership"
+      ]
+    },
+    {
+      "id": "constellation",
+      "title": "Constellation",
+      "summary": "Compute concepts from the incidence of types satisfying sets of laws.",
+      "reached": false,
+      "requires": [
+        "sieve",
+        "proving-ground"
+      ],
+      "entities": [
+        "class/Band",
+        "class/RegularBand"
+      ],
+      "unlocks": [
+        "note/both-sided"
+      ]
+    },
+    {
+      "id": "one-face",
+      "title": "One Face",
+      "summary": "Turn equivalent presentations into claims about mutual derivability.",
+      "reached": false,
+      "requires": [
+        "bedrock"
+      ],
+      "entities": [
+        "note/reduction",
+        "note/closed-independent"
+      ],
+      "unlocks": [
+        "note/closed-representation"
+      ]
+    },
+    {
+      "id": "ignition",
+      "title": "Ignition",
+      "summary": "Generate inhabitants of operation types and decide equations on stated domains.",
+      "reached": false,
+      "requires": [
+        "one-face",
+        "constellation"
+      ],
+      "entities": [
+        "method/Zip.zip",
+        "note/rediscovery"
+      ],
+      "unlocks": [
+        "note/no-duplication",
+        "cell/id-product.id-sum",
+        "cell/dual-product.dual-sum"
+      ]
+    },
+    {
+      "id": "echo",
+      "title": "Echo",
+      "summary": "Search for the laws already found by hand and measure what the search recovers.",
+      "reached": false,
+      "requires": [
+        "ignition"
+      ],
+      "entities": [
+        "note/left-regular",
+        "note/inclusion"
+      ],
+      "unlocks": [
+        "note/primitive"
+      ]
+    },
+    {
+      "id": "far-side",
+      "title": "Far Side",
+      "summary": "Extend the search to comonads, contravariant and invariant functors.",
+      "reached": false,
+      "requires": [
+        "echo"
+      ],
+      "entities": [
+        "class/Comonad",
+        "class/Contravariant",
+        "class/Invariant"
+      ],
+      "unlocks": [
+        "note/phantom-sum",
+        "note/contra-these",
+        "note/const-day",
+        "cell/dual-sum.id-sum",
+        "cell/id-product.dual-product",
+        "cell/id-product.dual-sum",
+        "cell/id-sum.dual-sum"
+      ]
+    },
+    {
+      "id": "beyond",
+      "title": "Beyond",
+      "summary": "Move to profunctors and functors on functors.",
+      "reached": false,
+      "requires": [
+        "far-side"
+      ],
+      "entities": [
+        "class/Profunctor",
+        "class/Strong"
+      ],
+      "unlocks": []
+    }
+  ],
+  "corners": {
+    "id-product.id-sum": {
+      "fill": "Build an effectful pair from just one effect.",
+      "known": "A Left value has no b to contribute. A constant functor can ignore the payload.",
+      "why": "Can a functor carry positions and still supply the missing half naturally?"
+    },
+    "dual-sum.id-sum": {
+      "fill": "Turn one of two consumers into a consumer of either input.",
+      "known": "Contramapping a projection works for products. A sum can present the unhandled branch.",
+      "why": "This asks how a consumer can decline an input it cannot handle."
+    },
+    "id-product.dual-product": {
+      "fill": "Separate a consumer of pairs into two consumers.",
+      "known": "Feeding it just an a needs a b as well. No generic default is available.",
+      "why": "A solution would identify when a joint test contains independent tests."
+    },
+    "id-product.dual-sum": {
+      "fill": "Recover just one consumer from a consumer of pairs.",
+      "known": "Choosing a side still leaves the other argument missing. The unit needs f () → Void.",
+      "why": "Do the unit and the binary operation force the carrier to be empty?"
+    },
+    "id-sum.dual-sum": {
+      "fill": "Select one branch of a consumer of alternatives.",
+      "known": "Contramapping the injections gives both consumers. The unit still requires f Void → Void.",
+      "why": "Which choices of branch respect both unit laws?"
+    },
+    "dual-product.dual-sum": {
+      "fill": "Select one effectful projection of a pair.",
+      "known": "Mapping fst or snd is easy. The unit f () → Void rules out every inhabited f () on total values.",
+      "why": "The gap distinguishes a binary operation from a unital structure."
+    },
+    "dual-sum.dual-sum": {
+      "fill": "Choose one side for a whole effectful sum.",
+      "known": "Identity works by inspecting the tag. A list can contain both tags, or neither.",
+      "why": "Which shapes always admit one coherent decision?"
+    }
+  }
+}
