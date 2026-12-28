@@ -3228,7 +3228,8 @@ def check_atlas(browser, root):
             assert row.count() == 1 and (level if finding=="Passed" else "Fails") in row.inner_text()
         for t in observations:
             if t["law"] == ref and "evaluatedInputs" in t["scope"]:
-                assert f'{t["left"]} of {t["right"]} comparisons agree' in verdict.text_content()
+                ending = "comparison agrees" if int(t["right"]) == 1 else "comparisons agree"
+                assert f'{t["left"]} of {t["right"]} {ending}' in verdict.text_content()
         assert body.evaluate('el=>el.scrollWidth<=el.clientWidth+1')
         for cls,key,count in [('Traversable1','ApplyTransformation',2),
                               ('Traversable','ApplicativeTransformation',3)]:
@@ -4029,6 +4030,7 @@ def check_findings(browser, url):
             assert not page.locator(f'[data-dock]:not([data-status="{level}"])').count()
         page.get_by_label("Status", exact=True).select_option(label="Proved")
         page.get_by_label("Search findings").fill("xyxzx")
+        assert page.locator(".findTotal").text_content()=="1 finding"
         proof = page.locator('[data-finding="note/position-band"]')
         child=proof.locator('[data-child="note/left-regular"]')
         assert child.evaluate('e=>e.open') and "xyxzx" in child.locator("li").first.text_content()

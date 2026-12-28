@@ -1,6 +1,6 @@
 import { inventory, citation, journey } from './findings.js'
 import { findingViews } from './model.js'
-import { esc } from './markup.js'
+import { counted, esc } from './markup.js'
 import { icon } from './icons.js'
 import { dock, symbols, elevator, road, sky, course, bearing, navigate, duration, ease } from './stations.js'
 
@@ -92,7 +92,7 @@ function landing(stop,i,walk,byId) {
   const next=walk&&journey.milestones[i+1]
   const list=stars.slice(0,3).map(r=>`<button data-anchor="${esc(r.id)}">${esc(r.heading)} <span>↑</span></button>`).join('')
   return `<div class="landing">${title}
-    ${list?`<div class="nearby"><small>${stars.length} ${stars.length===1?'finding':'findings'} above</small>${list}</div>`:''}
+    ${list?`<div class="nearby"><small>${counted(stars.length,'finding')} above</small>${list}</div>`:''}
     ${next?`<button class="nextStop" data-stop="${i+1}">Next · ${esc(next.title)} ↑</button>`:''}</div>`
 }
 
@@ -153,7 +153,7 @@ export function showFindings(root,{mode,finding}){
       <span>${walk?i+1:i}</span> ${esc(title)} <small>${stars.length}</small></button>`)
     const intro=travel?`<aside class="stations">${sky(walk)}
         <div class="launchTitle"><h1>${findingViews[mode]}</h1>
-         <p>${walk?journey.milestones.length+' milestones':floors.length+' levels'} · ${chosen.length} ${chosen.length===1?'finding':'findings'} · ${chosen.filter(r=>r.novel).length} novel</p>
+         <p>${walk?counted(journey.milestones.length,'milestone'):counted(floors.length,'level')} · ${counted(chosen.length,'finding')} · ${chosen.filter(r=>r.novel).length} novel</p>
         </div>
         <button class="vehicle" aria-label="${jump}" aria-expanded="false" aria-controls="destinations">
           ${walk?road(stops,points):elevator()}<span class="position"><b></b>⌄</span></button>
@@ -161,7 +161,7 @@ export function showFindings(root,{mode,finding}){
         <div id="destinations" hidden>${buttons.reverse().join('')}</div>
       </aside>`:''
     body.className='findBody '+mode
-    body.innerHTML=intro+`<div class="findingStream"><div class="findTotal" aria-live="polite">${chosen.length} ${mode==='errata'?'corrections':'findings'}</div>
+    body.innerHTML=intro+`<div class="findingStream"><div class="findTotal" aria-live="polite">${counted(chosen.length,mode==='errata'?'correction':'finding')}</div>
       ${stops.map((m,i)=>!walk&&!m.stars.length?'':`<section data-stage="${i}">
         ${travel?landing(m,i,walk,byId):levelHeader(i)}
         ${m.stars.length?'<div class="findingCards"></div>':''}</section>`).join('')}

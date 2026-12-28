@@ -1,7 +1,7 @@
 import { findingViews } from './model.js'
 import { showFindings } from './elevator.js'
 import { icon } from './icons.js'
-import { classLabel, codeBlock, esc, fmt, lawMarkup, domainDetails, referenceText } from './markup.js'
+import { counted, classLabel, codeBlock, esc, fmt, lawMarkup, domainDetails, referenceText } from './markup.js'
 import { bindSheetGestures } from './sheet.js'
 import { setupOperations } from './operations.js'
 import { compareMethods, updateParallel, operationDetails, provisionGraph, tableView } from './atlas.js'
@@ -138,7 +138,7 @@ function lawText(owner,law) {
   const quotes = quotesFor(owner,law.name)
   const term = '<pre>'+lawMarkup(law)+'</pre>'
   if (!quotes.length) return term
-  const label = quotes.length === 1 ? 'Source' : quotes.length+' sources'
+  const label = quotes.length === 1 ? 'Source' : counted(quotes.length,'source')
   return '<div class="lawText" data-owner="'+esc(owner)+'" data-law="'+esc(law.name)+'">'+term+
     '<button class="seeQuote" aria-expanded="false" aria-label="Show sources for '+esc(law.name)+'">'+
     label+'</button></div>'
@@ -330,7 +330,7 @@ function lawList({ id, laws, cases, lawSource: source, credits, readings, pkg, v
       const result = outcome === 'Agrees' ? 'Example agrees' + (scopeResult ? ' · '+scopeResult : '') : (binds ?? scope === 'Required') ? 'Law violation' : 'Counterexample'
       const verdict = judgement?.label
       return `<li><b>${result}${verdict?' · Generic · '+verdict:''}</b> · <code>${esc(instance)}</code><br><code>${esc(input)}</code>` +
-        (trial?.evaluatedInputs ? '<br>'+esc(left)+' of '+esc(right)+' comparisons agree'+domainDetails(trial.axes) :
+        (trial?.evaluatedInputs ? '<br>'+esc(left)+' of '+counted(esc(right),'comparison','agree')+domainDetails(trial.axes) :
           `<br><code>${esc(left)} ${outcome === 'Agrees' ? '=' : '≠'} ${esc(right)}</code>`) +
         (judgement ? '<br>'+esc(judgement.reason) : '') +
         (support ? '<br>' + (support.kind === 'byQuotation' ? 'Evaluated the witness cited by the source.' : referenceText(support.contents)) : '') + '</li>'
@@ -349,12 +349,12 @@ function lawList({ id, laws, cases, lawSource: source, credits, readings, pkg, v
         '<li><b>'+esc(status)+'</b> · <code>'+esc(instance)+'</code>'+(pkg?' · '+esc(pkg)+' '+esc(version):'')+'</li>').join('')+'</ul>' : '') +
       (results.length ? '<ul class="carrierResults">'+results.join('')+'</ul>' : '') +
       (statement ? '<p>' + esc(statement) + '</p>' : '') +
-      (shapes.length ? '<details><summary>Counts, shapes and position maps · '+shapes.length+' domains</summary>'+
+      (shapes.length ? '<details><summary>Counts, shapes and position maps · '+counted(shapes.length,'domain')+'</summary>'+
         '<p>Each input position has its own label. A bind continuation chooses a separate inner shape for each label. Bounds apply to the whole input tree.</p><ul>'+
-        shapes.map(t=>'<li>'+esc(t.domain)+' · '+t.cases+(t.cases===1?' case':' cases')+
-          (t.samples?' · sampled inputs '+t.samples:'')+(t.failure?' · difference in '+esc(t.difference):' · agree')+(t.prefixes?' · '+t.prefixes+' truncated':'')+'</li>').join('')+'</ul></details>' : '') +
-      (tested == null ? ''  : '<p class="tested">Bounded search · ' + tested +
-        (entries[id]?' of '+entries[id].instances.length+' instance declarations':' carrier heads')+' tested.</p>') +
+        shapes.map(t=>'<li>'+esc(t.domain)+' · '+counted(t.cases,'case')+
+          (t.samples?' · sampled inputs '+t.samples:'')+(t.failure?' · difference in '+esc(t.difference):' · agreement')+(t.prefixes?' · '+t.prefixes+' truncated':'')+'</li>').join('')+'</ul></details>' : '') +
+      (tested == null ? ''  : '<p class="tested">Bounded search · ' +
+        (entries[id]?tested+' of '+counted(entries[id].instances.length,'instance declaration'):counted(tested,'carrier head'))+' tested.</p>') +
       (named ? '<p>Documented for ' + named.map(n => '<code>'+esc(n)+'</code>').join(', ') + '.</p>' : '') +
       (failures.length ? '<ul>' + failures.map(example).join('') + '</ul>' : '') +
       (matches.length ? '<details><summary>Matching examples · ' + matches.length +
@@ -379,7 +379,7 @@ function instanceList({instances,cases,credits}) {
    `<div class="instance"><b>${esc(name)}</b><span>${esc(description)}</span></div>`).join('')
  if (!remaining.length) return examples
  const rest = remaining.map(([name]) => `<li><code>${esc(name)}</code></li>`).join('')
- return examples + `<details class="otherInstances"><summary>${remaining.length} ${examples ? 'more ' : ''}instance${remaining.length === 1 ? '' : 's'}</summary><ul>${rest}</ul></details>`
+ return examples + `<details class="otherInstances"><summary>${counted(remaining.length,examples?'more instance':'instance')}</summary><ul>${rest}</ul></details>`
 }
 function sectionTitle(section, first, second = first) {
   if (!section.presentation) return section.title
@@ -764,7 +764,7 @@ function drawBranch(page,reset) {
     menu.groups=groups
     menu.innerHTML='<button data-branch="">Fit all</button>'+[...groups].map(([name,{signatures}])=>
       '<div><button data-branch="'+esc(name)+'">'+esc(name)+'</button>'+
-      '<details><summary aria-label="Signatures in '+esc(name)+'">'+signatures.length+' types</summary>'+
+      '<details><summary aria-label="Signatures in '+esc(name)+'">'+counted(signatures.length,'type')+'</summary>'+
       signatures.map(b=>'<p><code>'+esc(b.signature)+'</code><br>'+b.methods.map(esc).join(' · ')+'</p>').join('')+
       '</details></div>').join('')
   }
@@ -905,8 +905,8 @@ function compareContexts(a,b) {
  const details = groups.flatMap(({from,to,rows})=>[false,true].map(skipped=>{
    const candidates = rows.filter(r=>!r.models.length && !!r.notCompared===skipped)
    if (!candidates.length) return ''
-   return '<details '+(skipped?'data-skipped="1" ':'')+'data-gap-from="'+esc(from)+'" data-gap-to="'+esc(to)+'"><summary>'+esc(from)+(skipped?' / ':' without ')+esc(to)+' · '+candidates.length+
-     (skipped?' not compared':' candidate'+(candidates.length===1?'':'s'))+'</summary></details>'
+   return '<details '+(skipped?'data-skipped="1" ':'')+'data-gap-from="'+esc(from)+'" data-gap-to="'+esc(to)+'"><summary>'+esc(from)+(skipped?' / ':' without ')+esc(to)+' · '+
+     (skipped?candidates.length+' not compared':counted(candidates.length,'candidate'))+'</summary></details>'
  })).join('')
  if (!confirmed.length && !details) return ''
  return '<section class="contextGaps"><h2>Instance contexts</h2>'+confirmed.map(showGap).join('')+

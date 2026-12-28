@@ -9,7 +9,24 @@ import {novel,upstream,road} from './reviewed.mjs'
 import {card,itinerary,matches,levelHeader,milestone} from '../dist/elevator.js'
 import {readRoute, writeRoute} from '../dist/model.js'
 import {review} from './citations.mjs'
-import {esc} from '../dist/markup.js'
+import {counted,esc} from '../dist/markup.js'
+
+// Inspect all counts in the delivered cards (including folds) and route
+// text. Checking the helper alone would miss a caller that bypassed it.
+const nouns=['passing carrier','case','shape','parallel pair','finding','correction','milestone','level',
+  'source','comparison','domain','instance declaration','carrier head','more instance','instance','type','candidate','coordinate']
+function agreementOfCounts(line){
+  const phrases = new RegExp('\\b(\\d+) ('+nouns.join('|')+')(s?)\\b(?: (agree|differ)(s?)\\b)?','g')
+  for(const [phrase,n,,plural,verb,ending] of line.matchAll(phrases)){
+    assert.equal(plural,Number(n)===1?'':'s',phrase)
+    if(verb)assert.equal(ending,Number(n)===1?'s':'',phrase)
+  }
+}
+for(const noun of nouns){
+  for(const n of [0,1,2,11])agreementOfCounts(counted(n,noun,'agree'))
+  for(const phrase of ['1 '+noun+'s','2 '+noun,'1 '+noun+' agree','0 '+noun+'s agrees'])
+    assert.throws(()=>agreementOfCounts(phrase))
+}
 
 const expected=new Set(),errata=new Set(),roadmap=new Set()
 const {atlas,findings,lawBook,concepts}=c
@@ -139,7 +156,7 @@ for(const {ref} of c.reports){
   const generic=lawBook.shapeTrials.filter(t=>JSON.stringify(lawAddress(t.law))===key&&!t.prefixes)
   const tried=new Set([...generic.map(t=>JSON.stringify(t.head)),...heads.map(([k])=>JSON.stringify(k)),...attempts.map(t=>JSON.stringify(t.head))])
   assert.equal(summary.passes,tried.size-failed.size)
-  assert(!/\b1 passing carriers/.test(summary.line))
+  agreementOfCounts(summary.line)
   for(const t of attempts.filter(t=>t.outcome==='Differs'))assert(summary.names.includes(t.instance))
 }
 // Context is still complete and independently inspectable, even though
@@ -193,6 +210,7 @@ function audit(records){
     }
     for(const mode of r.pages){
       const html=card(r,mode,actual)
+      agreementOfCounts(text(html))
       assert(html.includes('data-finding="'+esc(r.id)+'"') && html.includes('href="'+esc(r.href)+'"'))
       if(r.source)assert(html.includes('href="'+esc(r.source[1])+'"')&&html.includes(esc(r.source[0])))
       assert(!html.includes('undefined')&&!html.includes('[object Object]'),r.id)
@@ -266,6 +284,7 @@ function auditRoad(plan){
       placed.add(id)
     }
     for(const k of road[m.id].requires)assert(m.requires.includes(k),'Missing dependency '+m.id+' → '+k)
+    agreementOfCounts(road[m.id].text)
     assert.deepEqual(stop(m,seen.size,byId),road[m.id],m.id)
     seen.add(m.id)
   }

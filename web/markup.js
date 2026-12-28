@@ -1,6 +1,13 @@
 // Pure renderers shared by the graph, the operation study and both comparisons.
 import { icon } from './icons.js'
 
+// All counted nouns here take a regular plural. In a full clause the
+// third-person verb takes its s on the opposite branch.
+export function counted(n,noun,verb='') {
+  const one=Number(n)===1
+  return n+' '+noun+(one?'':'s')+(verb?' '+verb+(one?'s':''):'')
+}
+
 export const esc = value => String(value)
   .replaceAll('&', '&amp;')
   .replaceAll('<', '&lt;')

@@ -1,5 +1,5 @@
 import { atlas } from './data.js'
-import { esc } from './markup.js'
+import { counted, esc } from './markup.js'
 import { edgeDepth } from './surfaces.js'
 import { charts, otherChart, interactions, roundTripCases, vertices, pairFor, byId } from './space.js'
 import { studyFor, lawsFor, unitLabel, classSources, refs, references, paragraph, section, snippet } from './study.js'
@@ -16,7 +16,7 @@ function changes(pair, system) {
     '<h4>' +
     label +
     ' · ' +
-    (delta.length === 1 ? 'Adjacent' : delta.length + ' coordinates differ') +
+    (delta.length === 1 ? 'Adjacent' : counted(delta.length,'coordinate','differ')) +
     '</h4>' +
     charts[system].axes
       .map((dim, i) => {

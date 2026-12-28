@@ -1,5 +1,5 @@
 import { catalogue, classParents, operations, pinLink } from './data.js'
-import { codeBlock, esc, domainDetails, referenceText } from './markup.js'
+import { counted, codeBlock, esc, domainDetails, referenceText } from './markup.js'
 import guide from './guide.json' with { type: 'json' }
 
 const { hierarchy, lawBook } = catalogue
@@ -207,7 +207,7 @@ export function proposalDetails(id,article) {
   const trials = family ? [...Map.groupBy(variants.flatMap(s=>s.trials),t=>t.methods.join(' · '))].map(([name,ts])=>
     '<details><summary>'+esc(name)+'</summary>'+[...Map.groupBy(ts,t=>term(t.law))].map(([eq,rows])=>
       '<pre>'+esc(eq)+'</pre>'+rows.map(t=>'<p>'+esc(t.domain)+'</p><small>'+
-        esc(t.failure?t.difference+' · '+t.failure:t.scope+' · '+t.cases+' cases')+'</small>').join('')).join('')+'</details>').join('')+
+        esc(t.failure?t.difference+' · '+t.failure:t.scope+' · '+counted(t.cases,'case'))+'</small>').join('')).join('')+'</details>').join('')+
     family.agreements.map(t=>'<p>'+esc(t.carrier+' · '+t.counts.join('/')+' agree · '+t.domain)+'</p>').join('') : ''
   const source = ({text,dated,publication,replacements,requires,mapping}) => {
     const url = publication?.url
