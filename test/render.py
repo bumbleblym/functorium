@@ -4553,6 +4553,23 @@ def check_findings(browser, url):
         assert page.locator('.planet').is_hidden()
         assert page.locator('.exhaust').evaluate("e=>+getComputedStyle(e).opacity===1")
         flying=page.locator('.ship').bounding_box()
+        # Reveal the opacity profile of the actual rail map on a solid
+        # field, independent of which planets happen to cross its edges.
+        probe=page.add_style_tag(content="""
+          .starMap {background:red}
+          .starMap .voyage,.position {visibility:hidden}
+        """)
+        try:
+            rect=page.locator('.starMap').bounding_box()
+            image=Image.open(BytesIO(page.screenshot(clip=rect))).convert('RGB')
+            def ink(row):
+                r,g,_=image.getpixel((image.width//2,int(image.height*row)))
+                return r-g
+            for rows in [(.01,.04,.15),(.99,.96,.85)]:
+                edge,mid,inside=map(ink,rows)
+                assert edge+40<mid<inside-40 and inside>245,(w,rows,edge,mid,inside)
+        finally:
+            probe.evaluate('style=>style.remove()')
         assert center()-sky['x']<sky['width']*.18
         assert flying['y']<launch['y'] and flying['width']<launch['width']
         before=page.locator('.wanderer').get_attribute('transform')

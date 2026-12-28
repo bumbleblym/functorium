@@ -273,7 +273,7 @@ export function road(stops,points){
   const [x,y]=points.at(-1)
   const gap=extension(points)
   const control=x+Math.sign(x)*gap*bank/3
-  return `<svg class="starMap" viewBox="-110 -275 220 550" ${trace} aria-hidden="true">
+  return `<span class="mapFrame"><svg class="starMap" viewBox="-110 -275 220 550" ${trace} aria-hidden="true">
     <g class="voyage"><g class="chartStars"><path class="trail" stroke="var(--accent)" stroke-dasharray="3 6" stroke-width="2.5"/>
     ${stops.map(({id},i)=>{
       return `<g data-star="${i}" data-planet="${slots[id]}" transform="${atPlanet(points[i])}">${world(id,slots)}
@@ -296,7 +296,7 @@ export function road(stops,points){
         <path d="M0-22Q-12-10-6 10H6Q12-10 0-22Z"/>
         <circle cy="-5" r="3.6" fill="currentColor" stroke="none"/>
       </g>
-    </g></g></svg>`
+    </g></g></svg></span>`
 }
 export function navigate(svg,points,progress,project=(i,x,y)=>[x,y]){
   // Bow away from the chord on the departure side. Moving both inner

@@ -123,9 +123,12 @@
 .exhaust{opacity:calc(var(--flight)*12)}
 /* Keep the map layer bounded by the rail. The course extends many
    screens above the ship and only opens out at the final pullback. */
-.starMap{--unit:min(calc(var(--rail)/220),calc(.9*var(--skyHeight)/550));
+.mapFrame{--unit:min(calc(var(--rail)/220),calc(.9*var(--skyHeight)/550));
  transform:translateY(calc((var(--ground) - .5*var(--skyHeight) - 182*var(--unit))*(1 - var(--flight)))) scale(calc(1 + var(--flight)*(1 / var(--zoom) - 1)));
- height:90%;width:100%;position:absolute;overflow:hidden;will-change:transform}
+ height:90%;width:100%;position:absolute}
+/* Keep the fixed fade off the surface repainted by the moving trail. */
+.mapFrame:not(:has(.wide)){mask-image:linear-gradient(transparent,black 8% 92%,transparent)}
+.starMap{position:absolute;inset:0;width:100%;height:100%;overflow:hidden;will-change:transform}
 .findingStream{width:min(100% - var(--rail) - var(--gutter),810px);margin-left:var(--rail)}
 :is(.mondrian,.bifrost) .findingStream{display:flex;flex-direction:column-reverse;padding-bottom:var(--skyHeight)}
 /* Give the reader one last screen of travel beyond all the stops. */
