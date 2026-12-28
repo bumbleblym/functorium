@@ -4117,6 +4117,23 @@ def check_findings(browser, url):
             assert abs(box['x']+box['width']/2-w/2)<2, (selector,box)
         launch=page.locator('.ship').bounding_box()
         assert launch['y']>sky['y']+sky['height']*.5
+        # The ship rests on the first planet's pad across aspect ratios.
+        assert page.locator(".planet").evaluate("""planet=>{
+          const box=selector=>document.querySelector(selector).getBoundingClientRect()
+          // Match geometry without the stroke. Firefox includes stroke
+          // widths in SVG client rectangles.
+          const edges=selector=>{
+            const e=document.querySelector(selector), b=e.getBBox(), m=e.getScreenCTM()
+            const a=new DOMPoint(b.x,b.y).matrixTransform(m)
+            const z=new DOMPoint(b.x+b.width,b.y+b.height).matrixTransform(m)
+            return {left:a.x,top:a.y,right:z.x,bottom:z.y}
+          }
+          const pad=edges('.pad'), fins=edges('.ship .fins')
+          return planet.dataset.planet===document.querySelector('[data-star="0"]').dataset.planet &&
+            +getComputedStyle(planet).opacity===1 && box('.planet > circle:last-of-type').width>innerWidth &&
+            pad.left<fins.left && pad.right>fins.right && Math.abs(pad.top-fins.bottom)<2 &&
+            pad.bottom<box('.begin').top && +getComputedStyle(document.querySelector('.exhaust')).opacity===0
+        }""")
         assert not page.locator('.trip').count()
         assert page.locator('.vehicle b').inner_text()=='Foundry'
         assert page.locator('.begin').inner_text()=='Continue the journey ↑'
@@ -4165,6 +4182,8 @@ def check_findings(browser, url):
         travel(page.locator('.begin'))
         ship_at_tip()
         assert page.locator('[data-star]').first.evaluate("e=>+getComputedStyle(e).opacity===1")
+        assert page.locator('.planet').is_hidden()
+        assert page.locator('.exhaust').evaluate("e=>+getComputedStyle(e).opacity===1")
         flying=page.locator('.ship').bounding_box()
         assert center()-sky['x']<sky['width']*.18
         assert flying['y']<launch['y'] and flying['width']<launch['width']

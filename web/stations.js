@@ -31,7 +31,7 @@ const scenery=Object.keys(icons).map((kind,i)=>
   `<div class="scenery" aria-hidden="true" data-sky="${i}">${range(2,j=>
     `<div class="flypast ${kind}${(i+j)%2?' reverse':''}" style="--height:${j?69-i*4:21+i*3}%;--delay:${j?-2:-6}s">
       <svg viewBox="0 0 36 32"><use href="#sky-${kind}"/></svg></div>`)}</div>`).join('')
-const planet=`<svg class="planet" preserveAspectRatio="none" viewBox="-500 -120 1000 300" aria-hidden="true" ${trace}>
+const planet=home=>`<svg class="planet" ${home?`data-planet="${issued[home]}"`:''} preserveAspectRatio="none" viewBox="-500 -120 1000 300" aria-hidden="true" ${trace}>
   <defs><radialGradient id="air"><stop offset=".94" stop-color="currentColor" stop-opacity=".03"/>
   <stop offset=".956" stop-color="currentColor" stop-opacity=".26"/><stop offset="1" stop-color="currentColor" stop-opacity="0"/></radialGradient>
   <linearGradient id="earth" x2="0" y2="1"><stop stop-color="currentColor" stop-opacity=".23"/><stop offset=".86" stop-color="currentColor" stop-opacity="0"/></linearGradient>
@@ -43,12 +43,13 @@ const planet=`<svg class="planet" preserveAspectRatio="none" viewBox="-500 -120 
     <g stroke-width=".6" opacity=".34">${range(19,i=>`<path d="M${(i-9)*54} -10Q${(i-9)*73} 90 ${(i-9)*75} 200"/>`)}
     ${range(12,i=>`<path d="M-500 ${145+i*i*1.4}Q0 ${-145+i*i*1.37} 500 ${145+i*i*1.4}"/>`)}</g>
   </g><circle cy="920" r="920" stroke-width="1.6"/>
-  <g fill="var(--bg)"><path d="M-38 1H38L33-3H-33ZM-24-3L-3-61H3L24-3ZM-10-3L-3-79H3L10-3Z"/>
-  <path d="M-6-19H6L-5-31H5L-4-43H4L-3-54H3M-14-3V-10H14V-3M-32-3L-5-39M32-3L5-39"/></g>
+  ${home?`<path class="pad" fill="var(--bg)" stroke-width="2" d="M-47 0H47L55 7H-55Z"/>`:
+  `<g fill="var(--bg)"><path d="M-38 1H38L33-3H-33ZM-24-3L-3-61H3L24-3ZM-10-3L-3-79H3L10-3Z"/>
+  <path d="M-6-19H6L-5-31H5L-4-43H4L-3-54H3M-14-3V-10H14V-3M-32-3L-5-39M32-3L5-39"/></g>`}
 </svg>`
-export function sky(walk){
+export function sky(home){
   return `<svg class="starlight" aria-hidden="true" fill="currentColor">${stars}</svg>
-    ${walk?'':planet+scenery}`
+    ${planet(home)}${home?'':scenery}`
 }
 export function elevator(){
   return `<div class="cable"></div><svg class="cab" viewBox="-28 -48 56 96" ${trace} aria-hidden="true">
@@ -146,12 +147,12 @@ export function road(stops,points){
     <g class="chartStars"><path class="trail" stroke="var(--accent)" stroke-dasharray="3 6" stroke-width="2.5"/>
     ${stops.map(({id},i)=>{
       const [x,y]=points[i]
-      return `<g data-star="${i}" transform="translate(${x+Math.sign(x)*48} ${y})">${world(id,slots)}</g>`
+      return `<g data-star="${i}" data-planet="${slots[id]}" transform="translate(${x+Math.sign(x)*48} ${y})">${world(id,slots)}</g>`
     }).join('')}</g>
     <g class="wanderer">
       <g class="ship" fill="var(--bg)" stroke-width="2.8">
         <path class="exhaust" d="M-3 13L0 23L3 13"/>
-        <path fill="currentColor" d="M-6 0Q-14 3-14 14L-6 9H6L14 14Q14 3 6 0Z"/>
+        <path class="fins" fill="currentColor" d="M-6 0Q-14 3-14 14L-6 9H6L14 14Q14 3 6 0Z"/>
         <path d="M0-22Q-12-10-6 10H6Q12-10 0-22Z"/>
         <circle cy="-5" r="3.6" fill="currentColor" stroke="none"/>
       </g>

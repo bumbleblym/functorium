@@ -66,7 +66,14 @@
 /* Wait until the planets clear the text column on the way to the rail. */
 .chartStars [data-star]{opacity:calc(12*var(--ascent) - 11)}
 .wanderer{color:var(--accent)}
-.starMap{height:90%;width:100%;position:absolute;overflow:visible;mask-image:linear-gradient(transparent,black 8% 92%,transparent)}
+/* At rest the ship's fins are 140 + 3 × 14 map units below the centre.
+   Meet the horizon at every rail width, then leave the pad behind. */
+.bifrost .stations{--ground:min(calc(.82*var(--skyHeight)),calc(.94*var(--skyHeight) - 46px))}
+.bifrost .planet{top:var(--ground)}
+.exhaust{opacity:calc(var(--ascent)*12)}
+.starMap{--unit:min(calc(var(--rail)/220),calc(.9*var(--skyHeight)/550));
+ transform:translateY(calc((var(--ground) - .5*var(--skyHeight) - 182*var(--unit))*(1 - var(--ascent))));
+ height:90%;width:100%;position:absolute;overflow:visible;mask-image:linear-gradient(transparent,black 8% 92%,transparent)}
 .findingStream{width:min(100% - var(--rail) - var(--gutter),810px);margin-left:var(--rail)}
 :is(.mondrian,.bifrost) .findingStream{display:flex;flex-direction:column-reverse;padding-bottom:var(--skyHeight)}
 .stations.departing+.findingStream{opacity:0;pointer-events:none}
