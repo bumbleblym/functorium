@@ -233,6 +233,38 @@ def check_changes():
             raise AssertionError('Accepted an invented or missing change at ' + m['id'])
 
 
+def keep_slots(previous, current):
+    slots = list(current.values())
+    if (any(type(n) is not int or n < 0 for n in slots) or len(set(slots)) != len(slots)):
+        raise ValueError('Invalid or reused planet slot')
+    for name, slot in previous.items():
+        if current.get(name) != slot:
+            raise ValueError(f'Planet {name} must retain slot {slot}, even in retirement')
+
+
+def check_planets():
+    # The first registry froze the original journey's ordinal designs.
+    # Check every transition, including an uncommitted edit and a deletion
+    # that was subsequently undone. Do not filter by today's journey.
+    path = 'web/planets.json'
+    previous = {}
+    for rev in git('log', '--first-parent', '--reverse', '--format=%H', '--', path).splitlines():
+        current = json.loads(git('show', rev + ':' + path))
+        keep_slots(previous, current)
+        previous = current
+    keep_slots(previous, json.loads(Path(path).read_text()))
+
+    known = dict(retired=0, active=1)
+    keep_slots(known, dict(known, new=2))
+    for bad in (dict(active=1), dict(active=1, new=0), dict(known, new=0),
+                dict(retired=1, active=0), dict(known, active=2)):
+        try:
+            keep_slots(known, bad)
+        except ValueError:
+            continue
+        raise AssertionError(f'Accepted a changed planet reservation {bad}')
+
+
 def history():
     path = 'published/export.json'
     current = json.loads(Path(path).read_text())['sha256']
@@ -279,5 +311,6 @@ if __name__ == '__main__':
         check_changes()
         sys.exit()
     check_bases()
+    check_planets()
     check_changes()
     history()

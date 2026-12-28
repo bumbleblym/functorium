@@ -5,7 +5,7 @@ import {catalogue as c, lawAddress, lawReadings} from '../dist/data.js'
 import {inventory,citation,journey,credit,result} from '../dist/findings.js'
 import {course,dock,bearing,allocate,world,road as starMap,duration,ease,passage,sky,navigate} from '../dist/stations.js'
 import issued from '../dist/planets.json' with { type: 'json' }
-import {novel,upstream,road} from './reviewed.mjs'
+import {novel,upstream,road,publishedDesigns} from './reviewed.mjs'
 import {findingViews, readRoute, writeRoute} from '../dist/model.js'
 import {review} from './citations.mjs'
 import {proposalDetails} from '../dist/hierarchy.js'
@@ -16,7 +16,7 @@ import {counted,esc,shapeRow,trialDomain} from '../dist/markup.js'
 const zone=process.env.TZ
 process.env.TZ='America/Los_Angeles'
 const {card,itinerary,matches,levelHeader,milestone}=await import('../dist/elevator.js')
-const {reading,stop,text}=await import('./review.mjs')
+const {reading,stop,text,features,designs}=await import('./review.mjs')
 assert(new Date(journey.milestones[0].date).getTimezoneOffset()>0)
 
 // Inspect all counts in the delivered cards (including folds) and route
@@ -297,18 +297,14 @@ function auditRoad(plan,reviewedStops=road){
   assert(slots.every(n=>Number.isSafeInteger(n)&&n>=0))
   assert.equal(new Set(slots).size,slots.length)
   const planets=plan.milestones.map(({id})=>world(id))
-  // Read the four visible features independently of colour, scale, order
-  // of drawing or subpixel variation. All surface details count only once.
-  function features(svg){
-    const texture=svg.match(/class="surface"[^>]*>(.*?)<\/g>/)[1]
-    return [
-      svg.match(/class="crust"[^>]*><(\w+)/)[1],
-      [...svg.matchAll(/rotate\((-?\d+)\)/g)].map(m=>Math.sign(+m[1])).sort().join(),
-      (svg.split('class="moons"')[1].match(/<circle/g)??[]).length,
-      [(texture.match(/<circle/g)??[]).length,(texture.match(/Q/g)??[]).length,
-        texture.includes('fill="currentColor"'),texture.includes('stroke-width="5"')].join()
-    ]
-  }
+  // Include retired slots. A bijection alone cannot catch a swap.
+  const keep=slots=>assert.deepEqual(designs(slots),publishedDesigns)
+  keep(issued)
+  const [a,b]=Object.keys(issued)
+  assert.throws(()=>keep({...issued,[a]:issued[b],[b]:issued[a]}))
+  const {[a]:slot,...retained}=issued
+  assert.throws(()=>keep(retained))
+  assert.throws(()=>keep({...retained,replacement:slot}))
   function distinct(xs){
     const codes=xs.map(features)
     for(const [i,a] of codes.entries())for(let j=0;j<i;j++)

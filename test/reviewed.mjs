@@ -75,6 +75,33 @@ export const upstream = {
   "class/Fallback": "L2 Class Checked Fallback Reproduces MonadOr · left catch ↗︎ Fallback keeps a pure success in preference to the next choice. Alt Maybe · Checked · Every Bool and Maybe Bool Alt [] · Counterexample · a = False, b = [True] Fallback in Orion →\nL2 Class Checked Fallback Reproduces MonadOr · left catch ↗︎ Fallback keeps a pure success in preference to the next choice. Alt Maybe · Checked · Every Bool and Maybe Bool Alt [] · Counterexample · a = False, b = [True] Fallback in Orion →",
   "law/Zip/Converse distribution": "L1 Law Checked Zip · Converse distribution Reproduces Data.Semialign.Internal · semialign 1.3.1.1 · L243 ↗︎ distrThesePair <$> align (zip xs ys) zs ≡ zip (align xs zs) (align ys zs) 0 passing carriers · fails at Zip [] Zip in Orion →\nL1 Law Checked Zip · Converse distribution Reproduces Data.Semialign.Internal · semialign 1.3.1.1 · L243 ↗︎ distrThesePair <$> align (zip xs ys) zs ≡ zip (align xs zs) (align ys zs) 0 passing carriers · fails at Zip [] Zip in Orion →"
 }
+export const publishedDesigns = {
+  "foundry": "0|circle||0|0,1,false,false",
+  "tesseract": "1|ellipse||1|3,0,false,false",
+  "rosetta": "2|polygon||2|0,0,true,false",
+  "census": "3|circle|1,1|1|3,0,false,false",
+  "codex": "4|ellipse|1,1|2|0,0,true,false",
+  "scriptorium": "5|polygon|1,1|3|0,1,false,true",
+  "crucible": "6|circle|-1,-1|2|0,0,true,false",
+  "double-exposure": "7|ellipse|-1,-1|3|0,1,false,true",
+  "provenance": "8|polygon|-1,-1|4|0,3,false,false",
+  "proving-ground": "9|circle|0,0,0,0|3|0,1,false,true",
+  "menagerie": "10|ellipse|0,0,0,0|4|0,3,false,false",
+  "ledger": "11|polygon|0,0,0,0|0|0,1,false,false",
+  "watershed": "12|circle||1|0,1,false,true",
+  "star-chart": "13|ellipse||2|0,3,false,false",
+  "harbour": "14|polygon||3|0,1,false,false",
+  "twin-suns": "15|circle|1,1|2|0,3,false,false",
+  "sieve": "16|ellipse|1,1|3|0,1,false,false",
+  "bedrock": "17|polygon|1,1|4|3,0,false,false",
+  "compass-rose": "18|circle|-1,-1|3|0,1,false,false",
+  "constellation": "19|ellipse|-1,-1|4|3,0,false,false",
+  "one-face": "20|polygon|-1,-1|0|0,0,true,false",
+  "ignition": "21|circle|0,0,0,0|4|3,0,false,false",
+  "echo": "22|ellipse|0,0,0,0|0|0,0,true,false",
+  "far-side": "23|polygon|0,0,0,0|1|0,1,false,true",
+  "beyond": "24|circle||2|3,0,false,false"
+}
 export const road = {
   "foundry": {
     "requires": [],
