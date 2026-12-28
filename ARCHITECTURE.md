@@ -1294,9 +1294,11 @@ GHC 9.12 can assign different generated names to the constants in
 `-fobject-determinism`. The signature splice hashes those objects.
 The installed evidence library also differed between parallel builds
 on Linux ARM64 despite matching inventory counts and encoded sizes.
-Use one GHC worker for each of these two installed libraries. The
-wrapper matches Cabal’s library output directory `dist/build`. Core,
-laws, tests and the development shells retain parallel compilation.
+The laws library also differed on a Linux x64 rebuild with the slot
+splices. A diagnostic rebuild of that derivation then matched. Compile
+the installed evidence, laws and catalogue libraries with one GHC
+worker. The wrapper matches Cabal’s library output directory `dist/build`.
+Core, tests and development shells retain parallel compilation.
 Nix compares the complete installed outputs, including documentation.
 
 Source line pragmas identify the original file across generated imports. GHC also hashes the paths

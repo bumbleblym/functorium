@@ -183,6 +183,9 @@
         };
         laws = library pkgs {
           pname = "functorium-laws";
+          # The installed law objects differed between parallel builds
+          # of the same derivation after adding the slot splices.
+          serial = true;
           src = source ./src/laws ./src/laws;
           file = ./src/laws/functorium-laws.cabal;
         };
