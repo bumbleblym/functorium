@@ -93,12 +93,11 @@ operation and three directions together on narrow displays.
 
 **Findings**
 
-- Start with one card per slot. Keep individual measurements searchable. Show why two fillers agree or part company, including which unit serves each pairing.
-- Diagnose a broken agreement one carrier at a time. A coherent repair preserving the carrier’s meaning and its other instances points to an instance bug. If none exists, even one natural carrier marks a boundary. A coherent alternative can justify a new class.
-
-- Open Mondrian at the Earth's surface. Start with a centred elevator and move in until its cable lines up with the findings on the left. Each finding has a stop. Birds mark carriers, clouds mark laws, planes mark classes, satellites and stations mark edges, and stars mark parallels. Select the lift to jump between levels.
-- Use the Atlas palette. Filter by status and start with Novel on. Switching it off includes upstream declarations. Variance can change the direction of a glyph. Errata collects corrections.
-- Start Bifrost at the lowest star. Point the compass along each leg to the next milestone. Show reached stars on the left, open stars on the right and shared dependencies nearer the centre. Link changed definitions at their historical revision. Keep each question with the step that could settle it and unmatched questions beyond the last stop. Explain what could fill an open corner, what we know and why it matters.
+- Lead with findings. Group consequences and separating carriers under one headline. Credit earlier results by name, with direct links. A partial precedent stays visible as related work. Show a documented law when it fails and name the affected instances. Keep declarations, tables and passing tests available from Atlas and Orion.
+- Diagnose a broken agreement one carrier at a time. A coherent repair preserving the carrier’s meaning and its other instances points to an instance bug. If none exists, even one natural carrier marks a boundary.
+- Start both journeys at the bottom. Travel up from the surface, choose a destination on the left or follow a link. All use the same easing and respect reduced motion.
+- In Mondrian, birds mark carriers, clouds mark laws, planes mark classes, satellites and stations mark edges, and stars mark parallels. A single passing figure leaves the stops easy to see.
+- In Bifrost the current star, bearing and name form one selector. Reached stars sit left of the route centre, future stars to the right. Use the names of classes and laws to explain what changed. Link to the historical revision for the implementation.
 - Errata puts the reading beside its correction at the level of the affected law or class. Every finding has a shareable route and a path into Orion or Atlas.
 
 **Claims and witnesses**

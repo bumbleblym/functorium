@@ -86,8 +86,11 @@ order a missing observation leaves the comparison open.
 
 [Slots](src/evidence/Functorium/Slots.hs) groups methods by the value
 type with owner parameters aligned by position, locals by first use,
-and residual predicates retained. A mapping direction is a dictionary
-capability. The slot keeps the kind's arity. Each declared method has
+and residual predicates retained. The owner's kind includes the variance
+entailed by its dictionary. Local arrows keep only their arity. Adapter
+selection can forget direction, but the resulting roles remain indexed
+by variance. Subkinding relates the roles. Running a Functor trial for
+an invariant operation needs independent evidence on that carrier. Each declared method has
 one native bag. An adapter may offer it again at another type. Applying
 a binary lift to `(,)`, or mapping `(,)` before application, exposes
 a pairing. Choice and These-valued alignment have different outputs.
@@ -97,8 +100,11 @@ reader projects their classes once per cell, including derived witnesses.
 [The report](src/Functorium/Parallel.hs) takes direct references from
 the checked book, including mixed equations across slots. Each pair
 has zero or more such laws, independently of any substitutions. The
-checker retypes every same-slot substitution under the same receiver.
-It also checks operation-valued arguments of law sets against matching
+checker transfers a method at its law owner's parameter only. It keeps
+fixed and local receivers distinct, checks surviving dictionaries and
+emits a Haskell binding at the destination class. The report consumes
+only the transfers checked by both the term checker and GHC.
+The checker also checks operation-valued arguments of law sets against matching
 method signatures. This supplies typed questions. A result needs a
 separate experiment, linked by the existing model or slot-run identity.
 
@@ -681,16 +687,19 @@ A derivation is conditional on its displayed hypotheses. Experiments
 report domains and case counts, including the first separating input
 when disagreement is expected.
 
-The [index](web/findings.js) joins those notes to the book, proposal
-assessments, report and readings on demand. Each card has an entity key.
-Its floor follows its kind. Project contributions include deductions,
-observations and corrections even where a premise came from upstream.
-A quotation alone contributes no finding. Errata project the correction
-reasons at the actual pin and the linked prose clarifications. Only a report
-classified as found but unreported promotes an equation to a law finding.
-Citations may target any equation in the term index. Public head inclusion
-compares nonempty sets of structured identities at each direct superclass
-edge. It makes no claim about contexts or instance resolution.
+The [review](src/Functorium/review.json) identifies families, their
+consequences, corroborating trials and two different citation relations.
+A source stating the result makes it a rediscovery. Related work supplies
+only part of the argument. The [index](web/findings.js) adds observed
+refutations once per law, grouping carriers by head and connecting a
+reproduction to its report. The strongest direct evidence determines
+the status of each claim. Evidence for a consequence cannot establish
+a stronger headline. A passing sample describes only those inputs.
+
+Errata project the correction reasons at the pin and the linked prose
+clarifications. All equations, methods and edges remain available as
+context even without cards. Neither their identity nor the spelling
+of an identifier determines novelty.
 
 A signature has two projections. Matching keeps the canonical Ty.
 Display restores owner names by dictionary position or witness binding,
@@ -698,28 +707,19 @@ including rigid parameters, then names local variables by kind in order
 of occurrence. Preserve lexical scope across nested quantifiers. One
 bag can therefore have several display signatures.
 
-Mondrian groups the index by entity kind. Index membership and novelty
-alone do not select a card for the overview. Group methods by slot, invert
-unit assignments by their actual tested partner and report the carriers
-on which both projections passed. Keep the complete domains in Orion.
+Mondrian groups by claim kind. Bifrost uses the same ascent and takes
+its stops from the [journey](src/Functorium/journey.json). Each reached
+milestone names what it introduced. Its revision pins the full change
+and the internal definition index, computed from postimage line spans
+with external diff and text conversion disabled. Dependencies precede
+their users. Planned stops link to the open questions and empty cells
+they address.
+
 An IO observation records each action's trace and result or exception
-independently. A partial pure computation outside that observer is still
-a failure.
-Status summarises a card’s
-specific claim, with the original evidence label retained. Checked on a
-sample means that the observation was made on those inputs. The summary
-never feeds back into a general law or hierarchy level. [Bifrost](src/Functorium/journey.json)
-owns the order, dependencies, unlocks and questions about empty cube
-cells. Each reached milestone identifies a revision and every path in
-its change. Derive the definition index from postimage line spans in
-that revision and link to those lines. It covers named declarations in
-code and named records in data. Deleted definitions, anonymous edits
-and changes to assets remain accessible through the commit diff.
-Planned stops link to their questions or prerequisites.
-Dependencies must precede their users. Each question
-appears at most once on the road. Unassigned questions follow it.
-A checked contrast establishes
-its separation on that domain. It cannot upgrade the whole proposal.
+independently. Two thrown exceptions agree only with matching traces,
+types and messages. A partial pure operation outside that observer is
+still a failure. A checked contrast establishes its separation on the
+stated domain. It cannot upgrade the whole proposal.
 
 ## Orion
 

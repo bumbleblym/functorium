@@ -940,7 +940,12 @@ Run `node test/slots.mjs` on the built site. The reviewed matrix has a
 column per carrier and a row per law and assignment. Distinguish missing,
 prefix and bounded trials and each kind of difference. Replace list mzip
 with the cartesian verdict, remove invariant agreements, and require
-the checks to fail independently of the publication pin.
+the checks to fail independently of the publication pin. Check exception
+mismatches and both IO unit candidates. Compare the repaired Cofree
+Apply and its projections with monadic application and reject the
+reversed repair with the same point. Exercise the actual HTML for
+restatements, parallel bags and tables with canonical substitutions
+as controls. Reject transfers from a fixed list or across owner kinds.
 
 Run `node test/findings.mjs` on the built site. Enumerate expected keys
 from the original relations. Check coverage in both directions including
@@ -949,14 +954,19 @@ route. Delete a finding, invent one, substitute its status, break its
 citation and move it to the wrong page. Each mutation must fail.
 Test each rendered reading independently with `test/reviewed.mjs`.
 The test names missing rows and dependencies before comparing the visible
-words, including every level subtitle and the questions beyond the road.
+words, including every level subtitle and milestone introduction. Add a
+full citation to a partially anticipated result and require its novelty
+to change. Verify every folded claim, badge and link. Count each carrier
+once per law and give failures precedence over passes.
 Review each note's use of its premises in `test/citations.mjs`. Replacing
 a citation with a valid unrelated equation must fail.
 For an intentional editorial change, run `node test/review.mjs > test/reviewed.mjs`
 on the new build and review the named changes. For a newly reached stop, run
 `python3 -B test/predecessor.py --index` before publishing. Review the
 resulting path and declaration index. The predecessor check recomputes it
-from Git and rejects a missing file or invented definition.
+from Git and rejects a missing file or invented definition. Recompute
+under a failing external diff driver to ensure the index is independent
+of user configuration.
 The catalogue suite also breaks the proof chains and their hypotheses,
 alters the experiment expectations, drops a citation target and supplies
 an unrelated mixed law.
@@ -964,8 +974,8 @@ an unrelated mixed law.
 Exercise `#orion=functor&layer=proposed` and the current layer with
 `python3 -B test/render.py chromium --group branches`. The journey checks
 history, focus, search by alias and proposed removal on wide and narrow
-screens. It also exercises Composition, the status and Novel controls,
-centred launch, intermediate animation frames, cabin height, cable alignment, level jumps, sparse figures, the
+screens. It also exercises Composition, status filtering, rediscovery badges,
+centred launch, intermediate animation frames, cabin height, cable alignment, level and milestone jumps, the number, opacity and speed of moving figures, the
 next-star bearing, proof links, pinned corrections and
 the return to Orion. Check milestone prerequisites, star placement and
 all three fields of every open corner. Derive branch membership in
