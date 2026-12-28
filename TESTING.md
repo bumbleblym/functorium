@@ -1071,6 +1071,20 @@ checks itself. Verify the Pages deployment and compare the served files
 including `revision.txt` to the tested site. Delete the temporary branch
 only if it still points to the candidate. No macOS result gates Pages.
 
+The release procedure requires the local Linux run. GitHub cannot attest
+that it happened. The public record for a promoted release is the linked
+candidate run with native and site checks on Linux x64 and ARM, Chrome,
+Chromium, Firefox and WebKit against its x64 Pages archive. Main checks
+the candidate identity, digest, revision and predecessor before deploying
+that exact tar. The promotion summary links the two runs.
+
+The verification job always runs, including on pull requests. It inspects
+the results Actions actually supplied for every matrix and rejects skips
+unless a push to main reused a verified candidate. Keep the browser job's
+status function explicit. GitHub's default `success()` includes skipped
+ancestors. Removing that condition or the always-run gate must fail the
+[workflow controls](test/promote_test.py).
+
 [Promotion controls](test/promote_test.py) reject the wrong repository,
 event, workflow, branch or SHA, partial attempts, skipped or failing jobs,
 missing or ambiguous artifacts, changed bytes and a stale revision.

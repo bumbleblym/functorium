@@ -1473,7 +1473,12 @@ this workflow on `candidate/<sha>`, with every verification job successful.
 [Promotion](test/promote.py) checks the immutable Actions artifact digest
 and the revision inside its tar. Main checks the previous release tag again
 and uploads the unchanged tar for Pages. Absent or unverifiable candidates
-take the full CI path. Only the current main tip may deploy.
+take the full CI path. An unconditional job verifies the results even
+when earlier jobs were skipped. Every matrix must succeed unless a push
+to main has verified and carried forward the candidate archive. This
+attests the hosted run. Local Nix runs are a separate release procedure
+and supply no input to the promotion decision. Only the current main tip
+may deploy.
 
 Linux x64 and ARM each enumerate the flake checks. CI selects a work
 group and the supervisor orders the native checks by Cabal dependencies.

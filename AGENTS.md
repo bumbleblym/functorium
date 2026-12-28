@@ -10,7 +10,9 @@ history. Resolve overlaps and review the integrated diff before release.
 Start relevant checks as soon as their inputs are ready. Use the pinned
 Nix environment and reuse its store for identical derivations. Run every
 deliberate rebuild comparison. A changed input invalidates its dependants.
-Share a single publication for the integrated changes to the catalogue.
+Keep every commit independently buildable. Include the matching publication
+pin and reviewed output in each catalogue change. Verify the predecessor
+before publishing its successor.
 
 For an authorised release follow [the release workflow](TESTING.md#release-workflow).
 Overlap the local Linux checks with hosted verification. Fast-forward

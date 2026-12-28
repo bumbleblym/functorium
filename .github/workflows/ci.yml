@@ -152,14 +152,29 @@ jobs:
         run: |
           "$RUNNER_TEMP/browsers/bin/python" -B test/render.py "$ENGINE" --workers 4
 
+  verification:
+    name: Require complete verification
+    needs: [promotion, component, web, browser]
+    # A skipped job is green in Actions. Always inspect the actual results,
+    # including on pull requests, even if a transitive dependency skipped.
+    if: ${{ always() }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Require native, site and browser coverage or verified promotion
+        env:
+          RESULTS: ${{ toJSON(needs) }}
+        run: python3 -B test/promote.py --verify
+
   deploy:
     name: Deploy GitHub Pages
-    needs: [promotion, component, web, browser]
+    needs: verification
     if: >-
-      !cancelled() && github.ref == 'refs/heads/main' && github.event_name != 'pull_request' &&
-      ((needs.promotion.result == 'success' && needs.promotion.outputs.reused == 'true' &&
-        needs.component.result == 'skipped' && needs.web.result == 'skipped' && needs.browser.result == 'skipped') ||
-       (needs.component.result == 'success' && needs.web.result == 'success' && needs.browser.result == 'success'))
+      !cancelled() && needs.verification.result == 'success' &&
+      github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
