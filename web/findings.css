@@ -49,6 +49,7 @@
 .position b{font-weight:500;overflow-wrap:anywhere}
 .mondrian .stations:not(.flying) .position{bottom:58%}
 .begin{bottom:5%;font-size:var(--font-sm);color:var(--bg);background:var(--text);border:none;white-space:nowrap;min-height:42px;padding-inline:19px;z-index:1}
+.stations .begin:hover:not(:disabled){color:var(--bg)}
 .begin:disabled{display:none}
 .flying :is(.begin,.launchTitle,.planet){visibility:hidden}
 .flying .cable{mask-image:none}

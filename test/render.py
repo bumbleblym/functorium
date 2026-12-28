@@ -3991,6 +3991,12 @@ def check_findings(browser, url):
         page.locator("#findings").evaluate("e=>e.scrollTop-=document.querySelector('.stations').offsetHeight*.19")
         page.wait_for_function("()=>document.querySelector('.stations.departing') && getComputedStyle(document.querySelector('.launchTitle')).opacity<1")
         assert page.locator(".launchTitle").evaluate("e=>+getComputedStyle(e).opacity>0")
+        pill=page.locator(".begin")
+        pill.hover()
+        assert pill.evaluate("""e=>{
+          const style=getComputedStyle(e)
+          return e.matches(':hover') && +style.opacity>0 && style.color!==style.backgroundColor
+        }""")
         assert page.locator(".findingStream").evaluate("e=>+getComputedStyle(e).opacity===0")
         page.locator("#findings").evaluate("e=>e.scrollTop=e.scrollHeight")
         page.wait_for_function("()=>+getComputedStyle(document.querySelector('.launchTitle')).opacity===1")
