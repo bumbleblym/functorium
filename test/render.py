@@ -3932,6 +3932,8 @@ def check_findings(browser, url):
 
     def at_base():
         assert root.evaluate("e=>e.scrollTop>0 && Math.abs(e.scrollHeight-e.clientHeight-e.scrollTop)<2")
+        assert page.locator('.vehicle').evaluate("el=>el.inert && el.getAttribute('aria-expanded')==='false'")
+        assert page.locator('.position').is_hidden() and page.locator('#destinations').is_hidden()
         layout()
 
     def travel(control):
@@ -4071,9 +4073,6 @@ def check_findings(browser, url):
             box = lift.bounding_box()
             return box["x"]+box["width"]/2
         assert abs(center()-w/2)<2
-        page.locator(".position").click()
-        anchored_menu()
-        page.keyboard.press("Escape")
         page.locator("#frontier").evaluate("e=>e.scrollTop-=document.querySelector('.stations').offsetHeight*.19")
         page.wait_for_function("()=>document.querySelector('.stations.departing') && getComputedStyle(document.querySelector('.launchTitle')).opacity<1")
         assert page.locator(".launchTitle").evaluate("e=>+getComputedStyle(e).opacity>0")
@@ -4092,7 +4091,12 @@ def check_findings(browser, url):
         assert start['y']+start['height']/2>sky['y']+sky['height']*.62
         page.emulate_media(reduced_motion="no-preference")
         travel(page.locator('.begin'))
+        assert page.locator('.position').is_visible()
         assert page.locator('.position b').inner_text()=="Carriers"
+        page.locator(".position").click()
+        anchored_menu()
+        page.keyboard.press("Escape")
+        assert page.locator('#destinations').is_hidden()
         assert page.locator('.cab').bounding_box()['width']>start['width']
         assert center()-sky['x']<sky['width']*.18
         jump(4, True)
@@ -4141,7 +4145,7 @@ def check_findings(browser, url):
         at_base()
         lift=page.get_by_label("Jump to milestone")
         assert abs(center()-w/2)<2 and lift.bounding_box()['width']>=90
-        for selector in ('.launchTitle', '.begin', '.position', '.ship'):
+        for selector in ('.launchTitle', '.begin', '.ship'):
             box=page.locator(selector).bounding_box()
             assert abs(box['x']+box['width']/2-w/2)<2, (selector,box)
         launch=page.locator('.ship').bounding_box()
@@ -4164,7 +4168,6 @@ def check_findings(browser, url):
             pad.bottom<box('.begin').top && +getComputedStyle(document.querySelector('.exhaust')).opacity===0
         }""")
         assert not page.locator('.trip').count()
-        assert page.locator('.vehicle b').inner_text()=='Foundry'
         assert page.locator('.begin').inner_text()=='Continue the journey ↑'
         assert page.locator('[data-milestone]').count()>1
         assert page.locator('[data-star]').count()==page.locator('[data-milestone]').count()
@@ -4221,10 +4224,18 @@ def check_findings(browser, url):
         ship_at_tip()
         assert sky['width']*.18<center()-sky['x']<sky['width']*.45
         assert page.locator('[data-star]').first.evaluate("e=>+getComputedStyle(e).opacity===0")
+        # Manual departure unlocks the same picker. Scrolling back to the
+        # pad must dismiss its menu and take the picker out of tab order.
+        root.evaluate("e=>e.scrollTop-=document.querySelector('.stations').offsetHeight*.4")
+        page.locator('.position').click()
+        anchored_menu()
         root.evaluate("e=>e.scrollTop=e.scrollHeight")
         page.wait_for_function("()=>+getComputedStyle(document.querySelector('.launchTitle')).opacity===1")
+        at_base()
         page.emulate_media(reduced_motion="no-preference")
         travel(page.locator('.begin'))
+        assert page.locator('.position').is_visible()
+        assert page.locator('.vehicle b').inner_text()=='Foundry'
         ship_at_tip()
         assert page.locator('[data-star]').first.evaluate("e=>+getComputedStyle(e).opacity===1")
         assert page.locator('.planet').is_hidden()

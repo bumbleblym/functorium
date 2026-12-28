@@ -986,7 +986,9 @@ history, focus, search by alias and proposed removal on wide and narrow
 screens. It also exercises Composition, status filtering, rediscovery badges,
 centred launch, intermediate animation frames, cabin height, cable alignment, level and milestone jumps, the separate scenery layers, the
 next-planet bearing, proof links, pinned corrections and
-the return to Orion. Verify the menu position on the pad and in flight. During departure
+the return to Orion. Keep the selector hidden and inert on the pad.
+Check its menu position in flight and return to the pad with it open.
+During departure
 check that the title clears before the reading appears. Regenerate
 the planets in reverse order and vary prerequisite and completion data.
 When adding milestones, run `node build.mjs --planets` to reserve permanent

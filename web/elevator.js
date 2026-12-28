@@ -161,7 +161,7 @@ export function showFrontier(root,{mode,finding}){
         <div class="launchTitle"><h1>${findingViews[mode]}</h1>
          <p>${walk?counted(journey.milestones.length,'milestone'):counted(floors.length,'level')} · ${counted(chosen.length,'finding')} · ${chosen.filter(r=>r.novel).length} novel</p>
         </div>
-        <button class="vehicle" aria-label="${jump}" aria-expanded="false" aria-controls="destinations">
+        <button class="vehicle" inert aria-label="${jump}" aria-expanded="false" aria-controls="destinations">
           ${walk?road(stops,points):elevator()}<span class="position"><b></b>⌄</span></button>
         <button class="begin" data-stop="${stops.findIndex(s=>walk||s.stars.length)}">${walk?'Continue the journey':'Start the ascent'} ↑</button>
         <div id="destinations" hidden>${buttons.reverse().join('')}</div>
@@ -232,7 +232,12 @@ export function showFrontier(root,{mode,finding}){
       const fraction=extent?Math.max(0,Math.min(1,-offsets[stage]/extent)):0
       panel.style.setProperty('--ascent',ascent)
       panel.classList.toggle('departing',ascent<.25)
-      panel.classList.toggle('flying',ascent>.65)
+      const flying=ascent>.65
+      panel.classList.toggle('flying',flying)
+      if(vehicle.inert===flying){
+        vehicle.inert=!flying
+        if(!flying)reveal(false)
+      }
       const high=Math.min(1,(i+fraction)/(floors.length-1))
       panel.style.setProperty('--depth',walk?1:Math.max(0,high*2.5-1.5))
       stars.style.transform=`translateY(${ascent*85+(walk?progress/stops.length:high)*200}px)`
