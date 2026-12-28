@@ -1041,6 +1041,16 @@ starts separately from Cabal compilations and Haddock splices. Overlapping
 task durations are useful for diagnosis. Sum whole job durations when
 reporting total runner time.
 
+For the catalogue, compare the wall interval from `checkPhase` through
+the start of `installPhase`. Tests and Haddock overlap on Linux and each
+reports its own time. [Phase controls](test/haddock.py) require both to
+start, fail each in turn and together, and forbid installation on failure.
+For the law splice, compare the intervals from `Law.Typed` to
+`Law.Examples` separately in serial GHC and Haddock logs. Those are whole
+module intervals, including the original laws. Use unchanged compilation
+stages on the same architecture to gauge runner variance. A rebuild in
+parallel with the next library only delays deployment if it finishes later.
+
 Use `exec` or a non-login shell to keep a failing logout hook (such as
 `clear_console` without a terminal under `set -e`) from replacing the result.
 Each level writes `result.json` and task logs. A missing result indicates a

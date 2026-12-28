@@ -58,3 +58,46 @@ with TemporaryDirectory() as tmp:
             assert path.parent == job
             assert (path / kind).read_text() == (job / "prologue").read_text()
 print("Verified isolated Haddock inputs and argument boundaries")
+
+# Exercise the exact phase supervisor, including failures before a successful
+# last command. Synchronise the starts so serial execution cannot pass.
+supervisor = Path("nix/catalogue-check.sh").resolve()
+for tests, docs in [(0, 0), (17, 0), (0, 23), (17, 23)]:
+    with TemporaryDirectory() as tmp:
+        result = run(["bash", "-ec", """
+            export TMPDIR="$PWD"
+            mkdir -p source/dist/package.conf.inplace
+            cd source
+            touch dist/package.conf.inplace/installed
+            probe() {
+                touch "$TMPDIR/$1"
+                for attempt in {1..200}; do
+                    if test -e "$TMPDIR/$2"; then break; fi
+                    sleep .01
+                done
+                test -e "$TMPDIR/$2"
+                if test "$1" = tests; then
+                    test -f dist/package.conf.inplace/installed
+                fi
+                echo "started $1"
+                return "$3"
+            }
+            catalogueTests='probe tests docs "$2"; echo passed-tests'
+            runPhase() {
+                test "$1" = haddockPhase
+                # Setup haddock resets the local package database.
+                rm dist/package.conf.inplace/installed
+                probe docs tests "$docStatusControl"
+                echo passed-docs
+            }
+            docStatusControl=$3
+            source "$1"
+            echo install
+        """, "control", supervisor, str(tests), str(docs)], cwd=tmp, capture_output=True, text=True, timeout=5)
+        assert result.returncode == int(bool(tests or docs)), result
+        log = result.stdout.splitlines()
+        assert f"Catalogue tests exit={tests}, Haddock exit={docs}" in log, result
+        for name, status in [("tests", tests), ("docs", docs)]:
+            assert log.count(f"started {name}") == 1 and (f"passed-{name}" in log) == (status == 0)
+        assert ("install" in log) == (tests == docs == 0)
+print("Verified concurrent catalogue tests, Haddock and joint failure reporting")

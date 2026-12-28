@@ -22,7 +22,7 @@
             else pkgs.haskellPackages.${name};
           resolve = group: map lookup (pkgs.lib.remove pname (deps.${group} or []));
         in
-        pkgs.haskellPackages.mkDerivation {
+        (pkgs.haskellPackages.mkDerivation {
         inherit pname src;
         version = "0.1.0.0";
         # Linux supplies shared libraries already. Link the temporary Cabal
@@ -129,7 +129,13 @@
         testHaskellDepends = resolve "test-suite";
         doCheck = true;
         license = pkgs.lib.licenses.mit;
-      };
+      }).overrideAttrs (prev: pkgs.lib.optionalAttrs (exporter && pkgs.stdenv.hostPlatform.isLinux) {
+        # Only the catalogue has long-running tests. Join both complete
+        # phases before install, including during the byte comparison.
+        catalogueTests = prev.checkPhase;
+        checkPhase = builtins.readFile ./nix/catalogue-check.sh;
+        preInstallPhases = assert prev.doCheck && prev.preInstallPhases == [ "haddockPhase" ]; [];
+      });
     in {
       packages = forSystem (pkgs:
       let

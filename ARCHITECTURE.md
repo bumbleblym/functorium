@@ -1362,6 +1362,14 @@ Each package's [Haddock launcher](nix/haddock.sh) saves its response file,
 prologue and private scratch directories. Require exactly one job, a
 successful renderer and a nonempty interface per library.
 
+For the Linux catalogue package, the completed build tree supplies two
+independent consumers. `Setup haddock` resets the local package database.
+Cabal tests therefore run in a snapshot of the completed build tree.
+Documentation and installation use the original. The [phase supervisor](nix/catalogue-check.sh)
+runs the pinned builder’s test and documentation phases concurrently,
+with separate shell state. Installation requires both exit statuses to
+be zero. The ordinary build and byte comparison use the same schedule.
+
 On Linux each Haddock process uses an 8 MiB nursery, a 256 MiB minimum
 old generation and a heap growth factor of six. These settings reduce
 repeated copying of live interfaces and annotations while rendering
