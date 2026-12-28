@@ -3,6 +3,7 @@
 -- needs an actual failing input. No finite sample proves a general identity.
 module Functorium.Experiments (Experiment(..), trials, validate, observation) where
 
+import Control.Comonad ((<@>))
 import Control.Applicative (ZipList(..), (<|>))
 import Data.Functor.Const (Const(..))
 import Data.Crosswalk (crosswalk)
@@ -74,6 +75,7 @@ trials =
       xs3 = [(x,y,z) | x<-ls,y<-ls,z<-ls]
       partial x y z = overlay x (fst <$> Z.zip y z) == (fst <$> Z.zip (overlay x y) (overlay x z))
       recon x y = overlay (uncurry These <$> Z.zip x y) (overlay (This <$> x) (That <$> y))
+      periods = [(a,p) | a<-[0..3::Int],p<-[1..4]]
       (s3,generate) = lattice (permutations [0..2::Int]) (\p q -> map (p!!) q)
       (grid,join) = lattice (pairs bits) (\(a,b) (c,d)->(a/=c,b/=d))
       meet a b = S.intersection a b
@@ -106,11 +108,19 @@ trials =
       (\(x,y,z)->let op a _=a; extend f as=f as <$ as in
         op (op x y) z==op x (op y z) && extend length (extend reverse x)==extend (length . extend reverse) x &&
         (fmap fst (liftPair x y),fmap snd (liftPair x y))==unzip (liftPair x y))
+  , observation "nil-countermodel" "The constantly absent operation on nonempty Boolean lists" False (drop 1 ls)
+      (\xs->let walk _ _=Nothing; sequenceNil _=Nothing in
+        (walk Just xs :: Maybe [Bool]) /= sequenceNil (fmap Just xs) ||
+        walk Just xs == Just xs)
   , sample "crosswalk-point" (\xs->crosswalk Just xs==if null xs then Nothing else Just xs)
   , observation "constant-shape" "Const (Sum Int) payloads 0–3" False [0..3::Int] (\n->let c = Const (Sum n) :: Const (Sum Int) Bool in diag liftPair c)
   , observation "counts" "List lengths 0–24" True (pairs lens) (\(m,n)->
        let a=[1..m]; b=[1..n] in length (Z.zip a b)+length (align a b)==m+n && gcd m n*lcm m n==m*n)
   , observation "strides" "All ordered length pairs 1–24 and every strided section" True (pairs pos) sections
+  , observation "eventual" "Every pair of transient lengths 0–3 and periods 1–4" False (pairs periods)
+      (\((a,p),(b,q))->(min a b + gcd p q)*(max a b + lcm p q)==(a+p)*(b+q))
+  , observation "context-swap" "Boolean word contexts of length 0–3" False (pairs ls)
+      (\(a,b)-> ((a,id) <@> (b,True)) == ((b,id) <@> (a,True)))
   , observation "s3-count" "Every pair of subgroups of S₃" False (pairs s3) (count 6 generate)
   , observation "grid-count" "Every subgroup pair of the 2 × 2 periodic grid" True (pairs grid) (count 4 join)
   , gridCase "grid-modular" True (\(a,b,c)->not (a `S.isSubsetOf` c) || join a (meet b c)==meet (join a b) c)

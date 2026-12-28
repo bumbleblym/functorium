@@ -27,6 +27,7 @@ import qualified Data.Set as Set
 import Functorium.Evidence (Provision (..), providers, provisions)
 import qualified Functorium.Atlas as Atlas
 import qualified Functorium.Model as M
+import qualified Functorium.Findings as Research
 import qualified Functorium.Hierarchy as H
 import Checked hiding (Witness)
 import qualified Functorium.Normal as Search
@@ -740,6 +741,24 @@ checkHierarchy = do
 checkCatalogue :: IO ()
 checkCatalogue = do
   checkHierarchy
+  check "a proof needs an unbroken chain to the stated endpoint" $
+    not (null Research.certificates) && all (\proof@(x,y,steps) ->
+      Research.verifies proof && not (Research.verifies (x,y++"z",steps)) &&
+      not (Research.verifies (x,y,drop 1 steps))) Research.certificates
+  check "the inverse proof needs both hypotheses and alignment must use the larger length" $
+    Research.inverse True True && not (Research.inverse True False) && not (Research.inverse False True) &&
+    Research.inclusion max && not (Research.inclusion min)
+  check "a finding must cite an existing claim" $
+    let bad (JSON.Object o) = JSON.Object (KeyMap.insert "cites" (toJSON ["class/Absent"::Text.Text]) o)
+        bad v = v
+        broken = case findings catalogue of
+          JSON.Object o -> JSON.Object (KeyMap.insert "notes" (case fromJSON (maybe JSON.Null id (KeyMap.lookup "notes" o)) of
+            Success (x:xs) -> toJSON (bad x:xs)
+            _ -> JSON.Null) o)
+          v -> v
+    in case checkBuild catalogue { findings=broken } of
+         Left err -> "Missing claim" `Text.isInfixOf` err
+         _ -> False
   check "an unrelated law cannot link extract and bind across slots" $
     let bad = JSON.object ["left" JSON..= ("Comonad.extract" :: Text.Text), "right" JSON..= ("Monad.>>=" :: Text.Text),
                            "laws" JSON..= [LawRef (ClassOwner Alt) "Associativity"]]

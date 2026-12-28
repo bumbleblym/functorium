@@ -17,6 +17,7 @@ import Functorium.Declarations (packageVersions)
 import Functorium.Model
 import Functorium.Hierarchy (currentEvidence)
 import Functorium.LawExchange (localLanguage)
+import qualified Functorium.Findings as Research
 import qualified Functorium.Atlas as A
 import Functorium.ClassEntry (Note (..), classEntry)
 import qualified Functorium.Functors as Functors
@@ -32,6 +33,7 @@ presentation form make =
 catalogue :: Catalogue
 catalogue = Catalogue
   { atlas = A.atlas (relationships catalogue) (concepts catalogue)
+  , findings = Research.research
   , lawSources = Map.fromList [(Class c, classSource c) | c <- localIds]
   , proposalEvidence = currentEvidence
   , language = localLanguage Book.book

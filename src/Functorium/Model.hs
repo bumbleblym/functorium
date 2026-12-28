@@ -19,6 +19,7 @@ import Control.Monad (unless, forM_)
 import Data.Aeson
 import Data.Aeson.Types (parseEither)
 import qualified Data.ByteString.Lazy as BL
+import qualified Functorium.Findings as Research
 import qualified Functorium.Hierarchy as H
 import Data.Foldable (toList)
 import Data.List (nub)
@@ -147,6 +148,7 @@ data Catalogue = Catalogue
   , relationships :: [Relationship]
   , comparisons :: [Comparison]
   , proposalEvidence :: H.Evidence
+  , findings :: Value
   , atlas :: Atlas
   } deriving (Eq, Show)
 
@@ -213,8 +215,8 @@ checkedExport c = do
   -- Check the edges against the terms themselves, independently of
   -- grouping, adapters and the per-method reverse index.
   let row = withObject "mixed law" $ \o -> (,,) <$> o .: "left" <*> o .: "right" <*> o .: "laws"
-      terms = catalogueTerms c
-      uses r = [conceptName (Class cls) <> "." <> n | Just t <- [Map.lookup r terms], MethodRef cls n <- toList t]
+      bookTerms = catalogueTerms c
+      uses r = [conceptName (Class cls) <> "." <> n | Just t <- [Map.lookup r bookTerms], MethodRef cls n <- toList t]
   mixed <- either (Left . Text.pack) Right $ parseEither
     (withObject "parallel report" $ \o -> o .: "mixed" >>= mapM row) (atlasParallel (atlas c))
   forM_ (mixed :: [(Text,Text,[LawRef])]) $ \(a,b,refs) ->
@@ -240,6 +242,14 @@ checkedExport c = do
       declared (SetOwner k) = lookup k [(lawSetId s,toList (conditions s)) | s <- lawSets c]
   unless (all (\(owner,_,ls) -> declared owner == Just ls) Book.book) (Left "Changed typed laws")
   validateReadings (lawRecord c) [(LawRef owner (name l),equation l) | (owner,_,ls) <- Book.book, l <- ls]
+  graph <- hierarchy c
+  let roles = Map.keysSet (H.assessments graph)
+      names = Set.fromList ([conceptName (Class k) | Class k <- Map.keys (concepts c)] ++
+               [n | k <- Set.toList roles,Just n <- [Text.stripPrefix "class/" k]])
+      claims = Set.unions [roles, Set.map ("class/"<>) names,
+               Set.fromList ["method/" <> conceptName (Class cls) <> "." <> n
+                            | (Class cls,x) <- Map.toList (concepts c), n <- operations (documentation x)]]
+  Research.audit names claims (findings c)
   let bytes = encode c
   -- The decoder also checks the hierarchy against its stored projection.
   decoded <- either (Left . Text.pack) Right (eitherDecode bytes)
@@ -290,11 +300,11 @@ instance ToJSON Catalogue where
     , "lawAssessment" .= either (const Null) projection (lawAssessment c)
     , "lawBook" .= encodeBook (language c) (lawSources c) (lawRecord c) (lawCases c) (trialCoverage c) (lawGroups c)
     , "concepts" .= fmap teaching (concepts c), "relationships" .= relationships c
-    , "comparisons" .= comparisons c, "atlas" .= atlas c ]
+    , "comparisons" .= comparisons c, "findings" .= findings c, "atlas" .= atlas c ]
 
 instance FromJSON Catalogue where
   parseJSON = withObject "catalogue" $ \o -> do
-    unless (length o == 9) (fail "Unexpected catalogue fields")
+    unless (length o == 10) (fail "Unexpected catalogue fields")
     rev <- o .: "nixpkgs"
     unless (Text.length rev == 40 && Text.all isHexDigit rev) (fail "Invalid package set revision")
     versions <- o .: "packages"
@@ -361,7 +371,7 @@ instance FromJSON Catalogue where
     unless (status == projection assessed) (fail "Inconsistent law projection")
     h <- o .: "hierarchy"
     evidence <- h .: "evidence"
-    c <- Catalogue rev versions lang sources sets record cases checked items edges <$> (o .: "comparisons" >>= traverse comparison) <*> pure evidence <*> o .: "atlas"
+    c <- Catalogue rev versions lang sources sets record cases checked items edges <$> (o .: "comparisons" >>= traverse comparison) <*> pure evidence <*> o .: "findings" <*> o .: "atlas"
     unless (all (\e -> all (`Map.member` declared) [superclass e,subclass e]) (atlasSuperclasses (atlas c)))
       (fail "Missing superclass endpoint")
     let checkLink inst ref = unless (known ref inst && maybe False (any ((==lawName ref) . name))
