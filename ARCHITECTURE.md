@@ -696,10 +696,14 @@ Mondrian groups the index by entity kind. Status summarises a card’s
 specific claim, with the original evidence label retained. Checked on a
 sample means that the observation was made on those inputs. The summary
 never feeds back into a general law or hierarchy level. [Bifrost](src/Functorium/journey.json)
-owns the milestone order, dependencies, links, unlocks and questions about
-empty cube cells. Dependencies must precede their users. Each question
+owns the order, dependencies, unlocks and questions about empty cube
+cells. Each reached milestone identifies a revision and every path in
+its change. Keep this historical evidence distinct from the index of
+the corresponding relation in the current catalogue. Planned stops
+link to the dependencies of their questions or the target family.
+Dependencies must precede their users. Each question
 appears at most once on the road. Unassigned questions follow it.
- A checked contrast establishes
+A checked contrast establishes
 its separation on that domain. It cannot upgrade the whole proposal.
 
 ## Orion

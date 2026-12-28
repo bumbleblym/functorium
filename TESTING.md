@@ -936,11 +936,22 @@ view against the served revision before diagnosing a repeated report.
 
 ### Hierarchy layers
 
+Run `node test/slots.mjs` on the built site. The reviewed matrix has a
+column per carrier and a row per law and assignment. Distinguish missing,
+prefix and bounded trials and each kind of difference. Replace list mzip
+with the cartesian verdict, remove invariant agreements, and require
+the checks to fail independently of the publication pin.
+
 Run `node test/findings.mjs` on the built site. Enumerate expected keys
 from the original relations. Check coverage in both directions including
 the Errata and Bifrost subsets, the rendered links and each shareable
 route. Delete a finding, invent one, substitute its status, break its
 citation and move it to the wrong page. Each mutation must fail.
+Test each rendered reading independently with `test/reviewed.mjs`.
+The test names missing rows and dependencies before checking the text.
+For an intentional editorial change, run `node test/review.mjs > test/reviewed.mjs`
+on the new build and review the named changes. Verify exact changed paths
+and reject a removed file with `python3 -B test/predecessor.py`.
 The catalogue suite also breaks the proof chains and their hypotheses,
 alters the experiment expectations, drops a citation target and supplies
 an unrelated mixed law.
@@ -948,8 +959,9 @@ an unrelated mixed law.
 Exercise `#orion=functor&layer=proposed` and the current layer with
 `python3 -B test/render.py chromium --group branches`. The journey checks
 history, focus, search by alias and proposed removal on wide and narrow
-screens. It also exercises Composition, all three filters, novelty,
-the moving elevator and wanderer, proof links, pinned corrections and
+screens. It also exercises Composition, the status and Novel controls,
+centred launch, zoom and level jumps, the glyph at each finding, the
+next-star bearing, proof links, pinned corrections and
 the return to Orion. Check milestone prerequisites, star placement and
 all three fields of every open corner. Derive branch membership in
 reverse by asking whether a class or an ancestor supplies a method.

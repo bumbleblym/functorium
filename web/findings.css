@@ -14,22 +14,82 @@
  .top .actions .iconBtn,.top .actions #searchBtn{width:29px}
 }
 
-#findings{height:calc(100% - var(--h));overflow:auto;scrollbar-gutter:stable;font-size:var(--font-md)}
-.findInner{margin:auto;padding:24px clamp(16px,4vw,56px) 80px;max-width:1200px}
-.findTabs,.findFilters,.findHead,.findingMeta,.findingPlace{display:flex;align-items:center;gap:12px}
-.findTabs{gap:24px;color:var(--muted);border-bottom:1px solid var(--border)}
-.findTabs a{padding:6px 0 12px;border-bottom:2px solid transparent}
-.findTabs a[aria-current]{color:var(--accent);border-color:currentColor}
-.findHead{justify-content:space-between;flex-wrap:wrap;margin:28px 0 24px}
-.findHead h1{font-size:1.72rem;line-height:1.2;letter-spacing:-.03em;font-weight:550}
-.findFilters :is(select,input[type=search]){border:1px solid var(--border);background:var(--panel);color:var(--text);border-radius:9px;height:38px;padding:0 10px;min-width:0;font-size:inherit}
-.findFilters input::placeholder{color:var(--muted)}
-.findBody{display:grid;grid-template-columns:minmax(0,1fr);gap:26px;align-items:start}
-.findTotal,.findingMeta,.findingSource,.findingCites{color:var(--muted);font-size:var(--font-sm)}
-.findTotal{padding:6px 0 18px}
-.findingCards{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(min(325px,100%),1fr))}
-.findingCards article{min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:12px;overflow-wrap:anywhere;
- background:var(--panel);border:1px solid var(--border);border-radius:14px;padding:21px;line-height:1.6;color:var(--mid)}
+#findings{height:calc(100% - var(--h));overflow:auto;overflow-anchor:none;scrollbar-gutter:stable both-edges;font-size:var(--font-md)}
+.findInner{max-width:1440px;margin:auto}
+.stationSymbols{width:0;height:0;position:absolute}
+.findHead,.findTabs,.findFilters,.findFilters label,.findingMeta,.findingPlace{display:flex;align-items:center;gap:14px}
+.findHead{position:sticky;top:0;z-index:5;justify-content:space-between;flex-wrap:wrap;background:var(--bg);padding:10px var(--gutter);border-bottom:1px solid var(--border)}
+.findTabs{gap:21px;color:var(--muted);font-weight:500}
+.findTabs a{padding-block:6px;border-bottom:2px solid transparent}
+.findTabs a[aria-current]{color:var(--text);border-color:currentColor}
+.findFilters{gap:9px;min-width:0;font-size:var(--font-sm)}
+.findFilters input,.findFilters select,.findFilters label,.trip,.begin,.vehicle span{background:var(--panel);border:1px solid var(--border);border-radius:30px;min-height:36px;padding:0 12px;color:var(--text);font:inherit}
+.findFilters input[type=search]{min-width:0;width:clamp(130px,16vw,265px)}
+.findFilters select{cursor:pointer;max-width:125px}
+.findFilters label{gap:7px;cursor:pointer}
+.findFilters input[type=checkbox]{appearance:none;min-height:0;width:26px;height:16px;position:relative;background:var(--line);border:none;padding:0;margin:0;cursor:pointer}
+.findFilters input[type=checkbox]:checked{background:var(--text)}
+.findFilters input[type=checkbox]:after{content:"";position:absolute;left:3px;top:3px;width:10px;height:10px;border-radius:50%;background:var(--bg)}
+.findFilters input[type=checkbox]:checked:after{left:13px}
+.findBody{position:relative;--rail:clamp(112px,25%,360px)}
+.stations{height:var(--skyHeight);position:sticky;top:calc(100% - var(--skyHeight));overflow:hidden;pointer-events:none;
+ z-index:2;text-align:center;isolation:isolate}
+.stations button,.stations #destinations{pointer-events:auto}
+.starlight{position:absolute;top:-300px;left:0;width:100%;height:calc(100% + 300px);opacity:calc(.62 - var(--ascent)*.62)}
+.launchTitle,.planet,.begin,.vehicle span{position:absolute;left:50%;transform:translateX(-50%);opacity:calc(1 - var(--ascent)*1.7)}
+.launchTitle{top:6%;white-space:nowrap}
+.launchTitle h1{letter-spacing:-.055em;font-size:clamp(30px,6vh,68px);line-height:1.2;font-weight:500}
+.launchTitle p,.findTotal{color:var(--muted);font-size:var(--font-sm);letter-spacing:.02em}
+.planet{width:100%;min-width:770px;top:76%;transform:translate(-50%,-40%) translateY(calc(var(--ascent)*35%)) scale(calc(1 + var(--ascent)))}
+.vehicle{position:absolute;top:26%;height:50%;left:calc(50% - 23px);width:46px;display:grid;place-items:center;touch-action:pan-y}
+.cable{position:absolute;inset:0 46%;border-inline:1px solid var(--line);mask-image:linear-gradient(transparent,black 15%)}
+.cab{position:relative;width:100%;height:93px}
+.vehicle span{top:calc(50% + 52px);display:grid;align-items:center;white-space:nowrap;font-size:var(--font-sm);box-shadow:var(--shadow);cursor:pointer}
+.begin{bottom:6%;font-size:var(--font-sm);color:var(--bg);background:var(--text);border:none;white-space:nowrap;min-height:40px;padding-inline:19px}
+.flying :is(.begin,.vehicle span,.launchTitle,.planet){visibility:hidden}
+.flying .cable{inset-block:-44%;mask-image:none;opacity:.5}
+#destinations{position:absolute;bottom:12%;left:50%;transform:translateX(-50%);width:min(273px,95%);max-height:78%;overflow:auto;padding:6px;box-shadow:var(--shadow);background:var(--panel);border:1px solid var(--border);border-radius:16px;overscroll-behavior:contain}
+.flying #destinations{left:14px;transform:none}
+#destinations button{display:flex;align-items:center;gap:12px;width:100%;padding:9px 12px;min-height:43px;border-radius:10px}
+#destinations :is(small,span){font:var(--font-xs) var(--mono);color:var(--muted)}
+#destinations small{margin-left:auto}
+#destinations button[aria-current=true],#destinations button:hover,.vehicle:hover span{background:var(--hover)}
+#destinations button:disabled,.trip button:disabled{opacity:.4}
+.bifrost .vehicle{top:41%;height:56%;width:190px;left:calc(50% - 95px)}
+.starMap{height:100%;width:100%;position:absolute;overflow:visible}
+.bifrost .vehicle span{top:calc(50% + 29px)}
+.bifrost .launchTitle{background:var(--bg);z-index:1}
+.bifrost .stations:not(.flying) .starMap{clip-path:inset(-24% -40% 0)}
+.bifrost .begin{display:none}
+.trip{position:absolute;bottom:4%;left:50%;transform:translateX(-50%);display:flex;gap:12px;align-items:center;justify-content:center;padding:3px}
+.trip b{font-weight:500;font-size:var(--font-sm);min-width:82px}
+.trip button{width:40px;height:40px;border-radius:50%;background:var(--surface);font-size:18px}
+.flying .trip{left:calc(var(--rail)/2);gap:0}
+.bifrost .flying .vehicle{top:14%;height:64%}
+.flying .starMap{mask-image:linear-gradient(transparent,black 8% 92%,transparent)}
+.findingStream{width:min(100% - var(--rail) - var(--gutter),810px);margin-left:var(--rail);padding-bottom:65vh}
+.errata .findingStream,.single{width:calc(100% - 2 * var(--gutter));margin:auto;max-width:840px}
+.single{padding-block:30px}
+.findingStream section{padding-bottom:62px}
+.bifrost .findingStream section{min-height:calc(var(--skyHeight)*.91);display:flex;flex-direction:column;justify-content:center}
+.findTotal{padding:20px 0 0}
+.findingStream header{padding:28px 0 35px;color:var(--mid);max-width:640px;line-height:1.65}
+.findingStream header h2{font-weight:510;font-size:clamp(25px,4vw,44px);color:var(--text);letter-spacing:-.04em}
+.findingStream header small{font:var(--font-xs) var(--mono);text-transform:uppercase;letter-spacing:.09em}
+.findingStream header p{margin-bottom:14px}
+.findingStream header button{color:var(--text);text-decoration:underline;text-underline-offset:4px}
+.findingStream details{padding:12px 0}
+.findingStream summary{cursor:pointer;list-style:none}
+.findingStream summary::-webkit-details-marker{display:none}
+.findingStream summary:before{content:"+ ";font:var(--font-md) var(--mono)}
+.findingStream details[open] summary:before{content:"− "}
+.findingStream details .findingCites{max-height:40vh;overflow:auto;line-height:2;margin-top:10px}
+.findingCards article{position:relative;display:flex;flex-direction:column;align-items:start;gap:11px;
+ padding:26px 0 34px;line-height:1.6;color:var(--mid);overflow-wrap:anywhere;border-top:1px solid var(--border)}
+.findingCards article>small:empty{display:none}
+.skyNode{position:absolute;top:24px;left:calc(var(--rail)*-.25);transform:translateX(-50%);width:min(36px,var(--rail)*.36);color:var(--text)}
+.mondrian article:before{content:"";height:7px;width:7px;box-shadow:0 0 0 4px var(--bg);border-radius:50%;position:absolute;left:calc(var(--rail)*-.5 - 3.5px);top:36px;background:var(--text)}
+.mondrian article:after{content:"";height:1px;width:calc(var(--rail)*.25 - 28px);left:calc(var(--rail)*-.5 + 9px);top:39px;position:absolute;background:var(--border)}
 .findingCards article>*{min-width:0;max-width:100%}
 .findingCards article:only-child{width:min(100%,750px)}
 .findingCards h2{font-weight:560;color:var(--text);font-size:1.12rem;line-height:1.32;letter-spacing:-.015em}
@@ -42,70 +102,30 @@
 .findingCards pre{width:100%;white-space:pre-wrap;background:var(--code);border-radius:8px;color:var(--text);padding:12px}
 .findingCards details>summary{cursor:pointer}
 .findingCites a,.findingSource{text-decoration:underline;text-underline-offset:3px}
-.findingPlace{font-size:var(--font-sm);margin-top:auto;gap:6px;padding-top:6px;color:var(--accent)}
+.findingPlace{font-size:var(--font-sm);margin-top:auto;gap:6px;padding-top:6px}
+.findingMeta,.findingSource,.findingCites{color:var(--muted);font-size:var(--font-sm)}
+.findingPlace{color:var(--text)}
 .findingPlace svg{width:16px}
-.findInner{max-width:1310px}
-.findTabs{gap:28px;font-weight:550}
-.findHead{margin:22px 0}
-.findFilters{flex-wrap:wrap;gap:8px;max-width:100%}
-.findFilters label{display:flex;align-items:center;gap:4px;cursor:pointer}
-.findFilters input{accent-color:var(--accent)}
-.findFilters select{max-width:155px}
-.findBody{position:relative}
-.findBody:is(.mondrian,.bifrost,.errata){grid-template-columns:clamp(260px,27vw,332px) minmax(0,1fr)}
-.findBody.errata{grid-template-columns:175px minmax(0,1fr)}
-.stations{position:sticky;top:16px;border:1px solid var(--border);border-radius:18px;overflow:hidden;background:var(--panel);z-index:1;max-height:calc(100dvh - var(--h) - 32px)}
-.stations svg{display:block;width:100%;height:clamp(170px,calc(100dvh - var(--h) - 285px),465px);background:#090e22}
-.stations p{font-size:var(--font-xs);line-height:1.55;color:var(--muted);margin:0;padding:0 16px 14px}
-.stops{padding:8px}
-.stops button{width:100%;gap:10px;justify-content:start;border-radius:9px;padding:5px 10px;line-height:1.35;font-size:var(--font-sm);height:32px}
-.stops b{font:var(--font-sm) var(--mono)}
-.stops small{margin-left:auto}
-.stops button[aria-current=true],.trip button:hover{background:var(--tint);color:var(--accent)}
-.stops button:disabled,.trip button:disabled{opacity:.42}
-.trip{display:flex;justify-content:space-between;align-items:center;padding:12px;gap:8px}
-.trip button{font-size:1.3rem;border:1px solid var(--border);border-radius:10px;min-height:38px;width:38px}
-.findingStream{min-width:0;position:relative;padding-bottom:25vh}
-.findingStream section{margin:0 0 36px}
-.findingStream header{height:auto;display:block;position:static;padding:0 0 16px}
-.findingStream header>small,.findingStream header>h2{display:inline;color:var(--text)}
-.findingStream header>small{font:var(--font-xs) var(--mono);letter-spacing:.05em;text-transform:uppercase;margin-right:12px;color:var(--accent)}
-.findingStream header p{margin:4px 0 0;color:var(--muted)}
-.findingStream header div{margin-top:12px}
-.findingStream header button{color:var(--accent);font-size:inherit}
-.findingCards{grid-template-columns:repeat(auto-fill,minmax(min(320px,100%),1fr));align-items:start}
-.findingCards article{content-visibility:auto;contain-intrinsic-size:auto 345px;gap:9px}
-.findingCards article>small{color:var(--muted)}
-.findingCards :is(p,h2,pre,ul){margin:0;overflow-wrap:anywhere;white-space:normal}
-.findingCards pre{white-space:pre-wrap;line-height:1.5}
-.findingCards article>p b{display:block;color:var(--text)}
-.findingMeta,.findingCites{line-height:1.6}
-.bifrost .findingStream{padding-left:26px;border-left:2px solid var(--border)}
-.bifrost section{position:relative}
-.bifrost section:before{content:'';position:absolute;left:-33px;top:6px;width:10px;height:10px;border-radius:50%;background:var(--panel);border:1px solid var(--accent)}
-.bifrost section:has([data-milestone]) header{line-height:1.7}
-.bifrost article:before{content:'✦';color:var(--accent);font-size:22px;line-height:1}
-@media(max-width:910px){
- .findBody:is(.mondrian,.bifrost,.errata){grid-template-columns:minmax(0,1fr);gap:14px}
- .stations{top:0;display:flex;gap:4px;box-shadow:var(--shadow);border-radius:13px;align-items:center}
- .stations svg{height:min(24dvh,200px);width:46%;flex-shrink:0}
- .stations p{display:none}
- .stops{flex:1;min-width:0;padding:4px}
- .trip{flex:1;flex-wrap:wrap;padding:8px}
- .trip b{width:100%;order:-1;text-align:center}
- .errata .stops{display:flex;flex-wrap:wrap}
- .errata .stops button{width:auto}
- .errata .stops button:disabled{display:none}
- .findInner{padding-top:14px}
- .findTabs{justify-content:space-between;gap:6px}
- .findHead{margin:12px 0;gap:8px}
- .findHead h1{font-size:1.35rem}
- .findFilters :is(input[type=search],select){width:calc(50% - 4px);max-width:none;font-size:16px}
- .findFilters{width:100%}
- .findingCards article{padding:16px}
- .findingCards article>pre{white-space:pre-wrap}
+.single .skyNode{display:none}
+@media(max-width:850px){
+ .findHead{justify-content:center;gap:7px;padding:6px 10px}
+ .findFilters{justify-content:center;gap:5px}
+ .findFilters label,.findFilters select,.findFilters input{padding-inline:8px}
+ .findFilters input[type=search]{width:100%;flex:1}
+ .findFilters select{width:95px}
+ .findBody{--rail:clamp(72px,19%,156px)}
+ .flying .trip{flex-direction:column;bottom:12px}
+ .flying .trip b{display:none}
+ .findingCards article{padding:18px 0 25px}
+ .findingCards h2{font-size:1.04rem}
+ .findingMeta{flex-wrap:wrap;gap:4px}
+ .findingStream header{padding:18px 0}
+ .findingStream details .findingCites{overflow-wrap:anywhere}
 }
-@media(max-height:545px){
- .stations{position:relative;max-height:none;top:auto}
- .stops button{height:28px}
+@media(max-height:640px){
+ .launchTitle{top:3%}
+ .launchTitle h1{font-size:26px}
+ .vehicle span{top:calc(50% + 32px)}
+ .cab{width:32px;height:62px}
+ .begin{bottom:3%}
 }

@@ -2,14 +2,13 @@ import { inventory, citation, journey } from './findings.js'
 import { findingViews } from './model.js'
 import { esc } from './markup.js'
 import { icon } from './icons.js'
-import { elevator, road, move, faces } from './stations.js'
+import { dock, symbols, elevator, road, sky, course, navigate } from './stations.js'
 
 const floors=['Carriers','Laws','Classes','Edges','Parallels']
 const subtitles=['Variance, signatures and slot fillers','Equations and their outcomes on carriers','Declared and proposed classes','Separators and implications','Axes, cube corners and count algebras']
 const link=(mode,id)=>'#'+mode+'&'+new URLSearchParams({finding:id})
 const inline=s=>esc(s).replace(/`([^`]+)`/g,'<code>$1</code>')
 const statuses=['Proved','Checked','Conjectured','Open','Withdrawn']
-const stances=['Novel','Contradicting','Restating']
 const levels={LawErratum:'Law correction',ClassErratum:'Class correction',LawClaim:'Law claim',Incidence:'Fills slot'}
 function reference(ref,byId){
   const target=byId.get(ref)
@@ -24,16 +23,16 @@ export function card(row,mode,byId){
   const refs=(row.cites??[]).map(ref=>reference(ref,byId))
   const lines=[...new Set(row.lines?.filter(Boolean)??[])]
   return `<article data-finding="${esc(id)}" data-universe="${esc(row.universe)}" data-stance="${row.stance}" data-novel="${row.novel}">
-    <div class="findingMeta"><a aria-label="Link to ${esc(heading)}" href="${esc(link(mode,id))}">L${floor}</a>
+    ${mode==='mondrian'?dock(row):''}<div class="findingMeta"><a aria-label="Link to ${esc(heading)}" href="${esc(link(mode,id))}">L${floor}</a>
       ${levels[kind]??kind}<span>${esc(status)}</span></div>
     <h2>${esc(heading)}</h2>
-    <small>${[row.universe,row.stance,basis!==status?basis:null].filter(Boolean).map(esc).join(' · ')}</small>
+    <small>${[basis!==status?basis:null].filter(Boolean).map(esc).join(' · ')}</small>
     ${row.before?'<blockquote>'+esc(row.before)+'</blockquote>':''}
     ${row.formula?'<pre>'+esc(row.formula)+'</pre>':''}
     ${row.text?'<p>'+inline(row.text)+'</p>':''}
     ${corner?['What would fill it','What we know','Why it matters'].map((k,i)=>'<p><b>'+k+'</b> '+esc(corner[['fill','known','why'][i]])+'</p>').join(''):''}
     ${lines.length?'<ul>'+lines.map(s=>'<li>'+inline(s)+'</li>').join('')+'</ul>':''}
-    ${source?'<a class="findingSource" href="'+esc(source[1])+'">'+esc(source[0])+' ↗</a>':''}
+    ${source?'<a class="findingSource" href="'+esc(source[1])+'">'+esc(source[0])+' ↗︎</a>':''}
     ${refs.length?'<div class="findingCites">'+refs.join(' · ')+'</div>':''}
     <a class="findingPlace" href="${esc(href)}">${icon(atlas?'cube':'orion')}${atlas?'Atlas':esc(row.subject)+' in Orion'} →</a>
   </article>`
@@ -50,21 +49,22 @@ export function itinerary(list){
   return stops
 }
 
-function milestone(m,i,byId) {
+export function milestone(m,i,byId) {
   if(!m.id)return '<h2>✦ '+esc(m.title)+'</h2><p>No milestone yet unlocks these questions.</p>'
   const waits=m.requires.map(k=>'<button data-stop="'+journey.milestones.findIndex(x=>x.id===k)+'">'+esc(journey.milestones.find(x=>x.id===k).title)+'</button>')
   return `<header data-milestone="${m.id}"><small>${String(i+1).padStart(2,'0')} / ${m.reached?'Reached':'Ahead'}</small>
     <h2>${esc(m.title)}</h2><p>${esc(m.summary)}</p>
-    <div>Waits on ${waits.join(' · ')||'nothing'}</div>
-    <div class="findingCites">${m.entities.map(k=>reference(k,byId)).join(' · ')}</div></header>`
+    ${waits.length?'<div>Depends on '+waits.join(' · ')+'</div>':''}
+    ${m.revision?`<a class="findingSource" href="https://github.com/bumbleblym/functorium/commit/${m.revision}">${m.revision.slice(0,7)} · ${m.changed.length} changed files ↗︎</a>`:''}
+    <details><summary>${m.reached?'In the catalogue today':'Related findings'} · ${m.entities.length}</summary>
+    <div class="findingCites">${m.entities.map(k=>reference(k,byId)).join(' · ')}</div></details></header>`
 }
 function selector(key,label,options) {
   return '<select data-filter="'+key+'" aria-label="'+label+'"><option value="">'+label+'</option>'+
     options.map(x=>'<option>'+esc(x)+'</option>').join('')+'</select>'
 }
 export const matches=(r,f)=> (!f.novel||r.novel) &&
-  (!f.status||f.status===r.status) && (!f.stance||f.stance===r.stance) &&
-  (!f.universe||r.universe.split(' · ').includes(f.universe)) &&
+  (!f.status||f.status===r.status) &&
   (!f.search||[r.heading,r.subject,r.text,r.formula,r.before,...(r.lines??[])].join(' ').toLowerCase().includes(f.search.toLowerCase()))
 
 export function showFindings(root,{mode,finding}){
@@ -74,22 +74,20 @@ export function showFindings(root,{mode,finding}){
   const row=byId.get(finding)
   const single=row?.pages.includes(mode)
   const climb=mode==='mondrian', walk=mode==='bifrost'
-  const positions=climb && faces(all)
-  const universes=[...new Set(all.map(r=>r.universe))].sort()
-  const options=[...new Set(universes.flatMap(s=>s.split(' · ')))].sort()
   root.onscroll=null
-  root.innerHTML=`<div class="findInner"><nav class="findTabs" aria-label="Findings">
+  root._viewSize?.disconnect()
+  root.innerHTML=`${symbols}<div class="findInner"><div class="findHead">
+    <nav class="findTabs" aria-label="Findings">
     ${Object.entries(findingViews).map(([key,label])=>'<a href="#'+key+'" '+(key===mode?'aria-current="page"':'')+'>'+label+'</a>').join('')}
     </nav>
-    <div class="findHead"><h1>${findingViews[mode]}</h1>
     ${single?'<a href="#'+mode+'">← All findings</a>':`<div class="findFilters">
       <input type="search" placeholder="Search findings" aria-label="Search findings">
-      ${selector('status','Status',statuses)}${selector('stance','Stance',stances)}${selector('universe','Universe',options)}
-      <label><input type="checkbox" checked> Novel only</label></div>`}
+      ${selector('status','Status',statuses)}
+      <label>Novel<input type="checkbox" aria-label="Novel only" role="switch" checked></label></div>`}
     </div><div class="findBody"></div></div>`
   root.scrollTop=0
   const body=root.querySelector('.findBody')
-  if(single){ body.innerHTML='<div class="findingCards">'+card(row,mode,byId)+'</div>';return }
+  if(single){ body.innerHTML='<div class="findingCards single">'+card(row,mode,byId)+'</div>';return }
   const filters=root.querySelector('.findFilters')
   const values={novel:true}
   // Reuse the actual articles across filter edits. Re-parsing all the
@@ -104,18 +102,28 @@ export function showFindings(root,{mode,finding}){
     }
     container.append(...rs.map(r=>articles.get(r.id)))
   }
-  function draw(){
+  const head=root.querySelector('.findHead')
+  const fit=()=>root.style.setProperty('--skyHeight',Math.max(180,root.clientHeight-head.offsetHeight)+'px')
+  fit()
+  function draw(edit=false){
     const chosen=list.filter(r=>matches(r,values))
-    const groups=floors.map((_,i)=>chosen.filter(r=>r.floor===i))
-    const stops=walk?itinerary(chosen):floors.map((title,i)=>({title,stars:groups[i]}))
-    const scene=walk?road(stops):climb?elevator(groups,positions):''
-    const buttons=walk?'<div class="trip"><button aria-label="Previous milestone">↑</button><b></b><button aria-label="Next milestone">↓</button></div>':
-      '<div class="stops">'+stops.map(({title,stars},i)=>'<button data-stop="'+i+'" '+(!stars.length?'disabled':'')+'><b>'+i+'</b>'+title+' <small>'+stars.length+'</small></button>').reverse().join('')+'</div>'
+    const stops=walk?itinerary(chosen):floors.map((title,i)=>({title,stars:chosen.filter(r=>r.floor===i)}))
+    const points=walk&&course(stops)
+    const travel=walk||climb
+    const jump=walk?'Jump to milestone':'Jump to level'
+    const buttons=stops.map(({title,stars},i)=>`<button data-stop="${i}" ${!walk&&!stars.length?'disabled':''}>
+      <span>${walk?i+1:i}</span> ${esc(title)} <small>${stars.length}</small></button>`)
+    const intro=travel?`<aside class="stations">${sky(walk)}
+        <div class="launchTitle"><h1>${findingViews[mode]}</h1>
+         <p>${walk?journey.milestones.length+' milestones':floors.length+' levels'} · ${chosen.length} ${walk?'questions':'findings'}</p></div>
+        <button class="vehicle" aria-label="${jump}" aria-expanded="false" aria-controls="destinations">
+          ${walk?road(stops,points):elevator()}<span>${jump}</span></button>
+        <button class="begin" data-stop="${stops.findIndex(s=>walk||s.stars.length)}">${walk?'Follow the stars':'Start the ascent'} ↑</button>
+        <div id="destinations" hidden>${buttons.reverse().join('')}</div>
+        ${walk?`<div class="trip"><button aria-label="Previous milestone">↓</button><b></b><button aria-label="Next milestone">↑</button></div>`:''}
+      </aside>`:''
     body.className='findBody '+mode
-    body.innerHTML=`<aside class="stations">${scene}${buttons}
-      ${climb?'<p>Dish · Novel &nbsp; Beacon · Contradicting &nbsp; Mirror · Restating</p>':''}
-      ${walk?'<p>Filled stops are reached. Stars mark open questions and conjectures.</p>':''}
-    </aside><div class="findingStream"><div class="findTotal" aria-live="polite">${chosen.length} ${walk?'stars':'findings'}</div>
+    body.innerHTML=intro+`<div class="findingStream"><div class="findTotal" aria-live="polite">${chosen.length} ${walk?'questions':'findings'}</div>
       ${stops.map((m,i)=>!walk&&!m.stars.length?'':`<section data-stage="${i}">
         ${walk?milestone(m,i,byId):'<header><small>Level '+i+'</small><h2>'+m.title+'</h2><p>'+subtitles[i]+'</p></header>'}
         ${m.stars.length?'<div class="findingCards"></div>':''}</section>`).join('')}
@@ -126,45 +134,83 @@ export function showFindings(root,{mode,finding}){
       const rs=stops[section.dataset.stage].stars
       if(rs.length)fill(section.querySelector('.findingCards'),rs)
     }
-    const nav=[...panel.querySelectorAll('button')]
-    const panelTop=()=>matchMedia('(max-width:910px) and (min-height:546px)').matches ? panel.offsetHeight+12 : 16
-    let active=-1, pending=false
+    if(!travel){root.scrollTop=0;return}
+    const vehicle=panel.querySelector('.vehicle')
+    const menu=panel.querySelector('#destinations')
+    const nav=[...menu.children]
+    const trip=panel.querySelector('.trip')
+    const stars=panel.querySelector('.starlight')
+    const stream=body.querySelector('.findingStream')
+    let active=-1,pending=false
+    function reveal(open){
+      menu.hidden=!open
+      vehicle.setAttribute('aria-expanded',String(open))
+      if(open){
+        const target=menu.querySelector('[aria-current=true]')??menu.querySelector('button:enabled')
+        if(target){
+          menu.scrollTop=target.offsetTop-menu.clientHeight/2
+          target.focus({preventScroll:true})
+        }
+      }
+    }
     function follow(){
       pending=false
-      if(!sections.length||!panel.isConnected)return
-      const top=root.getBoundingClientRect().top+panelTop()+14
-      const offsets=sections.map(s=>s.getBoundingClientRect().top-top)
-      let j=Math.max(0,offsets.findLastIndex(y=>y<=0))
-      if(root.scrollTop+root.clientHeight>=root.scrollHeight-2)j=sections.length-1
-      const i=+sections[j].dataset.stage
-      // Travel along the cable as the next dock approaches the reading line.
-      const next=sections[j+1]
-      const progress=next?Math.max(0,-offsets[j]/(offsets[j+1]-offsets[j])):0
-      move(panel,i+(next?(+next.dataset.stage-i)*progress:0),stops.length)
+      if(!panel.isConnected)return
+      const h=panel.offsetHeight
+      const ascent=Math.min(1,Math.max(0,root.scrollTop/(h*.83)))
+      const marker=panel.getBoundingClientRect().top+(walk?18:h*.24)
+      const offsets=sections.map(s=>s.getBoundingClientRect().top-marker)
+      const stage=Math.max(0,offsets.findLastIndex(v=>v<=0))
+      const i=+(sections[stage]?.dataset.stage??0)
+      const extent=stage+1<sections.length?offsets[stage+1]-offsets[stage]:sections[stage]?.offsetHeight
+      const fraction=extent&&(!walk||stage+1<sections.length)?Math.max(0,Math.min(1,-offsets[stage]/extent)):0
+      const shift=stream.getBoundingClientRect().left-panel.getBoundingClientRect().left
+      const rail=shift*.5
+      const delta=ascent*(rail-panel.clientWidth/2)
+      panel.style.setProperty('--ascent',ascent)
+      panel.classList.toggle('flying',ascent>.8)
+      vehicle.style.transform=`translateX(${delta}px) scale(${1+ascent*(walk?Math.min(1,shift/144)-1:.53)})`
+      stars.style.transform=`translateY(${ascent*220}px)`
+      if(walk)navigate(vehicle,points,i+fraction)
+      else panel.querySelector('.cab').setAttribute('transform',`translate(0 ${Math.round((.5-(i+fraction)/floors.length)*h*.28*ascent)})`)
       if(i===active)return
       active=i
-      if(walk) {
-        panel.querySelector('b').textContent=stops[i].title
-        nav[0].disabled=!i
-        nav[1].disabled=i===stops.length-1
-        nav[0].dataset.stop=i-1
-        nav[1].dataset.stop=i+1
-      }else for(const b of nav)b.setAttribute('aria-current',String(+b.dataset.stop===i))
+      for(const b of nav)b.setAttribute('aria-current',String(+b.dataset.stop===i))
+      if(walk){
+        trip.querySelector('b').textContent=stops[i].title
+        const [previous,next]=trip.querySelectorAll('button')
+        previous.disabled=!i
+        next.disabled=i===stops.length-1
+        previous.dataset.stop=i-1
+        next.dataset.stop=i+1
+      }
     }
     body.onclick=e=>{
-      const button=e.target.closest('[data-stop]')
-      if(!button)return
-      const target=body.querySelector('[data-stage="'+button.dataset.stop+'"]')
-      if(target)root.scrollTop+=target.getBoundingClientRect().top-root.getBoundingClientRect().top-panelTop()
+      if(e.target.closest('.vehicle')){reveal(menu.hidden);return}
+      reveal(false)
+      const dest=e.target.closest('[data-stop]')
+      if(!dest)return
+      const target=stream.querySelector('[data-stage="'+dest.dataset.stop+'"]')
+      if(target)root.scrollTop+=target.getBoundingClientRect().top-panel.getBoundingClientRect().top-16
+      follow()
+    }
+    body.onkeydown=e=>{
+      if(e.key==='Escape'&&!menu.hidden){reveal(false);vehicle.focus({preventScroll:true})}
     }
     root.onscroll=()=>{if(!pending){pending=true;requestAnimationFrame(follow)}}
+    root._viewSize?.disconnect()
+    root._viewSize=new ResizeObserver(()=>{fit();follow()})
+    root._viewSize.observe(root)
+    root._viewSize.observe(head)
+    root._viewSize.observe(panel)
+    root.scrollTop=edit?panel.offsetHeight:0
     follow()
   }
   filters.oninput=()=>{
     values.novel=filters.querySelector('[type=checkbox]').checked
     values.search=filters.querySelector('[type=search]').value
-    for(const f of filters.querySelectorAll('select'))values[f.dataset.filter]=f.value
-    draw()
+    values.status=filters.querySelector('select').value
+    draw(true)
   }
   draw()
 }

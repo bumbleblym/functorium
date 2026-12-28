@@ -3893,34 +3893,56 @@ def check_findings(browser, url):
         page.locator(".stations").wait_for()
         assert page.url.endswith("#mondrian")
         assert not page.locator('[data-novel=false]').count()
-        assert page.locator('.stations [data-dock]').count()>1
+        assert not page.locator('[data-filter="universe"],[data-filter="stance"]').count()
+        assert page.locator('.skyNode').count()==page.locator('[data-finding]').count()
+        assert set(page.locator('.skyNode').evaluate_all("xs=>xs.map(x=>x.dataset.dock)"))=={
+            "bird","cloud","plane","satellite","station","star"}
+        assert page.locator(".launchTitle h1").inner_text()=="Mondrian"
+        assert page.locator(".begin").inner_text()=="Start the ascent ↑"
+        assert page.locator(".findingStream header h2").all_text_contents()==[
+            "Carriers", "Laws", "Classes", "Edges", "Parallels"]
+        assert page.locator(".findingStream header p").all_text_contents()==[
+            "Variance, signatures and slot fillers","Equations and their outcomes on carriers",
+            "Declared and proposed classes","Separators and implications","Axes, cube corners and count algebras"]
+        lift = page.get_by_label("Jump to level")
+        def center():
+            box = lift.bounding_box()
+            return box["x"]+box["width"]/2
+        assert abs(center()-w/2)<2
         page.evaluate("window.firstArticle=document.querySelector('[data-finding]')")
+        start=page.locator('.cab').bounding_box()
+        page.locator("#findings").evaluate("e=>e.scrollTop=e.clientHeight*.45")
+        page.wait_for_function("()=>document.querySelector('.vehicle').getBoundingClientRect().right<innerWidth*.5")
+        assert page.locator('.cab').bounding_box()['width']>start['width']
         page.get_by_label("Novel only").uncheck()
         assert page.evaluate("firstArticle.isConnected")
         assert page.locator('[data-novel=false]').count()
-        page.get_by_label("Stance",exact=True).select_option(label="Restating")
-        assert page.locator('[data-finding]').count()
-        assert not page.locator('[data-finding]:not([data-stance=Restating])').count()
-        page.get_by_label("Stance",exact=True).select_option("")
+        assert page.locator('.skyNode use[transform*="scale(-1"]').count()
         page.get_by_label("Novel only").check()
-        page.get_by_label("Universe",exact=True).select_option(label="Contravariant")
-        assert not page.locator('[data-finding]:not([data-universe*="Contravariant"])').count()
-        page.get_by_label("Universe",exact=True).select_option("")
-        cab = page.locator('.cab').get_attribute("transform")
-        page.locator('button[data-stop="4"]').click()
+        assert center()<w*.18
+        def jump(level):
+            lift.click()
+            assert lift.get_attribute("aria-expanded")=="true"
+            page.locator(f'#destinations [data-stop="{level}"]').click()
+            page.wait_for_function("""i=>document.querySelector('#destinations [aria-current=true]').dataset.stop===i""",arg=str(level))
+            assert lift.get_attribute("aria-expanded")=="false"
+            assert page.locator(f'[data-stage="{level}"] header').bounding_box()['y']<h*.5
+        jump(4)
+        jump(0)
+        cab=page.locator('.cab').get_attribute('transform')
+        page.locator("#findings").evaluate("e=>e.scrollTop+=e.scrollHeight*.04")
         page.wait_for_function("before=>document.querySelector('.cab').getAttribute('transform')!==before",arg=cab)
-        page.locator('button[data-stop="0"]').click()
         for level in ("Proved", "Checked", "Conjectured", "Open", "Withdrawn"):
             page.get_by_label("Status", exact=True).select_option(label=level)
             labels = page.locator(".findingMeta span").all_text_contents()
             assert labels and set(labels)=={level}, labels
-            assert not page.locator(f'.stations [data-dock]:not([data-status="{level}"])').count()
+            assert not page.locator(f'[data-dock]:not([data-status="{level}"])').count()
         page.get_by_label("Status", exact=True).select_option(label="Proved")
-        page.locator('[data-stop="3"]').click()
+        jump(3)
         proof = page.locator('[data-finding="note/left-regular"]')
         assert "xyxzx" in proof.locator("li").first.text_content()
         proof.locator(".findingMeta a").click()
-        page.locator(".findHead a").wait_for()
+        page.locator(".findHead > a").wait_for()
         assert "finding=" in page.url and page.locator("article[data-finding]").count()==1
         for tab in ("errata","bifrost"):
             page.locator(f'.findTabs [href="#{tab}"]').click()
@@ -3933,9 +3955,19 @@ def check_findings(browser, url):
             else:
                 assert set(page.locator(".findingMeta span").all_text_contents()) <= {"Conjectured","Open"}
                 assert page.locator('[data-milestone]').count()>1
+                assert page.locator('[data-star]').count()>=page.locator('[data-milestone]').count()
+                assert page.locator('[data-milestone] summary').count()==page.locator('[data-milestone]').count()
+                assert page.locator('.wanderer').bounding_box()['y']>h*.6
                 before=page.locator('.wanderer').get_attribute('transform')
                 page.get_by_label('Next milestone').click()
                 page.wait_for_function("before=>document.querySelector('.wanderer').getAttribute('transform')!==before",arg=before)
+                page.locator('.trip b',has_text="Tesseract").wait_for(state="attached")
+                assert page.locator('.starMap').evaluate("""svg=>{
+                  const points=svg.querySelector('polyline').points
+                  const x=points[2].x-points[1].x,y=points[1].y-points[2].y
+                  const angle=svg.querySelector('.needle').transform.baseVal[0].angle
+                  return Math.abs(angle-Math.atan2(x,y)*180/Math.PI)<.01
+                }""")
                 assert page.get_by_text('Why it matters',exact=True).count()
                 assert not page.get_by_text('Show more',exact=True).count()
         page.locator(".findingPlace").first.click()

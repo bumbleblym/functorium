@@ -1,86 +1,83 @@
-// A dock represents one occupied combination of dimensions. Its face
-// belongs to a universe even when the other faces are filtered away.
-const shells={
-  Proved:'<path fill="#dbebfb" d="M-8 5V-5L-4-8H4L8-5V5L4 8H-4Z"/><path stroke="#405775" d="M-4-6V6M4-6V6"/>',
-  Checked:'<path d="M-8 6V-7H8V6M-8-7 8 6M-8 6 8-7"/><circle fill="#95efe5" cx="0" cy="1" r="3"/>',
-  Conjectured:'<path d="M-7 7V-9M7 7V-9M-10-6H10M-10 2H10M-7-6 7 2"/>',
-  Open:'<ellipse cy="4" rx="8" ry="4" stroke-dasharray="4 2"/>',
-  Withdrawn:'<path stroke-dasharray="3 2" d="M-7 6V-6H7V6"/><path d="M-9 8 9-9"/>',
+// All geometry is relative to the horizon or the current segment of
+// the journey. The small glyphs share paths even on a long reading.
+const icons={
+ bird:'M2 15Q9 11 18 19Q20 7 35 5Q25 9 20 23L13 27L16 22Q10 15 2 15Z',
+ cloud:'M11 24H8a6 6 0 0 1 0-12 10 10 0 0 1 19 0 6 6 0 1 1 1 12H17M9 19H25M14 28H24',
+ plane:'M3 22L7 21L14 16L4 10L7 8L20 11L29 5Q35 2 32 8L22 16L21 29L18 31L15 20L9 24L8 28L3 22Z',
+ satellite:'M12 14L20 8L26 16L18 22ZM15 10L10 3L3 8L8 15ZM24 21L29 28L36 23L31 16ZM11 19A7 7 0 0 0 18 27ZM12 25L7 29M7 25L11 30',
+ station:'M2 8H11V24H2ZM25 8H34V24H25ZM11 16H25M3 13H10M3 19H10M26 13H34M26 19H34M15 9H21V23H15ZM18 4V9M18 23V29',
+ star:'M18 2Q20 15 32 16Q20 17 18 30Q16 17 4 16Q16 15 18 2ZM27 3V9M24 6H30'
 }
-const devices={
-  Novel:'<path d="M0-7v-5M-8-16Q-5-5 6-12ZM-2-11l2-7"/><circle cx="0" cy="-18" r="1.2" fill="#e5fcff"/>',
-  Contradicting:'<path stroke="#ffb398" d="M-6-8H6M-7-17l-3-2M0-20v-3M7-17l3-2"/><path fill="#ff875e" d="M-4-8V-13a4 4 0 0 1 8 0v5Z"/>',
-  Restating:'<path fill="#a4b7ff" d="M-9-17H7L9-9H-7Z"/><path stroke="#24365c" d="M-6-9l7-8M0-9l6-7"/>'
+const trace='stroke="currentColor" fill="none" stroke-linejoin="round" stroke-linecap="round"'
+export const symbols='<svg class="stationSymbols" aria-hidden="true">'+Object.entries(icons).map(([k,d])=>
+  '<symbol id="sky-'+k+'" viewBox="0 0 36 32"><path '+trace+' stroke-width="1.65" d="'+d+'"/></symbol>').join('')+'</svg>'
+export function dock(row){
+  const shape=['bird','cloud','plane',row.kind==='Separator'?'station':'satellite','star'][row.floor]
+  const flip=row.universe.includes('Contravariant')?'scale(-1,1) translate(-36,0)':''
+  return `<svg class="skyNode" aria-hidden="true" data-dock="${shape}" data-status="${row.status}" viewBox="0 0 36 32">
+    <use href="#sky-${shape}" transform="${flip}"/></svg>`
 }
-const group=r=>[r.universe,r.status,r.stance].join('/')
-export function docks(rows){
-  return [...Map.groupBy(rows,group).values()].map(group=>({...group[0],count:group.length}))
+const range=(n,fn)=>Array.from({length:n},(_,i)=>fn(i)).join('')
+const stars=range(154,i=>{
+  const x=3+(i*103%97)*.97,y=3+(i*i*71+i*29)%91
+  return `<circle cx="${x}%" cy="${y}%" r="${i%11?.75:1.45}" opacity="${.15+(i%7)*.083}"/>`
+})
+const planet=`<svg class="planet" viewBox="-500 -120 1000 300" aria-hidden="true" ${trace}>
+  <defs><radialGradient id="air"><stop offset=".94" stop-color="currentColor" stop-opacity=".03"/>
+  <stop offset=".956" stop-color="currentColor" stop-opacity=".26"/><stop offset="1" stop-color="currentColor" stop-opacity="0"/></radialGradient>
+  <linearGradient id="earth" x2="0" y2="1"><stop stop-color="currentColor" stop-opacity=".23"/><stop offset=".86" stop-color="currentColor" stop-opacity="0"/></linearGradient>
+  <clipPath id="limb"><circle cy="920" r="920"/></clipPath></defs>
+  <circle cy="920" r="963" fill="url(#air)" stroke="none"/>
+  <path d="M-490 131A942 942 0 0 1 490 131" opacity=".24" stroke-dasharray="1 5"/>
+  <g clip-path="url(#limb)"><rect x="-500" width="1000" height="180" stroke="none" fill="var(--bg)"/>
+    <rect x="-500" width="1000" height="180" stroke="none" fill="url(#earth)"/>
+    <g stroke-width=".6" opacity=".34">${range(19,i=>`<path d="M${(i-9)*54} -10Q${(i-9)*73} 90 ${(i-9)*75} 200"/>`)}
+    ${range(12,i=>`<path d="M-500 ${145+i*i*1.4}Q0 ${-145+i*i*1.37} 500 ${145+i*i*1.4}"/>`)}</g>
+  </g><circle cy="920" r="920" stroke-width="1.6"/>
+  <g fill="var(--bg)"><path d="M-38 1H38L33-3H-33ZM-24-3L-3-61H3L24-3ZM-10-3L-3-79H3L10-3Z"/>
+  <path d="M-6-19H6L-5-31H5L-4-43H4L-3-54H3M-14-3V-10H14V-3M-32-3L-5-39M32-3L5-39"/></g>
+</svg>`
+export function sky(walk){
+  return `<svg class="starlight" aria-hidden="true" fill="currentColor">${stars}</svg>
+    ${walk?'':planet}`
 }
-const altitude=i=>438-94*i
-const sky=Array.from({length:93},(_,i)=>'<circle cx="'+(i*93%358)+'" cy="'+((i+17)*i*11%454)+'" r="'+(i%9?.65:1.45)+'" fill="#d2e8ff" opacity="'+(.28+i%6*.11)+'"/>').join('')
-const svg=(body,label)=>`<svg viewBox="0 0 360 500" role="img" aria-label="${label}">
-  <defs><linearGradient id="sky" x2="0" y2="1"><stop stop-color="#090e22"/><stop offset=".72" stop-color="#262855"/><stop offset="1" stop-color="#5863a1"/></linearGradient>
-   <linearGradient id="planet" x2="0" y2="1"><stop stop-color="#75e1ed"/><stop offset=".1" stop-color="#3274b0"/><stop offset="1" stop-color="#10172e"/></linearGradient></defs>
-  <rect width="360" height="500" fill="url(#sky)"/>${sky}${body}</svg>`
-export function faces(all){
-  const sides=[0,0],placement=new Map()
-  const counts=new Map()
-  for(const level of new Set(all.map(r=>r.floor))) {
-    const rows=docks(all.filter(r=>r.floor===level))
-    for(const [name,ds] of Map.groupBy(rows,r=>r.universe))
-      counts.set(name,Math.max(counts.get(name)??0,Math.ceil(ds.length/2)))
-  }
-  for(const [name,width] of [...counts].sort((a,b)=>b[1]-a[1])){
-    const side=Number(sides[0]>sides[1])
-    placement.set(name,[side?1:-1,sides[side]])
-    sides[side]+=width
-  }
-  return {placement,pitch:Math.min(27,143/Math.max(...sides))}
+export function elevator(){
+  return `<div class="cable"></div><svg class="cab" viewBox="-28 -48 56 96" ${trace} aria-hidden="true">
+    <path d="M-6-26V-35H6V-26M-6 26V35H6V26M-2-46H2M-2 46H2"/>
+    <path fill="var(--bg)" stroke-width="1.6" d="M-14 20V-20L-5-30H5L14-20V20L5 30H-5Z"/>
+    <path d="M-14-13H14M-14 13H14M-8 22H8M-8-22H8M-19 9V-9M19 9V-9"/>
+    <path stroke="var(--accent)" stroke-width="2" d="M-6 5L0-1L6 5M-6-2L0-8L6-2"/></svg>`
 }
-export function elevator(groups,{placement,pitch}){
-  const station=(rows,i)=>{
-    const parts=docks(rows), top=altitude(i)
-    const faces=Map.groupBy(parts,r=>r.universe)
-    const towers=[...faces].flatMap(([u,ds])=>{
-      const [side,first]=placement.get(u)
-      return ds.map(({stance,status,count},j)=>{
-        const face=side*(first+1),x=side*(34+pitch*(first+Math.floor(j/2)))
-        const y=12-Math.round((Math.abs(x)-30)/7)
-        const scale=Math.min(1,(y+59)/70,pitch/23)
-        const t=y-scale*(10+34*(j%2))
-        return `<g data-dock="${i}" data-face="${face}" data-status="${status}" data-stance="${stance}" transform="translate(${x} ${t}) scale(${scale})">
-          <title>${u} · ${stance} · ${status} · ${count}</title>
-          <path d="M0 7v7"/>${shells[status]}${devices[stance]}</g>`
-      })
-    })
-    return `<g transform="translate(180 ${top})" fill="none" stroke="#b6c6ee" stroke-linejoin="round" stroke-width="1.5">
-      <path d="M-165 1 -30 20H30L165 1 33 27H-33Z" fill="#323858"/>
-      <path d="M-20 13 -9 6H9L20 13V31L9 38H-9L-20 31Z" fill="#182442"/>
-      <text text-anchor="middle" fill="#cfddff" stroke="none" y="27" font-size="14">${i}</text>${towers.join('')}</g>`
-  }
-  return svg(`<ellipse cx="170" cy="574" rx="335" ry="103" fill="url(#planet)" stroke="#9de5ff" stroke-width="3"/>
-    <path d="M173 480V0M187 480V0" stroke="#8096ca" fill="none"/>${groups.map(station).join('')}
-    <g class="cab" stroke="#fff" transform="translate(180 433)"><path d="M-10 8V-8L0-15 10-8V8L0 14Z" fill="#95eee9"/>
-    <rect x="-6" y="-6" width="12" height="9" rx="3" fill="#133b58"/><path d="M-5 16v7M0 16v10M5 16v7"/></g>`,'Mondrian · Earth to orbit')
+
+// A milestone has a stable longitude. Latitude measures distance
+// travelled, including forks. The needle follows the next actual leg.
+export function course(stops){
+  let y=0
+  return stops.map(({id,title,requires=[]},i)=>{
+    const hash=[...(id??title)].reduce((h,c)=>Math.imul(31,h)+c.charCodeAt(0)|0,17)
+    if(i)y-=94+12*requires.length+Math.abs(hash%27)
+    return [i?hash%71:0,y]
+  })
 }
-const point=(i,n)=>[180+100*Math.sin(i/2),30+440*i/Math.max(1,n-1)]
-export function road(stops) {
-  const xy=stops.map((_,i)=>point(i,stops.length))
-  const ribbon=xy.map(p=>p.join(',')).join(' ')
-  const nodes=stops.map((s,i)=>`<g transform="translate(${xy[i].join(' ')})">
-    <circle r="5" stroke="#d9ecff" fill="${s.reached?'#90eee1':'#242842'}"/>
-    ${s.stars.length?'<path d="M22-7l2 5 5 2-5 2-2 5-2-5-5-2 5-2Z" fill="#ffe3a4"/>':''}</g>`).join('')
-  return svg(`<g stroke-linejoin="round" fill="none"><polyline points="${ribbon}" stroke="#9992dc" stroke-width="16"/>
-    <polyline points="${ribbon}" stroke="#203459" stroke-width="13"/><polyline points="${ribbon}" stroke="#aab3da" stroke-width="1.6" stroke-dasharray="3 4"/></g>${nodes}
-    <g class="wanderer" stroke="#ffeac7" stroke-width="2" transform="translate(${xy[0].join(' ')})">
-      <path d="M-5-12 -9 0M3-12 7 0M10 1V-21"/><path fill="#eb8758" d="M-9-24Q0-35 6-23L10-7 -13-4Z"/>
-      <circle cy="-28" r="8" fill="#ffdaa2"/><path d="M-6-29h12" stroke="#423b5a" stroke-width="5"/></g>`,'Bifrost · the milestone road')
+export function road(stops,points){
+  const glyph='<path d="M0-13L3-3L13 0L3 3L0 13L-3 3L-13 0L-3-3Z"/>'
+  return `<svg class="starMap" viewBox="-112 -290 224 580" ${trace} aria-hidden="true">
+    <g class="chartStars"><polyline points="${points.join(' ')}" stroke-dasharray="2 5" stroke-width="1.4"/>
+    ${stops.map((s,i)=>`<g data-star="${i}" transform="translate(${points[i]})">
+      <circle r="19" stroke-dasharray="1 4"/><g fill="${s.reached?'currentColor':'var(--bg)'}">${glyph}</g>
+      ${range(s.stars.length,j=>`<circle cx="${Math.cos(j*2.4)*(26+j)}" cy="${Math.sin(j*2.4)*(26+j)}" r="2"/>`)}
+      </g>`).join('')}</g>
+    <g class="wanderer"><circle r="31" stroke-width="1.4"/>
+      <path class="needle" fill="var(--accent)" stroke="none" d="M0-48L-7-26L0-30L7-26Z"/></g>
+    </svg>`
 }
-export function move(scene,i,n){
-  const a=Math.floor(i),b=Math.ceil(i)
-  const between=(x,y)=>x+(i-a)*(y-x)
-  const cab=scene.querySelector('.cab')
-  if(cab)cab.setAttribute('transform','translate(180 '+(altitude(i)-5)+')')
-  const walker=scene.querySelector('.wanderer')
-  if(walker)walker.setAttribute('transform','translate('+point(a,n).map((x,k)=>between(x,point(b,n)[k])).join(' ')+')')
+export function navigate(svg,points,progress){
+  const i=Math.min(points.length-1,Math.floor(progress))
+  const [x,y]=points[i], [a,b]=points[i+1]??points[i]
+  const t=progress-i, current=x+(a-x)*t
+  svg.querySelector('.chartStars').setAttribute('transform',`translate(0 ${-y-(b-y)*t})`)
+  svg.querySelector('.wanderer').setAttribute('transform',`translate(${current} 0)`)
+  const needle=svg.querySelector('.needle')
+  needle.style.display=i+1===points.length?'none':''
+  needle.setAttribute('transform',`rotate(${Math.atan2(a-x,y-b)*180/Math.PI})`)
 }

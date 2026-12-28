@@ -93,10 +93,9 @@ operation and three directions together on narrow displays.
 
 **Findings**
 
-- Mondrian rises from Earth through carriers and signatures, equations, classes and edges to the parallels between families. Follow the cable by scrolling, or jump to a dock. Start with our contributions. Turn off Novel only to include the upstream declarations.
-- Filter independently by status, stance and variance. Each occupied combination attaches to the station at its own face. A finished module marks a proof, instruments a check, scaffolding a conjecture, an empty port an open question and a crossed frame a withdrawal. A dish points to a new finding, a beacon warns of a contradiction and a mirror reflects a restatement.
-- Show experimental scope and failures beside their actual inputs. A checked sample describes those cases. Promote a book law to a finding only for a counterexample without a public report. A reference can lead to a law without making it a finding.
-- Follow Bifrost through reached and planned milestones. Each star travels with the question its milestone could settle. Keep unmatched questions beyond the last stop. Explain what could fill an open corner, what we know and why it matters.
+- Open Mondrian at the Earth's surface. Start with a centred elevator and move in until its cable lines up with the findings on the left. Each finding has a stop. Birds mark carriers, clouds mark laws, planes mark classes, satellites and stations mark edges, and stars mark parallels. Select the lift to jump between levels.
+- Use the Atlas palette. Filter by status and start with Novel on. Switching it off includes upstream declarations. Variance can change the direction of a glyph. Errata collects corrections.
+- Start Bifrost at the lowest star. Point the compass along each leg to the next milestone. Link a reached milestone to the change itself and let readers explore its full scope today. Keep each question with the step that could settle it and unmatched questions beyond the last stop. Explain what could fill an open corner, what we know and why it matters.
 - Errata puts the reading beside its correction at the level of the affected law or class. Every finding has a shareable route and a path into Orion or Atlas.
 
 **Claims and witnesses**

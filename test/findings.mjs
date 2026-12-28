@@ -2,8 +2,10 @@
 // page generators or their membership and status predicates.
 import assert from 'node:assert/strict'
 import {catalogue as c, lawAddress, lawReadings} from '../dist/data.js'
-import {inventory,citation} from '../dist/findings.js'
-import {docks} from '../dist/stations.js'
+import {inventory,citation,journey} from '../dist/findings.js'
+import {course,dock} from '../dist/stations.js'
+import {reading,stop} from './review.mjs'
+import {novel,upstream,road} from './reviewed.mjs'
 import {card,itinerary,matches} from '../dist/elevator.js'
 import {readRoute, writeRoute} from '../dist/model.js'
 import {esc} from '../dist/markup.js'
@@ -143,7 +145,13 @@ for(const [base,slot] of Object.entries(a.slots)){
 function auditRoad(plan){
   const seen=new Set(),placed=new Set()
   const byId=new Map(rows.map(r=>[r.id,r]))
-  assert(plan.milestones.length)
+  assert.deepEqual(plan.milestones.map(m=>m.id),Object.keys(road))
+  const points=course(plan.milestones)
+  for(const [i,[x,y]] of points.entries()){
+    if(i)assert(y<points[i-1][1])
+    assert(Math.abs(x)<100)
+  }
+  assert.notDeepEqual(points,course(plan.milestones.map(m=>({...m,id:m.id+'-changed'}))))
   let ahead=false
   for(const m of plan.milestones){
     assert(m.id && !seen.has(m.id) && m.title && m.summary && m.entities.length)
@@ -156,6 +164,8 @@ function auditRoad(plan){
       assert(roadmap.has(id)&&!placed.has(id),id)
       placed.add(id)
     }
+    for(const k of road[m.id].requires)assert(m.requires.includes(k),'Missing dependency '+m.id+' → '+k)
+    assert.deepEqual(stop(m,seen.size,byId),road[m.id],m.id)
     seen.add(m.id)
   }
   const open=atlas.slices.find(s=>s.id==='cube').cells.filter(t=>!t.methods.length).map(t=>t.id)
@@ -163,21 +173,39 @@ function auditRoad(plan){
   for(const id of open)for(const field of ['fill','known','why'])assert(plan.corners[id][field]?.trim())
   assert.deepEqual(itinerary(rows.filter(r=>roadmap.has(r.id))).flatMap(m=>m.stars.map(s=>s.id)).sort(),[...roadmap].sort())
 }
-auditRoad(findings.journey)
-for(const change of [j=>j.milestones[0].requires.push(j.milestones[1].id),j=>j.milestones[0].entities.push('law/X/Y'),
+auditRoad(journey)
+for(const change of [j=>j.milestones[1].requires.pop(),j=>j.milestones[0].entities.pop(),j=>j.milestones[0].requires.push(j.milestones[1].id),j=>j.milestones[0].entities.push('law/X/Y'),
      j=>j.milestones[0].unlocks.push('note/left-regular'),j=>delete Object.values(j.corners)[0].why]){
-  const j=structuredClone(findings.journey)
+  const j=structuredClone(journey)
   change(j)
   assert.throws(()=>auditRoad(j))
 }
+function reviewed(records){
+  const byId=new Map(records.map(r=>[r.id,r]))
+  for(const [key,group] of [['novel',novel],['upstream',upstream]]){
+    for(const id of Object.keys(group)){
+      assert(byId.has(id),'Missing '+key+' finding '+id)
+      assert.equal(byId.get(id).novel,key==='novel','Changed novelty '+id)
+    }
+  }
+  for(const r of records)
+    assert.equal(reading(r,byId),(r.novel?novel:upstream)[r.id],'Changed finding text '+r.id)
+}
+reviewed(rows)
+const first=rows.find(r=>r.novel)
+assert.throws(()=>reviewed(rows.filter(r=>r!==first)),/Missing novel finding/)
+assert.throws(()=>reviewed(rows.map(r=>r===first?{...r,novel:false}:r)),/Changed novelty/)
+assert.throws(()=>reviewed(rows.map(r=>r===first?{...r,text:'Invented narrative'}:r)),/Changed finding text/)
 for(const floor of [0,1,2,3,4]){
   const rs=rows.filter(r=>r.floor===floor)
-  assert.equal(docks(rs).reduce((n,r)=>n+r.count,0),rs.length)
-  for(const k of ['status','stance','universe']){
-    for(const choice of new Set(rs.map(r=>r[k]))){
-      const selected=rs.filter(r=>matches(r,{[k]:choice}))
-      if(k!=='universe'||!choice.includes(' · '))assert(selected.length && selected.every(r=>r[k].includes(choice)))
-    }
+  const art=[['bird'],['cloud'],['plane'],['satellite','station'],['star']][floor]
+  for(const row of rs){
+    assert(art.some(name=>dock(row).includes('data-dock="'+name+'"')),row.id)
+    assert.equal(dock(row).includes('scale(-1'),row.universe.includes('Contravariant'))
+  }
+  for(const status of new Set(rs.map(r=>r.status))){
+    const selected=rs.filter(r=>matches(r,{status}))
+    assert(selected.length && selected.every(r=>r.status===status))
   }
 }
 const extraLaw=lawBook.blocks.flatMap(b=>b.definitions.map(d=>'law/'+(b.owner.class??b.owner.set??b.owner.presentation)+'/'+d.name)).find(id=>!expected.has(id))
