@@ -92,9 +92,28 @@ fill v op (Law n ps ts) = Law n (concatMap premise ps) (fmap term ts)
     premise (Strict t) = [Strict (term t)]
     premise (Transformation k t) = [Transformation k (term t)]
 
+-- The subjects of a multiparameter class can include ordinary key or
+-- environment types. The highest constructor arity chooses the page.
+universes :: M.Map Text Int
+universes = M.fromList [(D.classLabel (D.classId d),maximum [arity k | Binder _ k <- D.parameters d])
+                       | d <- D.declarations]
+  where arity T.Type = 0
+        arity (T.Arrow _ _ b) = 1 + arity b
+
+-- Only a value occurrence of composed unary constructors counts. A
+-- dictionary premise or a constructor applied to a tuple is insufficient.
+composition :: Ty -> Bool
+composition = go []
+  where
+    go fs (Quant _ bs _ t) = go ([v | Binder v (T.Arrow _ T.Type T.Type) <- bs] ++ fs) t
+    go fs (Fix _ _ t) = go fs t
+    go fs (App h xs) = any (go fs) xs || case (h,xs) of
+      (Var f,[App (Var g) [_]]) -> f `elem` fs && g `elem` fs
+      _ -> False
+
 report :: (Ty -> Text) -> Value
 report key = object ["bags" .= map bag (M.toAscList groups),
-  "members" .= M.map describe members,
+  "subjects" .= universes, "members" .= M.map describe members,
   "families" .= M.fromList [(n,object ["prototype" .= label p,
       "fillers" .= nub [identity m | (m,_) <- groups M.! (S.signatures M.! p),original m /= Nothing]])
       | OperationSlot n _ <- claims, (target,p) <- supplied,n==target], "lengths" .= S.axis,
@@ -136,6 +155,7 @@ report key = object ["bags" .= map bag (M.toAscList groups),
     count m = supplier m >>= (`M.lookup` measurements) >>= S.classify
     symbol k = case k of S.Times -> "×"; S.Plus -> "+"; S.Minimum -> "min"; S.Maximum -> "max" :: Text
     describe m = object $ ["class" .= owner m, "name" .= method m, "operation" .= operation m,
+      "composition" .= composition (snd (shape m)),
       "basis" .= (case (original m,source m) of
            (Just _,_) -> "declared"; (_,Just _) -> "slot"; _ -> "derived" :: Text)] ++
       ["source" .= label k | Just k <- [source m]] ++

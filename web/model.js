@@ -2,128 +2,22 @@
 // a page, independent of the displayed concept and its operation names.
 import { byId, initialPoint, pairs } from './space.js'
 import { candidates, renames, current, proposed, hasLayers } from './hierarchy.js'
-import { operationId, slices, entries, pairings, sourceRoots, structuralLinks } from './data.js'
+import { atlas, operationId, slices, entries, pairings, sourceRoots, structuralLinks } from './data.js'
 
-export const pages = [
-  {
-    id: 'algebra',
-    title: 'Algebra',
-    start: 'Semigroup',
-    hint: 'Associativity and identity',
-    slots: ['Semigroup', 'Monoid'],
-  },
-  {
-    id: 'functor',
-    title: 'Functor',
-    start: 'Applicative',
-    hint: 'Variance, alignment, traversal and context',
-    slots: [
-      'Functor',
-      'Alt',
-      'Apply',
-      'Plus',
-      'Applicative',
-      'Alternative',
-      'Foldable',
-      'Traversable',
-      'Foldable1',
-      'Traversable1',
-      'Contravariant',
-      'Divise',
-      'Decide',
-      'Divisible',
-      'Conclude',
-      'Decidable',
-      'Extend',
-      'Comonad',
-      'Invariant',
-      'Inply',
-      'Inplicative',
-      'Inalt',
-      'Inplus',
-      'Internative',
-      'Unzip',
-      'Zip',
-      'Repeat',
-      'Semialign',
-      'Align',
-      'Unalign',
-      'Crosswalk',
-      'Keyed',
-      'Key.Zip',
-      'ZipWithKey',
-      'Lookup',
-      'Indexable',
-      'Adjustable',
-      'FoldableWithKey',
-      'FoldableWithKey1',
-      'TraversableWithKey',
-      'TraversableWithKey1',
-      'FunctorWithIndex',
-      'FoldableWithIndex',
-      'TraversableWithIndex',
-      'SemialignWithIndex',
-      'ZipWithIndex',
-      'RepeatWithIndex',
-      'Filterable',
-      'Witherable',
-      'FilterableWithIndex',
-      'WitherableWithIndex',
-      'Distributive',
-      'Representable',
-      'Adjunction',
-      'Contra.Representable',
-      'Contra.Adjunction',
-      'ComonadApply',
-      'ComonadEnv',
-      'ComonadStore',
-      'ComonadTraced',
-    ],
-  },
-  {
-    id: 'composition',
-    title: 'Functor composition',
-    start: 'Monad',
-    hint: 'Sequencing and context',
-    slots: [
-      'Functor',
-      'Applicative',
-      'Apply',
-      'Extend',
-      'Comonad',
-      'Alternative',
-      'Monad',
-      'Bind',
-      'MonadPlus',
-      'MonadFail',
-      'MonadFix',
-      'MonadZip',
-    ],
-  },
-  {
-    id: 'profunctor',
-    title: 'Profunctor',
-    start: 'Profunctor',
-    hint: 'Two parameters, categories and arrows',
-    slots: [
-      'Profunctor',
-      ...['Strong','Choice','Costrong','Cochoice','Closed','Traversing','Mapping',
-          'ProductProfunctor','SumProfunctor'].filter(id => entries[id]),
-      'Functor',
-      'Bifunctor',
-      'Bifoldable',
-      'Bitraversable',
-      'Semigroupoid',
-      'Category',
-      'Arrow',
-      'ArrowZero',
-      'ArrowChoice',
-      'ArrowApply',
-      'ArrowLoop',
-      'ArrowPlus',
-    ],
-  },
+const {subjects} = atlas.parallel
+const pageKinds = [
+  ['Algebra','Semigroup','Type'],
+  ['Functor','Applicative','Type → Type'],
+  ['Profunctor','Profunctor','Type → Type → Type'],
 ]
+export const pages = pageKinds.map(([title,start,hint],arity)=>{
+  const members = Object.keys(subjects).filter(k=>subjects[k]===arity)
+  // A prerequisite over a different kind is drawn in context. Its
+  // canonical page remains the one determined by its own parameter.
+  const visible = new Set(members)
+  for(const k of visible) for(const parent of entries[k].parents) visible.add(parent)
+  return {id:title.toLowerCase(),title,start,hint,members,slots:[...visible]}
+})
 export const libraries = Object.keys(sourceRoots)
 const owners = new Map(Object.entries(pairings).map(([id, form]) => [form, id]))
 export const slotOf = (id) => owners.get(id) ?? id
@@ -133,9 +27,7 @@ export function locate(id, preferred) {
   const slot = slotOf(id)
   if (candidates.has(slot)) return pageById('functor')
   if (preferred?.slots.includes(slot)) return preferred
-  // Preserve the original canonical destination of shared composition slots.
-  if (slot === 'Comonad' || slot === 'Extend') return pageById('composition')
-  return pages.find((p) => p.slots.includes(slot))
+  return pages.find(p=>p.members.includes(slot))
 }
 
 // An applied predicate such as Functor (p a) does not make p a Functor.

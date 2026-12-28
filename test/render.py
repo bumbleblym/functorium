@@ -3650,7 +3650,7 @@ def check_hierarchy(browser, url):
         page.locator("#toOrion").click()
         assert proposed.get_attribute("aria-pressed") == "true"
         page.locator("#branch").click()
-        page.locator('#branchMenu [data-extra][data-branch~="Branch"]').click()
+        page.locator('#branchMenu [data-branch="Choice"]').click()
         page.locator(".node[data-slot=Branch]:not(.offstage)").click()
         assert "left distribution" in page.locator(".proposalList").text_content()
         if w < 500:
@@ -3716,7 +3716,7 @@ def check_hierarchy(browser, url):
         details.locator('[data-operation="shape/phantom"]').click()
         page.locator('#tableView .operationFocus').wait_for()
         assert "phantom" in page.locator('#tableView .operationFocus').text_content()
-        fresh_document(page, url + f"?withdraw={w}#orion=composition&layer=proposed&selected=MonadZip")
+        fresh_document(page, url + f"?withdraw={w}#orion=functor&layer=proposed&selected=MonadZip")
         page.locator(".node.retiring[data-slot=MonadZip]").wait_for()
         assert "Parallel comprehensions" in page.locator(".proposalList").text_content()
         if w < 500:
@@ -3784,7 +3784,7 @@ def check_branches(browser, url):
         page.locator("#branch").wait_for()
         page.evaluate("document.fonts.ready")
         nodes = page.locator("#nodes .node")
-        assert nodes.count() == 60
+        assert nodes.count() == sum(n==1 for n in json.loads(Path("dist/catalogue.json").read_text())["atlas"]["parallel"]["subjects"].values())
         assert not page.locator(".node[aria-pressed=true]").count()
         assert page.locator('.node[data-slot="Applicative"]:not(.offstage)').count() == 1
         if w == 320:
@@ -3826,7 +3826,11 @@ def check_branches(browser, url):
         assert page.locator('[data-slot="Zip"]').is_disabled()
         assert page.locator('[data-slot="Key.Zip"]').is_enabled()
         page.locator("#branch").click()
-        page.locator('[data-branch="Keys"]').click()
+        page.locator('[data-branch="Composition"]').click()
+        assert page.locator('[data-slot="MonadFix"][data-family=member]').count()==1
+        assert page.locator('[data-slot="Alternative"][data-family=prerequisite]').count()==1
+        page.locator("#branch").click()
+        page.locator('[data-branch="Pairing"]').click()
         assert camera() != original and page.locator("#branchMenu").is_hidden()
         assert page.locator("#branch").evaluate("el => el === document.activeElement")
         assert page.locator("#details h1").text_content() == "Class hierarchy"

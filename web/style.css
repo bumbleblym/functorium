@@ -476,3 +476,9 @@ path.wire[data-level]:not([data-level=""]):not(.dep){stroke:var(--muted)}
 
 .node.operationSlot span{border:2px dotted var(--accent);border-radius:2em;font-style:italic}
 .wire[data-kind="slot"]{stroke-dasharray:3 4}
+
+#branchMenu{width:min(305px,calc(100vw - 32px));max-height:min(54vh,420px);overflow-y:auto}
+#branchMenu button{white-space:normal;overflow-wrap:anywhere;text-align:left}
+#branchMenu button[aria-pressed=true],.node[data-family=member] span{color:var(--accent);background:var(--accent-soft, color-mix(in srgb,var(--accent) 14%,var(--bg)))}
+.node[data-family=prerequisite] span{border-color:var(--accent)}
+.node[data-family=other]:not(:hover):not(.path){opacity:.35}

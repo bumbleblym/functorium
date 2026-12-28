@@ -5,7 +5,7 @@ import { setupOperations } from './operations.js'
 import { compareMethods, updateParallel, operationDetails, provisionGraph, tableView } from './atlas.js'
 import { byId, pairFor, vertices } from './space.js'
 import { separators, operations, providersOf, slices, entries, pairings, structuralLinks, contrasts, sourceRoots, papers, lawCredits, lawAddress, citationTitle, edition, targetLink, pinLink, quotesFor } from './data.js'
-import { compactLayout, nodeW, nodeH, branches, extraBranches, branchFrame, nearbyFrame } from './branches.js'
+import { compactLayout, nodeW, nodeH, branchesFor, branchFrame, nearbyFrame } from './branches.js'
 import { candidates, hasLayers, retired, supportLabels, proposalDetails, adjunctionDetails } from './hierarchy.js'
 import layouts from './orion.json' with { type: 'json' }
 import { pages, pageById, libraries, slotOf, locate, unionOf, graphLayer, readRoute, writeRoute } from './model.js'
@@ -594,7 +594,7 @@ function graphInsets() {
  if (small.matches) return {top:Math.max(top,short?52:64),bottom:Math.ceil(canvas.getBoundingClientRect().bottom-$('.bottomBar').getBoundingClientRect().top)+6}
  return {top:Math.max(top,short?56:72),bottom:short?60:72}
 }
-function fitGraph(){frameGraph(null)}
+function fitGraph(){branchName=null;drawBranch(state.page,false);frameGraph(null)}
 function frameSelection() {
  const selected=slotOf(state.selected)
  const slots=graph.page.id==='functor' && [selected,...new Set(unionOf(graph.page).edges.flatMap(e =>
@@ -698,7 +698,7 @@ function drawGraph() {
   resume.dataset.inspect = lastOperation
   resume.textContent = 'Inspect ' + operations.get(lastOperation).name
   resume.title = resume.textContent + ' and highlight its providers'
-  $('#branchPicker').hidden=page.id!=='functor'
+  drawBranch(page, reset)
   $('#page').innerHTML=icon('layers')+page.title+icon('down')
   for (const el of $$('[data-page]')) {
     if (el.dataset.page===page.id) el.setAttribute('aria-current','page')
@@ -708,7 +708,7 @@ function drawGraph() {
   for (const el of $$('[data-package]')) el.checked=!hidden.has(el.dataset.package)
   $('#allLibraries').disabled=!hidden.size
   const line=(dash,txt)=>'<span><svg width="28" height="10" viewBox="0 0 30 10" aria-hidden="true"><path d="M1 5h25" stroke="currentColor" stroke-width="1.5" '+(dash?'stroke-dasharray="4 4"':'')+'/><path d="M24 1l6 4-6 4" fill="currentColor"/></svg>'+txt+'</span>'
-  for(const el of $$('#branchMenu [data-extra]'))el.hidden=!alternate
+
   $('#wires').setAttribute('aria-label',alternate?'Proposed hierarchy. Select a class for the source and evidence of each arrow.':'Declared superclasses and conceptual extensions')
   $('#key').innerHTML=line(false,'Superclass')+(alternate ? line(true,'Proposal') : edges.some(e=>e.basis==='extension')?line(true,'Extension'):'')
   if(reset || changedSize())frameSelection()
@@ -739,15 +739,34 @@ $('#explore').addEventListener('click',e=>{
   if (!control.isConnected) $('#layerPicker [aria-pressed=true]').focus()
 })
 $('#branch').innerHTML='Branches'+icon('down')
-$('#branchMenu').innerHTML='<button data-branch="">Fit all</button>'+Object.keys(branches).map(name=>
-  '<button data-branch="'+esc(name)+'">'+esc(name)+'</button>').join('')
-$('#branchMenu').insertAdjacentHTML('beforeend',Object.keys(extraBranches).map(n=>
-  '<button hidden data-extra data-branch="'+esc(n)+'">'+esc(n)+'</button>').join(''))
+let branchName
+function drawBranch(page,reset) {
+  const groups=branchesFor(page,state.layer)
+  if(reset || !groups.has(branchName))branchName=null
+  const selected=groups.get(branchName)
+  $('#branchPicker').hidden=!groups.size
+  const menu=$('#branchMenu')
+  if(menu.groups!==groups) {
+    menu.groups=groups
+    menu.innerHTML='<button data-branch="">Fit all</button>'+[...groups.keys()].map(name=>
+      '<button data-branch="'+esc(name)+'">'+esc(name)+'</button>').join('')
+  }
+  for(const btn of menu.children)btn.setAttribute('aria-pressed',String(btn.dataset.branch===(branchName??'')))
+  for(const {el} of graph.labels) {
+    const k=el.dataset.slot
+    el.dataset.family=!selected?'':selected.family.has(k)?'member':selected.support.has(k)?'prerequisite':'other'
+  }
+  canvas.classList.toggle('branchActive',!!selected)
+  if(selected)$('#branch').title=branchName+' · Highlighted members, outlined prerequisites'
+  else $('#branch').removeAttribute('title')
+}
 $('#branchMenu').onclick=e=>{
   const option=e.target.closest('[data-branch]')
   if(!option)return
   closeMenus()
-  frameGraph(branches[option.dataset.branch] ?? extraBranches[option.dataset.branch])
+  branchName=option.dataset.branch
+  drawBranch(state.page,false)
+  frameGraph(branchesFor(state.page,state.layer).get(branchName)?.slots)
   $('#branch').focus()
 }
 $('#libraryMenu').innerHTML='<div class="menuTitle">Libraries<button id="allLibraries">Show all</button></div>'+
@@ -987,7 +1006,7 @@ function guide(){
  '<h3>Proposed hierarchy</h3><p>Switch layers without moving the classes. Choose a class to inspect each arrow and its previous level. Dimmed, struck-through names are proposed removals. Optics arrows mean “works as”.</p>'+
  '<p>Short dashes mark proposals. Longer dashes mark shared operation types, alternating dashes mark mapped laws, and heavy lines mark support for a named interpretation. An example can disprove agreement in another model.</p>'+
  '<h3>Operation slices</h3><p>Open the dropdown showing the current slice to switch slices. A solid underline on the cube marks a supplied operation. A dotted underline marks a unit alone. Select an operation to highlight its providers in Orion. Matching types can have different implementations.</p>'+
- '<h3>Pages and libraries</h3><p>Switch pages to explore different topics. On Functor, use Branches to zoom into a topic. Use Libraries to filter the Haskell hierarchy by package. Faint dashed outlines mark filtered classes. A selected path keeps its prerequisites visible across packages.</p>'+
+ '<h3>Pages and libraries</h3><p>Pages group classes by the kind of their parameter. Branches frame operation families, including inherited methods. Highlighted labels are members. Outlines mark their prerequisites. Use Libraries to filter the Haskell hierarchy by package. Faint dashed outlines mark filtered classes. A selected path keeps its prerequisites visible across packages.</p>'+
  '<h3>Equivalent presentations</h3><p>Switch presentations in the details panel. A ≃ label marks a presentation sharing its class’s position. The arrows always refer to the named class. Search and Compare include both forms and classes.</p>'+
  '<h3>Controls</h3><p>Drag to pan, scroll or pinch to zoom. Select the zoom percentage to return to the selected class. Press <kbd>0</kbd> to fit, <kbd>/</kbd> to search or <kbd>Esc</kbd> to close a panel. Share the URL to include your selection and filters.</p>'+
  '<h3>Sources and notation</h3><p>Each module name opens its own Haddock documentation. Definitions show one minimal implementation path with alternatives below it. Presentations are derived interfaces. Laws include defining equations and coherence checks, with equality understood extensionally. Examples show expected results in GHCi.</p>'+

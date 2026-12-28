@@ -106,9 +106,9 @@
         check(box(label).height < r.height && box(label).width < r.width, 'Hit area surrounds label')
       }
     }
-    for (const page of ['algebra', 'profunctor', 'composition', 'functor']) {
+    for (const page of ['algebra', 'profunctor', 'functor']) {
       navigate(page)
-      if (page === 'composition') {
+      if (page === 'functor') {
         click('[data-slot=MonadPlus]')
         check(all('.wire.dep').length === 5 && !$('.wire.dep[data-kind=conceptual]'), 'MonadPlus paths')
         dismiss()

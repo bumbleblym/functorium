@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { branches, branchFrame, extraBranches, nodeH, nodeW } from '../dist/branches.js'
+import { branchesFor, branchFrame, nodeH, nodeW } from '../dist/branches.js'
 import { separators, catalogue, entries, pairings, sourceRoots } from '../dist/data.js'
 import {
   pages,
@@ -18,7 +18,7 @@ const nearest = (id) => (id === 'Monad' ? 'Bind' : 'Monad')
 const read = (hash) => readRoute(hash, nearest)
 assert.deepEqual(
   pages.map((p) => p.title),
-  ['Algebra', 'Functor', 'Functor composition', 'Profunctor'],
+  ['Algebra', 'Functor', 'Profunctor'],
 )
 assert.equal(read('').page.id, 'functor')
 assert.equal(read('').operation,null)
@@ -52,15 +52,14 @@ for (const [page, ids] of Object.entries({
     'Foldable1',
     'Traversable1',
     'Sum pairing',
-  ],
-  composition: ['Bind', 'Monad', 'Extend', 'Comonad', 'Join', 'Unit & join', 'MonadPlus'],
+    'Bind', 'Monad', 'Extend', 'Comonad', 'Join', 'Unit & join', 'MonadPlus'],
   profunctor: ['Profunctor', 'Bifunctor', 'Bitraversable', 'Category', 'Arrow', 'Semigroupoid'],
 })) {
   for (const id of ids) assert.equal(locate(id).id, page, id)
 }
-assert.equal(locate('Functor', pageById('composition')).id, 'composition')
-assert(!pageById('functor').slots.includes('Bind'))
-assert(!pageById('functor').slots.includes('Monad'))
+assert(!pageById('composition'))
+for(const [id,arity] of Object.entries(catalogue.atlas.parallel.subjects))
+  assert.deepEqual(pages.filter(p=>p.members.includes(id)),[pages[arity]])
 for (const id of Object.keys(entries)) {
   assert(locate(id), id)
   for (let i = 0; i < 6; i++)
@@ -168,7 +167,18 @@ const right = Math.max(...Object.keys(nested.coords).map(id=>columns.coords[id][
 for (const id of ['Source','Target']) assert(columns.coords[id][0]-nodeW(id)/2>right)
 assert.equal(diagram(outer.filter(e=>e.from!=='OtherSide')).outline,undefined)
 const functor = pageById('functor')
-assert.deepEqual(new Set(Object.values(branches).flat()), new Set(functor.slots))
+const groups=layer=>branchesFor(functor,layer)
+for(const layer of ['current','proposed']){
+  const {family,support}=groups(layer).get('Composition')
+  for(const k of ['Monad','Bind','Comonad','Extend','Traversable','Crosswalk','Distributive','MonadPlus','MonadFix','MonadFail'])
+    assert(family.has(k),k)
+  for(const k of ['Bind × Apply','Bind × Zip'])assert.equal(family.has(k),layer==='proposed')
+  assert(!family.has('Alternative') && support.has('Alternative'))
+  assert(!groups(layer).has('Keys'))
+  assert(groups(layer).get('Pairing').family.has('Key.Zip'))
+  assert(groups(layer).get('Unit').family.has('Repeat'))
+  assert(groups(layer).get('Choice').family.has('Alt'))
+}
 assert.deepEqual(new Set(functor.slots.map(id => entries[id].pkg)), new Set([
   'base', 'semigroupoids', 'contravariant', 'invariant', 'functor-combinators', 'semialign',
   'keys', 'adjunctions', 'witherable', 'comonad', 'distributive', 'indexed-traversable',
@@ -181,7 +191,7 @@ for (const id of ['Key.Zip', 'Contra.Representable', 'Contra.Adjunction']) {
 }
 for (const compact of [false, true]) {
   const graph = unionLayout(functor,compact)
-  for (const group of [...Object.values(branches),...Object.values(extraBranches)]) {
+  for (const {slots:group} of [...groups("current").values(),...groups("proposed").values()]) {
     for (const [w, h] of [[300, 366], [382, 624], [462, 226], [918, 684]]) {
       const { x, y, scale } = branchFrame(graph, group, w, h)
       for (const id of group) {
@@ -198,7 +208,7 @@ import { graphLayer, unionOf } from '../dist/model.js'
 
 if (hasLayers) {
 
-  assert.deepEqual(new Set(Object.values(extraBranches).flat()),new Set(candidates.keys()))
+  for(const id of candidates.keys())assert(unionOf(functor).slots.includes(id))
   for (const compact of [false,true]) {
     const {coords,ranks} = unionLayout(functor,compact)
     assert.equal(coords.Invariant[1],Math.min(...Object.values(coords).map(p=>p[1])))
