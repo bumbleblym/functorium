@@ -360,7 +360,7 @@ if (hasLayers) {
       const base = slots.get('Traversable').equations
       for (const id of ['SingletonShape','AffineShape']) {
         const laws = slots.get(id).equations
-        assert.deepEqual(laws.map(l=>[l.name,l.expressions]),base.map(l=>[l.name,l.expressions]))
+        assert.deepEqual(laws.map(l=>[l.name,l.terms]),base.map(l=>[l.name,l.terms]))
         assert.match(proposalDetails(id),/Traversal in Haskell/)
         assert.doesNotMatch(equations(id),/ApplicativeTransformation/)
       }

@@ -47,7 +47,7 @@ def check(root):
     for field in ("name", "signature"):
         check_pin(field, lambda d: d["atlas"]["operations"][0].update({field: "changed"}))
     check_pin("version", lambda d: d["packages"].update(base="changed"))
-    check_pin("expression", lambda d: d["lawBook"]["blocks"][0]["definitions"][0].update(expressions=[]))
+    check_pin("term", lambda d: d["lawBook"]["blocks"][0]["definitions"][0].update(terms=[]))
     def facts(d):
         return d["lawBook"]["facts"]
     def work(d):

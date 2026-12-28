@@ -241,35 +241,35 @@ elaborate slot info cls transformation observe sig (Law labelName ps (Conclusion
             [xs] -> pure xs
             _ -> fail ("Select a unique instance of " ++ show c ++ " in " ++ TH.nameBase sig)
         methodAt ts c label
-      expr (Natural v) = TH.litE (TH.integerL (toInteger v))
-      expr (Variable v) = TH.varE (local v)
-      expr (Ref (_,Local v)) = TH.varE (local v)
-      expr (Ref (arg,Specialised c label _)) = apply c arg label
-      expr (Ref (Nothing,MethodRef c label))
+      term (Natural v) = TH.litE (TH.integerL (toInteger v))
+      term (Variable v) = TH.varE (local v)
+      term (Ref (_,Local v)) = TH.varE (local v)
+      term (Ref (arg,Specialised c label _)) = apply c arg label
+      term (Ref (Nothing,MethodRef c label))
         | c == cls, Just (_,op) <- slot, label == op =
             TH.appE (TH.varE 'P.runApplication) (TH.varE argument)
-      expr (Ref (arg,MethodRef c label)) = apply c arg label
-      expr (Ref (_,PresentationRef c label)) = case owner of
+      term (Ref (arg,MethodRef c label)) = apply c arg label
+      term (Ref (_,PresentationRef c label)) = case owner of
         [t] -> presentation t (primitive c label) label
         _ -> fail "Expected one presentation parameter"
-      expr (Ref (_,b@(Builtin _ (Global _ k)))) = do
+      term (Ref (_,b@(Builtin _ (Global _ k)))) = do
         q <- global b
         if b `elem` map builtin [QBoth,QFirst,QSecond,QFirstP,QSecondP,QRightArrow,QLeftArrow,QSplit]
           then pure (TH.AppTypeE (TH.VarE q) TH.ArrowT)
           else maybe TH.varE (const TH.conE) k q
-      expr (f :@ a) = TH.appE (expr f) (expr a)
-      expr (Lambda pats e) = TH.lamE (map (pat . fmap snd) (NE.toList pats)) (expr e)
+      term (f :@ a) = TH.appE (term f) (term a)
+      term (Lambda pats e) = TH.lamE (map (pat . fmap snd) (NE.toList pats)) (term e)
       -- A signature can be shared by presentations at different dictionaries.
       binding = TH.mkName ("_law_" ++ TH.nameBase sig ++ "_" ++ show cls)
       argument = TH.mkName "_slot"
       args = [TH.varP (local v) | ForAll ns <- ps, v <- toList ns]
-      sides = foldl equate (expr x) (map expr (y:rest))
+      sides = foldl equate (term x) (map term (y:rest))
       equate a b = [| same $a $b |]
       premise (Define v e) rhs =
-        TH.letE [TH.valD (TH.varP (local v)) (TH.normalB (expr e)) []] rhs
-      premise (Assuming a b) rhs = [| given $(equate (expr a) (expr b)) $rhs |]
-      premise (Strict e) rhs = [| given $(expr e) $rhs |]
-      premise (Transformation _ e) rhs = [| given $(expr e) $rhs |]
+        TH.letE [TH.valD (TH.varP (local v)) (TH.normalB (term e)) []] rhs
+      premise (Assuming a b) rhs = [| given $(equate (term a) (term b)) $rhs |]
+      premise (Strict e) rhs = [| given $(term e) $rhs |]
+      premise (Transformation _ e) rhs = [| given $(term e) $rhs |]
       premise ForAll{} rhs = rhs
   unless (length params == (if transformation then 2 else 1) * arity)
     (fail ("Wrong number of owner parameters for " ++ TH.nameBase sig))
@@ -288,7 +288,7 @@ elaborate slot info cls transformation observe sig (Law labelName ps (Conclusion
           [] -> [| ClassOwner $(dataToExpQ (const Nothing) cls) |]
           [k] -> [| SetOwner $(dataToExpQ (const Nothing) k) |]
           _ -> fail "Ambiguous proposal owner"
-        rhs = [| Sides (LawRef $subject (Text.pack n)) names $(expr x) $(expr y) |]
+        rhs = [| Sides (LawRef $subject (Text.pack n)) names $(term x) $(term y) |]
     pure $ case (slot,owner) of
       (Just _,[f]) ->
         let n' = TH.mkName ("slot_" ++ TH.nameBase sig)

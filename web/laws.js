@@ -499,7 +499,7 @@ function checkFindings(k,heads,observations,modelBase,expectations) {
 
 // Downloads may come from a different build. A proof must close every
 // goal in the referenced symbol-indexed term, without relying on its text.
-function proves({premises,expressions},steps) {
+function proves({premises,terms},steps) {
   const assumptions = premises.filter(p=>p.kind==='assuming').map(p=>p.contents)
   const equal = (a,b)=>JSON.stringify(a)===JSON.stringify(b)
   function check(d,x,y) {
@@ -513,8 +513,8 @@ function proves({premises,expressions},steps) {
       default: return false
     }
   }
-  return Array.isArray(steps) && steps.length>0 && steps.length===expressions.length-1 &&
-    steps.every((d,i)=>check(d,expressions[i],expressions[i+1]))
+  return Array.isArray(steps) && steps.length>0 && steps.length===terms.length-1 &&
+    steps.every((d,i)=>check(d,terms[i],terms[i+1]))
 }
 
 // A counterexample survives any scope. Agreement requires both a
@@ -619,7 +619,7 @@ export function projectLaw(tree,env,scope) {
     const {kind,contents:c} = node
     return {kind,contents:kind === 'ref' ? ref(c) : kind === 'match' ? [ref(c[0]),expand(c[1])] : expand(c)}
   }
-  const premises = expand(tree.premises), expressions = expand(tree.expressions)
+  const premises = expand(tree.premises), terms = expand(tree.terms)
   const spans = []
   function write(part) {
     if (typeof part === 'string') {
@@ -699,10 +699,10 @@ export function projectLaw(tree,env,scope) {
     if (kind === 'strict') write(['strict ',render(c),'  ⇒  '])
     if (kind === 'transformation') write([render(c[1]),' is ',env.transformation ?? 'an '+c[0],'  ⇒  '])
   }
-  write(join(expressions.map((e,i) => render(e,null,null,expressions.filter((_,j) => i !== j))),equality))
+  write(join(terms.map((e,i) => render(e,null,null,terms.filter((_,j) => i !== j))),equality))
   const equation = spans.map(s => typeof s === 'string' ? s : s[1]).join('')
-  const [dot,f,g] = binary(expressions[0])
-  const inverse = !premises.length && expressions.length === 2 && dot && dot === env.dot &&
-    head(f) && head(g) && head(expressions[1]) === env.identity
-  return {name:tree.name,premises,expressions,identifiers,spans,equation,...(inverse ? {kind:'leftInverse'} : {})}
+  const [dot,f,g] = binary(terms[0])
+  const inverse = !premises.length && terms.length === 2 && dot && dot === env.dot &&
+    head(f) && head(g) && head(terms[1]) === env.identity
+  return {name:tree.name,premises,terms,identifiers,spans,equation,...(inverse ? {kind:'leftInverse'} : {})}
 }

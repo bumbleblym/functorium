@@ -13,7 +13,7 @@ import qualified Data.Set as Set
 import qualified Functorium as C
 import Functorium.Constructors (known, origin, directionalWitnesses)
 import Functorium.ClassEntry (Note (..), attachDescriptions, resolveIdentifier, resolveLaw, Reference (..), method, fnId, (.:.))
-import Functorium.Law (LawF (Law), Conclusion (..), Expr (..), Premise (..))
+import Functorium.Law (LawF (Law), Conclusion (..), Term (..), Premise (..))
 import Data.List.NonEmpty (NonEmpty (..))
 import qualified Functorium.Declarations as D
 import qualified Functorium.InstanceAudit as Audit

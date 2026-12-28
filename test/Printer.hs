@@ -1,4 +1,4 @@
--- Printer fixtures run once. Skip optimising the literal expression trees.
+-- Printer fixtures run once. Skip optimising the literal term trees.
 {-# OPTIONS_GHC -O0 #-}
 {-# LANGUAGE OverloadedStrings #-}
 module Printer (checkPrinter) where
@@ -17,7 +17,7 @@ checkPrinter = do
       mapping = quoted QMap
       unit = quoted QUnit
       lam v = Lambda (v :| [])
-      pretty = renderExpr operator
+      pretty = renderTerm operator
       -- Equal precedences with conflicting or absent associativity.
       custom (Local "-") = Just (Operator 6 AssociatesLeft)
       custom (Local "##") = Just (Operator 4 AssociatesRight)
@@ -47,7 +47,7 @@ checkPrinter = do
     ] $ \(term,expected) -> check ("print " ++ show expected) (pretty term == expected)
   check "only quoted subtraction excludes a right section" $
     pretty (lam "x" (quoted QMinus :@ "x" :@ "y")) == "\\x -> x - y" &&
-    renderExpr custom (lam "x" (Ref (Local "-") :@ "x" :@ "y")) == "(- y)"
+    renderTerm custom (lam "x" (Ref (Local "-") :@ "x" :@ "y")) == "(- y)"
   let leftTree = dot :@ (dot :@ "f" :@ "g") :@ "h"
       rightTree = dot :@ "f" :@ (dot :@ "g" :@ "h")
   check "contrast both associations only inside the conclusion" $
@@ -68,7 +68,7 @@ checkPrinter = do
           (apply :@ "u" :@ (apply :@ "v" :@ "w")) ==
        "(u <*> v <*> w) <*> x ≡ u <*> (v <*> w)"
   check "mixed associativity on both sides and non-associative operators" $
-    map (renderExpr custom)
+    map (renderTerm custom)
       [apply :@ (otherOp :@ "x" :@ "y") :@ "z",otherOp :@ "x" :@ (apply :@ "y" :@ "z"),
        eq :@ (eq :@ "x" :@ "y") :@ (eq :@ "y" :@ "z")] ==
       ["(x ## y) <*> z","x ## (y <*> z)","(x == y) == (y == z)"]

@@ -93,7 +93,7 @@ and type signatures by class, presentation or transformation set.
 A name is local to exactly one owner. Class equations use methods.
 A presentation owns an equation exactly when the equation constrains
 a primitive it supplies. The identity of a primitive includes the
-dictionary that implements it. The same expression at a different
+dictionary that implements it. The same term at a different
 dictionary needs its own typed witness and provenance. An extension
 that inherits a primitive unchanged inherits its obligations too.
 Only the additional equations belong to the extension.
@@ -130,7 +130,7 @@ keyboard or touch reveals its quotations and the links derived from
 their pins.
 
 [LawExchange](src/Functorium/LawExchange.hs) produces the portable
-`lawBook`. Owner blocks hold expressions indexed into the symbol table.
+`lawBook`. Owner blocks hold terms indexed into the symbol table.
 A symbol carries its fixity and any special role determined by quoted
 identity. Only law sets need an explicit context mapping. A presentation’s
 class comes from its equivalence. Modules use the catalogue package
@@ -231,13 +231,13 @@ strictness and leastness still require separate arguments.
 The
 [core syntax](src/core/Functorium/Law/Syntax.hs) is independent of
 GHC, Aeson and the type reducer. A `LawF ref` has a name, a list of
-premises and a `Conclusion` with two mandatory expressions and any
-number of additional expressions. Adjacent expressions are equal.
+premises and a `Conclusion` with two mandatory terms and any
+number of additional terms. Adjacent terms are equal.
 Reject duplicate law names within each class, presentation or law set.
 
 For instance, Arrow’s identity law is
 `Law "Identity" [] (method "arr" :@ fnId =:= method "id")`.
-An expression is a variable, natural number, reference, application or lambda.
+A term is a variable, natural number, reference, application or lambda.
 `ForAll` binds the law variables. `Define` binds a local name after
 checking its body, so `both`, `route` and `none` carry their actual
 definitions. `Assuming`, `Strict` and `Transformation` record
@@ -247,8 +247,8 @@ variables, duplicate binders, unused variables and definitions, and
 out-of-scope local references. Use wildcards for unused pattern fields.
 
 A transformation premise gives a law set ID and the transformation
-expression. The catalogue declares each set once. Substitute the
-expression for the quantified `t` in each condition. Both sets require
+term. The catalogue declares each set once. Substitute the
+term for the quantified `t` in each condition. Both sets require
 naturality. `ApplicativeTransformation` preserves `pure` and `<*>`.
 Traversable1 uses `ApplyTransformation`, which preserves `<.>`.
 
@@ -267,7 +267,7 @@ to a `LawIdentifier`. Shared laws resolve in each presentation’s scope.
   Key each quote by its defining module and occurrence, and each
   method by its class and occurrence. Reject duplicate identities.
   GHC supplies constructor arity. Matches require the exact field
-  count. Expressions allow partial application. In `arr id ≡ id` the argument denotes function identity
+  count. Terms allow partial application. In `arr id ≡ id` the argument denotes function identity
   and the result denotes Category.id. In `first (arr f) = arr (first f)`
   only the first occurrence denotes a method at the abstract arrow.
 - `LocalName` refers to a preceding definition.
@@ -284,7 +284,7 @@ law. Leave deeper chains and premises at ordinary fixity. Exclude quoted subtrac
 Match subtraction, tuples, function composition and function identity
 by their quoted references, including when checking for inverse laws.
 
-The [codec](src/laws/Functorium/Law.hs) exports `premises` and `expressions`.
+The [codec](src/laws/Functorium/Law.hs) exports `premises` and `terms`.
 Each node has a `kind` and its children or value in `contents`. Derive
 `equation` by rendering and `identifiers` by folding in tree order,
 including repeated references, constructors and local uses. In an

@@ -17,7 +17,7 @@ import qualified Functorium.Identifiers as C
 import Functorium.Law (Quotation (..))
 import qualified Functorium.Law as C
 
--- | The same expression language is used on both sides of name resolution.
+-- | The same term language is used on both sides of name resolution.
 data Reference = Method Text | Qualified C.ClassId Text | LocalName Text
                | At Argument C.ClassId Text
                | Presented Text | Function Quotation
@@ -28,30 +28,30 @@ data Argument = Slot String | Fixed Name | Argument :$ Argument
 infixl 9 :$
 instance IsString Argument where fromString = Slot
 
-at :: Argument -> C.ClassId -> Text -> Expression
+at :: Argument -> C.ClassId -> Text -> AuthoredTerm
 at arg c n = C.Ref (At arg c n)
 
 type Statement = C.LawF Reference
-type Expression = C.Expr Reference
+type AuthoredTerm = C.Term Reference
 
-method :: Text -> Expression
+method :: Text -> AuthoredTerm
 method = C.Ref . Method
 
-fn :: Quotation -> Expression
+fn :: Quotation -> AuthoredTerm
 fn = C.Ref . Function
 
 infix 1 =:=
-(=:=) :: Expression -> Expression -> C.Conclusion Expression
+(=:=) :: AuthoredTerm -> AuthoredTerm -> C.Conclusion AuthoredTerm
 x =:= y = C.Conclusion x y []
 
-fnId :: Expression
+fnId :: AuthoredTerm
 fnId = fn QId
 
 infixr 8 .:.
-(.:.) :: Expression -> Expression -> Expression
+(.:.) :: AuthoredTerm -> AuthoredTerm -> AuthoredTerm
 f .:. g = fn QDot C.:@ f C.:@ g
 
-lam :: C.Pattern Reference -> Expression -> Expression
+lam :: C.Pattern Reference -> AuthoredTerm -> AuthoredTerm
 lam x = C.Lambda (x :| [])
 
 -- | Unqualified methods must have an unambiguous declaration in scope.

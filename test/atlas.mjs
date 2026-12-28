@@ -157,7 +157,7 @@ const { pairs, interactions, statuses, missingComparison, disagreements, roundTr
   assert.throws(()=>projectCatalogue(missing),/Unbacked disagreement/)
   const variable = contents=>({kind:'variable',contents})
   const [x,y] = ['x','y'].map(variable)
-  const term = {expressions:[x,y],premises:[{kind:'assuming',contents:[x,y]}]}
+  const term = {terms:[x,y],premises:[{kind:'assuming',contents:[x,y]}]}
   const witness = (kind,pair,right='0',steps=[{kind:'hypothesis',contents:0}])=>
     witnessResult({left:'0',right,scope:{kind,contents:[kind==='proof'?steps:'Bool',pair]}},term)
   for (const [kind,level] of [['exhaustive','Checked'],['proof','Proved']]) {
@@ -1104,7 +1104,7 @@ function auditBook(classes) {
       }
       const failures = new Set()
       for (const {owner,definitions} of blocks) for (const def of definitions) {
-        assert.deepEqual(Object.keys(def).sort(),['expressions','name','premises'])
+        assert.deepEqual(Object.keys(def).sort(),['name','premises','terms'])
         const id = Object.values(owner)[0]
         const k = JSON.stringify([id,def.name])
         const rows = written.get(k) ?? []
@@ -1368,7 +1368,7 @@ function references(law) {
         for (const n of inner) if (!scope.has(n)) assert(used.delete(n),law.name+' unused '+n)
         return
       }
-      default: assert.fail('Unknown expression ' + kind)
+      default: assert.fail('Unknown term ' + kind)
     }
   }
   for (const {kind,contents} of law.premises) {
@@ -1394,8 +1394,8 @@ function references(law) {
       default: assert.fail('Unknown premise ' + kind)
     }
   }
-  assert(law.expressions.length >= 2)
-  law.expressions.forEach(t => term(t))
+  assert(law.terms.length >= 2)
+  law.terms.forEach(t => term(t))
   checkUsed(vars)
   checkUsed(locals)
   return refs
@@ -1404,10 +1404,10 @@ function references(law) {
 {
   for (const law of allLaws) {
     assert.deepEqual(references(law),law.identifiers,law.name)
-    const [lhs,rhs] = law.expressions
+    const [lhs,rhs] = law.terms
     const [partial,g] = lhs.kind === 'apply' ? lhs.contents : []
     const [dot,f] = partial?.kind === 'apply' ? partial.contents : []
-    const inverse = law.premises.length === 0 && law.expressions.length === 2 &&
+    const inverse = law.premises.length === 0 && law.terms.length === 2 &&
       f?.kind === 'ref' && g?.kind === 'ref' && dot.kind === 'ref' && dot.contents.kind === 'builtin' &&
       dot.contents.name === '.' && dot.contents.module === identity.module &&
       rhs.kind === 'ref' && rhs.contents.kind === 'builtin' && rhs.contents.name === 'id' &&
@@ -1415,7 +1415,7 @@ function references(law) {
     assert.equal(law.kind === 'leftInverse',inverse,law.name)
   }
   const ref = contents => ({kind:'ref', contents})
-  assert.deepEqual(lawOf('Arrow','Identity').expressions, [
+  assert.deepEqual(lawOf('Arrow','Identity').terms, [
     {kind:'apply', contents:[ref({kind:'method', class:'Arrow', name:'arr'}), ref(identity)]},
     ref(categoryId),
   ])
@@ -1434,9 +1434,9 @@ function references(law) {
   }
   for (const [cls,n] of [['MonadZip','Information preservation'],['Indexable','Present keys']])
     assert(lawOf(cls,n).premises.some(p => p.kind === 'assuming'))
-  assert.equal(lawOf('MonadPlus','Monoid identity').expressions.length,3)
-  for (const side of ['some','many']) assert.equal(lawOf('Alternative','Repetition (least solutions) · '+side).expressions.length,2)
-  const zip = lawOf('ZipWithKey','Keyed pairing').expressions[0]
+  assert.equal(lawOf('MonadPlus','Monoid identity').terms.length,3)
+  for (const side of ['some','many']) assert.equal(lawOf('Alternative','Repetition (least solutions) · '+side).terms.length,2)
+  const zip = lawOf('ZipWithKey','Keyed pairing').terms[0]
   const lambda = zip.contents[0].contents[0].contents[1]
   assert.equal(lambda.kind, 'lambda')
   assert.deepEqual(lambda.contents[0], ['k','a','b'].map(contents => ({kind:'parameter', contents})))

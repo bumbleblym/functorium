@@ -842,7 +842,7 @@ checkCatalogue = do
         _ -> p
       withoutMethod c = c { clsMethods = filter ((/= "fmap") . fst) (clsMethods c) }
       withoutSections p = p { pkgModules = [m { modSections = [] } | m <- pkgModules p] }
-      terms = Map.fromList [(LawRef (ClassOwner c) (M.name l),l)
+      lawIndex = Map.fromList [(LawRef (ClassOwner c) (M.name l),l)
                            | (Class c,t) <- Map.toList (concepts catalogue), l <- laws (documentation t)]
       ref = LawRef (ClassOwner Functor) "Identity"
       statement d = EditorialStatement "An independent argument." (d :| []) exampleEdition
@@ -1024,16 +1024,16 @@ checkCatalogue = do
     let sampleFor fs = (sample [good { docDisposition = Written ref f (review "fmap id = id") } | f <- fs])
           { ourStatements = [statement (ExpectationFor "proof" (LawSubject ref) Differs)] }
         observation = Observation (LawSubject ref) ["Example"] "x = 0" "proof" "0" "error" Sampled
-        verify record t = () <$ validateEvidence terms (\r h -> r == ref && h == ["Example"]) record [t]
+        verify record t = () <$ validateEvidence lawIndex (\r h -> r == ref && h == ["Example"]) record [t]
         reading = sampleFor [Required]
         named = Only (NamedHead "Example" [] :| [])
-        decision fs = (Map.! ref) <$> decisions terms (sampleFor fs) [observation]
+        decision fs = (Map.! ref) <$> decisions lawIndex (sampleFor fs) [observation]
         fails fs = (violations <$> decision fs) == Right [["Example"]]
     in verify reading observation == Right () && fails [Required] && fails [Ideal,named] &&
        (violations <$> decision [Ideal]) == Right [] &&
        let heads = NamedHead "Example" [] :| []
            scoped = sampleFor [Required,UpToLaziness heads]
-           result xs = (Map.! ref) <$> decisions terms scoped xs
+           result xs = (Map.! ref) <$> decisions lawIndex scoped xs
            level xs = fmap (fst . (`atCarrier` ["Other"])) (result xs)
            match headId = observation { caseInstance = [headId], caseRight = "0" }
        in level [match "Example"] == Right ByLaws &&
@@ -1093,8 +1093,8 @@ checkCatalogue = do
     in tamperedDomain finite && tamperedDomain (proof derivation pair) &&
        prove (proof derivation pair) positive == Right (Proved,Passed) &&
        prove (proof derivation [False]) positive == Right (ByType,Vacuous) &&
-       prove (bogus { caseScope = Sampled }) terms == Right (ByType,SampleOnly) &&
-       isLeft (prove bogus terms) && isLeft (prove (proof derivation pair) terms) &&
+       prove (bogus { caseScope = Sampled }) lawIndex == Right (ByType,SampleOnly) &&
+       isLeft (prove bogus lawIndex) && isLeft (prove (proof derivation pair) lawIndex) &&
        isLeft (eitherDecode prose :: Either String WitnessScope) &&
        let certificate = caseScope (proof derivation pair)
        in eitherDecode (encode certificate) == Right certificate &&
@@ -1139,7 +1139,7 @@ checkCatalogue = do
         idempotent b = not (not b) == b
         failed = (trial "A") { caseInput = "False",caseRight = "1",caseScope = Sampled }
         rows = [trial "A", trial "B", failed]
-        right ts = (Map.! ref) <$> decisions terms record ts
+        right ts = (Map.! ref) <$> decisions lawIndex record ts
         valid d = atCarrier d ["A"] == (ByType,Falsified) && atCarrier d ["B"] == (Checked,Passed) &&
                   atCarrier d ["C"] == (ByType,Untested) && mappingLevel d == ByType && null (violations d)
     in all (\ts -> (valid <$> right ts) == Right True) (permutations rows)
@@ -1174,12 +1174,12 @@ checkCatalogue = do
        isLeft (checkBuild catalogue { trialCoverage = Map.empty })
   check "removing the backing of any actual observation is rejected" $
     let results = lawCases catalogue
-        verify ts = () <$ validateEvidence terms (\_ _ -> True) audit ts
+        verify ts = () <$ validateEvidence lawIndex (\_ _ -> True) audit ts
     in not (null results) && verify results == Right () &&
        all (\t -> isLeft (verify (t { caseSupport = "" } : filter (/=t) results))) results
   check "a documented counterexample needs this input, both outputs, and a mismatch" $
     let results = lawCases catalogue
-        verify ts = () <$ validateEvidence terms (\_ _ -> True) audit ts
+        verify ts = () <$ validateEvidence lawIndex (\_ _ -> True) audit ts
         witnesses = [t | t <- results, LawReading _ es <- lawReadings audit, e <- es,
                          Written _ (Counterexample k) _ <- [docDisposition e], caseSupport t == k]
         rejectsChange t changed = isLeft (checkBuild catalogue { lawCases = changed : filter (/=t) results })
@@ -1201,7 +1201,7 @@ checkCatalogue = do
     let replace alt = Map.adjust (\c -> c { documentation = docs
           { laws = [if l == target then alt else l | l <- laws docs] } }) (Class Representable) (concepts catalogue)
         losesPair alt = atlasSlices (Atlas.atlas (replace alt)) /= atlasSlices (atlas catalogue)
-        sameText = target { expressions = case expressions target of
+        sameText = target { terms = case terms target of
           Conclusion lhs _ [] -> Conclusion lhs (Variable "id") []
           _ -> error "expected equality" }
         conditional = target { premises = [ForAll ("x" :| ["y"]), Assuming "x" "y"] }
@@ -1218,12 +1218,12 @@ checkCatalogue = do
     check "contradictory inverse metadata cannot be decoded" $
       and [corrupt "spans" (toJSON ([] :: [Int])), corrupt "kind" JSON.Null, corrupt "equation" "id", corrupt "identifiers" (toJSON ([] :: [LawIdentifier])),
            broken catalogue { concepts = replace conditional }, broken catalogue { concepts = replace sameText },
-           corrupt "expressions" (toJSON (foldr (:) [] (expressions sameText))),
-           corrupt "expressions" (toJSON [Variable "x" :: Expr LawIdentifier]),
-           corrupt "expressions" (toJSON ([] :: [Expr LawIdentifier]))]
+           corrupt "terms" (toJSON (foldr (:) [] (terms sameText))),
+           corrupt "terms" (toJSON [Variable "x" :: Term LawIdentifier]),
+           corrupt "terms" (toJSON ([] :: [Term LawIdentifier]))]
   check "even a consistent singleton conclusion cannot be decoded" $
     isLeft (eitherDecode
-      "{\"name\":\"bad\",\"premises\":[{\"kind\":\"forAll\",\"contents\":[\"x\"]}],\"expressions\":[{\"kind\":\"variable\",\"contents\":\"x\"}],\"equation\":\"x\",\"identifiers\":[],\"spans\":[\"x\"]}"
+      "{\"name\":\"bad\",\"premises\":[{\"kind\":\"forAll\",\"contents\":[\"x\"]}],\"terms\":[{\"kind\":\"variable\",\"contents\":\"x\"}],\"equation\":\"x\",\"identifiers\":[],\"spans\":[\"x\"]}"
       :: Either String Law)
   check "a rendered formula cannot replace the tree" $
     isLeft (eitherDecode "{\"name\":\"bad\",\"kind\":\"leftInverse\",\"equation\":\"id\",\"identifiers\":[]}"

@@ -316,8 +316,8 @@ instance FromJSON Catalogue where
     unless (all wellFormed (Map.keys declared)) (fail "Missing or ambiguous instance head")
     unless (Map.keys sources == map Class (Map.keys declared)) (fail "Invalid law source")
     either (fail . Text.unpack) pure (validateArticles record [(c,s) | (Class c,s) <- Map.toList sources])
-    let terms = termIndex (Map.toList groups)
-    assessed <- either (fail . Text.unpack) pure (validateEvidence terms known record cases)
+    let lawIndex = termIndex (Map.toList groups)
+    assessed <- either (fail . Text.unpack) pure (validateEvidence lawIndex known record cases)
     let differences = Set.fromList [(r,caseInstance t,caseSupport t) | t <- cases,
                         LawSubject r <- [caseSubject t],caseOutcome t == Differs]
         probed (r,heads) = not (null heads) && length heads == Set.size (Set.fromList [h | (h,_,_) <- heads]) &&

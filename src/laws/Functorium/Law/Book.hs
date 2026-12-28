@@ -27,7 +27,7 @@ data Spec = Spec Name Statement
 
 infixl 4 `mappedOver`, <.>
 infixr 5 >.>
-mappedOver, (<.>), (>.>) :: Expr Reference -> Expr Reference -> Expr Reference
+mappedOver, (<.>), (>.>) :: Term Reference -> Term Reference -> Term Reference
 f `mappedOver` x = fn QMap :@ f :@ x
 u <.> v = method "<.>" :@ u :@ v
 x >.> y = fn QThen :@ x :@ y
@@ -1360,7 +1360,7 @@ lawsDivise = Article Documented
 delta :: Premise Reference
 delta = Define "delta" (lam "a" (fn QPair :@ "a" :@ "a"))
 
-splitWith :: Expression -> Expression -> Expression
+splitWith :: AuthoredTerm -> AuthoredTerm -> AuthoredTerm
 splitWith x y = method "divide" :@ Ref (LocalName "delta") :@ x :@ y
 
 type Divisible_AssociativityOfSplitting f = forall a. f a -> f a -> f a -> f a
@@ -2629,7 +2629,7 @@ type Sum_RightUnit f = forall a. (f a -> f a -> f a) -> f a -> f a -> f a
 type Regular_Choice f = forall a. f a -> f a -> f a -> f a
 type LeftSided_Choice f = forall a. f a -> f a -> f a
 
-choices :: NonEmpty Expression -> Expression
+choices :: NonEmpty AuthoredTerm -> AuthoredTerm
 choices (x :| xs) = foldl (\a b -> method "<!>" :@ a :@ b) x xs
 
 proposalSpecs :: [(LawSetId,ClassId,NonEmpty Spec)]

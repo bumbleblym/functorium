@@ -8,9 +8,9 @@
 
 -- | Value-level laws. The reference parameter lets resolution preserve syntax.
 module Functorium.Law.Syntax
-  ( LawF (..), Conclusion (..), LawSetId (..), Premise (..), Expr (..), Pattern (..), ReferenceTo (..), Specialisation (..)
+  ( LawF (..), Conclusion (..), LawSetId (..), Premise (..), Term (..), Pattern (..), ReferenceTo (..), Specialisation (..)
   , Associativity (..), Operator (..), spelling, inversePair
-  , checkBindings, renderExpr, renderLaw, lawParts
+  , checkBindings, renderTerm, renderLaw, lawParts
   ) where
 
 import Control.Monad (foldM, unless, when)
@@ -27,11 +27,11 @@ import Data.Text (Text)
 import qualified Data.Text as Text
 import GHC.Generics (Generic)
 
--- | Adjacent expressions are equated under all the given premises.
+-- | Adjacent terms are equated under all the given premises.
 data LawF ref = Law
   { name :: Text
   , premises :: [Premise ref]
-  , expressions :: Conclusion (Expr ref)
+  , terms :: Conclusion (Term ref)
   } deriving (Eq, Show, Functor, Foldable, Traversable)
 
 -- | A chain of equations must have at least two sides.
@@ -50,20 +50,20 @@ instance Ord LawSetId where compare = comparing show
 -- | Premises are scoped left to right. Definitions are non-recursive.
 data Premise ref
   = ForAll (NonEmpty Text)
-  | Define Text (Expr ref)
-  | Assuming (Expr ref) (Expr ref)
-  | Strict (Expr ref)
-  | Transformation LawSetId (Expr ref)
+  | Define Text (Term ref)
+  | Assuming (Term ref) (Term ref)
+  | Strict (Term ref)
+  | Transformation LawSetId (Term ref)
   deriving (Eq, Show, Functor, Foldable, Traversable, Generic)
 
 infixl 9 :@
 -- | Both operators and ordinary functions use the same application node.
-data Expr ref
+data Term ref
   = Variable Text
   | Natural Natural
   | Ref ref
-  | Expr ref :@ Expr ref
-  | Lambda (NonEmpty (Pattern ref)) (Expr ref)
+  | Term ref :@ Term ref
+  | Lambda (NonEmpty (Pattern ref)) (Term ref)
   deriving (Eq, Show, Functor, Foldable, Traversable, Generic)
 
 -- | A constructor match carries its own resolved reference.
@@ -71,7 +71,7 @@ data Pattern ref
   = Parameter Text | Wildcard | Lazy (Pattern ref) | Match ref [Pattern ref]
   deriving (Eq, Show, Functor, Foldable, Traversable, Generic)
 
-instance IsString (Expr ref) where fromString = Variable . Text.pack
+instance IsString (Term ref) where fromString = Variable . Text.pack
 instance IsString (Pattern ref) where fromString = Parameter . Text.pack
 
 newtype Specialisation = Specialisation Text deriving (Eq, Ord, Show)
@@ -109,7 +109,7 @@ parameters (Match _ ps) = concatMap parameters ps
 checkBindings :: (origin -> Maybe Int) -> LawF (ReferenceTo cls origin) -> Either Text ()
 checkBindings arity law = do
   (scope@(vs,ds),used) <- foldM premise ((Set.empty, Set.empty),Set.empty) (premises law)
-  conclusion <- traverse (term scope) (expressions law)
+  conclusion <- traverse (term scope) (terms law)
   requireUsed (vs <> ds) (used <> fold conclusion)
   where
     requireUsed names used = case Set.lookupMin (names `Set.difference` used) of
@@ -180,16 +180,16 @@ textOf = foldMap fst . parts
 separate :: Doc r -> [Doc r] -> Doc r
 separate sep = mconcat . intersperse sep
 
-renderExpr :: (Eq cls, Eq origin) => ReferenceTo cls origin -> ReferenceTo cls origin
-           -> (ReferenceTo cls origin -> Maybe Operator) -> Expr (ReferenceTo cls origin) -> Text
-renderExpr pair minus fixity = textOf . pretty pair minus fixity []
+renderTerm :: (Eq cls, Eq origin) => ReferenceTo cls origin -> ReferenceTo cls origin
+           -> (ReferenceTo cls origin -> Maybe Operator) -> Term (ReferenceTo cls origin) -> Text
+renderTerm pair minus fixity = textOf . pretty pair minus fixity []
 
 -- Only a direct operand of the side's root can face the opposite nesting
 -- across the equality. A lambda in that slot exposes its body (bind).
 -- Recursion immediately returns to ordinary fixity rules.
 pretty :: (Eq cls, Eq origin) => ReferenceTo cls origin -> ReferenceTo cls origin
        -> (ReferenceTo cls origin -> Maybe Operator)
-       -> [Expr (ReferenceTo cls origin)] -> Expr (ReferenceTo cls origin) -> Doc (ReferenceTo cls origin)
+       -> [Term (ReferenceTo cls origin)] -> Term (ReferenceTo cls origin) -> Doc (ReferenceTo cls origin)
 pretty pair minus fixity peers = top
   where
     parens t = "(" <> t <> ")"
@@ -254,7 +254,7 @@ lawParts pair minus fixity law = parts $ foldMap context (premises law) <>
   separate " ≡ " [pretty pair minus fixity (before ++ after) side
                  | (before,side:after) <- zip (inits sides) (tails sides)]
   where
-    sides = toList (expressions law)
+    sides = toList (terms law)
     render = pretty pair minus fixity []
     context (ForAll _) = mempty
     context (Define n x) = "let " <> plain n <> " = " <> render x <> " in\n"

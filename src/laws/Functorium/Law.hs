@@ -6,7 +6,7 @@
 module Functorium.Law
   ( module Functorium.Law.Syntax, Law, LawIdentifier, Symbol (..), Global (..)
   , termIndex, Quotation (..), equation, equationIn, identifiers, validateLaw, uniqueLaws, builtin, operator
-  , projectArticle, validateArticles, Excerpt (..), LawSource (..), Coverage (..), module Functorium.Law.Reading, methodCoverage, checkMethodUses, renderExpr, inversePair, LawSet (..), validateLawSets
+  , projectArticle, validateArticles, Excerpt (..), LawSource (..), Coverage (..), module Functorium.Law.Reading, methodCoverage, checkMethodUses, renderTerm, inversePair, LawSet (..), validateLawSets
   ) where
 
 import Functorium.Universe (localIds)
@@ -25,7 +25,7 @@ import qualified Data.Text as Text
 import Functorium.Declarations (classLabel, declaration, methods, methodLabel)
 import Functorium.Identifiers (ClassId)
 import Functorium.Law.Reading
-import Functorium.Law.Syntax hiding (inversePair, renderExpr, renderLaw)
+import Functorium.Law.Syntax hiding (inversePair, renderTerm, renderLaw)
 import qualified Functorium.Law.Syntax as Syntax
 import Functorium.LawNames (Quotation (..), quotation, methodOperator, globalInfo, uniqueNames)
 
@@ -44,14 +44,14 @@ identifiers = toList
 equation :: Law -> Text
 equation = Syntax.renderLaw (builtin QPair) (builtin QMinus) operator
 
--- The expression retains its reference identity. A function arrow
+-- The term retains its reference identity. A function arrow
 -- under arr uses ordinary Haskell notation. Concrete class instances
 -- use the explicit List/NonEmpty names emitted by the syntax printer.
 equationIn :: ClassId -> Law -> Text
 equationIn _ = equation
 
-renderExpr :: (LawIdentifier -> Maybe Operator) -> Expr LawIdentifier -> Text
-renderExpr = Syntax.renderExpr (builtin QPair) (builtin QMinus)
+renderTerm :: (LawIdentifier -> Maybe Operator) -> Term LawIdentifier -> Text
+renderTerm = Syntax.renderTerm (builtin QPair) (builtin QMinus)
 
 inversePair :: Law -> Maybe (LawIdentifier,LawIdentifier)
 inversePair = Syntax.inversePair (builtin QDot) (builtin QId)
@@ -154,17 +154,17 @@ instance ToJSON (Pattern LawIdentifier) where toJSON = genericToJSON options
 instance FromJSON (Pattern LawIdentifier) where parseJSON = genericParseJSON options
 instance ToJSON (Pattern Symbol) where toJSON = genericToJSON options
 instance FromJSON (Pattern Symbol) where parseJSON = genericParseJSON options
-instance ToJSON (Expr LawIdentifier) where toJSON = genericToJSON options
-instance FromJSON (Expr LawIdentifier) where parseJSON = genericParseJSON options
-instance ToJSON (Expr Symbol) where toJSON = genericToJSON options
-instance FromJSON (Expr Symbol) where parseJSON = genericParseJSON options
+instance ToJSON (Term LawIdentifier) where toJSON = genericToJSON options
+instance FromJSON (Term LawIdentifier) where parseJSON = genericParseJSON options
+instance ToJSON (Term Symbol) where toJSON = genericToJSON options
+instance FromJSON (Term Symbol) where parseJSON = genericParseJSON options
 
 instance ToJSON (Premise LawIdentifier) where toJSON = encodePremise
 instance ToJSON (Premise Symbol) where toJSON = encodePremise
 instance FromJSON (Premise LawIdentifier) where parseJSON = parsePremise
 instance FromJSON (Premise Symbol) where parseJSON = parsePremise
 
-encodePremise :: ToJSON (Expr ref) => Premise ref -> Value
+encodePremise :: ToJSON (Term ref) => Premise ref -> Value
 encodePremise p = object ["kind" .= String k,"contents" .= v]
     where (k,v) = case p of
             ForAll ns -> ("forAll",toJSON ns)
@@ -173,7 +173,7 @@ encodePremise p = object ["kind" .= String k,"contents" .= v]
             Strict x -> ("strict",toJSON x)
             Transformation key x -> ("transformation",toJSON (show key,x))
 
-parsePremise :: FromJSON (Expr ref) => Value -> Parser (Premise ref)
+parsePremise :: FromJSON (Term ref) => Value -> Parser (Premise ref)
 parsePremise = withObject "premise" $ \o -> do
     k <- o .: "kind" :: Parser Text
     case k of
@@ -196,16 +196,16 @@ instance FromJSON LawSet where
 -- are consumers of this syntax. Reject attempts to inject either.
 instance ToJSON Law where toJSON = encodeFormula
 instance ToJSON (LawF Symbol) where toJSON = encodeFormula
-encodeFormula :: (ToJSON (Expr r), ToJSON (Premise r)) => LawF r -> Value
+encodeFormula :: (ToJSON (Term r), ToJSON (Premise r)) => LawF r -> Value
 encodeFormula law = object
-    ["name" .= name law, "premises" .= premises law, "expressions" .= toList (expressions law)]
+    ["name" .= name law, "premises" .= premises law, "terms" .= toList (terms law)]
 
-parseFormula :: (FromJSON (Expr ref), FromJSON (Premise ref)) => Value -> Parser (LawF ref)
+parseFormula :: (FromJSON (Term ref), FromJSON (Premise ref)) => Value -> Parser (LawF ref)
 parseFormula = withObject "law" $ \o -> do
     unless (length o == 3) (fail "Unexpected derived law metadata")
-    conclusion <- o .: "expressions" >>= \xs -> case xs of
+    conclusion <- o .: "terms" >>= \xs -> case xs of
       x:y:rest -> pure (Conclusion x y rest)
-      _ -> fail "A law needs at least two expressions"
+      _ -> fail "A law needs at least two terms"
     Law <$> o .: "name" <*> o .: "premises" <*> pure conclusion
 
 instance FromJSON (LawF Symbol) where parseJSON = parseFormula

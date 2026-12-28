@@ -35,7 +35,7 @@ import Data.Text (Text)
 import qualified Data.Text as Text
 import GHC.Generics (Generic)
 import Functorium.Declarations (ClassDecl (..), declarations, methodLabel, packageVersions, sourceVersions)
-import Functorium.Law.Syntax (LawSetId (..), LawF (premises, expressions), Premise (Assuming), Expr ((:@)))
+import Functorium.Law.Syntax (LawSetId (..), LawF (premises, terms), Premise (Assuming), Term ((:@)))
 import Functorium.Identifiers (ClassId, PresentationId, Package, packageName, parseName)
 
 -- The authoring unit is one reading. Package groups and the flat index are
@@ -239,7 +239,7 @@ instance FromJSON Derivation where parseJSON = genericParseJSON opts
 derives :: Eq ref => LawF ref -> NonEmpty Derivation -> Bool
 derives law steps = length steps == length goals && and (zipWith proves (toList steps) goals)
   where
-    sides = toList (expressions law)
+    sides = toList (terms law)
     goals = zip sides (drop 1 sides)
     assumptions = [(x,y) | Assuming x y <- premises law]
     proves Reflexivity (x,y) = x == y
