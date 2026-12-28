@@ -49,13 +49,13 @@ instance FromJSON Role where
 type Vocabulary = [(LawIdentifier,Maybe (Int,String),Maybe Role)]
 type Contexts = [(String,ClassId)]
 type PairParameters = [(Text,Text,Text)]
-data Language = Language Vocabulary Contexts PairParameters deriving (Eq,Show)
+data Language = Language Vocabulary Contexts PairParameters [Value] deriving (Eq,Show)
 
 pairParametersOf :: Language -> PairParameters
-pairParametersOf (Language _ _ ps) = ps
+pairParametersOf (Language _ _ ps _) = ps
 
 setContext :: Language -> LawSetId -> Maybe ClassId
-setContext (Language _ scope _) k = lookup (show k) scope
+setContext (Language _ scope _ _) k = lookup (show k) scope
 data Selection = Selection Coverage Excerpt (Map Text Text) deriving (Generic,Eq)
 instance ToJSON Selection
 instance FromJSON Selection
@@ -67,6 +67,7 @@ data Exchange = Exchange
   , contexts :: Contexts
   , pairingParameters :: PairParameters
   , facts :: F.Normal
+  , shapeTrials :: [Value]
   , trials :: [(LawRef,[([Text],Int,Maybe Text)])]
   , articles :: Map ConceptId Selection
   } deriving (Generic, Eq)
@@ -80,7 +81,7 @@ type Groups = Map Owner [Law]
 
 localLanguage :: [(Owner,ClassId,[Law])] -> Language
 localLanguage book = Language [(r,fixity r,role r) | r <- refs]
-    [(show k,c) | (SetOwner k,c,_) <- book] Book.pairParameters
+    [(show k,c) | (SetOwner k,c,_) <- book] Book.pairParameters Book.shapeCoverage
   where
     roles = [(builtin (quotationFor k),k) | k <- [minBound..maxBound]]
     role r = lookup r roles
@@ -88,11 +89,11 @@ localLanguage book = Language [(r,fixity r,role r) | r <- refs]
     refs = Map.keys (Map.fromList [(r,()) | r <- map fst roles ++ [i | (_,_,ls) <- book, l <- ls, i <- identifiers l]])
 
 encodeBook :: Language -> Map ConceptId LawSource -> LawRecord -> [Observation] -> Map LawRef [([Text],Int,Maybe Text)] -> Groups -> Exchange
-encodeBook (Language vocabulary scope params) sources record cases checked groups =
+encodeBook (Language vocabulary scope params shapes) sources record cases checked groups =
   Exchange pinKinds vocabulary
     [Block who (map (fmap (\r -> Map.findWithDefault (Symbol (-1)) r table)) ls) | (who,ls) <- Map.toAscList groups]
     scope params
-    (F.indexRecord record cases) (Map.toAscList checked) (Map.map project sources)
+    (F.indexRecord record cases) shapes (Map.toAscList checked) (Map.map project sources)
   where
     project src = Selection (coverage src) sel (lawless src)
       where sel = case selection src of Excerpt{} -> Editorial; other -> other
@@ -127,7 +128,7 @@ readBook versions value = do
   let
       articlesFor (Class c) (Selection origin sel exceptions) = pure (projectArticle record c origin sel exceptions)
       articlesFor _ _ = fail "Article without class"
-      lang = Language (symbols index) (contexts index) (pairingParameters index)
+      lang = Language (symbols index) (contexts index) (pairingParameters index) (shapeTrials index)
       checked = Map.fromList (trials index)
   sources <- Map.traverseWithKey articlesFor (articles index)
   groups <- Map.fromList <$> traverse group (blocks index)

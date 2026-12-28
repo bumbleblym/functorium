@@ -20174,6 +20174,1033 @@
             "references": [],
             "notes": []
           }
+        },
+        {
+          "date": "2026-12-28T11:30:00Z",
+          "entry": {
+            "quotationText": "Propose Maybe as the identity test for alignment. Crosswalking Just returns Nothing on an empty shape and Just of the unchanged input otherwise. With at least one position the equation simplifies to crosswalk1 Just ≡ Just.",
+            "attributions": [
+              [
+                {"kind": "lawAt", "contents": [{"lawOwner": {"class": "Crosswalk"}, "lawName": "Identity"}, {"kind": "every"}, "Strictly"]},
+                {"attitude": "States", "polarity": "Holds", "original": ["Proposed", "Structural"]}
+              ],
+              [
+                {"kind": "lawAt", "contents": [{"lawOwner": {"set": "Crosswalk1"}, "lawName": "Identity"}, {"kind": "every"}, "Strictly"]},
+                {"attitude": "States", "polarity": "Holds", "original": ["Proposed", "Structural"]}
+              ]
+            ],
+            "references": [],
+            "notes": []
+          }
+        },
+        {
+          "date": "2026-12-28T11:35:00Z",
+          "entry": {
+            "quotationText": "The position probes find differences in size, shape, position order or observable effects. In particular Compose can lose an empty inner shape even when its neighbour contributes a value.",
+            "attributions": [
+              [
+                {
+                  "kind": "lawAt",
+                  "contents": [
+                    {
+                      "lawOwner": {
+                        "class": "Alt"
+                      },
+                      "lawName": "Left catch"
+                    },
+                    {
+                      "kind": "heads",
+                      "contents": [
+                        [
+                          "base:Data.List.List"
+                        ]
+                      ]
+                    },
+                    "Strictly"
+                  ]
+                },
+                {
+                  "attitude": "States",
+                  "polarity": "Fails",
+                  "witness": "positions/ClassOwner Alt/Left catch/[]"
+                }
+              ],
+              [
+                {
+                  "kind": "lawAt",
+                  "contents": [
+                    {
+                      "lawOwner": {
+                        "class": "Alt"
+                      },
+                      "lawName": "Distribution over argument choice"
+                    },
+                    {
+                      "kind": "heads",
+                      "contents": [
+                        [
+                          "base:Data.List.List"
+                        ]
+                      ]
+                    },
+                    "Strictly"
+                  ]
+                },
+                {
+                  "attitude": "States",
+                  "polarity": "Fails",
+                  "witness": "positions/ClassOwner Alt/Distribution over argument choice/[]"
+                }
+              ],
+              [
+                {
+                  "kind": "lawAt",
+                  "contents": [
+                    {
+                      "lawOwner": {
+                        "class": "Alt"
+                      },
+                      "lawName": "Right distribution with Bind"
+                    },
+                    {
+                      "kind": "heads",
+                      "contents": [
+                        [
+                          "base:Prelude.Maybe"
+                        ]
+                      ]
+                    },
+                    "Strictly"
+                  ]
+                },
+                {
+                  "attitude": "States",
+                  "polarity": "Fails",
+                  "witness": "positions/ClassOwner Alt/Right distribution with Bind/Maybe"
+                }
+              ],
+              [
+                {
+                  "kind": "lawAt",
+                  "contents": [
+                    {
+                      "lawOwner": {
+                        "class": "Alt"
+                      },
+                      "lawName": "Right distribution with Monad"
+                    },
+                    {
+                      "kind": "heads",
+                      "contents": [
+                        [
+                          "base:Prelude.Maybe"
+                        ]
+                      ]
+                    },
+                    "Strictly"
+                  ]
+                },
+                {
+                  "attitude": "States",
+                  "polarity": "Fails",
+                  "witness": "positions/ClassOwner Alt/Right distribution with Monad/Maybe"
+                }
+              ],
+              [
+                {
+                  "kind": "lawAt",
+                  "contents": [
+                    {
+                      "lawOwner": {
+                        "class": "Key.Zip"
+                      },
+                      "lawName": "Right projection"
+                    },
+                    {
+                      "kind": "heads",
+                      "contents": [
+                        [
+                          "base:Prelude.Maybe"
+                        ]
+                      ]
+                    },
+                    "Strictly"
+                  ]
+                },
+                {
+                  "attitude": "States",
+                  "polarity": "Fails",
+                  "witness": "positions/ClassOwner KeyZip/Right projection/Maybe"
+                }
+              ],
+              [
+                {
+                  "kind": "lawAt",
+                  "contents": [
+                    {
+                      "lawOwner": {
+                        "class": "Key.Zip"
+                      },
+                      "lawName": "Left projection"
+                    },
+                    {
+                      "kind": "heads",
+                      "contents": [
+                        [
+                          "base:Prelude.Maybe"
+                        ]
+                      ]
+                    },
+                    "Strictly"
+                  ]
+                },
+                {
+                  "attitude": "States",
+                  "polarity": "Fails",
+                  "witness": "positions/ClassOwner KeyZip/Left projection/Maybe"
+                }
+              ],
+              [
+                {
+                  "kind": "lawAt",
+                  "contents": [
+                    {
+                      "lawOwner": {
+                        "class": "Alt"
+                      },
+                      "lawName": "Left catch"
+                    },
+                    {
+                      "kind": "heads",
+                      "contents": [
+                        [
+                          "base:Data.List.NonEmpty.NonEmpty"
+                        ]
+                      ]
+                    },
+                    "Strictly"
+                  ]
+                },
+                {
+                  "attitude": "States",
+                  "polarity": "Fails",
+                  "witness": "positions/ClassOwner Alt/Left catch/NonEmpty"
+                }
+              ],
+              [
+                {
+                  "kind": "lawAt",
+                  "contents": [
+                    {
+                      "lawOwner": {
+                        "class": "Alt"
+                      },
+                      "lawName": "Distribution over argument choice"
+                    },
+                    {
+                      "kind": "heads",
+                      "contents": [
+                        [
+                          "base:Data.List.NonEmpty.NonEmpty"
+                        ]
+                      ]
+                    },
+                    "Strictly"
+                  ]
+                },
+                {
+                  "attitude": "States",
+                  "polarity": "Fails",
+                  "witness": "positions/ClassOwner Alt/Distribution over argument choice/NonEmpty"
+                }
+              ],
+              [
+                {
+                  "kind": "lawAt",
+                  "contents": [
+                    {
+                      "lawOwner": {
+                        "class": "Alt"
+                      },
+                      "lawName": "Right distribution with Bind"
+                    },
+                    {
+                      "kind": "heads",
+                      "contents": [
+                        [
+                          "containers:Data.Map.Map a"
+                        ]
+                      ]
+                    },
+                    "Strictly"
+                  ]
+                },
+                {
+                  "attitude": "States",
+                  "polarity": "Fails",
+                  "witness": "positions/ClassOwner Alt/Right distribution with Bind/Map Bool"
+                }
+              ],
+              [
+                {
+                  "kind": "lawAt",
+                  "contents": [
+                    {
+                      "lawOwner": {
+                        "class": "Alt"
+                      },
+                      "lawName": "Right distribution with Bind"
+                    },
+                    {
+                      "kind": "heads",
+                      "contents": [
+                        [
+                          "containers:Data.IntMap.IntMap"
+                        ]
+                      ]
+                    },
+                    "Strictly"
+                  ]
+                },
+                {
+                  "attitude": "States",
+                  "polarity": "Fails",
+                  "witness": "positions/ClassOwner Alt/Right distribution with Bind/IntMap"
+                }
+              ],
+              [
+                {
+                  "kind": "lawAt",
+                  "contents": [
+                    {
+                      "lawOwner": {
+                        "class": "Alt"
+                      },
+                      "lawName": "Right distribution with Bind"
+                    },
+                    {
+                      "kind": "heads",
+                      "contents": [
+                        [
+                          "unordered-containers:Data.HashMap.Lazy.HashMap a"
+                        ]
+                      ]
+                    },
+                    "Strictly"
+                  ]
+                },
+                {
+                  "attitude": "States",
+                  "polarity": "Fails",
+                  "witness": "positions/ClassOwner Alt/Right distribution with Bind/HashMap Bool"
+                }
+              ],
+              [
+                {
+                  "kind": "lawAt",
+                  "contents": [
+                    {
+                      "lawOwner": {
+                        "set": "Zero"
+                      },
+                      "lawName": "Agreement with Alternative"
+                    },
+                    {
+                      "kind": "heads",
+                      "contents": [
+                        [
+                          "base:Prelude.IO"
+                        ]
+                      ]
+                    },
+                    "Strictly"
+                  ]
+                },
+                {
+                  "attitude": "States",
+                  "polarity": "Fails",
+                  "witness": "positions/SetOwner Zero/Agreement with Alternative/IO"
+                }
+              ],
+              [
+                {
+                  "kind": "lawAt",
+                  "contents": [
+                    {
+                      "lawOwner": {
+                        "class": "MonadFail"
+                      },
+                      "lawName": "Failure as zero"
+                    },
+                    {
+                      "kind": "heads",
+                      "contents": [
+                        [
+                          "base:Prelude.IO"
+                        ]
+                      ]
+                    },
+                    "Strictly"
+                  ]
+                },
+                {
+                  "attitude": "States",
+                  "polarity": "Fails",
+                  "witness": "positions/ClassOwner MonadFail/Failure as zero/IO"
+                }
+              ],
+              [
+                {
+                  "kind": "lawAt",
+                  "contents": [
+                    {
+                      "lawOwner": {
+                        "class": "MonadPlus"
+                      },
+                      "lawName": "Right zero (documented expectation)"
+                    },
+                    {
+                      "kind": "heads",
+                      "contents": [
+                        [
+                          "base:Prelude.IO"
+                        ]
+                      ]
+                    },
+                    "Strictly"
+                  ]
+                },
+                {
+                  "attitude": "States",
+                  "polarity": "Fails",
+                  "witness": "positions/ClassOwner MonadPlus/Right zero (documented expectation)/IO"
+                }
+              ],
+              [
+                {
+                  "kind": "lawAt",
+                  "contents": [
+                    {
+                      "lawOwner": {
+                        "class": "Alt"
+                      },
+                      "lawName": "Left catch"
+                    },
+                    {
+                      "kind": "heads",
+                      "contents": [
+                        [
+                          "containers:Data.Sequence.Seq"
+                        ]
+                      ]
+                    },
+                    "Strictly"
+                  ]
+                },
+                {
+                  "attitude": "States",
+                  "polarity": "Fails",
+                  "witness": "positions/ClassOwner Alt/Left catch/Seq"
+                }
+              ],
+              [
+                {
+                  "kind": "lawAt",
+                  "contents": [
+                    {
+                      "lawOwner": {
+                        "class": "Alt"
+                      },
+                      "lawName": "Distribution over argument choice"
+                    },
+                    {
+                      "kind": "heads",
+                      "contents": [
+                        [
+                          "containers:Data.Sequence.Seq"
+                        ]
+                      ]
+                    },
+                    "Strictly"
+                  ]
+                },
+                {
+                  "attitude": "States",
+                  "polarity": "Fails",
+                  "witness": "positions/ClassOwner Alt/Distribution over argument choice/Seq"
+                }
+              ],
+              [
+                {
+                  "kind": "lawAt",
+                  "contents": [
+                    {
+                      "lawOwner": {
+                        "class": "Alt"
+                      },
+                      "lawName": "Left catch"
+                    },
+                    {
+                      "kind": "heads",
+                      "contents": [
+                        [
+                          "nonempty-containers:Data.Sequence.NonEmpty.NESeq"
+                        ]
+                      ]
+                    },
+                    "Strictly"
+                  ]
+                },
+                {
+                  "attitude": "States",
+                  "polarity": "Fails",
+                  "witness": "positions/ClassOwner Alt/Left catch/NESeq"
+                }
+              ],
+              [
+                {
+                  "kind": "lawAt",
+                  "contents": [
+                    {
+                      "lawOwner": {
+                        "class": "Alt"
+                      },
+                      "lawName": "Distribution over argument choice"
+                    },
+                    {
+                      "kind": "heads",
+                      "contents": [
+                        [
+                          "nonempty-containers:Data.Sequence.NonEmpty.NESeq"
+                        ]
+                      ]
+                    },
+                    "Strictly"
+                  ]
+                },
+                {
+                  "attitude": "States",
+                  "polarity": "Fails",
+                  "witness": "positions/ClassOwner Alt/Distribution over argument choice/NESeq"
+                }
+              ],
+              [
+                {
+                  "kind": "lawAt",
+                  "contents": [
+                    {
+                      "lawOwner": {
+                        "set": "Product"
+                      },
+                      "lawName": "Agreement with Applicative"
+                    },
+                    {
+                      "kind": "heads",
+                      "contents": [
+                        [
+                          "free:Control.Comonad.Cofree.Cofree a"
+                        ]
+                      ]
+                    },
+                    "Strictly"
+                  ]
+                },
+                {
+                  "attitude": "States",
+                  "polarity": "Fails",
+                  "witness": "positions/SetOwner Product/Agreement with Applicative/Cofree Maybe"
+                }
+              ],
+              [
+                {
+                  "kind": "lawAt",
+                  "contents": [
+                    {
+                      "lawOwner": {
+                        "class": "Key.Zip"
+                      },
+                      "lawName": "Right projection"
+                    },
+                    {
+                      "kind": "heads",
+                      "contents": [
+                        [
+                          "free:Control.Comonad.Cofree.Cofree a"
+                        ]
+                      ]
+                    },
+                    "Strictly"
+                  ]
+                },
+                {
+                  "attitude": "States",
+                  "polarity": "Fails",
+                  "witness": "positions/ClassOwner KeyZip/Right projection/Cofree Maybe"
+                }
+              ],
+              [
+                {
+                  "kind": "lawAt",
+                  "contents": [
+                    {
+                      "lawOwner": {
+                        "class": "Key.Zip"
+                      },
+                      "lawName": "Left projection"
+                    },
+                    {
+                      "kind": "heads",
+                      "contents": [
+                        [
+                          "free:Control.Comonad.Cofree.Cofree a"
+                        ]
+                      ]
+                    },
+                    "Strictly"
+                  ]
+                },
+                {
+                  "attitude": "States",
+                  "polarity": "Fails",
+                  "witness": "positions/ClassOwner KeyZip/Left projection/Cofree Maybe"
+                }
+              ],
+              [
+                {
+                  "kind": "lawAt",
+                  "contents": [
+                    {
+                      "lawOwner": {
+                        "class": "Alt"
+                      },
+                      "lawName": "Right distribution with Bind"
+                    },
+                    {
+                      "kind": "heads",
+                      "contents": [
+                        [
+                          "transformers:Control.Monad.Trans.Maybe.MaybeT a"
+                        ]
+                      ]
+                    },
+                    "Strictly"
+                  ]
+                },
+                {
+                  "attitude": "States",
+                  "polarity": "Fails",
+                  "witness": "positions/ClassOwner Alt/Right distribution with Bind/MaybeT Identity"
+                }
+              ],
+              [
+                {
+                  "kind": "lawAt",
+                  "contents": [
+                    {
+                      "lawOwner": {
+                        "class": "Alt"
+                      },
+                      "lawName": "Right distribution with Monad"
+                    },
+                    {
+                      "kind": "heads",
+                      "contents": [
+                        [
+                          "transformers:Control.Monad.Trans.Maybe.MaybeT a"
+                        ]
+                      ]
+                    },
+                    "Strictly"
+                  ]
+                },
+                {
+                  "attitude": "States",
+                  "polarity": "Fails",
+                  "witness": "positions/ClassOwner Alt/Right distribution with Monad/MaybeT Identity"
+                }
+              ],
+              [
+                {
+                  "kind": "lawAt",
+                  "contents": [
+                    {
+                      "lawOwner": {
+                        "class": "Alt"
+                      },
+                      "lawName": "Right distribution with Bind"
+                    },
+                    {
+                      "kind": "heads",
+                      "contents": [
+                        [
+                          "base:Data.Monoid.First"
+                        ]
+                      ]
+                    },
+                    "Strictly"
+                  ]
+                },
+                {
+                  "attitude": "States",
+                  "polarity": "Fails",
+                  "witness": "positions/ClassOwner Alt/Right distribution with Bind/First"
+                }
+              ],
+              [
+                {
+                  "kind": "lawAt",
+                  "contents": [
+                    {
+                      "lawOwner": {
+                        "class": "Alt"
+                      },
+                      "lawName": "Right distribution with Monad"
+                    },
+                    {
+                      "kind": "heads",
+                      "contents": [
+                        [
+                          "base:Data.Monoid.First"
+                        ]
+                      ]
+                    },
+                    "Strictly"
+                  ]
+                },
+                {
+                  "attitude": "States",
+                  "polarity": "Fails",
+                  "witness": "positions/ClassOwner Alt/Right distribution with Monad/First"
+                }
+              ],
+              [
+                {
+                  "kind": "lawAt",
+                  "contents": [
+                    {
+                      "lawOwner": {
+                        "class": "Alt"
+                      },
+                      "lawName": "Left catch"
+                    },
+                    {
+                      "kind": "heads",
+                      "contents": [
+                        [
+                          "base:Data.Monoid.Last"
+                        ]
+                      ]
+                    },
+                    "Strictly"
+                  ]
+                },
+                {
+                  "attitude": "States",
+                  "polarity": "Fails",
+                  "witness": "positions/ClassOwner Alt/Left catch/Last"
+                }
+              ],
+              [
+                {
+                  "kind": "lawAt",
+                  "contents": [
+                    {
+                      "lawOwner": {
+                        "class": "Alt"
+                      },
+                      "lawName": "Right distribution with Bind"
+                    },
+                    {
+                      "kind": "heads",
+                      "contents": [
+                        [
+                          "base:Data.Monoid.Last"
+                        ]
+                      ]
+                    },
+                    "Strictly"
+                  ]
+                },
+                {
+                  "attitude": "States",
+                  "polarity": "Fails",
+                  "witness": "positions/ClassOwner Alt/Right distribution with Bind/Last"
+                }
+              ],
+              [
+                {
+                  "kind": "lawAt",
+                  "contents": [
+                    {
+                      "lawOwner": {
+                        "class": "Alt"
+                      },
+                      "lawName": "Right distribution with Monad"
+                    },
+                    {
+                      "kind": "heads",
+                      "contents": [
+                        [
+                          "base:Data.Monoid.Last"
+                        ]
+                      ]
+                    },
+                    "Strictly"
+                  ]
+                },
+                {
+                  "attitude": "States",
+                  "polarity": "Fails",
+                  "witness": "positions/ClassOwner Alt/Right distribution with Monad/Last"
+                }
+              ],
+              [
+                {
+                  "kind": "lawAt",
+                  "contents": [
+                    {
+                      "lawOwner": {
+                        "class": "Key.Zip"
+                      },
+                      "lawName": "Right projection"
+                    },
+                    {
+                      "kind": "heads",
+                      "contents": [
+                        [
+                          "base:Data.Functor.Compose.Compose a b"
+                        ]
+                      ]
+                    },
+                    "Strictly"
+                  ]
+                },
+                {
+                  "attitude": "States",
+                  "polarity": "Fails",
+                  "witness": "positions/ClassOwner KeyZip/Right projection/Compose Maybe Maybe"
+                }
+              ],
+              [
+                {
+                  "kind": "lawAt",
+                  "contents": [
+                    {
+                      "lawOwner": {
+                        "class": "Key.Zip"
+                      },
+                      "lawName": "Left projection"
+                    },
+                    {
+                      "kind": "heads",
+                      "contents": [
+                        [
+                          "base:Data.Functor.Compose.Compose a b"
+                        ]
+                      ]
+                    },
+                    "Strictly"
+                  ]
+                },
+                {
+                  "attitude": "States",
+                  "polarity": "Fails",
+                  "witness": "positions/ClassOwner KeyZip/Left projection/Compose Maybe Maybe"
+                }
+              ],
+              [
+                {
+                  "kind": "lawAt",
+                  "contents": [
+                    {
+                      "lawOwner": {
+                        "class": "Key.Zip"
+                      },
+                      "lawName": "Right projection"
+                    },
+                    {
+                      "kind": "heads",
+                      "contents": [
+                        [
+                          "base:GHC.Generics.:.: a b"
+                        ]
+                      ]
+                    },
+                    "Strictly"
+                  ]
+                },
+                {
+                  "attitude": "States",
+                  "polarity": "Fails",
+                  "witness": "positions/ClassOwner KeyZip/Right projection/Generic composition"
+                }
+              ],
+              [
+                {
+                  "kind": "lawAt",
+                  "contents": [
+                    {
+                      "lawOwner": {
+                        "class": "Key.Zip"
+                      },
+                      "lawName": "Left projection"
+                    },
+                    {
+                      "kind": "heads",
+                      "contents": [
+                        [
+                          "base:GHC.Generics.:.: a b"
+                        ]
+                      ]
+                    },
+                    "Strictly"
+                  ]
+                },
+                {
+                  "attitude": "States",
+                  "polarity": "Fails",
+                  "witness": "positions/ClassOwner KeyZip/Left projection/Generic composition"
+                }
+              ],
+              [
+                {
+                  "kind": "lawAt",
+                  "contents": [
+                    {
+                      "lawOwner": {
+                        "class": "Crosswalk"
+                      },
+                      "lawName": "Identity"
+                    },
+                    {
+                      "kind": "heads",
+                      "contents": [
+                        [
+                          "base:Data.Functor.Compose.Compose a b"
+                        ]
+                      ]
+                    },
+                    "Strictly"
+                  ]
+                },
+                {
+                  "attitude": "States",
+                  "polarity": "Fails",
+                  "witness": "positions/ClassOwner Crosswalk/Identity/Compose [] Maybe"
+                }
+              ],
+              [
+                {
+                  "kind": "lawAt",
+                  "contents": [
+                    {
+                      "lawOwner": {
+                        "class": "Alt"
+                      },
+                      "lawName": "Left catch"
+                    },
+                    {
+                      "kind": "heads",
+                      "contents": [
+                        [
+                          "base:Data.Functor.Compose.Compose a b"
+                        ]
+                      ]
+                    },
+                    "Strictly"
+                  ]
+                },
+                {
+                  "attitude": "States",
+                  "polarity": "Fails",
+                  "witness": "positions/ClassOwner Alt/Left catch/Compose [] Maybe"
+                }
+              ],
+              [
+                {
+                  "kind": "lawAt",
+                  "contents": [
+                    {
+                      "lawOwner": {
+                        "class": "Alt"
+                      },
+                      "lawName": "Distribution over argument choice"
+                    },
+                    {
+                      "kind": "heads",
+                      "contents": [
+                        [
+                          "base:Data.Functor.Compose.Compose a b"
+                        ]
+                      ]
+                    },
+                    "Strictly"
+                  ]
+                },
+                {
+                  "attitude": "States",
+                  "polarity": "Fails",
+                  "witness": "positions/ClassOwner Alt/Distribution over argument choice/Compose [] Maybe"
+                }
+              ],
+              [
+                {
+                  "kind": "lawAt",
+                  "contents": [
+                    {
+                      "lawOwner": {
+                        "class": "Key.Zip"
+                      },
+                      "lawName": "Right projection"
+                    },
+                    {
+                      "kind": "heads",
+                      "contents": [
+                        [
+                          "base:Data.Functor.Compose.Compose a b"
+                        ]
+                      ]
+                    },
+                    "Strictly"
+                  ]
+                },
+                {
+                  "attitude": "States",
+                  "polarity": "Fails",
+                  "witness": "positions/ClassOwner KeyZip/Right projection/Compose [] Maybe"
+                }
+              ],
+              [
+                {
+                  "kind": "lawAt",
+                  "contents": [
+                    {
+                      "lawOwner": {
+                        "class": "Key.Zip"
+                      },
+                      "lawName": "Left projection"
+                    },
+                    {
+                      "kind": "heads",
+                      "contents": [
+                        [
+                          "base:Data.Functor.Compose.Compose a b"
+                        ]
+                      ]
+                    },
+                    "Strictly"
+                  ]
+                },
+                {
+                  "attitude": "States",
+                  "polarity": "Fails",
+                  "witness": "positions/ClassOwner KeyZip/Left projection/Compose [] Maybe"
+                }
+              ]
+            ],
+            "notes": [],
+            "references": []
+          }
         }
       ]
     }

@@ -6,10 +6,14 @@
 -- Unsupported shapes do not give rise to agreements.
 module Functorium.Law.Search (compileSearch, Trial, discrepancies, coverageOf) where
 
+import Functorium.Law.Examples (observe_Crosswalk_Identity)
+import Functorium.Domains
+import qualified Functorium.Law.Shapes as G
+import Data.Typeable (Typeable)
 import Functorium.Universe (localIds)
 import Control.Applicative (empty,Alternative)
 import Control.Exception (ErrorCall (..), IOException, catch, throwIO, evaluate)
-import Control.Monad (forM)
+import Control.Monad (forM,filterM)
 import Data.Foldable (toList)
 import Data.List (find,sortOn)
 import qualified Data.Map.Strict as Map
@@ -19,7 +23,7 @@ import Data.Text (Text)
 import qualified Data.Text as Text
 import qualified Functorium.Constructors as C
 import Functorium.Declarations
-import Functorium.Identifiers (ClassId, classSources)
+import Functorium.Identifiers (ClassId(Crosswalk), classSources)
 import Functorium.Law hiding (name)
 import Functorium.Law.Book
 import Functorium.Law.Author (resolveUses)
@@ -184,7 +188,8 @@ compileSearch = do
   let calls = [H.appE (H.varE (fst (dispatch Map.! cs))) (H.varE name) | (cs,name,_) <- batches]
   entry <- H.valD (H.varP runner) (H.normalB [| catMaybes <$> sequence (concat $(H.listE calls)) |]) []
   sig <- H.sigD runner [t| IO [Trial] |]
-  pure (concatMap snd (Map.elems dispatch) ++ concat [ds | (_,_,ds) <- batches] ++ [sig,entry])
+  shapes <- compileShapes candidates
+  pure (concatMap snd (Map.elems dispatch) ++ concat [ds | (_,_,ds) <- candidates] ++ [sig,entry] ++ shapes)
   where
     -- Share dictionaries and observations, never the effects of a trial.
     -- Keep the outer list in book order and each group in instance order.
@@ -236,4 +241,93 @@ compileSearch = do
                                     [t| Kit $(H.varT f) -> [Text] -> IO (Maybe Trial) |])
       binding <- H.funD runner [H.clause [H.varP kit,H.varP key]
                  (H.normalB [| compareSamples $(H.varE kit) $(H.varE key) $body |]) []]
-      pure (Just (group, runner, sides ++ [signature,binding]))
+      generic <- shapeRunner sig f vars constraints binderCount
+      pure (Just (group, runner, sides ++ [signature,binding] ++ generic))
+
+-- Type variables index disjoint sets of positions. Generate the sources
+-- before a dependent table even in point-free (Kleisli) statements.
+shapeRunner :: H.Name -> H.Name -> [H.Name] -> [H.Type] -> Int -> H.DecsQ
+shapeRunner sig f vars constraints bound = do
+  H.TyConI (H.TySynD _ _ (H.ForallT _ _ ty)) <- H.reify sig
+  let inputs = fst (arrows ty)
+  args <- mapM (const (H.newName "input")) inputs
+  d <- H.newName "domain"
+  label <- H.newName "label"
+  let variable v = case lookup v (zip vars [0::Int ..]) of
+        Nothing -> error ("Non-payload variable " ++ show v)
+        Just i -> lift i
+      payload (H.AppT (H.VarT h) (H.VarT v)) | h == f = Just v
+      payload _ = Nothing
+      table t = case arrows t of
+        ([H.VarT v],out) | Just w <- payload out, v /= w -> Just v
+        _ -> Nothing
+      -- Ordinary arrows act as free constructors. Recursive arguments
+      -- must stay non-strict, so fixed-point tests use constant maps.
+      gen (H.AppT (H.VarT h) a) | h == f = [| G.inside $(H.varE d) $(gen a) |]
+      gen (H.VarT v) = [| G.atom $(variable v) |]
+      gen (H.ConT c) | c == ''String = [| G.choices (map snd strings) |]
+      gen t | (params,out) <- arrows t, not (null params) = do
+        ns <- mapM (const (H.newName "arg")) params
+        let capture (H.VarT _,x) = [| G.plain $(H.varE x) |]
+            capture (a,x) | Just _ <- payload a = [| G.observeInput $(H.varE d) $(H.varE x) |]
+            capture _ = fail ("Unexpected function argument in " ++ show sig)
+        case (table t,out) of
+          (Just v,_) -> [| G.family $(variable v) $(gen out) |]
+          (_,H.VarT v) | out `notElem` params -> do
+            k <- H.newName "symbol"
+            constructor <- H.lamE [H.varP k] (H.lamE (map H.varP ns)
+               [| G.Call $(H.varE k) $(H.listE (map capture (zip params ns))) |])
+            [| $(pure constructor) <$> G.fresh $(variable v) |]
+          _ -> foldr (\_ rest -> [| const <$> $rest |]) (gen out) params
+      gen t = fail ("No generic domain for " ++ H.pprint t)
+      fn = H.mkName ("observe_" ++ H.nameBase sig)
+      apply = foldl H.appTypeE (H.varE fn) (H.varT f:map (const [t| G.Point |]) vars)
+      (xs,ys) = splitAt bound (map H.varE args)
+      sides = foldl (\g x -> [| applyAt $g $x |]) (foldl H.appE apply xs) ys
+      order [] = []
+      order ts = case break (\(t,_) -> maybe True (\v -> v `notElem` produced) (table t)) ts of
+          (bs,x:as) -> x:order (bs++as)
+          _ -> error ("Cyclic Kleisli inputs " ++ show sig)
+        where produced = [v | (t,_) <- ts, let out = snd (arrows t), v <- case out of H.VarT w -> [w]; _ -> mapMaybe payload [out]]
+      program = H.doE ([H.bindS (H.varP x) (gen t) | (t,x) <- order (zip inputs args)]
+                 ++ [H.noBindS [| pure $sides |]])
+      runner = H.mkName ("shape_" ++ H.nameBase sig)
+  signature <- H.sigD runner (H.forallT [H.PlainTV f H.SpecifiedSpec]
+      (pure (H.AppT (H.ConT ''Typeable) (H.VarT f):constraints)) [t| Text -> Domain $(H.varT f) -> IO G.Run |])
+  binding <- H.funD runner [H.clause [H.varP label,H.varP d]
+    (H.normalB [| G.analyse $(H.varE label) $(H.varE d) (G.observeInput $(H.varE d)) $program |]) []]
+  pure [signature,binding]
+
+-- Generate each constraint group's runner list once. Only a small call
+-- site supplies the dictionaries for that group at each ground type.
+compileShapes :: [([ClassId],H.Name,[H.Dec])] -> H.DecsQ
+compileShapes candidates = do
+  let groups = Map.fromListWith (++) [(cs,[H.mkName ("shape_" ++ drop 7 (H.nameBase n))]) | (cs,n,_) <- candidates]
+      cls = classNameGHC . declaration
+      suite cs = H.mkName ("positions" ++ concatMap (("_" ++) . show) cs)
+  suites <- forM (Map.toList groups) $ \(cs,ns) -> do
+    f <- H.newName "f"
+    d <- H.newName "domain"
+    label <- H.newName "label"
+    let constraints = [H.AppT (H.ConT c) (H.VarT f) | c <- ''Typeable : map cls cs]
+        call n = [| $(H.varE n) $(H.varE label) $(H.varE d) |]
+    sig <- H.sigD (suite cs) (H.forallT [H.PlainTV f H.SpecifiedSpec] (pure constraints)
+      [t| Text -> Domain $(H.varT f) -> [IO G.Run] |])
+    body <- H.funD (suite cs) [H.clause [H.varP label,H.varP d] (H.normalB (H.listE (map call ns))) []]
+    pure [sig,body]
+  batches <- forM probeDomains $ \(label,ty,domainQ) -> do
+    t <- ty
+    ds <- filterM (\c -> availableAt (cls c) [t]) (Set.toList (Set.fromList (Crosswalk:concat (Map.keys groups))))
+    let runners = [suite cs | cs <- Map.keys groups, all (`elem` ds) cs]
+    d <- H.newName "domain"
+    let domainName = [| Text.pack $(lift (Text.unpack label)) |]
+        call n = [| $(H.varE n) $domainName $(H.varE d) |]
+        point = [ [| G.analyse $domainName $(H.varE d) (G.optional $(H.varE d))
+                        (observe_Crosswalk_Identity <$> G.inside $(H.varE d) (G.atom 0)) |]
+                | Crosswalk `elem` ds]
+    pure [| $(H.sigE domainQ [t| IO (Domain $(pure t)) |]) >>= $(H.lamE [H.varP d]
+              [| sequence ($(H.listE point) ++ concat $(H.listE (map call runners))) |]) |]
+  let name = H.mkName "runShapes"
+  sig <- H.sigD name [t| IO [G.Run] |]
+  body <- H.valD (H.varP name) (H.normalB [| concat <$> sequence $(H.listE batches) |]) []
+  pure (concat suites ++ [sig,body])

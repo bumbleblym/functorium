@@ -233,7 +233,22 @@ and edition. Display a failure as reproduced only when the trial differs.
 [Search.hs](src/laws/Functorium/Law/Search.hs) independently generates
 bounded experiments from signatures and GHC instance heads. It tries
 unconditional binary equalities with a unary carrier and an observable
-result, including pointwise applications. The domain includes Booleans,
+result, including pointwise applications. Every ordinary probe has a
+[generic check](src/laws/Functorium/Law/Shapes.hs). On each input skeleton,
+compare output counts before shape annotations and free position maps.
+Give each payload its own label. Uninterpreted applications retain the
+function, arguments and their order. For a Kleisli arrow, choose an
+independent result skeleton at each label of its source and repeat for
+each resulting position. The shared budget counts positions across all
+layers. Fixed points use non-strict functions. A check speaks only for
+the displayed shape domain and any stated output prefix.
+
+The proposed Crosswalk identity uses Maybe. A nonempty input must retain
+its entire shape, including empty substructures. Crosswalk1 needs no empty
+case. The two list countermodels check all Boolean-to-Maybe-Boolean
+actions for Mapping and the constantly absent action for Empty.
+
+The complementary value domain includes Booleans,
 strings, functions, injected values and empty choices. It compares
 finite prefixes of folds and observes results and exceptions for IO.
 Run each side separately. Review the first difference at every tested

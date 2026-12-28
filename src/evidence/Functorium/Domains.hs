@@ -1,7 +1,7 @@
 {-# LANGUAGE FlexibleContexts, OverloadedStrings, RankNTypes, TemplateHaskell, TypeOperators, DataKinds #-}
 -- | Finite shape enumerators. The single payload of an effect is observed
 -- with its trace. A different state transition is a different shape.
-module Functorium.Domains (Domain(..), Skeleton(..), View(..), domains) where
+module Functorium.Domains (Domain(..), Skeleton(..), View(..), domains, probeDomains, availableAt, difference) where
 
 import Control.Applicative (ZipList(..))
 import Control.Comonad.Cofree (Cofree(..))
@@ -39,6 +39,7 @@ import qualified Data.Sequence.NonEmpty as NE
 import Data.Tagged (Tagged(..))
 import Data.Text (Text)
 import qualified Data.Text as Text
+import Data.These (These(..))
 import Data.Tree (Tree(..))
 import Data.Tuple (Solo(..))
 import qualified Data.Vector as Vec
@@ -52,6 +53,18 @@ import qualified Language.Haskell.TH as H
 data Skeleton f = Skeleton Int (forall a. [a] -> f a)
 data View a = View Bool Text [a] | Thrown Text deriving (Eq,Show)
 data Domain f = Domain Text [Skeleton f] (forall a. f a -> IO (View a))
+
+-- First compare cardinalities. Shape includes keys, branching, logs,
+-- final states and effects. Only then compare the origins of positions.
+difference :: Eq a => View a -> View a -> Maybe Text
+difference (Thrown a) (Thrown b) | a==b = Nothing
+difference Thrown{} _ = Just "exception"
+difference _ Thrown{} = Just "exception"
+difference (View cut s xs) (View more t ys)
+  | length xs /= length ys || cut /= more = Just "count"
+  | s /= t = Just "shape"
+  | xs /= ys = Just "positions"
+  | otherwise = Nothing
 
 shown :: Show a => a -> Text
 shown = Text.pack . show
@@ -190,3 +203,34 @@ domains =
   , ("Solo",[t| Solo |],[| finite [MkSolo ()] |])
   , ("Tagged Bool",[t| Tagged Bool |],[| finite [Tagged ()] |])
   ]
+
+-- Mixed empty and populated inner shapes expose loss of outer positions.
+probeDomains :: [(Text,H.TypeQ,H.ExpQ)]
+probeDomains = domains ++
+  [ ("These Bool",[t| These Bool |],[| finite (That () : map This bits ++ [These b () | b <- bits]) |])
+  , ("Compose [] Maybe",[t| Compose [] Maybe |],
+       [| finite [Compose xs | shape <- lengths, xs <- traverse (const [Nothing,Just ()]) shape] |])
+  ]
+
+-- isInstance only matches a head. Discharge the resulting ground
+-- prerequisites too (e.g. Alternative Identity for a transformer).
+availableAt :: H.Name -> [H.Type] -> H.Q Bool
+availableAt cls ts = do
+  ds <- H.reifyInstances cls ts
+  or <$> mapM accepts ds
+  where
+    accepts (H.InstanceD _ context h _) = do
+      let bindings = match h (foldl H.AppT (H.ConT cls) ts)
+          subst (H.VarT v) = maybe (H.VarT v) id (lookup v bindings)
+          subst (H.AppT a b) = H.AppT (subst a) (subst b)
+          subst (H.SigT a _) = subst a
+          subst a = a
+          solve (H.AppT a b) acc = solve a (b:acc)
+          solve (H.ConT c) acc = availableAt c acc
+          solve _ _ = pure False
+      and <$> mapM (\p -> solve (subst p) []) context
+    accepts _ = pure False
+    match (H.VarT x) t = [(x,t)]
+    match (H.AppT f a) (H.AppT g b) = match f g ++ match a b
+    match (H.SigT f _) t = match f t
+    match _ _ = []

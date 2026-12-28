@@ -29,6 +29,7 @@ export function projectViews(data) {
   const key = ref => JSON.stringify([ownerId(ref.lawOwner),ref.lawName])
   const assessment = new Map(data.lawAssessment?.map(([r,scope,bad,base,heads]) =>
     [key(r),{scope,bad,base,heads}]))
+  const shapes = Map.groupBy(data.lawBook.shapeTrials,t=>key(t.law))
   const trials = new Map(data.lawBook.trials?.map(([r,heads]) => [key(r),heads]))
   const definitionsByLaw = new Map()
   const byHead = new Map()
@@ -152,6 +153,7 @@ export function projectViews(data) {
       const info = status[name] = {...original,verdict,...(labels.length ? {named:[...new Set(labels)]} : {})}
       if (data.reports) info.reports = data.reports.filter(t=>key(t.ref)===k)
         .map(({head,status})=>({instance:instanceName(id,head,true),status}))
+      info.shapes = shapes.get(k) ?? []
       if (owner.class || trials.has(k)) info.tested = trials.get(k)?.length ?? 0
       {
         const {base,heads} = assessment.get(k)
@@ -397,7 +399,7 @@ function projectInteractions(source,concepts,observations,sources,sets,credits) 
         const inst=concepts[id].instances.find(i=>JSON.stringify(i.key)===JSON.stringify(t.head))
         const instance=inst.type.slice(inst.type.lastIndexOf(id+' ')+id.length+1)
         disagreements.set(JSON.stringify([left,right,law,t.head]),{
-          operation:a.operation,left:first,right:second,law,instance,evidence,
+          operation:a.operation,left:first,right:second,law,head:t.head,instance,evidence,
         })
       }
     }

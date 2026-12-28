@@ -14,6 +14,50 @@ import comparisons from '../dist/comparisons.json' with { type: 'json' }
 assert(!Object.hasOwn(wire,"schemaVersion"))
 const raw = sourceViews(wire)
 {
+  // Count the trees independently of the generated programs. For each
+  // root arity choose one ordered subtree per edge with a shared budget.
+  function trees(depth,budget){
+    if(budget<0)return 0
+    if(!depth)return 1
+    function forest(n,b){
+      if(!n)return 1
+      let total=0
+      for(let k=0;k<=b;k++) total+=(trees(depth-1,k)-trees(depth-1,k-1))*forest(n-1,b-k)
+      return total
+    }
+    let total=0
+    for(let n=0;n<=Math.min(3,budget);n++)total+=forest(n,budget-n)
+    return total
+  }
+  const key=r=>JSON.stringify(r)
+  function auditShapes(rows){
+    const covered=new Set(rows.map(t=>key(t.law)))
+    for(const [r] of raw.lawBook.trials)assert(covered.has(key(r)),key(r))
+    for(const t of rows){
+      assert(t.cases>0 && t.prefixes<=t.cases)
+      assert.equal(!!t.failure,!!t.difference)
+      if(t.failure)assert(raw.lawBook.observations.some(o=>o.support===t.failure&&o.left!==o.right))
+    }
+    const runs=(id,name)=>rows.filter(t=>t.law.lawOwner.class===id&&t.law.lawName===name)
+    for(const [id,name,depth] of [['Bind','Agreement with join',2],['Bind','Associativity',3],
+      ['Bind','Kleisli associativity',3],['Monad','Associativity',3],['Monad','Flatten after mapping',2]]){
+      const t=runs(id,name).find(t=>t.domain.startsWith('[] ·'))
+      assert.equal(t.cases,trees(depth,9))
+      assert(!t.failure&&!t.prefixes)
+    }
+    const walks=runs('Crosswalk','Identity')
+    assert.deepEqual(new Set(walks.map(t=>key(t.head))),new Set(raw.concepts.Crosswalk.instances.map(i=>key(i.key))))
+    assert(walks.some(t=>t.domain.startsWith('Compose [] Maybe ·')&&t.difference==='shape'))
+    assert(walks.some(t=>t.domain.startsWith('[] ·')&&!t.failure&&t.cases===4))
+  }
+  const rows=raw.lawBook.shapeTrials
+  auditShapes(rows)
+  assert.throws(()=>auditShapes(rows.filter(t=>t.law.lawOwner.class!=='Monad')))
+  assert.throws(()=>auditShapes(rows.filter(t=>!t.domain.startsWith('These '))))
+  assert.throws(()=>auditShapes(rows.map(t=>t.law.lawName==='Associativity'?{...t,cases:2}:t)))
+  assert.throws(()=>auditShapes(rows.map(t=>({...t,failure:null}))))
+}
+{
   const facts = wire.lawBook.facts
   assert(!('claims' in wire.lawBook || 'observations' in wire.lawBook))
   const corrupt = fn => {
@@ -254,10 +298,10 @@ assert(!operationsOf('Apply').has(choice))
 assert.equal(method('Zip','zip'), pairing)
 assert.equal(method('MonadZip','mzip'), pairing)
 assert(operations.get(pairing).slices.includes('closed'))
-for (const { operation, instance, left, right, evidence } of disagreements) {
+for (const { operation, head, instance, left, right, evidence } of disagreements) {
   for (const m of [left,right]) {
     assert.equal(method(m.class,m.name), operation)
-    assert(entries[m.class].instances.some(([t]) => t === m.class+' '+instance))
+    assert(catalogue.concepts[m.class].instances.some(i=>JSON.stringify(i.key)===JSON.stringify(head)&&i.type.endsWith(m.class+' '+instance)))
   }
   assert(operationDetails(operation,true).includes(esc(evidence.claim)))
 }

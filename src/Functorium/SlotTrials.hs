@@ -84,18 +84,6 @@ describeView (View cut form positions) = T.unwords $
 cross :: Inputs a -> Inputs b -> Inputs (a,b)
 cross xs ys = [(i <> " / " <> j,(x,y)) | (i,x) <- xs,(j,y) <- ys]
 
--- First compare cardinalities. Shape includes keys, branching, logs,
--- final states and effects. Only then compare the origins of positions.
-difference :: Eq a => View a -> View a -> Maybe Text
-difference (Thrown a) (Thrown b) | a==b = Nothing
-difference Thrown{} _ = Just "exception"
-difference _ Thrown{} = Just "exception"
-difference (View cut s xs) (View more t ys)
-  | length xs /= length ys || cut /= more = Just "count"
-  | s /= t = Just "shape"
-  | xs /= ys = Just "positions"
-  | otherwise = Nothing
-
 run :: (Show a, Eq a) => [Text] -> Text -> (r -> IO (View a)) -> Inputs x -> (x -> Sides f r) -> IO Trial
 run ms domain see xs test = case xs of
   [] -> error "Empty shape domain"
@@ -222,29 +210,6 @@ dispatch :: Functor f => Inputs (f Int) -> Text -> IO (Domain f) -> [Filler f] -
 dispatch extra name domain fs tests = do
   inputs <- domain >>= cases name
   sequence (concatMap (\suite -> suite inputs fs) (ordinary extra:tests))
-
--- isInstance only matches a head. Discharge the resulting ground
--- prerequisites too (e.g. Alternative Identity for a transformer).
-availableAt :: H.Name -> [H.Type] -> H.Q Bool
-availableAt cls ts = do
-  ds <- H.reifyInstances cls ts
-  or <$> mapM accepts ds
-  where
-    accepts (H.InstanceD _ context h _) = do
-      let bindings = match h (foldl H.AppT (H.ConT cls) ts)
-          subst (H.VarT v) = maybe (H.VarT v) id (lookup v bindings)
-          subst (H.AppT a b) = H.AppT (subst a) (subst b)
-          subst (H.SigT a _) = subst a
-          subst a = a
-          solve (H.AppT a b) acc = solve a (b:acc)
-          solve (H.ConT c) acc = availableAt c acc
-          solve _ _ = pure False
-      and <$> mapM (\p -> solve (subst p) []) context
-    accepts _ = pure False
-    match (H.VarT x) t = [(x,t)]
-    match (H.AppT f a) (H.AppT g b) = match f g ++ match a b
-    match (H.SigT f _) t = match f t
-    match _ _ = []
 
 compileTrials :: H.ExpQ
 compileTrials = do

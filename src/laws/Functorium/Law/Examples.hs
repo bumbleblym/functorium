@@ -5,7 +5,7 @@
 
 -- | Authored experiments. Their generated functions carry the law key and
 -- the type of its bound parameter, so neither is copied into a fixture.
-module Functorium.Law.Examples (observeBook, knownHead, applications, proposalTrials,
+module Functorium.Law.Examples (observeBook, observe_Crosswalk_Identity, instanceFor, knownHead, applications, proposalTrials,
   observe_Pair_Unit, observe_Pair_LeftUnit, observe_Pair_RightUnit, observe_Pair_Extraction, observe_Pair_Duplication, observe_Alt_Invariant, observe_Plus_Invariant, observe_Bind_Pairing, observe_Pair_Agreement,
   observe_Alt_AgreementWithAlternative, observe_Plus_AgreementWithAlternative, observe_Apply_AgreementWithApplicative,
   observe_Point_Naturality, observe_Zero_Naturality, observe_Product_Naturality,
@@ -37,7 +37,7 @@ import Functorium.Law.Check
 import qualified Functorium.LawTypes as T
 import qualified Functorium.Ty as Ty
 
-$(experiments [''Crosswalk1_Agreement,
+$(experiments [''Crosswalk_Identity, ''Crosswalk1_Identity, ''Crosswalk1_Agreement,
                ''Crosswalk1_Sequencing, ''Crosswalk1_Mapping,
                ''Bind_Application, ''Bind_Pairing,
                ''Pair_Unit, ''Pair_LeftUnit, ''Pair_RightUnit, ''Pair_Extraction, ''Pair_Duplication, ''Alt_Invariant, ''Plus_Invariant,
@@ -133,17 +133,18 @@ proposalTrials record =
         "Nonempty Boolean rows and columns of lengths one and two" $
         checkInputs (nonempty (nonempty bits)) $ \rows ->
           -- Reverse both proposed operations. Their mutual equations
-          -- still hold. Only agreement at the stronger effect catches it.
+          -- still hold. Identity and the independent traversal detect it.
           let walk f (Rows xs) = fmap (Rows . order) (crosswalk1 f xs)
               seqL (Rows xs) = fmap (Rows . order) (NE.transpose xs)
               Sides _ _ l r = observe_Crosswalk1_Sequencing walk seqL
               Sides _ _ a b = observe_Crosswalk1_Mapping walk seqL (fmap not)
+              Sides _ _ point just = observe_Crosswalk1_Identity walk
               agreement = observe_Crosswalk1_Agreement walk NE.toList (Rows rows)
               -- Both implementations could agree on the same wrong order.
               -- Check the proposed operation against independent columns too.
               columns = fmap Rows (NE.toList (NE.transpose rows))
           in l (Rows rows) == r (Rows rows) && a (Rows rows) == b (Rows rows) &&
-             equalSides agreement && walk NE.toList (Rows rows) == columns
+             point (Rows (NE.head rows)) == just (Rows (NE.head rows)) && equalSides agreement && walk NE.toList (Rows rows) == columns
   in products "Cartesian lists" (\xs ys -> (,) <$> xs <*> ys) ++ products "Pointwise lists" zip ++
      [walks "NonEmpty" id,walks "Reversed sequence" NE.reverse] ++
      [record "class/BindPair" "Discard both" "All pairs of nested optional Booleans" $

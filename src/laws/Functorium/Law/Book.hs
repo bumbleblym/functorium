@@ -1810,6 +1810,7 @@ lawsUnalign = Article Documented
         method "unalignWith" :@ "f" =:= method "unalign" .:. method "fmap" :@ "f"
   ]
 
+type Crosswalk_Identity t = forall a. t a -> Maybe (t a)
 type Crosswalk_Sequencing t = forall a f. T.Align f => t (f a) -> f (t a)
 type Crosswalk_Mapping t = forall a b f. T.Align f => (a -> f b) -> t a -> f (t b)
 type Crosswalk_Empty t = forall a b f. T.Align f => t a -> f (t b)
@@ -1817,7 +1818,11 @@ type Crosswalk_Empty t = forall a b f. T.Align f => t a -> f (t b)
 lawsCrosswalk :: Article
 lawsCrosswalk = Article Documented
   Editorial
-  [ Spec ''Crosswalk_Sequencing $
+  [ Spec ''Crosswalk_Identity $
+      Law "Identity" [ForAll ("xs" :| [])] $
+        method "crosswalk" :@ fn QJust :@ "xs" =:=
+          method "foldr" :@ lam Wildcard (lam Wildcard (fn QJust :@ "xs")) :@ fn QNothing :@ "xs"
+  , Spec ''Crosswalk_Sequencing $
       Law "Sequencing" [] $ method "sequenceL" =:= method "crosswalk" :@ fnId
   , Spec ''Crosswalk_Mapping $
       Law "Mapping" [ForAll ("f" :| [])] $
@@ -2608,6 +2613,7 @@ type ApplicativeTransformation_PreservesPure f g = forall a. (forall x. f x -> g
 
 -- A proposal owns its equations. The context is the existing
 -- dictionary required to elaborate its methods, never the law's owner.
+type Crosswalk1_Identity t = forall a. ((a -> Maybe a) -> t a -> Maybe (t a)) -> t a -> Maybe (t a)
 type Crosswalk1_Agreement t = forall a b f. T.Align f =>
   ((a -> f b) -> t a -> f (t b)) -> (a -> f b) -> t a -> f (t b)
 type Crosswalk1_Sequencing t = forall a f. T.Semialign f =>
@@ -2726,7 +2732,10 @@ proposalSpecs =
       Spec ''Crosswalk1_Sequencing
        (Law "Sequencing" [ForAll ("crosswalk1" :| ["sequenceL1"])] $
          "sequenceL1" =:= "crosswalk1" :@ fnId) :|
-      [Spec ''Crosswalk1_Agreement
+      [Spec ''Crosswalk1_Identity
+       (Law "Identity" [ForAll ("crosswalk1" :| [])] $
+         "crosswalk1" :@ fn QJust =:= fn QJust),
+       Spec ''Crosswalk1_Agreement
        (Law "Agreement with Crosswalk" [ForAll ("crosswalk1" :| ["f","xs"])] $
          "crosswalk1" :@ "f" :@ "xs" =:= method "crosswalk" :@ "f" :@ "xs"),
        Spec ''Crosswalk1_Mapping

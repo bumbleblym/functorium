@@ -324,7 +324,7 @@ function lawList({ id, laws, cases, lawSource: source, credits, readings, pkg, v
     const rows = set ? [] : cases.filter(row => lawAddress(row.law)[1] === name)
     const labels = { Required:'Required under the stated assumptions', Convention:'Instance-dependent convention',
       Qualified:'Instance-specific claim', Ideal:'Ideal law', Named:'Stated for named instances', Refuted:'Refuted equality', Conjecture:'Proposed law' }
-    const {named,statement,tested,carriers=[],samples=[],reports=[]} = (set ? lawCredits[set] : credits)[name]
+    const {named,statement,tested,shapes=[],carriers=[],samples=[],reports=[]} = (set ? lawCredits[set] : credits)[name]
     const example = ({instance,input,left,right,outcome,support,binds,scope:trial,result:scopeResult}) => {
       const result = outcome === 'Agrees' ? 'Example agrees' + (scopeResult ? ' · '+scopeResult : '') : (binds ?? scope === 'Required') ? 'Law violation' : 'Counterexample'
       return `<li><b>${result}</b> · <code>${esc(instance)}</code><br><code>${esc(input)}</code>` +
@@ -346,7 +346,11 @@ function lawList({ id, laws, cases, lawSource: source, credits, readings, pkg, v
         '<li><b>'+esc(status)+'</b> · <code>'+esc(instance)+'</code>'+(pkg?' · '+esc(pkg)+' '+esc(version):'')+'</li>').join('')+'</ul>' : '') +
       (results.length ? '<ul class="carrierResults">'+results.join('')+'</ul>' : '') +
       (statement ? '<p>' + esc(statement) + '</p>' : '') +
-      (tested == null ? '' : '<p class="tested">Bounded search · ' + tested +
+      (shapes.length ? '<details><summary>Counts, shapes and position maps · '+shapes.length+' domains</summary>'+
+        '<p>Each input position has its own label. A bind continuation chooses a separate inner shape for each label. Bounds apply to the whole input tree.</p><ul>'+
+        shapes.map(t=>'<li>'+esc(t.domain)+' · '+t.cases+(t.cases===1?' case':' cases')+
+          (t.failure?' · difference in '+esc(t.difference):' · agree')+(t.prefixes?' · '+t.prefixes+' truncated':'')+'</li>').join('')+'</ul></details>' : '') +
+      (tested == null ? ''  : '<p class="tested">Bounded search · ' + tested +
         (entries[id]?' of '+entries[id].instances.length+' instance declarations':' carrier heads')+' tested.</p>') +
       (samples.length ? '<details><summary>No difference found in samples · '+samples.length+'</summary><ul>' +
         samples.map(s=>'<li><code>'+esc(s.instance)+'</code> · '+s.count+(s.count===1?' trial':' trials')+'</li>').join('')+'</ul></details>' : '') +
