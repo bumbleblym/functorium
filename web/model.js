@@ -114,7 +114,7 @@ export function graphLayer(page,{layer,selected,focused,hidden}) {
   return {nodes,edges}
 }
 
-export const findingViews={elevator:'Space elevator',errata:'Errata',roadmap:'Roadmap'}
+export const findingViews={mondrian:'Mondrian',bifrost:'Bifrost',errata:'Errata'}
 
 export function readRoute(hash, nearest) {
   const p = new URLSearchParams(hash.slice(1))

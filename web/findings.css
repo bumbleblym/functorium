@@ -22,23 +22,9 @@
 .findTabs a[aria-current]{color:var(--accent);border-color:currentColor}
 .findHead{justify-content:space-between;flex-wrap:wrap;margin:28px 0 24px}
 .findHead h1{font-size:1.72rem;line-height:1.2;letter-spacing:-.03em;font-weight:550}
-.findFilters :is(select,input){border:1px solid var(--border);background:var(--panel);color:var(--text);border-radius:9px;height:38px;padding:0 10px;min-width:0;font-size:inherit}
+.findFilters :is(select,input[type=search]){border:1px solid var(--border);background:var(--panel);color:var(--text);border-radius:9px;height:38px;padding:0 10px;min-width:0;font-size:inherit}
 .findFilters input::placeholder{color:var(--muted)}
 .findBody{display:grid;grid-template-columns:minmax(0,1fr);gap:26px;align-items:start}
-.findBody.climb{grid-template-columns:198px minmax(0,1fr)}
-.stations{position:sticky;top:22px;display:flex;flex-direction:column;gap:6px;border-radius:16px;border:1px solid var(--border);
- background:radial-gradient(ellipse 210px 80px at 28% 110%,var(--panel) 95%,var(--accent) 96%,var(--tint) 98%,transparent),
-  radial-gradient(1px 1px at 88% 4%,var(--accent),transparent),
-  radial-gradient(2px 2px at 59% 16%,var(--line),transparent),
-  radial-gradient(1px 1px at 30% 23%,var(--accent),transparent),
-  linear-gradient(var(--tint),var(--panel) 60%,var(--surface));padding:12px 10px 32px}
-.stations:before{content:'';position:absolute;width:1px;background:var(--line);top:79px;bottom:0;left:32px}
-.stations button{height:clamp(46px,7vh,68px);border-radius:10px;position:relative;font-size:var(--font-md);justify-content:flex-start;color:var(--mid);padding:0 10px;gap:10px}
-.stations button:first-child{height:36px;justify-content:center;margin-bottom:6px}
-.stations small{font-size:var(--font-xs);margin-left:auto;font-variant-numeric:tabular-nums}
-.stations b{display:grid;place-items:center;border:1px solid var(--line);background:var(--panel);border-radius:100%;height:25px;width:25px;font:var(--font-sm) var(--mono)}
-.stations button[aria-pressed=true]{background:var(--tint);color:var(--accent)}
-.stations [aria-pressed=true] b{background:var(--accent);color:var(--bg);border-color:transparent}
 .findTotal,.findingMeta,.findingSource,.findingCites{color:var(--muted);font-size:var(--font-sm)}
 .findTotal{padding:6px 0 18px}
 .findingCards{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(min(325px,100%),1fr))}
@@ -58,25 +44,68 @@
 .findingCites a,.findingSource{text-decoration:underline;text-underline-offset:3px}
 .findingPlace{font-size:var(--font-sm);margin-top:auto;gap:6px;padding-top:6px;color:var(--accent)}
 .findingPlace svg{width:16px}
-.moreFindings{margin:24px auto;display:flex}
-@media(max-width:740px),(max-height:480px){
- .findInner{padding-top:12px}
- .findHead{margin:18px 0 14px}
+.findInner{max-width:1310px}
+.findTabs{gap:28px;font-weight:550}
+.findHead{margin:22px 0}
+.findFilters{flex-wrap:wrap;gap:8px;max-width:100%}
+.findFilters label{display:flex;align-items:center;gap:4px;cursor:pointer}
+.findFilters input{accent-color:var(--accent)}
+.findFilters select{max-width:155px}
+.findBody{position:relative}
+.findBody:is(.mondrian,.bifrost,.errata){grid-template-columns:clamp(260px,27vw,332px) minmax(0,1fr)}
+.findBody.errata{grid-template-columns:175px minmax(0,1fr)}
+.stations{position:sticky;top:16px;border:1px solid var(--border);border-radius:18px;overflow:hidden;background:var(--panel);z-index:1;max-height:calc(100dvh - var(--h) - 32px)}
+.stations svg{display:block;width:100%;height:clamp(170px,calc(100dvh - var(--h) - 285px),465px);background:#090e22}
+.stations p{font-size:var(--font-xs);line-height:1.55;color:var(--muted);margin:0;padding:0 16px 14px}
+.stops{padding:8px}
+.stops button{width:100%;gap:10px;justify-content:start;border-radius:9px;padding:5px 10px;line-height:1.35;font-size:var(--font-sm);height:32px}
+.stops b{font:var(--font-sm) var(--mono)}
+.stops small{margin-left:auto}
+.stops button[aria-current=true],.trip button:hover{background:var(--tint);color:var(--accent)}
+.stops button:disabled,.trip button:disabled{opacity:.42}
+.trip{display:flex;justify-content:space-between;align-items:center;padding:12px;gap:8px}
+.trip button{font-size:1.3rem;border:1px solid var(--border);border-radius:10px;min-height:38px;width:38px}
+.findingStream{min-width:0;position:relative;padding-bottom:25vh}
+.findingStream section{margin:0 0 36px}
+.findingStream header{height:auto;display:block;position:static;padding:0 0 16px}
+.findingStream header>small,.findingStream header>h2{display:inline;color:var(--text)}
+.findingStream header>small{font:var(--font-xs) var(--mono);letter-spacing:.05em;text-transform:uppercase;margin-right:12px;color:var(--accent)}
+.findingStream header p{margin:4px 0 0;color:var(--muted)}
+.findingStream header div{margin-top:12px}
+.findingStream header button{color:var(--accent);font-size:inherit}
+.findingCards{grid-template-columns:repeat(auto-fill,minmax(min(320px,100%),1fr));align-items:start}
+.findingCards article{content-visibility:auto;contain-intrinsic-size:auto 345px;gap:9px}
+.findingCards article>small{color:var(--muted)}
+.findingCards :is(p,h2,pre,ul){margin:0;overflow-wrap:anywhere;white-space:normal}
+.findingCards pre{white-space:pre-wrap;line-height:1.5}
+.findingCards article>p b{display:block;color:var(--text)}
+.findingMeta,.findingCites{line-height:1.6}
+.bifrost .findingStream{padding-left:26px;border-left:2px solid var(--border)}
+.bifrost section{position:relative}
+.bifrost section:before{content:'';position:absolute;left:-33px;top:6px;width:10px;height:10px;border-radius:50%;background:var(--panel);border:1px solid var(--accent)}
+.bifrost section:has([data-milestone]) header{line-height:1.7}
+.bifrost article:before{content:'✦';color:var(--accent);font-size:22px;line-height:1}
+@media(max-width:910px){
+ .findBody:is(.mondrian,.bifrost,.errata){grid-template-columns:minmax(0,1fr);gap:14px}
+ .stations{top:0;display:flex;gap:4px;box-shadow:var(--shadow);border-radius:13px;align-items:center}
+ .stations svg{height:min(24dvh,200px);width:46%;flex-shrink:0}
+ .stations p{display:none}
+ .stops{flex:1;min-width:0;padding:4px}
+ .trip{flex:1;flex-wrap:wrap;padding:8px}
+ .trip b{width:100%;order:-1;text-align:center}
+ .errata .stops{display:flex;flex-wrap:wrap}
+ .errata .stops button{width:auto}
+ .errata .stops button:disabled{display:none}
+ .findInner{padding-top:14px}
+ .findTabs{justify-content:space-between;gap:6px}
+ .findHead{margin:12px 0;gap:8px}
  .findHead h1{font-size:1.35rem}
- .findFilters{width:100%;gap:8px}
- .findFilters input{flex:auto;width:80px;font-size:16px}
- .findFilters select{max-width:46%}
- .findBody.climb{grid-template-columns:minmax(0,1fr);gap:10px}
- .stations{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));padding:6px;background:var(--panel);position:relative;top:auto;gap:0}
- .stations:before{left:10%;right:10%;height:1px;width:auto;bottom:43px;top:auto}
- .stations button:first-child{grid-column:1/-1;height:30px;margin-bottom:3px}
- .stations button{flex-direction:column;padding:6px 0;gap:3px;font-size:clamp(11px,3vw,14px);height:62px}
- .stations button[data-stop="0"]{grid-area:2/1}
- .stations button[data-stop="1"]{grid-area:2/2}
- .stations button[data-stop="2"]{grid-area:2/3}
- .stations button[data-stop="3"]{grid-area:2/4}
- .stations button[data-stop="4"]{grid-area:2/5}
- .stations small{display:none}
+ .findFilters :is(input[type=search],select){width:calc(50% - 4px);max-width:none;font-size:16px}
+ .findFilters{width:100%}
  .findingCards article{padding:16px}
- .findTabs{justify-content:space-between;gap:6px;font-size:var(--font-sm)}
+ .findingCards article>pre{white-space:pre-wrap}
+}
+@media(max-height:545px){
+ .stations{position:relative;max-height:none;top:auto}
+ .stops button{height:28px}
 }

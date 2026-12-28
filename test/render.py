@@ -3873,19 +3873,36 @@ def check_findings(browser, url):
         fresh_document(page, url+f"?readings={w}#atlas")
         page.locator("#toFindings").click()
         page.locator(".stations").wait_for()
-        assert page.url.endswith("#elevator")
-        for level in ("Proved", "Checked", "Conjectured", "Withdrawn"):
-            page.get_by_label("Evidence level").select_option(label=level)
+        assert page.url.endswith("#mondrian")
+        assert not page.locator('[data-novel=false]').count()
+        assert page.locator('.stations [data-dock]').count()>1
+        page.get_by_label("Novel only").uncheck()
+        assert page.locator('[data-novel=false]').count()
+        page.get_by_label("Stance",exact=True).select_option(label="Restating")
+        assert page.locator('[data-finding]').count()
+        assert not page.locator('[data-finding]:not([data-stance=Restating])').count()
+        page.get_by_label("Stance",exact=True).select_option("")
+        page.get_by_label("Novel only").check()
+        page.get_by_label("Universe",exact=True).select_option(label="Contravariant")
+        assert not page.locator('[data-finding]:not([data-universe*="Contravariant"])').count()
+        page.get_by_label("Universe",exact=True).select_option("")
+        cab = page.locator('.cab').get_attribute("transform")
+        page.locator('button[data-stop="4"]').click()
+        page.wait_for_function("before=>document.querySelector('.cab').getAttribute('transform')!==before",arg=cab)
+        page.locator('button[data-stop="0"]').click()
+        for level in ("Proved", "Checked", "Conjectured", "Open", "Withdrawn"):
+            page.get_by_label("Status", exact=True).select_option(label=level)
             labels = page.locator(".findingMeta span").all_text_contents()
             assert labels and set(labels)=={level}, labels
-        page.get_by_label("Evidence level").select_option(label="Proved")
+            assert not page.locator(f'.stations [data-dock]:not([data-status="{level}"])').count()
+        page.get_by_label("Status", exact=True).select_option(label="Proved")
         page.locator('[data-stop="3"]').click()
         proof = page.locator('[data-finding="note/left-regular"]')
         assert "xyxzx" in proof.locator("li").first.text_content()
         proof.locator(".findingMeta a").click()
         page.locator(".findHead a").wait_for()
         assert "finding=" in page.url and page.locator("article[data-finding]").count()==1
-        for tab in ("errata","roadmap"):
+        for tab in ("errata","bifrost"):
             page.locator(f'.findTabs [href="#{tab}"]').click()
             page.locator(f'.findTabs [href="#{tab}"][aria-current]').wait_for()
             assert page.locator("#findings").evaluate("e=>e.scrollWidth<=e.clientWidth+1"), (w,tab)
@@ -3895,6 +3912,12 @@ def check_findings(browser, url):
                 assert example.locator(".findingSource").get_attribute("href").startswith("https:")
             else:
                 assert set(page.locator(".findingMeta span").all_text_contents()) <= {"Conjectured","Open"}
+                assert page.locator('[data-milestone]').count()>1
+                before=page.locator('.wanderer').get_attribute('transform')
+                page.get_by_label('Next milestone').click()
+                page.wait_for_function("before=>document.querySelector('.wanderer').getAttribute('transform')!==before",arg=before)
+                assert page.get_by_text('Why it matters',exact=True).count()
+                assert not page.get_by_text('Show more',exact=True).count()
         page.locator(".findingPlace").first.click()
         page.locator("#explore").wait_for()
         assert "#orion=" in page.url and "selected=" in page.url

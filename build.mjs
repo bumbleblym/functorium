@@ -21,6 +21,7 @@ export function buildFrontend() {
     'hierarchy.js',
     'findings.js',
     'elevator.js',
+    'stations.js',
     'findings.css',
     'renames.json',
     'space.js',

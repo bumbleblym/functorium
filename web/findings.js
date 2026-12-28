@@ -1,8 +1,8 @@
 // An index, not a second book. A view can group a claim with its tests,
 // but it must never assign their best outcome to the claim itself.
 import { catalogue as c, entries, lawAddress, lawReadings, pinLink } from './data.js'
-import { proposalClaims, candidates, supportLabels } from './hierarchy.js'
-import { locate } from './model.js'
+import { proposalClaims, candidates, supportLabels, proposed } from './hierarchy.js'
+import { locate, prerequisites } from './model.js'
 
 const {atlas,findings,lawBook}=c
 const {members,bags,lengths,effects}=atlas.parallel
@@ -10,16 +10,17 @@ const contexts=new Map(lawBook.contexts)
 const laws=new Map(c.lawSets.map(s=>[s.id,s.conditions]))
 const byBasis={Derivation:'Proved',Experiment:'Checked',Question:'Open',Conjecture:'Conjectured',
   Proposal:'Proposed',Argument:'Argued',Sketch:'Sketch',Criterion:'Criterion',Withdrawn:'Withdrawn'}
+export const journey=findings.journey
 const kinds=[
-  ['Carrier','Signature','Slot'],
-  ['Law','Observation','Correction','Explanation'],
-  ['Class','Corner'],
+  ['Carrier','Signature','Slot','Incidence'],
+  ['Law','LawClaim','Observation','LawErratum'],
+  ['Class','Proposal','ClassErratum'],
   ['Edge','Implication','Separator'],
-  ['Parallel','Count','Axis'],
+  ['Parallel','Count','Axis','Corner','Explanation'],
 ]
 export const floorOf=kind=>kinds.findIndex(types=>types.includes(kind))
-export const pagesOf=row=>['elevator',...(row.kind==='Correction'?['errata']:[]),
-  ...(['Open','Conjectured'].includes(row.status)?['roadmap']:[])]
+export const pagesOf=row=>['mondrian',...(row.kind.endsWith('Erratum')?['errata']:[]),
+  ...((['Open','Conjectured'].includes(row.basis)||row.id.startsWith('note/')&&['Sketch','Proposed'].includes(row.basis))?['bifrost']:[])]
 
 export function orion(owner,proposal) {
   const subject=locate(owner)?owner:contexts.get(owner)
@@ -33,7 +34,7 @@ const law=(owner,name)=>(c.concepts[owner]?.laws??laws.get(owner)).find(l=>l.nam
 const title=ref=>lawAddress(ref).join(' · ')
 const cube=atlas.slices.find(s=>s.id==='cube').cells
 const proposals=new Map(Array.from(proposalClaims(),p=>[p.key,p]))
-const readingStatus={Proposed:'Proposed',Derived:'Argued',Corrected:'Argued'}
+
 export const isErratum=entry=>entry.reasons?.some(r=>r.kind==='erratum')
 const editorial=lawBook.statements.flatMap(({conclusions,rationale})=>conclusions.map(q=>({...q,rationale})))
 export function* corrections(){
@@ -53,13 +54,13 @@ function* research() {
       return [domain+' · '+cases+' cases',counterexample && 'Counterexample · '+counterexample]
     })
     const correction=n.category==='Correction'
-    yield {id:'note/'+n.slug,kind:n.category,heading:n.headline,status:byBasis[n.basis],
+    yield {id:'note/'+n.slug,kind:correction?'ClassErratum':n.category,heading:n.headline,status:byBasis[n.basis],
       text:n.argument,lines,cites:n.cites,subject:n.subject,
       source:correction?[entries[n.subject].mod,entries[n.subject].url]:null,
       before:correction?c.lawSources[n.subject].notes.join(' '):null}
   }
   for(const {id,owner,name,entry,link} of corrections()){
-    yield {id,kind:'Correction',heading:owner+' · '+name,status:'Argued',subject:owner,
+    yield {id,kind:'LawErratum',heading:owner+' · '+name,status:'Argued',subject:owner,
       before:entry.equation,formula:entry.printed,source:link,
       text:entry.reasons.filter(r=>r.kind==='erratum').map(r=>r.contents).join(' ')}
   }
@@ -67,12 +68,7 @@ function* research() {
 
 function* book() {
   for(const {kind,contents,rationale} of editorial){
-    if(kind==='original'){
-      const [ref,basis]=contents
-      const [subject,name]=lawAddress(ref)
-      yield {id:'law/'+subject+'/'+name,kind:'Law',heading:title(ref),text:rationale,
-        subject,formula:law(subject,name).equation,status:readingStatus[basis]}
-    } else if(kind==='explains'||kind==='summary'){
+    if(kind==='explains'||kind==='summary'){
       yield {id:kind+'/'+contents,kind:'Explanation',subject:contents,heading:contents,
         text:rationale,status:'Argued'}
     } else if(kind==='proposes' && contents.kind==='adjoints'){
@@ -80,10 +76,21 @@ function* book() {
       yield {id:'adjoints/'+a+'/'+b,kind:'Parallel',subject:a,heading:a+' ⊣ '+b,text:rationale,status:'Argued'}
     }
   }
+  // Citations are links, never a reason to promote a book law to a finding.
+  const unreported=c.reports.filter(r=>r.status==='Found but unreported')
+  for(const [address,rs] of Map.groupBy(unreported,r=>lawAddress(r.ref).join('/'))){
+    const [subject,name]=lawAddress(rs[0].ref)
+    const status=c.lawSources[subject]?.status[name]??c.lawCredits[subject][name]
+    yield {id:'law/'+address,kind:'Law',subject,heading:title(rs[0].ref),
+      formula:law(subject,name).equation,status:'Checked',stance:'Contradicting',
+      text:'Counterexample found without an upstream report',
+      lines:status.reports.filter(r=>r.status==='Found but unreported').map(r=>r.instance)}
+  }
   for(const r of c.lawCases) {
     const [subject,name]=lawAddress(r.law)
     yield {id:'observation/'+r.supportId,subject,kind:'Observation',status:r.result==='Counterexample'?'Checked':r.result,
-      heading:r.instance+' · '+name,formula:law(subject,name).equation,
+      heading:r.instance+' · '+name,novel:r.support.kind!=='byQuotation',
+      stance:r.result==='Counterexample'?'Contradicting':undefined,formula:law(subject,name).equation,
       text:r.support.kind==='byReason'?r.support.contents:null,
       lines:[r.result+' · '+r.input,r.left+(r.outcome==='Differs'?' ≠ ':' = ')+r.right]}
   }
@@ -98,21 +105,44 @@ function* book() {
 }
 
 function* hierarchy() {
+  for(const [subject,x] of Object.entries(c.concepts))if(x.kind==='class'&&!proposals.has('class/'+subject)){
+    const heads=new Set(x.instances.map(i=>JSON.stringify(i.key)))
+    yield {id:'class/'+subject,kind:'Class',heading:subject,subject,novel:false,status:'By type',
+      text:heads.size+' public heads · '+x.laws.length+' book laws',
+      lines:x.laws.map(l=>l.equation)}
+  }
   for(const {key,ids,title,assessment,sources} of proposals.values()) {
     const ours=sources.filter(s=>!s.publication)
     const subject=ids.at(-1)
-    const base=key.startsWith('class/')
+    const base=key.startsWith('class/') || key.startsWith('slot/')
     const family=base&&atlas.parallel.slots[subject]
     const kind=family?'Slot':base?'Class':'Edge'
-    const conditions=base?laws.get(subject)??[]:[]
+    const join=c.hierarchy.projection.pairFamilies[subject]
+    const conditions=base?[...laws.get(subject)??[],...c.slots.get(join?.[1])?.generic??[]]:[]
     // A documented edge can have an independent type correspondence.
     // Its quotation is upstream, the computed match belongs here.
-    if(ours.length || assessment[2].length) yield {id:key,kind,heading:title,status:supportLabels[assessment[0]],
-      lines:[...conditions.map(l=>l.equation),...(family?family.fillers:assessment[2])],text:[...new Set(ours.map(s=>s.text))].join(' '),subject,proposal:true}
+    yield {id:key,novel:!!ours.length || !!assessment[2].length,kind,heading:title,status:supportLabels[assessment[0]],stance:key.startsWith('restate/')?'Restating':undefined,
+      lines:[...conditions.map(l=>l.equation),...(family?[]:assessment[2])],text:[...new Set(ours.map(s=>s.text))].join(' '),subject,proposal:true}
+    if(family){
+      for(const method of family.fillers){
+        const rows=family.trials.filter(t=>t.methods[0]===method)
+        yield {id:'fills/'+subject+'/'+method,subject,kind:'Incidence',heading:method+' → '+subject,
+          proposal:true,status:'By type',formula:signatures.get(method),cites:['method/'+method,key]}
+        for(const [k,ts] of Map.groupBy(rows,t=>JSON.stringify([t.methods,t.law]))){
+          const {law:ref,methods}=ts[0]
+          yield {id:'trial/'+subject+'/'+k,kind:'Observation',heading:methods.join(' · ')+' · '+ref.lawName,
+            subject,proposal:true,status:'Checked',formula:law(...lawAddress(ref)).equation,
+            lines:ts.map(t=>t.domain+' · '+(t.failure?'Fails at '+t.failure:t.scope+' · '+t.cases+' cases'))}
+        }
+      }
+      for(const t of family.agreements)yield {id:'agreement/'+subject+'/'+t.carrier,subject,kind:'Observation',
+        proposal:true,status:'Checked',heading:t.carrier+' · '+t.law.lawName,formula:law(...lawAddress(t.law)).equation,
+        text:t.counts.join('/')+' agree · '+t.domain}
+    }
     for(const [head,level,result,role] of assessment[3]??[]) {
       const rows=c.proposalCases.filter(t=>t.key===key&&JSON.stringify(t.head)===JSON.stringify(head))
       const status={Passed:supportLabels[level],Falsified:'Refuted',SampleOnly:'Sampled',Vacuous:'Vacuous'}[result]
-      yield {id:'assessment/'+key+'/'+JSON.stringify(head),kind,heading:title+' · '+rows[0].model,
+      yield {id:'assessment/'+key+'/'+JSON.stringify(head),kind:'Observation',heading:title+' · '+rows[0].model,
         subject,proposal:true,status,text:[role,result].filter(Boolean).join(' · '),
         lines:rows.map(t=>[t.scope,t.domain,t.result].filter(Boolean).join(' · '))}
     }
@@ -125,11 +155,10 @@ function* hierarchy() {
   }
   // The question is about declarations in this release, never about
   // instance resolution, contexts or what the class laws imply.
-  const heads=new Map(Object.entries(c.concepts).map(([id,x])=>[id,new Set(x.instances.map(i=>JSON.stringify(i.key)))]))
-  for(const {superclass:a,subclass:b,classParent} of atlas.superclasses){
-    if(!classParent||!heads.get(a).size||!Array.from(heads.get(a)).every(h=>heads.get(b).has(h)))continue
-    yield {id:'heads/'+a+'/'+b,kind:'Separator',subject:b,heading:a+' → '+b,status:'Checked',
-      text:'No separating public head among '+heads.get(a).size+' declarations. Matching heads can still have different constraints.'}
+  for(const [id,count] of Object.entries(findings.headComparisons)){
+    const [,a,b]=id.split('/')
+    yield {id,kind:'Separator',subject:b,heading:a+' → '+b,status:'Checked',cites:['edge/'+a+'/'+b],
+      text:'No separating public head among '+count+' distinct heads. Matching heads can still have different constraints.'}
   }
 }
 
@@ -151,19 +180,20 @@ function* links() {
   }
 }
 
+const signatures=new Map()
+for(const bag of bags)for(const id of bag.members)if(!bag.adapters[id])signatures.set(id,bag.signature)
+
 function* operations() {
   for(const cell of cube){
     const open=!cell.methods.length
     yield {id:'cell/'+cell.id,kind:open?'Corner':'Axis',href:'#atlas='+cell.id,
-      heading:cell.className,formula:cell.signature,status:open?'Open':'By type',
+      heading:cell.className,universe:cell.variance,formula:cell.signature,status:open?'Open':'By type',
       text:[cell.variance,cell.direction,cell.unitFree?'Free unit':cell.unitName].join(' · '),
-      lines:[cell.unitSignature,...cell.methods]}
+      lines:[cell.unitSignature,...cell.methods],corner:journey.corners[cell.id]}
   }
-  const signatures=new Map()
-  for(const bag of bags)for(const id of bag.members)if(!bag.adapters[id])signatures.set(id,bag.signature)
   for(const [id,m] of Object.entries(members)){
     const base={subject:m.class,heading:id,formula:signatures.get(id)}
-    yield {...base,id:'method/'+id,kind:'Signature',status:'By type',
+    yield {...base,id:'method/'+id,kind:'Signature',novel:m.basis!=='declared',status:'By type',
       text:m.source?'via '+m.source:null}
     if(m.count) yield {...base,id:'count/'+id,kind:'Count',heading:id+' · '+m.count,
       status:'Checked',text:'List lengths '+lengths.join(', ')+(m.source?' · via '+m.source:''),
@@ -186,17 +216,50 @@ function* operations() {
       group.get(subject).push(row.type)
     }
   for(const [key,instances] of carriers) {
-    const variance=['Functor','Contravariant','Invariant'].filter(v=>instances.has(v)).map(v=>v==='Functor'?'Covariant':v)
+    const variance=varianceOf(instances)
     const subject=instances.keys().next().value
-    yield {id:'carrier/'+key,kind:'Carrier',subject,status:'By type',
-      heading:instances.get(subject)[0],text:variance.join(' · '),lines:[...instances.values()].flat()}
+    yield {id:'carrier/'+key,kind:'Carrier',novel:false,universe:variance.join(' · ')||'Other',subject,status:'By type',
+      heading:instances.get(subject)[0],lines:[...instances.values()].flat().slice(1)}
   }
 }
 
+// Resolve citations separately. A referenced equation need not itself
+// be a discovery, and a declaration need not be a proposed edge.
+export function citation(id){
+  const [kind,a,...tail]=id.split('/'), name=tail.join('/')
+  if(kind==='law' && (c.concepts[a]||laws.has(a))){
+    const l=law(a,name)
+    if(l)return {heading:a+' · '+name,href:orion(a),formula:l.equation}
+  }
+  if(kind==='class' && c.concepts[a]?.kind==='class')return {heading:a,href:orion(a)}
+  if(kind==='edge' && atlas.superclasses.some(e=>e.classParent&&e.superclass===a&&e.subclass===name))
+    return {heading:a+' → '+name,href:orion(name)}
+}
+
+function varianceOf(ids){
+  const names=['Functor','Contravariant','Profunctor','Bifunctor'].filter(x=>ids.has(x))
+  return names.length?names.map(x=>x==='Functor'?'Covariant':x):ids.has('Invariant')?['Invariant']:['Other']
+}
+const dimensions=new Map()
+function universe(subject){
+  if(!dimensions.has(subject)){
+    const k=locate(subject)?subject:contexts.get(subject)
+    const ancestors=prerequisites(k,proposed).slots
+    dimensions.set(subject,varianceOf(ancestors).join(' · '))
+  }
+  return dimensions.get(subject)
+}
+const statusOf=basis=>({
+  'By type':'Checked','By laws':'Checked',Refuted:'Checked',Sampled:'Checked',Vacuous:'Checked',
+  Stated:'Conjectured',Sketch:'Conjectured',Criterion:'Conjectured',Argued:'Conjectured',Proposed:'Conjectured',
+})[basis]??basis
 let index
 export function inventory(){
   return index??=Array.from([research,book,hierarchy,operations,links]).flatMap(project=>Array.from(project(),r=>{
-    const row={...r,floor:floorOf(r.kind),href:r.href??orion(r.subject,r.proposal)}
+    const novel=r.novel??true, status=statusOf(r.status)
+    const stance=r.stance??(r.kind.endsWith('Erratum')?'Contradicting':novel?'Novel':'Restating')
+    const row={...r,status,basis:r.status,novel,stance,universe:r.universe??universe(r.subject),
+      floor:floorOf(r.kind),href:r.href??orion(r.subject,r.proposal)}
     return {...row,pages:pagesOf(row)}
   }))
 }
