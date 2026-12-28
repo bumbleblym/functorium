@@ -683,8 +683,10 @@ function separatePaths(graph,edges,ports,union,reroute) {
     const obstacles=graph.boxes.filter(o=>o.id!==from && o.id!==to)
     const span=Math.sign(u-x)*(v-y)
     const lane=t=>y+nodeH/2+9+t*(end[1]-y-nodeH/2-21)
-    search: for (const offset of [0,-span/2,-span*1.5]) for (const t of [.5,.25,.75,0,1]) for (const r of [t,0,.5,1]) {
-      const enter=[x+Math.sign(end[0]-x)*nodeW(from)/3,lane(t)]
+    // Fan apart at departure when an arrival-only adjustment still weaves.
+    search: for (const depart of [1/3,0,.5,1,2])
+    for (const offset of [0,-span/2,-span*1.5]) for (const t of [.5,.25,.75,0,1]) for (const r of [t,0,.5,1]) {
+      const enter=[x+Math.sign(end[0]-x)*nodeW(from)*depart,lane(t)]
       const path=[boundary(a,enter,nodeW(from),1),enter,[end[0]+offset,lane(r)],end]
       if (Math.abs(enter[0]-end[0]-offset)<2 || !path.slice(1).every((q,j)=>!intersects(obstacles,path[j],q))) continue
       const curve=trace(graph,path), cost=conflicts(e,curve)
