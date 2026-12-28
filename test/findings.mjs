@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict'
 import {catalogue as c, lawAddress, lawReadings} from '../dist/data.js'
 import {inventory,citation,journey} from '../dist/findings.js'
-import {course,dock} from '../dist/stations.js'
+import {course,dock,bearing} from '../dist/stations.js'
 import {reading,stop} from './review.mjs'
 import {novel,upstream,road} from './reviewed.mjs'
 import {card,itinerary,matches} from '../dist/elevator.js'
@@ -169,7 +169,13 @@ function auditRoad(plan){
     if(i)assert(y<points[i-1][1])
     assert(Math.abs(x)<100)
   }
-  assert.notDeepEqual(points,course(plan.milestones.map(m=>({...m,id:m.id+'-changed'}))))
+  assert.deepEqual(points,course(plan.milestones.map(m=>({...m,id:m.id+'-changed',title:'Renamed'}))))
+  assert.notDeepEqual(points,course(plan.milestones.map(m=>({...m,reached:!m.reached}))))
+  assert.notDeepEqual(points,course(plan.milestones.map(m=>({...m,requires:[]}))))
+  for(const [i,m] of plan.milestones.entries())if(i)assert(m.reached?points[i][0]<0:points[i][0]>0)
+  assert.equal(bearing([-900,-420,420],800),1)
+  assert.equal(bearing([-5000,-2100,400],800),1)
+  assert.equal(bearing([-400,0,500],800),.5)
   let ahead=false
   for(const m of plan.milestones){
     assert(m.id && !seen.has(m.id) && m.title && m.summary && (m.entities.length||!m.reached))

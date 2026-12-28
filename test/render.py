@@ -3990,6 +3990,14 @@ def check_findings(browser, url):
                   const angle=svg.querySelector('.needle').transform.baseVal[0].angle
                   return Math.abs(angle-Math.atan2(x,y)*180/Math.PI)<.01
                 }""")
+                # Keep only a sliver of the next stop above the old marker.
+                # The centre of the reading area already belongs to Rosetta.
+                page.locator('[data-stage="2"]').evaluate('''el=>{
+                  const sky=document.querySelector('.stations').getBoundingClientRect()
+                  document.querySelector('#findings').scrollTop+=el.getBoundingClientRect().top-sky.top-sky.height*.25
+                }''')
+                page.wait_for_function('''()=>document.querySelector('[data-star="2"][aria-current=step]') &&
+                  document.querySelector('.trip b').textContent==='Rosetta' ''')
                 assert page.get_by_text('Why it matters',exact=True).count()
                 assert not page.get_by_text('Show more',exact=True).count()
         page.locator(".findingPlace").first.click()

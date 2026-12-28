@@ -49,15 +49,27 @@ export function elevator(){
     <path stroke="var(--accent)" stroke-width="2" d="M-6 5L0-1L6 5M-6-2L0-8L6-2"/></svg>`
 }
 
-// A milestone has a stable longitude. Latitude measures distance
-// travelled, including forks. The needle follows the next actual leg.
+// Left is the historical record, right the open programme. Each extra
+// prerequisite brings a star closer to the centre. Vertical separation
+// gives the questions attached to each stop room to orbit.
 export function course(stops){
   let y=0
-  return stops.map(({id,title,requires=[]},i)=>{
-    const hash=[...(id??title)].reduce((h,c)=>Math.imul(31,h)+c.charCodeAt(0)|0,17)
-    if(i)y-=94+12*requires.length+Math.abs(hash%27)
-    return [i?hash%71:0,y]
+  return stops.map(({reached,requires=[],unlocks=[]},i)=>{
+    if(i)y-=102+Math.min(54,unlocks.length*8)
+    const side=reached===undefined?0:reached?-1:1
+    return [i?side*(68/Math.max(1,requires.length)):0,y]
   })
+}
+
+// Centre the current star while the reader stays within a milestone,
+// however many cards it has. Interpolate only while crossing a boundary.
+export function bearing(offsets,height){
+  const i=Math.max(0,offsets.findLastIndex(y=>y<=0))
+  const ease=x=>x*x*(3-2*x)
+  const width=height*.2
+  if(i && offsets[i]>-width)return i-.5*ease(1+offsets[i]/width)
+  if(offsets[i+1]<width)return i+.5*ease(1-offsets[i+1]/width)
+  return i
 }
 export function road(stops,points){
   const glyph='<path d="M0-13L3-3L13 0L3 3L0 13L-3 3L-13 0L-3-3Z"/>'
@@ -77,7 +89,9 @@ export function navigate(svg,points,progress){
   const t=progress-i, current=x+(a-x)*t
   svg.querySelector('.chartStars').setAttribute('transform',`translate(0 ${-y-(b-y)*t})`)
   svg.querySelector('.wanderer').setAttribute('transform',`translate(${current} 0)`)
+  const currentStar=Math.round(progress)
+  const [cx,cy]=points[currentStar], [nx,ny]=points[currentStar+1]??points[currentStar]
   const needle=svg.querySelector('.needle')
-  needle.style.display=i+1===points.length?'none':''
-  needle.setAttribute('transform',`rotate(${Math.atan2(a-x,y-b)*180/Math.PI})`)
+  needle.style.display=currentStar+1===points.length?'none':''
+  needle.setAttribute('transform',`rotate(${Math.atan2(nx-cx,cy-ny)*180/Math.PI})`)
 }

@@ -66,6 +66,8 @@
 #destinations button[aria-current=true],#destinations button:hover,.vehicle:hover span{background:var(--hover)}
 #destinations button:disabled,.trip button:disabled{opacity:.4}
 .bifrost .vehicle{top:41%;height:56%;width:190px;left:calc(50% - 95px)}
+.mapKey{font-size:var(--font-xs)!important;white-space:normal;max-width:94vw;margin-top:6px}
+.chartStars [aria-current=step],.wanderer{color:var(--accent)}
 .starMap{height:100%;width:100%;position:absolute;overflow:visible}
 .bifrost .vehicle span{top:calc(50% + 29px)}
 .bifrost .launchTitle{background:var(--bg);z-index:1}
@@ -129,7 +131,7 @@
  .findFilters :is(select,label.binary){width:98px;flex-shrink:0}
  .findBody{--rail:clamp(72px,19cqw,156px)}
  .flying .trip{flex-direction:column;bottom:12px}
- .flying .trip b{display:none}
+ .flying .trip b{min-width:0;width:46px;overflow-wrap:anywhere;font:var(--font-xs) var(--mono)}
  .findingCards article{padding:18px 0 25px}
  .findingCards h2{font-size:1.04rem}
  .findingMeta{flex-wrap:wrap;gap:4px}

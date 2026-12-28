@@ -2,7 +2,7 @@ import { inventory, citation, journey } from './findings.js'
 import { findingViews } from './model.js'
 import { esc } from './markup.js'
 import { icon } from './icons.js'
-import { dock, symbols, elevator, road, sky, course, navigate } from './stations.js'
+import { dock, symbols, elevator, road, sky, course, bearing, navigate } from './stations.js'
 
 const floors=['Carriers','Laws','Classes','Edges','Parallels']
 const subtitles=['Variance, signatures and slot fillers','Equations and their outcomes on carriers','Declared and proposed classes','Separators and implications','Axes, cube corners and count algebras']
@@ -123,7 +123,8 @@ export function showFindings(root,{mode,finding}){
       <span>${walk?i+1:i}</span> ${esc(title)} <small>${stars.length}</small></button>`)
     const intro=travel?`<aside class="stations">${sky(walk)}
         <div class="launchTitle"><h1>${findingViews[mode]}</h1>
-         <p>${walk?journey.milestones.length+' milestones':floors.length+' levels'} · ${chosen.length} ${walk?'questions':'findings'}</p></div>
+         <p>${walk?journey.milestones.length+' milestones':floors.length+' levels'} · ${chosen.length} ${walk?'questions':'findings'}</p>
+         ${walk?'<p class="mapKey">← Reached · More prerequisites nearer centre · Ahead →</p>':''}</div>
         <button class="vehicle" aria-label="${jump}" aria-expanded="false" aria-controls="destinations">
           ${walk?road(stops,points):elevator()}<span>${jump}</span></button>
         <button class="begin" data-stop="${stops.findIndex(s=>walk||s.stars.length)}">${walk?'Follow the stars':'Start the ascent'} ↑</button>
@@ -167,7 +168,7 @@ export function showFindings(root,{mode,finding}){
       const h=panel.offsetHeight
       const t=Math.min(1,Math.max(0,root.scrollTop/h))
       const ascent=t*t*(3-2*t)
-      const marker=panel.getBoundingClientRect().top+(walk?18:h*.24)
+      const marker=panel.getBoundingClientRect().top+(walk?h*.5:h*.24)
       const offsets=sections.map(s=>s.getBoundingClientRect().top-marker)
       const stage=Math.max(0,offsets.findLastIndex(v=>v<=0))
       const i=+(sections[stage]?.dataset.stage??0)
@@ -181,7 +182,7 @@ export function showFindings(root,{mode,finding}){
       panel.classList.toggle('flying',ascent>.8)
       vehicle.style.transform=`translateX(${delta}px) scale(${zoom})`
       stars.style.transform=`translateY(${ascent*220}px)`
-      if(walk)navigate(vehicle,points,i+fraction)
+      if(walk)navigate(vehicle,points,bearing(offsets,h))
       else {
         // The cabin moves in viewport units as the shaft itself zooms.
         const altitude=(i+fraction)/floors.length
@@ -192,6 +193,8 @@ export function showFindings(root,{mode,finding}){
       active=i
       for(const b of nav)b.setAttribute('aria-current',String(+b.dataset.stop===i))
       if(walk){
+        vehicle.querySelector('[data-star][aria-current]')?.removeAttribute('aria-current')
+        vehicle.querySelector('[data-star="'+i+'"]').setAttribute('aria-current','step')
         trip.querySelector('b').textContent=stops[i].title
         const [previous,next]=trip.querySelectorAll('button')
         previous.disabled=!i
@@ -239,6 +242,7 @@ export function showFindings(root,{mode,finding}){
     root._viewSize.observe(root)
     root._viewSize.observe(head)
     root._viewSize.observe(panel)
+    if(walk)root._viewSize.observe(stream)
     root.scrollTop=edit?panel.offsetHeight:0
     follow()
   }
