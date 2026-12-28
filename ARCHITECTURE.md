@@ -732,7 +732,7 @@ frames the neighbourhood of the camera anchor.
 ### Names in the proposed hierarchy
 
 Use a capability name without a `Functor` suffix. Start zip refinements
-with `Zip`. `ZipPair` supplies natural pairing. `ZipRetract` preserves information on equal shapes,
+with `Zip`. `ZipPair` adds the diagonal law to `Product`, the natural pairing shared with `Apply`. `ZipRetract` preserves information on equal shapes,
 `ZipAssociative` adds associativity and `ZipIsomorphism` adds the reverse
 law. End position bounds with `Shape`. `AffineShape` has at most one
 position per value and `SingletonShape` exactly one. A `Phantom` functor

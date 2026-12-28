@@ -17881,6 +17881,141 @@
             "references": [],
             "notes": []
           }
+        },
+        {
+          "date": "2026-12-28",
+          "basis": {"kind": "designNotes", "contents": "DESIGN.md#proposal-chronology"},
+          "entry": {
+            "quotationText": "Product supplies a natural pairing. Mapping over its result gives invariant gather, ignoring the inverse. Both cartesian application and pointwise zip on lists preserve independent maps.",
+            "attributions": [
+              [
+                {"kind": "hierarchy", "contents": {"kind": "introduce", "contents": ["Product", "natural pairing"]}},
+                {"attitude": "States", "polarity": "Holds"}
+              ],
+              [
+                {"kind": "hierarchy", "contents": {"kind": "parentsOf", "contents": ["Product", ["Functor", "Inply"]]}},
+                {"attitude": "States", "polarity": "Holds"}
+              ],
+              [
+                {"kind": "hierarchy", "contents": {"kind": "providesSlot", "contents": ["Product", "Zip", "zip"]}},
+                {"attitude": "States", "polarity": "Holds"}
+              ],
+              [
+                {"kind": "lawAt", "contents": [{"lawOwner": {"set": "Product"}, "lawName": "Naturality"}, {"kind": "every"}, "Strictly"]},
+                {"attitude": "States", "polarity": "Holds", "original": ["Proposed", "Structural"]}
+              ],
+              [
+                {"kind": "modelAt", "contents": ["class/Product", "Cartesian lists"]},
+                {"attitude": "States", "polarity": "Holds", "witness": "model/class/Product/Cartesian lists"}
+              ],
+              [
+                {"kind": "modelAt", "contents": ["class/Product", "Pointwise lists"]},
+                {"attitude": "States", "polarity": "Holds", "witness": "model/class/Product/Pointwise lists"}
+              ]
+            ],
+            "references": [],
+            "notes": []
+          }
+        },
+        {
+          "date": "2026-12-28",
+          "supersedes": 206,
+          "entry": {
+            "quotationText": "Apply is an associative Product. It also gives invariant application.",
+            "attributions": [
+              [
+                {"kind": "hierarchy", "contents": {"kind": "parentsOf", "contents": ["Apply", ["Product"]]}},
+                {"attitude": "States", "polarity": "Holds"}
+              ]
+            ],
+            "references": [],
+            "notes": []
+          }
+        },
+        {
+          "date": "2026-12-28",
+          "supersedes": 308,
+          "entry": {
+            "quotationText": "ZipPair refines Product by recovering the diagonal on two identical inputs. Pointwise zip does so on lists. Cartesian application duplicates positions. ZipRetract additionally recovers both inputs of the same shape.",
+            "attributions": [
+              [
+                {"kind": "hierarchy", "contents": {"kind": "parentsOf", "contents": ["ZipPair", ["Product"]]}},
+                {"attitude": "States", "polarity": "Holds"}
+              ],
+              [
+                {"kind": "hierarchy", "contents": {"kind": "providesSlot", "contents": ["ZipPair", "Zip", "zip"]}},
+                {"attitude": "States", "polarity": "Holds"}
+              ],
+              [
+                {"kind": "hierarchy", "contents": {"kind": "parentsOf", "contents": ["ZipRetract", ["ZipPair"]]}},
+                {"attitude": "States", "polarity": "Holds"}
+              ],
+              [
+                {"kind": "lawAt", "contents": [{"lawOwner": {"set": "ZipPair"}, "lawName": "Diagonal"}, {"kind": "every"}, "Strictly"]},
+                {"attitude": "States", "polarity": "Holds", "original": ["Proposed", "Structural"]}
+              ],
+              [
+                {"kind": "modelAt", "contents": ["class/ZipPair", "Cartesian lists"]},
+                {"attitude": "States", "polarity": "Fails", "witness": "model/class/ZipPair/Cartesian lists"}
+              ],
+              [
+                {"kind": "modelAt", "contents": ["class/ZipPair", "Pointwise lists"]},
+                {"attitude": "States", "polarity": "Holds", "witness": "model/class/ZipPair/Pointwise lists"}
+              ]
+            ],
+            "references": [],
+            "notes": []
+          }
+        },
+        {
+          "date": "2026-12-28",
+          "supersedes": 230,
+          "entry": {
+            "quotationText": "ComonadZip tests the two compatibility equations at the bare pairing. The equations require no diagonal law. The pointwise interpretation is described by Uustalu and Vene, The Essence of Dataflow Programming (https://doi.org/10.1007/11575467_2).",
+            "attributions": [
+              [
+                {"kind": "hierarchy", "contents": {"kind": "fillSlot", "contents": ["ComonadZip", "ComonadApply", {"kind": "viaZip", "contents": "Product"}]}},
+                {"attitude": "States", "polarity": "Holds"}
+              ]
+            ],
+            "references": [],
+            "notes": []
+          }
+        },
+        {
+          "date": "2026-12-28",
+          "supersedes": 295,
+          "entry": {
+            "quotationText": "Join preserving a pairing needs only Product. The optional pairing that always returns Nothing still qualifies without a diagonal law.",
+            "attributions": [
+              [
+                {"kind": "hierarchy", "contents": {"kind": "parentsOf", "contents": ["Bind × Zip", ["Bind", "Product"]]}},
+                {"attitude": "States", "polarity": "Holds"}
+              ],
+              [
+                {"kind": "lawAt", "contents": [{"lawOwner": {"set": "Bind × Zip"}, "lawName": "Join preserves zip"}, {"kind": "every"}, "Strictly"]},
+                {"attitude": "States", "polarity": "Holds", "original": ["Proposed", "Structural"]}
+              ],
+              [
+                {"kind": "modelAt", "contents": ["class/Bind × Zip", "Identity"]},
+                {"attitude": "States", "polarity": "Holds", "witness": "model/class/Bind × Zip/Identity"}
+              ],
+              [
+                {"kind": "modelAt", "contents": ["class/Bind × Zip", "Maybe"]},
+                {"attitude": "States", "polarity": "Holds", "witness": "model/class/Bind × Zip/Maybe"}
+              ],
+              [
+                {"kind": "modelAt", "contents": ["class/Bind × Zip", "Lists"]},
+                {"attitude": "States", "polarity": "Fails", "witness": "model/class/Bind × Zip/Lists"}
+              ],
+              [
+                {"kind": "modelAt", "contents": ["class/Bind × Zip", "Discard both"]},
+                {"attitude": "States", "polarity": "Holds", "witness": "model/class/Bind × Zip/Discard both"}
+              ]
+            ],
+            "references": [],
+            "notes": []
+          }
         }
       ]
     }

@@ -36,7 +36,7 @@ import qualified Functorium.Ty as Ty
 $(experiments [''Crosswalk1_Agreement,
                ''Crosswalk1_Sequencing, ''Crosswalk1_Mapping,
                ''Bind_Application, ''Bind_Pairing,
-               ''Sum_Naturality, ''Sum_Idempotence, ''Sum_LeftUnit, ''Sum_RightUnit,
+               ''Product_Naturality, ''ZipPair_Diagonal, ''Sum_Naturality, ''Sum_Idempotence, ''Sum_LeftUnit, ''Sum_RightUnit,
                ''Alt_Associativity, ''Regular_Choice, ''LeftSided_Choice,
                ''SingletonShape_Duplication, ''ComonadApply_Extraction, ''ComonadApply_Duplication,
                ''Alt_RightDistributionWithApply, ''Alt_LeftCatch, ''Alt_AgreementWithAlternative,
@@ -111,6 +111,14 @@ proposalTrials record =
             run n op = record ("class/" <> n) model domain (checkDomain pairs (equalSides . uncurry op))
         in [run "Bind × Apply" (observe_Bind_Application (,)),run "Bind × Zip" (observe_Bind_Pairing pair)]
       short xs = [] : map (:[]) xs ++ [[x,y] | x <- xs, y <- xs]
+      products :: Text -> (forall x y. [x] -> [y] -> [(x,y)]) -> [a]
+      products model pair =
+        let inputs = axis (short bits)
+            fs = [id,not,const False,const True]
+            run k = record k model "All Boolean lists of length at most two"
+        in [run "class/Product" $ checkDomain (inputs `cross` inputs) $ \(x,y) ->
+              and [equalSides (observe_Product_Naturality pair f g x y) | f <- fs,g <- fs],
+            run "class/ZipPair" $ checkDomain inputs (equalSides . observe_ZipPair_Diagonal pair)]
       nonempty xs = [a :| as | a <- xs, as <- []:map (:[]) xs]
       -- A distinct implementation transposes ragged rows by column.
       walks model order = record "class/Crosswalk1" model
@@ -128,7 +136,8 @@ proposalTrials record =
               columns = fmap Rows (NE.toList (NE.transpose rows))
           in l (Rows rows) == r (Rows rows) && a (Rows rows) == b (Rows rows) &&
              equalSides agreement && walk NE.toList (Rows rows) == columns
-  in [walks "NonEmpty" id,walks "Reversed sequence" NE.reverse] ++
+  in products "Cartesian lists" (\xs ys -> (,) <$> xs <*> ys) ++ products "Pointwise lists" zip ++
+     [walks "NonEmpty" id,walks "Reversed sequence" NE.reverse] ++
      [record "class/Bind × Zip" "Discard both" "All pairs of nested optional Booleans" $
        let vs = axis (Nothing : map Just options)
        in checkDomain (vs `cross` vs) (equalSides . uncurry (observe_Bind_Pairing (\_ _ -> Nothing)))] ++

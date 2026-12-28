@@ -618,9 +618,9 @@ checkHierarchy = do
     let slots = H.slotParents graph
         change a b = [p { conclusions = fmap (\d -> if d == Proposes a then Proposes b else d) (conclusions p) } | p <- own]
         binding = FillSlot "ComonadApply" ComonadApply (ViaMethod Apply "<.>")
-    in slots Map.! "ComonadZip" == ["Comonad","ZipPair"] &&
-       reject (change (ParentsOf "Bind × Zip" ["Bind","ZipPair"]) (ParentsOf "Bind × Zip" ["Bind","ZipRetract"])) &&
-       reject (change (ParentsOf "Bind × Zip" ["Bind","ZipPair"]) (ParentsOf "Bind × Zip" ["Bind","Functor"])) &&
+    in slots Map.! "ComonadZip" == ["Comonad","Product"] &&
+       reject (change (ParentsOf "Bind × Zip" ["Bind","Product"]) (ParentsOf "Bind × Zip" ["Bind","ZipRetract"])) &&
+       reject (change (ParentsOf "Bind × Zip" ["Bind","Product"]) (ParentsOf "Bind × Zip" ["Bind","Functor"])) &&
        Map.member "Bind × Zip" slots &&
        slots Map.! "MonadZip" == ["Monad","ZipRetract"] &&
        slots Map.! "AffineShape" == ["Traversable"] &&
@@ -630,14 +630,14 @@ checkHierarchy = do
        reject (extra "Missing" (FillSlot "Other" Apply (ViaZip "ZipRetract"))) &&
        reject (change binding (FillSlot "ComonadApply" ComonadApply (ViaMethod Functor "fmap"))) &&
        reject (change binding (FillSlot "ComonadApply" ComonadApply (ViaEffect "Functor"))) &&
-       reject (change (FillSlot "ComonadZip" ComonadApply (ViaZip "ZipPair"))
+       reject (change (FillSlot "ComonadZip" ComonadApply (ViaZip "Product"))
                       (FillSlot "ComonadZip" ComonadApply (ViaZip "ZipRetract"))) &&
-       reject (change (FillSlot "ComonadZip" ComonadApply (ViaZip "ZipPair"))
+       reject (change (FillSlot "ComonadZip" ComonadApply (ViaZip "Product"))
                       (FillSlot "ComonadZip" ComonadApply (ViaZip "Functor"))) &&
        reject (change binding (FillSlot "ComonadApply" ComonadApply (ViaMethod Apply "liftF2"))) &&
        reject (change (FillSlot "SingletonShape" Traversable (ViaEffect "Functor"))
                       (FillSlot "SingletonShape" Traversable (ViaEffect "Foldable"))) &&
-       reject (change (ProvidesSlot "ZipPair" Zip "zip") (ProvidesSlot "ZipPair" Zip "zipWith")) &&
+       reject (change (ProvidesSlot "Product" Zip "zip") (ProvidesSlot "Product" Zip "zipWith")) &&
        reject (extra "No endpoint" (Adjoints "SingletonShape" "missing"))
   check "compatibility is per slot, Store separates both, no failed instance is a proposal model" $
     let modelRows k expected =

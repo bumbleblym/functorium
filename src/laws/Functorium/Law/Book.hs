@@ -2622,6 +2622,8 @@ type Crosswalk1_Mapping t = forall a b f. T.Semialign f =>
 type Bind_Application m = forall a b c. (a -> b -> c) -> m (m a) -> m (m b) -> m c
 type Bind_Pairing m = forall a b. (forall x y. m x -> m y -> m (x,y)) -> m (m a) -> m (m b) -> m (a,b)
 
+type Product_Naturality f = forall a b c d. (forall x y. f x -> f y -> f (x,y)) -> (a -> c) -> (b -> d) -> f a -> f b -> f (c,d)
+type ZipPair_Diagonal f = forall a. (forall x y. f x -> f y -> f (x,y)) -> f a -> f (a,a)
 type Sum_Naturality f = forall a b. (forall x. f x -> f x -> f x) -> (a -> b) -> f a -> f a -> f b
 type Sum_Idempotence f = forall a. (f a -> f a -> f a) -> f a -> f a
 type Sum_LeftUnit f = forall a. (f a -> f a -> f a) -> f a -> f a -> f a
@@ -2638,6 +2640,13 @@ proposalSpecs =
      Spec ''SingletonShape_Duplication
        (Law "Singleton shape" [ForAll ("x" :| [])] $
           method "duplicate" :@ "x" =:= method "<$" :@ "x" :@ "x") :| [])
+  , (ExternalSet "Product", Functor, Spec ''Product_Naturality
+      (Law "Naturality" [ForAll ("pair" :| ["f","g","x","y"])] $
+        method "fmap" :@ (fn QBoth :@ "f" :@ "g") :@ ("pair" :@ "x" :@ "y") =:=
+          "pair" :@ (method "fmap" :@ "f" :@ "x") :@ (method "fmap" :@ "g" :@ "y")) :| [])
+  , (ExternalSet "ZipPair", Functor, Spec ''ZipPair_Diagonal
+      (Law "Diagonal" [ForAll ("pair" :| ["x"])] $
+        "pair" :@ "x" :@ "x" =:= method "fmap" :@ lam "a" (fn QPair :@ "a" :@ "a") :@ "x") :| [])
   , (ExternalSet "Sum", Functor, Spec ''Sum_Naturality
       (Law "Naturality" [ForAll ("choose" :| ["f","x","y"])] $
         method "fmap" :@ "f" :@ ("choose" :@ "x" :@ "y") =:=

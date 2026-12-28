@@ -200,20 +200,21 @@ if (hasLayers) {
 
   assert.deepEqual(new Set(Object.values(extraBranches).flat()),new Set(candidates.keys()))
   for (const compact of [false,true]) {
-    const {coords} = unionLayout(functor,compact)
+    const {coords,ranks} = unionLayout(functor,compact)
     assert.equal(coords.Invariant[1],Math.min(...Object.values(coords).map(p=>p[1])))
     const x = k=>coords[k][0], y = k=>coords[k][1]
     for (const k of ['Internative','Phantom']) assert.equal(x(k),x('Invariant'))
-    for (const [a,b] of [['Contravariant','Functor'],['Inalt','Inply'],['Decide','Apply'],
-      ['Divise','Sum'],['Inplus','Inplicative'],['Conclude','Applicative'],
+    for (const [a,b] of [['Contravariant','Functor'],['Inalt','Inply'],['Decide','Product'],
+      ['Divise','Sum'],['Inplus','Inplicative'],
       ['Divisible','UnitalSum']]) {
       assert.equal(y(a),y(b),a+' / '+b)
       assert(x(a)<x(b) && Math.abs(x(a)+x(b)-2*x('Invariant'))<=1,a+' / '+b)
     }
     // The covariant side has one more law between the two forks.
-    for (const [outer,inner] of [['Plus','Divisible'],['Alt','Divise'],['Alternative','Decidable']]) {
+    for (const [outer,inner] of [['Applicative','Conclude'],['Apply','Decide'],['Plus','Divisible'],['Alt','Divise'],['Alternative','Decidable']]) {
       assert(x(inner)<x('Invariant') && x('Invariant')<x(outer))
-      assert.equal(y(outer)-y(inner),y('Alt')-y('Sum'))
+      assert.equal(ranks[outer]-ranks[inner],1)
+      assert(y(outer)>y(inner))
     }
     assert.deepEqual(Object.keys(coords).filter(k=>y(k)>y('Phantom')),[])
     assert.equal(x('Zip'),x('RepeatWithIndex'))
@@ -275,10 +276,17 @@ if (hasLayers) {
     for (const id of priorNames.keys())
       assert(projection.assessments['class/'+id][1])
   }
+  const {assessments,slotParents}=catalogue.hierarchy.projection
+  assert.deepEqual(slotParents['Bind × Zip'],['Bind','Product'])
+  for (const model of ['Cartesian lists','Pointwise lists']) {
+    const role = c=>assessments['class/'+c][3].find(([[m]])=>m===model).slice(1)
+    assert.deepEqual(role('Product'),['Checked','Passed','Witness'])
+    assert.deepEqual(role('ZipPair'),['Checked','Passed',model==='Cartesian lists'?'Contrast':'Witness'])
+  }
   for (const [child,parents] of Object.entries({
     Invariant:'', Functor:'Invariant', Contravariant:'Invariant', Inply:'Invariant', Inalt:'Invariant',
     Inplicative:'Inply', Inplus:'Inalt', Internative:'Inplicative Inplus',
-    Apply:'Functor Inply', Sum:'Functor Inalt', Alt:'Sum', Applicative:'Apply Inplicative Pointed', Plus:'Alt UnitalSum',
+    Apply:'Product', Product:'Functor Inply', Sum:'Functor Inalt', Alt:'Sum', Applicative:'Apply Inplicative Pointed', Plus:'Alt UnitalSum',
     Alternative:'Applicative Plus Internative', Branch:'Apply Alt', Fallback:'Applicative Alt',
     Lookup:'Functor', Align:'Union UnitalBand', Indexable:'Lookup',
     ...({Union:'Branch Lookup Semialign RegularBand', TotalLookup:'Lookup',Representable:'TotalLookup Distributive'}),
@@ -287,11 +295,11 @@ if (hasLayers) {
     Decidable:'Divisible Conclude Internative', Filterable:'Functor', Crosswalk1:'Crosswalk Foldable1', AffineShape:'Traversable Crosswalk',
     ...({Pointed:'Functor'}),
     SingletonShape:'AffineShape Traversable1 Crosswalk1', ...({Phantom:'Contravariant Witherable AffineShape'}),
-    ...({ComonadZip:'Comonad ZipPair'}),
-    'Bind × Apply':'Bind', 'Bind × Zip':'Bind ZipPair',
+    ...({ComonadZip:'Comonad Product'}),
+    'Bind × Apply':'Bind', 'Bind × Zip':'Bind',
     IdempotentSum:'Sum', UnitalSum:'Sum Inplus', UnitalIdempotentSum:'UnitalSum IdempotentSum',
     UnitalBand:'Band Plus UnitalIdempotentSum', Band:'Alt IdempotentSum', Regular:'Alt', RegularBand:'Band Regular', LeftSidedBand:'RegularBand',
-    ComonadApply:'Comonad Apply', ZipPair:'Functor', ZipRetract:'ZipPair',
+    ComonadApply:'Comonad Apply', ZipPair:'Product', ZipRetract:'ZipPair',
     ZipAssociative:'ZipRetract Apply', ZipIsomorphism:'ZipAssociative',
     Zip:'ZipIsomorphism Semialign', Repeat:'Zip', Monad:'Applicative Bind', Category:'Semigroupoid',
     Arrow:'Category Strong ProductProfunctor', ArrowChoice:'Arrow Choice SumProfunctor',

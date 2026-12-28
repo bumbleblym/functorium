@@ -240,7 +240,7 @@ instantiate paired book index types actual ps = do
     case (bases,weakestPair) of
       ([base],[supplier]) | v `elem` [x | ForAll vs <- premises l,x <- toList vs],
                             explicit target == [[base,supplier]] -> pure (target,[base,supplier],[])
-      _ -> bad) paired
+      _ -> bad) [p | p@(target,_,_) <- paired, target `notElem` providers pairing]
   unless (unique [n | (n,_,_) <- resolved ++ mixedSets]) (Left "Ambiguous slot owner")
   pure (M.fromList [(k,xs) | (k,xs,_) <- resolved ++ mixedSets],concat [xs | (_,_,xs) <- resolved])
 
