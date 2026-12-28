@@ -203,7 +203,8 @@ export function proposalDetails(id,article) {
   const join = projection.pairFamilies[id]
   const term = ({lawOwner:o,lawName:n}) =>
     (o.class ? catalogue.concepts[o.class].laws : catalogue.lawSets.find(s=>s.id===o.set).conditions).find(l=>l.name===n).equation
-  const trials = family ? [...Map.groupBy(family.trials,t=>t.methods.join(' · '))].map(([name,ts])=>
+  const variants = family ? [family,...family.refines.map(k=>catalogue.atlas.parallel.slots[k])] : []
+  const trials = family ? [...Map.groupBy(variants.flatMap(s=>s.trials),t=>t.methods.join(' · '))].map(([name,ts])=>
     '<details><summary>'+esc(name)+'</summary>'+[...Map.groupBy(ts,t=>term(t.law))].map(([eq,rows])=>
       '<pre>'+esc(eq)+'</pre>'+rows.map(t=>'<p>'+esc(t.domain)+'</p><small>'+
         esc(t.failure?t.difference+' · '+t.failure:t.scope+' · '+t.cases+' cases')+'</small>').join('')).join('')+'</details>').join('')+
@@ -255,10 +256,13 @@ export function proposalDetails(id,article) {
     ${alias && alias!==id ? '<p>Working name · '+esc(alias)+'</p>' : ''}
     ${slots.length?`<p>${family?'Slot prerequisites':'Operation slots'}</p><div class="proposalParents">${slots.join('')}</div>`:''}
     ${family?`<p>${esc(bases[id])} · A carrier can fill this slot more than once.</p>
-      <pre>${esc(bag.display[family.prototype])}</pre><div class="tags">${family.fillers.map(k=>{
+      <p>${esc(family.variance)} · ${esc(id)}</p><pre>${esc(bag.display[family.prototype])}</pre><div class="tags">${family.fillers.map(k=>{
         const m=catalogue.atlas.parallel.members[k]
         return '<button class="tag" data-go="'+esc(m.class)+'">'+esc(k+(m.count?' · '+m.count:''))+'</button>'
       }).join('')}</div>`:''}
+    ${variants.slice(1).map(v=>`<p>Refines ${esc(v.variance)}-${esc(v.base)}</p><div class="tags">${v.fillers.map(k=>
+      '<button class="tag" data-go="'+esc(catalogue.atlas.parallel.members[k].class)+'">'+esc(k)+'</button>').join('')}</div>
+      <small>Functor trials here require a separate Functor dictionary on the tested carrier.</small>`).join('')}
     ${parents.length ? '<p>Direct parents</p><div class="proposalParents">'+parents.join('')+'</div>' : ''}
     ${ownLaws.length && guide.snippets[id] && !catalogue.slots.has(id) ? codeBlock(guide.snippets[id],id,'') : ''}
     ${article || ownLaws.map(l=>'<div class="law"><h4>'+esc(l.name)+'</h4><pre>'+esc(l.equation)+'</pre></div>').join('')}

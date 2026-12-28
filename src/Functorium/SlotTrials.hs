@@ -1,13 +1,14 @@
 {-# LANGUAGE DeriveGeneric, TemplateHaskell, RankNTypes, OverloadedStrings, ScopedTypeVariables #-}
 -- | Reify the applications, including methods whose dictionaries use
 -- different names. All predicates come from the checked book terms.
-module Functorium.SlotTrials (compileTrials, Trial(..), shape, Shape(..), label) where
+module Functorium.SlotTrials (compileTrials, Trial(..), shape, Shape(..), label, variance) where
 
 import Control.Exception (ErrorCall, evaluate, try)
 import Control.Monad (forM,filterM)
 import Data.List (find,nub)
 import Data.Maybe (catMaybes)
 import Functorium.Domains
+import qualified Functorium.Ty as Tyslot
 import qualified Functorium.LawTypes as Tys
 import Data.Aeson (FromJSON,ToJSON)
 import GHC.Generics (Generic)
@@ -24,10 +25,22 @@ import Functorium.Law (LawRef)
 import Functorium.Laws (Sides(..))
 
 data Shape = Pair | Lift | Ap | Point | Choose | Tagged | Zero | Reject deriving (Eq,Show)
+variance :: S.Method -> Tyslot.Variance
+variance (c,_) = case S.ownerBinders c of
+  [Tyslot.Binder _ (Tyslot.Arrow v Tyslot.Type Tyslot.Type)] -> v
+  _ -> error "Role requires a unary constructor"
+
+-- Forget direction only to find the adapter. The slot key retains it.
+role :: S.Method -> (Int,Tyslot.Ty)
+role m = case S.signatures M.! m of
+  (1,Tyslot.Quant q (Tyslot.Binder n (Tyslot.Arrow _ a b):bs) cs t) ->
+    (1,Tyslot.Quant q (Tyslot.Binder n (Tyslot.Arrow Tyslot.Invariant a b):bs) cs t)
+  other -> other
+
 -- One representative per operation type, not per package or filler.
 shape :: S.Method -> Maybe Shape
 shape (c,_) | C.Contravariant `elem` (c:D.ancestors c) = Nothing
-shape k = lookup (S.signatures M.! k) [(S.signatures M.! p,s) | (p,s)<-
+shape k = lookup (role k) [(role p,s) | (p,s)<-
   [((C.Zip,"zip"),Pair),((C.Apply,"liftF2"),Lift),((C.Apply,"<.>"),Ap),
    ((C.Applicative,"pure"),Point),((C.Alt,"<!>"),Choose),((C.Inalt,"swerved"),Tagged),
    ((C.Plus,"zero"),Zero),((C.Inplus,"reject"),Reject)]]

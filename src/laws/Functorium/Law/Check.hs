@@ -8,7 +8,7 @@
 module Functorium.Law.Check (operationBinders, checkBook, tvName, experiments, experiment, applicationTerms, applicationPredicate, Sides (..), resolved, formSpecs, formVocabulary) where
 
 import Functorium.Universe (localIds)
-import Control.Monad (join,unless,forM_)
+import Control.Monad (join,unless,forM,forM_)
 import Data.List (nub)
 import Data.Data (Data,cast,gmapT)
 import Data.Kind (Type)
@@ -80,21 +80,23 @@ resolved cls vocab (Spec _ statement) =
 -- and variable names. The same binder order is used by elaborate below.
 operationBinders :: TH.Q [(Text,Text,Text,[(ClassId,Text)])]
 operationBinders = concat <$> mapM inspect
-  [(k,sig,l) | (ExternalSet k,_,specs) <- proposalSpecs, Spec sig l <- toList specs]
+  [(k,c,sig,l) | (ExternalSet k,c,specs) <- proposalSpecs, Spec sig l <- toList specs]
   where
     arguments (App (Former T.Fun) [t,r]) = t : arguments r
     arguments _ = []
     free (App h xs) = [v | Var v <- [h]] ++ concatMap free xs
     free (Quant _ bs _ t) = filter (`notElem` [v | Binder v _ <- bs]) (free t)
     free Fix{} = []
-    inspect (k,sig,l) = do
+    inspect (k,cls,sig,l) = do
       TH.TyConI (TH.TySynD _ [f] ty) <- TH.reify sig
       let param = TH.VarT (tvName f)
       App (Var owner) [] <- signatureTy param
       goal <- signatureTy ty
       let inputs = zip [a | ForAll vs <- premises l,a <- toList vs] (arguments (snd (T.splitUniversal goal)))
           candidates t =
-            let own = Binder owner (T.Arrow T.Invariant T.Type T.Type)
+            let own = case Slots.ownerBinders cls of
+                  [Binder _ kind] -> Binder owner kind
+                  _ -> error "Expected one operation parameter"
                 variables = [Binder n T.Type | n <- nub (free t),n /= owner]
                 schema = Slots.slot [own] (if null variables then t else T.quantifyTy T.Universal variables t)
             in [p | (p,(1,u)) <- Map.toList Slots.signatures, schema == u]
@@ -106,9 +108,63 @@ operationBinders = concat <$> mapM inspect
           (Typing.checkTerm Map.empty (Ref (Typing.Signature replacement)) t)
       pure [(k,name l,v,ms) | (v,_,ms) <- groups]
 
+-- Keep receiver information until after substitution. In particular, a
+-- fixed dictionary can have exactly the spelling of the class method.
+-- A transfer changes the owner context. Every remaining implicit method
+-- must still select the same receiver, and GHC must accept the resulting
+-- term at the destination's generality, including all local constraints.
+transfers :: TH.Q [TH.Dec]
+transfers = do
+  plans <- fmap concat $ forM statements $ \(c,sig,l) -> do
+    uses <- either (fail . Text.unpack) pure (resolveUses c [] l)
+    info <- TH.reify sig
+    -- A polymorphic builtin can require its own dictionary at the
+    -- receiver. Preserve every such prerequisite supplied by the owner.
+    needs <- fmap concat $ forM (nub [b | (_,b@Builtin{}) <- toList uses]) $ \b -> do
+      g <- global b
+      globalInfo <- TH.reify g
+      pure $ case globalInfo of
+        TH.VarI _ (TH.ForallT _ cx _) _ -> map headOf cx
+        TH.ClassOpI _ (TH.ForallT _ cx _) _ -> map headOf cx
+        _ -> []
+    let params = case info of
+          TH.TyConI (TH.TySynD _ bs _) -> map tvName bs
+          _ -> error "Expected a law signature"
+        owner = map TH.VarT params
+        receivers cls k = nub [xs | (j,xs) <- inherited (declaration cls) owner,k==j]
+        primary Nothing k = receivers c k == [owner]
+        primary (Just (Slot v)) _ = [v] == map TH.nameBase params
+        primary _ _ = False
+        retained dst = all (\(k,ts) -> TH.ConT (classNameGHC (declaration k)) `notElem` needs ||
+                                ts `elem` receivers dst k) (inherited (declaration c) owner)
+        mentionsOwner (Slot v) = v `elem` map TH.nameBase params
+        mentionsOwner (u :$ v) = mentionsOwner u || mentionsOwner v
+        mentionsOwner _ = False
+        candidates = nub [(k,n) | (a,MethodRef k n) <- toList uses, primary a k]
+        allowed src dst (arg,MethodRef k n)
+          | src == (k,n) = primary arg k
+          | Nothing <- arg = receivers c k == receivers dst k
+          | Just (Slot v) <- arg, [v] == map TH.nameBase params = receivers dst k == [owner]
+          | Just a <- arg, mentionsOwner a = receivers dst c == [owner]
+        allowed _ _ _ = True
+    pure [((c,name l,src,dest),info,fmap replace uses)
+         | src <- candidates, dest@(dst,m) <- Slots.alternatives src,
+           retained dst, all (allowed src dst) (toList uses),
+           let replace (_,MethodRef k n) | (k,n)==src = (Nothing,MethodRef dst m)
+               replace u = u]
+  bindings <- forM (zip [0::Int ..] plans) $ \(i,((_,_,_,(dst,_)),info,l)) ->
+    elaborate Nothing info dst False False (TH.mkName ("Transfer" ++ show i)) l
+  let key = TH.mkName "checkedParallels"
+  ty <- TH.sigD key [t| [(ClassId,Text,Slots.Method,Slots.Method)] |]
+  receipts <- TH.valD (TH.varP key) (TH.normalB (dataToExpQ (const Nothing) [r | (r,_,_) <- plans])) []
+  pure (ty:receipts:concat bindings)
+  where headOf (TH.AppT a _) = headOf a
+        headOf a = a
+        statements = [(c,sig,l) | c <- localIds, let Article _ _ specs = article c, Spec sig l <- specs]
+
 checkBook :: TH.Q [TH.Dec]
 checkBook = concat <$> sequence
-  ([check c False [] specs | c <- localIds, let Article _ _ specs = article c] ++
+  (transfers : [check c False [] specs | c <- localIds, let Article _ _ specs = article c] ++
    [check (formOwner f) False (formVocabulary f) (formSpecs f) | f <- localIds] ++
    [check c True [] (toList specs) | k <- localIds, let (c,specs) = transformationSpecs k] ++
    [concat <$> mapM (checkProposal c) (toList specs) | (_,c,specs) <- proposalSpecs])
@@ -305,15 +361,6 @@ elaborate slot info cls transformation observe sig (Law labelName ps (Conclusion
           Left msg -> TH.reportError (TH.nameBase sig ++ context ++ ": " ++ Text.unpack msg)
           Right () -> pure ()
     verify "" syntax
-    -- Substitute the operation, keeping the receiver fixed. The other
-    -- references still use their original dictionaries. This checks the
-    -- new term's type and makes no claim that the law is preserved.
-    forM_ (nub [(c,n) | (_,MethodRef c n) <- toList statement]) $ \source@(c,_) ->
-      forM_ (Slots.alternatives source) $ \dest@(d',n') -> do
-        let replace (arg,MethodRef k n) | (k,n) == source =
-              Typing.Signature <$> (receiver c arg >>= methodTy d' n')
-            replace use = typed use
-        traverse replace statement >>= verify (" at " ++ show dest)
   let define n t rhs = [TH.sigD n (pure t), TH.funD n [TH.clause args (TH.normalB (foldr premise rhs ps)) []]]
       -- Keep the checked tree as the sole implementation of both sides.
       -- The observation function returns them at the same instantiation.

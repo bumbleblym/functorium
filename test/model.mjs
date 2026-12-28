@@ -327,7 +327,7 @@ if (hasLayers) {
   const slotsByName=catalogue.atlas.parallel.slots
   assert(declared.length)
   assert.deepEqual(Object.fromEntries(declared),operationSlots)
-  assert.deepEqual(Object.keys(slotsByName).sort(),Object.keys(operationSlots).sort())
+  assert.deepEqual([...new Set(Object.values(slotsByName).map(s=>s.base))].sort(),Object.keys(operationSlots).sort())
   for(const [slot,role] of declared) {
     assert.equal(candidates.get(slot).kind,'Operation slot')
     assert(assessments['slot/'+slot] && !assessments['class/'+slot])
@@ -339,8 +339,16 @@ if (hasLayers) {
     for(const m of fillers) assert(trials.some(t=>t.methods[0]===m && t.cases>0),m)
   }
   assert(!candidates.has("Pointed"))
-  for(const [unit,methods] of [["One",["Applicative.pure","Repeat.repeat"]],["Zero",["Alternative.empty","Plus.zero","MonadPlus.mzero","Align.nil","Inplus.reject"]]]){
+  for(const [unit,methods] of [["One",["Applicative.pure","Repeat.repeat"]],["Zero",["Alternative.empty","Plus.zero","MonadPlus.mzero","Align.nil"]],["Invariant-One",["Inplicative.knot"]],["Invariant-Zero",["Inplus.reject"]]]){
     for(const method of methods) assert.deepEqual(Object.keys(slotsByName).filter(k=>slotsByName[k].fillers.includes(method)),[unit],method)
+  }
+  for (const [id,slot] of Object.entries(slotsByName)) {
+    if (slot.variance==='Covariant') assert.deepEqual(slot.refines,['Invariant-'+id])
+    else {
+      assert.equal(slot.variance,'Invariant')
+      assert.equal(slot.laws.length,0)
+      for(const m of slot.fillers)assert(slot.trials.some(t=>t.methods[0]===m),m)
+    }
   }
   const trials=Object.values(slotsByName).flatMap(s=>s.trials)
   const trial=(head,law,...methods)=>trials.find(t=>t.domain.startsWith(head+' ·') &&

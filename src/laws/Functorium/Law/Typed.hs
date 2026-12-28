@@ -5,7 +5,7 @@
 {-# LANGUAGE NoMonomorphismRestriction, RankNTypes, TemplateHaskell #-}
 
 -- | Typed class, presentation and transformation laws.
-module Functorium.Law.Typed (articleSource, classLaws, formLaws, transformationSets, ownedSets, book, bookClaims, bookTerms) where
+module Functorium.Law.Typed (articleSource, checkedParallels, classLaws, formLaws, transformationSets, ownedSets, book, bookClaims, bookTerms) where
 
 import Functorium.Universe (localIds)
 import qualified Data.Map.Strict as Map

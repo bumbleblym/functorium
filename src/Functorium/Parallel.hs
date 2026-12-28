@@ -6,6 +6,7 @@ module Functorium.Parallel (report, displaySignature, measurements, memberKey, p
 import qualified Data.Map.Strict as M
 import Data.Text (Text)
 import qualified Data.Text as Text
+import qualified Functorium.Variance as V
 import Data.Foldable (toList)
 import Data.List (nub,tails)
 import qualified Data.List.NonEmpty as NE
@@ -160,8 +161,9 @@ composition = go []
 -- Its prototype determines the signature family. Tagged choices and
 -- refutations have explicit adapters, as do application and lifting.
 slots :: M.Map Text Value
-slots = M.fromList [(n,describeSlot n role p) | OperationSlot n role <- claims,
-                      ProvidesSlot k c m <- claims, n==k, let p=(c,m)]
+slots = M.fromList [(key,describeSlot n role p v methods)
+  | OperationSlot n role <- claims, ProvidesSlot k c m <- claims, n==k,
+    let p=(c,m), (v,methods) <- M.toList (variants p), let key = slotName n p v]
   where
     trials = either error id (eitherDecodeStrict' $(lift . BL.toStrict . encode =<< runIO evaluateTrials))
     family t
@@ -169,8 +171,16 @@ slots = M.fromList [(n,describeSlot n role p) | OperationSlot n role <- claims,
       | t == Tests.Reject = Tests.Zero
       | t == Tests.Tagged = Tests.Choose
       | otherwise = t
-    describeSlot n role p = object
-      ["role" .= role,"prototype" .= label p,"fillers" .= map fst methods,
+    variants p = M.fromListWith (flip (++))
+      [(Tests.variance k,[(label k,show t)]) | k <- M.keys S.signatures, Just t <- [Tests.shape k],
+                                            Just (family t)==Tests.shape p]
+    slotName n p v | v == Tests.variance p = n
+                   | otherwise = Text.pack (show v) <> "-" <> n
+    describeSlot n role p v methods = object
+      ["role" .= role, "base" .= n, "variance" .= show v,
+       "refines" .= [slotName n p w | w <- M.keys (variants p), w /= v, V.subsumes v w],
+       "prototype" .= (if v == Tests.variance p then label p else minimum (map fst methods)),
+       "fillers" .= map fst methods,
        "adapters" .= M.fromList methods, "laws" .= refs,
        "trials" .= [object ["methods" .= ms,"domain" .= d,"law" .= r,"scope" .= sc,
                              "cases" .= size,"failure" .= bad,"difference" .= why]
@@ -181,9 +191,7 @@ slots = M.fromList [(n,describeSlot n role p) | OperationSlot n role <- claims,
                                              n==k, lawName r==l]], x==y,
                          (P.Agreement,model,d,t) <- Book.applications]]
       where
-        methods = [(label k,show t) | k <- M.keys S.signatures, Just t <- [Tests.shape k],
-                    Just (family t)==Tests.shape p]
-        refs = [r | r@(LawRef (SetOwner (ExternalSet target)) _) <- M.keys book,target==n]
+        refs = [r | v == Tests.variance p, r@(LawRef (SetOwner (ExternalSet target)) _) <- M.keys book,target==n]
 
 report :: (Ty -> Text) -> Value
 report key = object ["bags" .= map bag (M.toAscList groups),
@@ -249,6 +257,7 @@ report key = object ["bags" .= map bag (M.toAscList groups),
           subset ks = [identity m | m <- ms,Just k <- [count m],k `elem` ks]
       in object ["signature" .= T.renderTy (snd (T.splitUniversal t)), "arity" .= arity,
           "display" .= M.fromList [(identity m,memberDisplay t m) | m <- ms],
+          "ownerKinds" .= [show k | Binder _ k <- take arity (fst (T.splitUniversal t))],
           "members" .= map identity ms, "adapters" .= M.fromList [(identity m,a) | (m,Just a) <- rows],
           "logical" .= subset [S.Minimum,S.Maximum], "arithmetic" .= subset [S.Times,S.Plus],
           "parameters" .= [object ["law" .= r,"binder" .= v,"to" .= identity m,
@@ -265,12 +274,12 @@ report key = object ["bags" .= map bag (M.toAscList groups),
     instances a b =
       [object ["from" .= identity a, "to" .= identity b,"law" .= ref,
                "printed" .= equation (fmap replace law)]
-      | Just x <- [original a], shape a == shape b,
-        let replace (MethodRef c n) | (c,n) == x = case original b of
-              Just (d,v) -> MethodRef d v
-              Nothing -> Local (identity b)
-            replace r = r
-      , (ref,law) <- M.toList (M.findWithDefault M.empty x mentions)]
+      | Just x <- [original a], Just dest@(d,v) <- [original b],
+        (c,n,src,to) <- Book.checkedParallels, src == x, to == dest,
+        let ref = LawRef (ClassOwner c) n
+            law = book M.! ref
+            replace (MethodRef k m) | (k,m) == x = MethodRef d v
+            replace r = r]
     mixed = [object ["left" .= label a,"right" .= label b,"laws" .= refs]
             | a:rest <- tails (M.keys mentions), b <- rest,
               S.signatures M.! a /= S.signatures M.! b, let refs = links a b, not (null refs)]

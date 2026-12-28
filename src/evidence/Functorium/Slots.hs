@@ -2,7 +2,7 @@
 
 -- | A slot is a value type. Its owner's dictionary is a parameter, and
 -- the method's own constraints and nested quantifiers remain part of it.
-module Functorium.Slots (Method, slot, signatures, alternatives, measureLists, classify, Count(..), axis) where
+module Functorium.Slots (Method, slot, ownerBinders, signatures, alternatives, measureLists, classify, Count(..), axis) where
 
 import qualified Data.Map.Strict as M
 import Data.List (nub,sort)
@@ -17,8 +17,12 @@ import Language.Haskell.TH.Syntax (dataToExpQ)
 type Method = (ClassId,Text)
 
 -- Number owner parameters by dictionary position and the remaining
--- variables by first use. Directional evidence belongs to a dictionary,
--- not to the kind of a value passed to a polymorphic function.
+-- variables by first use. Restore the dictionary's entailed variance.
+-- Locally bound parameters are still compared by their undirected kinds.
+ownerBinders :: ClassId -> [Binder]
+ownerBinders c = [Binder v (D.parameterKind d b) | b@(Binder v _) <- D.parameters d]
+  where d = D.declaration c
+
 slot :: [Binder] -> Ty -> Ty
 slot owner ty = go M.empty 0 outer
   where
@@ -33,8 +37,8 @@ slot owner ty = go M.empty 0 outer
     go env i (App h xs) = App (case h of Var n -> Var (env M.! n); _ -> h) (map (go env i) xs)
     go env i (Fix k v t) = let n = letter i in Fix k n (go (M.insert v n env) (i+1) t)
     go env i (Quant q bs cs body) =
-      let locals = M.fromList [(v,kind k) | Binder v k <- bs]
-          fixed = [v | i == 0, Binder v _ <- owner]
+      let fixed = [v | i == 0, Binder v _ <- owner]
+          locals = M.fromList [(v,if v `elem` fixed then k else kind k) | Binder v k <- bs]
           order = filter (`M.member` locals) (nub (fixed ++ names body ++ concatMap (concatMap names . toList) cs ++ M.keys locals))
           ren = M.fromList (zip order (map letter [i..]))
           under = go (M.union ren env) (i+length order)
@@ -44,7 +48,7 @@ slot owner ty = go M.empty 0 outer
 signatures :: M.Map Method (Int,Ty)
 signatures = M.fromList
   [((D.classId d,D.methodLabel m),(length ps,slot ps t))
-  | d <- D.declarations, let ps = D.parameters d, m@(D.MethodDecl _ t) <- D.methods d]
+  | d <- D.declarations, let ps = ownerBinders (D.classId d), m@(D.MethodDecl _ t) <- D.methods d]
 
 alternatives :: Method -> [Method]
 alternatives m = filter (/=m) (groups M.! (signatures M.! m))
