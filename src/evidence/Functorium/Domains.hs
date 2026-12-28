@@ -50,7 +50,7 @@ import qualified GHC.Generics as G
 import qualified Language.Haskell.TH as H
 
 data Skeleton f = Skeleton Int (forall a. [a] -> f a)
-data View a = View Bool Text [a] deriving (Eq,Show)
+data View a = View Bool Text [a] | Thrown Text deriving (Eq,Show)
 data Domain f = Domain Text [Skeleton f] (forall a. f a -> IO (View a))
 
 shown :: Show a => a -> Text
@@ -129,8 +129,8 @@ effects = do
       result <- try (tryIOError v)
       ts <- readIORef logRef
       pure $ case result of
-        Left (ErrorCall msg) -> View False (shown ts <> " ErrorCall " <> shown msg) []
-        Right (Left e) -> View False (shown ts <> " IOException " <> shown e) []
+        Left (ErrorCall msg) -> Thrown (shown ts <> " ErrorCall " <> shown msg)
+        Right (Left e) -> Thrown (shown ts <> " IOException " <> shown e)
         Right (Right x) -> View False (shown ts) [x])
 
 -- One ground realisation per head. Dictionary discovery and the methods

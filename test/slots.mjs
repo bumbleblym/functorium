@@ -50,3 +50,15 @@ assert.equal(cofree.difference,'exception')
 assert.match(cofree.failure,/zipWith: Nothing/)
 for(const m of ['Zip.zip','MonadZip.mzip'])assert.equal(trials.find(t=>carrier(t)==='[]'&&is(m,'Right unit','Applicative.pure')(t)).difference,'count')
 for(const n of ['Applicative.pure','Repeat.repeat'])assert.equal(trials.find(t=>carrier(t)==='ZipList'&&is('Zip.zip','Unit preservation',n)(t)).scope,'Prefix')
+
+const choice=is('Alt.<!>','Agreement with Alternative','Alternative.<|>')
+assert.throws(()=>audit(trials.filter(t=>!choice(t))))
+assert(trials.some(t=>choice(t)&&carrier(t)==='[]'&&!t.failure))
+for (const test of [choice,is('Alt.<!>','Right unit','Alternative.empty'),
+  is('Alt.<!>','Right unit','Plus.zero'),is('Plus.zero','Agreement with Alternative','Alternative.empty')]) {
+  const io=trials.find(t=>carrier(t)==='IO'&&test(t))
+  assert.equal(io.difference,'exception')
+  assert.match(io.failure,/ErrorCall|IOException/)
+}
+for(const k of ['cofree-cartesian','cofree-zip-identity'])
+  assert(catalogue.findings.experiments[k].counterexample,k)

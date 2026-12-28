@@ -3,7 +3,7 @@
 -- different names. All predicates come from the checked book terms.
 module Functorium.SlotTrials (compileTrials, Trial(..), shape, Shape(..), label, variance) where
 
-import Control.Exception (ErrorCall, evaluate, try)
+import Control.Exception (ErrorCall(..), throwIO, evaluate, try)
 import Control.Monad (forM,filterM)
 import Data.List (find,nub)
 import Data.Maybe (catMaybes)
@@ -77,6 +77,7 @@ render :: Show a => a -> Text
 render = T.pack . show
 
 describeView :: Show a => View a -> Text
+describeView (Thrown msg) = msg
 describeView (View cut form positions) = T.unwords $
   [form | not (T.null form)] ++ [render positions] ++ ["(prefix)" | cut]
 
@@ -86,6 +87,9 @@ cross xs ys = [(i <> " / " <> j,(x,y)) | (i,x) <- xs,(j,y) <- ys]
 -- First compare cardinalities. Shape includes keys, branching, logs,
 -- final states and effects. Only then compare the origins of positions.
 difference :: Eq a => View a -> View a -> Maybe Text
+difference (Thrown a) (Thrown b) | a==b = Nothing
+difference Thrown{} _ = Just "exception"
+difference _ Thrown{} = Just "exception"
 difference (View cut s xs) (View more t ys)
   | length xs /= length ys || cut /= more = Just "count"
   | s /= t = Just "shape"
@@ -101,14 +105,16 @@ run ms domain see xs test = case xs of
           let Sides _ _ a b = test v
           -- Some partial upstream operations throw even on total inputs.
           result <- try $ do
-            l@(View p _ _) <- see a
-            r@(View q _ _) <- see b
+            l <- see a
+            r <- see b
+            let cut (View p _ _) = p
+                cut Thrown{} = False
             diff <- evaluate (difference l r)
             let detail = input <> " → " <> describeView l <> " ≠ " <> describeView r
             case diff of
               Just _ -> evaluate (T.length detail) >> pure ()
               Nothing -> pure ()
-            pure (p || q,(\k -> (k,detail)) <$> diff)
+            pure (cut l || cut r,(\k -> (k,detail)) <$> diff)
           pure $ case result of
             Left (e :: ErrorCall) -> (False,Just ("exception",input <> " · " <> T.takeWhile (/= '\n') (render e)))
             Right row -> row
@@ -128,14 +134,14 @@ data Filler f
   | Empty Text Text (forall a. f a)
 type Check f = Cases f -> [Filler f] -> [IO Trial]
 
-ordinary :: Functor f => Check f
-ordinary (Cases d xs _ see) fs =
+ordinary :: Functor f => Inputs (f Int) -> Check f
+ordinary extra (Cases d xs _ see) fs =
   [run [m] d see (cross xs xs) (uncurry (B.observe_Product_Naturality p Just Just)) | Pairing m p <- fs] ++
   [run [m] d see xs (B.observe_ZipPair_Diagonal p) | Pairing m p <- fs] ++
   [run [m] d see one (\v -> B.observe_Point_Naturality p Just v) | Unit m p <- fs] ++
   [run [m] d see one (\_ -> B.observe_Zero_Naturality p (Just :: Int -> Maybe Int)) | Empty m _ p <- fs] ++
   [run [m] d see both (uncurry (B.observe_Sum_Naturality p Just)) | Choice m p <- fs] ++
-  concat [[run [m,n] d see xs (B.observe_Sum_LeftUnit p z),run [m,n] d see xs (B.observe_Sum_RightUnit p z)]
+  concat [[run [m,n] choiceDomain see (xs++extra) (B.observe_Sum_LeftUnit p z),run [m,n] choiceDomain see (xs++extra) (B.observe_Sum_RightUnit p z)]
           | Choice m p <- fs, Empty n owner z <- fs, owner==m] ++
   concat [[run [m,n] d see one (\a -> B.observe_Pair_Unit p u a a),
            do
@@ -153,6 +159,7 @@ ordinary (Cases d xs _ see) fs =
            run [m,n] d see xs (\x -> B.observe_Pair_RightUnit p u x (0::Int))]
           | Pairing m p <- fs, Unit n u <- fs]
   where
+    choiceDomain = T.intercalate ", " (d:map fst extra)
     occupied x = do View _ _ vs <- see x; pure (not (null vs))
     one = [("point",0 :: Int)]
     both = cross [(i,Left <$> x) | (i,x)<-xs] [(i,Right <$> x) | (i,x)<-xs]
@@ -178,6 +185,23 @@ agreement n ap (Cases d xs _ see) fs =
   [run [m,n] d see (cross xs xs) (\(x,y) -> B.observe_Pair_Agreement ap
     (\f v -> uncurry ($) <$> p f v) ((,) <$> x) y) | Pairing m p <- fs, m/=n]
 
+choiceAgreement :: (Tys.Alt f, Tys.Alternative f) => Text -> Text -> Inputs (f Int) -> Check f
+choiceAgreement m n extra (Cases d xs _ see) _ =
+  [run [m,n] domain see (cross actions actions)
+      (\(x,y) -> fmap (\op -> op x y) B.observe_Alt_AgreementWithAlternative)]
+  where actions = xs ++ extra
+        domain = T.intercalate ", " (d:map fst extra)
+
+-- Test the proposed replacement, keeping choice fixed. Distinct
+-- exceptions distinguish right identities even without a result.
+replaceZero :: Functor f => Inputs (f Int) -> Text -> Text -> Check f
+replaceZero actions m n (Cases d _ _ see) fs =
+  [run [m,n] (T.intercalate ", " (d:map fst actions)) see actions (B.observe_Sum_RightUnit p z)
+   | Choice k p <- fs,k==m,Empty l _ z <- fs,l==n]
+
+throws :: Inputs (IO Int)
+throws = [("ErrorCall",throwIO (ErrorCall "first")),("IOException",ioError (userError "second"))]
+
 emptyAgreement :: forall f. (Tys.Plus f, Tys.Alternative f) => Text -> Text -> Check f
 emptyAgreement m n (Cases d _ _ see) _ =
   [run [m,n] d see [("zero",())] (const (B.observe_Plus_AgreementWithAlternative :: Sides f (f Int)))]
@@ -194,10 +218,10 @@ invariantChoice :: (Tys.Alt f, Tys.Inalt f) => Text -> Text -> Check f
 invariantChoice m n (Cases d xs _ see) _ =
   [run [m,n] d see (cross [(i,Left <$> x) | (i,x)<-xs] [(i,Right <$> x) | (i,x)<-xs]) (uncurry B.observe_Alt_Invariant)]
 
-dispatch :: Functor f => Text -> IO (Domain f) -> [Filler f] -> [Check f] -> IO [Trial]
-dispatch name domain fs tests = do
+dispatch :: Functor f => Inputs (f Int) -> Text -> IO (Domain f) -> [Filler f] -> [Check f] -> IO [Trial]
+dispatch extra name domain fs tests = do
   inputs <- domain >>= cases name
-  sequence (concatMap (\suite -> suite inputs fs) (ordinary:tests))
+  sequence (concatMap (\suite -> suite inputs fs) (ordinary extra:tests))
 
 -- isInstance only matches a head. Discharge the resulting ground
 -- prerequisites too (e.g. Alternative Identity for a transformer).
@@ -238,14 +262,17 @@ compileTrials = do
       ok <- availableAt (D.classNameGHC (D.declaration c)) [t]
       pure (if ok then Just c else Nothing)
     let selected = [(k,s,op) | (k@(c,_),s,op) <- methods,c `elem` available]
+        exceptional = if t==H.ConT ''IO then [| throws |] else [| [] |]
         extra = [[| joins |] | C.Bind `elem` available] ++
           [[| duplicates |] | C.Comonad `elem` available] ++
           [[| agreement $(key k) $op |] | (k@(c,_),Ap,op) <- selected,c `elem` [C.Applicative,C.Apply]] ++
           [[| applicationAgreement $(key m) $(key n) |] | (m@(C.Apply,_),Ap,_) <- selected,(n@(C.Applicative,_),Ap,_) <- selected] ++
+          [[| choiceAgreement $(key m) $(key n) $exceptional |] | (m@(C.Alt,_),Choose,_) <- selected,(n@(C.Alternative,_),Choose,_) <- selected] ++
+          [[| replaceZero throws $(key m) $(key n) |] | t==H.ConT ''IO,(m@(C.Alt,_),Choose,_) <- selected,(n@(C.Alternative,_),Zero,_) <- selected] ++
           [[| emptyAgreement $(key m) $(key n) |] | (m@(C.Plus,_),Zero,_) <- selected,(n@(C.Alternative,_),Zero,_) <- selected] ++
           [[| invariantZero $(key m) $(key n) |] | (m@(C.Plus,_),Zero,_) <- selected,(n,Reject,_) <- selected] ++
           [[| invariantChoice $(key m) $(key n) |] | (m@(C.Alt,_),Choose,_) <- selected,(n,Tagged,_) <- selected]
-    [| dispatch $(text name) $(H.sigE d [t| IO (Domain $(pure t)) |])
+    [| dispatch $exceptional $(text name) $(H.sigE d [t| IO (Domain $(pure t)) |])
           $(H.listE (map filler selected)) $(H.listE extra) |]
   [| concat <$> sequence $(H.listE (map pure batches)) |]
   where

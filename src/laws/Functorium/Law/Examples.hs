@@ -7,7 +7,7 @@
 -- the type of its bound parameter, so neither is copied into a fixture.
 module Functorium.Law.Examples (observeBook, knownHead, applications, proposalTrials,
   observe_Pair_Unit, observe_Pair_LeftUnit, observe_Pair_RightUnit, observe_Pair_Extraction, observe_Pair_Duplication, observe_Alt_Invariant, observe_Plus_Invariant, observe_Bind_Pairing, observe_Pair_Agreement,
-  observe_Plus_AgreementWithAlternative, observe_Apply_AgreementWithApplicative,
+  observe_Alt_AgreementWithAlternative, observe_Plus_AgreementWithAlternative, observe_Apply_AgreementWithApplicative,
   observe_Point_Naturality, observe_Zero_Naturality, observe_Product_Naturality,
   observe_Sum_Naturality, observe_ZipPair_Diagonal, observe_Sum_LeftUnit, observe_Sum_RightUnit) where
 

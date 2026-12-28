@@ -1,11 +1,11 @@
-{-# LANGUAGE OverloadedStrings, PackageImports #-}
+{-# LANGUAGE DeriveFunctor, OverloadedStrings, PackageImports #-}
 -- | Finite observations beyond the class law probes. A negative observation
 -- needs an actual failing input. No finite sample proves a general identity.
 module Functorium.Experiments (Experiment(..), trials, validate, observation) where
 
 import Control.Comonad.Cofree (Cofree(..))
 import Control.Monad (ap)
-import Data.Functor.Apply ((<.>))
+import Data.Functor.Apply (Apply(..))
 import Control.Monad.Zip (mzip)
 import Control.Comonad ((<@>))
 import Control.Applicative (ZipList(..), (<|>))
@@ -24,6 +24,12 @@ import Data.Text (Text)
 import qualified Data.Text as T
 import Data.These (These(..))
 import qualified Data.Zip as Z
+
+-- A candidate dictionary on this carrier only. Exercise its actual
+-- sequencing defaults as well as its primitive and composition.
+newtype Repaired a = Repaired (Cofree Maybe a) deriving (Functor,Eq)
+instance Apply Repaired where
+  Repaired p <.> Repaired x = Repaired (ap p x)
 
 data Experiment = Experiment Text Text Int (Maybe Text) Bool deriving (Show,Eq)
 
@@ -103,9 +109,16 @@ trials =
   , observation "cofree-repair" "All triples of nonempty Boolean chains through length three, application by ap" True
       [(a,b,c) | a<-nes,b<-nes,c<-nes] (\(a,b,c) ->
         let p=(/=) <$> chain a; q=(==) <$> chain b; x=chain c
-        in ap p x==(p <*> x) && ap (pure id) x==x &&
-           ap (ap (fmap (.) p) q) x==ap p (ap q x) &&
-           ap (const <$> chain a) x==(chain a <* x) && ap (flip const <$> p) x==(p *> x))
+            u=Repaired p; v=Repaired q; w=Repaired x
+        in (u <.> w)==Repaired (p <*> x) &&
+           ((.) <$> u <.> v <.> w)==(u <.> (v <.> w)) &&
+           (Repaired (chain a) <. w)==Repaired (chain a <* x) &&
+           (u .> w)==Repaired (p *> x))
+  , observation "cofree-zip-identity" "Keep the monadic point and use zip as application" False nes
+      (\a -> (pure id <.> chain a)==chain a)
+  , observation "cofree-cartesian" "Does the repaired product multiply chain lengths?" False
+      (pairs nes) (\(a,b) -> let Repaired out = ((,) <$> Repaired (chain a)) <.> Repaired (chain b)
+                           in length out == length a * length b)
   , observation "join-lists" "Two ragged lists with the same flattened length" False
       [([[1],[2,3]],[[4,5],[6]]) :: ([[Int]],[[Int]])]
       (\(x,y) -> mzip (concat x) (concat y) == concat (zipWith mzip x y))

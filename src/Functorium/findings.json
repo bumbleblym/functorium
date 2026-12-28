@@ -807,8 +807,8 @@
     "slug": "ownership",
     "subject": "Alternative",
     "category": "Implication",
-    "headline": "Inherit the operation once and state its agreements",
-    "argument": "Let Plus own choice with zero and Apply own application. Alternative and Applicative should inherit those operations. The IO disagreements need resolution before the corresponding dictionaries could be unified.",
+    "headline": "IO choice loses the exception needed for a right unit",
+    "argument": "Alt catches either exception and runs the fallback. For two distinguishable throws x and y, x <!> z and y <!> z both run z. No fixed z can reproduce both errors. Alternative catches only IO exceptions. Replacing zero (ErrorCall) by empty (IOException) therefore still fails right identity. This bounds the proposed agreement when exceptions are observable. Keeping these semantics rules out a repair to zero alone.",
     "cites": [
       "class/Plus",
       "law/Zero/Agreement with Alternative",
@@ -1877,7 +1877,7 @@
     "headline": "Cofree Maybe applies at two different lengths",
     "subject": "Product",
     "category": "Observation",
-    "argument": "The proposed coherence is conventional. Semigroupoids describes Apply as application without pure, but gives no equation between dictionaries. In free 5.2 a singleton function applied to a two-position chain gives one position with <.> and two with <*>. On Maybe, bind takes the first available tail, so ap preserves the existing monadic meaning. Define <.> by <*> and derive both sequencing projections from it. Composition follows from Applicative composition, and positional mzip remains independent. This is a repair on this carrier, not a uniform change for every Cofree f. We classify the mismatch as an instance bug under the proposal. The upstream discussion already raised the Apply conflict in free issue 36.",
+    "argument": "On Cofree Maybe a singleton function applied to a two-position chain gives one position with <.> and two with <*>. Using monadic ap for Apply restores agreement, composition and both projections in the tested domain. This changes zip, but does not multiply lengths. Bind keeps the first available tail, so two chains of length two give two positions. Reversing the repair fails identity with the singleton monadic point. Repeating pure would support zip but would change the point of the existing Monad.",
     "cites": [
       "law/Product/Agreement with Applicative",
       "law/Applicative/Composition",
@@ -1886,7 +1886,9 @@
     "basis": "Experiment",
     "evidence": [
       "cofree-old",
-      "cofree-repair"
+      "cofree-repair",
+      "cofree-zip-identity",
+      "cofree-cartesian"
     ],
     "report": "https://github.com/ekmett/free/issues/36#issuecomment-30728047"
   },
