@@ -3894,7 +3894,9 @@ def check_findings(browser, url):
         assert page.url.endswith("#mondrian")
         assert not page.locator('[data-novel=false]').count()
         assert page.locator('.stations [data-dock]').count()>1
+        page.evaluate("window.firstArticle=document.querySelector('[data-finding]')")
         page.get_by_label("Novel only").uncheck()
+        assert page.evaluate("firstArticle.isConnected")
         assert page.locator('[data-novel=false]').count()
         page.get_by_label("Stance",exact=True).select_option(label="Restating")
         assert page.locator('[data-finding]').count()

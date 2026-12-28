@@ -92,12 +92,17 @@ export function showFindings(root,{mode,finding}){
   if(single){ body.innerHTML='<div class="findingCards">'+card(row,mode,byId)+'</div>';return }
   const filters=root.querySelector('.findFilters')
   const values={novel:true}
-  const html=new Map()
-  function cards(rs){
-    return '<div class="findingCards">'+rs.map(r=>{
-      if(!html.has(r)) html.set(r,card(r,mode,byId))
-      return html.get(r)
-    }).join('')+'</div>'
+  // Reuse the actual articles across filter edits. Re-parsing all the
+  // evidence and SVG icons for each keystroke is especially costly on phones.
+  const articles=new Map()
+  const template=document.createElement('template')
+  function fill(container,rs){
+    const fresh=rs.filter(r=>!articles.has(r.id))
+    if(fresh.length){
+      template.innerHTML=fresh.map(r=>card(r,mode,byId)).join('')
+      for(const article of template.content.children)articles.set(article.dataset.finding,article)
+    }
+    container.append(...rs.map(r=>articles.get(r.id)))
   }
   function draw(){
     const chosen=list.filter(r=>matches(r,values))
@@ -113,10 +118,14 @@ export function showFindings(root,{mode,finding}){
     </aside><div class="findingStream"><div class="findTotal" aria-live="polite">${chosen.length} ${walk?'stars':'findings'}</div>
       ${stops.map((m,i)=>!walk&&!m.stars.length?'':`<section data-stage="${i}">
         ${walk?milestone(m,i,byId):'<header><small>Level '+i+'</small><h2>'+m.title+'</h2><p>'+subtitles[i]+'</p></header>'}
-        ${m.stars.length?cards(m.stars):''}</section>`).join('')}
+        ${m.stars.length?'<div class="findingCards"></div>':''}</section>`).join('')}
       ${chosen.length||walk?'':'<p>No matches. Try changing a filter.</p>'}</div>`
     const panel=body.querySelector('.stations')
     const sections=[...body.querySelectorAll('[data-stage]')]
+    for(const section of sections){
+      const rs=stops[section.dataset.stage].stars
+      if(rs.length)fill(section.querySelector('.findingCards'),rs)
+    }
     const nav=[...panel.querySelectorAll('button')]
     const panelTop=()=>matchMedia('(max-width:910px) and (min-height:546px)').matches ? panel.offsetHeight+12 : 16
     let active=-1, pending=false
