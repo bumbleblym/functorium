@@ -123,7 +123,7 @@ function unitPartners() {
   return Map.groupBy(pairs.values(),t=>t.unit)
 }
 let units
-function slotCard(family) {
+function slotCard(subject,family) {
   units??=unitPartners()
   const {fillers,prototype,trials}=family
   const links=fillers.flatMap(m=>units.get(m)??[])
@@ -143,7 +143,11 @@ function slotCard(family) {
   }
   const differences=[...new Set(trials.filter(t=>t.failure).map(t=>t.domain.split(' · ')[0]))]
   if(differences.length)lines.push('Differences on '+differences.length+' carriers, including '+differences.slice(0,3).join(', '))
-  return {formula:signatures.get(prototype),lines,...(links.length?{text:fillers.join(' · ')}:{})}
+  const summary={formula:signatures.get(prototype),lines}
+  if(!links.length)return summary
+  const notes=findings.notes.filter(n=>n.subject===subject)
+  return {...summary,text:fillers.join(' · '),cites:notes.map(n=>'note/'+n.slug),
+    context:notes.filter(n=>n.cites.some(k=>k.endsWith('/Left unit'))).map(n=>n.argument)}
 }
 
 function* hierarchy() {
@@ -164,7 +168,7 @@ function* hierarchy() {
     // Its quotation is upstream, the computed match belongs here.
     yield {id:key,novel:!!ours.length || !!assessment[2].length,kind,heading:title,status:supportLabels[assessment[0]],stance:key.startsWith('restate/')?'Restating':undefined,
       lines:[...conditions.map(l=>l.equation),...(family?[]:assessment[2])],text:[...new Set(ours.map(s=>s.text))].join(' '),subject,proposal:true,
-      ...(family?{heading:subject+' · '+family.role,...slotCard(family)}:{})}
+      ...(family?{heading:subject+' · '+family.role,...slotCard(subject,family)}:{})}
     if(family){
       for(const method of family.fillers){
         const rows=family.trials.filter(t=>t.methods[0]===method)

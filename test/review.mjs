@@ -1,17 +1,16 @@
 // One review key per rendered finding. Rebuild only for an intentional
 // editorial change and review the named rows of the diff before committing.
-import {createHash} from 'node:crypto'
 import {pathToFileURL} from 'node:url'
 import {inventory,journey} from '../dist/findings.js'
 import {card,milestone} from '../dist/elevator.js'
 
-export const digest=value=>createHash('sha256').update(value).digest('hex').slice(0,24)
-const text=html=>html.replace(/<[^>]+>/g,' ').replace(/\s+/g,' ').trim()
-export const reading=(r,byId)=>digest(r.pages.map(p=>text(card(r,p,byId))).join('\n'))
+export const text=html=>html.replace(/<[^>]+>/g,' ').replace(/\s+/g,' ').trim()
+  .replaceAll('&lt;','<').replaceAll('&gt;','>').replaceAll('&quot;','"').replaceAll('&#39;',"'").replaceAll('&amp;','&')
+export const reading=(r,byId)=>r.pages.map(p=>text(card(r,p,byId))).join('\n')
 export const stop=(m,i,byId)=>({
   requires:m.requires,unlocks:m.unlocks,...(m.revision?{revision:m.revision}:{}),
-  entities:digest(JSON.stringify(m.entities)),
-  text:digest(text(milestone(m,i,byId)))
+  entities:m.entities.map(k=>typeof k==='string'?k:k.path+':'+k.line+' '+k.name),
+  text:text(milestone(m,i,byId))
 })
 
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){

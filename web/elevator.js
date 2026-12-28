@@ -6,6 +6,7 @@ import { dock, symbols, elevator, road, sky, course, bearing, navigate } from '.
 
 const floors=['Carriers','Laws','Classes','Edges','Parallels']
 const subtitles=['Variance, signatures and slot fillers','Equations and their outcomes on carriers','Declared and proposed classes','Separators and implications','Axes, cube corners and count algebras']
+export const levelHeader=i=>'<header><small>Level '+i+'</small><h2>'+floors[i]+'</h2><p>'+subtitles[i]+'</p></header>'
 const link=(mode,id)=>'#'+mode+'&'+new URLSearchParams({finding:id})
 const inline=s=>esc(s).replace(/`([^`]+)`/g,'<code>$1</code>')
 const statuses=['Proved','Checked','Conjectured','Open','Withdrawn']
@@ -30,6 +31,7 @@ export function card(row,mode,byId){
     ${row.before?'<blockquote>'+esc(row.before)+'</blockquote>':''}
     ${row.formula?'<pre>'+esc(row.formula)+'</pre>':''}
     ${row.text?'<p>'+inline(row.text)+'</p>':''}
+    ${(row.context??[]).map(t=>'<p>'+inline(t)+'</p>').join('')}
     ${corner?['What would fill it','What we know','Why it matters'].map((k,i)=>'<p><b>'+k+'</b> '+esc(corner[['fill','known','why'][i]])+'</p>').join(''):''}
     ${lines.length?'<ul>'+lines.map(s=>'<li>'+inline(s)+'</li>').join('')+'</ul>':''}
     ${source?'<a class="findingSource" href="'+esc(source[1])+'">'+esc(source[0])+' ↗︎</a>':''}
@@ -70,7 +72,7 @@ function selector(key,label,options) {
 }
 export const matches=(r,f)=> (!f.novel||(r.novel&&(!r.detail||f.search))) &&
   (!f.status||f.status===r.status) &&
-  (!f.search||[r.heading,r.subject,r.text,r.formula,r.before,...(r.lines??[])].join(' ').toLowerCase().includes(f.search.toLowerCase()))
+  (!f.search||[r.heading,r.subject,r.text,r.formula,r.before,...(r.context??[]),...(r.lines??[])].join(' ').toLowerCase().includes(f.search.toLowerCase()))
 
 export function showFindings(root,{mode,finding}){
   const all=inventory()
@@ -134,7 +136,7 @@ export function showFindings(root,{mode,finding}){
     body.className='findBody '+mode
     body.innerHTML=intro+`<div class="findingStream"><div class="findTotal" aria-live="polite">${chosen.length} ${walk?'questions':'findings'}</div>
       ${stops.map((m,i)=>!walk&&!m.stars.length?'':`<section data-stage="${i}">
-        ${walk?milestone(m,i,byId):'<header><small>Level '+i+'</small><h2>'+m.title+'</h2><p>'+subtitles[i]+'</p></header>'}
+        ${walk?milestone(m,i,byId):levelHeader(i)}
         ${m.stars.length?'<div class="findingCards"></div>':''}</section>`).join('')}
       ${chosen.length||walk?'':'<p>No matches. Try changing a filter.</p>'}</div>`
     const panel=body.querySelector('.stations')

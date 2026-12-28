@@ -4,9 +4,9 @@ import assert from 'node:assert/strict'
 import {catalogue as c, lawAddress, lawReadings} from '../dist/data.js'
 import {inventory,citation,journey} from '../dist/findings.js'
 import {course,dock,bearing} from '../dist/stations.js'
-import {reading,stop} from './review.mjs'
+import {reading,stop,text} from './review.mjs'
 import {novel,upstream,road} from './reviewed.mjs'
-import {card,itinerary,matches} from '../dist/elevator.js'
+import {card,itinerary,matches,levelHeader,milestone} from '../dist/elevator.js'
 import {readRoute, writeRoute} from '../dist/model.js'
 import {review} from './citations.mjs'
 import {esc} from '../dist/markup.js'
@@ -154,6 +154,7 @@ for(const [base,slot] of Object.entries(a.slots)){
   assert(slot.fillers.every(m=>[row.text,...row.lines].join(' ').includes(m)))
   assert(matches(row,{novel:true}))
   if(base==='One'){
+    assert.match(row.context.join(' '),/On ZipList, pure and repeat coincide/)
     assert(row.lines.some(s=>/^Lists · .*Applicative.pure.*Apply\.<\.>/.test(s)))
     assert(row.lines.some(s=>/^Lists · Repeat.repeat .*Zip\.zip/.test(s)))
     for(const u of ['Repeat.repeat','Applicative.pure'])
@@ -204,6 +205,23 @@ function auditRoad(plan){
   assert.deepEqual(itinerary(rows.filter(r=>roadmap.has(r.id))).flatMap(m=>m.stars.map(s=>s.id)).sort(),[...roadmap].sort())
 }
 auditRoad(journey)
+function checkSurroundings(headers,tail){
+  assert.deepEqual(headers,[
+    'Level 0 Carriers Variance, signatures and slot fillers',
+    'Level 1 Laws Equations and their outcomes on carriers',
+    'Level 2 Classes Declared and proposed classes',
+    'Level 3 Edges Separators and implications',
+    'Level 4 Parallels Axes, cube corners and count algebras'
+  ])
+  assert.equal(tail,'✦ Beyond the road No milestone yet unlocks these questions.')
+}
+const headers=[0,1,2,3,4].map(i=>text(levelHeader(i)))
+const lastStop=itinerary(rows.filter(r=>roadmap.has(r.id))).at(-1)
+assert(!lastStop.id&&lastStop.stars.length)
+const tail=text(milestone(lastStop))
+checkSurroundings(headers,tail)
+assert.throws(()=>checkSurroundings(headers.with(2,'Level 2 Classes'),tail))
+assert.throws(()=>checkSurroundings(headers,tail.replace('No milestone','A milestone')))
 for(const change of [j=>j.milestones[1].requires.pop(),j=>j.milestones[0].entities.pop(),j=>j.milestones[0].requires.push(j.milestones[1].id),j=>j.milestones[0].entities.push('law/X/Y'),
      j=>j.milestones[0].unlocks.push('note/left-regular'),j=>delete Object.values(j.corners)[0].why]){
   const j=structuredClone(journey)
