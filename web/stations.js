@@ -61,7 +61,7 @@ export function course(stops){
   return stops.map(({id},i)=>{
     const next=seed('orbit/'+id)
     if(i)y-=104+Math.round(next()*30)
-    return [(i%2?1:-1)*(25+Math.round(next()*34)),y]
+    return [(i%2?1:-1)*(19+Math.round(next()*7)),y]
   })
 }
 
@@ -87,30 +87,51 @@ export function bearing(offsets,height){
   if(offsets[i+1]<width)return i+.5*ease(1-offsets[i+1]/width)
   return i
 }
+// The vocabulary is discrete so that a planet is recognisable at rail
+// size. Planet size and drawing order never establish distinctness.
+const bodies=[
+  '<circle r="19"/>',
+  '<ellipse rx="22" ry="13"/>',
+  '<polygon points="-20,-3 -12,-16 3,-20 15,-13 20,4 11,18 -6,17 -17,10"/>'
+]
+const surfaces=[
+  '<path stroke-width="3" d="M-12-4Q-10-10-4-12"/>',
+  '<path stroke-width="5" d="M-15-3Q0 4 15-3"/>',
+  '<circle cx="-7" cy="-6" r="5"/><circle cx="6" cy="5" r="6"/><circle cx="9" cy="-8" r="2"/>',
+  '<path stroke-width="2.5" d="M-12-10Q0-6 12-10M-16-3Q0 1 16-3M-14 5Q0 10 14 5"/>',
+  '<path fill="currentColor" d="M-12-6L-6-12L5-13L11-7L3-3L5 3L-4 13L-5 3Z"/>'
+]
 export function world(id){
-  const next=seed(id), hue=Math.floor(360*next())
-  const radius=12+Math.floor(next()*11), tilt=Math.round(next()*74-37)
-  const tone=(light,shift=0)=>`hsl(${hue+shift} 62% ${light}%)`
-  const ring=next()<.43, band=next()<.5, moons=Math.floor(next()*3)
-  const marks=band?range(5,i=>`<path d="M-22 ${-14+6*i}q22 7 44 0" stroke="${tone(83,i*4)}" stroke-width="${1+next()*4}" opacity=".62"/>`):
-    range(8,()=>`<circle cx="${next()*32-16}" cy="${next()*32-16}" r="${1+next()*4}" fill="${tone(33)}" stroke="${tone(82)}" stroke-width=".6" opacity=".6"/>`)
-  const hoop=side=>ring?`<path d="M-31 0A31 7 0 0 ${side} 31 0" stroke="${tone(69,35)}" stroke-width="3"/>`:''
-  return `<g class="world" transform="scale(${radius/18}) rotate(${tilt})" stroke="none">
-    ${hoop(1)}<circle r="18" fill="${tone(59)}"/>
-    <g clip-path="url(#globe)">${marks}
-      <path fill="#171a40" opacity=".32" d="M-15 10Q16 21 11-17L25-20V23H-21Z"/>
-      <path stroke="#fff" stroke-width="1.8" opacity=".63" d="M-13-6Q-11-11-5-13"/></g>
-    ${hoop(0)}${range(moons,j=>`<circle cx="${j?-21:22}" cy="${j?18:-15}" r="${2+next()*3}" fill="${tone(71,80)}"/>`)}
+  const next=seed('globe/'+id),pick=xs=>xs[Math.floor(next()*xs.length)]
+  const body=pick(bodies),rings=pick([[],[28],[-28],[0,0]]),moons=pick([0,1,2])
+  const surface=pick(surfaces)
+  const hoop=side=>rings.map((tilt,i)=>{
+    const r=i?27:33
+    return `<path transform="rotate(${tilt})" stroke-width="2.4" d="M-${r} 0A${r} ${i?5:9} 0 0 ${side} ${r} 0"/>`
+  }).join('')
+  return `<g class="world" stroke-width="2.5">
+    ${hoop(1)}<g class="crust" fill="var(--bg)">${body}</g>
+    <g class="surface" transform="scale(1 ${body===bodies[1] ? .64 : 1})">${surface}</g>
+    ${hoop(0)}
+    <g class="moons" fill="currentColor" stroke="none">${range(moons,i=>
+      `<circle cx="${i?-13:15}" cy="${i?29:-29}" r="${i?3.3:4.6}"/>`)}</g>
   </g>`
 }
 export function road(stops,points){
   return `<svg class="starMap" viewBox="-110 -275 220 550" ${trace} aria-hidden="true">
-    <defs><clipPath id="globe"><circle r="18"/></clipPath></defs>
-    <g class="chartStars"><polyline stroke="var(--accent)" stroke-dasharray="3 5" stroke-width="1.8"/>
-    ${stops.map((s,i)=>`<g data-star="${i}" transform="translate(${points[i]})">${world(s.id)}</g>`).join('')}</g>
-    <g class="wanderer"><circle r="34" stroke-width="1.4" stroke-dasharray="2 5"/>
-      <path class="needle" fill="var(--accent)" stroke="none" d="M0-49L-7-29L0-33L7-29Z"/></g>
-    </svg>`
+    <g class="chartStars"><polyline stroke="var(--accent)" stroke-dasharray="3 6" stroke-width="2.5"/>
+    ${stops.map((s,i)=>{
+      const [x,y]=points[i]
+      return `<g data-star="${i}" transform="translate(${x+Math.sign(x)*48} ${y})">${world(s.id)}</g>`
+    }).join('')}</g>
+    <g class="wanderer">
+      <g class="ship" fill="var(--bg)" stroke-width="2.8">
+        <path class="exhaust" d="M-3 13L0 23L3 13"/>
+        <path fill="currentColor" d="M-6 0Q-14 3-14 14L-6 9H6L14 14Q14 3 6 0Z"/>
+        <path d="M0-22Q-12-10-6 10H6Q12-10 0-22Z"/>
+        <circle cy="-5" r="3.6" fill="currentColor" stroke="none"/>
+      </g>
+    </g></svg>`
 }
 export function navigate(svg,points,progress){
   const i=Math.min(points.length-1,Math.floor(progress))
@@ -120,7 +141,12 @@ export function navigate(svg,points,progress){
   chart.setAttribute('transform',`translate(0 ${-altitude})`)
   chart.querySelector('polyline').setAttribute('points',[...points.slice(0,i+1),...t?[[current,altitude]]:[]].join(' '))
   svg.querySelector('.wanderer').setAttribute('transform',`translate(${current} 0)`)
-  const needle=svg.querySelector('.needle')
-  needle.style.display=i+1===points.length?'none':''
-  needle.setAttribute('transform',`rotate(${Math.atan2(a-x,y-b)*180/Math.PI})`)
+  // Turn into the next leg as the ship approaches its waypoint.
+  const heading=j=>{
+    const [u,v]=points[j], [p,q]=points[j+1]??points[j]
+    return Math.atan2(p-u,v-q)*180/Math.PI
+  }
+  const turn=i+1<points.length?ease(Math.max(0,(t-.75)*4)):0
+  const angle=heading(i)*(1-turn)+(turn?heading(i+1)*turn:0)
+  svg.querySelector('.ship').setAttribute('transform',`rotate(${angle})`)
 }

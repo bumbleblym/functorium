@@ -236,9 +236,26 @@ function auditRoad(plan){
   assert.deepEqual(points,course(plan.milestones.map(m=>({id:m.id}))))
   assert.deepEqual(points,course(plan.milestones.map(m=>({...m,reached:!m.reached,requires:[],unlocks:[]}))))
   const planets=plan.milestones.map(m=>world(m.id))
-  assert.equal(new Set(planets).size,planets.length)
+  // Count real silhouettes, moons, ring orientations and surface marks.
+  // Ignore scale, palette, numbering, whitespace and subpixel variation.
+  function features(svg){
+    const texture=svg.match(/class="surface"[^>]*>(.*?)<\/g>/)[1]
+    return JSON.stringify([
+      svg.match(/class="crust"[^>]*><(\w+)/)[1],
+      [...svg.matchAll(/rotate\((-?\d+)\)/g)].map(m=>Math.sign(+m[1])),
+      (svg.split('class="moons"')[1].match(/<circle/g)??[]).length,
+      (texture.match(/<circle/g)??[]).length,
+      (texture.match(/Q/g)??[]).length,
+      texture.includes('fill="currentColor"'),texture.includes('stroke-width="5"')
+    ])
+  }
+  const distinct=xs=>assert.equal(new Set(xs.map(features)).size,xs.length)
+  distinct(planets)
+  assert.throws(()=>distinct([planets[0],'<g opacity=".99">'+planets[0]+'</g>']))
+  for(const svg of planets)for(const [,paint] of svg.matchAll(/(?:stroke|fill)="([^"]+)"/g))
+    assert(['none','currentColor','var(--bg)'].includes(paint))
   assert.deepEqual(planets,[...plan.milestones].reverse().map(m=>world(m.id)).reverse())
-  assert(planets.some(p=>p.includes('A31'))&&planets.some(p=>!p.includes('A31')))
+  assert(planets.some(p=>p.includes('A33'))&&planets.some(p=>!p.includes('A33')))
   assert(!/sky-(bird|cloud|plane)/.test(sky(true)))
   assert(duration(5200,500)>duration(500,500)&&duration(500,500)>1000)
   assert.equal(duration(-1300,600),duration(1300,600))
@@ -267,6 +284,9 @@ function auditRoad(plan){
     const [x,y]=travelled.at(-1)
     assert.equal(props['.wanderertransform'],'translate('+x+' 0)')
     assert.equal(props['.chartStarstransform'],'translate(0 '+(-y)+')')
+    const angle=+props['.shiptransform'].slice(7,-1)
+    assert(Number.isFinite(angle))
+    if(t===i && i+1<points.length)assert.equal(Math.sign(angle),Math.sign(points[i+1][0]-x))
     if(t!==i)assert(y<points[i][1]&&y>points[i+1][1])
   }
   assert.equal(bearing([-900,-420,420],800),1)

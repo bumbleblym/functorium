@@ -4098,6 +4098,18 @@ def check_findings(browser, url):
           return points.length===1 && svg.querySelectorAll('.world').length===svg.querySelectorAll('[data-star]').length &&
              svg.querySelector('[data-star="0"][aria-current=step]')!==null
         }""")
+        def ship_at_tip():
+            assert page.locator(".starMap").evaluate("""svg=>{
+              const trail=svg.querySelector("polyline"), p=trail.points.getItem(trail.points.length-1)
+              const ship=svg.querySelector(".wanderer .ship")
+              const tip=new DOMPoint(p.x,p.y).matrixTransform(trail.getScreenCTM())
+              const craft=new DOMPoint(0,0).matrixTransform(ship.getScreenCTM())
+              return Math.hypot(tip.x-craft.x,tip.y-craft.y)<1 &&
+                ship.querySelector('circle').getBoundingClientRect().width>1 &&
+                ship.querySelector('.exhaust').getBoundingClientRect().height>2 &&
+                ship.getBoundingClientRect().height>14 && !svg.querySelector('.needle')
+            }""")
+        ship_at_tip()
         before=page.locator('.wanderer').get_attribute('transform')
         page.emulate_media(reduced_motion="no-preference")
         travel(page.locator('.begin'))
@@ -4105,6 +4117,7 @@ def check_findings(browser, url):
         assert page.locator('.wanderer').get_attribute('transform')!=before
         assert page.locator('.vehicle b').inner_text()=="Tesseract"
         jump(2, True)
+        ship_at_tip()
         assert page.locator('.vehicle b').inner_text()=="Rosetta"
         assert page.locator('[data-star="2"][aria-current=step]').count()
         assert not page.locator(".flypast,.mapKey").count()

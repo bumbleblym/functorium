@@ -981,8 +981,10 @@ centred launch, intermediate animation frames, cabin height, cable alignment, le
 next-planet bearing, proof links, pinned corrections and
 the return to Orion. Verify the menu position on the pad and in flight. During departure
 check that the title clears before the reading appears. Regenerate
-the planets in reverse order, vary prerequisite and completion data
-and compare the partial course with the wanderer’s coordinates.
+the planets in reverse order and vary prerequisite and completion data.
+Compare silhouettes, ring orientations, moons and surface markings
+independently of colour or SVG spelling. At launch and after a jump
+the spaceship must sit at the tip of the travelled path.
 Check milestone prerequisites, planet placement and
 all three fields of every open corner. Derive branch membership in
 reverse by asking whether a class or an ancestor supplies a method.
