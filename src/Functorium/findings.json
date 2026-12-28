@@ -12,8 +12,20 @@
       "law/Alt/Associativity"
     ],
     "basis": "Derivation",
-    "evidence": [
-      "left-regular"
+    "evidence": [],
+    "place": {
+      "kind": "child",
+      "parent": "position-band"
+    },
+    "statements": [
+      {
+        "variables": "xyz",
+        "hypotheses": [
+          "LeftSide"
+        ],
+        "left": "xyxzx",
+        "right": "xyzx"
+      }
     ]
   },
   {
@@ -27,8 +39,20 @@
       "law/Regular/Regularity"
     ],
     "basis": "Derivation",
-    "evidence": [
-      "fourth-power"
+    "evidence": [],
+    "place": {
+      "kind": "child",
+      "parent": "position-band"
+    },
+    "statements": [
+      {
+        "variables": "x",
+        "hypotheses": [
+          "Regular"
+        ],
+        "left": "xxxxx",
+        "right": "xxxx"
+      }
     ]
   },
   {
@@ -43,10 +67,11 @@
       "law/Applicative/Identity",
       "law/IdempotentSum/Idempotence"
     ],
-    "basis": "Derivation",
-    "evidence": [
-      "union-diagonal"
-    ]
+    "basis": "Argument",
+    "evidence": [],
+    "place": {
+      "kind": "headline"
+    }
   },
   {
     "slug": "catch-selects",
@@ -59,10 +84,11 @@
       "law/Alt/Left catch",
       "law/LeftSidedBand/Left absorption"
     ],
-    "basis": "Derivation",
-    "evidence": [
-      "catch-selects"
-    ]
+    "basis": "Argument",
+    "evidence": [],
+    "place": {
+      "kind": "headline"
+    }
   },
   {
     "slug": "commuting",
@@ -76,9 +102,30 @@
       "law/LeftSidedBand/Left absorption"
     ],
     "basis": "Derivation",
-    "evidence": [
-      "semilattice",
-      "both-sides"
+    "evidence": [],
+    "place": {
+      "kind": "child",
+      "parent": "position-band"
+    },
+    "statements": [
+      {
+        "variables": "xy",
+        "hypotheses": [
+          "Swap",
+          "Contract"
+        ],
+        "left": "xyx",
+        "right": "xy"
+      },
+      {
+        "variables": "xy",
+        "hypotheses": [
+          "LeftSide",
+          "Swap"
+        ],
+        "left": "xyx",
+        "right": "yx"
+      }
     ]
   },
   {
@@ -96,7 +143,10 @@
     "evidence": [
       "extended-distribution",
       "right-overlay-distribution"
-    ]
+    ],
+    "place": {
+      "kind": "headline"
+    }
   },
   {
     "slug": "reconstruction",
@@ -113,7 +163,10 @@
     "basis": "Experiment",
     "evidence": [
       "align-overlay"
-    ]
+    ],
+    "place": {
+      "kind": "headline"
+    }
   },
   {
     "slug": "only-union",
@@ -128,7 +181,11 @@
       "law/Semialign/Alignedness"
     ],
     "basis": "Conjecture",
-    "evidence": []
+    "evidence": [],
+    "place": {
+      "kind": "excluded",
+      "reason": "Open research direction"
+    }
   },
   {
     "slug": "leech",
@@ -142,7 +199,11 @@
       "law/LeftSidedBand/Left absorption"
     ],
     "basis": "Conjecture",
-    "evidence": []
+    "evidence": [],
+    "place": {
+      "kind": "child",
+      "parent": "shape-order"
+    }
   },
   {
     "slug": "lookup-observation",
@@ -159,7 +220,11 @@
     "evidence": [
       "align-overlay",
       "overlay-side"
-    ]
+    ],
+    "place": {
+      "kind": "child",
+      "parent": "reconstruction"
+    }
   },
   {
     "slug": "cube",
@@ -175,7 +240,10 @@
       "law/Product/Naturality"
     ],
     "basis": "Argument",
-    "evidence": []
+    "evidence": [],
+    "place": {
+      "kind": "headline"
+    }
   },
   {
     "slug": "canonical",
@@ -190,7 +258,11 @@
       "law/Invariant/With Contravariant"
     ],
     "basis": "Argument",
-    "evidence": []
+    "evidence": [],
+    "place": {
+      "kind": "child",
+      "parent": "cube"
+    }
   },
   {
     "slug": "free-units",
@@ -203,7 +275,11 @@
       "law/Comonad/Naturality of extraction"
     ],
     "basis": "Argument",
-    "evidence": []
+    "evidence": [],
+    "place": {
+      "kind": "child",
+      "parent": "cube"
+    }
   },
   {
     "slug": "closed-independent",
@@ -216,7 +292,10 @@
       "law/Unzip/Projections"
     ],
     "basis": "Conjecture",
-    "evidence": []
+    "evidence": [],
+    "place": {
+      "kind": "headline"
+    }
   },
   {
     "slug": "closed-representation",
@@ -230,7 +309,11 @@
       "law/Representable/Tabulation"
     ],
     "basis": "Conjecture",
-    "evidence": []
+    "evidence": [],
+    "place": {
+      "kind": "child",
+      "parent": "closed-independent"
+    }
   },
   {
     "slug": "strength",
@@ -244,7 +327,11 @@
       "law/Distributive/Distribution"
     ],
     "basis": "Question",
-    "evidence": []
+    "evidence": [],
+    "place": {
+      "kind": "context",
+      "parent": "closed-independent"
+    }
   },
   {
     "slug": "both-sided",
@@ -258,7 +345,11 @@
       "law/LeftSidedBand/Left absorption"
     ],
     "basis": "Conjecture",
-    "evidence": []
+    "evidence": [],
+    "place": {
+      "kind": "excluded",
+      "reason": "Open research direction"
+    }
   },
   {
     "slug": "phantom-sum",
@@ -271,7 +362,11 @@
       "law/Filterable/Conservation"
     ],
     "basis": "Question",
-    "evidence": []
+    "evidence": [],
+    "place": {
+      "kind": "excluded",
+      "reason": "Roadmap question"
+    }
   },
   {
     "slug": "natural-band",
@@ -285,7 +380,11 @@
       "law/IdempotentSum/Idempotence"
     ],
     "basis": "Question",
-    "evidence": []
+    "evidence": [],
+    "place": {
+      "kind": "excluded",
+      "reason": "Roadmap question"
+    }
   },
   {
     "slug": "constants",
@@ -299,7 +398,11 @@
       "law/Product/Naturality"
     ],
     "basis": "Argument",
-    "evidence": []
+    "evidence": [],
+    "place": {
+      "kind": "child",
+      "parent": "cube"
+    }
   },
   {
     "slug": "yoneda",
@@ -313,7 +416,11 @@
       "law/Functor/Composition"
     ],
     "basis": "Argument",
-    "evidence": []
+    "evidence": [],
+    "place": {
+      "kind": "child",
+      "parent": "cube"
+    }
   },
   {
     "slug": "hom-map",
@@ -326,7 +433,11 @@
       "law/Functor/Composition"
     ],
     "basis": "Argument",
-    "evidence": []
+    "evidence": [],
+    "place": {
+      "kind": "excluded",
+      "reason": "Background for the guide"
+    }
   },
   {
     "slug": "diagonal",
@@ -340,7 +451,11 @@
       "law/Invariant/With Contravariant"
     ],
     "basis": "Argument",
-    "evidence": []
+    "evidence": [],
+    "place": {
+      "kind": "child",
+      "parent": "invariant-layer"
+    }
   },
   {
     "slug": "rediscovery",
@@ -354,7 +469,11 @@
       "law/ComonadPair/Extraction"
     ],
     "basis": "Criterion",
-    "evidence": []
+    "evidence": [],
+    "place": {
+      "kind": "excluded",
+      "reason": "Review criterion"
+    }
   },
   {
     "slug": "free-maps",
@@ -370,7 +489,10 @@
     "basis": "Experiment",
     "evidence": [
       "projection"
-    ]
+    ],
+    "place": {
+      "kind": "headline"
+    }
   },
   {
     "slug": "vacuous",
@@ -385,7 +507,11 @@
       "law/Extend/Coassociativity"
     ],
     "basis": "Argument",
-    "evidence": []
+    "evidence": [],
+    "place": {
+      "kind": "child",
+      "parent": "free-maps"
+    }
   },
   {
     "slug": "rectangular",
@@ -399,21 +525,28 @@
       "law/Representable/Tabulation"
     ],
     "basis": "Conjecture",
-    "evidence": []
+    "evidence": [],
+    "place": {
+      "kind": "headline"
+    }
   },
   {
     "slug": "square-zero",
     "subject": "Applicative",
     "category": "Parallel",
-    "headline": "Square-zero extensions and the product rule",
-    "argument": "Keep the ordinary component and terms using one infinitesimal. Multiplication sends (x,dx),(y,dy) to (xy,x dy + dx y). This suggests a functor extension schema with a pair-shaped derivative component.",
+    "headline": "What happens to a pair when one input changes?",
+    "argument": "The first list holds ordinary values and the second holds changes. Pair ordinary values as usual. A change in the result comes from either the left input or the right one. We leave out pairs of two changes.",
     "cites": [
       "slot/Product",
       "slot/Sum",
       "law/Apply/Binary lift"
     ],
     "basis": "Argument",
-    "evidence": []
+    "evidence": [],
+    "place": {
+      "kind": "headline"
+    },
+    "example": "data Jet a = Jet [a] [a]\n\nliftA2 (,) (Jet [1] [2]) (Jet ['a'] ['b'])\n  = Jet [(1,'a')] [(1,'b'), (2,'a')]"
   },
   {
     "slug": "empty-bottom",
@@ -425,7 +558,11 @@
       "law/Functor/Constant mapping"
     ],
     "basis": "Withdrawn",
-    "evidence": []
+    "evidence": [],
+    "place": {
+      "kind": "excluded",
+      "reason": "Superseded proposal"
+    }
   },
   {
     "slug": "identity-meet",
@@ -440,7 +577,11 @@
       "law/SingletonShape/Singleton shape"
     ],
     "basis": "Argument",
-    "evidence": []
+    "evidence": [],
+    "place": {
+      "kind": "child",
+      "parent": "shape-duality"
+    }
   },
   {
     "slug": "zip-polynomial",
@@ -453,10 +594,11 @@
       "law/Unzip/Projections",
       "law/Unzip/Reconstruction"
     ],
-    "basis": "Derivation",
-    "evidence": [
-      "polynomial-pair"
-    ]
+    "basis": "Argument",
+    "evidence": [],
+    "place": {
+      "kind": "headline"
+    }
   },
   {
     "slug": "zip-meet",
@@ -471,7 +613,11 @@
       "law/Unzip/Reconstruction"
     ],
     "basis": "Argument",
-    "evidence": []
+    "evidence": [],
+    "place": {
+      "kind": "child",
+      "parent": "zip-polynomial"
+    }
   },
   {
     "slug": "old-zip",
@@ -486,7 +632,10 @@
       "method/Apply.<.>"
     ],
     "basis": "Argument",
-    "evidence": []
+    "evidence": [],
+    "place": {
+      "kind": "headline"
+    }
   },
   {
     "slug": "monadzip-assoc",
@@ -500,7 +649,11 @@
       "law/Zip/Associativity"
     ],
     "basis": "Conjecture",
-    "evidence": []
+    "evidence": [],
+    "place": {
+      "kind": "excluded",
+      "reason": "Open research direction"
+    }
   },
   {
     "slug": "zip-assoc",
@@ -513,7 +666,11 @@
       "law/Zip/Associativity"
     ],
     "basis": "Question",
-    "evidence": []
+    "evidence": [],
+    "place": {
+      "kind": "excluded",
+      "reason": "Roadmap question"
+    }
   },
   {
     "slug": "coherence",
@@ -527,7 +684,10 @@
       "law/ComonadPair/Extraction"
     ],
     "basis": "Argument",
-    "evidence": []
+    "evidence": [],
+    "place": {
+      "kind": "headline"
+    }
   },
   {
     "slug": "old-comonad",
@@ -541,7 +701,11 @@
       "law/ComonadPair/Extraction"
     ],
     "basis": "Argument",
-    "evidence": []
+    "evidence": [],
+    "place": {
+      "kind": "child",
+      "parent": "mixed-comonad"
+    }
   },
   {
     "slug": "mixed-comonad",
@@ -560,7 +724,10 @@
       "edge/BindPair/Bind × Zip"
     ],
     "basis": "Conjecture",
-    "evidence": []
+    "evidence": [],
+    "place": {
+      "kind": "headline"
+    }
   },
   {
     "slug": "old-store",
@@ -574,7 +741,11 @@
       "law/ComonadPair/Extraction"
     ],
     "basis": "Argument",
-    "evidence": []
+    "evidence": [],
+    "place": {
+      "kind": "child",
+      "parent": "coherence"
+    }
   },
   {
     "slug": "old-store-zip",
@@ -589,7 +760,11 @@
       "law/ZipPair/Diagonal"
     ],
     "basis": "Argument",
-    "evidence": []
+    "evidence": [],
+    "place": {
+      "kind": "child",
+      "parent": "coherence"
+    }
   },
   {
     "slug": "pair-symmetry",
@@ -604,7 +779,11 @@
     "basis": "Experiment",
     "evidence": [
       "context-swap"
-    ]
+    ],
+    "place": {
+      "kind": "child",
+      "parent": "mixed-comonad"
+    }
   },
   {
     "slug": "weakest",
@@ -619,7 +798,11 @@
       "law/ComonadPair/Extraction"
     ],
     "basis": "Argument",
-    "evidence": []
+    "evidence": [],
+    "place": {
+      "kind": "child",
+      "parent": "mixed-comonad"
+    }
   },
   {
     "slug": "oplax-dual",
@@ -632,7 +815,11 @@
       "law/Functor/Composition"
     ],
     "basis": "Argument",
-    "evidence": []
+    "evidence": [],
+    "place": {
+      "kind": "child",
+      "parent": "split-sum"
+    }
   },
   {
     "slug": "split-sum",
@@ -646,7 +833,10 @@
       "law/Filterable/Conservation"
     ],
     "basis": "Argument",
-    "evidence": []
+    "evidence": [],
+    "place": {
+      "kind": "headline"
+    }
   },
   {
     "slug": "shape-duality",
@@ -663,7 +853,10 @@
       "law/Traversable/Naturality"
     ],
     "basis": "Argument",
-    "evidence": []
+    "evidence": [],
+    "place": {
+      "kind": "headline"
+    }
   },
   {
     "slug": "two-points",
@@ -678,7 +871,10 @@
       "law/Repeat/Left unit"
     ],
     "basis": "Argument",
-    "evidence": []
+    "evidence": [],
+    "place": {
+      "kind": "headline"
+    }
   },
   {
     "slug": "align-effect",
@@ -694,39 +890,51 @@
       "law/Crosswalk/Empty"
     ],
     "basis": "Argument",
-    "evidence": []
+    "evidence": [],
+    "place": {
+      "kind": "headline"
+    }
   },
   {
     "slug": "crosswalk-just",
     "subject": "Crosswalk",
     "category": "Observation",
-    "headline": "Just distinguishes the empty list",
-    "argument": "On the empty list, crosswalk Just returns Nothing. On every nonempty list tested it returns Just of the original list.",
+    "headline": "Does Just preserve every position?",
+    "argument": "With no positions, crosswalk Just should return Nothing. Otherwise it should return Just of the input, including its shape. With at least one position this simplifies to crosswalk1 Just ≡ Just.",
     "cites": [
       "note/align-effect",
       "law/Traversable/Identity",
-      "law/Crosswalk/Mapping"
+      "law/Crosswalk/Mapping",
+      "law/Crosswalk/Identity",
+      "law/Crosswalk1/Identity"
     ],
-    "basis": "Experiment",
-    "evidence": [
-      "crosswalk-point"
-    ]
+    "basis": "Conjecture",
+    "evidence": [],
+    "place": {
+      "kind": "child",
+      "parent": "crosswalk-independent"
+    }
   },
   {
     "slug": "crosswalk-independent",
     "subject": "Crosswalk",
     "category": "Observation",
-    "headline": "The documented equations do not force the point law",
-    "argument": "Take both operations constantly nil. They agree through id and fmap and send the nil action to nil, yet fail the proposed law on a singleton. A traversal with arbitrary reversal also shows that coherence alone cannot recover positions.",
+    "headline": "The identity and mapping laws are independent",
+    "argument": "Set both operations to nil. Empty and Mapping hold, but Just loses a singleton. Keep the standard list crosswalk and set only sequenceL to nil. Empty and Identity hold, but Mapping fails on a singleton with Just.",
     "cites": [
       "note/crosswalk-just",
       "law/Crosswalk/Mapping",
-      "law/Crosswalk/Empty"
+      "law/Crosswalk/Empty",
+      "law/Crosswalk/Identity"
     ],
     "basis": "Experiment",
     "evidence": [
-      "nil-countermodel"
-    ]
+      "nil-countermodel",
+      "nil-sequence"
+    ],
+    "place": {
+      "kind": "headline"
+    }
   },
   {
     "slug": "crosswalk-laws",
@@ -741,7 +949,11 @@
       "law/Crosswalk/Empty"
     ],
     "basis": "Argument",
-    "evidence": []
+    "evidence": [],
+    "place": {
+      "kind": "child",
+      "parent": "crosswalk-independent"
+    }
   },
   {
     "slug": "crosswalk-composition",
@@ -757,7 +969,11 @@
       "law/Traversable/Composition"
     ],
     "basis": "Conjecture",
-    "evidence": []
+    "evidence": [],
+    "place": {
+      "kind": "child",
+      "parent": "crosswalk-independent"
+    }
   },
   {
     "slug": "triple",
@@ -770,7 +986,10 @@
       "law/Apply/Binary lift"
     ],
     "basis": "Argument",
-    "evidence": []
+    "evidence": [],
+    "place": {
+      "kind": "headline"
+    }
   },
   {
     "slug": "keyed",
@@ -786,7 +1005,11 @@
       "law/Keyed/Forget the key"
     ],
     "basis": "Argument",
-    "evidence": []
+    "evidence": [],
+    "place": {
+      "kind": "excluded",
+      "reason": "Background for the guide"
+    }
   },
   {
     "slug": "adjustment",
@@ -801,7 +1024,11 @@
       "law/Adjustable/Replace"
     ],
     "basis": "Argument",
-    "evidence": []
+    "evidence": [],
+    "place": {
+      "kind": "child",
+      "parent": "map-separates"
+    }
   },
   {
     "slug": "ownership",
@@ -816,7 +1043,10 @@
       "law/Product/Agreement with Applicative"
     ],
     "basis": "Argument",
-    "evidence": []
+    "evidence": [],
+    "place": {
+      "kind": "headline"
+    }
   },
   {
     "slug": "io-units",
@@ -832,7 +1062,11 @@
       "method/Alternative.empty"
     ],
     "basis": "Argument",
-    "evidence": []
+    "evidence": [],
+    "place": {
+      "kind": "excluded",
+      "reason": "Background for the guide"
+    }
   },
   {
     "slug": "reduction",
@@ -846,7 +1080,11 @@
       "law/BindPair/Join preserves pairing"
     ],
     "basis": "Argument",
-    "evidence": []
+    "evidence": [],
+    "place": {
+      "kind": "excluded",
+      "reason": "Background for the guide"
+    }
   },
   {
     "slug": "invariant-layer",
@@ -860,7 +1098,10 @@
       "law/Invariant/With Contravariant"
     ],
     "basis": "Argument",
-    "evidence": []
+    "evidence": [],
+    "place": {
+      "kind": "headline"
+    }
   },
   {
     "slug": "these-day",
@@ -876,7 +1117,10 @@
       "law/Product/Naturality"
     ],
     "basis": "Argument",
-    "evidence": []
+    "evidence": [],
+    "place": {
+      "kind": "headline"
+    }
   },
   {
     "slug": "contra-these",
@@ -891,7 +1135,11 @@
       "law/Divise/Associativity of splitting"
     ],
     "basis": "Question",
-    "evidence": []
+    "evidence": [],
+    "place": {
+      "kind": "context",
+      "parent": "these-day"
+    }
   },
   {
     "slug": "const-day",
@@ -904,7 +1152,11 @@
       "law/Semigroup/Associativity"
     ],
     "basis": "Sketch",
-    "evidence": []
+    "evidence": [],
+    "place": {
+      "kind": "child",
+      "parent": "these-day"
+    }
   },
   {
     "slug": "polynomial",
@@ -918,7 +1170,11 @@
       "law/Align/Right unit"
     ],
     "basis": "Sketch",
-    "evidence": []
+    "evidence": [],
+    "place": {
+      "kind": "child",
+      "parent": "these-day"
+    }
   },
   {
     "slug": "magma",
@@ -934,7 +1190,11 @@
       "law/ZipPair/Diagonal"
     ],
     "basis": "Argument",
-    "evidence": []
+    "evidence": [],
+    "place": {
+      "kind": "child",
+      "parent": "these-day"
+    }
   },
   {
     "slug": "worlds",
@@ -948,7 +1208,11 @@
       "law/ZipPair/Diagonal"
     ],
     "basis": "Argument",
-    "evidence": []
+    "evidence": [],
+    "place": {
+      "kind": "excluded",
+      "reason": "Background for the guide"
+    }
   },
   {
     "slug": "by-slot",
@@ -963,7 +1227,11 @@
       "law/ZipPair/Diagonal"
     ],
     "basis": "Argument",
-    "evidence": []
+    "evidence": [],
+    "place": {
+      "kind": "excluded",
+      "reason": "Background for the guide"
+    }
   },
   {
     "slug": "logical-these",
@@ -982,7 +1250,11 @@
     "evidence": [
       "align-overlay",
       "zip-diagonal"
-    ]
+    ],
+    "place": {
+      "kind": "child",
+      "parent": "reconstruction"
+    }
   },
   {
     "slug": "shape-only",
@@ -998,7 +1270,11 @@
     "basis": "Experiment",
     "evidence": [
       "constant-shape"
-    ]
+    ],
+    "place": {
+      "kind": "child",
+      "parent": "old-zip"
+    }
   },
   {
     "slug": "no-duplication",
@@ -1011,7 +1287,11 @@
       "law/ZipPair/Diagonal"
     ],
     "basis": "Conjecture",
-    "evidence": []
+    "evidence": [],
+    "place": {
+      "kind": "excluded",
+      "reason": "Open research direction"
+    }
   },
   {
     "slug": "band-ladder",
@@ -1026,7 +1306,11 @@
       "law/IdempotentSum/Idempotence"
     ],
     "basis": "Argument",
-    "evidence": []
+    "evidence": [],
+    "place": {
+      "kind": "child",
+      "parent": "position-band"
+    }
   },
   {
     "slug": "carrier-diagonals",
@@ -1050,7 +1334,11 @@
       "optional-choice",
       "seq-choice",
       "list-choice"
-    ]
+    ],
+    "place": {
+      "kind": "child",
+      "parent": "old-zip"
+    }
   },
   {
     "slug": "swap",
@@ -1064,7 +1352,11 @@
       "law/Zip/Symmetry"
     ],
     "basis": "Argument",
-    "evidence": []
+    "evidence": [],
+    "place": {
+      "kind": "child",
+      "parent": "old-zip"
+    }
   },
   {
     "slug": "counts",
@@ -1078,7 +1370,11 @@
       "law/Product/Naturality"
     ],
     "basis": "Conjecture",
-    "evidence": []
+    "evidence": [],
+    "place": {
+      "kind": "excluded",
+      "reason": "Open research direction"
+    }
   },
   {
     "slug": "append-zip",
@@ -1093,7 +1389,11 @@
     "basis": "Experiment",
     "evidence": [
       "zip-append"
-    ]
+    ],
+    "place": {
+      "kind": "child",
+      "parent": "extended"
+    }
   },
   {
     "slug": "heyting",
@@ -1107,7 +1407,11 @@
       "law/ZipPair/Diagonal"
     ],
     "basis": "Argument",
-    "evidence": []
+    "evidence": [],
+    "place": {
+      "kind": "excluded",
+      "reason": "Background for the guide"
+    }
   },
   {
     "slug": "shape-order",
@@ -1123,7 +1427,10 @@
       "law/Zip/Right projection"
     ],
     "basis": "Argument",
-    "evidence": []
+    "evidence": [],
+    "place": {
+      "kind": "headline"
+    }
   },
   {
     "slug": "repeat-top",
@@ -1137,7 +1444,11 @@
       "law/Repeat/Right projection"
     ],
     "basis": "Argument",
-    "evidence": []
+    "evidence": [],
+    "place": {
+      "kind": "child",
+      "parent": "shape-order"
+    }
   },
   {
     "slug": "tropical",
@@ -1151,7 +1462,11 @@
       "law/Zip/Right projection"
     ],
     "basis": "Argument",
-    "evidence": []
+    "evidence": [],
+    "place": {
+      "kind": "child",
+      "parent": "shape-order"
+    }
   },
   {
     "slug": "difference",
@@ -1165,7 +1480,11 @@
       "law/Lookup/Agreement on present keys"
     ],
     "basis": "Argument",
-    "evidence": []
+    "evidence": [],
+    "place": {
+      "kind": "child",
+      "parent": "shape-order"
+    }
   },
   {
     "slug": "monus",
@@ -1179,7 +1498,11 @@
       "law/UnitalSum/Right unit"
     ],
     "basis": "Proposal",
-    "evidence": []
+    "evidence": [],
+    "place": {
+      "kind": "context",
+      "parent": "shape-order"
+    }
   },
   {
     "slug": "opposite",
@@ -1193,8 +1516,22 @@
       "law/UnitalSum/Right unit"
     ],
     "basis": "Derivation",
-    "evidence": [
-      "opposite"
+    "evidence": [],
+    "place": {
+      "kind": "child",
+      "parent": "position-band"
+    },
+    "statements": [
+      {
+        "variables": "x",
+        "hypotheses": [
+          "Contract",
+          "RightUnit",
+          "LeftCancel"
+        ],
+        "left": "x",
+        "right": "e"
+      }
     ]
   },
   {
@@ -1213,7 +1550,11 @@
       "law/Repeat/Right projection"
     ],
     "basis": "Argument",
-    "evidence": []
+    "evidence": [],
+    "place": {
+      "kind": "child",
+      "parent": "two-points"
+    }
   },
   {
     "slug": "position-band",
@@ -1229,9 +1570,37 @@
     ],
     "basis": "Derivation",
     "evidence": [
-      "position-band",
       "overlay-side",
       "list-choice"
+    ],
+    "place": {
+      "kind": "headline"
+    },
+    "statements": [
+      {
+        "variables": "x",
+        "hypotheses": [
+          "FirstPresent"
+        ],
+        "left": "(x⋄x)",
+        "right": "x"
+      },
+      {
+        "variables": "xy",
+        "hypotheses": [
+          "FirstPresent"
+        ],
+        "left": "((x⋄y)⋄x)",
+        "right": "(x⋄y)"
+      },
+      {
+        "variables": "xyz",
+        "hypotheses": [
+          "FirstPresent"
+        ],
+        "left": "((x⋄y)⋄z)",
+        "right": "(x⋄(y⋄z))"
+      }
     ]
   },
   {
@@ -1248,7 +1617,11 @@
       "law/UnitalSum/Right unit"
     ],
     "basis": "Argument",
-    "evidence": []
+    "evidence": [],
+    "place": {
+      "kind": "child",
+      "parent": "position-band"
+    }
   },
   {
     "slug": "residual-order",
@@ -1262,10 +1635,12 @@
       "law/UnitalSum/Left unit",
       "law/UnitalSum/Right unit"
     ],
-    "basis": "Derivation",
-    "evidence": [
-      "residual-order"
-    ]
+    "basis": "Argument",
+    "evidence": [],
+    "place": {
+      "kind": "child",
+      "parent": "position-band"
+    }
   },
   {
     "slug": "imply",
@@ -1280,7 +1655,11 @@
       "law/Repeat/Right projection"
     ],
     "basis": "Proposal",
-    "evidence": []
+    "evidence": [],
+    "place": {
+      "kind": "context",
+      "parent": "shape-order"
+    }
   },
   {
     "slug": "internal-hom",
@@ -1294,7 +1673,11 @@
       "law/Apply/Binary lift"
     ],
     "basis": "Argument",
-    "evidence": []
+    "evidence": [],
+    "place": {
+      "kind": "excluded",
+      "reason": "Background for the guide"
+    }
   },
   {
     "slug": "poly",
@@ -1308,7 +1691,11 @@
       "law/Traversable/Coherence · foldMap"
     ],
     "basis": "Conjecture",
-    "evidence": []
+    "evidence": [],
+    "place": {
+      "kind": "excluded",
+      "reason": "Open research direction"
+    }
   },
   {
     "slug": "expo",
@@ -1322,7 +1709,10 @@
       "law/Traversable/Coherence · foldMap"
     ],
     "basis": "Argument",
-    "evidence": []
+    "evidence": [],
+    "place": {
+      "kind": "headline"
+    }
   },
   {
     "slug": "old-expo",
@@ -1336,7 +1726,11 @@
       "law/Representable/Tabulation"
     ],
     "basis": "Withdrawn",
-    "evidence": []
+    "evidence": [],
+    "place": {
+      "kind": "excluded",
+      "reason": "Superseded proposal"
+    }
   },
   {
     "slug": "diagonal-cancel",
@@ -1349,10 +1743,12 @@
       "law/ZipPair/Diagonal",
       "law/Unzip/Reconstruction"
     ],
-    "basis": "Derivation",
-    "evidence": [
-      "diagonal-cancel"
-    ]
+    "basis": "Argument",
+    "evidence": [],
+    "place": {
+      "kind": "child",
+      "parent": "zip-polynomial"
+    }
   },
   {
     "slug": "positions",
@@ -1368,7 +1764,11 @@
       "law/Traversable/Coherence · foldMap"
     ],
     "basis": "Argument",
-    "evidence": []
+    "evidence": [],
+    "place": {
+      "kind": "child",
+      "parent": "shape-order"
+    }
   },
   {
     "slug": "divisibility",
@@ -1383,7 +1783,11 @@
       "law/Zip/Right projection"
     ],
     "basis": "Argument",
-    "evidence": []
+    "evidence": [],
+    "place": {
+      "kind": "child",
+      "parent": "four-pairings"
+    }
   },
   {
     "slug": "old-gcd",
@@ -1396,7 +1800,11 @@
       "law/Zip/Associativity"
     ],
     "basis": "Withdrawn",
-    "evidence": []
+    "evidence": [],
+    "place": {
+      "kind": "excluded",
+      "reason": "Superseded proposal"
+    }
   },
   {
     "slug": "faithful",
@@ -1411,7 +1819,11 @@
       "law/Semialign/Associativity"
     ],
     "basis": "Argument",
-    "evidence": []
+    "evidence": [],
+    "place": {
+      "kind": "child",
+      "parent": "reconstruction"
+    }
   },
   {
     "slug": "cycle",
@@ -1424,7 +1836,11 @@
       "law/Sum/Naturality"
     ],
     "basis": "Argument",
-    "evidence": []
+    "evidence": [],
+    "place": {
+      "kind": "child",
+      "parent": "four-pairings"
+    }
   },
   {
     "slug": "sample",
@@ -1437,7 +1853,11 @@
       "law/Product/Naturality"
     ],
     "basis": "Sketch",
-    "evidence": []
+    "evidence": [],
+    "place": {
+      "kind": "child",
+      "parent": "four-pairings"
+    }
   },
   {
     "slug": "inclusion",
@@ -1451,10 +1871,12 @@
       "law/Zip/Left projection",
       "law/Zip/Right projection"
     ],
-    "basis": "Derivation",
-    "evidence": [
-      "inclusion"
-    ]
+    "basis": "Argument",
+    "evidence": [],
+    "place": {
+      "kind": "child",
+      "parent": "reconstruction"
+    }
   },
   {
     "slug": "crt-count",
@@ -1467,11 +1889,14 @@
       "note/cycle",
       "law/Product/Naturality"
     ],
-    "basis": "Derivation",
+    "basis": "Experiment",
     "evidence": [
-      "crt-count",
       "counts"
-    ]
+    ],
+    "place": {
+      "kind": "child",
+      "parent": "four-pairings"
+    }
   },
   {
     "slug": "four-pairings",
@@ -1486,7 +1911,10 @@
       "law/Product/Naturality"
     ],
     "basis": "Argument",
-    "evidence": []
+    "evidence": [],
+    "place": {
+      "kind": "headline"
+    }
   },
   {
     "slug": "dioids",
@@ -1499,7 +1927,11 @@
       "law/Alt/Left distribution (Apply)"
     ],
     "basis": "Conjecture",
-    "evidence": []
+    "evidence": [],
+    "place": {
+      "kind": "child",
+      "parent": "four-pairings"
+    }
   },
   {
     "slug": "selection",
@@ -1513,7 +1945,11 @@
       "law/Semialign/Alignedness"
     ],
     "basis": "Argument",
-    "evidence": []
+    "evidence": [],
+    "place": {
+      "kind": "child",
+      "parent": "reconstruction"
+    }
   },
   {
     "slug": "positive",
@@ -1526,7 +1962,11 @@
       "law/Product/Naturality"
     ],
     "basis": "Sketch",
-    "evidence": []
+    "evidence": [],
+    "place": {
+      "kind": "child",
+      "parent": "four-pairings"
+    }
   },
   {
     "slug": "phases",
@@ -1540,7 +1980,11 @@
       "law/Product/Naturality"
     ],
     "basis": "Argument",
-    "evidence": []
+    "evidence": [],
+    "place": {
+      "kind": "child",
+      "parent": "four-pairings"
+    }
   },
   {
     "slug": "primitive",
@@ -1554,7 +1998,11 @@
       "law/Sum/Naturality"
     ],
     "basis": "Sketch",
-    "evidence": []
+    "evidence": [],
+    "place": {
+      "kind": "child",
+      "parent": "four-pairings"
+    }
   },
   {
     "slug": "ore",
@@ -1570,7 +2018,11 @@
     "basis": "Experiment",
     "evidence": [
       "eventual"
-    ]
+    ],
+    "place": {
+      "kind": "child",
+      "parent": "four-pairings"
+    }
   },
   {
     "slug": "nonabelian",
@@ -1585,7 +2037,11 @@
     "basis": "Experiment",
     "evidence": [
       "s3-count"
-    ]
+    ],
+    "place": {
+      "kind": "child",
+      "parent": "four-pairings"
+    }
   },
   {
     "slug": "grid",
@@ -1602,7 +2058,11 @@
       "grid-count",
       "grid-modular",
       "grid-distributes"
-    ]
+    ],
+    "place": {
+      "kind": "child",
+      "parent": "four-pairings"
+    }
   },
   {
     "slug": "grid-general",
@@ -1616,7 +2076,11 @@
       "law/Product/Naturality"
     ],
     "basis": "Argument",
-    "evidence": []
+    "evidence": [],
+    "place": {
+      "kind": "child",
+      "parent": "four-pairings"
+    }
   },
   {
     "slug": "empty-sample",
@@ -1629,7 +2093,11 @@
       "law/Product/Naturality"
     ],
     "basis": "Argument",
-    "evidence": []
+    "evidence": [],
+    "place": {
+      "kind": "child",
+      "parent": "four-pairings"
+    }
   },
   {
     "slug": "strides",
@@ -1645,7 +2113,11 @@
     "basis": "Experiment",
     "evidence": [
       "strides"
-    ]
+    ],
+    "place": {
+      "kind": "child",
+      "parent": "four-pairings"
+    }
   },
   {
     "slug": "no-hierarchy",
@@ -1659,7 +2131,11 @@
       "law/Product/Naturality"
     ],
     "basis": "Argument",
-    "evidence": []
+    "evidence": [],
+    "place": {
+      "kind": "excluded",
+      "reason": "Background for the guide"
+    }
   },
   {
     "slug": "stream",
@@ -1672,7 +2148,11 @@
       "law/Sum/Naturality"
     ],
     "basis": "Argument",
-    "evidence": []
+    "evidence": [],
+    "place": {
+      "kind": "excluded",
+      "reason": "Background for the guide"
+    }
   },
   {
     "slug": "zeros",
@@ -1688,7 +2168,11 @@
       "law/UnitalSum/Right unit"
     ],
     "basis": "Argument",
-    "evidence": []
+    "evidence": [],
+    "place": {
+      "kind": "child",
+      "parent": "four-pairings"
+    }
   },
   {
     "slug": "prefix",
@@ -1704,7 +2188,11 @@
       "law/Repeat/Right projection"
     ],
     "basis": "Argument",
-    "evidence": []
+    "evidence": [],
+    "place": {
+      "kind": "child",
+      "parent": "four-pairings"
+    }
   },
   {
     "slug": "contra",
@@ -1724,7 +2212,11 @@
       "comparison",
       "op-max",
       "op-sum"
-    ]
+    ],
+    "place": {
+      "kind": "child",
+      "parent": "lex"
+    }
   },
   {
     "slug": "lex",
@@ -1740,7 +2232,10 @@
     "basis": "Experiment",
     "evidence": [
       "lexicographic"
-    ]
+    ],
+    "place": {
+      "kind": "headline"
+    }
   },
   {
     "slug": "hom-set",
@@ -1754,7 +2249,10 @@
       "law/Contra.Adjunction/Counit"
     ],
     "basis": "Argument",
-    "evidence": []
+    "evidence": [],
+    "place": {
+      "kind": "erratum"
+    }
   },
   {
     "slug": "zero-identity",
@@ -1768,7 +2266,10 @@
       "law/ArrowPlus/Identity"
     ],
     "basis": "Argument",
-    "evidence": []
+    "evidence": [],
+    "place": {
+      "kind": "erratum"
+    }
   },
   {
     "slug": "sequencing",
@@ -1782,7 +2283,10 @@
       "law/Monad/Applicative coherence"
     ],
     "basis": "Argument",
-    "evidence": []
+    "evidence": [],
+    "place": {
+      "kind": "erratum"
+    }
   },
   {
     "slug": "missing-compatibility",
@@ -1799,7 +2303,10 @@
       "law/MonadZip/Pairing"
     ],
     "basis": "Experiment",
-    "category": "Separator"
+    "category": "Separator",
+    "place": {
+      "kind": "headline"
+    }
   },
   {
     "slug": "monad-zip-edge",
@@ -1815,7 +2322,11 @@
       "method/MonadZip.mzip"
     ],
     "basis": "Argument",
-    "category": "Edge"
+    "category": "Edge",
+    "place": {
+      "kind": "context",
+      "parent": "missing-compatibility"
+    }
   },
   {
     "slug": "unzip-edge",
@@ -1830,7 +2341,11 @@
       "law/Unzip/Diagonal"
     ],
     "basis": "Argument",
-    "category": "Edge"
+    "category": "Edge",
+    "place": {
+      "kind": "context",
+      "parent": "old-zip"
+    }
   },
   {
     "slug": "map-separates",
@@ -1848,7 +2363,10 @@
     "evidence": [
       "map-unit",
       "map-partial-unit"
-    ]
+    ],
+    "place": {
+      "kind": "headline"
+    }
   },
   {
     "slug": "zippy-join",
@@ -1864,7 +2382,11 @@
       "note/map-separates"
     ],
     "basis": "Argument",
-    "evidence": []
+    "evidence": [],
+    "place": {
+      "kind": "child",
+      "parent": "missing-compatibility"
+    }
   },
   {
     "slug": "cofree-point",
@@ -1878,7 +2400,10 @@
       "method/Key.Zip.zip",
       "method/MonadZip.mzip"
     ],
-    "evidence": []
+    "evidence": [],
+    "place": {
+      "kind": "headline"
+    }
   },
   {
     "slug": "cofree-application",
@@ -1897,7 +2422,10 @@
       "cofree-repair",
       "cofree-zip-identity",
       "cofree-cartesian"
-    ]
+    ],
+    "place": {
+      "kind": "headline"
+    }
   },
   {
     "slug": "repair-or-boundary",
@@ -1912,6 +2440,10 @@
       "note/io-units"
     ],
     "basis": "Criterion",
-    "evidence": []
+    "evidence": [],
+    "place": {
+      "kind": "excluded",
+      "reason": "Review criterion"
+    }
   }
 ]

@@ -683,12 +683,19 @@ its active result with `aria-activedescendant`.
 [Research](src/Functorium/Findings.hs) records a subject, proposition
 kind, basis and dependencies for each additional explanation. The exporter
 resolves citations and checks derivations and [experiments](src/evidence/Functorium/Experiments.hs).
-A derivation is conditional on its displayed hypotheses. Experiments
+Infer each conclusion, its free generators and its required hypotheses
+from the proof tree. Match the whole list against the note’s statements.
+Word cancellation consumes an equality with a nonempty common prefix.
+Pointwise choice splits on every subset of present variables and compares
+the selected variables themselves. A finite experiment or a prose argument
+cannot promote a note to proved. Experiments
 report domains and case counts, including the first separating input
 when disagreement is expected.
 
-The [review](src/Functorium/review.json) identifies families, their
-consequences, corroborating trials and two different citation relations.
+Each note owns exactly one placement. A fold or context names its headline.
+An exclusion gives its reason. Corrections belong to Errata. There is no
+second inventory of cards. The [review](src/Functorium/review.json)
+identifies corroborating trials and two different citation relations.
 A source stating the result makes it a rediscovery. Related work supplies
 only part of the argument. The [index](web/findings.js) adds observed
 refutations once per law, grouping carriers by head and connecting a

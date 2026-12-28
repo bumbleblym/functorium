@@ -50,6 +50,7 @@ export function card(row,mode,byId){
     ${row.before?'<blockquote>'+esc(row.before)+'</blockquote>':''}
     ${row.formula?'<pre>'+esc(row.formula)+'</pre>':''}
     <p>${inline(row.text)}</p>
+    ${row.example?'<pre>'+esc(row.example)+'</pre>':''}
     ${evidence(row,byId)}${context(row)}
     ${full.children.map(n=>fold(n,byId)).join('')}
     <a class="findingPlace" href="${esc(href)}">${icon(atlas?'cube':'orion')}${atlas?'Atlas':esc(row.subject)+' in Orion'} →</a>

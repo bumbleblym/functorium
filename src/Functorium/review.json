@@ -154,166 +154,6 @@
       "Functor"
     ]
   },
-  "families": [
-    [
-      "union-diagonal"
-    ],
-    [
-      "catch-selects"
-    ],
-    [
-      "position-band",
-      "left-regular",
-      "fourth-power",
-      "commuting",
-      "band-ladder",
-      "independence",
-      "opposite",
-      "residual-order"
-    ],
-    [
-      "extended",
-      "append-zip"
-    ],
-    [
-      "reconstruction",
-      "lookup-observation",
-      "logical-these",
-      "inclusion",
-      "faithful",
-      "selection"
-    ],
-    [
-      "rectangular"
-    ],
-    [
-      "zip-polynomial",
-      "zip-meet",
-      "diagonal-cancel"
-    ],
-    [
-      "missing-compatibility",
-      "zippy-join"
-    ],
-    [
-      "map-separates",
-      "adjustment"
-    ],
-    [
-      "cofree-point"
-    ],
-    [
-      "mixed-comonad",
-      "weakest",
-      "pair-symmetry",
-      "old-comonad"
-    ],
-    [
-      "crosswalk-independent",
-      "crosswalk-just",
-      "crosswalk-laws",
-      "crosswalk-composition"
-    ],
-    [
-      "cube",
-      "canonical",
-      "constants",
-      "free-units",
-      "yoneda"
-    ],
-    [
-      "these-day",
-      "const-day",
-      "polynomial",
-      "magma"
-    ],
-    [
-      "shape-order",
-      "repeat-top",
-      "difference",
-      "positions",
-      "tropical",
-      "leech"
-    ],
-    [
-      "split-sum",
-      "oplax-dual"
-    ],
-    [
-      "closed-independent",
-      "closed-representation"
-    ],
-    [
-      "free-maps",
-      "vacuous"
-    ],
-    [
-      "triple"
-    ],
-    [
-      "four-pairings",
-      "cycle",
-      "sample",
-      "phases",
-      "strides",
-      "prefix",
-      "zeros",
-      "empty-sample",
-      "grid",
-      "grid-general",
-      "ore",
-      "nonabelian",
-      "dioids",
-      "positive",
-      "primitive",
-      "crt-count",
-      "divisibility"
-    ],
-    [
-      "coherence",
-      "old-store",
-      "old-store-zip"
-    ],
-    [
-      "two-points",
-      "units"
-    ],
-    [
-      "old-zip",
-      "carrier-diagonals",
-      "swap"
-    ],
-    [
-      "lex",
-      "contra"
-    ],
-    [
-      "shape-duality",
-      "identity-meet"
-    ],
-    [
-      "ownership"
-    ],
-    [
-      "cofree-application"
-    ],
-    [
-      "align-effect"
-    ],
-    [
-      "expo"
-    ],
-    [
-      "square-zero"
-    ],
-    [
-      "invariant-layer",
-      "diagonal"
-    ],
-    [
-      "shape-only"
-    ]
-  ],
   "relations": {
     "coherence": {
       "reproduces": [
@@ -368,9 +208,6 @@
           "Diagonal",
           "Zip.zip"
         ]
-      ],
-      "context": [
-        "unzip-edge"
       ]
     },
     "carrier-diagonals": {
@@ -593,12 +430,14 @@
     "Branch": {
       "reproduces": [
         "reform"
-      ]
+      ],
+      "model": true
     },
     "Fallback": {
       "reproduces": [
         "or"
-      ]
+      ],
+      "model": true
     },
     "union-diagonal": {
       "related": [
@@ -613,10 +452,6 @@
     "shape-order": {
       "related": [
         "leech"
-      ],
-      "context": [
-        "monus",
-        "imply"
       ]
     },
     "leech": {
@@ -667,9 +502,6 @@
           "MonadZip",
           "Agreement with Apply pairing"
         ]
-      ],
-      "context": [
-        "monad-zip-edge"
       ]
     },
     "map-separates": {
@@ -725,9 +557,6 @@
     "these-day": {
       "related": [
         "day"
-      ],
-      "context": [
-        "contra-these"
       ]
     },
     "split-sum": {
@@ -738,9 +567,6 @@
     "closed-independent": {
       "related": [
         "Unzip"
-      ],
-      "context": [
-        "strength"
       ]
     },
     "free-maps": {
@@ -778,11 +604,13 @@
       ]
     },
     "crosswalk-just": {
-      "proposal": "For Crosswalk1 the proposed point law is crosswalk1 Just ≡ Just."
+      "positions": [
+        [
+          "Crosswalk",
+          "Identity"
+        ]
+      ],
+      "modelsFor": "class/Crosswalk1"
     }
-  },
-  "models": [
-    "Branch",
-    "Fallback"
-  ]
+  }
 }

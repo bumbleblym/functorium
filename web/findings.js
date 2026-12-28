@@ -53,8 +53,9 @@ function universe(subject){
 
 // Only reviewed claims and observed refutations enter the index. Context
 // remains addressable even if no card is ever made for the cited entity.
-const {references,relations,families,models}=findings.review
+const {references,relations}=findings.review
 const notes=new Map(findings.notes.map(n=>[n.slug,n]))
+const placed=(kind,parent)=>findings.notes.filter(n=>n.place.kind===kind&&n.place.parent===parent)
 const methodLabels=new Map(bags.flatMap(b=>b.members.filter(k=>!b.adapters[k]).map(k=>[k,b.display[k]])))
 export function citation(id){
   const [kind,a,...tail]=id.split('/'), name=tail.join('/')
@@ -117,18 +118,22 @@ export function result(address) {
   for(const {head,result} of rows)(result==='Counterexample'?failed:holds).add(JSON.stringify(head))
   for(const [head,,failure] of samples.get(k)??[])(failure?failed:holds).add(JSON.stringify(head))
   for(const key of failed)holds.delete(key)
+  for(const trial of lawBook.shapeTrials)if(byLaw(trial.law)===k){
+    const h=JSON.stringify(trial.head)
+    if(!failed.has(h)&&!trial.prefixes)holds.add(h)
+  }
   const {reports}=outcomes(address)
   const names=[...new Set(reports.map(r=>r.instance))]
-  return {names,passes:holds.size,rows,line:address.join(' · ')+' — '+holds.size+' passing carriers'+
+  return {names,passes:holds.size,rows,line:address.join(' · ')+' — '+holds.size+(holds.size===1?' passing carrier':' passing carriers')+
     (names.length?' · fails at '+names.join(', '):'')}
 }
 
 function evidence(n,r) {
-  const proofs=n.evidence.flatMap(k=>findings.derivations[k]??[])
+  const proofs=findings.derivations[n.slug]??[]
   const experiments=n.evidence.flatMap(k=>{
     const trial=findings.experiments[k]
     if(!trial)return []
-    return [trial.domain+' · '+trial.cases+' cases'+(trial.counterexample?' · counterexample '+trial.counterexample:'')]
+    return [trial.domain+' · '+trial.cases+(trial.cases===1?' case':' cases')+(trial.counterexample?' · counterexample '+trial.counterexample:'')]
   })
   const laws=(r.laws??[]).map(address=>{
     const summary=result(address)
@@ -140,7 +145,10 @@ function evidence(n,r) {
     if(!t)throw Error('Missing trial '+key)
     return key.join(' · ')+' — '+(t.failure?t.difference+' · '+t.failure:t.cases+' cases agree')
   })
-  const checked=[...experiments,...laws,...runs]
+  const shapes=(r.positions??[]).flatMap(a=>lawBook.shapeTrials.filter(t=>byLaw(t.law)===JSON.stringify(a))
+    .map(t=>t.domain.split(' · ')[0]+' · '+t.cases+(t.cases===1?' shape':' shapes')+(t.failure?' · '+t.difference+' differs':t.cases===1?' agrees':' agree')))
+  const models=r.modelsFor?c.proposalCases.filter(t=>t.key===r.modelsFor).map(t=>t.model+' · '+t.result):[]
+  const checked=[...experiments,...laws,...runs,...shapes,...models]
   return {status:proofs.length?'Proved':checked.length||r.axes?'Checked':n.basis==='Argument'?'Argued':'Conjectured',lines:[...proofs,...checked]}
 }
 
@@ -151,18 +159,19 @@ function axes(){
   return Array.from(Map.groupBy(cube,t=>t.variance+' · '+t.direction),([name,cells])=>{
     const methods=new Set(cells.flatMap(cell=>cell.methods))
     const n=pairs.filter(p=>methods.has(p.left)&&methods.has(p.right)).length
-    return name+' · '+cells.map(cell=>cell.className).join(', ')+' · '+n+' parallel pairs'
+    return name+' · '+cells.map(cell=>cell.className).join(', ')+' · '+n+(n===1?' parallel pair':' parallel pairs')
   })
 }
 
 function note(slug) {
   const n=notes.get(slug),r=relations[slug]??{}
-  const correction=n.category==='Correction'
+  const correction=n.place.kind==='erratum'
+  const context=placed('context',slug)
   const support=evidence(n,r)
   if(r.axes)support.lines.push(...axes())
   return {id:'note/'+slug,kind:correction?'ClassErratum':n.category,heading:n.headline,
-    text:n.argument,subject:n.subject,...support,...credit(r),
-    context:[...(r.context??[]).map(k=>notes.get(k).argument),...(r.proposal?[r.proposal]:[])],
+    text:n.argument,example:n.example,subject:n.subject,...support,...credit(r),
+    contextIds:context.map(x=>x.slug),context:[...context.map(x=>x.argument),...(r.proposal?[r.proposal]:[])],
     cites:[...new Set([...n.cites,...(r.laws??[]).map(a=>'law/'+a.join('/'))])],
     source:correction?[entries[n.subject].mod,entries[n.subject].url]:null,
     before:correction?c.lawSources[n.subject].notes.join(' '):null}
@@ -170,12 +179,13 @@ function note(slug) {
 
 function* findingsOnly(){
   const covered=new Set()
-  for(const [headline,...children] of families){
+  for(const {slug:headline} of placed('headline')){
+    const children=placed('child',headline).map(n=>n.slug)
     const row=note(headline)
     for(const id of [headline,...children])for(const address of relations[id]?.laws??[])covered.add(JSON.stringify(address))
     yield {...row,children:children.map(note)}
   }
-  for(const subject of models) {
+  for(const [subject,relation] of Object.entries(relations))if(relation.model) {
     const id='class/'+subject
     const p=proposals.get(id)
     const cases=c.proposalCases.filter(t=>t.key===id)
@@ -199,7 +209,7 @@ function* findingsOnly(){
       formula:law(...address).equation,status:'Checked',novel:!prior.length,prior,
       text:line.slice(line.indexOf(' — ')+3),stance:'Contradicting'}
   }
-  for(const n of notes.values())if(n.category==='Correction')yield note(n.slug)
+  for(const n of notes.values())if(n.place.kind==='erratum')yield note(n.slug)
   for(const {id,owner,name,entry,link} of corrections()){
     yield {id,kind:'LawErratum',heading:owner+' · '+name,status:'Argued',subject:owner,novel:true,
       before:entry.equation,formula:entry.printed,source:link,

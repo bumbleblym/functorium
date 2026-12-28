@@ -1378,7 +1378,7 @@
       },
       "introduced": [
         "Applicative identity and composition",
-        "The source of each requirement"
+        "ComonadApply duplication reported for NonEmpty and Tree"
       ]
     },
     {
@@ -1450,7 +1450,7 @@
       },
       "introduced": [
         "Equality derivations for class laws",
-        "Separate verdicts at each instance"
+        "Alt left catch on lists and Maybe"
       ]
     },
     {
@@ -1576,7 +1576,7 @@
       },
       "introduced": [
         "First proposals for Align and Alt refinements",
-        "Earlier support for each arrow"
+        "Introduction dates for Union, Branch and Fallback"
       ]
     },
     {

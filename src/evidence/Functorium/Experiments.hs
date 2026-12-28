@@ -64,6 +64,17 @@ lattice xs op = (subs,join)
                     all (\(x,y)->S.member (op x y) s) (pairs ys)]
         join a b = foldr1 S.intersection [s | s<-subs,a `S.isSubsetOf` s,b `S.isSubsetOf` s]
 
+-- A countermodel must actually satisfy the other equations. Use every
+-- Maybe-valued Boolean function, including the constantly nil action.
+independent :: ((Bool -> Maybe Bool) -> [Bool] -> Maybe [Bool]) -> Bool -> Bool -> [Bool] -> Bool
+independent walk identity mapping xs =
+  let sequenceNil _ = Nothing
+      outputs = [Nothing,Just False,Just True]
+      maps = [\b -> if b then x else y | x <- outputs, y <- outputs]
+  in walk (const Nothing) xs == Nothing &&
+     (walk Just xs == Just xs) == identity &&
+     all (\f -> walk f xs == sequenceNil (fmap f xs)) maps == mapping
+
 trials :: [Experiment]
 trials =
   let bits = [False,True]
@@ -141,11 +152,10 @@ trials =
       (\(x,y,z)->let op a _=a; extend f as=f as <$ as in
         op (op x y) z==op x (op y z) && extend length (extend reverse x)==extend (length . extend reverse) x &&
         (fmap fst (liftPair x y),fmap snd (liftPair x y))==unzip (liftPair x y))
-  , observation "nil-countermodel" "The constantly absent operation on nonempty Boolean lists" False (drop 1 ls)
-      (\xs->let walk _ _=Nothing; sequenceNil _=Nothing in
-        (walk Just xs :: Maybe [Bool]) /= sequenceNil (fmap Just xs) ||
-        walk Just xs == Just xs)
-  , sample "crosswalk-point" (\xs->crosswalk Just xs==if null xs then Nothing else Just xs)
+  , observation "nil-countermodel" "Both operations return nil on nonempty Boolean lists" True (drop 1 ls)
+      (independent (\_ _ -> Nothing) False True)
+  , observation "nil-sequence" "Standard crosswalk with sequenceL constantly nil on nonempty Boolean lists" True (drop 1 ls)
+      (independent crosswalk True False)
   , observation "constant-shape" "Const (Sum Int) payloads 0–3" False [0..3::Int] (\n->let c = Const (Sum n) :: Const (Sum Int) Bool in diag liftPair c)
   , observation "counts" "List lengths 0–24" True (pairs lens) (\(m,n)->
        let a=[1..m]; b=[1..n] in length (Z.zip a b)+length (align a b)==m+n && gcd m n*lcm m n==m*n)

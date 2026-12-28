@@ -1,12 +1,12 @@
 {-# LANGUAGE DeriveGeneric, OverloadedStrings, TemplateHaskell #-}
 -- | Project research notes, never upstream quotations. A note can cite
 -- an existing proposition, a method, another note or a checked experiment.
-module Functorium.Findings (research, audit, certificates, verifies, inverse, inclusion, positional, cancelPrefix, suffixes, projections, Step(..)) where
+module Functorium.Findings (research, audit, certificates, verifies, infer, Claim(..), Rule(..), Proof(..), Choice(..)) where
 
-import Control.Monad (unless, forM_)
+import Control.Monad (guard, unless, forM_)
 import Data.Aeson
 import Data.Aeson.Types (parseEither)
-import Data.List (nub,sort)
+import Data.List (intercalate,nub,sort,stripPrefix,subsequences)
 import qualified Data.ByteString as BS
 import qualified Data.Map.Strict as M
 import qualified Data.Set as S
@@ -16,131 +16,124 @@ import GHC.Generics (Generic)
 import Language.Haskell.TH.Syntax (addDependentFile, runIO, lift)
 import qualified Functorium.Experiments as E
 
--- The free associative word represents every bracketing. An application
--- of a named rule substitutes words for variables and preserves context.
-data Rule = LeftSide | Regular | Swap | Contract deriving (Eq,Show)
-data Step = Step Rule [String] String String deriving (Eq,Show)
+-- Associative words with a distinguished unit e. Assumptions are
+-- universally quantified over non-empty words, never strings of prose.
+data Rule = LeftSide | Regular | Swap | Contract | RightUnit | LeftCancel | FirstPresent
+  deriving (Generic,Eq,Show,Ord)
+instance FromJSON Rule
+instance ToJSON Rule
+data Claim = Claim { variables :: String, hypotheses :: [Rule], left :: String, right :: String }
+  deriving (Generic,Eq,Show,Ord)
+instance FromJSON Claim
+instance ToJSON Claim
 
-rewrite :: Step -> Maybe (String,String)
-rewrite (Step rule args pre post) = do
-  (lhs,rhs) <- case (rule,args) of
-    (LeftSide,[x,y]) -> Just (x++y++x,x++y)
-    (Regular,[x,y,z]) -> Just (x++y++x++z++x,x++y++z++x)
-    (Swap,[x,y]) -> Just (x++y,y++x)
-    (Contract,[x]) -> Just (x++x,x)
-    _ -> Nothing
-  if any null args then Nothing else Just (pre++lhs++post,pre++rhs++post)
+data Choice = Position Char | Prefer Choice Choice deriving Show
 
-type Certificate = (String,String,[Step])
-certificates :: M.Map Text Certificate
+data Proof = Use Rule [String] | Context String Proof String
+           | Reverse Proof | Then Proof Proof | Cancel String Proof | Pointwise Choice Choice
+  deriving Show
+
+-- Infer the entire sequent from the tree. A cancellation step must have
+-- a proof of equality *before* cancellation, with a common nonempty prefix.
+infer :: Proof -> Maybe Claim
+infer p = case p of
+  -- At an arbitrary key, enumerate support subsets, not values. Returning
+  -- the same input variable (or absence) proves agreement under every
+  -- labelling, including coinciding payloads. No associativity assumed.
+  Pointwise a b -> do
+    let term (Position x) = [x]
+        term (Prefer l r) = "(" ++ term l ++ "⋄" ++ term r ++ ")"
+        vars (Position x) = [x]
+        vars (Prefer l r) = vars l ++ vars r
+        vs = sort (nub (vars a ++ vars b))
+        pick ks (Position x) = if x `elem` ks then Just x else Nothing
+        pick ks (Prefer l r) = case pick ks l of Nothing -> pick ks r; x -> x
+    guard (all (\ks -> pick ks a == pick ks b) (subsequences vs))
+    pure (Claim vs [FirstPresent] (term a) (term b))
+  Use r ws | all (not . null) ws -> do
+    (a,b) <- case (r,ws) of
+      (LeftSide,[x,y]) -> Just (x++y++x,x++y)
+      (Regular,[x,y,z]) -> Just (x++y++x++z++x,x++y++z++x)
+      (Swap,[x,y]) -> Just (x++y,y++x)
+      (Contract,[x]) -> Just (x++x,x)
+      (RightUnit,[x]) -> Just (x++"e",x)
+      _ -> Nothing
+    pure (claim [r] a b)
+  Context u q v -> do
+    Claim _ rs x y <- infer q
+    pure (claim rs (u++x++v) (u++y++v))
+  Reverse q -> do
+    Claim vs rs x y <- infer q
+    pure (Claim vs rs y x)
+  Then q r -> do
+    Claim _ rs x y <- infer q
+    Claim _ ss y' z <- infer r
+    guard (y == y')
+    pure (claim (rs++ss) x z)
+  Cancel u q | not (null u) -> do
+    Claim _ rs x y <- infer q
+    a <- stripPrefix u x
+    b <- stripPrefix u y
+    guard (not (null a || null b))
+    pure (claim (LeftCancel:rs) a b)
+  _ -> Nothing
+  where claim rs x y = Claim (sort (nub (filter (/='e') (x++y)))) (sort (nub rs)) x y
+
+certificates :: M.Map Text [Proof]
 certificates = M.fromList
-  [("left-regular",("xyxzx","xyzx",[Step LeftSide ["x","y"] "" "zx"]))
-  ,("fourth-power",("xxxxx","xxxx",[Step Regular ["x","x","x"] "" ""]))
-  ,("semilattice",("xyx","xy",[Step Swap ["y","x"] "x" "",Step Contract ["x"] "" "y"]))
-  ,("both-sides",("xyx","yx",[Step LeftSide ["x","y"] "" "",Step Swap ["x","y"] "" ""]))]
+  [("position-band",let x = Position 'x'; y = Position 'y'; z = Position 'z' in
+    [Pointwise (Prefer x x) x, Pointwise (Prefer (Prefer x y) x) (Prefer x y),
+     Pointwise (Prefer (Prefer x y) z) (Prefer x (Prefer y z))])
+  ,("left-regular",[Context "" (Use LeftSide ["x","y"]) "zx"])
+  ,("fourth-power",[Use Regular ["x","x","x"]])
+  ,("commuting",[Then (Context "x" (Use Swap ["y","x"]) "") (Context "" (Use Contract ["x"]) "y"),
+                 Then (Use LeftSide ["x","y"]) (Use Swap ["x","y"])])
+  ,("opposite",[Cancel "x" (Then (Use Contract ["x"]) (Reverse (Use RightUnit ["x"])))])]
 
-verifies :: Certificate -> Bool
-verifies (x,y,steps) = not (null steps) && case traverse rewrite steps of
-  Just ps -> x:map snd ps == map fst ps ++ [y]
-  Nothing -> False
+verifies :: [Claim] -> [Proof] -> Bool
+verifies cs ps = not (null cs) && traverse infer ps == Just cs
 
--- Additional derivations calculate on free generators. Constructors here
--- have no user-definable equations beyond the displayed hypotheses.
-data Expr = X | Y | PureId | Act Expr Expr | Or Expr Expr deriving Eq
+display :: Proof -> [Text]
+display p = case infer p of
+  Nothing -> []
+  Just (Claim vs rs x y) ->
+    [T.pack ("∀ " ++ vs ++ ". " ++ intercalate ", " (map rule rs) ++ " ⇒ " ++ x ++ " = " ++ y)] ++ steps p
+  where
+    rule FirstPresent = "⋄ takes the first present label at each key"
+    rule LeftSide = "aba = ab"
+    rule Regular = "abaca = abca"
+    rule Swap = "ab = ba"
+    rule Contract = "aa = a"
+    rule RightUnit = "ae = a"
+    rule LeftCancel = "ab = ac ⇒ b = c"
+    steps Pointwise{} = ["Every subset of present inputs selects the same variable on both sides."]
+    steps (Then q r) = steps q ++ steps r
+    steps (Cancel u q) = steps q ++ ["Cancel the common left factor " <> T.pack u]
+    steps q = [T.pack (x ++ " = " ++ y) | Just (Claim _ _ x y) <- [infer q]]
 
--- A normalisation of distribution at both identities. Only reduce a
--- redex when that particular premise is available.
-reduce :: Bool -> Bool -> Expr -> Expr
-reduce _ _ (Act PureId x) = x
-reduce True _ (Or PureId _) = PureId
-reduce c d (Act (Or x y) z)
-  | d = Or (reduce c d (Act x z)) (reduce c d (Act y z))
-  | c && x==PureId = reduce c d (Act x z)
-  | otherwise = Act (Or x y) z
-reduce _ _ t = t
-
-data Selector = First | Second deriving Eq
-pick :: Selector -> a -> a -> a
-pick First a _ = a
-pick Second _ b = b
-
--- Each case is a complete elimination of a finite sum. X and Y stand
--- for distinct, arbitrary generators, not samples of a payload type.
--- Work in the free category on an unknown zip, canonical unzip
--- and the pairing obtained by labelling a shared shape pointwise.
--- zip . unzip = id is the hypothesis. unzip . label = id follows
--- componentwise from the two projections at an arbitrary position.
-data Arrow = Zip | Unzip | Label deriving Eq
-inverse :: Bool -> Bool -> Bool
-inverse inverseLaw commonPositions =
-  let paths a b = [take i path ++ drop (i+2) path | i<-[0..length path-2],
-                                                  take 2 (drop i path)==[a,b]]
-      path = [Unzip,Zip,Unzip,Label]
-      cancel xs = [take i xs ++ drop (i+2) xs | i<-[0..length xs-2],
-                      take 2 (drop i xs)==[Unzip,Label], commonPositions]
-  in inverseLaw && [Unzip,Zip] `elem` cancel path &&
-     [] `elem` concatMap cancel (paths Zip Unzip)
-
--- Normal forms for additive words are multisets of generators. Exhaust
--- the linear orders of the two symbolic lengths, including ties by ≤.
-inclusion :: (Ordering -> Ordering -> Ordering) -> Bool
-inclusion union = and [sort [min x y,union x y]==sort [x,y] | x<-[LT,GT], y<-[LT,GT]]
-
--- Each position has two possible sources or is absent. Distinct free
--- labels distinguish selectors. The associative test needs a third.
-positional :: (Maybe Char -> Maybe Char -> Maybe Char) -> Bool
-positional op = and [op x x==x && op (op x y) x==op x y &&
-   op (op x y) z==op x (op y z) | x<-[Nothing,Just 'x'],y<-[Nothing,Just 'y'],z<-[Nothing,Just 'z']]
-
--- Cancel a common prefix of the two sides obtained by transitivity.
-cancelPrefix :: String -> String -> Bool
-cancelPrefix lhs rhs = case (lhs,rhs) of
-  ('x':u,'x':v) -> (u,v)==("x","e")
-  _ -> False
-
--- Free monoid normal forms. Empty is the unit, the letters stand for
--- arbitrary elements, and concatenation flattens associative products.
-suffixes :: String -> String -> Bool
-suffixes identity composite =
-  "x"++identity=="x" && ("x"++"a")++"b" == "x"++composite
-
--- For each output position use formal projections of the same zip.
--- Symmetry equates the two by applying fst after the swap.
-projections :: Bool -> Bool -> Bool
-projections first symmetric =
-  let known = [First | first] ++ [Second | first && symmetric]
-  in all (`elem` known) [First,Second]
-
-deductions :: [(Text,[Text],Bool)]
-deductions =
-  [("union-diagonal",["pure id <.> x = x","pure id <!> pure id = pure id",
-    "Distribute application before and after reducing the choice."],
-    let t = Act (Or PureId PureId) X in
-    reduce True False t == X && reduce True True t == Or X X)
-  ,("catch-selects",["At a shared key, naturality leaves fst or snd.",
-    "At every key pure supplies X. Left catch requires X even opposite Y."],
-    [p | p <- [First,Second],pick p X Y==X] == [First])
-  ,("polynomial-pair",["For a fixed polynomial shape every pair of labellings is the projection of its pointwise pairing.",
-    "Apply zip after those projections, then project again."],
-    inverse True True)
-  ,("inclusion",["The shorter length is the intersection. The longer is the union.",
-    "Split on the two orders and commute addition."],inclusion max)
-  ,("position-band",["At each position a missing left label selects the right one. A present left label wins.",
-      "Split on presence of x, y and z. Both bracketings take the first present label and a repeated x adds nothing."],
-      positional (\x y -> maybe y Just x))
-  ,("opposite",["Idempotence gives xx = x. The right unit gives x = xe.",
-      "Cancel the common x in xx = xe to obtain x = e."],cancelPrefix "xx" "xe")
-  ,("residual-order",["The empty suffix gives x ≤ x. Given y = xa and z = yb, normalise z to x(ab)."],
-      suffixes "" "ab")
-  ,("diagonal-cancel",["Apply fst after swap on equal inputs. By symmetry this recovers the same labelling as fst alone.",
-      "The second projection therefore recovers it too. In a polynomial shape the two projections determine every pair."],
-      projections True True)
-  ,("crt-count",["For positive m and n fix any prime. The gcd and lcm exponents are the smaller and larger input exponents.",
-      "In either order the exponent sum is unchanged. Unique factorisation gives equality. With a zero argument lcm and both products vanish."],
-      inclusion max)]
+data Place = Headline | Child Text | ContextAt Text | Erratum | Excluded Text
+instance FromJSON Place where
+  parseJSON = withObject "placement" $ \o -> do
+    k <- o .: "kind"
+    case (k::Text) of
+      "headline" -> pure Headline
+      "child" -> Child <$> o .: "parent"
+      "context" -> ContextAt <$> o .: "parent"
+      "erratum" -> pure Erratum
+      "excluded" -> Excluded <$> o .: "reason"
+      _ -> fail "Unplaced note"
+instance ToJSON Place where
+  toJSON x = case x of
+    Headline -> at "headline" []
+    Child k -> at "child" ["parent" .= k]
+    ContextAt k -> at "context" ["parent" .= k]
+    Erratum -> at "erratum" []
+    Excluded why -> at "excluded" ["reason" .= why]
+    where at k fields = object (("kind" .= (k::Text)):fields)
 
 data Note = Note { slug :: Text, subject :: Text, headline :: Text, argument :: Text,
-                   category :: Text, basis :: Text, cites :: [Text], evidence :: [Text] }
+                   category :: Text, basis :: Text, cites :: [Text], evidence :: [Text],
+                   place :: Place, statements :: Maybe [Claim], example :: Maybe Text }
   deriving (Generic)
 instance FromJSON Note
 instance ToJSON Note
@@ -152,10 +145,8 @@ notes = either error id (eitherDecodeStrict' $(do
   lift =<< runIO (BS.readFile file)))
 
 derivations :: M.Map Text [Text]
-derivations = M.union (M.map proof certificates)
-  (M.fromList [(k,ps) | (k,ps,True)<-deductions])
-  where proof (_,_,steps) = [T.pack $ l ++ " = " ++ r ++ " (" ++ show rule ++ ")"
-                         | step@(Step rule _ _ _) <- steps, Just (l,r) <- [rewrite step]]
+derivations = M.fromList [(slug r,concatMap display ps) | r <- notes,
+  Just cs <- [statements r], Just ps <- [M.lookup (slug r) certificates], verifies cs ps]
 
 review :: Value
 review = either error id (eitherDecodeStrict' $(do
@@ -181,9 +172,10 @@ audit comparisons subjects claims value = do
       ids = S.union claims (S.fromList (map ("note/"<>) keys))
       trials = [k | E.Experiment k _ _ _ _ <- E.trials]
       allUses = concatMap evidence rows
-  unless (length keys == length (nub keys) && all verifies certificates &&
-          all (\(_,_,ok)->ok) deductions && E.validate E.trials)
-    (Left "Duplicate finding or invalid research evidence")
+  unless (length keys == length (nub keys)) (Left "Duplicate finding")
+  unless (E.validate E.trials) (Left "Invalid research experiment")
+  forM_ (M.keys certificates) $ \k -> unless (M.member k derivations)
+    (Left ("Invalid derivation for " <> k))
   stops <- either (Left . T.pack) Right $ parseEither
     (withObject "road" $ \o -> o .: "milestones" >>= mapM (withObject "stop" $ \m ->
       (,,,,) <$> m .: "id" <*> m .: "requires" <*> m .: "reached" <*> m .:? "revision" <*> m .:? "changed" .!= [])) journey
@@ -194,15 +186,23 @@ audit comparisons subjects claims value = do
         paths == nub paths && valid (k:seen) xs
   unless (not (null stops) && valid [] stops) (Left "Invalid milestone dependency or change")
   forM_ rows $ \r -> do
-    let grounds = evidence r
+    let atRoot k = any (\n -> slug n == k && case place n of Headline -> True; _ -> False) rows
+        placed = case place r of
+          Erratum -> category r == "Correction"
+          p -> category r /= "Correction" && case p of
+            Child k -> atRoot k
+            ContextAt k -> atRoot k
+            Headline -> True
+            Excluded why -> not (T.null (T.strip why))
+        grounds = evidence r
         linked ks = not (null grounds) && all (`elem` ks) grounds
-    unless (category r `elem` ["LawClaim","Proposal","Observation","Edge","Implication","Parallel","Correction","Explanation","Separator"] &&
+    unless (placed && category r `elem` ["LawClaim","Proposal","Observation","Edge","Implication","Parallel","Correction","Explanation","Separator"] &&
             (category r /= "Correction" || ("explains/" <> subject r) `elem` cites r) && subject r `S.member` subjects && all (not . T.null . T.strip) [slug r,headline r,argument r] &&
             any (\k -> any (`T.isPrefixOf` k) ["law/","edge/"]) (cites r) && all (`S.member` ids) (cites r) &&
             case basis r of
-              "Derivation" -> linked (M.keys derivations ++ trials) && any (`M.member` derivations) grounds
+              "Derivation" -> all (`elem` trials) grounds && maybe False (\cs -> maybe False (verifies cs) (M.lookup (slug r) certificates)) (statements r)
               "Experiment" -> linked trials
               b -> null grounds && b `elem` ["Argument","Conjecture","Question","Proposal","Withdrawn","Sketch","Criterion"])
       (Left ("Missing claim or unsupported finding " <> slug r))
-  unless (all (`elem` allUses) (trials ++ M.keys derivations) && value == research comparisons)
+  unless (all (`elem` allUses) trials && value == research comparisons)
     (Left "Unpublished or substituted research evidence")
