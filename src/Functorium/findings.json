@@ -1538,5 +1538,41 @@
     "evidence": [
       "lexicographic"
     ]
+  },
+  {
+    "slug": "hom-set",
+    "subject": "Contra.Adjunction",
+    "category": "Correction",
+    "headline": "The contravariant hom-set",
+    "argument": "Use the correspondence (a → f b) ≅ (b → g a). Transposition exchanges the two arguments.",
+    "cites": [
+      "explains/Contra.Adjunction"
+    ],
+    "basis": "Argument",
+    "evidence": []
+  },
+  {
+    "slug": "zero-identity",
+    "subject": "ArrowZero",
+    "category": "Correction",
+    "headline": "The missing ArrowPlus constraint",
+    "argument": "State the left and right identity equations under ArrowPlus. Their binary operation is unavailable under ArrowZero alone.",
+    "cites": [
+      "explains/ArrowZero"
+    ],
+    "basis": "Argument",
+    "evidence": []
+  },
+  {
+    "slug": "sequencing",
+    "subject": "Monad",
+    "category": "Correction",
+    "headline": "Sequencing reads in both directions",
+    "argument": "Read (>>) ≡ (*>) as one coherence obligation. The reversed equation in the other passage is equivalent. Neither direction prescribes an implementation.",
+    "cites": [
+      "explains/Monad"
+    ],
+    "basis": "Argument",
+    "evidence": []
   }
 ]

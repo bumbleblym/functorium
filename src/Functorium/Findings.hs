@@ -137,7 +137,8 @@ audit subjects claims value = do
   forM_ rows $ \r -> do
     let grounds = evidence r
         linked ks = not (null grounds) && all (`elem` ks) grounds
-    unless (category r `elem` ["Law","Class","Implication","Parallel"] && subject r `S.member` subjects && all (not . T.null . T.strip) [slug r,headline r,argument r] &&
+    unless (category r `elem` ["Law","Class","Implication","Parallel","Correction"] &&
+            (category r /= "Correction" || cites r == ["explains/" <> subject r]) && subject r `S.member` subjects && all (not . T.null . T.strip) [slug r,headline r,argument r] &&
             not (null (cites r)) && all (`S.member` ids) (cites r) &&
             case basis r of
               "Derivation" -> linked (M.keys derivations)

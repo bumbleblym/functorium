@@ -247,6 +247,8 @@ checkedExport c = do
       names = Set.fromList ([conceptName (Class k) | Class k <- Map.keys (concepts c)] ++
                [n | k <- Set.toList roles,Just n <- [Text.stripPrefix "class/" k]])
       claims = Set.unions [roles, Set.map ("class/"<>) names,
+               Set.fromList ["explains/" <> conceptName k | (k,article) <- Map.toList (lawSources c),
+                             not (null (notes article))],
                Set.fromList ["method/" <> conceptName (Class cls) <> "." <> n
                             | (Class cls,x) <- Map.toList (concepts c), n <- operations (documentation x)]]
   Research.audit names claims (findings c)
