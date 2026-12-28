@@ -3966,8 +3966,26 @@ def check_findings(browser, url):
         ratio=after[0]/before[0]
         assert ratio>1.1 and page.locator('.planet').evaluate("el=>+getComputedStyle(el).opacity>0")
         assert all(abs(y-ratio*x)<1.1 for x,y in zip(before,after)), (craft,before,after)
+        # At maximum zoom both visible hulls must still be on their docks.
+        root.evaluate("e=>e.scrollTop=e.scrollHeight-e.clientHeight-document.querySelector('.stations').offsetHeight/2")
+        page.wait_for_function("()=>+getComputedStyle(document.querySelector('.launchTitle')).opacity===0")
+        full=launch_geometry(craft)
+        assert full[0]>after[0] and all(abs(y-x*full[0]/before[0])<1.1 for x,y in zip(before,full))
+        size=page.evaluate("""craft=>{
+          function edge(selector,bottom=false){
+            const e=document.querySelector(selector), b=e.getBBox()
+            return new DOMPoint(0,b.y+(bottom?b.height:0)).matrixTransform(e.getScreenCTM()).y
+          }
+          const cab=craft==='.cab'
+          const dock=cab?'.gantry':'.pad'
+          if(Math.abs(edge(dock)-edge(cab?'.coupling':'.fins',true))>1 ||
+            +getComputedStyle(document.querySelector('.planet')).opacity<.99)
+            throw Error('Vehicle left its dock before full zoom')
+          return cab?edge('.cabin',true)-edge('.cabin'):edge('.fins',true)-edge('.ship')
+        }""",craft)
         root.evaluate("e=>e.scrollTop=e.scrollHeight")
         page.wait_for_function("()=>+getComputedStyle(document.querySelector('.launchTitle')).opacity===1")
+        return size
 
     def travel(control):
         before = root.evaluate("e=>e.scrollTop")
@@ -4301,7 +4319,7 @@ def check_findings(browser, url):
             box = page.locator(".vehicle").bounding_box()
             return box["x"]+box["width"]/2
         assert abs(center()-w/2)<2
-        check_launch(".cab")
+        cab_height=check_launch(".cab")
         page.locator("#frontier").evaluate("e=>e.scrollTop-=document.querySelector('.stations').offsetHeight*.19")
         page.wait_for_function("()=>document.querySelector('.stations.departing') && getComputedStyle(document.querySelector('.launchTitle')).opacity<1")
         assert page.locator(".launchTitle").evaluate("e=>+getComputedStyle(e).opacity>0")
@@ -4451,7 +4469,8 @@ def check_findings(browser, url):
         for selector in ('.launchTitle', '.begin', '.ship'):
             box=page.locator(selector).bounding_box()
             assert abs(box['x']+box['width']/2-w/2)<2, (selector,box)
-        check_launch(".ship")
+        ship_height=check_launch(".ship")
+        assert abs(cab_height-ship_height)<2, (cab_height,ship_height)
         launch=page.locator('.ship').bounding_box()
         assert launch['y']>sky['y']+sky['height']*.5
         # The ship rests on the first planet's pad across aspect ratios.

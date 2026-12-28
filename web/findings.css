@@ -51,13 +51,16 @@
 .launchTitle h1{letter-spacing:-.055em;font-size:clamp(32px,6vh,68px);line-height:1.2;font-weight:500}
 .launchTitle p,.findTotal{color:var(--muted);font-size:var(--font-sm);letter-spacing:.02em}
 .launchScene{position:absolute;inset:0;display:grid;place-items:center;transform-origin:50% 70%;pointer-events:none}
-.planet{width:100cqw;min-width:770px;max-width:none;height:40%;top:82%;transform:translate(-50%,-40%)}
+.planet{width:100cqw;min-width:770px;max-width:none;height:40%;top:var(--ground);transform:translate(-50%,-40%);
+ opacity:calc(1 - var(--flight)*6)}
 .vehicle{position:absolute;inset:0 auto 0 0;width:var(--rail);display:grid;place-items:center;touch-action:pan-y;
  transform:translateX(calc((50cqw - var(--rail)*.5)*(1 - var(--ascent))))}
 .cable{position:absolute;inset:0 calc(50% - 2px);transform:scaleY(calc(.52 + .48*var(--flight)));
  border-inline:1px solid var(--line);opacity:calc(1 - var(--ascent)*.58);mask-image:linear-gradient(transparent,black 13%)}
-.cab{position:relative;width:44px;height:89px;will-change:transform}
-
+/* Both docked hulls stand 108 map units tall. The cab's hull spans 60
+   of its 72 viewBox units. Its coupling meets the gantry at y = 35,
+   63 map units below its centre. */
+.cab{position:relative;width:calc(79.2*var(--unit));height:calc(129.6*var(--unit));will-change:transform}
 .begin{bottom:5%;padding-inline:18px;font-size:var(--font-sm);color:var(--bg);background:var(--text);border:none;white-space:nowrap;min-height:42px;z-index:1}
 .stations .begin:hover:not(:disabled){color:var(--bg)}
 .begin:disabled{display:none}
@@ -117,13 +120,13 @@
 .wanderer{color:var(--accent)}
 /* At rest the ship's fins are 140 + 3 × 14 map units below the centre.
    Meet the horizon at every rail width, then leave the pad behind. */
-.bifrost .stations{--ground:min(calc(.82*var(--skyHeight)),calc(.94*var(--skyHeight) - 46px))}
-.bifrost .planet{top:var(--ground);opacity:calc(1 - var(--flight)*6)}
+.stations{--ground:min(calc(.82*var(--skyHeight)),calc(.94*var(--skyHeight) - 46px));
+ --unit:min(calc(var(--rail)/220),calc(.9*var(--skyHeight)/550))}
 .bifrost .launchScene{transform-origin:50% calc(70% - 20% * var(--flight))}
 .exhaust{opacity:calc(var(--flight)*12)}
 /* Keep the map layer bounded by the rail. The course extends many
    screens above the ship and only opens out at the final pullback. */
-.mapFrame{--unit:min(calc(var(--rail)/220),calc(.9*var(--skyHeight)/550));
+.mapFrame{
  transform:translateY(calc((var(--ground) - .5*var(--skyHeight) - 182*var(--unit))*(1 - var(--flight)))) scale(calc(1 + var(--flight)*(1 / var(--zoom) - 1)));
  height:90%;width:100%;position:absolute}
 /* Keep the fixed fade off the surface repainted by the moving trail. */
@@ -301,7 +304,6 @@
 @media(max-height:640px){
  .launchTitle{top:3%}
  .launchTitle h1{font-size:26px}
- .cab{width:32px;height:62px}
  .begin{bottom:3%}
 }
 @media(max-width:600px){

@@ -302,7 +302,7 @@ export function showFrontier(root,{mode,finding}){
           picker.hidden=!flying
           if(!flying)reveal(false)
         }
-        camera.style.transform=`translateY(${walk?0:-h*.07*ascent}px) scale(var(--zoom))`
+        camera.style.transform=`translateY(${walk?0:-h*.07*flight}px) scale(var(--zoom))`
         camera.style.setProperty('--zoom',zoom)
         camera.style.setProperty('--flight',flight)
       }
@@ -325,8 +325,11 @@ export function showFrontier(root,{mode,finding}){
           bearingAt=next
         }
       }else {
-        const dy=h*(.2-.44*(i+fraction)*flight/floors.length/zoom)
-        cab.style.transform=`translateY(${dy}px)`
+        // The gantry stands 30/300 of the planet's 40% height above
+        // the horizon. Keep the coupling on it until the zoom finishes.
+        const dock='var(--ground) - .54*var(--skyHeight) - 63*var(--unit)'
+        const dy=h*(.2-.44*(i+fraction)/floors.length/zoom)*flight
+        cab.style.transform=`translateY(calc((${dock})*(1 - var(--flight)) + ${dy}px)) scale(${1-.27*flight})`
       }
       if(endingAt!==finish){
         endingAt=finish
