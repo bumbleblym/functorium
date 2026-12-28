@@ -3174,9 +3174,14 @@ def check_atlas(browser, root):
             key, = ref["lawOwner"].values()
             return key
 
-        def owner_page(key):
+        def owner_page(key, family="functor"):
             slot = key in data["atlas"]["parallel"]["slots"]
-            page.goto(url + '#orion=functor&selected=' + key + ('&layer=proposed' if slot else ''))
+            page.goto(url + '#orion=' + family + '&selected=' + key + ('&layer=proposed' if slot else ''))
+            # Same-document goto can resolve while the previous owner's
+            # blockquote is still attached. Wait for the inspector identity
+            # independently of the passage the assertion is about to read.
+            label = ("Proposal for " if slot else "Details for ") + key
+            page.get_by_role("region", name=label, exact=True).wait_for(state="attached")
             return slot
 
         visits = [(owner_of(t["law"]), t["right"]) for t in quotes]
@@ -3233,7 +3238,7 @@ def check_atlas(browser, root):
         assert body.evaluate('el=>el.scrollWidth<=el.clientWidth+1')
         for cls,key,count in [('Traversable1','ApplyTransformation',2),
                               ('Traversable','ApplicativeTransformation',3)]:
-            page.goto(url + '#orion=functor&selected=' + cls)
+            owner_page(cls)
             laws = page.locator('#details [data-section=laws]')
             if not laws.evaluate("el=>el.open"):
                 laws.locator(':scope > summary').click()
@@ -3301,20 +3306,20 @@ def check_atlas(browser, root):
                 audit.locator('details').first.locator('summary').click()
                 assert 'No law stated here.' in audit.inner_text()
             assert laws.evaluate('el=>el.scrollWidth<=el.clientWidth+1')
-        page.goto(url + '#orion=profunctor&selected=Strong')
+        owner_page('Strong', 'profunctor')
         laws.locator('.readings > summary').click()
         instance = laws.locator('.readings details').filter(has_text="· Strong (WrappedArrow p) · Instance")
         instance.locator('summary').click()
         assert 'Hierarchy proposal' in instance.inner_text()
         assert '/docs/src/Data.Profunctor.Strong.html#line-' in instance.locator('a').get_attribute('href')
-        page.goto(url + '#orion=functor&selected=Witherable')
+        owner_page('Witherable')
         audit = laws.locator('.readings')
         audit.locator(':scope > summary').click()
         links = audit.locator('a[href$="/Laws.md"], a[href$="/Properties.md"]')
         links.first.wait_for(state="attached")
         assert links.count() == 2
         assert all(re.search(r'/blob/[0-9a-f]{40}/', a.get_attribute('href')) for a in links.all())
-        page.goto(url + '#orion=functor&selected=Arrow')
+        owner_page('Arrow')
         identity = page.locator('#details .law pre').filter(has_text="arr id"+equality+"id")
         # A same-document goto can finish before hashchange renders
         # the new inspector. all_text_contents snapshots without waiting.
@@ -3355,7 +3360,7 @@ def check_atlas(browser, root):
         page.keyboard.press('Escape')
         assert not popup.count()
         assert 'selected=Arrow' in page.url
-        page.goto(url + '#orion=functor&selected=Traversable')
+        owner_page('Traversable')
         multiple = laws.locator('.lawText[data-law="Naturality"]')
         # As for the first popover, let keyboard focus scroll the new
         # anchor into view before opening a panel that dismisses on scroll.
@@ -3367,7 +3372,7 @@ def check_atlas(browser, root):
         assert sources.locator('blockquote').count() >= 2
         assert sources.locator('a[href^="https://arxiv.org/abs/"]').count() == 1
         page.keyboard.press('Escape')
-        page.goto(url + '#orion=functor&selected=Monad')
+        owner_page('Monad')
         assert ("'pure' and ('<*>') satisfy") in laws.locator('aside.lawSource blockquote').text_content()
         audit = laws.locator('.readings')
         assert not audit.locator('blockquote').count()
