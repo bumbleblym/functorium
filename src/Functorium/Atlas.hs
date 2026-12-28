@@ -17,6 +17,7 @@ import Functorium.ClassEntry (superclassEdges)
 import Functorium.Evidence
 import qualified Functorium.Interactions as I
 import qualified Functorium.Model as M
+import qualified Functorium.Parallel as Parallel
 import Functorium.Operations hiding (direction)
 import qualified Functorium.Shapes as S
 import Functorium.Ty (Binder (..), Kind (..), Ty (..), Head (..), Former (Fun), nameText, renderTy, splitUniversal)
@@ -125,12 +126,23 @@ requires :: Ty -> [M.ClassId]
 requires t = [baseClass p | Binder _ (Arrow v Type Type) <- fst (splitUniversal t),
                             and v, p <- universe, V.index v p]
 
+-- Preserve the cell's witness order, even where several cells share a
+-- component. Resolve declaration names before serialising the method keys.
+membersAt :: Ty -> [Text]
+membersAt t = nub [Parallel.memberKey (D.classLabel c) (short c n)
+                  | Provision c u (WitnessName n) <- provisions, t == u]
+  where
+    short c n = case Text.stripPrefix (D.classModule (D.declaration c) <> ".") n of
+      Just m -> m
+      Nothing -> case [m | Provision d u (WitnessName m) <- derivedProvisions,c==d,component u==component t] of
+        [m] -> m
+        _ -> error ("Missing derived member " ++ Text.unpack n)
+
 cell :: Operation -> Value
 cell op = object $
   [ "id" .= E.operationId op
   , "operation" .= key (operationTy op), "unit" .= key (unitTy op)
-  , "providers" .= providers (operationTy op), "unitProviders" .= providers (unitTy op)
-  , "relatedClass" .= M.relatedClass op
+  , "methods" .= membersAt (operationTy op), "unitMethods" .= membersAt (unitTy op)
   , "mirror" .= E.operationId (E.flipAxis E.OperationalChart E.Y op)
   , "converse" .= E.operationId (E.flipAxis E.OperationalChart E.Z op)
   ] ++ operationFields op
@@ -189,8 +201,6 @@ atlas links concepts = M.Atlas
   , M.atlasInteractions = toJSON (map (I.interactionJSON key) I.interactions)
   , M.atlasRoundTripCases = toJSON I.roundTripCases
   , M.atlasContextGaps = M.contextReport superclassEdges links
-  , M.atlasDisagreements = toJSON
-      [object ["operation" .= key t, "instance" .= inst, "left" .= a, "right" .= b, "law" .= e]
-      | (t,inst,a,b,e) <- I.disagreements]
+  , M.atlasParallel = Parallel.report key
   }
   where docs c = M.documentation (concepts Map.! M.Class c)

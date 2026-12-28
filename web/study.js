@@ -1,7 +1,7 @@
 import guide from './guide.json' with { type: 'json' }
 import { icon } from './icons.js'
 import { classLabel, codeBlock, copyButton, esc, highlight } from './markup.js'
-import { restatements, disagreements, neighbourhood } from './atlas.js'
+import { parallelReport, restatements, disagreements, neighbourhood } from './atlas.js'
 import { entries } from './data.js'
 
 export const studyFor = (op) => guide.studies[op.className]
@@ -148,7 +148,7 @@ export function renderStudy(op, system = 'operational') {
       op.operationName + ' :: ' + op.signature,
       paragraph(s.construction) +
         classes(op.providers, s.canonical, s.coincidingMethods) +
-        restatements(op.operation) + disagreements(op.operation) +
+        parallelReport(op.operation) + restatements(op.operation) + disagreements(op.operation) +
         code +
         '<h4>Boundary case</h4>' +
         paragraph(s.boundary) +

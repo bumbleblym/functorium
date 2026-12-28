@@ -76,17 +76,45 @@ these edges in the class view and when resolving inherited methods.
 For example, Bifunctor retains `forall a. Functor (p a)` in its header
 and the atlas. This says nothing about a Functor instance for `p` itself.
 Only authored links appear in `relationships`.
-Preserve the reason on each extension. An implementation disagreement in
-[Interactions](src/Functorium/Interactions.hs) names the operation,
-the instance and both methods by class and name. It follows the
-component across views. A missing comparison is open in either order.
-An interaction has one link per law across its obligations and both
-round trips. It stores the carrier key and the component
-keys for each operation and unit. Its equation comes from the book.
-The decoder checks that the law exists at that carrier and that a
-disagreement has a failing observation. A counterexample takes
-precedence over every passing observation at the same head. A missing
-observation leaves the comparison open even for a required law.
+Preserve the reason on each extension. Each interaction links its
+obligations and both round trips to book laws at the specified carrier.
+The decoder checks the references. A disagreement is a projection of
+a shared equation and its failed observation at that head. In either
+order a missing observation leaves the comparison open.
+
+### Parallel slots
+
+[Slots](src/evidence/Functorium/Slots.hs) groups methods by the value
+type with owner parameters aligned by position, locals by first use,
+and residual predicates retained. A mapping direction is a dictionary
+capability. The slot keeps the kind's arity. Each declared method has
+one native bag. An adapter may offer it again at another type. Applying
+a binary lift to `(,)`, or mapping `(,)` before application, exposes
+a pairing. Choice and These-valued alignment have different outputs.
+Each cube coordinate names its actual methods in witness order. The
+reader projects their classes once per cell, including derived witnesses.
+
+[The report](src/Functorium/Parallel.hs) takes direct references from
+the checked book, including mixed equations across slots. Each pair
+has zero or more such laws, independently of any substitutions. The
+checker retypes every same-slot substitution under the same receiver.
+It also checks operation-valued arguments of law sets against matching
+method signatures. This supplies typed questions. A result needs a
+separate experiment, linked by the existing model or slot-run identity.
+
+The list experiment uses GHC's actual methods and all pairs of lengths
+from zero through four. The classifier requires exactly one matching
+table among addition, multiplication, minimum and maximum. The first
+two are arithmetic and the last two idempotent on counts. An abstract
+slot has no unique count. A method without an applicable list dictionary
+or a binary list interpretation stays unclassified. Counts describe
+the measured carrier and do not prove a law about elements.
+
+Compare traversal signatures by varying the effect predicate. A family
+law of the form `walk C ≡ C` also requires the effect at `C`. In
+particular `crosswalk` at Align shares the traversal shape, but the
+identity law cannot be inherited unchanged. Identity lacks an Align
+instance and no total `nil :: Identity a` exists for arbitrary `a`.
 
 The [book](src/laws/Functorium/Law/Book.hs) groups pure statements
 and type signatures by class, presentation or transformation set.

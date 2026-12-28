@@ -5,10 +5,10 @@
 -- | Elaborate the resolved syntax as Haskell. Each private binding must
 -- type-check at its declared generality. Equality is a claim, not an Eq
 -- constraint (the sides are often functions).
-module Functorium.Law.Check (pairingBinders, checkBook, tvName, experiments, experiment, applicationTerms, applicationPredicate, Sides (..), resolved, formSpecs, formVocabulary) where
+module Functorium.Law.Check (operationBinders, checkBook, tvName, experiments, experiment, applicationTerms, applicationPredicate, Sides (..), resolved, formSpecs, formVocabulary) where
 
 import Functorium.Universe (localIds)
-import Control.Monad (join,unless)
+import Control.Monad (join,unless,forM_)
 import Data.List (nub)
 import Data.Data (Data,cast,gmapT)
 import Data.Kind (Type)
@@ -25,6 +25,7 @@ import Functorium.Law.Author (Argument (..), Statement, resolveLaw, resolveUses)
 import Functorium.Law.Book
 import Functorium.Law.Signatures
 import qualified Functorium.Law.Typing as Typing
+import qualified Functorium.Slots as Slots
 import qualified Functorium.ProposalEvidence as P
 import Functorium.LawNames (ghcName)
 import qualified Functorium.Ty as T
@@ -77,25 +78,33 @@ resolved cls vocab (Spec _ statement) =
 
 -- Identify operation arguments by type, independently of the law, class
 -- and variable names. The same binder order is used by elaborate below.
-pairingBinders :: TH.Q [(Text,Text,Text)]
-pairingBinders = concat <$> mapM inspect
+operationBinders :: TH.Q [(Text,Text,Text,[(ClassId,Text)])]
+operationBinders = concat <$> mapM inspect
   [(k,sig,l) | (ExternalSet k,_,specs) <- proposalSpecs, Spec sig l <- toList specs]
   where
-    arguments (TH.AppT (TH.AppT TH.ArrowT t) rest) = t : arguments rest
+    arguments (App (Former T.Fun) [t,r]) = t : arguments r
     arguments _ = []
-    body (TH.ForallT _ _ t) = t
-    body t = t
-    pairing f (TH.ForallT [x,y] [] t) =
-      let a = TH.VarT (tvName x)
-          b = TH.VarT (tvName y)
-          wrap = TH.AppT (TH.VarT f)
-          arrow = TH.AppT . TH.AppT TH.ArrowT
-      in t == arrow (wrap a) (arrow (wrap b) (wrap (TH.AppT (TH.AppT (TH.TupleT 2) a) b)))
-    pairing _ _ = False
+    free (App h xs) = [v | Var v <- [h]] ++ concatMap free xs
+    free (Quant _ bs _ t) = filter (`notElem` [v | Binder v _ <- bs]) (free t)
+    free Fix{} = []
     inspect (k,sig,l) = do
       TH.TyConI (TH.TySynD _ [f] ty) <- TH.reify sig
-      pure [(k,name l,v) | (v,t) <- zip [a | ForAll vs <- premises l,a <- toList vs] (arguments (body ty)),
-                          pairing (tvName f) t]
+      let param = TH.VarT (tvName f)
+      App (Var owner) [] <- signatureTy param
+      goal <- signatureTy ty
+      let inputs = zip [a | ForAll vs <- premises l,a <- toList vs] (arguments (snd (T.splitUniversal goal)))
+          candidates t =
+            let own = Binder owner (T.Arrow T.Invariant T.Type T.Type)
+                variables = [Binder n T.Type | n <- nub (free t),n /= owner]
+                schema = Slots.slot [own] (if null variables then t else T.quantifyTy T.Universal variables t)
+            in [p | (p,(1,u)) <- Map.toList Slots.signatures, schema == u]
+          groups = [(v,t,ms) | (v,t) <- inputs,owner `elem` free t,
+                    App (Former T.Fun) _ <- [snd (T.splitUniversal t)],let ms = candidates t,not (null ms)]
+      forM_ groups $ \(_,t,ms) -> forM_ ms $ \(c,n) -> do
+        replacement <- methodTy c n [param]
+        either (fail . Text.unpack) pure
+          (Typing.checkTerm Map.empty (Ref (Typing.Signature replacement)) t)
+      pure [(k,name l,v,ms) | (v,_,ms) <- groups]
 
 checkBook :: TH.Q [TH.Dec]
 checkBook = concat <$> sequence
@@ -287,13 +296,24 @@ elaborate slot info cls transformation observe sig (Law labelName ps (Conclusion
     (fail ("Wrong number of owner parameters for " ++ TH.nameBase sig))
   unless observe $ do
     goal <- signatureTy result
-    syntax <- traverse typed (Law labelName ps (Conclusion x y rest))
+    let statement = Law labelName ps (Conclusion x y rest)
+    syntax <- traverse typed statement
     subst <- equalities extra
     let refine (Typing.Signature t) = Typing.Signature (subst t)
         refine v = v
-    case Typing.checkLaw (subst goal) (fmap refine syntax) of
-      Left msg -> TH.reportError (TH.nameBase sig ++ ": " ++ Text.unpack msg)
-      Right () -> pure ()
+    let verify context tree = case Typing.checkLaw (subst goal) (fmap refine tree) of
+          Left msg -> TH.reportError (TH.nameBase sig ++ context ++ ": " ++ Text.unpack msg)
+          Right () -> pure ()
+    verify "" syntax
+    -- Substitute the operation, keeping the receiver fixed. The other
+    -- references still use their original dictionaries. This checks the
+    -- new term's type and makes no claim that the law is preserved.
+    forM_ (nub [(c,n) | (_,MethodRef c n) <- toList statement]) $ \source@(c,_) ->
+      forM_ (Slots.alternatives source) $ \dest@(d',n') -> do
+        let replace (arg,MethodRef k n) | (k,n) == source =
+              Typing.Signature <$> (receiver c arg >>= methodTy d' n')
+            replace use = typed use
+        traverse replace statement >>= verify (" at " ++ show dest)
   let define n t rhs = [TH.sigD n (pure t), TH.funD n [TH.clause args (TH.normalB (foldr premise rhs ps)) []]]
       -- Keep the checked tree as the sole implementation of both sides.
       -- The observation function returns them at the same instantiation.

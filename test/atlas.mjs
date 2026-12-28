@@ -5,9 +5,9 @@ import wire from '../dist/catalogue.json' with { type: 'json' }
 import { quotesFor, pinLink, catalogue, atlas, declarations, entries, lawReadings, lawLocations, operations, operationsOf, providersOf, slices, structuralLinks } from '../dist/data.js'
 import { byId, charts, initialPoint, vertices } from '../dist/space.js'
 import { readRoute, writeRoute } from '../dist/model.js'
-import { lawMarkup } from '../dist/markup.js'
+import { esc, lawMarkup } from '../dist/markup.js'
 import { binaryProvider, renderStudy } from '../dist/study.js'
-import { neighbourhood, tableView, provisionGraph, operationDetails, comparisonStatus } from '../dist/atlas.js'
+import { parallelPair, neighbourhood, tableView, provisionGraph, operationDetails, comparisonStatus } from '../dist/atlas.js'
 import downloads from '../dist/operations.json' with { type: 'json' }
 import comparisons from '../dist/comparisons.json' with { type: 'json' }
 
@@ -46,8 +46,9 @@ const raw = sourceViews(wire)
   revised.entry.coverageNotes=[{kind:'explains',contents:'Functor'}]
   log.push(revised)
   const updated=sourceViews(next).lawBook.statements
-  assert.equal(updated[i].date,log[i].date)
-  assert.deepEqual(updated[i].conclusions.map(d=>d.contents.kind),['introduce'])
+  const introduction = updated.find(s=>s.rationale===log[i].entry.quotationTextAt)
+  assert.equal(introduction.date,log[i].date)
+  assert.deepEqual(introduction.conclusions.map(d=>d.contents.kind),['introduce'])
   assert.equal(updated.at(-1).rationale,'Later correction')
   const starts = raw.lawBook.statements.flatMap(s=>s.conclusions
     .filter(d=>d.kind==='proposes' && d.contents.kind==='introduce')
@@ -127,8 +128,9 @@ const { pairs, interactions, statuses, missingComparison, disagreements, roundTr
 }
 
 {
-  const {pairs,interactions,disagreements,roundTripCases} = raw.atlas
-  assert.deepEqual(comparisons,{pairs,interactions,disagreements,roundTripCases})
+  const {pairs,interactions,roundTripCases} = raw.atlas
+  assert(!("disagreements" in raw.atlas))
+  assert.deepEqual(comparisons,{pairs,interactions,roundTripCases})
   assert(!('statuses' in raw.atlas || 'missingComparison' in raw.atlas))
   for (const i of interactions) for (const r of [...i.laws, ...[i.binary,i.unit].flatMap(p=>p ? Object.values(p) : [])])
     assert.deepEqual(Object.keys(r).sort(),['lawName','lawOwner'])
@@ -255,7 +257,7 @@ for (const { operation, instance, left, right, evidence } of disagreements) {
     assert.equal(method(m.class,m.name), operation)
     assert(entries[m.class].instances.some(([t]) => t === m.class+' '+instance))
   }
-  assert(operationDetails(operation,true).includes(evidence.claim))
+  assert(operationDetails(operation,true).includes(esc(evidence.claim)))
 }
 const mzip = { class:'MonadZip', name:'mzip' }, lift = { class:'Apply', name:'liftF2' }
 for (const [a,b] of [[mzip,lift],[lift,mzip]]) {
@@ -281,6 +283,75 @@ const sets = new Map(catalogue.lawSets?.map(s => [s.id,s.conditions]))
 
 const groups = [...Object.values(catalogue.concepts).map(c => c.laws), ...sets.values()]
 const allLaws = groups.flat()
+// Start from method declarations and live slot claims, independently of
+// the bags. A provider is a projection of methods, never a second source.
+{
+  const {bags,members,lengths,effects}=atlas.parallel
+  const declared=atlas.provisions.filter(p=>p.basis==='declared')
+  assert.deepEqual(new Set(Object.keys(members).filter(id=>members[id].basis==='declared')),
+    new Set(declared.map(e=>e.class+'.'+e.witness)))
+  const supplied=raw.lawBook.statements.flatMap(s=>s.conclusions)
+    .filter(d=>d.kind==='proposes' && d.contents.kind==='providesSlot')
+  for (const {contents:{contents:[c,d,n]}} of supplied)
+    assert.equal(members[c+'.'+n].source,d+'.'+n)
+  for (const id of Object.keys(members))
+    assert.equal(bags.filter(b=>b.members.includes(id)&&!Object.hasOwn(b.adapters,id)).length,1,id)
+  for (const c of raw.atlas.slices.find(s=>s.id==='cube').cells) {
+    for(const k of ['providers','unitProviders','relatedClass']) assert(!(k in c))
+    for(const [ids,op] of [[c.methods,c.operation],[c.unitMethods,c.unit]])
+      for(const id of ids) assert.equal(members[id].operation,op)
+  }
+  const native=k=>bags.find(b=>b.members.includes(k)&&!b.adapters[k])
+  const zip=native('Zip.zip'), choose=native('Alt.<!>'), align=native('Semialign.align')
+  assert.equal(new Set([zip,choose,align]).size,3)
+  assert.equal(native('MonadZip.mzip'),zip)
+  assert.notEqual(native('Apply.liftF2'),zip)
+  assert.equal(zip.adapters['Apply.liftF2'],'lift (,)')
+  for (const [k,f,op] of [['Apply.liftF2','×',(x,y)=>x*y],['MonadZip.mzip','min',Math.min],
+      ['Zip.zip','min',Math.min],['Alternative.<|>','+',(x,y)=>x+y],['Semialign.align','max',Math.max]]) {
+    assert.equal(members[k].count,f)
+    assert.deepEqual(members[k].observed,lengths.flatMap(n=>lengths.map(m=>op(n,m))))
+  }
+  assert(lengths.includes(0)&&lengths.some(n=>n>2))
+  assert(!members['ComonadApply.<@>'].count)
+  for(const b of bags) {
+    const keys=new Set(b.members)
+    const seen=new Set()
+    for(const k of keys) {
+      assert.equal(b.logical.includes(k),['min','max'].includes(members[k].count))
+      assert.equal(b.arithmetic.includes(k),['+','×'].includes(members[k].count))
+    }
+    for (const {left,right,laws,instances} of b.pairs) {
+      assert(left!==right&&keys.has(left)&&keys.has(right))
+      seen.add(JSON.stringify([left,right].sort()))
+      for(const {from,to} of instances) assert(from!==to&&native(from)===native(to))
+      for(const r of laws) {
+        const refs=allLaws.find(l=>l.name===r.lawName &&
+          (catalogue.concepts[ownerId(r.lawOwner)]?.laws??sets.get(ownerId(r.lawOwner))).includes(l)).identifiers
+        for (const k of [left,right])
+          assert(refs.some(v=>v.kind==='method'&&!v.instance&&v.class+'.'+v.name===k),k)
+      }
+    }
+    assert.equal(seen.size,keys.size*(keys.size-1)/2)
+    assert.equal(b.pairs.length,seen.size)
+  }
+  assert.deepEqual(parallelPair('MonadZip.mzip','Monad.>>=').laws,[])
+  assert.deepEqual(parallelPair('MonadZip.mzip','Zip.zip').laws,[])
+  assert(parallelPair('MonadZip.mzip','Apply.liftF2').laws.some(r=>r.lawName==='Agreement with Apply pairing'))
+  assert(parallelPair('ComonadZip.zip','Zip.zip').runs.includes('ComonadZip'))
+  assert(choose.parameters.some(p=>p.to==='MonadPlus.mplus'&&p.law.lawOwner.set==='IdempotentSum'))
+  assert(zip.parameters.some(p=>p.to==='MonadZip.mzip'&&p.law.lawOwner.set==='Product'))
+  assert(parallelPair('Alt.<!>','Alternative.<|>').instances.some(q=>q.from==='Alt.<!>'&&
+    q.law.lawName==='Associativity'&&q.printed.includes('<|>')&&!q.printed.includes('<!>')))
+  assert(!parallelPair('Zip.zip','Alt.<!>').instances.length)
+  const effect=k=>effects.find(e=>e.family==='Traversable.traverse'&&e.method===k)
+  assert.equal(effect('Crosswalk.crosswalk').effect,'Align')
+  assert.deepEqual(effect('Crosswalk.crosswalk').missingIdentities,['Identity'])
+  assert.deepEqual(effect('Traversable1.traverse1').missingIdentities,[])
+  assert.match(operationDetails(method('Crosswalk','crosswalk')), /no Align instance for Identity/)
+  assert.match(operationDetails(pairing), /Arithmetic · sum or product/)
+}
+
 {
   assert.equal(sets.size,catalogue.lawSets.length)
   const proposed = new Set(raw.lawBook.statements.flatMap(s=>s.conclusions)

@@ -375,11 +375,35 @@ function projectInteractions(source,concepts,observations,sources) {
     const trips = p => p && {section:read(p.section),retraction:read(p.retraction)}
     return {...i,laws:i.laws.map(read),binary:trips(i.binary),unit:trips(i.unit)}
   })
-  const disagreements = source.disagreements.map(d => {
-    const evidence = at(d.instance,d.law)
-    return {...d,instance:evidence.instance.slice(d.left.class.length+1),evidence}
-  })
-  return {...source,interactions,disagreements}
+  // Resolve provider identities from the actual method slots. The
+  // publisher retains witness ordering within each cube coordinate.
+  const {members,bags} = source.parallel
+  const providers = ids=>[...new Set(ids.map(k=>members[k].class))]
+  const slices = source.slices.map(s=>s.cells ? {...s,cells:s.cells.map(c=>{
+    const binary = providers(c.methods)
+    return {...c,providers:binary,unitProviders:providers(c.unitMethods),relatedClass:binary[0] ?? null}
+  })} : s)
+  const failures = Map.groupBy(observations.filter(t=>t.outcome==='Differs'),
+    t=>JSON.stringify([ownerId(t.law.lawOwner),t.law.lawName]))
+  const disagreements = new Map()
+  for (const bag of bags) for (const {left,right,laws} of bag.pairs) {
+    const a=members[left], b=members[right]
+    if (a.operation!==b.operation || a.class===b.class) continue
+    for (const law of laws) {
+      const id=law.lawOwner.class
+      if (a.class!==id && b.class!==id) continue
+      const [first,second]=a.class===id?[a,b]:[b,a]
+      for (const t of failures.get(JSON.stringify([id,law.lawName])) ?? []) {
+        const evidence=at(t.head,law)
+        const inst=concepts[id].instances.find(i=>JSON.stringify(i.key)===JSON.stringify(t.head))
+        const instance=inst.type.slice(inst.type.lastIndexOf(id+' ')+id.length+1)
+        disagreements.set(JSON.stringify([left,right,law,t.head]),{
+          operation:a.operation,left:first,right:second,law,instance,evidence,
+        })
+      }
+    }
+  }
+  return {...source,slices,interactions,disagreements:[...disagreements.values()]}
 }
 
 export const ownerId = owner => owner.class ?? owner.presentation ?? owner.set

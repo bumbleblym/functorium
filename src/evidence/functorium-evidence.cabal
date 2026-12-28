@@ -43,6 +43,7 @@ library
     Functorium.Constructors
     Functorium.Declarations
     Functorium.Contexts
+    Functorium.Slots
     Functorium.Reification
     Functorium.SignatureIndex
     Functorium.SignatureIndex.Compile

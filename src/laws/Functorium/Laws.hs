@@ -3,7 +3,7 @@
 {-# LANGUAGE OverloadedStrings, TemplateHaskell #-}
 
 -- | The law book with its checked publication record.
-module Functorium.Laws (pairParameters, classLaws, classSource, formLaws, formOwner, formVocabulary, transformationOwner, transformationSets, ownedSets, bookRecord, lawCases, probeCoverage, book) where
+module Functorium.Laws (operationParameters, pairParameters, classLaws, classSource, formLaws, formOwner, formVocabulary, transformationOwner, transformationSets, ownedSets, bookRecord, lawCases, probeCoverage, book) where
 
 import Functorium.Universe (localIds)
 import Data.Aeson (encode, eitherDecodeStrict')
@@ -15,18 +15,21 @@ import Functorium.Law
 import Functorium.Law.Facts
 import Data.Aeson.Types (parseEither)
 import Functorium.Law.Book
-import Functorium.Law.Check (pairingBinders, formVocabulary)
+import Functorium.Law.Check (operationBinders, formVocabulary)
 import Functorium.Law.Typed
 import qualified Functorium.ProposalEvidence as Proposals
 import Functorium.Law.Probes (runSearch)
 import Functorium.Law.Search (coverageOf, discrepancies)
 import Functorium.Law.Examples (observeBook, knownHead, applications, proposalTrials)
-import Language.Haskell.TH.Syntax (addDependentFile, lift, runIO)
+import Language.Haskell.TH.Syntax (addDependentFile, lift, dataToExpQ, runIO)
 
 -- A new quotation must pass the full audit, but cannot affect the GHC
 -- witnesses. Keep their splice upstream of this file dependency.
+operationParameters :: [(Text.Text,Text.Text,Text.Text,[(ClassId,Text.Text)])]
+operationParameters = $(operationBinders >>= dataToExpQ (const Nothing))
+
 pairParameters :: [(Text.Text,Text.Text,Text.Text)]
-pairParameters = $(pairingBinders >>= lift)
+pairParameters = [(k,l,v) | (k,l,v,ms) <- operationParameters,(Zip,"zip") `elem` ms]
 
 bookRecord :: LawRecord
 bookRecord = fst projection

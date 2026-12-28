@@ -92,6 +92,21 @@ Avoid copying the same list of expected names into every layer.
 
 ## Check the atlas
 
+Require exactly one native slot per declared method. Check every pair
+and the laws naming both endpoints. Exercise application and lifting
+as pairing adapters, and separate choice and alignment. Check the actual
+list measurements against independent tables for all four count functions.
+Reject incomplete and unmatched tables. Distinguish an instantiated
+law from a linked law and an observation. Try a choice law at a different
+choice method and exclude a pairing. In the phone and desktop checks,
+switch count families, compare `mzip` with `liftF2`, then with `>>=` in
+Compare. Check the missing identity dictionary on Crosswalk.
+
+The [core checks](src/core/test/Main.hs) exercise unification independently
+of GHC. Reject two equally mistyped sides, a bad third side, an invalid
+application, a constructor mismatch, a bad assumption, self-reference
+and an infinite type. Keep positive cases for local polymorphism.
+
 Check every seed position against the compiled graph and keep the exact
 cube merge fixtures. The [evidence check](test/evidence/Atlas.hs) reifies
 each class method, locates its normal form in the compiled graph and
@@ -192,7 +207,9 @@ when the source uses the same spelling. Require generated counterexamples
 for both suggestions and requirements, and reject missing trial coverage.
 Check the reported violations independently against the typed head keys.
 Compare the pair instances of Apply and Applicative in both directions.
-Require the Monoid gap only from Apply. Change argument positions, repeat
+Require the Monoid gap only from Apply. Check the Semigroup gaps
+independently on pairs and functions. Exercise repeated declarations at
+one head and distinguish both reasons for declining a comparison. Change argument positions, repeat
 a variable, vary a bare assumption and introduce a quantified constraint.
 Reject a nonassociative operation and a monoid as separating models. On
 mobile, swap the comparison and open both candidate lists. The confirmed

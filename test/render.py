@@ -2999,6 +2999,18 @@ def check_atlas(browser, root):
           const names = [...list.querySelectorAll(':scope > li > code')].map(el => el.firstChild.textContent.split('.')[0])
           return names.length > 1 && names.length === new Set(names).size && !list.querySelector('details[open]')
         }""")
+        slots = page.locator('#details [data-bag]').first
+        slots.locator('summary').first.click()
+        slots.locator('[data-parallel=First]').select_option('MonadZip.mzip')
+        slots.locator('[data-parallel=Second]').select_option('Apply.liftF2')
+        assert 'Agreement with Apply pairing' in slots.inner_text()
+        assert 'min on []' in slots.inner_text() and '× on []' in slots.inner_text()
+        for family, inside, outside in [('logical', 'Zip.zip', 'Apply.liftF2'),
+                                         ('arithmetic', 'Apply.liftF2', 'Zip.zip')]:
+            slots.locator('[data-parallel=family]').select_option(family)
+            choices = slots.locator('[data-parallel=First] option').all_text_contents()
+            assert any(inside in v for v in choices) and not any(outside in v for v in choices)
+        slots.locator('summary').first.click()
         more = page.locator("#details .moreMethods").first
         assert not more.locator("code").first.is_visible()
         more.locator("summary").click()
@@ -3425,12 +3437,19 @@ def check_inspector_actions(browser, url):
     assert page.locator('#sec-laws').is_hidden()
     page.locator('#pairNow').press('Enter')
     assert 'Apply' in copy(page.locator('#compare .snippet').first)
+    page.goto(url + '#compare=1&a=MonadZip&b=Monad')
+    report = page.locator('#compare .parallelReport')
+    report.locator('summary').first.click()
+    report.locator('[data-parallel=First]').select_option('MonadZip.mzip')
+    report.locator('[data-parallel=Second]').select_option('Monad.>>=')
+    assert 'No law ties these methods' in report.inner_text()
     page.goto(url + '#compare=1&a=Apply&b=Applicative')
     contexts = page.locator('#compare .contextGaps')
     confirmed = contexts.locator('.contextGap').filter(has_text='Confirmed separator')
     confirmed.wait_for()
     assert 'First Bool' in confirmed.inner_text() and 'Monoid a' in confirmed.inner_text()
     assert 'quantified constraints' in contexts.inner_text()
+    assert 'Checked' in confirmed.inner_text() and 'model/edge/' in confirmed.inner_text()
     for swapped in [False, True]:
         if swapped:
             page.locator('#swap').click()

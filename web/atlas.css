@@ -78,3 +78,17 @@
 .methodList .moreMethods summary {width:fit-content;padding:6px 0;cursor:pointer;font-size:var(--font-sm);line-height:1.6;color:var(--accent)}
 .methodList .moreMethods div {border-left:1px solid var(--border);padding:4px 0 4px 12px}
 .methodList code {overflow-wrap:anywhere;white-space:normal}
+
+.parallelReport {margin:16px 0;min-width:0;overflow-wrap:anywhere;text-align:left}
+.parallelReport summary {cursor:pointer;padding:9px 0;color:var(--accent);font-size:var(--font-sm)}
+.parallelReport details {border-top:1px solid var(--border)}
+.parallelReport code {font:var(--font-sm)/1.55 var(--mono);white-space:normal;overflow-wrap:anywhere}
+.parallelReport select {display:block;width:100%;min-width:0;max-width:100%;min-height:40px;font:inherit;
+  padding:6px;border:1px solid var(--border);border-radius:8px;color:inherit;background:var(--surface)}
+.parallelReport .slotControls {margin:8px 0 14px}
+.slotPicks {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:6px}
+.countSplit>div {display:grid;grid-template-columns:40px 1fr;gap:8px;margin:6px 0;font-size:var(--font-sm)}
+.countSplit b {font:500 var(--font-md) var(--mono);color:var(--accent)}
+.slotAnswers {margin:12px 0;font-size:var(--font-sm)}
+.slotAnswers>span {display:block;font:var(--font-sm)/1.6 var(--mono);color:var(--muted)}
+.slotAnswers details {margin-top:12px}

@@ -36,6 +36,7 @@ library
     Functorium.Operations
     Functorium.Evidence
     Functorium.Atlas
+    Functorium.Parallel
     Functorium.Shapes
     Functorium.Guide
     Functorium.Edges

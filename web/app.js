@@ -2,7 +2,7 @@ import { icon } from './icons.js'
 import { classLabel, codeBlock, esc, fmt, lawMarkup, domainDetails, referenceText } from './markup.js'
 import { bindSheetGestures } from './sheet.js'
 import { setupOperations } from './operations.js'
-import { operationDetails, provisionGraph, tableView } from './atlas.js'
+import { compareMethods, updateParallel, operationDetails, provisionGraph, tableView } from './atlas.js'
 import { byId, pairFor, vertices } from './space.js'
 import { separators, operations, providersOf, slices, entries, pairings, structuralLinks, contrasts, sourceRoots, papers, lawCredits, lawAddress, citationTitle, edition, targetLink, pinLink, quotesFor } from './data.js'
 import { compactLayout, nodeW, nodeH, branches, extraBranches, branchFrame, nearbyFrame } from './branches.js'
@@ -14,6 +14,8 @@ for (const el of $$('[data-icon]')) el.insertAdjacentHTML('afterbegin', icon(el.
 const ids=Object.keys(entries), small=matchMedia('(max-width: 780px)');
 const panel=$('#details'),modal=$('#modal'),canvas=$('#canvas'),plane=$('#plane');
 let state, lastOperation, drawer=false, toastTimer
+document.addEventListener("toggle",updateParallel,true)
+document.addEventListener("change",updateParallel)
 function update(change,replace=false) {
   const old=state
   if (change.point && !('operation' in change)) {
@@ -886,7 +888,7 @@ function renderCompare(){
  $('#compare').innerHTML='<div class="compareInner"><div class="compareTitle"><h1>Compare typeclasses</h1><button class="outline" id="goBack">'+icon('orion')+'Orion</button></div>'+
  '<div class="suggestions">'+contrasts.slice(1,6).map(([l,r])=>'<button data-pair="'+l+','+r+'" class="'+(a===l&&b===r?'on':'')+'">'+l+' <span>/</span> '+r+'</button>').join('')+'</div>'+
  '<div class="pickRow">'+pick(a,'a')+'<button class="iconBtn" id="swap" title="Swap sides" aria-label="Swap sides">'+icon('swap')+'</button>'+pick(b,'b')+'</div>'+
- '<div class="contrast">'+overview(a,b)+'</div>'+compareContexts(a,b)+'<div class="cRow intro">'+data.map(d=>'<div class="col">'+crumb(d)+'<p class="lead">'+esc(d.description)+'</p></div>').join('')+'</div>'+
+ '<div class="contrast">'+overview(a,b)+'</div>'+compareMethods(a,b)+compareContexts(a,b)+'<div class="cRow intro">'+data.map(d=>'<div class="col">'+crumb(d)+'<p class="lead">'+esc(d.description)+'</p></div>').join('')+'</div>'+
  sections.map(section => `<section class="cSection">
    <h2>${icon(section.icon)}${sectionTitle(section, ...data)}</h2>
    <div class="cRow">${data.map(d => `<div class="col">${section.render(d)}</div>`).join('')}</div>

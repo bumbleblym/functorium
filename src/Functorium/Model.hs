@@ -104,7 +104,7 @@ data Atlas = Atlas
   , atlasInteractions :: Value
   , atlasRoundTripCases :: Value
   , atlasContextGaps :: [Value]
-  , atlasDisagreements :: Value
+  , atlasParallel :: Value
   } deriving (Eq, Show, Generic)
 
 contextReport :: [Superclass] -> [Relationship] -> [Value]
@@ -365,13 +365,6 @@ instance FromJSON Catalogue where
       refs <- (obligations ++) . concat <$> traverse links ["binary","unit"]
       unless (refs == nub refs) (fail "Duplicate law in interaction")
       mapM_ (checkLink inst) refs
-    mismatches <- parseJSON (atlasDisagreements (atlas c))
-    forM_ (mismatches :: [Object]) $ \row -> do
-      inst <- row .: "instance"
-      ref <- row .: "law"
-      checkLink inst ref
-      unless (any (\t -> caseSubject t == LawSubject ref && caseInstance t == inst && caseOutcome t == Differs) cases)
-        (fail "Disagreement without counterexample")
     expected <- either (fail . Text.unpack) pure (hierarchy c)
     actual <- h .: "projection"
     unless (actual == toJSON expected) (fail "Inconsistent hierarchy")

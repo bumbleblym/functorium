@@ -7,9 +7,15 @@ import qualified Functorium.Constructions as C
 import Data.List (nub)
 import Functorium.Declarations
 import Functorium.ProposalEvidence
+import qualified Functorium.Slots as S
 
 main :: IO ()
 main = do
+  let table f = [f n m | n <- S.axis,m <- S.axis]
+  unless (map (S.classify . table) [(*),(+),min,max,const] ==
+    [Just S.Times,Just S.Plus,Just S.Minimum,Just S.Maximum,Nothing] &&
+    S.classify (drop 1 (table min)) == Nothing)
+    (fail "Count functions must identify a unique complete table")
   let singleton = checkInputs [False,False] not
       rejected = checkInputs [False,False,True] not
       arrows = experiments (\_ _ _ t -> contrasts t)

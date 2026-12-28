@@ -111,7 +111,7 @@ solve action = fmap (const ()) (run (action >>= foldM (uncurry . unify) M.empty)
 checkTerm :: M.Map Text Ty -> Term Binding -> Ty -> Either Text ()
 checkTerm environment t goal = solve $ do
   (a,cs) <- infer (M.map (ParameterTy . instantiate) environment) t
-  b <- instantiate goal
+  b <- instantiate (case goal of Quant Universal _ _ body -> body; _ -> goal)
   pure ((a,b):cs)
 
 -- The outer quantifiers are rigid. Consume the value binders in the

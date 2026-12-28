@@ -5,7 +5,7 @@
 -- | Evidence about chosen structures is independent of either coordinate graph.
 module Functorium.Interactions
   ( Kind (..), RoundTrips (..), Interaction (..)
-  , interactions, roundTripCases, disagreements, interactionJSON
+  , interactions, roundTripCases, interactionJSON
   ) where
 
 import Data.Aeson (Value, ToJSON (..), object, (.=))
@@ -15,7 +15,7 @@ import qualified Data.Map.Strict as Map
 import Data.Text (Text)
 import qualified Functorium.Declarations as D
 import qualified Functorium.Laws as Book
-import Functorium.Law (LawRef(..), Owner(..), Subject(..), Observation(..), caseOutcome, Outcome(..))
+import Functorium.Law (LawRef(..), Owner(..))
 import Functorium.Edges (operationId)
 import Functorium.Guide (Reference (..), referenceId)
 import qualified Functorium.Model as M
@@ -98,11 +98,3 @@ interactions =
     [law M.Divise "With compatible Divisible",law M.Decide "With compatible Decidable",
      law M.Conclude "Agreement with Decidable"]
     [] Nothing Nothing [Haddock M.Decidable,Haddock M.Divisible,Haddock M.Decide,Haddock M.Conclude] ]
-
--- The comparison names the dictionaries. Only actual failed witnesses
--- create rows in the disagreement index.
-disagreements :: [(Ty,[Text],M.LawIdentifier,M.LawIdentifier,LawRef)]
-disagreements =
-  [ (operationTy productLax,caseInstance t,M.MethodRef M.MonadZip "mzip",M.MethodRef M.Apply "liftF2",ref)
-  | let ref = law M.MonadZip "Agreement with Apply pairing"
-  , t <- Book.lawCases, caseSubject t == LawSubject ref, caseOutcome t == Differs ]

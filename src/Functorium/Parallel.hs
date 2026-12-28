@@ -1,0 +1,175 @@
+{-# LANGUAGE TemplateHaskell, OverloadedStrings, TypeApplications #-}
+-- | Project the typed book onto value slots, independently of the coarser
+-- operation components. A law instance is a question, never a trial.
+module Functorium.Parallel (report, measurements, memberKey, pairing, links) where
+
+import qualified Data.Map.Strict as M
+import Data.Text (Text)
+import Data.Foldable (toList)
+import Data.List (nub,tails)
+import qualified Data.List.NonEmpty as NE
+import Data.Aeson (Value,object,(.=))
+import qualified Functorium.Slots as S
+import qualified Functorium.Declarations as D
+import qualified Functorium.Laws as Book
+import Functorium.Law
+import qualified Functorium.Ty as T
+import Functorium.Ty (Ty(..),Head(..),Tensor(..),Quantifier(..),Binder(..),fun,tensor)
+import Functorium.Evidence (Provision(..),WitnessName(..),derivedProvisions,methodOwners)
+
+measurements :: M.Map S.Method [Int]
+measurements = M.fromList $(S.measureLists)
+
+memberKey :: Text -> Text -> Text
+memberKey c n = c <> "." <> n
+
+label :: S.Method -> Text
+label (c,n) = memberKey (D.classLabel c) n
+
+data Member = Member { owner :: Text, method :: Text, shape :: (Int,Ty), operation :: Text,
+                       original :: Maybe S.Method, source :: Maybe S.Method }
+
+identity :: Member -> Text
+identity m = memberKey (owner m) (method m)
+
+-- Keep the original bags too. Two uniform constructions put application
+-- and binary lifting in the pairing bag without equating arbitrary
+-- isomorphic signatures (in particular, neither choice nor alignment).
+pairing :: Ty -> Maybe (Text,Ty)
+pairing (Quant Universal (f:x:y:more) [] t)
+  | t == fun (fun a (fun b d)) (fun (wrap a) (fun (wrap b) (wrap d))), length more == 1 =
+      Just ("lift (,)",pair)
+  | t == fun (wrap (fun a b)) (fun (wrap a) (wrap b)), null more =
+      Just ("apply after fmap (,)",pair)
+  where
+    v (Binder n _) = App (Var n) []
+    wrap z = case f of Binder n _ -> App (Var n) [z]
+    a = v x
+    b = v y
+    d = case more of [z] -> v z; _ -> T.unit Product
+    pair = T.quantifyTy Universal [f,x,y] (fun (wrap a) (fun (wrap b) (wrap (tensor Product a b))))
+pairing _ = Nothing
+
+book :: M.Map LawRef Law
+book = termIndex [(k,ls) | (k,_,ls) <- Book.book]
+
+-- Index actual co-occurrence once, including mixed laws across different
+-- bags. A specialised dictionary does not stand for the bound receiver.
+mentions :: M.Map S.Method (M.Map LawRef Law)
+mentions = M.fromListWith M.union
+  [((c,n),M.singleton ref l) | (ref,l) <- M.toList book, MethodRef c n <- toList l]
+
+links :: S.Method -> S.Method -> [LawRef]
+links a b = M.keys (M.intersection (at a) (at b))
+  where at m = M.findWithDefault M.empty m mentions
+
+claims :: [Proposal]
+claims = [p | e <- editorial r ++ concatMap readingEntries (lawReadings r),
+              Proposes p <- [docDisposition e]]
+  where r = Book.bookRecord
+
+-- A traversal effect is a predicate on the method's own quantified
+-- constructor. Compare the underlying operations without that predicate.
+effect :: Ty -> Maybe (T.Name,T.Name,Ty)
+effect (Quant Universal bs [T.Class c [App (Var n) []]] t)
+  | any (\b -> case b of Binder v (T.Arrow _ T.Type T.Type) -> v == n; _ -> False) bs =
+      Just (c,n,Quant Universal bs [] t)
+effect _ = Nothing
+
+-- Instantiate a law-set operation parameter. Binding validation has
+-- already ruled out shadowing. Remove the consumed binder, keeping all
+-- other premises and the original chain of equalities.
+fill :: Text -> LawIdentifier -> Law -> Law
+fill v op (Law n ps ts) = Law n (concatMap premise ps) (fmap term ts)
+  where
+    term (Variable x) | x == v = Ref op
+    term (f :@ a) = term f :@ term a
+    term (Lambda args t) = Lambda args (term t)
+    term t = t
+    premise (ForAll xs) = maybe [] (pure . ForAll) (NE.nonEmpty (filter (/=v) (toList xs)))
+    premise (Define x t) = [Define x (term t)]
+    premise (Assuming a b) = [Assuming (term a) (term b)]
+    premise (Strict t) = [Strict (term t)]
+    premise (Transformation k t) = [Transformation k (term t)]
+
+report :: (Ty -> Text) -> Value
+report key = object ["bags" .= map bag (M.toAscList groups),
+  "members" .= M.map describe members, "lengths" .= S.axis,
+  "mixed" .= mixed, "effects" .= effects]
+  where
+    operations = M.fromList [((c,D.methodLabel (D.MethodDecl n t)),key t) | ((t,(c,n)),_) <- methodOwners]
+    native = [Member (D.classLabel c) n ty (operations M.! m) (Just m) Nothing
+             | (m@(c,n),ty) <- M.toList S.signatures]
+    extra = [Member (D.classLabel c) n (1,t) (key t) Nothing Nothing
+            | Provision c t (WitnessName n) <- derivedProvisions]
+    supplied = [(target,(c,n)) | ProvidesSlot target c n <- claims]
+    provide target m@(_,n) = Member target n (S.signatures M.! m) (operations M.! m) Nothing (Just m)
+    proposed = [provide target m | (target,m) <- supplied]
+    fillers = [(target,c,b) | FillSlot target c b <- claims]
+    -- Rebindings of a dictionary method may share the spelling of a
+    -- declaration. Keep the declaration as the canonical member.
+    filled = [provide target m | (target,_,b) <- fillers, m <- case b of
+                  ViaMethod d n -> [(d,n)]
+                  ViaZip z -> [p | (k,p) <- supplied, k == z || any (parent z k) claims]
+                  _ -> []]
+    parent z k (ParentsOf p ps) = p == z && k `elem` ps
+    parent _ _ _ = False
+    walks = [(target,c,e) | (target,c,ViaEffect e) <- fillers]
+    templates = [(m,tag,v,t) | m <- native, Just (c,_) <- [original m],
+                  (base,d,e) <- walks, c == d, D.classLabel c == base,
+                  Just (tag,v,t) <- [effect (snd (shape m))],T.nameText tag == e]
+    adapted = [m {owner = target, shape = (arity,Quant Universal bs [T.Class e [App (Var v) []]] t),
+                  original = Nothing,source = Just p}
+              | (target,c,effectName) <- walks, Just e <- [T.mkName effectName],
+                (m,_,v,Quant _ bs _ t) <- templates, Just p@(d,_) <- [original m], c == d,
+                let arity = fst (shape m)]
+    members = M.fromList [(identity m,m) | m <- adapted ++ filled ++ proposed ++ extra ++ native]
+    direct = [(shape m,[(m,Nothing)]) | m <- M.elems members]
+    conversions = [((1,t),[(m,Just how)]) | m <- native, (1,u) <- [shape m], Just (how,t) <- [pairing u]]
+    groups = M.fromListWith (flip (++)) (direct ++ conversions)
+    count m = original m >>= (`M.lookup` measurements) >>= S.classify
+    symbol k = case k of S.Times -> "×"; S.Plus -> "+"; S.Minimum -> "min"; S.Maximum -> "max" :: Text
+    describe m = object $ ["class" .= owner m, "name" .= method m, "operation" .= operation m,
+      "basis" .= (case (original m,source m) of
+           (Just _,_) -> "declared"; (_,Just _) -> "slot"; _ -> "derived" :: Text)] ++
+      ["source" .= label k | Just k <- [source m]] ++
+      ["count" .= symbol k | Just k <- [count m]] ++
+      ["observed" .= values | Just k <- [original m], Just values <- [M.lookup k measurements]]
+    bag ((arity,t),rows) =
+      let ms = map fst rows
+          subset ks = [identity m | m <- ms,Just k <- [count m],k `elem` ks]
+      in object ["signature" .= T.renderTy (snd (T.splitUniversal t)), "arity" .= arity,
+          "members" .= map identity ms, "adapters" .= M.fromList [(identity m,a) | (m,Just a) <- rows],
+          "logical" .= subset [S.Minimum,S.Maximum], "arithmetic" .= subset [S.Times,S.Plus],
+          "parameters" .= [object ["law" .= r,"binder" .= v,"to" .= identity m,
+                                "printed" .= equation (fill v (MethodRef c n) (book M.! r))]
+                         | (k,l,v,choices) <- Book.operationParameters, m <- ms, shape m == (arity,t),
+                           Just p@(c,n) <- [original m], p `elem` choices,
+                           let r = LawRef (SetOwner (ExternalSet k)) l],
+          "pairs" .= [pair (arity,t) a b | a:rest <- tails ms, b <- rest]]
+    pair signature a b = object ["left" .= identity a, "right" .= identity b,
+      "laws" .= [r | Just x <- [original a], Just y <- [original b], r <- links x y],
+      "instances" .= [j | shape a == signature,j <- instances a b ++ instances b a],
+      "runs" .= nub [n | (m,k) <- [(a,b),(b,a)], let n = owner m,
+                       M.member n (slotRuns Book.bookRecord), source m == original k, source m /= Nothing]]
+    instances a b =
+      [object ["from" .= identity a, "to" .= identity b,"law" .= ref,
+               "printed" .= equation (fmap replace law)]
+      | Just x <- [original a], shape a == shape b,
+        let replace (MethodRef c n) | (c,n) == x = case original b of
+              Just (d,v) -> MethodRef d v
+              Nothing -> Local (identity b)
+            replace r = r
+      , (ref,law) <- M.toList (M.findWithDefault M.empty x mentions)]
+    mixed = [object ["left" .= label a,"right" .= label b,"laws" .= refs]
+            | a:rest <- tails (M.keys mentions), b <- rest,
+              S.signatures M.! a /= S.signatures M.! b, let refs = links a b, not (null refs)]
+    -- Recover the identity constructor from h C ≡ C in the family's
+    -- own book. No concrete effect, method or class is named here.
+    identities p@(c,n) = nub [i | Law _ [] (Conclusion (Ref (MethodRef d v) :@ Ref b@(Builtin i _)) (Ref u) []) <-
+                                  M.elems (M.findWithDefault M.empty p mentions), d == c,v == n,u == b]
+    effects = [object ["family" .= identity m, "method" .= identity n, "effect" .= T.nameText tag,
+                    "missingIdentities" .= [i | i <- identities p,not (any ((==[i]) . D.headLabel) (D.instanceDecls d))],
+                    "laws" .= M.keys (M.findWithDefault M.empty p mentions)]
+              | (m,_,_,t) <- templates, Just p <- [original m], n <- native, n' <- [snd (shape n)],
+                Just (tag,_,u) <- [effect n'], u == t, d <- D.declarations, D.className (D.classId d) == tag]

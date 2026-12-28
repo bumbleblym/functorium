@@ -1,4 +1,4 @@
-import { atlas, operations, operationsOf, providersOf, slices } from './data.js'
+import { catalogue, lawAddress, atlas, operations, operationsOf, providersOf, slices } from './data.js'
 import { byId, charts } from './space.js'
 import { classLabel, esc, highlight } from './markup.js'
 import { icon } from './icons.js'
@@ -88,7 +88,7 @@ export function operationDetails(id, inOrion = false) {
     <h4>Providers</h4><div class="providerLinks">${links(op.providers) || 'No single class provider recorded'}</div>
     <div class="places">${places.join('') || 'Outside the named slices'}
     ${inOrion ? '' : operationLink(id,'View providers in Orion','inspect')}</div>
-    ${restatements(id)}${disagreements(id)}</section>`
+    ${restatements(id)}${parallelReport(id)}${disagreements(id)}</section>`
 }
 
 // One-hop provision graph beside the stable superclass plane. Group parallel
@@ -129,4 +129,113 @@ export function tableView(slice, cls, selected) {
       ? 'Strong marks actions using both directions. A + joins requirements on the same constructor.'
       : 'Strong requires inverse maps in both directions.'}</p>
     ${slice.rows.some(r => r.operation === selected) ? operationDetails(selected) : ''}`
+}
+
+// A slot is finer than an operation component. Adapted members retain
+// their original method identity, so labels, counts and trials agree.
+const {bags, members, effects, mixed, lengths} = atlas.parallel
+const parallel = new Map()
+for (const pair of [...bags.flatMap(b=>b.pairs),...mixed]) {
+  for (const [a,b] of [[pair.left,pair.right],[pair.right,pair.left]]) {
+    if (!parallel.has(a)) parallel.set(a,new Map())
+    const row=parallel.get(a).get(b)
+    if (!row || pair.instances?.length || pair.runs?.length) parallel.get(a).set(b,pair)
+  }
+}
+export function parallelPair(a,b) {
+  return parallel.get(a)?.get(b) ?? {left:a,right:b,laws:[],instances:[],runs:[]}
+}
+
+const picker = (title,key,choices,selected)=>`<select aria-label="${title}" data-parallel="${key}">${choices.map(([id,label])=>
+  `<option value="${esc(id)}"${id===selected?' selected':''}>${esc(label)}</option>`).join('')}</select>`
+const methodPicker = (side,ids,value)=>picker(side+' method',side,ids.map(id=>
+  [id,id+(members[id].count?' · '+members[id].count:'')]),value)
+const lawTitle = r=>esc(lawAddress(r).join(' · '))
+
+function answer(a,b,bag) {
+  if (!a || !b) return ''
+  const p=parallelPair(a,b)
+  const claims=p.laws.map(r=>{
+    const [id,name]=lawAddress(r)
+    const ls=catalogue.concepts[id]?.laws ?? catalogue.lawSets.find(s=>s.id===id)?.conditions
+    const law=ls?.find(l=>l.name===name)
+    return `<p>${lawTitle(r)}</p><code>${esc(law.equation)}</code>`
+  })
+  const checks=(p.runs??[]).map(k=>{
+    const slot=catalogue.slots.get(k)
+    return `<p>${esc(k)} · ${[...slot.results].map(([name,t])=>esc(name)+' '+esc(t.result)).join(', ')}</p>`
+  })
+  const questions=[...(p.instances??[]),...(bag?.parameters??[]).filter(t=>t.to===a || t.to===b)]
+  const changes=questions.map(({law,from,binder,to,printed})=>
+    `<p>${lawTitle(law)} · ${esc(from??binder)} → ${esc(to)}</p><code>${esc(printed)}</code>`)
+  const counts=[...new Set([a,b])].map(k=>{
+    const how=bag?.adapters[k]
+    return `<span>${esc(k)}${how?' · '+esc(how):''}${members[k].count?' · '+members[k].count+' on []':''}</span>`
+  })
+  return `<div class="slotAnswers">${counts.join('')}
+    ${claims.join('') || (checks.length?'':'<p>No law ties these methods.</p>')}${checks.join('')}
+    ${changes.length?`<details><summary>Typed substitutions (${changes.length})</summary>
+      <p>These equations still need evidence at the new slot.</p>${changes.join('')}</details>`:''}</div>`
+}
+
+function pairControls(xs,ys,bag,a,b) {
+  if (!xs.length) return ''
+  if (!xs.includes(a)) a=xs[0]
+  const others=ys.filter(k=>k!==a)
+  if (!others.includes(b)) b=others[0]
+  return `<div class="slotPicks">${methodPicker('First',xs,a)}${others.length?methodPicker('Second',others,b):''}</div>
+    <div aria-live="polite">${b?answer(a,b,bag):'One method in this selection.'}</div>`
+}
+
+export function parallelReport(id) {
+  const visible=k=>members[k].operation===id
+  const rows=bags.filter(b=>b.members.some(visible)).sort((a,b)=>b.members.length-a.members.length)
+  const counts=new Map()
+  for (const bag of rows) for (const k of [...bag.arithmetic,...bag.logical]) {
+    if (!visible(k)) continue
+    const f=members[k].count
+    if (!counts.has(f)) counts.set(f,new Set())
+    counts.get(f).add(members[k].class)
+  }
+  const split=[...counts].map(([f,cs])=>
+    `<div><b>${f}</b> ${esc([...cs].join(', '))}</div>`).join('')
+  const limits=effects.filter(e=>visible(e.method)&&e.missingIdentities.length).map(e=>
+    `<p>${esc(e.method)} has the shape of ${esc(e.family)} at ${esc(e.effect)}.
+    Its identity law cannot be instantiated. There is no ${esc(e.effect)} instance for ${esc(e.missingIdentities.join(', '))}.</p>`).join('')
+  if (!rows.length || (!split && !limits && !rows.some(b=>b.pairs.length))) return ''
+  return `<section class="parallelReport"><h4>Parallel slots</h4>
+    ${split?`<div class="countSplit">${split}</div><p>List positions for both input lengths ${lengths[0]}–${lengths.at(-1)}. Only measured methods are classified.</p>`:''}
+    ${limits}${rows.map(b=>{
+      const sides=[['all','All methods'],...['arithmetic','logical'].filter(k=>b[k].length)
+        .map(k=>[k,k==='logical'?'Logical · idempotent':'Arithmetic · sum or product'])]
+      return `<details data-bag="${bags.indexOf(b)}"><summary><code>${esc(b.signature)}</code> · ${b.members.length}</summary>
+        ${sides.length>1?picker('Count family','family',sides,'all'):''}
+        <div class="slotControls"></div></details>`
+    }).join('')}</section>`
+}
+
+export function compareMethods(a,b) {
+  const has=c=>Object.values(members).some(m=>m.class===c)
+  if (!has(a)||!has(b)||a===b) return ''
+  return `<details class="parallelReport" data-left-class="${esc(a)}" data-right-class="${esc(b)}">
+    <summary>Compare methods and laws</summary><div class="slotControls"></div></details>`
+}
+
+// Only the open disclosure needs method lists and formatted equations.
+export function updateParallel(event) {
+  const el=event.target
+  const panel=el.closest('details[data-bag],details[data-left-class]')
+  if (!panel || !panel.open || (event.type==='toggle'?panel!==el:!el.dataset.parallel)) return
+  const {bag:i,leftClass,rightClass}=panel.dataset
+  const bag=bags[i]
+  const value=k=>panel.querySelector(`[data-parallel="${k}"]`)?.value
+  const ids=c=>bag?(bag[value('family')]??bag.members):Object.keys(members).filter(k=>members[k].class===c)
+  const xs=ids(leftClass),ys=ids(rightClass)
+  const controls=panel.querySelector('.slotControls')
+  if (el.dataset.parallel==='Second') {
+    controls.querySelector('[aria-live]').innerHTML=answer(value('First'),value('Second'),bag)
+    return
+  }
+  controls.innerHTML=pairControls(xs,ys,bag,value('First'),value('Second'))
+  if (el.dataset.parallel==='First') controls.querySelector('select').focus({preventScroll:true})
 }
