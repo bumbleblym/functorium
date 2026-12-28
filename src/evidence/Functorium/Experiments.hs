@@ -1,4 +1,4 @@
-{-# LANGUAGE DeriveFunctor, OverloadedStrings, PackageImports #-}
+{-# LANGUAGE DeriveFoldable, DeriveFunctor, OverloadedStrings, PackageImports #-}
 -- | Finite observations beyond the class law probes. A negative observation
 -- needs an actual failing input. No finite sample proves a general identity.
 module Functorium.Experiments (Experiment(..), trials, validate, observation) where
@@ -10,19 +10,20 @@ import Control.Monad.Zip (mzip)
 import Control.Comonad ((<@>))
 import Control.Applicative (ZipList(..), (<|>))
 import Data.Functor.Const (Const(..))
-import Data.Crosswalk (crosswalk)
+import Data.Crosswalk (Crosswalk(..))
+import Data.Functor.Compose (Compose(..))
 import Data.Functor.Contravariant (Comparison(..), Equivalence(..), Op(..), Predicate(..))
 import "semigroupoids" Data.Functor.Contravariant.Divise (divise)
 import Data.List (permutations, subsequences)
 import Data.List.NonEmpty (NonEmpty(..))
 import qualified Data.Map.Strict as M
-import Data.Semialign (align)
+import Data.Semialign (align,alignWith,nil)
 import Data.Semigroup (Max(..), Sum(..))
 import qualified Data.Sequence as Seq
 import qualified Data.Set as S
 import Data.Text (Text)
 import qualified Data.Text as T
-import Data.These (These(..))
+import Data.These (These(..),these)
 import qualified Data.Zip as Z
 
 -- A candidate dictionary on this carrier only. Exercise its actual
@@ -30,6 +31,20 @@ import qualified Data.Zip as Z
 newtype Repaired a = Repaired (Cofree Maybe a) deriving (Functor,Eq)
 instance Apply Repaired where
   Repaired p <.> Repaired x = Repaired (ap p x)
+
+-- Keep an empty inner row wherever the whole walk produces an effect.
+-- Its replacement payload is never observed. No point or chosen value
+-- is available when every effect is nil, exactly as Empty requires.
+newtype Padded t u a = Padded (Compose t u a) deriving (Functor,Foldable)
+instance (Crosswalk t,Crosswalk u) => Crosswalk (Padded t u) where
+  sequenceL (Padded whole@(Compose rows)) = Padded . Compose <$> crosswalk visit rows
+    where
+      seed = foldr (alignWith (these id id const)) nil whole
+      visit row | null row = (\a -> a <$ row) <$> seed
+                | otherwise = sequenceL row
+
+unpad :: Padded t u a -> Compose t u a
+unpad (Padded x) = x
 
 data Experiment = Experiment Text Text Int (Maybe Text) Bool deriving (Show,Eq)
 
@@ -82,6 +97,8 @@ trials =
       lens = [0..24] :: [Int]
       pos = drop 1 lens
       opts = Nothing:map Just bits
+      nested = [Compose xs | n <- [0..3::Int], xs <- sequence (replicate n opts)]
+      identityAt walk x = walk x == if null x then Nothing else Just x
       chain (a:|as) = foldr (\b rest -> b :< Just rest) (last (a:as) :< Nothing) (init (a:as))
       total a = M.fromList [(k,a) | k<-bits]
       units point v = (fst <$> Z.zip v (point ()))==v && (snd <$> Z.zip (point ()) v)==v
@@ -152,6 +169,16 @@ trials =
       (\(x,y,z)->let op a _=a; extend f as=f as <$ as in
         op (op x y) z==op x (op y z) && extend length (extend reverse x)==extend (length . extend reverse) x &&
         (fmap fst (liftPair x y),fmap snd (liftPair x y))==unzip (liftPair x y))
+  , observation "compose-stock" "Standard Compose on lists of 0–3 optional Booleans" False nested
+      (identityAt (crosswalk Just))
+  , observation "compose-padded" "Padded Compose on lists of 0–3 optional Booleans" True nested
+      (identityAt (fmap unpad . crosswalk Just . Padded))
+  , observation "compose-laws" "Empty and Mapping for padded Compose, all Boolean to optional Boolean functions" True
+      [(x,f,t) | x <- nested, (f,t) <- pairs opts] (\(x,f,t) ->
+        let g b = if b then t else f
+            walk h = unpad <$> crosswalk h (Padded x)
+        in walk (const (Nothing :: Maybe Bool)) == Nothing &&
+           walk g == fmap unpad (sequenceL (g <$> Padded x)))
   , observation "nil-countermodel" "Both operations return nil on nonempty Boolean lists" True (drop 1 ls)
       (independent (\_ _ -> Nothing) False True)
   , observation "nil-sequence" "Standard crosswalk with sequenceL constantly nil on nonempty Boolean lists" True (drop 1 ls)

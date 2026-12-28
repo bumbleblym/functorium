@@ -110,6 +110,12 @@ assert(find('note/coherence').lines.some(l=>l.includes('StoreT')))
 assert(find('note/ownership').lines.some(l=>/exception.*ErrorCall/.test(l)))
 assert(find('note/cofree-point').lines.some(l=>/Nothing/.test(l)))
 const point=find('note/crosswalk-independent').children.find(n=>n.id==='note/crosswalk-just')
+assert(point.example.includes('Compose [Nothing, Just ()]') && point.text.includes('shared seed'))
+assert(findings.experiments['compose-stock'].counterexample)
+for(const name of ['compose-laws','compose-padded']){
+  const test=findings.experiments[name]
+  assert(!test.counterexample && test.cases>1 && point.lines.some(x=>x.includes(test.domain)))
+}
 assert(point.text.includes('crosswalk1 Just')&&point.lines.some(x=>x.includes('shape differs')))
 assert(!find('note/shape-only')&&find('note/old-zip').children.some(c=>c.id==='note/shape-only'))
 assert.match(find('note/square-zero').example,/data Jet[\s\S]*liftA2 \(,\)/)
@@ -124,6 +130,10 @@ for(const {ref} of c.reports){
   const address=lawAddress(ref),summary=result(address)
   const key=JSON.stringify(address)
   const attempts=c.lawCases.filter(t=>JSON.stringify(lawAddress(t.law))===key)
+  for(const t of attempts.filter(t=>t.scope.kind==='genericProbe')){
+    const {label,reason}=t.judgement
+    assert(summary.dispositions.some(s=>s.includes(label)&&s.includes(t.instance)&&s.includes(reason)))
+  }
   const heads=lawBook.trials.find(([r])=>JSON.stringify(lawAddress(r))===key)?.[1]??[]
   const failed=new Set(attempts.filter(t=>t.outcome==='Differs').map(t=>JSON.stringify(t.head)))
   const generic=lawBook.shapeTrials.filter(t=>JSON.stringify(lawAddress(t.law))===key&&!t.prefixes)

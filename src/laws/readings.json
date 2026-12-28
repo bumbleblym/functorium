@@ -21201,6 +21201,193 @@
             "notes": [],
             "references": []
           }
+        },
+        {
+          "date": "2026-12-28T12:40:00Z",
+          "entry": {
+            "quotationText": "Alt names particular instances for left catch. Concatenation retains alternatives, last choice can replace the first value, and composed choice can change the outer shape. None of these heads is named.",
+            "attributions": [
+              [{"kind": "lawAt", "contents": [{"lawOwner": {"class": "Alt"}, "lawName": "Left catch"}, {"kind": "heads", "contents": [["base:Data.List.List"]]}, "Strictly"]}, {"attitude": "States", "polarity": "Fails", "disposition": "NotRequired"}],
+              [{"kind": "lawAt", "contents": [{"lawOwner": {"class": "Alt"}, "lawName": "Left catch"}, {"kind": "heads", "contents": [["base:Data.List.NonEmpty.NonEmpty"]]}, "Strictly"]}, {"attitude": "States", "polarity": "Fails", "disposition": "NotRequired"}],
+              [{"kind": "lawAt", "contents": [{"lawOwner": {"class": "Alt"}, "lawName": "Left catch"}, {"kind": "heads", "contents": [["containers:Data.Sequence.Seq"]]}, "Strictly"]}, {"attitude": "States", "polarity": "Fails", "disposition": "NotRequired"}],
+              [{"kind": "lawAt", "contents": [{"lawOwner": {"class": "Alt"}, "lawName": "Left catch"}, {"kind": "heads", "contents": [["nonempty-containers:Data.Sequence.NonEmpty.NESeq"]]}, "Strictly"]}, {"attitude": "States", "polarity": "Fails", "disposition": "NotRequired"}],
+              [{"kind": "lawAt", "contents": [{"lawOwner": {"class": "Alt"}, "lawName": "Left catch"}, {"kind": "heads", "contents": [["base:Data.Monoid.Last"]]}, "Strictly"]}, {"attitude": "States", "polarity": "Fails", "disposition": "NotRequired"}],
+              [{"kind": "lawAt", "contents": [{"lawOwner": {"class": "Alt"}, "lawName": "Left catch"}, {"kind": "heads", "contents": [["base:Data.Semigroup.Last"]]}, "Strictly"]}, {"attitude": "States", "polarity": "Fails", "disposition": "NotRequired"}],
+              [{"kind": "lawAt", "contents": [{"lawOwner": {"class": "Alt"}, "lawName": "Left catch"}, {"kind": "heads", "contents": [["base:Data.Functor.Compose.Compose a b"]]}, "Strictly"]}, {"attitude": "States", "polarity": "Fails", "disposition": "NotRequired"}]
+            ],
+            "notes": [],
+            "references": []
+          }
+        },
+        {
+          "date": "2026-12-28T12:40:01Z",
+          "entry": {
+            "quotationText": "Alt discusses choice between functions. Moving choice between arguments through application is stronger. Multiple functions can reorder positions or change a nested shape. ExceptT can duplicate a diagnostic. Restrict this extension to products that preserve the chosen sum in that argument.",
+            "attributions": [
+              [{"kind": "lawAt", "contents": [{"lawOwner": {"class": "Alt"}, "lawName": "Distribution over argument choice"}, {"kind": "heads", "contents": [["base:Data.List.List"]]}, "Strictly"]}, {"attitude": "States", "polarity": "Fails", "disposition": "LawBoundary"}],
+              [{"kind": "lawAt", "contents": [{"lawOwner": {"class": "Alt"}, "lawName": "Distribution over argument choice"}, {"kind": "heads", "contents": [["base:Data.List.NonEmpty.NonEmpty"]]}, "Strictly"]}, {"attitude": "States", "polarity": "Fails", "disposition": "LawBoundary"}],
+              [{"kind": "lawAt", "contents": [{"lawOwner": {"class": "Alt"}, "lawName": "Distribution over argument choice"}, {"kind": "heads", "contents": [["containers:Data.Sequence.Seq"]]}, "Strictly"]}, {"attitude": "States", "polarity": "Fails", "disposition": "LawBoundary"}],
+              [{"kind": "lawAt", "contents": [{"lawOwner": {"class": "Alt"}, "lawName": "Distribution over argument choice"}, {"kind": "heads", "contents": [["nonempty-containers:Data.Sequence.NonEmpty.NESeq"]]}, "Strictly"]}, {"attitude": "States", "polarity": "Fails", "disposition": "LawBoundary"}],
+              [{"kind": "lawAt", "contents": [{"lawOwner": {"class": "Alt"}, "lawName": "Distribution over argument choice"}, {"kind": "heads", "contents": [["transformers:Control.Monad.Trans.Except.ExceptT a b"]]}, "Strictly"]}, {"attitude": "States", "polarity": "Fails", "disposition": "LawBoundary"}],
+              [{"kind": "lawAt", "contents": [{"lawOwner": {"class": "Alt"}, "lawName": "Distribution over argument choice"}, {"kind": "heads", "contents": [["base:Data.Functor.Compose.Compose a b"]]}, "Strictly"]}, {"attitude": "States", "polarity": "Fails", "disposition": "LawBoundary"}]
+            ],
+            "notes": [],
+            "references": []
+          }
+        },
+        {
+          "date": "2026-12-28T12:40:02Z",
+          "entry": {
+            "quotationText": "Alt proposes Bind and Monad variants of an ideal distributivity law. A biased choice can discard a fallback before the continuation fails. For maps the loss happens at one key. For Either and ExceptT the two failures can carry different errors. These are limits of the extension, not breaches of associativity or mapping.",
+            "attributions": [
+              [{"kind": "lawAt", "contents": [{"lawOwner": {"class": "Alt"}, "lawName": "Right distribution with Bind"}, {"kind": "heads", "contents": [["base:Prelude.Maybe"]]}, "Strictly"]}, {"attitude": "States", "polarity": "Fails", "disposition": "NotRequired"}],
+              [{"kind": "lawAt", "contents": [{"lawOwner": {"class": "Alt"}, "lawName": "Right distribution with Monad"}, {"kind": "heads", "contents": [["base:Prelude.Maybe"]]}, "Strictly"]}, {"attitude": "States", "polarity": "Fails", "disposition": "NotRequired"}],
+              [{"kind": "lawAt", "contents": [{"lawOwner": {"class": "Alt"}, "lawName": "Right distribution with Bind"}, {"kind": "heads", "contents": [["containers:Data.Map.Map a"]]}, "Strictly"]}, {"attitude": "States", "polarity": "Fails", "disposition": "NotRequired"}],
+              [{"kind": "lawAt", "contents": [{"lawOwner": {"class": "Alt"}, "lawName": "Right distribution with Bind"}, {"kind": "heads", "contents": [["containers:Data.IntMap.IntMap"]]}, "Strictly"]}, {"attitude": "States", "polarity": "Fails", "disposition": "NotRequired"}],
+              [{"kind": "lawAt", "contents": [{"lawOwner": {"class": "Alt"}, "lawName": "Right distribution with Bind"}, {"kind": "heads", "contents": [["unordered-containers:Data.HashMap.Lazy.HashMap a"]]}, "Strictly"]}, {"attitude": "States", "polarity": "Fails", "disposition": "NotRequired"}],
+              [{"kind": "lawAt", "contents": [{"lawOwner": {"class": "Alt"}, "lawName": "Right distribution with Bind"}, {"kind": "heads", "contents": [["transformers:Control.Monad.Trans.Maybe.MaybeT a"]]}, "Strictly"]}, {"attitude": "States", "polarity": "Fails", "disposition": "NotRequired"}],
+              [{"kind": "lawAt", "contents": [{"lawOwner": {"class": "Alt"}, "lawName": "Right distribution with Monad"}, {"kind": "heads", "contents": [["transformers:Control.Monad.Trans.Maybe.MaybeT a"]]}, "Strictly"]}, {"attitude": "States", "polarity": "Fails", "disposition": "NotRequired"}],
+              [{"kind": "lawAt", "contents": [{"lawOwner": {"class": "Alt"}, "lawName": "Right distribution with Bind"}, {"kind": "heads", "contents": [["base:Data.Monoid.First"]]}, "Strictly"]}, {"attitude": "States", "polarity": "Fails", "disposition": "NotRequired"}],
+              [{"kind": "lawAt", "contents": [{"lawOwner": {"class": "Alt"}, "lawName": "Right distribution with Monad"}, {"kind": "heads", "contents": [["base:Data.Monoid.First"]]}, "Strictly"]}, {"attitude": "States", "polarity": "Fails", "disposition": "NotRequired"}],
+              [{"kind": "lawAt", "contents": [{"lawOwner": {"class": "Alt"}, "lawName": "Right distribution with Bind"}, {"kind": "heads", "contents": [["base:Data.Monoid.Last"]]}, "Strictly"]}, {"attitude": "States", "polarity": "Fails", "disposition": "NotRequired"}],
+              [{"kind": "lawAt", "contents": [{"lawOwner": {"class": "Alt"}, "lawName": "Right distribution with Monad"}, {"kind": "heads", "contents": [["base:Data.Monoid.Last"]]}, "Strictly"]}, {"attitude": "States", "polarity": "Fails", "disposition": "NotRequired"}],
+              [{"kind": "lawAt", "contents": [{"lawOwner": {"class": "Alt"}, "lawName": "Right distribution with Bind"}, {"kind": "heads", "contents": [["Either a"]]}, "Strictly"]}, {"attitude": "States", "polarity": "Fails", "disposition": "NotRequired"}],
+              [{"kind": "lawAt", "contents": [{"lawOwner": {"class": "Alt"}, "lawName": "Right distribution with Monad"}, {"kind": "heads", "contents": [["Either a"]]}, "Strictly"]}, {"attitude": "States", "polarity": "Fails", "disposition": "NotRequired"}],
+              [{"kind": "lawAt", "contents": [{"lawOwner": {"class": "Alt"}, "lawName": "Right distribution with Bind"}, {"kind": "heads", "contents": [["transformers:Control.Monad.Trans.Except.ExceptT a b"]]}, "Strictly"]}, {"attitude": "States", "polarity": "Fails", "disposition": "NotRequired"}],
+              [{"kind": "lawAt", "contents": [{"lawOwner": {"class": "Alt"}, "lawName": "Right distribution with Monad"}, {"kind": "heads", "contents": [["transformers:Control.Monad.Trans.Except.ExceptT a b"]]}, "Strictly"]}, {"attitude": "States", "polarity": "Fails", "disposition": "NotRequired"}]
+            ],
+            "notes": [],
+            "references": []
+          }
+        },
+        {
+          "date": "2026-12-28T12:40:03Z",
+          "entry": {
+            "quotationText": "Both diagonal projections are required by keys. Its Maybe zip throws on Nothing, including beneath Cofree and both composition wrappers. Returning Nothing at that branch restores the empty diagonal.",
+            "attributions": [
+              [{"kind": "lawAt", "contents": [{"lawOwner": {"class": "Key.Zip"}, "lawName": "Right projection"}, {"kind": "heads", "contents": [["base:Prelude.Maybe"]]}, "Strictly"]}, {"attitude": "States", "polarity": "Fails", "disposition": "RefutedInstance"}],
+              [{"kind": "lawAt", "contents": [{"lawOwner": {"class": "Key.Zip"}, "lawName": "Left projection"}, {"kind": "heads", "contents": [["base:Prelude.Maybe"]]}, "Strictly"]}, {"attitude": "States", "polarity": "Fails", "disposition": "RefutedInstance"}],
+              [{"kind": "lawAt", "contents": [{"lawOwner": {"class": "Key.Zip"}, "lawName": "Right projection"}, {"kind": "heads", "contents": [["free:Control.Comonad.Cofree.Cofree a"]]}, "Strictly"]}, {"attitude": "States", "polarity": "Fails", "disposition": "RefutedInstance"}],
+              [{"kind": "lawAt", "contents": [{"lawOwner": {"class": "Key.Zip"}, "lawName": "Left projection"}, {"kind": "heads", "contents": [["free:Control.Comonad.Cofree.Cofree a"]]}, "Strictly"]}, {"attitude": "States", "polarity": "Fails", "disposition": "RefutedInstance"}],
+              [{"kind": "lawAt", "contents": [{"lawOwner": {"class": "Key.Zip"}, "lawName": "Right projection"}, {"kind": "heads", "contents": [["base:Data.Functor.Compose.Compose a b"]]}, "Strictly"]}, {"attitude": "States", "polarity": "Fails", "disposition": "RefutedInstance"}],
+              [{"kind": "lawAt", "contents": [{"lawOwner": {"class": "Key.Zip"}, "lawName": "Left projection"}, {"kind": "heads", "contents": [["base:Data.Functor.Compose.Compose a b"]]}, "Strictly"]}, {"attitude": "States", "polarity": "Fails", "disposition": "RefutedInstance"}],
+              [{"kind": "lawAt", "contents": [{"lawOwner": {"class": "Key.Zip"}, "lawName": "Right projection"}, {"kind": "heads", "contents": [["base:GHC.Generics.:.: a b"]]}, "Strictly"]}, {"attitude": "States", "polarity": "Fails", "disposition": "RefutedInstance"}],
+              [{"kind": "lawAt", "contents": [{"lawOwner": {"class": "Key.Zip"}, "lawName": "Left projection"}, {"kind": "heads", "contents": [["base:GHC.Generics.:.: a b"]]}, "Strictly"]}, {"attitude": "States", "polarity": "Fails", "disposition": "RefutedInstance"}]
+            ],
+            "notes": [],
+            "references": []
+          }
+        },
+        {
+          "date": "2026-12-28T12:40:04Z",
+          "entry": {
+            "quotationText": "Zero must agree with empty when the operations coexist. At IO the two actions throw different exceptions.",
+            "attributions": [
+              [{"kind": "lawAt", "contents": [{"lawOwner": {"set": "Zero"}, "lawName": "Agreement with Alternative"}, {"kind": "heads", "contents": [["base:Prelude.IO"]]}, "Strictly"]}, {"attitude": "States", "polarity": "Fails", "disposition": "RefutedInstance"}]
+            ],
+            "notes": [],
+            "references": []
+          }
+        },
+        {
+          "date": "2026-12-28T12:40:05Z",
+          "entry": {
+            "quotationText": "MonadFail calls fail _ = mzero a popular definition. A diagnostic or an underlying failure can distinguish the two without violating the required left zero.",
+            "attributions": [
+              [{"kind": "lawAt", "contents": [{"lawOwner": {"class": "MonadFail"}, "lawName": "Failure as zero"}, {"kind": "heads", "contents": [["base:Prelude.IO"]]}, "Strictly"]}, {"attitude": "States", "polarity": "Fails", "disposition": "NotRequired"}],
+              [{"kind": "lawAt", "contents": [{"lawOwner": {"class": "MonadFail"}, "lawName": "Failure as zero"}, {"kind": "heads", "contents": [["transformers:Control.Monad.Trans.Except.ExceptT a b"]]}, "Strictly"]}, {"attitude": "States", "polarity": "Fails", "disposition": "NotRequired"}],
+              [{"kind": "lawAt", "contents": [{"lawOwner": {"class": "MonadFail"}, "lawName": "Failure as zero"}, {"kind": "heads", "contents": [["aeson:Data.Aeson.Result"]]}, "Strictly"]}, {"attitude": "States", "polarity": "Fails", "disposition": "NotRequired"}],
+              [{"kind": "lawAt", "contents": [{"lawOwner": {"class": "MonadFail"}, "lawName": "Failure as zero"}, {"kind": "heads", "contents": [["aeson:Data.Aeson.Types.IResult"]]}, "Strictly"]}, {"attitude": "States", "polarity": "Fails", "disposition": "NotRequired"}]
+            ],
+            "notes": [],
+            "references": []
+          }
+        },
+        {
+          "date": "2026-12-28T12:40:06Z",
+          "entry": {
+            "quotationText": "MonadPlus states right zero. IO retains the preceding trace. The aeson results retain a preceding error instead of the diagnostic of mzero. ExceptT can keep an underlying failure instead of returning a wrapped error. These differences are observable.",
+            "attributions": [
+              [{"kind": "lawAt", "contents": [{"lawOwner": {"class": "MonadPlus"}, "lawName": "Right zero (documented expectation)"}, {"kind": "heads", "contents": [["base:Prelude.IO"]]}, "Strictly"]}, {"attitude": "States", "polarity": "Fails", "disposition": "RefutedInstance"}],
+              [{"kind": "lawAt", "contents": [{"lawOwner": {"class": "MonadPlus"}, "lawName": "Right zero (documented expectation)"}, {"kind": "heads", "contents": [["transformers:Control.Monad.Trans.Except.ExceptT a b"]]}, "Strictly"]}, {"attitude": "States", "polarity": "Fails", "disposition": "RefutedInstance"}],
+              [{"kind": "lawAt", "contents": [{"lawOwner": {"class": "MonadPlus"}, "lawName": "Right zero (documented expectation)"}, {"kind": "heads", "contents": [["aeson:Data.Aeson.Result"]]}, "Strictly"]}, {"attitude": "States", "polarity": "Fails", "disposition": "RefutedInstance"}],
+              [{"kind": "lawAt", "contents": [{"lawOwner": {"class": "MonadPlus"}, "lawName": "Right zero (documented expectation)"}, {"kind": "heads", "contents": [["aeson:Data.Aeson.Types.IResult"]]}, "Strictly"]}, {"attitude": "States", "polarity": "Fails", "disposition": "RefutedInstance"}]
+            ],
+            "notes": [],
+            "references": []
+          }
+        },
+        {
+          "date": "2026-12-28T12:40:07Z",
+          "entry": {
+            "quotationText": "A bare pairing need not be the applicative product. Cofree over Maybe can zip at common positions while its application extends the chain. Require agreement only for a compatible choice of pairing.",
+            "attributions": [
+              [{"kind": "lawAt", "contents": [{"lawOwner": {"set": "Product"}, "lawName": "Agreement with Applicative"}, {"kind": "heads", "contents": [["free:Control.Comonad.Cofree.Cofree a"]]}, "Strictly"]}, {"attitude": "States", "polarity": "Fails", "disposition": "LawBoundary"}]
+            ],
+            "notes": [],
+            "references": []
+          }
+        },
+        {
+          "date": "2026-12-28T12:40:08Z",
+          "entry": {
+            "quotationText": "The position probes distinguish error payloads and paths as well as returned labels.",
+            "attributions": [
+              [{"kind": "lawAt", "contents": [{"lawOwner": {"class": "Alt"}, "lawName": "Left distribution (Apply)"}, {"kind": "heads", "contents": [["Either a"]]}, "Strictly"]}, {"attitude": "States", "polarity": "Fails", "witness": "positions/ClassOwner Alt/Left distribution (Apply)/Either String"}],
+              [{"kind": "lawAt", "contents": [{"lawOwner": {"class": "Alt"}, "lawName": "Right distribution with Bind"}, {"kind": "heads", "contents": [["Either a"]]}, "Strictly"]}, {"attitude": "States", "polarity": "Fails", "witness": "positions/ClassOwner Alt/Right distribution with Bind/Either String"}],
+              [{"kind": "lawAt", "contents": [{"lawOwner": {"class": "Alt"}, "lawName": "Right distribution with Monad"}, {"kind": "heads", "contents": [["Either a"]]}, "Strictly"]}, {"attitude": "States", "polarity": "Fails", "witness": "positions/ClassOwner Alt/Right distribution with Monad/Either String"}],
+              [{"kind": "lawAt", "contents": [{"lawOwner": {"class": "Alt"}, "lawName": "Distribution over argument choice"}, {"kind": "heads", "contents": [["transformers:Control.Monad.Trans.Except.ExceptT a b"]]}, "Strictly"]}, {"attitude": "States", "polarity": "Fails", "witness": "positions/ClassOwner Alt/Distribution over argument choice/ExceptT String Maybe"}],
+              [{"kind": "lawAt", "contents": [{"lawOwner": {"class": "Alt"}, "lawName": "Left distribution (Apply)"}, {"kind": "heads", "contents": [["transformers:Control.Monad.Trans.Except.ExceptT a b"]]}, "Strictly"]}, {"attitude": "States", "polarity": "Fails", "witness": "positions/ClassOwner Alt/Left distribution (Apply)/ExceptT String Maybe"}],
+              [{"kind": "lawAt", "contents": [{"lawOwner": {"class": "Alt"}, "lawName": "Right distribution with Bind"}, {"kind": "heads", "contents": [["transformers:Control.Monad.Trans.Except.ExceptT a b"]]}, "Strictly"]}, {"attitude": "States", "polarity": "Fails", "witness": "positions/ClassOwner Alt/Right distribution with Bind/ExceptT String Maybe"}],
+              [{"kind": "lawAt", "contents": [{"lawOwner": {"class": "Alt"}, "lawName": "Right distribution with Monad"}, {"kind": "heads", "contents": [["transformers:Control.Monad.Trans.Except.ExceptT a b"]]}, "Strictly"]}, {"attitude": "States", "polarity": "Fails", "witness": "positions/ClassOwner Alt/Right distribution with Monad/ExceptT String Maybe"}],
+              [{"kind": "lawAt", "contents": [{"lawOwner": {"class": "MonadFail"}, "lawName": "Failure as zero"}, {"kind": "heads", "contents": [["transformers:Control.Monad.Trans.Except.ExceptT a b"]]}, "Strictly"]}, {"attitude": "States", "polarity": "Fails", "witness": "positions/ClassOwner MonadFail/Failure as zero/ExceptT String Maybe"}],
+              [{"kind": "lawAt", "contents": [{"lawOwner": {"class": "MonadPlus"}, "lawName": "Right zero (documented expectation)"}, {"kind": "heads", "contents": [["transformers:Control.Monad.Trans.Except.ExceptT a b"]]}, "Strictly"]}, {"attitude": "States", "polarity": "Fails", "witness": "positions/ClassOwner MonadPlus/Right zero (documented expectation)/ExceptT String Maybe"}],
+              [{"kind": "lawAt", "contents": [{"lawOwner": {"class": "Alternative"}, "lawName": "Right identity"}, {"kind": "heads", "contents": [["aeson:Data.Aeson.Result"]]}, "Strictly"]}, {"attitude": "States", "polarity": "Fails", "witness": "positions/ClassOwner Alternative/Right identity/Result"}],
+              [{"kind": "lawAt", "contents": [{"lawOwner": {"class": "MonadFail"}, "lawName": "Failure as zero"}, {"kind": "heads", "contents": [["aeson:Data.Aeson.Result"]]}, "Strictly"]}, {"attitude": "States", "polarity": "Fails", "witness": "positions/ClassOwner MonadFail/Failure as zero/Result"}],
+              [{"kind": "lawAt", "contents": [{"lawOwner": {"class": "MonadPlus"}, "lawName": "Right zero (documented expectation)"}, {"kind": "heads", "contents": [["aeson:Data.Aeson.Result"]]}, "Strictly"]}, {"attitude": "States", "polarity": "Fails", "witness": "positions/ClassOwner MonadPlus/Right zero (documented expectation)/Result"}],
+              [{"kind": "lawAt", "contents": [{"lawOwner": {"class": "Alternative"}, "lawName": "Right identity"}, {"kind": "heads", "contents": [["aeson:Data.Aeson.Types.IResult"]]}, "Strictly"]}, {"attitude": "States", "polarity": "Fails", "witness": "positions/ClassOwner Alternative/Right identity/IResult"}],
+              [{"kind": "lawAt", "contents": [{"lawOwner": {"class": "MonadFail"}, "lawName": "Failure as zero"}, {"kind": "heads", "contents": [["aeson:Data.Aeson.Types.IResult"]]}, "Strictly"]}, {"attitude": "States", "polarity": "Fails", "witness": "positions/ClassOwner MonadFail/Failure as zero/IResult"}],
+              [{"kind": "lawAt", "contents": [{"lawOwner": {"class": "MonadPlus"}, "lawName": "Right zero (documented expectation)"}, {"kind": "heads", "contents": [["aeson:Data.Aeson.Types.IResult"]]}, "Strictly"]}, {"attitude": "States", "polarity": "Fails", "witness": "positions/ClassOwner MonadPlus/Right zero (documented expectation)/IResult"}],
+              [{"kind": "lawAt", "contents": [{"lawOwner": {"class": "Alt"}, "lawName": "Left catch"}, {"kind": "heads", "contents": [["base:Data.Semigroup.Last"]]}, "Strictly"]}, {"attitude": "States", "polarity": "Fails", "witness": "positions/ClassOwner Alt/Left catch/Semigroup.Last"}]
+            ],
+            "notes": [],
+            "references": []
+          }
+        },
+        {
+          "date": "2026-12-28T12:40:09Z",
+          "entry": {
+            "quotationText": "Alt explicitly offers Either and ExceptT as left catch instances instead of demanding distribution. Applying before choosing can change which error survives.",
+            "attributions": [
+              [{"kind": "lawAt", "contents": [{"lawOwner": {"class": "Alt"}, "lawName": "Left distribution (Apply)"}, {"kind": "heads", "contents": [["Either a"]]}, "Strictly"]}, {"attitude": "States", "polarity": "Fails", "disposition": "NotRequired"}],
+              [{"kind": "lawAt", "contents": [{"lawOwner": {"class": "Alt"}, "lawName": "Left distribution (Apply)"}, {"kind": "heads", "contents": [["transformers:Control.Monad.Trans.Except.ExceptT a b"]]}, "Strictly"]}, {"attitude": "States", "polarity": "Fails", "disposition": "NotRequired"}]
+            ],
+            "notes": [],
+            "references": []
+          }
+        },
+        {
+          "date": "2026-12-28T12:40:10Z",
+          "entry": {
+            "quotationText": "Alternative requires a monoid. Choosing empty after a failure replaces the original diagnostic with mzero, violating right identity when errors are observed.",
+            "attributions": [
+              [{"kind": "lawAt", "contents": [{"lawOwner": {"class": "Alternative"}, "lawName": "Right identity"}, {"kind": "heads", "contents": [["aeson:Data.Aeson.Result"]]}, "Strictly"]}, {"attitude": "States", "polarity": "Fails", "disposition": "RefutedInstance"}],
+              [{"kind": "lawAt", "contents": [{"lawOwner": {"class": "Alternative"}, "lawName": "Right identity"}, {"kind": "heads", "contents": [["aeson:Data.Aeson.Types.IResult"]]}, "Strictly"]}, {"attitude": "States", "polarity": "Fails", "disposition": "RefutedInstance"}]
+            ],
+            "notes": [],
+            "references": []
+          }
+        },
+        {
+          "date": "2026-12-28T12:40:11Z",
+          "entry": {
+            "quotationText": "Empty and Mapping permit the standard nested walk to discard empty rows. Compose can satisfy the stronger point condition by sharing the support of all effects with empty rows. The stock instance refutes that proposal without violating either documented equation.",
+            "attributions": [
+              [{"kind": "lawAt", "contents": [{"lawOwner": {"class": "Crosswalk"}, "lawName": "Identity"}, {"kind": "heads", "contents": [["base:Data.Functor.Compose.Compose a b"]]}, "Strictly"]}, {"attitude": "States", "polarity": "Fails", "disposition": "NotRequired"}]
+            ],
+            "notes": [],
+            "references": []
+          }
         }
       ]
     }

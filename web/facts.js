@@ -92,6 +92,7 @@ export function sourceViews(data) {
       else if (model) {
         items.push(tagged('models',[owner,extent,positive?'Witness':'Contrast']))
       } else if (p.kind!=='lawAt') throw Error('Unknown proposition')
+      else if (local && c.disposition) items.push(tagged('judges',[owner,head,c.disposition]))
       else if (local && original) items.push(tagged('original',[owner,...original]))
       else if (local && witness) items.push(tagged('supports',[witness,owner,positive?'Agrees':'Differs']))
       else if (!local && review) {

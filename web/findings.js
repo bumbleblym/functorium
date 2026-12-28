@@ -124,7 +124,10 @@ export function result(address) {
   }
   const {reports}=outcomes(address)
   const names=[...new Set(reports.map(r=>r.instance))]
-  return {names,passes:holds.size,rows,line:address.join(' · ')+' — '+holds.size+(holds.size===1?' passing carrier':' passing carriers')+
+  const byReason=Map.groupBy(rows.filter(t=>t.judgement),t=>t.judgement.label+"\n"+t.judgement.reason)
+  const dispositions=Array.from(byReason.values(),ts=>
+    ts[0].judgement.label+' · '+[...new Set(ts.map(t=>t.instance))].join(', ')+' — '+ts[0].judgement.reason)
+  return {names,passes:holds.size,rows,dispositions,line:address.join(' · ')+' — '+holds.size+(holds.size===1?' passing carrier':' passing carriers')+
     (names.length?' · fails at '+names.join(', '):'')}
 }
 
@@ -136,10 +139,10 @@ function evidence(n,r) {
     if(!trial)return []
     return [trial.domain+' · '+trial.cases+(trial.cases===1?' case':' cases')+(trial.counterexample?' · counterexample '+trial.counterexample:'')]
   })
-  const laws=(r.laws??[]).map(address=>{
+  const laws=(r.laws??[]).flatMap(address=>{
     const summary=result(address)
     if(!summary.names.length||!summary.rows.length)throw Error('Missing failure for '+address)
-    return summary.line
+    return [summary.line,...summary.dispositions]
   })
   const runs=(r.trials??[]).map(key=>{
     const t=trialIndex.get(JSON.stringify(key))
@@ -201,14 +204,14 @@ function* findingsOnly(){
     const address=lawAddress(ref),[subject,name]=address
     const state=outcomes(address)
     if(!state.reports.some(r=>r.status!=='Reported but not reproduced'))continue
-    const {line,rows}=result(address)
+    const {line,rows,dispositions}=result(address)
     if(!rows.some(t=>t.result==='Counterexample'))continue
     const prior=state.reports.some(r=>r.status==='Reported and reproduced')?
       lawReadings.flatMap(s=>s.entries).filter(e=>e.disposition.contents?.lawName&&byLaw(e.disposition.contents)===k)
         .map(e=>pinLink(e.pin,undefined,e.firstLine,e.passage)):[]
     yield {id:'law/'+address.join('/'),kind:'Law',subject,heading:address.join(' · '),
       formula:law(...address).equation,status:'Checked',novel:!prior.length,prior,
-      text:line.slice(line.indexOf(' — ')+3),stance:'Contradicting'}
+      text:line.slice(line.indexOf(' — ')+3),lines:dispositions,stance:'Contradicting'}
   }
   for(const n of notes.values())if(n.place.kind==='erratum')yield note(n.slug)
   for(const {id,owner,name,entry,link} of corrections()){

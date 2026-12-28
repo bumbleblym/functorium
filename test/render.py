@@ -3207,6 +3207,8 @@ def check_atlas(browser, root):
                         failed = page.locator('#details .instance').filter(has_text=name)
                         assert "Law violation · " + t["law"]["lawName"] in failed.text_content()
                     assert backing[t["support"]] in body.inner_text()
+                    if t["scope"]["kind"] == "genericProbe":
+                        assert "Generic · Refuted instance" in body.inner_text()
                     assert "Bounded search" in body.inner_text()
         # Exercise a refuted conjecture with an independent finite success.
         mixed = next((r, heads) for r, rule, _, _, heads in data["lawAssessment"]
@@ -3253,12 +3255,16 @@ def check_atlas(browser, root):
             definitions = laws.locator('.law > details')
             trials = {r['lawName']:heads for r,heads in book['trials'] if r['lawOwner'].get('class')==cls}
             for law_name, heads in trials.items():
-                observed = [t['instance'] for t in observations if t['law'].get('lawOwner',{}).get('class')==cls
-                            and t['law']['lawName']==law_name]
-                samples = [h for h,*_ in heads if h not in observed]
+                domains = [t for t in book['shapeTrials'] if t['law']['lawOwner'].get('class')==cls
+                           and t['law']['lawName']==law_name]
                 section = laws.locator('.verdict[data-assessment="' + law_name + '"]')
-                sample_list = section.locator('details').filter(has_text='No difference found in samples')
-                assert sample_list.locator('li').count() == len(samples)
+                assert not section.get_by_text('No difference found in samples', exact=False).count()
+                lines = section.locator('details').filter(has_text='Counts, shapes and position maps').locator('li')
+                assert lines.count() == len(domains)
+                rendered = lines.all_text_contents()
+                for head, n, _ in heads:
+                    assert any(t['head']==head and t['domain'] in line and f'sampled inputs {n}' in line
+                               for t,line in zip(domains,rendered))
             assert definitions.count() == (2 if cls == 'Traversable' else 1)
             for definition in definitions.all():
                 assert definition.locator('summary').text_content() == key

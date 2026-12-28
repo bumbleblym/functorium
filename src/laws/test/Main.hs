@@ -27,6 +27,11 @@ main = do
       check = validateReadings bookRecord
   either (fail . show) pure (check claims)
   (subject,_):_ <- pure claims
+  let expected = [(subject,[h],1,Nothing) | h <- ["A","B"]]
+      at n = [(subject,["A"],1),(subject,["B"],n)]
+  unless (null (coverageGaps expected (at 1)) &&
+          all ((==[(subject,["B"])]) . coverageGaps expected) [take 1 (at 1),at 0])
+    (fail "Another carrier cannot stand in for a missing or empty generic run")
   let termsByRef = termIndex [(owner,ls) | (owner,_,ls) <- book]
       sample r h a b = Observation (LawSubject r) [h] "input" "ref" a b Sampled
       positive = sample subject "A" "1" "1"

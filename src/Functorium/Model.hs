@@ -37,7 +37,7 @@ import qualified Functorium.Contexts as Contexts
 import qualified Functorium.InstanceAudit as Audit
 import Functorium.Identifiers
 import Functorium.Law
-import Functorium.LawExchange (Language, pairParametersOf, setContext, localLanguage, encodeBook, readBook)
+import Functorium.LawExchange (Language, genericHeads, pairParametersOf, setContext, localLanguage, encodeBook, readBook)
 import qualified Functorium.Laws as Book
 import qualified Functorium.Parallel as Parallel
 import Functorium.Operations (Operation, operationTy)
@@ -295,10 +295,14 @@ catalogueTerms = termIndex . Map.toList . lawGroups
 
 -- A compact UI projection outside the normalised law index. No
 -- consumer needs to reconstruct an instance head from display text.
-projection :: Map LawRef Decision -> Value
-projection ds = toJSON
-  [(r,obligation d,violations d,defaultLevel d,[(h,l,f) | (h,(l,f)) <- Map.toAscList (carrierLevels d)])
+projection :: Language -> Map LawRef Decision -> Value
+projection lang ds = toJSON
+  [(r,obligation d,violations d,defaultLevel d,[(h,l,grade r h f) | (h,(l,f)) <- Map.toAscList (carrierLevels d)])
   | (r,d) <- Map.toAscList ds]
+  where
+    covered = genericHeads lang
+    grade r h SampleOnly | (r,h) `Set.member` covered = GenericAgreement
+    grade _ _ f = f
 
 hierarchy :: Catalogue -> Either Text H.Projection
 hierarchy c = do
@@ -320,7 +324,7 @@ instance ToJSON Catalogue where
   toJSON c = object
     [ "nixpkgs" .= nixpkgs c, "packages" .= packages c
     , "hierarchy" .= object ["evidence" .= proposalEvidence c, "projection" .= either (const Null) toJSON (hierarchy c)]
-    , "lawAssessment" .= either (const Null) projection (lawAssessment c)
+    , "lawAssessment" .= either (const Null) (projection (language c)) (lawAssessment c)
     , "lawBook" .= encodeBook (language c) (lawSources c) (lawRecord c) (lawCases c) (trialCoverage c) (lawGroups c)
     , "concepts" .= fmap teaching (concepts c), "relationships" .= relationships c
     , "comparisons" .= comparisons c, "findings" .= findings c, "atlas" .= atlas c ]
@@ -391,7 +395,7 @@ instance FromJSON Catalogue where
                            maybe False (any ((==lawName r) . name)) (Map.lookup (lawOwner r) groups)
     unless (all probed (Map.toList checked)) (fail "Invalid observation coverage")
     status <- o .: "lawAssessment"
-    unless (status == projection assessed) (fail "Inconsistent law projection")
+    unless (status == projection lang assessed) (fail "Inconsistent law projection")
     h <- o .: "hierarchy"
     evidence <- h .: "evidence"
     c <- Catalogue rev versions lang sources sets record cases checked items edges <$> (o .: "comparisons" >>= traverse comparison) <*> pure evidence <*> o .: "findings" <*> o .: "atlas"

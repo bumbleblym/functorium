@@ -4,7 +4,7 @@
 
 -- | The wire vocabulary. No TH names, quotation lookups, alternative law terms,
 -- reverse links, class verdicts or hierarchy entries cross this boundary.
-module Functorium.LawExchange (Exchange, Language, pairParametersOf, setContext, localLanguage, encodeBook, readBook) where
+module Functorium.LawExchange (Exchange, Language, genericHeads, pairParametersOf, setContext, localLanguage, encodeBook, readBook) where
 
 import Control.Monad (unless,forM_)
 import Data.Aeson
@@ -15,6 +15,7 @@ import qualified Data.IntMap as IntMap
 import qualified Data.List.NonEmpty as NE
 import Data.Map.Strict (Map)
 import qualified Data.Map.Strict as Map
+import qualified Data.Set as Set
 import Data.Text (Text)
 import qualified Data.Text as Text
 import qualified Functorium.Laws as Book
@@ -49,7 +50,10 @@ instance FromJSON Role where
 type Vocabulary = [(LawIdentifier,Maybe (Int,String),Maybe Role)]
 type Contexts = [(String,ClassId)]
 type PairParameters = [(Text,Text,Text)]
-data Language = Language Vocabulary Contexts PairParameters [Value] deriving (Eq,Show)
+data Language = Language Vocabulary Contexts PairParameters [Book.Report] deriving (Eq,Show)
+
+genericHeads :: Language -> Set.Set (LawRef,[Text])
+genericHeads (Language _ _ _ ts) = Set.fromList [(r,h) | Book.Report r h _ n _ _ _ <- ts,n>0]
 
 pairParametersOf :: Language -> PairParameters
 pairParametersOf (Language _ _ ps _) = ps
@@ -67,7 +71,7 @@ data Exchange = Exchange
   , contexts :: Contexts
   , pairingParameters :: PairParameters
   , facts :: F.Normal
-  , shapeTrials :: [Value]
+  , shapeTrials :: [Book.Report]
   , trials :: [(LawRef,[([Text],Int,Maybe Text)])]
   , articles :: Map ConceptId Selection
   } deriving (Generic, Eq)
@@ -130,6 +134,12 @@ readBook versions value = do
       articlesFor _ _ = fail "Article without class"
       lang = Language (symbols index) (contexts index) (pairingParameters index) (shapeTrials index)
       checked = Map.fromList (trials index)
+  let tested = [(r,h,n,w) | (r,hs) <- trials index,(h,n,w) <- hs]
+      runs = [(r,h,n) | Book.Report r h _ n _ _ _ <- shapeTrials index]
+      failed = Set.fromList [(r,h,w) | Book.Report r h _ _ _ _ (Just w) <- shapeTrials index]
+      genericFailures = Set.fromList [(r,caseInstance t,caseSupport t) | t <- cases,
+                                 LawSubject r <- [caseSubject t],caseScope t == GenericProbe]
+  unless (null (coverageGaps tested runs) && failed == genericFailures) (fail "Incomplete generic law coverage")
   sources <- Map.traverseWithKey articlesFor (articles index)
   groups <- Map.fromList <$> traverse group (blocks index)
   let canonical = encodeBook lang sources record cases checked groups

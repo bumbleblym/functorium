@@ -1235,6 +1235,15 @@ checkCatalogue = do
     in any (\t -> found t && (obligation <$> verdict t) == Right Desirable) (lawCases catalogue) &&
        any (\t -> found t && (elem (caseInstance t) . violations <$> verdict t) == Right True) (lawCases catalogue) &&
        isLeft (checkBuild catalogue { trialCoverage = Map.empty })
+  check "a generic counterexample needs a unique disposition consistent with its scope" $
+    let changeVerdicts f = audit { ourStatements = [s { conclusions = ds } | s <- ourStatements audit,
+                        Just ds <- [NE.nonEmpty (concatMap f (NE.toList (conclusions s)))]] }
+        badVerdicts f = isLeft (validateEvidence lawIndex (\_ _ -> True) (changeVerdicts f) (lawCases catalogue))
+        change f j@Judges{} = f j
+        change _ j = [j]
+        invert (Judges r h RefutedInstance) = [Judges r h NotRequired]
+        invert j = [j]
+    in badVerdicts (change (const [])) && badVerdicts (change (\j -> [j,j])) && badVerdicts invert
   check "removing the backing of any actual observation is rejected" $
     let results = lawCases catalogue
         verify ts = () <$ validateEvidence lawIndex (\_ _ -> True) audit ts

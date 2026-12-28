@@ -5,7 +5,7 @@ module Functorium.Law.Shapes where
 
 import Control.Exception (ErrorCall(..), catch, evaluate)
 import Control.Monad (ap,replicateM)
-import Data.Aeson (Value,object,(.=))
+import Data.Aeson (ToJSON(..),FromJSON(..),object,(.=),withObject,(.:))
 import Data.List (find)
 import Data.Text (Text)
 import qualified Data.Text as T
@@ -68,10 +68,18 @@ observeInput (Domain _ _ see) = see
 
 data Run = Run LawRef [Text] Text Int Int (Maybe (Text,Observation))
 
-report :: Run -> Value
-report (Run r h domain n cuts bad) = object
-  ["law" .= r,"head" .= h,"domain" .= domain,"cases" .= n,"prefixes" .= cuts,
-   "difference" .= fmap fst bad,"failure" .= fmap (caseSupport . snd) bad]
+data Report = Report LawRef [Text] Text Int Int (Maybe Text) (Maybe Text) deriving (Eq,Show)
+instance ToJSON Report where
+  toJSON (Report r h domain n cuts diff failure) = object
+    ["law" .= r,"head" .= h,"domain" .= domain,"cases" .= n,"prefixes" .= cuts,
+     "difference" .= diff,"failure" .= failure]
+instance FromJSON Report where
+  parseJSON = withObject "shape trial" $ \o -> Report <$> o .: "law" <*> o .: "head" <*> o .: "domain"
+    <*> o .: "cases" <*> o .: "prefixes" <*> o .: "difference" <*> o .: "failure"
+
+report :: Run -> Report
+report (Run r h domain n cuts bad) =
+  Report r h domain n cuts (fmap fst bad) (fmap (caseSupport . snd) bad)
 
 analyse :: forall f a. Typeable f => Text -> Domain f -> (a -> IO (View Point))
         -> Gen (Sides f a) -> IO Run
@@ -114,7 +122,7 @@ analyse label (Domain bound shapes _) observe g = do
       let bad = find (maybe False (const True) . snd) results >>= snd
           identifier = T.intercalate "/" ["positions",T.pack (show (lawOwner ref)),lawName ref,label]
           failure (k,input,a,b) = (k,Observation (LawSubject ref) key
-            (label <> " · skeleton indices and sizes " <> input) identifier a b Sampled)
+            (label <> " · skeleton indices and sizes " <> input) identifier a b GenericProbe)
       pure (Run ref key domain (length results) (length (filter fst results)) (failure <$> bad))
   where shown :: Show b => b -> Text
         shown = T.pack . show

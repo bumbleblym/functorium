@@ -6,7 +6,7 @@
 -- method and publication addresses are projections of its containment edges.
 module Functorium.Law.Reading
   ( Owner (..), Attitude(..), Polarity(..), Extent(..), Precision(..), Wording (..), NamedHead (..), ScopeRule (..), Decision (..), Finding (..), decisions, atCarrier, mappingLevel, binds, editorialClaims, Pin (..), validateEvidence
-  , Subject (..), Level (..), WitnessScope (Sampled), provedTrial, checkInputs, Derivation (..), derives, exhaustive, assessHead, Outcome (..), Expectation (..), modelId, SlotTrial(..), validMeasurement, caseOutcome, Observation (..), LawRecord (..), Reading (..), Dated (..), IntroductionBasis (..), activeEntries, assemble, documents, recordPackages, PackageRecord (..)
+  , Subject (..), Level (..), WitnessScope (Sampled,GenericProbe), Disposition(..), coverageGaps, provedTrial, checkInputs, Derivation (..), derives, exhaustive, assessHead, Outcome (..), Expectation (..), modelId, SlotTrial(..), validMeasurement, caseOutcome, Observation (..), LawRecord (..), Reading (..), Dated (..), IntroductionBasis (..), activeEntries, assemble, documents, recordPackages, PackageRecord (..)
   , ModuleDocs, ModuleF (..), ClassDocs, ClassF (..), OtherClass (..), ModuleName
   , Document, DocumentF (..), DocumentLocation (..), Citation (..)
   , Passage (..), EditorialStatement (..), Site (..), Review (..), renderHaddock, Reason (..), flatten, editorial, lawLocations, Target (..)
@@ -153,10 +153,15 @@ data Proposal = Introduce Text Text | ParentsOf Text [Text] | RequireParent Text
   deriving (Eq,Ord,Show,Generic)
 -- Only a Written assertion has a book rendering. All accounts of the
 -- difference are editorial judgments. No reason is an executable rewrite.
+data Disposition = RefutedInstance | LawBoundary | NotRequired deriving (Eq,Ord,Show,Generic)
+instance ToJSON Disposition
+instance FromJSON Disposition
+
 data ReadingItem = Proposes Proposal | Written LawRef Wording Review | Refers Target Text
                  | Omitted Omission Text (Maybe Text) | Outside Gap Text
                  | Original LawRef Provenance LawKind | Explains ClassId
                  | Models Text Text Expectation | ExpectationFor Text Subject Outcome [Text] | Summary ClassId
+                 | Judges LawRef [Text] Disposition
   deriving (Eq,Ord,Show,Generic)
 data Reason = Notation Text | Restated Text | Formalised Text | Erratum Text | Interpretation Text
   deriving (Eq,Ord,Show,Generic)
@@ -255,7 +260,7 @@ derives law steps = length steps == length goals && and (zipWith proves (toList 
 
 -- A certificate proves the equation. Only evaluated inputs can establish
 -- non-vacuity, for proofs just as for exhaustive checks.
-data WitnessScope = Sampled
+data WitnessScope = Sampled | GenericProbe
   | Exhaustive { axes :: [[Text]], evaluatedInputs :: [[Text]] }
   | Proof { axes :: [[Text]], evaluatedInputs :: [[Text]], proofSteps :: NonEmpty Derivation }
   deriving (Eq,Show,Generic)
@@ -422,6 +427,7 @@ checkHistory entries' = do
         UsesWitness k _ _ -> Text.splitOn "/" k
         MapsLaw k a b -> Text.splitOn "/" k ++ owner a ++ owner b
       names (Models k _ _) = Text.splitOn "/" k
+      names (Judges r _ _) = owner r
       names (Original r _ _) = owner r
       names (ExpectationFor _ (LawSubject r) _ _) = owner r
       names (ExpectationFor _ (ProposalSubject k) _ _) = Text.splitOn "/" k
@@ -614,6 +620,7 @@ validateContent record book = do
           Refers k why -> nonblank why && (Map.member (rootTarget k) refs || Set.member (rootTarget k) unresolved)
           Proposes{} -> True
           Original{} -> True
+          Judges r _ _ -> Map.member r bookIndex
           Explains{} -> True
           Summary{} -> True
           ExpectationFor k (LawSubject r) _ _ -> nonblank k && Map.member r bookIndex
@@ -688,7 +695,7 @@ instance FromJSON ScopeRule
 
 -- The default covers every unobserved carrier. The sparse overrides
 -- include named qualifications even when there is no experiment.
-data Finding = Untested | SampleOnly | Vacuous | Passed | Falsified | LazyOnly
+data Finding = Untested | GenericAgreement | SampleOnly | Vacuous | Passed | Falsified | LazyOnly
   deriving (Eq,Show,Generic)
 instance ToJSON Finding
 instance FromJSON Finding
@@ -744,6 +751,9 @@ assess book reported local results = do
   forM_ results $ \t -> do
     case caseScope t of
       Sampled -> pure ()
+      GenericProbe -> case caseSubject t of
+        LawSubject _ | caseOutcome t == Differs -> pure ()
+        _ -> Left "Generic observations record law differences only"
       Exhaustive ds xs -> unless (validTrial t ds xs) (Left "Invalid witness scope")
       Proof ds xs steps -> case caseSubject t of
         LawSubject ref | Just law <- Map.lookup ref book, Map.member ref inputs,
@@ -794,6 +804,14 @@ publicAddress :: Text -> Bool
 publicAddress t = nonblank t && not (any (`Text.isInfixOf` t)
   ["-internal:", "-internal-", ":Internal.", ".Internal."])
 
+-- Require an actual run at each head. A run at another instantiation of
+-- the same head cannot cover an unrelated constructor.
+coverageGaps :: [(LawRef,[Text],Int,Maybe Text)] -> [(LawRef,[Text],Int)] -> [(LawRef,[Text])]
+coverageGaps trials runs = Set.toList (expected Set.\\ actual)
+  where
+    expected = Set.fromList [(r,h) | (r,h,_,_) <- trials]
+    actual = Set.fromList [(r,h) | (r,h,n) <- runs, n > 0]
+
 -- A link selects an executable witness. Only the producer can rerun it.
 validateEvidence :: Eq ref => Map.Map LawRef (LawF ref) -> (LawRef -> [Text] -> Bool)
                  -> LawRecord -> [Observation] -> Either Text (Map.Map LawRef Decision)
@@ -811,6 +829,14 @@ validateEvidence book known record results = do
     (Left "Missing or duplicate statement identifier")
   unless (Set.size (Set.fromList keys) == length keys) (Left "Duplicate observation")
   rules <- assess book reported local results
+  let failed = Set.fromList [(r,caseInstance t) | t <- results, caseScope t == GenericProbe,
+                                LawSubject r <- [caseSubject t]]
+      verdicts = [((r,h),v) | Judges r h v <- local]
+  unless (length verdicts == Set.size failed && Map.keysSet (Map.fromList verdicts) == failed)
+    (Left "Each generic failure needs one disposition at its law and head")
+  forM_ verdicts $ \((r,h),v) -> case Map.lookup r rules of
+    Just d | binds d h == (v == RefutedInstance) -> pure ()
+    _ -> Left ("Disposition contradicts the law's scope at " <> Text.pack (show (r,h,v)))
   forM_ results $ \t -> do
     let valid = case caseSubject t of
           LawSubject r -> Map.member r rules && known r (caseInstance t)

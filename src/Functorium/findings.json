@@ -899,17 +899,19 @@
     "slug": "crosswalk-just",
     "subject": "Crosswalk",
     "category": "Observation",
-    "headline": "Does Just preserve every position?",
-    "argument": "With no positions, crosswalk Just should return Nothing. Otherwise it should return Just of the input, including its shape. With at least one position this simplifies to crosswalk1 Just ≡ Just.",
+    "headline": "Compose can keep the empty rows",
+    "argument": "The standard instance fails the proposed identity. The inner Nothing becomes nil and the outer list drops that row. Empty and Mapping allow this. A different instance can satisfy both laws and the identity. Align all effects to get a shared seed. At each empty row, map its empty shape over the seed. Walk populated rows as usual. With Just, one contributing position now keeps every row. With none the seed is nil. This preserves the proposed identity when both components satisfy it, although nesting their walks directly does not. For nonempty shapes the condition is simply crosswalk1 Just ≡ Just.",
+    "example": "crosswalk Just (Compose [Nothing, Just ()])\n  ≡ Just (Compose [Just ()])",
     "cites": [
       "note/align-effect",
       "law/Traversable/Identity",
       "law/Crosswalk/Mapping",
+      "law/Crosswalk/Empty",
       "law/Crosswalk/Identity",
       "law/Crosswalk1/Identity"
     ],
-    "basis": "Conjecture",
-    "evidence": [],
+    "basis": "Experiment",
+    "evidence": ["compose-stock", "compose-padded", "compose-laws"],
     "place": {
       "kind": "child",
       "parent": "crosswalk-independent"

@@ -15,6 +15,12 @@ import qualified Control.Monad.Trans.State.Strict as S
 import qualified Control.Monad.Trans.State.Lazy as L
 import qualified Control.Monad.Trans.Writer.Strict as W
 import qualified Control.Monad.Trans.Writer.Lazy as V
+import qualified Data.Aeson.Types as A
+import qualified Data.DList as DL
+import qualified Data.DList.DNonEmpty as DN
+import qualified Data.Semigroup as SG
+import qualified Data.SOP.BasicFunctors as SOP
+import qualified Data.Vinyl.Functor as Vinyl
 import Data.Complex (Complex((:+)))
 import Data.Foldable (toList)
 import Data.Functor.Compose (Compose(..))
@@ -24,7 +30,7 @@ import Control.Exception (ErrorCall(..), try)
 import Data.IORef
 import System.IO.Error (tryIOError)
 import Data.List (subsequences,mapAccumL)
-import Data.List.NonEmpty (NonEmpty(..))
+import Data.List.NonEmpty (fromList,NonEmpty(..))
 import qualified Data.Map as Map
 import qualified Data.HashMap.Strict as Hash
 import qualified Data.IntMap as IntMap
@@ -208,6 +214,22 @@ domains =
 probeDomains :: [(Text,H.TypeQ,H.ExpQ)]
 probeDomains = domains ++
   [ ("These Bool",[t| These Bool |],[| finite (That () : map This bits ++ [These b () | b <- bits]) |])
+  , ("Either String",[t| Either String |],[| finite [Left "",Left "error", Right ()] |])
+  , ("ExceptT String Maybe",[t| ExceptT String Maybe |],
+       [| finite (map ExceptT [Nothing,Just (Left ""),Just (Left "error"),Just (Right ())]) |])
+  , ("Result",[t| A.Result |],[| finite [A.Error "",A.Error "error",A.Success ()] |])
+  , ("IResult",[t| A.IResult |],[| finite [A.IError [] "",A.IError [A.Index 0] "error",A.ISuccess ()] |])
+  , ("DList",[t| DL.DList |],[| stream DL.fromList (Identity . toList) |])
+  , ("DNonEmpty",[t| DN.DNonEmpty |],
+       [| pure (Domain "lengths 1–3" [Skeleton n (DN.fromNonEmpty . fromList . take n) | n <- [1..3]]
+             (\v -> pure (View False "" (toList v)))) |])
+  , ("Semigroup.First",[t| SG.First |],[| finite [SG.First ()] |])
+  , ("Semigroup.Last",[t| SG.Last |],[| finite [SG.Last ()] |])
+  , ("Max",[t| SG.Max |],[| finite [SG.Max ()] |])
+  , ("Min",[t| SG.Min |],[| finite [SG.Min ()] |])
+  , ("I",[t| SOP.I |],[| finite [SOP.I ()] |])
+  , ("Vinyl.Identity",[t| Vinyl.Identity |],[| finite [Vinyl.Identity ()] |])
+  , ("Thunk",[t| Vinyl.Thunk |],[| finite [Vinyl.Thunk ()] |])
   , ("Compose [] Maybe",[t| Compose [] Maybe |],
        [| finite [Compose xs | shape <- lengths, xs <- traverse (const [Nothing,Just ()]) shape] |])
   ]

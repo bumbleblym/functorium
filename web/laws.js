@@ -45,7 +45,7 @@ export function projectViews(data) {
     return label
   }
   const descriptions = {AllInstances:'Required',Desirable:'Ideal',Restricted:'Named',Refuted:'Refuted',Conjecture:'Conjecture',Qualified:'Qualified'}
-  const support = new Map(), ours = new Map(), notes = new Map(), summary = new Map()
+  const judgements = new Map(), support = new Map(), ours = new Map(), notes = new Map(), summary = new Map()
   const selections = new Map()
   function passages(ps,publication,origin) {
     return ps.map(([q,links,site]) => {
@@ -91,6 +91,11 @@ export function projectViews(data) {
     for (const {rationale:quotationText,conclusions} of local) for (const disposition of conclusions) {
       const {kind,contents:c} = disposition
       if (kind === 'original') ours.set(key(c[0]),{source:c[1],kind:c[2],statement:quotationText})
+      if (kind === 'judges') {
+        const [law,head,verdict] = c
+        const label = {RefutedInstance:'Refuted instance',LawBoundary:'Limit of the law',NotRequired:'Not required'}[verdict]
+        judgements.set(JSON.stringify([key(law),head]),{verdict,label,reason:quotationText})
+      }
       if (kind === 'supports') support.set(c[0],{kind:'byReason',contents:quotationText})
       if (kind === 'models') {
         const [key,name,role] = c, id = ['model',key,name].join('/')
@@ -161,11 +166,10 @@ export function projectViews(data) {
         info.defaultLevel = base
         info.carriers = heads.map(([head,level,finding]) =>
           ({head,instance:instanceName(id,head,true),level,finding}))
-        // The search records only differences. A completed trial with
-        // no difference is still a sample, even if it tried many inputs.
-        const observed = new Set(heads.map(([head])=>JSON.stringify(head)))
-        info.samples = (trials.get(k) ?? []).filter(([h])=>!observed.has(JSON.stringify(h)))
-          .map(([h,n])=>({instance:instanceName(id,h),count:n}))
+        // Every sampled search also has a generic domain. Show the two
+        // bounds together without upgrading finite agreement to a proof.
+        const counts = new Map(trials.get(k)?.map(([h,n])=>[JSON.stringify(h),n]))
+        info.shapes = info.shapes.map(t=>({...t,samples:counts.get(JSON.stringify(t.head))}))
       }
       if (owner.presentation) publication ??= statements.find(s => s.publication)?.publication
       const selection = selections.get(id)
@@ -200,7 +204,8 @@ export function projectViews(data) {
     const backing = support.get(row.support)
     const binds = assessment.get(key(row.law)).bad.some(matches)
     const result = witnessResult(row)
-    lawCases.push({...row,result,head:row.instance,instance,support:backing,supportId:row.support,binds,outcome})
+    const judgement = row.scope.kind==='genericProbe' && judgements.get(JSON.stringify([key(row.law),row.instance]))
+    lawCases.push({...row,judgement,result,head:row.instance,instance,support:backing,supportId:row.support,binds,outcome})
   }
   {
     const witnesses = groupRows(lawCases,t=>t.supportId)
@@ -362,7 +367,7 @@ function projectInteractions(source,concepts,observations,sources,sets,credits) 
       t.law.lawName === ref.lawName && same(t.head))
     const carrier = (sources[id]?.status ?? credits[id])[ref.lawName].carriers?.find(c=>same(c.head))
     const statuses = {Falsified:'Counterexample',LazyOnly:'Up to laziness',Untested:'Open',
-      Passed:carrier?.level,SampleOnly:'Sampled',Vacuous:'Vacuous'}
+      Passed:carrier?.level,GenericAgreement:'Generic agreement',SampleOnly:'Sampled',Vacuous:'Vacuous'}
     const status = carrier ? statuses[carrier.finding] :
       ['Counterexample','Proved','Checked','Sampled','Vacuous'].find(s=>rows.some(t=>t.result===s)) ?? 'Open'
     const best = rows.find(t=>t.result===status)

@@ -31,12 +31,22 @@ const raw = sourceViews(wire)
   }
   const key=r=>JSON.stringify(r)
   function auditShapes(rows){
-    const covered=new Set(rows.map(t=>key(t.law)))
-    for(const [r] of raw.lawBook.trials)assert(covered.has(key(r)),key(r))
+    const covered=new Set(rows.map(t=>key([t.law,t.head])))
+    for(const [r,heads] of raw.lawBook.trials)for(const [h] of heads)
+      assert(covered.has(key([r,h])),'Missing domain '+key([r,h]))
+    const verdicts=raw.lawBook.statements.flatMap(s=>s.conclusions).filter(d=>d.kind==='judges')
+    const failed=new Set(rows.filter(t=>t.failure).map(t=>key([t.law,t.head])))
+    assert.equal(verdicts.length,failed.size)
+    assert.deepEqual(new Set(verdicts.map(d=>key(d.contents.slice(0,2)))),failed)
     for(const t of rows){
       assert(t.cases>0 && t.prefixes<=t.cases)
       assert.equal(!!t.failure,!!t.difference)
-      if(t.failure)assert(raw.lawBook.observations.some(o=>o.support===t.failure&&o.left!==o.right))
+      if(t.failure){
+        const o=catalogue.lawCases.find(o=>o.supportId===t.failure)
+        assert(o?.left!==o?.right && o.scope.kind==='genericProbe')
+        assert(o.judgement.reason && ['RefutedInstance','LawBoundary','NotRequired'].includes(o.judgement.verdict))
+        assert.equal(o.binds,o.judgement.verdict==='RefutedInstance')
+      }
     }
     const runs=(id,name)=>rows.filter(t=>t.law.lawOwner.class===id&&t.law.lawName===name)
     for(const [id,name,depth] of [['Bind','Agreement with join',2],['Bind','Associativity',3],
@@ -52,6 +62,8 @@ const raw = sourceViews(wire)
   }
   const rows=raw.lawBook.shapeTrials
   auditShapes(rows)
+  const [law,[[head]]] = raw.lawBook.trials.find(([,hs])=>hs.length>1)
+  assert.throws(()=>auditShapes(rows.filter(t=>key(t.law)!==key(law)||key(t.head)!==key(head))),/Missing domain/)
   assert.throws(()=>auditShapes(rows.filter(t=>t.law.lawOwner.class!=='Monad')))
   assert.throws(()=>auditShapes(rows.filter(t=>!t.domain.startsWith('These '))))
   assert.throws(()=>auditShapes(rows.map(t=>t.law.lawName==='Associativity'?{...t,cases:2}:t)))
@@ -1102,7 +1114,12 @@ function auditBook(classes) {
                   assert.equal(f,'Passed')
                   assert(here.some(t=>witnessResult(t)===l))
                 }
-                if (f==='SampleOnly') assert(here.some(t=>t.scope.kind==='sampled'))
+                const generic = credit.shapes.some(t=>same(t.head,head))
+                assert.notEqual(f,'SampleOnly')
+                if (f==='GenericAgreement') {
+                  assert(here.some(t=>t.scope.kind==='sampled'))
+                  assert(generic)
+                }
                 if (f==='Vacuous') assert(here.length && here.every(t=>witnessResult(t)==='Vacuous'))
               }
               continue

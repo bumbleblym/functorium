@@ -27,7 +27,7 @@ data Proposition = LawAt LawRef Extent Precision | Hierarchy Proposal | ModelAt 
 data Credit = Credit
   { attitude :: Attitude, polarity :: Polarity, review :: Maybe Review
   , witness :: Maybe Text, original :: Maybe (Provenance,LawKind)
-  , about :: Maybe (M.Map Text Text) } deriving (Eq,Show,Generic)
+  , about :: Maybe (M.Map Text Text), disposition :: Maybe Disposition } deriving (Eq,Show,Generic)
 
 -- The source owns the words, locations, references and coverage notes.
 data WordsAt = WordsAt { quotationTextAt :: Text, position :: Maybe Site
@@ -181,12 +181,13 @@ project index = do
 -- These are views for the article, hierarchy and audit queries. None is
 -- accepted as an authored assertion or published as an independent fact.
 interpret :: (Proposition,Credit) -> Parser ReadingItem
-interpret (p,Credit mode sign reviewed link own versions) = case p of
+interpret (p,Credit mode sign reviewed link own versions verdict) = case p of
   Hierarchy UsesWitness{} -> fail "A witness belongs to an attribution"
   Hierarchy claim -> pure (Proposes claim)
   ModelAt k m | Just w <- link, w /= modelId k m ->
     pure (Proposes (UsesWitness k w (if sign == Holds then Witness else Contrast)))
   ModelAt k m -> pure (Models k m (if sign == Holds then Witness else Contrast))
+  LawAt r (Heads [h]) Strictly | Just v <- verdict -> pure (Judges r h v)
   LawAt r extent precision -> case (own,reviewed,link) of
     (Just (o,k),Nothing,Nothing) -> pure (Original r o k)
     -- Superseded observations retain their historical heads even after
@@ -223,13 +224,14 @@ indexRecord record cases = indexFrom (Authored (map source (recordReadings recor
     heads = Heads . sort . map namedKey . toList
     carriers = M.fromList [(caseSupport t,caseInstance t) | t <- cases]
     carrier w = Heads [M.findWithDefault [] w carriers]
-    plain = Credit States Holds Nothing Nothing Nothing Nothing
+    plain = Credit States Holds Nothing Nothing Nothing Nothing Nothing
     attribute d = case d of
       Proposes (UsesWitness k w role) -> Just (ModelAt k (T.unwords (M.findWithDefault [] w carriers)),
         plain { polarity = if role == Witness then Holds else Fails, witness = Just w })
       Proposes x -> Just (Hierarchy x,plain)
       Models k m role -> Just (ModelAt k m,plain { polarity = if role == Witness then Holds else Fails,
                                                     witness = Just (modelId k m) })
+      Judges r h v -> Just (LawAt r (Heads [h]) Strictly,plain { polarity = Fails, disposition = Just v })
       Original r o k -> Just (LawAt r Every Strictly,plain { original = Just (o,k) })
       ExpectationFor w (LawSubject r) result h -> Just (LawAt r (Heads [h]) Strictly,
         plain { witness = Just w, polarity = if result == Agrees then Holds else Fails })

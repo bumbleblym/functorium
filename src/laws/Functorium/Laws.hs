@@ -3,11 +3,10 @@
 {-# LANGUAGE OverloadedStrings, TemplateHaskell #-}
 
 -- | The law book with its checked publication record.
-module Functorium.Laws (module Functorium.Law.Examples,Sides(..), operationParameters, pairParameters, checkedParallels, classLaws, classSource, formLaws, formOwner, formVocabulary, transformationOwner, transformationSets, ownedSets, bookRecord, lawCases, probeCoverage, shapeCoverage, shapeControl, book) where
+module Functorium.Laws (module Functorium.Law.Examples,Sides(..), operationParameters, pairParameters, checkedParallels, classLaws, classSource, formLaws, formOwner, formVocabulary, transformationOwner, transformationSets, ownedSets, bookRecord, lawCases, probeCoverage, G.Report(..), shapeCoverage, shapeControl, book) where
 
 import Functorium.Universe (localIds)
-import qualified Data.Set as Set
-import Data.Aeson (Value, encode, eitherDecodeStrict')
+import Data.Aeson (encode, eitherDecodeStrict')
 import qualified Data.ByteString.Lazy as BL
 import qualified Data.ByteString as BS
 import qualified Data.Text as Text
@@ -53,8 +52,9 @@ audited =
            observe key model domain = exhaustive (ProposalSubject key) [model] domain
              (modelId key model)
            facts = compile authored (curated ++ failures ++ Proposals.experiments observe ++ proposalTrials observe) applications
-       let covered = Set.fromList [r | G.Run r _ _ n _ _ <- positions,n > 0]
-       case Set.toList (Set.fromList [r | (r,_,_,_) <- checked] Set.\\ covered) of
+           examples = [(r,caseInstance t,1,Nothing) | t <- curated, LawSubject r <- [caseSubject t],
+                       caseScope t == Sampled,caseOutcome t == Agrees]
+       case coverageGaps (checked ++ examples) [(r,h,n) | G.Run r h _ n _ _ <- positions] of
          [] -> pure ()
          missing -> fail ("Missing generic law probes " ++ show missing)
        (record,cases) <- either fail pure (parseEither project facts)
@@ -78,10 +78,10 @@ lawCases = snd projection
 probeCoverage :: [(LawRef,[Text.Text],Int,Maybe Text.Text)]
 probeCoverage = fst runs
 
-shapeCoverage :: [Value]
+shapeCoverage :: [G.Report]
 shapeCoverage = snd runs
 
-runs :: ([(LawRef,[Text.Text],Int,Maybe Text.Text)],[Value])
+runs :: ([(LawRef,[Text.Text],Int,Maybe Text.Text)],[G.Report])
 runs = either error id (eitherDecodeStrict' (snd audited))
 
 shapeControl :: Bool

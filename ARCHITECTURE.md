@@ -952,7 +952,19 @@ two distinct inputs from the same enumeration. The domain is an ordered
 product of explicit finite axes. The producer checks its size and the first
 distinct rows for both proofs and checks. A search result independently
 records the evidence identifier of any difference. Removing that evidence
-cannot turn a failed search into a passing sample. Law and proposal authors
+cannot turn a failed search into a passing sample.
+
+Every generated search and every agreeing hand-written sample has a
+nonempty generic run for that law and instance head. A run checks free
+positions on bounded shapes. It preserves the bound and any prefix cuts.
+Agreement supersedes a sample-only label without raising the level of
+support. Each generic difference names its own witness. The local reading
+judges the failing law and head once, even when several domains expose
+the same failure. A binding requirement refutes the instance. Otherwise
+the judgement explains a limit of the proposed law or why the class
+does not require it.
+
+Law and proposal authors
 supply inputs and an evaluator. Only the runner can construct the trial.
 Empty and singleton models still run.
 A `modelAt` attribution can reuse a law observation by witness ID.
