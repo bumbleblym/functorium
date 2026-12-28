@@ -561,16 +561,16 @@ function preparePaths(graph,edges,u) {
       paths.set(id+'/'+tip,[start,p,q,last])
     }
   }
-  function addPath(edge) {
+  function addPath(edge,avoid) {
     const {from,to} = edge, a = graph.coords[from], b = graph.coords[to]
-    if (paths.has(from+'/'+to)) return
+    if (!avoid && paths.has(from+'/'+to)) return
     const obstacles = boxes.filter(o=>o.id!==from && o.id!==to)
     const goal=ports.get(edge)
     // Reserve the marker run above the port on shallow approaches.
     // A lower waypoint can send one wire across its neighbour twice.
     const rise=Math.abs(a[0]-b[0])>4*Math.abs(a[1]-b[1]) ? 9 : 1
     function viaCorners() {
-      const points = corners.filter((_,i)=>blockers[i].every(o=>o.id===from || o.id===to))
+      const points = corners.filter((corner,i)=>!avoid?.has(corner) && blockers[i].every(o=>o.id===from || o.id===to))
       const costs = new Map([[a,0]]), prev = new Map(), open = new Map([[a,0]])
       while(open.size) {
         let p, best = Infinity
@@ -581,7 +581,7 @@ function preparePaths(graph,edges,u) {
         const tip = goal ?? boundary(b,p,nodeW(to),3)
         if ((!goal || p[1]<=goal[1]-rise) && !intersects(obstacles,p,tip)) {
           const path=[tip]
-          for(let q=p;q!==a;q=prev.get(q)) { path.unshift(q); used.add(q) }
+          for(let q=p;q!==a;q=prev.get(q)) { path.unshift(q); if (!avoid) used.add(q) }
           path.unshift(boundary(a,path[0],nodeW(from),1))
           return path
         }
@@ -596,8 +596,10 @@ function preparePaths(graph,edges,u) {
           prev.set(q,p); costs.set(q,cost); open.set(q,cost+distance(q,goal??b))
         }
       }
+      if (avoid) return null
       throw Error('Cannot route '+from+' to '+to)
     }
+    if (avoid) return viaCorners()
     const basic = goal ? [boundary(a,goal,nodeW(from),1),goal] : route(graph,edge)
     paths.set(from+'/'+to,intersects(obstacles,a,basic[1]) ? viaCorners() : basic)
   }
@@ -607,7 +609,7 @@ function preparePaths(graph,edges,u) {
   fanPaths(graph,edges,ports,paths)
   for (const e of edges) addPath(e)
   graph.pathsByPair = paths
-  separatePaths(graph,edges,ports,u)
+  separatePaths(graph,edges,ports,u,addPath)
 }
 
 // Estimate crossings on the actual rounded path. Disjoint rank bands
@@ -643,7 +645,7 @@ function twice(a,b) {
 // Shortest routes considered independently can weave around each
 // other. Try a clear lane in the common gap between adjacent ranks.
 // Keep the original arrival port for a crowded destination.
-function separatePaths(graph,edges,ports,union) {
+function separatePaths(graph,edges,ports,union,reroute) {
   const lines=new Map(edges.map(e=>[e,trace(graph,route(graph,e))]))
   const layers=[union.old,union.next].map(es=>new Set([...es].map(e=>e.from+'/'+e.to)))
   const mask=new Map(edges.map(e=>{
@@ -656,7 +658,26 @@ function separatePaths(graph,edges,ports,union) {
   for (const [e] of crowded) {
     const {from,to}=e
     let best=conflicts(e,lines.get(e))
-    if (!best || graph.ranks[to]!==graph.ranks[from]+1) continue
+    if (!best) continue
+    if (graph.ranks[to]!==graph.ranks[from]+1) {
+      // A long wire may double back across another near its final
+      // turn. Reuse the visibility search excluding earlier bends.
+      const avoid=new Set()
+      for(let attempt=0;attempt<6 && best;attempt++) {
+        const current=route(graph,e)
+        for (const p of current.slice(1,-1)) avoid.add(p)
+        const path=reroute(e,avoid)
+        if(!path) break
+        const curve=trace(graph,path), cost=conflicts(e,curve)
+        if (cost<best) {
+          graph.pathsByPair.set(from+'/'+to,path)
+          lines.set(e,curve)
+          best=cost
+        }
+        for(const p of path.slice(1,-1)) avoid.add(p)
+      }
+      continue
+    }
     const a=graph.coords[from],[x,y]=a,[u,v]=graph.coords[to]
     const end=ports.get(e)??[u,v-topPort]
     const obstacles=graph.boxes.filter(o=>o.id!==from && o.id!==to)
