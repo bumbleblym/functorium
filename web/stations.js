@@ -1,3 +1,5 @@
+import issued from './planets.json' with { type: 'json' }
+
 // Profile silhouettes live in the scenery layer, separate from the shaft.
 const icons={
  bird:'M2 16L9 17Q16 10 25 14L30 12L35 14L30 15Q26 20 19 20L14 27L16 20L9 19L2 21L6 18Z M12 16Q8 7 3 5Q14 5 21 14',
@@ -101,10 +103,19 @@ const surfaces=[
 ]
 const orbits=[[],[28],[-28],[0,0]]
 const ringStep=1+Math.max(...orbits.map(r=>r.length))
-// Encode the ordinal, independent of the spelling of a milestone. The
-// surface is a check digit: a change in just one of the three digits
-// changes it too. Higher places extend *both* the moon and ring counts.
-export function world(index){
+// Persist new slots with node build.mjs --planets. Keep even retired
+// milestones' slots reserved. A batch of new IDs has no preferred order.
+export function allocate(stops,known=issued){
+  const slots=new Map(Object.entries(known))
+  let next=1+Math.max(-1,...slots.values())
+  for(const id of stops.map(s=>s.id).sort())if(!slots.has(id))slots.set(id,next++)
+  return Object.fromEntries(slots)
+}
+// Encode the permanent slot. The surface is a check digit: a change in
+// one of the three digits changes it too. Higher places extend *both*
+// the moon and ring counts.
+export function world(id,slots=issued){
+  const index=slots[id]
   const shape=index%bodies.length
   const orbit=Math.floor(index/bodies.length)%orbits.length
   const row=Math.floor(index/(bodies.length*orbits.length))
@@ -130,11 +141,12 @@ export function world(index){
   </g>`
 }
 export function road(stops,points){
+  const slots=allocate(stops)
   return `<svg class="starMap" viewBox="-110 -275 220 550" ${trace} aria-hidden="true">
     <g class="chartStars"><path class="trail" stroke="var(--accent)" stroke-dasharray="3 6" stroke-width="2.5"/>
-    ${stops.map((_,i)=>{
+    ${stops.map(({id},i)=>{
       const [x,y]=points[i]
-      return `<g data-star="${i}" transform="translate(${x+Math.sign(x)*48} ${y})">${world(i)}</g>`
+      return `<g data-star="${i}" transform="translate(${x+Math.sign(x)*48} ${y})">${world(id,slots)}</g>`
     }).join('')}</g>
     <g class="wanderer">
       <g class="ship" fill="var(--bg)" stroke-width="2.8">

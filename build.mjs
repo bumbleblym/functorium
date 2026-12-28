@@ -22,6 +22,7 @@ export function buildFrontend() {
     'findings.js',
     'elevator.js',
     'stations.js',
+    'planets.json',
     'findings.css',
     'renames.json',
     'space.js',
@@ -67,7 +68,11 @@ export function buildFrontend() {
   )
 }
 
-if (import.meta.main) {
+if (import.meta.main && process.argv[2]==='--planets') {
+  const { allocate } = await import('./web/stations.js')
+  const { milestones } = JSON.parse(readFileSync('src/Functorium/journey.json','utf8'))
+  writeFileSync('web/planets.json', JSON.stringify(allocate(milestones),null,2)+'\n')
+} else if (import.meta.main) {
   buildFrontend()
   const { installPublication } = await import('./publication.mjs')
   installPublication()

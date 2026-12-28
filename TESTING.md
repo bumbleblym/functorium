@@ -986,6 +986,9 @@ next-planet bearing, proof links, pinned corrections and
 the return to Orion. Verify the menu position on the pad and in flight. During departure
 check that the title clears before the reading appears. Regenerate
 the planets in reverse order and vary prerequisite and completion data.
+When adding milestones, run `node build.mjs --planets` to reserve permanent
+slots in `web/planets.json`. Commit the generated additions. Keep old slots,
+including those of any removed milestones.
 Extend the road across multiple blocks and compare each pair’s silhouettes,
 rings, moons and surface markings independently of colour or SVG spelling.
 Reject even a pair differing only in silhouette. Compare the partial curves with samples along the finished route.
