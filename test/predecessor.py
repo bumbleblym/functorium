@@ -116,10 +116,43 @@ def changed_entities(rev):
     return result
 
 
+@lru_cache(maxsize=None)
+def first_reached(path, marker):
+    """The oldest first-parent change in occurrence count introduces the marker."""
+    revisions = git('log', '--first-parent', '--reverse', '--no-ext-diff', '--no-textconv',
+                    '--no-renames', '--format=%H', '-S', marker, '--', path).splitlines()
+    if not marker or not revisions:
+        raise ValueError(f'Missing milestone marker {marker!r} in {path}')
+    return revisions[0]
+
+
+@lru_cache(maxsize=None)
+def commit_date(rev):
+    return git('show', '-s', '--format=%cs', rev)
+
+
+@lru_cache(maxsize=None)
+def changed_paths(rev):
+    return git('diff', '--no-ext-diff', '--no-textconv', '--no-renames', '--name-only', rev + '^', rev).splitlines()
+
+
+def verify_dates(stops):
+    previous = ''
+    for stop in stops:
+        if stop['reached']:
+            rev = first_reached(**stop['first'])
+            if rev != stop['revision'] or commit_date(rev) != stop.get('date'):
+                raise ValueError('Wrong first appearance or date for ' + stop['id'])
+            if stop['date'] < previous:
+                raise ValueError('Journey runs backwards at ' + stop['id'])
+            previous = stop['date']
+        elif 'date' in stop or 'revision' in stop:
+            raise ValueError('Unreached milestone has a date or revision')
+
+
 def verify_changes(stop):
     rev = stop['revision']
-    git('merge-base', '--is-ancestor', rev, 'HEAD')
-    paths = git('diff', '--no-ext-diff', '--no-textconv', '--no-renames', '--name-only', rev + '^', rev).splitlines()
+    paths = changed_paths(rev)
     if not stop.get('entities') or stop['entities'] != changed_entities(rev):
         raise ValueError('Wrong declaration index at ' + rev)
     if paths != stop['changed']:
@@ -127,15 +160,29 @@ def verify_changes(stop):
 
 
 def check_changes():
-    for m in json.loads(Path('src/Functorium/journey.json').read_text())['milestones']:
+    stops = json.loads(Path('src/Functorium/journey.json').read_text())['milestones']
+    verify_dates(stops)
+    first, second = stops[:2]
+    later = next(m for m in stops if m.get('date', '') > first['date'])
+    for bad in ([later, first], [dict(first, date=later['date'])],
+                [dict(first, revision=second['revision'], date=second['date'])],
+                [dict(first, reached=False)]):
+        try:
+            verify_dates(bad)
+        except ValueError:
+            continue
+        raise AssertionError('Accepted a later revision, wrong date or backwards journey')
+    for m in stops:
         if m['reached']:
             verify_changes(m)
-            if not m.get('introduced') or not all(t.strip() for t in m['introduced']):
+            topics = m['introduced'] + m.get('views', [])
+            if not topics or not all(t.strip() for t in topics):
                 raise ValueError('Missing historical introduction at ' + m['id'])
             # The index and path check must ignore even a failing diff driver.
             if not m['requires']:
                 with patch.dict(os.environ, GIT_EXTERNAL_DIFF='false'):
                     changed_entities.cache_clear()
+                    changed_paths.cache_clear()
                     verify_changes(m)
             for bad in (dict(m, changed=m['changed'][1:]),
                         dict(m, entities={**m['entities'], 'invented.hs': {'invented': 1}})):
@@ -179,7 +226,9 @@ if __name__ == '__main__':
         data = json.loads(path.read_text())
         for m in data['milestones']:
             if m['reached']:
-                m['entities'] = changed_entities(m['revision'])
+                rev = first_reached(**m['first'])
+                m.update(revision=rev, date=commit_date(rev), changed=changed_paths(rev),
+                         entities=changed_entities(rev))
         path.write_text(json.dumps(data, indent=2, ensure_ascii=False)+'\n')
         check_changes()
         sys.exit()

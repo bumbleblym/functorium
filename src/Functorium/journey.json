@@ -7,7 +7,12 @@
       "reached": true,
       "requires": [],
       "unlocks": [],
+      "first": {
+        "path": "domain/catalogue.ts",
+        "marker": "export const catalogue"
+      },
       "revision": "1d16cd96af3f0eff41d2d7af10843ad900a0600c",
+      "date": "2026-12-19",
       "changed": [
         ".gitignore",
         "build.mjs",
@@ -172,13 +177,18 @@
     {
       "id": "tesseract",
       "title": "Tesseract",
-      "summary": "Locate classes at sixteen binary operations in two charts, operational and categorical.",
+      "summary": "Derive binary operations and their units from the tensors of the operational and categorical charts.",
       "reached": true,
       "requires": [
         "foundry"
       ],
       "unlocks": [],
+      "first": {
+        "path": "src/Functorium/Operations.hs",
+        "marker": "binarySignature, nullarySignature"
+      },
       "revision": "ce4fdefdfd483af8e3e19497a4b630ef846ce108",
+      "date": "2026-12-20",
       "changed": [
         "src/Functorium/Operations.hs",
         "test/Main.hs"
@@ -204,13 +214,18 @@
     {
       "id": "rosetta",
       "title": "Rosetta",
-      "summary": "Put signatures in a common normal form so methods can meet at one operation.",
+      "summary": "Group signatures into connected components so equivalent methods meet at one operation.",
       "reached": true,
       "requires": [
         "tesseract"
       ],
       "unlocks": [],
+      "first": {
+        "path": "src/Functorium/Normal.hs",
+        "marker": "data ReductionGraph"
+      },
       "revision": "35e3e7120520c118a2e5067da7124ed7f1e1e531",
+      "date": "2026-12-24",
       "changed": [
         "ARCHITECTURE.md",
         "TESTING.md",
@@ -297,7 +312,12 @@
         "rosetta"
       ],
       "unlocks": [],
+      "first": {
+        "path": "src/evidence/Functorium/Declarations.hs",
+        "marker": "module Functorium.Declarations"
+      },
       "revision": "7d5c1ded75190760475c8a3b856a7acb3176af4d",
+      "date": "2026-12-24",
       "changed": [
         "ARCHITECTURE.md",
         "REDUCTION.md",
@@ -670,7 +690,12 @@
         "census"
       ],
       "unlocks": [],
+      "first": {
+        "path": "src/Functorium/Law.hs",
+        "marker": "data Expr ref"
+      },
       "revision": "07a463eae368b8cfeefa33f4f1966c2d73cfa241",
+      "date": "2026-12-25",
       "changed": [
         "ARCHITECTURE.md",
         "TESTING.md",
@@ -748,194 +773,236 @@
         "codex"
       ],
       "unlocks": [],
-      "revision": "9334fffeafbeb8697f2d16517e63c3b5eaeb4934",
+      "first": {
+        "path": "src/laws/readings.json",
+        "marker": "\"passage\":"
+      },
+      "revision": "1c39c18f4bd2f8e0cb16e9f73edc2aa2047993ed",
+      "date": "2026-12-25",
       "changed": [
+        ".github/workflows/ci.yml",
+        "ARCHITECTURE.md",
+        "LAW.md",
+        "README.md",
+        "TESTING.md",
         "catalogue.mjs",
         "flake.nix",
         "functorium.cabal",
-        "nix/source-check.py",
-        "nix/sources.nix",
-        "src/Functorium/LawExchange.hs",
+        "src/Functorium/Catalogue.hs",
         "src/Functorium/Model.hs",
-        "src/evidence/Functorium/Declarations.hs",
+        "src/evidence/Functorium/LawNames.hs",
+        "src/laws/Functorium/Law.hs",
+        "src/laws/Functorium/Law/Book.hs",
+        "src/laws/Functorium/Law/Check.hs",
         "src/laws/Functorium/Law/Reading.hs",
         "src/laws/Functorium/Laws.hs",
         "src/laws/readings.json",
-        "src/laws/sources.json",
         "test/Main.hs",
         "test/atlas.mjs",
         "test/catalogue.sha256",
-        "test/module-inventory.py",
+        "test/exports.mjs",
+        "test/law-docs.py",
         "test/render.py",
-        "test/sources.py",
-        "test/verify-sources.py",
+        "test/semantic-hash.mjs",
         "web/app.js",
         "web/data.js",
-        "web/laws.js",
         "web/style.css"
       ],
       "entities": {
-        "src/Functorium/LawExchange.hs": {
-          "readBook": 115
+        "src/Functorium/Catalogue.hs": {
+          "catalogue": 24
         },
-        "src/evidence/Functorium/Declarations.hs": {
-          "sourceVersions": 96
+        "src/Functorium/Model.hs": {
+          "Catalogue": 110
+        },
+        "src/evidence/Functorium/LawNames.hs": {
+          "import": 10,
+          "Quotation": 40,
+          "vocabulary": 66
+        },
+        "src/laws/Functorium/Law.hs": {
+          "validateLawSets": 72
+        },
+        "src/laws/Functorium/Law/Book.hs": {
+          "Spec": 23,
+          "assocSum": 46,
+          "lawsFunctor": 137,
+          "Apply_MappingAndKeepingRight": 157,
+          "Apply_MappingAndKeepingLeft": 158,
+          "lawsApply": 161,
+          "Applicative_GeneralisedInterchange": 201,
+          "lawsApplicative": 204,
+          "Alt_RightDistributionWithApply": 249,
+          "Alt_LeftCatch": 250,
+          "Alt_RightDistributionWithBind": 251,
+          "Alt_RightDistributionWithMonad": 252,
+          "lawsAlt": 255,
+          "lawsPlus": 297,
+          "Bind_KleisliAssociativity": 316,
+          "lawsBind": 319,
+          "Monad_SequencingFromApplicative": 351,
+          "Monad_FlattenAfterMapping": 352,
+          "Monad_DiscardingAResult": 353,
+          "lawsMonad": 356,
+          "lawsAlternative": 400,
+          "lawsMonadPlus": 429,
+          "MonadFail_FailureAsZero": 454,
+          "lawsMonadFail": 457,
+          "lawsMonadFix": 474,
+          "lawsMonadZip": 501,
+          "Semigroup_OneRepetition": 525,
+          "lawsSemigroup": 529,
+          "Monoid_IdentityOfMappend": 557,
+          "Monoid_AssociativityOfMappend": 558,
+          "lawsMonoid": 561,
+          "Foldable_SumByLeftFold": 608,
+          "Foldable_ProductByLeftFold": 609,
+          "Foldable_RightFoldViaList": 610,
+          "Foldable_LeftFoldViaList": 611,
+          "Foldable_StrictLeftFoldViaList": 612,
+          "Foldable_NonemptyLeftFoldViaList": 613,
+          "Foldable_MaximumByRightFold": 614,
+          "Foldable_MinimumByRightFold": 615,
+          "lawsFoldable": 618,
+          "lawsFoldable1": 708,
+          "Traversable_SequenceIdentity": 766,
+          "Traversable_SequenceNaturality": 768,
+          "Traversable_Purity": 769,
+          "lawsTraversable": 772,
+          "lawsTraversable1": 823,
+          "Bifunctor_FirstComposition": 854,
+          "Bifunctor_SecondComposition": 855,
+          "lawsBifunctor": 858,
+          "Bifoldable_MappingBeforeFolding": 899,
+          "Bifoldable_RightFoldViaEither": 900,
+          "Bifoldable_LeftFoldViaEither": 901,
+          "lawsBifoldable": 904,
+          "Bitraversable_Mapping": 951,
+          "lawsBitraversable": 956,
+          "lawsExtend": 993,
+          "Comonad_Lifting": 1025,
+          "Comonad_CokleisliLeftUnit": 1026,
+          "Comonad_CokleisliRightUnit": 1027,
+          "Comonad_CokleisliAssociativity": 1028,
+          "lawsComonad": 1031,
+          "lawsSemigroupoid": 1085,
+          "lawsCategory": 1099,
+          "lawsArrow": 1124,
+          "lawsArrowChoice": 1170,
+          "lawsArrowApply": 1206,
+          "lawsArrowLoop": 1231,
+          "lawsArrowZero": 1262,
+          "lawsArrowPlus": 1277,
+          "lawsContravariant": 1294,
+          "lawsDivise": 1311,
+          "lawsDivisible": 1329,
+          "lawsDecide": 1351,
+          "Conclude_RightIdentityOnTheLiveBranch": 1366,
+          "Conclude_LeftIdentityOnTheLiveBranch": 1367,
+          "lawsConclude": 1370,
+          "lawsDecidable": 1397,
+          "Profunctor_CovariantCast": 1421,
+          "Profunctor_ContravariantCast": 1422,
+          "Profunctor_LmapComposition": 1423,
+          "Profunctor_RmapComposition": 1424,
+          "lawsProfunctor": 1427,
+          "lawsInvariant": 1471,
+          "lawsInply": 1492,
+          "lawsInplicative": 1507,
+          "lawsInalt": 1524,
+          "lawsInplus": 1540,
+          "lawsInternative": 1556,
+          "lawsUnzip": 1572,
+          "Zip_AbsorptionByUnion": 1602,
+          "lawsZip": 1605,
+          "lawsRepeat": 1660,
+          "Semialign_Alignedness": 1683,
+          "lawsSemialign": 1686,
+          "lawsAlign": 1719,
+          "lawsUnalign": 1735,
+          "lawsCrosswalk": 1754,
+          "lawsKeyed": 1772,
+          "lawsKeyZip": 1794,
+          "lawsZipWithKey": 1825,
+          "lawsLookup": 1844,
+          "lawsIndexable": 1859,
+          "lawsAdjustable": 1871,
+          "lawsFoldableWithKey": 1887,
+          "lawsFoldableWithKey1": 1907,
+          "lawsTraversableWithKey": 1921,
+          "lawsTraversableWithKey1": 1941,
+          "lawsFunctorWithIndex": 1954,
+          "lawsFoldableWithIndex": 1976,
+          "TraversableWithIndex_Composition": 2001,
+          "TraversableWithIndex_IndexedTraversalOptic": 2004,
+          "lawsTraversableWithIndex": 2007,
+          "lawsSemialignWithIndex": 2035,
+          "lawsZipWithIndex": 2048,
+          "lawsRepeatWithIndex": 2063,
+          "lawsFilterable": 2082,
+          "Witherable_PureFilterViaIdentity": 2114,
+          "lawsWitherable": 2117,
+          "lawsFilterableWithIndex": 2161,
+          "lawsWitherableWithIndex": 2180,
+          "lawsDistributive": 2211,
+          "lawsRepresentable": 2246,
+          "Adjunction_RightAdjunctOfUnit": 2269,
+          "Adjunction_LeftAdjunctOfCounit": 2270,
+          "lawsAdjunction": 2273,
+          "lawsContraRepresentable": 2312,
+          "lawsContraAdjunction": 2335,
+          "lawsComonadApply": 2364,
+          "lawsComonadEnv": 2393,
+          "lawsComonadStore": 2414,
+          "lawsComonadTraced": 2446,
+          "lawsSemigroupal": 2474,
+          "Monoidal_Associativity": 2486,
+          "lawsMonoidal": 2491,
+          "lawsSumPairing": 2514,
+          "lawsSumUnit": 2531,
+          "lawsJoin": 2554,
+          "lawsUnitAndJoin": 2570,
+          "transformationSpecs": 2593,
+          "naturality": 2603,
+          "application": 2605,
+          "preservesPure": 2607,
+          "lawSection": 2627
+        },
+        "src/laws/Functorium/Law/Check.hs": {
+          "resolved": 45,
+          "bookReadings": 50,
+          "checkBook": 57
         },
         "src/laws/Functorium/Law/Reading.hs": {
-          "Reading": 40,
-          "LawRecord": 42,
-          "assemble": 47,
-          "recordPackages": 51,
-          "documents": 57,
-          "Pin": 83,
-          "inventory": 242,
-          "validPin": 318,
-          "validDigest": 337,
-          "packageRoot": 342,
-          "validateContent": 405,
-          "instance": 597,
-          "built": 610
+          "Location": 27,
+          "Origin": 30,
+          "LawRef": 33,
+          "Omission": 34,
+          "Gap": 35,
+          "Disposition": 36,
+          "Documented": 39,
+          "LawReading": 41,
+          "Provenance": 43,
+          "LawKind": 44,
+          "Status": 45,
+          "lawSections": 47,
+          "citation": 50,
+          "location": 54,
+          "validateReadings": 60,
+          "opts": 102,
+          "instance": 107
         },
-        "src/laws/readings.json": {
-          "Data.Functor": 6,
-          "Functor": 11,
-          "Control.Applicative": 95,
-          "Applicative": 100,
-          "Alternative": 369,
-          "Control.Monad": 515,
-          "Monad": 520,
-          "MonadPlus": 740,
-          "Control.Monad.Fail": 901,
-          "MonadFail": 906,
-          "Control.Monad.Fix": 965,
-          "MonadFix": 970,
-          "Control.Monad.Zip": 1078,
-          "MonadZip": 1083,
-          "Data.Semigroup": 1137,
-          "Semigroup": 1164,
-          "Data.Monoid": 1298,
-          "Monoid": 1325,
-          "Data.Foldable": 1554,
-          "Foldable": 1838,
-          "Data.Foldable1": 2207,
-          "Foldable1": 2212,
-          "Data.Traversable": 2478,
-          "Traversable": 2839,
-          "Data.Bifunctor": 2910,
-          "Bifunctor": 2915,
-          "Data.Bifoldable": 3154,
-          "Bifoldable": 3159,
-          "Data.Bitraversable": 3497,
-          "Bitraversable": 3502,
-          "Control.Category": 3735,
-          "Category": 3740,
-          "Control.Arrow": 3811,
-          "Arrow": 3816,
-          "ArrowChoice": 3950,
-          "ArrowApply": 4051,
-          "ArrowLoop": 4114,
-          "ArrowPlus": 4242,
-          "Data.Functor.Contravariant": 4305,
-          "Contravariant": 4310,
-          "Data.Functor.Apply": 4409,
-          "Apply": 4414,
-          "Data.Functor.Alt": 4591,
-          "Alt": 4596,
-          "Data.Functor.Plus": 4802,
-          "Plus": 4807,
-          "Data.Functor.Bind": 4899,
-          "Bind": 4904,
-          "Data.Semigroup.Traversable": 5049,
-          "Data.Functor.Extend": 5061,
-          "Extend": 5148,
-          "Data.Semigroupoid": 5229,
-          "Semigroupoid": 5234,
-          "Data.Functor.Contravariant.Divise": 5269,
-          "Divise": 5274,
-          "Data.Functor.Contravariant.Decide": 5335,
-          "Decide": 5340,
-          "Data.Functor.Contravariant.Conclude": 5382,
-          "Conclude": 5387,
-          "Control.Comonad": 5439,
-          "Comonad": 5444,
-          "ComonadApply": 5789,
-          "Control.Comonad.Env.Class": 5934,
-          "Control.Comonad.Store.Class": 5946,
-          "ComonadStore": 5951,
-          "Control.Comonad.Traced.Class": 5964,
-          "Data.Functor.Contravariant.Divisible": 5976,
-          "Divisible": 6161,
-          "Decidable": 6205,
-          "Data.Profunctor": 6257,
-          "Profunctor": 6262,
-          "Data.Profunctor.Strong": 6569,
-          "Costrong": 6574,
-          "Strong": 6746,
-          "Data.Profunctor.Choice": 6954,
-          "Choice": 6959,
-          "Cochoice": 7127,
-          "Data.Profunctor.Closed": 7329,
-          "Closed": 7334,
-          "Data.Profunctor.Traversing": 7410,
-          "Traversing": 7415,
-          "Data.Profunctor.Mapping": 7520,
-          "Mapping": 7525,
-          "Data.Profunctor.Product": 7602,
-          "ProductProfunctor": 7607,
-          "Data.Functor.Invariant": 7779,
-          "Invariant": 7784,
-          "Data.Functor.Invariant.Inplicative": 7848,
-          "Inply": 7853,
-          "Inplicative": 7912,
-          "Data.Functor.Invariant.Internative": 7975,
-          "Inalt": 7980,
-          "Inplus": 8039,
-          "Data.Zip": 8093,
-          "Unzip": 8098,
-          "Zip": 8149,
-          "Repeat": 8421,
-          "Data.Align": 8473,
-          "Semialign": 8478,
-          "Align": 8598,
-          "Unalign": 8680,
-          "Data.Crosswalk": 8741,
-          "Crosswalk": 8746,
-          "Data.Semialign.Indexed": 8798,
-          "RepeatWithIndex": 8805,
-          "Data.Key": 8845,
-          "Key.Zip": 8851,
-          "FoldableWithKey": 8937,
-          "TraversableWithKey": 8943,
-          "Data.Functor.WithIndex": 8984,
-          "FunctorWithIndex": 8989,
-          "Data.Foldable.WithIndex": 9041,
-          "FoldableWithIndex": 9046,
-          "Data.Traversable.WithIndex": 9218,
-          "TraversableWithIndex": 9223,
-          "Witherable": 9308,
-          "Filterable": 9313,
-          "FilterableWithIndex": 9592,
-          "WitherableWithIndex": 9623,
-          "Data.Distributive": 9672,
-          "Distributive": 9677,
-          "Data.Functor.Rep": 9844,
-          "Representable": 9849,
-          "Data.Functor.Adjunction": 9994,
-          "Adjunction": 9999,
-          "Data.Functor.Contravariant.Rep": 10174,
-          "Contra.Representable": 10179,
-          "Data.Functor.Contravariant.Adjunction": 10281,
-          "Contra.Adjunction": 10286
+        "src/laws/Functorium/Laws.hs": {
+          "classSource": 32,
+          "credits": 37,
+          "supplementary": 40
         },
         "web/app.js": {
-          "readingBody": 225,
-          "lawList": 288
+          "readingList": 120,
+          "lawList": 142
         },
         "web/data.js": {
-          "pinLink": 30
-        },
-        "web/laws.js": {
-          "projectCatalogue": 3
+          "readings": 9
         }
       },
       "introduced": [
@@ -952,7 +1019,12 @@
         "scriptorium"
       ],
       "unlocks": [],
+      "first": {
+        "path": "src/laws/Functorium/Law/Probes.hs",
+        "marker": "$(compileSearch)"
+      },
       "revision": "5b43edb18abeef7313595f6c357cee1b47fadc49",
+      "date": "2026-12-26",
       "changed": [
         "ARCHITECTURE.md",
         "LAW.md",
@@ -1183,7 +1255,12 @@
         "crucible"
       ],
       "unlocks": [],
+      "first": {
+        "path": "src/Functorium/Hierarchy.hs",
+        "marker": "module Functorium.Hierarchy"
+      },
       "revision": "e41329803a72f6911b702f48d57e00ebf7027600",
+      "date": "2026-12-26",
       "changed": [
         "ARCHITECTURE.md",
         "functorium.cabal",
@@ -1264,7 +1341,12 @@
         "double-exposure"
       ],
       "unlocks": [],
+      "first": {
+        "path": "src/laws/Functorium/Law/Facts.hs",
+        "marker": "module Functorium.Law.Facts"
+      },
       "revision": "aad0658155274a4de3a381e64b57db98ec9f5bdc",
+      "date": "2026-12-27",
       "changed": [
         "ARCHITECTURE.md",
         "LAW.md",
@@ -1390,7 +1472,12 @@
         "provenance"
       ],
       "unlocks": [],
+      "first": {
+        "path": "src/laws/Functorium/Law/Reading.hs",
+        "marker": "data Derivation = Reflexivity"
+      },
       "revision": "fa9b54bc1a5932ff81f6f810d5495f28fa1a0d19",
+      "date": "2026-12-27",
       "changed": [
         "ARCHITECTURE.md",
         "DESIGN.md",
@@ -1456,13 +1543,18 @@
     {
       "id": "menagerie",
       "title": "Menagerie",
-      "summary": "Propose new classes and vary a class over its operation parameters.",
+      "summary": "Infer families of operation slots from the atlas and vary a class over those slots.",
       "reached": true,
       "requires": [
         "proving-ground"
       ],
       "unlocks": [],
+      "first": {
+        "path": "src/laws/Functorium/Law/Reading.hs",
+        "marker": "ViaEffect Text"
+      },
       "revision": "05f6df5337a728f5c743242cf40a5bce8f7afde0",
+      "date": "2026-12-27",
       "changed": [
         "ARCHITECTURE.md",
         "src/Functorium/Hierarchy.hs",
@@ -1522,7 +1614,12 @@
         "menagerie"
       ],
       "unlocks": [],
+      "first": {
+        "path": "src/laws/Functorium/Law/Reading.hs",
+        "marker": "data Dated p"
+      },
       "revision": "7280b070ef821beef270abeb0d192f3f64200907",
+      "date": "2026-12-27",
       "changed": [
         "src/laws/Functorium/Law/Facts.hs",
         "src/laws/Functorium/Law/Reading.hs",
@@ -1588,7 +1685,12 @@
         "ledger"
       ],
       "unlocks": [],
+      "first": {
+        "path": "src/evidence/Functorium/ProposalEvidence.hs",
+        "marker": "contextModels ::"
+      },
       "revision": "cd4b9173635783f75626751c365a60583d5eab1c",
+      "date": "2026-12-28",
       "changed": [
         "ARCHITECTURE.md",
         "src/Functorium/Atlas.hs",
@@ -1654,13 +1756,23 @@
     {
       "id": "star-chart",
       "title": "Star Chart",
-      "summary": "Publish the findings alongside the equations, examples and derivations they use.",
+      "summary": "Explore findings by level in Mondrian, follow the milestones in Bifrost and compare quotations with corrections in Errata.",
       "reached": true,
       "requires": [
         "watershed"
       ],
       "unlocks": [],
+      "views": [
+        "mondrian",
+        "bifrost",
+        "errata"
+      ],
+      "first": {
+        "path": "web/model.js",
+        "marker": "mondrian:'Mondrian'"
+      },
       "revision": "77a3048c133ca14b81e84d03ce9ce61ac934112d",
+      "date": "2026-12-28",
       "changed": [
         "build.mjs",
         "test/findings.mjs",
@@ -1723,15 +1835,12 @@
           "move": 79
         }
       },
-      "introduced": [
-        "Functor and Contravariant as parallel directions",
-        "Invariant as their common starting point"
-      ]
+      "introduced": []
     },
     {
       "id": "harbour",
       "title": "Harbour",
-      "summary": "Give a slot a home of its own. Check each method that docks there, including rival choices on one carrier.",
+      "summary": "Check each method that fills a slot by counting positions and tracking where they come from, including rival choices on one carrier.",
       "reached": true,
       "requires": [
         "star-chart"
@@ -1740,7 +1849,12 @@
         "note/zip-assoc",
         "note/monadzip-assoc"
       ],
+      "first": {
+        "path": "src/Functorium/SlotTrials.hs",
+        "marker": "data Filler f"
+      },
       "revision": "09d1ac683d6720f4802f767f07cc1692de0b08b7",
+      "date": "2026-12-28",
       "changed": [
         "ARCHITECTURE.md",
         "check.mjs",
