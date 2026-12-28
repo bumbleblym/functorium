@@ -226,7 +226,9 @@ ordinary and round-trip obligations. An old unscoped agreement must
 remain a sample. Round-trip a proved presentation with the dictionary
 of its corresponding class and reject a different proof or an unknown
 head. Remove a passing or failing carrier from a download and relabel a
-failure as untested. Each mutation must fail in the reader.
+failure as untested. Each mutation must fail in the Haskell decoder. Give the
+browser structurally valid variations of the same data. Require the
+published levels to render without inspecting proofs or rechecking trials.
 
 Check a constant predicate on repeated and distinct inputs. Only the
 second domain provides a contrast. Reject an authored pair substituted
@@ -943,8 +945,8 @@ Reject unbacked models and contradictory expectations. Reverse the
 expectations of witnesses and contrasts and require refutations. Keep a
 declared instance violation visible independently of model checks.
 Remove a failing search's observation and carrier result together and
-require the reader to reject the remaining sample. Substitute an
-out-of-domain value or change the count on a finite trial. Both readers
+require the producer to reject the remaining sample. Substitute an
+out-of-domain value or change the count on a finite trial. The producer
 must reject it. A singleton trial cannot make even a correct derivation
 non-vacuous. Exercise adjoined classes in both directions, weaker effect
 traversals on empty and occupied shapes, and the same book terms at

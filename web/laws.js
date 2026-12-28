@@ -93,7 +93,6 @@ export function projectViews(data) {
       if (kind === 'supports') support.set(c[0],{kind:'byReason',contents:quotationText})
       if (kind === 'models') {
         const [key,name,role] = c, id = ['model',key,name].join('/')
-        if (support.has(id)) throw Error('Duplicate model '+id)
         support.set(id,{contents:quotationText,role,key,name})
       }
       if (kind === 'summary') summary.set(c,quotationText)
@@ -147,8 +146,6 @@ export function projectViews(data) {
       definitionsByLaw.set(k,tree)
       const statements = claims.get(k) ?? []
       const original = ours.get(k)
-      if (!original && !statements.length) throw new Error('Unwritten law '+k)
-      const forces = new Set(statements.map(s => s.wording.kind))
       const named = statements.flatMap(({wording:w}) => w.kind === 'only' ? w.contents : [])
       const verdict = descriptions[assessment.get(k).scope]
       const labels = named.map(([n,args]) => [n.split(/[.:]/).at(-1),...args].join(' '))
@@ -158,7 +155,6 @@ export function projectViews(data) {
       if (owner.class) info.tested = trials.get(k)?.length ?? 0
       {
         const {base,heads} = assessment.get(k)
-        if (!['ByLaws','ByType'].includes(base)) throw Error('Carrier level used as a general claim')
         if (!Array.isArray(heads)) throw Error('Missing carrier assessments '+k)
         info.defaultLevel = base
         info.carriers = heads.map(([head,level,finding]) =>
@@ -188,17 +184,10 @@ export function projectViews(data) {
   const proposalCases = [], lawCases = []
   for (const raw of observations) {
     const row = {...raw,law:raw.subject ?? raw.law}
-    if (row.scope?.kind === 'exhaustive' && !row.scope.evaluatedInputs)
-      throw Error('Missing evaluated inputs')
-    if (['exhaustive','proof'].includes(row.scope?.kind) && !row.scope.axes)
-      throw Error(row.scope.kind==='proof'?'Invalid law derivation':'Missing input domain')
     if (row.law.proposal) {
       const statement = support.get(row.support)
-      if (!statement) throw Error('Missing evidence '+row.support)
-      if ((row.law.proposal!==statement.key ||
-          row.instance.length!==1 || statement.name!==row.instance[0])) throw Error('Wrong proposal model')
-      proposalCases.push({role:statement.role,key:row.law.proposal,head:row.instance,model:row.instance.join(' '),
-        scope:statement.contents,axes:row.scope?.axes,domain:row.input,result:witnessResult(row)})
+      proposalCases.push({role:statement?.role,key:row.law.proposal,head:row.instance,model:row.instance.join(' '),
+        scope:statement?.contents,axes:row.scope?.axes,domain:row.input,result:witnessResult(row)})
       continue
     }
     const id = ownerId(row.law.lawOwner)
@@ -207,27 +196,9 @@ export function projectViews(data) {
     const matches = head => JSON.stringify(head) === JSON.stringify(row.instance)
     const instance = instanceName(id,row.instance)
     const backing = support.get(row.support)
-    if (!backing) throw new Error('Unresolved observation ' + row.support)
-    const {scope,bad} = assessment.get(key(row.law))
-    const binds = bad.some(matches)
-    if (outcome==='Differs' && !binds) {
-      const named = kind => claims.get(key(row.law))?.some(({wording:w}) =>
-        w.kind===kind && w.contents.some(([name,args]) =>
-          matches([[name,...args.map((_,i)=>String.fromCharCode(97+i))].join(' ')])))
-      if ((scope==='AllInstances' || named('only')) && !named('upToLaziness'))
-        throw Error('Missing law violation '+key(row.law))
-    }
+    const binds = assessment.get(key(row.law)).bad.some(matches)
     const result = witnessResult(row)
     lawCases.push({...row,result,head:row.instance,instance,support:backing,supportId:row.support,binds,outcome})
-  }
-  {
-    const differences = new Set(lawCases.filter(t=>t.outcome==='Differs')
-      .map(t=>JSON.stringify([key(t.law),t.head,t.supportId])))
-    for (const [k,heads] of trials) for (const [head,count,failure] of heads) {
-      if (!Number.isSafeInteger(count) || count<=0 ||
-          (failure!==null && !differences.has(JSON.stringify([k,head,failure]))))
-        throw Error('Missing failed evaluation '+k+' '+head)
-    }
   }
   {
     const witnesses = groupRows(lawCases,t=>t.supportId)
@@ -235,25 +206,10 @@ export function projectViews(data) {
     for (const d of links) {
       if (d.kind!=='proposes' || d.contents.kind!=='usesWitness') continue
       const [key,id,role] = d.contents.contents
-      if (!witnesses.has(id)) throw Error('Missing law witness '+id)
-      for (const t of witnesses.get(id))
+      for (const t of witnesses.get(id) ?? [])
         proposalCases.push({key,role,head:t.head,model:t.instance,scope:t.law.lawName,law:t.law,
           axes:t.scope?.axes,domain:t.input,result:t.result})
     }
-  }
-  {
-    const projection = data.hierarchy.projection.assessments
-    const observed = groupRows(proposalCases,t=>t.key)
-    for (const [k,[base,,,heads]] of Object.entries(projection)) {
-      if (!['Stated','ByType','ByLaws'].includes(base)) throw Error('Model level used as a general claim')
-      if (!Array.isArray(heads)) throw Error('Missing model assessments '+k)
-      checkFindings(k,heads,observed.get(k) ?? [],base,true)
-    }
-    for (const k of observed.keys()) if (!Object.hasOwn(projection,k)) throw Error('Missing proposal '+k)
-  }
-  {
-    const observed = groupRows(lawCases,t=>key(t.law))
-    for (const [k,{heads}] of assessment) checkFindings(k,heads,observed.get(k) ?? [])
   }
   const atlas = projectInteractions(data.atlas,concepts,lawCases,lawSources)
   const slots = instantiate(data,definitionsByLaw,env,methods)
@@ -263,8 +219,6 @@ export function projectViews(data) {
 
 // Instantiate references in the printer environment. In particular a
 // prefix zip application does not inherit the infix fixity of (<@>).
-// Only canonical declared signatures introduce a slot. Recompute parents
-// from them before using any part of the publisher's hierarchy projection.
 function deriveSlots(data,proposals,definitions,env,methods) {
   const declared = data.atlas.provisions.filter(e=>e.basis==='declared')
   const direct = id=>data.atlas.superclasses.filter(e=>e.classParent && e.subclass===id).map(e=>e.superclass)
@@ -289,8 +243,6 @@ function deriveSlots(data,proposals,definitions,env,methods) {
   const traverse = method('Traversable','traverse').signature
   const through = traverse.slice(traverse.indexOf(' '))
   const capabilities = new Set([map,apply,point])
-  // All subsets retaining fmap, each represented exactly once.
-  const effectsRequired = 2 ** (capabilities.size - 1)
   const offers = id=>supplied.filter(([n])=>n===id).map(([,c,m])=>method(c,m))
   const caps = id=>new Set([...ancestors(id)].flatMap(c=>[...own(c),...offers(c)])
     .map(e=>e.signature).filter(t=>capabilities.has(t)))
@@ -299,39 +251,13 @@ function deriveSlots(data,proposals,definitions,env,methods) {
       .map(e=>({...e,effect:e.signature.slice(0,-through.length)}))
     return es.filter(e=>!es.some(f=>f!==e && ancestors(e.effect).has(f.effect)))
   }
-  const bindings = of('fillSlot')
-  const families = new Map(), expected = new Map()
-  const subset = (s,t)=>[...s].every(x=>t.has(x))
-  const weaker = (s,t)=>s.size<t.size && subset(s,t)
-  for (const [target,owner,b] of bindings) {
-    const arg = b.contents
-    let slot,shape,ps,inherited=false
-    if (b.kind==='viaEffect') {
-      slot=one(traversal(owner))
-      const effects=bindings.filter(([,c,f])=>c===owner && f.kind==='viaEffect')
-        .map(([n,,f])=>({n,id:f.contents,c:caps(f.contents)}))
-      const here=caps(arg)
-      if (effects.length!==effectsRequired || !here.has(map) || (target===owner)!==(here.size===capabilities.size) ||
-          (data.concepts[target] && one(traversal(target)).effect!==arg) ||
-          effects.some(e=>subset(e.c,here)!==ancestors(arg).has(e.id) || (e.id!==arg && subset(e.c,here) && subset(here,e.c))) ||
-          effects.filter(e=>e.id===arg).length!==1) throw Error('Invalid traversal effect '+arg)
-      ps=effects.filter(e=>weaker(here,e.c) && !effects.some(f=>weaker(here,f.c)&&weaker(f.c,e.c))).map(e=>e.n).sort()
-      shape={kind:'traversal'}
-    } else {
-      slot=one(own(owner).filter(e=>[apply,pair].includes(e.signature)))
-      const base=one(direct(owner))
-      shape={kind:slot.signature===apply?'applicationOf':'pairingOf',contents:base}
-      const zip=b.kind==='viaZip'
-      const supplier=zip?arg:arg[0]
-      const source=zip ? one([...ancestors(arg)].filter(c=>offers(c).some(e=>e.signature===pair))) : supplier
-      const candidate=zip ? one(offers(source).filter(e=>e.signature===pair)) : method(...arg)
-      if (zip && source!==supplier) inherited=true
-      if (candidate.operation!==slot.operation || candidate.signature!==(zip?pair:apply) ||
-          (!zip && (b.kind!=='viaMethod' || slot.signature!==apply ||
-            [...ancestors(supplier)].some(c=>c!==supplier && own(c).some(e=>e.signature===apply)))))
-        throw Error('Incompatible slot method')
-      ps=[base,supplier]
-    }
+  const families = new Map()
+  for (const [,owner,b] of of('fillSlot')) {
+    if (families.has(owner)) continue
+    const walk = b.kind==='viaEffect'
+    const slot = walk ? one(traversal(owner)) : one(own(owner).filter(e=>[apply,pair].includes(e.signature)))
+    const shape = walk ? {kind:'traversal'} :
+      {kind:slot.signature===apply?'applicationOf':'pairingOf',contents:one(direct(owner))}
     const op=slot.witness
     const laws=[]
     for (const [k,term] of definitions) {
@@ -344,35 +270,9 @@ function deriveSlots(data,proposals,definitions,env,methods) {
         : used.some(r=>r.class===shape.contents)
       if (mixed) laws.push(name)
     }
-    if (shape.kind==='traversal' && !laws.length) throw Error('Missing traversal laws')
-    if (inherited && laws.length) throw Error('Overconstrained slot method')
     families.set(owner,{op,shape,laws,signature:slot.signature})
-    expected.set(target,ps)
   }
-  // GHC identifies rank-two pairing arguments in the checked signatures.
-  // Infer the dictionary from the methods actually used in that term.
-  const providers=supplied.filter(([,c,m])=>{
-    const candidate=method(c,m)
-    return candidate.signature===pair && candidate.operation===method('Zip','zip').operation
-  }).map(([id])=>id)
-  for (const [target,name,binder] of data.lawBook.pairingParameters) {
-    const term=definitions.get(JSON.stringify([target,name]))
-    if (expected.has(target) || !term?.premises.some(p=>p.kind==='forAll' && p.contents.includes(binder)))
-      throw Error('Unknown quantified slot')
-    const context=one(data.lawBook.contexts.filter(([k])=>k===target))[1]
-    const uses=projectLaw(term,env,methods(context)).identifiers
-    const classes=[...new Set(uses.filter(r=>r.kind==='method' && !r.instance).map(r=>r.class))]
-    const base=one(classes.filter(c=>classes.every(d=>ancestors(c).has(d))))
-    const supplier=one(providers.filter(c=>!providers.some(d=>d!==c && ancestors(c).has(d))))
-    const ps=[base,supplier]
-    if (JSON.stringify(parents.get(target))!==JSON.stringify(ps)) throw Error('Overconstrained quantified slot')
-    expected.set(target,ps)
-  }
-  const published=data.hierarchy.projection.slotParents
-  if (Object.keys(published).length!==expected.size ||
-      [...expected].some(([n,ps])=>JSON.stringify(published[n])!==JSON.stringify(ps)))
-    throw Error('Invalid slot parents')
-  return {families,expected,caps,apply,point,capabilities}
+  return {families,caps,apply,point,capabilities}
 }
 
 // The atlas alpha-normalises parameters in binder order.
@@ -388,7 +288,7 @@ function instantiate(data,definitions,env,methods) {
   const method = (c,m)=>r=>r.kind==='method' && r.class===c && r.name===m && !r.instance
   for (const {kind,contents:[target,owner,binding]} of proposals) if (kind==='fillSlot') {
     const family = families.get(owner)
-    const parents = derived.expected.get(target)
+    const parents = data.hierarchy.projection.slotParents[target]
     if (!family || slots.has(target) || !parents) throw Error('Unknown or duplicate slot '+target)
     const {op,shape,laws} = family, arg = binding.contents
     const use = method(owner,op)
@@ -414,32 +314,18 @@ function instantiate(data,definitions,env,methods) {
       signature = op+' :: '+displayType(family.signature,'mab')
     } else throw Error('Invalid slot shape')
     const local = {...env,transformation,refs:env.refs.map(r=>use(r) && replacement ? replacement : r)}
-    const equations = laws.map(name=>{
-      const tree = definitions.get(JSON.stringify([owner,name]))
-      if (!tree || !projectLaw(tree,env,methods(owner)).identifiers.some(use))
-        throw Error('Missing slot law '+owner+' '+name)
-      return projectLaw(tree,local,methods(owner))
-    })
+    const equations = laws.map(name=>projectLaw(definitions.get(JSON.stringify([owner,name])),local,methods(owner)))
     const results = new Map()
     if (shape.kind==='applicationOf') {
       const tests = data.candidates.get(target)
-      if (!tests || !Object.keys(tests).length) throw Error('Missing slot trials')
-      const witnessed = new Map(data.lawBook.observations.filter(t=>t.subject.proposal?.split('/').at(-1)===target)
-        .map(t=>[t.support,t]))
+      if (!tests) throw Error('Missing slot trials')
+      const witnessed = new Map(data.lawBook.observations.map(t=>[t.support,t]))
       for (const [name,{kind,contents}] of Object.entries(tests)) {
-        let t
-        if (kind==='reuses') {
-          t=witnessed.get(contents)
-          if (!t || t.instance[0]!==name) throw Error('Invalid slot evidence')
-          witnessed.delete(contents)
-        } else {
-          const [input,left,right,scope]=contents
-          if (kind!=='measured' || scope.kind!=='exhaustive' || !scope.axes) throw Error('Invalid slot trial')
-          t={input,left,right,scope}
-        }
+        const t = kind==='reuses' ? witnessed.get(contents) :
+          {input:contents[0],left:contents[1],right:contents[2],scope:contents[3]}
+        if (!t?.scope) throw Error('Missing slot result')
         results.set(name,{result:witnessResult(t),scope:t.scope,domain:t.input})
       }
-      if (witnessed.size) throw Error('Missing slot model')
     }
     slots.set(target,{owner,signature,operation,equations,parents,results})
   }
@@ -456,83 +342,12 @@ function groupRows(rows,key) {
   return index
 }
 
-// Read the projection in both directions. A named head can come from
-// documentation alone, but no experiment can disappear from the verdict.
-function checkFindings(k,heads,observations,modelBase,expectations) {
-  const observed = groupRows(observations,t=>JSON.stringify(t.head))
-  const seen = new Set()
-  for (const [head,level,finding,role] of heads) {
-    const h = JSON.stringify(head)
-    if (seen.has(h)) throw Error('Duplicate carrier assessment '+k)
-    seen.add(h)
-    const rows = observed.get(h) ?? []
-    const difference = rows.some(t=>t.result==='Counterexample')
-    if (expectations && (!['Witness','Contrast'].includes(role) || rows.some(t=>t.role!==role)))
-      throw Error('Inconsistent model expectation '+k+' '+h)
-    if (expectations && role==='Witness' && difference)
-      throw Error('Failed proposal witness '+k+' '+h)
-    if (expectations && role==='Contrast') {
-      if (!rows.length || finding!==(difference?'Passed':'Falsified') ||
-          level!==(difference?'Checked':modelBase==='Stated'?'Stated':'ByType'))
-        throw Error('Inconsistent model finding '+k+' '+h)
-      continue
-    }
-    const failed = difference
-    if (modelBase && (!rows.length || failed!==(finding==='Falsified')))
-      throw Error('Inconsistent model finding '+k+' '+h)
-    if (failed && (finding!=='Falsified' || level!==(modelBase==='Stated'?'Stated':'ByType')))
-      throw Error('Missing carrier failure '+k+' '+h)
-    if (modelBase && !failed) {
-      const best = ['Proved','Checked','Sampled','Vacuous'].find(s=>rows.some(t=>t.result===s))
-      const expected = {Sampled:'SampleOnly',Vacuous:'Vacuous'}[best] ?? 'Passed'
-      if (finding!==expected || level!==(expected==='Passed'?best:modelBase))
-        throw Error('Unsupported model assessment '+k+' '+h)
-    }
-    if (['Checked','Proved'].includes(level) || finding==='Passed') {
-      if (finding!=='Passed' || !rows.some(t=>t.result===level) || failed)
-        throw Error('Unsupported carrier assessment '+k)
-    }
-  }
-  for (const h of observed.keys())
-    if (!seen.has(h)) throw Error('Missing observed carrier '+k+' '+h)
-}
-
-export function witnessResult({left,right,scope,input}) {
-  if (scope?.axes) {
-    const {axes,evaluatedInputs,kind} = scope
-    if (!['proof','exhaustive'].includes(kind) || !Array.isArray(axes) || !axes.length ||
-        axes.some(d=>!Array.isArray(d) || d.some(x=>typeof x!=='string'||!x.trim())))
-      throw Error('Invalid finite trial')
-    const n = axes.reduce((n,d)=>n*d.length,1), m = Number(left)
-    // First two distinct rows in product order, without expanding the product.
-    const expected = n ? [axes.map(d=>d[0])] : []
-    for (let i=axes.length-1;n && i>=0;i--) {
-      const different = axes[i].find(v=>v!==axes[i][0])
-      if (different!==undefined) { expected.push(expected[0].with(i,different)); break }
-    }
-    if (!input?.trim() || !Number.isSafeInteger(n) || !Number.isSafeInteger(m) ||
-        String(n)!==right || String(m)!==left || m<0 || m>n || 'contents' in scope ||
-        JSON.stringify(expected)!==JSON.stringify(evaluatedInputs))
-      throw Error('Invalid finite trial')
-    if (m!==n) return 'Counterexample'
-    return expected.length<2 ? 'Vacuous' : kind==='proof' ? 'Proved' : 'Checked'
-  }
-  if (scope?.kind === 'exhaustive' && scope.evaluatedInputs) {
-    const xs = scope.evaluatedInputs
-    const m = Number(left), n = Number(right)
-    if (!input?.trim() || !Array.isArray(xs) || xs.some(x=>!x.trim()) || new Set(xs).size!==xs.length ||
-        !Number.isSafeInteger(m) || !Number.isSafeInteger(n) || String(m)!==left || String(n)!==right ||
-        m<0 || m>n || xs.length>Math.min(2,n) || (xs.length===0)!==(n===0) || 'contents' in scope)
-      throw Error('Invalid finite trial')
-    if (m!==n) return 'Counterexample'
-    return xs.length===2 ? 'Checked' : 'Vacuous'
-  }
+// The producer certifies trials. The view needs their outcome and whether
+// the published example includes two distinct inputs, never the proof tree.
+export function witnessResult({left,right,scope}) {
   if (left !== right) return 'Counterexample'
-  if (!scope) return 'Sampled'
-  if (scope.kind === 'sampled') return 'Sampled'
-  const [domain,contrast] = scope.contents
-  if (!domain || !['exhaustive','proof'].includes(scope.kind)) throw Error('Unknown witness scope')
-  if (!contrast || contrast[0] === contrast[1]) return 'Vacuous'
+  if (!scope || scope.kind === 'sampled') return 'Sampled'
+  if (scope.evaluatedInputs.length < 2) return 'Vacuous'
   return scope.kind === 'proof' ? 'Proved' : 'Checked'
 }
 
@@ -551,24 +366,17 @@ function projectInteractions(source,concepts,observations,sources) {
     const status = carrier ? statuses[carrier.finding] :
       ['Counterexample','Proved','Checked','Sampled','Vacuous'].find(s=>rows.some(t=>t.result===s)) ?? 'Open'
     const best = rows.find(t=>t.result===status)
-    const reason = best ? [best.input,best.support.contents,
+    const reason = best ? [best.input,best.support?.contents,
       best.result === 'Counterexample' && best.left+' ≠ '+best.right].filter(Boolean).join(' · ') : ''
     return {law:ref,claim:law.equation,reason,status,instance:instance.type}
   }
   const interactions = source.interactions.map(i => {
-    const linked = new Set()
-    const read = ref => {
-      const key = JSON.stringify([ownerId(ref.lawOwner),ref.lawName])
-      if (linked.has(key)) throw Error('Duplicate law in interaction')
-      linked.add(key)
-      return at(i.instance,ref)
-    }
+    const read = ref => at(i.instance,ref)
     const trips = p => p && {section:read(p.section),retraction:read(p.retraction)}
     return {...i,laws:i.laws.map(read),binary:trips(i.binary),unit:trips(i.unit)}
   })
   const disagreements = source.disagreements.map(d => {
     const evidence = at(d.instance,d.law)
-    if (evidence.status !== 'Counterexample' || !evidence.reason) throw Error('Unbacked disagreement')
     return {...d,instance:evidence.instance.slice(d.left.class.length+1),evidence}
   })
   return {...source,interactions,disagreements}

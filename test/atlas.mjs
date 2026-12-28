@@ -21,23 +21,17 @@ const raw = sourceViews(wire)
     fn(data.lawBook.facts)
     assert.throws(()=>readWire(data))
   }
-  corrupt(f=>f.propositions.push(f.propositions[0]))
-  corrupt(f=>f.propositions.find(r=>r.evidence.length).evidence.pop())
   corrupt(f=>f.propositions[0].attributions[0][0]=-1)
-  corrupt(f=>f.propositions.find(r=>r.proposition.kind==='modelAt' &&
-    r.attributions.some(([,c])=>!c.witness.startsWith('model/'))).proposition.contents[1]='unrelated')
   corrupt(f=>f.readings.find(r=>r.functorium).functorium[0].entry.coverageNotes.push({kind:'proposes'}))
   corrupt(f=>delete f.readings.find(r=>r.functorium).functorium[1].date)
   assert.throws(()=>readWire({...wire,nixpkgs:"missing"}),/locked package set/)
   corrupt(f=>delete f.propositions.find(r=>r.candidates).candidates)
   corrupt(f=>Object.values(f.propositions.find(r=>r.candidates).candidates)[0].contents='no witness')
   const own = f=>f.readings.find(r=>r.functorium).functorium
-  corrupt(f=>own(f)[0].supersedes=1)
-  corrupt(f=>own(f)[1].supersedes=1)
   for (const kind of ['firstCommit','designNotes']) {
     const entry = f=>own(f).find(x=>x.basis?.kind===kind)
     corrupt(f=>delete entry(f).basis)
-    corrupt(f=>entry(f).basis.contents='invalid')
+    corrupt(f=>delete entry(f).basis.contents)
   }
   // A correction to an entry that introduced a class replaces the
   // parental claim, preserving the original date and source of the name.
@@ -60,11 +54,6 @@ const raw = sourceViews(wire)
     .map(d=>[d.contents.contents[0],s.date]))
   assert(starts.length && new Map(starts).size===starts.length)
   for (const [id,date] of starts) assert.equal(wire.hierarchy.evidence.previous.introducedOn[id] < date,false,id)
-  corrupt(f=>{
-    const i=raw.lawBook.statements.findIndex(s=>s.conclusions.some(d=>d.kind==='proposes' &&
-      d.contents.kind==='parentsOf' && d.contents.contents[1].some(p=>new Map(starts).has(p))))
-    own(f)[i].date='1900-01-01'
-  })
   assert(own(facts).every(row=>!("versions" in row)))
   const report = facts.propositions.find(r=>r.evidence.some(([k])=>k==='nonempty-45'))
   assert.equal(agreement(report,wire.packages),'Reported and reproduced')
@@ -146,151 +135,42 @@ const { pairs, interactions, statuses, missingComparison, disagreements, roundTr
   const bad = structuredClone(raw)
   bad.atlas.interactions.at(-1).laws[0].lawName = 'not in the book'
   assert.throws(()=>projectCatalogue(bad),/Missing interaction target/)
-  const duplicate = structuredClone(raw)
-  const links = duplicate.atlas.interactions.at(-1).laws
-  links.push(structuredClone(links[0]))
-  assert.throws(()=>projectCatalogue(duplicate),/Duplicate law in interaction/)
   assert.equal(witnessResult({left:'a',right:'a'}),'Sampled')
   assert.equal(witnessResult({left:'a',right:'b'}),'Counterexample')
-  const missing = structuredClone(raw)
-  missing.lawBook.observations = missing.lawBook.observations.filter(t=>t.support!=='zip-apply')
-  assert.throws(()=>projectCatalogue(missing),/Unbacked disagreement/)
-  const witness = (kind,pair,right='0')=>
-    witnessResult({left:'0',right,scope:{kind,contents:['domain',pair]}})
-  for (const [kind,level] of [['exhaustive','Checked'],['proof','Proved']]) {
-    assert.equal(witness(kind,['0','1']),level)
-    for (const pair of [null,['0','0']]) assert.equal(witness(kind,pair),'Vacuous')
+  for (const [kind,label] of [['proof','Proved'],['exhaustive','Checked']]) {
+    const trial = {left:'2',right:'2',scope:{kind,axes:[['0','1']],evaluatedInputs:[['0'],['1']]}}
+    // A renderer has no need to inspect certificates or count the domain.
+    Object.defineProperty(trial.scope,'proofSteps',{get(){throw Error('Read a certificate')}})
+    Object.defineProperty(trial.scope,'axes',{get(){throw Error('Replayed a domain')}})
+    assert.equal(witnessResult(trial),label)
+    trial.scope.evaluatedInputs.pop()
+    assert.equal(witnessResult(trial),'Vacuous')
   }
-  assert.equal(witness('exhaustive',null,'1'),'Counterexample')
-  assert.equal(witness('sampled',['0','1']),'Sampled')
-  assert.equal(witness('proof',['0','1'],'1'),'Counterexample')
-  {
-    {
-      const invalid = (id,edit) => {
-        const changed = structuredClone(wire)
-        const claim = changed.lawBook.facts.propositions.map(r=>r.proposition).find(p=>
-          p.kind==='hierarchy' && p.contents.kind==='fillSlot' && p.contents.contents[0]===id)
-        edit(claim.contents.contents[2],changed.hierarchy.projection.slotParents)
-        assert.throws(()=>readWire(changed),/slot|effect/i)
-      }
-      for (const stronger of ['ZipRetract','Functor']) {
-        const changed=structuredClone(wire)
-        const [[id]]=changed.lawBook.pairingParameters
-        const p=changed.lawBook.facts.propositions.map(r=>r.proposition)
-          .find(r=>r.kind==='hierarchy' && r.contents.kind==='parentsOf' && r.contents.contents[0]===id)
-        p.contents.contents[1][1]=changed.hierarchy.projection.slotParents[id][1]=stronger
-        assert.throws(()=>readWire(changed),/quantified slot/)
-      }
-      invalid('ComonadApply',b=>b.contents[1]='liftF2')
-      invalid('ComonadZip',(b,p)=>{ b.contents='ZipRetract'; p.ComonadZip[1]='ZipRetract' })
-      invalid('ComonadZip',(b,p)=>{ b.contents='Functor'; p.ComonadZip[1]='Functor' })
-      invalid('Traversable1',b=>b.contents='Pointed')
-      // Exercise the lattice check independently of passage coverage.
-      const incomplete = structuredClone(raw)
-      for (const s of incomplete.lawBook.statements)
-        s.conclusions = s.conclusions.filter(d=>!(d.kind==='proposes' &&
-          d.contents.kind==='fillSlot' && d.contents.contents[0]==='AffineShape'))
-      assert.throws(()=>projectCatalogue(incomplete),/effect|slot/i)
-      invalid('SingletonShape',(_,p)=>p.SingletonShape.pop())
-      invalid('AffineShape',b=>b.contents='Foldable')
-    }
-    const lost = structuredClone(raw)
-    const [law,heads] = lost.lawBook.trials.find(([,hs])=>hs.some(([,,w])=>w))
-    const [head] = heads.find(([,,w])=>w)
-    const same = (x,y)=>JSON.stringify(x)===JSON.stringify(y)
-    const assessment = lost.lawAssessment.find(([r])=>same(r,law))
-    lost.lawBook.observations = lost.lawBook.observations.filter(t=>!same(t.subject,law) || !same(t.instance,head))
-    assessment[4] = assessment[4].filter(([h])=>!same(head,h))
-    assessment[2] = assessment[2].filter(h=>!same(head,h))
-    assert.throws(()=>projectCatalogue(lost),/Missing failed evaluation/)
-  }
-  {
-    // Even a matching falsification in the projection cannot legitimise
-    // relabelling a counterexample as a positive model.
-    const changed = structuredClone(wire)
-    const contrast = changed.lawBook.facts.propositions.find(r=>r.proposition.kind==='modelAt' &&
-      r.evidence.some(([,,l,r])=>l!==r) && r.attributions.some(([,a])=>a.polarity==='Fails'))
-    const [target,model] = contrast.proposition.contents
-    for (const [,a] of contrast.attributions) a.polarity='Holds'
-    const [base,,,heads]=changed.hierarchy.projection.assessments[target]
-    const result=heads.find(([[name]])=>name===model)
-    result.splice(1,3,base==='Stated'?'Stated':'ByType','Falsified','Witness')
-    assert.throws(()=>readWire(changed),/Failed proposal witness/)
-  }
-  {
-    const forged = structuredClone(raw)
-    const {assessments} = forged.hierarchy.projection
-    const proposal = assessments['edge/Apply/ComonadApply']
-    const [base,,,models] = proposal
-    {
-      assert(models.length && models.every(([,,f,r])=>f==='Passed' && ['Witness','Contrast'].includes(r)))
-      const role = models[0][3]
-      models[0][3] = role==='Witness'?'Contrast':'Witness'
-      assert.throws(()=>projectCatalogue(forged),/Inconsistent model expectation/)
-      models[0][3] = role
-    }
-    proposal[0] = 'Checked'
-    assert.throws(()=>projectCatalogue(forged),/Model level used as a general claim/)
-    proposal[0] = base
-    proposal[3] = models.slice(1)
-    assert.throws(()=>projectCatalogue(forged),/Missing observed carrier/)
-    proposal[3] = models
-    models[0][2] = 'Falsified'
-    assert.throws(()=>projectCatalogue(forged),/Inconsistent model finding/)
-    models[0][2] = 'Passed'
-    assessments['class/Fallback'][3] = []
-    assert.throws(()=>projectCatalogue(forged),/Missing observed carrier/)
-    const trial = structuredClone(raw)
-    const row = trial.lawBook.observations.find(t=>t.support==='maybe-catch')
-    const inputs = ['(False,Nothing)','(False,Just False)']
-    {
-      assert.deepEqual(row.scope.evaluatedInputs,inputs.map(x=>[x]))
-      row.scope.evaluatedInputs[1] = ['outside']
-      assert.throws(()=>projectCatalogue(trial),/Invalid finite trial/)
-      row.scope.evaluatedInputs[1] = [inputs[1]]
-      const last = row.scope.axes[0].pop()
-      assert.throws(()=>projectCatalogue(trial),/Invalid finite trial/)
-      row.scope.axes[0].push(last)
-      const proof = {kind:'proof',proofSteps:[{kind:'hypothesis',contents:0}],axes:[['0']],evaluatedInputs:[['0']]}
-      const certify = ()=>witnessResult({input:'single',scope:proof,left:'1',right:'1'})
-      assert.equal(certify(),'Vacuous')
-      proof.evaluatedInputs.push(['1'])
-      assert.throws(certify,/Invalid finite trial/)
-    }
-    assert.equal(row.right,'6')
-    assert.equal(trial.lawBook.observations.find(t=>t.support==='list-distribution').right,'108375')
-    row.scope.evaluatedInputs[1] = row.scope.evaluatedInputs[0]
-    assert.throws(()=>projectCatalogue(trial),/Invalid finite trial/)
-    row.scope = {kind:'exhaustive',contents:['Bool',['False','True']]}
-    assert.throws(()=>projectCatalogue(trial),/Missing evaluated inputs/)
-  }
-  {
-    const unmarked = structuredClone(raw)
-    const required = unmarked.lawAssessment.find(([,rule,bad])=>rule==='AllInstances' && bad.length)
-    required[2] = []
-    assert.throws(()=>projectCatalogue(unmarked),/Missing law violation/)
-    const changed = structuredClone(raw)
-    const mixed = changed.lawAssessment.find(([,rule,,,heads])=>rule==='Conjecture' &&
-      ['Falsified','Passed'].every(f=>heads.some(h=>h[2]===f)))
-    assert(mixed)
-    const success = mixed[4].find(([,level])=>level==='Checked')
-    const heads = mixed[4], failure = heads.find(h=>h[2]==='Falsified')
-    for (const row of [failure,success]) {
-      mixed[4] = heads.filter(h=>h!==row)
-      assert.throws(()=>projectCatalogue(changed),/Missing observed carrier/)
-    }
-    mixed[4] = [...heads,failure]
-    assert.throws(()=>projectCatalogue(changed),/Duplicate carrier assessment/)
-    mixed[4] = heads
-    failure[2] = 'Untested'
-    assert.throws(()=>projectCatalogue(changed),/Missing carrier failure/)
-    failure[2] = 'Falsified'
-    success[1] = 'Proved'
-    assert.throws(()=>projectCatalogue(changed),/Unsupported carrier assessment/)
-    success[1] = 'Checked'
-    mixed[3] = 'Checked'
-    assert.throws(()=>projectCatalogue(changed),/Carrier level used as a general claim/)
-  }
+  // This hypothetical projection could not be published. Its arrays and
+  // references are still renderable without auditing the evidence again.
+  const view = structuredClone(raw)
+  const assessment = view.lawAssessment.find(r=>r[4].some(h=>h[2]==='Falsified'))
+  assessment[3]='Checked'
+  assessment[4]=[]
+  const proposal = Object.values(view.hierarchy.projection.assessments).find(r=>r[3].length)
+  proposal[0]='Proved'
+  proposal[3]=[]
+  const model = view.lawBook.observations.find(t=>t.subject.proposal && t.left===t.right)
+  model.left='different'
+  const result = projectCatalogue(view)
+  assert(result.proposalCases.some(t=>t.key===model.subject.proposal && t.result==='Counterexample'))
+  const [r]=assessment, id=ownerId(r.lawOwner)
+  const status = (result.lawSources[id]?.status ?? result.lawCredits[id])[r.lawName]
+  assert.equal(status.defaultLevel,'Checked')
+  assert.deepEqual(status.carriers,[])
+  const changed = structuredClone(wire)
+  const unlinked = changed.lawBook.facts.propositions.find(r=>r.proposition.kind==='lawAt' && r.evidence.length)
+  unlinked.evidence[0][0]='unlinked'
+  assert(readWire(changed).lawCases.some(t=>t.supportId==='unlinked'))
+  // Structural errors still fail at the point where rendering needs the data.
+  assessment[4]=null
+  assert.throws(()=>projectCatalogue(view),/Missing carrier assessments/)
+
 }
 for (const i of interactions) {
   assert(i.instance.length)

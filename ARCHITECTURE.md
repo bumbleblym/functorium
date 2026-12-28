@@ -735,8 +735,8 @@ requirement that may already be implied. A missing prerequisite needs
 `Restate` and `WorksAs` are separate from class constraints. The latter
 identifies the missing prerequisite for an optics conversion.
 
-A `FillSlot` chooses a binding. Both readers identify the operation by
-its declared type and distinguish the different methods in the same
+A `FillSlot` chooses a binding. The build identifies the operation by
+its declared type and distinguishes the different methods in the same
 component. Mixed laws mention both the operation and its prerequisite.
 A slot without mixed laws reduces to a conjunction. A zip is supplied
 directly at the weakest provider of the pairing signature. Its use does
@@ -745,13 +745,12 @@ not require the dictionary for associative application.
 The producer substitutes each available candidate in every mixed
 application equation and evaluates the conjunction over its domain.
 The resulting matrix belongs to the binding. When a model already
-observes a cell, the matrix links the trial by identity. The portable
-reader checks these links and recomputes the split from the results.
+observes a cell, the matrix links the trial by identity. The build checks these links. The web shows the split from the published results.
 A failing candidate remains visible even when nobody proposed it as a
 model. An absent dictionary contributes no result.
 
 The signature index supplies the slot shapes and printed signatures.
-The reader requires one effect per subset retaining mapping. A proposal
+The build requires one effect per subset retaining mapping. A proposal
 law set owns its equations even when GHC checks them in a prerequisite's
 dictionary. A failed singleton-duplication trial distinguishes a shape
 and leaves the comonad laws intact.
@@ -800,7 +799,7 @@ hypotheses. The publisher checks the certificate during the build. Prose, a stat
 discharge any equality. Both positive levels require two distinguishable
 values. A finite trial counts matches and comparisons and retains up to
 two distinct inputs from the same enumeration. The domain is an ordered
-product of explicit finite axes. Readers check its size and the first
+product of explicit finite axes. The producer checks its size and the first
 distinct rows for both proofs and checks. A search result independently
 records the evidence identifier of any difference. Removing that evidence
 cannot turn a failed search into a passing sample. Law and proposal authors
@@ -1315,10 +1314,12 @@ served revision separately from the overall workflow result.
 The catalogue check reconstructs the release comparison input from the
 published bytes at the pinned revision and semantic hash. A change of rule
 requires the same mapped violation or the same passing witness at the same
-claim. A contrast cannot establish continuity. Readers can check the exported
-identities, domain sizes, input membership and conclusions.
-Only the producer guarantees that the terms ran on the declared inputs and
-that the summaries include every failure it found.
+claim. A contrast cannot establish continuity. The Haskell producer checks the
+domain, input membership, links, failures, certificates and the projections
+of carrier and model levels. The browser checks only the shape it renders.
+The site ships with the catalogue from the same build. Rebuild from its
+locked nixpkgs revision and compare the uncompressed export digest to
+verify the data independently.
 
 ### Orion at publication and at runtime
 
@@ -1331,7 +1332,7 @@ interactive. Revisiting an unchanged inspector or comparison preserves
 its mounted contents.
 
 A quantified pairing argument is a slot even in a law set. GHC identifies
-its binder by the rank-two type. Both readers find the weakest provider
+its binder by the rank-two type. The producer finds the weakest provider
 of that operation and the least dictionary covering the used methods.
 A stronger requirement in the proposed parents is an error.
 
