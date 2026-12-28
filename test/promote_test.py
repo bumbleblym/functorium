@@ -27,6 +27,10 @@ jobs = [*checks, dict(name='Deploy GitHub Pages', conclusion='skipped'),
         dict(name='Promote candidate', conclusion='skipped')]
 report = dict(total_count=len(jobs), jobs=jobs)
 assert complete(report)
+# A matrix skipped before expansion is a single placeholder job, even
+# though GitHub can still call the whole run successful.
+missing = dict(name='Browser (${{ matrix.engine }})', conclusion='skipped')
+assert not complete(dict(report, jobs=[checks[0], missing, *jobs[2:]]))
 assert not complete(dict(report, jobs=jobs[:-1]))
 for job in checks:
     for outcome in ['skipped', 'failure', 'cancelled', None]:

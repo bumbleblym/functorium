@@ -97,6 +97,9 @@ jobs:
 
   browser:
     needs: web
+    # A skipped main-only promotion is a transitive dependency. GitHub's
+    # implicit success() would skip every browser even after web succeeds.
+    if: ${{ !cancelled() && needs.web.result == 'success' }}
     name: Browser (${{ matrix.engine }})
     runs-on: ubuntu-24.04
     timeout-minutes: 15
