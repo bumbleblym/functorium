@@ -26,6 +26,25 @@ main = do
       check = validateReadings bookRecord
   either (fail . show) pure (check claims)
   (subject,_):_ <- pure claims
+  let termsByRef = termIndex [(owner,ls) | (owner,_,ls) <- book]
+      sample r h a b = Observation (LawSubject r) [h] "input" "ref" a b Sampled
+      positive = sample subject "A" "1" "1"
+  -- Use an actual unrestricted law for the ordered list of failures.
+  base <- either (fail . show) pure (decisions termsByRef bookRecord [])
+  unrestricted:_ <- pure [k | (k,d) <- M.toList base, obligation d == AllInstances,
+                    null (violations d), k /= subject]
+  let failure h = sample unrestricted h "1" "2"
+      observations = [failure "Z",positive,failure "B",(failure "Z") {caseLeft="2",caseInput="another"}]
+  ds <- either (fail . show) pure (decisions termsByRef bookRecord observations)
+  unless (violations (ds M.! unrestricted) == [["Z"],["B"]] &&
+          snd (atCarrier (ds M.! unrestricted) ["Z"]) == Falsified &&
+          snd (atCarrier (ds M.! subject) ["A"]) == SampleOnly)
+    (fail "Lost or reordered interleaved evidence")
+  t:_ <- pure lawCases
+  let evidence = validateEvidence termsByRef (\_ _ -> True) bookRecord
+  unless (evidence lawCases == decisions termsByRef bookRecord lawCases &&
+          evidence (lawCases ++ [t]) == Left "Duplicate observation")
+    (fail "Duplicate observation key lost during indexing")
   let named hs = F.intern (F.LawAt subject (Heads hs) Strictly)
   unless (named [["Z","A"],["B"]] == named [["B"],["Z","A"]] &&
           named [["Z","A"]] /= named [["A","Z"]]) (fail "Carrier order changed identity")

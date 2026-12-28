@@ -736,7 +736,11 @@ assessHead base rows
 -- Wording determines scope before an experiment is considered. An
 -- ideal can additionally be asserted for particular named instances.
 decisions :: Eq ref => Map.Map LawRef (LawF ref) -> LawRecord -> [Observation] -> Either Text (Map.Map LawRef Decision)
-decisions book record results = do
+decisions book record = assess book (statements record) (editorialClaims record)
+
+assess :: Eq ref => Map.Map LawRef (LawF ref) -> [(LawRef,Wording,Text)] -> [ReadingItem]
+       -> [Observation] -> Either Text (Map.Map LawRef Decision)
+assess book reported local results = do
   forM_ results $ \t -> do
     case caseScope t of
       Sampled -> pure ()
@@ -747,9 +751,12 @@ decisions book record results = do
         _ -> Left ("Invalid derivation for " <> caseSupport t)
   Map.traverseWithKey decide inputs
   where
+    -- One pass for the book. Preserve observation order in violations,
+    -- including non-adjacent results for the same law and carrier.
+    byLaw = Map.fromListWith (++) [(r,[t]) | t <- reverse results, LawSubject r <- [caseSubject t]]
     inputs = Map.fromListWith (flip (++)) $
-      [(r,[Right f]) | (r,f,_) <- statements record] ++
-      [(r,[Left source]) | Original r source _ <- editorialClaims record]
+      [(r,[Right f]) | (r,f,_) <- reported] ++
+      [(r,[Left source]) | Original r source _ <- local]
     decide r rows = do
       let fs = nub [f | Right f <- rows]
           names = nub [n | Only ns <- fs, n <- toList ns]
@@ -771,7 +778,7 @@ decisions book record results = do
       let base | rule `elem` [AllInstances,Desirable] = ByLaws
                | otherwise = ByType
           d = Decision rule names [] base failures lazyHeads Map.empty
-          relevant = [t | t <- results, caseSubject t == LawSubject r]
+          relevant = Map.findWithDefault [] r byLaw
           bad = nub $ map namedKey failures ++ [caseInstance t | t <- relevant, caseOutcome t == Differs, binds d (caseInstance t)]
           keys = map namedKey (names ++ failures ++ lazyHeads) ++ map caseInstance relevant
           judge h
@@ -791,17 +798,19 @@ publicAddress t = nonblank t && not (any (`Text.isInfixOf` t)
 validateEvidence :: Eq ref => Map.Map LawRef (LawF ref) -> (LawRef -> [Text] -> Bool)
                  -> LawRecord -> [Observation] -> Either Text (Map.Map LawRef Decision)
 validateEvidence book known record results = do
-  rules <- decisions book record results
-  let docs = [(k,(LawSubject r,Just Differs)) | (r,Counterexample k,_) <- statements record]
-      ours = [(k,(r,Just o)) | ExpectationFor k r@LawSubject{} o _ <- editorialClaims record] ++
-             [(modelId k name,(ProposalSubject k,Nothing)) | Models k name _ <- editorialClaims record]
-      expectedHeads = Map.fromList [(k,h) | ExpectationFor k _ _ h <- editorialClaims record]
+  let reported = statements record
+      local = editorialClaims record
+      docs = [(k,(LawSubject r,Just Differs)) | (r,Counterexample k,_) <- reported]
+      ours = [(k,(r,Just o)) | ExpectationFor k r@LawSubject{} o _ <- local] ++
+             [(modelId k name,(ProposalSubject k,Nothing)) | Models k name _ <- local]
+      expectedHeads = Map.fromList [(k,h) | ExpectationFor k _ _ h <- local]
       evidence = Map.fromList (docs ++ ours)
       keys = [(caseSubject t,caseInstance t,caseInput t) | t <- results]
       linked = Set.fromList (map caseSupport results)
   unless (length (docs ++ ours) == Map.size evidence && all publicAddress (Map.keys evidence))
     (Left "Missing or duplicate statement identifier")
-  unless (nub keys == keys) (Left "Duplicate observation")
+  unless (Set.size (Set.fromList keys) == length keys) (Left "Duplicate observation")
+  rules <- assess book reported local results
   forM_ results $ \t -> do
     let valid = case caseSubject t of
           LawSubject r -> Map.member r rules && known r (caseInstance t)
