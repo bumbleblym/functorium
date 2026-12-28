@@ -127,22 +127,39 @@ export function showFrontier(root,{mode,finding}){
   const row=byId.get(finding)
   const single=row?.pages.includes(mode)
   const climb=mode==='mondrian', walk=mode==='bifrost'
-  root.onscroll=root.ontouchstart=root.onwheel=null
+  const travel=climb||walk
+  root.onclick=root.onkeydown=root.onscroll=root.ontouchstart=root.onwheel=null
   root._viewSize?.disconnect()
   root.innerHTML=`${symbols}<div class="findInner"><div class="findHead">
     <nav class="findTabs" aria-label="Frontier">
     ${Object.entries(findingViews).map(([key,label])=>'<a href="'+esc(link(key))+'" '+(key===mode?'aria-current="page"':'')+'>'+label+'</a>').join('')}
     </nav>
-    ${single?'<a href="'+esc(link(mode))+'">← All findings</a>':`<div class="findFilters">
-      <input type="search" placeholder="Search" aria-label="Search findings">
-      ${selector('status','Status',statuses)}
-      ${climb?moduleGuide():''}
-</div>`}
-    </div><div class="findBody"></div></div>`
+    ${single?'<a href="'+esc(link(mode))+'">← All findings</a>':walk?'':selector('status','Status',statuses)}
+    </div><div class="findBody"></div></div>
+    ${single?'':`<div class="findDock">
+      ${travel?`<div class="stops">
+        <div id="destinations" hidden></div>
+        <button class="position" aria-label="Jump to ${walk?'milestone':'level'}"
+          aria-expanded="false" aria-controls="destinations" hidden><b></b>${icon('down')}</button>
+        ${climb?moduleGuide():''}
+      </div>`:''}
+      <label class="findSearch">${icon('search')}<input type="search" placeholder="Search"
+        aria-label="Search findings" aria-keyshortcuts="/"></label>
+    </div>`}`
   root.scrollTop=0
   const body=root.querySelector('.findBody')
   if(single){ body.innerHTML='<div class="findingCards single">'+card(row,mode,byId)+'</div>';return }
-  const filters=root.querySelector('.findFilters')
+  const menu=root.querySelector('#destinations')
+  const picker=root.querySelector('.position')
+  const search=root.querySelector('.findSearch input')
+  const status=root.querySelector('[data-filter="status"]')
+  const dock=root.querySelector('.findDock')
+  const key=root.querySelector('.moduleKey')
+  // The key takes the place of the sky and readings, leaving both
+  // controls available. Closing it restores the exact scroll position.
+  if(key)key.ontoggle=()=>{body.inert=key.matches(':popover-open')}
+  search.onfocus=()=>key?.hidePopover()
+  search.onkeydown=e=>{if(e.key==='Escape'&&!search.value)search.blur()}
   const values={}
   // Reuse the actual articles across filter edits. Re-parsing all the
   // evidence and SVG icons for each keystroke is especially costly on phones.
@@ -157,28 +174,33 @@ export function showFrontier(root,{mode,finding}){
     container.append(...rs.map(r=>articles.get(r.id)))
   }
   const head=root.querySelector('.findHead')
-  const fit=()=>root.style.setProperty('--skyHeight',Math.max(120,root.clientHeight-head.offsetHeight)+'px')
+  function fit(){
+    const {left,width,height}=head.getBoundingClientRect()
+    root.style.setProperty('--skyHeight',Math.max(120,root.clientHeight-height)+'px')
+    dock.style.left=left+'px'
+    dock.style.width=width+'px'
+  }
   fit()
   function draw(edit=false){
     const chosen=list.filter(r=>includes(r,values))
     const stops=walk?itinerary(chosen):floors.map((title,i)=>({title,stars:chosen.filter(r=>r.floor===i)}))
     const points=walk&&course(stops)
-    const travel=walk||climb
-    const jump=walk?'Jump to milestone':'Jump to level'
     const ending='The stars'
     const buttons=stops.map((stop,i)=>`<button data-stop="${i}" ${!walk&&!stop.stars.length?'disabled':''}>
       <data value="${i}">${walk?i+1:i}</data> <strong>${stopName(stop)}</strong> <small>${stop.stars.length}</small></button>`)
+    if(menu){
+      menu.hidden=picker.hidden=true
+      picker.setAttribute('aria-expanded','false')
+      menu.innerHTML=`<button data-end><span aria-hidden="true">✧</span> ${ending}</button>`+buttons.reverse().join('')
+    }
     const intro=travel?`<aside class="stations">${sky(walk&&stops[0].id)}
         <div class="launchTitle"><h1>${findingViews[mode]}</h1>
          <p>${launchSummary(walk,chosen)}</p>
         </div>
-        <button class="vehicle" inert aria-label="${jump}" aria-expanded="false" aria-controls="destinations">
+        <div class="vehicle" aria-hidden="true">
           <span class="launchScene" aria-hidden="true">${planet(walk&&stops[0].id)}
-            ${walk?road(stops,points):elevator()}</span><span class="position"><b></b>⌄</span></button>
+            ${walk?road(stops,points):elevator()}</span></div>
         <button class="begin" data-stop="${stops.findIndex(s=>walk||s.stars.length)}">${walk?'Chart a course':'Start the ascent'} ↑</button>
-        <div id="destinations" hidden>${buttons.join('')}
-          <button data-end><span aria-hidden="true">✧</span> ${ending}</button>
-        </div>
         ${walk?'<div class="horizon" role="status"></div>':''}
       </aside>`:''
     body.className='findBody '+mode
@@ -198,34 +220,30 @@ export function showFrontier(root,{mode,finding}){
         el.open=!!values.search&&matches(child,{search:values.search})
       }
     }
-    if(!travel){root.scrollTop=0;return}
+    if(!travel){
+      root.scrollTop=0
+      root._viewSize?.disconnect()
+      root._viewSize=new ResizeObserver(fit)
+      root._viewSize.observe(head)
+      return
+    }
     const vehicle=panel.querySelector('.vehicle')
-    const menu=panel.querySelector('#destinations')
     const nav=[...menu.children]
     const inscription=climb&&questions(panel)
     const message=panel.querySelector('.horizon')
-    const position=vehicle.querySelector('b')
+    const position=picker.querySelector('b')
     const stars=panel.querySelector('.starlight')
     const stream=body.querySelector('.findingStream')
     const scenes=[...panel.querySelectorAll('.scenery')]
-    const picker=panel.querySelector('.position')
     const camera=panel.querySelector('.launchScene')
     const cab=panel.querySelector('.cab')
     const start=panel.querySelector('.begin')
     start.disabled=!sections.length
     let active=-1,previous,launch,bearingAt
-    function pinMenu(){
-      const box=panel.getBoundingClientRect(), anchor=picker.getBoundingClientRect()
-      const above=anchor.top-box.top, below=box.bottom-anchor.bottom
-      menu.style.maxHeight=Math.max(44,Math.max(above,below)-14)+'px'
-      menu.style.left=Math.max(6,Math.min(box.width-menu.offsetWidth-6,anchor.left-box.left+(anchor.width-menu.offsetWidth)/2))+'px'
-      menu.style.top=(below>above?anchor.bottom-box.top+6:above-menu.offsetHeight-6)+'px'
-    }
     function reveal(open){
       menu.hidden=!open
-      vehicle.setAttribute('aria-expanded',String(open))
+      picker.setAttribute('aria-expanded',String(open))
       if(open){
-        pinMenu()
         const target=menu.querySelector('[aria-current=true]')??menu.querySelector('button:enabled')
         if(target){
           menu.scrollTop=target.offsetTop-menu.clientHeight/2
@@ -280,8 +298,8 @@ export function showFrontier(root,{mode,finding}){
         panel.classList.toggle('departing',ascent<.25)
         const flying=ascent>.65
         panel.classList.toggle('flying',flying)
-        if(vehicle.inert===flying){
-          vehicle.inert=!flying
+        if(picker.hidden===flying){
+          picker.hidden=!flying
           if(!flying)reveal(false)
         }
         camera.style.transform=`translateY(${walk?0:-h*.07*ascent}px) scale(var(--zoom))`
@@ -320,13 +338,12 @@ export function showFrontier(root,{mode,finding}){
           inscription(finish)
         }
       }
-      if(!menu.hidden)pinMenu()
       const index=finish>.5?stops.length:i
       if(index===active)return
       active=index
       const atEnd=index===stops.length
       for(const scene of scenes)scene.classList.toggle('present',!atEnd&&Number(scene.dataset.sky)===i)
-      nav.forEach((b,n)=>b.setAttribute('aria-current',String(n===index)))
+      for(const b of nav)b.setAttribute('aria-current',String(atEnd?b.hasAttribute('data-end'):+b.dataset.stop===i))
       position.textContent=atEnd?ending:stops[i].title
       if(walk)message.textContent=atEnd?horizon:''
       if(walk){
@@ -356,9 +373,9 @@ export function showFrontier(root,{mode,finding}){
       animation=requestAnimationFrame(frame)
     }
     root.onwheel=root.ontouchstart=stop
-    body.onclick=e=>{
+    root.onclick=e=>{
       stop()
-      if(e.target.closest('.vehicle')){reveal(menu.hidden);return}
+      if(e.target.closest('.position')){reveal(menu.hidden);return}
       reveal(false)
       const smooth=!matchMedia('(prefers-reduced-motion: reduce)').matches
       if(e.target.closest('[data-end]')){
@@ -375,9 +392,10 @@ export function showFrontier(root,{mode,finding}){
       if(smooth)ascend(top)
       else {root.scrollTop=top;follow()}
     }
-    body.onkeydown=e=>{
-      if(e.key==='Escape'&&!menu.hidden){reveal(false);vehicle.focus({preventScroll:true})}
+    root.onkeydown=e=>{
+      if(e.key==='Escape'&&!menu.hidden){reveal(false);picker.focus({preventScroll:true})}
     }
+    dock.onfocusin=e=>{if(!e.target.closest('.stops'))reveal(false)}
     // Scroll events already arrive before paint. A second animation-frame
     // callback would leave the ship a frame behind direct manipulation.
     root.onscroll=()=>{if(!animation)follow()}
@@ -395,10 +413,12 @@ export function showFrontier(root,{mode,finding}){
     }
     measure()
   }
-  filters.oninput=()=>{
-    values.search=filters.querySelector('[type=search]').value
-    values.status=filters.querySelector('select').value
+  function filter(){
+    values.search=search.value
+    values.status=status?.value
     draw(true)
   }
+  search.oninput=filter
+  if(status)status.oninput=filter
   draw()
 }

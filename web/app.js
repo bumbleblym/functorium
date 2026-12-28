@@ -782,6 +782,12 @@ bindAppearance($('#theme'), icon)
 document.addEventListener('keydown',e=>{
  if(modal.open)return;
  if (e.target.matches('input,textarea,select,[contenteditable]') && e.key !== 'Escape') return
+ if(e.key==='/' && findingViews[state.mode]){
+  e.preventDefault()
+  if(state.finding)update({finding:null})
+  $('#frontier .findSearch input').focus({preventScroll:true})
+  return
+ }
  if(e.key==='/'||((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='k')){e.preventDefault();search();return}
  if(e.key==='Escape'){
   if(preview?.isConnected){preview.parentElement.querySelector('button').focus({preventScroll:true});hideQuote();return}

@@ -151,7 +151,7 @@ async()=>{
     go({frontier})
     if(frontier==='bifrost'){
       const stops=all('#destinations button[data-stop]')
-      check(stops.length===all('[data-milestone]').length&&$('#destinations [data-end]:last-child'),'Missing journey destination')
+      check(stops.length===all('[data-milestone]').length&&$('#destinations [data-end]:first-child'),'Missing journey destination')
       check(stops.length&&stops.every(b=>b.firstElementChild.textContent===String(+b.dataset.stop+1)),
         'Milestones should have plain ordinals')
     }

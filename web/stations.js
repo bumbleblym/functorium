@@ -85,14 +85,14 @@ export function dock(row,rows=new Map([[row.id,row]])){
 
 export function moduleKey(label){
   const sample=(name,paths,box)=>`<li><svg viewBox="${box}" aria-hidden="true" ${trace} stroke-width="2">${paths}</svg>${name}</li>`
-  return `<button class="openKey" popovertarget="moduleKey">Module key</button>
+  return `<button class="openKey" popovertarget="moduleKey" aria-label="Module key">Key</button>
     <aside class="moduleKey" id="moduleKey" popover aria-labelledby="keyHeading">
     <div><h2 id="keyHeading">Module key</h2>
     <button popovertarget="moduleKey" popovertargetaction="hide" aria-label="Close module key">×</button></div>
-    <h3>Hull · kind of finding</h3><ul>${Object.keys(hulls).map(k=>sample(label(k),hull(k),'-22 -18 44 36')).join('')}</ul>
-    <h3>Side attachment · status</h3><ul>${Object.keys(fittings).map(k=>sample(k,fitting(k),'12 -14 34 28')).join('')}</ul>
-    <ul>${sample('Reproduces an earlier result',badge,'1 -37 34 26')}</ul>
-    <p>The end caps and arm angles distinguish individual findings.</p></aside>`
+    <div class="legend"><section><h3>Hull · kind of finding</h3><ul>${Object.keys(hulls).map(k=>sample(label(k),hull(k),'-22 -18 44 36')).join('')}</ul>
+    </section><section><h3>Fitting · status</h3><ul>${Object.keys(fittings).map(k=>sample(k,fitting(k),'12 -14 34 28')).join('')}</ul>
+    <ul class="discovery">${sample('Reproduces an earlier result',badge,'1 -37 34 26')}</ul>
+    </section></div><p>The end caps and arm angles distinguish individual findings.</p></aside>`
 }
 
 // Each station has a pair of wings around a larger version of the

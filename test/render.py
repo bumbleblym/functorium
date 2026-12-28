@@ -3934,9 +3934,13 @@ def check_findings(browser, url):
     def layout():
         assert root.evaluate("e=>e.scrollWidth<=e.clientWidth+1"), (w, page.url, "overflow")
 
+    def horizon():
+        return root.evaluate("e=>e.getBoundingClientRect().bottom")
+
     def at_base():
         assert root.evaluate("e=>e.scrollTop>0 && Math.abs(e.scrollHeight-e.clientHeight-e.scrollTop)<2")
-        assert page.locator('.vehicle').evaluate("el=>el.inert && el.getAttribute('aria-expanded')==='false'")
+        assert page.locator('.vehicle[aria-hidden=true]').count()==1
+        assert page.locator('.position').get_attribute('aria-expanded')=='false'
         assert page.locator('.position').is_hidden() and page.locator('#destinations').is_hidden()
         layout()
 
@@ -3971,7 +3975,7 @@ def check_findings(browser, url):
         height=page.locator(".stations").bounding_box()['height']
         if index:
             target=page.locator(f'[data-stage="{index}"]').bounding_box()
-            distance=target["y"]+target["height"]-h
+            distance=target["y"]+target["height"]-horizon()
             if abs(distance)>6*height:
                 # Sample the actual scroll through the middle, where the old
                 # jump skipped straight to the arrival stretch.
@@ -4021,13 +4025,13 @@ def check_findings(browser, url):
         page.wait_for_function("""i=>document.querySelector('#destinations [aria-current=true]').dataset.stop===i""",arg=str(index))
         assert lift.get_attribute("aria-expanded")=="false"
         bounds=page.locator(f'[data-stage="{index}"]').bounding_box()
-        assert abs(bounds['y']+bounds['height']-h)<3, (index,bounds)
+        assert abs(bounds['y']+bounds['height']-horizon())<3, (index,bounds)
         layout()
 
     def to_stars():
         lift.click()
         anchored_menu()
-        end=page.locator('#destinations button[data-end]:last-child')
+        end=page.locator('#destinations button[data-end]:first-child')
         end.click()
         page.wait_for_function("()=>document.querySelector('#frontier').scrollTop===0 && !document.querySelector('.moving')")
         assert end.get_attribute('aria-current')=='true'
@@ -4040,8 +4044,11 @@ def check_findings(browser, url):
         assert page.evaluate("""()=>{
           const a=document.querySelector('.position').getBoundingClientRect()
           const b=document.querySelector('#destinations').getBoundingClientRect()
-          return Math.min(Math.abs(a.bottom-b.top),Math.abs(b.bottom-a.top))<10 &&
-            b.left<a.right && b.right>a.left && b.top>=0 && b.bottom<=innerHeight+1
+          const stops=[...document.querySelectorAll('#destinations [data-stop]')]
+          return a.top>=b.bottom && a.top-b.bottom<10 && Math.abs(b.left-a.left)<2 &&
+            b.top>=document.querySelector('.findHead').getBoundingClientRect().bottom-1 &&
+            b.right<=document.querySelector('.findingCards article').getBoundingClientRect().left &&
+            stops.length && stops.every((s,i)=>+s.dataset.stop===stops.length-i-1)
         }""")
 
     def painted(layer):
@@ -4284,7 +4291,7 @@ def check_findings(browser, url):
             "Carriers", "Laws", "Classes", "Edges", "Parallels"]
         lift=page.get_by_label("Jump to level")
         def center():
-            box = lift.bounding_box()
+            box = page.locator(".vehicle").bounding_box()
             return box["x"]+box["width"]/2
         assert abs(center()-w/2)<2
         check_launch(".cab")
@@ -4418,6 +4425,8 @@ def check_findings(browser, url):
         page.locator(".findHead > a").wait_for()
         assert "#frontier=mondrian&finding=" in page.url and page.locator("article[data-finding]").count()==1
         assert page.locator('.findHead > a').get_attribute('href') == '#frontier=mondrian'
+        page.keyboard.press('/')
+        assert page.get_by_label('Search findings').evaluate('e=>e===document.activeElement')
         page.locator('.findTabs [href="#frontier=errata"]').click()
         example=page.locator("#frontier article").filter(has=page.locator("pre")).first
         assert example.locator("blockquote").text_content()
@@ -4427,7 +4436,7 @@ def check_findings(browser, url):
         page.locator('.findTabs [href="#frontier=bifrost"][aria-current]').wait_for()
         at_base()
         lift=page.get_by_label("Jump to milestone")
-        assert abs(center()-w/2)<2 and lift.bounding_box()['width']>=90
+        assert abs(center()-w/2)<2 and page.locator('.vehicle').bounding_box()['width']>=90
         for selector in ('.launchTitle', '.begin', '.ship'):
             box=page.locator(selector).bounding_box()
             assert abs(box['x']+box['width']/2-w/2)<2, (selector,box)
@@ -4538,7 +4547,7 @@ def check_findings(browser, url):
         page.emulate_media(reduced_motion="no-preference")
         travel(page.locator('.begin'))
         assert page.locator('.position').is_visible()
-        assert page.locator('.vehicle b').inner_text()=='Foundry'
+        assert page.locator('.position b').inner_text()=='Foundry'
         ship_at_tip()
         assert page.locator('[data-star]').first.evaluate("e=>+getComputedStyle(e).opacity===1")
         assert page.locator('.planet').is_hidden()
@@ -4577,10 +4586,10 @@ def check_findings(browser, url):
         page.wait_for_function("x=>document.querySelector('.wanderer').getAttribute('transform')===x",arg=before)
         travel(page.locator('[data-stage="0"] .nextStop'))
         assert page.locator('.wanderer').get_attribute('transform')!=before
-        assert page.locator('.vehicle b').inner_text()=="Tesseract"
+        assert page.locator('.position b').inner_text()=="Tesseract"
         jump(2, True)
         ship_at_tip()
-        assert page.locator('.vehicle b').inner_text()=="Rosetta"
+        assert page.locator('.position b').inner_text()=="Rosetta"
         assert page.locator('[data-star="2"][aria-current=step]').count()
         assert not page.locator(".flypast,.mapKey").count()
         assert page.locator(".starlight circle").count()>200
@@ -4676,7 +4685,81 @@ def check_findings(browser, url):
         page.locator("#explore").wait_for()
         assert "#orion=" in page.url and "selected=" in page.url
         assert not errors, errors
+    check_corners(page,url)
+    assert not errors, errors
     page.close()
+
+
+def check_corners(page, url):
+    # The menu occupies only the rail. Even a populated, unfocused
+    # search and an open picker must leave the cards clear together.
+    for w,h in ((320,568),(568,320),(851,700),(1280,820)):
+        page.set_viewport_size(dict(width=w,height=h))
+        fresh_document(page,url+f"?corners={w}#frontier=mondrian")
+        if w==320:
+            # Wider system fonts can push the status filter to another row.
+            page.add_style_tag(content='.findHead {font-family:"DejaVu Sans",sans-serif}')
+        positions=[]
+        for mode in ('mondrian','bifrost'):
+            if mode=='bifrost':
+                page.locator('.findTabs a[href="#frontier=bifrost"]').click()
+                page.locator('.bifrost .begin').wait_for()
+            page.locator('.begin').click()
+            assert page.get_by_label('Status',exact=True).count()==int(mode=='mondrian')
+            assert page.locator('.findingMeta span').count()
+            search=page.get_by_label('Search findings')
+            selector=page.locator('.position')
+            selector.wait_for()
+            if mode=='mondrian':
+                assert page.evaluate("""()=>{
+                  const box=s=>document.querySelector(s).getBoundingClientRect()
+                  const station=box('[data-stage="0"] .levelStation'),sky=box('.stations')
+                  const tabs=box('.findTabs'),status=box('.findHead select')
+                  return status.left>=tabs.right && status.top<tabs.bottom &&
+                    station.top>=sky.top && station.bottom<=sky.bottom
+                }"""), (w,h,'header wrapped or station clipped')
+            assert page.locator('.findSearch svg').is_visible()
+            small=search.bounding_box()
+            assert abs(small['width']-small['height'])<2
+            search.click()
+            assert search.bounding_box()['width']>small['width']*2
+            search.evaluate('e=>e.blur()')
+            assert search.bounding_box()==small
+            page.keyboard.press('/')
+            assert search.evaluate("e=>e===document.activeElement && !e.value")
+            search.fill("a")
+            selector.wait_for()
+            assert selector.evaluate("e=>new DOMMatrix(getComputedStyle(e.querySelector('svg')).transform).d<0")
+            selector.click()
+            box=page.evaluate("""()=>{
+              const box=s=>document.querySelector(s).getBoundingClientRect()
+              const p=box('.position'),s=box('.findSearch'),r=box('#frontier'),m=box('#destinations')
+              const a=box('.findingCards article'),head=box('.findHead')
+              const down=getComputedStyle(document.querySelector('.position svg')).transform==='none'
+              return down && s.width>2*s.height && p.right<s.left && p.left>=head.left && s.right<=head.right &&
+                Math.abs(p.top-s.top)<3 && p.bottom<=innerHeight && p.top>=r.bottom && s.top>=r.bottom &&
+                m.top>=head.bottom-1 && m.bottom<=p.top && m.right<=a.left &&
+                [p.left,p.top,s.right,s.top]
+            }""")
+            assert box, (w,mode)
+            positions.append(box)
+            page.keyboard.press('Escape')
+            if mode=='mondrian':
+                guide=page.locator('.openKey')
+                assert guide.inner_text()=='Key'
+                guide.click()
+                assert page.evaluate("""()=>{
+                  const box=s=>document.querySelector(s).getBoundingClientRect()
+                  const a=box('.position'),b=box('.openKey'),k=box('.moduleKey')
+                  const left=box('.legend section'),right=box('.legend section:last-child')
+                  return Math.abs(a.bottom-b.top)<2 && a.left===b.left && b.bottom<=innerHeight &&
+                    k.bottom<=a.top && k.top>=box('.findHead').bottom-1 && left.right<=right.left &&
+                    getComputedStyle(document.querySelector('.findBody')).visibility==='hidden'
+                }"""), w
+                assert page.locator('.legend section:last-child li').all_text_contents()==[
+                    'Proved','Checked','Argued','Conjectured','Reproduces an earlier result']
+                page.keyboard.press('Escape')
+        assert positions[0]==positions[1], (w,positions)
 
 
 def check_counts(page):
