@@ -324,16 +324,13 @@ export function navigate(svg,points,progress,project=(i,x,y)=>[x,y]){
 // Scatter the waypoints into the available sky. Leave space above for
 // the caption. The closing pair continues towards the beacon on the
 // bearing of the whole journey. Neither the field nor its size is fixed.
-const fields=new WeakMap()
-export function starField(points,w,h){
-  const cached=fields.get(points)
-  if(cached?.w===w && cached.h===h)return cached.field
-  const random=seed(JSON.stringify(points)),n=points.length
+export function starField(points,w,h,visit){
+  const random=seed(JSON.stringify([visit,points])),n=points.length
   const dist=([x,y],[u,v])=>Math.hypot(x-u,y-v)
   const diagonal=t=>[w*(1-t),h*t]
-  const gap=1/Math.sqrt(n+1)
+  const gap=(.85+.3*random())/Math.sqrt(n+1)
   const end=diagonal(gap),penultimate=diagonal(gap*1.55)
-  const dots=[[0,h]]
+  const dots=[[w*.06*random(),h*(1-.06*random())]]
   const reserved=[end,penultimate]
   // Best-candidate sampling keeps neighbouring stars apart.
   while(dots.length<n-2){
@@ -363,8 +360,21 @@ export function starField(points,w,h){
       }
     }
   }while(changed)
-  fields.set(points,{w,h,field:dots})
   return dots
+}
+
+// Draw once per visit. Keep fractional positions through resizing,
+// reversal and scrubbing, until we return to the flight rail.
+const skies=new WeakMap()
+function skyFor(svg,points,w,h){
+  if(!skies.has(svg)){
+    const dots=starField(points,w,h,Math.random())
+    skies.set(svg,Array.from(svg.querySelectorAll('[data-star]'),(star,i)=>({
+      star,u:dots[i][0]/w,v:dots[i][1]/h,
+      size:8+5*seed('light/'+star.dataset.planet)()
+    })))
+  }
+  return skies.get(svg)
 }
 
 // Pull the original map back as a unit. Open the rail to the full sky,
@@ -375,6 +385,7 @@ export function constellation(vehicle,points,finish,width,height,rail){
   const wasWide=svg.classList.contains('wide')
   svg.classList.toggle('wide',finish>0)
   if(!finish){
+    skies.delete(svg)
     scene.removeAttribute('transform')
     scene.removeAttribute('style')
     if(wasWide)svg.querySelectorAll('[data-star]').forEach((star,i)=>
@@ -402,19 +413,18 @@ export function constellation(vehicle,points,finish,width,height,rail){
   // inverting the final camera. Bring every planet and its corresponding
   // cubic endpoint together. The controls flatten into straight chords.
   const [lastX,lastY]=points.at(-1)
-  const distance=Math.hypot(dx,dy)
-  const field=starField(points,dx,dy).map(([u,v])=>[
-    ((u-dx)*dy+v*dx)/distance/to,
-    ((dx-u)*dx+v*dy)/distance/to+lastY-gap
+  const sky=skyFor(svg,points,dx,dy)
+  const field=sky.map(({u,v})=>[
+    (u-1+v)*dx*dy/span/to**2,
+    ((1-u)*dx*dx+v*dy*dy)/span/to**2+lastY-gap
   ])
   const spread=finish**3
   const move=(i,a,b)=>{
     const [u,v]=field[i]
     return [a+(u-a)*spread,b+(v-b)*spread]
   }
-  svg.querySelectorAll('[data-star]').forEach((star,i)=>{
+  sky.forEach(({star,size},i)=>{
     const [sx,sy]=move(i,...railPosition(points[i]))
-    const size=8+5*seed('light/'+star.dataset.planet)()
     const scale=.8+spread*(size/(72*to)-.8)
     star.setAttribute('transform',`translate(${sx} ${sy}) scale(${scale}) rotate(${-angle*spread})`)
   })

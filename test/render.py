@@ -4586,6 +4586,8 @@ def check_findings(browser, url):
           return points.length===4 && points.every(([x,y],i)=>!i||(y<points[i-1][1]&&x!==points[i-1][0]))
         }""")
         jump(page.locator('[data-stage]').count()-1, True)
+        # Two controlled draws keep the fresh-sky check deterministic.
+        page.evaluate("()=>{window.originalRandom=Math.random; Math.random=()=>.25}")
         # Keep references to the actual trail and planets across the pullback.
         voyage=page.locator('.starMap').evaluate_handle("""svg=>{
           const trail=svg.querySelector('.trail')
@@ -4642,6 +4644,16 @@ def check_findings(browser, url):
                  visible(caption) && caption.textContent==="What's out there?" &&
                  caption.getBoundingClientRect().right<light.x
         }""",arg=voyage)
+        def places():
+            return page.locator('.starMap [data-star]').evaluate_all(
+                "stars=>stars.map(e=>e.getAttribute('transform'))")
+        first_sky=places()
+        page.evaluate("()=>{Math.random=()=>.75}")
+        root.evaluate("e=>e.scrollTop=document.querySelector('.stations').offsetHeight/4")
+        page.wait_for_function("()=>+getComputedStyle(document.querySelector('.beyond')).opacity<.9")
+        root.evaluate("e=>e.scrollTop=0")
+        page.wait_for_function("()=>+getComputedStyle(document.querySelector('.beyond')).opacity===1")
+        assert places()==first_sky
         # Rolling the same chart back restores the flight curve exactly.
         page.emulate_media(reduced_motion="reduce")
         jump(page.locator('[data-stage]').count()-1)
@@ -4650,6 +4662,8 @@ def check_findings(browser, url):
             planets.every(el=>svg.contains(el))""",arg=voyage)
         voyage.dispose()
         to_stars()
+        page.evaluate("()=>{Math.random=originalRandom}")
+        assert all(a!=b for a,b in zip(first_sky,places(),strict=True))
         page.emulate_media(reduced_motion="no-preference")
         jump(0, True)
         page.emulate_media(reduced_motion="reduce")

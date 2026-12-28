@@ -266,8 +266,10 @@ function auditRoad(plan,reviewedStops=road){
   // A rotated flight rail is still a narrow band. Both sides of the
   // diagonal must fill with stars, without crossing the final extension.
   for(const [w,h] of [[280,300],[910,408],[590,115]]){
-    const sky=starField(points,w,h)
-    assert.deepEqual(starField(points.slice(),w,h),sky)
+    const sky=starField(points,w,h,0)
+    assert.deepEqual(starField(points.slice(),w,h,0),sky)
+    const next=starField(points,w,h,1)
+    assert(sky.every(([x,y],i)=>x!==next[i][0] || y!==next[i][1]))
     assert.equal(sky.length,points.length)
     const across=sky.map(([x,y])=>x/w+y/h-1)
     assert(Math.min(...across)<-.42 && Math.max(...across)>.42)
