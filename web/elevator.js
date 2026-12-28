@@ -73,7 +73,11 @@ export function itinerary(list){
   return journey.milestones.map(m=>({...m,stars:stars.get(m)??[]}))
 }
 
+const stopName=({title,date})=>esc(title)+(date?' <time datetime="'+esc(date)+'">'+esc(date)+'</time>':'')
+
 export function milestone(m,i,byId) {
+  const topics=[...(m.introduced??[]).map(esc),...(m.views??[]).map(view=>
+    '<a href="#'+esc(view)+'">'+esc(findingViews[view])+'</a>')]
   const notes=m.unlocks.filter(id=>!byId.has(id)).map(k=>{
     const {heading,href,text}=citation(k)
     const corner=journey.corners[k.split('/')[1]]
@@ -81,8 +85,8 @@ export function milestone(m,i,byId) {
       (corner?' '+inline(corner.known)+' '+inline(corner.why):'')+'</p>'
   })
   return `<header data-milestone="${m.id}"><small>${String(i+1).padStart(2,'0')} / ${m.reached?'Reached':'Ahead'}</small>
-    <h2>${esc(m.title)}</h2><p>${esc(m.summary)}</p>
-    ${m.reached?`<p class="introduced">${m.introduced.map(esc).join(' · ')}</p>
+    <h2>${stopName(m)}</h2><p>${esc(m.summary)}</p>
+    ${m.reached?`<p class="introduced">${topics.join(' · ')}</p>
       <a class="findingSource" href="https://github.com/bumbleblym/functorium/commit/${m.revision}">View revision ${m.revision.slice(0,7)} ↗︎</a>`:''}
     ${notes.length?'<details><summary>Open questions</summary>'+notes.join('')+'</details>':''}</header>`
 }
@@ -93,7 +97,7 @@ function landing(stop,i,walk,byId) {
   const list=stars.slice(0,3).map(r=>`<button data-anchor="${esc(r.id)}">${esc(r.heading)} <span>↑</span></button>`).join('')
   return `<div class="landing">${title}
     ${list?`<div class="nearby"><small>${counted(stars.length,'finding')} above</small>${list}</div>`:''}
-    ${next?`<button class="nextStop" data-stop="${i+1}">Next · ${esc(next.title)} ↑</button>`:''}</div>`
+    ${next?`<button class="nextStop" data-stop="${i+1}">Next · ${stopName(next)} ↑</button>`:''}</div>`
 }
 
 function selector(key,label,options) {
@@ -149,8 +153,8 @@ export function showFindings(root,{mode,finding}){
     const points=walk&&course(stops)
     const travel=walk||climb
     const jump=walk?'Jump to milestone':'Jump to level'
-    const buttons=stops.map(({title,stars},i)=>`<button data-stop="${i}" ${!walk&&!stars.length?'disabled':''}>
-      <span>${walk?i+1:i}</span> ${esc(title)} <small>${stars.length}</small></button>`)
+    const buttons=stops.map((stop,i)=>`<button data-stop="${i}" ${!walk&&!stop.stars.length?'disabled':''}>
+      <span>${walk?i+1:i}</span> <strong>${stopName(stop)}</strong> <small>${stop.stars.length}</small></button>`)
     const intro=travel?`<aside class="stations">${sky(walk)}
         <div class="launchTitle"><h1>${findingViews[mode]}</h1>
          <p>${walk?counted(journey.milestones.length,'milestone'):counted(floors.length,'level')} · ${counted(chosen.length,'finding')} · ${chosen.filter(r=>r.novel).length} novel</p>

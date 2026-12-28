@@ -57,6 +57,10 @@
 #destinations button{display:flex;align-items:center;gap:12px;width:100%;padding:9px 12px;min-height:43px;border-radius:10px;text-align:left}
 #destinations :is(small,span){font:var(--font-xs) var(--mono);color:var(--muted)}
 #destinations small{margin-left:auto}
+#destinations strong{font-weight:inherit;white-space:normal;overflow-wrap:anywhere}
+.bifrost time{display:inline-block;font:var(--font-xs) var(--mono);letter-spacing:normal;color:var(--muted);white-space:nowrap}
+.bifrost h2 time{vertical-align:middle}
+#destinations time{display:block;margin-top:3px}
 #destinations button[aria-current=true],#destinations button:hover,.vehicle:hover span{background:var(--hover)}
 #destinations button:disabled{opacity:.4}
 .bifrost .launchTitle,.bifrost .begin{left:calc(50% + var(--rail)*.43)}

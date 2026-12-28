@@ -963,10 +963,14 @@ once per law and give failures precedence over passes.
 Review each note's use of its premises in `test/citations.mjs`. Replacing
 a citation with a valid unrelated equation must fail.
 For an intentional editorial change, run `node test/review.mjs > test/reviewed.mjs`
-on the new build and review the named changes. For a newly reached stop, run
+on the new build and review the named changes. For a newly reached stop,
+choose a file and marker whose first appearance demonstrates the feature.
+Record these in `first`, list any introduced view keys in `views`, then run
 `python3 -B test/predecessor.py --index` before publishing. Review the
-resulting path and declaration index. The predecessor check recomputes it
-from Git and rejects a missing file or invented definition. Recompute
+resulting revision, date, paths and declaration index. The predecessor
+check recomputes them from Git and rejects a later revision, a wrong or
+out-of-order date, a missing file or an invented definition. Node checks
+the dated headings, undated plans and links to introduced pages. Recompute
 under a failing external diff driver to ensure the index is independent
 of user configuration.
 The catalogue suite also breaks the proof chains and their hypotheses,

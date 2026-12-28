@@ -202,7 +202,7 @@ export const road = {
       "web/graph.js:3 views",
       "web/graph.js:72 wirePath"
     ],
-    "text": "01 / Reached Foundry Publish the first catalogue of Haskell classes and their relationships. Functor → Applicative → Monad · Apply and Bind without a point View revision 1d16cd9 ↗︎"
+    "text": "01 / Reached Foundry 2026-12-19 Publish the first catalogue of Haskell classes and their relationships. Functor → Applicative → Monad · Apply and Bind without a point View revision 1d16cd9 ↗︎"
   },
   "tesseract": {
     "requires": [
@@ -221,7 +221,7 @@ export const road = {
       "src/Functorium/Operations.hs:119 signature",
       "src/Functorium/Operations.hs:93 unitName"
     ],
-    "text": "02 / Reached Tesseract Locate classes at sixteen binary operations in two charts, operational and categorical. Product and Sum · One and Zero as their units View revision ce4fdef ↗︎"
+    "text": "02 / Reached Tesseract 2026-12-20 Derive binary operations and their units from the tensors of the operational and categorical charts. Product and Sum · One and Zero as their units View revision ce4fdef ↗︎"
   },
   "rosetta": {
     "requires": [
@@ -280,7 +280,7 @@ export const road = {
       "src/Functorium/Normal/Step.hs:190 unfoldAt",
       "src/Functorium/Normal/Step.hs:90 yoneda"
     ],
-    "text": "03 / Reached Rosetta Put signatures in a common normal form so methods can meet at one operation. Functor and Contravariant signatures · Invariant changes of representation View revision 35e3e71 ↗︎"
+    "text": "03 / Reached Rosetta 2026-12-24 Group signatures into connected components so equivalent methods meet at one operation. Functor and Contravariant signatures · Invariant changes of representation View revision 35e3e71 ↗︎"
   },
   "census": {
     "requires": [
@@ -532,7 +532,7 @@ export const road = {
       "web/graph.js:60 curves",
       "web/study.js:67 classes"
     ],
-    "text": "04 / Reached Census Read declarations and instances from GHC and place them by signature. Apply on pairs under Semigroup · Applicative on pairs under Monoid View revision 7d5c1de ↗︎"
+    "text": "04 / Reached Census 2026-12-24 Read declarations and instances from GHC and place them by signature. Apply on pairs under Semigroup · Applicative on pairs under Monoid View revision 7d5c1de ↗︎"
   },
   "codex": {
     "requires": [
@@ -577,165 +577,192 @@ export const road = {
       "src/Functorium/Law.hs:64 spelling",
       "src/Functorium/Law.hs:163 validateLaw"
     ],
-    "text": "05 / Reached Codex Give each law a term, a vocabulary and an owner. Functor identity and composition · Apply associativity View revision 07a463e ↗︎"
+    "text": "05 / Reached Codex 2026-12-25 Give each law a term, a vocabulary and an owner. Functor identity and composition · Apply associativity View revision 07a463e ↗︎"
   },
   "scriptorium": {
     "requires": [
       "codex"
     ],
     "unlocks": [],
-    "revision": "9334fffeafbeb8697f2d16517e63c3b5eaeb4934",
+    "revision": "1c39c18f4bd2f8e0cb16e9f73edc2aa2047993ed",
     "entities": [
-      "src/Functorium/LawExchange.hs:115 readBook",
-      "src/evidence/Functorium/Declarations.hs:96 sourceVersions",
-      "src/laws/Functorium/Law/Reading.hs:42 LawRecord",
-      "src/laws/Functorium/Law/Reading.hs:83 Pin",
-      "src/laws/Functorium/Law/Reading.hs:40 Reading",
-      "src/laws/Functorium/Law/Reading.hs:47 assemble",
-      "src/laws/Functorium/Law/Reading.hs:610 built",
-      "src/laws/Functorium/Law/Reading.hs:57 documents",
-      "src/laws/Functorium/Law/Reading.hs:597 instance",
-      "src/laws/Functorium/Law/Reading.hs:242 inventory",
-      "src/laws/Functorium/Law/Reading.hs:342 packageRoot",
-      "src/laws/Functorium/Law/Reading.hs:51 recordPackages",
-      "src/laws/Functorium/Law/Reading.hs:337 validDigest",
-      "src/laws/Functorium/Law/Reading.hs:318 validPin",
-      "src/laws/Functorium/Law/Reading.hs:405 validateContent",
-      "src/laws/readings.json:9999 Adjunction",
-      "src/laws/readings.json:8598 Align",
-      "src/laws/readings.json:4596 Alt",
-      "src/laws/readings.json:369 Alternative",
-      "src/laws/readings.json:100 Applicative",
-      "src/laws/readings.json:4414 Apply",
-      "src/laws/readings.json:3816 Arrow",
-      "src/laws/readings.json:4051 ArrowApply",
-      "src/laws/readings.json:3950 ArrowChoice",
-      "src/laws/readings.json:4114 ArrowLoop",
-      "src/laws/readings.json:4242 ArrowPlus",
-      "src/laws/readings.json:3159 Bifoldable",
-      "src/laws/readings.json:2915 Bifunctor",
-      "src/laws/readings.json:4904 Bind",
-      "src/laws/readings.json:3502 Bitraversable",
-      "src/laws/readings.json:3740 Category",
-      "src/laws/readings.json:6959 Choice",
-      "src/laws/readings.json:7334 Closed",
-      "src/laws/readings.json:7127 Cochoice",
-      "src/laws/readings.json:5444 Comonad",
-      "src/laws/readings.json:5789 ComonadApply",
-      "src/laws/readings.json:5951 ComonadStore",
-      "src/laws/readings.json:5387 Conclude",
-      "src/laws/readings.json:10286 Contra.Adjunction",
-      "src/laws/readings.json:10179 Contra.Representable",
-      "src/laws/readings.json:4310 Contravariant",
-      "src/laws/readings.json:95 Control.Applicative",
-      "src/laws/readings.json:3811 Control.Arrow",
-      "src/laws/readings.json:3735 Control.Category",
-      "src/laws/readings.json:5439 Control.Comonad",
-      "src/laws/readings.json:5934 Control.Comonad.Env.Class",
-      "src/laws/readings.json:5946 Control.Comonad.Store.Class",
-      "src/laws/readings.json:5964 Control.Comonad.Traced.Class",
-      "src/laws/readings.json:515 Control.Monad",
-      "src/laws/readings.json:901 Control.Monad.Fail",
-      "src/laws/readings.json:965 Control.Monad.Fix",
-      "src/laws/readings.json:1078 Control.Monad.Zip",
-      "src/laws/readings.json:6574 Costrong",
-      "src/laws/readings.json:8746 Crosswalk",
-      "src/laws/readings.json:8473 Data.Align",
-      "src/laws/readings.json:3154 Data.Bifoldable",
-      "src/laws/readings.json:2910 Data.Bifunctor",
-      "src/laws/readings.json:3497 Data.Bitraversable",
-      "src/laws/readings.json:8741 Data.Crosswalk",
-      "src/laws/readings.json:9672 Data.Distributive",
-      "src/laws/readings.json:1554 Data.Foldable",
-      "src/laws/readings.json:9041 Data.Foldable.WithIndex",
-      "src/laws/readings.json:2207 Data.Foldable1",
-      "src/laws/readings.json:6 Data.Functor",
-      "src/laws/readings.json:9994 Data.Functor.Adjunction",
-      "src/laws/readings.json:4591 Data.Functor.Alt",
-      "src/laws/readings.json:4409 Data.Functor.Apply",
-      "src/laws/readings.json:4899 Data.Functor.Bind",
-      "src/laws/readings.json:4305 Data.Functor.Contravariant",
-      "src/laws/readings.json:10281 Data.Functor.Contravariant.Adjunction",
-      "src/laws/readings.json:5382 Data.Functor.Contravariant.Conclude",
-      "src/laws/readings.json:5335 Data.Functor.Contravariant.Decide",
-      "src/laws/readings.json:5269 Data.Functor.Contravariant.Divise",
-      "src/laws/readings.json:5976 Data.Functor.Contravariant.Divisible",
-      "src/laws/readings.json:10174 Data.Functor.Contravariant.Rep",
-      "src/laws/readings.json:5061 Data.Functor.Extend",
-      "src/laws/readings.json:7779 Data.Functor.Invariant",
-      "src/laws/readings.json:7848 Data.Functor.Invariant.Inplicative",
-      "src/laws/readings.json:7975 Data.Functor.Invariant.Internative",
-      "src/laws/readings.json:4802 Data.Functor.Plus",
-      "src/laws/readings.json:9844 Data.Functor.Rep",
-      "src/laws/readings.json:8984 Data.Functor.WithIndex",
-      "src/laws/readings.json:8845 Data.Key",
-      "src/laws/readings.json:1298 Data.Monoid",
-      "src/laws/readings.json:6257 Data.Profunctor",
-      "src/laws/readings.json:6954 Data.Profunctor.Choice",
-      "src/laws/readings.json:7329 Data.Profunctor.Closed",
-      "src/laws/readings.json:7520 Data.Profunctor.Mapping",
-      "src/laws/readings.json:7602 Data.Profunctor.Product",
-      "src/laws/readings.json:6569 Data.Profunctor.Strong",
-      "src/laws/readings.json:7410 Data.Profunctor.Traversing",
-      "src/laws/readings.json:8798 Data.Semialign.Indexed",
-      "src/laws/readings.json:1137 Data.Semigroup",
-      "src/laws/readings.json:5049 Data.Semigroup.Traversable",
-      "src/laws/readings.json:5229 Data.Semigroupoid",
-      "src/laws/readings.json:2478 Data.Traversable",
-      "src/laws/readings.json:9218 Data.Traversable.WithIndex",
-      "src/laws/readings.json:8093 Data.Zip",
-      "src/laws/readings.json:6205 Decidable",
-      "src/laws/readings.json:5340 Decide",
-      "src/laws/readings.json:9677 Distributive",
-      "src/laws/readings.json:5274 Divise",
-      "src/laws/readings.json:6161 Divisible",
-      "src/laws/readings.json:5148 Extend",
-      "src/laws/readings.json:9313 Filterable",
-      "src/laws/readings.json:9592 FilterableWithIndex",
-      "src/laws/readings.json:1838 Foldable",
-      "src/laws/readings.json:2212 Foldable1",
-      "src/laws/readings.json:9046 FoldableWithIndex",
-      "src/laws/readings.json:8937 FoldableWithKey",
-      "src/laws/readings.json:11 Functor",
-      "src/laws/readings.json:8989 FunctorWithIndex",
-      "src/laws/readings.json:7980 Inalt",
-      "src/laws/readings.json:7912 Inplicative",
-      "src/laws/readings.json:8039 Inplus",
-      "src/laws/readings.json:7853 Inply",
-      "src/laws/readings.json:7784 Invariant",
-      "src/laws/readings.json:8851 Key.Zip",
-      "src/laws/readings.json:7525 Mapping",
-      "src/laws/readings.json:520 Monad",
-      "src/laws/readings.json:906 MonadFail",
-      "src/laws/readings.json:970 MonadFix",
-      "src/laws/readings.json:740 MonadPlus",
-      "src/laws/readings.json:1083 MonadZip",
-      "src/laws/readings.json:1325 Monoid",
-      "src/laws/readings.json:4807 Plus",
-      "src/laws/readings.json:7607 ProductProfunctor",
-      "src/laws/readings.json:6262 Profunctor",
-      "src/laws/readings.json:8421 Repeat",
-      "src/laws/readings.json:8805 RepeatWithIndex",
-      "src/laws/readings.json:9849 Representable",
-      "src/laws/readings.json:8478 Semialign",
-      "src/laws/readings.json:1164 Semigroup",
-      "src/laws/readings.json:5234 Semigroupoid",
-      "src/laws/readings.json:6746 Strong",
-      "src/laws/readings.json:2839 Traversable",
-      "src/laws/readings.json:9223 TraversableWithIndex",
-      "src/laws/readings.json:8943 TraversableWithKey",
-      "src/laws/readings.json:7415 Traversing",
-      "src/laws/readings.json:8680 Unalign",
-      "src/laws/readings.json:8098 Unzip",
-      "src/laws/readings.json:9308 Witherable",
-      "src/laws/readings.json:9623 WitherableWithIndex",
-      "src/laws/readings.json:8149 Zip",
-      "web/app.js:288 lawList",
-      "web/app.js:225 readingBody",
-      "web/data.js:30 pinLink",
-      "web/laws.js:3 projectCatalogue"
+      "src/Functorium/Catalogue.hs:24 catalogue",
+      "src/Functorium/Model.hs:110 Catalogue",
+      "src/evidence/Functorium/LawNames.hs:40 Quotation",
+      "src/evidence/Functorium/LawNames.hs:10 import",
+      "src/evidence/Functorium/LawNames.hs:66 vocabulary",
+      "src/laws/Functorium/Law.hs:72 validateLawSets",
+      "src/laws/Functorium/Law/Book.hs:2270 Adjunction_LeftAdjunctOfCounit",
+      "src/laws/Functorium/Law/Book.hs:2269 Adjunction_RightAdjunctOfUnit",
+      "src/laws/Functorium/Law/Book.hs:250 Alt_LeftCatch",
+      "src/laws/Functorium/Law/Book.hs:249 Alt_RightDistributionWithApply",
+      "src/laws/Functorium/Law/Book.hs:251 Alt_RightDistributionWithBind",
+      "src/laws/Functorium/Law/Book.hs:252 Alt_RightDistributionWithMonad",
+      "src/laws/Functorium/Law/Book.hs:201 Applicative_GeneralisedInterchange",
+      "src/laws/Functorium/Law/Book.hs:158 Apply_MappingAndKeepingLeft",
+      "src/laws/Functorium/Law/Book.hs:157 Apply_MappingAndKeepingRight",
+      "src/laws/Functorium/Law/Book.hs:901 Bifoldable_LeftFoldViaEither",
+      "src/laws/Functorium/Law/Book.hs:899 Bifoldable_MappingBeforeFolding",
+      "src/laws/Functorium/Law/Book.hs:900 Bifoldable_RightFoldViaEither",
+      "src/laws/Functorium/Law/Book.hs:854 Bifunctor_FirstComposition",
+      "src/laws/Functorium/Law/Book.hs:855 Bifunctor_SecondComposition",
+      "src/laws/Functorium/Law/Book.hs:316 Bind_KleisliAssociativity",
+      "src/laws/Functorium/Law/Book.hs:951 Bitraversable_Mapping",
+      "src/laws/Functorium/Law/Book.hs:1028 Comonad_CokleisliAssociativity",
+      "src/laws/Functorium/Law/Book.hs:1026 Comonad_CokleisliLeftUnit",
+      "src/laws/Functorium/Law/Book.hs:1027 Comonad_CokleisliRightUnit",
+      "src/laws/Functorium/Law/Book.hs:1025 Comonad_Lifting",
+      "src/laws/Functorium/Law/Book.hs:1367 Conclude_LeftIdentityOnTheLiveBranch",
+      "src/laws/Functorium/Law/Book.hs:1366 Conclude_RightIdentityOnTheLiveBranch",
+      "src/laws/Functorium/Law/Book.hs:611 Foldable_LeftFoldViaList",
+      "src/laws/Functorium/Law/Book.hs:614 Foldable_MaximumByRightFold",
+      "src/laws/Functorium/Law/Book.hs:615 Foldable_MinimumByRightFold",
+      "src/laws/Functorium/Law/Book.hs:613 Foldable_NonemptyLeftFoldViaList",
+      "src/laws/Functorium/Law/Book.hs:609 Foldable_ProductByLeftFold",
+      "src/laws/Functorium/Law/Book.hs:610 Foldable_RightFoldViaList",
+      "src/laws/Functorium/Law/Book.hs:612 Foldable_StrictLeftFoldViaList",
+      "src/laws/Functorium/Law/Book.hs:608 Foldable_SumByLeftFold",
+      "src/laws/Functorium/Law/Book.hs:454 MonadFail_FailureAsZero",
+      "src/laws/Functorium/Law/Book.hs:353 Monad_DiscardingAResult",
+      "src/laws/Functorium/Law/Book.hs:352 Monad_FlattenAfterMapping",
+      "src/laws/Functorium/Law/Book.hs:351 Monad_SequencingFromApplicative",
+      "src/laws/Functorium/Law/Book.hs:558 Monoid_AssociativityOfMappend",
+      "src/laws/Functorium/Law/Book.hs:557 Monoid_IdentityOfMappend",
+      "src/laws/Functorium/Law/Book.hs:2486 Monoidal_Associativity",
+      "src/laws/Functorium/Law/Book.hs:1422 Profunctor_ContravariantCast",
+      "src/laws/Functorium/Law/Book.hs:1421 Profunctor_CovariantCast",
+      "src/laws/Functorium/Law/Book.hs:1423 Profunctor_LmapComposition",
+      "src/laws/Functorium/Law/Book.hs:1424 Profunctor_RmapComposition",
+      "src/laws/Functorium/Law/Book.hs:1683 Semialign_Alignedness",
+      "src/laws/Functorium/Law/Book.hs:525 Semigroup_OneRepetition",
+      "src/laws/Functorium/Law/Book.hs:23 Spec",
+      "src/laws/Functorium/Law/Book.hs:2001 TraversableWithIndex_Composition",
+      "src/laws/Functorium/Law/Book.hs:2004 TraversableWithIndex_IndexedTraversalOptic",
+      "src/laws/Functorium/Law/Book.hs:769 Traversable_Purity",
+      "src/laws/Functorium/Law/Book.hs:766 Traversable_SequenceIdentity",
+      "src/laws/Functorium/Law/Book.hs:768 Traversable_SequenceNaturality",
+      "src/laws/Functorium/Law/Book.hs:2114 Witherable_PureFilterViaIdentity",
+      "src/laws/Functorium/Law/Book.hs:1602 Zip_AbsorptionByUnion",
+      "src/laws/Functorium/Law/Book.hs:2605 application",
+      "src/laws/Functorium/Law/Book.hs:46 assocSum",
+      "src/laws/Functorium/Law/Book.hs:2627 lawSection",
+      "src/laws/Functorium/Law/Book.hs:2273 lawsAdjunction",
+      "src/laws/Functorium/Law/Book.hs:1871 lawsAdjustable",
+      "src/laws/Functorium/Law/Book.hs:1719 lawsAlign",
+      "src/laws/Functorium/Law/Book.hs:255 lawsAlt",
+      "src/laws/Functorium/Law/Book.hs:400 lawsAlternative",
+      "src/laws/Functorium/Law/Book.hs:204 lawsApplicative",
+      "src/laws/Functorium/Law/Book.hs:161 lawsApply",
+      "src/laws/Functorium/Law/Book.hs:1124 lawsArrow",
+      "src/laws/Functorium/Law/Book.hs:1206 lawsArrowApply",
+      "src/laws/Functorium/Law/Book.hs:1170 lawsArrowChoice",
+      "src/laws/Functorium/Law/Book.hs:1231 lawsArrowLoop",
+      "src/laws/Functorium/Law/Book.hs:1277 lawsArrowPlus",
+      "src/laws/Functorium/Law/Book.hs:1262 lawsArrowZero",
+      "src/laws/Functorium/Law/Book.hs:904 lawsBifoldable",
+      "src/laws/Functorium/Law/Book.hs:858 lawsBifunctor",
+      "src/laws/Functorium/Law/Book.hs:319 lawsBind",
+      "src/laws/Functorium/Law/Book.hs:956 lawsBitraversable",
+      "src/laws/Functorium/Law/Book.hs:1099 lawsCategory",
+      "src/laws/Functorium/Law/Book.hs:1031 lawsComonad",
+      "src/laws/Functorium/Law/Book.hs:2364 lawsComonadApply",
+      "src/laws/Functorium/Law/Book.hs:2393 lawsComonadEnv",
+      "src/laws/Functorium/Law/Book.hs:2414 lawsComonadStore",
+      "src/laws/Functorium/Law/Book.hs:2446 lawsComonadTraced",
+      "src/laws/Functorium/Law/Book.hs:1370 lawsConclude",
+      "src/laws/Functorium/Law/Book.hs:2335 lawsContraAdjunction",
+      "src/laws/Functorium/Law/Book.hs:2312 lawsContraRepresentable",
+      "src/laws/Functorium/Law/Book.hs:1294 lawsContravariant",
+      "src/laws/Functorium/Law/Book.hs:1754 lawsCrosswalk",
+      "src/laws/Functorium/Law/Book.hs:1397 lawsDecidable",
+      "src/laws/Functorium/Law/Book.hs:1351 lawsDecide",
+      "src/laws/Functorium/Law/Book.hs:2211 lawsDistributive",
+      "src/laws/Functorium/Law/Book.hs:1311 lawsDivise",
+      "src/laws/Functorium/Law/Book.hs:1329 lawsDivisible",
+      "src/laws/Functorium/Law/Book.hs:993 lawsExtend",
+      "src/laws/Functorium/Law/Book.hs:2082 lawsFilterable",
+      "src/laws/Functorium/Law/Book.hs:2161 lawsFilterableWithIndex",
+      "src/laws/Functorium/Law/Book.hs:618 lawsFoldable",
+      "src/laws/Functorium/Law/Book.hs:708 lawsFoldable1",
+      "src/laws/Functorium/Law/Book.hs:1976 lawsFoldableWithIndex",
+      "src/laws/Functorium/Law/Book.hs:1887 lawsFoldableWithKey",
+      "src/laws/Functorium/Law/Book.hs:1907 lawsFoldableWithKey1",
+      "src/laws/Functorium/Law/Book.hs:137 lawsFunctor",
+      "src/laws/Functorium/Law/Book.hs:1954 lawsFunctorWithIndex",
+      "src/laws/Functorium/Law/Book.hs:1524 lawsInalt",
+      "src/laws/Functorium/Law/Book.hs:1859 lawsIndexable",
+      "src/laws/Functorium/Law/Book.hs:1507 lawsInplicative",
+      "src/laws/Functorium/Law/Book.hs:1540 lawsInplus",
+      "src/laws/Functorium/Law/Book.hs:1492 lawsInply",
+      "src/laws/Functorium/Law/Book.hs:1556 lawsInternative",
+      "src/laws/Functorium/Law/Book.hs:1471 lawsInvariant",
+      "src/laws/Functorium/Law/Book.hs:2554 lawsJoin",
+      "src/laws/Functorium/Law/Book.hs:1794 lawsKeyZip",
+      "src/laws/Functorium/Law/Book.hs:1772 lawsKeyed",
+      "src/laws/Functorium/Law/Book.hs:1844 lawsLookup",
+      "src/laws/Functorium/Law/Book.hs:356 lawsMonad",
+      "src/laws/Functorium/Law/Book.hs:457 lawsMonadFail",
+      "src/laws/Functorium/Law/Book.hs:474 lawsMonadFix",
+      "src/laws/Functorium/Law/Book.hs:429 lawsMonadPlus",
+      "src/laws/Functorium/Law/Book.hs:501 lawsMonadZip",
+      "src/laws/Functorium/Law/Book.hs:561 lawsMonoid",
+      "src/laws/Functorium/Law/Book.hs:2491 lawsMonoidal",
+      "src/laws/Functorium/Law/Book.hs:297 lawsPlus",
+      "src/laws/Functorium/Law/Book.hs:1427 lawsProfunctor",
+      "src/laws/Functorium/Law/Book.hs:1660 lawsRepeat",
+      "src/laws/Functorium/Law/Book.hs:2063 lawsRepeatWithIndex",
+      "src/laws/Functorium/Law/Book.hs:2246 lawsRepresentable",
+      "src/laws/Functorium/Law/Book.hs:1686 lawsSemialign",
+      "src/laws/Functorium/Law/Book.hs:2035 lawsSemialignWithIndex",
+      "src/laws/Functorium/Law/Book.hs:529 lawsSemigroup",
+      "src/laws/Functorium/Law/Book.hs:2474 lawsSemigroupal",
+      "src/laws/Functorium/Law/Book.hs:1085 lawsSemigroupoid",
+      "src/laws/Functorium/Law/Book.hs:2514 lawsSumPairing",
+      "src/laws/Functorium/Law/Book.hs:2531 lawsSumUnit",
+      "src/laws/Functorium/Law/Book.hs:772 lawsTraversable",
+      "src/laws/Functorium/Law/Book.hs:823 lawsTraversable1",
+      "src/laws/Functorium/Law/Book.hs:2007 lawsTraversableWithIndex",
+      "src/laws/Functorium/Law/Book.hs:1921 lawsTraversableWithKey",
+      "src/laws/Functorium/Law/Book.hs:1941 lawsTraversableWithKey1",
+      "src/laws/Functorium/Law/Book.hs:1735 lawsUnalign",
+      "src/laws/Functorium/Law/Book.hs:2570 lawsUnitAndJoin",
+      "src/laws/Functorium/Law/Book.hs:1572 lawsUnzip",
+      "src/laws/Functorium/Law/Book.hs:2117 lawsWitherable",
+      "src/laws/Functorium/Law/Book.hs:2180 lawsWitherableWithIndex",
+      "src/laws/Functorium/Law/Book.hs:1605 lawsZip",
+      "src/laws/Functorium/Law/Book.hs:2048 lawsZipWithIndex",
+      "src/laws/Functorium/Law/Book.hs:1825 lawsZipWithKey",
+      "src/laws/Functorium/Law/Book.hs:2603 naturality",
+      "src/laws/Functorium/Law/Book.hs:2607 preservesPure",
+      "src/laws/Functorium/Law/Book.hs:2593 transformationSpecs",
+      "src/laws/Functorium/Law/Check.hs:50 bookReadings",
+      "src/laws/Functorium/Law/Check.hs:57 checkBook",
+      "src/laws/Functorium/Law/Check.hs:45 resolved",
+      "src/laws/Functorium/Law/Reading.hs:36 Disposition",
+      "src/laws/Functorium/Law/Reading.hs:39 Documented",
+      "src/laws/Functorium/Law/Reading.hs:35 Gap",
+      "src/laws/Functorium/Law/Reading.hs:44 LawKind",
+      "src/laws/Functorium/Law/Reading.hs:41 LawReading",
+      "src/laws/Functorium/Law/Reading.hs:33 LawRef",
+      "src/laws/Functorium/Law/Reading.hs:27 Location",
+      "src/laws/Functorium/Law/Reading.hs:34 Omission",
+      "src/laws/Functorium/Law/Reading.hs:30 Origin",
+      "src/laws/Functorium/Law/Reading.hs:43 Provenance",
+      "src/laws/Functorium/Law/Reading.hs:45 Status",
+      "src/laws/Functorium/Law/Reading.hs:50 citation",
+      "src/laws/Functorium/Law/Reading.hs:107 instance",
+      "src/laws/Functorium/Law/Reading.hs:47 lawSections",
+      "src/laws/Functorium/Law/Reading.hs:54 location",
+      "src/laws/Functorium/Law/Reading.hs:102 opts",
+      "src/laws/Functorium/Law/Reading.hs:60 validateReadings",
+      "src/laws/Functorium/Laws.hs:32 classSource",
+      "src/laws/Functorium/Laws.hs:37 credits",
+      "src/laws/Functorium/Laws.hs:40 supplementary",
+      "web/app.js:142 lawList",
+      "web/app.js:120 readingList",
+      "web/data.js:9 readings"
     ],
-    "text": "06 / Reached Scriptorium Link documented equations to verbatim passages at pinned sources. Foldable and Traversable equations · MonadZip laws at their sources View revision 9334fff ↗︎"
+    "text": "06 / Reached Scriptorium 2026-12-25 Link documented equations to verbatim passages at pinned sources. Foldable and Traversable equations · MonadZip laws at their sources View revision 1c39c18 ↗︎"
   },
   "crucible": {
     "requires": [
@@ -896,7 +923,7 @@ export const road = {
       "web/laws.js:3 projectCatalogue",
       "web/laws.js:153 projectLaw"
     ],
-    "text": "07 / Reached Crucible Run the equations at real dictionaries and isolate unlawful instances. Alternative and its distribution laws · MonadZip naturality View revision 5b43edb ↗︎"
+    "text": "07 / Reached Crucible 2026-12-26 Run the equations at real dictionaries and isolate unlawful instances. Alternative and its distribution laws · MonadZip naturality View revision 5b43edb ↗︎"
   },
   "double-exposure": {
     "requires": [
@@ -941,7 +968,7 @@ export const road = {
       "src/laws/readings.json:6277 Union",
       "web/laws.js:3 projectCatalogue"
     ],
-    "text": "08 / Reached Double Exposure Overlay the documented and proposed hierarchies from Invariant to Phantom. ComonadApply and its parents · Fallback and left catch View revision e413298 ↗︎"
+    "text": "08 / Reached Double Exposure 2026-12-26 Overlay the documented and proposed hierarchies from Invariant to Phantom. ComonadApply and its parents · Fallback and left catch View revision e413298 ↗︎"
   },
   "provenance": {
     "requires": [
@@ -1020,7 +1047,7 @@ export const road = {
       "web/laws.js:4 projectCatalogue",
       "web/laws.js:8 projectViews"
     ],
-    "text": "09 / Reached Provenance Trace assertions back to a reading and separate them from computed outcomes. Applicative identity and composition · ComonadApply duplication reported for NonEmpty and Tree View revision aad0658 ↗︎"
+    "text": "09 / Reached Provenance 2026-12-27 Trace assertions back to a reading and separate them from computed outcomes. Applicative identity and composition · ComonadApply duplication reported for NonEmpty and Tree View revision aad0658 ↗︎"
   },
   "proving-ground": {
     "requires": [
@@ -1054,7 +1081,7 @@ export const road = {
       "web/laws.js:222 proves",
       "web/laws.js:242 witnessResult"
     ],
-    "text": "10 / Reached Proving Ground Scope results to carriers and models. Check the steps of each proof. Equality derivations for class laws · Alt left catch on lists and Maybe View revision fa9b54b ↗︎"
+    "text": "10 / Reached Proving Ground 2026-12-27 Scope results to carriers and models. Check the steps of each proof. Equality derivations for class laws · Alt left catch on lists and Maybe View revision fa9b54b ↗︎"
   },
   "menagerie": {
     "requires": [
@@ -1079,7 +1106,7 @@ export const road = {
       "web/laws.js:280 deriveSlots",
       "web/laws.js:364 instantiate"
     ],
-    "text": "11 / Reached Menagerie Propose new classes and vary a class over its operation parameters. Pointed and Apply as traversal effects · AffineShape and SingletonShape View revision 05f6df5 ↗︎"
+    "text": "11 / Reached Menagerie 2026-12-27 Infer families of operation slots from the atlas and vary a class over those slots. Pointed and Apply as traversal effects · AffineShape and SingletonShape View revision 05f6df5 ↗︎"
   },
   "ledger": {
     "requires": [
@@ -1116,7 +1143,7 @@ export const road = {
       "web/hierarchy.js:30 proposedOn",
       "web/hierarchy.js:31 read"
     ],
-    "text": "12 / Reached Ledger Date introductions and compare each release with its pinned predecessor. First proposals for Align and Alt refinements · Introduction dates for Union, Branch and Fallback View revision 7280b07 ↗︎"
+    "text": "12 / Reached Ledger 2026-12-27 Date introductions and compare each release with its pinned predecessor. First proposals for Align and Alt refinements · Introduction dates for Union, Branch and Fallback View revision 7280b07 ↗︎"
   },
   "watershed": {
     "requires": [
@@ -1147,7 +1174,7 @@ export const road = {
       "web/data.js:270 separators",
       "web/laws.js:7 projectViews"
     ],
-    "text": "13 / Reached Watershed Distinguish class requirements with evaluated separators. Apply versus Applicative · A Semigroup with no Monoid unit View revision cd4b917 ↗︎"
+    "text": "13 / Reached Watershed 2026-12-28 Distinguish class requirements with evaluated separators. Apply versus Applicative · A Semigroup with no Monoid unit View revision cd4b917 ↗︎"
   },
   "star-chart": {
     "requires": [
@@ -1196,7 +1223,7 @@ export const road = {
       "web/stations.js:20 sky",
       "web/stations.js:21 svg"
     ],
-    "text": "14 / Reached Star Chart Publish the findings alongside the equations, examples and derivations they use. Functor and Contravariant as parallel directions · Invariant as their common starting point View revision 77a3048 ↗︎"
+    "text": "14 / Reached Star Chart 2026-12-28 Explore findings by level in Mondrian, follow the milestones in Bifrost and compare quotations with corrections in Errata. Mondrian · Bifrost · Errata View revision 77a3048 ↗︎"
   },
   "harbour": {
     "requires": [
@@ -1253,7 +1280,7 @@ export const road = {
       "web/findings.js:107 hierarchy",
       "web/hierarchy.js:192 proposalDetails"
     ],
-    "text": "15 / Reached Harbour Give a slot a home of its own. Check each method that docks there, including rival choices on one carrier. Zero and One · Unit and agreement laws for Alt and Alternative View revision 09d1ac6 ↗︎ Open questions Is Zip associativity redundant? · Try to derive associativity from the alignment, absorption and zippyness laws, or separate it with a countermodel. Require associativity of mzip? · All familiar examples seem to associate. Check whether naturality and information preservation already entail it before strengthening the class."
+    "text": "15 / Reached Harbour 2026-12-28 Check each method that fills a slot by counting positions and tracking where they come from, including rival choices on one carrier. Zero and One · Unit and agreement laws for Alt and Alternative View revision 09d1ac6 ↗︎ Open questions Is Zip associativity redundant? · Try to derive associativity from the alignment, absorption and zippyness laws, or separate it with a countermodel. Require associativity of mzip? · All familiar examples seem to associate. Check whether naturality and information preservation already entail it before strengthening the class."
   },
   "twin-suns": {
     "requires": [

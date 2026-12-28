@@ -7,7 +7,7 @@ import {course,dock,bearing,world,duration,ease,sky,navigate} from '../dist/stat
 import {reading,stop,text} from './review.mjs'
 import {novel,upstream,road} from './reviewed.mjs'
 import {card,itinerary,matches,levelHeader,milestone} from '../dist/elevator.js'
-import {readRoute, writeRoute} from '../dist/model.js'
+import {findingViews, readRoute, writeRoute} from '../dist/model.js'
 import {review} from './citations.mjs'
 import {counted,esc} from '../dist/markup.js'
 
@@ -307,16 +307,27 @@ function auditRoad(plan){
   assert.equal(bearing([-900,-420,420],800),1)
   assert.equal(bearing([-5000,-2100,400],800),1)
   assert.equal(bearing([-400,0,500],800),.5)
-  let ahead=false
+  let ahead=false,previous=''
+  const views=new Set()
   for(const m of plan.milestones){
     assert(m.id && !seen.has(m.id) && m.title && m.summary && (m.entities.length||!m.reached))
     assert.equal(typeof m.reached,'boolean')
     if(!m.reached)ahead=true
     if(ahead)assert(!m.reached)
     assert(m.requires.every(k=>seen.has(k)))
+    const html=milestone(m,0,byId)
     if(m.reached){
-      assert(m.introduced.length)
-      const rendered=text(milestone(m,0,byId))
+      assert.match(m.date,/^\d{4}-\d\d-\d\d$/)
+      assert(m.date>=previous)
+      previous=m.date
+      assert(html.includes('<h2>'+esc(m.title)+' <time datetime="'+m.date+'">'+m.date+'</time></h2>'))
+      assert(m.introduced.length||m.views?.length)
+      for(const view of m.views??[]){
+        assert(!views.has(view)&&m.summary.includes(findingViews[view]))
+        assert(html.includes('<a href="#'+view+'">'+findingViews[view]+'</a>'))
+        views.add(view)
+      }
+      const rendered=text(html)
       assert(!rendered.includes('Changed definitions')&&!rendered.includes('Depends on'))
       assert(!/The source of each requirement|Earlier support for each arrow|Separate verdicts at each instance/.test(rendered))
       for(const topic of m.introduced)assert(rendered.includes(topic))
@@ -325,7 +336,10 @@ function auditRoad(plan){
         assert(m.changed.includes(path) && line>0 && source.entities[path][name]===line)
       }
       assert.equal(m.entities.length,Object.values(source.entities).flatMap(Object.keys).length)
-    }else assert.deepEqual(m.entities,m.unlocks)
+    }else{
+      assert(!('date' in m)&&!html.includes('<time'))
+      assert.deepEqual(m.entities,m.unlocks)
+    }
     for(const id of m.unlocks){
       assert(roadmap.has(id)&&!placed.has(id),id)
       placed.add(id)
@@ -335,6 +349,7 @@ function auditRoad(plan){
     assert.deepEqual(stop(m,seen.size,byId),road[m.id],m.id)
     seen.add(m.id)
   }
+  assert.deepEqual(views,new Set(Object.keys(findingViews)))
   const open=atlas.slices.find(s=>s.id==='cube').cells.filter(t=>!t.methods.length).map(t=>t.id)
   assert.deepEqual(new Set(Object.keys(plan.corners)),new Set(open))
   for(const id of open)for(const field of ['fill','known','why'])assert(plan.corners[id][field]?.trim())
@@ -348,7 +363,9 @@ assert.deepEqual([0,1,2,3,4].map(i=>text(levelHeader(i))),[
   'Level 3 Edges Separators and implications',
   'Level 4 Parallels Axes, duals and families of operations'
 ])
-for(const change of [j=>j.milestones[1].requires.pop(),j=>j.milestones[0].entities.pop(),j=>j.milestones[0].requires.push(j.milestones[1].id),j=>j.milestones[0].entities.push('law/X/Y'),
+for(const change of [j=>j.milestones.find(m=>m.id==='star-chart').views.pop(),
+     j=>delete j.milestones[0].date,j=>j.milestones.at(-1).date=j.milestones[0].date,
+     j=>j.milestones[1].requires.pop(),j=>j.milestones[0].entities.pop(),j=>j.milestones[0].requires.push(j.milestones[1].id),j=>j.milestones[0].entities.push('law/X/Y'),
      j=>j.milestones[0].unlocks.push('note/left-regular'),j=>delete Object.values(j.corners)[0].why]){
   const j=structuredClone(journey)
   change(j)
