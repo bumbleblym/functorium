@@ -210,6 +210,17 @@ checkBuild = fmap (const ()) . checkedExport
 -- reconstruction also checks attributes projected out of the wire format.
 checkedExport :: Catalogue -> Either Text BL.ByteString
 checkedExport c = do
+  -- Check the edges against the terms themselves, independently of
+  -- grouping, adapters and the per-method reverse index.
+  let row = withObject "mixed law" $ \o -> (,,) <$> o .: "left" <*> o .: "right" <*> o .: "laws"
+      terms = catalogueTerms c
+      uses r = [conceptName (Class cls) <> "." <> n | Just t <- [Map.lookup r terms], MethodRef cls n <- toList t]
+  mixed <- either (Left . Text.pack) Right $ parseEither
+    (withObject "parallel report" $ \o -> o .: "mixed" >>= mapM row) (atlasParallel (atlas c))
+  forM_ (mixed :: [(Text,Text,[LawRef])]) $ \(a,b,refs) ->
+    unless (a /= b && not (null refs) && all (\r -> all (`elem` uses r) [a,b]) refs)
+      (Left ("Unsupported method link " <> a <> " / " <> b))
+
   unless (atlasContextGaps (atlas c) == contextReport (atlasSuperclasses (atlas c)) (relationships c)) (Left "Changed context comparisons")
   unless (proposalEvidence c == H.currentEvidence) (Left "Changed hierarchy evidence")
   unless (packages c == Map.fromList packageVersions) (Left "Unexpected package versions")

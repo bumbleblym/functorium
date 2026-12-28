@@ -301,6 +301,10 @@ const allLaws = groups.flat()
     for(const [ids,op] of [[c.methods,c.operation],[c.unitMethods,c.unit]])
       for(const id of ids) assert.equal(members[id].operation,op)
   }
+  for(const m of Object.values(members)) if(m.source) {
+    assert.equal(m.count,members[m.source].count)
+    assert.deepEqual(m.observed,members[m.source].observed)
+  }
   const native=k=>bags.find(b=>b.members.includes(k)&&!b.adapters[k])
   const zip=native('Zip.zip'), choose=native('Alt.<!>'), align=native('Semialign.align')
   assert.equal(new Set([zip,choose,align]).size,3)
@@ -335,6 +339,18 @@ const allLaws = groups.flat()
     assert.equal(seen.size,keys.size*(keys.size-1)/2)
     assert.equal(b.pairs.length,seen.size)
   }
+  const checkLink=({left,right,laws})=>{
+    assert(laws.length && left!==right)
+    for(const r of laws){
+      const owner=ownerId(r.lawOwner)
+      const refs=(catalogue.concepts[owner]?.laws??sets.get(owner)).find(l=>l.name===r.lawName).identifiers
+      for(const k of [left,right]) assert(refs.some(v=>v.kind==='method'&&!v.instance&&v.class+'.'+v.name===k),k)
+    }
+  }
+  atlas.parallel.mixed.forEach(checkLink)
+  assert.throws(()=>checkLink({...atlas.parallel.mixed[0],left:'Comonad.extract',right:'Monad.>>='}))
+  for(const [a,b] of [['Plus.zero','Inplus.reject'],['Alt.<!>','Inalt.swerved']])
+    assert(parallelPair(a,b).laws.length)
   assert.deepEqual(parallelPair('MonadZip.mzip','Monad.>>=').laws,[])
   assert.deepEqual(parallelPair('MonadZip.mzip','Zip.zip').laws,[])
   assert(parallelPair('MonadZip.mzip','Apply.liftF2').laws.some(r=>r.lawName==='Agreement with Apply pairing'))
@@ -345,6 +361,7 @@ const allLaws = groups.flat()
     q.law.lawName==='Associativity'&&q.printed.includes('<|>')&&!q.printed.includes('<!>')))
   assert(!parallelPair('Zip.zip','Alt.<!>').instances.length)
   const effect=k=>effects.find(e=>e.family==='Traversable.traverse'&&e.method===k)
+  assert.deepEqual(effects.find(e=>e.method==='Crosswalk.sequenceL').missingIdentities,['Identity'])
   assert.equal(effect('Crosswalk.crosswalk').effect,'Align')
   assert.deepEqual(effect('Crosswalk.crosswalk').missingIdentities,['Identity'])
   assert.deepEqual(effect('Traversable1.traverse1').missingIdentities,[])

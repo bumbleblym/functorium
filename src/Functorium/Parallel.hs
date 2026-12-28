@@ -127,14 +127,17 @@ report key = object ["bags" .= map bag (M.toAscList groups),
     direct = [(shape m,[(m,Nothing)]) | m <- M.elems members]
     conversions = [((1,t),[(m,Just how)]) | m <- native, (1,u) <- [shape m], Just (how,t) <- [pairing u]]
     groups = M.fromListWith (flip (++)) (direct ++ conversions)
-    count m = original m >>= (`M.lookup` measurements) >>= S.classify
+    supplier m = case original m of
+      Just k -> Just k
+      Nothing -> source m
+    count m = supplier m >>= (`M.lookup` measurements) >>= S.classify
     symbol k = case k of S.Times -> "×"; S.Plus -> "+"; S.Minimum -> "min"; S.Maximum -> "max" :: Text
     describe m = object $ ["class" .= owner m, "name" .= method m, "operation" .= operation m,
       "basis" .= (case (original m,source m) of
            (Just _,_) -> "declared"; (_,Just _) -> "slot"; _ -> "derived" :: Text)] ++
       ["source" .= label k | Just k <- [source m]] ++
       ["count" .= symbol k | Just k <- [count m]] ++
-      ["observed" .= values | Just k <- [original m], Just values <- [M.lookup k measurements]]
+      ["observed" .= values | Just k <- [supplier m], Just values <- [M.lookup k measurements]]
     bag ((arity,t),rows) =
       let ms = map fst rows
           subset ks = [identity m | m <- ms,Just k <- [count m],k `elem` ks]
@@ -164,10 +167,10 @@ report key = object ["bags" .= map bag (M.toAscList groups),
     mixed = [object ["left" .= label a,"right" .= label b,"laws" .= refs]
             | a:rest <- tails (M.keys mentions), b <- rest,
               S.signatures M.! a /= S.signatures M.! b, let refs = links a b, not (null refs)]
-    -- Recover the identity constructor from h C ≡ C in the family's
-    -- own book. No concrete effect, method or class is named here.
-    identities p@(c,n) = nub [i | Law _ [] (Conclusion (Ref (MethodRef d v) :@ Ref b@(Builtin i _)) (Ref u) []) <-
-                                  M.elems (M.findWithDefault M.empty p mentions), d == c,v == n,u == b]
+    -- Both h C and h . fmap C have result C in an identity law.
+    -- Require the very same constructor on the two sides.
+    identities p = nub [i | Law _ [] (Conclusion lhs (Ref b@(Builtin i _)) []) <-
+                           M.elems (M.findWithDefault M.empty p mentions), b `elem` toList lhs]
     effects = [object ["family" .= identity m, "method" .= identity n, "effect" .= T.nameText tag,
                     "missingIdentities" .= [i | i <- identities p,not (any ((==[i]) . D.headLabel) (D.instanceDecls d))],
                     "laws" .= M.keys (M.findWithDefault M.empty p mentions)]

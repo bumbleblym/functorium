@@ -733,6 +733,14 @@ checkHierarchy = do
 checkCatalogue :: IO ()
 checkCatalogue = do
   checkHierarchy
+  check "an unrelated law cannot link extract and bind across slots" $
+    let bad = JSON.object ["left" JSON..= ("Comonad.extract" :: Text.Text), "right" JSON..= ("Monad.>>=" :: Text.Text),
+                           "laws" JSON..= [LawRef (ClassOwner Alt) "Associativity"]]
+        a = atlas catalogue
+        wire = case atlasParallel a of
+          JSON.Object o -> JSON.Object (KeyMap.insert "mixed" (toJSON [bad]) o)
+          v -> v
+    in isLeft (checkBuild catalogue { atlas = a { atlasParallel = wire } })
   bytes <- either (fail . Text.unpack) pure (checkedExport catalogue)
   check "the exporter writes the verified encoding" (bytes == encode catalogue)
   decoded <- either fail pure (eitherDecode bytes)
