@@ -1,3 +1,4 @@
+import './test/findings.mjs'
 import './test/exports.mjs'
 import './test/atlas.mjs'
 import './test/preferences.mjs'

@@ -10,6 +10,7 @@ export const candidates = new Map()
 export const retired = new Set()
 const adjunctions = new Map(), familySources = new Map()
 const claims = new Map(), rationales = new Map(), optics = []
+export const proposalClaims = () => claims.values()
 const edgeKey = (a,b) => 'edge/' + a + '/' + b
 export const supportLabels = {Stated:'Stated', Proposed:'Proposed', ByType:'By type', ByLaws:'By laws', Supported:'Supported', Checked:'Checked', Proved:'Proved'}
 export const levelChange = ([now,old]) =>

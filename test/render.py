@@ -2402,7 +2402,7 @@ def check_stage(page):
           }
           if (header.some((r,i)=>r.left<(i?header[i-1].right:0) || r.right>innerWidth+.1 ||
               Math.abs(r.top+r.bottom-top.top-top.bottom)>1.1)) return error('header overlap')
-          if (nav.length!==3 || nav.some(b=>!b.textContent.trim() ||
+          if (nav.map(b=>b.id).join()!=='toOperations,toOrion,toCompare,toFindings' || nav.some(b=>!b.textContent.trim() ||
               b.scrollWidth>b.clientWidth+1 || (innerWidth<=780 &&
               (parseFloat(getComputedStyle(b).fontSize)<11 || box(b.querySelector('svg')).width<18))))
             return error('navigation')
@@ -3862,6 +3862,46 @@ def check_branches(browser, url):
     page.close()
 
 
+def check_findings(browser, url):
+    page = browser.new_page(reduced_motion="reduce")
+    errors = []
+    page.on("pageerror", lambda error: errors.append(str(error)))
+    page.set_default_timeout(5000)
+    for w, h in [(320,568), (1280,820)]:
+        page.set_viewport_size(dict(width=w, height=h))
+        page.emulate_media(color_scheme="light" if w==320 else "dark")
+        fresh_document(page, url+f"?readings={w}#atlas")
+        page.locator("#toFindings").click()
+        page.locator(".stations").wait_for()
+        assert page.url.endswith("#elevator")
+        for level in ("Proved", "Checked", "Conjectured", "Withdrawn"):
+            page.get_by_label("Evidence level").select_option(label=level)
+            labels = page.locator(".findingMeta span").all_text_contents()
+            assert labels and set(labels)=={level}, labels
+        page.get_by_label("Evidence level").select_option(label="Proved")
+        page.locator('[data-stop="3"]').click()
+        proof = page.locator('[data-finding="note/left-regular"]')
+        assert "xyxzx" in proof.locator("li").first.text_content()
+        proof.locator(".findingMeta a").click()
+        page.locator(".findHead a").wait_for()
+        assert "finding=" in page.url and page.locator("article[data-finding]").count()==1
+        for tab in ("errata","roadmap"):
+            page.locator(f'.findTabs [href="#{tab}"]').click()
+            page.locator(f'.findTabs [href="#{tab}"][aria-current]').wait_for()
+            assert page.locator("#findings").evaluate("e=>e.scrollWidth<=e.clientWidth+1"), (w,tab)
+            if tab=="errata":
+                example=page.locator("#findings article").filter(has=page.locator("pre")).first
+                assert example.locator("blockquote").text_content()
+                assert example.locator(".findingSource").get_attribute("href").startswith("https:")
+            else:
+                assert set(page.locator(".findingMeta span").all_text_contents()) <= {"Conjectured","Open"}
+        page.locator(".findingPlace").first.click()
+        page.locator("#explore").wait_for()
+        assert "#orion=" in page.url and "selected=" in page.url
+        assert not errors, errors
+    page.close()
+
+
 def check_cube_wires(page):
     check_wires(page, "cube", 12)
 
@@ -3885,7 +3925,7 @@ GROUPS = {
     "formula": (check_disclosures, check_providers, check_formula),
     "nested": (check_nested_wires, check_nested, check_nested_legibility, check_transparent_layers),
     "catalogue": (check_atlas, check_catalogue, check_orion_sheet, check_inspector_actions),
-    "branches": (check_branches, check_hierarchy, check_orion_frame),
+    "branches": (check_branches, check_hierarchy, check_orion_frame, check_findings),
     "feedback": (check_inspection, check_orbit_feedback, check_axis_feedback, check_feedback),
     "appearance": (check_appearance, check_halos),
     "layout": (check_breakpoints, check_partial_overlap, check_overlaps, check_stage, check_small_controls),

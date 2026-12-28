@@ -114,6 +114,8 @@ export function graphLayer(page,{layer,selected,focused,hidden}) {
   return {nodes,edges}
 }
 
+export const findingViews={elevator:'Space elevator',errata:'Errata',roadmap:'Roadmap'}
+
 export function readRoute(hash, nearest) {
   const p = new URLSearchParams(hash.slice(1))
   const edge = pairs.get((p.get('edge') ?? '').split('~').sort().join('~')) ?? null
@@ -127,8 +129,9 @@ export function readRoute(hash, nearest) {
   const page = p.has('orion') && !p.has('compare') && preferred && unionOf(preferred).slots.includes(slotOf(selected)) ? preferred : locate(selected, preferred)
   const point = byId.get(p.get('atlas') ?? p.get('operations')) ?? edge?.a ?? initialPoint
   const slice = slices.get(p.get('slice'))?.id ?? 'cube'
-  const mode = p.has('compare') ? 'compare' : slice !== 'cube' ? 'table'
-    : p.has('orion') ? 'orion' : 'operations'
+  const view=Object.keys(findingViews).find(key=>p.has(key))
+  const mode = view ?? (p.has('compare') ? 'compare' : slice !== 'cube' ? 'table'
+    : p.has('orion') ? 'orion' : 'operations')
   const operation = operationId(p.get('op')) ?? null
   const a = valid('a') ?? 'Applicative'
   const b = valid('b') ?? 'Monad'
@@ -142,13 +145,14 @@ export function readRoute(hash, nearest) {
     point, slice, operation,
     system: p.get('system') === 'categorical' ? 'categorical' : 'operational',
     projection: p.get('projection') === 'nested' ? 'nested' : 'cube',
-    mode,
+    mode, finding:view && p.get('finding'),
     a,
     b: a === b ? nearest(a) : b,
   }
 }
 
-export function writeRoute({ page, layer, selected, focused, hidden, mode, a, b, point, projection, system, edge, slice, operation }) {
+export function writeRoute({ page, layer, selected, focused, hidden, mode, finding, a, b, point, projection, system, edge, slice, operation }) {
+  if (Object.hasOwn(findingViews,mode)) return '#'+mode+(finding?'&'+new URLSearchParams({finding}):'')
   if (mode === 'operations' || mode === 'table') {
     const p = new URLSearchParams({ atlas: point.id })
     if (mode === 'table') p.set('slice', slice)

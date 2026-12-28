@@ -1,3 +1,5 @@
+import { findingViews } from './model.js'
+import { showFindings } from './elevator.js'
 import { icon } from './icons.js'
 import { classLabel, codeBlock, esc, fmt, lawMarkup, domainDetails, referenceText } from './markup.js'
 import { bindSheetGestures } from './sheet.js'
@@ -1005,6 +1007,7 @@ function guide(){
  '<p><b>Dashed arrows</b> show conceptual extensions. For example, compatible bind can be extended with pure, but Bind is not a superclass of Monad. Analogies appear in Relationships. The atlas lists the classes that provide each operation and unit.</p>'+
  '<h3>Proposed hierarchy</h3><p>Switch layers without moving the classes. Choose a class to inspect each arrow and its previous level. Dimmed, struck-through names are proposed removals. Optics arrows mean “works as”.</p>'+
  '<p>Short dashes mark proposals. Longer dashes mark shared operation types, alternating dashes mark mapped laws, and heavy lines mark support for a named interpretation. An example can disprove agreement in another model.</p>'+
+ '<h3>Findings</h3><p>Ride the space elevator from carriers to parallels. A checked result applies to the displayed inputs. Open a finding’s level number to share it. Errata pairs the readings with their corrections, and Roadmap collects open questions and conjectures.</p>'+
  '<h3>Operation slices</h3><p>Open the dropdown showing the current slice to switch slices. A solid underline on the cube marks a supplied operation. A dotted underline marks a unit alone. Select an operation to highlight its providers in Orion. Matching types can have different implementations.</p>'+
  '<h3>Pages and libraries</h3><p>Pages group classes by the kind of their parameter. Branches frame operation families, including inherited methods. Highlighted labels are members. Outlines mark their prerequisites. Use Libraries to filter the Haskell hierarchy by package. Faint dashed outlines mark filtered classes. A selected path keeps its prerequisites visible across packages.</p>'+
  '<h3>Equivalent presentations</h3><p>Switch presentations in the details panel. A ≃ label marks a presentation sharing its class’s position. The arrows always refer to the named class. Search and Compare include both forms and classes.</p>'+
@@ -1059,6 +1062,9 @@ function render(old){
  if(ops || (table && (old?.mode!=='table'||old.slice!==state.slice)))
    showSlice(ops?'cube':state.slice,before)
  $('#explore').hidden=!g
+ const reading=findingViews[state.mode]
+ $('#findings').hidden=!reading
+ $('#toFindings').setAttribute('aria-current',!!reading)
  $('#compare').hidden=state.mode!=='compare'
  $('#toOperations').setAttribute('aria-current',ops||table)
  const helpLabel = ops ? 'Reading the cubes' : 'Orion guide and sources'
@@ -1068,7 +1074,7 @@ function render(old){
  $('#toCompare').setAttribute('aria-current',state.mode==='compare')
  if (state.operation) lastOperation=state.operation
  else if (!lastOperation || ops || old?.mode==='operations') lastOperation=state.point.operation
- document.title=(table?slices.get(state.slice).name:ops?'Atlas':g?'Orion · '+orionTitle():state.a+' vs '+state.b)+' · Functorium'
+ document.title=reading?reading+' · Functorium':(table?slices.get(state.slice).name:ops?'Atlas':g?'Orion · '+orionTitle():state.a+' vs '+state.b)+' · Functorium'
  if(ops)operationsView.show(state,false)
  else if(table){
    $('#sliceContent').innerHTML=tableView(slices.get(state.slice),state.focused?slotOf(state.selected):null,state.operation)
@@ -1086,7 +1092,8 @@ function render(old){
    if(!same)showDetails()
    mounted={state,lastOperation}
    setDrawer()
- }else renderCompare()
+ }else if(reading)showFindings($('#findings'),state)
+ else renderCompare()
 }
 $('#slice').innerHTML=[...slices.values()].map(s=>
   `<option value="${s.id}">${esc(s.name)}</option>`).join('')
@@ -1097,6 +1104,7 @@ $('#toOrion').onclick=()=>{
  drawer=false
  update({mode:'orion'})
 }
+$('#toFindings').onclick=()=>{if(!findingViews[state.mode])update({mode:'elevator',finding:null})}
 $('#toCompare').onclick=()=>{if(state.mode!=='compare'){if(candidates.has(state.selected)||state.a===state.selected||state.b===state.selected)compare(state.a,state.b);else compare(state.selected,nearest(state.selected))}};
 function help(){
  if(state.mode==='operations')operationsView.notation()
