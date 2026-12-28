@@ -64,6 +64,25 @@ def check_bases():
         raise AssertionError("Accepted an introduction date unsupported by its basis")
 
 
+def verify_changes(stop):
+    rev = stop['revision']
+    git('merge-base', '--is-ancestor', rev, 'HEAD')
+    paths = git('diff', '--no-renames', '--name-only', rev + '^', rev).splitlines()
+    if paths != stop['changed']:
+        raise ValueError(f"{stop['id']} changed paths differ at {rev}: {set(paths) ^ set(stop['changed'])}")
+
+
+def check_changes():
+    for m in json.loads(Path('src/Functorium/journey.json').read_text())['milestones']:
+        if m['reached']:
+            verify_changes(m)
+            try:
+                verify_changes(dict(m, changed=m['changed'][1:]))
+            except ValueError:
+                continue
+            raise AssertionError('Accepted a missing change at ' + m['id'])
+
+
 def history():
     path = 'published/export.json'
     current = json.loads(Path(path).read_text())['sha256']
@@ -92,4 +111,5 @@ def history():
 
 if __name__ == '__main__':
     check_bases()
+    check_changes()
     history()

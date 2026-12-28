@@ -6,11 +6,30 @@
       "summary": "Publish the first catalogue of Haskell classes and their relationships.",
       "reached": true,
       "requires": [],
-      "entities": [
-        "class/Functor",
-        "class/Monad"
-      ],
-      "unlocks": []
+      "unlocks": [],
+      "revision": "1d16cd96af3f0eff41d2d7af10843ad900a0600c",
+      "changed": [
+        ".gitignore",
+        "build.mjs",
+        "check.mjs",
+        "dist/app.js",
+        "dist/classes.js",
+        "dist/graph.js",
+        "dist/index.html",
+        "dist/mark.svg",
+        "dist/style.css",
+        "domain/catalogue.ts",
+        "domain/concepts.ts",
+        "domain/model.ts",
+        "package.json",
+        "tsconfig.json",
+        "web/app.js",
+        "web/data.js",
+        "web/graph.js",
+        "web/index.html",
+        "web/mark.svg",
+        "web/style.css"
+      ]
     },
     {
       "id": "tesseract",
@@ -20,11 +39,12 @@
       "requires": [
         "foundry"
       ],
-      "entities": [
-        "note/cube",
-        "method/Apply.<.>"
-      ],
-      "unlocks": []
+      "unlocks": [],
+      "revision": "ce4fdefdfd483af8e3e19497a4b630ef846ce108",
+      "changed": [
+        "src/Functorium/Operations.hs",
+        "test/Main.hs"
+      ]
     },
     {
       "id": "rosetta",
@@ -34,11 +54,21 @@
       "requires": [
         "tesseract"
       ],
-      "entities": [
-        "method/Zip.zip",
-        "method/MonadZip.mzip"
-      ],
-      "unlocks": []
+      "unlocks": [],
+      "revision": "35e3e7120520c118a2e5067da7124ed7f1e1e531",
+      "changed": [
+        "ARCHITECTURE.md",
+        "TESTING.md",
+        "functorium.cabal",
+        "src/Functorium/Evidence.hs",
+        "src/Functorium/Normal.hs",
+        "src/Functorium/Normal/Rule.hs",
+        "src/Functorium/Normal/Step.hs",
+        "test/Finite.hs",
+        "test/Reduction.hs",
+        "test/evidence/Check.hs",
+        "test/evidence/Methods.hs"
+      ]
     },
     {
       "id": "census",
@@ -48,11 +78,70 @@
       "requires": [
         "rosetta"
       ],
-      "entities": [
-        "class/Semialign",
-        "class/Zip"
-      ],
-      "unlocks": []
+      "unlocks": [],
+      "revision": "7d5c1ded75190760475c8a3b856a7acb3176af4d",
+      "changed": [
+        "ARCHITECTURE.md",
+        "REDUCTION.md",
+        "TESTING.md",
+        "check.mjs",
+        "flake.nix",
+        "functorium.cabal",
+        "src/Functorium/Catalogue.hs",
+        "src/Functorium/ClassEntry.hs",
+        "src/Functorium/Constructor/Infer.hs",
+        "src/Functorium/Constructor/Registry.hs",
+        "src/Functorium/Constructors.hs",
+        "src/Functorium/Declarations.hs",
+        "src/Functorium/Declarations/Table.hs",
+        "src/Functorium/Dual.hs",
+        "src/Functorium/Functors.hs",
+        "src/Functorium/Identifiers.hs",
+        "src/Functorium/Model.hs",
+        "src/Functorium/Name.hs",
+        "src/Functorium/Normal.hs",
+        "src/Functorium/Normal/Grammar.hs",
+        "src/Functorium/Normal/Rule.hs",
+        "src/Functorium/Normal/Scope.hs",
+        "src/Functorium/Normal/Step.hs",
+        "src/Functorium/Normal/Structure.hs",
+        "src/Functorium/Term.hs",
+        "src/Functorium/Universe.hs",
+        "src/Functorium/Variance.hs",
+        "src/core/Functorium/Dual.hs",
+        "src/core/Functorium/Name.hs",
+        "src/core/Functorium/Normal.hs",
+        "src/core/Functorium/Normal/Grammar.hs",
+        "src/core/Functorium/Normal/Rule.hs",
+        "src/core/Functorium/Normal/Scope.hs",
+        "src/core/Functorium/Normal/Step.hs",
+        "src/core/Functorium/Normal/Structure.hs",
+        "src/core/Functorium/Term.hs",
+        "src/core/Functorium/Universe.hs",
+        "src/core/Functorium/Variance.hs",
+        "src/evidence/Functorium/Constructor/Infer.hs",
+        "src/evidence/Functorium/Constructors.hs",
+        "src/evidence/Functorium/Declarations.hs",
+        "src/evidence/Functorium/Identifiers.hs",
+        "src/evidence/Functorium/Inventory.hs",
+        "src/evidence/Functorium/Reading.hs",
+        "src/evidence/Functorium/Reification.hs",
+        "src/evidence/Functorium/Reify.hs",
+        "test/Main.hs",
+        "test/Signatures.hs",
+        "test/catalogue.sha256",
+        "test/evidence/Check.hs",
+        "test/evidence/Main.hs",
+        "test/evidence/Methods.hs",
+        "test/model.mjs",
+        "test/render.py",
+        "test/semantic-hash.mjs",
+        "web/app.js",
+        "web/branches.js",
+        "web/graph.js",
+        "web/study.js",
+        "web/style.css"
+      ]
     },
     {
       "id": "codex",
@@ -62,11 +151,24 @@
       "requires": [
         "census"
       ],
-      "entities": [
-        "law/Alt/Associativity",
-        "law/Monad/Left identity"
-      ],
-      "unlocks": []
+      "unlocks": [],
+      "revision": "07a463eae368b8cfeefa33f4f1966c2d73cfa241",
+      "changed": [
+        "ARCHITECTURE.md",
+        "TESTING.md",
+        "flake.nix",
+        "functorium.cabal",
+        "src/Functorium/Atlas.hs",
+        "src/Functorium/Catalogue.hs",
+        "src/Functorium/ClassEntry.hs",
+        "src/Functorium/Functors.hs",
+        "src/Functorium/Law.hs",
+        "src/Functorium/Model.hs",
+        "test/Main.hs",
+        "test/Signatures.hs",
+        "test/atlas.mjs",
+        "test/catalogue.sha256"
+      ]
     },
     {
       "id": "scriptorium",
@@ -76,11 +178,33 @@
       "requires": [
         "codex"
       ],
-      "entities": [
-        "law/Zip/Associativity",
-        "law/MonadZip/Naturality"
-      ],
-      "unlocks": []
+      "unlocks": [],
+      "revision": "9334fffeafbeb8697f2d16517e63c3b5eaeb4934",
+      "changed": [
+        "catalogue.mjs",
+        "flake.nix",
+        "functorium.cabal",
+        "nix/source-check.py",
+        "nix/sources.nix",
+        "src/Functorium/LawExchange.hs",
+        "src/Functorium/Model.hs",
+        "src/evidence/Functorium/Declarations.hs",
+        "src/laws/Functorium/Law/Reading.hs",
+        "src/laws/Functorium/Laws.hs",
+        "src/laws/readings.json",
+        "src/laws/sources.json",
+        "test/Main.hs",
+        "test/atlas.mjs",
+        "test/catalogue.sha256",
+        "test/module-inventory.py",
+        "test/render.py",
+        "test/sources.py",
+        "test/verify-sources.py",
+        "web/app.js",
+        "web/data.js",
+        "web/laws.js",
+        "web/style.css"
+      ]
     },
     {
       "id": "crucible",
@@ -90,11 +214,38 @@
       "requires": [
         "scriptorium"
       ],
-      "entities": [
-        "law/Key.Zip/Reconstruction",
-        "law/ComonadApply/Duplication"
-      ],
-      "unlocks": []
+      "unlocks": [],
+      "revision": "5b43edb18abeef7313595f6c357cee1b47fadc49",
+      "changed": [
+        "ARCHITECTURE.md",
+        "LAW.md",
+        "TESTING.md",
+        "app/Main.hs",
+        "functorium.cabal",
+        "src/Functorium/Catalogue.hs",
+        "src/Functorium/ClassEntry.hs",
+        "src/Functorium/LawExchange.hs",
+        "src/Functorium/Model.hs",
+        "src/evidence/Functorium/Declarations.hs",
+        "src/laws/Functorium/Law.hs",
+        "src/laws/Functorium/Law/Book.hs",
+        "src/laws/Functorium/Law/Check.hs",
+        "src/laws/Functorium/Law/Examples.hs",
+        "src/laws/Functorium/Law/Probes.hs",
+        "src/laws/Functorium/Law/Reading.hs",
+        "src/laws/Functorium/Law/Search.hs",
+        "src/laws/Functorium/Law/Typed.hs",
+        "src/laws/Functorium/Laws.hs",
+        "src/laws/readings.json",
+        "test/Main.hs",
+        "test/atlas.mjs",
+        "test/catalogue.sha256",
+        "test/render.py",
+        "test/snapshot.py",
+        "web/app.js",
+        "web/data.js",
+        "web/laws.js"
+      ]
     },
     {
       "id": "double-exposure",
@@ -105,11 +256,23 @@
         "census",
         "crucible"
       ],
-      "entities": [
-        "class/Invariant",
-        "class/Phantom"
-      ],
-      "unlocks": []
+      "unlocks": [],
+      "revision": "e41329803a72f6911b702f48d57e00ebf7027600",
+      "changed": [
+        "ARCHITECTURE.md",
+        "functorium.cabal",
+        "src/Functorium/Catalogue.hs",
+        "src/Functorium/Hierarchy.hs",
+        "src/Functorium/Model.hs",
+        "src/evidence/Functorium/ProposalEvidence.hs",
+        "src/laws/Functorium/Law/Reading.hs",
+        "src/laws/readings.json",
+        "test/Main.hs",
+        "test/atlas.mjs",
+        "test/catalogue.sha256",
+        "test/snapshot.py",
+        "web/laws.js"
+      ]
     },
     {
       "id": "provenance",
@@ -120,11 +283,29 @@
         "scriptorium",
         "double-exposure"
       ],
-      "entities": [
-        "law/Unzip/Projections",
-        "class/Unzip"
-      ],
-      "unlocks": []
+      "unlocks": [],
+      "revision": "aad0658155274a4de3a381e64b57db98ec9f5bdc",
+      "changed": [
+        "ARCHITECTURE.md",
+        "LAW.md",
+        "build.mjs",
+        "nix/source-check.py",
+        "src/Functorium/LawExchange.hs",
+        "src/Functorium/Model.hs",
+        "src/laws/Functorium/Law/Facts.hs",
+        "src/laws/Functorium/Law/Reading.hs",
+        "src/laws/Functorium/Laws.hs",
+        "src/laws/functorium-laws.cabal",
+        "src/laws/readings.json",
+        "src/laws/test/Main.hs",
+        "test/Main.hs",
+        "test/atlas.mjs",
+        "test/render.py",
+        "test/snapshot.py",
+        "web/app.js",
+        "web/facts.js",
+        "web/laws.js"
+      ]
     },
     {
       "id": "proving-ground",
@@ -134,11 +315,25 @@
       "requires": [
         "provenance"
       ],
-      "entities": [
-        "note/left-regular",
-        "note/fourth-power"
-      ],
-      "unlocks": []
+      "unlocks": [],
+      "revision": "fa9b54bc1a5932ff81f6f810d5495f28fa1a0d19",
+      "changed": [
+        "ARCHITECTURE.md",
+        "DESIGN.md",
+        "LAW.md",
+        "TESTING.md",
+        "src/Functorium/Hierarchy.hs",
+        "src/Functorium/Model.hs",
+        "src/laws/Functorium/Law/Reading.hs",
+        "src/laws/Functorium/Law/Typed.hs",
+        "src/laws/Functorium/Laws.hs",
+        "test/Main.hs",
+        "test/atlas.mjs",
+        "test/render.py",
+        "web/app.js",
+        "web/laws.js",
+        "web/style.css"
+      ]
     },
     {
       "id": "menagerie",
@@ -148,11 +343,22 @@
       "requires": [
         "proving-ground"
       ],
-      "entities": [
-        "class/Union",
-        "class/ComonadZip"
-      ],
-      "unlocks": []
+      "unlocks": [],
+      "revision": "05f6df5337a728f5c743242cf40a5bce8f7afde0",
+      "changed": [
+        "ARCHITECTURE.md",
+        "src/Functorium/Hierarchy.hs",
+        "src/Functorium/Model.hs",
+        "src/laws/Functorium/Law/Reading.hs",
+        "src/laws/readings.json",
+        "test/Main.hs",
+        "test/atlas.mjs",
+        "test/model.mjs",
+        "test/render.py",
+        "web/graph.js",
+        "web/hierarchy.js",
+        "web/laws.js"
+      ]
     },
     {
       "id": "ledger",
@@ -162,11 +368,18 @@
       "requires": [
         "menagerie"
       ],
-      "entities": [
-        "class/AffineShape",
-        "class/SingletonShape"
-      ],
-      "unlocks": []
+      "unlocks": [],
+      "revision": "7280b070ef821beef270abeb0d192f3f64200907",
+      "changed": [
+        "src/laws/Functorium/Law/Facts.hs",
+        "src/laws/Functorium/Law/Reading.hs",
+        "src/laws/readings.json",
+        "src/laws/test/Main.hs",
+        "test/Main.hs",
+        "test/atlas.mjs",
+        "web/facts.js",
+        "web/hierarchy.js"
+      ]
     },
     {
       "id": "watershed",
@@ -176,11 +389,24 @@
       "requires": [
         "ledger"
       ],
-      "entities": [
-        "heads/Semialign/Zip",
-        "note/old-zip"
-      ],
-      "unlocks": []
+      "unlocks": [],
+      "revision": "cd4b9173635783f75626751c365a60583d5eab1c",
+      "changed": [
+        "ARCHITECTURE.md",
+        "src/Functorium/Atlas.hs",
+        "src/Functorium/Catalogue.hs",
+        "src/Functorium/ClassEntry.hs",
+        "src/Functorium/Model.hs",
+        "src/evidence/Functorium/Contexts.hs",
+        "src/evidence/Functorium/ProposalEvidence.hs",
+        "src/laws/readings.json",
+        "test/Main.hs",
+        "test/Signatures.hs",
+        "test/model.mjs",
+        "web/app.js",
+        "web/data.js",
+        "web/laws.js"
+      ]
     },
     {
       "id": "star-chart",
@@ -190,28 +416,47 @@
       "requires": [
         "watershed"
       ],
-      "entities": [
-        "note/counts",
-        "note/mixed-comonad"
-      ],
-      "unlocks": []
+      "unlocks": [],
+      "revision": "77a3048c133ca14b81e84d03ce9ce61ac934112d",
+      "changed": [
+        "build.mjs",
+        "test/findings.mjs",
+        "test/render.py",
+        "web/app.js",
+        "web/elevator.js",
+        "web/findings.css",
+        "web/findings.js",
+        "web/model.js",
+        "web/stations.js"
+      ]
     },
     {
       "id": "harbour",
       "title": "Harbour",
       "summary": "Give a slot a home of its own. Check each method that docks there, including rival choices on one carrier.",
-      "reached": false,
+      "reached": true,
       "requires": [
         "star-chart"
-      ],
-      "entities": [
-        "slot/Product",
-        "slot/Pointed",
-        "slot/Sum"
       ],
       "unlocks": [
         "note/zip-assoc",
         "note/monadzip-assoc"
+      ],
+      "revision": "09d1ac683d6720f4802f767f07cc1692de0b08b7",
+      "changed": [
+        "ARCHITECTURE.md",
+        "check.mjs",
+        "src/Functorium/FillerTests.hs",
+        "src/Functorium/Parallel.hs",
+        "src/Functorium/SlotTrials.hs",
+        "src/Functorium/findings.json",
+        "src/evidence/Functorium/Domains.hs",
+        "src/evidence/Functorium/Experiments.hs",
+        "src/evidence/functorium-evidence.cabal",
+        "test/slot-matrix.mjs",
+        "test/slots.mjs",
+        "web/findings.js",
+        "web/hierarchy.js"
       ]
     },
     {
@@ -221,10 +466,6 @@
       "reached": false,
       "requires": [
         "harbour"
-      ],
-      "entities": [
-        "note/append-zip",
-        "note/by-slot"
       ],
       "unlocks": [
         "note/monus",
@@ -242,10 +483,6 @@
         "watershed",
         "harbour"
       ],
-      "entities": [
-        "heads/Filterable/Witherable",
-        "heads/Bifunctor/Bitraversable"
-      ],
       "unlocks": [
         "note/natural-band",
         "note/only-union"
@@ -260,10 +497,6 @@
         "codex",
         "harbour"
       ],
-      "entities": [
-        "note/magma",
-        "note/these-day"
-      ],
       "unlocks": [
         "note/strength",
         "note/crosswalk-composition"
@@ -276,11 +509,6 @@
       "reached": false,
       "requires": [
         "sieve"
-      ],
-      "entities": [
-        "class/Lookup",
-        "class/Indexable",
-        "note/keyed"
       ],
       "unlocks": [
         "note/ownership"
@@ -295,10 +523,6 @@
         "sieve",
         "proving-ground"
       ],
-      "entities": [
-        "class/Band",
-        "class/RegularBand"
-      ],
       "unlocks": [
         "note/both-sided"
       ]
@@ -310,10 +534,6 @@
       "reached": false,
       "requires": [
         "bedrock"
-      ],
-      "entities": [
-        "note/reduction",
-        "note/closed-independent"
       ],
       "unlocks": [
         "note/closed-representation"
@@ -327,10 +547,6 @@
       "requires": [
         "one-face",
         "constellation"
-      ],
-      "entities": [
-        "method/Zip.zip",
-        "note/rediscovery"
       ],
       "unlocks": [
         "note/no-duplication",
@@ -346,10 +562,6 @@
       "requires": [
         "ignition"
       ],
-      "entities": [
-        "note/left-regular",
-        "note/inclusion"
-      ],
       "unlocks": [
         "note/primitive"
       ]
@@ -361,11 +573,6 @@
       "reached": false,
       "requires": [
         "echo"
-      ],
-      "entities": [
-        "class/Comonad",
-        "class/Contravariant",
-        "class/Invariant"
       ],
       "unlocks": [
         "note/phantom-sum",
@@ -384,10 +591,6 @@
       "reached": false,
       "requires": [
         "far-side"
-      ],
-      "entities": [
-        "class/Profunctor",
-        "class/Strong"
       ],
       "unlocks": []
     }

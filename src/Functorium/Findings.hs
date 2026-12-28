@@ -142,12 +142,13 @@ audit comparisons subjects claims value = do
     (Left "Duplicate finding or invalid research evidence")
   stops <- either (Left . T.pack) Right $ parseEither
     (withObject "road" $ \o -> o .: "milestones" >>= mapM (withObject "stop" $ \m ->
-      (,,) <$> m .: "id" <*> m .: "requires" <*> m .: "entities")) journey
+      (,,,,) <$> m .: "id" <*> m .: "requires" <*> m .: "reached" <*> m .:? "revision" <*> m .:? "changed" .!= [])) journey
   let valid _ [] = True
-      valid seen ((k,needs,entities):xs) = not (T.null k) && k `notElem` seen &&
-        all (`elem` seen) (needs :: [Text]) && not (null (entities :: [Text])) &&
-        all (`S.member` ids) entities && valid (k:seen) xs
-  unless (not (null stops) && valid [] stops) (Left "Invalid milestone dependency or entity")
+      valid seen ((k,needs,done,rev,paths):xs) = not (T.null k) && k `notElem` seen &&
+        all (`elem` seen) (needs :: [Text]) && needs == nub needs &&
+        done == maybe False ((==40) . T.length) rev && done == not (null (paths :: [Text])) &&
+        paths == nub paths && valid (k:seen) xs
+  unless (not (null stops) && valid [] stops) (Left "Invalid milestone dependency or change")
   forM_ rows $ \r -> do
     let grounds = evidence r
         linked ks = not (null grounds) && all (`elem` ks) grounds
