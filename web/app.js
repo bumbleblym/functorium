@@ -798,13 +798,14 @@ document.addEventListener('keydown',e=>{
  if(e.key==='+'||e.key==='=')zoomAt(zoom*1.25);
  if(e.key==='-')zoomAt(zoom/1.25);
 });
-function navigate(){
+export function navigate(hash){
   const old=state
-  state=readRoute(location.hash,nearest)
+  state=readRoute(hash,nearest)
   closeMenus()
   if(modal.open)modal.close()
   drawer=small.matches && state.mode==='orion' && (state.focused||!!state.operation)
   render(old)
 }
-window.addEventListener('hashchange',navigate)
-navigate()
+const followLocation=()=>navigate(location.hash)
+window.addEventListener('hashchange',followLocation)
+followLocation()

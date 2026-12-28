@@ -162,7 +162,7 @@ export function showFrontier(root,{mode,finding}){
     const travel=walk||climb
     const jump=walk?'Jump to milestone':'Jump to level'
     const buttons=stops.map((stop,i)=>`<button data-stop="${i}" ${!walk&&!stop.stars.length?'disabled':''}>
-      <span>${walk?i+1:i}</span> <strong>${stopName(stop)}</strong> <small>${stop.stars.length}</small></button>`)
+      <span>${walk?i+1:i}.</span> <strong>${stopName(stop)}</strong> <small>${stop.stars.length}</small></button>`)
     const intro=travel?`<aside class="stations">${sky(walk&&stops[0].id)}
         <div class="launchTitle"><h1>${findingViews[mode]}</h1>
          <p>${launchSummary(walk,chosen)}</p>

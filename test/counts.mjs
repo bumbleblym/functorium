@@ -1,100 +1,108 @@
-// Exercise the production renderers with a visible boundary around each
-// use of the inflector. No matching by value: even an identical phrase
-// on the same page must have been built by its own call.
-import assert from 'node:assert/strict'
-import {mock} from 'node:test'
-import {readFileSync} from 'node:fs'
-import {prose,shapeRow,trialDomain} from '../dist/markup.js'
-import {atlas, catalogue, entries, operations, slices, separators} from '../dist/data.js'
-import {pages,findingViews} from '../dist/model.js'
-import {candidates} from '../dist/hierarchy.js'
-import {branchesFor} from '../dist/branches.js'
-import {branchMenu, guideArticle, orionArticle, readingBody, geminiArticle, compareContexts, showGap} from '../dist/articles.js'
-import {tableView,operationDetails,answer} from '../dist/atlas.js'
-import {charts,pairs,vertices} from '../dist/space.js'
-import {describe} from '../dist/edges.js'
-import {renderStudy} from '../dist/study.js'
-import {renderInventory} from '../dist/findings.js'
-import {card,itinerary,landing,launchSummary,findingTotal} from '../dist/elevator.js'
-
-const plain=prose.count
-assert.equal(plain(1,'optional Boolean'),'1 optional Boolean')
-assert.equal(plain(2,'carrier head'),'2 carrier heads')
-assert.equal(plain(1,'comparison','agree',1),'1 of 1 comparison agrees')
-assert.equal(plain(0,'comparison','agree',0),'0 of 0 comparisons agree')
-assert.equal(plain(11,'comparison','agree',7),'7 of 11 comparisons agree')
-
-const issued=[]
-const marked=mock.method(prose,'count',(...args)=>{
-  const phrase=plain(...args)
-  return '\uE000'+issued.push(phrase)+':'+phrase+'\uE001'
-})
-function audit(label,html){
-  // Opaque source passages, code, illustrations and dates have their own
-  // grammars. Inline markup can split one phrase. Blocks are independent.
-  const copy=html
-    .replace(/<(pre|code|kbd|blockquote|q|svg|time)\b[^>]*>.*?<\/\1>/gs,'|')
-    .replace(/<\/?(?:article|aside|br|button|details|div|dd|dt|footer|h[1-6]|header|li|nav|option|p|section|summary|td|th)\b[^>]*>/gi,'|')
-    .replace(/<[^>]+>/g,'')
-    .replace(/&nbsp;|&#160;|&#32;|&#x20;/gi,' ')
-    .replace(/\uE000(\d+):([^\uE001]*)\uE001/g,(_,id,phrase)=>{
-      assert.equal(phrase,issued[id-1],label)
+// Test-only observer. Reuse the page's inflector and the browser's HTML
+// parser. The dedicated walk can mark each call, including two identical
+// phrases in the same paragraph. Gesture checks must leave the DOM intact.
+async strict=>{
+  if(!location.protocol.startsWith('http'))return
+  const module=name=>import(new URL(name,location.href))
+  const [{prose},{default:inflect}]=await Promise.all([module('markup.js'),module('pluralize.js')])
+  const issued=[],plain=prose.count,phrases=new Map()
+  prose.count=(...args)=>{
+    const phrase=plain(...args)
+    if(strict)return '\uE000'+issued.push(phrase)+':'+phrase+'\uE001'
+    const n=phrase.split(' ')[0]
+    if(!phrases.has(n))phrases.set(n,new Set())
+    phrases.get(n).add(phrase)
+    return phrase
+  }
+  const labels=['aria-label','aria-description','aria-valuetext','aria-placeholder','aria-roledescription',
+    'aria-braillelabel','aria-brailleroledescription','title','placeholder','alt','label','value']
+  const errors=new Map()
+  let route
+  function report(where,problem,sample){
+    if(errors.has(problem))return
+    const message=(route||location.hash)+' · '+where+' · '+problem+' · '+sample
+    errors.set(problem,message)
+    if(!strict)console.error('Count audit: '+message)
+  }
+  function inspect(where,words){
+    if(!/\d/.test(words))return
+    const copy=words.replace(/\uE000(\d+):([^\uE001]*)\uE001/g,(_,id,phrase)=>{
+      if(phrase!==issued[id-1])report(where,'Edited count',phrase)
       return '|'
-    })
-    // Dimensions, publication dates and numbered sections are not
-    // cardinalities. Keep the *end* of a numeric range in scope.
-    .replace(/\b\d+\s*×\s*\d+\b/g,'|')
-    .replace(/\b\d{1,2} [A-Z][a-z]+ \d{4}\b/g,d=>Number.isFinite(Date.parse(d+' UTC'))?'|':d)
-    .replace(/\b\d+ to (?=\d)/g,'|')
-  const found=/(?<![\w.])\d+\s+\p{L}/u.exec(copy)
-  if(found)assert.fail(label+' · unmarked count · '+copy.slice(Math.max(0,found.index-24),found.index+48))
+    }).replace(/\s+/gu,' ')
+      .replace(/\b\d+\s*×\s*\d+\b/g,'|')
+      .replace(/\b\d{1,2} [A-Z][a-z]+ \d{4}\b/g,d=>Number.isFinite(Date.parse(d+' UTC'))?'|':d)
+      .replace(/Copyright \(c\) \d{4}(?:[–-]\d{4})?\b/gi,"|")
+      .replace(/\b\d+ to (?=\d)/g,'|')
+    let skip=0
+    for(const item of copy.matchAll(/(?<![\w.])(\d+)\s+(\p{L}+)\b/gu)) {
+      const i=item.index
+      if(i<skip)continue
+      if(!strict){
+        const phrase=Array.from(phrases.get(item[1])??[]).find(p=>copy.startsWith(p,i)&&!/[\p{L}]/u.test(copy[i+p.length]??''))
+        if(phrase){skip=i+phrase.length;continue}
+      }
+      report(where,'Unmarked '+item[0],copy.slice(Math.max(0,i-26),i+44))
+    }
+  }
+  // Maintain text across inline boundaries. Separate independent flow
+  // blocks and lines of source. A keyboard shortcut is a label of its own.
+  const blocks=/^(?:article|aside|body|br|button|details|div|dd|dt|footer|h[1-6]|header|li|main|nav|option|p|section|summary|td|th|pre|blockquote|svg|title|kbd|code)$/
+  function scan(root){
+    const words=[]
+    function visit(node){
+      if(node.nodeType===Node.TEXT_NODE){words.push(node.data);return}
+      if(node.nodeType!==Node.ELEMENT_NODE||node.localName==='script'||node.localName==='style')return
+      const tag=node.localName,block=blocks.test(tag)
+      if(block)words.push('|')
+      const start=words.length
+      if(node.hasAttributes())for(const attr of node.attributes)
+        if(labels.includes(attr.localName))inspect(tag+'@'+attr.localName,attr.value)
+      for(let el=node.firstChild;el;el=el.nextSibling)visit(el)
+      if(tag==='pre'||tag==='code'){
+        // Literal Haskell results can't be rewritten. Verify agreement in
+        // returned strings, and keep argument syntax distinct from prose.
+        const code=words.splice(start).join('').replace(/\n/g,'|')
+          .replace(/"(\d+) (\p{L}+)"/gu,(s,n,noun)=>inflect(noun,Number(n))===noun?'|':s)
+          .replace(/\b\d+ (?=(?:[a-z]s?|then|in|modulo)\b)/g,'|')
+        words.push(code)
+      }
+      if(tag==='q'){
+        // Witness values can be referred to literally in the source's
+        // explanation. Recognise only tokens present in that evaluation.
+        const row=node.closest('[data-support]')
+        if(row){
+          const values=[...row.querySelectorAll('code')].map(el=>el.textContent).join(' ')
+          const quote=words.splice(start).join('').replace(/\b([A-Z]\w*|to) (\d+)(?= (?:before|after|[a-z]+s)\b)/g,(s,prefix,n,i,source)=>{
+            const literal=prefix==='to'?values.split(/[, ]+/).includes(n)&&/^(?:before|after)\b/.test(source.slice(i+s.length+1)):values.includes(s)
+            return literal?prefix+' |':s
+          })
+          words.push(quote)
+        }
+      }
+      if(block)words.push('|')
+    }
+    visit(root)
+    inspect(root.localName+'#'+root.id,words.join(''))
+  }
+  function changed(records){
+    const groups=new Set()
+    for(const {target,attributeName} of records){
+      if(attributeName){
+        inspect(target.localName+'@'+attributeName,target.getAttribute(attributeName)??'')
+        continue
+      }
+      let node=target.nodeType===Node.TEXT_NODE?target.parentElement:target
+      while(node?.parentElement&&!blocks.test(node.localName))node=node.parentElement
+      if(node)groups.add(node)
+    }
+    outer:for(const root of groups){
+      for(let p=root.parentElement;p;p=p.parentElement)if(groups.has(p))continue outer
+      scan(root)
+    }
+  }
+  const observer=new MutationObserver(changed)
+  observer.observe(document,{childList:true,characterData:true,subtree:true,attributeFilter:labels})
+  if(document.documentElement)scan(document.documentElement)
+  globalThis.countAudit={errors,scan,flush:()=>changed(observer.takeRecords()),issued,at:hash=>{route=hash}}
 }
-try{
-  audit('Valid','Run with '+prose.count(2,'carrier head')+' or '+prose.count(1,'optional Boolean'))
-  for(const bad of ['all 1 shapes','2 new label','1 label agree','0 labels agrees',
-    'Try with 1 rows in the sample.', 'After 2 row, stop.', 'With 1 parallel pairs left',
-    'Try 1 optional Booleans.', '0–1 rows', '1 to 2 rows', 'of <b>1</b> <small>instance</small> declarations tested',
-    'of 1&nbsp;<span>instance declarations</span> tested',prose.count(2,'carrier head')+' and 2 carrier heads'])
-    assert.throws(()=>audit('Control',bad),/unmarked count/)
-  assert.throws(()=>audit('Edited',prose.count(1,'row').replace('row','rows')))
-  audit('Index',readFileSync('dist/index.html','utf8'))
-  audit('Guide',guideArticle())
-  for(const trial of catalogue.lawBook.shapeTrials)audit('Shape trial',shapeRow(trial))
-  for(const slot of Object.values(atlas.parallel.slots))
-    for(const trial of slot.trials)audit('Slot trial',trialDomain(trial.domain))
-  const ids=Object.keys(entries)
-  for(const layer of ['current','proposed']){
-    for(const page of pages)audit('Branches',branchMenu(branchesFor(page,layer)))
-    audit('Overview',orionArticle({layer},operations.keys().next().value))
-    for(const selected of [...ids,...candidates.keys()])audit('Orion '+selected,orionArticle({focused:true,selected,layer}))
-  }
-  for(const [i,id] of ids.entries()){
-    audit('Readings '+id,readingBody(entries[id].readings??[]))
-    audit('Gemini '+id,geminiArticle(id,ids[(i+1)%ids.length]))
-  }
-  for(const {from,to} of new Map(atlas.contextGaps.map(g=>[g.from+'/'+g.to,g])).values()){
-    for(const gap of separators(from,to))audit('Gap',showGap(gap))
-    audit('Gemini',compareContexts(from,to))
-  }
-  for(const [id,slice] of slices)if(slice.rows)audit('Slice '+id,tableView(slice))
-  for(const id of operations.keys())audit('Operation '+id,operationDetails(id))
-  for(const bag of atlas.parallel.bags){
-    for(const {left,right} of bag.pairs)audit('Parallel',answer(left,right,bag))
-  }
-  for(const {left,right} of atlas.parallel.mixed)audit('Gemini methods',answer(left,right))
-  for(const chart of Object.keys(charts)){
-    for(const op of vertices)audit('Study '+op.className,renderStudy(op,chart))
-    for(const pair of pairs.values())audit('Edge '+pair.id,describe(pair,chart))
-  }
-  const rows=renderInventory(),byId=new Map(rows.map(r=>[r.id,r]))
-  for(const row of rows)for(const mode of row.pages)audit('Frontier '+row.id,card(row,mode,byId))
-  for(const [i,stop] of itinerary(rows).entries())audit('Journey '+stop.title,landing(stop,i,true,byId))
-  for(const mode of Object.keys(findingViews)){
-    const list=rows.filter(r=>r.pages.includes(mode))
-    audit(mode,findingTotal(mode,list.length))
-    audit(mode,launchSummary(mode==='bifrost',list))
-  }
-}finally{
-  marked.mock.restore()
-}
-console.log('Count provenance verified across Atlas, Orion, Gemini and Frontier')

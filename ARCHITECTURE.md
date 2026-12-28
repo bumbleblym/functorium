@@ -688,6 +688,11 @@ Use the catalogue kind to choose headings, including when a class and a
 presentation appear side by side. A focused search field exposes
 its active result with `aria-activedescendant`.
 
+The count check follows the same URL reader as a visitor. It observes
+each page's DOM, including labels and lazy content. Browser parsing
+resolves character references before the check. Source passages keep
+their original text, including literal values from witness inputs.
+
 ## Findings
 
 [Research](src/Functorium/Findings.hs) records a subject, proposition

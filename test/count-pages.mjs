@@ -1,0 +1,157 @@
+// Drive the app's real URL reader and controls inside one browser document.
+// Replacing the history entry hundreds of times would hit browser rate limits.
+async()=>{
+  const {navigate}=await import('./app.js')
+  const {entries,operations,slices,atlas}=await import('./data.js')
+  const {findingViews,locate}=await import('./model.js')
+  const {candidates}=await import('./hierarchy.js')
+  const {vertices,pairs,charts}=await import('./space.js')
+  const {prose}=await import('./markup.js')
+  const {flush,errors,issued}=countAudit
+  const $=s=>document.querySelector(s),all=s=>[...document.querySelectorAll(s)]
+  let hash=location.hash,quotes=0,articles=0,comparisons=0
+  const check=(x,msg)=>{if(!x)throw Error(hash+': '+msg)}
+  function go(route){
+    hash='#'+new URLSearchParams(route)
+    countAudit.at(hash)
+    navigate(hash)
+    flush()
+  }
+  function open(panel){
+    panel.open=true
+    panel.dispatchEvent(new Event('toggle'))
+    flush()
+  }
+
+  // Deliberately change the live DOM. Each mutation must fail independently.
+  const fixture=document.createElement('div')
+  document.body.append(fixture)
+  fixture.innerHTML='<p>'+prose.count(2,'carrier head')+' · '+prose.count(1,'optional Boolean')+'</p>'
+  flush()
+  check(!errors.size,Array.from(errors.values()).join('\n'))
+  for(const bad of ['all 1 shapes','2 new label','1 label agree','0 labels agrees',
+      'Try with 1 rows in the sample.', 'After 2 row, stop.', 'With 1 parallel pairs left',
+      '<div data-support><code>1</code><q>Up to 1 rows</q></div>',
+      '<div data-support><code>Just 1</code><q>Just 1 optional Booleans</q></div>',
+      '<pre>-- "1 apples"</pre>', 'Try 1 optional Booleans.', '0–1 rows', '1 to 2 rows', 'of <b>1</b> <small>instance</small> declarations tested',
+      'of 1&nbsp;<span>instance declarations</span> tested',prose.count(2,'carrier head')+' and 2 carrier heads',
+      prose.count(1,'row').replace('row','rows'),'<span>1</span>&#x020;<em>rows</em>',
+      ...['q','blockquote','time','code','pre','title'].map(tag=>'<'+tag+'>1&#00032;optional Booleans</'+tag+'>'),
+      ...['aria-label','aria-description','title','alt','placeholder'].map(a=>'<input '+a+'="1&thinsp;rows">')]){
+    fixture.innerHTML=bad
+    flush()
+    check(errors.size,'Accepted '+bad)
+    errors.clear()
+  }
+  fixture.remove()
+  $('#searchBtn').click()
+  flush()
+  check($('#matches').children.length===Object.keys(entries).length+operations.size+candidates.size,'Incomplete search')
+  $('#modal').close()
+  $('#guide').click()
+  flush()
+  $('#modal').close()
+  for(const system of Object.keys(charts)){
+    for(const {id} of vertices){
+      go({atlas:id,system})
+      check($('#neighbourhood')?.textContent,'Missing neighbours')
+    }
+    for(const {id,a} of pairs.values()){
+      go({atlas:a.id,system,edge:id})
+      check($('#comparison').textContent,'Missing edge')
+    }
+  }
+  for(const [slice,t] of slices)if(t.rows)go({slice})
+  const ids=Object.keys(entries)
+  for(const layer of ['current','proposed']){
+    go({orion:'functor',layer})
+    for(const selected of [...ids,...candidates.keys()]){
+      go({orion:locate(selected).id,selected,layer})
+      check($('#details h1').textContent===selected,'Wrong class '+$('#details h1').textContent)
+      if(layer==='proposed'){
+        for(const panel of all('#details [data-readings]'))open(panel)
+        for(const button of all('#details .seeQuote')){
+          button.click()
+          check(button.parentElement.querySelector('.lawQuote blockquote'),'Missing quotation')
+          quotes++
+          flush()
+        }
+      }
+    }
+  }
+  $('#guide').click()
+  flush()
+  $('#modal').close()
+
+  const {bags,members,mixed}=atlas.parallel
+  function compare(panel,tests){
+    open(panel)
+    function choose(side,key){
+      const select=panel.querySelector('[data-parallel="'+side+'"]')
+      if(select.value===key)return
+      select.value=key
+      check(select.value===key,'Unselectable '+key)
+      select.dispatchEvent(new Event('change',{bubbles:true}))
+      flush()
+    }
+    for(const {left,right} of tests){
+      choose('First',left)
+      choose('Second',right)
+      check(panel.querySelector('.slotAnswers'),'Missing comparison')
+      comparisons++
+    }
+  }
+  const seen=new Set()
+  for(const op of operations.keys()){
+    go({orion:'functor',op})
+    check($('#details .operationFocus'),'Missing operation')
+    for(const panel of all('#details [data-bag]')){
+      const bag=bags[panel.dataset.bag]
+      if(seen.has(bag))continue
+      compare(panel,bag.pairs)
+      seen.add(bag)
+    }
+  }
+  const groups=new Map()
+  function group(a,b){
+    const key=a+'/'+b
+    if(!groups.has(key))groups.set(key,{a,b,tests:[]})
+    return groups.get(key)
+  }
+  for(const row of mixed)group(members[row.left].class,members[row.right].class).tests.push(row)
+  for(const {from,to} of atlas.contextGaps)group(from,to)
+  const covered=new Set()
+  function gemini(a,b,tests){
+    go({gemini:1,a,b})
+    for(const panel of all('#gemini [data-gap-from]'))open(panel)
+    const panel=$('#gemini [data-left-class]')
+    if(panel||tests.length)compare(panel,tests)
+    covered.add(a)
+    covered.add(b)
+  }
+  for(const {a,b,tests} of groups.values()){
+    if(a!==b&&entries[a]&&entries[b])gemini(a,b,tests)
+    else if(tests.length){
+      // A same-class or proposal-only pair has no two-class Gemini URL.
+      // Exercise the same disclosure handler with its two supplier keys.
+      const panel=document.createElement('details')
+      panel.dataset.leftClass=a
+      panel.dataset.rightClass=b
+      panel.innerHTML='<div class="slotControls"></div>'
+      $('#modal').replaceChildren(panel)
+      compare(panel,tests)
+    }
+  }
+  for(const id of ids)if(!covered.has(id))gemini(id,ids.find(k=>k!==id),[])
+  check(comparisons===mixed.length+bags.reduce((n,b)=>n+b.pairs.length,0),'Missing parallel pairs')
+  for(const frontier of Object.keys(findingViews)){
+    go({frontier})
+    for(const finding of all('#frontier article[data-finding]').map(a=>a.dataset.finding)){
+      go({frontier,finding})
+      check($('#frontier .single article')?.dataset.finding===finding,'Missing deep link')
+      articles++
+    }
+  }
+  flush()
+  return {issued:issued.length,quotes,articles,comparisons,errors:[...errors.values()]}
+}

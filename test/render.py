@@ -4283,6 +4283,16 @@ def check_findings(browser, url):
     page.close()
 
 
+def check_counts(page):
+    report = page.evaluate(Path('test/count-pages.mjs').read_text())
+    assert all(report[k] for k in ('issued', 'quotes', 'articles', 'comparisons')) and not report['errors'], report
+    fresh_document(page, urljoin(page.url, 'licences.html'))
+    page.wait_for_function("() => !!window.countAudit")
+    errors = page.evaluate("() => {countAudit.flush(); return [...countAudit.errors.values()]}")
+    assert not errors, errors
+    print('Verified', report['issued'], 'count calls in the browser', flush=True)
+
+
 def check_cube_wires(page):
     check_wires(page, "cube", 12)
 
@@ -4311,6 +4321,7 @@ GROUPS = {
     "appearance": (check_appearance, check_halos),
     "layout": (check_breakpoints, check_partial_overlap, check_overlaps, check_stage, check_small_controls),
     "typography": (check_typography,),
+    "counts": (check_counts,),
 }
 
 
@@ -4331,7 +4342,27 @@ def timed(label, command):
         faulthandler.cancel_dump_traceback_later()
 
 
+class AuditedBrowser:
+    """Observe the actual DOM on every navigation, including short-lived popovers."""
+    script = Path('test/counts.mjs').read_text()
+
+    def __init__(self, browser, strict):
+        self.browser = browser
+        self.browser_type = browser.browser_type
+        self.version = browser.version
+        self.strict = strict
+        self.errors = []
+
+    def new_page(self, **kwargs):
+        page = self.browser.new_page(**kwargs)
+        prefix = 'Count audit: '
+        page.on('console', lambda msg: self.errors.append(msg.text) if msg.text.startswith(prefix) else None)
+        page.add_init_script(script=f"({self.script})({json.dumps(self.strict)}).catch(e=>console.error('Count audit: '+e.stack))")
+        return page
+
+
 def run_group(browser, url, engine, group, sizes):
+    browser = AuditedBrowser(browser, group == 'counts')
     page = None
     errors = []
     command = f"python3 test/render.py {engine} --group {group}"
@@ -4375,6 +4406,7 @@ def run_group(browser, url, engine, group, sizes):
     finally:
         if page:
             page.close()
+    assert not browser.errors, browser.errors
 
 
 def run(engine, url, groups, sizes):
@@ -4408,6 +4440,7 @@ def main():
         if groups and "coordinates" not in groups:
             parser.error("--viewport applies to the coordinates group")
         groups = groups or ["coordinates"]
+    assert GROUPS.get("counts") == (check_counts,), "Missing browser count walk"
     groups = groups or list(GROUPS)
     try:
         part, count = map(int, args.shard.split("/"))
