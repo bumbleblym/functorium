@@ -8,7 +8,7 @@
 module Functorium.Model
   ( Catalogue (..), checkBuild, checkedExport, lawAssessment, hierarchy
   , ClassId (..), PresentationId (..), ConceptId (..), conceptName
-  , publication, relatedClass, Atlas (..), Superclass (..)
+  , publication, relatedClass, Atlas (..), Superclass (..), contextReport
   , Package (..), Concept (..), Source (..), Documentation, DocumentationFor (..)
   , module Functorium.Law
   , Instance (..), Example (..), Relationship (..), Basis (..), Comparison (..)
@@ -31,6 +31,7 @@ import Data.Text (Text)
 import qualified Data.Text as Text
 import Functorium.Evidence (providers)
 import Functorium.Declarations (packageVersions)
+import qualified Functorium.ProposalEvidence as P
 import qualified Functorium.Contexts as Contexts
 import qualified Functorium.InstanceAudit as Audit
 import Functorium.Identifiers
@@ -102,9 +103,26 @@ data Atlas = Atlas
   , atlasPairs :: Value
   , atlasInteractions :: Value
   , atlasRoundTripCases :: Value
-  , atlasContextGaps :: [Contexts.Gap]
+  , atlasContextGaps :: [Value]
   , atlasDisagreements :: Value
   } deriving (Eq, Show, Generic)
+
+contextReport :: [Superclass] -> [Relationship] -> [Value]
+contextReport supers links =
+  [object (["head" .= k, "from" .= a, "to" .= b, "fromIndex" .= i, "toIndex" .= j] ++
+           either (\r -> ["notCompared" .= r]) (\xs -> ["missing" .= xs]) result ++
+           ["evidence" .= map (support a b) models | not (null models)])
+  | Contexts.Gap k (a,i) (b,j) result models <- Contexts.contextGaps trials edges]
+  where
+    trials = [c | (c,_,_) <- P.contextModels]
+    edges = [(superclass s,subclass s) | s <- supers] ++
+            [(a,b) | Conceptual _ (Class a) (Class b) _ <- links]
+    support a b m =
+      let key = H.requirement (conceptName (Class a)) (conceptName (Class b))
+          ident = modelId key m
+      in case [t | t <- Book.lawCases, caseSupport t == ident, caseSubject t == ProposalSubject key] of
+           [t] | caseOutcome t == Differs -> ident
+           _ -> error ("Missing separator counterexample: " ++ show ident)
 
 atlasOptions :: Options
 atlasOptions = defaultOptions { fieldLabelModifier = lowerFirst . drop (length ("atlas" :: String)) }
@@ -192,7 +210,7 @@ checkBuild = fmap (const ()) . checkedExport
 -- reconstruction also checks attributes projected out of the wire format.
 checkedExport :: Catalogue -> Either Text BL.ByteString
 checkedExport c = do
-  unless (atlasContextGaps (atlas c) == Contexts.contextGaps) (Left "Changed context comparisons")
+  unless (atlasContextGaps (atlas c) == contextReport (atlasSuperclasses (atlas c)) (relationships c)) (Left "Changed context comparisons")
   unless (proposalEvidence c == H.currentEvidence) (Left "Changed hierarchy evidence")
   unless (packages c == Map.fromList packageVersions) (Left "Unexpected package versions")
   let instanceId (DeclaredInstance key _ _) = Just key
@@ -314,9 +332,9 @@ instance FromJSON Catalogue where
           Nothing -> False
     let wellFormed k = let ks = [key | DeclaredInstance key _ _ <- rows k]
                        in all (publicAddress . instanceType) (rows k) &&
-                          length ks == length (rows k) && length ks == Set.size (Set.fromList ks) &&
+                          length ks == length (rows k) &&
                           all (\key -> not (null key) && all publicAddress key) ks
-    unless (all wellFormed (Map.keys declared)) (fail "Missing or ambiguous instance head")
+    unless (all wellFormed (Map.keys declared)) (fail "Missing instance head")
     unless (Map.keys sources == map Class (Map.keys declared)) (fail "Invalid law source")
     either (fail . Text.unpack) pure (validateArticles record [(c,s) | (Class c,s) <- Map.toList sources])
     let lawIndex = termIndex (Map.toList groups)

@@ -17867,6 +17867,20 @@
             "references": [],
             "notes": []
           }
+        },
+        {
+          "date": "2026-12-28",
+          "entry": {
+            "quotationText": "The pair Apply at Data.Semigroup.First Bool cannot extend to a compatible Applicative. Its associative left projection has no two-sided unit.",
+            "attributions": [
+              [
+                {"kind": "modelAt", "contents": ["edge/Apply/Applicative", "(,) (First Bool)"]},
+                {"attitude": "States", "polarity": "Fails", "witness": "model/edge/Apply/Applicative/(,) (First Bool)"}
+              ]
+            ],
+            "references": [],
+            "notes": []
+          }
         }
       ]
     }

@@ -10,6 +10,7 @@ import Data.List (sortOn)
 import qualified Data.Map.Strict as Map
 import Data.Text (Text)
 import qualified Data.Text as Text
+import Functorium.Contexts (notCompared)
 import Functorium.Declarations
 import Functorium.Law.Author
 import Functorium.Laws (classLaws)
@@ -53,7 +54,8 @@ attachDescriptions d notes = do
   links <- traverse target (zip [0::Int ..] notes)
   let descriptions = Map.fromListWith (flip (++)) [(i,[pair]) | (i,pair) <- links]
       annotate (i,key) =
-        let row = C.DeclaredInstance key (renderInstance i)
+        let row text = C.DeclaredInstance key (renderInstance i) $ Text.unwords
+              ([text | not (Text.null text)] ++ ["Not compared (" <> r <> ")." | Just r <- [notCompared i]])
         in case Map.lookup i descriptions of
           Just ns@((rank,_):_) -> (rank,row (Text.intercalate " " (map snd ns)))
           _ -> (length notes,row "")

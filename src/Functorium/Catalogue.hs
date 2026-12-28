@@ -31,7 +31,7 @@ presentation form make =
 
 catalogue :: Catalogue
 catalogue = Catalogue
-  { atlas = A.atlas (concepts catalogue)
+  { atlas = A.atlas (relationships catalogue) (concepts catalogue)
   , lawSources = Map.fromList [(Class c, classSource c) | c <- localIds]
   , proposalEvidence = currentEvidence
   , language = localLanguage Book.book

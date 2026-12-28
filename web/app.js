@@ -844,30 +844,32 @@ function overview(a,b){
 function pick(id,slot){
  return '<div class="pickWrap"><button class="pick" data-pick="'+slot+'" aria-label="Change '+(slot==='a'?'left':'right')+' '+entries[id].kind+', '+esc(id)+'"><span>'+classLabel(id)+'</span>'+icon('down')+'</button><button class="iconBtn" title="Locate '+esc(id)+' in Orion" aria-label="Locate '+esc(id)+' in Orion" data-go="'+esc(id)+'">'+icon('orion')+'</button></div>';
 }
-function showGap({from,to,head,missing,model}) {
-   return '<div class="contextGap">'+(model?'<strong>Confirmed separator</strong>':'')+
+function showGap({from,to,head,missing,models,notCompared}) {
+   return '<div class="contextGap">'+(models.length?'<strong>Confirmed separator</strong>':'')+
      '<pre>'+esc(from)+'\n'+esc(to)+'</pre><p>For <code>'+esc(head.join(' '))+
-     '</code>, the first context does not supply <code>'+esc(missing.join(', '))+'</code>.</p>'+
-     (model?'<p>'+esc(model)+'</p>':'')+'</div>'
+     '</code>'+(notCompared?' · Not compared ('+esc(notCompared)+')':
+       ', the first context does not supply <code>'+esc(missing.join(', '))+'</code>.')+'</p>'+
+     models.map(m=>'<p>'+esc(m.model)+' · '+esc(m.level)+' · '+esc(m.reason)+
+       '</p><code>'+esc(m.id)+'</code>').join('')+'</div>'
  }
 // Many heads can have the same gap. Build the candidate lists only on demand.
 document.addEventListener('toggle', ({target})=>{
- const {gapFrom,gapTo}=target.dataset
+ const {gapFrom,gapTo,skipped}=target.dataset
  if (!target.open || !gapFrom) return
- const rows=separators(gapFrom,gapTo).filter(r=>!r.model)
+ const rows=separators(gapFrom,gapTo).filter(r=>!r.models.length && !!r.notCompared===!!skipped)
  target.insertAdjacentHTML('beforeend',rows.map(showGap).join(''))
  delete target.dataset.gapFrom
 },true)
 
 function compareContexts(a,b) {
  const groups = [[a,b],[b,a]].map(([from,to])=>({from,to,rows:separators(from,to)}))
- const confirmed = groups.flatMap(g=>g.rows.filter(r=>r.model))
- const details = groups.map(({from,to,rows})=>{
-   const candidates = rows.filter(r=>!r.model)
+ const confirmed = groups.flatMap(g=>g.rows.filter(r=>r.models.length))
+ const details = groups.flatMap(({from,to,rows})=>[false,true].map(skipped=>{
+   const candidates = rows.filter(r=>!r.models.length && !!r.notCompared===skipped)
    if (!candidates.length) return ''
-   return '<details data-gap-from="'+esc(from)+'" data-gap-to="'+esc(to)+'"><summary>'+esc(from)+' without ' +esc(to)+' · '+candidates.length+
-     ' candidate'+(candidates.length===1?'':'s')+'</summary></details>'
- }).join('')
+   return '<details '+(skipped?'data-skipped="1" ':'')+'data-gap-from="'+esc(from)+'" data-gap-to="'+esc(to)+'"><summary>'+esc(from)+(skipped?' / ':' without ')+esc(to)+' · '+candidates.length+
+     (skipped?' not compared':' candidate'+(candidates.length===1?'':'s'))+'</summary></details>'
+ })).join('')
  if (!confirmed.length && !details) return ''
  return '<section class="contextGaps"><h2>Instance contexts</h2>'+confirmed.map(showGap).join('')+
    '<p>Names are aligned across each shared head. Only declared superclasses are followed. '+

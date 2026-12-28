@@ -1202,7 +1202,7 @@ checkCatalogue = do
   forM_ inverses $ \target -> do
     let replace alt = Map.adjust (\c -> c { documentation = docs
           { laws = [if l == target then alt else l | l <- laws docs] } }) (Class Representable) (concepts catalogue)
-        losesPair alt = atlasSlices (Atlas.atlas (replace alt)) /= atlasSlices (atlas catalogue)
+        losesPair alt = atlasSlices (Atlas.atlas (relationships catalogue) (replace alt)) /= atlasSlices (atlas catalogue)
         sameText = target { terms = case terms target of
           Conclusion lhs _ [] -> Conclusion lhs (Variable "id") []
           _ -> error "expected equality" }

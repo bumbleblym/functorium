@@ -1,35 +1,38 @@
 {-# LANGUAGE OverloadedStrings #-}
 
 -- | Superclass entailment on public instances with the same head.
-module Functorium.Contexts (Gap, contextGaps, missing, separates) where
+module Functorium.Contexts (Gap(..), contextGaps, compareRows, notCompared, missing, separates, Confirmation) where
 
-import Data.Functor.Apply ((<.>))
 import Data.List (sort)
 import qualified Data.Map.Strict as M
 import qualified Data.Set as S
-import Data.Semigroup (First(..))
 import Data.Text (Text)
 import Functorium.Declarations
 import qualified Functorium.Identifiers as C
 import Functorium.Ty
 
 -- A direction runs from the available dictionary to the one sought.
--- Factor identical comparisons across classes sharing a context.
-type Gap = ([Text],[C.ClassId],[(Text,[Int],[Int])],[(C.ClassId,C.ClassId,Text)])
+-- Ordinals distinguish declarations with the same class and public head.
+data Gap = Gap [Text] (C.ClassId,Int) (C.ClassId,Int) (Either Text [Text]) [Text]
+  deriving (Show,Eq)
 type Context = S.Set Requirement
 
 -- Free variables absent from the head have no shared interpretation.
 -- Quantified constraints and their local premises are outside this pass.
-aligned :: InstanceDecl -> Maybe Context
+aligned :: InstanceDecl -> Either Text Context
 aligned i = S.fromList <$> traverse rename (instanceContext i)
   where
     env = headVariables i
-    ty (App (Var n) xs) = App <$> (Var <$> M.lookup n env) <*> traverse ty xs
+    ty (App (Var n) xs) = App <$> (Var <$> maybe (Left "variable outside the head") Right (M.lookup n env)) <*> traverse ty xs
     ty (App h xs) = App h <$> traverse ty xs
-    ty _ = Nothing
+    ty _ = Left "quantified type"
     rename (Assumes t) = Assumes <$> ty t
     rename (Requires [] [] c) = Requires [] [] <$> traverse ty c
-    rename _ = Nothing
+    rename _ = Left "quantified constraint"
+
+-- Report the scope limit even on a head with no adjacent dictionary.
+notCompared :: InstanceDecl -> Maybe Text
+notCompared = either Just (const Nothing) . aligned
 
 -- Exact assumptions (including equalities and opaque predicates) remain
 -- available. Only declared class dictionaries add superclasses.
@@ -49,33 +52,46 @@ missing a b = do
   k <- headKey a
   l <- headKey b
   if k /= l then Nothing else do
-    available <- aligned a
-    needed <- aligned b
-    pure (sort (map display (S.toList (needed S.\\ closure available))))
+    either (const Nothing) Just (difference (aligned a) (aligned b))
+
+difference :: Either Text Context -> Either Text Context -> Either Text [Text]
+difference a b = do
+  available <- a
+  needed <- b
+  pure (sort (map display (S.toList (needed S.\\ closure available))))
 
 display :: Requirement -> Text
 display (Assumes x) = renderTy (publicArgument x)
 display (Requires [] [] c) = renderConstraint (publicPredicate c)
 display _ = error "Unaligned quantified prerequisite"
 
--- A missing prerequisite describes a whole rectangle of comparisons.
--- Index into this head's dictionary list instead of enumerating pairs.
-contextGaps :: [Gap]
-contextGaps =
-  [(k,map fst rows,gaps,models k grouped)
+-- Cross the two lists only for adjacent classes, in either direction.
+-- An unsupported comparison is a result, distinct from entailment.
+type Edge = (C.ClassId,C.ClassId)
+
+type Confirmation = (InstanceDecl,InstanceDecl,Text)
+
+contextGaps :: [Confirmation] -> [Edge] -> [Gap]
+contextGaps trials edges = compareRows trials edges (concatMap instanceDecls declarations)
+
+compareRows :: [Confirmation] -> [Edge] -> [InstanceDecl] -> [Gap]
+compareRows trials edges rows =
+  [Gap k (a,i) (b,j) result (confirm k a b x y)
   | (k,grouped) <- M.toAscList index
-  , let rows = M.toAscList grouped
-        contexts = [(i,ctx,closure ctx) | (i,(_,ctx)) <- zip [0..] rows]
-        gaps = [(display constraint,without,needs)
-               | constraint <- S.toAscList (S.unions (M.elems grouped))
-               , let without = [i | (i,_,have) <- contexts,S.notMember constraint have]
-                     needs = [i | (i,need,_) <- contexts,S.member constraint need]
-               , not (null without)]
-  , not (null gaps)]
+  , (a,as) <- M.toAscList grouped
+  , b <- S.toAscList (M.findWithDefault S.empty a neighbours)
+  , Just bs <- [M.lookup b grouped]
+  , (i,x) <- zip [0..] as, (j,y) <- zip [0..] bs
+  , let result = difference x y, result /= Right []]
   where
-    index = M.fromListWith M.union
-      [(k,M.singleton (classId d) ctx) | d <- declarations, i <- instanceDecls d,
-        Just k <- [headKey i], Just ctx <- [aligned i]]
+    neighbours = M.fromListWith S.union
+      [(u,S.singleton v) | (a,b) <- edges, (u,v) <- [(a,b),(b,a)], u /= v]
+    index = M.fromListWith (M.unionWith (flip (++)))
+      [(k,M.singleton (instanceClass i) [aligned i]) | i <- rows, Just k <- [headKey i]]
+    confirm k a b x y =
+      [model | (p,q,model) <- trials, instanceClass p == a, instanceClass q == b,
+        headKey p == Just k, headKey q == Just k, Right _ <- [x], Right _ <- [y],
+        aligned p == x, aligned q == y]
 
 -- Exhaust the two possible units and all eight associativity cases.
 -- The pair dictionary is run at the same carrier and checked against
@@ -84,17 +100,3 @@ separates :: Eq a => [a] -> (a -> a -> a) -> Bool
 separates xs op = or [x /= y | x <- xs,y <- xs] &&
   and [op (op x y) z == op x (op y z) | x <- xs,y <- xs,z <- xs] &&
   not (any (\e -> all (\x -> op e x == x && op x e == x) xs) xs)
-
-models :: [Text] -> M.Map C.ClassId Context -> [(C.ClassId,C.ClassId,Text)]
-models k grouped =
-  [(C.Apply,C.Applicative,"Data.Semigroup.First Bool uses left projection. All eight triples associate. Neither value is a two-sided identity, so this Apply cannot extend to a compatible Applicative.")
-  | Just k == headKey pairHead,
-    M.lookup C.Apply grouped == Just (constraint C.Semigroup),
-    M.lookup C.Applicative grouped == Just (constraint C.Monoid),
-    separates values (<>),
-    and [x <> y == x && ((x,not) <.> (y,b)) == (x <> y,not b) | x <- values,y <- values,b <- [False,True]]]
-  where
-    values = map First [minBound..maxBound] :: [First Bool]
-    a = App (Var (singletonName 'a')) []
-    pairHead = InstanceDecl [] C.Apply [App (Former (Tensor Product)) [a]]
-    constraint n = S.singleton (Requires [] [] (Class (className n) [a]))

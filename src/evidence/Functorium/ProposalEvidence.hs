@@ -1,7 +1,12 @@
 {-# LANGUAGE ExistentialQuantification, DeriveFunctor, RankNTypes, OverloadedStrings, EmptyDataDeriving, EmptyCase, FlexibleContexts, ScopedTypeVariables #-}
 -- | Concrete interpretations, deliberately separate from the GHC hierarchy.
-module Functorium.ProposalEvidence (crosswalk1, Rows(..), ChoiceModel(..), choiceModels, Policy(..), policies, Candidate(..), experiments, Application(..), Operation(..), applicationModels, Trial, Inputs, axis, cross, checkDomain, firstInput, domainValues, checkInputs, contrasts, counts, passed) where
+module Functorium.ProposalEvidence (crosswalk1, Rows(..), ChoiceModel(..), choiceModels, Policy(..), policies, Candidate(..), contextModels, experiments, Application(..), Operation(..), applicationModels, Trial, Inputs, axis, cross, checkDomain, firstInput, domainValues, checkInputs, contrasts, counts, passed) where
 
+import Data.Semigroup (First(..))
+import Functorium.Contexts (Confirmation, separates)
+import qualified Functorium.Declarations as D
+import qualified Functorium.Identifiers as C
+import qualified Functorium.Ty as T
 import Data.Crosswalk (Crosswalk(..))
 import Control.Applicative (ZipList(..), (<|>))
 import Control.Arrow (first, left, loop, (***), (+++))
@@ -172,6 +177,21 @@ checkDomain (Inputs ds xs) predicate = List.foldl' step (Trial ds examples 0 0) 
     step (Trial d es matches total) (_,x) =
       Trial d es (if predicate x then matches + 1 else matches) (total + 1)
 
+-- The model selects two complete dictionary shapes. The separator
+-- projection joins the resulting trial by subject, model and direction.
+contextModels :: [(Confirmation,Text,Trial)]
+contextModels =
+  [ ((pair C.Apply C.Semigroup,pair C.Applicative C.Monoid,"(,) (First Bool)"),
+      "All First Bool triples",
+      checkDomain (axis firsts `cross` axis firsts `cross` axis firsts) $ \((x,y),z) ->
+        not (separates firsts (<>) && x /= y &&
+             ((x,not) <.> (y,getFirst z)) == (x <> y,not (getFirst z)))) ]
+  where
+    firsts = map First [minBound..maxBound] :: [First Bool]
+    v = T.App (T.Var (T.singletonName 'a')) []
+    pair c req = D.InstanceDecl [D.Requires [] [] (T.Class (D.className req) [v])]
+      c [T.App (T.Former (T.Tensor T.Product)) [v]]
+
 experiments :: (Text -> Text -> Text -> Trial -> a) -> [a]
 experiments record =
   concat
@@ -183,6 +203,8 @@ experiments record =
   , arrow "SumProfunctor" "ArrowChoice" sums $ \v ->
       unwrapArrow (WrapArrow not +++! WrapArrow id) v == (not +++ id) v
   ] ++
+  [ record ("edge/" <> D.classLabel (D.instanceClass a) <> "/" <> D.classLabel (D.instanceClass b)) m domain t
+  | ((a,b,m),domain,t) <- contextModels ] ++
   [ constant "proxy" "All Proxy Bool" [Proxy]
   , constant "void" "All VoidF Bool" ([] :: [VoidF Bool])
   , constant "const" "All Const Bool Bool" (map Const bits)

@@ -317,13 +317,15 @@ checkInstances = do
     not (Contexts.separates [False,True] (||)) &&
     not (Contexts.separates [False,True] (\x y -> not (x || y))) &&
     not (Contexts.separates [False] const)
-  check "the pair model confirms the Apply side only, with a missing Monoid" $
-    case [ (cs,gs,models) | (["(,) a"],cs,gs,models) <- Contexts.contextGaps ] of
-      [(cs,gs,[(C.Apply,C.Applicative,_)])] ->
-        let sees c ix = c `elem` map (cs !!) ix
-        in any (\(p,l,r) -> p=="Monoid a" && sees C.Apply l && sees C.Applicative r) gs &&
-           not (any (\(_,l,r) -> sees C.Applicative l && sees C.Apply r) gs)
-      _ -> False
+  check "keep every occurrence and distinguish two reasons for not comparing" $
+    let other = (sample "x" []) { D.instanceClass = C.Functor }
+        quant = D.Requires [Binder (name 't') Type] [] (Class (D.className C.Monoid) [v 't'])
+        cases = [other, sample "y" [req C.Semigroup 'y'],sample "z" [req C.Monoid 'z'],
+                 sample "x" [quant],sample "x" [req C.Semigroup 'y']]
+        result es = [(j,r) | Contexts.Gap _ (C.Functor,0) (C.Apply,j) r _ <- Contexts.compareRows [] es cases]
+    in null (result []) && result [(C.Apply,C.Functor)] ==
+       [(0,Right ["Semigroup a"]),(1,Right ["Monoid a"]),(2,Left "quantified constraint"),
+        (3,Left "variable outside the head")]
   check "all declarations remain in evidence and exactly the public keys are exported" $
     and [all ((== c) . D.instanceClass) (rows c) &&
          List.sort [key | C.DeclaredInstance key _ _ <- exported c] ==

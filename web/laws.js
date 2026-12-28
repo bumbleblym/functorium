@@ -186,7 +186,7 @@ export function projectViews(data) {
     const row = {...raw,law:raw.subject ?? raw.law}
     if (row.law.proposal) {
       const statement = support.get(row.support)
-      proposalCases.push({role:statement?.role,key:row.law.proposal,head:row.instance,model:row.instance.join(' '),
+      proposalCases.push({supportId:row.support,role:statement?.role,key:row.law.proposal,head:row.instance,model:row.instance.join(' '),
         scope:statement?.contents,axes:row.scope?.axes,domain:row.input,result:witnessResult(row)})
       continue
     }

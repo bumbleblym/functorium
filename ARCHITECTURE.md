@@ -418,11 +418,12 @@ Orphan instances outside the imported environment remain out of scope.
 instances by head key. The same first-occurrence substitution renames
 each context across the entire argument vector. An assumption or equality
 can match itself. A declared dictionary also supplies its superclasses,
-with arguments projected along each plain parent path. For every missing
-requirement, record the indices of the dictionaries that lack it and
-those that need it. Their cross product gives the directed candidates.
+with arguments projected along each plain parent path. Compare both directions
+on direct superclass and class relationship edges only. Each row names
+the head, endpoint classes and declaration occurrences within the head,
+and gives the missing requirements or the reason it was not compared.
 This is superclass entailment only. It performs no instance resolution
-and skips quantified constraints and variables outside the shared head.
+and reports quantified constraints and variables outside the shared head as not compared.
 
 A candidate does not establish a separation. A model must match that
 head, direction and contexts. For pairs, exhaust the two-element
