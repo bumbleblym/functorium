@@ -79,7 +79,7 @@ export function showFindings(root,{mode,finding}){
   const row=byId.get(finding)
   const single=row?.pages.includes(mode)
   const climb=mode==='mondrian', walk=mode==='bifrost'
-  root.onscroll=null
+  root.onscroll=root.ontouchstart=root.onwheel=null
   root._viewSize?.disconnect()
   root.innerHTML=`${symbols}<div class="findInner"><div class="findHead">
     <nav class="findTabs" aria-label="Findings">
@@ -88,7 +88,10 @@ export function showFindings(root,{mode,finding}){
     ${single?'<a href="#'+mode+'">← All findings</a>':`<div class="findFilters">
       <input type="search" placeholder="Search findings" aria-label="Search findings">
       ${selector('status','Status',statuses)}
-      <label>Novel<input type="checkbox" aria-label="Novel only" role="switch" checked></label></div>`}
+      <label class="binary" title="Show only novel findings">
+        <input type="checkbox" aria-label="Novel only" role="switch" checked>
+        <span>${icon('layers')}<span>All</span></span><span>${icon('check')}<span>Novel</span></span>
+      </label></div>`}
     </div><div class="findBody"></div></div>`
   root.scrollTop=0
   const body=root.querySelector('.findBody')
@@ -162,7 +165,8 @@ export function showFindings(root,{mode,finding}){
       pending=false
       if(!panel.isConnected)return
       const h=panel.offsetHeight
-      const ascent=Math.min(1,Math.max(0,root.scrollTop/(h*.83)))
+      const t=Math.min(1,Math.max(0,root.scrollTop/h))
+      const ascent=t*t*(3-2*t)
       const marker=panel.getBoundingClientRect().top+(walk?18:h*.24)
       const offsets=sections.map(s=>s.getBoundingClientRect().top-marker)
       const stage=Math.max(0,offsets.findLastIndex(v=>v<=0))
@@ -172,12 +176,18 @@ export function showFindings(root,{mode,finding}){
       const shift=stream.getBoundingClientRect().left-panel.getBoundingClientRect().left
       const rail=shift*.5
       const delta=ascent*(rail-panel.clientWidth/2)
+      const zoom=1+ascent*(walk?Math.min(1,shift/144)-1:.53)
       panel.style.setProperty('--ascent',ascent)
       panel.classList.toggle('flying',ascent>.8)
-      vehicle.style.transform=`translateX(${delta}px) scale(${1+ascent*(walk?Math.min(1,shift/144)-1:.53)})`
+      vehicle.style.transform=`translateX(${delta}px) scale(${zoom})`
       stars.style.transform=`translateY(${ascent*220}px)`
       if(walk)navigate(vehicle,points,i+fraction)
-      else panel.querySelector('.cab').setAttribute('transform',`translate(0 ${Math.round((.5-(i+fraction)/floors.length)*h*.28*ascent)})`)
+      else {
+        // The cabin moves in viewport units as the shaft itself zooms.
+        const altitude=(i+fraction)/floors.length
+        const dy=h*(.16-.04*ascent-.47*altitude)/zoom
+        panel.querySelector('.cab').style.transform=`translateY(${dy}px)`
+      }
       if(i===active)return
       active=i
       for(const b of nav)b.setAttribute('aria-current',String(+b.dataset.stop===i))
@@ -190,19 +200,40 @@ export function showFindings(root,{mode,finding}){
         next.dataset.stop=i+1
       }
     }
+    let animation
+    const stop=()=>{
+      cancelAnimationFrame(animation)
+      animation=undefined
+    }
+    function ascend(top){
+      const start=root.scrollTop, began=performance.now()
+      function frame(now){
+        if(!panel.isConnected)return
+        const t=Math.min(1,Math.max(0,(now-began)/780))
+        root.scrollTop=start+(top-start)*t*t*(3-2*t)
+        follow()
+        animation=t===1?undefined:requestAnimationFrame(frame)
+      }
+      animation=requestAnimationFrame(frame)
+    }
+    root.onwheel=root.ontouchstart=stop
     body.onclick=e=>{
+      stop()
       if(e.target.closest('.vehicle')){reveal(menu.hidden);return}
       reveal(false)
       const dest=e.target.closest('[data-stop]')
       if(!dest)return
       const target=stream.querySelector('[data-stage="'+dest.dataset.stop+'"]')
-      if(target)root.scrollTop+=target.getBoundingClientRect().top-panel.getBoundingClientRect().top-16
-      follow()
+      if(!target)return
+      const top=root.scrollTop+target.getBoundingClientRect().top-panel.getBoundingClientRect().top-16
+      const smooth=dest.classList.contains('begin')&&!matchMedia('(prefers-reduced-motion: reduce)').matches
+      if(smooth)ascend(top)
+      else {root.scrollTop=top;follow()}
     }
     body.onkeydown=e=>{
       if(e.key==='Escape'&&!menu.hidden){reveal(false);vehicle.focus({preventScroll:true})}
     }
-    root.onscroll=()=>{if(!pending){pending=true;requestAnimationFrame(follow)}}
+    root.onscroll=()=>{if(!pending&&!animation){pending=true;requestAnimationFrame(follow)}}
     root._viewSize?.disconnect()
     root._viewSize=new ResizeObserver(()=>{fit();follow()})
     root._viewSize.observe(root)

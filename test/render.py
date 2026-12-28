@@ -3910,7 +3910,19 @@ def check_findings(browser, url):
             return box["x"]+box["width"]/2
         assert abs(center()-w/2)<2
         page.evaluate("window.firstArticle=document.querySelector('[data-finding]')")
+        status=page.locator('.findFilters select').bounding_box()
+        switch=page.locator('.findFilters label.binary').bounding_box()
+        assert (status['width'],status['height'])==(switch['width'],switch['height'])
         start=page.locator('.cab').bounding_box()
+        sky=page.locator('.stations').bounding_box()
+        assert start['y']+start['height']/2>sky['y']+sky['height']*.62
+        page.emulate_media(reduced_motion="no-preference")
+        page.locator('.begin').click()
+        page.wait_for_function('''()=>{const el=document.querySelector('#findings')
+          return el.scrollTop>0 && el.scrollTop<el.clientHeight*.72}''')
+        page.wait_for_function("()=>document.querySelector('.stations').classList.contains('flying')")
+        page.wait_for_function("()=>document.querySelector('[data-stage]').getBoundingClientRect().top <= document.querySelector('.stations').getBoundingClientRect().top+17")
+        page.emulate_media(reduced_motion="reduce")
         page.locator("#findings").evaluate("e=>e.scrollTop=e.clientHeight*.45")
         page.wait_for_function("()=>document.querySelector('.vehicle').getBoundingClientRect().right<innerWidth*.5")
         assert page.locator('.cab').bounding_box()['width']>start['width']
@@ -3928,10 +3940,20 @@ def check_findings(browser, url):
             assert lift.get_attribute("aria-expanded")=="false"
             assert page.locator(f'[data-stage="{level}"] header').bounding_box()['y']<h*.5
         jump(4)
+        high=page.locator('.cab').bounding_box()['y']
         jump(0)
-        cab=page.locator('.cab').get_attribute('transform')
+        low=page.locator('.cab').bounding_box()['y']
+        assert high<low-sky['height']*.28
+        assert page.locator('.cable').evaluate('''cable=>{
+          const c=cable.getBoundingClientRect(), x=c.x+c.width/2
+          return [...document.querySelectorAll('.mondrian article')].every(article=>{
+            const css=getComputedStyle(article,'::before')
+            const center=article.getBoundingClientRect().left+parseFloat(css.left)+parseFloat(css.width)/2
+            return Math.abs(x-center)<1
+          })
+        }''')
         page.locator("#findings").evaluate("e=>e.scrollTop+=e.scrollHeight*.04")
-        page.wait_for_function("before=>document.querySelector('.cab').getAttribute('transform')!==before",arg=cab)
+        page.wait_for_function("before=>document.querySelector('.cab').getBoundingClientRect().y<before",arg=low)
         for level in ("Proved", "Checked", "Conjectured", "Open", "Withdrawn"):
             page.get_by_label("Status", exact=True).select_option(label=level)
             labels = page.locator(".findingMeta span").all_text_contents()

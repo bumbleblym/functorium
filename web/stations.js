@@ -22,7 +22,7 @@ const stars=range(154,i=>{
   const x=3+(i*103%97)*.97,y=3+(i*i*71+i*29)%91
   return `<circle cx="${x}%" cy="${y}%" r="${i%11?.75:1.45}" opacity="${.15+(i%7)*.083}"/>`
 })
-const planet=`<svg class="planet" viewBox="-500 -120 1000 300" aria-hidden="true" ${trace}>
+const planet=`<svg class="planet" preserveAspectRatio="none" viewBox="-500 -120 1000 300" aria-hidden="true" ${trace}>
   <defs><radialGradient id="air"><stop offset=".94" stop-color="currentColor" stop-opacity=".03"/>
   <stop offset=".956" stop-color="currentColor" stop-opacity=".26"/><stop offset="1" stop-color="currentColor" stop-opacity="0"/></radialGradient>
   <linearGradient id="earth" x2="0" y2="1"><stop stop-color="currentColor" stop-opacity=".23"/><stop offset=".86" stop-color="currentColor" stop-opacity="0"/></linearGradient>
