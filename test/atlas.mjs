@@ -5,7 +5,7 @@ import wire from '../dist/catalogue.json' with { type: 'json' }
 import { quotesFor, pinLink, catalogue, atlas, declarations, entries, lawReadings, lawLocations, operations, operationsOf, providersOf, slices, structuralLinks } from '../dist/data.js'
 import { byId, charts, initialPoint, vertices } from '../dist/space.js'
 import { readRoute, writeRoute } from '../dist/model.js'
-import { esc, lawMarkup } from '../dist/markup.js'
+import { esc, highlight, lawMarkup } from '../dist/markup.js'
 import { binaryProvider, renderStudy } from '../dist/study.js'
 import { parallelPair, neighbourhood, tableView, provisionGraph, operationDetails, comparisonStatus } from '../dist/atlas.js'
 import downloads from '../dist/operations.json' with { type: 'json' }
@@ -1537,3 +1537,45 @@ for (const [id,text] of [
 for(const b of atlas.parallel.bags)assert.deepEqual(Object.keys(b.display).sort(),b.members.slice().sort())
 for(const s of Object.values(atlas.parallel.slots))
   for(const trial of s.trials)assert.doesNotMatch(trial.failure??'',/View (True|False)/)
+
+// Check what the reader actually sees. The wire intentionally retains
+// canonical names for comparison alongside the declaration's binders.
+{
+  const {bags,members}=atlas.parallel
+  const check=(html,expected)=>assert(html.includes(expected),expected)
+  const distinguish=new Set()
+  for(const [id,op] of operations) {
+    const html=operationDetails(id)
+    for(const e of op.edges.filter(e=>e.basis==='declared')){
+      const code=s=>esc(e.class+'.'+e.witness)+' <span>∷ '+esc(s)+'</span>'
+      check(html,code(e.display))
+      if(e.signature!==e.display){
+        distinguish.add('method')
+        assert.throws(()=>check(code(e.signature),code(e.display)))
+      }
+    }
+    for (const [i,b] of bags.entries()) {
+      const k=b.members.find(x=>members[x].operation===id)
+      if(!k||!b.pairs.length)continue
+      const code=s=>'data-bag="'+i+'"><summary><code>'+esc(s)+'</code>'
+      check(html,code(b.display[k]))
+      if(b.signature!==b.display[k]){
+        distinguish.add('bag')
+        assert.throws(()=>check(code(b.signature),code(b.display[k])))
+      }
+    }
+  }
+  for(const s of slices.values())if(s.rows?.length){
+    const html=tableView(s)
+    for(const r of s.rows){
+      const code=t=>'<code>'+highlight(t)+'</code></th>'
+      check(html.split('data-row="'+esc(r.operation)+'"')[1].split('</tr>')[0],code(r.display))
+      const canonical=operations.get(r.operation).signature
+      if(r.display!==canonical){
+        distinguish.add('table')
+        assert.throws(()=>check(code(canonical),code(r.display)))
+      }
+    }
+  }
+  assert.equal(distinguish.size,3)
+}
