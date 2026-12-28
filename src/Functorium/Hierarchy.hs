@@ -65,6 +65,8 @@ instance FromJSON Delta
 
 data Projection = Projection
   { redundantCurrent :: [Arc], suppressed :: [Arc], added :: [Arc]
+  -- Slot incidence participates in the order but is not a superclass.
+  , operationSlots :: Map Text Text, slotEdges :: [Arc]
   , slotParents :: Map Text [Text]
   , ruleChanges :: Map Text Text
   , changes :: Map Text Delta
@@ -406,4 +408,13 @@ project paired evidence cases record book index types operations actual = do
       changedRule _ _ = Nothing
       rules = M.mapMaybeWithKey changedRule assessed
   when (M.null claims) (Left "Missing hierarchy statements")
-  pure (Projection (actual \\ now) (now \\ next) (next \\ now) bindings rules comparison assessed)
+  let bases = [(n,role) | OperationSlot n role <- ps]
+      named = M.fromList bases
+      isSlot (a,b,_) = M.member a named || M.member b named
+      deltaEdges = next \\ now
+  forM_ bases $ \(n,role) ->
+    unless (nonempty role && n `elem` map fst introduced &&
+            length [() | ProvidesSlot m _ _ <- ps, m==n] == 1)
+      (issue "Missing operation type for slot" n)
+  unless (unique (map fst bases)) (Left "Conflicting slot roles")
+  pure (Projection (actual \\ now) (now \\ next) (filter (not . isSlot) deltaEdges) named (filter isSlot deltaEdges) bindings rules comparison assessed)

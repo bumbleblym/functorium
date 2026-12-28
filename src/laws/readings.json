@@ -18076,6 +18076,84 @@
             "references": [],
             "notes": []
           }
+        },
+        {
+          "date": "2026-12-28",
+          "entry": {
+            "quotationText": "Apply lifts (,) to take all pairs. Zip pairs corresponding positions. Lists admit both, so neither is the unique pairing dictionary. ZipPair additionally requires the diagonal law.",
+            "attributions": [
+              [
+                {
+                  "kind": "hierarchy",
+                  "contents": {
+                    "kind": "operationSlot",
+                    "contents": [
+                      "Product",
+                      "Pairing"
+                    ]
+                  }
+                },
+                {
+                  "attitude": "States",
+                  "polarity": "Holds"
+                }
+              ]
+            ],
+            "references": [],
+            "notes": []
+          }
+        },
+        {
+          "date": "2026-12-28",
+          "entry": {
+            "quotationText": "Applicative supplies pure and Repeat supplies repeat. On lists these give a singleton and an unbounded stream. Either can fill the point of a traversal.",
+            "attributions": [
+              [
+                {
+                  "kind": "hierarchy",
+                  "contents": {
+                    "kind": "operationSlot",
+                    "contents": [
+                      "Pointed",
+                      "Unit"
+                    ]
+                  }
+                },
+                {
+                  "attitude": "States",
+                  "polarity": "Holds"
+                }
+              ]
+            ],
+            "references": [],
+            "notes": []
+          }
+        },
+        {
+          "date": "2026-12-28",
+          "entry": {
+            "quotationText": "Alt supplies associative choice. UnitalSum adds a two-sided unit. Tagged invariant choice and rejection agree with the covariant operations only under the two coherence laws.",
+            "attributions": [
+              [
+                {
+                  "kind": "hierarchy",
+                  "contents": {
+                    "kind": "operationSlot",
+                    "contents": [
+                      "Sum",
+                      "Choice"
+                    ]
+                  }
+                },
+                {
+                  "attitude": "States",
+                  "polarity": "Holds"
+                }
+              ]
+            ],
+            "references": [],
+            "notes": []
+          }
         }
       ]
     }

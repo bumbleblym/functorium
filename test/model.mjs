@@ -277,6 +277,14 @@ if (hasLayers) {
     for (const id of priorNames.keys())
       assert(projection.assessments['class/'+id][1])
   }
+  const {operationSlots,added,slotEdges}=catalogue.hierarchy.projection
+  for(const [slot,a,b] of [['Product','Apply.<.>','Zip.zip'],['Pointed','Applicative.pure','Repeat.repeat'],['Sum','Alt.<!>','Alternative.<|>']]){
+    assert.equal(candidates.get(slot).kind,'Operation slot')
+    assert(slotEdges.some(([from])=>from===slot))
+    assert(!added.some(([from,to])=>[from,to].includes(slot)))
+    for(const id of [a,b]) assert(catalogue.atlas.parallel.families[slot].fillers.includes(id))
+  }
+  for(const n of ['UnitalSum','ZipPair']) assert(!Object.hasOwn(operationSlots,n))
   const {assessments,slotParents}=catalogue.hierarchy.projection
   assert.deepEqual(slotParents['Bind × Zip'],['Bind','Product'])
   for (const model of ['Cartesian lists','Pointwise lists']) {

@@ -5,6 +5,7 @@ import guide from './guide.json' with { type: 'json' }
 const { hierarchy, lawBook } = catalogue
 export const hasLayers = !!hierarchy
 export const renames = new Map(hierarchy.evidence.renames)
+export const bases = hierarchy.projection.operationSlots
 export const candidates = new Map()
 export const retired = new Set()
 const adjunctions = new Map(), familySources = new Map()
@@ -44,9 +45,10 @@ function read(passages, publication) {
       switch (kind) {
         case 'introduce':
           proposedOn.set(a,row)
-          candidates.set(a,{alias:b,kind:'Proposed class'})
+          candidates.set(a,{alias:b,kind:Object.hasOwn(bases,a)?'Operation slot':'Proposed class'})
           link('class/'+a,[a],a)
           break
+        case 'operationSlot': link('class/'+a,[a],a); break
         case 'slotFamily': familySources.set(a,text); break
         case 'adjoints':
           for (const id of [a,b]) adjunctions.set(id,{left:a,right:b,text})
@@ -114,6 +116,7 @@ const omitted = (arcs,e) => arcs?.some(([from,to,args]) => from === e.superclass
 export const current = classParents.filter(e => !omitted(projection?.redundantCurrent,e))
 const changes = [
   ...(projection?.added ?? []).map(([from,to]) => ({from,to,key:edgeKey(from,to),kind:'proposal'})),
+  ...projection.slotEdges.map(([from,to])=>({from,to,key:edgeKey(from,to),kind:'slot'})),
   ...optics,
 ].map(e => {
   const {assessment,sources} = claims.get(e.key)
@@ -187,7 +190,11 @@ export function proposalDetails(id) {
   const observations = catalogue.proposalCases
   const rows = proposalsFor(id)
   const ownLaws = catalogue.lawSets.find(s=>s.id===id)?.conditions ?? []
-  const parents = proposed.filter(e=>e.to===id && e.kind!=='optics').map(e=>button(e.from))
+  const incoming = proposed.filter(e=>e.to===id && e.kind!=='optics')
+  const parents = incoming.filter(e=>e.kind!=='slot').map(e=>button(e.from))
+  const slots = incoming.filter(e=>e.kind==='slot').map(e=>button(e.from))
+  const family = catalogue.atlas.parallel.families[id]
+  const bag = family && catalogue.atlas.parallel.bags.find(b=>b.members.includes(family.prototype)&&!b.adapters[family.prototype])
   const source = ({text,dated,publication,replacements,requires,mapping}) => {
     const url = publication?.url
     const credit = publication ? link(url,publication.title+(publication.at?' · '+publication.at:'')) : 'Functorium'
@@ -233,6 +240,12 @@ export function proposalDetails(id) {
   return `<section class="proposalList">${introduction?`<small>${provenance(introduction)}</small>`:''}
     <h2>${esc(candidates.get(id)?.kind ?? 'Proposed hierarchy')}</h2>
     ${alias && alias!==id ? '<p>Working name · '+esc(alias)+'</p>' : ''}
+    ${slots.length?`<p>${family?'Slot prerequisites':'Operation slots'}</p><div class="proposalParents">${slots.join('')}</div>`:''}
+    ${family?`<p>${esc(bases[id])} · A carrier can fill this slot more than once.</p>
+      <pre>${esc(bag.signature)}</pre><div class="tags">${family.fillers.map(k=>{
+        const m=catalogue.atlas.parallel.members[k]
+        return '<button class="tag" data-go="'+esc(m.class)+'">'+esc(k+(m.count?' · '+m.count:''))+'</button>'
+      }).join('')}</div>`:''}
     ${parents.length ? '<p>Direct parents</p><div class="proposalParents">'+parents.join('')+'</div>' : ''}
     ${ownLaws.length && guide.snippets[id] && !catalogue.slots.has(id) ? codeBlock(guide.snippets[id],id,'') : ''}
     ${ownLaws.map(l=>'<div class="law"><h4>'+esc(l.name)+'</h4><pre>'+esc(l.equation)+'</pre></div>').join('')}

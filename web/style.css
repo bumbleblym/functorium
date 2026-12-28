@@ -473,3 +473,6 @@ path.wire[data-level]:not([data-level=""]):not(.dep){stroke:var(--muted)}
 .slotTrials { padding-inline-start: 1.3em; overflow-wrap: anywhere; }
 .slotTrials li { margin-block: .55em; }
 .slotTrials small { display: block; color: var(--muted); }
+
+.node.operationSlot span{border:2px dotted var(--accent);border-radius:2em;font-style:italic}
+.wire[data-kind="slot"]{stroke-dasharray:3 4}

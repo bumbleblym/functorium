@@ -94,7 +94,10 @@ fill v op (Law n ps ts) = Law n (concatMap premise ps) (fmap term ts)
 
 report :: (Ty -> Text) -> Value
 report key = object ["bags" .= map bag (M.toAscList groups),
-  "members" .= M.map describe members, "lengths" .= S.axis,
+  "members" .= M.map describe members,
+  "families" .= M.fromList [(n,object ["prototype" .= label p,
+      "fillers" .= nub [identity m | (m,_) <- groups M.! (S.signatures M.! p),original m /= Nothing]])
+      | OperationSlot n _ <- claims, (target,p) <- supplied,n==target], "lengths" .= S.axis,
   "mixed" .= mixed, "effects" .= effects]
   where
     operations = M.fromList [((c,D.methodLabel (D.MethodDecl n t)),key t) | ((t,(c,n)),_) <- methodOwners]

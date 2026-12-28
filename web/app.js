@@ -627,7 +627,7 @@ function drawWires(edges) {
   const paths = edges.map((edge,i) => {
     const {from, to, kind, reason} = edge
     const evidence = edge.evidence?.map(id => operations.get(id).name).join(', ')
-    const type = edge.change ?? (kind === 'superclass' ? 'Superclass' : 'Extension')
+    const type = kind==='slot'?'Slot incidence · '+edge.change:edge.change ?? (kind === 'superclass' ? 'Superclass' : 'Extension')
     const title = from+' → '+to+' · '+type+' · '+reason+(evidence?' Shared operations · '+evidence:'')
     return `<path data-level="${edge.level ?? ''}" data-kind="${kind}" data-a="${esc(from)}" data-b="${esc(to)}" class="wire"
       d="${graph.wires[i]}"><title>${esc(title)}</title></path>`
@@ -680,7 +680,7 @@ function drawGraph() {
     const provider=providers.includes(key)
     const context=provider || (focused&&!dim)
     const retiring=alternate && retired.has(key)
-    el.className=[active?'node':'dormant',retiring?'retiring':'',candidates.has(key)?'candidate':'',provider?'provider':'',dim?'dim':'',filtered?'filtered':'',context?'path':''].join(' ')
+    el.className=[candidates.get(key)?.kind==='Operation slot'?'operationSlot':'',active?'node':'dormant',retiring?'retiring':'',candidates.has(key)?'candidate':'',provider?'provider':'',dim?'dim':'',filtered?'filtered':'',context?'path':''].join(' ')
     el.disabled=!active || (filtered&&!context)
     el.setAttribute('aria-hidden',!active)
     if (el.dataset.node !== id) {

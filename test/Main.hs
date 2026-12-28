@@ -615,6 +615,13 @@ checkHierarchy = do
     in all (\w -> any (\t -> caseSupport t == w && assessHead ByType [t] == (Checked,Passed)) ts)
          ["singleton-pair","singleton-tagged","singleton-arg"] &&
        any (\t -> caseSupport t == "singleton-many" && caseOutcome t == Differs) ts
+  check "slot incidence is disjoint from class inheritance" $
+    let bases = H.operationSlots graph
+        incident (a,b,_) = Map.member a bases || Map.member b bases
+    in Map.keys bases == ["Pointed","Product","Sum"] && not (any incident (H.added graph)) &&
+       all incident (H.slotEdges graph) &&
+       all (\b -> any (\(a,x,_) -> a=="Product" && x==b) (H.slotEdges graph)) ["Apply","ZipPair"] &&
+       reject (extra "No type" (OperationSlot "Band" "Bogus"))
   check "slots resolve methods and shared laws and derive parents or conjunctions" $
     let slots = H.slotParents graph
         change a b = [p { conclusions = fmap (\d -> if d == Proposes a then Proposes b else d) (conclusions p) } | p <- own]
