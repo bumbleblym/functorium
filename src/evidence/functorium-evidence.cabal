@@ -44,6 +44,7 @@ library
     Functorium.Declarations
     Functorium.Contexts
     Functorium.Slots
+    Functorium.Experiments
     Functorium.Reification
     Functorium.SignatureIndex
     Functorium.SignatureIndex.Compile

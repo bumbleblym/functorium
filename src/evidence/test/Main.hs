@@ -1,4 +1,5 @@
 module Main where
+import qualified Functorium.Experiments as E
 import Control.Monad (unless, forM_)
 import Data.Functor.Identity (Identity(..))
 import Data.Functor.Compose (Compose(..))
@@ -11,6 +12,8 @@ import qualified Functorium.Slots as S
 
 main :: IO ()
 main = do
+  unless (E.validate E.trials && not (E.validate [E.Experiment k d n f (not ok) | E.Experiment k d n f ok <- E.trials]))
+    (fail ("Unexpected research observations " ++ show [t | t@(E.Experiment _ _ _ v b) <- E.trials, b /= (v==Nothing)]))
   let table f = [f n m | n <- S.axis,m <- S.axis]
   unless (map (S.classify . table) [(*),(+),min,max,const] ==
     [Just S.Times,Just S.Plus,Just S.Minimum,Just S.Maximum,Nothing] &&
