@@ -947,6 +947,11 @@ reversed repair with the same point. Exercise the actual HTML for
 restatements, parallel bags and tables with canonical substitutions
 as controls. Reject transfers from a fixed list or across owner kinds.
 
+Run `node test/inflection.mjs` on the built site. Test regular, irregular
+and invariant nouns, including phrases. Pass an already plural noun at
+zero, one and two and require rejection. Check that the verb agrees with
+the total when a part is also shown.
+
 Run `node test/findings.mjs` on the built site. Enumerate expected keys
 from the notes, counting each placement once. Inject an unplaced note
 and a duplicate, remove a context and try an empty exclusion reason.

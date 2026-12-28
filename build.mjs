@@ -13,6 +13,7 @@ export function buildFrontend() {
     'atlas.css',
     'icons.js',
     'markup.js',
+    'pluralize.js',
     'graph.js',
     'branches.js',
     'data.js',

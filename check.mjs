@@ -1,4 +1,5 @@
 import './test/slots.mjs'
+import './test/inflection.mjs'
 import './test/findings.mjs'
 await import('./test/counts.mjs')
 import './test/exports.mjs'

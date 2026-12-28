@@ -1,12 +1,21 @@
 // Pure renderers shared by the graph, the operation study and both comparisons.
 import { icon } from './icons.js'
+import inflect from './pluralize.js'
 
-// All counted nouns here take a regular plural. In a full clause the
-// third-person verb takes its s on the opposite branch.
+// The final word is the head of the phrase. Keep its supplied singular
+// spelling. Reversing a plural can be ambiguous (axes, for example).
+function countedNoun(noun,one) {
+  const head=noun.match(/\p{L}+$/u)?.[0]
+  if(!head)throw new TypeError('Expected a singular noun: '+noun)
+  const plural=inflect.plural(head)
+  if(plural===head && !inflect.isSingular(head))throw new TypeError('Expected a singular noun: '+noun)
+  return one?noun:noun.slice(0,-head.length)+plural
+}
+
 export const prose = {
   count(n,noun,verb='',part) {
     const one=Number(n)===1
-    return (part==null?'':part+' of ')+n+' '+noun+(one?'':'s')+(verb?' '+verb+(one?'s':''):'')
+    return (part==null?'':part+' of ')+n+' '+countedNoun(noun,one)+(verb?' '+verb+(one?'s':''):'')
   }
 }
 

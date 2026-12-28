@@ -678,8 +678,12 @@ the Orion inspector and Gemini columns. They take their selections and
 disclosure state as arguments and can render the complete text without
 a browser. Build every numeric noun phrase through `prose.count` in
 [markup.js](web/markup.js), including the verb and any part of a total.
-The total determines agreement. Keep code, quotations and dates in
-their semantic elements so each keeps its own notation.
+Supply a singular noun phrase with the head last. The total determines
+both the noun form and agreement of the optional regular verb. Reject
+plural inputs even for totals other than one. Invariant nouns keep their
+shared form. The [English rules](web/pluralize.js) ship with the site.
+Keep code, quotations and dates in their semantic elements so each keeps
+its own notation.
 Use the catalogue kind to choose headings, including when a class and a
 presentation appear side by side. A focused search field exposes
 its active result with `aria-activedescendant`.
