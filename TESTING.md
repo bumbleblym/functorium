@@ -936,10 +936,20 @@ view against the served revision before diagnosing a repeated report.
 
 ### Hierarchy layers
 
+Run `node test/findings.mjs` on the built site. Enumerate expected keys
+from the original relations. Check coverage in both directions including
+the Errata and Roadmap subsets, the rendered links and each shareable
+route. Delete a finding, invent one, substitute its status, break its
+citation and move it to the wrong page. Each mutation must fail.
+The catalogue suite also breaks the proof chains and their hypotheses,
+alters the experiment expectations, drops a citation target and supplies
+an unrelated mixed law.
+
 Exercise `#orion=functor&layer=proposed` and the current layer with
 `python3 -B test/render.py chromium --group branches`. The journey checks
 history, focus, search by alias and proposed removal on wide and narrow
-screens. Node checks complete parent sets, shared paths, every proposal's
+screens. It also exercises Composition, the evidence filter, proof links,
+corrections and the return to Orion. Node checks complete parent sets, shared paths, every proposal's
 source, old bookmarks, menu coverage and distinct arrowheads. For every
 rename, open the previous bookmark and check the canonical URL. Recover
 each previous level using the inverse relation and the original claim keys.

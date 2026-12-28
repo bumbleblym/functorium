@@ -672,6 +672,24 @@ Use the catalogue kind to choose headings, including when a class and a
 presentation appear side by side. A focused search field exposes
 its active result with `aria-activedescendant`.
 
+## Findings
+
+[Research](src/Functorium/Findings.hs) records a subject, proposition
+kind, basis and dependencies for each additional explanation. The exporter
+resolves citations and checks derivations and [experiments](src/evidence/Functorium/Experiments.hs).
+A derivation is conditional on its displayed hypotheses. Experiments
+report domains and case counts, including the first separating input
+when disagreement is expected.
+
+The [index](web/findings.js) joins those notes to the book, proposal
+assessments, report and readings on demand. Each card has an entity key.
+Its floor follows its kind. Project contributions include deductions,
+observations and corrections even where a premise came from upstream.
+A quotation alone contributes no finding. Errata project the correction
+reasons at the actual pin and the linked prose clarifications. Roadmap
+selects open questions and conjectures. A checked contrast establishes
+its separation on that domain. It cannot upgrade the whole proposal.
+
 ## Orion
 
 | Concern | Owner | Invariant |
@@ -752,10 +770,19 @@ when one endpoint is outside it. Filters retain slots in the DOM so a focused pa
 excluded prerequisites. Comparison suspends Orion and restores the
 viewport if its dimensions still match.
 
-[Branches](web/branches.js) frame packages present on the Functor page.
-Proposed classes and optics form groups by connected component. A branch
-jump preserves selection, filters and history. A small viewport initially
-frames the neighbourhood of the camera anchor.
+Libraries filter by declaring package. Page ownership follows the kind
+of the subject parameter, using the largest arity in a multi-parameter
+declaration. Algebra has rank zero, Functor one and Profunctor two.
+A prerequisite drawn in context keeps its home page.
+
+[Branches](web/branches.js) frame families of operations. Normalised method
+signatures, including the slot adapters, seed families. Composition starts
+from nested functor applications in method types and takes their entire
+reduction components. Close downwards to collect classes that inherit a
+member operation. Only then close upwards to draw their prerequisites.
+Prerequisites do not seed more members. Framing a branch preserves
+selection, package filters and history. A small viewport initially frames
+the neighbourhood of the camera anchor.
 
 ### Names in the proposed hierarchy
 
@@ -784,6 +811,13 @@ requirement that may already be implied. A missing prerequisite needs
 `Withdraw` and a retired class needs `Retire` with its replacements.
 `Restate` and `WorksAs` are separate from class constraints. The latter
 identifies the missing prerequisite for an optics conversion.
+
+An `OperationSlot` identifies a signature family. Its edges live in
+`slotEdges`, separately from added superclasses. Historical proposition
+identifiers survive a change of role. A class can fill a slot through
+several methods, including typed adapters. Count observations follow the
+supplying method. A two-sided identity or diagonal equation constrains a
+filler and earns a refinement. Naturality alone leaves the slot open.
 
 A `FillSlot` chooses a binding. The build identifies the operation by
 its declared type and distinguishes the different methods in the same
@@ -909,7 +943,7 @@ proposal about a real class and must name live replacements.
 
 ### Route compatibility
 
-`#orion=composition&selected=Unit+%26+join&hide=comonad` selects the
+`#orion=functor&selected=Unit+%26+join&hide=comonad` selects the
 presentation `Unit & join`. Repeat `hide` for additional packages. A URL
 with a selection focuses its path unless `focus=0`. A bare `#orion=functor`
 opens the hierarchy. Its camera anchor does not select a class. Inspect

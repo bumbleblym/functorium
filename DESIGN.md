@@ -88,6 +88,14 @@ operation and three directions together on narrow displays.
 - Open Orion, named for the constellation on the star atlas, with the sheet collapsed unless the reader requested a selection. Keep connections visible up to the edge of the viewport.
 - Let Inspect reopen the last operation. Give an operation its own heading and list its providers. Show one restatement per class and let the reader expand the rest.
 - Open dense graphs on a readable branch and keep the overview one action away. Keep methods and package provenance available in details and search.
+- Pages choose the kind of parameter, Libraries the declaring package and Branches the operations. In Composition, distinguish an inheritor of `join` from a prerequisite brought along for context.
+- Draw a bare pairing, unit or choice as an operation slot. A list admits both cartesian and pointwise pairing, and both singleton and repeated units. Leave all the fillers visible. Give a refinement a class when it adds a law, such as ZipPair’s diagonal or UnitalSum’s two identities.
+
+**Findings**
+
+- Follow the space elevator from carriers and signatures through laws, classes and implications to parallels. Let readers start from a prediction and trace its dependencies back down. Give each finding a direct route into Orion or Atlas.
+- Filter by strength of evidence. Distinguish an argument from a checked derivation. Keep an assumption beside its conclusion and an observed failure beside the inputs that produced it. Preserve withdrawals.
+- Errata shows the reading beside the correction. Roadmap brings open corners and conjectures together. Both use the same records as the elevator.
 
 **Claims and witnesses**
 
