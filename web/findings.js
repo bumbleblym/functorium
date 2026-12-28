@@ -16,7 +16,7 @@ export const journey={corners:findings.journey.corners,milestones:findings.journ
     Object.entries(names).map(([name,line])=>({name,path,line}))) : m.unlocks
 }))}
 const kinds=[
-  ['Carrier','Signature','Slot','Incidence'],
+  ['Carrier','Signature','Slot'],
   ['Law','LawClaim','Observation','LawErratum'],
   ['Class','Proposal','ClassErratum'],
   ['Edge','Implication','Separator'],
@@ -108,6 +108,44 @@ function* book() {
   }
 }
 
+// Each unit is tested in the binary operation's domain. Invert the
+// assignment once to compare which combinations pass both projections.
+function unitPartners() {
+  const pairs=new Map()
+  for(const slot of Object.values(atlas.parallel.slots))for(const t of slot.trials){
+    if(t.methods.length!==2||!['Left unit','Right unit'].includes(t.law.lawName))continue
+    const [op,unit]=t.methods
+    const head=t.domain.split(' · ')[0]
+    const k=JSON.stringify([head,op,unit])
+    if(!pairs.has(k))pairs.set(k,{head,op,unit,passed:new Set()})
+    if(!t.failure)pairs.get(k).passed.add(t.law.lawName)
+  }
+  return Map.groupBy(pairs.values(),t=>t.unit)
+}
+let units
+function slotCard(family) {
+  units??=unitPartners()
+  const {fillers,prototype,trials}=family
+  const links=fillers.flatMap(m=>units.get(m)??[])
+  const lines=[]
+  if(links.length){
+    // Compare ordinary and positional lists. Keep the full measurements in Orion.
+    for(const [head,label] of [['[]','Lists'],['ZipList','ZipList']]){
+      const tests=links.filter(t=>t.head===head&&t.passed.size===2)
+      const byUnit=Map.groupBy(tests,t=>t.unit)
+      const groups=Map.groupBy([...byUnit.keys()],u=>byUnit.get(u).map(t=>t.op).join(', '))
+      for(const [ops,us] of groups)
+        lines.push(label+' · '+us.join(', ')+' — both unit tests pass with '+ops)
+    }
+  }else{
+    for(const [count,ms] of Map.groupBy(fillers,m=>members[m].count??'unmeasured'))
+      lines.push('List positions · '+count+' · '+ms.join(', '))
+  }
+  const differences=[...new Set(trials.filter(t=>t.failure).map(t=>t.domain.split(' · ')[0]))]
+  if(differences.length)lines.push('Differences on '+differences.length+' carriers, including '+differences.slice(0,3).join(', '))
+  return {formula:signatures.get(prototype),lines,...(links.length?{text:fillers.join(' · ')}:{})}
+}
+
 function* hierarchy() {
   for(const [subject,x] of Object.entries(c.concepts))if(x.kind==='class'&&!proposals.has('class/'+subject)){
     const heads=new Set(x.instances.map(i=>JSON.stringify(i.key)))
@@ -125,12 +163,11 @@ function* hierarchy() {
     // A documented edge can have an independent type correspondence.
     // Its quotation is upstream, the computed match belongs here.
     yield {id:key,novel:!!ours.length || !!assessment[2].length,kind,heading:title,status:supportLabels[assessment[0]],stance:key.startsWith('restate/')?'Restating':undefined,
-      lines:[...conditions.map(l=>l.equation),...(family?[]:assessment[2])],text:[...new Set(ours.map(s=>s.text))].join(' '),subject,proposal:true}
+      lines:[...conditions.map(l=>l.equation),...(family?[]:assessment[2])],text:[...new Set(ours.map(s=>s.text))].join(' '),subject,proposal:true,
+      ...(family?{heading:subject+' · '+family.role,...slotCard(family)}:{})}
     if(family){
       for(const method of family.fillers){
         const rows=family.trials.filter(t=>t.methods[0]===method)
-        yield {id:'fills/'+subject+'/'+method,subject,kind:'Incidence',heading:method+' → '+subject,
-          proposal:true,status:'By type',formula:signatures.get(method),cites:['method/'+method,key]}
         for(const [k,ts] of Map.groupBy(rows,t=>JSON.stringify([t.methods,t.law]))){
           const {law:ref,methods}=ts[0]
           yield {id:'trial/'+subject+'/'+k,kind:'Observation',heading:methods.join(' · ')+' · '+ref.lawName,
@@ -261,7 +298,10 @@ export function inventory(){
   return index??=Array.from([research,book,hierarchy,operations,links]).flatMap(project=>Array.from(project(),r=>{
     const novel=r.novel??true, status=statusOf(r.status)
     const stance=r.stance??(r.kind.endsWith('Erratum')?'Contradicting':novel?'Novel':'Restating')
-    const row={...r,status,basis:r.status,novel,stance,universe:r.universe??universe(r.subject),
+    // Keep raw measurements and the exhaustive type index searchable.
+    // They are drill-down material, even when first collected here.
+    const detail=/^(trial|mixed|method|samples|parallel)\//.test(r.id)
+    const row={...r,detail,status,basis:r.status,novel,stance,universe:r.universe??universe(r.subject),
       floor:floorOf(r.kind),href:r.href??orion(r.subject,r.proposal)}
     return {...row,pages:pagesOf(row)}
   }))

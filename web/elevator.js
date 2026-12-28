@@ -9,7 +9,7 @@ const subtitles=['Variance, signatures and slot fillers','Equations and their ou
 const link=(mode,id)=>'#'+mode+'&'+new URLSearchParams({finding:id})
 const inline=s=>esc(s).replace(/`([^`]+)`/g,'<code>$1</code>')
 const statuses=['Proved','Checked','Conjectured','Open','Withdrawn']
-const levels={LawErratum:'Law correction',ClassErratum:'Class correction',LawClaim:'Law claim',Incidence:'Fills slot'}
+const levels={LawErratum:'Law correction',ClassErratum:'Class correction',LawClaim:'Law claim'}
 function reference(ref,byId){
   const target=byId.get(ref)
   const entity=target??citation(ref)
@@ -51,23 +51,24 @@ export function itinerary(list){
 
 export function milestone(m,i,byId) {
   if(!m.id)return '<h2>✦ '+esc(m.title)+'</h2><p>No milestone yet unlocks these questions.</p>'
+  const waits=m.requires.map(k=>'<button data-stop="'+journey.milestones.findIndex(x=>x.id===k)+'">'+esc(journey.milestones.find(x=>x.id===k).title)+'</button>')
   const changes=m.reached ? Array.from(Map.groupBy(m.entities,e=>e.path),([path,rows])=>
     '<p>'+esc(path)+'</p>'+rows.map(({name,line})=>'<a href="https://github.com/bumbleblym/functorium/blob/'+
       m.revision+'/'+esc(path)+'#L'+line+'">'+esc(name)+'</a>').join(' · ')).join('') :
-      m.entities.map(k=>reference(k,byId)).join(' · ')
-  const waits=m.requires.map(k=>'<button data-stop="'+journey.milestones.findIndex(x=>x.id===k)+'">'+esc(journey.milestones.find(x=>x.id===k).title)+'</button>')
+      m.entities.map(k=>reference(k,byId)).join(' · ') || waits.join(' · ')
+
   return `<header data-milestone="${m.id}"><small>${String(i+1).padStart(2,'0')} / ${m.reached?'Reached':'Ahead'}</small>
     <h2>${esc(m.title)}</h2><p>${esc(m.summary)}</p>
     ${waits.length?'<div>Depends on '+waits.join(' · ')+'</div>':''}
     ${m.revision?`<a class="findingSource" href="https://github.com/bumbleblym/functorium/commit/${m.revision}">${m.revision.slice(0,7)} · ${m.changed.length} changed files ↗︎</a>`:''}
-    ${changes?`<details><summary>${m.reached?'Changed definitions':'Related findings'} · ${m.entities.length}</summary>
+    ${changes?`<details><summary>${m.reached?'Changed definitions':m.entities.length?'Related findings':'Prerequisites'} · ${m.entities.length||waits.length}</summary>
     <div class="findingCites">${changes}</div></details>`:''}</header>`
 }
 function selector(key,label,options) {
   return '<select data-filter="'+key+'" aria-label="'+label+'"><option value="">'+label+'</option>'+
     options.map(x=>'<option>'+esc(x)+'</option>').join('')+'</select>'
 }
-export const matches=(r,f)=> (!f.novel||r.novel) &&
+export const matches=(r,f)=> (!f.novel||(r.novel&&(!r.detail||f.search))) &&
   (!f.status||f.status===r.status) &&
   (!f.search||[r.heading,r.subject,r.text,r.formula,r.before,...(r.lines??[])].join(' ').toLowerCase().includes(f.search.toLowerCase()))
 

@@ -46,7 +46,6 @@ for(const s of lawBook.statements) for(const q of s.conclusions) {
 for(const {ref,status} of c.reports)
   if(status==='Found but unreported')expected.add('law/'+lawAddress(ref).join('/'))
 for(const [slot,s] of Object.entries(a.slots)){
-  for(const id of s.fillers)expected.add('fills/'+slot+'/'+id)
   for(const t of s.trials)expected.add('trial/'+slot+'/'+JSON.stringify([t.methods,t.law]))
   for(const t of s.agreements)expected.add('agreement/'+slot+'/'+t.carrier)
 }
@@ -91,7 +90,7 @@ function audit(records){
     assert(['Checked','Proved','Conjectured','Open','Withdrawn'].includes(r.status))
     assert(['Contradicting','Novel','Restating'].includes(r.stance))
     assert(r.universe&&typeof r.novel==='boolean')
-    assert.equal(matches(r,{novel:true}),r.novel)
+    assert.equal(!!matches(r,{novel:true}),r.novel&&!/^(trial|mixed|method|samples|parallel)\//.test(r.id))
     if(r.kind==='Law'){
       assert(c.reports.some(t=>'law/'+lawAddress(t.ref).join('/')===r.id && t.status==='Found but unreported'))
       assert.equal(r.floor,1)
@@ -103,7 +102,7 @@ function audit(records){
       assert.equal(r.novel,false)
       assert.equal(r.text,new Set(x.instances.map(i=>JSON.stringify(i.key))).size+' public heads · '+x.laws.length+' book laws')
     }
-    if(r.kind==='Slot'||r.kind==='Incidence')assert.equal(r.floor,0)
+    if(r.kind==='Slot')assert.equal(r.floor,0)
     if(r.kind==='Corner')assert.equal(r.floor,4)
     if(r.kind==='ClassErratum')assert.equal(r.floor,2)
     if(r.kind==='LawErratum')assert.equal(r.floor,1)
@@ -152,7 +151,14 @@ audit(rows)
 for(const [base,slot] of Object.entries(a.slots)){
   const row=rows.find(r=>r.id==='slot/'+base)
   assert.equal(row.kind,'Slot')
-  assert(slot.fillers.every(k=>expected.has('fills/'+base+'/'+k)))
+  assert(slot.fillers.every(m=>[row.text,...row.lines].join(' ').includes(m)))
+  assert(matches(row,{novel:true}))
+  if(base==='One'){
+    assert(row.lines.some(s=>/^Lists · .*Applicative.pure.*Apply\.<\.>/.test(s)))
+    assert(row.lines.some(s=>/^Lists · Repeat.repeat .*Zip\.zip/.test(s)))
+    for(const u of ['Repeat.repeat','Applicative.pure'])
+      assert(row.lines.some(s=>s.startsWith('ZipList · ')&&s.includes(u)&&s.includes('Zip.zip')))
+  }
 }
 function auditRoad(plan){
   const seen=new Set(),placed=new Set()
