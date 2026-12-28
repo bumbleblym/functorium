@@ -4062,9 +4062,9 @@ def check_findings(browser, url):
         figure=layer.locator('.flypast').first
         assert figure.evaluate("""el=>{
           for(const a of el.getAnimations({subtree:true})){
-            const {duration,delay}=a.effect.getTiming()
             a.pause()
-            a.currentTime=duration*.52+delay
+            a.effect.updateTiming({delay:0})
+            a.currentTime=a.effect.getTiming().duration*.28
           }
           const visible=e=>{
             let alpha=1
@@ -4134,10 +4134,12 @@ def check_findings(browser, url):
           return root.scrollTop<top && e.closest('.present')!==null &&
             Math.hypot(after.x-before.x,after.y-before.y)<1
         }""")
-        # Read screen positions so a path clipped to the shaft fails even
-        # when its endpoints have the right vertical displacement.
+        # The clipping layer and the moving paths both use the rail.
+        # Narrowing only the clip would keep figures off-screen for most
+        # of their journey.
         assert page.locator(".stations").evaluate("""p=>{
-          const width=p.getBoundingClientRect().width
+          const rail=p.querySelector('.vehicle').getBoundingClientRect()
+          const {width}=rail
           const track=e=>{
             const a=e.getAnimations()[0], {duration}=a.effect.getTiming()
             a.effect.updateTiming({delay:0})
@@ -4164,8 +4166,13 @@ def check_findings(browser, url):
               if(![.15,.5,.85].every(t=>facing(t)>.998))throw Error('Meteor streak leaves its path')
             }
             const path=[.05,.5,.95].map(at)
-            if(Math.abs(path[2].x-path[0].x)<width*.85 || e.parentNode.clientWidth<width-1)
-              throw Error('Flight cropped to the rail')
+            const layer=e.parentElement.getBoundingClientRect()
+            if(Math.abs(layer.left-rail.left)>1 || Math.abs(layer.right-rail.right)>1 ||
+               getComputedStyle(e.parentElement).overflowX!=='hidden')
+              throw Error('Scenery escaped the rail')
+            if(Math.abs(path[2].x-path[0].x)<width*.85 ||
+               Math.abs(path[1].x-(rail.left+width/2))>width*.25)
+              throw Error('Flight path does not span the rail')
             return path.map(point=>point.y)
           }
           const [birds,clouds,planes,orbit,meteors]=[...p.querySelectorAll('.scenery')]
@@ -4334,6 +4341,7 @@ def check_findings(browser, url):
             painted(layer)
             assert layer.locator('use').first.get_attribute('href')=='#sky-'+['bird','cloud','plane','satellite','meteor'][i]
             if i==4:
+                assert page.locator('.starlight svg').last.evaluate("e=>+getComputedStyle(e).opacity===0")
                 assert page.locator('.starlight svg').first.evaluate("e=>+getComputedStyle(e).opacity>.4")
             assert page.locator(f'[data-stage="{i}"] header h2').is_visible()
             section=page.locator(f'[data-stage="{i}"]')
@@ -4610,6 +4618,7 @@ def check_findings(browser, url):
         assert page.locator('[data-star="2"][aria-current=step]').count()
         assert not page.locator(".flypast,.mapKey").count()
         assert page.locator(".starlight circle").count()>200
+        assert page.locator(".starlight svg").last.evaluate("e=>+getComputedStyle(e).opacity===0")
         assert "Depends on" not in root.inner_text()
         assert page.locator(".starMap .trail").evaluate("""p=>{
           const points=p.getAttribute("d").split(" C").map(c=>c.split(" ").at(-1).replace("M","").split(",").map(Number))

@@ -312,7 +312,7 @@ export function showFrontier(root,{mode,finding}){
       // viewport-sized intermediate texture on every frame.
       const light=.54*(1-ascent)+depth*ascent*.56
       stars.firstElementChild.style.opacity=light
-      stars.lastElementChild.style.opacity=light*(1-.89*ascent*(1-finish))
+      stars.lastElementChild.style.opacity=light*(1-ascent*(1-finish))
       stars.style.transform=`translateY(${ascent*85+(walk?progress/stops.length:high)*200}px)`
       if(walk){
         // Leave the pad only after the camera move. At the first stop
