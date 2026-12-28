@@ -8,10 +8,15 @@ export function counted(n,noun,verb='') {
   return n+' '+noun+(one?'':'s')+(verb?' '+verb+(one?'s':''):'')
 }
 
+export function trialDomain({carrier,bound,qualifiers=[],innerLimit}) {
+  const parts=[typeof bound==='number'?'all '+counted(bound,'shape'):bound,...qualifiers]
+  if(innerLimit!=null) parts.push('≤'+counted(innerLimit,'inner position')+' in total')
+  return carrier+' · '+parts.join(', ')
+}
+
 // Keep the cardinalities numeric until the last step, including in folds.
-export function shapeRow({domain:{carrier,bound,positionLimit},cases,samples,failure,difference,prefixes}) {
-  const extent=typeof bound==='number'?'all '+counted(bound,'shape'):bound
-  const fields=[carrier,extent,'≤'+counted(positionLimit,'input position'),counted(cases,'case')]
+export function shapeRow({domain,cases,samples,failure,difference,prefixes}) {
+  const fields=[trialDomain(domain),'≤'+counted(domain.positionLimit,'input position'),counted(cases,'case')]
   if(samples)fields.push(counted(samples,'sampled input'))
   fields.push(failure?'difference in '+difference:'agreement')
   if(prefixes)fields.push(counted(prefixes,'truncated output'))

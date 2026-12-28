@@ -1,5 +1,5 @@
 import { catalogue, classParents, operations, pinLink } from './data.js'
-import { counted, codeBlock, esc, domainDetails, referenceText } from './markup.js'
+import { counted, trialDomain, codeBlock, esc, domainDetails, referenceText } from './markup.js'
 import guide from './guide.json' with { type: 'json' }
 
 const { hierarchy, lawBook } = catalogue
@@ -206,9 +206,9 @@ export function proposalDetails(id,article) {
   const variants = family ? [family,...family.refines.map(k=>catalogue.atlas.parallel.slots[k])] : []
   const trials = family ? [...Map.groupBy(variants.flatMap(s=>s.trials),t=>t.methods.join(' · '))].map(([name,ts])=>
     '<details><summary>'+esc(name)+'</summary>'+[...Map.groupBy(ts,t=>term(t.law))].map(([eq,rows])=>
-      '<pre>'+esc(eq)+'</pre>'+rows.map(t=>'<p>'+esc(t.domain)+'</p><small>'+
+      '<pre>'+esc(eq)+'</pre>'+rows.map(t=>'<p>'+esc(trialDomain(t.domain))+'</p><small>'+
         esc(t.failure?t.difference+' · '+t.failure:t.scope+' · '+counted(t.cases,'case'))+'</small>').join('')).join('')+'</details>').join('')+
-    family.agreements.map(t=>'<p>'+esc(t.carrier+' · '+t.counts.join('/')+' agree · '+t.domain)+'</p>').join('') : ''
+    family.agreements.map(t=>'<p>'+esc(t.carrier+' · '+t.counts[0]+' of '+counted(t.counts[1],'comparison','agree')+' · '+t.domain)+'</p>').join('') : ''
   const source = ({text,dated,publication,replacements,requires,mapping}) => {
     const url = publication?.url
     const credit = publication ? link(url,publication.title+(publication.at?' · '+publication.at:'')) : 'Functorium'

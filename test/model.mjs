@@ -351,7 +351,7 @@ if (hasLayers) {
     }
   }
   const trials=Object.values(slotsByName).flatMap(s=>s.trials)
-  const trial=(head,law,...methods)=>trials.find(t=>t.domain.startsWith(head+' ·') &&
+  const trial=(head,law,...methods)=>trials.find(t=>t.domain.carrier===head &&
     t.law.lawName===law && t.methods.join('/')===methods.join('/'))
   assert.equal(trial('IO','Invariant zero','Plus.zero','Inplus.reject').failure,null)
   assert.match(trial('IO','Agreement with Alternative','Plus.zero','Alternative.empty').failure,/ErrorCall.*≠.*IOException/)
@@ -364,7 +364,7 @@ if (hasLayers) {
   }
   for(const [experiment,pass] of Object.entries({'cofree-old':false,'cofree-repair':true,'map-unit':true,'map-partial-unit':false}))
     assert.equal(catalogue.findings.experiments[experiment].counterexample===null,pass)
-  const atList=(m,n)=>trials.find(t=>t.methods[0]===m&&t.domain.startsWith('[] ')&&t.law.lawName===n)
+  const atList=(m,n)=>trials.find(t=>t.methods[0]===m&&t.domain.carrier==='[]'&&t.law.lawName===n)
   for(const m of ['Applicative.pure','Repeat.repeat','Apply.<.>','Zip.zip']) assert.equal(atList(m,'Naturality').failure,null)
   assert(atList('Apply.<.>','Diagonal').failure)
   assert.equal(atList('Zip.zip','Diagonal').failure,null)

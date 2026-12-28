@@ -3,6 +3,7 @@
 -- different names. All predicates come from the checked book terms.
 module Functorium.SlotTrials (compileTrials, Trial(..), shape, Shape(..), label, variance) where
 
+import Control.Applicative ((<|>))
 import Control.Exception (ErrorCall(..), throwIO, evaluate, try)
 import Control.Monad (forM,filterM)
 import Data.List (find,nub)
@@ -10,7 +11,7 @@ import Data.Maybe (catMaybes)
 import Functorium.Domains
 import qualified Functorium.Ty as Tyslot
 import qualified Functorium.LawTypes as Tys
-import Data.Aeson (FromJSON,ToJSON)
+import Data.Aeson (FromJSON(..),ToJSON(..),object,withObject,(.:),(.=))
 import GHC.Generics (Generic)
 import Data.Text (Text)
 import qualified Data.Text as T
@@ -48,12 +49,30 @@ shape k = lookup (role k) [(role p,s) | (p,s)<-
 label :: S.Method -> Text
 label (c,m) = D.classLabel c <> "." <> m
 
-data Trial = Trial [Text] Text LawRef Text Int (Maybe Text) (Maybe Text) deriving Generic
+-- Keep finite cardinalities numeric, as in a shape trial. Qualifiers
+-- restrict or extend the enumeration without changing its shape count.
+data TrialDomain = TrialDomain Text (Either Int Text) [Text] (Maybe Int)
+instance ToJSON TrialDomain where
+  toJSON (TrialDomain carrier extent more limit) = object
+    ["carrier" .= carrier, "bound" .= either toJSON toJSON extent,
+     "qualifiers" .= more, "innerLimit" .= limit]
+instance FromJSON TrialDomain where
+  parseJSON = withObject "slot domain" $ \o -> TrialDomain <$> o .: "carrier"
+    <*> ((Left <$> o .: "bound") <|> (Right <$> o .: "bound"))
+    <*> o .: "qualifiers" <*> o .: "innerLimit"
+
+qualify :: TrialDomain -> [Text] -> TrialDomain
+qualify (TrialDomain carrier extent _ limit) more = TrialDomain carrier extent more limit
+
+innerLimit :: Int
+innerLimit = 4
+
+data Trial = Trial [Text] TrialDomain LawRef Text Int (Maybe Text) (Maybe Text) deriving Generic
 instance ToJSON Trial
 instance FromJSON Trial
 
 type Inputs x = [(Text,x)]
-data Cases f = Cases Text (Inputs (f Int)) (Inputs (f (f Int))) (forall a. f a -> IO (View a))
+data Cases f = Cases TrialDomain (Inputs (f Int)) (Inputs (f (f Int))) (forall a. f a -> IO (View a))
 
 -- Label each position once, including across different inner shapes.
 -- A family of inner shapes is precisely the data a generic bind needs.
@@ -68,11 +87,11 @@ cases name (Domain bound shapes see) = do
                | ((outer,_),Skeleton n make) <- zip flat shapes
                , row <- sequence (replicate n (zip (map fst flat) shapes))
                , let sizes = [k | (_,Skeleton k _) <- row]
-               , sum sizes <= 4
+               , sum sizes <= innerLimit
                , let offsets = scanl (+) 0 sizes]
       assign (_,Skeleton _ build) i = build [i..]
-  let extent = maybe ("all shapes (n = " <> render (length shapes) <> ")") id bound
-  pure (Cases (name <> " · " <> extent) flat nested see)
+      extent = maybe (Left (length shapes)) Right bound
+  pure (Cases (TrialDomain name extent [] Nothing) flat nested see)
 
 render :: Show a => a -> Text
 render = T.pack . show
@@ -85,7 +104,7 @@ describeView (View cut form positions) = T.unwords $
 cross :: Inputs a -> Inputs b -> Inputs (a,b)
 cross xs ys = [(i <> " / " <> j,(x,y)) | (i,x) <- xs,(j,y) <- ys]
 
-run :: (Show a, Eq a) => [Text] -> Text -> (r -> IO (View a)) -> Inputs x -> (x -> Sides f r) -> IO Trial
+run :: (Show a, Eq a) => [Text] -> TrialDomain -> (r -> IO (View a)) -> Inputs x -> (x -> Sides f r) -> IO Trial
 run ms domain see xs test = case xs of
   [] -> error "Empty shape domain"
   (_,x):_ -> do
@@ -143,19 +162,19 @@ ordinary extra (Cases d xs _ see) fs =
                    pure (length ws > length vs)
              productLike <- if unbounded then or <$> mapM (expands . snd) xs else pure False
              ys <- if productLike then filterM (occupied . snd) xs else pure xs
-             let bound = if length ys < length xs then ", nonempty arguments only" else ""
-             run [m,n] (d <> bound) see ys (B.observe_Pair_LeftUnit p u (0::Int)),
+             let bound = ["nonempty arguments only" | length ys < length xs]
+             run [m,n] (qualify d bound) see ys (B.observe_Pair_LeftUnit p u (0::Int)),
            run [m,n] d see xs (\x -> B.observe_Pair_RightUnit p u x (0::Int))]
           | Pairing m p <- fs, Unit n u <- fs]
   where
-    choiceDomain = T.intercalate ", " (d:map fst extra)
+    choiceDomain = qualify d (map fst extra)
     occupied x = do View _ _ vs <- see x; pure (not (null vs))
     one = [("point",0 :: Int)]
     both = cross [(i,Left <$> x) | (i,x)<-xs] [(i,Right <$> x) | (i,x)<-xs]
 
 joins :: Tys.Bind f => Check f
-joins (Cases d _ nested see) fs =
-  [run [m] (d <> ", ≤4 inner positions in total") see (cross nested nested)
+joins (Cases (TrialDomain carrier extent more _) _ nested see) fs =
+  [run [m] (TrialDomain carrier extent more (Just innerLimit)) see (cross nested nested)
      (uncurry (B.observe_Bind_Pairing p)) | Pairing m p <- fs]
 
 duplicates :: Tys.Comonad f => Check f
@@ -179,13 +198,13 @@ choiceAgreement m n extra (Cases d xs _ see) _ =
   [run [m,n] domain see (cross actions actions)
       (\(x,y) -> fmap (\op -> op x y) B.observe_Alt_AgreementWithAlternative)]
   where actions = xs ++ extra
-        domain = T.intercalate ", " (d:map fst extra)
+        domain = qualify d (map fst extra)
 
 -- Test the proposed replacement, keeping choice fixed. Distinct
 -- exceptions distinguish right identities even without a result.
 replaceZero :: Functor f => Inputs (f Int) -> Text -> Text -> Check f
 replaceZero actions m n (Cases d _ _ see) fs =
-  [run [m,n] (T.intercalate ", " (d:map fst actions)) see actions (B.observe_Sum_RightUnit p z)
+  [run [m,n] (qualify d (map fst actions)) see actions (B.observe_Sum_RightUnit p z)
    | Choice k p <- fs,k==m,Empty l _ z <- fs,l==n]
 
 throws :: Inputs (IO Int)

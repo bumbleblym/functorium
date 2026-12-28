@@ -110,7 +110,7 @@ const byLaw=ref=>JSON.stringify(lawAddress(ref))
 const observed=Map.groupBy(c.lawCases,t=>byLaw(t.law))
 const samples=new Map(lawBook.trials.map(([ref,heads])=>[byLaw(ref),heads]))
 const trials=Object.values(slots).flatMap(s=>s.trials)
-const trialIndex=new Map(trials.map(t=>[JSON.stringify([t.domain.split(' · ')[0],t.law.lawName,...t.methods]),t]))
+const trialIndex=new Map(trials.map(t=>[JSON.stringify([t.domain.carrier,t.law.lawName,...t.methods]),t]))
 const outcomes=([subject,name])=>c.lawSources[subject]?.status[name]??c.lawCredits[subject][name]
 export function result(address) {
   const k=JSON.stringify(address)

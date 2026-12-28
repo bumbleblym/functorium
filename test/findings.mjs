@@ -9,26 +9,42 @@ import {novel,upstream,road} from './reviewed.mjs'
 import {card,itinerary,matches,levelHeader,milestone} from '../dist/elevator.js'
 import {findingViews, readRoute, writeRoute} from '../dist/model.js'
 import {review} from './citations.mjs'
-import {counted,esc,shapeRow} from '../dist/markup.js'
+import {proposalDetails} from '../dist/hierarchy.js'
+import {counted,esc,shapeRow,trialDomain} from '../dist/markup.js'
 
 // Inspect all counts in the delivered cards (including folds) and route
 // text. Checking the helper alone would miss a caller that bypassed it.
-// Inspect whole count labels, including compound nouns. Delimit them by
-// layout punctuation, so numbers in formulae and source code aren't labels.
+// Find numeric noun phrases anywhere in prose, without a vocabulary of
+// nouns or a separator convention. Skip Haskell spans and the second
+// dimension of products ("2 × 2 grid"). A range uses its upper endpoint.
 function agreementOfCounts(line){
-  const phrases=/(?:^| · | — |\ball |\bof |\n)≤?(\d+) ([a-z]+(?: [a-z]+)*?)(?: (agree|differ)(s?))?(?=$|[ ·]*[·—]|\n)/g
+  const phrases=/(?<!× )\b(\d+)\s+(?!(?:and|or|to|over|of|with|in|modulo)\b)(?:(?:[a-z]+(?:ing|ed)|new|inner|input|more|parallel|instance)\s+(?!(?:agrees?|differs?|in|of|and)\b))?([a-z]+)\b(?:\s+(agree|differ)(s?)\b)?/g
   for(const [phrase,n,noun,verb,ending] of line.matchAll(phrases)){
     assert.equal(noun.endsWith('s'),Number(n)!==1,phrase)
     if(verb)assert.equal(ending,Number(n)===1?'s':'',phrase)
   }
 }
-for(const n of [0,1,2,11])agreementOfCounts(counted(n,'new label','agree'))
-for(const bad of ['all 1 shapes','2 new label','1 label agree','0 labels agrees'])
+for(const n of [0,1,2,11])agreementOfCounts('Run with '+counted(n,'new label','agree')+' here.')
+for(const bad of ['all 1 shapes','2 new label','1 label agree','0 labels agrees',
+                  'Try with 1 rows in the sample.', 'After 2 row, stop.', 'With 1 parallel pairs left'])
   assert.throws(()=>agreementOfCounts(bad))
 const domains=c.lawBook.shapeTrials.map(t=>text(shapeRow(t)))
-assert(domains.some(row=>row.includes(' · all 1 shape · ')))
-assert(domains.some(row=>row.includes(' · all 2 shapes · ')))
-for(const row of domains)agreementOfCounts(row)
+const slots=Object.values(c.atlas.parallel.slots).flatMap(s=>s.trials.map(t=>trialDomain(t.domain)))
+for(const labels of [domains,slots]){
+  assert(labels.some(row=>/ · all 1 shape\b/.test(row)))
+  assert(labels.some(row=>/ · all 2 shapes\b/.test(row)))
+  for(const row of labels)agreementOfCounts(row)
+}
+
+// Inspect the actual Orion paragraphs as well as the domain formatter.
+// Keeping elements separate avoids joining a date or a code sample to a
+// noun at the start of the next block.
+for(const [id,slot] of Object.entries(c.atlas.parallel.slots)){
+  const html=proposalDetails(id,()=>'')
+  const paragraphs=new Set(Array.from(html.matchAll(/<(p|small)>(.*?)<\/\1>/gs),m=>text(m[2])))
+  for(const t of slot.trials)assert(paragraphs.has(trialDomain(t.domain)))
+  for(const p of paragraphs)agreementOfCounts(p)
+}
 
 const expected=new Set(),errata=new Set(),roadmap=new Set()
 const {atlas,findings,lawBook,concepts}=c
@@ -234,7 +250,7 @@ function audit(records){
     }
     for(const mode of r.pages){
       const html=card(r,mode,actual)
-      agreementOfCounts(text(html))
+      agreementOfCounts(text(html.replace(/<code\b[^>]*>.*?<\/code>/gs,'')))
       assert(html.includes('data-finding="'+esc(r.id)+'"') && html.includes('href="'+esc(r.href)+'"'))
       if(r.source)assert(html.includes('href="'+esc(r.source[1])+'"')&&html.includes(esc(r.source[0])))
       assert(!html.includes('undefined')&&!html.includes('[object Object]'),r.id)

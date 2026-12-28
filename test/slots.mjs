@@ -5,7 +5,7 @@ import { carriers, expected } from './slot-matrix.mjs'
 const {slots}=catalogue.atlas.parallel
 const trials=Object.values(slots).flatMap(s=>s.trials)
 const key=t=>t.methods.join(' & ')+' / '+t.law.lawOwner.set+' / '+t.law.lawName
-const carrier=t=>t.domain.split(' · ')[0]
+const carrier=t=>t.domain.carrier
 const code={count:'C',shape:'S',positions:'P',exception:'!',Bounded:'+',Prefix:'~'}
 
 function audit(tests) {
