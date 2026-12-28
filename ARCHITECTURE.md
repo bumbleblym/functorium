@@ -716,14 +716,16 @@ bag can therefore have several display signatures.
 
 Mondrian groups by claim kind. Bifrost uses the same ascent and takes
 its stops from the [journey](src/Functorium/journey.json). Each reached
-milestone names the topics and views it introduced. View identifiers
-link to the pages independently of any changed declarations. A reviewed
-path and marker identify the first commit on main that reached the
-milestone. Its commit date appears beside the name. Its revision pins the
-full change and the internal definition index, computed from postimage
-line spans with external diff and text conversion disabled. Dependencies
-precede their users and dates never go backwards. Planned stops have no
-date and link to the open questions and empty cells they address.
+milestone names the topics and views it introduced. A reviewed path and
+marker identify the first commit on main that reached the milestone.
+Stops follow first-parent history, even on the same day. Prerequisites
+come first. The commit date appears beside the name. The revision pins
+the full change and the internal definition index, computed from postimage
+line spans with external diff and text conversion disabled. Each view
+belongs to the first pinned stop whose changed view registry includes it.
+This credits Star Chart with the three pages as a group, including Errata,
+which also appeared in an earlier, unpinned prototype. Planned stops have
+no date and link to the open questions and empty cells they address.
 
 An IO observation records each action's trace and result or exception
 independently. Two thrown exceptions agree only with matching traces,

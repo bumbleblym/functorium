@@ -970,6 +970,41 @@ export const road = {
     ],
     "text": "08 / Reached Double Exposure 2026-12-26 Overlay the documented and proposed hierarchies from Invariant to Phantom. ComonadApply and its parents · Fallback and left catch View revision e413298 ↗︎"
   },
+  "proving-ground": {
+    "requires": [
+      "crucible",
+      "double-exposure"
+    ],
+    "unlocks": [],
+    "revision": "fa9b54bc1a5932ff81f6f810d5495f28fa1a0d19",
+    "entities": [
+      "src/Functorium/Hierarchy.hs:137 project",
+      "src/Functorium/Model.hs:223 classTerms",
+      "src/Functorium/Model.hs:235 hierarchy",
+      "src/Functorium/Model.hs:221 lawAssessment",
+      "src/Functorium/Model.hs:229 projection",
+      "src/Functorium/Model.hs:134 schemaVersion",
+      "src/laws/Functorium/Law/Reading.hs:564 Decision",
+      "src/laws/Functorium/Law/Reading.hs:191 Derivation",
+      "src/laws/Functorium/Law/Reading.hs:559 Finding",
+      "src/laws/Functorium/Law/Reading.hs:212 WitnessScope",
+      "src/laws/Functorium/Law/Reading.hs:570 atCarrier",
+      "src/laws/Functorium/Law/Reading.hs:589 decisions",
+      "src/laws/Functorium/Law/Reading.hs:197 derives",
+      "src/laws/Functorium/Law/Reading.hs:194 instance",
+      "src/laws/Functorium/Law/Reading.hs:575 mappingLevel",
+      "src/laws/Functorium/Law/Reading.hs:464 validateContent",
+      "src/laws/Functorium/Law/Reading.hs:656 validateEvidence",
+      "src/laws/Functorium/Law/Typed.hs:36 bookTerms",
+      "src/laws/Functorium/Laws.hs:30 audited",
+      "web/app.js:288 lawList",
+      "web/laws.js:3 projectCatalogue",
+      "web/laws.js:254 projectInteractions",
+      "web/laws.js:222 proves",
+      "web/laws.js:242 witnessResult"
+    ],
+    "text": "09 / Reached Proving Ground 2026-12-27 Scope results to carriers and models. Check the steps of each proof. Equality derivations for class laws · Alt left catch on lists and Maybe View revision fa9b54b ↗︎"
+  },
   "provenance": {
     "requires": [
       "scriptorium",
@@ -1047,45 +1082,12 @@ export const road = {
       "web/laws.js:4 projectCatalogue",
       "web/laws.js:8 projectViews"
     ],
-    "text": "09 / Reached Provenance 2026-12-27 Trace assertions back to a reading and separate them from computed outcomes. Applicative identity and composition · ComonadApply duplication reported for NonEmpty and Tree View revision aad0658 ↗︎"
-  },
-  "proving-ground": {
-    "requires": [
-      "provenance"
-    ],
-    "unlocks": [],
-    "revision": "fa9b54bc1a5932ff81f6f810d5495f28fa1a0d19",
-    "entities": [
-      "src/Functorium/Hierarchy.hs:137 project",
-      "src/Functorium/Model.hs:223 classTerms",
-      "src/Functorium/Model.hs:235 hierarchy",
-      "src/Functorium/Model.hs:221 lawAssessment",
-      "src/Functorium/Model.hs:229 projection",
-      "src/Functorium/Model.hs:134 schemaVersion",
-      "src/laws/Functorium/Law/Reading.hs:564 Decision",
-      "src/laws/Functorium/Law/Reading.hs:191 Derivation",
-      "src/laws/Functorium/Law/Reading.hs:559 Finding",
-      "src/laws/Functorium/Law/Reading.hs:212 WitnessScope",
-      "src/laws/Functorium/Law/Reading.hs:570 atCarrier",
-      "src/laws/Functorium/Law/Reading.hs:589 decisions",
-      "src/laws/Functorium/Law/Reading.hs:197 derives",
-      "src/laws/Functorium/Law/Reading.hs:194 instance",
-      "src/laws/Functorium/Law/Reading.hs:575 mappingLevel",
-      "src/laws/Functorium/Law/Reading.hs:464 validateContent",
-      "src/laws/Functorium/Law/Reading.hs:656 validateEvidence",
-      "src/laws/Functorium/Law/Typed.hs:36 bookTerms",
-      "src/laws/Functorium/Laws.hs:30 audited",
-      "web/app.js:288 lawList",
-      "web/laws.js:3 projectCatalogue",
-      "web/laws.js:254 projectInteractions",
-      "web/laws.js:222 proves",
-      "web/laws.js:242 witnessResult"
-    ],
-    "text": "10 / Reached Proving Ground 2026-12-27 Scope results to carriers and models. Check the steps of each proof. Equality derivations for class laws · Alt left catch on lists and Maybe View revision fa9b54b ↗︎"
+    "text": "10 / Reached Provenance 2026-12-27 Trace assertions back to a reading and separate them from computed outcomes. Applicative identity and composition · ComonadApply duplication reported for NonEmpty and Tree View revision aad0658 ↗︎"
   },
   "menagerie": {
     "requires": [
-      "proving-ground"
+      "proving-ground",
+      "provenance"
     ],
     "unlocks": [],
     "revision": "05f6df5337a728f5c743242cf40a5bce8f7afde0",

@@ -136,21 +136,59 @@ def changed_paths(rev):
     return git('diff', '--no-ext-diff', '--no-textconv', '--no-renames', '--name-only', rev + '^', rev).splitlines()
 
 
-def verify_dates(stops):
-    previous = ''
+@lru_cache(maxsize=None)
+def commit_order():
+    return {rev: i for i, rev in enumerate(git('rev-list', '--first-parent', '--reverse', 'HEAD').splitlines())}
+
+
+@lru_cache(maxsize=None)
+def registered_views(rev):
+    """Read the literal registry at the changed declaration, without executing old code."""
+    keys = []
+    for path, names in changed_entities(rev).items():
+        if 'findingViews' not in names:
+            continue
+        lines = git('show', rev + ':' + path).splitlines()
+        declaration = '\n'.join(lines[names['findingViews'] - 1:])
+        registry = re.match(r'export\s+const\s+findingViews\s*=\s*\{([^}]*)\}', declaration)
+        if not registry:
+            raise ValueError('Unsupported view declaration in ' + rev)
+        for field in registry[1].strip().rstrip(',').split(','):
+            item = re.fullmatch(r"""\s*(\w+)\s*:\s*(['"])[^'"]+\2\s*""", field)
+            if not item or item[1] in keys:
+                raise ValueError('Invalid or duplicate view in ' + rev)
+            keys.append(item[1])
+    return keys
+
+
+def introductions_by_stop(stops):
+    # A view belongs to the first pinned registry that includes it.
+    seen = set()
+    for stop in stops:
+        if stop['reached']:
+            keys = registered_views(stop['revision'])
+            yield stop, [key for key in keys if key not in seen]
+            seen.update(keys)
+
+
+def verify_history(stops):
+    order = commit_order()
+    previous = -1
     for stop in stops:
         if stop['reached']:
             rev = first_reached(**stop['first'])
             if rev != stop['revision'] or commit_date(rev) != stop.get('date'):
                 raise ValueError('Wrong first appearance or date for ' + stop['id'])
-            if stop['date'] < previous:
+            if order[rev] < previous:
                 raise ValueError('Journey runs backwards at ' + stop['id'])
-            previous = stop['date']
+            previous = order[rev]
         elif 'date' in stop or 'revision' in stop:
             raise ValueError('Unreached milestone has a date or revision')
 
 
-def verify_changes(stop):
+def verify_changes(stop, views):
+    if stop.get('views', []) != views:
+        raise ValueError('Wrong historical views at ' + stop['id'])
     rev = stop['revision']
     paths = changed_paths(rev)
     if not stop.get('entities') or stop['entities'] != changed_entities(rev):
@@ -161,36 +199,38 @@ def verify_changes(stop):
 
 def check_changes():
     stops = json.loads(Path('src/Functorium/journey.json').read_text())['milestones']
-    verify_dates(stops)
+    verify_history(stops)
     first, second = stops[:2]
     later = next(m for m in stops if m.get('date', '') > first['date'])
-    for bad in ([later, first], [dict(first, date=later['date'])],
+    same_day = next([b, a] for a, b in zip(stops, stops[1:])
+                    if a['reached'] and a['date'] == b.get('date') and a['revision'] != b['revision'])
+    for bad in (same_day, [later, first], [dict(first, date=later['date'])],
                 [dict(first, revision=second['revision'], date=second['date'])],
                 [dict(first, reached=False)]):
         try:
-            verify_dates(bad)
+            verify_history(bad)
         except ValueError:
             continue
         raise AssertionError('Accepted a later revision, wrong date or backwards journey')
-    for m in stops:
-        if m['reached']:
-            verify_changes(m)
-            topics = m['introduced'] + m.get('views', [])
-            if not topics or not all(t.strip() for t in topics):
-                raise ValueError('Missing historical introduction at ' + m['id'])
-            # The index and path check must ignore even a failing diff driver.
-            if not m['requires']:
-                with patch.dict(os.environ, GIT_EXTERNAL_DIFF='false'):
-                    changed_entities.cache_clear()
-                    changed_paths.cache_clear()
-                    verify_changes(m)
-            for bad in (dict(m, changed=m['changed'][1:]),
-                        dict(m, entities={**m['entities'], 'invented.hs': {'invented': 1}})):
-                try:
-                    verify_changes(bad)
-                except ValueError:
-                    continue
-                raise AssertionError('Accepted an invented or missing change at ' + m['id'])
+    for m, views in introductions_by_stop(stops):
+        verify_changes(m, views)
+        topics = m['introduced'] + m.get('views', [])
+        if not topics or not all(t.strip() for t in topics):
+            raise ValueError('Missing historical introduction at ' + m['id'])
+        # The index and path check must ignore even a failing diff driver.
+        if not m['requires']:
+            with patch.dict(os.environ, GIT_EXTERNAL_DIFF='false'):
+                changed_entities.cache_clear()
+                changed_paths.cache_clear()
+                verify_changes(m, views)
+        for bad in (dict(m, views=views[1:] if views else ['invented']),
+                    dict(m, changed=m['changed'][1:]),
+                    dict(m, entities={**m['entities'], 'invented.hs': {'invented': 1}})):
+            try:
+                verify_changes(bad, views)
+            except ValueError:
+                continue
+            raise AssertionError('Accepted an invented or missing change at ' + m['id'])
 
 
 def history():
@@ -229,6 +269,12 @@ if __name__ == '__main__':
                 rev = first_reached(**m['first'])
                 m.update(revision=rev, date=commit_date(rev), changed=changed_paths(rev),
                          entities=changed_entities(rev))
+        order = commit_order()
+        data['milestones'].sort(key=lambda m: order[m['revision']] if m['reached'] else len(order))
+        for m, views in introductions_by_stop(data['milestones']):
+            m.pop('views', None)
+            if views:
+                m['views'] = views
         path.write_text(json.dumps(data, indent=2, ensure_ascii=False)+'\n')
         check_changes()
         sys.exit()

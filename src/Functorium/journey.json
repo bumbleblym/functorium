@@ -1332,6 +1332,84 @@
       ]
     },
     {
+      "id": "proving-ground",
+      "title": "Proving Ground",
+      "summary": "Scope results to carriers and models. Check the steps of each proof.",
+      "reached": true,
+      "requires": [
+        "crucible",
+        "double-exposure"
+      ],
+      "unlocks": [],
+      "first": {
+        "path": "src/laws/Functorium/Law/Reading.hs",
+        "marker": "data Derivation = Reflexivity"
+      },
+      "revision": "fa9b54bc1a5932ff81f6f810d5495f28fa1a0d19",
+      "date": "2026-12-27",
+      "changed": [
+        "ARCHITECTURE.md",
+        "DESIGN.md",
+        "LAW.md",
+        "TESTING.md",
+        "src/Functorium/Hierarchy.hs",
+        "src/Functorium/Model.hs",
+        "src/laws/Functorium/Law/Reading.hs",
+        "src/laws/Functorium/Law/Typed.hs",
+        "src/laws/Functorium/Laws.hs",
+        "test/Main.hs",
+        "test/atlas.mjs",
+        "test/render.py",
+        "web/app.js",
+        "web/laws.js",
+        "web/style.css"
+      ],
+      "entities": {
+        "src/Functorium/Hierarchy.hs": {
+          "project": 137
+        },
+        "src/Functorium/Model.hs": {
+          "schemaVersion": 134,
+          "lawAssessment": 221,
+          "classTerms": 223,
+          "projection": 229,
+          "hierarchy": 235
+        },
+        "src/laws/Functorium/Law/Reading.hs": {
+          "Derivation": 191,
+          "instance": 194,
+          "derives": 197,
+          "WitnessScope": 212,
+          "validateContent": 464,
+          "Finding": 559,
+          "Decision": 564,
+          "atCarrier": 570,
+          "mappingLevel": 575,
+          "decisions": 589,
+          "validateEvidence": 656
+        },
+        "src/laws/Functorium/Law/Typed.hs": {
+          "bookTerms": 36
+        },
+        "src/laws/Functorium/Laws.hs": {
+          "audited": 30
+        },
+        "web/app.js": {
+          "lawList": 288
+        },
+        "web/laws.js": {
+          "projectCatalogue": 3,
+          "proves": 222,
+          "witnessResult": 242,
+          "projectInteractions": 254
+        }
+      },
+      "introduced": [
+        "Equality derivations for class laws",
+        "Alt left catch on lists and Maybe"
+      ]
+    },
+    {
       "id": "provenance",
       "title": "Provenance",
       "summary": "Trace assertions back to a reading and separate them from computed outcomes.",
@@ -1464,89 +1542,13 @@
       ]
     },
     {
-      "id": "proving-ground",
-      "title": "Proving Ground",
-      "summary": "Scope results to carriers and models. Check the steps of each proof.",
-      "reached": true,
-      "requires": [
-        "provenance"
-      ],
-      "unlocks": [],
-      "first": {
-        "path": "src/laws/Functorium/Law/Reading.hs",
-        "marker": "data Derivation = Reflexivity"
-      },
-      "revision": "fa9b54bc1a5932ff81f6f810d5495f28fa1a0d19",
-      "date": "2026-12-27",
-      "changed": [
-        "ARCHITECTURE.md",
-        "DESIGN.md",
-        "LAW.md",
-        "TESTING.md",
-        "src/Functorium/Hierarchy.hs",
-        "src/Functorium/Model.hs",
-        "src/laws/Functorium/Law/Reading.hs",
-        "src/laws/Functorium/Law/Typed.hs",
-        "src/laws/Functorium/Laws.hs",
-        "test/Main.hs",
-        "test/atlas.mjs",
-        "test/render.py",
-        "web/app.js",
-        "web/laws.js",
-        "web/style.css"
-      ],
-      "entities": {
-        "src/Functorium/Hierarchy.hs": {
-          "project": 137
-        },
-        "src/Functorium/Model.hs": {
-          "schemaVersion": 134,
-          "lawAssessment": 221,
-          "classTerms": 223,
-          "projection": 229,
-          "hierarchy": 235
-        },
-        "src/laws/Functorium/Law/Reading.hs": {
-          "Derivation": 191,
-          "instance": 194,
-          "derives": 197,
-          "WitnessScope": 212,
-          "validateContent": 464,
-          "Finding": 559,
-          "Decision": 564,
-          "atCarrier": 570,
-          "mappingLevel": 575,
-          "decisions": 589,
-          "validateEvidence": 656
-        },
-        "src/laws/Functorium/Law/Typed.hs": {
-          "bookTerms": 36
-        },
-        "src/laws/Functorium/Laws.hs": {
-          "audited": 30
-        },
-        "web/app.js": {
-          "lawList": 288
-        },
-        "web/laws.js": {
-          "projectCatalogue": 3,
-          "proves": 222,
-          "witnessResult": 242,
-          "projectInteractions": 254
-        }
-      },
-      "introduced": [
-        "Equality derivations for class laws",
-        "Alt left catch on lists and Maybe"
-      ]
-    },
-    {
       "id": "menagerie",
       "title": "Menagerie",
       "summary": "Infer families of operation slots from the atlas and vary a class over those slots.",
       "reached": true,
       "requires": [
-        "proving-ground"
+        "proving-ground",
+        "provenance"
       ],
       "unlocks": [],
       "first": {
@@ -1762,11 +1764,6 @@
         "watershed"
       ],
       "unlocks": [],
-      "views": [
-        "mondrian",
-        "bifrost",
-        "errata"
-      ],
       "first": {
         "path": "web/model.js",
         "marker": "mondrian:'Mondrian'"
@@ -1835,7 +1832,12 @@
           "move": 79
         }
       },
-      "introduced": []
+      "introduced": [],
+      "views": [
+        "mondrian",
+        "bifrost",
+        "errata"
+      ]
     },
     {
       "id": "harbour",
