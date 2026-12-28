@@ -2402,7 +2402,8 @@ def check_stage(page):
           }
           if (header.some((r,i)=>r.left<(i?header[i-1].right:0) || r.right>innerWidth+.1 ||
               Math.abs(r.top+r.bottom-top.top-top.bottom)>1.1)) return error('header overlap')
-          if (nav.map(b=>b.id).join()!=='toOperations,toOrion,toCompare,toFindings' || nav.some(b=>!b.textContent.trim() ||
+          if (nav.map(b=>b.id).join()!=='toOperations,toOrion,toCompare,toFindings' ||
+              nav.map(b=>b.textContent.trim()).join()!=="Atlas,Orion,Gemini,Frontier" || nav.some(b=>!b.textContent.trim() ||
               b.scrollWidth>b.clientWidth+1 || (innerWidth<=780 &&
               (parseFloat(getComputedStyle(b).fontSize)<11 || box(b.querySelector('svg')).width<18))))
             return error('navigation')

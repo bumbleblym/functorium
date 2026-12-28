@@ -116,7 +116,7 @@ function defText(d){
  return codeBlock(d.def, 'definition')+notes.map(note=>'<p class="note">'+fmt(note)+'</p>').join('')
 }
 // A presentation can share a graph slot with a class, but it has no
-// declaration or instances of its own. Keep that distinction in Compare.
+// declaration or instances of its own. Keep that distinction in Gemini.
 const sections = [
   { key: 'def', title: 'Minimal definition', presentation: 'Presentation',
     mixed: 'Definition and presentation', icon: 'code', render: defText },
@@ -1021,10 +1021,10 @@ function guide(){
  '<p><b>Dashed arrows</b> show conceptual extensions. For example, compatible bind can be extended with pure, but Bind is not a superclass of Monad. Analogies appear in Relationships. The atlas lists the classes that provide each operation and unit.</p>'+
  '<h3>Proposed hierarchy</h3><p>Switch layers without moving the classes. Choose a class to inspect each arrow and its previous level. Dimmed, struck-through names are proposed removals. Optics arrows mean “works as”.</p>'+
  '<p>Short dashes mark proposals. Longer dashes mark shared operation types, alternating dashes mark mapped laws, and heavy lines mark support for a named interpretation. An example can disprove agreement in another model.</p>'+
- '<h3>Findings</h3><p>Travel upwards from carriers to parallels. Select the lift or the star path to jump. A Reproduces badge links to a source that already states the result. Related work covers part of it. A checked result applies to the displayed inputs. Open a finding’s level number to share it. Errata pairs the readings with their corrections, and Bifrost places open questions beside the milestones they await.</p>'+
+ '<h3>Frontier</h3><p>Travel upwards from carriers to parallels. Select the lift or the star path to jump. A Reproduces badge links to a source that already states the result. Related work covers part of it. A checked result applies to the displayed inputs. Open a finding’s level number to share it. Errata pairs the readings with their corrections, and Bifrost places open questions beside the milestones they await.</p>'+
  '<h3>Operation slices</h3><p>Open the dropdown showing the current slice to switch slices. A solid underline on the cube marks a supplied operation. A dotted underline marks a unit alone. Select an operation to highlight its providers in Orion. Matching types can have different implementations.</p>'+
  '<h3>Pages and libraries</h3><p>Pages group classes by the kind of their parameter. Branches frame operation families, including inherited methods. Highlighted labels are members. Outlines mark their prerequisites. Use Libraries to filter the Haskell hierarchy by package. Faint dashed outlines mark filtered classes. A selected path keeps its prerequisites visible across packages.</p>'+
- '<h3>Equivalent presentations</h3><p>Switch presentations in the details panel. A ≃ label marks a presentation sharing its class’s position. The arrows always refer to the named class. Search and Compare include both forms and classes.</p>'+
+ '<h3>Equivalent presentations</h3><p>Switch presentations in the details panel. A ≃ label marks a presentation sharing its class’s position. The arrows always refer to the named class. Search and Gemini include both forms and classes.</p>'+
  '<h3>Controls</h3><p>Drag to pan, scroll or pinch to zoom. Select the zoom percentage to return to the selected class. Press <kbd>0</kbd> to fit, <kbd>/</kbd> to search or <kbd>Esc</kbd> to close a panel. Share the URL to include your selection and filters.</p>'+
  '<h3>Sources and notation</h3><p>Each module name opens its own Haddock documentation. Definitions show one minimal implementation path with alternatives below it. Presentations are derived interfaces. Laws include defining equations and coherence checks, with equality understood extensionally. Examples show expected results in GHCi.</p>'+
  '<div class="sources">'+Object.values(sourceRoots).map(v=>'<a target="_blank" rel="noopener noreferrer" href="https://hackage-content.haskell.org/package/'+v+'">'+v+icon('external')+'</a>').join('')+papers.map(p=>'<a target="_blank" rel="noopener noreferrer" href="'+esc(p.url)+'">'+esc(p.title)+icon('external')+'</a>').join('')+'</div></div>');

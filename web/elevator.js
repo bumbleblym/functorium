@@ -119,7 +119,7 @@ export function showFindings(root,{mode,finding}){
   root.onscroll=root.ontouchstart=root.onwheel=null
   root._viewSize?.disconnect()
   root.innerHTML=`${symbols}<div class="findInner"><div class="findHead">
-    <nav class="findTabs" aria-label="Findings">
+    <nav class="findTabs" aria-label="Frontier">
     ${Object.entries(findingViews).map(([key,label])=>'<a href="#'+key+'" '+(key===mode?'aria-current="page"':'')+'>'+label+'</a>').join('')}
     </nav>
     ${single?'<a href="#'+mode+'">← All findings</a>':`<div class="findFilters">

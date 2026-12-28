@@ -91,7 +91,7 @@ operation and three directions together on narrow displays.
 - Pages choose the kind of parameter, Libraries the declaring package and Branches the operations. Keep signature bags inside the family menu. In Composition, distinguish an inheritor of `join` from a prerequisite brought along for context.
 - Pair Product with One and Sum with Zero. Each is an operation slot. A list admits both cartesian and pointwise pairing, and both singleton and repeated units. Leave all the fillers visible. Give a refinement a class when it adds a law, such as ZipPair’s diagonal or UnitalSum’s two identities.
 
-**Findings**
+**Frontier**
 
 - Lead with findings. Group consequences and separating carriers under one headline. Credit earlier results by name, with direct links. A partial precedent stays visible as related work. Show a documented law when it fails and name the affected instances. Keep declarations, tables and passing tests available from Atlas and Orion.
 - Diagnose a broken agreement one carrier at a time. A coherent repair preserving the carrier’s meaning and its other instances points to an instance bug. If none exists, even one natural carrier marks a boundary.
