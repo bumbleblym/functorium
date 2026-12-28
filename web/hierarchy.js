@@ -47,9 +47,12 @@ function read(passages, publication) {
         case 'introduce':
           proposedOn.set(a,row)
           candidates.set(a,{alias:b,kind:Object.hasOwn(bases,a)?'Operation slot':'Proposed class'})
-          link('class/'+a,[a],a)
+          link((Object.hasOwn(bases,a)?'slot/':'class/')+a,[a],a)
           break
-        case 'operationSlot': link('class/'+a,[a],a); break
+        case 'operationSlot': link('slot/'+a,[a],a); break
+        case 'pairFamily':
+          for(const target of [c,d]) parent(a,target)
+          break
         case 'slotFamily': familySources.set(a,text); break
         case 'adjoints':
           for (const id of [a,b]) adjunctions.set(id,{left:a,right:b,text})
@@ -194,8 +197,16 @@ export function proposalDetails(id) {
   const incoming = proposed.filter(e=>e.to===id && e.kind!=='optics')
   const parents = incoming.filter(e=>e.kind!=='slot').map(e=>button(e.from))
   const slots = incoming.filter(e=>e.kind==='slot').map(e=>button(e.from))
-  const family = catalogue.atlas.parallel.families[id]
+  const family = catalogue.atlas.parallel.slots[id]
   const bag = family && catalogue.atlas.parallel.bags.find(b=>b.members.includes(family.prototype)&&!b.adapters[family.prototype])
+  const meet = projection.conjunctions[id]
+  const join = projection.pairFamilies[id]
+  const term = ({lawOwner:o,lawName:n}) =>
+    (o.class ? catalogue.concepts[o.class].laws : catalogue.lawSets.find(s=>s.id===o.set).conditions).find(l=>l.name===n).equation
+  const trials = family ? [...Map.groupBy(family.trials,t=>t.methods.join(' · '))].map(([name,ts])=>
+    '<details><summary>'+esc(name)+'</summary>'+ts.map(t=>'<p>'+esc(t.domain)+'</p><pre>'+esc(term(t.law))+'</pre><small>'+
+    esc(t.failure?'Fails at '+t.failure:t.scope+' · '+t.cases+' cases')+'</small>').join('')+'</details>').join('')+
+    family.agreements.map(t=>'<p>'+esc(t.carrier+' · '+t.counts.join('/')+' agree · '+t.domain)+'</p>').join('') : ''
   const source = ({text,dated,publication,replacements,requires,mapping}) => {
     const url = publication?.url
     const credit = publication ? link(url,publication.title+(publication.at?' · '+publication.at:'')) : 'Functorium'
@@ -250,6 +261,10 @@ export function proposalDetails(id) {
     ${parents.length ? '<p>Direct parents</p><div class="proposalParents">'+parents.join('')+'</div>' : ''}
     ${ownLaws.length && guide.snippets[id] && !catalogue.slots.has(id) ? codeBlock(guide.snippets[id],id,'') : ''}
     ${ownLaws.map(l=>'<div class="law"><h4>'+esc(l.name)+'</h4><pre>'+esc(l.equation)+'</pre></div>').join('')}
+    ${trials}
+    ${meet?'<h3>Conjunction</h3><p>'+meet.map(x=>button(x)).join(' ∧ ')+'</p>':''}
+    ${join?'<h3>Common pairing laws</h3><p>Join of '+button(join[1])+' and '+button(join[2])+'</p>'+
+      join[3].filter(r=>r.lawOwner.set!==id).map(r=>'<pre>'+esc(term(r))+'</pre>').join(''):''}
     ${slotDetails(id)}
     ${adjunctionDetails(id)}
     ${rows.map(detail).join('')}

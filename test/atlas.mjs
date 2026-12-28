@@ -184,8 +184,10 @@ for (const i of interactions) {
     {
       const {lawOwner,lawName} = evidence.law
       const entry = catalogue.concepts[lawOwner.class]
-      assert.equal(entry.laws.find(l=>l.name===lawName).equation,evidence.claim)
-      assert(entry.instances.some(row=>row.type===evidence.instance))
+      const term = (entry?.laws ?? catalogue.lawSets.find(s=>s.id===lawOwner.set).conditions).find(l=>l.name===lawName)
+      assert.equal(term.equation,evidence.claim)
+      const owners = entry ? [entry] : term.identifiers.filter(r=>r.kind==='method').map(r=>catalogue.concepts[r.class])
+      assert(owners.some(c=>c.instances.some(row=>row.type===evidence.instance)))
     }
 }
 assert.equal(vertices.length, downloads.length)
@@ -475,8 +477,8 @@ const verbal = new Map([
   ["Monoid · Associativity of mappend", "mappend (mappend x y) z = mappend x (mappend y z)"],
   ["ArrowPlus · Associativity", "(f <+> g) <+> h = f <+> (g <+> h)"],
   ["ArrowPlus · Identity", "zeroArrow <+> f = f = f <+> zeroArrow"],
-  ["Alt · Agreement with Alternative", "(<!>) = (<|>)"],
-  ["Plus · Agreement with Alternative", "zero = empty"],
+  ["Sum · Agreement with Alternative", "(<!>) = (<|>)"],
+  ["Pointed · Agreement with Alternative", "zero = empty"],
   ["Semigroupoid · Associativity", "o h (o g f) = o (o h g) f"],
   ["Divise · Associativity of splitting", "let both = divise (\\a -> (a, a)) in\nboth (both x y) z = both x (both y z)"],
   ["Decide · Reassociation", "let route = decide id in\nlet assocsum = either (either Left (Right . Left)) (Right . Right) in\nroute (route x y) z = contramap assocsum (route x (route y z))"],
@@ -1228,7 +1230,7 @@ function auditBook(classes) {
   for (const [cls,label,methods] of [
     ['Monad','Sequencing',[['Monad','>>'],['Applicative','*>']]],
     ['MonadPlus','Choice',[['MonadPlus','mplus'],['Alternative','<|>']]],
-    ['Plus','Agreement with Alternative',[['Plus','zero'],['Alternative','empty']]],
+    ['Pointed','Agreement with Alternative',[['Plus','zero'],['Alternative','empty']]],
     ['ComonadApply','Agreement with Applicative',[['Applicative','<*>'],['ComonadApply','<@>']]],
     ['Traversable','Monadic traversal',[['Traversable','mapM'],['Traversable','traverse']]],
   ]) assert.deepEqual(lawOf(cls,label).identifiers,methods.map(([owner,name])=>({kind:'method',class:owner,name})))

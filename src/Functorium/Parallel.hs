@@ -1,7 +1,7 @@
 {-# LANGUAGE TemplateHaskell, OverloadedStrings, TypeApplications #-}
 -- | Project the typed book onto value slots, independently of the coarser
 -- operation components. A law instance is a question, never a trial.
-module Functorium.Parallel (report, measurements, memberKey, pairing, links) where
+module Functorium.Parallel (report, measurements, memberKey, pairing, links, slots) where
 
 import qualified Data.Map.Strict as M
 import Data.Text (Text)
@@ -10,6 +10,12 @@ import Data.List (nub,tails)
 import qualified Data.List.NonEmpty as NE
 import Data.Aeson (Value,object,(.=))
 import qualified Functorium.Slots as S
+import qualified Functorium.SlotTrials as Tests
+import Functorium.FillerTests (evaluateTrials)
+import Language.Haskell.TH.Syntax (lift,runIO)
+import Data.Aeson (eitherDecodeStrict',encode)
+import qualified Data.ByteString.Lazy as BL
+import qualified Functorium.ProposalEvidence as P
 import qualified Functorium.Declarations as D
 import qualified Functorium.Laws as Book
 import Functorium.Law
@@ -111,12 +117,39 @@ composition = go []
       (Var f,[App (Var g) [_]]) -> f `elem` fs && g `elem` fs
       _ -> False
 
+-- A slot has incidences with methods and observations, never instances.
+-- Its prototype determines the signature family. Tagged choices and
+-- refutations have explicit adapters, as do application and lifting.
+slots :: M.Map Text Value
+slots = M.fromList [(n,describeSlot n role p) | OperationSlot n role <- claims,
+                      ProvidesSlot k c m <- claims, n==k, let p=(c,m)]
+  where
+    trials = either error id (eitherDecodeStrict' $(lift . BL.toStrict . encode =<< runIO evaluateTrials))
+    family t
+      | t `elem` [Tests.Ap,Tests.Lift] = Tests.Pair
+      | t `elem` [Tests.Zero,Tests.Reject] = Tests.Point
+      | t == Tests.Tagged = Tests.Choose
+      | otherwise = t
+    describeSlot n role p = object
+      ["role" .= role,"prototype" .= label p,"fillers" .= map fst methods,
+       "adapters" .= M.fromList methods, "laws" .= refs,
+       "trials" .= [object ["methods" .= ms,"domain" .= d,"law" .= r,"scope" .= sc,
+                             "cases" .= size,"failure" .= bad]
+                   | Tests.Trial ms@(m:_) d r sc size bad <- trials, m `elem` map fst methods],
+       "agreements" .= [object ["carrier" .= model,"domain" .= d,"counts" .= P.counts t,
+                                  "holds" .= P.passed t,"law" .= r]
+                       | r <- refs, length [v | (k,l,v,_) <- Book.operationParameters,
+                                             n==k, lawName r==l] > 1,
+                         (P.Agreement,model,d,t) <- Book.applications]]
+      where
+        methods = [(label k,show t) | k <- M.keys S.signatures, Just t <- [Tests.shape k],
+                    Just (family t)==Tests.shape p]
+        refs = [r | r@(LawRef (SetOwner (ExternalSet target)) _) <- M.keys book,target==n]
+
 report :: (Ty -> Text) -> Value
 report key = object ["bags" .= map bag (M.toAscList groups),
   "subjects" .= universes, "members" .= M.map describe members,
-  "families" .= M.fromList [(n,object ["prototype" .= label p,
-      "fillers" .= nub [identity m | (m,_) <- groups M.! (S.signatures M.! p),original m /= Nothing]])
-      | OperationSlot n _ <- claims, (target,p) <- supplied,n==target], "lengths" .= S.axis,
+  "slots" .= slots, "lengths" .= S.axis,
   "mixed" .= mixed, "effects" .= effects]
   where
     operations = M.fromList [((c,D.methodLabel (D.MethodDecl n t)),key t) | ((t,(c,n)),_) <- methodOwners]

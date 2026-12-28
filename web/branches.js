@@ -12,7 +12,7 @@ export const nodeW = slot => Math.ceil(slot.length * 9.75) + 20
 // Class membership follows the operation, including restatements in
 // the same component. Close downward for inheritors, then upward for
 // prerequisites. Closing over both directions at once floods a component.
-const {members,bags,families}=atlas.parallel
+const {members,bags,slots:families}=atlas.parallel
 const compose = new Set(Object.values(members).filter(m=>m.composition).map(m=>m.operation))
 const groups = new Map([['Composition',Object.keys(members).filter(k=>compose.has(members[k].operation))]])
 for(const [id,f] of Object.entries(families)) {

@@ -39,6 +39,7 @@ import Functorium.Identifiers
 import Functorium.Law
 import Functorium.LawExchange (Language, pairParametersOf, setContext, localLanguage, encodeBook, readBook)
 import qualified Functorium.Laws as Book
+import qualified Functorium.Parallel as Parallel
 import Functorium.Operations (Operation, operationTy)
 import GHC.Generics (Generic)
 
@@ -217,6 +218,9 @@ checkedExport c = do
   let row = withObject "mixed law" $ \o -> (,,) <$> o .: "left" <*> o .: "right" <*> o .: "laws"
       bookTerms = catalogueTerms c
       uses r = [conceptName (Class cls) <> "." <> n | Just t <- [Map.lookup r bookTerms], MethodRef cls n <- toList t]
+  published <- either (Left . Text.pack) Right $ parseEither
+    (withObject "parallel report" (.: "slots")) (atlasParallel (atlas c))
+  unless (published == Parallel.slots && not (Map.null published)) (Left "Changed operation slots")
   mixed <- either (Left . Text.pack) Right $ parseEither
     (withObject "parallel report" $ \o -> o .: "mixed" >>= mapM row) (atlasParallel (atlas c))
   forM_ (mixed :: [(Text,Text,[LawRef])]) $ \(a,b,refs) ->

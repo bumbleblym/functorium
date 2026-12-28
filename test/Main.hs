@@ -762,6 +762,12 @@ checkCatalogue = do
     in case checkBuild catalogue { findings=broken } of
          Left err -> "Missing claim" `Text.isInfixOf` err
          _ -> False
+  check "a slot without its published filler trials is rejected" $
+    let a = atlas catalogue
+        wire = case atlasParallel a of
+          JSON.Object o -> JSON.Object (KeyMap.insert "slots" (JSON.object []) o)
+          v -> v
+    in isLeft (checkBuild catalogue { atlas = a { atlasParallel = wire } })
   check "an unrelated law cannot link extract and bind across slots" $
     let bad = JSON.object ["left" JSON..= ("Comonad.extract" :: Text.Text), "right" JSON..= ("Monad.>>=" :: Text.Text),
                            "laws" JSON..= [LawRef (ClassOwner Alt) "Associativity"]]

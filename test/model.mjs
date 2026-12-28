@@ -288,17 +288,39 @@ if (hasLayers) {
       assert(projection.assessments['class/'+id][1])
   }
   const {operationSlots,added,slotEdges}=catalogue.hierarchy.projection
-  for(const [slot,a,b] of [['Product','Apply.<.>','Zip.zip'],['Pointed','Applicative.pure','Repeat.repeat'],['Sum','Alt.<!>','Alternative.<|>']]){
+  const declared = catalogue.lawBook.statements.flatMap(s=>s.conclusions)
+    .filter(q=>q.kind==='proposes' && q.contents.kind==='operationSlot').map(q=>q.contents.contents)
+  const {assessments,slotParents,pairFamilies}=catalogue.hierarchy.projection
+  const slotsByName=catalogue.atlas.parallel.slots
+  assert(declared.length)
+  assert.deepEqual(Object.fromEntries(declared),operationSlots)
+  assert.deepEqual(Object.keys(slotsByName).sort(),Object.keys(operationSlots).sort())
+  for(const [slot,role] of declared) {
     assert.equal(candidates.get(slot).kind,'Operation slot')
+    assert(assessments['slot/'+slot] && !assessments['class/'+slot])
     assert(slotEdges.some(([from])=>from===slot))
     assert(!added.some(([from,to])=>[from,to].includes(slot)))
-    for(const id of [a,b]) assert(catalogue.atlas.parallel.families[slot].fillers.includes(id))
+    const {fillers,trials}=slotsByName[slot]
+    assert.equal(slotsByName[slot].role,role)
+    assert(fillers.length>1)
+    for(const m of fillers) assert(trials.some(t=>t.methods[0]===m && t.cases>0),m)
   }
-  for(const n of ['UnitalSum','ZipPair']) assert(!Object.hasOwn(operationSlots,n))
-  const {assessments,slotParents}=catalogue.hierarchy.projection
-  assert.deepEqual(slotParents['Bind × Zip'],['Bind','Product'])
+  const trials=Object.values(slotsByName).flatMap(s=>s.trials)
+  const atList=(m,n)=>trials.find(t=>t.methods[0]===m&&t.domain.startsWith('[] ')&&t.law.lawName===n)
+  for(const m of ['Applicative.pure','Repeat.repeat','Apply.<.>','Zip.zip']) assert.equal(atList(m,'Naturality').failure,null)
+  assert(atList('Apply.<.>','Diagonal').failure)
+  assert.equal(atList('Zip.zip','Diagonal').failure,null)
+  for(const [m,z] of [['Alt.<!>','Plus.zero'],['Alternative.<|>','Alternative.empty'],['MonadPlus.mplus','MonadPlus.mzero'],['Inalt.swerved','Inplus.reject']])
+    for(const side of ['Left unit','Right unit']) assert.deepEqual(atList(m,side).methods,[m,z])
+  for(const [parent,[,apply,zip,laws]] of Object.entries(pairFamilies)){
+    assert(laws.length)
+    assert.deepEqual(slotParents[apply],[parent,'Apply'])
+    assert.deepEqual(slotParents[zip],[parent,'ZipPair'])
+  }
+  assert.deepEqual(catalogue.hierarchy.projection.conjunctions.Plus,['Alt','UnitalSum'])
+  assert.deepEqual(Object.values(slotsByName).flatMap(s=>s.agreements).filter(t=>t.holds).map(t=>t.carrier).sort(),['Identity','Traced'])
   for (const model of ['Cartesian lists','Pointwise lists']) {
-    const role = c=>assessments['class/'+c][3].find(([[m]])=>m===model).slice(1)
+    const role = c=>assessments[(operationSlots[c]?'slot/':'class/')+c][3].find(([[m]])=>m===model).slice(1)
     assert.deepEqual(role('Product'),['Checked','Passed','Witness'])
     assert.deepEqual(role('ZipPair'),['Checked','Passed',model==='Cartesian lists'?'Contrast':'Witness'])
   }
@@ -314,11 +336,11 @@ if (hasLayers) {
     Decidable:'Divisible Conclude Internative', Filterable:'Functor', Crosswalk1:'Crosswalk Foldable1', AffineShape:'Traversable Crosswalk',
     ...({Pointed:'Functor'}),
     SingletonShape:'AffineShape Traversable1 Crosswalk1', ...({Phantom:'Contravariant Witherable AffineShape'}),
-    ...({ComonadZip:'Comonad Product'}),
-    'Bind × Apply':'Bind', 'Bind × Zip':'Bind',
+    ComonadPair:'Comonad Product', ComonadZip:'ComonadPair ZipPair',
+    BindPair:'Bind', 'Bind × Apply':'BindPair', 'Bind × Zip':'BindPair ZipPair',
     IdempotentSum:'Sum', UnitalSum:'Sum Inplus', UnitalIdempotentSum:'UnitalSum IdempotentSum',
     UnitalBand:'Band Plus UnitalIdempotentSum', Band:'Alt IdempotentSum', Regular:'Alt', RegularBand:'Band Regular', LeftSidedBand:'RegularBand',
-    ComonadApply:'Comonad Apply', ZipPair:'Product', ZipRetract:'ZipPair',
+    ComonadApply:'ComonadPair Apply', ZipPair:'Product', ZipRetract:'ZipPair',
     ZipAssociative:'ZipRetract Apply', ZipIsomorphism:'ZipAssociative',
     Zip:'ZipIsomorphism Semialign', Repeat:'Zip', Monad:'Applicative Bind', Category:'Semigroupoid',
     Arrow:'Category Strong ProductProfunctor', ArrowChoice:'Arrow Choice SumProfunctor',

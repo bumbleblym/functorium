@@ -102,7 +102,7 @@ function* hierarchy() {
     const ours=sources.filter(s=>!s.publication)
     const subject=ids.at(-1)
     const base=key.startsWith('class/')
-    const family=base&&atlas.parallel.families[subject]
+    const family=base&&atlas.parallel.slots[subject]
     const kind=family?'Slot':base?'Class':'Edge'
     const conditions=base?laws.get(subject)??[]:[]
     // A documented edge can have an independent type correspondence.

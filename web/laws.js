@@ -211,7 +211,7 @@ export function projectViews(data) {
           axes:t.scope?.axes,domain:t.input,result:t.result})
     }
   }
-  const atlas = projectInteractions(data.atlas,concepts,lawCases,lawSources)
+  const atlas = projectInteractions(data.atlas,concepts,lawCases,lawSources,lawSets,lawCredits)
   const slots = instantiate(data,definitionsByLaw,env,methods)
   return {...data,atlas,concepts,lawSources,lawCredits,lawSets,lawCases,proposalCases,slots,
     lawRecord:{packages:[...packages.values()],documents,unread:data.lawBook.pending}}
@@ -351,16 +351,18 @@ export function witnessResult({left,right,scope}) {
   return scope.kind === 'proof' ? 'Proved' : 'Checked'
 }
 
-function projectInteractions(source,concepts,observations,sources) {
+function projectInteractions(source,concepts,observations,sources,sets,credits) {
+  const resolve = (id,name) => (concepts[id]?.laws ?? sets.find(s=>s.id===id)?.conditions)?.find(l=>l.name===name)
+  const participants = law => law.identifiers.filter(r=>r.kind==='method' && !r.instance).map(r=>r.class)
   const at = (head,ref) => {
     const id = ownerId(ref.lawOwner)
-    const law = concepts[id]?.laws.find(l => l.name === ref.lawName)
+    const law = resolve(id,ref.lawName)
     const same = xs => JSON.stringify(xs) === JSON.stringify(head)
-    const instance = concepts[id]?.instances.find(i => same(i.key))
+    const instance = (concepts[id]?[id]:participants(law)).flatMap(c=>concepts[c].instances).find(i=>same(i.key))
     if (!law || !instance) throw Error('Missing interaction target '+JSON.stringify([ref,head]))
     const rows = observations.filter(t => ownerId(t.law.lawOwner) === id &&
       t.law.lawName === ref.lawName && same(t.head))
-    const carrier = sources[id]?.status[ref.lawName].carriers?.find(c=>same(c.head))
+    const carrier = (sources[id]?.status ?? credits[id])[ref.lawName].carriers?.find(c=>same(c.head))
     const statuses = {Falsified:'Counterexample',LazyOnly:'Up to laziness',Untested:'Open',
       Passed:carrier?.level,SampleOnly:'Sampled',Vacuous:'Vacuous'}
     const status = carrier ? statuses[carrier.finding] :
@@ -390,10 +392,11 @@ function projectInteractions(source,concepts,observations,sources) {
     const a=members[left], b=members[right]
     if (a.operation!==b.operation || a.class===b.class) continue
     for (const law of laws) {
-      const id=law.lawOwner.class
+      const owner=ownerId(law.lawOwner)
+      const id=law.lawOwner.class ?? participants(resolve(owner,law.lawName)).find(c=>c===a.class||c===b.class)
       if (a.class!==id && b.class!==id) continue
       const [first,second]=a.class===id?[a,b]:[b,a]
-      for (const t of failures.get(JSON.stringify([id,law.lawName])) ?? []) {
+      for (const t of failures.get(JSON.stringify([owner,law.lawName])) ?? []) {
         const evidence=at(t.head,law)
         const inst=concepts[id].instances.find(i=>JSON.stringify(i.key)===JSON.stringify(t.head))
         const instance=inst.type.slice(inst.type.lastIndexOf(id+' ')+id.length+1)
