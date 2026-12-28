@@ -8,7 +8,8 @@
     "cites": [
       "class/Regular",
       "law/LeftSidedBand/Left absorption",
-      "law/Regular/Regularity"
+      "law/Regular/Regularity",
+      "law/Alt/Associativity"
     ],
     "basis": "Derivation",
     "evidence": [
@@ -22,7 +23,9 @@
     "headline": "The fourth power stabilises",
     "argument": "Put y = z = x in xyxzx = xyzx. Then x⁵ = x⁴ and multiplying on the right gives every later equality.",
     "cites": [
-      "class/Alt"
+      "class/Alt",
+      "law/Alt/Associativity",
+      "law/Regular/Regularity"
     ],
     "basis": "Derivation",
     "evidence": [
@@ -38,7 +41,11 @@
     "cites": [
       "class/Branch",
       "class/Fallback",
-      "law/ZipPair/Diagonal"
+      "law/ZipPair/Diagonal",
+      "law/Alt/Left distribution (Apply)",
+      "law/Alt/Left catch",
+      "law/Applicative/Identity",
+      "law/IdempotentSum/Idempotence"
     ],
     "basis": "Derivation",
     "evidence": [
@@ -53,7 +60,11 @@
     "argument": "Assume independent natural selection at each shared key and pure a present at every key. Substitute pure a on the left and a different label on the right. Left catch excludes the right selector at every key. Reverse the premise to force the other side.",
     "cites": [
       "class/Fallback",
-      "class/Lookup"
+      "class/Lookup",
+      "law/Alt/Left distribution (Apply)",
+      "law/Alt/Left catch",
+      "law/IdempotentSum/Idempotence",
+      "law/LeftSidedBand/Left absorption"
     ],
     "basis": "Derivation",
     "evidence": [
@@ -67,7 +78,10 @@
     "headline": "Commutativity identifies the sides",
     "argument": "In a semilattice, commute y past the last x, then contract xx. Conversely, commute the result of xyx = xy to obtain xyx = yx.",
     "cites": [
-      "class/Band"
+      "class/Band",
+      "law/Alt/Associativity",
+      "law/IdempotentSum/Idempotence",
+      "law/LeftSidedBand/Left absorption"
     ],
     "basis": "Derivation",
     "evidence": [
@@ -83,7 +97,11 @@
     "argument": "x ∨ fmap fst (zip y z) ≡ fmap fst (zip (x ∨ y) (x ∨ z)). Positional first success distributes. Last success can pair a newer left value with an older right value, so the two projections disagree.",
     "cites": [
       "class/Lookup",
-      "class/Branch"
+      "class/Branch",
+      "law/Alt/Left distribution (Apply)",
+      "law/Alt/Left catch",
+      "law/Applicative/Identity",
+      "law/LeftSidedBand/Left absorption"
     ],
     "basis": "Experiment",
     "evidence": [
@@ -99,7 +117,10 @@
     "argument": "Take uncurry These over the zip, then overlay This from the left and That from the right. Positional choice has to prefer the overlap to either fringe. Appending the three lists would duplicate shared keys.",
     "cites": [
       "class/Union",
-      "class/Zip"
+      "class/Zip",
+      "law/Semialign/Alignedness",
+      "law/Semialign/Mapping",
+      "law/Lookup/Agreement on present keys"
     ],
     "basis": "Experiment",
     "evidence": [
@@ -114,7 +135,12 @@
     "argument": "Conjecture that reconstructing align from a compatible pairing and choice forces keywise union. The list calculation establishes only the forward example.",
     "cites": [
       "note/reconstruction",
-      "class/Semialign"
+      "class/Semialign",
+      "law/Alt/Left distribution (Apply)",
+      "law/Alt/Left catch",
+      "law/Semialign/Alignedness",
+      "law/Semialign/Mapping",
+      "law/Lookup/Agreement on present keys"
     ],
     "basis": "Conjecture",
     "evidence": []
@@ -127,7 +153,10 @@
     "argument": "Try to present Union as Leech’s strongly distributive skew lattice of partial functions. Each key carries a Maybe fibre, but natural maps must also transport labels and preserve the chosen bias.",
     "cites": [
       "class/Lookup",
-      "class/RegularBand"
+      "class/RegularBand",
+      "law/IdempotentSum/Idempotence",
+      "law/LeftSidedBand/Left absorption",
+      "law/Lookup/Agreement on present keys"
     ],
     "basis": "Conjecture",
     "evidence": []
@@ -140,7 +169,11 @@
     "argument": "Each input key has a lookup in the union, with the shared label chosen by bias. Lists witness this at positions. The proposal requires Lookup generally.",
     "cites": [
       "class/Lookup",
-      "note/reconstruction"
+      "note/reconstruction",
+      "law/Semialign/Alignedness",
+      "law/Semialign/Mapping",
+      "law/Lookup/Agreement on present keys",
+      "law/Keyed/Composition"
     ],
     "basis": "Experiment",
     "evidence": [
@@ -156,7 +189,9 @@
     "argument": "Choose variance, either tensor at each end, and direction. The same operation may appear at several coordinates when its type reduces to a common form. An unfilled corner asks for a lawful structure.",
     "cites": [
       "slot/Sum",
-      "slot/Pointed"
+      "slot/Pointed",
+      "law/Sum/Naturality",
+      "law/Product/Naturality"
     ],
     "basis": "Argument",
     "evidence": []
@@ -169,7 +204,12 @@
     "argument": "Unapply and SumAlt reduce to the covariant projection construction. Undecide and SumDivise give its contravariant counterpart. The shared normal form identifies the operation independently of its chart name.",
     "cites": [
       "note/cube",
-      "class/Contravariant"
+      "class/Contravariant",
+      "law/Unzip/Projections",
+      "law/Functor/Identity",
+      "law/Functor/Composition",
+      "law/Invariant/With Functor",
+      "law/Invariant/With Contravariant"
     ],
     "basis": "Argument",
     "evidence": []
@@ -182,7 +222,9 @@
     "argument": "A map out of Void or into () is forced. For the oplax sum unit use extract at Void. Existence of the binary map alone need not supply that elimination.",
     "cites": [
       "note/cube",
-      "class/Functor"
+      "class/Functor",
+      "law/Functor/Constant mapping",
+      "law/Comonad/Naturality of extraction"
     ],
     "basis": "Argument",
     "evidence": []
@@ -195,7 +237,8 @@
     "argument": "Every functor projects a pair by mapping fst and snd. For Maybe, an arbitrary map on optional inputs can inspect absence. A single optional ordinary function cannot encode that behaviour with the required round trips.",
     "cites": [
       "note/free-units",
-      "class/Representable"
+      "class/Representable",
+      "law/Unzip/Projections"
     ],
     "basis": "Argument",
     "evidence": []
@@ -208,7 +251,9 @@
     "argument": "Investigate the precise laws on (f a → f b) → f (a → b). Representable gives a pointwise construction. ZipList has no obvious way to recover every position.",
     "cites": [
       "note/closed-independent",
-      "class/Distributive"
+      "class/Distributive",
+      "law/Representable/Indexing",
+      "law/Representable/Tabulation"
     ],
     "basis": "Conjecture",
     "evidence": []
@@ -220,7 +265,10 @@
     "headline": "Does every power strength give distribute?",
     "argument": "A strength at every exponent c commutes f with reader shapes. Determine whether this extends naturally to every functorial outer shape.",
     "cites": [
-      "class/Representable"
+      "class/Representable",
+      "law/Representable/Indexing",
+      "law/Representable/Tabulation",
+      "law/Distributive/Distribution"
     ],
     "basis": "Question",
     "evidence": []
@@ -233,7 +281,10 @@
     "argument": "If the two biases always coincide, two distinguishable labels cannot share a position. Test whether Union then reduces precisely to Const over a distributive lattice.",
     "cites": [
       "note/commuting",
-      "class/Union"
+      "class/Union",
+      "law/IdempotentSum/Idempotence",
+      "law/LeftSidedBand/Left absorption",
+      "law/Functor/Constant mapping"
     ],
     "basis": "Conjecture",
     "evidence": []
@@ -245,7 +296,9 @@
     "headline": "Which phantom functors split into a sum?",
     "argument": "The oplax-into-sum cells need a genuine choice of summand even when there are no positions. Seek lawful inhabitants among the known constant functors.",
     "cites": [
-      "note/free-units"
+      "note/free-units",
+      "law/Functor/Constant mapping",
+      "law/Filterable/Conservation"
     ],
     "basis": "Question",
     "evidence": []
@@ -257,7 +310,10 @@
     "headline": "Natural separators for the band laws",
     "argument": "Look for familiar, independently occurring functor models that satisfy just one of idempotence and regularity. The constructed examples settle logical independence.",
     "cites": [
-      "class/Regular"
+      "class/Regular",
+      "law/Alt/Associativity",
+      "law/Regular/Regularity",
+      "law/IdempotentSum/Idempotence"
     ],
     "basis": "Question",
     "evidence": []
@@ -270,7 +326,10 @@
     "argument": "Substitute Const m. Both input factors carry only m and the payload tensor disappears. The same associative binary multiplication witnesses all four lax cases.",
     "cites": [
       "note/cube",
-      "class/Phantom"
+      "class/Phantom",
+      "law/Sum/Naturality",
+      "law/Product/Naturality",
+      "law/Semigroup/Associativity"
     ],
     "basis": "Argument",
     "evidence": []
@@ -282,7 +341,9 @@
     "headline": "An operation can have several search keys",
     "argument": "Keep every irreducible Yoneda reading. Sharing one witnesses a common reduction independent of rule order. Intersection is not transitive and failure to intersect is not a proof of inequivalence.",
     "cites": [
-      "note/cube"
+      "note/cube",
+      "law/Functor/Identity",
+      "law/Functor/Composition"
     ],
     "basis": "Argument",
     "evidence": []
@@ -295,7 +356,9 @@
     "argument": "Read fmap as a profunctor transformation from (→) to Hom(f,f). Its identity and composition equations make it a monoid morphism for composition, parallel to the point of an applicative.",
     "cites": [
       "class/Profunctor",
-      "slot/Pointed"
+      "slot/Pointed",
+      "law/Functor/Identity",
+      "law/Functor/Composition"
     ],
     "basis": "Argument",
     "evidence": []
@@ -309,7 +372,10 @@
     "cites": [
       "class/Invariant",
       "class/Inply",
-      "class/Inalt"
+      "class/Inalt",
+      "law/Invariant/With Functor",
+      "law/Invariant/With Contravariant",
+      "law/Profunctor/Coherence"
     ],
     "basis": "Argument",
     "evidence": []
@@ -322,7 +388,9 @@
     "argument": "Withhold the class labels. A successful concept analysis should recover the two compatible operation families and flag the misplaced NonEmpty and Tree instances from their observations.",
     "cites": [
       "class/ComonadZip",
-      "class/Apply"
+      "class/Apply",
+      "law/ComonadPair/Duplication",
+      "law/ComonadPair/Extraction"
     ],
     "basis": "Criterion",
     "evidence": []
@@ -336,7 +404,10 @@
     "cites": [
       "class/Alt",
       "class/Divise",
-      "class/Functor"
+      "class/Functor",
+      "law/Sum/Naturality",
+      "law/Unzip/Projections",
+      "law/Extend/Coassociativity"
     ],
     "basis": "Experiment",
     "evidence": [
@@ -352,7 +423,10 @@
     "cites": [
       "note/free-maps",
       "class/Union",
-      "class/Fallback"
+      "class/Fallback",
+      "law/Representable/Indexing",
+      "law/Representable/Tabulation",
+      "law/Extend/Coassociativity"
     ],
     "basis": "Argument",
     "evidence": []
@@ -365,7 +439,10 @@
     "argument": "At each output key naturality selects one of two input keys. With pointwise access and associativity this gives a fixed side per key. The left and right regions give (L → a) × (R → a), with rectangular multiplication. A proof without the locality assumption remains open.",
     "cites": [
       "class/Alt",
-      "class/RegularBand"
+      "class/RegularBand",
+      "law/Alt/Associativity",
+      "law/Representable/Indexing",
+      "law/Representable/Tabulation"
     ],
     "basis": "Argument",
     "evidence": []
@@ -378,7 +455,10 @@
     "argument": "Keep the ordinary component and terms using one infinitesimal. Multiplication sends (x,dx),(y,dy) to (xy,x dy + dx y). This suggests a functor extension schema with a pair-shaped derivative component.",
     "cites": [
       "slot/Product",
-      "slot/Sum"
+      "slot/Sum",
+      "law/Product/Naturality",
+      "law/Apply/Composition",
+      "law/Apply/Binary lift"
     ],
     "basis": "Argument",
     "evidence": []
@@ -390,7 +470,8 @@
     "headline": "EmptyShape as a separate bottom",
     "argument": "The former bottom was removed. Having no positions gives a constant functor and still permits many different payload constants. The empty concept has no carriers.",
     "cites": [
-      "class/AffineShape"
+      "class/AffineShape",
+      "law/Functor/Constant mapping"
     ],
     "basis": "Withdrawn",
     "evidence": []
@@ -405,7 +486,9 @@
       "class/Representable",
       "class/SingletonShape",
       "law/Product/Agreement of compatible pairings",
-      "note/shape-duality"
+      "note/shape-duality",
+      "law/Product/Naturality",
+      "law/SingletonShape/Singleton shape"
     ],
     "basis": "Argument",
     "evidence": []
@@ -417,7 +500,10 @@
     "headline": "The inverse equation gives retraction on polynomial shapes",
     "argument": "For one fixed shape, label every position by the pair of its labels in x and y. Canonical unzip of that labelling is (x,y). The inverse law determines zip there. Project once more to recover (x,y). The construction assumes a shared set of positions.",
     "cites": [
-      "class/ZipRetract"
+      "class/ZipRetract",
+      "law/Unzip/Projections",
+      "law/ZipPair/Diagonal",
+      "law/Unzip/Reconstruction"
     ],
     "basis": "Derivation",
     "evidence": [
@@ -433,7 +519,12 @@
     "cites": [
       "class/ZipRetract",
       "class/Apply",
-      "class/Representable"
+      "class/Representable",
+      "law/Product/Naturality",
+      "law/Apply/Composition",
+      "law/Apply/Binary lift",
+      "law/ZipPair/Diagonal",
+      "law/Unzip/Reconstruction"
     ],
     "basis": "Argument",
     "evidence": []
@@ -464,7 +555,8 @@
     "cites": [
       "class/ZipAssociative",
       "law/MonadZip/Naturality",
-      "law/MonadZip/Information preservation"
+      "law/MonadZip/Information preservation",
+      "law/Zip/Associativity"
     ],
     "basis": "Conjecture",
     "evidence": []
@@ -478,7 +570,8 @@
     "cites": [
       "class/ZipAssociative",
       "class/Semialign",
-      "law/Zip/Associativity"
+      "law/Zip/Associativity",
+      "law/Zip/Symmetry"
     ],
     "basis": "Question",
     "evidence": []
@@ -491,7 +584,9 @@
     "argument": "The coherence equation identifying <@> with <*> forces a cartesian application on NonEmpty. Duplication needs the pointwise interpretation there. The failure concerns compatibility, not either dictionary in isolation.",
     "cites": [
       "class/ComonadZip",
-      "class/Apply"
+      "class/Apply",
+      "law/ComonadPair/Duplication",
+      "law/ComonadPair/Extraction"
     ],
     "basis": "Argument",
     "evidence": []
@@ -505,7 +600,10 @@
     "cites": [
       "class/ComonadZip",
       "class/ZipRetract",
-      "law/ComonadApply/Duplication"
+      "law/ComonadApply/Duplication",
+      "law/ComonadPair/Duplication",
+      "law/ComonadPair/Extraction",
+      "law/ZipPair/Diagonal"
     ],
     "basis": "Withdrawn",
     "evidence": []
@@ -524,7 +622,8 @@
       "edge/ComonadPair/ComonadApply",
       "edge/ComonadPair/ComonadZip",
       "edge/BindPair/Bind × Apply",
-      "edge/BindPair/Bind × Zip"
+      "edge/BindPair/Bind × Zip",
+      "law/Product/Naturality"
     ],
     "basis": "Argument",
     "evidence": []
@@ -536,7 +635,10 @@
     "headline": "Store witnesses a compatible application",
     "argument": "Store has a lawful Applicative, but one output focus cannot preserve both input foci. The former positive interpretation is withdrawn.",
     "cites": [
-      "note/mixed-comonad"
+      "note/mixed-comonad",
+      "law/Comonad/Naturality of extraction",
+      "law/ComonadPair/Duplication",
+      "law/ComonadPair/Extraction"
     ],
     "basis": "Withdrawn",
     "evidence": []
@@ -548,7 +650,11 @@
     "headline": "A retracting zip repairs Store",
     "argument": "The left-focused and retracting alternatives still lose a focus. Neither restores compatibility, so the second proposed repair is withdrawn too.",
     "cites": [
-      "note/old-store"
+      "note/old-store",
+      "law/Comonad/Naturality of extraction",
+      "law/ComonadPair/Duplication",
+      "law/ComonadPair/Extraction",
+      "law/ZipPair/Diagonal"
     ],
     "basis": "Withdrawn",
     "evidence": []
@@ -562,7 +668,11 @@
     "cites": [
       "class/Semigroup",
       "law/ComonadApply/Extraction",
-      "law/ComonadApply/Duplication"
+      "law/ComonadApply/Duplication",
+      "law/Comonad/Naturality of extraction",
+      "law/Semigroup/Associativity",
+      "law/ComonadPair/Duplication",
+      "law/ComonadPair/Extraction"
     ],
     "basis": "Experiment",
     "evidence": [
@@ -579,7 +689,10 @@
       "law/ComonadApply/Duplication",
       "law/BindPair/Join preserves pairing",
       "law/ZipPair/Diagonal",
-      "note/mixed-comonad"
+      "note/mixed-comonad",
+      "law/Product/Naturality",
+      "law/ComonadPair/Duplication",
+      "law/ComonadPair/Extraction"
     ],
     "basis": "Argument",
     "evidence": []
@@ -592,7 +705,9 @@
     "argument": "With the canonical projections, each output equation is naturality for one projection. A split becomes informative only when it admits a choice.",
     "cites": [
       "class/ComonadApply",
-      "class/Functor"
+      "class/Functor",
+      "law/Monad/Associativity",
+      "law/Monad/Sequencing"
     ],
     "basis": "Argument",
     "evidence": []
@@ -605,7 +720,9 @@
     "argument": "Unzip is forced by product projections. Splitting alternatives must decide how to omit an absent value. That is the extra content of Filterable, the dual Unalt direction. Unalign has a separate These input.",
     "cites": [
       "note/oplax-dual",
-      "class/Alt"
+      "class/Alt",
+      "law/Unzip/Projections",
+      "law/Filterable/Conservation"
     ],
     "basis": "Argument",
     "evidence": []
@@ -619,7 +736,12 @@
     "cites": [
       "class/AffineShape",
       "class/Representable",
-      "class/Traversable1"
+      "class/Traversable1",
+      "law/Representable/Indexing",
+      "law/Representable/Tabulation",
+      "law/SingletonShape/Singleton shape",
+      "law/Traversable/Naturality",
+      "law/Traversable/Identity"
     ],
     "basis": "Argument",
     "evidence": []
@@ -632,7 +754,12 @@
     "argument": "The list unit pure x has length one. The point repeat x populates every index. Naturality admits both, and a traversal can say which operation it uses.",
     "cites": [
       "class/Repeat",
-      "class/Applicative"
+      "class/Applicative",
+      "law/Traversable/Naturality",
+      "law/Traversable/Identity",
+      "law/Pointed/Naturality",
+      "law/Product/Unit preservation",
+      "law/Repeat/Left unit"
     ],
     "basis": "Argument",
     "evidence": []
@@ -646,7 +773,11 @@
     "cites": [
       "class/Traversable",
       "class/Align",
-      "class/Crosswalk1"
+      "class/Crosswalk1",
+      "law/Traversable/Naturality",
+      "law/Traversable/Identity",
+      "law/Crosswalk/Mapping",
+      "law/Crosswalk/Empty"
     ],
     "basis": "Argument",
     "evidence": []
@@ -659,7 +790,11 @@
     "argument": "For lists, crosswalk Just returns Nothing on the empty shape and Just of the original on every tested nonempty shape. For Crosswalk1 propose the unconditional equation crosswalk1 Just ≡ Just.",
     "cites": [
       "class/Crosswalk1",
-      "note/align-effect"
+      "note/align-effect",
+      "law/Traversable/Naturality",
+      "law/Traversable/Identity",
+      "law/Crosswalk/Mapping",
+      "law/Crosswalk/Empty"
     ],
     "basis": "Experiment",
     "evidence": [
@@ -673,7 +808,11 @@
     "headline": "The documented equations do not force the point law",
     "argument": "Take both operations constantly nil. They agree through id and fmap and send the nil action to nil, yet fail the proposed law on a singleton. A traversal with arbitrary reversal also shows that coherence alone cannot recover positions.",
     "cites": [
-      "note/crosswalk-just"
+      "note/crosswalk-just",
+      "law/Traversable/Naturality",
+      "law/Traversable/Identity",
+      "law/Crosswalk/Mapping",
+      "law/Crosswalk/Empty"
     ],
     "basis": "Experiment",
     "evidence": [
@@ -687,7 +826,11 @@
     "headline": "Separate parametricity from coherence",
     "argument": "Uniformity in the element type gives the mapping equation for a sequence-derived crosswalk. It cannot force separately supplied methods to agree. Reversing only one method can preserve the nil law while breaking agreement.",
     "cites": [
-      "note/align-effect"
+      "note/align-effect",
+      "law/Traversable/Naturality",
+      "law/Traversable/Identity",
+      "law/Crosswalk/Mapping",
+      "law/Crosswalk/Empty"
     ],
     "basis": "Argument",
     "evidence": []
@@ -700,7 +843,12 @@
     "argument": "Try naturality under maps preserving nil and align. For composition compare one walk in a composed effect with two successive walks. Specify how the outer and inner alignments combine before treating this as a law.",
     "cites": [
       "note/align-effect",
-      "class/Align"
+      "class/Align",
+      "law/Traversable/Naturality",
+      "law/Traversable/Identity",
+      "law/Crosswalk/Mapping",
+      "law/Crosswalk/Empty",
+      "law/Traversable/Composition"
     ],
     "basis": "Conjecture",
     "evidence": []
@@ -712,7 +860,9 @@
     "headline": "A missing application on triples",
     "argument": "With monoidal annotations, ((,,) a b) already has application from base. Dropping pure uses only the two semigroup multiplications. This suggests an Apply instance even where no dictionary is declared.",
     "cites": [
-      "class/Applicative"
+      "class/Applicative",
+      "law/Apply/Composition",
+      "law/Apply/Binary lift"
     ],
     "basis": "Argument",
     "evidence": []
@@ -726,7 +876,10 @@
     "cites": [
       "class/TotalLookup",
       "class/Indexable",
-      "class/Adjustable"
+      "class/Adjustable",
+      "law/Lookup/Agreement on present keys",
+      "law/Keyed/Forget the key",
+      "law/Keyed/Composition"
     ],
     "basis": "Argument",
     "evidence": []
@@ -739,7 +892,12 @@
     "argument": "Use the representing type as the positions and tabulate to map with a key. Coordinates need not admit decidable equality, so this does not force Adjustable.",
     "cites": [
       "note/keyed",
-      "class/Keyed"
+      "class/Keyed",
+      "law/Lookup/Agreement on present keys",
+      "law/Representable/Indexing",
+      "law/Representable/Tabulation",
+      "law/Adjustable/Replace",
+      "law/Keyed/Composition"
     ],
     "basis": "Argument",
     "evidence": []
@@ -753,7 +911,11 @@
     "cites": [
       "class/Plus",
       "class/Apply",
-      "class/Applicative"
+      "class/Applicative",
+      "law/Apply/Composition",
+      "law/Apply/Binary lift",
+      "law/Pointed/Agreement with Alternative",
+      "law/Sum/Agreement with Alternative"
     ],
     "basis": "Proposal",
     "evidence": []
@@ -767,7 +929,9 @@
     "cites": [
       "note/weakest",
       "note/vacuous",
-      "note/mixed-comonad"
+      "note/mixed-comonad",
+      "law/ComonadPair/Duplication",
+      "law/BindPair/Join preserves pairing"
     ],
     "basis": "Argument",
     "evidence": []
@@ -781,7 +945,9 @@
     "cites": [
       "class/Inalt",
       "class/Inply",
-      "class/Inplus"
+      "class/Inplus",
+      "law/Invariant/With Functor",
+      "law/Invariant/With Contravariant"
     ],
     "basis": "Argument",
     "evidence": []
@@ -795,7 +961,13 @@
     "cites": [
       "slot/Product",
       "slot/Sum",
-      "class/Align"
+      "class/Align",
+      "law/Semialign/Alignedness",
+      "law/Semialign/Mapping",
+      "law/Sum/Naturality",
+      "law/Product/Naturality",
+      "law/Semialign/Associativity",
+      "law/Semialign/Symmetry"
     ],
     "basis": "Argument",
     "evidence": []
@@ -809,7 +981,11 @@
     "cites": [
       "note/these-day",
       "class/Divise",
-      "class/Decide"
+      "class/Decide",
+      "law/Sum/Naturality",
+      "law/Semialign/Associativity",
+      "law/Semialign/Symmetry",
+      "law/Divise/Associativity of splitting"
     ],
     "basis": "Question",
     "evidence": []
@@ -821,7 +997,9 @@
     "headline": "Day convolution at a projection tensor",
     "argument": "A constant-in-the-second-input tensor associates but has no two-sided unit. Work out whether its Day semigroups reduce to projection choices.",
     "cites": [
-      "note/these-day"
+      "note/these-day",
+      "law/Semigroup/Associativity",
+      "law/Divise/Associativity of splitting"
     ],
     "basis": "Sketch",
     "evidence": []
@@ -833,7 +1011,10 @@
     "headline": "Which polynomial tensors associate and have a unit?",
     "argument": "Candidate normal forms are xy with unit one and x + y + kxy with unit zero. The latter includes Either at k = 0 and These at k = 1. The classification needs a proof.",
     "cites": [
-      "note/these-day"
+      "note/these-day",
+      "law/Semialign/Associativity",
+      "law/Semialign/Symmetry",
+      "law/Align/Right unit"
     ],
     "basis": "Sketch",
     "evidence": []
@@ -849,7 +1030,9 @@
       "law/Zip/Reconstruction",
       "law/Zip/Associativity",
       "edge/ZipRetract/ZipAssociative",
-      "note/these-day"
+      "note/these-day",
+      "law/Product/Naturality",
+      "law/ZipPair/Diagonal"
     ],
     "basis": "Argument",
     "evidence": []
@@ -863,7 +1046,12 @@
     "cites": [
       "slot/Sum",
       "class/ZipAssociative",
-      "class/Band"
+      "class/Band",
+      "law/Sum/Naturality",
+      "law/Product/Naturality",
+      "law/ZipPair/Diagonal",
+      "law/Zip/Left projection",
+      "law/Zip/Right projection"
     ],
     "basis": "Argument",
     "evidence": []
@@ -878,7 +1066,9 @@
       "note/worlds",
       "slot/Pointed",
       "method/Apply.<.>",
-      "method/Zip.zip"
+      "method/Zip.zip",
+      "law/Product/Naturality",
+      "law/ZipPair/Diagonal"
     ],
     "basis": "Argument",
     "evidence": []
@@ -891,7 +1081,13 @@
     "argument": "At a shared index keep Both by pairing, then select the fringes without duplicating positions. On lists the result count is max, with min shared positions.",
     "cites": [
       "note/reconstruction",
-      "note/worlds"
+      "note/worlds",
+      "law/Semialign/Alignedness",
+      "law/Semialign/Mapping",
+      "law/Semialign/Associativity",
+      "law/Semialign/Symmetry",
+      "law/Zip/Left projection",
+      "law/Zip/Right projection"
     ],
     "basis": "Experiment",
     "evidence": [
@@ -906,7 +1102,9 @@
     "headline": "Position counts alone do not force idempotence",
     "argument": "Const (Sum Int) contains no positions. Pairing still adds its annotation, so pairing a nonzero annotation with itself changes the shape. This refutes the positions-only criterion.",
     "cites": [
-      "note/worlds"
+      "note/worlds",
+      "law/IdempotentSum/Idempotence",
+      "law/Functor/Constant mapping"
     ],
     "basis": "Experiment",
     "evidence": [
@@ -920,7 +1118,9 @@
     "headline": "When do the two interpretations coincide?",
     "argument": "Try the stronger hypothesis that neither positions nor shape information can be duplicated. The constant annotation counterexample rules out dropping the second condition.",
     "cites": [
-      "note/shape-only"
+      "note/shape-only",
+      "law/Functor/Constant mapping",
+      "law/ZipPair/Diagonal"
     ],
     "basis": "Conjecture",
     "evidence": []
@@ -936,7 +1136,9 @@
       "class/LeftSidedBand",
       "class/UnitalBand",
       "law/LeftSidedBand/Left absorption",
-      "law/Regular/Regularity"
+      "law/Regular/Regularity",
+      "law/Alt/Associativity",
+      "law/IdempotentSum/Idempotence"
     ],
     "basis": "Argument",
     "evidence": []
@@ -948,7 +1150,10 @@
     "headline": "Which operations preserve the diagonal?",
     "argument": "Zip does on lists, Maybe, Map, Seq and NonEmpty. Declared application does on ZipList and Maybe but fails on lists. Declared choice is idempotent on ZipList and Maybe but fails on lists and Seq. The evidence separates the methods on their actual domains.",
     "cites": [
-      "note/by-slot"
+      "note/by-slot",
+      "law/ZipPair/Diagonal",
+      "law/Zip/Left projection",
+      "law/Zip/Right projection"
     ],
     "basis": "Experiment",
     "evidence": [
@@ -970,7 +1175,9 @@
     "argument": "Idempotence alone does not choose a bias. A swap law identifies the opposite operation, relating the two one-sided equations and determining where a pairing can sit on the band ladder.",
     "cites": [
       "note/band-ladder",
-      "note/carrier-diagonals"
+      "note/carrier-diagonals",
+      "law/ZipPair/Diagonal",
+      "law/Zip/Symmetry"
     ],
     "basis": "Argument",
     "evidence": []
@@ -983,7 +1190,11 @@
     "argument": "Compare natural-number multiplication and addition for lists, min and max for ZipList, the two Booleans for Maybe and dual numbers for square-zero extensions. A count interpretation must respect whatever laws the slot claims.",
     "cites": [
       "note/by-slot",
-      "note/square-zero"
+      "note/square-zero",
+      "law/Sum/Naturality",
+      "law/Product/Naturality",
+      "law/UnitalSum/Left unit",
+      "law/UnitalSum/Right unit"
     ],
     "basis": "Conjecture",
     "evidence": []
@@ -995,7 +1206,12 @@
     "headline": "Min and append do not give Branch",
     "argument": "Zipping a concatenation truncates once, while zipping its two parts and appending can reuse input positions. Distribution already fails on finite lists.",
     "cites": [
-      "note/counts"
+      "note/counts",
+      "law/Zip/Left projection",
+      "law/Zip/Right projection",
+      "law/UnitalSum/Left unit",
+      "law/UnitalSum/Right unit",
+      "law/Alt/Left distribution (Apply)"
     ],
     "basis": "Experiment",
     "evidence": [
@@ -1009,7 +1225,9 @@
     "headline": "Proof irrelevance as a guide",
     "argument": "In the posetal reading of a bicartesian closed category, proofs with the same endpoints coincide. Idempotent conjunction and disjunction suggest the Heyting reading of the logical operations.",
     "cites": [
-      "note/worlds"
+      "note/worlds",
+      "law/IdempotentSum/Idempotence",
+      "law/ZipPair/Diagonal"
     ],
     "basis": "Argument",
     "evidence": []
@@ -1022,7 +1240,11 @@
     "argument": "Intersection pairs, union combines, nil is bottom and a repeatable full shape is top. Finite maps on arbitrary keys form a generalised Boolean algebra. With all subsets available it is Boolean. ZipList lengths form a Heyting chain with infinity. Finite Seq lacks top.",
     "cites": [
       "note/logical-these",
-      "class/Repeat"
+      "class/Repeat",
+      "law/Lookup/Agreement on present keys",
+      "law/Align/Right unit",
+      "law/Zip/Left projection",
+      "law/Zip/Right projection"
     ],
     "basis": "Argument",
     "evidence": []
@@ -1034,7 +1256,10 @@
     "headline": "A default closes the shape order",
     "argument": "Repeat supplies the total shape. Overlay with a default can complete a partial map at all remaining keys. Boolean complementation requires the missing shapes to be representable too.",
     "cites": [
-      "note/shape-order"
+      "note/shape-order",
+      "law/Lookup/Agreement on present keys",
+      "law/Repeat/Left projection",
+      "law/Repeat/Right projection"
     ],
     "basis": "Argument",
     "evidence": []
@@ -1046,7 +1271,11 @@
     "headline": "A tropical calculation on lengths",
     "argument": "Appending a prefix adds a constant and preserves min. Thus a + min(b,c) = min(a+b,a+c). This concerns lengths. ZipList’s Alternative itself uses maximum.",
     "cites": [
-      "note/shape-order"
+      "note/shape-order",
+      "law/Zip/Left projection",
+      "law/Zip/Right projection",
+      "law/UnitalSum/Left unit",
+      "law/UnitalSum/Right unit"
     ],
     "basis": "Argument",
     "evidence": []
@@ -1059,7 +1288,11 @@
     "argument": "Keep a left position precisely when its key is absent on the right. This is an indexed split using lookup. A payload-only Filterable predicate cannot see the other shape.",
     "cites": [
       "class/Filterable",
-      "note/shape-order"
+      "note/shape-order",
+      "law/Lookup/Agreement on present keys",
+      "law/Zip/Left projection",
+      "law/Zip/Right projection",
+      "law/Keyed/Composition"
     ],
     "basis": "Argument",
     "evidence": []
@@ -1072,7 +1305,10 @@
     "argument": "Investigate a residual of choice. Removing a prefix uses drop in a cancellative setting, while map difference acts as co-Heyting subtraction on key sets. Separate cancellation from the idempotent subtraction law.",
     "cites": [
       "note/difference",
-      "class/Plus"
+      "class/Plus",
+      "law/Sum/Naturality",
+      "law/UnitalSum/Left unit",
+      "law/UnitalSum/Right unit"
     ],
     "basis": "Proposal",
     "evidence": []
@@ -1085,7 +1321,11 @@
     "argument": "Write xx = x = xe. Left cancellation implies x = e for every x. The two refinements therefore part company on every nontrivial unital carrier.",
     "cites": [
       "note/monus",
-      "class/IdempotentSum"
+      "class/IdempotentSum",
+      "law/IdempotentSum/Idempotence",
+      "law/Sum/Naturality",
+      "law/UnitalSum/Left unit",
+      "law/UnitalSum/Right unit"
     ],
     "basis": "Argument",
     "evidence": []
@@ -1116,7 +1356,10 @@
     "headline": "One list type, two choices",
     "argument": "Positional first success satisfies xyx = xy on the tested shapes. Ordinary list Alt appends and fails even xx = x.",
     "cites": [
-      "note/by-slot"
+      "note/by-slot",
+      "law/Alt/Associativity",
+      "law/IdempotentSum/Idempotence",
+      "law/LeftSidedBand/Left absorption"
     ],
     "basis": "Experiment",
     "evidence": [
@@ -1133,7 +1376,12 @@
     "cites": [
       "class/Band",
       "class/UnitalSum",
-      "class/IdempotentSum"
+      "class/IdempotentSum",
+      "law/Alt/Associativity",
+      "law/IdempotentSum/Idempotence",
+      "law/Sum/Naturality",
+      "law/UnitalSum/Left unit",
+      "law/UnitalSum/Right unit"
     ],
     "basis": "Argument",
     "evidence": []
@@ -1145,7 +1393,10 @@
     "headline": "The extension order is a preorder",
     "argument": "Write x ≤ y when x with a suffix gives y. The zero suffix proves reflexivity and associativity composes suffixes. Conicality rules out a nontrivial decomposition of zero. Antisymmetry needs further hypotheses.",
     "cites": [
-      "note/monus"
+      "note/monus",
+      "law/Alt/Associativity",
+      "law/UnitalSum/Left unit",
+      "law/UnitalSum/Right unit"
     ],
     "basis": "Argument",
     "evidence": []
@@ -1158,7 +1409,11 @@
     "argument": "Seek imply :: f a → f b → f () as the right residual of pointwise zip, with Repeat as top. A matching subtraction would give both Heyting operations.",
     "cites": [
       "note/monus",
-      "note/shape-order"
+      "note/shape-order",
+      "law/Zip/Left projection",
+      "law/Zip/Right projection",
+      "law/Repeat/Left projection",
+      "law/Repeat/Right projection"
     ],
     "basis": "Proposal",
     "evidence": []
@@ -1171,7 +1426,10 @@
     "argument": "A residual of Day multiplication belongs at the level of the internal hom. Integer division on counts alone cannot supply an arrow between labelled structures.",
     "cites": [
       "note/imply",
-      "note/these-day"
+      "note/these-day",
+      "law/Product/Naturality",
+      "law/Apply/Composition",
+      "law/Apply/Binary lift"
     ],
     "basis": "Argument",
     "evidence": []
@@ -1184,7 +1442,10 @@
     "argument": "Test whether the arithmetic picture can be realised in polynomial functors and the logical one by forgetting distinctions between parallel witnesses.",
     "cites": [
       "note/heyting",
-      "note/worlds"
+      "note/worlds",
+      "law/Functor/Identity",
+      "law/Functor/Composition",
+      "law/Traversable/Coherence · foldMap"
     ],
     "basis": "Conjecture",
     "evidence": []
@@ -1197,7 +1458,10 @@
     "argument": "expo xs ys = traverse (const ys) xs enumerates assignments to positions of xs. On lists, m positions and n alternatives give nᵐ choices.",
     "cites": [
       "note/imply",
-      "note/internal-hom"
+      "note/internal-hom",
+      "law/Traversable/Naturality",
+      "law/Traversable/Identity",
+      "law/Traversable/Coherence · foldMap"
     ],
     "basis": "Argument",
     "evidence": []
@@ -1209,7 +1473,10 @@
     "headline": "Enumeration is Distributive",
     "argument": "A constant traversal enumerates assignments using application. It does not transpose an arbitrary outer functor, so the earlier identification is withdrawn.",
     "cites": [
-      "note/expo"
+      "note/expo",
+      "law/Representable/Indexing",
+      "law/Representable/Tabulation",
+      "law/Distributive/Distribution"
     ],
     "basis": "Withdrawn",
     "evidence": []
@@ -1222,7 +1489,11 @@
     "argument": "On identical inputs the first projection must recover each label. With swap symmetry the second must do so too. Under that hypothesis the two projections force the diagonal. One projection in isolation does not determine both coordinates.",
     "cites": [
       "note/opposite",
-      "slot/Product"
+      "slot/Product",
+      "law/ZipPair/Diagonal",
+      "law/Unzip/Reconstruction",
+      "law/Zip/Left projection",
+      "law/Zip/Right projection"
     ],
     "basis": "Argument",
     "evidence": []
@@ -1235,7 +1506,11 @@
     "argument": "Logical operations consult each coordinate as a Maybe. Arithmetic operations can re-index positions by injections or ordered pairs. Lookup exposes the difference.",
     "cites": [
       "note/shape-order",
-      "note/counts"
+      "note/counts",
+      "law/Lookup/Agreement on present keys",
+      "law/Keyed/Forget the key",
+      "law/Traversable/Coherence · foldMap",
+      "law/Keyed/Composition"
     ],
     "basis": "Argument",
     "evidence": []
@@ -1248,7 +1523,12 @@
     "argument": "Extension by append orders list lengths by ≤, with zip and union as meet and join. Their roles are gcd and lcm for the additive order. The multiplicative divisibility order instead uses number-theoretic gcd and lcm.",
     "cites": [
       "note/monus",
-      "note/shape-order"
+      "note/shape-order",
+      "law/Alt/Associativity",
+      "law/Zip/Left projection",
+      "law/Zip/Right projection",
+      "law/UnitalSum/Left unit",
+      "law/UnitalSum/Right unit"
     ],
     "basis": "Argument",
     "evidence": []
@@ -1260,7 +1540,10 @@
     "headline": "Separate gcd and lcm functor classes",
     "argument": "The modular isomorphisms concern the positions of periodic sequences. They do not determine a reusable dictionary on arbitrary functors. The proposed classes are withdrawn.",
     "cites": [
-      "note/divisibility"
+      "note/divisibility",
+      "law/Zip/Associativity",
+      "law/Zip/Left projection",
+      "law/Zip/Right projection"
     ],
     "basis": "Withdrawn",
     "evidence": []
@@ -1273,7 +1556,13 @@
     "argument": "Zip is the value-preserving intersection. Alignment keeps the two labels in a shared position and one elsewhere. A bare list of the original payload cannot in general express that join as an LCMMonoid operation.",
     "cites": [
       "note/divisibility",
-      "note/reconstruction"
+      "note/reconstruction",
+      "law/Semialign/Alignedness",
+      "law/Semialign/Mapping",
+      "law/Semialign/Associativity",
+      "law/Semialign/Symmetry",
+      "law/Zip/Left projection",
+      "law/Zip/Right projection"
     ],
     "basis": "Argument",
     "evidence": []
@@ -1285,7 +1574,9 @@
     "headline": "Cyclic pairing has the lcm length",
     "argument": "For positive lengths m and n, zip the two cycles for lcm(m,n) steps. Position i reads both residues. The generalised Chinese remainder theorem identifies this orbit with pairs whose residues agree modulo gcd(m,n).",
     "cites": [
-      "note/divisibility"
+      "note/divisibility",
+      "law/Sum/Naturality",
+      "law/Product/Naturality"
     ],
     "basis": "Argument",
     "evidence": []
@@ -1297,7 +1588,8 @@
     "headline": "Sampling a common quotient",
     "argument": "There are gcd(m,n) residue classes modulo the common divisor. The prefix of that length selects one pair per class. A free band could instead retain the alternatives from all positions in each class.",
     "cites": [
-      "note/cycle"
+      "note/cycle",
+      "law/Product/Naturality"
     ],
     "basis": "Sketch",
     "evidence": []
@@ -1309,7 +1601,13 @@
     "headline": "The sum of intersection and union",
     "argument": "If m ≤ n, the two lengths are m and n. In the other order they are n and m. Thus min(m,n) + max(m,n) = m + n.",
     "cites": [
-      "note/logical-these"
+      "note/logical-these",
+      "law/Semialign/Alignedness",
+      "law/Semialign/Mapping",
+      "law/Semialign/Associativity",
+      "law/Semialign/Symmetry",
+      "law/Zip/Left projection",
+      "law/Zip/Right projection"
     ],
     "basis": "Derivation",
     "evidence": [
@@ -1324,7 +1622,8 @@
     "argument": "The additive identity counts positions once per input. In the multiplicative order each prime exponent appears as its minimum plus its maximum, so gcd(m,n) × lcm(m,n) = mn. Zero arguments follow separately.",
     "cites": [
       "note/inclusion",
-      "note/cycle"
+      "note/cycle",
+      "law/Product/Naturality"
     ],
     "basis": "Experiment",
     "evidence": [
@@ -1340,7 +1639,8 @@
     "cites": [
       "note/cycle",
       "note/sample",
-      "note/divisibility"
+      "note/divisibility",
+      "law/Product/Naturality"
     ],
     "basis": "Argument",
     "evidence": []
@@ -1352,7 +1652,10 @@
     "headline": "Four distribution schemas",
     "argument": "Investigate (min,+), (max,+), (gcd,×) and (lcm,×) as dioids. Specify the carrier and the missing infinities or units before lifting count equalities to operations.",
     "cites": [
-      "note/crt-count"
+      "note/crt-count",
+      "law/Sum/Naturality",
+      "law/Product/Naturality",
+      "law/Alt/Left distribution (Apply)"
     ],
     "basis": "Conjecture",
     "evidence": []
@@ -1364,7 +1667,10 @@
     "headline": "Selecting a shape versus merging positions",
     "argument": "On a chain a minimum or maximum can select an entire argument. Positions on incomparable map shapes instead require intersection or union. Ties still require a payload policy.",
     "cites": [
-      "note/divisibility"
+      "note/divisibility",
+      "law/IdempotentSum/Idempotence",
+      "law/Semialign/Alignedness",
+      "law/Semialign/Mapping"
     ],
     "basis": "Argument",
     "evidence": []
@@ -1376,7 +1682,8 @@
     "headline": "Does cycling fill the positive row?",
     "argument": "On nonempty inputs cycling supplies labels even beyond the shorter length. Determine exactly which naturality and coherence requirements demand These once empty inputs are admitted.",
     "cites": [
-      "note/four-pairings"
+      "note/four-pairings",
+      "law/Product/Naturality"
     ],
     "basis": "Sketch",
     "evidence": []
@@ -1389,7 +1696,8 @@
     "argument": "Arrange the lcm orbit into successive blocks of gcd samples. Reading by residue class instead of by block transposes this composition. The number of phases is lcm divided by gcd.",
     "cites": [
       "note/cycle",
-      "note/sample"
+      "note/sample",
+      "law/Product/Naturality"
     ],
     "basis": "Argument",
     "evidence": []
@@ -1402,7 +1710,10 @@
     "argument": "Candidate primitives are append, positional zip, repeat, monus, folding and counting. Derive the periodic operations and check which laws must be added for that derivation to be natural.",
     "cites": [
       "note/monus",
-      "note/phases"
+      "note/phases",
+      "law/Sum/Naturality",
+      "law/UnitalSum/Left unit",
+      "law/UnitalSum/Right unit"
     ],
     "basis": "Sketch",
     "evidence": []
@@ -1415,7 +1726,9 @@
     "argument": "Ore’s distributive subgroup-lattice criterion points to locally cyclic groups, hence rank one among free abelian groups. Eventual periods also have a transient prefix, so the two counts need not multiply to the original product.",
     "cites": [
       "note/old-gcd",
-      "note/cycle"
+      "note/cycle",
+      "law/Product/Naturality",
+      "law/Alt/Left distribution (Apply)"
     ],
     "basis": "Experiment",
     "evidence": [
@@ -1429,7 +1742,8 @@
     "headline": "The count law can fail on coset spaces",
     "argument": "In S₃ two different order-two subgroups generate the whole group and intersect trivially. The two original indices multiply to nine while the refined and coarsened indices multiply to six.",
     "cites": [
-      "note/ore"
+      "note/ore",
+      "law/Product/Naturality"
     ],
     "basis": "Experiment",
     "evidence": [
@@ -1443,7 +1757,8 @@
     "headline": "Periodic grids give a modular lattice",
     "argument": "Intersect subgroups for joint periods and generate their sum for the common quotient. The index product and modular identity survive on the complete two-by-two grid. Its three lines already refute distributivity, blocking the distributive skew analogue.",
     "cites": [
-      "note/ore"
+      "note/ore",
+      "law/Product/Naturality"
     ],
     "basis": "Experiment",
     "evidence": [
@@ -1460,7 +1775,8 @@
     "argument": "For sublattices A,B of ℤᵏ, the joint period is G/(A∩B) and the common quotient G/(A+B). Matching fibres form the pullback. Sampling requires a section. A homomorphic section needs a splitting, as in Miyata’s criterion. Polyphase sampling also occurs in signal processing.",
     "cites": [
       "note/grid",
-      "note/cycle"
+      "note/cycle",
+      "law/Product/Naturality"
     ],
     "basis": "Argument",
     "evidence": []
@@ -1472,7 +1788,10 @@
     "headline": "Sampling is partial at zero",
     "argument": "gcd(0,n) = n, but an empty list cannot supply any pair for n positive. The unbounded repeat shape serves as top for prefix inclusion.",
     "cites": [
-      "note/sample"
+      "note/sample",
+      "law/Product/Naturality",
+      "law/Repeat/Left projection",
+      "law/Repeat/Right projection"
     ],
     "basis": "Argument",
     "evidence": []
@@ -1485,7 +1804,8 @@
     "argument": "For g = gcd(m,n), choose strides a and b of order dividing g in the two cyclic groups. The section condition is a − b ≡ 1 modulo g. Check every candidate and every translated orbit for lengths one through twenty-four. Each surviving section gives a bijection.",
     "cites": [
       "note/phases",
-      "note/grid-general"
+      "note/grid-general",
+      "law/Product/Naturality"
     ],
     "basis": "Experiment",
     "evidence": [
@@ -1500,7 +1820,8 @@
     "argument": "If the required order and indexing already identify a carrier with a sequence, transport the sequence implementation. A Chinese remainder isomorphism of positions alone does not earn a new hierarchy.",
     "cites": [
       "note/old-gcd",
-      "note/strides"
+      "note/strides",
+      "law/Product/Naturality"
     ],
     "basis": "Argument",
     "evidence": []
@@ -1512,7 +1833,10 @@
     "headline": "Cycling effects has two meanings",
     "argument": "The equation s = xs <!> s describes repetition. An effectful implementation may replay effects each lap or buffer values after the first. The caller must choose the operational behaviour.",
     "cites": [
-      "note/cycle"
+      "note/cycle",
+      "law/Sum/Naturality",
+      "law/UnitalSum/Left unit",
+      "law/UnitalSum/Right unit"
     ],
     "basis": "Argument",
     "evidence": []
@@ -1525,7 +1849,11 @@
     "argument": "Zero is neutral for append, absorbing for cartesian product and positional meet, and absorbing for lcm. In contrast gcd(0,n) = n explains why its pairing cannot be total.",
     "cites": [
       "note/empty-sample",
-      "note/divisibility"
+      "note/divisibility",
+      "law/Product/Naturality",
+      "law/Align/Right unit",
+      "law/UnitalSum/Left unit",
+      "law/UnitalSum/Right unit"
     ],
     "basis": "Argument",
     "evidence": []
@@ -1538,7 +1866,12 @@
     "argument": "On positive lists, the positional min and cyclic max, gcd and lcm constructions take different prefixes of zip (cycle xs) (cycle ys). Cartesian order enumerates independent pairs instead.",
     "cites": [
       "note/four-pairings",
-      "note/cycle"
+      "note/cycle",
+      "law/Product/Naturality",
+      "law/Zip/Left projection",
+      "law/Zip/Right projection",
+      "law/Repeat/Left projection",
+      "law/Repeat/Right projection"
     ],
     "basis": "Argument",
     "evidence": []
@@ -1550,7 +1883,9 @@
     "headline": "A diagonal test for consumers",
     "argument": "Feed the same input to both copies. Predicate, Equivalence, Comparison and Op (Max Int) recover their original Boolean-domain behaviour. Op (Sum Int) doubles an observation. Predicate also admits the pointwise implication residual.",
     "cites": [
-      "class/Contravariant"
+      "class/Contravariant",
+      "law/Divise/Associativity of splitting",
+      "law/Divisible/Right identity on the diagonal"
     ],
     "basis": "Experiment",
     "evidence": [
@@ -1569,7 +1904,9 @@
     "argument": "In lexicographic composition a comparison repeated after another test adds no decision. The equation p q p = p q holds on all reflexive Boolean tables. Passing to the opposite multiplication exchanges left and right.",
     "cites": [
       "note/contra",
-      "class/LeftSidedBand"
+      "class/LeftSidedBand",
+      "law/Divise/Associativity of splitting",
+      "law/Divisible/Right identity on the diagonal"
     ],
     "basis": "Experiment",
     "evidence": [
@@ -1583,7 +1920,9 @@
     "headline": "The contravariant hom-set",
     "argument": "Use the correspondence (a → f b) ≅ (b → g a). Transposition exchanges the two arguments.",
     "cites": [
-      "explains/Contra.Adjunction"
+      "explains/Contra.Adjunction",
+      "law/Contra.Adjunction/Unit",
+      "law/Contra.Adjunction/Counit"
     ],
     "basis": "Argument",
     "evidence": []
@@ -1595,7 +1934,9 @@
     "headline": "The missing ArrowPlus constraint",
     "argument": "State the left and right identity equations under ArrowPlus. Their binary operation is unavailable under ArrowZero alone.",
     "cites": [
-      "explains/ArrowZero"
+      "explains/ArrowZero",
+      "law/ArrowZero/When ArrowPlus is present · left",
+      "law/ArrowPlus/Identity"
     ],
     "basis": "Argument",
     "evidence": []
@@ -1607,7 +1948,10 @@
     "headline": "Sequencing reads in both directions",
     "argument": "Read (>>) ≡ (*>) as one coherence obligation. The reversed equation in the other passage is equivalent. Neither direction prescribes an implementation.",
     "cites": [
-      "explains/Monad"
+      "explains/Monad",
+      "law/Monad/Associativity",
+      "law/Monad/Sequencing",
+      "law/Monad/Applicative coherence"
     ],
     "basis": "Argument",
     "evidence": []

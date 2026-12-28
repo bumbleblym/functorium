@@ -112,6 +112,7 @@ function audit(records){
     if(r.id.startsWith('note/')){
       const n=findings.notes.find(n=>'note/'+n.slug===r.id)
       assert.deepEqual(r.cites,n.cites)
+      assert(r.cites.some(k=>/^(law|edge)\//.test(k)),r.id)
       assert.equal(r.status==='Proved',n.basis==='Derivation')
       assert.equal(r.status==='Checked',n.basis==='Experiment')
       for(const ref of r.cites)assert(actual.has(ref)||citation(ref),ref)
