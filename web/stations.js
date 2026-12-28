@@ -66,10 +66,10 @@ export function course(stops){
 }
 
 export function duration(distance,height){
-  // Integrating the two quarter-length velocity ramps gives a total
-  // area of 3/4, hence a peak normalised speed of 4/3.
+  // Scale all three phases together. On long journeys the same ramps
+  // accelerate and brake harder so that a jump never takes over 3 s.
   const screens=Math.abs(distance)/Math.max(1,height)
-  return 900+1000*screens*(4/3)/3.5
+  return Math.min(3000,900+380*screens)
 }
 export function ease(x){
   if(x>.5)return 1-ease(1-x)

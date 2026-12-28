@@ -286,7 +286,8 @@ function auditRoad(plan){
   assert(duration(5200,500)>duration(500,500)&&duration(500,500)>1000)
   assert.equal(duration(-1300,600),duration(1300,600))
   assert(ease(.1)<.02&&ease(.9)>.98&&ease(.5)===.5)
-  for(const screens of [.1,1,8,32,100,250]){
+  let priorTime=0,priorPeak=0
+  for(const screens of [.1,1,2,4,8,32,100,250]){
     const frames=2000,seconds=duration(screens*640,640)/1000
     let last=0,peak=0
     for(let i=1;i<=frames;i++){
@@ -296,7 +297,11 @@ function auditRoad(plan){
       last=progress
     }
     assert.equal(last,1)
-    assert(peak<=3.5,peak+' viewports per second over '+screens+' screens')
+    assert(seconds<=3)
+    assert(priorTime===3 ? seconds===3 : seconds>priorTime)
+    assert(peak>priorPeak)
+    priorTime=seconds
+    priorPeak=peak
   }
   for(const t of [0,.1,.75,1,3.5,plan.milestones.length-1]){
     const props={}

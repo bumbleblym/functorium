@@ -3919,14 +3919,13 @@ def check_findings(browser, url):
         }""", arg=before)
         # Exercise real departure frames and the cruise. Advance the browser
         # clock across long runs instead of sleeping through dozens of screens.
-        panel = page.locator(".stations")
         if int(control.get_attribute("data-stop") or 0)>0:
-            height = panel.bounding_box()["height"]
             y = root.evaluate("e=>e.scrollTop")
             page.clock.fast_forward(800)
             page.wait_for_function("y=>document.querySelector('#findings').scrollTop!==y",arg=y)
-            assert abs(root.evaluate("e=>e.scrollTop")-y)<height*4
-            page.clock.fast_forward(60000)
+            assert abs(root.evaluate("e=>e.scrollTop")-before)>abs(y-before)
+            page.clock.fast_forward(2250)
+            assert not page.locator(".stations.moving").count()
         page.wait_for_function("()=>!document.querySelector('.stations.moving')")
 
     def jump(index, smooth=False):
@@ -4132,6 +4131,7 @@ def check_findings(browser, url):
           const points=Array.from(p.points)
           return points.length===3 && points.every((q,i)=>!i||(q.y<points[i-1].y&&q.x!==points[i-1].x))
         }""")
+        jump(page.locator('[data-stage]').count()-1, True)
         page.emulate_media(reduced_motion="reduce")
         assert not page.get_by_text('Show more',exact=True).count()
         page.locator(".findingPlace").first.click()
