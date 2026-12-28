@@ -345,6 +345,12 @@ if (hasLayers) {
     for(const side of ['Left unit','Right unit']) assert.deepEqual(atList(m,side).methods,[m,z])
   for(const [parent,[,apply,zip,laws]] of Object.entries(pairFamilies)){
     assert(laws.length)
+    if(catalogue.slots.has(apply)){
+      const general=catalogue.slots.get(apply).generic
+      assert.deepEqual(general.map(l=>l.name).sort(),laws.map(r=>r.lawName).sort())
+      assert.deepEqual(general,catalogue.slots.get(zip).generic)
+      assert(general.every(l=>l.equation.includes('apply')&&!l.equation.includes('<@>')))
+    }
     assert.deepEqual(slotParents[apply],[parent,'Apply'])
     assert.deepEqual(slotParents[zip],[parent,'ZipPair'])
   }

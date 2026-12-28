@@ -264,7 +264,7 @@ export function proposalDetails(id) {
     ${trials}
     ${meet?'<h3>Conjunction</h3><p>'+meet.map(x=>button(x)).join(' ∧ ')+'</p>':''}
     ${join?'<h3>Common pairing laws</h3><p>Join of '+button(join[1])+' and '+button(join[2])+'</p>'+
-      join[3].filter(r=>r.lawOwner.set!==id).map(r=>'<pre>'+esc(term(r))+'</pre>').join(''):''}
+      (catalogue.slots.get(join[1])?.generic??[]).map(l=>'<pre>'+esc(l.equation)+'</pre>').join(''):''}
     ${slotDetails(id)}
     ${adjunctionDetails(id)}
     ${rows.map(detail).join('')}
