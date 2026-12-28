@@ -5152,7 +5152,7 @@
                   [
                     {
                       "kind": "lawAt",
-                      "contents": [{"lawOwner": {"class": "Alt"}, "lawName": "Agreement with Alternative"}, {"kind": "every"}, "Strictly"]
+                      "contents": [{"lawOwner": {"set": "Sum"}, "lawName": "Agreement with Alternative"}, {"kind": "every"}, "Strictly"]
                     },
                     {
                       "attitude": "Requires",
@@ -5401,7 +5401,7 @@
                   [
                     {
                       "kind": "lawAt",
-                      "contents": [{"lawOwner": {"class": "Plus"}, "lawName": "Agreement with Alternative"}, {"kind": "every"}, "Strictly"]
+                      "contents": [{"lawOwner": {"set": "Pointed"}, "lawName": "Agreement with Alternative"}, {"kind": "every"}, "Strictly"]
                     },
                     {
                       "attitude": "Requires",
@@ -18148,6 +18148,205 @@
                 {
                   "attitude": "States",
                   "polarity": "Holds"
+                }
+              ]
+            ],
+            "references": [],
+            "notes": []
+          }
+        },
+        {
+          "date": "2026-12-28T06:43:00Z",
+          "supersedes": 185,
+          "entry": {
+            "quotationText": "Alt IO catches SomeException. Alternative IO catches only IO exceptions, so ErrorCall escapes. This is coherence between fillers of a slot.",
+            "attributions": [
+              [
+                {
+                  "kind": "lawAt",
+                  "contents": [
+                    {
+                      "lawName": "Agreement with Alternative",
+                      "lawOwner": {
+                        "set": "Sum"
+                      }
+                    },
+                    {
+                      "kind": "heads",
+                      "contents": [
+                        [
+                          "base:Prelude.IO"
+                        ]
+                      ]
+                    },
+                    "Strictly"
+                  ]
+                },
+                {
+                  "attitude": "States",
+                  "polarity": "Fails",
+                  "witness": "catch-range"
+                }
+              ],
+              [
+                {
+                  "kind": "lawAt",
+                  "contents": [
+                    {
+                      "lawName": "Agreement with Alternative",
+                      "lawOwner": {
+                        "set": "Sum"
+                      }
+                    },
+                    {
+                      "kind": "heads",
+                      "contents": [
+                        [
+                          "base:Prelude.IO"
+                        ]
+                      ]
+                    },
+                    "Strictly"
+                  ]
+                },
+                {
+                  "attitude": "States",
+                  "polarity": "Fails",
+                  "witness": "search/Sum/Agreement with Alternative/base:Prelude.IO"
+                }
+              ]
+            ],
+            "references": [],
+            "notes": []
+          }
+        },
+        {
+          "date": "2026-12-28T06:43:00Z",
+          "supersedes": 193,
+          "entry": {
+            "quotationText": "The two empty actions throw different exceptions. One throws ErrorCall and the other an IO error. This is coherence between fillers of a slot.",
+            "attributions": [
+              [
+                {
+                  "kind": "lawAt",
+                  "contents": [
+                    {
+                      "lawName": "Agreement with Alternative",
+                      "lawOwner": {
+                        "set": "Pointed"
+                      }
+                    },
+                    {
+                      "kind": "heads",
+                      "contents": [
+                        [
+                          "base:Prelude.IO"
+                        ]
+                      ]
+                    },
+                    "Strictly"
+                  ]
+                },
+                {
+                  "attitude": "States",
+                  "polarity": "Fails",
+                  "witness": "search/Pointed/Agreement with Alternative/base:Prelude.IO"
+                }
+              ]
+            ],
+            "references": [],
+            "notes": []
+          }
+        },
+        {
+          "date": "2026-12-28T06:43:00Z",
+          "supersedes": 320,
+          "entry": {
+            "quotationText": "A covariant choice must agree with invariant tagged choice after folding the tags. A covariant zero must agree with rejection at Void after eliminating the impossible result. These are coherence obligations where both dictionaries exist. This is coherence between fillers of a slot.",
+            "attributions": [
+              [
+                {
+                  "kind": "lawAt",
+                  "contents": [
+                    {
+                      "lawOwner": {
+                        "set": "Sum"
+                      },
+                      "lawName": "Invariant choice"
+                    },
+                    {
+                      "kind": "every"
+                    },
+                    "Strictly"
+                  ]
+                },
+                {
+                  "attitude": "States",
+                  "polarity": "Holds",
+                  "original": [
+                    "Proposed",
+                    "Coherence"
+                  ]
+                }
+              ],
+              [
+                {
+                  "kind": "lawAt",
+                  "contents": [
+                    {
+                      "lawOwner": {
+                        "set": "Pointed"
+                      },
+                      "lawName": "Invariant zero"
+                    },
+                    {
+                      "kind": "every"
+                    },
+                    "Strictly"
+                  ]
+                },
+                {
+                  "attitude": "States",
+                  "polarity": "Holds",
+                  "original": [
+                    "Proposed",
+                    "Coherence"
+                  ]
+                }
+              ]
+            ],
+            "references": [],
+            "notes": []
+          }
+        },
+        {
+          "date": "2026-12-28",
+          "entry": {
+            "quotationText": "A natural point maps a value before or after insertion with the same result. On lists, pure makes one copy and repeat makes an unbounded stream.",
+            "attributions": [
+              [
+                {
+                  "kind": "lawAt",
+                  "contents": [
+                    {
+                      "lawOwner": {
+                        "set": "Pointed"
+                      },
+                      "lawName": "Naturality"
+                    },
+                    {
+                      "kind": "every"
+                    },
+                    "Strictly"
+                  ]
+                },
+                {
+                  "attitude": "States",
+                  "polarity": "Holds",
+                  "original": [
+                    "Proposed",
+                    "Structural"
+                  ]
                 }
               ]
             ],

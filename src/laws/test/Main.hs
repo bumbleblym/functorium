@@ -13,10 +13,15 @@ import Data.Aeson.Types (parseEither)
 
 main :: IO ()
 main = do
-  let probes title = [(headKey,n) | (LawRef _ title',headKey,n,_) <- probeCoverage, title == title']
-  mapM_ (\title -> unless (any (\(h,n) -> Just h `elem` [headKey i | i <- instanceDecls (declaration Alt),headLabel i == ["[]"]] && n>0) (probes title))
-            (fail ("No real list applications for " ++ show title)))
+  let probes label = [(headKey,n) | (LawRef _ title',headKey,n,_) <- probeCoverage, label == title']
+  mapM_ (\label -> unless (any (\(h,n) -> Just h `elem` [headKey i | i <- instanceDecls (declaration Alt),headLabel i == ["[]"]] && n>0) (probes label))
+            (fail ("No real list applications for " ++ show label)))
     ["Invariant choice","Invariant zero"]
+  let agreements = [r | (r@(LawRef (SetOwner (ExternalSet _)) _),_,_,_) <- probeCoverage]
+  unless (all (\n -> any ((==n) . lawName) agreements) ["Invariant choice","Invariant zero","Agreement with Alternative"] &&
+          all (\(who,_,ls) -> case who of
+            ClassOwner{} -> all ((`notElem` ["Invariant choice","Invariant zero","Agreement with Alternative"]) . name) ls
+            _ -> True) book) (fail "A coherence law belongs to the slot")
   let claims = [(LawRef who (name l),equation l) | (who,_,ls) <- book, l <- ls]
       check = validateReadings bookRecord
   either (fail . show) pure (check claims)
@@ -77,7 +82,9 @@ main = do
       mixed = first {conclusions = Proposes (Introduce "A" "first") :| [Proposes (ParentsOf "A" ["C"])]}
       replacement = change {conclusions = Proposes (ParentsOf "A" ["D"]) :| []}
       corrected = [mixed,replacement]
-  unless (checkHistory live == Right () && activeEntries observed live == [change] &&
+  unless (checkHistory [old,correction 1 "2002-01-01T12:00:00Z"] == Right () &&
+          isLeft (checkHistory [old,correction 1 "2002-01-01T24:00:00Z"]) &&
+          checkHistory live == Right () && activeEntries observed live == [change] &&
           checkHistory corrected == Right () &&
           editorialClaims bookRecord {ourStatements=corrected} ==
             [Proposes (Introduce "A" "first"),Proposes (ParentsOf "A" ["D"])] &&

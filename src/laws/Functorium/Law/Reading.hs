@@ -155,7 +155,7 @@ data Proposal = Introduce Text Text | ParentsOf Text [Text] | RequireParent Text
 data ReadingItem = Proposes Proposal | Written LawRef Wording Review | Refers Target Text
                  | Omitted Omission Text (Maybe Text) | Outside Gap Text
                  | Original LawRef Provenance LawKind | Explains ClassId
-                 | Models Text Text Expectation | ExpectationFor Text Subject Outcome | Summary ClassId
+                 | Models Text Text Expectation | ExpectationFor Text Subject Outcome [Text] | Summary ClassId
   deriving (Eq,Ord,Show,Generic)
 data Reason = Notation Text | Restated Text | Formalised Text | Erratum Text | Interpretation Text
   deriving (Eq,Ord,Show,Generic)
@@ -416,8 +416,8 @@ checkHistory entries' = do
         MapsLaw k a b -> Text.splitOn "/" k ++ owner a ++ owner b
       names (Models k _ _) = Text.splitOn "/" k
       names (Original r _ _) = owner r
-      names (ExpectationFor _ (LawSubject r) _) = owner r
-      names (ExpectationFor _ (ProposalSubject k) _) = Text.splitOn "/" k
+      names (ExpectationFor _ (LawSubject r) _ _) = owner r
+      names (ExpectationFor _ (ProposalSubject k) _ _) = Text.splitOn "/" k
       names _ = []
       owner (LawRef (SetOwner (ExternalSet n)) _) = [n]
       owner _ = []
@@ -428,10 +428,20 @@ checkHistory entries' = do
           ([],Nothing) -> True
           _ -> False
     unless valid (Left "An introduction needs its own date and basis")
-    unless (validDate day) (Left "Invalid observation date")
+    unless (validObservation day) (Left "Invalid observation date")
     forM_ (concatMap names cs) $ \n -> case Map.lookup n starts of
       Just d | day < d -> Left ("Statement on " <> day <> " predates " <> n <> " (" <> d <> ")")
       _ -> Right ()
+  where
+    -- A later release can correct a statement on its publication day.
+    -- UTC timestamps sort after the day and preserve strict ordering.
+    validObservation t = case Text.splitOn "T" t of
+      [day] -> validDate day
+      [day,time] | Just clock <- Text.stripSuffix "Z" time,
+                   [h,m,s] <- Text.splitOn ":" clock ->
+        validDate day && all (\x -> Text.length x == 2 && digits x) [h,m,s] &&
+        h < "24" && m < "60" && s < "60"
+      _ -> False
 
 portableInventory :: LawRecord -> Either Text ()
 portableInventory record = do
@@ -599,7 +609,7 @@ validateContent record book = do
           Original{} -> True
           Explains{} -> True
           Summary{} -> True
-          ExpectationFor k (LawSubject r) _ -> nonblank k && Map.member r bookIndex
+          ExpectationFor k (LawSubject r) _ _ -> nonblank k && Map.member r bookIndex
           Models k j _ -> nonblank k && nonblank j
           _ -> False
     unless (valid && nonblank (docPassage e))
@@ -776,8 +786,9 @@ validateEvidence :: Eq ref => Map.Map LawRef (LawF ref) -> (LawRef -> [Text] -> 
 validateEvidence book known record results = do
   rules <- decisions book record results
   let docs = [(k,(LawSubject r,Just Differs)) | (r,Counterexample k,_) <- statements record]
-      ours = [(k,(r,Just o)) | ExpectationFor k r@LawSubject{} o <- editorialClaims record] ++
+      ours = [(k,(r,Just o)) | ExpectationFor k r@LawSubject{} o _ <- editorialClaims record] ++
              [(modelId k name,(ProposalSubject k,Nothing)) | Models k name _ <- editorialClaims record]
+      expectedHeads = Map.fromList [(k,h) | ExpectationFor k _ _ h <- editorialClaims record]
       evidence = Map.fromList (docs ++ ours)
       keys = [(caseSubject t,caseInstance t,caseInput t) | t <- results]
       linked = Set.fromList (map caseSupport results)
@@ -788,7 +799,7 @@ validateEvidence book known record results = do
     let valid = case caseSubject t of
           LawSubject r -> Map.member r rules && known r (caseInstance t)
           ProposalSubject k -> nonblank k && not (null (caseInstance t)) && all publicAddress (caseInstance t)
-    unless (valid &&
+    unless (valid && maybe True (==caseInstance t) (Map.lookup (caseSupport t) expectedHeads) &&
             all nonblank [caseInput t,caseLeft t,caseRight t]) (Left "Unknown observation")
     case Map.lookup (caseSupport t) evidence of
       Just (r,o) | r == caseSubject t && all (== caseOutcome t) o -> pure ()

@@ -189,7 +189,9 @@ interpret (p,Credit mode sign reviewed link own versions) = case p of
   ModelAt k m -> pure (Models k m (if sign == Holds then Witness else Contrast))
   LawAt r extent precision -> case (own,reviewed,link) of
     (Just (o,k),Nothing,Nothing) -> pure (Original r o k)
-    (_,Nothing,Just w) -> pure (ExpectationFor w (LawSubject r) (if sign == Holds then Agrees else Differs))
+    -- Superseded observations retain their historical heads even after
+    -- a law moves and its live witness gets a new identity.
+    (_,Nothing,Just w) | Heads [h] <- extent -> pure (ExpectationFor w (LawSubject r) (if sign == Holds then Agrees else Differs) h)
     (_,Just rev,_) -> do
       let names hs = do
             xs <- mapM named hs
@@ -229,7 +231,7 @@ indexRecord record cases = indexFrom (Authored (map source (recordReadings recor
       Models k m role -> Just (ModelAt k m,plain { polarity = if role == Witness then Holds else Fails,
                                                     witness = Just (modelId k m) })
       Original r o k -> Just (LawAt r Every Strictly,plain { original = Just (o,k) })
-      ExpectationFor w (LawSubject r) result -> Just (LawAt r (carrier w) Strictly,
+      ExpectationFor w (LawSubject r) result h -> Just (LawAt r (Heads [h]) Strictly,
         plain { witness = Just w, polarity = if result == Agrees then Holds else Fails })
       Written r f rev ->
         let credit = plain { review = Just rev, attitude = Requires }

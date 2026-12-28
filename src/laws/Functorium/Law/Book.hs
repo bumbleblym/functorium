@@ -276,8 +276,8 @@ lawsApplicative = Article Documented
 
 type Alt_Associativity f = forall a. f a -> f a -> f a -> f a
 type Alt_MappingPreservesChoice f = forall a b. (a -> b) -> f a -> f a -> f b
-type Alt_AgreementWithAlternative f = forall a. T.Alternative f => f a -> f a -> f a
-type Alt_Invariant f = forall a. T.Inalt f => f a -> f a -> f a
+type Alt_AgreementWithAlternative f = forall a. (T.Alt f, T.Alternative f) => f a -> f a -> f a
+type Alt_Invariant f = forall a. (T.Alt f, T.Inalt f) => f a -> f a -> f a
 type Alt_Some f = forall a. T.Applicative f => f a -> f [a]
 type Alt_Many f = forall a. T.Applicative f => f a -> f [a]
 type Alt_RightDistributionWithApply t = forall a b. T.Apply t => t (a -> b) -> t (a -> b) -> t a -> t b
@@ -298,13 +298,6 @@ lawsAlt = Article Documented
       Law "Mapping preserves choice" [ForAll ("f" :| ["a", "b"])] $
         "f" `mappedOver` method "<!>" :@ "a" :@ "b" =:=
           method "<!>" :@ ("f" `mappedOver` "a") :@ ("f" `mappedOver` "b")
-  , Spec ''Alt_AgreementWithAlternative $
-      Law "Agreement with Alternative" [] $
-        method "<!>" =:= at "f" Alternative "<|>"
-  , Spec ''Alt_Invariant $
-      Law "Invariant choice" [ForAll ("x" :| ["y"])] $
-        method "<!>" :@ "x" :@ "y" =:=
-          (fn QEither :@ fnId :@ fnId) `mappedOver` (at "f" Inalt "swerved" :@ "x" :@ "y")
   , Spec ''Alt_Some $
       Law "Some repetitions" [ForAll ("v" :| [])] $
         method "some" :@ "v" =:= at "f" Applicative "<*>" :@ (fn QCons `mappedOver` "v") :@ (method "many" :@ "v")
@@ -332,10 +325,10 @@ lawsAlt = Article Documented
           method "<!>" :@ (at "t" Apply "<.>" :@ "f" :@ "x") :@ (at "t" Apply "<.>" :@ "f" :@ "y")
   ]
 
-type Plus_Invariant f = forall a. T.Inplus f => f a
+type Plus_Invariant f = forall a. (T.Plus f, T.Inplus f) => f a
 type Plus_LeftIdentity f = forall a. f a -> f a
 type Plus_RightIdentity f = forall a. f a -> f a
-type Plus_AgreementWithAlternative f = forall a. T.Alternative f => f a
+type Plus_AgreementWithAlternative f = forall a. (T.Plus f, T.Alternative f) => f a
 
 lawsPlus :: Article
 lawsPlus = Article Documented
@@ -346,12 +339,6 @@ lawsPlus = Article Documented
   , Spec ''Plus_RightIdentity $
       Law "Right identity" [ForAll ("m" :| [])] $
         method "<!>" :@ "m" :@ method "zero" =:= "m"
-  , Spec ''Plus_Invariant $
-      Law "Invariant zero" [] $
-        method "zero" =:= fn QAbsurd `mappedOver` (at "f" Inplus "reject" :@ fnId)
-  , Spec ''Plus_AgreementWithAlternative $
-      Law "Agreement with Alternative" [] $
-        method "zero" =:= at "f" Alternative "empty"
   ]
 
 type Bind_Associativity m = forall a b c. m a -> (a -> m b) -> (b -> m c) -> m c
@@ -2631,8 +2618,9 @@ type Crosswalk1_Mapping t = forall a b f. T.Semialign f =>
 type Bind_Application m = forall a b c. (a -> b -> c) -> m (m a) -> m (m b) -> m c
 type Bind_Pairing m = forall a b. (forall x y. m x -> m y -> m (x,y)) -> m (m a) -> m (m b) -> m (a,b)
 
+type Point_Naturality f = forall a b. (forall x. x -> f x) -> (a -> b) -> a -> f b
 type Product_Naturality f = forall a b c d. (forall x y. f x -> f y -> f (x,y)) -> (a -> c) -> (b -> d) -> f a -> f b -> f (c,d)
-type ZipPair_Diagonal f = forall a. (forall x y. f x -> f y -> f (x,y)) -> f a -> f (a,a)
+type ZipPair_Diagonal f = forall a. (forall x y. f x -> f y -> f (x,y)) -> f a -> f a
 type Sum_Naturality f = forall a b. (forall x. f x -> f x -> f x) -> (a -> b) -> f a -> f a -> f b
 type Sum_Idempotence f = forall a. (f a -> f a -> f a) -> f a -> f a
 type Sum_LeftUnit f = forall a. (f a -> f a -> f a) -> f a -> f a -> f a
@@ -2649,17 +2637,33 @@ proposalSpecs =
      Spec ''SingletonShape_Duplication
        (Law "Singleton shape" [ForAll ("x" :| [])] $
           method "duplicate" :@ "x" =:= method "<$" :@ "x" :@ "x") :| [])
+  , (ExternalSet "Pointed", Functor, Spec ''Point_Naturality
+      (Law "Naturality" [ForAll ("point" :| ["g","x"])] $
+         "g" `mappedOver` ("point" :@ "x") =:= "point" :@ ("g" :@ "x")) :|
+      [ Spec ''Plus_Invariant $
+          Law "Invariant zero" [] $
+            at "f" Plus "zero" =:= fn QAbsurd `mappedOver` (at "f" Inplus "reject" :@ fnId)
+      , Spec ''Plus_AgreementWithAlternative $
+          Law "Agreement with Alternative" [] $
+            at "f" Plus "zero" =:= at "f" Alternative "empty" ])
   , (ExternalSet "Product", Functor, Spec ''Product_Naturality
       (Law "Naturality" [ForAll ("pair" :| ["f","g","x","y"])] $
         method "fmap" :@ (fn QBoth :@ "f" :@ "g") :@ ("pair" :@ "x" :@ "y") =:=
           "pair" :@ (method "fmap" :@ "f" :@ "x") :@ (method "fmap" :@ "g" :@ "y")) :| [])
   , (ExternalSet "ZipPair", Functor, Spec ''ZipPair_Diagonal
       (Law "Diagonal" [ForAll ("pair" :| ["x"])] $
-        "pair" :@ "x" :@ "x" =:= method "fmap" :@ lam "a" (fn QPair :@ "a" :@ "a") :@ "x") :| [])
+        fn QFst `mappedOver` ("pair" :@ "x" :@ "x") =:= "x") :| [])
   , (ExternalSet "Sum", Functor, Spec ''Sum_Naturality
       (Law "Naturality" [ForAll ("choose" :| ["f","x","y"])] $
         method "fmap" :@ "f" :@ ("choose" :@ "x" :@ "y") =:=
-          "choose" :@ (method "fmap" :@ "f" :@ "x") :@ (method "fmap" :@ "f" :@ "y")) :| [])
+          "choose" :@ (method "fmap" :@ "f" :@ "x") :@ (method "fmap" :@ "f" :@ "y")) :|
+      [ Spec ''Alt_Invariant $
+          Law "Invariant choice" [ForAll ("x" :| ["y"])] $
+            at "f" Alt "<!>" :@ "x" :@ "y" =:=
+              (fn QEither :@ fnId :@ fnId) `mappedOver` (at "f" Inalt "swerved" :@ "x" :@ "y")
+      , Spec ''Alt_AgreementWithAlternative $
+          Law "Agreement with Alternative" [] $
+            at "f" Alt "<!>" =:= at "f" Alternative "<|>" ])
   , (ExternalSet "IdempotentSum", Functor, Spec ''Sum_Idempotence
       (Law "Idempotence" [ForAll ("choose" :| ["x"])] $
         "choose" :@ "x" :@ "x" =:= "x") :| [])

@@ -15,7 +15,7 @@ import qualified Data.Map.Strict as Map
 import Data.Text (Text)
 import qualified Functorium.Declarations as D
 import qualified Functorium.Laws as Book
-import Functorium.Law (LawRef(..), Owner(..))
+import Functorium.Law (LawRef(..), Owner(..), LawSetId(..))
 import Functorium.Edges (operationId)
 import Functorium.Guide (Reference (..), referenceId)
 import qualified Functorium.Model as M
@@ -89,7 +89,8 @@ interactions =
   , Interaction "Alternative" (instanceOf M.Alternative "[]") (productLax :| [choice]) [Compatibility,Specification]
     "Compare compatible Apply, Alt and Alternative dictionaries. Choice of functions and choice of arguments give different tests."
     (map (law M.Alternative . M.name) (Book.classLaws M.Alternative) ++
-     map (law M.Alt) ["Agreement with Alternative","Left distribution (Apply)","Distribution over argument choice"])
+     [LawRef (SetOwner (ExternalSet "Sum")) "Agreement with Alternative"] ++
+     map (law M.Alt) ["Left distribution (Apply)","Distribution over argument choice"])
     [] Nothing Nothing [Haddock M.Alternative,Haddock M.Applicative,Haddock M.Alt,Haddock M.Plus]
   , Interaction "Decidable" (instanceOf M.Decidable "Predicate")
     (toCategorical (Operational Product Negative Lax Product) :|

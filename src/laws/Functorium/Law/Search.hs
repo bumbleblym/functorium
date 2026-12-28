@@ -22,6 +22,7 @@ import Functorium.Declarations
 import Functorium.Identifiers (ClassId, classSources)
 import Functorium.Law hiding (name)
 import Functorium.Law.Book
+import Functorium.Law.Author (resolveUses)
 import Functorium.Law.Check
 import qualified Functorium.Ty as T
 import qualified Language.Haskell.TH as H
@@ -82,7 +83,7 @@ compareSamples (Kit _ _ run) key xs = do
     let inspect v = (run v >>= evaluate) `catch` (\(ErrorCall msg) -> pure ("error " <> Text.pack msg))
     left <- inspect x
     right <- inspect y
-    let owner = case lawOwner ref of ClassOwner k -> classLabel k; _ -> ""
+    let owner = case lawOwner ref of ClassOwner k -> classLabel k; SetOwner k -> Text.pack (show k); PresentationOwner k -> Text.pack (show k)
         statement = Text.intercalate "/" ("search" : owner : lawName ref : key)
         input = if null args then "no arguments" else Text.intercalate "; " args
     pure (ref,Observation (LawSubject ref) key input statement left right Sampled)
@@ -166,7 +167,12 @@ carriers effect (cls:cs) = sortOn (\(_,k,_) -> k) (mapMaybe carrier (instanceDec
 compileSearch :: H.DecsQ
 compileSearch = do
   H.VarI _ (H.AppT _ effect) _ <- H.reify 'effectKit
-  candidates <- catMaybes <$> mapM build [(c,spec) | c <- localIds, let Article _ _ specs = article c, spec <- specs]
+  candidates <- fmap catMaybes . mapM build $
+    [(c,spec) | c <- localIds, let Article _ _ specs = article c, spec <- specs] ++
+    -- A dictionary agreement can use the same bounded search. Slot
+    -- parameters themselves require actual fillers, never constant functions.
+    [(c,spec) | (_,c,specs) <- proposalSpecs, spec@(Spec _ l) <- toList specs,
+                Right uses <- [resolveUses c [] l], any (maybe False (const True) . fst) (toList uses)]
   let runner = H.mkName "runSearch"
       groups = Map.fromSet (carriers effect) (Set.fromList [cs | (cs,_,_) <- candidates])
       active = Map.filter (not . null) groups

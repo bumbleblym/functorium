@@ -1059,7 +1059,7 @@ checkCatalogue = do
     in validateReadings empty [] == Right () && rejectsTree missingOne
   check "scope is independent of outcomes, rejects conflicts and checks statement identity" $
     let sampleFor fs = (sample [good { docDisposition = Written ref f (review "fmap id = id") } | f <- fs])
-          { ourStatements = [statement (ExpectationFor "proof" (LawSubject ref) Differs)] }
+          { ourStatements = [statement (ExpectationFor "proof" (LawSubject ref) Differs ["Example"])] }
         observation = Observation (LawSubject ref) ["Example"] "x = 0" "proof" "0" "error" Sampled
         verify record t = () <$ validateEvidence lawIndex (\r h -> r == ref && h == ["Example"]) record [t]
         reading = sampleFor [Required]
@@ -1111,7 +1111,7 @@ checkCatalogue = do
         step = Congruence Reflexivity (Hypothesis 0)
         derivation = step :| [Symmetry step]
         record = empty { ourStatements = [statement (Original ref Proposed Structural),
-                          statement (ExpectationFor "example" (LawSubject ref) Agrees)] }
+                          statement (ExpectationFor "example" (LawSubject ref) Agrees ["Test"])] }
         proof steps xs = provedTrial steps (LawSubject ref) ["Test"] "x = y" "example" (checkInputs xs (const True))
         prove row table = fmap ((`atCarrier` ["Test"]) . (Map.! ref)) $
           validateEvidence table (\_ _ -> True) record [row]
@@ -1147,10 +1147,10 @@ checkCatalogue = do
         assume l = l
         revise entry = let doc = documentation entry in entry { documentation = doc { laws = map assume (laws doc) } }
         record = lawRecord catalogue
-        s = statement (ExpectationFor "presentation" (LawSubject target) Agrees)
+        s h = statement (ExpectationFor "presentation" (LawSubject target) Agrees h)
         fixture headId step = catalogue
           { concepts = Map.adjust revise form (concepts catalogue)
-          , lawRecord = record { ourStatements = ourStatements record ++ [s] }
+          , lawRecord = record { ourStatements = ourStatements record ++ [s headId] }
           , lawCases = sortOn (\t -> (caseSubject t, caseInstance t)) $ provedTrial (step :| []) (LawSubject target) headId "Bool" "presentation"
                          (checkInputs [False,True] (const True)) : lawCases catalogue }
         decode = eitherDecode . encode :: Catalogue -> Either String Catalogue
@@ -1186,7 +1186,7 @@ checkCatalogue = do
                               caseSubject t == LawSubject r, caseInstance t == h]]
         dropLink w s = do
           ds <- NE.nonEmpty [d | d <- NE.toList (conclusions s), case d of
-                              ExpectationFor k _ _ -> w /= k
+                              ExpectationFor k _ _ _ -> w /= k
                               _ -> True]
           pure s { conclusions = ds }
     in case failed of
