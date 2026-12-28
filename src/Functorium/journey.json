@@ -163,7 +163,11 @@
           "narrowMaps": 110,
           "layoutFor": 124
         }
-      }
+      },
+      "introduced": [
+        "Functor → Applicative → Monad",
+        "Apply and Bind without a point"
+      ]
     },
     {
       "id": "tesseract",
@@ -191,7 +195,11 @@
           "renderSignature": 105,
           "signature": 119
         }
-      }
+      },
+      "introduced": [
+        "Product and Sum",
+        "One and Zero as their units"
+      ]
     },
     {
       "id": "rosetta",
@@ -274,7 +282,11 @@
           "steps": 245,
           "candidates": 285
         }
-      }
+      },
+      "introduced": [
+        "Functor and Contravariant signatures",
+        "Invariant changes of representation"
+      ]
     },
     {
       "id": "census",
@@ -643,7 +655,11 @@
         "web/study.js": {
           "classes": 67
         }
-      }
+      },
+      "introduced": [
+        "Apply on pairs under Semigroup",
+        "Applicative on pairs under Monoid"
+      ]
     },
     {
       "id": "codex",
@@ -717,7 +733,11 @@
           "validateLaw": 163,
           "options": 198
         }
-      }
+      },
+      "introduced": [
+        "Functor identity and composition",
+        "Apply associativity"
+      ]
     },
     {
       "id": "scriptorium",
@@ -917,7 +937,11 @@
         "web/laws.js": {
           "projectCatalogue": 3
         }
-      }
+      },
+      "introduced": [
+        "Foldable and Traversable equations",
+        "MonadZip laws at their sources"
+      ]
     },
     {
       "id": "crucible",
@@ -1143,7 +1167,11 @@
           "projectCatalogue": 3,
           "projectLaw": 153
         }
-      }
+      },
+      "introduced": [
+        "Alternative and its distribution laws",
+        "MonadZip naturality"
+      ]
     },
     {
       "id": "double-exposure",
@@ -1220,7 +1248,11 @@
         "web/laws.js": {
           "projectCatalogue": 3
         }
-      }
+      },
+      "introduced": [
+        "ComonadApply and its parents",
+        "Fallback and left catch"
+      ]
     },
     {
       "id": "provenance",
@@ -1343,7 +1375,11 @@
           "projectCatalogue": 4,
           "projectViews": 8
         }
-      }
+      },
+      "introduced": [
+        "Applicative identity and composition",
+        "The source of each requirement"
+      ]
     },
     {
       "id": "proving-ground",
@@ -1411,7 +1447,11 @@
           "witnessResult": 242,
           "projectInteractions": 254
         }
-      }
+      },
+      "introduced": [
+        "Equality derivations for class laws",
+        "Separate verdicts at each instance"
+      ]
     },
     {
       "id": "menagerie",
@@ -1467,7 +1507,11 @@
           "deriveSlots": 280,
           "instantiate": 364
         }
-      }
+      },
+      "introduced": [
+        "Pointed and Apply as traversal effects",
+        "AffineShape and SingletonShape"
+      ]
     },
     {
       "id": "ledger",
@@ -1529,7 +1573,11 @@
           "read": 31,
           "proposalDetails": 188
         }
-      }
+      },
+      "introduced": [
+        "First proposals for Align and Alt refinements",
+        "Earlier support for each arrow"
+      ]
     },
     {
       "id": "watershed",
@@ -1597,7 +1645,11 @@
         "web/laws.js": {
           "projectViews": 7
         }
-      }
+      },
+      "introduced": [
+        "Apply versus Applicative",
+        "A Semigroup with no Monoid unit"
+      ]
     },
     {
       "id": "star-chart",
@@ -1670,7 +1722,11 @@
           "road": 67,
           "move": 79
         }
-      }
+      },
+      "introduced": [
+        "Functor and Contravariant as parallel directions",
+        "Invariant as their common starting point"
+      ]
     },
     {
       "id": "harbour",
@@ -1761,7 +1817,11 @@
         "web/hierarchy.js": {
           "proposalDetails": 192
         }
-      }
+      },
+      "introduced": [
+        "Zero and One",
+        "Unit and agreement laws for Alt and Alternative"
+      ]
     },
     {
       "id": "twin-suns",

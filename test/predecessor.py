@@ -2,6 +2,8 @@
 from functools import lru_cache
 from hashlib import sha256
 import json
+import os
+from unittest.mock import patch
 import re
 from pathlib import Path
 from subprocess import check_output
@@ -73,7 +75,7 @@ def changed_entities(rev):
     enclosing declaration for body edits. Keep the path and first line as
     the address. In data files use the named record instead of a hunk label.
     """
-    diff = git('diff', '--no-renames', '-U0', rev+'^', rev, '--', 'src', 'domain', 'web')
+    diff = git('diff', '--no-ext-diff', '--no-textconv', '--no-renames', '-U0', rev+'^', rev, '--', 'src', 'domain', 'web')
     result = {}
     for block in diff.split('diff --git ')[1:]:
         path = block.splitlines()[0].split(' b/')[-1]
@@ -117,7 +119,7 @@ def changed_entities(rev):
 def verify_changes(stop):
     rev = stop['revision']
     git('merge-base', '--is-ancestor', rev, 'HEAD')
-    paths = git('diff', '--no-renames', '--name-only', rev + '^', rev).splitlines()
+    paths = git('diff', '--no-ext-diff', '--no-textconv', '--no-renames', '--name-only', rev + '^', rev).splitlines()
     if not stop.get('entities') or stop['entities'] != changed_entities(rev):
         raise ValueError('Wrong declaration index at ' + rev)
     if paths != stop['changed']:
@@ -128,6 +130,13 @@ def check_changes():
     for m in json.loads(Path('src/Functorium/journey.json').read_text())['milestones']:
         if m['reached']:
             verify_changes(m)
+            if not m.get('introduced') or not all(t.strip() for t in m['introduced']):
+                raise ValueError('Missing historical introduction at ' + m['id'])
+            # The index and path check must ignore even a failing diff driver.
+            if not m['requires']:
+                with patch.dict(os.environ, GIT_EXTERNAL_DIFF='false'):
+                    changed_entities.cache_clear()
+                    verify_changes(m)
             for bad in (dict(m, changed=m['changed'][1:]),
                         dict(m, entities={**m['entities'], 'invented.hs': {'invented': 1}})):
                 try:
