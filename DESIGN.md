@@ -130,6 +130,7 @@ changes of name. These notes do not establish the exact first day.
 | 2026-12-25 | Retraction, associativity and isomorphism refinements of zip |
 | 2026-12-27 | ComonadZip, Pointed, Crosswalk1, Bind × Apply and Bind × Zip |
 | 2026-12-28 | Product as the pairing slot, BindPair and ComonadPair as its compatible joins |
+| 2026-12-28T09:01:00Z | Separate One (product unit) from Zero (choice unit) |
 
 The December 14 bound for AffineShape comes from that chronology.
 There is no contemporaneous commit. The repository began December 19.

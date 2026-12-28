@@ -176,7 +176,8 @@ for(const layer of ['current','proposed']){
   assert(!family.has('Alternative') && support.has('Alternative'))
   assert(!groups(layer).has('Keys'))
   assert(groups(layer).get('Pairing').family.has('Key.Zip'))
-  assert(groups(layer).get('Unit').family.has('Repeat'))
+  assert(groups(layer).get('Product unit').family.has('Repeat'))
+  assert(groups(layer).get('Choice unit').family.has('Plus'))
   assert(groups(layer).get('Choice').family.has('Alt'))
 }
 // Work backwards from each visible class. It belongs iff it or an
@@ -336,6 +337,10 @@ if (hasLayers) {
     assert(fillers.length>1)
     for(const m of fillers) assert(trials.some(t=>t.methods[0]===m && t.cases>0),m)
   }
+  assert(!candidates.has("Pointed"))
+  for(const [unit,methods] of [["One",["Applicative.pure","Repeat.repeat"]],["Zero",["Alternative.empty","Plus.zero","MonadPlus.mzero","Align.nil","Inplus.reject"]]]){
+    for(const method of methods) assert.deepEqual(Object.keys(slotsByName).filter(k=>slotsByName[k].fillers.includes(method)),[unit],method)
+  }
   const trials=Object.values(slotsByName).flatMap(s=>s.trials)
   const atList=(m,n)=>trials.find(t=>t.methods[0]===m&&t.domain.startsWith('[] ')&&t.law.lawName===n)
   for(const m of ['Applicative.pure','Repeat.repeat','Apply.<.>','Zip.zip']) assert.equal(atList(m,'Naturality').failure,null)
@@ -360,18 +365,18 @@ if (hasLayers) {
   for (const [child,parents] of Object.entries({
     Invariant:'', Functor:'Invariant', Contravariant:'Invariant', Inply:'Invariant', Inalt:'Invariant',
     Inplicative:'Inply', Inplus:'Inalt', Internative:'Inplicative Inplus',
-    Apply:'Product', Product:'Functor Inply', Sum:'Functor Inalt', Alt:'Sum', Applicative:'Apply Inplicative Pointed', Plus:'Alt UnitalSum',
+    Apply:'Product', Product:'Functor Inply', Sum:'Functor Inalt', Alt:'Sum', Applicative:'Apply Inplicative One', Plus:'Alt UnitalSum',
     Alternative:'Applicative Plus Internative', Branch:'Apply Alt', Fallback:'Applicative Alt',
     Lookup:'Functor', Align:'Union UnitalBand', Indexable:'Lookup',
     ...({Union:'Branch Lookup Semialign RegularBand', TotalLookup:'Lookup',Representable:'TotalLookup Distributive'}),
     Divise:'Contravariant Inply',
     Decide:'Contravariant Inalt', Divisible:'Divise Inplicative', Conclude:'Decide Inplus',
     Decidable:'Divisible Conclude Internative', Filterable:'Functor', Crosswalk1:'Crosswalk Foldable1', AffineShape:'Traversable Crosswalk',
-    ...({Pointed:'Functor'}),
+    ...({One:'Functor',Zero:'Functor'}),
     SingletonShape:'AffineShape Traversable1 Crosswalk1', ...({Phantom:'Contravariant Witherable AffineShape'}),
     ComonadPair:'Comonad Product', ComonadZip:'ComonadPair ZipPair',
     BindPair:'Bind Product', 'Bind × Apply':'BindPair', 'Bind × Zip':'BindPair ZipPair',
-    IdempotentSum:'Sum', UnitalSum:'Sum Inplus', UnitalIdempotentSum:'UnitalSum IdempotentSum',
+    IdempotentSum:'Sum', UnitalSum:'Sum Zero Inplus', UnitalIdempotentSum:'UnitalSum IdempotentSum',
     UnitalBand:'Band Plus UnitalIdempotentSum', Band:'Alt IdempotentSum', Regular:'Alt', RegularBand:'Band Regular', LeftSidedBand:'RegularBand',
     ComonadApply:'ComonadPair Apply', ZipPair:'Product', ZipRetract:'ZipPair',
     ZipAssociative:'ZipRetract Apply', ZipIsomorphism:'ZipAssociative',

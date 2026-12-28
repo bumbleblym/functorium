@@ -49,11 +49,11 @@ export function sourceViews(data) {
     else {
       if (localRead || !functorium.length) throw Error('Empty or duplicate local reading')
       localRead=true
-      const replaced=new Set(functorium.map(r=>r.supersedes))
+      const replaced=new Map(functorium.map(r=>[r.supersedes,r]))
       for (const [i,{date,basis,entry}] of functorium.entries()) {
         if (typeof date!=='string') throw Error('Missing observation date')
         const row = passage(entry,true)
-        if (replaced.has(i+1)) sources.at(-1).superseded=true
+        if (replaced.has(i+1)) sources.at(-1).superseded=replaced.get(i+1)
         statements.push({...row,date,basis})
       }
     }
@@ -62,7 +62,10 @@ export function sourceViews(data) {
   for (const row of propositions) {
     const {proposition:p,attributions,evidence:ts} = row
     const introduction=p.kind==='hierarchy' && p.contents.kind==='introduce'
-    const as = introduction ? attributions : attributions.filter(([i])=>!sources[i]?.superseded)
+    const as = attributions.filter(([i])=>{
+      const replacement=sources[i]?.superseded
+      return !replacement || (introduction && !replacement.basis)
+    })
     if (!as.length && attributions.length && !ts.length) continue
     if (row.candidates) {
       if (p.kind!=='hierarchy' || p.contents.kind!=='fillSlot') throw Error('Misplaced slot trials')

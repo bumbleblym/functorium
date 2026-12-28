@@ -5401,7 +5401,7 @@
                   [
                     {
                       "kind": "lawAt",
-                      "contents": [{"lawOwner": {"set": "Pointed"}, "lawName": "Agreement with Alternative"}, {"kind": "every"}, "Strictly"]
+                      "contents": [{"lawOwner": {"set": "Zero"}, "lawName": "Agreement with Alternative"}, {"kind": "every"}, "Strictly"]
                     },
                     {
                       "attitude": "Requires",
@@ -19418,6 +19418,721 @@
                   "attitude": "States",
                   "polarity": "Fails",
                   "witness": "model/class/Bind × Zip/Lists"
+                }
+              ]
+            ],
+            "references": [],
+            "notes": []
+          }
+        },
+        {
+          "date": "2026-12-28T09:01:00Z",
+          "supersedes": 288,
+          "basis": {
+            "kind": "designNotes",
+            "contents": "DESIGN.md#proposal-chronology"
+          },
+          "entry": {
+            "quotationText": "One inserts a value. The product unit is the point of a functor, generalising singleton insertion and repetition.",
+            "attributions": [
+              [
+                {
+                  "kind": "hierarchy",
+                  "contents": {
+                    "kind": "introduce",
+                    "contents": [
+                      "One",
+                      "map and point"
+                    ]
+                  }
+                },
+                {
+                  "attitude": "States",
+                  "polarity": "Holds"
+                }
+              ],
+              [
+                {
+                  "kind": "hierarchy",
+                  "contents": {
+                    "kind": "parentsOf",
+                    "contents": [
+                      "One",
+                      [
+                        "Functor"
+                      ]
+                    ]
+                  }
+                },
+                {
+                  "attitude": "States",
+                  "polarity": "Holds"
+                }
+              ],
+              [
+                {
+                  "kind": "hierarchy",
+                  "contents": {
+                    "kind": "providesSlot",
+                    "contents": [
+                      "One",
+                      "Applicative",
+                      "pure"
+                    ]
+                  }
+                },
+                {
+                  "attitude": "States",
+                  "polarity": "Holds"
+                }
+              ]
+            ],
+            "references": [],
+            "notes": []
+          }
+        },
+        {
+          "date": "2026-12-28",
+          "basis": {
+            "kind": "designNotes",
+            "contents": "DESIGN.md#proposal-chronology"
+          },
+          "entry": {
+            "quotationText": "Zero gives a choice identity with no argument. Rejection at Void supplies one after eliminating the impossible value.",
+            "attributions": [
+              [
+                {
+                  "kind": "hierarchy",
+                  "contents": {
+                    "kind": "introduce",
+                    "contents": [
+                      "Zero",
+                      "natural empty choice"
+                    ]
+                  }
+                },
+                {
+                  "attitude": "States",
+                  "polarity": "Holds"
+                }
+              ],
+              [
+                {
+                  "kind": "hierarchy",
+                  "contents": {
+                    "kind": "parentsOf",
+                    "contents": [
+                      "Zero",
+                      [
+                        "Functor"
+                      ]
+                    ]
+                  }
+                },
+                {
+                  "attitude": "States",
+                  "polarity": "Holds"
+                }
+              ],
+              [
+                {
+                  "kind": "hierarchy",
+                  "contents": {
+                    "kind": "providesSlot",
+                    "contents": [
+                      "Zero",
+                      "Plus",
+                      "zero"
+                    ]
+                  }
+                },
+                {
+                  "attitude": "States",
+                  "polarity": "Holds"
+                }
+              ],
+              [
+                {
+                  "kind": "hierarchy",
+                  "contents": {
+                    "kind": "operationSlot",
+                    "contents": [
+                      "Zero",
+                      "Choice unit"
+                    ]
+                  }
+                },
+                {
+                  "attitude": "States",
+                  "polarity": "Holds"
+                }
+              ]
+            ],
+            "references": [],
+            "notes": []
+          }
+        },
+        {
+          "date": "2026-12-28T09:01:00Z",
+          "supersedes": 322,
+          "entry": {
+            "quotationText": "A product can use singleton insertion or repetition. Its unit laws decide which.",
+            "attributions": [
+              [
+                {
+                  "kind": "hierarchy",
+                  "contents": {
+                    "kind": "operationSlot",
+                    "contents": [
+                      "One",
+                      "Product unit"
+                    ]
+                  }
+                },
+                {
+                  "attitude": "States",
+                  "polarity": "Holds"
+                }
+              ]
+            ],
+            "references": [],
+            "notes": []
+          }
+        },
+        {
+          "date": "2026-12-28T09:01:00Z",
+          "supersedes": 208,
+          "entry": {
+            "quotationText": "One supplies the unit for Applicative application.",
+            "attributions": [
+              [
+                {
+                  "kind": "hierarchy",
+                  "contents": {
+                    "kind": "parentsOf",
+                    "contents": [
+                      "Applicative",
+                      [
+                        "Apply",
+                        "Inplicative",
+                        "One"
+                      ]
+                    ]
+                  }
+                },
+                {
+                  "attitude": "States",
+                  "polarity": "Holds"
+                }
+              ]
+            ],
+            "references": [],
+            "notes": []
+          }
+        },
+        {
+          "date": "2026-12-28T09:01:00Z",
+          "supersedes": 225,
+          "entry": {
+            "quotationText": "An affine traversal uses One to return an empty shape and mapping to return an occupied one.",
+            "attributions": [
+              [
+                {
+                  "kind": "hierarchy",
+                  "contents": {
+                    "kind": "fillSlot",
+                    "contents": [
+                      "AffineShape",
+                      "Traversable",
+                      {
+                        "kind": "viaEffect",
+                        "contents": "One"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "attitude": "States",
+                  "polarity": "Holds"
+                }
+              ]
+            ],
+            "references": [],
+            "notes": []
+          }
+        },
+        {
+          "date": "2026-12-28T09:01:00Z",
+          "supersedes": 325,
+          "entry": {
+            "quotationText": "IO distinguishes zero from empty by exception type.",
+            "attributions": [
+              [
+                {
+                  "kind": "lawAt",
+                  "contents": [
+                    {
+                      "lawName": "Agreement with Alternative",
+                      "lawOwner": {
+                        "set": "Zero"
+                      }
+                    },
+                    {
+                      "kind": "heads",
+                      "contents": [
+                        [
+                          "base:Prelude.IO"
+                        ]
+                      ]
+                    },
+                    "Strictly"
+                  ]
+                },
+                {
+                  "attitude": "States",
+                  "polarity": "Fails",
+                  "witness": "search/Zero/Agreement with Alternative/base:Prelude.IO"
+                }
+              ]
+            ],
+            "references": [],
+            "notes": []
+          }
+        },
+        {
+          "date": "2026-12-28T09:01:00Z",
+          "supersedes": 326,
+          "entry": {
+            "quotationText": "Folding the tags compares invariant and covariant choice. Eliminating Void compares rejection with zero.",
+            "attributions": [
+              [
+                {
+                  "kind": "lawAt",
+                  "contents": [
+                    {
+                      "lawOwner": {
+                        "set": "Sum"
+                      },
+                      "lawName": "Invariant choice"
+                    },
+                    {
+                      "kind": "every"
+                    },
+                    "Strictly"
+                  ]
+                },
+                {
+                  "attitude": "States",
+                  "polarity": "Holds",
+                  "original": [
+                    "Proposed",
+                    "Coherence"
+                  ]
+                }
+              ],
+              [
+                {
+                  "kind": "lawAt",
+                  "contents": [
+                    {
+                      "lawOwner": {
+                        "set": "Zero"
+                      },
+                      "lawName": "Invariant zero"
+                    },
+                    {
+                      "kind": "every"
+                    },
+                    "Strictly"
+                  ]
+                },
+                {
+                  "attitude": "States",
+                  "polarity": "Holds",
+                  "original": [
+                    "Proposed",
+                    "Coherence"
+                  ]
+                }
+              ]
+            ],
+            "references": [],
+            "notes": []
+          }
+        },
+        {
+          "date": "2026-12-28T09:01:00Z",
+          "supersedes": 327,
+          "entry": {
+            "quotationText": "Mapping commutes with insertion at One.",
+            "attributions": [
+              [
+                {
+                  "kind": "lawAt",
+                  "contents": [
+                    {
+                      "lawOwner": {
+                        "set": "One"
+                      },
+                      "lawName": "Naturality"
+                    },
+                    {
+                      "kind": "every"
+                    },
+                    "Strictly"
+                  ]
+                },
+                {
+                  "attitude": "States",
+                  "polarity": "Holds",
+                  "original": [
+                    "Proposed",
+                    "Structural"
+                  ]
+                }
+              ]
+            ],
+            "references": [],
+            "notes": []
+          }
+        },
+        {
+          "date": "2026-12-28T09:01:00Z",
+          "supersedes": 336,
+          "entry": {
+            "quotationText": "Mapping preserves every empty choice at Zero.",
+            "attributions": [
+              [
+                {
+                  "kind": "lawAt",
+                  "contents": [
+                    {
+                      "lawOwner": {
+                        "set": "Zero"
+                      },
+                      "lawName": "Zero naturality"
+                    },
+                    {
+                      "kind": "every"
+                    },
+                    "Strictly"
+                  ]
+                },
+                {
+                  "attitude": "States",
+                  "polarity": "Holds",
+                  "original": [
+                    "Proposed",
+                    "Structural"
+                  ]
+                }
+              ]
+            ],
+            "references": [],
+            "notes": []
+          }
+        },
+        {
+          "date": "2026-12-28T09:01:00Z",
+          "supersedes": 311,
+          "entry": {
+            "quotationText": "Unital choice combines Sum with Zero. Check the same left and right identities, including every candidate when a carrier supplies no distinguished zero.",
+            "attributions": [
+              [
+                {
+                  "kind": "hierarchy",
+                  "contents": {
+                    "kind": "parentsOf",
+                    "contents": [
+                      "UnitalSum",
+                      [
+                        "Sum",
+                        "Zero",
+                        "Inplus"
+                      ]
+                    ]
+                  }
+                },
+                {
+                  "attitude": "States",
+                  "polarity": "Holds"
+                }
+              ],
+              [
+                {
+                  "kind": "lawAt",
+                  "contents": [
+                    {
+                      "lawOwner": {
+                        "set": "UnitalSum"
+                      },
+                      "lawName": "Left unit"
+                    },
+                    {
+                      "kind": "every"
+                    },
+                    "Strictly"
+                  ]
+                },
+                {
+                  "attitude": "States",
+                  "polarity": "Holds",
+                  "original": [
+                    "Proposed",
+                    "Structural"
+                  ]
+                }
+              ],
+              [
+                {
+                  "kind": "lawAt",
+                  "contents": [
+                    {
+                      "lawOwner": {
+                        "set": "UnitalSum"
+                      },
+                      "lawName": "Right unit"
+                    },
+                    {
+                      "kind": "every"
+                    },
+                    "Strictly"
+                  ]
+                },
+                {
+                  "attitude": "States",
+                  "polarity": "Holds",
+                  "original": [
+                    "Proposed",
+                    "Structural"
+                  ]
+                }
+              ],
+              [
+                {
+                  "kind": "hierarchy",
+                  "contents": {
+                    "kind": "providesSlot",
+                    "contents": [
+                      "UnitalSum",
+                      "Plus",
+                      "zero"
+                    ]
+                  }
+                },
+                {
+                  "attitude": "States",
+                  "polarity": "Holds"
+                }
+              ],
+              [
+                {
+                  "kind": "modelAt",
+                  "contents": [
+                    "class/UnitalSum",
+                    "First success"
+                  ]
+                },
+                {
+                  "attitude": "States",
+                  "polarity": "Holds",
+                  "witness": "model/class/UnitalSum/First success"
+                }
+              ],
+              [
+                {
+                  "kind": "modelAt",
+                  "contents": [
+                    "class/UnitalSum",
+                    "Last success"
+                  ]
+                },
+                {
+                  "attitude": "States",
+                  "polarity": "Holds",
+                  "witness": "model/class/UnitalSum/Last success"
+                }
+              ],
+              [
+                {
+                  "kind": "modelAt",
+                  "contents": [
+                    "class/UnitalSum",
+                    "Lists"
+                  ]
+                },
+                {
+                  "attitude": "States",
+                  "polarity": "Holds",
+                  "witness": "model/class/UnitalSum/Lists"
+                }
+              ],
+              [
+                {
+                  "kind": "modelAt",
+                  "contents": [
+                    "class/UnitalSum",
+                    "Annihilating Maybe"
+                  ]
+                },
+                {
+                  "attitude": "States",
+                  "polarity": "Fails",
+                  "witness": "model/class/UnitalSum/Annihilating Maybe"
+                }
+              ],
+              [
+                {
+                  "kind": "modelAt",
+                  "contents": [
+                    "class/UnitalSum",
+                    "Map k"
+                  ]
+                },
+                {
+                  "attitude": "States",
+                  "polarity": "Holds",
+                  "witness": "model/class/UnitalSum/Map k"
+                }
+              ],
+              [
+                {
+                  "kind": "modelAt",
+                  "contents": [
+                    "class/UnitalSum",
+                    "IntMap"
+                  ]
+                },
+                {
+                  "attitude": "States",
+                  "polarity": "Holds",
+                  "witness": "model/class/UnitalSum/IntMap"
+                }
+              ],
+              [
+                {
+                  "kind": "modelAt",
+                  "contents": [
+                    "class/UnitalSum",
+                    "ZipList"
+                  ]
+                },
+                {
+                  "attitude": "States",
+                  "polarity": "Holds",
+                  "witness": "model/class/UnitalSum/ZipList"
+                }
+              ],
+              [
+                {
+                  "kind": "modelAt",
+                  "contents": [
+                    "class/UnitalSum",
+                    "Optional cyclic"
+                  ]
+                },
+                {
+                  "attitude": "States",
+                  "polarity": "Holds",
+                  "witness": "model/class/UnitalSum/Optional cyclic"
+                }
+              ],
+              [
+                {
+                  "kind": "modelAt",
+                  "contents": [
+                    "class/UnitalSum",
+                    "Exclusive"
+                  ]
+                },
+                {
+                  "attitude": "States",
+                  "polarity": "Holds",
+                  "witness": "model/class/UnitalSum/Exclusive"
+                }
+              ],
+              [
+                {
+                  "kind": "modelAt",
+                  "contents": [
+                    "class/UnitalSum",
+                    "Capped"
+                  ]
+                },
+                {
+                  "attitude": "States",
+                  "polarity": "Fails",
+                  "witness": "model/class/UnitalSum/Capped"
+                }
+              ],
+              [
+                {
+                  "kind": "modelAt",
+                  "contents": [
+                    "class/UnitalSum",
+                    "Tagged"
+                  ]
+                },
+                {
+                  "attitude": "States",
+                  "polarity": "Fails",
+                  "witness": "model/class/UnitalSum/Tagged"
+                }
+              ],
+              [
+                {
+                  "kind": "modelAt",
+                  "contents": [
+                    "class/UnitalSum",
+                    "Span"
+                  ]
+                },
+                {
+                  "attitude": "States",
+                  "polarity": "Fails",
+                  "witness": "model/class/UnitalSum/Span"
+                }
+              ],
+              [
+                {
+                  "kind": "modelAt",
+                  "contents": [
+                    "class/UnitalSum",
+                    "Either e"
+                  ]
+                },
+                {
+                  "attitude": "States",
+                  "polarity": "Fails",
+                  "witness": "model/class/UnitalSum/Either e"
+                }
+              ],
+              [
+                {
+                  "kind": "modelAt",
+                  "contents": [
+                    "class/UnitalSum",
+                    "Cyclic"
+                  ]
+                },
+                {
+                  "attitude": "States",
+                  "polarity": "Fails",
+                  "witness": "model/class/UnitalSum/Cyclic"
+                }
+              ],
+              [
+                {
+                  "kind": "modelAt",
+                  "contents": [
+                    "class/UnitalSum",
+                    "NOR"
+                  ]
+                },
+                {
+                  "attitude": "States",
+                  "polarity": "Fails",
+                  "witness": "model/class/UnitalSum/NOR"
                 }
               ]
             ],

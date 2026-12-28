@@ -127,7 +127,7 @@ slots = M.fromList [(n,describeSlot n role p) | OperationSlot n role <- claims,
     trials = either error id (eitherDecodeStrict' $(lift . BL.toStrict . encode =<< runIO evaluateTrials))
     family t
       | t `elem` [Tests.Ap,Tests.Lift] = Tests.Pair
-      | t `elem` [Tests.Zero,Tests.Reject] = Tests.Point
+      | t == Tests.Reject = Tests.Zero
       | t == Tests.Tagged = Tests.Choose
       | otherwise = t
     describeSlot n role p = object

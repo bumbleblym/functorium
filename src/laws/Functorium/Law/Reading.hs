@@ -181,7 +181,8 @@ flatten ps = [Claim t d | Passage t _ ds <- ps, d <- toList ds]
 -- Entry numbers are one-based positions in the append-only local reading.
 -- Keep the full reading in the interchange, but conclude only live claims.
 -- The fact of an introduction survives correction of the other
--- conclusions originally printed alongside it.
+-- conclusions originally printed alongside it, unless explicitly replaced
+-- by a new introduction.
 withStatus :: (a -> Dated p) -> [a] -> [(Bool,a)]
 withStatus stamp xs =
   let old = Set.fromList [i | x <- xs, Just i <- [obsSupersedes (stamp x)]]
@@ -191,9 +192,12 @@ activeEntries :: (a -> Dated p) -> [a] -> [a]
 activeEntries stamp xs = [x | (True,x) <- withStatus stamp xs]
 
 editorial :: LawRecord -> [Documented]
-editorial r = [Claim t d | (active,EditorialStatement t ds _) <- withStatus observed (ourStatements r),
-                           d <- toList ds, active || introduction d]
+editorial r = [Claim t d | (i,(active,EditorialStatement t ds _)) <- zip [1..] (withStatus observed logRows),
+                           d <- toList ds, active || (introduction d && Set.notMember i replaced)]
   where
+    logRows = ourStatements r
+    replaced = Set.fromList [i | EditorialStatement _ ds (Dated _ _ (Just i) _) <- logRows,
+                                 any introduction ds]
     introduction (Proposes Introduce{}) = True
     introduction _ = False
 

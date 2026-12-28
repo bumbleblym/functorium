@@ -189,7 +189,7 @@
     "argument": "Choose variance, either tensor at each end, and direction. The same operation may appear at several coordinates when its type reduces to a common form. An unfilled corner asks for a lawful structure.",
     "cites": [
       "slot/Sum",
-      "slot/Pointed",
+      "slot/One",
       "law/Sum/Naturality",
       "law/Product/Naturality"
     ],
@@ -356,7 +356,7 @@
     "argument": "Read fmap as a profunctor transformation from (→) to Hom(f,f). Its identity and composition equations make it a monoid morphism for composition, parallel to the point of an applicative.",
     "cites": [
       "class/Profunctor",
-      "slot/Pointed",
+      "slot/One",
       "law/Functor/Identity",
       "law/Functor/Composition"
     ],
@@ -748,7 +748,7 @@
   },
   {
     "slug": "two-points",
-    "subject": "Pointed",
+    "subject": "One",
     "category": "Parallel",
     "headline": "Two points of the same list functor",
     "argument": "The list unit pure x has length one. The point repeat x populates every index. Naturality admits both, and a traversal can say which operation it uses.",
@@ -757,7 +757,7 @@
       "class/Applicative",
       "law/Traversable/Naturality",
       "law/Traversable/Identity",
-      "law/Pointed/Naturality",
+      "law/One/Naturality",
       "law/Product/Unit preservation",
       "law/Repeat/Left unit"
     ],
@@ -914,7 +914,7 @@
       "class/Applicative",
       "law/Apply/Composition",
       "law/Apply/Binary lift",
-      "law/Pointed/Agreement with Alternative",
+      "law/Zero/Agreement with Alternative",
       "law/Sum/Agreement with Alternative"
     ],
     "basis": "Proposal",
@@ -1064,7 +1064,7 @@
     "argument": "Lists have both cartesian and positional pairing. ZipList uses the positional interpretation for application. Choosing a world therefore selects operations rather than changing a type globally.",
     "cites": [
       "note/worlds",
-      "slot/Pointed",
+      "slot/One",
       "method/Apply.<.>",
       "method/Zip.zip",
       "law/Product/Naturality",
@@ -1332,7 +1332,7 @@
   },
   {
     "slug": "units",
-    "subject": "Pointed",
+    "subject": "One",
     "category": "Parallel",
     "headline": "An empty choice and two product units",
     "argument": "Empty shape is neutral for both append and overlay. The cartesian product unit has one position, but intersection needs a value at every position. On lists, pure is a unit for cartesian application and repeat is a unit for positional zip. The point is preserved by zip, yet `fst <$> zip xs (pure y) ≡ take 1 xs`. On ZipList, pure and repeat coincide.",

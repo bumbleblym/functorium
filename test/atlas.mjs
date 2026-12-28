@@ -478,7 +478,7 @@ const verbal = new Map([
   ["ArrowPlus · Associativity", "(f <+> g) <+> h = f <+> (g <+> h)"],
   ["ArrowPlus · Identity", "zeroArrow <+> f = f = f <+> zeroArrow"],
   ["Sum · Agreement with Alternative", "(<!>) = (<|>)"],
-  ["Pointed · Agreement with Alternative", "zero = empty"],
+  ["Zero · Agreement with Alternative", "zero = empty"],
   ["Semigroupoid · Associativity", "o h (o g f) = o (o h g) f"],
   ["Divise · Associativity of splitting", "let both = divise (\\a -> (a, a)) in\nboth (both x y) z = both x (both y z)"],
   ["Decide · Reassociation", "let route = decide id in\nlet assocsum = either (either Left (Right . Left)) (Right . Right) in\nroute (route x y) z = contramap assocsum (route x (route y z))"],
@@ -1230,7 +1230,7 @@ function auditBook(classes) {
   for (const [cls,label,methods] of [
     ['Monad','Sequencing',[['Monad','>>'],['Applicative','*>']]],
     ['MonadPlus','Choice',[['MonadPlus','mplus'],['Alternative','<|>']]],
-    ['Pointed','Agreement with Alternative',[['Plus','zero'],['Alternative','empty']]],
+    ['Zero','Agreement with Alternative',[['Plus','zero'],['Alternative','empty']]],
     ['ComonadApply','Agreement with Applicative',[['Applicative','<*>'],['ComonadApply','<@>']]],
     ['Traversable','Monadic traversal',[['Traversable','mapM'],['Traversable','traverse']]],
   ]) assert.deepEqual(lawOf(cls,label).identifiers,methods.map(([owner,name])=>({kind:'method',class:owner,name})))

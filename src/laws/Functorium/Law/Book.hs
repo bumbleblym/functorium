@@ -2645,13 +2645,13 @@ proposalSpecs =
      Spec ''SingletonShape_Duplication
        (Law "Singleton shape" [ForAll ("x" :| [])] $
           method "duplicate" :@ "x" =:= method "<$" :@ "x" :@ "x") :| [])
-  , (ExternalSet "Pointed", Functor, Spec ''Point_Naturality
+  , (ExternalSet "One", Functor, Spec ''Point_Naturality
       (Law "Naturality" [ForAll ("point" :| ["g","x"])] $
-         "g" `mappedOver` ("point" :@ "x") =:= "point" :@ ("g" :@ "x")) :|
-      [ Spec ''Zero_Naturality $
+         "g" `mappedOver` ("point" :@ "x") =:= "point" :@ ("g" :@ "x")) :| [])
+  , (ExternalSet "Zero", Functor, Spec ''Zero_Naturality (
           Law "Zero naturality" [ForAll ("zero" :| ["g"])] $
-            "g" `mappedOver` "zero" =:= "zero"
-      , Spec ''Plus_Invariant $
+            "g" `mappedOver` "zero" =:= "zero") :|
+      [ Spec ''Plus_Invariant $
           Law "Invariant zero" [] $
             at "f" Plus "zero" =:= fn QAbsurd `mappedOver` (at "f" Inplus "reject" :@ fnId)
       , Spec ''Plus_AgreementWithAlternative $
