@@ -1,4 +1,4 @@
-{-# LANGUAGE DeriveFoldable, DeriveFunctor, OverloadedStrings, PackageImports #-}
+{-# LANGUAGE DeriveFoldable, DeriveFunctor, GeneralizedNewtypeDeriving, RankNTypes, OverloadedStrings, PackageImports #-}
 -- | Finite observations beyond the class law probes. A negative observation
 -- needs an actual failing input. No finite sample proves a general identity.
 module Functorium.Experiments (Experiment(..), trials, validate, observation) where
@@ -32,6 +32,13 @@ import qualified Data.Zip as Z
 newtype Repaired a = Repaired (Cofree Maybe a) deriving (Functor,Eq)
 instance Apply Repaired where
   Repaired p <.> Repaired x = Repaired (ap p x)
+
+-- semialign supplies the Compose walk but no Crosswalk for Map.
+-- At each effect position collect contributors under their original keys.
+newtype Keyed a = Keyed (M.Map Char a) deriving (Functor,Foldable,Eq,Show,Eq1,Show1)
+instance Crosswalk Keyed where
+  crosswalk f (Keyed rows) = Keyed <$> M.foldrWithKey add nil rows
+    where add k v = alignWith (these (M.singleton k) id (M.insert k)) (f v)
 
 -- Keep an empty inner row wherever the whole walk produces an effect.
 -- Its replacement payload is never observed. No point or chosen value
@@ -83,17 +90,24 @@ auditCompose suffix carrier xs opts lists maps =
 -- Padding keeps Nothing but drops Just False. Check both actual outputs
 -- before reporting the disagreement so unrelated changes cannot pass.
 sparse :: (Align f, Eq1 f, Show1 f) => Text -> Text -> (Bool -> f Bool)
-       -> (Compose [] Maybe Bool -> Compose [] Maybe Bool -> f (Compose [] Maybe Bool)) -> [Experiment]
+       -> (forall a. a -> a -> f a) -> [Experiment]
 sparse key domain action columns =
-  let x = Compose [Nothing,Just False,Just True]
-      stock = crosswalk action x
-      padded = unpad <$> crosswalk action (Padded x)
-      output = [(stock,padded)]
-  in [ observation ("compose-columns-" <> key) ("Contributors at both " <> domain) True output $
-         \(s,p) -> s == columns (Compose [Just False,Just True]) (Compose [Just True]) &&
-                   p == columns x (Compose [Nothing,Just True])
-     , observation ("compose-difference-" <> key) ("Stock vs padding at " <> domain) False output (uncurry (==))
-     ]
+  run "" "list" (map snd) ++ run "keyed-" "Map" (Keyed . M.fromList)
+  where
+    run prefix carrier build =
+      let rows = Compose . build
+          a = ('a',Nothing)
+          b = ('b',Just False)
+          c = ('c',Just True)
+          x = rows [a,b,c]
+          stock = crosswalk action x
+          padded = unpad <$> crosswalk action (Padded x)
+          output = [(stock,padded)]
+          label = domain <> " with " <> carrier <> " rows"
+      in [ observation ("compose-columns-" <> prefix <> key) ("Contributors at both " <> label) True output $
+             \(s,p) -> s == columns (rows [b,c]) (rows [c]) && p == columns x (rows [a,c])
+         , observation ("compose-difference-" <> prefix <> key) ("Stock vs padding at " <> label) False output (uncurry (==))
+         ]
 
 data Experiment = Experiment Text Text Int (Maybe Text) Bool deriving (Show,Eq)
 
@@ -147,6 +161,8 @@ trials =
       pos = drop 1 lens
       opts = Nothing:map Just bits
       rows ys = [xs | n <- [0..3::Int], xs <- sequence (replicate n ys)]
+      keyed = [Compose (Keyed (M.fromList [(k,v) | (k,Just v) <- zip "abc" vs])) |
+               vs <- sequence (replicate 3 (Nothing : map Just opts))]
       short = filter ((<=2) . length) ls
       chain (a:|as) = foldr (\b rest -> b :< Just rest) (last (a:as) :< Nothing) (init (a:as))
       total a = M.fromList [(k,a) | k<-bits]
@@ -221,6 +237,7 @@ trials =
   ] ++ auditCompose "" "Compose [] Maybe (0–3 rows)" (map Compose (rows opts)) opts short maps
     ++ auditCompose "-lists" "Compose [] [] (0–3 rows of length 0–2)" (map Compose (rows short)) opts short maps
     ++ auditCompose "-seq" "Compose Seq Maybe (0–3 rows)" (map (Compose . Seq.fromList) (rows opts)) opts short maps
+    ++ auditCompose "-keyed" "Compose (Map Char) Maybe (all subsets of keys a, b, c)" keyed opts short maps
     ++ sparse "list" "list positions" (\b -> if b then [True,True] else [False]) (\a b -> [a,b])
     ++ sparse "map" "Map keys" (\b -> if b then total True else M.singleton False False)
          (\a b -> M.fromList [(False,a),(True,b)])

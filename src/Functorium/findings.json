@@ -900,8 +900,8 @@
     "subject": "Crosswalk",
     "category": "Observation",
     "headline": "The Crosswalk identity does not compose",
-    "argument": "Each layer passes the proposed identity on its own. In semialign’s nested walk, an empty inner row returns nil and the outer walk drops it. Padding restores the row for Just and passes Empty and Mapping in these trials. It changes the meaning of alignment, though. Give False only the first key and True both keys. At the second key padding keeps the empty row but drops the populated row missing that key. This happens with both list positions and Map keys. Without empty rows the walks agree. The counterexample limits the proposed identity. For Crosswalk1 the inner equation crosswalk1 Just ≡ Just gives the outer walk Just again, so the identity composes.",
-    "example": "crosswalk Just (Compose [Nothing, Just ()])\n  ≡ Just (Compose [Just ()])\n\nrows = Compose [Nothing, Just False, Just True]\nf False = [False]\nf True  = [True, True]\n\n-- Second column of crosswalk f rows\n-- stock    Compose [Just True]\n-- padded   Compose [Nothing, Just True]",
+    "argument": "Each layer passes the proposed identity on its own. In semialign’s nested walk, an empty inner row returns nil and the outer walk drops it. Padding restores the row for Just and passes Empty and Mapping in these trials. It changes the meaning of alignment, though. Give False only the first key and True both keys. At the second key padding keeps the empty row but drops the populated row missing that key. The difference survives when the rows themselves form a Map. Since semialign has no Crosswalk for Map, we give the outer Map a walk that keeps each contributor’s key and use semialign’s Compose instance. At the second list position or the True effect key, the nested walk keeps only row c. Padding keeps a and c. Without empty rows the walks agree. The counterexample limits the proposed identity. For Crosswalk1 the inner equation crosswalk1 Just ≡ Just gives the outer walk Just again, so the identity composes.",
+    "example": "crosswalk Just (Compose [Nothing, Just ()])\n  ≡ Just (Compose [Just ()])\n\nrows = Compose [Nothing, Just False, Just True]\nf False = [False]\nf True  = [True, True]\n\n-- Second column of crosswalk f rows\n-- stock    Compose [Just True]\n-- padded   Compose [Nothing, Just True]\n\n-- With Map rows a = Nothing, b = Just False, c = Just True\n-- Second column of the same walk\n-- stock    fromList [('c',Just True)]\n-- padded   fromList [('a',Nothing),('c',Just True)]",
     "cites": [
       "note/align-effect",
       "law/Traversable/Identity",
@@ -924,6 +924,12 @@
       "compose-laws-seq", "compose-agree-seq",
       "compose-laws-seq-list", "compose-agree-seq-list",
       "compose-laws-seq-map", "compose-agree-seq-map",
+      "compose-stock-keyed", "compose-padded-keyed",
+      "compose-laws-keyed", "compose-agree-keyed",
+      "compose-laws-keyed-list", "compose-agree-keyed-list",
+      "compose-laws-keyed-map", "compose-agree-keyed-map",
+      "compose-columns-keyed-list", "compose-difference-keyed-list",
+      "compose-columns-keyed-map", "compose-difference-keyed-map",
       "compose-columns-list", "compose-difference-list",
       "compose-columns-map", "compose-difference-map"
     ],

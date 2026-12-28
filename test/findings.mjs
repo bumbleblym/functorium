@@ -137,7 +137,7 @@ function checkWalk(key,cases,differs){
   assert.equal(Boolean(t.counterexample),differs,key)
   assert(point.lines.some(x=>x.includes(t.domain)),key)
 }
-for(const [carrier,rows,populated] of [['',40,15],['-lists',400,259],['-seq',40,15]]){
+for(const [carrier,rows,populated] of [['',40,15],['-lists',400,259],['-seq',40,15],['-keyed',4**3,3**3]]){
   checkWalk('compose-stock'+carrier,rows,true)
   checkWalk('compose-padded'+carrier,rows,false)
   for(const [effect,actions] of [['',9],['-list',49],['-map',81]]){
@@ -148,6 +148,13 @@ for(const [carrier,rows,populated] of [['',40,15],['-lists',400,259],['-seq',40,
 for(const effect of ['list','map']){
   checkWalk('compose-columns-'+effect,1,false)
   checkWalk('compose-difference-'+effect,1,true)
+  checkWalk('compose-columns-keyed-'+effect,1,false)
+  checkWalk('compose-difference-keyed-'+effect,1,true)
+  const pair=findings.experiments['compose-difference-keyed-'+effect].counterexample
+  for(const rows of ["fromList [('c',Just True)]","fromList [('a',Nothing),('c',Just True)]"]){
+    assert(pair.includes(rows),effect)
+    assert(point.example.includes(rows))
+  }
 }
 assert(point.lines.some(x=>x.includes('Compose NonEmpty NonEmpty')))
 assert(point.text.includes('crosswalk1 Just')&&point.lines.some(x=>x.includes('shape differs')))
