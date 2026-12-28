@@ -24,7 +24,10 @@ async strict=>{
     errors.set(problem,message)
     if(!strict)console.error('Count audit: '+message)
   }
-  function inspect(where,words){
+  function inspect(where,words,element){
+    // The spoken shortcut is a key, even when its name is a digit.
+    const keys=element?.getAttribute('aria-keyshortcuts')?.split(/\s+/)
+    if(keys)words=words.replace(/\bPress (\d+)(?= to\b)/gi,(s,k)=>keys.includes(k)?'Press |':s)
     if(!/\d/.test(words))return
     const copy=words.replace(/\uE000(\d+):([^\uE001]*)\uE001/g,(_,id,phrase)=>{
       if(phrase!==issued[id-1])report(where,'Edited count',phrase)
@@ -47,7 +50,7 @@ async strict=>{
   }
   // Maintain text across inline boundaries. Separate independent flow
   // blocks and lines of source. A keyboard shortcut is a label of its own.
-  const blocks=/^(?:article|aside|body|br|button|details|div|dd|dt|footer|h[1-6]|header|li|main|nav|option|p|section|summary|td|th|pre|blockquote|svg|title|kbd|code)$/
+  const blocks=/^(?:article|aside|body|br|button|details|div|dd|dt|footer|h[1-6]|header|li|main|nav|option|p|section|summary|td|th|pre|blockquote|svg|title|kbd|data|code)$/
   function scan(root){
     const words=[]
     function visit(node){
@@ -57,7 +60,7 @@ async strict=>{
       if(block)words.push('|')
       const start=words.length
       if(node.hasAttributes())for(const attr of node.attributes)
-        if(labels.includes(attr.localName))inspect(tag+'@'+attr.localName,attr.value)
+        if(labels.includes(attr.localName))inspect(tag+'@'+attr.localName,attr.value,node)
       for(let el=node.firstChild;el;el=el.nextSibling)visit(el)
       if(tag==='pre'||tag==='code'){
         // Literal Haskell results can't be rewritten. Verify agreement in
@@ -89,7 +92,7 @@ async strict=>{
     const groups=new Set()
     for(const {target,attributeName} of records){
       if(attributeName){
-        inspect(target.localName+'@'+attributeName,target.getAttribute(attributeName)??'')
+        inspect(target.localName+'@'+attributeName,target.getAttribute(attributeName)??'',target)
         continue
       }
       let node=target.nodeType===Node.TEXT_NODE?target.parentElement:target

@@ -55,7 +55,7 @@
 .flying .cable{mask-image:none}
 #destinations{position:absolute;width:min(286px,94%);max-height:82%;overflow:auto;padding:6px;box-shadow:var(--shadow);background:var(--panel);border:1px solid var(--border);border-radius:16px;overscroll-behavior:contain;z-index:3}
 #destinations button{display:flex;align-items:center;gap:12px;width:100%;padding:9px 12px;min-height:43px;border-radius:10px;text-align:left}
-#destinations :is(small,span){font:var(--font-xs) var(--mono);color:var(--muted)}
+#destinations :is(small,data){font:var(--font-xs) var(--mono);color:var(--muted)}
 #destinations small{margin-left:auto}
 #destinations strong{font-weight:inherit;white-space:normal;overflow-wrap:anywhere}
 .bifrost time{display:inline-block;font:var(--font-xs) var(--mono);letter-spacing:normal;color:var(--muted);white-space:nowrap}

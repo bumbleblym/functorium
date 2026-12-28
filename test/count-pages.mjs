@@ -31,6 +31,8 @@ async()=>{
   check(!errors.size,Array.from(errors.values()).join('\n'))
   for(const bad of ['all 1 shapes','2 new label','1 label agree','0 labels agrees',
       'Try with 1 rows in the sample.', 'After 2 row, stop.', 'With 1 parallel pairs left',
+      '<button aria-keyshortcuts="0" aria-label="Press 0 to fit. 1 rows"></button>',
+      '<button><data value="0">1 rows</data> Foundry</button>',
       '<div data-support><code>1</code><q>Up to 1 rows</q></div>',
       '<div data-support><code>Just 1</code><q>Just 1 optional Booleans</q></div>',
       '<pre>-- "1 apples"</pre>', 'Try 1 optional Booleans.', '0–1 rows', '1 to 2 rows', 'of <b>1</b> <small>instance</small> declarations tested',
@@ -63,6 +65,7 @@ async()=>{
   }
   for(const [slice,t] of slices)if(t.rows)go({slice})
   const ids=Object.keys(entries)
+  check($('#canvas').getAttribute('aria-label').endsWith('Press 0 to fit.'),'Missing fit shortcut')
   for(const layer of ['current','proposed']){
     go({orion:'functor',layer})
     for(const selected of [...ids,...candidates.keys()]){
@@ -146,6 +149,11 @@ async()=>{
   check(comparisons===mixed.length+bags.reduce((n,b)=>n+b.pairs.length,0),'Missing parallel pairs')
   for(const frontier of Object.keys(findingViews)){
     go({frontier})
+    if(frontier==='bifrost'){
+      const stops=all('#destinations button')
+      check(stops.length&&stops.every(b=>b.firstElementChild.textContent===String(+b.dataset.stop+1)),
+        'Milestones should have plain ordinals')
+    }
     for(const finding of all('#frontier article[data-finding]').map(a=>a.dataset.finding)){
       go({frontier,finding})
       check($('#frontier .single article')?.dataset.finding===finding,'Missing deep link')
