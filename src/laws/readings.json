@@ -18016,6 +18016,66 @@
             "references": [],
             "notes": []
           }
+        },
+        {
+          "date": "2026-12-28",
+          "entry": {
+            "quotationText": "A covariant choice must agree with invariant tagged choice after folding the tags. A covariant zero must agree with rejection at Void after eliminating the impossible result. These are coherence obligations where both dictionaries exist.",
+            "attributions": [
+              [
+                {
+                  "kind": "lawAt",
+                  "contents": [
+                    {
+                      "lawOwner": {
+                        "class": "Alt"
+                      },
+                      "lawName": "Invariant choice"
+                    },
+                    {
+                      "kind": "every"
+                    },
+                    "Strictly"
+                  ]
+                },
+                {
+                  "attitude": "States",
+                  "polarity": "Holds",
+                  "original": [
+                    "Proposed",
+                    "Coherence"
+                  ]
+                }
+              ],
+              [
+                {
+                  "kind": "lawAt",
+                  "contents": [
+                    {
+                      "lawOwner": {
+                        "class": "Plus"
+                      },
+                      "lawName": "Invariant zero"
+                    },
+                    {
+                      "kind": "every"
+                    },
+                    "Strictly"
+                  ]
+                },
+                {
+                  "attitude": "States",
+                  "polarity": "Holds",
+                  "original": [
+                    "Proposed",
+                    "Coherence"
+                  ]
+                }
+              ]
+            ],
+            "references": [],
+            "notes": []
+          }
         }
       ]
     }

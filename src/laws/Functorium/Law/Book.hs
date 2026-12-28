@@ -277,6 +277,7 @@ lawsApplicative = Article Documented
 type Alt_Associativity f = forall a. f a -> f a -> f a -> f a
 type Alt_MappingPreservesChoice f = forall a b. (a -> b) -> f a -> f a -> f b
 type Alt_AgreementWithAlternative f = forall a. T.Alternative f => f a -> f a -> f a
+type Alt_Invariant f = forall a. T.Inalt f => f a -> f a -> f a
 type Alt_Some f = forall a. T.Applicative f => f a -> f [a]
 type Alt_Many f = forall a. T.Applicative f => f a -> f [a]
 type Alt_RightDistributionWithApply t = forall a b. T.Apply t => t (a -> b) -> t (a -> b) -> t a -> t b
@@ -300,6 +301,10 @@ lawsAlt = Article Documented
   , Spec ''Alt_AgreementWithAlternative $
       Law "Agreement with Alternative" [] $
         method "<!>" =:= at "f" Alternative "<|>"
+  , Spec ''Alt_Invariant $
+      Law "Invariant choice" [ForAll ("x" :| ["y"])] $
+        method "<!>" :@ "x" :@ "y" =:=
+          (fn QEither :@ fnId :@ fnId) `mappedOver` (at "f" Inalt "swerved" :@ "x" :@ "y")
   , Spec ''Alt_Some $
       Law "Some repetitions" [ForAll ("v" :| [])] $
         method "some" :@ "v" =:= at "f" Applicative "<*>" :@ (fn QCons `mappedOver` "v") :@ (method "many" :@ "v")
@@ -327,6 +332,7 @@ lawsAlt = Article Documented
           method "<!>" :@ (at "t" Apply "<.>" :@ "f" :@ "x") :@ (at "t" Apply "<.>" :@ "f" :@ "y")
   ]
 
+type Plus_Invariant f = forall a. T.Inplus f => f a
 type Plus_LeftIdentity f = forall a. f a -> f a
 type Plus_RightIdentity f = forall a. f a -> f a
 type Plus_AgreementWithAlternative f = forall a. T.Alternative f => f a
@@ -340,6 +346,9 @@ lawsPlus = Article Documented
   , Spec ''Plus_RightIdentity $
       Law "Right identity" [ForAll ("m" :| [])] $
         method "<!>" :@ "m" :@ method "zero" =:= "m"
+  , Spec ''Plus_Invariant $
+      Law "Invariant zero" [] $
+        method "zero" =:= fn QAbsurd `mappedOver` (at "f" Inplus "reject" :@ fnId)
   , Spec ''Plus_AgreementWithAlternative $
       Law "Agreement with Alternative" [] $
         method "zero" =:= at "f" Alternative "empty"

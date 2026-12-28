@@ -3,7 +3,8 @@ module Main where
 import Control.Monad (unless)
 import Data.Either (isLeft)
 import Functorium.Law
-import Functorium.Identifiers (ClassId(Functor), packageName)
+import Functorium.Identifiers (ClassId(Functor,Alt), packageName)
+import Functorium.Declarations (declaration,instanceDecls,headLabel,headKey)
 import Data.List.NonEmpty (NonEmpty(..))
 import Functorium.Laws
 import qualified Functorium.Law.Facts as F
@@ -12,6 +13,10 @@ import Data.Aeson.Types (parseEither)
 
 main :: IO ()
 main = do
+  let probes title = [(headKey,n) | (LawRef _ title',headKey,n,_) <- probeCoverage, title == title']
+  mapM_ (\title -> unless (any (\(h,n) -> Just h `elem` [headKey i | i <- instanceDecls (declaration Alt),headLabel i == ["[]"]] && n>0) (probes title))
+            (fail ("No real list applications for " ++ show title)))
+    ["Invariant choice","Invariant zero"]
   let claims = [(LawRef who (name l),equation l) | (who,_,ls) <- book, l <- ls]
       check = validateReadings bookRecord
   either (fail . show) pure (check claims)
