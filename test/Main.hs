@@ -538,9 +538,10 @@ checkHierarchy = do
   let ev = proposalEvidence catalogue
       record = lawRecord catalogue
       own = ourStatements record
-      extra q a = EditorialStatement q (Proposes a :| []) exampleEdition : own
+      extra q a = own ++ [EditorialStatement q (Proposes a :| []) exampleEdition]
       reject xs = isLeft (hierarchy catalogue { lawRecord = record { ourStatements = xs } })
-      without a = [p | p <- own, Proposes a `notElem` conclusions p]
+      -- Never shift the indices addressed by later corrections.
+      replacing a d = [p { conclusions = fmap (\x -> if x == Proposes a then d else x) (conclusions p) } | p <- own]
       key = "edge/Strong/Arrow"
       old = H.previous ev
       prior = old { H.levels = Map.singleton key "Stated" }
@@ -710,9 +711,9 @@ checkHierarchy = do
     reject (extra "Conflict" (Withdraw "Apply" "Bind")) &&
     reject (extra "Cycle" (RequireParent "Monad" "Bind")) &&
     reject (extra "Stale withdrawal" (Withdraw "Semialign" "Align")) &&
-    reject (EditorialStatement "Lost path" (Proposes (ParentsOf "Union" ["Branch","Lookup","RegularBand"]) :| []) exampleEdition :
-      without (ParentsOf "Union" ["Branch","Lookup","Semialign","RegularBand"])) &&
-    reject (without (Introduce "Branch" "Branch"))
+    reject (replacing (ParentsOf "Union" ["Branch","Lookup","Semialign","RegularBand"])
+      (Proposes (ParentsOf "Union" ["Branch","Lookup","RegularBand"]))) &&
+    reject (replacing (Introduce "Branch" "Branch") (Explains Functor))
   check "type coincidence does not establish agreement or a law mapping" $
     reject (extra "Invalid correspondence" (MapsLaw key
       (LawRef (ClassOwner Strong) "first' · unit") (LawRef (ClassOwner M.Arrow) "Identity"))) &&
@@ -1115,7 +1116,7 @@ checkCatalogue = do
         s = statement (ExpectationFor "presentation" (LawSubject target) Agrees)
         fixture headId step = catalogue
           { concepts = Map.adjust revise form (concepts catalogue)
-          , lawRecord = record { ourStatements = s : ourStatements record }
+          , lawRecord = record { ourStatements = ourStatements record ++ [s] }
           , lawCases = sortOn (\t -> (caseSubject t, caseInstance t)) $ provedTrial (step :| []) (LawSubject target) headId "Bool" "presentation"
                          (checkInputs [False,True] (const True)) : lawCases catalogue }
         decode = eitherDecode . encode :: Catalogue -> Either String Catalogue

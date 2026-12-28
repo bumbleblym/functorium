@@ -54,7 +54,7 @@ export function sourceViews(data) {
         if (typeof date!=='string') throw Error('Missing observation date')
         const row = passage(entry,true)
         if (replaced.has(i+1)) sources.at(-1).superseded=true
-        if (!replaced.has(i+1) || basis) statements.push({...row,date,basis})
+        statements.push({...row,date,basis})
       }
     }
   }
@@ -128,5 +128,5 @@ export function sourceViews(data) {
         !(typeof basis?.contents==='string' && ['designNotes','firstCommit'].includes(basis.kind)))
       throw Error('Missing introduction link')
   }
-  return {...data,candidates,conflicts,reports,lawBook:{...book,modules,works,statements,claims,quotations,observations,pending}}
+  return {...data,candidates,conflicts,reports,lawBook:{...book,modules,works,statements:statements.filter(s=>s.conclusions.length),claims,quotations,observations,pending}}
 }
