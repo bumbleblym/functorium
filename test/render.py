@@ -4184,6 +4184,75 @@ def check_findings(browser, url):
         assert page.locator('.skyNode').count()==page.locator('[data-finding]').count()
         assert set(page.locator('.skyNode').evaluate_all("xs=>xs.map(x=>x.dataset.dock)"))=={
             "module"}
+        # The whole legend is available before departure, independent
+        # of the visible stop and filters. It fits or scrolls on phones.
+        guide=page.get_by_role("button",name="Module key",exact=True)
+        key=page.locator(".moduleKey")
+        guide.click()
+        assert key.is_visible() and key.evaluate("""e=>{
+          const r=e.getBoundingClientRect()
+          return r.top>=0 && r.bottom<=innerHeight && e.scrollWidth<=e.clientWidth+1 &&
+            (e.scrollHeight<=e.clientHeight || getComputedStyle(e).overflowY==='auto')
+        }""")
+        legend=key.locator('li').all_text_contents()
+        assert set(legend)>={"Observation","Separator","Implication","Law correction",
+            "Class correction","Parallel","Law","Class","Checked","Argued","Proved","Conjectured"}
+        key.get_by_role("button",name="Close module key").click()
+        assert key.is_hidden()
+        at_base()
+        # Render each actual module at its displayed size, including its
+        # transforms, strokes and theme. Compare ink rather than path names.
+        assert page.evaluate("""()=>{
+          const modules=[...document.querySelectorAll('.skyNode')]
+          const canvas=document.createElement('canvas'), ctx=canvas.getContext('2d',{willReadFrequently:true})
+          const width=canvas.width=Math.round(modules[0].getBoundingClientRect().width)
+          const height=canvas.height=Math.round(modules[0].getBoundingClientRect().height)
+          const bg=getComputedStyle(document.body).backgroundColor
+          const grey=c=>c==='none'||c===bg||new Set(c.match(/[0-9]+/g)).size===1
+          const raster=(svg,attachment)=>{
+            ctx.fillStyle=bg
+            ctx.fillRect(0,0,width,height)
+            const paper=ctx.getImageData(0,0,1,1).data[0]
+            for(const path of attachment?[svg.querySelectorAll('.fitting')[1]]:svg.querySelectorAll('path')){
+              const s=getComputedStyle(path)
+              if(!grey(s.stroke)||!grey(s.fill))throw Error('Coloured module')
+              const d=new Path2D(path.getAttribute('d'))
+              ctx.save()
+              ctx.translate(width/2,height/2)
+              ctx.scale(width/svg.viewBox.baseVal.width,height/svg.viewBox.baseVal.height)
+              if(attachment)ctx.translate(-29,0)
+              else for(const {matrix:m} of path.transform.baseVal)ctx.transform(m.a,m.b,m.c,m.d,m.e,m.f)
+              if(s.fill!=='none'){ctx.fillStyle=s.fill;ctx.fill(d)}
+              if(s.stroke!=='none'){
+                ctx.lineWidth=parseFloat(s.strokeWidth)
+                ctx.lineCap=s.strokeLinecap
+                ctx.lineJoin=s.strokeLinejoin
+                ctx.strokeStyle=s.stroke
+                ctx.stroke(d)
+              }
+              ctx.restore()
+            }
+            const pixels=ctx.getImageData(0,0,width,height).data
+            const mask=new Set()
+            for(let i=0;i<pixels.length;i+=4)if(Math.abs(pixels[i]-paper)>90)mask.add(i)
+            return mask
+          }
+          const distinguish=(masks,ratio)=>{
+            for(const [i,a] of masks.entries())for(const b of masks.slice(0,i)){
+              let difference=0
+              for(const pixel of a)if(!b.has(pixel))difference++
+              const union=difference+b.size
+              const changed=2*union-a.size-b.size
+              if(changed<20||changed<ratio*union)return false
+            }
+            return true
+          }
+          const fittings=new Map(modules.map(svg=>[svg.dataset.status,svg]))
+          if(fittings.size!==4)return false
+          const signs=[...fittings.values()].map(svg=>raster(svg,true))
+          return distinguish(signs,.4)&&!distinguish([...signs,signs[0]],.4)&&
+            distinguish(modules.map(svg=>raster(svg,false)),.04)
+        }""")
         # Rasterise the hulls alone. A different starting corner, direction
         # or string spelling of the very same contour cannot distinguish it.
         assert page.evaluate("""async()=>{
@@ -4316,6 +4385,10 @@ def check_findings(browser, url):
             assert labels and set(labels)=={level}, labels
             assert not page.locator(f'[data-dock]:not([data-status="{level}"])').count()
         page.get_by_label("Status", exact=True).select_option(label="Proved")
+        guide.click()
+        assert key.is_visible() and key.locator('li').all_text_contents()==legend
+        page.keyboard.press('Escape')
+        assert key.is_hidden()
         page.get_by_label("Search findings").fill("xyxzx")
         assert page.locator(".findTotal").text_content()=="1 finding"
         proof = page.locator('[data-finding="note/position-band"]')

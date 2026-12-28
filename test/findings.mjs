@@ -15,7 +15,7 @@ import {esc,shapeRow,trialDomain} from '../dist/markup.js'
 // The local rendering of an ISO midnight must be a different calendar day.
 const zone=process.env.TZ
 process.env.TZ='America/Los_Angeles'
-const {card,itinerary,matches,levelHeader,milestone,landing}=await import('../dist/elevator.js')
+const {card,itinerary,matches,levelHeader,milestone,landing,moduleGuide}=await import('../dist/elevator.js')
 const {reading,stop,text,features,designs}=await import('./review.mjs')
 assert(new Date(journey.milestones[0].date).getTimezoneOffset()>0)
 
@@ -537,10 +537,41 @@ function auditDocks(draw){
       }
     }
   }
-  for(const r of rows)assert.equal(paths(draw(r)),paths(draw({kind:r.kind,status:r.status,novel:r.novel})))
+  // Variation is independent of presentation order and wording, and
+  // preserves the features a reader uses to recognise a category.
+  const fleet=new Map(rows.map(r=>[r.id,r]))
+  const reversed=new Map([...fleet].reverse().map(([id,r])=>[id,{...r,heading:id}]))
+  const designs=new Set()
+  for(const r of rows){
+    const svg=draw(r,fleet)
+    assert.equal(paths(svg),paths(draw(reversed.get(r.id),reversed)))
+    assert.equal(paths(svg.match(/<path class="hull"[^>]+>/)[0]),shapes.get(r.kind))
+    assert.equal(paths(svg.match(/<path class="fitting"[^>]+>/)[0]),fixtures.get(r.status))
+    assert.equal(svg.includes('class="rediscovery"'),!r.novel)
+    assert(!designs.has(paths(svg)),'Repeated module: '+r.id)
+    designs.add(paths(svg))
+  }
 }
-const examples=landing({stars:['ClassErratum','LawErratum','LawClaim'].map(kind=>({kind,heading:'Example',id:kind}))},1,false)
-for(const label of ['Law claim','Law correction','Class correction'])assert(text(examples).includes(label))
+// Give every sample the same kind, status, novelty, subject and level.
+// Compare the two end pieces and mounted arms independently of metadata.
+function distinctDocks(draw){
+  const like=Array.from({length:36},(_,i)=>({...rows[0],id:'same/'+i}))
+  const fleet=new Map(like.map(r=>[r.id,r]))
+  const signatures=[]
+  for(const r of like){
+    const svg=draw(r,fleet)
+    const read=part=>[...svg.matchAll(new RegExp('<path class="'+part+'"[^>]* d="([^"]+)"','g'))].map(m=>m[1])
+    const code=[...read('cap'),read('arm').join('|')]
+    assert.equal(code.length,3)
+    for(const other of signatures)assert(code.filter((x,i)=>x!==other[i]).length>=2,r.id)
+    signatures.push(code)
+  }
+}
+distinctDocks(dock)
+assert.throws(()=>distinctDocks(r=>dock({...r,id:'fixed'})))
+const key=text(moduleGuide())
+for(const label of ['Law claim','Law correction','Class correction','Proved','Checked','Argued','Conjectured','Reproduces'])
+  assert(key.includes(label))
 auditDocks(dock)
 for(const change of [{kind:'Observation'},{status:'Checked'},{novel:true}])
   assert.throws(()=>auditDocks(row=>dock({...row,...change})))
@@ -564,10 +595,7 @@ assert.throws(()=>auditStations(()=>stopAt(0)))
 assert.throws(()=>auditStations(i=>levelHeader(i)))
 for(const floor of [0,1,2,3,4]){
   const rs=rows.filter(r=>r.floor===floor)
-  const stars=rs.filter(r=>r.pages.includes('mondrian'))
-  const key=landing({stars},floor,false).split('Module key</summary>')[1]
-  for(const label of [...stars.map(r=>r.kind),'Proved','Checked','Argued','Conjectured','Reproduces'])
-    assert(text(key).includes(label),label)
+  for(const r of rs.filter(r=>r.pages.includes('mondrian')))assert(key.includes(r.kind),r.id)
   for(const row of rs){
     assert(dock(row).includes('data-dock="module"'),row.id)
     assert(!dock(row).includes('href="#sky-'))

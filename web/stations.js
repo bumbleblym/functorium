@@ -24,33 +24,75 @@ const hulls={
   ClassErratum:['M-14-13H14V2Q14 11 0 17Q-14 11-14 2Z','M-6 6L6-6M-6-5H-5M5 5H6'],
   LawErratum:['M-14-13H6L14-5V13H-14Z','M-6 6L6-6M-6-5H-5M5 5H6']
 }
+// Aim for different silhouettes and amounts of ink at phone size:
+// grid, round instrument, solid fins, open fork.
 const fittings={
-  Proved:'M20-11H34V11H20ZM27-11V11M20-4H34M20 4H34',
-  Checked:'M19-4L23-8H30L34-4V4L30 8H23L19 4ZM23 0L26 3L31-3',
-  Argued:'M21-11Q37 0 21 11ZM29 0H35M35-1V1',
-  Conjectured:'M19 0H28M28-2A2 2 0 1 1 28 2A2 2 0 0 1 28-2M32-8Q39 0 32 8'
+  Proved:'M21-12H37V12H21ZM29-12V12M21-4H37M21 4H37',
+  Checked:'M29-9A9 9 0 1 1 29 9A9 9 0 0 1 29-9ZM25 0L28 3L33-3',
+  Argued:'M22-1L36-12V-1ZM22 2H36V12Z',
+  Conjectured:'M21 0H28M34-11L26 0L34 11M32-11H36M32 11H36'
 }
 const hull=kind=>{
   const [outline,window]=hulls[kind]
-  return `<path class="hull" fill="var(--panel)" d="${outline}"/><path stroke="var(--text)" d="${window}"/>`
+  return `<path class="hull" fill="var(--bg)" d="${outline}"/><path d="${window}"/>`
 }
-const wings=status=>[1,-1].map(sign=>
-  `<path class="fitting" transform="scale(${sign} 1)" fill="var(--bg)" d="${fittings[status]}"/>`).join('')
-const badge='<path class="rediscovery" fill="var(--accent)" stroke="var(--bg)" d="M14-21L16-15L22-13L16-11L14-5L12-11L6-13L12-15Z"/>'
-const sockets='<path d="M-20 0H20M-4-8V-19H4V-8M-4 8V19H4V8"/>'
+const fitting=(status,transform='')=>
+  `<path class="fitting" transform="${transform}" fill="${status==='Argued'?'currentColor':'var(--bg)'}" d="${fittings[status]}"/>`
+const badge='<path class="rediscovery" fill="currentColor" stroke="var(--bg)" d="M18-33L20-26L27-24L20-22L18-15L16-22L9-24L16-26Z"/>'
 
-export function dock({kind,status,novel}){
-  return `<svg class="skyNode" aria-hidden="true" data-dock="module" data-status="${status}" viewBox="-38 -23 76 46" ${trace} stroke-width="1.9">
-    ${sockets}${wings(status)}${hull(kind)}${novel?'':badge}</svg>`
+// Choose two end pieces and a pose for the arms. Any two assignments
+// differ in at least two of these three features, even among findings
+// with exactly the same hull, status and rediscovery marking.
+const caps=[
+  'M-7-10V-20A7 7 0 0 1 7-20V-10ZM-7-19H7',
+  'M-4-10V-26H4V-10ZM-8-26H8M-10-21H10',
+  'M-4-10V-19H4V-10ZM-12-25H12V-19H-12ZM-5-25V-19M5-25V-19',
+  'M-8-10V-24H-3V-17H3V-24H8V-10ZM-5-24V-29M5-24V-29',
+  'M-9-10V-18L0-29L9-18V-10ZM-8-18H8',
+  'M-4-10V-21H4V-10ZM-11-21H11L6-27H-6ZM0-27V-31'
+]
+const poses=[[0,0],[-7,-7],[7,7],[-7,7],[7,-7],[0,8]]
+const fleets=new WeakMap()
+function allocateModules(rows){
+  const used=new Map(),slots=new Map()
+  // Assign over the complete, canonically ordered inventory. Filtering,
+  // editing a title or moving a card cannot change its appearance.
+  for(const r of [...rows.values()].sort((a,b)=>a.id<b.id?-1:a.id>b.id?1:0)){
+    const group=JSON.stringify([r.kind,r.status])
+    if(!used.has(group))used.set(group,new Set())
+    const taken=used.get(group)
+    const capacity=caps.length**2
+    if(taken.size===capacity)throw Error('More module designs needed for '+group)
+    const random=seed(JSON.stringify([r.floor,r.universe,r.stance,r.subject,r.id]))
+    let slot=Math.floor(random()*capacity)
+    while(taken.has(slot))slot=(slot+1)%capacity
+    taken.add(slot)
+    slots.set(r.id,slot)
+  }
+  return slots
+}
+export function dock(row,rows=new Map([[row.id,row]])){
+  if(!fleets.has(rows))fleets.set(rows,allocateModules(rows))
+  const slot=fleets.get(rows).get(row.id)
+  const top=slot%caps.length, bottom=Math.floor(slot/caps.length)
+  const arms=poses[(top+bottom)%poses.length].map((y,i)=>
+    `<path class="arm" d="M0 0L${i?21:-21} ${y}"/>`+fitting(row.status,(i||row.status==='Checked')?`translate(${i?0:-58} ${y})`:`translate(0 ${y}) scale(-1 1)`)).join('')
+  return `<svg class="skyNode" aria-hidden="true" data-dock="module" data-status="${row.status}" viewBox="-40 -34 80 68" ${trace} stroke-width="2">
+    <path class="cap" fill="var(--bg)" d="${caps[top]}"/>
+    <path class="cap" fill="var(--bg)" transform="scale(1 -1)" d="${caps[bottom]}"/>
+    ${arms}${hull(row.kind)}${row.novel?'':badge}</svg>`
 }
 
-export function moduleKey(rows,label){
+export function moduleKey(label){
   const sample=(name,paths,box)=>`<li><svg viewBox="${box}" aria-hidden="true" ${trace} stroke-width="2">${paths}</svg>${name}</li>`
-  const kinds=[...new Set(rows.map(r=>r.kind))]
-  return `<details class="moduleKey"><summary>Module key</summary>
-    <p>Hulls on this level</p><ul>${kinds.map(k=>sample(label(k),hull(k),'-22 -18 44 36')).join('')}</ul>
-    <p>Side attachments</p><ul>${Object.keys(fittings).map(k=>sample(k,wings(k),'12 -14 30 28')).join('')}</ul>
-    <ul>${sample('Reproduces an earlier result',badge,'-3 -26 34 26')}</ul></details>`
+  return `<button class="openKey" popovertarget="moduleKey">Module key</button>
+    <aside class="moduleKey" id="moduleKey" popover aria-labelledby="keyHeading">
+    <div><h2 id="keyHeading">Module key</h2>
+    <button popovertarget="moduleKey" popovertargetaction="hide" aria-label="Close module key">×</button></div>
+    <h3>Hull · kind of finding</h3><ul>${Object.keys(hulls).map(k=>sample(label(k),hull(k),'-22 -18 44 36')).join('')}</ul>
+    <h3>Side attachment · status</h3><ul>${Object.keys(fittings).map(k=>sample(k,fitting(k),'12 -14 34 28')).join('')}</ul>
+    <ul>${sample('Reproduces an earlier result',badge,'1 -37 34 26')}</ul>
+    <p>The end caps and arm angles distinguish individual findings.</p></aside>`
 }
 
 // Each station has a pair of wings around a larger version of the
