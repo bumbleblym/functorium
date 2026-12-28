@@ -89,13 +89,16 @@ operation and three directions together on narrow displays.
 - Let Inspect reopen the last operation. Give an operation its own heading and list its providers. Show one restatement per class and let the reader expand the rest.
 - Open dense graphs on a readable branch and keep the overview one action away. Keep methods and package provenance available in details and search.
 - Pages choose the kind of parameter, Libraries the declaring package and Branches the operations. Keep signature bags inside the family menu. In Composition, distinguish an inheritor of `join` from a prerequisite brought along for context.
-- Draw a bare pairing, unit or choice as an operation slot. A list admits both cartesian and pointwise pairing, and both singleton and repeated units. Leave all the fillers visible. Give a refinement a class when it adds a law, such as ZipPair’s diagonal or UnitalSum’s two identities.
+- Pair Product with One and Sum with Zero. Each is an operation slot. A list admits both cartesian and pointwise pairing, and both singleton and repeated units. Leave all the fillers visible. Give a refinement a class when it adds a law, such as ZipPair’s diagonal or UnitalSum’s two identities.
 
 **Findings**
 
+- Start with one card per slot. Keep individual measurements searchable. Show why two fillers agree or part company, including which unit serves each pairing.
+- Diagnose a broken agreement one carrier at a time. A coherent repair preserving the carrier’s meaning and its other instances points to an instance bug. If none exists, even one natural carrier marks a boundary. A coherent alternative can justify a new class.
+
 - Open Mondrian at the Earth's surface. Start with a centred elevator and move in until its cable lines up with the findings on the left. Each finding has a stop. Birds mark carriers, clouds mark laws, planes mark classes, satellites and stations mark edges, and stars mark parallels. Select the lift to jump between levels.
 - Use the Atlas palette. Filter by status and start with Novel on. Switching it off includes upstream declarations. Variance can change the direction of a glyph. Errata collects corrections.
-- Start Bifrost at the lowest star. Point the compass along each leg to the next milestone. Link a reached milestone to the change itself and let readers explore its full scope today. Keep each question with the step that could settle it and unmatched questions beyond the last stop. Explain what could fill an open corner, what we know and why it matters.
+- Start Bifrost at the lowest star. Point the compass along each leg to the next milestone. Show reached stars on the left, open stars on the right and shared dependencies nearer the centre. Link changed definitions at their historical revision. Keep each question with the step that could settle it and unmatched questions beyond the last stop. Explain what could fill an open corner, what we know and why it matters.
 - Errata puts the reading beside its correction at the level of the affected law or class. Every finding has a shareable route and a path into Orion or Atlas.
 
 **Claims and witnesses**

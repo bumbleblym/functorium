@@ -692,15 +692,30 @@ Citations may target any equation in the term index. Public head inclusion
 compares nonempty sets of structured identities at each direct superclass
 edge. It makes no claim about contexts or instance resolution.
 
-Mondrian groups the index by entity kind. Status summarises a card’s
+A signature has two projections. Matching keeps the canonical Ty.
+Display restores owner names by dictionary position or witness binding,
+including rigid parameters, then names local variables by kind in order
+of occurrence. Preserve lexical scope across nested quantifiers. One
+bag can therefore have several display signatures.
+
+Mondrian groups the index by entity kind. Index membership and novelty
+alone do not select a card for the overview. Group methods by slot, invert
+unit assignments by their actual tested partner and report the carriers
+on which both projections passed. Keep the complete domains in Orion.
+An IO observation records each action's trace and result or exception
+independently. A partial pure computation outside that observer is still
+a failure.
+Status summarises a card’s
 specific claim, with the original evidence label retained. Checked on a
 sample means that the observation was made on those inputs. The summary
 never feeds back into a general law or hierarchy level. [Bifrost](src/Functorium/journey.json)
 owns the order, dependencies, unlocks and questions about empty cube
 cells. Each reached milestone identifies a revision and every path in
-its change. Keep this historical evidence distinct from the index of
-the corresponding relation in the current catalogue. Planned stops
-link to the dependencies of their questions or the target family.
+its change. Derive the definition index from postimage line spans in
+that revision and link to those lines. It covers named declarations in
+code and named records in data. Deleted definitions, anonymous edits
+and changes to assets remain accessible through the commit diff.
+Planned stops link to their questions or prerequisites.
 Dependencies must precede their users. Each question
 appears at most once on the road. Unassigned questions follow it.
 A checked contrast establishes
