@@ -3,7 +3,7 @@
 {-# LANGUAGE OverloadedStrings, TemplateHaskell #-}
 
 -- | The law book with its checked publication record.
-module Functorium.Laws (operationParameters, pairParameters, classLaws, classSource, formLaws, formOwner, formVocabulary, transformationOwner, transformationSets, ownedSets, bookRecord, lawCases, probeCoverage, book) where
+module Functorium.Laws (module Functorium.Law.Examples,operationParameters, pairParameters, classLaws, classSource, formLaws, formOwner, formVocabulary, transformationOwner, transformationSets, ownedSets, bookRecord, lawCases, probeCoverage, book) where
 
 import Functorium.Universe (localIds)
 import Data.Aeson (encode, eitherDecodeStrict')
@@ -20,7 +20,7 @@ import Functorium.Law.Typed
 import qualified Functorium.ProposalEvidence as Proposals
 import Functorium.Law.Probes (runSearch)
 import Functorium.Law.Search (coverageOf, discrepancies)
-import Functorium.Law.Examples (observeBook, knownHead, applications, proposalTrials)
+import Functorium.Law.Examples
 import Language.Haskell.TH.Syntax (addDependentFile, lift, dataToExpQ, runIO)
 
 -- A new quotation must pass the full audit, but cannot affect the GHC

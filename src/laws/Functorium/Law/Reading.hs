@@ -146,6 +146,7 @@ instance FromJSON Binding where parseJSON = genericParseJSON opts
 data Proposal = Introduce Text Text | ParentsOf Text [Text] | RequireParent Text Text
               | Withdraw Text Text | Retire Text [Text] | Restate Text Text
               | FillSlot Text ClassId Binding
+              | PairFamily Text Text Text Text | Conjunction Text [Text]
               | OperationSlot Text Text | ProvidesSlot Text ClassId Text | Adjoints Text Text
               | WorksAs Text Text Text Text
               | DerivesOperation Text Text | UsesWitness Text Text Expectation | MapsLaw Text LawRef LawRef
@@ -408,6 +409,8 @@ checkHistory entries' = do
           ViaZip z -> [z]
           ViaMethod{} -> []
         ProvidesSlot n _ _ -> [n]
+        PairFamily n c a z -> [n,c,a,z]
+        Conjunction n cs -> n:cs
         OperationSlot n _ -> [n]
         Adjoints x y -> [x,y]
         WorksAs x y a b -> [x,y,a,b]

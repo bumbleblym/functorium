@@ -5,7 +5,9 @@
 
 -- | Authored experiments. Their generated functions carry the law key and
 -- the type of its bound parameter, so neither is copied into a fixture.
-module Functorium.Law.Examples (observeBook, knownHead, applications, proposalTrials) where
+module Functorium.Law.Examples (observeBook, knownHead, applications, proposalTrials,
+  observe_Point_Naturality, observe_Zero_Naturality, observe_Product_Naturality,
+  observe_Sum_Naturality, observe_ZipPair_Diagonal, observe_Sum_LeftUnit, observe_Sum_RightUnit) where
 
 import Control.Exception (ErrorCall (..), try, throwIO)
 import Control.Monad (unless)
@@ -26,7 +28,7 @@ import Functorium.Declarations
 import Functorium.Reification (fromTH)
 import Functorium.Law
 import Functorium.Identifiers (ClassId(ComonadApply))
-import Functorium.ProposalEvidence (crosswalk1, Rows(..), ChoiceModel(..), choiceModels, Policy(..), policies, Candidate(..), applicationModels, Operation, Trial, Inputs, axis, cross, checkDomain, firstInput)
+import Functorium.ProposalEvidence (crosswalk1, Rows(..), ChoiceModel(..), choiceModels, Policy(..), policies, Candidate(..), applicationModels, Application(..), Operation, Trial, Inputs, axis, cross, checkDomain, firstInput)
 import Functorium.Law.Typed (book)
 import Functorium.Law.Book
 import Functorium.Law.Check
@@ -36,7 +38,7 @@ import qualified Functorium.Ty as Ty
 $(experiments [''Crosswalk1_Agreement,
                ''Crosswalk1_Sequencing, ''Crosswalk1_Mapping,
                ''Bind_Application, ''Bind_Pairing,
-               ''Product_Naturality, ''ZipPair_Diagonal, ''Sum_Naturality, ''Sum_Idempotence, ''Sum_LeftUnit, ''Sum_RightUnit,
+               ''Point_Naturality, ''Zero_Naturality, ''Pair_Agreement, ''Product_Naturality, ''ZipPair_Diagonal, ''Sum_Naturality, ''Sum_Idempotence, ''Sum_LeftUnit, ''Sum_RightUnit,
                ''Alt_Associativity, ''Regular_Choice, ''LeftSided_Choice,
                ''SingletonShape_Duplication, ''ComonadApply_Extraction, ''ComonadApply_Duplication,
                ''Alt_RightDistributionWithApply, ''Alt_LeftCatch, ''Alt_AgreementWithAlternative,
@@ -49,6 +51,8 @@ $(applicationTerms ComonadApply)
 
 applications :: [(Operation,Text,Text,Trial)]
 applications = applicationModels $(applicationPredicate ComonadApply)
+  (\(Application a) (Application b) equal p q -> case observe_Pair_Agreement a b p q of
+     Sides _ _ x y -> equal x y)
 
 -- All models consume the functions generated from the checked book.
 -- In particular RegularBand has no new axiom of its own.
@@ -93,7 +97,7 @@ proposalTrials record =
             unital x = case unit of
               Just e -> neutral e x
               Nothing -> any (\e -> all (neutral e) xs) xs
-        in [ run "class/Sum" (checkDomain pairs natural)
+        in [ run "slot/Sum" (checkDomain pairs natural)
            , run "edge/Sum/Alt" (checkDomain triples associative)
            , run "class/IdempotentSum" (checkDomain values idem)
            , run "class/Band" (checkDomain triples band)
@@ -116,7 +120,7 @@ proposalTrials record =
         let inputs = axis (short bits)
             fs = [id,not,const False,const True]
             run k = record k model "All Boolean lists of length at most two"
-        in [run "class/Product" $ checkDomain (inputs `cross` inputs) $ \(x,y) ->
+        in [run "slot/Product" $ checkDomain (inputs `cross` inputs) $ \(x,y) ->
               and [equalSides (observe_Product_Naturality pair f g x y) | f <- fs,g <- fs],
             run "class/ZipPair" $ checkDomain inputs (equalSides . observe_ZipPair_Diagonal pair)]
       nonempty xs = [a :| as | a <- xs, as <- []:map (:[]) xs]
@@ -138,7 +142,7 @@ proposalTrials record =
              equalSides agreement && walk NE.toList (Rows rows) == columns
   in products "Cartesian lists" (\xs ys -> (,) <$> xs <*> ys) ++ products "Pointwise lists" zip ++
      [walks "NonEmpty" id,walks "Reversed sequence" NE.reverse] ++
-     [record "class/Bind × Zip" "Discard both" "All pairs of nested optional Booleans" $
+     [record "class/BindPair" "Discard both" "All pairs of nested optional Booleans" $
        let vs = axis (Nothing : map Just options)
        in checkDomain (vs `cross` vs) (equalSides . uncurry (observe_Bind_Pairing (\_ _ -> Nothing)))] ++
      joins "Identity" "All pairs of twice-wrapped Booleans" (map (Identity . Identity) bits)

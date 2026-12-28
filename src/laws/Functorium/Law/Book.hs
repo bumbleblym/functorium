@@ -2618,6 +2618,9 @@ type Crosswalk1_Mapping t = forall a b f. T.Semialign f =>
 type Bind_Application m = forall a b c. (a -> b -> c) -> m (m a) -> m (m b) -> m c
 type Bind_Pairing m = forall a b. (forall x y. m x -> m y -> m (x,y)) -> m (m a) -> m (m b) -> m (a,b)
 
+type Zero_Naturality f = forall a b. (forall x. f x) -> (a -> b) -> f b
+type Pair_Agreement f = forall a b. (forall x y. f (x -> y) -> f x -> f y) ->
+  (forall x y. f (x -> y) -> f x -> f y) -> f (a -> b) -> f a -> f b
 type Point_Naturality f = forall a b. (forall x. x -> f x) -> (a -> b) -> a -> f b
 type Product_Naturality f = forall a b c d. (forall x y. f x -> f y -> f (x,y)) -> (a -> c) -> (b -> d) -> f a -> f b -> f (c,d)
 type ZipPair_Diagonal f = forall a. (forall x y. f x -> f y -> f (x,y)) -> f a -> f a
@@ -2640,7 +2643,10 @@ proposalSpecs =
   , (ExternalSet "Pointed", Functor, Spec ''Point_Naturality
       (Law "Naturality" [ForAll ("point" :| ["g","x"])] $
          "g" `mappedOver` ("point" :@ "x") =:= "point" :@ ("g" :@ "x")) :|
-      [ Spec ''Plus_Invariant $
+      [ Spec ''Zero_Naturality $
+          Law "Zero naturality" [ForAll ("zero" :| ["g"])] $
+            "g" `mappedOver` "zero" =:= "zero"
+      , Spec ''Plus_Invariant $
           Law "Invariant zero" [] $
             at "f" Plus "zero" =:= fn QAbsurd `mappedOver` (at "f" Inplus "reject" :@ fnId)
       , Spec ''Plus_AgreementWithAlternative $
@@ -2649,7 +2655,10 @@ proposalSpecs =
   , (ExternalSet "Product", Functor, Spec ''Product_Naturality
       (Law "Naturality" [ForAll ("pair" :| ["f","g","x","y"])] $
         method "fmap" :@ (fn QBoth :@ "f" :@ "g") :@ ("pair" :@ "x" :@ "y") =:=
-          "pair" :@ (method "fmap" :@ "f" :@ "x") :@ (method "fmap" :@ "g" :@ "y")) :| [])
+          "pair" :@ (method "fmap" :@ "f" :@ "x") :@ (method "fmap" :@ "g" :@ "y")) :|
+      [Spec ''Pair_Agreement $
+         Law "Agreement of compatible pairings" [ForAll ("apply" :| ["zipApply","p","q"])] $
+           "apply" :@ "p" :@ "q" =:= "zipApply" :@ "p" :@ "q"])
   , (ExternalSet "ZipPair", Functor, Spec ''ZipPair_Diagonal
       (Law "Diagonal" [ForAll ("pair" :| ["x"])] $
         fn QFst `mappedOver` ("pair" :@ "x" :@ "x") =:= "x") :| [])
@@ -2683,8 +2692,8 @@ proposalSpecs =
       (Law "Join preserves application" [ForAll ("g" :| ["mma","mmb"])] $
         method "join" :@ (method "liftF2" :@ (method "liftF2" :@ "g") :@ "mma" :@ "mmb") =:=
         method "liftF2" :@ "g" :@ (method "join" :@ "mma") :@ (method "join" :@ "mmb")) :| [])
-  , (ExternalSet "Bind × Zip", Bind, Spec ''Bind_Pairing
-      (Law "Join preserves zip" [ForAll ("zip" :| ["mma","mmb"])] $
+  , (ExternalSet "BindPair", Bind, Spec ''Bind_Pairing
+      (Law "Join preserves pairing" [ForAll ("zip" :| ["mma","mmb"])] $
         method "join" :@ (method "fmap" :@ (fn QUncurry :@ "zip") :@ ("zip" :@ "mma" :@ "mmb")) =:=
         "zip" :@ (method "join" :@ "mma") :@ (method "join" :@ "mmb")) :| [])
   , (ExternalSet "Crosswalk1", Crosswalk,

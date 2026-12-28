@@ -10,7 +10,7 @@ import qualified Functorium.Ty as T
 import Data.Crosswalk (Crosswalk(..))
 import Control.Applicative (ZipList(..), (<|>))
 import Control.Arrow (first, left, loop, (***), (+++))
-import Control.Comonad (Comonad)
+import Control.Comonad (Comonad,duplicate)
 import Control.Comonad.Env (env, runEnv)
 import Control.Comonad.Store (store, peek, pos)
 import Control.Comonad.Traced (traced, runTraced)
@@ -244,15 +244,17 @@ experiments record =
 -- A single application is used at several types inside duplication.
 newtype Application w = Application { runApplication :: forall a b. w (a -> b) -> w a -> w b }
 
-data Operation = Declared | Zipped deriving (Eq,Show)
+data Operation = Declared | Zipped | Agreement deriving (Eq,Show)
 
 -- Every available interpretation runs on the very same finite domain.
 -- Env has no Zip dictionary. Store also admits a second application.
 applicationModels
   :: (forall w. Comonad w => Application w -> (w (w Bool) -> w (w Bool) -> Bool)
        -> w (Bool -> Bool) -> w Bool -> Bool)
+  -> (forall w. Functor w => Application w -> Application w -> (w Bool -> w Bool -> Bool)
+       -> w (Bool -> Bool) -> w Bool -> Bool)
   -> [(Operation,Text,Text,Trial)]
-applicationModels compatible = concat
+applicationModels compatible agree = concat
   [ run "Env" "All Boolean maps, arguments and Any environments"
       (axis environments `cross` axis environments `cross` basic)
       (\((e,d),(f,x)) -> (env e (fun f),env d x)) sameEnv []
@@ -278,7 +280,9 @@ applicationModels compatible = concat
   where
     run name domain inputs make equal zips =
       [(op,name,domain,checkDomain inputs (uncurry (compatible method equal) . make))
-      | (op,method) <- (Declared,Application (<.>)) : [(Zipped,z) | z <- zips]]
+      | (op,method) <- (Declared,Application (<.>)) : [(Zipped,z) | z <- zips]] ++
+      [(Agreement,name,domain,checkDomain inputs
+        (uncurry (agree (Application (<.>)) z (\a b -> equal (duplicate a) (duplicate b))) . make)) | z <- zips]
     bits = [False,True]
     environments = map Any bits
     pairs xs = (,) <$> xs <*> xs

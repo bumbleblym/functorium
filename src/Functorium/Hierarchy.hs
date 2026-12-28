@@ -68,6 +68,8 @@ data Projection = Projection
   -- Slot incidence participates in the order but is not a superclass.
   , operationSlots :: Map Text Text, slotEdges :: [Arc]
   , slotParents :: Map Text [Text]
+  , pairFamilies :: Map Text (Text,Text,Text,[LawRef])
+  , conjunctions :: Map Text [Text]
   , ruleChanges :: Map Text Text
   , changes :: Map Text Delta
   , assessments :: Map Text (Level,Maybe Text,[Text],[([Text],Level,Finding,Expectation)])
@@ -162,10 +164,14 @@ instantiate paired book index types actual ps = do
       provided n = [k | ProvidesSlot p c m <- ps,p == n,let k = (c,m)]
       providers t = [p | ProvidesSlot p c m <- ps, M.lookup (c,m) types == Just t,
                          M.lookup (c,m) index == M.lookup (C.Zip,"zip") index]
-      -- The weakest provider declares the slot directly. A subclass
+      slotNames = [n | OperationSlot n _ <- ps]
+      pairSlots = filter (`elem` slotNames) (providers pairing)
+      refinements = filter (`notElem` slotNames) (providers pairing)
+      families = [(n,c,a,z) | PairFamily n c a z <- ps]
+      -- A refinement selects an operation satisfying its own law. A subclass
       -- may add retraction or other laws that the mixed term never uses.
-      weakestPair = [p | p <- providers pairing,
-                     not (any (\q -> p /= q && S.member q (ancestorsOf p)) (providers pairing))]
+      weakestPair = [p | p <- refinements,
+                     not (any (\q -> p /= q && S.member q (ancestorsOf p)) refinements)]
       explicit n = [xs | ParentsOf p xs <- ps,p==n]
       parents n = case explicit n of
         [xs] -> xs
@@ -229,22 +235,36 @@ instantiate paired book index types actual ps = do
           ViaZip z | [source] <- weakestPair, S.member source (ancestorsOf z),
                      not mixed || source == z -> pure z
           _ -> bad
-        let xs = [base,supplied]
-        finish xs [if mixed then ParentsOf target xs else Retire target xs]) slots
-  -- A quantified operation in a law set is also a slot. The published
-  -- parent statement must agree with the dictionaries its terms require.
-  mixedSets <- mapM (\(target,lname,v) -> do
-    let ref = LawRef (SetOwner (ExternalSet target)) lname
-        bad = invalid ref
-    l <- maybe (invalid ref) pure (M.lookup ref book)
-    let owners = nub [label c | MethodRef c _ <- toList l]
-        bases = [c | c <- owners,all (\d -> S.member d (ancestorsOf c)) owners]
-    case (bases,weakestPair) of
-      ([base],[supplier]) | v `elem` [x | ForAll vs <- premises l,x <- toList vs],
-                            explicit target == [[base,supplier]] -> pure (target,[base,supplier],[])
-      _ -> bad) [p | p@(target,_,_) <- paired, target `notElem` providers pairing]
-  unless (unique [n | (n,_,_) <- resolved ++ mixedSets]) (Left "Ambiguous slot owner")
-  pure (M.fromList [(k,xs) | (k,xs,_) <- resolved ++ mixedSets],concat [xs | (_,_,xs) <- resolved])
+        if mixed then case [n | (n,d,a,z) <- families,base==d,target==a || target==z] of
+          [n] -> let xs = [n,supplied] in finish xs [ParentsOf target xs]
+          _ -> bad
+        else finish [base,supplied] [Retire target [base,supplied]]) slots
+  -- Both refinements must factor through the same compatibility
+  -- obligation. The join consumes the operation, the zip arm selects
+  -- its weakest law-bearing refinement. The other arm selects Apply.
+  rows <- mapM (\(n,c,a,z) -> do
+    let bad = invalid n
+        bound target = [xs | (k,xs,_) <- resolved,k==target]
+        quantified = [(ref,l,v) | (target,name',v) <- paired, target==n,
+                      let ref=LawRef (SetOwner (ExternalSet target)) name', Just l <- [M.lookup ref book]]
+        usesBase (_,l,v) = v `elem` [x | ForAll vs <- premises l,x <- toList vs] &&
+                           c `elem` [label d | MethodRef d _ <- toList l]
+    case (pairSlots,weakestPair) of
+      ([slot],[zipClass]) | explicit n == [[c,slot]] -> do
+        let shape = [(a,[n,label C.Apply]),(z,[n,zipClass])]
+        case quantified of
+          [] -> do
+            unless (all (\(k,vs) -> bound k == [vs]) shape) bad
+            pure []
+          _ -> do
+            unless (all usesBase quantified && all (\(k,vs) -> explicit k == [vs]) shape) bad
+            pure shape
+      _ -> bad) families
+  let bindings = [(k,xs) | (k,xs,_) <- resolved] ++ concat rows
+  unless (unique (map fst bindings) && unique [n | (n,_,_,_) <- families] &&
+          all (\(k,_,_) -> k `elem` providers pairing || k `elem` [n | (n,_,_,_) <- families]) paired)
+    (Left "Ambiguous slot owner")
+  pure (M.fromList bindings,concat [xs | (_,_,xs) <- resolved])
 
 project :: [(Text,Text,Text)] -> Evidence -> [Observation] -> LawRecord -> Map LawRef Law -> MethodIndex -> MethodIndex -> [Text] -> [Arc] -> Either Text Projection
 project paired evidence cases record book index types operations actual = do
@@ -262,6 +282,10 @@ project paired evidence cases record book index types operations actual = do
       nonempty = not . T.null . T.strip
       unique xs = length xs == S.size (S.fromList xs)
       introduced = [(k,a) | Introduce k a <- ps]
+      bases = [(n,role) | OperationSlot n role <- ps]
+      named = M.fromList bases
+      identity n = (if M.member n named then "slot/" else "class/") <> n
+      meets = [(target,as) | Conjunction target as <- ps]
       lists = [(b,as) | ParentsOf b as <- ps]
       removed = [b | Retire b _ <- ps]
       params = parameters evidence
@@ -334,8 +358,8 @@ project paired evidence cases record book index types operations actual = do
       changed = nub (published ++ [ab | ab <- additions, ab `notElem` map pair actual])
       typed = M.fromList ([(requirement a b,shared a b) | (a,b) <- changed] ++
                          [("restate/" <> a <> "/" <> b,shared a b) | (a,b) <- restated])
-      claims = M.union typed $ M.fromList [(k,[op | (n,op) <- provided, k == "class/" <> n]) | k <-
-          ["class/" <> k | (k,_) <- introduced] ++ ["retire/" <> k | k <- removed] ++
+      claims = M.union typed $ M.fromList [(k,[op | (n,op) <- provided, k == identity n]) | k <-
+          [identity k | (k,_) <- introduced] ++ ["retire/" <> k | k <- removed] ++
           ["withdraw/" <> a <> "/" <> b | (a,b) <- withdrawn] ++
           ["optics/" <> a <> "/" <> b | (a,b,_,_) <- conversions]]
       laws = [(k,a,b) | MapsLaw k a b <- ps]
@@ -408,13 +432,23 @@ project paired evidence cases record book index types operations actual = do
       changedRule _ _ = Nothing
       rules = M.mapMaybeWithKey changedRule assessed
   when (M.null claims) (Left "Missing hierarchy statements")
-  let bases = [(n,role) | OperationSlot n role <- ps]
-      named = M.fromList bases
+  let familyLaws n c a = [ref | (ref@(LawRef who _),l) <- M.toList book,
+            let uses = [D.classLabel cls | MethodRef cls _ <- toList l],
+            c `elem` uses, case who of
+              SetOwner (ExternalSet target) -> target == n
+              ClassOwner cls -> D.classLabel cls == a && a `elem` uses
+              _ -> False]
+      groups = M.fromList [(n,(c,a,z,familyLaws n c a)) | PairFamily n c a z <- ps]
       isSlot (a,b,_) = M.member a named || M.member b named
       deltaEdges = next \\ now
+  forM_ meets $ \(n,xs) -> unless (length xs >= 2 && lookup n lists == Just xs)
+    (issue "Unjustified conjunction" n)
+  forM_ (M.toList groups) $ \(n,(_,a,z,refs)) ->
+    unless (not (null refs) && all (\b -> (n,b) `S.member` reached) [a,z])
+      (issue "Missing compatibility laws" n)
   forM_ bases $ \(n,role) ->
     unless (nonempty role && n `elem` map fst introduced &&
             length [() | ProvidesSlot m _ _ <- ps, m==n] == 1)
       (issue "Missing operation type for slot" n)
   unless (unique (map fst bases)) (Left "Conflicting slot roles")
-  pure (Projection (actual \\ now) (now \\ next) (filter (not . isSlot) deltaEdges) named (filter isSlot deltaEdges) bindings rules comparison assessed)
+  pure (Projection (actual \\ now) (now \\ next) (filter (not . isSlot) deltaEdges) named (filter isSlot deltaEdges) bindings groups (M.fromList meets) rules comparison assessed)

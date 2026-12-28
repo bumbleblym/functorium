@@ -586,7 +586,7 @@ checkHierarchy = do
                     (["Maybe"],Checked,Passed,Witness) `elem` ts)
       ["class/Bind × Apply","class/Bind × Zip"]
   check "join preservation allows a pairing that discards both values" $
-    let (_,_,_,ts) = H.assessments graph Map.! "class/Bind × Zip"
+    let (_,_,_,ts) = H.assessments graph Map.! "class/BindPair"
     in (["Discard both"],Checked,Passed,Witness) `elem` ts
   let observedRole k m = [role | ([label],Checked,Passed,role) <- ts, label == m]
         where (_,_,_,ts) = H.assessments graph Map.! k
@@ -599,7 +599,7 @@ checkHierarchy = do
        all ((== replicate 4 Witness) . profile) ["Annihilating Maybe","Map k","IntMap","ZipList"]
   check "every combination of associativity, idempotence and a unit has a checked example" $
     let keys = ["edge/Sum/Alt","class/IdempotentSum","class/UnitalSum"]
-        (_,_,_,ts) = H.assessments graph Map.! "class/Sum"
+        (_,_,_,ts) = H.assessments graph Map.! "slot/Sum"
         profiles = [map (== Witness) roles | ([m],Checked,Passed,Witness) <- ts,
                     Just roles <- [traverse (\k -> case observedRole k m of [r] -> Just r; _ -> Nothing) keys]]
     in all (\p -> p `elem` profiles) (sequence (replicate 3 [False,True]))
@@ -619,7 +619,8 @@ checkHierarchy = do
   check "slot incidence is disjoint from class inheritance" $
     let bases = H.operationSlots graph
         incident (a,b,_) = Map.member a bases || Map.member b bases
-    in Map.keys bases == ["Pointed","Product","Sum"] && not (any incident (H.added graph)) &&
+    in not (Map.null bases) && Map.keys bases == sortOn id [n | Proposes (OperationSlot n _) <- editorialClaims (lawRecord catalogue)] &&
+       all (\k -> Map.member ("slot/"<>k) (H.assessments graph) && Map.notMember ("class/"<>k) (H.assessments graph)) (Map.keys bases) && not (any incident (H.added graph)) &&
        all incident (H.slotEdges graph) &&
        all (\b -> any (\(a,x,_) -> a=="Product" && x==b) (H.slotEdges graph)) ["Apply","ZipPair"] &&
        reject (extra "No type" (OperationSlot "Band" "Bogus"))
@@ -627,9 +628,11 @@ checkHierarchy = do
     let slots = H.slotParents graph
         change a b = [p { conclusions = fmap (\d -> if d == Proposes a then Proposes b else d) (conclusions p) } | p <- own]
         binding = FillSlot "ComonadApply" ComonadApply (ViaMethod Apply "<.>")
-    in slots Map.! "ComonadZip" == ["Comonad","Product"] &&
-       reject (change (ParentsOf "Bind × Zip" ["Bind","Product"]) (ParentsOf "Bind × Zip" ["Bind","ZipRetract"])) &&
-       reject (change (ParentsOf "Bind × Zip" ["Bind","Product"]) (ParentsOf "Bind × Zip" ["Bind","Functor"])) &&
+    in all (\(n,(_,a,z,refs)) -> not (null refs) && all (\t-> n `elem` (slots Map.! t)) [a,z]) (Map.toList (H.pairFamilies graph)) &&
+       H.conjunctions graph Map.! "Plus" == ["Alt","UnitalSum"] &&
+       all (\n -> "ZipPair" `elem` (slots Map.! n) && "Product" `notElem` (slots Map.! n)) ["ComonadZip","Bind × Zip"] &&
+       reject (change (ParentsOf "Bind × Zip" ["BindPair","ZipPair"]) (ParentsOf "Bind × Zip" ["Bind","ZipRetract"])) &&
+       reject (change (ParentsOf "Bind × Zip" ["BindPair","ZipPair"]) (ParentsOf "Bind × Zip" ["Bind","Functor"])) &&
        Map.member "Bind × Zip" slots &&
        slots Map.! "MonadZip" == ["Monad","ZipRetract"] &&
        slots Map.! "AffineShape" == ["Traversable"] &&
@@ -639,9 +642,9 @@ checkHierarchy = do
        reject (extra "Missing" (FillSlot "Other" Apply (ViaZip "ZipRetract"))) &&
        reject (change binding (FillSlot "ComonadApply" ComonadApply (ViaMethod Functor "fmap"))) &&
        reject (change binding (FillSlot "ComonadApply" ComonadApply (ViaEffect "Functor"))) &&
-       reject (change (FillSlot "ComonadZip" ComonadApply (ViaZip "Product"))
+       reject (change (FillSlot "ComonadZip" ComonadApply (ViaZip "ZipPair"))
                       (FillSlot "ComonadZip" ComonadApply (ViaZip "ZipRetract"))) &&
-       reject (change (FillSlot "ComonadZip" ComonadApply (ViaZip "Product"))
+       reject (change (FillSlot "ComonadZip" ComonadApply (ViaZip "ZipPair"))
                       (FillSlot "ComonadZip" ComonadApply (ViaZip "Functor"))) &&
        reject (change binding (FillSlot "ComonadApply" ComonadApply (ViaMethod Apply "liftF2"))) &&
        reject (change (FillSlot "SingletonShape" Traversable (ViaEffect "Functor"))

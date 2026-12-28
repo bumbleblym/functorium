@@ -245,7 +245,7 @@ checkedExport c = do
   graph <- hierarchy c
   let roles = Map.keysSet (H.assessments graph)
       names = Set.fromList ([conceptName (Class k) | Class k <- Map.keys (concepts c)] ++
-               [n | k <- Set.toList roles,Just n <- [Text.stripPrefix "class/" k]])
+               [n | k <- Set.toList roles,prefix <- ["class/","slot/"], Just n <- [Text.stripPrefix prefix k]])
       claims = Set.unions [roles, Set.map ("class/"<>) names,
                Set.fromList ["explains/" <> conceptName k | (k,article) <- Map.toList (lawSources c),
                              not (null (notes article))],

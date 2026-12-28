@@ -18353,6 +18353,860 @@
             "references": [],
             "notes": []
           }
+        },
+        {
+          "date": "2026-12-28T06:43:00Z",
+          "supersedes": 309,
+          "entry": {
+            "quotationText": "Sum is the choice slot. Its naturality test applies separately to each choice. The NOR model negates disjunction on the Boolean tag and keeps the first payload.",
+            "attributions": [
+              [
+                {
+                  "kind": "hierarchy",
+                  "contents": {
+                    "kind": "parentsOf",
+                    "contents": [
+                      "Sum",
+                      [
+                        "Functor",
+                        "Inalt"
+                      ]
+                    ]
+                  }
+                },
+                {
+                  "attitude": "States",
+                  "polarity": "Holds"
+                }
+              ],
+              [
+                {
+                  "kind": "lawAt",
+                  "contents": [
+                    {
+                      "lawOwner": {
+                        "set": "Sum"
+                      },
+                      "lawName": "Naturality"
+                    },
+                    {
+                      "kind": "every"
+                    },
+                    "Strictly"
+                  ]
+                },
+                {
+                  "attitude": "States",
+                  "polarity": "Holds",
+                  "original": [
+                    "Proposed",
+                    "Structural"
+                  ]
+                }
+              ],
+              [
+                {
+                  "kind": "hierarchy",
+                  "contents": {
+                    "kind": "providesSlot",
+                    "contents": [
+                      "Sum",
+                      "Alt",
+                      "<!>"
+                    ]
+                  }
+                },
+                {
+                  "attitude": "States",
+                  "polarity": "Holds"
+                }
+              ],
+              [
+                {
+                  "kind": "modelAt",
+                  "contents": [
+                    "slot/Sum",
+                    "First success"
+                  ]
+                },
+                {
+                  "attitude": "States",
+                  "polarity": "Holds",
+                  "witness": "model/slot/Sum/First success"
+                }
+              ],
+              [
+                {
+                  "kind": "modelAt",
+                  "contents": [
+                    "slot/Sum",
+                    "Last success"
+                  ]
+                },
+                {
+                  "attitude": "States",
+                  "polarity": "Holds",
+                  "witness": "model/slot/Sum/Last success"
+                }
+              ],
+              [
+                {
+                  "kind": "modelAt",
+                  "contents": [
+                    "slot/Sum",
+                    "Lists"
+                  ]
+                },
+                {
+                  "attitude": "States",
+                  "polarity": "Holds",
+                  "witness": "model/slot/Sum/Lists"
+                }
+              ],
+              [
+                {
+                  "kind": "modelAt",
+                  "contents": [
+                    "slot/Sum",
+                    "Tagged"
+                  ]
+                },
+                {
+                  "attitude": "States",
+                  "polarity": "Holds",
+                  "witness": "model/slot/Sum/Tagged"
+                }
+              ],
+              [
+                {
+                  "kind": "modelAt",
+                  "contents": [
+                    "slot/Sum",
+                    "Capped"
+                  ]
+                },
+                {
+                  "attitude": "States",
+                  "polarity": "Holds",
+                  "witness": "model/slot/Sum/Capped"
+                }
+              ],
+              [
+                {
+                  "kind": "modelAt",
+                  "contents": [
+                    "slot/Sum",
+                    "Annihilating Maybe"
+                  ]
+                },
+                {
+                  "attitude": "States",
+                  "polarity": "Holds",
+                  "witness": "model/slot/Sum/Annihilating Maybe"
+                }
+              ],
+              [
+                {
+                  "kind": "modelAt",
+                  "contents": [
+                    "slot/Sum",
+                    "Either e"
+                  ]
+                },
+                {
+                  "attitude": "States",
+                  "polarity": "Holds",
+                  "witness": "model/slot/Sum/Either e"
+                }
+              ],
+              [
+                {
+                  "kind": "modelAt",
+                  "contents": [
+                    "slot/Sum",
+                    "Span"
+                  ]
+                },
+                {
+                  "attitude": "States",
+                  "polarity": "Holds",
+                  "witness": "model/slot/Sum/Span"
+                }
+              ],
+              [
+                {
+                  "kind": "modelAt",
+                  "contents": [
+                    "slot/Sum",
+                    "Map k"
+                  ]
+                },
+                {
+                  "attitude": "States",
+                  "polarity": "Holds",
+                  "witness": "model/slot/Sum/Map k"
+                }
+              ],
+              [
+                {
+                  "kind": "modelAt",
+                  "contents": [
+                    "slot/Sum",
+                    "IntMap"
+                  ]
+                },
+                {
+                  "attitude": "States",
+                  "polarity": "Holds",
+                  "witness": "model/slot/Sum/IntMap"
+                }
+              ],
+              [
+                {
+                  "kind": "modelAt",
+                  "contents": [
+                    "slot/Sum",
+                    "ZipList"
+                  ]
+                },
+                {
+                  "attitude": "States",
+                  "polarity": "Holds",
+                  "witness": "model/slot/Sum/ZipList"
+                }
+              ],
+              [
+                {
+                  "kind": "modelAt",
+                  "contents": [
+                    "slot/Sum",
+                    "Cyclic"
+                  ]
+                },
+                {
+                  "attitude": "States",
+                  "polarity": "Holds",
+                  "witness": "model/slot/Sum/Cyclic"
+                }
+              ],
+              [
+                {
+                  "kind": "modelAt",
+                  "contents": [
+                    "slot/Sum",
+                    "Optional cyclic"
+                  ]
+                },
+                {
+                  "attitude": "States",
+                  "polarity": "Holds",
+                  "witness": "model/slot/Sum/Optional cyclic"
+                }
+              ],
+              [
+                {
+                  "kind": "modelAt",
+                  "contents": [
+                    "slot/Sum",
+                    "Exclusive"
+                  ]
+                },
+                {
+                  "attitude": "States",
+                  "polarity": "Holds",
+                  "witness": "model/slot/Sum/Exclusive"
+                }
+              ],
+              [
+                {
+                  "kind": "modelAt",
+                  "contents": [
+                    "slot/Sum",
+                    "NOR"
+                  ]
+                },
+                {
+                  "attitude": "States",
+                  "polarity": "Holds",
+                  "witness": "model/slot/Sum/NOR"
+                }
+              ]
+            ],
+            "references": [],
+            "notes": []
+          }
+        },
+        {
+          "date": "2026-12-28T06:43:00Z",
+          "supersedes": 315,
+          "entry": {
+            "quotationText": "Product is the pairing slot. Apply and pointwise zip each fill it. Diagonal recovery distinguishes the latter on lists.",
+            "attributions": [
+              [
+                {
+                  "kind": "hierarchy",
+                  "contents": {
+                    "kind": "parentsOf",
+                    "contents": [
+                      "Product",
+                      [
+                        "Functor",
+                        "Inply"
+                      ]
+                    ]
+                  }
+                },
+                {
+                  "attitude": "States",
+                  "polarity": "Holds"
+                }
+              ],
+              [
+                {
+                  "kind": "hierarchy",
+                  "contents": {
+                    "kind": "providesSlot",
+                    "contents": [
+                      "Product",
+                      "Zip",
+                      "zip"
+                    ]
+                  }
+                },
+                {
+                  "attitude": "States",
+                  "polarity": "Holds"
+                }
+              ],
+              [
+                {
+                  "kind": "lawAt",
+                  "contents": [
+                    {
+                      "lawOwner": {
+                        "set": "Product"
+                      },
+                      "lawName": "Naturality"
+                    },
+                    {
+                      "kind": "every"
+                    },
+                    "Strictly"
+                  ]
+                },
+                {
+                  "attitude": "States",
+                  "polarity": "Holds",
+                  "original": [
+                    "Proposed",
+                    "Structural"
+                  ]
+                }
+              ],
+              [
+                {
+                  "kind": "modelAt",
+                  "contents": [
+                    "slot/Product",
+                    "Cartesian lists"
+                  ]
+                },
+                {
+                  "attitude": "States",
+                  "polarity": "Holds",
+                  "witness": "model/slot/Product/Cartesian lists"
+                }
+              ],
+              [
+                {
+                  "kind": "modelAt",
+                  "contents": [
+                    "slot/Product",
+                    "Pointwise lists"
+                  ]
+                },
+                {
+                  "attitude": "States",
+                  "polarity": "Holds",
+                  "witness": "model/slot/Product/Pointwise lists"
+                }
+              ]
+            ],
+            "references": [],
+            "notes": []
+          }
+        },
+        {
+          "date": "2026-12-28T06:43:00Z",
+          "supersedes": 294,
+          "entry": {
+            "quotationText": "At the application supplied by Bind, preservation of pairing specialises to preservation of liftF2. For a monad this is commutativity.",
+            "attributions": [
+              [
+                {
+                  "kind": "hierarchy",
+                  "contents": {
+                    "kind": "parentsOf",
+                    "contents": [
+                      "Bind × Apply",
+                      [
+                        "BindPair",
+                        "Apply"
+                      ]
+                    ]
+                  }
+                },
+                {
+                  "attitude": "States",
+                  "polarity": "Holds"
+                }
+              ],
+              [
+                {
+                  "kind": "lawAt",
+                  "contents": [
+                    {
+                      "lawOwner": {
+                        "set": "Bind × Apply"
+                      },
+                      "lawName": "Join preserves application"
+                    },
+                    {
+                      "kind": "every"
+                    },
+                    "Strictly"
+                  ]
+                },
+                {
+                  "attitude": "States",
+                  "polarity": "Holds",
+                  "original": [
+                    "Proposed",
+                    "Structural"
+                  ]
+                }
+              ],
+              [
+                {
+                  "kind": "modelAt",
+                  "contents": [
+                    "class/Bind × Apply",
+                    "Identity"
+                  ]
+                },
+                {
+                  "attitude": "States",
+                  "polarity": "Holds",
+                  "witness": "model/class/Bind × Apply/Identity"
+                }
+              ],
+              [
+                {
+                  "kind": "modelAt",
+                  "contents": [
+                    "class/Bind × Apply",
+                    "Maybe"
+                  ]
+                },
+                {
+                  "attitude": "States",
+                  "polarity": "Holds",
+                  "witness": "model/class/Bind × Apply/Maybe"
+                }
+              ],
+              [
+                {
+                  "kind": "modelAt",
+                  "contents": [
+                    "class/Bind × Apply",
+                    "Lists"
+                  ]
+                },
+                {
+                  "attitude": "States",
+                  "polarity": "Fails",
+                  "witness": "model/class/Bind × Apply/Lists"
+                }
+              ]
+            ],
+            "references": [],
+            "notes": []
+          }
+        },
+        {
+          "date": "2026-12-28T06:43:00Z",
+          "supersedes": 319,
+          "entry": {
+            "quotationText": "Bind × Zip specialises the join equation at a diagonal pairing. MonadZip mentions no monadic operation in its laws. With Monad, this compatibility would express the missing condition.",
+            "attributions": [
+              [
+                {
+                  "kind": "hierarchy",
+                  "contents": {
+                    "kind": "parentsOf",
+                    "contents": [
+                      "Bind × Zip",
+                      [
+                        "BindPair",
+                        "ZipPair"
+                      ]
+                    ]
+                  }
+                },
+                {
+                  "attitude": "States",
+                  "polarity": "Holds"
+                }
+              ],
+              [
+                {
+                  "kind": "modelAt",
+                  "contents": [
+                    "class/Bind × Zip",
+                    "Identity"
+                  ]
+                },
+                {
+                  "attitude": "States",
+                  "polarity": "Holds",
+                  "witness": "model/class/Bind × Zip/Identity"
+                }
+              ],
+              [
+                {
+                  "kind": "modelAt",
+                  "contents": [
+                    "class/Bind × Zip",
+                    "Maybe"
+                  ]
+                },
+                {
+                  "attitude": "States",
+                  "polarity": "Holds",
+                  "witness": "model/class/Bind × Zip/Maybe"
+                }
+              ],
+              [
+                {
+                  "kind": "modelAt",
+                  "contents": [
+                    "class/Bind × Zip",
+                    "Lists"
+                  ]
+                },
+                {
+                  "attitude": "States",
+                  "polarity": "Fails",
+                  "witness": "model/class/Bind × Zip/Lists"
+                }
+              ]
+            ],
+            "references": [],
+            "notes": []
+          }
+        },
+        {
+          "date": "2026-12-28",
+          "basis": {
+            "kind": "designNotes",
+            "contents": "DESIGN.md#proposal-chronology"
+          },
+          "entry": {
+            "quotationText": "A pairing compatible with join can discard both arguments. This witnesses the general join and fails diagonal recovery at Just True.",
+            "attributions": [
+              [
+                {
+                  "kind": "hierarchy",
+                  "contents": {
+                    "kind": "introduce",
+                    "contents": [
+                      "BindPair",
+                      "bind with a compatible pairing"
+                    ]
+                  }
+                },
+                {
+                  "attitude": "States",
+                  "polarity": "Holds"
+                }
+              ],
+              [
+                {
+                  "kind": "hierarchy",
+                  "contents": {
+                    "kind": "parentsOf",
+                    "contents": [
+                      "BindPair",
+                      [
+                        "Bind",
+                        "Product"
+                      ]
+                    ]
+                  }
+                },
+                {
+                  "attitude": "States",
+                  "polarity": "Holds"
+                }
+              ],
+              [
+                {
+                  "kind": "hierarchy",
+                  "contents": {
+                    "kind": "pairFamily",
+                    "contents": [
+                      "BindPair",
+                      "Bind",
+                      "Bind × Apply",
+                      "Bind × Zip"
+                    ]
+                  }
+                },
+                {
+                  "attitude": "States",
+                  "polarity": "Holds"
+                }
+              ],
+              [
+                {
+                  "kind": "lawAt",
+                  "contents": [
+                    {
+                      "lawOwner": {
+                        "set": "BindPair"
+                      },
+                      "lawName": "Join preserves pairing"
+                    },
+                    {
+                      "kind": "every"
+                    },
+                    "Strictly"
+                  ]
+                },
+                {
+                  "attitude": "States",
+                  "polarity": "Holds",
+                  "original": [
+                    "Proposed",
+                    "Structural"
+                  ]
+                }
+              ],
+              [
+                {
+                  "kind": "modelAt",
+                  "contents": [
+                    "class/BindPair",
+                    "Discard both"
+                  ]
+                },
+                {
+                  "attitude": "States",
+                  "polarity": "Holds",
+                  "witness": "model/class/BindPair/Discard both"
+                }
+              ]
+            ],
+            "references": [],
+            "notes": []
+          }
+        },
+        {
+          "date": "2026-12-28",
+          "basis": {
+            "kind": "designNotes",
+            "contents": "DESIGN.md#proposal-chronology"
+          },
+          "entry": {
+            "quotationText": "A comonad can have a compatible pairing independently of its origin. Extraction preserves it and duplication distributes over it. Application after mapping the pair constructor and pairing followed by evaluation are the two presentations.",
+            "attributions": [
+              [
+                {
+                  "kind": "hierarchy",
+                  "contents": {
+                    "kind": "introduce",
+                    "contents": [
+                      "ComonadPair",
+                      "comonad with a compatible pairing"
+                    ]
+                  }
+                },
+                {
+                  "attitude": "States",
+                  "polarity": "Holds"
+                }
+              ],
+              [
+                {
+                  "kind": "hierarchy",
+                  "contents": {
+                    "kind": "parentsOf",
+                    "contents": [
+                      "ComonadPair",
+                      [
+                        "Comonad",
+                        "Product"
+                      ]
+                    ]
+                  }
+                },
+                {
+                  "attitude": "States",
+                  "polarity": "Holds"
+                }
+              ],
+              [
+                {
+                  "kind": "hierarchy",
+                  "contents": {
+                    "kind": "pairFamily",
+                    "contents": [
+                      "ComonadPair",
+                      "Comonad",
+                      "ComonadApply",
+                      "ComonadZip"
+                    ]
+                  }
+                },
+                {
+                  "attitude": "States",
+                  "polarity": "Holds"
+                }
+              ]
+            ],
+            "references": [],
+            "notes": []
+          }
+        },
+        {
+          "date": "2026-12-28T06:43:00Z",
+          "supersedes": 318,
+          "entry": {
+            "quotationText": "ComonadZip chooses a diagonal pairing. Compatibility alone belongs to ComonadPair. The declared Apply gives the other refinement.",
+            "attributions": [
+              [
+                {
+                  "kind": "hierarchy",
+                  "contents": {
+                    "kind": "fillSlot",
+                    "contents": [
+                      "ComonadZip",
+                      "ComonadApply",
+                      {
+                        "kind": "viaZip",
+                        "contents": "ZipPair"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "attitude": "States",
+                  "polarity": "Holds"
+                }
+              ]
+            ],
+            "references": [],
+            "notes": []
+          }
+        },
+        {
+          "date": "2026-12-28",
+          "entry": {
+            "quotationText": "Plus is the conjunction of associative choice and two-sided identity. Both equations must use the choice and zero of that dictionary.",
+            "attributions": [
+              [
+                {
+                  "kind": "hierarchy",
+                  "contents": {
+                    "kind": "conjunction",
+                    "contents": [
+                      "Plus",
+                      [
+                        "Alt",
+                        "UnitalSum"
+                      ]
+                    ]
+                  }
+                },
+                {
+                  "attitude": "States",
+                  "polarity": "Holds"
+                }
+              ]
+            ],
+            "references": [],
+            "notes": []
+          }
+        },
+        {
+          "date": "2026-12-28",
+          "entry": {
+            "quotationText": "A zero has no payload. Mapping must preserve it. The list operations empty, mzero and zero fill this nullary face of the unit slot.",
+            "attributions": [
+              [
+                {
+                  "kind": "lawAt",
+                  "contents": [
+                    {
+                      "lawOwner": {
+                        "set": "Pointed"
+                      },
+                      "lawName": "Zero naturality"
+                    },
+                    {
+                      "kind": "every"
+                    },
+                    "Strictly"
+                  ]
+                },
+                {
+                  "attitude": "States",
+                  "polarity": "Holds",
+                  "original": [
+                    "Proposed",
+                    "Structural"
+                  ]
+                }
+              ]
+            ],
+            "references": [],
+            "notes": []
+          }
+        },
+        {
+          "date": "2026-12-28",
+          "entry": {
+            "quotationText": "When both compatible comonad refinements coincide, applying a function with either filler gives the same result. Check this separately from satisfying both compatibility laws.",
+            "attributions": [
+              [
+                {
+                  "kind": "lawAt",
+                  "contents": [
+                    {
+                      "lawOwner": {
+                        "set": "Product"
+                      },
+                      "lawName": "Agreement of compatible pairings"
+                    },
+                    {
+                      "kind": "every"
+                    },
+                    "Strictly"
+                  ]
+                },
+                {
+                  "attitude": "States",
+                  "polarity": "Holds",
+                  "original": [
+                    "Proposed",
+                    "Structural"
+                  ]
+                }
+              ]
+            ],
+            "references": [],
+            "notes": []
+          }
         }
       ]
     }
