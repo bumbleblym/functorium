@@ -13,7 +13,7 @@ import Data.Aeson.Types (parseEither)
 
 main :: IO ()
 main = do
-  let probes label = [(headKey,n) | (LawRef _ title',headKey,n,_) <- probeCoverage, label == title']
+  let probes label = [(observedHead,n) | (LawRef _ title',observedHead,n,_) <- probeCoverage, label == title']
   mapM_ (\label -> unless (any (\(h,n) -> Just h `elem` [headKey i | i <- instanceDecls (declaration Alt),headLabel i == ["[]"]] && n>0) (probes label))
             (fail ("No real list applications for " ++ show label)))
     ["Invariant choice","Invariant zero"]
