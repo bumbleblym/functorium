@@ -108,7 +108,8 @@
    Masking an entire sky for each crossfade stalls the compositor. */
 .scenery{position:absolute;inset:0;overflow:hidden;opacity:0;visibility:hidden;
  transition:opacity 450ms ease,visibility 450ms}
-.flypast{--direction:1;position:absolute;width:clamp(21px,3vw,38px);color:var(--text);opacity:.18;top:var(--height);left:0;
+.flying .scenery.present{visibility:visible;opacity:1}
+.flypast{--direction:1;position:absolute;width:clamp(21px,3vw,38px);color:var(--text);opacity:.36;top:var(--height);left:0;
  animation:pass 16s var(--delay) linear infinite}
 .flypast svg{display:block;width:100%;transform:scaleX(var(--direction))}
 .flypast.reverse{--direction:-1;animation-direction:reverse}

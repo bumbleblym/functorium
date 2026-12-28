@@ -4028,6 +4028,53 @@ def check_findings(browser, url):
             b.left<a.right && b.right>a.left && b.top>=0 && b.bottom<=innerHeight+1
         }""")
 
+    def painted(layer):
+        # Put a figure in the viewport, clear of the cab. A running
+        # animation can report plausible positions under a hidden parent.
+        page.emulate_media(reduced_motion="no-preference")
+        page.wait_for_function("""()=>{
+          const layer=document.querySelector('.scenery.present')
+          return layer && +getComputedStyle(layer).opacity>.99
+        }""")
+        figure=layer.locator('.flypast').first
+        assert figure.evaluate("""el=>{
+          for(const a of el.getAnimations({subtree:true})){
+            const {duration,delay}=a.effect.getTiming()
+            a.pause()
+            a.currentTime=duration*.52+delay
+          }
+          const visible=e=>{
+            let alpha=1
+            for(let n=e;n;n=n.parentElement){
+              const s=getComputedStyle(n)
+              if(s.visibility!=='visible'||s.display==='none')return false
+              alpha*=Number(s.opacity)
+            }
+            return alpha>=.35
+          }
+          const figures=[...el.parentElement.querySelectorAll('use')]
+          if(figures.length!==2 || !figures.every(visible))return false
+          const parent=el.parentElement
+          parent.style.transition='none'
+          parent.style.opacity='0'
+          const hidden=!figures.some(visible)
+          parent.style.removeProperty('opacity')
+          const restored=figures.every(visible)
+          parent.style.removeProperty('transition')
+          return hidden&&restored
+        }""")
+        # Verify actual pixels too, so clipping or a blank symbol fails.
+        box=figure.bounding_box()
+        assert box['x']>0 and box['y']>0 and box['x']+box['width']<=w and box['y']+box['height']<=h
+        def crop():
+            return Image.open(BytesIO(page.screenshot(clip=box))).convert("RGB")
+        shown=crop()
+        figure.evaluate("e=>e.style.visibility='hidden'")
+        delta=ImageChops.difference(shown,crop())
+        assert sum(delta.convert("L").histogram()[9:])>8, (w,layer.get_attribute("data-sky"))
+        figure.evaluate("e=>e.style.removeProperty('visibility')")
+        page.emulate_media(reduced_motion="reduce")
+
     def scenery():
         assert page.locator(".stations").evaluate("""p=>{
           const layers=[...p.querySelectorAll('.scenery')]
@@ -4192,6 +4239,7 @@ def check_findings(browser, url):
             jump(i)
             layer=page.locator('.scenery.present')
             assert layer.get_attribute("data-sky")==str(i)
+            painted(layer)
             assert layer.locator('use').first.get_attribute('href')=='#sky-'+['bird','cloud','plane','satellite','meteor'][i]
             if i==4:
                 assert page.locator('.starlight').evaluate("e=>+getComputedStyle(e).opacity>.4")
