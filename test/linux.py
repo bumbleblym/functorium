@@ -143,6 +143,7 @@ def verify(run, arch, component, checks=None):
 
     def integration():
         run.task("wrapper-controls", "python3", "-B", "test/linux_test.py")
+        run.task("promotion-controls", "python3", "-B", "test/promote_test.py")
         run.task("haddock-controls", "python3", "-B", "test/haddock.py")
         run.task("dependency-controls", "python3", "-B", "test/components.py")
         run.task("versions-controls", "python3", "-B", "test/versions.py")

@@ -1460,6 +1460,14 @@ of verified native packages. While downloading archives, queue read-only
 kernel readahead for dpkg’s file lists on a cold runner. Validate the host after both finish.
 Only index and archive transfers can switch Ubuntu mirrors. See [browser setup](TESTING.md#iterate-locally).
 
+Candidate verification is keyed by the complete Git revision. A push to
+main can reuse only the same repository's successful first push run of
+this workflow on `candidate/<sha>`, with every verification job successful.
+[Promotion](test/promote.py) checks the immutable Actions artifact digest
+and the revision inside its tar. Main checks the previous release tag again
+and uploads the unchanged tar for Pages. Absent or unverifiable candidates
+take the full CI path. Only the current main tip may deploy.
+
 Linux x64 and ARM each enumerate the flake checks. CI selects a work
 group and the supervisor orders the native checks by Cabal dependencies.
 The independent source check shares the x64 compiler store. Each check still targets

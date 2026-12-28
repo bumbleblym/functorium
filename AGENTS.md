@@ -1,0 +1,18 @@
+# Working on Functorium
+
+Work in parallel by default. Start independent changes in separate Git
+worktrees from the same inspected main, with one owner for each shared
+file or generated output. Use parallel agents for independent parts when
+available. Include a regression control in each change. Keep unrelated
+work separate. Integrate the commits in dependency order on a linear
+history. Resolve overlaps and review the integrated diff before release.
+
+Start relevant checks as soon as their inputs are ready. Use the pinned
+Nix environment and reuse its store for identical derivations. Run every
+deliberate rebuild comparison. A changed input invalidates its dependants.
+Share a single publication for the integrated changes to the catalogue.
+
+For an authorised release follow [the release workflow](TESTING.md#release-workflow).
+Overlap the local Linux checks with hosted verification. Fast-forward
+main only to the exact verified commit. Verify Pages against that build.
+Report timings from required runs only.

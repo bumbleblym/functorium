@@ -1032,6 +1032,41 @@ non-vacuous. Exercise adjoined classes in both directions, weaker effect
 traversals on empty and occupied shapes, and the same book terms at
 both declared application and zip.
 
+### Release workflow
+
+Start from the remote main tip. Use independent worktrees for parallel
+development and keep the commit graph linear. Run targeted checks as
+changes land. For catalogue changes first publish the [reviewed
+pin](LAW.md#verify-the-changes). Keep a tag's commit immutable.
+
+Freeze the clean integrated tree. Start the full [local Linux
+workflow](#local-linux-workflow) and, as soon as its pinned inputs are
+available on GitHub, run the same commit through Actions in parallel.
+
+```sh
+rev=$(git rev-parse HEAD)
+git push origin "$rev:refs/heads/candidate/$rev"
+```
+
+Verify native and site checks on both Linux architectures and every
+browser. Wait for both local and hosted success before fast-forwarding
+main. Check that remote main is still the inspected base. If the base or
+candidate changes, integrate and verify the new revision. Keep all
+rebuilds, browser cases and independent shell checks. Preserve the logs.
+
+```sh
+git push origin "$rev:refs/heads/main"
+```
+
+Confirm that the main workflow verified the candidate archive or ran all
+checks itself. Verify the Pages deployment and compare the served files
+including `revision.txt` to the tested site. Delete the temporary branch
+only if it still points to the candidate. No macOS result gates Pages.
+
+[Promotion controls](test/promote_test.py) reject the wrong repository,
+event, workflow, branch or SHA, partial attempts, skipped or failing jobs,
+missing or ambiguous artifacts, changed bytes and a stale revision.
+
 ### Local Linux workflow
 
 From a clean checkout run `exec python3 -B test/linux.py --logs /tmp/check-REV`

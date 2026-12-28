@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, 'candidate/*']
   pull_request:
   workflow_dispatch:
 
@@ -10,7 +10,44 @@ permissions:
   contents: read
 
 jobs:
+  promotion:
+    name: Promote candidate
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      reused: ${{ steps.verify.outputs.reused }}
+    steps:
+      - &checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Verify the candidate run and its immutable Pages archive
+        id: verify
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -B test/promote.py
+      - name: Recheck the predecessor tag in the current checkout
+        if: steps.verify.outputs.reused == 'true'
+        run: python3 -B test/predecessor.py
+      - name: Carry the tested tar unchanged into this deployment
+        if: steps.verify.outputs.reused == 'true'
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: github-pages
+          path: ${{ runner.temp }}/artifact.tar
+          if-no-files-found: error
+          retention-days: 1
+
   component:
+    needs: promotion
+    if: &verify >-
+      !cancelled() && needs.promotion.result != 'failure' &&
+      needs.promotion.outputs.reused != 'true'
     name: Check ${{ matrix.component }} (${{ matrix.runner }})
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 45
@@ -28,11 +65,7 @@ jobs:
       group: ${{ github.workflow }}-${{ github.ref }}-${{ matrix.runner }}-${{ matrix.component }}
       cancel-in-progress: true
     steps:
-      - &checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-          fetch-depth: 0
+      - *checkout
       - &nix
         uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c # v32.1.1
         with:
@@ -44,6 +77,8 @@ jobs:
         run: exec python3 -B test/linux.py --component "$COMPONENT"
 
   web:
+    needs: promotion
+    if: *verify
     name: Check web (ubuntu-24.04)
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -116,8 +151,12 @@ jobs:
 
   deploy:
     name: Deploy GitHub Pages
-    needs: [component, web, browser]
-    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    needs: [promotion, component, web, browser]
+    if: >-
+      !cancelled() && github.ref == 'refs/heads/main' && github.event_name != 'pull_request' &&
+      ((needs.promotion.result == 'success' && needs.promotion.outputs.reused == 'true' &&
+        needs.component.result == 'skipped' && needs.web.result == 'skipped' && needs.browser.result == 'skipped') ||
+       (needs.component.result == 'success' && needs.web.result == 'success' && needs.browser.result == 'success'))
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
