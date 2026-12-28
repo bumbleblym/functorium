@@ -23,67 +23,75 @@
 .findTabs a{padding-block:6px;border-bottom:2px solid transparent}
 .findTabs a[aria-current]{color:var(--text);border-color:currentColor}
 .findFilters{gap:9px;min-width:0;font-size:var(--font-sm)}
-.findFilters input,.findFilters select,.findFilters label,.trip,.begin,.vehicle span{background:var(--panel);border:1px solid var(--border);border-radius:30px;min-height:36px;padding:0 12px;color:var(--text);font:inherit}
+.findFilters input,.findFilters select,.begin,.vehicle span{background:var(--panel);border:1px solid var(--border);border-radius:30px;min-height:36px;padding:0 12px;color:var(--text);font:inherit}
 .findFilters input[type=search]{min-width:0;width:clamp(130px,16vw,265px)}
-.findFilters :is(select,label.binary){width:116px;height:38px;border-radius:6px;cursor:pointer}
-.findFilters label.binary{--position:0;--pad:2px;--target:27px;position:relative;isolation:isolate;
- gap:0;padding:var(--pad);background:var(--surface);user-select:none}
-.findFilters .binary input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;margin:0}
-.findFilters .binary:focus-within{outline:2px solid var(--accent);outline-offset:2px}
-.findFilters .binary:has(:checked){--position:1}
-.findFilters .binary>span{display:flex;align-items:center;justify-content:center;gap:4px;color:var(--muted);
- pointer-events:none;flex:0 0 var(--target)}
-.findFilters .binary .ic{position:static;transform:none}
-.findFilters .binary>span span{display:none}
-.findFilters .binary input:checked~span:last-child,.findFilters .binary input:not(:checked)+span{color:var(--accent);flex-grow:1}
-.findFilters .binary input:checked~span:last-child span,.findFilters .binary input:not(:checked)+span span{display:block;color:var(--text)}
-@media(prefers-reduced-motion:no-preference){
- .findFilters .binary:before,.findFilters .binary:after{transition:clip-path .18s}
-}
-.findBody{position:relative;--rail:clamp(112px,25cqw,360px)}
-.stations{height:var(--skyHeight);position:sticky;top:calc(100% - var(--skyHeight));overflow:hidden;pointer-events:none;
- z-index:2;text-align:center;isolation:isolate}
+.findFilters select{width:130px;cursor:pointer}
+.findBody{position:relative;--rail:clamp(164px,27cqw,355px)}
+/* The scroll box uses ordinary, positive scrollTop in all engines.
+   Reverse only the order of the stages, never the text in a card. */
+.stations{height:var(--skyHeight);position:sticky;top:calc(100% - var(--skyHeight));
+ margin-bottom:calc(-1 * var(--skyHeight));overflow:hidden;pointer-events:none;
+ z-index:2;text-align:center;isolation:isolate;--ascent:0}
 .stations button,.stations #destinations{pointer-events:auto}
 .starlight{position:absolute;top:-300px;left:0;width:100%;height:calc(100% + 300px);opacity:calc(.62 - var(--ascent)*.62)}
-.launchTitle,.planet,.begin,.vehicle span{position:absolute;left:50%;transform:translateX(-50%);opacity:calc(1 - var(--ascent)*1.7)}
-.launchTitle{top:6%;white-space:nowrap}
-.launchTitle h1{letter-spacing:-.055em;font-size:clamp(30px,6vh,68px);line-height:1.2;font-weight:500}
+.launchTitle,.planet,.begin{position:absolute;left:50%;transform:translateX(-50%);opacity:calc(1 - var(--ascent)*1.7)}
+.launchTitle{top:8%;max-width:94%;width:max-content;z-index:1}
+.launchTitle h1{letter-spacing:-.055em;font-size:clamp(32px,6vh,68px);line-height:1.2;font-weight:500}
 .launchTitle p,.findTotal{color:var(--muted);font-size:var(--font-sm);letter-spacing:.02em}
 .planet{width:100%;min-width:770px;height:40%;top:82%;transform:translate(-50%,-40%) translateY(calc(var(--ascent)*35%)) scale(calc(1 + var(--ascent)))}
-.vehicle{position:absolute;top:26%;height:50%;left:calc(50% - 23px);width:46px;display:grid;place-items:center;touch-action:pan-y}
-.cable{position:absolute;inset:0 46%;border-inline:1px solid var(--line);mask-image:linear-gradient(transparent,black 15%)}
-.cab{position:relative;width:100%;height:93px}
-.vehicle span{top:18%;display:grid;align-items:center;white-space:nowrap;font-size:var(--font-sm);box-shadow:var(--shadow);cursor:pointer}
-.begin{bottom:6%;font-size:var(--font-sm);color:var(--bg);background:var(--text);border:none;white-space:nowrap;min-height:40px;padding-inline:19px}
-.flying :is(.begin,.vehicle span,.launchTitle,.planet){visibility:hidden}
-.mondrian .cable{inset-block:calc(-23% - var(--ascent)*28%) calc(-4% - var(--ascent)*44%);opacity:calc(1 - var(--ascent)*.6)}
+.vehicle{position:absolute;inset:0 auto 0 0;width:var(--rail);display:grid;place-items:center;touch-action:pan-y}
+.mondrian .vehicle{transform:translateX(calc((50cqw - var(--rail)*.5)*(1 - var(--ascent))))}
+.cable{position:absolute;inset:calc((1 - var(--ascent))*24%) calc(50% - 2px) calc((1 - var(--ascent))*24%);
+ border-inline:1px solid var(--line);opacity:calc(1 - var(--ascent)*.58);mask-image:linear-gradient(transparent,black 13%)}
+.cab{position:relative;width:44px;height:89px}
+.vehicle .position{position:absolute;bottom:5%;display:flex;gap:5px;align-items:center;justify-content:center;
+ max-width:95%;font-size:var(--font-sm);line-height:1.3;box-shadow:var(--shadow);cursor:pointer;padding:8px 12px}
+.position b{font-weight:500;overflow-wrap:anywhere}
+.mondrian .stations:not(.flying) .position{bottom:58%}
+.begin{bottom:5%;font-size:var(--font-sm);color:var(--bg);background:var(--text);border:none;white-space:nowrap;min-height:42px;padding-inline:19px;z-index:1}
+.begin:disabled{display:none}
+.flying :is(.begin,.launchTitle,.planet){visibility:hidden}
 .flying .cable{mask-image:none}
-#destinations{position:absolute;bottom:12%;left:50%;transform:translateX(-50%);width:min(273px,95%);max-height:78%;overflow:auto;padding:6px;box-shadow:var(--shadow);background:var(--panel);border:1px solid var(--border);border-radius:16px;overscroll-behavior:contain}
-.flying #destinations{left:14px;transform:none}
-#destinations button{display:flex;align-items:center;gap:12px;width:100%;padding:9px 12px;min-height:43px;border-radius:10px}
+#destinations{position:absolute;bottom:13%;left:10px;width:min(286px,94%);max-height:82%;overflow:auto;padding:6px;box-shadow:var(--shadow);background:var(--panel);border:1px solid var(--border);border-radius:16px;overscroll-behavior:contain;z-index:3}
+#destinations button{display:flex;align-items:center;gap:12px;width:100%;padding:9px 12px;min-height:43px;border-radius:10px;text-align:left}
 #destinations :is(small,span){font:var(--font-xs) var(--mono);color:var(--muted)}
 #destinations small{margin-left:auto}
 #destinations button[aria-current=true],#destinations button:hover,.vehicle:hover span{background:var(--hover)}
-#destinations button:disabled,.trip button:disabled{opacity:.4}
-.bifrost .vehicle{top:41%;height:56%;width:190px;left:calc(50% - 95px)}
-.mapKey{font-size:var(--font-xs)!important;white-space:normal;max-width:94vw;margin-top:6px}
+#destinations button:disabled{opacity:.4}
+.bifrost .launchTitle,.bifrost .begin{left:calc(50% + var(--rail)*.43)}
+.bifrost .launchTitle{top:36%;width:calc(100% - var(--rail) - 16px)}
+.bifrost .begin{bottom:24%}
+.mapKey{margin:14px auto 0;max-width:26ch;text-wrap:balance}
 .chartStars [aria-current=step],.wanderer{color:var(--accent)}
-.starMap{height:100%;width:100%;position:absolute;overflow:visible}
-.bifrost .vehicle span{top:calc(50% + 29px)}
-.bifrost .launchTitle{background:var(--bg);z-index:1}
-.bifrost .stations:not(.flying) .starMap{clip-path:inset(-24% -40% 0)}
-.bifrost .begin{display:none}
-.trip{position:absolute;bottom:4%;left:50%;transform:translateX(-50%);display:flex;gap:12px;align-items:center;justify-content:center;padding:3px}
-.trip b{font-weight:500;font-size:var(--font-sm);min-width:82px}
-.trip button{width:40px;height:40px;border-radius:50%;background:var(--surface);font-size:18px}
-.flying .trip{left:calc(var(--rail)/2);gap:0}
-.bifrost .flying .vehicle{top:14%;height:64%}
-.flying .starMap{mask-image:linear-gradient(transparent,black 8% 92%,transparent)}
-.findingStream{width:min(100% - var(--rail) - var(--gutter),810px);margin-left:var(--rail);padding-bottom:65vh}
+.starMap{height:90%;width:100%;position:absolute;overflow:visible;mask-image:linear-gradient(transparent,black 8% 92%,transparent)}
+.findingStream{width:min(100% - var(--rail) - var(--gutter),810px);margin-left:var(--rail)}
+:is(.mondrian,.bifrost) .findingStream{display:flex;flex-direction:column-reverse;padding-bottom:var(--skyHeight)}
+:is(.mondrian,.bifrost) .findingStream section{min-height:var(--skyHeight);display:flex;flex-direction:column-reverse}
+
+:is(.mondrian,.bifrost) .findingCards{display:flex;flex-direction:column-reverse}
+.landing{display:flex;flex-direction:column;justify-content:center;align-items:flex-start;min-height:var(--skyHeight);padding-block:22px;width:100%}
+.landing header{width:100%}
+.nearby{display:grid;width:min(100%,640px)}
+.nearby small{font:var(--font-xs) var(--mono);color:var(--muted);margin-bottom:11px}
+.nearby button,.nextStop{padding:10px 0;text-align:left;font-size:var(--font-sm);border-top:1px solid var(--border);display:flex;gap:8px;justify-content:space-between;line-height:1.45}
+.nearby span,.nextStop{color:var(--accent)}
+.nextStop{margin-top:15px}
+.landing button:hover{color:var(--accent)}
+@media(max-height:690px){
+ .nearby button:nth-of-type(n+3),.bifrost .nearby button:nth-of-type(n+2){display:none}
+}
+@media(max-height:500px){.nearby{display:none}}
+
+.mondrian .findingStream section header{padding-block:16px}
+:is(.mondrian,.bifrost) .findTotal{position:absolute;clip-path:inset(100%)}
+.flypast{position:absolute;width:clamp(21px,3vw,39px);color:var(--muted);top:25%;left:0;opacity:0}
+.flying .flypast{opacity:.32;animation:fly 16s -5s linear infinite}
+@keyframes fly{from{transform:translate3d(-45px,25vh,0)}to{transform:translate3d(var(--rail),-12vh,0)}}
+@media(prefers-reduced-motion:reduce){.flying .flypast{animation:none;opacity:0}}
 .errata .findingStream,.single{width:calc(100% - 2 * var(--gutter));margin:auto;max-width:840px}
 .single{padding-block:30px}
 .findingStream section{padding-bottom:62px}
-.bifrost .findingStream section{min-height:calc(var(--skyHeight)*.91);display:flex;flex-direction:column;justify-content:center}
+
 .findTotal{padding:20px 0 0}
 .findingStream header{padding:28px 0 35px;color:var(--mid);max-width:640px;line-height:1.65}
 .findingStream header h2{font-weight:510;font-size:clamp(25px,4vw,44px);color:var(--text);letter-spacing:-.04em}
@@ -99,12 +107,16 @@
 .findingCards article{position:relative;display:flex;flex-direction:column;align-items:start;gap:11px;
  padding:26px 0 34px;line-height:1.6;color:var(--mid);overflow-wrap:anywhere;border-top:1px solid var(--border)}
 .findingCards article>small:empty{display:none}
-.skyNode{position:absolute;top:26%;left:calc(var(--rail)*-.78);transform:translateX(-50%);
- width:clamp(18px,var(--rail)*.24,39px);color:var(--muted);opacity:.44}
-.mondrian article:nth-child(3n+2) .skyNode{visibility:hidden}
-.mondrian article:nth-child(3n) .skyNode{left:calc(var(--rail)*-.24);top:71%;width:clamp(16px,var(--rail)*.21,31px)}
-.mondrian article:before{content:"";height:7px;width:7px;box-shadow:0 0 0 4px var(--bg);border-radius:50%;position:absolute;left:calc(var(--rail)*-.5 - 3.5px);top:36px;background:var(--text)}
-.mondrian article:after{content:"";height:1px;width:calc(var(--rail)*.5 - 16px);left:calc(var(--rail)*-.5 + 9px);top:39px;position:absolute;background:var(--border)}
+.skyNode{position:absolute;top:20px;left:calc(var(--rail)*-.5);transform:translateX(-50%);background:var(--bg);padding:3px;
+ width:clamp(26px,var(--rail)*.33,42px);color:var(--accent);border-radius:40%}
+.mondrian article:after{content:"";height:1px;width:calc(var(--rail)*.5 - 28px);left:calc(var(--rail)*-.5 + 21px);top:39px;position:absolute;background:var(--border)}
+.prior,.related,.consequence small{font-size:var(--font-sm);color:var(--muted)}
+.prior{border-radius:9px;padding:4px 9px;background:var(--surface);border:1px solid var(--border)}
+.findingCards .consequence,.findingCards .notes{border-top:1px solid var(--subtle);width:100%;font-size:var(--font-sm);padding:7px 0}
+.findingCards details summary{color:var(--text);font-weight:520}
+.findingCards details small{display:block;font-weight:400}
+.findingCards details>*+*{margin-top:9px}
+.introduced{color:var(--text);font-weight:500}
 .findingCards article>*{min-width:0;max-width:100%}
 .findingCards article:only-child{width:min(100%,750px)}
 .findingCards h2{font-weight:560;color:var(--text);font-size:1.12rem;line-height:1.32;letter-spacing:-.015em}
@@ -128,10 +140,8 @@
  .findFilters label,.findFilters select,.findFilters input{padding-inline:8px}
  .findFilters input[type=search]{width:100%;flex:1}
  .findFilters{width:min(100%,420px)}
- .findFilters :is(select,label.binary){width:98px;flex-shrink:0}
- .findBody{--rail:clamp(72px,19cqw,156px)}
- .flying .trip{flex-direction:column;bottom:12px}
- .flying .trip b{min-width:0;width:46px;overflow-wrap:anywhere;font:var(--font-xs) var(--mono)}
+ .findFilters select{width:98px;flex-shrink:0}
+ .findBody{--rail:clamp(96px,26cqw,178px)}
  .findingCards article{padding:18px 0 25px}
  .findingCards h2{font-size:1.04rem}
  .findingMeta{flex-wrap:wrap;gap:4px}
@@ -141,7 +151,24 @@
 @media(max-height:640px){
  .launchTitle{top:3%}
  .launchTitle h1{font-size:26px}
- .vehicle span{top:14%}
  .cab{width:32px;height:62px}
  .begin{bottom:3%}
 }
+@media(max-width:600px){
+ .vehicle .position{font-size:var(--font-xs);padding:8px 5px;gap:2px;border-radius:13px}
+ .bifrost .begin{padding-inline:12px;font-size:12px}
+ .bifrost .launchTitle{top:29%}
+ .mapKey{line-height:1.6}
+ .findingStream{overflow-wrap:anywhere}
+}
+@media(max-height:450px){
+ .bifrost .launchTitle{top:12%}
+ .bifrost .begin{bottom:8%}
+ .mapKey{display:none}
+ .vehicle .position{bottom:1%}
+}
+.nearby button,.nextStop,.position,.landing header button{white-space:normal;overflow-wrap:anywhere}
+.nearby{grid-template-columns:minmax(0,1fr)}
+.nearby button{min-width:0}
+.findingCards .consequence summary small{display:inline;margin-left:.5em}
+.landing .introduced{line-height:1.45}

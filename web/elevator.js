@@ -5,74 +5,105 @@ import { icon } from './icons.js'
 import { dock, symbols, elevator, road, sky, course, bearing, navigate } from './stations.js'
 
 const floors=['Carriers','Laws','Classes','Edges','Parallels']
-const subtitles=['Variance, signatures and slot fillers','Equations and their outcomes on carriers','Declared and proposed classes','Separators and implications','Axes, cube corners and count algebras']
+const subtitles=['What changes with the carrier','Where an equation fails','Where the laws split a class','Separators and implications','Axes, duals and families of operations']
 export const levelHeader=i=>'<header><small>Level '+i+'</small><h2>'+floors[i]+'</h2><p>'+subtitles[i]+'</p></header>'
 const link=(mode,id)=>'#'+mode+'&'+new URLSearchParams({finding:id})
 const inline=s=>esc(s).replace(/`([^`]+)`/g,'<code>$1</code>')
-const statuses=['Proved','Checked','Conjectured','Open','Withdrawn']
+const statuses=['Proved','Checked','Argued','Conjectured']
 const levels={LawErratum:'Law correction',ClassErratum:'Class correction',LawClaim:'Law claim'}
 function reference(ref,byId){
   const target=byId.get(ref)
   const entity=target??citation(ref)
-  if(!entity)throw Error('Unresolved finding reference '+ref)
-  return '<a href="'+esc(target?link('mondrian',ref):entity.href)+'">'+esc(entity.heading)+'</a>'
+  const href=target?link(target.pages[0],ref):entity.href
+  return '<a href="'+esc(href)+'">'+esc(entity.heading)+'</a>'
 }
 
-export function card(row,mode,byId){
-  const {id,heading,floor,href,source,kind,status,basis,corner}=row
-  const atlas=href.startsWith('#atlas')
+const anchor=([label,url])=>'<a class="findingSource" href="'+esc(url)+'">'+esc(label)+' ↗︎</a>'
+function credits(row){
+  return (row.prior??[]).map(src=>'<div class="prior">Reproduces '+anchor(src)+'</div>').join('')+
+    (row.related??[]).map(src=>'<div class="related">Related work · '+anchor(src)+'</div>').join('')
+}
+function evidence(row,byId) {
   const refs=(row.cites??[]).map(ref=>reference(ref,byId))
-  const lines=[...new Set(row.lines?.filter(Boolean)??[])]
-  return `<article data-finding="${esc(id)}" data-universe="${esc(row.universe)}" data-stance="${row.stance}" data-novel="${row.novel}">
+  const lines=row.lines??[]
+  return (lines.length?'<ul>'+lines.map(s=>'<li>'+inline(s)+'</li>').join('')+'</ul>':'')+
+    (row.source?anchor(row.source):'')+
+    (refs.length?'<div class="findingCites">'+refs.join(' · ')+'</div>':'')
+}
+function fold(r,byId){
+  return `<details class="consequence" data-child="${esc(r.id)}">
+    <summary>${esc(r.heading)} <small>${r.status}</small></summary>
+    ${credits(r)}<p>${inline(r.text)}</p>${evidence(r,byId)}${context(r)}</details>`
+}
+const context=r=>r.context?.length?'<details class="notes"><summary>Further context</summary>'+
+  r.context.map(s=>'<p>'+inline(s)+'</p>').join('')+'</details>':''
+
+export function card(row,mode,byId){
+  const {id,heading,floor,href,kind,status}=row
+  const atlas=href.startsWith('#atlas')
+  const full=byId.get(id)??row
+  return `<article data-finding="${esc(id)}" data-novel="${row.novel}">
     ${mode==='mondrian'?dock(row):''}<div class="findingMeta"><a aria-label="Link to ${esc(heading)}" href="${esc(link(mode,id))}">L${floor}</a>
       ${levels[kind]??kind}<span>${esc(status)}</span></div>
     <h2>${esc(heading)}</h2>
-    <small>${[basis!==status?basis:null].filter(Boolean).map(esc).join(' · ')}</small>
+    ${credits(row)}
     ${row.before?'<blockquote>'+esc(row.before)+'</blockquote>':''}
     ${row.formula?'<pre>'+esc(row.formula)+'</pre>':''}
-    ${row.text?'<p>'+inline(row.text)+'</p>':''}
-    ${(row.context??[]).map(t=>'<p>'+inline(t)+'</p>').join('')}
-    ${corner?['What would fill it','What we know','Why it matters'].map((k,i)=>'<p><b>'+k+'</b> '+esc(corner[['fill','known','why'][i]])+'</p>').join(''):''}
-    ${lines.length?'<ul>'+lines.map(s=>'<li>'+inline(s)+'</li>').join('')+'</ul>':''}
-    ${source?'<a class="findingSource" href="'+esc(source[1])+'">'+esc(source[0])+' ↗︎</a>':''}
-    ${refs.length?'<div class="findingCites">'+refs.join(' · ')+'</div>':''}
+    <p>${inline(row.text)}</p>
+    ${evidence(row,byId)}${context(row)}
+    ${full.children.map(n=>fold(n,byId)).join('')}
     <a class="findingPlace" href="${esc(href)}">${icon(atlas?'cube':'orion')}${atlas?'Atlas':esc(row.subject)+' in Orion'} →</a>
   </article>`
 }
 
+// A finding travels with the milestone that names it, or the earliest
+// named prerequisite it uses. Open questions remain context for a stop.
+function milestoneFor(r){
+  const stops=journey.milestones
+  const explicit=stops.find(m=>m.unlocks.includes(r.id))
+  const introduction=k=>stops.find(m=>m.introduced?.some(t=>t.split(/[^\w]+/).includes(k)))
+  return explicit??introduction(r.subject)??r.cites?.map(k=>introduction(k.split('/')[1])).find(Boolean)??
+    stops.findLast(m=>m.reached)
+}
+
 export function itinerary(list){
-  const unplaced=new Map(list.map(r=>[r.id,r]))
-  const stops=journey.milestones.map(m=>{
-    const stars=m.unlocks.map(k=>unplaced.get(k)).filter(Boolean)
-    for(const r of stars)unplaced.delete(r.id)
-    return {...m,stars}
-  })
-  if(unplaced.size)stops.push({title:'Beyond the road',stars:[...unplaced.values()]})
-  return stops
+  const stars=Map.groupBy(list,milestoneFor)
+  return journey.milestones.map(m=>({...m,stars:stars.get(m)??[]}))
 }
 
 export function milestone(m,i,byId) {
-  if(!m.id)return '<h2>✦ '+esc(m.title)+'</h2><p>No milestone yet unlocks these questions.</p>'
   const waits=m.requires.map(k=>'<button data-stop="'+journey.milestones.findIndex(x=>x.id===k)+'">'+esc(journey.milestones.find(x=>x.id===k).title)+'</button>')
-  const changes=m.reached ? Array.from(Map.groupBy(m.entities,e=>e.path),([path,rows])=>
-    '<p>'+esc(path)+'</p>'+rows.map(({name,line})=>'<a href="https://github.com/bumbleblym/functorium/blob/'+
-      m.revision+'/'+esc(path)+'#L'+line+'">'+esc(name)+'</a>').join(' · ')).join('') :
-      m.entities.map(k=>reference(k,byId)).join(' · ') || waits.join(' · ')
-
+  const notes=m.unlocks.filter(id=>!byId.has(id)).map(k=>{
+    const {heading,href,text}=citation(k)
+    const corner=journey.corners[k.split('/')[1]]
+    return '<p><a href="'+esc(href)+'">'+esc(heading)+'</a> · '+inline(text)+
+      (corner?' '+inline(corner.known)+' '+inline(corner.why):'')+'</p>'
+  })
   return `<header data-milestone="${m.id}"><small>${String(i+1).padStart(2,'0')} / ${m.reached?'Reached':'Ahead'}</small>
     <h2>${esc(m.title)}</h2><p>${esc(m.summary)}</p>
+    ${m.reached?`<p class="introduced">${m.introduced.map(esc).join(' · ')}</p>
+      <a class="findingSource" href="https://github.com/bumbleblym/functorium/commit/${m.revision}">View revision ${m.revision.slice(0,7)} ↗︎</a>`:''}
     ${waits.length?'<div>Depends on '+waits.join(' · ')+'</div>':''}
-    ${m.revision?`<a class="findingSource" href="https://github.com/bumbleblym/functorium/commit/${m.revision}">${m.revision.slice(0,7)} · ${m.changed.length} changed files ↗︎</a>`:''}
-    ${changes?`<details><summary>${m.reached?'Changed definitions':m.entities.length?'Related findings':'Prerequisites'} · ${m.entities.length||waits.length}</summary>
-    <div class="findingCites">${changes}</div></details>`:''}</header>`
+    ${notes.length?'<details><summary>Open questions</summary>'+notes.join('')+'</details>':''}</header>`
 }
+function landing(stop,i,walk,byId) {
+  const {stars}=stop
+  const title=walk?milestone(stop,i,byId):levelHeader(i)
+  const next=walk&&journey.milestones[i+1]
+  const list=stars.slice(0,3).map(r=>`<button data-anchor="${esc(r.id)}">${esc(r.heading)} <span>↑</span></button>`).join('')
+  return `<div class="landing">${title}
+    ${list?`<div class="nearby"><small>${stars.length} ${stars.length===1?'finding':'findings'} above</small>${list}</div>`:''}
+    ${next?`<button class="nextStop" data-stop="${i+1}">Next · ${esc(next.title)} ↑</button>`:''}</div>`
+}
+
 function selector(key,label,options) {
   return '<select data-filter="'+key+'" aria-label="'+label+'"><option value="">'+label+'</option>'+
     options.map(x=>'<option>'+esc(x)+'</option>').join('')+'</select>'
 }
-export const matches=(r,f)=> (!f.novel||(r.novel&&(!r.detail||f.search))) &&
-  (!f.status||f.status===r.status) &&
-  (!f.search||[r.heading,r.subject,r.text,r.formula,r.before,...(r.context??[]),...(r.lines??[])].join(' ').toLowerCase().includes(f.search.toLowerCase()))
+export const matches=(r,f)=> (!f.status||f.status===r.status) &&
+  (!f.search||[r.heading,r.subject,r.text,r.formula,r.before,...(r.context??[]),...(r.lines??[]),
+    ...(r.prior??[]).flat(),...(r.related??[]).flat()].join(' ').toLowerCase().includes(f.search.toLowerCase()))
+const includes=(r,f)=>(!f.status||r.status===f.status)&&(matches(r,f)||r.children.some(n=>matches(n,{search:f.search})))
 
 export function showFindings(root,{mode,finding}){
   const all=inventory()
@@ -90,16 +121,13 @@ export function showFindings(root,{mode,finding}){
     ${single?'<a href="#'+mode+'">← All findings</a>':`<div class="findFilters">
       <input type="search" placeholder="Search findings" aria-label="Search findings">
       ${selector('status','Status',statuses)}
-      <label class="binary" title="Show only novel findings">
-        <input type="checkbox" aria-label="Novel only" role="switch" checked>
-        <span>${icon('layers')}<span>All</span></span><span>${icon('check')}<span>Novel</span></span>
-      </label></div>`}
+</div>`}
     </div><div class="findBody"></div></div>`
   root.scrollTop=0
   const body=root.querySelector('.findBody')
   if(single){ body.innerHTML='<div class="findingCards single">'+card(row,mode,byId)+'</div>';return }
   const filters=root.querySelector('.findFilters')
-  const values={novel:true}
+  const values={}
   // Reuse the actual articles across filter edits. Re-parsing all the
   // evidence and SVG icons for each keystroke is especially costly on phones.
   const articles=new Map()
@@ -113,10 +141,10 @@ export function showFindings(root,{mode,finding}){
     container.append(...rs.map(r=>articles.get(r.id)))
   }
   const head=root.querySelector('.findHead')
-  const fit=()=>root.style.setProperty('--skyHeight',Math.max(180,root.clientHeight-head.offsetHeight)+'px')
+  const fit=()=>root.style.setProperty('--skyHeight',Math.max(120,root.clientHeight-head.offsetHeight)+'px')
   fit()
   function draw(edit=false){
-    const chosen=list.filter(r=>matches(r,values))
+    const chosen=list.filter(r=>includes(r,values))
     const stops=walk?itinerary(chosen):floors.map((title,i)=>({title,stars:chosen.filter(r=>r.floor===i)}))
     const points=walk&&course(stops)
     const travel=walk||climb
@@ -125,18 +153,17 @@ export function showFindings(root,{mode,finding}){
       <span>${walk?i+1:i}</span> ${esc(title)} <small>${stars.length}</small></button>`)
     const intro=travel?`<aside class="stations">${sky(walk)}
         <div class="launchTitle"><h1>${findingViews[mode]}</h1>
-         <p>${walk?journey.milestones.length+' milestones':floors.length+' levels'} · ${chosen.length} ${walk?'questions':'findings'}</p>
+         <p>${walk?journey.milestones.length+' milestones':floors.length+' levels'} · ${chosen.length} findings · ${chosen.filter(r=>r.novel).length} novel</p>
          ${walk?'<p class="mapKey">← Reached · More prerequisites nearer centre · Ahead →</p>':''}</div>
         <button class="vehicle" aria-label="${jump}" aria-expanded="false" aria-controls="destinations">
-          ${walk?road(stops,points):elevator()}<span>${jump}</span></button>
-        <button class="begin" data-stop="${stops.findIndex(s=>walk||s.stars.length)}">${walk?'Follow the stars':'Start the ascent'} ↑</button>
+          ${walk?road(stops,points):elevator()}<span class="position"><b></b>⌄</span></button>
+        <button class="begin" data-stop="${stops.findIndex(s=>walk||s.stars.length)}">${walk?'Continue the journey':'Start the ascent'} ↑</button>
         <div id="destinations" hidden>${buttons.reverse().join('')}</div>
-        ${walk?`<div class="trip"><button aria-label="Previous milestone">↓</button><b></b><button aria-label="Next milestone">↑</button></div>`:''}
       </aside>`:''
     body.className='findBody '+mode
-    body.innerHTML=intro+`<div class="findingStream"><div class="findTotal" aria-live="polite">${chosen.length} ${walk?'questions':'findings'}</div>
+    body.innerHTML=intro+`<div class="findingStream"><div class="findTotal" aria-live="polite">${chosen.length} ${mode==='errata'?'corrections':'findings'}</div>
       ${stops.map((m,i)=>!walk&&!m.stars.length?'':`<section data-stage="${i}">
-        ${walk?milestone(m,i,byId):levelHeader(i)}
+        ${travel?landing(m,i,walk,byId):levelHeader(i)}
         ${m.stars.length?'<div class="findingCards"></div>':''}</section>`).join('')}
       ${chosen.length||walk?'':'<p>No matches. Try changing a filter.</p>'}</div>`
     const panel=body.querySelector('.stations')
@@ -144,14 +171,23 @@ export function showFindings(root,{mode,finding}){
     for(const section of sections){
       const rs=stops[section.dataset.stage].stars
       if(rs.length)fill(section.querySelector('.findingCards'),rs)
+      for(const el of section.querySelectorAll('[data-child]')){
+        const row=byId.get(el.closest('article').dataset.finding)
+        const child=row.children.find(n=>n.id===el.dataset.child)
+        el.open=!!values.search&&matches(child,{search:values.search})
+      }
     }
     if(!travel){root.scrollTop=0;return}
     const vehicle=panel.querySelector('.vehicle')
     const menu=panel.querySelector('#destinations')
     const nav=[...menu.children]
-    const trip=panel.querySelector('.trip')
+    const position=vehicle.querySelector('b')
     const stars=panel.querySelector('.starlight')
     const stream=body.querySelector('.findingStream')
+    const moving=panel.querySelector('.flypast')
+    const cab=panel.querySelector('.cab')
+    const start=panel.querySelector('.begin')
+    start.disabled=!sections.length
     let active=-1,pending=false
     function reveal(open){
       menu.hidden=!open
@@ -168,56 +204,49 @@ export function showFindings(root,{mode,finding}){
       pending=false
       if(!panel.isConnected)return
       const h=panel.offsetHeight
-      const t=Math.min(1,Math.max(0,root.scrollTop/h))
+      const altitude=root.scrollHeight-root.clientHeight-root.scrollTop
+      const t=Math.min(1,Math.max(0,altitude/h))
       const ascent=t*t*(3-2*t)
-      const marker=panel.getBoundingClientRect().top+(walk?h*.5:h*.24)
-      const offsets=sections.map(s=>s.getBoundingClientRect().top-marker)
+      const marker=panel.getBoundingClientRect().top+h*.59
+      const offsets=sections.map(s=>marker-s.getBoundingClientRect().bottom)
       const stage=Math.max(0,offsets.findLastIndex(v=>v<=0))
       const i=+(sections[stage]?.dataset.stage??0)
-      const extent=stage+1<sections.length?offsets[stage+1]-offsets[stage]:sections[stage]?.offsetHeight
-      const fraction=extent&&(!walk||stage+1<sections.length)?Math.max(0,Math.min(1,-offsets[stage]/extent)):0
-      const shift=stream.getBoundingClientRect().left-panel.getBoundingClientRect().left
-      const rail=shift*.5
-      const delta=ascent*(rail-panel.clientWidth/2)
-      const zoom=1+ascent*(walk?Math.min(1,shift/144)-1:.53)
+      const extent=sections[stage]?.offsetHeight
+      const fraction=extent?Math.max(0,Math.min(1,-offsets[stage]/extent)):0
       panel.style.setProperty('--ascent',ascent)
-      panel.classList.toggle('flying',ascent>.8)
-      vehicle.style.transform=`translateX(${delta}px) scale(${zoom})`
+      panel.classList.toggle('flying',ascent>.65)
       stars.style.transform=`translateY(${ascent*220}px)`
       if(walk)navigate(vehicle,points,bearing(offsets,h))
       else {
-        // The cabin moves in viewport units as the shaft itself zooms.
-        const altitude=(i+fraction)/floors.length
-        const dy=h*(.16-.04*ascent-.47*altitude)/zoom
-        panel.querySelector('.cab').style.transform=`translateY(${dy}px)`
+        const dy=h*(.2-.07*ascent-.44*(i+fraction)/floors.length)
+        cab.style.transform=`translateY(${dy}px) scale(${1+.32*ascent})`
       }
       if(i===active)return
       active=i
+      moving.querySelector('use').setAttribute('href','#sky-'+['bird','cloud','plane','satellite','star'][Math.floor(i*5/stops.length)])
       for(const b of nav)b.setAttribute('aria-current',String(+b.dataset.stop===i))
+      position.textContent=stops[i].title
       if(walk){
         vehicle.querySelector('[data-star][aria-current]')?.removeAttribute('aria-current')
         vehicle.querySelector('[data-star="'+i+'"]').setAttribute('aria-current','step')
-        trip.querySelector('b').textContent=stops[i].title
-        const [previous,next]=trip.querySelectorAll('button')
-        previous.disabled=!i
-        next.disabled=i===stops.length-1
-        previous.dataset.stop=i-1
-        next.dataset.stop=i+1
       }
     }
     let animation
     const stop=()=>{
       cancelAnimationFrame(animation)
       animation=undefined
+      panel.classList.remove('moving')
     }
     function ascend(top){
       const start=root.scrollTop, began=performance.now()
+      panel.classList.add('moving')
       function frame(now){
         if(!panel.isConnected)return
         const t=Math.min(1,Math.max(0,(now-began)/780))
         root.scrollTop=start+(top-start)*t*t*(3-2*t)
         follow()
-        animation=t===1?undefined:requestAnimationFrame(frame)
+        if(t===1)stop()
+        else animation=requestAnimationFrame(frame)
       }
       animation=requestAnimationFrame(frame)
     }
@@ -226,12 +255,13 @@ export function showFindings(root,{mode,finding}){
       stop()
       if(e.target.closest('.vehicle')){reveal(menu.hidden);return}
       reveal(false)
-      const dest=e.target.closest('[data-stop]')
+      const dest=e.target.closest('[data-stop],[data-anchor]')
       if(!dest)return
-      const target=stream.querySelector('[data-stage="'+dest.dataset.stop+'"]')
+      const target=dest.dataset.anchor?articles.get(dest.dataset.anchor):stream.querySelector('[data-stage="'+dest.dataset.stop+'"]')
       if(!target)return
-      const top=root.scrollTop+target.getBoundingClientRect().top-panel.getBoundingClientRect().top-16
-      const smooth=dest.classList.contains('begin')&&!matchMedia('(prefers-reduced-motion: reduce)').matches
+      const top=dest.dataset.anchor?root.scrollTop+target.getBoundingClientRect().top-panel.getBoundingClientRect().top:
+        root.scrollTop+target.getBoundingClientRect().bottom-panel.getBoundingClientRect().bottom
+      const smooth=!matchMedia('(prefers-reduced-motion: reduce)').matches
       if(smooth)ascend(top)
       else {root.scrollTop=top;follow()}
     }
@@ -244,12 +274,15 @@ export function showFindings(root,{mode,finding}){
     root._viewSize.observe(root)
     root._viewSize.observe(head)
     root._viewSize.observe(panel)
-    if(walk)root._viewSize.observe(stream)
-    root.scrollTop=edit?panel.offsetHeight:0
+    root._viewSize.observe(stream)
+    root.scrollTop=root.scrollHeight-root.clientHeight
+    if(edit&&chosen.length){
+      const first=sections.find(s=>s.querySelector('article'))?.querySelector('article')
+      if(first)root.scrollTop+=first.getBoundingClientRect().top-panel.getBoundingClientRect().top
+    }
     follow()
   }
   filters.oninput=()=>{
-    values.novel=filters.querySelector('[type=checkbox]').checked
     values.search=filters.querySelector('[type=search]').value
     values.status=filters.querySelector('select').value
     draw(true)

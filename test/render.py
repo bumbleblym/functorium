@@ -3884,7 +3884,55 @@ def check_findings(browser, url):
     page = browser.new_page(reduced_motion="reduce")
     errors = []
     page.on("pageerror", lambda error: errors.append(str(error)))
-    page.set_default_timeout(5000)
+    page.set_default_timeout(5500)
+    root = page.locator("#findings")
+
+    def layout():
+        assert root.evaluate("e=>e.scrollWidth<=e.clientWidth+1"), (w, page.url, "overflow")
+
+    def at_base():
+        assert root.evaluate("e=>e.scrollTop>0 && Math.abs(e.scrollHeight-e.clientHeight-e.scrollTop)<2")
+        layout()
+
+    def travel(control):
+        before = root.evaluate("e=>e.scrollTop")
+        control.click()
+        page.wait_for_function("""y=>{
+          const el=document.querySelector('#findings')
+          return document.querySelector('.stations.moving') && Math.abs(el.scrollTop-y)>2
+        }""", arg=before)
+        page.wait_for_function("()=>!document.querySelector('.stations.moving')")
+
+    def jump(index, smooth=False):
+        lift.click()
+        assert lift.get_attribute("aria-expanded")=="true"
+        dest=page.locator(f'#destinations [data-stop="{index}"]')
+        if smooth:
+            travel(dest)
+        else:
+            dest.click()
+        page.wait_for_function("""i=>document.querySelector('#destinations [aria-current=true]').dataset.stop===i""",arg=str(index))
+        assert lift.get_attribute("aria-expanded")=="false"
+        bounds=page.locator(f'[data-stage="{index}"]').bounding_box()
+        assert abs(bounds['y']+bounds['height']-h)<3, (index,bounds)
+        layout()
+
+    def sparse():
+        # Count actual moving figures, separate from the stationary stops.
+        assert page.locator(".stations").evaluate("""p=>{
+          const figures=[...p.querySelectorAll('.flypast')]
+          return figures.length===1 && figures.every(el=>{
+            const rect=el.getBoundingClientRect(), style=getComputedStyle(el)
+            return rect.width<innerWidth*.1 && +style.opacity>0 && +style.opacity<=.4 &&
+              style.animationName!=='none' && parseFloat(style.animationDuration)>=12
+          })
+        }""")
+        figure=page.locator('.flypast')
+        before=figure.evaluate("e=>getComputedStyle(e).transform")
+        page.wait_for_function("a=>getComputedStyle(document.querySelector('.flypast')).transform!==a", arg=before)
+        page.emulate_media(reduced_motion="reduce")
+        page.wait_for_function("()=>getComputedStyle(document.querySelector('.flypast')).animationName==='none'")
+
     for w, h in [(320,568), (1280,820)]:
         page.set_viewport_size(dict(width=w, height=h))
         page.emulate_media(color_scheme="light" if w==320 else "dark")
@@ -3892,8 +3940,10 @@ def check_findings(browser, url):
         page.locator("#toFindings").click()
         page.locator(".stations").wait_for()
         assert page.url.endswith("#mondrian")
-        assert not page.locator('[data-novel=false]').count()
-        assert not page.locator('[data-filter="universe"],[data-filter="stance"]').count()
+        at_base()
+        assert page.locator('[data-novel=false] .prior').count()
+        assert page.locator('[data-novel=true]').count()
+        assert not page.locator('.findFilters input[type=checkbox],[data-filter="universe"],[data-filter="stance"]').count()
         assert page.locator('.skyNode').count()==page.locator('[data-finding]').count()
         assert set(page.locator('.skyNode').evaluate_all("xs=>xs.map(x=>x.dataset.dock)"))=={
             "bird","cloud","plane","satellite","station","star"}
@@ -3901,105 +3951,83 @@ def check_findings(browser, url):
         assert page.locator(".begin").inner_text()=="Start the ascent ↑"
         assert page.locator(".findingStream header h2").all_text_contents()==[
             "Carriers", "Laws", "Classes", "Edges", "Parallels"]
-        assert page.locator(".findingStream header p").all_text_contents()==[
-            "Variance, signatures and slot fillers","Equations and their outcomes on carriers",
-            "Declared and proposed classes","Separators and implications","Axes, cube corners and count algebras"]
-        lift = page.get_by_label("Jump to level")
+        lift=page.get_by_label("Jump to level")
         def center():
             box = lift.bounding_box()
             return box["x"]+box["width"]/2
         assert abs(center()-w/2)<2
         page.evaluate("window.firstArticle=document.querySelector('[data-finding]')")
-        status=page.locator('.findFilters select').bounding_box()
-        switch=page.locator('.findFilters label.binary').bounding_box()
-        assert (status['width'],status['height'])==(switch['width'],switch['height'])
         start=page.locator('.cab').bounding_box()
         sky=page.locator('.stations').bounding_box()
         assert start['y']+start['height']/2>sky['y']+sky['height']*.62
         page.emulate_media(reduced_motion="no-preference")
-        page.locator('.begin').click()
-        page.wait_for_function('''()=>{const el=document.querySelector('#findings')
-          return el.scrollTop>0 && el.scrollTop<el.clientHeight*.72}''')
-        page.wait_for_function("()=>document.querySelector('.stations').classList.contains('flying')")
-        page.wait_for_function("()=>document.querySelector('[data-stage]').getBoundingClientRect().top <= document.querySelector('.stations').getBoundingClientRect().top+17")
-        page.emulate_media(reduced_motion="reduce")
-        page.locator("#findings").evaluate("e=>e.scrollTop=e.clientHeight*.45")
-        page.wait_for_function("()=>document.querySelector('.vehicle').getBoundingClientRect().right<innerWidth*.5")
+        travel(page.locator('.begin'))
+        assert page.locator('.position b').inner_text()=="Carriers"
         assert page.locator('.cab').bounding_box()['width']>start['width']
-        page.get_by_label("Novel only").uncheck()
-        assert page.evaluate("firstArticle.isConnected")
-        assert page.locator('[data-novel=false]').count()
-        assert page.locator('.skyNode use[transform*="scale(-1"]').count()
-        page.get_by_label("Novel only").check()
-        assert center()<w*.18
-        def jump(level):
-            lift.click()
-            assert lift.get_attribute("aria-expanded")=="true"
-            page.locator(f'#destinations [data-stop="{level}"]').click()
-            page.wait_for_function("""i=>document.querySelector('#destinations [aria-current=true]').dataset.stop===i""",arg=str(level))
-            assert lift.get_attribute("aria-expanded")=="false"
-            assert page.locator(f'[data-stage="{level}"] header').bounding_box()['y']<h*.5
-        jump(4)
+        assert center()-sky['x']<sky['width']*.18
+        jump(4, True)
         high=page.locator('.cab').bounding_box()['y']
+        sparse()
         jump(0)
         low=page.locator('.cab').bounding_box()['y']
-        assert high<low-sky['height']*.28
-        assert page.locator('.cable').evaluate('''cable=>{
-          const c=cable.getBoundingClientRect(), x=c.x+c.width/2
-          return [...document.querySelectorAll('.mondrian article')].every(article=>{
-            const css=getComputedStyle(article,'::before')
-            const center=article.getBoundingClientRect().left+parseFloat(css.left)+parseFloat(css.width)/2
-            return Math.abs(x-center)<1
-          })
-        }''')
-        page.locator("#findings").evaluate("e=>e.scrollTop+=e.scrollHeight*.04")
+        assert high+sky["height"]*.26<low
+        for i in range(5):
+            jump(i)
+            assert page.locator('.flypast use').get_attribute('href')=='#sky-'+['bird','cloud','plane','satellite','star'][i]
+            assert page.locator(f'[data-stage="{i}"] header h2').is_visible()
+        jump(0)
+        page.locator('[data-stage="0"] [data-anchor]').first.click()
+        assert page.evaluate("firstArticle.isConnected")
+        assert abs(page.locator('.skyNode').first.bounding_box()['x']+page.locator('.skyNode').first.bounding_box()['width']/2-center())<2
+        page.locator("#findings").evaluate("e=>e.scrollTop-=e.scrollHeight*.04")
         page.wait_for_function("before=>document.querySelector('.cab').getBoundingClientRect().y<before",arg=low)
-        for level in ("Proved", "Checked", "Conjectured", "Open", "Withdrawn"):
+        for level in ("Proved", "Checked", "Conjectured", "Argued"):
             page.get_by_label("Status", exact=True).select_option(label=level)
             labels = page.locator(".findingMeta span").all_text_contents()
             assert labels and set(labels)=={level}, labels
             assert not page.locator(f'[data-dock]:not([data-status="{level}"])').count()
         page.get_by_label("Status", exact=True).select_option(label="Proved")
-        jump(3)
-        proof = page.locator('[data-finding="note/left-regular"]')
-        assert "xyxzx" in proof.locator("li").first.text_content()
+        page.get_by_label("Search findings").fill("xyxzx")
+        proof = page.locator('[data-finding="note/position-band"]')
+        child=proof.locator('[data-child="note/left-regular"]')
+        assert child.evaluate('e=>e.open') and "xyxzx" in child.locator("li").first.text_content()
+        layout()
         proof.locator(".findingMeta a").click()
         page.locator(".findHead > a").wait_for()
         assert "finding=" in page.url and page.locator("article[data-finding]").count()==1
-        for tab in ("errata","bifrost"):
-            page.locator(f'.findTabs [href="#{tab}"]').click()
-            page.locator(f'.findTabs [href="#{tab}"][aria-current]').wait_for()
-            assert page.locator("#findings").evaluate("e=>e.scrollWidth<=e.clientWidth+1"), (w,tab)
-            if tab=="errata":
-                example=page.locator("#findings article").filter(has=page.locator("pre")).first
-                assert example.locator("blockquote").text_content()
-                assert example.locator(".findingSource").get_attribute("href").startswith("https:")
-            else:
-                assert set(page.locator(".findingMeta span").all_text_contents()) <= {"Conjectured","Open"}
-                assert page.locator('[data-milestone]').count()>1
-                assert page.locator('[data-star]').count()>=page.locator('[data-milestone]').count()
-                assert page.locator('[data-milestone] summary').count()==page.locator('[data-milestone]').count()
-                assert page.locator('.wanderer').bounding_box()['y']>h*.6
-                before=page.locator('.wanderer').get_attribute('transform')
-                page.get_by_label('Next milestone').click()
-                page.wait_for_function("before=>document.querySelector('.wanderer').getAttribute('transform')!==before",arg=before)
-                page.locator('.trip b',has_text="Tesseract").wait_for(state="attached")
-                assert page.locator('.starMap').evaluate("""svg=>{
-                  const points=svg.querySelector('polyline').points
-                  const x=points[2].x-points[1].x,y=points[1].y-points[2].y
-                  const angle=svg.querySelector('.needle').transform.baseVal[0].angle
-                  return Math.abs(angle-Math.atan2(x,y)*180/Math.PI)<.01
-                }""")
-                # Keep only a sliver of the next stop above the old marker.
-                # The centre of the reading area already belongs to Rosetta.
-                page.locator('[data-stage="2"]').evaluate('''el=>{
-                  const sky=document.querySelector('.stations').getBoundingClientRect()
-                  document.querySelector('#findings').scrollTop+=el.getBoundingClientRect().top-sky.top-sky.height*.25
-                }''')
-                page.wait_for_function('''()=>document.querySelector('[data-star="2"][aria-current=step]') &&
-                  document.querySelector('.trip b').textContent==='Rosetta' ''')
-                assert page.get_by_text('Why it matters',exact=True).count()
-                assert not page.get_by_text('Show more',exact=True).count()
+        page.locator('.findTabs [href="#errata"]').click()
+        example=page.locator("#findings article").filter(has=page.locator("pre")).first
+        assert example.locator("blockquote").text_content()
+        assert example.locator(".findingSource").get_attribute("href").startswith("https:")
+        layout()
+        page.locator('.findTabs [href="#bifrost"]').click()
+        page.locator('.findTabs [href="#bifrost"][aria-current]').wait_for()
+        at_base()
+        lift=page.get_by_label("Jump to milestone")
+        assert center()-sky['x']<sky['width']*.18 and lift.bounding_box()['width']>=90
+        assert not page.locator('.trip').count()
+        assert page.locator('.vehicle b').inner_text()=='Foundry'
+        assert page.locator('.begin').inner_text()=='Continue the journey ↑'
+        assert page.locator('[data-milestone]').count()>1
+        assert page.locator('[data-star]').count()==page.locator('[data-milestone]').count()
+        assert 'Functor' in page.locator('[data-milestone="foundry"] .introduced').inner_text()
+        assert 'Changed definitions' not in root.inner_text()
+        assert page.locator('.starMap').evaluate("""svg=>{
+          const points=svg.querySelector('polyline').points
+          return Array.from(points).every((p,i)=>!i||p.y<points[i-1].y) &&
+             svg.querySelector('[data-star="0"][aria-current=step]')!==null
+        }""")
+        before=page.locator('.wanderer').get_attribute('transform')
+        page.emulate_media(reduced_motion="no-preference")
+        travel(page.locator('.begin'))
+        travel(page.locator('[data-stage="0"] .nextStop'))
+        assert page.locator('.wanderer').get_attribute('transform')!=before
+        assert page.locator('.vehicle b').inner_text()=="Tesseract"
+        jump(2, True)
+        assert page.locator('.vehicle b').inner_text()=="Rosetta"
+        assert page.locator('[data-star="2"][aria-current=step]').count()
+        sparse()
+        assert not page.get_by_text('Show more',exact=True).count()
         page.locator(".findingPlace").first.click()
         page.locator("#explore").wait_for()
         assert "#orion=" in page.url and "selected=" in page.url

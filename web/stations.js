@@ -39,6 +39,7 @@ const planet=`<svg class="planet" preserveAspectRatio="none" viewBox="-500 -120 
 </svg>`
 export function sky(walk){
   return `<svg class="starlight" aria-hidden="true" fill="currentColor">${stars}</svg>
+    <svg class="flypast" aria-hidden="true" viewBox="0 0 36 32"><use href="#sky-bird"/></svg>
     ${walk?'':planet}`
 }
 export function elevator(){
