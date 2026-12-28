@@ -48,7 +48,7 @@ def check_journeys(browser, url):
           }
           const launch=await sample(find('.begin'))
           find('.position').click()
-          const travel=await sample(find('#destinations button:enabled'))
+          const travel=await sample(find('#destinations [data-stop="'+stages.at(-1).dataset.stage+'"]'))
           if(stages.at(-1).dataset.stage!==find('#destinations [aria-current=true]').dataset.stop)
             throw Error('Did not reach the last stop')
           if(!find('.scenery'))return {launch,travel}

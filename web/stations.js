@@ -212,14 +212,32 @@ export function world(id,slots=issued){
     <g class="moons" fill="currentColor" stroke="none">${range(moons,moon)}</g>
   </g>`
 }
+export const horizon="What's out there?"
+const pad=140,bank=Math.hypot(1,1/rise)
+// Continue along the terminal tangent into a gap of three hops.
+const extension=points=>3*((points.at(-2)?.[1]??pad)-points.at(-1)[1])
 export function road(stops,points){
   const slots=allocate(stops)
+  const [x,y]=points.at(-1)
+  const gap=extension(points)
+  const control=x+Math.sign(x)*gap*bank/3
   return `<svg class="starMap" viewBox="-110 -275 220 550" ${trace} aria-hidden="true">
-    <g class="chartStars"><path class="trail" stroke="var(--accent)" stroke-dasharray="3 6" stroke-width="2.5"/>
+    <g class="voyage"><g class="chartStars"><path class="trail" stroke="var(--accent)" stroke-dasharray="3 6" stroke-width="2.5"/>
     ${stops.map(({id},i)=>{
       const [x,y]=points[i]
-      return `<g data-star="${i}" data-planet="${slots[id]}" transform="translate(${x+Math.sign(x)*60} ${y+20}) scale(.8)">${world(id,slots)}</g>`
-    }).join('')}</g>
+      return `<g data-star="${i}" data-planet="${slots[id]}" transform="translate(${x+Math.sign(x)*60} ${y+20}) scale(.8)">${world(id,slots)}
+        <g class="starlit" stroke="none" fill="currentColor"><circle r="18"/>
+          <path d="M-36 0Q-6-6 0-38Q6-6 36 0Q6 6 0 38Q-6 6-36 0"/>
+        </g></g>`
+    }).join('')}
+    <g class="beyond">
+      <path class="bridge" d="M${x},${y} Q${control},${y-gap/3} 0,${y-gap}" stroke="var(--accent)"/>
+      <g transform="translate(0 ${y-gap})"><g class="beacon" stroke="none" fill="var(--accent)">
+        <circle r="15" opacity=".1"/><circle r="9" opacity=".16"/>
+        <path class="sparkle" d="M0-12Q1-1 10 0Q1 1 0 12Q-1 1-10 0Q-1-1 0-12Z"/>
+        <text x="-16" y="-10" text-anchor="end" fill="currentColor">${horizon}</text>
+      </g></g>
+    </g></g>
     <g class="wanderer">
       <g class="ship" fill="var(--bg)" stroke-width="2.8">
         <path class="exhaust" d="M-3 13L0 23L3 13"/>
@@ -227,17 +245,17 @@ export function road(stops,points){
         <path d="M0-22Q-12-10-6 10H6Q12-10 0-22Z"/>
         <circle cy="-5" r="3.6" fill="currentColor" stroke="none"/>
       </g>
-    </g></svg>`
+    </g></g></svg>`
 }
 export function navigate(svg,points,progress){
   // Bow away from the chord on the departure side. Moving both inner
   // controls a third of the chord length sideways puts the midpoint a
   // quarter length out. Lift off vertically and join the first bank.
-  let x=0,y=140,angle=0,path=`M${x},${y}`
+  let x=0,y=pad,angle=0,path=`M${x},${y}`
   for(let j=0;j<progress;j++){
     const [a,b]=points[j],t=Math.min(1,progress-j)
     const dy=b-y,u=1-t
-    const offset=Math.sign(a)*dy*Math.hypot(1,1/rise)/3
+    const offset=Math.sign(a)*dy*bank/3
     const c=j?x+offset:x,d=a+offset
     // Split the cubic at the scroll fraction (de Casteljau). Altitude
     // is linear. The last interpolation gives both position and tangent.
@@ -256,4 +274,37 @@ export function navigate(svg,points,progress){
   svg.querySelector('.wanderer').setAttribute('transform',
     `translate(${x} ${y+shift}) scale(${1+2*Math.max(0,1-progress)})`)
   svg.querySelector('.ship').setAttribute('transform',`rotate(${angle})`)
+}
+
+// Pull the original map back as a unit. Open the rail to the full sky,
+// compensating for its new SVG scale before interpolating the zoom.
+export function constellation(vehicle,points,finish,width,height,rail){
+  const svg=vehicle.querySelector('.starMap')
+  const scene=svg.querySelector('.voyage')
+  svg.classList.toggle('wide',finish>0)
+  if(!finish){
+    scene.removeAttribute('transform')
+    scene.removeAttribute('style')
+    return
+  }
+  const unit=w=>Math.min(w/220,.9*height/550)
+  const from=unit(rail)
+  const gap=extension(points),span=pad-points.at(-1)[1]+gap
+  // Keep the caption above the bridge and inside the faded sky edges.
+  const top=.125*height+28,bottom=.76*height
+  const dx=Math.min(.72*width,2.5*height),dy=bottom-top
+  const to=Math.hypot(dx,dy)/span
+  const zoom=from*(to/from)**finish
+  const angle=Math.atan2(dx,dy)*180/Math.PI*finish
+  // Centre the entire chord just above the picker. The chart origin
+  // follows the ship, a gap short of the beacon.
+  const shift=(.5-gap/span)*finish
+  const x=dx*shift,y=-dy*shift+(top+bottom-height)*finish/2
+  scene.setAttribute('transform',
+    `translate(${x/unit(width)} ${y/unit(width)}) rotate(${angle}) scale(${zoom/unit(width)})`)
+  scene.style.setProperty('--discovery',finish**3)
+  svg.querySelector('.beacon').setAttribute('transform',`rotate(${-angle}) scale(${1/zoom})`)
+  const bridge=svg.querySelector('.bridge')
+  bridge.setAttribute('stroke-width',1.7/zoom)
+  bridge.setAttribute('stroke-dasharray',`0.1 ${5/zoom}`)
 }

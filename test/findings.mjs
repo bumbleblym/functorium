@@ -373,6 +373,18 @@ function auditRoad(plan,reviewedStops=road){
     if(i)assert(x*centres[i-1][0]<0)
   }
   const slope=([x,y],[u,v])=>(u-x)/(y-v)
+  // The bridge leaves this course's actual last tangent, including if
+  // the itinerary changes length or the terminal bank switches sides.
+  for(const n of [points.length,points.length-1]){
+    const map=starMap(plan.milestones.slice(0,n),points.slice(0,n))
+    const [,path]=map.match(/class="bridge" d="M([^"]+)"/)
+    const [start,control,tip]=path.replace('Q','').split(' ').map(p=>p.split(',').map(Number))
+    const [,last,end]=route.curves[n-1]
+    assert.deepEqual(start,end)
+    assert(Math.abs(slope(start,control)-slope(last,end))<1e-8)
+    assert(tip[1]<control[1] && control[1]<start[1])
+    assert.equal(map.match(/class="starlit"/g).length,n)
+  }
   for(const [i,curve] of route.curves.entries()){
     const start=route.stops[i],end=curve[2],leg=[start,...curve]
     if(!i)assert.equal(curve[0][0],start[0])

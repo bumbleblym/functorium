@@ -4020,6 +4020,18 @@ def check_findings(browser, url):
         assert abs(bounds['y']+bounds['height']-h)<3, (index,bounds)
         layout()
 
+    def to_stars():
+        lift.click()
+        anchored_menu()
+        end=page.locator('#destinations button[data-end]:last-child')
+        end.click()
+        page.wait_for_function("()=>document.querySelector('#frontier').scrollTop===0 && !document.querySelector('.moving')")
+        assert end.get_attribute('aria-current')=='true'
+        assert not page.locator('#destinations [data-stop][aria-current=true]').count()
+        assert page.locator('.position b').inner_text()=='The stars'
+        assert abs(center()-w/2)<2
+        layout()
+
     def anchored_menu():
         assert page.evaluate("""()=>{
           const a=document.querySelector('.position').getBoundingClientRect()
@@ -4250,6 +4262,48 @@ def check_findings(browser, url):
             assert station['width']>1.25*module['width'] and station['height']>module['height']
             assert abs(station['x']+station['width']/2-center())<2
             assert module['y']<station['y'] and station['y']>=sky['y']-1, (i,station,sky)
+        # Leave the final reading. Both the cabin and cable must shrink
+        # through the same continuous camera move, reversible by scrolling.
+        jump(4)
+        def pullback():
+            return page.evaluate("""()=>['.cab','.cable'].map(q=>document.querySelector(q).getBoundingClientRect().width)""")
+        root.evaluate("e=>e.scrollTop=document.querySelector('.stations').offsetHeight")
+        page.wait_for_function("()=>getComputedStyle(document.querySelector('.launchScene')).opacity==='1'")
+        close=pullback()
+        root.evaluate("e=>e.scrollTop/=2")
+        page.wait_for_function("()=>+getComputedStyle(document.querySelector('.launchScene')).opacity<1")
+        far=pullback()
+        assert 0<far[0]<close[0]/2 and abs(far[0]/close[0]-far[1]/close[1])<.01
+        to_stars()
+        # On tap the actual stars disperse before the title resolves.
+        question=page.locator(".starQuestion")
+        names=page.evaluate("""async()=>{
+            const {catalogue}=await import('./data.js')
+            return catalogue.findings.notes.filter(n=>n.basis==='Question' && n.headline.endsWith("?")).map(n=>n.headline)
+        }""")
+        def bright():
+            return question.locator("canvas").evaluate("""c=>{
+                const a=c.getContext('2d').getImageData(0,0,c.width,c.height).data
+                let n=0
+                for(let i=3;i<a.length;i+=4)if(a[i]>150)n++
+                return n
+            }""")
+        title=question.locator(".questionTitle")
+        assert title.text_content()==names[0] and bright()>100
+        page.emulate_media(reduced_motion="no-preference")
+        page.clock.pause_at(page.evaluate("Date.now()/1000 + 2"))
+        try:
+            question.click()
+            page.clock.fast_forward(525)
+            assert bright()<100
+            page.clock.fast_forward(600)
+            assert title.text_content()==names[1] and bright()>100
+        finally:
+            page.clock.resume()
+            page.emulate_media(reduced_motion="reduce")
+        # With reduced motion, keyboard activation switches instantly.
+        question.press("Enter")
+        assert title.text_content()==names[2%len(names)] and bright()>100
         jump(0)
         page.locator('[data-stage="0"] [data-anchor]').first.click()
         assert page.evaluate("firstArticle.isConnected")
@@ -4435,6 +4489,41 @@ def check_findings(browser, url):
           return points.length===4 && points.every(([x,y],i)=>!i||(y<points[i-1][1]&&x!==points[i-1][0]))
         }""")
         jump(page.locator('[data-stage]').count()-1, True)
+        # Keep references to the actual trail and planets across the pullback.
+        voyage=page.locator('.starMap').evaluate_handle("""svg=>{
+          const trail=svg.querySelector('.trail')
+          return {trail,path:trail.getAttribute('d'),scale:Math.hypot(trail.getScreenCTM().a,trail.getScreenCTM().b),
+                  planets:[...svg.querySelectorAll('[data-star]')]}
+        }""")
+        to_stars()
+        assert page.locator('.starMap').evaluate("""(svg,{trail,path,scale,planets})=>{
+          const box=svg.closest('.stations').getBoundingClientRect()
+          const {top}=document.querySelector('.position').getBoundingClientRect()
+          function visible(el){
+            const b=el.getBoundingClientRect()
+            if(b.width<1||b.height<1||b.left<box.left||b.right>box.right||b.bottom>top||b.top<box.top)return false
+            for(;el;el=el.parentElement){
+              const s=getComputedStyle(el)
+              if(!+s.opacity||s.visibility!=='visible'||s.display==='none')return false
+            }
+            return true
+          }
+          const bridge=svg.querySelector('.bridge'),glint=svg.querySelector('.sparkle')
+          const caption=svg.querySelector('.beacon text')
+          const tip=bridge.getPointAtLength(bridge.getTotalLength()).matrixTransform(bridge.getScreenCTM())
+          const light=new DOMPoint().matrixTransform(glint.getScreenCTM())
+          const stroke=getComputedStyle(bridge)
+          return svg.querySelector('.trail')===trail && trail.getAttribute('d')===path &&
+                 path.split(' C').length===planets.length+1 && visible(trail) &&
+                 Math.hypot(trail.getScreenCTM().a,trail.getScreenCTM().b)<scale &&
+                 planets.every(el=>svg.contains(el)&&visible(el.querySelector('.starlit'))) &&
+                 visible(bridge) && +stroke.opacity<1 && stroke.strokeDasharray!=='none' &&
+                 visible(glint) && Math.hypot(light.x-tip.x,light.y-tip.y)<2 &&
+                 (matchMedia('(prefers-reduced-motion:reduce)').matches || glint.getAnimations().length>0) &&
+                 visible(caption) && caption.textContent==="What's out there?" &&
+                 caption.getBoundingClientRect().right<light.x
+        }""",arg=voyage)
+        voyage.dispose()
         jump(0, True)
         page.emulate_media(reduced_motion="reduce")
         assert not page.get_by_text('Show more',exact=True).count()

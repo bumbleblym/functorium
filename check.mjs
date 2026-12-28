@@ -1,6 +1,7 @@
 import './test/slots.mjs'
 import './test/inflection.mjs'
 import './test/findings.mjs'
+import './test/questions.mjs'
 import './test/exports.mjs'
 import './test/atlas.mjs'
 import './test/preferences.mjs'

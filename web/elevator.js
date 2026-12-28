@@ -1,3 +1,5 @@
+import { questions } from './questions.js'
+import { constellation, horizon } from './stations.js'
 import { inventory, citation, journey } from './findings.js'
 import { findingViews, writeRoute } from './model.js'
 import { prose, esc } from './markup.js'
@@ -163,6 +165,7 @@ export function showFrontier(root,{mode,finding}){
     const points=walk&&course(stops)
     const travel=walk||climb
     const jump=walk?'Jump to milestone':'Jump to level'
+    const ending='The stars'
     const buttons=stops.map((stop,i)=>`<button data-stop="${i}" ${!walk&&!stop.stars.length?'disabled':''}>
       <data value="${i}">${walk?i+1:i}</data> <strong>${stopName(stop)}</strong> <small>${stop.stars.length}</small></button>`)
     const intro=travel?`<aside class="stations">${sky(walk&&stops[0].id)}
@@ -173,7 +176,10 @@ export function showFrontier(root,{mode,finding}){
           <span class="launchScene" aria-hidden="true">${planet(walk&&stops[0].id)}
             ${walk?road(stops,points):elevator()}</span><span class="position"><b></b>⌄</span></button>
         <button class="begin" data-stop="${stops.findIndex(s=>walk||s.stars.length)}">${walk?'Chart a course':'Start the ascent'} ↑</button>
-        <div id="destinations" hidden>${buttons.reverse().join('')}</div>
+        <div id="destinations" hidden>${buttons.join('')}
+          <button data-end><span aria-hidden="true">✧</span> ${ending}</button>
+        </div>
+        ${walk?'<div class="horizon" role="status"></div>':''}
       </aside>`:''
     body.className='findBody '+mode
     body.innerHTML=intro+`<div class="findingStream"><div class="findTotal" aria-live="polite">${findingTotal(mode,chosen.length)}</div>
@@ -196,6 +202,8 @@ export function showFrontier(root,{mode,finding}){
     const vehicle=panel.querySelector('.vehicle')
     const menu=panel.querySelector('#destinations')
     const nav=[...menu.children]
+    const inscription=climb&&questions(panel)
+    const message=panel.querySelector('.horizon')
     const position=vehicle.querySelector('b')
     const stars=panel.querySelector('.starlight')
     const stream=body.querySelector('.findingStream')
@@ -227,12 +235,15 @@ export function showFrontier(root,{mode,finding}){
     }
     // The landing altitudes are fixed between resizes. Measure the stream
     // after reflow (including when a disclosure opens), never per frame.
-    let h,maximum,stages
+    let h,width,rail,maximum,stages,endingAt
     function measure(){
       if(!panel.isConnected)return
       fit()
       const box=panel.getBoundingClientRect()
       h=box.height
+      width=box.width
+      rail=vehicle.offsetWidth
+      endingAt=undefined
       maximum=root.scrollHeight-root.clientHeight
       const base=box.bottom+maximum-root.scrollTop
       stages=sections.map(section=>{
@@ -249,6 +260,9 @@ export function showFrontier(root,{mode,finding}){
       if(previous===y)return
       previous=y
       const altitude=maximum-y
+      // The final empty screen sits above the last article. It is a
+      // camera transition, never a fabricated level or milestone.
+      const finish=stages.length?smoothStep(Math.min(1,Math.max(0,1-y/h))):0
       const t=Math.min(1,Math.max(0,altitude/h))
       const ascent=smoothStep(t)
       // Zoom to the pad, then lift off. Both phases share one boundary.
@@ -286,15 +300,30 @@ export function showFrontier(root,{mode,finding}){
         const dy=h*(.2-.44*(i+fraction)*flight/floors.length/zoom)
         cab.style.transform=`translateY(${dy}px)`
       }
+      if(endingAt!==finish){
+        endingAt=finish
+        vehicle.style.transform=finish?`translateX(${(width-rail)*finish/2}px)`:''
+        stars.style.maskImage=finish?`linear-gradient(to right,black,black calc(var(--rail)*.7),rgba(0,0,0,${.11+.89*finish}) var(--rail))`:''
+        if(walk)constellation(vehicle,points,finish,width,h,rail)
+        else{
+          // Pull back the whole scene, keeping the cabin on its cable.
+          camera.style.scale=finish?String(.045**finish):''
+          camera.style.opacity=finish?Math.max(0,1-finish*1.6):''
+          inscription(finish)
+        }
+      }
       if(!menu.hidden)pinMenu()
-      if(i===active)return
-      active=i
-      for(const scene of scenes)scene.classList.toggle('present',Number(scene.dataset.sky)===i)
-      for(const b of nav)b.setAttribute('aria-current',String(+b.dataset.stop===i))
-      position.textContent=stops[i].title
+      const index=finish>.5?stops.length:i
+      if(index===active)return
+      active=index
+      const atEnd=index===stops.length
+      for(const scene of scenes)scene.classList.toggle('present',!atEnd&&Number(scene.dataset.sky)===i)
+      nav.forEach((b,n)=>b.setAttribute('aria-current',String(n===index)))
+      position.textContent=atEnd?ending:stops[i].title
+      if(walk)message.textContent=atEnd?horizon:''
       if(walk){
         vehicle.querySelector('[data-star][aria-current]')?.removeAttribute('aria-current')
-        vehicle.querySelector('[data-star="'+i+'"]').setAttribute('aria-current','step')
+        if(!atEnd)vehicle.querySelector('[data-star="'+i+'"]').setAttribute('aria-current','step')
       }
     }
     let animation
@@ -323,13 +352,18 @@ export function showFrontier(root,{mode,finding}){
       stop()
       if(e.target.closest('.vehicle')){reveal(menu.hidden);return}
       reveal(false)
+      const smooth=!matchMedia('(prefers-reduced-motion: reduce)').matches
+      if(e.target.closest('[data-end]')){
+        if(smooth)ascend(0)
+        else {root.scrollTop=0;follow()}
+        return
+      }
       const dest=e.target.closest('[data-stop],[data-anchor]')
       if(!dest)return
       const target=dest.dataset.anchor?articles.get(dest.dataset.anchor):stream.querySelector('[data-stage="'+dest.dataset.stop+'"]')
       if(!target)return
       const top=dest.dataset.anchor?root.scrollTop+target.getBoundingClientRect().top-panel.getBoundingClientRect().top:
         root.scrollTop+target.getBoundingClientRect().bottom-panel.getBoundingClientRect().bottom
-      const smooth=!matchMedia('(prefers-reduced-motion: reduce)').matches
       if(smooth)ascend(top)
       else {root.scrollTop=top;follow()}
     }
